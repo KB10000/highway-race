@@ -4,10 +4,10 @@ Things only Nafis can do or decide, parked while Nafis is away. Newest at the bo
 Each item: what, why it needs Nafis, and exactly what to click/do.
 
 
-## 2026-11-10 08:06 Import the city kit (20 Blender models)
+## 2026-11-10 08:06 Import the city kit (21 Blender models)
 Why it needs you: only you can run Studio's 3D importer.
-Where: art/export/Nafis/, the 20 files that start with City: CityBrownstone, CityTenement, CityArtDecoTower, CityGlassTower, CityBillboardTower, CityStreetSegment, CityIntersection, CityRampTile, CityTrafficLight, CityStreetLamp, CityHydrant, CitySubwayEntrance, CityNewsstand, CityExitSign, CityRouteShield, CityBridgeTower, CityBridgeDeck, CityStreetSign, CitySoundWall, CityCrashCushion.
-How: File > Import 3D, select all 20 at once, same settings as before (Scale Unit Stud, Anchored off, Set Pivot to Scene Origin checked, Merge Meshes off). Leave them in Workspace and tell me "city kit imported". I'll sort them into Assets/Nafis/City, set colours and materials, and build the city with them.
+Where: art/export/Nafis/, the 21 files that start with City: CityBrownstone, CityTenement, CityArtDecoTower, CityGlassTower, CityBillboardTower, CityStreetSegment, CityIntersection, CityRampTile, CityTrafficLight, CityStreetLamp, CityHydrant, CitySubwayEntrance, CityNewsstand, CityExitSign, CityRouteShield, CityBridgeTower, CityBridgeDeck, CityStreetSign, CitySoundWall, CityCrashCushion, CityRoadsideBillboard.
+How: File > Import 3D, select all 21 at once, same settings as before (Scale Unit Stud, Anchored off, Set Pivot to Scene Origin checked, Merge Meshes off). Leave them in Workspace and tell me "city kit imported". I'll sort them into Assets/Nafis/City, set colours and materials, and build the city with them.
 Until then the city builder uses stand-in blocks.
 
 ## 2026-11-10 08:14 FYI: the city is built, but I couldn't look at it

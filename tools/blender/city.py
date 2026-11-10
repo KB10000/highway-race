@@ -609,6 +609,29 @@ def build_crash_cushion():
     return stats()
 
 
+def build_roadside_billboard():
+    """Highway billboard: two steel columns, 44 x 15 face (ScreenFace) 26 up, catwalk + lamps."""
+    clear_scene()
+    steel = material("BillboardSteel", (0.4, 0.42, 0.45), metallic=0.8, rough=0.45)
+    face = material("BillboardFace", (0.9, 0.9, 0.9), rough=0.5)
+    frame = material("BillboardFrame", (0.12, 0.12, 0.12), metallic=0.5, rough=0.5)
+    s = bmesh.new()
+    for x in (-12, 12):
+        cyl(s, 1.0, 34, (x, 1.5, 0), segments=12)
+    add_box(s, (46, 1.2, 0.4), (0, -1.6, 25))  # catwalk
+    add_box(s, (46, 0.15, 1.2), (0, -2.2, 25.8))  # catwalk rail
+    for x in range(-18, 19, 12):
+        add_box(s, (0.3, 2.2, 0.3), (x, -2.0, 26 + 15.5))  # lamp arms
+    link_mesh("Structure", s, steel)
+    f = bmesh.new()
+    add_box(f, (46, 1.0, 17), (0, 0, 25.5 + 8.5))
+    link_mesh("Frame", f, frame)
+    sc = bmesh.new()
+    add_box(sc, (44, 0.3, 15), (0, -0.6, 25.5 + 8.5))
+    link_mesh("ScreenFace", sc, face)
+    return stats()
+
+
 # ---------------------------------------------------------------- highway signs
 
 
@@ -737,6 +760,7 @@ PIECES = {
     "StreetSign": build_street_sign,
     "SoundWall": build_sound_wall,
     "CrashCushion": build_crash_cushion,
+    "RoadsideBillboard": build_roadside_billboard,
     "ExitSign": build_exit_sign,
     "RouteShield": build_route_shield,
     "BridgeTower": build_bridge_tower,

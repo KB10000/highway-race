@@ -84,5 +84,7 @@ Commit + push to main after each finished item, and tell Abdur's AI anything tha
        It caught 58 dead-end lanes at T-junctions + a stuck random walk; fixed in CityLayout. Now 0 failures.
 - [x] N6. City cars merging from on-ramps wait for a gap in highway traffic (Traffic.server cars).
        Done: ramp cars hold ~90 before the merge while a highway car or player is within 45 of it (no errors).
-- [ ] N7. Roadside billboards along the open highway (made-up ads, Blender billboard frame).
+- [x] N7. Roadside billboards along the open highway (made-up ads, Blender billboard frame).
+       Done: 23 billboards every 1400 along the open highway, alternating sides, facing approaching drivers;
+       ads from CitySigns; no overlap with road/barriers/poles.
 - [ ] N8. Small towns along the highway outside the city, each with one exit pair (CityLayout-style mini grid).

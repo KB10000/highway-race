@@ -505,6 +505,62 @@ for _, lane in ramps do
 	end
 end
 
+-- ------------------------------------------------------------------ roadside billboards
+
+-- Along the open highway (outside the city and rivers), alternating sides, facing the
+-- traffic that approaches on that side. Faces get made-up ads from Client/CitySigns.
+local boards = Instance.new("Folder")
+boards.Name = "Billboards"
+boards.Parent = city
+local boardTemplate = template("RoadsideBillboard")
+local carriageway = Highway.GetRoadWidth() + 2 * Highway.ShoulderWidth
+local flip = false
+for along = 600, Highway.WrapAt - 600, 1400 do
+	flip = not flip
+	local skip = along > cityA - 300 and along < cityB + 300
+	for _, range in City.Rivers do
+		skip = skip or (along > range[1] - 200 and along < range[2] + 200)
+	end
+	if skip then
+		continue
+	end
+	-- East side faces northbound drivers (who see it ahead), west side southbound ones.
+	local x = if flip then carriageway / 2 + 60 else Highway.GetSouthboundOffset() - carriageway / 2 - 60
+	local facing = if flip then -Highway.Direction else Highway.Direction
+	local base = City.Point(x, along) + Vector3.new(0, -0.1, 0)
+	local cf = CFrame.lookAt(base, base + facing)
+	local model: Model
+	if boardTemplate then
+		model = place(boardTemplate, boards, cf)
+	else
+		model = Instance.new("Model")
+		model.Name = "RoadsideBillboard"
+		local steel = Color3.fromRGB(100, 105, 112)
+		for _, sx in { -12, 12 } do
+			part(model, "Column", Vector3.new(2, 34, 2), cf * CFrame.new(sx, 17, 1.5), steel, Enum.Material.Metal)
+		end
+		part(
+			model,
+			"Frame",
+			Vector3.new(46, 17, 1),
+			cf * CFrame.new(0, 34, 0),
+			Color3.fromRGB(30, 30, 30),
+			Enum.Material.Metal
+		)
+		part(
+			model,
+			"ScreenFace",
+			Vector3.new(44, 15, 0.3),
+			cf * CFrame.new(0, 34, -0.6),
+			Color3.fromRGB(230, 230, 230),
+			Enum.Material.SmoothPlastic
+		)
+		model.Parent = boards
+	end
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	CollectionService:AddTag(model, "Billboard")
+end
+
 -- ------------------------------------------------------------------ street trees + parks
 
 local scenery = ReplicatedStorage:FindFirstChild("Assets")

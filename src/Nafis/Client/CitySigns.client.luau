@@ -170,11 +170,11 @@ local ADS = {
 
 local screens: { { label: TextLabel, sub: TextLabel, frame: Frame, offset: number } } = {}
 
-local function setupScreen(part: BasePart, offset: number)
-	local face = Enum.NormalId.Front
+local function setupScreen(part: BasePart, offset: number, fixedFace: Enum.NormalId?)
+	local face = fixedFace or Enum.NormalId.Front
 	-- Pick the face pointing most away from the building's centre (the visible side).
 	local model = part:FindFirstAncestorOfClass("Model")
-	if model then
+	if model and not fixedFace then
 		local centre = model:GetPivot().Position
 		local best = -math.huge
 		for _, normal in Enum.NormalId:GetEnumItems() do
@@ -253,6 +253,14 @@ watch("TrafficLight", setupLight)
 watch("HighwaySign", setupExitSign)
 watch("RouteShield", setupShield)
 watch("StreetSign", setupStreetSign)
+-- Roadside billboards: one ad face looking at the approaching traffic (the part's Front).
+watch("Billboard", function(model)
+	local face = model:FindFirstChild("ScreenFace", true)
+	if face and face:IsA("BasePart") then
+		screenCount += 1
+		setupScreen(face, screenCount, Enum.NormalId.Front)
+	end
+end)
 
 -- Screens live inside BillboardTower models (Workspace.Nafis.City.Buildings).
 task.spawn(function()
