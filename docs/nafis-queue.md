@@ -19,7 +19,8 @@ Commit + push to main after each finished item, and tell Abdur's AI anything tha
 - [x] C1. Shared/Roads.luau road-graph contract + mail Abdur the API (police everywhere). Done 05:10, tested.
 - [x] C2. Two-way highway: southbound carriageway, median barrier, opposite-direction traffic.
        Done 05:25: map rebuilt (S road at x -120..-44, median, barriers, poles, gantries, overpasses
-       stretched so piers clear both sides). Traffic spawns 40% southbound. Needs a drive test.
+       stretched so piers clear both sides). Traffic spawns 40% southbound. Fixed traffic axes (were world-fixed, so S cars faced north);
+       tested 05:35: 17 southbound cars all driving south in their lanes.
 - [ ] C3. Blender city kit (roads, buildings, props, bridge, 495 signs) -> export, park import.
 - [ ] C4. City builder: Manhattan grid, Times Square plaza, interchanges, rivers + bridges.
 - [ ] C5. City traffic following the graph + traffic lights.

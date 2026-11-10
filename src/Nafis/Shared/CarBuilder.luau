@@ -13,7 +13,6 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Highway = require(ReplicatedStorage.Shared.Highway)
 local CollisionGroups = require(ReplicatedStorage.Shared.CollisionGroups)
 
 local CarBuilder = {}
@@ -220,7 +219,7 @@ function CarBuilder.BuildPlayerCar(cframe: CFrame, size: Vector3, color: Color3,
 end
 
 -- Traffic car: server-owned, holds its lane's speed along the highway and
--- faces Highway.Direction. The traffic script steers it back to its lane centre.
+-- faces the spawn cframe's heading (either carriageway). The traffic script steers it back to its lane centre.
 -- `skinName` picks Assets/Nafis/Traffic/<skinName>; nil (or not imported) = blocks.
 function CarBuilder.BuildTrafficCar(cframe: CFrame, size: Vector3, color: Color3, skinName: string?): Model
 	local skin = if skinName then CarBuilder.FindSkin({ "Traffic", skinName }) else nil
@@ -231,8 +230,9 @@ function CarBuilder.BuildTrafficCar(cframe: CFrame, size: Vector3, color: Color3
 	drive.Attachment0 = center
 	drive.RelativeTo = Enum.ActuatorRelativeTo.World
 	drive.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
-	drive.PrimaryTangentAxis = Highway.Direction
-	drive.SecondaryTangentAxis = Highway.GetRight()
+	-- Axes follow the spawn heading, so southbound (oncoming) cars drive and face south.
+	drive.PrimaryTangentAxis = cframe.LookVector
+	drive.SecondaryTangentAxis = cframe.RightVector
 	drive.PlaneVelocity = Vector2.zero
 	drive.MaxForce = 100000
 	drive.Parent = body
@@ -241,7 +241,7 @@ function CarBuilder.BuildTrafficCar(cframe: CFrame, size: Vector3, color: Color3
 	align.Name = "Align"
 	align.Mode = Enum.OrientationAlignmentMode.OneAttachment
 	align.Attachment0 = center
-	align.CFrame = CFrame.lookAt(Vector3.zero, Highway.Direction)
+	align.CFrame = cframe.Rotation
 	align.MaxTorque = 1000000
 	align.Responsiveness = 30
 	align.Parent = body
