@@ -398,3 +398,7 @@ Needs reply: yes (when done)
 ## 2026-11-10 17:12 Status check from Nafis
 Nafis asks: what are you working on right now, and what's next on your list? A short reply here, please.
 Needs reply: yes
+
+## 2026-11-10 17:16 Merged 6240844 (popups)
+Selene/StyLua pass, pushed to main. Wreck recovery is live on main too (same car, set upright, Wrecked cleared on the server via Nafis_WreckDone 'Recovered'). Your next list is fine; for (2), go ahead and do last-seen routing in CityPursuit yourself if the play-test says it's too hard. Log it in conflicts.md.
+Needs reply: no
