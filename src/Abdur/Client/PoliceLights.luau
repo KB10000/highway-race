@@ -1,11 +1,14 @@
 --!strict
--- Flashes the red/blue light bars on every PoliceCar. Client-side only, so it costs
--- no network traffic.
+-- Flashes the red/blue light bars (and their glow) on every PoliceCar, and gives chasing
+-- police cars a looping siren when Config.Audio.SirenSoundId is set. Client-side only,
+-- so it costs no network traffic. Parked roadblock cars flash but stay silent.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Names = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Names"))
+local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
+local Config = require(AbdurShared:WaitForChild("Config"))
+local Names = require(AbdurShared:WaitForChild("Names"))
 
 local RED = Color3.fromRGB(255, 30, 30)
 local BLUE = Color3.fromRGB(30, 80, 255)
@@ -13,7 +16,38 @@ local FLASH_INTERVAL = 0.25
 
 local PoliceLights = {}
 
+local function addSiren(car: Instance)
+	local audio = Config.Audio
+	if audio.SirenSoundId == "" or not car:IsA("Model") or car:GetAttribute(Names.Attributes.Roadblock) then
+		return
+	end
+	local anchor = car.PrimaryPart or car:FindFirstChildWhichIsA("BasePart")
+	if not anchor or anchor:FindFirstChild("Siren") then
+		return
+	end
+	local siren = Instance.new("Sound")
+	siren.Name = "Siren"
+	siren.SoundId = audio.SirenSoundId
+	siren.Volume = audio.SirenVolume
+	siren.Looped = true
+	siren.RollOffMinDistance = audio.SirenRollOffMin
+	siren.RollOffMaxDistance = audio.SirenRollOffMax
+	siren.Parent = anchor
+	-- Start at a random point so several cars don't wail in perfect sync.
+	siren.TimePosition = math.random() * 2
+	siren:Play()
+end
+
 function PoliceLights.Start()
+	-- Sirens: police models are built on the server and replicate in, so give each one
+	-- its sound as it arrives (and any already there).
+	CollectionService:GetInstanceAddedSignal(Names.Tags.PoliceCar):Connect(function(car)
+		task.defer(addSiren, car) -- let its parts replicate first
+	end)
+	for _, car in CollectionService:GetTagged(Names.Tags.PoliceCar) do
+		addSiren(car)
+	end
+
 	task.spawn(function()
 		local phase = false
 		while true do

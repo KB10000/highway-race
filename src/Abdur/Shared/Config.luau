@@ -32,6 +32,17 @@ Config.Scoring = {
 	ScorePerCash = 10,
 }
 
+Config.Audio = {
+	-- Looping siren on chasing police cars (client). Empty string = no siren.
+	-- 4832498807 "Wail Police Siren": a public upload (no licensed siren loop exists),
+	-- tested loading in this experience by Nafis's AI (mail 2026-11-10 03:02). If it's ever
+	-- made private or removed, the siren just stays silent; swap the id here.
+	SirenSoundId = "rbxassetid://4832498807",
+	SirenVolume = 0.45,
+	SirenRollOffMin = 25, -- studs at full volume
+	SirenRollOffMax = 420,
+}
+
 Config.Police = {
 	-- Heat needed for each star (index = stars). Stars never drop during a chase.
 	-- Option B (decision from Nafis, 2026-11-10): roughly doubles the time from 2 to 5 stars.
