@@ -14,6 +14,8 @@ local Settings = require(script.Parent.Settings)
 local RED = Color3.fromRGB(255, 30, 30)
 local BLUE = Color3.fromRGB(30, 80, 255)
 local FLASH_INTERVAL = 0.25
+local HEADLIGHT_ON = Color3.fromRGB(255, 250, 230)
+local HEADLIGHT_DIM = Color3.fromRGB(90, 88, 80)
 
 local PoliceLights = {}
 
@@ -84,6 +86,12 @@ function PoliceLights.Start()
 							glow.Color = bar.Color
 						end
 					end
+				end
+				-- Wig-wag: chasing cars pulse their headlights with the bar (parked roadblock
+				-- cars keep them steady).
+				local headlights = car:FindFirstChild("Headlights")
+				if headlights and headlights:IsA("BasePart") and not car:GetAttribute(Names.Attributes.Roadblock) then
+					headlights.Color = if phase then HEADLIGHT_ON else HEADLIGHT_DIM
 				end
 			end
 		end

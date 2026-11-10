@@ -658,6 +658,21 @@ local function spawnSpikes(chase: Chase, playerBody: BasePart, now: number)
 		flare:SetAttribute(Names.Attributes.Roadblock, nil)
 		table.insert(models, flare)
 	end
+
+	-- The officer who threw the strip, standing on the shoulder beside it, facing traffic.
+	if PoliceConfig.RoadblockOfficer and PropBuilder.FindProp("PoliceOfficerStanding") then
+		local edge = Highway.GetRoadWidth() / 2 + Highway.ShoulderWidth / 2
+		local side = if (lanes[1] or 1) <= Highway.LaneCount / 2 then -1 else 1
+		local standAt = framePoint(frame, along + 10, side * edge)
+		local officer = PropBuilder.Build(
+			"PoliceOfficerStanding",
+			CFrame.lookAt(standAt, standAt - frameDirection(frame)),
+			"Flat",
+			CONE_FALLBACK
+		)
+		officer.Parent = getFolder()
+		table.insert(models, officer)
+	end
 	table.insert(chase.spikes, { models = models, along = along, lanes = laneSet, spawnedAt = now, hit = false })
 end
 

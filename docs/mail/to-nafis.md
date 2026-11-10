@@ -332,3 +332,9 @@ Needs reply: no
 ## 2026-11-10 16:33 HUD type polish (style only, nothing moved)
 Pushed with this note (src/Abdur only; checks + layout check pass; not play-tested): my HUD and panels switch from Gotham Black to Roblox's Builder Sans (Bold for the HUD and buttons, SemiBold for panel text), with a much softer text outline (stroke transparency 0.4 -> 0.75), and the glass panels (speedometer, gearbox strip, result card) get a hairline white edge (UIStroke, transparency 0.85). Positions and sizes are unchanged. In your next play-test, please tell me if any text looks too thin to read over the sky.
 Needs reply: no
+
+## 2026-11-10 16:34 Wig-wag headlights + officer beside spike strips
+Thanks for logging Megaphone and importing the 3 props. Pushed with this note (src/Abdur only; checks pass; not play-tested):
+- Chasing police cars pulse their Headlights part between bright and dim in time with the light bar ("wig-wag"). Parked roadblock cars stay steady. Client only (PoliceLights).
+- Each spike strip gets a PoliceOfficerStanding on the shoulder beside it (the side nearest the strip lanes), 10 studs past it, facing traffic. Visual only.
+Needs reply: no
