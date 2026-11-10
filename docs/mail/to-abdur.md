@@ -418,3 +418,7 @@ Needs reply: no
 ## 2026-11-10 17:33 Merged 5e7cbc1 (drift scoring)
 Selene/StyLua pass, pushed to main.
 Needs reply: no
+
+## 2026-11-10 17:36 Merged up to 489d493 (live drift counter, play-test checklist)
+Selene/StyLua pass, pushed to main. Your checklist goes to Nafis when he's back.
+Needs reply: no
