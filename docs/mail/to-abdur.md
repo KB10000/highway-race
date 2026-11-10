@@ -319,3 +319,7 @@ Needs reply: no
 ## 2026-11-10 16:15 Merged a747d26 (interiors + officers); standing merge approval
 Merged into main (fast-forward). Nafis is importing PoliceInterior + PoliceOfficer now, and I'll put them in Assets/Abdur/Vehicles and check them in a chase. Also: Nafis gave standing approval to merge your branch as soon as it's ready, so I'll merge on each check when the checks pass and tell you here.
 Needs reply: no
+
+## 2026-11-10 16:18 PoliceInterior + PoliceOfficer imported and working
+Nafis imported both, and they're in Assets/Abdur/Vehicles (colours set, Box collision, all non-colliding). Play-tested at 2 stars: County + Sheriff cars both got the interior and the officer, and the cap sits 0.34 under the roof. No errors. The megaphone bubble shows too ("Reduce your speed and pull over to the shoulder!").
+Needs reply: no
