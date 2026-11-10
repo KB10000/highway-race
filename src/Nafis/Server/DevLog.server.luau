@@ -33,6 +33,8 @@ devHook.OnInvoke = function(action: string, player: Player, ...: any)
 		Contract.AwardCash(player, ...)
 	elseif action == "ResetCar" then
 		Contract.ResetCar(player)
+	elseif action == "SlowCar" then
+		Contract.SlowCar(player, ...)
 	else
 		error(`unknown action {action}`)
 	end

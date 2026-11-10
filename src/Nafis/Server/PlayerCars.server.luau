@@ -28,6 +28,12 @@ local crashRemote = Instance.new("RemoteEvent")
 crashRemote.Name = "Nafis_Crash"
 crashRemote.Parent = remotes
 
+-- Server -> owning client: cut the car's speed (Contract.SlowCar). The client
+-- owns the car's physics, so the speed change has to happen there.
+local slowRemote = Instance.new("RemoteEvent")
+slowRemote.Name = "Nafis_SlowCar"
+slowRemote.Parent = remotes
+
 local cars: { [Player]: Model } = {}
 local lastAlong: { [Player]: number } = {}
 local lastCrash: { [Player]: number } = {}
@@ -125,6 +131,12 @@ end
 Contract.Implement("ResetCar", function(player: Player)
 	-- If the character is dead, the car is removed and CharacterAdded spawns a new one.
 	spawnCar(player)
+end)
+
+Contract.Implement("SlowCar", function(player: Player, speedKeep: number)
+	if cars[player] then
+		slowRemote:FireClient(player, speedKeep)
+	end
 end)
 
 crashRemote.OnServerEvent:Connect(function(player: Player, hit: any)

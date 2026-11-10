@@ -250,6 +250,15 @@ local function onCharacterAdded(character: Model)
 	end
 end
 
+-- Contract.SlowCar from the server (spike strips etc.).
+local slowRemote = ReplicatedStorage.Nafis.Remotes:WaitForChild("Nafis_SlowCar") :: RemoteEvent
+slowRemote.OnClientEvent:Connect(function(speedKeep: number)
+	local current = active
+	if current and typeof(speedKeep) == "number" then
+		current.speed *= math.clamp(speedKeep, 0, 1)
+	end
+end)
+
 player.CharacterAdded:Connect(onCharacterAdded)
 if player.Character then
 	task.spawn(onCharacterAdded, player.Character)

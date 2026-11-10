@@ -16,7 +16,7 @@ local Highway = require(script.Parent.Highway)
 
 local Contract = {}
 
-Contract.Version = 1
+Contract.Version = 2
 Contract.Units = Units
 Contract.Highway = Highway
 
@@ -44,6 +44,7 @@ Contract.CarTeleported = Signal.new() :: Signal.Signal<Player, Vector3> -- (play
 export type Implementations = {
 	AwardCash: (player: Player, amount: number) -> (), -- Nafis (saves)
 	ResetCar: (player: Player) -> (), -- Nafis (car); Abdur calls it on Busted
+	SlowCar: (player: Player, speedKeep: number) -> (), -- Nafis (car); Abdur calls it for spike strips
 }
 
 local implementations: { [string]: (...any) -> ...any } = {}
@@ -82,6 +83,16 @@ end
 
 function Contract.ResetCar(player: Player)
 	call("ResetCar", player)
+end
+
+-- Cuts the player's car speed to `speedKeep` (0..1) of its current speed, like
+-- a crash but without firing Contract.Crash. For spike strips and similar.
+function Contract.SlowCar(player: Player, speedKeep: number)
+	if typeof(speedKeep) ~= "number" or speedKeep ~= speedKeep then
+		warn(`Contract.SlowCar ignored invalid speedKeep {speedKeep}`)
+		return
+	end
+	call("SlowCar", player, math.clamp(speedKeep, 0, 1))
 end
 
 -- The car model the player is currently driving, or nil. Works on server and client.
