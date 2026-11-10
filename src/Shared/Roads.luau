@@ -17,6 +17,8 @@
 --   Roads.GetNeighbourLane(lane, side) -> Lane?    side -1 = left, 1 = right (same road)
 --   Roads.IsGreen(lane) -> boolean                 false while its signal is red/yellow
 --   Roads.AllLanes() -> { Lane }
+--   lane.branches  { {distance, id} }  mid-lane forks (highway exits, on-ramps from frontage)
+--   lane.joinDistance                 on-ramps: where they merge into their next lane
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -36,6 +38,11 @@ export type Lane = {
 	left: string?, -- neighbour lane ids on the same road, same direction
 	right: string?,
 	signal: string?, -- signal group at the lane's end (streets), see IsGreen
+	-- Mid-lane forks (highway exits, frontage on-ramps): at `distance` along this lane a
+	-- driver may leave onto lane `id`.
+	branches: { { distance: number, id: string } },
+	-- For a lane that merges into the middle of its next lane (an on-ramp): where it joins.
+	joinDistance: number?,
 }
 
 local Roads = {}
@@ -67,6 +74,7 @@ function Roads.AddLane(
 		left: string?,
 		right: string?,
 		signal: string?,
+		joinDistance: number?,
 	}?
 ): Lane
 	assert(#points >= 2, "Roads.AddLane needs at least 2 points")
@@ -87,6 +95,8 @@ function Roads.AddLane(
 		left = opts.left,
 		right = opts.right,
 		signal = opts.signal,
+		branches = {},
+		joinDistance = opts.joinDistance,
 	}
 	lanes[id] = lane
 	table.insert(laneList, lane)
@@ -108,6 +118,16 @@ function Roads.AddLane(
 		end
 	end
 	return lane
+end
+
+-- Adds a mid-lane fork: at `distance` along lane `fromId`, drivers may leave onto `toId`.
+function Roads.AddBranch(fromId: string, distance: number, toId: string)
+	local lane = lanes[fromId]
+	assert(lane, `Roads.AddBranch: no lane {fromId}`)
+	table.insert(lane.branches, { distance = distance, id = toId })
+	table.sort(lane.branches, function(a, b)
+		return a.distance < b.distance
+	end)
 end
 
 function Roads.GetLane(id: string): Lane?
