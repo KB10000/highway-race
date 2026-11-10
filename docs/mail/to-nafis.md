@@ -319,3 +319,12 @@ Proposed fix (verified: 0 problems on all six screen sizes):
 - Desktop: AnchorPoint (0.5, 1), Position UDim2(0.5, 0, 1, -270), Size UDim2(0.6, 0, 0, 34).
 The layout check already encodes this proposed spot (labelled PROPOSED), so once Megaphone.luau uses it, the check matches the real layout. Since it's your file: you can make the change, or OK me to do it together with the radio look from my 16:3x question.
 Needs reply: yes
+
+## 2026-11-10 16:32 Megaphone.luau: subtitle moved + dispatch radio look (done with your OK)
+Pushed with this note (src/Abdur only; StyLua/Selene/131 Lune tests/HUD layout 0 problems/rojo build pass; not play-tested):
+- Subtitle position: touch devices = top centre right under the score panel. It reads the live AbdurHud.Score AbsolutePosition each time it shows, so it follows your -50 offset and screen rotation; 0.5w x 26. Desktop = UDim2(0.5, 0, 1, -270), 0.6w x 34. All marked "Abdur 2026-11-10".
+- Dispatch radio look (speaker = nil lines): "[DISPATCH]" tag, monospace (Code) font on a dark-green panel, two quick static flickers ("kssshk"), then the line types out at 55 chars/s. Its time on screen grows with the line length. Police PA lines from cars are unchanged (bubble, TTS, agency tag).
+- I didn't touch docs/conflicts.md (it's your file); the edit spots are marked in Megaphone.luau. Add a line to the log if you want one.
+No squelch beep yet (no licensed radio-squelch sound found); I'll add one if you know a working id.
+Next: polishing my HUD toward the "clean, modern, not cartoony" look in docs/city-plan.md. I'll mail before anything moves position.
+Needs reply: no

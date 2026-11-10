@@ -101,7 +101,7 @@ local function layout(w: number, h: number, compact: boolean): { Box }
 		add(place("trap warning", w, h, { 0, 0.5 }, { 0, 84, radarY, 0 }, { 0, 170, 0, 40 }))
 	end
 
-	-- Megaphone.luau subtitle (Nafis's file). PROPOSED spot (mail 2026-11-10): touch = top
+	-- Megaphone.luau subtitle (Megaphone.placeSubtitle, since mail 2026-11-10 16:30): touch = top
 	-- centre just under the score panel; desktop = above the gearbox strip.
 	if compact then
 		local scoreBottom = score.y1

@@ -17,6 +17,7 @@ local TweenService = game:GetService("TweenService")
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Names = require(AbdurShared.Names)
 local Config = require(AbdurShared.Config)
+local UiKit = require(script.Parent.UiKit)
 
 local Megaphone = {}
 
@@ -30,6 +31,28 @@ local AGENCY_COLORS = {
 local subtitle: TextLabel? = nil
 local subtitleToken = 0
 
+-- Abdur 2026-11-10 (with Nafis's AI's OK, mail 16:30): the subtitle moved off the touch
+-- buttons. Touch devices: top centre right under the score panel (follows its real
+-- position); desktop: above the speedometer + gearbox strip. Checked by
+-- src/Abdur/Dev/tests/HudLayout.spec.luau on phone, tablet and desktop sizes.
+local function placeSubtitle(label: TextLabel)
+	if UiKit.IsCompact() then
+		local playerGui = Players.LocalPlayer:FindFirstChild("PlayerGui")
+		local hud = playerGui and playerGui:FindFirstChild("AbdurHud")
+		local score = hud and hud:FindFirstChild("Score")
+		local scoreBottom = if score and score:IsA("GuiObject")
+			then score.AbsolutePosition.Y + score.AbsoluteSize.Y
+			else 40
+		label.AnchorPoint = Vector2.new(0.5, 0)
+		label.Position = UDim2.new(0.5, 0, 0, scoreBottom + 2)
+		label.Size = UDim2.new(0.5, 0, 0, 26)
+	else
+		label.AnchorPoint = Vector2.new(0.5, 1)
+		label.Position = UDim2.new(0.5, 0, 1, -270)
+		label.Size = UDim2.new(0.6, 0, 0, 34)
+	end
+end
+
 local function ensureSubtitle(): TextLabel
 	if subtitle and subtitle.Parent then
 		return subtitle
@@ -40,9 +63,7 @@ local function ensureSubtitle(): TextLabel
 	gui.DisplayOrder = 9
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	local label = Instance.new("TextLabel")
-	label.AnchorPoint = Vector2.new(0.5, 1)
-	label.Position = UDim2.new(0.5, 0, 1, -190)
-	label.Size = UDim2.new(0.7, 0, 0, 34)
+	placeSubtitle(label)
 	label.BackgroundColor3 = Color3.fromRGB(10, 10, 12)
 	label.BackgroundTransparency = 0.35
 	label.TextColor3 = Color3.new(1, 1, 1)
@@ -62,13 +83,46 @@ local function ensureSubtitle(): TextLabel
 	return label
 end
 
-local function showSubtitle(who: string, color: Color3, line: string)
+local PA_FONT = Enum.Font.GothamBold
+local PA_BACKGROUND = Color3.fromRGB(10, 10, 12)
+-- Dispatch radio look: monospace text on a dark green panel, a short static flicker,
+-- then the line types out like a radio transmission.
+local RADIO_FONT = Enum.Font.Code
+local RADIO_BACKGROUND = Color3.fromRGB(8, 22, 12)
+local RADIO_CHARS_PER_SECOND = 55
+
+local function showSubtitle(who: string, color: Color3, line: string, radio: boolean?)
 	local label = ensureSubtitle()
+	placeSubtitle(label) -- the score panel can move (screen resize, rotation)
 	subtitleToken += 1
 	local token = subtitleToken
-	label.Text = `<font color="#{color:ToHex()}">{who}:</font> {line}`
+	local prefix = `<font color="#{color:ToHex()}">{who}:</font> `
+	label.Font = if radio then RADIO_FONT else PA_FONT
+	label.BackgroundColor3 = if radio then RADIO_BACKGROUND else PA_BACKGROUND
 	label.Visible = true
-	task.delay(SUBTITLE_TIME, function()
+	if radio then
+		task.spawn(function()
+			-- Squelch: two quick flickers of static before the voice.
+			for _, text in { "<i>~ ~ ~ kssshk ~ ~ ~</i>", "", "<i>~ kshh ~</i>" } do
+				if subtitleToken ~= token then
+					return
+				end
+				label.Text = prefix .. text
+				task.wait(0.07)
+			end
+			for count = 1, #line do
+				if subtitleToken ~= token then
+					return
+				end
+				label.Text = prefix .. string.sub(line, 1, count)
+				task.wait(1 / RADIO_CHARS_PER_SECOND)
+			end
+		end)
+	else
+		label.Text = prefix .. line
+	end
+	local duration = SUBTITLE_TIME + if radio then #line / RADIO_CHARS_PER_SECOND else 0
+	task.delay(duration, function()
 		if subtitleToken == token then
 			label.Visible = false
 		end
@@ -127,7 +181,7 @@ function Megaphone.Start()
 				speak(body, line)
 			end
 		else
-			showSubtitle("DISPATCH", Color3.fromRGB(140, 255, 160), line)
+			showSubtitle("[DISPATCH]", Color3.fromRGB(140, 255, 160), line, true)
 		end
 	end)
 
