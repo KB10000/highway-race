@@ -26,6 +26,7 @@ local LANE_CORRECTION_MAX = 10
 type TrafficCar = {
 	model: Model,
 	body: BasePart,
+	halfWidth: number, -- half the visible (skin) width, for near-miss gaps
 	drive: LinearVelocity,
 	lane: number,
 	speed: number,
@@ -35,6 +36,7 @@ type TrafficCar = {
 
 type PlayerCar = {
 	player: Player,
+	model: Model,
 	body: BasePart,
 	along: number,
 	lateral: number,
@@ -46,7 +48,6 @@ local passState: { [Player]: { [Model]: number } } = {}
 local lastCrash: { [Player]: number } = {}
 local random = Random.new()
 
-local trafficHalfWidth = TrafficConfig.Size.X / 2
 local minNearMissSpeed = Units.MphToStudsPerSecond(NearMissConfig.MinPlayerMph)
 
 local function getFolder(): Folder
@@ -88,6 +89,7 @@ local function getPlayerCars(): { PlayerCar }
 		if body and player then
 			table.insert(result, {
 				player = player,
+				model = car,
 				body = body,
 				along = Highway.GetDistanceAlong(body.Position),
 				lateral = Highway.GetLateralOffset(body.Position),
@@ -129,7 +131,8 @@ local function spawnTraffic(lane: number, along: number)
 	local model = CarBuilder.BuildTrafficCar(
 		CFrame.lookAt(position, position + Highway.Direction),
 		TrafficConfig.Size,
-		colors[random:NextInteger(1, #colors)]
+		colors[random:NextInteger(1, #colors)],
+		TrafficConfig.Skin
 	)
 	model:SetAttribute("Owner", "Nafis")
 	model:SetAttribute(Contract.Attributes.Speed, laneSpeed(lane))
@@ -144,6 +147,7 @@ local function spawnTraffic(lane: number, along: number)
 	traffic[model] = {
 		model = model,
 		body = body,
+		halfWidth = (model:GetAttribute("Width") or TrafficConfig.Size.X) / 2,
 		drive = body:FindFirstChild("Drive") :: LinearVelocity,
 		lane = lane,
 		speed = speed,
@@ -240,7 +244,8 @@ local function detectNearMisses()
 			state[model] = relative
 			if previous and previous > 0 and relative <= 0 and speed >= minNearMissSpeed and not crashedRecently then
 				local lateralGap = math.abs(Highway.GetLateralOffset(position) - playerCar.lateral)
-				local edgeGap = lateralGap - playerCar.body.Size.X / 2 - trafficHalfWidth
+				local playerWidth = playerCar.model:GetAttribute("Width") or playerCar.body.Size.X
+				local edgeGap = lateralGap - playerWidth / 2 - car.halfWidth
 				if edgeGap >= 0 and edgeGap <= NearMissConfig.MaxEdgeGap then
 					Contract.NearMiss:Fire(player, model, edgeGap)
 				end

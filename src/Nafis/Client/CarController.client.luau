@@ -151,7 +151,13 @@ local function startDriving(humanoid: Humanoid, seat: VehicleSeat)
 		lastCrash = 0,
 		connections = {},
 	}
-	table.insert(current.connections, body.Touched:Connect(onTouched))
+	-- Crashes come from the car's collision surface: the Blender skin parts when
+	-- the car has a model, or the Body box for placeholder cars (CanTouch on both).
+	for _, part in car:GetDescendants() do
+		if part:IsA("BasePart") and part.CanTouch and not part:IsA("Seat") and not part:IsA("VehicleSeat") then
+			table.insert(current.connections, part.Touched:Connect(onTouched))
+		end
+	end
 	table.insert(
 		current.connections,
 		car.AncestryChanged:Connect(function()

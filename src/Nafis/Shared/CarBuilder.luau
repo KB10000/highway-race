@@ -1,16 +1,28 @@
--- Builds car models from simple parts. One collision box ("Body", the
--- PrimaryPart) slides on the road with zero friction; constraints drive it.
--- Everything else is visual: massless, welded, no collision.
+-- Builds car models. Every car has one invisible-to-physics-logic box, "Body"
+-- (the PrimaryPart), that slides on the road with zero friction; constraints
+-- drive it.
+--
+-- With a Blender model ("skin") imported under ReplicatedStorage/Assets, the
+-- skin's mesh parts are welded on as massless parts in the CarSkin collision
+-- group: they are what hits other cars and barriers, so crashes happen at the
+-- visible surface. The Body box becomes an invisible CarChassis that only
+-- touches the road.
+--
+-- Without a skin (not imported yet), the car falls back to placeholder blocks
+-- and the Body box (CarSolid) does both jobs.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Highway = require(ReplicatedStorage.Shared.Highway)
+local CollisionGroups = require(ReplicatedStorage.Shared.CollisionGroups)
 
 local CarBuilder = {}
 
 local BODY_PHYSICS = PhysicalProperties.new(0.7, 0, 0, 100, 100)
 local WHEEL_COLOR = Color3.fromRGB(20, 20, 22)
 local GLASS_COLOR = Color3.fromRGB(25, 35, 45)
+local PAINTED_PARTS = { Body = true, Roof = true, Mirrors = true }
+local LIGHT_PARTS = { Headlights = true, Taillights = true }
 
 local function makePart(name: string, size: Vector3, cframe: CFrame, color: Color3, parent: Instance): Part
 	local part = Instance.new("Part")
@@ -25,26 +37,69 @@ local function makePart(name: string, size: Vector3, cframe: CFrame, color: Colo
 	return part
 end
 
+local function weld(part: BasePart, body: BasePart)
+	part.Anchored = false
+	part.Massless = true
+	local constraint = Instance.new("WeldConstraint")
+	constraint.Part0 = body
+	constraint.Part1 = part
+	constraint.Parent = part
+end
+
 local function weldVisual(part: BasePart, body: BasePart)
 	part.CanCollide = false
 	part.CanQuery = false
 	part.CanTouch = false
-	part.Massless = true
-	local weld = Instance.new("WeldConstraint")
-	weld.Part0 = body
-	weld.Part1 = part
-	weld.Parent = part
+	weld(part, body)
 end
 
--- `cframe` is a point on the road surface, facing the direction of travel.
-local function buildShell(name: string, cframe: CFrame, size: Vector3, color: Color3)
-	local model = Instance.new("Model")
-	model.Name = name
+-- The imported Blender model for a car, or nil if it hasn't been imported yet.
+-- `path` is relative to ReplicatedStorage/Assets/Nafis, e.g. {"Vehicles", "Starter"}.
+function CarBuilder.FindSkin(path: { string }): Model?
+	local node: Instance? = ReplicatedStorage:FindFirstChild("Assets")
+	node = node and node:FindFirstChild("Nafis")
+	for _, name in path do
+		node = node and node:FindFirstChild(name)
+	end
+	if node and node:IsA("Model") then
+		return node
+	end
+	return nil
+end
 
-	local body = makePart("Body", size, cframe * CFrame.new(0, size.Y / 2 + 0.05, 0), color, model)
-	body.CustomPhysicalProperties = BODY_PHYSICS
-	model.PrimaryPart = body
+-- Clones `template` onto `body`: its bottom centre sits on the road point
+-- `cframe`, every mesh part is welded on as a massless CarSkin part.
+-- Returns the skin's width (studs).
+local function attachSkin(model: Model, body: BasePart, cframe: CFrame, template: Model, color: Color3): number
+	local skin = template:Clone()
+	local boxCFrame, boxSize = skin:GetBoundingBox()
+	local bottomCentre = boxCFrame * CFrame.new(0, -boxSize.Y / 2, 0)
+	skin:PivotTo(cframe * bottomCentre:Inverse() * skin:GetPivot())
 
+	for _, part in skin:GetDescendants() do
+		if not part:IsA("BasePart") then
+			continue
+		end
+		part.CanCollide = true
+		part.CanTouch = true
+		part.CanQuery = true
+		part.CollisionGroup = CollisionGroups.Skin
+		if PAINTED_PARTS[part.Name] then
+			part.Color = color
+		elseif part.Name == "Glass" then
+			part.Transparency = 0.2
+			part.Reflectance = 0.15
+		elseif LIGHT_PARTS[part.Name] then
+			part.Material = Enum.Material.Neon
+		end
+		weld(part, body)
+		part.Parent = model
+	end
+	skin:Destroy()
+	return boxSize.X
+end
+
+local function buildPlaceholder(model: Model, body: BasePart, size: Vector3)
 	local cabinSize = Vector3.new(size.X - 1.2, 1.9, size.Z * 0.45)
 	local cabin = makePart(
 		"Cabin",
@@ -71,6 +126,30 @@ local function buildShell(name: string, cframe: CFrame, size: Vector3, color: Co
 			weldVisual(wheel, body)
 		end
 	end
+end
+
+-- `cframe` is a point on the road surface, facing the direction of travel.
+local function buildShell(name: string, cframe: CFrame, size: Vector3, color: Color3, skin: Model?)
+	CollisionGroups.Setup()
+
+	local model = Instance.new("Model")
+	model.Name = name
+
+	local body = makePart("Body", size, cframe * CFrame.new(0, size.Y / 2 + 0.05, 0), color, model)
+	body.CustomPhysicalProperties = BODY_PHYSICS
+	model.PrimaryPart = body
+
+	if skin then
+		body.Name = "Chassis"
+		body.Transparency = 1
+		body.CanTouch = false
+		body.CollisionGroup = CollisionGroups.Chassis
+		model:SetAttribute("Width", attachSkin(model, body, cframe, skin, color))
+	else
+		body.CollisionGroup = CollisionGroups.Solid
+		model:SetAttribute("Width", size.X)
+		buildPlaceholder(model, body, size)
+	end
 
 	local center = Instance.new("Attachment")
 	center.Name = "Center"
@@ -82,8 +161,10 @@ end
 -- Player car: a VehicleSeat for input, a body-relative LinearVelocity ("Drive")
 -- for speed + grip, and an AngularVelocity ("Turn") for steering that also
 -- keeps the car upright. The client controller sets both while driving.
-function CarBuilder.BuildPlayerCar(cframe: CFrame, size: Vector3, color: Color3): Model
-	local model, body, center = buildShell("PlayerCar", cframe, size, color)
+-- `vehicleId` picks the skin at Assets/Nafis/Vehicles/<vehicleId>.
+function CarBuilder.BuildPlayerCar(cframe: CFrame, size: Vector3, color: Color3, vehicleId: string?): Model
+	local skin = if vehicleId then CarBuilder.FindSkin({ "Vehicles", vehicleId }) else nil
+	local model, body, center = buildShell("PlayerCar", cframe, size, color, skin)
 
 	local seat = Instance.new("VehicleSeat")
 	seat.Name = "DriverSeat"
@@ -128,8 +209,10 @@ end
 
 -- Traffic car: server-owned, holds its lane's speed along the highway and
 -- faces Highway.Direction. The traffic script steers it back to its lane centre.
-function CarBuilder.BuildTrafficCar(cframe: CFrame, size: Vector3, color: Color3): Model
-	local model, body, center = buildShell("TrafficCar", cframe, size, color)
+-- `skinName` picks Assets/Nafis/Traffic/<skinName>; nil (or not imported) = blocks.
+function CarBuilder.BuildTrafficCar(cframe: CFrame, size: Vector3, color: Color3, skinName: string?): Model
+	local skin = if skinName then CarBuilder.FindSkin({ "Traffic", skinName }) else nil
+	local model, body, center = buildShell("TrafficCar", cframe, size, color, skin)
 
 	local drive = Instance.new("LinearVelocity")
 	drive.Name = "Drive"

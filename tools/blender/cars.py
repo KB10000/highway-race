@@ -1,0 +1,368 @@
+"""Procedural car models for Highway Race (Blender 5.x).
+
+Builds a car from a spec: a lofted, rounded body with cut wheel arches, a glass
+cabin that narrows toward the roof, a painted roof, mirrors, lights, trim and
+five-spoke wheels. Objects are named for the Roblox side: Body, Glass, Roof,
+Mirrors, Headlights, Taillights, Trim, Wheels, Rims.
+
+Follows docs/art-pipeline.md: 1 unit = 1 stud, front = -Y, up = +Z, origin at
+the bottom centre. Run from Blender MCP:
+
+    path = r"<repo>/tools/blender/cars.py"
+    ns = {"__name__": "cars", "__file__": path}
+    exec(compile(open(path, encoding="utf-8").read(), path, "exec"), ns)
+    result = ns["build"]("Starter")          # build into the current scene
+    result = ns["build_and_export"]("Starter")  # build + export art/export/Nafis/StarterCar.fbx
+"""
+
+import math
+import os
+
+import bmesh
+import bpy
+from mathutils import Matrix, Vector
+
+KEEP_OBJECTS = {"PreviewCam", "PreviewSun"}
+
+
+# ---------------------------------------------------------------- helpers
+
+
+def clear_scene():
+    for obj in list(bpy.data.objects):
+        if obj.name not in KEEP_OBJECTS:
+            bpy.data.objects.remove(obj, do_unlink=True)
+    for mesh in list(bpy.data.meshes):
+        if mesh.users == 0:
+            bpy.data.meshes.remove(mesh)
+    for mat in list(bpy.data.materials):
+        if mat.users == 0:
+            bpy.data.materials.remove(mat)
+
+
+def material(name, rgb, metallic=0.0, rough=0.5, emission=0.0):
+    mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes["Principled BSDF"]
+    bsdf.inputs["Base Color"].default_value = (*rgb, 1)
+    bsdf.inputs["Metallic"].default_value = metallic
+    bsdf.inputs["Roughness"].default_value = rough
+    if emission:
+        bsdf.inputs["Emission Color"].default_value = (*rgb, 1)
+        bsdf.inputs["Emission Strength"].default_value = emission
+    return mat
+
+
+def lerp(a, b, t):
+    return a + (b - a) * t
+
+
+def sample(curve, y):
+    """Smooth lookup on a list of (y, value) keys."""
+    if y <= curve[0][0]:
+        return curve[0][1]
+    for (y0, v0), (y1, v1) in zip(curve, curve[1:]):
+        if y <= y1:
+            t = (y - y0) / (y1 - y0)
+            return lerp(v0, v1, t * t * (3 - 2 * t))
+    return curve[-1][1]
+
+
+def cosine_spacing(a, b, count):
+    """`count` values from a to b, packed tighter near both ends (rounder noses)."""
+    return [a + (b - a) * (0.5 - 0.5 * math.cos(math.pi * i / (count - 1))) for i in range(count)]
+
+
+def link_mesh(name, bm, mat):
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    mesh.materials.append(mat)
+    return obj
+
+
+def loft(name, ys, bottom, top, half_bottom, half_top, mat, ring=40, power=4.0):
+    """Rounded cross-sections lofted along Y. Each section is a superellipse
+    whose half-width goes from half_bottom (its bottom) to half_top (its top)."""
+    bm = bmesh.new()
+    rings = []
+    for y in ys:
+        zb, zt = sample(bottom, y), sample(top, y)
+        wb, wt = sample(half_bottom, y), sample(half_top, y)
+        zc, hh = (zb + zt) / 2, (zt - zb) / 2
+        verts = []
+        for i in range(ring):
+            a = 2 * math.pi * i / ring
+            c, s = math.cos(a), math.sin(a)
+            u = math.copysign(abs(c) ** (2 / power), c)
+            v = math.copysign(abs(s) ** (2 / power), s)
+            verts.append(bm.verts.new((u * lerp(wb, wt, (v + 1) / 2), y, zc + v * hh)))
+        rings.append(verts)
+    for r0, r1 in zip(rings, rings[1:]):
+        for i in range(ring):
+            j = (i + 1) % ring
+            bm.faces.new((r0[i], r0[j], r1[j], r1[i]))
+    bm.faces.new(list(reversed(rings[0])))
+    bm.faces.new(rings[-1])
+    return link_mesh(name, bm, mat)
+
+
+def add_box(bm, size, center, rot=None):
+    res = bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.scale(bm, vec=size, verts=res["verts"])
+    if rot is not None:
+        bmesh.ops.rotate(bm, verts=res["verts"], cent=(0, 0, 0), matrix=rot)
+    bmesh.ops.translate(bm, vec=center, verts=res["verts"])
+
+
+def add_wheel_cylinder(bm, radius, depth, center, segments):
+    res = bmesh.ops.create_cone(bm, cap_ends=True, segments=segments, radius1=radius, radius2=radius, depth=depth)
+    bmesh.ops.rotate(bm, verts=res["verts"], cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi / 2, 3, "Y"))
+    bmesh.ops.translate(bm, verts=res["verts"], vec=center)
+
+
+def select_only(obj):
+    for other in bpy.context.selected_objects:
+        other.select_set(False)
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+
+
+def apply_modifiers(obj):
+    select_only(obj)
+    for mod in list(obj.modifiers):
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+
+
+def bevel(obj, width, segments=2, angle=None):
+    mod = obj.modifiers.new("Bevel", "BEVEL")
+    mod.width = width
+    mod.segments = segments
+    if angle is not None:
+        mod.limit_method = "ANGLE"
+        mod.angle_limit = math.radians(angle)
+    apply_modifiers(obj)
+
+
+def smooth(obj, angle=35):
+    select_only(obj)
+    try:
+        bpy.ops.object.shade_smooth_by_angle(angle=math.radians(angle))
+    except Exception:  # older Blender
+        bpy.ops.object.shade_smooth()
+
+
+def cut_arches(body, axles, radius, height, width, well_depth=1.25):
+    """Wheel wells: short cutters on each side only, so the hood and boot stay whole."""
+    cutters = []
+    for y in axles:
+        for side in (-1, 1):
+            bm = bmesh.new()
+            add_wheel_cylinder(bm, radius, 2 * well_depth, (side * width / 2, y, height), 40)
+            cutters.append(link_mesh("ArchCutter", bm, body.data.materials[0]))
+    for cutter in cutters:
+        mod = body.modifiers.new("Arch", "BOOLEAN")
+        mod.operation = "DIFFERENCE"
+        mod.object = cutter
+        mod.solver = "EXACT"
+    apply_modifiers(body)
+    for cutter in cutters:
+        bpy.data.objects.remove(cutter, do_unlink=True)
+
+
+# ---------------------------------------------------------------- the car
+
+
+def build_from_spec(s):
+    clear_scene()
+    paint = material("Paint", s["paint"], metallic=0.5, rough=0.3)
+    glass = material("Glass", (0.04, 0.06, 0.09), metallic=0.2, rough=0.05)
+    rubber = material("Rubber", (0.025, 0.025, 0.025), rough=0.85)
+    rim = material("Rim", (0.72, 0.72, 0.75), metallic=0.95, rough=0.2)
+    head = material("Headlight", (1.0, 0.97, 0.88), emission=3.0)
+    tail = material("Taillight", (0.85, 0.03, 0.03), emission=3.0)
+    trim = material("Trim", (0.05, 0.05, 0.055), rough=0.55)
+    L, W = s["length"], s["width"]
+    half = s["body_half"]
+
+    # Body shell with wheel arches.
+    body = loft(
+        "Body",
+        cosine_spacing(-L / 2, L / 2, 48),
+        s["body_bottom"],
+        s["body_top"],
+        half,
+        s["body_half_top"],
+        paint,
+        ring=44,
+        power=4.5,
+    )
+    cut_arches(body, s["axles"], s["wheel_r"] + 0.25, s["wheel_r"] + 0.05, W)
+    smooth(body)
+
+    # Glass cabin, narrowing toward the roof, sunk slightly into the body.
+    c0, c1 = s["cabin"][0][0], s["cabin"][-1][0]
+    belt = s["belt"]
+    glass_obj = loft(
+        "Glass",
+        cosine_spacing(c0, c1, 30),
+        [(c0, belt - 0.2), (c1, belt - 0.2)],
+        s["cabin"],
+        s["cabin_half"],
+        s["cabin_half_top"],
+        glass,
+        ring=32,
+        power=3.4,
+    )
+    smooth(glass_obj)
+
+    # Painted roof panel over the glass.
+    r0, r1 = s["roof_span"]
+    rys = [r0 + (r1 - r0) * i / 15 for i in range(16)]
+    roof = loft(
+        "Roof",
+        rys,
+        [(y, sample(s["cabin"], y) - 0.3) for y in rys],
+        [(y, sample(s["cabin"], y) + 0.03) for y in rys],
+        [(y, sample(s["cabin_half_top"], y) * 0.86) for y in rys],
+        [(y, sample(s["cabin_half_top"], y) * 0.74) for y in rys],
+        paint,
+        ring=32,
+        power=5,
+    )
+    smooth(roof)
+
+    # Mirrors on the doors.
+    bm = bmesh.new()
+    for side in (-1, 1):
+        x = side * (sample(s["cabin_half"], s["mirror_y"]) + 0.15)
+        add_box(bm, (0.45, 0.3, 0.28), (x, s["mirror_y"], belt + 0.05))
+    bevel(link_mesh("Mirrors", bm, paint), 0.08)
+
+    # Lights and black trim, set into the nose and tail.
+    hl, tl, tr = bmesh.new(), bmesh.new(), bmesh.new()
+    front, rear = -L / 2, L / 2
+    for side in (-1, 1):
+        add_box(
+            hl,
+            (1.4, 0.7, 0.3),
+            (side * (sample(half, front + 0.4) - 0.95), front + 0.45, s["light_z"]),
+            Matrix.Rotation(side * 0.22, 3, "Z") @ Matrix.Rotation(-0.35, 3, "X"),  # follows the hood slope
+        )
+        add_box(
+            tl,
+            (1.55, 0.5, 0.36),
+            (side * (sample(half, rear - 0.3) - 0.85), rear - 0.3, s["tail_z"]),
+            Matrix.Rotation(-side * 0.2, 3, "Z"),
+        )
+    add_box(tr, (W * 0.36, 0.5, 0.36), (0, front + 0.32, s["light_z"] - 0.22))  # grille
+    add_box(tr, (W * 0.62, 0.5, 0.24), (0, front + 0.45, 1.12))  # lower intake
+    add_box(tr, (W * 0.7, 0.5, 0.22), (0, rear - 0.3, 1.0))  # rear valance
+    for name, bm_, mat in (("Headlights", hl, head), ("Taillights", tl, tail), ("Trim", tr, trim)):
+        bevel(link_mesh(name, bm_, mat), 0.05)
+
+    # Wheels: tyres plus five-spoke rims.
+    tyres, rims = bmesh.new(), bmesh.new()
+    track = W / 2 - s["wheel_w"] / 2 - 0.1
+    r, w = s["wheel_r"], s["wheel_w"]
+    for x in (-track, track):
+        for y in s["axles"]:
+            add_wheel_cylinder(tyres, r, w, (x, y, r), 32)
+            add_wheel_cylinder(rims, r * 0.66, w + 0.04, (x, y, r), 24)
+            for k in range(5):
+                add_box(rims, (w + 0.08, 0.16, r * 1.24), (x, y, r), Matrix.Rotation(2 * math.pi * k / 5, 3, "X"))
+    wheels = link_mesh("Wheels", tyres, rubber)
+    bevel(wheels, 0.14, 3, angle=40)
+    smooth(wheels, 50)
+    link_mesh("Rims", rims, rim)
+
+    return stats()
+
+
+def stats():
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    tris, lo, hi = {}, Vector((1e9,) * 3), Vector((-1e9,) * 3)
+    for obj in bpy.context.scene.objects:
+        if obj.type != "MESH":
+            continue
+        evaluated = obj.evaluated_get(depsgraph)
+        mesh = evaluated.to_mesh()
+        mesh.calc_loop_triangles()
+        tris[obj.name] = len(mesh.loop_triangles)
+        evaluated.to_mesh_clear()
+        for corner in obj.bound_box:
+            world = obj.matrix_world @ Vector(corner)
+            lo = Vector(map(min, lo, world))
+            hi = Vector(map(max, hi, world))
+    return {
+        "triangles": tris,
+        "total": sum(tris.values()),
+        "size": [round(v, 2) for v in (hi - lo)],
+        "min": [round(v, 2) for v in lo],
+    }
+
+
+# ---------------------------------------------------------------- specs
+
+SPECS = {
+    # Player starter car: low two-door coupe. Collider in CarConfig: 7 x 2.2 x 15.
+    "Starter": {
+        "export_name": "StarterCar",
+        "paint": (0.72, 0.05, 0.06),
+        "width": 7.0,
+        "length": 15.0,
+        "body_bottom": [(-7.5, 0.95), (-6.8, 0.55), (6.8, 0.55), (7.5, 0.95)],
+        "body_top": [(-7.5, 1.35), (-7.0, 1.95), (-5.0, 2.3), (-2.4, 2.55), (4.6, 2.7), (6.4, 2.65), (7.5, 2.15)],
+        "body_half": [(-7.5, 2.6), (-6.6, 3.35), (-4.5, 3.5), (4.5, 3.5), (6.7, 3.4), (7.5, 2.9)],
+        "body_half_top": [(-7.5, 2.3), (-6.6, 3.0), (0, 3.2), (6.7, 3.05), (7.5, 2.6)],
+        "belt": 2.6,
+        "cabin": [(-2.6, 2.6), (-1.6, 3.15), (-0.3, 3.75), (0.4, 3.92), (2.6, 3.92), (3.6, 3.7), (5.0, 2.75)],
+        "cabin_half": [(-2.6, 3.0), (0.0, 3.15), (5.0, 2.95)],
+        "cabin_half_top": [(-2.6, 2.7), (0.0, 2.55), (5.0, 2.5)],
+        "roof_span": (0.1, 3.1),
+        "mirror_y": -2.0,
+        "light_z": 1.55,
+        "tail_z": 2.2,
+        "wheel_r": 1.2,
+        "wheel_w": 0.95,
+        "axles": (-4.55, 4.65),
+    },
+    # Traffic: everyday four-door sedan, taller and boxier. Collider: 7 x 2.6 x 14.
+    "Sedan": {
+        "export_name": "TrafficSedan",
+        "paint": (0.55, 0.57, 0.6),
+        "width": 7.0,
+        "length": 14.0,
+        "body_bottom": [(-7.0, 1.0), (-6.4, 0.65), (6.4, 0.65), (7.0, 1.0)],
+        "body_top": [(-7.0, 1.75), (-6.6, 2.35), (-4.4, 2.65), (-2.6, 2.85), (4.4, 2.95), (6.2, 2.9), (7.0, 2.45)],
+        "body_half": [(-7.0, 2.8), (-6.3, 3.35), (-4.0, 3.45), (4.0, 3.45), (6.3, 3.35), (7.0, 3.0)],
+        "body_half_top": [(-7.0, 2.6), (-6.3, 3.05), (0, 3.15), (6.3, 3.05), (7.0, 2.75)],
+        "belt": 2.9,
+        "cabin": [(-2.9, 2.9), (-1.9, 3.75), (-0.9, 4.45), (-0.3, 4.6), (3.0, 4.6), (3.8, 4.35), (4.9, 3.0)],
+        "cabin_half": [(-2.9, 3.0), (0.0, 3.1), (4.9, 3.0)],
+        "cabin_half_top": [(-2.9, 2.75), (0.0, 2.7), (4.9, 2.65)],
+        "roof_span": (-0.2, 3.4),
+        "mirror_y": -2.3,
+        "light_z": 1.9,
+        "tail_z": 2.45,
+        "wheel_r": 1.15,
+        "wheel_w": 0.9,
+        "axles": (-4.3, 4.3),
+    },
+}
+
+
+def build(name):
+    return build_from_spec(SPECS[name])
+
+
+def build_and_export(name, owner="Nafis"):
+    result = build(name)
+    export_path = os.path.join(os.path.dirname(__file__), "export_fbx.py")
+    ns = {"__name__": "export_fbx", "__file__": export_path}
+    exec(compile(open(export_path, encoding="utf-8").read(), export_path, "exec"), ns)
+    result["export"] = ns["export"](owner, SPECS[name]["export_name"])
+    return result

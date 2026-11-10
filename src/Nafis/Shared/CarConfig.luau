@@ -51,7 +51,8 @@ local CarConfig = {
 	},
 
 	Traffic = {
-		Size = Vector3.new(7, 2.6, 14),
+		Size = Vector3.new(7, 2.6, 14), -- physics box; the visible model is the skin below
+		Skin = "Sedan", -- Blender model at ReplicatedStorage/Assets/Nafis/Traffic/Sedan
 		-- Each lane has one speed so traffic never rear-ends itself: lane 1 (left) is
 		-- fastest, the last lane slowest.
 		FastLaneMph = 70,

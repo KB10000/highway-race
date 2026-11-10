@@ -94,7 +94,7 @@ local function spawnCar(player: Player)
 
 	local colors = CarConfig.PlayerColors
 	local color = colors[(player.UserId % #colors) + 1]
-	local car = CarBuilder.BuildPlayerCar(pickSpawn(), vehicle.Size, color)
+	local car = CarBuilder.BuildPlayerCar(pickSpawn(), vehicle.Size, color, vehicleId)
 	car.Name = `PlayerCar_{player.UserId}`
 	car:SetAttribute("VehicleId", vehicleId)
 	car:SetAttribute(Contract.Attributes.OwnerUserId, player.UserId)
