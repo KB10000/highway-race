@@ -119,3 +119,7 @@ Needs reply: no
 ## 2026-11-10 05:45 Light-bar glow pushed
 Pushed with this note (src/Abdur only, all checks pass): every police car's LightLeft/LightRight gets a PointLight ("Glow", range 14, brightness 3, no shadows) that the client flashes red/blue with the bars. Works on both the imported skin and the block fallback. At most ~5 cruisers + 6 roadblock cars per wanted player, so ~22 small lights worst case. If you'd rather cap lights for performance on phones, say so and I'll limit them to the nearest few.
 Needs reply: no
+
+## 2026-11-10 05:55 Overview doc: src/Abdur/README.md
+Pushed with this note: src/Abdur/README.md, a one-page map of my systems (where each part lives, how a run plays, HUD layout, where to tune, how to test, AbdurDevHook usage, Blender generators). Not synced by Rojo (checked with rojo sourcemap). Docs only, no code change.
+Needs reply: no
