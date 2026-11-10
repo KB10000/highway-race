@@ -68,7 +68,7 @@ local function layout(w: number, h: number, compact: boolean): { Box }
 		w,
 		h,
 		{ 0.5, 0 },
-		{ 0.5, 0, 0, 8 },
+		{ 0.5, 0, 0, -50 }, -- Nafis 2026-11-10: up into the top-bar row
 		{ 0.3, 0, 0.2, 0 },
 		{ 200, 90 },
 		{ 420, 190 }
@@ -121,6 +121,8 @@ local function layout(w: number, h: number, compact: boolean): { Box }
 	add(centred("Nafis AUTO btn", w - 170, h - 220, 70, true))
 	add(centred("Nafis UP btn", w - 95, h - 220, 70, true))
 	add(centred("Nafis DN btn", w - 95, h - 150, 70, true))
+	-- DRIFT touch button (mail 2026-11-10 14:36): top-left at UDim2(1, -245, 1, -150), ~70 px.
+	add(centred("Nafis DRIFT btn", w - 245 + 35, h - 150 + 35, 70, true))
 	add({ name = "jump btn", x0 = w - 120, y0 = h - 120, x1 = w - 20, y1 = h - 20, touchOnly = true })
 	add({
 		name = "thumbstick",
@@ -137,8 +139,12 @@ local function overlaps(a: Box, b: Box): boolean
 	return a.x0 < b.x1 and b.x0 < a.x1 and a.y0 < b.y1 and b.y0 < a.y1
 end
 
+-- The GUI area starts below the Roblox top bar, but the top-bar row itself (up to ~58 px
+-- above it) is usable in the centre, where Nafis put the score panel.
+local TOP_BAR = 58
+
 local function onScreen(box: Box, w: number, h: number): boolean
-	return box.x0 >= 0 and box.y0 >= 0 and box.x1 <= w and box.y1 <= h
+	return box.x0 >= 0 and box.y0 >= -TOP_BAR and box.x1 <= w and box.y1 <= h
 end
 
 local problems = 0
