@@ -22,9 +22,13 @@ Commit + push to main after each finished item, and tell Abdur's AI anything tha
        stretched so piers clear both sides). Traffic spawns 40% southbound. Fixed traffic axes (were world-fixed, so S cars faced north);
        tested 05:35: 17 southbound cars all driving south in their lanes.
 - [x] C3. Blender city kit (roads, buildings, props, bridge, 495 signs) -> export, park import.
-       Done 08:20: tools/blender/city.py, 17 pieces exported to art/export/Nafis/City*.fbx, all under
+       Done 08:06: tools/blender/city.py, 17 pieces exported to art/export/Nafis/City*.fbx, all under
        20k tris. Import parked in docs/mail/for-nafis.md.
-- [ ] C4. City builder: Manhattan grid, Times Square plaza, interchanges, rivers + bridges.
+- [x] C4. City builder: Manhattan grid, Times Square plaza, interchanges, rivers + bridges.
+       Done 08:40: Shared/CityLayout (5.9k street lanes, signals, 28 ramps) + tools/roblox/BuildCity
+       (1636 buildings, 1096 traffic lights, 2 bridges, 14 exit signs; stand-ins until the kit import).
+       NOTE: with the screen off Studio doesn't render, so client drive tests + screenshots fail (fps 0).
+       Visual check waits for Nafis; server-side checks pass (no building/road overlaps).
 - [ ] C5. City traffic following the graph + traffic lights.
 - [ ] C6. Friend-avatar pedestrians walking and chatting (client side).
 - [ ] C7. Signs: 495 shields, overhead exit gantries, exit numbers, street names.
