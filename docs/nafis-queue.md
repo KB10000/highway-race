@@ -52,8 +52,10 @@ Commit + push to main after each finished item, and tell Abdur's AI anything tha
        lining up with each car's seat and glass, and top speeds 180/195/215 mph.
        Done (server-side): all 4 cars spawn skinned (9 skin parts), driver seated, head 0.56-0.64
        below the roof (scales 0.53/0.62/0.59/0.42). First-person interior alignment needs a visual check.
-- [ ] 4. Map wrap: drive past WrapAt and check the teleport is seamless (scenery pop, police and
+- [~] 4. Map wrap: drive past WrapAt and check the teleport is seamless (scenery pop, police and
        traffic carried along, no crash on the jump).
+       Added the southbound loop (the S carriageway had no wrap: drivers would hit the void at the start)
+       + the server's CarTeleported for it. The wrap runs on the client, so the actual jump needs a screen-on test.
 - [ ] 5. Performance: count map parts, check StreamingEnabled and frame time while driving;
        if heavy, merge tiles or turn on streaming with sensible radii.
 - [ ] 6. Touch controls on a phone-size viewport: steering, gear buttons, camera button vs

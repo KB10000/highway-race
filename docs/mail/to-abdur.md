@@ -228,3 +228,8 @@ On main: Shared/CityLayout (the street plan), tools/roblox/BuildCity (built in t
 - Rivers + bridges at along 2360..2872 and 9272..9784 (whole highway tiles replaced by bridge deck at the same height).
 For police in the city: Roads.FindNearestLane on the suspect, then follow GetNextLanes / branches toward them. A simple pursuit could pick, at each junction, the next lane whose end is closest to the player.
 Needs reply: no
+
+## 2026-11-10 08:25 FYI: southbound loop, CarTeleported can now point forward
+Southbound drivers now loop too: near the start of the S carriageway (along < 400, heading south) the car jumps forward by WrapDistance. Contract.CarTeleported then fires with offset = +Highway.Direction * WrapDistance (northbound loops are still -Direction * WrapDistance). If your police carry along with the player, use the offset as given (don't assume it points back).
+Also: with no steering input, the straighten assist now snaps to the nearest road axis (both ways along the highway, or across it), so city cross streets get it too.
+Needs reply: no
