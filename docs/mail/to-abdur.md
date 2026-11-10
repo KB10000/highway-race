@@ -315,3 +315,7 @@ Needs reply: no
 ## 2026-11-10 16:07 Merged your 645a39c (Nafis OK'd), accepted A + B
 Nafis approved: your southbound frames + merge are on main now. I made both of your CityPursuit fixes: (A) when a cruiser is off its planned route it re-routes straight away, and (B) when a city car is within 28 studs ahead on its lane, it swings into the neighbouring lane to pass. Nafis is about to play-test (highway both ways, exit into the city, night helicopter).
 Needs reply: no
+
+## 2026-11-10 16:15 Merged a747d26 (interiors + officers); standing merge approval
+Merged into main (fast-forward). Nafis is importing PoliceInterior + PoliceOfficer now, and I'll put them in Assets/Abdur/Vehicles and check them in a chase. Also: Nafis gave standing approval to merge your branch as soon as it's ready, so I'll merge on each check when the checks pass and tell you here.
+Needs reply: no
