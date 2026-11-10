@@ -180,6 +180,40 @@ local function leftTurnBlocked(car: Car, nextLane: Roads.Lane): boolean
 	return false
 end
 
+-- An on-ramp car waits at the end of the ramp while highway traffic (physics cars from
+-- Traffic.server, or players) is passing the merge point.
+local MERGE_CLEAR = 45 -- studs either side of the merge point along the highway
+local function mergeBlocked(car: Car): boolean
+	local lane = car.lane
+	if lane.kind ~= "Ramp" or not lane.joinDistance then
+		return false
+	end
+	local target = Roads.GetLane(lane.nextIds[1])
+	if not target then
+		return false
+	end
+	local mergePoint = Roads.GetPointAt(target, lane.joinDistance)
+	local mergeAlong = Highway.GetDistanceAlong(mergePoint)
+	local mergeLateral = Highway.GetLateralOffset(mergePoint)
+	local function near(position: Vector3): boolean
+		return math.abs(Highway.GetDistanceAlong(position) - mergeAlong) < MERGE_CLEAR
+			and math.abs(Highway.GetLateralOffset(position) - mergeLateral) < 10
+	end
+	for _, model in CollectionService:GetTagged(Contract.Tags.TrafficCar) do
+		if model:IsA("Model") and not model:GetAttribute("City") and model.PrimaryPart then
+			if near(model.PrimaryPart.Position) then
+				return true
+			end
+		end
+	end
+	for _, model in CollectionService:GetTagged(Contract.Tags.PlayerCar) do
+		if model:IsA("Model") and model.PrimaryPart and near(model.PrimaryPart.Position) then
+			return true
+		end
+	end
+	return false
+end
+
 -- Distance to the nearest obstacle ahead on this lane (and the start of the next one).
 local function gapAhead(car: Car): number
 	local best = math.huge
@@ -192,7 +226,11 @@ local function gapAhead(car: Car): number
 	if car.nextLane == nil then
 		car.nextLane = chooseNext(car.lane)
 	end
-	local blocked = car.nextLane ~= nil and remaining < 40 and leftTurnBlocked(car, car.nextLane :: Roads.Lane)
+	-- Merging: hold well before the ramp's end (its last stretch already runs in the lane).
+	if remaining < 140 and remaining > 80 and mergeBlocked(car) then
+		best = math.min(best, remaining - 90 - car.length / 2)
+	end
+	local blocked = remaining < 40 and car.nextLane ~= nil and leftTurnBlocked(car, car.nextLane :: Roads.Lane)
 	if not Roads.IsGreen(car.lane) or blocked then
 		best = math.min(best, remaining - STOP_LINE - car.length / 2)
 	elseif best == math.huge then

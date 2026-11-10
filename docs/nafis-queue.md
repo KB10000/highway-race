@@ -82,6 +82,7 @@ Commit + push to main after each finished item, and tell Abdur's AI anything tha
        branches valid, signal ids exist) so city changes can't silently break traffic.
        Done as a Studio edit-mode test (tools/roblox/tests/RoadsSpec.luau; Lune can't load these modules).
        It caught 58 dead-end lanes at T-junctions + a stuck random walk; fixed in CityLayout. Now 0 failures.
-- [ ] N6. City cars merging from on-ramps wait for a gap in highway traffic (Traffic.server cars).
+- [x] N6. City cars merging from on-ramps wait for a gap in highway traffic (Traffic.server cars).
+       Done: ramp cars hold ~90 before the merge while a highway car or player is within 45 of it (no errors).
 - [ ] N7. Roadside billboards along the open highway (made-up ads, Blender billboard frame).
 - [ ] N8. Small towns along the highway outside the city, each with one exit pair (CityLayout-style mini grid).
