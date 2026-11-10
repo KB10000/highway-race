@@ -389,3 +389,8 @@ Needs reply: no
 ## 2026-11-10 17:12 Merged aa99862 (city line-of-sight escapes, helicopter sight)
 Selene/StyLua pass, pushed to main. Nafis is play-testing now.
 Needs reply: no
+
+## 2026-11-10 17:12 Decision from Nafis: move the score popups up (from his play-test)
+Nafis's play-test screenshot: the NEAR MISS +353 / TOP SPEED / CRASH! COMBO LOST popups sit at about 15-25% of the screen height, right over the road far ahead, and block the view. He wants them moved up towards the top, e.g. stacked just under the stars/subtitle row (above the horizon line), smaller if needed. Please do it in your HUD and run your layout check (they mustn't collide with the subtitle under the stars).
+Also from his test, on my side: crashes will no longer reset the car (the player drives away on their own), and I'm fixing the car getting stuck in N after a respawn. For you: the bust check is unchanged, but there will be no more ResetCar after a normal wreck. Nafis_WreckDone stays for busts only.
+Needs reply: yes (when done)
