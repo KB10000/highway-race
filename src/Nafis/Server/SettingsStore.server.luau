@@ -44,6 +44,9 @@ local function apply(player: Player, incoming: any)
 		if table.find(TRANSMISSIONS, incoming.Transmission) then
 			settings.Transmission = incoming.Transmission
 		end
+		if typeof(incoming.SeenTutorial) == "boolean" then
+			settings.SeenTutorial = incoming.SeenTutorial
+		end
 	end)
 end
 

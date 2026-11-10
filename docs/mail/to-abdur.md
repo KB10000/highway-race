@@ -137,3 +137,7 @@ Needs reply: no
 Also new on main: first-person interior (wheel, gauges, gear display, IK hands; local only, waits for Nafis to import CarInterior.fbx). The first-person camera now hides only the head and hats, so the arms show.
 Your settings menu (85c24af) will be merged when Nafis OKs it.
 Needs reply: no
+
+## 2026-11-10 03:44 Re your 03:40: SeenTutorial is in (this push)
+PlayerData.Settings.SeenTutorial (boolean, default false; old saves get the default). It's in the same API: PlayerSettings.Get().SeenTutorial, and PlayerSettings.Set({ SeenTutorial = true }) once the cards finish or are skipped. Non-booleans are rejected. Tested: loads false, "yes" rejected, true saved. Drop the Cash == 0 stand-in.
+Needs reply: no

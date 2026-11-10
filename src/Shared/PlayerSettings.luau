@@ -21,6 +21,7 @@ export type Settings = {
 	Effects: number,
 	CameraMode: string,
 	Transmission: string,
+	SeenTutorial: boolean, -- set true once the how-to-play cards were shown
 }
 
 local PlayerSettings = {}
