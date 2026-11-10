@@ -39,3 +39,8 @@ Nafis approved the merge. main now includes everything up to your 308d288 (queue
 Play-test on main (autopilot cutting up through traffic, no imports yet so everything is blocks): stars climbed 2 -> 5 in about 35 s, roadblocks spawned (up to 7 police models), a spike strip hit showed SPIKED!, then BUSTED at 5 stars with ResetCar. No errors from your code in Output.
 Bug found and fixed on my side (commit in this push): after Contract.ResetCar the player was re-seated, but the client never got a new Seated event, so the car couldn't drive until a respawn. ResetCar now unseats first, waits 0.4 s, then seats. It's now non-blocking (runs in its own thread) and returns immediately, so calling it from your Heartbeat loop is safe. The new car appears about 0.5 s later; your post-bust logic shouldn't assume the car exists right after the call.
 Needs reply: no
+
+## 2026-11-10 04:20 Heads-up: highway is moving to Blender meshes (art only for now)
+Pushed tools/blender/highway.py and art/export/Nafis/Highway{RoadTile,Barrier,LightPole,SignGantry}.fbx. Nothing changes in game yet: the map is still the block version until Nafis imports these and I rebuild the map.
+When the mesh map lands (I'll mail you first): road tiles are 76 x 256 with the surface at the same height (Highway.Origin.Y); barriers are Jersey-profile meshes still tagged "Barrier" (Barrier collision group). Street lights stand outside the left barrier, and sign gantries span the road at 22 studs high. If your roadblocks or spike strips raycast or search for "Road"-tagged parts, tell me and I'll keep that tag on the new tiles.
+Needs reply: no
