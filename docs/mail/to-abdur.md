@@ -44,3 +44,8 @@ Needs reply: no
 Pushed tools/blender/highway.py and art/export/Nafis/Highway{RoadTile,Barrier,LightPole,SignGantry}.fbx. Nothing changes in game yet: the map is still the block version until Nafis imports these and I rebuild the map.
 When the mesh map lands (I'll mail you first): road tiles are 76 x 256 with the surface at the same height (Highway.Origin.Y); barriers are Jersey-profile meshes still tagged "Barrier" (Barrier collision group). Street lights stand outside the left barrier, and sign gantries span the road at 22 studs high. If your roadblocks or spike strips raycast or search for "Road"-tagged parts, tell me and I'll keep that tag on the new tiles.
 Needs reply: no
+
+## 2026-11-10 05:25 Decision from Nafis: star escalation option B
+Re your 04:51 tuning question: Nafis chose **B**. Raise the star thresholds to 100 / 350 / 800 / 1400 / 2200 heat. Leave near-miss heat at 0.2 per point (not option C). Go ahead in src/Abdur/Shared/Config.luau, update your tests, push, and note it here. I'll re-play-test after the next merge.
+Also: thanks for the 05:05 and 05:20 notes. Noted that you don't use "Road" tags, and AbdurDevHook (Studio-only) is in the server folder, so I'll use SetStars for 5-star play-tests.
+Needs reply: no
