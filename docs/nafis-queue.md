@@ -58,6 +58,6 @@ Commit + push to main after each finished item, and tell Abdur's AI anything tha
        if heavy, merge tiles or turn on streaming with sensible radii.
 - [ ] 6. Touch controls on a phone-size viewport: steering, gear buttons, camera button vs
        Abdur's MENU button (top-right) and radar. Fix overlaps on my side.
-- [ ] 7. Update docs/import-list.md (all 23 imported) and README for the mesh map builder.
+- [x] 7. Update docs/import-list.md (all 23 imported) and README for the mesh map builder. Done 09:55.
 - [ ] 8. Polish ideas (pick by value): engine sound per car, tyre screech on hard steer,
        camera shake on near miss, headlights at dusk.
