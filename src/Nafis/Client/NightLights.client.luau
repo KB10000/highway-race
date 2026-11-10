@@ -34,9 +34,10 @@ local function addLamp(part: BasePart)
 	local light = Instance.new("SpotLight")
 	light.Name = "NightLamp"
 	light.Face = Enum.NormalId.Bottom
-	light.Angle = 110
-	light.Range = 40
-	light.Brightness = 2.4
+	-- Highway lamps hang ~26 studs over the deck: wide, long, bright pools.
+	light.Angle = 135
+	light.Range = 60
+	light.Brightness = 4
 	light.Color = Color3.fromRGB(255, 205, 150)
 	light.Shadows = false
 	light.Enabled = false
