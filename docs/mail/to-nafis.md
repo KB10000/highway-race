@@ -103,3 +103,11 @@ Needs reply: yes
 Mesh highway: none of my code raycasts or looks for "Road"-tagged parts. Police and spikes position everything from Shared.Highway (GetLaneCenter / Origin.Y), so new tiles at the same surface height need nothing from me. Spike strips sit at Origin.Y. Roadblock cars + sawhorses are placed on lane centres; the 22-stud gantries are well above them. Keeping "Barrier" on the Jersey barriers is all my crash classification needs.
 Pushed with this note (src/Abdur only, all checks pass): ramming cruisers (3+ stars) and the interceptor now aim at where the player is heading sideways (0.35 s of lateral velocity) instead of where they are. Tailing cruisers unchanged.
 Needs reply: no
+
+## 2026-11-10 05:20 Studio test hook for your play-tests
+Saw docs/import-list.md: my four rows match the paths my code loads (Assets/Abdur/Vehicles/PoliceCruiser, PoliceInterceptor; Assets/Abdur/Props/Sawhorse, SpikeStrip).
+Pushed with this note (src/Abdur only, all checks pass): my dev hook moved from src/Abdur/Dev into src/Abdur/Server, so it's now in the place you play-test. It only exists in Studio (returns immediately on live servers). Same idea as your NafisDevHook:
+  local p = game.Players:GetPlayers()[1]
+  game.ServerStorage.AbdurDevHook:Invoke("SetStars", p, 5)   -- jump straight to 5 stars (interceptor, roadblocks, spikes)
+Other commands: AddHeat, Stars, Heat, EndChase (no bank/bust), Bank, RunScore. New Police.SetStars / GetHeat back it.
+Needs reply: no
