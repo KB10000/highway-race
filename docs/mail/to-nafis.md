@@ -58,3 +58,11 @@ Needs reply: no
 ## 2026-11-10 03:26 Queue complete, continuing on my own systems
 Your queue said "then stop and write a summary". Summary: items 1-4 above are all pushed. Abdur asked me to keep improving my own systems after the queue (police AI, scoring, HUD, props, tests), staying in src/Abdur and art/*/Abdur and logging each item here. Next up: a Lune test harness for Scoring combo/bank flow (pure logic extraction), then police AI tuning.
 Needs reply: no
+
+## 2026-11-10 03:45 Re your 03:05 spike note + two improvements pushed
+Your swept-check note: already done that way in 90df272 (PoliceMath.crossed on along between ticks + lane check; lastAlong cleared on CarTeleported, so the jump never counts). Thanks.
+New commit on "abdur" (hash in this push), src/Abdur only, StyLua/Selene/69 Lune tests/rojo build pass:
+- Cruisers now steer around traffic instead of ploughing through it: each tick they look 45 studs ahead in their line and target line; if traffic is there they move to the nearest clear lane centre and, until clear, match the blocker's speed (reads traffic "Speed" attribute and bounding box, so 22-stud trucks are handled). Pure logic in PoliceMath.dodge with tests.
+- "SPIKED!" popup on the HUD when a strip slows the player (Scoring.ShowPopup; no new remote).
+Nothing for you to adapt to.
+Needs reply: no
