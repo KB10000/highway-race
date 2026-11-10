@@ -139,6 +139,18 @@ local CarConfig = {
 		BarrierScrapeKeep = 0.985, -- per-touch speed kept while scraping a barrier
 	},
 
+	-- Gearbox shared by every car (top speed per gear scales with the car's MaxSpeedMph).
+	Transmission = {
+		GearTopFractions = { 0.24, 0.4, 0.55, 0.7, 0.85, 1.0 }, -- each gear's top speed / car top speed
+		IdleRPM = 900,
+		RedlineRPM = 7200,
+		AutoUpshiftRPM = 6900,
+		AutoDownshiftRPM = 3200,
+		ShiftTime = 0.2, -- seconds of cut power while the gear changes
+		LowGearBoost = 0.08, -- extra pull per gear below top gear
+		DefaultMode = "Auto", -- "Auto" or "Manual"
+	},
+
 	-- Sounds: licensed Creator Store audio (Roblox Resources / Pro Sound Effects),
 	-- usable in any experience.
 	Sounds = {

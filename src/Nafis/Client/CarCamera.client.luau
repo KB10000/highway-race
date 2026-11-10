@@ -130,11 +130,12 @@ local function update(dt: number)
 		cframe = CFrame.lookAt(position, focus)
 	else
 		local size = body.Size
-		local mount = if mode == "Dashboard"
-			then CFrame.new(0, size.Y / 2 + 0.9, -size.Z / 2 + 2.5)
-			else CFrame.new(-0.6, size.Y / 2 + 2.6, size.Z * 0.12)
+		-- First person: the driver's eyes, about 2.6 studs above the seat top.
+		local eye = if mode == "Dashboard"
+			then (body.CFrame * CFrame.new(0, size.Y / 2 + 0.9, -size.Z / 2 + 2.5)).Position
+			else (current.seat.CFrame * CFrame.new(0, current.seat.Size.Y / 2 + 2.6, -0.2)).Position
 		local pitch = math.rad(-C.InteriorPitchDegrees * accelRatio)
-		cframe = CFrame.lookAt(Vector3.zero, forward) + (body.CFrame * mount).Position
+		cframe = CFrame.lookAt(Vector3.zero, forward) + eye
 		cframe *= CFrame.Angles(pitch, 0, 0)
 		setCharacterHidden(true)
 	end
