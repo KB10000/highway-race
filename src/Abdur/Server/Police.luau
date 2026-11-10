@@ -195,6 +195,9 @@ type Chase = {
 	lastHeatSent: number, -- os.clock() of the last heat-bar update while not wanted
 	sentHeat: number, -- heat the client last saw while not wanted
 	lastAlong: number?, -- player's distance along the highway on the previous tick
+	lastWorldAlong: number?, -- world Highway along on the previous tick (loop detection)
+	selfShift: Vector3?, -- loop offset the police tick already applied (skip the signal)
+	selfShiftAt: number,
 	noCarTime: number,
 	nextMegaphone: number, -- os.clock() of the next random megaphone line
 	frame: Frame, -- carriageway the player is on (police and traps work in its coordinates)
@@ -242,6 +245,9 @@ local function getChase(player: Player): Chase
 			lastHeatSent = 0,
 			sentHeat = 0,
 			lastAlong = nil,
+			lastWorldAlong = nil,
+			selfShift = nil,
+			selfShiftAt = 0,
 			noCarTime = 0,
 			nextMegaphone = 0,
 			frame = NORTH,
@@ -922,10 +928,40 @@ local function updateRoadblocks(chase: Chase, playerBody: BasePart, now: number,
 	end
 end
 
+-- Moves every police unit and trap of a chase by `offset` (the highway loop jump), so
+-- they keep their place around the player. Works for both loop directions.
+local function shiftChase(chase: Chase, offset: Vector3)
+	for _, cruiser in chase.cruisers do
+		cruiser.model:PivotTo(cruiser.model:GetPivot() + offset)
+	end
+	local frameShift = chase.frame.sign * offset:Dot(Highway.Direction)
+	for _, roadblock in chase.roadblocks do
+		for _, model in roadblock.models do
+			model:PivotTo(model:GetPivot() + offset)
+		end
+		roadblock.along += frameShift
+	end
+	for _, spikes in chase.spikes do
+		for _, model in spikes.models do
+			model:PivotTo(model:GetPivot() + offset)
+		end
+		spikes.along += frameShift
+	end
+	-- The jump itself must not count as driving over anything, or as another loop.
+	chase.lastAlong = nil
+	chase.lastWorldAlong = nil
+end
+
+-- Whether a jump in world "along" between two ticks is the highway loop (either way).
+local function isLoopJump(delta: number): boolean
+	return PoliceMath.isLoopJump(delta, Highway.WrapDistance)
+end
+
 local function updatePlayer(player: Player, chase: Chase, now: number)
 	local car, body = getPlayerBody(player)
 	if not car or not body then
 		chase.lastAlong = nil
+		chase.lastWorldAlong = nil
 		if chase.stars > 0 then
 			chase.noCarTime += TICK
 			if chase.noCarTime >= NO_CAR_GIVE_UP then
@@ -962,6 +998,21 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 			chase.respawnAt = now + 2
 		end
 	end
+	-- Highway loop: if the player jumped by the wrap distance since the last tick, move
+	-- the police with them now. The CarTeleported signal can arrive a tick later, and by
+	-- then the cruisers would already look "lost" (far beyond LoseDistance) and be
+	-- removed, ending the chase as a free escape (found by Nafis's AI, southbound loop).
+	local worldAlong = Highway.GetDistanceAlong(body.Position)
+	local previousWorld = chase.lastWorldAlong
+	chase.lastWorldAlong = worldAlong
+	if previousWorld and isLoopJump(worldAlong - previousWorld) then
+		local offset = Highway.Direction * (worldAlong - previousWorld)
+		shiftChase(chase, offset)
+		chase.lastWorldAlong = worldAlong
+		chase.selfShift = offset
+		chase.selfShiftAt = now
+	end
+
 	local previousAlong = chase.lastAlong
 	chase.lastAlong = frameAlong(frame, body.Position)
 
@@ -1103,28 +1154,19 @@ function Police.Start()
 	end)
 
 	-- The highway loop moves the player back; move their police with them.
+	-- The police tick may notice the loop jump first (it shifts the police itself, see
+	-- updatePlayer); then this signal must not shift them a second time.
 	Contract.CarTeleported:Connect(function(player, offset)
 		local chase = chases[player]
 		if not chase then
 			return
 		end
-		for _, cruiser in chase.cruisers do
-			cruiser.model:PivotTo(cruiser.model:GetPivot() + offset)
+		local selfShift = chase.selfShift
+		chase.selfShift = nil
+		if selfShift and os.clock() - chase.selfShiftAt < 3 and (selfShift - offset).Magnitude < 200 then
+			return -- already moved with the player
 		end
-		for _, roadblock in chase.roadblocks do
-			for _, model in roadblock.models do
-				model:PivotTo(model:GetPivot() + offset)
-			end
-			roadblock.along += chase.frame.sign * offset:Dot(Highway.Direction)
-		end
-		for _, spikes in chase.spikes do
-			for _, model in spikes.models do
-				model:PivotTo(model:GetPivot() + offset)
-			end
-			spikes.along += chase.frame.sign * offset:Dot(Highway.Direction)
-		end
-		-- The jump itself must not count as driving over anything.
-		chase.lastAlong = nil
+		shiftChase(chase, offset)
 	end)
 
 	Players.PlayerRemoving:Connect(function(player)

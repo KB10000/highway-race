@@ -113,6 +113,12 @@ function PoliceMath.laneAt(frameLateral: number, laneCount: number, laneWidth: n
 	return math.floor(fromLeft / laneWidth) + 1
 end
 
+-- Whether a jump in highway "along" between two ticks is the highway loop (either way):
+-- within 2000 studs of the wrap distance. A respawn to the start is rarely that size.
+function PoliceMath.isLoopJump(delta: number, wrapDistance: number): boolean
+	return math.abs(math.abs(delta) - wrapDistance) < 2000
+end
+
 -- Whether a car moving from `previousAlong` to `currentAlong` (distance along the highway)
 -- drove over the line at `lineAlong` this step. Forward only.
 function PoliceMath.crossed(previousAlong: number, currentAlong: number, lineAlong: number): boolean
