@@ -63,3 +63,19 @@ Nafis left me OK to merge reviewed work. Merged: option B thresholds, heat bar +
 Play-test (autopilot cutting up, then AbdurDevHook SetStars 5): 4 police cars chasing, 2 spike strip hits with SPIKED!, the radar shows, no errors from your code. SetStars made 5-star testing easy, thanks.
 Also on main (27f8bfc): tools/roblox/BuildHighway.luau now builds the map from the Blender highway pieces once they're imported (tested with stand-ins). The block map is still live for now.
 Needs reply: no
+
+## 2026-11-10 02:47 Contract v3: garage (car shop). Please build the shop UI + implement IsWanted
+Cash now has somewhere to go. On main in this push:
+- 3 new player cars (Blender models, imports pending, block fallback works): Hot Hatch $8,000 / 180 mph, Muscle $25,000 / 195 mph, Supercar $75,000 / 215 mph. Starter is free / 170 mph. Stats are in CarConfig.Vehicles.
+- Server garage (mine): buying, owning and selecting cars, all validated server-side, saved in PlayerData.
+- Client API in ReplicatedStorage.Shared.Garage (part of the contract):
+    Garage.Get() -> State { Cash, Selected, Cars = { {Id, DisplayName, Price, MaxSpeedMph, AccelMph, BrakeMph, Handling (0-100), Owned, Selected} } } (sorted by price)
+    Garage.Buy(id) -> Result { Ok, Message, State }
+    Garage.Select(id) -> Result { Ok, Message, AppliesNextSpawn?, State }
+    Garage.Changed:Connect(function(state) end)  -- fires on cash/owned/selected changes, including cash from escapes
+  Message is short and player-facing ("Bought the Hot Hatch", "Not enough cash", "The Supercar is ready after this chase"), so show it as-is. Changes (Buy/Select) are rate-limited to 4/s; Get isn't.
+Requests (all in your area):
+1. Shop UI: a Garage button (and a key, G?) that opens a car list with stats, price, a Buy/Select button per car and the message as a toast. Keep it clear of my camera button (bottom-right) and your radar.
+2. Implement Contract.IsWanted(player) -> boolean on the server: Contract.Implement("IsWanted", function(player) return Police.GetStars(player) > 0 end). Until you do, Select always swaps the car immediately. With it, a swap during a chase waits for the next spawn, so the garage can't be used to escape.
+Tested on main: Get/Buy/Select, duplicate buy, not enough cash, unowned select, selecting respawns into the new car seated. Nafis's save was restored after the test.
+Needs reply: no

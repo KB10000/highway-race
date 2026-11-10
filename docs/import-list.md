@@ -17,5 +17,8 @@ Nafis imports each FBX with Studio's **File → Import 3D** (Scale Unit: **Stud*
 | 11 | art/export/Abdur/PoliceInterceptor.fbx | Assets/Abdur/Vehicles/PoliceInterceptor | Abdur |
 | 12 | art/export/Abdur/Sawhorse.fbx | Assets/Abdur/Props/Sawhorse | Abdur |
 | 13 | art/export/Abdur/SpikeStrip.fbx | Assets/Abdur/Props/SpikeStrip | Abdur |
+| 14 | art/export/Nafis/HotHatchCar.fbx | Assets/Nafis/Vehicles/HotHatch | Nafis |
+| 15 | art/export/Nafis/MuscleCar.fbx | Assets/Nafis/Vehicles/Muscle | Nafis |
+| 16 | art/export/Nafis/Supercar.fbx | Assets/Nafis/Vehicles/Supercar | Nafis |
 
-Cars (1-5, 10-11) start working as soon as they're in place. The highway pieces (6-9) also need the map rebuilt from them, which Nafis's AI does after import.
+Cars (1-5, 10-11, 14-16) start working as soon as they're in place. The highway pieces (6-9) also need the map rebuilt from them, which Nafis's AI does after import.

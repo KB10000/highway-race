@@ -35,6 +35,25 @@ devHook.OnInvoke = function(action: string, player: Player, ...: any)
 		Contract.ResetCar(player)
 	elseif action == "SlowCar" then
 		Contract.SlowCar(player, ...)
+	elseif action == "GetData" then
+		-- Snapshot of the player's save, so a test can put it back afterwards.
+		local PlayerData = require(script.Parent.PlayerData) :: any
+		local data = PlayerData.Get(player)
+		return data
+			and table.clone(data)
+			and {
+				Cash = data.Cash,
+				OwnedCars = table.clone(data.OwnedCars),
+				SelectedCar = data.SelectedCar,
+			}
+	elseif action == "SetData" then
+		local PlayerData = require(script.Parent.PlayerData) :: any
+		local snapshot = ...
+		PlayerData.Update(player, function(data)
+			data.Cash = snapshot.Cash
+			data.OwnedCars = table.clone(snapshot.OwnedCars)
+			data.SelectedCar = snapshot.SelectedCar
+		end)
 	else
 		error(`unknown action {action}`)
 	end

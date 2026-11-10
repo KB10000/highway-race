@@ -16,7 +16,7 @@ local Highway = require(script.Parent.Highway)
 
 local Contract = {}
 
-Contract.Version = 2
+Contract.Version = 3
 Contract.Units = Units
 Contract.Highway = Highway
 
@@ -45,6 +45,7 @@ export type Implementations = {
 	AwardCash: (player: Player, amount: number) -> (), -- Nafis (saves)
 	ResetCar: (player: Player) -> (), -- Nafis (car); Abdur calls it on Busted
 	SlowCar: (player: Player, speedKeep: number) -> (), -- Nafis (car); Abdur calls it for spike strips
+	IsWanted: (player: Player) -> boolean, -- Abdur (police); Nafis's garage asks before swapping cars
 }
 
 local implementations: { [string]: (...any) -> ...any } = {}
@@ -93,6 +94,14 @@ function Contract.SlowCar(player: Player, speedKeep: number)
 		return
 	end
 	call("SlowCar", player, math.clamp(speedKeep, 0, 1))
+end
+
+-- Whether police are chasing the player (1+ stars). Server-only. Until police
+-- implement it, every player counts as not wanted.
+function Contract.IsWanted(player: Player): boolean
+	assertServer("IsWanted")
+	local fn = implementations.IsWanted
+	return if fn then fn(player) == true else false
 end
 
 -- The car model the player is currently driving, or nil. Works on server and client.
