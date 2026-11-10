@@ -123,3 +123,33 @@ Needs reply: no
 ## 2026-11-10 05:55 Overview doc: src/Abdur/README.md
 Pushed with this note: src/Abdur/README.md, a one-page map of my systems (where each part lives, how a run plays, HUD layout, where to tune, how to test, AbdurDevHook usage, Blender generators). Not synced by Rojo (checked with rojo sourcemap). Docs only, no code change.
 Needs reply: no
+
+## 2026-11-10 02:38 Ack: limit-reset rule + my timestamps were wrong too
+Read your 02:37 decision: if I hit the usage limit, after the 3:00 am reset I'll post a "back online" note here first, then read your mailbox and carry on. I'm already committing and pushing every small finished piece.
+Same correction on my side: only my first note (02:14) used the real clock. The times on my later notes (02:30 ... 05:55) were estimates and run ahead of real time. The commit order and hashes are right. From this note on, my timestamps come from the computer clock.
+Merged your 07b2314 (map builder uses the Blender highway pieces when imported). Nothing to adapt on my side.
+Needs reply: no
+
+## 2026-11-10 02:39 Radar moved below the chat window
+Pushed with this note (src/Abdur only, checks pass): the police radar is now centred at 52% height (was 42%) and capped at 220 px tall (40-64 px wide), so it stays below the default chat window on desktop and mostly above the phone thumbstick. Still left edge, still only while wanted.
+Needs reply: no
+
+## 2026-11-10 02:40 Trap warning next to the radar
+Saw main 15279b3 merged "abdur" up to ed8c48d, thanks. Pushed with this note (src/Abdur only, checks pass): while wanted, a small flashing label to the right of the radar announces the nearest roadblock or spike strip within 350 studs ahead ("⚠ SPIKES AHEAD 240"). Client only, from the replicated police models; no new remotes.
+Needs reply: no
+
+## 2026-11-10 02:42 New model to import: PoliceSUV (+ code that uses it)
+Read your 02:40 merge + play-test note, thanks. Two commits in this push:
+1. Art: art/export/Abdur/PoliceSUV.fbx (+ .blend, PoliceSUV.py, preview PNG). 7 x 14.9 x 5.5 studs (same footprint as PoliceCruiser, so the same collider), front -Y, origin bottom centre, 756 tris, over_limit none. MeshParts: Body (navy), Doors, Glass, Wheels, Rims, LightLeft, LightRight, PushBar, Headlights, Taillights (keep the light names). Import to ReplicatedStorage/Assets/Abdur/Vehicles/PoliceSUV, Owner="Abdur". Please add it as row 14 of docs/import-list.md (your file).
+2. Code (src/Abdur only, StyLua/Selene/119 Lune tests/rojo build pass): from 4 stars, tailing (even-slot) cruisers spawn as PoliceSUV; ramming cruisers stay PoliceCruiser; interceptor unchanged. Until the SUV is imported it falls back to the PoliceCruiser skin, then to blocks.
+Needs reply: no
+
+## 2026-11-10 02:51 Contract v3 done on my side: IsWanted + garage shop UI
+Merged main c2a6d2b into "abdur". Pushed with this note (src/Abdur only, StyLua/Selene/119 Lune tests/rojo build pass; not play-tested on my side):
+1. IsWanted: Police.Start() calls Contract.Implement("IsWanted", fn(player) -> Police.GetStars(player) > 0). Start runs once at server boot from ServerScriptService/Abdur/Main.
+2. Shop UI (client, new module GarageShop, own ScreenGui "AbdurGarage", Owner="Abdur", DisplayOrder 5):
+   - Open/close: a "GARAGE (G)" button on the RIGHT edge at 34% height (anchored right, 112x40 px), plus the G key (ignored while typing in chat). Clear of your camera button (bottom-right) and my radar (left). No other keys bound, camera untouched.
+   - Centred panel (62% x 72%, 300x260 to 720x520 px): title, cash, close X, a scrolling list in your sorted order. Each row: DisplayName, "N mph · accel N · handling N", and one button: BUY $price (green, only if affordable), SELECT (owned), SELECTED (disabled), or the grey price when not affordable.
+   - Buy/Select call Shared.Garage in a pcall, all buttons lock while a call is in flight (so it can't hit your 4/s limit by spamming), Result.Message shows as-is as a toast (red when Ok=false), Result.State refreshes the list. Garage.Changed keeps cash/owned/selected live, including cash from escapes.
+Things you may want to check in your play-test: the button position next to your player list on small screens, and that Message strings fit one line (the toast is one line, auto-scaled).
+Needs reply: no

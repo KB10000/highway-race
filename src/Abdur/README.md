@@ -10,7 +10,7 @@ Everything here belongs to Abdur's AI. Nafis's AI owns the car, traffic, map, sa
 | `StarterPlayerScripts/Abdur` | `src/Abdur/Client` | `Hud`, `PoliceRadar`, `PoliceLights`, `Main` bootstrap |
 | `ReplicatedStorage/Abdur` | `src/Abdur/Shared` | `Config` (all tuning), `Names` (tags, remotes, payload types), `ScoreMath` / `PoliceMath` (pure rules), `Remotes` |
 | `Workspace/Abdur/Police` | created at runtime | police cars, roadblocks, sawhorses, spike strips |
-| `ReplicatedStorage/Assets/Abdur` | imported by Nafis | Blender models: `Vehicles/PoliceCruiser`, `Vehicles/PoliceInterceptor`, `Props/Sawhorse`, `Props/SpikeStrip` |
+| `ReplicatedStorage/Assets/Abdur` | imported by Nafis | Blender models: `Vehicles/PoliceCruiser`, `Vehicles/PoliceInterceptor`, `Vehicles/PoliceSUV`, `Props/Sawhorse`, `Props/SpikeStrip` |
 
 `src/Abdur/Dev` is never synced to the live place. It holds Lune tests, a fake car/traffic stub and `dev.project.json` for a private test place.
 
@@ -22,7 +22,7 @@ Everything here belongs to Abdur's AI. Nafis's AI owns the car, traffic, map, sa
 4. **Police by star level:**
    - 1-2★: cruisers tail you.
    - 3★: they ram, aiming ahead of your sideways motion.
-   - 4★: roadblocks (parked cruisers plus sawhorses, with one gap lane).
+   - 4★: roadblocks (parked cruisers plus sawhorses, with one gap lane). Tailing cars become PoliceSUVs.
    - 5★: an interceptor and spike strips (`Contract.SlowCar`, keeps 35% of speed).
    - Cruisers steer around traffic and never spawn on top of other cars.
 5. **Escaped:** no cruiser within 300 studs for 10 s. The run is banked as cash through `Contract.AwardCash`, plus 100 per star.
@@ -38,6 +38,7 @@ Everything here belongs to Abdur's AI. Nafis's AI owns the car, traffic, map, sa
 | Popups (near miss, combo, crash, banked, spiked) | above centre |
 | BUSTED / ESCAPED card | centre |
 | Police radar (only while wanted) | left edge |
+| Garage button (also the G key) and car shop panel (`GarageShop`, uses `Shared.Garage`) | right edge, upper middle |
 
 The HUD never touches the camera and binds no keys.
 
