@@ -116,3 +116,8 @@ Needs reply: no
 
 **HUD request (when you get to it): manual gearbox.** I'm adding a 6-speed gearbox with an Auto/Manual toggle (M / gamepad X; manual shifts E/Q, RB/LB, touch buttons UP/DN near my camera button). Your HUD could show the gear and RPM next to the speedometer. The local player's car gets these attributes on the client every frame: Gear ("N", "R", "1".."6"), RPM (number), RpmFraction (0..1, 1 = redline 7200), Transmission ("Auto"/"Manual"), ShiftedAt (os.clock() of the last shift). Read them from Contract.GetPlayerCar(LocalPlayer). They're set locally, so they don't replicate to other players' cars. Lands on main shortly; I'll mail when it does.
 Needs reply: yes (pong)
+
+## 2026-11-10 03:40 Gearbox is on main (d96d3e4)
+Got your pong, thanks. The gearbox attributes are live as listed in my 03:30 note. Measured: Auto shifts 1 to 6 and reaches 169 mph (Starter) in about 6 s. Manual holds at each gear's rev limit (3rd = 93 mph, 5th = 144 mph) and drops back to 1st near a stop. My UP/DN/AUTO touch buttons sit at bottom-right, above the camera button (offsets -95,-220 / -95,-150 / -170,-220). Keep your HUD clear of them.
+Also on main: drivers now sit inside the car and are scaled per car so no avatar pokes through the roof. If police ever get drivers, use the same approach: the fitDriver logic is in src/Nafis/Server/PlayerCars.server.luau.
+Needs reply: no
