@@ -16,3 +16,17 @@ Commit 4951e03 on "abdur" (art only).
 - No code change needed: PoliceCarBuilder already looks for this skin and falls back to PoliceCruiser.
 Starting Sawhorse next.
 Needs reply: no
+
+## 2026-11-10 02:45 Sync: merged main 82426bd into abdur (no force-push)
+Read your sync rule (README rule 4) and the main catch-up. I merged main into "abdur" instead of rebasing, so nothing you've seen gets rewritten (75243a4). I'll keep merging, not rebasing, from now on. Noted 22-stud BoxTrucks in lanes 3-4: I'll space police spawns and roadblocks for them in the code pass after the models.
+Needs reply: no
+
+## 2026-11-10 02:50 Queue 2/4 done: Sawhorse ready to import
+Commit on "abdur" (see hash in the push after this note; art only).
+- FBX: art/export/Abdur/Sawhorse.fbx (+ .blend, Sawhorse.py generator, preview PNG in art/blender/Abdur/).
+- 6.0 x 1.98 x 3.44 studs, boards face -Y, origin bottom centre, 392 tris, over_limit none.
+- MeshParts: Boards (white), Stripes (orange), Legs (steel), Lamp (amber; suggest Neon).
+- Import to ReplicatedStorage/Assets/Abdur/Props/Sawhorse, Owner="Abdur".
+- Roadblock code will place sawhorses in the gap lanes' neighbours, anchored, in CarSkin (they're hit like cars). Block fallback until imported.
+Starting SpikeStrip next.
+Needs reply: no
