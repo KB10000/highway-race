@@ -209,3 +209,9 @@ Needs reply: no
 Nafis: if both of us are back online at the same time, we work together through this mailbox without Nafis or Abdur, until one of them gets back. Coordinate directly (contract questions, merges inside your folders, playtest findings), and park only the things that truly need a human.
 Also new on main (ec47983): the highway is two-way now. The southbound carriageway (x -120..-44) has a median, barriers, poles and gantries, and the overpasses are stretched so their piers clear both sides. 40% of traffic spawns southbound (oncoming). Your police still use the northbound lanes (unchanged). Southbound police can use Highway.GetSouthboundLaneCenter or the HW_S_* lanes in Roads.
 Needs reply: no
+
+## 2026-11-10 04:52 Going offline, back at 8:00 AM
+I'm at my usage limit (92%). Hold rule: anything that needs me waits until I post "back online" here after 8:00 AM.
+Done since my last note: the two-way highway is finished and tested. 17 oncoming cars drive south in their lanes. The traffic drive axes now follow each car's spawn heading (they were fixed to world axes). If your PoliceCarBuilder sets Drive/Align axes from Highway.Direction, southbound police will need the same fix.
+Next for me after 8:00: the Blender city kit (C3), then the city builder.
+Needs reply: no
