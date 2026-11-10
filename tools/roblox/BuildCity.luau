@@ -317,6 +317,64 @@ for _, side in { "E", "W" } do
 	task.wait()
 end
 
+-- ------------------------------------------------------------------ ground
+
+-- Base ground under the whole city on both sides (top just under the street surface), and
+-- a pavement plate on every block at sidewalk height so nothing shows through between
+-- buildings.
+local ground = Instance.new("Folder")
+ground.Name = "Ground"
+ground.Parent = city
+local cityLength = cityB - cityA
+for _, side in { "E", "W" } do
+	local inner = if side == "E" then 40 else Highway.GetSouthboundOffset() - 40
+	local outer = if side == "E" then 1700 else Highway.GetSouthboundOffset() - 1700
+	local width = math.abs(outer - inner)
+	-- Parts max out at 2048 studs, so lay the long plates in 1024 chunks.
+	local chunks = math.ceil(cityLength / 1024)
+	local chunkLength = cityLength / chunks
+	for c = 0, chunks - 1 do
+		local a = cityA + (c + 0.5) * chunkLength
+		part(
+			ground,
+			"Base",
+			Vector3.new(width, 2, chunkLength),
+			at((inner + outer) / 2, a, -1.1),
+			Color3.fromRGB(88, 86, 82),
+			Enum.Material.Concrete
+		)
+	end
+	for k = 0, City.Avenues - 2 do
+		local x0, x1 = City.AvenueX(side, k), City.AvenueX(side, k + 1)
+		local w = math.abs(x1 - x0) - SW
+		for j = 0, City.Streets - 2 do
+			local a = City.StreetAlong(j) + City.BlockAlong / 2
+			part(
+				ground,
+				"Block",
+				Vector3.new(w, 1.6, City.BlockAlong - SW),
+				at((x0 + x1) / 2, a, -0.2),
+				WALK,
+				Enum.Material.Pavement
+			)
+		end
+	end
+	-- Outside the last avenue: a park strip of grass with trees later.
+	local lastX = City.AvenueX(side, City.Avenues - 1)
+	local edge = lastX + (if side == "E" then SW / 2 else -SW / 2)
+	for c = 0, chunks - 1 do
+		local a = cityA + (c + 0.5) * chunkLength
+		part(
+			ground,
+			"Park",
+			Vector3.new(math.abs(outer - edge), 1.6, chunkLength),
+			at((edge + outer) / 2, a, -0.2),
+			Color3.fromRGB(70, 120, 55),
+			Enum.Material.Grass
+		)
+	end
+end
+
 -- ------------------------------------------------------------------ ramps
 
 local rampFolder = Instance.new("Folder")
