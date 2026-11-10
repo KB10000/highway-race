@@ -137,8 +137,45 @@ local function onNearMiss(player: Player, trafficCar: Model, distance: number)
 	Scoring.NearMissScored:Fire(player, points, mph)
 end
 
+-- Drifting: the server samples each player's car (its replicated velocity) a few times
+-- a second; a finished drift scores a popup and joins the near-miss combo.
+local drifts: { [Player]: ScoreMath.DriftState } = {}
+local DRIFT_STEP = 1 / ScoringConfig.DriftSampleRate
+local driftClock = 0
+
+local function sampleDrifts(now: number)
+	for _, player in Players:GetPlayers() do
+		local drift = drifts[player]
+		if not drift then
+			drift = ScoreMath.newDrift()
+			drifts[player] = drift
+		end
+		local car = Contract.GetPlayerCar(player)
+		local body = car and car.PrimaryPart
+		if not car or not body or car:GetAttribute(Contract.Attributes.Wrecked) then
+			ScoreMath.loseDrift(drift)
+			continue
+		end
+		local localVelocity = body.CFrame:VectorToObjectSpace(body.AssemblyLinearVelocity)
+		local mph = Units.StudsPerSecondToMph(Vector2.new(localVelocity.X, localVelocity.Z).Magnitude)
+		local slip = ScoreMath.slipAngle(localVelocity.X, -localVelocity.Z)
+		local ended, points = ScoreMath.stepDrift(ScoringConfig, drift, DRIFT_STEP, now, mph, slip)
+		if ended and points > 0 then
+			local run = getRun(player)
+			local cashedTotal, cashedCount = ScoreMath.addDrift(ScoringConfig, run, now, points)
+			announceCombo(player, cashedTotal, cashedCount)
+			sendPopup(player, "Drift", points)
+			sendState(player, run)
+		end
+	end
+end
+
 local function onCrash(player: Player, hitPart: BasePart)
 	local kind = classifyHit(hitPart)
+	local drift = drifts[player]
+	if drift then
+		ScoreMath.loseDrift(drift)
+	end
 	local run = getRun(player)
 	if run.comboCount > 0 then
 		local lost = ScoreMath.crash(run)
@@ -205,10 +242,16 @@ function Scoring.Start()
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		runs[player] = nil
+		drifts[player] = nil
 	end)
 
-	RunService.Heartbeat:Connect(function()
+	RunService.Heartbeat:Connect(function(dt)
 		local now = os.clock()
+		driftClock += dt
+		if driftClock >= DRIFT_STEP then
+			driftClock = math.min(driftClock - DRIFT_STEP, DRIFT_STEP)
+			sampleDrifts(now)
+		end
 		for player, run in runs do
 			if ScoreMath.comboExpired(run, now) then
 				local total, count = ScoreMath.cashInCombo(ScoringConfig, run)

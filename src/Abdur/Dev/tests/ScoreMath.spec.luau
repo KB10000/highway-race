@@ -122,6 +122,75 @@ check("bust loses run and combo", ScoreMath.loseRun(run), 140)
 check("bust empties the run", run.runScore + run.comboPoints + run.comboCount, 0)
 check("cash-in with no combo is a no-op", select(2, ScoreMath.cashInCombo(cfg, run)), 0)
 
+-- Drifting.
+local function near(a: number, b: number): boolean
+	return math.abs(a - b) < 1e-6
+end
+check("slip straight ahead", ScoreMath.slipAngle(0, 50), 0)
+check("slip 45", near(ScoreMath.slipAngle(10, 10), 45), true)
+check("slip ignores side", near(ScoreMath.slipAngle(-10, 10), 45), true)
+check("slip pure sideways", near(ScoreMath.slipAngle(10, 0), 90), true)
+check("slip reversing", ScoreMath.slipAngle(0, -10) > 90, true)
+check("slip at rest", ScoreMath.slipAngle(0, 0), 0)
+
+local drift = ScoreMath.newDrift()
+local t = 0
+local function step(seconds: number, mph: number, slip: number): (boolean, number)
+	local endedAny, scored = false, 0
+	local steps = math.floor(seconds * 10 + 0.5)
+	for _ = 1, steps do
+		t += 0.1
+		local stepEnded, stepPoints = ScoreMath.stepDrift(cfg, drift, 0.1, t, mph, slip)
+		if stepEnded then
+			endedAny, scored = true, stepPoints
+		end
+	end
+	return endedAny, scored
+end
+-- Too slow / too little angle / a spin: no drift.
+step(1, cfg.DriftMinMph - 1, 30)
+check("slow slide is no drift", drift.active, false)
+step(1, 60, cfg.DriftMinAngle - 1)
+check("small angle is no drift", drift.active, false)
+step(1, 60, cfg.DriftMaxAngle + 1)
+check("spin is no drift", drift.active, false)
+-- 2 s at min speed and min angle = 2 * DriftPointsPerSecond, scored after the grace.
+step(2, cfg.DriftMinMph, cfg.DriftMinAngle)
+check("drift active while sliding", drift.active, true)
+local ended, scored = step(0.4, 60, 0)
+check("grace keeps the drift", ended, false)
+ended, scored = step(0.3, 60, 0)
+check("drift ends after grace", ended, true)
+check("drift points", scored, math.floor(2 * cfg.DriftPointsPerSecond + 1e-6))
+check("drift reset", drift.active or drift.points ~= 0, false)
+-- Faster and wider scores more (angle bonus capped).
+step(1, cfg.DriftMinMph * 2, cfg.DriftMinAngle * 100)
+check("over max angle never starts", drift.active, cfg.DriftMinAngle * 100 <= cfg.DriftMaxAngle)
+step(1, cfg.DriftMinMph * 2, cfg.DriftMinAngle * 2)
+ended, scored = step(1, 60, 0)
+check("fast wide drift", scored, math.floor(cfg.DriftPointsPerSecond * 2 * 2 + 1e-6))
+-- Too short scores nothing.
+step(cfg.DriftMinTime - 0.2, 60, 30)
+ended, scored = step(1, 60, 0)
+check("short slide ends", ended, true)
+check("short slide scores 0", scored, 0)
+-- Crash drops it.
+step(1, 60, 30)
+check("crash loses drift points", ScoreMath.loseDrift(drift) > 0, true)
+check("crash ends drift", drift.active, false)
+
+-- A finished drift joins the combo but never sets up a lane split.
+local driftRun = ScoreMath.newRun()
+ScoreMath.addNearMiss(cfg, driftRun, 100, 100, 1, carA)
+ScoreMath.addDrift(cfg, driftRun, 100.1, 300)
+check("drift extends combo", driftRun.comboCount, 2)
+check("drift adds combo points", driftRun.comboPoints, 400)
+check("drift resets combo timer", driftRun.comboExpiresAt, 100.1 + cfg.ComboWindow)
+check("no lane split after drift", ScoreMath.isLaneSplit(cfg, driftRun, 100.2, -1, carB), false)
+local cashT, cashN = ScoreMath.addDrift(cfg, driftRun, 200, 50)
+check("expired combo cashes before a drift", cashN, 2)
+check("expired combo total", cashT, ScoreMath.comboTotal(cfg, 400, 2))
+
 print(`{passes} passed, {failures} failed`)
 if failures > 0 then
 	error("ScoreMath tests failed")

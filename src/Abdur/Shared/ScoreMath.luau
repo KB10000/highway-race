@@ -177,6 +177,92 @@ function ScoreMath.bank(config: ScoringConfig, run: RunState, bonusCash: number?
 	return cash, banked, comboTotal, comboCount
 end
 
+-- Drifting --------------------------------------------------------------------------
+-- A drift is a slide: the car moves at DriftMinAngle..DriftMaxAngle degrees off where it
+-- faces, at DriftMinMph or more. Points build while it lasts (faster and wider = more);
+-- it ends after DriftGrace seconds without a slide, and scores if it lasted DriftMinTime.
+
+export type DriftConfig = {
+	DriftMinMph: number,
+	DriftMinAngle: number,
+	DriftMaxAngle: number,
+	DriftPointsPerSecond: number,
+	DriftMaxAngleBonus: number,
+	DriftGrace: number,
+	DriftMinTime: number,
+}
+
+export type DriftState = {
+	active: boolean,
+	points: number,
+	time: number,
+	lastSlideAt: number,
+}
+
+function ScoreMath.newDrift(): DriftState
+	return { active = false, points = 0, time = 0, lastSlideAt = 0 }
+end
+
+-- Angle in degrees (0..180) between where the car faces and where it moves, flat on
+-- the ground, from the car-space velocity: `sideways` (X) and `ahead` (-Z, forward).
+function ScoreMath.slipAngle(sideways: number, ahead: number): number
+	if sideways == 0 and ahead == 0 then
+		return 0
+	end
+	return math.deg(math.atan2(math.abs(sideways), ahead))
+end
+
+-- Advances a drift by `dt` seconds. Returns (ended, points): `ended` is true on the
+-- step a drift finishes; `points` is what it scored (0 if it was too short).
+function ScoreMath.stepDrift(
+	config: DriftConfig,
+	drift: DriftState,
+	dt: number,
+	now: number,
+	mph: number,
+	slip: number
+): (boolean, number)
+	local sliding = mph >= config.DriftMinMph and slip >= config.DriftMinAngle and slip <= config.DriftMaxAngle
+	if sliding then
+		drift.active = true
+		drift.time += dt
+		local angleFactor = math.clamp(slip / config.DriftMinAngle, 1, config.DriftMaxAngleBonus)
+		drift.points += config.DriftPointsPerSecond * dt * (mph / config.DriftMinMph) * angleFactor
+		drift.lastSlideAt = now
+		return false, 0
+	end
+	if drift.active and now - drift.lastSlideAt > config.DriftGrace then
+		local points = if drift.time >= config.DriftMinTime then math.floor(drift.points) else 0
+		drift.active, drift.points, drift.time = false, 0, 0
+		return true, points
+	end
+	return false, 0
+end
+
+-- A crash (or wreck) throws the drift away. Returns the points lost.
+function ScoreMath.loseDrift(drift: DriftState): number
+	local lost = math.floor(drift.points)
+	drift.active, drift.points, drift.time = false, 0, 0
+	return lost
+end
+
+-- Adds a finished drift's points to the combo like a near miss (keeps the combo going).
+-- It isn't a pass, so it never counts towards a lane split. Returns any cash-in of an
+-- expired combo first, as (total, count).
+function ScoreMath.addDrift(config: ScoringConfig, run: RunState, now: number, points: number): (number, number)
+	local cashedTotal, cashedCount = 0, 0
+	if ScoreMath.comboExpired(run, now) then
+		cashedTotal, cashedCount = ScoreMath.cashInCombo(config, run)
+	end
+	run.comboCount += 1
+	run.comboPoints += points
+	run.comboExpiresAt = now + config.ComboWindow
+	run.lastMissTime = nil
+	run.lastMissSide = nil
+	run.lastMissCar = nil
+	return cashedTotal, cashedCount
+end
+
 -- Throws away the unbanked run and the active combo (busted). Returns the score lost
 -- (combo counted without its multiplier).
 function ScoreMath.loseRun(run: RunState): number

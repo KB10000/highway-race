@@ -71,7 +71,7 @@ export type ScoreState = {
 	comboWindow: number,
 }
 
-export type PopupKind = "NearMiss" | "Combo" | "ComboLost" | "Banked" | "RunLost" | "Spiked"
+export type PopupKind = "NearMiss" | "Combo" | "ComboLost" | "Banked" | "RunLost" | "Spiked" | "Drift"
 
 -- Payload of Abdur_ScorePopup.
 export type ScorePopup = {

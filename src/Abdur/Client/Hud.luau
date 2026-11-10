@@ -34,6 +34,7 @@ local POPUP_COLORS: { [Names.PopupKind]: Color3 } = {
 	Banked = COLORS.Good,
 	RunLost = COLORS.Bad,
 	Spiked = COLORS.Bad,
+	Drift = COLORS.Combo,
 }
 
 local MAX_POPUPS = 3
@@ -106,6 +107,8 @@ local function popupText(popup: Names.ScorePopup): string
 		return `BANKED +${formatNumber(popup.points)}`
 	elseif popup.kind == "Spiked" then
 		return "SPIKED!"
+	elseif popup.kind == "Drift" then
+		return `DRIFT +{formatNumber(popup.points)}`
 	else
 		return `RUN LOST -{formatNumber(popup.points)}`
 	end
