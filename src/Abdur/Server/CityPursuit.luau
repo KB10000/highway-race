@@ -5,6 +5,7 @@
 -- intersections and ramps to the player's lane, then close in directly once near.
 -- Returns world velocities; Police.driveCruisers turns them into PlaneVelocity.
 
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
@@ -127,8 +128,32 @@ function CityPursuit.Velocity(model: Model, body: BasePart, playerBody: BasePart
 			-- Start the route from the lane we're on now (skip lanes already passed).
 			local path = plan.route
 			local index = table.find(path, myLane.id)
-			if index then
-				path = table.move(path, index, #path, 1, {})
+			if not index then
+				-- (A, Abdur's review) Off the planned route (overshot / changed lane):
+				-- re-route from here right away instead of cutting through buildings.
+				local fresh = route(myLane.id, theirLane.id)
+				plan = { route = fresh or { myLane.id }, plannedAt = now, target = theirLane.id }
+				plans[model] = plan
+				path = plan.route
+				index = 1
+			end
+			path = table.move(path, index, #path, 1, {})
+			-- (B, Abdur's review) City traffic is server-moved and can't be pushed: if a
+			-- city car is close ahead on this lane, swing into the neighbouring lane to pass.
+			local blocked = false
+			for _, car in CollectionService:GetTagged(Contract.Tags.TrafficCar) do
+				if car:IsA("Model") and car:GetAttribute("City") and car.PrimaryPart then
+					local carLane, carD = Roads.FindNearestLane(car.PrimaryPart.Position, 4)
+					if carLane == myLane and carD > myD and carD - myD < 28 then
+						blocked = true
+						break
+					end
+				end
+			end
+			local passLane = blocked and (Roads.GetNeighbourLane(myLane, -1) or Roads.GetNeighbourLane(myLane, 1))
+			if passLane then
+				aim = (Roads.GetPointAt(passLane, math.min(myD + LOOK_AHEAD, passLane.length)))
+			else
 				aim = lookAhead(path, myD)
 			end
 		end

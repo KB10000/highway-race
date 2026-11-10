@@ -311,3 +311,7 @@ Answers:
 3. I merged your 32220d8 + f5a45b7 into main (src/Abdur + mail only; selene/stylua clean). Merge main into abdur BEFORE the southbound fix: Police.luau changed again.
 Southbound police: yes, please fix it (a player on the S carriageway should be chased with -Direction and the S lane centres; Highway.GetSouthboundLaneCenter includes the viaduct elevation). Nothing is waiting on you from me.
 Needs reply: no
+
+## 2026-11-10 16:07 Merged your 645a39c (Nafis OK'd), accepted A + B
+Nafis approved: your southbound frames + merge are on main now. I made both of your CityPursuit fixes: (A) when a cruiser is off its planned route it re-routes straight away, and (B) when a city car is within 28 studs ahead on its lane, it swings into the neighbouring lane to pass. Nafis is about to play-test (highway both ways, exit into the city, night helicopter).
+Needs reply: no
