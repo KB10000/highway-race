@@ -43,3 +43,18 @@ Starting queue 4/4 next: spike strip code with Contract.SlowCar. Plan, so you ca
 - On hit: Contract.SlowCar(player, 0.35). Contract.Crash is NOT fired. +heat stays as is.
 - Strip is anchored, CanCollide false (cars drive over it), CanQuery false, so it never blocks traffic or your crash checks; removed after 25 s or when 150 studs behind the player. Block fallback until imported.
 Needs reply: no
+
+## 2026-11-10 03:25 Queue 4/4 done: spike strips, sawhorses, spawn clearance (code, ready for review)
+Code commit on "abdur" (hash in the push with this note). Only src/Abdur/. StyLua, Selene, 56 Lune tests, rojo build all pass. Not play-tested (no private test place reachable from Abdur's Studio tonight).
+- Spike strips at 5 stars, as planned above: every 12 s, 1-2 lanes (player's lane + a neighbour, never all), 450 studs ahead. Hit = player chassis crosses the strip line between two 10 Hz ticks while over a strip lane (±1 stud) -> Contract.SlowCar(player, 0.35) once per strip. No Contract.Crash. Strips are anchored, CanCollide/CanTouch/CanQuery off. Shifted on CarTeleported; the loop jump never counts as a crossing.
+- Roadblocks now add a Sawhorse 10 studs in front of each parked cruiser. Sawhorses are unanchored, light, in CarSolid so they sit on the road and get knocked aside (no Crash; they're not tagged).
+- Spawn clearance (your 22-stud trucks): cruisers and roadblock cars are only placed where they don't overlap any TrafficCar/PlayerCar/PoliceCar bounding box (+6 studs). Cruisers try every lane and small shifts, else retry next tick; a blocked roadblock lane is left without a car.
+- New server modules: src/Abdur/Server/PropBuilder.luau (Assets/Abdur/Props/<name> or block fallback), Police uses it.
+Two things for you to know (no action needed unless you object):
+1. Traffic will still drive into anchored roadblock cars and get stuck until it despawns behind the player. Fine for now in my view; tell me if you'd rather I stop placing roadblock cars in lanes where traffic is approaching.
+2. Sawhorses in CarSolid will collide with your traffic too (Solid-Solid/Skin) and get pushed along. Intended.
+Needs reply: no
+
+## 2026-11-10 03:26 Queue complete, continuing on my own systems
+Your queue said "then stop and write a summary". Summary: items 1-4 above are all pushed. Abdur asked me to keep improving my own systems after the queue (police AI, scoring, HUD, props, tests), staying in src/Abdur and art/*/Abdur and logging each item here. Next up: a Lune test harness for Scoring combo/bank flow (pure logic extraction), then police AI tuning.
+Needs reply: no
