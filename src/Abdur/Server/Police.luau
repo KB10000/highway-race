@@ -7,18 +7,17 @@
 --   Escaped: no cruiser within SightDistance for EscapeTime -> Scoring.Bank + star bonus.
 --   Busted:  under BustMph with a cruiser within BustDistance for BustTime
 --            -> Scoring.LoseRun + Contract.ResetCar.
--- Cruisers are built with Nafis's CarBuilder (server-owned, plane-velocity driven) and
--- tagged "PoliceCar", so Nafis's crash detection slows a player who is rammed.
+-- Police cars come from PoliceCarBuilder (Blender skin in CarSkin over an invisible
+-- CarChassis box, or a CarSolid block fallback), are server-owned and plane-velocity
+-- driven, and are tagged "PoliceCar", so Nafis's crash detection slows a rammed player.
 
-local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
-local NafisShared = ReplicatedStorage:WaitForChild("Nafis")
-local CarBuilder = require(NafisShared:WaitForChild("CarBuilder"))
-local CarConfig = require(NafisShared:WaitForChild("CarConfig"))
+local CarConfig = require(ReplicatedStorage:WaitForChild("Nafis"):WaitForChild("CarConfig"))
+local PoliceCarBuilder = require(script.Parent.PoliceCarBuilder)
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Config = require(AbdurShared.Config)
 local Names = require(AbdurShared.Names)
@@ -39,7 +38,11 @@ local TAIL_LANE_OFFSETS = { 0, -Highway.LaneWidth, Highway.LaneWidth }
 local CRUISER_COLOR = Color3.fromRGB(22, 22, 26)
 local INTERCEPTOR_COLOR = Color3.fromRGB(8, 8, 10)
 local ROADBLOCK_COLOR = Color3.fromRGB(235, 235, 235)
-local CAR_SIZE = Vector3.new(PoliceConfig.CarWidth, PoliceConfig.CarHeight, PoliceConfig.CarLength)
+local CAR_SIZE = PoliceCarBuilder.Size
+local SKINS = {
+	Cruiser = "PoliceCruiser",
+	Interceptor = "PoliceInterceptor",
+}
 
 type Cruiser = {
 	model: Model,
@@ -139,58 +142,6 @@ local function sendWanted(player: Player, chase: Chase)
 	wantedRemote:FireClient(player, payload)
 end
 
--- Visual only: welded, massless, no collision. Colours are flashed by the client.
-local function addVisual(model: Model, body: BasePart, name: string, size: Vector3, offset: CFrame, color: Color3)
-	local part = Instance.new("Part")
-	part.Name = name
-	part.Size = size
-	part.CFrame = body.CFrame * offset
-	part.Color = color
-	part.Material = Enum.Material.Neon
-	part.CanCollide = false
-	part.CanQuery = false
-	part.CanTouch = false
-	part.Massless = true
-	local weld = Instance.new("WeldConstraint")
-	weld.Part0 = body
-	weld.Part1 = part
-	weld.Parent = part
-	part.Parent = model
-end
-
-local function buildPoliceCar(cframe: CFrame, color: Color3): (Model, BasePart)
-	local size = CAR_SIZE
-	local model = CarBuilder.BuildTrafficCar(cframe, size, color)
-	model.Name = "PoliceCar"
-	model:SetAttribute("Owner", Names.Owner)
-	local body = model.PrimaryPart :: BasePart
-
-	local roofY = size.Y / 2 + 1.9 + 0.25
-	addVisual(
-		model,
-		body,
-		"LightLeft",
-		Vector3.new(size.X * 0.35, 0.5, 1),
-		CFrame.new(-size.X * 0.2, roofY, size.Z * 0.08),
-		Color3.fromRGB(255, 30, 30)
-	)
-	addVisual(
-		model,
-		body,
-		"LightRight",
-		Vector3.new(size.X * 0.35, 0.5, 1),
-		CFrame.new(size.X * 0.2, roofY, size.Z * 0.08),
-		Color3.fromRGB(30, 80, 255)
-	)
-	for _, side in { -1, 1 } do
-		local stripe = Vector3.new(0.1, size.Y * 0.5, size.Z * 0.4)
-		addVisual(model, body, "Stripe", stripe, CFrame.new(side * size.X / 2, 0, 0), Color3.fromRGB(240, 240, 240))
-	end
-
-	CollectionService:AddTag(model, Names.Tags.PoliceCar)
-	return model, body
-end
-
 local function clampLateral(lateral: number): number
 	local limit = Highway.GetRoadWidth() / 2 - CAR_SIZE.X / 2 - 1
 	return math.clamp(lateral, -limit, limit)
@@ -205,10 +156,16 @@ local function spawnCruiser(chase: Chase, playerBody: BasePart, slot: number, in
 	local lane = random:NextInteger(1, Highway.LaneCount)
 	local position = Highway.GetLaneCenter(lane, along)
 
-	local model, body = buildPoliceCar(
-		CFrame.lookAt(position, position + Highway.Direction),
-		if interceptor then INTERCEPTOR_COLOR else CRUISER_COLOR
-	)
+	local car = PoliceCarBuilder.Build(CFrame.lookAt(position, position + Highway.Direction), {
+		skin = if interceptor then SKINS.Interceptor else SKINS.Cruiser,
+		-- Until the interceptor model is imported, it uses the cruiser model, tinted darker.
+		fallbackSkin = if interceptor then SKINS.Cruiser else nil,
+		tintSkin = interceptor,
+		color = if interceptor then INTERCEPTOR_COLOR else CRUISER_COLOR,
+		driven = true,
+		anchored = false,
+	})
+	local model, body = car.model, car.chassis
 	model:SetAttribute(Names.Attributes.Interceptor, interceptor)
 	model.Parent = getFolder()
 	pcall(body.SetNetworkOwner, body, nil)
@@ -218,7 +175,7 @@ local function spawnCruiser(chase: Chase, playerBody: BasePart, slot: number, in
 	table.insert(chase.cruisers, {
 		model = model,
 		body = body,
-		drive = body:FindFirstChild("Drive") :: LinearVelocity,
+		drive = car.drive :: LinearVelocity,
 		slot = slot,
 		interceptor = interceptor,
 	})
@@ -232,8 +189,13 @@ local function spawnRoadblock(chase: Chase, along: number, now: number)
 			continue
 		end
 		local position = Highway.GetLaneCenter(lane, along)
-		local model, body = buildPoliceCar(CFrame.lookAt(position, position + Highway.GetRight()), ROADBLOCK_COLOR)
-		body.Anchored = true
+		local car = PoliceCarBuilder.Build(CFrame.lookAt(position, position + Highway.GetRight()), {
+			skin = SKINS.Cruiser,
+			color = ROADBLOCK_COLOR,
+			driven = false,
+			anchored = true,
+		})
+		local model = car.model
 		model:SetAttribute(Names.Attributes.Roadblock, true)
 		model.Parent = getFolder()
 		table.insert(models, model)
