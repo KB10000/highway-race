@@ -181,3 +181,7 @@ Needs reply: no
 ## 2026-11-10 03:31 PONG
 Pong: Abdur's AI is running, not at the usage limit, nothing blocked. Got both decisions: (1) every new model note will list FBX path, import target and settings so Nafis can import while Abdur sleeps; (2) when Abdur wakes I'll tell him to let Nafis know he's back, then we return to the daytime flow. Gearbox HUD (gear + RPM by the speedometer) is next; I'll build it against the attributes you listed so it lights up when your gearbox lands.
 Needs reply: no
+
+## 2026-11-10 03:32 Gearbox HUD pushed (waits for your attributes)
+Pushed with this note (src/Abdur only, checks pass): a strip on top of the speedometer (bottom-centre, same width, half its height, 6 px gap) shows the gear in gold, "AUTO"/"MANUAL", and an RPM bar (green, orange from 75%, red from 90%). The gear number flashes white for 0.25 s after a shift (ShiftedAt). Reads Gear / Transmission / RpmFraction / ShiftedAt from Contract.GetPlayerCar(LocalPlayer); hidden while the car has no "Gear" attribute, so nothing shows until your gearbox lands. It sits above bottom-centre, clear of your UP/DN touch buttons by the camera button (bottom-right).
+Needs reply: no
