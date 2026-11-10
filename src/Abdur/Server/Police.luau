@@ -169,6 +169,39 @@ local function clampLateral(lateral: number): number
 	return math.clamp(lateral, -limit, limit)
 end
 
+local LANE_CENTRES: { number } = {}
+for lane = 1, Highway.LaneCount do
+	LANE_CENTRES[lane] = (lane - 0.5) * Highway.LaneWidth - Highway.GetRoadWidth() / 2
+end
+
+-- Traffic as obstacles for police steering, rebuilt at most once per tick.
+local obstacleCache: { PoliceMath.Obstacle } = {}
+local obstacleCacheAt = -math.huge
+
+local function getTrafficObstacles(now: number): { PoliceMath.Obstacle }
+	if now == obstacleCacheAt then
+		return obstacleCache
+	end
+	obstacleCacheAt = now
+	local obstacles: { PoliceMath.Obstacle } = {}
+	for _, traffic in CollectionService:GetTagged(Contract.Tags.TrafficCar) do
+		if not traffic:IsA("Model") or not traffic:IsDescendantOf(workspace) then
+			continue
+		end
+		local box, size = traffic:GetBoundingBox()
+		local speed = traffic:GetAttribute(Contract.Attributes.Speed)
+		table.insert(obstacles, {
+			along = Highway.GetDistanceAlong(box.Position),
+			lateral = Highway.GetLateralOffset(box.Position),
+			halfLength = math.max(size.X, size.Z) / 2,
+			halfWidth = math.min(size.X, size.Z) / 2,
+			speed = if typeof(speed) == "number" then speed else 0,
+		})
+	end
+	obstacleCache = obstacles
+	return obstacles
+end
+
 -- Whether a police car of `halfLength` studs (half its length along the road) placed at
 -- `position` would overlap any car already on the road (traffic trucks are 22 long).
 local function isClear(position: Vector3, halfLength: number): boolean
@@ -357,6 +390,7 @@ local function updateSpikes(player: Player, chase: Chase, playerBody: BasePart, 
 		then
 			spikes.hit = true
 			Contract.SlowCar(player, PoliceConfig.SpikeSpeedKeep)
+			Scoring.ShowPopup(player, "Spiked")
 		end
 		if playerAlong > spikes.along + 150 or now - spikes.spawnedAt > PoliceConfig.SpikeLifetime then
 			destroySpikes(spikes)
@@ -477,15 +511,27 @@ local function driveCruisers(chase: Chase, car: Model, playerBody: BasePart, now
 		targetLateral = clampLateral(targetLateral)
 
 		local position = body.Position
+		local along = Highway.GetDistanceAlong(position)
+		local lateral = Highway.GetLateralOffset(position)
 		local maxSpeed = PoliceMath.cruiserMaxSpeed(PoliceConfig, chase.stars, maxPlayer, cruiser.interceptor)
-		local forward = PoliceMath.forwardSpeed(
-			PoliceConfig,
-			playerSpeed,
-			Highway.GetDistanceAlong(position),
-			targetAlong,
-			maxSpeed
-		)
-		local sideways = PoliceMath.lateralSpeed(PoliceConfig, Highway.GetLateralOffset(position), targetLateral)
+		local forward = PoliceMath.forwardSpeed(PoliceConfig, playerSpeed, along, targetAlong, maxSpeed)
+
+		-- Steer around traffic in the way; if it can't be passed yet, settle in behind it.
+		local mover: PoliceMath.Mover = {
+			along = along,
+			lateral = lateral,
+			halfLength = CAR_SIZE.Z / 2,
+			halfWidth = CAR_SIZE.X / 2,
+		}
+		local steerTo, blocker =
+			PoliceMath.dodge(mover, targetLateral, getTrafficObstacles(now), LANE_CENTRES, PoliceConfig.DodgeLookAhead)
+		if blocker then
+			local gap = blocker.along - blocker.halfLength - (along + mover.halfLength)
+			local allowed = blocker.speed + math.max(gap - PoliceConfig.DodgeBrakeGap, 0) * PoliceConfig.CatchUpGain
+			forward = math.min(forward, math.max(allowed, 0))
+		end
+
+		local sideways = PoliceMath.lateralSpeed(PoliceConfig, lateral, clampLateral(steerTo))
 		cruiser.drive.PlaneVelocity = Vector2.new(forward, sideways)
 	end
 

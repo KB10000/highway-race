@@ -31,6 +31,7 @@ local POPUP_COLORS: { [Names.PopupKind]: Color3 } = {
 	ComboLost = COLORS.Bad,
 	Banked = COLORS.Good,
 	RunLost = COLORS.Bad,
+	Spiked = COLORS.Bad,
 }
 
 local MAX_POPUPS = 4
@@ -88,6 +89,8 @@ local function popupText(popup: Names.ScorePopup): string
 		return "CRASH! COMBO LOST"
 	elseif popup.kind == "Banked" then
 		return `BANKED +${formatNumber(popup.points)}`
+	elseif popup.kind == "Spiked" then
+		return "SPIKED!"
 	else
 		return `RUN LOST -{formatNumber(popup.points)}`
 	end

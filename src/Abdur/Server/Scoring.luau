@@ -193,6 +193,11 @@ local function onCrash(player: Player, hitPart: BasePart)
 end
 
 -- Unbanked score for this run (not counting the active combo).
+-- Shows a one-off callout on the player's HUD (e.g. "Spiked" from police).
+function Scoring.ShowPopup(player: Player, kind: Names.PopupKind, points: number?, labels: { string }?)
+	sendPopup(player, kind, points or 0, labels)
+end
+
 function Scoring.GetRunScore(player: Player): number
 	local state = states[player]
 	return if state then state.runScore else 0

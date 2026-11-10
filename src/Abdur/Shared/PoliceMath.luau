@@ -106,6 +106,74 @@ function PoliceMath.spikeLanes(playerLane: number?, laneCount: number, maxLanes:
 	return lanes
 end
 
+export type Obstacle = {
+	along: number, -- centre, distance along the highway
+	lateral: number, -- centre, sideways offset from the road centre
+	halfLength: number,
+	halfWidth: number,
+	speed: number, -- studs/s along the highway
+}
+
+export type Mover = {
+	along: number,
+	lateral: number,
+	halfLength: number,
+	halfWidth: number,
+}
+
+-- The first obstacle in a straight run at `lateral`, from just behind `mover` to
+-- `lookAhead` studs in front of it; nil if the run is clear.
+function PoliceMath.blockingObstacle(
+	mover: Mover,
+	lateral: number,
+	obstacles: { Obstacle },
+	lookAhead: number
+): Obstacle?
+	local nearest: Obstacle? = nil
+	local nearestGap = math.huge
+	for _, obstacle in obstacles do
+		local ahead = obstacle.along - mover.along
+		local lateralGap = math.abs(obstacle.lateral - lateral)
+		if
+			ahead > -(obstacle.halfLength + mover.halfLength)
+			and ahead < lookAhead + obstacle.halfLength
+			and lateralGap < obstacle.halfWidth + mover.halfWidth + 0.5
+			and ahead < nearestGap
+		then
+			nearest = obstacle
+			nearestGap = ahead
+		end
+	end
+	return nearest
+end
+
+-- Where a police car should steer to get past traffic. Keeps `targetLateral` if both the
+-- current line and the target line are clear; otherwise picks the clear lane centre
+-- nearest the target. Returns (lateral to steer to, obstacle to slow behind or nil).
+function PoliceMath.dodge(
+	mover: Mover,
+	targetLateral: number,
+	obstacles: { Obstacle },
+	laneCentres: { number },
+	lookAhead: number
+): (number, Obstacle?)
+	local onCurrent = PoliceMath.blockingObstacle(mover, mover.lateral, obstacles, lookAhead)
+	local onTarget = PoliceMath.blockingObstacle(mover, targetLateral, obstacles, lookAhead)
+	if not onCurrent and not onTarget then
+		return targetLateral, nil
+	end
+	local candidates = table.clone(laneCentres)
+	table.sort(candidates, function(a, b)
+		return math.abs(a - targetLateral) < math.abs(b - targetLateral)
+	end)
+	for _, lateral in candidates do
+		if not PoliceMath.blockingObstacle(mover, lateral, obstacles, lookAhead) then
+			return lateral, onCurrent
+		end
+	end
+	return mover.lateral, onCurrent or onTarget
+end
+
 -- Sideways speed (studs/s, positive = right) to reach `targetLateral`.
 function PoliceMath.lateralSpeed(config: PoliceConfig, lateral: number, targetLateral: number): number
 	return math.clamp((targetLateral - lateral) * config.LateralGain, -config.MaxLateralSpeed, config.MaxLateralSpeed)

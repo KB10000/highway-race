@@ -82,6 +82,48 @@ check("spikes off-road use lane 1", lanesKey(PoliceMath.spikeLanes(nil, 4, 1, tr
 check("spikes never cover every lane", #PoliceMath.spikeLanes(2, 4, 4, true), 3)
 check("spikes on a 1-lane road", #PoliceMath.spikeLanes(1, 1, 2, true), 0)
 
+-- Dodging traffic. Lanes are 14 wide on a 56-wide road: centres -21, -7, 7, 21.
+local laneCentres = { -21, -7, 7, 21 }
+local mover = { along = 0, lateral = -7, halfLength = 7.5, halfWidth = 3.5 }
+local function car(along: number, lateral: number, speed: number?)
+	return { along = along, lateral = lateral, halfLength = 7, halfWidth = 3.5, speed = speed or 30 }
+end
+local truck = { along = 30, lateral = -7, halfLength = 11, halfWidth = 4, speed = 25 }
+
+local steer, blocker = PoliceMath.dodge(mover, -7, {}, laneCentres, 45)
+check("dodge: clear road keeps target", steer, -7)
+check("dodge: clear road no blocker", blocker, nil)
+
+steer, blocker = PoliceMath.dodge(mover, -7, { car(30, -7) }, laneCentres, 45)
+check("dodge: blocked lane moves to nearest clear lane", steer == -21 or steer == 7, true)
+check("dodge: slows behind the car it's passing", blocker ~= nil, true)
+
+steer = PoliceMath.dodge(mover, -7, { car(30, -7), car(25, -21) }, laneCentres, 45)
+check("dodge: skips a blocked neighbour", steer, 7)
+
+steer, blocker = PoliceMath.dodge(mover, -7, { car(100, -7) }, laneCentres, 45)
+check("dodge: traffic beyond look-ahead ignored", steer, -7)
+check("dodge: no blocker beyond look-ahead", blocker, nil)
+
+steer, blocker = PoliceMath.dodge(mover, -7, { car(-30, -7) }, laneCentres, 45)
+check("dodge: traffic behind ignored", blocker, nil)
+
+steer = PoliceMath.dodge(mover, 7, { car(20, 7) }, laneCentres, 45)
+check("dodge: blocked target lane picks another", steer ~= 7, true)
+
+local all = { car(30, -21), car(30, -7), car(30, 7), car(30, 21) }
+steer, blocker = PoliceMath.dodge(mover, -7, all, laneCentres, 45)
+check("dodge: every lane blocked holds line", steer, -7)
+check("dodge: every lane blocked brakes", blocker ~= nil, true)
+
+check(
+	"blocking: 22-stud truck overlapping alongside counts",
+	PoliceMath.blockingObstacle({ along = 30, lateral = -7, halfLength = 7.5, halfWidth = 3.5 }, -7, { truck }, 45)
+		~= nil,
+	true
+)
+check("blocking: next lane over is clear", PoliceMath.blockingObstacle(mover, 7, { truck }, 45), nil)
+
 print(`{passes} passed, {failures} failed`)
 if failures > 0 then
 	error("PoliceMath tests failed")
