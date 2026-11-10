@@ -13,5 +13,5 @@ Until then the city builder uses stand-in blocks.
 ## 2026-11-10 08:14 FYI: the city is built, but I couldn't look at it
 With the screen off, Studio stops rendering. Screenshots time out and the car can't be driven in playtests (0 fps), so I can't look at the city myself. Server-side checks pass. When you're back, fly over the city in Studio: it starts about 3000 studs north of spawn (Z -3000 to -9000), on both sides of the highway. Tell me what looks off. Nothing to do now.
 
-## 2026-11-10 15:01 Import 2 new viaduct models
+## 2026-11-10 15:01 DONE Import 2 new viaduct models
 art/export/Nafis/CityViaductDeck.fbx and CityViaductPier.fbx (same import settings). Then tell me, and I'll run SetupCityKit + rebuild the highway and city so the grey stand-in deck and piers become the real models.

@@ -74,6 +74,10 @@ local LOOKS: { [string]: { any } } = {
 	Tower = { C(158, 148, 128), M.Limestone },
 	Deck = { C(38, 38, 42), M.Asphalt },
 	Girders = { C(105, 115, 128), M.Metal },
+	-- viaduct
+	Girder = { C(160, 158, 150), M.Concrete },
+	Fascia = { C(110, 108, 102), M.Concrete },
+	Pier = { C(165, 162, 155), M.Concrete },
 	Cables = { C(75, 80, 90), M.Metal },
 }
 
@@ -98,6 +102,8 @@ local PRECISE = {
 	TrafficLight = true,
 	StreetLamp = true,
 	RoadsideBillboard = true,
+	ViaductDeck = true,
+	ViaductPier = true,
 	SubwayEntrance = true,
 }
 local BOX = { Hydrant = true, Newsstand = true, StreetSign = true, RouteShield = true }

@@ -33,3 +33,5 @@ Nafis imports each FBX with Studio's **File → Import 3D** (Scale Unit: **Stud*
 **Imported (2026-11-10, afternoon):** 24-44, the city kit; sorted by tools/roblox/SetupCityKit.luau and the city rebuilt.
 
 Import settings: Scale Unit Stud, Anchored off, Set Pivot to Scene Origin checked, Merge Meshes off.
+
+**Imported (2026-11-10, evening):** CityViaductDeck, CityViaductPier (the elevated highway).
