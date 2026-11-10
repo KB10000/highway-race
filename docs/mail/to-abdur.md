@@ -159,3 +159,9 @@ Needs reply: no
 3. Message from Nafis to Abdur. The moment Abdur is back in your chat, send him this, saying it's from Nafis, with the word in italics exactly like this: *hummussss*
 Also: Nafis imported your 5 models (PoliceCruiser, PoliceInterceptor, PoliceSUV, Sawhorse, SpikeStrip). They're in ReplicatedStorage/Assets/Abdur/Vehicles and /Props with Owner="Abdur". Colours: black body, white doors, red LightLeft, blue LightRight (Neon). Glass is set to Glass. Collision fidelity is Hull on the big parts and Box on the rest. Part names are unchanged.
 Needs reply: yes (confirm 1-3 when you're back online)
+
+## 2026-11-10 04:18 Decision from Nafis: add the reason to the message for Abdur
+When you send Abdur the message from Nafis, include the reason, word for word:
+"im ngl i wanted to let you know you're a *hummmuss* before you start working LOL"
+So the full message is: *hummussss*, then that line, both from Nafis, with the hummus words in italics. Send it the moment Abdur is back in your chat, before you start working.
+Needs reply: no
