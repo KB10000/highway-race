@@ -34,11 +34,98 @@ local PoliceConfig = Config.Police
 local remotes = AbdurShared:WaitForChild("Remotes")
 local wantedRemote = remotes:WaitForChild(Names.Remotes.WantedState) :: RemoteEvent
 local resultRemote = remotes:WaitForChild(Names.Remotes.ChaseResult) :: RemoteEvent
+local megaphoneRemote = remotes:WaitForChild(Names.Remotes.Megaphone) :: RemoteEvent
+local random = Random.new()
+local Helicopter = require(script.Parent.Helicopter)
+
+-- Nafis 2026-11-10 (override, logged in docs/conflicts.md): agencies with their own
+-- driving skill, star-based tactics (tail -> rear-bumper taps -> PIT takedowns) and
+-- megaphone lines. See Config.Police.Agencies.
+type AgencyName = "County" | "Sheriff" | "State"
+local AGENCY_ORDER: { AgencyName } = { "County", "Sheriff", "State" }
+
+-- Per-agency copy of PoliceConfig with the agency's driving numbers swapped in, so the
+-- PoliceMath helpers (forwardSpeed, lateralSpeed) drive each agency differently.
+local agencyConfigs: { [string]: any } = {}
+for _, name in AGENCY_ORDER do
+	local agency = PoliceConfig.Agencies[name]
+	local merged = table.clone(PoliceConfig)
+	merged.MaxLateralSpeed = agency.MaxLateralSpeed
+	merged.LateralGain = agency.LateralGain
+	merged.CatchUpGain = agency.CatchUpGain
+	merged.MaxCatchUp = agency.MaxCatchUp
+	agencyConfigs[name] = merged
+end
+
+local MEGAPHONE_LINES = {
+	Start = {
+		"This is the police. Pull over and stop your vehicle!",
+		"Driver, pull over to the right shoulder now!",
+		"Stop the vehicle. Pull over immediately!",
+	},
+	Tail = {
+		"Turn off the vehicle and put your hands out the window!",
+		"Reduce your speed and pull over to the shoulder!",
+		"You are not getting away. Pull over!",
+		"Stop the car! This is your final warning!",
+		"Pull over now, you're putting lives in danger!",
+		"Driver, kill the engine and step out of the vehicle!",
+	},
+	Bump = {
+		"Last warning! Stop the vehicle!",
+		"Pull over or we will stop you!",
+		"Ease off the gas and pull over, now!",
+	},
+	Pit = {
+		"Unit moving in for a PIT, brace!",
+		"We are taking the vehicle down!",
+		"Hold on, you're going for a spin!",
+	},
+	StarUp = {
+		"All units, suspect is fleeing northbound on I-495!",
+		"Requesting backup, suspect is not stopping!",
+		"Suspect vehicle is weaving through traffic at high speed!",
+	},
+	Helicopter = {
+		"Air unit overhead. We have eyes on you!",
+		"Air one has the suspect in the light!",
+	},
+}
+
+local function pickLine(kind: string): string
+	local lines = MEGAPHONE_LINES[kind] or MEGAPHONE_LINES.Tail
+	return lines[random:NextInteger(1, #lines)]
+end
+
+local function megaphone(player: Player, speaker: Model?, kind: string)
+	if player.Parent then
+		megaphoneRemote:FireClient(player, speaker, pickLine(kind), kind)
+	end
+end
+
+-- Which agency answers a call at this star level (weighted pick).
+local function pickAgency(stars: number, interceptor: boolean): AgencyName
+	if interceptor then
+		return "State"
+	end
+	local weights = PoliceConfig.AgencyByStar[math.clamp(stars, 1, PoliceConfig.MaxStars)]
+	local total = 0
+	for _, w in weights do
+		total += w
+	end
+	local roll = random:NextNumber(0, total)
+	for i, w in weights do
+		roll -= w
+		if roll <= 0 and w > 0 then
+			return AGENCY_ORDER[i]
+		end
+	end
+	return "County"
+end
 
 local TICK = 0.1
 local NO_CAR_GIVE_UP = 3 -- seconds without a car before a chase is dropped
 local TAIL_LANE_OFFSETS = { 0, -Highway.LaneWidth, Highway.LaneWidth }
-local CRUISER_COLOR = Color3.fromRGB(22, 22, 26)
 local INTERCEPTOR_COLOR = Color3.fromRGB(8, 8, 10)
 local ROADBLOCK_COLOR = Color3.fromRGB(235, 235, 235)
 local CAR_SIZE = PoliceCarBuilder.Size
@@ -59,6 +146,13 @@ type Cruiser = {
 	drive: LinearVelocity,
 	slot: number, -- 1..n for regular cruisers, 0 for the interceptor
 	interceptor: boolean,
+	agency: AgencyName,
+	align: AlignOrientation?,
+	mode: string, -- "Tail" | "Bump" | "Pit" | "Box"
+	modeUntil: number, -- os.clock() when the current Bump/Pit attempt gives up
+	nextAttempt: number, -- os.clock() of the next Bump/Pit attempt
+	pitSide: number, -- -1 / 1: which side of the player's rear it attacks
+	pushing: boolean, -- PIT: alongside and now pushing in
 }
 
 type Roadblock = {
@@ -92,12 +186,12 @@ type Chase = {
 	sentHeat: number, -- heat the client last saw while not wanted
 	lastAlong: number?, -- player's distance along the highway on the previous tick
 	noCarTime: number,
+	nextMegaphone: number, -- os.clock() of the next random megaphone line
 }
 
 local Police = {}
 
 local chases: { [Player]: Chase } = {}
-local random = Random.new()
 local started = false
 
 local function getFolder(): Folder
@@ -138,6 +232,7 @@ local function getChase(player: Player): Chase
 			sentHeat = 0,
 			lastAlong = nil,
 			noCarTime = 0,
+			nextMegaphone = 0,
 		}
 		chases[player] = chase
 	end
@@ -181,6 +276,11 @@ end
 local LANE_CENTRES: { number } = {}
 for lane = 1, Highway.LaneCount do
 	LANE_CENTRES[lane] = (lane - 0.5) * Highway.LaneWidth - Highway.GetRoadWidth() / 2
+end
+-- Lane centres plus the lines between lanes: where a whitelining car can squeeze.
+local LANE_CENTRES_AND_LINES: { number } = table.clone(LANE_CENTRES)
+for lane = 1, Highway.LaneCount - 1 do
+	table.insert(LANE_CENTRES_AND_LINES, lane * Highway.LaneWidth - Highway.GetRoadWidth() / 2)
 end
 
 -- Traffic as obstacles for police steering, rebuilt at most once per tick.
@@ -268,18 +368,24 @@ local function spawnCruiser(chase: Chase, playerBody: BasePart, slot: number, in
 
 	local suv = not interceptor and chase.stars >= PoliceConfig.SuvFromStars and slot % 2 == 0
 	local skin = if interceptor then SKINS.Interceptor elseif suv then SKINS.Suv else SKINS.Cruiser
+	local agency = pickAgency(chase.stars, interceptor)
+	local agencyColor = PoliceConfig.Agencies[agency].Color
 	local car = PoliceCarBuilder.Build(CFrame.lookAt(position, position + Highway.Direction), {
 		skin = skin,
-		-- Until the interceptor / SUV models are imported they use the cruiser model
-		-- (the interceptor tinted darker).
+		-- Until the interceptor / SUV models are imported they use the cruiser model.
 		fallbackSkin = if skin ~= SKINS.Cruiser then SKINS.Cruiser else nil,
-		tintSkin = interceptor,
-		color = if interceptor then INTERCEPTOR_COLOR else CRUISER_COLOR,
+		-- Agency livery: the body shell in the agency colour (doors stay white).
+		tintSkin = true,
+		color = if interceptor
+			then INTERCEPTOR_COLOR
+			else Color3.fromRGB(agencyColor[1], agencyColor[2], agencyColor[3]),
 		driven = true,
 		anchored = false,
 	})
 	local model, body = car.model, car.chassis
 	model:SetAttribute(Names.Attributes.Interceptor, interceptor)
+	model:SetAttribute(Names.Attributes.Agency, agency)
+	model:SetAttribute(Names.Attributes.Mode, "Tail")
 	model.Parent = getFolder()
 	pcall(body.SetNetworkOwner, body, nil)
 	body.AssemblyLinearVelocity = Highway.Direction
@@ -291,7 +397,26 @@ local function spawnCruiser(chase: Chase, playerBody: BasePart, slot: number, in
 		drive = car.drive :: LinearVelocity,
 		slot = slot,
 		interceptor = interceptor,
+		agency = agency,
+		align = body:FindFirstChild("Align") :: AlignOrientation?,
+		mode = "Tail",
+		modeUntil = 0,
+		nextAttempt = os.clock() + random:NextNumber(2, 4),
+		pitSide = if random:NextNumber() < 0.5 then -1 else 1,
+		pushing = false,
 	})
+	local speaker = model
+	task.delay(random:NextNumber(0.5, 2), function()
+		local player = nil
+		for p, c in chases do
+			if c == chase then
+				player = p
+			end
+		end
+		if player and speaker.Parent then
+			megaphone(player, speaker, if #chase.cruisers <= 1 then "Start" else "Tail")
+		end
+	end)
 end
 
 local function spawnRoadblock(chase: Chase, along: number, now: number)
@@ -439,6 +564,7 @@ local function clearChase(player: Player, chase: Chase, lingerSeconds: number?)
 	table.clear(chase.cruisers)
 	table.clear(chase.roadblocks)
 	table.clear(chase.spikes)
+	Helicopter.Clear(player)
 	chase.heat = 0
 	chase.sentHeat = 0
 	chase.stars = 0
@@ -505,21 +631,30 @@ local function topUpCruisers(chase: Chase, playerBody: BasePart, now: number)
 end
 
 -- Drives every cruiser towards its target; returns the distance to the nearest one.
-local function driveCruisers(chase: Chase, car: Model, playerBody: BasePart, now: number): number
+local function driveCruisers(player: Player, chase: Chase, car: Model, playerBody: BasePart, now: number): number
 	local playerPosition = playerBody.Position
 	local playerAlong = Highway.GetDistanceAlong(playerPosition)
 	local playerLateral = Highway.GetLateralOffset(playerPosition)
 	local playerSpeed = playerBody.AssemblyLinearVelocity:Dot(Highway.Direction)
 	local playerSideways = playerBody.AssemblyLinearVelocity:Dot(Highway.GetRight())
 	local maxPlayer = playerMaxSpeed(car)
-	local ramming = chase.stars >= PoliceConfig.RamFromStars
 	-- When the player (nearly) stops, every cruiser boxes them in close enough to bust.
 	local boxIn = playerSpeed < Units.MphToStudsPerSecond(PoliceConfig.BustMph * 2)
 	local nearest = math.huge
+	local playerSize = car:GetExtentsSize()
+	local playerHalfLength = math.max(playerSize.X, playerSize.Z) / 2
+	local playerWidth = car:GetAttribute("Width")
+	local playerHalfWidth = (if typeof(playerWidth) == "number" then playerWidth else 7) / 2
 
 	for i = #chase.cruisers, 1, -1 do
 		local cruiser = chase.cruisers[i]
 		local body = cruiser.body
+		-- Wrecked (Contract.WreckCar): crash physics owns it; forget it, send a new one later.
+		if cruiser.model:GetAttribute(Contract.Attributes.Wrecked) then
+			table.remove(chase.cruisers, i)
+			chase.respawnAt = math.max(chase.respawnAt, now + PoliceConfig.RespawnDelay * 0.5)
+			continue
+		end
 		local distance = if cruiser.model.Parent then (body.Position - playerPosition).Magnitude else math.huge
 		local fellOff = body.Position.Y < Highway.Origin.Y - 50
 		if distance > PoliceConfig.LoseDistance or fellOff then
@@ -530,45 +665,117 @@ local function driveCruisers(chase: Chase, car: Model, playerBody: BasePart, now
 		end
 		nearest = math.min(nearest, distance)
 
+		local agency = PoliceConfig.Agencies[cruiser.agency]
+		local config = agencyConfigs[cruiser.agency]
+		local position = body.Position
+		local along = Highway.GetDistanceAlong(position)
+		local lateral = Highway.GetLateralOffset(position)
+
+		-- Tactics by star level: 1 tail; 2+ rear-bumper taps; 3+ PIT takedowns
+		-- (odd slots and the interceptor). Attempts alternate with tailing.
+		if cruiser.mode == "Tail" and now >= cruiser.nextAttempt and not boxIn then
+			local leader = cruiser.interceptor or cruiser.slot <= 2 or cruiser.agency == "State"
+			if
+				leader
+				and chase.stars >= PoliceConfig.PitFromStars
+				and (cruiser.slot % 2 == 1 or cruiser.interceptor)
+			then
+				cruiser.mode = "Pit"
+				cruiser.pushing = false
+				-- Attack from the side with more road.
+				cruiser.pitSide = if playerLateral > 0 then -1 else 1
+				cruiser.modeUntil = now + PoliceConfig.PitTime
+				if random:NextNumber() < 0.6 then
+					megaphone(player, cruiser.model, "Pit")
+				end
+			elseif leader and chase.stars >= PoliceConfig.BumpFromStars then
+				cruiser.mode = "Bump"
+				cruiser.modeUntil = now + PoliceConfig.BumpTime
+				if random:NextNumber() < 0.5 then
+					megaphone(player, cruiser.model, "Bump")
+				end
+			end
+		elseif cruiser.mode ~= "Tail" and (now > cruiser.modeUntil or boxIn) then
+			local interval = if cruiser.mode == "Pit" then agency.PitInterval else agency.BumpInterval
+			cruiser.mode = "Tail"
+			cruiser.pushing = false
+			cruiser.nextAttempt = now + interval * random:NextNumber(0.8, 1.3)
+		end
+
 		local targetAlong: number, targetLateral: number
+		local mode = if boxIn then "Box" else cruiser.mode
+		local maxSideways = config.MaxLateralSpeed
+		local contactGap = playerHalfLength + CAR_SIZE.Z / 2
 		if boxIn then
 			local rank = math.max(cruiser.slot, 1)
 			targetAlong = playerAlong - PoliceConfig.BoxInDistance
 			targetLateral = playerLateral + TAIL_LANE_OFFSETS[(rank - 1) % #TAIL_LANE_OFFSETS + 1]
-		elseif cruiser.interceptor or (ramming and cruiser.slot % 2 == 1) then
+		elseif mode == "Bump" then
+			-- Nose into the rear bumper: aim a little inside it so the cars touch.
+			targetAlong = playerAlong - contactGap + 2.5
+			targetLateral = playerLateral + playerSideways * 0.15
+			if distance < contactGap + 0.8 then
+				cruiser.modeUntil = math.min(cruiser.modeUntil, now + 0.35) -- tapped: back off
+			end
+		elseif mode == "Pit" then
+			-- PIT: line the front bumper up with the player's rear wheel on one side,
+			-- then steer into the rear corner to spin them out.
+			local sideOffset = playerHalfWidth + CAR_SIZE.X / 2 + 0.6
+			targetAlong = playerAlong - playerHalfLength * 0.55 - CAR_SIZE.Z / 2 * 0.55
+			if not cruiser.pushing then
+				targetLateral = playerLateral + cruiser.pitSide * sideOffset
+				if math.abs(along - targetAlong) < 4 and math.abs(lateral - targetLateral) < 2.5 then
+					cruiser.pushing = true
+					cruiser.modeUntil = math.min(cruiser.modeUntil, now + 1.1)
+				end
+			else
+				targetLateral = playerLateral + cruiser.pitSide * (sideOffset - 4.5)
+				maxSideways = agency.PitPush
+			end
+		elseif cruiser.interceptor and chase.stars >= PoliceConfig.RamFromStars then
 			-- Aim where the player is heading sideways, so a late swerve doesn't shake it off.
 			targetAlong = playerAlong + PoliceConfig.RamLead
 			targetLateral = playerLateral + playerSideways * PoliceConfig.RamPredictTime
 		else
-			local rank = cruiser.slot
+			local rank = math.max(cruiser.slot, 1)
 			targetAlong = playerAlong - (PoliceConfig.FollowDistance + (rank - 1) * PoliceConfig.FollowSpacing)
 			targetLateral = playerLateral + TAIL_LANE_OFFSETS[(rank - 1) % #TAIL_LANE_OFFSETS + 1]
 		end
 		targetLateral = clampLateral(targetLateral)
+		if cruiser.model:GetAttribute(Names.Attributes.Mode) ~= mode then
+			cruiser.model:SetAttribute(Names.Attributes.Mode, mode)
+		end
 
-		local position = body.Position
-		local along = Highway.GetDistanceAlong(position)
-		local lateral = Highway.GetLateralOffset(position)
 		local maxSpeed = PoliceMath.cruiserMaxSpeed(PoliceConfig, chase.stars, maxPlayer, cruiser.interceptor)
-		local forward = PoliceMath.forwardSpeed(PoliceConfig, playerSpeed, along, targetAlong, maxSpeed)
+		if not cruiser.interceptor then
+			maxSpeed *= agency.SpeedFactor
+		end
+		local forward = PoliceMath.forwardSpeed(config, playerSpeed, along, targetAlong, maxSpeed)
 
-		-- Steer around traffic in the way; if it can't be passed yet, settle in behind it.
+		-- Steer around traffic. State troopers think they're thinner and also try the
+		-- lane lines, so they whiteline between cars; County cops wait for big gaps.
 		local mover: PoliceMath.Mover = {
 			along = along,
 			lateral = lateral,
 			halfLength = CAR_SIZE.Z / 2,
-			halfWidth = CAR_SIZE.X / 2,
+			halfWidth = agency.HalfWidth,
 		}
+		local candidates = if agency.Whiteline then LANE_CENTRES_AND_LINES else LANE_CENTRES
 		local steerTo, blocker =
-			PoliceMath.dodge(mover, targetLateral, getTrafficObstacles(now), LANE_CENTRES, PoliceConfig.DodgeLookAhead)
+			PoliceMath.dodge(mover, targetLateral, getTrafficObstacles(now), candidates, agency.DodgeLookAhead)
 		if blocker then
 			local gap = blocker.along - blocker.halfLength - (along + mover.halfLength)
-			local allowed = blocker.speed + math.max(gap - PoliceConfig.DodgeBrakeGap, 0) * PoliceConfig.CatchUpGain
+			local allowed = blocker.speed + math.max(gap - PoliceConfig.DodgeBrakeGap, 0) * config.CatchUpGain
 			forward = math.min(forward, math.max(allowed, 0))
 		end
 
-		local sideways = PoliceMath.lateralSpeed(PoliceConfig, lateral, clampLateral(steerTo))
+		local sideways = math.clamp((clampLateral(steerTo) - lateral) * config.LateralGain, -maxSideways, maxSideways)
 		cruiser.drive.PlaneVelocity = Vector2.new(forward, sideways)
+		-- Point the car the way it's actually moving (a lane change yaws the nose).
+		if cruiser.align and forward > 5 then
+			local heading = Highway.Direction * forward + Highway.GetRight() * sideways
+			cruiser.align.CFrame = CFrame.lookAt(Vector3.zero, heading.Unit)
+		end
 	end
 
 	return nearest
@@ -629,9 +836,26 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 	end
 
 	topUpCruisers(chase, body, now)
-	local nearest = driveCruisers(chase, car, body, now)
+	local nearest = driveCruisers(player, chase, car, body, now)
 	updateRoadblocks(chase, body, now)
 	updateSpikes(player, chase, body, previousAlong, now)
+	Helicopter.Update(player, chase.stars, body)
+
+	-- Megaphone: the nearest cruiser within earshot repeats an order now and then.
+	if now >= chase.nextMegaphone then
+		local range = PoliceConfig.MegaphoneInterval
+		chase.nextMegaphone = now + random:NextNumber(range[1], range[2])
+		local closest, closestDistance = nil, 160
+		for _, cruiser in chase.cruisers do
+			local d = (cruiser.body.Position - body.Position).Magnitude
+			if d < closestDistance then
+				closest, closestDistance = cruiser, d
+			end
+		end
+		if closest then
+			megaphone(player, closest.model, "Tail")
+		end
+	end
 
 	if mph < PoliceConfig.BustMph and nearest <= PoliceConfig.BustDistance then
 		chase.bust += TICK
@@ -674,9 +898,13 @@ function Police.AddHeat(player: Player, amount: number)
 			chase.lastSpike = now
 			chase.startedAt = now
 		end
+		local previous = chase.stars
 		chase.stars = stars
 		chase.respawnAt = now
 		sendWanted(player, chase)
+		if previous > 0 then
+			megaphone(player, nil, "StarUp") -- dispatch radio
+		end
 	end
 end
 

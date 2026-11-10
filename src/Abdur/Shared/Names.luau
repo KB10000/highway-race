@@ -21,6 +21,7 @@ Names.Remotes = {
 	ScorePopup = "Abdur_ScorePopup", -- (popup: ScorePopup) one-off callout ("NEAR MISS +250")
 	WantedState = "Abdur_WantedState", -- (state: WantedState) stars, escape and bust progress
 	ChaseResult = "Abdur_ChaseResult", -- (result: ChaseResult) end of a chase
+	Megaphone = "Abdur_Megaphone", -- (speaker: Model, line: string, kind: string) police PA line
 }
 
 -- Attributes Abdur's code sets on police models.
@@ -28,6 +29,8 @@ Names.Attributes = {
 	Roadblock = "Roadblock", -- true on parked roadblock cars
 	Interceptor = "Interceptor", -- true on the 5-star interceptor
 	SpikeStrip = "SpikeStrip", -- true on spike strip props
+	Agency = "Agency", -- "County" | "Sheriff" | "State" on police cars
+	Mode = "Mode", -- "Tail" | "Bump" | "Pit" | "Ram" | "Box": what the cruiser is doing
 }
 
 -- Payload of Abdur_WantedState.

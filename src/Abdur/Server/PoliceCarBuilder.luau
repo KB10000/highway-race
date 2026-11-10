@@ -100,12 +100,32 @@ local function attachSkin(model: Model, chassis: BasePart, cframe: CFrame, templ
 	local bottomCentre = boxCFrame * CFrame.new(0, -boxSize.Y / 2, 0)
 	skin:PivotTo(cframe * bottomCentre:Inverse() * skin:GetPivot())
 
+	-- Nafis 2026-11-10 (override, logged in docs/conflicts.md): tight hitbox like Nafis's
+	-- cars. One invisible box slightly inside the Body shell does the colliding; the
+	-- Blender parts are visual only.
+	local shell = skin:FindFirstChild("Body")
+	local hitCFrame, hitSize = boxCFrame, boxSize
+	if shell and shell:IsA("BasePart") then
+		hitCFrame, hitSize = shell.CFrame, shell.Size
+	end
+	local hitbox = Instance.new("Part")
+	hitbox.Name = "Hitbox"
+	hitbox.Size = Vector3.new(hitSize.X * 0.88, hitSize.Y * 0.85, hitSize.Z * 0.95)
+	hitbox.CFrame = hitCFrame
+	hitbox.Transparency = 1
+	hitbox.CanCollide = true
+	hitbox.CanTouch = true
+	hitbox.CanQuery = true
+	hitbox.CollisionGroup = CollisionGroups.Skin
+	weld(hitbox, chassis)
+	hitbox.Parent = model
+
 	for _, part in skin:GetDescendants() do
 		if not part:IsA("BasePart") then
 			continue
 		end
-		part.CanCollide = true
-		part.CanTouch = true
+		part.CanCollide = false
+		part.CanTouch = false
 		part.CanQuery = true
 		part.CollisionGroup = CollisionGroups.Skin
 		if part.Name == "Body" and options.tintSkin then
@@ -120,7 +140,7 @@ local function attachSkin(model: Model, chassis: BasePart, cframe: CFrame, templ
 		part.Parent = model
 	end
 	skin:Destroy()
-	return boxSize.X
+	return hitbox.Size.X
 end
 
 local function buildPlaceholder(model: Model, chassis: BasePart, size: Vector3)

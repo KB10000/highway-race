@@ -116,6 +116,73 @@ Config.Police = {
 
 	-- Spawning: keep this many studs clear of other cars (traffic trucks are 22 long).
 	SpawnClearance = 6,
+
+	-- Agencies (Nafis 2026-11-10): County = easy, Sheriff = normal, State = hard ("demons":
+	-- fast, look far ahead, whiteline between cars). Each overrides the driving numbers
+	-- above for its cars. HalfWidth is how wide the car thinks it is when picking gaps.
+	-- Which agency answers depends on the star level (AgencyByStar: weights per agency).
+	Agencies = {
+		County = {
+			Name = "County Police",
+			Color = { 235, 235, 235 },
+			SpeedFactor = 0.9,
+			MaxLateralSpeed = 16,
+			LateralGain = 1.4,
+			DodgeLookAhead = 35,
+			CatchUpGain = 1.2,
+			MaxCatchUp = 45,
+			HalfWidth = 4.2,
+			Whiteline = false,
+			BumpInterval = 9,
+			PitInterval = 12,
+			PitPush = 14, -- studs/s sideways during a PIT push
+		},
+		Sheriff = {
+			Name = "Sheriff's Office",
+			Color = { 92, 74, 46 },
+			SpeedFactor = 1.0,
+			MaxLateralSpeed = 28,
+			LateralGain = 2,
+			DodgeLookAhead = 50,
+			CatchUpGain = 1.5,
+			MaxCatchUp = 60,
+			HalfWidth = 3.5,
+			Whiteline = false,
+			BumpInterval = 6,
+			PitInterval = 8,
+			PitPush = 20,
+		},
+		State = {
+			Name = "State Police",
+			Color = { 32, 44, 70 },
+			SpeedFactor = 1.08,
+			MaxLateralSpeed = 44,
+			LateralGain = 3.2,
+			DodgeLookAhead = 85,
+			CatchUpGain = 2.2,
+			MaxCatchUp = 85,
+			HalfWidth = 2.9,
+			Whiteline = true,
+			BumpInterval = 4,
+			PitInterval = 5,
+			PitPush = 28,
+		},
+	},
+	-- index = stars: { County, Sheriff, State } weights
+	AgencyByStar = {
+		{ 1, 0, 0 },
+		{ 2, 1, 0 },
+		{ 1, 2, 0 },
+		{ 0, 2, 1 },
+		{ 0, 1, 2 },
+	},
+	BumpFromStars = 2, -- rear-bumper taps that slow the player
+	PitFromStars = 3, -- takedown attempts (push into the rear corner to spin the car)
+	BumpTime = 3, -- seconds a bump attempt lasts before backing off
+	PitTime = 3.5, -- seconds a PIT attempt lasts
+	MegaphoneInterval = { 7, 13 }, -- seconds between random megaphone lines
+	HelicopterFromStars = 4, -- at night only
+	HelicopterHeight = 110,
 }
 
 return Config

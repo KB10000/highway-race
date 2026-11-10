@@ -1,0 +1,182 @@
+--!strict
+-- Nafis 2026-11-10 (override, logged in docs/conflicts.md): police helicopter.
+-- From HelicopterFromStars (4) stars, at NIGHT only, a helicopter flies above and a
+-- little behind the player and lights their car with a searchlight (SpotLight + beam).
+-- Uses the Blender model ReplicatedStorage/Assets/Abdur/Vehicles/PoliceHelicopter when
+-- imported (parts Body, Rotor, TailRotor, Searchlight), otherwise a block stand-in.
+-- Rotors are spun on the client (Client/Megaphone, tag "PoliceHelicopter").
+
+local CollectionService = game:GetService("CollectionService")
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Contract = require(ReplicatedStorage.Shared.Contract)
+local Config = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Config"))
+
+local Highway = Contract.Highway
+local PoliceConfig = Config.Police
+
+local Helicopter = {}
+
+type Heli = { model: Model, light: BasePart, position: Vector3 }
+local helis: { [Player]: Heli } = {}
+
+local FOLLOW = 0.12 -- fraction of the way to the target per update (10 Hz)
+
+function Helicopter.IsNight(): boolean
+	local t = Lighting.ClockTime
+	return t < 6.3 or t > 18.4
+end
+
+local function part(parent: Instance, name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = size
+	p.CFrame = cf
+	p.Color = color
+	p.Material = material
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Parent = parent
+	return p
+end
+
+local function build(at: Vector3): Heli
+	local template = nil
+	local node: Instance? = ReplicatedStorage:FindFirstChild("Assets")
+	for _, name in { "Abdur", "Vehicles", "PoliceHelicopter" } do
+		node = node and node:FindFirstChild(name)
+	end
+	if node and node:IsA("Model") then
+		template = node
+	end
+
+	local model: Model
+	if template then
+		model = template:Clone()
+		for _, p in model:GetDescendants() do
+			if p:IsA("BasePart") then
+				p.Anchored = true
+				p.CanCollide = false
+				p.CanTouch = false
+			end
+		end
+		model:PivotTo(CFrame.new(at))
+	else
+		model = Instance.new("Model")
+		local cf = CFrame.new(at)
+		local dark = Color3.fromRGB(25, 28, 35)
+		part(model, "Body", Vector3.new(5, 4.5, 11), cf, dark, Enum.Material.Metal)
+		part(model, "TailBoom", Vector3.new(1.2, 1.2, 11), cf * CFrame.new(0, 0.8, 10), dark, Enum.Material.Metal)
+		part(
+			model,
+			"Rotor",
+			Vector3.new(26, 0.2, 1.2),
+			cf * CFrame.new(0, 3, 0),
+			Color3.fromRGB(15, 15, 15),
+			Enum.Material.Metal
+		)
+		part(
+			model,
+			"TailRotor",
+			Vector3.new(0.2, 5, 0.8),
+			cf * CFrame.new(0.8, 1.2, 15.5),
+			Color3.fromRGB(15, 15, 15),
+			Enum.Material.Metal
+		)
+		part(
+			model,
+			"Searchlight",
+			Vector3.new(1.2, 1.2, 1.2),
+			cf * CFrame.new(0, -2.6, -4),
+			Color3.fromRGB(255, 250, 220),
+			Enum.Material.Neon
+		)
+	end
+	model.Name = "PoliceHelicopter"
+	model:SetAttribute("Owner", "Abdur")
+	CollectionService:AddTag(model, "PoliceHelicopter")
+
+	local light = model:FindFirstChild("Searchlight", true) :: BasePart?
+	if not light then
+		light = part(
+			model,
+			"Searchlight",
+			Vector3.new(1.2, 1.2, 1.2),
+			model:GetPivot() * CFrame.new(0, -2.6, -4),
+			Color3.fromRGB(255, 250, 220),
+			Enum.Material.Neon
+		)
+	end
+	local beam = Instance.new("SpotLight")
+	beam.Name = "Beam"
+	beam.Face = Enum.NormalId.Front
+	beam.Angle = 22
+	beam.Range = 60
+	beam.Brightness = 12
+	beam.Shadows = true
+	beam.Color = Color3.fromRGB(255, 248, 225)
+	beam.Parent = light
+	-- A visible light shaft from the helicopter down to the road.
+	local a0 = Instance.new("Attachment")
+	a0.Parent = light
+	local a1 = Instance.new("Attachment")
+	a1.Name = "BeamEnd"
+	a1.Position = Vector3.new(0, 0, -PoliceConfig.HelicopterHeight * 1.2)
+	a1.Parent = light
+	local shaft = Instance.new("Beam")
+	shaft.Attachment0 = a0
+	shaft.Attachment1 = a1
+	shaft.Width0 = 1.5
+	shaft.Width1 = 26
+	shaft.LightEmission = 1
+	shaft.LightInfluence = 0
+	shaft.Color = ColorSequence.new(Color3.fromRGB(255, 248, 225))
+	shaft.Transparency = NumberSequence.new(0.82, 0.96)
+	shaft.FaceCamera = true
+	shaft.Parent = light
+
+	local root = workspace:FindFirstChild("Abdur") or workspace
+	model.Parent = root
+	return { model = model, light = light :: BasePart, position = at }
+end
+
+function Helicopter.Update(player: Player, stars: number, body: BasePart)
+	if stars < PoliceConfig.HelicopterFromStars or not Helicopter.IsNight() then
+		Helicopter.Clear(player)
+		return
+	end
+	local target = body.Position
+		- Highway.Direction * 45
+		+ Highway.GetRight() * 25
+		+ Vector3.new(0, PoliceConfig.HelicopterHeight, 0)
+	local heli = helis[player]
+	if not heli or not heli.model.Parent then
+		heli = build(target - Highway.Direction * 300)
+		helis[player] = heli
+	end
+	heli.position = heli.position:Lerp(target, FOLLOW)
+	local velocity = body.AssemblyLinearVelocity
+	local nose = if velocity.Magnitude > 5 then velocity.Unit else Highway.Direction
+	local flat = Vector3.new(nose.X, 0, nose.Z)
+	if flat.Magnitude < 0.1 then
+		flat = Highway.Direction
+	end
+	-- Nose down a little when moving fast, like a real helicopter.
+	local pitch = -math.clamp(velocity.Magnitude / 300, 0, 0.25)
+	local cf = CFrame.lookAt(heli.position, heli.position + flat.Unit) * CFrame.Angles(pitch, 0, 0)
+	heli.model:PivotTo(cf)
+	heli.light.CFrame = CFrame.lookAt(heli.light.Position, body.Position)
+end
+
+function Helicopter.Clear(player: Player)
+	local heli = helis[player]
+	if heli then
+		heli.model:Destroy()
+		helis[player] = nil
+	end
+end
+
+return Helicopter
