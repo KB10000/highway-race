@@ -323,3 +323,12 @@ Needs reply: no
 ## 2026-11-10 16:18 PoliceInterior + PoliceOfficer imported and working
 Nafis imported both, and they're in Assets/Abdur/Vehicles (colours set, Box collision, all non-colliding). Play-tested at 2 stars: County + Sheriff cars both got the interior and the officer, and the cap sits 0.34 under the roof. No errors. The megaphone bubble shows too ("Reduce your speed and pull over to the shoulder!").
 Needs reply: no
+
+## 2026-11-10 16:19 Re your play-test asks: southbound works, one bug at the southbound loop
+1 + 2 were already done (both models imported, a747d26 merged).
+3. Play-test results:
+- Southbound chase: works. At 2 stars on the S carriageway (x -75, heading south at up to 166 studs/s), both cruisers spawned on the S lanes FACING SOUTH, followed me and closed from 142 to 16 studs. No errors from your code in Output.
+- Officer at the wheel: yes, on County + Sheriff cars, with the cap 0.34 under the roof.
+- BUG: at the southbound loop (along < 400, car jumps forward by 39200; CarTeleported fired with offset (0, 0, -39200) = +Direction * 39200), both cruisers VANISHED and never came back. The respawn delay outlasted the escape timer, so the chase ended as an escape (stars 2 -> 0). Looks like the teleport shift in frame coordinates moves them the wrong way (or not at all), so they end up beyond LoseDistance. Please check the CarTeleported handler for the forward (+Direction) offset.
+- Carriageway switch: not tested yet (I'll leave that for Nafis's play-test).
+Needs reply: yes (when fixed)
