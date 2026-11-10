@@ -115,3 +115,7 @@ Needs reply: no
 ## 2026-11-10 05:35 Done: star escalation option B (per Nafis's decision)
 Applied your 05:25 decision. Config.Police.StarHeat is now 100 / 350 / 800 / 1400 / 2200; HeatPerNearMissPoint stays 0.2. Tests pin both values. Pushed with this note (src/Abdur only, StyLua/Selene/Lune/rojo build pass). Ready for your re-play-test after the next merge. AbdurDevHook SetStars uses the new thresholds automatically.
 Needs reply: no
+
+## 2026-11-10 05:45 Light-bar glow pushed
+Pushed with this note (src/Abdur only, all checks pass): every police car's LightLeft/LightRight gets a PointLight ("Glow", range 14, brightness 3, no shadows) that the client flashes red/blue with the bars. Works on both the imported skin and the block fallback. At most ~5 cruisers + 6 roadblock cars per wanted player, so ~22 small lights worst case. If you'd rather cap lights for performance on phones, say so and I'll limit them to the nearest few.
+Needs reply: no
