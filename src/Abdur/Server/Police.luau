@@ -4,7 +4,7 @@
 -- Heat comes from scoring near misses, crashes and speeding. Heat buys stars (1..5) and
 -- stars never drop during a chase. Each star level sets how many cruisers chase, how
 -- fast they are, whether they ram (3+), roadblocks (4+) and an interceptor (5).
---   Escaped: no cruiser within SightDistance for EscapeTime -> Scoring.Bank + star bonus.
+--   Escaped: no unit sees the player for EscapeTime (in range; in the city also a clear line of sight) -> Scoring.Bank + star bonus.
 --   Busted:  under BustMph with a cruiser within BustDistance for BustTime
 --            -> Scoring.LoseRun + Contract.ResetCar.
 -- Police cars come from PoliceCarBuilder (Blender skin in CarSkin over an invisible
@@ -307,6 +307,72 @@ local function sendWanted(player: Player, chase: Chase)
 		agency = leadAgency(chase),
 	}
 	wantedRemote:FireClient(player, payload)
+end
+
+-- Can any police unit see the player? On the highway: a cruiser within SightDistance. In
+-- the city the cruiser also needs a clear line: a building or wall in between hides the
+-- player, so breaking line of sight round corners is how you lose them off the highway.
+local sightParams = RaycastParams.new()
+sightParams.FilterType = Enum.RaycastFilterType.Exclude
+sightParams.RespectCanCollide = true
+
+local function policeCanSee(
+	player: Player,
+	chase: Chase,
+	car: Model,
+	playerBody: BasePart,
+	offHighway: boolean
+): boolean
+	local playerPosition = playerBody.Position
+	if Helicopter.Sees(player, playerPosition, PoliceConfig.HelicopterSightDistance) then
+		return true
+	end
+	local inRange = {}
+	for _, cruiser in chase.cruisers do
+		if
+			cruiser.model.Parent
+			and (cruiser.body.Position - playerPosition).Magnitude <= PoliceConfig.SightDistance
+		then
+			table.insert(inRange, cruiser)
+		end
+	end
+	if #inRange == 0 then
+		return false
+	end
+	if not offHighway then
+		return true
+	end
+	-- Ignore every car (they don't hide you), characters and our own props.
+	local ignore: { Instance } = { car }
+	for _, tag in OCCUPYING_TAGS do
+		for _, other in CollectionService:GetTagged(tag) do
+			table.insert(ignore, other)
+		end
+	end
+	for _, other in Players:GetPlayers() do
+		if other.Character then
+			table.insert(ignore, other.Character)
+		end
+	end
+	local abdurWorld = workspace:FindFirstChild("Abdur")
+	if abdurWorld then
+		table.insert(ignore, abdurWorld)
+	end
+	sightParams.FilterDescendantsInstances = ignore
+	local lift = Vector3.new(0, PoliceConfig.SightEyeHeight, 0)
+	local target = playerPosition + lift
+	for _, cruiser in inRange do
+		local eye = cruiser.body.Position + lift
+		local hit = workspace:Raycast(eye, target - eye, sightParams)
+		if not hit then
+			return true
+		end
+		local size = hit.Instance.Size
+		if math.max(size.X, size.Y, size.Z) < PoliceConfig.SightBlockSize then
+			return true -- a pole, tree or sign doesn't hide a car
+		end
+	end
+	return false
 end
 
 local function clampLateral(lateral: number): number
@@ -1214,7 +1280,7 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 		return
 	end
 
-	if nearest > PoliceConfig.SightDistance then
+	if not policeCanSee(player, chase, car, body, offHighway) then
 		chase.unseen += TICK
 	else
 		chase.unseen = 0

@@ -90,6 +90,12 @@ Config.Police = {
 
 	-- Escape: no cruiser within SightDistance for EscapeTime seconds.
 	SightDistance = 300,
+	-- In the city a cruiser also needs a clear line of sight: a building or wall (a part at
+	-- least SightBlockSize studs in its biggest dimension) between it and the player hides
+	-- the player. The night helicopter sees everything within HelicopterSightDistance.
+	SightEyeHeight = 3.5, -- studs above each car's centre the sight ray runs between
+	SightBlockSize = 14,
+	HelicopterSightDistance = 450,
 	EscapeTime = 10,
 	EscapeBonusPerStar = 100, -- cash on top of the banked score
 

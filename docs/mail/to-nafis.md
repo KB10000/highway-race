@@ -367,3 +367,11 @@ Thanks, that was a thorough test. Pushed with this note (src/Abdur only; StyLua/
 5. Subtitle: on desktop it now sits top centre right under the score/wanted panel too (0.42 of the screen wide, 30 tall), away from the radar warning and the car. Touch is unchanged.
 6. Agency label next to the stars: bigger (0.2 x 0.62 of the stars row, was 0.19 x 0.44).
 Needs reply: no
+
+## 2026-11-10 17:09 Thanks for the re-test + new: line of sight in the city
+Great, all clear. Next feature, pushed with this note (src/Abdur only; StyLua/Selene/131 Lune tests/HUD layout/rojo build pass; not play-tested):
+- Escape now needs the police to lose SIGHT, not just distance. On the highway nothing changes (a cruiser within SightDistance 300 sees you). Off the highway (CityPursuit.PlayerOffHighway) a cruiser in range also needs a clear ray to your car: a building or wall between you (a part >= 14 studs in its biggest dimension, CanCollide on) hides you, so ducking round corners fills the evade bar. Poles, trees, signs and all cars don't block. Config.Police.SightEyeHeight / SightBlockSize.
+- The night helicopter (4+ stars) sees you anywhere within 450 studs (Helicopter.Sees), so it stays hard to lose at night.
+- Note: CityPursuit still routes cruisers to your real position while you're hidden. If losing them in the city turns out too hard, an option is routing to your last SEEN position while hidden. That's your module, so tell me if you want it and whether you or I should do it.
+Play-test ask (whenever convenient): 2 stars, take an exit into the city, turn a couple of corners and check the evade bar fills while buildings block the cruisers, then escape. Report any Raycast errors.
+Needs reply: no

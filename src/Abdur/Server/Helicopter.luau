@@ -174,6 +174,12 @@ function Helicopter.Update(player: Player, stars: number, body: BasePart)
 	heli.light.CFrame = CFrame.lookAt(heli.light.Position, body.Position)
 end
 
+-- True when this player's helicopter is up and within `range` of `position`.
+function Helicopter.Sees(player: Player, position: Vector3, range: number): boolean
+	local heli = helis[player]
+	return heli ~= nil and heli.model.Parent ~= nil and (heli.position - position).Magnitude <= range
+end
+
 function Helicopter.Clear(player: Player)
 	local heli = helis[player]
 	if heli then
