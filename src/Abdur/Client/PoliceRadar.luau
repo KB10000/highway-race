@@ -13,6 +13,7 @@ local RunService = game:GetService("RunService")
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Names = require(AbdurShared.Names)
+local UiKit = require(script.Parent.UiKit)
 
 local Highway = Contract.Highway
 
@@ -74,16 +75,19 @@ function PoliceRadar.Start()
 	local frame = Instance.new("Frame")
 	frame.Name = "Radar"
 	frame.AnchorPoint = Vector2.new(0, 0.5)
-	-- Mid-left, below the chat window (top-left) and above most of the phone thumbstick area.
-	frame.Position = UDim2.new(0, 12, 0.52, 0)
+	-- Desktop: mid-left, below the chat window. Compact (touch): higher and shorter, so it
+	-- stays above the thumbstick area at the bottom-left.
+	local compact = UiKit.IsCompact()
+	local centreY = if compact then 0.36 else 0.52
+	frame.Position = UDim2.new(0, 12, centreY, 0)
 	frame.Size = UDim2.fromScale(0.05, 0.3)
 	frame.BackgroundColor3 = COLORS.Road
 	frame.BackgroundTransparency = 0.25
 	frame.ClipsDescendants = true
 	frame.Parent = gui
 	local sizeLimit = Instance.new("UISizeConstraint")
-	sizeLimit.MinSize = Vector2.new(40, 120)
-	sizeLimit.MaxSize = Vector2.new(64, 220)
+	sizeLimit.MinSize = if compact then Vector2.new(36, 100) else Vector2.new(40, 120)
+	sizeLimit.MaxSize = if compact then Vector2.new(52, 160) else Vector2.new(64, 220)
 	sizeLimit.Parent = frame
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 8)
@@ -127,8 +131,9 @@ function PoliceRadar.Start()
 	local warning = Instance.new("TextLabel")
 	warning.Name = "TrapWarning"
 	warning.AnchorPoint = Vector2.new(0, 0.5)
-	warning.Position = UDim2.new(0, 84, 0.52, 0)
-	warning.Size = UDim2.fromOffset(170, 40)
+	warning.Position = UDim2.new(0, 84, centreY, 0)
+	-- Narrower on touch devices so it stays clear of the score panel on small phones.
+	warning.Size = if compact then UDim2.fromOffset(130, 34) else UDim2.fromOffset(170, 40)
 	warning.BackgroundColor3 = COLORS.Road
 	warning.BackgroundTransparency = 0.25
 	warning.Font = Enum.Font.GothamBlack

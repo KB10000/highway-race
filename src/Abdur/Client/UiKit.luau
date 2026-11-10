@@ -1,7 +1,17 @@
 --!strict
--- Small UI helpers shared by Abdur's client panels (labels, buttons, money formatting).
+-- Small UI helpers shared by Abdur's client panels (labels, buttons, money formatting) and
+-- the shared menu-button bar (GARAGE / TOP / SETTINGS / HOW TO).
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
 
 local UiKit = {}
+
+-- Touch-first device (phone / tablet without a keyboard): layouts switch to compact spots
+-- that keep clear of the thumbstick (bottom-left) and Nafis's touch buttons (bottom-right).
+function UiKit.IsCompact(): boolean
+	return UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+end
 
 UiKit.Colors = {
 	Panel = Color3.fromRGB(16, 16, 20),
@@ -63,6 +73,92 @@ function UiKit.Button(props: { [string]: any }): TextButton
 	padding.PaddingLeft = UDim.new(0, 8)
 	padding.PaddingRight = UDim.new(0, 8)
 	padding.Parent = button
+	return button
+end
+
+-- Shared menu bar: one ScreenGui "AbdurMenu" for every menu button, so they never stack
+-- into other controls. Desktop: a vertical column on the right edge (from 34% height).
+-- Compact (touch): a single MENU button in the top-right corner (the player list is hidden
+-- there on phones) that drops the buttons down as a list; picking one closes it again.
+-- Short phones put Nafis's touch buttons as high as ~70 px from the top, so a permanent
+-- grid there would cover them.
+local menuFrame: Frame? = nil
+local menuToggle: TextButton? = nil
+
+local function getMenu(): Frame
+	if menuFrame then
+		return menuFrame
+	end
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "AbdurMenu"
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 4
+	gui:SetAttribute("Owner", "Abdur")
+
+	local frame = Instance.new("Frame")
+	frame.Name = "Buttons"
+	frame.BackgroundTransparency = 1
+	frame.Parent = gui
+
+	local grid = Instance.new("UIGridLayout")
+	grid.SortOrder = Enum.SortOrder.LayoutOrder
+	if UiKit.IsCompact() then
+		local toggle = UiKit.Button({
+			Name = "MenuToggle",
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -8, 0, 8),
+			Size = UDim2.fromOffset(92, 34),
+			BackgroundColor3 = UiKit.Colors.Panel,
+			BackgroundTransparency = 0.2,
+			Text = "MENU",
+		})
+		toggle.Parent = gui
+		toggle.Activated:Connect(function()
+			frame.Visible = not frame.Visible
+		end)
+		menuToggle = toggle
+
+		frame.AnchorPoint = Vector2.new(1, 0)
+		frame.Position = UDim2.new(1, -8, 0, 48)
+		frame.Size = UDim2.fromOffset(132, 4 * 42)
+		frame.Visible = false
+		grid.CellSize = UDim2.fromOffset(132, 36)
+		grid.CellPadding = UDim2.fromOffset(0, 6)
+		grid.FillDirectionMaxCells = 1
+	else
+		frame.AnchorPoint = Vector2.new(1, 0)
+		frame.Position = UDim2.new(1, -12, 0.34, -20)
+		frame.Size = UDim2.fromOffset(112, 4 * 48)
+		grid.CellSize = UDim2.fromOffset(112, 40)
+		grid.CellPadding = UDim2.fromOffset(0, 8)
+		grid.FillDirectionMaxCells = 1
+	end
+	grid.Parent = frame
+
+	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	menuFrame = frame
+	return frame
+end
+
+-- Adds a button to the shared menu bar. `order` sets its slot (1 = first).
+-- Compact layouts drop the key hint, e.g. "GARAGE (G)" -> "GARAGE".
+function UiKit.MenuButton(name: string, label: string, keyHint: string, order: number): TextButton
+	local compact = UiKit.IsCompact()
+	local button = UiKit.Button({
+		Name = name,
+		LayoutOrder = order,
+		BackgroundColor3 = UiKit.Colors.Panel,
+		BackgroundTransparency = 0.2,
+		Text = if compact then label else `{label} ({keyHint})`,
+	})
+	local menu = getMenu()
+	button.Parent = menu
+	if compact and menuToggle then
+		-- Picking an item closes the drop-down so it doesn't sit over the touch buttons.
+		button.Activated:Connect(function()
+			menu.Visible = false
+		end)
+	end
 	return button
 end
 

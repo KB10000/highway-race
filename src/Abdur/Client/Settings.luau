@@ -113,16 +113,7 @@ function Settings.Start()
 	gui.DisplayOrder = 7
 	gui:SetAttribute("Owner", Names.Owner)
 
-	local openButton = UiKit.Button({
-		Name = "SettingsButton",
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -12, 0.34, 96), -- under GARAGE and TOP
-		Size = UDim2.fromOffset(112, 40),
-		BackgroundColor3 = Colors.Panel,
-		BackgroundTransparency = 0.2,
-		Text = "SETTINGS (P)",
-	})
-	openButton.Parent = gui
+	local openButton = UiKit.MenuButton("SettingsButton", "SETTINGS", "P", 3) -- shared menu bar
 
 	local panel = Instance.new("Frame")
 	panel.Name = "Settings"

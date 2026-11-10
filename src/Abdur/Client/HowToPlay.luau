@@ -58,16 +58,7 @@ function HowToPlay.Start()
 	gui.DisplayOrder = 8
 	gui:SetAttribute("Owner", Names.Owner)
 
-	local helpButton = UiKit.Button({
-		Name = "HelpButton",
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -12, 0.34, 144), -- under GARAGE, TOP and SETTINGS
-		Size = UDim2.fromOffset(112, 40),
-		BackgroundColor3 = Colors.Panel,
-		BackgroundTransparency = 0.2,
-		Text = "? HOW TO (H)",
-	})
-	helpButton.Parent = gui
+	local helpButton = UiKit.MenuButton("HelpButton", "? HOW TO", "H", 4) -- shared menu bar
 
 	local panel = Instance.new("Frame")
 	panel.Name = "HowToPlay"

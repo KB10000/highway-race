@@ -1,0 +1,172 @@
+-- Lune layout check for Abdur's HUD at phone / tablet / desktop sizes. Run from the repo root:
+--   lune run src/Abdur/Dev/tests/HudLayout.spec.luau
+--
+-- Mirrors the Position/Size/UISizeConstraint numbers used in src/Abdur/Client (keep in
+-- sync when moving HUD pieces) and the touch controls we don't own:
+--   Nafis's touch buttons (mail 2026-11-10 03:40): camera ~(-170,-150), AUTO (-170,-220),
+--   UP (-95,-220), DN (-95,-150) from the bottom-right, ~70 px each.
+--   Roblox thumbstick: bottom-left. Roblox jump button: bottom-right.
+-- Screen sizes are the ScreenGui area (below the Roblox top bar), in pixels.
+
+type Box = { name: string, x0: number, y0: number, x1: number, y1: number, touchOnly: boolean? }
+
+local SCREENS = {
+	{ name = "iPhone SE (landscape)", w = 667, h = 339, touch = true },
+	{ name = "iPhone 14 (landscape)", w = 844, h = 354, touch = true },
+	{ name = "small Android", w = 640, h = 324, touch = true },
+	{ name = "iPad (landscape)", w = 1024, h = 732, touch = true },
+	{ name = "desktop 1280x720", w = 1280, h = 684, touch = false },
+	{ name = "desktop 1920x1080", w = 1920, h = 1044, touch = false },
+}
+
+local function clamp(v: number, lo: number, hi: number): number
+	return math.max(lo, math.min(hi, v))
+end
+
+-- Box from anchor point, position (scale + offset) and a clamped scale size.
+local function place(
+	name: string,
+	w: number,
+	h: number,
+	anchor: { number },
+	pos: { number }, -- { xScale, xOffset, yScale, yOffset }
+	size: { number }, -- { xScale, xOffset, yScale, yOffset }
+	minSize: { number }?,
+	maxSize: { number }?
+): Box
+	local sw = size[1] * w + size[2]
+	local sh = size[3] * h + size[4]
+	if minSize and maxSize then
+		sw = clamp(sw, minSize[1], maxSize[1])
+		sh = clamp(sh, minSize[2], maxSize[2])
+	end
+	local px = pos[1] * w + pos[2] - anchor[1] * sw
+	local py = pos[3] * h + pos[4] - anchor[2] * sh
+	return { name = name, x0 = px, y0 = py, x1 = px + sw, y1 = py + sh }
+end
+
+local function centred(name: string, cx: number, cy: number, size: number, touchOnly: boolean?): Box
+	return {
+		name = name,
+		x0 = cx - size / 2,
+		y0 = cy - size / 2,
+		x1 = cx + size / 2,
+		y1 = cy + size / 2,
+		touchOnly = touchOnly,
+	}
+end
+
+local function layout(w: number, h: number, compact: boolean): { Box }
+	local boxes: { Box } = {}
+	local function add(box: Box)
+		table.insert(boxes, box)
+	end
+
+	-- Hud.luau
+	local score = place(
+		"score+wanted",
+		w,
+		h,
+		{ 0.5, 0 },
+		{ 0.5, 0, 0, 8 },
+		{ 0.3, 0, 0.2, 0 },
+		{ 200, 90 },
+		{ 420, 190 }
+	)
+	add(score)
+	local speed = place(
+		"speedometer",
+		w,
+		h,
+		{ 0.5, 1 },
+		{ 0.5, 0, 1, -16 },
+		{ 0.18, 0, 0.12, 0 },
+		{ 130, 64 },
+		{ 260, 128 }
+	)
+	add(speed)
+	local stripH = (speed.y1 - speed.y0) * 0.5
+	add({ name = "gearbox strip", x0 = speed.x0, x1 = speed.x1, y0 = speed.y0 - 6 - stripH, y1 = speed.y0 - 6 })
+
+	-- PoliceRadar.luau (compact = touch device: higher and shorter)
+	local radarY = if compact then 0.36 else 0.52
+	if compact then
+		add(place("radar", w, h, { 0, 0.5 }, { 0, 12, radarY, 0 }, { 0.05, 0, 0.3, 0 }, { 36, 100 }, { 52, 160 }))
+	else
+		add(place("radar", w, h, { 0, 0.5 }, { 0, 12, radarY, 0 }, { 0.05, 0, 0.3, 0 }, { 40, 120 }, { 64, 220 }))
+	end
+	if compact then
+		add(place("trap warning", w, h, { 0, 0.5 }, { 0, 84, radarY, 0 }, { 0, 130, 0, 34 }))
+	else
+		add(place("trap warning", w, h, { 0, 0.5 }, { 0, 84, radarY, 0 }, { 0, 170, 0, 40 }))
+	end
+
+	-- Shared menu bar (UiKit.MenuButton): GARAGE, TOP, SETTINGS, HOW TO
+	if compact then
+		-- One MENU button in the top-right corner; its drop-down list is a temporary overlay.
+		add({ name = "MENU button", x0 = w - 8 - 92, y0 = 8, x1 = w - 8, y1 = 42 })
+	end
+	for i, name in { "GARAGE", "TOP", "SETTINGS", "HOW TO" } do
+		if compact then
+			continue
+		else
+			-- Column on the right edge from 34% height - 20: cells 112x40, 8 px gaps.
+			local y0 = 0.34 * h - 20 + (i - 1) * 48
+			add({ name = name .. " button", x0 = w - 12 - 112, y0 = y0, x1 = w - 12, y1 = y0 + 40 })
+		end
+	end
+
+	-- Touch controls we don't own (only on touch devices)
+	add(centred("Nafis camera btn", w - 170, h - 150, 70, true))
+	add(centred("Nafis AUTO btn", w - 170, h - 220, 70, true))
+	add(centred("Nafis UP btn", w - 95, h - 220, 70, true))
+	add(centred("Nafis DN btn", w - 95, h - 150, 70, true))
+	add({ name = "jump btn", x0 = w - 120, y0 = h - 120, x1 = w - 20, y1 = h - 20, touchOnly = true })
+	add({
+		name = "thumbstick",
+		x0 = 0,
+		y0 = h - math.min(h * 0.45, 230),
+		x1 = math.min(w * 0.35, 260),
+		y1 = h,
+		touchOnly = true,
+	})
+	return boxes
+end
+
+local function overlaps(a: Box, b: Box): boolean
+	return a.x0 < b.x1 and b.x0 < a.x1 and a.y0 < b.y1 and b.y0 < a.y1
+end
+
+local function onScreen(box: Box, w: number, h: number): boolean
+	return box.x0 >= 0 and box.y0 >= 0 and box.x1 <= w and box.y1 <= h
+end
+
+local problems = 0
+for _, screen in SCREENS do
+	local boxes = layout(screen.w, screen.h, screen.touch)
+	local active = {}
+	for _, box in boxes do
+		if screen.touch or not box.touchOnly then
+			table.insert(active, box)
+		end
+	end
+	for i, box in active do
+		if not box.touchOnly and not onScreen(box, screen.w, screen.h) then
+			problems += 1
+			print(`[{screen.name}] {box.name} goes off screen`)
+		end
+		for j = i + 1, #active do
+			local other = active[j]
+			-- Overlaps between controls we don't own aren't ours to fix.
+			if not (box.touchOnly and other.touchOnly) and overlaps(box, other) then
+				problems += 1
+				print(`[{screen.name}] {box.name} overlaps {other.name}`)
+			end
+		end
+	end
+end
+
+print(`{problems} layout problem(s)`)
+if problems > 0 then
+	error("HUD layout check failed")
+end

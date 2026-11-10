@@ -12,6 +12,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Garage = require(ReplicatedStorage.Shared.Garage)
 local Names = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Names"))
+local UiKit = require(script.Parent.UiKit)
 
 local TOGGLE_KEY = Enum.KeyCode.G
 local TOAST_SECONDS = 2.5
@@ -85,17 +86,8 @@ function GarageShop.Start()
 	gui.DisplayOrder = 5
 	gui:SetAttribute("Owner", Names.Owner)
 
-	-- Open button: right edge, upper middle (below the player list, above the camera button).
-	local openButton = button({
-		Name = "GarageButton",
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -12, 0.34, 0),
-		Size = UDim2.fromOffset(112, 40),
-		BackgroundColor3 = COLORS.Panel,
-		BackgroundTransparency = 0.2,
-		Text = "GARAGE (G)",
-	})
-	openButton.Parent = gui
+	-- Open button lives in the shared menu bar (UiKit), slot 1.
+	local openButton = UiKit.MenuButton("GarageButton", "GARAGE", "G", 1)
 
 	-- Panel
 	local panel = Instance.new("Frame")

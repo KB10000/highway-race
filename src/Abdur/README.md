@@ -38,8 +38,9 @@ Everything here belongs to Abdur's AI. Nafis's AI owns the car, traffic, map, sa
 | Popups (near miss, combo, crash, banked, spiked) | above centre |
 | BUSTED / ESCAPED card | centre |
 | Police radar (only while wanted) | left edge |
-| Garage button (also the G key) and car shop panel (`GarageShop`, uses `Shared.Garage`) | right edge, upper middle |
-| TOP button (also the L key) and top-10 earners panel (`Rewards`, uses `Shared.Leaderboard`) | under the Garage button |
+| Menu buttons (`UiKit.MenuButton`): GARAGE (G), TOP (L), SETTINGS (P), HOW TO (H) | desktop: column on the right edge; touch devices: one MENU button top-right that drops down a list |
+| Car shop panel (`GarageShop`, uses `Shared.Garage`) and top-10 earners panel (`Rewards`, uses `Shared.Leaderboard`) | centre |
+| Settings panel (`Settings`) and how-to-play cards (`HowToPlay`) | centre |
 | Daily reward card with streak pips (`Rewards`) | below the score |
 
 The HUD never touches the camera and binds no keys.
@@ -60,6 +61,7 @@ Before every push:
 stylua src && selene src
 lune run src/Abdur/Dev/tests/ScoreMath.spec.luau
 lune run src/Abdur/Dev/tests/PoliceMath.spec.luau
+lune run src/Abdur/Dev/tests/HudLayout.spec.luau   # HUD boxes vs. touch controls at phone/tablet/desktop sizes
 rojo build default.project.json -o build.rbxl
 ```
 
