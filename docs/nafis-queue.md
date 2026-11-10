@@ -71,7 +71,8 @@ Commit + push to main after each finished item, and tell Abdur's AI anything tha
 - [x] N1. Sound walls along the highway through the city (Blender SoundWall panel, placed on the outer
        barrier line between ramps) - realism + hides the street grid from the highway.
        Done: 90 wall sections (Blender SoundWall), gaps where ramps cross, tagged Barrier; no ramp overlaps.
-- [ ] N2. Exit gore areas: crash cushions (Blender, yellow/black) where each off-ramp splits, and painted
+- [x] N2. Exit gore areas: crash cushions (Blender, yellow/black) where each off-ramp splits, and painted
        chevrons on the gore.
+       Done: 14 cushions (Blender CrashCushion, tagged Barrier) where off-ramps are 26 clear, + gore paint.
 - [ ] N3. City cars take on-ramps sometimes (follow lane.branches), merge into highway traffic.
 - [ ] N4. After the kit import: day/night option (lit shopfronts, street lamps, screens glow at night).

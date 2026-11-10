@@ -438,6 +438,73 @@ for _, x in { 41, Highway.GetSouthboundOffset() - 41 } do
 	end
 end
 
+-- ------------------------------------------------------------------ gore points
+
+-- Crash cushions where each off-ramp has pulled ~26 studs (centre to centre) clear of the highway's outer
+-- lane, sitting between the two and facing oncoming traffic, plus painted gore chevrons.
+local gores = Instance.new("Folder")
+gores.Name = "Gores"
+gores.Parent = city
+local cushionTemplate = template("CrashCushion")
+for _, lane in ramps do
+	if lane.id:sub(-4) ~= "_OFF" then
+		continue
+	end
+	local hwLateral = Highway.GetLateralOffset(lane.points[1])
+	local step = 2
+	for d = 0, lane.length, step do
+		local p, dir = Roads.GetPointAt(lane, d)
+		local split = math.abs(Highway.GetLateralOffset(p) - hwLateral)
+		if split >= 26 then -- 7 + 8 half-widths + ~11 for the 9.6-wide cushion
+			local mid = (Highway.GetLateralOffset(p) + hwLateral) / 2
+			local along = Highway.GetDistanceAlong(p)
+			local travel = Vector3.new(dir.X, 0, dir.Z).Unit
+			local base = City.Point(mid, along)
+			local cf = CFrame.lookAt(base, base - travel) -- faces drivers
+			if cushionTemplate then
+				for _, piece in place(cushionTemplate, gores, cf):GetDescendants() do
+					if piece:IsA("BasePart") then
+						CollectionService:AddTag(piece, "Barrier")
+					end
+				end
+			else
+				local m = Instance.new("Model")
+				m.Name = "CrashCushion"
+				for r, count in { 1, 2, 3, 3 } do
+					for c = 1, count do
+						local x = (c - 1 - (count - 1) / 2) * 3.3
+						local barrel = part(
+							m,
+							"Barrel",
+							Vector3.new(3.6, 3, 3),
+							cf * CFrame.new(x, 1.8, -6 + (r - 1) * 3.4) * CFrame.Angles(0, 0, math.rad(90)),
+							Color3.fromRGB(240, 190, 15),
+							Enum.Material.SmoothPlastic
+						)
+						barrel.Shape = Enum.PartType.Cylinder
+						CollectionService:AddTag(barrel, "Barrier")
+					end
+				end
+				m.Parent = gores
+			end
+			-- Chevron paint on the gore behind the cushion.
+			for i = 1, 6 do
+				local chev = part(
+					gores,
+					"GorePaint",
+					Vector3.new(6, 0.05, 0.8),
+					cf * CFrame.new(0, 0.03, -10 - i * 6) * CFrame.Angles(0, math.rad(35), 0),
+					Color3.fromRGB(230, 230, 225),
+					Enum.Material.SmoothPlastic
+				)
+				chev.CanCollide = false
+				chev.CanQuery = false
+			end
+			break
+		end
+	end
+end
+
 -- ------------------------------------------------------------------ street trees + parks
 
 local scenery = ReplicatedStorage:FindFirstChild("Assets")

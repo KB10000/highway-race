@@ -584,6 +584,31 @@ def build_sound_wall():
     return stats()
 
 
+def build_crash_cushion():
+    """Gore-point crash barrels: yellow sand barrels in a 1-2-3-3 wedge, black lids, plus a
+    yellow/black chevron board in front. Front (-Y) faces oncoming traffic."""
+    clear_scene()
+    yellow = material("BarrelYellow", (0.95, 0.75, 0.05), rough=0.6)
+    black = material("BarrelLid", (0.05, 0.05, 0.05), rough=0.6)
+    stripe = material("Chevron", (0.95, 0.85, 0.1), rough=0.5)
+    barrels = bmesh.new()
+    lids = bmesh.new()
+    rows = (1, 2, 3, 3)
+    for r, count in enumerate(rows):
+        y = -6 + r * 3.4
+        for c in range(count):
+            x = (c - (count - 1) / 2) * 3.3
+            cyl(barrels, 1.5, 3.6, (x, y, 0), segments=14)
+            cyl(lids, 1.55, 0.4, (x, y, 3.6), segments=14)
+    smooth(link_mesh("Barrels", barrels, yellow), 40)
+    link_mesh("Lids", lids, black)
+    board = bmesh.new()
+    add_box(board, (2.4, 0.2, 2.4), (0, -7.8, 2.4))
+    cyl(board, 0.1, 1.5, (0, -7.7, 0), segments=6)
+    link_mesh("Chevron", board, stripe)
+    return stats()
+
+
 # ---------------------------------------------------------------- highway signs
 
 
@@ -711,6 +736,7 @@ PIECES = {
     "Newsstand": build_newsstand,
     "StreetSign": build_street_sign,
     "SoundWall": build_sound_wall,
+    "CrashCushion": build_crash_cushion,
     "ExitSign": build_exit_sign,
     "RouteShield": build_route_shield,
     "BridgeTower": build_bridge_tower,
