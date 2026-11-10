@@ -606,6 +606,20 @@ for i, exit in City.Exits() do
 	end
 end
 
+-- Streaming: scripted models (lamps, sign text, screens) must arrive whole on clients.
+for _, tag in { "TrafficLight", "HighwaySign", "RouteShield" } do
+	for _, model in CollectionService:GetTagged(tag) do
+		if model:IsA("Model") then
+			model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+		end
+	end
+end
+for _, model in buildings:GetChildren() do
+	if model:IsA("Model") and model.Name == "BillboardTower" then
+		model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	end
+end
+
 folder:Destroy()
 return ("City built: %d instances | highway edits: %d removed, %d barriers cut, %d bridge decks | kit=%s"):format(
 	#city:GetDescendants(),

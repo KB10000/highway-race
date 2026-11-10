@@ -1,0 +1,245 @@
+-- Client-side city dressing (Workspace.Nafis.City, built by tools/roblox/BuildCity):
+--   * traffic light lamps follow ReplicatedStorage.RoadSignals (lit Neon vs dark glass),
+--   * green highway exit signs and route shields get their text (SurfaceGuis),
+--   * Times Square-style screens cycle made-up ads.
+-- Works with streaming: everything is set up as tagged models stream in.
+
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local signals = ReplicatedStorage:WaitForChild("RoadSignals")
+
+local LAMPS = {
+	RedLamp = { state = "Red", on = Color3.fromRGB(255, 40, 30) },
+	YellowLamp = { state = "Yellow", on = Color3.fromRGB(255, 180, 20) },
+	GreenLamp = { state = "Green", on = Color3.fromRGB(40, 255, 120) },
+}
+local OFF = Color3.fromRGB(35, 35, 32)
+local SIGN_WHITE = Color3.fromRGB(245, 245, 240)
+local SIGN_FONT = Font.new("rbxasset://fonts/families/Arimo.json", Enum.FontWeight.Bold)
+
+-- ------------------------------------------------------------------ traffic lights
+
+local function setupLight(model: Instance)
+	local group = model:GetAttribute("SignalGroup")
+	if type(group) ~= "string" then
+		return
+	end
+	local function refresh()
+		local state = signals:GetAttribute(group)
+		for name, lamp in LAMPS do
+			local part = model:FindFirstChild(name, true)
+			if part and part:IsA("BasePart") then
+				local lit = state == lamp.state
+				part.Material = if lit then Enum.Material.Neon else Enum.Material.Glass
+				part.Color = if lit then lamp.on else OFF
+			end
+		end
+	end
+	refresh()
+	local connection = signals:GetAttributeChangedSignal(group):Connect(refresh)
+	model.AncestryChanged:Connect(function()
+		if not model:IsDescendantOf(workspace) then
+			connection:Disconnect()
+		end
+	end)
+end
+
+-- ------------------------------------------------------------------ signs
+
+local function addText(part: BasePart, text: string, ppm: number?)
+	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+		local gui = Instance.new("SurfaceGui")
+		gui.Name = "SignText"
+		gui.Face = face
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = ppm or 20
+		gui.LightInfluence = 0.6
+		gui.MaxDistance = 1500
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(0.92, 0.86)
+		label.Position = UDim2.fromScale(0.04, 0.07)
+		label.BackgroundTransparency = 1
+		label.TextColor3 = SIGN_WHITE
+		label.FontFace = SIGN_FONT
+		label.TextScaled = true
+		label.Text = text
+		label.Parent = gui
+		gui.Parent = part
+	end
+end
+
+local function setupExitSign(model: Instance)
+	local left = model:FindFirstChild("SignLeft", true)
+	local right = model:FindFirstChild("SignRight", true)
+	local tab = model:FindFirstChild("ExitTab", true)
+	if left and left:IsA("BasePart") then
+		addText(left, tostring(model:GetAttribute("LeftText") or ""))
+	end
+	if right and right:IsA("BasePart") then
+		addText(right, tostring(model:GetAttribute("RightText") or ""))
+	end
+	if tab and tab:IsA("BasePart") then
+		addText(tab, `EXIT {model:GetAttribute("ExitNumber") or ""}`)
+	end
+end
+
+local function setupShield(model: Instance)
+	local face = model:FindFirstChild("ShieldFace", true)
+	if face and face:IsA("BasePart") then
+		addText(face, tostring(model:GetAttribute("Route") or "495"), 40)
+	end
+end
+
+-- ------------------------------------------------------------------ screens (made-up ads)
+
+local ADS = {
+	{ brand = "NOVA COLA", line = "Taste the city.", bg = Color3.fromRGB(200, 20, 30), fg = Color3.new(1, 1, 1) },
+	{
+		brand = "SKYLINE AIR",
+		line = "Fly above the traffic.",
+		bg = Color3.fromRGB(20, 70, 160),
+		fg = Color3.new(1, 1, 1),
+	},
+	{
+		brand = "PULSE",
+		line = "The phone that keeps up.",
+		bg = Color3.fromRGB(15, 15, 18),
+		fg = Color3.fromRGB(80, 255, 200),
+	},
+	{
+		brand = "ORBIT BURGER",
+		line = "Open all night.",
+		bg = Color3.fromRGB(255, 190, 30),
+		fg = Color3.fromRGB(60, 20, 10),
+	},
+	{
+		brand = "VELO TIRES",
+		line = "Grip the night.",
+		bg = Color3.fromRGB(30, 30, 30),
+		fg = Color3.fromRGB(255, 120, 20),
+	},
+	{
+		brand = "LUMEN TV",
+		line = "Season 4 streaming now.",
+		bg = Color3.fromRGB(90, 20, 140),
+		fg = Color3.new(1, 1, 1),
+	},
+	{
+		brand = "HARBOR BANK",
+		line = "Your money, in motion.",
+		bg = Color3.fromRGB(0, 90, 70),
+		fg = Color3.new(1, 1, 1),
+	},
+	{
+		brand = "I-495 RACE",
+		line = "Cut up. Don't get caught.",
+		bg = Color3.fromRGB(10, 10, 10),
+		fg = Color3.fromRGB(255, 220, 0),
+	},
+}
+
+local screens: { { label: TextLabel, sub: TextLabel, frame: Frame, offset: number } } = {}
+
+local function setupScreen(part: BasePart, offset: number)
+	local face = Enum.NormalId.Front
+	-- Pick the face pointing most away from the building's centre (the visible side).
+	local model = part:FindFirstAncestorOfClass("Model")
+	if model then
+		local centre = model:GetPivot().Position
+		local best = -math.huge
+		for _, normal in Enum.NormalId:GetEnumItems() do
+			local world = part.CFrame:VectorToWorldSpace(Vector3.FromNormalId(normal))
+			local score = world:Dot((part.Position - centre).Unit)
+			if score > best then
+				best, face = score, normal
+			end
+		end
+	end
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = face
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 12
+	gui.LightInfluence = 0
+	gui.Brightness = 2.5
+	gui.MaxDistance = 2500
+	local frame = Instance.new("Frame")
+	frame.Size = UDim2.fromScale(1, 1)
+	frame.BorderSizePixel = 0
+	frame.Parent = gui
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(0.9, 0.5)
+	label.Position = UDim2.fromScale(0.05, 0.12)
+	label.BackgroundTransparency = 1
+	label.FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Heavy)
+	label.TextScaled = true
+	label.Parent = frame
+	local sub = Instance.new("TextLabel")
+	sub.Size = UDim2.fromScale(0.9, 0.22)
+	sub.Position = UDim2.fromScale(0.05, 0.66)
+	sub.BackgroundTransparency = 1
+	sub.FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium)
+	sub.TextScaled = true
+	sub.Parent = frame
+	gui.Parent = part
+	table.insert(screens, { label = label, sub = sub, frame = frame, offset = offset })
+end
+
+local function showAds()
+	local slot = math.floor(os.clock() / 7)
+	for i, screen in screens do
+		if not screen.frame.Parent or not screen.frame.Parent.Parent then
+			continue
+		end
+		local ad = ADS[(slot + screen.offset) % #ADS + 1]
+		if screen.label.Text ~= ad.brand then
+			screen.label.Text = ad.brand
+			screen.sub.Text = ad.line
+			screen.label.TextColor3 = ad.fg
+			screen.sub.TextColor3 = ad.fg
+			TweenService:Create(screen.frame, TweenInfo.new(0.4), { BackgroundColor3 = ad.bg }):Play()
+		end
+		local _ = i
+	end
+end
+
+local screenCount = 0
+local function setupBuilding(part: Instance)
+	if part:IsA("BasePart") and (part.Name:sub(1, 6) == "Screen" or part.Name == "Ticker") then
+		screenCount += 1
+		setupScreen(part, screenCount)
+	end
+end
+
+-- ------------------------------------------------------------------ wiring
+
+local function watch(tag: string, setup: (Instance) -> ())
+	CollectionService:GetInstanceAddedSignal(tag):Connect(setup)
+	for _, instance in CollectionService:GetTagged(tag) do
+		task.spawn(setup, instance)
+	end
+end
+
+watch("TrafficLight", setupLight)
+watch("HighwaySign", setupExitSign)
+watch("RouteShield", setupShield)
+
+-- Screens live inside BillboardTower models (Workspace.Nafis.City.Buildings).
+task.spawn(function()
+	local root = workspace:WaitForChild("Nafis", 30)
+	local city = root and root:WaitForChild("City", 30)
+	local buildings = city and city:WaitForChild("Buildings", 30)
+	if not buildings then
+		return
+	end
+	for _, d in buildings:GetDescendants() do
+		setupBuilding(d)
+	end
+	buildings.DescendantAdded:Connect(setupBuilding)
+end)
+
+while true do
+	showAds()
+	task.wait(1)
+end

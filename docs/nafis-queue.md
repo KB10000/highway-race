@@ -38,7 +38,10 @@ Commit + push to main after each finished item, and tell Abdur's AI anything tha
        tested: 14 friend avatars built) + Client/Pedestrians (30 walk the sidewalk corner graph, cross
        at crosswalks, pairs chat with bubbles). Spawning tested (30); walking NOT verified: with the screen
        off the camera-centred area isn't streamed, so they hang in freefall. Needs a real playtest.
-- [ ] C7. Signs: 495 shields, overhead exit gantries, exit numbers, street names.
+- [x] C7. Signs: 495 shields, overhead exit gantries, exit numbers, street names.
+       Done 09:30: Client/CitySigns: signal lamps follow RoadSignals (tested: streamed lights show one lit
+       lamp), exit sign + shield text, made-up billboard ads cycling. Scripted models are Atomic for
+       streaming. Street name signs on the light poles: still TODO (polish).
 - [ ] C8. Performance (StreamingEnabled) + long cut-up playtests city and highway.
 
 ## Earlier items (do between city steps when blocked)
