@@ -33,7 +33,11 @@ Commit + push to main after each finished item, and tell Abdur's AI anything tha
        Done 09:00: Server/Signals (green wave cycle) + Server/CityTraffic (28 kinematic cars per player
        in the city, queueing, red-light stops, random turns, 25% yellow cabs, near misses). Tested
        server-side: 15 of 20 stopped cars were waiting at reds. Lamp colours on the client: TODO in C7.
-- [ ] C6. Friend-avatar pedestrians walking and chatting (client side).
+- [x] C6. Friend-avatar pedestrians walking and chatting (client side).
+       Done 09:15: Server/PedestrianTemplates (friends' R15 rigs into that player's PlayerGui only;
+       tested: 14 friend avatars built) + Client/Pedestrians (30 walk the sidewalk corner graph, cross
+       at crosswalks, pairs chat with bubbles). Spawning tested (30); walking NOT verified: with the screen
+       off the camera-centred area isn't streamed, so they hang in freefall. Needs a real playtest.
 - [ ] C7. Signs: 495 shields, overhead exit gantries, exit numbers, street names.
 - [ ] C8. Performance (StreamingEnabled) + long cut-up playtests city and highway.
 
