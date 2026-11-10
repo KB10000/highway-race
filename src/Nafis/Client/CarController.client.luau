@@ -12,6 +12,9 @@ local Contract = require(ReplicatedStorage.Shared.Contract)
 local Highway = Contract.Highway
 local Units = Contract.Units
 local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
+local CarSounds = require(script.Parent.CarSounds)
+
+CarSounds.Start()
 
 local player = Players.LocalPlayer
 local crashRemote = ReplicatedStorage.Nafis:WaitForChild("Remotes"):WaitForChild("Nafis_Crash") :: RemoteEvent
@@ -81,6 +84,7 @@ local function crash(current: Active, hit: BasePart, keep: number)
 	current.lastCrash = os.clock()
 	current.speed *= keep
 	crashRemote:FireServer(hit)
+	CarSounds.Crash()
 end
 
 local function onTouched(hit: BasePart)

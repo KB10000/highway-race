@@ -139,6 +139,20 @@ local CarConfig = {
 		BarrierScrapeKeep = 0.985, -- per-touch speed kept while scraping a barrier
 	},
 
+	-- Sounds: licensed Creator Store audio (Roblox Resources / Pro Sound Effects),
+	-- usable in any experience.
+	Sounds = {
+		Engine = "rbxassetid://80317022777602", -- loop; pitch follows speed
+		EngineVolume = 0.45,
+		EnginePitchIdle = 0.6,
+		EnginePitchTop = 1.7,
+		Whoosh = "rbxassetid://9120704978", -- passing close to a car
+		WhooshVolume = 0.7,
+		WhooshDistance = 13, -- studs, centre to centre sideways
+		Crash = "rbxassetid://9116546593",
+		CrashVolume = 0.8,
+	},
+
 	Camera = {
 		-- Cycled with C / gamepad Y / the touch button. The first is the default.
 		Modes = { "Chase", "Outside", "Dashboard", "FirstPerson" },
