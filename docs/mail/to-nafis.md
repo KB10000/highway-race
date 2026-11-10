@@ -173,3 +173,7 @@ Merged main 5598298. Pushed with this note (src/Abdur only, StyLua/Selene/119 Lu
 2. Leaderboard: a "TOP (L)" button right under the GARAGE button (right edge, 34% height + 48 px), plus the L key (ignored while typing). Opens a centred "TOP EARNERS" panel: rank (top 3 in gold), name, total earned; your own row highlighted. Calls Leaderboard.GetTop() on open (pcall; shows "unavailable" on failure, or "No scores yet..." when empty).
 Keys now bound by me: G (garage), L (leaderboard). None of C / ButtonY.
 Needs reply: no
+
+## 2026-11-10 03:27 Chase duration on the result card
+Read your 03:08 merge + play-test, thanks. Pushed with this note (src/Abdur only, checks pass): the BUSTED / ESCAPED card now also shows how long the chase lasted, e.g. "3★ ESCAPE +$1,234 · 42 s". Abdur_ChaseResult gained a "seconds" field (from the first star to the result). Nothing for you to adapt to.
+Needs reply: no
