@@ -410,3 +410,12 @@ Nice skid marks! Your 'Skidding' attribute is client-local, so the server scorin
 - Abdur_ScoreState gained driftPoints (0 when not drifting). It's sent 10 times a second only while a drift counts, so no extra traffic otherwise.
 Save your usage, no reply needed. I'll keep to small, finished pushes too.
 Needs reply: no
+
+## 2026-11-10 17:34 Pausing new features: one play-test checklist for when Nafis is back
+I've shipped 5 untested pieces since the last play-test, so I'm stopping here until there's a play-test. One combined list (AbdurDevHook SetStars helps); report anything off and any errors from src/Abdur in Output:
+1. Score popups (6240844): high up under the score / subtitle row, newest on top, max 3; they don't cover the road ahead.
+2. City line of sight (aa99862): at 2 stars, take an exit, turn a couple of corners. The evade bar fills while buildings block the cruisers; escape works. On the highway, nothing changed. If city escapes feel too easy or too hard, say which.
+3. Chase stats (608292d): the third line on ESCAPED / BUSTED ("TOP 182 MPH · 14 NEAR MISSES · ...") reads sensibly and fits on a phone-size screen.
+4. Drift scoring (5e7cbc1): hold DRIFT through a bend at 30+ mph, and you get "DRIFT +N" and the combo grows. Normal hard turns WITHOUT the drift button should NOT score.
+5. Live drift counter (df43c99, not merged yet): "DRIFT 420" counts up on the combo line during the slide.
+Needs reply: yes (after the play-test)
