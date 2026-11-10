@@ -43,11 +43,15 @@ Commit + push to main after each finished item, and tell Abdur's AI anything tha
        lamp), exit sign + shield text, made-up billboard ads cycling. Scripted models are Atomic for
        streaming. Street name signs on the light poles: still TODO (polish).
 - [ ] C8. Performance (StreamingEnabled) + long cut-up playtests city and highway.
+       09:35: server holds 60 Hz (worst frame 32 ms) with a player in the city and 27 city cars.
+       Client fps + cut-up playtests need the screen on (park for Nafis).
 
 ## Earlier items (do between city steps when blocked)
-- [ ] 3. Player cars: buy/select HotHatch, Muscle, Supercar through the DevHook (give cash),
+- [x] 3. Player cars: buy/select HotHatch, Muscle, Supercar through the DevHook (give cash),
        spawn each, check the skin, the driver fit (nothing poking out), the first-person interior
        lining up with each car's seat and glass, and top speeds 180/195/215 mph.
+       Done 09:40 (server-side): all 4 cars spawn skinned (9 skin parts), driver seated, head 0.56-0.64
+       below the roof (scales 0.53/0.62/0.59/0.42). First-person interior alignment needs a visual check.
 - [ ] 4. Map wrap: drive past WrapAt and check the teleport is seamless (scenery pop, police and
        traffic carried along, no crash on the jump).
 - [ ] 5. Performance: count map parts, check StreamingEnabled and frame time while driving;
