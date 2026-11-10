@@ -563,6 +563,27 @@ def build_street_sign():
     return stats()
 
 
+def build_sound_wall():
+    """64-long highway sound wall: ribbed concrete panels between steel H-posts, 14 tall."""
+    clear_scene()
+    concrete = material("WallConcrete", (0.55, 0.53, 0.5), rough=0.95)
+    steel = material("WallPost", (0.35, 0.37, 0.4), metallic=0.7, rough=0.5)
+    length, height = 64, 14
+    w = bmesh.new()
+    add_box(w, (1.0, length, height), (0, 0, height / 2))
+    for i in range(16):  # vertical ribs on both faces
+        y = -length / 2 + 2 + i * 4
+        for x in (-0.6, 0.6):
+            add_box(w, (0.3, 1.2, height - 1), (x, y, height / 2))
+    add_box(w, (1.6, length, 0.6), (0, 0, height + 0.3))  # cap
+    link_mesh("Panels", w, concrete)
+    p = bmesh.new()
+    for y in (-length / 2, -length / 4, 0, length / 4):
+        add_box(p, (1.8, 0.6, height + 1), (0, y, (height + 1) / 2))
+    link_mesh("Posts", p, steel)
+    return stats()
+
+
 # ---------------------------------------------------------------- highway signs
 
 
@@ -689,6 +710,7 @@ PIECES = {
     "SubwayEntrance": build_subway_entrance,
     "Newsstand": build_newsstand,
     "StreetSign": build_street_sign,
+    "SoundWall": build_sound_wall,
     "ExitSign": build_exit_sign,
     "RouteShield": build_route_shield,
     "BridgeTower": build_bridge_tower,

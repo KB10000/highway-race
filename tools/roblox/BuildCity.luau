@@ -375,6 +375,69 @@ for _, side in { "E", "W" } do
 	end
 end
 
+-- ------------------------------------------------------------------ sound walls
+
+-- Concrete sound walls on the outer edge of both carriageways through the city, with
+-- gaps where ramps cross. Tagged Barrier so cars crash into them like the Jersey barriers.
+local walls = Instance.new("Folder")
+walls.Name = "SoundWalls"
+walls.Parent = city
+local wallTemplate = template("SoundWall")
+local WALL_LENGTH = 64
+-- Where each ramp crosses a wall line (lateral x): ramps cross at a shallow angle, so a
+-- 16-wide ramp needs a long gap.
+local function rampCrossings(x: number): { number }
+	local crossings = {}
+	for _, lane in ramps do
+		for i = 1, #lane.points - 1 do
+			local la = Highway.GetLateralOffset(lane.points[i])
+			local lb = Highway.GetLateralOffset(lane.points[i + 1])
+			if (la - x) * (lb - x) <= 0 and la ~= lb then
+				local t = (x - la) / (lb - la)
+				local aa = Highway.GetDistanceAlong(lane.points[i])
+				local ab = Highway.GetDistanceAlong(lane.points[i + 1])
+				table.insert(crossings, aa + (ab - aa) * t)
+			end
+		end
+	end
+	return crossings
+end
+local WALL_GAP = 90 -- studs either side of a crossing
+for _, x in { 41, Highway.GetSouthboundOffset() - 41 } do
+	local crossings = rampCrossings(x)
+	for along = cityA + WALL_LENGTH / 2, cityB - WALL_LENGTH / 2, WALL_LENGTH do
+		local blocked = false
+		for _, c in crossings do
+			if math.abs(c - along) < WALL_GAP + WALL_LENGTH / 2 then
+				blocked = true
+				break
+			end
+		end
+		if blocked then
+			continue
+		end
+		local cf = at(x, along, 0)
+		local wall: Instance
+		if wallTemplate then
+			wall = place(wallTemplate, walls, cf)
+		else
+			wall = part(
+				walls,
+				"SoundWall",
+				Vector3.new(1.2, 14, WALL_LENGTH),
+				cf * CFrame.new(0, 7, 0),
+				Color3.fromRGB(140, 135, 128),
+				Enum.Material.Concrete
+			)
+		end
+		for _, p in (if wall:IsA("BasePart") then { wall } else wall:GetDescendants()) do
+			if p:IsA("BasePart") then
+				CollectionService:AddTag(p, "Barrier")
+			end
+		end
+	end
+end
+
 -- ------------------------------------------------------------------ street trees + parks
 
 local scenery = ReplicatedStorage:FindFirstChild("Assets")

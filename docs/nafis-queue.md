@@ -68,8 +68,9 @@ Commit + push to main after each finished item, and tell Abdur's AI anything tha
        (tested: no errors, traffic keeps flowing). Known gap: city cars never use on-ramps.
 
 ## Next (added by me)
-- [ ] N1. Sound walls along the highway through the city (Blender SoundWall panel, placed on the outer
+- [x] N1. Sound walls along the highway through the city (Blender SoundWall panel, placed on the outer
        barrier line between ramps) - realism + hides the street grid from the highway.
+       Done: 90 wall sections (Blender SoundWall), gaps where ramps cross, tagged Barrier; no ramp overlaps.
 - [ ] N2. Exit gore areas: crash cushions (Blender, yellow/black) where each off-ramp splits, and painted
        chevrons on the gore.
 - [ ] N3. City cars take on-ramps sometimes (follow lane.branches), merge into highway traffic.
