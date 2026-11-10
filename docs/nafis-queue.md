@@ -8,6 +8,9 @@ Commit + push to main after each finished item, and tell Abdur's AI anything tha
 - [ ] 1. Cut-up playtest on the new Blender map with police at 3-5 stars: near misses score,
        crashes only on the skin, police follow through lane changes, overpasses/gantries/poles
        never block a lane. Fix anything broken in my code.
+       Run 1 (04:45): drove ~460 studs weaving left; crashed into a police car's Taillights
+       (skin hit, as intended) and the chase ended (stars 0). Crash was reported 4 times for one
+       hit - check the client crash debounce. Next run: watch the roadblock spawn distance.
 - [ ] 2. Traffic skins: check Sedan/Hatchback/SUV/BoxTruck all spawn with their Blender skin,
        right lanes (BoxTruck only lanes 3-4), near-miss widths match the skins.
 - [ ] 3. Player cars: buy/select HotHatch, Muscle, Supercar through the DevHook (give cash),
