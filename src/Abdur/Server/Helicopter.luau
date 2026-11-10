@@ -148,22 +148,25 @@ function Helicopter.Update(player: Player, stars: number, body: BasePart)
 		Helicopter.Clear(player)
 		return
 	end
-	local target = body.Position
-		- Highway.Direction * 45
-		+ Highway.GetRight() * 25
-		+ Vector3.new(0, PoliceConfig.HelicopterHeight, 0)
+	-- Hang back and to the right of the way the player is actually driving (two-way
+	-- highway and city streets), not along a fixed highway direction.
+	local velocity = body.AssemblyLinearVelocity
+	local flatVelocity = Vector3.new(velocity.X, 0, velocity.Z)
+	local heading = if flatVelocity.Magnitude > 5 then flatVelocity.Unit else body.CFrame.LookVector
+	heading = Vector3.new(heading.X, 0, heading.Z)
+	if heading.Magnitude < 0.1 then
+		heading = Highway.Direction
+	end
+	heading = heading.Unit
+	local right = heading:Cross(Vector3.yAxis)
+	local target = body.Position - heading * 45 + right * 25 + Vector3.new(0, PoliceConfig.HelicopterHeight, 0)
 	local heli = helis[player]
 	if not heli or not heli.model.Parent then
-		heli = build(target - Highway.Direction * 300)
+		heli = build(target - heading * 300)
 		helis[player] = heli
 	end
 	heli.position = heli.position:Lerp(target, FOLLOW)
-	local velocity = body.AssemblyLinearVelocity
-	local nose = if velocity.Magnitude > 5 then velocity.Unit else Highway.Direction
-	local flat = Vector3.new(nose.X, 0, nose.Z)
-	if flat.Magnitude < 0.1 then
-		flat = Highway.Direction
-	end
+	local flat = heading
 	-- Nose down a little when moving fast, like a real helicopter.
 	local pitch = -math.clamp(velocity.Magnitude / 300, 0, 0.25)
 	local cf = CFrame.lookAt(heli.position, heli.position + flat.Unit) * CFrame.Angles(pitch, 0, 0)

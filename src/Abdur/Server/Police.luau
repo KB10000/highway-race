@@ -82,7 +82,7 @@ local MEGAPHONE_LINES = {
 		"Hold on, you're going for a spin!",
 	},
 	StarUp = {
-		"All units, suspect is fleeing northbound on I-495!",
+		"All units, suspect is fleeing {dir} on I-495!",
 		"Requesting backup, suspect is not stopping!",
 		"Suspect vehicle is weaving through traffic at high speed!",
 	},
@@ -92,14 +92,16 @@ local MEGAPHONE_LINES = {
 	},
 }
 
-local function pickLine(kind: string): string
+local function pickLine(kind: string, direction: string?): string
 	local lines = MEGAPHONE_LINES[kind] or MEGAPHONE_LINES.Tail
-	return lines[random:NextInteger(1, #lines)]
+	local line = lines[random:NextInteger(1, #lines)]
+	-- Dispatch names the carriageway the suspect is on (two-way highway).
+	return (line:gsub("{dir}", direction or "northbound"))
 end
 
-local function megaphone(player: Player, speaker: Model?, kind: string)
+local function megaphone(player: Player, speaker: Model?, kind: string, direction: string?)
 	if player.Parent then
-		megaphoneRemote:FireClient(player, speaker, pickLine(kind), kind)
+		megaphoneRemote:FireClient(player, speaker, pickLine(kind, direction), kind)
 	end
 end
 
@@ -134,6 +136,13 @@ local SKINS = {
 	Interceptor = "PoliceInterceptor",
 	Suv = "PoliceSUV",
 }
+
+-- Travel frames (two-way highway): police work in the frame of the carriageway the
+-- player is on, so the same chase logic runs northbound and southbound.
+type Frame = { sign: number, centre: number, name: string }
+local NORTH: Frame = { sign = 1, centre = 0, name = "northbound" }
+local SOUTH: Frame = { sign = -1, centre = Highway.GetSouthboundOffset(), name = "southbound" }
+local SOUTH_LOOP_ALONG = 400 -- southbound cars loop near the start (Nafis, mail 08:25)
 local SAWHORSE_FALLBACK = { size = Vector3.new(6, 3, 0.4), color = Color3.fromRGB(255, 120, 20) }
 local SPIKE_FALLBACK = { size = Vector3.new(12.6, 0.3, 1), color = Color3.fromRGB(30, 30, 34) }
 local SPIKE_LANE_MARGIN = 1 -- studs outside the lane that still count as running over it
@@ -187,6 +196,7 @@ type Chase = {
 	lastAlong: number?, -- player's distance along the highway on the previous tick
 	noCarTime: number,
 	nextMegaphone: number, -- os.clock() of the next random megaphone line
+	frame: Frame, -- carriageway the player is on (police and traps work in its coordinates)
 }
 
 local Police = {}
@@ -233,6 +243,7 @@ local function getChase(player: Player): Chase
 			lastAlong = nil,
 			noCarTime = 0,
 			nextMegaphone = 0,
+			frame = NORTH,
 		}
 		chases[player] = chase
 	end
@@ -283,31 +294,82 @@ for lane = 1, Highway.LaneCount - 1 do
 	table.insert(LANE_CENTRES_AND_LINES, lane * Highway.LaneWidth - Highway.GetRoadWidth() / 2)
 end
 
--- Traffic as obstacles for police steering, rebuilt at most once per tick.
-local obstacleCache: { PoliceMath.Obstacle } = {}
-local obstacleCacheAt = -math.huge
+-- Travel frame helpers (see NORTH / SOUTH near the top). Frame "along" grows the way that
+-- traffic drives; frame "lateral" is positive to the driver's right, and LANE_CENTRES are
+-- frame laterals on both carriageways (lane 1 next to the median).
 
-local function getTrafficObstacles(now: number): { PoliceMath.Obstacle }
-	if now == obstacleCacheAt then
-		return obstacleCache
+-- The carriageway closest to `position` (the median sits halfway between the centres).
+local function frameFor(position: Vector3): Frame
+	return if Highway.GetLateralOffset(position) < SOUTH.centre / 2 then SOUTH else NORTH
+end
+
+local function frameAlong(frame: Frame, position: Vector3): number
+	return frame.sign * Highway.GetDistanceAlong(position)
+end
+
+local function frameLateral(frame: Frame, position: Vector3): number
+	return frame.sign * (Highway.GetLateralOffset(position) - frame.centre)
+end
+
+local function frameDirection(frame: Frame): Vector3
+	return Highway.Direction * frame.sign
+end
+
+local function frameRight(frame: Frame): Vector3
+	return Highway.GetRight() * frame.sign
+end
+
+-- World point on the road surface at frame coordinates (follows the viaduct height).
+local function framePoint(frame: Frame, along: number, lateral: number): Vector3
+	local worldAlong, worldLateral = PoliceMath.fromFrame(frame.sign, frame.centre, along, lateral)
+	return Highway.Origin
+		+ Highway.Direction * worldAlong
+		+ Highway.GetRight() * worldLateral
+		+ Highway.Up * Highway.GetElevation(worldAlong)
+end
+
+local function frameLaneCenter(frame: Frame, lane: number, along: number): Vector3
+	return framePoint(frame, along, LANE_CENTRES[lane])
+end
+
+-- Whether a frame "along" is a safe place to put things (not past either loop point).
+local function onHighwayStretch(frame: Frame, along: number): boolean
+	local worldAlong = frame.sign * along
+	return worldAlong > SOUTH_LOOP_ALONG and worldAlong < Highway.WrapAt - 100
+end
+
+-- Traffic as obstacles for police steering, in one frame's coordinates, rebuilt at most
+-- once per tick per frame. Only cars on that carriageway count (oncoming traffic on the
+-- other side of the median is no obstacle).
+local obstacleCache: { [Frame]: { PoliceMath.Obstacle } } = {}
+local obstacleCacheAt: { [Frame]: number } = {}
+local CARRIAGEWAY_HALF = Highway.GetRoadWidth() / 2 + Highway.ShoulderWidth
+
+local function getTrafficObstacles(frame: Frame, now: number): { PoliceMath.Obstacle }
+	if obstacleCacheAt[frame] == now then
+		return obstacleCache[frame]
 	end
-	obstacleCacheAt = now
+	obstacleCacheAt[frame] = now
 	local obstacles: { PoliceMath.Obstacle } = {}
 	for _, traffic in CollectionService:GetTagged(Contract.Tags.TrafficCar) do
 		if not traffic:IsA("Model") or not traffic:IsDescendantOf(workspace) then
 			continue
 		end
 		local box, size = traffic:GetBoundingBox()
+		local lateral = frameLateral(frame, box.Position)
+		if math.abs(lateral) > CARRIAGEWAY_HALF then
+			continue
+		end
 		local speed = traffic:GetAttribute(Contract.Attributes.Speed)
 		table.insert(obstacles, {
-			along = Highway.GetDistanceAlong(box.Position),
-			lateral = Highway.GetLateralOffset(box.Position),
+			along = frameAlong(frame, box.Position),
+			lateral = lateral,
 			halfLength = math.max(size.X, size.Z) / 2,
 			halfWidth = math.min(size.X, size.Z) / 2,
 			speed = if typeof(speed) == "number" then speed else 0,
 		})
 	end
-	obstacleCache = obstacles
+	obstacleCache[frame] = obstacles
 	return obstacles
 end
 
@@ -339,14 +401,14 @@ end
 
 -- A clear lane-centre spot near `along`, trying lanes in random order and small shifts
 -- along the road. Nil if every candidate is blocked (the caller retries next tick).
-local function findSpawnSpot(along: number): Vector3?
+local function findSpawnSpot(frame: Frame, along: number): Vector3?
 	local lanes = {}
 	for lane = 1, Highway.LaneCount do
 		table.insert(lanes, random:NextInteger(1, #lanes + 1), lane)
 	end
 	for _, shift in { 0, -40, 40, -80 } do
 		for _, lane in lanes do
-			local position = Highway.GetLaneCenter(lane, along + shift)
+			local position = frameLaneCenter(frame, lane, along + shift)
 			if isClear(position, CAR_SIZE.Z / 2) then
 				return position
 			end
@@ -356,21 +418,23 @@ local function findSpawnSpot(along: number): Vector3?
 end
 
 local function spawnCruiser(chase: Chase, playerBody: BasePart, slot: number, interceptor: boolean)
-	local playerAlong = Highway.GetDistanceAlong(playerBody.Position)
+	local frame = chase.frame
+	local playerAlong = frameAlong(frame, playerBody.Position)
 	local along = playerAlong - PoliceConfig.SpawnBehind
-	if along < 30 then
-		along = playerAlong + PoliceConfig.SpawnBehind -- near the start: come from ahead
+	if not onHighwayStretch(frame, along) then
+		along = playerAlong + PoliceConfig.SpawnBehind -- near a loop point: come from ahead
 	end
-	local position = findSpawnSpot(along)
+	local position = findSpawnSpot(frame, along)
 	if not position then
 		return
 	end
+	local forward = frameDirection(frame)
 
 	local suv = not interceptor and chase.stars >= PoliceConfig.SuvFromStars and slot % 2 == 0
 	local skin = if interceptor then SKINS.Interceptor elseif suv then SKINS.Suv else SKINS.Cruiser
 	local agency = pickAgency(chase.stars, interceptor)
 	local agencyColor = PoliceConfig.Agencies[agency].Color
-	local car = PoliceCarBuilder.Build(CFrame.lookAt(position, position + Highway.Direction), {
+	local car = PoliceCarBuilder.Build(CFrame.lookAt(position, position + forward), {
 		skin = skin,
 		-- Until the interceptor / SUV models are imported they use the cruiser model.
 		fallbackSkin = if skin ~= SKINS.Cruiser then SKINS.Cruiser else nil,
@@ -388,8 +452,12 @@ local function spawnCruiser(chase: Chase, playerBody: BasePart, slot: number, in
 	model:SetAttribute(Names.Attributes.Mode, "Tail")
 	model.Parent = getFolder()
 	pcall(body.SetNetworkOwner, body, nil)
-	body.AssemblyLinearVelocity = Highway.Direction
-		* math.max(playerBody.AssemblyLinearVelocity:Dot(Highway.Direction), 0)
+	body.AssemblyLinearVelocity = forward * math.max(playerBody.AssemblyLinearVelocity:Dot(forward), 0)
+	-- The builder aims Align along Highway.Direction; face this carriageway's way instead.
+	local align = body:FindFirstChild("Align") :: AlignOrientation?
+	if align then
+		align.CFrame = CFrame.lookAt(Vector3.zero, forward)
+	end
 
 	table.insert(chase.cruisers, {
 		model = model,
@@ -398,7 +466,7 @@ local function spawnCruiser(chase: Chase, playerBody: BasePart, slot: number, in
 		slot = slot,
 		interceptor = interceptor,
 		agency = agency,
-		align = body:FindFirstChild("Align") :: AlignOrientation?,
+		align = align,
 		mode = "Tail",
 		modeUntil = 0,
 		nextAttempt = os.clock() + random:NextNumber(2, 4),
@@ -420,18 +488,19 @@ local function spawnCruiser(chase: Chase, playerBody: BasePart, slot: number, in
 end
 
 local function spawnRoadblock(chase: Chase, along: number, now: number)
+	local frame = chase.frame
 	local gapLane = random:NextInteger(1, Highway.LaneCount)
 	local models = {}
 	for lane = 1, Highway.LaneCount do
 		if lane == gapLane then
 			continue
 		end
-		local position = Highway.GetLaneCenter(lane, along)
+		local position = frameLaneCenter(frame, lane, along)
 		-- A parked car sideways across the lane is ~15 long across the road, ~7 along it.
 		if not isClear(position, CAR_SIZE.X / 2) then
 			continue -- traffic is there right now; leave this lane's car out
 		end
-		local car = PoliceCarBuilder.Build(CFrame.lookAt(position, position + Highway.GetRight()), {
+		local car = PoliceCarBuilder.Build(CFrame.lookAt(position, position + frameRight(frame)), {
 			skin = SKINS.Cruiser,
 			color = ROADBLOCK_COLOR,
 			driven = false,
@@ -443,10 +512,10 @@ local function spawnRoadblock(chase: Chase, along: number, now: number)
 		table.insert(models, model)
 
 		-- A sawhorse in front of the car, boards facing the player; cars can knock it aside.
-		local sawhorseAt = Highway.GetLaneCenter(lane, along - PoliceConfig.SawhorseLead)
+		local sawhorseAt = frameLaneCenter(frame, lane, along - PoliceConfig.SawhorseLead)
 		local sawhorse = PropBuilder.Build(
 			"Sawhorse",
-			CFrame.lookAt(sawhorseAt, sawhorseAt - Highway.Direction),
+			CFrame.lookAt(sawhorseAt, sawhorseAt - frameDirection(frame)),
 			"Knockable",
 			SAWHORSE_FALLBACK
 		)
@@ -464,12 +533,13 @@ local function destroyRoadblock(roadblock: Roadblock)
 end
 
 local function spawnSpikes(chase: Chase, playerBody: BasePart, now: number)
-	local along = Highway.GetDistanceAlong(playerBody.Position) + PoliceConfig.SpikeAhead
-	if along >= Highway.WrapAt - 100 then
+	local frame = chase.frame
+	local along = frameAlong(frame, playerBody.Position) + PoliceConfig.SpikeAhead
+	if not onHighwayStretch(frame, along) then
 		return
 	end
 	local lanes = PoliceMath.spikeLanes(
-		Highway.GetLane(playerBody.Position),
+		PoliceMath.laneAt(frameLateral(frame, playerBody.Position), Highway.LaneCount, Highway.LaneWidth),
 		Highway.LaneCount,
 		PoliceConfig.SpikeMaxLanes,
 		random:NextNumber() < 0.5
@@ -477,10 +547,10 @@ local function spawnSpikes(chase: Chase, playerBody: BasePart, now: number)
 	local models = {}
 	local laneSet: { [number]: boolean } = {}
 	for _, lane in lanes do
-		local position = Highway.GetLaneCenter(lane, along)
+		local position = frameLaneCenter(frame, lane, along)
 		local strip = PropBuilder.Build(
 			"SpikeStrip",
-			CFrame.lookAt(position, position + Highway.Direction),
+			CFrame.lookAt(position, position + frameDirection(frame)),
 			"Flat",
 			SPIKE_FALLBACK
 		)
@@ -514,8 +584,8 @@ end
 -- Touched, and only slow the car: Contract.Crash is not fired.
 local function updateSpikes(player: Player, chase: Chase, playerBody: BasePart, previousAlong: number?, now: number)
 	local position = playerBody.Position
-	local playerAlong = Highway.GetDistanceAlong(position)
-	local lateral = Highway.GetLateralOffset(position)
+	local playerAlong = frameAlong(chase.frame, position)
+	local lateral = frameLateral(chase.frame, position)
 
 	for i = #chase.spikes, 1, -1 do
 		local spikes = chase.spikes[i]
@@ -634,11 +704,14 @@ end
 
 -- Drives every cruiser towards its target; returns the distance to the nearest one.
 local function driveCruisers(player: Player, chase: Chase, car: Model, playerBody: BasePart, now: number): number
+	-- Everything below is in the player's travel frame (works both ways on the highway).
+	local frame = chase.frame
+	local frameForward, frameSide = frameDirection(frame), frameRight(frame)
 	local playerPosition = playerBody.Position
-	local playerAlong = Highway.GetDistanceAlong(playerPosition)
-	local playerLateral = Highway.GetLateralOffset(playerPosition)
-	local playerSpeed = playerBody.AssemblyLinearVelocity:Dot(Highway.Direction)
-	local playerSideways = playerBody.AssemblyLinearVelocity:Dot(Highway.GetRight())
+	local playerAlong = frameAlong(frame, playerPosition)
+	local playerLateral = frameLateral(frame, playerPosition)
+	local playerSpeed = playerBody.AssemblyLinearVelocity:Dot(frameForward)
+	local playerSideways = playerBody.AssemblyLinearVelocity:Dot(frameSide)
 	local maxPlayer = playerMaxSpeed(car)
 	-- When the player (nearly) stops, every cruiser boxes them in close enough to bust.
 	local boxIn = playerSpeed < Units.MphToStudsPerSecond(PoliceConfig.BustMph * 2)
@@ -670,8 +743,8 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 		local agency = PoliceConfig.Agencies[cruiser.agency]
 		local config = agencyConfigs[cruiser.agency]
 		local position = body.Position
-		local along = Highway.GetDistanceAlong(position)
-		local lateral = Highway.GetLateralOffset(position)
+		local along = frameAlong(frame, position)
+		local lateral = frameLateral(frame, position)
 
 		-- Tactics by star level: 1 tail; 2+ rear-bumper taps; 3+ PIT takedowns
 		-- (odd slots and the interceptor). Attempts alternate with tailing.
@@ -764,7 +837,7 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 		}
 		local candidates = if agency.Whiteline then LANE_CENTRES_AND_LINES else LANE_CENTRES
 		local steerTo, blocker =
-			PoliceMath.dodge(mover, targetLateral, getTrafficObstacles(now), candidates, agency.DodgeLookAhead)
+			PoliceMath.dodge(mover, targetLateral, getTrafficObstacles(frame, now), candidates, agency.DodgeLookAhead)
 		if blocker then
 			local gap = blocker.along - blocker.halfLength - (along + mover.halfLength)
 			local allowed = blocker.speed + math.max(gap - PoliceConfig.DodgeBrakeGap, 0) * config.CatchUpGain
@@ -772,10 +845,12 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 		end
 
 		local sideways = math.clamp((clampLateral(steerTo) - lateral) * config.LateralGain, -maxSideways, maxSideways)
-		cruiser.drive.PlaneVelocity = Vector2.new(forward, sideways)
+		-- The Drive constraint's plane axes are Highway.Direction / GetRight (world), so a
+		-- southbound frame flips both components.
+		cruiser.drive.PlaneVelocity = Vector2.new(forward * frame.sign, sideways * frame.sign)
 		-- Point the car the way it's actually moving (a lane change yaws the nose).
 		if cruiser.align and forward > 5 then
-			local heading = Highway.Direction * forward + Highway.GetRight() * sideways
+			local heading = frameForward * forward + frameSide * sideways
 			cruiser.align.CFrame = CFrame.lookAt(Vector3.zero, heading.Unit)
 		end
 	end
@@ -784,7 +859,7 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 end
 
 local function updateRoadblocks(chase: Chase, playerBody: BasePart, now: number)
-	local playerAlong = Highway.GetDistanceAlong(playerBody.Position)
+	local playerAlong = frameAlong(chase.frame, playerBody.Position)
 	for i = #chase.roadblocks, 1, -1 do
 		local roadblock = chase.roadblocks[i]
 		if playerAlong > roadblock.along + 150 or now - roadblock.spawnedAt > PoliceConfig.RoadblockLifetime then
@@ -800,7 +875,7 @@ local function updateRoadblocks(chase: Chase, playerBody: BasePart, now: number)
 		return
 	end
 	local along = playerAlong + PoliceConfig.RoadblockAhead
-	if along < Highway.WrapAt - 100 then
+	if onHighwayStretch(chase.frame, along) then
 		chase.lastRoadblock = now
 		spawnRoadblock(chase, along, now)
 	end
@@ -819,8 +894,31 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 		return
 	end
 	chase.noCarTime = 0
+
+	-- Changing carriageway (U-turn through a gap, exit and re-entry): the police and traps
+	-- were placed for the other direction, so clear them and send fresh units shortly.
+	local frame = frameFor(body.Position)
+	if frame ~= chase.frame then
+		chase.frame = frame
+		chase.lastAlong = nil
+		if chase.stars > 0 then
+			for _, cruiser in chase.cruisers do
+				cruiser.model:Destroy()
+			end
+			for _, roadblock in chase.roadblocks do
+				destroyRoadblock(roadblock)
+			end
+			for _, spikes in chase.spikes do
+				destroySpikes(spikes)
+			end
+			table.clear(chase.cruisers)
+			table.clear(chase.roadblocks)
+			table.clear(chase.spikes)
+			chase.respawnAt = now + 2
+		end
+	end
 	local previousAlong = chase.lastAlong
-	chase.lastAlong = Highway.GetDistanceAlong(body.Position)
+	chase.lastAlong = frameAlong(frame, body.Position)
 
 	local mph = playerMph(car)
 	if mph > PoliceConfig.SpeedingMph then
@@ -905,7 +1003,7 @@ function Police.AddHeat(player: Player, amount: number)
 		chase.respawnAt = now
 		sendWanted(player, chase)
 		if previous > 0 then
-			megaphone(player, nil, "StarUp") -- dispatch radio
+			megaphone(player, nil, "StarUp", chase.frame.name) -- dispatch radio
 		end
 	end
 end
@@ -972,13 +1070,13 @@ function Police.Start()
 			for _, model in roadblock.models do
 				model:PivotTo(model:GetPivot() + offset)
 			end
-			roadblock.along += offset:Dot(Highway.Direction)
+			roadblock.along += chase.frame.sign * offset:Dot(Highway.Direction)
 		end
 		for _, spikes in chase.spikes do
 			for _, model in spikes.models do
 				model:PivotTo(model:GetPivot() + offset)
 			end
-			spikes.along += offset:Dot(Highway.Direction)
+			spikes.along += chase.frame.sign * offset:Dot(Highway.Direction)
 		end
 		-- The jump itself must not count as driving over anything.
 		chase.lastAlong = nil

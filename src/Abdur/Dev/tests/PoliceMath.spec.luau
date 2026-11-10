@@ -57,6 +57,21 @@ near("lateral on target", PoliceMath.lateralSpeed(cfg, 5, 5), 0)
 near("lateral right capped", PoliceMath.lateralSpeed(cfg, 0, 1000), cfg.MaxLateralSpeed)
 near("lateral left capped", PoliceMath.lateralSpeed(cfg, 0, -1000), -cfg.MaxLateralSpeed)
 
+-- Travel frames: southbound lane 1 (world lateral -61 with centre -82) sits at the same
+-- frame lateral as northbound lane 1 (-21), and conversions round-trip.
+local fa, fl = PoliceMath.toFrame(1, 0, 500, -21)
+check("north frame along", fa, 500)
+check("north frame lateral", fl, -21)
+fa, fl = PoliceMath.toFrame(-1, -82, 500, -61)
+check("south frame along runs backwards", fa, -500)
+check("south lane 1 matches north lane 1", fl, -21)
+local wa, wl = PoliceMath.fromFrame(-1, -82, fa, fl)
+check("south round-trip along", wa, 500)
+check("south round-trip lateral", wl, -61)
+check("lane at frame lateral -21", PoliceMath.laneAt(-21, 4, 14), 1)
+check("lane at frame lateral 21", PoliceMath.laneAt(21, 4, 14), 4)
+check("off the lanes", PoliceMath.laneAt(40, 4, 14), nil)
+
 -- Crossing a spike line.
 check("crossed forward", PoliceMath.crossed(90, 110, 100), true)
 check("landed exactly on line", PoliceMath.crossed(90, 100, 100), true)

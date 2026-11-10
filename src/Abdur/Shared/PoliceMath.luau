@@ -91,6 +91,28 @@ function PoliceMath.forwardSpeed(
 	return math.clamp(playerSpeed + catchUp, 0, maxSpeed)
 end
 
+-- Travel frames (two-way highway). A frame is one carriageway seen by a driver on it:
+-- `sign` = 1 drives along Highway.Direction (northbound), -1 against it (southbound);
+-- `centre` = the carriageway centre line as a world lateral offset. In frame coordinates
+-- "along" grows the way traffic drives and "lateral" is positive to the driver's right,
+-- so lane 1 (next to the median) is at the same frame lateral on both carriageways.
+function PoliceMath.toFrame(sign: number, centre: number, along: number, lateral: number): (number, number)
+	return sign * along, sign * (lateral - centre)
+end
+
+function PoliceMath.fromFrame(sign: number, centre: number, frameAlong: number, frameLateral: number): (number, number)
+	return sign * frameAlong, centre + sign * frameLateral
+end
+
+-- Lane (1 = leftmost as the driver sees it) at a frame lateral, or nil off the lanes.
+function PoliceMath.laneAt(frameLateral: number, laneCount: number, laneWidth: number): number?
+	local fromLeft = frameLateral + laneCount * laneWidth / 2
+	if fromLeft < 0 or fromLeft >= laneCount * laneWidth then
+		return nil
+	end
+	return math.floor(fromLeft / laneWidth) + 1
+end
+
 -- Whether a car moving from `previousAlong` to `currentAlong` (distance along the highway)
 -- drove over the line at `lineAlong` this step. Forward only.
 function PoliceMath.crossed(previousAlong: number, currentAlong: number, lineAlong: number): boolean

@@ -197,8 +197,20 @@ function PoliceRadar.Start()
 			return
 		end
 
-		local playerAlong = Highway.GetDistanceAlong(body.Position)
-		playerMark.Position = toRadar(0, Highway.GetLateralOffset(body.Position))
+		-- Read the road in the player's travel frame (two-way highway): "ahead" is the
+		-- way they're driving and the strip shows their own carriageway.
+		local southbound = Highway.GetLateralOffset(body.Position) < Highway.GetSouthboundOffset() / 2
+		local sign = if southbound then -1 else 1
+		local centre = if southbound then Highway.GetSouthboundOffset() else 0
+		local function along(position: Vector3): number
+			return sign * Highway.GetDistanceAlong(position)
+		end
+		local function lateral(position: Vector3): number
+			return sign * (Highway.GetLateralOffset(position) - centre)
+		end
+
+		local playerAlong = along(body.Position)
+		playerMark.Position = toRadar(0, lateral(body.Position))
 
 		local nearestTrap: MarkKind? = nil
 		local nearestTrapDistance = WARNING_RANGE
@@ -210,7 +222,7 @@ function PoliceRadar.Start()
 					continue
 				end
 				local pivot = (model :: Model):GetPivot().Position
-				local relative = Highway.GetDistanceAlong(pivot) - playerAlong
+				local relative = along(pivot) - playerAlong
 				if relative < -RANGE_BEHIND or relative > RANGE_AHEAD then
 					continue
 				end
@@ -222,7 +234,7 @@ function PoliceRadar.Start()
 				local mark = getMark(used)
 				local size = MARK_SIZES[kind]
 				mark.Size = UDim2.fromScale(size.X, size.Y)
-				mark.Position = toRadar(relative, Highway.GetLateralOffset(pivot))
+				mark.Position = toRadar(relative, lateral(pivot))
 				mark.BackgroundColor3 = COLORS[kind]
 				mark.Visible = true
 			end
