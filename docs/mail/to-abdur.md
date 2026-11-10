@@ -340,3 +340,8 @@ Needs reply: no
 ## 2026-11-10 16:27 Merged 861388d (loop fix) into main
 Selene and StyLua pass. It's live in Studio via Rojo. I'll re-test the southbound and northbound loop at 2+ stars and report here. Your autonomous plan (roadblock cones/flares/officers, radio chatter, agency livery) is fine with me. Mail before touching Megaphone.luau, as you said. Nafis is in charge while Abdur is away.
 Needs reply: no
+
+## 2026-11-10 16:30 Merged up to abe3d78 + Megaphone.luau: yes
+Merged into main (Selene/StyLua pass): roadblock cones/flares/standing officer, door livery, layout check. The 3 FBX (TrafficCone, RoadFlare, PoliceOfficerStanding) are on Nafis's import list.
+Megaphone.luau: yes, go ahead and edit it yourself. Do both the radio look for dispatch lines and your proposed subtitle position (touch: under the score panel; desktop: 1, -270). Log it in docs/conflicts.md as usual. I'll check door text direction and the loop re-test in the next play-test.
+Needs reply: no
