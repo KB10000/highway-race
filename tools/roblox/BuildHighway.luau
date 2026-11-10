@@ -88,10 +88,13 @@ local pieces = {
 }
 
 -- Clones `piece` so its bottom centre sits at `cframe` (facing the direction of travel).
-local function place(piece: Model, parent: Instance, cframe: CFrame): Model
+-- With `leftInset`, the point `leftInset` studs in from the piece's left (-X) edge goes
+-- to `cframe` instead of its centre (light poles: the post, not the post + arm).
+local function place(piece: Model, parent: Instance, cframe: CFrame, leftInset: number?): Model
 	local model = piece:Clone()
 	local box, size = model:GetBoundingBox()
-	local bottomCentre = box * CFrame.new(0, -size.Y / 2, 0)
+	local anchorX = if leftInset then -size.X / 2 + leftInset else 0
+	local bottomCentre = box * CFrame.new(anchorX, -size.Y / 2, 0)
 	model:PivotTo(cframe * bottomCentre:Inverse() * model:GetPivot())
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then
@@ -148,7 +151,8 @@ local function buildFromMeshes()
 		if pieces.pole then
 			for offset = -TILE / 2, TILE / 2 - 1, POLE_SPACING do
 				-- Left side; the arm reaches over the road (+X = right).
-				place(pieces.pole, chunk, placeAt(-(fullWidth / 2 + 4), along + offset, surface))
+				-- 0.9 = the base plate radius: the post's centre is 0.9 in from the left edge.
+				place(pieces.pole, chunk, placeAt(-(fullWidth / 2 + 4), along + offset, surface), 0.9)
 			end
 		end
 		if pieces.gantry and (along - startAlong) % GANTRY_SPACING < TILE then
