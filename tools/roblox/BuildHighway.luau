@@ -53,6 +53,21 @@ local function placeAt(lateral: number, along: number, y: number, south: boolean
 	return CFrame.lookAt(position, position + facing)
 end
 
+-- Like placeAt, but on the highway: raised by Highway.GetElevation and pitched to the
+-- grade (viaduct climbs), so tiles, barriers, poles and gantries follow the road.
+local function hwAt(lateral: number, along: number, y: number, south: boolean?): CFrame
+	local elevation = if Highway.GetElevation then Highway.GetElevation(along) else 0
+	local grade = if Highway.GetGrade then Highway.GetGrade(along) else 0
+	local pitch = math.atan(if south then -grade else grade)
+	return placeAt(lateral, along, y + elevation, south) * CFrame.Angles(pitch, 0, 0)
+end
+
+-- Light poles stand upright on the road surface (raised, not pitched).
+local function poleAt(lateral: number, along: number, south: boolean): CFrame
+	local elevation = if Highway.GetElevation then Highway.GetElevation(along) else 0
+	return placeAt(lateral, along, surface + elevation, south)
+end
+
 -- Southbound carriageway centre (lateral) and the outer edges of the whole road.
 local southCentre = if Highway.GetSouthboundOffset then Highway.GetSouthboundOffset() else nil
 local leftEdge = if southCentre then southCentre - fullWidth / 2 else -fullWidth / 2
@@ -91,7 +106,19 @@ local pieces = {
 	barrier = template("Barrier"),
 	pole = template("LightPole"),
 	gantry = template("SignGantry"),
+	viaductDeck = nil :: Model?,
+	viaductPier = nil :: Model?,
 }
+-- Viaduct pieces live with the city kit (Assets/Nafis/City).
+do
+	local cityKit = ReplicatedStorage:FindFirstChild("Assets")
+	cityKit = cityKit and cityKit:FindFirstChild("Nafis")
+	cityKit = cityKit and cityKit:FindFirstChild("City")
+	local deck = cityKit and cityKit:FindFirstChild("ViaductDeck")
+	local pier = cityKit and cityKit:FindFirstChild("ViaductPier")
+	pieces.viaductDeck = if deck and deck:IsA("Model") then deck else nil
+	pieces.viaductPier = if pier and pier:IsA("Model") then pier else nil
+end
 
 -- Roadside scenery (Blender), in ReplicatedStorage/Assets/Nafis/Scenery. Optional.
 local sceneryAssets = ReplicatedStorage:FindFirstChild("Assets")
@@ -161,7 +188,7 @@ local function buildFromMeshes()
 		local chunk = Instance.new("Folder")
 		chunk.Name = `Tile_{tiles}`
 
-		local road = place(pieces.road :: Model, chunk, placeAt(0, along, surface - 1))
+		local road = place(pieces.road :: Model, chunk, hwAt(0, along, surface - 1))
 		setup(road, function(part)
 			if part.Name == "Markings" then
 				decal(part :: any)
@@ -174,7 +201,7 @@ local function buildFromMeshes()
 		local carriageways = { 0 }
 		if southCentre then
 			table.insert(carriageways, southCentre)
-			local southRoad = place(pieces.road :: Model, chunk, placeAt(southCentre, along, surface - 1, true))
+			local southRoad = place(pieces.road :: Model, chunk, hwAt(southCentre, along, surface - 1, true))
 			setup(southRoad, function(part)
 				if part.Name == "Markings" then
 					decal(part :: any)
@@ -189,7 +216,7 @@ local function buildFromMeshes()
 				chunk,
 				"Median",
 				Vector3.new(medianWidth, 1, TILE),
-				placeAt(-fullWidth / 2 - medianWidth / 2, along, surface - 0.5),
+				hwAt(-fullWidth / 2 - medianWidth / 2, along, surface - 0.5),
 				Color3.fromRGB(150, 150, 145),
 				Enum.Material.Concrete
 			)
@@ -197,7 +224,7 @@ local function buildFromMeshes()
 		for _, centre in carriageways do
 			for _, side in { -1, 1 } do
 				local barrier =
-					place(pieces.barrier :: Model, chunk, placeAt(centre + side * (fullWidth / 2 + 1), along, surface))
+					place(pieces.barrier :: Model, chunk, hwAt(centre + side * (fullWidth / 2 + 1), along, surface))
 				setup(barrier, function(part)
 					CollectionService:AddTag(part, "Barrier")
 				end)
@@ -215,7 +242,79 @@ local function buildFromMeshes()
 			)
 			grass.Name = "Ground"
 		end
-		local hasOverpass = scenery.overpass ~= nil and along > 300 and (along - startAlong) % OVERPASS_SPACING < TILE
+		local elevated = Highway.GetElevation ~= nil and Highway.GetElevation(along) > 0.5
+		if elevated and southCentre then
+			-- Viaduct: a box-girder deck under both carriageways, on hammerhead piers.
+			local deckCentre = southCentre / 2
+			-- Ground under it (where the at-grade road used to be).
+			makePart(
+				chunk,
+				"UnderViaduct",
+				Vector3.new(170, 1, TILE),
+				placeAt(deckCentre, along, surface - 0.6),
+				Color3.fromRGB(96, 94, 88),
+				Enum.Material.Concrete
+			)
+			if pieces.viaductDeck then
+				-- The deck's bounding box bottom is 5.0 under the road surface.
+				local deck = place(pieces.viaductDeck, chunk, hwAt(deckCentre, along, surface - 5.0))
+				setup(deck, function(part)
+					part.CanCollide = true
+				end)
+			else
+				makePart(
+					chunk,
+					"ViaductDeck",
+					Vector3.new(166, 4, TILE),
+					hwAt(deckCentre, along, surface - 3),
+					Color3.fromRGB(150, 148, 142),
+					Enum.Material.Concrete
+				)
+			end
+			for _, offset in { -TILE / 2, 0 } do
+				local pierAlong = along + offset
+				local height = Highway.GetElevation(pierAlong) - 5.0 -- ground to the deck's underside
+				if height >= 6 then
+					local base = placeAt(deckCentre, pierAlong, surface - 0.1)
+					if pieces.viaductPier then
+						local pier = place(pieces.viaductPier, chunk, base)
+						-- Stretch the 20-tall pier to this height (scales up from its base).
+						local scale = height / 20
+						for _, part in pier:GetDescendants() do
+							if part:IsA("BasePart") then
+								local l = base:ToObjectSpace(part.CFrame)
+								part.Size = Vector3.new(part.Size.X, part.Size.Y * scale, part.Size.Z)
+								part.CFrame = base * CFrame.new(l.X, l.Y * scale, l.Z) * l.Rotation
+							end
+						end
+					else
+						makePart(
+							chunk,
+							"ViaductPier",
+							Vector3.new(142, 3, 7),
+							base * CFrame.new(0, height - 1.5, 0),
+							Color3.fromRGB(158, 156, 150),
+							Enum.Material.Concrete
+						)
+						for _, x in { -58, 0, 58 } do
+							makePart(
+								chunk,
+								"ViaductPier",
+								Vector3.new(5, height - 3, 5),
+								base * CFrame.new(x, (height - 3) / 2, 0),
+								Color3.fromRGB(158, 156, 150),
+								Enum.Material.Concrete
+							)
+						end
+					end
+				end
+			end
+		end
+		-- No overpasses over the viaduct (it's already up in the air).
+		local hasOverpass = scenery.overpass ~= nil
+			and not elevated
+			and along > 300
+			and (along - startAlong) % OVERPASS_SPACING < TILE
 		if hasOverpass then
 			-- Two-way: centre it over the median and stretch it sideways (not up) so its
 			-- piers clear both carriageways.
@@ -254,17 +353,17 @@ local function buildFromMeshes()
 			for offset = -TILE / 2, TILE / 2 - 1, POLE_SPACING do
 				-- Right side; after the import's X mirror the arm points -X, over the road.
 				-- 0.9 = the base plate radius: the post's centre is 0.9 in from the right edge.
-				place(pieces.pole, chunk, placeAt(fullWidth / 2 + 4, along + offset, surface), 0.9)
+				place(pieces.pole, chunk, poleAt(fullWidth / 2 + 4, along + offset, false), 0.9)
 				if southCentre then
 					-- Southbound poles on that carriageway's right (world left), facing south.
-					place(pieces.pole, chunk, placeAt(leftEdge - 4, along + offset, surface, true), 0.9)
+					place(pieces.pole, chunk, poleAt(leftEdge - 4, along + offset, true), 0.9)
 				end
 			end
 		end
 		if hasGantry then
-			place(pieces.gantry :: Model, chunk, placeAt(0, along, surface))
+			place(pieces.gantry :: Model, chunk, hwAt(0, along, surface))
 			if southCentre then
-				place(pieces.gantry :: Model, chunk, placeAt(southCentre, along, surface, true))
+				place(pieces.gantry :: Model, chunk, hwAt(southCentre, along, surface, true))
 			end
 		end
 

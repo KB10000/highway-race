@@ -27,7 +27,12 @@ CityLayout.AvenueSpacing = 260
 CityLayout.StreetWidth = 80 -- kerb to kerb + sidewalks (Blender StreetSegment)
 CityLayout.LaneWidth = 12
 CityLayout.SpeedMph = 35
-CityLayout.ExitEvery = 4 -- an exit + entrance pair every 4 cross streets (800 along)
+-- Ramps (the highway is elevated through the city): a corridor between the viaduct and
+-- each frontage road carries the sloped ramps.
+CityLayout.RampCorridor = 34 -- studs wide
+CityLayout.ExitLead = 460 -- off-ramps leave the highway this far before their cross street
+CityLayout.RampSwing = 140 -- studs to swing between the highway lane and the corridor
+CityLayout.RampClimb = 380 -- studs of climb / descent in the corridor (24 up: ~6% grade)
 -- Along ranges under the bridges. Aligned to the highway's 256 road tiles (centres at
 -- -72 + 256n) so whole tiles become bridge deck: tiles 10-11 and 37-38.
 CityLayout.Rivers = { { 2360, 2872 }, { 9272, 9784 } }
@@ -35,15 +40,24 @@ CityLayout.PlazaAlong = 6000 -- Times Square-style plaza, both sides of the high
 
 export type Side = "E" | "W"
 
--- Lateral centre of avenue k on a side.
+-- Lateral centre of avenue k on a side (frontage roads sit outside the ramp corridor).
 function CityLayout.AvenueX(side: Side, k: number): number
 	local carriageway = Highway.GetRoadWidth() + 2 * Highway.ShoulderWidth
 	if side == "E" then
-		local edge = carriageway / 2 + 2 -- outer barrier
+		local edge = carriageway / 2 + 2 + CityLayout.RampCorridor -- outer barrier + corridor
 		return edge + CityLayout.StreetWidth / 2 + k * CityLayout.AvenueSpacing
 	end
-	local edge = Highway.GetSouthboundOffset() - carriageway / 2 - 2
+	local edge = Highway.GetSouthboundOffset() - carriageway / 2 - 2 - CityLayout.RampCorridor
 	return edge - CityLayout.StreetWidth / 2 - k * CityLayout.AvenueSpacing
+end
+
+-- Lateral centre of the ramp corridor on a side.
+function CityLayout.CorridorX(side: Side): number
+	local carriageway = Highway.GetRoadWidth() + 2 * Highway.ShoulderWidth
+	if side == "E" then
+		return carriageway / 2 + 2 + CityLayout.RampCorridor / 2
+	end
+	return Highway.GetSouthboundOffset() - carriageway / 2 - 2 - CityLayout.RampCorridor / 2
 end
 
 function CityLayout.StreetAlong(j: number): number
@@ -232,51 +246,120 @@ function CityLayout.AddRoads(Roads: any)
 		end
 	end
 
-	-- Highway exits and entrances to/from the frontage avenues.
-	for j = 1, CityLayout.Streets - 3, CityLayout.ExitEvery do
-		for _, side in { "E", "W" } :: { Side } do
-			local north = side == "E"
-			local hwId = if north then `HW_N_{Highway.LaneCount}` else `HW_S_{Highway.LaneCount}`
-			local hw = Roads.GetLane(hwId)
-			-- Exit: leaves the highway's outer lane 300 before cross street j, lands on the
-			-- frontage segment that starts at cross street j (lane 1, nearest the highway).
-			local streetAlong = CityLayout.StreetAlong(j)
-			local exitStart = if north then streetAlong - 320 else streetAlong + 320
-			local frontageSeg = if north then `AV_E0_{j}` else `AV_W0_{j - 1}`
-			local landing = Roads.GetLane(`{frontageSeg}_1`)
-			if hw and landing then
-				local from = CityLayout.Point(Highway.GetLateralOffset(hw.points[1]), exitStart)
-				local to = landing.points[1]
-				local mid = CityLayout.Point(Highway.GetLateralOffset(hw.points[1]), (exitStart + streetAlong) / 2)
-				local exitId = `RAMP_{side}{j}_OFF`
-				Roads.AddLane(exitId, "Ramp", bezier(from, mid, to, 8), {
-					width = 14,
-					speedMph = 45,
-					nextIds = { `{frontageSeg}_1` },
-				})
-				Roads.AddBranch(hwId, math.abs(exitStart - Highway.GetDistanceAlong(hw.points[1])), exitId)
-				-- Entrance: leaves the frontage's lane 1 near the end of the same block and
-				-- merges into the highway's outer lane 250 further on.
-				local leave = landing.points[#landing.points]
-				local leaveAlong = Highway.GetDistanceAlong(leave)
-				local mergeAlong = if north then leaveAlong + 250 else leaveAlong - 250
-				-- Never merge on a bridge (its railings): use a short ramp near a river.
-				if CityLayout.IsRiver(mergeAlong) or CityLayout.IsRiver(mergeAlong + (if north then 60 else -60)) then
-					mergeAlong = if north then leaveAlong + 110 else leaveAlong - 110
-				end
-				local merge = CityLayout.Point(Highway.GetLateralOffset(hw.points[1]), mergeAlong)
-				local ctrl = CityLayout.Point(Highway.GetLateralOffset(leave), (leaveAlong + mergeAlong) / 2)
-				local onId = `RAMP_{side}{j}_ON`
-				local joinDistance = math.abs(mergeAlong - Highway.GetDistanceAlong(hw.points[1]))
-				Roads.AddLane(onId, "Ramp", bezier(leave, ctrl, merge, 8), {
-					width = 14,
-					speedMph = 45,
-					nextIds = { hwId },
-					joinDistance = joinDistance,
-				})
-				Roads.AddBranch(`{frontageSeg}_1`, landing.length - 40, onId)
+	-- Highway exits and entrances (real sloped ramps). The highway is on a viaduct through
+	-- the city (Highway.GetElevation), so:
+	--   off-ramp: peels off the outer lane up on the viaduct, swings into the ramp corridor
+	--   beside it, descends to street level and merges into the frontage road's lane 1
+	--   partway along the block (past the intersection);
+	--   on-ramp: leaves the frontage's lane 1 near the end of the next block, swings into
+	--   the corridor, climbs, and merges into the outer highway lane up on the viaduct.
+	for _, exit in CityLayout.Exits() do
+		local side, j = exit.side, exit.j
+		local north = side == "E"
+		local dir = if north then 1 else -1 -- along increases in the direction of travel when 1
+		local hwId = if north then `HW_N_{Highway.LaneCount}` else `HW_S_{Highway.LaneCount}`
+		local hw = Roads.GetLane(hwId)
+		local streetAlong = exit.streetAlong
+		local landingSeg = if north then `AV_E0_{j}` else `AV_W0_{j - 1}`
+		local leavingSeg = if north then `AV_E0_{j + 1}` else `AV_W0_{j - 2}`
+		local landing = Roads.GetLane(`{landingSeg}_1`)
+		local leaving = Roads.GetLane(`{leavingSeg}_1`)
+		if not hw or not landing or not leaving then
+			continue
+		end
+		local hwLateral = Highway.GetLateralOffset(hw.points[1])
+		local corridor = CityLayout.CorridorX(side)
+		local function at(x: number, along: number, y: number): Vector3
+			return CityLayout.Point(x, along) + Highway.Up * y
+		end
+		local function hwAlongDistance(along: number): number
+			return math.abs(along - Highway.GetDistanceAlong(hw.points[1]))
+		end
+
+		-- Off-ramp.
+		local exitStart = streetAlong - dir * CityLayout.ExitLead
+		local topAlong = exitStart + dir * CityLayout.RampSwing
+		local bottomAlong = streetAlong + dir * 50
+		local mergeFrontAlong = bottomAlong + dir * 70
+		local H = Highway.GetElevation(exitStart)
+		local off = {}
+		for _, p in
+			bezier(at(hwLateral, exitStart, H), at(hwLateral, topAlong, H), at(corridor, topAlong + dir * 40, H), 4)
+		do
+			table.insert(off, p)
+		end
+		for step = 1, 6 do -- straight descent in the corridor
+			local t = step / 6
+			table.insert(
+				off,
+				at(corridor, (topAlong + dir * 40) + (bottomAlong - topAlong - dir * 40) * t, H * (1 - t))
+			)
+		end
+		local landingLateral = Highway.GetLateralOffset(landing.points[1])
+		for i, p in
+			bezier(
+				at(corridor, bottomAlong, 0),
+				at(corridor, bottomAlong + dir * 40, 0),
+				at(landingLateral, mergeFrontAlong, 0),
+				4
+			)
+		do
+			if i > 1 then
+				table.insert(off, p)
 			end
 		end
+		local exitId = `RAMP_{side}{j}_OFF`
+		Roads.AddLane(exitId, "Ramp", off, {
+			width = 14,
+			speedMph = 45,
+			nextIds = { `{landingSeg}_1` },
+			joinDistance = math.abs(mergeFrontAlong - Highway.GetDistanceAlong(landing.points[1])),
+		})
+		Roads.AddBranch(hwId, hwAlongDistance(exitStart), exitId)
+
+		-- On-ramp.
+		local leaveDistance = math.max(leaving.length - 100, 10)
+		local leavePoint = Roads.GetPointAt(leaving, leaveDistance)
+		local leaveAlong = Highway.GetDistanceAlong(leavePoint)
+		local climbStart = leaveAlong + dir * 90
+		local climbEnd = climbStart + dir * CityLayout.RampClimb
+		local mergeAlong = climbEnd + dir * CityLayout.RampSwing
+		local topH = Highway.GetElevation(mergeAlong)
+		local on = {}
+		for _, p in
+			bezier(
+				leavePoint,
+				at(Highway.GetLateralOffset(leavePoint), leaveAlong + dir * 50, 0),
+				at(corridor, climbStart, 0),
+				4
+			)
+		do
+			table.insert(on, p)
+		end
+		for step = 1, 6 do
+			local t = step / 6
+			table.insert(on, at(corridor, climbStart + (climbEnd - climbStart) * t, topH * t))
+		end
+		for i, p in
+			bezier(
+				at(corridor, climbEnd, topH),
+				at(corridor, climbEnd + dir * 60, topH),
+				at(hwLateral, mergeAlong, topH),
+				4
+			)
+		do
+			if i > 1 then
+				table.insert(on, p)
+			end
+		end
+		local onId = `RAMP_{side}{j}_ON`
+		Roads.AddLane(onId, "Ramp", on, {
+			width = 14,
+			speedMph = 45,
+			nextIds = { hwId },
+			joinDistance = hwAlongDistance(mergeAlong),
+		})
+		Roads.AddBranch(`{leavingSeg}_1`, leaveDistance, onId)
 	end
 end
 
@@ -284,15 +367,19 @@ end
 
 export type Exit = { side: Side, j: number, number: number, streetAlong: number }
 
--- Exit numbers count up northbound; southbound exits use the same number as the
--- northbound one at the same cross street (like real highways).
+-- Exits per side (cross street j each one serves). Spaced so one exit's on-ramp is back
+-- on the highway before the next exit's off-ramp starts in the same corridor, and no
+-- ramp starts or ends on a river bridge. Numbers count up northbound.
+local EXIT_STREETS: { [Side]: { number } } = {
+	E = { 3, 10, 17, 24 },
+	W = { 29, 22, 15, 8 },
+}
 function CityLayout.Exits(): { Exit }
 	local exits = {}
-	local n = 0
-	for j = 1, CityLayout.Streets - 3, CityLayout.ExitEvery do
-		n += 1
-		for _, side in { "E", "W" } :: { Side } do
-			table.insert(exits, { side = side, j = j, number = 10 + n, streetAlong = CityLayout.StreetAlong(j) })
+	for _, side in { "E", "W" } :: { Side } do
+		for i, j in EXIT_STREETS[side] do
+			local number = if side == "E" then 10 + i else 10 + (#EXIT_STREETS.W - i + 1)
+			table.insert(exits, { side = side, j = j, number = number, streetAlong = CityLayout.StreetAlong(j) })
 		end
 	end
 	return exits

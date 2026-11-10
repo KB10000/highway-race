@@ -230,16 +230,34 @@ function Roads.Init()
 	local startAlong, endAlong = -200, Highway.Length + 400
 	for _, side in { "N", "S" } do
 		for lane = 1, Highway.LaneCount do
-			local a, b
-			if side == "N" then
-				a = Highway.GetLaneCenter(lane, startAlong)
-				b = Highway.GetLaneCenter(lane, endAlong)
-			else
-				a = Highway.GetSouthboundLaneCenter(lane, endAlong)
-				b = Highway.GetSouthboundLaneCenter(lane, startAlong)
+			-- Points at every grade change, so the lane follows the viaduct's climbs.
+			local alongs = {
+				startAlong,
+				Highway.ClimbStart,
+				Highway.ClimbEnd,
+				Highway.DescendStart,
+				Highway.DescendEnd,
+				endAlong,
+			}
+			local points = {}
+			for _, along in alongs do
+				table.insert(
+					points,
+					if side == "N"
+						then Highway.GetLaneCenter(lane, along)
+						else Highway.GetSouthboundLaneCenter(lane, along)
+				)
+			end
+			if side == "S" then
+				-- Southbound lanes run against Direction: reverse the order.
+				local reversed = {}
+				for i = #points, 1, -1 do
+					table.insert(reversed, points[i])
+				end
+				points = reversed
 			end
 			local prefix = `HW_{side}_`
-			Roads.AddLane(prefix .. lane, "Highway", { a, b }, {
+			Roads.AddLane(prefix .. lane, "Highway", points, {
 				speedMph = 65,
 				left = if lane > 1 then prefix .. (lane - 1) else nil,
 				right = if lane < Highway.LaneCount then prefix .. (lane + 1) else nil,

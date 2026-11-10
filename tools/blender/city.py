@@ -632,6 +632,42 @@ def build_roadside_billboard():
     return stats()
 
 
+VIADUCT_WIDTH = 166  # both carriageways + median (x -124..42 in game, centred)
+
+
+def build_viaduct_deck():
+    """256-long box girder under both carriageways. Origin = road surface, centred; the
+    road tiles sit on top (their top at z=0)."""
+    clear_scene()
+    concrete = material("ViaductConcrete", (0.6, 0.59, 0.56), rough=0.9)
+    stain = material("ViaductStain", (0.38, 0.37, 0.35), rough=0.95)
+    length = 256
+    g = bmesh.new()
+    add_box(g, (VIADUCT_WIDTH - 20, length, 3.4), (0, 0, -1 - 1.7 - 0.6))  # girder body
+    add_box(g, (VIADUCT_WIDTH, length, 0.8), (0, 0, -1.4))  # deck slab (under the road tiles)
+    link_mesh("Girder", g, concrete)
+    f = bmesh.new()
+    for side in (-1, 1):
+        add_box(f, (0.8, length, 2.2), (side * (VIADUCT_WIDTH / 2 + 0.4), 0, -1.9))  # fascia
+        add_box(f, (0.3, length, 0.25), (side * (VIADUCT_WIDTH / 2 + 0.85), 0, -3.0))  # drip edge
+    link_mesh("Fascia", f, stain)
+    return stats()
+
+
+def build_viaduct_pier():
+    """Hammerhead pier: three columns under a cap beam. 20 tall to the cap top (the deck's
+    underside on the flat viaduct); scaled shorter on the slopes."""
+    clear_scene()
+    concrete = material("PierConcrete", (0.62, 0.61, 0.58), rough=0.9)
+    p = bmesh.new()
+    add_box(p, (VIADUCT_WIDTH - 24, 7, 3), (0, 0, 18.5))  # cap beam
+    for x in (-58, 0, 58):
+        cyl(p, 2.6, 17, (x, 0, 0), segments=16)
+        add_box(p, (7, 7, 0.8), (x, 0, 0.4))  # footing
+    link_mesh("Pier", p, concrete)
+    return stats()
+
+
 # ---------------------------------------------------------------- highway signs
 
 
@@ -761,6 +797,8 @@ PIECES = {
     "SoundWall": build_sound_wall,
     "CrashCushion": build_crash_cushion,
     "RoadsideBillboard": build_roadside_billboard,
+    "ViaductDeck": build_viaduct_deck,
+    "ViaductPier": build_viaduct_pier,
     "ExitSign": build_exit_sign,
     "RouteShield": build_route_shield,
     "BridgeTower": build_bridge_tower,

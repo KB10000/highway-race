@@ -56,6 +56,39 @@ function Highway.IsOncomingLane(_lane: number): boolean
 	return false
 end
 
+-- Elevated section (viaduct): through the city and over both rivers the highway runs
+-- ViaductHeight studs up. It climbs over two road tiles before the south river and comes
+-- down over two tiles after the north river (tile edges are at -200 + 256n, so every
+-- sloped tile has one constant grade). Everything that places things on the highway
+-- adds Highway.GetElevation(along).
+Highway.ViaductHeight = 24
+Highway.ClimbStart = 1848 -- along: start of the climb (tile 8 start)
+Highway.ClimbEnd = 2360 -- along: top of the climb (south river starts here)
+Highway.DescendStart = 9784 -- along: north river ends here
+Highway.DescendEnd = 10296
+
+-- Height of the road surface above Origin.Y at `along`.
+function Highway.GetElevation(along: number): number
+	if along <= Highway.ClimbStart or along >= Highway.DescendEnd then
+		return 0
+	elseif along < Highway.ClimbEnd then
+		return Highway.ViaductHeight * (along - Highway.ClimbStart) / (Highway.ClimbEnd - Highway.ClimbStart)
+	elseif along <= Highway.DescendStart then
+		return Highway.ViaductHeight
+	end
+	return Highway.ViaductHeight * (Highway.DescendEnd - along) / (Highway.DescendEnd - Highway.DescendStart)
+end
+
+-- Rise per stud along the highway at `along` (for tilting pieces on the slopes).
+function Highway.GetGrade(along: number): number
+	if along > Highway.ClimbStart and along < Highway.ClimbEnd then
+		return Highway.ViaductHeight / (Highway.ClimbEnd - Highway.ClimbStart)
+	elseif along > Highway.DescendStart and along < Highway.DescendEnd then
+		return -Highway.ViaductHeight / (Highway.DescendEnd - Highway.DescendStart)
+	end
+	return 0
+end
+
 -- Southbound carriageway (traffic driving against Direction). It sits to the LEFT of the
 -- northbound one, across a median. Its lanes are numbered 1..LaneCount from left to right
 -- as a southbound driver sees them, so lane 1 is next to the median.
@@ -71,14 +104,20 @@ function Highway.GetSouthboundLaneCenter(lane: number, distanceAlong: number): V
 	-- Facing south, the driver's left is +Right, so lane 1 (left) is nearest the median.
 	local fromLeft = (lane - 0.5) * Highway.LaneWidth
 	local lateral = Highway.GetSouthboundOffset() + Highway.GetRoadWidth() / 2 - fromLeft
-	return Highway.Origin + Highway.Direction * distanceAlong + Highway.GetRight() * lateral
+	return Highway.Origin
+		+ Highway.Direction * distanceAlong
+		+ Highway.GetRight() * lateral
+		+ Highway.Up * Highway.GetElevation(distanceAlong)
 end
 
 -- World position of a lane's centre line at a given distance along the highway.
 function Highway.GetLaneCenter(lane: number, distanceAlong: number): Vector3
 	local fromLeft = (lane - 0.5) * Highway.LaneWidth
 	local lateral = fromLeft - Highway.GetRoadWidth() / 2
-	return Highway.Origin + Highway.Direction * distanceAlong + Highway.GetRight() * lateral
+	return Highway.Origin
+		+ Highway.Direction * distanceAlong
+		+ Highway.GetRight() * lateral
+		+ Highway.Up * Highway.GetElevation(distanceAlong)
 end
 
 return Highway

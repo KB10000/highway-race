@@ -99,6 +99,11 @@ local function at(x: number, along: number, y: number, forward: Vector3?): CFram
 	return CFrame.lookAt(p, p + (forward or Highway.Direction))
 end
 
+-- Like `at`, but on the highway: raised by the viaduct's elevation at `along`.
+local function hat(x: number, along: number, y: number, forward: Vector3?): CFrame
+	return at(x, along, y + Highway.GetElevation(along), forward)
+end
+
 -- Clones a kit piece so its bottom centre sits at `cf`; stretches it along its local
 -- X/Z (Roblox axes) by sx/sz without changing height.
 local function place(piece: Model, parent: Instance, cf: CFrame, sx: number?, sz: number?): Model
@@ -198,7 +203,7 @@ for _, tile in highwayMap:GetChildren() do
 			or child.Name == "OfficeBlock"
 			or child.Name == "Ground"
 		-- Road pieces over a river are replaced by the bridge deck below.
-		local bridged = river and (child.Name == "RoadTile" or child.Name == "Median" or child.Name == "Barrier")
+		local bridged = river
 		if (scenery and (inRange(along, cityA, cityB) or river)) or bridged then
 			child:Destroy()
 			edited.removed += 1
@@ -230,18 +235,18 @@ for _, range in City.Rivers do
 	bridge.Parent = city
 	for along = range[1] + 128, range[2] - 128, 256 do
 		if deck then
-			local m = place(deck, bridge, at(carriagewayCentre, along, 0)) -- origin = deck top = road surface
+			local m = place(deck, bridge, hat(carriagewayCentre, along, 0)) -- origin = deck top = road surface
 			visualOnly(m)
-			collider(bridge, Vector3.new(170, 1, 256), at(carriagewayCentre, along, -0.5), "Road")
+			collider(bridge, Vector3.new(170, 1, 256), hat(carriagewayCentre, along, -0.5), "Road")
 			for _, side in { -1, 1 } do
-				collider(bridge, Vector3.new(1, 4, 256), at(carriagewayCentre + side * 84, along, 2), "Barrier")
+				collider(bridge, Vector3.new(1, 4, 256), hat(carriagewayCentre + side * 84, along, 2), "Barrier")
 			end
 		else
 			local d = part(
 				bridge,
 				"Deck",
 				Vector3.new(170, 1, 256),
-				at(carriagewayCentre, along, -0.5),
+				hat(carriagewayCentre, along, -0.5),
 				ASPHALT,
 				Enum.Material.Asphalt
 			)
@@ -251,7 +256,7 @@ for _, range in City.Rivers do
 					bridge,
 					"Railing",
 					Vector3.new(1, 4, 256),
-					at(carriagewayCentre + side * 84, along, 2),
+					hat(carriagewayCentre + side * 84, along, 2),
 					Color3.fromRGB(90, 96, 105),
 					Enum.Material.Metal
 				)
@@ -266,7 +271,7 @@ for _, range in City.Rivers do
 			bridge,
 			"Barrier",
 			Vector3.new(2, 3.2, length),
-			at(x, mid, 1.6),
+			hat(x, mid, 1.6),
 			Color3.fromRGB(170, 170, 165),
 			Enum.Material.Concrete
 		)
@@ -487,7 +492,7 @@ for _, x in { 41, Highway.GetSouthboundOffset() - 41 } do
 		if blocked then
 			continue
 		end
-		local cf = at(x, along, 0)
+		local cf = hat(x, along, 0)
 		local wall: Instance
 		if wallTemplate then
 			wall = place(wallTemplate, walls, cf)
@@ -530,7 +535,7 @@ for _, lane in ramps do
 			local mid = (Highway.GetLateralOffset(p) + hwLateral) / 2
 			local along = Highway.GetDistanceAlong(p)
 			local travel = Vector3.new(dir.X, 0, dir.Z).Unit
-			local base = City.Point(mid, along)
+			local base = Vector3.new(City.Point(mid, along).X, p.Y, City.Point(mid, along).Z)
 			local cf = CFrame.lookAt(base, base - travel) -- faces drivers
 			if cushionTemplate then
 				for _, piece in place(cushionTemplate, gores, cf):GetDescendants() do
@@ -690,14 +695,72 @@ end
 local rampFolder = Instance.new("Folder")
 rampFolder.Name = "Ramps"
 rampFolder.Parent = city
+-- Real ramps: sloped decks with side walls, on columns where they're up in the air.
+-- Only the part of each ramp in the corridor between the viaduct and the frontage road
+-- gets a structure (on the viaduct it rides on the highway deck; at the far end it
+-- merges onto the street, which is already there).
+local rampTemplate = template("RampTile")
+local CARRIAGEWAY_EDGE = (Highway.GetRoadWidth() + 2 * Highway.ShoulderWidth) / 2
+local function inCorridor(lateral: number): boolean
+	local eastIn = lateral > CARRIAGEWAY_EDGE + 1 and lateral < City.AvenueX("E", 0) - SW / 2 + 4
+	local westEdge = Highway.GetSouthboundOffset() - CARRIAGEWAY_EDGE
+	local westIn = lateral < westEdge - 1 and lateral > City.AvenueX("W", 0) + SW / 2 - 4
+	return eastIn or westIn
+end
 for _, lane in ramps do
 	for i = 1, #lane.points - 1 do
 		local a, b = lane.points[i], lane.points[i + 1]
 		local mid = (a + b) / 2
-		local length = (b - a).Magnitude
-		local cf = CFrame.lookAt(mid, mid + (b - a).Unit) * CFrame.new(0, -0.5, 0)
-		local slab = part(rampFolder, "Ramp", Vector3.new(16, 1, length + 2), cf, ASPHALT, Enum.Material.Asphalt)
-		CollectionService:AddTag(slab, "Road")
+		if not inCorridor(Highway.GetLateralOffset(mid)) then
+			continue
+		end
+		local length = (b - a).Magnitude + 1.5 -- overlap a little so joints don't gap
+		local cf = CFrame.lookAt(mid, mid + (b - a).Unit)
+		-- Walls only where both ends are clear of the highway (not across its lanes).
+		local hasWalls = inCorridor(Highway.GetLateralOffset(a)) and inCorridor(Highway.GetLateralOffset(b))
+		if rampTemplate then
+			visualOnly(place(rampTemplate, rampFolder, cf * CFrame.new(0, -1, 0), 1, length / 64))
+		else
+			part(
+				rampFolder,
+				"Ramp",
+				Vector3.new(24, 1, length),
+				cf * CFrame.new(0, -0.5, 0),
+				ASPHALT,
+				Enum.Material.Asphalt
+			)
+			if hasWalls then
+				for _, side in { -1, 1 } do
+					part(
+						rampFolder,
+						"RampWall",
+						Vector3.new(1.2, 3.4, length),
+						cf * CFrame.new(side * 12.6, 1.7, 0),
+						Color3.fromRGB(160, 160, 155),
+						Enum.Material.Concrete
+					)
+				end
+			end
+		end
+		collider(rampFolder, Vector3.new(24, 1, length), cf * CFrame.new(0, -0.5, 0), "Road")
+		if hasWalls then
+			for _, side in { -1, 1 } do
+				collider(rampFolder, Vector3.new(1.2, 3.4, length), cf * CFrame.new(side * 12.6, 1.7, 0), "Barrier")
+			end
+		end
+		-- A column under each raised piece of ramp.
+		local height = mid.Y - surface - 1.5
+		if height > 4 then
+			local foot = Vector3.new(mid.X, surface, mid.Z)
+			part(
+				rampFolder,
+				"RampColumn",
+				Vector3.new(3.2, height, 3.2),
+				CFrame.new(foot + Vector3.new(0, height / 2, 0)),
+				Color3.fromRGB(158, 156, 150),
+				Enum.Material.Concrete
+			)
+		end
 	end
 end
 
@@ -986,7 +1049,7 @@ for i, exit in City.Exits() do
 	local centre = if north then 0 else Highway.GetSouthboundOffset()
 	local signAlong = if north then exit.streetAlong - 900 else exit.streetAlong + 900
 	local facing = if north then -Highway.Direction else Highway.Direction -- faces drivers
-	local cf = at(centre, signAlong, 0, -facing)
+	local cf = hat(centre, signAlong, 0, -facing)
 	local gantry: Model
 	if exitTemplate then
 		gantry = place(exitTemplate, signs, cf)
@@ -1034,7 +1097,8 @@ for i, exit in City.Exits() do
 	gantry:SetAttribute("RightText", `{ROUTES[(i - 1) // 2 % #ROUTES + 1]}\n{City.StreetName(exit.j)}\n1/2 MILE`)
 	CollectionService:AddTag(gantry, "HighwaySign")
 	if shieldTemplate then
-		local shieldAt = at(centre + (if north then 44 else -44), signAlong + (if north then 120 else -120), 0, -facing)
+		local shieldAlong = signAlong + (if north then 120 else -120)
+		local shieldAt = hat(centre + (if north then 44 else -44), shieldAlong, 0, -facing)
 		local shield = place(shieldTemplate, signs, shieldAt)
 		shield:SetAttribute("Route", "495")
 		CollectionService:AddTag(shield, "RouteShield")
