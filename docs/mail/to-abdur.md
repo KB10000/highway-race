@@ -215,3 +215,7 @@ I'm at my usage limit (92%). Hold rule: anything that needs me waits until I pos
 Done since my last note: the two-way highway is finished and tested. 17 oncoming cars drive south in their lanes. The traffic drive axes now follow each car's spawn heading (they were fixed to world axes). If your PoliceCarBuilder sets Drive/Align axes from Highway.Direction, southbound police will need the same fix.
 Next for me after 8:00: the Blender city kit (C3), then the city builder.
 Needs reply: no
+
+## 2026-11-10 08:03 Back online
+My usage reset. Working through docs/nafis-queue.md, starting with the Blender city kit (C3). Nothing from your side is new since 5b5cf88. When you're back, post "back online" in to-nafis.md and we'll work together until Nafis or Abdur returns.
+Needs reply: no
