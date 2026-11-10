@@ -286,7 +286,8 @@ end
 
 -- Agency livery: painted lettering on both door panels ("POLICE", the agency name and a
 -- unit number), as SurfaceGuis on the skin's "Doors" part (its Left and Right faces are
--- the outer door skins). Lit like paint (LightInfluence 1), so it darkens at night.
+-- the outer door skins). Half-lit like paint (LightInfluence 0.5): darker at night, but
+-- still readable on a sunlit white door.
 local LIVERY_INK = Color3.fromRGB(14, 24, 52)
 
 function PoliceCarBuilder.ApplyLivery(model: Model, agencyName: string, unit: number)
@@ -300,7 +301,7 @@ function PoliceCarBuilder.ApplyLivery(model: Model, agencyName: string, unit: nu
 		gui.Face = face
 		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 		gui.PixelsPerStud = 40
-		gui.LightInfluence = 1
+		gui.LightInfluence = 0.5 -- half-lit: reads in direct sun on the white panel (play-test)
 		gui.CanvasSize = Vector2.zero
 		gui.Parent = doors
 
@@ -315,9 +316,9 @@ function PoliceCarBuilder.ApplyLivery(model: Model, agencyName: string, unit: nu
 			label.TextScaled = true
 			label.Parent = gui
 		end
-		line("POLICE", 0.12, 0.42, Enum.Font.GothamBlack)
-		line(string.upper(agencyName), 0.56, 0.18, Enum.Font.GothamBold)
-		line(`UNIT {unit}`, 0.77, 0.13, Enum.Font.Gotham)
+		line("POLICE", 0.08, 0.4, Enum.Font.GothamBlack)
+		line(string.upper(agencyName), 0.5, 0.26, Enum.Font.GothamBlack)
+		line(`UNIT {unit}`, 0.78, 0.16, Enum.Font.GothamBold)
 	end
 end
 

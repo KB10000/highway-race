@@ -36,21 +36,16 @@ local subtitleToken = 0
 -- position); desktop: above the speedometer + gearbox strip. Checked by
 -- src/Abdur/Dev/tests/HudLayout.spec.luau on phone, tablet and desktop sizes.
 local function placeSubtitle(label: TextLabel)
-	if UiKit.IsCompact() then
-		local playerGui = Players.LocalPlayer:FindFirstChild("PlayerGui")
-		local hud = playerGui and playerGui:FindFirstChild("AbdurHud")
-		local score = hud and hud:FindFirstChild("Score")
-		local scoreBottom = if score and score:IsA("GuiObject")
-			then score.AbsolutePosition.Y + score.AbsoluteSize.Y
-			else 40
-		label.AnchorPoint = Vector2.new(0.5, 0)
-		label.Position = UDim2.new(0.5, 0, 0, scoreBottom + 2)
-		label.Size = UDim2.new(0.5, 0, 0, 26)
-	else
-		label.AnchorPoint = Vector2.new(0.5, 1)
-		label.Position = UDim2.new(0.5, 0, 1, -270)
-		label.Size = UDim2.new(0.6, 0, 0, 34)
-	end
+	-- Everywhere: top centre right under the score / wanted panel (follows its real
+	-- position). Desktop used to sit above the speedometer, but there it covered the
+	-- radar's trap warning and the player's car (play-test 2026-11-10 16:52).
+	local playerGui = Players.LocalPlayer:FindFirstChild("PlayerGui")
+	local hud = playerGui and playerGui:FindFirstChild("AbdurHud")
+	local score = hud and hud:FindFirstChild("Score")
+	local scoreBottom = if score and score:IsA("GuiObject") then score.AbsolutePosition.Y + score.AbsoluteSize.Y else 40
+	label.AnchorPoint = Vector2.new(0.5, 0)
+	label.Position = UDim2.new(0.5, 0, 0, scoreBottom + 2)
+	label.Size = if UiKit.IsCompact() then UDim2.new(0.5, 0, 0, 26) else UDim2.new(0.42, 0, 0, 30)
 end
 
 local function ensureSubtitle(): TextLabel

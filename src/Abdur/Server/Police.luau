@@ -11,6 +11,7 @@
 -- CarChassis box, or a CarSolid block fallback), are server-owned and plane-velocity
 -- driven, and are tagged "PoliceCar", so Nafis's crash detection slows a rammed player.
 
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -201,6 +202,8 @@ type Chase = {
 	lastWorldAlong: number?, -- world Highway along on the previous tick (loop detection)
 	selfShift: Vector3?, -- loop offset the police tick already applied (skip the signal)
 	selfShiftAt: number,
+	loopedAt: number, -- os.clock() of the last highway loop (lost cruisers are rescued just after)
+	bustGraceUntil: number, -- no bust can complete before this (a spike hit gets its moment)
 	noCarTime: number,
 	nextMegaphone: number, -- os.clock() of the next random megaphone line
 	frame: Frame, -- carriageway the player is on (police and traps work in its coordinates)
@@ -251,6 +254,8 @@ local function getChase(player: Player): Chase
 			lastWorldAlong = nil,
 			selfShift = nil,
 			selfShiftAt = 0,
+			loopedAt = -math.huge,
+			bustGraceUntil = 0,
 			noCarTime = 0,
 			nextMegaphone = 0,
 			frame = NORTH,
@@ -541,8 +546,9 @@ local function spawnFlare(position: Vector3, frame: Frame): Model
 		local light = Instance.new("PointLight")
 		light.Name = "FlareLight"
 		light.Color = FLARE_COLOR
-		light.Brightness = 2
-		light.Range = 18
+		light.Brightness = 0.7 -- a small glow on the road (play-test: 2 lit the whole road)
+		light.Range = 9
+		light.Enabled = Lighting:GetAttribute("IsNight") == true -- the client keeps this in sync
 		light.Shadows = false
 		light.Parent = flame
 		local smoke = Instance.new("Smoke")
@@ -735,6 +741,7 @@ local function updateSpikes(
 			-- Contract v4: realistic burst tyres (sparks, pull, top speed falls, spin-out
 			-- at speed), owned by Nafis's car code. Still no Contract.Crash.
 			Contract.BlowTyres(player)
+			chase.bustGraceUntil = now + PoliceConfig.SpikeBustGrace
 			Scoring.ShowPopup(player, "Spiked")
 		end
 		if playerAlong > spikes.along + 150 or now - spikes.spawnedAt > PoliceConfig.SpikeLifetime then
@@ -892,6 +899,19 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 		end
 		local distance = if cruiser.model.Parent then (body.Position - playerPosition).Magnitude else math.huge
 		local fellOff = body.Position.Y < Highway.Origin.Y - 50
+		if (distance > PoliceConfig.LoseDistance or fellOff) and now - chase.loopedAt < PoliceConfig.LoopRescueTime then
+			-- Just after a highway loop a cruiser can end up past the loop point or off the
+			-- road (seen in 1 of 3 southbound runs). Put it back behind the player instead
+			-- of losing it, so the loop is never a free escape.
+			local spot = findSpawnSpot(frame, playerAlong - PoliceConfig.FollowDistance - 20)
+			if spot then
+				cruiser.model:PivotTo(CFrame.lookAt(spot, spot + frameForward))
+				body.AssemblyLinearVelocity = frameForward * math.max(playerSpeed, 0)
+				body.AssemblyAngularVelocity = Vector3.zero
+				nearest = math.min(nearest, (spot - playerPosition).Magnitude)
+				continue
+			end
+		end
 		if distance > PoliceConfig.LoseDistance or fellOff then
 			CityPursuit.Forget(cruiser.model) -- drop its city route
 			cruiser.model:Destroy()
@@ -1077,6 +1097,7 @@ local function shiftChase(chase: Chase, offset: Vector3)
 		end
 		spikes.along += frameShift
 	end
+	chase.loopedAt = os.clock()
 	-- The jump itself must not count as driving over anything, or as another loop.
 	chase.lastAlong = nil
 	chase.lastWorldAlong = nil
@@ -1188,7 +1209,7 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 	else
 		chase.bust = math.max(chase.bust - TICK * PoliceConfig.BustRecoverRate, 0)
 	end
-	if chase.bust >= PoliceConfig.BustTime then
+	if chase.bust >= PoliceConfig.BustTime and now >= chase.bustGraceUntil then
 		busted(player, chase)
 		return
 	end

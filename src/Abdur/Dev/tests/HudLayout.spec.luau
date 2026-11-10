@@ -101,19 +101,17 @@ local function layout(w: number, h: number, compact: boolean): { Box }
 		add(place("trap warning", w, h, { 0, 0.5 }, { 0, 84, radarY, 0 }, { 0, 170, 0, 40 }))
 	end
 
-	-- Megaphone.luau subtitle (Megaphone.placeSubtitle, since mail 2026-11-10 16:30): touch = top
-	-- centre just under the score panel; desktop = above the gearbox strip.
-	if compact then
-		local scoreBottom = score.y1
+	do
+		-- Megaphone.placeSubtitle: top centre right under the score panel on every device.
+		local half = if compact then 0.25 else 0.21
+		local height = if compact then 26 else 30
 		add({
 			name = "megaphone subtitle",
-			x0 = w * 0.25,
-			x1 = w * 0.75,
-			y0 = scoreBottom + 2,
-			y1 = scoreBottom + 2 + 26,
+			x0 = w * (0.5 - half),
+			x1 = w * (0.5 + half),
+			y0 = score.y1 + 2,
+			y1 = score.y1 + 2 + height,
 		})
-	else
-		add(place("megaphone subtitle", w, h, { 0.5, 1 }, { 0.5, 0, 1, -270 }, { 0.6, 0, 0, 34 }))
 	end
 
 	-- Shared menu bar (UiKit.MenuButton): GARAGE, TOP, SETTINGS, HOW TO

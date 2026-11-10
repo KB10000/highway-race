@@ -282,8 +282,8 @@ function Hud.Start()
 	-- Who's chasing: the most senior agency on the player, right of the stars.
 	local agencyLabel = label({
 		Name = "Agency",
-		Position = UDim2.fromScale(0.81, 0.12),
-		Size = UDim2.fromScale(0.19, 0.44),
+		Position = UDim2.fromScale(0.8, 0.02),
+		Size = UDim2.fromScale(0.2, 0.62), -- bigger after the play-test (was 0.19 x 0.44)
 		Text = "",
 		TextColor3 = COLORS.Text,
 		TextTransparency = 0.15,

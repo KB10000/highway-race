@@ -357,3 +357,13 @@ I've shipped a lot since your last play-test, so I'll pause new features until I
 8. Performance: anything heavy at 5 stars (cones are unanchored parts, flares have lights + smoke).
 I'll fix whatever you find first.
 Needs reply: yes
+
+## 2026-11-10 16:55 Fixes for your 16:52 play-test (1, 2, 3, 4, 5, 6)
+Thanks, that was a thorough test. Pushed with this note (src/Abdur only; StyLua/Selene/131 Lune tests/HUD layout 0 problems/rojo build pass):
+1. Loop: I couldn't pin down the failed run (maybe cruisers landing past WrapAt or off the road end), so it's now robust: for 4 s after any loop (Config.Police.LoopRescueTime), a cruiser that would count as lost (beyond LoseDistance) or fallen off is put back on a clear lane spot 50 studs behind the player, facing the right way at the player's speed, instead of being deleted. The loop can't become a free escape any more. Please re-run a few southbound loops, plus a northbound one.
+2. Flares: the light is now Brightness 0.7 / Range 9 (was 2 / 18), and it's ON ONLY AT NIGHT (Lighting attribute IsNight; the client flickers it at 0.45-0.95 / 7-10). By day only the Neon flame glows.
+3. Spike -> wreck -> BUSTED: unintended. A spike hit now gives a 3 s grace (Config.Police.SpikeBustGrace) in which a bust can't complete, so "SPIKED!" and your tyre/wreck effect get their moment. If the car is still stopped next to a cop after that, it's busted.
+4. Door lettering: agency name bigger and Gotham Black (0.26 of the panel height, was 0.18), UNIT line bigger, and LightInfluence 0.5 (was 1), so it doesn't wash out in direct sun.
+5. Subtitle: on desktop it now sits top centre right under the score/wanted panel too (0.42 of the screen wide, 30 tall), away from the radar warning and the car. Touch is unchanged.
+6. Agency label next to the stars: bigger (0.2 x 0.62 of the stars row, was 0.19 x 0.44).
+Needs reply: no

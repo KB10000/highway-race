@@ -119,6 +119,8 @@ Config.Police = {
 	SpikeAhead = 450, -- studs ahead of the player
 	SpikeMaxLanes = 2, -- never more than this many lanes (and never all of them)
 	SpikeLifetime = 25,
+	SpikeBustGrace = 3, -- seconds after a spike hit before a bust can complete (see "SPIKED!")
+	LoopRescueTime = 4, -- seconds after a highway loop when lost cruisers are put back
 
 	-- Spawning: keep this many studs clear of other cars (traffic trucks are 22 long).
 	SpawnClearance = 6,

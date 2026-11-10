@@ -4,6 +4,7 @@
 -- so it costs no network traffic. Parked roadblock cars flash but stay silent.
 
 local CollectionService = game:GetService("CollectionService")
+local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
@@ -42,17 +43,22 @@ local function addSiren(car: Instance)
 	siren:Play()
 end
 
--- Burning road flares: their light flickers like a real flame (client-side only).
+-- Burning road flares: their light flickers like a real flame (client-side only). The light
+-- is only on at night (Lighting attribute IsNight); by day the Neon flame is enough.
 local function flickerFlares()
 	local random = Random.new()
 	while true do
 		task.wait(0.07)
+		local night = Lighting:GetAttribute("IsNight") == true
 		for _, flare in CollectionService:GetTagged(Names.Tags.Flare) do
 			local flame = flare:FindFirstChild("Flame") or (flare:IsA("Model") and flare.PrimaryPart)
 			local light = flame and flame:FindFirstChild("FlareLight")
 			if light and light:IsA("PointLight") then
-				light.Brightness = 1.4 + random:NextNumber() * 1.6
-				light.Range = 15 + random:NextNumber() * 5
+				light.Enabled = night
+				if night then
+					light.Brightness = 0.45 + random:NextNumber() * 0.5
+					light.Range = 7 + random:NextNumber() * 3
+				end
 			end
 		end
 	end
