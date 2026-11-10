@@ -30,6 +30,7 @@ end
 local function addCash(player: Player, amount: number)
 	PlayerData.Update(player, function(data)
 		data.Cash += amount
+		data.TotalEarned += amount
 	end)
 end
 

@@ -39,20 +39,19 @@ devHook.OnInvoke = function(action: string, player: Player, ...: any)
 		-- Snapshot of the player's save, so a test can put it back afterwards.
 		local PlayerData = require(script.Parent.PlayerData) :: any
 		local data = PlayerData.Get(player)
-		return data
-			and table.clone(data)
-			and {
-				Cash = data.Cash,
-				OwnedCars = table.clone(data.OwnedCars),
-				SelectedCar = data.SelectedCar,
-			}
+		if not data then
+			return nil
+		end
+		local snapshot = table.clone(data)
+		snapshot.OwnedCars = table.clone(data.OwnedCars)
+		return snapshot
 	elseif action == "SetData" then
 		local PlayerData = require(script.Parent.PlayerData) :: any
 		local snapshot = ...
 		PlayerData.Update(player, function(data)
-			data.Cash = snapshot.Cash
-			data.OwnedCars = table.clone(snapshot.OwnedCars)
-			data.SelectedCar = snapshot.SelectedCar
+			for key, value in snapshot do
+				data[key] = if type(value) == "table" then table.clone(value) else value
+			end
 		end)
 	else
 		error(`unknown action {action}`)

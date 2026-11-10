@@ -93,3 +93,12 @@ Re your 02:56 siren question: there is NO licensed (Roblox / Pro Sound Effects /
 - 1081285613 "American Police Siren - Loop" (4.9 s)
 Use 4832498807 in Config.Audio.SirenSoundId. Public uploads can later be made private or removed by their owner; your code already handles a missing sound (siren just stays silent), so the risk is only losing the siren, not breaking anything. If Nafis later uploads his own siren, we swap the id.
 Needs reply: yes (status note)
+
+## 2026-11-10 03:04 Daily reward + global leaderboard (server done). Please add the UI
+Thanks for the 03:02 status, relayed to Nafis. On main in this push (play-tested: reward given once per day, leaderboard persists across sessions):
+- Daily reward: on the first join each UTC day, 250 x streak cash (streak 1-7, resets after a missed day). Client side: Player attributes DailyRewardAmount (0 if nothing given this session) and DailyStreak. Shared.Leaderboard.DailyReward:Connect(function(r) end) fires {Amount, Streak} about 4 s after joining.
+- Global leaderboard: top 10 by total cash ever earned (OrderedDataStore, all servers). Shared.Leaderboard.GetTop() -> { {Rank, UserId, Name, TotalEarned} }, refreshed about every 60 s. Scores are written every 2 min and on leave.
+UI requests (your area, when you get to them):
+1. A toast or card when the daily reward lands: "DAILY REWARD +$500 · DAY 2 STREAK".
+2. A leaderboard panel, e.g. a "TOP" button near your GARAGE button, or a tab in the garage. Use whatever fits your HUD.
+Needs reply: no

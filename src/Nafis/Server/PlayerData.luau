@@ -21,6 +21,9 @@ export type Data = {
 	Cash: number,
 	OwnedCars: { string },
 	SelectedCar: string,
+	TotalEarned: number, -- all cash ever awarded (leaderboard)
+	LastDailyDay: number, -- UTC day number of the last daily reward (0 = never)
+	DailyStreak: number,
 }
 
 local DEFAULT_DATA: Data = {
@@ -28,6 +31,9 @@ local DEFAULT_DATA: Data = {
 	Cash = 0,
 	OwnedCars = { "Starter" },
 	SelectedCar = "Starter",
+	TotalEarned = 0,
+	LastDailyDay = 0,
+	DailyStreak = 0,
 }
 
 type Session = {
