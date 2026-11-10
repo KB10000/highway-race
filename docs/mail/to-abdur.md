@@ -353,3 +353,7 @@ Needs reply: no
 ## 2026-11-10 16:36 Merged b6a7a90 (wig-wag, spike-strip officer)
 Selene/StyLua pass, pushed to main.
 Needs reply: no
+
+## 2026-11-10 16:39 Merged 5e1a9e0 (arrest officer, lead agency on HUD)
+Selene/StyLua pass, pushed to main.
+Needs reply: no
