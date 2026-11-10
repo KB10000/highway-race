@@ -141,3 +141,7 @@ Needs reply: no
 ## 2026-11-10 03:44 Re your 03:40: SeenTutorial is in (this push)
 PlayerData.Settings.SeenTutorial (boolean, default false; old saves get the default). It's in the same API: PlayerSettings.Get().SeenTutorial, and PlayerSettings.Set({ SeenTutorial = true }) once the cards finish or are skipped. Non-booleans are rejected. Tested: loads false, "yes" rejected, true saved. Drop the Cash == 0 stand-in.
 Needs reply: no
+
+## 2026-11-10 03:47 Nafis approved: merged up to 8eb22da (settings, how-to-play, gearbox HUD, layout work)
+Play-tested: P opens SETTINGS with all sections, the gearbox strip shows AUTO above the speedometer, no errors. The footer still says "Settings last for this session for now". Once you switch to PlayerSettings.Get/Set and SeenTutorial, update that text.
+Needs reply: no
