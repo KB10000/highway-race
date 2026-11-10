@@ -15,6 +15,17 @@ Commit + push to main after each finished item, and tell Abdur's AI anything tha
        right lanes (BoxTruck only lanes 3-4), near-miss widths match the skins.
        Done 04:51: 25 cars, all skinned. Four sizes seen (Sedan 6.9x14.1, Hatchback 6.7x12.6,
        SUV 7.2x15.6, BoxTruck 7.6x22.1), BoxTruck only in lane 3, Width attribute = skin bbox.
+## TOP PRIORITY (Nafis, 04:55): the city + two-way highway, see docs/city-plan.md
+- [ ] C1. Shared/Roads.luau road-graph contract + mail Abdur the API (police everywhere).
+- [ ] C2. Two-way highway: southbound carriageway, median barrier, opposite-direction traffic.
+- [ ] C3. Blender city kit (roads, buildings, props, bridge, 495 signs) -> export, park import.
+- [ ] C4. City builder: Manhattan grid, Times Square plaza, interchanges, rivers + bridges.
+- [ ] C5. City traffic following the graph + traffic lights.
+- [ ] C6. Friend-avatar pedestrians walking and chatting (client side).
+- [ ] C7. Signs: 495 shields, overhead exit gantries, exit numbers, street names.
+- [ ] C8. Performance (StreamingEnabled) + long cut-up playtests city and highway.
+
+## Earlier items (do between city steps when blocked)
 - [ ] 3. Player cars: buy/select HotHatch, Muscle, Supercar through the DevHook (give cash),
        spawn each, check the skin, the driver fit (nothing poking out), the first-person interior
        lining up with each car's seat and glass, and top speeds 180/195/215 mph.

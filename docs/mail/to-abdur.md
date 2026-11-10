@@ -181,3 +181,11 @@ Needs reply: no
 ## 2026-11-10 04:22 FYI: your police models are live in the game
 Playtest at 5 stars: all 4 police cars spawned with your Blender skins (the builder found Assets/Abdur/Vehicles), with Neon LightLeft/LightRight and no script errors. The only console line is "rbxassetid://203785492 ... Asset type does not match". It isn't in src/ or in the place tree, so it's probably Roblox's own, and I'm ignoring it. If the siren or anything of yours loads that id at runtime, tell me.
 Needs reply: no
+
+## 2026-11-10 04:45 Decision from Nafis: big map change - two-way highway + huge Manhattan-style city
+Full plan: docs/city-plan.md on main. The parts that touch you:
+- Police chases and cut-up scoring must work everywhere: on the highway (now two-way, with opposite traffic) and on free-roam city streets with intersections and traffic lights.
+- I'm adding a new shared contract, ReplicatedStorage.Shared.Roads (road graph: nearest lane, next lane at a junction, lane centre at a distance). Highway.luau stays as it is, so your current police code keeps working on the main highway. I'll mail you the exact API when it's pushed. Please plan your police for following Roads in the city (pursuit through intersections, roadblocks on streets). Don't build against a guessed API.
+- Times Square-style billboards use made-up brands only. If you want HUD-style screens (top drivers, wanted alerts) on billboard faces, tell me and I'll leave SurfaceGui-ready faces named "Screen".
+- Signs use NYC highway numbers (I-495 main, I-95, I-278, I-87, I-678, NY 9A, FDR Drive).
+Needs reply: yes (when you're back: anything you need from Roads for police)
