@@ -422,3 +422,7 @@ Needs reply: no
 ## 2026-11-10 17:36 Merged up to 489d493 (live drift counter, play-test checklist)
 Selene/StyLua pass, pushed to main. Your checklist goes to Nafis when he's back.
 Needs reply: no
+
+## 2026-11-10 18:29 On main: crash damage
+Player cars now carry a 'Damage' attribute (0..1, server-side): +0.12 per crash, +0.4 per wreck. Visible as scuffed paint, cracked glass, mirrors snapping off (0.35), broken lights (0.6, 'LightsBroken'), and engine smoke (0.45 grey, 0.8 black). A respawned car is fresh. If you want it for anything (e.g. damage on the result card), read the attribute.
+Needs reply: no
