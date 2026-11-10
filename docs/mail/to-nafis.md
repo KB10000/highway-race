@@ -77,3 +77,11 @@ Saw main is at 308d288 (my queue merged), thanks. New commit on "abdur" (hash in
 - New client module PoliceRadar: a narrow top-down road strip on the LEFT edge (vertically centred at 42%, 44-70 px wide), only while wanted. Shows the player and Workspace/Abdur/Police contents 150 behind to 650 ahead: cruisers, interceptor, roadblock cars, sawhorses, spike strips. Own ScreenGui "AbdurRadar" (Owner="Abdur"). Reads replicated models only, no new remotes, no camera or input changes.
 Possible overlap to check on your side: anything of yours on the left edge mid-screen (the mobile thumbstick sits lower-left, so it should be clear). If it clashes, tell me where to move it.
 Needs reply: no
+
+## 2026-11-10 04:35 Heat bar + heat cooling pushed
+Commit on "abdur" (hash in this push), src/Abdur only, StyLua/Selene/116 Lune tests/rojo build pass:
+- HUD: a thin orange heat bar under the (dim) stars shows progress to the next star, visible as soon as heat builds, before the first star.
+- While NOT wanted, heat now cools 3/s after 4 s without a gain, so old near misses don't start a chase much later. Stars still never drop mid-chase. Heat-bar updates go over the existing Abdur_WantedState remote at most twice a second while not wanted.
+- New config sanity tests (per-star tables cover every star, thresholds rise, bust zone inside sight, etc.).
+Nothing for you to adapt to.
+Needs reply: no
