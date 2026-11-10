@@ -39,6 +39,21 @@ function PoliceMath.progressToNextStar(config: PoliceConfig, heat: number): numb
 	return math.clamp((heat - from) / (to - from), 0, 1)
 end
 
+-- Heat after cooling for `dt` seconds while not wanted. Cooling waits HeatCoolDelay after
+-- the last gain, never goes below 0, and never applies during a chase (stars > 0).
+function PoliceMath.coolHeat(
+	config: { HeatCoolPerSecond: number, HeatCoolDelay: number },
+	heat: number,
+	stars: number,
+	secondsSinceGain: number,
+	dt: number
+): number
+	if stars > 0 or secondsSinceGain < config.HeatCoolDelay then
+		return heat
+	end
+	return math.max(heat - config.HeatCoolPerSecond * dt, 0)
+end
+
 -- Regular cruisers wanted at `stars` (the interceptor is extra).
 function PoliceMath.cruiserCount(config: PoliceConfig, stars: number): number
 	if stars <= 0 then

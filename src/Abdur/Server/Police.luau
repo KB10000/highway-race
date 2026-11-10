@@ -85,6 +85,9 @@ type Chase = {
 	respawnAt: number, -- os.clock() when missing cruisers may spawn
 	lastRoadblock: number,
 	lastSpike: number,
+	lastHeatGain: number, -- os.clock() of the last AddHeat
+	lastHeatSent: number, -- os.clock() of the last heat-bar update while not wanted
+	sentHeat: number, -- heat the client last saw while not wanted
 	lastAlong: number?, -- player's distance along the highway on the previous tick
 	noCarTime: number,
 }
@@ -127,6 +130,9 @@ local function getChase(player: Player): Chase
 			respawnAt = 0,
 			lastRoadblock = 0,
 			lastSpike = 0,
+			lastHeatGain = 0,
+			lastHeatSent = 0,
+			sentHeat = 0,
 			lastAlong = nil,
 			noCarTime = 0,
 		}
@@ -419,6 +425,7 @@ local function clearChase(player: Player, chase: Chase)
 	table.clear(chase.roadblocks)
 	table.clear(chase.spikes)
 	chase.heat = 0
+	chase.sentHeat = 0
 	chase.stars = 0
 	chase.unseen = 0
 	chase.bust = 0
@@ -582,6 +589,13 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 		Police.AddHeat(player, PoliceConfig.HeatPerSecondSpeeding * TICK)
 	end
 	if chase.stars == 0 then
+		-- Not wanted: heat slowly cools, and the HUD heat bar is kept up to date.
+		chase.heat = PoliceMath.coolHeat(PoliceConfig, chase.heat, 0, now - chase.lastHeatGain, TICK)
+		if chase.heat ~= chase.sentHeat and now - chase.lastHeatSent >= PoliceConfig.HeatSendInterval then
+			chase.lastHeatSent = now
+			chase.sentHeat = chase.heat
+			sendWanted(player, chase)
+		end
 		return
 	end
 
@@ -619,10 +633,11 @@ function Police.AddHeat(player: Player, amount: number)
 		return
 	end
 	local chase = getChase(player)
+	local now = os.clock()
 	chase.heat += amount
+	chase.lastHeatGain = now
 	local stars = PoliceMath.starsForHeat(PoliceConfig, chase.heat)
 	if stars > chase.stars then
-		local now = os.clock()
 		if chase.stars == 0 then
 			chase.unseen = 0
 			chase.bust = 0

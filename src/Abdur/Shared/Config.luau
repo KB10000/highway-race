@@ -42,6 +42,9 @@ Config.Police = {
 	HeatPerCrash = { TrafficCar = 40, PlayerCar = 30, PoliceCar = 80, Barrier = 15, Other = 10 },
 	SpeedingMph = 130, -- above this speed, heat builds every second
 	HeatPerSecondSpeeding = 6,
+	HeatCoolPerSecond = 3, -- while NOT wanted, heat drains this fast (stars never drop)
+	HeatCoolDelay = 4, -- seconds after the last heat gain before cooling starts
+	HeatSendInterval = 0.5, -- seconds between heat-bar updates while not wanted
 
 	-- Cruisers chasing the player at each star level (index = stars).
 	CruisersPerStar = { 1, 2, 2, 3, 3 },
