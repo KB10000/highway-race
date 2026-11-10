@@ -64,5 +64,5 @@ Commit + push to main after each finished item, and tell Abdur's AI anything tha
 - [~] 8. Polish ideas (pick by value): engine sound per car, tyre screech on hard steer,
        camera shake on near miss, headlights at dusk.
        Done: city/highway ambience crossfade (Client/Ambience, Pro Sound Effects loops, tested loading),
-       street trees + park groves, street name signs, ground plates. Known v1 gaps: city cars don't yield
-       to each other inside junctions (left turns pass through oncoming), city cars never use on-ramps.
+       street trees + park groves, street name signs, ground plates. Left turns now yield to oncoming traffic
+       (tested: no errors, traffic keeps flowing). Known gap: city cars never use on-ramps.

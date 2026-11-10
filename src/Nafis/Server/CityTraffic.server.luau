@@ -39,6 +39,7 @@ type Car = {
 	speed: number,
 	length: number,
 	halfWidth: number,
+	nextLane: Roads.Lane?, -- where it goes at the end of this lane (picked early for yielding)
 }
 
 local cars: { Car } = {}
@@ -156,6 +157,26 @@ local function removeCar(index: number)
 	table.remove(cars, index)
 end
 
+local chooseNext: (lane: Roads.Lane) -> Roads.Lane?
+
+-- A left turn waits while oncoming traffic is close to the junction.
+local function leftTurnBlocked(car: Car, nextLane: Roads.Lane): boolean
+	local laneEnd, myDir = Roads.GetPointAt(car.lane, car.lane.length)
+	local _, outDir = Roads.GetPointAt(nextLane, nextLane.length)
+	if myDir:Cross(outDir).Y <= 0.5 then
+		return false -- straight or right turn
+	end
+	for _, other in cars do
+		if other ~= car and other.speed > 1 then
+			local position, dir = Roads.GetPointAt(other.lane, other.d)
+			if dir:Dot(myDir) < -0.8 and (position - laneEnd).Magnitude < 70 then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 -- Distance to the nearest obstacle ahead on this lane (and the start of the next one).
 local function gapAhead(car: Car): number
 	local best = math.huge
@@ -165,7 +186,11 @@ local function gapAhead(car: Car): number
 		end
 	end
 	local remaining = car.lane.length - car.d
-	if not Roads.IsGreen(car.lane) then
+	if car.nextLane == nil then
+		car.nextLane = chooseNext(car.lane)
+	end
+	local blocked = car.nextLane ~= nil and remaining < 40 and leftTurnBlocked(car, car.nextLane :: Roads.Lane)
+	if not Roads.IsGreen(car.lane) or blocked then
 		best = math.min(best, remaining - STOP_LINE - car.length / 2)
 	elseif best == math.huge then
 		for _, nextLane in Roads.GetNextLanes(car.lane) do
@@ -177,7 +202,7 @@ local function gapAhead(car: Car): number
 	return best
 end
 
-local function chooseNext(lane: Roads.Lane): Roads.Lane?
+function chooseNext(lane: Roads.Lane): Roads.Lane?
 	local options = Roads.GetNextLanes(lane)
 	if #options == 0 then
 		return nil
@@ -279,7 +304,8 @@ local function step(dt: number)
 		car.d += car.speed * dt
 		while car.d > car.lane.length do
 			local overflow = car.d - car.lane.length
-			local nextLane = chooseNext(car.lane)
+			local nextLane = car.nextLane or chooseNext(car.lane)
+			car.nextLane = nil
 			if not nextLane then
 				removeCar(i)
 				car = nil :: any
