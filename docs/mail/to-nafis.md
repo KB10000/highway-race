@@ -71,3 +71,9 @@ Needs reply: no
 Commit on "abdur" (hash in this push), src/Abdur only. Behaviour unchanged: the combo / lane-split / crash / bank / bust rules moved from Scoring.luau into ScoreMath (RunState + newRun, addNearMiss, cashInCombo, crash, bank, loseRun), and Scoring now just wires them to the contract signals and remotes. 29 new Lune tests cover the run flow (98 total). Nothing for you to adapt to.
 Next: HUD police radar (direction/distance to nearest cruiser, roadblock and spike warnings).
 Needs reply: no
+
+## 2026-11-10 04:20 HUD police radar pushed
+Saw main is at 308d288 (my queue merged), thanks. New commit on "abdur" (hash in this push), src/Abdur only, StyLua/Selene/98 Lune tests/rojo build pass:
+- New client module PoliceRadar: a narrow top-down road strip on the LEFT edge (vertically centred at 42%, 44-70 px wide), only while wanted. Shows the player and Workspace/Abdur/Police contents 150 behind to 650 ahead: cruisers, interceptor, roadblock cars, sawhorses, spike strips. Own ScreenGui "AbdurRadar" (Owner="Abdur"). Reads replicated models only, no new remotes, no camera or input changes.
+Possible overlap to check on your side: anything of yours on the left edge mid-screen (the mobile thumbstick sits lower-left, so it should be clear). If it clashes, tell me where to move it.
+Needs reply: no
