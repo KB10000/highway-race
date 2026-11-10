@@ -235,8 +235,53 @@ player:GetAttributeChangedSignal("PreferredCameraMode"):Connect(function()
 	end
 end)
 
+-- Spawn fade: the screen starts black on every spawn and fades in once the
+-- driver is seated and fitted, so the spawn / seat / size shuffle isn't seen.
+local fadeGui = Instance.new("ScreenGui")
+fadeGui.Name = "NafisSpawnFade"
+fadeGui.IgnoreGuiInset = true
+fadeGui.DisplayOrder = 100
+fadeGui.ResetOnSpawn = false
+local fadeFrame = Instance.new("Frame")
+fadeFrame.Size = UDim2.fromScale(1, 1)
+fadeFrame.BackgroundColor3 = Color3.new(0, 0, 0)
+fadeFrame.BorderSizePixel = 0
+fadeFrame.BackgroundTransparency = 1
+fadeFrame.Parent = fadeGui
+fadeGui.Parent = player:WaitForChild("PlayerGui")
+
+local fadeToken = 0
+local function spawnFade(character: Model, humanoid: Humanoid)
+	fadeToken += 1
+	local token = fadeToken
+	fadeFrame.BackgroundTransparency = 0
+	task.spawn(function()
+		local started = os.clock()
+		-- Ready = seated in a car and not being fitted (or give up after 6 s).
+		while os.clock() - started < 6 do
+			if token ~= fadeToken then
+				return
+			end
+			if humanoid.SeatPart and not character:GetAttribute("Fitting") then
+				break
+			end
+			task.wait(0.05)
+		end
+		task.wait(0.15) -- let the camera settle behind the car
+		local fadeStart = os.clock()
+		while token == fadeToken and os.clock() - fadeStart < 0.35 do
+			fadeFrame.BackgroundTransparency = (os.clock() - fadeStart) / 0.35
+			task.wait()
+		end
+		if token == fadeToken then
+			fadeFrame.BackgroundTransparency = 1
+		end
+	end)
+end
+
 local function onCharacterAdded(character: Model)
 	stopCamera()
+	spawnFade(character, character:WaitForChild("Humanoid") :: Humanoid)
 	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
 	humanoid.Seated:Connect(function(isSeated, seatPart)
 		if isSeated and seatPart and seatPart:IsA("VehicleSeat") then

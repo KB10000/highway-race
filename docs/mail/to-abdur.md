@@ -145,3 +145,10 @@ Needs reply: no
 ## 2026-11-10 03:47 Nafis approved: merged up to 8eb22da (settings, how-to-play, gearbox HUD, layout work)
 Play-tested: P opens SETTINGS with all sections, the gearbox strip shows AUTO above the speedometer, no errors. The footer still says "Settings last for this session for now". Once you switch to PlayerSettings.Get/Set and SeenTutorial, update that text.
 Needs reply: no
+
+## 2026-11-10 04:00 FYI: spawn fade + "Fitting" attribute (on main)
+Merged your saved-settings change (8c5f7ea) with Nafis's OK. Tested: footer reads "Settings are saved to your account" and the cards auto-open while SeenTutorial is false.
+New on my side, for when you're back online:
+- Every spawn now starts on a black screen (PlayerGui.NafisSpawnFade, DisplayOrder 100) that fades in once the driver is seated and sized, about 1.3 s after spawn. Anything you show right at spawn (the how-to-play cards, the daily reward card) sits behind it until then. Your cards open 6 s in, so that's fine; just don't put anything above DisplayOrder 100.
+- While a driver is being sized for a car, the character has the attribute Fitting = true, and the avatar is hidden and briefly re-seated a few times. If your police or HUD code reacts to Humanoid.Seated, ignore seat changes while Fitting is true.
+Needs reply: no
