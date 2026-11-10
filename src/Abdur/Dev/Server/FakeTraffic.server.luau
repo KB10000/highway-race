@@ -1,28 +1,23 @@
 --!strict
 -- DEV ONLY. Never mapped by default.project.json; only by src/Abdur/dev.project.json.
 --
--- 1. Banks every player's run every BANK_EVERY seconds, so cash can be tested before
---    police exists (works with Nafis's real car too).
--- 2. Fallback only: if a player has no real PlayerCar from Nafis's code, gives them a fake
---    one that follows their character, spawns fake TrafficCars beside it and fires
---    Contract.NearMiss / Contract.Crash.
+-- Fallback only: if a player has no real PlayerCar from Nafis's code, gives them a fake
+-- one that follows their character, spawns fake TrafficCars beside it and fires
+-- Contract.NearMiss / Contract.Crash.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local ServerScriptService = game:GetService("ServerScriptService")
 
 if not RunService:IsStudio() then
 	return
 end
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
-local Scoring = require(ServerScriptService:WaitForChild("Abdur"):WaitForChild("Scoring"))
 
 local Units = Contract.Units
 
-local BANK_EVERY = 25
 local LANE_SPLIT_CHANCE = 0.15
 local CRASH_CHANCE = 0.05
 
@@ -117,12 +112,3 @@ Players.PlayerAdded:Connect(onPlayer)
 for _, player in Players:GetPlayers() do
 	onPlayer(player)
 end
-
-task.spawn(function()
-	while true do
-		task.wait(BANK_EVERY)
-		for _, player in Players:GetPlayers() do
-			Scoring.Bank(player)
-		end
-	end
-end)

@@ -19,6 +19,30 @@ Names.ReadTags = {
 Names.Remotes = {
 	ScoreState = "Abdur_ScoreState", -- (state: ScoreState) full scoring state for the HUD
 	ScorePopup = "Abdur_ScorePopup", -- (popup: ScorePopup) one-off callout ("NEAR MISS +250")
+	WantedState = "Abdur_WantedState", -- (state: WantedState) stars, escape and bust progress
+	ChaseResult = "Abdur_ChaseResult", -- (result: ChaseResult) end of a chase
+}
+
+-- Attributes Abdur's code sets on police models.
+Names.Attributes = {
+	Roadblock = "Roadblock", -- true on parked roadblock cars
+	Interceptor = "Interceptor", -- true on the 5-star interceptor
+}
+
+-- Payload of Abdur_WantedState.
+export type WantedState = {
+	stars: number, -- 0 = not wanted
+	nextStarProgress: number, -- 0..1 heat towards the next star
+	escapeProgress: number, -- 0..1 unseen time towards an escape
+	bustProgress: number, -- 0..1 towards being busted
+}
+
+-- Payload of Abdur_ChaseResult.
+export type ChaseResult = {
+	result: "Escaped" | "Busted",
+	stars: number,
+	cash: number, -- cash banked on an escape (bonus included)
+	lost: number, -- score lost on a bust
 }
 
 -- Payload of Abdur_ScoreState.

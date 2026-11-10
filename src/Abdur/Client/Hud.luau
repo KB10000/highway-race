@@ -98,6 +98,8 @@ function Hud.Start()
 	local remotes = AbdurShared:WaitForChild("Remotes")
 	local scoreStateRemote = remotes:WaitForChild(Names.Remotes.ScoreState) :: RemoteEvent
 	local scorePopupRemote = remotes:WaitForChild(Names.Remotes.ScorePopup) :: RemoteEvent
+	local wantedRemote = remotes:WaitForChild(Names.Remotes.WantedState) :: RemoteEvent
+	local chaseResultRemote = remotes:WaitForChild(Names.Remotes.ChaseResult) :: RemoteEvent
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "AbdurHud"
@@ -143,22 +145,22 @@ function Hud.Start()
 	scorePanel.Name = "Score"
 	scorePanel.AnchorPoint = Vector2.new(0.5, 0)
 	scorePanel.Position = UDim2.new(0.5, 0, 0, 8)
-	scorePanel.Size = UDim2.fromScale(0.3, 0.13)
+	scorePanel.Size = UDim2.fromScale(0.3, 0.2)
 	scorePanel.BackgroundTransparency = 1
 	scorePanel.Parent = gui
-	sizeLimit(scorePanel, Vector2.new(200, 60), Vector2.new(420, 130))
+	sizeLimit(scorePanel, Vector2.new(200, 90), Vector2.new(420, 190))
 
 	local scoreValue = label({
 		Name = "Value",
-		Size = UDim2.fromScale(1, 0.5),
+		Size = UDim2.fromScale(1, 0.33),
 		Text = "0",
 	})
 	scoreValue.Parent = scorePanel
 
 	local comboFrame = Instance.new("Frame")
 	comboFrame.Name = "Combo"
-	comboFrame.Position = UDim2.fromScale(0, 0.52)
-	comboFrame.Size = UDim2.fromScale(1, 0.48)
+	comboFrame.Position = UDim2.fromScale(0, 0.34)
+	comboFrame.Size = UDim2.fromScale(1, 0.32)
 	comboFrame.BackgroundTransparency = 1
 	comboFrame.Visible = false
 	comboFrame.Parent = scorePanel
@@ -187,6 +189,78 @@ function Hud.Start()
 	timerFill.BackgroundColor3 = COLORS.Combo
 	timerFill.Parent = timerBack
 	corner(timerFill, 4)
+
+	-- Wanted stars + evade / bust bar (under the combo)
+	local wantedFrame = Instance.new("Frame")
+	wantedFrame.Name = "Wanted"
+	wantedFrame.Position = UDim2.fromScale(0, 0.68)
+	wantedFrame.Size = UDim2.fromScale(1, 0.32)
+	wantedFrame.BackgroundTransparency = 1
+	wantedFrame.Visible = false
+	wantedFrame.Parent = scorePanel
+
+	local starLabels: { TextLabel } = {}
+	for i = 1, 5 do
+		local star = label({
+			Name = `Star{i}`,
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.fromScale(0.5 + (i - 3) * 0.12, 0),
+			Size = UDim2.fromScale(0.12, 0.68),
+			Text = "★",
+			TextColor3 = COLORS.Panel,
+		})
+		star.Parent = wantedFrame
+		starLabels[i] = star
+	end
+
+	local chaseBarBack = Instance.new("Frame")
+	chaseBarBack.Name = "ChaseBar"
+	chaseBarBack.AnchorPoint = Vector2.new(0.5, 0)
+	chaseBarBack.Position = UDim2.fromScale(0.5, 0.76)
+	chaseBarBack.Size = UDim2.fromScale(0.6, 0.18)
+	chaseBarBack.BackgroundColor3 = COLORS.Panel
+	chaseBarBack.BackgroundTransparency = 0.4
+	chaseBarBack.Visible = false
+	chaseBarBack.Parent = wantedFrame
+	corner(chaseBarBack, 4)
+
+	local chaseBarFill = Instance.new("Frame")
+	chaseBarFill.Name = "Fill"
+	chaseBarFill.Size = UDim2.fromScale(0, 1)
+	chaseBarFill.Parent = chaseBarBack
+	corner(chaseBarFill, 4)
+
+	-- Chase result card (centre): BUSTED / ESCAPED
+	local resultCard = Instance.new("Frame")
+	resultCard.Name = "ChaseResult"
+	resultCard.AnchorPoint = Vector2.new(0.5, 0.5)
+	resultCard.Position = UDim2.fromScale(0.5, 0.5)
+	resultCard.Size = UDim2.fromScale(0.5, 0.22)
+	resultCard.BackgroundColor3 = COLORS.Panel
+	resultCard.BackgroundTransparency = 0.25
+	resultCard.Visible = false
+	resultCard.ZIndex = 10
+	resultCard.Parent = gui
+	corner(resultCard, 16)
+	sizeLimit(resultCard, Vector2.new(260, 110), Vector2.new(640, 240))
+
+	local resultTitle = label({
+		Name = "Title",
+		Position = UDim2.fromScale(0.05, 0.08),
+		Size = UDim2.fromScale(0.9, 0.55),
+		Text = "",
+		ZIndex = 11,
+	})
+	resultTitle.Parent = resultCard
+
+	local resultDetail = label({
+		Name = "Detail",
+		Position = UDim2.fromScale(0.05, 0.64),
+		Size = UDim2.fromScale(0.9, 0.28),
+		Text = "",
+		ZIndex = 11,
+	})
+	resultDetail.Parent = resultCard
 
 	-- Popups (above centre), newest at the bottom
 	local popupArea = Instance.new("Frame")
@@ -267,6 +341,46 @@ function Hud.Start()
 			end
 			task.wait(0.3)
 			item:Destroy()
+		end)
+	end)
+
+	wantedRemote.OnClientEvent:Connect(function(state: Names.WantedState)
+		wantedFrame.Visible = state.stars > 0
+		for i, star in starLabels do
+			star.TextColor3 = if i <= state.stars then COLORS.Accent else COLORS.Panel
+		end
+		-- Bust warning wins over evade progress.
+		if state.bustProgress > 0 then
+			chaseBarBack.Visible = true
+			chaseBarFill.BackgroundColor3 = COLORS.Bad
+			chaseBarFill.Size = UDim2.fromScale(state.bustProgress, 1)
+		elseif state.escapeProgress > 0 then
+			chaseBarBack.Visible = true
+			chaseBarFill.BackgroundColor3 = COLORS.Good
+			chaseBarFill.Size = UDim2.fromScale(state.escapeProgress, 1)
+		else
+			chaseBarBack.Visible = false
+		end
+	end)
+
+	local resultToken = 0
+	chaseResultRemote.OnClientEvent:Connect(function(result: Names.ChaseResult)
+		resultToken += 1
+		local token = resultToken
+		if result.result == "Busted" then
+			resultTitle.Text = "BUSTED"
+			resultTitle.TextColor3 = COLORS.Bad
+			resultDetail.Text = `RUN LOST -{formatNumber(result.lost)}`
+		else
+			resultTitle.Text = "ESCAPED"
+			resultTitle.TextColor3 = COLORS.Good
+			resultDetail.Text = `{result.stars}★ ESCAPE  +${formatNumber(result.cash)}`
+		end
+		resultCard.Visible = true
+		task.delay(3, function()
+			if resultToken == token then
+				resultCard.Visible = false
+			end
 		end)
 	end)
 

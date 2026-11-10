@@ -32,4 +32,58 @@ Config.Scoring = {
 	ScorePerCash = 10,
 }
 
+Config.Police = {
+	-- Heat needed for each star (index = stars). Stars never drop during a chase.
+	StarHeat = { 100, 300, 600, 1000, 1500 },
+	MaxStars = 5,
+
+	-- Heat sources.
+	HeatPerNearMissPoint = 0.2, -- a 100-point near miss = 20 heat
+	HeatPerCrash = { TrafficCar = 40, PlayerCar = 30, PoliceCar = 80, Barrier = 15, Other = 10 },
+	SpeedingMph = 130, -- above this speed, heat builds every second
+	HeatPerSecondSpeeding = 6,
+
+	-- Cruisers chasing the player at each star level (index = stars).
+	CruisersPerStar = { 1, 2, 2, 3, 3 },
+	-- Cruiser top speed as a fraction of the player's car top speed (index = stars).
+	CruiserSpeedFactor = { 0.9, 0.94, 0.98, 1.0, 1.02 },
+	RamFromStars = 3, -- from this level, cruisers aim into the player instead of tailing
+	RoadblockFromStars = 4,
+	InterceptorFromStars = 5, -- adds one extra, faster car
+	InterceptorSpeedFactor = 1.12,
+
+	-- Cruiser driving.
+	-- Collision box (studs). Plain numbers so this file stays pure for Lune tests.
+	CarWidth = 7,
+	CarHeight = 2.6,
+	CarLength = 15,
+	FollowDistance = 30, -- studs behind the player while tailing
+	FollowSpacing = 16, -- extra studs between tailing cruisers
+	RamLead = 4, -- ramming cruisers aim this far past the player's centre
+	BoxInDistance = 16, -- studs behind a stopped player (inside BustDistance, even one lane over)
+	CatchUpGain = 1.5, -- extra studs/s per stud of along-road error
+	MaxCatchUp = 60, -- studs/s above the player's speed while catching up
+	LateralGain = 2,
+	MaxLateralSpeed = 28, -- studs/s sideways
+	SpawnBehind = 180, -- studs behind the player where cruisers appear
+	LoseDistance = 700, -- a cruiser this far from the player is removed
+	RespawnDelay = 15, -- seconds before lost cruisers are replaced (longer than EscapeTime)
+
+	-- Escape: no cruiser within SightDistance for EscapeTime seconds.
+	SightDistance = 300,
+	EscapeTime = 10,
+	EscapeBonusPerStar = 100, -- cash on top of the banked score
+
+	-- Bust: under BustMph with a cruiser within BustDistance (centre to centre) for BustTime.
+	BustMph = 10,
+	BustDistance = 22,
+	BustTime = 3,
+	BustRecoverRate = 2, -- bust timer drains this many times faster than it fills
+
+	-- Roadblocks (from RoadblockFromStars).
+	RoadblockInterval = 18, -- seconds between roadblocks
+	RoadblockAhead = 650, -- studs ahead of the player
+	RoadblockLifetime = 40,
+}
+
 return Config
