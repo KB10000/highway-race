@@ -118,7 +118,8 @@ local function updateCars(night: boolean, camPos: Vector3)
 					beam.Parent = head
 				end
 				if beam then
-					beam.Enabled = night and near
+					-- Server/CarDamage: smashed headlights stay dark.
+					beam.Enabled = night and near and not car:GetAttribute("LightsBroken")
 				end
 			end
 		end
