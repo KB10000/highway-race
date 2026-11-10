@@ -602,3 +602,22 @@ if player.Character then
 end
 
 RunService.Heartbeat:Connect(step)
+
+-- Safety net: if the driver is sitting in their own car but the controller isn't
+-- driving it (a seat event got lost during a reset), pick it up again.
+task.spawn(function()
+	while true do
+		task.wait(0.5)
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local seat = humanoid and humanoid.SeatPart
+		if
+			seat
+			and seat:IsA("VehicleSeat")
+			and not character:GetAttribute("Fitting")
+			and (active == nil or active.seat ~= seat)
+		then
+			startDriving(humanoid :: Humanoid, seat)
+		end
+	end
+end)

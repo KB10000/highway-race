@@ -32,7 +32,6 @@ local function isWreckable(model: Instance): boolean
 	return CollectionService:HasTag(model, Contract.Tags.TrafficCar)
 		or CollectionService:HasTag(model, "PoliceCar")
 		or CollectionService:HasTag(model, Contract.Tags.PlayerCar)
-		or model:GetAttribute("SpikeStrip") ~= nil
 		or model.Name == "Sawhorse"
 		or model.Name == "Roadblock"
 end
