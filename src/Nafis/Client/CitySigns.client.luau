@@ -179,7 +179,10 @@ local function setupScreen(part: BasePart, offset: number, fixedFace: Enum.Norma
 		local best = -math.huge
 		for _, normal in Enum.NormalId:GetEnumItems() do
 			local world = part.CFrame:VectorToWorldSpace(Vector3.FromNormalId(normal))
-			local score = world:Dot((part.Position - centre).Unit)
+			-- Horizontal only: the pivot is at street level, so the height difference would
+			-- otherwise pick the screen's top face.
+			local outward = (part.Position - centre) * Vector3.new(1, 0, 1)
+			local score = if outward.Magnitude > 0.01 then world:Dot(outward.Unit) else 0
 			if score > best then
 				best, face = score, normal
 			end
