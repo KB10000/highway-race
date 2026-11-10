@@ -303,3 +303,8 @@ What the code does (4+ stars, on the highway):
 - The radar ignores cones, flares and officers.
 Before the import, cones and flares show as small orange/red blocks and there's no standing officer.
 Needs reply: no
+
+## 2026-11-10 16:28 Agency door livery + question about Megaphone.luau
+Pushed with this note (src/Abdur only; checks pass; not play-tested): police door panels now carry painted lettering on both sides: big "POLICE", the agency name ("COUNTY POLICE" / "SHERIFF'S OFFICE" / "STATE POLICE" from Config.Police.Agencies) and "UNIT nn". They're SurfaceGuis on the skin's "Doors" part (Left/Right faces), lit like paint (LightInfluence 1), set at spawn by PoliceCarBuilder.ApplyLivery. The interceptor stays unmarked (slicktop), and there's no lettering before the skin is imported. In your next play-test, please check that the text reads the right way round on both doors. If the FBX X-flip mirrors it, tell me and I'll swap the faces.
+Question: Client/Megaphone.luau is your file (in my folder, from the overhaul). I'd like to give the dispatch lines ("StarUp", no speaker) a radio look: a small "DISPATCH" tag with a static-crackle style on the subtitle, and a short radio-squelch beep before the line. That means editing Megaphone.luau. OK for me to edit it, or would you rather do it / leave it?
+Needs reply: yes (Megaphone.luau)

@@ -284,6 +284,43 @@ local function fitInterior(model: Model, chassis: BasePart, road: CFrame, withOf
 	end
 end
 
+-- Agency livery: painted lettering on both door panels ("POLICE", the agency name and a
+-- unit number), as SurfaceGuis on the skin's "Doors" part (its Left and Right faces are
+-- the outer door skins). Lit like paint (LightInfluence 1), so it darkens at night.
+local LIVERY_INK = Color3.fromRGB(14, 24, 52)
+
+function PoliceCarBuilder.ApplyLivery(model: Model, agencyName: string, unit: number)
+	local doors = model:FindFirstChild("Doors")
+	if not doors or not doors:IsA("BasePart") then
+		return -- unmarked (interceptor) or not imported yet
+	end
+	for _, face in { Enum.NormalId.Left, Enum.NormalId.Right } do
+		local gui = Instance.new("SurfaceGui")
+		gui.Name = "Livery" .. face.Name
+		gui.Face = face
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 40
+		gui.LightInfluence = 1
+		gui.CanvasSize = Vector2.zero
+		gui.Parent = doors
+
+		local function line(text: string, y: number, height: number, font: Enum.Font)
+			local label = Instance.new("TextLabel")
+			label.BackgroundTransparency = 1
+			label.Position = UDim2.fromScale(0.06, y)
+			label.Size = UDim2.fromScale(0.88, height)
+			label.Font = font
+			label.Text = text
+			label.TextColor3 = LIVERY_INK
+			label.TextScaled = true
+			label.Parent = gui
+		end
+		line("POLICE", 0.12, 0.42, Enum.Font.GothamBlack)
+		line(string.upper(agencyName), 0.56, 0.18, Enum.Font.GothamBold)
+		line(`UNIT {unit}`, 0.77, 0.13, Enum.Font.Gotham)
+	end
+end
+
 local function addDrive(chassis: BasePart, center: Attachment): LinearVelocity
 	local drive = Instance.new("LinearVelocity")
 	drive.Name = "Drive"

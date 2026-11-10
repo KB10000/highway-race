@@ -467,6 +467,10 @@ local function spawnCruiser(chase: Chase, playerBody: BasePart, slot: number, in
 	local model, body = car.model, car.chassis
 	model:SetAttribute(Names.Attributes.Interceptor, interceptor)
 	model:SetAttribute(Names.Attributes.Agency, agency)
+	-- Door lettering in the agency's name with a unit number (the interceptor is unmarked).
+	if not interceptor then
+		PoliceCarBuilder.ApplyLivery(model, PoliceConfig.Agencies[agency].Name, random:NextInteger(11, 89))
+	end
 	model:SetAttribute(Names.Attributes.Mode, "Tail")
 	model.Parent = getFolder()
 	pcall(body.SetNetworkOwner, body, nil)
