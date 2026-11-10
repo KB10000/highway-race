@@ -81,11 +81,13 @@ local function pickSpawn(): CFrame
 	return CFrame.lookAt(position, position + Highway.Direction)
 end
 
--- Highest point of a character (head, hair, hats), in world Y.
-local function characterTop(character: Model): number
+-- Highest point of a character (head, hair, hats), in world Y. `original` holds
+-- each part's real transparency while the character is temporarily hidden.
+local function characterTop(character: Model, original: { [Instance]: number }?): number
 	local top = -math.huge
 	for _, part in character:GetDescendants() do
-		if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" and part.Transparency < 1 then
+		local transparency = if part:IsA("BasePart") then (original and original[part]) or part.Transparency else 1
+		if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" and transparency < 1 then
 			local cf, size = part.CFrame, part.Size
 			local halfHeight = math.abs(cf.RightVector.Y) * size.X / 2
 				+ math.abs(cf.UpVector.Y) * size.Y / 2
@@ -134,40 +136,66 @@ function fitDriver(character: Model, car: Model, seat: VehicleSeat)
 		end
 	end
 
-	-- Same avatar + same car model as last time: reuse the size found then.
-	local cacheKey = `FitScale_{car:GetAttribute("VehicleId")}`
-	local cached = character:GetAttribute(cacheKey)
+	-- Same player + same car model as before: reuse the size found then (kept on
+	-- the Player as a fraction of the avatar's own size, so it survives respawns).
+	local player = Players:GetPlayerFromCharacter(character)
+	local cacheKey = `FitRatio_{car:GetAttribute("VehicleId")}`
+	local cached = player and player:GetAttribute(cacheKey)
 	if typeof(cached) == "number" then
-		if math.abs(character:GetScale() - cached) > 1e-3 then
-			rescale(cached)
+		local target = baseScale * cached
+		if math.abs(character:GetScale() - target) > 1e-3 then
+			rescale(target)
 		end
 		return
+	end
+
+	local seatTop = seat.Position.Y + seat.Size.Y / 2
+	local ceiling = ceilingPart.Position.Y - ceilingPart.Size.Y / 2 - DRIVER_HEADROOM
+	local room = ceiling - seatTop
+	if math.abs(character:GetScale() - baseScale) < 1e-3 and (room <= 0 or characterTop(character) <= ceiling) then
+		if player then
+			player:SetAttribute(cacheKey, 1)
+		end
+		return -- already fits at full size
+	end
+
+	-- First fit for this car: hidden while it runs, so the stand-up / sit-down
+	-- steps don't flicker on screen.
+	local saved: { [Instance]: number } = {}
+	for _, item in character:GetDescendants() do
+		if item:IsA("BasePart") or item:IsA("Decal") then
+			saved[item] = item.Transparency
+			item.Transparency = 1
+		end
 	end
 
 	if math.abs(character:GetScale() - baseScale) > 1e-3 then
 		rescale(baseScale)
 	end
-	local seatTop = seat.Position.Y + seat.Size.Y / 2
-	local ceiling = ceilingPart.Position.Y - ceilingPart.Size.Y / 2 - DRIVER_HEADROOM
-	local room = ceiling - seatTop
-	if room <= 0 or characterTop(character) <= ceiling then
-		character:SetAttribute(cacheKey, character:GetScale())
-		return -- already fits at full size
-	end
-	-- The seated pose doesn't shrink exactly in proportion, so search for the
-	-- largest scale that still fits under the roof.
-	local low, high = baseScale * 0.25, baseScale
-	for _ = 1, 6 do
+	-- Estimate from the full-size seated height, then refine: the seated pose
+	-- doesn't shrink exactly in proportion.
+	local height = characterTop(character, saved) - seatTop
+	local guess = if height > 0 then baseScale * math.clamp(room / height, 0.25, 1) else baseScale
+	local low, high = math.max(guess * 0.85, baseScale * 0.25), math.min(guess * 1.2, baseScale)
+	for _ = 1, 3 do
 		local mid = (low + high) / 2
 		rescale(mid)
-		if characterTop(character) <= ceiling then
+		if characterTop(character, saved) <= ceiling then
 			low = mid
 		else
 			high = mid
 		end
 	end
 	rescale(low)
-	character:SetAttribute(cacheKey, low)
+	if player then
+		player:SetAttribute(cacheKey, low / baseScale)
+	end
+
+	for item, transparency in saved do
+		if item.Parent then
+			(item :: any).Transparency = transparency
+		end
+	end
 end
 
 local function spawnCar(player: Player)
