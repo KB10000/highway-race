@@ -35,6 +35,9 @@ Contract.Attributes = {
 -- Server-side signals, fired by Nafis's code. Abdur's code listens.
 Contract.NearMiss = Signal.new() :: Signal.Signal<Player, Model, number> -- (player, trafficCar, distance in studs)
 Contract.Crash = Signal.new() :: Signal.Signal<Player, BasePart> -- (player, the part the car hit)
+-- Fired when a player car is moved instantly (the highway loop). Anything
+-- tracking that car (police) should shift by `offset` to stay in place relative to it.
+Contract.CarTeleported = Signal.new() :: Signal.Signal<Player, Vector3> -- (player, offset)
 
 -- Functions implemented by their owner with Contract.Implement and called by
 -- the other side. Calling one before it is implemented warns and does nothing.

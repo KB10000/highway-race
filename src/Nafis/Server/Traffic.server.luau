@@ -1,0 +1,285 @@
+-- Server-owned highway traffic around each player, plus near-miss detection.
+-- Each lane has a fixed speed (left fastest), so traffic never rear-ends itself.
+-- Fires Contract.NearMiss(player, trafficCar, edgeGap) when a player passes a
+-- traffic car with its side within NearMiss.MaxEdgeGap studs.
+
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Contract = require(ReplicatedStorage.Shared.Contract)
+local Highway = Contract.Highway
+local Units = Contract.Units
+local CarBuilder = require(ReplicatedStorage.Nafis.CarBuilder)
+local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
+
+local TrafficConfig = CarConfig.Traffic
+local NearMissConfig = CarConfig.NearMiss
+
+local POPULATE_INTERVAL = 0.5
+local DRIVE_INTERVAL = 0.1
+local NEAR_MISS_INTERVAL = 1 / 20
+local PASS_WINDOW = 60 -- studs: only track pass state for cars this close along the road
+local LANE_CORRECTION_GAIN = 2
+local LANE_CORRECTION_MAX = 10
+
+type TrafficCar = {
+	model: Model,
+	body: BasePart,
+	drive: LinearVelocity,
+	lane: number,
+	speed: number,
+	along: number,
+	lateral: number,
+}
+
+type PlayerCar = {
+	player: Player,
+	body: BasePart,
+	along: number,
+	lateral: number,
+	lane: number?,
+}
+
+local traffic: { [Model]: TrafficCar } = {}
+local passState: { [Player]: { [Model]: number } } = {}
+local lastCrash: { [Player]: number } = {}
+local random = Random.new()
+
+local playerHalfWidth = CarConfig.Player.Size.X / 2
+local trafficHalfWidth = TrafficConfig.Size.X / 2
+local minNearMissSpeed = Units.MphToStudsPerSecond(NearMissConfig.MinPlayerMph)
+
+local function getFolder(): Folder
+	local root = workspace:FindFirstChild("Nafis")
+	if not root then
+		root = Instance.new("Folder")
+		root.Name = "Nafis"
+		root:SetAttribute("Owner", "Nafis")
+		root.Parent = workspace
+	end
+	local folder = root:FindFirstChild("Traffic")
+	if not folder then
+		folder = Instance.new("Folder")
+		folder.Name = "Traffic"
+		folder:SetAttribute("Owner", "Nafis")
+		folder.Parent = root
+	end
+	return folder
+end
+
+local function laneSpeed(lane: number): number
+	local t = (lane - 1) / math.max(Highway.LaneCount - 1, 1)
+	local mph = TrafficConfig.FastLaneMph + (TrafficConfig.SlowLaneMph - TrafficConfig.FastLaneMph) * t
+	return Units.MphToStudsPerSecond(mph)
+end
+
+local function laneLateral(lane: number): number
+	return (lane - 0.5) * Highway.LaneWidth - Highway.GetRoadWidth() / 2
+end
+
+local function getPlayerCars(): { PlayerCar }
+	local result = {}
+	for _, car in CollectionService:GetTagged(Contract.Tags.PlayerCar) do
+		if not car:IsA("Model") or not car:IsDescendantOf(workspace) then
+			continue
+		end
+		local body = car.PrimaryPart
+		local player = Contract.GetCarOwner(car)
+		if body and player then
+			table.insert(result, {
+				player = player,
+				body = body,
+				along = Highway.GetDistanceAlong(body.Position),
+				lateral = Highway.GetLateralOffset(body.Position),
+				lane = Highway.GetLane(body.Position),
+			})
+		end
+	end
+	return result
+end
+
+local function removeTraffic(model: Model)
+	traffic[model] = nil
+	for _, state in passState do
+		state[model] = nil
+	end
+	model:Destroy()
+end
+
+local function canSpawnAt(lane: number, along: number, playerCars: { PlayerCar }): boolean
+	if along < 50 or along > Highway.WrapAt - 100 then
+		return false
+	end
+	for _, car in traffic do
+		if car.lane == lane and math.abs(car.along - along) < TrafficConfig.MinGap then
+			return false
+		end
+	end
+	for _, playerCar in playerCars do
+		if math.abs(playerCar.along - along) < TrafficConfig.PlayerClearance then
+			return false
+		end
+	end
+	return true
+end
+
+local function spawnTraffic(lane: number, along: number)
+	local position = Highway.GetLaneCenter(lane, along)
+	local colors = TrafficConfig.Colors
+	local model = CarBuilder.BuildTrafficCar(
+		CFrame.lookAt(position, position + Highway.Direction),
+		TrafficConfig.Size,
+		colors[random:NextInteger(1, #colors)]
+	)
+	model:SetAttribute("Owner", "Nafis")
+	model:SetAttribute(Contract.Attributes.Speed, laneSpeed(lane))
+	CollectionService:AddTag(model, Contract.Tags.TrafficCar)
+	model.Parent = getFolder()
+
+	local body = model.PrimaryPart :: BasePart
+	pcall(body.SetNetworkOwner, body, nil)
+	local speed = laneSpeed(lane)
+	body.AssemblyLinearVelocity = Highway.Direction * speed
+
+	traffic[model] = {
+		model = model,
+		body = body,
+		drive = body:FindFirstChild("Drive") :: LinearVelocity,
+		lane = lane,
+		speed = speed,
+		along = along,
+		lateral = laneLateral(lane),
+	}
+end
+
+local function countNear(along: number): number
+	local count = 0
+	for _, car in traffic do
+		local relative = car.along - along
+		if relative > -TrafficConfig.DespawnBehind and relative < TrafficConfig.DespawnAhead then
+			count += 1
+		end
+	end
+	return count
+end
+
+local function populate()
+	local playerCars = getPlayerCars()
+
+	-- Remove traffic no player can see, or that fell off the highway.
+	for model, car in traffic do
+		local keep = false
+		if model.Parent and car.along < Highway.WrapAt and car.body.Position.Y > Highway.Origin.Y - 50 then
+			for _, playerCar in playerCars do
+				local relative = car.along - playerCar.along
+				if relative > -TrafficConfig.DespawnBehind and relative < TrafficConfig.DespawnAhead then
+					keep = true
+					break
+				end
+			end
+		end
+		if not keep then
+			removeTraffic(model)
+		end
+	end
+
+	-- Top up each player's window. While it is sparse (just spawned, just
+	-- looped) fill the whole window; otherwise add cars far ahead, out of view.
+	for _, playerCar in playerCars do
+		local attempts = 0
+		while countNear(playerCar.along) < TrafficConfig.PerPlayer and attempts < 12 do
+			attempts += 1
+			local sparse = countNear(playerCar.along) < TrafficConfig.PerPlayer / 2
+			local minAhead = if sparse then 150 else TrafficConfig.SpawnAhead * 0.7
+			local along = playerCar.along + random:NextNumber(minAhead, TrafficConfig.SpawnAhead)
+			local lane = random:NextInteger(1, Highway.LaneCount)
+			if canSpawnAt(lane, along, playerCars) then
+				spawnTraffic(lane, along)
+			end
+		end
+	end
+end
+
+local function drive()
+	for model, car in traffic do
+		if not model.Parent then
+			continue
+		end
+		local position = car.body.Position
+		car.along = Highway.GetDistanceAlong(position)
+		car.lateral = Highway.GetLateralOffset(position)
+		local correction = math.clamp(
+			(laneLateral(car.lane) - car.lateral) * LANE_CORRECTION_GAIN,
+			-LANE_CORRECTION_MAX,
+			LANE_CORRECTION_MAX
+		)
+		car.drive.PlaneVelocity = Vector2.new(car.speed, correction)
+	end
+end
+
+local function detectNearMisses()
+	local now = os.clock()
+	for _, playerCar in getPlayerCars() do
+		local player = playerCar.player
+		local state = passState[player]
+		if not state then
+			state = {}
+			passState[player] = state
+		end
+		local speed = playerCar.body.AssemblyLinearVelocity.Magnitude
+		local crashedRecently = lastCrash[player] ~= nil and now - lastCrash[player] < NearMissConfig.CrashGrace
+
+		for model, car in traffic do
+			local position = car.body.Position
+			local relative = Highway.GetDistanceAlong(position) - playerCar.along -- > 0: traffic is ahead
+			if math.abs(relative) > PASS_WINDOW then
+				state[model] = nil
+				continue
+			end
+			local previous = state[model]
+			state[model] = relative
+			if previous and previous > 0 and relative <= 0 and speed >= minNearMissSpeed and not crashedRecently then
+				local lateralGap = math.abs(Highway.GetLateralOffset(position) - playerCar.lateral)
+				local edgeGap = lateralGap - playerHalfWidth - trafficHalfWidth
+				if edgeGap >= 0 and edgeGap <= NearMissConfig.MaxEdgeGap then
+					Contract.NearMiss:Fire(player, model, edgeGap)
+				end
+			end
+		end
+	end
+end
+
+Contract.Crash:Connect(function(player)
+	lastCrash[player] = os.clock()
+end)
+
+game:GetService("Players").PlayerRemoving:Connect(function(player)
+	passState[player] = nil
+	lastCrash[player] = nil
+end)
+
+-- After a loop, the player is far from their old traffic: clear pass state so
+-- no false near misses fire, and let populate() refill around the new position.
+Contract.CarTeleported:Connect(function(player)
+	passState[player] = nil
+end)
+
+local populateTimer, driveTimer, nearMissTimer = 0, 0, 0
+RunService.Heartbeat:Connect(function(dt)
+	populateTimer += dt
+	driveTimer += dt
+	nearMissTimer += dt
+	if driveTimer >= DRIVE_INTERVAL then
+		driveTimer = 0
+		drive()
+	end
+	if nearMissTimer >= NEAR_MISS_INTERVAL then
+		nearMissTimer = 0
+		detectNearMisses()
+	end
+	if populateTimer >= POPULATE_INTERVAL then
+		populateTimer = 0
+		populate()
+	end
+end)

@@ -6,15 +6,20 @@
 
 local Highway = {}
 
--- Centre of the road surface at the start of the highway.
-Highway.Origin = Vector3.new(0, 0, 0)
+-- Centre of the road surface at the start of the highway (Y = road surface height).
+Highway.Origin = Vector3.new(0, 0.5, 0)
 -- Unit vector traffic and the player drive along.
 Highway.Direction = Vector3.new(0, 0, -1)
 Highway.Up = Vector3.new(0, 1, 0)
 Highway.LaneCount = 4
 Highway.LaneWidth = 14 -- studs
-Highway.Length = 20000 -- studs
+Highway.Length = 40000 -- studs
 Highway.ShoulderWidth = 10 -- studs on each side, outside the lanes
+
+-- The highway loops: when a player car passes WrapAt it is moved back by
+-- WrapDistance (same lane, same speed) and Contract.CarTeleported fires.
+Highway.WrapAt = Highway.Length - 400
+Highway.WrapDistance = Highway.Length - 800
 
 -- Unit vector pointing to the right-hand side of the road.
 function Highway.GetRight(): Vector3
