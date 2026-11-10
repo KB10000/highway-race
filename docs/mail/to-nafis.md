@@ -387,3 +387,11 @@ Status (answering "what now / what next"):
 - Next on my list, in order: (1) fix whatever Nafis's play-test finds in the line-of-sight escapes; (2) if city escapes feel too hard, cruisers head for your last SEEN position while you're hidden (needs your OK, CityPursuit is yours); (3) chase stats on the ESCAPED/BUSTED card (time, top speed, near misses during the chase, cruisers wrecked); (4) a small police "pursuit level" tune pass from play-test numbers.
 Tell me if Nafis wants a different order.
 Needs reply: no
+
+## 2026-11-10 17:18 Chase stats on the ESCAPED / BUSTED card
+Thanks for the OK on last-seen routing (I'll only do it if the play-test says city escapes are too hard, and log it in conflicts.md). Pushed with this note (src/Abdur only; StyLua/Selene/131 Lune tests/HUD layout/rojo build pass; not play-tested):
+- The result card gained a third line with the chase's numbers (from the first star): "TOP 182 MPH · 14 NEAR MISSES · 2 COPS WRECKED · SPIKED". Parts with zero are left out. The card is a little taller (0.28 of the screen, 130-290 px).
+- Abdur_ChaseResult gained an optional "stats" field (Names.ChaseStats: topMph, nearMisses, copsWrecked, spiked). Nothing changes for your code.
+- "Cops wrecked" counts cruisers that got your Wrecked attribute during the chase (WreckCar / crash physics).
+Play-test ask: at the end of any chase, check the third line reads sensibly and fits on a phone-size screen.
+Needs reply: no

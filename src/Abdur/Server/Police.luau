@@ -207,7 +207,12 @@ type Chase = {
 	noCarTime: number,
 	nextMegaphone: number, -- os.clock() of the next random megaphone line
 	frame: Frame, -- carriageway the player is on (police and traps work in its coordinates)
+	stats: Names.ChaseStats, -- shown on the ESCAPED / BUSTED card
 }
+
+local function newStats(): Names.ChaseStats
+	return { topMph = 0, nearMisses = 0, copsWrecked = 0, spiked = false }
+end
 
 local Police = {}
 
@@ -259,6 +264,7 @@ local function getChase(player: Player): Chase
 			noCarTime = 0,
 			nextMegaphone = 0,
 			frame = NORTH,
+			stats = newStats(),
 		}
 		chases[player] = chase
 	end
@@ -807,6 +813,7 @@ local function updateSpikes(
 			-- Contract v4: realistic burst tyres (sparks, pull, top speed falls, spin-out
 			-- at speed), owned by Nafis's car code. Still no Contract.Crash.
 			Contract.BlowTyres(player)
+			chase.stats.spiked = true
 			chase.bustGraceUntil = now + PoliceConfig.SpikeBustGrace
 			Scoring.ShowPopup(player, "Spiked")
 		end
@@ -889,6 +896,7 @@ local function busted(player: Player, chase: Chase)
 		cash = 0,
 		lost = lost,
 		seconds = os.clock() - chase.startedAt,
+		stats = chase.stats,
 	}
 	resultRemote:FireClient(player, payload)
 	Contract.ResetCar(player)
@@ -904,6 +912,7 @@ local function escaped(player: Player, chase: Chase)
 		cash = cash,
 		lost = 0,
 		seconds = os.clock() - chase.startedAt,
+		stats = chase.stats,
 	}
 	resultRemote:FireClient(player, payload)
 end
@@ -960,6 +969,7 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 		if cruiser.model:GetAttribute(Contract.Attributes.Wrecked) then
 			CityPursuit.Forget(cruiser.model)
 			table.remove(chase.cruisers, i)
+			chase.stats.copsWrecked += 1
 			chase.respawnAt = math.max(chase.respawnAt, now + PoliceConfig.RespawnDelay * 0.5)
 			continue
 		end
@@ -1234,6 +1244,9 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 	chase.lastAlong = frameAlong(frame, body.Position)
 
 	local mph = playerMph(car)
+	if chase.stars > 0 and mph > chase.stats.topMph then
+		chase.stats.topMph = mph
+	end
 	if mph > PoliceConfig.SpeedingMph then
 		Police.AddHeat(player, PoliceConfig.HeatPerSecondSpeeding * TICK)
 	end
@@ -1310,6 +1323,7 @@ function Police.AddHeat(player: Player, amount: number)
 			chase.lastRoadblock = now
 			chase.lastSpike = now
 			chase.startedAt = now
+			chase.stats = newStats()
 		end
 		local previous = chase.stars
 		chase.stars = stars
@@ -1364,6 +1378,10 @@ function Police.Start()
 	end)
 
 	Scoring.NearMissScored:Connect(function(player, points)
+		local chase = chases[player]
+		if chase and chase.stars > 0 then
+			chase.stats.nearMisses += 1
+		end
 		Police.AddHeat(player, points * PoliceConfig.HeatPerNearMissPoint)
 	end)
 	Scoring.Crashed:Connect(function(player, kind)

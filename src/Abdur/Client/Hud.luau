@@ -24,6 +24,7 @@ local COLORS = {
 	Combo = Color3.fromRGB(255, 140, 26),
 	Bad = Color3.fromRGB(255, 64, 64),
 	Good = Color3.fromRGB(64, 220, 110),
+	Muted = Color3.fromRGB(190, 196, 210), -- secondary lines (chase stats)
 }
 
 local POPUP_COLORS: { [Names.PopupKind]: Color3 } = {
@@ -332,19 +333,19 @@ function Hud.Start()
 	resultCard.Name = "ChaseResult"
 	resultCard.AnchorPoint = Vector2.new(0.5, 0.5)
 	resultCard.Position = UDim2.fromScale(0.5, 0.5)
-	resultCard.Size = UDim2.fromScale(0.5, 0.22)
+	resultCard.Size = UDim2.fromScale(0.5, 0.28)
 	resultCard.BackgroundColor3 = COLORS.Panel
 	resultCard.BackgroundTransparency = 0.25
 	resultCard.Visible = false
 	resultCard.ZIndex = 10
 	resultCard.Parent = gui
 	corner(resultCard, 16)
-	sizeLimit(resultCard, Vector2.new(260, 110), Vector2.new(640, 240))
+	sizeLimit(resultCard, Vector2.new(260, 130), Vector2.new(640, 290))
 
 	local resultTitle = label({
 		Name = "Title",
-		Position = UDim2.fromScale(0.05, 0.08),
-		Size = UDim2.fromScale(0.9, 0.55),
+		Position = UDim2.fromScale(0.05, 0.06),
+		Size = UDim2.fromScale(0.9, 0.46),
 		Text = "",
 		ZIndex = 11,
 	})
@@ -352,12 +353,23 @@ function Hud.Start()
 
 	local resultDetail = label({
 		Name = "Detail",
-		Position = UDim2.fromScale(0.05, 0.64),
-		Size = UDim2.fromScale(0.9, 0.28),
+		Position = UDim2.fromScale(0.05, 0.53),
+		Size = UDim2.fromScale(0.9, 0.22),
 		Text = "",
 		ZIndex = 11,
 	})
 	resultDetail.Parent = resultCard
+
+	-- Chase stats line: TOP 182 MPH · 14 NEAR MISSES · 2 COPS WRECKED · SPIKED
+	local resultStats = label({
+		Name = "Stats",
+		Position = UDim2.fromScale(0.05, 0.77),
+		Size = UDim2.fromScale(0.9, 0.16),
+		Text = "",
+		TextColor3 = COLORS.Muted,
+		ZIndex = 11,
+	})
+	resultStats.Parent = resultCard
 
 	-- Popups: a small stack high up, under the score panel and the megaphone subtitle row
 	-- (Megaphone.placeSubtitle), newest on top. Nafis's play-test 2026-11-10 17:12: lower
@@ -492,6 +504,23 @@ function Hud.Start()
 			resultTitle.TextColor3 = COLORS.Good
 			resultDetail.Text = `{result.stars}★ ESCAPE  +${formatNumber(result.cash)}{duration}`
 		end
+		local parts = {}
+		local stats = result.stats
+		if typeof(stats) == "table" then
+			if stats.topMph >= 1 then
+				table.insert(parts, `TOP {math.floor(stats.topMph)} MPH`)
+			end
+			if stats.nearMisses > 0 then
+				table.insert(parts, `{stats.nearMisses} NEAR MISS{if stats.nearMisses == 1 then "" else "ES"}`)
+			end
+			if stats.copsWrecked > 0 then
+				table.insert(parts, `{stats.copsWrecked} COP{if stats.copsWrecked == 1 then "" else "S"} WRECKED`)
+			end
+			if stats.spiked then
+				table.insert(parts, "SPIKED")
+			end
+		end
+		resultStats.Text = table.concat(parts, "  ·  ")
 		resultCard.Visible = true
 		task.delay(3, function()
 			if resultToken == token then

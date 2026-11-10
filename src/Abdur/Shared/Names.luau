@@ -43,6 +43,14 @@ export type WantedState = {
 	agency: string?, -- display name of the most senior agency chasing ("State Police"), or nil
 }
 
+-- Numbers from one chase (from the first star), shown on the result card.
+export type ChaseStats = {
+	topMph: number,
+	nearMisses: number,
+	copsWrecked: number, -- cruisers wrecked during the chase
+	spiked: boolean, -- ran over a spike strip
+}
+
 -- Payload of Abdur_ChaseResult.
 export type ChaseResult = {
 	result: "Escaped" | "Busted",
@@ -50,6 +58,7 @@ export type ChaseResult = {
 	cash: number, -- cash banked on an escape (bonus included)
 	seconds: number, -- how long the chase lasted (from the first star)
 	lost: number, -- score lost on a bust
+	stats: ChaseStats?,
 }
 
 -- Payload of Abdur_ScoreState.
