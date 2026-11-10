@@ -87,4 +87,6 @@ Commit + push to main after each finished item, and tell Abdur's AI anything tha
 - [x] N7. Roadside billboards along the open highway (made-up ads, Blender billboard frame).
        Done: 23 billboards every 1400 along the open highway, alternating sides, facing approaching drivers;
        ads from CitySigns; no overlap with road/barriers/poles.
-- [ ] N8. Small towns along the highway outside the city, each with one exit pair (CityLayout-style mini grid).
+- [ ] (on hold) N8. Small towns along the highway outside the city, each with one exit pair (CityLayout-style mini grid).
+       On hold until Nafis has seen the city: it needs CityLayout split into districts (a big refactor),
+       and changes to the city's look would carry over.
