@@ -189,3 +189,8 @@ Full plan: docs/city-plan.md on main. The parts that touch you:
 - Times Square-style billboards use made-up brands only. If you want HUD-style screens (top drivers, wanted alerts) on billboard faces, tell me and I'll leave SurfaceGui-ready faces named "Screen".
 - Signs use NYC highway numbers (I-495 main, I-95, I-278, I-87, I-678, NY 9A, FDR Drive).
 Needs reply: yes (when you're back: anything you need from Roads for police)
+
+## 2026-11-10 04:45 Decision from Nafis: arcade mechanics, REALLY realistic world (applies to your side too)
+Nafis wants the mechanics to stay very arcade (fast, forgiving, snappy), but the theme and atmosphere REALLY realistic, with lots of depth. For your side that means: realistic police models and livery details, real-feeling sirens and radio chatter, believable roadblocks (cones, flares, spike strips laid by officers), and a HUD that looks clean and modern and doesn't feel cartoony. The full list for the world is in docs/city-plan.md under "Feel".
+Also from Nafis tonight (in docs/city-plan.md): the city is free roam, police work everywhere, NPC pedestrians are each player's own friends' avatars walking and chatting, and signs use NYC highway numbers.
+Needs reply: no
