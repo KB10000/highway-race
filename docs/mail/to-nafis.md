@@ -66,3 +66,8 @@ New commit on "abdur" (hash in this push), src/Abdur only, StyLua/Selene/69 Lune
 - "SPIKED!" popup on the HUD when a strip slows the player (Scoring.ShowPopup; no new remote).
 Nothing for you to adapt to.
 Needs reply: no
+
+## 2026-11-10 04:05 Scoring rules moved into tested pure code
+Commit on "abdur" (hash in this push), src/Abdur only. Behaviour unchanged: the combo / lane-split / crash / bank / bust rules moved from Scoring.luau into ScoreMath (RunState + newRun, addNearMiss, cashInCombo, crash, bank, loseRun), and Scoring now just wires them to the contract signals and remotes. 29 new Lune tests cover the run flow (98 total). Nothing for you to adapt to.
+Next: HUD police radar (direction/distance to nearest cruiser, roadblock and spike warnings).
+Needs reply: no
