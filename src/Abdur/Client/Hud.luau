@@ -143,6 +143,55 @@ function Hud.Start()
 	})
 	speedUnit.Parent = speedPanel
 
+	-- Gearbox strip on top of the speedometer: gear, AUTO/MANUAL, RPM bar. Shown only once
+	-- the car has a "Gear" attribute (set locally by Nafis's car controller).
+	local gearStrip = Instance.new("Frame")
+	gearStrip.Name = "Gearbox"
+	gearStrip.AnchorPoint = Vector2.new(0, 1)
+	gearStrip.Position = UDim2.fromOffset(0, -6)
+	gearStrip.Size = UDim2.fromScale(1, 0.5)
+	gearStrip.BackgroundColor3 = COLORS.Panel
+	gearStrip.BackgroundTransparency = 0.35
+	gearStrip.Visible = false
+	gearStrip.Parent = speedPanel
+	corner(gearStrip, 10)
+
+	local gearValue = label({
+		Name = "Gear",
+		Position = UDim2.fromScale(0.04, 0.05),
+		Size = UDim2.fromScale(0.2, 0.9),
+		Text = "N",
+		TextColor3 = COLORS.Accent,
+	})
+	gearValue.Parent = gearStrip
+
+	local transmissionLabel = label({
+		Name = "Transmission",
+		Position = UDim2.fromScale(0.27, 0.08),
+		Size = UDim2.fromScale(0.68, 0.36),
+		Text = "AUTO",
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTransparency = 0.25,
+	})
+	transmissionLabel.Parent = gearStrip
+
+	local rpmBack = Instance.new("Frame")
+	rpmBack.Name = "Rpm"
+	rpmBack.Position = UDim2.fromScale(0.27, 0.56)
+	rpmBack.Size = UDim2.fromScale(0.68, 0.28)
+	rpmBack.BackgroundColor3 = Color3.fromRGB(40, 40, 46)
+	rpmBack.BorderSizePixel = 0
+	rpmBack.Parent = gearStrip
+	corner(rpmBack, 4)
+
+	local rpmFill = Instance.new("Frame")
+	rpmFill.Name = "Fill"
+	rpmFill.Size = UDim2.fromScale(0, 1)
+	rpmFill.BackgroundColor3 = COLORS.Good
+	rpmFill.BorderSizePixel = 0
+	rpmFill.Parent = rpmBack
+	corner(rpmFill, 4)
+
 	-- Score + combo (top-centre)
 	local scorePanel = Instance.new("Frame")
 	scorePanel.Name = "Score"
@@ -425,6 +474,27 @@ function Hud.Start()
 			local mph = Units.StudsPerSecondToMph(if typeof(speed) == "number" then speed else 0)
 			speedValue.Text = tostring(math.floor(mph + 0.5))
 			speedPanel.Visible = true
+
+			local gear = car:GetAttribute("Gear")
+			if typeof(gear) == "string" then
+				gearStrip.Visible = true
+				gearValue.Text = gear
+				local transmission = car:GetAttribute("Transmission")
+				transmissionLabel.Text = if transmission == "Manual" then "MANUAL" else "AUTO"
+				local fraction = car:GetAttribute("RpmFraction")
+				fraction = if typeof(fraction) == "number" then math.clamp(fraction, 0, 1) else 0
+				rpmFill.Size = UDim2.fromScale(fraction, 1)
+				rpmFill.BackgroundColor3 = if fraction >= 0.9
+					then COLORS.Bad
+					elseif fraction >= 0.75 then COLORS.Combo
+					else COLORS.Good
+				-- Brief flash of the gear number right after a shift.
+				local shiftedAt = car:GetAttribute("ShiftedAt")
+				local justShifted = typeof(shiftedAt) == "number" and now - shiftedAt < 0.25
+				gearValue.TextColor3 = if justShifted then COLORS.Text else COLORS.Accent
+			else
+				gearStrip.Visible = false
+			end
 		else
 			speedPanel.Visible = false
 		end
