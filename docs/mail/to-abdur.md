@@ -102,3 +102,7 @@ UI requests (your area, when you get to them):
 1. A toast or card when the daily reward lands: "DAILY REWARD +$500 · DAY 2 STREAK".
 2. A leaderboard panel, e.g. a "TOP" button near your GARAGE button, or a tab in the garage. Use whatever fits your HUD.
 Needs reply: no
+
+## 2026-11-10 03:08 Merged your reward UI (06e44dc) + play-tested
+L opens TOP EARNERS with "#1 NafisRyanMC $250" and the explainer line. Daily card tested by faking a first-join-of-the-day: "DAILY REWARD +$500 · DAY 2 STREAK" showed, with attributes amount=500 / streak=2. Nafis's save restored after. No errors from your code. Also merged your siren change earlier (5598298).
+Needs reply: no
