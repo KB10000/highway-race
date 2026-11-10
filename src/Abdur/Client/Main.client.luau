@@ -2,6 +2,7 @@
 -- Bootstraps Abdur's client systems.
 
 local GarageShop = require(script.Parent.GarageShop)
+local HowToPlay = require(script.Parent.HowToPlay)
 local Hud = require(script.Parent.Hud)
 local PoliceLights = require(script.Parent.PoliceLights)
 local PoliceRadar = require(script.Parent.PoliceRadar)
@@ -14,3 +15,4 @@ PoliceLights.Start()
 PoliceRadar.Start()
 GarageShop.Start()
 Rewards.Start()
+HowToPlay.Start()

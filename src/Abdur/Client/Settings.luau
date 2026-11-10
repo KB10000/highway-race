@@ -32,7 +32,7 @@ local CONTROLS = {
 	"C: camera view",
 	"M: automatic / manual gearbox",
 	"E / Q: shift up / down (manual)",
-	"G: garage   ·   L: leaderboard   ·   P: settings",
+	"G: garage   ·   L: leaderboard   ·   P: settings   ·   H: how to play",
 }
 
 local Settings = {}
