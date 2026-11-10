@@ -23,8 +23,22 @@ local engines: { [Model]: { sound: Sound, maxSpeed: number } } = {}
 local passState: { [Model]: number } = {}
 local started = false
 
+-- All car sounds play through this group, so a settings menu can set their
+-- volume in one place (SoundService.NafisCarSounds.Volume).
+local function soundGroup(): SoundGroup
+	local group = SoundService:FindFirstChild("NafisCarSounds")
+	if not group then
+		group = Instance.new("SoundGroup")
+		group.Name = "NafisCarSounds"
+		group.Volume = 1
+		group.Parent = SoundService
+	end
+	return group :: SoundGroup
+end
+
 local function makeSound(id: string, volume: number, parent: Instance, looped: boolean): Sound
 	local sound = Instance.new("Sound")
+	sound.SoundGroup = soundGroup()
 	sound.SoundId = id
 	sound.Volume = volume
 	sound.Looped = looped
