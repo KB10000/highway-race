@@ -27,6 +27,8 @@ local STOP_LINE = 3 -- stop this far before the lane end on red
 local ACCEL, BRAKE = 18, 40 -- studs/s^2
 local CAB_COLOR = Color3.fromRGB(245, 190, 20) -- yellow cab share
 local CAB_SHARE = 0.25
+local ON_RAMP_CHANCE = 0.35 -- frontage cars that take an on-ramp when they pass one
+local HIGHWAY_RUN = 400 -- after merging, a city car drives this far up the highway, then leaves
 
 Roads.Init()
 
@@ -40,6 +42,7 @@ type Car = {
 	length: number,
 	halfWidth: number,
 	nextLane: Roads.Lane?, -- where it goes at the end of this lane (picked early for yielding)
+	highwayStart: number?, -- distance along the highway lane where it merged
 }
 
 local cars: { Car } = {}
@@ -301,7 +304,19 @@ local function step(dt: number)
 		else
 			car.speed = math.max(target, car.speed - BRAKE * dt)
 		end
+		local before = car.d
 		car.d += car.speed * dt
+		-- Mid-lane forks (frontage on-ramps): some cars head for the highway.
+		for _, branch in car.lane.branches do
+			if before < branch.distance and car.d >= branch.distance and random:NextNumber() < ON_RAMP_CHANCE then
+				local ramp = Roads.GetLane(branch.id)
+				if ramp then
+					car.nextLane = nil
+					setLane(car, ramp, car.d - branch.distance)
+				end
+				break
+			end
+		end
 		while car.d > car.lane.length do
 			local overflow = car.d - car.lane.length
 			local nextLane = car.nextLane or chooseNext(car.lane)
@@ -312,6 +327,15 @@ local function step(dt: number)
 				break
 			end
 			setLane(car, nextLane, overflow + (car.lane.joinDistance or 0))
+		end
+		-- Merged onto the highway: drive a little way, then hand the road back to the
+		-- physics highway traffic (Traffic.server) by leaving.
+		if car and car.lane.kind == "Highway" then
+			car.highwayStart = car.highwayStart or car.d
+			if car.d - (car.highwayStart :: number) > HIGHWAY_RUN then
+				removeCar(i)
+				car = nil :: any
+			end
 		end
 		if car then
 			local cf = pose(car)

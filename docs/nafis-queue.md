@@ -65,7 +65,7 @@ Commit + push to main after each finished item, and tell Abdur's AI anything tha
        camera shake on near miss, headlights at dusk.
        Done: city/highway ambience crossfade (Client/Ambience, Pro Sound Effects loops, tested loading),
        street trees + park groves, street name signs, ground plates. Left turns now yield to oncoming traffic
-       (tested: no errors, traffic keeps flowing). Known gap: city cars never use on-ramps.
+       (tested: no errors, traffic keeps flowing). 
 
 ## Next (added by me)
 - [x] N1. Sound walls along the highway through the city (Blender SoundWall panel, placed on the outer
@@ -74,5 +74,7 @@ Commit + push to main after each finished item, and tell Abdur's AI anything tha
 - [x] N2. Exit gore areas: crash cushions (Blender, yellow/black) where each off-ramp splits, and painted
        chevrons on the gore.
        Done: 14 cushions (Blender CrashCushion, tagged Barrier) where off-ramps are 26 clear, + gore paint.
-- [ ] N3. City cars take on-ramps sometimes (follow lane.branches), merge into highway traffic.
+- [x] N3. City cars take on-ramps sometimes (follow lane.branches), merge into highway traffic.
+       Done: 35% of frontage cars take an on-ramp, merge, drive 400 up the highway and leave (seen in test,
+       no errors). Known gap: city cars on the ramp don't check physics highway traffic when merging.
 - [ ] N4. After the kit import: day/night option (lit shopfronts, street lamps, screens glow at night).
