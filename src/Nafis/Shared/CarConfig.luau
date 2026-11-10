@@ -51,8 +51,15 @@ local CarConfig = {
 	},
 
 	Traffic = {
-		Size = Vector3.new(7, 2.6, 14), -- physics box; the visible model is the skin below
-		Skin = "Sedan", -- Blender model at ReplicatedStorage/Assets/Nafis/Traffic/Sedan
+		-- Traffic mix. Skin = Blender model at ReplicatedStorage/Assets/Nafis/Traffic/<Skin>
+		-- (falls back to blocks until imported). Size = physics box. Weight = how often
+		-- it spawns. Lanes = lanes it may use (nil = any); trucks keep to the slow lanes.
+		Types = {
+			{ Skin = "Sedan", Size = Vector3.new(7, 2.6, 14), Weight = 4 },
+			{ Skin = "Hatchback", Size = Vector3.new(6.8, 2.6, 12.5), Weight = 3 },
+			{ Skin = "SUV", Size = Vector3.new(7.2, 3.4, 15.5), Weight = 2 },
+			{ Skin = "BoxTruck", Size = Vector3.new(7.6, 4, 22), Weight = 1, Lanes = { 3, 4 } },
+		},
 		-- Each lane has one speed so traffic never rear-ends itself: lane 1 (left) is
 		-- fastest, the last lane slowest.
 		FastLaneMph = 70,

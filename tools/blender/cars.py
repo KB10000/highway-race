@@ -235,6 +235,24 @@ def build_from_spec(s):
     )
     smooth(roof)
 
+    # Optional cargo box (trucks): a near-square loft behind the cab.
+    if "cargo" in s:
+        cargo = s["cargo"]
+        cargo_paint = material("CargoPaint", cargo.get("paint", (0.92, 0.92, 0.9)), rough=0.6)
+        box = loft(
+            "Cargo",
+            [cargo["y0"] + (cargo["y1"] - cargo["y0"]) * i / 3 for i in range(4)],
+            [(cargo["y0"], cargo["z0"]), (cargo["y1"], cargo["z0"])],
+            [(cargo["y0"], cargo["z1"]), (cargo["y1"], cargo["z1"])],
+            [(cargo["y0"], cargo["half"]), (cargo["y1"], cargo["half"])],
+            [(cargo["y0"], cargo["half"]), (cargo["y1"], cargo["half"])],
+            cargo_paint,
+            ring=36,
+            power=14,
+        )
+        bevel(box, 0.1, 2, angle=30)
+        smooth(box)
+
     # Mirrors on the doors.
     bm = bmesh.new()
     for side in (-1, 1):
@@ -351,6 +369,73 @@ SPECS = {
         "wheel_r": 1.15,
         "wheel_w": 0.9,
         "axles": (-4.3, 4.3),
+    },
+    # Traffic: short city hatchback with a near-vertical tailgate. Collider: 6.8 x 2.6 x 12.5.
+    "Hatchback": {
+        "export_name": "TrafficHatchback",
+        "paint": (0.12, 0.3, 0.6),
+        "width": 6.8,
+        "length": 12.5,
+        "body_bottom": [(-6.25, 0.95), (-5.7, 0.6), (5.7, 0.6), (6.25, 0.95)],
+        "body_top": [(-6.25, 1.7), (-5.9, 2.3), (-3.8, 2.65), (-2.2, 2.85), (5.4, 2.95), (6.25, 2.6)],
+        "body_half": [(-6.25, 2.8), (-5.6, 3.3), (-3.0, 3.4), (3.0, 3.4), (5.8, 3.3), (6.25, 3.0)],
+        "body_half_top": [(-6.25, 2.6), (-5.6, 3.0), (0, 3.1), (5.8, 3.0), (6.25, 2.8)],
+        "belt": 2.9,
+        "cabin": [(-2.3, 2.9), (-1.2, 3.8), (0.0, 4.55), (0.6, 4.65), (4.6, 4.6), (5.6, 4.3), (6.05, 3.2)],
+        "cabin_half": [(-2.3, 2.95), (0.0, 3.05), (6.05, 2.95)],
+        "cabin_half_top": [(-2.3, 2.7), (0.0, 2.65), (6.05, 2.6)],
+        "roof_span": (0.4, 5.0),
+        "mirror_y": -1.7,
+        "light_z": 1.95,
+        "tail_z": 2.55,
+        "wheel_r": 1.05,
+        "wheel_w": 0.85,
+        "axles": (-3.9, 3.95),
+    },
+    # Traffic: tall SUV with big wheels and a long roof. Collider: 7.2 x 3.4 x 15.5.
+    "SUV": {
+        "export_name": "TrafficSUV",
+        "paint": (0.08, 0.08, 0.09),
+        "width": 7.2,
+        "length": 15.5,
+        "body_bottom": [(-7.75, 1.4), (-7.0, 1.05), (7.0, 1.05), (7.75, 1.4)],
+        "body_top": [(-7.75, 2.5), (-7.3, 3.2), (-5.0, 3.55), (-3.2, 3.75), (6.6, 3.95), (7.75, 3.6)],
+        "body_half": [(-7.75, 3.0), (-7.0, 3.5), (-4.0, 3.6), (4.0, 3.6), (7.0, 3.55), (7.75, 3.3)],
+        "body_half_top": [(-7.75, 2.8), (-7.0, 3.25), (0, 3.35), (7.0, 3.3), (7.75, 3.1)],
+        "belt": 3.9,
+        "cabin": [(-3.3, 3.9), (-2.3, 4.9), (-1.2, 5.75), (-0.6, 5.85), (6.4, 5.85), (7.1, 5.6), (7.45, 4.0)],
+        "cabin_half": [(-3.3, 3.2), (0.0, 3.3), (7.45, 3.2)],
+        "cabin_half_top": [(-3.3, 2.95), (0.0, 2.9), (7.45, 2.85)],
+        "roof_span": (-0.6, 6.6),
+        "mirror_y": -2.7,
+        "light_z": 2.8,
+        "tail_z": 3.3,
+        "wheel_r": 1.5,
+        "wheel_w": 1.05,
+        "axles": (-4.9, 4.9),
+    },
+    # Traffic: box truck, a short cab plus a tall cargo box. Collider: 7.6 x 4 x 22.
+    "BoxTruck": {
+        "export_name": "TrafficBoxTruck",
+        "paint": (0.85, 0.85, 0.82),
+        "width": 7.6,
+        "length": 22.0,
+        "body_bottom": [(-11.0, 1.6), (-10.4, 1.3), (10.6, 1.3), (11.0, 1.6)],
+        "body_top": [(-11.0, 3.4), (-10.5, 4.0), (-9.0, 4.3), (-5.6, 4.4), (-5.2, 2.6), (11.0, 2.6)],
+        "body_half": [(-11.0, 3.4), (-10.4, 3.75), (10.6, 3.75), (11.0, 3.5)],
+        "body_half_top": [(-11.0, 3.2), (-10.4, 3.5), (10.6, 3.5), (11.0, 3.3)],
+        "belt": 4.3,
+        "cabin": [(-10.3, 4.3), (-9.6, 5.9), (-9.1, 7.1), (-8.7, 7.3), (-6.0, 7.3), (-5.7, 4.4)],
+        "cabin_half": [(-10.3, 3.4), (-8.0, 3.5), (-5.7, 3.4)],
+        "cabin_half_top": [(-10.3, 3.0), (-8.0, 3.1), (-5.7, 3.1)],
+        "roof_span": (-8.7, -6.1),
+        "mirror_y": -9.4,
+        "light_z": 3.0,
+        "tail_z": 2.3,
+        "wheel_r": 1.5,
+        "wheel_w": 1.2,
+        "axles": (-7.4, 6.6),
+        "cargo": {"y0": -5.4, "y1": 11.0, "z0": 2.4, "z1": 10.0, "half": 3.8},
     },
 }
 

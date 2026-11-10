@@ -125,15 +125,37 @@ local function canSpawnAt(lane: number, along: number, playerCars: { PlayerCar }
 	return true
 end
 
+-- Weighted random traffic type that's allowed in `lane`.
+local function pickType(lane: number)
+	local total = 0
+	local allowed = {}
+	for _, kind in TrafficConfig.Types do
+		if not kind.Lanes or table.find(kind.Lanes, lane) then
+			table.insert(allowed, kind)
+			total += kind.Weight
+		end
+	end
+	local roll = random:NextNumber(0, total)
+	for _, kind in allowed do
+		roll -= kind.Weight
+		if roll <= 0 then
+			return kind
+		end
+	end
+	return allowed[#allowed]
+end
+
 local function spawnTraffic(lane: number, along: number)
 	local position = Highway.GetLaneCenter(lane, along)
 	local colors = TrafficConfig.Colors
+	local kind = pickType(lane)
 	local model = CarBuilder.BuildTrafficCar(
 		CFrame.lookAt(position, position + Highway.Direction),
-		TrafficConfig.Size,
+		kind.Size,
 		colors[random:NextInteger(1, #colors)],
-		TrafficConfig.Skin
+		kind.Skin
 	)
+	model:SetAttribute("TrafficType", kind.Skin)
 	model:SetAttribute("Owner", "Nafis")
 	model:SetAttribute(Contract.Attributes.Speed, laneSpeed(lane))
 	CollectionService:AddTag(model, Contract.Tags.TrafficCar)
@@ -147,7 +169,7 @@ local function spawnTraffic(lane: number, along: number)
 	traffic[model] = {
 		model = model,
 		body = body,
-		halfWidth = (model:GetAttribute("Width") or TrafficConfig.Size.X) / 2,
+		halfWidth = (model:GetAttribute("Width") or kind.Size.X) / 2,
 		drive = body:FindFirstChild("Drive") :: LinearVelocity,
 		lane = lane,
 		speed = speed,
