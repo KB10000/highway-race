@@ -34,6 +34,10 @@ local slowRemote = Instance.new("RemoteEvent")
 slowRemote.Name = "Nafis_SlowCar"
 slowRemote.Parent = remotes
 
+local DRIVER_HEADROOM = 0.15 -- studs kept between the top of the driver and the roof
+
+local fitDriver: (Model, Model, VehicleSeat) -> ()
+
 local cars: { [Player]: Model } = {}
 local lastAlong: { [Player]: number } = {}
 local lastCrash: { [Player]: number } = {}
@@ -75,6 +79,95 @@ local function pickSpawn(): CFrame
 	local along = 60 + 40 * math.floor(count / Highway.LaneCount)
 	local position = Highway.GetLaneCenter(lane, along)
 	return CFrame.lookAt(position, position + Highway.Direction)
+end
+
+-- Highest point of a character (head, hair, hats), in world Y.
+local function characterTop(character: Model): number
+	local top = -math.huge
+	for _, part in character:GetDescendants() do
+		if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" and part.Transparency < 1 then
+			local cf, size = part.CFrame, part.Size
+			local halfHeight = math.abs(cf.RightVector.Y) * size.X / 2
+				+ math.abs(cf.UpVector.Y) * size.Y / 2
+				+ math.abs(cf.LookVector.Y) * size.Z / 2
+			top = math.max(top, part.Position.Y + halfHeight)
+		end
+	end
+	return top
+end
+
+-- Scales the seated driver so their whole avatar (hats included) fits under the
+-- car's roof: every car size, every avatar, nothing pokes out. The avatar's own
+-- size is remembered and restored before fitting the next car.
+function fitDriver(character: Model, car: Model, seat: VehicleSeat)
+	local ceilingPart = car:FindFirstChild("Roof") or car:FindFirstChild("Glass")
+	if not ceilingPart or not ceilingPart:IsA("BasePart") then
+		return -- placeholder block car: no cabin to fit into
+	end
+	local baseScale = character:GetAttribute("BaseScale")
+	if typeof(baseScale) ~= "number" then
+		baseScale = character:GetScale()
+		character:SetAttribute("BaseScale", baseScale)
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return
+	end
+
+	-- Scaling a seated avatar keeps the old seat weld, so the avatar floats up.
+	-- Stand up, scale, then sit back down so it sits on the seat at its new size.
+	local function rescale(scale: number)
+		humanoid.Sit = false
+		local weld = seat:FindFirstChild("SeatWeld")
+		if weld then
+			weld:Destroy()
+		end
+		task.wait()
+		character:ScaleTo(scale)
+		for _ = 1, 10 do
+			if seat.Occupant == humanoid then
+				break
+			end
+			character:PivotTo(seat.CFrame + Vector3.new(0, 2, 0))
+			seat:Sit(humanoid)
+			task.wait(0.1)
+		end
+	end
+
+	-- Same avatar + same car model as last time: reuse the size found then.
+	local cacheKey = `FitScale_{car:GetAttribute("VehicleId")}`
+	local cached = character:GetAttribute(cacheKey)
+	if typeof(cached) == "number" then
+		if math.abs(character:GetScale() - cached) > 1e-3 then
+			rescale(cached)
+		end
+		return
+	end
+
+	if math.abs(character:GetScale() - baseScale) > 1e-3 then
+		rescale(baseScale)
+	end
+	local seatTop = seat.Position.Y + seat.Size.Y / 2
+	local ceiling = ceilingPart.Position.Y - ceilingPart.Size.Y / 2 - DRIVER_HEADROOM
+	local room = ceiling - seatTop
+	if room <= 0 or characterTop(character) <= ceiling then
+		character:SetAttribute(cacheKey, character:GetScale())
+		return -- already fits at full size
+	end
+	-- The seated pose doesn't shrink exactly in proportion, so search for the
+	-- largest scale that still fits under the roof.
+	local low, high = baseScale * 0.25, baseScale
+	for _ = 1, 6 do
+		local mid = (low + high) / 2
+		rescale(mid)
+		if characterTop(character) <= ceiling then
+			low = mid
+		else
+			high = mid
+		end
+	end
+	rescale(low)
+	character:SetAttribute(cacheKey, low)
 end
 
 local function spawnCar(player: Player)
@@ -146,6 +239,8 @@ local function spawnCar(player: Player)
 		end
 		if seat.Occupant ~= humanoid then
 			warn(`[PlayerCars] Couldn't seat {player.Name} in their car`)
+		else
+			fitDriver(character, car, seat)
 		end
 		if body and car.Parent then
 			pcall(body.SetNetworkOwner, body, player)

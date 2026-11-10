@@ -22,6 +22,8 @@ local BODY_PHYSICS = PhysicalProperties.new(0.7, 0, 0, 100, 100)
 local WHEEL_COLOR = Color3.fromRGB(20, 20, 22)
 local GLASS_COLOR = Color3.fromRGB(25, 35, 45)
 local PAINTED_PARTS = { Body = true, Roof = true, Mirrors = true }
+local SEAT_HEIGHT = 0.9 -- studs from the road to the top of the driver's seat (skinned cars)
+local DRIVER_OFFSET_X = 1.4 -- driver sits this far left of the centre line
 local LIGHT_PARTS = { Headlights = true, Taillights = true }
 
 local function makePart(name: string, size: Vector3, cframe: CFrame, color: Color3, parent: Instance): Part
@@ -169,7 +171,17 @@ function CarBuilder.BuildPlayerCar(cframe: CFrame, size: Vector3, color: Color3,
 	local seat = Instance.new("VehicleSeat")
 	seat.Name = "DriverSeat"
 	seat.Size = Vector3.new(2, 1, 2)
-	seat.CFrame = body.CFrame * CFrame.new(0, size.Y / 2 + 0.5, size.Z * 0.12)
+	local glass = skin and model:FindFirstChild("Glass")
+	if glass and glass:IsA("BasePart") then
+		-- Sit the driver low in the cabin, on the left behind the windshield, so the
+		-- avatar is inside the car and shows through the glass instead of poking
+		-- out of the roof. The seat top sits SEAT_HEIGHT above the road.
+		local cabinZ = body.CFrame:PointToObjectSpace(glass.Position).Z
+		local seatCentreAboveBody = (SEAT_HEIGHT - 0.5) - (size.Y / 2 + 0.05)
+		seat.CFrame = body.CFrame * CFrame.new(-DRIVER_OFFSET_X, seatCentreAboveBody, cabinZ + 0.6)
+	else
+		seat.CFrame = body.CFrame * CFrame.new(0, size.Y / 2 + 0.5, size.Z * 0.12)
+	end
 	seat.Transparency = 1
 	seat.HeadsUpDisplay = false
 	seat.MaxSpeed = 0

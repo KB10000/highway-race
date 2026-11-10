@@ -4,6 +4,7 @@
 -- Also reports crashes to the server and loops the car at the end of the highway.
 
 local CollectionService = game:GetService("CollectionService")
+local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -13,8 +14,15 @@ local Highway = Contract.Highway
 local Units = Contract.Units
 local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
 local CarSounds = require(script.Parent.CarSounds)
+local Transmission = require(ReplicatedStorage.Nafis.Transmission)
 
 CarSounds.Start()
+
+-- Gearbox mode the player picked this session (M / gamepad X toggles it).
+local preferredMode: Transmission.Mode = CarConfig.Transmission.DefaultMode
+local SHIFT_UP_ACTION = "NafisShiftUp"
+local SHIFT_DOWN_ACTION = "NafisShiftDown"
+local TOGGLE_MODE_ACTION = "NafisToggleTransmission"
 
 local player = Players.LocalPlayer
 local crashRemote = ReplicatedStorage.Nafis:WaitForChild("Remotes"):WaitForChild("Nafis_Crash") :: RemoteEvent
@@ -61,12 +69,52 @@ type Active = {
 	turn: AngularVelocity,
 	humanoid: Humanoid,
 	stats: Stats,
+	gearbox: Transmission.State,
 	speed: number,
 	lastCrash: number,
 	connections: { RBXScriptConnection },
 }
 
 local active: Active? = nil
+
+local function bindShiftKeys(enabled: boolean)
+	ContextActionService:UnbindAction(SHIFT_UP_ACTION)
+	ContextActionService:UnbindAction(SHIFT_DOWN_ACTION)
+	if not enabled then
+		return
+	end
+	ContextActionService:BindAction(SHIFT_UP_ACTION, function(_, inputState)
+		local current = active
+		if inputState == Enum.UserInputState.Begin and current then
+			Transmission.ShiftUp(current.gearbox, os.clock())
+		end
+		return Enum.ContextActionResult.Sink
+	end, true, Enum.KeyCode.E, Enum.KeyCode.ButtonR1)
+	ContextActionService:BindAction(SHIFT_DOWN_ACTION, function(_, inputState)
+		local current = active
+		if inputState == Enum.UserInputState.Begin and current then
+			Transmission.ShiftDown(current.gearbox, current.stats.maxSpeed, current.speed, os.clock())
+		end
+		return Enum.ContextActionResult.Sink
+	end, true, Enum.KeyCode.Q, Enum.KeyCode.ButtonL1)
+	ContextActionService:SetTitle(SHIFT_UP_ACTION, "UP")
+	ContextActionService:SetTitle(SHIFT_DOWN_ACTION, "DN")
+	ContextActionService:SetPosition(SHIFT_UP_ACTION, UDim2.new(1, -95, 1, -220))
+	ContextActionService:SetPosition(SHIFT_DOWN_ACTION, UDim2.new(1, -95, 1, -150))
+end
+
+local function onToggleMode(_, inputState: Enum.UserInputState)
+	local current = active
+	if inputState ~= Enum.UserInputState.Begin or not current then
+		return Enum.ContextActionResult.Pass
+	end
+	preferredMode = if preferredMode == "Auto" then "Manual" else "Auto"
+	current.gearbox.mode = preferredMode
+	current.car:SetAttribute("Transmission", preferredMode)
+	ContextActionService:SetTitle(TOGGLE_MODE_ACTION, if preferredMode == "Auto" then "AUTO" else "MAN")
+	bindShiftKeys(preferredMode == "Manual")
+	return Enum.ContextActionResult.Sink
+end
 
 local function stopDriving()
 	local current = active
@@ -77,6 +125,8 @@ local function stopDriving()
 	for _, connection in current.connections do
 		connection:Disconnect()
 	end
+	bindShiftKeys(false)
+	ContextActionService:UnbindAction(TOGGLE_MODE_ACTION)
 	current.humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
 end
 
@@ -151,6 +201,7 @@ local function startDriving(humanoid: Humanoid, seat: VehicleSeat)
 		turn = turn,
 		humanoid = humanoid,
 		stats = makeStats(car:GetAttribute("VehicleId")),
+		gearbox = Transmission.new(preferredMode),
 		speed = 0,
 		lastCrash = 0,
 		connections = {},
@@ -171,6 +222,12 @@ local function startDriving(humanoid: Humanoid, seat: VehicleSeat)
 		end)
 	)
 	active = current
+
+	car:SetAttribute("Transmission", preferredMode)
+	ContextActionService:BindAction(TOGGLE_MODE_ACTION, onToggleMode, true, Enum.KeyCode.M, Enum.KeyCode.ButtonX)
+	ContextActionService:SetTitle(TOGGLE_MODE_ACTION, if preferredMode == "Auto" then "AUTO" else "MAN")
+	ContextActionService:SetPosition(TOGGLE_MODE_ACTION, UDim2.new(1, -170, 1, -220))
+	bindShiftKeys(preferredMode == "Manual")
 end
 
 local function step(dt: number)
@@ -198,11 +255,16 @@ local function step(dt: number)
 
 	local stats = current.stats
 	local throttle = current.seat.ThrottleFloat
+	local now = os.clock()
+	local pull, gearTop = Transmission.Update(current.gearbox, stats.maxSpeed, speed, math.max(throttle, 0), now)
 	if throttle > 0.05 then
 		if speed < 0 then
 			speed = math.min(speed + stats.brake * dt, 0)
+		elseif speed < gearTop then
+			speed = math.min(speed + stats.accel * pull * (1 - 0.35 * speed / stats.maxSpeed) * throttle * dt, gearTop)
 		else
-			speed += stats.accel * (1 - 0.65 * speed / stats.maxSpeed) * throttle * dt
+			-- On the rev limiter in this gear: hold speed (shift up to go faster).
+			speed = math.max(speed - stats.coast * 0.5 * dt, gearTop * 0.99)
 		end
 	elseif throttle < -0.05 then
 		if speed > 0 then
@@ -217,6 +279,13 @@ local function step(dt: number)
 	end
 	speed = math.clamp(speed, -stats.maxReverse, stats.maxSpeed)
 	current.speed = speed
+
+	-- For the dashboard gauges, the first-person arms and the HUD (local only).
+	local gearbox = current.gearbox
+	current.car:SetAttribute("Gear", Transmission.GearLabel(gearbox, speed))
+	current.car:SetAttribute("RPM", math.floor(gearbox.rpm))
+	current.car:SetAttribute("RpmFraction", Transmission.RpmFraction(gearbox))
+	current.car:SetAttribute("ShiftedAt", gearbox.shiftedAt)
 
 	current.drive.MaxForce = body.AssemblyMass * stats.gripAccel
 	current.drive.PlaneVelocity = Vector2.new(speed, 0)

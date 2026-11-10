@@ -65,11 +65,15 @@ local function update()
 			engines[car] = nil
 			continue
 		end
-		local body = car.PrimaryPart
-		local speed = if body and car == localCar()
-			then body.AssemblyLinearVelocity.Magnitude
-			else (car:GetAttribute(Contract.Attributes.Speed) or 0) :: number
-		local ratio = math.clamp(speed / engine.maxSpeed, 0, 1)
+		-- Local car: follow the gearbox RPM, so shifts are audible. Others: their speed.
+		local rpmFraction = car == localCar() and car:GetAttribute("RpmFraction")
+		local ratio: number
+		if typeof(rpmFraction) == "number" then
+			ratio = rpmFraction
+		else
+			local speed = (car:GetAttribute(Contract.Attributes.Speed) or 0) :: number
+			ratio = math.clamp(speed / engine.maxSpeed, 0, 1)
+		end
 		engine.sound.PlaybackSpeed = S.EnginePitchIdle + (S.EnginePitchTop - S.EnginePitchIdle) * ratio
 	end
 
