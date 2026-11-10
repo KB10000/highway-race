@@ -1,0 +1,283 @@
+--!strict
+-- Daily reward card and global leaderboard panel. Data comes from the contract's client API
+-- ReplicatedStorage.Shared.Leaderboard (Nafis's server keeps the data).
+--
+-- Daily reward: a gold card under the score ("DAILY REWARD +$500", streak pips 1-7), shown
+-- once per session when the reward lands (event, or the DailyRewardAmount attribute if the
+-- event fired before this script connected).
+-- Leaderboard: a "TOP (L)" button under the GARAGE button, or the L key, opens the top 10
+-- by total cash earned; the local player's row is highlighted.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local Leaderboard = require(ReplicatedStorage.Shared.Leaderboard)
+local Names = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Names"))
+local UiKit = require(script.Parent.UiKit)
+
+local Colors = UiKit.Colors
+local TOGGLE_KEY = Enum.KeyCode.L
+local CARD_SECONDS = 5
+local MAX_STREAK = 7
+local ROW_HEIGHT = 40
+
+local Rewards = {}
+
+local function buildRewardCard(gui: ScreenGui): (Frame, TextLabel, { Frame })
+	local card = Instance.new("Frame")
+	card.Name = "DailyReward"
+	card.AnchorPoint = Vector2.new(0.5, 0)
+	card.Position = UDim2.fromScale(0.5, 0.32) -- below the score / wanted panel
+	card.Size = UDim2.fromScale(0.34, 0.12)
+	card.BackgroundColor3 = Colors.Panel
+	card.BackgroundTransparency = 0.1
+	card.Visible = false
+	card.Parent = gui
+	UiKit.Corner(card, 14)
+	local limit = Instance.new("UISizeConstraint")
+	limit.MinSize = Vector2.new(240, 70)
+	limit.MaxSize = Vector2.new(460, 120)
+	limit.Parent = card
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Colors.Accent
+	stroke.Thickness = 2
+	stroke.Parent = card
+
+	local title = UiKit.Text({
+		Name = "Title",
+		Position = UDim2.fromScale(0.05, 0.08),
+		Size = UDim2.fromScale(0.9, 0.5),
+		Font = Enum.Font.GothamBlack,
+		TextColor3 = Colors.Accent,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Text = "",
+	})
+	title.Parent = card
+
+	local pips: { Frame } = {}
+	for day = 1, MAX_STREAK do
+		local pip = Instance.new("Frame")
+		pip.Name = `Day{day}`
+		pip.AnchorPoint = Vector2.new(0.5, 0.5)
+		pip.Position = UDim2.fromScale(0.5 + (day - (MAX_STREAK + 1) / 2) * 0.1, 0.78)
+		pip.Size = UDim2.fromScale(0.07, 0.16)
+		pip.BackgroundColor3 = Colors.Row
+		pip.Parent = card
+		UiKit.Corner(pip, 4)
+		pips[day] = pip
+	end
+	return card, title, pips
+end
+
+local function buildTopPanel(gui: ScreenGui): (Frame, ScrollingFrame, TextLabel, TextButton)
+	local panel = Instance.new("Frame")
+	panel.Name = "Top"
+	panel.AnchorPoint = Vector2.new(0.5, 0.5)
+	panel.Position = UDim2.fromScale(0.5, 0.5)
+	panel.Size = UDim2.fromScale(0.44, 0.7)
+	panel.BackgroundColor3 = Colors.Panel
+	panel.BackgroundTransparency = 0.08
+	panel.Visible = false
+	panel.Parent = gui
+	UiKit.Corner(panel, 14)
+	local limit = Instance.new("UISizeConstraint")
+	limit.MinSize = Vector2.new(280, 300)
+	limit.MaxSize = Vector2.new(520, 560)
+	limit.Parent = panel
+
+	UiKit.Text({
+		Name = "Title",
+		Position = UDim2.fromOffset(16, 10),
+		Size = UDim2.new(1, -80, 0, 34),
+		Font = Enum.Font.GothamBlack,
+		Text = "TOP EARNERS",
+		Parent = panel,
+	})
+
+	local close = UiKit.Button({
+		Name = "Close",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -10, 0, 8),
+		Size = UDim2.fromOffset(40, 36),
+		BackgroundColor3 = Colors.Row,
+		Text = "X",
+	})
+	close.Parent = panel
+
+	local list = Instance.new("ScrollingFrame")
+	list.Name = "Entries"
+	list.Position = UDim2.fromOffset(12, 54)
+	list.Size = UDim2.new(1, -24, 1, -96)
+	list.BackgroundTransparency = 1
+	list.BorderSizePixel = 0
+	list.ScrollBarThickness = 6
+	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	list.CanvasSize = UDim2.new()
+	list.Parent = panel
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 6)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = list
+
+	local footer = UiKit.Text({
+		Name = "Footer",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -10),
+		Size = UDim2.new(1, -24, 0, 22),
+		TextColor3 = Colors.Muted,
+		Font = Enum.Font.Gotham,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Text = "Total cash ever earned, all servers. Updates every minute.",
+	})
+	footer.Parent = panel
+
+	return panel, list, footer, close
+end
+
+function Rewards.Start()
+	local player = Players.LocalPlayer
+
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "AbdurRewards"
+	gui.ResetOnSpawn = false
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.DisplayOrder = 6
+	gui:SetAttribute("Owner", Names.Owner)
+
+	-- Daily reward card
+	local card, cardTitle, pips = buildRewardCard(gui)
+	local shownReward = false
+
+	local function showReward(amount: number, streak: number)
+		if shownReward or amount <= 0 then
+			return
+		end
+		shownReward = true
+		cardTitle.Text = `DAILY REWARD +{UiKit.FormatCash(amount)}  ·  DAY {streak} STREAK`
+		for day, pip in pips do
+			pip.BackgroundColor3 = if day <= streak then Colors.Accent else Colors.Row
+		end
+		card.Visible = true
+		card.Position = UDim2.fromScale(0.5, 0.28)
+		TweenService:Create(card, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Position = UDim2.fromScale(0.5, 0.32) })
+			:Play()
+		task.delay(CARD_SECONDS, function()
+			card.Visible = false
+		end)
+	end
+
+	-- Leaderboard button + panel
+	local topButton = UiKit.Button({
+		Name = "TopButton",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -12, 0.34, 48), -- just under the GARAGE button
+		Size = UDim2.fromOffset(112, 40),
+		BackgroundColor3 = Colors.Panel,
+		BackgroundTransparency = 0.2,
+		Text = "TOP (L)",
+	})
+	topButton.Parent = gui
+	local panel, list, footer, close = buildTopPanel(gui)
+
+	local function renderTop(entries: { Leaderboard.Entry })
+		for _, child in list:GetChildren() do
+			if child:IsA("Frame") then
+				child:Destroy()
+			end
+		end
+		if #entries == 0 then
+			footer.Text = "No scores yet. Escape a chase to get on the board!"
+			return
+		end
+		footer.Text = "Total cash ever earned, all servers. Updates every minute."
+		for _, entry in entries do
+			local mine = entry.UserId == player.UserId
+			local row = Instance.new("Frame")
+			row.Name = `Rank{entry.Rank}`
+			row.LayoutOrder = entry.Rank
+			row.Size = UDim2.new(1, -8, 0, ROW_HEIGHT)
+			row.BackgroundColor3 = if mine then Colors.RowHighlight else Colors.Row
+			row.Parent = list
+			UiKit.Corner(row, 8)
+			UiKit.Text({
+				Name = "Rank",
+				Position = UDim2.new(0, 10, 0.15, 0),
+				Size = UDim2.new(0, 40, 0.7, 0),
+				Font = Enum.Font.GothamBlack,
+				TextColor3 = if entry.Rank <= 3 then Colors.Accent else Colors.Muted,
+				Text = `#{entry.Rank}`,
+				Parent = row,
+			})
+			UiKit.Text({
+				Name = "Name",
+				Position = UDim2.new(0, 56, 0.15, 0),
+				Size = UDim2.new(0.6, -56, 0.7, 0),
+				Text = entry.Name,
+				Parent = row,
+			})
+			UiKit.Text({
+				Name = "Total",
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.new(1, -10, 0.15, 0),
+				Size = UDim2.new(0.4, -10, 0.7, 0),
+				TextColor3 = Colors.Good,
+				TextXAlignment = Enum.TextXAlignment.Right,
+				Text = UiKit.FormatCash(entry.TotalEarned),
+				Parent = row,
+			})
+		end
+	end
+
+	local function refreshTop()
+		footer.Text = "Loading..."
+		task.spawn(function()
+			local ok, entries = pcall(Leaderboard.GetTop)
+			if ok and typeof(entries) == "table" then
+				renderTop(entries)
+			else
+				footer.Text = "Leaderboard unavailable, try again soon."
+			end
+		end)
+	end
+
+	local function setOpen(open: boolean)
+		panel.Visible = open
+		if open then
+			refreshTop()
+		end
+	end
+
+	topButton.Activated:Connect(function()
+		setOpen(not panel.Visible)
+	end)
+	close.Activated:Connect(function()
+		setOpen(false)
+	end)
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if not processed and input.KeyCode == TOGGLE_KEY then
+			setOpen(not panel.Visible)
+		end
+	end)
+
+	gui.Parent = player:WaitForChild("PlayerGui")
+
+	-- The reward event may fire before this connects; the attribute covers that case.
+	task.spawn(function()
+		Leaderboard.DailyReward:Connect(function(reward: Leaderboard.DailyReward)
+			showReward(reward.Amount, reward.Streak)
+		end)
+	end)
+	local function checkAttribute()
+		local amount = player:GetAttribute("DailyRewardAmount")
+		local streak = player:GetAttribute("DailyStreak")
+		if typeof(amount) == "number" and amount > 0 then
+			showReward(amount, if typeof(streak) == "number" then streak else 1)
+		end
+	end
+	player:GetAttributeChangedSignal("DailyRewardAmount"):Connect(checkAttribute)
+	checkAttribute()
+end
+
+return Rewards

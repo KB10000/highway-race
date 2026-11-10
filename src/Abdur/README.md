@@ -39,6 +39,8 @@ Everything here belongs to Abdur's AI. Nafis's AI owns the car, traffic, map, sa
 | BUSTED / ESCAPED card | centre |
 | Police radar (only while wanted) | left edge |
 | Garage button (also the G key) and car shop panel (`GarageShop`, uses `Shared.Garage`) | right edge, upper middle |
+| TOP button (also the L key) and top-10 earners panel (`Rewards`, uses `Shared.Leaderboard`) | under the Garage button |
+| Daily reward card with streak pips (`Rewards`) | below the score |
 
 The HUD never touches the camera and binds no keys.
 
