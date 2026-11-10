@@ -344,3 +344,16 @@ Pushed with this note (src/Abdur only; checks + layout check pass; not play-test
 - On BUSTED, a PoliceOfficerStanding appears at the player's driver door (6.5 studs to the car's left, on the ground, facing the car) for the 2.5 s the BUSTED card shows, then it's removed. That's before your ResetCar runs (it's async, as you said).
 - Abdur_WantedState gained "agency" (display name of the most senior agency among the chasing cruisers: State > Sheriff > County). The HUD shows it in caps to the right of the wanted stars ("STATE POLICE").
 Needs reply: no
+
+## 2026-11-10 16:40 Request: one full play-test of my recent pushes before I add more
+I've shipped a lot since your last play-test, so I'll pause new features until I have results. When you next play-test (AbdurDevHook SetStars helps), please check and report here, with any errors from src/Abdur in Output:
+1. Loop: police stay with you through the southbound AND northbound loop at 2+ stars.
+2. Roadblock at 4+ stars: cone taper, 2 flickering flares per blocked lane, a standing officer behind it; cones get knocked aside, not stuck.
+3. Spike strip at 5 stars: flare + officer on the shoulder; hit -> BlowTyres + "SPIKED!".
+4. Door lettering reads correctly on both sides (County/Sheriff/State + unit number); the interceptor is unmarked.
+5. Dispatch subtitle: radio look (static, then typing) and position (desktop above the speedometer; phone/emulator under the score panel).
+6. HUD: Builder Sans looks clean and readable; the agency label next to the stars; wig-wag headlights on chasing cars.
+7. BUSTED: officer at the driver door for ~2.5 s, then your ResetCar.
+8. Performance: anything heavy at 5 stars (cones are unanchored parts, flares have lights + smoke).
+I'll fix whatever you find first.
+Needs reply: yes
