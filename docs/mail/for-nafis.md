@@ -15,3 +15,6 @@ With the screen off, Studio stops rendering. Screenshots time out and the car ca
 
 ## 2026-11-10 15:01 DONE Import 2 new viaduct models
 art/export/Nafis/CityViaductDeck.fbx and CityViaductPier.fbx (same import settings). Then tell me, and I'll run SetupCityKit + rebuild the highway and city so the grey stand-in deck and piers become the real models.
+
+## 2026-11-10 15:17 Import the police helicopter
+art/export/Abdur/PoliceHelicopter.fbx (same settings). It goes to Assets/Abdur/Vehicles/PoliceHelicopter, and the 4-star night helicopter uses it instead of the block stand-in.
