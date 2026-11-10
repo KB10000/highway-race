@@ -1,0 +1,57 @@
+{
+  "name": "Highway Race (Abdur dev)",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": {
+        "$path": "../Shared"
+      },
+      "Nafis": {
+        "$path": "../Nafis/Shared"
+      },
+      "Abdur": {
+        "$path": "Shared"
+      }
+    },
+    "ServerScriptService": {
+      "Nafis": {
+        "$path": "../Nafis/Server"
+      },
+      "Abdur": {
+        "$path": "Server"
+      },
+      "AbdurDev": {
+        "$path": "Dev/Server"
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Nafis": {
+          "$path": "../Nafis/Client"
+        },
+        "Abdur": {
+          "$path": "Client"
+        }
+      }
+    },
+    "Workspace": {
+      "Road": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [76, 1, 4000],
+          "Position": [0, -0.5, -1990],
+          "Color": [0.2, 0.2, 0.22]
+        }
+      },
+      "SpawnLocation": {
+        "$className": "SpawnLocation",
+        "$properties": {
+          "Anchored": true,
+          "Size": [12, 1, 12],
+          "Position": [0, 0.5, 0]
+        }
+      }
+    }
+  }
+}
