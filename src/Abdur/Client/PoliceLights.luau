@@ -40,7 +40,24 @@ local function addSiren(car: Instance)
 	siren:Play()
 end
 
+-- Burning road flares: their light flickers like a real flame (client-side only).
+local function flickerFlares()
+	local random = Random.new()
+	while true do
+		task.wait(0.07)
+		for _, flare in CollectionService:GetTagged(Names.Tags.Flare) do
+			local flame = flare:FindFirstChild("Flame") or (flare:IsA("Model") and flare.PrimaryPart)
+			local light = flame and flame:FindFirstChild("FlareLight")
+			if light and light:IsA("PointLight") then
+				light.Brightness = 1.4 + random:NextNumber() * 1.6
+				light.Range = 15 + random:NextNumber() * 5
+			end
+		end
+	end
+end
+
 function PoliceLights.Start()
+	task.spawn(flickerFlares)
 	-- Sirens: police models are built on the server and replicate in, so give each one
 	-- its sound as it arrives (and any already there).
 	CollectionService:GetInstanceAddedSignal(Names.Tags.PoliceCar):Connect(function(car)

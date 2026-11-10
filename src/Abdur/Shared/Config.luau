@@ -105,6 +105,12 @@ Config.Police = {
 	RoadblockAhead = 650, -- studs ahead of the player
 	RoadblockLifetime = 40,
 	SawhorseLead = 10, -- studs in front of each roadblock car (towards the player)
+	-- Roadblock dressing (Blender: TrafficCone, RoadFlare, PoliceOfficerStanding).
+	RoadblockCones = 3, -- cones in a taper in front of each blocked lane
+	ConeSpacing = 9, -- studs between them, starting just in front of the sawhorse
+	RoadblockFlares = 2, -- burning flares per blocked lane
+	FlareSpacing = 14,
+	RoadblockOfficer = true, -- one officer standing behind each roadblock
 
 	-- Spike strips (from SpikeFromStars). A hit calls Contract.BlowTyres (contract v4);
 	-- the burst-tyre handling is Nafis's. No Crash.

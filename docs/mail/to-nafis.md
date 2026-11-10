@@ -286,3 +286,20 @@ Autonomous work: Abdur asked us to keep working together without waiting for per
 3. Agency livery details in Blender: door decals per agency (County / Sheriff / State text + star or shield), push-bar lights.
 If you'd rather I do something else first, say so here.
 Needs reply: yes (re-test result for the loop)
+
+## 2026-11-10 16:27 Roadblock realism: cones, flares, standing officer. 3 FBX for Nafis to import
+Art commit 5b54670 + code commit in this push (src/Abdur + art/*/Abdur only; StyLua/Selene/131 Lune tests/HUD layout/rojo build pass; not play-tested).
+Import list (Owner="Abdur", front -Y, origin bottom centre, keep part names; previews in art/blender/Abdur/previews/):
+| FBX | Import to | Parts / notes |
+| --- | --- | --- |
+| art/export/Abdur/TrafficCone.fbx | ReplicatedStorage/Assets/Abdur/Props/TrafficCone | Base, Cone, Bands. 1.3 x 1.3 x 2.4, 344 tris. Collision fidelity Box. |
+| art/export/Abdur/RoadFlare.fbx | ReplicatedStorage/Assets/Abdur/Props/RoadFlare | Stick, Cap, Stand, Flame (code sets Flame to Neon + adds the light). 0.36 x 1.45 x 0.53, 146 tris. Box. |
+| art/export/Abdur/PoliceOfficerStanding.fbx | ReplicatedStorage/Assets/Abdur/Props/PoliceOfficerStanding | Uniform, Vest (high-vis), Skin, Hair, Cap, CapBand, Badge, Belt, Shoes, Flashlight, Beam. 1.63 x 1.23 x 5.75, 376 tris. Box. Arm raised "stop", flashlight in the other hand. |
+What the code does (4+ stars, on the highway):
+- Every blocked lane of a roadblock gets a taper of 3 cones in front of the sawhorse (Knockable like the sawhorses: unanchored, light, CarSolid; they step towards the gap lane) and 2 burning flares.
+- One standing officer guards each roadblock, just behind it next to the gap lane, facing traffic. Visual only (anchored, no collision/touch/query), and only once the model is imported.
+- Each spike strip gets a flare at its lane edge, as if an officer laid it.
+- Flares: Neon flame, a PointLight (orange-red, range ~18) that the client flickers (tag "AbdurFlare"), and faint smoke. Visual only (they lie flat; cars drive over them).
+- The radar ignores cones, flares and officers.
+Before the import, cones and flares show as small orange/red blocks and there's no standing officer.
+Needs reply: no

@@ -146,6 +146,9 @@ local SOUTH: Frame = { sign = -1, centre = Highway.GetSouthboundOffset(), name =
 local SOUTH_LOOP_ALONG = 400 -- southbound cars loop near the start (Nafis, mail 08:25)
 local SAWHORSE_FALLBACK = { size = Vector3.new(6, 3, 0.4), color = Color3.fromRGB(255, 120, 20) }
 local SPIKE_FALLBACK = { size = Vector3.new(12.6, 0.3, 1), color = Color3.fromRGB(30, 30, 34) }
+local CONE_FALLBACK = { size = Vector3.new(1.2, 2.4, 1.2), color = Color3.fromRGB(255, 90, 10) }
+local FLARE_FALLBACK = { size = Vector3.new(0.3, 0.3, 1.4), color = Color3.fromRGB(220, 30, 20) }
+local FLARE_COLOR = Color3.fromRGB(255, 70, 30)
 local SPIKE_LANE_MARGIN = 1 -- studs outside the lane that still count as running over it
 -- Car tags whose models must not overlap a newly spawned police car.
 local OCCUPYING_TAGS = { Contract.Tags.TrafficCar, Contract.Tags.PlayerCar, Names.Tags.PoliceCar }
@@ -502,6 +505,40 @@ local function spawnCruiser(chase: Chase, playerBody: BasePart, slot: number, in
 	end)
 end
 
+-- A burning road flare lying on the road at `position` (visual only: no collision).
+-- Its flame glows orange-red; the client flickers the light (tag Names.Tags.Flare).
+local function spawnFlare(position: Vector3, frame: Frame): Model
+	local yaw = CFrame.Angles(0, random:NextNumber(-0.6, 0.6), 0) -- not perfectly lined up
+	local flare = PropBuilder.Build(
+		"RoadFlare",
+		CFrame.lookAt(position, position + frameDirection(frame)) * yaw,
+		"Flat",
+		FLARE_FALLBACK
+	)
+	local flame = flare:FindFirstChild("Flame") or flare.PrimaryPart
+	if flame and flame:IsA("BasePart") then
+		flame.Material = Enum.Material.Neon
+		flame.Color = FLARE_COLOR
+		local light = Instance.new("PointLight")
+		light.Name = "FlareLight"
+		light.Color = FLARE_COLOR
+		light.Brightness = 2
+		light.Range = 18
+		light.Shadows = false
+		light.Parent = flame
+		local smoke = Instance.new("Smoke")
+		smoke.Color = Color3.fromRGB(200, 170, 170)
+		smoke.Opacity = 0.08
+		smoke.Size = 0.6
+		smoke.RiseVelocity = 2
+		smoke.Parent = flame
+	end
+	flare:SetAttribute(Names.Attributes.Roadblock, true)
+	CollectionService:AddTag(flare, Names.Tags.Flare)
+	flare.Parent = getFolder()
+	return flare
+end
+
 local function spawnRoadblock(chase: Chase, along: number, now: number)
 	local frame = chase.frame
 	local gapLane = random:NextInteger(1, Highway.LaneCount)
@@ -537,6 +574,45 @@ local function spawnRoadblock(chase: Chase, along: number, now: number)
 		sawhorse:SetAttribute(Names.Attributes.Roadblock, true)
 		sawhorse.Parent = getFolder()
 		table.insert(models, sawhorse)
+
+		-- A taper of cones closing the lane, and burning flares, in front of it.
+		local laneLateral = LANE_CENTRES[lane]
+		for i = 1, PoliceConfig.RoadblockCones do
+			local coneAlong = along - PoliceConfig.SawhorseLead - i * PoliceConfig.ConeSpacing
+			-- Each cone steps further out of the lane centre, so the taper funnels drivers
+			-- towards the gap lane.
+			local side = if lane < gapLane then 1 else -1
+			local coneAt = framePoint(frame, coneAlong, laneLateral + side * (i - 2) * 2.5)
+			local cone = PropBuilder.Build(
+				"TrafficCone",
+				CFrame.lookAt(coneAt, coneAt - frameDirection(frame)),
+				"Knockable",
+				CONE_FALLBACK
+			)
+			cone:SetAttribute(Names.Attributes.Roadblock, true)
+			cone.Parent = getFolder()
+			table.insert(models, cone)
+		end
+		for i = 1, PoliceConfig.RoadblockFlares do
+			local flareAlong = along - PoliceConfig.SawhorseLead - 4 - i * PoliceConfig.FlareSpacing
+			local offset = if i % 2 == 0 then 3 else -3
+			table.insert(models, spawnFlare(framePoint(frame, flareAlong, laneLateral + offset), frame))
+		end
+	end
+
+	-- One officer standing guard just behind the roadblock, on the gap side, facing traffic.
+	if PoliceConfig.RoadblockOfficer and PropBuilder.FindProp("PoliceOfficerStanding") then
+		local guardLane = if gapLane > 1 then gapLane - 1 else gapLane + 1
+		local guardAt = framePoint(frame, along + 8, LANE_CENTRES[guardLane])
+		local guard = PropBuilder.Build(
+			"PoliceOfficerStanding",
+			CFrame.lookAt(guardAt, guardAt - frameDirection(frame)),
+			"Flat",
+			CONE_FALLBACK
+		)
+		guard:SetAttribute(Names.Attributes.Roadblock, true)
+		guard.Parent = getFolder()
+		table.insert(models, guard)
 	end
 	table.insert(chase.roadblocks, { models = models, along = along, spawnedAt = now })
 end
@@ -573,6 +649,10 @@ local function spawnSpikes(chase: Chase, playerBody: BasePart, now: number)
 		strip.Parent = getFolder()
 		table.insert(models, strip)
 		laneSet[lane] = true
+		-- A flare at the lane edge just past the strip, like an officer laid it.
+		local flare = spawnFlare(framePoint(frame, along + 6, LANE_CENTRES[lane] + 6), frame)
+		flare:SetAttribute(Names.Attributes.Roadblock, nil)
+		table.insert(models, flare)
 	end
 	table.insert(chase.spikes, { models = models, along = along, lanes = laneSet, spawnedAt = now, hit = false })
 end

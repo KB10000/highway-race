@@ -37,12 +37,16 @@ type MarkKind = "Cruiser" | "Interceptor" | "Roadblock" | "Sawhorse" | "Spikes"
 
 local PoliceRadar = {}
 
+local DRESSING = { TrafficCone = true, RoadFlare = true, PoliceOfficerStanding = true }
+
 local function classify(model: Instance): MarkKind?
 	if not model:IsA("Model") then
 		return nil
 	end
 	if model:GetAttribute(Names.Attributes.SpikeStrip) then
 		return "Spikes"
+	elseif DRESSING[model.Name] then
+		return nil -- cones, flares and the standing officer aren't worth a radar mark
 	elseif model:GetAttribute(Names.Attributes.Roadblock) then
 		return if model.Name == "Sawhorse" then "Sawhorse" else "Roadblock"
 	elseif model:GetAttribute(Names.Attributes.Interceptor) then

@@ -8,6 +8,7 @@ Names.Owner = "Abdur"
 
 Names.Tags = {
 	PoliceCar = "PoliceCar", -- police vehicles spawned by Abdur's police system
+	Flare = "AbdurFlare", -- burning road flares (the client flickers their light)
 }
 
 -- Tags owned by Nafis that Abdur's code only reads (not in Shared.Contract).
