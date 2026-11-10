@@ -198,6 +198,92 @@ local function buildPlaceholder(model: Model, chassis: BasePart, size: Vector3)
 	end
 end
 
+-- Interiors and officer drivers (Blender: art/blender/Abdur/PoliceInterior.py and
+-- PoliceOfficer.py). One shared interior is fitted into each skin's cabin, using the
+-- car's own Glass part as the cabin box, so it works for the cruiser, SUV and
+-- interceptor alike. The officer is scaled so the cap clears the roof (like Nafis's
+-- fitDriver). All of it is visual only: massless, welded, no collision/touch/query.
+local INTERIOR_SIZE = Vector3.new(5.6, 2.3, 4.6) -- width, height, depth of the Blender model
+local OFFICER_HEIGHT = 3.07 -- seated, cap included
+local DRIVER_OFFSET = Vector3.new(-1.35, 0.1, -0.15) -- driver seat from the interior's box centre
+local CABIN_DROP = 1.3 -- the floor sits this far below the bottom of the windows
+local ROOF_CLEARANCE = 0.15
+local GLOWING_PARTS = { Screen = true, Buttons = true }
+
+-- Axis-aligned bounds of `part` in the space of `space`: (min corner, max corner).
+local function boundsIn(space: CFrame, part: BasePart): (Vector3, Vector3)
+	local relative = space:ToObjectSpace(part.CFrame)
+	local half = part.Size / 2
+	local x, y, z = relative.XVector, relative.YVector, relative.ZVector
+	local extent = Vector3.new(
+		math.abs(x.X) * half.X + math.abs(y.X) * half.Y + math.abs(z.X) * half.Z,
+		math.abs(x.Y) * half.X + math.abs(y.Y) * half.Y + math.abs(z.Y) * half.Z,
+		math.abs(x.Z) * half.X + math.abs(y.Z) * half.Y + math.abs(z.Z) * half.Z
+	)
+	return relative.Position - extent, relative.Position + extent
+end
+
+-- Clones `template`, scales it, puts its bottom centre at `target` and welds every part
+-- on as a visual-only part of `model`.
+local function attachVisual(model: Model, chassis: BasePart, template: Model, scale: number, target: CFrame)
+	local clone = template:Clone()
+	if math.abs(scale - 1) > 0.001 then
+		clone:ScaleTo(clone:GetScale() * scale)
+	end
+	local boxCFrame, boxSize = clone:GetBoundingBox()
+	local bottomCentre = boxCFrame * CFrame.new(0, -boxSize.Y / 2, 0)
+	clone:PivotTo(target * bottomCentre:Inverse() * clone:GetPivot())
+	for _, part in clone:GetDescendants() do
+		if not part:IsA("BasePart") then
+			continue
+		end
+		part.CanCollide = false
+		part.CanTouch = false
+		part.CanQuery = false
+		if GLOWING_PARTS[part.Name] then
+			part.Material = Enum.Material.Neon
+		end
+		weld(part, chassis)
+		part.Parent = model
+	end
+	clone:Destroy()
+end
+
+-- Fits the interior (and, for driven cars, an officer) into the cabin of a skinned car.
+-- `road` is the car's road point (facing its front). Does nothing until the models are
+-- imported (Assets/Abdur/Vehicles/PoliceInterior and PoliceOfficer).
+local function fitInterior(model: Model, chassis: BasePart, road: CFrame, withOfficer: boolean)
+	local interior = PoliceCarBuilder.FindSkin("PoliceInterior")
+	local glass = model:FindFirstChild("Glass")
+	if not interior or not glass or not glass:IsA("BasePart") then
+		return
+	end
+	local low, high = boundsIn(road, glass)
+	local floorY = math.max(low.Y - CABIN_DROP, 0.5)
+	local headroom = high.Y - ROOF_CLEARANCE - floorY
+	local scale = math.min(1, (high.X - low.X - 0.3) / INTERIOR_SIZE.X, headroom / INTERIOR_SIZE.Y)
+	if scale <= 0.3 then
+		return -- no room (odd skin); skip rather than poke through
+	end
+	local centreX = (low.X + high.X) / 2
+	local centreZ = low.Z + INTERIOR_SIZE.Z * scale / 2 -- dash at the windscreen (front = -Z)
+	attachVisual(model, chassis, interior, scale, road * CFrame.new(centreX, floorY, centreZ))
+	glass.Transparency = 0.45 -- let the interior show
+
+	local officer = PoliceCarBuilder.FindSkin("PoliceOfficer")
+	if withOfficer and officer then
+		local officerScale = math.min(scale, headroom / OFFICER_HEIGHT)
+		local seat = DRIVER_OFFSET * scale
+		attachVisual(
+			model,
+			chassis,
+			officer,
+			officerScale,
+			road * CFrame.new(centreX + seat.X, floorY + seat.Y, centreZ + seat.Z)
+		)
+	end
+end
+
 local function addDrive(chassis: BasePart, center: Attachment): LinearVelocity
 	local drive = Instance.new("LinearVelocity")
 	drive.Name = "Drive"
@@ -254,6 +340,11 @@ function PoliceCarBuilder.Build(cframe: CFrame, options: Options): PoliceCar
 		chassis.CanTouch = false
 		chassis.CollisionGroup = CollisionGroups.Chassis
 		model:SetAttribute("Width", attachSkin(model, chassis, cframe, template, options))
+		-- Cabin interior for every skinned car; an officer at the wheel of chasing cars
+		-- (parked roadblock cars stand empty).
+		if PoliceConfig.Interiors then
+			fitInterior(model, chassis, cframe, options.driven)
+		end
 	else
 		chassis.CollisionGroup = CollisionGroups.Solid
 		model:SetAttribute("Width", size.X)

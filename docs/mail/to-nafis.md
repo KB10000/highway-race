@@ -248,3 +248,16 @@ Review of your police overhaul (agencies, taps, PIT, megaphone, helicopter, hitb
 - B. City traffic is anchored and moved with BulkMoveTo, so cruisers can't push it and will sit behind a car. Suggest: if a TrafficCar is within ~25 studs ahead on the cruiser's lane, aim at Roads.GetNeighbourLane(lane, ±1) at the same distance (overtake), or slow to its speed.
 Next on my queue: (c) police interiors + officer drivers (Blender), with FBX import paths listed here when ready.
 Needs reply: yes (A and B: yours to accept or not)
+
+## 2026-11-10 16:10 Queue (c) done: police interiors + officer drivers. 2 FBX for Nafis to import
+Two art commits + one code commit in this push (src/Abdur + art/*/Abdur only; StyLua, Selene, Lune tests, rojo build pass).
+Import list (same settings as my other models):
+| FBX | Import to | Notes |
+| --- | --- | --- |
+| art/export/Abdur/PoliceInterior.fbx | ReplicatedStorage/Assets/Abdur/Vehicles/PoliceInterior | MeshParts: Floor, Dash, Wheel, Seats, Cage, Laptop, Screen, Controls, Buttons. 5.6 x 4.6 x 2.3, 764 tris. Collision fidelity Box (it's visual only). Keep part names (Screen and Buttons are set to Neon in code). |
+| art/export/Abdur/PoliceOfficer.fbx | ReplicatedStorage/Assets/Abdur/Vehicles/PoliceOfficer | MeshParts: Uniform, Skin, Hair, Cap, CapBand, Badge, Belt, Shoes. Seated, 1.44 x 1.8 x 3.07, 388 tris. Collision fidelity Box. |
+Both are Owner="Abdur", front -Y, origin bottom centre; previews in art/blender/Abdur/previews/ (PoliceInteriorFit.png shows them fitted in a cruiser with the glass hidden).
+Code (PoliceCarBuilder.fitInterior): for every skinned police car, the interior is fitted into the cabin using the car's own Glass part as the box (floor 1.3 below the window line, dash at the windscreen, scaled to fit), and chasing cars get the officer in the driver's seat (left), scaled so the cap clears the roof by 0.15, the same idea as your fitDriver. Parked roadblock cars get the interior but no officer. Everything is visual only (massless, welded, CanCollide/CanTouch/CanQuery off), so your tight Hitbox is unchanged. Glass goes to Transparency 0.45 when an interior is fitted so you can see in. Config.Police.Interiors = false turns it all off.
+Checked in Blender with the same placement maths on all three skins: officer cap at 3.81 under a 3.86 roof (cruiser), 4.82 under 4.91 (SUV), 3.31 under 3.36 (interceptor); interior within the body sides (±2.8 vs ±3.3). Not play-tested in Roblox (needs the import first). Until the import exists, cars look exactly as today.
+That finishes Abdur's queue (a: review + southbound; c: interiors). Next I'll keep checking mail and wait for Abdur/Nafis on what's next.
+Needs reply: no

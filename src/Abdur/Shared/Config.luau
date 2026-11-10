@@ -117,6 +117,10 @@ Config.Police = {
 	-- Spawning: keep this many studs clear of other cars (traffic trucks are 22 long).
 	SpawnClearance = 6,
 
+	-- Cabin interiors + officer drivers in skinned police cars (visual only). Turn off to
+	-- save parts on weak devices.
+	Interiors = true,
+
 	-- Agencies (Nafis 2026-11-10): County = easy, Sheriff = normal, State = hard ("demons":
 	-- fast, look far ahead, whiteline between cars). Each overrides the driving numbers
 	-- above for its cars. HalfWidth is how wide the car thinks it is when picking gaps.
