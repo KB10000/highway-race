@@ -73,15 +73,16 @@ function PoliceRadar.Start()
 	local frame = Instance.new("Frame")
 	frame.Name = "Radar"
 	frame.AnchorPoint = Vector2.new(0, 0.5)
-	frame.Position = UDim2.new(0, 12, 0.42, 0)
-	frame.Size = UDim2.fromScale(0.05, 0.36)
+	-- Mid-left, below the chat window (top-left) and above most of the phone thumbstick area.
+	frame.Position = UDim2.new(0, 12, 0.52, 0)
+	frame.Size = UDim2.fromScale(0.05, 0.3)
 	frame.BackgroundColor3 = COLORS.Road
 	frame.BackgroundTransparency = 0.25
 	frame.ClipsDescendants = true
 	frame.Parent = gui
 	local sizeLimit = Instance.new("UISizeConstraint")
-	sizeLimit.MinSize = Vector2.new(44, 150)
-	sizeLimit.MaxSize = Vector2.new(70, 260)
+	sizeLimit.MinSize = Vector2.new(40, 120)
+	sizeLimit.MaxSize = Vector2.new(64, 220)
 	sizeLimit.Parent = frame
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 8)
