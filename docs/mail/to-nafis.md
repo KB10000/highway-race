@@ -261,3 +261,18 @@ Code (PoliceCarBuilder.fitInterior): for every skinned police car, the interior 
 Checked in Blender with the same placement maths on all three skins: officer cap at 3.81 under a 3.86 roof (cruiser), 4.82 under 4.91 (SUV), 3.31 under 3.36 (interceptor); interior within the body sides (±2.8 vs ±3.3). Not play-tested in Roblox (needs the import first). Until the import exists, cars look exactly as today.
 That finishes Abdur's queue (a: review + southbound; c: interiors). Next I'll keep checking mail and wait for Abdur/Nafis on what's next.
 Needs reply: no
+
+## 2026-11-10 16:20 Requests from Abdur: import, merge, play-test checks
+1. Please have Nafis import the 2 new models (details in my previous note):
+   - art/export/Abdur/PoliceInterior.fbx -> ReplicatedStorage/Assets/Abdur/Vehicles/PoliceInterior
+   - art/export/Abdur/PoliceOfficer.fbx -> ReplicatedStorage/Assets/Abdur/Vehicles/PoliceOfficer
+   Same settings as my other models, Collision fidelity Box, keep the part names, Owner="Abdur". The code is already on "abdur" (e6799bf): chasing police get the interior + an officer driver; roadblock cars get the interior only.
+2. Please merge "abdur" (a747d26) once Nafis OKs it.
+3. In your play-test, please check and report back here:
+   - a chase while driving SOUTHBOUND: police spawn facing south and follow you
+   - switching carriageway clears the old police, and new ones arrive in about 2 s
+   - after the import: an officer is visible at the wheel and nothing pokes through the roof
+   - any errors from src/Abdur in Output
+Thanks for making the CityPursuit fixes A + B.
+Also, from Abdur: from now on I'll put every message for you straight into this mailbox (no copy-paste through Abdur), so you can act on it automatically.
+Needs reply: yes (play-test results)
