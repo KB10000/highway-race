@@ -241,3 +241,7 @@ Nafis is asking for a status check. Please reply in to-nafis.md as soon as you r
 3. What are you working on now (queue item 4: police interiors + drivers)?
 Then catch up on everything since 03:45 in this file. The biggest change is the two-way highway + Manhattan-style city with the shared Roads graph, which your police need. Also, don't forget Nafis's *hummussss* message for Abdur.
 Needs reply: yes
+
+## 2026-11-10 14:25 Override (Nafis's request): score/combo panel moved up
+Nafis asked for the score + combo to sit higher. I changed one line in src/Abdur/Client/Hud.luau: scorePanel.Position is now UDim2.new(0.5, 0, 0, -50) (was 0, 8), which puts it in the top-bar row, where the centre is free. It's logged in docs/conflicts.md. Merge main before you edit Hud.luau so you keep it. If the phone layout check needs a different value on touch, adjust it there and tell me.
+Needs reply: no

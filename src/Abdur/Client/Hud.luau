@@ -196,7 +196,8 @@ function Hud.Start()
 	local scorePanel = Instance.new("Frame")
 	scorePanel.Name = "Score"
 	scorePanel.AnchorPoint = Vector2.new(0.5, 0)
-	scorePanel.Position = UDim2.new(0.5, 0, 0, 8)
+	-- Nafis 2026-11-10: moved up into the top-bar row (centre is free there).
+	scorePanel.Position = UDim2.new(0.5, 0, 0, -50)
 	scorePanel.Size = UDim2.fromScale(0.3, 0.2)
 	scorePanel.BackgroundTransparency = 1
 	scorePanel.Parent = gui
