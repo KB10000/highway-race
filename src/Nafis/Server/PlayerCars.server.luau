@@ -36,7 +36,7 @@ slowRemote.Parent = remotes
 
 local DRIVER_HEADROOM = 0.15 -- studs kept between the top of the driver and the roof
 
-local fitDriver: (Model, Model, VehicleSeat) -> ()
+local fitDriver: (Model, Model, VehicleSeat, { [Instance]: number }) -> ()
 
 local cars: { [Player]: Model } = {}
 local lastAlong: { [Player]: number } = {}
@@ -101,7 +101,8 @@ end
 -- Scales the seated driver so their whole avatar (hats included) fits under the
 -- car's roof: every car size, every avatar, nothing pokes out. The avatar's own
 -- size is remembered and restored before fitting the next car.
-function fitDriver(character: Model, car: Model, seat: VehicleSeat)
+-- `saved` holds the avatar's real transparencies: the caller hides it while fitting.
+function fitDriver(character: Model, car: Model, seat: VehicleSeat, saved: { [Instance]: number })
 	local ceilingPart = car:FindFirstChild("Roof") or car:FindFirstChild("Glass")
 	if not ceilingPart or not ceilingPart:IsA("BasePart") then
 		return -- placeholder block car: no cabin to fit into
@@ -152,21 +153,13 @@ function fitDriver(character: Model, car: Model, seat: VehicleSeat)
 	local seatTop = seat.Position.Y + seat.Size.Y / 2
 	local ceiling = ceilingPart.Position.Y - ceilingPart.Size.Y / 2 - DRIVER_HEADROOM
 	local room = ceiling - seatTop
-	if math.abs(character:GetScale() - baseScale) < 1e-3 and (room <= 0 or characterTop(character) <= ceiling) then
+	if
+		math.abs(character:GetScale() - baseScale) < 1e-3 and (room <= 0 or characterTop(character, saved) <= ceiling)
+	then
 		if player then
 			player:SetAttribute(cacheKey, 1)
 		end
 		return -- already fits at full size
-	end
-
-	-- First fit for this car: hidden while it runs, so the stand-up / sit-down
-	-- steps don't flicker on screen.
-	local saved: { [Instance]: number } = {}
-	for _, item in character:GetDescendants() do
-		if item:IsA("BasePart") or item:IsA("Decal") then
-			saved[item] = item.Transparency
-			item.Transparency = 1
-		end
 	end
 
 	if math.abs(character:GetScale() - baseScale) > 1e-3 then
@@ -189,12 +182,6 @@ function fitDriver(character: Model, car: Model, seat: VehicleSeat)
 	rescale(low)
 	if player then
 		player:SetAttribute(cacheKey, low / baseScale)
-	end
-
-	for item, transparency in saved do
-		if item.Parent then
-			(item :: any).Transparency = transparency
-		end
 	end
 end
 
@@ -251,8 +238,29 @@ local function spawnCar(player: Player)
 	-- Sit can be ignored while the humanoid is still leaving the old car's seat
 	-- (ResetCar destroys it the same frame), so retry until the player is in.
 	task.spawn(function()
+		-- Hide the avatar and flag it as "Fitting" until it's seated at the right
+		-- size, so neither the avatar nor the camera visibly jumps in and out while
+		-- the size is worked out (clients ignore seat changes while Fitting is set).
+		local saved: { [Instance]: number } = {}
+		character:SetAttribute("Fitting", true)
+		for _, item in character:GetDescendants() do
+			if item:IsA("BasePart") or item:IsA("Decal") then
+				saved[item] = item.Transparency
+				item.Transparency = 1
+			end
+		end
+		local function reveal()
+			for item, transparency in saved do
+				if item.Parent then
+					(item :: any).Transparency = transparency
+				end
+			end
+			character:SetAttribute("Fitting", false)
+		end
+
 		for _ = 1, 10 do
 			if not car.Parent or humanoid.Health <= 0 or player.Character ~= character then
+				reveal()
 				return
 			end
 			if seat.Occupant == humanoid then
@@ -268,8 +276,9 @@ local function spawnCar(player: Player)
 		if seat.Occupant ~= humanoid then
 			warn(`[PlayerCars] Couldn't seat {player.Name} in their car`)
 		else
-			fitDriver(character, car, seat)
+			fitDriver(character, car, seat, saved)
 		end
+		reveal()
 		if body and car.Parent then
 			pcall(body.SetNetworkOwner, body, player)
 		end

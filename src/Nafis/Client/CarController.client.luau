@@ -323,8 +323,18 @@ local function onCharacterAdded(character: Model)
 	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
 	humanoid.Seated:Connect(function(isSeated, seatPart)
 		if isSeated and seatPart and seatPart:IsA("VehicleSeat") then
+			local current = active
+			if current and current.seat == seatPart then
+				return -- re-seated in the same car while the server fits the driver
+			end
 			startDriving(humanoid, seatPart)
-		else
+		elseif not character:GetAttribute("Fitting") then
+			stopDriving()
+		end
+	end)
+	-- If fitting ends with the driver out of the seat, stop driving then.
+	character:GetAttributeChangedSignal("Fitting"):Connect(function()
+		if not character:GetAttribute("Fitting") and not humanoid.SeatPart then
 			stopDriving()
 		end
 	end)

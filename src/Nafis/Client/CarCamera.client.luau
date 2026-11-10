@@ -240,8 +240,16 @@ local function onCharacterAdded(character: Model)
 	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
 	humanoid.Seated:Connect(function(isSeated, seatPart)
 		if isSeated and seatPart and seatPart:IsA("VehicleSeat") then
+			if state and state.seat == seatPart then
+				return -- re-seated in the same car while the server fits the driver
+			end
 			startCamera(humanoid, seatPart)
-		else
+		elseif not character:GetAttribute("Fitting") then
+			stopCamera()
+		end
+	end)
+	character:GetAttributeChangedSignal("Fitting"):Connect(function()
+		if not character:GetAttribute("Fitting") and not humanoid.SeatPart then
 			stopCamera()
 		end
 	end)

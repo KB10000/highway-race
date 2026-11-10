@@ -271,13 +271,21 @@ local function onCharacterAdded(character: Model)
 			and CollectionService:HasTag(seatPart.Parent, Contract.Tags.PlayerCar)
 			and seatPart.Parent:GetAttribute(Contract.Attributes.OwnerUserId) == player.UserId
 		then
+			if rig and rig.car == seatPart.Parent then
+				return -- re-seated in the same car while the server fits the driver
+			end
 			-- Wait for the server to finish fitting the driver's size to this car.
-			task.delay(1.5, function()
+			task.spawn(function()
+				task.wait(0.3)
+				local waited = 0
+				while character:GetAttribute("Fitting") and waited < 10 do
+					waited += task.wait(0.1)
+				end
 				if humanoid.SeatPart == seatPart then
 					setup(seatPart.Parent :: Model, seatPart, humanoid)
 				end
 			end)
-		else
+		elseif not character:GetAttribute("Fitting") then
 			teardown()
 		end
 	end
