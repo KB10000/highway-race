@@ -21,3 +21,21 @@ end)
 Contract.CarTeleported:Connect(function(player, offset)
 	print(`[Contract] CarTeleported {player.Name} offset={offset}`)
 end)
+
+-- Test hook: Studio's command bar / MCP runs in a separate context and gets its
+-- own copy of Contract, so it can't call the game's functions directly. This
+-- BindableFunction lets a test call them: Invoke("AwardCash", player, 100),
+-- Invoke("ResetCar", player).
+local devHook = Instance.new("BindableFunction")
+devHook.Name = "NafisDevHook"
+devHook.OnInvoke = function(action: string, player: Player, ...: any)
+	if action == "AwardCash" then
+		Contract.AwardCash(player, ...)
+	elseif action == "ResetCar" then
+		Contract.ResetCar(player)
+	else
+		error(`unknown action {action}`)
+	end
+	return true
+end
+devHook.Parent = game:GetService("ServerStorage")

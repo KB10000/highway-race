@@ -16,13 +16,36 @@ local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
 local player = Players.LocalPlayer
 local crashRemote = ReplicatedStorage.Nafis:WaitForChild("Remotes"):WaitForChild("Nafis_Crash") :: RemoteEvent
 
-local P = CarConfig.Player
-local MAX_SPEED = Units.MphToStudsPerSecond(P.MaxSpeedMph)
-local MAX_REVERSE = Units.MphToStudsPerSecond(P.ReverseMph)
-local ACCEL = Units.MphToStudsPerSecond(P.AccelMph)
-local BRAKE = Units.MphToStudsPerSecond(P.BrakeMph)
-local COAST = Units.MphToStudsPerSecond(P.CoastMph)
-local STEER_FULL = Units.MphToStudsPerSecond(P.SteerFullMph)
+-- A vehicle's handling, converted to studs/s once when the player gets in.
+type Stats = {
+	maxSpeed: number,
+	maxReverse: number,
+	accel: number,
+	brake: number,
+	coast: number,
+	steerFull: number,
+	steerRateLow: number,
+	steerRateHigh: number,
+	straightenRate: number,
+	gripAccel: number,
+}
+
+local function makeStats(vehicleId: any): Stats
+	local vehicle = CarConfig.GetVehicle(vehicleId)
+	return {
+		maxSpeed = Units.MphToStudsPerSecond(vehicle.MaxSpeedMph),
+		maxReverse = Units.MphToStudsPerSecond(vehicle.ReverseMph),
+		accel = Units.MphToStudsPerSecond(vehicle.AccelMph),
+		brake = Units.MphToStudsPerSecond(vehicle.BrakeMph),
+		coast = Units.MphToStudsPerSecond(vehicle.CoastMph),
+		steerFull = Units.MphToStudsPerSecond(vehicle.SteerFullMph),
+		steerRateLow = vehicle.SteerRateLow,
+		steerRateHigh = vehicle.SteerRateHigh,
+		straightenRate = vehicle.StraightenRate,
+		gripAccel = vehicle.GripAccel,
+	}
+end
+
 local BARRIER_CRASH_SPEED = Units.MphToStudsPerSecond(CarConfig.Crash.BarrierLateralMph)
 local SYNC_MARGIN = 20 -- studs/s the target speed may run ahead of the real speed
 local ALIGN_MIN_DOT = math.cos(math.rad(50)) -- only auto-straighten within 50 degrees of the road
@@ -34,6 +57,7 @@ type Active = {
 	drive: LinearVelocity,
 	turn: AngularVelocity,
 	humanoid: Humanoid,
+	stats: Stats,
 	speed: number,
 	lastCrash: number,
 	connections: { RBXScriptConnection },
@@ -122,6 +146,7 @@ local function startDriving(humanoid: Humanoid, seat: VehicleSeat)
 		drive = drive,
 		turn = turn,
 		humanoid = humanoid,
+		stats = makeStats(car:GetAttribute("VehicleId")),
 		speed = 0,
 		lastCrash = 0,
 		connections = {},
@@ -161,34 +186,35 @@ local function step(dt: number)
 		speed = math.max(speed, math.min(actual, 0) - SYNC_MARGIN)
 	end
 
+	local stats = current.stats
 	local throttle = current.seat.ThrottleFloat
 	if throttle > 0.05 then
 		if speed < 0 then
-			speed = math.min(speed + BRAKE * dt, 0)
+			speed = math.min(speed + stats.brake * dt, 0)
 		else
-			speed += ACCEL * (1 - 0.65 * speed / MAX_SPEED) * throttle * dt
+			speed += stats.accel * (1 - 0.65 * speed / stats.maxSpeed) * throttle * dt
 		end
 	elseif throttle < -0.05 then
 		if speed > 0 then
-			speed = math.max(speed - BRAKE * -throttle * dt, 0)
+			speed = math.max(speed - stats.brake * -throttle * dt, 0)
 		else
-			speed -= ACCEL * 0.6 * -throttle * dt
+			speed -= stats.accel * 0.6 * -throttle * dt
 		end
 	elseif speed > 0 then
-		speed = math.max(speed - COAST * dt, 0)
+		speed = math.max(speed - stats.coast * dt, 0)
 	else
-		speed = math.min(speed + COAST * dt, 0)
+		speed = math.min(speed + stats.coast * dt, 0)
 	end
-	speed = math.clamp(speed, -MAX_REVERSE, MAX_SPEED)
+	speed = math.clamp(speed, -stats.maxReverse, stats.maxSpeed)
 	current.speed = speed
 
-	current.drive.MaxForce = body.AssemblyMass * P.GripAccel
+	current.drive.MaxForce = body.AssemblyMass * stats.gripAccel
 	current.drive.PlaneVelocity = Vector2.new(speed, 0)
 
 	local absSpeed = math.abs(speed)
-	local steerFade = math.clamp(absSpeed / STEER_FULL, 0, 1)
-	local speedRatio = math.clamp(absSpeed / MAX_SPEED, 0, 1)
-	local steerRate = (P.SteerRateLow + (P.SteerRateHigh - P.SteerRateLow) * speedRatio) * steerFade
+	local steerFade = math.clamp(absSpeed / stats.steerFull, 0, 1)
+	local speedRatio = math.clamp(absSpeed / stats.maxSpeed, 0, 1)
+	local steerRate = (stats.steerRateLow + (stats.steerRateHigh - stats.steerRateLow) * speedRatio) * steerFade
 	local direction = if speed >= 0 then 1 else -1
 	local steer = current.seat.SteerFloat
 	local yawRate = -steer * steerRate * direction
@@ -197,7 +223,7 @@ local function step(dt: number)
 		-- so a lane change ends driving straight instead of drifting into a barrier.
 		local cross = flatForward:Cross(Highway.Direction).Y -- sin of the heading error, signed
 		if flatForward:Dot(Highway.Direction) > ALIGN_MIN_DOT then
-			yawRate = math.clamp(cross * P.StraightenRate, -steerRate, steerRate)
+			yawRate = math.clamp(cross * stats.straightenRate, -steerRate, steerRate)
 		end
 	end
 	current.turn.AngularVelocity = Vector3.new(0, yawRate, 0)

@@ -1,27 +1,53 @@
--- Tuning for the player car, traffic, near misses and crashes.
+-- Tuning for vehicles, traffic, near misses, crashes and the car camera.
 -- Speeds are in mph; scripts convert with Shared.Units.
 
-return {
-	Player = {
-		Size = Vector3.new(7, 2.2, 15), -- collision box (studs)
+export type Vehicle = {
+	DisplayName: string,
+	Price: number,
+	Size: Vector3, -- collision box (studs)
+	MaxSpeedMph: number,
+	ReverseMph: number,
+	AccelMph: number, -- mph gained per second at low speed (tapers near top speed)
+	BrakeMph: number, -- mph lost per second while braking
+	CoastMph: number, -- mph lost per second off throttle
+	SteerRateLow: number, -- yaw rate (rad/s) at low speed
+	SteerRateHigh: number, -- yaw rate (rad/s) at top speed
+	SteerFullMph: number, -- below this, steering fades out (no turning on the spot)
+	StraightenRate: number, -- how fast the car lines up with the road after you let go of steering
+	GripAccel: number, -- studs/s^2 the drive force can apply (arcade grip)
+}
+
+-- Every car the player can drive. Add new cars here; PlayerData stores the
+-- selected id and the ids a player owns.
+local Vehicles: { [string]: Vehicle } = {
+	Starter = {
+		DisplayName = "Starter",
+		Price = 0,
+		Size = Vector3.new(7, 2.2, 15),
 		MaxSpeedMph = 170,
 		ReverseMph = 25,
-		AccelMph = 40, -- mph gained per second at low speed (tapers near top speed)
-		BrakeMph = 120, -- mph lost per second while braking
-		CoastMph = 10, -- mph lost per second off throttle
-		SteerRateLow = 2.2, -- yaw rate (rad/s) at low speed
-		SteerRateHigh = 0.8, -- yaw rate (rad/s) at top speed, for stable lane changes
-		SteerFullMph = 20, -- below this, steering fades out (no turning on the spot)
-		StraightenRate = 4, -- how fast the car lines up with the road when you let go of steering
-		GripAccel = 350, -- studs/s^2 the drive force can apply (arcade grip)
-		Colors = {
-			Color3.fromRGB(214, 40, 40),
-			Color3.fromRGB(30, 110, 220),
-			Color3.fromRGB(245, 180, 20),
-			Color3.fromRGB(40, 170, 90),
-			Color3.fromRGB(150, 60, 200),
-			Color3.fromRGB(235, 235, 235),
-		},
+		AccelMph = 40,
+		BrakeMph = 120,
+		CoastMph = 10,
+		SteerRateLow = 2.2,
+		SteerRateHigh = 0.8,
+		SteerFullMph = 20,
+		StraightenRate = 1,
+		GripAccel = 350,
+	},
+}
+
+local CarConfig = {
+	DefaultVehicle = "Starter",
+	Vehicles = Vehicles,
+
+	PlayerColors = {
+		Color3.fromRGB(214, 40, 40),
+		Color3.fromRGB(30, 110, 220),
+		Color3.fromRGB(245, 180, 20),
+		Color3.fromRGB(40, 170, 90),
+		Color3.fromRGB(150, 60, 200),
+		Color3.fromRGB(235, 235, 235),
 	},
 
 	Traffic = {
@@ -59,4 +85,31 @@ return {
 		BarrierLateralMph = 18, -- sideways speed into a barrier that counts as a crash
 		BarrierScrapeKeep = 0.985, -- per-touch speed kept while scraping a barrier
 	},
+
+	Camera = {
+		-- Cycled with C / gamepad Y / the touch button. The first is the default.
+		Modes = { "Chase", "Outside", "Dashboard", "FirstPerson" },
+
+		Chase = { Distance = 20, Height = 6.5, LookAhead = 30, LookHeight = 2, Swing = 4 }, -- loose, swings through turns
+		Outside = { Distance = 15, Height = 5, LookAhead = 25, LookHeight = 2.5, Swing = 14 }, -- tight, locked behind
+
+		BaseFov = 70,
+		SpeedFov = 24, -- extra FOV at top speed (the "warp")
+		AccelFov = 6, -- extra FOV kick while accelerating hard
+		BrakeFov = 4, -- FOV pulled in while braking hard
+		SpeedPullback = 5, -- studs the outside cameras drop back at top speed
+		AccelPullback = 3, -- studs they drop back under hard acceleration (forward when braking)
+		AccelReference = 60, -- studs/s^2 counted as "hard" acceleration
+		MaxRollDegrees = 4, -- lean into turns
+		RollPerYaw = 6, -- degrees of lean per rad/s of turning
+		ShakeAtTopSpeed = 0.12, -- studs of shake at top speed (grows with speed squared)
+		InteriorPitchDegrees = 1.5, -- dashboard / first person: nose-up on acceleration, nose-down on braking
+	},
 }
+
+-- Stats for a vehicle id, falling back to the default car for unknown ids.
+function CarConfig.GetVehicle(id: any): Vehicle
+	return Vehicles[id] or Vehicles[CarConfig.DefaultVehicle]
+end
+
+return CarConfig

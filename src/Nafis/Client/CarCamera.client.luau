@@ -1,0 +1,228 @@
+-- Car camera with four views (Chase, Outside, Dashboard, FirstPerson), cycled
+-- with C, gamepad Y or the on-screen touch button. Speed effects: the field of
+-- view widens with speed and kicks on hard acceleration, the outside views drop
+-- back as you speed up, every view leans into turns, and the camera shakes a
+-- little near top speed. Hands back to Roblox's camera when you leave the car.
+
+local CollectionService = game:GetService("CollectionService")
+local ContextActionService = game:GetService("ContextActionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Contract = require(ReplicatedStorage.Shared.Contract)
+local Units = Contract.Units
+local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
+
+local C = CarConfig.Camera
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+
+local RENDER_STEP = "NafisCarCamera"
+local TOGGLE_ACTION = "NafisCameraMode"
+
+type State = {
+	car: Model,
+	body: BasePart,
+	seat: VehicleSeat,
+	humanoid: Humanoid,
+	maxSpeed: number,
+	lastSpeed: number,
+	accel: number, -- smoothed longitudinal acceleration (studs/s^2)
+	fov: number,
+	roll: number, -- degrees
+	pullback: number, -- studs
+	heading: CFrame, -- smoothed yaw, outside views only
+}
+
+local modeIndex = 1
+local state: State? = nil
+
+local function smoothing(rate: number, dt: number): number
+	return 1 - math.exp(-rate * dt)
+end
+
+local function lerp(a: number, b: number, t: number): number
+	return a + (b - a) * t
+end
+
+local function flatForwardOf(cframe: CFrame): Vector3
+	local look = cframe.LookVector
+	local flat = Vector3.new(look.X, 0, look.Z)
+	return if flat.Magnitude > 1e-3 then flat.Unit else Vector3.new(0, 0, -1)
+end
+
+local function setCharacterHidden(hidden: boolean)
+	local character = player.Character
+	if not character then
+		return
+	end
+	local value = if hidden then 1 else 0
+	for _, descendant in character:GetDescendants() do
+		if descendant:IsA("BasePart") or descendant:IsA("Decal") then
+			descendant.LocalTransparencyModifier = value
+		end
+	end
+end
+
+local function currentMode(): string
+	return C.Modes[modeIndex]
+end
+
+local stopCamera: () -> ()
+
+local function update(dt: number)
+	local current = state
+	if not current then
+		return
+	end
+	local body = current.body
+	-- The car was removed (reset, death) or the driver died: hand the camera back.
+	if not body:IsDescendantOf(workspace) or current.humanoid.Health <= 0 then
+		stopCamera()
+		return
+	end
+	camera.CameraType = Enum.CameraType.Scriptable
+
+	local forward = flatForwardOf(body.CFrame)
+	local speed = body.AssemblyLinearVelocity:Dot(forward)
+	local rawAccel = (speed - current.lastSpeed) / math.max(dt, 1 / 240)
+	current.lastSpeed = speed
+	-- Ignore the huge one-frame spikes from crashes and the highway loop.
+	rawAccel = math.clamp(rawAccel, -C.AccelReference * 3, C.AccelReference * 3)
+	current.accel = lerp(current.accel, rawAccel, smoothing(5, dt))
+
+	local speedRatio = math.clamp(math.abs(speed) / current.maxSpeed, 0, 1)
+	local accelRatio = math.clamp(current.accel / C.AccelReference, -1, 1)
+
+	-- Field of view: widens with speed, extra kick on throttle, pulls in on brakes.
+	local targetFov = C.BaseFov
+		+ C.SpeedFov * speedRatio ^ 1.4
+		+ C.AccelFov * math.max(accelRatio, 0)
+		- C.BrakeFov * math.max(-accelRatio, 0)
+	current.fov = lerp(current.fov, targetFov, smoothing(4, dt))
+	camera.FieldOfView = current.fov
+
+	-- Lean into turns, more at speed.
+	local yawRate = body.AssemblyAngularVelocity.Y
+	local targetRoll = math.clamp(-yawRate * C.RollPerYaw, -C.MaxRollDegrees, C.MaxRollDegrees)
+		* (0.35 + 0.65 * speedRatio)
+	current.roll = lerp(current.roll, targetRoll, smoothing(6, dt))
+
+	-- Speed shake, growing with the square of speed.
+	local t = os.clock()
+	local shakeAmount = C.ShakeAtTopSpeed * speedRatio * speedRatio
+	local shake = Vector3.new(math.noise(t * 9, 0.37) * shakeAmount, math.noise(t * 11, 7.13) * shakeAmount, 0)
+
+	local mode = currentMode()
+	local cframe: CFrame
+	if mode == "Chase" or mode == "Outside" then
+		local view = if mode == "Chase" then C.Chase else C.Outside
+		local targetHeading = CFrame.lookAt(Vector3.zero, forward)
+		current.heading = current.heading:Lerp(targetHeading, smoothing(view.Swing, dt))
+
+		local targetPullback = C.SpeedPullback * speedRatio + C.AccelPullback * accelRatio
+		current.pullback = lerp(current.pullback, targetPullback, smoothing(3, dt))
+
+		local offset = Vector3.new(0, view.Height, view.Distance + current.pullback)
+		local position = body.Position + current.heading:VectorToWorldSpace(offset)
+		local focus = body.Position + current.heading.LookVector * view.LookAhead + Vector3.new(0, view.LookHeight, 0)
+		cframe = CFrame.lookAt(position, focus)
+	else
+		local size = body.Size
+		local mount = if mode == "Dashboard"
+			then CFrame.new(0, size.Y / 2 + 0.9, -size.Z / 2 + 2.5)
+			else CFrame.new(-0.6, size.Y / 2 + 2.6, size.Z * 0.12)
+		local pitch = math.rad(-C.InteriorPitchDegrees * accelRatio)
+		cframe = CFrame.lookAt(Vector3.zero, forward) + (body.CFrame * mount).Position
+		cframe *= CFrame.Angles(pitch, 0, 0)
+		setCharacterHidden(true)
+	end
+
+	camera.CFrame = cframe * CFrame.new(shake) * CFrame.Angles(0, 0, math.rad(current.roll))
+end
+
+local function onToggle(_actionName: string, inputState: Enum.UserInputState)
+	if inputState ~= Enum.UserInputState.Begin then
+		return Enum.ContextActionResult.Pass
+	end
+	modeIndex = modeIndex % #C.Modes + 1
+	local mode = currentMode()
+	if mode == "Chase" or mode == "Outside" then
+		setCharacterHidden(false)
+	end
+	ContextActionService:SetTitle(TOGGLE_ACTION, mode)
+	return Enum.ContextActionResult.Sink
+end
+
+function stopCamera()
+	local current = state
+	if not current then
+		return
+	end
+	state = nil
+	RunService:UnbindFromRenderStep(RENDER_STEP)
+	ContextActionService:UnbindAction(TOGGLE_ACTION)
+	setCharacterHidden(false)
+	camera.CameraType = Enum.CameraType.Custom
+	camera.CameraSubject = current.humanoid
+	camera.FieldOfView = C.BaseFov
+end
+
+local function startCamera(humanoid: Humanoid, seat: VehicleSeat)
+	stopCamera()
+	local car = seat.Parent
+	if
+		not car
+		or not car:IsA("Model")
+		or not CollectionService:HasTag(car, Contract.Tags.PlayerCar)
+		or car:GetAttribute(Contract.Attributes.OwnerUserId) ~= player.UserId
+	then
+		return
+	end
+	local body = car.PrimaryPart
+	if not body then
+		return
+	end
+
+	local vehicle = CarConfig.GetVehicle(car:GetAttribute("VehicleId"))
+	state = {
+		car = car,
+		body = body,
+		seat = seat,
+		humanoid = humanoid,
+		maxSpeed = Units.MphToStudsPerSecond(vehicle.MaxSpeedMph),
+		lastSpeed = 0,
+		accel = 0,
+		fov = C.BaseFov,
+		roll = 0,
+		pullback = 0,
+		heading = CFrame.lookAt(Vector3.zero, flatForwardOf(body.CFrame)),
+	}
+
+	ContextActionService:BindAction(TOGGLE_ACTION, onToggle, true, Enum.KeyCode.C, Enum.KeyCode.ButtonY)
+	ContextActionService:SetTitle(TOGGLE_ACTION, currentMode())
+	ContextActionService:SetPosition(TOGGLE_ACTION, UDim2.new(1, -170, 1, -150))
+	RunService:BindToRenderStep(RENDER_STEP, Enum.RenderPriority.Camera.Value + 1, update)
+end
+
+local function onCharacterAdded(character: Model)
+	stopCamera()
+	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
+	humanoid.Seated:Connect(function(isSeated, seatPart)
+		if isSeated and seatPart and seatPart:IsA("VehicleSeat") then
+			startCamera(humanoid, seatPart)
+		else
+			stopCamera()
+		end
+	end)
+	local seatPart = humanoid.SeatPart
+	if seatPart and seatPart:IsA("VehicleSeat") then
+		startCamera(humanoid, seatPart)
+	end
+end
+
+player.CharacterAdded:Connect(onCharacterAdded)
+if player.Character then
+	task.spawn(onCharacterAdded, player.Character)
+end

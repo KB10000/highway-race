@@ -46,7 +46,6 @@ local passState: { [Player]: { [Model]: number } } = {}
 local lastCrash: { [Player]: number } = {}
 local random = Random.new()
 
-local playerHalfWidth = CarConfig.Player.Size.X / 2
 local trafficHalfWidth = TrafficConfig.Size.X / 2
 local minNearMissSpeed = Units.MphToStudsPerSecond(NearMissConfig.MinPlayerMph)
 
@@ -241,7 +240,7 @@ local function detectNearMisses()
 			state[model] = relative
 			if previous and previous > 0 and relative <= 0 and speed >= minNearMissSpeed and not crashedRecently then
 				local lateralGap = math.abs(Highway.GetLateralOffset(position) - playerCar.lateral)
-				local edgeGap = lateralGap - playerHalfWidth - trafficHalfWidth
+				local edgeGap = lateralGap - playerCar.body.Size.X / 2 - trafficHalfWidth
 				if edgeGap >= 0 and edgeGap <= NearMissConfig.MaxEdgeGap then
 					Contract.NearMiss:Fire(player, model, edgeGap)
 				end

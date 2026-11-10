@@ -11,6 +11,7 @@ local Contract = require(ReplicatedStorage.Shared.Contract)
 local Highway = Contract.Highway
 local CarBuilder = require(ReplicatedStorage.Nafis.CarBuilder)
 local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
+local PlayerData = require(script.Parent.PlayerData)
 
 local SPEED_UPDATE_INTERVAL = 0.1
 -- Max studs between the car (as the server sees it) and the part the client says
@@ -79,10 +80,17 @@ local function spawnCar(player: Player)
 		return
 	end
 
-	local colors = CarConfig.Player.Colors
+	local data = PlayerData.Get(player)
+	local vehicleId = if data and CarConfig.Vehicles[data.SelectedCar]
+		then data.SelectedCar
+		else CarConfig.DefaultVehicle
+	local vehicle = CarConfig.GetVehicle(vehicleId)
+
+	local colors = CarConfig.PlayerColors
 	local color = colors[(player.UserId % #colors) + 1]
-	local car = CarBuilder.BuildPlayerCar(pickSpawn(), CarConfig.Player.Size, color)
+	local car = CarBuilder.BuildPlayerCar(pickSpawn(), vehicle.Size, color)
 	car.Name = `PlayerCar_{player.UserId}`
+	car:SetAttribute("VehicleId", vehicleId)
 	car:SetAttribute(Contract.Attributes.OwnerUserId, player.UserId)
 	car:SetAttribute(Contract.Attributes.Speed, 0)
 	car:SetAttribute("Owner", "Nafis")
@@ -151,6 +159,7 @@ local function onCharacterAdded(player: Player, character: Model)
 		end
 	end)
 	character:WaitForChild("HumanoidRootPart", 10)
+	PlayerData.WaitForData(player) -- so the car matches their selected vehicle
 	task.wait(0.2)
 	if player.Character == character then
 		spawnCar(player)

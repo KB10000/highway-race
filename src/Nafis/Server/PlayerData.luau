@@ -1,0 +1,209 @@
+-- Saved player data (DataStore). Server-only ModuleScript.
+--
+-- Loads on join (with retries), autosaves every AUTOSAVE_INTERVAL seconds,
+-- saves on leave and on server shutdown. If a load fails in a live server the
+-- player is kicked rather than risk overwriting their save with defaults. In
+-- Studio without API access it falls back to in-memory data that is never saved.
+
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Signal = require(ReplicatedStorage.Shared.Signal)
+
+local STORE_NAME = "PlayerData_v1"
+local AUTOSAVE_INTERVAL = 60
+local RETRIES = 3
+
+export type Data = {
+	Version: number,
+	Cash: number,
+	OwnedCars: { string },
+	SelectedCar: string,
+}
+
+local DEFAULT_DATA: Data = {
+	Version = 1,
+	Cash = 0,
+	OwnedCars = { "Starter" },
+	SelectedCar = "Starter",
+}
+
+type Session = {
+	data: Data,
+	canSave: boolean,
+	dirty: boolean,
+}
+
+local PlayerData = {}
+
+PlayerData.Loaded = Signal.new() :: Signal.Signal<Player, Data>
+PlayerData.Changed = Signal.new() :: Signal.Signal<Player, Data>
+
+local sessions: { [Player]: Session } = {}
+
+local storeOk, store = pcall(function()
+	return DataStoreService:GetDataStore(STORE_NAME)
+end)
+if not storeOk then
+	warn(`[PlayerData] DataStore unavailable ({store}). Data will not be saved this session.`)
+	store = nil
+end
+
+local function deepCopy<T>(value: T): T
+	if type(value) ~= "table" then
+		return value
+	end
+	local copy = {}
+	for key, item in value :: any do
+		copy[key] = deepCopy(item)
+	end
+	return copy :: any
+end
+
+-- Fill in any fields added since the save was written.
+local function reconcile(saved: any): Data
+	local data = if type(saved) == "table" then saved else {}
+	for key, default in DEFAULT_DATA :: any do
+		if data[key] == nil then
+			data[key] = deepCopy(default)
+		end
+	end
+	return data
+end
+
+local function keyFor(player: Player): string
+	return `u_{player.UserId}`
+end
+
+local function withRetries<T>(label: string, fn: () -> T): (boolean, T | string)
+	local lastError
+	for attempt = 1, RETRIES do
+		local ok, result = pcall(fn)
+		if ok then
+			return true, result
+		end
+		lastError = result
+		warn(`[PlayerData] {label} failed (attempt {attempt}/{RETRIES}): {result}`)
+		if string.find(tostring(result), "Studio access to APIs is not allowed", 1, true) then
+			break -- retrying can't help; the setting is off
+		end
+		if attempt < RETRIES then
+			task.wait(attempt * 2)
+		end
+	end
+	return false, lastError
+end
+
+local function save(player: Player)
+	local session = sessions[player]
+	if not session or not session.canSave or not store then
+		return
+	end
+	local snapshot = deepCopy(session.data)
+	local ok = withRetries(`save {player.UserId}`, function()
+		return store:UpdateAsync(keyFor(player), function()
+			return snapshot
+		end)
+	end)
+	if ok then
+		session.dirty = false
+	end
+end
+
+local function load(player: Player)
+	local data: Data
+	local canSave = false
+
+	if store then
+		local ok, result = withRetries(`load {player.UserId}`, function()
+			return store:GetAsync(keyFor(player))
+		end)
+		if ok then
+			data = reconcile(result)
+			canSave = true
+		elseif RunService:IsStudio() then
+			warn("[PlayerData] Load failed in Studio; using unsaved data. Enable Studio API access to test saving.")
+			data = deepCopy(DEFAULT_DATA)
+		else
+			player:Kick("Couldn't load your save. Please rejoin.")
+			return
+		end
+	else
+		data = deepCopy(DEFAULT_DATA)
+	end
+
+	if not player.Parent then
+		return -- left while loading
+	end
+	sessions[player] = { data = data, canSave = canSave, dirty = false }
+	PlayerData.Loaded:Fire(player, data)
+end
+
+-- The player's data, or nil if it hasn't loaded yet. Treat it as read-only;
+-- change it with PlayerData.Update.
+function PlayerData.Get(player: Player): Data?
+	local session = sessions[player]
+	return session and session.data
+end
+
+-- Yields until the player's data is loaded. Returns nil if they leave first.
+function PlayerData.WaitForData(player: Player): Data?
+	while player.Parent and not sessions[player] do
+		task.wait(0.1)
+	end
+	return PlayerData.Get(player)
+end
+
+-- Change the player's data. `mutate` edits the table in place. Returns false
+-- if the data isn't loaded.
+function PlayerData.Update(player: Player, mutate: (Data) -> ()): boolean
+	local session = sessions[player]
+	if not session then
+		return false
+	end
+	mutate(session.data)
+	session.dirty = true
+	PlayerData.Changed:Fire(player, session.data)
+	return true
+end
+
+Players.PlayerAdded:Connect(load)
+-- Deferred so scripts that require this module can connect to Loaded first.
+for _, player in Players:GetPlayers() do
+	task.defer(load, player)
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	save(player)
+	sessions[player] = nil
+end)
+
+game:BindToClose(function()
+	local pending = 0
+	for player in sessions do
+		pending += 1
+		task.spawn(function()
+			save(player)
+			pending -= 1
+		end)
+	end
+	local deadline = os.clock() + 25
+	while pending > 0 and os.clock() < deadline do
+		task.wait(0.1)
+	end
+end)
+
+task.spawn(function()
+	while true do
+		task.wait(AUTOSAVE_INTERVAL)
+		for player, session in sessions do
+			if session.dirty then
+				task.spawn(save, player)
+			end
+		end
+	end
+end)
+
+return PlayerData
