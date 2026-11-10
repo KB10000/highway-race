@@ -43,6 +43,7 @@ export type ChaseResult = {
 	result: "Escaped" | "Busted",
 	stars: number,
 	cash: number, -- cash banked on an escape (bonus included)
+	seconds: number, -- how long the chase lasted (from the first star)
 	lost: number, -- score lost on a bust
 }
 

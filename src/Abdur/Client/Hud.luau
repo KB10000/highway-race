@@ -391,14 +391,15 @@ function Hud.Start()
 	chaseResultRemote.OnClientEvent:Connect(function(result: Names.ChaseResult)
 		resultToken += 1
 		local token = resultToken
+		local duration = if typeof(result.seconds) == "number" then `  ·  {math.floor(result.seconds)} s` else ""
 		if result.result == "Busted" then
 			resultTitle.Text = "BUSTED"
 			resultTitle.TextColor3 = COLORS.Bad
-			resultDetail.Text = `RUN LOST -{formatNumber(result.lost)}`
+			resultDetail.Text = `RUN LOST -{formatNumber(result.lost)}{duration}`
 		else
 			resultTitle.Text = "ESCAPED"
 			resultTitle.TextColor3 = COLORS.Good
-			resultDetail.Text = `{result.stars}★ ESCAPE  +${formatNumber(result.cash)}`
+			resultDetail.Text = `{result.stars}★ ESCAPE  +${formatNumber(result.cash)}{duration}`
 		end
 		resultCard.Visible = true
 		task.delay(3, function()

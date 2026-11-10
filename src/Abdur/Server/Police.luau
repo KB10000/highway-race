@@ -87,6 +87,7 @@ type Chase = {
 	lastRoadblock: number,
 	lastSpike: number,
 	lastHeatGain: number, -- os.clock() of the last AddHeat
+	startedAt: number, -- os.clock() when the current chase reached 1 star
 	lastHeatSent: number, -- os.clock() of the last heat-bar update while not wanted
 	sentHeat: number, -- heat the client last saw while not wanted
 	lastAlong: number?, -- player's distance along the highway on the previous tick
@@ -132,6 +133,7 @@ local function getChase(player: Player): Chase
 			lastRoadblock = 0,
 			lastSpike = 0,
 			lastHeatGain = 0,
+			startedAt = 0,
 			lastHeatSent = 0,
 			sentHeat = 0,
 			lastAlong = nil,
@@ -452,7 +454,13 @@ local function busted(player: Player, chase: Chase)
 	local stars = chase.stars
 	local lost = Scoring.LoseRun(player)
 	clearChase(player, chase, PoliceConfig.BustLinger)
-	local payload: Names.ChaseResult = { result = "Busted", stars = stars, cash = 0, lost = lost }
+	local payload: Names.ChaseResult = {
+		result = "Busted",
+		stars = stars,
+		cash = 0,
+		lost = lost,
+		seconds = os.clock() - chase.startedAt,
+	}
 	resultRemote:FireClient(player, payload)
 	Contract.ResetCar(player)
 end
@@ -461,7 +469,13 @@ local function escaped(player: Player, chase: Chase)
 	local stars = chase.stars
 	local cash = Scoring.Bank(player, stars * PoliceConfig.EscapeBonusPerStar)
 	clearChase(player, chase)
-	local payload: Names.ChaseResult = { result = "Escaped", stars = stars, cash = cash, lost = 0 }
+	local payload: Names.ChaseResult = {
+		result = "Escaped",
+		stars = stars,
+		cash = cash,
+		lost = 0,
+		seconds = os.clock() - chase.startedAt,
+	}
 	resultRemote:FireClient(player, payload)
 end
 
@@ -658,6 +672,7 @@ function Police.AddHeat(player: Player, amount: number)
 			chase.bust = 0
 			chase.lastRoadblock = now
 			chase.lastSpike = now
+			chase.startedAt = now
 		end
 		chase.stars = stars
 		chase.respawnAt = now
