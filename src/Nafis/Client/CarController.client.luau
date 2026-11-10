@@ -584,6 +584,15 @@ local function step(dt: number)
 		speed = math.max(speed - stats.coast * 0.4 * dt, 0) -- a drift scrubs a little speed
 		current.speed = speed
 	end
+	-- Tyres sliding (drift, sideways slip, spin-out, hard braking at speed): Client/SkidMarks
+	-- lays rubber and smoke while this is set.
+	local skidding = (isDrifting and math.abs(lateral) > 4)
+		or math.abs(lateral) > 14
+		or now < current.spinUntil
+		or (throttle < -0.5 and speed > Units.MphToStudsPerSecond(40))
+	if current.car:GetAttribute("Skidding") ~= skidding then
+		current.car:SetAttribute("Skidding", skidding)
+	end
 	current.drive.MaxForce = body.AssemblyMass * stats.gripAccel
 	current.drive.PlaneVelocity = Vector2.new(speed, lateral)
 
