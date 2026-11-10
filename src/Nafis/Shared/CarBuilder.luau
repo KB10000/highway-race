@@ -3,10 +3,10 @@
 -- drive it.
 --
 -- With a Blender model ("skin") imported under ReplicatedStorage/Assets, the
--- skin's mesh parts are welded on as massless parts in the CarSkin collision
--- group: they are what hits other cars and barriers, so crashes happen at the
--- visible surface. The Body box becomes an invisible CarChassis that only
--- touches the road.
+-- skin's mesh parts are welded on as massless visual parts, plus one invisible
+-- "Hitbox" box (CarSkin group) slightly inside the body shell: that is what hits
+-- other cars and barriers and what crash detection listens to. The Body box
+-- becomes an invisible CarChassis that only touches the road.
 --
 -- Without a skin (not imported yet), the car falls back to placeholder blocks
 -- and the Body box (CarSolid) does both jobs.
@@ -24,6 +24,10 @@ local PAINTED_PARTS = { Body = true, Roof = true, Mirrors = true }
 local SEAT_HEIGHT = 0.9 -- studs from the road to the top of the driver's seat (skinned cars)
 local DRIVER_OFFSET_X = 1.4 -- driver sits this far left of the centre line
 local LIGHT_PARTS = { Headlights = true, Taillights = true }
+-- Hitbox = the Body shell scaled by these (tight: you can thread very small gaps).
+local HITBOX_WIDTH = 0.88
+local HITBOX_LENGTH = 0.95
+local HITBOX_HEIGHT = 0.85
 
 local function makePart(name: string, size: Vector3, cframe: CFrame, color: Color3, parent: Instance): Part
 	local part = Instance.new("Part")
@@ -77,12 +81,34 @@ local function attachSkin(model: Model, body: BasePart, cframe: CFrame, template
 	local bottomCentre = boxCFrame * CFrame.new(0, -boxSize.Y / 2, 0)
 	skin:PivotTo(cframe * bottomCentre:Inverse() * skin:GetPivot())
 
+	-- The hitbox: one tight invisible box around the main body shell (not mirrors,
+	-- wheels or spoilers), slightly inside it, so players can thread tiny gaps.
+	local shell = skin:FindFirstChild("Body")
+	local hitCFrame, hitSize
+	if shell and shell:IsA("BasePart") then
+		hitCFrame, hitSize = shell.CFrame, shell.Size
+	else
+		hitCFrame, hitSize = boxCFrame, boxSize
+	end
+	local hitbox = Instance.new("Part")
+	hitbox.Name = "Hitbox"
+	hitbox.Size = Vector3.new(hitSize.X * HITBOX_WIDTH, hitSize.Y * HITBOX_HEIGHT, hitSize.Z * HITBOX_LENGTH)
+	hitbox.CFrame = hitCFrame
+	hitbox.Transparency = 1
+	hitbox.CanCollide = true
+	hitbox.CanTouch = true
+	hitbox.CanQuery = true
+	hitbox.CollisionGroup = CollisionGroups.Skin
+	weld(hitbox, body)
+	hitbox.Parent = model
+
 	for _, part in skin:GetDescendants() do
 		if not part:IsA("BasePart") then
 			continue
 		end
-		part.CanCollide = true
-		part.CanTouch = true
+		-- Visual only: the Hitbox does the colliding and crash detection.
+		part.CanCollide = false
+		part.CanTouch = false
 		part.CanQuery = true
 		part.CollisionGroup = CollisionGroups.Skin
 		if PAINTED_PARTS[part.Name] then
@@ -97,7 +123,8 @@ local function attachSkin(model: Model, body: BasePart, cframe: CFrame, template
 		part.Parent = model
 	end
 	skin:Destroy()
-	return boxSize.X
+	-- "Width" is the hitbox width: near misses measure gaps to what you can actually hit.
+	return hitbox.Size.X
 end
 
 local function buildPlaceholder(model: Model, body: BasePart, size: Vector3)

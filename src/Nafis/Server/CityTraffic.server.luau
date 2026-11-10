@@ -144,7 +144,7 @@ local function setLane(car: Car, lane: Roads.Lane, d: number)
 	table.insert(byLane[lane.id], car)
 end
 
-local function removeCar(index: number)
+local function removeCar(index: number, keepModel: boolean?)
 	local car = cars[index]
 	local list = byLane[car.lane.id]
 	if list then
@@ -156,7 +156,9 @@ local function removeCar(index: number)
 	for _, state in passState do
 		state[car.model] = nil
 	end
-	car.model:Destroy()
+	if not keepModel then
+		car.model:Destroy()
+	end
 	table.remove(cars, index)
 end
 
@@ -332,6 +334,11 @@ local function step(dt: number)
 	local parts, cframes = {}, {}
 	for i = #cars, 1, -1 do
 		local car = cars[i]
+		-- Wrecked (Contract.WreckCar): crash physics owns the model now.
+		if car.model:GetAttribute(Contract.Attributes.Wrecked) or not car.model.Parent then
+			removeCar(i, true)
+			continue
+		end
 		local target = Units.MphToStudsPerSecond(car.lane.speedMph)
 		local gap = gapAhead(car) - GAP
 		-- Speed we can still stop from within `gap`: v^2 = 2 a d.

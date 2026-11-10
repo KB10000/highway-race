@@ -23,6 +23,11 @@ local PASS_WINDOW = 60 -- studs: only track pass state for cars this close along
 local LANE_CORRECTION_GAIN = 2
 local LANE_CORRECTION_MAX = 10
 local ONCOMING_SHARE = 0.4 -- share of new traffic on the southbound (oncoming) carriageway
+-- Lane wander: up to DRIFT_MAX studs off centre, eased at DRIFT_RATE studs/s, new target
+-- every DRIFT_INTERVAL_MIN..MAX seconds. Subtle from a distance, real gaps up close.
+local DRIFT_MAX = 1.6
+local DRIFT_RATE = 0.6
+local DRIFT_INTERVAL_MIN, DRIFT_INTERVAL_MAX = 3, 9
 
 type TrafficCar = {
 	model: Model,
@@ -31,6 +36,9 @@ type TrafficCar = {
 	drive: LinearVelocity,
 	lane: number,
 	south: boolean, -- on the southbound carriageway (drives against Highway.Direction)
+	drift: number, -- current sideways offset from the lane centre (studs, + = world right)
+	driftTarget: number, -- where the drift is easing toward
+	nextDrift: number, -- os.clock() when this driver picks a new drift
 	speed: number,
 	along: number,
 	lateral: number,
@@ -182,6 +190,9 @@ local function spawnTraffic(lane: number, south: boolean, along: number)
 		speed = speed,
 		along = along,
 		lateral = laneLateral(lane, south),
+		drift = 0,
+		driftTarget = 0,
+		nextDrift = os.clock() + random:NextNumber(1, DRIFT_INTERVAL_MAX),
 	}
 end
 
@@ -244,13 +255,29 @@ local function drive()
 		if not model.Parent then
 			continue
 		end
+		-- Wrecked (Contract.WreckCar): crash physics owns it now and cleans it up.
+		if model:GetAttribute(Contract.Attributes.Wrecked) then
+			traffic[model] = nil
+			for _, state in passState do
+				state[model] = nil
+			end
+			continue
+		end
 		local position = car.body.Position
 		car.along = Highway.GetDistanceAlong(position)
 		car.lateral = Highway.GetLateralOffset(position)
 		-- The drive's sideways axis is the car's right, which is world -Right when southbound.
+		-- Human drivers wander a little inside their lane now and then: a slow ease
+		-- toward a new small offset, often back to the centre. Opens and closes gaps.
+		local now = os.clock()
+		if now >= car.nextDrift then
+			car.nextDrift = now + random:NextNumber(DRIFT_INTERVAL_MIN, DRIFT_INTERVAL_MAX)
+			car.driftTarget = if random:NextNumber() < 0.45 then 0 else random:NextNumber(-DRIFT_MAX, DRIFT_MAX)
+		end
+		car.drift += math.clamp(car.driftTarget - car.drift, -DRIFT_RATE * DRIVE_INTERVAL, DRIFT_RATE * DRIVE_INTERVAL)
 		local sideSign = if car.south then -1 else 1
 		local correction = math.clamp(
-			sideSign * (laneLateral(car.lane, car.south) - car.lateral) * LANE_CORRECTION_GAIN,
+			sideSign * (laneLateral(car.lane, car.south) + car.drift - car.lateral) * LANE_CORRECTION_GAIN,
 			-LANE_CORRECTION_MAX,
 			LANE_CORRECTION_MAX
 		)

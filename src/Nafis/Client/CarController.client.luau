@@ -63,6 +63,19 @@ local function makeStats(vehicleId: any): Stats
 end
 
 local BARRIER_CRASH_SPEED = Units.MphToStudsPerSecond(CarConfig.Crash.BarrierLateralMph)
+local WRECK_PHYSICS = PhysicalProperties.new(0.8, 0.9, 0.15, 1, 1) -- a wreck skids and barely bounces
+local WRECK_SETTLE_TIME = 2.5 -- seconds before a wreck that has stopped is reset
+local WRECK_MAX_TIME = 6 -- reset after this even if still sliding
+local random = Random.new()
+-- Drift (hold Shift / L2 / DRIFT button): grip drops so the car slides sideways
+-- while it turns harder; letting go snaps the grip back.
+local DRIFT_ACTION = "NafisDrift"
+local DRIFT_YAW = 1.9 -- steering rate multiplier while drifting
+local DRIFT_SLIP_KEEP = 1.1 -- per-second decay of sideways slide while drifting (low = long slides)
+local GRIP_RECOVER = 9 -- per-second decay of sideways slide with normal grip
+local DRIFT_MIN_SPEED = Units.MphToStudsPerSecond(15)
+local drifting = false
+local wreckDoneRemote = ReplicatedStorage.Nafis.Remotes:WaitForChild("Nafis_WreckDone") :: RemoteEvent
 local SYNC_MARGIN = 20 -- studs/s the target speed may run ahead of the real speed
 local ALIGN_MIN_DOT = math.cos(math.rad(50)) -- only auto-straighten within 50 degrees of the road
 
@@ -78,6 +91,15 @@ type Active = {
 	speed: number,
 	lastCrash: number,
 	connections: { RBXScriptConnection },
+	-- Crash physics: set while the car is a free-physics wreck (no control).
+	wreckedAt: number?,
+	wreckDoneSent: boolean,
+	-- Spike strips: tyres burst at this time; pull = constant steering pull.
+	blownAt: number?,
+	pull: number,
+	spinUntil: number,
+	spinRate: number,
+	sparks: { ParticleEmitter },
 }
 
 local active: Active? = nil
@@ -132,20 +154,134 @@ local function stopDriving()
 	end
 	bindShiftKeys(false)
 	ContextActionService:UnbindAction(TOGGLE_MODE_ACTION)
+	ContextActionService:UnbindAction(DRIFT_ACTION)
+	drifting = false
 	current.humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
 end
 
-local function crash(current: Active, hit: BasePart, keep: number)
-	current.lastCrash = os.clock()
-	current.speed *= keep
-	crashRemote:FireServer(hit)
+-- The outermost tagged model a part belongs to (car, police car).
+local function carModelOf(part: Instance): Model?
+	local found: Model? = nil
+	local node = part.Parent
+	while node and node ~= workspace do
+		if
+			node:IsA("Model")
+			and (
+				CollectionService:HasTag(node, Contract.Tags.TrafficCar)
+				or CollectionService:HasTag(node, Contract.Tags.PlayerCar)
+				or CollectionService:HasTag(node, "PoliceCar")
+			)
+		then
+			found = node
+		end
+		node = node.Parent
+	end
+	return found
+end
+
+-- Velocity of whatever was hit (server-moved city cars are anchored: use their Speed).
+local function velocityOf(hit: BasePart): Vector3
+	local model = carModelOf(hit)
+	if model and hit.Anchored then
+		local speed = model:GetAttribute(Contract.Attributes.Speed)
+		return model:GetPivot().LookVector * (if typeof(speed) == "number" then speed else 0)
+	end
+	return if hit.Anchored then Vector3.zero else hit.AssemblyLinearVelocity
+end
+
+-- Hand the car to the physics engine: it's thrown by the impact, spins, and at
+-- very high speed lifts and rolls. Control comes back by resetting once it settles.
+local function wreck(current: Active, otherVelocity: Vector3, impactMph: number)
+	if current.wreckedAt then
+		return
+	end
+	local body = current.body
+	current.wreckedAt = os.clock()
+	current.drive.MaxForce = 0
+	current.turn.MaxTorque = 0
+	body.CustomPhysicalProperties = WRECK_PHYSICS
+	local velocity = body.AssemblyLinearVelocity
+	local relative = velocity - otherVelocity
+	local lift = if impactMph > 90 then math.min((impactMph - 90) * 0.16, 24) else 0
+	body.AssemblyLinearVelocity = otherVelocity + relative * 0.45 + Vector3.new(0, lift, 0)
+	local spin = math.min(Units.MphToStudsPerSecond(impactMph) * 0.04, 6.5)
+	local roll = if impactMph > 110 then math.min((impactMph - 110) * 0.065, 8) else random:NextNumber(-0.3, 0.3)
+	body.AssemblyAngularVelocity = body.CFrame:VectorToWorldSpace(
+		Vector3.new(
+			random:NextNumber(-0.5, 0.5) * (if impactMph > 110 then 2 else 0.4),
+			random:NextNumber(-1, 1) * spin,
+			(if random:NextNumber() < 0.5 then -1 else 1) * roll
+		)
+	)
+	current.car:SetAttribute("Wrecked", true)
 	CarSounds.Crash()
+end
+
+local function crash(current: Active, hit: BasePart, keep: number, impactMph: number?)
+	current.lastCrash = os.clock()
+	local otherVelocity = velocityOf(hit)
+	local mph = impactMph or Units.StudsPerSecondToMph((current.body.AssemblyLinearVelocity - otherVelocity).Magnitude)
+	local wrecked = mph >= CarConfig.Crash.WreckMph
+	if wrecked then
+		wreck(current, otherVelocity, mph)
+	else
+		current.speed *= keep
+		CarSounds.Crash()
+	end
+	crashRemote:FireServer(hit, wrecked)
+end
+
+-- Spike strips (Contract.BlowTyres): the tyres burst. Rims scrape and throw sparks,
+-- the car pulls to one side and wobbles, top speed falls away; above ~85 mph it
+-- spins out, and above ~140 mph it may flip.
+local function blowTyres(current: Active)
+	if current.blownAt or current.wreckedAt then
+		return
+	end
+	local now = os.clock()
+	current.blownAt = now
+	current.pull = (if random:NextNumber() < 0.5 then -1 else 1) * random:NextNumber(0.12, 0.28)
+	CarSounds.Crash()
+
+	-- Sparks from all four wheels (rims on tarmac).
+	local body = current.body
+	local half = body.Size / 2
+	for _, x in { -1, 1 } do
+		for _, z in { -1, 1 } do
+			local attachment = Instance.new("Attachment")
+			attachment.Name = "RimSparks"
+			attachment.Position = Vector3.new(x * half.X * 0.85, -half.Y, z * half.Z * 0.62)
+			attachment.Parent = body
+			local sparks = Instance.new("ParticleEmitter")
+			sparks.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+			sparks.Color = ColorSequence.new(Color3.fromRGB(255, 210, 110), Color3.fromRGB(255, 110, 20))
+			sparks.LightEmission = 1
+			sparks.Size = NumberSequence.new(0.25, 0)
+			sparks.Lifetime = NumberRange.new(0.15, 0.4)
+			sparks.Speed = NumberRange.new(8, 22)
+			sparks.SpreadAngle = Vector2.new(35, 35)
+			sparks.EmissionDirection = Enum.NormalId.Back
+			sparks.Acceleration = Vector3.new(0, -40, 0)
+			sparks.Rate = 0
+			sparks.Parent = attachment
+			table.insert(current.sparks, sparks)
+		end
+	end
+
+	local mph = Units.StudsPerSecondToMph(math.abs(current.speed))
+	if mph > 140 and random:NextNumber() < 0.35 then
+		wreck(current, Vector3.zero, mph * 0.9) -- flips at this speed
+		crashRemote:FireServer(body, true)
+	elseif mph > 85 then
+		current.spinUntil = now + math.clamp((mph - 85) / 40, 0.6, 1.6)
+		current.spinRate = (if current.pull > 0 then -1 else 1) * math.clamp(mph / 40, 2.2, 4.5)
+	end
 end
 
 local function onTouched(hit: BasePart)
 	local current = active
 	-- The body touches the road constantly; skip it first.
-	if not current or CollectionService:HasTag(hit, "Road") or hit:IsDescendantOf(current.car) then
+	if not current or current.wreckedAt or CollectionService:HasTag(hit, "Road") or hit:IsDescendantOf(current.car) then
 		return
 	end
 	local character = player.Character
@@ -169,7 +305,9 @@ local function onTouched(hit: BasePart)
 	elseif CollectionService:HasTag(hit, "Barrier") then
 		local sideways = math.abs(current.body.AssemblyLinearVelocity:Dot(Highway.GetRight()))
 		if sideways > BARRIER_CRASH_SPEED then
-			crash(current, hit, CarConfig.Crash.SpeedKeep)
+			-- A barrier stops you sideways: the impact is the sideways speed (scaled up,
+			-- a concrete wall is far harder than another car).
+			crash(current, hit, CarConfig.Crash.SpeedKeep, Units.StudsPerSecondToMph(sideways) * 2.5)
 		else
 			current.speed *= CarConfig.Crash.BarrierScrapeKeep
 		end
@@ -210,7 +348,22 @@ local function startDriving(humanoid: Humanoid, seat: VehicleSeat)
 		speed = 0,
 		lastCrash = 0,
 		connections = {},
+		wreckedAt = nil,
+		wreckDoneSent = false,
+		blownAt = nil,
+		pull = 0,
+		spinUntil = 0,
+		spinRate = 0,
+		sparks = {},
 	}
+	table.insert(
+		current.connections,
+		car:GetAttributeChangedSignal(Contract.Attributes.TyresBlown):Connect(function()
+			if car:GetAttribute(Contract.Attributes.TyresBlown) then
+				blowTyres(current)
+			end
+		end)
+	)
 	-- Crashes come from the car's collision surface: the Blender skin parts when
 	-- the car has a model, or the Body box for placeholder cars (CanTouch on both).
 	for _, part in car:GetDescendants() do
@@ -233,6 +386,16 @@ local function startDriving(humanoid: Humanoid, seat: VehicleSeat)
 	ContextActionService:SetTitle(TOGGLE_MODE_ACTION, if preferredMode == "Auto" then "AUTO" else "MAN")
 	ContextActionService:SetPosition(TOGGLE_MODE_ACTION, UDim2.new(1, -170, 1, -220))
 	bindShiftKeys(preferredMode == "Manual")
+	ContextActionService:BindAction(DRIFT_ACTION, function(_, inputState)
+		if inputState == Enum.UserInputState.Begin then
+			drifting = true
+		elseif inputState == Enum.UserInputState.End or inputState == Enum.UserInputState.Cancel then
+			drifting = false
+		end
+		return Enum.ContextActionResult.Sink
+	end, true, Enum.KeyCode.LeftShift, Enum.KeyCode.RightShift, Enum.KeyCode.ButtonL2)
+	ContextActionService:SetTitle(DRIFT_ACTION, "DRIFT")
+	ContextActionService:SetPosition(DRIFT_ACTION, UDim2.new(1, -245, 1, -150))
 end
 
 local function step(dt: number)
@@ -241,6 +404,19 @@ local function step(dt: number)
 		return
 	end
 	local body = current.body
+
+	-- Wrecked: physics has the car. Once it settles (or after a while), ask for a reset.
+	if current.wreckedAt then
+		local age = os.clock() - current.wreckedAt
+		local settled = age > WRECK_SETTLE_TIME and body.AssemblyLinearVelocity.Magnitude < 8
+		if not current.wreckDoneSent and (settled or age > WRECK_MAX_TIME) then
+			current.wreckDoneSent = true
+			wreckDoneRemote:FireServer()
+		end
+		current.car:SetAttribute("Gear", "N")
+		current.car:SetAttribute("RpmFraction", 0)
+		return
+	end
 
 	local look = body.CFrame.LookVector
 	local flatForward = Vector3.new(look.X, 0, look.Z)
@@ -283,6 +459,17 @@ local function step(dt: number)
 		speed = math.min(speed + stats.coast * dt, 0)
 	end
 	speed = math.clamp(speed, -stats.maxReverse, stats.maxSpeed)
+	-- Blown tyres: top speed falls from ~55% to ~30% over 8 s, bleeding off gradually.
+	local blownAge = if current.blownAt then now - current.blownAt else nil
+	if blownAge then
+		local cap = stats.maxSpeed * (0.55 - 0.25 * math.min(blownAge / 8, 1))
+		if speed > cap then
+			speed = math.max(cap, speed - stats.brake * 0.35 * dt)
+		end
+		if now < current.spinUntil then
+			speed = math.max(speed - stats.brake * 0.6 * dt, 0) -- sliding sideways scrubs speed
+		end
+	end
 	current.speed = speed
 
 	-- For the dashboard gauges, the first-person arms and the HUD (local only).
@@ -292,8 +479,16 @@ local function step(dt: number)
 	current.car:SetAttribute("RpmFraction", Transmission.RpmFraction(gearbox))
 	current.car:SetAttribute("ShiftedAt", gearbox.shiftedAt)
 
+	-- Sideways slide: drifting lets it build and keeps it; normal grip kills it fast.
+	local isDrifting = drifting and speed > DRIFT_MIN_SPEED
+	local lateral = body.CFrame:VectorToObjectSpace(body.AssemblyLinearVelocity).X
+	lateral *= math.exp(-(if isDrifting then DRIFT_SLIP_KEEP else GRIP_RECOVER) * dt)
+	if isDrifting then
+		speed = math.max(speed - stats.coast * 0.4 * dt, 0) -- a drift scrubs a little speed
+		current.speed = speed
+	end
 	current.drive.MaxForce = body.AssemblyMass * stats.gripAccel
-	current.drive.PlaneVelocity = Vector2.new(speed, 0)
+	current.drive.PlaneVelocity = Vector2.new(speed, lateral)
 
 	local absSpeed = math.abs(speed)
 	local steerFade = math.clamp(absSpeed / stats.steerFull, 0, 1)
@@ -302,7 +497,9 @@ local function step(dt: number)
 	local direction = if speed >= 0 then 1 else -1
 	local steer = current.seat.SteerFloat
 	local yawRate = -steer * steerRate * direction
-	if math.abs(steer) < 0.05 and speed > 0 then
+	if isDrifting then
+		yawRate *= DRIFT_YAW
+	elseif math.abs(steer) < 0.05 and speed > 0 then
 		-- Arcade assist: with no steering input, straighten up along the nearest road axis
 		-- (either way along the highway, or across it on city cross streets) so a lane
 		-- change ends driving straight instead of drifting into a barrier.
@@ -316,6 +513,17 @@ local function step(dt: number)
 		local cross = flatForward:Cross(axis).Y -- sin of the heading error, signed
 		if best > ALIGN_MIN_DOT then
 			yawRate = math.clamp(cross * stats.straightenRate, -steerRate, steerRate)
+		end
+	end
+	if blownAge then
+		-- Flat tyres: constant pull plus a wobble, worse the faster you go.
+		yawRate += (current.pull + math.sin(now * 11) * 0.12) * (0.4 + speedRatio * 1.6)
+		if now < current.spinUntil then
+			yawRate = current.spinRate -- spinning out
+			current.drive.MaxForce = body.AssemblyMass * stats.gripAccel * 0.15 -- little grip
+		end
+		for _, sparks in current.sparks do
+			sparks.Rate = math.clamp(absSpeed * 1.6, 0, 140)
 		end
 	end
 	current.turn.AngularVelocity = Vector3.new(0, yawRate, 0)

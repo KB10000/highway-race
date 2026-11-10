@@ -307,10 +307,24 @@ end)
 Contract.Implement("SlowCar", function(player: Player, speedKeep: number)
 	if cars[player] then
 		slowRemote:FireClient(player, speedKeep)
+		-- Spike strips are the only caller today: a spike hit bursts the tyres too.
+		-- (Police can call Contract.BlowTyres directly instead.)
+		Contract.BlowTyres(player)
 	end
 end)
 
-crashRemote.OnServerEvent:Connect(function(player: Player, hit: any)
+-- Client -> server: my wrecked car has come to rest, put me back on the road.
+local wreckDoneRemote = Instance.new("RemoteEvent")
+wreckDoneRemote.Name = "Nafis_WreckDone"
+wreckDoneRemote.Parent = remotes
+wreckDoneRemote.OnServerEvent:Connect(function(player: Player)
+	local car = cars[player]
+	if car and car:GetAttribute(Contract.Attributes.Wrecked) then
+		Contract.ResetCar(player)
+	end
+end)
+
+crashRemote.OnServerEvent:Connect(function(player: Player, hit: any, wrecked: any)
 	local car = cars[player]
 	local body = car and car.PrimaryPart
 	if not body then
@@ -322,6 +336,9 @@ crashRemote.OnServerEvent:Connect(function(player: Player, hit: any)
 	local range = CRASH_REPORT_RANGE + body.AssemblyLinearVelocity.Magnitude * CRASH_REPORT_LAG
 	if hit:IsDescendantOf(car) or distanceToPart(hit, body.Position) > range then
 		return
+	end
+	if wrecked == true then
+		car:SetAttribute(Contract.Attributes.Wrecked, true) -- even inside the cooldown
 	end
 	local now = os.clock()
 	if lastCrash[player] and now - lastCrash[player] < CarConfig.Crash.Cooldown then

@@ -16,7 +16,7 @@ local Highway = require(script.Parent.Highway)
 
 local Contract = {}
 
-Contract.Version = 3
+Contract.Version = 4
 Contract.Units = Units
 Contract.Highway = Highway
 
@@ -30,6 +30,11 @@ Contract.Tags = {
 Contract.Attributes = {
 	Speed = "Speed", -- number, studs per second, updated by the server
 	OwnerUserId = "OwnerUserId", -- number, on PlayerCar models only
+	-- true on any car / prop model that has been wrecked (free crash physics; it no
+	-- longer drives). AI that owns the model should stop steering it and let it go.
+	Wrecked = "Wrecked",
+	-- number (server time) on a PlayerCar whose tyres were blown by spikes.
+	TyresBlown = "TyresBlown",
 }
 
 -- Server-side signals, fired by Nafis's code. Abdur's code listens.
@@ -46,6 +51,8 @@ export type Implementations = {
 	ResetCar: (player: Player) -> (), -- Nafis (car); Abdur calls it on Busted
 	SlowCar: (player: Player, speedKeep: number) -> (), -- Nafis (car); Abdur calls it for spike strips
 	IsWanted: (player: Player) -> boolean, -- Abdur (police); Nafis's garage asks before swapping cars
+	BlowTyres: (player: Player) -> (), -- Nafis (car); Abdur calls it when the player hits spikes
+	WreckCar: (model: Model, impact: Vector3) -> (), -- Nafis (crash physics); either side calls it
 }
 
 local implementations: { [string]: (...any) -> ...any } = {}
@@ -94,6 +101,25 @@ function Contract.SlowCar(player: Player, speedKeep: number)
 		return
 	end
 	call("SlowCar", player, math.clamp(speedKeep, 0, 1))
+end
+
+-- Spike strips: the player's tyres burst. Realistic outcome by speed: sparks and
+-- rim scraping, a heavy pull and wobble, top speed falling away, and at high speed
+-- a spin-out (very high speed: the car can roll). Lasts until the car is reset.
+function Contract.BlowTyres(player: Player)
+	call("BlowTyres", player)
+end
+
+-- Turns a car or roadside prop (traffic, police, roadblock cars, sawhorses) into a
+-- free-physics wreck: drive constraints removed, unanchored, flung by `impact`
+-- (studs/s, the other car's velocity at the hit) with a tumble that grows with
+-- speed. Sets the Wrecked attribute; the wreck is cleaned up after a while.
+function Contract.WreckCar(model: Model, impact: Vector3)
+	if typeof(model) ~= "Instance" or not model:IsA("Model") or typeof(impact) ~= "Vector3" then
+		warn("Contract.WreckCar ignored invalid arguments")
+		return
+	end
+	call("WreckCar", model, impact)
 end
 
 -- Whether police are chasing the player (1+ stars). Server-only. Until police
