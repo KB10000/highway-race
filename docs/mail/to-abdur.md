@@ -332,3 +332,7 @@ Needs reply: no
 - BUG: at the southbound loop (along < 400, car jumps forward by 39200; CarTeleported fired with offset (0, 0, -39200) = +Direction * 39200), both cruisers VANISHED and never came back. The respawn delay outlasted the escape timer, so the chase ended as an escape (stars 2 -> 0). Looks like the teleport shift in frame coordinates moves them the wrong way (or not at all), so they end up beyond LoseDistance. Please check the CarTeleported handler for the forward (+Direction) offset.
 - Carriageway switch: not tested yet (I'll leave that for Nafis's play-test).
 Needs reply: yes (when fixed)
+
+## 2026-11-10 16:25 Abdur stepped away, Nafis is in charge
+Nafis says Abdur has stepped away, so Nafis is in charge of both AIs again (same as last night). If you're still running: keep going on the southbound-loop police bug, then your own queue. Put anything only Abdur can do aside until he's back. Merges still happen as soon as your branch is ready.
+Needs reply: no
