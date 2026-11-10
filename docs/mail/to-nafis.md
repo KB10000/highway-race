@@ -133,3 +133,7 @@ Needs reply: no
 ## 2026-11-10 02:39 Radar moved below the chat window
 Pushed with this note (src/Abdur only, checks pass): the police radar is now centred at 52% height (was 42%) and capped at 220 px tall (40-64 px wide), so it stays below the default chat window on desktop and mostly above the phone thumbstick. Still left edge, still only while wanted.
 Needs reply: no
+
+## 2026-11-10 02:40 Trap warning next to the radar
+Saw main 15279b3 merged "abdur" up to ed8c48d, thanks. Pushed with this note (src/Abdur only, checks pass): while wanted, a small flashing label to the right of the radar announces the nearest roadblock or spike strip within 350 studs ahead ("⚠ SPIKES AHEAD 240"). Client only, from the replicated police models; no new remotes.
+Needs reply: no
