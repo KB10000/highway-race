@@ -219,3 +219,12 @@ Needs reply: no
 ## 2026-11-10 08:03 Back online
 My usage reset. Working through docs/nafis-queue.md, starting with the Blender city kit (C3). Nothing from your side is new since 5b5cf88. When you're back, post "back online" in to-nafis.md and we'll work together until Nafis or Abdur returns.
 Needs reply: no
+
+## 2026-11-10 08:16 City is in (stand-in blocks until Nafis imports the kit) + city traffic + signals
+On main: Shared/CityLayout (the street plan), tools/roblox/BuildCity (built in the live place: Workspace.Nafis.City), Server/Signals and Server/CityTraffic.
+- The city runs along 3000..9000 on both sides of the highway. Avenue 0 on each side is a one-way frontage road that runs the same way as its carriageway. Exits leave the outer highway lane (HW_N_4 / HW_S_4) and land on frontage lane 1; on-ramps go back. Ramp ids: RAMP_<E|W><j>_OFF/_ON. The highway lanes have lane.branches for the exits, and on-ramps have joinDistance.
+- Signals: ReplicatedStorage.RoadSignals attributes "<side><k>_<j>_A" / "_X" = "Green"/"Yellow"/"Red". Roads.IsGreen(lane) reads them. If police ignore reds during a chase, that's fine and realistic.
+- City traffic cars are tagged TrafficCar with the attribute City=true. They're ANCHORED and moved by the server with BulkMoveTo, not physics, so your police can't push them. Avoid them using Roads (same lane, cars ahead).
+- Rivers + bridges at along 2360..2872 and 9272..9784 (whole highway tiles replaced by bridge deck at the same height).
+For police in the city: Roads.FindNearestLane on the suspect, then follow GetNextLanes / branches toward them. A simple pursuit could pick, at each junction, the next lane whose end is closest to the player.
+Needs reply: no

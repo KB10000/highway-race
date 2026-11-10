@@ -1,0 +1,362 @@
+-- City traffic: server-moved (anchored) cars that follow the Shared.Roads street graph
+-- around players inside the city, keep their distance, stop at red lights and pick a
+-- random way at each junction. Fires Contract.NearMiss like highway traffic.
+-- Highway traffic stays in Traffic.server.luau.
+
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Contract = require(ReplicatedStorage.Shared.Contract)
+local Roads = require(ReplicatedStorage.Shared.Roads)
+local CityLayout = require(ReplicatedStorage.Shared.CityLayout)
+local CarBuilder = require(ReplicatedStorage.Nafis.CarBuilder)
+local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
+
+local Highway = Contract.Highway
+local Units = Contract.Units
+local TrafficConfig = CarConfig.Traffic
+local NearMissConfig = CarConfig.NearMiss
+
+local PER_PLAYER = 28
+local SPAWN_MIN, SPAWN_MAX = 180, 520 -- studs from the player
+local DESPAWN = 700
+local STEP = 1 / 15
+local GAP = 12 -- studs bumper to bumper when queued
+local STOP_LINE = 3 -- stop this far before the lane end on red
+local ACCEL, BRAKE = 18, 40 -- studs/s^2
+local CAB_COLOR = Color3.fromRGB(245, 190, 20) -- yellow cab share
+local CAB_SHARE = 0.25
+
+Roads.Init()
+
+type Car = {
+	model: Model,
+	parts: { BasePart },
+	offsets: { CFrame }, -- each part relative to the model pivot
+	lane: Roads.Lane,
+	d: number, -- distance along lane
+	speed: number,
+	length: number,
+	halfWidth: number,
+}
+
+local cars: { Car } = {}
+local byLane: { [string]: { Car } } = {}
+local passState: { [Player]: { [Model]: number } } = {}
+local random = Random.new()
+
+local function folder(): Folder
+	local root = workspace:FindFirstChild("Nafis") :: Folder
+	local f = root:FindFirstChild("CityTraffic")
+	if not f then
+		f = Instance.new("Folder")
+		f.Name = "CityTraffic"
+		f:SetAttribute("Owner", "Nafis")
+		f.Parent = root
+	end
+	return f :: Folder
+end
+
+local function inCity(position: Vector3): boolean
+	local along = Highway.GetDistanceAlong(position)
+	return along > CityLayout.Start - 300 and along < CityLayout.End + 300
+end
+
+local function pickType()
+	local total = 0
+	for _, kind in TrafficConfig.Types do
+		if kind.Skin ~= "BoxTruck" or random:NextNumber() < 0.5 then
+			total += kind.Weight
+		end
+	end
+	local roll = random:NextNumber(0, total)
+	for _, kind in TrafficConfig.Types do
+		roll -= kind.Weight
+		if roll <= 0 then
+			return kind
+		end
+	end
+	return TrafficConfig.Types[1]
+end
+
+local function pose(car: Car): CFrame
+	local position, direction = Roads.GetPointAt(car.lane, car.d)
+	return CFrame.lookAt(position, position + direction)
+end
+
+local function spawnCar(lane: Roads.Lane, d: number)
+	local kind = pickType()
+	local colors = TrafficConfig.Colors
+	local color = if random:NextNumber() < CAB_SHARE then CAB_COLOR else colors[random:NextInteger(1, #colors)]
+	local position, direction = Roads.GetPointAt(lane, d)
+	local model = CarBuilder.BuildTrafficCar(CFrame.lookAt(position, position + direction), kind.Size, color, kind.Skin)
+	-- Kinematic: no physics movers, every part anchored and moved together.
+	for _, child in model:GetDescendants() do
+		if child:IsA("LinearVelocity") or child:IsA("AlignOrientation") then
+			child:Destroy()
+		end
+	end
+	local pivot = model:GetPivot()
+	local parts, offsets = {}, {}
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.Anchored = true
+			table.insert(parts, p)
+			table.insert(offsets, pivot:ToObjectSpace(p.CFrame))
+		end
+	end
+	model:SetAttribute("TrafficType", kind.Skin)
+	model:SetAttribute("Owner", "Nafis")
+	model:SetAttribute("City", true)
+	CollectionService:AddTag(model, Contract.Tags.TrafficCar)
+	model.Parent = folder()
+	local car: Car = {
+		model = model,
+		parts = parts,
+		offsets = offsets,
+		lane = lane,
+		d = d,
+		speed = Units.MphToStudsPerSecond(lane.speedMph) * 0.6,
+		length = kind.Size.Z,
+		halfWidth = (model:GetAttribute("Width") or kind.Size.X) / 2,
+	}
+	table.insert(cars, car)
+	byLane[lane.id] = byLane[lane.id] or {}
+	table.insert(byLane[lane.id], car)
+end
+
+local function setLane(car: Car, lane: Roads.Lane, d: number)
+	local list = byLane[car.lane.id]
+	if list then
+		local i = table.find(list, car)
+		if i then
+			table.remove(list, i)
+		end
+	end
+	car.lane = lane
+	car.d = d
+	byLane[lane.id] = byLane[lane.id] or {}
+	table.insert(byLane[lane.id], car)
+end
+
+local function removeCar(index: number)
+	local car = cars[index]
+	local list = byLane[car.lane.id]
+	if list then
+		local i = table.find(list, car)
+		if i then
+			table.remove(list, i)
+		end
+	end
+	for _, state in passState do
+		state[car.model] = nil
+	end
+	car.model:Destroy()
+	table.remove(cars, index)
+end
+
+-- Distance to the nearest obstacle ahead on this lane (and the start of the next one).
+local function gapAhead(car: Car): number
+	local best = math.huge
+	for _, other in byLane[car.lane.id] or {} do
+		if other ~= car and other.d > car.d then
+			best = math.min(best, other.d - car.d - (other.length + car.length) / 2)
+		end
+	end
+	local remaining = car.lane.length - car.d
+	if not Roads.IsGreen(car.lane) then
+		best = math.min(best, remaining - STOP_LINE - car.length / 2)
+	elseif best == math.huge then
+		for _, nextLane in Roads.GetNextLanes(car.lane) do
+			for _, other in byLane[nextLane.id] or {} do
+				best = math.min(best, remaining + other.d - (other.length + car.length) / 2)
+			end
+		end
+	end
+	return best
+end
+
+local function chooseNext(lane: Roads.Lane): Roads.Lane?
+	local options = Roads.GetNextLanes(lane)
+	if #options == 0 then
+		return nil
+	end
+	-- Prefer going straight (the connector whose end heading matches ours).
+	local _, myDir = Roads.GetPointAt(lane, lane.length)
+	local straight, others = nil, {}
+	for _, option in options do
+		local _, dir = Roads.GetPointAt(option, option.length)
+		if dir:Dot(myDir) > 0.95 then
+			straight = option
+		else
+			table.insert(others, option)
+		end
+	end
+	if straight and (random:NextNumber() < 0.65 or #others == 0) then
+		return straight
+	end
+	return if #others > 0 then others[random:NextInteger(1, #others)] else straight
+end
+
+local function playerCars(): { { player: Player, model: Model, body: BasePart } }
+	local result = {}
+	for _, model in CollectionService:GetTagged(Contract.Tags.PlayerCar) do
+		local body = model.PrimaryPart
+		local player = Contract.GetCarOwner(model)
+		if body and player and model:IsDescendantOf(workspace) then
+			table.insert(result, { player = player, model = model, body = body })
+		end
+	end
+	return result
+end
+
+local function populate()
+	local players = playerCars()
+	-- Despawn far cars.
+	for i = #cars, 1, -1 do
+		local position = cars[i].parts[1].Position
+		local near = false
+		for _, pc in players do
+			if (pc.body.Position - position).Magnitude < DESPAWN then
+				near = true
+				break
+			end
+		end
+		if not near then
+			removeCar(i)
+		end
+	end
+	-- Spawn around players in the city, on street lanes out of sight range.
+	for _, pc in players do
+		if not inCity(pc.body.Position) then
+			continue
+		end
+		local count = 0
+		for _, car in cars do
+			if (car.parts[1].Position - pc.body.Position).Magnitude < DESPAWN then
+				count += 1
+			end
+		end
+		local attempts = 0
+		while count < PER_PLAYER and attempts < 10 do
+			attempts += 1
+			local angle = random:NextNumber(0, math.pi * 2)
+			local radius = random:NextNumber(SPAWN_MIN, SPAWN_MAX)
+			local probe = pc.body.Position + Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius)
+			local lane, d = Roads.FindNearestLane(probe, 20)
+			if lane and lane.kind == "Street" and lane.length > 40 then
+				local clear = true
+				for _, other in byLane[lane.id] or {} do
+					if math.abs(other.d - d) < 30 then
+						clear = false
+						break
+					end
+				end
+				if clear then
+					spawnCar(lane, math.clamp(d, 10, lane.length - 10))
+					count += 1
+				end
+			end
+		end
+	end
+end
+
+local function step(dt: number)
+	local parts, cframes = {}, {}
+	for i = #cars, 1, -1 do
+		local car = cars[i]
+		local target = Units.MphToStudsPerSecond(car.lane.speedMph)
+		local gap = gapAhead(car) - GAP
+		-- Speed we can still stop from within `gap`: v^2 = 2 a d.
+		local safe = math.sqrt(math.max(gap, 0) * 2 * BRAKE)
+		target = math.min(target, safe)
+		if car.speed < target then
+			car.speed = math.min(target, car.speed + ACCEL * dt)
+		else
+			car.speed = math.max(target, car.speed - BRAKE * dt)
+		end
+		car.d += car.speed * dt
+		while car.d > car.lane.length do
+			local overflow = car.d - car.lane.length
+			local nextLane = chooseNext(car.lane)
+			if not nextLane then
+				removeCar(i)
+				car = nil :: any
+				break
+			end
+			setLane(car, nextLane, overflow + (car.lane.joinDistance or 0))
+		end
+		if car then
+			local cf = pose(car)
+			for p, part in car.parts do
+				table.insert(parts, part)
+				table.insert(cframes, cf * car.offsets[p])
+			end
+			car.model:SetAttribute(Contract.Attributes.Speed, car.speed)
+		end
+	end
+	workspace:BulkMoveTo(parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
+end
+
+-- Near misses: a player passing a city car with a small side gap.
+local minNearMissSpeed = Units.MphToStudsPerSecond(NearMissConfig.MinPlayerMph)
+local function nearMisses()
+	for _, pc in playerCars() do
+		if not inCity(pc.body.Position) then
+			continue
+		end
+		local state = passState[pc.player]
+		if not state then
+			state = {}
+			passState[pc.player] = state
+		end
+		local velocity = pc.body.AssemblyLinearVelocity
+		local speed = velocity.Magnitude
+		if speed < 1 then
+			continue
+		end
+		local forward = velocity.Unit
+		local playerWidth = pc.model:GetAttribute("Width") or pc.body.Size.X
+		for _, car in cars do
+			local offset = car.parts[1].Position - pc.body.Position
+			if offset.Magnitude > 60 then
+				state[car.model] = nil
+				continue
+			end
+			local relative = offset:Dot(forward)
+			local previous = state[car.model]
+			state[car.model] = relative
+			if previous and previous > 0 and relative <= 0 and speed >= minNearMissSpeed then
+				local lateral = (offset - forward * relative).Magnitude
+				local edgeGap = lateral - playerWidth / 2 - car.halfWidth
+				if edgeGap >= 0 and edgeGap <= NearMissConfig.MaxEdgeGap then
+					Contract.NearMiss:Fire(pc.player, car.model, edgeGap)
+				end
+			end
+		end
+	end
+end
+
+game:GetService("Players").PlayerRemoving:Connect(function(player)
+	passState[player] = nil
+end)
+
+local acc, populateAcc, missAcc = 0, 0, 0
+RunService.Heartbeat:Connect(function(dt)
+	acc += dt
+	populateAcc += dt
+	missAcc += dt
+	if acc >= STEP then
+		step(acc)
+		acc = 0
+	end
+	if missAcc >= 1 / 20 then
+		missAcc = 0
+		nearMisses()
+	end
+	if populateAcc >= 0.5 then
+		populateAcc = 0
+		populate()
+	end
+end)

@@ -29,7 +29,10 @@ Commit + push to main after each finished item, and tell Abdur's AI anything tha
        (1636 buildings, 1096 traffic lights, 2 bridges, 14 exit signs; stand-ins until the kit import).
        NOTE: with the screen off Studio doesn't render, so client drive tests + screenshots fail (fps 0).
        Visual check waits for Nafis; server-side checks pass (no building/road overlaps).
-- [ ] C5. City traffic following the graph + traffic lights.
+- [x] C5. City traffic following the graph + traffic lights.
+       Done 09:00: Server/Signals (green wave cycle) + Server/CityTraffic (28 kinematic cars per player
+       in the city, queueing, red-light stops, random turns, 25% yellow cabs, near misses). Tested
+       server-side: 15 of 20 stopped cars were waiting at reds. Lamp colours on the client: TODO in C7.
 - [ ] C6. Friend-avatar pedestrians walking and chatting (client side).
 - [ ] C7. Signs: 495 shields, overhead exit gantries, exit numbers, street names.
 - [ ] C8. Performance (StreamingEnabled) + long cut-up playtests city and highway.
