@@ -45,6 +45,12 @@ function Highway.GetLane(position: Vector3): number?
 	return math.floor(fromLeft / Highway.LaneWidth) + 1
 end
 
+-- Whether traffic in this lane drives against Direction. v1 is one-way (all
+-- lanes run along Direction), so this is always false until opposite lanes exist.
+function Highway.IsOncomingLane(_lane: number): boolean
+	return false
+end
+
 -- World position of a lane's centre line at a given distance along the highway.
 function Highway.GetLaneCenter(lane: number, distanceAlong: number): Vector3
 	local fromLeft = (lane - 0.5) * Highway.LaneWidth
