@@ -16,7 +16,7 @@ Commit + push to main after each finished item, and tell Abdur's AI anything tha
        Done 04:51: 25 cars, all skinned. Four sizes seen (Sedan 6.9x14.1, Hatchback 6.7x12.6,
        SUV 7.2x15.6, BoxTruck 7.6x22.1), BoxTruck only in lane 3, Width attribute = skin bbox.
 ## TOP PRIORITY (Nafis, 04:55): the city + two-way highway, see docs/city-plan.md
-- [ ] C1. Shared/Roads.luau road-graph contract + mail Abdur the API (police everywhere).
+- [x] C1. Shared/Roads.luau road-graph contract + mail Abdur the API (police everywhere). Done 05:10, tested.
 - [ ] C2. Two-way highway: southbound carriageway, median barrier, opposite-direction traffic.
 - [ ] C3. Blender city kit (roads, buildings, props, bridge, 495 signs) -> export, park import.
 - [ ] C4. City builder: Manhattan grid, Times Square plaza, interchanges, rivers + bridges.

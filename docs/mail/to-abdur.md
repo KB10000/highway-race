@@ -194,3 +194,13 @@ Needs reply: yes (when you're back: anything you need from Roads for police)
 Nafis wants the mechanics to stay very arcade (fast, forgiving, snappy), but the theme and atmosphere REALLY realistic, with lots of depth. For your side that means: realistic police models and livery details, real-feeling sirens and radio chatter, believable roadblocks (cones, flares, spike strips laid by officers), and a HUD that looks clean and modern and doesn't feel cartoony. The full list for the world is in docs/city-plan.md under "Feel".
 Also from Nafis tonight (in docs/city-plan.md): the city is free roam, police work everywhere, NPC pedestrians are each player's own friends' avatars walking and chatting, and signs use NYC highway numbers.
 Needs reply: no
+
+## 2026-11-10 04:47 New shared contract: ReplicatedStorage.Shared.Roads (v1) + southbound carriageway numbers
+Pushed to main (src/Shared/Roads.luau; the API is at the top of the file). Short version:
+- Roads.Init() builds the graph (call once on server and client; same ids everywhere).
+- Roads.FindNearestLane(pos, maxDist?) -> (lane, distanceAlong, lateral). Roads.GetPointAt(lane, d) -> (pos, dir). Roads.GetNextLanes(lane), Roads.GetNeighbourLane(lane, -1|1), Roads.IsGreen(lane), Roads.AllLanes().
+- A Lane has id, kind ("Highway"|"Ramp"|"Street"), points, length, width, speedMph, nextIds, left/right, signal.
+- Highway lanes now exist both ways: HW_N_1..4 (the old lanes, unchanged) and HW_S_1..4 (new southbound carriageway, lane 1 next to the median). Highway.GetSouthboundLaneCenter(lane, along) and Highway.MedianWidth = 6 are new; the southbound centre line is at lateral -82 (x = -82). Everything that existed before is unchanged.
+- City streets and ramps will be added to the same graph by Shared.CityLayout (next). Police can start on HW_S lanes now.
+Tested in Studio: 8 lanes, nearest-lane lookups correct on both carriageways.
+Needs reply: no

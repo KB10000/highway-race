@@ -56,6 +56,24 @@ function Highway.IsOncomingLane(_lane: number): boolean
 	return false
 end
 
+-- Southbound carriageway (traffic driving against Direction). It sits to the LEFT of the
+-- northbound one, across a median. Its lanes are numbered 1..LaneCount from left to right
+-- as a southbound driver sees them, so lane 1 is next to the median.
+Highway.MedianWidth = 6 -- studs between the two carriageways' inner shoulders
+
+-- Lateral offset (along GetRight) of the southbound carriageway's centre line.
+function Highway.GetSouthboundOffset(): number
+	local carriageway = Highway.GetRoadWidth() + 2 * Highway.ShoulderWidth
+	return -(carriageway + Highway.MedianWidth)
+end
+
+function Highway.GetSouthboundLaneCenter(lane: number, distanceAlong: number): Vector3
+	-- Facing south, the driver's left is +Right, so lane 1 (left) is nearest the median.
+	local fromLeft = (lane - 0.5) * Highway.LaneWidth
+	local lateral = Highway.GetSouthboundOffset() + Highway.GetRoadWidth() / 2 - fromLeft
+	return Highway.Origin + Highway.Direction * distanceAlong + Highway.GetRight() * lateral
+end
+
 -- World position of a lane's centre line at a given distance along the highway.
 function Highway.GetLaneCenter(lane: number, distanceAlong: number): Vector3
 	local fromLeft = (lane - 0.5) * Highway.LaneWidth
