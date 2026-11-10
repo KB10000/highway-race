@@ -69,6 +69,7 @@ export type ScoreState = {
 	multiplier: number,
 	comboTimeLeft: number, -- seconds until the combo cashes in
 	comboWindow: number,
+	driftPoints: number, -- points of the drift in progress (0 = not drifting), live
 }
 
 export type PopupKind = "NearMiss" | "Combo" | "ComboLost" | "Banked" | "RunLost" | "Spiked" | "Drift"

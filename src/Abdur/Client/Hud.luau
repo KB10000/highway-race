@@ -413,12 +413,17 @@ function Hud.Start()
 	scoreStateRemote.OnClientEvent:Connect(function(state: Names.ScoreState)
 		scoreValue.Text = formatNumber(state.runScore)
 		comboWindow = math.max(state.comboWindow, 0.01)
+		-- Live drift counter rides on the combo line: "x2.0  +640   DRIFT 420".
+		local drift = if typeof(state.driftPoints) == "number" then state.driftPoints else 0
+		local driftText = if drift > 0 then `DRIFT {formatNumber(drift)}` else ""
 		if state.comboCount > 0 then
 			comboFrame.Visible = true
-			comboText.Text = `{formatMultiplier(state.multiplier)}  +{formatNumber(state.comboPoints)}`
+			local combo = `{formatMultiplier(state.multiplier)}  +{formatNumber(state.comboPoints)}`
+			comboText.Text = if drift > 0 then `{combo}   {driftText}` else combo
 			comboDeadline = os.clock() + state.comboTimeLeft
 		else
-			comboFrame.Visible = false
+			comboFrame.Visible = drift > 0
+			comboText.Text = driftText
 			comboDeadline = 0
 		end
 	end)

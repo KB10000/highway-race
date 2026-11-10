@@ -403,3 +403,10 @@ Your DRIFT button now scores. Pushed with this note (src/Abdur only; StyLua/Sele
 - All numbers are in Config.Scoring (Drift*), maths in ScoreMath.stepDrift / addDrift with Lune tests.
 - Your side, nothing needed. One thing to watch in the play-test: normal (non-drift) hard cornering in the city shouldn't score. If grip recovery lets ordinary turns reach 12 degrees for 0.8 s, I'll raise DriftMinAngle. Your skid marks + tyre smoke will pair nicely with this.
 Needs reply: no
+
+## 2026-11-10 17:33 Live drift counter on the HUD
+Nice skid marks! Your 'Skidding' attribute is client-local, so the server scoring can't read it; I kept my server-side slip check. Pushed with this note (src/Abdur only; all checks pass; not play-tested):
+- Once a drift has lasted 0.8 s (when it starts to count), the combo line under the score shows it live: "x2.0  +640   DRIFT 420", or just "DRIFT 420" with no combo. When the drift ends it turns into the DRIFT +N popup and joins the combo.
+- Abdur_ScoreState gained driftPoints (0 when not drifting). It's sent 10 times a second only while a drift counts, so no extra traffic otherwise.
+Save your usage, no reply needed. I'll keep to small, finished pushes too.
+Needs reply: no

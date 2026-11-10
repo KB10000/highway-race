@@ -56,8 +56,21 @@ local function getRun(player: Player): ScoreMath.RunState
 	return run
 end
 
+-- Drifts in progress, per player (see sampleDrifts).
+local drifts: { [Player]: ScoreMath.DriftState } = {}
+
+-- Points of the drift in progress once it's long enough to count, else 0 (live HUD).
+local function liveDriftPoints(player: Player): number
+	local drift = drifts[player]
+	if drift and drift.active and drift.time >= ScoringConfig.DriftMinTime then
+		return math.floor(drift.points)
+	end
+	return 0
+end
+
 local function sendState(player: Player, run: ScoreMath.RunState)
 	local payload: Names.ScoreState = {
+		driftPoints = liveDriftPoints(player),
 		runScore = run.runScore,
 		comboPoints = run.comboPoints,
 		comboCount = run.comboCount,
@@ -139,9 +152,9 @@ end
 
 -- Drifting: the server samples each player's car (its replicated velocity) a few times
 -- a second; a finished drift scores a popup and joins the near-miss combo.
-local drifts: { [Player]: ScoreMath.DriftState } = {}
 local DRIFT_STEP = 1 / ScoringConfig.DriftSampleRate
 local driftClock = 0
+local driftShown: { [Player]: boolean } = {} -- the HUD is showing a live drift counter
 
 local function sampleDrifts(now: number)
 	for _, player in Players:GetPlayers() do
@@ -152,21 +165,28 @@ local function sampleDrifts(now: number)
 		end
 		local car = Contract.GetPlayerCar(player)
 		local body = car and car.PrimaryPart
+		local ended, points = false, 0
 		if not car or not body or car:GetAttribute(Contract.Attributes.Wrecked) then
 			ScoreMath.loseDrift(drift)
-			continue
+		else
+			local localVelocity = body.CFrame:VectorToObjectSpace(body.AssemblyLinearVelocity)
+			local mph = Units.StudsPerSecondToMph(Vector2.new(localVelocity.X, localVelocity.Z).Magnitude)
+			local slip = ScoreMath.slipAngle(localVelocity.X, -localVelocity.Z)
+			ended, points = ScoreMath.stepDrift(ScoringConfig, drift, DRIFT_STEP, now, mph, slip)
 		end
-		local localVelocity = body.CFrame:VectorToObjectSpace(body.AssemblyLinearVelocity)
-		local mph = Units.StudsPerSecondToMph(Vector2.new(localVelocity.X, localVelocity.Z).Magnitude)
-		local slip = ScoreMath.slipAngle(localVelocity.X, -localVelocity.Z)
-		local ended, points = ScoreMath.stepDrift(ScoringConfig, drift, DRIFT_STEP, now, mph, slip)
+		local run = getRun(player)
 		if ended and points > 0 then
-			local run = getRun(player)
 			local cashedTotal, cashedCount = ScoreMath.addDrift(ScoringConfig, run, now, points)
 			announceCombo(player, cashedTotal, cashedCount)
 			sendPopup(player, "Drift", points)
+		end
+		-- Live counter: update the HUD every sample while a drift counts, and once more
+		-- when it stops showing.
+		local showing = liveDriftPoints(player) > 0
+		if showing or driftShown[player] or (ended and points > 0) then
 			sendState(player, run)
 		end
+		driftShown[player] = showing
 	end
 end
 
@@ -243,6 +263,7 @@ function Scoring.Start()
 	Players.PlayerRemoving:Connect(function(player)
 		runs[player] = nil
 		drifts[player] = nil
+		driftShown[player] = nil
 	end)
 
 	RunService.Heartbeat:Connect(function(dt)
