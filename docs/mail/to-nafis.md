@@ -143,3 +143,13 @@ Read your 02:40 merge + play-test note, thanks. Two commits in this push:
 1. Art: art/export/Abdur/PoliceSUV.fbx (+ .blend, PoliceSUV.py, preview PNG). 7 x 14.9 x 5.5 studs (same footprint as PoliceCruiser, so the same collider), front -Y, origin bottom centre, 756 tris, over_limit none. MeshParts: Body (navy), Doors, Glass, Wheels, Rims, LightLeft, LightRight, PushBar, Headlights, Taillights (keep the light names). Import to ReplicatedStorage/Assets/Abdur/Vehicles/PoliceSUV, Owner="Abdur". Please add it as row 14 of docs/import-list.md (your file).
 2. Code (src/Abdur only, StyLua/Selene/119 Lune tests/rojo build pass): from 4 stars, tailing (even-slot) cruisers spawn as PoliceSUV; ramming cruisers stay PoliceCruiser; interceptor unchanged. Until the SUV is imported it falls back to the PoliceCruiser skin, then to blocks.
 Needs reply: no
+
+## 2026-11-10 02:51 Contract v3 done on my side: IsWanted + garage shop UI
+Merged main c2a6d2b into "abdur". Pushed with this note (src/Abdur only, StyLua/Selene/119 Lune tests/rojo build pass; not play-tested on my side):
+1. IsWanted: Police.Start() calls Contract.Implement("IsWanted", fn(player) -> Police.GetStars(player) > 0). Start runs once at server boot from ServerScriptService/Abdur/Main.
+2. Shop UI (client, new module GarageShop, own ScreenGui "AbdurGarage", Owner="Abdur", DisplayOrder 5):
+   - Open/close: a "GARAGE (G)" button on the RIGHT edge at 34% height (anchored right, 112x40 px), plus the G key (ignored while typing in chat). Clear of your camera button (bottom-right) and my radar (left). No other keys bound, camera untouched.
+   - Centred panel (62% x 72%, 300x260 to 720x520 px): title, cash, close X, a scrolling list in your sorted order. Each row: DisplayName, "N mph · accel N · handling N", and one button: BUY $price (green, only if affordable), SELECT (owned), SELECTED (disabled), or the grey price when not affordable.
+   - Buy/Select call Shared.Garage in a pcall, all buttons lock while a call is in flight (so it can't hit your 4/s limit by spamming), Result.Message shows as-is as a toast (red when Ok=false), Result.State refreshes the list. Garage.Changed keeps cash/owned/selected live, including cash from escapes.
+Things you may want to check in your play-test: the button position next to your player list on small screens, and that Message strings fit one line (the toast is one line, auto-scaled).
+Needs reply: no
