@@ -279,6 +279,18 @@ function Hud.Start()
 		starLabels[i] = star
 	end
 
+	-- Who's chasing: the most senior agency on the player, right of the stars.
+	local agencyLabel = label({
+		Name = "Agency",
+		Position = UDim2.fromScale(0.81, 0.12),
+		Size = UDim2.fromScale(0.19, 0.44),
+		Text = "",
+		TextColor3 = COLORS.Text,
+		TextTransparency = 0.15,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	})
+	agencyLabel.Parent = wantedFrame
+
 	-- Heat towards the next star (thin, just under the stars).
 	local heatBack = Instance.new("Frame")
 	heatBack.Name = "Heat"
@@ -434,6 +446,7 @@ function Hud.Start()
 		for i, star in starLabels do
 			star.TextColor3 = if i <= state.stars then COLORS.Accent else COLORS.Panel
 		end
+		agencyLabel.Text = if state.stars > 0 and state.agency then string.upper(state.agency) else ""
 		heatFill.Size = UDim2.fromScale(state.nextStarProgress, 1)
 		heatBack.Visible = state.nextStarProgress < 1
 		-- Bust warning wins over evade progress.

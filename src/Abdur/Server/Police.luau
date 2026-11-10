@@ -279,12 +279,27 @@ local function playerMph(car: Model): number
 	return Units.StudsPerSecondToMph(if typeof(speed) == "number" then speed else 0)
 end
 
+local AGENCY_RANK = { County = 1, Sheriff = 2, State = 3 }
+
+-- Display name of the most senior agency among the chasing cruisers, or nil.
+local function leadAgency(chase: Chase): string?
+	local best, bestRank = nil, 0
+	for _, cruiser in chase.cruisers do
+		local rank = AGENCY_RANK[cruiser.agency] or 0
+		if rank > bestRank then
+			best, bestRank = cruiser.agency, rank
+		end
+	end
+	return if best then PoliceConfig.Agencies[best].Name else nil
+end
+
 local function sendWanted(player: Player, chase: Chase)
 	local payload: Names.WantedState = {
 		stars = chase.stars,
 		nextStarProgress = PoliceMath.progressToNextStar(PoliceConfig, chase.heat),
 		escapeProgress = math.clamp(chase.unseen / PoliceConfig.EscapeTime, 0, 1),
 		bustProgress = math.clamp(chase.bust / PoliceConfig.BustTime, 0, 1),
+		agency = leadAgency(chase),
 	}
 	wantedRemote:FireClient(player, payload)
 end
@@ -778,6 +793,22 @@ end
 local function busted(player: Player, chase: Chase)
 	local stars = chase.stars
 	local lost = Scoring.LoseRun(player)
+	-- The arrest: an officer steps up to the driver's door while the BUSTED card shows.
+	local _, playerBody = getPlayerBody(player)
+	if playerBody and PropBuilder.FindProp("PoliceOfficerStanding") then
+		local at = playerBody.Position - playerBody.CFrame.RightVector * 6.5
+		local ground = Vector3.new(at.X, playerBody.Position.Y - PoliceCarBuilder.Size.Y / 2, at.Z)
+		local officer = PropBuilder.Build(
+			"PoliceOfficerStanding",
+			CFrame.lookAt(ground, Vector3.new(playerBody.Position.X, ground.Y, playerBody.Position.Z)),
+			"Flat",
+			CONE_FALLBACK
+		)
+		officer.Parent = getFolder()
+		task.delay(PoliceConfig.BustLinger, function()
+			officer:Destroy()
+		end)
+	end
 	clearChase(player, chase, PoliceConfig.BustLinger)
 	local payload: Names.ChaseResult = {
 		result = "Busted",

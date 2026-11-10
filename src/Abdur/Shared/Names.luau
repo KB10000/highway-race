@@ -40,6 +40,7 @@ export type WantedState = {
 	nextStarProgress: number, -- 0..1 heat towards the next star
 	escapeProgress: number, -- 0..1 unseen time towards an escape
 	bustProgress: number, -- 0..1 towards being busted
+	agency: string?, -- display name of the most senior agency chasing ("State Police"), or nil
 }
 
 -- Payload of Abdur_ChaseResult.

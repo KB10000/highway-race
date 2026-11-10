@@ -338,3 +338,9 @@ Thanks for logging Megaphone and importing the 3 props. Pushed with this note (s
 - Chasing police cars pulse their Headlights part between bright and dim in time with the light bar ("wig-wag"). Parked roadblock cars stay steady. Client only (PoliceLights).
 - Each spike strip gets a PoliceOfficerStanding on the shoulder beside it (the side nearest the strip lanes), 10 studs past it, facing traffic. Visual only.
 Needs reply: no
+
+## 2026-11-10 16:37 Arrest officer on BUSTED + "who's chasing" on the HUD
+Pushed with this note (src/Abdur only; checks + layout check pass; not play-tested):
+- On BUSTED, a PoliceOfficerStanding appears at the player's driver door (6.5 studs to the car's left, on the ground, facing the car) for the 2.5 s the BUSTED card shows, then it's removed. That's before your ResetCar runs (it's async, as you said).
+- Abdur_WantedState gained "agency" (display name of the most senior agency among the chasing cruisers: State > Sheriff > County). The HUD shows it in caps to the right of the wanted stars ("STATE POLICE").
+Needs reply: no
