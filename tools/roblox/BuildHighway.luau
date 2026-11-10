@@ -45,11 +45,17 @@ local surface = Highway.Origin.Y
 local startAlong = -200
 local endAlong = Highway.Length + 400
 
-local function placeAt(lateral: number, along: number, y: number): CFrame
+-- `south` = face the southbound direction of travel (against Highway.Direction).
+local function placeAt(lateral: number, along: number, y: number, south: boolean?): CFrame
 	local flat = Highway.Origin + Highway.Direction * along + right * lateral
 	local position = Vector3.new(flat.X, y, flat.Z)
-	return CFrame.lookAt(position, position + Highway.Direction)
+	local facing = if south then -Highway.Direction else Highway.Direction
+	return CFrame.lookAt(position, position + facing)
 end
+
+-- Southbound carriageway centre (lateral) and the outer edges of the whole road.
+local southCentre = if Highway.GetSouthboundOffset then Highway.GetSouthboundOffset() else nil
+local leftEdge = if southCentre then southCentre - fullWidth / 2 else -fullWidth / 2
 
 local function makePart(parent: Instance, name: string, size: Vector3, cframe: CFrame, color: Color3, material): Part
 	local part = Instance.new("Part")
@@ -164,16 +170,46 @@ local function buildFromMeshes()
 				CollectionService:AddTag(part, "Road")
 			end
 		end)
-		for _, side in { -1, 1 } do
-			local barrier = place(pieces.barrier :: Model, chunk, placeAt(side * (fullWidth / 2 + 1), along, surface))
-			setup(barrier, function(part)
-				CollectionService:AddTag(part, "Barrier")
+		-- Southbound carriageway: same road tile, turned to face south, across the median.
+		local carriageways = { 0 }
+		if southCentre then
+			table.insert(carriageways, southCentre)
+			local southRoad = place(pieces.road :: Model, chunk, placeAt(southCentre, along, surface - 1, true))
+			setup(southRoad, function(part)
+				if part.Name == "Markings" then
+					decal(part :: any)
+				else
+					part.CanCollide = true
+					CollectionService:AddTag(part, "Road")
+				end
 			end)
+			-- Median floor between the two inner barriers.
+			local medianWidth = -(southCentre + fullWidth)
+			makePart(
+				chunk,
+				"Median",
+				Vector3.new(medianWidth, 1, TILE),
+				placeAt(-fullWidth / 2 - medianWidth / 2, along, surface - 0.5),
+				Color3.fromRGB(150, 150, 145),
+				Enum.Material.Concrete
+			)
+		end
+		for _, centre in carriageways do
+			for _, side in { -1, 1 } do
+				local barrier =
+					place(pieces.barrier :: Model, chunk, placeAt(centre + side * (fullWidth / 2 + 1), along, surface))
+				setup(barrier, function(part)
+					CollectionService:AddTag(part, "Barrier")
+				end)
+			end
+		end
+		for _, side in { -1, 1 } do
+			local edge = if side < 0 then leftEdge else fullWidth / 2
 			local grass = makePart(
 				chunk,
 				"Grass",
 				Vector3.new(GRASS_WIDTH, 1, TILE),
-				placeAt(side * (fullWidth / 2 + BARRIER_SIZE.X + GRASS_WIDTH / 2), along, surface - 0.6),
+				placeAt(edge + side * (BARRIER_SIZE.X + GRASS_WIDTH / 2), along, surface - 0.6),
 				Color3.fromRGB(70, 120, 55),
 				Enum.Material.Grass
 			)
@@ -181,18 +217,35 @@ local function buildFromMeshes()
 		end
 		local hasOverpass = scenery.overpass ~= nil and along > 300 and (along - startAlong) % OVERPASS_SPACING < TILE
 		if hasOverpass then
-			place(scenery.overpass :: Model, chunk, placeAt(0, along, surface))
+			-- Two-way: centre it over the median and stretch it sideways (not up) so its
+			-- piers clear both carriageways.
+			local centre = if southCentre then southCentre / 2 else 0
+			local overpass = place(scenery.overpass :: Model, chunk, placeAt(centre, along, surface))
+			if southCentre then
+				local stretch = 1.8
+				local pivot = overpass:GetPivot()
+				for _, part in overpass:GetDescendants() do
+					if part:IsA("BasePart") then
+						local localCFrame = pivot:ToObjectSpace(part.CFrame)
+						local p = localCFrame.Position
+						part.Size = Vector3.new(part.Size.X * stretch, part.Size.Y, part.Size.Z)
+						part.CFrame = pivot * (CFrame.new(p.X * stretch, p.Y, p.Z) * localCFrame.Rotation)
+					end
+				end
+			end
 		end
 		for _, side in { -1, 1 } do
 			for _ = 1, if #scenery.trees > 0 then TREES_PER_SIDE else 0 do
 				local tree = scenery.trees[rng:NextInteger(1, #scenery.trees)]
-				local lateral = side * rng:NextNumber(fullWidth / 2 + 14, fullWidth / 2 + 190)
+				local edge = if side < 0 then -leftEdge else fullWidth / 2
+				local lateral = side * rng:NextNumber(edge + 14, edge + 190)
 				local spot = placeAt(lateral, along + rng:NextNumber(-TILE / 2, TILE / 2), surface - 0.1) -- on the grass
 				place(tree, chunk, spot * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0))
 			end
 			if #scenery.buildings > 0 and rng:NextNumber() < BUILDING_CHANCE then
 				local building = scenery.buildings[rng:NextInteger(1, #scenery.buildings)]
-				local lateral = side * rng:NextNumber(fullWidth / 2 + 230, fullWidth / 2 + 380)
+				local edge = if side < 0 then -leftEdge else fullWidth / 2
+				local lateral = side * rng:NextNumber(edge + 230, edge + 380)
 				place(building, chunk, placeAt(lateral, along + rng:NextNumber(-60, 60), surface - 0.1))
 			end
 		end
@@ -202,10 +255,17 @@ local function buildFromMeshes()
 				-- Right side; after the import's X mirror the arm points -X, over the road.
 				-- 0.9 = the base plate radius: the post's centre is 0.9 in from the right edge.
 				place(pieces.pole, chunk, placeAt(fullWidth / 2 + 4, along + offset, surface), 0.9)
+				if southCentre then
+					-- Southbound poles on that carriageway's right (world left), facing south.
+					place(pieces.pole, chunk, placeAt(leftEdge - 4, along + offset, surface, true), 0.9)
+				end
 			end
 		end
 		if hasGantry then
 			place(pieces.gantry :: Model, chunk, placeAt(0, along, surface))
+			if southCentre then
+				place(pieces.gantry :: Model, chunk, placeAt(southCentre, along, surface, true))
+			end
 		end
 
 		chunk.Parent = map

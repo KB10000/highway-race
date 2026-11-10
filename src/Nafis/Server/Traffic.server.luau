@@ -22,6 +22,7 @@ local NEAR_MISS_INTERVAL = 1 / 20
 local PASS_WINDOW = 60 -- studs: only track pass state for cars this close along the road
 local LANE_CORRECTION_GAIN = 2
 local LANE_CORRECTION_MAX = 10
+local ONCOMING_SHARE = 0.4 -- share of new traffic on the southbound (oncoming) carriageway
 
 type TrafficCar = {
 	model: Model,
@@ -29,6 +30,7 @@ type TrafficCar = {
 	halfWidth: number, -- half the visible (skin) width, for near-miss gaps
 	drive: LinearVelocity,
 	lane: number,
+	south: boolean, -- on the southbound carriageway (drives against Highway.Direction)
 	speed: number,
 	along: number,
 	lateral: number,
@@ -74,7 +76,10 @@ local function laneSpeed(lane: number): number
 	return Units.MphToStudsPerSecond(mph)
 end
 
-local function laneLateral(lane: number): number
+local function laneLateral(lane: number, south: boolean): number
+	if south then
+		return Highway.GetLateralOffset(Highway.GetSouthboundLaneCenter(lane, 0))
+	end
 	return (lane - 0.5) * Highway.LaneWidth - Highway.GetRoadWidth() / 2
 end
 
@@ -108,12 +113,12 @@ local function removeTraffic(model: Model)
 	model:Destroy()
 end
 
-local function canSpawnAt(lane: number, along: number, playerCars: { PlayerCar }): boolean
+local function canSpawnAt(lane: number, south: boolean, along: number, playerCars: { PlayerCar }): boolean
 	if along < 50 or along > Highway.WrapAt - 100 then
 		return false
 	end
 	for _, car in traffic do
-		if car.lane == lane and math.abs(car.along - along) < TrafficConfig.MinGap then
+		if car.lane == lane and car.south == south and math.abs(car.along - along) < TrafficConfig.MinGap then
 			return false
 		end
 	end
@@ -145,12 +150,13 @@ local function pickType(lane: number)
 	return allowed[#allowed]
 end
 
-local function spawnTraffic(lane: number, along: number)
-	local position = Highway.GetLaneCenter(lane, along)
+local function spawnTraffic(lane: number, south: boolean, along: number)
+	local position = if south then Highway.GetSouthboundLaneCenter(lane, along) else Highway.GetLaneCenter(lane, along)
+	local heading = if south then -Highway.Direction else Highway.Direction
 	local colors = TrafficConfig.Colors
 	local kind = pickType(lane)
 	local model = CarBuilder.BuildTrafficCar(
-		CFrame.lookAt(position, position + Highway.Direction),
+		CFrame.lookAt(position, position + heading),
 		kind.Size,
 		colors[random:NextInteger(1, #colors)],
 		kind.Skin
@@ -164,7 +170,7 @@ local function spawnTraffic(lane: number, along: number)
 	local body = model.PrimaryPart :: BasePart
 	pcall(body.SetNetworkOwner, body, nil)
 	local speed = laneSpeed(lane)
-	body.AssemblyLinearVelocity = Highway.Direction * speed
+	body.AssemblyLinearVelocity = heading * speed
 
 	traffic[model] = {
 		model = model,
@@ -172,9 +178,10 @@ local function spawnTraffic(lane: number, along: number)
 		halfWidth = (model:GetAttribute("Width") or kind.Size.X) / 2,
 		drive = body:FindFirstChild("Drive") :: LinearVelocity,
 		lane = lane,
+		south = south,
 		speed = speed,
 		along = along,
-		lateral = laneLateral(lane),
+		lateral = laneLateral(lane, south),
 	}
 end
 
@@ -195,7 +202,12 @@ local function populate()
 	-- Remove traffic no player can see, or that fell off the highway.
 	for model, car in traffic do
 		local keep = false
-		if model.Parent and car.along < Highway.WrapAt and car.body.Position.Y > Highway.Origin.Y - 50 then
+		if
+			model.Parent
+			and car.along < Highway.WrapAt
+			and car.along > -150
+			and car.body.Position.Y > Highway.Origin.Y - 50
+		then
 			for _, playerCar in playerCars do
 				local relative = car.along - playerCar.along
 				if relative > -TrafficConfig.DespawnBehind and relative < TrafficConfig.DespawnAhead then
@@ -219,8 +231,9 @@ local function populate()
 			local minAhead = if sparse then 150 else TrafficConfig.SpawnAhead * 0.7
 			local along = playerCar.along + random:NextNumber(minAhead, TrafficConfig.SpawnAhead)
 			local lane = random:NextInteger(1, Highway.LaneCount)
-			if canSpawnAt(lane, along, playerCars) then
-				spawnTraffic(lane, along)
+			local south = random:NextNumber() < ONCOMING_SHARE
+			if canSpawnAt(lane, south, along, playerCars) then
+				spawnTraffic(lane, south, along)
 			end
 		end
 	end
@@ -234,8 +247,10 @@ local function drive()
 		local position = car.body.Position
 		car.along = Highway.GetDistanceAlong(position)
 		car.lateral = Highway.GetLateralOffset(position)
+		-- The drive's sideways axis is the car's right, which is world -Right when southbound.
+		local sideSign = if car.south then -1 else 1
 		local correction = math.clamp(
-			(laneLateral(car.lane) - car.lateral) * LANE_CORRECTION_GAIN,
+			sideSign * (laneLateral(car.lane, car.south) - car.lateral) * LANE_CORRECTION_GAIN,
 			-LANE_CORRECTION_MAX,
 			LANE_CORRECTION_MAX
 		)
@@ -252,12 +267,15 @@ local function detectNearMisses()
 			state = {}
 			passState[player] = state
 		end
-		local speed = playerCar.body.AssemblyLinearVelocity.Magnitude
+		local velocity = playerCar.body.AssemblyLinearVelocity
+		local speed = velocity.Magnitude
+		-- +1 when the player drives along Direction, -1 when driving south: "ahead" flips.
+		local heading = if velocity:Dot(Highway.Direction) >= 0 then 1 else -1
 		local crashedRecently = lastCrash[player] ~= nil and now - lastCrash[player] < NearMissConfig.CrashGrace
 
 		for model, car in traffic do
 			local position = car.body.Position
-			local relative = Highway.GetDistanceAlong(position) - playerCar.along -- > 0: traffic is ahead
+			local relative = (Highway.GetDistanceAlong(position) - playerCar.along) * heading -- > 0: ahead
 			if math.abs(relative) > PASS_WINDOW then
 				state[model] = nil
 				continue
