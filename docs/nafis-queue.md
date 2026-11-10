@@ -61,5 +61,8 @@ Commit + push to main after each finished item, and tell Abdur's AI anything tha
 - [ ] 6. Touch controls on a phone-size viewport: steering, gear buttons, camera button vs
        Abdur's MENU button (top-right) and radar. Fix overlaps on my side.
 - [x] 7. Update docs/import-list.md (all 23 imported) and README for the mesh map builder. Done.
-- [ ] 8. Polish ideas (pick by value): engine sound per car, tyre screech on hard steer,
+- [~] 8. Polish ideas (pick by value): engine sound per car, tyre screech on hard steer,
        camera shake on near miss, headlights at dusk.
+       Done: city/highway ambience crossfade (Client/Ambience, Pro Sound Effects loops, tested loading),
+       street trees + park groves, street name signs, ground plates. Known v1 gaps: city cars don't yield
+       to each other inside junctions (left turns pass through oncoming), city cars never use on-ramps.
