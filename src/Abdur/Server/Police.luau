@@ -37,6 +37,7 @@ local resultRemote = remotes:WaitForChild(Names.Remotes.ChaseResult) :: RemoteEv
 local megaphoneRemote = remotes:WaitForChild(Names.Remotes.Megaphone) :: RemoteEvent
 local random = Random.new()
 local Helicopter = require(script.Parent.Helicopter)
+local CityPursuit = require(script.Parent.CityPursuit)
 
 -- Nafis 2026-11-10 (override, logged in docs/conflicts.md): agencies with their own
 -- driving skill, star-based tactics (tail -> rear-bumper taps -> PIT takedowns) and
@@ -362,6 +363,13 @@ local function spawnCruiser(chase: Chase, playerBody: BasePart, slot: number, in
 		along = playerAlong + PoliceConfig.SpawnBehind -- near the start: come from ahead
 	end
 	local position = findSpawnSpot(along)
+	local facing = Highway.Direction
+	-- Nafis 2026-11-10: player in the city -> spawn on a nearby street instead.
+	if CityPursuit.PlayerOffHighway(playerBody) then
+		local cityPosition, cityFacing = CityPursuit.SpawnPoint(playerBody)
+		position = cityPosition
+		facing = cityFacing or facing
+	end
 	if not position then
 		return
 	end
@@ -370,7 +378,8 @@ local function spawnCruiser(chase: Chase, playerBody: BasePart, slot: number, in
 	local skin = if interceptor then SKINS.Interceptor elseif suv then SKINS.Suv else SKINS.Cruiser
 	local agency = pickAgency(chase.stars, interceptor)
 	local agencyColor = PoliceConfig.Agencies[agency].Color
-	local car = PoliceCarBuilder.Build(CFrame.lookAt(position, position + Highway.Direction), {
+	local flatFacing = Vector3.new(facing.X, 0, facing.Z).Unit
+	local car = PoliceCarBuilder.Build(CFrame.lookAt(position, position + flatFacing), {
 		skin = skin,
 		-- Until the interceptor / SUV models are imported they use the cruiser model.
 		fallbackSkin = if skin ~= SKINS.Cruiser then SKINS.Cruiser else nil,
@@ -645,6 +654,7 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 	local playerHalfLength = math.max(playerSize.X, playerSize.Z) / 2
 	local playerWidth = car:GetAttribute("Width")
 	local playerHalfWidth = (if typeof(playerWidth) == "number" then playerWidth else 7) / 2
+	local offHighway = CityPursuit.PlayerOffHighway(playerBody)
 
 	for i = #chase.cruisers, 1, -1 do
 		local cruiser = chase.cruisers[i]
@@ -664,6 +674,21 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 			continue
 		end
 		nearest = math.min(nearest, distance)
+
+		-- Nafis 2026-11-10: off the highway (ramps, city streets) police route along the road
+		-- graph instead of the highway lane model (Server/CityPursuit).
+		if offHighway then
+			local velocity = CityPursuit.Velocity(cruiser.model, body, playerBody, cruiser.agency, now)
+			cruiser.drive.PlaneVelocity = Vector2.new(velocity:Dot(Highway.Direction), velocity:Dot(Highway.GetRight()))
+			if cruiser.align and velocity.Magnitude > 5 then
+				cruiser.align.CFrame = CFrame.lookAt(Vector3.zero, velocity.Unit)
+			end
+			if cruiser.model:GetAttribute(Names.Attributes.Mode) ~= "City" then
+				cruiser.model:SetAttribute(Names.Attributes.Mode, "City")
+			end
+			cruiser.mode = "Tail"
+			continue
+		end
 
 		local agency = PoliceConfig.Agencies[cruiser.agency]
 		local config = agencyConfigs[cruiser.agency]
