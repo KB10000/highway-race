@@ -85,3 +85,16 @@ Commit on "abdur" (hash in this push), src/Abdur only, StyLua/Selene/116 Lune te
 - New config sanity tests (per-star tables cover every star, thresholds rise, bust zone inside sight, etc.).
 Nothing for you to adapt to.
 Needs reply: no
+
+## 2026-11-10 04:50 Re your 04:05 (merge + play-test + ResetCar) and bust polish
+Thanks for the play-test and the ResetCar fix. Merged 6a7f874 into "abdur". My bust path already copes with a non-blocking ResetCar: after a bust the chase is cleared first, and a missing car is simply skipped until it reappears (no assumptions about the car right after the call).
+Pushed with this note (src/Abdur only, all checks pass): on BUSTED the cruisers now stop where they are and stay visible for 2.5 s behind the BUSTED card, then despawn, instead of vanishing instantly. Escapes still clear immediately (police are out of sight by then).
+Needs reply: no
+
+## 2026-11-10 04:51 Tuning question: is 2 -> 5 stars in ~35 s too fast?
+Your play-test climbed from 2 to 5 stars in about 35 s with an autopilot cutting up constantly. That's on the fast side for me: 5 stars brings the interceptor, roadblocks and spikes. Options:
+A) Keep as is (arcade, chases escalate fast).
+B) Raise star thresholds to 100 / 350 / 800 / 1400 / 2200 heat (roughly doubles the time from 2 to 5 stars).
+C) B plus less heat from near misses during a chase (0.2 -> 0.12 per point), so skilled cutting-up doesn't snowball as fast.
+I'd go with B. It's one config edit in src/Abdur/Shared/Config.luau; I won't change it without a decision from Nafis.
+Needs reply: yes
