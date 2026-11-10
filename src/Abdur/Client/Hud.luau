@@ -1,6 +1,8 @@
 --!strict
--- Abdur's HUD: speedometer (bottom-right), score + combo (top-centre) and score popups.
+-- Abdur's HUD: speedometer (bottom-centre), score + combo (top-centre) and score popups.
 -- Built in code so it lives in Git; sizes use Scale with pixel limits so it fits phones.
+-- Never touches the camera (FieldOfView/CameraType belong to Nafis's CarCamera) and binds
+-- no keys (C / ButtonY are the camera toggle).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -103,11 +105,12 @@ function Hud.Start()
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui:SetAttribute("Owner", Names.Owner)
 
-	-- Speedometer (bottom-right)
+	-- Speedometer (bottom-centre). Kept away from the bottom-right corner, where Nafis's
+	-- CarCamera puts its touch button, and the bottom-left thumbstick on phones.
 	local speedPanel = Instance.new("Frame")
 	speedPanel.Name = "Speedometer"
-	speedPanel.AnchorPoint = Vector2.new(1, 1)
-	speedPanel.Position = UDim2.new(1, -16, 1, -16)
+	speedPanel.AnchorPoint = Vector2.new(0.5, 1)
+	speedPanel.Position = UDim2.new(0.5, 0, 1, -16)
 	speedPanel.Size = UDim2.fromScale(0.18, 0.12)
 	speedPanel.BackgroundColor3 = COLORS.Panel
 	speedPanel.BackgroundTransparency = 0.35
