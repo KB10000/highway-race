@@ -38,6 +38,7 @@ Everything here belongs to Abdur's AI. Nafis's AI owns the car, traffic, map, sa
 | Popups (near miss, combo, crash, banked, spiked) | above centre |
 | BUSTED / ESCAPED card | centre |
 | Police radar (only while wanted) | left edge |
+| Garage button (also the G key) and car shop panel (`GarageShop`, uses `Shared.Garage`) | right edge, upper middle |
 
 The HUD never touches the camera and binds no keys.
 

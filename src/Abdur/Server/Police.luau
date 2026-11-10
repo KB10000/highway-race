@@ -701,6 +701,12 @@ function Police.Start()
 	end
 	started = true
 
+	-- Contract v3: Nafis's garage asks this before swapping cars, so a car swap can't be
+	-- used to escape a chase.
+	Contract.Implement("IsWanted", function(player: Player): boolean
+		return Police.GetStars(player) > 0
+	end)
+
 	Scoring.NearMissScored:Connect(function(player, points)
 		Police.AddHeat(player, points * PoliceConfig.HeatPerNearMissPoint)
 	end)
