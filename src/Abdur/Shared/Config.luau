@@ -55,6 +55,7 @@ Config.Police = {
 	RoadblockFromStars = 4,
 	InterceptorFromStars = 5, -- adds one extra, faster car
 	InterceptorSpeedFactor = 1.12,
+	SuvFromStars = 4, -- from this level, tailing (even-slot) cruisers are heavier PoliceSUVs
 
 	-- Cruiser driving.
 	-- Collision box (studs). Plain numbers so this file stays pure for Lune tests.

@@ -45,6 +45,7 @@ local CAR_SIZE = PoliceCarBuilder.Size
 local SKINS = {
 	Cruiser = "PoliceCruiser",
 	Interceptor = "PoliceInterceptor",
+	Suv = "PoliceSUV",
 }
 local SAWHORSE_FALLBACK = { size = Vector3.new(6, 3, 0.4), color = Color3.fromRGB(255, 120, 20) }
 local SPIKE_FALLBACK = { size = Vector3.new(12.6, 0.3, 1), color = Color3.fromRGB(30, 30, 34) }
@@ -263,10 +264,13 @@ local function spawnCruiser(chase: Chase, playerBody: BasePart, slot: number, in
 		return
 	end
 
+	local suv = not interceptor and chase.stars >= PoliceConfig.SuvFromStars and slot % 2 == 0
+	local skin = if interceptor then SKINS.Interceptor elseif suv then SKINS.Suv else SKINS.Cruiser
 	local car = PoliceCarBuilder.Build(CFrame.lookAt(position, position + Highway.Direction), {
-		skin = if interceptor then SKINS.Interceptor else SKINS.Cruiser,
-		-- Until the interceptor model is imported, it uses the cruiser model, tinted darker.
-		fallbackSkin = if interceptor then SKINS.Cruiser else nil,
+		skin = skin,
+		-- Until the interceptor / SUV models are imported they use the cruiser model
+		-- (the interceptor tinted darker).
+		fallbackSkin = if skin ~= SKINS.Cruiser then SKINS.Cruiser else nil,
 		tintSkin = interceptor,
 		color = if interceptor then INTERCEPTOR_COLOR else CRUISER_COLOR,
 		driven = true,
