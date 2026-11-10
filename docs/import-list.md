@@ -30,6 +30,6 @@ Nafis imports each FBX with Studio's **File → Import 3D** (Scale Unit: **Stud*
 | 24-44 | art/export/Nafis/City*.fbx (21 files: Brownstone, Tenement, ArtDecoTower, GlassTower, BillboardTower, StreetSegment, Intersection, RampTile, TrafficLight, StreetLamp, Hydrant, SubwayEntrance, Newsstand, ExitSign, RouteShield, BridgeTower, BridgeDeck, StreetSign, SoundWall, CrashCushion, RoadsideBillboard) | Assets/Nafis/City/<name without "City"> | Nafis |
 
 **Imported (2026-11-10):** 1-23, all of them, and the highway map has been rebuilt from the Blender pieces.
-**Waiting:** 24-44, the city kit. After import, Nafis's AI moves the pieces to Assets/Nafis/City and reruns tools/roblox/BuildCity.luau.
+**Imported (2026-11-10, afternoon):** 24-44, the city kit; sorted by tools/roblox/SetupCityKit.luau and the city rebuilt.
 
 Import settings: Scale Unit Stud, Anchored off, Set Pivot to Scene Origin checked, Merge Meshes off.

@@ -52,6 +52,33 @@ local function template(name: string): Model?
 	return if found and found:IsA("Model") then found else nil
 end
 
+-- Mesh collision hulls wrap separate pieces into one shape (kerbs, pole + arm, gantries),
+-- so kit pieces that span roads are visual only and get invisible box colliders.
+local function visualOnly(model: Instance)
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+		end
+	end
+end
+
+local function collider(parent: Instance, size: Vector3, cf: CFrame, tag: string?): Part
+	local p = Instance.new("Part")
+	p.Name = "Collider"
+	p.Anchored = true
+	p.Size = size
+	p.CFrame = cf
+	p.Transparency = 1
+	p.CastShadow = false
+	p.Parent = parent
+	if tag then
+		CollectionService:AddTag(p, tag)
+	end
+	return p
+end
+
 local function part(parent: Instance, name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material)
 	local p = Instance.new("Part")
 	p.Name = name
@@ -75,10 +102,11 @@ end
 -- Clones a kit piece so its bottom centre sits at `cf`; stretches it along its local
 -- X/Z (Roblox axes) by sx/sz without changing height.
 local function place(piece: Model, parent: Instance, cf: CFrame, sx: number?, sz: number?): Model
+	-- Kit pieces are imported with "pivot at scene origin": the pivot is the Blender origin
+	-- (bottom centre of the footprint, or the deck top for BridgeDeck, the pole base for
+	-- lights), so placing by pivot keeps asymmetric pieces where they belong.
 	local model = piece:Clone()
-	local box, size = model:GetBoundingBox()
-	local bottom = box * CFrame.new(0, -size.Y / 2, 0)
-	model:PivotTo(cf * bottom:Inverse() * model:GetPivot())
+	model:PivotTo(cf)
 	if (sx and sx ~= 1) or (sz and sz ~= 1) then
 		local x, z = sx or 1, sz or 1
 		for _, p in model:GetDescendants() do
@@ -127,6 +155,31 @@ local function nearRamp(position: Vector3, radius: number): boolean
 	return false
 end
 
+-- Does any ramp pass through the barrier line at `lateral` within this 256-long barrier
+-- piece (centred at `along`)? Checks every ramp segment against the barrier strip.
+local function rampCrossesBarrier(lateral: number, along: number): boolean
+	for _, lane in ramps do
+		for i = 1, #lane.points - 1 do
+			local la = Highway.GetLateralOffset(lane.points[i])
+			local lb = Highway.GetLateralOffset(lane.points[i + 1])
+			local aa = Highway.GetDistanceAlong(lane.points[i])
+			local ab = Highway.GetDistanceAlong(lane.points[i + 1])
+			-- Ramp is 16 wide: treat the barrier as a band +-9 around its line.
+			local lo, hi = math.min(la, lb) - 9, math.max(la, lb) + 9
+			if
+				lateral >= lo
+				and lateral <= hi
+				and math.max(aa, ab) > along - 128
+				and math.min(aa, ab) < along + 128
+			then
+				return true
+			end
+		end
+	end
+	return false
+end
+local _ = nearRamp
+
 for _, tile in highwayMap:GetChildren() do
 	if not tile:IsA("Folder") then
 		continue
@@ -149,7 +202,11 @@ for _, tile in highwayMap:GetChildren() do
 		if (scenery and (inRange(along, cityA, cityB) or river)) or bridged then
 			child:Destroy()
 			edited.removed += 1
-		elseif child.Name == "Barrier" and math.abs(lateral) > 40 and nearRamp(cf.Position, 40) then
+		elseif
+			(child.Name == "Barrier" or child.Name == "LightPole")
+			and math.abs(lateral) > 30
+			and rampCrossesBarrier(lateral, along)
+		then
 			child:Destroy()
 			edited.barriersCut += 1
 		end
@@ -173,11 +230,11 @@ for _, range in City.Rivers do
 	bridge.Parent = city
 	for along = range[1] + 128, range[2] - 128, 256 do
 		if deck then
-			local m = place(deck, bridge, at(carriagewayCentre, along, -11))
-			for _, p in m:GetDescendants() do
-				if p:IsA("BasePart") and p.Name == "Deck" then
-					CollectionService:AddTag(p, "Road")
-				end
+			local m = place(deck, bridge, at(carriagewayCentre, along, 0)) -- origin = deck top = road surface
+			visualOnly(m)
+			collider(bridge, Vector3.new(170, 1, 256), at(carriagewayCentre, along, -0.5), "Road")
+			for _, side in { -1, 1 } do
+				collider(bridge, Vector3.new(1, 4, 256), at(carriagewayCentre + side * 84, along, 2), "Barrier")
 			end
 		else
 			local d = part(
@@ -217,7 +274,10 @@ for _, range in City.Rivers do
 	end
 	for _, along in { range[1] + 60, range[2] - 60 } do
 		if tower then
-			place(tower, bridge, at(carriagewayCentre, along, -40))
+			visualOnly(place(tower, bridge, at(carriagewayCentre, along, -40)))
+			for _, side in { -1, 1 } do
+				collider(bridge, Vector3.new(12, 200, 20), at(carriagewayCentre + side * 91, along, 60), "Barrier")
+			end
 		else
 			for _, side in { -1, 1 } do
 				part(
@@ -253,7 +313,11 @@ local function streetPiece(x: number, along: number, length: number, acrossHighw
 	local forward = if acrossHighway then Highway.GetRight() else Highway.Direction
 	local cf = at(x, along, surface - Highway.Origin.Y - 1, forward)
 	if segment then
-		place(segment, streets, cf, 1, length / 90)
+		visualOnly(place(segment, streets, cf, 1, length / 90))
+		collider(streets, Vector3.new(ROAD, 1, length), cf * CFrame.new(0, 0.5, 0), "Road")
+		for _, side in { -1, 1 } do
+			collider(streets, Vector3.new(16, 1.6, length), cf * CFrame.new(side * (ROAD / 2 + 8), 0.8, 0))
+		end
 	else
 		local road = part(
 			streets,
@@ -293,7 +357,14 @@ for _, side in { "E", "W" } do
 			local along = City.StreetAlong(j)
 			local cf = at(x, along, -1)
 			if intersection then
-				place(intersection, streets, cf)
+				visualOnly(place(intersection, streets, cf))
+				collider(streets, Vector3.new(SW, 1, SW), cf * CFrame.new(0, 0.5, 0), "Road")
+				for _, sx in { -1, 1 } do
+					for _, sz in { -1, 1 } do
+						local o = ROAD / 2 + 8
+						collider(streets, Vector3.new(16, 1.6, 16), cf * CFrame.new(sx * o, 0.8, sz * o))
+					end
+				end
 			else
 				local road = part(
 					streets,
@@ -532,6 +603,10 @@ for along = 600, Highway.WrapAt - 600, 1400 do
 	local model: Model
 	if boardTemplate then
 		model = place(boardTemplate, boards, cf)
+		visualOnly(model)
+		for _, sx in { -12, 12 } do
+			collider(model, Vector3.new(2, 34, 2), cf * CFrame.new(sx, 17, 1.5), "Barrier")
+		end
 	else
 		model = Instance.new("Model")
 		model.Name = "RoadsideBillboard"
@@ -687,11 +762,22 @@ local function pickKind(side: string, k: number, along: number): Kind
 	return KINDS.Brownstone
 end
 
-local function building(kind: Kind, x: number, along: number, facing: Vector3)
+local function building(kind: Kind, x: number, along: number, facing: Vector3, lotW: number, lotD: number)
 	local cf = at(x, along, KERB_TOP - surface, facing)
 	local piece = template(kind.name)
 	if piece then
-		place(piece, buildings, cf)
+		-- Fit the Blender building (stoops, fire escapes, awnings included) inside its lot:
+		-- shrink uniformly if needed, then centre its footprint on the lot.
+		local model = place(piece, buildings, cf)
+		local _, size = model:GetBoundingBox()
+		local fit = math.min(1, (lotW - 1) / size.X, (lotD - 1) / size.Z)
+		if fit < 1 then
+			model:ScaleTo(model:GetScale() * fit)
+		end
+		local box, newSize = model:GetBoundingBox()
+		local target = cf.Position + Vector3.new(0, newSize.Y / 2, 0)
+		local offset = target - box.Position
+		model:PivotTo(model:GetPivot() + offset)
 		return
 	end
 	local h = kind.size.Y * rng:NextNumber(0.75, 1.15)
@@ -724,7 +810,7 @@ for _, side in { "E", "W" } do
 					if w < 20 then
 						break
 					end
-					building(kind, cursor + w / 2, row[1], row[2])
+					building(kind, cursor + w / 2, row[1], row[2], w, depth)
 					cursor += w + 1
 				end
 			end
@@ -754,6 +840,8 @@ local function trafficLight(position: Vector3, facing: Vector3, group: string)
 	local model: Model
 	if lightTemplate then
 		model = place(lightTemplate, props, cf)
+		visualOnly(model)
+		collider(model, Vector3.new(1, 20, 1), cf * CFrame.new(0, 10, 0), "Barrier")
 	else
 		model = Instance.new("Model")
 		model.Name = "TrafficLight"
@@ -817,7 +905,9 @@ for _, side in { "E", "W" } do
 				if lampTemplate then
 					-- The imported lamp's arm points local -X (FBX mirror): facing c2 * Direction
 					-- makes local -X point back toward the avenue's centre.
-					place(lampTemplate, props, CFrame.lookAt(spot, spot + Highway.Direction * c[2]))
+					local lampCf = CFrame.lookAt(spot, spot + Highway.Direction * c[2])
+					visualOnly(place(lampTemplate, props, lampCf))
+					collider(props, Vector3.new(0.8, 27, 0.8), lampCf * CFrame.new(0, 13.5, 0), "Barrier")
 				else
 					part(
 						props,
@@ -839,6 +929,8 @@ for _, side in { "E", "W" } do
 				local signTemplate = template("StreetSign")
 				if signTemplate then
 					sign = place(signTemplate, props, cf)
+					visualOnly(sign)
+					collider(sign, Vector3.new(0.4, 13, 0.4), cf * CFrame.new(0, 6.5, 0), "Barrier")
 				else
 					sign = Instance.new("Model")
 					sign.Name = "StreetSign"
@@ -898,6 +990,10 @@ for i, exit in City.Exits() do
 	local gantry: Model
 	if exitTemplate then
 		gantry = place(exitTemplate, signs, cf)
+		visualOnly(gantry)
+		for _, sx in { -42, 42 } do
+			collider(gantry, Vector3.new(1.8, 30, 1.8), cf * CFrame.new(sx, 15, 0), "Barrier")
+		end
 	else
 		gantry = Instance.new("Model")
 		gantry.Name = "ExitSign"

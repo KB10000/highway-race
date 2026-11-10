@@ -85,9 +85,46 @@ local MODEL_LOOKS: { [string]: { [string]: { any } } } = {
 	TrafficLight = { Pole = { C(30, 32, 30), M.Metal } },
 }
 
--- Big walk-through-able geometry gets precise collisions; small props a box.
-local PRECISE = { BridgeDeck = true, BridgeTower = true, ExitSign = true, RampTile = true }
-local BOX = { Hydrant = true, Newsstand = true, StreetSign = true, RouteShield = true, StreetLamp = true }
+-- Collision shapes. A Hull wraps every piece of a mesh in one convex shape, so meshes made
+-- of separate strips (kerbs, sidewalks, pole + arm) would grow invisible slabs over the
+-- road: those use PreciseConvexDecomposition. Small solid props use a Box.
+local PRECISE = {
+	BridgeDeck = true,
+	BridgeTower = true,
+	ExitSign = true,
+	RampTile = true,
+	StreetSegment = true,
+	Intersection = true,
+	TrafficLight = true,
+	StreetLamp = true,
+	RoadsideBillboard = true,
+	SubwayEntrance = true,
+}
+local BOX = { Hydrant = true, Newsstand = true, StreetSign = true, RouteShield = true }
+-- Facade details never block anything (the building Body does).
+local NO_COLLIDE = {
+	Windows = true,
+	Trim = true,
+	Railings = true,
+	FireEscape = true,
+	AC = true,
+	Awning1 = true,
+	Awning2 = true,
+	Awning3 = true,
+	Awning4 = true,
+	Mullions = true,
+	Crown = true,
+	ScreenFrames = true,
+	Stoop = true,
+	Door = true,
+	TankLegs = true,
+	WaterTank = true,
+	Shopfront = true,
+	Entrance = true,
+	Cables = true,
+	Lids = true,
+	Joints = true,
+}
 
 local assets = ReplicatedStorage:FindFirstChild("Assets") or Instance.new("Folder")
 assets.Name = "Assets"
@@ -99,12 +136,24 @@ local cityFolder = nafis:FindFirstChild("City") or Instance.new("Folder")
 cityFolder.Name = "City"
 cityFolder.Parent = nafis
 
-local moved = {}
+-- Imported models sit in Workspace as "City<Name>"; models already in the folder are
+-- re-processed too (rerunning this script after changing the tables above).
+local candidates = {}
 for _, model in workspace:GetChildren() do
-	if not model:IsA("Model") or model.Name:sub(1, 4) ~= "City" then
-		continue
+	if model:IsA("Model") and model.Name:sub(1, 4) == "City" then
+		table.insert(candidates, { model = model, name = model.Name:sub(5) })
 	end
-	local name = model.Name:sub(5)
+end
+for _, model in cityFolder:GetChildren() do
+	if model:IsA("Model") then
+		table.insert(candidates, { model = model, name = model.Name })
+	end
+end
+
+local moved = {}
+for _, candidate in candidates do
+	local model = candidate.model
+	local name = candidate.name
 	local overrides = MODEL_LOOKS[name] or {}
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then
@@ -123,9 +172,9 @@ for _, model in workspace:GetChildren() do
 			end
 			-- Decorative bits never block cars.
 			if
-				part.Name == "Markings"
+				NO_COLLIDE[part.Name]
+				or part.Name == "Markings"
 				or part.Name == "CentreLine"
-				or part.Name == "Joints"
 				or part.Name == "Manhole"
 			then
 				part.CanCollide = false
@@ -134,7 +183,7 @@ for _, model in workspace:GetChildren() do
 		end
 	end
 	local old = cityFolder:FindFirstChild(name)
-	if old then
+	if old and old ~= model then
 		old:Destroy()
 	end
 	model.Name = name

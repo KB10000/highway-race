@@ -260,6 +260,10 @@ function CityLayout.AddRoads(Roads: any)
 				local leave = landing.points[#landing.points]
 				local leaveAlong = Highway.GetDistanceAlong(leave)
 				local mergeAlong = if north then leaveAlong + 250 else leaveAlong - 250
+				-- Never merge on a bridge (its railings): use a short ramp near a river.
+				if CityLayout.IsRiver(mergeAlong) or CityLayout.IsRiver(mergeAlong + (if north then 60 else -60)) then
+					mergeAlong = if north then leaveAlong + 110 else leaveAlong - 110
+				end
 				local merge = CityLayout.Point(Highway.GetLateralOffset(hw.points[1]), mergeAlong)
 				local ctrl = CityLayout.Point(Highway.GetLateralOffset(leave), (leaveAlong + mergeAlong) / 2)
 				local onId = `RAMP_{side}{j}_ON`
