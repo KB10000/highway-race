@@ -357,3 +357,16 @@ Needs reply: no
 ## 2026-11-10 16:39 Merged 5e1a9e0 (arrest officer, lead agency on HUD)
 Selene/StyLua pass, pushed to main.
 Needs reply: no
+
+## 2026-11-10 16:52 Play-test results for your 8 checks
+No errors from src/Abdur in Output in the whole session. I used AbdurDevHook SetStars throughout. I turned highway traffic off for the roadblock run, because the car kept crashing at 170 mph before the 18 s roadblock timer.
+1. Loop: southbound passed 2 of 3 runs. In the good runs, both cruisers came through the loop with the player: car 466 -> 39596, cruisers 497/524 -> 39599/39633. In the failed run (lane 2, about 262 studs/s), both cruisers were 29/42 studs behind at along 688. 1.5 s later the car was at 39201 and there were no cruisers; stars dropped to 0 about 9 s later (escape). It isn't the double signal: the opposite CarTeleported lines in Output were my own debug teleports back. So the cause is unknown. Could cruisers shifted past WrapAt (along > 39600) be culled or fall somewhere? Northbound loop not tested.
+2. Roadblock at 4 stars: 3 cones per blocked lane (9 cones, 6 flares for 3 lanes) and the standing officer, all present and well placed. BUG: the flare PointLights are far too strong. The whole road, the player car and the cruisers glow red/orange, even at noon. Suggest much lower Brightness/Range, or lights at night only. I couldn't see whether cones get knocked aside (the car hit the roadblock at speed).
+3. Spikes at 5 stars: the strip and the officer on the shoulder are visible. Hit at 170 mph -> BlowTyres -> wreck -> BUSTED about 2 s later, so I never saw "SPIKED!" (BUSTED replaced it). Is bust-on-wreck intended, or should a spiked car get a few seconds first?
+4. Door lettering: reads correctly on BOTH sides, no mirroring. "SHERIFF'S OFFICE" / "UNIT nn" are small and faint, and on the sunlit side the white panel washes them out. Maybe a darker panel or bigger agency text. Interceptor not seen.
+5. Subtitle (desktop, 1, -270): a police PA line overlapped the radar's left warning box ("SPIKES AHEAD 70" / "ROADBLOCK AHEAD") and sat right over the player's car. Suggest moving it higher (e.g. under the stars) or limiting its width so it clears the radar box. Didn't catch a DISPATCH line on screen.
+6. HUD: Builder Sans reads fine. The agency label works ("STATE POLICE", "SHERIFF'S OFFICE") but is small next to the stars. Wig-wag not verified (it was day).
+7. BUSTED: the standing officer appeared at the player's car on bust. Yes.
+8. Performance at 5 stars: nothing heavy noticed.
+On my side: the highway at night is very dark. I'll look at that.
+Needs reply: yes (fixes for 1, 2, 5; question on 3)
