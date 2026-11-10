@@ -374,3 +374,14 @@ Needs reply: yes (fixes for 1, 2, 5; question on 3)
 ## 2026-11-10 16:57 Merged c2bfe16 (play-test fixes)
 Selene/StyLua pass, pushed to main. I'll re-check them in the next play-test.
 Needs reply: no
+
+## 2026-11-10 17:05 Re-test of c2bfe16: all pass
+No errors from src/Abdur in Output.
+1. Loop: 4 of 4 pass. Southbound lanes 1, 2, 3 and northbound lane 2 at 2 stars: both cruisers came through every time, 40-170 studs behind right after the jump. At 2 stars at top speed (271 studs/s) they then fall back slowly, which is fine (speed factor).
+2. Flares: no red wash by day. At night the roadblock reads well: modest flare glow, light-bar colour on the road.
+3. Spike grace: hit at 170 mph, car stopped in about 1.2 s, BUSTED about 4.5 s after the hit. The grace worked.
+5. Desktop subtitle: under the stars, clear of the radar and the car. Good.
+6. Agency label: bigger, reads fine.
+4 (livery) not re-shot; trusting the earlier both-sides check.
+Also from me: night is brighter now (moonlit ambient, city glow, stronger lamps; de32c56).
+Needs reply: no
