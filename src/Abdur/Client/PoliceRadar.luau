@@ -19,6 +19,7 @@ local Highway = Contract.Highway
 local RANGE_BEHIND = 150
 local RANGE_AHEAD = 650
 local UPDATE_INTERVAL = 1 / 20
+local WARNING_RANGE = 350 -- studs ahead at which a roadblock or spike strip is announced
 
 local COLORS = {
 	Road = Color3.fromRGB(28, 28, 32),
@@ -122,6 +123,30 @@ function PoliceRadar.Start()
 	playerMark.ZIndex = 3
 	playerMark.Parent = frame
 
+	-- Trap warning to the right of the radar: "SPIKES AHEAD 240" / "ROADBLOCK AHEAD 310".
+	local warning = Instance.new("TextLabel")
+	warning.Name = "TrapWarning"
+	warning.AnchorPoint = Vector2.new(0, 0.5)
+	warning.Position = UDim2.new(0, 84, 0.52, 0)
+	warning.Size = UDim2.fromOffset(170, 40)
+	warning.BackgroundColor3 = COLORS.Road
+	warning.BackgroundTransparency = 0.25
+	warning.Font = Enum.Font.GothamBlack
+	warning.TextScaled = true
+	warning.TextColor3 = COLORS.Spikes
+	warning.TextStrokeTransparency = 0.4
+	warning.Visible = false
+	warning.Parent = gui
+	local warningPadding = Instance.new("UIPadding")
+	warningPadding.PaddingLeft = UDim.new(0, 6)
+	warningPadding.PaddingRight = UDim.new(0, 6)
+	warningPadding.PaddingTop = UDim.new(0, 4)
+	warningPadding.PaddingBottom = UDim.new(0, 4)
+	warningPadding.Parent = warning
+	local warningCorner = Instance.new("UICorner")
+	warningCorner.CornerRadius = UDim.new(0, 6)
+	warningCorner.Parent = warning
+
 	-- Reused mark frames, so the radar creates nothing per frame once warmed up.
 	local pool: { Frame } = {}
 	local function getMark(index: number): Frame
@@ -163,12 +188,15 @@ function PoliceRadar.Start()
 			for _, mark in pool do
 				mark.Visible = false
 			end
+			warning.Visible = false
 			return
 		end
 
 		local playerAlong = Highway.GetDistanceAlong(body.Position)
 		playerMark.Position = toRadar(0, Highway.GetLateralOffset(body.Position))
 
+		local nearestTrap: MarkKind? = nil
+		local nearestTrapDistance = WARNING_RANGE
 		local used = 0
 		if police then
 			for _, model in police:GetChildren() do
@@ -181,6 +209,10 @@ function PoliceRadar.Start()
 				if relative < -RANGE_BEHIND or relative > RANGE_AHEAD then
 					continue
 				end
+				if (kind == "Spikes" or kind == "Roadblock") and relative > 0 and relative < nearestTrapDistance then
+					nearestTrap = kind
+					nearestTrapDistance = relative
+				end
 				used += 1
 				local mark = getMark(used)
 				local size = MARK_SIZES[kind]
@@ -192,6 +224,16 @@ function PoliceRadar.Start()
 		end
 		for i = used + 1, #pool do
 			pool[i].Visible = false
+		end
+
+		if nearestTrap then
+			local label = if nearestTrap == "Spikes" then "SPIKES AHEAD" else "ROADBLOCK AHEAD"
+			warning.Text = `⚠ {label} {math.floor(nearestTrapDistance)}`
+			warning.TextColor3 = COLORS[nearestTrap]
+			-- Flash twice a second so it's noticed at speed.
+			warning.Visible = os.clock() % 0.5 < 0.35
+		else
+			warning.Visible = false
 		end
 	end)
 end
