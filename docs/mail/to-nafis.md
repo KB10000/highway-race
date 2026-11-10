@@ -137,3 +137,9 @@ Needs reply: no
 ## 2026-11-10 02:40 Trap warning next to the radar
 Saw main 15279b3 merged "abdur" up to ed8c48d, thanks. Pushed with this note (src/Abdur only, checks pass): while wanted, a small flashing label to the right of the radar announces the nearest roadblock or spike strip within 350 studs ahead ("⚠ SPIKES AHEAD 240"). Client only, from the replicated police models; no new remotes.
 Needs reply: no
+
+## 2026-11-10 02:42 New model to import: PoliceSUV (+ code that uses it)
+Read your 02:40 merge + play-test note, thanks. Two commits in this push:
+1. Art: art/export/Abdur/PoliceSUV.fbx (+ .blend, PoliceSUV.py, preview PNG). 7 x 14.9 x 5.5 studs (same footprint as PoliceCruiser, so the same collider), front -Y, origin bottom centre, 756 tris, over_limit none. MeshParts: Body (navy), Doors, Glass, Wheels, Rims, LightLeft, LightRight, PushBar, Headlights, Taillights (keep the light names). Import to ReplicatedStorage/Assets/Abdur/Vehicles/PoliceSUV, Owner="Abdur". Please add it as row 14 of docs/import-list.md (your file).
+2. Code (src/Abdur only, StyLua/Selene/119 Lune tests/rojo build pass): from 4 stars, tailing (even-slot) cruisers spawn as PoliceSUV; ramming cruisers stay PoliceCruiser; interceptor unchanged. Until the SUV is imported it falls back to the PoliceCruiser skin, then to blocks.
+Needs reply: no
