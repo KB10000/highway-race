@@ -18,6 +18,21 @@ His answers:
   NY 9A and FDR Drive, plus street exits (e.g. "42 St"). The shields are the generic US
   interstate / state route shapes, with no agency logos.
 
+## Feel: arcade driving, very realistic world
+The driving stays arcade (fast, forgiving, snappy lane changes). The theme and atmosphere
+should be REALLY realistic, with lots of depth:
+- Detailed Blender buildings: window grids, ledges, fire escapes, rooftop water tanks, AC
+  units, storefronts with awnings and lit shop windows. Varied heights so the skyline reads
+  as Manhattan.
+- Street depth: worn asphalt, manhole covers with steam, crosswalk paint, kerbs, hydrants,
+  newsstands, subway entrances, trash bags, scaffolding, parked cars, yellow-taxi style cabs
+  in traffic.
+- Highway depth: real lane paint, rumble strips, reflectors, concrete joints, sound walls,
+  overhead lights, exit gore areas with crash cushions, green signs with real NYC numbers.
+- Lighting: realistic Future lighting, haze over the river, glowing Times Square screens,
+  later a day/night cycle with lit windows and streetlights.
+- Sound: city ambience (horns, sirens far off, crowd chatter near the plaza), highway roar.
+
 ## Layout (first pass, all sizes in studs)
 - Highway axis stays along -Z (northbound). The southbound carriageway sits at -X across a
   6-stud median with a Jersey barrier. Each side has 4 lanes of 14 and a 10 shoulder.
