@@ -28,7 +28,9 @@ CityLayout.StreetWidth = 80 -- kerb to kerb + sidewalks (Blender StreetSegment)
 CityLayout.LaneWidth = 12
 CityLayout.SpeedMph = 35
 CityLayout.ExitEvery = 4 -- an exit + entrance pair every 4 cross streets (800 along)
-CityLayout.Rivers = { { 2450, 2950 }, { 9050, 9550 } } -- along ranges under the bridges
+-- Along ranges under the bridges. Aligned to the highway's 256 road tiles (centres at
+-- -72 + 256n) so whole tiles become bridge deck: tiles 10-11 and 37-38.
+CityLayout.Rivers = { { 2360, 2872 }, { 9272, 9784 } }
 CityLayout.PlazaAlong = 6000 -- Times Square-style plaza, both sides of the highway
 
 export type Side = "E" | "W"
