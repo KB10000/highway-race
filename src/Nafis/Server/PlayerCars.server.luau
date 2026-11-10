@@ -104,15 +104,35 @@ local function spawnCar(player: Player)
 	car.Parent = getCarsFolder()
 	cars[player] = car
 
-	local seat = car:FindFirstChildOfClass("VehicleSeat")
-	if seat then
-		character:PivotTo(seat.CFrame + Vector3.new(0, 3, 0))
-		seat:Sit(humanoid)
-	end
 	local body = car.PrimaryPart
-	if body then
-		pcall(body.SetNetworkOwner, body, player)
+	local seat = car:FindFirstChildOfClass("VehicleSeat")
+	if not seat then
+		return
 	end
+	-- Sit can be ignored while the humanoid is still leaving the old car's seat
+	-- (ResetCar destroys it the same frame), so retry until the player is in.
+	task.spawn(function()
+		for _ = 1, 10 do
+			if not car.Parent or humanoid.Health <= 0 or player.Character ~= character then
+				return
+			end
+			if seat.Occupant == humanoid then
+				break
+			end
+			if humanoid.SeatPart and humanoid.SeatPart ~= seat then
+				humanoid.Sit = false
+			end
+			character:PivotTo(seat.CFrame + Vector3.new(0, 3, 0))
+			seat:Sit(humanoid)
+			task.wait(0.2)
+		end
+		if seat.Occupant ~= humanoid then
+			warn(`[PlayerCars] Couldn't seat {player.Name} in their car`)
+		end
+		if body and car.Parent then
+			pcall(body.SetNetworkOwner, body, player)
+		end
+	end)
 end
 
 -- Distance from a point to the nearest point on a part's box (big barrier
