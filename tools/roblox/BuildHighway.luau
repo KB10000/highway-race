@@ -332,6 +332,33 @@ local function buildFromMeshes()
 					end
 				end
 			end
+			-- Paint the street on top: double yellow centre line and white edge lines
+			-- (the deck mesh is plain asphalt).
+			local deckRoad = overpass:FindFirstChild("DeckRoad", true)
+			if deckRoad and deckRoad:IsA("BasePart") then
+				local top = deckRoad.CFrame * CFrame.new(0, deckRoad.Size.Y / 2 + 0.03, 0)
+				local span = deckRoad.Size.X - 4
+				local function line(z: number, color: Color3)
+					local mark = Instance.new("Part")
+					mark.Name = "LaneLine"
+					mark.Anchored = true
+					mark.Size = Vector3.new(span, 0.05, 0.45)
+					mark.CFrame = top * CFrame.new(0, 0, z)
+					mark.Color = color
+					mark.Material = Enum.Material.SmoothPlastic
+					mark.CanCollide = false
+					mark.CanQuery = false
+					mark.CanTouch = false
+					mark.CastShadow = false
+					mark.Parent = overpass
+				end
+				local yellow, white = Color3.fromRGB(230, 180, 40), Color3.fromRGB(232, 232, 226)
+				line(-0.4, yellow)
+				line(0.4, yellow)
+				local edge = deckRoad.Size.Z / 2 - 1.2
+				line(-edge, white)
+				line(edge, white)
+			end
 		end
 		for _, side in { -1, 1 } do
 			for _ = 1, if #scenery.trees > 0 then TREES_PER_SIDE else 0 do

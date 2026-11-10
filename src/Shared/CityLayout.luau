@@ -107,6 +107,17 @@ type Junction = {
 	outgoing: { [Heading]: { string } },
 }
 
+-- Ramp shape resolution: fine enough that the ramp pieces built along it read as one
+-- smooth curve (the old 4 / 6 steps showed visible kinks).
+local CURVE_STEPS = 12
+local SLOPE_STEPS = 18
+
+-- Smoothstep: the slope starts and ends flat, so a ramp rolls into its climb/descent
+-- instead of folding at a hard angle.
+local function ease(t: number): number
+	return t * t * (3 - 2 * t)
+end
+
 local function bezier(a: Vector3, c: Vector3, b: Vector3, steps: number): { Vector3 }
 	local points = {}
 	for i = 0, steps do
@@ -284,15 +295,20 @@ function CityLayout.AddRoads(Roads: any)
 		local H = Highway.GetElevation(exitStart)
 		local off = {}
 		for _, p in
-			bezier(at(hwLateral, exitStart, H), at(hwLateral, topAlong, H), at(corridor, topAlong + dir * 40, H), 4)
+			bezier(
+				at(hwLateral, exitStart, H),
+				at(hwLateral, topAlong, H),
+				at(corridor, topAlong + dir * 40, H),
+				CURVE_STEPS
+			)
 		do
 			table.insert(off, p)
 		end
-		for step = 1, 6 do -- straight descent in the corridor
-			local t = step / 6
+		for step = 1, SLOPE_STEPS do -- descent in the corridor, eased at the top and bottom
+			local t = step / SLOPE_STEPS
 			table.insert(
 				off,
-				at(corridor, (topAlong + dir * 40) + (bottomAlong - topAlong - dir * 40) * t, H * (1 - t))
+				at(corridor, (topAlong + dir * 40) + (bottomAlong - topAlong - dir * 40) * t, H * (1 - ease(t)))
 			)
 		end
 		local landingLateral = Highway.GetLateralOffset(landing.points[1])
@@ -301,7 +317,7 @@ function CityLayout.AddRoads(Roads: any)
 				at(corridor, bottomAlong, 0),
 				at(corridor, bottomAlong + dir * 40, 0),
 				at(landingLateral, mergeFrontAlong, 0),
-				4
+				CURVE_STEPS
 			)
 		do
 			if i > 1 then
@@ -331,21 +347,21 @@ function CityLayout.AddRoads(Roads: any)
 				leavePoint,
 				at(Highway.GetLateralOffset(leavePoint), leaveAlong + dir * 50, 0),
 				at(corridor, climbStart, 0),
-				4
+				CURVE_STEPS
 			)
 		do
 			table.insert(on, p)
 		end
-		for step = 1, 6 do
-			local t = step / 6
-			table.insert(on, at(corridor, climbStart + (climbEnd - climbStart) * t, topH * t))
+		for step = 1, SLOPE_STEPS do -- climb, eased at the bottom and top
+			local t = step / SLOPE_STEPS
+			table.insert(on, at(corridor, climbStart + (climbEnd - climbStart) * t, topH * ease(t)))
 		end
 		for i, p in
 			bezier(
 				at(corridor, climbEnd, topH),
 				at(corridor, climbEnd + dir * 60, topH),
 				at(hwLateral, mergeAlong, topH),
-				4
+				CURVE_STEPS
 			)
 		do
 			if i > 1 then

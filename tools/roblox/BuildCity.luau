@@ -131,6 +131,26 @@ local function place(piece: Model, parent: Instance, cf: CFrame, sx: number?, sz
 	return model
 end
 
+-- A painted line on a road surface: `cf` is its centre on the surface, facing along it.
+-- Visual only.
+local LINE_WHITE = Color3.fromRGB(232, 232, 226)
+local function laneLine(parent: Instance, cf: CFrame, width: number, length: number, color: Color3?)
+	local p = Instance.new("Part")
+	p.Name = "LaneLine"
+	p.Anchored = true
+	p.Size = Vector3.new(width, 0.05, length)
+	p.CFrame = cf
+	p.Color = color or LINE_WHITE
+	p.Material = Enum.Material.SmoothPlastic
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.Parent = parent
+	return p
+end
+
 local ASPHALT = Color3.fromRGB(38, 38, 42)
 local WALK = Color3.fromRGB(150, 148, 142)
 
@@ -140,7 +160,7 @@ local function inRange(along: number, a: number, b: number): boolean
 	return along >= a and along <= b
 end
 local cityA, cityB = City.Start - SW, City.End + SW
-local edited = { removed = 0, barriersCut = 0, decks = 0 }
+local edited = { removed = 0, barriersCut = 0, decks = 0, curbCuts = 0 }
 local ramps = {}
 for _, lane in Roads.AllLanes() do
 	if lane.kind == "Ramp" then
@@ -264,6 +284,21 @@ for _, range in City.Rivers do
 			end
 		end
 		edited.decks += 1
+	end
+	-- Lane markings on the deck (the highway's own road tiles, which carry the
+	-- markings, are removed over the river): dashed lane lines between the 4 lanes and
+	-- solid edge lines on both carriageways, matching the highway.
+	local half = Highway.GetRoadWidth() / 2
+	for _, centre in { 0, Highway.GetSouthboundOffset() } do
+		for k = 1, Highway.LaneCount - 1 do
+			local x = centre - half + k * Highway.LaneWidth
+			for dash = range[1] + 20, range[2] - 20, 40 do
+				laneLine(bridge, hat(x, dash, 0.06), 0.5, 12)
+			end
+		end
+		for _, side in { -1, 1 } do
+			laneLine(bridge, hat(centre + side * (half - 0.5), mid, 0.06), 0.5, length)
+		end
 	end
 	-- Median + lane barriers on the deck so drivers can't cross over.
 	for _, x in { -39, 39, Highway.GetSouthboundOffset() - 39, Highway.GetSouthboundOffset() + 39 } do
@@ -701,17 +736,22 @@ rampFolder.Parent = city
 -- merges onto the street, which is already there).
 local rampTemplate = template("RampTile")
 local CARRIAGEWAY_EDGE = (Highway.GetRoadWidth() + 2 * Highway.ShoulderWidth) / 2
-local function inCorridor(lateral: number): boolean
-	local eastIn = lateral > CARRIAGEWAY_EDGE + 1 and lateral < City.AvenueX("E", 0) - SW / 2 + 4
+-- `overlap` pulls the inner edge onto the highway shoulder, so the ramp deck meets the
+-- highway road with no dip between them (walls still start at the corridor proper).
+local function inCorridor(lateral: number, overlap: number?): boolean
+	local inner = 1 - (overlap or 0)
+	local eastIn = lateral > CARRIAGEWAY_EDGE + inner and lateral < City.AvenueX("E", 0) - SW / 2 + 4
 	local westEdge = Highway.GetSouthboundOffset() - CARRIAGEWAY_EDGE
-	local westIn = lateral < westEdge - 1 and lateral > City.AvenueX("W", 0) + SW / 2 - 4
+	local westIn = lateral < westEdge - inner and lateral > City.AvenueX("W", 0) + SW / 2 - 4
 	return eastIn or westIn
 end
+local COLUMN_SPACING = 48 -- studs of ramp between support columns
 for _, lane in ramps do
+	local sinceColumn = COLUMN_SPACING
 	for i = 1, #lane.points - 1 do
 		local a, b = lane.points[i], lane.points[i + 1]
 		local mid = (a + b) / 2
-		if not inCorridor(Highway.GetLateralOffset(mid)) then
+		if not inCorridor(Highway.GetLateralOffset(mid), 6) then
 			continue
 		end
 		local length = (b - a).Magnitude + 1.5 -- overlap a little so joints don't gap
@@ -719,7 +759,10 @@ for _, lane in ramps do
 		-- Walls only where both ends are clear of the highway (not across its lanes).
 		local hasWalls = inCorridor(Highway.GetLateralOffset(a)) and inCorridor(Highway.GetLateralOffset(b))
 		if rampTemplate then
-			visualOnly(place(rampTemplate, rampFolder, cf * CFrame.new(0, -1, 0), 1, length / 64))
+			-- Pieces overlapping the highway shoulder sit a hair higher so they don't flicker
+			-- against the highway's own road surface.
+			local lift = if inCorridor(Highway.GetLateralOffset(mid)) then 0 else 0.03
+			visualOnly(place(rampTemplate, rampFolder, cf * CFrame.new(0, -1 + lift, 0), 1, length / 64))
 		else
 			part(
 				rampFolder,
@@ -748,9 +791,11 @@ for _, lane in ramps do
 				collider(rampFolder, Vector3.new(1.2, 3.4, length), cf * CFrame.new(side * 12.6, 1.7, 0), "Barrier")
 			end
 		end
-		-- A column under each raised piece of ramp.
+		-- Columns under the raised part of the ramp, evenly spaced (not one per piece).
 		local height = mid.Y - surface - 1.5
-		if height > 4 then
+		sinceColumn += (b - a).Magnitude
+		if height > 4 and sinceColumn >= COLUMN_SPACING then
+			sinceColumn = 0
 			local foot = Vector3.new(mid.X, surface, mid.Z)
 			part(
 				rampFolder,
@@ -762,6 +807,64 @@ for _, lane in ramps do
 			)
 		end
 	end
+end
+
+-- Curb cuts: where a ramp crosses a city sidewalk at street level, pave over the curb
+-- with a gentle ramp-up / flat / ramp-down so cars don't jolt over a 0.6 stud step.
+do
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { city:FindFirstChild("Streets") :: Instance }
+	local cuts = 0
+	for _, lane in ramps do
+		local runStart: number? = nil
+		local function pave(d0: number, d1: number)
+			local a, b = Roads.GetPointAt(lane, math.max(d0 - 1, 0)), Roads.GetPointAt(lane, d1 + 1)
+			local top = surface + 0.6 -- sidewalk top
+			local dir = Vector3.new(b.X - a.X, 0, b.Z - a.Z)
+			if dir.Magnitude < 0.5 then
+				return
+			end
+			local mid = Vector3.new((a.X + b.X) / 2, top, (a.Z + b.Z) / 2)
+			local cf = CFrame.lookAt(mid, mid + dir.Unit)
+			local flat = part(
+				rampFolder,
+				"CurbCut",
+				Vector3.new(24, 0.6, dir.Magnitude),
+				cf * CFrame.new(0, -0.3 + 0.02, 0),
+				ASPHALT,
+				Enum.Material.Asphalt
+			)
+			CollectionService:AddTag(flat, "Road")
+			for _, sign in { -1, 1 } do
+				-- Wedge rising from the road (0.6 lower) up to the sidewalk top over 6 studs.
+				local w = Instance.new("WedgePart")
+				w.Name = "CurbCut"
+				w.Anchored = true
+				w.Size = Vector3.new(24, 0.6, 6)
+				w.Color = ASPHALT
+				w.Material = Enum.Material.Asphalt
+				w.CFrame = cf
+					* CFrame.new(0, -0.3 + 0.02, sign * (dir.Magnitude / 2 + 3))
+					* CFrame.Angles(0, if sign > 0 then math.pi else 0, 0)
+				w.Parent = rampFolder
+				CollectionService:AddTag(w, "Road")
+			end
+			cuts += 1
+		end
+		for d = 0, lane.length, 1.5 do
+			local p = Roads.GetPointAt(lane, d)
+			local hit = workspace:Raycast(p + Vector3.new(0, 4, 0), Vector3.new(0, -8, 0), params)
+			local onCurb = hit ~= nil and hit.Position.Y > surface + 0.4 and p.Y < surface + 2
+			if onCurb and not runStart then
+				runStart = d
+			elseif not onCurb and runStart then
+				pave(runStart, d)
+				runStart = nil
+			end
+		end
+	end
+	edited.curbCuts = cuts
 end
 
 -- ------------------------------------------------------------------ buildings
@@ -1120,10 +1223,11 @@ for _, model in buildings:GetChildren() do
 end
 
 folder:Destroy()
-return ("City built: %d instances | highway edits: %d removed, %d barriers cut, %d bridge decks | kit=%s"):format(
+return ("City built: %d instances | highway edits: %d removed, %d barriers cut, %d bridge decks, %d curb cuts | kit=%s"):format(
 	#city:GetDescendants(),
 	edited.removed,
 	edited.barriersCut,
 	edited.decks,
+	edited.curbCuts,
 	tostring(kit ~= nil)
 )
