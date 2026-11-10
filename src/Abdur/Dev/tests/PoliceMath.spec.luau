@@ -102,7 +102,6 @@ check("near-miss heat unchanged (not option C)", cfg.HeatPerNearMissPoint, 0.2)
 check("bust zone is inside sight", cfg.BustDistance < cfg.SightDistance, true)
 check("box-in distance is inside bust distance", cfg.BoxInDistance < cfg.BustDistance, true)
 check("lost cruisers respawn slower than an escape", cfg.RespawnDelay > cfg.EscapeTime, true)
-check("spikes keep some speed", cfg.SpikeSpeedKeep > 0 and cfg.SpikeSpeedKeep < 1, true)
 check("spike strips appear after roadblocks", cfg.SpikeFromStars >= cfg.RoadblockFromStars, true)
 check("SUVs only once there are 2+ cruisers", cfg.CruisersPerStar[cfg.SuvFromStars] >= 2, true)
 for kind, heat in cfg.HeatPerCrash do

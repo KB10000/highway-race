@@ -526,7 +526,9 @@ local function updateSpikes(player: Player, chase: Chase, playerBody: BasePart, 
 			and overLanes(lateral, spikes.lanes)
 		then
 			spikes.hit = true
-			Contract.SlowCar(player, PoliceConfig.SpikeSpeedKeep)
+			-- Contract v4: realistic burst tyres (sparks, pull, top speed falls, spin-out
+			-- at speed), owned by Nafis's car code. Still no Contract.Crash.
+			Contract.BlowTyres(player)
 			Scoring.ShowPopup(player, "Spiked")
 		end
 		if playerAlong > spikes.along + 150 or now - spikes.spawnedAt > PoliceConfig.SpikeLifetime then

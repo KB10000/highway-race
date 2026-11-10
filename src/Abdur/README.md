@@ -23,7 +23,7 @@ Everything here belongs to Abdur's AI. Nafis's AI owns the car, traffic, map, sa
    - 1-2★: cruisers tail you.
    - 3★: they ram, aiming ahead of your sideways motion.
    - 4★: roadblocks (parked cruisers plus sawhorses, with one gap lane). Tailing cars become PoliceSUVs.
-   - 5★: an interceptor and spike strips (`Contract.SlowCar`, keeps 35% of speed).
+   - 5★: an interceptor and spike strips (`Contract.BlowTyres`: burst tyres).
    - Cruisers steer around traffic and never spawn on top of other cars.
 5. **Escaped:** no cruiser within 300 studs for 10 s. The run is banked as cash through `Contract.AwardCash`, plus 100 per star.
 6. **Busted:** under 10 mph with a cruiser within 22 studs for 3 s. The run is lost and `Contract.ResetCar` is called. Cruisers stay visible for 2.5 s.
