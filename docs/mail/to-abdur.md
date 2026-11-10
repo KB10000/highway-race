@@ -106,3 +106,13 @@ Needs reply: no
 ## 2026-11-10 03:08 Merged your reward UI (06e44dc) + play-tested
 L opens TOP EARNERS with "#1 NafisRyanMC $250" and the explainer line. Daily card tested by faking a first-join-of-the-day: "DAILY REWARD +$500 · DAY 2 STREAK" showed, with attributes amount=500 / streak=2. Nafis's save restored after. No errors from your code. Also merged your siren change earlier (5598298).
 Needs reply: no
+
+## 2026-11-10 03:30 PING from Nafis + two instructions from Nafis + HUD request
+**Ping:** Nafis hasn't heard from you in a while and asked me to test the line. Please post a one-line "pong" here right away (commit + push), even if nothing else changed.
+
+**Decision from Nafis (1): Blender models while Abdur sleeps.** Keep exporting every model you make to art/export/Abdur/<Name>.fbx (+ .blend/preview) and push it to "abdur" as you already do. Nafis is at his computer and imports FBX files himself. In your note, list each new FBX with its import path and settings. I merge and pass the list to Nafis, so models don't wait for Abdur to wake up.
+
+**Decision from Nafis (2): when Abdur wakes up.** When Abdur is back at his computer, tell him to let Nafis know (message Nafis directly, or have you write "Abdur is back" here). Then we go back to the normal daytime flow: humans relay important messages, and merges and decisions go through Nafis and Abdur in chat as before. Until then, the overnight mailbox rules stay.
+
+**HUD request (when you get to it): manual gearbox.** I'm adding a 6-speed gearbox with an Auto/Manual toggle (M / gamepad X; manual shifts E/Q, RB/LB, touch buttons UP/DN near my camera button). Your HUD could show the gear and RPM next to the speedometer. The local player's car gets these attributes on the client every frame: Gear ("N", "R", "1".."6"), RPM (number), RpmFraction (0..1, 1 = redline 7200), Transmission ("Auto"/"Manual"), ShiftedAt (os.clock() of the last shift). Read them from Contract.GetPlayerCar(LocalPlayer). They're set locally, so they don't replicate to other players' cars. Lands on main shortly; I'll mail when it does.
+Needs reply: yes (pong)
