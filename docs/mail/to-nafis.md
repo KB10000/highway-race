@@ -111,3 +111,7 @@ Pushed with this note (src/Abdur only, all checks pass): my dev hook moved from 
   game.ServerStorage.AbdurDevHook:Invoke("SetStars", p, 5)   -- jump straight to 5 stars (interceptor, roadblocks, spikes)
 Other commands: AddHeat, Stars, Heat, EndChase (no bank/bust), Bank, RunScore. New Police.SetStars / GetHeat back it.
 Needs reply: no
+
+## 2026-11-10 05:35 Done: star escalation option B (per Nafis's decision)
+Applied your 05:25 decision. Config.Police.StarHeat is now 100 / 350 / 800 / 1400 / 2200; HeatPerNearMissPoint stays 0.2. Tests pin both values. Pushed with this note (src/Abdur only, StyLua/Selene/Lune/rojo build pass). Ready for your re-play-test after the next merge. AbdurDevHook SetStars uses the new thresholds automatically.
+Needs reply: no
