@@ -24,6 +24,15 @@ export type Data = {
 	TotalEarned: number, -- all cash ever awarded (leaderboard)
 	LastDailyDay: number, -- UTC day number of the last daily reward (0 = never)
 	DailyStreak: number,
+	Settings: {
+		Master: number, -- volumes 0..1
+		Engine: number,
+		Siren: number,
+		Effects: number,
+		CameraMode: string, -- "Chase" | "Outside" | "Dashboard" | "FirstPerson"
+		Transmission: string, -- "Auto" | "Manual"
+		SeenTutorial: boolean, -- the how-to-play cards were shown once
+	},
 }
 
 local DEFAULT_DATA: Data = {
@@ -34,6 +43,15 @@ local DEFAULT_DATA: Data = {
 	TotalEarned = 0,
 	LastDailyDay = 0,
 	DailyStreak = 0,
+	Settings = {
+		Master = 1,
+		Engine = 1,
+		Siren = 1,
+		Effects = 1,
+		CameraMode = "Chase",
+		Transmission = "Auto",
+		SeenTutorial = false,
+	},
 }
 
 type Session = {
@@ -68,12 +86,19 @@ local function deepCopy<T>(value: T): T
 	return copy :: any
 end
 
--- Fill in any fields added since the save was written.
+-- Fill in any fields added since the save was written (one level into tables
+-- like Settings too, so new settings get their defaults in old saves).
 local function reconcile(saved: any): Data
 	local data = if type(saved) == "table" then saved else {}
 	for key, default in DEFAULT_DATA :: any do
 		if data[key] == nil then
 			data[key] = deepCopy(default)
+		elseif type(default) == "table" and type(data[key]) == "table" and #default == 0 then
+			for subKey, subDefault in default do
+				if data[key][subKey] == nil then
+					data[key][subKey] = deepCopy(subDefault)
+				end
+			end
 		end
 	end
 	return data

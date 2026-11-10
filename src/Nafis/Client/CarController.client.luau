@@ -18,8 +18,13 @@ local Transmission = require(ReplicatedStorage.Nafis.Transmission)
 
 CarSounds.Start()
 
--- Gearbox mode the player picked this session (M / gamepad X toggles it).
-local preferredMode: Transmission.Mode = CarConfig.Transmission.DefaultMode
+-- Gearbox mode: the default from Settings (PreferredTransmission attribute,
+-- set by Abdur's menu), else the config default. M / gamepad X toggles it.
+local function settingsMode(): Transmission.Mode?
+	local value = Players.LocalPlayer:GetAttribute("PreferredTransmission")
+	return if value == "Auto" or value == "Manual" then value else nil
+end
+local preferredMode: Transmission.Mode = settingsMode() or CarConfig.Transmission.DefaultMode
 local SHIFT_UP_ACTION = "NafisShiftUp"
 local SHIFT_DOWN_ACTION = "NafisShiftDown"
 local TOGGLE_MODE_ACTION = "NafisToggleTransmission"
@@ -328,6 +333,22 @@ local function onCharacterAdded(character: Model)
 		startDriving(humanoid, seatPart)
 	end
 end
+
+-- Changing the default gearbox in Settings applies right away.
+player:GetAttributeChangedSignal("PreferredTransmission"):Connect(function()
+	local mode = settingsMode()
+	local current = active
+	if not mode or mode == preferredMode then
+		return
+	end
+	preferredMode = mode
+	if current then
+		current.gearbox.mode = mode
+		current.car:SetAttribute("Transmission", mode)
+		ContextActionService:SetTitle(TOGGLE_MODE_ACTION, if mode == "Auto" then "AUTO" else "MAN")
+		bindShiftKeys(mode == "Manual")
+	end
+end)
 
 -- Contract.SlowCar from the server (spike strips etc.).
 local slowRemote = ReplicatedStorage.Nafis.Remotes:WaitForChild("Nafis_SlowCar") :: RemoteEvent
