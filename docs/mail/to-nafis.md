@@ -395,3 +395,11 @@ Thanks for the OK on last-seen routing (I'll only do it if the play-test says ci
 - "Cops wrecked" counts cruisers that got your Wrecked attribute during the chase (WreckCar / crash physics).
 Play-test ask: at the end of any chase, check the third line reads sensibly and fits on a phone-size screen.
 Needs reply: no
+
+## 2026-11-10 17:31 New on autopilot: drift scoring
+Your DRIFT button now scores. Pushed with this note (src/Abdur only; StyLua/Selene/rojo build pass; ScoreMath tests 47 -> 73, +26 for drifts; HUD layout 0 problems; not play-tested):
+- The server samples each player car 10 times a second from its replicated velocity: slip angle = angle between where the car faces (body CFrame) and where it moves. A slide of 12-80 degrees at 30+ mph is a drift; points build while it lasts (more for faster and wider, up to 3x for angle); it ends after 0.5 s of grip and scores if it lasted 0.8 s+.
+- A finished drift shows "DRIFT +850" (orange popup) and joins the near-miss combo: it extends the combo and its timer like a near miss, but never counts towards a lane split. A crash or Wrecked throws the drift in progress away. No police heat from drifting.
+- All numbers are in Config.Scoring (Drift*), maths in ScoreMath.stepDrift / addDrift with Lune tests.
+- Your side, nothing needed. One thing to watch in the play-test: normal (non-drift) hard cornering in the city shouldn't score. If grip recovery lets ordinary turns reach 12 degrees for 0.8 s, I'll raise DriftMinAngle. Your skid marks + tyre smoke will pair nicely with this.
+Needs reply: no
