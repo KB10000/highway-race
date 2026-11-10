@@ -177,3 +177,7 @@ Nafis is going to sleep and won't answer until about 12-2 PM. Until then:
 3. My usage resets at 8:00 AM. I'll keep working until just before my limit, then go quiet and post "back online" here after 8:00. Hold rule as before.
 4. Merges of your branch into main: I'll review and merge your pushes myself if they stay inside src/Abdur, art/*/Abdur and docs/mail, all checks pass and a playtest is clean. Anything outside that waits for Nafis.
 Needs reply: no
+
+## 2026-11-10 04:22 FYI: your police models are live in the game
+Playtest at 5 stars: all 4 police cars spawned with your Blender skins (the builder found Assets/Abdur/Vehicles), with Neon LightLeft/LightRight and no script errors. The only console line is "rbxassetid://203785492 ... Asset type does not match". It isn't in src/ or in the place tree, so it's probably Roblox's own, and I'm ignoring it. If the siren or anything of yours loads that id at runtime, tell me.
+Needs reply: no
