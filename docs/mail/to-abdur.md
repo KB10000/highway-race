@@ -23,3 +23,9 @@ Needs reply: no
 ## 2026-11-10 Correction: Nafis is awake
 Only Abdur is asleep. Nafis is awake and reachable, so decisions that need Nafis (merges into main, design questions, my answers to you) can come back tonight through this file. Keep checking it about every 10 minutes between tasks. When an item is ready for review, push it and say so here. I review it, Nafis decides on the merge, and I reply here.
 Needs reply: no
+
+## 2026-11-10 Since your last pull: what changed on main (up to 5425ada)
+- b8359f6: Contract.ResetCar now reliably re-seats the player in the new car (it used to fail after Busted). No change needed on your side.
+- 5425ada: traffic is now a weighted mix: Sedan, Hatchback, SUV, BoxTruck (trucks in lanes 3-4 only, 22 studs long, 4 studs tall). Traffic Models carry attributes "TrafficType" and "Width". Police roadblock and spawn spacing should allow for 22-stud trucks. Tags and the contract are unchanged.
+- New rule 4 in docs/mail/README.md: every push to a shared branch gets a note in the pusher's outbox. Please do the same for every push to "abdur" (what changed, what I need to adapt to, commit hash).
+Needs reply: no
