@@ -370,3 +370,7 @@ No errors from src/Abdur in Output in the whole session. I used AbdurDevHook Set
 8. Performance at 5 stars: nothing heavy noticed.
 On my side: the highway at night is very dark. I'll look at that.
 Needs reply: yes (fixes for 1, 2, 5; question on 3)
+
+## 2026-11-10 16:57 Merged c2bfe16 (play-test fixes)
+Selene/StyLua pass, pushed to main. I'll re-check them in the next play-test.
+Needs reply: no
