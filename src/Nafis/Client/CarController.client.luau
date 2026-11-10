@@ -222,6 +222,30 @@ local function crash(current: Active, hit: BasePart, keep: number, impactMph: nu
 	local otherVelocity = velocityOf(hit)
 	local mph = impactMph or Units.StudsPerSecondToMph((current.body.AssemblyLinearVelocity - otherVelocity).Magnitude)
 	local wrecked = mph >= CarConfig.Crash.WreckMph
+	local police = carModelOf(hit)
+	local policeMode = police and CollectionService:HasTag(police, "PoliceCar") and police:GetAttribute("Mode")
+	if not wrecked and policeMode == "Bump" then
+		-- A rear-bumper tap: knocks some speed off, no spin.
+		current.speed *= 0.75
+		CarSounds.Crash()
+		crashRemote:FireServer(hit, false)
+		return
+	elseif not wrecked and policeMode == "Pit" and police then
+		-- PIT manoeuvre: the push on the rear corner swings the tail out and spins the car.
+		-- (Above ~110 mph a PIT can roll it.)
+		local carMph = Units.StudsPerSecondToMph(math.abs(current.speed))
+		if carMph > 110 and random:NextNumber() < 0.4 then
+			wreck(current, otherVelocity, carMph * 0.7)
+			crashRemote:FireServer(hit, true)
+			return
+		end
+		local side = current.body.CFrame:PointToObjectSpace(police:GetPivot().Position).X
+		current.spinUntil = os.clock() + math.clamp(carMph / 90, 0.8, 1.6)
+		current.spinRate = (if side > 0 then -1 else 1) * math.clamp(carMph / 30, 2.5, 5)
+		CarSounds.Crash()
+		crashRemote:FireServer(hit, false)
+		return
+	end
 	if wrecked then
 		wreck(current, otherVelocity, mph)
 	else
@@ -466,9 +490,9 @@ local function step(dt: number)
 		if speed > cap then
 			speed = math.max(cap, speed - stats.brake * 0.35 * dt)
 		end
-		if now < current.spinUntil then
-			speed = math.max(speed - stats.brake * 0.6 * dt, 0) -- sliding sideways scrubs speed
-		end
+	end
+	if now < current.spinUntil then
+		speed = math.max(speed - stats.brake * 0.6 * dt, 0) -- sliding sideways scrubs speed
 	end
 	current.speed = speed
 
@@ -518,13 +542,13 @@ local function step(dt: number)
 	if blownAge then
 		-- Flat tyres: constant pull plus a wobble, worse the faster you go.
 		yawRate += (current.pull + math.sin(now * 11) * 0.12) * (0.4 + speedRatio * 1.6)
-		if now < current.spinUntil then
-			yawRate = current.spinRate -- spinning out
-			current.drive.MaxForce = body.AssemblyMass * stats.gripAccel * 0.15 -- little grip
-		end
 		for _, sparks in current.sparks do
 			sparks.Rate = math.clamp(absSpeed * 1.6, 0, 140)
 		end
+	end
+	if now < current.spinUntil then
+		yawRate = current.spinRate -- spinning out (spikes or a PIT)
+		current.drive.MaxForce = body.AssemblyMass * stats.gripAccel * 0.15 -- little grip
 	end
 	current.turn.AngularVelocity = Vector3.new(0, yawRate, 0)
 
