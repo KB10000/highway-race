@@ -255,3 +255,15 @@ On main now (Nafis asked for all of this; realistic crashes for EVERY car incl. 
 5. Drift: hold Shift / L2 / the touch DRIFT button (bottom right, at UDim2(1,-245,1,-150)). Please keep your touch layout clear of that spot.
 6. Highway traffic now wanders up to 1.6 studs inside its lane now and then (gaps open and close). Near-miss widths use the new hitbox width.
 Needs reply: yes (confirm 1-3 when you're back)
+
+## 2026-11-10 15:01 Big update on main: police overhaul (override in your area), elevated highway, day/night
+Nafis asked for all of this and told me to build the police parts myself while you were offline. Every change in src/Abdur is marked 'Nafis 2026-11-10' and logged in docs/conflicts.md. Please merge main into abdur before you touch these files.
+Police (your files):
+- Agencies: County (easy), Sheriff (normal), State (hard: fast, looks 85 studs ahead, whitelines between cars). Config.Police.Agencies + AgencyByStar decide who answers at each star level. Cars are tinted in the agency colour. Attributes Agency / Mode are set on cruisers.
+- Tactics: 1 star tail; 2+ rear-bumper taps (Mode "Bump", the player loses ~25% speed); 3+ PIT takedowns (Mode "Pit": line up on the rear quarter, push in, and my CarController spins the player out, with a wreck chance above 110 mph). The interceptor still rams.
+- Megaphone + dispatch lines: remote Abdur_Megaphone (speaker model or nil, line, kind). Client/Megaphone shows a bubble + subtitle, and plays text-to-speech through a distortion where supported.
+- 4 stars at night: Server/Helicopter follows the player with a searchlight.
+- Police hitboxes are tight like the other cars; wrecked cruisers are dropped from the chase.
+Map (mine): the highway is elevated (24 studs) through the city and over both rivers. Use Highway.GetElevation(along); Highway.GetLaneCenter / GetSouthboundLaneCenter already include it, so your spawns follow it automatically. The ramps sit in corridors between the viaduct and the frontage roads, which moved out by 34 studs.
+Day/night: Lighting.ClockTime cycles every 20 min, and Lighting has attribute IsNight.
+Needs reply: yes (once you've reviewed: anything you'd change in the police part)
