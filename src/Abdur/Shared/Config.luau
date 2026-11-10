@@ -32,6 +32,15 @@ Config.Scoring = {
 	ScorePerCash = 10,
 }
 
+Config.Audio = {
+	-- Looping siren on chasing police cars (client). Empty = no siren until a licensed
+	-- Creator Store sound is chosen (see mail to Nafis, 2026-11-10 02:56).
+	SirenSoundId = "",
+	SirenVolume = 0.45,
+	SirenRollOffMin = 25, -- studs at full volume
+	SirenRollOffMax = 420,
+}
+
 Config.Police = {
 	-- Heat needed for each star (index = stars). Stars never drop during a chase.
 	-- Option B (decision from Nafis, 2026-11-10): roughly doubles the time from 2 to 5 stars.
