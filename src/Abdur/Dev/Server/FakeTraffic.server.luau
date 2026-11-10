@@ -1,12 +1,11 @@
 --!strict
 -- DEV ONLY. Never mapped by default.project.json; only by src/Abdur/dev.project.json.
 --
--- Stands in for Nafis's car and traffic until they land: gives each player a fake
--- PlayerCar that follows their character with a changing Speed, spawns fake TrafficCars
--- beside it and fires Contract.NearMiss / Contract.Crash. Banks the run every BANK_EVERY
--- seconds so cash can be tested before police exists.
---
--- If a real PlayerCar (from Nafis's code) exists for a player, this stub leaves them alone.
+-- 1. Banks every player's run every BANK_EVERY seconds, so cash can be tested before
+--    police exists (works with Nafis's real car too).
+-- 2. Fallback only: if a player has no real PlayerCar from Nafis's code, gives them a fake
+--    one that follows their character, spawns fake TrafficCars beside it and fires
+--    Contract.NearMiss / Contract.Crash.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -81,7 +80,6 @@ local function runFakeCar(player: Player)
 		car:SetAttribute(Contract.Attributes.Speed, Units.MphToStudsPerSecond(mph))
 	end)
 
-	local lastBank = os.clock()
 	while player.Parent and car.Parent do
 		task.wait(0.6 + math.random() * 1.6)
 		if not player.Parent then
@@ -104,11 +102,6 @@ local function runFakeCar(player: Player)
 				Contract.Crash:Fire(player, body)
 			end
 		end
-
-		if os.clock() - lastBank >= BANK_EVERY then
-			lastBank = os.clock()
-			Scoring.Bank(player)
-		end
 	end
 
 	follow:Disconnect()
@@ -116,11 +109,20 @@ local function runFakeCar(player: Player)
 end
 
 local function onPlayer(player: Player)
-	-- Give Nafis's code a moment to spawn a real car first.
-	task.delay(3, runFakeCar, player)
+	-- Give Nafis's code time to spawn a real car first.
+	task.delay(5, runFakeCar, player)
 end
 
 Players.PlayerAdded:Connect(onPlayer)
 for _, player in Players:GetPlayers() do
 	onPlayer(player)
 end
+
+task.spawn(function()
+	while true do
+		task.wait(BANK_EVERY)
+		for _, player in Players:GetPlayers() do
+			Scoring.Bank(player)
+		end
+	end
+end)

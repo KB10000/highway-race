@@ -25,7 +25,15 @@ local remotes = AbdurShared:WaitForChild("Remotes")
 local scoreStateRemote = remotes:WaitForChild(Names.Remotes.ScoreState) :: RemoteEvent
 local scorePopupRemote = remotes:WaitForChild(Names.Remotes.ScorePopup) :: RemoteEvent
 
-export type CrashKind = "TrafficCar" | "PoliceCar" | "Other"
+export type CrashKind = "TrafficCar" | "PoliceCar" | "PlayerCar" | "Barrier" | "Other"
+
+-- Checked in order; the first tag found on the hit part or an ancestor wins.
+local CRASH_TAGS: { { tag: string, kind: CrashKind } } = {
+	{ tag = Names.Tags.PoliceCar, kind = "PoliceCar" },
+	{ tag = Contract.Tags.TrafficCar, kind = "TrafficCar" },
+	{ tag = Contract.Tags.PlayerCar, kind = "PlayerCar" },
+	{ tag = Names.ReadTags.Barrier, kind = "Barrier" },
+}
 
 type LastMiss = {
 	time: number,
@@ -116,10 +124,10 @@ end
 local function classifyHit(hitPart: Instance): CrashKind
 	local current: Instance? = hitPart
 	while current and current ~= workspace do
-		if CollectionService:HasTag(current, Names.Tags.PoliceCar) then
-			return "PoliceCar"
-		elseif CollectionService:HasTag(current, Contract.Tags.TrafficCar) then
-			return "TrafficCar"
+		for _, entry in CRASH_TAGS do
+			if CollectionService:HasTag(current, entry.tag) then
+				return entry.kind
+			end
 		end
 		current = current.Parent
 	end

@@ -9,7 +9,8 @@ Config.Scoring = {
 	MinMph = 60,
 	-- Points for a near miss at exactly MinMph, before any bonus.
 	BasePoints = 100,
-	-- Passing at or under this distance (studs, as reported by Contract.NearMiss) is a "Close Call".
+	-- Passing at or under this edge-to-edge gap (studs, from Contract.NearMiss: 0..8, a
+	-- centred pass in the next lane is 7) is a "Close Call".
 	CloseDistance = 3,
 	CloseMultiplier = 2,
 	-- Two near misses on opposite sides within this many seconds is a "Lane Split".

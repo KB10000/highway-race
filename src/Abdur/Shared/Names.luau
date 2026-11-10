@@ -10,6 +10,11 @@ Names.Tags = {
 	PoliceCar = "PoliceCar", -- police vehicles spawned by Abdur's police system
 }
 
+-- Tags owned by Nafis that Abdur's code only reads (not in Shared.Contract).
+Names.ReadTags = {
+	Barrier = "Barrier", -- road-side barriers (Workspace.Nafis.Map)
+}
+
 -- RemoteEvents in ReplicatedStorage.Abdur.Remotes. Server -> client only.
 Names.Remotes = {
 	ScoreState = "Abdur_ScoreState", -- (state: ScoreState) full scoring state for the HUD
