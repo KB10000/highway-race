@@ -1,0 +1,314 @@
+--!strict
+-- Settings menu (client). SETTINGS button (right edge, under TOP) or the P key.
+--
+-- What it controls and how (session only until there's a saved PlayerData field):
+--   Volumes: SoundGroups under SoundService.HighwayAudio, created here on the client:
+--     HighwayAudio (master) > Engine, Siren, Effects. Nested SoundGroups multiply, so the
+--     master scales the others. Abdur's siren uses Siren; Nafis's engine / near-pass /
+--     crash sounds can use Engine / Effects (proposed in mail).
+--   Default camera and gearbox: LocalPlayer attributes PreferredCameraMode
+--     ("Chase" | "Outside" | "Dashboard" | "FirstPerson") and PreferredTransmission
+--     ("Auto" | "Manual"), for Nafis's camera / car controller to read (proposed in mail).
+--   Controls list: read-only.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SoundService = game:GetService("SoundService")
+local UserInputService = game:GetService("UserInputService")
+
+local Names = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Names"))
+local UiKit = require(script.Parent.UiKit)
+
+local Colors = UiKit.Colors
+local TOGGLE_KEY = Enum.KeyCode.P
+local VOLUME_STEP = 0.1
+local ROW_HEIGHT = 44
+
+local CAMERA_MODES = { "Chase", "Outside", "Dashboard", "FirstPerson" }
+local TRANSMISSIONS = { "Auto", "Manual" }
+local CONTROLS = {
+	"W / S or arrows: drive and brake",
+	"A / D: steer",
+	"C: camera view",
+	"M: automatic / manual gearbox",
+	"E / Q: shift up / down (manual)",
+	"G: garage   ·   L: leaderboard   ·   P: settings",
+}
+
+local Settings = {}
+
+export type Values = {
+	Master: number,
+	Engine: number,
+	Siren: number,
+	Effects: number,
+	CameraMode: string,
+	Transmission: string,
+}
+
+local values: Values = {
+	Master = 1,
+	Engine = 1,
+	Siren = 0.8,
+	Effects = 1,
+	CameraMode = "Chase",
+	Transmission = "Auto",
+}
+
+-- Same table, for reading and writing by key name from the generic rows below.
+local valuesByKey: { [string]: any } = values :: any
+
+local groups: { [string]: SoundGroup } = {}
+
+local function getGroup(name: string, parent: Instance): SoundGroup
+	local existing = parent:FindFirstChild(name)
+	if existing and existing:IsA("SoundGroup") then
+		return existing
+	end
+	local group = Instance.new("SoundGroup")
+	group.Name = name
+	group:SetAttribute("Owner", Names.Owner)
+	group.Parent = parent
+	return group
+end
+
+-- The SoundGroup for a channel ("Engine", "Siren", "Effects"), creating the tree if needed.
+function Settings.GetSoundGroup(channel: string): SoundGroup
+	if not groups.Master then
+		groups.Master = getGroup("HighwayAudio", SoundService)
+		for _, name in { "Engine", "Siren", "Effects" } do
+			groups[name] = getGroup(name, groups.Master)
+		end
+	end
+	return groups[channel] or groups.Master
+end
+
+local function apply()
+	Settings.GetSoundGroup("Master").Volume = values.Master
+	for _, channel in { "Engine", "Siren", "Effects" } do
+		Settings.GetSoundGroup(channel).Volume = valuesByKey[channel]
+	end
+	local player = Players.LocalPlayer
+	player:SetAttribute("PreferredCameraMode", values.CameraMode)
+	player:SetAttribute("PreferredTransmission", values.Transmission)
+end
+
+local function nextIn(list: { string }, current: string): string
+	local index = table.find(list, current) or 0
+	return list[index % #list + 1]
+end
+
+local function percent(v: number): string
+	return `{math.floor(v * 100 + 0.5)}%`
+end
+
+function Settings.Start()
+	local player = Players.LocalPlayer
+	apply()
+
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "AbdurSettings"
+	gui.ResetOnSpawn = false
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.DisplayOrder = 7
+	gui:SetAttribute("Owner", Names.Owner)
+
+	local openButton = UiKit.Button({
+		Name = "SettingsButton",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -12, 0.34, 96), -- under GARAGE and TOP
+		Size = UDim2.fromOffset(112, 40),
+		BackgroundColor3 = Colors.Panel,
+		BackgroundTransparency = 0.2,
+		Text = "SETTINGS (P)",
+	})
+	openButton.Parent = gui
+
+	local panel = Instance.new("Frame")
+	panel.Name = "Settings"
+	panel.AnchorPoint = Vector2.new(0.5, 0.5)
+	panel.Position = UDim2.fromScale(0.5, 0.5)
+	panel.Size = UDim2.fromScale(0.5, 0.78)
+	panel.BackgroundColor3 = Colors.Panel
+	panel.BackgroundTransparency = 0.08
+	panel.Visible = false
+	panel.Parent = gui
+	UiKit.Corner(panel, 14)
+	local limit = Instance.new("UISizeConstraint")
+	limit.MinSize = Vector2.new(300, 300)
+	limit.MaxSize = Vector2.new(560, 600)
+	limit.Parent = panel
+
+	UiKit.Text({
+		Name = "Title",
+		Position = UDim2.fromOffset(16, 10),
+		Size = UDim2.new(1, -80, 0, 34),
+		Font = Enum.Font.GothamBlack,
+		Text = "SETTINGS",
+		Parent = panel,
+	})
+	local close = UiKit.Button({
+		Name = "Close",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -10, 0, 8),
+		Size = UDim2.fromOffset(40, 36),
+		BackgroundColor3 = Colors.Row,
+		Text = "X",
+	})
+	close.Parent = panel
+
+	local list = Instance.new("ScrollingFrame")
+	list.Name = "Options"
+	list.Position = UDim2.fromOffset(12, 54)
+	list.Size = UDim2.new(1, -24, 1, -66)
+	list.BackgroundTransparency = 1
+	list.BorderSizePixel = 0
+	list.ScrollBarThickness = 6
+	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	list.CanvasSize = UDim2.new()
+	list.Parent = panel
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 6)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = list
+
+	local order = 0
+	local function row(height: number?): Frame
+		order += 1
+		local frame = Instance.new("Frame")
+		frame.LayoutOrder = order
+		frame.Size = UDim2.new(1, -8, 0, height or ROW_HEIGHT)
+		frame.BackgroundColor3 = Colors.Row
+		frame.Parent = list
+		UiKit.Corner(frame, 8)
+		return frame
+	end
+
+	local function heading(textValue: string)
+		order += 1
+		UiKit.Text({
+			LayoutOrder = order,
+			Size = UDim2.new(1, -8, 0, 26),
+			TextColor3 = Colors.Accent,
+			Font = Enum.Font.GothamBlack,
+			Text = textValue,
+			Parent = list,
+		})
+	end
+
+	-- Volume row: name, fill bar, - and + buttons (touch friendly, no dragging).
+	local function volumeRow(labelText: string, key: string)
+		local frame = row()
+		UiKit.Text({
+			Position = UDim2.new(0, 10, 0.2, 0),
+			Size = UDim2.new(0.3, -10, 0.6, 0),
+			Text = labelText,
+			Parent = frame,
+		})
+		local back = Instance.new("Frame")
+		back.Position = UDim2.fromScale(0.3, 0.35)
+		back.Size = UDim2.fromScale(0.38, 0.3)
+		back.BackgroundColor3 = Colors.Panel
+		back.Parent = frame
+		UiKit.Corner(back, 4)
+		local fill = Instance.new("Frame")
+		fill.BackgroundColor3 = Colors.Good
+		fill.BorderSizePixel = 0
+		fill.Parent = back
+		UiKit.Corner(fill, 4)
+		local valueLabel = UiKit.Text({
+			Position = UDim2.fromScale(0.69, 0.2),
+			Size = UDim2.fromScale(0.11, 0.6),
+			TextXAlignment = Enum.TextXAlignment.Center,
+			Parent = frame,
+		})
+		local function refresh()
+			local v: number = valuesByKey[key]
+			fill.Size = UDim2.fromScale(v, 1)
+			valueLabel.Text = percent(v)
+		end
+		for i, step in { -VOLUME_STEP, VOLUME_STEP } do
+			local b = UiKit.Button({
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, if i == 1 then -52 else -6, 0.5, 0),
+				Size = UDim2.fromOffset(42, ROW_HEIGHT - 10),
+				BackgroundColor3 = Colors.Panel,
+				Text = if step < 0 then "-" else "+",
+			})
+			b.Parent = frame
+			b.Activated:Connect(function()
+				local v: number = valuesByKey[key]
+				valuesByKey[key] = math.clamp(math.floor((v + step) * 10 + 0.5) / 10, 0, 1)
+				apply()
+				refresh()
+			end)
+		end
+		refresh()
+	end
+
+	-- Choice row: name and a button that cycles through the options.
+	local function choiceRow(labelText: string, key: string, options: { string })
+		local frame = row()
+		UiKit.Text({
+			Position = UDim2.new(0, 10, 0.2, 0),
+			Size = UDim2.new(0.5, -10, 0.6, 0),
+			Text = labelText,
+			Parent = frame,
+		})
+		local b = UiKit.Button({
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -6, 0.5, 0),
+			Size = UDim2.new(0.42, 0, 0, ROW_HEIGHT - 10),
+			BackgroundColor3 = Colors.Panel,
+			Text = valuesByKey[key],
+		})
+		b.Parent = frame
+		b.Activated:Connect(function()
+			valuesByKey[key] = nextIn(options, valuesByKey[key])
+			b.Text = valuesByKey[key]
+			apply()
+		end)
+	end
+
+	heading("SOUND")
+	volumeRow("Master", "Master")
+	volumeRow("Engine", "Engine")
+	volumeRow("Siren", "Siren")
+	volumeRow("Effects", "Effects")
+	heading("DEFAULTS")
+	choiceRow("Camera view", "CameraMode", CAMERA_MODES)
+	choiceRow("Gearbox", "Transmission", TRANSMISSIONS)
+	heading("CONTROLS")
+	for _, line in CONTROLS do
+		local frame = row(32)
+		frame.BackgroundTransparency = 1
+		UiKit.Text({
+			Position = UDim2.new(0, 10, 0.1, 0),
+			Size = UDim2.new(1, -20, 0.8, 0),
+			Font = Enum.Font.Gotham,
+			TextColor3 = Colors.Muted,
+			Text = line,
+			Parent = frame,
+		})
+	end
+	heading("Settings last for this session for now.")
+
+	local function setOpen(open: boolean)
+		panel.Visible = open
+	end
+	openButton.Activated:Connect(function()
+		setOpen(not panel.Visible)
+	end)
+	close.Activated:Connect(function()
+		setOpen(false)
+	end)
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if not processed and input.KeyCode == TOGGLE_KEY then
+			setOpen(not panel.Visible)
+		end
+	end)
+
+	gui.Parent = player:WaitForChild("PlayerGui")
+end
+
+return Settings

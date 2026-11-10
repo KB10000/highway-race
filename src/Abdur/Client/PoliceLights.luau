@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Config = require(AbdurShared:WaitForChild("Config"))
 local Names = require(AbdurShared:WaitForChild("Names"))
+local Settings = require(script.Parent.Settings)
 
 local RED = Color3.fromRGB(255, 30, 30)
 local BLUE = Color3.fromRGB(30, 80, 255)
@@ -32,6 +33,7 @@ local function addSiren(car: Instance)
 	siren.Looped = true
 	siren.RollOffMinDistance = audio.SirenRollOffMin
 	siren.RollOffMaxDistance = audio.SirenRollOffMax
+	siren.SoundGroup = Settings.GetSoundGroup("Siren") -- volume set in the settings menu
 	siren.Parent = anchor
 	-- Start at a random point so several cars don't wail in perfect sync.
 	siren.TimePosition = math.random() * 2

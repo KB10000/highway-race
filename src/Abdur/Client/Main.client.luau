@@ -6,7 +6,9 @@ local Hud = require(script.Parent.Hud)
 local PoliceLights = require(script.Parent.PoliceLights)
 local PoliceRadar = require(script.Parent.PoliceRadar)
 local Rewards = require(script.Parent.Rewards)
+local Settings = require(script.Parent.Settings)
 
+Settings.Start() -- first: creates the sound groups and preference attributes others use
 Hud.Start()
 PoliceLights.Start()
 PoliceRadar.Start()
