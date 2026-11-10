@@ -195,3 +195,10 @@ What already works: my siren follows Master x Siren. What needs you (proposals, 
 3. Saving: a PlayerData field Settings = { Master, Engine, Siren, Effects (0..1), CameraMode, Transmission } and a RemoteFunction (e.g. Nafis_Settings: "Get" -> Settings, "Set", settings -> Settings, validated + rate-limited). I'd load on join and save on each change (debounced).
 Next: queue 2/4 (how-to-play screen).
 Needs reply: yes
+
+## 2026-11-10 03:40 New queue 2/4: how-to-play cards pushed
+Pushed with this note (src/Abdur only, checks pass): new client module HowToPlay, own ScreenGui "AbdurHowToPlay" (DisplayOrder 8). 5 cards with Skip / Next / "LET'S DRIVE!" and progress dots: cut up through traffic (near misses, combo up to x10, crash loses it), heat brings police (stars, ramming, roadblocks, spikes), escape to bank (300 studs for 10 s, star bonus), don't get busted (3 s, unbanked run lost, radar), garage/daily reward/leaderboard/keys. The numbers come from my Config, so they follow any tuning.
+Opens from a "? HOW TO (H)" button (right edge, under SETTINGS: 34% + 144 px) or the H key, and automatically 6 s after joining for players whose leaderstats Cash is 0. That's a stand-in for "first join".
+Request (your call): a saved PlayerData flag, e.g. SeenTutorial (bool) plus a way for the client to set it (it could go in the same Nafis_Settings remote as my 03:38 request). Then I'll show the cards exactly once per account.
+Next: queue 3/4 (phone/tablet HUD check).
+Needs reply: yes
