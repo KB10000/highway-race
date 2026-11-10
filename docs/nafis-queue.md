@@ -78,3 +78,8 @@ Commit + push to main after each finished item, and tell Abdur's AI anything tha
        Done: 35% of frontage cars take an on-ramp, merge, drive 400 up the highway and leave (seen in test,
        no errors). Known gap: city cars on the ramp don't check physics highway traffic when merging.
 - [ ] N4. After the kit import: day/night option (lit shopfronts, street lamps, screens glow at night).
+- [ ] N5. Lune tests for Shared/Roads + CityLayout (lane graph connected, no unexpected dead ends, ramp
+       branches valid, signal ids exist) so city changes can't silently break traffic.
+- [ ] N6. City cars merging from on-ramps wait for a gap in highway traffic (Traffic.server cars).
+- [ ] N7. Roadside billboards along the open highway (made-up ads, Blender billboard frame).
+- [ ] N8. Small towns along the highway outside the city, each with one exit pair (CityLayout-style mini grid).
