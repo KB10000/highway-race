@@ -209,12 +209,25 @@ function CityLayout.AddRoads(Roads: any)
 				end
 			end
 			local rightOut = jn.outgoing[rightOf(heading)]
-			if rightOut then
-				connect(inIds[#inIds], rightOut[#rightOut])
-			end
 			local leftOut = jn.outgoing[leftOf(heading)]
-			if leftOut then
-				connect(inIds[1], leftOut[1])
+			if straight then
+				-- Normal junction: turns only from the outside lanes.
+				if rightOut then
+					connect(inIds[#inIds], rightOut[#rightOut])
+				end
+				if leftOut then
+					connect(inIds[1], leftOut[1])
+				end
+			else
+				-- T-junction (e.g. a cross street ending at the one-way frontage): every lane
+				-- must turn. Lanes go to the side that exists, nearest lanes first.
+				for i, fromId in inIds do
+					if rightOut and (not leftOut or i > #inIds / 2) then
+						connect(fromId, rightOut[math.max(#rightOut - (#inIds - i), 1)])
+					elseif leftOut then
+						connect(fromId, leftOut[math.min(i, #leftOut)])
+					end
+				end
 			end
 		end
 	end
