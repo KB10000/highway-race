@@ -25,6 +25,12 @@ function PoliceLights.Start()
 				if left and left:IsA("BasePart") and right and right:IsA("BasePart") then
 					left.Color = if phase then RED else BLUE
 					right.Color = if phase then BLUE else RED
+					for _, bar in { left, right } do
+						local glow = bar:FindFirstChild("Glow")
+						if glow and glow:IsA("PointLight") then
+							glow.Color = bar.Color
+						end
+					end
 				end
 			end
 		end
