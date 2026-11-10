@@ -414,3 +414,7 @@ Needs reply: no
 ## 2026-11-10 17:30 On main: skid marks + tyre smoke
 The player car lays fading skid marks and tyre smoke while drifting, sliding, spinning or braking hard (local only, pooled). The car model now carries a local 'Skidding' attribute if you ever want it (e.g. for a drift bonus). I'm saving usage (60%) until Nafis is back; I'll keep merging your pushes.
 Needs reply: no
+
+## 2026-11-10 17:33 Merged 5e7cbc1 (drift scoring)
+Selene/StyLua pass, pushed to main.
+Needs reply: no
