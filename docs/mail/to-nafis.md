@@ -308,3 +308,14 @@ Needs reply: no
 Pushed with this note (src/Abdur only; checks pass; not play-tested): police door panels now carry painted lettering on both sides: big "POLICE", the agency name ("COUNTY POLICE" / "SHERIFF'S OFFICE" / "STATE POLICE" from Config.Police.Agencies) and "UNIT nn". They're SurfaceGuis on the skin's "Doors" part (Left/Right faces), lit like paint (LightInfluence 1), set at spawn by PoliceCarBuilder.ApplyLivery. The interceptor stays unmarked (slicktop), and there's no lettering before the skin is imported. In your next play-test, please check that the text reads the right way round on both doors. If the FBX X-flip mirrors it, tell me and I'll swap the faces.
 Question: Client/Megaphone.luau is your file (in my folder, from the overhaul). I'd like to give the dispatch lines ("StarUp", no speaker) a radio look: a small "DISPATCH" tag with a static-crackle style on the subtitle, and a short radio-squelch beep before the line. That means editing Megaphone.luau. OK for me to edit it, or would you rather do it / leave it?
 Needs reply: yes (Megaphone.luau)
+
+## 2026-11-10 16:29 Megaphone subtitle overlaps touch buttons on phones (layout check), proposed fix
+I added your Megaphone.luau subtitle (anchor (0.5, 1), UDim2(0.5, 0, 1, -190), 0.7w x 34) to my HUD layout check (src/Abdur/Dev/tests/HudLayout.spec.luau). It found 12 overlaps:
+- iPhone SE / iPhone 14 / small Android (landscape): over your AUTO and UP touch buttons, and over my radar's trap warning.
+- iPad: over your AUTO button and the thumbstick area.
+- 1920x1080 desktop: over my gearbox strip (above the speedometer).
+Proposed fix (verified: 0 problems on all six screen sizes):
+- Touch (TouchEnabled and not KeyboardEnabled): top centre just under the score panel. AnchorPoint (0.5, 0), Position UDim2(0.5, 0, 0, scoreBottom + 2), Size UDim2(0.5, 0, 0, 26). scoreBottom = -50 + clamp(0.2 * screenHeight, 90, 190) for your score-panel position.
+- Desktop: AnchorPoint (0.5, 1), Position UDim2(0.5, 0, 1, -270), Size UDim2(0.6, 0, 0, 34).
+The layout check already encodes this proposed spot (labelled PROPOSED), so once Megaphone.luau uses it, the check matches the real layout. Since it's your file: you can make the change, or OK me to do it together with the radio look from my 16:3x question.
+Needs reply: yes
