@@ -15,9 +15,12 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local CollectionService = game:GetService("CollectionService")
+
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local CarConfig = require(ReplicatedStorage:WaitForChild("Nafis"):WaitForChild("CarConfig"))
 local PoliceCarBuilder = require(script.Parent.PoliceCarBuilder)
+local PropBuilder = require(script.Parent.PropBuilder)
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Config = require(AbdurShared.Config)
 local Names = require(AbdurShared.Names)
@@ -43,6 +46,11 @@ local SKINS = {
 	Cruiser = "PoliceCruiser",
 	Interceptor = "PoliceInterceptor",
 }
+local SAWHORSE_FALLBACK = { size = Vector3.new(6, 3, 0.4), color = Color3.fromRGB(255, 120, 20) }
+local SPIKE_FALLBACK = { size = Vector3.new(12.6, 0.3, 1), color = Color3.fromRGB(30, 30, 34) }
+local SPIKE_LANE_MARGIN = 1 -- studs outside the lane that still count as running over it
+-- Car tags whose models must not overlap a newly spawned police car.
+local OCCUPYING_TAGS = { Contract.Tags.TrafficCar, Contract.Tags.PlayerCar, Names.Tags.PoliceCar }
 
 type Cruiser = {
 	model: Model,
@@ -58,15 +66,26 @@ type Roadblock = {
 	spawnedAt: number,
 }
 
+type SpikeStrip = {
+	models: { Model },
+	along: number,
+	lanes: { [number]: boolean },
+	spawnedAt: number,
+	hit: boolean,
+}
+
 type Chase = {
 	heat: number,
 	stars: number,
 	cruisers: { Cruiser },
 	roadblocks: { Roadblock },
+	spikes: { SpikeStrip },
 	unseen: number, -- seconds with no cruiser in sight
 	bust: number, -- seconds towards a bust
 	respawnAt: number, -- os.clock() when missing cruisers may spawn
 	lastRoadblock: number,
+	lastSpike: number,
+	lastAlong: number?, -- player's distance along the highway on the previous tick
 	noCarTime: number,
 }
 
@@ -102,10 +121,13 @@ local function getChase(player: Player): Chase
 			stars = 0,
 			cruisers = {},
 			roadblocks = {},
+			spikes = {},
 			unseen = 0,
 			bust = 0,
 			respawnAt = 0,
 			lastRoadblock = 0,
+			lastSpike = 0,
+			lastAlong = nil,
 			noCarTime = 0,
 		}
 		chases[player] = chase
@@ -147,14 +169,60 @@ local function clampLateral(lateral: number): number
 	return math.clamp(lateral, -limit, limit)
 end
 
+-- Whether a police car of `halfLength` studs (half its length along the road) placed at
+-- `position` would overlap any car already on the road (traffic trucks are 22 long).
+local function isClear(position: Vector3, halfLength: number): boolean
+	local along = Highway.GetDistanceAlong(position)
+	local lateral = Highway.GetLateralOffset(position)
+	for _, tag in OCCUPYING_TAGS do
+		for _, other in CollectionService:GetTagged(tag) do
+			if not other:IsA("Model") or not other:IsDescendantOf(workspace) then
+				continue
+			end
+			local box, size = other:GetBoundingBox()
+			local reach = math.max(size.X, size.Z) / 2
+			local halfWidth = math.min(size.X, size.Z) / 2
+			local alongGap = math.abs(Highway.GetDistanceAlong(box.Position) - along)
+			local lateralGap = math.abs(Highway.GetLateralOffset(box.Position) - lateral)
+			if
+				alongGap < reach + halfLength + PoliceConfig.SpawnClearance
+				and lateralGap < halfWidth + CAR_SIZE.X / 2 + 1
+			then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+-- A clear lane-centre spot near `along`, trying lanes in random order and small shifts
+-- along the road. Nil if every candidate is blocked (the caller retries next tick).
+local function findSpawnSpot(along: number): Vector3?
+	local lanes = {}
+	for lane = 1, Highway.LaneCount do
+		table.insert(lanes, random:NextInteger(1, #lanes + 1), lane)
+	end
+	for _, shift in { 0, -40, 40, -80 } do
+		for _, lane in lanes do
+			local position = Highway.GetLaneCenter(lane, along + shift)
+			if isClear(position, CAR_SIZE.Z / 2) then
+				return position
+			end
+		end
+	end
+	return nil
+end
+
 local function spawnCruiser(chase: Chase, playerBody: BasePart, slot: number, interceptor: boolean)
 	local playerAlong = Highway.GetDistanceAlong(playerBody.Position)
 	local along = playerAlong - PoliceConfig.SpawnBehind
 	if along < 30 then
 		along = playerAlong + PoliceConfig.SpawnBehind -- near the start: come from ahead
 	end
-	local lane = random:NextInteger(1, Highway.LaneCount)
-	local position = Highway.GetLaneCenter(lane, along)
+	local position = findSpawnSpot(along)
+	if not position then
+		return
+	end
 
 	local car = PoliceCarBuilder.Build(CFrame.lookAt(position, position + Highway.Direction), {
 		skin = if interceptor then SKINS.Interceptor else SKINS.Cruiser,
@@ -189,6 +257,10 @@ local function spawnRoadblock(chase: Chase, along: number, now: number)
 			continue
 		end
 		local position = Highway.GetLaneCenter(lane, along)
+		-- A parked car sideways across the lane is ~15 long across the road, ~7 along it.
+		if not isClear(position, CAR_SIZE.X / 2) then
+			continue -- traffic is there right now; leave this lane's car out
+		end
 		local car = PoliceCarBuilder.Build(CFrame.lookAt(position, position + Highway.GetRight()), {
 			skin = SKINS.Cruiser,
 			color = ROADBLOCK_COLOR,
@@ -199,6 +271,18 @@ local function spawnRoadblock(chase: Chase, along: number, now: number)
 		model:SetAttribute(Names.Attributes.Roadblock, true)
 		model.Parent = getFolder()
 		table.insert(models, model)
+
+		-- A sawhorse in front of the car, boards facing the player; cars can knock it aside.
+		local sawhorseAt = Highway.GetLaneCenter(lane, along - PoliceConfig.SawhorseLead)
+		local sawhorse = PropBuilder.Build(
+			"Sawhorse",
+			CFrame.lookAt(sawhorseAt, sawhorseAt - Highway.Direction),
+			"Knockable",
+			SAWHORSE_FALLBACK
+		)
+		sawhorse:SetAttribute(Names.Attributes.Roadblock, true)
+		sawhorse.Parent = getFolder()
+		table.insert(models, sawhorse)
 	end
 	table.insert(chase.roadblocks, { models = models, along = along, spawnedAt = now })
 end
@@ -206,6 +290,83 @@ end
 local function destroyRoadblock(roadblock: Roadblock)
 	for _, model in roadblock.models do
 		model:Destroy()
+	end
+end
+
+local function spawnSpikes(chase: Chase, playerBody: BasePart, now: number)
+	local along = Highway.GetDistanceAlong(playerBody.Position) + PoliceConfig.SpikeAhead
+	if along >= Highway.WrapAt - 100 then
+		return
+	end
+	local lanes = PoliceMath.spikeLanes(
+		Highway.GetLane(playerBody.Position),
+		Highway.LaneCount,
+		PoliceConfig.SpikeMaxLanes,
+		random:NextNumber() < 0.5
+	)
+	local models = {}
+	local laneSet: { [number]: boolean } = {}
+	for _, lane in lanes do
+		local position = Highway.GetLaneCenter(lane, along)
+		local strip = PropBuilder.Build(
+			"SpikeStrip",
+			CFrame.lookAt(position, position + Highway.Direction),
+			"Flat",
+			SPIKE_FALLBACK
+		)
+		strip:SetAttribute(Names.Attributes.SpikeStrip, true)
+		strip.Parent = getFolder()
+		table.insert(models, strip)
+		laneSet[lane] = true
+	end
+	table.insert(chase.spikes, { models = models, along = along, lanes = laneSet, spawnedAt = now, hit = false })
+end
+
+local function destroySpikes(spikes: SpikeStrip)
+	for _, model in spikes.models do
+		model:Destroy()
+	end
+end
+
+-- Whether `lateral` (sideways offset from the road centre) is over one of `lanes`.
+local function overLanes(lateral: number, lanes: { [number]: boolean }): boolean
+	for lane in lanes do
+		local left = (lane - 1) * Highway.LaneWidth - Highway.GetRoadWidth() / 2
+		if lateral >= left - SPIKE_LANE_MARGIN and lateral <= left + Highway.LaneWidth + SPIKE_LANE_MARGIN then
+			return true
+		end
+	end
+	return false
+end
+
+-- Spawns, expires and triggers spike strips. Hits are found by the player's chassis
+-- crossing a strip's line between two ticks (fast cars move ~17 studs a tick), never by
+-- Touched, and only slow the car: Contract.Crash is not fired.
+local function updateSpikes(player: Player, chase: Chase, playerBody: BasePart, previousAlong: number?, now: number)
+	local position = playerBody.Position
+	local playerAlong = Highway.GetDistanceAlong(position)
+	local lateral = Highway.GetLateralOffset(position)
+
+	for i = #chase.spikes, 1, -1 do
+		local spikes = chase.spikes[i]
+		if
+			not spikes.hit
+			and previousAlong
+			and PoliceMath.crossed(previousAlong, playerAlong, spikes.along)
+			and overLanes(lateral, spikes.lanes)
+		then
+			spikes.hit = true
+			Contract.SlowCar(player, PoliceConfig.SpikeSpeedKeep)
+		end
+		if playerAlong > spikes.along + 150 or now - spikes.spawnedAt > PoliceConfig.SpikeLifetime then
+			destroySpikes(spikes)
+			table.remove(chase.spikes, i)
+		end
+	end
+
+	if chase.stars >= PoliceConfig.SpikeFromStars and now - chase.lastSpike >= PoliceConfig.SpikeInterval then
+		chase.lastSpike = now
+		spawnSpikes(chase, playerBody, now)
 	end
 end
 
@@ -217,8 +378,12 @@ local function clearChase(player: Player, chase: Chase)
 	for _, roadblock in chase.roadblocks do
 		destroyRoadblock(roadblock)
 	end
+	for _, spikes in chase.spikes do
+		destroySpikes(spikes)
+	end
 	table.clear(chase.cruisers)
 	table.clear(chase.roadblocks)
+	table.clear(chase.spikes)
 	chase.heat = 0
 	chase.stars = 0
 	chase.unseen = 0
@@ -353,6 +518,7 @@ end
 local function updatePlayer(player: Player, chase: Chase, now: number)
 	local car, body = getPlayerBody(player)
 	if not car or not body then
+		chase.lastAlong = nil
 		if chase.stars > 0 then
 			chase.noCarTime += TICK
 			if chase.noCarTime >= NO_CAR_GIVE_UP then
@@ -362,6 +528,8 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 		return
 	end
 	chase.noCarTime = 0
+	local previousAlong = chase.lastAlong
+	chase.lastAlong = Highway.GetDistanceAlong(body.Position)
 
 	local mph = playerMph(car)
 	if mph > PoliceConfig.SpeedingMph then
@@ -374,6 +542,7 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 	topUpCruisers(chase, body, now)
 	local nearest = driveCruisers(chase, car, body, now)
 	updateRoadblocks(chase, body, now)
+	updateSpikes(player, chase, body, previousAlong, now)
 
 	if mph < PoliceConfig.BustMph and nearest <= PoliceConfig.BustDistance then
 		chase.bust += TICK
@@ -412,6 +581,7 @@ function Police.AddHeat(player: Player, amount: number)
 			chase.unseen = 0
 			chase.bust = 0
 			chase.lastRoadblock = now
+			chase.lastSpike = now
 		end
 		chase.stars = stars
 		chase.respawnAt = now
@@ -460,6 +630,14 @@ function Police.Start()
 			end
 			roadblock.along += offset:Dot(Highway.Direction)
 		end
+		for _, spikes in chase.spikes do
+			for _, model in spikes.models do
+				model:PivotTo(model:GetPivot() + offset)
+			end
+			spikes.along += offset:Dot(Highway.Direction)
+		end
+		-- The jump itself must not count as driving over anything.
+		chase.lastAlong = nil
 	end)
 
 	Players.PlayerRemoving:Connect(function(player)

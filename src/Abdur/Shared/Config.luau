@@ -84,6 +84,18 @@ Config.Police = {
 	RoadblockInterval = 18, -- seconds between roadblocks
 	RoadblockAhead = 650, -- studs ahead of the player
 	RoadblockLifetime = 40,
+	SawhorseLead = 10, -- studs in front of each roadblock car (towards the player)
+
+	-- Spike strips (from SpikeFromStars). Slow the car via Contract.SlowCar; no Crash.
+	SpikeFromStars = 5,
+	SpikeInterval = 12, -- seconds between strips
+	SpikeAhead = 450, -- studs ahead of the player
+	SpikeMaxLanes = 2, -- never more than this many lanes (and never all of them)
+	SpikeSpeedKeep = 0.35, -- fraction of speed kept after running over a strip
+	SpikeLifetime = 25,
+
+	-- Spawning: keep this many studs clear of other cars (traffic trucks are 22 long).
+	SpawnClearance = 6,
 }
 
 return Config

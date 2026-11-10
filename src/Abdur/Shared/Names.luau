@@ -27,6 +27,7 @@ Names.Remotes = {
 Names.Attributes = {
 	Roadblock = "Roadblock", -- true on parked roadblock cars
 	Interceptor = "Interceptor", -- true on the 5-star interceptor
+	SpikeStrip = "SpikeStrip", -- true on spike strip props
 }
 
 -- Payload of Abdur_WantedState.

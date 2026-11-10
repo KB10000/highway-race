@@ -76,6 +76,36 @@ function PoliceMath.forwardSpeed(
 	return math.clamp(playerSpeed + catchUp, 0, maxSpeed)
 end
 
+-- Whether a car moving from `previousAlong` to `currentAlong` (distance along the highway)
+-- drove over the line at `lineAlong` this step. Forward only.
+function PoliceMath.crossed(previousAlong: number, currentAlong: number, lineAlong: number): boolean
+	return previousAlong < lineAlong and currentAlong >= lineAlong
+end
+
+-- Lanes to cover with spike strips: the player's lane (or lane 1 if off the lanes) plus
+-- neighbours, up to `maxLanes`, never every lane. `pickRight` chooses which neighbour
+-- (right when true) is added first.
+function PoliceMath.spikeLanes(playerLane: number?, laneCount: number, maxLanes: number, pickRight: boolean): { number }
+	local limit = math.min(maxLanes, laneCount - 1)
+	if limit <= 0 then
+		return {}
+	end
+	local centre = math.clamp(playerLane or 1, 1, laneCount)
+	local lanes = { centre }
+	local step = if pickRight then 1 else -1
+	local offset = 1
+	while #lanes < limit and offset < laneCount do
+		for _, candidate in { centre + step * offset, centre - step * offset } do
+			if #lanes < limit and candidate >= 1 and candidate <= laneCount then
+				table.insert(lanes, candidate)
+			end
+		end
+		offset += 1
+	end
+	table.sort(lanes)
+	return lanes
+end
+
 -- Sideways speed (studs/s, positive = right) to reach `targetLateral`.
 function PoliceMath.lateralSpeed(config: PoliceConfig, lateral: number, targetLateral: number): number
 	return math.clamp((targetLateral - lateral) * config.LateralGain, -config.MaxLateralSpeed, config.MaxLateralSpeed)

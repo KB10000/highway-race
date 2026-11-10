@@ -57,6 +57,31 @@ near("lateral on target", PoliceMath.lateralSpeed(cfg, 5, 5), 0)
 near("lateral right capped", PoliceMath.lateralSpeed(cfg, 0, 1000), cfg.MaxLateralSpeed)
 near("lateral left capped", PoliceMath.lateralSpeed(cfg, 0, -1000), -cfg.MaxLateralSpeed)
 
+-- Crossing a spike line.
+check("crossed forward", PoliceMath.crossed(90, 110, 100), true)
+check("landed exactly on line", PoliceMath.crossed(90, 100, 100), true)
+check("started on line", PoliceMath.crossed(100, 110, 100), false)
+check("not reached", PoliceMath.crossed(80, 95, 100), false)
+check("already past", PoliceMath.crossed(105, 120, 100), false)
+check("backwards", PoliceMath.crossed(110, 90, 100), false)
+check("loop jump back", PoliceMath.crossed(39600, 400, 1000), false)
+
+-- Spike lanes.
+local function lanesKey(lanes: { number }): string
+	local parts = {}
+	for _, lane in lanes do
+		table.insert(parts, tostring(lane))
+	end
+	return table.concat(parts, ",")
+end
+check("spikes centre + right", lanesKey(PoliceMath.spikeLanes(2, 4, 2, true)), "2,3")
+check("spikes centre + left", lanesKey(PoliceMath.spikeLanes(2, 4, 2, false)), "1,2")
+check("spikes at left edge fall back right", lanesKey(PoliceMath.spikeLanes(1, 4, 2, false)), "1,2")
+check("spikes at right edge fall back left", lanesKey(PoliceMath.spikeLanes(4, 4, 2, true)), "3,4")
+check("spikes off-road use lane 1", lanesKey(PoliceMath.spikeLanes(nil, 4, 1, true)), "1")
+check("spikes never cover every lane", #PoliceMath.spikeLanes(2, 4, 4, true), 3)
+check("spikes on a 1-lane road", #PoliceMath.spikeLanes(1, 1, 2, true), 0)
+
 print(`{passes} passed, {failures} failed`)
 if failures > 0 then
 	error("PoliceMath tests failed")
