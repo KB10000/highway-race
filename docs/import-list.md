@@ -1,0 +1,21 @@
+# Models waiting to be imported
+
+Nafis imports each FBX with Studio's **File → Import 3D** (Scale Unit: **Stud**, Anchored: off, Insert into Workspace: on). Leave the models wherever they land; Nafis's AI moves them to the right folder, renames them, and sets materials, Owner and collision accuracy.
+
+| # | File | Goes to (in ReplicatedStorage) | Owner |
+| --- | --- | --- | --- |
+| 1 | art/export/Nafis/StarterCar.fbx | Assets/Nafis/Vehicles/Starter | Nafis |
+| 2 | art/export/Nafis/TrafficSedan.fbx | Assets/Nafis/Traffic/Sedan | Nafis |
+| 3 | art/export/Nafis/TrafficHatchback.fbx | Assets/Nafis/Traffic/Hatchback | Nafis |
+| 4 | art/export/Nafis/TrafficSUV.fbx | Assets/Nafis/Traffic/SUV | Nafis |
+| 5 | art/export/Nafis/TrafficBoxTruck.fbx | Assets/Nafis/Traffic/BoxTruck | Nafis |
+| 6 | art/export/Nafis/HighwayRoadTile.fbx | Assets/Nafis/Highway/RoadTile | Nafis |
+| 7 | art/export/Nafis/HighwayBarrier.fbx | Assets/Nafis/Highway/Barrier | Nafis |
+| 8 | art/export/Nafis/HighwayLightPole.fbx | Assets/Nafis/Highway/LightPole | Nafis |
+| 9 | art/export/Nafis/HighwaySignGantry.fbx | Assets/Nafis/Highway/SignGantry | Nafis |
+| 10 | art/export/Abdur/PoliceCruiser.fbx | Assets/Abdur/Vehicles/PoliceCruiser | Abdur |
+| 11 | art/export/Abdur/PoliceInterceptor.fbx | Assets/Abdur/Vehicles/PoliceInterceptor | Abdur |
+| 12 | art/export/Abdur/Sawhorse.fbx | Assets/Abdur/Props/Sawhorse | Abdur |
+| 13 | art/export/Abdur/SpikeStrip.fbx | Assets/Abdur/Props/SpikeStrip | Abdur |
+
+Cars (1-5, 10-11) start working as soon as they're in place. The highway pieces (6-9) also need the map rebuilt from them, which Nafis's AI does after import.
