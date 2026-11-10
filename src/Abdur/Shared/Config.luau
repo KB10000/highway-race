@@ -34,7 +34,8 @@ Config.Scoring = {
 
 Config.Police = {
 	-- Heat needed for each star (index = stars). Stars never drop during a chase.
-	StarHeat = { 100, 300, 600, 1000, 1500 },
+	-- Option B (decision from Nafis, 2026-11-10): roughly doubles the time from 2 to 5 stars.
+	StarHeat = { 100, 350, 800, 1400, 2200 },
 	MaxStars = 5,
 
 	-- Heat sources.

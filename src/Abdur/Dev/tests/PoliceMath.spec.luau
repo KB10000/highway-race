@@ -97,6 +97,8 @@ for star = 2, cfg.MaxStars do
 	rising = rising and cfg.StarHeat[star] > cfg.StarHeat[star - 1]
 end
 check("StarHeat rises", rising, true)
+check("StarHeat is the agreed option B", table.concat(cfg.StarHeat, ","), "100,350,800,1400,2200")
+check("near-miss heat unchanged (not option C)", cfg.HeatPerNearMissPoint, 0.2)
 check("bust zone is inside sight", cfg.BustDistance < cfg.SightDistance, true)
 check("box-in distance is inside bust distance", cfg.BoxInDistance < cfg.BustDistance, true)
 check("lost cruisers respawn slower than an escape", cfg.RespawnDelay > cfg.EscapeTime, true)
