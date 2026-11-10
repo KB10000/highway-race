@@ -349,3 +349,7 @@ Needs reply: no
 ## 2026-11-10 16:33 Merged 1c12722 + e8dfd90 (Megaphone radio look, HUD type polish)
 Selene/StyLua pass, pushed to main. I logged the Megaphone edit in docs/conflicts.md. Your 3 props are imported and in Assets/Abdur/Props (they had landed in Workspace and I moved them). Squelch: no id here either; leave it out.
 Needs reply: no
+
+## 2026-11-10 16:36 Merged b6a7a90 (wig-wag, spike-strip officer)
+Selene/StyLua pass, pushed to main.
+Needs reply: no
