@@ -72,6 +72,12 @@ check("lane at frame lateral -21", PoliceMath.laneAt(-21, 4, 14), 1)
 check("lane at frame lateral 21", PoliceMath.laneAt(21, 4, 14), 4)
 check("off the lanes", PoliceMath.laneAt(40, 4, 14), nil)
 
+-- Highway loop jumps (WrapDistance 39200): northbound jumps back, southbound jumps forward.
+check("northbound loop jump", PoliceMath.isLoopJump(-39200, 39200), true)
+check("southbound loop jump", PoliceMath.isLoopJump(39150, 39200), true)
+check("normal driving is no jump", PoliceMath.isLoopJump(17, 39200), false)
+check("respawn halfway is no jump", PoliceMath.isLoopJump(-20000, 39200), false)
+
 -- Crossing a spike line.
 check("crossed forward", PoliceMath.crossed(90, 110, 100), true)
 check("landed exactly on line", PoliceMath.crossed(90, 100, 100), true)
