@@ -213,11 +213,27 @@ local function startCamera(humanoid: Humanoid, seat: VehicleSeat)
 		heading = CFrame.lookAt(Vector3.zero, flatForwardOf(body.CFrame)),
 	}
 
+	-- Start in the view picked in Settings (PreferredCameraMode, set by Abdur's menu).
+	local preferredIndex = table.find(C.Modes, player:GetAttribute("PreferredCameraMode"))
+	if preferredIndex then
+		modeIndex = preferredIndex
+	end
+
 	ContextActionService:BindAction(TOGGLE_ACTION, onToggle, true, Enum.KeyCode.C, Enum.KeyCode.ButtonY)
 	ContextActionService:SetTitle(TOGGLE_ACTION, currentMode())
 	ContextActionService:SetPosition(TOGGLE_ACTION, UDim2.new(1, -170, 1, -150))
 	RunService:BindToRenderStep(RENDER_STEP, Enum.RenderPriority.Camera.Value + 1, update)
 end
+
+-- Changing the default in Settings while driving switches the view right away.
+player:GetAttributeChangedSignal("PreferredCameraMode"):Connect(function()
+	local index = table.find(C.Modes, player:GetAttribute("PreferredCameraMode"))
+	if index and state then
+		modeIndex = index
+		setCharacterHidden(false)
+		ContextActionService:SetTitle(TOGGLE_ACTION, currentMode())
+	end
+end)
 
 local function onCharacterAdded(character: Model)
 	stopCamera()

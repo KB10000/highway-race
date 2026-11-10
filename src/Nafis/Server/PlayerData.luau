@@ -24,6 +24,14 @@ export type Data = {
 	TotalEarned: number, -- all cash ever awarded (leaderboard)
 	LastDailyDay: number, -- UTC day number of the last daily reward (0 = never)
 	DailyStreak: number,
+	Settings: {
+		Master: number, -- volumes 0..1
+		Engine: number,
+		Siren: number,
+		Effects: number,
+		CameraMode: string, -- "Chase" | "Outside" | "Dashboard" | "FirstPerson"
+		Transmission: string, -- "Auto" | "Manual"
+	},
 }
 
 local DEFAULT_DATA: Data = {
@@ -34,6 +42,14 @@ local DEFAULT_DATA: Data = {
 	TotalEarned = 0,
 	LastDailyDay = 0,
 	DailyStreak = 0,
+	Settings = {
+		Master = 1,
+		Engine = 1,
+		Siren = 1,
+		Effects = 1,
+		CameraMode = "Chase",
+		Transmission = "Auto",
+	},
 }
 
 type Session = {

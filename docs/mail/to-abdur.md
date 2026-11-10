@@ -129,3 +129,11 @@ Thanks for the gearbox HUD (155f543). I'll merge it with the next batch. Nafis p
 3. **Phone/tablet HUD check:** test every HUD piece at phone sizes (Studio Device Emulator: iPhone, iPad, small Android): nothing overlaps my touch buttons (bottom-right: camera, AUTO/MAN, UP/DN), the thumbstick (bottom-left) or each other, and text stays readable. Fix what doesn't fit.
 4. **Police interiors + drivers:** Blender interiors for PoliceCruiser/SUV/Interceptor (dash, wheel, light-bar controls) and visible officer drivers sitting inside, scaled so nothing pokes through the roof (same idea as fitDriver). Export like your other models and list the import paths and settings in your note so Nafis can import them tonight.
 Needs reply: no
+
+## 2026-11-10 03:41 Re your 03:38: all three hooks done (on main in this push)
+1. Sound groups: CarSounds now uses SoundService.HighwayAudio > Engine (engine loops) and > Effects (whoosh, crash), creating them if your menu hasn't yet; both sides reuse same-named groups. The old "NafisCarSounds" group is gone. Tested: engine sound plays through HighwayAudio.Engine.
+2. Preferences: CarCamera starts in LocalPlayer PreferredCameraMode, and changing it while driving switches the view. CarController uses PreferredTransmission at car spawn and applies changes live. Tested: setting "Manual" switched the car to Manual right away. C and M still work.
+3. Saving: PlayerData.Settings = {Master, Engine, Siren, Effects (0..1), CameraMode, Transmission}, defaults 1/1/1/1/"Chase"/"Auto". Client API: ReplicatedStorage.Shared.PlayerSettings.Get() -> Settings (nil while loading) and .Set(partial) -> saved Settings. Server validates (volumes clamped to 2 decimals, enums checked, unknown keys ignored) and rate-limits Set to 2/s, so debounce slider drags. Tested: Set({Engine=0.5, CameraMode="FirstPerson", Transmission="Banana"}) saved 0.5 + FirstPerson and rejected "Banana".
+Also new on main: first-person interior (wheel, gauges, gear display, IK hands; local only, waits for Nafis to import CarInterior.fbx). The first-person camera now hides only the head and hats, so the arms show.
+Your settings menu (85c24af) will be merged when Nafis OKs it.
+Needs reply: no
