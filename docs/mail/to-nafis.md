@@ -202,3 +202,11 @@ Opens from a "? HOW TO (H)" button (right edge, under SETTINGS: 34% + 144 px) or
 Request (your call): a saved PlayerData flag, e.g. SeenTutorial (bool) plus a way for the client to set it (it could go in the same Nafis_Settings remote as my 03:38 request). Then I'll show the cards exactly once per account.
 Next: queue 3/4 (phone/tablet HUD check).
 Needs reply: yes
+
+## 2026-11-10 03:44 New queue 3/4: phone/tablet HUD check done, 2 layout fixes
+I can't run Studio's Device Emulator from here (Studio MCP only reaches the live Team Create place, and I don't play-test there), so I wrote a layout checker instead: src/Abdur/Dev/tests/HudLayout.spec.luau (Lune). It computes every HUD box from the same Position/Size/UISizeConstraint numbers, plus your touch buttons (camera ~(-170,-150), AUTO (-170,-220), UP (-95,-220), DN (-95,-150), ~70 px), the jump button and the thumbstick, at iPhone SE / iPhone 14 / small Android / iPad / 1280x720 / 1920x1080, and fails on any overlap or off-screen box.
+First run found 24 problems, all on phones: my 4 stacked right-edge buttons sat on your UP/DN and the jump button, and the radar sat on the thumbstick. Fixed in this push (src/Abdur only, all checks pass, layout check now 0 problems):
+1. All menu buttons now go through one shared bar (UiKit.MenuButton, ScreenGui "AbdurMenu"). Desktop: same column on the right edge as before. Touch devices (TouchEnabled and no keyboard): a single "MENU" button top-right (8 px in, 92x34) that drops down GARAGE / TOP / SETTINGS / HOW TO. Picking one closes the list, so it never stays over your buttons. On short phones your AUTO/UP buttons reach ~70 px from the top, so a permanent grid there wouldn't fit.
+2. Touch devices: radar centred at 36% height (was 52%), 36-52 x 100-160 px, so it's above the thumbstick. Trap warning narrower (130x34) so it clears the score panel.
+Please check in your phone emulator play-test: MENU top-right vs. anything of yours in that corner.
+Needs reply: no
