@@ -1,0 +1,16 @@
+# Place files (the live place lives in Team Create)
+*.rbxl
+*.rbxlx
+*.rbxm
+*.rbxmx
+*.lock
+
+# Selene's Roblox std is generated per machine: run `selene generate-roblox-std`
+roblox.yml
+
+# Rojo sourcemap (generated)
+sourcemap.json
+
+# Local-only files
+.claude/settings.local.json
+*.pdf

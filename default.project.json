@@ -1,0 +1,35 @@
+{
+  "name": "Highway Race",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": {
+        "$path": "src/Shared"
+      },
+      "Nafis": {
+        "$path": "src/Nafis/Shared"
+      },
+      "Abdur": {
+        "$path": "src/Abdur/Shared"
+      }
+    },
+    "ServerScriptService": {
+      "Nafis": {
+        "$path": "src/Nafis/Server"
+      },
+      "Abdur": {
+        "$path": "src/Abdur/Server"
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Nafis": {
+          "$path": "src/Nafis/Client"
+        },
+        "Abdur": {
+          "$path": "src/Abdur/Client"
+        }
+      }
+    }
+  }
+}
