@@ -11,8 +11,10 @@ Commit + push to main after each finished item, and tell Abdur's AI anything tha
        Run 1 (04:45): drove ~460 studs weaving left; crashed into a police car's Taillights
        (skin hit, as intended) and the chase ended (stars 0). Crash was reported 4 times for one
        hit - check the client crash debounce. Next run: watch the roadblock spawn distance.
-- [ ] 2. Traffic skins: check Sedan/Hatchback/SUV/BoxTruck all spawn with their Blender skin,
+- [x] 2. Traffic skins: check Sedan/Hatchback/SUV/BoxTruck all spawn with their Blender skin,
        right lanes (BoxTruck only lanes 3-4), near-miss widths match the skins.
+       Done 04:51: 25 cars, all skinned. Four sizes seen (Sedan 6.9x14.1, Hatchback 6.7x12.6,
+       SUV 7.2x15.6, BoxTruck 7.6x22.1), BoxTruck only in lane 3, Width attribute = skin bbox.
 - [ ] 3. Player cars: buy/select HotHatch, Muscle, Supercar through the DevHook (give cash),
        spawn each, check the skin, the driver fit (nothing poking out), the first-person interior
        lining up with each car's seat and glass, and top speeds 180/195/215 mph.
