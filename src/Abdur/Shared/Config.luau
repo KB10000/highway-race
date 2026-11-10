@@ -84,6 +84,7 @@ Config.Police = {
 	BustDistance = 22,
 	BustTime = 3,
 	BustRecoverRate = 2, -- bust timer drains this many times faster than it fills
+	BustLinger = 2.5, -- seconds the cruisers stay (stopped) after a bust before they despawn
 
 	-- Roadblocks (from RoadblockFromStars).
 	RoadblockInterval = 18, -- seconds between roadblocks

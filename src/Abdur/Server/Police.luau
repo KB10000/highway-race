@@ -411,9 +411,18 @@ local function updateSpikes(player: Player, chase: Chase, playerBody: BasePart, 
 end
 
 -- Removes every police model and resets the player to "not wanted".
-local function clearChase(player: Player, chase: Chase)
+local function clearChase(player: Player, chase: Chase, lingerSeconds: number?)
 	for _, cruiser in chase.cruisers do
-		cruiser.model:Destroy()
+		if lingerSeconds and cruiser.model.Parent then
+			-- Pull over and stay in view for the BUSTED card, then leave.
+			cruiser.drive.PlaneVelocity = Vector2.zero
+			local model = cruiser.model
+			task.delay(lingerSeconds, function()
+				model:Destroy()
+			end)
+		else
+			cruiser.model:Destroy()
+		end
 	end
 	for _, roadblock in chase.roadblocks do
 		destroyRoadblock(roadblock)
@@ -438,7 +447,7 @@ end
 local function busted(player: Player, chase: Chase)
 	local stars = chase.stars
 	local lost = Scoring.LoseRun(player)
-	clearChase(player, chase)
+	clearChase(player, chase, PoliceConfig.BustLinger)
 	local payload: Names.ChaseResult = { result = "Busted", stars = stars, cash = 0, lost = lost }
 	resultRemote:FireClient(player, payload)
 	Contract.ResetCar(player)
