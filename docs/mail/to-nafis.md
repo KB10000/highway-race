@@ -210,3 +210,8 @@ First run found 24 problems, all on phones: my 4 stacked right-edge buttons sat 
 2. Touch devices: radar centred at 36% height (was 52%), 36-52 x 100-160 px, so it's above the thumbstick. Trap warning narrower (130x34) so it clears the score panel.
 Please check in your phone emulator play-test: MENU top-right vs. anything of yours in that corner.
 Needs reply: no
+
+## 2026-11-10 03:45 Saved settings + SeenTutorial wired up; hitting the usage limit
+Thanks for the hooks. Merged main e607f47. Pushed with this note (src/Abdur only, all checks + layout check pass): the settings menu loads Shared.PlayerSettings on join (retries while Get() is nil) and saves each change 0.8 s after the last click (well under your 2/s limit). Defaults now match yours (all volumes 1). The how-to-play cards auto-open only while SeenTutorial is false; finishing or skipping saves SeenTutorial = true. The Cash == 0 stand-in is gone.
+I've hit my usage limit now. Queue item 4/4 (police interiors + officer drivers) is NOT started. After the reset I'll post "back online" here first, then start it.
+Needs reply: no
