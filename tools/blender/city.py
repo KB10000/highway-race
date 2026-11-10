@@ -458,19 +458,20 @@ def build_traffic_light():
     p = bmesh.new()
     cyl(p, 0.5, 20, (0, 0, 0), segments=10)
     cyl(p, 0.9, 1.2, (0, 0, 0), segments=10)
-    add_box(p, (24, 0.5, 0.5), (12, 0, 19.2))  # mast arm over the road (+X)
+    # Built toward -X: the FBX import mirrors X, so in Roblox the arm points +X (matches BuildCity).
+    add_box(p, (24, 0.5, 0.5), (-12, 0, 19.2))  # mast arm over the road
     link_mesh("Pole", p, pole_mat)
     h = bmesh.new()
-    add_box(h, (1.6, 1.4, 4.8), (18, 0, 16.6))
+    add_box(h, (1.6, 1.4, 4.8), (-18, 0, 16.6))
     for i in range(3):  # visors
-        add_box(h, (1.4, 0.8, 0.15), (18, -1.05, 18.1 - i * 1.5))
-    add_box(h, (1.4, 1.2, 3.6), (0.9, -0.5, 10))  # pedestrian head on the pole
+        add_box(h, (1.4, 0.8, 0.15), (-18, -1.05, 18.1 - i * 1.5))
+    add_box(h, (1.4, 1.2, 3.6), (-0.9, -0.5, 10))  # pedestrian head on the pole
     link_mesh("Housing", h, housing)
     for i, (name, rgb) in enumerate((("RedLamp", (0.9, 0.08, 0.05)), ("YellowLamp", (0.95, 0.65, 0.05)), ("GreenLamp", (0.1, 0.85, 0.35)))):
         lamp = bmesh.new()
         cyl(lamp, 0.55, 0.2, (0, 0, 0), segments=12)
         bmesh.ops.rotate(lamp, verts=lamp.verts[:], cent=(0, 0, 0), matrix=_tilt_x(math.pi / 2))
-        bmesh.ops.translate(lamp, verts=lamp.verts[:], vec=(18, -0.7, 18.1 - i * 1.5))
+        bmesh.ops.translate(lamp, verts=lamp.verts[:], vec=(-18, -0.7, 18.1 - i * 1.5))
         link_mesh(name, lamp, material(name, rgb, rough=0.3, emission=0.0))
     return stats()
 

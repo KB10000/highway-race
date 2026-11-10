@@ -580,7 +580,9 @@ for _, side in { "E", "W" } do
 					+ Highway.Direction * (c[1] * (SW / 2 + 6))
 					+ Highway.GetRight() * (c[2] * (ROAD / 2 + 3))
 				if lampTemplate then
-					place(lampTemplate, props, CFrame.lookAt(spot, spot + Highway.GetRight() * -c[2]))
+					-- The imported lamp's arm points local -X (FBX mirror): facing c2 * Direction
+					-- makes local -X point back toward the avenue's centre.
+					place(lampTemplate, props, CFrame.lookAt(spot, spot + Highway.Direction * c[2]))
 				else
 					part(
 						props,
