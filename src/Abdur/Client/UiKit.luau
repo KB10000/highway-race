@@ -7,6 +7,11 @@ local UserInputService = game:GetService("UserInputService")
 
 local UiKit = {}
 
+-- Modern, clean type for every panel (Builder Sans). Callers may still pass Font = ... for
+-- a title or a monospace line.
+UiKit.Font = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.SemiBold)
+UiKit.BoldFont = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
+
 -- Touch-first device (phone / tablet without a keyboard): layouts switch to compact spots
 -- that keep clear of the thumbstick (bottom-left) and Nafis's touch buttons (bottom-right).
 function UiKit.IsCompact(): boolean
@@ -47,7 +52,7 @@ end
 function UiKit.Text(props: { [string]: any }): TextLabel
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamBold
+	label.FontFace = UiKit.Font
 	label.TextColor3 = UiKit.Colors.Text
 	label.TextScaled = true
 	label.TextXAlignment = Enum.TextXAlignment.Left
@@ -60,7 +65,7 @@ end
 function UiKit.Button(props: { [string]: any }): TextButton
 	local button = Instance.new("TextButton")
 	button.AutoButtonColor = true
-	button.Font = Enum.Font.GothamBlack
+	button.FontFace = UiKit.BoldFont
 	button.TextColor3 = UiKit.Colors.Text
 	button.TextScaled = true
 	for key, value in props do

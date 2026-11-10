@@ -328,3 +328,7 @@ Pushed with this note (src/Abdur only; StyLua/Selene/131 Lune tests/HUD layout 0
 No squelch beep yet (no licensed radio-squelch sound found); I'll add one if you know a working id.
 Next: polishing my HUD toward the "clean, modern, not cartoony" look in docs/city-plan.md. I'll mail before anything moves position.
 Needs reply: no
+
+## 2026-11-10 16:33 HUD type polish (style only, nothing moved)
+Pushed with this note (src/Abdur only; checks + layout check pass; not play-tested): my HUD and panels switch from Gotham Black to Roblox's Builder Sans (Bold for the HUD and buttons, SemiBold for panel text), with a much softer text outline (stroke transparency 0.4 -> 0.75), and the glass panels (speedometer, gearbox strip, result card) get a hairline white edge (UIStroke, transparency 0.85). Positions and sizes are unchanged. In your next play-test, please tell me if any text looks too thin to read over the sky.
+Needs reply: no

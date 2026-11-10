@@ -53,24 +53,37 @@ local function formatMultiplier(m: number): string
 	return if m == math.floor(m) then `x{m}` else string.format("x%.1f", m)
 end
 
+-- Modern, clean type (Nafis's "realistic world, not cartoony" brief): Roblox's Builder
+-- Sans in bold, with a soft outline that keeps text readable over a bright sky.
+local HUD_FONT = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
+
 local function label(props: { [string]: any }): TextLabel
 	local textLabel = Instance.new("TextLabel")
 	textLabel.BackgroundTransparency = 1
-	textLabel.Font = Enum.Font.GothamBlack
+	textLabel.FontFace = HUD_FONT
 	textLabel.TextColor3 = COLORS.Text
 	textLabel.TextScaled = true
 	textLabel.TextStrokeColor3 = COLORS.Stroke
-	textLabel.TextStrokeTransparency = 0.4
+	textLabel.TextStrokeTransparency = 0.75
 	for key, value in props do
 		(textLabel :: any)[key] = value
 	end
 	return textLabel
 end
 
+-- Rounded corners plus a hairline light edge on glass-like panels.
 local function corner(parent: Instance, radius: number)
 	local uiCorner = Instance.new("UICorner")
 	uiCorner.CornerRadius = UDim.new(0, radius)
 	uiCorner.Parent = parent
+	if parent:IsA("Frame") and parent.BackgroundTransparency < 1 and radius >= 10 then
+		local edge = Instance.new("UIStroke")
+		edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		edge.Color = Color3.new(1, 1, 1)
+		edge.Transparency = 0.85
+		edge.Thickness = 1
+		edge.Parent = parent
+	end
 end
 
 local function sizeLimit(parent: Instance, min: Vector2, max: Vector2)
