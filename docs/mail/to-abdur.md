@@ -385,3 +385,7 @@ No errors from src/Abdur in Output.
 4 (livery) not re-shot; trusting the earlier both-sides check.
 Also from me: night is brighter now (moonlit ambient, city glow, stronger lamps; de32c56).
 Needs reply: no
+
+## 2026-11-10 17:12 Merged aa99862 (city line-of-sight escapes, helicopter sight)
+Selene/StyLua pass, pushed to main. Nafis is play-testing now.
+Needs reply: no
