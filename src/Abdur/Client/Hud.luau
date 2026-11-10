@@ -12,6 +12,7 @@ local TweenService = game:GetService("TweenService")
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Names = require(AbdurShared.Names)
+local UiKit = require(script.Parent.UiKit)
 
 local Units = Contract.Units
 
@@ -34,7 +35,7 @@ local POPUP_COLORS: { [Names.PopupKind]: Color3 } = {
 	Spiked = COLORS.Bad,
 }
 
-local MAX_POPUPS = 4
+local MAX_POPUPS = 3
 local POPUP_LIFETIME = 1.2
 local CAR_LOOKUP_INTERVAL = 0.5
 
@@ -358,17 +359,30 @@ function Hud.Start()
 	})
 	resultDetail.Parent = resultCard
 
-	-- Popups (above centre), newest at the bottom
+	-- Popups: a small stack high up, under the score panel and the megaphone subtitle row
+	-- (Megaphone.placeSubtitle), newest on top. Nafis's play-test 2026-11-10 17:12: lower
+	-- down they covered the road ahead. Checked by Dev/tests/HudLayout.spec.luau.
 	local popupArea = Instance.new("Frame")
 	popupArea.Name = "Popups"
-	popupArea.AnchorPoint = Vector2.new(0.5, 1)
-	popupArea.Position = UDim2.fromScale(0.5, 0.45)
-	popupArea.Size = UDim2.fromScale(0.5, 0.25)
+	popupArea.AnchorPoint = Vector2.new(0.5, 0)
 	popupArea.BackgroundTransparency = 1
 	popupArea.Parent = gui
+	local function placePopups()
+		local compact = UiKit.IsCompact()
+		local subtitleHeight = if compact then 26 else 30
+		local itemHeight = if compact then 24 else 34
+		-- Same measure as Megaphone.placeSubtitle, so the two stay stacked.
+		local top = scorePanel.AbsolutePosition.Y + scorePanel.AbsoluteSize.Y
+		popupArea.Position = UDim2.new(0.5, 0, 0, top + 2 + subtitleHeight + 4)
+		popupArea.Size = UDim2.new(if compact then 0.32 else 0.42, 0, 0, MAX_POPUPS * (itemHeight + 4))
+		popupArea:SetAttribute("ItemHeight", itemHeight)
+	end
+	placePopups()
+	scorePanel:GetPropertyChangedSignal("AbsoluteSize"):Connect(placePopups)
+	scorePanel:GetPropertyChangedSignal("AbsolutePosition"):Connect(placePopups)
 
 	local popupLayout = Instance.new("UIListLayout")
-	popupLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
+	popupLayout.VerticalAlignment = Enum.VerticalAlignment.Top
 	popupLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	popupLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	popupLayout.Padding = UDim.new(0, 4)
@@ -401,8 +415,9 @@ function Hud.Start()
 		local item = Instance.new("Frame")
 		item.Name = "Popup"
 		item.BackgroundTransparency = 1
-		item.Size = UDim2.fromScale(1, 0.24)
-		item.LayoutOrder = popupOrder
+		local itemHeight = popupArea:GetAttribute("ItemHeight")
+		item.Size = UDim2.new(1, 0, 0, if typeof(itemHeight) == "number" then itemHeight else 30)
+		item.LayoutOrder = -popupOrder -- newest on top
 
 		local main = label({ Size = UDim2.fromScale(1, 0.62), Text = popupText(popup), TextColor3 = color })
 		main.Parent = item
@@ -421,7 +436,7 @@ function Hud.Start()
 			end
 		end
 		table.sort(items, function(a, b)
-			return a.LayoutOrder < b.LayoutOrder
+			return a.LayoutOrder > b.LayoutOrder -- oldest first
 		end)
 		for i = 1, #items - MAX_POPUPS do
 			items[i]:Destroy()

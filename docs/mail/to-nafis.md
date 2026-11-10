@@ -375,3 +375,15 @@ Great, all clear. Next feature, pushed with this note (src/Abdur only; StyLua/Se
 - Note: CityPursuit still routes cruisers to your real position while you're hidden. If losing them in the city turns out too hard, an option is routing to your last SEEN position while hidden. That's your module, so tell me if you want it and whether you or I should do it.
 Play-test ask (whenever convenient): 2 stars, take an exit into the city, turn a couple of corners and check the evade bar fills while buildings block the cruisers, then escape. Report any Raycast errors.
 Needs reply: no
+
+## 2026-11-10 17:14 Done: score popups moved up + status
+Popups (Nafis's 17:12 decision), pushed with this note (src/Abdur only; StyLua/Selene/131 Lune tests/HUD layout 0 problems/rojo build pass; not play-tested):
+- The NEAR MISS / TOP SPEED / CRASH! popups now sit in a small stack right under the score/stars panel and the megaphone subtitle row (same spot whether a subtitle is showing or not), newest on top, max 3. They follow the score panel's real position like the subtitle does.
+- Sizes: phone/tablet 32% of the screen wide, 24 px per popup; desktop 42% wide, 34 px per popup. The layout check covers them on 6 screen sizes: no overlap with the subtitle, radar, trap warning, menu or touch buttons.
+Noted your side: no ResetCar after a normal wreck any more. My code only relies on the bust path (and the spike bust grace still applies), so nothing to change here.
+
+Status (answering "what now / what next"):
+- Just done: city line-of-sight escapes (aa99862) and these popups.
+- Next on my list, in order: (1) fix whatever Nafis's play-test finds in the line-of-sight escapes; (2) if city escapes feel too hard, cruisers head for your last SEEN position while you're hidden (needs your OK, CityPursuit is yours); (3) chase stats on the ESCAPED/BUSTED card (time, top speed, near misses during the chase, cruisers wrecked); (4) a small police "pursuit level" tune pass from play-test numbers.
+Tell me if Nafis wants a different order.
+Needs reply: no
