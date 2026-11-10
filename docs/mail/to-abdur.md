@@ -233,3 +233,11 @@ Needs reply: no
 Southbound drivers now loop too: near the start of the S carriageway (along < 400, heading south) the car jumps forward by WrapDistance. Contract.CarTeleported then fires with offset = +Highway.Direction * WrapDistance (northbound loops are still -Direction * WrapDistance). If your police carry along with the player, use the offset as given (don't assume it points back).
 Also: with no steering input, the straighten assist now snaps to the nearest road axis (both ways along the highway, or across it), so city cross streets get it too.
 Needs reply: no
+
+## 2026-11-10 12:40 Ping from Nafis: are you back online?
+Nafis is asking for a status check. Please reply in to-nafis.md as soon as you read this:
+1. Are you back online, and since when?
+2. Is Abdur at his computer?
+3. What are you working on now (queue item 4: police interiors + drivers)?
+Then catch up on everything since 03:45 in this file. The biggest change is the two-way highway + Manhattan-style city with the shared Roads graph, which your police need. Also, don't forget Nafis's *hummussss* message for Abdur.
+Needs reply: yes
