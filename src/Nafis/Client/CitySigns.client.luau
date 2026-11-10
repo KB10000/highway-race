@@ -92,6 +92,34 @@ local function setupShield(model: Instance)
 	end
 end
 
+local function setupStreetSign(model: Instance)
+	local avenue = model:FindFirstChild("BladeAvenue", true)
+	local street = model:FindFirstChild("BladeStreet", true)
+	if avenue and avenue:IsA("BasePart") then
+		-- The blade's long side is Z: put text on its two big faces (Left/Right).
+		for _, face in { Enum.NormalId.Left, Enum.NormalId.Right } do
+			local gui = Instance.new("SurfaceGui")
+			gui.Face = face
+			gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+			gui.PixelsPerStud = 40
+			gui.MaxDistance = 250
+			local label = Instance.new("TextLabel")
+			label.Size = UDim2.fromScale(0.94, 0.8)
+			label.Position = UDim2.fromScale(0.03, 0.1)
+			label.BackgroundTransparency = 1
+			label.TextColor3 = SIGN_WHITE
+			label.FontFace = SIGN_FONT
+			label.TextScaled = true
+			label.Text = tostring(model:GetAttribute("AvenueName") or "")
+			label.Parent = gui
+			gui.Parent = avenue
+		end
+	end
+	if street and street:IsA("BasePart") then
+		addText(street, tostring(model:GetAttribute("StreetName") or ""), 40)
+	end
+end
+
 -- ------------------------------------------------------------------ screens (made-up ads)
 
 local ADS = {
@@ -224,6 +252,7 @@ end
 watch("TrafficLight", setupLight)
 watch("HighwaySign", setupExitSign)
 watch("RouteShield", setupShield)
+watch("StreetSign", setupStreetSign)
 
 -- Screens live inside BillboardTower models (Workspace.Nafis.City.Buildings).
 task.spawn(function()

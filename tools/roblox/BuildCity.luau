@@ -592,6 +592,50 @@ for _, side in { "E", "W" } do
 					)
 				end
 			end
+			-- Street name sign on the corner (blades read the avenue and the cross street).
+			do
+				local spot = centre
+					+ Highway.Direction * -(ROAD / 2 + 3)
+					+ Highway.GetRight() * (if side == "E" then ROAD / 2 + 3 else -(ROAD / 2 + 3))
+				local cf = CFrame.lookAt(spot, spot + Highway.Direction)
+				local sign: Model
+				local signTemplate = template("StreetSign")
+				if signTemplate then
+					sign = place(signTemplate, props, cf)
+				else
+					sign = Instance.new("Model")
+					sign.Name = "StreetSign"
+					local green = Color3.fromRGB(0, 84, 46)
+					part(
+						sign,
+						"Post",
+						Vector3.new(0.36, 13, 0.36),
+						cf * CFrame.new(0, 6.5, 0),
+						Color3.fromRGB(90, 92, 96),
+						Enum.Material.Metal
+					)
+					part(
+						sign,
+						"BladeAvenue",
+						Vector3.new(0.12, 1.3, 7),
+						cf * CFrame.new(0, 12.4, 0),
+						green,
+						Enum.Material.SmoothPlastic
+					)
+					part(
+						sign,
+						"BladeStreet",
+						Vector3.new(7, 1.3, 0.12),
+						cf * CFrame.new(0, 11, 0),
+						green,
+						Enum.Material.SmoothPlastic
+					)
+					sign.Parent = props
+				end
+				sign:SetAttribute("AvenueName", City.AvenueName(side, k))
+				sign:SetAttribute("StreetName", City.StreetName(j))
+				CollectionService:AddTag(sign, "StreetSign")
+			end
 			if rng:NextNumber() < 0.15 and template("SubwayEntrance") then
 				local spot = centre + Highway.Direction * (SW / 2 + 30) + Highway.GetRight() * (ROAD / 2 + 9)
 				place(template("SubwayEntrance") :: Model, props, CFrame.lookAt(spot, spot + Highway.Direction))
@@ -665,7 +709,7 @@ for i, exit in City.Exits() do
 end
 
 -- Streaming: scripted models (lamps, sign text, screens) must arrive whole on clients.
-for _, tag in { "TrafficLight", "HighwaySign", "RouteShield" } do
+for _, tag in { "TrafficLight", "HighwaySign", "RouteShield", "StreetSign" } do
 	for _, model in CollectionService:GetTagged(tag) do
 		if model:IsA("Model") then
 			model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic

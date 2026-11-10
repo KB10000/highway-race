@@ -545,6 +545,23 @@ def build_newsstand():
     return stats()
 
 
+def build_street_sign():
+    """Corner post with two crossed green name blades (BladeAvenue along Y, BladeStreet along X)."""
+    clear_scene()
+    steel = material("SignPost", (0.35, 0.36, 0.38), metallic=0.7, rough=0.5)
+    green = material("BladeGreen", (0.0, 0.33, 0.18), rough=0.5)
+    p = bmesh.new()
+    cyl(p, 0.18, 13, (0, 0, 0), segments=8)
+    link_mesh("Post", p, steel)
+    a = bmesh.new()
+    add_box(a, (0.12, 7, 1.3), (0, 0, 12.4))
+    link_mesh("BladeAvenue", a, green)
+    s = bmesh.new()
+    add_box(s, (7, 0.12, 1.3), (0, 0, 11.0))
+    link_mesh("BladeStreet", s, green)
+    return stats()
+
+
 # ---------------------------------------------------------------- highway signs
 
 
@@ -669,6 +686,7 @@ PIECES = {
     "Hydrant": build_hydrant,
     "SubwayEntrance": build_subway_entrance,
     "Newsstand": build_newsstand,
+    "StreetSign": build_street_sign,
     "ExitSign": build_exit_sign,
     "RouteShield": build_route_shield,
     "BridgeTower": build_bridge_tower,
