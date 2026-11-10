@@ -27,7 +27,6 @@ Nafis imports each FBX with Studio's **File → Import 3D** (Scale Unit: **Stud*
 | 21 | art/export/Nafis/SceneryOverpass.fbx | Assets/Nafis/Scenery/Overpass | Nafis |
 | 22 | art/export/Abdur/PoliceSUV.fbx | Assets/Abdur/Vehicles/PoliceSUV | Abdur |
 | 23 | art/export/Nafis/CarInterior.fbx | Assets/Nafis/Interior/CarInterior | Nafis |
-
 | 24-41 | art/export/Nafis/City*.fbx (18 files: Brownstone, Tenement, ArtDecoTower, GlassTower, BillboardTower, StreetSegment, Intersection, RampTile, TrafficLight, StreetLamp, Hydrant, SubwayEntrance, Newsstand, ExitSign, RouteShield, BridgeTower, BridgeDeck, StreetSign) | Assets/Nafis/City/<name without "City"> | Nafis |
 
 **Imported (2026-11-10):** 1-23, all of them, and the highway map has been rebuilt from the Blender pieces.
