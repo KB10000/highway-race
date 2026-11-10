@@ -63,6 +63,7 @@ Config.Police = {
 	FollowDistance = 30, -- studs behind the player while tailing
 	FollowSpacing = 16, -- extra studs between tailing cruisers
 	RamLead = 4, -- ramming cruisers aim this far past the player's centre
+	RamPredictTime = 0.35, -- seconds of the player's sideways motion ramming cruisers aim ahead of
 	BoxInDistance = 16, -- studs behind a stopped player (inside BustDistance, even one lane over)
 	CatchUpGain = 1.5, -- extra studs/s per stud of along-road error
 	MaxCatchUp = 60, -- studs/s above the player's speed while catching up

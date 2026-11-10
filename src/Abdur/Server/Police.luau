@@ -492,6 +492,7 @@ local function driveCruisers(chase: Chase, car: Model, playerBody: BasePart, now
 	local playerAlong = Highway.GetDistanceAlong(playerPosition)
 	local playerLateral = Highway.GetLateralOffset(playerPosition)
 	local playerSpeed = playerBody.AssemblyLinearVelocity:Dot(Highway.Direction)
+	local playerSideways = playerBody.AssemblyLinearVelocity:Dot(Highway.GetRight())
 	local maxPlayer = playerMaxSpeed(car)
 	local ramming = chase.stars >= PoliceConfig.RamFromStars
 	-- When the player (nearly) stops, every cruiser boxes them in close enough to bust.
@@ -517,8 +518,9 @@ local function driveCruisers(chase: Chase, car: Model, playerBody: BasePart, now
 			targetAlong = playerAlong - PoliceConfig.BoxInDistance
 			targetLateral = playerLateral + TAIL_LANE_OFFSETS[(rank - 1) % #TAIL_LANE_OFFSETS + 1]
 		elseif cruiser.interceptor or (ramming and cruiser.slot % 2 == 1) then
+			-- Aim where the player is heading sideways, so a late swerve doesn't shake it off.
 			targetAlong = playerAlong + PoliceConfig.RamLead
-			targetLateral = playerLateral
+			targetLateral = playerLateral + playerSideways * PoliceConfig.RamPredictTime
 		else
 			local rank = cruiser.slot
 			targetAlong = playerAlong - (PoliceConfig.FollowDistance + (rank - 1) * PoliceConfig.FollowSpacing)
