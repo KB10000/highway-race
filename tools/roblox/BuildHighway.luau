@@ -187,24 +187,25 @@ local function buildFromMeshes()
 			for _ = 1, if #scenery.trees > 0 then TREES_PER_SIDE else 0 do
 				local tree = scenery.trees[rng:NextInteger(1, #scenery.trees)]
 				local lateral = side * rng:NextNumber(fullWidth / 2 + 14, fullWidth / 2 + 190)
-				local spot = placeAt(lateral, along + rng:NextNumber(-TILE / 2, TILE / 2), surface)
+				local spot = placeAt(lateral, along + rng:NextNumber(-TILE / 2, TILE / 2), surface - 0.1) -- on the grass
 				place(tree, chunk, spot * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0))
 			end
 			if #scenery.buildings > 0 and rng:NextNumber() < BUILDING_CHANCE then
 				local building = scenery.buildings[rng:NextInteger(1, #scenery.buildings)]
 				local lateral = side * rng:NextNumber(fullWidth / 2 + 230, fullWidth / 2 + 380)
-				place(building, chunk, placeAt(lateral, along + rng:NextNumber(-60, 60), surface))
+				place(building, chunk, placeAt(lateral, along + rng:NextNumber(-60, 60), surface - 0.1))
 			end
 		end
-		if pieces.pole and not hasOverpass then
+		local hasGantry = pieces.gantry ~= nil and (along - startAlong) % GANTRY_SPACING < TILE
+		if pieces.pole and not hasOverpass and not hasGantry then
 			for offset = -TILE / 2, TILE / 2 - 1, POLE_SPACING do
 				-- Right side; after the import's X mirror the arm points -X, over the road.
 				-- 0.9 = the base plate radius: the post's centre is 0.9 in from the right edge.
 				place(pieces.pole, chunk, placeAt(fullWidth / 2 + 4, along + offset, surface), 0.9)
 			end
 		end
-		if pieces.gantry and (along - startAlong) % GANTRY_SPACING < TILE then
-			place(pieces.gantry, chunk, placeAt(0, along, surface))
+		if hasGantry then
+			place(pieces.gantry :: Model, chunk, placeAt(0, along, surface))
 		end
 
 		chunk.Parent = map
