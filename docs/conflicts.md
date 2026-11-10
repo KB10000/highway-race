@@ -10,3 +10,6 @@ Nafis asked to move the score/combo higher up the screen. Abdur had: scorePanel.
 
 ## 2026-11-10 14:46 Police overhaul in src/Abdur (Nafis's request, Abdur offline)
 Nafis asked for police agencies (County easy / Sheriff normal / State hard), star tactics (1 tail, 2+ rear-bumper taps, 3+ PIT takedowns), megaphone + dispatch lines, and a night helicopter at 4 stars, and said to build it now. Changed: Server/Police.luau (agencies, tactics, wrecked handling, megaphone, helicopter hook), Server/PoliceCarBuilder.luau (tight Hitbox, skin visual-only), Shared/Config.luau (Agencies, AgencyByStar, Bump/Pit/Megaphone/Helicopter settings), Shared/Names.luau (Megaphone remote, Agency/Mode attributes), Client/Main.client.luau (starts Megaphone). New: Server/Helicopter.luau, Client/Megaphone.luau, Shared/Remotes/Abdur_Megaphone.model.json. Every edited spot is marked 'Nafis 2026-11-10'.
+
+## 2026-11-10 16:00 City pursuit in src/Abdur (Nafis's choice)
+New Server/CityPursuit.luau. Police.luau: when the player is off the highway, cruisers spawn on nearby streets and drive along the Shared.Roads graph to the player, then straight at them once within 140 studs. Marked 'Nafis 2026-11-10'.

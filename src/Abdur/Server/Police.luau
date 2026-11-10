@@ -37,6 +37,7 @@ local resultRemote = remotes:WaitForChild(Names.Remotes.ChaseResult) :: RemoteEv
 local megaphoneRemote = remotes:WaitForChild(Names.Remotes.Megaphone) :: RemoteEvent
 local random = Random.new()
 local Helicopter = require(script.Parent.Helicopter)
+local CityPursuit = require(script.Parent.CityPursuit)
 
 -- Nafis 2026-11-10 (override, logged in docs/conflicts.md): agencies with their own
 -- driving skill, star-based tactics (tail -> rear-bumper taps -> PIT takedowns) and
@@ -425,10 +426,18 @@ local function spawnCruiser(chase: Chase, playerBody: BasePart, slot: number, in
 		along = playerAlong + PoliceConfig.SpawnBehind -- near a loop point: come from ahead
 	end
 	local position = findSpawnSpot(frame, along)
+	local facing = frameDirection(frame)
+	-- Nafis 2026-11-10: player in the city -> spawn on a nearby street instead.
+	if CityPursuit.PlayerOffHighway(playerBody) then
+		local cityPosition, cityFacing = CityPursuit.SpawnPoint(playerBody)
+		position = cityPosition
+		facing = cityFacing or facing
+	end
 	if not position then
 		return
 	end
-	local forward = frameDirection(frame)
+	-- Face the chosen direction, kept flat (city spawn points can sit on a slope).
+	local forward = Vector3.new(facing.X, 0, facing.Z).Unit
 
 	local suv = not interceptor and chase.stars >= PoliceConfig.SuvFromStars and slot % 2 == 0
 	local skin = if interceptor then SKINS.Interceptor elseif suv then SKINS.Suv else SKINS.Cruiser
@@ -582,7 +591,14 @@ end
 -- Spawns, expires and triggers spike strips. Hits are found by the player's chassis
 -- crossing a strip's line between two ticks (fast cars move ~17 studs a tick), never by
 -- Touched, and only slow the car: Contract.Crash is not fired.
-local function updateSpikes(player: Player, chase: Chase, playerBody: BasePart, previousAlong: number?, now: number)
+local function updateSpikes(
+	player: Player,
+	chase: Chase,
+	playerBody: BasePart,
+	previousAlong: number?,
+	now: number,
+	offHighway: boolean
+)
 	local position = playerBody.Position
 	local playerAlong = frameAlong(chase.frame, position)
 	local lateral = frameLateral(chase.frame, position)
@@ -607,7 +623,11 @@ local function updateSpikes(player: Player, chase: Chase, playerBody: BasePart, 
 		end
 	end
 
-	if chase.stars >= PoliceConfig.SpikeFromStars and now - chase.lastSpike >= PoliceConfig.SpikeInterval then
+	if
+		not offHighway
+		and chase.stars >= PoliceConfig.SpikeFromStars
+		and now - chase.lastSpike >= PoliceConfig.SpikeInterval
+	then
 		chase.lastSpike = now
 		spawnSpikes(chase, playerBody, now)
 	end
@@ -619,11 +639,13 @@ local function clearChase(player: Player, chase: Chase, lingerSeconds: number?)
 		if lingerSeconds and cruiser.model.Parent then
 			-- Pull over and stay in view for the BUSTED card, then leave.
 			cruiser.drive.PlaneVelocity = Vector2.zero
+			CityPursuit.Forget(cruiser.model)
 			local model = cruiser.model
 			task.delay(lingerSeconds, function()
 				model:Destroy()
 			end)
 		else
+			CityPursuit.Forget(cruiser.model) -- drop its city route
 			cruiser.model:Destroy()
 		end
 	end
@@ -720,12 +742,14 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 	local playerHalfLength = math.max(playerSize.X, playerSize.Z) / 2
 	local playerWidth = car:GetAttribute("Width")
 	local playerHalfWidth = (if typeof(playerWidth) == "number" then playerWidth else 7) / 2
+	local offHighway = CityPursuit.PlayerOffHighway(playerBody)
 
 	for i = #chase.cruisers, 1, -1 do
 		local cruiser = chase.cruisers[i]
 		local body = cruiser.body
 		-- Wrecked (Contract.WreckCar): crash physics owns it; forget it, send a new one later.
 		if cruiser.model:GetAttribute(Contract.Attributes.Wrecked) then
+			CityPursuit.Forget(cruiser.model)
 			table.remove(chase.cruisers, i)
 			chase.respawnAt = math.max(chase.respawnAt, now + PoliceConfig.RespawnDelay * 0.5)
 			continue
@@ -733,12 +757,28 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 		local distance = if cruiser.model.Parent then (body.Position - playerPosition).Magnitude else math.huge
 		local fellOff = body.Position.Y < Highway.Origin.Y - 50
 		if distance > PoliceConfig.LoseDistance or fellOff then
+			CityPursuit.Forget(cruiser.model) -- drop its city route
 			cruiser.model:Destroy()
 			table.remove(chase.cruisers, i)
 			chase.respawnAt = math.max(chase.respawnAt, now + PoliceConfig.RespawnDelay)
 			continue
 		end
 		nearest = math.min(nearest, distance)
+
+		-- Nafis 2026-11-10: off the highway (ramps, city streets) police route along the road
+		-- graph instead of the highway lane model (Server/CityPursuit).
+		if offHighway then
+			local velocity = CityPursuit.Velocity(cruiser.model, body, playerBody, cruiser.agency, now)
+			cruiser.drive.PlaneVelocity = Vector2.new(velocity:Dot(Highway.Direction), velocity:Dot(Highway.GetRight()))
+			if cruiser.align and velocity.Magnitude > 5 then
+				cruiser.align.CFrame = CFrame.lookAt(Vector3.zero, velocity.Unit)
+			end
+			if cruiser.model:GetAttribute(Names.Attributes.Mode) ~= "City" then
+				cruiser.model:SetAttribute(Names.Attributes.Mode, "City")
+			end
+			cruiser.mode = "Tail"
+			continue
+		end
 
 		local agency = PoliceConfig.Agencies[cruiser.agency]
 		local config = agencyConfigs[cruiser.agency]
@@ -858,7 +898,7 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 	return nearest
 end
 
-local function updateRoadblocks(chase: Chase, playerBody: BasePart, now: number)
+local function updateRoadblocks(chase: Chase, playerBody: BasePart, now: number, offHighway: boolean)
 	local playerAlong = frameAlong(chase.frame, playerBody.Position)
 	for i = #chase.roadblocks, 1, -1 do
 		local roadblock = chase.roadblocks[i]
@@ -868,7 +908,8 @@ local function updateRoadblocks(chase: Chase, playerBody: BasePart, now: number)
 		end
 	end
 
-	if chase.stars < PoliceConfig.RoadblockFromStars then
+	-- No new roadblocks on the highway while the player is off it (city streets, ramps).
+	if offHighway or chase.stars < PoliceConfig.RoadblockFromStars then
 		return
 	end
 	if now - chase.lastRoadblock < PoliceConfig.RoadblockInterval then
@@ -897,12 +938,16 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 
 	-- Changing carriageway (U-turn through a gap, exit and re-entry): the police and traps
 	-- were placed for the other direction, so clear them and send fresh units shortly.
-	local frame = frameFor(body.Position)
+	-- Only on the highway itself: in the city (streets on both sides of it) CityPursuit
+	-- drives the cruisers, and the frame keeps its last highway value.
+	local offHighway = CityPursuit.PlayerOffHighway(body)
+	local frame = if offHighway then chase.frame else frameFor(body.Position)
 	if frame ~= chase.frame then
 		chase.frame = frame
 		chase.lastAlong = nil
 		if chase.stars > 0 then
 			for _, cruiser in chase.cruisers do
+				CityPursuit.Forget(cruiser.model) -- drop its city route
 				cruiser.model:Destroy()
 			end
 			for _, roadblock in chase.roadblocks do
@@ -937,8 +982,8 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 
 	topUpCruisers(chase, body, now)
 	local nearest = driveCruisers(player, chase, car, body, now)
-	updateRoadblocks(chase, body, now)
-	updateSpikes(player, chase, body, previousAlong, now)
+	updateRoadblocks(chase, body, now, offHighway)
+	updateSpikes(player, chase, body, previousAlong, now, offHighway)
 	Helicopter.Update(player, chase.stars, body)
 
 	-- Megaphone: the nearest cruiser within earshot repeats an order now and then.
