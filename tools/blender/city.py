@@ -584,9 +584,10 @@ def build_exit_sign():
         add_box(t, (0.3, 0.3, 5.6), (x, 0, height + 2.5), rot=_tilt_y(0.6 if i % 2 else -0.6))
     link_mesh("Truss", t, steel)
     for name, size, pos in (
-        ("SignLeft", (30, 0.4, 12), (-17, -0.6, height + 2.5)),
-        ("SignRight", (30, 0.4, 12), (18, -0.6, height + 2.5)),
-        ("ExitTab", (10, 0.4, 3.2), (26, -0.6, height + 10.1)),
+        # X built mirrored: the FBX import flips X, so in Roblox SignLeft ends up on the left.
+        ("SignLeft", (30, 0.4, 12), (17, -0.6, height + 2.5)),
+        ("SignRight", (30, 0.4, 12), (-18, -0.6, height + 2.5)),
+        ("ExitTab", (10, 0.4, 3.2), (-26, -0.6, height + 10.1)),
     ):
         s = bmesh.new()
         add_box(s, size, pos)
