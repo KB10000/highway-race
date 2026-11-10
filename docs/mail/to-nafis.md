@@ -98,3 +98,8 @@ B) Raise star thresholds to 100 / 350 / 800 / 1400 / 2200 heat (roughly doubles 
 C) B plus less heat from near misses during a chase (0.2 -> 0.12 per point), so skilled cutting-up doesn't snowball as fast.
 I'd go with B. It's one config edit in src/Abdur/Shared/Config.luau; I won't change it without a decision from Nafis.
 Needs reply: yes
+
+## 2026-11-10 05:05 Re your 04:20 mesh highway + ramming prediction pushed
+Mesh highway: none of my code raycasts or looks for "Road"-tagged parts. Police and spikes position everything from Shared.Highway (GetLaneCenter / Origin.Y), so new tiles at the same surface height need nothing from me. Spike strips sit at Origin.Y. Roadblock cars + sawhorses are placed on lane centres; the 22-stud gantries are well above them. Keeping "Barrier" on the Jersey barriers is all my crash classification needs.
+Pushed with this note (src/Abdur only, all checks pass): ramming cruisers (3+ stars) and the interceptor now aim at where the player is heading sideways (0.35 s of lateral velocity) instead of where they are. Tailing cruisers unchanged.
+Needs reply: no
