@@ -4,6 +4,8 @@
 local ScoreMath = {}
 
 export type ScoringConfig = {
+	LaneSplitWindow: number,
+	ComboWindow: number,
 	MinMph: number,
 	BasePoints: number,
 	CloseDistance: number,
@@ -73,6 +75,115 @@ end
 -- Cash awarded for banking `score` points.
 function ScoreMath.scoreToCash(config: ScoringConfig, score: number): number
 	return math.floor(score / config.ScorePerCash)
+end
+
+-- One player's run: the unbanked score plus the active combo. Every rule about how the
+-- run changes lives in the functions below, so Lune can test it without Roblox.
+export type RunState = {
+	runScore: number,
+	comboPoints: number,
+	comboCount: number,
+	comboExpiresAt: number,
+	lastMissTime: number?,
+	lastMissSide: number?, -- -1 = traffic car was on the left, 1 = on the right
+	lastMissCar: any, -- identity of the last traffic car passed
+}
+
+function ScoreMath.newRun(): RunState
+	return {
+		runScore = 0,
+		comboPoints = 0,
+		comboCount = 0,
+		comboExpiresAt = 0,
+		lastMissTime = nil,
+		lastMissSide = nil,
+		lastMissCar = nil,
+	}
+end
+
+local function clearCombo(run: RunState)
+	run.comboPoints = 0
+	run.comboCount = 0
+	run.comboExpiresAt = 0
+	run.lastMissTime = nil
+	run.lastMissSide = nil
+	run.lastMissCar = nil
+end
+
+-- A near miss on `side` within LaneSplitWindow of one on the other side, on a different car.
+function ScoreMath.isLaneSplit(config: ScoringConfig, run: RunState, now: number, side: number, car: any): boolean
+	return run.lastMissTime ~= nil
+		and now - run.lastMissTime <= config.LaneSplitWindow
+		and run.lastMissSide ~= side
+		and run.lastMissCar ~= car
+end
+
+-- Whether the active combo has run out and should cash in.
+function ScoreMath.comboExpired(run: RunState, now: number): boolean
+	return run.comboCount > 0 and now >= run.comboExpiresAt
+end
+
+-- Adds the active combo (with its multiplier) to the run score.
+-- Returns (total added, near misses in the combo); (0, 0) when there was no combo.
+function ScoreMath.cashInCombo(config: ScoringConfig, run: RunState): (number, number)
+	if run.comboCount == 0 then
+		return 0, 0
+	end
+	local total = ScoreMath.comboTotal(config, run.comboPoints, run.comboCount)
+	local count = run.comboCount
+	run.runScore += total
+	clearCombo(run)
+	return total, count
+end
+
+-- Adds a scored near miss to the combo. A combo that had already run out cashes in
+-- first; returns that cash-in as (total, count), or (0, 0).
+function ScoreMath.addNearMiss(
+	config: ScoringConfig,
+	run: RunState,
+	now: number,
+	points: number,
+	side: number,
+	car: any
+): (number, number)
+	local cashedTotal, cashedCount = 0, 0
+	if ScoreMath.comboExpired(run, now) then
+		cashedTotal, cashedCount = ScoreMath.cashInCombo(config, run)
+	end
+	run.comboCount += 1
+	run.comboPoints += points
+	run.comboExpiresAt = now + config.ComboWindow
+	run.lastMissTime = now
+	run.lastMissSide = side
+	run.lastMissCar = car
+	return cashedTotal, cashedCount
+end
+
+-- A crash throws away the active combo (the banked-later run score is kept).
+-- Returns the combo points lost.
+function ScoreMath.crash(run: RunState): number
+	local lost = run.comboPoints
+	clearCombo(run)
+	return lost
+end
+
+-- Banks the run (active combo included) into cash plus `bonusCash`.
+-- Returns (cash, score banked, combo total cashed, combo count).
+function ScoreMath.bank(config: ScoringConfig, run: RunState, bonusCash: number?): (number, number, number, number)
+	local comboTotal, comboCount = ScoreMath.cashInCombo(config, run)
+	local banked = run.runScore
+	local cash = ScoreMath.scoreToCash(config, banked) + math.floor(bonusCash or 0)
+	run.runScore = 0
+	return cash, banked, comboTotal, comboCount
+end
+
+-- Throws away the unbanked run and the active combo (busted). Returns the score lost
+-- (combo counted without its multiplier).
+function ScoreMath.loseRun(run: RunState): number
+	local lost = run.runScore + run.comboPoints
+	run.runScore = 0
+	clearCombo(run)
+	return lost
 end
 
 return ScoreMath

@@ -82,6 +82,32 @@ check("spikes off-road use lane 1", lanesKey(PoliceMath.spikeLanes(nil, 4, 1, tr
 check("spikes never cover every lane", #PoliceMath.spikeLanes(2, 4, 4, true), 3)
 check("spikes on a 1-lane road", #PoliceMath.spikeLanes(1, 1, 2, true), 0)
 
+-- Heat cooling.
+near("no cooling during a chase", PoliceMath.coolHeat(cfg, 50, 1, 100, 1), 50)
+near("no cooling right after a gain", PoliceMath.coolHeat(cfg, 50, 0, cfg.HeatCoolDelay - 0.1, 1), 50)
+near("cools after the delay", PoliceMath.coolHeat(cfg, 50, 0, cfg.HeatCoolDelay, 1), 50 - cfg.HeatCoolPerSecond)
+near("never below zero", PoliceMath.coolHeat(cfg, 1, 0, 100, 10), 0)
+
+-- Config sanity: every per-star table covers every star, and thresholds rise.
+check("StarHeat has MaxStars entries", #cfg.StarHeat, cfg.MaxStars)
+check("CruisersPerStar has MaxStars entries", #cfg.CruisersPerStar, cfg.MaxStars)
+check("CruiserSpeedFactor has MaxStars entries", #cfg.CruiserSpeedFactor, cfg.MaxStars)
+local rising = true
+for star = 2, cfg.MaxStars do
+	rising = rising and cfg.StarHeat[star] > cfg.StarHeat[star - 1]
+end
+check("StarHeat rises", rising, true)
+check("StarHeat is the agreed option B", table.concat(cfg.StarHeat, ","), "100,350,800,1400,2200")
+check("near-miss heat unchanged (not option C)", cfg.HeatPerNearMissPoint, 0.2)
+check("bust zone is inside sight", cfg.BustDistance < cfg.SightDistance, true)
+check("box-in distance is inside bust distance", cfg.BoxInDistance < cfg.BustDistance, true)
+check("lost cruisers respawn slower than an escape", cfg.RespawnDelay > cfg.EscapeTime, true)
+check("spikes keep some speed", cfg.SpikeSpeedKeep > 0 and cfg.SpikeSpeedKeep < 1, true)
+check("spike strips appear after roadblocks", cfg.SpikeFromStars >= cfg.RoadblockFromStars, true)
+for kind, heat in cfg.HeatPerCrash do
+	check(`crash heat {kind} is positive`, heat > 0, true)
+end
+
 -- Dodging traffic. Lanes are 14 wide on a 56-wide road: centres -21, -7, 7, 21.
 local laneCentres = { -21, -7, 7, 21 }
 local mover = { along = 0, lateral = -7, halfLength = 7.5, halfWidth = 3.5 }

@@ -85,6 +85,9 @@ type Chase = {
 	respawnAt: number, -- os.clock() when missing cruisers may spawn
 	lastRoadblock: number,
 	lastSpike: number,
+	lastHeatGain: number, -- os.clock() of the last AddHeat
+	lastHeatSent: number, -- os.clock() of the last heat-bar update while not wanted
+	sentHeat: number, -- heat the client last saw while not wanted
 	lastAlong: number?, -- player's distance along the highway on the previous tick
 	noCarTime: number,
 }
@@ -127,6 +130,9 @@ local function getChase(player: Player): Chase
 			respawnAt = 0,
 			lastRoadblock = 0,
 			lastSpike = 0,
+			lastHeatGain = 0,
+			lastHeatSent = 0,
+			sentHeat = 0,
 			lastAlong = nil,
 			noCarTime = 0,
 		}
@@ -405,9 +411,18 @@ local function updateSpikes(player: Player, chase: Chase, playerBody: BasePart, 
 end
 
 -- Removes every police model and resets the player to "not wanted".
-local function clearChase(player: Player, chase: Chase)
+local function clearChase(player: Player, chase: Chase, lingerSeconds: number?)
 	for _, cruiser in chase.cruisers do
-		cruiser.model:Destroy()
+		if lingerSeconds and cruiser.model.Parent then
+			-- Pull over and stay in view for the BUSTED card, then leave.
+			cruiser.drive.PlaneVelocity = Vector2.zero
+			local model = cruiser.model
+			task.delay(lingerSeconds, function()
+				model:Destroy()
+			end)
+		else
+			cruiser.model:Destroy()
+		end
 	end
 	for _, roadblock in chase.roadblocks do
 		destroyRoadblock(roadblock)
@@ -419,6 +434,7 @@ local function clearChase(player: Player, chase: Chase)
 	table.clear(chase.roadblocks)
 	table.clear(chase.spikes)
 	chase.heat = 0
+	chase.sentHeat = 0
 	chase.stars = 0
 	chase.unseen = 0
 	chase.bust = 0
@@ -431,7 +447,7 @@ end
 local function busted(player: Player, chase: Chase)
 	local stars = chase.stars
 	local lost = Scoring.LoseRun(player)
-	clearChase(player, chase)
+	clearChase(player, chase, PoliceConfig.BustLinger)
 	local payload: Names.ChaseResult = { result = "Busted", stars = stars, cash = 0, lost = lost }
 	resultRemote:FireClient(player, payload)
 	Contract.ResetCar(player)
@@ -476,6 +492,7 @@ local function driveCruisers(chase: Chase, car: Model, playerBody: BasePart, now
 	local playerAlong = Highway.GetDistanceAlong(playerPosition)
 	local playerLateral = Highway.GetLateralOffset(playerPosition)
 	local playerSpeed = playerBody.AssemblyLinearVelocity:Dot(Highway.Direction)
+	local playerSideways = playerBody.AssemblyLinearVelocity:Dot(Highway.GetRight())
 	local maxPlayer = playerMaxSpeed(car)
 	local ramming = chase.stars >= PoliceConfig.RamFromStars
 	-- When the player (nearly) stops, every cruiser boxes them in close enough to bust.
@@ -501,8 +518,9 @@ local function driveCruisers(chase: Chase, car: Model, playerBody: BasePart, now
 			targetAlong = playerAlong - PoliceConfig.BoxInDistance
 			targetLateral = playerLateral + TAIL_LANE_OFFSETS[(rank - 1) % #TAIL_LANE_OFFSETS + 1]
 		elseif cruiser.interceptor or (ramming and cruiser.slot % 2 == 1) then
+			-- Aim where the player is heading sideways, so a late swerve doesn't shake it off.
 			targetAlong = playerAlong + PoliceConfig.RamLead
-			targetLateral = playerLateral
+			targetLateral = playerLateral + playerSideways * PoliceConfig.RamPredictTime
 		else
 			local rank = cruiser.slot
 			targetAlong = playerAlong - (PoliceConfig.FollowDistance + (rank - 1) * PoliceConfig.FollowSpacing)
@@ -582,6 +600,13 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 		Police.AddHeat(player, PoliceConfig.HeatPerSecondSpeeding * TICK)
 	end
 	if chase.stars == 0 then
+		-- Not wanted: heat slowly cools, and the HUD heat bar is kept up to date.
+		chase.heat = PoliceMath.coolHeat(PoliceConfig, chase.heat, 0, now - chase.lastHeatGain, TICK)
+		if chase.heat ~= chase.sentHeat and now - chase.lastHeatSent >= PoliceConfig.HeatSendInterval then
+			chase.lastHeatSent = now
+			chase.sentHeat = chase.heat
+			sendWanted(player, chase)
+		end
 		return
 	end
 
@@ -619,10 +644,11 @@ function Police.AddHeat(player: Player, amount: number)
 		return
 	end
 	local chase = getChase(player)
+	local now = os.clock()
 	chase.heat += amount
+	chase.lastHeatGain = now
 	local stars = PoliceMath.starsForHeat(PoliceConfig, chase.heat)
 	if stars > chase.stars then
-		local now = os.clock()
 		if chase.stars == 0 then
 			chase.unseen = 0
 			chase.bust = 0
@@ -638,6 +664,23 @@ end
 function Police.GetStars(player: Player): number
 	local chase = chases[player]
 	return if chase then chase.stars else 0
+end
+
+function Police.GetHeat(player: Player): number
+	local chase = chases[player]
+	return if chase then chase.heat else 0
+end
+
+-- Raises the player straight to `stars` (never lowers it). For Studio testing.
+function Police.SetStars(player: Player, stars: number): number
+	local target = math.clamp(math.floor(stars), 0, PoliceConfig.MaxStars)
+	if target > 0 then
+		local needed = PoliceConfig.StarHeat[target] - Police.GetHeat(player)
+		if needed > 0 then
+			Police.AddHeat(player, needed)
+		end
+	end
+	return Police.GetStars(player)
 end
 
 -- Ends a chase with no result (no bank, no bust). For dev tools and edge cases.

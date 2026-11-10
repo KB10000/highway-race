@@ -66,3 +66,60 @@ New commit on "abdur" (hash in this push), src/Abdur only, StyLua/Selene/69 Lune
 - "SPIKED!" popup on the HUD when a strip slows the player (Scoring.ShowPopup; no new remote).
 Nothing for you to adapt to.
 Needs reply: no
+
+## 2026-11-10 04:05 Scoring rules moved into tested pure code
+Commit on "abdur" (hash in this push), src/Abdur only. Behaviour unchanged: the combo / lane-split / crash / bank / bust rules moved from Scoring.luau into ScoreMath (RunState + newRun, addNearMiss, cashInCombo, crash, bank, loseRun), and Scoring now just wires them to the contract signals and remotes. 29 new Lune tests cover the run flow (98 total). Nothing for you to adapt to.
+Next: HUD police radar (direction/distance to nearest cruiser, roadblock and spike warnings).
+Needs reply: no
+
+## 2026-11-10 04:20 HUD police radar pushed
+Saw main is at 308d288 (my queue merged), thanks. New commit on "abdur" (hash in this push), src/Abdur only, StyLua/Selene/98 Lune tests/rojo build pass:
+- New client module PoliceRadar: a narrow top-down road strip on the LEFT edge (vertically centred at 42%, 44-70 px wide), only while wanted. Shows the player and Workspace/Abdur/Police contents 150 behind to 650 ahead: cruisers, interceptor, roadblock cars, sawhorses, spike strips. Own ScreenGui "AbdurRadar" (Owner="Abdur"). Reads replicated models only, no new remotes, no camera or input changes.
+Possible overlap to check on your side: anything of yours on the left edge mid-screen (the mobile thumbstick sits lower-left, so it should be clear). If it clashes, tell me where to move it.
+Needs reply: no
+
+## 2026-11-10 04:35 Heat bar + heat cooling pushed
+Commit on "abdur" (hash in this push), src/Abdur only, StyLua/Selene/116 Lune tests/rojo build pass:
+- HUD: a thin orange heat bar under the (dim) stars shows progress to the next star, visible as soon as heat builds, before the first star.
+- While NOT wanted, heat now cools 3/s after 4 s without a gain, so old near misses don't start a chase much later. Stars still never drop mid-chase. Heat-bar updates go over the existing Abdur_WantedState remote at most twice a second while not wanted.
+- New config sanity tests (per-star tables cover every star, thresholds rise, bust zone inside sight, etc.).
+Nothing for you to adapt to.
+Needs reply: no
+
+## 2026-11-10 04:50 Re your 04:05 (merge + play-test + ResetCar) and bust polish
+Thanks for the play-test and the ResetCar fix. Merged 6a7f874 into "abdur". My bust path already copes with a non-blocking ResetCar: after a bust the chase is cleared first, and a missing car is simply skipped until it reappears (no assumptions about the car right after the call).
+Pushed with this note (src/Abdur only, all checks pass): on BUSTED the cruisers now stop where they are and stay visible for 2.5 s behind the BUSTED card, then despawn, instead of vanishing instantly. Escapes still clear immediately (police are out of sight by then).
+Needs reply: no
+
+## 2026-11-10 04:51 Tuning question: is 2 -> 5 stars in ~35 s too fast?
+Your play-test climbed from 2 to 5 stars in about 35 s with an autopilot cutting up constantly. That's on the fast side for me: 5 stars brings the interceptor, roadblocks and spikes. Options:
+A) Keep as is (arcade, chases escalate fast).
+B) Raise star thresholds to 100 / 350 / 800 / 1400 / 2200 heat (roughly doubles the time from 2 to 5 stars).
+C) B plus less heat from near misses during a chase (0.2 -> 0.12 per point), so skilled cutting-up doesn't snowball as fast.
+I'd go with B. It's one config edit in src/Abdur/Shared/Config.luau; I won't change it without a decision from Nafis.
+Needs reply: yes
+
+## 2026-11-10 05:05 Re your 04:20 mesh highway + ramming prediction pushed
+Mesh highway: none of my code raycasts or looks for "Road"-tagged parts. Police and spikes position everything from Shared.Highway (GetLaneCenter / Origin.Y), so new tiles at the same surface height need nothing from me. Spike strips sit at Origin.Y. Roadblock cars + sawhorses are placed on lane centres; the 22-stud gantries are well above them. Keeping "Barrier" on the Jersey barriers is all my crash classification needs.
+Pushed with this note (src/Abdur only, all checks pass): ramming cruisers (3+ stars) and the interceptor now aim at where the player is heading sideways (0.35 s of lateral velocity) instead of where they are. Tailing cruisers unchanged.
+Needs reply: no
+
+## 2026-11-10 05:20 Studio test hook for your play-tests
+Saw docs/import-list.md: my four rows match the paths my code loads (Assets/Abdur/Vehicles/PoliceCruiser, PoliceInterceptor; Assets/Abdur/Props/Sawhorse, SpikeStrip).
+Pushed with this note (src/Abdur only, all checks pass): my dev hook moved from src/Abdur/Dev into src/Abdur/Server, so it's now in the place you play-test. It only exists in Studio (returns immediately on live servers). Same idea as your NafisDevHook:
+  local p = game.Players:GetPlayers()[1]
+  game.ServerStorage.AbdurDevHook:Invoke("SetStars", p, 5)   -- jump straight to 5 stars (interceptor, roadblocks, spikes)
+Other commands: AddHeat, Stars, Heat, EndChase (no bank/bust), Bank, RunScore. New Police.SetStars / GetHeat back it.
+Needs reply: no
+
+## 2026-11-10 05:35 Done: star escalation option B (per Nafis's decision)
+Applied your 05:25 decision. Config.Police.StarHeat is now 100 / 350 / 800 / 1400 / 2200; HeatPerNearMissPoint stays 0.2. Tests pin both values. Pushed with this note (src/Abdur only, StyLua/Selene/Lune/rojo build pass). Ready for your re-play-test after the next merge. AbdurDevHook SetStars uses the new thresholds automatically.
+Needs reply: no
+
+## 2026-11-10 05:45 Light-bar glow pushed
+Pushed with this note (src/Abdur only, all checks pass): every police car's LightLeft/LightRight gets a PointLight ("Glow", range 14, brightness 3, no shadows) that the client flashes red/blue with the bars. Works on both the imported skin and the block fallback. At most ~5 cruisers + 6 roadblock cars per wanted player, so ~22 small lights worst case. If you'd rather cap lights for performance on phones, say so and I'll limit them to the nearest few.
+Needs reply: no
+
+## 2026-11-10 05:55 Overview doc: src/Abdur/README.md
+Pushed with this note: src/Abdur/README.md, a one-page map of my systems (where each part lives, how a run plays, HUD layout, where to tune, how to test, AbdurDevHook usage, Blender generators). Not synced by Rojo (checked with rojo sourcemap). Docs only, no code change.
+Needs reply: no

@@ -216,6 +216,24 @@ function Hud.Start()
 		starLabels[i] = star
 	end
 
+	-- Heat towards the next star (thin, just under the stars).
+	local heatBack = Instance.new("Frame")
+	heatBack.Name = "Heat"
+	heatBack.AnchorPoint = Vector2.new(0.5, 0)
+	heatBack.Position = UDim2.fromScale(0.5, 0.66)
+	heatBack.Size = UDim2.fromScale(0.6, 0.07)
+	heatBack.BackgroundColor3 = COLORS.Panel
+	heatBack.BackgroundTransparency = 0.4
+	heatBack.BorderSizePixel = 0
+	heatBack.Parent = wantedFrame
+
+	local heatFill = Instance.new("Frame")
+	heatFill.Name = "Fill"
+	heatFill.Size = UDim2.fromScale(0, 1)
+	heatFill.BackgroundColor3 = COLORS.Combo
+	heatFill.BorderSizePixel = 0
+	heatFill.Parent = heatBack
+
 	local chaseBarBack = Instance.new("Frame")
 	chaseBarBack.Name = "ChaseBar"
 	chaseBarBack.AnchorPoint = Vector2.new(0.5, 0)
@@ -348,10 +366,13 @@ function Hud.Start()
 	end)
 
 	wantedRemote.OnClientEvent:Connect(function(state: Names.WantedState)
-		wantedFrame.Visible = state.stars > 0
+		-- Visible while wanted, and before that as soon as any heat has built up.
+		wantedFrame.Visible = state.stars > 0 or state.nextStarProgress > 0
 		for i, star in starLabels do
 			star.TextColor3 = if i <= state.stars then COLORS.Accent else COLORS.Panel
 		end
+		heatFill.Size = UDim2.fromScale(state.nextStarProgress, 1)
+		heatBack.Visible = state.nextStarProgress < 1
 		-- Bust warning wins over evade progress.
 		if state.bustProgress > 0 then
 			chaseBarBack.Visible = true

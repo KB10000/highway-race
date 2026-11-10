@@ -4,6 +4,8 @@
 -- Listens to Contract.NearMiss / Contract.Crash (fired by Nafis's traffic and car code),
 -- builds combos, and keeps each player's unbanked run score. Police calls Bank() on
 -- an escape and LoseRun() on a bust. Clients only receive state for the HUD.
+-- The run rules themselves (combo, lane split, bank, bust) live in ScoreMath so Lune
+-- can test them; this module wires them to Roblox events and remotes.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -35,20 +37,6 @@ local CRASH_TAGS: { { tag: string, kind: CrashKind } } = {
 	{ tag = Names.ReadTags.Barrier, kind = "Barrier" },
 }
 
-type LastMiss = {
-	time: number,
-	side: number, -- -1 = traffic car was on the left, 1 = on the right
-	car: Model,
-}
-
-type PlayerState = {
-	runScore: number,
-	comboPoints: number,
-	comboCount: number,
-	comboExpiresAt: number,
-	lastMiss: LastMiss?,
-}
-
 local Scoring = {}
 
 -- Server-side signals for police heat and other Abdur systems.
@@ -56,31 +44,25 @@ Scoring.NearMissScored = Signal.new() :: Signal.Signal<Player, number, number> -
 Scoring.ComboCashed = Signal.new() :: Signal.Signal<Player, number, number> -- (player, total, comboCount)
 Scoring.Crashed = Signal.new() :: Signal.Signal<Player, CrashKind> -- (player, what was hit)
 
-local states: { [Player]: PlayerState } = {}
+local runs: { [Player]: ScoreMath.RunState } = {}
 local started = false
 
-local function getState(player: Player): PlayerState
-	local state = states[player]
-	if not state then
-		state = {
-			runScore = 0,
-			comboPoints = 0,
-			comboCount = 0,
-			comboExpiresAt = 0,
-			lastMiss = nil,
-		}
-		states[player] = state
+local function getRun(player: Player): ScoreMath.RunState
+	local run = runs[player]
+	if not run then
+		run = ScoreMath.newRun()
+		runs[player] = run
 	end
-	return state
+	return run
 end
 
-local function sendState(player: Player, state: PlayerState)
+local function sendState(player: Player, run: ScoreMath.RunState)
 	local payload: Names.ScoreState = {
-		runScore = state.runScore,
-		comboPoints = state.comboPoints,
-		comboCount = state.comboCount,
-		multiplier = ScoreMath.multiplier(ScoringConfig, state.comboCount),
-		comboTimeLeft = math.max(state.comboExpiresAt - os.clock(), 0),
+		runScore = run.runScore,
+		comboPoints = run.comboPoints,
+		comboCount = run.comboCount,
+		multiplier = ScoreMath.multiplier(ScoringConfig, run.comboCount),
+		comboTimeLeft = math.max(run.comboExpiresAt - os.clock(), 0),
 		comboWindow = ScoringConfig.ComboWindow,
 	}
 	scoreStateRemote:FireClient(player, payload)
@@ -91,26 +73,14 @@ local function sendPopup(player: Player, kind: Names.PopupKind, points: number, 
 	scorePopupRemote:FireClient(player, payload)
 end
 
-local function clearCombo(state: PlayerState)
-	state.comboPoints = 0
-	state.comboCount = 0
-	state.comboExpiresAt = 0
-	state.lastMiss = nil
-end
-
--- Adds the active combo (with its multiplier) to the run score.
-local function cashInCombo(player: Player, state: PlayerState)
-	if state.comboCount == 0 then
+-- Announces a combo that just cashed in (popup for real combos, signal for police).
+local function announceCombo(player: Player, total: number, count: number)
+	if count == 0 then
 		return
 	end
-	local total = ScoreMath.comboTotal(ScoringConfig, state.comboPoints, state.comboCount)
-	local count = state.comboCount
-	state.runScore += total
-	clearCombo(state)
 	if count > 1 then
 		sendPopup(player, "Combo", total, { `COMBO x{count}` })
 	end
-	sendState(player, state)
 	Scoring.ComboCashed:Fire(player, total, count)
 end
 
@@ -146,78 +116,62 @@ local function onNearMiss(player: Player, trafficCar: Model, distance: number)
 		return
 	end
 
-	local state = getState(player)
+	local run = getRun(player)
 	local now = os.clock()
 	local side = sideOf(playerCar, trafficCar)
-
-	local lastMiss = state.lastMiss
-	local laneSplit = lastMiss ~= nil
-		and now - lastMiss.time <= ScoringConfig.LaneSplitWindow
-		and lastMiss.side ~= side
-		and lastMiss.car ~= trafficCar
-
 	local lane = Highway.GetLane(trafficCar:GetPivot().Position)
-	local oncoming = lane ~= nil and Highway.IsOncomingLane(lane)
+	local flags = {
+		laneSplit = ScoreMath.isLaneSplit(ScoringConfig, run, now, side, trafficCar),
+		oncoming = lane ~= nil and Highway.IsOncomingLane(lane),
+	}
 
-	local points, labels =
-		ScoreMath.nearMissPoints(ScoringConfig, mph, distance, { laneSplit = laneSplit, oncoming = oncoming })
+	local points, labels = ScoreMath.nearMissPoints(ScoringConfig, mph, distance, flags)
 	if points <= 0 then
 		return
 	end
 
-	-- A combo that already timed out (but the loop hasn't seen yet) cashes in first.
-	if state.comboCount > 0 and now >= state.comboExpiresAt then
-		cashInCombo(player, state)
-	end
-
-	state.comboCount += 1
-	state.comboPoints += points
-	state.comboExpiresAt = now + ScoringConfig.ComboWindow
-	state.lastMiss = { time = now, side = side, car = trafficCar }
-
+	local cashedTotal, cashedCount = ScoreMath.addNearMiss(ScoringConfig, run, now, points, side, trafficCar)
+	announceCombo(player, cashedTotal, cashedCount)
 	sendPopup(player, "NearMiss", points, labels)
-	sendState(player, state)
+	sendState(player, run)
 	Scoring.NearMissScored:Fire(player, points, mph)
 end
 
 local function onCrash(player: Player, hitPart: BasePart)
 	local kind = classifyHit(hitPart)
-	local state = getState(player)
-	if state.comboCount > 0 then
-		local lost = state.comboPoints
-		clearCombo(state)
+	local run = getRun(player)
+	if run.comboCount > 0 then
+		local lost = ScoreMath.crash(run)
 		sendPopup(player, "ComboLost", lost, { "CRASH" })
-		sendState(player, state)
+		sendState(player, run)
 	end
 	Scoring.Crashed:Fire(player, kind)
 end
 
--- Unbanked score for this run (not counting the active combo).
 -- Shows a one-off callout on the player's HUD (e.g. "Spiked" from police).
 function Scoring.ShowPopup(player: Player, kind: Names.PopupKind, points: number?, labels: { string }?)
 	sendPopup(player, kind, points or 0, labels)
 end
 
+-- Unbanked score for this run (not counting the active combo).
 function Scoring.GetRunScore(player: Player): number
-	local state = states[player]
-	return if state then state.runScore else 0
+	local run = runs[player]
+	return if run then run.runScore else 0
 end
 
 -- Whether the player has an active combo.
 function Scoring.HasCombo(player: Player): boolean
-	local state = states[player]
-	return state ~= nil and state.comboCount > 0
+	local run = runs[player]
+	return run ~= nil and run.comboCount > 0
 end
 
 -- Banks the run (active combo included) as cash, plus `bonusCash`. Called by police on
 -- an escape. Returns the cash awarded.
 function Scoring.Bank(player: Player, bonusCash: number?): number
-	local state = getState(player)
-	cashInCombo(player, state)
-	local cash = ScoreMath.scoreToCash(ScoringConfig, state.runScore) + math.floor(bonusCash or 0)
-	local banked = state.runScore
-	state.runScore = 0
-	sendState(player, state)
+	local run = getRun(player)
+	local cash, banked, comboTotal, comboCount = ScoreMath.bank(ScoringConfig, run, bonusCash)
+	announceCombo(player, comboTotal, comboCount)
+	sendState(player, run)
 	if cash > 0 then
 		Contract.AwardCash(player, cash)
 		sendPopup(player, "Banked", cash, { `BANKED {banked}` })
@@ -228,11 +182,9 @@ end
 -- Throws away the unbanked run and the active combo. Called by police on a bust.
 -- Returns the score that was lost.
 function Scoring.LoseRun(player: Player): number
-	local state = getState(player)
-	local lost = state.runScore + state.comboPoints
-	state.runScore = 0
-	clearCombo(state)
-	sendState(player, state)
+	local run = getRun(player)
+	local lost = ScoreMath.loseRun(run)
+	sendState(player, run)
 	if lost > 0 then
 		sendPopup(player, "RunLost", lost)
 	end
@@ -249,17 +201,19 @@ function Scoring.Start()
 	Contract.Crash:Connect(onCrash)
 
 	Players.PlayerAdded:Connect(function(player)
-		sendState(player, getState(player))
+		sendState(player, getRun(player))
 	end)
 	Players.PlayerRemoving:Connect(function(player)
-		states[player] = nil
+		runs[player] = nil
 	end)
 
 	RunService.Heartbeat:Connect(function()
 		local now = os.clock()
-		for player, state in states do
-			if state.comboCount > 0 and now >= state.comboExpiresAt then
-				cashInCombo(player, state)
+		for player, run in runs do
+			if ScoreMath.comboExpired(run, now) then
+				local total, count = ScoreMath.cashInCombo(ScoringConfig, run)
+				announceCombo(player, total, count)
+				sendState(player, run)
 			end
 		end
 	end)

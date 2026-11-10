@@ -34,7 +34,8 @@ Config.Scoring = {
 
 Config.Police = {
 	-- Heat needed for each star (index = stars). Stars never drop during a chase.
-	StarHeat = { 100, 300, 600, 1000, 1500 },
+	-- Option B (decision from Nafis, 2026-11-10): roughly doubles the time from 2 to 5 stars.
+	StarHeat = { 100, 350, 800, 1400, 2200 },
 	MaxStars = 5,
 
 	-- Heat sources.
@@ -42,6 +43,9 @@ Config.Police = {
 	HeatPerCrash = { TrafficCar = 40, PlayerCar = 30, PoliceCar = 80, Barrier = 15, Other = 10 },
 	SpeedingMph = 130, -- above this speed, heat builds every second
 	HeatPerSecondSpeeding = 6,
+	HeatCoolPerSecond = 3, -- while NOT wanted, heat drains this fast (stars never drop)
+	HeatCoolDelay = 4, -- seconds after the last heat gain before cooling starts
+	HeatSendInterval = 0.5, -- seconds between heat-bar updates while not wanted
 
 	-- Cruisers chasing the player at each star level (index = stars).
 	CruisersPerStar = { 1, 2, 2, 3, 3 },
@@ -60,6 +64,7 @@ Config.Police = {
 	FollowDistance = 30, -- studs behind the player while tailing
 	FollowSpacing = 16, -- extra studs between tailing cruisers
 	RamLead = 4, -- ramming cruisers aim this far past the player's centre
+	RamPredictTime = 0.35, -- seconds of the player's sideways motion ramming cruisers aim ahead of
 	BoxInDistance = 16, -- studs behind a stopped player (inside BustDistance, even one lane over)
 	CatchUpGain = 1.5, -- extra studs/s per stud of along-road error
 	MaxCatchUp = 60, -- studs/s above the player's speed while catching up
@@ -81,6 +86,7 @@ Config.Police = {
 	BustDistance = 22,
 	BustTime = 3,
 	BustRecoverRate = 2, -- bust timer drains this many times faster than it fills
+	BustLinger = 2.5, -- seconds the cruisers stay (stopped) after a bust before they despawn
 
 	-- Roadblocks (from RoadblockFromStars).
 	RoadblockInterval = 18, -- seconds between roadblocks

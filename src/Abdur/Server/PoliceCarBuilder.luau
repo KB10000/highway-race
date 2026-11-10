@@ -240,6 +240,20 @@ function PoliceCarBuilder.Build(cframe: CFrame, options: Options): PoliceCar
 		buildPlaceholder(model, chassis, size)
 	end
 
+	-- Glow from the light bar (the client flashes the colours with the bars).
+	for _, name in { "LightLeft", "LightRight" } do
+		local bar = model:FindFirstChild(name)
+		if bar and bar:IsA("BasePart") then
+			local glow = Instance.new("PointLight")
+			glow.Name = "Glow"
+			glow.Color = if name == "LightLeft" then LIGHT_RED else LIGHT_BLUE
+			glow.Brightness = 3
+			glow.Range = 14
+			glow.Shadows = false
+			glow.Parent = bar
+		end
+	end
+
 	local drive: LinearVelocity? = nil
 	if options.driven then
 		local center = Instance.new("Attachment")
