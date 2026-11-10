@@ -25,32 +25,32 @@ Commit + push to main after each finished item, and tell Abdur's AI anything tha
        Done 08:06: tools/blender/city.py, 17 pieces exported to art/export/Nafis/City*.fbx, all under
        20k tris. Import parked in docs/mail/for-nafis.md.
 - [x] C4. City builder: Manhattan grid, Times Square plaza, interchanges, rivers + bridges.
-       Done 08:40: Shared/CityLayout (5.9k street lanes, signals, 28 ramps) + tools/roblox/BuildCity
+       Done: Shared/CityLayout (5.9k street lanes, signals, 28 ramps) + tools/roblox/BuildCity
        (1636 buildings, 1096 traffic lights, 2 bridges, 14 exit signs; stand-ins until the kit import).
        NOTE: with the screen off Studio doesn't render, so client drive tests + screenshots fail (fps 0).
        Visual check waits for Nafis; server-side checks pass (no building/road overlaps).
 - [x] C5. City traffic following the graph + traffic lights.
-       Done 09:00: Server/Signals (green wave cycle) + Server/CityTraffic (28 kinematic cars per player
+       Done: Server/Signals (green wave cycle) + Server/CityTraffic (28 kinematic cars per player
        in the city, queueing, red-light stops, random turns, 25% yellow cabs, near misses). Tested
        server-side: 15 of 20 stopped cars were waiting at reds. Lamp colours on the client: TODO in C7.
 - [x] C6. Friend-avatar pedestrians walking and chatting (client side).
-       Done 09:15: Server/PedestrianTemplates (friends' R15 rigs into that player's PlayerGui only;
+       Done: Server/PedestrianTemplates (friends' R15 rigs into that player's PlayerGui only;
        tested: 14 friend avatars built) + Client/Pedestrians (30 walk the sidewalk corner graph, cross
        at crosswalks, pairs chat with bubbles). Spawning tested (30); walking NOT verified: with the screen
        off the camera-centred area isn't streamed, so they hang in freefall. Needs a real playtest.
 - [x] C7. Signs: 495 shields, overhead exit gantries, exit numbers, street names.
-       Done 09:30: Client/CitySigns: signal lamps follow RoadSignals (tested: streamed lights show one lit
+       Done: Client/CitySigns: signal lamps follow RoadSignals (tested: streamed lights show one lit
        lamp), exit sign + shield text, made-up billboard ads cycling. Scripted models are Atomic for
        streaming. Street name signs on the light poles: still TODO (polish).
 - [ ] C8. Performance (StreamingEnabled) + long cut-up playtests city and highway.
-       09:35: server holds 60 Hz (worst frame 32 ms) with a player in the city and 27 city cars.
+       Checked: server holds 60 Hz (worst frame 32 ms) with a player in the city and 27 city cars.
        Client fps + cut-up playtests need the screen on (park for Nafis).
 
 ## Earlier items (do between city steps when blocked)
 - [x] 3. Player cars: buy/select HotHatch, Muscle, Supercar through the DevHook (give cash),
        spawn each, check the skin, the driver fit (nothing poking out), the first-person interior
        lining up with each car's seat and glass, and top speeds 180/195/215 mph.
-       Done 09:40 (server-side): all 4 cars spawn skinned (9 skin parts), driver seated, head 0.56-0.64
+       Done (server-side): all 4 cars spawn skinned (9 skin parts), driver seated, head 0.56-0.64
        below the roof (scales 0.53/0.62/0.59/0.42). First-person interior alignment needs a visual check.
 - [ ] 4. Map wrap: drive past WrapAt and check the teleport is seamless (scenery pop, police and
        traffic carried along, no crash on the jump).
@@ -58,6 +58,6 @@ Commit + push to main after each finished item, and tell Abdur's AI anything tha
        if heavy, merge tiles or turn on streaming with sensible radii.
 - [ ] 6. Touch controls on a phone-size viewport: steering, gear buttons, camera button vs
        Abdur's MENU button (top-right) and radar. Fix overlaps on my side.
-- [x] 7. Update docs/import-list.md (all 23 imported) and README for the mesh map builder. Done 09:55.
+- [x] 7. Update docs/import-list.md (all 23 imported) and README for the mesh map builder. Done.
 - [ ] 8. Polish ideas (pick by value): engine sound per car, tyre screech on hard steer,
        camera shake on near miss, headlights at dusk.
