@@ -388,6 +388,8 @@ RunService.Heartbeat:Connect(function(dt)
 		local previous = lastAlong[player]
 		if previous and along < previous - Highway.WrapDistance / 2 then
 			Contract.CarTeleported:Fire(player, -Highway.Direction * Highway.WrapDistance)
+		elseif previous and along > previous + Highway.WrapDistance / 2 then
+			Contract.CarTeleported:Fire(player, Highway.Direction * Highway.WrapDistance) -- southbound loop
 		end
 		lastAlong[player] = along
 	end

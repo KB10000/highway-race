@@ -303,18 +303,37 @@ local function step(dt: number)
 	local steer = current.seat.SteerFloat
 	local yawRate = -steer * steerRate * direction
 	if math.abs(steer) < 0.05 and speed > 0 then
-		-- Arcade assist: with no steering input, straighten up along the highway
-		-- so a lane change ends driving straight instead of drifting into a barrier.
-		local cross = flatForward:Cross(Highway.Direction).Y -- sin of the heading error, signed
-		if flatForward:Dot(Highway.Direction) > ALIGN_MIN_DOT then
+		-- Arcade assist: with no steering input, straighten up along the nearest road axis
+		-- (either way along the highway, or across it on city cross streets) so a lane
+		-- change ends driving straight instead of drifting into a barrier.
+		local axis, best = Highway.Direction, -math.huge
+		for _, candidate in { Highway.Direction, -Highway.Direction, Highway.GetRight(), -Highway.GetRight() } do
+			local dot = flatForward:Dot(candidate)
+			if dot > best then
+				axis, best = candidate, dot
+			end
+		end
+		local cross = flatForward:Cross(axis).Y -- sin of the heading error, signed
+		if best > ALIGN_MIN_DOT then
 			yawRate = math.clamp(cross * stats.straightenRate, -steerRate, steerRate)
 		end
 	end
 	current.turn.AngularVelocity = Vector3.new(0, yawRate, 0)
 
-	-- Loop the highway: jump back, keeping lane, heading and speed.
-	if Highway.GetDistanceAlong(body.Position) > Highway.WrapAt then
+	-- Loop the highway both ways: jump back (northbound past WrapAt) or forward
+	-- (southbound near the start), keeping lane, heading and speed.
+	-- Only in the direction of travel, so a car spawning near the start isn't thrown forward.
+	local along = Highway.GetDistanceAlong(body.Position)
+	local northward = body.AssemblyLinearVelocity:Dot(Highway.Direction)
+	if along > Highway.WrapAt and northward > 0 then
 		current.car:PivotTo(current.car:GetPivot() - Highway.Direction * Highway.WrapDistance)
+	elseif
+		along < Highway.Length - Highway.WrapAt
+		and northward < -5
+		and Highway.GetLateralOffset(body.Position) < -Highway.GetRoadWidth() / 2 - Highway.ShoulderWidth
+	then
+		-- (southbound carriageway only: reversing at the spawn doesn't loop)
+		current.car:PivotTo(current.car:GetPivot() + Highway.Direction * Highway.WrapDistance)
 	end
 end
 
