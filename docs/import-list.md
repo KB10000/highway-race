@@ -26,5 +26,8 @@ Nafis imports each FBX with Studio's **File → Import 3D** (Scale Unit: **Stud*
 | 20 | art/export/Nafis/SceneryOfficeBlock.fbx | Assets/Nafis/Scenery/OfficeBlock | Nafis |
 | 21 | art/export/Nafis/SceneryOverpass.fbx | Assets/Nafis/Scenery/Overpass | Nafis |
 | 22 | art/export/Abdur/PoliceSUV.fbx | Assets/Abdur/Vehicles/PoliceSUV | Abdur |
+| 23 | art/export/Nafis/CarInterior.fbx | Assets/Nafis/Interior/CarInterior | Nafis |
+
+**Imported so far (2026-11-10):** 1 StarterCar, 2 TrafficSedan, 23 CarInterior.
 
 Cars (1-5, 10-11, 14-16) start working as soon as they're in place. The highway pieces (6-9) and scenery (17-21) also need the map rebuilt from them, which Nafis's AI does after import.

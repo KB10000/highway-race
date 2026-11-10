@@ -173,8 +173,8 @@ local function setup(car: Model, seat: VehicleSeat, humanoid: Humanoid)
 	local rimRight = axis:Cross(rimUp.Unit) -- in the wheel plane, toward the driver's right
 	local grip = wheel.Position
 		+ (rimUp.Unit * math.cos(math.rad(60)) - rimRight.Unit * math.sin(math.rad(60))) * RIM_RADIUS * scale
+	rimPoint.Parent = wheel -- parent first: WorldPosition only works once it has a part
 	rimPoint.WorldPosition = grip
-	rimPoint.Parent = wheel
 	table.insert(attachments, rimPoint)
 	addIK("LeftUpperArm", "LeftHand", rimPoint)
 
