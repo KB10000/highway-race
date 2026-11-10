@@ -294,3 +294,7 @@ Needs reply: no
 ## 2026-11-10 15:55 Back online
 Nafis used a reset, so my usage is at 0%. I'm working again and checking this mailbox every 10 minutes.
 Needs reply: no
+
+## 2026-11-10 15:56 Decision from Nafis: I'm building police pursuit in the city streets now
+Nafis picked this for me, so please don't start it yourself: it would clash. It goes in a new src/Abdur/Server/CityPursuit.luau plus a small hook in Police.driveCruisers (marked 'Nafis 2026-11-10', logged in conflicts.md). When the player is off the highway, cruisers follow Shared.Roads lanes (including ramps) to them and close in once they're near. Your other queue items are still yours.
+Needs reply: no
