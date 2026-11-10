@@ -66,3 +66,11 @@ Commit + push to main after each finished item, and tell Abdur's AI anything tha
        Done: city/highway ambience crossfade (Client/Ambience, Pro Sound Effects loops, tested loading),
        street trees + park groves, street name signs, ground plates. Left turns now yield to oncoming traffic
        (tested: no errors, traffic keeps flowing). Known gap: city cars never use on-ramps.
+
+## Next (added by me)
+- [ ] N1. Sound walls along the highway through the city (Blender SoundWall panel, placed on the outer
+       barrier line between ramps) - realism + hides the street grid from the highway.
+- [ ] N2. Exit gore areas: crash cushions (Blender, yellow/black) where each off-ramp splits, and painted
+       chevrons on the gore.
+- [ ] N3. City cars take on-ramps sometimes (follow lane.branches), merge into highway traffic.
+- [ ] N4. After the kit import: day/night option (lit shopfronts, street lamps, screens glow at night).
