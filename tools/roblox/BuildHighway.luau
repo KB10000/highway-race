@@ -1,6 +1,8 @@
--- Edit-time map builder. Run in Studio's Edit DataModel (Studio MCP execute_luau
--- or the command bar). Rebuilds Workspace.Nafis.Map from Shared.Highway, so the
--- road always matches the lane helpers. Not synced by Rojo.
+-- Edit-time map builder. Run its contents in Studio's Edit DataModel (Studio MCP
+-- execute_luau or the command bar). Not synced by Rojo.
+-- Rebuilds Workspace.Nafis.Map from Shared.Highway, so the road always matches the
+-- lane helpers. Uses the Blender pieces in ReplicatedStorage/Assets/Nafis/Highway when
+-- they're imported, otherwise builds the block version.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -70,6 +72,113 @@ local function decal(part: Part)
 	part.CastShadow = false
 end
 
+-- Blender pieces (docs/art-pipeline.md), once imported to ReplicatedStorage/Assets/Nafis/Highway.
+local highwayAssets = ReplicatedStorage:FindFirstChild("Assets")
+highwayAssets = highwayAssets and highwayAssets:FindFirstChild("Nafis")
+highwayAssets = highwayAssets and highwayAssets:FindFirstChild("Highway")
+local function template(name: string): Model?
+	local found = highwayAssets and highwayAssets:FindFirstChild(name)
+	return if found and found:IsA("Model") then found else nil
+end
+local pieces = {
+	road = template("RoadTile"),
+	barrier = template("Barrier"),
+	pole = template("LightPole"),
+	gantry = template("SignGantry"),
+}
+
+-- Clones `piece` so its bottom centre sits at `cframe` (facing the direction of travel).
+local function place(piece: Model, parent: Instance, cframe: CFrame): Model
+	local model = piece:Clone()
+	local box, size = model:GetBoundingBox()
+	local bottomCentre = box * CFrame.new(0, -size.Y / 2, 0)
+	model:PivotTo(cframe * bottomCentre:Inverse() * model:GetPivot())
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.Anchored = true
+		end
+	end
+	model.Parent = parent
+	return model
+end
+
+local function setup(model: Model, apply: (BasePart) -> ())
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			apply(part)
+		end
+	end
+end
+
+local function buildFromMeshes()
+	local TILE = 256
+	local POLE_SPACING = 128
+	local GANTRY_SPACING = 2048
+	local tiles = 0
+	local along = startAlong + TILE / 2
+	while along - TILE / 2 < endAlong do
+		tiles += 1
+		local chunk = Instance.new("Folder")
+		chunk.Name = `Tile_{tiles}`
+
+		local road = place(pieces.road :: Model, chunk, placeAt(0, along, surface - 1))
+		setup(road, function(part)
+			if part.Name == "Markings" then
+				decal(part :: any)
+			else
+				part.CanCollide = true
+				CollectionService:AddTag(part, "Road")
+			end
+		end)
+		for _, side in { -1, 1 } do
+			local barrier = place(pieces.barrier :: Model, chunk, placeAt(side * (fullWidth / 2 + 1), along, surface))
+			setup(barrier, function(part)
+				CollectionService:AddTag(part, "Barrier")
+			end)
+			local grass = makePart(
+				chunk,
+				"Grass",
+				Vector3.new(GRASS_WIDTH, 1, TILE),
+				placeAt(side * (fullWidth / 2 + BARRIER_SIZE.X + GRASS_WIDTH / 2), along, surface - 0.6),
+				Color3.fromRGB(70, 120, 55),
+				Enum.Material.Grass
+			)
+			grass.Name = "Ground"
+		end
+		if pieces.pole then
+			for offset = -TILE / 2, TILE / 2 - 1, POLE_SPACING do
+				-- Left side; the arm reaches over the road (+X = right).
+				place(pieces.pole, chunk, placeAt(-(fullWidth / 2 + 4), along + offset, surface))
+			end
+		end
+		if pieces.gantry and (along - startAlong) % GANTRY_SPACING < TILE then
+			place(pieces.gantry, chunk, placeAt(0, along, surface))
+		end
+
+		chunk.Parent = map
+		along += TILE
+		if tiles % 4 == 0 then
+			task.wait()
+		end
+	end
+	return tiles
+end
+
+if pieces.road and pieces.barrier then
+	local tiles = buildFromMeshes()
+	local startWall = makePart(
+		map,
+		"StartWall",
+		Vector3.new(fullWidth + 2 * BARRIER_SIZE.X, 6, 2),
+		placeAt(0, startAlong - 1, surface + 3),
+		Color3.fromRGB(170, 170, 165),
+		Enum.Material.Concrete
+	)
+	CollectionService:AddTag(startWall, "Barrier")
+	return `Built {tiles} Blender tiles, {#map:GetDescendants()} instances`
+end
+
+-- Fallback: block map (until the Blender pieces are imported).
 local segmentIndex = 0
 local segmentStart = startAlong
 while segmentStart < endAlong do
