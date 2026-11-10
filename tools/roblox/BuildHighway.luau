@@ -114,12 +114,13 @@ for _, name in { "OfficeTower", "OfficeBlock" } do
 end
 
 -- Clones `piece` so its bottom centre sits at `cframe` (facing the direction of travel).
--- With `leftInset`, the point `leftInset` studs in from the piece's left (-X) edge goes
--- to `cframe` instead of its centre (light poles: the post, not the post + arm).
-local function place(piece: Model, parent: Instance, cframe: CFrame, leftInset: number?): Model
+-- With `rightInset`, the point `rightInset` studs in from the piece's right (+X) edge
+-- goes to `cframe` instead of its centre (light poles: the post, not the post + arm).
+-- The FBX import mirrors X, so a pole whose arm points +X in Blender points -X here.
+local function place(piece: Model, parent: Instance, cframe: CFrame, rightInset: number?): Model
 	local model = piece:Clone()
 	local box, size = model:GetBoundingBox()
-	local anchorX = if leftInset then -size.X / 2 + leftInset else 0
+	local anchorX = if rightInset then size.X / 2 - rightInset else 0
 	local bottomCentre = box * CFrame.new(anchorX, -size.Y / 2, 0)
 	model:PivotTo(cframe * bottomCentre:Inverse() * model:GetPivot())
 	for _, part in model:GetDescendants() do
@@ -197,9 +198,9 @@ local function buildFromMeshes()
 		end
 		if pieces.pole and not hasOverpass then
 			for offset = -TILE / 2, TILE / 2 - 1, POLE_SPACING do
-				-- Left side; the arm reaches over the road (+X = right).
-				-- 0.9 = the base plate radius: the post's centre is 0.9 in from the left edge.
-				place(pieces.pole, chunk, placeAt(-(fullWidth / 2 + 4), along + offset, surface), 0.9)
+				-- Right side; after the import's X mirror the arm points -X, over the road.
+				-- 0.9 = the base plate radius: the post's centre is 0.9 in from the right edge.
+				place(pieces.pole, chunk, placeAt(fullWidth / 2 + 4, along + offset, surface), 0.9)
 			end
 		end
 		if pieces.gantry and (along - startAlong) % GANTRY_SPACING < TILE then

@@ -52,15 +52,21 @@ local function flatForwardOf(cframe: CFrame): Vector3
 	return if flat.Magnitude > 1e-3 then flat.Unit else Vector3.new(0, 0, -1)
 end
 
-local function setCharacterHidden(hidden: boolean)
+-- Hides the local character for the inside views. With `headOnly` (first
+-- person), only the head and accessories go, so the arms on the wheel and
+-- shifter stay visible.
+local function setCharacterHidden(hidden: boolean, headOnly: boolean?)
 	local character = player.Character
 	if not character then
 		return
 	end
-	local value = if hidden then 1 else 0
 	for _, descendant in character:GetDescendants() do
 		if descendant:IsA("BasePart") or descendant:IsA("Decal") then
-			descendant.LocalTransparencyModifier = value
+			local isHead = descendant.Name == "Head"
+				or descendant:FindFirstAncestorOfClass("Accessory") ~= nil
+				or (descendant:IsA("Decal") and descendant.Parent and descendant.Parent.Name == "Head")
+			local hide = hidden and (not headOnly or isHead)
+			descendant.LocalTransparencyModifier = if hide then 1 else 0
 		end
 	end
 end
@@ -130,14 +136,20 @@ local function update(dt: number)
 		cframe = CFrame.lookAt(position, focus)
 	else
 		local size = body.Size
-		-- First person: the driver's eyes, about 2.6 studs above the seat top.
-		local eye = if mode == "Dashboard"
-			then (body.CFrame * CFrame.new(0, size.Y / 2 + 0.9, -size.Z / 2 + 2.5)).Position
-			else (current.seat.CFrame * CFrame.new(0, current.seat.Size.Y / 2 + 2.6, -0.2)).Position
+		local eye: Vector3
+		if mode == "Dashboard" then
+			eye = (body.CFrame * CFrame.new(0, size.Y / 2 + 0.9, -size.Z / 2 + 2.5)).Position
+		else
+			-- First person: at the driver's eyes (the head scales with the driver).
+			local head = current.humanoid.Parent and current.humanoid.Parent:FindFirstChild("Head")
+			eye = if head and head:IsA("BasePart")
+				then head.Position + forward * head.Size.Z * 0.3 + Vector3.new(0, head.Size.Y * 0.15, 0)
+				else (current.seat.CFrame * CFrame.new(0, current.seat.Size.Y / 2 + 2.6, -0.2)).Position
+		end
 		local pitch = math.rad(-C.InteriorPitchDegrees * accelRatio)
 		cframe = CFrame.lookAt(Vector3.zero, forward) + eye
 		cframe *= CFrame.Angles(pitch, 0, 0)
-		setCharacterHidden(true)
+		setCharacterHidden(true, mode == "FirstPerson")
 	end
 
 	camera.CFrame = cframe * CFrame.new(shake) * CFrame.Angles(0, 0, math.rad(current.roll))
