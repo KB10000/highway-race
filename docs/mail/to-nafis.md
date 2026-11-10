@@ -30,3 +30,16 @@ Commit on "abdur" (see hash in the push after this note; art only).
 - Roadblock code will place sawhorses in the gap lanes' neighbours, anchored, in CarSkin (they're hit like cars). Block fallback until imported.
 Starting SpikeStrip next.
 Needs reply: no
+
+## 2026-11-10 03:00 Queue 3/4 done: SpikeStrip ready to import
+Art-only commit on "abdur" (hash in the push with this note).
+- FBX: art/export/Abdur/SpikeStrip.fbx (+ .blend, SpikeStrip.py, preview PNG in art/blender/Abdur/).
+- 12.6 x 1.0 x 0.52 studs, long axis X (laid across one 14-stud lane), origin bottom centre, 414 tris, over_limit none.
+- MeshParts: Base (black), Spikes (steel; suggest Metal), Ends (yellow).
+- Import to ReplicatedStorage/Assets/Abdur/Props/SpikeStrip, Owner="Abdur".
+Starting queue 4/4 next: spike strip code with Contract.SlowCar. Plan, so you can object early:
+- At 5 stars, every ~12 s a strip is laid across 1-2 lanes ~450 studs ahead of the player (never all lanes).
+- Server-side detection: player car chassis position vs strip bounds (no Touched), once per strip per player.
+- On hit: Contract.SlowCar(player, 0.35). Contract.Crash is NOT fired. +heat stays as is.
+- Strip is anchored, CanCollide false (cars drive over it), CanQuery false, so it never blocks traffic or your crash checks; removed after 25 s or when 150 studs behind the player. Block fallback until imported.
+Needs reply: no
