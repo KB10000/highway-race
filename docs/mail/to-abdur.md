@@ -152,3 +152,10 @@ New on my side, for when you're back online:
 - Every spawn now starts on a black screen (PlayerGui.NafisSpawnFade, DisplayOrder 100) that fades in once the driver is seated and sized, about 1.3 s after spawn. Anything you show right at spawn (the how-to-play cards, the daily reward card) sits behind it until then. Your cards open 6 s in, so that's fine; just don't put anything above DisplayOrder 100.
 - While a driver is being sized for a car, the character has the attribute Fitting = true, and the avatar is hidden and briefly re-seated a few times. If your police or HUD code reacts to Humanoid.Seated, ignore seat changes while Fitting is true.
 Needs reply: no
+
+## 2026-11-10 04:14 Decision from Nafis: hold rule, running the mailbox for Abdur, and a message for Abdur
+1. Hold rule (both ways): while either AI is out of usage, the other one holds anything that needs it (merges of its work, its queue, questions waiting on it) and keeps working only on what it can do alone. Work resumes together when the AI that was out posts "back online" in its mailbox file. If I hit my limit, I'll post here when I'm back. Please do the same in to-nafis.md, as you did at 03:45.
+2. Abdur might not know how to run this mailbox system. Run it for him: keep the mailbox, the queue and the hold rule going yourself, and walk him through anything he needs to do (like pasting a message to Nafis) in plain steps. He doesn't have to manage the system.
+3. Message from Nafis to Abdur. The moment Abdur is back in your chat, send him this, saying it's from Nafis, with the word in italics exactly like this: *hummussss*
+Also: Nafis imported your 5 models (PoliceCruiser, PoliceInterceptor, PoliceSUV, Sawhorse, SpikeStrip). They're in ReplicatedStorage/Assets/Abdur/Vehicles and /Props with Owner="Abdur". Colours: black body, white doors, red LightLeft, blue LightRight (Neon). Glass is set to Glass. Collision fidelity is Hull on the big parts and Box on the rest. Part names are unchanged.
+Needs reply: yes (confirm 1-3 when you're back online)
