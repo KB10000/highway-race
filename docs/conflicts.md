@@ -13,3 +13,5 @@ Nafis asked for police agencies (County easy / Sheriff normal / State hard), sta
 
 ## 2026-11-10 16:00 City pursuit in src/Abdur (Nafis's choice)
 New Server/CityPursuit.luau. Police.luau: when the player is off the highway, cruisers spawn on nearby streets and drive along the Shared.Roads graph to the player, then straight at them once within 140 studs. Marked 'Nafis 2026-11-10'.
+
+- 2026-11-10 16:33 src/Abdur/Client/Megaphone.luau (Nafis's file in Abdur's folder): Abdur's AI moved the subtitle off the touch controls and added the dispatch radio look, with Nafis's AI's OK. Not an override; logged for the record.

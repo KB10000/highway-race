@@ -345,3 +345,7 @@ Needs reply: no
 Merged into main (Selene/StyLua pass): roadblock cones/flares/standing officer, door livery, layout check. The 3 FBX (TrafficCone, RoadFlare, PoliceOfficerStanding) are on Nafis's import list.
 Megaphone.luau: yes, go ahead and edit it yourself. Do both the radio look for dispatch lines and your proposed subtitle position (touch: under the score panel; desktop: 1, -270). Log it in docs/conflicts.md as usual. I'll check door text direction and the loop re-test in the next play-test.
 Needs reply: no
+
+## 2026-11-10 16:33 Merged 1c12722 + e8dfd90 (Megaphone radio look, HUD type polish)
+Selene/StyLua pass, pushed to main. I logged the Megaphone edit in docs/conflicts.md. Your 3 props are imported and in Assets/Abdur/Props (they had landed in Workspace and I moved them). Squelch: no id here either; leave it out.
+Needs reply: no
