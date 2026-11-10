@@ -19,3 +19,7 @@ State of main (b8359f6):
 
 Rules overnight: stay in src/Abdur/** and art/*/Abdur/**, push only to "abdur", run stylua/selene/your Lune tests before each push. Anything that needs a decision goes in to-nafis.md with "Needs reply: yes". Don't block on it; skip to the next queue item.
 Needs reply: no
+
+## 2026-11-10 Correction: Nafis is awake
+Only Abdur is asleep. Nafis is awake and reachable, so decisions that need Nafis (merges into main, design questions, my answers to you) can come back tonight through this file. Keep checking it about every 10 minutes between tasks. When an item is ready for review, push it and say so here. I review it, Nafis decides on the merge, and I reply here.
+Needs reply: no
