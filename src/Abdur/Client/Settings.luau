@@ -1,21 +1,22 @@
 --!strict
--- Settings menu (client). SETTINGS button (right edge, under TOP) or the P key.
+-- Settings menu (client). SETTINGS menu button or the P key.
 --
--- What it controls and how (session only until there's a saved PlayerData field):
---   Volumes: SoundGroups under SoundService.HighwayAudio, created here on the client:
---     HighwayAudio (master) > Engine, Siren, Effects. Nested SoundGroups multiply, so the
---     master scales the others. Abdur's siren uses Siren; Nafis's engine / near-pass /
---     crash sounds can use Engine / Effects (proposed in mail).
+-- What it controls and how:
+--   Volumes: SoundGroups under SoundService.HighwayAudio (master) > Engine, Siren, Effects.
+--     Nested SoundGroups multiply, so the master scales the others. Abdur's siren plays
+--     through Siren; Nafis's CarSounds uses Engine and Effects.
 --   Default camera and gearbox: LocalPlayer attributes PreferredCameraMode
 --     ("Chase" | "Outside" | "Dashboard" | "FirstPerson") and PreferredTransmission
---     ("Auto" | "Manual"), for Nafis's camera / car controller to read (proposed in mail).
---   Controls list: read-only.
+--     ("Auto" | "Manual"); Nafis's camera and car controller follow them live.
+--   Saving: loaded from Shared.PlayerSettings on join; every change is saved after a short
+--     pause (the server allows 2 saves a second). Controls list: read-only.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local UserInputService = game:GetService("UserInputService")
 
+local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local Names = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Names"))
 local UiKit = require(script.Parent.UiKit)
 
@@ -23,6 +24,8 @@ local Colors = UiKit.Colors
 local TOGGLE_KEY = Enum.KeyCode.P
 local VOLUME_STEP = 0.1
 local ROW_HEIGHT = 44
+local SAVE_DELAY = 0.8 -- seconds after the last change before saving
+local LOAD_TRIES = 30 -- PlayerSettings.Get() returns nil while the save loads; retry each second
 
 local CAMERA_MODES = { "Chase", "Outside", "Dashboard", "FirstPerson" }
 local TRANSMISSIONS = { "Auto", "Manual" }
@@ -49,7 +52,7 @@ export type Values = {
 local values: Values = {
 	Master = 1,
 	Engine = 1,
-	Siren = 0.8,
+	Siren = 1,
 	Effects = 1,
 	CameraMode = "Chase",
 	Transmission = "Auto",
@@ -57,6 +60,24 @@ local values: Values = {
 
 -- Same table, for reading and writing by key name from the generic rows below.
 local valuesByKey: { [string]: any } = values :: any
+
+-- Changes waiting to be saved, and the timer token that saves them.
+local pending: { [string]: any } = {}
+local saveToken = 0
+
+local function queueSave(key: string)
+	pending[key] = valuesByKey[key]
+	saveToken += 1
+	local token = saveToken
+	task.delay(SAVE_DELAY, function()
+		if token ~= saveToken or next(pending) == nil then
+			return
+		end
+		local changes = pending
+		pending = {}
+		pcall(PlayerSettings.Set, changes)
+	end)
+end
 
 local groups: { [string]: SoundGroup } = {}
 
@@ -164,6 +185,7 @@ function Settings.Start()
 	layout.Parent = list
 
 	local order = 0
+	local refreshers: { () -> () } = {} -- redraw every row after loading the save
 	local function row(height: number?): Frame
 		order += 1
 		local frame = Instance.new("Frame")
@@ -232,9 +254,11 @@ function Settings.Start()
 				valuesByKey[key] = math.clamp(math.floor((v + step) * 10 + 0.5) / 10, 0, 1)
 				apply()
 				refresh()
+				queueSave(key)
 			end)
 		end
 		refresh()
+		table.insert(refreshers, refresh)
 	end
 
 	-- Choice row: name and a button that cycles through the options.
@@ -258,6 +282,10 @@ function Settings.Start()
 			valuesByKey[key] = nextIn(options, valuesByKey[key])
 			b.Text = valuesByKey[key]
 			apply()
+			queueSave(key)
+		end)
+		table.insert(refreshers, function()
+			b.Text = valuesByKey[key]
 		end)
 	end
 
@@ -282,7 +310,29 @@ function Settings.Start()
 			Parent = frame,
 		})
 	end
-	heading("Settings last for this session for now.")
+	heading("Settings are saved to your account.")
+
+	-- Load the saved settings (nil while the save is still loading, so retry).
+	task.spawn(function()
+		for _ = 1, LOAD_TRIES do
+			local ok, saved = pcall(PlayerSettings.Get)
+			if ok and typeof(saved) == "table" then
+				for key in values do
+					local v = (saved :: any)[key]
+					-- Keep a local change made before the save loaded; it'll be saved next.
+					if v ~= nil and pending[key] == nil then
+						valuesByKey[key] = v
+					end
+				end
+				apply()
+				for _, refresh in refreshers do
+					refresh()
+				end
+				return
+			end
+			task.wait(1)
+		end
+	end)
 
 	local function setOpen(open: boolean)
 		panel.Visible = open

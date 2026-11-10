@@ -1,15 +1,14 @@
 --!strict
--- How-to-play cards: 5 short cards with Skip / Next, opened by the "?" button (right edge,
--- under SETTINGS) or the H key, and automatically once for new players.
---
--- "New player" for now = joined with $0 cash (leaderstats.Cash). That's a stand-in until
--- PlayerData has a saved "seen the tutorial" flag (requested from Nafis in mail).
+-- How-to-play cards: 5 short cards with Skip / Next, opened by the "? HOW TO" menu button
+-- or the H key, and automatically once per account: while the saved
+-- PlayerSettings.SeenTutorial is false. Finishing or skipping the cards saves it as true.
 -- Card numbers come from Config, so they stay right if tuning changes.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Config = require(AbdurShared:WaitForChild("Config"))
 local Names = require(AbdurShared:WaitForChild("Names"))
@@ -147,12 +146,17 @@ function HowToPlay.Start()
 		nextButton.Text = if i == #CARDS then "LET'S DRIVE!" else "NEXT"
 	end
 
+	local savedSeen = false
 	local function open()
 		show(1)
 		panel.Visible = true
 	end
 	local function close()
 		panel.Visible = false
+		if not savedSeen then
+			savedSeen = true
+			task.spawn(pcall, PlayerSettings.Set, { SeenTutorial = true })
+		end
 	end
 
 	nextButton.Activated:Connect(function()
@@ -182,12 +186,19 @@ function HowToPlay.Start()
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	-- Auto-open for new players (stand-in rule: no cash yet).
+	-- Auto-open once per account: wait for the save (Get is nil while it loads).
 	task.delay(AUTO_OPEN_DELAY, function()
-		local leaderstats = player:FindFirstChild("leaderstats")
-		local cash = leaderstats and leaderstats:FindFirstChild("Cash")
-		if cash and cash:IsA("ValueBase") and (cash :: any).Value == 0 and not panel.Visible then
-			open()
+		for _ = 1, 30 do
+			local ok, saved = pcall(PlayerSettings.Get)
+			if ok and typeof(saved) == "table" then
+				if saved.SeenTutorial == true then
+					savedSeen = true
+				elseif not panel.Visible then
+					open()
+				end
+				return
+			end
+			task.wait(1)
 		end
 	end)
 end
