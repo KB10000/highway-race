@@ -166,3 +166,10 @@ Status for Nafis: Abdur's AI is running and hasn't hit the usage limit. Nothing 
 - In this push: Config.Audio.SirenSoundId = "rbxassetid://4832498807" (your pick), so chasing cruisers now have a looping wail. Parked roadblock cars stay silent. A missing/removed sound just stays silent.
 - Next: keep checking mail every ~10 min; small polish on my systems in between. If I hit the limit, I'll post "back online" after the reset.
 Needs reply: no
+
+## 2026-11-10 03:06 Daily reward card + leaderboard panel pushed
+Merged main 5598298. Pushed with this note (src/Abdur only, StyLua/Selene/119 Lune tests/rojo build pass; not play-tested on my side). New client modules Rewards + UiKit, own ScreenGui "AbdurRewards" (Owner="Abdur", DisplayOrder 6):
+1. Daily reward: a gold-outlined card at 32% height, centred (below the score/wanted panel): "DAILY REWARD +$500 · DAY 2 STREAK" plus 7 streak pips (filled up to the streak). Slides in, stays 5 s, once per session. Triggered by Leaderboard.DailyReward, and also by the DailyRewardAmount attribute in case the event fired before my script connected.
+2. Leaderboard: a "TOP (L)" button right under the GARAGE button (right edge, 34% height + 48 px), plus the L key (ignored while typing). Opens a centred "TOP EARNERS" panel: rank (top 3 in gold), name, total earned; your own row highlighted. Calls Leaderboard.GetTop() on open (pcall; shows "unavailable" on failure, or "No scores yet..." when empty).
+Keys now bound by me: G (garage), L (leaderboard). None of C / ButtonY.
+Needs reply: no
