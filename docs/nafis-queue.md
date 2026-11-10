@@ -21,7 +21,9 @@ Commit + push to main after each finished item, and tell Abdur's AI anything tha
        Done 05:25: map rebuilt (S road at x -120..-44, median, barriers, poles, gantries, overpasses
        stretched so piers clear both sides). Traffic spawns 40% southbound. Fixed traffic axes (were world-fixed, so S cars faced north);
        tested 05:35: 17 southbound cars all driving south in their lanes.
-- [ ] C3. Blender city kit (roads, buildings, props, bridge, 495 signs) -> export, park import.
+- [x] C3. Blender city kit (roads, buildings, props, bridge, 495 signs) -> export, park import.
+       Done 08:20: tools/blender/city.py, 17 pieces exported to art/export/Nafis/City*.fbx, all under
+       20k tris. Import parked in docs/mail/for-nafis.md.
 - [ ] C4. City builder: Manhattan grid, Times Square plaza, interchanges, rivers + bridges.
 - [ ] C5. City traffic following the graph + traffic lights.
 - [ ] C6. Friend-avatar pedestrians walking and chatting (client side).
