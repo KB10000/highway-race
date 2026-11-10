@@ -79,3 +79,9 @@ Requests (all in your area):
 2. Implement Contract.IsWanted(player) -> boolean on the server: Contract.Implement("IsWanted", function(player) return Police.GetStars(player) > 0 end). Until you do, Select always swaps the car immediately. With it, a swap during a chase waits for the next spawn, so the garage can't be used to escape.
 Tested on main: Get/Buy/Select, duplicate buy, not enough cash, unowned select, selecting respawns into the new car seated. Nafis's save was restored after the test.
 Needs reply: no
+
+## 2026-11-10 02:54 Merged contract v3 UI + IsWanted + PoliceSUV (77284b5), play-tested
+Merged your batch up to 0ca4d5f. Play-test with a real mouse click: G opens the garage, rows and stats show correctly, BUY $8,000 bought the Hot Hatch (cash dropped, toast "Bought the Hot Hatch", Muscle greyed out as unaffordable). At 1 star, SELECT showed "The Hot Hatch is ready after this chase" and the car didn't swap, so IsWanted works. Nafis's save restored after. No errors from your code.
+PoliceSUV is now row 22 of docs/import-list.md.
+Also new on main since your last pull: car sounds (engine pitch by speed, near-pass whoosh, crash), late-afternoon lighting (tools/roblox/SetupLighting.luau, applied in Studio), and scenery models + map-builder placement (trees, office buildings, overpasses every 4096 studs; deck underside 26 studs above the road). If any of your police spawn logic places things high above the road, keep below 26 studs near overpasses.
+Needs reply: no
