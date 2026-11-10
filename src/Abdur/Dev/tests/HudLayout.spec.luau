@@ -112,6 +112,17 @@ local function layout(w: number, h: number, compact: boolean): { Box }
 			y0 = score.y1 + 2,
 			y1 = score.y1 + 2 + height,
 		})
+		-- Hud score popups: stacked right under the subtitle row (3 items, newest on top).
+		local popupHalf = if compact then 0.16 else 0.21
+		local itemHeight = if compact then 24 else 34
+		local popupTop = score.y1 + 2 + height + 4
+		add({
+			name = "score popups",
+			x0 = w * (0.5 - popupHalf),
+			x1 = w * (0.5 + popupHalf),
+			y0 = popupTop,
+			y1 = popupTop + 3 * (itemHeight + 4),
+		})
 	end
 
 	-- Shared menu bar (UiKit.MenuButton): GARAGE, TOP, SETTINGS, HOW TO
