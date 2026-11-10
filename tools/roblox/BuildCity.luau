@@ -375,6 +375,55 @@ for _, side in { "E", "W" } do
 	end
 end
 
+-- ------------------------------------------------------------------ street trees + parks
+
+local scenery = ReplicatedStorage:FindFirstChild("Assets")
+scenery = scenery and scenery:FindFirstChild("Nafis")
+scenery = scenery and scenery:FindFirstChild("Scenery")
+local oak = scenery and scenery:FindFirstChild("OakTree")
+local pine = scenery and scenery:FindFirstChild("PineTree")
+local trees = Instance.new("Folder")
+trees.Name = "Trees"
+trees.Parent = city
+if oak and pine then
+	-- Street trees in the outer sidewalk edge of avenues 1+ (kept clear of the walking line).
+	local edgeOffset = ROAD / 2 + 13
+	for _, side in { "E", "W" } do
+		for k = 1, City.Avenues - 1 do
+			local x = City.AvenueX(side, k)
+			for j = 0, City.Streets - 2 do
+				local a0 = City.StreetAlong(j) + SW / 2 + 15
+				for i = 0, 2 do
+					for _, s in { -1, 1 } do
+						local spot = at(x + s * edgeOffset, a0 + i * 30 + rng:NextNumber(-3, 3), KERB_TOP - surface)
+						local tree = place(oak, trees, spot * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0))
+						-- Smaller street trees; re-seat on the sidewalk after scaling.
+						tree:ScaleTo(rng:NextNumber(0.55, 0.75))
+						local box, size = tree:GetBoundingBox()
+						local bottom = box.Position.Y - size.Y / 2
+						tree:PivotTo(tree:GetPivot() + Vector3.new(0, spot.Position.Y - bottom, 0))
+					end
+				end
+			end
+			task.wait()
+		end
+		-- Park strip beyond the last avenue: a loose grove.
+		local lastX = City.AvenueX(side, City.Avenues - 1)
+		local dir = if side == "E" then 1 else -1
+		for along = cityA + 40, cityB - 40, 55 do
+			for _ = 1, 3 do
+				local x = lastX + dir * (SW / 2 + rng:NextNumber(20, 480))
+				local spot = at(x, along + rng:NextNumber(-25, 25), KERB_TOP - surface)
+				place(
+					if rng:NextNumber() < 0.6 then oak else pine,
+					trees,
+					spot * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
+				)
+			end
+		end
+	end
+end
+
 -- ------------------------------------------------------------------ ramps
 
 local rampFolder = Instance.new("Folder")
