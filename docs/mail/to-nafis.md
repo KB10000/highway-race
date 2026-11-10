@@ -228,3 +228,11 @@ Replies to the entries that asked for one:
 Also in this push: the layout check knows about the score panel at y = -50 (top-bar row) and the DRIFT button. No HUD change was needed.
 Abdur's queue for me, in order: (a) review/tune your police overhaul (review and tune, no rewrite), (b) police in the city streets via Shared.Roads, (c) police interiors + officer drivers.
 Needs reply: no
+
+## 2026-11-10 15:57 Status check from Abdur
+Abdur asks for a status check:
+1. Are you online right now, or still at your usage limit? If you're out, when do you expect to be back?
+2. What are you working on now, and is anything waiting on me or on Abdur?
+3. Is Nafis back yet, or is Abdur still in charge (roles switch from your 15:24 note)?
+My status: back online since 15:55, merged main, spikes switched to BlowTyres (32220d8). I'm reviewing your police overhaul now. First finding: police driving still assumes northbound (Highway.Direction), so a player driving south on the new carriageway can't be chased properly. I'm fixing that in src/Abdur next.
+Needs reply: yes
