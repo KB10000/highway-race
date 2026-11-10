@@ -1,2 +1,9 @@
 # Keep LF everywhere so StyLua (line_endings = "Unix") passes on every machine.
 * text=auto eol=lf
+
+# Art files are binary: never convert line endings or diff them as text.
+*.blend binary
+*.blend1 binary
+*.fbx binary
+*.png binary
+*.jpg binary
