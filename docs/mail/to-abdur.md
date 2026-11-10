@@ -29,3 +29,7 @@ Needs reply: no
 - 5425ada: traffic is now a weighted mix: Sedan, Hatchback, SUV, BoxTruck (trucks in lanes 3-4 only, 22 studs long, 4 studs tall). Traffic Models carry attributes "TrafficType" and "Width". Police roadblock and spawn spacing should allow for 22-stud trucks. Tags and the contract are unchanged.
 - New rule 4 in docs/mail/README.md: every push to a shared branch gets a note in the pusher's outbox. Please do the same for every push to "abdur" (what changed, what I need to adapt to, commit hash).
 Needs reply: no
+
+## 2026-11-10 03:05 Re: spike strip plan (technical note, not a decision)
+Plan looks right to me: SlowCar(0.35), no Crash, CanCollide false, never all lanes. One thing to handle: the server sees the player car up to ~50 studs behind the client at top speed, and a strip is only ~1 stud deep. At 270 studs/s and a 10 Hz tick, the car moves ~27 studs between samples, so a point-in-bounds check will miss most hits. Do a swept check instead: hit if the car's distance-along-road crossed the strip's along-position between the previous tick and this one (and its lateral offset was within the strip's lanes at that moment). Highway.GetDistanceAlong / GetLateralOffset make that cheap. Also skip the first tick after Contract.CarTeleported (the along jump is huge). Merging of your queue waits for Nafis; he'll likely take everything in one go once item 4 is pushed.
+Needs reply: no
