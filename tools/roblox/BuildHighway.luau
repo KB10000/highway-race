@@ -87,6 +87,32 @@ local pieces = {
 	gantry = template("SignGantry"),
 }
 
+-- Roadside scenery (Blender), in ReplicatedStorage/Assets/Nafis/Scenery. Optional.
+local sceneryAssets = ReplicatedStorage:FindFirstChild("Assets")
+sceneryAssets = sceneryAssets and sceneryAssets:FindFirstChild("Nafis")
+sceneryAssets = sceneryAssets and sceneryAssets:FindFirstChild("Scenery")
+local function sceneryTemplate(name: string): Model?
+	local found = sceneryAssets and sceneryAssets:FindFirstChild(name)
+	return if found and found:IsA("Model") then found else nil
+end
+local scenery = {
+	trees = {} :: { Model },
+	buildings = {} :: { Model },
+	overpass = sceneryTemplate("Overpass"),
+}
+for _, name in { "PineTree", "OakTree" } do
+	local found = sceneryTemplate(name)
+	if found then
+		table.insert(scenery.trees, found)
+	end
+end
+for _, name in { "OfficeTower", "OfficeBlock" } do
+	local found = sceneryTemplate(name)
+	if found then
+		table.insert(scenery.buildings, found)
+	end
+end
+
 -- Clones `piece` so its bottom centre sits at `cframe` (facing the direction of travel).
 -- With `leftInset`, the point `leftInset` studs in from the piece's left (-X) edge goes
 -- to `cframe` instead of its centre (light poles: the post, not the post + arm).
@@ -117,6 +143,10 @@ local function buildFromMeshes()
 	local TILE = 256
 	local POLE_SPACING = 128
 	local GANTRY_SPACING = 2048
+	local OVERPASS_SPACING = 4096
+	local TREES_PER_SIDE = 6 -- per tile
+	local BUILDING_CHANCE = 0.35 -- per tile side
+	local rng = Random.new(20261110) -- fixed seed: the same map every rebuild
 	local tiles = 0
 	local along = startAlong + TILE / 2
 	while along - TILE / 2 < endAlong do
@@ -148,7 +178,24 @@ local function buildFromMeshes()
 			)
 			grass.Name = "Ground"
 		end
-		if pieces.pole then
+		local hasOverpass = scenery.overpass ~= nil and along > 300 and (along - startAlong) % OVERPASS_SPACING < TILE
+		if hasOverpass then
+			place(scenery.overpass :: Model, chunk, placeAt(0, along, surface))
+		end
+		for _, side in { -1, 1 } do
+			for _ = 1, if #scenery.trees > 0 then TREES_PER_SIDE else 0 do
+				local tree = scenery.trees[rng:NextInteger(1, #scenery.trees)]
+				local lateral = side * rng:NextNumber(fullWidth / 2 + 14, fullWidth / 2 + 190)
+				local spot = placeAt(lateral, along + rng:NextNumber(-TILE / 2, TILE / 2), surface)
+				place(tree, chunk, spot * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0))
+			end
+			if #scenery.buildings > 0 and rng:NextNumber() < BUILDING_CHANCE then
+				local building = scenery.buildings[rng:NextInteger(1, #scenery.buildings)]
+				local lateral = side * rng:NextNumber(fullWidth / 2 + 230, fullWidth / 2 + 380)
+				place(building, chunk, placeAt(lateral, along + rng:NextNumber(-60, 60), surface))
+			end
+		end
+		if pieces.pole and not hasOverpass then
 			for offset = -TILE / 2, TILE / 2 - 1, POLE_SPACING do
 				-- Left side; the arm reaches over the road (+X = right).
 				-- 0.9 = the base plate radius: the post's centre is 0.9 in from the left edge.

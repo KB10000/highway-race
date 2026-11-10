@@ -20,5 +20,10 @@ Nafis imports each FBX with Studio's **File → Import 3D** (Scale Unit: **Stud*
 | 14 | art/export/Nafis/HotHatchCar.fbx | Assets/Nafis/Vehicles/HotHatch | Nafis |
 | 15 | art/export/Nafis/MuscleCar.fbx | Assets/Nafis/Vehicles/Muscle | Nafis |
 | 16 | art/export/Nafis/Supercar.fbx | Assets/Nafis/Vehicles/Supercar | Nafis |
+| 17 | art/export/Nafis/SceneryPineTree.fbx | Assets/Nafis/Scenery/PineTree | Nafis |
+| 18 | art/export/Nafis/SceneryOakTree.fbx | Assets/Nafis/Scenery/OakTree | Nafis |
+| 19 | art/export/Nafis/SceneryOfficeTower.fbx | Assets/Nafis/Scenery/OfficeTower | Nafis |
+| 20 | art/export/Nafis/SceneryOfficeBlock.fbx | Assets/Nafis/Scenery/OfficeBlock | Nafis |
+| 21 | art/export/Nafis/SceneryOverpass.fbx | Assets/Nafis/Scenery/Overpass | Nafis |
 
-Cars (1-5, 10-11, 14-16) start working as soon as they're in place. The highway pieces (6-9) also need the map rebuilt from them, which Nafis's AI does after import.
+Cars (1-5, 10-11, 14-16) start working as soon as they're in place. The highway pieces (6-9) and scenery (17-21) also need the map rebuilt from them, which Nafis's AI does after import.
