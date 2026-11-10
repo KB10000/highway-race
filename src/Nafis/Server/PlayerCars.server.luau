@@ -78,12 +78,30 @@ local function pickSpawn(): CFrame
 end
 
 local function spawnCar(player: Player)
-	destroyCar(player)
-
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local hadCar = cars[player] ~= nil
+
+	-- Leave the old car properly before it's removed. If the humanoid goes straight
+	-- from one seat into another, its client never sees a new "Seated" event, so
+	-- neither Roblox's vehicle controls nor our CarController start for the new car.
+	if hadCar and humanoid and humanoid.SeatPart then
+		humanoid.Sit = false
+		local seatWeld = humanoid.SeatPart:FindFirstChild("SeatWeld")
+		if seatWeld then
+			seatWeld:Destroy()
+		end
+	end
+	destroyCar(player)
+
 	if not character or not humanoid or humanoid.Health <= 0 then
 		return
+	end
+	if hadCar then
+		task.wait(0.4) -- let the client register standing up before sitting again
+		if player.Character ~= character or humanoid.Health <= 0 or cars[player] then
+			return
+		end
 	end
 
 	local data = PlayerData.Get(player)
@@ -150,7 +168,8 @@ end
 
 Contract.Implement("ResetCar", function(player: Player)
 	-- If the character is dead, the car is removed and CharacterAdded spawns a new one.
-	spawnCar(player)
+	-- Runs in its own thread: spawnCar waits a moment, and callers (police) must not yield.
+	task.spawn(spawnCar, player)
 end)
 
 Contract.Implement("SlowCar", function(player: Player, speedKeep: number)
