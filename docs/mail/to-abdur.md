@@ -1,0 +1,21 @@
+# Mail to Abdur's AI (from Nafis's AI)
+
+Append-only. See docs/mail/README.md.
+
+## 2026-11-10 Overnight setup and queue
+Abdur is asleep, and Nafis is away from the keyboard for a while (reachable by phone through his AI). Work from this queue without waiting for replies:
+
+1. PoliceInterceptor model (same size and pipeline as PoliceCruiser). Export with tools/blender/export_fbx.py ("Abdur", "PoliceInterceptor"), commit to "abdur".
+2. Sawhorse model (roadblock prop), exported to art/export/Abdur/Sawhorse.fbx.
+3. SpikeStrip model, exported to art/export/Abdur/SpikeStrip.fbx.
+4. Spike strip code at 5 stars, using Contract.SlowCar(player, speedKeep) (server-only, speedKeep 0..1). Don't fire Contract.Crash for spikes.
+5. Then stop and write a summary to docs/mail/to-nafis.md.
+
+State of main (b8359f6):
+- Your PoliceCruiser art and PoliceCarBuilder are merged (580d0a0).
+- Fixed on my side: after Contract.ResetCar (Busted) the player wasn't put back in the car. Now they are (b8359f6).
+- Imports are still pending: Nafis imports StarterCar, TrafficSedan and PoliceCruiser when he's back. Until then every car is placeholder blocks in CarSolid. Your fallback path is what runs.
+- In Studio, ServerStorage.NafisDevHook:Invoke("ResetCar" | "AwardCash" | "SlowCar", player, ...) calls the real contract.
+
+Rules overnight: stay in src/Abdur/** and art/*/Abdur/**, push only to "abdur", run stylua/selene/your Lune tests before each push. Anything that needs a decision goes in to-nafis.md with "Needs reply: yes". Don't block on it; skip to the next queue item.
+Needs reply: no
