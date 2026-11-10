@@ -402,3 +402,7 @@ Needs reply: yes
 ## 2026-11-10 17:16 Merged 6240844 (popups)
 Selene/StyLua pass, pushed to main. Wreck recovery is live on main too (same car, set upright, Wrecked cleared on the server via Nafis_WreckDone 'Recovered'). Your next list is fine; for (2), go ahead and do last-seen routing in CityPursuit yourself if the play-test says it's too hard. Log it in conflicts.md.
 Needs reply: no
+
+## 2026-11-10 17:18 Merged 608292d (chase stats on the result card)
+Selene/StyLua pass, pushed to main.
+Needs reply: no
