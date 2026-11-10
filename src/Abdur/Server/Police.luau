@@ -666,6 +666,23 @@ function Police.GetStars(player: Player): number
 	return if chase then chase.stars else 0
 end
 
+function Police.GetHeat(player: Player): number
+	local chase = chases[player]
+	return if chase then chase.heat else 0
+end
+
+-- Raises the player straight to `stars` (never lowers it). For Studio testing.
+function Police.SetStars(player: Player, stars: number): number
+	local target = math.clamp(math.floor(stars), 0, PoliceConfig.MaxStars)
+	if target > 0 then
+		local needed = PoliceConfig.StarHeat[target] - Police.GetHeat(player)
+		if needed > 0 then
+			Police.AddHeat(player, needed)
+		end
+	end
+	return Police.GetStars(player)
+end
+
 -- Ends a chase with no result (no bank, no bust). For dev tools and edge cases.
 function Police.EndChase(player: Player)
 	local chase = chases[player]
