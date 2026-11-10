@@ -313,13 +313,20 @@ Contract.Implement("SlowCar", function(player: Player, speedKeep: number)
 	end
 end)
 
--- Client -> server: my wrecked car has come to rest, put me back on the road.
+-- Client -> server: my wrecked car has come to rest. "Recovered": the client set it back
+-- on its wheels where it lies and the player drives on (no reset, Nafis 2026-11-10), so
+-- clear Wrecked. "Reset": it fell off the map, respawn it.
 local wreckDoneRemote = Instance.new("RemoteEvent")
 wreckDoneRemote.Name = "Nafis_WreckDone"
 wreckDoneRemote.Parent = remotes
-wreckDoneRemote.OnServerEvent:Connect(function(player: Player)
+wreckDoneRemote.OnServerEvent:Connect(function(player: Player, outcome: any)
 	local car = cars[player]
-	if car and car:GetAttribute(Contract.Attributes.Wrecked) then
+	if not car or not car:GetAttribute(Contract.Attributes.Wrecked) then
+		return
+	end
+	if outcome == "Recovered" then
+		car:SetAttribute(Contract.Attributes.Wrecked, nil)
+	else
 		Contract.ResetCar(player)
 	end
 end)

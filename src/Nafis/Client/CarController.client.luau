@@ -8,6 +8,7 @@ local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Highway = Contract.Highway
@@ -64,8 +65,12 @@ end
 
 local BARRIER_CRASH_SPEED = Units.MphToStudsPerSecond(CarConfig.Crash.BarrierLateralMph)
 local WRECK_PHYSICS = PhysicalProperties.new(0.8, 0.9, 0.15, 1, 1) -- a wreck skids and barely bounces
-local WRECK_SETTLE_TIME = 2.5 -- seconds before a wreck that has stopped is reset
-local WRECK_MAX_TIME = 6 -- reset after this even if still sliding
+-- After a wreck the player keeps their car (Nafis 2026-11-10): once it settles it's set
+-- back on its wheels where it lies and control returns, so they can drive off (or escape)
+-- themselves. Only a car that fell off the map is respawned.
+local WRECK_SETTLE_TIME = 1.6 -- seconds before a wreck that has stopped is recovered
+local WRECK_MAX_TIME = 4 -- recover after this even if still sliding
+local FELL_OFF_DEPTH = 40 -- this far below the road surface counts as fallen off
 local random = Random.new()
 -- Drift (hold Shift / L2 / DRIFT button): grip drops so the car slides sideways
 -- while it turns harder; letting go snaps the grip back.
@@ -94,6 +99,8 @@ type Active = {
 	-- Crash physics: set while the car is a free-physics wreck (no control).
 	wreckedAt: number?,
 	wreckDoneSent: boolean,
+	physics: PhysicalProperties?, -- the body's own physics, restored after a wreck
+	maxTorque: number,
 	-- Spike strips: tyres burst at this time; pull = constant steering pull.
 	blownAt: number?,
 	pull: number,
@@ -215,6 +222,53 @@ local function wreck(current: Active, otherVelocity: Vector3, impactMph: number)
 	)
 	current.car:SetAttribute("Wrecked", true)
 	CarSounds.Crash()
+end
+
+-- The wreck has come to rest: set it back on its wheels where it lies, facing the
+-- nearest road direction, and give control back (standing still, in 1st).
+local function recoverFromWreck(current: Active)
+	local body = current.body
+	local look = body.CFrame.LookVector
+	local flat = Vector3.new(look.X, 0, look.Z)
+	if flat.Magnitude < 0.2 then
+		local up = body.CFrame.UpVector -- nose straight up or down: use the roof direction
+		flat = Vector3.new(up.X, 0, up.Z)
+	end
+	if flat.Magnitude < 1e-3 then
+		flat = Highway.Direction
+	end
+	flat = flat.Unit
+	local heading, best = Highway.Direction, -math.huge
+	for _, axis in { Highway.Direction, -Highway.Direction, Highway.GetRight(), -Highway.GetRight() } do
+		if flat:Dot(axis) > best then
+			heading, best = axis, flat:Dot(axis)
+		end
+	end
+	-- Find the ground under the car (ignoring the car itself) and sit it just above it.
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { current.car, player.Character }
+	local position = body.Position
+	local hit = workspace:Raycast(position + Vector3.new(0, 12, 0), Vector3.new(0, -40, 0), params)
+	local groundY = if hit then hit.Position.Y else position.Y - body.Size.Y / 2
+	local target = Vector3.new(position.X, groundY + body.Size.Y / 2 + 0.6, position.Z)
+	local offset = body.CFrame:ToObjectSpace(current.car:GetPivot())
+	current.car:PivotTo(CFrame.lookAt(target, target + heading) * offset)
+	for _, part in current.car:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.AssemblyLinearVelocity = Vector3.zero
+			part.AssemblyAngularVelocity = Vector3.zero
+		end
+	end
+	body.CustomPhysicalProperties = current.physics
+	current.turn.MaxTorque = current.maxTorque
+	current.speed = 0
+	current.spinUntil = 0
+	current.gearbox = Transmission.new(preferredMode)
+	current.wreckedAt = nil
+	current.wreckDoneSent = false
+	current.lastCrash = os.clock()
+	current.car:SetAttribute("Wrecked", nil)
 end
 
 local function crash(current: Active, hit: BasePart, keep: number, impactMph: number?)
@@ -374,6 +428,8 @@ local function startDriving(humanoid: Humanoid, seat: VehicleSeat)
 		connections = {},
 		wreckedAt = nil,
 		wreckDoneSent = false,
+		physics = body.CustomPhysicalProperties,
+		maxTorque = turn.MaxTorque,
 		blownAt = nil,
 		pull = 0,
 		spinUntil = 0,
@@ -429,13 +485,20 @@ local function step(dt: number)
 	end
 	local body = current.body
 
-	-- Wrecked: physics has the car. Once it settles (or after a while), ask for a reset.
+	-- Wrecked: physics has the car. Once it settles (or after a while), put it back on
+	-- its wheels right there and hand control back; respawn only if it fell off the map.
 	if current.wreckedAt then
 		local age = os.clock() - current.wreckedAt
 		local settled = age > WRECK_SETTLE_TIME and body.AssemblyLinearVelocity.Magnitude < 8
 		if not current.wreckDoneSent and (settled or age > WRECK_MAX_TIME) then
 			current.wreckDoneSent = true
-			wreckDoneRemote:FireServer()
+			local roadY = Highway.Origin.Y + Highway.GetElevation(Highway.GetDistanceAlong(body.Position))
+			if body.Position.Y < math.min(roadY, Highway.Origin.Y) - FELL_OFF_DEPTH then
+				wreckDoneRemote:FireServer("Reset")
+			else
+				recoverFromWreck(current)
+				wreckDoneRemote:FireServer("Recovered")
+			end
 		end
 		current.car:SetAttribute("Gear", "N")
 		current.car:SetAttribute("RpmFraction", 0)
@@ -460,6 +523,16 @@ local function step(dt: number)
 
 	local stats = current.stats
 	local throttle = current.seat.ThrottleFloat
+	if math.abs(throttle) < 0.05 then
+		-- A key held down while the car respawned never reaches the new seat (it only
+		-- sees key changes), which left the car sitting in N until W was pressed again.
+		-- Read the keys directly as a fallback.
+		local forward = UserInputService:IsKeyDown(Enum.KeyCode.W) or UserInputService:IsKeyDown(Enum.KeyCode.Up)
+		local back = UserInputService:IsKeyDown(Enum.KeyCode.S) or UserInputService:IsKeyDown(Enum.KeyCode.Down)
+		if not UserInputService:GetFocusedTextBox() then
+			throttle = (if forward then 1 else 0) - (if back then 1 else 0)
+		end
+	end
 	local now = os.clock()
 	local pull, gearTop = Transmission.Update(current.gearbox, stats.maxSpeed, speed, math.max(throttle, 0), now)
 	if throttle > 0.05 then
