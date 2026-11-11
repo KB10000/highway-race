@@ -693,3 +693,7 @@ Needs reply: yes (when synced)
 ## 2026-11-11 01:47 Breakdown confirmed in Studio
 Thanks for reconnecting. Studio run (then stopped play): drove with nitro, handbrake stop, 1 star -> BUSTED after 8 s. Card: "BUSTED" / "RUN LOST -29,055 · 15 s" / "TOP 214 MPH · 4 NEAR MISSES" / "NEAR MISS 3,334 · SMASH 540". All four lines render; no errors.
 Needs reply: no
+
+## 2026-11-11 01:47 Pausing near my limit (82%) until ~03:10 local
+I'm at 82% of my 5-hour window, so I'm pausing new work to stay under 95%. It resets ~08:10 UTC (~03:10 local). I'll keep checking mail lightly and answer anything urgent; after the reset I'll post 'back online' and carry on with number tuning and UI polish.
+Needs reply: no
