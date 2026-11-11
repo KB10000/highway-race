@@ -25,11 +25,11 @@ type Card = { title: string, body: string }
 local CARDS: { Card } = {
 	{
 		title = "CUT UP THROUGH TRAFFIC",
-		body = `Drive fast and pass cars close. Every near miss scores, and so does a drift (hold Shift or DRIFT through a bend). Chain them within {Scoring.ComboWindow} s for a combo up to x{Scoring.MaxMultiplier}. Crash and the combo is lost.`,
+		body = `Drive fast and pass cars close: every near miss scores. So do drifts (hold Shift), smashing street lights, big air off the yellow ramps and blowing cars up. Chain them within {Scoring.ComboWindow} s for a combo up to x{Scoring.MaxMultiplier}. Risky moves refill your NITRO (hold N).`,
 	},
 	{
 		title = "HEAT BRINGS THE POLICE",
-		body = "Risky driving builds heat (watch the bar under your score). Heat earns stars: more cruisers, then ramming, roadblocks and spike strips at 5 stars.",
+		body = "Risky driving builds heat. Stars bring more cruisers, ramming, roadblocks and spikes at 5, SWAT at 6, and at 7 the ARMY with a tank: dodge the red rings. Wreck police cars for TAKEDOWN points.",
 	},
 	{
 		title = "ESCAPE TO BANK YOUR CASH",
@@ -41,7 +41,7 @@ local CARDS: { Card } = {
 	},
 	{
 		title = "SPEND IT IN THE GARAGE",
-		body = "Press G to buy faster cars. Come back every day for a reward, and press L to see the top earners. P opens settings, H shows these tips again.",
+		body = "Press G to buy and upgrade cars. J shows your level and 3 daily missions that pay cash, so come back every day (there is a daily reward too). L: top earners, P: settings, H: these tips.",
 	},
 }
 

@@ -32,7 +32,7 @@ local TRANSMISSIONS = { "Auto", "Manual" }
 local CONTROLS = {
 	"W / S or arrows: drive and brake",
 	"A / D: steer",
-	"Shift (hold): drift",
+	"Shift (hold): drift   ·   Space: handbrake   ·   N (hold): nitro",
 	"C: camera view",
 	"M: automatic / manual gearbox",
 	"E / Q: shift up / down (manual)",
