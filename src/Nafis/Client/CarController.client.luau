@@ -777,6 +777,25 @@ slowRemote.OnClientEvent:Connect(function(speedKeep: number)
 	end
 end)
 
+-- Contract.Explode near our car (Server/CrashPhysics): `shove` is the blast's push
+-- (studs/s). A big one throws and wrecks the car; a small one knocks it about.
+local blastRemote = ReplicatedStorage.Nafis.Remotes:WaitForChild("Nafis_Blast") :: RemoteEvent
+blastRemote.OnClientEvent:Connect(function(shove: Vector3)
+	local current = active
+	if not current or current.wreckedAt or typeof(shove) ~= "Vector3" then
+		return
+	end
+	local mph = Units.StudsPerSecondToMph(shove.Magnitude)
+	if mph >= 30 then
+		-- wreck() keeps ~55% of the push; the server already counted the crash.
+		wreck(current, current.body.AssemblyLinearVelocity + shove * 1.8, mph * 1.6)
+	else
+		current.body.AssemblyLinearVelocity += shove
+		current.speed *= 0.8
+		current.lastCrash = os.clock()
+	end
+end)
+
 player.CharacterAdded:Connect(onCharacterAdded)
 if player.Character then
 	task.spawn(onCharacterAdded, player.Character)

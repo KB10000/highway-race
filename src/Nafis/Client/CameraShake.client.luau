@@ -1,0 +1,77 @@
+--!strict
+-- Camera shake: explosions near the camera (any Explosion instance, e.g. from
+-- Contract.Explode) and your own car being wrecked. Runs after Client/CarCamera and
+-- adds a decaying jitter on top of whatever the camera is doing. Local only.
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Contract = require(ReplicatedStorage.Shared.Contract)
+
+local player = Players.LocalPlayer
+
+local EXPLOSION_RANGE = 160 -- studs: further explosions don't shake
+local DECAY = 3.2 -- per second
+local MAX_TRAUMA = 1
+local MAX_ANGLE = math.rad(2.4)
+local MAX_OFFSET = 0.9
+
+local trauma = 0
+local timeSeed = 0
+
+local function addTrauma(amount: number)
+	trauma = math.min(trauma + amount, MAX_TRAUMA)
+end
+
+workspace.DescendantAdded:Connect(function(instance)
+	if not instance:IsA("Explosion") then
+		return
+	end
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	local distance = (camera.CFrame.Position - instance.Position).Magnitude
+	if distance < EXPLOSION_RANGE then
+		addTrauma(0.9 * (1 - distance / EXPLOSION_RANGE) + 0.1)
+	end
+end)
+
+-- Your own wreck.
+local watched: Model? = nil
+local function watch(car: Instance)
+	if not car:IsA("Model") or car:GetAttribute(Contract.Attributes.OwnerUserId) ~= player.UserId then
+		return
+	end
+	watched = car
+	car:GetAttributeChangedSignal(Contract.Attributes.Wrecked):Connect(function()
+		if watched == car and car:GetAttribute(Contract.Attributes.Wrecked) then
+			addTrauma(0.75)
+		end
+	end)
+end
+for _, car in CollectionService:GetTagged(Contract.Tags.PlayerCar) do
+	watch(car)
+end
+CollectionService:GetInstanceAddedSignal(Contract.Tags.PlayerCar):Connect(watch)
+
+RunService:BindToRenderStep("NafisCameraShake", Enum.RenderPriority.Camera.Value + 5, function(dt)
+	if trauma <= 0 then
+		return
+	end
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	timeSeed += dt * 22
+	local shake = trauma * trauma
+	local function n(seed: number): number
+		return math.noise(timeSeed, seed) * 2
+	end
+	camera.CFrame = camera.CFrame
+		* CFrame.new(n(1) * MAX_OFFSET * shake, n(2) * MAX_OFFSET * shake, 0)
+		* CFrame.Angles(n(3) * MAX_ANGLE * shake, n(4) * MAX_ANGLE * shake, n(5) * MAX_ANGLE * shake)
+	trauma = math.max(trauma - DECAY * dt * 0.5, 0)
+end)
