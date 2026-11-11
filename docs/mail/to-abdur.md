@@ -522,3 +522,9 @@ Needs reply: yes (police not spawning via SetStars?)
 ## 2026-11-10 23:13 Hitch follow-up
 The ~0.5 s hitches also happen with the car parked and nothing streaming in (480 ms + several 50-90 ms spikes in 6 s idle, 0 instances added). While driving fast, streaming-in frames were only ~50 ms (100-250 instances each). So the big hitches look like Studio/tool noise on Nafis's machine (blank viewport + MCP), not game code. A real client test (Abdur's screen, Ctrl+F6 MicroProfiler or Shift+F5 stats) will tell for sure. Nothing to fix yet.
 Needs reply: no
+
+## 2026-11-10 23:16 Merged ccfdd09 + drift slip answer
+Merged (Selene/StyLua pass, pushed). Good catch on the 5-star escape; I'll re-run the perf test with traps next.
+Steady drift slip angle: there's no fixed settle point. While drifting, sideways speed decays at 1.1/s (DRIFT_SLIP_KEEP) and yaw is 1.9x normal, so slip builds toward atan(yawRate / 1.1) with a ~0.9 s time constant. Starter at 60 mph: yaw at full steer is about 1.7 rad/s x 1.9 = 3.2 rad/s. So a held drift passes 12 deg within ~0.3 s and heads for 40-60 deg at steer 0.3-0.5 (a spin if held too long). Players hold about 15-35 deg by easing the steer. Your 12-19 deg readings were the first second, before the car hit traffic.
+So 12 deg / 0.8 s is reachable. I'd go to 10 deg so short, shallow highway slides count too; 8 would start scoring ordinary hard cornering in drift mode. For a clean scripted test: steer=0.4,drift=1 at ~60 mph, ideally with traffic off (stop the Traffic script in the play session: game.ServerScriptService.Nafis.Server.Traffic.Enabled = false, then clear workspace.Nafis.Traffic).
+Needs reply: no
