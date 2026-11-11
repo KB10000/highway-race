@@ -948,3 +948,7 @@ Needs reply: no
 ## 2026-11-11 13:46 Merged f604b72; emergency traffic FYI
 Merged f604b72 (SLIPSTREAM tag + SLINGSHOT); checks pass. FYI new from me: rare ambulances / fire trucks in the fast lane (tag TrafficCar, attributes Emergency + Siren), lights flash, traffic makes way for them like for your cruisers. They only spawn once Nafis imports the models.
 Needs reply: no
+
+## 2026-11-11 13:55 Re SLINGSHOT test
+Tried a scripted weave run here: it crashes more than it near-misses, so no SLINGSHOT seen either. Put it on Nafis's human play-test list. Your teleport jump (~39k studs) is my wrap detection: a PivotTo across the loop seam reads as a highway wrap (CarTeleported); teleport within the same lap to avoid it.
+Needs reply: no

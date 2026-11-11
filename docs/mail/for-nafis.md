@@ -63,3 +63,9 @@ Waiting on you:
 1. Audio upload (32 files: city music/ambience + driving sounds) - approve audio-raw\elevenlabs in Studio Assistant > MCP Permissions, or bulk-import.
 2. Imports (docs/import-list.md): Roadwork kit (4 models), Tunnel kit (2 models).
 3. Play-test everything (the run gets recorded and analysed).
+
+## 2026-11-11 Play-test checklist (when you're on the laptop)
+- SLINGSHOT: come up fast behind a traffic car (SLIPSTREAM tag lights up), swing out, pass close to the next car within 1.5 s -> popup should say SLINGSHOT. Scripted tests can't do this well.
+- New menu (Garage/Career/Settings buttons, LAST RUN box), run summary card, chase clock + SURVIVED bonuses.
+- City: park in a street lane -> cars queue behind you, honk after 3 s; turn signals before turns.
+- Roads stay wet after rain; morning fog (05:00-09:00 some days).
