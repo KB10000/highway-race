@@ -38,13 +38,14 @@ local resultRemote = remotes:WaitForChild(Names.Remotes.ChaseResult) :: RemoteEv
 local megaphoneRemote = remotes:WaitForChild(Names.Remotes.Megaphone) :: RemoteEvent
 local random = Random.new()
 local Helicopter = require(script.Parent.Helicopter)
+local ArmyTank = require(script.Parent.ArmyTank)
 local CityPursuit = require(script.Parent.CityPursuit)
 
 -- Nafis 2026-11-10 (override, logged in docs/conflicts.md): agencies with their own
 -- driving skill, star-based tactics (tail -> rear-bumper taps -> PIT takedowns) and
 -- megaphone lines. See Config.Police.Agencies.
-type AgencyName = "County" | "Sheriff" | "State"
-local AGENCY_ORDER: { AgencyName } = { "County", "Sheriff", "State" }
+type AgencyName = "County" | "Sheriff" | "State" | "Swat" | "Army"
+local AGENCY_ORDER: { AgencyName } = { "County", "Sheriff", "State", "Swat", "Army" }
 
 -- Per-agency copy of PoliceConfig with the agency's driving numbers swapped in, so the
 -- PoliceMath helpers (forwardSpeed, lateralSpeed) drive each agency differently.
@@ -83,6 +84,14 @@ local MEGAPHONE_LINES = {
 		"We are taking the vehicle down!",
 		"Hold on, you're going for a spin!",
 	},
+	SwatUp = {
+		"SWAT is rolling, suspect heading {dir}! Box him in!",
+		"Tactical units deployed, all cars clear the way for SWAT!",
+	},
+	ArmyUp = {
+		"This is no longer a police matter. The army is taking over!",
+		"Military units engaging, suspect fleeing {dir}! Armour is on the road ahead!",
+	},
 	StarUp = {
 		"All units, suspect is fleeing {dir} on I-495!",
 		"Requesting backup, suspect is not stopping!",
@@ -112,6 +121,10 @@ local MEGAPHONE_LINES = {
 	Rain = {
 		"Be advised, roads are wet out there, watch your speed!",
 		"Rain on the highway, all units take it easy in the bends!",
+	},
+	Tank = {
+		"Armour on the road ahead, outer lane! Suspect is in its sights!",
+		"Tank in position. Firing on the suspect vehicle!",
 	},
 	LostVisual = {
 		"We've lost visual on the suspect, check the side streets!",
@@ -219,6 +232,7 @@ type Chase = {
 	respawnAt: number, -- os.clock() when missing cruisers may spawn
 	lastRoadblock: number,
 	lastSpike: number,
+	lastTank: number, -- os.clock() of the last army tank (7 stars)
 	lastHeatGain: number, -- os.clock() of the last AddHeat
 	startedAt: number, -- os.clock() when the current chase reached 1 star
 	lastHeatSent: number, -- os.clock() of the last heat-bar update while not wanted
@@ -335,6 +349,7 @@ local function getChase(player: Player): Chase
 			respawnAt = 0,
 			lastRoadblock = 0,
 			lastSpike = 0,
+			lastTank = 0,
 			lastHeatGain = 0,
 			startedAt = 0,
 			lastHeatSent = 0,
@@ -378,7 +393,7 @@ local function playerMph(car: Model): number
 	return Units.StudsPerSecondToMph(if typeof(speed) == "number" then speed else 0)
 end
 
-local AGENCY_RANK = { County = 1, Sheriff = 2, State = 3 }
+local AGENCY_RANK = { County = 1, Sheriff = 2, State = 3, Swat = 4, Army = 5 }
 
 -- Display name of the most senior agency among the chasing cruisers, or nil.
 local function leadAgency(chase: Chase): string?
@@ -641,13 +656,20 @@ local function spawnCruiser(chase: Chase, playerBody: BasePart, slot: number, in
 	local forward = Vector3.new(facing.X, 0, facing.Z).Unit
 
 	local suv = not interceptor and chase.stars >= PoliceConfig.SuvFromStars and slot % 2 == 0
-	local skin = if interceptor then SKINS.Interceptor elseif suv then SKINS.Suv else SKINS.Cruiser
 	local agency = pickAgency(chase.stars, interceptor)
+	-- SWAT / Army bring their own vehicle (Agencies[x].Skin); others: cruiser, SUV, interceptor.
+	local agencySkin = PoliceConfig.Agencies[agency].Skin
+	local skin = if interceptor
+		then SKINS.Interceptor
+		elseif agencySkin then agencySkin
+		elseif suv then SKINS.Suv
+		else SKINS.Cruiser
 	local agencyColor = PoliceConfig.Agencies[agency].Color
 	local car = PoliceCarBuilder.Build(CFrame.lookAt(position, position + forward), {
 		skin = skin,
-		-- Until the interceptor / SUV models are imported they use the cruiser model.
-		fallbackSkin = if skin ~= SKINS.Cruiser then SKINS.Cruiser else nil,
+		-- Until the interceptor / SUV / SWAT / Army models are imported, heavy units use
+		-- the SUV and the rest the cruiser model.
+		fallbackSkin = if agencySkin then SKINS.Suv elseif skin ~= SKINS.Cruiser then SKINS.Cruiser else nil,
 		-- Agency livery: the body shell in the agency colour (doors stay white).
 		tintSkin = true,
 		color = if interceptor
@@ -959,6 +981,7 @@ local function clearChase(player: Player, chase: Chase, lingerSeconds: number?)
 	table.clear(chase.roadblocks)
 	table.clear(chase.spikes)
 	Helicopter.Clear(player)
+	ArmyTank.Clear(player)
 	chase.heat = 0
 	chase.sentHeat = 0
 	chase.stars = 0
@@ -1298,6 +1321,34 @@ local function isLoopJump(delta: number): boolean
 	return PoliceMath.isLoopJump(delta, Highway.WrapDistance)
 end
 
+-- 7 stars: an army tank parks in the outer lane ahead and shells the road in front of the
+-- player (telegraphed; Server/ArmyTank). One at a time, every TankInterval seconds.
+local function updateTanks(player: Player, chase: Chase, body: BasePart, now: number, offHighway: boolean)
+	local frame = chase.frame
+	ArmyTank.Update(player, body, now, function(position)
+		return frameAlong(frame, position)
+	end, explodeAt)
+	if
+		offHighway
+		or chase.stars < PoliceConfig.TankFromStars
+		or now - chase.lastTank < PoliceConfig.TankInterval
+		or ArmyTank.Count(player) > 0
+	then
+		return
+	end
+	local along = frameAlong(frame, body.Position) + PoliceConfig.TankAhead
+	if not onHighwayStretch(frame, along) then
+		return
+	end
+	local position = frameLaneCenter(frame, Highway.LaneCount, along)
+	if not isClear(position, 10) then
+		return -- traffic in the way right now; try again next tick
+	end
+	chase.lastTank = now
+	ArmyTank.Spawn(player, position, -frameDirection(frame), getFolder())
+	dispatch(player, chase, "Tank")
+end
+
 local function updatePlayer(player: Player, chase: Chase, now: number)
 	local car, body = getPlayerBody(player)
 	if not car or not body then
@@ -1337,6 +1388,7 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 			table.clear(chase.roadblocks)
 			table.clear(chase.spikes)
 			chase.respawnAt = now + 2
+			ArmyTank.Clear(player)
 			dispatch(player, chase, "UTurn")
 		end
 	end
@@ -1391,6 +1443,7 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 	local nearest = driveCruisers(player, chase, car, body, now)
 	updateRoadblocks(chase, body, now, offHighway)
 	updateSpikes(player, chase, body, previousAlong, now, offHighway)
+	updateTanks(player, chase, body, now, offHighway)
 	Helicopter.Update(player, chase.stars, body)
 
 	-- Megaphone: the nearest cruiser within earshot repeats an order now and then.
@@ -1452,6 +1505,7 @@ function Police.AddHeat(player: Player, amount: number)
 			chase.bust = 0
 			chase.lastRoadblock = now
 			chase.lastSpike = now
+			chase.lastTank = now
 			chase.startedAt = now
 			chase.stats = newStats()
 			chase.saidSmoking = false
@@ -1470,9 +1524,14 @@ function Police.AddHeat(player: Player, amount: number)
 		if previous < PoliceConfig.SpikeFromStars and stars >= PoliceConfig.SpikeFromStars then
 			chase.lastSpike = PoliceMath.firstTrapClock(now, PoliceConfig.SpikeInterval, PoliceConfig.FirstTrapDelay)
 		end
+		if previous < PoliceConfig.TankFromStars and stars >= PoliceConfig.TankFromStars then
+			chase.lastTank = PoliceMath.firstTrapClock(now, PoliceConfig.TankInterval, PoliceConfig.FirstTrapDelay)
+		end
 		sendWanted(player, chase)
 		if previous > 0 then
-			megaphone(player, nil, "StarUp", chase.frame.name) -- dispatch radio (always said)
+			-- dispatch radio (always said); SWAT and the army get their own call-outs
+			local kind = if stars >= 7 then "ArmyUp" elseif stars >= 6 then "SwatUp" else "StarUp"
+			megaphone(player, nil, kind, chase.frame.name)
 			chase.lastDispatch = os.clock()
 		end
 	end

@@ -565,3 +565,12 @@ Pushed (src/Abdur only; StyLua/Selene/Lune/rojo build pass; I'll play-test after
 - The chased player within 90 studs scores "TAKEDOWN +400..1000" (County 400, Sheriff 500, State 650, Interceptor 1000; Swat 900 and Army 1500 come with A2). It joins the combo like a drift. New server signal Scoring.TakedownScored(player, points, kind) for my missions later.
 For your N2: please make Contract.Explode tolerate being called on a car that's already wrecked/burning. Fire Contract.CarExploded for my police explosions too (source = the player).
 Needs reply: no
+
+## 2026-11-11 00:21 A2 landed: 6 stars SWAT, 7 stars ARMY (with a tank)
+Pushed (src/Abdur only; StyLua/Selene/Lune 102+73/layout/rojo build pass; I'll play-test after your merge):
+- MaxStars 7. StarHeat 1-5 unchanged (our agreed option B), 6 = 3300, 7 = 4800. Cruisers per star {1,2,2,3,3,4,4}; speed factor up to 1.08 at 7.
+- New agencies: SWAT at 6 stars (dark vans, ram/PIT every 3-4 s, push 36) and Army at 7 (olive trucks, push 42). Skins "SwatVan" / "ArmyTruck" fall back to your PoliceSUV model until I make the Blender models (queued for Nafis's import). Door livery says SWAT / ARMY.
+- 7 stars: the helicopter flies by day too. An ARMY TANK parks in the outer lane ~520 studs ahead (one at a time, every 14 s) and shells the road where the player is heading. Each landing spot gets a red ring 1.1 s before the blast, so a lane change dodges it. Blast via Contract.Explode when v5 is in (radius 12); a direct hit also calls Contract.SlowCar(player, 0.45). The tank is anchored and collidable (a lane blocker); it's removed once passed. New file: Server/ArmyTank.luau.
+- Dispatch: SWAT / army / tank call-outs. HUD shows 7 stars (6-7 light up red). Takedown points: SWAT 900, Army 1500.
+For your N2/N3: an armoured car (your Armor upgrade) should shrug off tank splash better, and Contract.Explode should damage player cars by distance. That's what makes 7 stars dangerous.
+Needs reply: no

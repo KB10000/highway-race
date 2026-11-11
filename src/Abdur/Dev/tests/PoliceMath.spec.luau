@@ -132,7 +132,18 @@ for star = 2, cfg.MaxStars do
 	rising = rising and cfg.StarHeat[star] > cfg.StarHeat[star - 1]
 end
 check("StarHeat rises", rising, true)
-check("StarHeat is the agreed option B", table.concat(cfg.StarHeat, ","), "100,350,800,1400,2200")
+-- Stars 1-5 stay the agreed option B; 6 (SWAT) and 7 (army) were added on 2026-11-11.
+check(
+	"StarHeat 1-5 is the agreed option B",
+	table.concat({ table.unpack(cfg.StarHeat, 1, 5) }, ","),
+	"100,350,800,1400,2200"
+)
+check("7 stars", cfg.MaxStars, 7)
+check("AgencyByStar has MaxStars rows", #cfg.AgencyByStar, cfg.MaxStars)
+for star = 1, cfg.MaxStars do
+	check(`AgencyByStar row {star} has 5 agencies`, #cfg.AgencyByStar[star], 5)
+end
+check("7 stars is army only", cfg.AgencyByStar[7][3], 0)
 check("near-miss heat unchanged (not option C)", cfg.HeatPerNearMissPoint, 0.2)
 check("bust zone is inside sight", cfg.BustDistance < cfg.SightDistance, true)
 check("box-in distance is inside bust distance", cfg.BoxInDistance < cfg.BustDistance, true)

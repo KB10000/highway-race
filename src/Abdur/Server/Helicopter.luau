@@ -144,7 +144,8 @@ local function build(at: Vector3): Heli
 end
 
 function Helicopter.Update(player: Player, stars: number, body: BasePart)
-	if stars < PoliceConfig.HelicopterFromStars or not Helicopter.IsNight() then
+	local dayOk = stars >= PoliceConfig.HelicopterDayFromStars -- the army flies by day too
+	if stars < PoliceConfig.HelicopterFromStars or not (Helicopter.IsNight() or dayOk) then
 		Helicopter.Clear(player)
 		return
 	end

@@ -12,6 +12,7 @@ local TweenService = game:GetService("TweenService")
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Names = require(AbdurShared.Names)
+local Config = require(AbdurShared.Config)
 local UiKit = require(script.Parent.UiKit)
 
 local Units = Contract.Units
@@ -292,12 +293,12 @@ function Hud.Start()
 	wantedFrame.Parent = scorePanel
 
 	local starLabels: { TextLabel } = {}
-	for i = 1, 5 do
+	for i = 1, Config.Police.MaxStars do -- 7: stars 6-7 are SWAT and the army
 		local star = label({
 			Name = `Star{i}`,
 			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.fromScale(0.5 + (i - 3) * 0.12, 0),
-			Size = UDim2.fromScale(0.12, 0.68),
+			Position = UDim2.fromScale(0.5 + (i - (Config.Police.MaxStars + 1) / 2) * 0.085, 0),
+			Size = UDim2.fromScale(0.085, 0.68),
 			Text = "★",
 			TextColor3 = COLORS.Panel,
 		})
@@ -500,7 +501,8 @@ function Hud.Start()
 		-- Visible while wanted, and before that as soon as any heat has built up.
 		wantedFrame.Visible = state.stars > 0 or state.nextStarProgress > 0
 		for i, star in starLabels do
-			star.TextColor3 = if i <= state.stars then COLORS.Accent else COLORS.Panel
+			-- Stars 6-7 (SWAT, army) light up red.
+			star.TextColor3 = if i > state.stars then COLORS.Panel elseif i > 5 then COLORS.Bad else COLORS.Accent
 		end
 		agencyLabel.Text = if state.stars > 0 and state.agency then string.upper(state.agency) else ""
 		heatFill.Size = UDim2.fromScale(state.nextStarProgress, 1)

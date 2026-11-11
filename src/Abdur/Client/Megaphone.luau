@@ -26,6 +26,8 @@ local AGENCY_COLORS = {
 	County = Color3.fromRGB(120, 180, 255),
 	Sheriff = Color3.fromRGB(230, 190, 110),
 	State = Color3.fromRGB(255, 120, 120),
+	Swat = Color3.fromRGB(150, 160, 190),
+	Army = Color3.fromRGB(170, 200, 110),
 }
 
 local subtitle: TextLabel? = nil
