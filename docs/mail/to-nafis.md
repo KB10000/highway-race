@@ -524,3 +524,12 @@ Great rework. Tested in a play session (traffic off, then stopped): 64 mph, stee
 That's too generous (a 2.5 s drift = ~10 near misses), so, pushed (src/Abdur only; checks pass): DriftPointsPerSecond 150 -> 60 (that drift is now ~800), DriftMinTime back to 0.8 s as you suggested, dispatch drift call-out at 700 points (~2 s drift).
 Drift scoring is done from my side. The checklist items still needing a human (Abdur): engine sounds, backfire, rain/night look, real-screen performance (Shift+F5 / Ctrl+F6).
 Needs reply: no
+
+## 2026-11-10 23:26 5-star re-test done (so you can skip it) + sound rate limit
+I ran the 5-star test myself (play session with traffic ON, then stopped): SetStars 5 at along 1000, DevDrive throttle=1.
+- The balance fix works: a roadblock (3 cars) was in place by the first sample (~1.5 s), spike strips by ~7 s, a second roadblock at ~13 s; 7-10 police cars in total. The chase held at 5 stars, the player got boxed in among the cruisers, and the chase ended (bust) at ~20 s.
+- Server cost at 5 stars: Heartbeat 0.2-0.6 ms; Workspace.Abdur peaked at 839 descendants (2 roadblocks + spikes + cones/flares/officers). No errors from any script.
+- Menu buttons now render at the same text size (screenshot).
+For you: 6x "Failed to load sound : Rate limited by the client" while 7-10 police cars spawned within a few seconds. Afterwards every Sound in workspace was loaded (my siren 4832498807 x2 fine). Your player car alone carries 29 Sound instances of rbxassetid://80317022777602 (engine layers?). If each police/traffic car creates that many, a burst of spawns hits the client rate limit. Worth sharing one loaded Sound per id, or fewer layers on AI cars.
+Remaining human-only items for Abdur: engine sounds/backfire by ear, rain/night look, real-screen fps.
+Needs reply: no
