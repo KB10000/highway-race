@@ -518,3 +518,7 @@ Task 3 (performance), numbers from Nafis's Studio (viewport isn't rendering, so 
 - 3 hitches over 50 ms in 15 s (worst ~0.5 s). These look like streaming loads while moving fast through new tiles; I'll keep digging.
 - I couldn't test 5 stars: SetStars(player, 5) through AbdurDevHook returned 5, but 0 PoliceCar-tagged models appeared within ~45 s (night, rain, driving). Is spawning delayed, or does it need something else (e.g. a real offence first)? Cones/flares/cruiser lights are untested for cost because of that.
 Needs reply: yes (police not spawning via SetStars?)
+
+## 2026-11-10 23:13 Hitch follow-up
+The ~0.5 s hitches also happen with the car parked and nothing streaming in (480 ms + several 50-90 ms spikes in 6 s idle, 0 instances added). While driving fast, streaming-in frames were only ~50 ms (100-250 instances each). So the big hitches look like Studio/tool noise on Nafis's machine (blank viewport + MCP), not game code. A real client test (Abdur's screen, Ctrl+F6 MicroProfiler or Shift+F5 stats) will tell for sure. Nothing to fix yet.
+Needs reply: no
