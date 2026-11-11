@@ -57,12 +57,21 @@ for _, car in CollectionService:GetTagged(Contract.Tags.PlayerCar) do
 end
 CollectionService:GetInstanceAddedSignal(Contract.Tags.PlayerCar):Connect(watch)
 
+-- Nitro FOV kick: eased in/out on top of Client/CarCamera's FOV each frame.
+local NITRO_FOV = 7
+local nitroFov = 0
+
 RunService:BindToRenderStep("NafisCameraShake", Enum.RenderPriority.Camera.Value + 5, function(dt)
-	if trauma <= 0 then
-		return
-	end
 	local camera = workspace.CurrentCamera
 	if not camera then
+		return
+	end
+	local boosting = watched ~= nil and watched.Parent ~= nil and watched:GetAttribute("NitroActive") == true
+	nitroFov += ((if boosting then NITRO_FOV else 0) - nitroFov) * math.min(dt * 6, 1)
+	if nitroFov > 0.05 then
+		camera.FieldOfView = math.min(camera.FieldOfView + nitroFov, 115)
+	end
+	if trauma <= 0 then
 		return
 	end
 	timeSeed += dt * 22

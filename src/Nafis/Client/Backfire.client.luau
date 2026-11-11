@@ -19,6 +19,17 @@ local LIFT_TO = 0.1 -- ...and dropped to at most this
 local COOLDOWN = 1.2 -- seconds between bursts
 local TIP_HEIGHT = 0.9 -- studs above the road
 local FIRE_TEXTURE = "rbxasset://textures/particles/fire_main.dds"
+local FLAME_COLOR = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(120, 170, 255)),
+	ColorSequenceKeypoint.new(0.25, Color3.fromRGB(255, 190, 80)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 80, 20)),
+})
+local NITRO_COLOR = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(235, 245, 255)),
+	ColorSequenceKeypoint.new(0.4, Color3.fromRGB(110, 160, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(60, 80, 255)),
+})
+local lastNitro = false
 
 type Rig = { car: Model, tips: { Attachment }, emitters: { ParticleEmitter }, lights: { PointLight } }
 
@@ -69,11 +80,7 @@ local function buildRig(car: Model): Rig
 			NumberSequenceKeypoint.new(0.4, 0.9),
 			NumberSequenceKeypoint.new(1, 0.2),
 		})
-		flame.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(120, 170, 255)),
-			ColorSequenceKeypoint.new(0.25, Color3.fromRGB(255, 190, 80)),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 80, 20)),
-		})
+		flame.Color = FLAME_COLOR
 		flame.Transparency = NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 0.1),
 			NumberSequenceKeypoint.new(1, 1),
@@ -147,9 +154,21 @@ game:GetService("RunService").Heartbeat:Connect(function()
 			return
 		end
 		rig = buildRig(car)
+		lastNitro = false
 		lastThrottle = 0
 	end
 	local current = rig :: Rig
+	-- Nitro: a steady blue-white jet from every tip while it burns.
+	local nitro = car:GetAttribute("NitroActive") == true
+	if nitro ~= lastNitro then
+		lastNitro = nitro
+		for i, emitter in current.emitters do
+			emitter.Rate = if nitro then 90 else 0
+			emitter.Color = if nitro then NITRO_COLOR else FLAME_COLOR
+			current.lights[i].Enabled = nitro
+			current.lights[i].Color = if nitro then Color3.fromRGB(140, 180, 255) else Color3.fromRGB(255, 150, 60)
+		end
+	end
 	local throttle = car:GetAttribute("Throttle")
 	if typeof(throttle) ~= "number" then
 		return
