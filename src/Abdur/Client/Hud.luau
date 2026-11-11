@@ -144,7 +144,7 @@ function Hud.Start()
 
 	local speedValue = label({
 		Name = "Value",
-		Size = UDim2.fromScale(0.68, 0.9),
+		Size = UDim2.fromScale(0.68, 0.8), -- leaves room for the damage bar
 		Position = UDim2.fromScale(0.04, 0.05),
 		Text = "0",
 		TextXAlignment = Enum.TextXAlignment.Right,
@@ -209,6 +209,24 @@ function Hud.Start()
 	rpmFill.BorderSizePixel = 0
 	rpmFill.Parent = rpmBack
 	corner(rpmFill, 4)
+
+	-- Damage bar: a thin line along the bottom of the speedometer, from Nafis's "Damage"
+	-- attribute (0..1). Hidden on an undamaged car; yellow, then orange, then red.
+	local damageBack = Instance.new("Frame")
+	damageBack.Name = "Damage"
+	damageBack.Position = UDim2.fromScale(0.06, 0.86)
+	damageBack.Size = UDim2.fromScale(0.88, 0.07)
+	damageBack.BackgroundColor3 = Color3.fromRGB(40, 40, 46)
+	damageBack.BorderSizePixel = 0
+	damageBack.Visible = false
+	damageBack.Parent = speedPanel
+	corner(damageBack, 3)
+	local damageFill = Instance.new("Frame")
+	damageFill.Name = "Fill"
+	damageFill.Size = UDim2.fromScale(0, 1)
+	damageFill.BorderSizePixel = 0
+	damageFill.Parent = damageBack
+	corner(damageFill, 3)
 
 	-- Score + combo (top-centre)
 	local scorePanel = Instance.new("Frame")
@@ -524,6 +542,10 @@ function Hud.Start()
 			if stats.copsWrecked > 0 then
 				table.insert(parts, `{stats.copsWrecked} COP{if stats.copsWrecked == 1 then "" else "S"} WRECKED`)
 			end
+			local worst = tonumber(stats.worstDamage) or 0
+			if worst >= 0.05 then
+				table.insert(parts, `CAR {math.floor(worst * 100 + 0.5)}% DAMAGED`)
+			end
 			if stats.spiked then
 				table.insert(parts, "SPIKED")
 			end
@@ -553,6 +575,16 @@ function Hud.Start()
 			local mph = Units.StudsPerSecondToMph(if typeof(speed) == "number" then speed else 0)
 			speedValue.Text = tostring(math.floor(mph + 0.5))
 			speedPanel.Visible = true
+
+			local damage = tonumber(car:GetAttribute(Names.ReadAttributes.Damage)) or 0
+			damageBack.Visible = damage >= 0.02
+			if damageBack.Visible then
+				damageFill.Size = UDim2.fromScale(math.clamp(damage, 0, 1), 1)
+				damageFill.BackgroundColor3 = if damage >= 0.6
+					then COLORS.Bad
+					elseif damage >= 0.3 then COLORS.Combo
+					else COLORS.Accent
+			end
 
 			local gear = car:GetAttribute("Gear")
 			if typeof(gear) == "string" then

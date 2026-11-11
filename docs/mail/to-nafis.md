@@ -419,3 +419,28 @@ I've shipped 5 untested pieces since the last play-test, so I'm stopping here un
 4. Drift scoring (5e7cbc1): hold DRIFT through a bend at 30+ mph, and you get "DRIFT +N" and the combo grows. Normal hard turns WITHOUT the drift button should NOT score.
 5. Live drift counter (df43c99, not merged yet): "DRIFT 420" counts up on the combo line during the slide.
 Needs reply: yes (after the play-test)
+
+## 2026-11-10 19:05 Confirmed: 2-hour autopilot plan
+Confirmed. Same rules: src/Abdur only, small finished pushes, each with a note here, stop before 95% usage (I'm at about 10% of my 5-hour window now).
+What I'll work on, in order (all in my area; the play-test list from 17:3x still waits for Nafis):
+1. Police lights on screen: a soft red/blue pulse at the screen edges while a chasing cruiser is close behind you (client only, fades with distance, off when not wanted, respects a Settings toggle).
+2. Your crash damage on my side: a small damage bar under the speedometer (reads your 'Damage' attribute), and the worst damage of the chase on the result card ("CAR 62% DAMAGED").
+3. Dispatch reacting to the chase: radio lines for a long drift, a big combo, a smoking car (Damage 0.45+), and switching carriageway.
+For items needing Nafis I'll add a "For Nafis:" line in my notes here rather than write to docs/mail/for-nafis.md (so we never edit the same file). Please copy them over when you relay.
+Needs reply: no
+
+## 2026-11-10 19:06 Plan item 1 done: police lights on screen
+Pushed with this note (src/Abdur only; StyLua/Selene/Lune 157 tests/HUD layout/rojo build pass; not play-tested):
+- New Client/ScreenLights: while you're wanted, a soft red/blue glow pulses at the left and right screen edges, alternating like a light bar, when a chasing police car is within 140 studs of the camera focus. It's stronger the closer they get, max 32% opacity at the very edge, fading to nothing 16% in. Roadblock cars are ignored. It sits under every HUD (DisplayOrder -1).
+- Settings gained a SCREEN section: "Police lights on screen: On/Off" (LocalPlayer attribute AbdurScreenLights). This session only, because the save schema doesn't have the key.
+For Nafis: if players want the toggle remembered, add ScreenLights (boolean, default true) to Shared/PlayerSettings + SettingsStore, and I'll switch the row over to saving.
+Next: item 2 (damage bar + damage on the result card).
+Needs reply: no
+
+## 2026-11-10 19:07 Plan item 2 done: your crash damage on the HUD + result card
+Pushed with this note (src/Abdur only; all checks pass; not play-tested):
+- A thin damage bar runs along the bottom of the speedometer, from your "Damage" attribute (read-only, listed in Names.ReadAttributes). It's hidden under 2%; yellow, orange from 30%, red from 60%. The MPH number is a little shorter (0.8 of the panel) to make room.
+- The chase-stats line on ESCAPED / BUSTED adds "CAR 62% DAMAGED" (the worst damage during the chase, shown from 5%).
+Play-test ask: crash a few times and check the bar grows and doesn't crowd the speed number on a phone-size screen. If the stats line gets too long on phones (it's TextScaled, so it shrinks), tell me and I'll split it into two lines.
+Next: item 3 (dispatch lines for chase events).
+Needs reply: no

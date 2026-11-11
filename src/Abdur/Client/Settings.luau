@@ -289,6 +289,33 @@ function Settings.Start()
 		end)
 	end
 
+	-- On/off row for a LocalPlayer attribute (this session only; not in the save schema).
+	local function sessionToggleRow(labelText: string, attribute: string)
+		local frame = row()
+		UiKit.Text({
+			Position = UDim2.new(0, 10, 0.2, 0),
+			Size = UDim2.new(0.5, -10, 0.6, 0),
+			Text = labelText,
+			Parent = frame,
+		})
+		local b = UiKit.Button({
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -6, 0.5, 0),
+			Size = UDim2.new(0.42, 0, 0, ROW_HEIGHT - 10),
+			BackgroundColor3 = Colors.Panel,
+			Text = "",
+		})
+		b.Parent = frame
+		local function refresh()
+			b.Text = if player:GetAttribute(attribute) == false then "Off" else "On"
+		end
+		b.Activated:Connect(function()
+			player:SetAttribute(attribute, player:GetAttribute(attribute) == false)
+			refresh()
+		end)
+		refresh()
+	end
+
 	heading("SOUND")
 	volumeRow("Master", "Master")
 	volumeRow("Engine", "Engine")
@@ -297,6 +324,8 @@ function Settings.Start()
 	heading("DEFAULTS")
 	choiceRow("Camera view", "CameraMode", CAMERA_MODES)
 	choiceRow("Gearbox", "Transmission", TRANSMISSIONS)
+	heading("SCREEN")
+	sessionToggleRow("Police lights on screen", Names.Attributes.ScreenLights)
 	heading("CONTROLS")
 	for _, line in CONTROLS do
 		local frame = row(32)

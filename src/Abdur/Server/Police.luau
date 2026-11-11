@@ -211,7 +211,7 @@ type Chase = {
 }
 
 local function newStats(): Names.ChaseStats
-	return { topMph = 0, nearMisses = 0, copsWrecked = 0, spiked = false }
+	return { topMph = 0, nearMisses = 0, copsWrecked = 0, spiked = false, worstDamage = 0 }
 end
 
 local Police = {}
@@ -1246,6 +1246,10 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 	local mph = playerMph(car)
 	if chase.stars > 0 and mph > chase.stats.topMph then
 		chase.stats.topMph = mph
+	end
+	if chase.stars > 0 then
+		local damage = tonumber(car:GetAttribute(Names.ReadAttributes.Damage)) or 0
+		chase.stats.worstDamage = math.max(chase.stats.worstDamage, damage)
 	end
 	if mph > PoliceConfig.SpeedingMph then
 		Police.AddHeat(player, PoliceConfig.HeatPerSecondSpeeding * TICK)
