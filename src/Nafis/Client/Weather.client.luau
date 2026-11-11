@@ -9,6 +9,7 @@
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
 
 local EMITTER_SIZE = 170 -- studs square
 local EMITTER_HEIGHT = 45 -- above the camera
@@ -195,6 +196,26 @@ end)
 
 -- Lightning: in a heavy shower, now and then the whole sky flickers white. A local
 -- colour-correction effect, so it never fights the server's lighting blend.
+-- Weather audio generated for this game (ElevenLabs, audio-raw/elevenlabs/drive);
+-- empty = silent until uploaded.
+local RAIN_SOUND = ""
+local RAIN_VOLUME = 0.45
+local THUNDER: { string } = {}
+
+local function weatherSound(id: string, volume: number, looped: boolean): Sound
+	local root = SoundService:FindFirstChild("HighwayAudio")
+	local group = root and root:FindFirstChild("Effects")
+	local sound = Instance.new("Sound")
+	sound.SoundId = id
+	sound.Volume = volume
+	sound.Looped = looped
+	if group and group:IsA("SoundGroup") then
+		sound.SoundGroup = group
+	end
+	sound.Parent = SoundService
+	return sound
+end
+
 local LIGHTNING_MIN_RAIN = 0.85
 local LIGHTNING_GAP_MIN, LIGHTNING_GAP_MAX = 18, 50
 local flash = Instance.new("ColorCorrectionEffect")
@@ -220,8 +241,29 @@ task.spawn(function()
 		flash.Brightness = 0
 		flash.TintColor = Color3.new(1, 1, 1)
 		flash.Enabled = false
+		-- Thunder follows the flash, later the further away the strike was.
+		if #THUNDER > 0 then
+			task.delay(random:NextNumber(0.6, 3), function()
+				local sound = weatherSound(THUNDER[random:NextInteger(1, #THUNDER)], random:NextNumber(0.6, 1), false)
+				sound.PlaybackSpeed = random:NextNumber(0.9, 1.05)
+				sound.Ended:Once(function()
+					sound:Destroy()
+				end)
+				sound:Play()
+			end)
+		end
 	end
 end)
+
+-- Rain on the road and the car: a 2D loop that swells with the shower.
+if RAIN_SOUND ~= "" then
+	local rainLoop = weatherSound(RAIN_SOUND, 0, true)
+	rainLoop:Play()
+	RunService.Heartbeat:Connect(function(dt)
+		local target = RAIN_VOLUME * rainAmount()
+		rainLoop.Volume += (target - rainLoop.Volume) * math.clamp(dt * 1.5, 0, 1)
+	end)
+end
 
 local lastCam: Vector3? = nil
 RunService.Heartbeat:Connect(function(dt)
