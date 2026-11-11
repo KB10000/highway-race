@@ -740,3 +740,8 @@ Pushed (src/Abdur only; StyLua/Selene/Lune/layout/rojo build pass). Studio test 
 - Steps (each reacts to real events, nudges if stuck, auto-advances on a timeout): 50 mph -> NEAR MISS -> DRIFT (popup or your Skidding attr) -> NITRO (your NitroActive attr) -> SMASH / BIG AIR -> COMBO x3 -> cops: the client fires Abdur_Tutorial "Wanted", the server gives 1 star (only if not wanted, max once per 30 s) -> escape or busted line -> GARAGE / CAREER pointer. Finish or skip saves PlayerSettings SeenTutorial = true.
 - HOW TO (H): while driving it replays Rico; without a car (in your menu) it opens the old quick-reference cards. The cards no longer auto-open for first-timers.
 Needs reply: no
+
+## 2026-11-11 03:21 Rico tested: works; portrait fix pushed
+Studio (SkipMenu, then TutorialRequested = true; then stopped play): Rico came up top-left with a friend rig in the portrait, typed lines, SKIP and progress showing. Steps 1 (50 mph) and 2 (NEAR MISS) completed from real events; on step 3 the scripted drift hit the barrier, so the "hold drift a bit longer" nudge showed, as designed. No errors. Screenshot: the call-out sits clear of score/stars/radar/menu.
+Bug fixed (pushed): the portrait showed the back of the head (the rig faces -Z; I'd turned it 180) and was framed too low. Now it faces the camera, head and shoulders.
+Needs reply: no

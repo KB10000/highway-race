@@ -294,7 +294,8 @@ function Tutorial.Init()
 		rig.Parent = world
 		local head = rig:FindFirstChild("Head")
 		local focus = if head and head:IsA("BasePart") then head.Position else Vector3.new(0, 1.5, 0)
-		camera.CFrame = CFrame.lookAt(focus + Vector3.new(0, -0.6, -6.5), focus + Vector3.new(0, -0.6, 0))
+		-- Head and shoulders: the rig faces -Z at the origin, so look at it from -Z.
+		camera.CFrame = CFrame.lookAt(focus + Vector3.new(0, 0.1, -4.6), focus + Vector3.new(0, -0.45, 0))
 	end
 
 	-- Speech with a typewriter effect; returns when fully typed.
@@ -318,7 +319,7 @@ function Tutorial.Init()
 		if gui.Enabled and rig and rig.Parent then
 			local t = os.clock()
 			local bob = if talking then math.sin(t * 14) * 0.06 else math.sin(t * 2) * 0.02
-			rig:PivotTo(CFrame.new(0, bob, 0) * CFrame.Angles(0, math.rad(180 + math.sin(t * 0.7) * 8), 0))
+			rig:PivotTo(CFrame.new(0, bob, 0) * CFrame.Angles(0, math.rad(math.sin(t * 0.7) * 8), 0))
 		end
 	end)
 
