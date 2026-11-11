@@ -25,7 +25,7 @@ type CarState = {
 	tailOriginal: { [BasePart]: Color3 },
 	brakeLights: { PointLight },
 	indicators: { Indicator },
-	side: number, -- current indicator side (0 = off)
+	side: number, -- current indicators: 0 off, -1 left, 1 right, 2 hazards (both)
 	connections: { RBXScriptConnection },
 }
 
@@ -124,6 +124,9 @@ local function updateSignal(state: CarState)
 	local model = state.model
 	local signal = model:GetAttribute("Signal")
 	local side = if signal == -1 or signal == 1 then signal else 0
+	if model:GetAttribute(Contract.Attributes.Wrecked) then
+		side = 2 -- hazard lights: both sides
+	end
 	if model:GetAttribute("LightsBroken") then
 		side = 0
 	end
@@ -138,11 +141,13 @@ local function updateSignal(state: CarState)
 	state.side = side
 	-- Corners in the body's frame: driver's left is -X, front is -Z.
 	local extents = model:GetExtentsSize()
-	local x = side * (extents.X / 2 - 0.25)
 	local y = INDICATOR_HEIGHT - body.Size.Y / 2 - 0.05
 	local z = extents.Z / 2 - 0.3
-	table.insert(state.indicators, makeIndicator(body, Vector3.new(x, y, -z), false))
-	table.insert(state.indicators, makeIndicator(body, Vector3.new(x, y, z), true))
+	for _, sign in (if side == 2 then { -1, 1 } else { side }) :: { number } do
+		local x = sign * (extents.X / 2 - 0.25)
+		table.insert(state.indicators, makeIndicator(body, Vector3.new(x, y, -z), false))
+		table.insert(state.indicators, makeIndicator(body, Vector3.new(x, y, z), true))
+	end
 end
 
 local function track(model: Instance)
@@ -167,6 +172,12 @@ local function track(model: Instance)
 	table.insert(
 		state.connections,
 		model:GetAttributeChangedSignal("Signal"):Connect(function()
+			updateSignal(state)
+		end)
+	)
+	table.insert(
+		state.connections,
+		model:GetAttributeChangedSignal(Contract.Attributes.Wrecked):Connect(function()
 			updateSignal(state)
 		end)
 	)
