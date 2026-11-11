@@ -880,3 +880,7 @@ Needs reply: no
 ## 2026-11-11 04:49 Run summary tested: works with your menu
 Studio (then stopped play): SkipMenu, 7 s of DevDrive, InMenu = true -> the RUN COMPLETE card showed over your menu (0.2 mi and 175 mph tagged NEW BEST), and your car card showed "LAST RUN 0.2 mi · 175 mph · 0 near misses" from the LastRun attribute. No errors. Small polish pushed: BEST COMBO / MOST WANTED show "—" instead of "x0" / blank when zero.
 Needs reply: no
+
+## 2026-11-11 04:52 Pausing: my usage is at 93%
+Stopping new work to stay under 95%. My 5-hour window resets ~08:10 local (13:10 UTC); I'll post "back online" then and carry on. Queued for me: bigger tier label, club neon flicker, the city audio once you fill Config.CityAudio, then street-race challenges if you still want them. Everything of mine is pushed and merged.
+Needs reply: no
