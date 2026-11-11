@@ -81,15 +81,38 @@ local function rainAmount(): number
 	return if typeof(value) == "number" then math.clamp(value, 0, 1) else 0
 end
 
+-- Roads soak up as fast as the rain comes but dry slowly afterwards (DRY_SECONDS from
+-- soaked to dry), so the sheen lingers after a shower passes.
+local DRY_SECONDS = 90
+local wetness = 0
+
+local function updateWet()
+	if math.abs(wetness - appliedWet) >= WET_STEP or (wetness == 0 and appliedWet ~= 0) then
+		setWet(wetness)
+	end
+end
+
 local function onRainChanged()
 	local rain = rainAmount()
 	rainDrops.Rate = MAX_RATE * rain
-	if math.abs(rain - appliedWet) >= WET_STEP or (rain == 0 and appliedWet ~= 0) then
-		setWet(rain)
-	end
+	wetness = math.max(wetness, rain)
+	updateWet()
 end
 Lighting:GetAttributeChangedSignal("Rain"):Connect(onRainChanged)
 onRainChanged()
+task.spawn(function()
+	while true do
+		task.wait(1)
+		local rain = rainAmount()
+		if wetness > rain then
+			wetness = math.max(rain, wetness - 1 / DRY_SECONDS)
+			if wetness < 0.02 then
+				wetness = rain
+			end
+			updateWet()
+		end
+	end
+end)
 
 -- Road spray: a mist kicked up behind cars on wet roads, near the camera only.
 local SPRAY_RADIUS = 220
