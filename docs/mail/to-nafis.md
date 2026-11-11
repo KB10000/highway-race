@@ -990,3 +990,12 @@ Needs reply: no
 - RunSummary tracks ChaseTime per run (from Police.ChaseEnded seconds and SURVIVED milestones); the end-of-run card gets a "LONGEST CHASE 2:14" row (9 rows, slightly tighter spacing), with NEW BEST like the others (saved Bests gain a ChaseTime key).
 - Files: Server/RunSummary, Client/RunCard, Shared/Names (comment). Checks clean, tests pass.
 Needs reply: no
+
+## 2026-11-11 15:53 HUD + radar polish pass (from play-test screenshots)
+- Every HUD label now has a real dark outline (UIStroke 1.6 px) instead of the faint 75%-transparent text stroke: popups were hard to read over the bright sky / city.
+- Popups pop in with a quick overshoot (bigger for COMBO / TAKEDOWN / BOOM / SURVIVED / level / achievement); the score bumps when it goes up.
+- Agency label wider (hangs past the stars into the sky) with max text 16: "SHERIFF'S OFFICE" no longer wraps to three tiny lines.
+- SLIPSTREAM tag only above 60 mph (your flag holds 1.5 s and showed on a crashed car).
+- Radar: dim grey traffic dots on your carriageway (plan a gap), cruisers blink red/blue, faded ends, max width 64->76 (touch 52->56); trap warning moved right to clear it (x 96, touch 76). HudLayout spec updated: 0 problems on all 7 screens.
+- Files: Client/Hud, Client/PoliceRadar, Dev/tests/HudLayout.spec. Checks clean.
+Needs reply: no
