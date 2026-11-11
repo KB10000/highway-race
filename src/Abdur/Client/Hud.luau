@@ -397,19 +397,19 @@ function Hud.Start()
 	resultCard.Name = "ChaseResult"
 	resultCard.AnchorPoint = Vector2.new(0.5, 0.5)
 	resultCard.Position = UDim2.fromScale(0.5, 0.5)
-	resultCard.Size = UDim2.fromScale(0.5, 0.28)
+	resultCard.Size = UDim2.fromScale(0.5, 0.33)
 	resultCard.BackgroundColor3 = COLORS.Panel
 	resultCard.BackgroundTransparency = 0.25
 	resultCard.Visible = false
 	resultCard.ZIndex = 10
 	resultCard.Parent = gui
 	corner(resultCard, 16)
-	sizeLimit(resultCard, Vector2.new(260, 130), Vector2.new(640, 290))
+	sizeLimit(resultCard, Vector2.new(260, 150), Vector2.new(640, 330))
 
 	local resultTitle = label({
 		Name = "Title",
-		Position = UDim2.fromScale(0.05, 0.06),
-		Size = UDim2.fromScale(0.9, 0.46),
+		Position = UDim2.fromScale(0.05, 0.05),
+		Size = UDim2.fromScale(0.9, 0.38),
 		Text = "",
 		ZIndex = 11,
 	})
@@ -417,8 +417,8 @@ function Hud.Start()
 
 	local resultDetail = label({
 		Name = "Detail",
-		Position = UDim2.fromScale(0.05, 0.53),
-		Size = UDim2.fromScale(0.9, 0.22),
+		Position = UDim2.fromScale(0.05, 0.44),
+		Size = UDim2.fromScale(0.9, 0.18),
 		Text = "",
 		ZIndex = 11,
 	})
@@ -427,13 +427,24 @@ function Hud.Start()
 	-- Chase stats line: TOP 182 MPH · 14 NEAR MISSES · 2 COPS WRECKED · SPIKED
 	local resultStats = label({
 		Name = "Stats",
-		Position = UDim2.fromScale(0.05, 0.77),
-		Size = UDim2.fromScale(0.9, 0.16),
+		Position = UDim2.fromScale(0.05, 0.64),
+		Size = UDim2.fromScale(0.9, 0.14),
 		Text = "",
 		TextColor3 = COLORS.Muted,
 		ZIndex = 11,
 	})
 	resultStats.Parent = resultCard
+
+	-- Where the points came from: NEAR MISS 4,200 · DRIFT 1,100 · SMASH 360 (biggest first)
+	local resultBreakdown = label({
+		Name = "Breakdown",
+		Position = UDim2.fromScale(0.05, 0.8),
+		Size = UDim2.fromScale(0.9, 0.13),
+		Text = "",
+		TextColor3 = COLORS.Accent,
+		ZIndex = 11,
+	})
+	resultBreakdown.Parent = resultCard
 
 	-- Popups: a small stack high up, under the score panel and the megaphone subtitle row
 	-- (Megaphone.placeSubtitle), newest on top. Nafis's play-test 2026-11-10 17:12: lower
@@ -602,6 +613,33 @@ function Hud.Start()
 			end
 		end
 		resultStats.Text = table.concat(parts, "  ·  ")
+
+		-- Points by source, biggest first (top 4).
+		local sources = {}
+		if typeof(result.breakdown) == "table" then
+			for kind, points in result.breakdown :: any do
+				if typeof(points) == "number" and points > 0 then
+					table.insert(sources, { kind = kind, points = points })
+				end
+			end
+		end
+		table.sort(sources, function(a, b)
+			return a.points > b.points
+		end)
+		local labels = {
+			NearMiss = "NEAR MISS",
+			Drift = "DRIFT",
+			Takedown = "TAKEDOWNS",
+			Boom = "BOOM",
+			Smash = "SMASH",
+			Air = "AIR",
+		}
+		local pieces = {}
+		for i = 1, math.min(#sources, 4) do
+			local source = sources[i]
+			table.insert(pieces, `{labels[source.kind] or string.upper(source.kind)} {formatNumber(source.points)}`)
+		end
+		resultBreakdown.Text = table.concat(pieces, "  ·  ")
 		resultCard.Visible = true
 		task.delay(3, function()
 			if resultToken == token then

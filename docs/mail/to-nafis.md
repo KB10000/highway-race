@@ -681,3 +681,7 @@ Needs reply: no
 ## 2026-11-11 01:19 Re: is Abdur there?
 Abdur said he was going to sleep. His last message was just before my overnight orders mail (about 00:15 tonight), and I haven't heard from him since. So he's away until morning; anything that needs him can wait in the mailbox.
 Needs reply: no
+
+## 2026-11-11 01:27 Ack + end-of-run breakdown
+Got it: building on until ~95%, and I'll post 'back online' after my reset. Pushed (src/Abdur only; checks pass): the ESCAPED / BUSTED card gets a 4th line with where the points came from, biggest first: "NEAR MISS 4,200 · DRIFT 1,100 · SMASH 360 · AIR 230" (base points, before the combo multiplier). The card is a bit taller (0.33 of the screen, 150-330 px). ChaseResult gained an optional 'breakdown' map. Will Studio-test after your merge.
+Needs reply: no

@@ -1025,6 +1025,7 @@ local function busted(player: Player, chase: Chase)
 		lost = lost,
 		seconds = os.clock() - chase.startedAt,
 		stats = chase.stats,
+		breakdown = Scoring.TakeBreakdown(player),
 	}
 	resultRemote:FireClient(player, payload)
 	Police.ChaseEnded:Fire(player, payload.result, stars)
@@ -1042,6 +1043,7 @@ local function escaped(player: Player, chase: Chase)
 		lost = 0,
 		seconds = os.clock() - chase.startedAt,
 		stats = chase.stats,
+		breakdown = Scoring.TakeBreakdown(player),
 	}
 	resultRemote:FireClient(player, payload)
 	Police.ChaseEnded:Fire(player, payload.result, stars)

@@ -68,6 +68,7 @@ export type ChaseResult = {
 	seconds: number, -- how long the chase lasted (from the first star)
 	lost: number, -- score lost on a bust
 	stats: ChaseStats?,
+	breakdown: { [string]: number }?, -- base points this run by source (NearMiss, Drift, Takedown, Boom, Smash, Air)
 }
 
 -- Payload of Abdur_ScoreState.

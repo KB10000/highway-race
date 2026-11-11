@@ -50,6 +50,15 @@ Scoring.SmashScored = Signal.new() :: Signal.Signal<Player> -- (player) a street
 Scoring.JumpScored = Signal.new() :: Signal.Signal<Player, number> -- (player, air time s)
 
 local runs: { [Player]: ScoreMath.RunState } = {}
+
+-- Base points this run by source (NearMiss, Drift, Takedown, Boom, Smash, Air), for the
+-- end-of-chase breakdown. Police takes (and clears) it when a chase ends.
+local breakdowns: { [Player]: { [string]: number } } = {}
+local function tally(player: Player, kind: string, points: number)
+	local entry = breakdowns[player] or {}
+	breakdowns[player] = entry
+	entry[kind] = (entry[kind] or 0) + points
+end
 local started = false
 
 local function getRun(player: Player): ScoreMath.RunState
@@ -156,6 +165,7 @@ local function onNearMiss(player: Player, trafficCar: Model, distance: number)
 	end
 
 	local cashedTotal, cashedCount = ScoreMath.addNearMiss(ScoringConfig, run, now, points, side, trafficCar)
+	tally(player, "NearMiss", points)
 	announceCombo(player, cashedTotal, cashedCount)
 	sendPopup(player, "NearMiss", points, labels)
 	sendState(player, run)
@@ -190,6 +200,7 @@ local function sampleDrifts(now: number)
 		local run = getRun(player)
 		if ended and points > 0 then
 			local cashedTotal, cashedCount = ScoreMath.addDrift(ScoringConfig, run, now, points)
+			tally(player, "Drift", points)
 			announceCombo(player, cashedTotal, cashedCount)
 			sendPopup(player, "Drift", points)
 			Scoring.DriftScored:Fire(player, points)
@@ -227,11 +238,19 @@ function Scoring.Takedown(player: Player, kind: string)
 	local run = getRun(player)
 	local now = os.clock()
 	local cashedTotal, cashedCount = ScoreMath.addBonus(ScoringConfig, run, now, points)
+	tally(player, "Takedown", points)
 	announceCombo(player, cashedTotal, cashedCount)
 	sendPopup(player, "Takedown", points, { string.upper(kind) })
 	sendState(player, run)
 	Scoring.TakedownScored:Fire(player, points, kind)
 	addNitro(player, ScoringConfig.NitroPerTakedown)
+end
+
+-- Base points per source since the last call (and clears them): the chase card breakdown.
+function Scoring.TakeBreakdown(player: Player): { [string]: number }
+	local entry = breakdowns[player] or {}
+	breakdowns[player] = nil
+	return entry
 end
 
 -- Shows a one-off callout on the player's HUD (e.g. "Spiked" from police).
@@ -296,6 +315,7 @@ function Scoring.Start()
 		local run = getRun(player)
 		local points = ScoringConfig.SmashPoints
 		local cashedTotal, cashedCount = ScoreMath.addBonus(ScoringConfig, run, os.clock(), points)
+		tally(player, "Smash", points)
 		announceCombo(player, cashedTotal, cashedCount)
 		sendPopup(player, "Smash", points)
 		sendState(player, run)
@@ -313,6 +333,7 @@ function Scoring.Start()
 		end
 		local run = getRun(player)
 		local cashedTotal, cashedCount = ScoreMath.addBonus(ScoringConfig, run, os.clock(), points)
+		tally(player, "Air", points)
 		announceCombo(player, cashedTotal, cashedCount)
 		sendPopup(player, "Air", points, { string.format("%.1f s", seconds) })
 		sendState(player, run)
@@ -329,6 +350,7 @@ function Scoring.Start()
 			local run = getRun(source)
 			local points = ScoringConfig.ExplosionPoints
 			local cashedTotal, cashedCount = ScoreMath.addBonus(ScoringConfig, run, os.clock(), points)
+			tally(source, "Boom", points)
 			announceCombo(source, cashedTotal, cashedCount)
 			sendPopup(source, "Boom", points)
 			addNitro(source, ScoringConfig.NitroPerTakedown * 0.5)
@@ -341,6 +363,7 @@ function Scoring.Start()
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		runs[player] = nil
+		breakdowns[player] = nil
 		drifts[player] = nil
 		driftShown[player] = nil
 	end)
