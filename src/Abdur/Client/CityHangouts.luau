@@ -86,8 +86,9 @@ end
 local function chosen(spot: Attachment, kind: string): boolean
 	local slot = math.floor(os.clock() / 90)
 	local p = spot.WorldPosition
-	local hash = math.abs(math.floor(p.X * 13.7 + p.Z * 7.3 + p.Y * 3.1) + slot * 104729) % 1000
-	return hash / 1000 < fill(kind)
+	-- Well-mixed 0..1 per spot (neighbouring seats differ), reshuffled every 90 s.
+	local n = math.sin(p.X * 12.9898 + p.Z * 78.233 + p.Y * 37.719 + slot * 0.6180339) * 43758.5453
+	return n - math.floor(n) < fill(kind)
 end
 
 local function seat(spot: Attachment, kind: string, budget: number): boolean

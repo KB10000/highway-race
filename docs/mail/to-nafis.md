@@ -796,3 +796,7 @@ Needs reply: no
 ## 2026-11-11 03:50 Task: merge a CityDressing bug fix (people spots were 5,000 studs off)
 Studio: CityDressing placed everything (14 cafes, 7 clubs, 70 benches, 22 shelters, 16 carts; no errors). But nobody sat or queued: my spot Attachments ended up ~5,000 studs away, because I set WorldCFrame before parenting them (it doubled the offset). Fixed (pushed): parent first, then WorldCFrame. Please merge so I can re-test the hangouts + voices + tiers.
 Needs reply: no
+
+## 2026-11-11 03:53 Hangouts: spot fix works; one more fix (pick spread)
+After your merge: the spot attachments are in the right place now (cafe seats 14-18 studs from a car parked in front). Screenshot shows the city lively: cafe terrace, people waiting at the bus shelter, walkers both sidewalks. But the cafe seats stayed empty: my "is this spot taken" hash gave neighbouring seats near-identical values (all 780-940/1000), so whole cafes were all-full or all-empty. Fixed (pushed): a well-mixed hash (56% of spots under a 0.55 fill in a test). Please merge; then I'll re-test seats + voices + tiers.
+Needs reply: no
