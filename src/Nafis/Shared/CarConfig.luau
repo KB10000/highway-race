@@ -180,6 +180,8 @@ local Vehicles: { [string]: Vehicle } = {
 		StraightenRate = 1,
 		GripAccel = 350,
 		Engine = "I4",
+		Tier = 1,
+		Blurb = "Honest inline-4. Cheap, light and forgiving.",
 	},
 	HotHatch = {
 		DisplayName = "Hot Hatch",
@@ -196,6 +198,8 @@ local Vehicles: { [string]: Vehicle } = {
 		StraightenRate = 1,
 		GripAccel = 380,
 		Engine = "I5",
+		Tier = 1,
+		Blurb = "Turbo five-pot. Nimble, with a whistle.",
 	},
 	Muscle = {
 		DisplayName = "Muscle",
@@ -212,6 +216,8 @@ local Vehicles: { [string]: Vehicle } = {
 		StraightenRate = 1,
 		GripAccel = 360,
 		Engine = "V8",
+		Tier = 2,
+		Blurb = "Big V8 muscle. Huge pull, heavy steering.",
 	},
 	Supercar = {
 		DisplayName = "Supercar",
