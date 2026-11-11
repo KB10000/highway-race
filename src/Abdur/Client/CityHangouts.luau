@@ -85,11 +85,8 @@ end
 -- Same answer for a spot for a while, so people don't pop in and out every check.
 local function chosen(spot: Attachment, kind: string): boolean
 	local slot = math.floor(os.clock() / 90)
-	local hash = (
-		spot:GetDebugId():len() * 7919
-		+ math.floor(spot.WorldPosition.X * 13 + spot.WorldPosition.Z * 7)
-		+ slot * 104729
-	) % 1000
+	local p = spot.WorldPosition
+	local hash = math.abs(math.floor(p.X * 13.7 + p.Z * 7.3 + p.Y * 3.1) + slot * 104729) % 1000
 	return hash / 1000 < fill(kind)
 end
 
