@@ -1,0 +1,339 @@
+--!strict
+-- Career panel (CAREER menu button or the J key): player level and XP, today's three
+-- missions with progress and rewards, achievements and lifetime records. The menu button
+-- itself shows the level and a thin XP bar, so progress is always in view.
+-- Data: Abdur_Progress from Server/Progression (sent on join and on every change).
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
+local Names = require(AbdurShared:WaitForChild("Names"))
+local UiKit = require(script.Parent.UiKit)
+
+local Colors = UiKit.Colors
+local TOGGLE_KEY = Enum.KeyCode.J
+local MISSION_HEIGHT = 58
+
+local RECORD_LABELS = {
+	{ key = "Escapes", label = "Escapes" },
+	{ key = "EscapeStars", label = "Best escape (stars)" },
+	{ key = "ReachStars", label = "Most wanted (stars)" },
+	{ key = "Takedowns", label = "Police takedowns" },
+	{ key = "NearMiss", label = "Near misses" },
+	{ key = "ComboSize", label = "Biggest combo" },
+	{ key = "DriftPoints", label = "Drift points" },
+	{ key = "TopSpeed", label = "Top speed (mph)" },
+	{ key = "CashBanked", label = "Cash banked" },
+}
+
+local Career = {}
+
+local function bar(parent: Instance, position: UDim2, size: UDim2, color: Color3): Frame
+	local back = Instance.new("Frame")
+	back.Position = position
+	back.Size = size
+	back.BackgroundColor3 = Color3.fromRGB(12, 12, 16)
+	back.BorderSizePixel = 0
+	back.Parent = parent
+	UiKit.Corner(back, 4)
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.Size = UDim2.fromScale(0, 1)
+	fill.BackgroundColor3 = color
+	fill.BorderSizePixel = 0
+	fill.Parent = back
+	UiKit.Corner(fill, 4)
+	return fill
+end
+
+local function setFill(fill: Frame, fraction: number, animate: boolean)
+	local target = UDim2.fromScale(math.clamp(fraction, 0, 1), 1)
+	if animate then
+		TweenService:Create(fill, TweenInfo.new(0.35, Enum.EasingStyle.Quad), { Size = target }):Play()
+	else
+		fill.Size = target
+	end
+end
+
+local function duration(seconds: number): string
+	local hours = math.floor(seconds / 3600)
+	local minutes = math.floor(seconds % 3600 / 60)
+	return if hours > 0 then `{hours}h {minutes}m` else `{minutes}m`
+end
+
+function Career.Start()
+	local player = Players.LocalPlayer
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "AbdurCareer"
+	gui.ResetOnSpawn = false
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.DisplayOrder = 7
+	gui:SetAttribute("Owner", Names.Owner)
+
+	-- Menu button: "CAREER (J)" plus the level and a thin XP bar along its bottom.
+	local openButton = UiKit.MenuButton("CareerButton", "CAREER", "J", 2)
+	local buttonXp = bar(openButton, UDim2.new(0, 6, 1, -5), UDim2.new(1, -12, 0, 3), Colors.Accent)
+
+	local panel = Instance.new("Frame")
+	panel.Name = "Career"
+	panel.AnchorPoint = Vector2.new(0.5, 0.5)
+	panel.Position = UDim2.fromScale(0.5, 0.5)
+	panel.Size = UDim2.fromScale(0.52, 0.8)
+	panel.BackgroundColor3 = Colors.Panel
+	panel.BackgroundTransparency = 0.06
+	panel.Visible = false
+	panel.Parent = gui
+	UiKit.Corner(panel, 14)
+	local limit = Instance.new("UISizeConstraint")
+	limit.MinSize = Vector2.new(300, 300)
+	limit.MaxSize = Vector2.new(600, 640)
+	limit.Parent = panel
+
+	-- Header: level badge, XP bar, save notice.
+	local badge = Instance.new("Frame")
+	badge.Position = UDim2.fromOffset(14, 12)
+	badge.Size = UDim2.fromOffset(64, 64)
+	badge.BackgroundColor3 = Colors.Accent
+	badge.Parent = panel
+	UiKit.Corner(badge, 32)
+	local badgeLevel = UiKit.Text({
+		Size = UDim2.fromScale(1, 0.62),
+		Position = UDim2.fromScale(0, 0.1),
+		FontFace = UiKit.BoldFont,
+		TextColor3 = Colors.Panel,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Text = "1",
+		Parent = badge,
+	})
+	UiKit.Text({
+		Size = UDim2.fromScale(1, 0.22),
+		Position = UDim2.fromScale(0, 0.68),
+		TextColor3 = Colors.Panel,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Text = "LEVEL",
+		Parent = badge,
+	})
+	UiKit.Text({
+		Position = UDim2.fromOffset(90, 12),
+		Size = UDim2.new(1, -150, 0, 30),
+		FontFace = UiKit.BoldFont,
+		Text = "CAREER",
+		Parent = panel,
+	})
+	local xpLabel = UiKit.Text({
+		Position = UDim2.fromOffset(90, 44),
+		Size = UDim2.new(1, -110, 0, 16),
+		TextColor3 = Colors.Muted,
+		Text = "",
+		Parent = panel,
+	})
+	local xpFill = bar(panel, UDim2.fromOffset(90, 64), UDim2.new(1, -110, 0, 10), Colors.Accent)
+	local close = UiKit.Button({
+		Name = "Close",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -10, 0, 8),
+		Size = UDim2.fromOffset(40, 36),
+		BackgroundColor3 = Colors.Row,
+		Text = "X",
+	})
+	close.Parent = panel
+
+	local list = Instance.new("ScrollingFrame")
+	list.Position = UDim2.fromOffset(12, 88)
+	list.Size = UDim2.new(1, -24, 1, -98)
+	list.BackgroundTransparency = 1
+	list.BorderSizePixel = 0
+	list.ScrollBarThickness = 6
+	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	list.CanvasSize = UDim2.new()
+	list.Parent = panel
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 6)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = list
+
+	local order = 0
+	local function nextOrder(): number
+		order += 1
+		return order
+	end
+	local function heading(text: string): TextLabel
+		return UiKit.Text({
+			LayoutOrder = nextOrder(),
+			Size = UDim2.new(1, -8, 0, 26),
+			TextColor3 = Colors.Accent,
+			FontFace = UiKit.BoldFont,
+			Text = text,
+			Parent = list,
+		})
+	end
+
+	local saveNote = UiKit.Text({
+		LayoutOrder = nextOrder(),
+		Size = UDim2.new(1, -8, 0, 18),
+		TextColor3 = Colors.Bad,
+		Text = "Progress isn't being saved right now (save loading). It's kept for this session.",
+		Visible = false,
+		Parent = list,
+	})
+
+	local missionsHeading = heading("DAILY MISSIONS")
+	local missionRows: { { frame: Frame, text: TextLabel, reward: TextLabel, fill: Frame, count: TextLabel } } = {}
+	for _ = 1, 3 do
+		local frame = Instance.new("Frame")
+		frame.LayoutOrder = nextOrder()
+		frame.Size = UDim2.new(1, -8, 0, MISSION_HEIGHT)
+		frame.BackgroundColor3 = Colors.Row
+		frame.Parent = list
+		UiKit.Corner(frame, 8)
+		local text = UiKit.Text({
+			Position = UDim2.fromOffset(12, 6),
+			Size = UDim2.new(0.68, -12, 0, 24),
+			Text = "",
+			Parent = frame,
+		})
+		local reward = UiKit.Text({
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -12, 0, 6),
+			Size = UDim2.new(0.3, 0, 0, 22),
+			TextColor3 = Colors.Good,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			Text = "",
+			Parent = frame,
+		})
+		local fill = bar(frame, UDim2.fromOffset(12, 38), UDim2.new(0.72, -12, 0, 10), Colors.Good)
+		local count = UiKit.Text({
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -12, 0, 33),
+			Size = UDim2.new(0.26, 0, 0, 18),
+			TextColor3 = Colors.Muted,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			Text = "",
+			Parent = frame,
+		})
+		table.insert(missionRows, { frame = frame, text = text, reward = reward, fill = fill, count = count })
+	end
+
+	local achievementsHeading = heading("ACHIEVEMENTS")
+	local achievementRows: { TextLabel } = {}
+	local recordsHeading = heading("RECORDS")
+	local recordRows: { [string]: TextLabel } = {}
+	for _, entry in RECORD_LABELS do
+		local frame = Instance.new("Frame")
+		frame.LayoutOrder = nextOrder()
+		frame.Size = UDim2.new(1, -8, 0, 26)
+		frame.BackgroundTransparency = 1
+		frame.Parent = list
+		UiKit.Text({
+			Position = UDim2.fromOffset(12, 3),
+			Size = UDim2.new(0.6, -12, 1, -6),
+			TextColor3 = Colors.Muted,
+			Text = entry.label,
+			Parent = frame,
+		})
+		recordRows[entry.key] = UiKit.Text({
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -12, 0, 3),
+			Size = UDim2.new(0.38, 0, 1, -6),
+			TextXAlignment = Enum.TextXAlignment.Right,
+			Text = "0",
+			Parent = frame,
+		})
+	end
+	-- Records go after the achievements, whose rows are created on the first state.
+	local recordsOrderBase = 1000
+	recordsHeading.LayoutOrder = recordsOrderBase
+	for i, entry in RECORD_LABELS do
+		local row = recordRows[entry.key]
+		if row.Parent and row.Parent:IsA("GuiObject") then
+			row.Parent.LayoutOrder = recordsOrderBase + i
+		end
+	end
+
+	local lastLevel = 0
+	local function apply(state: Names.ProgressState)
+		local animate = panel.Visible
+		badgeLevel.Text = tostring(state.level)
+		openButton.Text = if UiKit.IsCompact() then `CAREER  LV{state.level}` else `LV{state.level}  CAREER (J)`
+		local fraction = if state.levelNeed > 0 then state.levelXp / state.levelNeed else 1
+		setFill(xpFill, fraction, animate)
+		setFill(buttonXp, fraction, lastLevel == state.level)
+		xpLabel.Text = if state.levelNeed > 0
+			then `{UiKit.FormatNumber(state.levelXp)} / {UiKit.FormatNumber(state.levelNeed)} XP to level {state.level + 1}`
+			else "MAX LEVEL"
+		lastLevel = state.level
+		saveNote.Visible = not state.saved
+
+		missionsHeading.Text = `DAILY MISSIONS  ·  new in {duration(state.missionsResetIn)}`
+		for i, row in missionRows do
+			local mission = state.missions[i]
+			row.frame.Visible = mission ~= nil
+			if mission then
+				row.text.Text = mission.Text
+				row.reward.Text = if mission.Done
+					then "DONE ✓"
+					else `{UiKit.FormatCash(mission.Cash)} + {mission.Xp} XP`
+				row.reward.TextColor3 = if mission.Done then Colors.Accent else Colors.Good
+				setFill(row.fill, mission.Progress / math.max(mission.Goal, 1), animate)
+				row.count.Text = `{UiKit.FormatNumber(mission.Progress)} / {UiKit.FormatNumber(mission.Goal)}`
+				row.frame.BackgroundColor3 = if mission.Done then Colors.RowHighlight else Colors.Row
+			end
+		end
+
+		local unlockedCount = 0
+		for i, achievement in state.achievements do
+			if achievement.unlocked then
+				unlockedCount += 1
+			end
+			local row = achievementRows[i]
+			if not row then
+				row = UiKit.Text({
+					LayoutOrder = 500 + i,
+					Size = UDim2.new(1, -8, 0, 24),
+					Parent = list,
+				})
+				achievementRows[i] = row
+			end
+			row.Text = if achievement.unlocked
+				then `  ★  {achievement.name}   ·   {UiKit.FormatCash(achievement.cash)}`
+				else `  ☆  {achievement.name}   ·   {UiKit.FormatCash(achievement.cash)}`
+			row.TextColor3 = if achievement.unlocked then Colors.Accent else Colors.Muted
+		end
+		achievementsHeading.LayoutOrder = 500
+		achievementsHeading.Text = `ACHIEVEMENTS  ·  {unlockedCount} / {#state.achievements}`
+
+		for key, row in recordRows do
+			local value = state.records[key] or 0
+			row.Text = if key == "CashBanked" then UiKit.FormatCash(value) else UiKit.FormatNumber(value)
+		end
+	end
+
+	local remote = AbdurShared:WaitForChild("Remotes"):WaitForChild(Names.Remotes.Progress) :: RemoteEvent
+	remote.OnClientEvent:Connect(function(state: any)
+		if typeof(state) == "table" then
+			apply(state)
+		end
+	end)
+
+	local function setOpen(open: boolean)
+		panel.Visible = open
+	end
+	openButton.Activated:Connect(function()
+		setOpen(not panel.Visible)
+	end)
+	close.Activated:Connect(function()
+		setOpen(false)
+	end)
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if not processed and input.KeyCode == TOGGLE_KEY then
+			setOpen(not panel.Visible)
+		end
+	end)
+
+	gui.Parent = player:WaitForChild("PlayerGui")
+end
+
+return Career

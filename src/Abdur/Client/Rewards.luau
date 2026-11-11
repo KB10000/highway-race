@@ -169,7 +169,7 @@ function Rewards.Start()
 	end
 
 	-- Leaderboard button + panel
-	local topButton = UiKit.MenuButton("TopButton", "TOP", "L", 2) -- shared menu bar, after GARAGE
+	local topButton = UiKit.MenuButton("TopButton", "TOP", "L", 3) -- shared menu bar, after GARAGE
 	local panel, list, footer, close = buildTopPanel(gui)
 
 	local function renderTop(entries: { Leaderboard.Entry })

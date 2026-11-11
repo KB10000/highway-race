@@ -125,12 +125,12 @@ local function layout(w: number, h: number, compact: boolean): { Box }
 		})
 	end
 
-	-- Shared menu bar (UiKit.MenuButton): GARAGE, TOP, SETTINGS, HOW TO
+	-- Shared menu bar (UiKit.MenuButton): GARAGE, CAREER, TOP, SETTINGS, HOW TO
 	if compact then
 		-- One MENU button in the top-right corner; its drop-down list is a temporary overlay.
 		add({ name = "MENU button", x0 = w - 8 - 92, y0 = 8, x1 = w - 8, y1 = 42 })
 	end
-	for i, name in { "GARAGE", "TOP", "SETTINGS", "HOW TO" } do
+	for i, name in { "GARAGE", "CAREER", "TOP", "SETTINGS", "HOW TO" } do
 		if compact then
 			continue
 		else

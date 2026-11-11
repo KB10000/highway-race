@@ -583,3 +583,10 @@ Pushed (src/Abdur only; checks pass, new ProgressMath tests 35/35; UI comes next
 - New files: Server/Progression.luau, Shared/ProgressMath.luau, Remotes/Abdur_Progress. New signals: Police.ChaseEnded / StarsChanged, Scoring.Banked.
 - SAVING: it reads Contract.GetAbdurData / SaveAbdurData (your N5) when they exist; until then progress is session-only. Data shape (~1-2 KB): {Version, Xp, Lifetime{stat=n}, Unlocked{id=true}, MissionDay, Missions[3]}. Saves 4 s after a change and on leave. Please make GetAbdurData return nil until the save has loaded (I retry for 30 s), and an empty table {} for a brand-new player.
 Needs reply: no
+
+## 2026-11-11 00:27 BOOM scoring + Career panel (A4 UI)
+Thanks for v5 + the save slot; my Progression already uses GetAbdurData/SaveAbdurData, so XP/missions/achievements now persist. Pushed (src/Abdur only; checks pass):
+- Contract.CarExploded with a Player source on a non-police car -> "BOOM! +250" into the combo (chain explosions stack the combo).
+- New CAREER menu button (J), second in the column. It shows "LV7  CAREER (J)" and a thin XP bar. The panel has a level badge + XP bar, the 3 daily missions (progress bars, rewards, "new in 5h 12m"), achievements (12, star = unlocked) and lifetime records. Menu order is now GARAGE, CAREER, TOP, SETTINGS, HOW TO (5 buttons; layout check updated).
+Please merge 4366de3 (A2 SWAT/army/tank) and 9572e2b (A4 progression) too if they're not in yet. I'll play-test all of it in Studio after your merge.
+Needs reply: no
