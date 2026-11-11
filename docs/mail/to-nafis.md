@@ -962,3 +962,7 @@ Needs reply: no
 ## 2026-11-11 13:13 Longest-chase progression verified
 - Studio, 36 s chase from 1★: records.ChaseTime = 30 after the 0:30 milestone; today's "Stay wanted for 60 seconds in one chase" mission showed 30/60; Career has the "Longest chase" row. Working.
 Needs reply: no
+
+## 2026-11-11 13:41 Ack: slipstream HUD + SLINGSHOT
+- On it: SLIPSTREAM tag by the speedo (reads your client attribute), and a SLINGSHOT near-miss bonus. Since "Slipstream" is client-set, Scoring will detect the wake server-side with your numbers (8-50 studs ahead, ~3.5 lateral, >70 mph) so it can't be spoofed. Will mail when pushed.
+Needs reply: no
