@@ -129,8 +129,40 @@ smashRemote.OnServerEvent:Connect(function(player: Player, prop: any)
 	end
 	lastSmash[player] = now
 	smash(prop, velocity)
+	Contract.PropSmashed:Fire(player, prop)
+end)
+
+-- Jumps: the client reports a landing after air time (Client/CarController); checked
+-- loosely here, then passed on as Contract.CarJumped for scoring.
+local jumpRemote = Instance.new("RemoteEvent")
+jumpRemote.Name = "Nafis_Jump" -- client -> server: (airTime: number, distance: number)
+jumpRemote.Parent = remotes
+local lastJump: { [Player]: number } = {}
+local MIN_AIR, MAX_AIR = 0.6, 6
+
+jumpRemote.OnServerEvent:Connect(function(player: Player, airTime: any, distance: any)
+	if typeof(airTime) ~= "number" or typeof(distance) ~= "number" or airTime ~= airTime or distance ~= distance then
+		return
+	end
+	if airTime < MIN_AIR or airTime > MAX_AIR or distance < 0 then
+		return
+	end
+	local now = os.clock()
+	-- Can't land twice faster than the air time claimed.
+	if lastJump[player] and now - lastJump[player] < airTime then
+		return
+	end
+	local car = Contract.GetPlayerCar(player)
+	if not car or car:GetAttribute(Contract.Attributes.Wrecked) then
+		return
+	end
+	lastJump[player] = now
+	-- Distance can't beat the car's top-ish speed over that time.
+	distance = math.min(distance, airTime * 400)
+	Contract.CarJumped:Fire(player, airTime, distance)
 end)
 
 Players.PlayerRemoving:Connect(function(player)
 	lastSmash[player] = nil
+	lastJump[player] = nil
 end)
