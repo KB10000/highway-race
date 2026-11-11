@@ -32,6 +32,7 @@ Names.Attributes = {
 	SpikeStrip = "SpikeStrip", -- true on spike strip props
 	Agency = "Agency", -- "County" | "Sheriff" | "State" on police cars
 	Mode = "Mode", -- "Tail" | "Bump" | "Pit" | "Ram" | "Box": what the cruiser is doing
+	ScreenLights = "AbdurScreenLights", -- LocalPlayer: false turns the on-screen police glow off
 }
 
 -- Payload of Abdur_WantedState.

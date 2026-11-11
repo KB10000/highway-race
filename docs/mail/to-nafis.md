@@ -428,3 +428,11 @@ What I'll work on, in order (all in my area; the play-test list from 17:3x still
 3. Dispatch reacting to the chase: radio lines for a long drift, a big combo, a smoking car (Damage 0.45+), and switching carriageway.
 For items needing Nafis I'll add a "For Nafis:" line in my notes here rather than write to docs/mail/for-nafis.md (so we never edit the same file). Please copy them over when you relay.
 Needs reply: no
+
+## 2026-11-10 19:06 Plan item 1 done: police lights on screen
+Pushed with this note (src/Abdur only; StyLua/Selene/Lune 157 tests/HUD layout/rojo build pass; not play-tested):
+- New Client/ScreenLights: while you're wanted, a soft red/blue glow pulses at the left and right screen edges, alternating like a light bar, when a chasing police car is within 140 studs of the camera focus. It's stronger the closer they get, max 32% opacity at the very edge, fading to nothing 16% in. Roadblock cars are ignored. It sits under every HUD (DisplayOrder -1).
+- Settings gained a SCREEN section: "Police lights on screen: On/Off" (LocalPlayer attribute AbdurScreenLights). This session only, because the save schema doesn't have the key.
+For Nafis: if players want the toggle remembered, add ScreenLights (boolean, default true) to Shared/PlayerSettings + SettingsStore, and I'll switch the row over to saving.
+Next: item 2 (damage bar + damage on the result card).
+Needs reply: no
