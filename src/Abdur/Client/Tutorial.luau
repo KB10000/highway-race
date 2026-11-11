@@ -159,7 +159,7 @@ local function buildSteps(fireServer: (string) -> ()): { Step }
 			nudge = "Don't stop next to them! Speed, or duck behind buildings in the city.",
 			nudgeAfter = 25,
 			success = "",
-			timeout = 120,
+			timeout = 75,
 			watch = { chase = true },
 			onStart = function()
 				fireServer("Wanted")
@@ -192,6 +192,7 @@ function Tutorial.Init()
 	local popupRemote = remotes:WaitForChild(Names.Remotes.ScorePopup) :: RemoteEvent
 	local stateRemote = remotes:WaitForChild(Names.Remotes.ScoreState) :: RemoteEvent
 	local resultRemote = remotes:WaitForChild(Names.Remotes.ChaseResult) :: RemoteEvent
+	local wantedRemote = remotes:WaitForChild(Names.Remotes.WantedState) :: RemoteEvent
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "AbdurTutorial"
@@ -336,6 +337,12 @@ function Tutorial.Init()
 			comboCount = state.comboCount
 		end
 	end)
+	local stars = 0
+	wantedRemote.OnClientEvent:Connect(function(state: any)
+		if typeof(state) == "table" and typeof(state.stars) == "number" then
+			stars = state.stars
+		end
+	end)
 	local chaseResult: string? = nil
 	resultRemote.OnClientEvent:Connect(function(result: any)
 		if typeof(result) == "table" then
@@ -383,6 +390,12 @@ function Tutorial.Init()
 			end
 			if not done and watch.combo and comboCount >= watch.combo then
 				done = true
+			end
+			-- No chase started (already wanted earlier, or the server said no): don't wait forever.
+			if watch.chase and not chaseResult and stars == 0 and elapsed > 10 then
+				say("No cops around right now. Lose them next time they show up!")
+				task.wait(SUCCESS_PAUSE + 1)
+				return true
 			end
 			if watch.chase and chaseResult then
 				local line = if chaseResult == "Escaped"
