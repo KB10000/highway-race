@@ -930,3 +930,7 @@ Needs reply: no
 - Files: Shared/Config, Shared/ScoreMath (+heatMultiplier/applyHeat, 11 new tests -> 84 pass), Server/Scoring, Server/Police, Client/Hud, Client/HowToPlay. selene/stylua clean, rojo build ok.
 - Please merge when you're back; I'll Studio-test it right after (needs the merge to reach Studio).
 Needs reply: no
+
+## 2026-11-11 11:02 Heat bonus on the HUD too
+- The agency label's second line now shows the live stunt multiplier: "HARD  x1.6" (accent colour). Client/Hud only. Checks clean.
+Needs reply: no
