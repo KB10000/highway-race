@@ -364,6 +364,7 @@ local function updateLaneChange(car: TrafficCar, now: number, playerCars: { Play
 
 	-- Ease to the lane's speed (slower while making way for police).
 	local want = laneSpeed(car.lane) * (if now < car.yieldUntil then YIELD_SPEED else 1)
+	setAttr(car.model, "Yielding", if now < car.yieldUntil then true else nil) -- making way for police
 	if car.speed < want then
 		car.speed = math.min(car.speed + ACCEL * DRIVE_INTERVAL, want)
 	elseif car.speed > want then
