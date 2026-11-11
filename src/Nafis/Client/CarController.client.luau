@@ -117,6 +117,9 @@ local LOOSE_MATERIALS = {
 local SMASHABLE = CarConfig.Smashable
 local smashedLocally: { [Model]: boolean } = {}
 local smashRemote = ReplicatedStorage.Nafis.Remotes:WaitForChild("Nafis_Smash") :: RemoteEvent
+local jumpRemote = ReplicatedStorage.Nafis.Remotes:WaitForChild("Nafis_Jump") :: RemoteEvent
+local airStart: number? = nil -- os.clock() when the car left the ground
+local airFrom: Vector3? = nil
 local groundParams = RaycastParams.new()
 groundParams.FilterType = Enum.RaycastFilterType.Exclude
 local driftActive = false -- the drift model below is running this frame
@@ -785,6 +788,19 @@ local function step(dt: number)
 	local ground = workspace:Raycast(body.Position, Vector3.new(0, -8, 0), groundParams)
 	if ground and LOOSE_MATERIALS[ground.Material] then
 		grip *= LOOSE_GRIP
+	end
+	-- Air time (ramps, crests): report a landing after 0.6 s airborne for BIG AIR scoring.
+	if not ground and not current.wreckedAt then
+		if not airStart then
+			airStart, airFrom = now, body.Position
+		end
+	elseif airStart then
+		local airTime = now - airStart
+		if airTime > 0.6 and airFrom and not current.wreckedAt then
+			local flat = body.Position - airFrom
+			jumpRemote:FireServer(airTime, Vector3.new(flat.X, 0, flat.Z).Magnitude)
+		end
+		airStart, airFrom = nil, nil
 	end
 	if current.car:GetAttribute("Grip") ~= math.floor(grip * 100) / 100 then
 		current.car:SetAttribute("Grip", math.floor(grip * 100) / 100) -- for the HUD / effects

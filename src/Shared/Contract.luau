@@ -46,6 +46,10 @@ Contract.CarTeleported = Signal.new() :: Signal.Signal<Player, Vector3> -- (play
 -- v5: fired whenever any car explodes (traffic, police, players), with the player
 -- whose blast or crash caused it if known. Abdur scores cop takedowns from it.
 Contract.CarExploded = Signal.new() :: Signal.Signal<Model, Player?> -- (car model, source player)
+-- v5.1: a player's car smashed a roadside prop (lamp post, sign, traffic light...).
+Contract.PropSmashed = Signal.new() :: Signal.Signal<Player, Model> -- (player, prop model)
+-- v5.1: a player's car landed after more than 0.6 s in the air (ramps, crests).
+Contract.CarJumped = Signal.new() :: Signal.Signal<Player, number, number> -- (player, air time s, distance studs)
 
 -- Functions implemented by their owner with Contract.Implement and called by
 -- the other side. Calling one before it is implemented warns and does nothing.

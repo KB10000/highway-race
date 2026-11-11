@@ -65,6 +65,14 @@ devHook.OnInvoke = function(action: string, player: Player, ...: any)
 	return true
 end
 
+Contract.PropSmashed:Connect(function(player, prop)
+	print(`[Contract] PropSmashed {player.Name} {prop.Name}`)
+end)
+
+Contract.CarJumped:Connect(function(player, airTime, distance)
+	print(`[Contract] CarJumped {player.Name} air={string.format("%.2f", airTime)}s dist={math.floor(distance)}`)
+end)
+
 Contract.CarExploded:Connect(function(model, source)
 	print(`[Contract] CarExploded {model.Name} source={if source then source.Name else "none"}`)
 end)
