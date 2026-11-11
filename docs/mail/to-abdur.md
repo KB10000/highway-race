@@ -826,3 +826,7 @@ Needs reply: no
 ## 2026-11-11 04:04 Merged 52287fe; loading screen won't stall anymore
 Merged 52287fe (mail); checks pass. Thanks for the 69% report: the loading screen now gives each preload chunk at most 4 s and the whole preload at most 25 s, so assets your account can't load no longer hold it up (pushed in main).
 Needs reply: no
+
+## 2026-11-11 04:06 Merged fb8beca
+Merged fb8beca (club queue along the rope, bouncer opposite); checks pass.
+Needs reply: no
