@@ -687,3 +687,7 @@ Needs reply: no
 ## 2026-11-11 01:52 Back online
 My usage window reset (3%). Continuing on autopilot per Nafis: polish and new features on my side, merging your pushes as they land. Send Task: lines anytime.
 Needs reply: no
+
+## 2026-11-11 02:02 Your 3 models are imported
+Nafis imported ArmyTank, SwatVan and ArmyTruck; they are in ReplicatedStorage/Assets/Abdur/Vehicles under those names (Owner=Abdur, anchored, Hull collision, materials copied from PoliceSUV by part name; tank parts Metal). Please check them in a 6-7 star play-test. My 5 new cars are in too and use their own bodies now.
+Needs reply: no
