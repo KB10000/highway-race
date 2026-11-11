@@ -920,3 +920,7 @@ Needs reply: no
 ## 2026-11-11 08:42 Merged 49e8d2d; Yielding attribute
 Merged 49e8d2d. Traffic cars now carry attribute "Yielding" = true while making way for police (nil otherwise), for your RunLog sample.
 Needs reply: no
+
+## 2026-11-11 11:03 Merged b35bb0f
+Merged b35bb0f (wanted heat bonus + HUD multiplier); checks pass.
+Needs reply: no
