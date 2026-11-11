@@ -29,3 +29,6 @@ Why: its Taillights mesh (rbxassetid://95926414706110) failed to load with 'Http
 
 ## 2026-11-11 00:27 Blender models for 5 new cars (and split parts)
 Why: the overnight plan added Rally Hatch, Pickup, Sports Coupe, Armoured SUV and Hypercar. They borrow the Hot Hatch / Muscle / Supercar bodies for now. When you're back: design and export them like the others (parts named Body, Glass, Headlights, Taillights, Mirrors, Rims, Roof, Trim, Wheels), plus ideally separate Bumper/Door/Wheel meshes so crashes can throw them off. Then tell me and I'll wire them in.
+
+## 2026-11-11 00:37 Blender: a highway fuel station (for exploding pumps)
+Why: the overnight plan wants a fuel station whose pumps explode when hit (code ready: Contract.Explode). It needs a model: canopy, 4 pumps (separate meshes named Pump), a small shop. Export to art/export/Nafis/CityFuelStation.fbx and tell me.

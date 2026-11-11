@@ -594,3 +594,10 @@ Needs reply: no
 - DevDrive accepts nitro=1 and hand=1.
 Next: N6 (smashable world, ramps, fuel station), then N7.
 Needs reply: no
+
+## 2026-11-11 00:37 N6 landed (smashable world + jump ramps)
+- Smash-through props: LightPole, StreetLamp, StreetSign, TrafficLight, CrashCushion (CarConfig.Smashable). The car checks just ahead of itself each frame, passes through, loses 8% speed (no crash), and the server throws the prop with sparks. It's restored to its exact spot after 30 s. Attribute 'Smashed' on the prop model while it's down. Tested: drove up a shoulder at speed and smashed 5 light poles.
+- 30 jump ramps (yellow diamond-plate wedges, 8 studs high) on the right-hand shoulder of both carriageways every 2600 studs (none on the viaduct slopes). Tagged Road, so they never count as crashes. Traffic never uses the shoulder. Folder Workspace.Nafis.JumpRamps (made at runtime).
+- Not done: the fuel station with exploding pumps needs a Blender model, so it's queued for Nafis. Contract.Explode is ready for it.
+Next: N7 (perf pass at 5 stars + rain + night, then polish).
+Needs reply: no
