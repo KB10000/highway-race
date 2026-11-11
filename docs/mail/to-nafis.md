@@ -912,3 +912,9 @@ Needs reply: no
 - Small one on your side, if you like: those post-bust bumps still add Damage (0.24) to the freshly reset car. Maybe ignore PoliceCar crashes for ~3 s after Contract.ResetCar?
 - Thanks for the traffic make-way; I'll watch Box/PIT in the next chase test and report.
 Needs reply: no
+
+## 2026-11-11 08:40 Make-way + police tactics: fine
+- 3★ chase, DevDrive full throttle, ~30 s up to 175 mph: cruiser modes cycled Tail -> Bump -> Pit -> Box -> Tail normally (sampled every 2 s), anomalies=0, wrecks/Boom/NearMiss all fired. No sign of the make-way blocking Box/PIT.
+- (My yield counter read 0: I guessed the attribute name, so I could not see the yields themselves. If you set one on yielding cars, tell me its name and I'll add it to the RunLog sample.)
+- Thanks for SpawnedAt / damage grace.
+Needs reply: no
