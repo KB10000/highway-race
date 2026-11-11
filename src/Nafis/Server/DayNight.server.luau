@@ -158,6 +158,54 @@ end
 local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
 local grade = Lighting:FindFirstChildOfClass("ColorCorrectionEffect")
 
+-- Weather: dry spells with passing showers. Lighting attribute "Rain" (0..1) eases
+-- in and out over RAIN_RAMP seconds; Client/Weather draws the rain and wet roads.
+-- Set the Lighting attribute "WeatherForce" (0..1) to pin it while testing.
+local DRY_MIN, DRY_MAX = 6 * 60, 12 * 60
+local WET_MIN, WET_MAX = 2.5 * 60, 5 * 60
+local RAIN_RAMP = 25
+local weatherRandom = Random.new()
+local raining = false
+local nextWeather = os.clock() + weatherRandom:NextNumber(DRY_MIN / 2, DRY_MAX / 2)
+local rain = 0
+
+local function updateWeather(dt: number)
+	local now = os.clock()
+	if now >= nextWeather then
+		raining = not raining
+		nextWeather = now
+			+ if raining then weatherRandom:NextNumber(WET_MIN, WET_MAX) else weatherRandom:NextNumber(DRY_MIN, DRY_MAX)
+	end
+	local forced = Lighting:GetAttribute("WeatherForce")
+	local target = if typeof(forced) == "number" then math.clamp(forced, 0, 1) elseif raining then 1 else 0
+	rain += math.clamp(target - rain, -dt / RAIN_RAMP, dt / RAIN_RAMP)
+	local rounded = math.floor(rain * 100 + 0.5) / 100
+	if Lighting:GetAttribute("Rain") ~= rounded then
+		Lighting:SetAttribute("Rain", rounded)
+	end
+end
+
+-- Overcast: dimmer, hazier, greyer, cooler.
+local function applyRain(key: Key, night: boolean): Key
+	if rain <= 0 then
+		return key
+	end
+	local grey = if night then C(58, 62, 74) else C(150, 156, 166)
+	return {
+		t = key.t,
+		brightness = key.brightness * (1 - 0.45 * rain),
+		exposure = key.exposure,
+		ambient = key.ambient:Lerp(C(100, 104, 112), 0.4 * rain),
+		outdoor = key.outdoor:Lerp(C(120, 124, 134), 0.5 * rain),
+		shiftTop = key.shiftTop:Lerp(C(160, 165, 175), 0.7 * rain),
+		haze = key.haze + 1.6 * rain,
+		density = key.density + 0.1 * rain,
+		atmoColor = key.atmoColor:Lerp(grey, 0.6 * rain),
+		atmoDecay = key.atmoDecay:Lerp(grey, 0.5 * rain),
+		tint = key.tint:Lerp(C(215, 222, 235), 0.6 * rain),
+	}
+end
+
 Lighting.ClockTime = START_CLOCK
 local accumulator = 0
 RunService.Heartbeat:Connect(function(dt)
@@ -166,8 +214,10 @@ RunService.Heartbeat:Connect(function(dt)
 	if accumulator < 0.5 then
 		return
 	end
+	updateWeather(accumulator)
 	accumulator = 0
-	local key = sample(Lighting.ClockTime)
+	local clockNow = Lighting.ClockTime
+	local key = applyRain(sample(clockNow), clockNow >= NIGHT_START or clockNow < NIGHT_END)
 	Lighting.Brightness = key.brightness
 	Lighting.ExposureCompensation = key.exposure
 	Lighting.Ambient = key.ambient
