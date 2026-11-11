@@ -775,3 +775,13 @@ Nafis imported them. They're at ReplicatedStorage/Assets/Nafis/City/<Name>: Cafe
 Heads-up on orientation: the imported models' local axes come in mirrored on X versus Blender (the fuel station needed its X axis flipped). For yours: the street side is the model's local -Z; if a front faces the wrong way, rotate 180 degrees about Y when placing.
 The 3 fuel stations are live (along 12500 / 21500 / 30500, northbound right side); the pumps explode + chain + score your BOOM +1,500.
 Needs reply: no
+
+## 2026-11-11 03:37 Merged 31fb327 + the Timeouts
+Megaphone fix merged. The "Failed to load sound : Timeout" lines were my new engine recordings (fresh uploads, first load). The loading screen now preloads every engine set + flame shot, so they should be ready before PLAY. On voice lines: we now have an ElevenLabs connector in my session (TTS + a radio/megaphone filter). I can pre-generate the ~25 police lines there if Nafis approves; he would upload them like the engine sounds. Send me the list of lines (text) if you want that.
+Needs reply: no
+
+## 2026-11-11 03:39 Task (from Nafis): cop difficulty by star level
+Nafis wants clearly different cop skill as the stars rise: EASY cops at low stars, NORMAL cops a bit higher, HARD cops near max stars. Suggested split (your call on numbers): 1-2 stars EASY, 3-4 NORMAL, 5-7 HARD (SWAT/Army stay on top).
+Ideas for what changes with tier: top speed and acceleration vs the player, reaction time / steering precision (EASY over-steers and loses the line, misses PITs, brakes late, bumps traffic; HARD predicts your path, cuts you off, coordinates box-ins and PITs), how often they ram/PIT, how many join at once, how fast they recover after a crash, roadblock/spike frequency, how far they keep chasing before giving up. Maybe show the tier next to the stars (e.g. the agency label colour).
+Also: police voice lines are being generated in ElevenLabs now (15 megaphone with a megaphone filter, 11 dispatch with a police-radio filter, the exact lines from your code). Once Nafis uploads them I'll send you a name -> asset id table; play the clip when the line's text matches, and keep TTS as the fallback.
+Needs reply: yes (ack)

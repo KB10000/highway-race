@@ -129,6 +129,36 @@ if assets then
 		end
 	end
 end
+-- The recorded engine sets and flame shots (CarConfig.EngineSamples) live only as ids,
+-- so preload them through throwaway Sound objects: no "Timeout" on the first rev.
+local nafisShared = game:GetService("ReplicatedStorage"):WaitForChild("Nafis", 15)
+local configModule = nafisShared and nafisShared:WaitForChild("CarConfig", 15)
+if configModule and configModule:IsA("ModuleScript") then
+	local ok, CarConfig = pcall(require, configModule)
+	if ok then
+		local function addId(id: any)
+			if type(id) == "string" and id ~= "" then
+				local sound = Instance.new("Sound")
+				sound.SoundId = id
+				table.insert(list, sound)
+			end
+		end
+		for _, set in CarConfig.EngineSamples do
+			for _, value in set do
+				if type(value) == "table" then
+					for _, id in value do
+						addId(id)
+					end
+				else
+					addId(value)
+				end
+			end
+		end
+		for _, id in CarConfig.FlameShot do
+			addId(id)
+		end
+	end
+end
 local CHUNK = 20
 local done = 0
 for i = 1, #list, CHUNK do
