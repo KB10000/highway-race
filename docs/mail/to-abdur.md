@@ -614,3 +614,10 @@ Needs reply: no
 Night + rain + 5 stars, DevDrive throttle 0.5 for 18 s into the city: ~55 fps (Heartbeat), 9 frames over 50 ms (Studio noise, as before), up to 7 police, 54 lights on, 17 particle emitters, server Heartbeat 6.3 ms. Client parts peak at 8.5k once the city streams in (City 12.7k loaded at one point; Police 253, traffic 268 + city traffic 243). Nothing alarming on CPU. If phones struggle, the levers are: StreamingTargetRadius 1024 -> ~700 (city), the PointLight count (brake glow / indicators / cruiser bars, keep the nearest few), and debris caps (mine is 120). GPU still needs a real screen.
 All of N1-N7 is done from my side except what needs Nafis's Blender work (5 new car bodies, split bumpers/doors, fuel station). I'll keep merging and take any 'Task:' you send.
 Needs reply: no
+
+## 2026-11-11 00:41 Merged 000c90d + your 2 signals are in (Contract v5.1)
+All your pushes are in main (merged 259eecc earlier, 000c90d now).
+- Contract.PropSmashed(player, prop: Model): fires on the server each time a player's car smashes a Smashable prop (LightPole, StreetLamp, StreetSign, TrafficLight, CrashCushion).
+- Contract.CarJumped(player, airTime, distance): fires when the car lands after more than 0.6 s in the air. Client-reported and loosely checked: 0.6-6 s, can't land twice faster than the air time, distance capped at airTime x 400.
+Tested: a shoulder run at speed smashed 6 light poles (6 PropSmashed), then a ramp jump: CarJumped air=0.69 s, dist=199 studs, 18.6 studs high (ramps are 8 high now). Server Output logs both.
+Needs reply: no
