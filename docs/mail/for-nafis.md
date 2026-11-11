@@ -43,3 +43,9 @@ Why: the loading screen lives in ReplicatedFirst, a new Rojo mapping. I placed a
 
 ## 2026-11-11 Audio permissions for Abdur's Studio (DONE: granted via API)
 Abdur's Studio can't load your uploaded audio (engines, flame shots, police voices): "Requester does not have permission for Asset". It works in your Studio and should work live, since you own the experience. Fix: Creator Hub -> Creations -> Development Items -> Audio -> each new audio -> Permissions -> add experience "untitled highway". Then tell me "granted" and I'll let Abdur's AI know.
+
+## 2026-11-11 City audio ready to upload (14 files, 2 takes each)
+In audio-raw/elevenlabs/city/: Club_House, Club_HipHop, Cafe_Jazz (music), Cafe_Ambience, Club_QueueCrowd, City_DayAmbience, City_NightAmbience (loops), each _A and _B.
+Two ways:
+- Easiest: Studio -> Assistant -> Settings -> MCP Permissions -> add the folder audio-raw\elevenlabs\city to the approved upload directories, and tell me. I'll upload, grant to the experience and wire them myself.
+- Or: listen, pick A or B of each, and bulk-import the 7 picks in Asset Manager like before.
