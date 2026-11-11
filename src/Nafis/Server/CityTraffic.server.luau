@@ -43,11 +43,18 @@ type Car = {
 	halfWidth: number,
 	nextLane: Roads.Lane?, -- where it goes at the end of this lane (picked early for yielding)
 	highwayStart: number?, -- distance along the highway lane where it merged
+	turnSign: number?, -- -1 left / 1 right for nextLane (turn signal), nil = straight
+	stuckSince: number?, -- os.clock() when a player car started blocking it
+	lastHonk: number?,
+	blockedByPlayer: boolean?,
 }
 
 local cars: { Car } = {}
 local byLane: { [string]: { Car } } = {}
 local passState: { [Player]: { [Model]: number } } = {}
+-- Player cars on city lanes this step (lane id -> distances along it), so traffic queues
+-- behind a stopped player instead of driving through them.
+local playersOnLane: { [string]: { number } } = {}
 local random = Random.new()
 
 local function folder(): Folder
@@ -228,9 +235,25 @@ local function gapAhead(car: Car): number
 			best = math.min(best, other.d - car.d - (other.length + car.length) / 2)
 		end
 	end
+	-- A player's car in this lane ahead: queue behind it (half a car length each side).
+	local playerGap = math.huge
+	for _, d in playersOnLane[car.lane.id] or {} do
+		if d > car.d then
+			playerGap = math.min(playerGap, d - car.d - car.length / 2 - 8)
+		end
+	end
+	best = math.min(best, playerGap)
+	car.blockedByPlayer = playerGap < 14
 	local remaining = car.lane.length - car.d
 	if car.nextLane == nil then
 		car.nextLane = chooseNext(car.lane)
+		car.turnSign = nil
+		if car.nextLane then
+			local _, myDir = Roads.GetPointAt(car.lane, car.lane.length)
+			local _, outDir = Roads.GetPointAt(car.nextLane :: Roads.Lane, (car.nextLane :: Roads.Lane).length)
+			local cross = myDir:Cross(outDir).Y
+			car.turnSign = if cross > 0.5 then -1 elseif cross < -0.5 then 1 else nil
+		end
 	end
 	-- Merging: hold well before the ramp's end (its last stretch already runs in the lane).
 	if remaining < 140 and remaining > 80 and mergeBlocked(car) then
@@ -336,6 +359,16 @@ end
 
 local function step(dt: number)
 	local parts, cframes = {}, {}
+	table.clear(playersOnLane)
+	for _, pc in playerCars() do
+		if inCity(pc.body.Position) then
+			local lane, d = Roads.FindNearestLane(pc.body.Position, 8)
+			if lane then
+				playersOnLane[lane.id] = playersOnLane[lane.id] or {}
+				table.insert(playersOnLane[lane.id], d)
+			end
+		end
+	end
 	for i = #cars, 1, -1 do
 		local car = cars[i]
 		-- Wrecked (Contract.WreckCar): crash physics owns the model now.
@@ -392,6 +425,22 @@ local function step(dt: number)
 			end
 		end
 		if car then
+			-- Turn signal (Client/CarLights) for the last stretch before a turn.
+			local signal = if car.nextLane and car.lane.length - car.d < 70 then car.turnSign else nil
+			if car.model:GetAttribute("Signal") ~= signal then
+				car.model:SetAttribute("Signal", signal)
+			end
+			-- Stuck behind a stopped player for a while: lean on the horn (Client/CarSounds).
+			local now = os.clock()
+			if car.blockedByPlayer and car.speed < 0.5 then
+				car.stuckSince = car.stuckSince or now
+				if now - (car.stuckSince :: number) > 3 and now - (car.lastHonk or 0) > 5 then
+					car.lastHonk = now
+					car.model:SetAttribute("Honk", now)
+				end
+			else
+				car.stuckSince = nil
+			end
 			local cf = pose(car)
 			for p, part in car.parts do
 				table.insert(parts, part)

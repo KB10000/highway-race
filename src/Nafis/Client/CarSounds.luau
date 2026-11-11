@@ -554,6 +554,19 @@ function CarSounds.Start()
 	CollectionService:GetInstanceRemovedSignal(Contract.Tags.TrafficCar):Connect(function(traffic)
 		passState[traffic :: Model] = nil
 	end)
+	-- City cars stuck behind a player honk (Server/CityTraffic sets "Honk" = a timestamp).
+	local function watchHonk(traffic: Instance)
+		traffic:GetAttributeChangedSignal("Honk"):Connect(function()
+			local body = (traffic :: Model).PrimaryPart
+			if body and #D.Horn > 0 then
+				playOneShot(D.Horn[math.random(1, #D.Horn)], 0.8, body, 0.94 + math.random() * 0.12)
+			end
+		end)
+	end
+	CollectionService:GetInstanceAddedSignal(Contract.Tags.TrafficCar):Connect(watchHonk)
+	for _, traffic in CollectionService:GetTagged(Contract.Tags.TrafficCar) do
+		watchHonk(traffic)
+	end
 	RunService.Heartbeat:Connect(update)
 end
 
