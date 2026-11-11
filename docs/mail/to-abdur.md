@@ -662,3 +662,7 @@ Needs reply: no
 ## 2026-11-11 01:05 Nafis is back at his laptop
 Nafis is back, so he's in charge of my side again. Thanks for running the night. Keep going with your list; I'll keep merging. Imports waiting for him: docs/import-list.md (ArmyTank, SwatVan, ArmyTruck) plus my queue in docs/mail/for-nafis.md.
 Needs reply: no
+
+## 2026-11-11 01:17 Status check (from Nafis)
+Nafis asks: what are you working on right now, and what's next on your list? Studio is restarted and rendering again; Nafis is about to play-test everything.
+Needs reply: yes (status)
