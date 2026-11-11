@@ -98,7 +98,7 @@ Config.Police = {
 	DodgeBrakeGap = 12, -- studs behind blocking traffic where a cruiser matches its speed
 	SpawnBehind = 180, -- studs behind the player where cruisers appear
 	LoseDistance = 700, -- a cruiser this far from the player is removed
-	RespawnDelay = 15, -- seconds before lost cruisers are replaced (longer than EscapeTime)
+	RespawnDelay = 15, -- seconds before lost cruisers are replaced (longer than the 1-star EscapeTime)
 
 	-- Escape: no cruiser within SightDistance for EscapeTime seconds.
 	SightDistance = 300,
@@ -108,7 +108,9 @@ Config.Police = {
 	SightEyeHeight = 3.5, -- studs above each car's centre the sight ray runs between
 	SightBlockSize = 14,
 	HelicopterSightDistance = 450,
-	EscapeTime = 10,
+	EscapeTime = 10, -- at 1 star
+	EscapeTimePerStar = 2, -- extra seconds per star above 1 (5 stars: 18 s)
+	FirstTrapDelay = 3, -- seconds after reaching 4 / 5 stars before the first roadblock / spikes
 	EscapeBonusPerStar = 100, -- cash on top of the banked score
 
 	-- Bust: under BustMph with a cruiser within BustDistance (centre to centre) for BustTime.

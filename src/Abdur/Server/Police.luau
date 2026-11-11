@@ -353,7 +353,7 @@ local function sendWanted(player: Player, chase: Chase)
 	local payload: Names.WantedState = {
 		stars = chase.stars,
 		nextStarProgress = PoliceMath.progressToNextStar(PoliceConfig, chase.heat),
-		escapeProgress = math.clamp(chase.unseen / PoliceConfig.EscapeTime, 0, 1),
+		escapeProgress = math.clamp(chase.unseen / PoliceMath.escapeTime(PoliceConfig, chase.stars), 0, 1),
 		bustProgress = math.clamp(chase.bust / PoliceConfig.BustTime, 0, 1),
 		agency = leadAgency(chase),
 	}
@@ -1380,7 +1380,7 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 		chase.unseen = 0
 		chase.saidLost = false
 	end
-	if chase.unseen >= PoliceConfig.EscapeTime then
+	if chase.unseen >= PoliceMath.escapeTime(PoliceConfig, chase.stars) then
 		escaped(player, chase)
 		return
 	end
@@ -1413,6 +1413,15 @@ function Police.AddHeat(player: Player, amount: number)
 		local previous = chase.stars
 		chase.stars = stars
 		chase.respawnAt = now
+		-- A trap type that just unlocked comes soon, not a full interval later (play-test
+		-- 2026-11-10: at 5 stars, flooring it escaped in 10 s before any trap appeared).
+		if previous < PoliceConfig.RoadblockFromStars and stars >= PoliceConfig.RoadblockFromStars then
+			chase.lastRoadblock =
+				PoliceMath.firstTrapClock(now, PoliceConfig.RoadblockInterval, PoliceConfig.FirstTrapDelay)
+		end
+		if previous < PoliceConfig.SpikeFromStars and stars >= PoliceConfig.SpikeFromStars then
+			chase.lastSpike = PoliceMath.firstTrapClock(now, PoliceConfig.SpikeInterval, PoliceConfig.FirstTrapDelay)
+		end
 		sendWanted(player, chase)
 		if previous > 0 then
 			megaphone(player, nil, "StarUp", chase.frame.name) -- dispatch radio (always said)

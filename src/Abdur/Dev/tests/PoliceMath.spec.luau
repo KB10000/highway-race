@@ -55,6 +55,17 @@ near("reverse allowed", PoliceMath.forwardSpeed(cfg, 0, 1000, 0, 100, -30), -30)
 near("reverse limited by catch-up", PoliceMath.forwardSpeed(cfg, 0, 100, 99, 100, -30), -cfg.CatchUpGain)
 near("min speed ignored when moving forward", PoliceMath.forwardSpeed(cfg, 0, 0, 1000, 60, -30), 60)
 
+-- Escape time grows with stars; the first trap comes FirstTrapDelay after it unlocks.
+near("escape 1 star", PoliceMath.escapeTime(cfg, 1), cfg.EscapeTime)
+near("escape 5 stars", PoliceMath.escapeTime(cfg, 5), cfg.EscapeTime + 4 * cfg.EscapeTimePerStar)
+near("escape 0 stars", PoliceMath.escapeTime(cfg, 0), cfg.EscapeTime)
+near("first trap clock", PoliceMath.firstTrapClock(100, 18, 3), 85)
+check(
+	"5-star escape outlasts the first spikes and roadblock",
+	PoliceMath.escapeTime(cfg, 5) > cfg.FirstTrapDelay + 1 and PoliceMath.escapeTime(cfg, 4) > cfg.FirstTrapDelay + 1,
+	true
+)
+
 -- Lateral speed.
 near("lateral on target", PoliceMath.lateralSpeed(cfg, 5, 5), 0)
 near("lateral right capped", PoliceMath.lateralSpeed(cfg, 0, 1000), cfg.MaxLateralSpeed)
