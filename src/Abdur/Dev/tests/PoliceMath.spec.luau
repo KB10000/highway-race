@@ -196,6 +196,31 @@ check(
 )
 check("blocking: next lane over is clear", PoliceMath.blockingObstacle(mover, 7, { truck }, 45), nil)
 
+-- Survival milestones and the chase clock.
+local marks = { 30, 60, 120 }
+check("survival: before first", PoliceMath.survivalMilestone(marks, 10, 29.9), nil)
+check("survival: crosses 30", PoliceMath.survivalMilestone(marks, 29.9, 30), 30)
+check("survival: already past 30", PoliceMath.survivalMilestone(marks, 30, 30.1), nil)
+check("survival: crosses 60", PoliceMath.survivalMilestone(marks, 59.95, 60.05), 60)
+check("survival: skipped two gives smallest", PoliceMath.survivalMilestone(marks, 0, 70), 30)
+check("survival: after last", PoliceMath.survivalMilestone(marks, 500, 600), nil)
+check(
+	"survival: config sorted",
+	(function()
+		for i = 2, #cfg.SurvivalMilestones do
+			if cfg.SurvivalMilestones[i] <= cfg.SurvivalMilestones[i - 1] then
+				return false
+			end
+		end
+		return true
+	end)(),
+	true
+)
+check("clock 0", PoliceMath.formatClock(0), "0:00")
+check("clock 65", PoliceMath.formatClock(65.7), "1:05")
+check("clock 600", PoliceMath.formatClock(600), "10:00")
+check("clock negative", PoliceMath.formatClock(-3), "0:00")
+
 print(`{passes} passed, {failures} failed`)
 if failures > 0 then
 	error("PoliceMath tests failed")

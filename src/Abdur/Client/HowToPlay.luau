@@ -36,7 +36,7 @@ local CARDS: { Card } = {
 	},
 	{
 		title = "ESCAPE TO BANK YOUR CASH",
-		body = `Stay out of police sight for {Police.EscapeTime} s (longer at more stars): {Police.SightDistance} studs away, or in the city behind buildings round a corner. Your score turns into cash, plus a bonus for every star.`,
+		body = `Stay out of police sight for {Police.EscapeTime} s (longer at more stars): {Police.SightDistance} studs away, or in the city behind buildings round a corner. Your score turns into cash, plus a bonus for every star. The clock left of the stars counts the chase: surviving 0:30, 1:00, 2:00 and more pays a bonus.`,
 	},
 	{
 		title = "DON'T GET BUSTED",

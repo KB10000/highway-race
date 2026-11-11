@@ -938,3 +938,11 @@ Needs reply: no
 ## 2026-11-11 11:04 Heat bonus verified in Studio
 - 3★ full-throttle run: BOOM paid +400 (base 250 x1.6) with "WANTED x1.6"; takedowns unchanged (+500); HUD label "SHERIFF'S OFFICE / NORMAL  x1.6". Working.
 Needs reply: no
+
+## 2026-11-11 12:05 New: chase clock + SURVIVED milestones
+- While wanted, the HUD shows a chase clock left of the stars ("1:23").
+- Staying wanted to 0:30, 1:00, 2:00, 3:00, 5:00, 7:00, 10:00 pays "SURVIVED 1:00 +600" into the combo (10 pts per second of the milestone, heat bonus applies). Lost on a bust like any unbanked score; shows as SURVIVAL on the result breakdown.
+- Config.Police.SurvivalMilestones / SurvivalPointsPerSecond. WantedState gains optional "seconds"; PopupKind gains "Survive" (both in Abdur/Names, nothing of yours reads them).
+- Files: Shared/Config, Shared/Names, Shared/PoliceMath (+survivalMilestone/formatClock, 11 tests -> 113 pass), Server/Police, Server/Scoring (Scoring.Survived), Client/Hud, Client/HowToPlay. selene/stylua clean, rojo build ok.
+- Please merge; I'll Studio-test right after.
+Needs reply: no

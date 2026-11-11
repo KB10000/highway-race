@@ -236,6 +236,7 @@ type Chase = {
 	lastTank: number, -- os.clock() of the last army tank (7 stars)
 	lastHeatGain: number, -- os.clock() of the last AddHeat
 	startedAt: number, -- os.clock() when the current chase reached 1 star
+	survived: number, -- chase seconds at the last survival check (milestone bonuses)
 	lastHeatSent: number, -- os.clock() of the last heat-bar update while not wanted
 	sentHeat: number, -- heat the client last saw while not wanted
 	lastAlong: number?, -- player's distance along the highway on the previous tick
@@ -359,6 +360,7 @@ local function getChase(player: Player): Chase
 			lastTank = 0,
 			lastHeatGain = 0,
 			startedAt = 0,
+			survived = 0,
 			lastHeatSent = 0,
 			sentHeat = 0,
 			lastAlong = nil,
@@ -422,6 +424,7 @@ local function sendWanted(player: Player, chase: Chase)
 		escapeProgress = math.clamp(chase.unseen / PoliceMath.escapeTime(PoliceConfig, chase.stars), 0, 1),
 		bustProgress = math.clamp(chase.bust / PoliceConfig.BustTime, 0, 1),
 		agency = leadAgency(chase),
+		seconds = if chase.stars > 0 then os.clock() - chase.startedAt else nil,
 	}
 	wantedRemote:FireClient(player, payload)
 end
@@ -1521,6 +1524,14 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 		return
 	end
 
+	-- Survival milestones: "SURVIVED 1:00" pays into the combo.
+	local seconds = now - chase.startedAt
+	local mark = PoliceMath.survivalMilestone(PoliceConfig.SurvivalMilestones, chase.survived, seconds)
+	chase.survived = seconds
+	if mark then
+		Scoring.Survived(player, mark, mark * PoliceConfig.SurvivalPointsPerSecond)
+	end
+
 	sendWanted(player, chase)
 end
 
@@ -1545,6 +1556,7 @@ function Police.AddHeat(player: Player, amount: number)
 			chase.lastSpike = now
 			chase.lastTank = now
 			chase.startedAt = now
+			chase.survived = 0
 			chase.stats = newStats()
 			chase.saidSmoking = false
 			chase.saidRain = false
