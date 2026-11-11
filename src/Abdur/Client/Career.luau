@@ -73,7 +73,7 @@ function Career.Start()
 	gui.Name = "AbdurCareer"
 	gui.ResetOnSpawn = false
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	gui.DisplayOrder = 7
+	gui.DisplayOrder = 45 -- above Nafis's main menu (40), so it opens from there too
 	gui:SetAttribute("Owner", Names.Owner)
 
 	-- Menu button: "CAREER (J)" plus the level and a thin XP bar along its bottom.
@@ -327,6 +327,9 @@ function Career.Start()
 	local function setOpen(open: boolean)
 		panel.Visible = open
 	end
+	UiKit.OnOpenPanel("Career", function()
+		setOpen(true)
+	end)
 	openButton.Activated:Connect(function()
 		setOpen(not panel.Visible)
 	end)
