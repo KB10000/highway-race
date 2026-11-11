@@ -237,8 +237,7 @@ local Vehicles: { [string]: Vehicle } = {
 		Tier = 3,
 		Blurb = "Screaming V12. Fast and sharp.",
 	},
-	-- Newer cars (2026-11-11). Until their Blender models exist they borrow the
-	-- closest existing body (Skin).
+	-- Newer cars (2026-11-11), each with its own Blender model (tools/blender/cars.py).
 	Rally = {
 		DisplayName = "Rally Hatch",
 		Price = 15000,
@@ -255,7 +254,6 @@ local Vehicles: { [string]: Vehicle } = {
 		GripAccel = 400,
 		Engine = "V6SC",
 		Tier = 2,
-		Skin = "HotHatch",
 		Blurb = "Supercharged V6. Quick off the line, loves to drift.",
 	},
 	Pickup = {
@@ -275,7 +273,6 @@ local Vehicles: { [string]: Vehicle } = {
 		Engine = "V8",
 		Tier = 2,
 		Armor = 0.2,
-		Skin = "Muscle",
 		Blurb = "Big V8 truck. Shrugs off a few hits.",
 	},
 	Coupe = {
@@ -294,7 +291,6 @@ local Vehicles: { [string]: Vehicle } = {
 		GripAccel = 410,
 		Engine = "V6TT",
 		Tier = 3,
-		Skin = "Supercar",
 		Blurb = "Twin-turbo V6. Balanced and grippy.",
 	},
 	Armored = {
@@ -314,7 +310,6 @@ local Vehicles: { [string]: Vehicle } = {
 		Engine = "V8TT",
 		Tier = 3,
 		Armor = 0.45,
-		Skin = "Muscle",
 		Blurb = "Twin-turbo V8 tank. Takes a beating.",
 	},
 	Hypercar = {
@@ -333,7 +328,6 @@ local Vehicles: { [string]: Vehicle } = {
 		GripAccel = 450,
 		Engine = "V10",
 		Tier = 4,
-		Skin = "Supercar",
 		Blurb = "V10 hypercar. The fastest thing on the road.",
 	},
 }
