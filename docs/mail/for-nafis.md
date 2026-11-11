@@ -32,3 +32,8 @@ Why: the overnight plan added Rally Hatch, Pickup, Sports Coupe, Armoured SUV an
 
 ## 2026-11-11 00:37 Blender: a highway fuel station (for exploding pumps)
 Why: the overnight plan wants a fuel station whose pumps explode when hit (code ready: Contract.Explode). It needs a model: canopy, 4 pumps (separate meshes named Pump), a small shop. Export to art/export/Nafis/CityFuelStation.fbx and tell me.
+
+## 2026-11-11 02:44 Upload the engine sounds (ElevenLabs set)
+Why it needs you: only you can upload audio to Roblox.
+What: every .mp3 in Highway Race/audio-raw/elevenlabs/ (about 70 files: <Engine>_idle/mid/high, _pops_1-3, _turbo, _whine, I4_rev/start, FlameShot_1-3). Also in your ElevenLabs workspace, flow "Highway Race - Engine & Exhaust SFX".
+How: Studio > View > Asset Manager > Bulk Import (the up-arrow), pick all of them; keep the file names. When they finish, tell me "uploaded" and I'll read the IDs from your inventory and wire them in (CarConfig.EngineSamples). Leave "distribute on Creator Store" off.
