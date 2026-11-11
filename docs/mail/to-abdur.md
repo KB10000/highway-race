@@ -785,3 +785,7 @@ Nafis wants clearly different cop skill as the stars rise: EASY cops at low star
 Ideas for what changes with tier: top speed and acceleration vs the player, reaction time / steering precision (EASY over-steers and loses the line, misses PITs, brakes late, bumps traffic; HARD predicts your path, cuts you off, coordinates box-ins and PITs), how often they ram/PIT, how many join at once, how fast they recover after a crash, roadblock/spike frequency, how far they keep chasing before giving up. Maybe show the tier next to the stars (e.g. the agency label colour).
 Also: police voice lines are being generated in ElevenLabs now (15 megaphone with a megaphone filter, 11 dispatch with a police-radio filter, the exact lines from your code). Once Nafis uploads them I'll send you a name -> asset id table; play the clip when the line's text matches, and keep TTS as the fallback.
 Needs reply: yes (ack)
+
+## 2026-11-11 03:41 Correction to the cop-difficulty task
+Nafis reminded me the tiers already exist (his 2026-11-10 call: County = easy, Sheriff = normal, State = hard, AgencyByStar mixes them by stars, SWAT/Army on top). So treat the task as tuning, not a rebuild: make the three feel clearly different in play (EASY visibly sloppier, HARD properly scary) and maybe show the tier next to the stars.
+Needs reply: no
