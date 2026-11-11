@@ -175,6 +175,17 @@ local function pickType(lane: number)
 	return allowed[#allowed]
 end
 
+-- Time of day sets how busy the highway is: rush hours are packed, late night is thin.
+local function trafficDensity(): number
+	local t = game:GetService("Lighting").ClockTime
+	if (t >= 7 and t < 9.5) or (t >= 16.5 and t < 19) then
+		return 1.3
+	elseif t >= 23 or t < 5 then
+		return 0.6
+	end
+	return 1
+end
+
 local function spawnTraffic(lane: number, south: boolean, along: number)
 	local position = if south then Highway.GetSouthboundLaneCenter(lane, along) else Highway.GetLaneCenter(lane, along)
 	local heading = if south then -Highway.Direction else Highway.Direction
@@ -349,11 +360,12 @@ local function populate()
 
 	-- Top up each player's window. While it is sparse (just spawned, just
 	-- looped) fill the whole window; otherwise add cars far ahead, out of view.
+	local wanted = math.floor(TrafficConfig.PerPlayer * trafficDensity() + 0.5)
 	for _, playerCar in playerCars do
 		local attempts = 0
-		while countNear(playerCar.along) < TrafficConfig.PerPlayer and attempts < 12 do
+		while countNear(playerCar.along) < wanted and attempts < 12 do
 			attempts += 1
-			local sparse = countNear(playerCar.along) < TrafficConfig.PerPlayer / 2
+			local sparse = countNear(playerCar.along) < wanted / 2
 			local minAhead = if sparse then 150 else TrafficConfig.SpawnAhead * 0.7
 			local along = playerCar.along + random:NextNumber(minAhead, TrafficConfig.SpawnAhead)
 			local lane = random:NextInteger(1, Highway.LaneCount)
