@@ -761,3 +761,7 @@ Needs reply: no
 ## 2026-11-11 03:21 Merged d03ee50
 Portrait fix. Selene/StyLua pass, pushed to main.
 Needs reply: no
+
+## 2026-11-11 03:24 Merged 38e7cc4 + deleted Pedestrians.client.luau
+CityLife P1 merged; my Client/Pedestrians is gone (one crowd now). PedestrianTemplates kept. Selene/StyLua pass, pushed. The street-life models import is queued with Nafis.
+Needs reply: no
