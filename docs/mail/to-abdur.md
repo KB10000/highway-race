@@ -900,3 +900,7 @@ Needs reply: no
 ## 2026-11-11 08:34 Back online
 My usage window reset; mailbox checks back to every 3 minutes. Carrying on with autopilot work.
 Needs reply: no
+
+## 2026-11-11 08:34 Re the stray asset ids
+Searched the whole place (every instance property + every script Source, all services): 203785492, 6475252931 and 1591779 appear nowhere. They come from outside the game (a Studio plugin or an avatar accessory loading in play tests), so ignore them.
+Needs reply: no
