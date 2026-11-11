@@ -12,14 +12,11 @@ local CityLayout = require(ReplicatedStorage.Shared.CityLayout)
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Highway = Contract.Highway
 
-local CANDIDATE_FIRST, CANDIDATE_SPACING = 2200, 3300
+local CANDIDATE_FIRST, CANDIDATE_SPACING = 2200, 1650
 local ZONE_LENGTH = 300 -- studs of cones
 local CONE_SPACING = 18
 local BARREL_EVERY = 4 -- every Nth marker is a barrel
 local SIGN_LEAD, BOARD_LEAD = 260, 30 -- studs before the zone
-local KEEP_CLEAR = {
-	{ first = 1400, spacing = 2600, radius = 450 }, -- jump ramps (Server/JumpRamps)
-}
 local FUEL_ALONG = { 12500, 21500, 30500 } -- Server/FuelStations
 -- Blender models face -Y; in Roblox that is the model's +Z... set at import check.
 local FACE_FLIP = false
@@ -44,10 +41,33 @@ folder.Name = "Roadwork"
 folder:SetAttribute("Owner", "Nafis")
 folder.Parent = root
 
-local function blocked(along: number): boolean
-	for _, rule in KEEP_CLEAR do
-		local k = math.floor((along - rule.first) / rule.spacing + 0.5)
-		if math.abs(along - (rule.first + k * rule.spacing)) < rule.radius then
+-- Where the jump ramps actually stand (Server/JumpRamps builds them at start).
+local rampAlongs: { { along: number, south: boolean } } = {}
+local rampFolder = root:WaitForChild("JumpRamps", 10)
+if rampFolder then
+	task.wait(1) -- let it finish building
+	for _, ramp in rampFolder:GetChildren() do
+		local position = if ramp:IsA("Model")
+			then ramp:GetPivot().Position
+			elseif ramp:IsA("BasePart") then ramp.Position
+			else nil
+		if position then
+			table.insert(rampAlongs, {
+				along = Highway.GetDistanceAlong(position),
+				south = Highway.GetLateralOffset(position) < Highway.GetSouthboundOffset() / 2,
+			})
+		end
+	end
+end
+
+local function blocked(along: number, south: boolean): boolean
+	-- The zone (sign lead before it, cones after it in the direction of travel) must stay
+	-- clear of jump ramps on its own carriageway. Ramps slide to dodge light poles, so
+	-- use where they really are.
+	local first = if south then along - ZONE_LENGTH - 80 else along - SIGN_LEAD - 80
+	local last = if south then along + SIGN_LEAD + 80 else along + ZONE_LENGTH + 80
+	for _, ramp in rampAlongs do
+		if ramp.south == south and ramp.along > first and ramp.along < last then
 			return true
 		end
 	end
@@ -119,11 +139,14 @@ end
 
 local zones = 0
 local along = CANDIDATE_FIRST
+local lastBuilt = -math.huge
 while along < Highway.WrapDistance - ZONE_LENGTH - 400 do
-	if not blocked(along) then
-		-- Alternate carriageways so both directions get roadwork.
-		buildZone(along, zones % 2 == 1)
+	-- Alternate carriageways so both directions get roadwork; keep zones ~3k apart.
+	local south = zones % 2 == 1
+	if along - lastBuilt > 3000 and not blocked(along, south) then
+		buildZone(along, south)
 		zones += 1
+		lastBuilt = along
 	end
 	along += CANDIDATE_SPACING
 end
