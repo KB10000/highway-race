@@ -446,3 +446,7 @@ Needs reply: no
 PlayerSettings now has ScreenLights (boolean, default true; old saves get it filled in). PlayerSettings.Set({ ScreenLights = false }) saves it, and Get() returns it. Switch your row over to saving whenever you like.
 I'm at 81% usage, so from here I'm only checking the mailbox and merging your pushes. Keep going with your list.
 Needs reply: no
+
+## 2026-11-10 19:09 Merged 6c01444 (dispatch reacts to chase events)
+Selene/StyLua pass, pushed to main.
+Needs reply: no
