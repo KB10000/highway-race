@@ -91,6 +91,85 @@ end
 Lighting:GetAttributeChangedSignal("Rain"):Connect(onRainChanged)
 onRainChanged()
 
+-- Road spray: a mist kicked up behind cars on wet roads, near the camera only.
+local SPRAY_RADIUS = 220
+local SPRAY_FULL_SPEED = 90 -- studs/s for full spray
+local SPRAY_MAX_RATE = 45
+local SMOKE_TEXTURE = "rbxasset://textures/particles/smoke_main.dds"
+local sprays: { [Model]: ParticleEmitter } = {}
+
+local function makeSpray(car: Model): ParticleEmitter?
+	local body = car.PrimaryPart
+	if not body then
+		return nil
+	end
+	local extents = car:GetExtentsSize()
+	local attachment = Instance.new("Attachment")
+	attachment.Name = "RoadSpray"
+	attachment.Position = Vector3.new(0, 0.6 - body.Size.Y / 2, extents.Z / 2)
+	attachment.Parent = body
+	local spray = Instance.new("ParticleEmitter")
+	spray.Texture = SMOKE_TEXTURE
+	spray.EmissionDirection = Enum.NormalId.Back
+	spray.Rate = 0
+	spray.Lifetime = NumberRange.new(0.5, 0.9)
+	spray.Speed = NumberRange.new(4, 9)
+	spray.SpreadAngle = Vector2.new(25, 10)
+	spray.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, extents.X * 0.3),
+		NumberSequenceKeypoint.new(1, extents.X * 0.7),
+	})
+	spray.Color = ColorSequence.new(Color3.fromRGB(205, 210, 218))
+	spray.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.7),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	spray.Drag = 3
+	spray.LightInfluence = 0.8
+	spray.Parent = attachment
+	return spray
+end
+
+task.spawn(function()
+	while true do
+		task.wait(0.4)
+		local rain = rainAmount()
+		local camera = workspace.CurrentCamera
+		local camPos = if camera then camera.CFrame.Position else Vector3.zero
+		for car, spray in sprays do
+			if not car.Parent or not spray.Parent then
+				sprays[car] = nil
+			end
+		end
+		if rain <= 0 then
+			for _, spray in sprays do
+				spray.Rate = 0
+			end
+			continue
+		end
+		for _, tag in { "TrafficCar", "PlayerCar", "PoliceCar" } do
+			for _, car in CollectionService:GetTagged(tag) do
+				local body = car:IsA("Model") and car.PrimaryPart
+				if not body then
+					continue
+				end
+				local near = (body.Position - camPos).Magnitude < SPRAY_RADIUS
+				local spray = sprays[car]
+				if near and not spray then
+					spray = makeSpray(car)
+					if spray then
+						sprays[car] = spray
+					end
+				end
+				if spray then
+					local speed = body.AssemblyLinearVelocity.Magnitude
+					spray.Rate = if near then SPRAY_MAX_RATE * rain * math.clamp(speed / SPRAY_FULL_SPEED, 0, 1) else 0
+				end
+			end
+		end
+	end
+end)
+
 local lastCam: Vector3? = nil
 RunService.Heartbeat:Connect(function(dt)
 	local camera = workspace.CurrentCamera
