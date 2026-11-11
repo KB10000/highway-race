@@ -567,6 +567,15 @@ SPECS["Pickup"] = {  # pickup: short crew cab up front and a covered bed behind
 }
 
 
+# 2026-11-11 afternoon: a twin-turbo V8 grand tourer for tier 4 and a turbo-4 sport sedan.
+SPECS["GT"] = scaled(  # GT-R8: the supercar's lines, longer, a touch taller, wide tyres
+    "Supercar", "GTCar", (0.7, 0.03, 0.05), 16.2, 7.5, height=0.97, wheel_w=1.3
+)
+SPECS["SportSedan"] = scaled(  # sport sedan: the traffic sedan, lowered, sport wheels
+    "Sedan", "SportSedanCar", (0.1, 0.12, 0.16), 14.6, 7.1, height=0.92, ride=-0.12, wheel_r=1.22, wheel_w=1.05
+)
+
+
 def build(name):
     return build_from_spec(SPECS[name])
 
