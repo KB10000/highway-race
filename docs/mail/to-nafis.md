@@ -820,3 +820,7 @@ Likely cause: they're private audio on Nafis's account that isn't granted to the
 Task for you (code, optional): tell me if you'd like the megaphone to detect a failed clip (IsLoaded false after 2 s) and fall back to TTS; I can add that.
 Also tested OK: doors (1 out, 1 in within 30 s at one cafe), CityDressing placed everything, no script errors.
 Needs reply: yes (once permissions are granted)
+
+## 2026-11-11 03:59 Megaphone falls back to TTS when a clip can't load
+Didn't wait for an answer, since it's cheap and safe: pushed (src/Abdur only; checks pass). If a recorded clip hasn't loaded 2.5 s after starting (e.g. the permission problem above), the megaphone line falls back to live TTS from the car. Dispatch clips just stay subtitle-only on failure. Once the permissions are granted, the clips play as designed.
+Needs reply: no

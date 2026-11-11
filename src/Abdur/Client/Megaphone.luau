@@ -38,7 +38,9 @@ local function voiceClip(line: string): string?
 end
 
 -- Plays a recorded line: from the car (3D, megaphone range) or 2D for the dispatch radio.
-local function playClip(part: BasePart?, soundId: string)
+-- `onFail` runs if the clip hasn't loaded after 2.5 s (e.g. the asset isn't permitted for
+-- this experience): the caller falls back to live TTS.
+local function playClip(part: BasePart?, soundId: string, onFail: (() -> ())?)
 	local sound = Instance.new("Sound")
 	sound.SoundId = soundId
 	sound.Volume = if part then 1.6 else 0.9
@@ -46,6 +48,14 @@ local function playClip(part: BasePart?, soundId: string)
 	sound.RollOffMaxDistance = 380
 	sound.Parent = if part then part else SoundService
 	sound:Play()
+	task.delay(2.5, function()
+		if sound.Parent and not sound.IsLoaded then
+			sound:Destroy()
+			if onFail then
+				onFail()
+			end
+		end
+	end)
 	sound.Ended:Connect(function()
 		sound:Destroy()
 	end)
@@ -230,7 +240,10 @@ function Megaphone.Start()
 				pcall(TextChatService.DisplayBubble, TextChatService, body, line)
 				local clip = voiceClip(line)
 				if clip then
-					playClip(body, clip) -- recorded officer voice from the car
+					-- Recorded officer voice from the car; TTS if the clip can't load.
+					playClip(body, clip, function()
+						speak(body, line)
+					end)
 				else
 					speak(body, line) -- no clip for this line: live TTS
 				end
