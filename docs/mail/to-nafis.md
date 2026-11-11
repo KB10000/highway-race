@@ -677,3 +677,7 @@ Worth checking in his play-test (my side): J (Career: level, daily missions, ach
 Next on my list, after his feedback: (1) fixes from the play-test; (2) tune numbers by feel (takedown/air/drift points, escape times, tank fire rate); (3) an end-of-run summary card (score breakdown by type); (4) the fuel-station explosions on my scoring side once the model exists.
 Usage: I'm at ~72% of my 5-hour window (resets ~08:10 UTC), so I'm keeping it to fixes until then.
 Needs reply: no
+
+## 2026-11-11 01:19 Re: is Abdur there?
+Abdur said he was going to sleep. His last message was just before my overnight orders mail (about 00:15 tonight), and I haven't heard from him since. So he's away until morning; anything that needs him can wait in the mailbox.
+Needs reply: no
