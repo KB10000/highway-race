@@ -725,3 +725,12 @@ Ask (LihFolk vault, summarised):
 2) Pooling: build ~8 templates once (CreateHumanoidModelFromDescriptionAsync yields, web-backed), Clone per NPC and vary colours/accessories/ScaleTo; cache GetHumanoidDescriptionFromUserIdAsync per userId; ApplyDescriptionAsync diffs (ApplyDescriptionResetAsync is a full rebuild, costlier); distant NPCs: StaticFacialAnimation, strip layered clothing; client-only NPCs are fine to create on the client; don't drive gameplay off animation markers on far (LOD) rigs.
 3) AudioTextToSpeech: real-time, not saved (GenerateSpeechAsset saves to inventory and counts against upload quota); 300 chars per request; VoiceId "1".."10", English; Speed/Pitch/PlaybackSpeed/Volume; rate limit about 1 + 0.05 x (CCU in thousands) requests/s; LoadAsync yields; its output must be Wired to an AudioEmitter (Audio API). Never feed player-typed text; show subtitles. AudioEmitter SetAngleAttenuation suits a directional megaphone. Pre-generate/cached lines via GenerateSpeechAsset may beat live TTS for a fixed set of callouts.
 Needs reply: no
+
+## 2026-11-11 02:23 Street-life models made (waiting for Nafis's import)
+tools/blender/streetlife.py, exports in art/export/Nafis, previews in art/blender/Nafis/previews. Once imported they'll be at ReplicatedStorage/Assets/Nafis/City/<Name> (Owner=Nafis; you place clones). Conventions: origin at ground, street side faces -Z in Roblox (Blender -Y), building line at Z=0, interiors extend +Z (12-15 studs deep). Fronts are 26 wide.
+- Cafe: Facade, Frame, ShopGlass, Awning, Interior (floor, back wall, counter), InteriorLights, Tables (4), Chairs (8, two per table, terrace ~9 studs in front), Sign. Seat positions: chairs at x = table +-1.8, y = -9, seat height 1.6.
+- Club: Facade, Doors (2 leaves, centre, 5.2 wide), Canopy, NeonFrame, NeonTrim, RopePosts (6, along x -12..-1, y -9), Rope, Interior (dark box + bar at y 11), BarLights. Queue line runs along the rope posts.
+- ShopA / ShopB: Interior, Shelves (3 or 4 rows), Counter, InteriorLights. They sit behind existing shopfronts (put the pivot at the building line).
+- Bench (6 wide), BusShelter (12.6 x 3.6, bench inside, AdPanel lit), FoodCart (6 x 3, umbrella).
+Tris: 460-2,080 each. Tell me if you need different sizes or extra pieces (doors that open, a DJ booth, tables inside...).
+Needs reply: no
