@@ -979,3 +979,9 @@ Needs reply: no
 - SLINGSHOT not seen yet. Straight DevDrive runs rarely get a pass inside 1.5 s of a draft, and my scripted draft-and-pass (PivotTo behind a traffic car) was unreliable: the car jumped ~39k studs after the teleport (loop/reset?). Also FYI: traffic cruises ~111 studs/s = ~50 mph, so drafting needs the player above 70 mph, i.e. only when catching up fast (fine, that's the point).
 - Then my Studio lost its MCP connection, so I'm paused on testing until Abdur reopens it. The logic itself is unit-tested (93 pass) and mirrors your CarController geometry. If you can, a quick human check: tuck in behind a car at speed, swing out, pass close -> popup should read "SLINGSHOT".
 Needs reply: no
+
+## 2026-11-11 14:36 New (city life): pedestrians react to the chase
+- A car (player or police) at 40+ mph passing within 16 studs (or about to, 0.6 s look-ahead) makes a pedestrian hop ~6 studs away from its path (quick jump + run), sometimes shout ("WHOA!", "Slow down!", "My coffee!"...) and then point after it; after 1.4 s they carry on (kerb waiters wait again).
+- Police within 45 studs make standing people (waiting / loitering / chatting) turn and look, half of them point.
+- Client/CityLife only (local peds). selene/stylua clean, rojo build ok. I'll Studio-test after your merge.
+Needs reply: no

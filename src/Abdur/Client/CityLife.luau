@@ -7,9 +7,12 @@
 --   * Waiting walkers idle or check their phone instead of standing frozen.
 --   * Crowd size by device and time of day (fewer late at night; phones get fewer).
 --   * Pairs that meet may stop to chat (bubble lines).
+--   * A car tearing past close (40+ mph) makes people jump aside, shout and point after
+--     it; police driving by make standing people turn and look.
 -- Rigs: the friends-list avatars + townsfolk Nafis's Server/PedestrianTemplates hands to
 -- this player (PlayerGui.NafisPedestrians). Animations: Roblox's stock R15 walk / idle.
 
+local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -17,6 +20,7 @@ local RunService = game:GetService("RunService")
 local TextChatService = game:GetService("TextChatService")
 
 local CityLayout = require(ReplicatedStorage.Shared.CityLayout)
+local Contract = require(ReplicatedStorage.Shared.Contract)
 local CityTraffic = require(ReplicatedStorage.Shared.CityTraffic)
 local Highway = require(ReplicatedStorage.Shared.Highway)
 local Names = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Names"))
@@ -71,6 +75,27 @@ local LINES = {
 	"Did you hear an explosion just now?",
 }
 
+-- Reactions to the action on the street: a car tearing past close makes people jump
+-- aside (and shout); police going by makes them turn and point.
+local DODGE_RADIUS = 16 -- a fast car this close (and heading their way) startles people
+local DODGE_LOOKAHEAD = 0.6 -- seconds ahead along the car's path that count as "close"
+local DODGE_MIN_SPEED = Contract.Units.MphToStudsPerSecond(40)
+local DODGE_STEP = 6 -- studs they hop away from the car's path
+local DODGE_SPEED = 18
+local DODGE_SECONDS = 1.4
+local WATCH_RADIUS = 45 -- police this close make people look
+local WATCH_CHANCE = 0.5
+local SHOUT_CHANCE = 0.45
+local SHOUTS = {
+	"WHOA!",
+	"Are you crazy?!",
+	"Slow down!",
+	"Hey! Watch it!",
+	"That was close!",
+	"Somebody call the cops!",
+	"My coffee!",
+}
+
 type Corner = { side: string, k: number, j: number, sx: number, sy: number }
 type Ped = {
 	model: Model,
@@ -87,6 +112,8 @@ type Ped = {
 	gestures: { [string]: AnimationTrack },
 	chattingUntil: number,
 	ignoreUntil: number,
+	reactUntil: number, -- no new reaction (dodge / watch) before this
+	startledUntil: number, -- dodging a fast car until this
 	partner: Ped?,
 }
 
@@ -288,6 +315,8 @@ local function spawnPed(near: Vector3, door: Attachment?)
 		gestures = {},
 		chattingUntil = 0,
 		ignoreUntil = 0,
+		reactUntil = 0,
+		startledUntil = 0,
 		partner = nil,
 	}
 	humanoid.WalkSpeed = ped.baseSpeed
@@ -309,6 +338,7 @@ local function spawnPed(near: Vector3, door: Attachment?)
 			or ped.state == "waiting"
 			or ped.state == "loitering"
 			or ped.state == "entering"
+			or ped.state == "startled"
 			or not model.Parent
 		then
 			return
@@ -376,6 +406,105 @@ local function finishChat(ped: Ped)
 	startLeg(ped) -- resumes the current leg (waits again if it's a crossing on DON'T WALK)
 end
 
+local function say(ped: Ped, line: string)
+	local head = ped.model:FindFirstChild("Head")
+	if head then
+		pcall(TextChatService.DisplayBubble, TextChatService, head, line)
+	end
+end
+
+-- Fast cars near people: the player's car, and police (lights on or not).
+type Mover = { position: Vector3, velocity: Vector3, police: boolean }
+local function movers(): { Mover }
+	local list: { Mover } = {}
+	local car = Contract.GetPlayerCar(player)
+	local body = car and car.PrimaryPart
+	if body then
+		table.insert(list, { position = body.Position, velocity = body.AssemblyLinearVelocity, police = false })
+	end
+	for _, cop in CollectionService:GetTagged(Names.Tags.PoliceCar) do
+		local copBody = cop:IsA("Model") and cop.PrimaryPart
+		if copBody then
+			table.insert(
+				list,
+				{ position = copBody.Position, velocity = copBody.AssemblyLinearVelocity, police = true }
+			)
+		end
+	end
+	return list
+end
+
+-- Jump aside from a car tearing past, maybe shout, then point after it.
+local function startle(ped: Ped, mover: Mover, now: number)
+	local flat = Vector3.new(mover.velocity.X, 0, mover.velocity.Z)
+	local across = flat.Unit:Cross(Vector3.yAxis)
+	local side = (ped.root.Position - mover.position):Dot(across)
+	local away = across * (if side >= 0 then 1 else -1)
+	if ped.partner then
+		local partner = ped.partner
+		ped.partner = nil
+		partner.partner = nil
+		partner.ignoreUntil = now + 4
+	end
+	ped.state = "startled"
+	ped.startledUntil = now + DODGE_SECONDS
+	ped.reactUntil = now + 5
+	ped.idle:Stop(0.1)
+	ped.walk:Play(0.1)
+	ped.humanoid.WalkSpeed = DODGE_SPEED
+	ped.humanoid.Jump = true
+	ped.humanoid:MoveTo(ped.root.Position + away * DODGE_STEP)
+	if random:NextNumber() < SHOUT_CHANCE then
+		say(ped, SHOUTS[random:NextInteger(1, #SHOUTS)])
+	end
+	task.delay(0.6, function()
+		if ped.model.Parent and ped.state == "startled" then
+			gesture(ped, "Point")
+		end
+	end)
+end
+
+-- Turn to watch a police car go by (sometimes pointing).
+local function watch(ped: Ped, mover: Mover, now: number)
+	ped.reactUntil = now + 6
+	if ped.state == "walking" or ped.state == "crossing" then
+		return -- busy getting somewhere: no time to stare
+	end
+	local at = Vector3.new(mover.position.X, ped.root.Position.Y, mover.position.Z)
+	ped.root.CFrame = CFrame.lookAt(ped.root.Position, at)
+	if random:NextNumber() < 0.5 then
+		gesture(ped, "Point")
+	end
+end
+
+local function reactToCars(now: number)
+	local list = movers()
+	if #list == 0 then
+		return
+	end
+	for _, ped in peds do
+		if now >= ped.reactUntil and ped.state ~= "entering" and ped.state ~= "startled" then
+			local position = ped.root.Position
+			for _, mover in list do
+				local speed = Vector3.new(mover.velocity.X, 0, mover.velocity.Z).Magnitude
+				if speed >= DODGE_MIN_SPEED then
+					-- Closest the car comes to this person over the next moment.
+					local ahead = mover.position + mover.velocity * DODGE_LOOKAHEAD
+					local nearNow = (Vector3.new(position.X - mover.position.X, 0, position.Z - mover.position.Z)).Magnitude
+					local nearSoon = (Vector3.new(position.X - ahead.X, 0, position.Z - ahead.Z)).Magnitude
+					if math.min(nearNow, nearSoon) < DODGE_RADIUS then
+						startle(ped, mover, now)
+						break
+					elseif mover.police and nearNow < WATCH_RADIUS and random:NextNumber() < WATCH_CHANCE then
+						watch(ped, mover, now)
+						break
+					end
+				end
+			end
+		end
+	end
+end
+
 function CityLife.Start()
 	folder = Instance.new("Folder")
 	folder.Name = "AbdurPedestrians"
@@ -399,6 +528,9 @@ function CityLife.Start()
 				table.remove(peds, i)
 			elseif ped.state == "chatting" and now > ped.chattingUntil then
 				finishChat(ped)
+			elseif ped.state == "startled" and now > ped.startledUntil then
+				ped.ignoreUntil = now + 4
+				startLeg(ped) -- shake it off and carry on (waits at the kerb if DON'T WALK)
 			elseif ped.state == "loitering" then
 				if now > ped.loiterUntil then
 					startLeg(ped) -- walk on
@@ -417,6 +549,7 @@ function CityLife.Start()
 		if not inCity then
 			return
 		end
+		reactToCars(now)
 		-- Doors near the camera (cached every 2 s): people come out of them and go into them.
 		if now - doorsAt > 2 then
 			doorsAt = now
