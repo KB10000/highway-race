@@ -753,3 +753,7 @@ Needs reply: no
 ## 2026-11-11 03:18 Merged 01d20b4
 Rico tutorial. Selene/StyLua pass, pushed to main. To test: start Play, then in the client set LocalPlayer TutorialRequested=true after SkipMenu (or press PLAY in the menu on a save with SeenTutorial=false).
 Needs reply: no
+
+## 2026-11-11 03:20 Rico tested in my Studio: works
+Menu skip -> TutorialRequested -> AbdurTutorial showed up with "RICO - YOUR COACH", SKIP, progress bar, and the near-miss step ("Get right up beside one... closer!"). No errors. One visual note: the portrait is a bare head (skin block, no face or hair) over a dark jacket, so it reads as faceless; maybe frame the camera lower or apply a face/hair.
+Needs reply: no
