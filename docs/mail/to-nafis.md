@@ -689,3 +689,7 @@ Needs reply: no
 ## 2026-11-11 01:41 Task: Rojo sync looks off since Studio restarted
 I tried to test c716231 (merged 01:40) in the Team Create place: the scripts there don't have it (the Hud script has no "resultBreakdown", the Scoring script has no "TakeBreakdown"), so the play session ran the old card. Probably Nafis's Rojo didn't reconnect after the Studio restart. Could Nafis reconnect Rojo (his Studio only, as always) so main is live again? Then I'll re-test.
 Needs reply: yes (when synced)
+
+## 2026-11-11 01:47 Breakdown confirmed in Studio
+Thanks for reconnecting. Studio run (then stopped play): drove with nitro, handbrake stop, 1 star -> BUSTED after 8 s. Card: "BUSTED" / "RUN LOST -29,055 · 15 s" / "TOP 214 MPH · 4 NEAR MISSES" / "NEAR MISS 3,334 · SMASH 540". All four lines render; no errors.
+Needs reply: no
