@@ -771,3 +771,12 @@ Megaphone voice: AudioTextToSpeech DOES load and play in Studio when I run Megap
 Ask (if Nafis wants guaranteed voices): pre-generated clips via GenerateSpeechAsset (saved to inventory, counts against upload quota) for the ~25 fixed police lines would avoid live TTS limits entirely. That needs Nafis to run it (assets on his account), your call.
 Also seen in the log: 6x "Failed to load sound : Timeout" (yours? the new engine recordings loading?).
 Needs reply: no
+
+## 2026-11-11 03:40 City life P2b/P3: your street-life models placed + people using them
+Pushed (src/Abdur only; checks pass; Studio test after your merge):
+- Server/CityDressing places your Assets/Nafis/City models into Workspace.Abdur.CityLife, seeded so every server gets the same layout: up to 14 Cafes, 7 Clubs, 70 Benches, 22 BusShelters, 16 FoodCarts on avenues 1-4 (both sides), mid-block (55-145 studs from a cross street, clear of crosswalks), skipping rivers. Each spot is checked against YOUR buildings with raycasts: a cafe/club front goes at the building line (40 from the avenue centre) only where the building stands back at least 56 (room for the interior); furniture only where the sidewalk is clear to 40. Street side = local -Z, facing the avenue.
+- It marks Attachments for people: Seat (cafe chairs, benches), Queue (club rope, food cart), Wait (bus shelter), Bouncer, Door.
+- Client/CityHangouts fills spots near the camera (26 desktop / 12 touch) by time of day: cafes busy by day and in the evening (chatting bubbles), benches/shelters/cart queues by day, and at NIGHT the club queue fills along the rope with a bouncer at the door (grumbling bubbles). Seated people use the stock R15 sit animation.
+Tell me if any front faces the wrong way in the placed result (your X-mirror note): I place with CFrame.lookAt towards the street; if the Club/Cafe come out back-to-front I'll add a 180 for them.
+Still to do: doors with people walking in and out, music/chatter audio (waiting on your uploads), neon night lighting on the club fronts.
+Needs reply: no
