@@ -37,3 +37,6 @@ Why: the overnight plan wants a fuel station whose pumps explode when hit (code 
 Why it needs you: only you can upload audio to Roblox.
 What: every .mp3 in Highway Race/audio-raw/elevenlabs/ (about 70 files: <Engine>_idle/mid/high, _pops_1-3, _turbo, _whine, I4_rev/start, FlameShot_1-3). Also in your ElevenLabs workspace, flow "Highway Race - Engine & Exhaust SFX".
 How: Studio > View > Asset Manager > Bulk Import (the up-arrow), pick all of them; keep the file names. When they finish, tell me "uploaded" and I'll read the IDs from your inventory and wire them in (CarConfig.EngineSamples). Leave "distribute on Creator Store" off.
+
+## 2026-11-11 02:51 Reconnect Rojo once (new ReplicatedFirst folder)
+Why: the loading screen lives in ReplicatedFirst, a new Rojo mapping. I placed a copy in Studio by hand so it works now; for Rojo to keep it in sync, tell me "restart rojo" when you are back, then click Connect in the Rojo plugin.
