@@ -287,6 +287,21 @@ function Hud.Start()
 	damageFill.Parent = damageBack
 	corner(damageFill, 3)
 
+	-- SLIPSTREAM tag, right of the speedometer, while Nafis's slingshot is charged (car
+	-- attribute "Slipstream", set locally by his car controller). Pulses while on.
+	local slipTag = label({
+		Name = "Slipstream",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(1, 8, 0.5, 0),
+		Size = UDim2.fromScale(0.75, 0.34),
+		Text = "SLIPSTREAM",
+		TextColor3 = NITRO_COLOR,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Visible = false,
+	})
+	slipTag.FontFace = UiKit.BoldFont
+	slipTag.Parent = speedPanel
+
 	-- Score + combo (top-centre)
 	local scorePanel = Instance.new("Frame")
 	scorePanel.Name = "Score"
@@ -734,6 +749,12 @@ function Hud.Start()
 			if typeof(nitro) == "number" then
 				nitroFill.Size = UDim2.fromScale(math.clamp(nitro, 0, 1), 1)
 				nitroFill.BackgroundColor3 = if nitro >= 0.999 then COLORS.Text else NITRO_COLOR
+			end
+
+			local slipping = car:GetAttribute("Slipstream") == true
+			slipTag.Visible = slipping
+			if slipping then
+				slipTag.TextTransparency = 0.15 + 0.25 * (0.5 + 0.5 * math.sin(now * 12))
 			end
 
 			local damage = tonumber(car:GetAttribute(Names.ReadAttributes.Damage)) or 0

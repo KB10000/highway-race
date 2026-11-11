@@ -158,6 +158,32 @@ local function classifyHit(hitPart: Instance): CrashKind
 	return "Other"
 end
 
+-- SLINGSHOT: when each player was last in another car's wake (Nafis's slipstream, same
+-- geometry as his CarController; his "Slipstream" attribute is client-set, so the server
+-- checks for itself). Sampled with the drifts.
+local lastWake: { [Player]: number } = {}
+local WAKE_TAGS = { Contract.Tags.TrafficCar, Names.Tags.PoliceCar }
+
+local function sampleWake(player: Player, body: BasePart, mph: number, now: number)
+	if mph <= ScoringConfig.SlipstreamMinMph then
+		return
+	end
+	local look = body.CFrame.LookVector
+	for _, tag in WAKE_TAGS do
+		for _, other in CollectionService:GetTagged(tag) do
+			local otherBody = other:IsA("Model") and other.PrimaryPart
+			if otherBody then
+				local offset = otherBody.Position - body.Position
+				local ahead = offset:Dot(look)
+				if ScoreMath.inWake(ScoringConfig, ahead, (offset - look * ahead).Magnitude, mph) then
+					lastWake[player] = now
+					return
+				end
+			end
+		end
+	end
+end
+
 local function onNearMiss(player: Player, trafficCar: Model, distance: number)
 	local playerCar = Contract.GetPlayerCar(player)
 	if not playerCar or not trafficCar.Parent then
@@ -182,6 +208,12 @@ local function onNearMiss(player: Player, trafficCar: Model, distance: number)
 	local points, labels = ScoreMath.nearMissPoints(ScoringConfig, mph, distance, flags)
 	if points <= 0 then
 		return
+	end
+	-- Slung out of a slipstream into this pass.
+	if ScoreMath.isSlingshot(ScoringConfig, lastWake[player], now) then
+		lastWake[player] = nil -- one SLINGSHOT per draft
+		points = math.floor(points * ScoringConfig.SlingshotMultiplier / 10 + 0.5) * 10
+		table.insert(labels, "SLINGSHOT")
 	end
 
 	local scored, shown = heated(player, points, labels)
@@ -217,6 +249,7 @@ local function sampleDrifts(now: number)
 			local mph = Units.StudsPerSecondToMph(Vector2.new(localVelocity.X, localVelocity.Z).Magnitude)
 			local slip = ScoreMath.slipAngle(localVelocity.X, -localVelocity.Z)
 			ended, points = ScoreMath.stepDrift(ScoringConfig, drift, DRIFT_STEP, now, mph, slip)
+			sampleWake(player, body, mph, now)
 		end
 		local run = getRun(player)
 		if ended and points > 0 then
@@ -403,6 +436,7 @@ function Scoring.Start()
 		runs[player] = nil
 		breakdowns[player] = nil
 		drifts[player] = nil
+		lastWake[player] = nil
 		driftShown[player] = nil
 	end)
 
