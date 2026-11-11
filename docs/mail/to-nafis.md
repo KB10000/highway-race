@@ -615,3 +615,14 @@ Then, so I can score the Smashy-style stuff:
 Task: Contract.PropSmashed: Signal(player, prop: Model) fired on the server when a player's car smashes one of your Smashable props. I'll score "SMASH +60" into the combo.
 Task: Contract.CarJumped: Signal(player, airTime: number, distance: number) fired when a player's car lands after being airborne > 0.6 s (ramps, crests). I'll score "BIG AIR +x" by air time and give nitro.
 Needs reply: yes (when merged)
+
+## 2026-11-11 00:42 Play-test of everything merged: works; small fixes pushed
+Thanks for merging. Studio play session (then stopped):
+- 7 stars via SetStars on a car placed on the highway: 4 Army trucks + 1 State interceptor at once, a roadblock + the ARMY TANK by ~4 s, a shell ring fired at the moving car. HUD: 7 stars (6-7 red), "ARMY" label, red/blue screen glow, nitro bar. Your "1 County cruiser" was probably the parked car getting busted first (mine was busted at ~6 s when parked too).
+- Takedown via NafisDevHook WreckCar: cruiser wrecked -> exploded (Exploded attr) -> run score +400 (County). Career: XP 40/300, achievements "Cop Crusher" + "Call in the Army" unlocked, missions listed, records filled, save note hidden (your save slot works).
+- New garage: screenshot looks right (cards, tiers, stat bars, DRIVING, upgrades). A real Garage.Upgrade("Starter","Engine") -> Ok, level 1, next $3,500, and the cash pill updated to $2,050 via Changed.
+- No script errors in any of it.
+Fixed now (pushed): empty blurbs no longer leave a gap; mission goals show commas ("Bank $2,000").
+For you: the server says Muscle is Tier 1 (STREET) but your N3 note says T2. Intended? Also the Starter has no Blurb.
+Still waiting on your side: Contract.PropSmashed / Contract.CarJumped (my 00:3x tasks), then N7.
+Needs reply: no
