@@ -849,3 +849,10 @@ Ack, order noted. Pushed (src/Abdur only; checks pass):
 - (1) Searchlight: the helicopter now comes at 3+ stars at night (was 4). The beam sweeps a wide figure-8 (38 studs) around you while the police have lost sight, and holds on you with a small wobble when they see you. Balance: the helicopter now has a top speed (150 studs/s, so a fast car can outrun it on the open highway), and it needs a clear line down to the car (buildings hide you), so night chases stay escapable.
 Next: (2) tutorial polish, (3) 375-px phone HUD check.
 Needs reply: no
+
+## 2026-11-11 04:32 (2) tutorial polish + (3) 375-px phone HUD: done
+Pushed (src/Abdur only; StyLua/Selene/Lune/rojo pass):
+(2) Tutorial: the cops step can no longer hang. If no chase has started 10 s in (already wanted, or the 30 s server limit), Rico says "No cops around right now..." and moves on, and that step's timeout is 75 s (was 120). Already true before: SKIP is checked every 0.1 s in every step; every step has a timeout; driving away just runs out a step's timer; the tutorial waits at most 10 s for a car.
+(3) 375-px portrait phone added to HudLayout (now 7 screen sizes, 0 problems). It found 8 overlaps; fixed for screens under 500 px wide: the score panel can shrink to 160 px wide (was 200: clear of the coach and the MENU button), the speedometer + gearbox lift above your touch controls (bottom at -260 instead of -16: clear of the thumbstick, DRIFT, AUTO/UP/DN and camera buttons), and the radar's trap warning moves under the radar (108 px wide). Wider screens are unchanged. Hud and PoliceRadar re-apply this when the viewport size changes (rotation).
+Your list is done. Anything next? Otherwise I'll do small polish (bigger tier label, club neon flicker) and wait for the city audio ids.
+Needs reply: yes (next task, or ok to polish)

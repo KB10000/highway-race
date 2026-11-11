@@ -11,6 +11,7 @@
 type Box = { name: string, x0: number, y0: number, x1: number, y1: number, touchOnly: boolean? }
 
 local SCREENS = {
+	{ name = "phone portrait 375", w = 375, h = 600, touch = true },
 	{ name = "iPhone SE (landscape)", w = 667, h = 339, touch = true },
 	{ name = "iPhone 14 (landscape)", w = 844, h = 354, touch = true },
 	{ name = "small Android", w = 640, h = 324, touch = true },
@@ -57,6 +58,7 @@ local function centred(name: string, cx: number, cy: number, size: number, touch
 end
 
 local function layout(w: number, h: number, compact: boolean): { Box }
+	local narrow = w < 500 -- Hud.applyWidth: portrait phones
 	local boxes: { Box } = {}
 	local function add(box: Box)
 		table.insert(boxes, box)
@@ -70,7 +72,7 @@ local function layout(w: number, h: number, compact: boolean): { Box }
 		{ 0.5, 0 },
 		{ 0.5, 0, 0, -50 }, -- Nafis 2026-11-10: up into the top-bar row
 		{ 0.3, 0, 0.2, 0 },
-		{ 200, 90 },
+		if narrow then { 160, 90 } else { 200, 90 },
 		{ 420, 190 }
 	)
 	add(score)
@@ -79,7 +81,7 @@ local function layout(w: number, h: number, compact: boolean): { Box }
 		w,
 		h,
 		{ 0.5, 1 },
-		{ 0.5, 0, 1, -16 },
+		{ 0.5, 0, 1, if narrow then -260 else -16 }, -- narrow: lifted above the touch controls
 		{ 0.18, 0, 0.12, 0 },
 		{ 130, 64 },
 		{ 260, 128 }
@@ -96,7 +98,11 @@ local function layout(w: number, h: number, compact: boolean): { Box }
 		add(place("radar", w, h, { 0, 0.5 }, { 0, 12, radarY, 0 }, { 0.05, 0, 0.3, 0 }, { 40, 120 }, { 64, 220 }))
 	end
 	if compact then
-		add(place("trap warning", w, h, { 0, 0.5 }, { 0, 84, radarY, 0 }, { 0, 130, 0, 34 }))
+		if narrow then
+			add(place("trap warning", w, h, { 0, 0 }, { 0, 12, radarY, 84 }, { 0, 108, 0, 34 }))
+		else
+			add(place("trap warning", w, h, { 0, 0.5 }, { 0, 84, radarY, 0 }, { 0, 130, 0, 34 }))
+		end
 	else
 		add(place("trap warning", w, h, { 0, 0.5 }, { 0, 84, radarY, 0 }, { 0, 170, 0, 40 }))
 	end

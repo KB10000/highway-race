@@ -135,7 +135,18 @@ function PoliceRadar.Start()
 	local warning = Instance.new("TextLabel")
 	warning.Name = "TrapWarning"
 	warning.AnchorPoint = Vector2.new(0, 0.5)
-	warning.Position = UDim2.new(0, 84, centreY, 0)
+	-- Portrait phones (under 500 px wide): under the radar, clear of the lifted speedometer.
+	local function placeWarning()
+		local camera = workspace.CurrentCamera
+		local narrow = camera ~= nil and camera.ViewportSize.X < 500
+		-- Narrow: under the radar instead of beside it (no room between radar and popups).
+		warning.AnchorPoint = if narrow then Vector2.new(0, 0) else Vector2.new(0, 0.5)
+		warning.Position = if narrow then UDim2.new(0, 12, centreY, 84) else UDim2.new(0, 84, centreY, 0)
+		warning.Size = if narrow
+			then UDim2.fromOffset(108, 34)
+			elseif compact then UDim2.fromOffset(130, 34)
+			else UDim2.fromOffset(170, 40)
+	end
 	-- Narrower on touch devices so it stays clear of the score panel on small phones.
 	warning.Size = if compact then UDim2.fromOffset(130, 34) else UDim2.fromOffset(170, 40)
 	warning.BackgroundColor3 = COLORS.Road
@@ -146,6 +157,10 @@ function PoliceRadar.Start()
 	warning.TextStrokeTransparency = 0.4
 	warning.Visible = false
 	warning.Parent = gui
+	placeWarning()
+	if workspace.CurrentCamera then
+		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(placeWarning)
+	end
 	local warningPadding = Instance.new("UIPadding")
 	warningPadding.PaddingLeft = UDim.new(0, 6)
 	warningPadding.PaddingRight = UDim.new(0, 6)
