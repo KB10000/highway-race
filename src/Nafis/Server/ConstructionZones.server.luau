@@ -59,6 +59,10 @@ local function blocked(along: number): boolean
 	if along > CityLayout.Start - 600 and along < CityLayout.End + 600 then
 		return true
 	end
+	-- The tunnel (Server/Tunnel, 15000-16200).
+	if along > 15000 - SIGN_LEAD - 400 and along < 16200 + 400 then
+		return true
+	end
 	-- Flat ground only (no viaduct climb/descent).
 	for _, a in { along - SIGN_LEAD - 50, along, along + ZONE_LENGTH + 50 } do
 		if Highway.GetElevation(a) ~= Highway.GetElevation(along) then

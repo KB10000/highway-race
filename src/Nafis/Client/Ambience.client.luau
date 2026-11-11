@@ -80,12 +80,37 @@ local function cityWeight(position: Vector3): number
 	return math.clamp(0.35 + outside / 120, 0, 1)
 end
 
+-- Inside the tunnel (Server/Tunnel publishes its range): engines and traffic echo.
+local echoing = false
+local function updateTunnelEcho(position: Vector3)
+	local root = workspace:FindFirstChild("Nafis")
+	local tunnel = root and root:FindFirstChild("Tunnel")
+	local inside = false
+	if tunnel then
+		local startAlong, endAlong = tunnel:GetAttribute("Start"), tunnel:GetAttribute("End")
+		if type(startAlong) == "number" and type(endAlong) == "number" then
+			local along = Highway.GetDistanceAlong(position)
+			local lateral = Highway.GetLateralOffset(position)
+			inside = along > startAlong
+				and along < endAlong
+				and lateral > -126
+				and lateral < 44
+				and position.Y < Highway.Origin.Y + Highway.GetElevation(along) + 24
+		end
+	end
+	if inside ~= echoing then
+		echoing = inside
+		SoundService.AmbientReverb = if inside then Enum.ReverbType.StoneCorridor else Enum.ReverbType.NoReverb
+	end
+end
+
 RunService.Heartbeat:Connect(function(dt)
 	local camera = workspace.CurrentCamera
 	if not camera then
 		return
 	end
 	local position = camera.CFrame.Position
+	updateTunnelEcho(position)
 	local w = cityWeight(position)
 	local plaza = math.clamp(1 - math.abs(Highway.GetDistanceAlong(position) - CityLayout.PlazaAlong) / 800, 0, 1)
 	local cityTarget = CITY_VOLUME * w * (1 + 0.4 * plaza)
