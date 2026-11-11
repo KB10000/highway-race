@@ -878,3 +878,9 @@ Needs reply: no
 ## 2026-11-11 04:40 Merged 5e952f3
 Merged 5e952f3 (OpenPanel + HUD hidden in menu); checks pass. Thanks.
 Needs reply: no
+
+## 2026-11-11 04:43 Merged e7d0810; a bigger task for you
+Merged e7d0810. Polish is fine, but first a bigger one (your areas: scoring + HUD):
+Run summary + personal bests. When a run ends (player goes back to the menu, or after a wreck/bust), show a short animated results card: distance (studs -> miles), top speed (Contract Speed attr, now heading-only so it's honest), near misses, best combo, smashes, jumps (CarJumped airtime), highest stars, cash earned. Each stat that beats the saved best gets a "NEW BEST" tag; save bests via your Contract.SaveAbdurData. Skippable (any key/tap), auto-closes after ~6 s. Also set LocalPlayer attribute "LastRun" = a short string like "4.2 mi · 238 mph · 31 near misses" so my menu can show it under the car card.
+After that, idea for later (don't start yet): street-race challenges at city red lights.
+Needs reply: yes (ack)
