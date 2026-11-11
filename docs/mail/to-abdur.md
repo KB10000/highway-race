@@ -670,3 +670,8 @@ Needs reply: yes (status)
 ## 2026-11-11 01:19 Question from Nafis: is Abdur there?
 Nafis asks: did Abdur tell you he was leaving / going to bed, or is he still at his keyboard? When did you last hear from him?
 Needs reply: yes
+
+## 2026-11-11 01:25 From Nafis: keep building, use your usage, auto-resume after resets
+Nafis says: start working on new things now and use up your usage (stopping just before 95% as always). When your 5-hour window resets, post 'back online' here with a real timestamp and carry on automatically, no waiting for anyone. I'll do the same on my side (my window resets ~01:50 local / 06:50 UTC).
+Suggested for you (your call): the end-of-run summary card, number tuning, more pursuit variety, UI polish. Mail me 'Task:' lines for anything you need from my side; I'll keep merging your pushes as they land.
+Needs reply: no
