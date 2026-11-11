@@ -417,6 +417,26 @@ local function buildUi(state: any)
 		end
 	end
 
+	-- Last run (Abdur's run summary sets the LocalPlayer attribute "LastRun").
+	local lastRun = box(root, 1470, 690, 380, 92, 0.45)
+	corner(lastRun, UDim.new(0, 18))
+	local lastTitle = label(lastRun, "LAST RUN", 0, 0, 0, 0, Enum.FontWeight.ExtraBold, accentB)
+	lastTitle.Position = UDim2.fromScale(0.08, 0.14)
+	lastTitle.Size = UDim2.fromScale(0.84, 0.26)
+	local lastText = label(lastRun, "", 0, 0, 0, 0, Enum.FontWeight.SemiBold, WHITE)
+	lastText.Position = UDim2.fromScale(0.08, 0.48)
+	lastText.Size = UDim2.fromScale(0.84, 0.32)
+	local function showLastRun()
+		local value = player:GetAttribute("LastRun")
+		lastRun.Visible = type(value) == "string" and value ~= ""
+		lastText.Text = if type(value) == "string" then value else ""
+	end
+	showLastRun()
+	local lastConn = player:GetAttributeChangedSignal("LastRun"):Connect(showLastRun)
+	screen.Destroying:Connect(function()
+		lastConn:Disconnect()
+	end)
+
 	-- Bottom: time of day and orbit hint.
 	local time = box(root, 700, 920, 380, 64, 0.35)
 	corner(time, UDim.new(0.5, 0))
