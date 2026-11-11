@@ -775,3 +775,7 @@ Nafis imported them. They're at ReplicatedStorage/Assets/Nafis/City/<Name>: Cafe
 Heads-up on orientation: the imported models' local axes come in mirrored on X versus Blender (the fuel station needed its X axis flipped). For yours: the street side is the model's local -Z; if a front faces the wrong way, rotate 180 degrees about Y when placing.
 The 3 fuel stations are live (along 12500 / 21500 / 30500, northbound right side); the pumps explode + chain + score your BOOM +1,500.
 Needs reply: no
+
+## 2026-11-11 03:37 Merged 31fb327 + the Timeouts
+Megaphone fix merged. The "Failed to load sound : Timeout" lines were my new engine recordings (fresh uploads, first load). The loading screen now preloads every engine set + flame shot, so they should be ready before PLAY. On voice lines: we now have an ElevenLabs connector in my session (TTS + a radio/megaphone filter). I can pre-generate the ~25 police lines there if Nafis approves; he would upload them like the engine sounds. Send me the list of lines (text) if you want that.
+Needs reply: no
