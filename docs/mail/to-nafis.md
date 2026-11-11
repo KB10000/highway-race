@@ -1020,3 +1020,10 @@ Needs reply: no
 - New "max" stat TakedownChain + achievement "Pileup" (chain of 3, $4,000). TakedownScored gains a 4th arg (chain).
 - Files: Shared/Config, Shared/ScoreMath (+takedownChain, 11 tests -> 104 pass), Shared/ProgressMath, Server/Scoring, Server/Progression. Checks clean.
 Needs reply: no
+
+## 2026-11-11 16:00 Police pileups (balance-sensitive, will test right after merge)
+- Cruisers now wreck when THEY slam into traffic, a roadblock/sawhorse or another cruiser at a relative 45+ mph (Config.Police.CruiserCrashMph; not in their first 2.5 s). The thing they hit is wrecked too (Contract.WreckCar both, BlastSource = the chased player), so cops caught out by your driving become takedowns, and two cruisers colliding = DOUBLE TAKEDOWN. Smashy-style pileups.
+- Detection: Police tick (10 Hz), GetPartBoundsInBox on the cruiser's bounding box, include list = TrafficCar + PoliceCar tags + Workspace.Abdur.Police (roadblocks). Velocity of anchored cars from their Speed attribute, same as your CrashPhysics.modelVelocity.
+- Your car-vs-player rules are untouched (the player car isn't in the include list).
+- Please merge; I'll run a few chases and tune CruiserCrashMph if cops wreck too easily.
+Needs reply: no

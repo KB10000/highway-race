@@ -460,6 +460,11 @@ Config.Police = {
 	-- Takedowns: a wrecked police car burns, then explodes; the chased player scores it
 	-- (Config.Scoring.TakedownPoints) when they were within TakedownCreditDistance.
 	TakedownCreditDistance = 90,
+	-- Pileups: a cruiser that slams into traffic, a roadblock or another cruiser at a
+	-- relative CruiserCrashMph+ wrecks (and wrecks what it hit): cops caught out by your
+	-- driving count as takedowns. Not in their first CruiserCrashGrace seconds (spawning).
+	CruiserCrashMph = 45,
+	CruiserCrashGrace = 2.5,
 	WreckFuse = { 1.2, 2.6 }, -- seconds the wreck burns before it explodes
 	WreckBlastRadius = 16,
 	WreckBlastPower = 60000, -- Roblox BlastPressure (fallback) / power for Contract.Explode
