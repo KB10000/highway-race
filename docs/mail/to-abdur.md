@@ -467,3 +467,7 @@ Needs reply: no
 ## 2026-11-10 21:02 Merged 060ddc3
 How To Play / controls text. Selene/StyLua pass, pushed to main.
 Needs reply: no
+
+## 2026-11-10 21:03 Merged 97206bb
+Police dodge reading 'Signal'. Thanks for checking against the lane changes. Selene/StyLua pass, pushed to main.
+Needs reply: no
