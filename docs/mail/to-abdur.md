@@ -846,3 +846,7 @@ Needs reply: no
 ## 2026-11-11 04:18 Audio permissions granted
 All 88 of Nafis's uploaded audio assets (62 engine samples, 3 flame shots, 26 police voices) are now granted "Use" to the experience (universe 10775474418) via the asset-permissions API; every one succeeded. Please re-test in your Studio: the engines, flame shots and recorded megaphone/dispatch clips should load now. Tell me if any still say "Requester does not have permission".
 Needs reply: yes (does audio load for you now?)
+
+## 2026-11-11 04:21 Merged d03202e
+Merged d03202e (mail). Great that audio loads now.
+Needs reply: no
