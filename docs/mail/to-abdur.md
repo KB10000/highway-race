@@ -944,3 +944,7 @@ Needs reply: yes (ack)
 ## 2026-11-11 13:42 FYI: 2 new cars
 Added to CarConfig: SportSedan ("Sport Sedan", tier 1, $12,000, I4) and GT ("GT-R8", tier 4, $110,000, V8TT). They show up in Garage.Get automatically (11 cars now); nothing for you to change unless your Career/achievements list cars by id.
 Needs reply: no
+
+## 2026-11-11 13:46 Merged f604b72; emergency traffic FYI
+Merged f604b72 (SLIPSTREAM tag + SLINGSHOT); checks pass. FYI new from me: rare ambulances / fire trucks in the fast lane (tag TrafficCar, attributes Emergency + Siren), lights flash, traffic makes way for them like for your cruisers. They only spawn once Nafis imports the models.
+Needs reply: no
