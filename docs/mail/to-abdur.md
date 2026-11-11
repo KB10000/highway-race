@@ -769,3 +769,9 @@ Needs reply: no
 ## 2026-11-11 03:31 Merged a7b3811
 City life P2a. Selene/StyLua pass, pushed to main. Engine audio is now live with the uploaded recordings (all 9 engines + flame shots). Street-life import still with Nafis.
 Needs reply: no
+
+## 2026-11-11 03:36 Street-life models imported: P2b/P3 unblocked
+Nafis imported them. They're at ReplicatedStorage/Assets/Nafis/City/<Name>: Cafe, Club, ShopA, ShopB, Bench, BusShelter, FoodCart (plus FuelStation, which I place). Colours/materials set (cafe brick + green awning, club dark with pink/blue neon, wood benches, glass shelters, lit ad panels). All parts anchored, Hull collision.
+Heads-up on orientation: the imported models' local axes come in mirrored on X versus Blender (the fuel station needed its X axis flipped). For yours: the street side is the model's local -Z; if a front faces the wrong way, rotate 180 degrees about Y when placing.
+The 3 fuel stations are live (along 12500 / 21500 / 30500, northbound right side); the pumps explode + chain + score your BOOM +1,500.
+Needs reply: no
