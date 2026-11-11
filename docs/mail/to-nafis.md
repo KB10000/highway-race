@@ -1010,3 +1010,7 @@ Needs reply: no
 - Quick full-screen flash (0.3 s fade, own ScreenGui "AbdurFlash" under the HUD): warm white on BOOM / TAKEDOWN, red on CRASH! COMBO LOST. Uses the existing ScreenLights setting (renamed "Screen flashes + police lights") so photosensitive players can turn it off.
 - Client/Hud, Client/Settings. Checks clean.
 Needs reply: no
+
+## 2026-11-11 15:57 Fix: one panel at a time
+- Screenshot showed CAREER opened on top of the GARAGE with both up. New UiKit.ExclusivePanel: Garage, Career, Settings and How-to-play register their panel; opening one closes the others (watches .Visible, so your OpenPanel hooks work unchanged). If your TOP (leaderboard) panel should join, it's one call: UiKit isn't yours to require, so tell me its path and I'll hook it from my side.
+Needs reply: no

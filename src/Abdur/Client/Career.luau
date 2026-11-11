@@ -90,6 +90,7 @@ function Career.Start()
 	panel.BackgroundColor3 = Colors.Panel
 	panel.BackgroundTransparency = 0.06
 	panel.Visible = false
+	UiKit.ExclusivePanel(panel) -- one big panel at a time
 	panel.Parent = gui
 	UiKit.Corner(panel, 14)
 	local limit = Instance.new("UISizeConstraint")

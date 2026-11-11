@@ -145,6 +145,7 @@ function Settings.Start()
 	panel.BackgroundColor3 = Colors.Panel
 	panel.BackgroundTransparency = 0.08
 	panel.Visible = false
+	UiKit.ExclusivePanel(panel) -- one big panel at a time
 	panel.Parent = gui
 	UiKit.Corner(panel, 14)
 	local limit = Instance.new("UISizeConstraint")

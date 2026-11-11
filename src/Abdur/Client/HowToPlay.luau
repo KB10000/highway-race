@@ -70,6 +70,7 @@ function HowToPlay.Start()
 	panel.BackgroundColor3 = Colors.Panel
 	panel.BackgroundTransparency = 0.05
 	panel.Visible = false
+	UiKit.ExclusivePanel(panel) -- one big panel at a time
 	panel.Parent = gui
 	UiKit.Corner(panel, 16)
 	local limit = Instance.new("UISizeConstraint")

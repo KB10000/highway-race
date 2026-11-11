@@ -146,6 +146,7 @@ function GarageShop.Start()
 		Parent = gui,
 	})
 	UiKit.Corner(panel, 16)
+	UiKit.ExclusivePanel(panel) -- one big panel at a time
 	local limit = Instance.new("UISizeConstraint")
 	limit.MinSize = Vector2.new(560, 300)
 	limit.MaxSize = Vector2.new(980, 660)
