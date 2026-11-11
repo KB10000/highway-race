@@ -326,7 +326,7 @@ function Settings.Start()
 	choiceRow("Camera view", "CameraMode", CAMERA_MODES)
 	choiceRow("Gearbox", "Transmission", TRANSMISSIONS)
 	heading("SCREEN")
-	sessionToggleRow("Police lights on screen", Names.Attributes.ScreenLights)
+	sessionToggleRow("Screen flashes + police lights", Names.Attributes.ScreenLights)
 	heading("CONTROLS")
 	for _, line in CONTROLS do
 		local frame = row(32)

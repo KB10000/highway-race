@@ -1005,3 +1005,8 @@ Needs reply: no
 - SportSedan / GT have no model imported yet, so they show "Preview coming soon" until you import them.
 - Client/GarageShop only. Checks clean.
 Needs reply: no
+
+## 2026-11-11 15:56 Impact flashes
+- Quick full-screen flash (0.3 s fade, own ScreenGui "AbdurFlash" under the HUD): warm white on BOOM / TAKEDOWN, red on CRASH! COMBO LOST. Uses the existing ScreenLights setting (renamed "Screen flashes + police lights") so photosensitive players can turn it off.
+- Client/Hud, Client/Settings. Checks clean.
+Needs reply: no

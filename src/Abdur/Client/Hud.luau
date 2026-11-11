@@ -583,7 +583,40 @@ function Hud.Start()
 		end
 	end)
 
+	-- Impact flash: a quick full-screen flash on the big moments (warm white for BOOM /
+	-- TAKEDOWN, red when a combo is lost to a crash). Off with the "Police lights on
+	-- screen" setting (photosensitivity).
+	local flashGui = Instance.new("ScreenGui")
+	flashGui.Name = "AbdurFlash"
+	flashGui.IgnoreGuiInset = true
+	flashGui.ResetOnSpawn = false
+	flashGui.DisplayOrder = 1 -- under the HUD
+	flashGui:SetAttribute("Owner", Names.Owner)
+	flashGui.Parent = player:WaitForChild("PlayerGui")
+	local flash = Instance.new("Frame")
+	flash.Size = UDim2.fromScale(1, 1)
+	flash.BorderSizePixel = 0
+	flash.BackgroundTransparency = 1
+	flash.Parent = flashGui
+	local FLASHES: { [string]: { color: Color3, strength: number } } = {
+		Boom = { color = Color3.fromRGB(255, 236, 200), strength = 0.55 },
+		Takedown = { color = Color3.fromRGB(255, 236, 200), strength = 0.6 },
+		ComboLost = { color = Color3.fromRGB(255, 40, 40), strength = 0.7 },
+	}
+	local function impactFlash(kind: string)
+		local spec = FLASHES[kind]
+		if not spec or player:GetAttribute(Names.Attributes.ScreenLights) == false then
+			return
+		end
+		flash.BackgroundColor3 = spec.color
+		flash.BackgroundTransparency = spec.strength
+		TweenService:Create(flash, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			BackgroundTransparency = 1,
+		}):Play()
+	end
+
 	scorePopupRemote.OnClientEvent:Connect(function(popup: Names.ScorePopup)
+		impactFlash(popup.kind)
 		popupOrder += 1
 		local color = POPUP_COLORS[popup.kind] or COLORS.Text
 
