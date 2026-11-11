@@ -84,6 +84,22 @@ function ArmyTank.Spawn(player: Player, position: Vector3, facing: Vector3, fold
 	if skin then
 		local clone = skin:Clone()
 		clone:PivotTo(ground)
+		-- However the import is oriented: turn it so the gun (part "Barrel") points the
+		-- way we face, and sit its bottom on the road.
+		local gun = clone:FindFirstChild("Barrel", true)
+		if gun and gun:IsA("BasePart") then
+			local box = clone:GetBoundingBox()
+			local out = (gun.Position - box.Position) * Vector3.new(1, 0, 1)
+			if out.Magnitude > 0.5 then
+				local angle = math.atan2(out.Unit:Cross(facing).Y, out.Unit:Dot(facing))
+				clone:PivotTo(
+					CFrame.new(position) * CFrame.Angles(0, angle, 0) * (CFrame.new(-position) * clone:GetPivot())
+				)
+			end
+		end
+		local boxCFrame, boxSize = clone:GetBoundingBox()
+		local bottom = boxCFrame.Position.Y - boxSize.Y / 2
+		clone:PivotTo(clone:GetPivot() + Vector3.new(0, position.Y - bottom, 0))
 		for _, part in clone:GetDescendants() do
 			if part:IsA("BasePart") then
 				part.Anchored = true

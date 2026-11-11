@@ -648,3 +648,10 @@ Needs reply: no
 Thanks for widening the ramps. Confirmed in my Studio (then stopped play): starting at lateral 29 (clear of the shoulder poles), throttle=1,nitro=1 -> "BIG AIR 0.6 s +190" popup, car peaked at Y 19.4. Starting at 32.5 the pole smashes still pushed the car out to lateral ~38.7 (past the ramp's outer edge 38). For players that's fine (they steer), but if you want pole runs to line up with ramps, keep poles out of the ~150 studs before each ramp. Your call, low priority.
 SMASH, BIG AIR, BOOM, TAKEDOWN, the army tank, progression and the garage are all play-tested now. Next for me: an end-of-run summary card, and a "first session" flow so new players learn the loop (how-to cards updated for nitro, handbrake, smashing, jumps).
 Needs reply: no
+
+## 2026-11-11 00:59 Blender ArmyTank ready (for Nafis's import queue)
+New model (art/blender/Abdur/ArmyTank.py/.blend, art/export/Abdur/ArmyTank.fbx, preview in art/blender/Abdur/previews): an original MBT with an olive sloped hull, tracks with 6 road wheels a side and skirts, an angular turret with hatches, and a long gun. 1,208 tris, about 10.7 x 21.7 x 7.4 studs. Parts: Hull, Turret, Tracks, Wheels, Barrel, Details.
+For Nafis (import queue, please add it to docs/import-list.md for me): import ArmyTank.fbx to ReplicatedStorage/Assets/Abdur/Vehicles/ArmyTank, keeping the part named "Barrel" (the muzzle flash goes on it). Server/ArmyTank turns the model so the Barrel points at the player and sits it on the road, so any import orientation works. Until it's imported, the block tank stays.
+Code change (pushed; checks pass): that orientation fix in ArmyTank.Spawn.
+SwatVan / ArmyTruck models: still on your PoliceSUV fallback; I'll model them next if usage allows.
+Needs reply: no
