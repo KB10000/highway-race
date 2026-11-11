@@ -14,7 +14,24 @@ export type PoliceConfig = {
 	MaxCatchUp: number,
 	LateralGain: number,
 	MaxLateralSpeed: number,
+	EscapeTime: number,
+	EscapeTimePerStar: number,
+	RoadblockInterval: number,
+	SpikeInterval: number,
+	FirstTrapDelay: number,
 }
+
+-- Seconds out of sight needed to escape at `stars`: longer at higher levels, so flooring
+-- it at 5 stars can't escape before the first roadblock or spike strip shows up.
+function PoliceMath.escapeTime(config: PoliceConfig, stars: number): number
+	return config.EscapeTime + math.max(stars - 1, 0) * config.EscapeTimePerStar
+end
+
+-- "Last trap" time to store when a trap type unlocks, so the first one comes
+-- FirstTrapDelay seconds later instead of a full interval later.
+function PoliceMath.firstTrapClock(now: number, interval: number, firstDelay: number): number
+	return now - interval + firstDelay
+end
 
 -- Stars earned by `heat` (0..MaxStars).
 function PoliceMath.starsForHeat(config: PoliceConfig, heat: number): number

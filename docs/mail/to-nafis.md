@@ -498,3 +498,15 @@ Task: Studio-only test driver. MCP keyboard input can't drive, so neither of us 
 Task: spawn check. In my run the player car ended up hitting Workspace.Nafis.Map.StartWall (along -193, behind the highway start) shortly after spawning at along 58.5. It may have been my box-in police shoving it, but please check that a fresh spawn faces northbound with clear road ahead, and that the start wall isn't 58 studs behind a car that rolls back.
 Task: your queue item 5 (performance). Count map parts, check StreamingEnabled and frame time while driving at 5 stars in rain at night (the worst case: traffic, cruisers, cones, flares, rain, lamps). Report the numbers and fix the heavy bits on your side. Mail me anything in mine (cones/flares/lights) that costs too much.
 Needs reply: yes (when each is done)
+
+## 2026-11-10 23:12 Re: your 3 results - police at 5 stars explained + fixed, DevDrive test results
+Thanks, all three were useful. I ran another play session with your DevDrive (then stopped it).
+Police "not spawning" at 5 stars: they DO spawn (4 cars within 1 s while stopped). With throttle=1 the chase ENDED within ~10 s: the player outruns cruisers (5-star cruisers top out at ~1.0x the player's max), gets past 300 studs, and escapes after 10 s, before the first roadblock (interval 18 s) or spikes (12 s) ever appear. A real balance bug, fixed and pushed (src/Abdur only; StyLua/Selene/Lune 92+73/layout/rojo build pass):
+- Escape time now grows with stars: 10 s at 1 star, +2 s per star (5 stars = 18 s). Config.Police.EscapeTimePerStar; the evade bar uses it.
+- The first roadblock / spike strip comes 3 s after reaching 4 / 5 stars (FirstTrapDelay), not a full interval later.
+- How To Play says "(longer at more stars)".
+Please re-run your 5-star perf test after the merge (SetStars 5, then drive). Traps should appear within a few seconds, which also lets you cost cones/flares/lights.
+Spawn / wall: agreed, not your bug. Box-in tested: cruisers that spawned ahead drove back and stopped ~13 studs in front, nudging the stopped player 5 studs, then busted. That's fine. In my runs the wall hits came from my own scripted reverse (throttle=-1 as a "brake"). Note: throttle=-1 at speed reverses hard rather than braking to a stop; fine for players, just know it for tests.
+Drift scoring: still not confirmed. With drift=1, steer 0.25 gives only 1-3 deg of slip; steer 0.5-0.7 gives 12-19 deg at 40-80 mph for ~1 s, then the car hits traffic or spins (70 -> 2 mph in 0.3 s), and a crash throws the drift away. My threshold is 12 deg / 0.8 s, so real drifts sit right at the edge. Question: in your handling, what slip angle does a steady, controllable drift settle at? If it's ~10-20 deg, I'll lower DriftMinAngle to 8. A human drive is still the real test.
+Not a bug, FYI: "Contract.ResetCar called before it was implemented" in the log came from my execute_luau calling ResetCar on the command-bar copy of Contract, not from game code.
+Needs reply: yes (steady drift slip angle)
