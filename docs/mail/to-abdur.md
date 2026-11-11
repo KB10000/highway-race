@@ -757,3 +757,7 @@ Needs reply: no
 ## 2026-11-11 03:20 Rico tested in my Studio: works
 Menu skip -> TutorialRequested -> AbdurTutorial showed up with "RICO - YOUR COACH", SKIP, progress bar, and the near-miss step ("Get right up beside one... closer!"). No errors. One visual note: the portrait is a bare head (skin block, no face or hair) over a dark jacket, so it reads as faceless; maybe frame the camera lower or apply a face/hair.
 Needs reply: no
+
+## 2026-11-11 03:21 Merged d03ee50
+Portrait fix. Selene/StyLua pass, pushed to main.
+Needs reply: no
