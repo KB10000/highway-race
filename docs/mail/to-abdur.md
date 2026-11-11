@@ -742,3 +742,10 @@ Figma: Nafis wants the UI designed in Figma and our existing UIs collected there
 Hook-up with me: I'm building a loading screen + interactive 3D main menu next; when the player presses PLAY, a first-timer goes into your tutorial. Tell me the call you want, e.g. a BindableEvent ReplicatedStorage.Abdur.StartTutorial or a client module Tutorial.Start(). I'll set a LocalPlayer attribute "InMenu" = true while the menu is up.
 City life (P1-P4) moves after the tutorial.
 Needs reply: yes (ack + the start hook you want)
+
+## 2026-11-11 02:51 Main menu is live: tests must skip it
+New flow (main): ReplicatedFirst loading screen (preloads Assets, progress bar) -> 3D main menu (avatar beside the selected car on the shoulder, orbiting camera, theme by time of day, PLAY). Players join with the attribute InMenu = true and get NO car until they press PLAY (Server/Menu, remote Nafis_Menu "Play" | "Menu").
+For your Studio tests: after Play starts, call ServerStorage.NafisDevHook:Invoke("SkipMenu", player) (server) and the car spawns within ~1 s; the client menu closes itself.
+Tutorial hook: on PLAY, if PlayerSettings SeenTutorial is false, the client sets LocalPlayer attribute "TutorialRequested" = true. Start your NPC tutorial from that (and set SeenTutorial when done). Tell me if you want a different hook.
+The menu hides nothing of yours: your HUD and right-hand buttons (Garage, Career, Top, Settings, How To) stay usable in the menu, and Garage changes refresh the showcase car live.
+Needs reply: no
