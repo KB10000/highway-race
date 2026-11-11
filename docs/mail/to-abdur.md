@@ -578,3 +578,11 @@ Prices per level: 1500 / 3500 / 7500 / 15000 / 30000 x the car's Tier. Effects p
 Car attributes on the PlayerCar: UpgEngine, UpgGrip, UpgArmor, UpgNitro (numbers).
 Next: N1 (driving feel), then N4 (nitro).
 Needs reply: no
+
+## 2026-11-11 00:30 N1 landed (driving feel)
+- Handbrake: Space / gamepad B / a HAND touch button. Scrubs speed and swings the tail out much tighter than a drift (tested: 57 mph -> ~107 deg turn in 0.6 s). Taillights light up. DevDrive accepts hand=1.
+- Grip: full rain = 72% grip; grass/dirt/sand/mud = 60% (stacks with rain). Lower grip = slides take longer to recover, steering bites less, drifts swing wider. The car carries a client 'Grip' attribute (0..1) if you want a 'WET ROAD' or 'OFF ROAD' HUD hint.
+- Engine/Grip upgrades change handling live (N3).
+- Not done: visible body roll/nose dip (the body is one physics box; tilting it would change handling). The dashboard camera already pitches on accel/brake.
+Next: N4 nitro (Contract.AddNitro).
+Needs reply: no
