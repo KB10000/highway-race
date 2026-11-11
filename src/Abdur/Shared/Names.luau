@@ -23,6 +23,7 @@ Names.Remotes = {
 	WantedState = "Abdur_WantedState", -- (state: WantedState) stars, escape and bust progress
 	ChaseResult = "Abdur_ChaseResult", -- (result: ChaseResult) end of a chase
 	Megaphone = "Abdur_Megaphone", -- (speaker: Model, line: string, kind: string) police PA line
+	Progress = "Abdur_Progress", -- (state: ProgressState) level, XP, daily missions, records
 }
 
 -- Attributes Abdur's code sets on police models.
@@ -79,13 +80,46 @@ export type ScoreState = {
 	driftPoints: number, -- points of the drift in progress (0 = not drifting), live
 }
 
-export type PopupKind = "NearMiss" | "Combo" | "ComboLost" | "Banked" | "RunLost" | "Spiked" | "Drift" | "Takedown"
+export type PopupKind =
+	"NearMiss"
+	| "Combo"
+	| "ComboLost"
+	| "Banked"
+	| "RunLost"
+	| "Spiked"
+	| "Drift"
+	| "Takedown"
+	| "LevelUp"
+	| "Mission"
+	| "Achievement"
 
 -- Payload of Abdur_ScorePopup.
 export type ScorePopup = {
 	kind: PopupKind,
 	points: number,
 	labels: { string }, -- e.g. { "CLOSE CALL", "LANE SPLIT" }
+}
+
+-- Payload of Abdur_Progress (sent on join and whenever progress changes).
+export type ProgressMission = {
+	Text: string,
+	Progress: number,
+	Goal: number,
+	Done: boolean,
+	Cash: number,
+	Xp: number,
+}
+
+export type ProgressState = {
+	level: number,
+	xp: number, -- total
+	levelXp: number, -- XP into the current level
+	levelNeed: number, -- XP the current level needs (0 at max level)
+	missions: { ProgressMission },
+	missionsResetIn: number, -- seconds until tomorrow's missions
+	achievements: { { name: string, unlocked: boolean, cash: number } },
+	records: { [string]: number }, -- lifetime stats (Escapes, Takedowns, TopSpeed, ...)
+	saved: boolean, -- false while the save slot isn't available (progress lasts this session only)
 }
 
 return Names

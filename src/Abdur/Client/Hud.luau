@@ -37,6 +37,9 @@ local POPUP_COLORS: { [Names.PopupKind]: Color3 } = {
 	Spiked = COLORS.Bad,
 	Drift = COLORS.Combo,
 	Takedown = COLORS.Bad,
+	LevelUp = COLORS.Accent,
+	Mission = COLORS.Good,
+	Achievement = COLORS.Accent,
 }
 
 local MAX_POPUPS = 3
@@ -109,6 +112,12 @@ local function popupText(popup: Names.ScorePopup): string
 		return `BANKED +${formatNumber(popup.points)}`
 	elseif popup.kind == "Spiked" then
 		return "SPIKED!"
+	elseif popup.kind == "LevelUp" then
+		return `{popup.labels[1] or "LEVEL UP"}!  +${formatNumber(popup.points)}`
+	elseif popup.kind == "Mission" then
+		return `MISSION DONE  +${formatNumber(popup.points)}`
+	elseif popup.kind == "Achievement" then
+		return `ACHIEVEMENT  +${formatNumber(popup.points)}`
 	elseif popup.kind == "Takedown" then
 		return `TAKEDOWN +{formatNumber(popup.points)}`
 	elseif popup.kind == "Drift" then
@@ -464,7 +473,14 @@ function Hud.Start()
 		local main = label({ Size = UDim2.fromScale(1, 0.62), Text = popupText(popup), TextColor3 = color })
 		main.Parent = item
 
-		local extras = if popup.kind == "NearMiss" then table.concat(popup.labels, "  ·  ") else ""
+		local extras = if popup.kind == "NearMiss"
+			then table.concat(popup.labels, "  ·  ")
+			elseif
+				popup.kind == "Mission"
+				or popup.kind == "Achievement"
+				or popup.kind == "Takedown"
+			then popup.labels[1] or ""
+			else ""
 		local sub = label({ Position = UDim2.fromScale(0, 0.62), Size = UDim2.fromScale(1, 0.38), Text = extras })
 		sub.Parent = item
 

@@ -314,6 +314,11 @@ end
 
 local Police = {}
 
+-- Server-side signals for progression (Server/Progression).
+local Signal = require(ReplicatedStorage.Shared.Signal)
+Police.ChaseEnded = Signal.new() :: Signal.Signal<Player, string, number> -- (player, "Escaped" | "Busted", stars)
+Police.StarsChanged = Signal.new() :: Signal.Signal<Player, number> -- (player, stars), when stars go up
+
 local chases: { [Player]: Chase } = {}
 local started = false
 
@@ -1022,6 +1027,7 @@ local function busted(player: Player, chase: Chase)
 		stats = chase.stats,
 	}
 	resultRemote:FireClient(player, payload)
+	Police.ChaseEnded:Fire(player, payload.result, stars)
 	Contract.ResetCar(player)
 end
 
@@ -1038,6 +1044,7 @@ local function escaped(player: Player, chase: Chase)
 		stats = chase.stats,
 	}
 	resultRemote:FireClient(player, payload)
+	Police.ChaseEnded:Fire(player, payload.result, stars)
 end
 
 -- Spawns any cruisers the current star level wants that are missing.
@@ -1514,6 +1521,7 @@ function Police.AddHeat(player: Player, amount: number)
 		end
 		local previous = chase.stars
 		chase.stars = stars
+		Police.StarsChanged:Fire(player, stars)
 		chase.respawnAt = now
 		-- A trap type that just unlocked comes soon, not a full interval later (play-test
 		-- 2026-11-10: at 5 stars, flooring it escaped in 10 s before any trap appeared).

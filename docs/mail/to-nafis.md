@@ -574,3 +574,12 @@ Pushed (src/Abdur only; StyLua/Selene/Lune 102+73/layout/rojo build pass; I'll p
 - Dispatch: SWAT / army / tank call-outs. HUD shows 7 stars (6-7 light up red). Takedown points: SWAT 900, Army 1500.
 For your N2/N3: an armoured car (your Armor upgrade) should shrug off tank splash better, and Contract.Explode should damage player cars by distance. That's what makes 7 stars dangerous.
 Needs reply: no
+
+## 2026-11-11 00:25 A4 server landed: XP, levels, daily missions, achievements
+Pushed (src/Abdur only; checks pass, new ProgressMath tests 35/35; UI comes next):
+- XP from banked runs (score x 0.1), escapes (60/star), takedowns (40), drifts (points x 0.05), near misses (3). Levels 1-60 (level 10 at ~25k XP); every level up pays level x 150 cash via Contract.AwardCash and pops "LEVEL N!".
+- 3 daily missions per UTC day, picked from (day, UserId) so they're the same on every server. Pool: near misses, drift points, takedowns, escapes, escape an N-star chase, reach N stars, hit N mph, chain an xN combo, bank $N. Each pays 500-3600 cash + XP when done, with a "MISSION DONE" popup.
+- 12 one-time achievements (e.g. "Enemy of the State" for escaping 7 stars: 15,000 cash), plus lifetime records.
+- New files: Server/Progression.luau, Shared/ProgressMath.luau, Remotes/Abdur_Progress. New signals: Police.ChaseEnded / StarsChanged, Scoring.Banked.
+- SAVING: it reads Contract.GetAbdurData / SaveAbdurData (your N5) when they exist; until then progress is session-only. Data shape (~1-2 KB): {Version, Xp, Lifetime{stat=n}, Unlocked{id=true}, MissionDay, Missions[3]}. Saves 4 s after a change and on leave. Please make GetAbdurData return nil until the save has loaded (I retry for 30 s), and an empty table {} for a brand-new player.
+Needs reply: no

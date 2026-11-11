@@ -46,6 +46,113 @@ Config.Scoring = {
 	TakedownPoints = { County = 400, Sheriff = 500, State = 650, Interceptor = 1000, Swat = 900, Army = 1500 },
 }
 
+-- Progression (Server/Progression, maths in ProgressMath): XP and levels, 3 daily
+-- missions, one-time achievements. Saved in Nafis's Abdur save slot (contract v5).
+Config.Progress = {
+	-- XP from play
+	XpPerBankedScore = 0.1, -- banked run score x this
+	XpPerEscapeStar = 60, -- escaping at N stars = N x this
+	XpPerTakedown = 40,
+	XpPerDriftPoint = 0.05,
+	XpPerNearMiss = 3,
+	-- Levels: level n -> n+1 needs LevelBaseXp * n^LevelGrowth XP.
+	LevelBaseXp = 300, -- level 10 at ~25k XP (~10-15 good runs)
+	LevelGrowth = 1.35,
+	MaxLevel = 60,
+	LevelUpCashPerLevel = 150, -- cash on reaching level n = n x this
+	-- Daily missions (new set every UTC day; picked from day + player id)
+	MissionsPerDay = 3,
+	Missions = {
+		{
+			Id = "NearMiss",
+			Stat = "NearMiss",
+			Goals = { 25, 40, 60 },
+			Text = "Near-miss {goal} cars",
+			Cash = 600,
+			Xp = 150,
+		},
+		{
+			Id = "Drift",
+			Stat = "DriftPoints",
+			Goals = { 1500, 3000, 5000 },
+			Text = "Score {goal} drift points",
+			Cash = 700,
+			Xp = 180,
+		},
+		{
+			Id = "Takedowns",
+			Stat = "Takedowns",
+			Goals = { 2, 4, 6 },
+			Text = "Take down {goal} police cars",
+			Cash = 900,
+			Xp = 220,
+		},
+		{
+			Id = "Escape",
+			Stat = "Escapes",
+			Goals = { 1, 2, 3 },
+			Text = "Escape the police {goal} times",
+			Cash = 800,
+			Xp = 200,
+		},
+		{
+			Id = "EscapeStars",
+			Stat = "EscapeStars",
+			Goals = { 3, 4, 5 },
+			Text = "Escape a {goal}-star chase",
+			Cash = 1200,
+			Xp = 300,
+		},
+		{
+			Id = "ReachStars",
+			Stat = "ReachStars",
+			Goals = { 4, 5, 6 },
+			Text = "Reach {goal} wanted stars",
+			Cash = 700,
+			Xp = 160,
+		},
+		{
+			Id = "TopSpeed",
+			Stat = "TopSpeed",
+			Goals = { 120, 150, 180 },
+			Text = "Hit {goal} mph",
+			Cash = 500,
+			Xp = 120,
+		},
+		{
+			Id = "Combo",
+			Stat = "ComboSize",
+			Goals = { 5, 8, 12 },
+			Text = "Chain a x{goal} near-miss combo",
+			Cash = 800,
+			Xp = 200,
+		},
+		{
+			Id = "Bank",
+			Stat = "CashBanked",
+			Goals = { 2000, 5000, 10000 },
+			Text = "Bank ${goal} from runs",
+			Cash = 700,
+			Xp = 180,
+		},
+	},
+	-- One-time achievements (cash on unlock)
+	Achievements = {
+		{ Id = "FirstEscape", Stat = "Escapes", Goal = 1, Name = "Clean Getaway", Cash = 500 },
+		{ Id = "Escape25", Stat = "Escapes", Goal = 25, Name = "Ghost Rider", Cash = 5000 },
+		{ Id = "FiveStar", Stat = "EscapeStars", Goal = 5, Name = "Most Wanted", Cash = 4000 },
+		{ Id = "SwatEscape", Stat = "EscapeStars", Goal = 6, Name = "Tactical Retreat", Cash = 8000 },
+		{ Id = "ArmyEscape", Stat = "EscapeStars", Goal = 7, Name = "Enemy of the State", Cash = 15000 },
+		{ Id = "Army", Stat = "ReachStars", Goal = 7, Name = "Call in the Army", Cash = 3000 },
+		{ Id = "Takedown1", Stat = "Takedowns", Goal = 1, Name = "Cop Crusher", Cash = 300 },
+		{ Id = "Takedown50", Stat = "Takedowns", Goal = 50, Name = "Demolition Derby", Cash = 6000 },
+		{ Id = "NearMiss500", Stat = "NearMiss", Goal = 500, Name = "Threading the Needle", Cash = 3000 },
+		{ Id = "Speed200", Stat = "TopSpeed", Goal = 200, Name = "Two Hundred Club", Cash = 2500 },
+		{ Id = "Combo20", Stat = "ComboSize", Goal = 20, Name = "Combo King", Cash = 4000 },
+		{ Id = "Drift20k", Stat = "DriftPoints", Goal = 20000, Name = "Sideways Specialist", Cash = 3000 },
+	},
+}
+
 Config.Audio = {
 	-- Looping siren on chasing police cars (client). Empty string = no siren.
 	-- 4832498807 "Wail Police Siren": a public upload (no licensed siren loop exists),

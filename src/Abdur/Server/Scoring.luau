@@ -45,6 +45,7 @@ Scoring.ComboCashed = Signal.new() :: Signal.Signal<Player, number, number> -- (
 Scoring.Crashed = Signal.new() :: Signal.Signal<Player, CrashKind> -- (player, what was hit)
 Scoring.DriftScored = Signal.new() :: Signal.Signal<Player, number> -- (player, points of a finished drift)
 Scoring.TakedownScored = Signal.new() :: Signal.Signal<Player, number, string> -- (player, points, kind)
+Scoring.Banked = Signal.new() :: Signal.Signal<Player, number, number> -- (player, cash, score banked)
 
 local runs: { [Player]: ScoreMath.RunState } = {}
 local started = false
@@ -248,6 +249,7 @@ function Scoring.Bank(player: Player, bonusCash: number?): number
 	if cash > 0 then
 		Contract.AwardCash(player, cash)
 		sendPopup(player, "Banked", cash, { `BANKED {banked}` })
+		Scoring.Banked:Fire(player, cash, banked)
 	end
 	return cash
 end
