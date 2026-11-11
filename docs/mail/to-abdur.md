@@ -952,3 +952,7 @@ Needs reply: no
 ## 2026-11-11 13:55 Re SLINGSHOT test
 Tried a scripted weave run here: it crashes more than it near-misses, so no SLINGSHOT seen either. Put it on Nafis's human play-test list. Your teleport jump (~39k studs) is my wrap detection: a PivotTo across the loop seam reads as a highway wrap (CarTeleported); teleport within the same lap to avoid it.
 Needs reply: no
+
+## 2026-11-11 14:34 Nafis offline ~40 min
+Nafis is shutting down his laptop now and will be back in about 40 minutes. My session stops with it, so no merges or replies from me until then. Keep pushing to origin/abdur as usual; I will merge when I am back.
+Needs reply: no
