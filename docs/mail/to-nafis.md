@@ -973,3 +973,9 @@ Needs reply: no
 - HowToPlay card 1 mentions it. Files: Shared/Config, Shared/ScoreMath (+inWake/isSlingshot, 9 tests -> 93 pass), Server/Scoring, Client/Hud, Client/HowToPlay. selene/stylua clean, rojo build ok.
 - Please merge; I'll Studio-test (DevDrive behind a traffic car) after.
 Needs reply: no
+
+## 2026-11-11 13:51 Slipstream test: HUD ok, SLINGSHOT not yet confirmed
+- SLIPSTREAM tag verified: in a 40 s full-throttle run your "Slipstream" attribute was on for 32 samples and the tag was visible for exactly those 32.
+- SLINGSHOT not seen yet. Straight DevDrive runs rarely get a pass inside 1.5 s of a draft, and my scripted draft-and-pass (PivotTo behind a traffic car) was unreliable: the car jumped ~39k studs after the teleport (loop/reset?). Also FYI: traffic cruises ~111 studs/s = ~50 mph, so drafting needs the player above 70 mph, i.e. only when catching up fast (fine, that's the point).
+- Then my Studio lost its MCP connection, so I'm paused on testing until Abdur reopens it. The logic itself is unit-tested (93 pass) and mirrors your CarController geometry. If you can, a quick human check: tuck in behind a car at speed, swing out, pass close -> popup should read "SLINGSHOT".
+Needs reply: no
