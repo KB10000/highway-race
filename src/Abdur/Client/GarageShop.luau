@@ -5,13 +5,14 @@
 --
 -- Open/close: the GARAGE menu button or the G key.
 --   Left:  every car as a card (tier, price or OWNED / DRIVING).
---   Right: the picked car - blurb, engine, stat bars (best car = full bar), the main
+--   Right: the picked car - a turning 3D preview in your paint, blurb, engine, stat bars (best car = full bar), the main
 --          action (BUY / DRIVE / DRIVING), four upgrades with level pips and prices,
 --          and the paint palette.
 --   Top:   your cash, counting up or down when it changes; server messages as a toast.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
@@ -50,6 +51,30 @@ local UPGRADES = {
 	{ stat = "Armor", label = "ARMOUR", effect = "-10% crash and blast damage per level" },
 	{ stat = "Nitro", label = "NITRO", effect = "+12% boost power and refill per level" },
 }
+
+-- Live 3D preview of the picked car (Nafis's Blender models at
+-- ReplicatedStorage/Assets/Nafis/Vehicles/<Skin or Id>), in the player's paint.
+local PAINTED_PARTS = { Body = true, Roof = true, Mirrors = true } -- same as Nafis's CarBuilder
+local PREVIEW_HEIGHT = 150
+local PREVIEW_SPIN = 0.35 -- radians per second
+
+local function vehicleTemplate(id: string): Model?
+	local skin = id
+	local carConfig = ReplicatedStorage:FindFirstChild("Nafis")
+	carConfig = carConfig and carConfig:FindFirstChild("CarConfig")
+	if carConfig and carConfig:IsA("ModuleScript") then
+		local ok, config = pcall(require, carConfig)
+		local entry = ok and typeof(config) == "table" and (config :: any).Vehicles and (config :: any).Vehicles[id]
+		if entry and typeof(entry.Skin) == "string" then
+			skin = entry.Skin
+		end
+	end
+	local node: Instance? = ReplicatedStorage:FindFirstChild("Assets")
+	for _, name in { "Nafis", "Vehicles", skin } do
+		node = node and node:FindFirstChild(name)
+	end
+	return if node and node:IsA("Model") then node else nil
+end
 
 local GarageShop = {}
 
@@ -216,6 +241,40 @@ function GarageShop.Start()
 	detailPad.PaddingRight = UDim.new(0, 16)
 	detailPad.PaddingBottom = UDim.new(0, 40)
 	detailPad.Parent = detail
+
+	-- 3D preview, slowly orbiting while the garage is open.
+	local preview = Instance.new("ViewportFrame")
+	preview.Name = "Preview"
+	preview.LayoutOrder = 0
+	preview.Size = UDim2.new(1, 0, 0, PREVIEW_HEIGHT)
+	preview.BackgroundColor3 = Color3.fromRGB(30, 32, 42)
+	preview.Ambient = Color3.fromRGB(150, 150, 165)
+	preview.LightColor = Color3.fromRGB(255, 248, 235)
+	preview.LightDirection = Vector3.new(-1, -1.4, -0.6)
+	preview.Parent = detail
+	UiKit.Corner(preview, 10)
+	local previewGlow = Instance.new("UIGradient")
+	previewGlow.Rotation = 90
+	previewGlow.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(120, 120, 140))
+	previewGlow.Parent = preview
+	local previewCamera = Instance.new("Camera")
+	previewCamera.FieldOfView = 30
+	previewCamera.Parent = preview
+	preview.CurrentCamera = previewCamera
+	local previewNote = text({
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.8, 0.2),
+		TextColor3 = COLORS.Muted,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Text = "Preview coming soon",
+		Visible = false,
+		Parent = preview,
+	})
+	local previewModel: Model? = nil
+	local previewKey = ""
+	local previewRadius = 20
+	local previewCentre = Vector3.zero
 
 	local carName = text({
 		LayoutOrder = 1,
@@ -422,6 +481,42 @@ function GarageShop.Start()
 		return speed, accel, handling
 	end
 
+	-- Swap the preview model when the picked car or its paint changes.
+	local function showPreview(car: Garage.CarInfo)
+		local key = `{car.Id}:{car.Paint or 0}`
+		if key == previewKey then
+			return
+		end
+		previewKey = key
+		if previewModel then
+			previewModel:Destroy()
+			previewModel = nil
+		end
+		local template = vehicleTemplate(car.Id)
+		previewNote.Visible = template == nil
+		if not template then
+			return
+		end
+		local model = template:Clone()
+		local paints = state and (state :: any).Paints
+		local paint = if car.Paint and car.Paint > 0 and typeof(paints) == "table" then paints[car.Paint] else nil
+		for _, d in model:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.Anchored = true
+				if paint and PAINTED_PARTS[d.Name] then
+					d.Color = paint
+				end
+			elseif d:IsA("Script") or d:IsA("LocalScript") or d:IsA("Sound") then
+				d:Destroy()
+			end
+		end
+		local box, size = model:GetBoundingBox()
+		previewCentre = box.Position
+		previewRadius = math.max(size.X, size.Z) * 1.15 -- fills the strip at FOV 30
+		model.Parent = preview
+		previewModel = model
+	end
+
 	local function findCar(id: string?): Garage.CarInfo?
 		if not state or not id then
 			return nil
@@ -512,6 +607,7 @@ function GarageShop.Start()
 		end
 		local maxSpeed, maxAccel, maxHandling = maxima()
 		carName.Text = car.DisplayName
+		showPreview(car)
 		local tierIndex = math.clamp(car.Tier or 1, 1, 4)
 		carSub.Text = `{TIER_NAMES[tierIndex]}  ·  {car.Engine or ""}`
 		carSub.TextColor3 = TIER_COLORS[tierIndex]
@@ -662,6 +758,17 @@ function GarageShop.Start()
 			refresh()
 		end
 	end
+
+	-- Orbit the preview camera while the garage is open.
+	RunService.RenderStepped:Connect(function()
+		if not panel.Visible or not previewModel then
+			return
+		end
+		local angle = os.clock() * PREVIEW_SPIN
+		local eye = previewCentre
+			+ Vector3.new(math.sin(angle) * previewRadius, previewRadius * 0.28, math.cos(angle) * previewRadius)
+		previewCamera.CFrame = CFrame.lookAt(eye, previewCentre)
+	end)
 	UiKit.OnOpenPanel("Garage", function()
 		setOpen(true)
 	end)

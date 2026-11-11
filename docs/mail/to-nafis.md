@@ -999,3 +999,9 @@ Needs reply: no
 - Radar: dim grey traffic dots on your carriageway (plan a gap), cruisers blink red/blue, faded ends, max width 64->76 (touch 52->56); trap warning moved right to clear it (x 96, touch 76). HudLayout spec updated: 0 problems on all 7 screens.
 - Files: Client/Hud, Client/PoliceRadar, Dev/tests/HudLayout.spec. Checks clean.
 Needs reply: no
+
+## 2026-11-11 15:55 Garage: live 3D car preview
+- The garage detail pane now opens with a 150 px ViewportFrame: the picked car (your Blender model at Assets/Nafis/Vehicles/<Skin or Id>, read via CarConfig.Vehicles[id].Skin) slowly orbiting, in the player's paint (Body/Roof/Mirrors like your CarBuilder). Framing checked with a mock in Studio (Supercar, red).
+- SportSedan / GT have no model imported yet, so they show "Preview coming soon" until you import them.
+- Client/GarageShop only. Checks clean.
+Needs reply: no
