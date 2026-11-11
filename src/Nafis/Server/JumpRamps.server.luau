@@ -51,13 +51,52 @@ local function makeRamp(along: number, south: boolean)
 	ramp.Parent = folder
 end
 
+-- Light poles on each shoulder (along positions). Smashing one just before a ramp
+-- knocks the car off line, so ramps slide forward to a pole-free run-in.
+local RUN_IN = 90 -- poles stand ~160 studs apart, so this fits between two
+local poles: { north: { number }, south: { number } } = { north = {}, south = {} }
+for _, model in root:GetDescendants() do
+	if model:IsA("Model") and model.Name == "LightPole" then
+		local position = model:GetPivot().Position
+		local lateral = Highway.GetLateralOffset(position)
+		local along = Highway.GetDistanceAlong(position)
+		if lateral > Highway.GetRoadWidth() / 2 then
+			table.insert(poles.north, along)
+		elseif lateral < Highway.GetSouthboundOffset() - Highway.GetRoadWidth() / 2 then
+			table.insert(poles.south, along)
+		end
+	end
+end
+
+local function clearSpot(along: number, south: boolean): number
+	local list = if south then poles.south else poles.north
+	for _ = 1, 20 do
+		local blocked = false
+		for _, poleAlong in list do
+			-- Northbound cars arrive from smaller along; southbound from larger.
+			local before = if south then poleAlong - along else along - poleAlong
+			if before >= -5 and before <= RUN_IN then
+				blocked = true
+				break
+			end
+		end
+		if not blocked then
+			return along
+		end
+		along += if south then -25 else 25
+	end
+	return along
+end
+
 local along = FIRST
 while along < Highway.WrapAt - 400 do
-	if not onSlope(along) then
-		makeRamp(along, false)
+	local north = clearSpot(along, false)
+	if not onSlope(north) then
+		makeRamp(north, false)
 	end
-	if not onSlope(along + SPACING / 2) then
-		makeRamp(along + SPACING / 2, true)
+	local southAlong = clearSpot(along + SPACING / 2, true)
+	if not onSlope(southAlong) then
+		makeRamp(southAlong, true)
 	end
 	along += SPACING
 end
