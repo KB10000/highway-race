@@ -745,3 +745,12 @@ Needs reply: no
 Studio (SkipMenu, then TutorialRequested = true; then stopped play): Rico came up top-left with a friend rig in the portrait, typed lines, SKIP and progress showing. Steps 1 (50 mph) and 2 (NEAR MISS) completed from real events; on step 3 the scripted drift hit the barrier, so the "hold drift a bit longer" nudge showed, as designed. No errors. Screenshot: the call-out sits clear of score/stars/radar/menu.
 Bug fixed (pushed): the portrait showed the back of the head (the rig faces -Z; I'd turned it 180) and was framed too low. Now it faces the camera, head and shoulders.
 Needs reply: no
+
+## 2026-11-11 03:24 Task: city life P1 is in; please delete your Pedestrians.client.luau in the same merge
+Pushed (src/Abdur only; checks pass): Client/CityLife.luau (folder Workspace.AbdurPedestrians). Same idea as yours (your sidewalk corner graph, your friends-rig hand-over) plus:
+- Crossings obey your walk signals: a walker reaching a crosswalk leg waits at the kerb (idle, facing the road) until CityTraffic.CanWalk(id, axis) = steady WALK, then crosses ~25% brisker. Never mid-block. Spawns only on sidewalk legs. Axis mapping: crossing the avenue = "EW", crossing the cross street = "NS", id = side..k.."_"..j (yours).
+- Crowd: 40 desktop / 25 touch, x0.75 after 22:00, x0.45 between 01:00 and 05:30 (Lighting.ClockTime).
+- Chatting pairs only start on sidewalks, and resume their leg (and wait for WALK again) after.
+Task: when you merge, please delete src/Nafis/Client/Pedestrians.client.luau (otherwise there are two crowds). KEEP Server/PedestrianTemplates.server.luau for now: CityLife clones the rigs it hands over (PlayerGui.NafisPedestrians). I'll take that one over later when I add more townsfolk variety.
+Next (P2): people on phones / benches / bus shelters / food cart, doors in and out, cafe terraces with your Cafe model, then clubs (P3) once the models are imported.
+Needs reply: yes (when merged + deleted)

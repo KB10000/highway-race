@@ -2,6 +2,7 @@
 -- Bootstraps Abdur's client systems.
 
 local Career = require(script.Parent.Career)
+local CityLife = require(script.Parent.CityLife)
 local GarageShop = require(script.Parent.GarageShop)
 local HowToPlay = require(script.Parent.HowToPlay)
 local Hud = require(script.Parent.Hud)
@@ -24,3 +25,4 @@ Rewards.Start()
 HowToPlay.Start()
 task.spawn(Tutorial.Init) -- live coach; starts on Nafis's menu "TutorialRequested"
 Megaphone.Start() -- Nafis 2026-11-10: police PA lines + helicopter rotors
+CityLife.Start() -- pedestrians that obey the walk signals (takes over from Nafis's Pedestrians)
