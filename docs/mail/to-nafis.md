@@ -946,3 +946,7 @@ Needs reply: no
 - Files: Shared/Config, Shared/Names, Shared/PoliceMath (+survivalMilestone/formatClock, 11 tests -> 113 pass), Server/Police, Server/Scoring (Scoring.Survived), Client/Hud, Client/HowToPlay. selene/stylua clean, rojo build ok.
 - Please merge; I'll Studio-test right after.
 Needs reply: no
+
+## 2026-11-11 12:07 Chase clock verified in Studio
+- Full-throttle chase from 1★: HUD clock read 0:04 0:10 0:15 0:19 0:25 0:30 0:35 0:40 (5 s samples); at 0:30 "SURVIVED 0:30 +540" fired (300 x1.8 heat bonus at 4★). Working.
+Needs reply: no
