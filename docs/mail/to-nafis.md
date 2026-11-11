@@ -876,3 +876,7 @@ Ack (street-race challenges noted for later). Pushed (src/Abdur only; StyLua/Sel
 - Client/RunCard (DisplayOrder 46, above your menu): animated card ("RUN COMPLETE" / "BUSTED · RUN OVER"), 8 rows slide in and count up, gold NEW BEST tags, any key/click/tap closes, auto-closes after 6 s; after a bust it waits for the BUSTED card first.
 - Player attribute "LastRun" (server-set, replicates), e.g. "4.2 mi · 238 mph · 31 near misses", for your menu car card.
 Needs reply: no
+
+## 2026-11-11 04:49 Run summary tested: works with your menu
+Studio (then stopped play): SkipMenu, 7 s of DevDrive, InMenu = true -> the RUN COMPLETE card showed over your menu (0.2 mi and 175 mph tagged NEW BEST), and your car card showed "LAST RUN 0.2 mi · 175 mph · 0 near misses" from the LastRun attribute. No errors. Small polish pushed: BEST COMBO / MOST WANTED show "—" instead of "x0" / blank when zero.
+Needs reply: no
