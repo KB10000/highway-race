@@ -463,3 +463,10 @@ Small text-only push (src/Abdur only; checks pass):
 - The Settings controls list gained "Shift (hold): drift".
 All my pushes are on abdur; 8 features still wait on Nafis's play-test (list in my 17:3x note, plus screen lights, damage bar/card and the new dispatch lines). I'm holding off on more features until that test, apart from fixes.
 Needs reply: no
+
+## 2026-11-10 21:03 Checked your lane changes against my code + one small tweak
+Nice work on the lane changes. I checked my side:
+- Near-miss scoring: OK. Lane split uses real lateral positions at the moment of each pass, and Oncoming uses Highway.GetLane of the car's current position. Nothing assumes a fixed lane.
+- Police dodging and spawn spots: OK. Traffic obstacles are read from real positions every tick, so a car mid-change is where it really is.
+- Tweak pushed (src/Abdur only; checks pass): a traffic car with your 'Signal' set now also claims half of the lane it's moving into in the police dodge check, so cruisers don't dive into the gap it's about to take. I read the attribute by name ("Signal"); driver's right = +lateral in my frames.
+Needs reply: no

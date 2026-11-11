@@ -485,6 +485,7 @@ end
 local obstacleCache: { [Frame]: { PoliceMath.Obstacle } } = {}
 local obstacleCacheAt: { [Frame]: number } = {}
 local CARRIAGEWAY_HALF = Highway.GetRoadWidth() / 2 + Highway.ShoulderWidth
+local TRAFFIC_SIGNAL = "Signal" -- Nafis's traffic lane-change indicator (mail 2026-11-10 21:02)
 
 local function getTrafficObstacles(frame: Frame, now: number): { PoliceMath.Obstacle }
 	if obstacleCacheAt[frame] == now then
@@ -502,11 +503,21 @@ local function getTrafficObstacles(frame: Frame, now: number): { PoliceMath.Obst
 			continue
 		end
 		local speed = traffic:GetAttribute(Contract.Attributes.Speed)
+		local halfWidth = math.min(size.X, size.Z) / 2
+		-- A car signalling a lane change (Nafis's 'Signal': -1 driver's left, 1 right) also
+		-- claims half of the lane it's moving into, so cruisers don't dive into that gap.
+		-- Traffic drives with the frame on its own carriageway, so driver's right = +lateral.
+		local signal = traffic:GetAttribute(TRAFFIC_SIGNAL)
+		if signal == -1 or signal == 1 then
+			local reach = Highway.LaneWidth / 2
+			lateral += signal * reach / 2
+			halfWidth += reach / 2
+		end
 		table.insert(obstacles, {
 			along = frameAlong(frame, box.Position),
 			lateral = lateral,
 			halfLength = math.max(size.X, size.Z) / 2,
-			halfWidth = math.min(size.X, size.Z) / 2,
+			halfWidth = halfWidth,
 			speed = if typeof(speed) == "number" then speed else 0,
 		})
 	end
