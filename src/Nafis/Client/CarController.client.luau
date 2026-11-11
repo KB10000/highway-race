@@ -5,6 +5,7 @@
 
 local CollectionService = game:GetService("CollectionService")
 local ContextActionService = game:GetService("ContextActionService")
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -87,6 +88,25 @@ local DRIFT_SLIP_RATE = 1.4 -- rad/s the slip angle eases toward its target
 local GRIP_RECOVER = 9 -- per-second decay of sideways slide with normal grip
 local DRIFT_MIN_SPEED = Units.MphToStudsPerSecond(15)
 local drifting = false
+-- Handbrake (Space / B / HAND button): locks the rear, scrubs speed and swings the car
+-- round much tighter than a drift. For hairpins and 180s.
+local HANDBRAKE_ACTION = "NafisHandbrake"
+local HANDBRAKE_PATH = 1.8 -- path turn rate multiplier while the handbrake is pulled
+local HANDBRAKE_DECEL = 0.3 -- share of the car's brake strength
+local handbrake = false
+-- Grip by surface and weather: lower grip = slides recover slower, steering bites less.
+local WET_GRIP = 0.72 -- grip in full rain (Lighting attribute "Rain" = 1)
+local LOOSE_GRIP = 0.6 -- grip on grass, dirt, sand, mud
+local LOOSE_MATERIALS = {
+	[Enum.Material.Grass] = true,
+	[Enum.Material.LeafyGrass] = true,
+	[Enum.Material.Ground] = true,
+	[Enum.Material.Sand] = true,
+	[Enum.Material.Mud] = true,
+	[Enum.Material.Snow] = true,
+}
+local groundParams = RaycastParams.new()
+groundParams.FilterType = Enum.RaycastFilterType.Exclude
 local driftActive = false -- the drift model below is running this frame
 local driftSlip = 0 -- current drift slip angle (radians, + = sliding to the right)
 
@@ -94,7 +114,7 @@ local driftSlip = 0 -- current drift slip angle (radians, + = sliding to the rig
 -- "throttle=1,steer=-0.6,drift=1" (any subset; throttle/steer -1..1, drift 0/1) and
 -- it replaces the player's inputs every frame. Clear it (nil or "") for normal control.
 -- Lets scripts (Studio MCP) drive the car, since simulated keys don't reach the game.
-type DevInput = { throttle: number, steer: number, drift: boolean }
+type DevInput = { throttle: number, steer: number, drift: boolean, hand: boolean }
 local devCache: { text: string?, input: DevInput? } = { text = nil, input = nil }
 local devWasOn = false
 local function devDrive(): DevInput?
@@ -111,7 +131,7 @@ local function devDrive(): DevInput?
 	end
 	devWasOn = true
 	if text ~= devCache.text then
-		local input: DevInput = { throttle = 0, steer = 0, drift = false }
+		local input: DevInput = { throttle = 0, steer = 0, drift = false, hand = false }
 		for key, value in string.gmatch(text, "(%a+)%s*=%s*([%-%d%.]+)") do
 			local number = tonumber(value) or 0
 			if key == "throttle" then
@@ -120,6 +140,8 @@ local function devDrive(): DevInput?
 				input.steer = math.clamp(number, -1, 1)
 			elseif key == "drift" then
 				input.drift = number ~= 0
+			elseif key == "hand" then
+				input.hand = number ~= 0
 			end
 		end
 		devCache.text, devCache.input = text, input
@@ -209,7 +231,9 @@ local function stopDriving()
 	bindShiftKeys(false)
 	ContextActionService:UnbindAction(TOGGLE_MODE_ACTION)
 	ContextActionService:UnbindAction(DRIFT_ACTION)
+	ContextActionService:UnbindAction(HANDBRAKE_ACTION)
 	drifting = false
+	handbrake = false
 	current.humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
 end
 
@@ -531,6 +555,16 @@ local function startDriving(humanoid: Humanoid, seat: VehicleSeat)
 		return Enum.ContextActionResult.Sink
 	end, true, Enum.KeyCode.LeftShift, Enum.KeyCode.RightShift, Enum.KeyCode.ButtonL2)
 	ContextActionService:SetTitle(DRIFT_ACTION, "DRIFT")
+	ContextActionService:BindAction(HANDBRAKE_ACTION, function(_, inputState)
+		if inputState == Enum.UserInputState.Begin then
+			handbrake = true
+		elseif inputState == Enum.UserInputState.End or inputState == Enum.UserInputState.Cancel then
+			handbrake = false
+		end
+		return Enum.ContextActionResult.Sink
+	end, true, Enum.KeyCode.Space, Enum.KeyCode.ButtonB)
+	ContextActionService:SetTitle(HANDBRAKE_ACTION, "HAND")
+	ContextActionService:SetPosition(HANDBRAKE_ACTION, UDim2.new(1, -250, 1, -150))
 	ContextActionService:SetPosition(DRIFT_ACTION, UDim2.new(1, -245, 1, -150))
 end
 
@@ -641,10 +675,26 @@ local function step(dt: number)
 	-- steering (full lock = DRIFT_MAX_SLIP, counter-steer brings it back), easing at
 	-- DRIFT_SLIP_RATE. Heading = path + slip, so the slide is steady and controllable.
 	local steer = if dev then dev.steer else current.seat.SteerFloat
-	local isDrifting = drifting and speed > DRIFT_MIN_SPEED
+	local pulling = if dev then dev.hand else handbrake
+	local isDrifting = (drifting or pulling) and speed > DRIFT_MIN_SPEED
 	local actualLateral = body.CFrame:VectorToObjectSpace(body.AssemblyLinearVelocity).X
+	-- Surface grip: rain makes everything slippery; grass/dirt more so.
+	local rain = Lighting:GetAttribute("Rain")
+	local grip = 1 - (1 - WET_GRIP) * (if typeof(rain) == "number" then math.clamp(rain, 0, 1) else 0)
+	groundParams.FilterDescendantsInstances = { current.car, player.Character :: Instance }
+	local ground = workspace:Raycast(body.Position, Vector3.new(0, -8, 0), groundParams)
+	if ground and LOOSE_MATERIALS[ground.Material] then
+		grip *= LOOSE_GRIP
+	end
+	if current.car:GetAttribute("Grip") ~= math.floor(grip * 100) / 100 then
+		current.car:SetAttribute("Grip", math.floor(grip * 100) / 100) -- for the HUD / effects
+	end
 	local lateral
 	local slipRate = 0
+	if pulling then
+		speed = math.max(speed - stats.brake * HANDBRAKE_DECEL * dt, 0)
+		current.speed = speed
+	end
 	if isDrifting then
 		speed = math.max(speed - stats.coast * 0.4 * dt, 0) -- a drift scrubs a little speed
 		current.speed = speed
@@ -653,7 +703,9 @@ local function step(dt: number)
 			driftSlip = math.clamp(math.atan2(actualLateral, math.max(speed, 1)), -DRIFT_MAX_SLIP, DRIFT_MAX_SLIP)
 		end
 		-- Steering left (steer < 0) swings the nose left of the path: the car slides right (+).
-		local target = -steer * DRIFT_MAX_SLIP
+		-- The handbrake (or low grip) lets the tail swing out further.
+		local maxSlip = DRIFT_MAX_SLIP * (if pulling then 1.5 else 1) / math.max(grip, 0.7)
+		local target = -steer * maxSlip
 		local slipStep = math.clamp(target - driftSlip, -DRIFT_SLIP_RATE * dt, DRIFT_SLIP_RATE * dt)
 		driftSlip += slipStep
 		slipRate = if dt > 0 then slipStep / dt else 0
@@ -661,7 +713,7 @@ local function step(dt: number)
 	else
 		driftActive = false
 		driftSlip = 0
-		lateral = actualLateral * math.exp(-GRIP_RECOVER * dt)
+		lateral = actualLateral * math.exp(-GRIP_RECOVER * grip * grip * dt)
 	end
 	-- Tyres sliding (drift, sideways slip, spin-out, hard braking at speed): Client/SkidMarks
 	-- lays rubber and smoke while this is set.
@@ -679,7 +731,7 @@ local function step(dt: number)
 		current.car:SetAttribute("Throttle", pedal)
 	end
 	-- Client/CarLights brightens the taillights while the brake pedal is down.
-	local braking = throttle < -0.1
+	local braking = throttle < -0.1 or pulling
 	if current.car:GetAttribute("Braking") ~= braking then
 		current.car:SetAttribute("Braking", braking)
 	end
@@ -689,12 +741,15 @@ local function step(dt: number)
 	local absSpeed = math.abs(speed)
 	local steerFade = math.clamp(absSpeed / stats.steerFull, 0, 1)
 	local speedRatio = math.clamp(absSpeed / stats.maxSpeed, 0, 1)
-	local steerRate = (stats.steerRateLow + (stats.steerRateHigh - stats.steerRateLow) * speedRatio) * steerFade
+	local steerRate = (stats.steerRateLow + (stats.steerRateHigh - stats.steerRateLow) * speedRatio)
+		* steerFade
+		* (0.75 + 0.25 * grip) -- less bite on slippery surfaces
 	local direction = if speed >= 0 then 1 else -1
 	local yawRate = -steer * steerRate * direction
 	if isDrifting then
-		-- The path turns a little tighter than normal; the nose turns extra while the slip grows.
-		yawRate = yawRate * DRIFT_PATH + slipRate
+		-- The path turns a little tighter than normal (much tighter on the handbrake);
+		-- the nose turns extra while the slip grows.
+		yawRate = yawRate * (if pulling then HANDBRAKE_PATH else DRIFT_PATH) + slipRate
 	elseif math.abs(steer) < 0.05 and speed > 0 then
 		-- Arcade assist: with no steering input, straighten up along the nearest road axis
 		-- (either way along the highway, or across it on city cross streets) so a lane
