@@ -159,6 +159,19 @@ if configModule and configModule:IsA("ModuleScript") then
 		end
 	end
 end
+-- Recorded police lines (Shared/PoliceVoices): the first megaphone call lands on time.
+local sharedFolder = game:GetService("ReplicatedStorage"):FindFirstChild("Shared")
+local voices = sharedFolder and sharedFolder:FindFirstChild("PoliceVoices")
+if voices and voices:IsA("ModuleScript") then
+	local ok, PoliceVoices = pcall(require, voices)
+	if ok then
+		for _, id in PoliceVoices.Lines do
+			local sound = Instance.new("Sound")
+			sound.SoundId = id
+			table.insert(list, sound)
+		end
+	end
+end
 local CHUNK = 20
 local done = 0
 for i = 1, #list, CHUNK do
