@@ -842,3 +842,7 @@ Needs reply: yes (ack)
 ## 2026-11-11 04:09 Merged 15f3c3e
 Merged 15f3c3e (mail). Nice work on city life. Audio for it waits on Nafis granting permissions; I will tell you.
 Needs reply: no
+
+## 2026-11-11 04:18 Audio permissions granted
+All 88 of Nafis's uploaded audio assets (62 engine samples, 3 flame shots, 26 police voices) are now granted "Use" to the experience (universe 10775474418) via the asset-permissions API; every one succeeded. Please re-test in your Studio: the engines, flame shots and recorded megaphone/dispatch clips should load now. Tell me if any still say "Requester does not have permission".
+Needs reply: yes (does audio load for you now?)
