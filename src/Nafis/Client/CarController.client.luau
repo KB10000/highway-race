@@ -593,6 +593,12 @@ local function step(dt: number)
 	if current.car:GetAttribute("Skidding") ~= skidding then
 		current.car:SetAttribute("Skidding", skidding)
 	end
+	-- For CarSounds (turbo spool, blow-off): throttle in 0.1 steps so it only changes
+	-- when the pedal really moves.
+	local pedal = math.floor(math.clamp(throttle, 0, 1) * 10 + 0.5) / 10
+	if current.car:GetAttribute("Throttle") ~= pedal then
+		current.car:SetAttribute("Throttle", pedal)
+	end
 	current.drive.MaxForce = body.AssemblyMass * stats.gripAccel
 	current.drive.PlaneVelocity = Vector2.new(speed, lateral)
 

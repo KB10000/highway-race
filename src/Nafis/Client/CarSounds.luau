@@ -1,7 +1,12 @@
--- Car sounds (client). Every player car gets a looping engine sound whose pitch
--- follows its speed (heard positionally, so other players' cars are audible too).
--- The local car also gets a whoosh when it passes close to traffic, and a crash
--- sound (CarController calls CarSounds.Crash).
+-- Car sounds (client).
+--   * Engines: every player car, traffic car and police cruiser gets an engine built from
+--     its CarConfig.Engines profile (inline-4 up to V12, NA / turbo / twin-turbo /
+--     supercharged): the licensed engine loop layered at harmonic pitch ratios and shaped
+--     with EQ, distortion and chorus, plus turbo spool whistle and blow-off, or a
+--     supercharger whine. Pitch follows the gearbox RPM for the local car and speed for
+--     everyone else. Heard positionally; AI cars are quieter and only run near the camera.
+--   * The local car also gets a whoosh when it passes close to traffic, and a crash sound
+--     (CarController calls CarSounds.Crash).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -19,7 +24,26 @@ local player = Players.LocalPlayer
 
 local CarSounds = {}
 
-local engines: { [Model]: { sound: Sound, maxSpeed: number } } = {}
+local AI_RANGE = 220 -- AI engines run only this close to the camera
+local AI_VOLUME = 0.45 -- AI engines relative to a player car
+local AI_MAX_SPEED = Units.MphToStudsPerSecond(90) -- speed that counts as "redline" for AI cars
+
+type Layer = { sound: Sound, ratio: number, volume: number }
+type EngineState = {
+	car: Model,
+	body: BasePart,
+	profile: CarConfig.Engine,
+	layers: { Layer },
+	whine: Sound?, -- turbo whistle / supercharger whine
+	maxSpeed: number,
+	ai: boolean,
+	running: boolean,
+	boost: number, -- 0..1 turbo boost (lags the throttle)
+	lastThrottle: number,
+	lastGear: any,
+}
+
+local engines: { [Model]: EngineState } = {}
 local passState: { [Model]: number } = {}
 local started = false
 
@@ -54,6 +78,81 @@ local function makeSound(id: string, volume: number, parent: Instance, looped: b
 	return sound
 end
 
+local function shape(sound: Sound, low: number, mid: number, high: number, distortion: number, chorus: boolean?)
+	local eq = Instance.new("EqualizerSoundEffect")
+	eq.LowGain = low
+	eq.MidGain = mid
+	eq.HighGain = high
+	eq.Priority = 1
+	eq.Parent = sound
+	if distortion > 0 then
+		local dist = Instance.new("DistortionSoundEffect")
+		dist.Level = distortion
+		dist.Priority = 2
+		dist.Parent = sound
+	end
+	if chorus then
+		local ch = Instance.new("ChorusSoundEffect")
+		ch.Depth = 0.25
+		ch.Mix = 0.45
+		ch.Rate = 3
+		ch.Priority = 3
+		ch.Parent = sound
+	end
+end
+
+local function engineFor(car: Model): (string, boolean)
+	if CollectionService:HasTag(car, Contract.Tags.PlayerCar) then
+		local vehicle = CarConfig.GetVehicle(car:GetAttribute("VehicleId"))
+		return vehicle.Engine or "I4", false
+	elseif CollectionService:HasTag(car, "PoliceCar") then
+		local agency = car:GetAttribute("Agency")
+		return CarConfig.PoliceEngines[agency] or "V8", true
+	end
+	local kind = car:GetAttribute("TrafficType")
+	return CarConfig.TrafficEngines[kind] or "I4", true
+end
+
+local function build(state: EngineState)
+	local profile = state.profile
+	local volume = profile.Volume * (if state.ai then AI_VOLUME else 1)
+	local main = makeSound(S.Engine, volume, state.body, true)
+	shape(main, profile.Low, profile.Mid, profile.High, profile.Distortion, profile.Chorus)
+	table.insert(state.layers, { sound = main, ratio = 1, volume = volume })
+	for _, layer in profile.Layers do
+		local v = volume * layer.Volume
+		local sound = makeSound(S.Engine, v, state.body, true)
+		shape(sound, profile.Low, profile.Mid, profile.High, profile.Distortion * 0.6, profile.Chorus)
+		table.insert(state.layers, { sound = sound, ratio = layer.Ratio, volume = v })
+	end
+	if profile.Induction ~= "NA" then
+		-- The engine loop pitched far up and stripped of its body = a whistle / whine.
+		local whine = makeSound(S.Engine, 0, state.body, true)
+		shape(whine, -40, -18, 8, 0)
+		state.whine = whine
+	end
+	for _, layer in state.layers do
+		layer.sound.TimePosition = math.random() * 2 -- layers out of phase
+		layer.sound:Play()
+	end
+	if state.whine then
+		state.whine:Play()
+	end
+	state.running = true
+end
+
+local function stop(state: EngineState)
+	for _, layer in state.layers do
+		layer.sound:Destroy()
+	end
+	table.clear(state.layers)
+	if state.whine then
+		state.whine:Destroy()
+		state.whine = nil
+	end
+	state.running = false
+end
+
 local function onCarAdded(car: Instance)
 	if not car:IsA("Model") or engines[car] then
 		return
@@ -62,15 +161,36 @@ local function onCarAdded(car: Instance)
 	if not body or not body:IsA("BasePart") then
 		return
 	end
-	local sound = makeSound(S.Engine, S.EngineVolume, body, true)
-	sound:Play()
-	local vehicle = CarConfig.GetVehicle(car:GetAttribute("VehicleId"))
-	engines[car] = { sound = sound, maxSpeed = Units.MphToStudsPerSecond(vehicle.MaxSpeedMph) }
+	-- Police get their agency a moment after spawning.
+	if CollectionService:HasTag(car, "PoliceCar") and not car:GetAttribute("Agency") then
+		task.wait(0.5)
+	end
+	local engineName, ai = engineFor(car)
+	local profile = CarConfig.Engines[engineName] or CarConfig.Engines.I4
+	local maxSpeed = if ai
+		then AI_MAX_SPEED
+		else Units.MphToStudsPerSecond(CarConfig.GetVehicle(car:GetAttribute("VehicleId")).MaxSpeedMph)
+	engines[car] = {
+		car = car,
+		body = body :: BasePart,
+		profile = profile,
+		layers = {},
+		whine = nil,
+		maxSpeed = maxSpeed,
+		ai = ai,
+		running = false,
+		boost = 0,
+		lastThrottle = 0,
+		lastGear = nil,
+	}
+	car:SetAttribute("EngineName", profile.DisplayName)
 end
 
 local function onCarRemoved(car: Instance)
-	if car:IsA("Model") then
-		engines[car] = nil
+	local state = engines[car :: Model]
+	if state then
+		stop(state)
+		engines[car :: Model] = nil
 	end
 end
 
@@ -78,28 +198,111 @@ local function localCar(): Model?
 	return Contract.GetPlayerCar(player)
 end
 
-local function update()
-	-- Engine pitch from each car's speed (local car: real velocity; others: Speed attribute).
-	for car, engine in engines do
-		if not car.Parent then
+local function blowOff(state: EngineState, strength: number)
+	local hiss = makeSound(S.Whoosh, S.WhooshVolume * 0.55 * strength, state.body, false)
+	hiss.PlaybackSpeed = if state.profile.Induction == "TwinTurbo" then 1.9 else 2.2
+	local eq = Instance.new("EqualizerSoundEffect")
+	eq.LowGain = -30
+	eq.MidGain = -6
+	eq.HighGain = 6
+	eq.Parent = hiss
+	hiss.Ended:Once(function()
+		hiss:Destroy()
+	end)
+	hiss:Play()
+end
+
+local function updateEngine(state: EngineState, dt: number, camPos: Vector3, mine: Model?)
+	local car = state.car
+	-- AI cars only run near the camera.
+	if state.ai then
+		local near = (state.body.Position - camPos).Magnitude < AI_RANGE
+		if near and not state.running then
+			build(state)
+		elseif not near and state.running then
+			stop(state)
+		end
+		if not state.running then
+			return
+		end
+	elseif not state.running then
+		build(state)
+	end
+
+	local isMine = car == mine
+	local ratio: number
+	local throttle: number
+	local rpmFraction = isMine and car:GetAttribute("RpmFraction")
+	if typeof(rpmFraction) == "number" then
+		ratio = rpmFraction
+		throttle = math.clamp((tonumber(car:GetAttribute("Throttle")) or 0), 0, 1)
+	else
+		local speed = (
+			tonumber(car:GetAttribute(Contract.Attributes.Speed)) or state.body.AssemblyLinearVelocity.Magnitude
+		)
+		ratio = math.clamp(speed / state.maxSpeed, 0, 1)
+		throttle = ratio
+	end
+	if car:GetAttribute(Contract.Attributes.Wrecked) then
+		ratio, throttle = 0, 0
+	end
+
+	local profile = state.profile
+	local pitch = profile.IdlePitch + (profile.TopPitch - profile.IdlePitch) * ratio
+	-- Load: a little louder on throttle, softer off it.
+	local load = 0.75 + 0.35 * throttle
+	for _, layer in state.layers do
+		layer.sound.PlaybackSpeed = pitch * layer.ratio
+		-- Octave-up layers come through mostly near the top of the rev range.
+		local revWeight = if layer.ratio >= 1.5 then 0.35 + 0.65 * ratio else 1
+		layer.sound.Volume = layer.volume * load * revWeight
+	end
+
+	-- Induction.
+	local whine = state.whine
+	if whine then
+		local induction = profile.Induction
+		if induction == "Supercharged" then
+			-- Whine locked to engine speed, no lag.
+			whine.PlaybackSpeed = 2.6 + 2.6 * ratio
+			whine.Volume = (0.04 + 0.22 * ratio * (0.4 + 0.6 * throttle)) * (if state.ai then AI_VOLUME else 1)
+		else
+			-- Turbo: boost spools up with throttle and RPM, and falls fast when you lift.
+			local target = throttle * math.clamp((ratio - 0.15) / 0.5, 0, 1)
+			local rate = if target > state.boost then 1.6 else 6
+			state.boost += (target - state.boost) * math.min(rate * dt, 1)
+			local twin = induction == "TwinTurbo"
+			whine.PlaybackSpeed = 3.2 + 2.2 * state.boost
+			whine.Volume = (0.2 * state.boost * (if twin then 1.25 else 1)) * (if state.ai then AI_VOLUME else 1)
+			-- Blow-off: lifting off (or a gear change) with boost built up.
+			local gear = car:GetAttribute("Gear")
+			local lifted = state.lastThrottle > 0.5 and throttle < 0.2
+			local shifted = isMine and state.lastGear ~= nil and gear ~= state.lastGear and throttle > 0.5
+			if (lifted or shifted) and state.boost > 0.45 then
+				blowOff(state, state.boost)
+				state.boost *= 0.35
+			end
+			state.lastGear = gear
+		end
+	end
+	state.lastThrottle = throttle
+end
+
+local function update(dt: number)
+	local camera = workspace.CurrentCamera
+	local camPos = if camera then camera.CFrame.Position else Vector3.zero
+	local mine = localCar()
+	for car, state in engines do
+		if not car.Parent or not state.body.Parent then
+			stop(state)
 			engines[car] = nil
 			continue
 		end
-		-- Local car: follow the gearbox RPM, so shifts are audible. Others: their speed.
-		local rpmFraction = car == localCar() and car:GetAttribute("RpmFraction")
-		local ratio: number
-		if typeof(rpmFraction) == "number" then
-			ratio = rpmFraction
-		else
-			local speed = (car:GetAttribute(Contract.Attributes.Speed) or 0) :: number
-			ratio = math.clamp(speed / engine.maxSpeed, 0, 1)
-		end
-		engine.sound.PlaybackSpeed = S.EnginePitchIdle + (S.EnginePitchTop - S.EnginePitchIdle) * ratio
+		updateEngine(state, dt, camPos, mine)
 	end
 
 	-- Whoosh when the local car passes close to a traffic car.
-	local car = localCar()
-	local body = car and car.PrimaryPart
+	local body = mine and mine.PrimaryPart
 	if not body then
 		return
 	end
@@ -147,12 +350,14 @@ function CarSounds.Start()
 		return
 	end
 	started = true
-	CollectionService:GetInstanceAddedSignal(Contract.Tags.PlayerCar):Connect(function(car)
-		task.spawn(onCarAdded, car)
-	end)
-	CollectionService:GetInstanceRemovedSignal(Contract.Tags.PlayerCar):Connect(onCarRemoved)
-	for _, car in CollectionService:GetTagged(Contract.Tags.PlayerCar) do
-		task.spawn(onCarAdded, car)
+	for _, tag in { Contract.Tags.PlayerCar, Contract.Tags.TrafficCar, "PoliceCar" } do
+		CollectionService:GetInstanceAddedSignal(tag):Connect(function(car)
+			task.spawn(onCarAdded, car)
+		end)
+		CollectionService:GetInstanceRemovedSignal(tag):Connect(onCarRemoved)
+		for _, car in CollectionService:GetTagged(tag) do
+			task.spawn(onCarAdded, car)
+		end
 	end
 	CollectionService:GetInstanceRemovedSignal(Contract.Tags.TrafficCar):Connect(function(traffic)
 		passState[traffic :: Model] = nil

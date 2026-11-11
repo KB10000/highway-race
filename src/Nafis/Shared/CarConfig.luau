@@ -15,6 +15,147 @@ export type Vehicle = {
 	SteerFullMph: number, -- below this, steering fades out (no turning on the spot)
 	StraightenRate: number, -- how fast the car lines up with the road after you let go of steering
 	GripAccel: number, -- studs/s^2 the drive force can apply (arcade grip)
+	Engine: string?, -- key into CarConfig.Engines (sound character); default "I4"
+}
+
+-- Engine sound character. Every engine is built from the licensed engine loop, layered
+-- and shaped so each type sounds different:
+--   IdlePitch / TopPitch: playback speed at idle and at the redline
+--   Layers: extra copies of the loop at a pitch ratio and volume (harmonics: a V8's
+--     half-speed rumble, a V12's smooth stack, an I5's off-beat warble)
+--   Low / Mid / High: equalizer gains in dB (deep and boomy vs thin and screamy)
+--   Distortion: 0..1 grit
+--   Chorus: true = smooth multi-cylinder shimmer (V12)
+--   Induction: "NA", "Turbo", "TwinTurbo" (spool whistle that builds with boost, blow-off
+--     when you lift), "Supercharged" (whine locked to engine speed, no lag)
+export type Engine = {
+	DisplayName: string,
+	IdlePitch: number,
+	TopPitch: number,
+	Layers: { { Ratio: number, Volume: number } },
+	Low: number,
+	Mid: number,
+	High: number,
+	Distortion: number,
+	Chorus: boolean?,
+	Induction: string,
+	Volume: number,
+}
+
+local Engines: { [string]: Engine } = {
+	I4 = {
+		DisplayName = "Inline-4",
+		IdlePitch = 0.78,
+		TopPitch = 2.05,
+		Layers = { { Ratio = 2, Volume = 0.12 } },
+		Low = -5,
+		Mid = 1,
+		High = 3,
+		Distortion = 0.05,
+		Induction = "NA",
+		Volume = 0.42,
+	},
+	I5 = {
+		DisplayName = "Turbo Inline-5",
+		IdlePitch = 0.7,
+		TopPitch = 1.9,
+		-- Two copies a hair apart beat against each other: the five-cylinder warble.
+		Layers = { { Ratio = 1.03, Volume = 0.55 }, { Ratio = 0.5, Volume = 0.18 } },
+		Low = -1,
+		Mid = 3,
+		High = 1,
+		Distortion = 0.18,
+		Induction = "Turbo",
+		Volume = 0.45,
+	},
+	V6 = {
+		DisplayName = "V6",
+		IdlePitch = 0.64,
+		TopPitch = 1.78,
+		Layers = { { Ratio = 0.5, Volume = 0.28 }, { Ratio = 1.5, Volume = 0.12 } },
+		Low = 1,
+		Mid = 1,
+		High = 0,
+		Distortion = 0.2,
+		Induction = "NA",
+		Volume = 0.45,
+	},
+	V6TT = {
+		DisplayName = "Twin-Turbo V6",
+		IdlePitch = 0.64,
+		TopPitch = 1.8,
+		Layers = { { Ratio = 0.5, Volume = 0.25 }, { Ratio = 1.5, Volume = 0.14 } },
+		Low = 0,
+		Mid = 2,
+		High = 1,
+		Distortion = 0.16,
+		Induction = "TwinTurbo",
+		Volume = 0.45,
+	},
+	V6SC = {
+		DisplayName = "Supercharged V6",
+		IdlePitch = 0.62,
+		TopPitch = 1.76,
+		Layers = { { Ratio = 0.5, Volume = 0.3 }, { Ratio = 1.5, Volume = 0.12 } },
+		Low = 2,
+		Mid = 1,
+		High = 0,
+		Distortion = 0.24,
+		Induction = "Supercharged",
+		Volume = 0.46,
+	},
+	V8 = {
+		DisplayName = "V8",
+		IdlePitch = 0.5,
+		TopPitch = 1.52,
+		-- The cross-plane burble: a strong half-speed layer under the main loop.
+		Layers = { { Ratio = 0.5, Volume = 0.65 }, { Ratio = 0.25, Volume = 0.2 } },
+		Low = 7,
+		Mid = 0,
+		High = -3,
+		Distortion = 0.38,
+		Induction = "NA",
+		Volume = 0.5,
+	},
+	V8TT = {
+		DisplayName = "Twin-Turbo V8",
+		IdlePitch = 0.52,
+		TopPitch = 1.6,
+		Layers = { { Ratio = 0.5, Volume = 0.5 }, { Ratio = 1.5, Volume = 0.1 } },
+		Low = 5,
+		Mid = 1,
+		High = -1,
+		Distortion = 0.26,
+		Induction = "TwinTurbo",
+		Volume = 0.5,
+	},
+	V10 = {
+		DisplayName = "V10",
+		IdlePitch = 0.7,
+		TopPitch = 2.25,
+		-- High-revving scream: an octave-up layer that comes through near the redline.
+		Layers = { { Ratio = 2, Volume = 0.3 }, { Ratio = 0.5, Volume = 0.2 } },
+		Low = -2,
+		Mid = 2,
+		High = 5,
+		Distortion = 0.24,
+		Induction = "NA",
+		Volume = 0.48,
+	},
+	V12 = {
+		DisplayName = "V12",
+		IdlePitch = 0.62,
+		TopPitch = 2.15,
+		-- Smooth and dense: stacked fifths and octaves with a chorus shimmer.
+		Layers = { { Ratio = 1.5, Volume = 0.35 }, { Ratio = 2, Volume = 0.18 }, { Ratio = 0.5, Volume = 0.2 } },
+		Low = 0,
+		Mid = 1,
+		High = 3,
+		Distortion = 0.1,
+		Chorus = true,
+		Induction = "NA",
+		Volume = 0.48,
+	},
 }
 
 -- Every car the player can drive. Add new cars here; PlayerData stores the
@@ -34,6 +175,7 @@ local Vehicles: { [string]: Vehicle } = {
 		SteerFullMph = 20,
 		StraightenRate = 1,
 		GripAccel = 350,
+		Engine = "I4",
 	},
 	HotHatch = {
 		DisplayName = "Hot Hatch",
@@ -49,6 +191,7 @@ local Vehicles: { [string]: Vehicle } = {
 		SteerFullMph = 18,
 		StraightenRate = 1,
 		GripAccel = 380,
+		Engine = "I5",
 	},
 	Muscle = {
 		DisplayName = "Muscle",
@@ -64,6 +207,7 @@ local Vehicles: { [string]: Vehicle } = {
 		SteerFullMph = 20,
 		StraightenRate = 1,
 		GripAccel = 360,
+		Engine = "V8",
 	},
 	Supercar = {
 		DisplayName = "Supercar",
@@ -79,12 +223,19 @@ local Vehicles: { [string]: Vehicle } = {
 		SteerFullMph = 18,
 		StraightenRate = 1,
 		GripAccel = 420,
+		Engine = "V12",
 	},
 }
 
 local CarConfig = {
 	DefaultVehicle = "Starter",
 	Vehicles = Vehicles,
+	Engines = Engines,
+	-- Engines for AI cars, by traffic skin / police kind (quieter, see CarSounds).
+	TrafficEngines = { Sedan = "I4", Hatchback = "I4", SUV = "V6", BoxTruck = "V8" },
+	-- Police, by the cruiser's "Agency" attribute (Abdur's): County runs old V8s,
+	-- Sheriff twin-turbo V6 utilities, State twin-turbo V8 interceptors.
+	PoliceEngines = { County = "V8", Sheriff = "V6TT", State = "V8TT" },
 
 	PlayerColors = {
 		Color3.fromRGB(214, 40, 40),
