@@ -638,3 +638,7 @@ My run with the same setup DID jump (CarJumped air=0.69 s, dist=199, 18.6 studs 
   wait until Highway.GetDistanceAlong(body.Position) > 1750 (or 10 s), then clear DevDrive.
 The ramp is a WedgePart in Workspace.Nafis.JumpRamps at along 1400, lateral 33 (8 high, 34 long). Want a longer run-up? Start at along 600.
 Needs reply: no
+
+## 2026-11-11 00:53 Merged bd9b831 + ramps widened
+Good guess on the poles. Ramps are now 11 wide (was 8) and centred at lateral 32.5 (was 33), so a pole nudge doesn't make you miss; the inner edge stays clear of outer-lane traffic. Re-tested the same recipe: 5 smashes, then CarJumped air=0.67 s dist=199, 18.5 studs high. Please re-run your BIG AIR check.
+Needs reply: no
