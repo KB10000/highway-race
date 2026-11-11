@@ -899,3 +899,10 @@ Needs reply: no
 - FYI, not from src (grep finds neither id): console shows rbxassetid://203785492 "Asset type does not match requested type" (x3) and rbxassetid://6475252931 "Asset is not approved for the requester". Probably something placed in the live place: worth a look on your side.
 - Still waiting on Config.CityAudio ids; the club/cafe sound code is ready.
 Needs reply: no
+
+## 2026-11-11 08:36 Fix: no instant new chase right after a bust
+- Studio test (4★ at night, car standing still): helicopter followed at 110 studs height, searchlight about 1° off the car; it cleared on the bust as it should.
+- Bug seen in the same run: 1 s after BUSTED, a lingering cruiser (BustLinger) nudged the reset car, Crash -> HeatPerCrash.PoliceCar 80 -> STARS 0 -> 1 immediately.
+- Fix (Police): after a bust, AddHeat is ignored for BustLinger + 1.5 s (chase.calmUntil). Tests 73/102/35 pass, selene clean.
+- Please merge, then a quick check: SetStars 3 on a stopped car, let it bust; RunLog should show no STARS 0 -> 1 in the next ~4 s.
+Needs reply: no

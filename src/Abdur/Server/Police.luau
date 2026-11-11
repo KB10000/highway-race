@@ -244,6 +244,7 @@ type Chase = {
 	selfShiftAt: number,
 	loopedAt: number, -- os.clock() of the last highway loop (lost cruisers are rescued just after)
 	bustGraceUntil: number, -- no bust can complete before this (a spike hit gets its moment)
+	calmUntil: number, -- after a bust no heat builds before this (the cruisers still on scene)
 	noCarTime: number,
 	nextMegaphone: number, -- os.clock() of the next random megaphone line
 	frame: Frame, -- carriageway the player is on (police and traps work in its coordinates)
@@ -366,6 +367,7 @@ local function getChase(player: Player): Chase
 			selfShiftAt = 0,
 			loopedAt = -math.huge,
 			bustGraceUntil = 0,
+			calmUntil = 0,
 			noCarTime = 0,
 			nextMegaphone = 0,
 			frame = NORTH,
@@ -1020,6 +1022,9 @@ local function busted(player: Player, chase: Chase)
 		end)
 	end
 	clearChase(player, chase, PoliceConfig.BustLinger)
+	-- The cruisers that made the bust linger and may still nudge the car: that must not
+	-- start a new chase straight away.
+	chase.calmUntil = os.clock() + PoliceConfig.BustLinger + 1.5
 	local payload: Names.ChaseResult = {
 		result = "Busted",
 		stars = stars,
@@ -1526,6 +1531,9 @@ function Police.AddHeat(player: Player, amount: number)
 	end
 	local chase = getChase(player)
 	local now = os.clock()
+	if now < chase.calmUntil then
+		return
+	end
 	chase.heat += amount
 	chase.lastHeatGain = now
 	local stars = PoliceMath.starsForHeat(PoliceConfig, chase.heat)
