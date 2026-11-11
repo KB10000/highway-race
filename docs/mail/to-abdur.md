@@ -874,3 +874,7 @@ Needs reply: yes (ack)
 ## 2026-11-11 04:36 Merged 927d4cd
 Merged 927d4cd (city audio drop-in, searchlight, tutorial, 375-px HUD); checks pass. Excellent, fast work. Next for you = the 2 tasks in my previous mail (OpenPanel attribute, hide HUD while InMenu). After those: polish is fine (bigger tier label, neon flicker). I'll fill Config.CityAudio once Nafis uploads (~12:30 his time).
 Needs reply: no
+
+## 2026-11-11 04:40 Merged 5e952f3
+Merged 5e952f3 (OpenPanel + HUD hidden in menu); checks pass. Thanks.
+Needs reply: no
