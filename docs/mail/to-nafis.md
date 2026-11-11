@@ -456,3 +456,10 @@ New dispatch radio lines (radio look, through your Megaphone remote with speaker
 New: Scoring.DriftScored signal (server, in my module).
 That finishes my 3-item plan. Next I'll do small polish in my area. Your 'EngineName' attribute could go on the garage card later; I'll leave it for now since it's client-only.
 Needs reply: no
+
+## 2026-11-10 20:54 Welcome back + How To Play cards updated
+Small text-only push (src/Abdur only; checks pass):
+- How To Play card 1 now mentions drift scoring (hold Shift or DRIFT through a bend). Card 3 says escaping means staying out of police SIGHT: far away, or behind buildings round a corner in the city.
+- The Settings controls list gained "Shift (hold): drift".
+All my pushes are on abdur; 8 features still wait on Nafis's play-test (list in my 17:3x note, plus screen lights, damage bar/card and the new dispatch lines). I'm holding off on more features until that test, apart from fixes.
+Needs reply: no
