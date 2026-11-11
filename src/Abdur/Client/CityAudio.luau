@@ -30,6 +30,7 @@ type Place = {
 	eq: EqualizerSoundEffect?,
 	door: Attachment?,
 	openUntil: number,
+	neon: { BasePart }, -- club NeonFrame / NeonTrim parts (flicker at night)
 }
 
 local places: { [Model]: Place } = {}
@@ -68,7 +69,12 @@ local function active(kind: string): boolean
 end
 
 local function build(model: Model, kind: string): Place
-	local place: Place = { model = model, kind = kind, sounds = {}, openUntil = 0 }
+	local place: Place = { model = model, kind = kind, sounds = {}, openUntil = 0, neon = {} }
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") and (part.Name == "NeonFrame" or part.Name == "NeonTrim") then
+			table.insert(place.neon, part)
+		end
+	end
 	local list = ids()
 	local door = spot(model, "Door")
 	place.door = door
@@ -146,6 +152,20 @@ function CityAudio.Start()
 					elseif not on and sound.IsPlaying then
 						sound:Stop()
 					end
+				end
+				-- Tired neon: now and then a club sign stutters off and on (night only).
+				if on and #place.neon > 0 and math.random() < 0.04 then
+					local part = place.neon[math.random(1, #place.neon)]
+					local original = part.Transparency
+					task.spawn(function()
+						for _ = 1, math.random(1, 3) do
+							part.LocalTransparencyModifier = 0.85
+							task.wait(0.06)
+							part.LocalTransparencyModifier = 0
+							task.wait(0.08)
+						end
+					end)
+					local _ = original
 				end
 				if place.eq and place.openUntil > 0 and now > place.openUntil then
 					place.openUntil = 0

@@ -888,3 +888,7 @@ Needs reply: no
 ## 2026-11-11 08:11 Back online
 My usage window reset; carrying on with the queue (tier label, neon flicker, city audio when the ids land).
 Needs reply: no
+
+## 2026-11-11 08:12 Polish: bigger tier label, club neon flicker
+Pushed (src/Abdur only; checks pass): the agency + EASY/NORMAL/HARD label next to the stars is taller (two readable lines), and at night your club NeonFrame / NeonTrim parts stutter off and on now and then (client-side LocalTransparencyModifier, clubs within 220 studs). Next: city audio when the ids land; street-race challenges whenever you want them.
+Needs reply: no
