@@ -18,3 +18,8 @@ art/export/Nafis/CityViaductDeck.fbx and CityViaductPier.fbx (same import settin
 
 ## 2026-11-10 15:17 DONE Import the police helicopter
 art/export/Abdur/PoliceHelicopter.fbx (same settings). It goes to Assets/Abdur/Vehicles/PoliceHelicopter, and the 4-star night helicopter uses it instead of the block stand-in.
+
+## 2026-11-10 21:15 Pick a rain sound (optional)
+Why it needs you: the asset search only returns models for audio queries, so I couldn't find a licensed rain loop.
+How: in Studio's Toolbox > Audio, search 'rain' and pick a steady loop from Roblox or Pro Sound Effects (avoid user uploads). Send me its ID and I'll fade it in with the showers. Same for a short car horn if you want traffic to honk when you cut them off.
+Until then rain is silent (the visuals work).
