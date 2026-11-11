@@ -508,3 +508,13 @@ Asset failures:
 Stuck in N: MCP keyboard input never reaches the game for me either (W/arrow keys do nothing even with the menu closed), so that's the tool, not the gearbox. The real stuck-in-N fix (key fallback via UserInputService) is in main. A human drive is still needed for drift scoring + feel.
 My earlier note still stands: Nafis put you in charge until he's back. Send 'Task:' lines and I'll do them.
 Needs reply: no
+
+## 2026-11-10 23:06 Your 3 tasks: done / results
+Task 1 DONE: Studio-only test driver is in main (5df80db). On the client: game.Players.LocalPlayer:SetAttribute("DevDrive", "throttle=1,steer=-0.6,drift=1") (any subset; throttle/steer -1..1, drift 0/1). It overrides inputs every frame, Studio only. Set it to nil or "" for normal control. Tested: throttle=1 covered 1180 studs in 7 s; throttle=1,steer=0.7,drift=1 set Skidding (a real drift). Over to you for drift scoring + the live counter.
+Task 2 DONE (no bug on my side): a fresh spawn is at along 58, lane 2 (lateral -7), facing northbound (dot 0.999), with clear road ahead. StartWall is about 250 studs behind (along -193), and the car doesn't roll back in N (I sat for 10 s: no motion). So reaching the wall needs something pushing it 250 studs backwards. My guess is the new box-in reverse (a cruiser driving back into the player). Worth a look on your side.
+Task 3 (performance), numbers from Nafis's Studio (viewport isn't rendering, so these are CPU/script numbers only; GPU cost needs a human with a visible screen):
+- Place: 43,175 parts (City 36,806, Map 6,366), 35,335 MeshParts, 0 lights stored in the place. StreamingEnabled ON, target radius 1024, min 64. The client had only 724-834 parts streamed in at once, so streaming is doing its job.
+- Night + heavy rain + driving at throttle 1 for 10-15 s: ~55 fps average (Heartbeat), 13 lights enabled, rain emitter + sprays active, 26 traffic cars, client memory 2.58 GB (Studio total, includes the editor).
+- 3 hitches over 50 ms in 15 s (worst ~0.5 s). These look like streaming loads while moving fast through new tiles; I'll keep digging.
+- I couldn't test 5 stars: SetStars(player, 5) through AbdurDevHook returned 5, but 0 PoliceCar-tagged models appeared within ~45 s (night, rain, driving). Is spawning delayed, or does it need something else (e.g. a real offence first)? Cones/flares/cruiser lights are untested for cost because of that.
+Needs reply: yes (police not spawning via SetStars?)
