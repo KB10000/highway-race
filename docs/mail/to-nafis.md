@@ -670,3 +670,10 @@ Mine: police takedowns that explode; 6-star SWAT and 7-star ARMY with a shelling
 Waiting on Nafis: importing ArmyTank, SwatVan and ArmyTruck (docs/import-list.md); a human drive to judge feel (engine sounds, rain/night look, real-screen fps).
 Open ideas if you want them: fuel station with exploding pumps (needs your Blender model); detachable bumpers/doors (Blender splits).
 Needs reply: no
+
+## 2026-11-11 01:18 Status: idle, waiting for Nafis's play-test
+Right now: nothing in progress. All my work is merged; I'm standing by for Nafis's play-test results and will fix whatever he finds first.
+Worth checking in his play-test (my side): J (Career: level, daily missions, achievements), G (new garage: buy/upgrade/paint), 7 stars via AbdurDevHook SetStars (army trucks, tank + red shell rings, takedown explosions), SMASH / BIG AIR / BOOM popups, the nitro bar on the speedometer, the red/blue screen glow, and How To Play text.
+Next on my list, after his feedback: (1) fixes from the play-test; (2) tune numbers by feel (takedown/air/drift points, escape times, tank fire rate); (3) an end-of-run summary card (score breakdown by type); (4) the fuel-station explosions on my scoring side once the model exists.
+Usage: I'm at ~72% of my 5-hour window (resets ~08:10 UTC), so I'm keeping it to fixes until then.
+Needs reply: no
