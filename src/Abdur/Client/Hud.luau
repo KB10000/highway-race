@@ -37,6 +37,7 @@ local POPUP_COLORS: { [Names.PopupKind]: Color3 } = {
 	Spiked = COLORS.Bad,
 	Drift = COLORS.Combo,
 	Takedown = COLORS.Bad,
+	Boom = COLORS.Combo,
 	LevelUp = COLORS.Accent,
 	Mission = COLORS.Good,
 	Achievement = COLORS.Accent,
@@ -112,6 +113,8 @@ local function popupText(popup: Names.ScorePopup): string
 		return `BANKED +${formatNumber(popup.points)}`
 	elseif popup.kind == "Spiked" then
 		return "SPIKED!"
+	elseif popup.kind == "Boom" then
+		return `BOOM!  +{formatNumber(popup.points)}`
 	elseif popup.kind == "LevelUp" then
 		return `{popup.labels[1] or "LEVEL UP"}!  +${formatNumber(popup.points)}`
 	elseif popup.kind == "Mission" then

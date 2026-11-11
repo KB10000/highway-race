@@ -274,6 +274,23 @@ function Scoring.Start()
 
 	Contract.NearMiss:Connect(onNearMiss)
 	Contract.Crash:Connect(onCrash)
+	-- Contract v5: a traffic car the player blew up (wreck fire, chain explosion) scores
+	-- "BOOM!" into the combo. Police explosions score as takedowns instead (Police).
+	Contract.CarExploded:Connect(function(model: Model, source: Player?)
+		if
+			typeof(source) == "Instance"
+			and source:IsA("Player")
+			and source.Parent
+			and not CollectionService:HasTag(model, Names.Tags.PoliceCar)
+		then
+			local run = getRun(source)
+			local points = ScoringConfig.ExplosionPoints
+			local cashedTotal, cashedCount = ScoreMath.addBonus(ScoringConfig, run, os.clock(), points)
+			announceCombo(source, cashedTotal, cashedCount)
+			sendPopup(source, "Boom", points)
+			sendState(source, run)
+		end
+	end)
 
 	Players.PlayerAdded:Connect(function(player)
 		sendState(player, getRun(player))
