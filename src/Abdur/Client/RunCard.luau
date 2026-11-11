@@ -37,7 +37,7 @@ local ROWS = {
 		key = "BestCombo",
 		label = "BEST COMBO",
 		format = function(v: number)
-			return `x{math.floor(v)}`
+			return if v >= 1 then `x{math.floor(v)}` else "—"
 		end,
 	},
 	{ key = "Smashes", label = "SMASHES" },
@@ -46,7 +46,7 @@ local ROWS = {
 		key = "Stars",
 		label = "MOST WANTED",
 		format = function(v: number)
-			return string.rep("★", math.floor(v))
+			return if v >= 1 then string.rep("★", math.floor(v)) else "—"
 		end,
 	},
 	{
