@@ -36,7 +36,7 @@ local CONTROLS = {
 	"C: camera view",
 	"M: automatic / manual gearbox",
 	"E / Q: shift up / down (manual)",
-	"G: garage   ·   L: leaderboard   ·   P: settings   ·   H: how to play",
+	"G: garage   ·   J: career   ·   L: leaderboard   ·   P: settings   ·   H: how to play",
 }
 
 local Settings = {}
@@ -135,7 +135,7 @@ function Settings.Start()
 	gui.DisplayOrder = 7
 	gui:SetAttribute("Owner", Names.Owner)
 
-	local openButton = UiKit.MenuButton("SettingsButton", "SETTINGS", "P", 3) -- shared menu bar
+	local openButton = UiKit.MenuButton("SettingsButton", "SETTINGS", "P", 4) -- shared menu bar
 
 	local panel = Instance.new("Frame")
 	panel.Name = "Settings"

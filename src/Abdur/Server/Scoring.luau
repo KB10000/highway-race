@@ -45,6 +45,7 @@ Scoring.ComboCashed = Signal.new() :: Signal.Signal<Player, number, number> -- (
 Scoring.Crashed = Signal.new() :: Signal.Signal<Player, CrashKind> -- (player, what was hit)
 Scoring.DriftScored = Signal.new() :: Signal.Signal<Player, number> -- (player, points of a finished drift)
 Scoring.TakedownScored = Signal.new() :: Signal.Signal<Player, number, string> -- (player, points, kind)
+Scoring.Banked = Signal.new() :: Signal.Signal<Player, number, number> -- (player, cash, score banked)
 
 local runs: { [Player]: ScoreMath.RunState } = {}
 local started = false
@@ -86,6 +87,13 @@ end
 local function sendPopup(player: Player, kind: Names.PopupKind, points: number, labels: { string }?)
 	local payload: Names.ScorePopup = { kind = kind, points = points, labels = labels or {} }
 	scorePopupRemote:FireClient(player, payload)
+end
+
+-- Refills the player's nitro (contract v5, Nafis N4) as a reward for risky driving.
+local function addNitro(player: Player, amount: number)
+	if amount > 0 then
+		pcall(Contract.AddNitro, player, amount)
+	end
 end
 
 -- Announces a combo that just cashed in (popup for real combos, signal for police).
@@ -150,6 +158,7 @@ local function onNearMiss(player: Player, trafficCar: Model, distance: number)
 	sendPopup(player, "NearMiss", points, labels)
 	sendState(player, run)
 	Scoring.NearMissScored:Fire(player, points, mph)
+	addNitro(player, ScoringConfig.NitroPerNearMiss)
 end
 
 -- Drifting: the server samples each player's car (its replicated velocity) a few times
@@ -182,6 +191,7 @@ local function sampleDrifts(now: number)
 			announceCombo(player, cashedTotal, cashedCount)
 			sendPopup(player, "Drift", points)
 			Scoring.DriftScored:Fire(player, points)
+			addNitro(player, math.min(points * ScoringConfig.NitroPerDriftPoint, 0.35))
 		end
 		-- Live counter: update the HUD every sample while a drift counts, and once more
 		-- when it stops showing.
@@ -219,6 +229,7 @@ function Scoring.Takedown(player: Player, kind: string)
 	sendPopup(player, "Takedown", points, { string.upper(kind) })
 	sendState(player, run)
 	Scoring.TakedownScored:Fire(player, points, kind)
+	addNitro(player, ScoringConfig.NitroPerTakedown)
 end
 
 -- Shows a one-off callout on the player's HUD (e.g. "Spiked" from police).
@@ -248,6 +259,7 @@ function Scoring.Bank(player: Player, bonusCash: number?): number
 	if cash > 0 then
 		Contract.AwardCash(player, cash)
 		sendPopup(player, "Banked", cash, { `BANKED {banked}` })
+		Scoring.Banked:Fire(player, cash, banked)
 	end
 	return cash
 end
@@ -272,6 +284,24 @@ function Scoring.Start()
 
 	Contract.NearMiss:Connect(onNearMiss)
 	Contract.Crash:Connect(onCrash)
+	-- Contract v5: a traffic car the player blew up (wreck fire, chain explosion) scores
+	-- "BOOM!" into the combo. Police explosions score as takedowns instead (Police).
+	Contract.CarExploded:Connect(function(model: Model, source: Player?)
+		if
+			typeof(source) == "Instance"
+			and source:IsA("Player")
+			and source.Parent
+			and not CollectionService:HasTag(model, Names.Tags.PoliceCar)
+		then
+			local run = getRun(source)
+			local points = ScoringConfig.ExplosionPoints
+			local cashedTotal, cashedCount = ScoreMath.addBonus(ScoringConfig, run, os.clock(), points)
+			announceCombo(source, cashedTotal, cashedCount)
+			sendPopup(source, "Boom", points)
+			addNitro(source, ScoringConfig.NitroPerTakedown * 0.5)
+			sendState(source, run)
+		end
+	end)
 
 	Players.PlayerAdded:Connect(function(player)
 		sendState(player, getRun(player))

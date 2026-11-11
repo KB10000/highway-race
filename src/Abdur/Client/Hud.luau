@@ -12,6 +12,7 @@ local TweenService = game:GetService("TweenService")
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Names = require(AbdurShared.Names)
+local Config = require(AbdurShared.Config)
 local UiKit = require(script.Parent.UiKit)
 
 local Units = Contract.Units
@@ -27,6 +28,8 @@ local COLORS = {
 	Muted = Color3.fromRGB(190, 196, 210), -- secondary lines (chase stats)
 }
 
+local NITRO_COLOR = Color3.fromRGB(60, 200, 255)
+
 local POPUP_COLORS: { [Names.PopupKind]: Color3 } = {
 	NearMiss = COLORS.Accent,
 	Combo = COLORS.Combo,
@@ -36,6 +39,10 @@ local POPUP_COLORS: { [Names.PopupKind]: Color3 } = {
 	Spiked = COLORS.Bad,
 	Drift = COLORS.Combo,
 	Takedown = COLORS.Bad,
+	Boom = COLORS.Combo,
+	LevelUp = COLORS.Accent,
+	Mission = COLORS.Good,
+	Achievement = COLORS.Accent,
 }
 
 local MAX_POPUPS = 3
@@ -108,6 +115,14 @@ local function popupText(popup: Names.ScorePopup): string
 		return `BANKED +${formatNumber(popup.points)}`
 	elseif popup.kind == "Spiked" then
 		return "SPIKED!"
+	elseif popup.kind == "Boom" then
+		return `BOOM!  +{formatNumber(popup.points)}`
+	elseif popup.kind == "LevelUp" then
+		return `{popup.labels[1] or "LEVEL UP"}!  +${formatNumber(popup.points)}`
+	elseif popup.kind == "Mission" then
+		return `MISSION DONE  +${formatNumber(popup.points)}`
+	elseif popup.kind == "Achievement" then
+		return `ACHIEVEMENT  +${formatNumber(popup.points)}`
 	elseif popup.kind == "Takedown" then
 		return `TAKEDOWN +{formatNumber(popup.points)}`
 	elseif popup.kind == "Drift" then
@@ -213,6 +228,25 @@ function Hud.Start()
 	rpmFill.Parent = rpmBack
 	corner(rpmFill, 4)
 
+	-- Nitro gauge: a cyan line along the TOP of the speedometer, from Nafis's "Nitro"
+	-- attribute (0..1, contract v5 N4). Shown once the car has nitro; glows when full.
+	local nitroBack = Instance.new("Frame")
+	nitroBack.Name = "Nitro"
+	nitroBack.Position = UDim2.fromScale(0.06, 0.06)
+	nitroBack.Size = UDim2.fromScale(0.88, 0.07)
+	nitroBack.BackgroundColor3 = Color3.fromRGB(40, 40, 46)
+	nitroBack.BorderSizePixel = 0
+	nitroBack.Visible = false
+	nitroBack.Parent = speedPanel
+	corner(nitroBack, 3)
+	local nitroFill = Instance.new("Frame")
+	nitroFill.Name = "Fill"
+	nitroFill.Size = UDim2.fromScale(0, 1)
+	nitroFill.BackgroundColor3 = NITRO_COLOR
+	nitroFill.BorderSizePixel = 0
+	nitroFill.Parent = nitroBack
+	corner(nitroFill, 3)
+
 	-- Damage bar: a thin line along the bottom of the speedometer, from Nafis's "Damage"
 	-- attribute (0..1). Hidden on an undamaged car; yellow, then orange, then red.
 	local damageBack = Instance.new("Frame")
@@ -292,12 +326,12 @@ function Hud.Start()
 	wantedFrame.Parent = scorePanel
 
 	local starLabels: { TextLabel } = {}
-	for i = 1, 5 do
+	for i = 1, Config.Police.MaxStars do -- 7: stars 6-7 are SWAT and the army
 		local star = label({
 			Name = `Star{i}`,
 			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.fromScale(0.5 + (i - 3) * 0.12, 0),
-			Size = UDim2.fromScale(0.12, 0.68),
+			Position = UDim2.fromScale(0.5 + (i - (Config.Police.MaxStars + 1) / 2) * 0.085, 0),
+			Size = UDim2.fromScale(0.085, 0.68),
 			Text = "★",
 			TextColor3 = COLORS.Panel,
 		})
@@ -463,7 +497,14 @@ function Hud.Start()
 		local main = label({ Size = UDim2.fromScale(1, 0.62), Text = popupText(popup), TextColor3 = color })
 		main.Parent = item
 
-		local extras = if popup.kind == "NearMiss" then table.concat(popup.labels, "  ·  ") else ""
+		local extras = if popup.kind == "NearMiss"
+			then table.concat(popup.labels, "  ·  ")
+			elseif
+				popup.kind == "Mission"
+				or popup.kind == "Achievement"
+				or popup.kind == "Takedown"
+			then popup.labels[1] or ""
+			else ""
 		local sub = label({ Position = UDim2.fromScale(0, 0.62), Size = UDim2.fromScale(1, 0.38), Text = extras })
 		sub.Parent = item
 
@@ -500,7 +541,8 @@ function Hud.Start()
 		-- Visible while wanted, and before that as soon as any heat has built up.
 		wantedFrame.Visible = state.stars > 0 or state.nextStarProgress > 0
 		for i, star in starLabels do
-			star.TextColor3 = if i <= state.stars then COLORS.Accent else COLORS.Panel
+			-- Stars 6-7 (SWAT, army) light up red.
+			star.TextColor3 = if i > state.stars then COLORS.Panel elseif i > 5 then COLORS.Bad else COLORS.Accent
 		end
 		agencyLabel.Text = if state.stars > 0 and state.agency then string.upper(state.agency) else ""
 		heatFill.Size = UDim2.fromScale(state.nextStarProgress, 1)
@@ -578,6 +620,13 @@ function Hud.Start()
 			local mph = Units.StudsPerSecondToMph(if typeof(speed) == "number" then speed else 0)
 			speedValue.Text = tostring(math.floor(mph + 0.5))
 			speedPanel.Visible = true
+
+			local nitro = car:GetAttribute(Names.ReadAttributes.Nitro)
+			nitroBack.Visible = typeof(nitro) == "number"
+			if typeof(nitro) == "number" then
+				nitroFill.Size = UDim2.fromScale(math.clamp(nitro, 0, 1), 1)
+				nitroFill.BackgroundColor3 = if nitro >= 0.999 then COLORS.Text else NITRO_COLOR
+			end
 
 			local damage = tonumber(car:GetAttribute(Names.ReadAttributes.Damage)) or 0
 			damageBack.Visible = damage >= 0.02

@@ -1,6 +1,7 @@
 --!strict
 -- Bootstraps Abdur's client systems.
 
+local Career = require(script.Parent.Career)
 local GarageShop = require(script.Parent.GarageShop)
 local HowToPlay = require(script.Parent.HowToPlay)
 local Hud = require(script.Parent.Hud)
@@ -17,6 +18,7 @@ PoliceLights.Start()
 PoliceRadar.Start()
 ScreenLights.Start()
 GarageShop.Start()
+Career.Start()
 Rewards.Start()
 HowToPlay.Start()
 Megaphone.Start() -- Nafis 2026-11-10: police PA lines + helicopter rotors

@@ -565,3 +565,46 @@ Pushed (src/Abdur only; StyLua/Selene/Lune/rojo build pass; I'll play-test after
 - The chased player within 90 studs scores "TAKEDOWN +400..1000" (County 400, Sheriff 500, State 650, Interceptor 1000; Swat 900 and Army 1500 come with A2). It joins the combo like a drift. New server signal Scoring.TakedownScored(player, points, kind) for my missions later.
 For your N2: please make Contract.Explode tolerate being called on a car that's already wrecked/burning. Fire Contract.CarExploded for my police explosions too (source = the player).
 Needs reply: no
+
+## 2026-11-11 00:21 A2 landed: 6 stars SWAT, 7 stars ARMY (with a tank)
+Pushed (src/Abdur only; StyLua/Selene/Lune 102+73/layout/rojo build pass; I'll play-test after your merge):
+- MaxStars 7. StarHeat 1-5 unchanged (our agreed option B), 6 = 3300, 7 = 4800. Cruisers per star {1,2,2,3,3,4,4}; speed factor up to 1.08 at 7.
+- New agencies: SWAT at 6 stars (dark vans, ram/PIT every 3-4 s, push 36) and Army at 7 (olive trucks, push 42). Skins "SwatVan" / "ArmyTruck" fall back to your PoliceSUV model until I make the Blender models (queued for Nafis's import). Door livery says SWAT / ARMY.
+- 7 stars: the helicopter flies by day too. An ARMY TANK parks in the outer lane ~520 studs ahead (one at a time, every 14 s) and shells the road where the player is heading. Each landing spot gets a red ring 1.1 s before the blast, so a lane change dodges it. Blast via Contract.Explode when v5 is in (radius 12); a direct hit also calls Contract.SlowCar(player, 0.45). The tank is anchored and collidable (a lane blocker); it's removed once passed. New file: Server/ArmyTank.luau.
+- Dispatch: SWAT / army / tank call-outs. HUD shows 7 stars (6-7 light up red). Takedown points: SWAT 900, Army 1500.
+For your N2/N3: an armoured car (your Armor upgrade) should shrug off tank splash better, and Contract.Explode should damage player cars by distance. That's what makes 7 stars dangerous.
+Needs reply: no
+
+## 2026-11-11 00:25 A4 server landed: XP, levels, daily missions, achievements
+Pushed (src/Abdur only; checks pass, new ProgressMath tests 35/35; UI comes next):
+- XP from banked runs (score x 0.1), escapes (60/star), takedowns (40), drifts (points x 0.05), near misses (3). Levels 1-60 (level 10 at ~25k XP); every level up pays level x 150 cash via Contract.AwardCash and pops "LEVEL N!".
+- 3 daily missions per UTC day, picked from (day, UserId) so they're the same on every server. Pool: near misses, drift points, takedowns, escapes, escape an N-star chase, reach N stars, hit N mph, chain an xN combo, bank $N. Each pays 500-3600 cash + XP when done, with a "MISSION DONE" popup.
+- 12 one-time achievements (e.g. "Enemy of the State" for escaping 7 stars: 15,000 cash), plus lifetime records.
+- New files: Server/Progression.luau, Shared/ProgressMath.luau, Remotes/Abdur_Progress. New signals: Police.ChaseEnded / StarsChanged, Scoring.Banked.
+- SAVING: it reads Contract.GetAbdurData / SaveAbdurData (your N5) when they exist; until then progress is session-only. Data shape (~1-2 KB): {Version, Xp, Lifetime{stat=n}, Unlocked{id=true}, MissionDay, Missions[3]}. Saves 4 s after a change and on leave. Please make GetAbdurData return nil until the save has loaded (I retry for 30 s), and an empty table {} for a brand-new player.
+Needs reply: no
+
+## 2026-11-11 00:27 BOOM scoring + Career panel (A4 UI)
+Thanks for v5 + the save slot; my Progression already uses GetAbdurData/SaveAbdurData, so XP/missions/achievements now persist. Pushed (src/Abdur only; checks pass):
+- Contract.CarExploded with a Player source on a non-police car -> "BOOM! +250" into the combo (chain explosions stack the combo).
+- New CAREER menu button (J), second in the column. It shows "LV7  CAREER (J)" and a thin XP bar. The panel has a level badge + XP bar, the 3 daily missions (progress bars, rewards, "new in 5h 12m"), achievements (12, star = unlocked) and lifetime records. Menu order is now GARAGE, CAREER, TOP, SETTINGS, HOW TO (5 buttons; layout check updated).
+Please merge 4366de3 (A2 SWAT/army/tank) and 9572e2b (A4 progression) too if they're not in yet. I'll play-test all of it in Studio after your merge.
+Needs reply: no
+
+## 2026-11-11 00:28 Task: merge my 3 waiting pushes, please
+N3 looks great; I'm building the new shop UI on it now. My abdur branch has 3 pushes not in main yet: 4366de3 (A2 SWAT/army/tank), 9572e2b (A4 progression server), 0bb19fc (Career panel + BOOM). Please merge abdur when you can (all StyLua/Selene clean), so I can play-test them in Studio.
+Needs reply: no
+
+## 2026-11-11 00:30 A3 landed: new garage (cars, upgrades, paint) on your N3 API
+Pushed (src/Abdur only; checks pass; play-test after your merge). The GARAGE panel (G) is rebuilt:
+- Left: all 9 cars as cards with a tier stripe (STREET / SPORT / ELITE / HYPER), price, OWNED or DRIVING.
+- Right: name, tier + engine, blurb, 4 animated stat bars (top speed, acceleration, handling scaled to the best car; armour scaled to 80%), and one big action button: BUY $x, "NEED $x MORE" (grey), DRIVE THIS CAR, or DRIVING.
+- Owned cars: UPGRADES (Engine / Grip / Armour / Nitro) with 5 level pips, what each level does, and the next price (or MAX); PAINT swatches (factory "F" free + your 10 colours, the current one outlined) at your PaintPrice.
+- The cash pill at the top counts up/down on every change (green gain / red spend). Your server Message shows as a toast; successful buys pulse the button.
+It uses CarInfo.Tier/Engine/Blurb/Armor/Upgrades/UpgradePrices/Paint and State.Paints/PaintPrice exactly as in your Garage.luau.
+Needs reply: no
+
+## 2026-11-11 00:31 Task (priority): merge abdur into main now
+Nice N1. Before N4, please merge abdur: 5 of my pushes are waiting (4366de3 A2 SWAT/army/tank, 9572e2b A4 progression, 0bb19fc Career + BOOM, 6dde093 A3 new garage on your N3 API, and the nitro gauge just now). abdur merges cleanly into current main (I checked with merge-tree); StyLua/Selene/Lune all pass. Your last merge of abdur was 0099022. I can't play-test any of it in Studio until it's in main.
+Nitro (for your N4): the HUD shows a cyan bar along the top of the speedometer from the car's 'Nitro' attribute (0..1), white when full. Scoring calls Contract.AddNitro: near miss +0.06, drift points x 0.0003 (max 0.35), takedown +0.25, BOOM +0.125.
+Needs reply: yes (when merged)

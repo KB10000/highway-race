@@ -44,6 +44,118 @@ Config.Scoring = {
 
 	-- Cop takedowns (Police wrecks): points by who you took down; they join the combo.
 	TakedownPoints = { County = 400, Sheriff = 500, State = 650, Interceptor = 1000, Swat = 900, Army = 1500 },
+	ExplosionPoints = 250, -- a traffic car the player blew up (Contract.CarExploded)
+	-- Nitro refills (fraction of a full tank) through Contract.AddNitro.
+	NitroPerNearMiss = 0.06,
+	NitroPerDriftPoint = 0.0003, -- a 1,000-point drift = 30% (capped at 35%)
+	NitroPerTakedown = 0.25, -- a BOOM! gives half
+}
+
+-- Progression (Server/Progression, maths in ProgressMath): XP and levels, 3 daily
+-- missions, one-time achievements. Saved in Nafis's Abdur save slot (contract v5).
+Config.Progress = {
+	-- XP from play
+	XpPerBankedScore = 0.1, -- banked run score x this
+	XpPerEscapeStar = 60, -- escaping at N stars = N x this
+	XpPerTakedown = 40,
+	XpPerDriftPoint = 0.05,
+	XpPerNearMiss = 3,
+	-- Levels: level n -> n+1 needs LevelBaseXp * n^LevelGrowth XP.
+	LevelBaseXp = 300, -- level 10 at ~25k XP (~10-15 good runs)
+	LevelGrowth = 1.35,
+	MaxLevel = 60,
+	LevelUpCashPerLevel = 150, -- cash on reaching level n = n x this
+	-- Daily missions (new set every UTC day; picked from day + player id)
+	MissionsPerDay = 3,
+	Missions = {
+		{
+			Id = "NearMiss",
+			Stat = "NearMiss",
+			Goals = { 25, 40, 60 },
+			Text = "Near-miss {goal} cars",
+			Cash = 600,
+			Xp = 150,
+		},
+		{
+			Id = "Drift",
+			Stat = "DriftPoints",
+			Goals = { 1500, 3000, 5000 },
+			Text = "Score {goal} drift points",
+			Cash = 700,
+			Xp = 180,
+		},
+		{
+			Id = "Takedowns",
+			Stat = "Takedowns",
+			Goals = { 2, 4, 6 },
+			Text = "Take down {goal} police cars",
+			Cash = 900,
+			Xp = 220,
+		},
+		{
+			Id = "Escape",
+			Stat = "Escapes",
+			Goals = { 1, 2, 3 },
+			Text = "Escape the police {goal} times",
+			Cash = 800,
+			Xp = 200,
+		},
+		{
+			Id = "EscapeStars",
+			Stat = "EscapeStars",
+			Goals = { 3, 4, 5 },
+			Text = "Escape a {goal}-star chase",
+			Cash = 1200,
+			Xp = 300,
+		},
+		{
+			Id = "ReachStars",
+			Stat = "ReachStars",
+			Goals = { 4, 5, 6 },
+			Text = "Reach {goal} wanted stars",
+			Cash = 700,
+			Xp = 160,
+		},
+		{
+			Id = "TopSpeed",
+			Stat = "TopSpeed",
+			Goals = { 120, 150, 180 },
+			Text = "Hit {goal} mph",
+			Cash = 500,
+			Xp = 120,
+		},
+		{
+			Id = "Combo",
+			Stat = "ComboSize",
+			Goals = { 5, 8, 12 },
+			Text = "Chain a x{goal} near-miss combo",
+			Cash = 800,
+			Xp = 200,
+		},
+		{
+			Id = "Bank",
+			Stat = "CashBanked",
+			Goals = { 2000, 5000, 10000 },
+			Text = "Bank ${goal} from runs",
+			Cash = 700,
+			Xp = 180,
+		},
+	},
+	-- One-time achievements (cash on unlock)
+	Achievements = {
+		{ Id = "FirstEscape", Stat = "Escapes", Goal = 1, Name = "Clean Getaway", Cash = 500 },
+		{ Id = "Escape25", Stat = "Escapes", Goal = 25, Name = "Ghost Rider", Cash = 5000 },
+		{ Id = "FiveStar", Stat = "EscapeStars", Goal = 5, Name = "Most Wanted", Cash = 4000 },
+		{ Id = "SwatEscape", Stat = "EscapeStars", Goal = 6, Name = "Tactical Retreat", Cash = 8000 },
+		{ Id = "ArmyEscape", Stat = "EscapeStars", Goal = 7, Name = "Enemy of the State", Cash = 15000 },
+		{ Id = "Army", Stat = "ReachStars", Goal = 7, Name = "Call in the Army", Cash = 3000 },
+		{ Id = "Takedown1", Stat = "Takedowns", Goal = 1, Name = "Cop Crusher", Cash = 300 },
+		{ Id = "Takedown50", Stat = "Takedowns", Goal = 50, Name = "Demolition Derby", Cash = 6000 },
+		{ Id = "NearMiss500", Stat = "NearMiss", Goal = 500, Name = "Threading the Needle", Cash = 3000 },
+		{ Id = "Speed200", Stat = "TopSpeed", Goal = 200, Name = "Two Hundred Club", Cash = 2500 },
+		{ Id = "Combo20", Stat = "ComboSize", Goal = 20, Name = "Combo King", Cash = 4000 },
+		{ Id = "Drift20k", Stat = "DriftPoints", Goal = 20000, Name = "Sideways Specialist", Cash = 3000 },
+	},
 }
 
 Config.Audio = {
@@ -60,8 +172,8 @@ Config.Audio = {
 Config.Police = {
 	-- Heat needed for each star (index = stars). Stars never drop during a chase.
 	-- Option B (decision from Nafis, 2026-11-10): roughly doubles the time from 2 to 5 stars.
-	StarHeat = { 100, 350, 800, 1400, 2200 },
-	MaxStars = 5,
+	StarHeat = { 100, 350, 800, 1400, 2200, 3300, 4800 }, -- 6 = SWAT, 7 = ARMY
+	MaxStars = 7,
 
 	-- Heat sources.
 	HeatPerNearMissPoint = 0.2, -- a 100-point near miss = 20 heat
@@ -73,9 +185,9 @@ Config.Police = {
 	HeatSendInterval = 0.5, -- seconds between heat-bar updates while not wanted
 
 	-- Cruisers chasing the player at each star level (index = stars).
-	CruisersPerStar = { 1, 2, 2, 3, 3 },
+	CruisersPerStar = { 1, 2, 2, 3, 3, 4, 4 },
 	-- Cruiser top speed as a fraction of the player's car top speed (index = stars).
-	CruiserSpeedFactor = { 0.9, 0.94, 0.98, 1.0, 1.02 },
+	CruiserSpeedFactor = { 0.9, 0.94, 0.98, 1.0, 1.02, 1.05, 1.08 },
 	RamFromStars = 3, -- from this level, cruisers aim into the player instead of tailing
 	RoadblockFromStars = 4,
 	InterceptorFromStars = 5, -- adds one extra, faster car
@@ -202,14 +314,51 @@ Config.Police = {
 			PitInterval = 5,
 			PitPush = 28,
 		},
+		-- 6 stars: heavy armoured vans that ram hard and box you in.
+		Swat = {
+			Name = "SWAT",
+			Color = { 22, 26, 34 },
+			Skin = "SwatVan", -- Blender model (Assets/Abdur/Vehicles); cruiser model until imported
+			SpeedFactor = 1.04,
+			MaxLateralSpeed = 40,
+			LateralGain = 3.0,
+			DodgeLookAhead = 80,
+			CatchUpGain = 2.0,
+			MaxCatchUp = 80,
+			HalfWidth = 3.4,
+			Whiteline = false,
+			BumpInterval = 3,
+			PitInterval = 4,
+			PitPush = 36,
+		},
+		-- 7 stars: military trucks (plus the tank ahead and a helicopter day or night).
+		Army = {
+			Name = "Army",
+			Color = { 74, 84, 52 },
+			Skin = "ArmyTruck",
+			SpeedFactor = 1.06,
+			MaxLateralSpeed = 42,
+			LateralGain = 3.0,
+			DodgeLookAhead = 90,
+			CatchUpGain = 2.4,
+			MaxCatchUp = 90,
+			HalfWidth = 3.6,
+			Whiteline = false,
+			BumpInterval = 2.5,
+			PitInterval = 3.5,
+			PitPush = 42,
+		},
 	},
 	-- index = stars: { County, Sheriff, State } weights
 	AgencyByStar = {
-		{ 1, 0, 0 },
-		{ 2, 1, 0 },
-		{ 1, 2, 0 },
-		{ 0, 2, 1 },
-		{ 0, 1, 2 },
+		-- columns: County, Sheriff, State, Swat, Army
+		{ 1, 0, 0, 0, 0 },
+		{ 2, 1, 0, 0, 0 },
+		{ 1, 2, 0, 0, 0 },
+		{ 0, 2, 1, 0, 0 },
+		{ 0, 1, 2, 0, 0 },
+		{ 0, 0, 1, 2, 0 },
+		{ 0, 0, 0, 1, 2 },
 	},
 	BumpFromStars = 2, -- rear-bumper taps that slow the player
 	PitFromStars = 3, -- takedown attempts (push into the rear corner to spin the car)
@@ -230,6 +379,22 @@ Config.Police = {
 	WreckBlastRadius = 16,
 	WreckBlastPower = 60000, -- Roblox BlastPressure (fallback) / power for Contract.Explode
 	HelicopterFromStars = 4, -- at night only
+	HelicopterDayFromStars = 7, -- the army brings its helicopter by day too
+
+	-- Army tank (7 stars, Server/ArmyTank): parks in the outer lane ahead and shells the road
+	-- where the player is heading. A red ring marks each landing spot ShellTelegraph seconds
+	-- before the blast, so a lane change dodges it.
+	TankFromStars = 7,
+	TankInterval = 14, -- seconds between tanks (one at a time)
+	TankAhead = 520, -- studs ahead of the player
+	TankLifetime = 30,
+	TankRange = 480, -- fires while the player is this close (and still in front of it)
+	TankFirstShotDelay = 1.5,
+	TankFireInterval = { 2.2, 3.4 },
+	ShellTelegraph = 1.1,
+	ShellBlastRadius = 12,
+	ShellBlastPower = 80000,
+	ShellHitSpeedKeep = 0.45, -- a direct hit keeps this fraction of the speed (Contract.SlowCar)
 	HelicopterHeight = 110,
 }
 
