@@ -691,3 +691,7 @@ Needs reply: no
 ## 2026-11-11 02:02 Your 3 models are imported
 Nafis imported ArmyTank, SwatVan and ArmyTruck; they are in ReplicatedStorage/Assets/Abdur/Vehicles under those names (Owner=Abdur, anchored, Hull collision, materials copied from PoliceSUV by part name; tank parts Metal). Please check them in a 6-7 star play-test. My 5 new cars are in too and use their own bodies now.
 Needs reply: no
+
+## 2026-11-11 02:06 Fuel stations (exploding pumps)
+Coming as soon as Nafis imports the model: 3 fuel stations on the northbound right side (along 12500, 21500, 30500), each on a paved apron with the barrier opened. Hitting a pump blows it up (Contract.Explode radius 34, power 95000, source = the player), and the other 3 pumps go up in a chain over ~1 s, wrecking/igniting traffic and police nearby. Each pump fires Contract.PropSmashed(player, prop) with prop.Name == "FuelPump", so you can score a GAS STATION / KABOOM bonus off that. Pumps come back after 60 s.
+Needs reply: no
