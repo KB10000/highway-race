@@ -75,11 +75,14 @@ local random = Random.new()
 -- Drift (hold Shift / L2 / DRIFT button): grip drops so the car slides sideways
 -- while it turns harder; letting go snaps the grip back.
 local DRIFT_ACTION = "NafisDrift"
-local DRIFT_YAW = 1.9 -- steering rate multiplier while drifting
-local DRIFT_SLIP_KEEP = 1.1 -- per-second decay of sideways slide while drifting (low = long slides)
+local DRIFT_PATH = 1.15 -- how much tighter the car's path turns while drifting
+local DRIFT_MAX_SLIP = math.rad(38) -- slip angle at full steering lock
+local DRIFT_SLIP_RATE = 1.4 -- rad/s the slip angle eases toward its target
 local GRIP_RECOVER = 9 -- per-second decay of sideways slide with normal grip
 local DRIFT_MIN_SPEED = Units.MphToStudsPerSecond(15)
 local drifting = false
+local driftActive = false -- the drift model below is running this frame
+local driftSlip = 0 -- current drift slip angle (radians, + = sliding to the right)
 
 -- Studio-only test driver: set the LocalPlayer attribute "DevDrive" to e.g.
 -- "throttle=1,steer=-0.6,drift=1" (any subset; throttle/steer -1..1, drift 0/1) and
@@ -618,13 +621,32 @@ local function step(dt: number)
 	current.car:SetAttribute("RpmFraction", Transmission.RpmFraction(gearbox))
 	current.car:SetAttribute("ShiftedAt", gearbox.shiftedAt)
 
-	-- Sideways slide: drifting lets it build and keeps it; normal grip kills it fast.
+	-- Sideways slide. Normal grip kills any slide fast. Drifting: the car's path turns at
+	-- about the normal steering rate while the nose swings out to a slip angle set by the
+	-- steering (full lock = DRIFT_MAX_SLIP, counter-steer brings it back), easing at
+	-- DRIFT_SLIP_RATE. Heading = path + slip, so the slide is steady and controllable.
+	local steer = if dev then dev.steer else current.seat.SteerFloat
 	local isDrifting = drifting and speed > DRIFT_MIN_SPEED
-	local lateral = body.CFrame:VectorToObjectSpace(body.AssemblyLinearVelocity).X
-	lateral *= math.exp(-(if isDrifting then DRIFT_SLIP_KEEP else GRIP_RECOVER) * dt)
+	local actualLateral = body.CFrame:VectorToObjectSpace(body.AssemblyLinearVelocity).X
+	local lateral
+	local slipRate = 0
 	if isDrifting then
 		speed = math.max(speed - stats.coast * 0.4 * dt, 0) -- a drift scrubs a little speed
 		current.speed = speed
+		if not driftActive then
+			driftActive = true
+			driftSlip = math.clamp(math.atan2(actualLateral, math.max(speed, 1)), -DRIFT_MAX_SLIP, DRIFT_MAX_SLIP)
+		end
+		-- Steering left (steer < 0) swings the nose left of the path: the car slides right (+).
+		local target = -steer * DRIFT_MAX_SLIP
+		local slipStep = math.clamp(target - driftSlip, -DRIFT_SLIP_RATE * dt, DRIFT_SLIP_RATE * dt)
+		driftSlip += slipStep
+		slipRate = if dt > 0 then slipStep / dt else 0
+		lateral = speed * math.tan(driftSlip)
+	else
+		driftActive = false
+		driftSlip = 0
+		lateral = actualLateral * math.exp(-GRIP_RECOVER * dt)
 	end
 	-- Tyres sliding (drift, sideways slip, spin-out, hard braking at speed): Client/SkidMarks
 	-- lays rubber and smoke while this is set.
@@ -654,10 +676,10 @@ local function step(dt: number)
 	local speedRatio = math.clamp(absSpeed / stats.maxSpeed, 0, 1)
 	local steerRate = (stats.steerRateLow + (stats.steerRateHigh - stats.steerRateLow) * speedRatio) * steerFade
 	local direction = if speed >= 0 then 1 else -1
-	local steer = if dev then dev.steer else current.seat.SteerFloat
 	local yawRate = -steer * steerRate * direction
 	if isDrifting then
-		yawRate *= DRIFT_YAW
+		-- The path turns a little tighter than normal; the nose turns extra while the slip grows.
+		yawRate = yawRate * DRIFT_PATH + slipRate
 	elseif math.abs(steer) < 0.05 and speed > 0 then
 		-- Arcade assist: with no steering input, straighten up along the nearest road axis
 		-- (either way along the highway, or across it on city cross streets) so a lane
