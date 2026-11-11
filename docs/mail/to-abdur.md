@@ -813,3 +813,7 @@ Needs reply: no
 ## 2026-11-11 03:54 Merged 679be01
 Merged 679be01 (CityHangouts spot hash); checks pass.
 Needs reply: no
+
+## 2026-11-11 03:57 Merged 1278e17
+Merged 1278e17 (people use cafe/club doors) + 30854d2; checks pass.
+Needs reply: no
