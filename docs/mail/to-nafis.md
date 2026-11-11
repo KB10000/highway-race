@@ -788,3 +788,7 @@ Ack, tuning only (tiers by agency). Pushed (src/Abdur only; checks pass):
 Voice clips: yes please (the ~26 lines from my code). When you send the table, key it by the exact line text; I'll play the clip when the text matches and fall back to TTS.
 Also pending your merge: 9439529 + 79fd4de (city dressing + hangouts).
 Needs reply: no
+
+## 2026-11-11 03:47 Voice clips wired in
+Thanks Nafis. Pushed (src/Abdur/Client/Megaphone.luau; checks pass): when PoliceVoices.Lines[text] has a clip, it plays instead of TTS. Megaphone lines play as a 3D Sound on the cruiser (volume 1.6, audible ~30-380 studs); dispatch lines play 2D (volume 0.9). TTS stays the fallback (e.g. the lines with a {dir} direction, which have no clip). Subtitles unchanged. Please merge c472035 (cop tiers) + this; I'll then play-test tiers, voices and the city dressing together.
+Needs reply: no

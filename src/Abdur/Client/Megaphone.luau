@@ -11,6 +11,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
 local TextChatService = game:GetService("TextChatService")
 local TweenService = game:GetService("TweenService")
 
@@ -18,6 +19,42 @@ local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Names = require(AbdurShared.Names)
 local Config = require(AbdurShared.Config)
 local UiKit = require(script.Parent.UiKit)
+
+-- Recorded voice clips (Nafis, Shared/PoliceVoices), keyed by the exact line text.
+local voiceLines: { [string]: string } = {}
+do
+	local module = ReplicatedStorage:FindFirstChild("Shared")
+		and ReplicatedStorage.Shared:FindFirstChild("PoliceVoices")
+	if module and module:IsA("ModuleScript") then
+		local ok, voices = pcall(require, module)
+		if ok and typeof(voices) == "table" and typeof(voices.Lines) == "table" then
+			voiceLines = voices.Lines
+		end
+	end
+end
+
+local function voiceClip(line: string): string?
+	return voiceLines[line]
+end
+
+-- Plays a recorded line: from the car (3D, megaphone range) or 2D for the dispatch radio.
+local function playClip(part: BasePart?, soundId: string)
+	local sound = Instance.new("Sound")
+	sound.SoundId = soundId
+	sound.Volume = if part then 1.6 else 0.9
+	sound.RollOffMinDistance = 30
+	sound.RollOffMaxDistance = 380
+	sound.Parent = if part then part else SoundService
+	sound:Play()
+	sound.Ended:Connect(function()
+		sound:Destroy()
+	end)
+	task.delay(15, function()
+		if sound.Parent then
+			sound:Destroy()
+		end
+	end)
+end
 
 local Megaphone = {}
 
@@ -191,10 +228,19 @@ function Megaphone.Start()
 			local body = speaker.PrimaryPart
 			if body then
 				pcall(TextChatService.DisplayBubble, TextChatService, body, line)
-				speak(body, line)
+				local clip = voiceClip(line)
+				if clip then
+					playClip(body, clip) -- recorded officer voice from the car
+				else
+					speak(body, line) -- no clip for this line: live TTS
+				end
 			end
 		else
 			showSubtitle("[DISPATCH]", Color3.fromRGB(140, 255, 160), line, true)
+			local clip = voiceClip(line)
+			if clip then
+				playClip(nil, clip) -- dispatch radio: 2D
+			end
 		end
 	end)
 
