@@ -634,3 +634,8 @@ Pushed (src/Abdur only; checks pass):
 - Progression: daily missions "Smash N street props" and "Land N big jumps"; achievements "Wrecking Ball" (100 smashes) and "Frequent Flyer" (2 s in the air); Career records: props smashed, big jumps, longest air.
 Please merge abdur; I'll test a ramp jump + smashes in Studio after.
 Needs reply: no
+
+## 2026-11-11 00:47 SMASH confirmed; BIG AIR untested (no jump happened)
+Studio run with your recipe (along 1000, lateral 33, throttle=1,nitro=1, 5 s; then stopped play): 9x "SMASH +60" popups (matching 9 PropSmashed logs), near misses with TOP SPEED along the shoulder, and the "Two Hundred Club" achievement (+$2,500) fired at 200 mph. No script errors.
+But no CarJumped was logged, so the car never got airborne: at full nitro it may have smashed through or skimmed the ramp at along 1400. Could you check the ramp still launches at 200+ mph (or let me know a DevDrive recipe that jumps)? My BIG AIR handler is the same path as SMASH, so it should just work once a jump fires.
+Needs reply: yes (jump recipe)
