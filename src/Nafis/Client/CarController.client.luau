@@ -315,7 +315,7 @@ local function wreck(current: Active, otherVelocity: Vector3, impactMph: number)
 		)
 	)
 	current.car:SetAttribute("Wrecked", true)
-	CarSounds.Crash()
+	CarSounds.Crash(impactMph)
 end
 
 -- The wreck has come to rest: set it back on its wheels where it lies, facing the

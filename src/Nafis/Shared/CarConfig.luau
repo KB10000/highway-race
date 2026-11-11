@@ -536,6 +536,23 @@ local CarConfig = {
 		CrashVolume = 0.8,
 	},
 
+	-- Driving sounds generated for this game (ElevenLabs, audio-raw/elevenlabs/drive).
+	-- Empty = that layer is off (Crash falls back to Sounds.Crash). Client/CarSounds.
+	DrivingSounds = {
+		CrashHeavy = {} :: { string }, -- metal crunch + glass, impacts over HeavyMph
+		CrashLight = {} :: { string }, -- bumper thump
+		HeavyMph = 60,
+		Screech = "", -- loop; volume follows sideways slip (drifts, handbrake)
+		ScreechVolume = 0.55,
+		ScreechSlipMph = { 12, 45 }, -- silent below the first, full at the second
+		Wind = "", -- loop; volume follows speed
+		WindVolume = 0.35,
+		WindMph = { 70, 220 },
+		Horn = {} :: { string }, -- a traffic car you cut past within HornDistance may honk
+		HornChance = 0.35,
+		HornDistance = 7,
+	},
+
 	Camera = {
 		-- Cycled with C / gamepad Y / the touch button. The first is the default.
 		Modes = { "Chase", "Outside", "Dashboard", "FirstPerson" },

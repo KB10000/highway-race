@@ -20,6 +20,8 @@ local Units = Contract.Units
 local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
 
 local S = CarConfig.Sounds
+local D = CarConfig.DrivingSounds
+local updateDriving: (BasePart?, number) -> ()
 local player = Players.LocalPlayer
 
 local CarSounds = {}
@@ -371,6 +373,64 @@ local function updateEngine(state: EngineState, dt: number, camPos: Vector3, min
 	state.lastThrottle = throttle
 end
 
+-- Tyre screech (sideways slip) and wind (speed) loops on the local car.
+local driving: { screech: Sound?, wind: Sound?, body: BasePart? } = {}
+
+local function ramp(value: number, range: { number }): number
+	return math.clamp((value - range[1]) / (range[2] - range[1]), 0, 1)
+end
+
+updateDriving = function(body: BasePart?, dt: number)
+	if driving.body ~= body then
+		for _, key in { "screech", "wind" } do
+			local s = (driving :: any)[key]
+			if s then
+				s:Destroy();
+				(driving :: any)[key] = nil
+			end
+		end
+		driving.body = body
+		if body then
+			if D.Screech ~= "" then
+				driving.screech = makeSound(D.Screech, 0, body, true)
+			end
+			if D.Wind ~= "" then
+				driving.wind = makeSound(D.Wind, 0, body, true)
+			end
+		end
+	end
+	if not body then
+		return
+	end
+	local velocity = body.AssemblyLinearVelocity
+	local flat = Vector3.new(velocity.X, 0, velocity.Z)
+	local right = body.CFrame.RightVector
+	local rightFlat = Vector3.new(right.X, 0, right.Z)
+	local slipMph = if rightFlat.Magnitude > 0.2
+		then Units.StudsPerSecondToMph(math.abs(flat:Dot(rightFlat.Unit)))
+		else 0 -- on its side: no tyres on the road
+	local mph = Units.StudsPerSecondToMph(flat.Magnitude)
+	local k = math.clamp(dt * 8, 0, 1)
+	local screech = driving.screech
+	if screech then
+		local wrecked = body.Parent and body.Parent:GetAttribute(Contract.Attributes.Wrecked)
+		local target = if wrecked then 0 else D.ScreechVolume * ramp(slipMph, D.ScreechSlipMph)
+		screech.Volume += (target - screech.Volume) * k
+		screech.PlaybackSpeed = 0.9 + 0.2 * ramp(slipMph, D.ScreechSlipMph)
+		if screech.Volume > 0.01 and not screech.IsPlaying then
+			screech:Play()
+		end
+	end
+	local wind = driving.wind
+	if wind then
+		wind.Volume += (D.WindVolume * ramp(mph, D.WindMph) - wind.Volume) * k
+		wind.PlaybackSpeed = 0.85 + 0.3 * ramp(mph, D.WindMph)
+		if wind.Volume > 0.01 and not wind.IsPlaying then
+			wind:Play()
+		end
+	end
+end
+
 local function update(dt: number)
 	buildsThisFrame = 0
 	local camera = workspace.CurrentCamera
@@ -387,6 +447,7 @@ local function update(dt: number)
 
 	-- Whoosh when the local car passes close to a traffic car.
 	local body = mine and mine.PrimaryPart
+	updateDriving(body, dt)
 	if not body then
 		return
 	end
@@ -410,6 +471,16 @@ local function update(dt: number)
 					whoosh:Destroy()
 				end)
 				whoosh:Play()
+				-- A really tight cut: the driver you just passed leans on the horn.
+				local gap = math.abs(Highway.GetLateralOffset(trafficBody.Position) - lateral)
+				if #D.Horn > 0 and gap < D.HornDistance and math.random() < D.HornChance then
+					local horn = D.Horn[math.random(1, #D.Horn)]
+					task.delay(0.15 + math.random() * 0.2, function()
+						if trafficBody.Parent then
+							playOneShot(horn, 0.9, trafficBody, 0.94 + math.random() * 0.12)
+						end
+					end)
+				end
 			end
 		else
 			passState[traffic] = nil
@@ -425,10 +496,17 @@ function CarSounds.FlameShot(at: Instance)
 	end
 end
 
--- Plays the crash sound at the local car.
-function CarSounds.Crash()
+-- Plays the crash sound at the local car: a recorded heavy or light take by impact speed
+-- (unknown = heavy), or the stock crash until those are uploaded.
+function CarSounds.Crash(impactMph: number?)
 	local car = localCar()
 	local body = car and car.PrimaryPart
+	local takes = if impactMph and impactMph < D.HeavyMph and #D.CrashLight > 0 then D.CrashLight else D.CrashHeavy
+	if #takes > 0 then
+		local volume = if takes == D.CrashLight then 0.8 else 1
+		playOneShot(takes[math.random(1, #takes)], volume, body or SoundService, 0.94 + math.random() * 0.12)
+		return
+	end
 	local sound = makeSound(S.Crash, S.CrashVolume, body or SoundService, false)
 	sound.PlaybackSpeed = 0.95 + math.random() * 0.15
 	sound.Ended:Once(function()
