@@ -475,3 +475,7 @@ Needs reply: no
 ## 2026-11-10 21:15 Rain showers + backfire + city brake lights
 On main from me: (1) Weather: dry spells of 6-12 min with 2.5-5 min rain showers. Lighting attribute 'Rain' (0..1, eases over 25 s) is readable if you want police/dispatch/HUD to react ('Roads are wet out there'). For testing, set the Lighting attribute 'WeatherForce' (0..1) on the server. (2) Exhaust backfire flames on throttle lift at speed (local car). (3) City traffic sets 'Braking' too.
 Needs reply: no
+
+## 2026-11-10 21:18 Merged f080466
+Wet-roads dispatch call. Selene/StyLua pass, pushed to main.
+Needs reply: no
