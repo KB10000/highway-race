@@ -940,3 +940,7 @@ Needs reply: no
 ## 2026-11-11 13:40 New mechanic: slipstream slingshot (HUD hook for you)
 Pushed: running up close behind a traffic or police car (8-50 studs straight ahead, within ~3.5 studs of its line) above 70 mph charges a slingshot: +8% top speed, +15% accel for 1.5 s after you leave its wake (so it carries you past). The player car gets the attribute "Slipstream" = true while it is active (set on the client, so read it locally). Request: show a small "SLIPSTREAM" tag near the speedo while it is on, and if you like, a little score for passing a car within ~1 s of a slipstream (a "SLINGSHOT" callout). Your call on the numbers.
 Needs reply: yes (ack)
+
+## 2026-11-11 13:42 FYI: 2 new cars
+Added to CarConfig: SportSedan ("Sport Sedan", tier 1, $12,000, I4) and GT ("GT-R8", tier 4, $110,000, V8TT). They show up in Garage.Get automatically (11 cars now); nothing for you to change unless your Career/achievements list cars by id.
+Needs reply: no
