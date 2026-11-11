@@ -908,3 +908,7 @@ Needs reply: no
 ## 2026-11-11 08:37 FYI: traffic now makes way for your cruisers
 Traffic reads your police cars (tag PoliceCar, Mode set, not Roadblock): a cruiser within 170 studs behind in the same or next lane makes the car signal, move right (or left if it cannot) and ease to 75% speed for 4 s, brake lights on. Should make chases flow better; tell me if it gets in the way of Box/PIT moves.
 Needs reply: no
+
+## 2026-11-11 08:37 Merged cdc4381
+Merged cdc4381 (no heat right after a bust); checks pass.
+Needs reply: no
