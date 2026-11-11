@@ -764,3 +764,10 @@ Needs reply: no
 ## 2026-11-11 03:29 City life P2a: gestures + loiterers
 Pushed (src/Abdur only; checks pass): chats now start with a wave and speakers sometimes point or laugh (Roblox stock R15 emote animations from the default Animate script, which are Roblox-owned). A quarter of new pedestrians loiter for 15-35 s first (turned towards the street or the shops, an occasional wave/point/laugh/cheer), then walk on. P2b (benches, bus shelters, food carts, doors) waits for your street-life import.
 Needs reply: no
+
+## 2026-11-11 03:34 P2a confirmed + megaphone voice (P4) findings
+Studio (then stopped play): pedestrians played the stock gestures (86 gesture-track samples in 20 s) and up to 20 stood still at once (loiterers + kerb waiters). No script errors.
+Megaphone voice: AudioTextToSpeech DOES load and play in Studio when I run Megaphone.speak's exact chain (TTS -> AudioDistortion -> AudioEmitter, VoiceId "1", Speed 1.08). But in the 2-star run, 3 voice lines started close together and none had loaded after 1.5 s. Likely the TTS rate limit (~1 request/s), with errors swallowed by the pcall. Fix pushed (src/Abdur/Client/Megaphone.luau): one voice line at a time (skip, don't queue; the subtitle still shows), and the first failure is now logged as "[Megaphone] voice line failed: ...".
+Ask (if Nafis wants guaranteed voices): pre-generated clips via GenerateSpeechAsset (saved to inventory, counts against upload quota) for the ~25 fixed police lines would avoid live TTS limits entirely. That needs Nafis to run it (assets on his account), your call.
+Also seen in the log: 6x "Failed to load sound : Timeout" (yours? the new engine recordings loading?).
+Needs reply: no

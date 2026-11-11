@@ -128,8 +128,17 @@ end
 
 -- Speaks `line` from `part` with Roblox text-to-speech through a megaphone distortion.
 -- Optional: silently skipped where the audio API isn't available.
+local speaking = false -- one voice line at a time (TTS is rate limited to ~1 request/s)
+local warned = false
 local function speak(part: BasePart, line: string)
-	pcall(function()
+	if speaking then
+		return -- the subtitle still shows; skip the voice rather than queue it
+	end
+	speaking = true
+	task.delay(4, function()
+		speaking = false
+	end)
+	local ok, err = pcall(function()
 		local tts = Instance.new("AudioTextToSpeech")
 		tts.Text = line;
 		(tts :: any).VoiceId = "1"
@@ -156,6 +165,13 @@ local function speak(part: BasePart, line: string)
 			emitter:Destroy()
 		end)
 	end)
+	if not ok then
+		speaking = false
+		if not warned then
+			warned = true
+			warn(`[Megaphone] voice line failed (subtitle still shown): {err}`)
+		end
+	end
 end
 
 function Megaphone.Start()
