@@ -80,6 +80,44 @@ local DRIFT_SLIP_KEEP = 1.1 -- per-second decay of sideways slide while drifting
 local GRIP_RECOVER = 9 -- per-second decay of sideways slide with normal grip
 local DRIFT_MIN_SPEED = Units.MphToStudsPerSecond(15)
 local drifting = false
+
+-- Studio-only test driver: set the LocalPlayer attribute "DevDrive" to e.g.
+-- "throttle=1,steer=-0.6,drift=1" (any subset; throttle/steer -1..1, drift 0/1) and
+-- it replaces the player's inputs every frame. Clear it (nil or "") for normal control.
+-- Lets scripts (Studio MCP) drive the car, since simulated keys don't reach the game.
+type DevInput = { throttle: number, steer: number, drift: boolean }
+local devCache: { text: string?, input: DevInput? } = { text = nil, input = nil }
+local devWasOn = false
+local function devDrive(): DevInput?
+	if not RunService:IsStudio() then
+		return nil
+	end
+	local text = Players.LocalPlayer:GetAttribute("DevDrive")
+	if typeof(text) ~= "string" or text == "" then
+		if devWasOn then
+			devWasOn = false
+			drifting = false
+		end
+		return nil
+	end
+	devWasOn = true
+	if text ~= devCache.text then
+		local input: DevInput = { throttle = 0, steer = 0, drift = false }
+		for key, value in string.gmatch(text, "(%a+)%s*=%s*([%-%d%.]+)") do
+			local number = tonumber(value) or 0
+			if key == "throttle" then
+				input.throttle = math.clamp(number, -1, 1)
+			elseif key == "steer" then
+				input.steer = math.clamp(number, -1, 1)
+			elseif key == "drift" then
+				input.drift = number ~= 0
+			end
+		end
+		devCache.text, devCache.input = text, input
+	end
+	return devCache.input
+end
+
 local wreckDoneRemote = ReplicatedStorage.Nafis.Remotes:WaitForChild("Nafis_WreckDone") :: RemoteEvent
 local SYNC_MARGIN = 20 -- studs/s the target speed may run ahead of the real speed
 local ALIGN_MIN_DOT = math.cos(math.rad(50)) -- only auto-straighten within 50 degrees of the road
@@ -522,8 +560,12 @@ local function step(dt: number)
 	end
 
 	local stats = current.stats
+	local dev = devDrive()
 	local throttle = current.seat.ThrottleFloat
-	if math.abs(throttle) < 0.05 then
+	if dev then
+		throttle = dev.throttle
+		drifting = dev.drift
+	elseif math.abs(throttle) < 0.05 then
 		-- A key held down while the car respawned never reaches the new seat (it only
 		-- sees key changes), which left the car sitting in N until W was pressed again.
 		-- Read the keys directly as a fallback.
@@ -612,7 +654,7 @@ local function step(dt: number)
 	local speedRatio = math.clamp(absSpeed / stats.maxSpeed, 0, 1)
 	local steerRate = (stats.steerRateLow + (stats.steerRateHigh - stats.steerRateLow) * speedRatio) * steerFade
 	local direction = if speed >= 0 then 1 else -1
-	local steer = current.seat.SteerFloat
+	local steer = if dev then dev.steer else current.seat.SteerFloat
 	local yawRate = -steer * steerRate * direction
 	if isDrifting then
 		yawRate *= DRIFT_YAW
