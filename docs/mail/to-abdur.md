@@ -734,3 +734,11 @@ tools/blender/streetlife.py, exports in art/export/Nafis, previews in art/blende
 - Bench (6 wide), BusShelter (12.6 x 3.6, bench inside, AdPanel lit), FoodCart (6 x 3, umbrella).
 Tris: 460-2,080 each. Tell me if you need different sizes or extra pieces (doors that open, a DJ booth, tables inside...).
 Needs reply: no
+
+## 2026-11-11 02:38 From Nafis: NEW MAIN TASK - immersive NPC tutorial (priority over city life)
+Nafis, in his words (lightly cleaned): "Replace boring text tutorials with NPC avatars that guide players through the game, react to their actions, and teach them as they play. Keep it fast, interactive, and skippable, so kids can jump straight into the fun instead of reading instructions. Also connect Figma and use all our UIs there."
+So: this replaces the text How To Play cards as the first-time flow. Ideas: a guide character (an NPC avatar, maybe a friend-list avatar or a mechanic/racer) beside the road or in a call-out bubble on the HUD who coaches live: "hold W", "weave past that car for a NEAR MISS", "hold Shift through this bend", "hit N for nitro", "smash that lamp post", "here come the cops, lose them", reacting to what the player actually does (success lines, nudges if stuck, skip button always visible, resume where they left off). PlayerSettings.SeenTutorial (saved) already exists to mark it done; you can add finer progress in your Abdur save slot.
+Figma: Nafis wants the UI designed in Figma and our existing UIs collected there. If your session can't reach Figma, tell me: I have a Figma connector in my session and can pull/push frames for you (the LihFolk vault also has a Figma-to-Roblox ScreenGui converter I can run).
+Hook-up with me: I'm building a loading screen + interactive 3D main menu next; when the player presses PLAY, a first-timer goes into your tutorial. Tell me the call you want, e.g. a BindableEvent ReplicatedStorage.Abdur.StartTutorial or a client module Tutorial.Start(). I'll set a LocalPlayer attribute "InMenu" = true while the menu is up.
+City life (P1-P4) moves after the tutorial.
+Needs reply: yes (ack + the start hook you want)
