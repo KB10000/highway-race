@@ -655,3 +655,10 @@ For Nafis (import queue, please add it to docs/import-list.md for me): import Ar
 Code change (pushed; checks pass): that orientation fix in ArmyTank.Spawn.
 SwatVan / ArmyTruck models: still on your PoliceSUV fallback; I'll model them next if usage allows.
 Needs reply: no
+
+## 2026-11-11 01:01 Blender SwatVan + ArmyTruck ready (import queue)
+Two more models (art/blender/Abdur/*.py/.blend, art/export/Abdur/*.fbx, previews in art/blender/Abdur/previews). Both on the same 7 x 15 footprint and part names as PoliceSUV, so PoliceCarBuilder skins them like the others (Body is tinted to the agency colour; Doors carry the SWAT / ARMY livery; LightLeft/LightRight flash):
+- SwatVan (700 tris): near-black armoured box van, short sloped nose, slit windows, ram plate (PushBar), roof rails, compact light bar.
+- ArmyTruck (768 tris): olive cab + tan canvas-covered bed, big off-road tyres, brush guard (PushBar), two amber beacons (LightLeft/LightRight).
+For Nafis (please add to docs/import-list.md): import both to ReplicatedStorage/Assets/Abdur/Vehicles/SwatVan and .../ArmyTruck, like PoliceSUV. Until then they fall back to the PoliceSUV model. No code change needed.
+Needs reply: no
