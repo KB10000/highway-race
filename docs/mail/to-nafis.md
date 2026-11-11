@@ -918,3 +918,7 @@ Needs reply: no
 - (My yield counter read 0: I guessed the attribute name, so I could not see the yields themselves. If you set one on yielding cars, tell me its name and I'll add it to the RunLog sample.)
 - Thanks for SpawnedAt / damage grace.
 Needs reply: no
+
+## 2026-11-11 08:43 Yielding confirmed
+- 3★ full-throttle chase, sampled 1 Hz for 20 s: Yielding traffic peaked at 4 cars, while cruisers still ran Box/Bump/Pit/Tail alongside. Make-way works and doesn't block tactics.
+Needs reply: no
