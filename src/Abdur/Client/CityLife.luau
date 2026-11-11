@@ -42,6 +42,8 @@ local GESTURES = {
 	Cheer = "rbxassetid://507770677",
 }
 local LOITER_CHANCE = 0.25 -- share of new people who stand around for a while first
+local DOOR_EXIT_SHARE = 0.3 -- share of new people who walk out of a nearby door (cafe, club)
+local DOOR_ENTER_CHANCE = 0.35 -- a walker passing a door goes in
 
 local ROAD = 4 * CityLayout.LaneWidth
 local R = ROAD / 2 + 6 -- walking line: 6 studs past the kerb (sidewalks are 16 wide)
@@ -88,6 +90,8 @@ type Ped = {
 }
 
 local peds: { Ped } = {}
+local doors: { Attachment } = {}
+local doorsAt = -math.huge
 local random = Random.new()
 local folder: Folder
 
@@ -220,13 +224,17 @@ local function chooseNext(ped: Ped)
 	ped.to = choices[random:NextInteger(1, #choices)]
 end
 
-local function spawnPed(near: Vector3)
+-- `door`: come out of this doorway (a "Door" attachment from Server/CityDressing).
+local function spawnPed(near: Vector3, door: Attachment?)
 	local pool = templates()
 	if #pool == 0 then
 		return
 	end
-	local start =
-		nearestCorner(near + Vector3.new(random:NextNumber(-1, 1), 0, random:NextNumber(-1, 1)) * SPAWN_RADIUS)
+	local start = if door
+		then nearestCorner(door.WorldPosition)
+		else nearestCorner(
+			near + Vector3.new(random:NextNumber(-1, 1), 0, random:NextNumber(-1, 1)) * SPAWN_RADIUS
+		)
 	if not start then
 		return
 	end
@@ -256,6 +264,11 @@ local function spawnPed(near: Vector3)
 	model:SetAttribute("Owner", Names.Owner)
 	local a, b = cornerPosition(start), cornerPosition(target)
 	local spot = a:Lerp(b, random:NextNumber(0, 0.9)) + Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)
+	if door then
+		-- Step out of the doorway and head for the corner.
+		local at = door.WorldPosition
+		spot = Vector3.new(at.X, SIDEWALK_Y + humanoid.HipHeight + root.Size.Y / 2, at.Z)
+	end
 	model:PivotTo(CFrame.lookAt(spot, spot + (b - a) * Vector3.new(1, 0, 1)))
 	model.Parent = folder
 	local ped: Ped = {
@@ -276,7 +289,7 @@ local function spawnPed(near: Vector3)
 		partner = nil,
 	}
 	humanoid.WalkSpeed = ped.baseSpeed
-	if random:NextNumber() < LOITER_CHANCE then
+	if not door and random:NextNumber() < LOITER_CHANCE then
 		-- Hang around for a bit (turned towards the street or the shops), then walk on.
 		ped.state = "loitering"
 		ped.loiterUntil = os.clock() + random:NextNumber(15, 35)
@@ -289,7 +302,13 @@ local function spawnPed(near: Vector3)
 		humanoid:MoveTo(b)
 	end
 	humanoid.MoveToFinished:Connect(function(reached)
-		if ped.state == "chatting" or ped.state == "waiting" or ped.state == "loitering" or not model.Parent then
+		if
+			ped.state == "chatting"
+			or ped.state == "waiting"
+			or ped.state == "loitering"
+			or ped.state == "entering"
+			or not model.Parent
+		then
 			return
 		end
 		if not reached then
@@ -396,11 +415,48 @@ function CityLife.Start()
 		if not inCity then
 			return
 		end
+		-- Doors near the camera (cached every 2 s): people come out of them and go into them.
+		if now - doorsAt > 2 then
+			doorsAt = now
+			table.clear(doors)
+			local abdur = workspace:FindFirstChild("Abdur")
+			local cityLife = abdur and abdur:FindFirstChild("CityLife")
+			if cityLife then
+				for _, d in cityLife:GetDescendants() do
+					if d:IsA("Attachment") and d.Name == "Door" and (d.WorldPosition - focus).Magnitude < 160 then
+						table.insert(doors, d)
+					end
+				end
+			end
+		end
+		for i = #peds, 1, -1 do
+			local ped = peds[i]
+			if ped.state == "walking" and now > ped.ignoreUntil then
+				for _, door in doors do
+					if (door.WorldPosition - ped.root.Position).Magnitude < 12 then -- doors sit ~10 off the walking line
+						if random:NextNumber() < DOOR_ENTER_CHANCE then
+							-- Pop inside: walk to the door, then gone.
+							ped.state = "entering"
+							ped.humanoid:MoveTo(door.WorldPosition)
+							local model = ped.model
+							task.delay(2.5, function()
+								model:Destroy()
+							end)
+						end
+						ped.ignoreUntil = now + 8
+						break
+					end
+				end
+			end
+		end
 		local wanted = crowdSize()
 		local attempts = 0
 		while #peds < wanted and attempts < 3 do
 			attempts += 1
-			spawnPed(focus)
+			local door = if #doors > 0 and random:NextNumber() < DOOR_EXIT_SHARE
+				then doors[random:NextInteger(1, #doors)]
+				else nil
+			spawnPed(focus, door)
 		end
 		-- Meetings: two walkers (on sidewalks, not crossings) close together may chat.
 		for i, a in peds do

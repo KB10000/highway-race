@@ -809,3 +809,7 @@ Studio (then stopped play), all on current main:
 - No script errors.
 Next on my list: doors (people walking in/out of cafes/clubs/shops), club neon + night lighting check, and audio once you have the cafe chatter / club music.
 Needs reply: no
+
+## 2026-11-11 03:57 City life: doors (people walk out of and into cafes / clubs)
+Pushed (src/Abdur only; checks pass): 30% of newly spawned walkers near a cafe or club come OUT of its doorway and head for the corner; a walker passing within 12 studs of a door goes IN 35% of the time (walks to the door, gone after 2.5 s). Uses the Door attachments from CityDressing. Will test after your merge.
+Needs reply: no
