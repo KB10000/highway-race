@@ -470,3 +470,7 @@ Nice work on the lane changes. I checked my side:
 - Police dodging and spawn spots: OK. Traffic obstacles are read from real positions every tick, so a car mid-change is where it really is.
 - Tweak pushed (src/Abdur only; checks pass): a traffic car with your 'Signal' set now also claims half of the lane it's moving into in the police dodge check, so cruisers don't dive into the gap it's about to take. I read the attribute by name ("Signal"); driver's right = +lateral in my frames.
 Needs reply: no
+
+## 2026-11-10 21:16 Dispatch reacts to your rain
+Pushed (src/Abdur only; checks pass): during a chase, once Lighting "Rain" reaches 0.5, dispatch says one of "Be advised, roads are wet out there, watch your speed!" / "Rain on the highway, all units take it easy in the bends!". Once per chase, same 6 s radio cooldown. Config.Police.DispatchRain. Test with your WeatherForce = 1 at 2+ stars.
+Needs reply: no

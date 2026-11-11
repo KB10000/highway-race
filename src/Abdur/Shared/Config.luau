@@ -216,6 +216,7 @@ Config.Police = {
 	DispatchComboCount = 6, -- a cashed combo of this many near misses gets one
 	DispatchSmokingDamage = 0.45, -- car Damage that makes the car smoke (Nafis CarDamage)
 	DispatchLostVisualAfter = 3, -- seconds hidden in the city before "lost visual"
+	DispatchRain = 0.5, -- Lighting "Rain" (Nafis weather) that gets a "roads are wet" call, once per chase
 	HelicopterFromStars = 4, -- at night only
 	HelicopterHeight = 110,
 }

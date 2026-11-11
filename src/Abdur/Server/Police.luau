@@ -109,6 +109,10 @@ local MEGAPHONE_LINES = {
 		"Suspect has crossed over and is now {dir}!",
 		"He turned around! Suspect now heading {dir}!",
 	},
+	Rain = {
+		"Be advised, roads are wet out there, watch your speed!",
+		"Rain on the highway, all units take it easy in the bends!",
+	},
 	LostVisual = {
 		"We've lost visual on the suspect, check the side streets!",
 		"No eyes on the suspect, units search the area!",
@@ -231,6 +235,7 @@ type Chase = {
 	stats: Names.ChaseStats, -- shown on the ESCAPED / BUSTED card
 	lastDispatch: number, -- os.clock() of the last dispatch radio line
 	saidSmoking: boolean, -- "suspect vehicle is smoking" already said this chase
+	saidRain: boolean, -- "roads are wet" already said this chase
 	saidLost: boolean, -- "lost visual" said for the current hiding stretch
 }
 
@@ -303,6 +308,7 @@ local function getChase(player: Player): Chase
 			stats = newStats(),
 			lastDispatch = -math.huge,
 			saidSmoking = false,
+			saidRain = false,
 			saidLost = false,
 		}
 		chases[player] = chase
@@ -486,6 +492,7 @@ local obstacleCache: { [Frame]: { PoliceMath.Obstacle } } = {}
 local obstacleCacheAt: { [Frame]: number } = {}
 local CARRIAGEWAY_HALF = Highway.GetRoadWidth() / 2 + Highway.ShoulderWidth
 local TRAFFIC_SIGNAL = "Signal" -- Nafis's traffic lane-change indicator (mail 2026-11-10 21:02)
+local RAIN_ATTRIBUTE = "Rain" -- Lighting, 0..1 (Nafis weather, mail 2026-11-10 21:15)
 
 local function getTrafficObstacles(frame: Frame, now: number): { PoliceMath.Obstacle }
 	if obstacleCacheAt[frame] == now then
@@ -1304,6 +1311,10 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 		if damage >= PoliceConfig.DispatchSmokingDamage and not chase.saidSmoking then
 			chase.saidSmoking = dispatch(player, chase, "Smoking")
 		end
+		local rain = tonumber(Lighting:GetAttribute(RAIN_ATTRIBUTE)) or 0
+		if rain >= PoliceConfig.DispatchRain and not chase.saidRain then
+			chase.saidRain = dispatch(player, chase, "Rain")
+		end
 	end
 	if mph > PoliceConfig.SpeedingMph then
 		Police.AddHeat(player, PoliceConfig.HeatPerSecondSpeeding * TICK)
@@ -1387,6 +1398,7 @@ function Police.AddHeat(player: Player, amount: number)
 			chase.startedAt = now
 			chase.stats = newStats()
 			chase.saidSmoking = false
+			chase.saidRain = false
 			chase.saidLost = false
 		end
 		local previous = chase.stars
