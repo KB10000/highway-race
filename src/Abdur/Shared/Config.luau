@@ -51,6 +51,7 @@ Config.Scoring = {
 	NitroPerTakedown = 0.25, -- a BOOM! gives half
 	-- Smashy stuff (contract v5.1): street props and jumps.
 	SmashPoints = 60, -- per street prop (light pole, sign, traffic light...)
+	FuelPumpPoints = 1500, -- hitting a fuel pump (it explodes, Nafis's fuel stations): a BOOM!
 	AirPointsPerSecond = 400, -- big air = this x airTime^1.5 (0.7 s ~ 230, 2 s ~ 1130)
 	NitroPerSmash = 0.03,
 	NitroPerJump = 0.12,
