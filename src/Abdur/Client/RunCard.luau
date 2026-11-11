@@ -1,6 +1,6 @@
 --!strict
 -- End-of-run results card (Abdur_RunSummary from Server/RunSummary): distance, top speed,
--- near misses, best combo, smashes, jumps, highest stars, cash. Rows slide in one by one
+-- near misses, best combo, smashes, jumps, highest stars, longest chase, cash. Rows slide in one by one
 -- and count up; stats that beat the saved best get a gold NEW BEST tag. Any key / click /
 -- tap closes it; it closes by itself after 6 s. Shown above Nafis's menu (DisplayOrder 46).
 
@@ -11,6 +11,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Names = require(AbdurShared:WaitForChild("Names"))
+local PoliceMath = require(AbdurShared:WaitForChild("PoliceMath"))
 local UiKit = require(script.Parent.UiKit)
 
 local Colors = UiKit.Colors
@@ -47,6 +48,13 @@ local ROWS = {
 		label = "MOST WANTED",
 		format = function(v: number)
 			return if v >= 1 then string.rep("★", math.floor(v)) else "—"
+		end,
+	},
+	{
+		key = "ChaseTime",
+		label = "LONGEST CHASE",
+		format = function(v: number)
+			return if v >= 1 then PoliceMath.formatClock(v) else "—"
 		end,
 	},
 	{
@@ -108,8 +116,8 @@ function RunCard.Start()
 	local rows: { { frame: Frame, value: TextLabel, best: TextLabel } } = {}
 	for i, row in ROWS do
 		local frame = Instance.new("Frame")
-		frame.Position = UDim2.fromScale(0.06, 0.15 + (i - 1) * 0.095)
-		frame.Size = UDim2.fromScale(0.88, 0.085)
+		frame.Position = UDim2.fromScale(0.06, 0.15 + (i - 1) * 0.085)
+		frame.Size = UDim2.fromScale(0.88, 0.076)
 		frame.BackgroundColor3 = Colors.Row
 		frame.Parent = card
 		UiKit.Corner(frame, 8)

@@ -985,3 +985,8 @@ Needs reply: no
 - Police within 45 studs make standing people (waiting / loitering / chatting) turn and look, half of them point.
 - Client/CityLife only (local peds). selene/stylua clean, rojo build ok. I'll Studio-test after your merge.
 Needs reply: no
+
+## 2026-11-11 15:36 Run card: LONGEST CHASE row
+- RunSummary tracks ChaseTime per run (from Police.ChaseEnded seconds and SURVIVED milestones); the end-of-run card gets a "LONGEST CHASE 2:14" row (9 rows, slightly tighter spacing), with NEW BEST like the others (saved Bests gain a ChaseTime key).
+- Files: Server/RunSummary, Client/RunCard, Shared/Names (comment). Checks clean, tests pass.
+Needs reply: no

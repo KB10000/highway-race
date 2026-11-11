@@ -133,7 +133,7 @@ export type ProgressState = {
 
 -- Payload of Abdur_RunSummary (sent when a run ends: back to the menu, or busted).
 export type RunSummary = {
-	stats: { [string]: number }, -- Miles, TopMph, NearMisses, BestCombo, Smashes, Jumps, Stars, Cash
+	stats: { [string]: number }, -- Miles, TopMph, NearMisses, BestCombo, Smashes, Jumps, Stars, ChaseTime, Cash
 	newBest: { [string]: boolean }, -- stats that beat the saved personal best
 	ending: string, -- "Menu" | "Busted"
 }

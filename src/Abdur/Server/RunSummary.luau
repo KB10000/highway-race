@@ -28,7 +28,17 @@ local runs: { [Player]: Run } = {}
 
 local function fresh(): Run
 	return {
-		stats = { Miles = 0, TopMph = 0, NearMisses = 0, BestCombo = 0, Smashes = 0, Jumps = 0, Stars = 0, Cash = 0 },
+		stats = {
+			Miles = 0,
+			TopMph = 0,
+			NearMisses = 0,
+			BestCombo = 0,
+			Smashes = 0,
+			Jumps = 0,
+			Stars = 0,
+			ChaseTime = 0,
+			Cash = 0,
+		},
 		last = nil,
 	}
 end
@@ -111,7 +121,13 @@ function RunSummary.Start()
 	Police.StarsChanged:Connect(function(player, stars)
 		best(player, "Stars", stars)
 	end)
-	Police.ChaseEnded:Connect(function(player, result)
+	Scoring.SurviveScored:Connect(function(player, seconds)
+		best(player, "ChaseTime", seconds)
+	end)
+	Police.ChaseEnded:Connect(function(player, result, _stars, seconds)
+		if typeof(seconds) == "number" and seconds == seconds then
+			best(player, "ChaseTime", math.floor(seconds))
+		end
 		if result == "Busted" then
 			finish(player, "Busted")
 			if player:GetAttribute("InMenu") ~= true then
