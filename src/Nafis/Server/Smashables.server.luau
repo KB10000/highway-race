@@ -47,6 +47,58 @@ local function restore(prop: Model, saved: { Saved }, welds: { Instance })
 	prop:SetAttribute("Smashed", nil)
 end
 
+-- Fuel pumps (Server/FuelStations) don't fly off: they explode, and the other pumps
+-- at that station go up in a chain a moment later. Back after PUMP_RESTORE seconds.
+local PUMP_RESTORE = 60
+local PUMP_RADIUS, PUMP_POWER = 34, 95000
+
+local function explodePump(pump: Model, source: Player?)
+	if pump:GetAttribute("Smashed") then
+		return
+	end
+	pump:SetAttribute("Smashed", true)
+	local position = pump:GetPivot().Position
+	local saved: { [BasePart]: { number } } = {}
+	for _, part in pump:GetDescendants() do
+		if part:IsA("BasePart") then
+			saved[part] = { part.Transparency, if part.CanCollide then 1 else 0 }
+			part.Transparency = 1
+			part.CanCollide = false
+		end
+	end
+	Contract.Explode(position, PUMP_RADIUS, PUMP_POWER, source)
+	-- Chain: the rest of this station's pumps, nearest first.
+	local station = pump.Parent
+	if station then
+		local others = {}
+		for _, other in station:GetChildren() do
+			if
+				other ~= pump
+				and other:IsA("Model")
+				and other.Name == "FuelPump"
+				and not other:GetAttribute("Smashed")
+			then
+				table.insert(others, other)
+			end
+		end
+		table.sort(others, function(a, b)
+			return (a:GetPivot().Position - position).Magnitude < (b:GetPivot().Position - position).Magnitude
+		end)
+		for i, other in others do
+			task.delay(0.35 * i + random:NextNumber(0, 0.2), explodePump, other, source)
+		end
+	end
+	task.delay(PUMP_RESTORE, function()
+		for part, values in saved do
+			if part.Parent then
+				part.Transparency = values[1]
+				part.CanCollide = values[2] == 1
+			end
+		end
+		pump:SetAttribute("Smashed", nil)
+	end)
+end
+
 local function smash(prop: Model, carVelocity: Vector3)
 	local parts: { BasePart } = {}
 	for _, part in prop:GetDescendants() do
@@ -128,7 +180,11 @@ smashRemote.OnServerEvent:Connect(function(player: Player, prop: any)
 		return
 	end
 	lastSmash[player] = now
-	smash(prop, velocity)
+	if prop.Name == "FuelPump" then
+		explodePump(prop, player)
+	else
+		smash(prop, velocity)
+	end
 	Contract.PropSmashed:Fire(player, prop)
 end)
 

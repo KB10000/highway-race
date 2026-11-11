@@ -42,3 +42,5 @@ Import settings: Scale Unit Stud, Anchored off, Set Pivot to Scene Origin checke
 - [x] Nafis's 5 new cars (art/export/Nafis): RallyCar.fbx -> Assets/Nafis/Vehicles/Rally, CoupeCar.fbx -> .../Coupe, HypercarCar.fbx -> .../Hypercar, ArmoredCar.fbx -> .../Armored, PickupCar.fbx -> .../Pickup (same import settings as the other cars; rename each imported model to the Id). Then tell Nafis's AI to drop the borrowed Skin entries in CarConfig. 2026-11-11 01:54.
 
 **Imported (2026-11-11, ~02:15):** ArmyTank, SwatVan, ArmyTruck (Assets/Abdur/Vehicles) and the 5 new cars (Assets/Nafis/Vehicles/Rally, Coupe, Hypercar, Armored, Pickup). The cars now use their own bodies.
+
+- [ ] art/export/Nafis/CityFuelStation.fbx -> Assets/Nafis/City/FuelStation (same settings; keep the parts Pump1..Pump4 separate). 2026-11-11 02:06
