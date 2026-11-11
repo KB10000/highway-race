@@ -45,6 +45,10 @@ Config.Scoring = {
 	-- Cop takedowns (Police wrecks): points by who you took down; they join the combo.
 	TakedownPoints = { County = 400, Sheriff = 500, State = 650, Interceptor = 1000, Swat = 900, Army = 1500 },
 	ExplosionPoints = 250, -- a traffic car the player blew up (Contract.CarExploded)
+	-- Nitro refills (fraction of a full tank) through Contract.AddNitro.
+	NitroPerNearMiss = 0.06,
+	NitroPerDriftPoint = 0.0003, -- a 1,000-point drift = 30% (capped at 35%)
+	NitroPerTakedown = 0.25, -- a BOOM! gives half
 }
 
 -- Progression (Server/Progression, maths in ProgressMath): XP and levels, 3 daily

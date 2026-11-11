@@ -89,6 +89,13 @@ local function sendPopup(player: Player, kind: Names.PopupKind, points: number, 
 	scorePopupRemote:FireClient(player, payload)
 end
 
+-- Refills the player's nitro (contract v5, Nafis N4) as a reward for risky driving.
+local function addNitro(player: Player, amount: number)
+	if amount > 0 then
+		pcall(Contract.AddNitro, player, amount)
+	end
+end
+
 -- Announces a combo that just cashed in (popup for real combos, signal for police).
 local function announceCombo(player: Player, total: number, count: number)
 	if count == 0 then
@@ -151,6 +158,7 @@ local function onNearMiss(player: Player, trafficCar: Model, distance: number)
 	sendPopup(player, "NearMiss", points, labels)
 	sendState(player, run)
 	Scoring.NearMissScored:Fire(player, points, mph)
+	addNitro(player, ScoringConfig.NitroPerNearMiss)
 end
 
 -- Drifting: the server samples each player's car (its replicated velocity) a few times
@@ -183,6 +191,7 @@ local function sampleDrifts(now: number)
 			announceCombo(player, cashedTotal, cashedCount)
 			sendPopup(player, "Drift", points)
 			Scoring.DriftScored:Fire(player, points)
+			addNitro(player, math.min(points * ScoringConfig.NitroPerDriftPoint, 0.35))
 		end
 		-- Live counter: update the HUD every sample while a drift counts, and once more
 		-- when it stops showing.
@@ -220,6 +229,7 @@ function Scoring.Takedown(player: Player, kind: string)
 	sendPopup(player, "Takedown", points, { string.upper(kind) })
 	sendState(player, run)
 	Scoring.TakedownScored:Fire(player, points, kind)
+	addNitro(player, ScoringConfig.NitroPerTakedown)
 end
 
 -- Shows a one-off callout on the player's HUD (e.g. "Spiked" from police).
@@ -288,6 +298,7 @@ function Scoring.Start()
 			local cashedTotal, cashedCount = ScoreMath.addBonus(ScoringConfig, run, os.clock(), points)
 			announceCombo(source, cashedTotal, cashedCount)
 			sendPopup(source, "Boom", points)
+			addNitro(source, ScoringConfig.NitroPerTakedown * 0.5)
 			sendState(source, run)
 		end
 	end)

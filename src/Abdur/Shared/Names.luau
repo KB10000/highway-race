@@ -39,6 +39,7 @@ Names.Attributes = {
 -- Attributes owned by Nafis that Abdur's code only reads (not in Shared.Contract).
 Names.ReadAttributes = {
 	Damage = "Damage", -- player car, 0..1 crash damage (Nafis CarDamage, mail 2026-11-10 18:29)
+	Nitro = "Nitro", -- player car, 0..1 nitro tank (Nafis N4; Abdur refills it via Contract.AddNitro)
 }
 
 -- Payload of Abdur_WantedState.

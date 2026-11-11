@@ -28,6 +28,8 @@ local COLORS = {
 	Muted = Color3.fromRGB(190, 196, 210), -- secondary lines (chase stats)
 }
 
+local NITRO_COLOR = Color3.fromRGB(60, 200, 255)
+
 local POPUP_COLORS: { [Names.PopupKind]: Color3 } = {
 	NearMiss = COLORS.Accent,
 	Combo = COLORS.Combo,
@@ -225,6 +227,25 @@ function Hud.Start()
 	rpmFill.BorderSizePixel = 0
 	rpmFill.Parent = rpmBack
 	corner(rpmFill, 4)
+
+	-- Nitro gauge: a cyan line along the TOP of the speedometer, from Nafis's "Nitro"
+	-- attribute (0..1, contract v5 N4). Shown once the car has nitro; glows when full.
+	local nitroBack = Instance.new("Frame")
+	nitroBack.Name = "Nitro"
+	nitroBack.Position = UDim2.fromScale(0.06, 0.06)
+	nitroBack.Size = UDim2.fromScale(0.88, 0.07)
+	nitroBack.BackgroundColor3 = Color3.fromRGB(40, 40, 46)
+	nitroBack.BorderSizePixel = 0
+	nitroBack.Visible = false
+	nitroBack.Parent = speedPanel
+	corner(nitroBack, 3)
+	local nitroFill = Instance.new("Frame")
+	nitroFill.Name = "Fill"
+	nitroFill.Size = UDim2.fromScale(0, 1)
+	nitroFill.BackgroundColor3 = NITRO_COLOR
+	nitroFill.BorderSizePixel = 0
+	nitroFill.Parent = nitroBack
+	corner(nitroFill, 3)
 
 	-- Damage bar: a thin line along the bottom of the speedometer, from Nafis's "Damage"
 	-- attribute (0..1). Hidden on an undamaged car; yellow, then orange, then red.
@@ -599,6 +620,13 @@ function Hud.Start()
 			local mph = Units.StudsPerSecondToMph(if typeof(speed) == "number" then speed else 0)
 			speedValue.Text = tostring(math.floor(mph + 0.5))
 			speedPanel.Visible = true
+
+			local nitro = car:GetAttribute(Names.ReadAttributes.Nitro)
+			nitroBack.Visible = typeof(nitro) == "number"
+			if typeof(nitro) == "number" then
+				nitroFill.Size = UDim2.fromScale(math.clamp(nitro, 0, 1), 1)
+				nitroFill.BackgroundColor3 = if nitro >= 0.999 then COLORS.Text else NITRO_COLOR
+			end
 
 			local damage = tonumber(car:GetAttribute(Names.ReadAttributes.Damage)) or 0
 			damageBack.Visible = damage >= 0.02
