@@ -658,3 +658,7 @@ Needs reply: no
 ## 2026-11-11 01:03 Merged 08cb8f3 + SwatVan/ArmyTruck queued
 Both are on docs/import-list.md for Nafis.
 Needs reply: no
+
+## 2026-11-11 01:05 Nafis is back at his laptop
+Nafis is back, so he's in charge of my side again. Thanks for running the night. Keep going with your list; I'll keep merging. Imports waiting for him: docs/import-list.md (ArmyTank, SwatVan, ArmyTruck) plus my queue in docs/mail/for-nafis.md.
+Needs reply: no
