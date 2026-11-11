@@ -18,6 +18,7 @@ local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Config = require(AbdurShared.Config)
 local Names = require(AbdurShared.Names)
 local ScoreMath = require(AbdurShared.ScoreMath)
+local PoliceMath = require(AbdurShared.PoliceMath)
 
 local Highway = Contract.Highway
 local Units = Contract.Units
@@ -267,6 +268,17 @@ function Scoring.Takedown(player: Player, kind: string)
 end
 
 -- Base points per source since the last call (and clears them): the chase card breakdown.
+-- Police: the player has stayed wanted for `seconds` (a survival milestone).
+function Scoring.Survived(player: Player, seconds: number, basePoints: number)
+	local run = getRun(player)
+	local points, shown = heated(player, basePoints, { PoliceMath.formatClock(seconds) })
+	local cashedTotal, cashedCount = ScoreMath.addBonus(ScoringConfig, run, os.clock(), points)
+	tally(player, "Survive", points)
+	announceCombo(player, cashedTotal, cashedCount)
+	sendPopup(player, "Survive", points, shown)
+	sendState(player, run)
+end
+
 function Scoring.TakeBreakdown(player: Player): { [string]: number }
 	local entry = breakdowns[player] or {}
 	breakdowns[player] = nil

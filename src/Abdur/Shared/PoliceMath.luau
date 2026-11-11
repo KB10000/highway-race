@@ -21,6 +21,23 @@ export type PoliceConfig = {
 	FirstTrapDelay: number,
 }
 
+-- The survival milestone passed going from `before` to `after` seconds of chase (the
+-- smallest one if several were skipped), or nil.
+function PoliceMath.survivalMilestone(milestones: { number }, before: number, after: number): number?
+	for _, mark in milestones do
+		if before < mark and after >= mark then
+			return mark
+		end
+	end
+	return nil
+end
+
+-- 65 -> "1:05" (chase clock).
+function PoliceMath.formatClock(seconds: number): string
+	local whole = math.max(0, math.floor(seconds))
+	return string.format("%d:%02d", whole // 60, whole % 60)
+end
+
 -- Seconds out of sight needed to escape at `stars`: longer at higher levels, so flooring
 -- it at 5 stars can't escape before the first roadblock or spike strip shows up.
 function PoliceMath.escapeTime(config: PoliceConfig, stars: number): number

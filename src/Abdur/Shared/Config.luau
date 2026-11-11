@@ -260,6 +260,11 @@ Config.Police = {
 	EscapeTimePerStar = 2, -- extra seconds per star above 1 (5 stars: 18 s)
 	FirstTrapDelay = 3, -- seconds after reaching 4 / 5 stars before the first roadblock / spikes
 	EscapeBonusPerStar = 100, -- cash on top of the banked score
+	-- Survival: staying wanted this long (seconds since the first star) pays a bonus into the
+	-- combo, SurvivalPointsPerSecond x the milestone ("SURVIVED 1:00 +600"). The HUD shows the
+	-- chase clock left of the stars.
+	SurvivalMilestones = { 30, 60, 120, 180, 300, 420, 600 },
+	SurvivalPointsPerSecond = 10,
 
 	-- Bust: under BustMph with a cruiser within BustDistance (centre to centre) for BustTime.
 	BustMph = 10,

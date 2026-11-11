@@ -14,6 +14,7 @@ local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Names = require(AbdurShared.Names)
 local Config = require(AbdurShared.Config)
 local ScoreMath = require(AbdurShared.ScoreMath)
+local PoliceMath = require(AbdurShared.PoliceMath)
 local UiKit = require(script.Parent.UiKit)
 
 local Units = Contract.Units
@@ -52,6 +53,7 @@ local POPUP_COLORS: { [Names.PopupKind]: Color3 } = {
 	Boom = COLORS.Combo,
 	Smash = COLORS.Text,
 	Air = COLORS.Good,
+	Survive = COLORS.Accent,
 	LevelUp = COLORS.Accent,
 	Mission = COLORS.Good,
 	Achievement = COLORS.Accent,
@@ -144,6 +146,8 @@ local function popupText(popup: Names.ScorePopup): string
 		return `TAKEDOWN +{formatNumber(popup.points)}`
 	elseif popup.kind == "Drift" then
 		return `DRIFT +{formatNumber(popup.points)}`
+	elseif popup.kind == "Survive" then
+		return `SURVIVED {popup.labels[1] or ""}  +{formatNumber(popup.points)}`
 	else
 		return `RUN LOST -{formatNumber(popup.points)}`
 	end
@@ -384,6 +388,18 @@ function Hud.Start()
 	agencyLabel.RichText = true -- the tier (EASY / NORMAL / HARD) is coloured
 	agencyLabel.Parent = wantedFrame
 
+	-- Chase clock, left of the stars (survival milestones pay a bonus).
+	local chaseClock = label({
+		Name = "ChaseClock",
+		Position = UDim2.fromScale(0, 0.05),
+		Size = UDim2.fromScale(0.2, 0.55),
+		Text = "",
+		TextColor3 = COLORS.Text,
+		TextTransparency = 0.15,
+		TextXAlignment = Enum.TextXAlignment.Right,
+	})
+	chaseClock.Parent = wantedFrame
+
 	-- Heat towards the next star (thin, just under the stars).
 	local heatBack = Instance.new("Frame")
 	heatBack.Name = "Heat"
@@ -548,7 +564,7 @@ function Hud.Start()
 				or popup.kind == "Smash"
 				or popup.kind == "Boom"
 			then table.concat(popup.labels, "  ·  ")
-			elseif popup.kind == "Air" then table.concat(popup.labels, "  ·  ", 2)
+			elseif popup.kind == "Air" or popup.kind == "Survive" then table.concat(popup.labels, "  ·  ", 2)
 			elseif
 				popup.kind == "Mission"
 				or popup.kind == "Achievement"
@@ -605,6 +621,9 @@ function Hud.Start()
 			then string.upper(state.agency) .. (if tier
 				then `\n<font color="#{tier.color:ToHex()}">{tier.name}</font>{heatTag}`
 				else `\n{heatTag}`)
+			else ""
+		chaseClock.Text = if state.stars > 0 and typeof(state.seconds) == "number"
+			then PoliceMath.formatClock(state.seconds)
 			else ""
 		heatFill.Size = UDim2.fromScale(state.nextStarProgress, 1)
 		heatBack.Visible = state.nextStarProgress < 1
@@ -677,6 +696,7 @@ function Hud.Start()
 			Boom = "BOOM",
 			Smash = "SMASH",
 			Air = "AIR",
+			Survive = "SURVIVAL",
 		}
 		local pieces = {}
 		for i = 1, math.min(#sources, 4) do

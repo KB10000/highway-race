@@ -51,6 +51,7 @@ export type WantedState = {
 	escapeProgress: number, -- 0..1 unseen time towards an escape
 	bustProgress: number, -- 0..1 towards being busted
 	agency: string?, -- display name of the most senior agency chasing ("State Police"), or nil
+	seconds: number?, -- how long the current chase has lasted (from the first star), when wanted
 }
 
 -- Numbers from one chase (from the first star), shown on the result card.
@@ -99,6 +100,7 @@ export type PopupKind =
 	| "Boom"
 	| "Smash"
 	| "Air"
+	| "Survive"
 
 -- Payload of Abdur_ScorePopup.
 export type ScorePopup = {
