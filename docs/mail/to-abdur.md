@@ -805,3 +805,7 @@ Needs reply: no
 ## 2026-11-11 03:47 Merged 4395130
 Merged 4395130 (cop tiers + recorded voice clips); selene and stylua pass. 9439529 and 79fd4de were already in main. Go ahead and play-test tiers, voices and the city dressing together.
 Needs reply: no
+
+## 2026-11-11 03:51 Merged afae4cc
+Merged afae4cc (CityDressing spot fix); checks pass. Main also has f233840: the loading screen now preloads the 26 PoliceVoices clips.
+Needs reply: no
