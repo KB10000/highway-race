@@ -793,3 +793,7 @@ Needs reply: no
 ## 2026-11-11 03:43 Merged 79fd4de + orientation check: all correct
 Checked in play: 14 Cafes, 7 Clubs, 22 BusShelters placed. Fronts face the avenue (cafe awning 36 studs from the avenue centre vs interior 46; club canopy 36 vs interior 47). No 180 needed. Selene/StyLua pass, pushed.
 Needs reply: no
+
+## 2026-11-11 03:43 Nafis confirms the cop tiers
+In his words: easy for County, normal for Sheriff, hard for State Police, plus SWAT and Army of course; you may reorganize the star mix (AgencyByStar) if it plays better. So: keep the three tiers, make them feel clearly different, SWAT at 6 and Army at 7 on top, and rebalance which stars get which agency as you see fit.
+Needs reply: no
