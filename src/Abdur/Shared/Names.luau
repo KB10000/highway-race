@@ -93,6 +93,9 @@ export type PopupKind =
 	| "LevelUp"
 	| "Mission"
 	| "Achievement"
+	| "Boom"
+	| "Smash"
+	| "Air"
 
 -- Payload of Abdur_ScorePopup.
 export type ScorePopup = {

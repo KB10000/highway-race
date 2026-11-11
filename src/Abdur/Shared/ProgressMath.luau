@@ -25,6 +25,9 @@ export type Stat =
 	| "TopSpeed" -- best speed in mph (a "max" stat)
 	| "ComboSize" -- biggest combo (near misses in one combo; a "max" stat)
 	| "CashBanked" -- cash banked from runs
+	| "Smashes" -- street props smashed
+	| "Jumps" -- big jumps landed
+	| "BestAir" -- longest air time in seconds (a "max" stat)
 
 export type MissionTemplate = {
 	Id: string,
@@ -55,7 +58,8 @@ export type Mission = {
 }
 
 -- Stats that keep the best value instead of adding up.
-local MAX_STATS: { [string]: boolean } = { EscapeStars = true, ReachStars = true, TopSpeed = true, ComboSize = true }
+local MAX_STATS: { [string]: boolean } =
+	{ EscapeStars = true, ReachStars = true, TopSpeed = true, ComboSize = true, BestAir = true }
 
 function ProgressMath.isMaxStat(stat: string): boolean
 	return MAX_STATS[stat] == true

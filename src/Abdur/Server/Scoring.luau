@@ -46,6 +46,8 @@ Scoring.Crashed = Signal.new() :: Signal.Signal<Player, CrashKind> -- (player, w
 Scoring.DriftScored = Signal.new() :: Signal.Signal<Player, number> -- (player, points of a finished drift)
 Scoring.TakedownScored = Signal.new() :: Signal.Signal<Player, number, string> -- (player, points, kind)
 Scoring.Banked = Signal.new() :: Signal.Signal<Player, number, number> -- (player, cash, score banked)
+Scoring.SmashScored = Signal.new() :: Signal.Signal<Player> -- (player) a street prop smashed
+Scoring.JumpScored = Signal.new() :: Signal.Signal<Player, number> -- (player, air time s)
 
 local runs: { [Player]: ScoreMath.RunState } = {}
 local started = false
@@ -286,6 +288,37 @@ function Scoring.Start()
 	Contract.Crash:Connect(onCrash)
 	-- Contract v5: a traffic car the player blew up (wreck fire, chain explosion) scores
 	-- "BOOM!" into the combo. Police explosions score as takedowns instead (Police).
+	-- Contract v5.1: smashing street props and big jumps score into the combo too.
+	Contract.PropSmashed:Connect(function(player: Player, _prop: Model)
+		if not player.Parent then
+			return
+		end
+		local run = getRun(player)
+		local points = ScoringConfig.SmashPoints
+		local cashedTotal, cashedCount = ScoreMath.addBonus(ScoringConfig, run, os.clock(), points)
+		announceCombo(player, cashedTotal, cashedCount)
+		sendPopup(player, "Smash", points)
+		sendState(player, run)
+		addNitro(player, ScoringConfig.NitroPerSmash)
+		Scoring.SmashScored:Fire(player)
+	end)
+	Contract.CarJumped:Connect(function(player: Player, airTime: number, _distance: number)
+		if not player.Parent or typeof(airTime) ~= "number" or airTime ~= airTime then
+			return
+		end
+		local seconds = math.clamp(airTime, 0, 6)
+		local points = math.floor(ScoringConfig.AirPointsPerSecond * seconds ^ 1.5 / 10 + 0.5) * 10
+		if points <= 0 then
+			return
+		end
+		local run = getRun(player)
+		local cashedTotal, cashedCount = ScoreMath.addBonus(ScoringConfig, run, os.clock(), points)
+		announceCombo(player, cashedTotal, cashedCount)
+		sendPopup(player, "Air", points, { string.format("%.1f s", seconds) })
+		sendState(player, run)
+		addNitro(player, ScoringConfig.NitroPerJump)
+		Scoring.JumpScored:Fire(player, seconds)
+	end)
 	Contract.CarExploded:Connect(function(model: Model, source: Player?)
 		if
 			typeof(source) == "Instance"

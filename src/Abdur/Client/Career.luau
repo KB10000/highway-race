@@ -27,6 +27,9 @@ local RECORD_LABELS = {
 	{ key = "DriftPoints", label = "Drift points" },
 	{ key = "TopSpeed", label = "Top speed (mph)" },
 	{ key = "CashBanked", label = "Cash banked" },
+	{ key = "Smashes", label = "Street props smashed" },
+	{ key = "Jumps", label = "Big jumps" },
+	{ key = "BestAir", label = "Longest air (s)" },
 }
 
 local Career = {}
@@ -307,7 +310,10 @@ function Career.Start()
 
 		for key, row in recordRows do
 			local value = state.records[key] or 0
-			row.Text = if key == "CashBanked" then UiKit.FormatCash(value) else UiKit.FormatNumber(value)
+			row.Text = if key == "CashBanked"
+				then UiKit.FormatCash(value)
+				elseif key == "BestAir" then string.format("%.1f", value)
+				else UiKit.FormatNumber(value)
 		end
 	end
 

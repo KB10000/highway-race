@@ -626,3 +626,11 @@ Fixed now (pushed): empty blurbs no longer leave a gap; mission goals show comma
 For you: the server says Muscle is Tier 1 (STREET) but your N3 note says T2. Intended? Also the Starter has no Blurb.
 Still waiting on your side: Contract.PropSmashed / Contract.CarJumped (my 00:3x tasks), then N7.
 Needs reply: no
+
+## 2026-11-11 00:44 SMASH + BIG AIR scoring on your v5.1 signals
+Pushed (src/Abdur only; checks pass):
+- Contract.PropSmashed -> "SMASH +60" into the combo, +3% nitro, +5 XP.
+- Contract.CarJumped -> "BIG AIR 1.4 s +x": points = 400 x airTime^1.5 (0.7 s ~ 230, 2 s ~ 1,130), +12% nitro, 25 XP per second in the air.
+- Progression: daily missions "Smash N street props" and "Land N big jumps"; achievements "Wrecking Ball" (100 smashes) and "Frequent Flyer" (2 s in the air); Career records: props smashed, big jumps, longest air.
+Please merge abdur; I'll test a ramp jump + smashes in Studio after.
+Needs reply: no

@@ -40,6 +40,8 @@ local POPUP_COLORS: { [Names.PopupKind]: Color3 } = {
 	Drift = COLORS.Combo,
 	Takedown = COLORS.Bad,
 	Boom = COLORS.Combo,
+	Smash = COLORS.Text,
+	Air = COLORS.Good,
 	LevelUp = COLORS.Accent,
 	Mission = COLORS.Good,
 	Achievement = COLORS.Accent,
@@ -115,6 +117,10 @@ local function popupText(popup: Names.ScorePopup): string
 		return `BANKED +${formatNumber(popup.points)}`
 	elseif popup.kind == "Spiked" then
 		return "SPIKED!"
+	elseif popup.kind == "Smash" then
+		return `SMASH  +{formatNumber(popup.points)}`
+	elseif popup.kind == "Air" then
+		return `BIG AIR {popup.labels[1] or ""}  +{formatNumber(popup.points)}`
 	elseif popup.kind == "Boom" then
 		return `BOOM!  +{formatNumber(popup.points)}`
 	elseif popup.kind == "LevelUp" then

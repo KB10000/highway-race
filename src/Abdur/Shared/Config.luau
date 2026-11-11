@@ -49,6 +49,11 @@ Config.Scoring = {
 	NitroPerNearMiss = 0.06,
 	NitroPerDriftPoint = 0.0003, -- a 1,000-point drift = 30% (capped at 35%)
 	NitroPerTakedown = 0.25, -- a BOOM! gives half
+	-- Smashy stuff (contract v5.1): street props and jumps.
+	SmashPoints = 60, -- per street prop (light pole, sign, traffic light...)
+	AirPointsPerSecond = 400, -- big air = this x airTime^1.5 (0.7 s ~ 230, 2 s ~ 1130)
+	NitroPerSmash = 0.03,
+	NitroPerJump = 0.12,
 }
 
 -- Progression (Server/Progression, maths in ProgressMath): XP and levels, 3 daily
@@ -60,6 +65,8 @@ Config.Progress = {
 	XpPerTakedown = 40,
 	XpPerDriftPoint = 0.05,
 	XpPerNearMiss = 3,
+	XpPerSmash = 5,
+	XpPerAirSecond = 25,
 	-- Levels: level n -> n+1 needs LevelBaseXp * n^LevelGrowth XP.
 	LevelBaseXp = 300, -- level 10 at ~25k XP (~10-15 good runs)
 	LevelGrowth = 1.35,
@@ -140,6 +147,15 @@ Config.Progress = {
 			Cash = 700,
 			Xp = 180,
 		},
+		{
+			Id = "Smash",
+			Stat = "Smashes",
+			Goals = { 10, 20, 35 },
+			Text = "Smash {goal} street props",
+			Cash = 600,
+			Xp = 150,
+		},
+		{ Id = "Jumps", Stat = "Jumps", Goals = { 3, 5, 8 }, Text = "Land {goal} big jumps", Cash = 700, Xp = 180 },
 	},
 	-- One-time achievements (cash on unlock)
 	Achievements = {
@@ -155,6 +171,8 @@ Config.Progress = {
 		{ Id = "Speed200", Stat = "TopSpeed", Goal = 200, Name = "Two Hundred Club", Cash = 2500 },
 		{ Id = "Combo20", Stat = "ComboSize", Goal = 20, Name = "Combo King", Cash = 4000 },
 		{ Id = "Drift20k", Stat = "DriftPoints", Goal = 20000, Name = "Sideways Specialist", Cash = 3000 },
+		{ Id = "Smash100", Stat = "Smashes", Goal = 100, Name = "Wrecking Ball", Cash = 3000 },
+		{ Id = "Air2", Stat = "BestAir", Goal = 2, Name = "Frequent Flyer", Cash = 2500 },
 	},
 }
 
