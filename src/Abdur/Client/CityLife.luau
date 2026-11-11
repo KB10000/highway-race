@@ -34,6 +34,14 @@ local CROSS_SPEED_BOOST = 1.25 -- walkers hurry a bit on the crosswalk
 local CHAT_CHANCE = 0.35
 local WALK_ANIM = "rbxassetid://507777826" -- Roblox stock R15 walk
 local IDLE_ANIM = "rbxassetid://507766388" -- Roblox stock R15 idle
+-- Roblox stock R15 emotes (from the default Animate script) for gestures.
+local GESTURES = {
+	Wave = "rbxassetid://507770239",
+	Point = "rbxassetid://507770453",
+	Laugh = "rbxassetid://507770818",
+	Cheer = "rbxassetid://507770677",
+}
+local LOITER_CHANCE = 0.25 -- share of new people who stand around for a while first
 
 local ROAD = 4 * CityLayout.LaneWidth
 local R = ROAD / 2 + 6 -- walking line: 6 studs past the kerb (sidewalks are 16 wide)
@@ -70,7 +78,10 @@ type Ped = {
 	walk: AnimationTrack,
 	idle: AnimationTrack,
 	baseSpeed: number,
-	state: string, -- "walking" | "waiting" | "crossing" | "chatting"
+	state: string, -- "walking" | "waiting" | "crossing" | "chatting" | "loitering"
+	loiterUntil: number,
+	nextGesture: number,
+	gestures: { [string]: AnimationTrack },
 	chattingUntil: number,
 	ignoreUntil: number,
 	partner: Ped?,
@@ -257,15 +268,28 @@ local function spawnPed(near: Vector3)
 		idle = loadTrack(humanoid, IDLE_ANIM),
 		baseSpeed = WALK_SPEED * random:NextNumber(0.85, 1.15),
 		state = "walking",
+		loiterUntil = 0,
+		nextGesture = 0,
+		gestures = {},
 		chattingUntil = 0,
 		ignoreUntil = 0,
 		partner = nil,
 	}
 	humanoid.WalkSpeed = ped.baseSpeed
-	ped.walk:Play()
-	humanoid:MoveTo(b)
+	if random:NextNumber() < LOITER_CHANCE then
+		-- Hang around for a bit (turned towards the street or the shops), then walk on.
+		ped.state = "loitering"
+		ped.loiterUntil = os.clock() + random:NextNumber(15, 35)
+		ped.nextGesture = os.clock() + random:NextNumber(3, 8)
+		local side = (b - a):Cross(Vector3.yAxis) * (if random:NextNumber() < 0.5 then 1 else -1)
+		model:PivotTo(CFrame.lookAt(spot, spot + side))
+		ped.idle:Play()
+	else
+		ped.walk:Play()
+		humanoid:MoveTo(b)
+	end
 	humanoid.MoveToFinished:Connect(function(reached)
-		if ped.state == "chatting" or ped.state == "waiting" or not model.Parent then
+		if ped.state == "chatting" or ped.state == "waiting" or ped.state == "loitering" or not model.Parent then
 			return
 		end
 		if not reached then
@@ -277,6 +301,23 @@ local function spawnPed(near: Vector3)
 	end)
 	table.insert(peds, ped)
 end
+
+-- One-shot gesture (wave, point, laugh, cheer); tracks are loaded once per person.
+local function gesture(ped: Ped, name: string)
+	local track = ped.gestures[name]
+	if not track then
+		local id = GESTURES[name]
+		if not id then
+			return
+		end
+		track = loadTrack(ped.humanoid, id)
+		track.Looped = false
+		ped.gestures[name] = track
+	end
+	track:Play(0.2)
+end
+
+local GESTURE_NAMES = { "Point", "Laugh", "Cheer", "Wave" }
 
 local function startChat(a: Ped, b: Ped)
 	local untilTime = os.clock() + random:NextNumber(5, 9)
@@ -290,12 +331,16 @@ local function startChat(a: Ped, b: Ped)
 	a.partner, b.partner = b, a
 	a.root.CFrame = CFrame.lookAt(a.root.Position, Vector3.new(b.root.Position.X, a.root.Position.Y, b.root.Position.Z))
 	b.root.CFrame = CFrame.lookAt(b.root.Position, Vector3.new(a.root.Position.X, b.root.Position.Y, a.root.Position.Z))
+	gesture(a, "Wave") -- "hey!"
 	task.spawn(function()
 		local speaker = a
 		while os.clock() < untilTime - 1 and a.model.Parent and b.model.Parent do
 			local head = speaker.model:FindFirstChild("Head")
 			if head then
 				pcall(TextChatService.DisplayBubble, TextChatService, head, LINES[random:NextInteger(1, #LINES)])
+			end
+			if random:NextNumber() < 0.35 then
+				gesture(speaker, if random:NextNumber() < 0.5 then "Point" else "Laugh")
 			end
 			speaker = if speaker == a then b else a
 			task.wait(random:NextNumber(1.8, 2.8))
@@ -333,6 +378,13 @@ function CityLife.Start()
 				table.remove(peds, i)
 			elseif ped.state == "chatting" and now > ped.chattingUntil then
 				finishChat(ped)
+			elseif ped.state == "loitering" then
+				if now > ped.loiterUntil then
+					startLeg(ped) -- walk on
+				elseif now > ped.nextGesture then
+					ped.nextGesture = now + random:NextNumber(6, 12)
+					gesture(ped, GESTURE_NAMES[random:NextInteger(1, #GESTURE_NAMES)])
+				end
 			elseif ped.state == "waiting" then
 				-- Step off the kerb on a steady WALK only.
 				local id, axis = crossing(ped.from, ped.to)

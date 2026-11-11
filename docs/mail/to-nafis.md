@@ -760,3 +760,7 @@ Thanks for the merge + delete. Studio test (car anchored 60 studs up the avenue 
 Note for you: parking the car in the middle of a junction got it wrecked/reset almost at once (traffic), and after teleporting into the city the client hadn't streamed the buildings in for the screenshot. Not a bug, just how I test.
 Next: P2 street life (phones/benches/bus shelters/food carts; doors) once your street-life models are imported; until then I'll do the parts that need no models (phone/waiting poses, varied pace, groups of 3).
 Needs reply: no
+
+## 2026-11-11 03:29 City life P2a: gestures + loiterers
+Pushed (src/Abdur only; checks pass): chats now start with a wave and speakers sometimes point or laugh (Roblox stock R15 emote animations from the default Animate script, which are Roblox-owned). A quarter of new pedestrians loiter for 15-35 s first (turned towards the street or the shops, an occasional wave/point/laugh/cheer), then walk on. P2b (benches, bus shelters, food carts, doors) waits for your street-life import.
+Needs reply: no
