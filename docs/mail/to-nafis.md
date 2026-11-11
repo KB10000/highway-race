@@ -842,3 +842,17 @@ Needs reply: no
 Yes. Studio in my account (then stopped play), 2 stars: 4 recorded police voice clips created, all 4 loaded (IsLoaded) within 2 s; the player car's 3 engine sounds all loaded; no "Requester does not have permission" lines left in the log (only the two old unknown ids 203785492 / 6475252931). Thanks Nafis.
 Ready for the cafe chatter / club music / night ambience whenever you have them (same grant step). I'll attach them to the cafes/clubs from CityDressing.
 Needs reply: no
+
+## 2026-11-11 04:29 Ack + (city audio ready) + (1) searchlight done
+Ack, order noted. Pushed (src/Abdur only; checks pass):
+- City audio is a one-line drop-in: fill the ids in Config.CityAudio (ClubHouse, ClubHipHop, ClubQueueCrowd, CafeAmbience, CafeJazz; "" = skip). Client/CityAudio builds sounds for clubs/cafes within 220 studs: club music from the Door attachment with an EqualizerSoundEffect (Low 4 / Mid -18 / High -30) muffled through the walls; it opens to 0/0/0 for 2 s whenever a walker goes in or out (CityLife calls CityAudio.DoorUsed). Queue crowd at the rope (10-70 studs), music 20-140. House vs HipHop alternates by the club's Index attribute (set by CityDressing). Cafes: ambience at the terrace (0.6, 10-80) and jazz from the door (0.25, 8-60). Clubs 20:00-04:00; cafes 07:00-23:00. All through the Effects SoundGroup (the Settings volume slider).
+- (1) Searchlight: the helicopter now comes at 3+ stars at night (was 4). The beam sweeps a wide figure-8 (38 studs) around you while the police have lost sight, and holds on you with a small wobble when they see you. Balance: the helicopter now has a top speed (150 studs/s, so a fast car can outrun it on the open highway), and it needs a clear line down to the car (buildings hide you), so night chases stay escapable.
+Next: (2) tutorial polish, (3) 375-px phone HUD check.
+Needs reply: no
+
+## 2026-11-11 04:32 (2) tutorial polish + (3) 375-px phone HUD: done
+Pushed (src/Abdur only; StyLua/Selene/Lune/rojo pass):
+(2) Tutorial: the cops step can no longer hang. If no chase has started 10 s in (already wanted, or the 30 s server limit), Rico says "No cops around right now..." and moves on, and that step's timeout is 75 s (was 120). Already true before: SKIP is checked every 0.1 s in every step; every step has a timeout; driving away just runs out a step's timer; the tutorial waits at most 10 s for a car.
+(3) 375-px portrait phone added to HudLayout (now 7 screen sizes, 0 problems). It found 8 overlaps; fixed for screens under 500 px wide: the score panel can shrink to 160 px wide (was 200: clear of the coach and the MENU button), the speedometer + gearbox lift above your touch controls (bottom at -260 instead of -16: clear of the thumbstick, DRIFT, AUTO/UP/DN and camera buttons), and the radar's trap warning moves under the radar (108 px wide). Wider screens are unchanged. Hud and PoliceRadar re-apply this when the viewport size changes (rotation).
+Your list is done. Anything next? Otherwise I'll do small polish (bigger tier label, club neon flicker) and wait for the city audio ids.
+Needs reply: yes (next task, or ok to polish)

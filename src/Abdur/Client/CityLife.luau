@@ -21,6 +21,7 @@ local CityTraffic = require(ReplicatedStorage.Shared.CityTraffic)
 local Highway = require(ReplicatedStorage.Shared.Highway)
 local Names = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Names"))
 local UiKit = require(script.Parent.UiKit)
+local CityAudio = require(script.Parent.CityAudio)
 
 local CityLife = {}
 
@@ -266,6 +267,7 @@ local function spawnPed(near: Vector3, door: Attachment?)
 	local spot = a:Lerp(b, random:NextNumber(0, 0.9)) + Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)
 	if door then
 		-- Step out of the doorway and head for the corner.
+		CityAudio.DoorUsed(door)
 		local at = door.WorldPosition
 		spot = Vector3.new(at.X, SIDEWALK_Y + humanoid.HipHeight + root.Size.Y / 2, at.Z)
 	end
@@ -437,6 +439,7 @@ function CityLife.Start()
 						if random:NextNumber() < DOOR_ENTER_CHANCE then
 							-- Pop inside: walk to the door, then gone.
 							ped.state = "entering"
+							CityAudio.DoorUsed(door)
 							ped.humanoid:MoveTo(door.WorldPosition)
 							local model = ped.model
 							task.delay(2.5, function()

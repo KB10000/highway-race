@@ -108,11 +108,12 @@ local function corner(parent: Instance, radius: number)
 	end
 end
 
-local function sizeLimit(parent: Instance, min: Vector2, max: Vector2)
+local function sizeLimit(parent: Instance, min: Vector2, max: Vector2): UISizeConstraint
 	local constraint = Instance.new("UISizeConstraint")
 	constraint.MinSize = min
 	constraint.MaxSize = max
 	constraint.Parent = parent
+	return constraint
 end
 
 local function popupText(popup: Names.ScorePopup): string
@@ -289,7 +290,21 @@ function Hud.Start()
 	scorePanel.Size = UDim2.fromScale(0.3, 0.2)
 	scorePanel.BackgroundTransparency = 1
 	scorePanel.Parent = gui
-	sizeLimit(scorePanel, Vector2.new(200, 90), Vector2.new(420, 190))
+	local scoreLimit = sizeLimit(scorePanel, Vector2.new(200, 90), Vector2.new(420, 190))
+
+	-- Narrow screens (portrait phones, under 500 px): a slimmer score panel, and the
+	-- speedometer lifted above the touch controls (thumbstick, DRIFT, gear buttons).
+	-- Mirrored in Dev/tests/HudLayout.spec.luau.
+	local function applyWidth()
+		local camera = workspace.CurrentCamera
+		local narrow = camera ~= nil and camera.ViewportSize.X < 500
+		scoreLimit.MinSize = if narrow then Vector2.new(160, 90) else Vector2.new(200, 90)
+		speedPanel.Position = if narrow then UDim2.new(0.5, 0, 1, -260) else UDim2.new(0.5, 0, 1, -16)
+	end
+	applyWidth()
+	if workspace.CurrentCamera then
+		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(applyWidth)
+	end
 
 	local scoreValue = label({
 		Name = "Value",
