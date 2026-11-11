@@ -376,6 +376,10 @@ local function onCharacterAdded(player: Player, character: Model)
 	end)
 	character:WaitForChild("HumanoidRootPart", 10)
 	PlayerData.WaitForData(player) -- so the car matches their selected vehicle
+	-- Main menu (Server/Menu + Client/MainMenu): no car until the player presses PLAY.
+	while player.Parent and player:GetAttribute("InMenu") do
+		task.wait(0.1)
+	end
 	task.wait(0.2)
 	if player.Character == character then
 		spawnCar(player)

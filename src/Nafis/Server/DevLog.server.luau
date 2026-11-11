@@ -35,6 +35,8 @@ devHook.OnInvoke = function(action: string, player: Player, ...: any)
 		Contract.ResetCar(player)
 	elseif action == "SlowCar" then
 		Contract.SlowCar(player, ...)
+	elseif action == "SkipMenu" then
+		player:SetAttribute("InMenu", nil) -- straight into the car (tests)
 	elseif action == "GetData" then
 		-- Snapshot of the player's save, so a test can put it back afterwards.
 		local PlayerData = require(script.Parent.PlayerData) :: any
