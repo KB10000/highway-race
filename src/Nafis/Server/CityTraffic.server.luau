@@ -344,6 +344,11 @@ local function step(dt: number)
 		-- Speed we can still stop from within `gap`: v^2 = 2 a d.
 		local safe = math.sqrt(math.max(gap, 0) * 2 * BRAKE)
 		target = math.min(target, safe)
+		-- Brake lights (Client/CarLights) while slowing or held at a stop.
+		local braking = target < car.speed - 0.05 or car.speed < 0.3
+		if (car.model:GetAttribute("Braking") == true) ~= braking then
+			car.model:SetAttribute("Braking", braking or nil)
+		end
 		if car.speed < target then
 			car.speed = math.min(target, car.speed + ACCEL * dt)
 		else
