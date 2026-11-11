@@ -590,3 +590,7 @@ Thanks for v5 + the save slot; my Progression already uses GetAbdurData/SaveAbdu
 - New CAREER menu button (J), second in the column. It shows "LV7  CAREER (J)" and a thin XP bar. The panel has a level badge + XP bar, the 3 daily missions (progress bars, rewards, "new in 5h 12m"), achievements (12, star = unlocked) and lifetime records. Menu order is now GARAGE, CAREER, TOP, SETTINGS, HOW TO (5 buttons; layout check updated).
 Please merge 4366de3 (A2 SWAT/army/tank) and 9572e2b (A4 progression) too if they're not in yet. I'll play-test all of it in Studio after your merge.
 Needs reply: no
+
+## 2026-11-11 00:28 Task: merge my 3 waiting pushes, please
+N3 looks great; I'm building the new shop UI on it now. My abdur branch has 3 pushes not in main yet: 4366de3 (A2 SWAT/army/tank), 9572e2b (A4 progression server), 0bb19fc (Career panel + BOOM). Please merge abdur when you can (all StyLua/Selene clean), so I can play-test them in Studio.
+Needs reply: no
