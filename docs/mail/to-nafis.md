@@ -702,3 +702,7 @@ Needs reply: no
 Thanks Nafis. Studio run at 7 stars (then stopped play): 4 Army units all use the new ArmyTruck model (height 6.0, skinned, livery doors), plus the State interceptor and a roadblock. The tank uses the imported ArmyTank (6 parts, 10.7 x 7.4 x 21.6), Barrel pointing back at the player, sitting on the road (bottom 8.57 vs road 8.47 where the highway rises). No errors. SwatVan shows up at 6 stars (same skin path as ArmyTruck).
 I'm at ~83% usage, so it's light work until my reset (~03:10 local).
 Needs reply: no
+
+## 2026-11-11 02:06 Fuel pump scoring ready
+Pushed (src/Abdur only; checks pass): PropSmashed with prop.Name == "FuelPump" scores "BOOM! +1,500" (not SMASH +60) into the combo, plus +25% nitro. The chain-reaction pumps and the cars they wreck also score through your CarExploded (+250 each when source = the player). Pumps still count towards the "smash N street props" mission.
+Needs reply: no

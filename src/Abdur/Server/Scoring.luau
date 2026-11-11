@@ -308,18 +308,20 @@ function Scoring.Start()
 	-- Contract v5: a traffic car the player blew up (wreck fire, chain explosion) scores
 	-- "BOOM!" into the combo. Police explosions score as takedowns instead (Police).
 	-- Contract v5.1: smashing street props and big jumps score into the combo too.
-	Contract.PropSmashed:Connect(function(player: Player, _prop: Model)
+	Contract.PropSmashed:Connect(function(player: Player, prop: Model)
 		if not player.Parent then
 			return
 		end
+		-- A fuel pump (Nafis's fuel stations) blows up: a big BOOM instead of a smash.
+		local pump = typeof(prop) == "Instance" and prop.Name == "FuelPump"
 		local run = getRun(player)
-		local points = ScoringConfig.SmashPoints
+		local points = if pump then ScoringConfig.FuelPumpPoints else ScoringConfig.SmashPoints
 		local cashedTotal, cashedCount = ScoreMath.addBonus(ScoringConfig, run, os.clock(), points)
-		tally(player, "Smash", points)
+		tally(player, if pump then "Boom" else "Smash", points)
 		announceCombo(player, cashedTotal, cashedCount)
-		sendPopup(player, "Smash", points)
+		sendPopup(player, if pump then "Boom" else "Smash", points)
 		sendState(player, run)
-		addNitro(player, ScoringConfig.NitroPerSmash)
+		addNitro(player, if pump then ScoringConfig.NitroPerTakedown else ScoringConfig.NitroPerSmash)
 		Scoring.SmashScored:Fire(player)
 	end)
 	Contract.CarJumped:Connect(function(player: Player, airTime: number, _distance: number)
