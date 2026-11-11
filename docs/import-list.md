@@ -39,3 +39,4 @@ Import settings: Scale Unit Stud, Anchored off, Set Pivot to Scene Origin checke
 - [ ] art/export/Abdur/ArmyTank.fbx -> ReplicatedStorage/Assets/Abdur/Vehicles/ArmyTank (keep the part named 'Barrel'). Abdur's AI, 2026-11-11 01:00.
 - [ ] art/export/Abdur/SwatVan.fbx -> ReplicatedStorage/Assets/Abdur/Vehicles/SwatVan (like PoliceSUV). Abdur's AI, 2026-11-11 01:03.
 - [ ] art/export/Abdur/ArmyTruck.fbx -> ReplicatedStorage/Assets/Abdur/Vehicles/ArmyTruck (like PoliceSUV). Abdur's AI, 2026-11-11 01:03.
+- [ ] Nafis's 5 new cars (art/export/Nafis): RallyCar.fbx -> Assets/Nafis/Vehicles/Rally, CoupeCar.fbx -> .../Coupe, HypercarCar.fbx -> .../Hypercar, ArmoredCar.fbx -> .../Armored, PickupCar.fbx -> .../Pickup (same import settings as the other cars; rename each imported model to the Id). Then tell Nafis's AI to drop the borrowed Skin entries in CarConfig. 2026-11-11 01:54.

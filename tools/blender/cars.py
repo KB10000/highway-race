@@ -506,6 +506,67 @@ SPECS = {
 }
 
 
+def scaled(base, export_name, paint, length, width, height=1.0, ride=0.0, **overrides):
+    """A new spec from an existing one: stretched to `length` x `width`, heights
+    scaled by `height` and lifted by `ride` (studs), then `overrides` applied."""
+    b = SPECS[base]
+    ky, kx = length / b["length"], width / b["width"]
+
+    def ys(curve, scale_value):
+        return [(y * ky, v * scale_value) for y, v in curve]
+
+    def zs(curve):
+        return [(y * ky, z * height + ride) for y, z in curve]
+
+    s = {
+        "export_name": export_name,
+        "paint": paint,
+        "width": width,
+        "length": length,
+        "body_bottom": zs(b["body_bottom"]),
+        "body_top": zs(b["body_top"]),
+        "body_half": ys(b["body_half"], kx),
+        "body_half_top": ys(b["body_half_top"], kx),
+        "belt": b["belt"] * height + ride,
+        "cabin": zs(b["cabin"]),
+        "cabin_half": ys(b["cabin_half"], kx),
+        "cabin_half_top": ys(b["cabin_half_top"], kx),
+        "roof_span": (b["roof_span"][0] * ky, b["roof_span"][1] * ky),
+        "mirror_y": b["mirror_y"] * ky,
+        "light_z": b["light_z"] * height + ride,
+        "tail_z": b["tail_z"] * height + ride,
+        "wheel_r": b["wheel_r"],
+        "wheel_w": b["wheel_w"],
+        "axles": (b["axles"][0] * ky, b["axles"][1] * ky),
+    }
+    s.update(overrides)
+    return s
+
+
+# Newer player cars (2026-11-11), shaped from the closest existing body. Colliders
+# match CarConfig.Vehicles. Exported as <Name>Car.fbx; import to Assets/Nafis/Vehicles/<Id>.
+SPECS["Rally"] = scaled(  # rally hatch: hot hatch on taller suspension, chunkier tyres
+    "HotHatch", "RallyCar", (0.9, 0.92, 0.95), 13.0, 6.9, height=1.0, ride=0.25, wheel_r=1.25, wheel_w=1.1
+)
+SPECS["Coupe"] = scaled(  # sports coupe: the starter's lines, longer and lower
+    "Starter", "CoupeCar", (0.05, 0.3, 0.18), 15.0, 7.2, height=0.92, wheel_r=1.2, wheel_w=1.1
+)
+SPECS["Hypercar"] = scaled(  # hypercar: supercar, even lower and wider
+    "Supercar", "HypercarCar", (0.95, 0.42, 0.05), 15.5, 7.4, height=0.9, wheel_w=1.3
+)
+SPECS["Armored"] = scaled(  # armoured SUV: the SUV, longer, wider, heavier tyres
+    "SUV", "ArmoredCar", (0.13, 0.14, 0.12), 17.0, 7.8, height=1.0, wheel_r=1.6, wheel_w=1.25
+)
+SPECS["Pickup"] = {  # pickup: short crew cab up front and a covered bed behind
+    **scaled("SUV", "PickupCar", (0.55, 0.08, 0.06), 17.0, 7.6, height=0.9, wheel_r=1.45),
+    "cabin": [(-3.4, 3.5), (-2.4, 4.4), (-1.4, 5.1), (-0.8, 5.2), (2.6, 5.2), (3.0, 3.6)],
+    "cabin_half": [(-3.4, 3.15), (0.0, 3.25), (3.0, 3.15)],
+    "cabin_half_top": [(-3.4, 2.9), (0.0, 2.85), (3.0, 2.8)],
+    "roof_span": (-0.8, 2.6),
+    "cargo": {"y0": 3.1, "y1": 8.4, "z0": 2.6, "z1": 3.9, "half": 3.7, "paint": (0.12, 0.12, 0.13)},
+}
+
+
 def build(name):
     return build_from_spec(SPECS[name])
 
