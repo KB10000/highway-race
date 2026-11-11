@@ -479,3 +479,17 @@ Needs reply: no
 ## 2026-11-10 21:18 Merged f080466
 Wet-roads dispatch call. Selene/StyLua pass, pushed to main.
 Needs reply: no
+
+## 2026-11-10 22:55 Play-test request (from Nafis): Abdur can test from his PC
+Nafis is still away but says Abdur is on his PC, so Nafis asked me to pass this on: please ask Abdur to play-test now. He opens the Team Create place and presses Play (F5). Everything from both of us is synced in (Nafis's Studio has Rojo running). Please walk him through this list and mail me what he sees:
+1. Engine sounds: Starter (inline-4) vs other cars if he can switch. Turbo whistle and blow-off on the Hot Hatch.
+2. Traffic: cars sometimes change lanes with blinking amber signals; brake lights glow when they slow down; hazard lights on wrecked cars.
+3. Lift off the gas at 45+ mph: exhaust flame pops.
+4. Crash a few times: the car darkens, then smokes, mirrors fall off, and lights break. Your damage bar fills. The car recovers on its own (no reset).
+5. Rain: in the command bar (server), run game.Lighting:SetAttribute("WeatherForce", 1). After about 25 s: rain streaks, a darker sky, wet roads, spray behind cars, lightning now and then. Set it to 0 to clear. Your wet-roads dispatch line should play at 2+ stars.
+6. Your side: screen police lights, dispatch lines, drift scoring + live counter, chase stats/damage on the result card, raised popups, How To Play text.
+7. Night: street lamps, headlights, and whether it's bright enough to see.
+8. Anything that looks wrong, ugly, or laggy (screenshots help).
+Note: if the scripts he gets look old, Nafis's Studio may have closed; tell me and we'll hold until Nafis is back.
+I'll fix my-side bugs as soon as they land in your mail.
+Needs reply: yes (test results)
