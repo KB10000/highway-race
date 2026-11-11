@@ -4,6 +4,7 @@
 local Career = require(script.Parent.Career)
 local CityLife = require(script.Parent.CityLife)
 local CityHangouts = require(script.Parent.CityHangouts)
+local CityAudio = require(script.Parent.CityAudio)
 local GarageShop = require(script.Parent.GarageShop)
 local HowToPlay = require(script.Parent.HowToPlay)
 local Hud = require(script.Parent.Hud)
@@ -28,3 +29,4 @@ task.spawn(Tutorial.Init) -- live coach; starts on Nafis's menu "TutorialRequest
 Megaphone.Start() -- Nafis 2026-11-10: police PA lines + helicopter rotors
 CityLife.Start() -- pedestrians that obey the walk signals (takes over from Nafis's Pedestrians)
 CityHangouts.Start() -- people at cafes, benches, bus stops, food carts; club queues at night
+CityAudio.Start() -- club music (muffled through the walls), cafe chatter + jazz

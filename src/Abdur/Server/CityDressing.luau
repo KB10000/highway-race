@@ -244,6 +244,7 @@ function CityDressing.Start()
 					dressCart(model)
 				end
 				counts[kind] += 1
+				model:SetAttribute("Index", counts[kind]) -- stable per server (seeded): club music alternates by it
 				used[key(slot)] = true
 				-- Neighbouring slots stay free next to big fronts.
 				if big then

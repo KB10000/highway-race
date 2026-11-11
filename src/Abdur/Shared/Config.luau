@@ -177,6 +177,15 @@ Config.Progress = {
 	},
 }
 
+-- City ambience (Client/CityAudio). Licensed audio by Nafis; "" = skip that sound.
+Config.CityAudio = {
+	ClubHouse = "", -- 124 BPM tech house loop (clubs with an odd Index)
+	ClubHipHop = "", -- 95 BPM hip hop loop (even Index)
+	ClubQueueCrowd = "", -- excited queue murmur at the rope
+	CafeAmbience = "", -- terrace chatter + cups + espresso
+	CafeJazz = "", -- quiet jazz trio from the doorway
+}
+
 Config.Audio = {
 	-- Looping siren on chasing police cars (client). Empty string = no siren.
 	-- 4832498807 "Wail Police Siren": a public upload (no licensed siren loop exists),
