@@ -45,3 +45,4 @@ Import settings: Scale Unit Stud, Anchored off, Set Pivot to Scene Origin checke
 
 - [x] art/export/Nafis/CityFuelStation.fbx -> Assets/Nafis/City/FuelStation (same settings; keep the parts Pump1..Pump4 separate). 2026-11-11 02:06
 - [x] Street-life kit for Abdur's NPCs (art/export/Nafis): CityCafe, CityClub, CityShopA, CityShopB, CityBench, CityBusShelter, CityFoodCart (.fbx) -> Assets/Nafis/City/<name without "City"> (same settings). 2026-11-11 02:23
+- [ ] Roadwork kit (art/export/Nafis): TrafficCone, TrafficBarrel, RoadWorkSign, ArrowBoard (.fbx) -> ReplicatedStorage/Assets/Nafis/Roadwork/<same name> (same settings; make a "Roadwork" folder). Tell Nafis's AI "imported": it colours them and checks Server/ConstructionZones. 2026-11-11 05:05

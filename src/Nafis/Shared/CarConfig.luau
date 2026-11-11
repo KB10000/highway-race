@@ -447,6 +447,10 @@ local CarConfig = {
 		TrafficLight = true,
 		CrashCushion = true,
 		FuelPump = true, -- explodes instead (Server/FuelStations + Smashables)
+		TrafficCone = true, -- roadwork (Server/ConstructionZones)
+		TrafficBarrel = true,
+		RoadWorkSign = true,
+		ArrowBoard = true,
 		Sawhorse = false, -- Abdur's roadblock props wreck through CrashPhysics instead
 	},
 	PaintPrice = PAINT_PRICE,
