@@ -47,19 +47,25 @@ type Stats = {
 	gripAccel: number,
 }
 
-local function makeStats(vehicleId: any): Stats
-	local vehicle = CarConfig.GetVehicle(vehicleId)
+-- The car's handling with its Engine / Grip upgrades (UpgEngine / UpgGrip attributes).
+local function makeStats(car: Model): Stats
+	local vehicle = CarConfig.GetVehicle(car:GetAttribute("VehicleId"))
+	local levels = CarConfig.ReadUpgrades(car)
+	local U = CarConfig.Upgrades
+	local engineSpeed = 1 + levels.Engine * U.EngineSpeed
+	local engineAccel = 1 + levels.Engine * U.EngineAccel
+	local gripSteer = 1 + levels.Grip * U.GripSteer
 	return {
-		maxSpeed = Units.MphToStudsPerSecond(vehicle.MaxSpeedMph),
+		maxSpeed = Units.MphToStudsPerSecond(vehicle.MaxSpeedMph * engineSpeed),
 		maxReverse = Units.MphToStudsPerSecond(vehicle.ReverseMph),
-		accel = Units.MphToStudsPerSecond(vehicle.AccelMph),
+		accel = Units.MphToStudsPerSecond(vehicle.AccelMph * engineAccel),
 		brake = Units.MphToStudsPerSecond(vehicle.BrakeMph),
 		coast = Units.MphToStudsPerSecond(vehicle.CoastMph),
 		steerFull = Units.MphToStudsPerSecond(vehicle.SteerFullMph),
-		steerRateLow = vehicle.SteerRateLow,
-		steerRateHigh = vehicle.SteerRateHigh,
+		steerRateLow = vehicle.SteerRateLow * gripSteer,
+		steerRateHigh = vehicle.SteerRateHigh * gripSteer,
 		straightenRate = vehicle.StraightenRate,
-		gripAccel = vehicle.GripAccel,
+		gripAccel = vehicle.GripAccel * (1 + levels.Grip * U.GripAccel),
 	}
 end
 
@@ -462,7 +468,7 @@ local function startDriving(humanoid: Humanoid, seat: VehicleSeat)
 		drive = drive,
 		turn = turn,
 		humanoid = humanoid,
-		stats = makeStats(car:GetAttribute("VehicleId")),
+		stats = makeStats(car),
 		gearbox = Transmission.new(preferredMode),
 		speed = 0,
 		lastCrash = 0,
@@ -491,6 +497,15 @@ local function startDriving(humanoid: Humanoid, seat: VehicleSeat)
 		if part:IsA("BasePart") and part.CanTouch and not part:IsA("Seat") and not part:IsA("VehicleSeat") then
 			table.insert(current.connections, part.Touched:Connect(onTouched))
 		end
+	end
+	-- Garage upgrades bought while driving apply straight away.
+	for _, stat in { "Engine", "Grip" } do
+		table.insert(
+			current.connections,
+			car:GetAttributeChangedSignal(`Upg{stat}`):Connect(function()
+				current.stats = makeStats(car)
+			end)
+		)
 	end
 	table.insert(
 		current.connections,

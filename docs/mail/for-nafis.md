@@ -26,3 +26,6 @@ Until then rain is silent (the visuals work).
 
 ## 2026-11-10 23:01 Maybe re-import the Hatchback traffic car
 Why: its Taillights mesh (rbxassetid://95926414706110) failed to load with 'HttpError: Unknown' in Abdur's test. Probably a one-off; if you see Hatchbacks without taillights, re-import art/export/Nafis/TrafficHatchback.fbx and tell me.
+
+## 2026-11-11 00:27 Blender models for 5 new cars (and split parts)
+Why: the overnight plan added Rally Hatch, Pickup, Sports Coupe, Armoured SUV and Hypercar. They borrow the Hot Hatch / Muscle / Supercar bodies for now. When you're back: design and export them like the others (parts named Body, Glass, Headlights, Taillights, Mirrors, Rims, Roof, Trim, Wheels), plus ideally separate Bumper/Door/Wheel meshes so crashes can throw them off. Then tell me and I'll wire them in.

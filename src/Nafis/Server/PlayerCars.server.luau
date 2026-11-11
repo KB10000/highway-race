@@ -219,10 +219,19 @@ local function spawnCar(player: Player)
 	local vehicle = CarConfig.GetVehicle(vehicleId)
 
 	local colors = CarConfig.PlayerColors
-	local color = colors[(player.UserId % #colors) + 1]
-	local car = CarBuilder.BuildPlayerCar(pickSpawn(), vehicle.Size, color, vehicleId)
+	local paint = data and data.Paint and data.Paint[vehicleId]
+	local color = if paint and CarConfig.Paints[paint]
+		then CarConfig.Paints[paint]
+		else colors[(player.UserId % #colors) + 1]
+	local car = CarBuilder.BuildPlayerCar(pickSpawn(), vehicle.Size, color, vehicle.Skin or vehicleId)
 	car.Name = `PlayerCar_{player.UserId}`
 	car:SetAttribute("VehicleId", vehicleId)
+	-- Garage upgrades: read by the client controller (Engine, Grip), CarDamage (Armor)
+	-- and nitro (Nitro).
+	local levels = data and data.Upgrades and data.Upgrades[vehicleId]
+	for _, stat in CarConfig.Upgrades.Stats do
+		car:SetAttribute(`Upg{stat}`, levels and levels[stat] or 0)
+	end
 	car:SetAttribute(Contract.Attributes.OwnerUserId, player.UserId)
 	car:SetAttribute(Contract.Attributes.Speed, 0)
 	car:SetAttribute("Owner", "Nafis")
