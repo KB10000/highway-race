@@ -23,3 +23,6 @@ art/export/Abdur/PoliceHelicopter.fbx (same settings). It goes to Assets/Abdur/V
 Why it needs you: the asset search only returns models for audio queries, so I couldn't find a licensed rain loop.
 How: in Studio's Toolbox > Audio, search 'rain' and pick a steady loop from Roblox or Pro Sound Effects (avoid user uploads). Send me its ID and I'll fade it in with the showers. Same for a short car horn if you want traffic to honk when you cut them off.
 Until then rain is silent (the visuals work).
+
+## 2026-11-10 23:01 Maybe re-import the Hatchback traffic car
+Why: its Taillights mesh (rbxassetid://95926414706110) failed to load with 'HttpError: Unknown' in Abdur's test. Probably a one-off; if you see Hatchbacks without taillights, re-import art/export/Nafis/TrafficHatchback.fbx and tell me.
