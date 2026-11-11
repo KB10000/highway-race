@@ -32,6 +32,7 @@ export type Data = {
 		CameraMode: string, -- "Chase" | "Outside" | "Dashboard" | "FirstPerson"
 		Transmission: string, -- "Auto" | "Manual"
 		SeenTutorial: boolean, -- the how-to-play cards were shown once
+		ScreenLights: boolean, -- red/blue police glow at the screen edges (Abdur's ScreenLights)
 	},
 }
 
@@ -51,6 +52,7 @@ local DEFAULT_DATA: Data = {
 		CameraMode = "Chase",
 		Transmission = "Auto",
 		SeenTutorial = false,
+		ScreenLights = true,
 	},
 }
 

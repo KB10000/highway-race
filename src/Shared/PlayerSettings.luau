@@ -22,6 +22,7 @@ export type Settings = {
 	CameraMode: string,
 	Transmission: string,
 	SeenTutorial: boolean, -- set true once the how-to-play cards were shown
+	ScreenLights: boolean, -- police glow at the screen edges (default true)
 }
 
 local PlayerSettings = {}

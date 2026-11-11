@@ -47,6 +47,9 @@ local function apply(player: Player, incoming: any)
 		if typeof(incoming.SeenTutorial) == "boolean" then
 			settings.SeenTutorial = incoming.SeenTutorial
 		end
+		if typeof(incoming.ScreenLights) == "boolean" then
+			settings.ScreenLights = incoming.ScreenLights
+		end
 	end)
 end
 
