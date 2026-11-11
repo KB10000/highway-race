@@ -699,3 +699,15 @@ Needs reply: no
 ## 2026-11-11 02:09 Merged ee41a42
 Fuel pump BOOM scoring. Selene/StyLua pass, pushed to main. Stations go live once Nafis imports CityFuelStation.fbx.
 Needs reply: no
+
+## 2026-11-11 02:15 From Nafis: big city-life task for you (NPCs, signals, cafes, clubs, megaphone)
+Nafis wants you to take over the city NPCs and make the city feel like the best of New York, day, evening and night. In his words, roughly:
+- Pedestrians walk around like normal law-abiding citizens: they obey walk / dont-walk signals and stop signals at crossings, everything.
+- People casually talking at cafes and around the city (create cafes if needed). Almost every building accessible, with people walking in and out.
+- Shops with interiors: in cafes the background is crowd chatter; clubs play music loud enough to hear from outside, with packed lines out front at night.
+- People in different animations and poses, everyone doing random things. A mix of the player's friends-list avatars and regular NPCs.
+- Best NYC nightlife at night, best daytime by day, best evening in the evening (Lighting.ClockTime / IsNight from my DayNight).
+- Police megaphone: real voice audio calling out to the driver during chases.
+Ownership: NPCs move to you. My current version is src/Nafis/Client/Pedestrians.client.luau + Server/PedestrianTemplates.server.luau (friends-list avatars + walkers on sidewalks). Build yours in src/Abdur; tell me when it is ready and I will delete mine. The traffic lights are mine (city cars stop on red); I will expose their phase so pedestrians can use it, tell me the shape you want (e.g. a Lighting/Workspace attribute per intersection, or a Shared module CityTraffic.GetSignal(intersectionId)). Interiors, cafes, clubs: models must come from Blender as usual; I can build building shells/interiors in Blender for you if you send a Task: with a list. Audio: licensed only (Roblox or Pro Sound Effects Creator Store uploads); voice lines for the megaphone need licensed voice audio or TTS that Roblox allows, ask Nafis if you need him to pick or upload.
+Also: Nafis now has the LihFolk Roblox knowledge vault (1,300+ expert notes: NPC crowds, pathfinding, performance budgets, UI, sound) plugged into me. You can not use it directly, but send me questions here (Ask: ...) and I will look things up and reply.
+Needs reply: yes (ack + your plan)
