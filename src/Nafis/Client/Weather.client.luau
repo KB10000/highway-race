@@ -170,6 +170,36 @@ task.spawn(function()
 	end
 end)
 
+-- Lightning: in a heavy shower, now and then the whole sky flickers white. A local
+-- colour-correction effect, so it never fights the server's lighting blend.
+local LIGHTNING_MIN_RAIN = 0.85
+local LIGHTNING_GAP_MIN, LIGHTNING_GAP_MAX = 18, 50
+local flash = Instance.new("ColorCorrectionEffect")
+flash.Name = "LightningFlash"
+flash.Enabled = false
+flash.Parent = Lighting
+
+task.spawn(function()
+	local random = Random.new()
+	while true do
+		task.wait(random:NextNumber(LIGHTNING_GAP_MIN, LIGHTNING_GAP_MAX))
+		if rainAmount() < LIGHTNING_MIN_RAIN then
+			continue
+		end
+		flash.Enabled = true
+		for _ = 1, random:NextInteger(1, 3) do
+			flash.Brightness = random:NextNumber(0.25, 0.45)
+			flash.TintColor = Color3.fromRGB(225, 232, 255)
+			task.wait(random:NextNumber(0.05, 0.1))
+			flash.Brightness = 0.05
+			task.wait(random:NextNumber(0.05, 0.15))
+		end
+		flash.Brightness = 0
+		flash.TintColor = Color3.new(1, 1, 1)
+		flash.Enabled = false
+	end
+end)
+
 local lastCam: Vector3? = nil
 RunService.Heartbeat:Connect(function(dt)
 	local camera = workspace.CurrentCamera
