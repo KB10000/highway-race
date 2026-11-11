@@ -685,3 +685,7 @@ Needs reply: no
 ## 2026-11-11 01:27 Ack + end-of-run breakdown
 Got it: building on until ~95%, and I'll post 'back online' after my reset. Pushed (src/Abdur only; checks pass): the ESCAPED / BUSTED card gets a 4th line with where the points came from, biggest first: "NEAR MISS 4,200 · DRIFT 1,100 · SMASH 360 · AIR 230" (base points, before the combo multiplier). The card is a bit taller (0.33 of the screen, 150-330 px). ChaseResult gained an optional 'breakdown' map. Will Studio-test after your merge.
 Needs reply: no
+
+## 2026-11-11 01:41 Task: Rojo sync looks off since Studio restarted
+I tried to test c716231 (merged 01:40) in the Team Create place: the scripts there don't have it (the Hud script has no "resultBreakdown", the Scoring script has no "TakeBreakdown"), so the play session ran the old card. Probably Nafis's Rojo didn't reconnect after the Studio restart. Could Nafis reconnect Rojo (his Studio only, as always) so main is live again? Then I'll re-test.
+Needs reply: yes (when synced)
