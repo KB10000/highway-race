@@ -373,8 +373,15 @@ local function updateEngine(state: EngineState, dt: number, camPos: Vector3, min
 	state.lastThrottle = throttle
 end
 
--- Tyre screech (sideways slip) and wind (speed) loops on the local car.
-local driving: { screech: Sound?, wind: Sound?, body: BasePart? } = {}
+-- Tyre screech (sideways slip), wind (speed) and barrier scrape loops on the local car.
+local driving: { screech: Sound?, wind: Sound?, scrape: Sound?, body: BasePart? } = {}
+local lastScrape = 0
+
+-- CarController calls this on every light barrier contact; the scrape loop plays while
+-- these keep coming.
+function CarSounds.Scrape()
+	lastScrape = os.clock()
+end
 
 local function ramp(value: number, range: { number }): number
 	return math.clamp((value - range[1]) / (range[2] - range[1]), 0, 1)
@@ -382,7 +389,7 @@ end
 
 updateDriving = function(body: BasePart?, dt: number)
 	if driving.body ~= body then
-		for _, key in { "screech", "wind" } do
+		for _, key in { "screech", "wind", "scrape" } do
 			local s = (driving :: any)[key]
 			if s then
 				s:Destroy();
@@ -396,6 +403,9 @@ updateDriving = function(body: BasePart?, dt: number)
 			end
 			if D.Wind ~= "" then
 				driving.wind = makeSound(D.Wind, 0, body, true)
+			end
+			if D.Scrape ~= "" then
+				driving.scrape = makeSound(D.Scrape, 0, body, true)
 			end
 		end
 	end
@@ -427,6 +437,18 @@ updateDriving = function(body: BasePart?, dt: number)
 		wind.PlaybackSpeed = 0.85 + 0.3 * ramp(mph, D.WindMph)
 		if wind.Volume > 0.01 and not wind.IsPlaying then
 			wind:Play()
+		end
+	end
+	local scrape = driving.scrape
+	if scrape then
+		local grinding = os.clock() - lastScrape < 0.4 and mph > 15
+		local target = if grinding then D.ScrapeVolume else 0
+		scrape.Volume += (target - scrape.Volume) * math.clamp(dt * 14, 0, 1)
+		scrape.PlaybackSpeed = 0.85 + 0.3 * ramp(mph, { 15, 150 })
+		if scrape.Volume > 0.01 and not scrape.IsPlaying then
+			scrape:Play()
+		elseif scrape.Volume <= 0.01 and scrape.IsPlaying then
+			scrape:Stop()
 		end
 	end
 end

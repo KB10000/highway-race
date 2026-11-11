@@ -496,6 +496,46 @@ local function checkSmash(current: Active)
 	end
 end
 
+-- Sparks off the side of the car that's grinding a barrier (one emitter per side, reused).
+local sparkEmitters: { [BasePart]: { [number]: ParticleEmitter } } = {}
+local function scrapeSparks(body: BasePart, barrier: BasePart)
+	-- Barriers run along the highway, so compare offsets across it (a long barrier part's
+	-- centre can be far ahead of the car), then map onto the car's own right side.
+	local across = Highway.GetLateralOffset(barrier.Position) - Highway.GetLateralOffset(body.Position)
+	local facing = body.CFrame.RightVector:Dot(Highway.GetRight())
+	local side = if across * facing > 0 then 1 else -1
+	local set = sparkEmitters[body]
+	if not set then
+		set = {}
+		sparkEmitters[body] = set
+		body.Destroying:Once(function()
+			sparkEmitters[body] = nil
+		end)
+	end
+	local emitter = set[side]
+	if not emitter then
+		local attachment = Instance.new("Attachment")
+		attachment.Name = "ScrapeSparks"
+		attachment.Position = Vector3.new(side * body.Size.X / 2, -body.Size.Y * 0.3, 0)
+		attachment.Parent = body
+		local e = Instance.new("ParticleEmitter")
+		e.Enabled = false
+		e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		e.Color = ColorSequence.new(Color3.fromRGB(255, 220, 120), Color3.fromRGB(255, 120, 30))
+		e.LightEmission = 1
+		e.Size = NumberSequence.new(0.35, 0)
+		e.Lifetime = NumberRange.new(0.15, 0.4)
+		e.Speed = NumberRange.new(12, 28)
+		e.SpreadAngle = Vector2.new(35, 25)
+		e.Acceleration = Vector3.new(0, -60, 0)
+		e.EmissionDirection = Enum.NormalId.Back
+		e.Parent = attachment
+		set[side] = e
+		emitter = e
+	end
+	emitter:Emit(14)
+end
+
 local function onTouched(hit: BasePart)
 	local current = active
 	-- The body touches the road constantly; skip it first.
@@ -535,6 +575,8 @@ local function onTouched(hit: BasePart)
 			crash(current, hit, CarConfig.Crash.SpeedKeep, Units.StudsPerSecondToMph(sideways) * 2.5)
 		else
 			current.speed *= CarConfig.Crash.BarrierScrapeKeep
+			CarSounds.Scrape()
+			scrapeSparks(current.body, hit)
 		end
 	end
 end
