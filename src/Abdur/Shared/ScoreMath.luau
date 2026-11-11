@@ -16,6 +16,7 @@ export type ScoringConfig = {
 	TopSpeedMultiplier: number,
 	MultiplierStep: number,
 	MaxMultiplier: number,
+	HeatBonusPerStar: number,
 	ScorePerCash: number,
 }
 
@@ -65,6 +66,26 @@ function ScoreMath.multiplier(config: ScoringConfig, comboCount: number): number
 		return 1
 	end
 	return math.min(1 + (comboCount - 1) * config.MultiplierStep, config.MaxMultiplier)
+end
+
+-- Heat bonus while wanted: x(1 + stars * HeatBonusPerStar). 0 stars (or bad input) = x1.
+function ScoreMath.heatMultiplier(config: ScoringConfig, stars: number): number
+	if stars ~= stars or stars < 1 then
+		return 1
+	end
+	return 1 + math.floor(stars) * config.HeatBonusPerStar
+end
+
+-- Stunt points with the heat bonus applied (rounded to 10) and the popup label for it
+-- ("WANTED x1.6"), or the points unchanged and nil when not wanted.
+function ScoreMath.applyHeat(config: ScoringConfig, points: number, stars: number): (number, string?)
+	local mult = ScoreMath.heatMultiplier(config, stars)
+	if mult <= 1 or points <= 0 then
+		return points, nil
+	end
+	local heated = math.floor(points * mult / 10 + 0.5) * 10
+	local shown = string.format("%.1f", mult):gsub("%.0$", "")
+	return heated, `WANTED x{shown}`
 end
 
 -- Score a finished combo adds to the run.

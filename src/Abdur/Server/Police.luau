@@ -1612,6 +1612,9 @@ function Police.Start()
 	end
 	started = true
 
+	-- Heat bonus: stunts pay more while wanted (Scoring cannot require Police).
+	Scoring.SetStarsSource(Police.GetStars)
+
 	-- Contract v3: Nafis's garage asks this before swapping cars, so a car swap can't be
 	-- used to escape a chase.
 	Contract.Implement("IsWanted", function(player: Player): boolean

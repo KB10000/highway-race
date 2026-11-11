@@ -13,6 +13,7 @@ local Contract = require(ReplicatedStorage.Shared.Contract)
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Names = require(AbdurShared.Names)
 local Config = require(AbdurShared.Config)
+local ScoreMath = require(AbdurShared.ScoreMath)
 local UiKit = require(script.Parent.UiKit)
 
 local Units = Contract.Units
@@ -540,8 +541,14 @@ function Hud.Start()
 		local main = label({ Size = UDim2.fromScale(1, 0.62), Text = popupText(popup), TextColor3 = color })
 		main.Parent = item
 
+		-- Stunts list their bonus labels (CLOSE CALL, WANTED x1.6, ...); BIG AIR already shows
+		-- its first label (air time) in the main line.
 		local extras = if popup.kind == "NearMiss"
+				or popup.kind == "Drift"
+				or popup.kind == "Smash"
+				or popup.kind == "Boom"
 			then table.concat(popup.labels, "  ·  ")
+			elseif popup.kind == "Air" then table.concat(popup.labels, "  ·  ", 2)
 			elseif
 				popup.kind == "Mission"
 				or popup.kind == "Achievement"
@@ -589,10 +596,15 @@ function Hud.Start()
 		end
 		-- Agency + how tough they are (County easy, Sheriff normal, State hard, SWAT/Army extreme).
 		local tier = if state.agency then AGENCY_TIERS[state.agency] else nil
+		-- Heat bonus on stunts while wanted (Scoring), e.g. " x1.6" after the tier.
+		local _, heatLabel = ScoreMath.applyHeat(Config.Scoring :: any, 100, state.stars)
+		local heatTag = if heatLabel
+			then `  <font color="#{COLORS.Accent:ToHex()}">{(string.gsub(heatLabel, "^WANTED ", ""))}</font>`
+			else ""
 		agencyLabel.Text = if state.stars > 0 and state.agency
 			then string.upper(state.agency) .. (if tier
-				then `\n<font color="#{tier.color:ToHex()}">{tier.name}</font>`
-				else "")
+				then `\n<font color="#{tier.color:ToHex()}">{tier.name}</font>{heatTag}`
+				else `\n{heatTag}`)
 			else ""
 		heatFill.Size = UDim2.fromScale(state.nextStarProgress, 1)
 		heatBack.Visible = state.nextStarProgress < 1

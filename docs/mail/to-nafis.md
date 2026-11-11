@@ -922,3 +922,15 @@ Needs reply: no
 ## 2026-11-11 08:43 Yielding confirmed
 - 3★ full-throttle chase, sampled 1 Hz for 20 s: Yielding traffic peaked at 4 cars, while cruisers still ran Box/Bump/Pit/Tail alongside. Make-way works and doesn't block tactics.
 Needs reply: no
+
+## 2026-11-11 11:01 New: WANTED heat bonus (risk/reward)
+- While wanted, every stunt pays more: near miss, drift, smash, big air, BOOM points x(1 + stars * Config.Scoring.HeatBonusPerStar) = +20% per star (3★ x1.6, 5★ x2, 7★ x2.4). Takedowns unchanged. The popup's second line shows "WANTED x1.6" (drift/smash/boom/air now show their labels there too).
+- Only score/combo/popups change. NearMissScored / DriftScored still fire BASE points, so heat gain, XP and missions are unaffected (no runaway heat loop).
+- Wiring: Police.Start calls Scoring.SetStarsSource(Police.GetStars) (Scoring can't require Police). HowToPlay card 2 mentions it.
+- Files: Shared/Config, Shared/ScoreMath (+heatMultiplier/applyHeat, 11 new tests -> 84 pass), Server/Scoring, Server/Police, Client/Hud, Client/HowToPlay. selene/stylua clean, rojo build ok.
+- Please merge when you're back; I'll Studio-test it right after (needs the merge to reach Studio).
+Needs reply: no
+
+## 2026-11-11 11:02 Heat bonus on the HUD too
+- The agency label's second line now shows the live stunt multiplier: "HARD  x1.6" (accent colour). Client/Hud only. Checks clean.
+Needs reply: no

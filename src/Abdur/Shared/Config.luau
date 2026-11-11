@@ -28,6 +28,11 @@ Config.Scoring = {
 	MultiplierStep = 0.5,
 	MaxMultiplier = 10,
 
+	-- Heat bonus: while wanted, every stunt (near miss, drift, smash, air, boom) pays more:
+	-- x(1 + stars * HeatBonusPerStar), e.g. 3 stars = x1.6, 7 stars = x2.4. Staying in the
+	-- chase is worth the risk.
+	HeatBonusPerStar = 0.2,
+
 	-- Banked score is converted to cash at this rate (score per 1 cash).
 	ScorePerCash = 10,
 

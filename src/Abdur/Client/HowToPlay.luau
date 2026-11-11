@@ -30,7 +30,9 @@ local CARDS: { Card } = {
 	},
 	{
 		title = "HEAT BRINGS THE POLICE",
-		body = "Risky driving builds heat. Stars bring more cruisers, ramming, roadblocks and spikes at 5, SWAT at 6, and at 7 the ARMY with a tank: dodge the red rings. Wreck police cars for TAKEDOWN points.",
+		body = `Risky driving builds heat. Stars bring more cruisers, ramming, roadblocks and spikes at 5, SWAT at 6, and at 7 the ARMY with a tank: dodge the red rings. Wreck police cars for TAKEDOWN points. While wanted, every stunt pays +{math.floor(
+			Scoring.HeatBonusPerStar * 100 + 0.5
+		)}% per star.`,
 	},
 	{
 		title = "ESCAPE TO BANK YOUR CASH",
