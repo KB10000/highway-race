@@ -113,14 +113,28 @@ local function dressCafe(model: Model)
 end
 
 local function dressClub(model: Model)
-	-- Queue along the rope posts (x -12 .. -1, 9 in front), facing the door (x ~ 0).
+	-- Queue along the rope posts, facing the door (x ~ 0). The import can mirror X, so read
+	-- the rope's real span from its part instead of trusting the Blender numbers.
+	local x0, x1, ropeZ = -12.5, -0.8, -7.5
+	local posts = model:FindFirstChild("RopePosts", true)
+	if posts and posts:IsA("BasePart") then
+		local localCF = model:GetPivot():ToObjectSpace(posts.CFrame)
+		local half = posts.Size.X / 2
+		x0, x1 = localCF.Position.X - half, localCF.Position.X + half
+		ropeZ = localCF.Position.Z + 1.5 -- just street-side of the rope
+		if math.abs(x0) < math.abs(x1) then
+			x0, x1 = x1, x0 -- start at the far end, finish next to the door
+		end
+	end
 	for i = 0, 9 do
-		local qx = -12.5 + i * 1.3
-		local spot = local_(model, qx, 0, -7.5)
+		local qx = x0 + (x1 - x0) * i / 9
+		local spot = local_(model, qx, 0, ropeZ)
 		local door = model:GetPivot():PointToWorldSpace(Vector3.new(0, 0, 0))
 		attach(model, "Queue", CFrame.lookAt(spot.Position, Vector3.new(door.X, spot.Position.Y, door.Z)), "Club")
 	end
-	attach(model, "Bouncer", local_(model, 3.6, 0, -2.2, -1), "Club")
+	-- The doorman stands on the other side of the door from the queue.
+	local bouncerX = if x1 + x0 < 0 then 3.4 else -3.4
+	attach(model, "Bouncer", local_(model, bouncerX, 0, -2.2, -1), "Club")
 	attach(model, "Door", local_(model, 0, 0, 1, 1), "Club")
 end
 

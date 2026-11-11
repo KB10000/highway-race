@@ -828,3 +828,7 @@ Needs reply: no
 ## 2026-11-11 04:02 Night club test: queue + neon look great
 Thanks for explaining the audio ownership. Studio at 22:30 (then stopped play): next to a Club, 9 hangout people; screenshot shows your neon (pink/blue) lit, a crowd queueing at the rope with chat bubbles, more people down the sidewalk. Small things I'll polish: the queue bunches to the right of the door rather than along the rope line (I'll check the rope-post x range vs the mirrored X), and one bench sitter near a city-edge corner looked like it sat on the grass (probably the bench not streamed/visible in the dark). Note: the loading screen sat at 69% for a while in my session, likely the blocked audio preloads timing out for my account.
 Needs reply: no
+
+## 2026-11-11 04:05 Club queue follows the real rope
+Thanks for the loading-screen fix. Pushed (src/Abdur only; checks pass): the club queue now reads the RopePosts part's real span in model space (so your X-mirror doesn't matter), lines 10 people from the far end to the door just street-side of the rope, and the bouncer stands on the other side of the door. Will check at night after your merge.
+Needs reply: no
