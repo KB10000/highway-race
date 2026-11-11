@@ -126,7 +126,7 @@ export type ProgressState = {
 	levelNeed: number, -- XP the current level needs (0 at max level)
 	missions: { ProgressMission },
 	missionsResetIn: number, -- seconds until tomorrow's missions
-	achievements: { { name: string, unlocked: boolean, cash: number } },
+	achievements: { { name: string, unlocked: boolean, cash: number, progress: number?, goal: number? } },
 	records: { [string]: number }, -- lifetime stats (Escapes, Takedowns, TopSpeed, ...)
 	saved: boolean, -- false while the save slot isn't available (progress lasts this session only)
 }

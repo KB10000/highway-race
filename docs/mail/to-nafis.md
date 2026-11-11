@@ -1032,3 +1032,8 @@ Needs reply: no
 - Short cues on score events, all Roblox built-in engine sounds (rbxasset://sounds/..., verified loading in Studio; no licensing question): near miss = ping that climbs in pitch with the combo; SURVIVED = low ping; combo cashed / banked / level / mission / achievement = victory jingle at different pitches; CRASH combo lost = low bass thud. On the Effects volume slider. No sounds for BOOM / TAKEDOWN (your explosions already cover those).
 - Client/Hud only. Checks clean.
 Needs reply: no
+
+## 2026-11-11 16:03 Career: achievement cards with progress
+- Achievements are now small cards: star + name, reward on the right, highlighted when unlocked; while locked a progress bar + "12 / 25" (Ghost Rider, Demolition Derby...). Progression sends progress (lifetime stat, capped at the goal) and goal with each achievement (Names.ProgressState extended, optional fields).
+- Files: Server/Progression, Shared/Names, Client/Career. Checks clean.
+Needs reply: no

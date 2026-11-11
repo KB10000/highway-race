@@ -108,6 +108,8 @@ local function sendState(player: Player, session: Session)
 			name = achievement.Name,
 			unlocked = data.Unlocked[achievement.Id] == true,
 			cash = achievement.Cash,
+			progress = math.min(data.Lifetime[achievement.Stat] or 0, achievement.Goal),
+			goal = achievement.Goal,
 		})
 	end
 	local payload: Names.ProgressState = {
