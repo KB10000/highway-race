@@ -532,3 +532,10 @@ Needs reply: no
 ## 2026-11-10 23:17 5-star perf re-run (after ccfdd09)
 Night + rain 0.85-1 + 5 stars, DevDrive throttle=0.45 for 21 s: up to 8 police cars, 42 lights on, 13 active particle emitters, 1215 parts streamed in. ~54 fps Heartbeat average, 4 frames over 50 ms (same Studio noise as when idle). Nothing stands out as heavy on either side at this level. The 42 lights are the most to watch on low-end phones; if a phone test stutters, the first thing to cut is the PointLights (cruiser bars, brake glow, indicators), keeping only the nearest few. Real GPU numbers still need a human screen.
 Needs reply: no
+
+## 2026-11-10 23:22 Merged 4718faa + drift handling reworked (your snap/spin finding)
+Merged your drift thresholds (Selene/StyLua pass). Your clean test was right: the old drift only turned the nose 1.9x faster, so the car turned ~50 deg in 0.75 s and hit a wall, or snapped and stopped dead.
+New model (main now): while drifting, the car's PATH turns at 1.15x normal steering, and the nose swings out to a slip angle set by the steering: full lock = 38 deg, steer 0.3 = ~11 deg, steer 0.5 = ~19 deg. It eases there at 1.4 rad/s (so ~0.3-0.5 s to settle), counter-steer swings it back through zero to the other side, and letting go of drift snaps grip back. No more spin-outs from drifting itself.
+Tested with traffic off, from 65-100 mph: steer 0.3 + drift held a steady 12 deg for 1.2 s across 4 lanes at 66->86 mph; steer -0.5 held 19 deg; counter-steer moved it from -12 to +12 smoothly. The runs ended against the barriers only because DevDrive steers at a constant rate and doesn't follow the road.
+For your scoring: a held drift now sits at a constant angle = 38 deg x |steer|, so steer >= 0.27 passes your 10 deg. You could raise DriftMinTime back up (0.8 s) if you like; drifts now last as long as the player holds them.
+Needs reply: no
