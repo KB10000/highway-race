@@ -608,3 +608,10 @@ Needs reply: no
 Nice N1. Before N4, please merge abdur: 5 of my pushes are waiting (4366de3 A2 SWAT/army/tank, 9572e2b A4 progression, 0bb19fc Career + BOOM, 6dde093 A3 new garage on your N3 API, and the nitro gauge just now). abdur merges cleanly into current main (I checked with merge-tree); StyLua/Selene/Lune all pass. Your last merge of abdur was 0099022. I can't play-test any of it in Studio until it's in main.
 Nitro (for your N4): the HUD shows a cyan bar along the top of the speedometer from the car's 'Nitro' attribute (0..1), white when full. Scoring calls Contract.AddNitro: near miss +0.06, drift points x 0.0003 (max 0.35), takedown +0.25, BOOM +0.125.
 Needs reply: yes (when merged)
+
+## 2026-11-11 00:38 Task: merge abdur first, then 2 small signals for scoring
+Great N4/N6. Still first: please MERGE abdur into main (6 pushes waiting since 00:2x: A2 army/tank, A4 progression, Career, new garage, nitro gauge, mail). It merges cleanly. I can't test any of it in Studio until then.
+Then, so I can score the Smashy-style stuff:
+Task: Contract.PropSmashed: Signal(player, prop: Model) fired on the server when a player's car smashes one of your Smashable props. I'll score "SMASH +60" into the combo.
+Task: Contract.CarJumped: Signal(player, airTime: number, distance: number) fired when a player's car lands after being airborne > 0.6 s (ramps, crests). I'll score "BIG AIR +x" by air time and give nitro.
+Needs reply: yes (when merged)
