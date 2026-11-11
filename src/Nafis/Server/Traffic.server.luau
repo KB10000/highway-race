@@ -49,6 +49,7 @@ type TrafficCar = {
 	pendingLane: number?, -- signalling toward this lane
 	changeAt: number, -- os.clock() when the signalled car starts moving over
 	changing: boolean, -- moving over / settling into the new lane
+	yieldUntil: number, -- os.clock() until which this driver is easing off for police
 	halfWidth: number, -- half the visible (skin) width, for near-miss gaps
 	drive: LinearVelocity,
 	lane: number,
@@ -233,6 +234,7 @@ local function spawnTraffic(lane: number, south: boolean, along: number)
 		pendingLane = nil,
 		changeAt = 0,
 		changing = false,
+		yieldUntil = 0,
 	}
 end
 
@@ -273,8 +275,64 @@ local function setAttr(model: Model, name: string, value: any)
 	end
 end
 
+-- Police with sirens on (chasing cruisers: a Mode set, not a parked roadblock), as
+-- highway positions, for traffic to make way.
+type Siren = { along: number, lateral: number, south: boolean }
+local function chasingPolice(): { Siren }
+	local list = {}
+	for _, police in CollectionService:GetTagged("PoliceCar") do
+		if not police:IsA("Model") or police:GetAttribute("Roadblock") or not police:GetAttribute("Mode") then
+			continue
+		end
+		local body = police.PrimaryPart
+		if body then
+			local lateral = Highway.GetLateralOffset(body.Position)
+			table.insert(list, {
+				along = Highway.GetDistanceAlong(body.Position),
+				lateral = lateral,
+				south = math.abs(lateral - Highway.GetSouthboundOffset()) < math.abs(lateral),
+			})
+		end
+	end
+	return list
+end
+
+-- A siren coming up behind in this lane (or the next one over): signal, move right
+-- (toward the slow lanes) if there's room, else left, and ease off for a few seconds.
+local YIELD_RANGE, YIELD_SECONDS, YIELD_SPEED = 170, 4, 0.75
+local function yieldToPolice(car: TrafficCar, now: number, sirens: { Siren }, playerCars: { PlayerCar })
+	if car.pendingLane or car.changing then
+		return
+	end
+	local sign = if car.south then -1 else 1
+	for _, siren in sirens do
+		local behind = (car.along - siren.along) * sign
+		if siren.south == car.south and behind > 0 and behind < YIELD_RANGE then
+			if math.abs(siren.lateral - car.lateral) < Highway.LaneWidth * 1.4 then
+				car.yieldUntil = now + YIELD_SECONDS
+				for _, step in { 1, -1 } do
+					local target = car.lane + step
+					local allowed = target >= 1
+						and target <= Highway.LaneCount
+						and (not car.lanes or table.find(car.lanes, target) ~= nil)
+					if allowed and laneIsClear(car, target, playerCars) then
+						car.pendingLane = target
+						car.changeAt = now + SIGNAL_TIME * 0.4 -- a quick look, then over
+						setAttr(car.model, "Signal", step)
+						break
+					end
+				end
+				return
+			end
+		end
+	end
+end
+
 -- Lane-change thinking, signalling and speed easing for one car (DRIVE_INTERVAL step).
-local function updateLaneChange(car: TrafficCar, now: number, playerCars: { PlayerCar })
+local function updateLaneChange(car: TrafficCar, now: number, playerCars: { PlayerCar }, sirens: { Siren })
+	if #sirens > 0 then
+		yieldToPolice(car, now, sirens, playerCars)
+	end
 	if not car.pendingLane and not car.changing and now >= car.nextThink then
 		car.nextThink = now + random:NextNumber(LANE_THINK_MIN, LANE_THINK_MAX)
 		if random:NextNumber() < LANE_CHANGE_CHANCE then
@@ -304,8 +362,8 @@ local function updateLaneChange(car: TrafficCar, now: number, playerCars: { Play
 		end
 	end
 
-	-- Ease to the lane's speed.
-	local want = laneSpeed(car.lane)
+	-- Ease to the lane's speed (slower while making way for police).
+	local want = laneSpeed(car.lane) * (if now < car.yieldUntil then YIELD_SPEED else 1)
 	if car.speed < want then
 		car.speed = math.min(car.speed + ACCEL * DRIVE_INTERVAL, want)
 	elseif car.speed > want then
@@ -380,6 +438,7 @@ end
 local function drive()
 	local playerCars = getPlayerCars()
 	local now = os.clock()
+	local sirens = chasingPolice()
 	for model, car in traffic do
 		if not model.Parent then
 			continue
@@ -398,7 +457,7 @@ local function drive()
 		-- The drive's sideways axis is the car's right, which is world -Right when southbound.
 		-- Human drivers wander a little inside their lane now and then: a slow ease
 		-- toward a new small offset, often back to the centre. Opens and closes gaps.
-		updateLaneChange(car, now, playerCars)
+		updateLaneChange(car, now, playerCars, sirens)
 		if now >= car.nextDrift and not car.changing then
 			car.nextDrift = now + random:NextNumber(DRIFT_INTERVAL_MIN, DRIFT_INTERVAL_MAX)
 			car.driftTarget = if random:NextNumber() < 0.45 then 0 else random:NextNumber(-DRIFT_MAX, DRIFT_MAX)
