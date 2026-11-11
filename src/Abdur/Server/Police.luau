@@ -319,7 +319,7 @@ local Police = {}
 
 -- Server-side signals for progression (Server/Progression).
 local Signal = require(ReplicatedStorage.Shared.Signal)
-Police.ChaseEnded = Signal.new() :: Signal.Signal<Player, string, number> -- (player, "Escaped" | "Busted", stars)
+Police.ChaseEnded = Signal.new() :: Signal.Signal<Player, string, number, number> -- (player, "Escaped" | "Busted", stars, seconds)
 Police.StarsChanged = Signal.new() :: Signal.Signal<Player, number> -- (player, stars), when stars go up
 
 local chases: { [Player]: Chase } = {}
@@ -1038,7 +1038,7 @@ local function busted(player: Player, chase: Chase)
 		breakdown = Scoring.TakeBreakdown(player),
 	}
 	resultRemote:FireClient(player, payload)
-	Police.ChaseEnded:Fire(player, payload.result, stars)
+	Police.ChaseEnded:Fire(player, payload.result, stars, payload.seconds)
 	Contract.ResetCar(player)
 end
 
@@ -1056,7 +1056,7 @@ local function escaped(player: Player, chase: Chase)
 		breakdown = Scoring.TakeBreakdown(player),
 	}
 	resultRemote:FireClient(player, payload)
-	Police.ChaseEnded:Fire(player, payload.result, stars)
+	Police.ChaseEnded:Fire(player, payload.result, stars, payload.seconds)
 end
 
 -- Spawns any cruisers the current star level wants that are missing.

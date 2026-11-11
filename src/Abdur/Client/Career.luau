@@ -12,6 +12,7 @@ local UserInputService = game:GetService("UserInputService")
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Names = require(AbdurShared:WaitForChild("Names"))
 local UiKit = require(script.Parent.UiKit)
+local PoliceMath = require(AbdurShared:WaitForChild("PoliceMath"))
 
 local Colors = UiKit.Colors
 local TOGGLE_KEY = Enum.KeyCode.J
@@ -30,6 +31,7 @@ local RECORD_LABELS = {
 	{ key = "Smashes", label = "Street props smashed" },
 	{ key = "Jumps", label = "Big jumps" },
 	{ key = "BestAir", label = "Longest air (s)" },
+	{ key = "ChaseTime", label = "Longest chase" },
 }
 
 local Career = {}
@@ -313,6 +315,7 @@ function Career.Start()
 			row.Text = if key == "CashBanked"
 				then UiKit.FormatCash(value)
 				elseif key == "BestAir" then string.format("%.1f", value)
+				elseif key == "ChaseTime" then PoliceMath.formatClock(value)
 				else UiKit.FormatNumber(value)
 		end
 	end

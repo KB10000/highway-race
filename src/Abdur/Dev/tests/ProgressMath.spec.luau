@@ -102,6 +102,22 @@ ProgressMath.advance(speed, "TopSpeed", 120)
 ProgressMath.advance(speed, "TopSpeed", 90)
 check("max stat keeps the best", speed.Progress, 120)
 check("max stat completes", ProgressMath.advance(speed, "TopSpeed", 151), true)
+-- Longest chase is a "best" stat: a 30 s milestone after a 90 s chase doesn't add up.
+check("ChaseTime is a max stat", ProgressMath.isMaxStat("ChaseTime"), true)
+local survive: ProgressMath.Mission = {
+	Id = "Survive",
+	Stat = "ChaseTime",
+	Goal = 120,
+	Text = "",
+	Cash = 100,
+	Xp = 10,
+	Progress = 0,
+	Done = false,
+}
+ProgressMath.advance(survive, "ChaseTime", 90)
+ProgressMath.advance(survive, "ChaseTime", 30)
+check("chase time keeps the best", survive.Progress, 90)
+check("chase time completes", ProgressMath.advance(survive, "ChaseTime", 120), true)
 
 -- Achievements
 local lifetime, unlocked = {}, {}

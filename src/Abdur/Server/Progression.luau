@@ -323,12 +323,20 @@ function Progression.Start()
 		record(player, "ReachStars", stars)
 		changed(player)
 	end)
-	Police.ChaseEnded:Connect(function(player, result, stars)
+	Police.ChaseEnded:Connect(function(player, result, stars, seconds)
 		if result == "Escaped" then
 			record(player, "Escapes", 1)
 			record(player, "EscapeStars", stars)
 			gain(player, stars * ProgressConfig.XpPerEscapeStar)
 		end
+		-- Longest chase, escaped or busted (survival milestones also count mid-chase).
+		if typeof(seconds) == "number" and seconds == seconds then
+			record(player, "ChaseTime", math.floor(seconds))
+		end
+		changed(player)
+	end)
+	Scoring.SurviveScored:Connect(function(player, seconds)
+		record(player, "ChaseTime", seconds)
 		changed(player)
 	end)
 

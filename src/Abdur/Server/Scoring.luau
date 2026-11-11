@@ -49,6 +49,7 @@ Scoring.TakedownScored = Signal.new() :: Signal.Signal<Player, number, string> -
 Scoring.Banked = Signal.new() :: Signal.Signal<Player, number, number> -- (player, cash, score banked)
 Scoring.SmashScored = Signal.new() :: Signal.Signal<Player> -- (player) a street prop smashed
 Scoring.JumpScored = Signal.new() :: Signal.Signal<Player, number> -- (player, air time s)
+Scoring.SurviveScored = Signal.new() :: Signal.Signal<Player, number> -- (player, chase seconds milestone)
 
 local runs: { [Player]: ScoreMath.RunState } = {}
 
@@ -276,6 +277,7 @@ function Scoring.Survived(player: Player, seconds: number, basePoints: number)
 	tally(player, "Survive", points)
 	announceCombo(player, cashedTotal, cashedCount)
 	sendPopup(player, "Survive", points, shown)
+	Scoring.SurviveScored:Fire(player, seconds)
 	sendState(player, run)
 end
 

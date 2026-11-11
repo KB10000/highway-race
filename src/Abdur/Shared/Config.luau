@@ -162,6 +162,14 @@ Config.Progress = {
 			Xp = 150,
 		},
 		{ Id = "Jumps", Stat = "Jumps", Goals = { 3, 5, 8 }, Text = "Land {goal} big jumps", Cash = 700, Xp = 180 },
+		{
+			Id = "Survive",
+			Stat = "ChaseTime",
+			Goals = { 60, 120, 180 },
+			Text = "Stay wanted for {goal} seconds in one chase",
+			Cash = 900,
+			Xp = 220,
+		},
 	},
 	-- One-time achievements (cash on unlock)
 	Achievements = {
@@ -179,6 +187,8 @@ Config.Progress = {
 		{ Id = "Drift20k", Stat = "DriftPoints", Goal = 20000, Name = "Sideways Specialist", Cash = 3000 },
 		{ Id = "Smash100", Stat = "Smashes", Goal = 100, Name = "Wrecking Ball", Cash = 3000 },
 		{ Id = "Air2", Stat = "BestAir", Goal = 2, Name = "Frequent Flyer", Cash = 2500 },
+		{ Id = "Chase300", Stat = "ChaseTime", Goal = 300, Name = "Long Haul", Cash = 3000 },
+		{ Id = "Chase600", Stat = "ChaseTime", Goal = 600, Name = "Fugitive", Cash = 8000 },
 	},
 }
 

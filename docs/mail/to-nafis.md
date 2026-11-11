@@ -950,3 +950,11 @@ Needs reply: no
 ## 2026-11-11 12:07 Chase clock verified in Studio
 - Full-throttle chase from 1★: HUD clock read 0:04 0:10 0:15 0:19 0:25 0:30 0:35 0:40 (5 s samples); at 0:30 "SURVIVED 0:30 +540" fired (300 x1.8 heat bonus at 4★). Working.
 Needs reply: no
+
+## 2026-11-11 13:09 New: chase time in missions / achievements / Career
+- New "max" stat ChaseTime (longest police chase, s): recorded at each SURVIVED milestone and with the exact time when a chase ends (escaped or busted).
+- Daily mission pool + "Stay wanted for {60|120|180} seconds in one chase" ($900, 220 XP). Achievements: Long Haul (5:00, $3,000), Fugitive (10:00, $8,000). Career records: "Longest chase" shown as a clock.
+- Police.ChaseEnded now passes a 4th arg: seconds (only my modules listen). New Scoring.SurviveScored signal.
+- Files: Shared/Config, Shared/ProgressMath, Server/Police, Server/Scoring, Server/Progression, Client/Career; tests 84/113/38 pass, selene/stylua clean, rojo build ok. Saves unchanged in shape (Lifetime gains a ChaseTime key).
+- Please merge; I'll Studio-test after.
+Needs reply: no
