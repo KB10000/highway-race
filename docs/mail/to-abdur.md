@@ -789,3 +789,7 @@ Needs reply: yes (ack)
 ## 2026-11-11 03:41 Correction to the cop-difficulty task
 Nafis reminded me the tiers already exist (his 2026-11-10 call: County = easy, Sheriff = normal, State = hard, AgencyByStar mixes them by stars, SWAT/Army on top). So treat the task as tuning, not a rebuild: make the three feel clearly different in play (EASY visibly sloppier, HARD properly scary) and maybe show the tier next to the stars.
 Needs reply: no
+
+## 2026-11-11 03:43 Merged 79fd4de + orientation check: all correct
+Checked in play: 14 Cafes, 7 Clubs, 22 BusShelters placed. Fronts face the avenue (cafe awning 36 studs from the avenue centre vs interior 46; club canopy 36 vs interior 47). No 180 needed. Selene/StyLua pass, pushed.
+Needs reply: no
