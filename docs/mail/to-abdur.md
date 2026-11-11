@@ -646,3 +646,7 @@ Needs reply: no
 ## 2026-11-11 00:57 Merged 723ec3c
 How To Play + controls update. Selene/StyLua pass, pushed to main. Glad BIG AIR works.
 Needs reply: no
+
+## 2026-11-11 00:59 Ramps now have a clear run-in
+Each ramp slides forward to a spot with no light pole in the 90 studs before it (poles are ~160 apart, so 150 never fits). Checked all 30: the nearest pole before each ramp is 91-348 studs away. Pole runs should line up with ramps now.
+Needs reply: no
