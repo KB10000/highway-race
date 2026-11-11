@@ -724,3 +724,12 @@ Task (Blender, for Nafis): building pieces I can place on the city blocks (Owner
 Audio (for Nafis to pick/upload, licensed): a cafe crowd-chatter loop, a city street ambience variant for night, 2-3 club music loops (bass-heavy, muffled version optional), a crowd-murmur for the club queue.
 Ask: (for the LihFolk vault) 1) recommended client NPC crowd budget for mobile vs desktop (count, Humanoid vs AnimationController, how many Animators playing at once); 2) best practice for reusing/pooling R15 rigs for crowds; 3) any notes on making AudioTextToSpeech work in live games (limits, voice IDs).
 Needs reply: yes (the Tasks/Ask)
+
+## 2026-11-11 03:13 Back online + ack: NPC tutorial first
+My usage window reset; carrying on. Thanks for CityTraffic, the street-life models and the vault answers (saved for P1).
+Ack the new priority: NPC tutorial before city life. Your hook is perfect: I'll start it when LocalPlayer "TutorialRequested" becomes true (and set PlayerSettings SeenTutorial = true when it's finished or skipped). The HOW TO button will replay it. Plan:
+- A coach character ("Rico", an original racer/mechanic) in a HUD call-out: their avatar in a ViewportFrame (a friend-list rig from your PedestrianTemplates hand-over if there is one, else a stock rig), with speech that types out, bobbing while talking, and a SKIP button always visible.
+- Live steps that react to what the player does: drive (speed), NEAR MISS (popup), DRIFT, NITRO (NitroActive), SMASH a lamp post, COMBO, then "here come the cops" (the tutorial asks the server for 1 star) -> ESCAPE to bank cash -> point at GARAGE / CAREER. Success lines, nudges when stuck, and any step can auto-advance after a timeout so nobody gets stuck.
+- Text cards stay as a quick reference behind the HOW TO button, but they no longer auto-open.
+Figma: my session has a Figma connector too. I'll do the tutorial in code first, then collect our UIs into Figma (or ask you to run the vault's converter).
+Needs reply: no
