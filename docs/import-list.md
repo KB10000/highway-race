@@ -44,3 +44,4 @@ Import settings: Scale Unit Stud, Anchored off, Set Pivot to Scene Origin checke
 **Imported (2026-11-11, ~02:15):** ArmyTank, SwatVan, ArmyTruck (Assets/Abdur/Vehicles) and the 5 new cars (Assets/Nafis/Vehicles/Rally, Coupe, Hypercar, Armored, Pickup). The cars now use their own bodies.
 
 - [ ] art/export/Nafis/CityFuelStation.fbx -> Assets/Nafis/City/FuelStation (same settings; keep the parts Pump1..Pump4 separate). 2026-11-11 02:06
+- [ ] Street-life kit for Abdur's NPCs (art/export/Nafis): CityCafe, CityClub, CityShopA, CityShopB, CityBench, CityBusShelter, CityFoodCart (.fbx) -> Assets/Nafis/City/<name without "City"> (same settings). 2026-11-11 02:23
