@@ -173,11 +173,28 @@ if voices and voices:IsA("ModuleScript") then
 	end
 end
 local CHUNK = 20
+local CHUNK_TIMEOUT = 4
+local TOTAL_TIMEOUT = 25
+local preloadStart = os.clock()
 local done = 0
 for i = 1, #list, CHUNK do
 	local chunk = table.move(list, i, math.min(i + CHUNK - 1, #list), 1, {})
-	pcall(ContentProvider.PreloadAsync, ContentProvider, chunk)
+	-- An asset the account can't load (e.g. private audio in a collaborator's Studio) makes
+	-- PreloadAsync hang until it times out, so each chunk gets at most CHUNK_TIMEOUT seconds
+	-- and the whole preload at most TOTAL_TIMEOUT: loading never sticks on one bad asset.
+	local finished = false
+	task.spawn(function()
+		pcall(ContentProvider.PreloadAsync, ContentProvider, chunk)
+		finished = true
+	end)
+	local started = os.clock()
+	while not finished and os.clock() - started < CHUNK_TIMEOUT do
+		task.wait(0.1)
+	end
 	done += #chunk
+	if os.clock() - preloadStart > TOTAL_TIMEOUT then
+		break
+	end
 	setProgress(0.1 + 0.85 * done / math.max(#list, 1))
 end
 setProgress(1)
