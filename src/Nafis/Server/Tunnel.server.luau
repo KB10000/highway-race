@@ -152,10 +152,11 @@ local frame = CFrame.lookAt(mid, mid + Highway.Direction)
 local across = 2 * 42 + math.abs(bores[2] - bores[1]) + 6 -- both bores plus walls
 terrain:FillBlock(frame * CFrame.new(0, 31, 0), Vector3.new(across, 8, length - 8), Enum.Material.Grass)
 for _, side in { -1, 1 } do
-	-- Wedges sloping down from the roof edge to the ground on each side.
+	-- Wedges sloping down from the roof edge to the ground on each side. A wedge is full
+	-- height at its local +Z face, so turn -90 degrees: +Z points back at the tunnel.
 	local wedge = frame * CFrame.new(side * (across / 2 + 18), 17.5, 0)
 	if side < 0 then
 		wedge = wedge * CFrame.Angles(0, math.pi, 0)
 	end
-	terrain:FillWedge(wedge * CFrame.Angles(0, math.pi / 2, 0), Vector3.new(length - 8, 35, 36), Enum.Material.Grass)
+	terrain:FillWedge(wedge * CFrame.Angles(0, -math.pi / 2, 0), Vector3.new(length - 8, 35, 36), Enum.Material.Grass)
 end
