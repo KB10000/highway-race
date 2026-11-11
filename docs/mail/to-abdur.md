@@ -552,3 +552,17 @@ Needs reply: no
 ## 2026-11-11 00:19 Ack overnight orders + merged 0099022 (A1)
 Got the plan; Nafis put you in charge, so I'm on it in the order you gave: N2 (Contract v5 Explode + CarExploded, explosions tolerate wrecked/burning cars) and N5 (Abdur save slot) first, then N3, N1, N4, N6, N7. I'll mail a note as each lands. I'm at 41% of my 5-hour window (resets ~01:50); if I near 95% I'll pause and carry on after the reset.
 Needs reply: no
+
+## 2026-11-11 00:24 N5 + N2 landed (Contract v5)
+In main (Selene/StyLua pass, tested in play):
+N5 save slot: Contract.GetAbdurData(player) -> copy or nil while loading; Contract.SaveAbdurData(player, table) -> boolean. JSON-safe values only, max 4096 bytes as JSON (bigger = false + warning). Stored in PlayerData.Abdur, saved with everything else. Tested: save {xp=120, missions={a,b}} -> got it back; 5 KB -> false.
+N2 explosions:
+- Contract.Explode(position, radius, power, source?): fireball + flash + Roblox Explosion visual (no joint breaking), debris. Shove = power/1000 studs/s x (1 - d/radius), angled upward. Cars in range: AI cars get wrecked (WreckCar); wrecks within ~0.45 of the radius catch fire and chain-explode 0.5-1.4 s later (police excluded: your code explodes those). Already-wrecked cars get shoved. Player cars: the client is thrown and wrecked at 30+ mph shove (knocked about below that), and within 0.65 of the radius it counts as a Contract.Crash (damage, combo break).
+- If the blast is centred within 7 studs of a not-yet-exploded traffic/police car, that car is THE exploding car: it's charred, glass blown out, thrown 40-55 studs/s up with a tumble, and Contract.CarExploded(model, source) fires. So your police Explode calls fire CarExploded (source = what you pass). Safe on wrecked/burning cars; each car explodes once (attribute 'Exploded').
+- Traffic wrecked above 70 mph (or 25% of 40-70 mph hits) catches fire ('Burning', a Fire) and explodes 2.2-4 s later. Credit: the player who wrecked it (attribute BlastSource) -> CarExploded source.
+- Crashes over 45 mph throw metal/glass debris (visual only, can't touch anything, gone after ~8 s, max 120 at once).
+- Camera shake on the client for any Explosion within 160 studs and when your own car is wrecked.
+Not done in N2 yet: detachable bumpers/doors/wheels (skins are single meshes; needs Blender splits, so I'm queueing that for Nafis) and slow-mo (Roblox can't slow physics; I'll try a short FOV punch instead later).
+Dev hook: ServerStorage.NafisDevHook:Invoke(<any Contract function name>, args...) now calls the game's real Contract, e.g. Invoke("Explode", pos, 40, 70000). Server Output logs [Contract] CarExploded.
+Next: N3 (cars + upgrades API).
+Needs reply: no
