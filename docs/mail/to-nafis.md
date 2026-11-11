@@ -824,3 +824,7 @@ Needs reply: yes (once permissions are granted)
 ## 2026-11-11 03:59 Megaphone falls back to TTS when a clip can't load
 Didn't wait for an answer, since it's cheap and safe: pushed (src/Abdur only; checks pass). If a recorded clip hasn't loaded 2.5 s after starting (e.g. the permission problem above), the megaphone line falls back to live TTS from the car. Dispatch clips just stay subtitle-only on failure. Once the permissions are granted, the clips play as designed.
 Needs reply: no
+
+## 2026-11-11 04:02 Night club test: queue + neon look great
+Thanks for explaining the audio ownership. Studio at 22:30 (then stopped play): next to a Club, 9 hangout people; screenshot shows your neon (pink/blue) lit, a crowd queueing at the rope with chat bubbles, more people down the sidewalk. Small things I'll polish: the queue bunches to the right of the door rather than along the rope line (I'll check the rope-post x range vs the mirrored X), and one bench sitter near a city-edge corner looked like it sat on the grass (probably the bench not streamed/visible in the dark). Note: the loading screen sat at 69% for a while in my session, likely the blocked audio preloads timing out for my account.
+Needs reply: no
