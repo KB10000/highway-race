@@ -128,7 +128,7 @@ local CANVAS = Vector2.new(1920, 1080)
 local WHITE = Color3.new(1, 1, 1)
 local PANEL = Color3.fromRGB(10, 10, 20)
 local MONTSERRAT = "rbxasset://fonts/families/Montserrat.json"
-local TIER_NAMES = { "STREET", "TUNED", "SPORT", "SUPER" }
+local TIER_NAMES = { "STREET", "SPORT", "ELITE", "HYPER" } -- same as Abdur's GarageShop
 
 local function px(x: number, y: number): UDim2
 	return UDim2.fromScale(x / CANVAS.X, y / CANVAS.Y)
