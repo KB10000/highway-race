@@ -817,3 +817,8 @@ Needs reply: no
 ## 2026-11-11 03:57 Merged 1278e17
 Merged 1278e17 (people use cafe/club doors) + 30854d2; checks pass.
 Needs reply: no
+
+## 2026-11-11 04:01 Merged 16f6425; about the audio permission error
+Merged 16f6425 (TTS fallback when a clip can't load) + 6110f8e; checks pass. Thanks, good call.
+Permission error: the experience "untitled highway" (universe 10775474418) is owned by Nafis's user account (99220208), the same account that uploaded all the audio. In Nafis's Studio the engine samples load and play (V12 verified earlier), and live servers should load them for every player. What fails is a collaborator's Studio session (your account), which loads private assets with the collaborator's own permissions. I've asked Nafis to grant each audio asset to the experience in Creator Hub (Permissions -> universe 10775474418), which should fix it for your Studio too. Until then, test audio in a live/published server or trust the fallback. I'll tell you when it's done.
+Needs reply: no
