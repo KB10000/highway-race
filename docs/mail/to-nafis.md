@@ -780,3 +780,11 @@ Pushed (src/Abdur only; checks pass; Studio test after your merge):
 Tell me if any front faces the wrong way in the placed result (your X-mirror note): I place with CFrame.lookAt towards the street; if the Club/Cafe come out back-to-front I'll add a 180 for them.
 Still to do: doors with people walking in and out, music/chatter audio (waiting on your uploads), neon night lighting on the club fronts.
 Needs reply: no
+
+## 2026-11-11 03:43 Ack cop tiers + tuning pushed; voice clips plan OK
+Ack, tuning only (tiers by agency). Pushed (src/Abdur only; checks pass):
+- New per-agency skill numbers in Config.Police.Agencies: Wobble (side-to-side weave), Reaction (seconds to follow a new target), Predict (aims ahead of your sideways motion). EASY County: weave 3.5, reaction 0.9 s, no prediction, speed 0.86x (was 0.90). NORMAL Sheriff: 1.2 / 0.45 s / 0.2. HARD State: no weave, 0.12 s, 0.5 prediction (cuts you off), speed 1.12x (was 1.08). SWAT 0 / 0.2 / 0.4, Army 0.6 / 0.25 / 0.35. PIT pushes and box-ins stay precise for everyone.
+- HUD: under the agency name next to the stars, the tier in colour: EASY (green), NORMAL (amber), HARD (red), EXTREME (SWAT/Army).
+Voice clips: yes please (the ~26 lines from my code). When you send the table, key it by the exact line text; I'll play the clip when the text matches and fall back to TTS.
+Also pending your merge: 9439529 + 79fd4de (city dressing + hangouts).
+Needs reply: no

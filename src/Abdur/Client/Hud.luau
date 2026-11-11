@@ -30,6 +30,15 @@ local COLORS = {
 
 local NITRO_COLOR = Color3.fromRGB(60, 200, 255)
 
+-- Police tiers shown under the agency name (by display name from WantedState.agency).
+local AGENCY_TIERS: { [string]: { name: string, color: Color3 } } = {
+	["County Police"] = { name = "EASY", color = Color3.fromRGB(90, 220, 120) },
+	["Sheriff's Office"] = { name = "NORMAL", color = Color3.fromRGB(255, 200, 60) },
+	["State Police"] = { name = "HARD", color = Color3.fromRGB(255, 90, 70) },
+	SWAT = { name = "EXTREME", color = Color3.fromRGB(255, 60, 60) },
+	Army = { name = "EXTREME", color = Color3.fromRGB(255, 60, 60) },
+}
+
 local POPUP_COLORS: { [Names.PopupKind]: Color3 } = {
 	NearMiss = COLORS.Accent,
 	Combo = COLORS.Combo,
@@ -355,6 +364,7 @@ function Hud.Start()
 		TextTransparency = 0.15,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	})
+	agencyLabel.RichText = true -- the tier (EASY / NORMAL / HARD) is coloured
 	agencyLabel.Parent = wantedFrame
 
 	-- Heat towards the next star (thin, just under the stars).
@@ -561,7 +571,13 @@ function Hud.Start()
 			-- Stars 6-7 (SWAT, army) light up red.
 			star.TextColor3 = if i > state.stars then COLORS.Panel elseif i > 5 then COLORS.Bad else COLORS.Accent
 		end
-		agencyLabel.Text = if state.stars > 0 and state.agency then string.upper(state.agency) else ""
+		-- Agency + how tough they are (County easy, Sheriff normal, State hard, SWAT/Army extreme).
+		local tier = if state.agency then AGENCY_TIERS[state.agency] else nil
+		agencyLabel.Text = if state.stars > 0 and state.agency
+			then string.upper(state.agency) .. (if tier
+				then `\n<font color="#{tier.color:ToHex()}">{tier.name}</font>`
+				else "")
+			else ""
 		heatFill.Size = UDim2.fromScale(state.nextStarProgress, 1)
 		heatBack.Visible = state.nextStarProgress < 1
 		-- Bust warning wins over evade progress.

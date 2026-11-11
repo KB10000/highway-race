@@ -205,6 +205,7 @@ type Cruiser = {
 	nextAttempt: number, -- os.clock() of the next Bump/Pit attempt
 	pitSide: number, -- -1 / 1: which side of the player's rear it attacks
 	pushing: boolean, -- PIT: alongside and now pushing in
+	lagLateral: number?, -- reaction-delayed target lateral (agency Reaction)
 }
 
 type Roadblock = {
@@ -713,6 +714,7 @@ local function spawnCruiser(chase: Chase, playerBody: BasePart, slot: number, in
 		nextAttempt = os.clock() + random:NextNumber(2, 4),
 		pitSide = if random:NextNumber() < 0.5 then -1 else 1,
 		pushing = false,
+		lagLateral = nil,
 	})
 	local speaker = model
 	task.delay(random:NextNumber(0.5, 2), function()
@@ -1230,6 +1232,25 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 			local rank = math.max(cruiser.slot, 1)
 			targetAlong = playerAlong - (PoliceConfig.FollowDistance + (rank - 1) * PoliceConfig.FollowSpacing)
 			targetLateral = playerLateral + TAIL_LANE_OFFSETS[(rank - 1) % #TAIL_LANE_OFFSETS + 1]
+		end
+		-- Skill by tier (County easy, Sheriff normal, State hard; SWAT/Army on top):
+		-- good drivers aim where you're swerving to (Predict), sloppy ones weave (Wobble)
+		-- and react late (Reaction). PIT pushes and box-ins stay precise.
+		if not boxIn and mode ~= "Pit" then
+			targetLateral += playerSideways * (agency.Predict or 0)
+			local wobble = agency.Wobble or 0
+			if wobble > 0 then
+				targetLateral += math.sin(now * (agency.WobbleRate or 0.9) + cruiser.slot * 1.7) * wobble
+			end
+			local reaction = agency.Reaction or 0
+			if reaction > 0 then
+				local lag = cruiser.lagLateral or targetLateral
+				lag += (targetLateral - lag) * math.clamp(TICK / reaction, 0, 1)
+				cruiser.lagLateral = lag
+				targetLateral = lag
+			end
+		else
+			cruiser.lagLateral = nil
 		end
 		targetLateral = clampLateral(targetLateral)
 		if cruiser.model:GetAttribute(Names.Attributes.Mode) ~= mode then

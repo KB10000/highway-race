@@ -291,7 +291,7 @@ Config.Police = {
 		County = {
 			Name = "County Police",
 			Color = { 235, 235, 235 },
-			SpeedFactor = 0.9,
+			SpeedFactor = 0.86,
 			MaxLateralSpeed = 16,
 			LateralGain = 1.4,
 			DodgeLookAhead = 35,
@@ -302,6 +302,11 @@ Config.Police = {
 			BumpInterval = 9,
 			PitInterval = 12,
 			PitPush = 14, -- studs/s sideways during a PIT push
+			-- EASY: weaves in its lane, reacts late, no anticipation.
+			Wobble = 3.5, -- studs of side-to-side weave
+			WobbleRate = 0.9,
+			Reaction = 0.9, -- seconds to follow a change of target
+			Predict = 0, -- seconds of the player's sideways motion it aims ahead of
 		},
 		Sheriff = {
 			Name = "Sheriff's Office",
@@ -317,11 +322,16 @@ Config.Police = {
 			BumpInterval = 6,
 			PitInterval = 8,
 			PitPush = 20,
+			-- NORMAL
+			Wobble = 1.2,
+			WobbleRate = 1.1,
+			Reaction = 0.45,
+			Predict = 0.2,
 		},
 		State = {
 			Name = "State Police",
 			Color = { 32, 44, 70 },
-			SpeedFactor = 1.08,
+			SpeedFactor = 1.12,
 			MaxLateralSpeed = 44,
 			LateralGain = 3.2,
 			DodgeLookAhead = 85,
@@ -332,6 +342,10 @@ Config.Police = {
 			BumpInterval = 4,
 			PitInterval = 5,
 			PitPush = 28,
+			-- HARD: tight line, quick, aims where you're swerving to.
+			Wobble = 0,
+			Reaction = 0.12,
+			Predict = 0.5,
 		},
 		-- 6 stars: heavy armoured vans that ram hard and box you in.
 		Swat = {
@@ -349,6 +363,9 @@ Config.Police = {
 			BumpInterval = 3,
 			PitInterval = 4,
 			PitPush = 36,
+			Wobble = 0,
+			Reaction = 0.2,
+			Predict = 0.4,
 		},
 		-- 7 stars: military trucks (plus the tank ahead and a helicopter day or night).
 		Army = {
@@ -366,6 +383,10 @@ Config.Police = {
 			BumpInterval = 2.5,
 			PitInterval = 3.5,
 			PitPush = 42,
+			Wobble = 0.6,
+			WobbleRate = 0.7,
+			Reaction = 0.25,
+			Predict = 0.35,
 		},
 	},
 	-- index = stars: { County, Sheriff, State } weights
