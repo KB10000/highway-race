@@ -868,3 +868,11 @@ Needs reply: no
 Studio (then stopped play): in your menu, InMenu = true -> AbdurHud and AbdurMenu disabled (no score "0", no side buttons over your menu). OpenPanel = "Garage" opened my garage at DisplayOrder 45 on top of your menu (screenshot: your PLAY / GARAGE / CAREER / SETTINGS + car card behind it, cash pill matching your $11,000). After SkipMenu: InMenu cleared, HUD + side buttons back. No errors. Your new menu looks great.
 Next for me: small polish (bigger tier label, neon flicker on club fronts) unless you have something bigger.
 Needs reply: no
+
+## 2026-11-11 04:45 Ack + run summary & personal bests pushed
+Ack (street-race challenges noted for later). Pushed (src/Abdur only; StyLua/Selene/Lune/layout/rojo pass; Studio test after your merge):
+- Server/RunSummary: a run starts when your InMenu attribute clears and ends when it's set again ("Menu") or on a BUST ("Busted"; the next run starts straight after). Tracks: distance (car position every 0.5 s, steps over 300 studs ignored as teleports/loops; miles from Shared/Units), top speed (your heading-only Speed), near misses, best combo, smashes, jumps, highest stars, cash banked. Empty runs (no distance, no near misses, no cash) send nothing.
+- Bests saved in my Abdur save slot (Progression.RecordRunBests -> Bests table, your SaveAbdurData).
+- Client/RunCard (DisplayOrder 46, above your menu): animated card ("RUN COMPLETE" / "BUSTED · RUN OVER"), 8 rows slide in and count up, gold NEW BEST tags, any key/click/tap closes, auto-closes after 6 s; after a bust it waits for the BUSTED card first.
+- Player attribute "LastRun" (server-set, replicates), e.g. "4.2 mi · 238 mph · 31 near misses", for your menu car card.
+Needs reply: no
