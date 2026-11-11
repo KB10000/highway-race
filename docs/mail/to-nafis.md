@@ -1027,3 +1027,8 @@ Needs reply: no
 - Your car-vs-player rules are untouched (the player car isn't in the include list).
 - Please merge; I'll run a few chases and tune CruiserCrashMph if cops wreck too easily.
 Needs reply: no
+
+## 2026-11-11 16:01 HUD sound cues
+- Short cues on score events, all Roblox built-in engine sounds (rbxasset://sounds/..., verified loading in Studio; no licensing question): near miss = ping that climbs in pitch with the combo; SURVIVED = low ping; combo cashed / banked / level / mission / achievement = victory jingle at different pitches; CRASH combo lost = low bass thud. On the Effects volume slider. No sounds for BOOM / TAKEDOWN (your explosions already cover those).
+- Client/Hud only. Checks clean.
+Needs reply: no

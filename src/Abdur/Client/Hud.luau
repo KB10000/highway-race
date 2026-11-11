@@ -15,6 +15,7 @@ local Names = require(AbdurShared.Names)
 local Config = require(AbdurShared.Config)
 local ScoreMath = require(AbdurShared.ScoreMath)
 local PoliceMath = require(AbdurShared.PoliceMath)
+local Settings = require(script.Parent.Settings)
 local UiKit = require(script.Parent.UiKit)
 
 local Units = Contract.Units
@@ -555,6 +556,7 @@ function Hud.Start()
 
 	-- State from the server
 	local comboDeadline = 0
+	local liveCombo = 0 -- near misses in the live combo (sound pitch)
 	local comboWindow = 1
 	local popupOrder = 0
 
@@ -571,6 +573,7 @@ function Hud.Start()
 		-- Live drift counter rides on the combo line: "x2.0  +640   DRIFT 420".
 		local drift = if typeof(state.driftPoints) == "number" then state.driftPoints else 0
 		local driftText = if drift > 0 then `DRIFT {formatNumber(drift)}` else ""
+		liveCombo = state.comboCount
 		if state.comboCount > 0 then
 			comboFrame.Visible = true
 			local combo = `{formatMultiplier(state.multiplier)}  +{formatNumber(state.comboPoints)}`
@@ -615,8 +618,42 @@ function Hud.Start()
 		}):Play()
 	end
 
+	-- Sound cues (Roblox's built-in engine sounds, so no licensing issue), on the Effects
+	-- volume slider. Near misses ping higher as the combo grows.
+	local CUES: { [string]: { id: string, volume: number, pitch: number } } = {
+		NearMiss = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.3, pitch = 1 },
+		Survive = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.4, pitch = 0.75 },
+		Combo = { id = "rbxasset://sounds/victory.wav", volume = 0.3, pitch = 1.1 },
+		Banked = { id = "rbxasset://sounds/victory.wav", volume = 0.35, pitch = 1 },
+		LevelUp = { id = "rbxasset://sounds/victory.wav", volume = 0.4, pitch = 0.9 },
+		Mission = { id = "rbxasset://sounds/victory.wav", volume = 0.35, pitch = 1.2 },
+		Achievement = { id = "rbxasset://sounds/victory.wav", volume = 0.4, pitch = 1.3 },
+		ComboLost = { id = "rbxasset://sounds/bass.wav", volume = 0.5, pitch = 0.7 },
+	}
+	local cueSounds: { [string]: Sound } = {}
+	local function playCue(kind: string)
+		local cue = CUES[kind]
+		if not cue then
+			return
+		end
+		local sound = cueSounds[kind]
+		if not sound then
+			sound = Instance.new("Sound")
+			sound.Name = `Cue{kind}`
+			sound.SoundId = cue.id
+			sound.Volume = cue.volume
+			sound.SoundGroup = Settings.GetSoundGroup("Effects")
+			sound.Parent = flashGui
+			cueSounds[kind] = sound
+		end
+		sound.PlaybackSpeed = if kind == "NearMiss" then math.min(cue.pitch + liveCombo * 0.06, 1.8) else cue.pitch
+		sound.TimePosition = 0
+		sound:Play()
+	end
+
 	scorePopupRemote.OnClientEvent:Connect(function(popup: Names.ScorePopup)
 		impactFlash(popup.kind)
+		playCue(popup.kind)
 		popupOrder += 1
 		local color = POPUP_COLORS[popup.kind] or COLORS.Text
 
