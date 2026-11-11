@@ -368,6 +368,23 @@ local CarConfig = {
 	Engines = Engines,
 	Upgrades = Upgrades,
 	Paints = Paints,
+	-- Recorded engine sets (ElevenLabs SFX, generated for this game; Nafis uploads them as
+	-- private audio). When an engine's Idle id is set, Client/CarSounds crossfades the
+	-- Idle / Mid / High loops by RPM instead of the synthesized engine, plays a random Pops
+	-- take on lift-off, and uses Turbo (blow-off) / Whine (supercharger) if given.
+	-- Files: audio-raw/elevenlabs/<Engine>_<idle|mid|high|turbo|whine|pops_N>.mp3.
+	EngineSamples = {
+		I4 = { Idle = "", Mid = "", High = "", Turbo = "", Pops = {} },
+		I5 = { Idle = "", Mid = "", High = "", Turbo = "", Pops = {} },
+		V6 = { Idle = "", Mid = "", High = "", Pops = {} },
+		V6TT = { Idle = "", Mid = "", High = "", Turbo = "", Pops = {} },
+		V6SC = { Idle = "", Mid = "", High = "", Whine = "", Pops = {} },
+		V8 = { Idle = "", Mid = "", High = "", Pops = {} },
+		V8TT = { Idle = "", Mid = "", High = "", Turbo = "", Pops = {} },
+		V10 = { Idle = "", Mid = "", High = "", Pops = {} },
+		V12 = { Idle = "", Mid = "", High = "", Pops = {} },
+	} :: { [string]: { [string]: any } },
+	FlameShot = {} :: { string }, -- bang + flame whoosh, played with each flame burst (Client/Backfire)
 	-- Roadside props (by model name) that cars smash through (Server/Smashables).
 	Smashable = {
 		LightPole = true,

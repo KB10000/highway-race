@@ -18,3 +18,4 @@ sourcemap.json
 # Local-only files
 .claude/settings.local.json
 *.pdf
+audio-raw/

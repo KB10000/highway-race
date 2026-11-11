@@ -43,6 +43,8 @@ type EngineState = {
 	boost: number, -- 0..1 turbo boost (lags the throttle)
 	lastThrottle: number,
 	lastGear: any,
+	engineKey: string, -- CarConfig.Engines key ("V8TT"...)
+	sampled: boolean, -- playing the recorded set (CarConfig.EngineSamples)
 }
 
 local engines: { [Model]: EngineState } = {}
@@ -115,7 +117,54 @@ local function engineFor(car: Model): (string, boolean)
 	return CarConfig.TrafficEngines[kind] or "I4", true
 end
 
+-- Recorded engine set for this engine, or nil while its ids aren't filled in.
+local function samplesFor(state: EngineState): { [string]: any }?
+	local set = CarConfig.EngineSamples[state.engineKey]
+	return if set and type(set.Idle) == "string" and set.Idle ~= "" then set else nil
+end
+
+-- Sample mode: Idle / Mid / High loops crossfaded by RPM (bands centred at these ratios).
+local BANDS = { { key = "Idle", centre = 0.05 }, { key = "Mid", centre = 0.5 }, { key = "High", centre = 0.95 } }
+local BAND_WIDTH = 0.5
+
+local function buildSamples(state: EngineState, set: { [string]: any })
+	local volume = (if state.ai then AI_VOLUME else 1) * 0.9
+	for _, band in BANDS do
+		local id = set[band.key]
+		if type(id) == "string" and id ~= "" then
+			local sound = makeSound(id, 0, state.body, true)
+			table.insert(state.layers, { sound = sound, ratio = band.centre, volume = volume })
+		end
+	end
+	if type(set.Whine) == "string" and set.Whine ~= "" then
+		state.whine = makeSound(set.Whine, 0, state.body, true)
+	end
+	for _, layer in state.layers do
+		layer.sound.TimePosition = math.random() * 2
+		layer.sound:Play()
+	end
+	if state.whine then
+		state.whine:Play()
+	end
+	state.sampled = true
+	state.running = true
+end
+
+local function playOneShot(id: string, volume: number, parent: Instance, pitch: number)
+	local sound = makeSound(id, volume, parent, false)
+	sound.PlaybackSpeed = pitch
+	sound.Ended:Once(function()
+		sound:Destroy()
+	end)
+	sound:Play()
+end
+
 local function build(state: EngineState)
+	local set = samplesFor(state)
+	if set then
+		buildSamples(state, set)
+		return
+	end
 	local profile = state.profile
 	local volume = profile.Volume * (if state.ai then AI_VOLUME else 1)
 	local main = makeSound(S.Engine, volume, state.body, true)
@@ -155,6 +204,7 @@ local function stop(state: EngineState)
 		state.whine = nil
 	end
 	state.running = false
+	state.sampled = false
 end
 
 local function onCarAdded(car: Instance)
@@ -186,6 +236,8 @@ local function onCarAdded(car: Instance)
 		boost = 0,
 		lastThrottle = 0,
 		lastGear = nil,
+		engineKey = engineName,
+		sampled = false,
 	}
 	car:SetAttribute("EngineName", profile.DisplayName)
 end
@@ -256,6 +308,32 @@ local function updateEngine(state: EngineState, dt: number, camPos: Vector3, min
 	local pitch = profile.IdlePitch + (profile.TopPitch - profile.IdlePitch) * ratio
 	-- Load: a little louder on throttle, softer off it.
 	local load = 0.75 + 0.35 * throttle
+	if state.sampled then
+		-- Recorded loops: each band fades in around its centre and is pitched a little
+		-- across its range so the revs keep climbing between recordings.
+		for _, layer in state.layers do
+			local weight = math.max(0, 1 - math.abs(ratio - layer.ratio) / BAND_WIDTH)
+			layer.sound.Volume = layer.volume * weight * load
+			layer.sound.PlaybackSpeed = 0.86 + 0.28 * math.clamp((ratio - layer.ratio) / BAND_WIDTH * 0.5 + 0.5, 0, 1)
+		end
+		local set = samplesFor(state)
+		local lifted = state.lastThrottle > 0.6 and throttle < 0.15 and ratio > 0.45
+		if set and isMine and lifted then
+			local pops = set.Pops
+			if type(pops) == "table" and #pops > 0 then
+				playOneShot(pops[math.random(1, #pops)], 0.9, state.body, 0.95 + math.random() * 0.1)
+			end
+			if type(set.Turbo) == "string" and set.Turbo ~= "" then
+				playOneShot(set.Turbo, 0.7, state.body, 0.95 + math.random() * 0.1)
+			end
+		end
+		if state.whine then
+			state.whine.PlaybackSpeed = 0.8 + 0.6 * ratio
+			state.whine.Volume = (0.05 + 0.35 * ratio * (0.4 + 0.6 * throttle)) * (if state.ai then AI_VOLUME else 1)
+		end
+		state.lastThrottle = throttle
+		return
+	end
 	for _, layer in state.layers do
 		layer.sound.PlaybackSpeed = pitch * layer.ratio
 		-- Octave-up layers come through mostly near the top of the rev range.
@@ -336,6 +414,14 @@ local function update(dt: number)
 		else
 			passState[traffic] = nil
 		end
+	end
+end
+
+-- A flame burst from the exhaust (Client/Backfire): the bang + whoosh, a random take.
+function CarSounds.FlameShot(at: Instance)
+	local takes = CarConfig.FlameShot
+	if #takes > 0 then
+		playOneShot(takes[math.random(1, #takes)], 1, at, 0.92 + math.random() * 0.16)
 	end
 end
 

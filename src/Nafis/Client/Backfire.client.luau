@@ -9,6 +9,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
+local CarSounds = require(script.Parent:WaitForChild("CarSounds"))
 local Units = Contract.Units
 
 local player = Players.LocalPlayer
@@ -136,6 +137,9 @@ local function burst(current: Rig)
 				return
 			end
 			pop(current, if i == 1 then 1 else random:NextNumber(0.3, 0.8))
+			if i == 1 and current.tips[1] then
+				CarSounds.FlameShot(current.tips[1]) -- the bang only plays with a flame
+			end
 			task.wait(random:NextNumber(0.07, 0.2))
 		end
 	end)
