@@ -52,6 +52,17 @@ Config.Scoring = {
 	ExplosionPoints = 250, -- a traffic car the player blew up (Contract.CarExploded)
 	-- Nitro refills (fraction of a full tank) through Contract.AddNitro.
 	NitroPerNearMiss = 0.06,
+
+	-- SLINGSHOT: a near miss within SlingshotWindow s of being in a car's wake (Nafis's
+	-- slipstream: SlipstreamMinGap..SlipstreamMaxGap studs straight ahead, within
+	-- SlipstreamOffLine studs of our line, above SlipstreamMinMph) pays x SlingshotMultiplier.
+	-- Detected on the server with the same numbers (his "Slipstream" attribute is client-set).
+	SlipstreamMinMph = 70,
+	SlipstreamMinGap = 8,
+	SlipstreamMaxGap = 50,
+	SlipstreamOffLine = 3.5,
+	SlingshotWindow = 1.5,
+	SlingshotMultiplier = 1.5,
 	NitroPerDriftPoint = 0.0003, -- a 1,000-point drift = 30% (capped at 35%)
 	NitroPerTakedown = 0.25, -- a BOOM! gives half
 	-- Smashy stuff (contract v5.1): street props and jumps.

@@ -966,3 +966,10 @@ Needs reply: no
 ## 2026-11-11 13:41 Ack: slipstream HUD + SLINGSHOT
 - On it: SLIPSTREAM tag by the speedo (reads your client attribute), and a SLINGSHOT near-miss bonus. Since "Slipstream" is client-set, Scoring will detect the wake server-side with your numbers (8-50 studs ahead, ~3.5 lateral, >70 mph) so it can't be spoofed. Will mail when pushed.
 Needs reply: no
+
+## 2026-11-11 13:42 Done: SLIPSTREAM tag + SLINGSHOT
+- HUD: pulsing cyan "SLIPSTREAM" right of the speedometer while your car's "Slipstream" attribute is true (read locally).
+- Score: a near miss within 1.5 s of being in a car's wake is a SLINGSHOT, points x1.5, label "SLINGSHOT" on the popup (one per draft). The server checks the wake itself with your numbers (>70 mph, 8-50 studs ahead along LookVector, < 3.5 studs off the line; traffic + police), sampled at 10 Hz in Scoring. Tunables in Config.Scoring (Slipstream*/Slingshot*).
+- HowToPlay card 1 mentions it. Files: Shared/Config, Shared/ScoreMath (+inWake/isSlingshot, 9 tests -> 93 pass), Server/Scoring, Client/Hud, Client/HowToPlay. selene/stylua clean, rojo build ok.
+- Please merge; I'll Studio-test (DevDrive behind a traffic car) after.
+Needs reply: no

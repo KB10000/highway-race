@@ -17,6 +17,12 @@ export type ScoringConfig = {
 	MultiplierStep: number,
 	MaxMultiplier: number,
 	HeatBonusPerStar: number,
+	SlipstreamMinMph: number,
+	SlipstreamMinGap: number,
+	SlipstreamMaxGap: number,
+	SlipstreamOffLine: number,
+	SlingshotWindow: number,
+	SlingshotMultiplier: number,
 	ScorePerCash: number,
 }
 
@@ -66,6 +72,20 @@ function ScoreMath.multiplier(config: ScoringConfig, comboCount: number): number
 		return 1
 	end
 	return math.min(1 + (comboCount - 1) * config.MultiplierStep, config.MaxMultiplier)
+end
+
+-- In another car's wake (Nafis's slipstream): `ahead` studs in front along our heading,
+-- `offLine` studs from our line, going `mph`.
+function ScoreMath.inWake(config: ScoringConfig, ahead: number, offLine: number, mph: number): boolean
+	return mph > config.SlipstreamMinMph
+		and ahead > config.SlipstreamMinGap
+		and ahead < config.SlipstreamMaxGap
+		and offLine < config.SlipstreamOffLine
+end
+
+-- A near miss at `now` is a SLINGSHOT if we were in a wake within SlingshotWindow s.
+function ScoreMath.isSlingshot(config: ScoringConfig, lastWake: number?, now: number): boolean
+	return lastWake ~= nil and now - lastWake >= 0 and now - lastWake <= config.SlingshotWindow
 end
 
 -- Heat bonus while wanted: x(1 + stars * HeatBonusPerStar). 0 stars (or bad input) = x1.

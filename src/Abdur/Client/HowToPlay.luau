@@ -26,7 +26,7 @@ type Card = { title: string, body: string }
 local CARDS: { Card } = {
 	{
 		title = "CUT UP THROUGH TRAFFIC",
-		body = `Drive fast and pass cars close: every near miss scores. So do drifts (hold Shift), smashing street lights, big air off the yellow ramps and blowing cars up. Chain them within {Scoring.ComboWindow} s for a combo up to x{Scoring.MaxMultiplier}. Risky moves refill your NITRO (hold N).`,
+		body = `Drive fast and pass cars close: every near miss scores. So do drifts (hold Shift), smashing street lights, big air off the yellow ramps and blowing cars up. Chain them within {Scoring.ComboWindow} s for a combo up to x{Scoring.MaxMultiplier}. Risky moves refill your NITRO (hold N). Tuck in behind a car to SLIPSTREAM, then swing out and pass for a SLINGSHOT bonus.`,
 	},
 	{
 		title = "HEAT BRINGS THE POLICE",

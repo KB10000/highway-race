@@ -207,6 +207,18 @@ heatPoints, heatLabel = ScoreMath.applyHeat(cfg, 0, 5)
 check("heat zero points", heatPoints, 0)
 check("heat zero points no label", heatLabel, nil)
 
+-- Slipstream wake and SLINGSHOT window.
+local fast = cfg.SlipstreamMinMph + 10
+check("wake: in it", ScoreMath.inWake(cfg, 20, 1, fast), true)
+check("wake: too slow", ScoreMath.inWake(cfg, 20, 1, cfg.SlipstreamMinMph), false)
+check("wake: too close", ScoreMath.inWake(cfg, cfg.SlipstreamMinGap, 1, fast), false)
+check("wake: too far", ScoreMath.inWake(cfg, cfg.SlipstreamMaxGap, 1, fast), false)
+check("wake: off the line", ScoreMath.inWake(cfg, 20, cfg.SlipstreamOffLine, fast), false)
+check("slingshot: never drafted", ScoreMath.isSlingshot(cfg, nil, 10), false)
+check("slingshot: just left the wake", ScoreMath.isSlingshot(cfg, 9.5, 10), true)
+check("slingshot: window edge", ScoreMath.isSlingshot(cfg, 10 - cfg.SlingshotWindow, 10), true)
+check("slingshot: too late", ScoreMath.isSlingshot(cfg, 10 - cfg.SlingshotWindow - 0.1, 10), false)
+
 print(`{passes} passed, {failures} failed`)
 if failures > 0 then
 	error("ScoreMath tests failed")
