@@ -58,7 +58,8 @@ for _, mission in a do
 		unique = false
 	end
 	ids[mission.Id] = true
-	check(`{mission.Id} text has its goal`, string.find(mission.Text, tostring(mission.Goal), 1, true) ~= nil, true)
+	local goalText = string.gsub(tostring(mission.Goal):reverse(), "(%d%d%d)", "%1,"):reverse():gsub("^,", "")
+	check(`{mission.Id} text has its goal`, string.find(mission.Text, goalText, 1, true) ~= nil, true)
 	check(`{mission.Id} pays cash`, mission.Cash > 0, true)
 end
 check("no duplicate missions in a day", unique, true)

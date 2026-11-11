@@ -92,6 +92,13 @@ function ProgressMath.levelProgress(config: ProgressConfig, xp: number): (number
 	return xp - base, ProgressMath.xpForLevel(config, level + 1) - base
 end
 
+-- 12000 -> "12,000" (mission texts).
+local function withCommas(n: number): string
+	local s = tostring(math.floor(n))
+	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	return if out:sub(1, 1) == "," then out:sub(2) else out
+end
+
 -- Small deterministic generator (LCG), so a day's missions are the same on every server.
 local function nextRandom(seed: number): (number, number)
 	seed = (seed * 1103515245 + 12345) % 2147483648
@@ -117,7 +124,7 @@ function ProgressMath.missionsForDay(config: ProgressConfig, day: number, userId
 			Id = template.Id,
 			Stat = template.Stat,
 			Goal = goal,
-			Text = (string.gsub(template.Text, "{goal}", tostring(goal))),
+			Text = (string.gsub(template.Text, "{goal}", withCommas(goal))),
 			Cash = math.floor(template.Cash * scale / 50 + 0.5) * 50,
 			Xp = math.floor(template.Xp * scale),
 			Progress = 0,

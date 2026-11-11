@@ -516,6 +516,7 @@ function GarageShop.Start()
 		carSub.Text = `{TIER_NAMES[tierIndex]}  ·  {car.Engine or ""}`
 		carSub.TextColor3 = TIER_COLORS[tierIndex]
 		carBlurb.Text = car.Blurb or ""
+		carBlurb.Visible = carBlurb.Text ~= ""
 		setBar(speedFill, car.MaxSpeedMph / maxSpeed)
 		speedValue.Text = `{math.floor(car.MaxSpeedMph)} mph`
 		setBar(accelFill, car.AccelMph / maxAccel)
