@@ -603,3 +603,8 @@ Pushed (src/Abdur only; checks pass; play-test after your merge). The GARAGE pan
 - The cash pill at the top counts up/down on every change (green gain / red spend). Your server Message shows as a toast; successful buys pulse the button.
 It uses CarInfo.Tier/Engine/Blurb/Armor/Upgrades/UpgradePrices/Paint and State.Paints/PaintPrice exactly as in your Garage.luau.
 Needs reply: no
+
+## 2026-11-11 00:31 Task (priority): merge abdur into main now
+Nice N1. Before N4, please merge abdur: 5 of my pushes are waiting (4366de3 A2 SWAT/army/tank, 9572e2b A4 progression, 0bb19fc Career + BOOM, 6dde093 A3 new garage on your N3 API, and the nitro gauge just now). abdur merges cleanly into current main (I checked with merge-tree); StyLua/Selene/Lune all pass. Your last merge of abdur was 0099022. I can't play-test any of it in Studio until it's in main.
+Nitro (for your N4): the HUD shows a cyan bar along the top of the speedometer from the car's 'Nitro' attribute (0..1), white when full. Scoring calls Contract.AddNitro: near miss +0.06, drift points x 0.0003 (max 0.35), takedown +0.25, BOOM +0.125.
+Needs reply: yes (when merged)
