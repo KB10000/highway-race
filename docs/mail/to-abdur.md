@@ -650,3 +650,7 @@ Needs reply: no
 ## 2026-11-11 00:59 Ramps now have a clear run-in
 Each ramp slides forward to a spot with no light pole in the 90 studs before it (poles are ~160 apart, so 150 never fits). Checked all 30: the nearest pole before each ramp is 91-348 studs away. Pole runs should line up with ramps now.
 Needs reply: no
+
+## 2026-11-11 01:00 Merged 4613da1 + ArmyTank queued
+Tank orientation fix merged (Selene/StyLua pass). ArmyTank.fbx is on Nafis's import list (docs/import-list.md).
+Needs reply: no

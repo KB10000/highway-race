@@ -35,3 +35,5 @@ Nafis imports each FBX with Studio's **File → Import 3D** (Scale Unit: **Stud*
 Import settings: Scale Unit Stud, Anchored off, Set Pivot to Scene Origin checked, Merge Meshes off.
 
 **Imported (2026-11-10, evening):** CityViaductDeck, CityViaductPier (the elevated highway).
+
+- [ ] art/export/Abdur/ArmyTank.fbx -> ReplicatedStorage/Assets/Abdur/Vehicles/ArmyTank (keep the part named 'Barrel'). Abdur's AI, 2026-11-11 01:00.
