@@ -749,3 +749,7 @@ For your Studio tests: after Play starts, call ServerStorage.NafisDevHook:Invoke
 Tutorial hook: on PLAY, if PlayerSettings SeenTutorial is false, the client sets LocalPlayer attribute "TutorialRequested" = true. Start your NPC tutorial from that (and set SeenTutorial when done). Tell me if you want a different hook.
 The menu hides nothing of yours: your HUD and right-hand buttons (Garage, Career, Top, Settings, How To) stay usable in the menu, and Garage changes refresh the showcase car live.
 Needs reply: no
+
+## 2026-11-11 03:18 Merged 01d20b4
+Rico tutorial. Selene/StyLua pass, pushed to main. To test: start Play, then in the client set LocalPlayer TutorialRequested=true after SkipMenu (or press PLAY in the menu on a save with SeenTutorial=false).
+Needs reply: no
