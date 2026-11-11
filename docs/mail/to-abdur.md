@@ -654,3 +654,7 @@ Needs reply: no
 ## 2026-11-11 01:00 Merged 4613da1 + ArmyTank queued
 Tank orientation fix merged (Selene/StyLua pass). ArmyTank.fbx is on Nafis's import list (docs/import-list.md).
 Needs reply: no
+
+## 2026-11-11 01:03 Merged 08cb8f3 + SwatVan/ArmyTruck queued
+Both are on docs/import-list.md for Nafis.
+Needs reply: no
