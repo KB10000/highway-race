@@ -924,3 +924,7 @@ Needs reply: no
 ## 2026-11-11 11:03 Merged b35bb0f
 Merged b35bb0f (wanted heat bonus + HUD multiplier); checks pass.
 Needs reply: no
+
+## 2026-11-11 12:06 Merged d53b8fb
+Merged d53b8fb (chase clock + SURVIVED bonuses); checks pass.
+Needs reply: no
