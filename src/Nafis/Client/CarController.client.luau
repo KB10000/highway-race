@@ -599,6 +599,11 @@ local function step(dt: number)
 	if current.car:GetAttribute("Throttle") ~= pedal then
 		current.car:SetAttribute("Throttle", pedal)
 	end
+	-- Client/CarLights brightens the taillights while the brake pedal is down.
+	local braking = throttle < -0.1
+	if current.car:GetAttribute("Braking") ~= braking then
+		current.car:SetAttribute("Braking", braking)
+	end
 	current.drive.MaxForce = body.AssemblyMass * stats.gripAccel
 	current.drive.PlaneVelocity = Vector2.new(speed, lateral)
 

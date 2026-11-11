@@ -1,0 +1,230 @@
+--!strict
+-- Brake lights and turn signals.
+--   "Braking" (bool)  on traffic (server, slowing for a lane) or your own car
+--                     (CarController, brake pedal): taillights glow bright red.
+--   "Signal" (-1 | 1) on traffic (server, Traffic lane changes): amber indicators
+--                     blink on the driver's left (-1) or right (1) corners.
+-- Visual only; skipped once the car's lights are broken (CarDamage "LightsBroken").
+
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Contract = require(ReplicatedStorage.Shared.Contract)
+
+local BRAKE_COLOR = Color3.fromRGB(255, 28, 20)
+local AMBER = Color3.fromRGB(255, 165, 25)
+local RUNNING_DIM = 0.35 -- taillights when not braking: this much darker than the skin colour
+local BLINK_PERIOD = 0.8 -- seconds per on+off cycle
+local INDICATOR_HEIGHT = 2.3 -- studs above the road
+local INDICATOR_MAX_DISTANCE = 400
+
+type Indicator = { gui: BillboardGui, light: PointLight?, attachment: Attachment }
+type CarState = {
+	model: Model,
+	tailOriginal: { [BasePart]: Color3 },
+	brakeLights: { PointLight },
+	indicators: { Indicator },
+	side: number, -- current indicator side (0 = off)
+	connections: { RBXScriptConnection },
+}
+
+local cars: { [Model]: CarState } = {}
+
+local function taillights(model: Model): { BasePart }
+	local list = {}
+	for _, child in model:GetChildren() do
+		if child.Name == "Taillights" and child:IsA("BasePart") then
+			table.insert(list, child)
+		end
+	end
+	return list
+end
+
+local function updateBrake(state: CarState)
+	local model = state.model
+	local on = model:GetAttribute("Braking") == true and not model:GetAttribute("LightsBroken")
+	-- Parts can stream in after the tag does, so pick up new taillights each time.
+	for _, part in taillights(model) do
+		if not state.tailOriginal[part] then
+			state.tailOriginal[part] = part.Color
+		end
+	end
+	for part, original in state.tailOriginal do
+		if part.Parent then
+			-- Running lights sit a bit dimmer than the skin colour so braking stands out.
+			part.Color = if on then BRAKE_COLOR else original:Lerp(Color3.new(), RUNNING_DIM)
+		end
+	end
+	if on then
+		for part in state.tailOriginal do
+			if part:FindFirstChild("BrakeGlow") then
+				continue
+			end
+			local light = Instance.new("PointLight")
+			light.Name = "BrakeGlow"
+			light.Color = BRAKE_COLOR
+			light.Range = 10
+			light.Brightness = 2.5
+			light.Shadows = false
+			light.Parent = part
+			table.insert(state.brakeLights, light)
+		end
+	end
+	for _, light in state.brakeLights do
+		light.Enabled = on
+	end
+end
+
+local function clearIndicators(state: CarState)
+	for _, indicator in state.indicators do
+		indicator.attachment:Destroy()
+	end
+	table.clear(state.indicators)
+	state.side = 0
+end
+
+local function makeIndicator(body: BasePart, position: Vector3, withLight: boolean): Indicator
+	local attachment = Instance.new("Attachment")
+	attachment.Name = "Indicator"
+	attachment.Position = position
+	attachment.Parent = body
+
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromScale(0.9, 0.9) -- studs
+	gui.LightInfluence = 0
+	gui.MaxDistance = INDICATOR_MAX_DISTANCE
+	gui.Adornee = attachment
+	gui.Enabled = false
+	local dot = Instance.new("Frame")
+	dot.Size = UDim2.fromScale(1, 1)
+	dot.BackgroundColor3 = AMBER
+	dot.BorderSizePixel = 0
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = dot
+	dot.Parent = gui
+	gui.Parent = attachment
+
+	local light: PointLight? = nil
+	if withLight then
+		local pointLight = Instance.new("PointLight")
+		pointLight.Color = AMBER
+		pointLight.Range = 8
+		pointLight.Brightness = 2
+		pointLight.Shadows = false
+		pointLight.Enabled = false
+		pointLight.Parent = attachment
+		light = pointLight
+	end
+	return { gui = gui, light = light, attachment = attachment }
+end
+
+local function updateSignal(state: CarState)
+	local model = state.model
+	local signal = model:GetAttribute("Signal")
+	local side = if signal == -1 or signal == 1 then signal else 0
+	if model:GetAttribute("LightsBroken") then
+		side = 0
+	end
+	if side == state.side then
+		return
+	end
+	clearIndicators(state)
+	local body = model.PrimaryPart
+	if side == 0 or not body then
+		return
+	end
+	state.side = side
+	-- Corners in the body's frame: driver's left is -X, front is -Z.
+	local extents = model:GetExtentsSize()
+	local x = side * (extents.X / 2 - 0.25)
+	local y = INDICATOR_HEIGHT - body.Size.Y / 2 - 0.05
+	local z = extents.Z / 2 - 0.3
+	table.insert(state.indicators, makeIndicator(body, Vector3.new(x, y, -z), false))
+	table.insert(state.indicators, makeIndicator(body, Vector3.new(x, y, z), true))
+end
+
+local function track(model: Instance)
+	if not model:IsA("Model") or cars[model] then
+		return
+	end
+	local state: CarState = {
+		model = model,
+		tailOriginal = {},
+		brakeLights = {},
+		indicators = {},
+		side = 0,
+		connections = {},
+	}
+	cars[model] = state
+	table.insert(
+		state.connections,
+		model:GetAttributeChangedSignal("Braking"):Connect(function()
+			updateBrake(state)
+		end)
+	)
+	table.insert(
+		state.connections,
+		model:GetAttributeChangedSignal("Signal"):Connect(function()
+			updateSignal(state)
+		end)
+	)
+	table.insert(
+		state.connections,
+		model:GetAttributeChangedSignal("LightsBroken"):Connect(function()
+			-- CarDamage darkens the taillights; take that as the new resting colour.
+			for part in state.tailOriginal do
+				state.tailOriginal[part] = part.Color
+			end
+			updateBrake(state)
+			updateSignal(state)
+		end)
+	)
+	table.insert(
+		state.connections,
+		model.ChildAdded:Connect(function(child)
+			if child.Name == "Taillights" then
+				updateBrake(state)
+			end
+		end)
+	)
+	updateBrake(state)
+	updateSignal(state)
+end
+
+local function untrack(model: Instance)
+	local state = cars[model :: Model]
+	if not state then
+		return
+	end
+	for _, connection in state.connections do
+		connection:Disconnect()
+	end
+	cars[model :: Model] = nil
+end
+
+for _, tag in { Contract.Tags.TrafficCar, Contract.Tags.PlayerCar } do
+	for _, model in CollectionService:GetTagged(tag) do
+		task.spawn(track, model)
+	end
+	CollectionService:GetInstanceAddedSignal(tag):Connect(track)
+	CollectionService:GetInstanceRemovedSignal(tag):Connect(untrack)
+end
+
+local lastOn: boolean? = nil
+RunService.Heartbeat:Connect(function()
+	local on = os.clock() % BLINK_PERIOD < BLINK_PERIOD / 2
+	if on == lastOn then
+		return
+	end
+	lastOn = on
+	for _, state in cars do
+		for _, indicator in state.indicators do
+			indicator.gui.Enabled = on
+			if indicator.light then
+				indicator.light.Enabled = on
+			end
+		end
+	end
+end)

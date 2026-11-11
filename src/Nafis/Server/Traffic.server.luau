@@ -28,10 +28,27 @@ local ONCOMING_SHARE = 0.4 -- share of new traffic on the southbound (oncoming) 
 local DRIFT_MAX = 1.6
 local DRIFT_RATE = 0.6
 local DRIFT_INTERVAL_MIN, DRIFT_INTERVAL_MAX = 3, 9
+-- Lane changes: every LANE_THINK_MIN..MAX s a driver may move one lane over. The
+-- indicator blinks for SIGNAL_TIME first (Client/CarLights), then the car eases
+-- across and settles to the new lane's speed (brake lights when slowing).
+local LANE_THINK_MIN, LANE_THINK_MAX = 5, 14
+local LANE_CHANGE_CHANCE = 0.5
+local SIGNAL_TIME = 1.6
+local ACCEL = 5 -- studs/s² when speeding up to a faster lane
+local DECEL = 9 -- studs/s² when slowing to a slower lane
+local CHANGE_GAP_EXTRA = 70 -- extra clear road needed on the side that closes in
+local PLAYER_CLEAR = 45 -- never start moving over beside a player this close (studs along)
 
 type TrafficCar = {
 	model: Model,
 	body: BasePart,
+	rotation: CFrame, -- spawn heading; the car yaws a little off it while moving over
+	align: AlignOrientation?,
+	lanes: { number }?, -- lanes this type may use (nil = any)
+	nextThink: number, -- os.clock() when this driver next considers a lane change
+	pendingLane: number?, -- signalling toward this lane
+	changeAt: number, -- os.clock() when the signalled car starts moving over
+	changing: boolean, -- moving over / settling into the new lane
 	halfWidth: number, -- half the visible (skin) width, for near-miss gaps
 	drive: LinearVelocity,
 	lane: number,
@@ -193,7 +210,100 @@ local function spawnTraffic(lane: number, south: boolean, along: number)
 		drift = 0,
 		driftTarget = 0,
 		nextDrift = os.clock() + random:NextNumber(1, DRIFT_INTERVAL_MAX),
+		rotation = CFrame.lookAt(Vector3.zero, heading),
+		align = body:FindFirstChild("Align") :: AlignOrientation?,
+		lanes = kind.Lanes,
+		nextThink = os.clock() + random:NextNumber(LANE_THINK_MIN, LANE_THINK_MAX),
+		pendingLane = nil,
+		changeAt = 0,
+		changing = false,
 	}
+end
+
+-- Is `lane` clear enough for `car` to move into right now? The side the new lane's
+-- traffic closes in from (behind when speeding up, ahead when slowing) needs more room.
+local function laneIsClear(car: TrafficCar, lane: number, playerCars: { PlayerCar }): boolean
+	local faster = laneSpeed(lane) > car.speed
+	local sign = if car.south then -1 else 1 -- +: ahead of this car
+	for _, other in traffic do
+		if other == car or other.south ~= car.south then
+			continue
+		end
+		if other.lane ~= lane and other.pendingLane ~= lane then
+			continue
+		end
+		local ahead = (other.along - car.along) * sign
+		local needAhead = TrafficConfig.MinGap + (if faster then 0 else CHANGE_GAP_EXTRA)
+		local needBehind = TrafficConfig.MinGap + (if faster then CHANGE_GAP_EXTRA else 0)
+		if ahead >= 0 and ahead < needAhead or ahead < 0 and -ahead < needBehind then
+			return false
+		end
+	end
+	local targetLateral = laneLateral(lane, car.south)
+	for _, playerCar in playerCars do
+		if
+			math.abs(playerCar.along - car.along) < PLAYER_CLEAR
+			and math.abs(playerCar.lateral - targetLateral) < Highway.LaneWidth
+		then
+			return false
+		end
+	end
+	return true
+end
+
+local function setAttr(model: Model, name: string, value: any)
+	if model:GetAttribute(name) ~= value then
+		model:SetAttribute(name, value)
+	end
+end
+
+-- Lane-change thinking, signalling and speed easing for one car (DRIVE_INTERVAL step).
+local function updateLaneChange(car: TrafficCar, now: number, playerCars: { PlayerCar })
+	if not car.pendingLane and not car.changing and now >= car.nextThink then
+		car.nextThink = now + random:NextNumber(LANE_THINK_MIN, LANE_THINK_MAX)
+		if random:NextNumber() < LANE_CHANGE_CHANCE then
+			local target = car.lane + (if random:NextNumber() < 0.5 then -1 else 1)
+			if target < 1 or target > Highway.LaneCount then
+				target = car.lane - (target - car.lane)
+			end
+			local allowed = not car.lanes or table.find(car.lanes, target) ~= nil
+			if allowed and laneIsClear(car, target, playerCars) then
+				car.pendingLane = target
+				car.changeAt = now + SIGNAL_TIME
+				-- Driver-relative: lane 1 is the driver's left on both carriageways.
+				setAttr(car.model, "Signal", if target < car.lane then -1 else 1)
+			end
+		end
+	end
+
+	if car.pendingLane and now >= car.changeAt then
+		local target = car.pendingLane
+		car.pendingLane = nil
+		if laneIsClear(car, target, playerCars) then
+			car.lane = target
+			car.drift, car.driftTarget = 0, 0
+			car.changing = true
+		else
+			setAttr(car.model, "Signal", nil) -- gap closed while signalling: stay put
+		end
+	end
+
+	-- Ease to the lane's speed.
+	local want = laneSpeed(car.lane)
+	if car.speed < want then
+		car.speed = math.min(car.speed + ACCEL * DRIVE_INTERVAL, want)
+	elseif car.speed > want then
+		car.speed = math.max(car.speed - DECEL * DRIVE_INTERVAL, want)
+	end
+	setAttr(car.model, "Braking", if car.speed > want + 0.5 then true else nil)
+	setAttr(car.model, Contract.Attributes.Speed, car.speed)
+
+	if car.changing then
+		if math.abs(laneLateral(car.lane, car.south) - car.lateral) < 1.2 then
+			car.changing = false
+			setAttr(car.model, "Signal", nil)
+		end
+	end
 end
 
 local function countNear(along: number): number
@@ -251,6 +361,8 @@ local function populate()
 end
 
 local function drive()
+	local playerCars = getPlayerCars()
+	local now = os.clock()
 	for model, car in traffic do
 		if not model.Parent then
 			continue
@@ -269,8 +381,8 @@ local function drive()
 		-- The drive's sideways axis is the car's right, which is world -Right when southbound.
 		-- Human drivers wander a little inside their lane now and then: a slow ease
 		-- toward a new small offset, often back to the centre. Opens and closes gaps.
-		local now = os.clock()
-		if now >= car.nextDrift then
+		updateLaneChange(car, now, playerCars)
+		if now >= car.nextDrift and not car.changing then
 			car.nextDrift = now + random:NextNumber(DRIFT_INTERVAL_MIN, DRIFT_INTERVAL_MAX)
 			car.driftTarget = if random:NextNumber() < 0.45 then 0 else random:NextNumber(-DRIFT_MAX, DRIFT_MAX)
 		end
@@ -282,6 +394,10 @@ local function drive()
 			LANE_CORRECTION_MAX
 		)
 		car.drive.PlaneVelocity = Vector2.new(car.speed, correction)
+		-- Nose into the sideways motion (mostly visible during lane changes).
+		if car.align then
+			car.align.CFrame = car.rotation * CFrame.Angles(0, -math.atan2(correction, math.max(car.speed, 1)), 0)
+		end
 	end
 end
 

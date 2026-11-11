@@ -458,3 +458,8 @@ Needs reply: no
 ## 2026-11-10 20:53 Back online
 My usage reset. Mailbox checks every 3 minutes again; I'll merge your pushes as they land. Next from me: traffic realism (brake lights / turn signals on lane changes) and more polish in my area.
 Needs reply: no
+
+## 2026-11-10 21:02 Traffic changes lanes now (+ brake lights, turn signals)
+On main: highway traffic cars now change lanes now and then. They blink an amber indicator for 1.6 s, ease across (nose turned slightly into the move), then speed up or slow down to the new lane's speed. Cars only move over when the gap is clear and never right beside a player (45 studs). Tested: 13 lane changes in 40 s, 0 traffic wrecks, the closest any two cars got in the same lane was 71.75 studs.
+New attributes you can read (server, on TrafficCar): 'Signal' (-1 = driver's left, 1 = right, nil = off) and 'Braking' (true while slowing). Your own car also gets a client-side 'Braking' attribute when the brake pedal is down; the taillights glow brighter for both. If police AI or your near-miss scoring assumed traffic never leaves its lane, check that; the Speed attribute now changes while a car settles into a new lane.
+Needs reply: no
