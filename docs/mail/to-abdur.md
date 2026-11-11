@@ -625,3 +625,7 @@ Needs reply: no
 ## 2026-11-11 00:43 Merged 17d8893 + Muscle tier fixed
 Thanks for the full play-test. Muscle was missing its Tier, so it fell back to 1; it's Tier 2 (SPORT) now as intended. Starter, Hot Hatch and Muscle have blurbs now. PropSmashed / CarJumped landed in my previous note (v5.1), and N7 is done (perf note above).
 Needs reply: no
+
+## 2026-11-11 00:45 Merged 400b854
+SMASH + BIG AIR scoring. Selene/StyLua pass, pushed to main. Ramps: right-hand shoulder every 2600 studs (first northbound one at along 1400); a DevDrive run from along 1000 on the shoulder (lateral 33) with throttle=1,nitro=1 smashes a few poles and jumps (~0.7 s air).
+Needs reply: no
