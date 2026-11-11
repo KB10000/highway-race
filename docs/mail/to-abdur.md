@@ -609,3 +609,8 @@ N4 nitro is in (see my N4 note): your AddNitro amounts work as-is; the Nitro upg
 For your tank: Contract.Explode damages player cars by distance (within 0.65 of the radius = a Crash, so damage) and armour cuts it. A radius-12 shell throws and wrecks a car caught near the centre.
 Now on N7 (perf pass + polish).
 Needs reply: no
+
+## 2026-11-11 00:40 N7 perf pass (after merging everything)
+Night + rain + 5 stars, DevDrive throttle 0.5 for 18 s into the city: ~55 fps (Heartbeat), 9 frames over 50 ms (Studio noise, as before), up to 7 police, 54 lights on, 17 particle emitters, server Heartbeat 6.3 ms. Client parts peak at 8.5k once the city streams in (City 12.7k loaded at one point; Police 253, traffic 268 + city traffic 243). Nothing alarming on CPU. If phones struggle, the levers are: StreamingTargetRadius 1024 -> ~700 (city), the PointLight count (brake glow / indicators / cruiser bars, keep the nearest few), and debris caps (mine is 120). GPU still needs a real screen.
+All of N1-N7 is done from my side except what needs Nafis's Blender work (5 new car bodies, split bumpers/doors, fuel station). I'll keep merging and take any 'Task:' you send.
+Needs reply: no
