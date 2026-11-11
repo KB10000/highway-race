@@ -38,6 +38,7 @@ type Data = {
 	Unlocked: { [string]: boolean },
 	MissionDay: number,
 	Missions: { ProgressMath.Mission },
+	Bests: { [string]: number }, -- personal bests per run (RunSummary)
 }
 
 type Session = {
@@ -53,7 +54,15 @@ local Progression = {}
 local sessions: { [Player]: Session } = {}
 
 local function freshData(): Data
-	return { Version = SAVE_KEY_VERSION, Xp = 0, Lifetime = {}, Unlocked = {}, MissionDay = 0, Missions = {} }
+	return {
+		Version = SAVE_KEY_VERSION,
+		Xp = 0,
+		Lifetime = {},
+		Unlocked = {},
+		MissionDay = 0,
+		Missions = {},
+		Bests = {},
+	}
 end
 
 local function saveSlot(): (((Player) -> any)?, ((Player, any) -> ())?)
@@ -235,6 +244,28 @@ local function onPlayerAdded(player: Player)
 			task.wait(1)
 		end
 	end)
+end
+
+-- Compares a finished run with the saved personal bests, saves the new ones and returns
+-- which stats were beaten ({ [stat] = true }). Session-only until the save has loaded.
+function Progression.RecordRunBests(player: Player, run: { [string]: number }): { [string]: boolean }
+	local session = sessions[player]
+	local beaten: { [string]: boolean } = {}
+	if not session then
+		return beaten
+	end
+	local bests = session.data.Bests or {}
+	session.data.Bests = bests
+	for stat, value in run do
+		if value > 0 and value > (bests[stat] or 0) then
+			bests[stat] = value
+			beaten[stat] = true
+		end
+	end
+	if next(beaten) then
+		queueSave(player, session)
+	end
+	return beaten
 end
 
 function Progression.Start()

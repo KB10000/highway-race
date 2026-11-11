@@ -25,6 +25,7 @@ Names.Remotes = {
 	Megaphone = "Abdur_Megaphone", -- (speaker: Model, line: string, kind: string) police PA line
 	Progress = "Abdur_Progress", -- (state: ProgressState) level, XP, daily missions, records
 	Tutorial = "Abdur_Tutorial", -- client -> server: (action: "Wanted") the coach asks for a 1-star chase
+	RunSummary = "Abdur_RunSummary", -- (summary: RunSummary) end-of-run results card
 }
 
 -- Attributes Abdur's code sets on police models.
@@ -126,6 +127,13 @@ export type ProgressState = {
 	achievements: { { name: string, unlocked: boolean, cash: number } },
 	records: { [string]: number }, -- lifetime stats (Escapes, Takedowns, TopSpeed, ...)
 	saved: boolean, -- false while the save slot isn't available (progress lasts this session only)
+}
+
+-- Payload of Abdur_RunSummary (sent when a run ends: back to the menu, or busted).
+export type RunSummary = {
+	stats: { [string]: number }, -- Miles, TopMph, NearMisses, BestCombo, Smashes, Jumps, Stars, Cash
+	newBest: { [string]: boolean }, -- stats that beat the saved personal best
+	ending: string, -- "Menu" | "Busted"
 }
 
 return Names

@@ -12,6 +12,7 @@ local Megaphone = require(script.Parent.Megaphone)
 local PoliceLights = require(script.Parent.PoliceLights)
 local PoliceRadar = require(script.Parent.PoliceRadar)
 local Rewards = require(script.Parent.Rewards)
+local RunCard = require(script.Parent.RunCard)
 local ScreenLights = require(script.Parent.ScreenLights)
 local Settings = require(script.Parent.Settings)
 local Tutorial = require(script.Parent.Tutorial)
@@ -24,6 +25,7 @@ ScreenLights.Start()
 GarageShop.Start()
 Career.Start()
 Rewards.Start()
+task.spawn(RunCard.Start) -- end-of-run results card
 HowToPlay.Start()
 task.spawn(Tutorial.Init) -- live coach; starts on Nafis's menu "TutorialRequested"
 Megaphone.Start() -- Nafis 2026-11-10: police PA lines + helicopter rotors
