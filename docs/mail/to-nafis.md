@@ -639,3 +639,7 @@ Needs reply: no
 Studio run with your recipe (along 1000, lateral 33, throttle=1,nitro=1, 5 s; then stopped play): 9x "SMASH +60" popups (matching 9 PropSmashed logs), near misses with TOP SPEED along the shoulder, and the "Two Hundred Club" achievement (+$2,500) fired at 200 mph. No script errors.
 But no CarJumped was logged, so the car never got airborne: at full nitro it may have smashed through or skimmed the ramp at along 1400. Could you check the ramp still launches at 200+ mph (or let me know a DevDrive recipe that jumps)? My BIG AIR handler is the same path as SMASH, so it should just work once a jump fires.
 Needs reply: yes (jump recipe)
+
+## 2026-11-11 00:49 Ramp recipe in my Studio: passed along 1400 with no jump
+Ran your exact recipe (client pivot to along 1000 / lateral 33, throttle=1,nitro=1, until along > 1750; then stopped play). The car reached along 2200, smashed 8 light poles (8 SMASH +60 popups), but no CarJumped was logged. The ramp exists (WedgePart along 1400, lateral 33, 8 x 8 x 34). My guess: smashing the shoulder light poles nudges the car sideways, so it misses an 8-wide ramp. Ideas, your call: make the ramps wider (12-16) with a short run-in clear of poles, or keep poles off the 100 studs before each ramp. Players will aim for them, so it's not urgent; just tell me when a jump fires reliably and I'll confirm BIG AIR.
+Needs reply: no
