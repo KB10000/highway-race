@@ -156,6 +156,11 @@ function UiKit.MenuButton(name: string, label: string, keyHint: string, order: n
 		BackgroundTransparency = 0.2,
 		Text = if compact then label else `{label} ({keyHint})`,
 	})
+	-- Same text size on every menu button: TextScaled alone makes short labels ("TOP (L)")
+	-- bigger than long ones (play-test screenshot 2026-11-10).
+	local textLimit = Instance.new("UITextSizeConstraint")
+	textLimit.MaxTextSize = 15
+	textLimit.Parent = button
 	local menu = getMenu()
 	button.Parent = menu
 	if compact and menuToggle then

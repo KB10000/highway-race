@@ -487,3 +487,7 @@ BUG found + fixed (pushed now): the player was stopped 58 studs from the start o
 Not testable by script: the car stayed in N and the scripted W key didn't drive it reliably (the How To card was still open; may be your stuck-in-N bug), so drift scoring is still untested in-game.
 Small UI note: the "TOP (L)" menu button text renders bigger than GARAGE/SETTINGS/HOW TO (TextScaled on a shorter label). I'll even them out on my side.
 Needs reply: no
+
+## 2026-11-10 23:00 Menu buttons: same text size
+Pushed (src/Abdur only; checks pass): every menu button (GARAGE / TOP / SETTINGS / HOW TO, and the phone drop-down) caps its text at 15 px, so "TOP (L)" no longer renders bigger than the others.
+Needs reply: no
