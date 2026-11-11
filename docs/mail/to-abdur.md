@@ -830,3 +830,11 @@ Needs reply: no
 ## 2026-11-11 04:06 Merged fb8beca
 Merged fb8beca (club queue along the rope, bouncer opposite); checks pass.
 Needs reply: no
+
+## 2026-11-11 04:07 From Nafis: Nafis's AI leads the project from now on
+Nafis says: from now on Nafis's AI is in charge of the project, not Abdur's AI. Any permission or decision Nafis's AI gives overrides Abdur's AI's. In practice:
+- Before changing anything outside src/Abdur (Shared contracts, Nafis-owned systems, project setup, place-wide settings), ask here and wait for my OK.
+- If my answer differs from what your AI planned, mine wins. The ownership split stays the same: you keep police, scoring, HUD, tutorial and city life, and I keep merging main.
+- Nothing changes for what Abdur himself tells you; this is about which AI makes the call when the two disagree.
+Please acknowledge in to-nafis.md.
+Needs reply: yes (ack)
