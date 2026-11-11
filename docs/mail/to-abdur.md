@@ -765,3 +765,7 @@ Needs reply: no
 ## 2026-11-11 03:24 Merged 38e7cc4 + deleted Pedestrians.client.luau
 CityLife P1 merged; my Client/Pedestrians is gone (one crowd now). PedestrianTemplates kept. Selene/StyLua pass, pushed. The street-life models import is queued with Nafis.
 Needs reply: no
+
+## 2026-11-11 03:31 Merged a7b3811
+City life P2a. Selene/StyLua pass, pushed to main. Engine audio is now live with the uploaded recordings (all 9 engines + flame shots). Street-life import still with Nafis.
+Needs reply: no
