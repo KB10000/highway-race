@@ -94,6 +94,15 @@ local HANDBRAKE_ACTION = "NafisHandbrake"
 local HANDBRAKE_PATH = 1.8 -- path turn rate multiplier while the handbrake is pulled
 local HANDBRAKE_DECEL = 0.3 -- share of the car's brake strength
 local handbrake = false
+-- Nitro (N / R1 / NITRO button): while held and the car's server-owned 'Nitro' tank
+-- (Server/Nitro) has some left, top speed and acceleration jump. Sets the local
+-- attribute 'NitroActive' for the exhaust flames (Client/Backfire) and FOV kick.
+local NITRO_ACTION = "NafisNitro"
+local NITRO_SPEED = 0.22 -- +22% top speed
+local NITRO_ACCEL = 1.1 -- +110% acceleration
+local nitroHeld = false
+local nitroSent = false
+local nitroRemote = ReplicatedStorage.Nafis.Remotes:WaitForChild("Nafis_Nitro") :: RemoteEvent
 -- Grip by surface and weather: lower grip = slides recover slower, steering bites less.
 local WET_GRIP = 0.72 -- grip in full rain (Lighting attribute "Rain" = 1)
 local LOOSE_GRIP = 0.6 -- grip on grass, dirt, sand, mud
@@ -105,6 +114,9 @@ local LOOSE_MATERIALS = {
 	[Enum.Material.Mud] = true,
 	[Enum.Material.Snow] = true,
 }
+local SMASHABLE = CarConfig.Smashable
+local smashedLocally: { [Model]: boolean } = {}
+local smashRemote = ReplicatedStorage.Nafis.Remotes:WaitForChild("Nafis_Smash") :: RemoteEvent
 local groundParams = RaycastParams.new()
 groundParams.FilterType = Enum.RaycastFilterType.Exclude
 local driftActive = false -- the drift model below is running this frame
@@ -114,7 +126,7 @@ local driftSlip = 0 -- current drift slip angle (radians, + = sliding to the rig
 -- "throttle=1,steer=-0.6,drift=1" (any subset; throttle/steer -1..1, drift 0/1) and
 -- it replaces the player's inputs every frame. Clear it (nil or "") for normal control.
 -- Lets scripts (Studio MCP) drive the car, since simulated keys don't reach the game.
-type DevInput = { throttle: number, steer: number, drift: boolean, hand: boolean }
+type DevInput = { throttle: number, steer: number, drift: boolean, hand: boolean, nitro: boolean }
 local devCache: { text: string?, input: DevInput? } = { text = nil, input = nil }
 local devWasOn = false
 local function devDrive(): DevInput?
@@ -131,7 +143,7 @@ local function devDrive(): DevInput?
 	end
 	devWasOn = true
 	if text ~= devCache.text then
-		local input: DevInput = { throttle = 0, steer = 0, drift = false, hand = false }
+		local input: DevInput = { throttle = 0, steer = 0, drift = false, hand = false, nitro = false }
 		for key, value in string.gmatch(text, "(%a+)%s*=%s*([%-%d%.]+)") do
 			local number = tonumber(value) or 0
 			if key == "throttle" then
@@ -142,6 +154,8 @@ local function devDrive(): DevInput?
 				input.drift = number ~= 0
 			elseif key == "hand" then
 				input.hand = number ~= 0
+			elseif key == "nitro" then
+				input.nitro = number ~= 0
 			end
 		end
 		devCache.text, devCache.input = text, input
@@ -232,8 +246,14 @@ local function stopDriving()
 	ContextActionService:UnbindAction(TOGGLE_MODE_ACTION)
 	ContextActionService:UnbindAction(DRIFT_ACTION)
 	ContextActionService:UnbindAction(HANDBRAKE_ACTION)
+	ContextActionService:UnbindAction(NITRO_ACTION)
 	drifting = false
 	handbrake = false
+	nitroHeld = false
+	if nitroSent then
+		nitroSent = false
+		nitroRemote:FireServer(false)
+	end
 	current.humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
 end
 
@@ -427,6 +447,52 @@ local function blowTyres(current: Active)
 	end
 end
 
+-- Smash through a roadside prop: pass through it locally at once, and ask the server
+-- to throw the real one (Server/Smashables). Small speed loss, never a crash.
+local function trySmash(current: Active, prop: Model)
+	if prop:GetAttribute("Smashed") or smashedLocally[prop] then
+		return
+	end
+	smashedLocally[prop] = true
+	local parts = {}
+	for _, part in prop:GetDescendants() do
+		if part:IsA("BasePart") and part.CanCollide then
+			part.CanCollide = false
+			table.insert(parts, part)
+		end
+	end
+	smashRemote:FireServer(prop)
+	current.speed *= 0.92
+	task.delay(2.5, function()
+		smashedLocally[prop] = nil
+		for _, part in parts do
+			part.CanCollide = true
+		end
+	end)
+end
+
+-- The physics chassis can't report touches, so look just ahead of the car each frame
+-- for smashable props before it runs into them.
+local smashParams = OverlapParams.new()
+smashParams.FilterType = Enum.RaycastFilterType.Exclude
+local function checkSmash(current: Active)
+	local body = current.body
+	local speed = math.abs(current.speed)
+	if speed < 15 then
+		return
+	end
+	local reach = 2 + speed * 0.06
+	local size = current.car:GetExtentsSize()
+	smashParams.FilterDescendantsInstances = { current.car, player.Character :: Instance }
+	local box = body.CFrame * CFrame.new(0, 0, -(size.Z / 2 + reach / 2) * (if current.speed >= 0 then 1 else -1))
+	for _, part in workspace:GetPartBoundsInBox(box, Vector3.new(size.X + 1, size.Y + 2, reach), smashParams) do
+		local prop = part:FindFirstAncestorOfClass("Model")
+		if prop and SMASHABLE[prop.Name] then
+			trySmash(current, prop)
+		end
+	end
+end
+
 local function onTouched(hit: BasePart)
 	local current = active
 	-- The body touches the road constantly; skip it first.
@@ -435,6 +501,13 @@ local function onTouched(hit: BasePart)
 	end
 	local character = player.Character
 	if character and hit:IsDescendantOf(character) then
+		return
+	end
+	-- Lamp posts, signs, traffic lights, crash cushions: smash straight through them
+	-- (Server/Smashables throws them); only a small speed loss, no crash.
+	local prop = hit:FindFirstAncestorOfClass("Model")
+	if prop and SMASHABLE[prop.Name] then
+		trySmash(current, prop)
 		return
 	end
 	if os.clock() - current.lastCrash < CarConfig.Crash.Cooldown then
@@ -564,6 +637,16 @@ local function startDriving(humanoid: Humanoid, seat: VehicleSeat)
 		return Enum.ContextActionResult.Sink
 	end, true, Enum.KeyCode.Space, Enum.KeyCode.ButtonB)
 	ContextActionService:SetTitle(HANDBRAKE_ACTION, "HAND")
+	ContextActionService:BindAction(NITRO_ACTION, function(_, inputState)
+		if inputState == Enum.UserInputState.Begin then
+			nitroHeld = true
+		elseif inputState == Enum.UserInputState.End or inputState == Enum.UserInputState.Cancel then
+			nitroHeld = false
+		end
+		return Enum.ContextActionResult.Sink
+	end, true, Enum.KeyCode.N, Enum.KeyCode.ButtonR1)
+	ContextActionService:SetTitle(NITRO_ACTION, "NITRO")
+	ContextActionService:SetPosition(NITRO_ACTION, UDim2.new(1, -250, 1, -220))
 	ContextActionService:SetPosition(HANDBRAKE_ACTION, UDim2.new(1, -250, 1, -150))
 	ContextActionService:SetPosition(DRIFT_ACTION, UDim2.new(1, -245, 1, -150))
 end
@@ -613,6 +696,23 @@ local function step(dt: number)
 
 	local stats = current.stats
 	local dev = devDrive()
+	-- Nitro: ask the server to burn the tank; boost while it has some left.
+	local wantNitro = (if dev then dev.nitro else nitroHeld) and not current.wreckedAt
+	if wantNitro ~= nitroSent then
+		nitroSent = wantNitro
+		nitroRemote:FireServer(wantNitro)
+	end
+	local tank = tonumber(current.car:GetAttribute("Nitro")) or 0
+	local boosting = wantNitro and tank > 0.01
+	if current.car:GetAttribute("NitroActive") ~= boosting then
+		current.car:SetAttribute("NitroActive", boosting)
+	end
+	if boosting then
+		local boosted = table.clone(stats)
+		boosted.maxSpeed *= 1 + NITRO_SPEED
+		boosted.accel *= 1 + NITRO_ACCEL
+		stats = boosted
+	end
 	local throttle = current.seat.ThrottleFloat
 	if dev then
 		throttle = dev.throttle
@@ -778,6 +878,7 @@ local function step(dt: number)
 		current.drive.MaxForce = body.AssemblyMass * stats.gripAccel * 0.15 -- little grip
 	end
 	current.turn.AngularVelocity = Vector3.new(0, yawRate, 0)
+	checkSmash(current)
 
 	-- Loop the highway both ways: jump back (northbound past WrapAt) or forward
 	-- (southbound near the start), keeping lane, heading and speed.

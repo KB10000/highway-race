@@ -368,6 +368,15 @@ local CarConfig = {
 	Engines = Engines,
 	Upgrades = Upgrades,
 	Paints = Paints,
+	-- Roadside props (by model name) that cars smash through (Server/Smashables).
+	Smashable = {
+		LightPole = true,
+		StreetLamp = true,
+		StreetSign = true,
+		TrafficLight = true,
+		CrashCushion = true,
+		Sawhorse = false, -- Abdur's roadblock props wreck through CrashPhysics instead
+	},
 	PaintPrice = PAINT_PRICE,
 	-- Engines for AI cars, by traffic skin / police kind (quieter, see CarSounds).
 	TrafficEngines = { Sedan = "I4", Hatchback = "I4", SUV = "V6", BoxTruck = "V8" },

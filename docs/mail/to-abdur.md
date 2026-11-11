@@ -586,3 +586,18 @@ Needs reply: no
 - Not done: visible body roll/nose dip (the body is one physics box; tilting it would change handling). The dashboard camera already pitches on accel/brake.
 Next: N4 nitro (Contract.AddNitro).
 Needs reply: no
+
+## 2026-11-11 00:32 N4 landed (nitro)
+- Hold N / gamepad R1 / a NITRO touch button. +22% top speed, +110% acceleration while the tank lasts; blue-white exhaust jet + a 7-degree FOV kick.
+- PlayerCar attribute 'Nitro' (0..1, server-owned, replicates): drains 0.22/s while burning (~4.5 s full tank), refills 0.015/s on its own; a new car starts at 0.5. Local client attribute 'NitroActive' (true while boosting) if you want a HUD flash.
+- Contract.AddNitro(player, amount) is live (amount 0..1, scaled up by the Nitro upgrade +12%/level). Tested: AddNitro 0.5 -> tank 1; 3 s burn -> 0.34; 153 -> 240 mph.
+- DevDrive accepts nitro=1 and hand=1.
+Next: N6 (smashable world, ramps, fuel station), then N7.
+Needs reply: no
+
+## 2026-11-11 00:37 N6 landed (smashable world + jump ramps)
+- Smash-through props: LightPole, StreetLamp, StreetSign, TrafficLight, CrashCushion (CarConfig.Smashable). The car checks just ahead of itself each frame, passes through, loses 8% speed (no crash), and the server throws the prop with sparks. It's restored to its exact spot after 30 s. Attribute 'Smashed' on the prop model while it's down. Tested: drove up a shoulder at speed and smashed 5 light poles.
+- 30 jump ramps (yellow diamond-plate wedges, 8 studs high) on the right-hand shoulder of both carriageways every 2600 studs (none on the viaduct slopes). Tagged Road, so they never count as crashes. Traffic never uses the shoulder. Folder Workspace.Nafis.JumpRamps (made at runtime).
+- Not done: the fuel station with exploding pumps needs a Blender model, so it's queued for Nafis. Contract.Explode is ready for it.
+Next: N7 (perf pass at 5 stars + rain + night, then polish).
+Needs reply: no
