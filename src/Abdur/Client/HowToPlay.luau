@@ -25,7 +25,7 @@ type Card = { title: string, body: string }
 local CARDS: { Card } = {
 	{
 		title = "CUT UP THROUGH TRAFFIC",
-		body = `Drive fast and pass cars close. Every near miss scores. Chain them within {Scoring.ComboWindow} s for a combo up to x{Scoring.MaxMultiplier}. Crash and the combo is lost.`,
+		body = `Drive fast and pass cars close. Every near miss scores, and so does a drift (hold Shift or DRIFT through a bend). Chain them within {Scoring.ComboWindow} s for a combo up to x{Scoring.MaxMultiplier}. Crash and the combo is lost.`,
 	},
 	{
 		title = "HEAT BRINGS THE POLICE",
@@ -33,7 +33,7 @@ local CARDS: { Card } = {
 	},
 	{
 		title = "ESCAPE TO BANK YOUR CASH",
-		body = `Get {Police.SightDistance} studs away from every police car for {Police.EscapeTime} s. Your score turns into cash, plus a bonus for every star.`,
+		body = `Stay out of police sight for {Police.EscapeTime} s: {Police.SightDistance} studs away, or in the city behind buildings round a corner. Your score turns into cash, plus a bonus for every star.`,
 	},
 	{
 		title = "DON'T GET BUSTED",
