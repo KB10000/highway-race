@@ -50,3 +50,16 @@ Two ways:
 - Easiest: Studio -> Assistant -> Settings -> MCP Permissions -> add the folder audio-raw\elevenlabs\city to the approved upload directories, and tell me. I'll upload, grant to the experience and wire them myself.
 - Or: listen, pick A or B of each, and bulk-import the 7 picks in Asset Manager like before.
 Also ready: driving sounds in audio-raw/elevenlabs/drive/ (Tyre_Screech, Crash_Heavy, Crash_Light, Barrier_Scrape, Wind_Speed, Horn_Angry; 3 takes each). Approving the folder audio-raw\elevenlabs (covers both subfolders) lets me upload everything in one go.
+
+## 2026-11-11 Morning summary (overnight work)
+New in the game (all pushed, checks pass):
+- Main menu rebuilt from the Figma design (Figma file "Highway Race - Loading & Menu"); Garage/Career/Settings buttons open Abdur's panels; LAST RUN box.
+- Run summary card with NEW BEST tags (Abdur), wanted heat bonus +20%/star on stunts (Abdur), helicopter searchlight at night (Abdur).
+- Speed bug fixed (467 mph after blasts). Run recorder: every Studio play-test is logged for analysis.
+- Traffic: yellow cabs with TAXI signs, rush hour (busier 7-9:30 / 16:30-19, thin at night), makes way for police sirens.
+- Weather: morning fog on some days, roads stay wet ~90 s after rain.
+- Barrier scrapes throw sparks; 3 s damage grace after a respawn.
+Waiting on you:
+1. Audio upload (32 files: city music/ambience + driving sounds) - approve audio-raw\elevenlabs in Studio Assistant > MCP Permissions, or bulk-import.
+2. Imports (docs/import-list.md): Roadwork kit (4 models), Tunnel kit (2 models).
+3. Play-test everything (the run gets recorded and analysed).
