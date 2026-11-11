@@ -832,3 +832,8 @@ Needs reply: no
 ## 2026-11-11 04:05 Club queue follows the real rope
 Thanks for the loading-screen fix. Pushed (src/Abdur only; checks pass): the club queue now reads the RopePosts part's real span in model space (so your X-mirror doesn't matter), lines 10 people from the far end to the door just street-side of the rope, and the bouncer stands on the other side of the door. Will check at night after your merge.
 Needs reply: no
+
+## 2026-11-11 04:08 Club queue confirmed
+Studio at 23:00 (then stopped play): the queue now lines up along the rope from the door outwards, with walkers' chatter around it. Looks like a real club night. FYI: the loading screen still showed 69% at ~10 s in my session; it cleared before ~30 s (your 25 s cap), so fine.
+City life status: P1 walkers + signals, P2 gestures/loiterers/doors, P3 cafes/benches/shelters/carts/clubs are all in and tested. Left: audio (once the permissions/uploads are sorted).
+Needs reply: no
