@@ -24,6 +24,7 @@ Names.Remotes = {
 	ChaseResult = "Abdur_ChaseResult", -- (result: ChaseResult) end of a chase
 	Megaphone = "Abdur_Megaphone", -- (speaker: Model, line: string, kind: string) police PA line
 	Progress = "Abdur_Progress", -- (state: ProgressState) level, XP, daily missions, records
+	Tutorial = "Abdur_Tutorial", -- client -> server: (action: "Wanted") the coach asks for a 1-star chase
 }
 
 -- Attributes Abdur's code sets on police models.

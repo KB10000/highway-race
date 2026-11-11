@@ -13,10 +13,11 @@ local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Config = require(AbdurShared:WaitForChild("Config"))
 local Names = require(AbdurShared:WaitForChild("Names"))
 local UiKit = require(script.Parent.UiKit)
+local Tutorial = require(script.Parent.Tutorial)
+local Contract = require(ReplicatedStorage.Shared.Contract)
 
 local Colors = UiKit.Colors
 local TOGGLE_KEY = Enum.KeyCode.H
-local AUTO_OPEN_DELAY = 6 -- seconds after joining (after the daily reward card)
 
 local Scoring, Police = Config.Scoring, Config.Police
 
@@ -167,40 +168,29 @@ function HowToPlay.Start()
 		end
 	end)
 	skip.Activated:Connect(close)
-	helpButton.Activated:Connect(function()
+	-- HOW TO: while driving, Rico (the live coach, Client/Tutorial) takes you through it;
+	-- without a car (e.g. in the main menu) the quick-reference cards open instead.
+	local function toggle()
 		if panel.Visible then
 			close()
-		else
+		elseif Contract.GetPlayerCar(player) and not Tutorial.IsRunning() then
+			Tutorial.Start()
+		elseif not Tutorial.IsRunning() then
 			open()
 		end
-	end)
+	end
+	helpButton.Activated:Connect(toggle)
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if not processed and input.KeyCode == TOGGLE_KEY then
-			if panel.Visible then
-				close()
-			else
-				open()
-			end
+			toggle()
 		end
 	end)
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	-- Auto-open once per account: wait for the save (Get is nil while it loads).
-	task.delay(AUTO_OPEN_DELAY, function()
-		for _ = 1, 30 do
-			local ok, saved = pcall(PlayerSettings.Get)
-			if ok and typeof(saved) == "table" then
-				if saved.SeenTutorial == true then
-					savedSeen = true
-				elseif not panel.Visible then
-					open()
-				end
-				return
-			end
-			task.wait(1)
-		end
-	end)
+	-- First-timers no longer get these cards: Nafis's menu requests the live coach
+	-- (Client/Tutorial) when they press PLAY.
+	local _ = savedSeen
 end
 
 return HowToPlay

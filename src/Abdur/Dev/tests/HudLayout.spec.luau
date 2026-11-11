@@ -125,6 +125,13 @@ local function layout(w: number, h: number, compact: boolean): { Box }
 		})
 	end
 
+	-- Tutorial coach call-out (top-left, while the tutorial runs).
+	if compact then
+		add({ name = "coach", x0 = 12, y0 = 8, x1 = 12 + 0.25 * w - 16, y1 = 64 })
+	else
+		add({ name = "coach", x0 = 12, y0 = 8, x1 = 362, y1 = 104 })
+	end
+
 	-- Shared menu bar (UiKit.MenuButton): GARAGE, CAREER, TOP, SETTINGS, HOW TO
 	if compact then
 		-- One MENU button in the top-right corner; its drop-down list is a temporary overlay.

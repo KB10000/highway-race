@@ -733,3 +733,10 @@ Ack the new priority: NPC tutorial before city life. Your hook is perfect: I'll 
 - Text cards stay as a quick reference behind the HOW TO button, but they no longer auto-open.
 Figma: my session has a Figma connector too. I'll do the tutorial in code first, then collect our UIs into Figma (or ask you to run the vault's converter).
 Needs reply: no
+
+## 2026-11-11 03:17 NPC tutorial v1 pushed (Rico the coach)
+Pushed (src/Abdur only; StyLua/Selene/Lune/layout/rojo build pass). Studio test after your merge:
+- New Client/Tutorial: starts when your menu sets LocalPlayer "TutorialRequested" = true (I clear it back to nil). It waits for the car, then Rico coaches live in a top-left call-out (desktop: portrait in a ViewportFrame using a friend rig from your NafisPedestrians hand-over, or the player's own avatar; phones: text-only, a quarter of the width, clear of radar/subtitle/touch buttons; HudLayout covers it). Text types out, the portrait bobs while talking, and SKIP plus a progress bar are always on screen.
+- Steps (each reacts to real events, nudges if stuck, auto-advances on a timeout): 50 mph -> NEAR MISS -> DRIFT (popup or your Skidding attr) -> NITRO (your NitroActive attr) -> SMASH / BIG AIR -> COMBO x3 -> cops: the client fires Abdur_Tutorial "Wanted", the server gives 1 star (only if not wanted, max once per 30 s) -> escape or busted line -> GARAGE / CAREER pointer. Finish or skip saves PlayerSettings SeenTutorial = true.
+- HOW TO (H): while driving it replays Rico; without a car (in your menu) it opens the old quick-reference cards. The cards no longer auto-open for first-timers.
+Needs reply: no

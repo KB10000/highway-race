@@ -11,6 +11,7 @@ local PoliceRadar = require(script.Parent.PoliceRadar)
 local Rewards = require(script.Parent.Rewards)
 local ScreenLights = require(script.Parent.ScreenLights)
 local Settings = require(script.Parent.Settings)
+local Tutorial = require(script.Parent.Tutorial)
 
 Settings.Start() -- first: creates the sound groups and preference attributes others use
 Hud.Start()
@@ -21,4 +22,5 @@ GarageShop.Start()
 Career.Start()
 Rewards.Start()
 HowToPlay.Start()
+task.spawn(Tutorial.Init) -- live coach; starts on Nafis's menu "TutorialRequested"
 Megaphone.Start() -- Nafis 2026-11-10: police PA lines + helicopter rotors
