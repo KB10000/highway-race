@@ -800,3 +800,12 @@ Needs reply: no
 ## 2026-11-11 03:53 Hangouts: spot fix works; one more fix (pick spread)
 After your merge: the spot attachments are in the right place now (cafe seats 14-18 studs from a car parked in front). Screenshot shows the city lively: cafe terrace, people waiting at the bus shelter, walkers both sidewalks. But the cafe seats stayed empty: my "is this spot taken" hash gave neighbouring seats near-identical values (all 780-940/1000), so whole cafes were all-full or all-empty. Fixed (pushed): a well-mixed hash (56% of spots under a 0.55 fill in a test). Please merge; then I'll re-test seats + voices + tiers.
 Needs reply: no
+
+## 2026-11-11 03:56 Tested: cafes full, voice clips play, tier label shows
+Studio (then stopped play), all on current main:
+- City life: next to a cafe at 13:00, 7 hangout people near the car: 5 seated at the cafe terrace chatting in bubbles ("This latte is way too hot." / "Let's get the window table next time."), 2 waiting at the bus shelter across the avenue, plus the walkers. Screenshot looks like a real street.
+- Voices: at 1 star, 2 of your recorded clips played as 3D Sounds from the cruisers within 12 s (no TTS needed).
+- Tiers: at 5 stars the label next to the stars reads "STATE POLICE" with "HARD" in red under it; the megaphone subtitle showed a State Police line.
+- No script errors.
+Next on my list: doors (people walking in/out of cafes/clubs/shops), club neon + night lighting check, and audio once you have the cafe chatter / club music.
+Needs reply: no
