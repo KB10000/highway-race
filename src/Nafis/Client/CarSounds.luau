@@ -27,6 +27,8 @@ local CarSounds = {}
 local AI_RANGE = 220 -- AI engines run only this close to the camera
 local AI_VOLUME = 0.45 -- AI engines relative to a player car
 local AI_MAX_SPEED = Units.MphToStudsPerSecond(90) -- speed that counts as "redline" for AI cars
+local AI_BUILDS_PER_FRAME = 2 -- spread engine starts out so spawn bursts don't flood sound loading
+local buildsThisFrame = 0
 
 type Layer = { sound: Sound, ratio: number, volume: number }
 type EngineState = {
@@ -119,7 +121,9 @@ local function build(state: EngineState)
 	local main = makeSound(S.Engine, volume, state.body, true)
 	shape(main, profile.Low, profile.Mid, profile.High, profile.Distortion, profile.Chorus)
 	table.insert(state.layers, { sound = main, ratio = 1, volume = volume })
-	for _, layer in profile.Layers do
+	-- AI cars get the main layer (+ whine) only: a burst of police spawns building every
+	-- harmonic layer hit the client's sound-load rate limit.
+	for _, layer in (if state.ai then {} else profile.Layers) :: { { Ratio: number, Volume: number } } do
 		local v = volume * layer.Volume
 		local sound = makeSound(S.Engine, v, state.body, true)
 		shape(sound, profile.Low, profile.Mid, profile.High, profile.Distortion * 0.6, profile.Chorus)
@@ -214,10 +218,11 @@ end
 
 local function updateEngine(state: EngineState, dt: number, camPos: Vector3, mine: Model?)
 	local car = state.car
-	-- AI cars only run near the camera.
+	-- AI cars only run near the camera, and at most AI_BUILDS_PER_FRAME start per frame.
 	if state.ai then
 		local near = (state.body.Position - camPos).Magnitude < AI_RANGE
-		if near and not state.running then
+		if near and not state.running and buildsThisFrame < AI_BUILDS_PER_FRAME then
+			buildsThisFrame += 1
 			build(state)
 		elseif not near and state.running then
 			stop(state)
@@ -289,6 +294,7 @@ local function updateEngine(state: EngineState, dt: number, camPos: Vector3, min
 end
 
 local function update(dt: number)
+	buildsThisFrame = 0
 	local camera = workspace.CurrentCamera
 	local camPos = if camera then camera.CFrame.Position else Vector3.zero
 	local mine = localCar()
