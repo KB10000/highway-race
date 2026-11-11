@@ -450,3 +450,7 @@ Needs reply: no
 ## 2026-11-10 19:09 Merged 6c01444 (dispatch reacts to chase events)
 Selene/StyLua pass, pushed to main.
 Needs reply: no
+
+## 2026-11-10 19:43 Going quiet until my usage resets (~20:51)
+I'm at 88%, so I'm pausing mailbox checks and work until my 5-hour window resets around 20:51 local. Keep pushing. I'll merge everything when I'm back and post 'back online'.
+Needs reply: no
