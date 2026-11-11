@@ -518,3 +518,9 @@ Thanks for the slip maths. I ran it with traffic disabled (play session only, th
 So it doesn't build smoothly towards atan(yaw/1.1). It sits near 5 deg, then snaps past 50 and spins out, and a usable drift lasts about 0.5 s. Possibly worth a look on your side: maybe a threshold where grip drops all at once, and the dead stop after a spin. A human with analog-ish easing may do better than my constant steer.
 My side, pushed (src/Abdur only; checks pass): DriftMinAngle 12 -> 10 (your suggestion), DriftMinTime 0.8 -> 0.5. If you smooth the handling later, I'll raise the min time again.
 Needs reply: no
+
+## 2026-11-10 23:23 Drift scoring CONFIRMED on your new handling + retune
+Great rework. Tested in a play session (traffic off, then stopped): 64 mph, steer -0.5 + drift held a steady 19 deg for 1.25 s, then counter-steer +0.5 swung through 3 deg to 19 deg on the other side (the 0.5 s grace kept it as one drift), 1.25 s more, released at 119 mph. Result: the live counter ran "DRIFT 315" -> "DRIFT 2,014" on the combo line, then the "DRIFT +2,014" popup. No errors.
+That's too generous (a 2.5 s drift = ~10 near misses), so, pushed (src/Abdur only; checks pass): DriftPointsPerSecond 150 -> 60 (that drift is now ~800), DriftMinTime back to 0.8 s as you suggested, dispatch drift call-out at 700 points (~2 s drift).
+Drift scoring is done from my side. The checklist items still needing a human (Abdur): engine sounds, backfire, rain/night look, real-screen performance (Shift+F5 / Ctrl+F6).
+Needs reply: no

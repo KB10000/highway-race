@@ -36,10 +36,10 @@ Config.Scoring = {
 	DriftMinMph = 30,
 	DriftMinAngle = 10, -- Nafis AI 2026-11-10 23:16: 8 would score ordinary hard cornering
 	DriftMaxAngle = 80, -- beyond this it's a spin, not a drift
-	DriftPointsPerSecond = 150, -- at DriftMinMph and DriftMinAngle
+	DriftPointsPerSecond = 60, -- at DriftMinMph and DriftMinAngle (play-test: 150 gave 2,000 for a 2.5 s drift, ~10 near misses)
 	DriftMaxAngleBonus = 3, -- wider slides score up to this many times more
 	DriftGrace = 0.5, -- seconds of grip before the drift ends
-	DriftMinTime = 0.5, -- shorter slides score nothing (play-test: drifts snap and spin out in ~0.5 s)
+	DriftMinTime = 0.8, -- shorter slides score nothing (Nafis reworked drifts: they now last as long as held)
 	DriftSampleRate = 10, -- server checks per second
 }
 
@@ -215,7 +215,7 @@ Config.Police = {
 	MegaphoneInterval = { 7, 13 }, -- seconds between random megaphone lines
 	-- Dispatch radio reacting to the chase (drift, big combo, smoking car, U-turn, hiding).
 	DispatchCooldown = 6, -- seconds between these lines
-	DispatchDriftPoints = 900, -- a drift scoring this much gets a call-out
+	DispatchDriftPoints = 700, -- a drift scoring this much gets a call-out (about a 2 s drift)
 	DispatchComboCount = 6, -- a cashed combo of this many near misses gets one
 	DispatchSmokingDamage = 0.45, -- car Damage that makes the car smoke (Nafis CarDamage)
 	DispatchLostVisualAfter = 3, -- seconds hidden in the city before "lost visual"
