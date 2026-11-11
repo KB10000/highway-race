@@ -540,8 +540,14 @@ function Hud.Start()
 		local main = label({ Size = UDim2.fromScale(1, 0.62), Text = popupText(popup), TextColor3 = color })
 		main.Parent = item
 
+		-- Stunts list their bonus labels (CLOSE CALL, WANTED x1.6, ...); BIG AIR already shows
+		-- its first label (air time) in the main line.
 		local extras = if popup.kind == "NearMiss"
+				or popup.kind == "Drift"
+				or popup.kind == "Smash"
+				or popup.kind == "Boom"
 			then table.concat(popup.labels, "  ·  ")
+			elseif popup.kind == "Air" then table.concat(popup.labels, "  ·  ", 2)
 			elseif
 				popup.kind == "Mission"
 				or popup.kind == "Achievement"

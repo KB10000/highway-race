@@ -95,6 +95,24 @@ local function sendState(player: Player, run: ScoreMath.RunState)
 	scoreStateRemote:FireClient(player, payload)
 end
 
+-- Heat bonus: Police hands over its star lookup (Scoring can't require Police, which
+-- requires Scoring). Stunts pay x(1 + stars * HeatBonusPerStar) while wanted.
+local getStars: ((Player) -> number)? = nil
+function Scoring.SetStarsSource(source: (Player) -> number)
+	getStars = source
+end
+
+-- `points` with the heat bonus, and `labels` with "WANTED xN" added when it applies.
+local function heated(player: Player, points: number, labels: { string }?): (number, { string })
+	local out = if labels then table.clone(labels) else {}
+	local stars = if getStars then getStars(player) else 0
+	local bonus, label = ScoreMath.applyHeat(ScoringConfig, points, stars)
+	if label then
+		table.insert(out, label)
+	end
+	return bonus, out
+end
+
 local function sendPopup(player: Player, kind: Names.PopupKind, points: number, labels: { string }?)
 	local payload: Names.ScorePopup = { kind = kind, points = points, labels = labels or {} }
 	scorePopupRemote:FireClient(player, payload)
@@ -164,10 +182,11 @@ local function onNearMiss(player: Player, trafficCar: Model, distance: number)
 		return
 	end
 
-	local cashedTotal, cashedCount = ScoreMath.addNearMiss(ScoringConfig, run, now, points, side, trafficCar)
-	tally(player, "NearMiss", points)
+	local scored, shown = heated(player, points, labels)
+	local cashedTotal, cashedCount = ScoreMath.addNearMiss(ScoringConfig, run, now, scored, side, trafficCar)
+	tally(player, "NearMiss", scored)
 	announceCombo(player, cashedTotal, cashedCount)
-	sendPopup(player, "NearMiss", points, labels)
+	sendPopup(player, "NearMiss", scored, shown)
 	sendState(player, run)
 	Scoring.NearMissScored:Fire(player, points, mph)
 	addNitro(player, ScoringConfig.NitroPerNearMiss)
@@ -199,10 +218,11 @@ local function sampleDrifts(now: number)
 		end
 		local run = getRun(player)
 		if ended and points > 0 then
-			local cashedTotal, cashedCount = ScoreMath.addDrift(ScoringConfig, run, now, points)
-			tally(player, "Drift", points)
+			local scored, shown = heated(player, points)
+			local cashedTotal, cashedCount = ScoreMath.addDrift(ScoringConfig, run, now, scored)
+			tally(player, "Drift", scored)
 			announceCombo(player, cashedTotal, cashedCount)
-			sendPopup(player, "Drift", points)
+			sendPopup(player, "Drift", scored, shown)
 			Scoring.DriftScored:Fire(player, points)
 			addNitro(player, math.min(points * ScoringConfig.NitroPerDriftPoint, 0.35))
 		end
@@ -315,11 +335,11 @@ function Scoring.Start()
 		-- A fuel pump (Nafis's fuel stations) blows up: a big BOOM instead of a smash.
 		local pump = typeof(prop) == "Instance" and prop.Name == "FuelPump"
 		local run = getRun(player)
-		local points = if pump then ScoringConfig.FuelPumpPoints else ScoringConfig.SmashPoints
+		local points, shown = heated(player, if pump then ScoringConfig.FuelPumpPoints else ScoringConfig.SmashPoints)
 		local cashedTotal, cashedCount = ScoreMath.addBonus(ScoringConfig, run, os.clock(), points)
 		tally(player, if pump then "Boom" else "Smash", points)
 		announceCombo(player, cashedTotal, cashedCount)
-		sendPopup(player, if pump then "Boom" else "Smash", points)
+		sendPopup(player, if pump then "Boom" else "Smash", points, shown)
 		sendState(player, run)
 		addNitro(player, if pump then ScoringConfig.NitroPerTakedown else ScoringConfig.NitroPerSmash)
 		Scoring.SmashScored:Fire(player)
@@ -334,10 +354,12 @@ function Scoring.Start()
 			return
 		end
 		local run = getRun(player)
+		local shown
+		points, shown = heated(player, points, { string.format("%.1f s", seconds) })
 		local cashedTotal, cashedCount = ScoreMath.addBonus(ScoringConfig, run, os.clock(), points)
 		tally(player, "Air", points)
 		announceCombo(player, cashedTotal, cashedCount)
-		sendPopup(player, "Air", points, { string.format("%.1f s", seconds) })
+		sendPopup(player, "Air", points, shown)
 		sendState(player, run)
 		addNitro(player, ScoringConfig.NitroPerJump)
 		Scoring.JumpScored:Fire(player, seconds)
@@ -350,11 +372,11 @@ function Scoring.Start()
 			and not CollectionService:HasTag(model, Names.Tags.PoliceCar)
 		then
 			local run = getRun(source)
-			local points = ScoringConfig.ExplosionPoints
+			local points, shown = heated(source, ScoringConfig.ExplosionPoints)
 			local cashedTotal, cashedCount = ScoreMath.addBonus(ScoringConfig, run, os.clock(), points)
 			tally(source, "Boom", points)
 			announceCombo(source, cashedTotal, cashedCount)
-			sendPopup(source, "Boom", points)
+			sendPopup(source, "Boom", points, shown)
 			addNitro(source, ScoringConfig.NitroPerTakedown * 0.5)
 			sendState(source, run)
 		end

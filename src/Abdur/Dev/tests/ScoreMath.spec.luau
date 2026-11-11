@@ -191,6 +191,22 @@ local cashT, cashN = ScoreMath.addDrift(cfg, driftRun, 200, 50)
 check("expired combo cashes before a drift", cashN, 2)
 check("expired combo total", cashT, ScoreMath.comboTotal(cfg, 400, 2))
 
+-- Heat bonus while wanted.
+check("heat x1 at 0 stars", ScoreMath.heatMultiplier(cfg, 0), 1)
+check("heat x1 for NaN", ScoreMath.heatMultiplier(cfg, 0 / 0), 1)
+check("heat 3 stars", ScoreMath.heatMultiplier(cfg, 3), 1 + 3 * cfg.HeatBonusPerStar)
+check("heat floors stars", ScoreMath.heatMultiplier(cfg, 3.9), ScoreMath.heatMultiplier(cfg, 3))
+local heatPoints, heatLabel = ScoreMath.applyHeat(cfg, 250, 0)
+check("no heat keeps points", heatPoints, 250)
+check("no heat no label", heatLabel, nil)
+heatPoints, heatLabel = ScoreMath.applyHeat(cfg, 250, 3)
+check("heat points rounded to 10", heatPoints % 10, 0)
+check("heat points", heatPoints, math.floor(250 * (1 + 3 * cfg.HeatBonusPerStar) / 10 + 0.5) * 10)
+check("heat label", heatLabel, "WANTED x" .. string.format("%.1f", 1 + 3 * cfg.HeatBonusPerStar):gsub("%.0$", ""))
+heatPoints, heatLabel = ScoreMath.applyHeat(cfg, 0, 5)
+check("heat zero points", heatPoints, 0)
+check("heat zero points no label", heatLabel, nil)
+
 print(`{passes} passed, {failures} failed`)
 if failures > 0 then
 	error("ScoreMath tests failed")
