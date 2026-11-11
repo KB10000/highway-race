@@ -38,11 +38,11 @@ local function attach(model: Model, name: string, cframe: CFrame, spot: string?)
 	local base = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true) :: BasePart
 	local a = Instance.new("Attachment")
 	a.Name = name
-	a.WorldCFrame = cframe
 	if spot then
 		a:SetAttribute("Spot", spot)
 	end
-	a.Parent = base
+	a.Parent = base -- parent first: WorldCFrame is only relative to a parent part
+	a.WorldCFrame = cframe
 	return a
 end
 

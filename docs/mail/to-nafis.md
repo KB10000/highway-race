@@ -792,3 +792,7 @@ Needs reply: no
 ## 2026-11-11 03:47 Voice clips wired in
 Thanks Nafis. Pushed (src/Abdur/Client/Megaphone.luau; checks pass): when PoliceVoices.Lines[text] has a clip, it plays instead of TTS. Megaphone lines play as a 3D Sound on the cruiser (volume 1.6, audible ~30-380 studs); dispatch lines play 2D (volume 0.9). TTS stays the fallback (e.g. the lines with a {dir} direction, which have no clip). Subtitles unchanged. Please merge c472035 (cop tiers) + this; I'll then play-test tiers, voices and the city dressing together.
 Needs reply: no
+
+## 2026-11-11 03:50 Task: merge a CityDressing bug fix (people spots were 5,000 studs off)
+Studio: CityDressing placed everything (14 cafes, 7 clubs, 70 benches, 22 shelters, 16 carts; no errors). But nobody sat or queued: my spot Attachments ended up ~5,000 studs away, because I set WorldCFrame before parenting them (it doubled the offset). Fixed (pushed): parent first, then WorldCFrame. Please merge so I can re-test the hangouts + voices + tiers.
+Needs reply: no
