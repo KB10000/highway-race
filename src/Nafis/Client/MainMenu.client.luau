@@ -24,7 +24,7 @@ local player = Players.LocalPlayer
 local menuRemote = ReplicatedStorage.Nafis:WaitForChild("Remotes"):WaitForChild("Nafis_Menu") :: RemoteEvent
 
 local SHOW_ALONG, SHOW_LATERAL = 170, 33 -- the shoulder, next to the traffic
-local ORBIT_RADIUS, ORBIT_HEIGHT, ORBIT_SPEED = 19, 5.5, 0.08
+local ORBIT_RADIUS, ORBIT_HEIGHT, ORBIT_SPEED = 24, 6, 0.08
 
 type Theme = { accent: Color3, name: string }
 local THEMES: { [string]: Theme } = {
@@ -122,95 +122,325 @@ local function placeAvatar(on: boolean)
 	end
 end
 
-local function button(parent: Instance, text: string, accent: Color3, size: UDim2, position: UDim2): TextButton
-	local b = Instance.new("TextButton")
-	b.Size = size
-	b.Position = position
-	b.BackgroundColor3 = accent
-	b.AutoButtonColor = true
-	b.Font = Enum.Font.GothamBlack
-	b.Text = text
-	b.TextColor3 = Color3.new(1, 1, 1)
-	b.TextScaled = true
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0.25, 0)
-	corner.Parent = b
-	local pad = Instance.new("UIPadding")
-	pad.PaddingTop = UDim.new(0.18, 0)
-	pad.PaddingBottom = UDim.new(0.18, 0)
-	pad.Parent = b
-	b.Parent = parent
-	return b
+-- Layout follows the Figma design "Highway Race - Loading & Menu" (Main Menu / Day,
+-- Night): a 1920x1080 canvas mapped onto a 16:9 frame, so px() takes Figma pixels.
+local CANVAS = Vector2.new(1920, 1080)
+local WHITE = Color3.new(1, 1, 1)
+local PANEL = Color3.fromRGB(10, 10, 20)
+local MONTSERRAT = "rbxasset://fonts/families/Montserrat.json"
+local TIER_NAMES = { "STREET", "TUNED", "SPORT", "SUPER" }
+
+local function px(x: number, y: number): UDim2
+	return UDim2.fromScale(x / CANVAS.X, y / CANVAS.Y)
+end
+
+local function font(weight: Enum.FontWeight, italic: boolean?): Font
+	return Font.new(MONTSERRAT, weight, if italic then Enum.FontStyle.Italic else Enum.FontStyle.Normal)
+end
+
+local function corner(parent: Instance, radius: UDim)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = radius
+	c.Parent = parent
+end
+
+local function box(parent: Instance, x: number, y: number, w: number, h: number, alpha: number): Frame
+	local f = Instance.new("Frame")
+	f.Position = px(x, y)
+	f.Size = px(w, h)
+	f.BackgroundColor3 = PANEL
+	f.BackgroundTransparency = 1 - alpha
+	f.BorderSizePixel = 0
+	f.Parent = parent
+	return f
+end
+
+local function label(
+	parent: Instance,
+	t: string,
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	weight: Enum.FontWeight,
+	color: Color3,
+	align: Enum.TextXAlignment?
+): TextLabel
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Position = px(x, y)
+	l.Size = px(w, h)
+	l.FontFace = font(weight)
+	l.Text = t
+	l.TextColor3 = color
+	l.TextScaled = true
+	l.TextXAlignment = align or Enum.TextXAlignment.Left
+	l.Parent = parent
+	return l
+end
+
+-- Accent pairs per theme: PLAY gradient, logo "RACE", stat bars.
+local function accents(theme: Theme): (Color3, Color3)
+	if theme == THEMES.Night then
+		return Color3.fromRGB(255, 61, 110), Color3.fromRGB(255, 122, 61)
+	end
+	return Color3.fromRGB(255, 90, 46), Color3.fromRGB(255, 176, 61)
+end
+
+local function gradient(parent: Instance, a: Color3, b: Color3)
+	local g = Instance.new("UIGradient")
+	g.Color = ColorSequence.new(a, b)
+	g.Parent = parent
 end
 
 local closeMenu: () -> ()
 local teardown: () -> ()
+
+-- Abdur's Garage / Career / Settings panels open on keys G / J / P; from the menu they're
+-- asked for with the LocalPlayer attribute "OpenPanel" (cleared again right after).
+local function openPanel(name: string)
+	player:SetAttribute("OpenPanel", name)
+	task.delay(0.1, function()
+		if player:GetAttribute("OpenPanel") == name then
+			player:SetAttribute("OpenPanel", nil)
+		end
+	end)
+end
+
+local function cycleCar(state: any, step: number)
+	if not state then
+		return
+	end
+	local owned = {}
+	local current = 1
+	for _, car in state.Cars do
+		if car.Owned then
+			table.insert(owned, car.Id)
+			if car.Id == state.Selected then
+				current = #owned
+			end
+		end
+	end
+	if #owned > 1 then
+		local nextId = owned[(current - 1 + step) % #owned + 1]
+		task.spawn(Garage.Select, nextId) -- Garage.Changed rebuilds the showcase and card
+	end
+end
 
 local function buildUi(state: any)
 	if gui then
 		gui:Destroy()
 	end
 	local theme = themeNow()
+	local accentA, accentB = accents(theme)
 	local screen = Instance.new("ScreenGui")
 	screen.Name = "MainMenu"
 	screen.IgnoreGuiInset = true
 	screen.ResetOnSpawn = false
 	screen.DisplayOrder = 40
 
-	local panel = Instance.new("Frame")
-	panel.Name = "Panel"
-	panel.BackgroundTransparency = 1
-	panel.Size = UDim2.fromScale(0.36, 0.7)
-	panel.Position = UDim2.fromScale(0.05, 0.15)
-	panel.Parent = screen
+	-- 16:9 canvas centred on screen; the 3D scene shows through around it.
+	local root = Instance.new("Frame")
+	root.Name = "Canvas"
+	root.BackgroundTransparency = 1
+	root.AnchorPoint = Vector2.new(0.5, 0.5)
+	root.Position = UDim2.fromScale(0.5, 0.5)
+	root.Size = UDim2.fromScale(1, 1)
+	root.Parent = screen
 	local ratio = Instance.new("UIAspectRatioConstraint")
-	ratio.AspectRatio = 0.9
-	ratio.DominantAxis = Enum.DominantAxis.Height
-	ratio.Parent = panel
+	ratio.AspectRatio = CANVAS.X / CANVAS.Y
+	ratio.Parent = root
 
-	local function text(t: string, y: number, h: number, font: Enum.Font, color: Color3)
-		local l = Instance.new("TextLabel")
-		l.BackgroundTransparency = 1
-		l.Size = UDim2.fromScale(1, h)
-		l.Position = UDim2.fromScale(0, y)
-		l.Font = font
-		l.Text = t
-		l.TextColor3 = color
-		l.TextScaled = true
-		l.TextXAlignment = Enum.TextXAlignment.Left
-		local s = Instance.new("UIStroke")
-		s.Transparency = 0.4
-		s.Parent = l
-		l.Parent = panel
-		return l
-	end
+	-- Left column: logo and buttons.
+	local side = Instance.new("Frame")
+	side.Name = "Side"
+	side.BackgroundTransparency = 1
+	side.Size = UDim2.fromScale(1, 1)
+	side.Parent = root
+	local logo = label(side, "HIGHWAY", 70, 210, 520, 90, Enum.FontWeight.Heavy, WHITE)
+	logo.FontFace = font(Enum.FontWeight.Heavy, true)
+	local race = label(side, "RACE", 70, 290, 520, 90, Enum.FontWeight.Heavy, accentA)
+	race.FontFace = font(Enum.FontWeight.Heavy, true)
 
-	text("HIGHWAY RACE", 0, 0.16, Enum.Font.GothamBlack, Color3.new(1, 1, 1))
-	text(`NEW YORK  ·  {theme.name}`, 0.16, 0.05, Enum.Font.GothamBold, theme.accent)
-
-	local carName, carLine = "Starter", ""
-	if state then
-		for _, car in state.Cars do
-			if car.Id == state.Selected then
-				carName = car.DisplayName
-				carLine = `{car.Engine}  ·  {car.MaxSpeedMph} MPH`
-			end
+	local function menuButton(t: string, hint: string?, y: number, h: number, primary: boolean): TextButton
+		local b = Instance.new("TextButton")
+		b.Position = px(70, y)
+		b.Size = px(560, h)
+		b.BackgroundColor3 = if primary then WHITE else PANEL
+		b.BackgroundTransparency = if primary then 0 else 0.6
+		b.AutoButtonColor = true
+		b.Text = ""
+		b.Parent = side
+		corner(b, UDim.new(0, 16))
+		if primary then
+			gradient(b, accentA, accentB)
+		else
+			local stroke = Instance.new("UIStroke")
+			stroke.Color = WHITE
+			stroke.Transparency = 0.85
+			stroke.Thickness = 2
+			stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+			stroke.Parent = b
 		end
-		text(`$ {state.Cash}`, 0.24, 0.05, Enum.Font.GothamBold, Color3.fromRGB(120, 230, 140))
+		local text = label(b, t, 0, 0, 0, 0, Enum.FontWeight.ExtraBold, WHITE)
+		text.Position = UDim2.fromScale(0.06, 0.24)
+		text.Size = UDim2.fromScale(0.6, 0.52)
+		if hint then
+			local small = label(b, hint, 0, 0, 0, 0, Enum.FontWeight.SemiBold, WHITE, Enum.TextXAlignment.Right)
+			small.Position = UDim2.fromScale(0.5, 0.38)
+			small.Size = UDim2.fromScale(0.44, 0.24)
+			small.TextTransparency = 0.3
+		end
+		return b
 	end
-	text(carName:upper(), 0.5, 0.09, Enum.Font.GothamBlack, Color3.new(1, 1, 1))
-	text(carLine, 0.59, 0.045, Enum.Font.GothamMedium, Color3.fromRGB(210, 215, 225))
 
-	local play = button(panel, "PLAY", theme.accent, UDim2.fromScale(0.75, 0.13), UDim2.fromScale(0, 0.68))
+	local play = menuButton("PLAY", nil, 420, 118, true)
 	play.MouseButton1Click:Connect(function()
 		closeMenu()
 	end)
-	text("G  Garage    J  Career    P  Settings", 0.85, 0.035, Enum.Font.GothamMedium, Color3.fromRGB(170, 175, 190))
+	local garage = menuButton("GARAGE", "Upgrades · Paint", 560, 86, false)
+	garage.MouseButton1Click:Connect(function()
+		openPanel("Garage")
+	end)
+	local owned, total = 0, 0
+	if state then
+		for _, car in state.Cars do
+			total += 1
+			owned += if car.Owned then 1 else 0
+		end
+	end
+	local cars = menuButton("CAREER", `{owned}/{total} cars`, 668, 86, false)
+	cars.MouseButton1Click:Connect(function()
+		openPanel("Career")
+	end)
+	local settings = menuButton("SETTINGS", nil, 776, 86, false)
+	settings.MouseButton1Click:Connect(function()
+		openPanel("Settings")
+	end)
 
-	-- Slide in.
-	panel.Position = UDim2.fromScale(-0.4, 0.15)
-	TweenService:Create(panel, TweenInfo.new(0.6, Enum.EasingStyle.Quint), { Position = UDim2.fromScale(0.05, 0.15) })
-		:Play()
+	-- Top bar: player chip and cash.
+	local chip = box(root, 700, 60, 420, 70, 0.35)
+	corner(chip, UDim.new(0.5, 0))
+	local avatar = Instance.new("ImageLabel")
+	avatar.Position = UDim2.fromScale(0.03, 0.13)
+	avatar.Size = UDim2.fromScale(0.124, 0.74)
+	avatar.BackgroundColor3 = accentB
+	avatar.Image = `rbxthumb://type=AvatarHeadShot&id={player.UserId}&w=150&h=150`
+	avatar.Parent = chip
+	corner(avatar, UDim.new(0.5, 0))
+	local chipText = label(chip, player.DisplayName, 0, 0, 0, 0, Enum.FontWeight.Bold, WHITE)
+	chipText.Position = UDim2.fromScale(0.2, 0.3)
+	chipText.Size = UDim2.fromScale(0.75, 0.4)
+	if state then
+		local cash = box(root, 1530, 60, 320, 70, 0.45)
+		corner(cash, UDim.new(0.5, 0))
+		local cashText = label(cash, `$ {state.Cash}`, 0, 0, 0, 0, Enum.FontWeight.Heavy, WHITE)
+		cashText.Position = UDim2.fromScale(0.1, 0.22)
+		cashText.Size = UDim2.fromScale(0.8, 0.56)
+		cashText.TextXAlignment = Enum.TextXAlignment.Center
+		cashText.TextColor3 = Color3.fromRGB(95, 224, 138)
+	end
+
+	-- Right card: the selected car.
+	local selected = nil
+	local maxSpeed, maxAccel = 1, 1
+	if state then
+		for _, car in state.Cars do
+			maxSpeed = math.max(maxSpeed, car.MaxSpeedMph)
+			maxAccel = math.max(maxAccel, car.AccelMph)
+			if car.Id == state.Selected then
+				selected = car
+			end
+		end
+	end
+	if selected then
+		local card = box(root, 1470, 200, 380, 470, 0.5)
+		corner(card, UDim.new(0, 22))
+		local function cardLabel(t: string, y: number, h: number, weight: Enum.FontWeight, color: Color3): TextLabel
+			local l = label(card, t, 0, 0, 0, 0, weight, color)
+			l.Position = UDim2.fromScale(0.08, y / 470)
+			l.Size = UDim2.fromScale(0.84, h / 470)
+			return l
+		end
+		local tier = Instance.new("TextLabel")
+		tier.Position = UDim2.fromScale(0.08, 30 / 470)
+		tier.Size = UDim2.fromScale(0.5, 30 / 470)
+		tier.BackgroundColor3 = accentB
+		tier.FontFace = font(Enum.FontWeight.ExtraBold)
+		tier.Text = `TIER {selected.Tier} · {TIER_NAMES[selected.Tier] or ""}`
+		tier.TextColor3 = Color3.fromRGB(26, 16, 32)
+		tier.TextScaled = true
+		tier.Parent = card
+		corner(tier, UDim.new(0, 8))
+		cardLabel(selected.DisplayName, 74, 48, Enum.FontWeight.Heavy, WHITE)
+		cardLabel(`{selected.Engine} · straight-piped`, 124, 24, Enum.FontWeight.Medium, WHITE).TextTransparency = 0.2
+		local stats = {
+			{ `Top speed  ·  {selected.MaxSpeedMph} mph`, selected.MaxSpeedMph / maxSpeed },
+			{ "Acceleration", selected.AccelMph / maxAccel },
+			{ "Handling", selected.Handling / 100 },
+			{ "Armor", selected.Armor / 80 },
+		}
+		for i, stat in stats do
+			local y = 170 + (i - 1) * 56
+			cardLabel(stat[1] :: string, y, 22, Enum.FontWeight.Bold, WHITE)
+			local track = Instance.new("Frame")
+			track.Position = UDim2.fromScale(0.08, (y + 28) / 470)
+			track.Size = UDim2.fromScale(0.84, 10 / 470)
+			track.BackgroundColor3 = WHITE
+			track.BackgroundTransparency = 0.85
+			track.BorderSizePixel = 0
+			track.Parent = card
+			corner(track, UDim.new(0.5, 0))
+			local fill = Instance.new("Frame")
+			fill.Size = UDim2.fromScale(math.clamp(stat[2] :: number, 0.04, 1), 1)
+			fill.BackgroundColor3 = WHITE
+			fill.BorderSizePixel = 0
+			fill.Parent = track
+			corner(fill, UDim.new(0.5, 0))
+			gradient(fill, accentA, accentB)
+		end
+		for i, step in { -1, 1 } do
+			local arrow = Instance.new("TextButton")
+			arrow.Position = UDim2.fromScale(0.08 + (i - 1) * 0.44, 396 / 470)
+			arrow.Size = UDim2.fromScale(0.4, 58 / 470)
+			arrow.BackgroundColor3 = WHITE
+			arrow.BackgroundTransparency = 0.9
+			arrow.FontFace = font(Enum.FontWeight.Heavy)
+			arrow.Text = if step < 0 then "‹" else "›"
+			arrow.TextColor3 = WHITE
+			arrow.TextScaled = true
+			arrow.Parent = card
+			corner(arrow, UDim.new(0, 12))
+			arrow.MouseButton1Click:Connect(function()
+				cycleCar(state, step)
+			end)
+		end
+	end
+
+	-- Bottom: time of day and orbit hint.
+	local time = box(root, 700, 920, 380, 64, 0.35)
+	corner(time, UDim.new(0.5, 0))
+	local rain = if Lighting:GetAttribute("Rain") then " · RAIN" else ""
+	local timeText = label(time, `{theme.name}{rain}`, 0, 0, 0, 0, Enum.FontWeight.Bold, WHITE)
+	timeText.Position = UDim2.fromScale(0.07, 0.22)
+	timeText.Size = UDim2.fromScale(0.86, 0.56)
+	timeText.TextXAlignment = Enum.TextXAlignment.Center
+	label(
+		root,
+		"G Garage · J Career · P Settings",
+		1450,
+		950,
+		400,
+		24,
+		Enum.FontWeight.Medium,
+		WHITE,
+		Enum.TextXAlignment.Right
+	).TextTransparency =
+		0.3
+
+	-- Slide the column in from the left.
+	side.Position = UDim2.fromScale(-0.4, 0)
+	TweenService:Create(side, TweenInfo.new(0.6, Enum.EasingStyle.Quint), { Position = UDim2.fromScale(0, 0) }):Play()
 	screen.Parent = player:WaitForChild("PlayerGui")
 	gui = screen
 end
@@ -231,8 +461,8 @@ local function orbit(dt: number)
 	local eye = centre
 		+ Vector3.new(math.cos(a), 0, math.sin(a)) * ORBIT_RADIUS
 		+ Vector3.new(0, ORBIT_HEIGHT + math.sin(os.clock() * 0.4) * 0.6, 0)
-	-- Look a little left of the car so it sits right of the menu panel.
-	local target = centre - camera.CFrame.RightVector * 7
+	-- Car centred on screen: the gap between the button column and the card.
+	local target = centre
 	camera.CFrame = camera.CFrame:Lerp(CFrame.lookAt(eye, target), math.min(dt * 3, 1))
 end
 
