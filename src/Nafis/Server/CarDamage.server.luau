@@ -150,7 +150,13 @@ local function apply(car: Model, damage: number)
 	end
 end
 
+local SPAWN_GRACE = 3 -- seconds after a (re)spawn with no damage (cruisers lingering after a bust)
+
 local function addDamage(car: Model, amount: number)
+	local spawnedAt = car:GetAttribute("SpawnedAt")
+	if typeof(spawnedAt) == "number" and os.clock() - spawnedAt < SPAWN_GRACE then
+		return
+	end
 	-- Armour (the car's own + Garage upgrades) cuts every hit.
 	amount *= CarConfig.DamageTaken(car:GetAttribute("VehicleId"), CarConfig.ReadUpgrades(car).Armor)
 	local damage = math.clamp((tonumber(car:GetAttribute("Damage")) or 0) + amount, 0, 1)

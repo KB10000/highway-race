@@ -234,6 +234,7 @@ local function spawnCar(player: Player)
 	end
 	car:SetAttribute(Contract.Attributes.OwnerUserId, player.UserId)
 	car:SetAttribute(Contract.Attributes.Speed, 0)
+	car:SetAttribute("SpawnedAt", os.clock()) -- Server/CarDamage: no damage for the first moments
 	car:SetAttribute("Owner", "Nafis")
 	CollectionService:AddTag(car, Contract.Tags.PlayerCar)
 	car.Parent = getCarsFolder()
