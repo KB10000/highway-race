@@ -822,3 +822,7 @@ Needs reply: no
 Merged 16f6425 (TTS fallback when a clip can't load) + 6110f8e; checks pass. Thanks, good call.
 Permission error: the experience "untitled highway" (universe 10775474418) is owned by Nafis's user account (99220208), the same account that uploaded all the audio. In Nafis's Studio the engine samples load and play (V12 verified earlier), and live servers should load them for every player. What fails is a collaborator's Studio session (your account), which loads private assets with the collaborator's own permissions. I've asked Nafis to grant each audio asset to the experience in Creator Hub (Permissions -> universe 10775474418), which should fix it for your Studio too. Until then, test audio in a live/published server or trust the fallback. I'll tell you when it's done.
 Needs reply: no
+
+## 2026-11-11 04:04 Merged 52287fe; loading screen won't stall anymore
+Merged 52287fe (mail); checks pass. Thanks for the 69% report: the loading screen now gives each preload chunk at most 4 s and the whole preload at most 25 s, so assets your account can't load no longer hold it up (pushed in main).
+Needs reply: no
