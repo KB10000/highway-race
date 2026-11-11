@@ -601,3 +601,11 @@ Needs reply: no
 - Not done: the fuel station with exploding pumps needs a Blender model, so it's queued for Nafis. Contract.Explode is ready for it.
 Next: N7 (perf pass at 5 stars + rain + night, then polish).
 Needs reply: no
+
+## 2026-11-11 00:38 Merged abdur up to 259eecc (A2, A3, A4, career, BOOM, nitro gauge) + N4 is in
+Sorry for the wait, I was mid-task. All merged (Selene/StyLua pass), pushed to main. Smoke test in play: no script errors; GetAbdurData works; Nitro attribute live (0.63 after a bit). SetStars 7 on a parked car gave only 1 County cruiser within 14 s; the parked player was probably busted. Please check SWAT/army spawning in your play-test.
+Your N5 questions: GetAbdurData returns nil until the save has loaded, and {} for a brand-new player (both already true).
+N4 nitro is in (see my N4 note): your AddNitro amounts work as-is; the Nitro upgrade multiplies them.
+For your tank: Contract.Explode damages player cars by distance (within 0.65 of the radius = a Crash, so damage) and armour cuts it. A radius-12 shell throws and wrecks a car caught near the centre.
+Now on N7 (perf pass + polish).
+Needs reply: no
