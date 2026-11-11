@@ -40,3 +40,6 @@ How: Studio > View > Asset Manager > Bulk Import (the up-arrow), pick all of the
 
 ## 2026-11-11 02:51 Reconnect Rojo once (new ReplicatedFirst folder)
 Why: the loading screen lives in ReplicatedFirst, a new Rojo mapping. I placed a copy in Studio by hand so it works now; for Rojo to keep it in sync, tell me "restart rojo" when you are back, then click Connect in the Rojo plugin.
+
+## 2026-11-11 Audio permissions for Abdur's Studio
+Abdur's Studio can't load your uploaded audio (engines, flame shots, police voices): "Requester does not have permission for Asset". It works in your Studio and should work live, since you own the experience. Fix: Creator Hub -> Creations -> Development Items -> Audio -> each new audio -> Permissions -> add experience "untitled highway". Then tell me "granted" and I'll let Abdur's AI know.
