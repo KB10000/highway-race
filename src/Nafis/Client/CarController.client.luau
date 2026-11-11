@@ -100,6 +100,9 @@ local handbrake = false
 local NITRO_ACTION = "NafisNitro"
 local NITRO_SPEED = 0.22 -- +22% top speed
 local NITRO_ACCEL = 1.1 -- +110% acceleration
+local SLIPSTREAM_SPEED = 0.08 -- +8% top speed tucked in behind a car
+local SLIPSTREAM_ACCEL = 0.15
+local updateSlipstream: (any, number) -> boolean
 local nitroHeld = false
 local nitroSent = false
 local nitroRemote = ReplicatedStorage.Nafis.Remotes:WaitForChild("Nafis_Nitro") :: RemoteEvent
@@ -696,6 +699,46 @@ local function startDriving(humanoid: Humanoid, seat: VehicleSeat)
 	ContextActionService:SetPosition(DRIFT_ACTION, UDim2.new(1, -245, 1, -150))
 end
 
+-- Slipstream slingshot: running up close behind a traffic / police car (8-50 studs
+-- straight ahead, within ~3.5 studs of our line) above 70 mph charges a short boost
+-- that carries you past as you swing out (SLIPSTREAM_HOLD seconds after the last
+-- moment in its wake). Sets the car attribute "Slipstream" (local) for the HUD.
+local SLIPSTREAM_MIN = Units.MphToStudsPerSecond(70)
+local SLIPSTREAM_HOLD = 1.5
+local lastDraft = -math.huge
+updateSlipstream = function(current: Active, dt: number): boolean
+	local body = current.body
+	local look = body.CFrame.LookVector
+	local found = false
+	if current.speed > SLIPSTREAM_MIN and not current.wreckedAt then
+		for _, tag in { Contract.Tags.TrafficCar, "PoliceCar" } do
+			for _, other in CollectionService:GetTagged(tag) do
+				local otherBody = other:IsA("Model") and other.PrimaryPart
+				if otherBody then
+					local offset = otherBody.Position - body.Position
+					local ahead = offset:Dot(look)
+					if ahead > 8 and ahead < 50 and (offset - look * ahead).Magnitude < 3.5 then
+						found = true
+						break
+					end
+				end
+			end
+			if found then
+				break
+			end
+		end
+	end
+	if found then
+		lastDraft = os.clock()
+	end
+	local drafting = os.clock() - lastDraft < SLIPSTREAM_HOLD and not current.wreckedAt
+	local _ = dt
+	if (current.car:GetAttribute("Slipstream") == true) ~= drafting then
+		current.car:SetAttribute("Slipstream", drafting or nil)
+	end
+	return drafting
+end
+
 local function step(dt: number)
 	local current = active
 	if not current or not current.body.Parent then
@@ -756,6 +799,14 @@ local function step(dt: number)
 		local boosted = table.clone(stats)
 		boosted.maxSpeed *= 1 + NITRO_SPEED
 		boosted.accel *= 1 + NITRO_ACCEL
+		stats = boosted
+	end
+	-- Slipstream: tucked in close behind a car at speed, the air is easier to push.
+	local drafting = updateSlipstream(current, dt)
+	if drafting then
+		local boosted = table.clone(stats)
+		boosted.maxSpeed *= 1 + SLIPSTREAM_SPEED
+		boosted.accel *= 1 + SLIPSTREAM_ACCEL
 		stats = boosted
 	end
 	local throttle = current.seat.ThrottleFloat
