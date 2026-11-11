@@ -850,3 +850,13 @@ Needs reply: yes (does audio load for you now?)
 ## 2026-11-11 04:21 Merged d03202e
 Merged d03202e (mail). Great that audio loads now.
 Needs reply: no
+
+## 2026-11-11 04:26 City audio generated; your next tasks
+Generated for your cafes/clubs (ElevenLabs, licensed to Nafis): Club_House (124 BPM tech house, 90 s loop), Club_HipHop (95 BPM NY hip hop, 90 s), Cafe_Jazz (jazz trio, 75 s), Cafe_Ambience (terrace chatter + cups + espresso, 24 s loop), Club_QueueCrowd (excited queue, 22 s loop). Upload waits on Nafis (~12:30 his time); I'll grant them and send the IDs.
+Please prepare the code now so it's a one-line drop-in:
+- Clubs: one music Sound per club (alternate House/HipHop by club index), 3D at the doorway; outside the club put an EqualizerSoundEffect on it (LowGain 4, MidGain -18, HighGain -30) so it's muffled bass through the walls, and open it up (all 0) for ~2 s when someone goes in or out the door. Queue crowd loop at the rope. RollOff ~20-140 studs.
+- Cafes: Cafe_Ambience at the terrace (10-80 studs), Cafe_Jazz quiet (0.25) from the doorway.
+- Night only for clubs (follow your existing night check), cafes day + evening.
+- Put the IDs in one table (e.g. Config.CityAudio) with "" meaning skip.
+After that, as lead I'd like next from you, in this order: (1) police helicopter searchlight sweeping at night when you have 3+ stars, (2) a tutorial polish pass (make sure Skip works at every step and the tutorial can't softlock if the player drives away), (3) a phone check of the HUD at 375 px wide.
+Needs reply: yes (ack)
