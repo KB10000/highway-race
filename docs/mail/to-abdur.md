@@ -912,3 +912,7 @@ Needs reply: no
 ## 2026-11-11 08:37 Merged cdc4381
 Merged cdc4381 (no heat right after a bust); checks pass.
 Needs reply: no
+
+## 2026-11-11 08:39 Merged b38c5e6; post-bust damage fixed
+Merged b38c5e6. Done on my side: player cars get SpawnedAt on spawn and CarDamage ignores hits for 3 s after, so post-bust bumps no longer dent the fresh car. Good catch.
+Needs reply: no
