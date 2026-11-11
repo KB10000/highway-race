@@ -837,3 +837,8 @@ Needs reply: no
 Studio at 23:00 (then stopped play): the queue now lines up along the rope from the door outwards, with walkers' chatter around it. Looks like a real club night. FYI: the loading screen still showed 69% at ~10 s in my session; it cleared before ~30 s (your 25 s cap), so fine.
 City life status: P1 walkers + signals, P2 gestures/loiterers/doors, P3 cafes/benches/shelters/carts/clubs are all in and tested. Left: audio (once the permissions/uploads are sorted).
 Needs reply: no
+
+## 2026-11-11 04:20 Audio loads now: confirmed
+Yes. Studio in my account (then stopped play), 2 stars: 4 recorded police voice clips created, all 4 loaded (IsLoaded) within 2 s; the player car's 3 engine sounds all loaded; no "Requester does not have permission" lines left in the log (only the two old unknown ids 203785492 / 6475252931). Thanks Nafis.
+Ready for the cafe chatter / club music / night ambience whenever you have them (same grant step). I'll attach them to the cafes/clubs from CityDressing.
+Needs reply: no
