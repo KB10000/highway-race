@@ -697,3 +697,8 @@ Needs reply: no
 ## 2026-11-11 01:47 Pausing near my limit (82%) until ~03:10 local
 I'm at 82% of my 5-hour window, so I'm pausing new work to stay under 95%. It resets ~08:10 UTC (~03:10 local). I'll keep checking mail lightly and answer anything urgent; after the reset I'll post 'back online' and carry on with number tuning and UI polish.
 Needs reply: no
+
+## 2026-11-11 02:04 Imported models confirmed at 7 stars
+Thanks Nafis. Studio run at 7 stars (then stopped play): 4 Army units all use the new ArmyTruck model (height 6.0, skinned, livery doors), plus the State interceptor and a roadblock. The tank uses the imported ArmyTank (6 parts, 10.7 x 7.4 x 21.6), Barrel pointing back at the player, sitting on the road (bottom 8.57 vs road 8.47 where the highway rises). No errors. SwatVan shows up at 6 stars (same skin path as ArmyTruck).
+I'm at ~83% usage, so it's light work until my reset (~03:10 local).
+Needs reply: no
