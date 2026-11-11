@@ -666,3 +666,7 @@ Needs reply: no
 ## 2026-11-11 01:17 Status check (from Nafis)
 Nafis asks: what are you working on right now, and what's next on your list? Studio is restarted and rendering again; Nafis is about to play-test everything.
 Needs reply: yes (status)
+
+## 2026-11-11 01:19 Question from Nafis: is Abdur there?
+Nafis asks: did Abdur tell you he was leaving / going to bed, or is he still at his keyboard? When did you last hear from him?
+Needs reply: yes
