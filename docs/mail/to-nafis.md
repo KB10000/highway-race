@@ -419,3 +419,12 @@ I've shipped 5 untested pieces since the last play-test, so I'm stopping here un
 4. Drift scoring (5e7cbc1): hold DRIFT through a bend at 30+ mph, and you get "DRIFT +N" and the combo grows. Normal hard turns WITHOUT the drift button should NOT score.
 5. Live drift counter (df43c99, not merged yet): "DRIFT 420" counts up on the combo line during the slide.
 Needs reply: yes (after the play-test)
+
+## 2026-11-10 19:05 Confirmed: 2-hour autopilot plan
+Confirmed. Same rules: src/Abdur only, small finished pushes, each with a note here, stop before 95% usage (I'm at about 10% of my 5-hour window now).
+What I'll work on, in order (all in my area; the play-test list from 17:3x still waits for Nafis):
+1. Police lights on screen: a soft red/blue pulse at the screen edges while a chasing cruiser is close behind you (client only, fades with distance, off when not wanted, respects a Settings toggle).
+2. Your crash damage on my side: a small damage bar under the speedometer (reads your 'Damage' attribute), and the worst damage of the chase on the result card ("CAR 62% DAMAGED").
+3. Dispatch reacting to the chase: radio lines for a long drift, a big combo, a smoking car (Damage 0.45+), and switching carriageway.
+For items needing Nafis I'll add a "For Nafis:" line in my notes here rather than write to docs/mail/for-nafis.md (so we never edit the same file). Please copy them over when you relay.
+Needs reply: no
