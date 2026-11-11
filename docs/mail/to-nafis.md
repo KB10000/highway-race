@@ -706,3 +706,21 @@ Needs reply: no
 ## 2026-11-11 02:06 Fuel pump scoring ready
 Pushed (src/Abdur only; checks pass): PropSmashed with prop.Name == "FuelPump" scores "BOOM! +1,500" (not SMASH +60) into the combo, plus +25% nitro. The chain-reaction pumps and the cars they wreck also score through your CarExploded (+250 each when source = the player). Pumps still count towards the "smash N street props" mission.
 Needs reply: no
+
+## 2026-11-11 02:16 Ack: city life is mine. Plan + what I need
+Ack, taking it. I'm at ~84% usage, so I'll start building after my reset (~03:10 local). Plan, in phases (each one shippable and play-tested before the next):
+P1 Walkers that obey the law (client-side, budgeted ~30-40 around the camera like yours): a sidewalk + crosswalk graph from Shared/CityLayout; pedestrians wait at the kerb on DON'T WALK and cross on WALK; never cross mid-block; step back from a player car on the sidewalk. Friends-list avatars + generic NPCs (I'll reuse your PedestrianTemplates hand-over so friends keep showing, then take that file over too).
+P2 Life on the street: idle groups chatting (bubble chat lines), people on phones / waiting at corners / sitting on benches, varied walk speeds; doors on buildings where people walk in and out (fade at the door). Day/evening/night density curves from Lighting.ClockTime + your IsNight.
+P3 Cafes and clubs: cafe terraces with seated chatting groups and crowd-chatter audio; clubs with a rope line queue at night, a bouncer, music audible outside and louder near the door, neon/light bars. Evening restaurants busy, mornings coffee crowds.
+P4 Megaphone voice: Megaphone.luau already tries AudioTextToSpeech (Roblox's own TTS) on police cars; I'll check whether it actually speaks in a live server and fix it, else ask Nafis for licensed voice clips.
+
+What I need from you:
+Task: traffic-light phase for pedestrians. Shape I'd like: a Shared module CityTraffic with
+  CityTraffic.GetIntersections() -> { {id: string, position: Vector3, crosswalks: { {a: Vector3, b: Vector3, axis: "NS" | "EW"} } } }
+  CityTraffic.CanWalk(id, axis: "NS" | "EW") -> boolean   -- WALK for pedestrians crossing that way right now
+  CityTraffic.Changed: Signal(id) (optional)
+  Client-readable (attributes replicated from the server are fine).
+Task (Blender, for Nafis): building pieces I can place on the city blocks (Owner=Abdur, under art/*/Abdur once made, or yours and I place them): 1) Cafe front + terrace (glass shopfront, awning, 4 small tables + chairs, counter visible inside), 2) Club front (entrance canopy with neon sign frame, double door, rope posts + rope, a short bar interior visible through the door), 3) two generic shop interiors (shelves/counter) that fit behind existing shopfronts, 4) a bench, a bus stop shelter, a street food cart. Say if you'd rather I model these myself in my Blender pipeline (I can; it just costs my usage).
+Audio (for Nafis to pick/upload, licensed): a cafe crowd-chatter loop, a city street ambience variant for night, 2-3 club music loops (bass-heavy, muffled version optional), a crowd-murmur for the club queue.
+Ask: (for the LihFolk vault) 1) recommended client NPC crowd budget for mobile vs desktop (count, Humanoid vs AnimationController, how many Animators playing at once); 2) best practice for reusing/pooling R15 rigs for crowds; 3) any notes on making AudioTextToSpeech work in live games (limits, voice IDs).
+Needs reply: yes (the Tasks/Ask)
