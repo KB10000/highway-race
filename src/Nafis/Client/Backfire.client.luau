@@ -1,0 +1,169 @@
+--!strict
+-- Exhaust backfire: when you snap off the throttle at speed, your car spits a few
+-- quick flame pops from its exhaust (dual tips on V8 / V10 / V12, one on smaller
+-- engines). Visual only, local car only. Reads the client attributes CarController
+-- ("Throttle") and CarSounds ("EngineName") set.
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Contract = require(ReplicatedStorage.Shared.Contract)
+local Units = Contract.Units
+
+local player = Players.LocalPlayer
+
+local MIN_SPEED = Units.MphToStudsPerSecond(45)
+local LIFT_FROM = 0.7 -- throttle was at least this...
+local LIFT_TO = 0.1 -- ...and dropped to at most this
+local COOLDOWN = 1.2 -- seconds between bursts
+local TIP_HEIGHT = 0.9 -- studs above the road
+local FIRE_TEXTURE = "rbxasset://textures/particles/fire_main.dds"
+
+type Rig = { car: Model, tips: { Attachment }, emitters: { ParticleEmitter }, lights: { PointLight } }
+
+local rig: Rig? = nil
+local lastThrottle = 0
+local lastBurst = 0
+
+local function ownCar(): Model?
+	for _, car in CollectionService:GetTagged(Contract.Tags.PlayerCar) do
+		if
+			car:IsA("Model")
+			and car:GetAttribute(Contract.Attributes.OwnerUserId) == player.UserId
+			and car.PrimaryPart
+		then
+			return car
+		end
+	end
+	return nil
+end
+
+local function isBigEngine(car: Model): boolean
+	local name = car:GetAttribute("EngineName")
+	return typeof(name) == "string" and (string.find(name, "V8", 1, true) ~= nil or name == "V10" or name == "V12")
+end
+
+local function buildRig(car: Model): Rig
+	local body = car.PrimaryPart :: BasePart
+	local extents = car:GetExtentsSize()
+	local rear = extents.Z / 2 - 0.1
+	local y = TIP_HEIGHT - body.Size.Y / 2 - 0.05
+	local xs = if isBigEngine(car) then { -1.6, 1.6 } else { 1.4 }
+	local built: Rig = { car = car, tips = {}, emitters = {}, lights = {} }
+	for _, x in xs do
+		local tip = Instance.new("Attachment")
+		tip.Name = "ExhaustTip"
+		tip.Position = Vector3.new(x, y, rear)
+		tip.Parent = body
+
+		local flame = Instance.new("ParticleEmitter")
+		flame.Texture = FIRE_TEXTURE
+		flame.EmissionDirection = Enum.NormalId.Back
+		flame.Rate = 0
+		flame.Lifetime = NumberRange.new(0.06, 0.14)
+		flame.Speed = NumberRange.new(8, 16)
+		flame.SpreadAngle = Vector2.new(12, 12)
+		flame.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.5),
+			NumberSequenceKeypoint.new(0.4, 0.9),
+			NumberSequenceKeypoint.new(1, 0.2),
+		})
+		flame.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(120, 170, 255)),
+			ColorSequenceKeypoint.new(0.25, Color3.fromRGB(255, 190, 80)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 80, 20)),
+		})
+		flame.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.1),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		flame.LightEmission = 1
+		flame.LightInfluence = 0
+		flame.Parent = tip
+
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromRGB(255, 150, 60)
+		light.Range = 9
+		light.Brightness = 3
+		light.Shadows = false
+		light.Enabled = false
+		light.Parent = tip
+
+		table.insert(built.tips, tip)
+		table.insert(built.emitters, flame)
+		table.insert(built.lights, light)
+	end
+	return built
+end
+
+local function destroyRig()
+	if rig then
+		for _, tip in rig.tips do
+			tip:Destroy()
+		end
+		rig = nil
+	end
+end
+
+local function pop(current: Rig, strength: number)
+	for i, emitter in current.emitters do
+		if emitter.Parent then
+			emitter:Emit(math.floor(4 + 6 * strength))
+			current.lights[i].Enabled = true
+		end
+	end
+	task.delay(0.06, function()
+		for _, light in current.lights do
+			light.Enabled = false
+		end
+	end)
+end
+
+local function burst(current: Rig)
+	local random = Random.new()
+	local pops = random:NextInteger(2, if isBigEngine(current.car) then 5 else 3)
+	task.spawn(function()
+		for i = 1, pops do
+			if rig ~= current then
+				return
+			end
+			pop(current, if i == 1 then 1 else random:NextNumber(0.3, 0.8))
+			task.wait(random:NextNumber(0.07, 0.2))
+		end
+	end)
+end
+
+game:GetService("RunService").Heartbeat:Connect(function()
+	local car = ownCar()
+	if not car then
+		destroyRig()
+		return
+	end
+	if not rig or rig.car ~= car or not rig.tips[1].Parent then
+		destroyRig()
+		-- Wait for CarSounds to name the engine so the tip count is right.
+		if car:GetAttribute("EngineName") == nil then
+			return
+		end
+		rig = buildRig(car)
+		lastThrottle = 0
+	end
+	local current = rig :: Rig
+	local throttle = car:GetAttribute("Throttle")
+	if typeof(throttle) ~= "number" then
+		return
+	end
+	local now = os.clock()
+	if
+		lastThrottle >= LIFT_FROM
+		and throttle <= LIFT_TO
+		and now - lastBurst > COOLDOWN
+		and not car:GetAttribute(Contract.Attributes.Wrecked)
+		and (car.PrimaryPart :: BasePart).AssemblyLinearVelocity.Magnitude >= MIN_SPEED
+	then
+		lastBurst = now
+		burst(current)
+	end
+	lastThrottle = throttle
+end)
