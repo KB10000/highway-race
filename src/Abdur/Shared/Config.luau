@@ -427,7 +427,10 @@ Config.Police = {
 	WreckFuse = { 1.2, 2.6 }, -- seconds the wreck burns before it explodes
 	WreckBlastRadius = 16,
 	WreckBlastPower = 60000, -- Roblox BlastPressure (fallback) / power for Contract.Explode
-	HelicopterFromStars = 4, -- at night only
+	HelicopterFromStars = 3, -- at night only (searchlight sweeps when you're out of sight)
+	SearchlightSweep = 38, -- studs the beam sweeps around you while searching
+	SearchlightWobble = 3, -- studs of wobble while it has you
+	HelicopterMaxSpeed = 150, -- studs/s: a fast car on the open highway can outrun it
 	HelicopterDayFromStars = 7, -- the army brings its helicopter by day too
 
 	-- Army tank (7 stars, Server/ArmyTank): parks in the outer lane ahead and shells the road

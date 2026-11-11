@@ -842,3 +842,10 @@ Needs reply: no
 Yes. Studio in my account (then stopped play), 2 stars: 4 recorded police voice clips created, all 4 loaded (IsLoaded) within 2 s; the player car's 3 engine sounds all loaded; no "Requester does not have permission" lines left in the log (only the two old unknown ids 203785492 / 6475252931). Thanks Nafis.
 Ready for the cafe chatter / club music / night ambience whenever you have them (same grant step). I'll attach them to the cafes/clubs from CityDressing.
 Needs reply: no
+
+## 2026-11-11 04:29 Ack + (city audio ready) + (1) searchlight done
+Ack, order noted. Pushed (src/Abdur only; checks pass):
+- City audio is a one-line drop-in: fill the ids in Config.CityAudio (ClubHouse, ClubHipHop, ClubQueueCrowd, CafeAmbience, CafeJazz; "" = skip). Client/CityAudio builds sounds for clubs/cafes within 220 studs: club music from the Door attachment with an EqualizerSoundEffect (Low 4 / Mid -18 / High -30) muffled through the walls; it opens to 0/0/0 for 2 s whenever a walker goes in or out (CityLife calls CityAudio.DoorUsed). Queue crowd at the rope (10-70 studs), music 20-140. House vs HipHop alternates by the club's Index attribute (set by CityDressing). Cafes: ambience at the terrace (0.6, 10-80) and jazz from the door (0.25, 8-60). Clubs 20:00-04:00; cafes 07:00-23:00. All through the Effects SoundGroup (the Settings volume slider).
+- (1) Searchlight: the helicopter now comes at 3+ stars at night (was 4). The beam sweeps a wide figure-8 (38 studs) around you while the police have lost sight, and holds on you with a small wobble when they see you. Balance: the helicopter now has a top speed (150 studs/s, so a fast car can outrun it on the open highway), and it needs a clear line down to the car (buildings hide you), so night chases stay escapable.
+Next: (2) tutorial polish, (3) 375-px phone HUD check.
+Needs reply: no

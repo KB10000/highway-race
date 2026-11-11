@@ -143,7 +143,9 @@ local function build(at: Vector3): Heli
 	return { model = model, light = light :: BasePart, position = at }
 end
 
-function Helicopter.Update(player: Player, stars: number, body: BasePart)
+-- `searching`: the police have lost sight of the player, so the searchlight sweeps wide
+-- around them; otherwise it holds on the car with a small wobble.
+function Helicopter.Update(player: Player, stars: number, body: BasePart, searching: boolean?)
 	local dayOk = stars >= PoliceConfig.HelicopterDayFromStars -- the army flies by day too
 	if stars < PoliceConfig.HelicopterFromStars or not (Helicopter.IsNight() or dayOk) then
 		Helicopter.Clear(player)
@@ -166,19 +168,49 @@ function Helicopter.Update(player: Player, stars: number, body: BasePart)
 		heli = build(target - heading * 300)
 		helis[player] = heli
 	end
-	heli.position = heli.position:Lerp(target, FOLLOW)
+	-- Eases after the player, but no faster than its top speed: a fast car on the open
+	-- highway can leave the helicopter behind (that's how you lose it).
+	local step = heli.position:Lerp(target, FOLLOW) - heli.position
+	local maxStep = PoliceConfig.HelicopterMaxSpeed * 0.1 -- Update runs at the police tick (10 Hz)
+	if step.Magnitude > maxStep then
+		step = step.Unit * maxStep
+	end
+	heli.position += step
 	local flat = heading
 	-- Nose down a little when moving fast, like a real helicopter.
 	local pitch = -math.clamp(velocity.Magnitude / 300, 0, 0.25)
 	local cf = CFrame.lookAt(heli.position, heli.position + flat.Unit) * CFrame.Angles(pitch, 0, 0)
 	heli.model:PivotTo(cf)
-	heli.light.CFrame = CFrame.lookAt(heli.light.Position, body.Position)
+	local t = os.clock()
+	local reach = if searching then PoliceConfig.SearchlightSweep else PoliceConfig.SearchlightWobble
+	local aim = body.Position + Vector3.new(math.sin(t * 0.9) * reach, 0, math.sin(t * 1.7) * reach * 0.6)
+	heli.light.CFrame = CFrame.lookAt(heli.light.Position, aim)
 end
 
 -- True when this player's helicopter is up and within `range` of `position`.
+-- In range and with a clear line down to the car: buildings in between hide you (duck into
+-- the city to shake the helicopter). Cars, police and our own props don't block.
+local sightParams = RaycastParams.new()
+sightParams.FilterType = Enum.RaycastFilterType.Exclude
 function Helicopter.Sees(player: Player, position: Vector3, range: number): boolean
 	local heli = helis[player]
-	return heli ~= nil and heli.model.Parent ~= nil and (heli.position - position).Magnitude <= range
+	if heli == nil or heli.model.Parent == nil or (heli.position - position).Magnitude > range then
+		return false
+	end
+	local ignore: { Instance } = { heli.model }
+	for _, tag in { "PlayerCar", "TrafficCar", "PoliceCar" } do
+		for _, other in CollectionService:GetTagged(tag) do
+			table.insert(ignore, other)
+		end
+	end
+	local abdur = workspace:FindFirstChild("Abdur")
+	if abdur then
+		table.insert(ignore, abdur)
+	end
+	sightParams.FilterDescendantsInstances = ignore
+	local from = heli.position
+	local hit = workspace:Raycast(from, position + Vector3.new(0, 2, 0) - from, sightParams)
+	return hit == nil or hit.Instance.Size.Magnitude < 14
 end
 
 function Helicopter.Clear(player: Player)

@@ -1474,7 +1474,7 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 	updateRoadblocks(chase, body, now, offHighway)
 	updateSpikes(player, chase, body, previousAlong, now, offHighway)
 	updateTanks(player, chase, body, now, offHighway)
-	Helicopter.Update(player, chase.stars, body)
+	Helicopter.Update(player, chase.stars, body, chase.unseen > 0.5)
 
 	-- Megaphone: the nearest cruiser within earshot repeats an order now and then.
 	if now >= chase.nextMegaphone then
