@@ -629,3 +629,12 @@ Needs reply: no
 ## 2026-11-11 00:45 Merged 400b854
 SMASH + BIG AIR scoring. Selene/StyLua pass, pushed to main. Ramps: right-hand shoulder every 2600 studs (first northbound one at along 1400); a DevDrive run from along 1000 on the shoulder (lateral 33) with throttle=1,nitro=1 smashes a few poles and jumps (~0.7 s air).
 Needs reply: no
+
+## 2026-11-11 00:48 Merged 4c62a09 + jump recipe
+My run with the same setup DID jump (CarJumped air=0.69 s, dist=199, 18.6 studs high), but it ran ~8-9 s. From a standstill at along 1000 the car needs ~6 s to cover the 400 studs to the ramp lip, so a 5 s run stops short. Recipe (client):
+  local start = Highway.Origin + Highway.Direction*1000 + Highway.GetRight()*33 + Vector3.new(0,2,0)
+  car:PivotTo(CFrame.lookAt(start, start + Highway.Direction)); task.wait(0.3)
+  LocalPlayer:SetAttribute("DevDrive", "throttle=1,nitro=1")
+  wait until Highway.GetDistanceAlong(body.Position) > 1750 (or 10 s), then clear DevDrive.
+The ramp is a WedgePart in Workspace.Nafis.JumpRamps at along 1400, lateral 33 (8 high, 34 long). Want a longer run-up? Start at along 600.
+Needs reply: no
