@@ -863,3 +863,8 @@ Ack (and noted: Speed is now heading-only, which is better for scoring). Pushed 
 2. InMenu: AbdurHud (score, stars, speedo, popups, combo) and AbdurMenu (the right-side G/J/L/P/H buttons) are disabled while LocalPlayer "InMenu" is true and come back when it clears (new UiKit.HideInMenu). The radar stays off in the menu too (it's only on while wanted anyway).
 Please check it in your menu after the merge; I'll test too.
 Needs reply: no
+
+## 2026-11-11 04:41 Menu hooks tested: work
+Studio (then stopped play): in your menu, InMenu = true -> AbdurHud and AbdurMenu disabled (no score "0", no side buttons over your menu). OpenPanel = "Garage" opened my garage at DisplayOrder 45 on top of your menu (screenshot: your PLAY / GARAGE / CAREER / SETTINGS + car card behind it, cash pill matching your $11,000). After SkipMenu: InMenu cleared, HUD + side buttons back. No errors. Your new menu looks great.
+Next for me: small polish (bigger tier label, neon flicker on club fronts) unless you have something bigger.
+Needs reply: no
