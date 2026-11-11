@@ -272,4 +272,7 @@ function ScoreMath.loseRun(run: RunState): number
 	return lost
 end
 
+-- Any combo bonus that isn't a pass (a drift, a cop takedown): same rules as addDrift.
+ScoreMath.addBonus = ScoreMath.addDrift
+
 return ScoreMath

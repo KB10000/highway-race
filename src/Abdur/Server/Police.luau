@@ -241,6 +241,49 @@ type Chase = {
 
 -- Dispatch radio line about the chase (kind = MEGAPHONE_LINES key), at most one per
 -- DispatchCooldown seconds so the radio doesn't chatter. Returns whether it was said.
+-- Blast at `position`: Nafis's Contract.Explode (contract v5: force, damage, effects, chain
+-- reactions) when it's implemented, else a plain Roblox explosion with no joint breaking.
+local function explodeAt(position: Vector3, radius: number, power: number, source: Player?)
+	local explode = (Contract :: any).Explode
+	if typeof(explode) == "function" then
+		local ok = pcall(explode, position, radius, power, source)
+		if ok then
+			return
+		end
+	end
+	local blast = Instance.new("Explosion")
+	blast.Position = position
+	blast.BlastRadius = radius
+	blast.BlastPressure = power
+	blast.DestroyJointRadiusPercent = 0
+	blast.ExplosionType = Enum.ExplosionType.NoCraters
+	blast.Parent = workspace
+end
+
+-- A wrecked police car burns for a moment, then explodes (the dramatic part of a takedown).
+local function explodeWreck(model: Model, source: Player?)
+	local primary = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
+	if not primary then
+		return
+	end
+	local fire = Instance.new("Fire")
+	fire.Size = 6
+	fire.Heat = 12
+	fire.Parent = primary
+	local fuse = random:NextNumber(PoliceConfig.WreckFuse[1], PoliceConfig.WreckFuse[2])
+	task.delay(fuse, function()
+		if model.Parent and primary.Parent then
+			explodeAt(primary.Position, PoliceConfig.WreckBlastRadius, PoliceConfig.WreckBlastPower, source)
+			fire.Size = 12
+			local smoke = Instance.new("Smoke")
+			smoke.Color = Color3.fromRGB(40, 40, 40)
+			smoke.Size = 8
+			smoke.RiseVelocity = 6
+			smoke.Parent = primary
+		end
+	end)
+end
+
 local function dispatch(player: Player, chase: Chase, kind: string): boolean
 	local now = os.clock()
 	if chase.stars == 0 or now - chase.lastDispatch < PoliceConfig.DispatchCooldown then
@@ -1028,6 +1071,11 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 			table.remove(chase.cruisers, i)
 			chase.stats.copsWrecked += 1
 			chase.respawnAt = math.max(chase.respawnAt, now + PoliceConfig.RespawnDelay * 0.5)
+			-- Takedown: the player who's being chased gets the credit when they were close.
+			if (body.Position - playerPosition).Magnitude <= PoliceConfig.TakedownCreditDistance then
+				Scoring.Takedown(player, if cruiser.interceptor then "Interceptor" else cruiser.agency)
+			end
+			explodeWreck(cruiser.model, player)
 			continue
 		end
 		local distance = if cruiser.model.Parent then (body.Position - playerPosition).Magnitude else math.huge

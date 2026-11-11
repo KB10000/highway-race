@@ -79,7 +79,7 @@ export type ScoreState = {
 	driftPoints: number, -- points of the drift in progress (0 = not drifting), live
 }
 
-export type PopupKind = "NearMiss" | "Combo" | "ComboLost" | "Banked" | "RunLost" | "Spiked" | "Drift"
+export type PopupKind = "NearMiss" | "Combo" | "ComboLost" | "Banked" | "RunLost" | "Spiked" | "Drift" | "Takedown"
 
 -- Payload of Abdur_ScorePopup.
 export type ScorePopup = {

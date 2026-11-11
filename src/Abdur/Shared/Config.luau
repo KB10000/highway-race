@@ -41,6 +41,9 @@ Config.Scoring = {
 	DriftGrace = 0.5, -- seconds of grip before the drift ends
 	DriftMinTime = 0.8, -- shorter slides score nothing (Nafis reworked drifts: they now last as long as held)
 	DriftSampleRate = 10, -- server checks per second
+
+	-- Cop takedowns (Police wrecks): points by who you took down; they join the combo.
+	TakedownPoints = { County = 400, Sheriff = 500, State = 650, Interceptor = 1000, Swat = 900, Army = 1500 },
 }
 
 Config.Audio = {
@@ -220,6 +223,12 @@ Config.Police = {
 	DispatchSmokingDamage = 0.45, -- car Damage that makes the car smoke (Nafis CarDamage)
 	DispatchLostVisualAfter = 3, -- seconds hidden in the city before "lost visual"
 	DispatchRain = 0.5, -- Lighting "Rain" (Nafis weather) that gets a "roads are wet" call, once per chase
+	-- Takedowns: a wrecked police car burns, then explodes; the chased player scores it
+	-- (Config.Scoring.TakedownPoints) when they were within TakedownCreditDistance.
+	TakedownCreditDistance = 90,
+	WreckFuse = { 1.2, 2.6 }, -- seconds the wreck burns before it explodes
+	WreckBlastRadius = 16,
+	WreckBlastPower = 60000, -- Roblox BlastPressure (fallback) / power for Contract.Explode
 	HelicopterFromStars = 4, -- at night only
 	HelicopterHeight = 110,
 }

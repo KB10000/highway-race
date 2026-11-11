@@ -44,6 +44,7 @@ Scoring.NearMissScored = Signal.new() :: Signal.Signal<Player, number, number> -
 Scoring.ComboCashed = Signal.new() :: Signal.Signal<Player, number, number> -- (player, total, comboCount)
 Scoring.Crashed = Signal.new() :: Signal.Signal<Player, CrashKind> -- (player, what was hit)
 Scoring.DriftScored = Signal.new() :: Signal.Signal<Player, number> -- (player, points of a finished drift)
+Scoring.TakedownScored = Signal.new() :: Signal.Signal<Player, number, string> -- (player, points, kind)
 
 local runs: { [Player]: ScoreMath.RunState } = {}
 local started = false
@@ -205,6 +206,19 @@ local function onCrash(player: Player, hitPart: BasePart)
 		sendState(player, run)
 	end
 	Scoring.Crashed:Fire(player, kind)
+end
+
+-- A police car the player wrecked (called by Police). `kind` = agency, "Interceptor",
+-- "Swat" or "Army" (Config.Scoring.TakedownPoints). Joins the combo like a drift.
+function Scoring.Takedown(player: Player, kind: string)
+	local points = ScoringConfig.TakedownPoints[kind] or 500
+	local run = getRun(player)
+	local now = os.clock()
+	local cashedTotal, cashedCount = ScoreMath.addBonus(ScoringConfig, run, now, points)
+	announceCombo(player, cashedTotal, cashedCount)
+	sendPopup(player, "Takedown", points, { string.upper(kind) })
+	sendState(player, run)
+	Scoring.TakedownScored:Fire(player, points, kind)
 end
 
 -- Shows a one-off callout on the player's HUD (e.g. "Spiked" from police).

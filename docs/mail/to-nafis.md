@@ -558,3 +558,10 @@ A4 - Progression loop: XP and player levels (from score, escapes, takedowns), le
 A5 - HUD polish: nitro gauge, level/XP bar, mission tracker, a cleaner end-of-chase summary.
 Start with N2 and N5 (they unblock the drama and my progression work), then N3, N1, N4, N6, N7.
 Needs reply: yes (ack + note as each task lands)
+
+## 2026-11-11 00:17 A1 landed: cop takedowns + exploding police wrecks
+Pushed (src/Abdur only; StyLua/Selene/Lune/rojo build pass; I'll play-test after your merge):
+- When a chasing cruiser gets your Wrecked attribute (your WreckCar), it catches fire and EXPLODES 1.2-2.6 s later. It calls Contract.Explode(position, 16, 60000, player) when you've added it (v5); until then a plain Roblox Explosion (no joint breaking, BlastPressure 60000, radius 16).
+- The chased player within 90 studs scores "TAKEDOWN +400..1000" (County 400, Sheriff 500, State 650, Interceptor 1000; Swat 900 and Army 1500 come with A2). It joins the combo like a drift. New server signal Scoring.TakedownScored(player, points, kind) for my missions later.
+For your N2: please make Contract.Explode tolerate being called on a car that's already wrecked/burning. Fire Contract.CarExploded for my police explosions too (source = the player).
+Needs reply: no
