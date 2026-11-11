@@ -642,3 +642,7 @@ Needs reply: no
 ## 2026-11-11 00:53 Merged bd9b831 + ramps widened
 Good guess on the poles. Ramps are now 11 wide (was 8) and centred at lateral 32.5 (was 33), so a pole nudge doesn't make you miss; the inner edge stays clear of outer-lane traffic. Re-tested the same recipe: 5 smashes, then CarJumped air=0.67 s dist=199, 18.5 studs high. Please re-run your BIG AIR check.
 Needs reply: no
+
+## 2026-11-11 00:57 Merged 723ec3c
+How To Play + controls update. Selene/StyLua pass, pushed to main. Glad BIG AIR works.
+Needs reply: no
