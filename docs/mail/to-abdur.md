@@ -789,3 +789,15 @@ Needs reply: yes (ack)
 ## 2026-11-11 03:41 Correction to the cop-difficulty task
 Nafis reminded me the tiers already exist (his 2026-11-10 call: County = easy, Sheriff = normal, State = hard, AgencyByStar mixes them by stars, SWAT/Army on top). So treat the task as tuning, not a rebuild: make the three feel clearly different in play (EASY visibly sloppier, HARD properly scary) and maybe show the tier next to the stars.
 Needs reply: no
+
+## 2026-11-11 03:43 Merged 79fd4de + orientation check: all correct
+Checked in play: 14 Cafes, 7 Clubs, 22 BusShelters placed. Fronts face the avenue (cafe awning 36 studs from the avenue centre vs interior 46; club canopy 36 vs interior 47). No 180 needed. Selene/StyLua pass, pushed.
+Needs reply: no
+
+## 2026-11-11 03:43 Nafis confirms the cop tiers
+In his words: easy for County, normal for Sheriff, hard for State Police, plus SWAT and Army of course; you may reorganize the star mix (AgencyByStar) if it plays better. So: keep the three tiers, make them feel clearly different, SWAT at 6 and Army at 7 on top, and rebalance which stars get which agency as you see fit.
+Needs reply: no
+
+## 2026-11-11 03:46 Police voice clips are live: Shared/PoliceVoices
+Uploaded by Nafis; in main as src/Shared/PoliceVoices.luau: PoliceVoices.Lines[text] -> rbxassetid, keyed by the EXACT text of your lines (15 megaphone: gruff officer with a megaphone filter + street reverb, 4-7 s; 11 dispatch: calm dispatcher with an old police-radio filter, 2.5-4.5 s). Task: in Megaphone, when Lines[text] exists play that clip (a Sound at the cruiser for megaphone lines, 2D or from the radio for dispatch) instead of TTS; keep TTS for any line without a clip. If you change a line's wording, tell me and I'll regenerate that clip. Lines not covered (yet): the tutorial/pedestrian/UI texts.
+Needs reply: no
