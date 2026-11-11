@@ -114,6 +114,9 @@ local LOOSE_MATERIALS = {
 	[Enum.Material.Mud] = true,
 	[Enum.Material.Snow] = true,
 }
+local SMASHABLE = CarConfig.Smashable
+local smashedLocally: { [Model]: boolean } = {}
+local smashRemote = ReplicatedStorage.Nafis.Remotes:WaitForChild("Nafis_Smash") :: RemoteEvent
 local groundParams = RaycastParams.new()
 groundParams.FilterType = Enum.RaycastFilterType.Exclude
 local driftActive = false -- the drift model below is running this frame
@@ -444,6 +447,52 @@ local function blowTyres(current: Active)
 	end
 end
 
+-- Smash through a roadside prop: pass through it locally at once, and ask the server
+-- to throw the real one (Server/Smashables). Small speed loss, never a crash.
+local function trySmash(current: Active, prop: Model)
+	if prop:GetAttribute("Smashed") or smashedLocally[prop] then
+		return
+	end
+	smashedLocally[prop] = true
+	local parts = {}
+	for _, part in prop:GetDescendants() do
+		if part:IsA("BasePart") and part.CanCollide then
+			part.CanCollide = false
+			table.insert(parts, part)
+		end
+	end
+	smashRemote:FireServer(prop)
+	current.speed *= 0.92
+	task.delay(2.5, function()
+		smashedLocally[prop] = nil
+		for _, part in parts do
+			part.CanCollide = true
+		end
+	end)
+end
+
+-- The physics chassis can't report touches, so look just ahead of the car each frame
+-- for smashable props before it runs into them.
+local smashParams = OverlapParams.new()
+smashParams.FilterType = Enum.RaycastFilterType.Exclude
+local function checkSmash(current: Active)
+	local body = current.body
+	local speed = math.abs(current.speed)
+	if speed < 15 then
+		return
+	end
+	local reach = 2 + speed * 0.06
+	local size = current.car:GetExtentsSize()
+	smashParams.FilterDescendantsInstances = { current.car, player.Character :: Instance }
+	local box = body.CFrame * CFrame.new(0, 0, -(size.Z / 2 + reach / 2) * (if current.speed >= 0 then 1 else -1))
+	for _, part in workspace:GetPartBoundsInBox(box, Vector3.new(size.X + 1, size.Y + 2, reach), smashParams) do
+		local prop = part:FindFirstAncestorOfClass("Model")
+		if prop and SMASHABLE[prop.Name] then
+			trySmash(current, prop)
+		end
+	end
+end
+
 local function onTouched(hit: BasePart)
 	local current = active
 	-- The body touches the road constantly; skip it first.
@@ -452,6 +501,13 @@ local function onTouched(hit: BasePart)
 	end
 	local character = player.Character
 	if character and hit:IsDescendantOf(character) then
+		return
+	end
+	-- Lamp posts, signs, traffic lights, crash cushions: smash straight through them
+	-- (Server/Smashables throws them); only a small speed loss, no crash.
+	local prop = hit:FindFirstAncestorOfClass("Model")
+	if prop and SMASHABLE[prop.Name] then
+		trySmash(current, prop)
 		return
 	end
 	if os.clock() - current.lastCrash < CarConfig.Crash.Cooldown then
@@ -822,6 +878,7 @@ local function step(dt: number)
 		current.drive.MaxForce = body.AssemblyMass * stats.gripAccel * 0.15 -- little grip
 	end
 	current.turn.AngularVelocity = Vector3.new(0, yawRate, 0)
+	checkSmash(current)
 
 	-- Loop the highway both ways: jump back (northbound past WrapAt) or forward
 	-- (southbound near the start), keeping lane, heading and speed.
