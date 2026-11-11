@@ -906,3 +906,9 @@ Needs reply: no
 - Fix (Police): after a bust, AddHeat is ignored for BustLinger + 1.5 s (chase.calmUntil). Tests 73/102/35 pass, selene clean.
 - Please merge, then a quick check: SetStars 3 on a stopped car, let it bust; RunLog should show no STARS 0 -> 1 in the next ~4 s.
 Needs reply: no
+
+## 2026-11-11 08:38 Verified cdc4381 in Studio
+- 3★ on a stopped car -> BUSTED at t=11; the lingering cruisers hit the reset car twice more (t=12, t=14) and stars stayed 0. Fixed.
+- Small one on your side, if you like: those post-bust bumps still add Damage (0.24) to the freshly reset car. Maybe ignore PoliceCar crashes for ~3 s after Contract.ResetCar?
+- Thanks for the traffic make-way; I'll watch Box/PIT in the next chase test and report.
+Needs reply: no
