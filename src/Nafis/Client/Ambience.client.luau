@@ -11,7 +11,12 @@ local SoundService = game:GetService("SoundService")
 local CityLayout = require(ReplicatedStorage.Shared.CityLayout)
 local Highway = require(ReplicatedStorage.Shared.Highway)
 
-local CITY_SOUND = "rbxassetid://9112867198" -- city traffic wash, honks, voices
+local CITY_SOUND = "rbxassetid://9112867198" -- city traffic wash, honks, voices (fallback)
+-- Generated for this game (ElevenLabs, audio-raw/elevenlabs/city): busy Manhattan day and a
+-- quieter night bed with far sirens. Empty = use CITY_SOUND for that time of day.
+local CITY_DAY_SOUND = ""
+local CITY_NIGHT_SOUND = ""
+local NIGHT_VOLUME = 0.8 -- the night bed relative to the day one
 local HIGHWAY_SOUND = "rbxassetid://9112784654" -- freeway traffic
 local CITY_VOLUME = 0.55
 local HIGHWAY_VOLUME = 0.35
@@ -44,7 +49,22 @@ local function loop(id: string): Sound
 	return sound
 end
 
-local city = loop(CITY_SOUND)
+local cityDay = loop(if CITY_DAY_SOUND ~= "" then CITY_DAY_SOUND else CITY_SOUND)
+local cityNight = loop(if CITY_NIGHT_SOUND ~= "" then CITY_NIGHT_SOUND else CITY_SOUND)
+
+-- 0 by day, 1 at night, with an hour-long blend at dusk (19-20) and dawn (5-6).
+local Lighting = game:GetService("Lighting")
+local function nightness(): number
+	local t = Lighting.ClockTime
+	if t >= 20 or t < 5 then
+		return 1
+	elseif t >= 19 then
+		return t - 19
+	elseif t < 6 then
+		return 6 - t
+	end
+	return 0
+end
 local highway = loop(HIGHWAY_SOUND)
 
 local function cityWeight(position: Vector3): number
@@ -71,6 +91,8 @@ RunService.Heartbeat:Connect(function(dt)
 	local cityTarget = CITY_VOLUME * w * (1 + 0.4 * plaza)
 	local highwayTarget = HIGHWAY_VOLUME * (1 - w * 0.8)
 	local k = math.clamp(dt / FADE, 0, 1)
-	city.Volume += (cityTarget - city.Volume) * k
+	local night = nightness()
+	cityDay.Volume += (cityTarget * (1 - night) - cityDay.Volume) * k
+	cityNight.Volume += (cityTarget * night * NIGHT_VOLUME - cityNight.Volume) * k
 	highway.Volume += (highwayTarget - highway.Volume) * k
 end)
