@@ -85,7 +85,9 @@ local function build(along: number, index: number)
 
 	local station = template:Clone()
 	station.Name = "Station"
-	station:PivotTo(CFrame.fromMatrix(surfaceAt(along, shoulderEdge + STATION_OFFSET), right, Highway.Up))
+	-- The model's +X (shop side) points away from the road: its X axis is world -right,
+	-- because the imported model's axes come in mirrored from Blender's.
+	station:PivotTo(CFrame.fromMatrix(surfaceAt(along, shoulderEdge + STATION_OFFSET), -right, Highway.Up))
 	for _, part in station:GetDescendants() do
 		if part:IsA("BasePart") then
 			part.Anchored = true
