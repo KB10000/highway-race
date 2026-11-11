@@ -11,7 +11,7 @@ local Contract = require(ReplicatedStorage.Shared.Contract)
 local Highway = Contract.Highway
 
 local FIRST, SPACING = 1400, 2600 -- studs along the highway
-local SIZE = Vector3.new(8, 8, 34) -- width, height at the lip, length (~13 degrees)
+local SIZE = Vector3.new(11, 8, 34) -- width, height at the lip, length (~13 degrees)
 local RAMP_COLOR = Color3.fromRGB(235, 185, 30)
 
 local root = workspace:WaitForChild("Nafis")
@@ -27,7 +27,9 @@ local function onSlope(along: number): boolean
 end
 
 local function makeRamp(along: number, south: boolean)
-	local edge = Highway.GetRoadWidth() / 2 + Highway.ShoulderWidth / 2
+	-- Just inside the shoulder middle and 11 wide: easy to hit even after a pole nudges the
+	-- car, while the inner edge stays clear of outer-lane traffic (its sides reach ~26.4).
+	local edge = Highway.GetRoadWidth() / 2 + Highway.ShoulderWidth / 2 - 0.5
 	local lateral = if south then Highway.GetSouthboundOffset() - edge else edge
 	local surface = Highway.Origin
 		+ Highway.Direction * along
