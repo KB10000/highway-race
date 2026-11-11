@@ -45,7 +45,7 @@ Scoring.NearMissScored = Signal.new() :: Signal.Signal<Player, number, number> -
 Scoring.ComboCashed = Signal.new() :: Signal.Signal<Player, number, number> -- (player, total, comboCount)
 Scoring.Crashed = Signal.new() :: Signal.Signal<Player, CrashKind> -- (player, what was hit)
 Scoring.DriftScored = Signal.new() :: Signal.Signal<Player, number> -- (player, points of a finished drift)
-Scoring.TakedownScored = Signal.new() :: Signal.Signal<Player, number, string> -- (player, points, kind)
+Scoring.TakedownScored = Signal.new() :: Signal.Signal<Player, number, string, number> -- (player, points, kind, chain length)
 Scoring.Banked = Signal.new() :: Signal.Signal<Player, number, number> -- (player, cash, score banked)
 Scoring.SmashScored = Signal.new() :: Signal.Signal<Player> -- (player) a street prop smashed
 Scoring.JumpScored = Signal.new() :: Signal.Signal<Player, number> -- (player, air time s)
@@ -288,16 +288,23 @@ end
 
 -- A police car the player wrecked (called by Police). `kind` = agency, "Interceptor",
 -- "Swat" or "Army" (Config.Scoring.TakedownPoints). Joins the combo like a drift.
+-- Multi-takedown chains: { at = os.clock() of the last takedown, chain = its length }.
+local takedownChains: { [Player]: { at: number, chain: number } } = {}
+
 function Scoring.Takedown(player: Player, kind: string)
-	local points = ScoringConfig.TakedownPoints[kind] or 500
 	local run = getRun(player)
 	local now = os.clock()
+	local last = takedownChains[player]
+	local chain, multiplier, chainLabel =
+		ScoreMath.takedownChain(ScoringConfig, last and last.at, if last then last.chain else 0, now)
+	takedownChains[player] = { at = now, chain = chain }
+	local points = math.floor((ScoringConfig.TakedownPoints[kind] or 500) * multiplier / 10 + 0.5) * 10
 	local cashedTotal, cashedCount = ScoreMath.addBonus(ScoringConfig, run, now, points)
 	tally(player, "Takedown", points)
 	announceCombo(player, cashedTotal, cashedCount)
-	sendPopup(player, "Takedown", points, { string.upper(kind) })
+	sendPopup(player, "Takedown", points, { chainLabel or string.upper(kind) })
 	sendState(player, run)
-	Scoring.TakedownScored:Fire(player, points, kind)
+	Scoring.TakedownScored:Fire(player, points, kind, chain)
 	addNitro(player, ScoringConfig.NitroPerTakedown)
 end
 
@@ -437,6 +444,7 @@ function Scoring.Start()
 		breakdowns[player] = nil
 		drifts[player] = nil
 		lastWake[player] = nil
+		takedownChains[player] = nil
 		driftShown[player] = nil
 	end)
 

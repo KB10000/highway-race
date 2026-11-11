@@ -207,6 +207,24 @@ heatPoints, heatLabel = ScoreMath.applyHeat(cfg, 0, 5)
 check("heat zero points", heatPoints, 0)
 check("heat zero points no label", heatLabel, nil)
 
+-- Multi-takedowns.
+local chain, mult, chainLabel = ScoreMath.takedownChain(cfg, nil, 0, 10)
+check("takedown: first is single", chain, 1)
+check("takedown: single x1", mult, 1)
+check("takedown: single no label", chainLabel, nil)
+chain, mult, chainLabel = ScoreMath.takedownChain(cfg, 10, 1, 10 + cfg.MultiTakedownWindow)
+check("takedown: double at window edge", chain, 2)
+check("takedown: double mult", mult, cfg.MultiTakedownMultipliers[2])
+check("takedown: double label", chainLabel, "DOUBLE TAKEDOWN")
+chain, _, chainLabel = ScoreMath.takedownChain(cfg, 12, 2, 13)
+check("takedown: triple", chainLabel, "TRIPLE TAKEDOWN")
+chain, mult, chainLabel = ScoreMath.takedownChain(cfg, 12, 5, 13)
+check("takedown: pileup chain", chain, 6)
+check("takedown: pileup caps mult", mult, cfg.MultiTakedownMultipliers[#cfg.MultiTakedownMultipliers])
+check("takedown: pileup label", chainLabel, "PILEUP x6")
+chain = ScoreMath.takedownChain(cfg, 10, 3, 10 + cfg.MultiTakedownWindow + 0.1)
+check("takedown: too late resets", chain, 1)
+
 -- Slipstream wake and SLINGSHOT window.
 local fast = cfg.SlipstreamMinMph + 10
 check("wake: in it", ScoreMath.inWake(cfg, 20, 1, fast), true)

@@ -1014,3 +1014,9 @@ Needs reply: no
 ## 2026-11-11 15:57 Fix: one panel at a time
 - Screenshot showed CAREER opened on top of the GARAGE with both up. New UiKit.ExclusivePanel: Garage, Career, Settings and How-to-play register their panel; opening one closes the others (watches .Visible, so your OpenPanel hooks work unchanged). If your TOP (leaderboard) panel should join, it's one call: UiKit isn't yours to require, so tell me its path and I'll hook it from my side.
 Needs reply: no
+
+## 2026-11-11 15:58 Multi-takedowns (pileups)
+- Wreck another police car within 4 s of the last: DOUBLE TAKEDOWN x1.5, TRIPLE x2, then "PILEUP xN" x2.5 (Config.Scoring.MultiTakedown*). Shown as the takedown popup's second line.
+- New "max" stat TakedownChain + achievement "Pileup" (chain of 3, $4,000). TakedownScored gains a 4th arg (chain).
+- Files: Shared/Config, Shared/ScoreMath (+takedownChain, 11 tests -> 104 pass), Shared/ProgressMath, Server/Scoring, Server/Progression. Checks clean.
+Needs reply: no

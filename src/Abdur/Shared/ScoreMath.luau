@@ -23,6 +23,8 @@ export type ScoringConfig = {
 	SlipstreamOffLine: number,
 	SlingshotWindow: number,
 	SlingshotMultiplier: number,
+	MultiTakedownWindow: number,
+	MultiTakedownMultipliers: { number },
 	ScorePerCash: number,
 }
 
@@ -72,6 +74,26 @@ function ScoreMath.multiplier(config: ScoringConfig, comboCount: number): number
 		return 1
 	end
 	return math.min(1 + (comboCount - 1) * config.MultiplierStep, config.MaxMultiplier)
+end
+
+-- Multi-takedowns. `previousAt` / `previousChain`: the last takedown's time and chain
+-- length (nil = none yet). Returns the new chain length, the points multiplier and the
+-- popup label (nil for a single takedown).
+function ScoreMath.takedownChain(
+	config: ScoringConfig,
+	previousAt: number?,
+	previousChain: number,
+	now: number
+): (number, number, string?)
+	local chain = if previousAt and now - previousAt <= config.MultiTakedownWindow then previousChain + 1 else 1
+	local multipliers = config.MultiTakedownMultipliers
+	local multiplier = multipliers[math.min(chain, #multipliers)]
+	local label = if chain == 2
+		then "DOUBLE TAKEDOWN"
+		elseif chain == 3 then "TRIPLE TAKEDOWN"
+		elseif chain >= 4 then `PILEUP x{chain}`
+		else nil
+	return chain, multiplier, label
 end
 
 -- In another car's wake (Nafis's slipstream): `ahead` studs in front along our heading,

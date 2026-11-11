@@ -65,6 +65,10 @@ Config.Scoring = {
 	SlingshotMultiplier = 1.5,
 	NitroPerDriftPoint = 0.0003, -- a 1,000-point drift = 30% (capped at 35%)
 	NitroPerTakedown = 0.25, -- a BOOM! gives half
+	-- Multi-takedowns: another police car wrecked within MultiTakedownWindow s of the last
+	-- pays more: DOUBLE x1.5, TRIPLE x2, then PILEUP x2.5.
+	MultiTakedownWindow = 4,
+	MultiTakedownMultipliers = { 1, 1.5, 2, 2.5 },
 	-- Smashy stuff (contract v5.1): street props and jumps.
 	SmashPoints = 60, -- per street prop (light pole, sign, traffic light...)
 	FuelPumpPoints = 1500, -- hitting a fuel pump (it explodes, Nafis's fuel stations): a BOOM!
@@ -192,6 +196,7 @@ Config.Progress = {
 		{ Id = "Army", Stat = "ReachStars", Goal = 7, Name = "Call in the Army", Cash = 3000 },
 		{ Id = "Takedown1", Stat = "Takedowns", Goal = 1, Name = "Cop Crusher", Cash = 300 },
 		{ Id = "Takedown50", Stat = "Takedowns", Goal = 50, Name = "Demolition Derby", Cash = 6000 },
+		{ Id = "Pileup3", Stat = "TakedownChain", Goal = 3, Name = "Pileup", Cash = 4000 },
 		{ Id = "NearMiss500", Stat = "NearMiss", Goal = 500, Name = "Threading the Needle", Cash = 3000 },
 		{ Id = "Speed200", Stat = "TopSpeed", Goal = 200, Name = "Two Hundred Club", Cash = 2500 },
 		{ Id = "Combo20", Stat = "ComboSize", Goal = 20, Name = "Combo King", Cash = 4000 },

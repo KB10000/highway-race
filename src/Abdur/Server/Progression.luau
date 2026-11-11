@@ -305,8 +305,11 @@ function Progression.Start()
 		gain(player, seconds * ProgressConfig.XpPerAirSecond)
 		changed(player)
 	end)
-	Scoring.TakedownScored:Connect(function(player)
+	Scoring.TakedownScored:Connect(function(player, _points, _kind, chain)
 		record(player, "Takedowns", 1)
+		if typeof(chain) == "number" then
+			record(player, "TakedownChain", chain)
+		end
 		gain(player, ProgressConfig.XpPerTakedown)
 		changed(player)
 	end)
