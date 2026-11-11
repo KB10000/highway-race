@@ -276,4 +276,45 @@ function CarBuilder.BuildTrafficCar(cframe: CFrame, size: Vector3, color: Color3
 	return model
 end
 
+-- NYC yellow-cab roof sign: a small lit "TAXI" box welded on the roof, facing forward.
+-- Call right after BuildTrafficCar (before anchoring/kinematic setup).
+function CarBuilder.AddTaxiSign(model: Model)
+	local body = model.PrimaryPart
+	if not body then
+		return
+	end
+	local box, size = model:GetBoundingBox()
+	local sign = Instance.new("Part")
+	sign.Name = "TaxiSign"
+	sign.Size = Vector3.new(2.6, 0.9, 1)
+	sign.Color = Color3.fromRGB(255, 244, 200)
+	sign.Material = Enum.Material.Neon
+	sign.CanCollide = false
+	sign.CanQuery = false
+	sign.CanTouch = false
+	sign.Massless = true
+	-- On the roof, a little behind the middle (above the cabin).
+	local look = body.CFrame.LookVector
+	sign.CFrame = CFrame.lookAt(box.Position, box.Position + look) * CFrame.new(0, size.Y / 2 + 0.4, size.Z * 0.08)
+	weld(sign, body)
+	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = face
+		gui.LightInfluence = 0
+		gui.Brightness = 2
+		gui.PixelsPerStud = 60
+		local text = Instance.new("TextLabel")
+		text.Size = UDim2.fromScale(1, 1)
+		text.BackgroundTransparency = 1
+		text.Font = Enum.Font.GothamBlack
+		text.Text = "TAXI"
+		text.TextColor3 = Color3.fromRGB(30, 30, 30)
+		text.TextScaled = true
+		text.Parent = gui
+		gui.Parent = sign
+	end
+	sign.Parent = model
+	model:SetAttribute("Taxi", true)
+end
+
 return CarBuilder

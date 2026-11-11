@@ -180,12 +180,17 @@ local function spawnTraffic(lane: number, south: boolean, along: number)
 	local heading = if south then -Highway.Direction else Highway.Direction
 	local colors = TrafficConfig.Colors
 	local kind = pickType(lane)
+	-- A few yellow cabs on the highway too (more in the city, Server/CityTraffic).
+	local cab = kind.Skin == "Sedan" and random:NextNumber() < 0.15
 	local model = CarBuilder.BuildTrafficCar(
 		CFrame.lookAt(position, position + heading),
 		kind.Size,
-		colors[random:NextInteger(1, #colors)],
+		if cab then Color3.fromRGB(245, 190, 20) else colors[random:NextInteger(1, #colors)],
 		kind.Skin
 	)
+	if cab then
+		CarBuilder.AddTaxiSign(model)
+	end
 	model:SetAttribute("TrafficType", kind.Skin)
 	model:SetAttribute("Owner", "Nafis")
 	model:SetAttribute(Contract.Attributes.Speed, laneSpeed(lane))

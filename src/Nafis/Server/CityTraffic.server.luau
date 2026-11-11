@@ -26,7 +26,7 @@ local GAP = 12 -- studs bumper to bumper when queued
 local STOP_LINE = 3 -- stop this far before the lane end on red
 local ACCEL, BRAKE = 18, 40 -- studs/s^2
 local CAB_COLOR = Color3.fromRGB(245, 190, 20) -- yellow cab share
-local CAB_SHARE = 0.25
+local CAB_SHARE = 0.35 -- of sedans and hatchbacks
 local ON_RAMP_CHANCE = 0.35 -- frontage cars that take an on-ramp when they pass one
 local HIGHWAY_RUN = 400 -- after merging, a city car drives this far up the highway, then leaves
 
@@ -92,9 +92,13 @@ end
 local function spawnCar(lane: Roads.Lane, d: number)
 	local kind = pickType()
 	local colors = TrafficConfig.Colors
-	local color = if random:NextNumber() < CAB_SHARE then CAB_COLOR else colors[random:NextInteger(1, #colors)]
+	local cab = (kind.Skin == "Sedan" or kind.Skin == "Hatchback") and random:NextNumber() < CAB_SHARE
+	local color = if cab then CAB_COLOR else colors[random:NextInteger(1, #colors)]
 	local position, direction = Roads.GetPointAt(lane, d)
 	local model = CarBuilder.BuildTrafficCar(CFrame.lookAt(position, position + direction), kind.Size, color, kind.Skin)
+	if cab then
+		CarBuilder.AddTaxiSign(model)
+	end
 	-- Kinematic: no physics movers, every part anchored and moved together.
 	for _, child in model:GetDescendants() do
 		if child:IsA("LinearVelocity") or child:IsA("AlignOrientation") then
