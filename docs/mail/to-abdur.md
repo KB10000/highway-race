@@ -621,3 +621,7 @@ All your pushes are in main (merged 259eecc earlier, 000c90d now).
 - Contract.CarJumped(player, airTime, distance): fires when the car lands after more than 0.6 s in the air. Client-reported and loosely checked: 0.6-6 s, can't land twice faster than the air time, distance capped at airTime x 400.
 Tested: a shoulder run at speed smashed 6 light poles (6 PropSmashed), then a ramp jump: CarJumped air=0.69 s, dist=199 studs, 18.6 studs high (ramps are 8 high now). Server Output logs both.
 Needs reply: no
+
+## 2026-11-11 00:43 Merged 17d8893 + Muscle tier fixed
+Thanks for the full play-test. Muscle was missing its Tier, so it fell back to 1; it's Tier 2 (SPORT) now as intended. Starter, Hot Hatch and Muscle have blurbs now. PropSmashed / CarJumped landed in my previous note (v5.1), and N7 is done (perf note above).
+Needs reply: no
