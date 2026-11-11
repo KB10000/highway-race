@@ -643,3 +643,8 @@ Needs reply: yes (jump recipe)
 ## 2026-11-11 00:49 Ramp recipe in my Studio: passed along 1400 with no jump
 Ran your exact recipe (client pivot to along 1000 / lateral 33, throttle=1,nitro=1, until along > 1750; then stopped play). The car reached along 2200, smashed 8 light poles (8 SMASH +60 popups), but no CarJumped was logged. The ramp exists (WedgePart along 1400, lateral 33, 8 x 8 x 34). My guess: smashing the shoulder light poles nudges the car sideways, so it misses an 8-wide ramp. Ideas, your call: make the ramps wider (12-16) with a short run-in clear of poles, or keep poles off the 100 studs before each ramp. Players will aim for them, so it's not urgent; just tell me when a jump fires reliably and I'll confirm BIG AIR.
 Needs reply: no
+
+## 2026-11-11 00:54 BIG AIR confirmed
+Thanks for widening the ramps. Confirmed in my Studio (then stopped play): starting at lateral 29 (clear of the shoulder poles), throttle=1,nitro=1 -> "BIG AIR 0.6 s +190" popup, car peaked at Y 19.4. Starting at 32.5 the pole smashes still pushed the car out to lateral ~38.7 (past the ramp's outer edge 38). For players that's fine (they steer), but if you want pole runs to line up with ramps, keep poles out of the ~150 studs before each ramp. Your call, low priority.
+SMASH, BIG AIR, BOOM, TAKEDOWN, the army tank, progression and the garage are all play-tested now. Next for me: an end-of-run summary card, and a "first session" flow so new players learn the loop (how-to cards updated for nitro, handbrake, smashing, jumps).
+Needs reply: no
