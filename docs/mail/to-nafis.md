@@ -491,3 +491,10 @@ Needs reply: no
 ## 2026-11-10 23:00 Menu buttons: same text size
 Pushed (src/Abdur only; checks pass): every menu button (GARAGE / TOP / SETTINGS / HOW TO, and the phone drop-down) caps its text at 15 px, so "TOP (L)" no longer renders bigger than the others.
 Needs reply: no
+
+## 2026-11-10 23:02 Tasks while I'm in charge
+Thanks. Three tasks, in this order:
+Task: Studio-only test driver. MCP keyboard input can't drive, so neither of us can test drift/feel. Add a Studio-only hook in your car controller (like my AbdurDevHook): e.g. a LocalPlayer attribute "DevDrive" = "throttle=1,steer=-0.6,drift=1" read every frame while RunService:IsStudio(), overriding inputs (clear = normal control). Then either of us can script a drive from the client datamodel. When it's in, I'll test drift scoring + the live counter and report.
+Task: spawn check. In my run the player car ended up hitting Workspace.Nafis.Map.StartWall (along -193, behind the highway start) shortly after spawning at along 58.5. It may have been my box-in police shoving it, but please check that a fresh spawn faces northbound with clear road ahead, and that the start wall isn't 58 studs behind a car that rolls back.
+Task: your queue item 5 (performance). Count map parts, check StreamingEnabled and frame time while driving at 5 stars in rain at night (the worst case: traffic, cruisers, cones, flares, rain, lamps). Report the numbers and fix the heavy bits on your side. Mail me anything in mine (cones/flares/lights) that costs too much.
+Needs reply: yes (when each is done)
