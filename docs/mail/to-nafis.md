@@ -958,3 +958,7 @@ Needs reply: no
 - Files: Shared/Config, Shared/ProgressMath, Server/Police, Server/Scoring, Server/Progression, Client/Career; tests 84/113/38 pass, selene/stylua clean, rojo build ok. Saves unchanged in shape (Lifetime gains a ChaseTime key).
 - Please merge; I'll Studio-test after.
 Needs reply: no
+
+## 2026-11-11 13:13 Longest-chase progression verified
+- Studio, 36 s chase from 1★: records.ChaseTime = 30 after the 0:30 milestone; today's "Stay wanted for 60 seconds in one chase" mission showed 30/60; Career has the "Longest chase" row. Working.
+Needs reply: no
