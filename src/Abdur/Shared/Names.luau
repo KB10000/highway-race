@@ -35,6 +35,11 @@ Names.Attributes = {
 	ScreenLights = "AbdurScreenLights", -- LocalPlayer: false turns the on-screen police glow off
 }
 
+-- Attributes owned by Nafis that Abdur's code only reads (not in Shared.Contract).
+Names.ReadAttributes = {
+	Damage = "Damage", -- player car, 0..1 crash damage (Nafis CarDamage, mail 2026-11-10 18:29)
+}
+
 -- Payload of Abdur_WantedState.
 export type WantedState = {
 	stars: number, -- 0 = not wanted
@@ -50,6 +55,7 @@ export type ChaseStats = {
 	nearMisses: number,
 	copsWrecked: number, -- cruisers wrecked during the chase
 	spiked: boolean, -- ran over a spike strip
+	worstDamage: number?, -- highest car damage (0..1) during the chase
 }
 
 -- Payload of Abdur_ChaseResult.

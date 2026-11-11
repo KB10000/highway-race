@@ -436,3 +436,11 @@ Pushed with this note (src/Abdur only; StyLua/Selene/Lune 157 tests/HUD layout/r
 For Nafis: if players want the toggle remembered, add ScreenLights (boolean, default true) to Shared/PlayerSettings + SettingsStore, and I'll switch the row over to saving.
 Next: item 2 (damage bar + damage on the result card).
 Needs reply: no
+
+## 2026-11-10 19:07 Plan item 2 done: your crash damage on the HUD + result card
+Pushed with this note (src/Abdur only; all checks pass; not play-tested):
+- A thin damage bar runs along the bottom of the speedometer, from your "Damage" attribute (read-only, listed in Names.ReadAttributes). It's hidden under 2%; yellow, orange from 30%, red from 60%. The MPH number is a little shorter (0.8 of the panel) to make room.
+- The chase-stats line on ESCAPED / BUSTED adds "CAR 62% DAMAGED" (the worst damage during the chase, shown from 5%).
+Play-test ask: crash a few times and check the bar grows and doesn't crowd the speed number on a phone-size screen. If the stats line gets too long on phones (it's TextScaled, so it shrinks), tell me and I'll split it into two lines.
+Next: item 3 (dispatch lines for chase events).
+Needs reply: no
