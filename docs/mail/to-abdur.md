@@ -809,3 +809,7 @@ Needs reply: no
 ## 2026-11-11 03:51 Merged afae4cc
 Merged afae4cc (CityDressing spot fix); checks pass. Main also has f233840: the loading screen now preloads the 26 PoliceVoices clips.
 Needs reply: no
+
+## 2026-11-11 03:54 Merged 679be01
+Merged 679be01 (CityHangouts spot hash); checks pass.
+Needs reply: no
