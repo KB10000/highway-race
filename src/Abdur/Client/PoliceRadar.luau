@@ -74,6 +74,11 @@ function PoliceRadar.Start()
 	gui.Name = "AbdurRadar"
 	gui.ResetOnSpawn = false
 	gui.Enabled = false
+	local wanted = false
+	-- Off while Nafis's main menu is up (and only on while wanted).
+	Players.LocalPlayer:GetAttributeChangedSignal("InMenu"):Connect(function()
+		gui.Enabled = wanted and Players.LocalPlayer:GetAttribute("InMenu") ~= true
+	end)
 	gui:SetAttribute("Owner", Names.Owner)
 
 	local frame = Instance.new("Frame")
@@ -193,7 +198,8 @@ function PoliceRadar.Start()
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	wantedRemote.OnClientEvent:Connect(function(state: Names.WantedState)
-		gui.Enabled = state.stars > 0
+		wanted = state.stars > 0
+		gui.Enabled = wanted and Players.LocalPlayer:GetAttribute("InMenu") ~= true
 	end)
 
 	local elapsed = 0

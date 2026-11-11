@@ -96,6 +96,7 @@ local function getMenu(): Frame
 	end
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "AbdurMenu"
+	UiKit.HideInMenu(gui) -- the side buttons stay off while Nafis's main menu is up
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 4
 	gui:SetAttribute("Owner", "Abdur")
@@ -170,6 +171,27 @@ function UiKit.MenuButton(name: string, label: string, keyHint: string, order: n
 		end)
 	end
 	return button
+end
+
+-- Nafis's main menu: hide a HUD ScreenGui while LocalPlayer "InMenu" is true.
+function UiKit.HideInMenu(gui: ScreenGui)
+	local player = Players.LocalPlayer
+	local function apply()
+		gui.Enabled = player:GetAttribute("InMenu") ~= true
+	end
+	apply()
+	player:GetAttributeChangedSignal("InMenu"):Connect(apply)
+end
+
+-- Nafis's main menu buttons set LocalPlayer "OpenPanel" = "Garage" | "Career" | "Settings"
+-- (cleared 0.1 s later): run `open` when it names this panel.
+function UiKit.OnOpenPanel(name: string, open: () -> ())
+	local player = Players.LocalPlayer
+	player:GetAttributeChangedSignal("OpenPanel"):Connect(function()
+		if player:GetAttribute("OpenPanel") == name then
+			open()
+		end
+	end)
 end
 
 return UiKit

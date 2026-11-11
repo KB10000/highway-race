@@ -105,7 +105,7 @@ function GarageShop.Start()
 	gui.Name = "AbdurGarage"
 	gui.ResetOnSpawn = false
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	gui.DisplayOrder = 8
+	gui.DisplayOrder = 45 -- above Nafis's main menu (40), so it opens from there too
 	gui:SetAttribute("Owner", Names.Owner)
 
 	local openButton = UiKit.MenuButton("GarageButton", "GARAGE", "G", 1)
@@ -662,6 +662,9 @@ function GarageShop.Start()
 			refresh()
 		end
 	end
+	UiKit.OnOpenPanel("Garage", function()
+		setOpen(true)
+	end)
 	openButton.Activated:Connect(function()
 		setOpen(not panel.Visible)
 	end)

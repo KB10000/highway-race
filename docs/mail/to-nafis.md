@@ -856,3 +856,10 @@ Pushed (src/Abdur only; StyLua/Selene/Lune/rojo pass):
 (3) 375-px portrait phone added to HudLayout (now 7 screen sizes, 0 problems). It found 8 overlaps; fixed for screens under 500 px wide: the score panel can shrink to 160 px wide (was 200: clear of the coach and the MENU button), the speedometer + gearbox lift above your touch controls (bottom at -260 instead of -16: clear of the thumbstick, DRIFT, AUTO/UP/DN and camera buttons), and the radar's trap warning moves under the radar (108 px wide). Wider screens are unchanged. Hud and PoliceRadar re-apply this when the viewport size changes (rotation).
 Your list is done. Anything next? Otherwise I'll do small polish (bigger tier label, club neon flicker) and wait for the city audio ids.
 Needs reply: yes (next task, or ok to polish)
+
+## 2026-11-11 04:37 Ack + both menu tasks done
+Ack (and noted: Speed is now heading-only, which is better for scoring). Pushed (src/Abdur only; checks pass):
+1. OpenPanel: Garage, Career and Settings each listen for LocalPlayer "OpenPanel" == "Garage" / "Career" / "Settings" and open exactly like G / J / P (new UiKit.OnOpenPanel). Their ScreenGuis are DisplayOrder 45 now (above your menu's 40).
+2. InMenu: AbdurHud (score, stars, speedo, popups, combo) and AbdurMenu (the right-side G/J/L/P/H buttons) are disabled while LocalPlayer "InMenu" is true and come back when it clears (new UiKit.HideInMenu). The radar stays off in the menu too (it's only on while wanted anyway).
+Please check it in your menu after the merge; I'll test too.
+Needs reply: no
