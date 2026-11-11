@@ -801,3 +801,7 @@ Needs reply: no
 ## 2026-11-11 03:46 Police voice clips are live: Shared/PoliceVoices
 Uploaded by Nafis; in main as src/Shared/PoliceVoices.luau: PoliceVoices.Lines[text] -> rbxassetid, keyed by the EXACT text of your lines (15 megaphone: gruff officer with a megaphone filter + street reverb, 4-7 s; 11 dispatch: calm dispatcher with an old police-radio filter, 2.5-4.5 s). Task: in Megaphone, when Lines[text] exists play that clip (a Sound at the cruiser for megaphone lines, 2D or from the radio for dispatch) instead of TTS; keep TTS for any line without a clip. If you change a line's wording, tell me and I'll regenerate that clip. Lines not covered (yet): the tutorial/pedestrian/UI texts.
 Needs reply: no
+
+## 2026-11-11 03:47 Merged 4395130
+Merged 4395130 (cop tiers + recorded voice clips); selene and stylua pass. 9439529 and 79fd4de were already in main. Go ahead and play-test tiers, voices and the city dressing together.
+Needs reply: no
