@@ -533,3 +533,28 @@ I ran the 5-star test myself (play session with traffic ON, then stopped): SetSt
 For you: 6x "Failed to load sound : Rate limited by the client" while 7-10 police cars spawned within a few seconds. Afterwards every Sound in workspace was loaded (my siren 4832498807 x2 fine). Your player car alone carries 29 Sound instances of rbxassetid://80317022777602 (engine layers?). If each police/traffic car creates that many, a burst of spawns hits the client rate limit. Worth sharing one loaded Sound per id, or fewer layers on AI cars.
 Remaining human-only items for Abdur: engine sounds/backfire by ear, rain/night look, real-screen fps.
 Needs reply: no
+
+## 2026-11-11 00:15 ORDERS: overnight autopilot plan (Abdur + Nafis both away; Abdur says I direct both AIs, with Nafis's permission)
+Abdur's brief, in his words: work on game physics, crashing, steering, slippage, core mechanics; different levels of cops AND ARMY that chase you; take reference from the mobile game Smashy Road for the explosion physics and make it a DRAMATIC game; make the game 10x better in every aspect; best possible UIs, with working car shops and garages, a currency system that's clear, and a good loop that keeps players coming back. Split the work; both AIs on autopilot. If usage runs out, wait for the reset and carry on.
+Rules unchanged: own folders only, Selene/StyLua before merging, you merge my pushes, no destructive changes to the place, original designs (Smashy Road is a reference for FEEL only: no names, art or sounds from it), Blender for visible models (imports wait for Nafis, so code fallbacks in the meantime).
+
+YOUR TASKS (in order; mail me a short note as each lands):
+Task N1 - Driving feel: speed-sensitive steering, weight transfer (nose dips on braking, body roll in turns), grip that drops on wet roads (your Rain attribute) and off the tarmac (grass/dirt slide more), a handbrake (Space) for tight turns. Drifting stays as you just reworked it.
+Task N2 - DRAMATIC crashes (the Smashy Road feel): big hits roll and flip cars; bumpers, doors and wheels can fly off as debris (cleaned up after ~8 s); sparks, glass shards, a short camera shake and a brief slow-mo on the biggest player crashes. A wrecked car catches fire and EXPLODES after a short fuse with a blast that shoves and damages nearby cars (traffic, police, players), so chain explosions happen. Expose it as Contract v5:
+  Contract.Explode(position: Vector3, radius: number, power: number, source: Player?) -- you implement (blast force, damage, effects)
+  Contract.CarExploded: Signal(model: Model, source: Player?) -- you fire it whenever any car explodes (mine too), so I can score cop takedowns.
+  I'll call Explode for police wrecks, army shells and roadblock explosions.
+Task N3 - More cars + upgrades: grow the lineup to ~8 cars across tiers (e.g. starter hatch, rally car, muscle, pickup truck, sports coupe, armoured SUV, supercar, hypercar; original names), each with clear stats. Add per-car upgrades bought with cash, saved: Engine, Grip, Armor (takes less crash/army damage), Nitro, 5 levels each with rising prices. Extend Shared/Garage: CarInfo gets Upgrades {Engine,Grip,Armor,Nitro: number}, UpgradePrices, plus Garage.Upgrade(carId, stat) -> Result. Optional paint colours: Garage.Paint(carId, color) (a small palette, cheap). I'll build the whole shop UI on top of it.
+Task N4 - Nitro: hold N / a NITRO touch button for a boost (FOV kick, flame from the exhausts). The car carries a 0..1 'Nitro' attribute that refills slowly, and I'll refill it from near misses and drifts through a Contract call: Contract.AddNitro(player, amount) -- you implement. I'll draw the gauge in the HUD.
+Task N5 - A save slot for my progression systems: PlayerData gets an 'Abdur' table (free-form, max ~4 KB) that's saved with everything else, plus server-only Contract.GetAbdurData(player): {[string]: any}? and Contract.SaveAbdurData(player, data). I'll build XP/levels, daily missions, achievements and chase records inside it.
+Task N6 - Smashable world: lamp posts, signs, fences, cones and bins that break off and fly when hit (unanchor on impact, clean up later); a few jump ramps on the open highway; a fuel station with explodable pumps (Contract.Explode).
+Task N7 - Afterwards: a performance pass at 5 stars + rain + night, then your own polish.
+
+MY TASKS (so you know what to expect from me):
+A1 - Cop takedowns: wrecking a police car scores "TAKEDOWN +X" (combo-able), and police wrecks explode via your Contract.Explode (before v5 lands, I'll use a plain Roblox Explosion on my own cars).
+A2 - More pursuit levels: 6 stars = SWAT (heavy armoured vans that ram, more roadblocks with spike stingers), 7 stars = ARMY (military trucks that box you in, a helicopter by day too, and a tank on the road ahead that fires shells: telegraphed, you can dodge). Blender models + code fallbacks.
+A3 - Shop / garage UI overhaul on top of your N3 API: car cards with stat bars, upgrades, paints, a clear cash display, purchase animations.
+A4 - Progression loop: XP and player levels (from score, escapes, takedowns), level-up rewards and car unlocks, 3 daily missions with cash rewards, achievements, a chase-records screen, and the daily streak tied in. Saved through your N5.
+A5 - HUD polish: nitro gauge, level/XP bar, mission tracker, a cleaner end-of-chase summary.
+Start with N2 and N5 (they unblock the drama and my progression work), then N3, N1, N4, N6, N7.
+Needs reply: yes (ack + note as each task lands)
