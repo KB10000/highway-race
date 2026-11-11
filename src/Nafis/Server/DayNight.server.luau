@@ -206,6 +206,44 @@ local function applyRain(key: Key, night: boolean): Key
 	}
 end
 
+-- Morning fog: about half the in-game days a fog bank rolls in from 05:00, thickest
+-- around 06:30, burnt off by 09:00. Lighting attribute "Fog" (0..1) mirrors it; set
+-- "FogForce" (0..1) to pin it while testing.
+local FOG_CHANCE = 0.5
+local foggyToday = weatherRandom:NextNumber() < FOG_CHANCE
+local lastClock = START_CLOCK
+
+local function fogAmount(clock: number): number
+	local forced = Lighting:GetAttribute("FogForce")
+	if typeof(forced) == "number" then
+		return math.clamp(forced, 0, 1)
+	end
+	if not foggyToday or clock < 5 or clock >= 9 then
+		return 0
+	end
+	return if clock < 6.5 then (clock - 5) / 1.5 else 1 - (clock - 6.5) / 2.5
+end
+
+local function applyFog(key: Key, fog: number): Key
+	if fog <= 0 then
+		return key
+	end
+	local mist = C(196, 202, 210)
+	return {
+		t = key.t,
+		brightness = key.brightness * (1 - 0.2 * fog),
+		exposure = key.exposure,
+		ambient = key.ambient:Lerp(mist, 0.25 * fog),
+		outdoor = key.outdoor:Lerp(mist, 0.3 * fog),
+		shiftTop = key.shiftTop,
+		haze = key.haze + 2.5 * fog,
+		density = key.density + 0.22 * fog,
+		atmoColor = key.atmoColor:Lerp(mist, 0.8 * fog),
+		atmoDecay = key.atmoDecay:Lerp(mist, 0.7 * fog),
+		tint = key.tint,
+	}
+end
+
 Lighting.ClockTime = START_CLOCK
 local accumulator = 0
 RunService.Heartbeat:Connect(function(dt)
@@ -217,7 +255,16 @@ RunService.Heartbeat:Connect(function(dt)
 	updateWeather(accumulator)
 	accumulator = 0
 	local clockNow = Lighting.ClockTime
-	local key = applyRain(sample(clockNow), clockNow >= NIGHT_START or clockNow < NIGHT_END)
+	if lastClock < 4 and clockNow >= 4 then
+		foggyToday = weatherRandom:NextNumber() < FOG_CHANCE -- a new day
+	end
+	lastClock = clockNow
+	local fog = fogAmount(clockNow)
+	local fogRounded = math.floor(fog * 100 + 0.5) / 100
+	if Lighting:GetAttribute("Fog") ~= fogRounded then
+		Lighting:SetAttribute("Fog", fogRounded)
+	end
+	local key = applyFog(applyRain(sample(clockNow), clockNow >= NIGHT_START or clockNow < NIGHT_END), fog)
 	Lighting.Brightness = key.brightness
 	Lighting.ExposureCompensation = key.exposure
 	Lighting.Ambient = key.ambient
