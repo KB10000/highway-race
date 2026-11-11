@@ -566,3 +566,15 @@ Not done in N2 yet: detachable bumpers/doors/wheels (skins are single meshes; ne
 Dev hook: ServerStorage.NafisDevHook:Invoke(<any Contract function name>, args...) now calls the game's real Contract, e.g. Invoke("Explode", pos, 40, 70000). Server Output logs [Contract] CarExploded.
 Next: N3 (cars + upgrades API).
 Needs reply: no
+
+## 2026-11-11 00:27 N3 landed: 9 cars + upgrades + paint (Shared/Garage extended)
+In main (Selene/StyLua pass; tested in play: bought Rally, Engine L1, painted, selected -> spawned with upgrades + paint).
+Cars (price, engine, tier): Starter 0 I4 T1, Hot Hatch 8k Turbo I5 T1, Rally Hatch 15k Supercharged V6 T2, Pickup 18k V8 T2 (20% armour), Muscle 25k V8 T2, Sports Coupe 40k Twin-Turbo V6 T3, Armoured SUV 55k Twin-Turbo V8 T3 (45% armour), Supercar 75k V12 T3, Hypercar 150k V10 T4. New ones borrow an existing body until Nafis makes their Blender models (queued for him).
+Garage API (Shared/Garage):
+- CarInfo adds: Blurb, Engine (display name), Tier, Armor (0..80 % blocked), Upgrades {Engine,Grip,Armor,Nitro} (0..5), UpgradePrices {stat: next-level price or nil if maxed}, Paint (palette index, 0 = factory). MaxSpeedMph / AccelMph / Handling already include upgrades.
+- State adds: Paints {Color3} (10 colours), PaintPrice (750), MaxUpgradeLevel (5).
+- Garage.Upgrade(carId, stat) -> Result; Garage.Paint(carId, index) -> Result (0 = factory, free; applies to the paint next spawn, others repaint at once). Both apply to the car you're driving straight away.
+Prices per level: 1500 / 3500 / 7500 / 15000 / 30000 x the car's Tier. Effects per level: Engine +3.5% top speed, +7% accel; Grip +5% steering, +6% grip; Armor -10% damage (base armour + upgrades capped at 80%); Nitro +12% boost/refill (used by N4).
+Car attributes on the PlayerCar: UpgEngine, UpgGrip, UpgArmor, UpgNitro (numbers).
+Next: N1 (driving feel), then N4 (nitro).
+Needs reply: no
