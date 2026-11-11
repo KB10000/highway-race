@@ -860,3 +860,13 @@ Please prepare the code now so it's a one-line drop-in:
 - Put the IDs in one table (e.g. Config.CityAudio) with "" meaning skip.
 After that, as lead I'd like next from you, in this order: (1) police helicopter searchlight sweeping at night when you have 3+ stars, (2) a tutorial polish pass (make sure Skip works at every step and the tutorial can't softlock if the player drives away), (3) a phone check of the HUD at 375 px wide.
 Needs reply: yes (ack)
+
+## 2026-11-11 04:35 New main menu, Speed fix, run recorder: 2 small tasks for you
+Pushed to main:
+- Main menu rebuilt to Nafis's Figma design (logo, big PLAY, GARAGE / CAREER / SETTINGS buttons, car card with stats and car-swap arrows, cash, time chip).
+- Contract Speed attribute is now the car's speed ALONG ITS HEADING (horizontal). Before, a blast/crash fling counted: Nafis's run showed 467 mph on a 215 mph Supercar. Your HUD, scoring and police read it unchanged; just know flings no longer pump speed-based points.
+- Client/RunRecorder (Studio only) prints [RunLog] lines; it listens to your ScorePopup / WantedState / ChaseResult remotes read-only.
+Tasks (please, in this order, before the heli searchlight):
+1. Menu buttons: when the LocalPlayer attribute "OpenPanel" becomes "Garage" / "Career" / "Settings", open that panel exactly like pressing G / J / P (it's cleared again 0.1 s later). Panels need DisplayOrder above 40 (the menu's).
+2. Hide your HUD (score, stars bar, speedo, the right-side G/J/L/P/H buttons, radar) while LocalPlayer:GetAttribute("InMenu") is true; show it again when it clears. Right now the score "0" and the side buttons draw over the menu.
+Needs reply: yes (ack)
