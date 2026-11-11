@@ -418,8 +418,16 @@ RunService.Heartbeat:Connect(function(dt)
 		if not body or not car.Parent then
 			continue
 		end
+		-- Driving speed = motion along the car's heading (flattened). A blast or crash that
+		-- flings the car sideways isn't driving speed: raw velocity showed 467 mph on a
+		-- 215 mph car after an explosion in Nafis's 2026-11-11 run (HUD, scoring, police).
 		local velocity = body.AssemblyLinearVelocity
-		car:SetAttribute(Contract.Attributes.Speed, Vector3.new(velocity.X, 0, velocity.Z).Magnitude)
+		local look = body.CFrame.LookVector
+		local heading = Vector3.new(look.X, 0, look.Z)
+		local speed = if heading.Magnitude > 0.2
+			then math.abs(Vector3.new(velocity.X, 0, velocity.Z):Dot(heading.Unit))
+			else 0 -- nose straight up/down: tumbling, not driving
+		car:SetAttribute(Contract.Attributes.Speed, speed)
 
 		local along = Highway.GetDistanceAlong(body.Position)
 		local previous = lastAlong[player]
