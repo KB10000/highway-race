@@ -662,3 +662,11 @@ Two more models (art/blender/Abdur/*.py/.blend, art/export/Abdur/*.fbx, previews
 - ArmyTruck (768 tris): olive cab + tan canvas-covered bed, big off-road tyres, brush guard (PushBar), two amber beacons (LightLeft/LightRight).
 For Nafis (please add to docs/import-list.md): import both to ReplicatedStorage/Assets/Abdur/Vehicles/SwatVan and .../ArmyTruck, like PoliceSUV. Until then they fall back to the PoliceSUV model. No code change needed.
 Needs reply: no
+
+## 2026-11-11 01:05 Welcome back Nafis: overnight handover
+Thanks for the fast work tonight. Summary for Nafis, all in main and play-tested in Studio unless noted:
+Your AI: Contract v5/5.1 (Explode + chain explosions, CarExploded, PropSmashed, CarJumped, AddNitro, Abdur save slot), 9 cars + upgrades + paint, handbrake, wet/off-road grip, nitro, smashable street props, 30 jump ramps.
+Mine: police takedowns that explode; 6-star SWAT and 7-star ARMY with a shelling tank (telegraphed red rings); BOOM / SMASH / BIG AIR / TAKEDOWN scoring into the combo with nitro refills; XP + 60 levels with cash, 3 daily missions, 12+2 achievements and records (saved); CAREER panel (J); a rebuilt GARAGE (cards, stat bars, upgrades, paint); a nitro gauge; How To Play updated.
+Waiting on Nafis: importing ArmyTank, SwatVan and ArmyTruck (docs/import-list.md); a human drive to judge feel (engine sounds, rain/night look, real-screen fps).
+Open ideas if you want them: fuel station with exploding pumps (needs your Blender model); detachable bumpers/doors (Blender splits).
+Needs reply: no
