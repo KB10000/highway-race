@@ -16,6 +16,10 @@ export type Vehicle = {
 	StraightenRate: number, -- how fast the car lines up with the road after you let go of steering
 	GripAccel: number, -- studs/s^2 the drive force can apply (arcade grip)
 	Engine: string?, -- key into CarConfig.Engines (sound character); default "I4"
+	Tier: number?, -- 1..4, scales upgrade prices (default 1)
+	Armor: number?, -- 0..1 base crash/blast damage reduction (default 0)
+	Skin: string?, -- Blender skin to use (Assets/Nafis/Vehicles/<Skin>); default = the car's id
+	Blurb: string?, -- one line for the shop card
 }
 
 -- Engine sound character. Every engine is built from the licensed engine loop, layered
@@ -224,13 +228,147 @@ local Vehicles: { [string]: Vehicle } = {
 		StraightenRate = 1,
 		GripAccel = 420,
 		Engine = "V12",
+		Tier = 3,
+		Blurb = "Screaming V12. Fast and sharp.",
 	},
+	-- Newer cars (2026-11-11). Until their Blender models exist they borrow the
+	-- closest existing body (Skin).
+	Rally = {
+		DisplayName = "Rally Hatch",
+		Price = 15000,
+		Size = Vector3.new(6.9, 2.5, 13),
+		MaxSpeedMph = 175,
+		ReverseMph = 28,
+		AccelMph = 58,
+		BrakeMph = 140,
+		CoastMph = 10,
+		SteerRateLow = 2.6,
+		SteerRateHigh = 1.05,
+		SteerFullMph = 16,
+		StraightenRate = 1.1,
+		GripAccel = 400,
+		Engine = "V6SC",
+		Tier = 2,
+		Skin = "HotHatch",
+		Blurb = "Supercharged V6. Quick off the line, loves to drift.",
+	},
+	Pickup = {
+		DisplayName = "Pickup",
+		Price = 18000,
+		Size = Vector3.new(7.6, 3.0, 17),
+		MaxSpeedMph = 170,
+		ReverseMph = 25,
+		AccelMph = 48,
+		BrakeMph = 110,
+		CoastMph = 11,
+		SteerRateLow = 1.9,
+		SteerRateHigh = 0.7,
+		SteerFullMph = 20,
+		StraightenRate = 0.9,
+		GripAccel = 340,
+		Engine = "V8",
+		Tier = 2,
+		Armor = 0.2,
+		Skin = "Muscle",
+		Blurb = "Big V8 truck. Shrugs off a few hits.",
+	},
+	Coupe = {
+		DisplayName = "Sports Coupe",
+		Price = 40000,
+		Size = Vector3.new(7.2, 2.2, 15),
+		MaxSpeedMph = 200,
+		ReverseMph = 25,
+		AccelMph = 60,
+		BrakeMph = 150,
+		CoastMph = 9,
+		SteerRateLow = 2.5,
+		SteerRateHigh = 0.95,
+		SteerFullMph = 18,
+		StraightenRate = 1,
+		GripAccel = 410,
+		Engine = "V6TT",
+		Tier = 3,
+		Skin = "Supercar",
+		Blurb = "Twin-turbo V6. Balanced and grippy.",
+	},
+	Armored = {
+		DisplayName = "Armoured SUV",
+		Price = 55000,
+		Size = Vector3.new(7.8, 3.4, 17),
+		MaxSpeedMph = 180,
+		ReverseMph = 25,
+		AccelMph = 52,
+		BrakeMph = 120,
+		CoastMph = 10,
+		SteerRateLow = 1.9,
+		SteerRateHigh = 0.72,
+		SteerFullMph = 20,
+		StraightenRate = 0.9,
+		GripAccel = 360,
+		Engine = "V8TT",
+		Tier = 3,
+		Armor = 0.45,
+		Skin = "Muscle",
+		Blurb = "Twin-turbo V8 tank. Takes a beating.",
+	},
+	Hypercar = {
+		DisplayName = "Hypercar",
+		Price = 150000,
+		Size = Vector3.new(7.4, 1.9, 15.5),
+		MaxSpeedMph = 235,
+		ReverseMph = 25,
+		AccelMph = 72,
+		BrakeMph = 170,
+		CoastMph = 8,
+		SteerRateLow = 2.5,
+		SteerRateHigh = 0.95,
+		SteerFullMph = 18,
+		StraightenRate = 1,
+		GripAccel = 450,
+		Engine = "V10",
+		Tier = 4,
+		Skin = "Supercar",
+		Blurb = "V10 hypercar. The fastest thing on the road.",
+	},
+}
+
+-- Per-car upgrades (Garage.Upgrade): 5 levels each, bought with cash.
+local UPGRADE_LEVEL_PRICES = { 1500, 3500, 7500, 15000, 30000 } -- x the car's Tier
+local Upgrades = {
+	Stats = { "Engine", "Grip", "Armor", "Nitro" },
+	MaxLevel = 5,
+	LevelPrices = UPGRADE_LEVEL_PRICES,
+	-- Effect per level:
+	EngineSpeed = 0.035, -- +3.5% top speed
+	EngineAccel = 0.07, -- +7% acceleration
+	GripSteer = 0.05, -- +5% steering rates
+	GripAccel = 0.06, -- +6% grip force
+	ArmorPerLevel = 0.1, -- -10% damage taken (adds to the car's base Armor, capped at 0.8)
+	NitroPerLevel = 0.12, -- +12% nitro boost and refill
+}
+
+-- Paint shop (Garage.Paint): palette index -> colour. Index 0 = factory colour.
+local PAINT_PRICE = 750
+local Paints = {
+	Color3.fromRGB(214, 40, 40), -- red
+	Color3.fromRGB(30, 110, 220), -- blue
+	Color3.fromRGB(245, 180, 20), -- yellow
+	Color3.fromRGB(40, 170, 90), -- green
+	Color3.fromRGB(150, 60, 200), -- purple
+	Color3.fromRGB(235, 235, 235), -- white
+	Color3.fromRGB(25, 25, 28), -- black
+	Color3.fromRGB(255, 120, 20), -- orange
+	Color3.fromRGB(120, 125, 130), -- gunmetal
+	Color3.fromRGB(255, 90, 170), -- pink
 }
 
 local CarConfig = {
 	DefaultVehicle = "Starter",
 	Vehicles = Vehicles,
 	Engines = Engines,
+	Upgrades = Upgrades,
+	Paints = Paints,
+	PaintPrice = PAINT_PRICE,
 	-- Engines for AI cars, by traffic skin / police kind (quieter, see CarSounds).
 	TrafficEngines = { Sedan = "I4", Hatchback = "I4", SUV = "V6", BoxTruck = "V8" },
 	-- Police, by the cruiser's "Agency" attribute (Abdur's): County runs old V8s,
@@ -341,6 +479,32 @@ local CarConfig = {
 -- Stats for a vehicle id, falling back to the default car for unknown ids.
 function CarConfig.GetVehicle(id: any): Vehicle
 	return Vehicles[id] or Vehicles[CarConfig.DefaultVehicle]
+end
+
+-- Cash price of taking `stat` from `level - 1` to `level` on a car.
+function CarConfig.UpgradePrice(vehicleId: any, level: number): number?
+	local price = UPGRADE_LEVEL_PRICES[level]
+	if not price then
+		return nil
+	end
+	return price * (CarConfig.GetVehicle(vehicleId).Tier or 1)
+end
+
+export type UpgradeLevels = { Engine: number, Grip: number, Armor: number, Nitro: number }
+
+-- Upgrade levels read from a car model's attributes (UpgEngine, UpgGrip, ...).
+function CarConfig.ReadUpgrades(car: Instance): UpgradeLevels
+	local function level(name: string): number
+		local value = car:GetAttribute(`Upg{name}`)
+		return if typeof(value) == "number" then math.clamp(math.floor(value), 0, Upgrades.MaxLevel) else 0
+	end
+	return { Engine = level("Engine"), Grip = level("Grip"), Armor = level("Armor"), Nitro = level("Nitro") }
+end
+
+-- Damage multiplier (0.2..1) for a car: base Armor plus Armor upgrades.
+function CarConfig.DamageTaken(vehicleId: any, armorLevel: number): number
+	local armor = (CarConfig.GetVehicle(vehicleId).Armor or 0) + armorLevel * Upgrades.ArmorPerLevel
+	return 1 - math.min(armor, 0.8)
 end
 
 return CarConfig

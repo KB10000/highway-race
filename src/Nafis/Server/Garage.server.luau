@@ -39,17 +39,33 @@ local function buildState(player: Player)
 		return nil
 	end
 	local cars = {}
+	local U = CarConfig.Upgrades
 	for id, vehicle in CarConfig.Vehicles do
+		local levels = (data.Upgrades or {})[id] or {}
+		local upgrades, prices = {}, {}
+		for _, stat in U.Stats do
+			local level = levels[stat] or 0
+			upgrades[stat] = level
+			prices[stat] = CarConfig.UpgradePrice(id, level + 1) -- nil at max level
+		end
 		table.insert(cars, {
 			Id = id,
 			DisplayName = vehicle.DisplayName,
+			Blurb = vehicle.Blurb,
+			Engine = CarConfig.Engines[vehicle.Engine or "I4"].DisplayName,
+			Tier = vehicle.Tier or 1,
 			Price = vehicle.Price,
-			MaxSpeedMph = vehicle.MaxSpeedMph,
-			AccelMph = vehicle.AccelMph,
+			-- Stats include Engine / Grip upgrades.
+			MaxSpeedMph = math.floor(vehicle.MaxSpeedMph * (1 + upgrades.Engine * U.EngineSpeed) + 0.5),
+			AccelMph = math.floor(vehicle.AccelMph * (1 + upgrades.Engine * U.EngineAccel) + 0.5),
 			BrakeMph = vehicle.BrakeMph,
-			Handling = handlingScore(vehicle),
+			Handling = math.min(handlingScore(vehicle) + upgrades.Grip * 6, 100),
+			Armor = math.floor((1 - CarConfig.DamageTaken(id, upgrades.Armor)) * 100 + 0.5), -- % damage blocked
 			Owned = table.find(data.OwnedCars, id) ~= nil,
 			Selected = data.SelectedCar == id,
+			Upgrades = upgrades,
+			UpgradePrices = prices,
+			Paint = (data.Paint or {})[id] or 0,
 		})
 	end
 	table.sort(cars, function(a, b)
@@ -58,7 +74,14 @@ local function buildState(player: Player)
 		end
 		return a.Id < b.Id
 	end)
-	return { Cash = data.Cash, Selected = data.SelectedCar, Cars = cars }
+	return {
+		Cash = data.Cash,
+		Selected = data.SelectedCar,
+		Cars = cars,
+		Paints = CarConfig.Paints,
+		PaintPrice = CarConfig.PaintPrice,
+		MaxUpgradeLevel = U.MaxLevel,
+	}
 end
 
 local function result(player: Player, ok: boolean, message: string, appliesNextSpawn: boolean?)
@@ -71,7 +94,7 @@ local function currentCarId(player: Player): string?
 	return if typeof(id) == "string" then id else nil
 end
 
-local handlers: { [string]: (Player, any) -> any } = {}
+local handlers: { [string]: (Player, any, any) -> any } = {}
 
 function handlers.Get(player: Player)
 	return buildState(player)
@@ -124,7 +147,85 @@ function handlers.Select(player: Player, vehicleId: any)
 	return result(player, true, `Driving the {vehicle.DisplayName}`)
 end
 
-garageRemote.OnServerInvoke = function(player: Player, action: any, vehicleId: any)
+-- Upgrade one stat of an owned car by one level.
+function handlers.Upgrade(player: Player, vehicleId: any, stat: any)
+	local vehicle = typeof(vehicleId) == "string" and CarConfig.Vehicles[vehicleId]
+	if not vehicle then
+		return result(player, false, "Unknown car")
+	end
+	if typeof(stat) ~= "string" or not table.find(CarConfig.Upgrades.Stats, stat) then
+		return result(player, false, "Unknown upgrade")
+	end
+	local data = PlayerData.Get(player)
+	if not data then
+		return result(player, false, "Still loading your save")
+	end
+	if not table.find(data.OwnedCars, vehicleId) then
+		return result(player, false, `You don't own the {vehicle.DisplayName}`)
+	end
+	local levels = (data.Upgrades or {})[vehicleId] or {}
+	local level = (levels[stat] or 0) + 1
+	local price = CarConfig.UpgradePrice(vehicleId, level)
+	if not price then
+		return result(player, false, `{stat} is maxed out`)
+	end
+	if data.Cash < price then
+		return result(player, false, "Not enough cash")
+	end
+	PlayerData.Update(player, function(d)
+		d.Cash -= price
+		d.Upgrades = d.Upgrades or {}
+		d.Upgrades[vehicleId] = d.Upgrades[vehicleId] or {}
+		d.Upgrades[vehicleId][stat] = level
+	end)
+	-- Driving it now? Apply straight away.
+	local car = Contract.GetPlayerCar(player)
+	if car and car:GetAttribute("VehicleId") == vehicleId then
+		car:SetAttribute(`Upg{stat}`, level)
+	end
+	return result(player, true, `{stat} upgraded to level {level}`)
+end
+
+-- Repaint an owned car with palette colour `index` (0 = factory colour, free).
+function handlers.Paint(player: Player, vehicleId: any, index: any)
+	local vehicle = typeof(vehicleId) == "string" and CarConfig.Vehicles[vehicleId]
+	if not vehicle then
+		return result(player, false, "Unknown car")
+	end
+	if typeof(index) ~= "number" or index ~= math.floor(index) or index < 0 or index > #CarConfig.Paints then
+		return result(player, false, "Unknown colour")
+	end
+	local data = PlayerData.Get(player)
+	if not data then
+		return result(player, false, "Still loading your save")
+	end
+	if not table.find(data.OwnedCars, vehicleId) then
+		return result(player, false, `You don't own the {vehicle.DisplayName}`)
+	end
+	if ((data.Paint or {})[vehicleId] or 0) == index then
+		return result(player, true, "Already that colour")
+	end
+	local price = if index == 0 then 0 else CarConfig.PaintPrice
+	if data.Cash < price then
+		return result(player, false, "Not enough cash")
+	end
+	PlayerData.Update(player, function(d)
+		d.Cash -= price
+		d.Paint = d.Paint or {}
+		d.Paint[vehicleId] = if index == 0 then nil else index
+	end)
+	local car = Contract.GetPlayerCar(player)
+	if car and car:GetAttribute("VehicleId") == vehicleId and index > 0 then
+		for _, part in car:GetChildren() do
+			if part:IsA("BasePart") and (part.Name == "Body" or part.Name == "Roof" or part.Name == "Mirrors") then
+				part.Color = CarConfig.Paints[index]
+			end
+		end
+	end
+	return result(player, true, if index == 0 then "Factory colour (next spawn)" else "Painted")
+end
+
+garageRemote.OnServerInvoke = function(player: Player, action: any, vehicleId: any, extra: any)
 	local handler = typeof(action) == "string" and handlers[action]
 	if not handler then
 		return result(player, false, "Unknown request")
@@ -136,7 +237,7 @@ garageRemote.OnServerInvoke = function(player: Player, action: any, vehicleId: a
 		end
 		lastRequest[player] = now
 	end
-	return handler(player, vehicleId)
+	return handler(player, vehicleId, extra)
 end
 
 -- Keep open shop screens up to date (cash from escapes, purchases...).

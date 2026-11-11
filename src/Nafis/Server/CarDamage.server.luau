@@ -13,6 +13,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
+local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
 
 local CRASH_DAMAGE = 0.12
 local WRECK_DAMAGE = 0.4
@@ -150,6 +151,8 @@ local function apply(car: Model, damage: number)
 end
 
 local function addDamage(car: Model, amount: number)
+	-- Armour (the car's own + Garage upgrades) cuts every hit.
+	amount *= CarConfig.DamageTaken(car:GetAttribute("VehicleId"), CarConfig.ReadUpgrades(car).Armor)
 	local damage = math.clamp((tonumber(car:GetAttribute("Damage")) or 0) + amount, 0, 1)
 	car:SetAttribute("Damage", damage)
 	apply(car, damage)
