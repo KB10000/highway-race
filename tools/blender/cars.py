@@ -253,6 +253,15 @@ def build_from_spec(s):
         bevel(box, 0.1, 2, angle=30)
         smooth(box)
 
+    # Optional named extra boxes (light bars, stripes, ladders): each entry is
+    # {"name", "rgb", "boxes": [((sx, sy, sz), (cx, cy, cz)), ...], "emission"?}.
+    for extra in s.get("extras", []):
+        mat = material(extra["name"] + "Mat", extra["rgb"], rough=0.4, emission=extra.get("emission", 0.0))
+        bm = bmesh.new()
+        for size, center in extra["boxes"]:
+            add_box(bm, size, center)
+        bevel(link_mesh(extra["name"], bm, mat), 0.04)
+
     # Mirrors on the doors.
     bm = bmesh.new()
     for side in (-1, 1):
@@ -573,6 +582,43 @@ SPECS["GT"] = scaled(  # GT-R8: the supercar's lines, longer, a touch taller, wi
 )
 SPECS["SportSedan"] = scaled(  # sport sedan: the traffic sedan, lowered, sport wheels
     "Sedan", "SportSedanCar", (0.1, 0.12, 0.16), 14.6, 7.1, height=0.92, ride=-0.12, wheel_r=1.22, wheel_w=1.05
+)
+
+
+# Emergency traffic (Server/Traffic, rare): light bars "LightBarA" / "LightBarB" flash in
+# turn at runtime (Client/CarLights). Exported as TrafficAmbulance / TrafficFireTruck.
+def _emergency(base_name, export_name, paint, length, cargo_paint, bar_y, bar_z, extras):
+    spec = scaled(base_name, export_name, paint, length, 7.6, height=1.0)
+    k = length / SPECS[base_name]["length"]
+    cargo = dict(SPECS[base_name]["cargo"])
+    cargo.update({"y0": cargo["y0"] * k, "y1": cargo["y1"] * k, "paint": cargo_paint})
+    spec["cargo"] = cargo
+    spec["extras"] = [
+        {"name": "LightBarA", "rgb": (1.0, 0.1, 0.1), "emission": 3.0, "boxes": [((1.6, 0.8, 0.45), (-1.2, bar_y, bar_z))]},
+        {"name": "LightBarB", "rgb": (1.0, 0.95, 0.9), "emission": 3.0, "boxes": [((1.6, 0.8, 0.45), (1.2, bar_y, bar_z))]},
+    ] + extras
+    return spec
+
+
+_k_amb = 18.0 / 22.0
+SPECS["Ambulance"] = _emergency(
+    "BoxTruck", "TrafficAmbulance", (0.95, 0.95, 0.93), 18.0, (0.96, 0.96, 0.94), -7.4 * _k_amb, 7.55,
+    [
+        {"name": "Stripe", "rgb": (0.85, 0.08, 0.08), "boxes": [((7.75, 15.0 * _k_amb, 0.9), (0, 2.8 * _k_amb, 5.2))]},
+        # Corner lights on the box, alternating with the cab bar.
+        {"name": "LightBarB2", "rgb": (1.0, 0.1, 0.1), "emission": 3.0,
+         "boxes": [((0.5, 0.5, 0.5), (-3.6, 10.6 * _k_amb, 9.7)), ((0.5, 0.5, 0.5), (3.6, 10.6 * _k_amb, 9.7))]},
+    ],
+)
+_k_fire = 26.0 / 22.0
+SPECS["FireTruck"] = _emergency(
+    "BoxTruck", "TrafficFireTruck", (0.75, 0.05, 0.05), 26.0, (0.72, 0.05, 0.05), -7.4 * _k_fire, 7.55,
+    [
+        {"name": "Ladder", "rgb": (0.75, 0.76, 0.78),
+         "boxes": [((0.3, 20.0, 0.3), (-1.2, 2.4 * _k_fire, 10.4)), ((0.3, 20.0, 0.3), (1.2, 2.4 * _k_fire, 10.4))]
+         + [((2.4, 0.2, 0.2), (0, -6.6 + i * 1.6, 10.4)) for i in range(13)]},
+        {"name": "Stripe", "rgb": (0.95, 0.85, 0.2), "boxes": [((7.75, 26.0 * 0.62, 0.5), (0, 2.8 * _k_fire, 4.0))]},
+    ],
 )
 
 

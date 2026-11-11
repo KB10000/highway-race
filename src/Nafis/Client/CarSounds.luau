@@ -563,9 +563,32 @@ function CarSounds.Start()
 			end
 		end)
 	end
-	CollectionService:GetInstanceAddedSignal(Contract.Tags.TrafficCar):Connect(watchHonk)
+	-- Ambulances / fire trucks (Server/Traffic, attribute "Siren"): a looping siren heard
+	-- from far off, gone with the car.
+	local function watchSiren(traffic: Instance)
+		if D.Siren == "" or not traffic:GetAttribute("Siren") then
+			return
+		end
+		task.spawn(function()
+			local body = (traffic :: Model).PrimaryPart or traffic:WaitForChild("Body", 5)
+			if not body or not body:IsA("BasePart") then
+				return
+			end
+			local siren = makeSound(D.Siren, D.SirenVolume, body, true)
+			siren.RollOffMode = Enum.RollOffMode.InverseTapered
+			siren.RollOffMinDistance = 40
+			siren.RollOffMaxDistance = 600
+			siren.PlaybackSpeed = 0.97 + math.random() * 0.06
+			siren:Play()
+		end)
+	end
+	CollectionService:GetInstanceAddedSignal(Contract.Tags.TrafficCar):Connect(function(traffic)
+		watchHonk(traffic)
+		watchSiren(traffic)
+	end)
 	for _, traffic in CollectionService:GetTagged(Contract.Tags.TrafficCar) do
 		watchHonk(traffic)
+		watchSiren(traffic)
 	end
 	RunService.Heartbeat:Connect(update)
 end

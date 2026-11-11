@@ -50,6 +50,7 @@ type TrafficCar = {
 	changeAt: number, -- os.clock() when the signalled car starts moving over
 	changing: boolean, -- moving over / settling into the new lane
 	yieldUntil: number, -- os.clock() until which this driver is easing off for police
+	emergency: boolean, -- ambulance / fire truck: fast, siren, never yields or wanders
 	halfWidth: number, -- half the visible (skin) width, for near-miss gaps
 	drive: LinearVelocity,
 	lane: number,
@@ -192,16 +193,43 @@ local function spawnTraffic(lane: number, south: boolean, along: number)
 	local heading = if south then -Highway.Direction else Highway.Direction
 	local colors = TrafficConfig.Colors
 	local kind = pickType(lane)
+	-- Now and then an ambulance or fire truck in the fast lane (once its model exists).
+	local emergency = false
+	if lane == 1 and random:NextNumber() < TrafficConfig.EmergencyChance then
+		local options = TrafficConfig.Emergency
+		local pick = options[random:NextInteger(1, #options)]
+		if CarBuilder.FindSkin({ "Traffic", pick.Skin }) then
+			kind, emergency = pick, true
+		end
+	end
 	-- A few yellow cabs on the highway too (more in the city, Server/CityTraffic).
-	local cab = kind.Skin == "Sedan" and random:NextNumber() < 0.15
-	local model = CarBuilder.BuildTrafficCar(
-		CFrame.lookAt(position, position + heading),
-		kind.Size,
-		if cab then Color3.fromRGB(245, 190, 20) else colors[random:NextInteger(1, #colors)],
-		kind.Skin
-	)
+	local cab = not emergency and kind.Skin == "Sedan" and random:NextNumber() < 0.15
+	local paint = if emergency
+		then (if kind.Skin == "FireTruck" then Color3.fromRGB(190, 18, 18) else Color3.fromRGB(240, 240, 236))
+		elseif cab then Color3.fromRGB(245, 190, 20)
+		else colors[random:NextInteger(1, #colors)]
+	local model = CarBuilder.BuildTrafficCar(CFrame.lookAt(position, position + heading), kind.Size, paint, kind.Skin)
 	if cab then
 		CarBuilder.AddTaxiSign(model)
+	end
+	if emergency then
+		-- Imported FBX parts arrive grey: finish the emergency-only pieces by name.
+		for _, part in model:GetDescendants() do
+			if part:IsA("BasePart") then
+				if part.Name == "Cargo" then
+					part.Color = paint
+				elseif part.Name == "Stripe" then
+					part.Color = if kind.Skin == "FireTruck"
+						then Color3.fromRGB(240, 210, 60)
+						else Color3.fromRGB(210, 20, 20)
+				elseif part.Name == "Ladder" then
+					part.Color = Color3.fromRGB(190, 192, 196)
+					part.Material = Enum.Material.Metal
+				end
+			end
+		end
+		model:SetAttribute("Emergency", true)
+		model:SetAttribute("Siren", true)
 	end
 	model:SetAttribute("TrafficType", kind.Skin)
 	model:SetAttribute("Owner", "Nafis")
@@ -235,6 +263,7 @@ local function spawnTraffic(lane: number, south: boolean, along: number)
 		changeAt = 0,
 		changing = false,
 		yieldUntil = 0,
+		emergency = emergency,
 	}
 end
 
@@ -294,6 +323,12 @@ local function chasingPolice(): { Siren }
 			})
 		end
 	end
+	-- Our own ambulances / fire trucks run sirens too.
+	for _, car in traffic do
+		if car.emergency then
+			table.insert(list, { along = car.along, lateral = car.lateral, south = car.south })
+		end
+	end
 	return list
 end
 
@@ -330,10 +365,10 @@ end
 
 -- Lane-change thinking, signalling and speed easing for one car (DRIVE_INTERVAL step).
 local function updateLaneChange(car: TrafficCar, now: number, playerCars: { PlayerCar }, sirens: { Siren })
-	if #sirens > 0 then
+	if #sirens > 0 and not car.emergency then
 		yieldToPolice(car, now, sirens, playerCars)
 	end
-	if not car.pendingLane and not car.changing and now >= car.nextThink then
+	if not car.emergency and not car.pendingLane and not car.changing and now >= car.nextThink then
 		car.nextThink = now + random:NextNumber(LANE_THINK_MIN, LANE_THINK_MAX)
 		if random:NextNumber() < LANE_CHANGE_CHANCE then
 			local target = car.lane + (if random:NextNumber() < 0.5 then -1 else 1)
@@ -364,6 +399,19 @@ local function updateLaneChange(car: TrafficCar, now: number, playerCars: { Play
 
 	-- Ease to the lane's speed (slower while making way for police).
 	local want = laneSpeed(car.lane) * (if now < car.yieldUntil then YIELD_SPEED else 1)
+	if car.emergency then
+		-- Fast, but never into the back of someone who could not get out of the way.
+		want = laneSpeed(car.lane) * TrafficConfig.EmergencySpeed
+		local sign = if car.south then -1 else 1
+		for _, other in traffic do
+			if other ~= car and other.south == car.south and other.lane == car.lane then
+				local ahead = (other.along - car.along) * sign
+				if ahead > 0 and ahead < 70 then
+					want = math.min(want, other.speed)
+				end
+			end
+		end
+	end
 	setAttr(car.model, "Yielding", if now < car.yieldUntil then true else nil) -- making way for police
 	if car.speed < want then
 		car.speed = math.min(car.speed + ACCEL * DRIVE_INTERVAL, want)

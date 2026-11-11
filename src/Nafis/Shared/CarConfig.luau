@@ -519,6 +519,14 @@ local CarConfig = {
 			{ Skin = "SUV", Size = Vector3.new(7.2, 3.4, 15.5), Weight = 2 },
 			{ Skin = "BoxTruck", Size = Vector3.new(7.6, 4, 22), Weight = 1, Lanes = { 3, 4 } },
 		},
+		-- Emergency vehicles (Server/Traffic): a rare spawn, fast in lane 1 with lights and
+		-- siren; traffic makes way. Only spawned once their Blender model is imported.
+		Emergency = {
+			{ Skin = "Ambulance", Size = Vector3.new(7.6, 4, 18), Weight = 2 },
+			{ Skin = "FireTruck", Size = Vector3.new(7.6, 4, 26), Weight = 1 },
+		},
+		EmergencyChance = 0.025, -- per highway spawn
+		EmergencySpeed = 1.3, -- x the fast lane's speed
 		-- Each lane has one speed so traffic never rear-ends itself: lane 1 (left) is
 		-- fastest, the last lane slowest.
 		FastLaneMph = 70,
@@ -597,6 +605,8 @@ local CarConfig = {
 		Horn = {} :: { string }, -- a traffic car you cut past within HornDistance may honk
 		HornChance = 0.35,
 		HornDistance = 7,
+		Siren = "", -- loop on emergency traffic (Server/Traffic sets the model attribute Siren)
+		SirenVolume = 1.2,
 	},
 
 	Camera = {

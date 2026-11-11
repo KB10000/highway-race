@@ -223,6 +223,54 @@ for _, tag in { Contract.Tags.TrafficCar, Contract.Tags.PlayerCar } do
 	CollectionService:GetInstanceRemovedSignal(tag):Connect(untrack)
 end
 
+-- Emergency light bars (Server/Traffic ambulances and fire trucks): LightBarA flashes red,
+-- LightBarB / LightBarB2 white, in turn, with a glow light while the car is near.
+local FLASH_PERIOD = 0.25
+local EMERGENCY_GLOW_RANGE = 260
+local emergencyGlow: { [Model]: PointLight } = {}
+local lastFlash: boolean? = nil
+RunService.Heartbeat:Connect(function()
+	local phase = os.clock() % (FLASH_PERIOD * 2) < FLASH_PERIOD
+	if phase == lastFlash then
+		return
+	end
+	lastFlash = phase
+	local camera = workspace.CurrentCamera
+	local camPos = if camera then camera.CFrame.Position else Vector3.zero
+	for model in cars do
+		if not model:GetAttribute("Emergency") or model:GetAttribute(Contract.Attributes.Wrecked) then
+			continue
+		end
+		for _, part in model:GetDescendants() do
+			if part:IsA("BasePart") and string.sub(part.Name, 1, 8) == "LightBar" then
+				local isA = part.Name == "LightBarA"
+				local lit = if isA then phase else not phase
+				part.Material = if lit then Enum.Material.Neon else Enum.Material.SmoothPlastic
+				part.Color = if isA
+					then (if lit then Color3.fromRGB(255, 30, 30) else Color3.fromRGB(90, 10, 10))
+					else (if lit then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(110, 110, 110))
+			end
+		end
+		local body = model.PrimaryPart
+		if body then
+			local glow = emergencyGlow[model]
+			if not glow then
+				local light = Instance.new("PointLight")
+				light.Range = 26
+				light.Brightness = 3
+				light.Parent = body
+				emergencyGlow[model] = light
+				model.Destroying:Once(function()
+					emergencyGlow[model] = nil
+				end)
+				glow = light
+			end
+			glow.Enabled = (body.Position - camPos).Magnitude < EMERGENCY_GLOW_RANGE
+			glow.Color = if phase then Color3.fromRGB(255, 40, 40) else Color3.fromRGB(220, 230, 255)
+		end
+	end
+end)
+
 local lastOn: boolean? = nil
 RunService.Heartbeat:Connect(function()
 	local on = os.clock() % BLINK_PERIOD < BLINK_PERIOD / 2
