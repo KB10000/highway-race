@@ -49,3 +49,4 @@ In audio-raw/elevenlabs/city/: Club_House, Club_HipHop, Cafe_Jazz (music), Cafe_
 Two ways:
 - Easiest: Studio -> Assistant -> Settings -> MCP Permissions -> add the folder audio-raw\elevenlabs\city to the approved upload directories, and tell me. I'll upload, grant to the experience and wire them myself.
 - Or: listen, pick A or B of each, and bulk-import the 7 picks in Asset Manager like before.
+Also ready: driving sounds in audio-raw/elevenlabs/drive/ (Tyre_Screech, Crash_Heavy, Crash_Light, Barrier_Scrape, Wind_Speed, Horn_Angry; 3 takes each). Approving the folder audio-raw\elevenlabs (covers both subfolders) lets me upload everything in one go.
