@@ -92,6 +92,27 @@ local MEGAPHONE_LINES = {
 		"Air unit overhead. We have eyes on you!",
 		"Air one has the suspect in the light!",
 	},
+	-- Dispatch radio reacting to the chase (see `dispatch` below).
+	Drift = {
+		"Suspect is sliding the vehicle sideways through traffic!",
+		"He's drifting the car, keep your distance!",
+	},
+	Combo = {
+		"Suspect is threading through traffic, near collisions reported!",
+		"Multiple near misses, all units use caution!",
+	},
+	Smoking = {
+		"Suspect vehicle is damaged and smoking!",
+		"Be advised, suspect vehicle is leaking smoke, it can't last long!",
+	},
+	UTurn = {
+		"Suspect has crossed over and is now {dir}!",
+		"He turned around! Suspect now heading {dir}!",
+	},
+	LostVisual = {
+		"We've lost visual on the suspect, check the side streets!",
+		"No eyes on the suspect, units search the area!",
+	},
 }
 
 local function pickLine(kind: string, direction: string?): string
@@ -208,7 +229,22 @@ type Chase = {
 	nextMegaphone: number, -- os.clock() of the next random megaphone line
 	frame: Frame, -- carriageway the player is on (police and traps work in its coordinates)
 	stats: Names.ChaseStats, -- shown on the ESCAPED / BUSTED card
+	lastDispatch: number, -- os.clock() of the last dispatch radio line
+	saidSmoking: boolean, -- "suspect vehicle is smoking" already said this chase
+	saidLost: boolean, -- "lost visual" said for the current hiding stretch
 }
+
+-- Dispatch radio line about the chase (kind = MEGAPHONE_LINES key), at most one per
+-- DispatchCooldown seconds so the radio doesn't chatter. Returns whether it was said.
+local function dispatch(player: Player, chase: Chase, kind: string): boolean
+	local now = os.clock()
+	if chase.stars == 0 or now - chase.lastDispatch < PoliceConfig.DispatchCooldown then
+		return false
+	end
+	chase.lastDispatch = now
+	megaphone(player, nil, kind, chase.frame.name)
+	return true
+end
 
 local function newStats(): Names.ChaseStats
 	return { topMph = 0, nearMisses = 0, copsWrecked = 0, spiked = false, worstDamage = 0 }
@@ -265,6 +301,9 @@ local function getChase(player: Player): Chase
 			nextMegaphone = 0,
 			frame = NORTH,
 			stats = newStats(),
+			lastDispatch = -math.huge,
+			saidSmoking = false,
+			saidLost = false,
 		}
 		chases[player] = chase
 	end
@@ -1223,6 +1262,7 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 			table.clear(chase.roadblocks)
 			table.clear(chase.spikes)
 			chase.respawnAt = now + 2
+			dispatch(player, chase, "UTurn")
 		end
 	end
 	-- Highway loop: if the player jumped by the wrap distance since the last tick, move
@@ -1250,6 +1290,9 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 	if chase.stars > 0 then
 		local damage = tonumber(car:GetAttribute(Names.ReadAttributes.Damage)) or 0
 		chase.stats.worstDamage = math.max(chase.stats.worstDamage, damage)
+		if damage >= PoliceConfig.DispatchSmokingDamage and not chase.saidSmoking then
+			chase.saidSmoking = dispatch(player, chase, "Smoking")
+		end
 	end
 	if mph > PoliceConfig.SpeedingMph then
 		Police.AddHeat(player, PoliceConfig.HeatPerSecondSpeeding * TICK)
@@ -1299,8 +1342,12 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 
 	if not policeCanSee(player, chase, car, body, offHighway) then
 		chase.unseen += TICK
+		if offHighway and chase.unseen >= PoliceConfig.DispatchLostVisualAfter and not chase.saidLost then
+			chase.saidLost = dispatch(player, chase, "LostVisual")
+		end
 	else
 		chase.unseen = 0
+		chase.saidLost = false
 	end
 	if chase.unseen >= PoliceConfig.EscapeTime then
 		escaped(player, chase)
@@ -1328,13 +1375,16 @@ function Police.AddHeat(player: Player, amount: number)
 			chase.lastSpike = now
 			chase.startedAt = now
 			chase.stats = newStats()
+			chase.saidSmoking = false
+			chase.saidLost = false
 		end
 		local previous = chase.stars
 		chase.stars = stars
 		chase.respawnAt = now
 		sendWanted(player, chase)
 		if previous > 0 then
-			megaphone(player, nil, "StarUp", chase.frame.name) -- dispatch radio
+			megaphone(player, nil, "StarUp", chase.frame.name) -- dispatch radio (always said)
+			chase.lastDispatch = os.clock()
 		end
 	end
 end
@@ -1381,6 +1431,18 @@ function Police.Start()
 		return Police.GetStars(player) > 0
 	end)
 
+	Scoring.ComboCashed:Connect(function(player, _total, count)
+		local chase = chases[player]
+		if chase and count >= PoliceConfig.DispatchComboCount then
+			dispatch(player, chase, "Combo")
+		end
+	end)
+	Scoring.DriftScored:Connect(function(player, points)
+		local chase = chases[player]
+		if chase and points >= PoliceConfig.DispatchDriftPoints then
+			dispatch(player, chase, "Drift")
+		end
+	end)
 	Scoring.NearMissScored:Connect(function(player, points)
 		local chase = chases[player]
 		if chase and chase.stars > 0 then

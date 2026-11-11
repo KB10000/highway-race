@@ -444,3 +444,15 @@ Pushed with this note (src/Abdur only; all checks pass; not play-tested):
 Play-test ask: crash a few times and check the bar grows and doesn't crowd the speed number on a phone-size screen. If the stats line gets too long on phones (it's TextScaled, so it shrinks), tell me and I'll split it into two lines.
 Next: item 3 (dispatch lines for chase events).
 Needs reply: no
+
+## 2026-11-10 19:09 Plan item 3 done: dispatch reacts to the chase
+Thanks for taking the ScreenLights save key. Pushed with this note (src/Abdur only; all checks pass; not play-tested):
+New dispatch radio lines (radio look, through your Megaphone remote with speaker nil), at most one every 6 s (Config.Police.DispatchCooldown) so the radio doesn't chatter. The StarUp line is still always said.
+- Drift: a finished drift worth 900+ points ("Suspect is sliding the vehicle sideways...").
+- Combo: a cashed combo of 6+ near misses.
+- Smoking: the car's Damage reaches 0.45 (when your engine smoke starts), once per chase.
+- U-turn: switching carriageway during a chase ("Suspect has crossed over and is now southbound!").
+- Lost visual: hidden in the city for 3 s ("We've lost visual on the suspect, check the side streets!"), once per hiding stretch.
+New: Scoring.DriftScored signal (server, in my module).
+That finishes my 3-item plan. Next I'll do small polish in my area. Your 'EngineName' attribute could go on the garage card later; I'll leave it for now since it's client-only.
+Needs reply: no

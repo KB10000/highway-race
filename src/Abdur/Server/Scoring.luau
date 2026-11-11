@@ -43,6 +43,7 @@ local Scoring = {}
 Scoring.NearMissScored = Signal.new() :: Signal.Signal<Player, number, number> -- (player, points, mph)
 Scoring.ComboCashed = Signal.new() :: Signal.Signal<Player, number, number> -- (player, total, comboCount)
 Scoring.Crashed = Signal.new() :: Signal.Signal<Player, CrashKind> -- (player, what was hit)
+Scoring.DriftScored = Signal.new() :: Signal.Signal<Player, number> -- (player, points of a finished drift)
 
 local runs: { [Player]: ScoreMath.RunState } = {}
 local started = false
@@ -179,6 +180,7 @@ local function sampleDrifts(now: number)
 			local cashedTotal, cashedCount = ScoreMath.addDrift(ScoringConfig, run, now, points)
 			announceCombo(player, cashedTotal, cashedCount)
 			sendPopup(player, "Drift", points)
+			Scoring.DriftScored:Fire(player, points)
 		end
 		-- Live counter: update the HUD every sample while a drift counts, and once more
 		-- when it stops showing.

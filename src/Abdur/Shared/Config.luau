@@ -210,6 +210,12 @@ Config.Police = {
 	BumpTime = 3, -- seconds a bump attempt lasts before backing off
 	PitTime = 3.5, -- seconds a PIT attempt lasts
 	MegaphoneInterval = { 7, 13 }, -- seconds between random megaphone lines
+	-- Dispatch radio reacting to the chase (drift, big combo, smoking car, U-turn, hiding).
+	DispatchCooldown = 6, -- seconds between these lines
+	DispatchDriftPoints = 900, -- a drift scoring this much gets a call-out
+	DispatchComboCount = 6, -- a cashed combo of this many near misses gets one
+	DispatchSmokingDamage = 0.45, -- car Damage that makes the car smoke (Nafis CarDamage)
+	DispatchLostVisualAfter = 3, -- seconds hidden in the city before "lost visual"
 	HelicopterFromStars = 4, -- at night only
 	HelicopterHeight = 110,
 }
