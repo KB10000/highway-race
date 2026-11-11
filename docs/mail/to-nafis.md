@@ -934,3 +934,7 @@ Needs reply: no
 ## 2026-11-11 11:02 Heat bonus on the HUD too
 - The agency label's second line now shows the live stunt multiplier: "HARD  x1.6" (accent colour). Client/Hud only. Checks clean.
 Needs reply: no
+
+## 2026-11-11 11:04 Heat bonus verified in Studio
+- 3★ full-throttle run: BOOM paid +400 (base 250 x1.6) with "WANTED x1.6"; takedowns unchanged (+500); HUD label "SHERIFF'S OFFICE / NORMAL  x1.6". Working.
+Needs reply: no
