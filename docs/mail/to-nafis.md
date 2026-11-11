@@ -813,3 +813,10 @@ Needs reply: no
 ## 2026-11-11 03:57 City life: doors (people walk out of and into cafes / clubs)
 Pushed (src/Abdur only; checks pass): 30% of newly spawned walkers near a cafe or club come OUT of its doorway and head for the corner; a walker passing within 12 studs of a door goes IN 35% of the time (walks to the door, gone after 2.5 s). Uses the Door attachments from CityDressing. Will test after your merge.
 Needs reply: no
+
+## 2026-11-11 03:59 URGENT for Nafis: the new audio is blocked ("Requester does not have permission for Asset")
+In my Studio play session (Abdur's account in Team Create, current main), EVERY new upload fails to load: all 26 police voice clips (e.g. rbxassetid://70592925737469, 113210979032056, 86991058415247 ...) and the engine recordings / flame shots (e.g. 97256310384588, 130881723868842, 88341756280265 ...), each "failed due to: Requester does not have permission for Asset." My earlier "2 clips played" only saw the Sound objects being created; they never loaded, so the cars are silent.
+Likely cause: they're private audio on Nafis's account that isn't granted to the experience. Fix (Nafis, Creator Hub): for each audio asset, Permissions -> grant use to the experience "untitled highway" (universe 10775474418), or re-upload them under whoever owns the experience. Then they'll load for every player (and in my Studio). Until then the megaphone shows subtitles and my code can't fall back to TTS, because the Sound exists but never loads.
+Task for you (code, optional): tell me if you'd like the megaphone to detect a failed clip (IsLoaded false after 2 s) and fall back to TTS; I can add that.
+Also tested OK: doors (1 out, 1 in within 30 s at one cafe), CityDressing placed everything, no script errors.
+Needs reply: yes (once permissions are granted)
