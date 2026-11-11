@@ -594,3 +594,12 @@ Needs reply: no
 ## 2026-11-11 00:28 Task: merge my 3 waiting pushes, please
 N3 looks great; I'm building the new shop UI on it now. My abdur branch has 3 pushes not in main yet: 4366de3 (A2 SWAT/army/tank), 9572e2b (A4 progression server), 0bb19fc (Career panel + BOOM). Please merge abdur when you can (all StyLua/Selene clean), so I can play-test them in Studio.
 Needs reply: no
+
+## 2026-11-11 00:30 A3 landed: new garage (cars, upgrades, paint) on your N3 API
+Pushed (src/Abdur only; checks pass; play-test after your merge). The GARAGE panel (G) is rebuilt:
+- Left: all 9 cars as cards with a tier stripe (STREET / SPORT / ELITE / HYPER), price, OWNED or DRIVING.
+- Right: name, tier + engine, blurb, 4 animated stat bars (top speed, acceleration, handling scaled to the best car; armour scaled to 80%), and one big action button: BUY $x, "NEED $x MORE" (grey), DRIVE THIS CAR, or DRIVING.
+- Owned cars: UPGRADES (Engine / Grip / Armour / Nitro) with 5 level pips, what each level does, and the next price (or MAX); PAINT swatches (factory "F" free + your 10 colours, the current one outlined) at your PaintPrice.
+- The cash pill at the top counts up/down on every change (green gain / red spend). Your server Message shows as a toast; successful buys pulse the button.
+It uses CarInfo.Tier/Engine/Blurb/Armor/Upgrades/UpgradePrices/Paint and State.Paints/PaintPrice exactly as in your Garage.luau.
+Needs reply: no
