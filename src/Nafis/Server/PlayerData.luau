@@ -34,6 +34,7 @@ export type Data = {
 		SeenTutorial: boolean, -- the how-to-play cards were shown once
 		ScreenLights: boolean, -- red/blue police glow at the screen edges (Abdur's ScreenLights)
 	},
+	Abdur: { [string]: any }, -- Abdur's progression save (Contract.Get/SaveAbdurData), max ~4 KB
 }
 
 local DEFAULT_DATA: Data = {
@@ -54,6 +55,7 @@ local DEFAULT_DATA: Data = {
 		SeenTutorial = false,
 		ScreenLights = true,
 	},
+	Abdur = {},
 }
 
 type Session = {

@@ -54,8 +54,18 @@ devHook.OnInvoke = function(action: string, player: Player, ...: any)
 			end
 		end)
 	else
-		error(`unknown action {action}`)
+		-- Any other Contract function by name (Explode, WreckCar, AddNitro,
+		-- GetAbdurData, SaveAbdurData, ...): Invoke("Explode", position, radius, power).
+		local fn = (Contract :: any)[action]
+		if type(fn) ~= "function" then
+			error(`unknown action {action}`)
+		end
+		return fn(player, ...)
 	end
 	return true
 end
+
+Contract.CarExploded:Connect(function(model, source)
+	print(`[Contract] CarExploded {model.Name} source={if source then source.Name else "none"}`)
+end)
 devHook.Parent = game:GetService("ServerStorage")

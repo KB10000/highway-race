@@ -16,7 +16,7 @@ local Highway = require(script.Parent.Highway)
 
 local Contract = {}
 
-Contract.Version = 4
+Contract.Version = 5
 Contract.Units = Units
 Contract.Highway = Highway
 
@@ -43,6 +43,9 @@ Contract.Crash = Signal.new() :: Signal.Signal<Player, BasePart> -- (player, the
 -- Fired when a player car is moved instantly (the highway loop). Anything
 -- tracking that car (police) should shift by `offset` to stay in place relative to it.
 Contract.CarTeleported = Signal.new() :: Signal.Signal<Player, Vector3> -- (player, offset)
+-- v5: fired whenever any car explodes (traffic, police, players), with the player
+-- whose blast or crash caused it if known. Abdur scores cop takedowns from it.
+Contract.CarExploded = Signal.new() :: Signal.Signal<Model, Player?> -- (car model, source player)
 
 -- Functions implemented by their owner with Contract.Implement and called by
 -- the other side. Calling one before it is implemented warns and does nothing.
@@ -53,6 +56,11 @@ export type Implementations = {
 	IsWanted: (player: Player) -> boolean, -- Abdur (police); Nafis's garage asks before swapping cars
 	BlowTyres: (player: Player) -> (), -- Nafis (car); Abdur calls it when the player hits spikes
 	WreckCar: (model: Model, impact: Vector3) -> (), -- Nafis (crash physics); either side calls it
+	-- v5
+	Explode: (position: Vector3, radius: number, power: number, source: Player?) -> (), -- Nafis
+	AddNitro: (player: Player, amount: number) -> (), -- Nafis (car)
+	GetAbdurData: (player: Player) -> { [string]: any }?, -- Nafis (saves)
+	SaveAbdurData: (player: Player, data: { [string]: any }) -> boolean, -- Nafis (saves)
 }
 
 local implementations: { [string]: (...any) -> ...any } = {}
@@ -120,6 +128,49 @@ function Contract.WreckCar(model: Model, impact: Vector3)
 		return
 	end
 	call("WreckCar", model, impact)
+end
+
+-- v5. A blast at `position`: cars within `radius` studs are shoved outward (harder
+-- the closer they are; `power` is roughly the shove in studs/s at the centre x 1000)
+-- and damaged; AI cars close in are wrecked and may chain-explode; player cars take
+-- damage and are knocked about. Safe to call on wrecked or burning cars.
+-- `source` = the player who caused it (for scoring), if any.
+function Contract.Explode(position: Vector3, radius: number, power: number, source: Player?)
+	if
+		typeof(position) ~= "Vector3"
+		or typeof(radius) ~= "number"
+		or radius ~= radius
+		or typeof(power) ~= "number"
+		or power ~= power
+	then
+		warn("Contract.Explode ignored invalid arguments")
+		return
+	end
+	call("Explode", position, math.clamp(radius, 1, 200), math.max(power, 0), source)
+end
+
+-- v5. Adds to the player's nitro tank (the car's 'Nitro' attribute, 0..1).
+function Contract.AddNitro(player: Player, amount: number)
+	if typeof(amount) ~= "number" or amount ~= amount or amount <= 0 then
+		return
+	end
+	call("AddNitro", player, math.min(amount, 1))
+end
+
+-- v5. Abdur's free-form save table (XP, missions, achievements...), saved with the
+-- rest of the player's data. Get returns a copy (nil while loading); Save replaces it
+-- and returns false if the data isn't loaded or is too big (~4 KB as JSON).
+-- Keep it to strings, numbers, booleans and tables.
+function Contract.GetAbdurData(player: Player): { [string]: any }?
+	return call("GetAbdurData", player)
+end
+
+function Contract.SaveAbdurData(player: Player, data: { [string]: any }): boolean
+	if typeof(data) ~= "table" then
+		warn("Contract.SaveAbdurData needs a table")
+		return false
+	end
+	return call("SaveAbdurData", player, data) == true
 end
 
 -- Whether police are chasing the player (1+ stars). Server-only. Until police
