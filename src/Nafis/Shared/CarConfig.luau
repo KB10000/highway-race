@@ -374,17 +374,71 @@ local CarConfig = {
 	-- take on lift-off, and uses Turbo (blow-off) / Whine (supercharger) if given.
 	-- Files: audio-raw/elevenlabs/<Engine>_<idle|mid|high|turbo|whine|pops_N>.mp3.
 	EngineSamples = {
-		I4 = { Idle = "", Mid = "", High = "", Turbo = "", Pops = {} },
-		I5 = { Idle = "", Mid = "", High = "", Turbo = "", Pops = {} },
-		V6 = { Idle = "", Mid = "", High = "", Pops = {} },
-		V6TT = { Idle = "", Mid = "", High = "", Turbo = "", Pops = {} },
-		V6SC = { Idle = "", Mid = "", High = "", Whine = "", Pops = {} },
-		V8 = { Idle = "", Mid = "", High = "", Pops = {} },
-		V8TT = { Idle = "", Mid = "", High = "", Turbo = "", Pops = {} },
-		V10 = { Idle = "", Mid = "", High = "", Pops = {} },
-		V12 = { Idle = "", Mid = "", High = "", Pops = {} },
+		I4 = {
+			Idle = "rbxassetid://116641864585873",
+			Mid = "rbxassetid://72151448079780",
+			High = "rbxassetid://99528247969029",
+			Turbo = "rbxassetid://91894243438978",
+			Pops = { "rbxassetid://124147358064195", "rbxassetid://122363600926736", "rbxassetid://74201063331446" },
+		},
+		I5 = {
+			Idle = "rbxassetid://125193153045236",
+			Mid = "rbxassetid://130700400393317",
+			High = "rbxassetid://119646720992477",
+			Turbo = "rbxassetid://83913660006999",
+			Pops = { "rbxassetid://112326295767790", "rbxassetid://111917512912831", "rbxassetid://110510491140571" },
+		},
+		V6 = {
+			Idle = "rbxassetid://79182030816838",
+			Mid = "rbxassetid://75426859593624",
+			High = "rbxassetid://92086316035569",
+			Pops = { "rbxassetid://70586387302579", "rbxassetid://93921318511449", "rbxassetid://109423623845167" },
+		},
+		V6TT = {
+			Idle = "rbxassetid://124729371739656",
+			Mid = "rbxassetid://92732996387097",
+			High = "rbxassetid://92141037262331",
+			Turbo = "rbxassetid://72950228450257",
+			Pops = { "rbxassetid://90701644681895", "rbxassetid://89907451399975", "rbxassetid://73672505817148" },
+		},
+		V6SC = {
+			Idle = "rbxassetid://135149402014608",
+			Mid = "rbxassetid://90705508569368",
+			High = "rbxassetid://97899655932187",
+			Whine = "rbxassetid://99117849770602",
+			Pops = { "rbxassetid://131339719922790", "rbxassetid://107106525773058", "rbxassetid://74293745212232" },
+		},
+		V8 = {
+			Idle = "rbxassetid://92870197589823",
+			Mid = "rbxassetid://72326115371913",
+			High = "rbxassetid://125967983590649",
+			Pops = { "rbxassetid://93681734249534", "rbxassetid://72181868636787", "rbxassetid://78492934726303" },
+		},
+		V8TT = {
+			Idle = "rbxassetid://108429615241193",
+			Mid = "rbxassetid://88748953025652",
+			High = "rbxassetid://79241454474104",
+			Turbo = "rbxassetid://99806089012622",
+			Pops = { "rbxassetid://119976013783483", "rbxassetid://104824009436317", "rbxassetid://96030546113266" },
+		},
+		V10 = {
+			Idle = "rbxassetid://92627876774517",
+			Mid = "rbxassetid://118663055890439",
+			High = "rbxassetid://112755987915206",
+			Pops = { "rbxassetid://123041707754865", "rbxassetid://80580256029364", "rbxassetid://136326099903961" },
+		},
+		V12 = {
+			Idle = "rbxassetid://126393686172602",
+			Mid = "rbxassetid://115407973724658",
+			High = "rbxassetid://103648754384335",
+			Pops = { "rbxassetid://106271564493089", "rbxassetid://123546931125807", "rbxassetid://75612614414382" },
+		},
 	} :: { [string]: { [string]: any } },
-	FlameShot = {} :: { string }, -- bang + flame whoosh, played with each flame burst (Client/Backfire)
+	FlameShot = {
+		"rbxassetid://105665829591250",
+		"rbxassetid://102441842020887",
+		"rbxassetid://129196681864081",
+	} :: { string }, -- bang + flame whoosh, played with each flame burst (Client/Backfire)
 	-- Roadside props (by model name) that cars smash through (Server/Smashables).
 	Smashable = {
 		LightPole = true,
