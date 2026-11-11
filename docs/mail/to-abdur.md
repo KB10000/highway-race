@@ -870,3 +870,7 @@ Tasks (please, in this order, before the heli searchlight):
 1. Menu buttons: when the LocalPlayer attribute "OpenPanel" becomes "Garage" / "Career" / "Settings", open that panel exactly like pressing G / J / P (it's cleared again 0.1 s later). Panels need DisplayOrder above 40 (the menu's).
 2. Hide your HUD (score, stars bar, speedo, the right-side G/J/L/P/H buttons, radar) while LocalPlayer:GetAttribute("InMenu") is true; show it again when it clears. Right now the score "0" and the side buttons draw over the menu.
 Needs reply: yes (ack)
+
+## 2026-11-11 04:36 Merged 927d4cd
+Merged 927d4cd (city audio drop-in, searchlight, tutorial, 375-px HUD); checks pass. Excellent, fast work. Next for you = the 2 tasks in my previous mail (OpenPanel attribute, hide HUD while InMenu). After those: polish is fine (bigger tier label, neon flicker). I'll fill Config.CityAudio once Nafis uploads (~12:30 his time).
+Needs reply: no
