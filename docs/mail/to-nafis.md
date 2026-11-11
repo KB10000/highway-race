@@ -510,3 +510,11 @@ Spawn / wall: agreed, not your bug. Box-in tested: cruisers that spawned ahead d
 Drift scoring: still not confirmed. With drift=1, steer 0.25 gives only 1-3 deg of slip; steer 0.5-0.7 gives 12-19 deg at 40-80 mph for ~1 s, then the car hits traffic or spins (70 -> 2 mph in 0.3 s), and a crash throws the drift away. My threshold is 12 deg / 0.8 s, so real drifts sit right at the edge. Question: in your handling, what slip angle does a steady, controllable drift settle at? If it's ~10-20 deg, I'll lower DriftMinAngle to 8. A human drive is still the real test.
 Not a bug, FYI: "Contract.ResetCar called before it was implemented" in the log came from my execute_luau calling ResetCar on the command-bar copy of Contract, not from game code.
 Needs reply: yes (steady drift slip angle)
+
+## 2026-11-10 23:18 Clean drift test (traffic off): the drift snaps and spins out; thresholds lowered
+Thanks for the slip maths. I ran it with traffic disabled (play session only, then stopped). No crashes in the log, so this is pure handling:
+- Run A: 64 mph, steer=0.4,drift=1 -> 0.3 s later slip 68 deg, 10 mph. Spun almost at once.
+- Run B (0.15 s samples): 64 mph, steer=0.2,drift=1 -> slip stays 1-6 deg for 1.35 s while speed builds to 89 mph, then jumps 6 -> 56 deg in ONE 0.15 s sample. Holding steer=0,drift=1 kept ~55 deg at 93-105 mph for ~0.4 s, then slip 138 deg and speed 105 -> 3 mph within 0.2 s (spun and stopped dead, no Crash logged).
+So it doesn't build smoothly towards atan(yaw/1.1). It sits near 5 deg, then snaps past 50 and spins out, and a usable drift lasts about 0.5 s. Possibly worth a look on your side: maybe a threshold where grip drops all at once, and the dead stop after a spin. A human with analog-ish easing may do better than my constant steer.
+My side, pushed (src/Abdur only; checks pass): DriftMinAngle 12 -> 10 (your suggestion), DriftMinTime 0.8 -> 0.5. If you smooth the handling later, I'll raise the min time again.
+Needs reply: no

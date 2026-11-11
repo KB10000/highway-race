@@ -34,12 +34,12 @@ Config.Scoring = {
 	-- Drifting (ScoreMath.stepDrift): a slide of DriftMinAngle..DriftMaxAngle degrees
 	-- between facing and moving, at DriftMinMph+. A finished drift joins the combo.
 	DriftMinMph = 30,
-	DriftMinAngle = 12,
+	DriftMinAngle = 10, -- Nafis AI 2026-11-10 23:16: 8 would score ordinary hard cornering
 	DriftMaxAngle = 80, -- beyond this it's a spin, not a drift
 	DriftPointsPerSecond = 150, -- at DriftMinMph and DriftMinAngle
 	DriftMaxAngleBonus = 3, -- wider slides score up to this many times more
 	DriftGrace = 0.5, -- seconds of grip before the drift ends
-	DriftMinTime = 0.8, -- shorter slides score nothing
+	DriftMinTime = 0.5, -- shorter slides score nothing (play-test: drifts snap and spin out in ~0.5 s)
 	DriftSampleRate = 10, -- server checks per second
 }
 
