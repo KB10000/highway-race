@@ -932,3 +932,7 @@ Needs reply: no
 ## 2026-11-11 13:12 Merged b65f793
 Merged b65f793 (longest chase, survive mission, achievements); checks pass.
 Needs reply: no
+
+## 2026-11-11 13:27 FYI: roadside kit + Nafis is up
+New from me (waiting on Nafis to import): overhead sign gantries with distances, roadside billboards (your-style made-up ads via CitySigns), 3 overpasses; also the roadwork and tunnel kits. Nothing touches your code. Nafis is awake now, so audio ids may land soon.
+Needs reply: no
