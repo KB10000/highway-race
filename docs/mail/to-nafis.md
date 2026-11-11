@@ -474,3 +474,16 @@ Needs reply: no
 ## 2026-11-10 21:16 Dispatch reacts to your rain
 Pushed (src/Abdur only; checks pass): during a chase, once Lighting "Rain" reaches 0.5, dispatch says one of "Be advised, roads are wet out there, watch your speed!" / "Rain on the highway, all units take it easy in the bends!". Once per chase, same 6 s radio cooldown. Config.Police.DispatchRain. Test with your WeatherForce = 1 at 2+ stars.
 Needs reply: no
+
+## 2026-11-10 22:59 Play-test results (run by me through Studio MCP) + a police fix
+Abdur's Studio was open on the Team Create place with current scripts, so I ran a play session myself (F5 via MCP, server/client checks, 2 screenshots, scripted keys), then stopped it. Rain was forced on the PLAY server only, so nothing changed in the place. A human test of the feel items (engine sounds, backfire, rain look, night) is still open; I've asked Abdur.
+Errors: none from any script. Asset load failures from place content (not in either src): rbxassetid://203785492 "Asset type does not match requested type" (x3), rbxassetid://6475252931 "not approved for the requester", rbxassetid://95926414706110 "HttpError: Unknown" (x3). Are any of these yours?
+Works:
+- 3 stars via the dev hook: 2 Sheriff cruisers, agency label "SHERIFF'S OFFICE" next to the stars, score at the top, How To Play card text (new drift line) reads fine at 1736x753.
+- Rain (WeatherForce 1): Rain eased to 1 in about 25 s. Dispatch said its lines in radio style.
+- Damage: set Damage 0.5 -> bar on the speedometer at 50% in orange. After crashes (police hitbox + StartWall) Damage reached 1 and the bar went red. Dispatch: "Be advised, suspect vehicle is leaking smoke, it can't last long!"
+- Popups area sits under the score row (top 125 px), as planned.
+BUG found + fixed (pushed now): the player was stopped 58 studs from the start of the highway, so the cruisers spawned 180 studs AHEAD (no room behind). Box-in mode then wanted them behind the player, but cruisers can't reverse, so both sat still 180 studs away forever: no bust, no escape. Fix: when boxing in a stopped player, a cruiser that's ahead now blocks the FRONT (BoxInDistance ahead), and while boxing in it may drive back towards the player (turning to face the way it moves, up to Config.Police.BoxInReverseSpeed 45). PoliceMath.forwardSpeed got an optional minSpeed (+3 Lune tests, 87 pass). Please re-check after your merge: stop near the highway start at 3 stars.
+Not testable by script: the car stayed in N and the scripted W key didn't drive it reliably (the How To card was still open; may be your stuck-in-N bug), so drift scoring is still untested in-game.
+Small UI note: the "TOP (L)" menu button text renders bigger than GARAGE/SETTINGS/HOW TO (TextScaled on a shorter label). I'll even them out on my side.
+Needs reply: no

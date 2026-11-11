@@ -1112,7 +1112,13 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 		local contactGap = playerHalfLength + CAR_SIZE.Z / 2
 		if boxIn then
 			local rank = math.max(cruiser.slot, 1)
-			targetAlong = playerAlong - PoliceConfig.BoxInDistance
+			-- Box in from whichever side the cruiser is on. One that came from ahead (spawned
+			-- near the start of the highway or a loop point) blocks the front instead of
+			-- sitting still ahead forever (play-test 2026-11-10 23:0x: stuck 180 studs away).
+			local ahead = along > playerAlong + contactGap
+			targetAlong = if ahead
+				then playerAlong + PoliceConfig.BoxInDistance
+				else playerAlong - PoliceConfig.BoxInDistance
 			targetLateral = playerLateral + TAIL_LANE_OFFSETS[(rank - 1) % #TAIL_LANE_OFFSETS + 1]
 		elseif mode == "Bump" then
 			-- Nose into the rear bumper: aim a little inside it so the cars touch.
@@ -1154,7 +1160,10 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 		if not cruiser.interceptor then
 			maxSpeed *= agency.SpeedFactor
 		end
-		local forward = PoliceMath.forwardSpeed(config, playerSpeed, along, targetAlong, maxSpeed)
+		-- Boxing in a stopped player, a cruiser may turn back towards them (drives the wrong
+		-- way for a moment, like real police blocking a car).
+		local minSpeed = if boxIn then -PoliceConfig.BoxInReverseSpeed else 0
+		local forward = PoliceMath.forwardSpeed(config, playerSpeed, along, targetAlong, maxSpeed, minSpeed)
 
 		-- Steer around traffic. State troopers think they're thinner and also try the
 		-- lane lines, so they whiteline between cars; County cops wait for big gaps.
@@ -1178,7 +1187,7 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 		-- southbound frame flips both components.
 		cruiser.drive.PlaneVelocity = Vector2.new(forward * frame.sign, sideways * frame.sign)
 		-- Point the car the way it's actually moving (a lane change yaws the nose).
-		if cruiser.align and forward > 5 then
+		if cruiser.align and math.abs(forward) > 5 then
 			local heading = frameForward * forward + frameSide * sideways
 			cruiser.align.CFrame = CFrame.lookAt(Vector3.zero, heading.Unit)
 		end

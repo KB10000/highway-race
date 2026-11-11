@@ -51,6 +51,9 @@ near("on target", PoliceMath.forwardSpeed(cfg, 50, 100, 100, 200), 50)
 near("catch up capped", PoliceMath.forwardSpeed(cfg, 50, 0, 1000, 1000), 50 + cfg.MaxCatchUp)
 near("max speed cap", PoliceMath.forwardSpeed(cfg, 50, 0, 1000, 60), 60)
 near("no reverse", PoliceMath.forwardSpeed(cfg, 0, 1000, 0, 100), 0)
+near("reverse allowed", PoliceMath.forwardSpeed(cfg, 0, 1000, 0, 100, -30), -30)
+near("reverse limited by catch-up", PoliceMath.forwardSpeed(cfg, 0, 100, 99, 100, -30), -cfg.CatchUpGain)
+near("min speed ignored when moving forward", PoliceMath.forwardSpeed(cfg, 0, 0, 1000, 60, -30), 60)
 
 -- Lateral speed.
 near("lateral on target", PoliceMath.lateralSpeed(cfg, 5, 5), 0)

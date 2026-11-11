@@ -85,10 +85,11 @@ function PoliceMath.forwardSpeed(
 	playerSpeed: number,
 	along: number,
 	targetAlong: number,
-	maxSpeed: number
+	maxSpeed: number,
+	minSpeed: number? -- default 0 (no reversing); negative lets it back up to that speed
 ): number
 	local catchUp = math.clamp((targetAlong - along) * config.CatchUpGain, -config.MaxCatchUp, config.MaxCatchUp)
-	return math.clamp(playerSpeed + catchUp, 0, maxSpeed)
+	return math.clamp(playerSpeed + catchUp, minSpeed or 0, maxSpeed)
 end
 
 -- Travel frames (two-way highway). A frame is one carriageway seen by a driver on it:
