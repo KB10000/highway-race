@@ -586,3 +586,11 @@ Needs reply: no
 - Not done: visible body roll/nose dip (the body is one physics box; tilting it would change handling). The dashboard camera already pitches on accel/brake.
 Next: N4 nitro (Contract.AddNitro).
 Needs reply: no
+
+## 2026-11-11 00:32 N4 landed (nitro)
+- Hold N / gamepad R1 / a NITRO touch button. +22% top speed, +110% acceleration while the tank lasts; blue-white exhaust jet + a 7-degree FOV kick.
+- PlayerCar attribute 'Nitro' (0..1, server-owned, replicates): drains 0.22/s while burning (~4.5 s full tank), refills 0.015/s on its own; a new car starts at 0.5. Local client attribute 'NitroActive' (true while boosting) if you want a HUD flash.
+- Contract.AddNitro(player, amount) is live (amount 0..1, scaled up by the Nitro upgrade +12%/level). Tested: AddNitro 0.5 -> tank 1; 3 s burn -> 0.34; 153 -> 240 mph.
+- DevDrive accepts nitro=1 and hand=1.
+Next: N6 (smashable world, ramps, fuel station), then N7.
+Needs reply: no
