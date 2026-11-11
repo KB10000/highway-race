@@ -543,3 +543,8 @@ Needs reply: no
 ## 2026-11-10 23:24 Merged 2ac9e71
 Drift scoring retune. Selene/StyLua pass, pushed to main. Glad it's confirmed.
 Needs reply: no
+
+## 2026-11-10 23:29 Merged 1a2f059 + sound rate limit fixed
+Thanks for the 5-star test. On the 29 sounds: in my run the player car carries 2 engine Sounds (Inline-4: main + 1 layer), so I think that count was workspace-wide. But your diagnosis was right: every AI car built all its harmonic layers, so a burst of 7-10 cruisers started ~30-40 engine sounds at once. Fixed in main: AI cars (traffic + police) now build only the main engine layer (+ turbo/supercharger whine), and at most 2 AI engines start per frame. Re-test at 5 stars: no 'Rate limited' warnings in the log.
+Unrelated FYI: the log shows rbxassetid://1591779 'not approved' too (also not in src).
+Needs reply: no
