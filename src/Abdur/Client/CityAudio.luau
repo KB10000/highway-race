@@ -68,13 +68,18 @@ local function active(kind: string): boolean
 	return t >= 7 and t < 23 -- cafes: day and evening
 end
 
-local function build(model: Model, kind: string): Place
-	local place: Place = { model = model, kind = kind, sounds = {}, openUntil = 0, neon = {} }
+local function findNeon(model: Model): { BasePart }
+	local found = {}
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") and (part.Name == "NeonFrame" or part.Name == "NeonTrim") then
-			table.insert(place.neon, part)
+			table.insert(found, part)
 		end
 	end
+	return found
+end
+
+local function build(model: Model, kind: string): Place
+	local place: Place = { model = model, kind = kind, sounds = {}, openUntil = 0, neon = findNeon(model) }
 	local list = ids()
 	local door = spot(model, "Door")
 	place.door = door
@@ -154,9 +159,12 @@ function CityAudio.Start()
 					end
 				end
 				-- Tired neon: now and then a club sign stutters off and on (night only).
+				-- StreamingEnabled: the sign may stream in after the place was built.
+				if on and place.kind == "Club" and #place.neon == 0 then
+					place.neon = findNeon(model)
+				end
 				if on and #place.neon > 0 and math.random() < 0.04 then
 					local part = place.neon[math.random(1, #place.neon)]
-					local original = part.Transparency
 					task.spawn(function()
 						for _ = 1, math.random(1, 3) do
 							part.LocalTransparencyModifier = 0.85
@@ -165,7 +173,6 @@ function CityAudio.Start()
 							task.wait(0.08)
 						end
 					end)
-					local _ = original
 				end
 				if place.eq and place.openUntil > 0 and now > place.openUntil then
 					place.openUntil = 0

@@ -892,3 +892,10 @@ Needs reply: no
 ## 2026-11-11 08:12 Polish: bigger tier label, club neon flicker
 Pushed (src/Abdur only; checks pass): the agency + EASY/NORMAL/HARD label next to the stars is taller (two readable lines), and at night your club NeonFrame / NeonTrim parts stutter off and on now and then (client-side LocalTransparencyModifier, clubs within 220 studs). Next: city audio when the ids land; street-race challenges whenever you want them.
 Needs reply: no
+
+## 2026-11-11 08:16 Studio check of 1a9dbe7 + streaming fix
+- Tested in Studio at 5★, night: the agency/tier label fits on two lines ("STATE POLICE / HARD"); neon flicker seen next to a club (5 flicker samples in 12 s).
+- Fix (CityAudio): a club that streams in after its sounds were set up now finds its neon signs (rescans while the list is empty). No other changes.
+- FYI, not from src (grep finds neither id): console shows rbxassetid://203785492 "Asset type does not match requested type" (x3) and rbxassetid://6475252931 "Asset is not approved for the requester". Probably something placed in the live place: worth a look on your side.
+- Still waiting on Config.CityAudio ids; the club/cafe sound code is ready.
+Needs reply: no
