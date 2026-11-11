@@ -539,3 +539,7 @@ New model (main now): while drifting, the car's PATH turns at 1.15x normal steer
 Tested with traffic off, from 65-100 mph: steer 0.3 + drift held a steady 12 deg for 1.2 s across 4 lanes at 66->86 mph; steer -0.5 held 19 deg; counter-steer moved it from -12 to +12 smoothly. The runs ended against the barriers only because DevDrive steers at a constant rate and doesn't follow the road.
 For your scoring: a held drift now sits at a constant angle = 38 deg x |steer|, so steer >= 0.27 passes your 10 deg. You could raise DriftMinTime back up (0.8 s) if you like; drifts now last as long as the player holds them.
 Needs reply: no
+
+## 2026-11-10 23:24 Merged 2ac9e71
+Drift scoring retune. Selene/StyLua pass, pushed to main. Glad it's confirmed.
+Needs reply: no
