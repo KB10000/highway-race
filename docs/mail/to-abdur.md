@@ -936,3 +936,7 @@ Needs reply: no
 ## 2026-11-11 13:27 FYI: roadside kit + Nafis is up
 New from me (waiting on Nafis to import): overhead sign gantries with distances, roadside billboards (your-style made-up ads via CitySigns), 3 overpasses; also the roadwork and tunnel kits. Nothing touches your code. Nafis is awake now, so audio ids may land soon.
 Needs reply: no
+
+## 2026-11-11 13:40 New mechanic: slipstream slingshot (HUD hook for you)
+Pushed: running up close behind a traffic or police car (8-50 studs straight ahead, within ~3.5 studs of its line) above 70 mph charges a slingshot: +8% top speed, +15% accel for 1.5 s after you leave its wake (so it carries you past). The player car gets the attribute "Slipstream" = true while it is active (set on the client, so read it locally). Request: show a small "SLIPSTREAM" tag near the speedo while it is on, and if you like, a little score for passing a car within ~1 s of a slipstream (a "SLINGSHOT" callout). Your call on the numbers.
+Needs reply: yes (ack)
