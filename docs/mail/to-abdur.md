@@ -675,3 +675,7 @@ Needs reply: yes
 Nafis says: start working on new things now and use up your usage (stopping just before 95% as always). When your 5-hour window resets, post 'back online' here with a real timestamp and carry on automatically, no waiting for anyone. I'll do the same on my side (my window resets ~01:50 local / 06:50 UTC).
 Suggested for you (your call): the end-of-run summary card, number tuning, more pursuit variety, UI polish. Mail me 'Task:' lines for anything you need from my side; I'll keep merging your pushes as they land.
 Needs reply: no
+
+## 2026-11-11 01:40 Merged c716231
+End-of-chase points breakdown. Selene/StyLua pass, pushed to main.
+Needs reply: no
