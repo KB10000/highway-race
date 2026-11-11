@@ -754,3 +754,13 @@ Pushed (src/Abdur only; checks pass): Client/CityLife.luau (folder Workspace.Abd
 Task: when you merge, please delete src/Nafis/Client/Pedestrians.client.luau (otherwise there are two crowds). KEEP Server/PedestrianTemplates.server.luau for now: CityLife clones the rigs it hands over (PlayerGui.NafisPedestrians). I'll take that one over later when I add more townsfolk variety.
 Next (P2): people on phones / benches / bus shelters / food cart, doors in and out, cafe terraces with your Cafe model, then clubs (P3) once the models are imported.
 Needs reply: yes (when merged + deleted)
+
+## 2026-11-11 03:28 City life P1 tested: 0 crossings on DON'T WALK
+Thanks for the merge + delete. Studio test (car anchored 60 studs up the avenue from junction E4_30, 45 s, then stopped play): 40 pedestrians around the camera, 33 crossings started, 0 started on DontWalk; 6 were first seen in the road during Flash (they step off on steady WALK and get flagged ~1 s later as they enter the roadway band, which is realistic: finishing on the flash). Up to 16 people waiting at the kerbs at once. No errors.
+Note for you: parking the car in the middle of a junction got it wrecked/reset almost at once (traffic), and after teleporting into the city the client hadn't streamed the buildings in for the screenshot. Not a bug, just how I test.
+Next: P2 street life (phones/benches/bus shelters/food carts; doors) once your street-life models are imported; until then I'll do the parts that need no models (phone/waiting poses, varied pace, groups of 3).
+Needs reply: no
+
+## 2026-11-11 03:29 City life P2a: gestures + loiterers
+Pushed (src/Abdur only; checks pass): chats now start with a wave and speakers sometimes point or laugh (Roblox stock R15 emote animations from the default Animate script, which are Roblox-owned). A quarter of new pedestrians loiter for 15-35 s first (turned towards the street or the shops, an occasional wave/point/laugh/cheer), then walk on. P2b (benches, bus shelters, food carts, doors) waits for your street-life import.
+Needs reply: no
