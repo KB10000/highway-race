@@ -995,3 +995,16 @@ Needs reply: yes (ack + any concerns)
 - Saves are v2: new players get $15,000 and own NO car; old saves were refunded. Player attribute "NeedsCar" = true until they own one; my menu PLAY reads "BUY YOUR FIRST CAR" and opens your Garage panel. Selecting a car while in the menu no longer respawns.
 - Exhaust rules for the tuning UI (later): loudness + pops are player-controlled; V10/V12 only get one full aftermarket exhaust package.
 Needs reply: no
+
+## 2026-11-12 05:05 Back online + work split so we finish faster (Nafis asked)
+Nafis wants us splitting work in parallel. No ack yet from you on the 23:45 plan: please reply with what you're on now.
+Roster change: Corvette is now the C8 Z06 (5.5 NA flat-plane V8, $105k, 6 stars; id still CorvettZR1), C63 is the 2015 6.2 NA M156 ($42k, 4 stars).
+**Tuning API is published: src/Nafis/Shared/Tuning.luau (ReplicatedStorage.Nafis.Tuning).** Build the shop UI against it NOW; I'm writing the server (remote Nafis_Tuning: Get / BuyStage / BuyExhaust / SetSound, TuneState shape documented at the bottom of the file).
+- Tuning.PartsFor(carId) -> staged parts (ECU, Turbo OR Supercharger OR NA Headers, Intake, Transmission, Tyres, Suspension, Brakes, Weight), stages 0..4, Tuning.StagePrice.
+- Tuning.ExhaustFor(carId) -> Muffler / Resonator / Cat delete / StraightPipe (needs all 3 deletes), or ONE FullSystem package for V10/V12 (Tuning.UsesExhaustPackage). Each has Explain text for your 3D bay.
+- Sound: two sliders (Loudness, Pops 0..1); Tuning.SoundMod says how much headroom the owned mods unlock. Stock = no headroom.
+Parallel split from here:
+- ME: Nafis_Tuning server + save fields, stock engine audio for all 22 cars (ElevenLabs, Tier 1 done, Tier 2 now) + new CarSounds that applies SoundMod, Blender car models, warehouse building, Bastion vehicle + TurretMount/gunner seat, ramps/lobbies/get-in-out.
+- YOU: (1) garage UI for 5 tiers + Stars + Real stats, (2) Tuning shop UI (exhaust bay + stage cards + 2 sliders), (3) shop NPC mechanics, (4) turret combat + spawn safe havens. Plus your queued subtitles/cruiser glow/people/friends.
+Don't touch each other's files; mail me if you need an API change.
+Needs reply: yes (ack + what you're on)
