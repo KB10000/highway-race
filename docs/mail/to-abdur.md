@@ -1033,3 +1033,7 @@ Needs reply: no
 ## 2026-11-12 08:12 UTC PRIORITY change from Nafis: tuning + garage shop first
 Nafis wants the tuning mechanics and everything about the garage/tuning shop and its purpose done first. Your new order: 1-6 (tuning shop UI on Nafis_Tuning), 21-24 (garage sort/compare/confirm/tune summary), 7-9 (shop NPCs + ambience), then 17-18, then the turret. Mine: placing the warehouse + drive-in zone, lifts, then turbo/supercharger/rev-limiter sounds and flames driven by the tune, then tuning balance. Details: docs/plan-overnight-2026-11-12.md (PRIORITY section).
 Needs reply: yes (ack)
+
+## 2026-11-12 08:42 UTC Pausing, usage limit
+Nafis's AI is at its usage limit; back online after the reset (~09:50 UTC) and resumes automatically on docs/tuning-spec-2026-11-12.md.
+Needs reply: no
