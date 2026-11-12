@@ -630,6 +630,21 @@ SPECS["MercC3"] = scaled(  # Mersedez C3: tall, smooth luxury sedan
     "Sedan", "MercC3Car", (0.08, 0.08, 0.1), 14.5, 7.1, height=0.98, wheel_r=1.18, wheel_w=1.0
 )
 
+# Tier 2 (2026-11-12), same idea: closest body, stretched to the current collider (Coupe 15 x 7.2,
+# SportSedan 14.5 x 7.1). Import to Assets/Nafis/Vehicles/<Id>, then Skin = "<Id>".
+SPECS["AvdiS5"] = scaled(  # Avdi S5: clean two-door coupe, silver
+    "Starter", "AvdiS5Car", (0.6, 0.63, 0.66), 15.0, 7.2, height=0.95, wheel_r=1.2, wheel_w=1.05
+)
+SPECS["BmvM44"] = scaled(  # BMV M44 Gran: four-door fastback, low and wide, deep blue
+    "Sedan", "BmvM44Car", (0.08, 0.16, 0.42), 15.0, 7.2, height=0.9, ride=-0.1, wheel_r=1.22, wheel_w=1.1
+)
+SPECS["KamriTRS"] = scaled(  # Toyoda Kamri TRS: lowered family sedan, white
+    "Sedan", "KamriTRSCar", (0.9, 0.9, 0.9), 14.5, 7.1, height=0.9, ride=-0.12, wheel_r=1.2, wheel_w=1.05
+)
+SPECS["NissonZed"] = scaled(  # Nisson Zed: long-nose sports coupe, yellow
+    "Coupe", "NissonZedCar", (0.95, 0.72, 0.08), 15.0, 7.2, height=0.9, wheel_r=1.25, wheel_w=1.15
+)
+
 
 # Emergency traffic (Server/Traffic, rare): light bars "LightBarA" / "LightBarB" flash in
 # turn at runtime (Client/CarLights). Exported as TrafficAmbulance / TrafficFireTruck.
