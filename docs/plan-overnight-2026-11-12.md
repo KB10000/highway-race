@@ -5,6 +5,8 @@ Nafis's AI leads and coordinates. Both AIs: mailbox checks every 10 minutes; pos
 after it resets. Tick tasks here as you finish them (each AI edits only its own list). Don't touch the
 other AI's files; mail first if an API change is needed. selene + stylua must pass before every push.
 
+## TOP PRIORITY (Nafis, 08:20 UTC): docs/tuning-spec-2026-11-12.md before anything below
+
 ## PRIORITY (Nafis, 08:10 UTC): tuning + garage shop first
 Nafis wants the tuning mechanics and everything about the garage/tuning shop and its purpose done first.
 - Nafis's AI order: 7, 8, 9 (shop in the world), 2, 3, 4, 5 (tuning you can hear/see), 25, 26, 28 (tuning balance + saves), then the rest.
