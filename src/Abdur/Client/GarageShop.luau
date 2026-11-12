@@ -106,7 +106,7 @@ local function statBar(parent: Instance, order: number, label: string): (Frame, 
 	text({ Size = UDim2.fromScale(0.3, 1), TextColor3 = COLORS.Muted, Text = label, Parent = row })
 	local back = frame({
 		Position = UDim2.fromScale(0.3, 0.3),
-		Size = UDim2.fromScale(0.5, 0.4),
+		Size = UDim2.fromScale(0.42, 0.4),
 		BackgroundColor3 = COLORS.BarBack,
 		Parent = row,
 	})
@@ -114,9 +114,10 @@ local function statBar(parent: Instance, order: number, label: string): (Frame, 
 	local fill = frame({ Size = UDim2.fromScale(0, 1), BackgroundColor3 = COLORS.Accent, Parent = back })
 	UiKit.Corner(fill, 4)
 	local value = text({
-		Position = UDim2.fromScale(0.82, 0),
-		Size = UDim2.fromScale(0.18, 1),
+		Position = UDim2.fromScale(0.73, 0),
+		Size = UDim2.fromScale(0.27, 1),
 		TextXAlignment = Enum.TextXAlignment.Right,
+		RichText = true, -- room for a compare delta vs the car you drive
 		Text = "",
 		Parent = row,
 	})
@@ -667,14 +668,27 @@ function GarageShop.Start()
 			carBlurb.Text ..= `\nTUNED: {tuned}  (press T to tune)`
 		end
 		carBlurb.Visible = carBlurb.Text ~= ""
+		-- Compare with the car you drive: green / red difference after each value.
+		local driving = findCar(current.Selected)
+		local function delta(mine: number, other: number?): string
+			if not driving or driving.Id == car.Id or other == nil then
+				return ""
+			end
+			local d = math.floor(mine) - math.floor(other)
+			if d == 0 then
+				return ""
+			end
+			local color = if d > 0 then "#5BE37D" else "#FF6B6B"
+			return ` <font size="11" color="{color}">{if d > 0 then "+" else ""}{d}</font>`
+		end
 		setBar(speedFill, car.MaxSpeedMph / maxSpeed)
-		speedValue.Text = `{math.floor(car.MaxSpeedMph)} mph`
+		speedValue.Text = `{math.floor(car.MaxSpeedMph)} mph{delta(car.MaxSpeedMph, driving and driving.MaxSpeedMph)}`
 		setBar(accelFill, car.AccelMph / maxAccel)
-		accelValue.Text = `{math.floor(car.AccelMph)}`
+		accelValue.Text = `{math.floor(car.AccelMph)}{delta(car.AccelMph, driving and driving.AccelMph)}`
 		setBar(handlingFill, car.Handling / maxHandling)
-		handlingValue.Text = `{math.floor(car.Handling)}`
+		handlingValue.Text = `{math.floor(car.Handling)}{delta(car.Handling, driving and driving.Handling)}`
 		setBar(armorFill, (car.Armor or 0) / 80)
-		armorValue.Text = `{math.floor(car.Armor or 0)}%`
+		armorValue.Text = `{math.floor(car.Armor or 0)}%{delta(car.Armor or 0, driving and (driving.Armor or 0))}`
 
 		if car.Selected then
 			actionButton.Text = "DRIVING"
@@ -839,6 +853,16 @@ function GarageShop.Start()
 	UiKit.OnOpenPanel("Garage", function()
 		setOpen(true)
 	end)
+	-- Studio tests: player attribute DevGaragePick = car id picks that car (chip/card clicks can't be simulated).
+	if RunService:IsStudio() then
+		player:GetAttributeChangedSignal("DevGaragePick"):Connect(function()
+			local id = player:GetAttribute("DevGaragePick")
+			if type(id) == "string" then
+				pickedId = id
+				render()
+			end
+		end)
+	end
 	openButton.Activated:Connect(function()
 		setOpen(not panel.Visible)
 	end)

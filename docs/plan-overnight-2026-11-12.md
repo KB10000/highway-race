@@ -64,7 +64,7 @@ Nafis wants the tuning mechanics and everything about the garage/tuning shop and
 - [ ] 19. More city people (bug-free, performance-capped).
 - [ ] 20. Friends list as NPC walkers / hangout people.
 - [x] 21. Garage: sort + filter by tier, owned first toggle.
-- [ ] 22. Garage: compare two cars side by side.
+- [x] 22. Garage: compare two cars side by side (green/red difference vs the car you drive on each stat).
 - [x] 23. Garage: purchase confirm step for expensive cars.
 - [x] 24. Garage: show tune summary (stages, exhaust) on owned cars.
 - [x] 25. Achievements for buying a car in each tier.
