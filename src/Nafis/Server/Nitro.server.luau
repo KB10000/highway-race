@@ -26,7 +26,9 @@ nitroRemote.Parent = remotes
 local burning: { [Player]: boolean } = {}
 
 local function upgradeBonus(car: Model): number
-	return 1 + CarConfig.ReadUpgrades(car).Nitro * CarConfig.Upgrades.NitroPerLevel
+	-- Garage Nitro upgrade + tuning shop Nitrous stage (TuneNitrous), each +12% per level.
+	local nitrous = tonumber(car:GetAttribute("TuneNitrous")) or 0
+	return 1 + (CarConfig.ReadUpgrades(car).Nitro + nitrous) * CarConfig.Upgrades.NitroPerLevel
 end
 
 local function setNitro(car: Model, value: number)
