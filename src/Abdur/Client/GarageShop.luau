@@ -404,6 +404,8 @@ function GarageShop.Start()
 	local cards: { [string]: { card: TextButton, tag: TextLabel } } = {}
 	local render: () -> ()
 	local filter = "ALL" -- "ALL" | "OWNED" | "1".."5"
+	local CONFIRM_PRICE = 50000 -- buying a car at or above this needs a second tap
+	local confirmId: string? = nil
 	local filterChips: { [string]: TextButton } = {}
 
 	local function showToast(message: string, ok: boolean)
@@ -764,6 +766,19 @@ function GarageShop.Start()
 				return Garage.Select(id)
 			end, actionButton)
 		elseif current.Cash >= car.Price then
+			-- Expensive cars need a second tap within 3 seconds.
+			if car.Price >= CONFIRM_PRICE and confirmId ~= id then
+				confirmId = id
+				actionButton.Text = `TAP AGAIN TO BUY  {UiKit.FormatCash(car.Price)}`
+				task.delay(3, function()
+					if confirmId == id then
+						confirmId = nil
+						render()
+					end
+				end)
+				return
+			end
+			confirmId = nil
 			act("Bought", function()
 				return Garage.Buy(id)
 			end, actionButton)
