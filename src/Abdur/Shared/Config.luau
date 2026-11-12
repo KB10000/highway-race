@@ -205,6 +205,10 @@ Config.Progress = {
 		{ Id = "Air2", Stat = "BestAir", Goal = 2, Name = "Frequent Flyer", Cash = 2500 },
 		{ Id = "Chase300", Stat = "ChaseTime", Goal = 300, Name = "Long Haul", Cash = 3000 },
 		{ Id = "Chase600", Stat = "ChaseTime", Goal = 600, Name = "Fugitive", Cash = 8000 },
+		{ Id = "Tier2", Stat = "CarTier", Goal = 2, Name = "Moving Up", Cash = 1500 },
+		{ Id = "Tier3", Stat = "CarTier", Goal = 3, Name = "Performance Club", Cash = 4000 },
+		{ Id = "Tier4", Stat = "CarTier", Goal = 4, Name = "Supercar Owner", Cash = 10000 },
+		{ Id = "Tier5", Stat = "CarTier", Goal = 5, Name = "Hypercar Royalty", Cash = 25000 },
 	},
 }
 

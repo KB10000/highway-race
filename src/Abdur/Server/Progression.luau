@@ -30,6 +30,8 @@ local SAVE_KEY_VERSION = 1
 local SAVE_DELAY = 4 -- seconds after the last change before saving
 local LOAD_TRIES = 30 -- the save loads asynchronously; retry once a second
 local SPEED_SAMPLE = 0.5
+local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
+local tierSeen: { [Player]: number } = {} -- highest car tier recorded this session
 
 type Data = {
 	Version: number,
@@ -278,6 +280,7 @@ function Progression.Start()
 	Players.PlayerRemoving:Connect(function(player)
 		local session = sessions[player]
 		sessions[player] = nil
+		tierSeen[player] = nil
 		if session and session.saved and session.loaded then
 			local _, save = saveSlot()
 			if save then
@@ -365,6 +368,15 @@ function Progression.Start()
 					record(player, "TopSpeed", mph)
 					changed(player)
 				end
+			end
+			-- Highest car tier driven (tier achievements), once per new tier per session.
+			local vehicleId = car and car:GetAttribute("VehicleId")
+			local vehicle = typeof(vehicleId) == "string" and CarConfig.Vehicles[vehicleId]
+			local tier = if vehicle then vehicle.Tier or 1 else 0
+			if tier > (tierSeen[player] or 0) then
+				tierSeen[player] = tier
+				record(player, "CarTier", tier)
+				changed(player)
 			end
 		end
 	end)

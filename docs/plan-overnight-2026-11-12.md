@@ -67,9 +67,9 @@ Nafis wants the tuning mechanics and everything about the garage/tuning shop and
 - [ ] 22. Garage: compare two cars side by side.
 - [x] 23. Garage: purchase confirm step for expensive cars.
 - [x] 24. Garage: show tune summary (stages, exhaust) on owned cars.
-- [ ] 25. Achievements for buying a car in each tier.
+- [x] 25. Achievements for buying a car in each tier.
 - [ ] 26. Daily challenges using the new roster.
 - [ ] 27. Leaderboard: top speed by car.
 - [ ] 28. Phone layout check for all new screens (garage, shop, turret HUD).
-- [ ] 29. Settings: engine volume slider covers the new stock sounds.
+- [x] 29. Settings: engine volume slider covers the new stock sounds.
 - [ ] 30. Studio test pass of everything above + RunLog anomalies = 0, then mail Nafis's AI.

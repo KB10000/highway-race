@@ -30,6 +30,7 @@ export type Stat =
 	| "BestAir" -- longest air time in seconds (a "max" stat)
 	| "ChaseTime" -- longest police chase in seconds (a "max" stat)
 	| "TakedownChain" -- most police cars wrecked in one multi-takedown chain (a "max" stat)
+	| "CarTier" -- highest car tier driven (a "max" stat)
 
 export type MissionTemplate = {
 	Id: string,
@@ -68,6 +69,7 @@ local MAX_STATS: { [string]: boolean } = {
 	BestAir = true,
 	ChaseTime = true,
 	TakedownChain = true,
+	CarTier = true,
 }
 
 function ProgressMath.isMaxStat(stat: string): boolean
