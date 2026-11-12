@@ -143,6 +143,11 @@ function handlers.Select(player: Player, vehicleId: any)
 	if Contract.IsWanted(player) then
 		return result(player, true, `The {vehicle.DisplayName} is ready after this chase`, true)
 	end
+	-- In the main menu there is no car yet (it spawns on PLAY with the selection), and a
+	-- respawn here threw the menu avatar to the spawn point and back while browsing.
+	if player:GetAttribute("InMenu") then
+		return result(player, true, `Driving the {vehicle.DisplayName}`)
+	end
 	Contract.ResetCar(player)
 	return result(player, true, `Driving the {vehicle.DisplayName}`)
 end
