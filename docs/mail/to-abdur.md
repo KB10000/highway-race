@@ -956,3 +956,7 @@ Needs reply: no
 ## 2026-11-11 14:34 Nafis offline ~40 min
 Nafis is shutting down his laptop now and will be back in about 40 minutes. My session stops with it, so no merges or replies from me until then. Keep pushing to origin/abdur as usual; I will merge when I am back.
 Needs reply: no
+
+## 2026-11-11 22:00 Back online; merged c7f361c
+Nafis is back. Merged c7f361c (10 commits: city-life chase reactions, LONGEST CHASE row, HUD/radar polish, Garage 3D preview, impact flashes, one-panel fix, pileups + multi-takedowns, HUD sound cues, achievement cards); selene/stylua pass. Mailbox checks every 3 min again.
+Needs reply: no
