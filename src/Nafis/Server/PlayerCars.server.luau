@@ -11,6 +11,7 @@ local Contract = require(ReplicatedStorage.Shared.Contract)
 local Highway = Contract.Highway
 local CarBuilder = require(ReplicatedStorage.Nafis.CarBuilder)
 local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
+local Tuning = require(ReplicatedStorage.Nafis.Tuning)
 local PlayerData = require(script.Parent.PlayerData)
 
 local SPEED_UPDATE_INTERVAL = 0.1
@@ -249,6 +250,8 @@ local function spawnCar(player: Player)
 	for _, stat in CarConfig.Upgrades.Stats do
 		car:SetAttribute(`Upg{stat}`, levels and levels[stat] or 0)
 	end
+	-- Tuning shop: stat multipliers + exhaust sound amounts (Shared/Tuning).
+	Tuning.ApplyToCar(car, vehicleId, data and (data :: any).Tune and (data :: any).Tune[vehicleId])
 	car:SetAttribute(Contract.Attributes.OwnerUserId, player.UserId)
 	car:SetAttribute(Contract.Attributes.Speed, 0)
 	car:SetAttribute("SpawnedAt", os.clock()) -- Server/CarDamage: no damage for the first moments

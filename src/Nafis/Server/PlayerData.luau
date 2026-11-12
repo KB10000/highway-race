@@ -38,6 +38,9 @@ export type Data = {
 	-- Per car id: upgrade levels (0..5) and paint (palette index, 0 = factory colour).
 	Upgrades: { [string]: { Engine: number?, Grip: number?, Armor: number?, Nitro: number? } },
 	Paint: { [string]: number },
+	-- Tuning shop per car id (Shared/Tuning): part stages 0..4, owned exhaust options,
+	-- and the player's sound sliders (0..1).
+	Tune: { [string]: { Stages: { [string]: number }, Exhaust: { [string]: boolean }, Loud: number, Pops: number } },
 }
 
 local DEFAULT_DATA: Data = {
@@ -61,6 +64,7 @@ local DEFAULT_DATA: Data = {
 	Abdur = {},
 	Upgrades = {},
 	Paint = {},
+	Tune = {},
 }
 
 type Session = {

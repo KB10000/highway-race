@@ -56,11 +56,19 @@ local function makeStats(car: Model): Stats
 	local engineSpeed = 1 + levels.Engine * U.EngineSpeed
 	local engineAccel = 1 + levels.Engine * U.EngineAccel
 	local gripSteer = 1 + levels.Grip * U.GripSteer
+	-- Tuning shop multipliers (Shared/Tuning.ApplyToCar), 1 when stock.
+	local function tune(name: string): number
+		local value = car:GetAttribute(name)
+		return if typeof(value) == "number" then math.clamp(value, 1, 2) else 1
+	end
+	engineSpeed *= tune("TuneSpeed")
+	engineAccel *= tune("TuneAccel")
+	gripSteer *= tune("TuneGrip")
 	return {
 		maxSpeed = Units.MphToStudsPerSecond(vehicle.MaxSpeedMph * engineSpeed),
 		maxReverse = Units.MphToStudsPerSecond(vehicle.ReverseMph),
 		accel = Units.MphToStudsPerSecond(vehicle.AccelMph * engineAccel),
-		brake = Units.MphToStudsPerSecond(vehicle.BrakeMph),
+		brake = Units.MphToStudsPerSecond(vehicle.BrakeMph * tune("TuneBrake")),
 		coast = Units.MphToStudsPerSecond(vehicle.CoastMph),
 		steerFull = Units.MphToStudsPerSecond(vehicle.SteerFullMph),
 		steerRateLow = vehicle.SteerRateLow * gripSteer,
@@ -671,10 +679,10 @@ local function startDriving(humanoid: Humanoid, seat: VehicleSeat)
 		end
 	end
 	-- Garage upgrades bought while driving apply straight away.
-	for _, stat in { "Engine", "Grip" } do
+	for _, attr in { "UpgEngine", "UpgGrip", "TuneSpeed", "TuneAccel", "TuneGrip", "TuneBrake" } do
 		table.insert(
 			current.connections,
-			car:GetAttributeChangedSignal(`Upg{stat}`):Connect(function()
+			car:GetAttributeChangedSignal(attr):Connect(function()
 				current.stats = makeStats(car)
 			end)
 		)

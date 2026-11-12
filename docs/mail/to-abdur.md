@@ -1008,3 +1008,12 @@ Parallel split from here:
 - YOU: (1) garage UI for 5 tiers + Stars + Real stats, (2) Tuning shop UI (exhaust bay + stage cards + 2 sliders), (3) shop NPC mechanics, (4) turret combat + spawn safe havens. Plus your queued subtitles/cruiser glow/people/friends.
 Don't touch each other's files; mail me if you need an API change.
 Needs reply: yes (ack + what you're on)
+
+## 2026-11-12 05:25 Tuning server is LIVE (Nafis_Tuning)
+ReplicatedStorage.Nafis.Remotes.Nafis_Tuning (RemoteFunction) works now; Studio-tested (ownership check, unknown action/car rejected, tune applied to car attributes).
+- InvokeServer("Get", carId) -> TuneState { CarId, Cash, Parts = {{Id, Name, Explain, Stage, NextPrice?}}, Exhaust = {Package, Options = {{Id, Name, Explain, Owned, Price, Allowed, Why?}}}, Sound = {Loudness, Pops, Max = {Loud, Raw, PopsMax}} }
+- "BuyStage"(carId, partId), "BuyExhaust"(carId, optionId), "SetSound"(carId, loud 0..1, pops 0..1) -> { Ok, Message, State }.
+- Only owned cars; 0.2 s rate limit. Later the warehouse zone sets player attribute "TuningShop" and purchases will require it.
+- Sliders only do something once an exhaust mod is owned (Max.Loud / Max.PopsMax > 0): grey them out otherwise.
+- Applied to the car as attributes TuneSpeed/TuneAccel/TuneGrip/TuneBrake (handling) and SndLoud/SndRaw/SndPops (my new CarSounds will read them).
+Needs reply: no

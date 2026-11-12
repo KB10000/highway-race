@@ -38,7 +38,7 @@ local PARTS: { Part & { Only: string? } } = {
 		Name = "ECU tune",
 		Explain = "Remaps fuel and timing for more power.",
 		Speed = 0.015,
-		Accel = 0.03,
+		Accel = 0.025,
 		PriceFactor = 0.04,
 	},
 	{
@@ -46,7 +46,7 @@ local PARTS: { Part & { Only: string? } } = {
 		Name = "Turbo",
 		Explain = "Bigger turbo: more boost, louder spool and blow-off.",
 		Speed = 0.02,
-		Accel = 0.045,
+		Accel = 0.035,
 		Loud = 0.05,
 		PriceFactor = 0.06,
 		Only = "Turbo",
@@ -56,7 +56,7 @@ local PARTS: { Part & { Only: string? } } = {
 		Name = "Supercharger",
 		Explain = "Smaller pulley, more boost and more whine.",
 		Speed = 0.02,
-		Accel = 0.045,
+		Accel = 0.035,
 		Loud = 0.05,
 		PriceFactor = 0.06,
 		Only = "Supercharged",
@@ -76,7 +76,7 @@ local PARTS: { Part & { Only: string? } } = {
 		Name = "Intake",
 		Explain = "Cold air intake: a bit more power and induction noise.",
 		Speed = 0.008,
-		Accel = 0.015,
+		Accel = 0.012,
 		Loud = 0.02,
 		PriceFactor = 0.02,
 	},
@@ -84,7 +84,7 @@ local PARTS: { Part & { Only: string? } } = {
 		Id = "Transmission",
 		Name = "Transmission",
 		Explain = "Faster shifts and shorter gears.",
-		Accel = 0.03,
+		Accel = 0.025,
 		PriceFactor = 0.035,
 	},
 	{
@@ -106,7 +106,7 @@ local PARTS: { Part & { Only: string? } } = {
 		Id = "Weight",
 		Name = "Weight reduction",
 		Explain = "Carbon parts, lighter car: quicker everywhere.",
-		Accel = 0.02,
+		Accel = 0.015,
 		Grip = 0.01,
 		PriceFactor = 0.04,
 	},
@@ -291,6 +291,28 @@ function Tuning.SoundMod(vehicleId: string, owned: { [string]: boolean }, stages
 	mod.Raw = math.min(mod.Raw, 1)
 	mod.PopsMax = math.min(mod.PopsMax, 1)
 	return mod
+end
+
+export type CarTune = { Stages: { [string]: number }, Exhaust: { [string]: boolean }, Loud: number, Pops: number }
+
+function Tuning.Empty(): CarTune
+	return { Stages = {}, Exhaust = {}, Loud = 1, Pops = 0.5 }
+end
+
+-- Write a car's tune onto its model as attributes (server, at spawn and after a purchase):
+-- TuneSpeed / TuneAccel / TuneGrip / TuneBrake = stat multipliers (CarController),
+-- SndLoud / SndRaw / SndPops = 0..1 sound amounts (CarSounds; 0 = stock sound).
+function Tuning.ApplyToCar(car: Instance, vehicleId: string, tune: CarTune?)
+	local t = tune or Tuning.Empty()
+	local m = Tuning.StatMultipliers(vehicleId, t.Stages)
+	car:SetAttribute("TuneSpeed", m.Speed)
+	car:SetAttribute("TuneAccel", m.Accel)
+	car:SetAttribute("TuneGrip", m.Grip)
+	car:SetAttribute("TuneBrake", m.Brake)
+	local mod = Tuning.SoundMod(vehicleId, t.Exhaust, t.Stages)
+	car:SetAttribute("SndLoud", mod.Loud * math.clamp(t.Loud, 0, 1))
+	car:SetAttribute("SndRaw", mod.Raw)
+	car:SetAttribute("SndPops", mod.PopsMax * math.clamp(t.Pops, 0, 1))
 end
 
 -- TuneState the server returns for one car (shape for the UI):
