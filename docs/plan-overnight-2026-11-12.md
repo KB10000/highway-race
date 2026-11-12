@@ -19,7 +19,7 @@ Nafis wants the tuning mechanics and everything about the garage/tuning shop and
 - [x] 3. Supercharger whine layer for SC cars (S5, Bastion), louder with Supercharger stages.
 - [x] 4. Rev-limiter bounce at redline and a soft shift "dip" in stock mode.
 - [x] 5. Exhaust flames tied to SndPops for super/hyper cars (Client/Backfire).
-- [ ] 6. Remote players' engines: stock clips with an audible LOD cap (4-6 nearest).
+- [x] 6. Remote players' engines: stock clips with an audible LOD cap (4-6 nearest).
 - [~] 7. Tuning shop placement script (written, waits for the import) (warehouse outside the city, colliders, drive-in zone sets player attribute TuningShop) - runs once Nafis imports the kit.
 - [ ] 8. Car lifts + parked project cars inside the shop; exhaust display bay.
 - [ ] 9. Turn on REQUIRE_IN_SHOP once the zone is live; mail Abdur.

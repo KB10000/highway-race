@@ -31,6 +31,11 @@ local AI_VOLUME = 0.45 -- AI engines relative to a player car
 local AI_MAX_SPEED = Units.MphToStudsPerSecond(90) -- speed that counts as "redline" for AI cars
 local AI_BUILDS_PER_FRAME = 2 -- spread engine starts out so spawn bursts don't flood sound loading
 local buildsThisFrame = 0
+-- Other players: only the REMOTE_MAX nearest within REMOTE_RANGE run an engine (picked twice a second).
+local REMOTE_MAX = 5
+local REMOTE_RANGE = 700
+local remoteAllowed: { [Model]: boolean } = {}
+local remotePickAt = 0
 
 type Layer = { sound: Sound, ratio: number, volume: number }
 type EngineState = {
@@ -362,6 +367,11 @@ local function updateEngine(state: EngineState, dt: number, camPos: Vector3, min
 		if not state.running then
 			return
 		end
+	elseif car ~= mine and not remoteAllowed[car] then
+		if state.running then
+			stop(state)
+		end
+		return
 	elseif not state.running then
 		build(state)
 	end
@@ -618,6 +628,25 @@ local function update(dt: number)
 	local camera = workspace.CurrentCamera
 	local camPos = if camera then camera.CFrame.Position else Vector3.zero
 	local mine = localCar()
+	if os.clock() >= remotePickAt then
+		remotePickAt = os.clock() + 0.5
+		local near: { { car: Model, d: number } } = {}
+		for car, state in engines do
+			if not state.ai and car ~= mine and state.body.Parent then
+				local d = (state.body.Position - camPos).Magnitude
+				if d < REMOTE_RANGE then
+					table.insert(near, { car = car, d = d })
+				end
+			end
+		end
+		table.sort(near, function(a, b)
+			return a.d < b.d
+		end)
+		table.clear(remoteAllowed)
+		for i = 1, math.min(REMOTE_MAX, #near) do
+			remoteAllowed[near[i].car] = true
+		end
+	end
 	for car, state in engines do
 		if not car.Parent or not state.body.Parent then
 			stop(state)
