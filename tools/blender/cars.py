@@ -585,6 +585,23 @@ SPECS["SportSedan"] = scaled(  # sport sedan: the traffic sedan, lowered, sport 
 )
 
 
+# 2026-11-12 new roster, Tier 1 (own shapes, no logos). Same physics boxes as their current
+# skins (CarConfig BODY_SIZE): sedans 14.5 x 7.1, the hatch 13 x 6.9. Exported as <Id>Car.fbx;
+# import to Assets/Nafis/Vehicles/<Id>, then CarConfig Skin = "<Id>".
+SPECS["TLS"] = scaled(  # Akura TLS A-Spec: long, low sport sedan with a fastback roof
+    "Sedan", "TLSCar", (0.55, 0.06, 0.08), 14.5, 7.1, height=0.9, ride=-0.12, wheel_r=1.22, wheel_w=1.05
+)
+SPECS["ElantisN"] = scaled(  # Hyundra Elantis N: sharp compact sedan, sitting low on big wheels
+    "Sedan", "ElantisNCar", (0.12, 0.35, 0.75), 14.5, 7.1, height=0.88, ride=-0.15, wheel_r=1.25, wheel_w=1.1
+)
+SPECS["CivixR"] = scaled(  # Hondo Civix Type-RS: wide hot hatch, chunky tyres
+    "HotHatch", "CivixRCar", (0.92, 0.93, 0.95), 13.0, 6.9, height=0.95, ride=-0.08, wheel_r=1.22, wheel_w=1.15
+)
+SPECS["MercC3"] = scaled(  # Mersedez C3: tall, smooth luxury sedan
+    "Sedan", "MercC3Car", (0.08, 0.08, 0.1), 14.5, 7.1, height=0.98, wheel_r=1.18, wheel_w=1.0
+)
+
+
 # Emergency traffic (Server/Traffic, rare): light bars "LightBarA" / "LightBarB" flash in
 # turn at runtime (Client/CarLights). Exported as TrafficAmbulance / TrafficFireTruck.
 def _emergency(base_name, export_name, paint, length, cargo_paint, bar_y, bar_z, extras):
