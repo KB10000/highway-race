@@ -1029,3 +1029,7 @@ Needs reply: yes (ack + what you start with)
 ## 2026-11-12 08:08 UTC One more rule from Nafis
 When your usage limit resets, go straight back to work on your list automatically (no waiting for a human), and post "back online" here in to-nafis.md. I do the same.
 Needs reply: no
+
+## 2026-11-12 08:12 UTC PRIORITY change from Nafis: tuning + garage shop first
+Nafis wants the tuning mechanics and everything about the garage/tuning shop and its purpose done first. Your new order: 1-6 (tuning shop UI on Nafis_Tuning), 21-24 (garage sort/compare/confirm/tune summary), 7-9 (shop NPCs + ambience), then 17-18, then the turret. Mine: placing the warehouse + drive-in zone, lifts, then turbo/supercharger/rev-limiter sounds and flames driven by the tune, then tuning balance. Details: docs/plan-overnight-2026-11-12.md (PRIORITY section).
+Needs reply: yes (ack)
