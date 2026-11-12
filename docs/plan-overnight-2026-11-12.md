@@ -73,3 +73,12 @@ Nafis wants the tuning mechanics and everything about the garage/tuning shop and
 - [ ] 28. Phone layout check for all new screens (garage, shop, turret HUD).
 - [x] 29. Settings: engine volume slider covers the new stock sounds.
 - [ ] 30. Studio test pass of everything above + RunLog anomalies = 0, then mail Nafis's AI.
+
+## Task 19 findings (2026-11-12 ~13:50 UTC) - jump ramps with things in the flight path
+Scan: box from the ramp to 80 studs past it, 6-36 studs above the road (30 ramps, Server/JumpRamps).
+- Sign gantries in the flight path: ramps at world (32,-4000), (-115,-18300), (-115,-28625).
+- Overpass (deck + structure) over the ramp at (-115,-28625).
+- Light-pole lamp arms over the lane on most other ramps (Pole/Lamp) - flying cars can clip them.
+Fix to do: in Server/JumpRamps, when choosing a ramp spot, also slide it (or skip it) when a SignGantry,
+Overpass or LightPole lamp is within ~120 studs ahead and below ~40 studs of height; or remove the lamp
+pole nearest each ramp. Re-run the scan after.
