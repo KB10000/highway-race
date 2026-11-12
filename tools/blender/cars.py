@@ -566,6 +566,35 @@ SPECS["Hypercar"] = scaled(  # hypercar: supercar, even lower and wider
 SPECS["Armored"] = scaled(  # armoured SUV: the SUV, longer, wider, heavier tyres
     "SUV", "ArmoredCar", (0.13, 0.14, 0.12), 17.0, 7.8, height=1.0, wheel_r=1.6, wheel_w=1.25
 )
+# Bastion armour (only the Bastion uses this skin): bull bar, window guard bars, door plates,
+# rock sliders, roof rails and a rear spare-wheel carrier. The roof gun is its own model
+# (tools/blender/roofgun.py), mounted at runtime.
+_steel = (0.08, 0.08, 0.09)
+_plate = (0.17, 0.19, 0.14)
+SPECS["Armored"]["extras"] = [
+    {"name": "BullBar", "rgb": _steel, "boxes": [
+        ((0.35, 0.35, 2.4), (-2.2, -8.75, 2.2)), ((0.35, 0.35, 2.4), (2.2, -8.75, 2.2)),
+        ((5.2, 0.35, 0.35), (0, -8.75, 3.4)), ((5.2, 0.35, 0.3), (0, -8.75, 1.6)),
+        ((0.3, 0.6, 0.3), (-2.2, -8.4, 1.6)), ((0.3, 0.6, 0.3), (2.2, -8.4, 1.6)),
+    ]},
+    {"name": "WindowGuards", "rgb": _steel, "boxes": [
+        ((0.12, 8.2, 0.12), (side * x, 3.1, z)) for side in (-1, 1) for x, z in ((3.5, 4.4), (3.4, 4.9), (3.28, 5.35))
+    ] + [
+        ((0.12, 0.12, 1.15), (side * 3.4, y, 4.88)) for side in (-1, 1) for y in (-0.8, 1.2, 3.2, 5.2, 7.0)
+    ]},
+    {"name": "DoorPlates", "rgb": _plate, "boxes": [
+        ((0.14, 3.6, 1.3), (side * 3.93, y, 2.75)) for side in (-1, 1) for y in (-1.3, 2.7)
+    ]},
+    {"name": "RockSliders", "rgb": _steel, "boxes": [
+        ((0.4, 8.8, 0.4), (side * 3.95, 0.0, 1.15)) for side in (-1, 1)
+    ]},
+    {"name": "RoofRails", "rgb": _steel, "boxes": [
+        ((0.25, 5.5, 0.25), (side * 2.5, 4.6, 6.1)) for side in (-1, 1)
+    ] + [
+        ((0.3, 0.3, 0.4), (side * 2.5, y, 5.85)) for side in (-1, 1) for y in (2.2, 7.0)
+    ]},
+    {"name": "SpareWheel", "rgb": (0.05, 0.05, 0.05), "boxes": [((2.5, 0.7, 2.5), (0, 8.75, 3.0))]},
+]
 SPECS["Pickup"] = {  # pickup: short crew cab up front and a covered bed behind
     **scaled("SUV", "PickupCar", (0.55, 0.08, 0.06), 17.0, 7.6, height=0.9, wheel_r=1.45),
     "cabin": [(-3.4, 3.5), (-2.4, 4.4), (-1.4, 5.1), (-0.8, 5.2), (2.6, 5.2), (3.0, 3.6)],
