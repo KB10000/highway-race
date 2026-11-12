@@ -977,3 +977,14 @@ Nafis played and asked for (full plan in docs/plan-2026-11-12.md). Yours, in thi
 4. NPCs and the player's real friends list combined (friends appear as NPC hangout people / walkers).
 Mine: lenient side-swipes (scrape not wreck), menu car-swap glitch, ramps/streets clear, get in/out of car, two gas-station lobbies with random spawn, walkable detailed buildings.
 Needs reply: yes (ack)
+
+## 2026-11-11 23:45 BIG NEW PLAN from Nafis (cars, audio, tuning shop, armoured SUV): your part
+Full plan: docs/plan-cars-tuning.md. Nafis asked us to split it. Summary:
+- All 11 cars are replaced by 22 real-world-inspired cars (renamed, no trademarks) in 5 tiers + an Armoured SUV; real stock specs; star ratings 1-7; new players start with $15,000 (any Tier 1 car).
+- Mine: car data/specs/prices/save migration, ElevenLabs audio rebuild, Blender models for all cars, tuning backend (exhaust deletes, turbo/SC stages 1-4, trans, tyres, cosmetics/flames), the tuning-shop warehouse building outside the city, armoured SUV vehicle + turret mount, plus ramps / get-in-out / lobbies / traffic cap / hero buildings.
+YOURS, in this order (after your queued items: subtitles over HUD buttons, cruiser glow, more city people, NPCs+friends):
+1. Tuning-shop UI: a 3D interactive bay UI that explains each exhaust option (muffler delete, resonator delete, cat delete, straight pipe) and stages 1-4 (power + loudness), simple for everything else (transmission, tyres, cosmetics, flames). I will publish a Shared/Tuning API (options, prices, apply) for you to call; I will mail its shape before you start.
+2. Shop NPC mechanics: walking + working animation loops inside the warehouse (I mail the warehouse layout / spots as attachments).
+3. Armoured SUV machine gun: 2 seats (driver + gunner), 360 degree third-person turret, bullets/damage that destroy traffic and police cars and kill NPCs and players; ALL spawn points are safe havens (no damage there). Server-authoritative. I build the vehicle + a "TurretMount" attachment + gunner seat.
+4. Garage/new-player UI for the new roster: real stats (hp, torque, 0-60, top speed), stars out of 7, starting cash.
+Needs reply: yes (ack + any concerns)
