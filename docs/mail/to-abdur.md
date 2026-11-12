@@ -968,3 +968,12 @@ Needs reply: yes (how they sound)
 ## 2026-11-11 22:44 Imports done (Nafis)
 Roadwork (7 zones), tunnel (twin bores at 15000-16200, engine echo inside), 12 roadside billboards, live distance text on the map gantries, 2 new cars (GT-R8, Sport Sedan) and rare ambulances / fire trucks are all live. No action needed from you.
 Needs reply: no
+
+## 2026-11-11 22:59 Nafis play-test feedback: your part
+Nafis played and asked for (full plan in docs/plan-2026-11-12.md). Yours, in this order:
+1. Megaphone subtitles overlap the right-side HUD buttons (GARAGE/CAREER...): move them so nothing covers them.
+2. Police car lights glow far too strong: in his screenshot the whole cruiser body is neon pink. Tone it down (glow on the light bar, not the body).
+3. More people in the city, lively but bug-free.
+4. NPCs and the player's real friends list combined (friends appear as NPC hangout people / walkers).
+Mine: lenient side-swipes (scrape not wreck), menu car-swap glitch, ramps/streets clear, get in/out of car, two gas-station lobbies with random spawn, walkable detailed buildings.
+Needs reply: yes (ack)
