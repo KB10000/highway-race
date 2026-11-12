@@ -1,7 +1,7 @@
 --!strict
--- Exhaust backfire: when you snap off the throttle at speed, your car spits a few
--- quick flame pops from its exhaust (dual tips on V8 / V10 / V12, one on smaller
--- engines). Visual only, local car only. Reads the client attributes CarController
+-- Exhaust backfire: when you snap off the throttle at speed, a V10 / V12 car spits a few
+-- quick flame pops from its exhaust (more often with tuned pops). Other cars get no
+-- exhaust flames, only the nitro jet. Visual only, local car only. Reads the client attributes CarController
 -- ("Throttle") and CarSounds ("EngineName") set.
 
 local CollectionService = game:GetService("CollectionService")
@@ -49,6 +49,21 @@ local function ownCar(): Model?
 		end
 	end
 	return nil
+end
+
+-- Exhaust flames only on V10 and V12 cars (Nafis 2026-11-12). Everyone keeps the nitro jet.
+local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
+local function flamesAllowed(car: Model): boolean
+	local engine = CarConfig.GetVehicle(car:GetAttribute("VehicleId")).Engine
+	return engine == "V10" or engine == "V12"
+end
+
+-- Chance of a flame burst on lift-off: the car's factory crackle, raised by the tuned pops.
+local function flameChance(car: Model): number
+	local entry = CarConfig.StockSounds[car:GetAttribute("VehicleId") :: any]
+	local stock = if entry then entry.StockPops else 0
+	local tuned = math.clamp(tonumber(car:GetAttribute("SndPops")) or 0, 0, 1)
+	return math.clamp(math.max(stock, 0.25) + 0.75 * tuned, 0, 1)
 end
 
 local function isBigEngine(car: Model): boolean
@@ -186,7 +201,9 @@ game:GetService("RunService").Heartbeat:Connect(function()
 		and (car.PrimaryPart :: BasePart).AssemblyLinearVelocity.Magnitude >= MIN_SPEED
 	then
 		lastBurst = now
-		burst(current)
+		if flamesAllowed(car) and math.random() < flameChance(car) then
+			burst(current)
+		end
 	end
 	lastThrottle = throttle
 end)
