@@ -109,19 +109,25 @@ for _, centre in bores do
 		-- Name board on the header band.
 		local band = portal:FindFirstChild("HeaderBand", true)
 		if band and band:IsA("BasePart") then
-			local gui = Instance.new("SurfaceGui")
-			gui.Face = Enum.NormalId.Front
-			gui.LightInfluence = 0.3
-			gui.PixelsPerStud = 20
-			local text = Instance.new("TextLabel")
-			text.Size = UDim2.fromScale(1, 1)
-			text.BackgroundTransparency = 1
-			text.Font = Enum.Font.GothamBold
-			text.Text = "HUDSON TUNNEL"
-			text.TextColor3 = Color3.fromRGB(245, 245, 240)
-			text.TextScaled = true
-			text.Parent = gui
-			gui.Parent = band
+			-- Both big faces (which one faces out depends on the import's axes), sized per
+			-- stud so the text keeps the band's 10:1 shape instead of being squashed.
+			for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+				local gui = Instance.new("SurfaceGui")
+				gui.Face = face
+				gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+				gui.PixelsPerStud = 20
+				gui.LightInfluence = 0.3
+				local text = Instance.new("TextLabel")
+				text.Size = UDim2.fromScale(0.9, 0.75)
+				text.Position = UDim2.fromScale(0.05, 0.125)
+				text.BackgroundTransparency = 1
+				text.Font = Enum.Font.GothamBold
+				text.Text = "HUDSON TUNNEL"
+				text.TextColor3 = Color3.fromRGB(245, 245, 240)
+				text.TextScaled = true
+				text.Parent = gui
+				gui.Parent = band
+			end
 		end
 		portal.Parent = folder
 	end

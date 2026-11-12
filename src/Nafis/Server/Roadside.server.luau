@@ -1,11 +1,8 @@
 --!strict
 -- Open-highway dressing from the Blender roadside kit (Assets/Nafis/Roadside):
---   * SignGantry: overhead green signs over each carriageway, every ~2.2k studs, with
---     real distances to what's ahead ("HUDSON TUNNEL  1.4 mi" / "MANHATTAN  3 mi").
---     Tagged "HighwaySign" with LeftText / RightText, so Client/CitySigns writes them.
+--   * live distance text ("HUDSON TUNNEL  1.4 mi") on the map's existing sign gantries,
 --   * Billboard: roadside ad boards on alternating sides; tagged "Billboard" with a
 --     "ScreenFace" part, so Client/CitySigns cycles the made-up ads on them.
---   * Overpass: road bridges across the whole highway.
 -- Skips the city, the tunnel, slopes/viaduct, ramps and fuel stations. Runtime only;
 -- nothing is built until the kit is imported. Everything is non-colliding except the
 -- overpass supports outside the road (they stand beyond the barriers anyway).
@@ -31,8 +28,8 @@ local function template(name: string): Model?
 	return if node and node:IsA("Model") then node else nil
 end
 
-local gantryT, billboardT, overpassT = template("SignGantry"), template("Billboard"), template("Overpass")
-if not (gantryT and billboardT and overpassT) then
+local billboardT = template("Billboard")
+if not billboardT then
 	return -- not imported yet
 end
 
@@ -152,28 +149,50 @@ local function face(model: Model, along: number, lateral: number, toward: Vector
 	model:PivotTo(CFrame.lookAt(position, position + toward))
 end
 
-local gantries, boards, bridges = 0, 0, 0
+local gantries, boards = 0, 0
 
--- Sign gantries: each carriageway, staggered.
-for along = 1000, Highway.WrapDistance - 600, 2200 do
-	for _, south in { false, true } do
-		local a = along + (if south then 1100 else 0)
-		if a < Highway.WrapDistance - 600 and clearAt(a) then
-			local dir = if south then -1 else 1
-			local centre = if south then Highway.GetSouthboundOffset() else 0
-			local gantry = gantryT:Clone()
-			gantry.Name = "HighwaySignGantry"
-			finish(gantry, false)
-			-- Signs face oncoming drivers: against the direction of travel.
-			face(gantry, a, centre, -Highway.Direction * dir)
-			local left, right = signText(a, dir)
-			gantry:SetAttribute("LeftText", left)
-			gantry:SetAttribute("RightText", right)
-			gantry.Parent = folder
-			CollectionService:AddTag(gantry, "HighwaySign")
-			gantries += 1
-		end
+-- Sign gantries: the highway map already has a Blender gantry over each carriageway
+-- every ~2k studs (Workspace.Nafis.Map, blank "Sign" boards), so instead of adding more,
+-- write live distances onto those boards ("HUDSON TUNNEL  1.4 mi").
+local map = root:FindFirstChild("Map")
+for _, gantry in if map then map:GetDescendants() else {} do
+	if not gantry:IsA("Model") or gantry.Name ~= "SignGantry" then
+		continue
 	end
+	local board = gantry:FindFirstChild("Sign", true)
+	if not board or not board:IsA("BasePart") then
+		continue
+	end
+	local position = gantry:GetPivot().Position
+	local along = Highway.GetDistanceAlong(position)
+	local south = Highway.GetLateralOffset(position) < Highway.GetSouthboundOffset() / 2
+	local top, bottom = signText(along, if south then -1 else 1)
+	-- Only the face drivers approach (LookVector is the Front face's direction); the
+	-- other carriageway sees the plain back of the board.
+	local toward = -Highway.Direction * (if south then -1 else 1)
+	local front = if board.CFrame.LookVector:Dot(toward) > 0 then Enum.NormalId.Front else Enum.NormalId.Back
+	for _, side in { front } do
+		local gui = Instance.new("SurfaceGui")
+		gui.Name = "DistanceText"
+		gui.Face = side
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 16
+		gui.LightInfluence = 0.5
+		gui.MaxDistance = 1500
+		for i, text in { top, bottom } do
+			local label = Instance.new("TextLabel")
+			label.BackgroundTransparency = 1
+			label.Position = UDim2.fromScale(0.04, if i == 1 then 0.08 else 0.52)
+			label.Size = UDim2.fromScale(0.92, 0.4)
+			label.FontFace = Font.new("rbxasset://fonts/families/Arimo.json", Enum.FontWeight.Bold)
+			label.Text = text
+			label.TextColor3 = Color3.fromRGB(245, 245, 240)
+			label.TextScaled = true
+			label.Parent = gui
+		end
+		gui.Parent = board
+	end
+	gantries += 1
 end
 
 -- Billboards beyond the verge, alternating sides (outside the carriageways).
@@ -199,20 +218,7 @@ for along = 1700, Highway.WrapDistance - 600, 1900 do
 	end
 end
 
--- Overpasses across both carriageways.
-for _, along in { 19000, 26000, 34500 } do
-	if clearAt(along) then
-		local median = Highway.GetSouthboundOffset() / 2
-		clearScenery(along, median - 100, median + 100, 25)
-		local bridge = overpassT:Clone()
-		bridge.Name = "Overpass"
-		finish(bridge, false)
-		face(bridge, along, median, Highway.Direction)
-		bridge.Parent = folder
-		bridges += 1
-	end
-end
+-- Overpasses: the map already has seven (Workspace.Nafis.Map), so none are added here.
 
-folder:SetAttribute("Gantries", gantries)
+folder:SetAttribute("GantriesLabelled", gantries)
 folder:SetAttribute("Billboards", boards)
-folder:SetAttribute("Overpasses", bridges)

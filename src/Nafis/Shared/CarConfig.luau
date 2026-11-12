@@ -330,8 +330,8 @@ local Vehicles: { [string]: Vehicle } = {
 		Tier = 4,
 		Blurb = "V10 hypercar. The fastest thing on the road.",
 	},
-	-- 2026-11-11 afternoon. Skin borrows an existing body until GTCar.fbx /
-	-- SportSedanCar.fbx are imported to Assets/Nafis/Vehicles/<Id>; drop Skin then.
+	-- 2026-11-11 afternoon, with their own Blender bodies (GTCar.fbx /
+	-- SportSedanCar.fbx in Assets/Nafis/Vehicles/<Id>).
 	SportSedan = {
 		DisplayName = "Sport Sedan",
 		Price = 12000,
@@ -348,7 +348,6 @@ local Vehicles: { [string]: Vehicle } = {
 		GripAccel = 390,
 		Engine = "I4",
 		Tier = 1,
-		Skin = "Starter",
 		Blurb = "Straight-piped turbo four. Pops and bangs, all day.",
 	},
 	GT = {
@@ -367,7 +366,6 @@ local Vehicles: { [string]: Vehicle } = {
 		GripAccel = 440,
 		Engine = "V8TT",
 		Tier = 4,
-		Skin = "Supercar",
 		Blurb = "Twin-turbo V8 grand tourer. Brutal shove, Italian howl.",
 	},
 }
