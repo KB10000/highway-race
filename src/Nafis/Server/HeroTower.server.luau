@@ -20,6 +20,7 @@ local HALF = 50
 local PODIUM_TOP = 60
 local LOBBY = { x = 30, y0 = -50, y1 = 10, h = 24, doorHalf = 15, doorH = 18 }
 local SETBACKS = { { 40, 60, 180 }, { 30, 180, 300 }, { 22, 300, 380 }, { 14, 380, 420 } }
+local FOOTPRINT = Vector3.new(HALF * 2 + 4, 200, HALF * 2 + 4)
 
 local assets = ReplicatedStorage:WaitForChild("Assets", 30)
 local cityAssets = assets and assets:WaitForChild("Nafis", 30)
@@ -58,6 +59,23 @@ if city then
 					end
 				end
 			end
+		end
+	end
+end
+
+-- Also anything whose body reaches into the footprint (big buildings pivot outside it).
+if city then
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { city }
+	for _, part in workspace:GetPartBoundsInBox(origin * CFrame.new(0, FOOTPRINT.Y / 2, 0), FOOTPRINT, params) do
+		local node: Instance? = part
+		while node and node.Parent and node.Parent.Parent ~= city do
+			node = node.Parent
+		end
+		local group = node and node.Parent
+		if node and group and (group.Name == "Buildings" or group.Name == "Trees" or group.Name == "Props") then
+			node.Parent = nil
 		end
 	end
 end
