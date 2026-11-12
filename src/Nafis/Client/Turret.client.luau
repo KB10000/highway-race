@@ -265,6 +265,58 @@ local tracerFolder = Instance.new("Folder")
 tracerFolder.Name = "TurretTracers"
 tracerFolder.Parent = workspace
 
+-- Sounds (own ElevenLabs takes, flow "Highway Race - Roof gun SFX", audio-raw/elevenlabs/gun).
+-- A random take each time with a little pitch spread; empty lists play nothing.
+local SOUNDS: { [string]: { string } } = {
+	Shot = { "rbxassetid://102812252749683", "rbxassetid://102444104022099", "rbxassetid://76206436920359" },
+	Impact = { "rbxassetid://91242112146881", "rbxassetid://134348715450494", "rbxassetid://124730892433142" },
+	Overheat = { "rbxassetid://77021935602261", "rbxassetid://106483232549333", "rbxassetid://116210593839680" },
+}
+
+local function playAt(takes: { string }, position: Vector3, volume: number, maxDistance: number)
+	if #takes == 0 then
+		return
+	end
+	local camera = workspace.CurrentCamera
+	if camera and (camera.CFrame.Position - position).Magnitude > maxDistance then
+		return
+	end
+	local holder = Instance.new("Attachment")
+	holder.WorldPosition = position
+	holder.Parent = workspace.Terrain
+	local sound = Instance.new("Sound")
+	sound.SoundId = takes[math.random(1, #takes)]
+	sound.Volume = volume
+	sound.PlaybackSpeed = 0.94 + math.random() * 0.12
+	sound.RollOffMode = Enum.RollOffMode.InverseTapered
+	sound.RollOffMinDistance = 12
+	sound.RollOffMaxDistance = maxDistance
+	local master = game:GetService("SoundService"):FindFirstChild("HighwayAudio") -- settings volume (Effects)
+	local group = master and master:FindFirstChild("Effects")
+	if group and group:IsA("SoundGroup") then
+		sound.SoundGroup = group
+	end
+	sound.Parent = holder
+	sound.Ended:Once(function()
+		holder:Destroy()
+	end)
+	sound:Play()
+	task.delay(4, function()
+		if holder.Parent then
+			holder:Destroy()
+		end
+	end)
+end
+
+-- Overheat: the lock hiss for the gunner when the heat bar tops out.
+player:GetAttributeChangedSignal("TurretHeat"):Connect(function()
+	local heat = tonumber(player:GetAttribute("TurretHeat")) or 0
+	local car = turretCar()
+	if heat >= 1 and car and car.PrimaryPart then
+		playAt(SOUNDS.Overheat, car.PrimaryPart.Position, 0.8, 60)
+	end
+end)
+
 -- Hit marker: the crosshair flashes red on a hit, and grows orange on a kill.
 local markerToken = 0
 local function hitMarker(kill: boolean)
@@ -303,6 +355,30 @@ remote.OnClientEvent:Connect(function(action: string, from: any, to: any, hit: a
 		return
 	end
 	local length = (to - from).Magnitude
+	local dir = (to - from).Unit
+	-- Muzzle flash at the barrel ends (roofgun.py: ~5.5 forward, ~2 up from the mount) + shot sound.
+	local muzzle = from + dir * 5.5 + Vector3.new(0, PIVOT_Z, 0)
+	local flash = Instance.new("Part")
+	flash.Anchored = true
+	flash.CanCollide = false
+	flash.CanQuery = false
+	flash.CanTouch = false
+	flash.CastShadow = false
+	flash.Shape = Enum.PartType.Ball
+	flash.Material = Enum.Material.Neon
+	flash.Color = Color3.fromRGB(255, 200, 90)
+	flash.Size = Vector3.new(1, 1, 1) * (0.9 + math.random() * 0.5)
+	flash.Position = muzzle
+	local light = Instance.new("PointLight")
+	light.Color = flash.Color
+	light.Range = 14
+	light.Brightness = 3
+	light.Parent = flash
+	flash.Parent = tracerFolder
+	task.delay(0.05, function()
+		flash:Destroy()
+	end)
+	playAt(SOUNDS.Shot, muzzle, 0.9, 380)
 	local tracer = Instance.new("Part")
 	tracer.Anchored = true
 	tracer.CanCollide = false
@@ -332,5 +408,6 @@ remote.OnClientEvent:Connect(function(action: string, from: any, to: any, hit: a
 		task.delay(0.06, function()
 			spark:Destroy()
 		end)
+		playAt(SOUNDS.Impact, to, 0.7, 200)
 	end
 end)

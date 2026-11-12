@@ -115,3 +115,4 @@ Nafis's spec: 4 clips per car (cold start + idle 5 s, rev sweep 4 s, full-thrott
 - Tier 5 (Huracan STO, 812, P1, Chiron): https://elevenlabs.io/app/flows/0eT8B7wfCvlcOij0eKpz
 - Bastion (armoured SUV, 6.2 SC V8 650-6,200 rpm): added to the Tier 5 flow.
 - Runs are capped at 8 nodes x 2 takes (the status viewer allows 20 sessions max).
+- Roof gun SFX flow "Highway Race - Roof gun SFX" id hwVSiIiqnOkxb66TmtwE: GunShot (102812252749683, 102444104022099, 76206436920359), BulletImpact (91242112146881, 134348715450494, 124730892433142), Overheat (77021935602261, 106483232549333, 116210593839680). Raw files in audio-raw/elevenlabs/gun (git-ignored).

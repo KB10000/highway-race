@@ -57,7 +57,7 @@ Nafis wants the tuning mechanics and everything about the garage/tuning shop and
 - [x] 12. Damage: traffic (5 hits) + police (10) destroyed; far kills explode (Contract.Explode, credited).
 - [~] 13. Damage: other players' cars are blasted (Contract.Explode: shove + crash damage) after 22 hits; safe zones respected. City NPCs are client-side - not hit yet.
 - [x] 14. Turret HUD: crosshair, heat bar, touch FIRE button, hit markers (red hit, orange kill).
-- [ ] 15. Turret sounds + muzzle VFX.
+- [x] 15. Turret sounds + muzzle VFX (own ElevenLabs takes: 3 shots, 3 impacts, 3 overheat hisses, uploaded + load-checked; muzzle flash with a light).
 - [x] 16. Anti-exploit review of turret remotes (docs/turret-security-2026-11-12.md; gunner-seat owner check waits for get in/out).
 - [x] 17. Megaphone subtitles: stop covering the right-side HUD buttons.
 - [x] 18. Police cruiser glow: light bar only, not the whole body.
