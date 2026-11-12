@@ -217,9 +217,22 @@ local function spawnCar(player: Player)
 	end
 
 	local data = PlayerData.Get(player)
-	local vehicleId = if data and CarConfig.Vehicles[data.SelectedCar]
-		then data.SelectedCar
-		else CarConfig.DefaultVehicle
+	-- New roster (2026-11-12): players start with cash and no car. Until they own one there
+	-- is nothing to spawn: the menu sends them to the Garage first (attribute "NeedsCar").
+	local ownsSelected = data ~= nil
+		and CarConfig.Vehicles[data.SelectedCar] ~= nil
+		and table.find(data.OwnedCars, data.SelectedCar) ~= nil
+	if not ownsSelected then
+		local firstOwned = data and data.OwnedCars[1]
+		if data and firstOwned and CarConfig.Vehicles[firstOwned] then
+			data.SelectedCar = firstOwned
+		else
+			player:SetAttribute("NeedsCar", true)
+			return
+		end
+	end
+	player:SetAttribute("NeedsCar", nil)
+	local vehicleId = if data then data.SelectedCar else CarConfig.DefaultVehicle
 	local vehicle = CarConfig.GetVehicle(vehicleId)
 
 	local colors = CarConfig.PlayerColors
@@ -334,6 +347,9 @@ local wreckDoneRemote = Instance.new("RemoteEvent")
 wreckDoneRemote.Name = "Nafis_WreckDone"
 wreckDoneRemote.Parent = remotes
 wreckDoneRemote.OnServerEvent:Connect(function(player: Player, outcome: any)
+	if outcome ~= "Recovered" and outcome ~= "Reset" then
+		return
+	end
 	local car = cars[player]
 	if not car or not car:GetAttribute(Contract.Attributes.Wrecked) then
 		return
@@ -345,6 +361,7 @@ wreckDoneRemote.OnServerEvent:Connect(function(player: Player, outcome: any)
 	end
 end)
 
+-- lihfolk-ignore: remote-unvalidated-args (wrecked is checked against its 3 allowed values on the first line)
 crashRemote.OnServerEvent:Connect(function(player: Player, hit: any, wrecked: any)
 	if wrecked ~= true and wrecked ~= false and wrecked ~= "scrape" then
 		return

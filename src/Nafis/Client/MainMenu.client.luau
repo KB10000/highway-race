@@ -128,7 +128,7 @@ local CANVAS = Vector2.new(1920, 1080)
 local WHITE = Color3.new(1, 1, 1)
 local PANEL = Color3.fromRGB(10, 10, 20)
 local MONTSERRAT = "rbxasset://fonts/families/Montserrat.json"
-local TIER_NAMES = { "STREET", "SPORT", "ELITE", "HYPER" } -- same as Abdur's GarageShop
+local TIER_NAMES = { "STARTER", "ENTRY", "PERFORMANCE", "SUPER", "HYPER" } -- new roster tiers 1..5
 
 local function px(x: number, y: number): UDim2
 	return UDim2.fromScale(x / CANVAS.X, y / CANVAS.Y)
@@ -294,8 +294,20 @@ local function buildUi(state: any)
 		return b
 	end
 
-	local play = menuButton("PLAY", nil, 420, 118, true)
+	-- New players start with cash and no car (CarConfig.StartingCash): PLAY sends them to
+	-- the Garage to buy one first.
+	local hasCar = false
+	if state then
+		for _, car in state.Cars do
+			hasCar = hasCar or car.Owned
+		end
+	end
+	local play = menuButton(if hasCar or not state then "PLAY" else "BUY YOUR FIRST CAR", nil, 420, 118, true)
 	play.MouseButton1Click:Connect(function()
+		if state and not hasCar then
+			openPanel("Garage")
+			return
+		end
 		closeMenu()
 	end)
 	local garage = menuButton("GARAGE", "Upgrades · Paint", 560, 86, false)

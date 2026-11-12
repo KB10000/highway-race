@@ -34,6 +34,8 @@ export type CarInfo = {
 	Upgrades: Upgrades,
 	UpgradePrices: { Engine: number?, Grip: number?, Armor: number?, Nitro: number? }, -- next level; nil = maxed
 	Paint: number, -- palette index, 0 = factory colour
+	Stars: number?, -- 1..7 rating (new roster)
+	Real: { [string]: any }?, -- stock specs: Hp, Torque (lb-ft), ZeroTo60 (s), TopMph, Drive, EngineName, Induction
 }
 
 export type State = {

@@ -66,6 +66,8 @@ local function buildState(player: Player)
 			Upgrades = upgrades,
 			UpgradePrices = prices,
 			Paint = (data.Paint or {})[id] or 0,
+			Stars = (vehicle :: any).Stars, -- 1..7
+			Real = (vehicle :: any).Real, -- stock specs: Hp, Torque, ZeroTo60, TopMph, Drive, EngineName, Induction
 		})
 	end
 	table.sort(cars, function(a, b)

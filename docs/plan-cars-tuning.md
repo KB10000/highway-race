@@ -93,3 +93,12 @@ for any Tier 1 car. Old saves: owned old cars are refunded as cash, then the new
 - Placeholder bodies (Skin) until the Blender models: sedans -> SportSedan/Starter, hatch -> HotHatch,
   coupes -> Coupe, Mustang -> Muscle, supercars -> Supercar/GT, hypers -> Hypercar, Bastion -> Armored.
 - New players: $15,000 cash and no car. Old saves: owned old cars are refunded at their old price.
+
+## Tuning rules from Nafis (2026-11-12)
+- Every performance part that can be staged is staged 1-4: turbo AND supercharger stages, ECU, intake, transmission, tyres, suspension, brakes, weight.
+- Only the EXHAUST is advanced + 3D interactive: players control loudness AND their pops (off / burble / crackle / bangs; flames on super + hyper).
+- V10 and V12 cars: exhaust is ONE full aftermarket exhaust package (no separate muffler / resonator / cat deletes).
+
+## Done
+- Roster live in CarConfig (22 cars, makeCar() maps real specs to handling; Real + Stars fields; Garage.Get exposes them).
+- Save v2: new players $15,000 + no car; old cars refunded; PlayerCars sets NeedsCar and spawns nothing until a car is owned; menu PLAY -> "BUY YOUR FIRST CAR" opens the Garage.

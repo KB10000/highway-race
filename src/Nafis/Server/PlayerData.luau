@@ -41,10 +41,10 @@ export type Data = {
 }
 
 local DEFAULT_DATA: Data = {
-	Version = 1,
-	Cash = 0,
-	OwnedCars = { "Starter" },
-	SelectedCar = "Starter",
+	Version = 2,
+	Cash = 15000, -- CarConfig.StartingCash: new players buy their first car
+	OwnedCars = {},
+	SelectedCar = "",
 	TotalEarned = 0,
 	LastDailyDay = 0,
 	DailyStreak = 0,
@@ -99,6 +99,33 @@ end
 -- like Settings too, so new settings get their defaults in old saves).
 local function reconcile(saved: any): Data
 	local data = if type(saved) == "table" then saved else {}
+	-- Version 1 -> 2 (2026-11-12): the whole car roster was replaced. Refund every old car
+	-- at its old price, add the new starting cash, and clear old per-car upgrades and paint.
+	if next(data) ~= nil and (tonumber(data.Version) or 1) < 2 then
+		local oldPrices = {
+			Starter = 0,
+			HotHatch = 8000,
+			SportSedan = 12000,
+			Rally = 15000,
+			Pickup = 18000,
+			Muscle = 25000,
+			Coupe = 40000,
+			Armored = 55000,
+			Supercar = 75000,
+			GT = 110000,
+			Hypercar = 150000,
+		}
+		local refund = 0
+		for _, id in (if type(data.OwnedCars) == "table" then data.OwnedCars else {}) do
+			refund += oldPrices[id] or 0
+		end
+		data.Cash = (tonumber(data.Cash) or 0) + refund + 15000
+		data.OwnedCars = {}
+		data.SelectedCar = ""
+		data.Upgrades = {}
+		data.Paint = {}
+		data.Version = 2
+	end
 	for key, default in DEFAULT_DATA :: any do
 		if data[key] == nil then
 			data[key] = deepCopy(default)
