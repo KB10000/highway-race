@@ -102,3 +102,6 @@ for any Tier 1 car. Old saves: owned old cars are refunded as cash, then the new
 ## Done
 - Roster live in CarConfig (22 cars, makeCar() maps real specs to handling; Real + Stars fields; Garage.Get exposes them).
 - Save v2: new players $15,000 + no car; old cars refunded; PlayerCars sets NeedsCar and spawns nothing until a car is owned; menu PLAY -> "BUY YOUR FIRST CAR" opens the Garage.
+
+## Audio v2 progress
+- ElevenLabs flow "Highway Race - Engines v2 (I4 turbo)" id 1QgfdW4BOPnSSr5BoDxs: I4T_Idle, OnLow (3000), OnMid (5000), OnHigh (7000), OffOverrun (4000 coast), Pops (one-shot), BlowOff; 3 takes each. Waiting for Nafis to listen and pick before upload. Then: wire into CarSounds v2 (on/off-load sets, equal-power crossfade, rpmRef pitch 0.5-2.0, 50-120 ms smoothing), then the other families: I5, V6 NA, V6 SC, I6/V6 TT, V8 NA, V8 TT, V10, V12, W16.
