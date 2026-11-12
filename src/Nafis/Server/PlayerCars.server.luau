@@ -256,6 +256,32 @@ local function spawnCar(player: Player)
 		vehicleId,
 		Tuning.Migrate(vehicleId, data and (data :: any).Tune and (data :: any).Tune[vehicleId])
 	)
+	-- Bastion (armoured SUV): a roof "TurretMount" attachment and a "GunnerSeat" behind the
+	-- driver for the roof gun (turret control / damage come later; SafeZones decides where it
+	-- may hurt anyone).
+	if vehicleId == "Bastion" then
+		local body = car.PrimaryPart
+		if body then
+			local size = car:GetExtentsSize()
+			local mount = Instance.new("Attachment")
+			mount.Name = "TurretMount"
+			mount.Position = Vector3.new(0, size.Y / 2 + 0.6, size.Z * 0.08)
+			mount.Parent = body
+			local gunner = Instance.new("Seat")
+			gunner.Name = "GunnerSeat"
+			gunner.Size = Vector3.new(2, 1, 2)
+			gunner.Transparency = 1
+			gunner.CanCollide = false
+			gunner.Massless = true
+			gunner.CFrame = body.CFrame * CFrame.new(0, 0.2, size.Z * 0.18)
+			gunner.Parent = car
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0 = body
+			weld.Part1 = gunner
+			weld.Parent = gunner
+			car:SetAttribute("HasTurret", true)
+		end
+	end
 	car:SetAttribute(Contract.Attributes.OwnerUserId, player.UserId)
 	car:SetAttribute(Contract.Attributes.Speed, 0)
 	car:SetAttribute("SpawnedAt", os.clock()) -- Server/CarDamage: no damage for the first moments
