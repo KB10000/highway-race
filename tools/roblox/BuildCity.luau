@@ -757,7 +757,11 @@ for _, lane in ramps do
 		local length = (b - a).Magnitude + 1.5 -- overlap a little so joints don't gap
 		local cf = CFrame.lookAt(mid, mid + (b - a).Unit)
 		-- Walls only where both ends are clear of the highway (not across its lanes).
-		local hasWalls = inCorridor(Highway.GetLateralOffset(a)) and inCorridor(Highway.GetLateralOffset(b))
+		-- No walls once the ramp is down at street level: they only trap cars where it curves
+		-- into the cross street (Nafis 2026-11-12; Server/RampWalls fixes the built place).
+		local hasWalls = inCorridor(Highway.GetLateralOffset(a))
+			and inCorridor(Highway.GetLateralOffset(b))
+			and math.min(a.Y, b.Y) > surface + 2.6
 		if rampTemplate then
 			-- Pieces overlapping the highway shoulder sit a hair higher so they don't flicker
 			-- against the highway's own road surface.
