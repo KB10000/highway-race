@@ -429,6 +429,12 @@ local function updateEngine(state: EngineState, dt: number, camPos: Vector3, min
 			else 1 + 0.7 * math.clamp((rpm - CRUISE_RPM) / math.max(stock.RedlineRpm - CRUISE_RPM, 1), 0, 1)
 		cruise.sound.PlaybackSpeed = math.clamp(cruiseSpeed, 0.5, 1.7)
 		cruise.sound.Volume = cruise.volume * cruiseW * load
+		-- Rev limiter: pinned at redline on full throttle, the note stutters ~14 times a second.
+		if ratio > 0.97 and throttle > 0.8 then
+			local cut = math.floor(os.clock() * 14) % 2 == 0
+			cruise.sound.Volume *= if cut then 0.55 else 1
+			cruise.sound.PlaybackSpeed *= if cut then 0.97 else 1
+		end
 		local lifted = state.lastThrottle > 0.6 and throttle < 0.15 and ratio > 0.45
 		local set = samplesFor(state)
 		if set and isMine and lifted and math.random() < popChance then
