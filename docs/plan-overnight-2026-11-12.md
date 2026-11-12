@@ -82,3 +82,8 @@ Scan: box from the ramp to 80 studs past it, 6-36 studs above the road (30 ramps
 Fix to do: in Server/JumpRamps, when choosing a ramp spot, also slide it (or skip it) when a SignGantry,
 Overpass or LightPole lamp is within ~120 studs ahead and below ~40 studs of height; or remove the lamp
 pole nearest each ramp. Re-run the scan after.
+- Attempt 1 (reverted, ~14:00 UTC): sliding ramps away from gantries/overpasses (Highway.GetDistanceAlong of the
+  model pivot, FLIGHT 200 past the ramp) made it worse: 7 gantry/overpass hits instead of 4 (ramps slid into
+  other gantries). Removing the light pole within 130 studs past each ramp DID cut lamp hits (pole part worked).
+  Next try: check the sign (north/south) of "after" against a ramp's real LookVector, and verify the scan box
+  covers only the landing side (it may also cover the run-in). Keep the pole removal.
