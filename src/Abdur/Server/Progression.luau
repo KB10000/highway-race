@@ -49,6 +49,7 @@ type Session = {
 	loaded: boolean, -- the save was read (never write defaults over a save we didn't read)
 	saveToken: number,
 	topSpeed: number, -- best mph seen this session (sampling threshold)
+	miles: number, -- distance not yet recorded (whole miles are recorded as "Miles")
 }
 
 local Progression = {}
@@ -201,7 +202,8 @@ local function changed(player: Player)
 end
 
 local function onPlayerAdded(player: Player)
-	local session: Session = { data = freshData(), saved = false, loaded = false, saveToken = 0, topSpeed = 0 }
+	local session: Session =
+		{ data = freshData(), saved = false, loaded = false, saveToken = 0, topSpeed = 0, miles = 0 }
 	sessions[player] = session
 	sendState(player, session)
 	task.spawn(function()
@@ -291,6 +293,13 @@ function Progression.Start()
 
 	Scoring.NearMissScored:Connect(function(player)
 		record(player, "NearMiss", 1)
+		-- Roster mission: near misses in a Starter or Entry (Tier 1-2) car.
+		local car = Contract.GetPlayerCar(player)
+		local vehicleId = car and car:GetAttribute("VehicleId")
+		local vehicle = typeof(vehicleId) == "string" and CarConfig.Vehicles[vehicleId]
+		if vehicle and (vehicle.Tier or 1) <= 2 then
+			record(player, "StarterNearMiss", 1)
+		end
 		gain(player, ProgressConfig.XpPerNearMiss)
 		changed(player)
 	end)
@@ -363,6 +372,14 @@ function Progression.Start()
 				-- Only on a new best for this session (5 mph steps), so the save timer
 				-- isn't reset every sample and the HUD isn't spammed.
 				local mph = math.floor(Contract.Units.StudsPerSecondToMph(speed))
+				-- Distance (daily "Drive N miles"); sampled every SPEED_SAMPLE s, capped at 400 mph.
+				session.miles += math.min(mph, 400) * SPEED_SAMPLE / 3600
+				if session.miles >= 1 then
+					local whole = math.floor(session.miles)
+					session.miles -= whole
+					record(player, "Miles", whole)
+					changed(player)
+				end
 				if mph >= session.topSpeed + 5 then
 					session.topSpeed = mph
 					record(player, "TopSpeed", mph)

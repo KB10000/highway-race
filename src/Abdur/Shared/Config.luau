@@ -176,6 +176,22 @@ Config.Progress = {
 			Cash = 600,
 			Xp = 150,
 		},
+		{
+			Id = "Miles",
+			Stat = "Miles",
+			Goals = { 5, 10, 20 },
+			Text = "Drive {goal} miles",
+			Cash = 600,
+			Xp = 150,
+		},
+		{
+			Id = "StarterNearMiss",
+			Stat = "StarterNearMiss",
+			Goals = { 15, 25, 40 },
+			Text = "Near-miss {goal} cars in a Starter or Entry car",
+			Cash = 800,
+			Xp = 200,
+		},
 		{ Id = "Jumps", Stat = "Jumps", Goals = { 3, 5, 8 }, Text = "Land {goal} big jumps", Cash = 700, Xp = 180 },
 		{
 			Id = "Survive",

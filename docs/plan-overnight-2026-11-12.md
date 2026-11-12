@@ -68,7 +68,7 @@ Nafis wants the tuning mechanics and everything about the garage/tuning shop and
 - [x] 23. Garage: purchase confirm step for expensive cars.
 - [x] 24. Garage: show tune summary (stages, exhaust) on owned cars.
 - [x] 25. Achievements for buying a car in each tier.
-- [ ] 26. Daily challenges using the new roster.
+- [x] 26. Daily challenges using the new roster ("Drive N miles", "Near-miss N cars in a Starter or Entry car").
 - [x] 27. Leaderboard: top speed by car (Server/TopSpeedBoard + top 3 in the garage; real records fill in from play).
 - [ ] 28. Phone layout check for all new screens (garage, shop, turret HUD).
 - [x] 29. Settings: engine volume slider covers the new stock sounds.
