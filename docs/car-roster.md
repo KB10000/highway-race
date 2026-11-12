@@ -3,7 +3,7 @@
 Real stock specs; game names are parody renames (no trademarks). Game price = real US MSRP / 4
 (collector cars: current market / 4). **Starting cash $15,000** (buys any Tier 1 car).
 Stars (1-7) follow a formula over power-to-weight, 0-60 and top speed; refined when entered in CarConfig.
-Tier 1 verified online 2026-11-12 (cars.com, KBB, CarGurus, evo). Tiers 2-5 come from known
+Verified online 2026-11-12: Tier 1, plus ZR1, 911 Carrera S, M440i GC, Nissan Z, RS3 (GM, Porsche via motor press, BMW, Nissan, Audi). The rest come from known
 manufacturer figures and still need a web check before entry.
 
 Upgrades: every performance part is staged 1-4 (engine/ECU, turbo OR supercharger, intake,
@@ -18,15 +18,15 @@ pipe), so players control how loud the car is.
 | 1 | 2025 Honda Civic Type R | Hondo Civix Type-RS | 2.0T I4 | 315 | 310 | FWD | 5.0 | 169 | 45,895 | 11,500 | 3 |
 | 1 | 2025 Mercedes C300 | Mersedez C3 | 2.0T I4 | 255 | 295 | RWD | 6.0 | 130 | 48,450 | 12,100 | 2 |
 | 2 | 2016 Audi S5 B8.5 | Avdi S5 | 3.0 supercharged V6 | 333 | 325 | AWD | 4.7 | 155 | 54,000 | 18,000 | 3 |
-| 2 | 2025 BMW M440i Gran Coupe | BMV M44 Gran | 3.0T I6 | 382 | 369 | AWD | 4.4 | 155 | 61,000 | 22,000 | 3 |
+| 2 | 2025 BMW M440i xDrive Gran Coupe | BMV M44 Gran | 3.0T I6 | 386 | 398 | AWD | 4.3 | 155 | 65,200 | 22,000 | 3 |
 | 2 | 2024 Toyota Camry TRD | Toyoda Kamri TRS | 3.5 NA V6 | 301 | 267 | FWD | 5.8 | 135 | 35,000 | 16,000 | 3 |
 | 2 | 2025 Nissan Z Performance | Nisson Zed | 3.0TT V6 | 400 | 350 | RWD | 4.3 | 155 | 53,000 | 24,000 | 4 |
 | 3 | 2025 Ford Mustang GT 5.0 | Fjord Stallion 5.0 | 5.0 NA V8 | 480 | 415 | RWD | 4.3 | 155 | 44,000 | 32,000 | 4 |
 | 3 | 2025 BMW M3 Competition | BMV M3 Comp | 3.0TT I6 | 503 | 479 | RWD | 3.8 | 180 | 84,000 | 45,000 | 5 |
 | 3 | 1997 Toyota Supra Mk4 Turbo | Toyoda Suprema Mk4 | 3.0TT I6 (2JZ) | 320 | 315 | RWD | 4.6 | 177 | ~120,000 mkt | 40,000 | 4 |
 | 3 | Mercedes-AMG C63 S (W205) | Mersedez C63 AMV | 4.0TT V8 | 503 | 516 | RWD | 3.8 | 180 | 79,000 | 48,000 | 5 |
-| 3 | 2025 Audi RS3 | Avdi RS3 | 2.5T I5 | 401 | 369 | AWD | 3.6 | 180 | 63,000 | 38,000 | 5 |
-| 4 | 2025 Porsche 911 Carrera S (992.2) | Porshe 991 S | 3.0TT flat-6 | 473 | 390 | RWD | 3.3 | 191 | 138,000 | 110,000 | 6 |
+| 3 | 2025 Audi RS3 | Avdi RS3 | 2.5T I5 | 394 | 369 | AWD | 3.6 | 180 | 63,400 | 38,000 | 5 |
+| 4 | 2025 Porsche 911 Carrera S (992.2) | Porshe 991 S | 3.0TT flat-6 | 473 | 390 | RWD | 3.1 | 191 | 148,395 | 110,000 | 6 |
 | 4 | 2025 Corvette C8 ZR1 | Corvett ZR-1 | 5.5TT V8 | 1064 | 828 | RWD | 2.3 | 233 | 175,000 | 160,000 | 7 |
 | 4 | 2024 Nissan GT-R Premium | Nisson GT-X | 3.8TT V6 | 565 | 467 | AWD | 2.9 | 196 | 121,000 | 100,000 | 6 |
 | 4 | Audi R8 V10 Performance | Avdi R8 V10 | 5.2 NA V10 | 602 | 413 | AWD | 3.1 | 205 | 160,000 | 130,000 | 6 |
