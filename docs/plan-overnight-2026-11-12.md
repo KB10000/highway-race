@@ -59,7 +59,7 @@ Nafis wants the tuning mechanics and everything about the garage/tuning shop and
 - [ ] 14. Turret HUD: crosshair, heat/ammo, hit markers.
 - [ ] 15. Turret sounds + muzzle VFX.
 - [ ] 16. Anti-exploit review of turret remotes.
-- [ ] 17. Megaphone subtitles: stop covering the right-side HUD buttons.
+- [x] 17. Megaphone subtitles: stop covering the right-side HUD buttons.
 - [x] 18. Police cruiser glow: light bar only, not the whole body.
 - [ ] 19. More city people (bug-free, performance-capped).
 - [ ] 20. Friends list as NPC walkers / hangout people.

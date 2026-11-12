@@ -94,7 +94,8 @@ local function placeSubtitle(label: TextLabel)
 	local scoreBottom = if score and score:IsA("GuiObject") then score.AbsolutePosition.Y + score.AbsoluteSize.Y else 40
 	label.AnchorPoint = Vector2.new(0.5, 0)
 	label.Position = UDim2.new(0.5, 0, 0, scoreBottom + 2)
-	label.Size = if UiKit.IsCompact() then UDim2.new(0.5, 0, 0, 26) else UDim2.new(0.42, 0, 0, 30)
+	-- Narrower so it never reaches the side HUD buttons (Nafis play-test 2026-11-12).
+	label.Size = if UiKit.IsCompact() then UDim2.new(0.44, 0, 0, 26) else UDim2.new(0.34, 0, 0, 30)
 end
 
 local function ensureSubtitle(): TextLabel
@@ -104,7 +105,7 @@ local function ensureSubtitle(): TextLabel
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "AbdurMegaphone"
 	gui.ResetOnSpawn = false
-	gui.DisplayOrder = 9
+	gui.DisplayOrder = 0 -- under the HUD, so its buttons always stay on top and clickable
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	local label = Instance.new("TextLabel")
 	placeSubtitle(label)
