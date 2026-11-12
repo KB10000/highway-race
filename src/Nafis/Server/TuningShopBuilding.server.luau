@@ -40,6 +40,7 @@ local origin = CFrame.new(base.X, ground, base.Z) * facing * CFrame.Angles(0, DO
 
 local folder = Instance.new("Folder")
 folder.Name = "TuningShop"
+folder:SetAttribute("Origin", origin) -- Server/ShopMechanics places its work spots from this
 
 local function place(name: string, cf: CFrame): Instance?
 	local template = kit:FindFirstChild(name)

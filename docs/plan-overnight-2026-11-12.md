@@ -49,8 +49,8 @@ Nafis wants the tuning mechanics and everything about the garage/tuning shop and
 - [x] 4. Loudness + Pops sliders ("SetSound"), greyed out until an exhaust mod is owned.
 - [x] 5. 3D exhaust bay view (camera on the ExhaustRig, highlight the part being bought).
 - [x] 6. Buy feedback: sounds, cash animation, error toasts from Message.
-- [ ] 7. Shop NPC mechanics: idle/walk loops between work spots.
-- [ ] 8. Mechanics working animations (under cars, at benches, on lifts).
+- [x] 7. Shop NPC mechanics: idle/walk loops between work spots (Server/ShopMechanics: 5 mechanics in overalls, lifts / exhaust rig / back benches, never stop in the drive-in lane).
+- [~] 8. Mechanics working animations: stock idle + point at each job for now; custom under-car / wrench animations still to make.
 - [x] 9. Ambient shop sounds (Client/ShopAmbience: own ElevenLabs workshop loop + 7 tool one-shots, uploaded + load-checked; starts when the warehouse is placed).
 - [x] 10. Turret control: gunner seat, 360 degree third-person aim (mouse / screen-centre aim; driver may fire while the gunner seat is empty).
 - [x] 11. Turret bullets: server-validated fire rate + heat, raycasts from the roof mount, tracers.
