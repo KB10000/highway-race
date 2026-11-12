@@ -379,7 +379,9 @@ local function buildUi(state: any)
 		tier.Size = UDim2.fromScale(0.5, 30 / 470)
 		tier.BackgroundColor3 = accentB
 		tier.FontFace = font(Enum.FontWeight.ExtraBold)
+		local stars = tonumber((selected :: any).Stars) or 0
 		tier.Text = `TIER {selected.Tier} · {TIER_NAMES[selected.Tier] or ""}`
+			.. (if stars > 0 then `  ·  {string.rep("★", stars)}{string.rep("☆", 7 - stars)}` else "")
 		tier.TextColor3 = Color3.fromRGB(26, 16, 32)
 		tier.TextScaled = true
 		tier.Parent = card

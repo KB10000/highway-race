@@ -39,7 +39,7 @@ Nafis wants the tuning mechanics and everything about the garage/tuning shop and
 - [ ] 26. Economy pass: escape/chase earnings vs new car prices (time to each tier).
 - [ ] 27. Web-verify remaining roster specs (Tier 2-5 not yet checked).
 - [x] 28. Save-data check for Tune (migration, bad values).
-- [ ] 29. Menu: tier names + stars consistent with the garage.
+- [x] 29. Menu: tier names + stars consistent with the garage.
 - [ ] 30. Update docs/plan-cars-tuning.md with what shipped.
 
 ## Abdur's AI
