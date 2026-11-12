@@ -114,6 +114,13 @@ def write(x, rate, path):
 def main():
     args = sys.argv[sys.argv.index("--") + 1 :]
     src, out = args[0], args[1]
+    # Optional 3rd arg: Nafis's own picks, one "<CarId> <Clip> <take>" per line; they beat the scores.
+    forced = {}
+    if len(args) > 2 and os.path.exists(args[2]):
+        for line in open(args[2], encoding="utf-8"):
+            parts = line.split()
+            if len(parts) == 3:
+                forced[(parts[0], parts[1])] = parts[2]
     os.makedirs(out, exist_ok=True)
     takes = {}
     for path in sorted(glob.glob(os.path.join(src, "*.mp3"))):
@@ -127,7 +134,10 @@ def main():
             x, rate = load(path)
             scored.append((score(clip, x, rate), n, path))
         scored.sort(reverse=True)
-        best[(car, clip)] = scored[0]
+        chosen = forced.get((car, clip))
+        best[(car, clip)] = next((s for s in scored if s[1] == chosen), scored[0])
+        if chosen:
+            scored.sort(key=lambda s: s[1] != chosen)  # list Nafis's pick first in picks.txt
         lines.append(f"{car} {clip}: take {scored[0][1]}  (" + ", ".join(f"{n}={s:.2f}" for s, n, _ in scored) + ")")
     cars = sorted({car for car, _ in takes})
     for car in cars:
