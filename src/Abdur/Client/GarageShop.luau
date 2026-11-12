@@ -43,8 +43,9 @@ local TIER_COLORS = {
 	Color3.fromRGB(80, 170, 255),
 	Color3.fromRGB(190, 110, 255),
 	Color3.fromRGB(255, 170, 40),
+	Color3.fromRGB(255, 70, 70),
 }
-local TIER_NAMES = { "STREET", "SPORT", "ELITE", "HYPER" }
+local TIER_NAMES = { "STARTER", "ENTRY", "PERFORMANCE", "SUPER", "HYPER" }
 local UPGRADES = {
 	{ stat = "Engine", label = "ENGINE", effect = "+3.5% top speed, +7% acceleration per level" },
 	{ stat = "Grip", label = "GRIP", effect = "+5% steering, +6% grip per level" },
@@ -288,7 +289,7 @@ function GarageShop.Start()
 		text({ LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 20), TextColor3 = COLORS.Muted, Text = "", Parent = detail })
 	local carBlurb = text({
 		LayoutOrder = 3,
-		Size = UDim2.new(1, 0, 0, 36),
+		Size = UDim2.new(1, 0, 0, 54),
 		TextColor3 = COLORS.Muted,
 		TextWrapped = true,
 		TextScaled = false,
@@ -562,7 +563,7 @@ function GarageShop.Start()
 					Name = "Tier",
 					Position = UDim2.fromOffset(0, 0),
 					Size = UDim2.new(0, 5, 1, 0),
-					BackgroundColor3 = TIER_COLORS[math.clamp(car.Tier or 1, 1, 4)],
+					BackgroundColor3 = TIER_COLORS[math.clamp(car.Tier or 1, 1, 5)],
 					Parent = card,
 				})
 				UiKit.Corner(tier, 3)
@@ -588,7 +589,7 @@ function GarageShop.Start()
 				entry = { card = card, tag = tag }
 				cards[car.Id] = entry
 			end
-			local tierName = TIER_NAMES[math.clamp(car.Tier or 1, 1, 4)]
+			local tierName = TIER_NAMES[math.clamp(car.Tier or 1, 1, 5)]
 			entry.tag.Text = if car.Selected
 				then `{tierName}  ·  DRIVING`
 				elseif car.Owned then `{tierName}  ·  OWNED`
@@ -609,10 +610,18 @@ function GarageShop.Start()
 		local maxSpeed, maxAccel, maxHandling = maxima()
 		carName.Text = car.DisplayName
 		showPreview(car)
-		local tierIndex = math.clamp(car.Tier or 1, 1, 4)
-		carSub.Text = `{TIER_NAMES[tierIndex]}  ·  {car.Engine or ""}`
+		local tierIndex = math.clamp(car.Tier or 1, 1, 5)
+		-- Stars out of 7 and the real car's stock specs (Garage.Get: Stars, Real).
+		local stars = tonumber((car :: any).Stars) or 0
+		local starText = if stars > 0 then `  ·  {string.rep("★", stars)}{string.rep("☆", 7 - stars)}` else ""
+		local real = (car :: any).Real
+		local engineText = if real and real.EngineName then real.EngineName else (car.Engine or "")
+		carSub.Text = `{TIER_NAMES[tierIndex]}  ·  {engineText}{starText}`
 		carSub.TextColor3 = TIER_COLORS[tierIndex]
-		carBlurb.Text = car.Blurb or ""
+		local specs = if real
+			then `{real.Hp} hp  ·  {real.Torque} lb-ft  ·  0-60 {real.ZeroTo60}s  ·  {real.TopMph} mph  ·  {real.Drive}`
+			else nil
+		carBlurb.Text = if specs and car.Blurb then `{specs}\n{car.Blurb}` else (specs or car.Blurb or "")
 		carBlurb.Visible = carBlurb.Text ~= ""
 		setBar(speedFill, car.MaxSpeedMph / maxSpeed)
 		speedValue.Text = `{math.floor(car.MaxSpeedMph)} mph`
