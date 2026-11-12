@@ -32,7 +32,7 @@ Nafis wants the tuning mechanics and everything about the garage/tuning shop and
 - [x] 19. Jump-ramp clearance check: all 30 ramps clear (8-wide, 4-30 up, 10-200 past the lip); corridor check removes overhanging light poles.
 - [~] 20. Hero building 1: Art Deco tower (460 studs, podium + 4 setbacks + spire) with a walkable marble lobby (columns, desk, brass elevator doors) - Blender model exported, placement + colliders tested with a stand-in; waits for import.
 - [~] 21. Hero building 2: walk-in tech store (glass front, device tables, screen wall, accessories walls, checkout) - Blender model exported, placement + colliders tested with a stand-in; waits for import.
-- [ ] 22. Hero building 3: 40-floor office, varied floors (lobby + 3 floor styles to start).
+- [~] 22. Hero building 3: 40-floor glass office tower (560 studs) - lobby, floor 10 open-plan office, floor 20 meeting rooms, floor 30 tech lab; elevator prompts between them. Blender model exported; placement, 51 colliders and floor landings tested with a stand-in (prompt press itself not testable in hidden Studio). Waits for import.
 - [ ] 23. Analyse Nafis's latest RunRecorder logs and fix what they show.
 - [x] 24. Performance audit: sound instances, part counts, client frame time (docs/perf-audit-2026-11-12.md: 60 fps, nothing to fix yet).
 - [x] 25. Verify handling with upgrades + tuning together (no runaway speeds).
