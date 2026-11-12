@@ -202,9 +202,19 @@ function GarageShop.Start()
 	UiKit.Corner(toast, 8)
 
 	-- Left: car list
+	-- Filter chips above the list: ALL, OWNED, or one tier.
+	local filterRow = Instance.new("Frame")
+	filterRow.BackgroundTransparency = 1
+	filterRow.Position = UDim2.fromOffset(12, 54)
+	filterRow.Size = UDim2.new(0.36, -18, 0, 28)
+	filterRow.Parent = panel
+	local filterLayout = Instance.new("UIListLayout")
+	filterLayout.FillDirection = Enum.FillDirection.Horizontal
+	filterLayout.Padding = UDim.new(0, 4)
+	filterLayout.Parent = filterRow
 	local listPane = Instance.new("ScrollingFrame")
-	listPane.Position = UDim2.fromOffset(12, 54)
-	listPane.Size = UDim2.new(0.36, -18, 1, -66)
+	listPane.Position = UDim2.fromOffset(12, 88)
+	listPane.Size = UDim2.new(0.36, -18, 1, -100)
 	listPane.BackgroundColor3 = COLORS.Pane
 	listPane.BorderSizePixel = 0
 	listPane.ScrollBarThickness = 5
@@ -393,6 +403,8 @@ function GarageShop.Start()
 	local shownCash = 0
 	local cards: { [string]: { card: TextButton, tag: TextLabel } } = {}
 	local render: () -> ()
+	local filter = "ALL" -- "ALL" | "OWNED" | "1".."5"
+	local filterChips: { [string]: TextButton } = {}
 
 	local function showToast(message: string, ok: boolean)
 		toastToken += 1
@@ -539,6 +551,24 @@ function GarageShop.Start()
 		):Play()
 	end
 
+	for _, name in { "ALL", "OWNED", "1", "2", "3", "4", "5" } do
+		local chip = Instance.new("TextButton")
+		chip.Size = UDim2.new(0, if #name > 1 then 52 else 28, 1, 0)
+		chip.BackgroundColor3 = COLORS.Row
+		chip.BorderSizePixel = 0
+		chip.Font = Enum.Font.GothamBold
+		chip.TextSize = 12
+		chip.TextColor3 = COLORS.Text
+		chip.Text = if #name > 1 then name else `T{name}`
+		chip.Parent = filterRow
+		UiKit.Corner(chip, 6)
+		chip.Activated:Connect(function()
+			filter = name
+			render()
+		end)
+		filterChips[name] = chip
+	end
+
 	render = function()
 		local current = state
 		if not current then
@@ -600,6 +630,14 @@ function GarageShop.Start()
 				elseif current.Cash >= car.Price then COLORS.Text
 				else COLORS.Muted
 			entry.card.BackgroundColor3 = if car.Id == pickedId then COLORS.RowPicked else COLORS.Row
+			-- Grouped by tier (cheapest first inside a tier); hidden when filtered out.
+			entry.card.LayoutOrder = (car.Tier or 1) * 100 + i
+			entry.card.Visible = filter == "ALL"
+				or (filter == "OWNED" and car.Owned)
+				or (filter == tostring(car.Tier or 1))
+		end
+		for name, chip in filterChips do
+			chip.BackgroundColor3 = if name == filter then COLORS.Accent else COLORS.Row
 		end
 
 		-- Details of the picked car
