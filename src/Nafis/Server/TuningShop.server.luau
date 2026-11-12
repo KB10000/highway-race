@@ -22,6 +22,7 @@ remote.Name = "Nafis_Tuning"
 remote.Parent = ReplicatedStorage.Nafis:WaitForChild("Remotes")
 
 local lastRequest: { [Player]: number } = {}
+local lastGet: { [Player]: number } = {} -- "Get" is free but still limited (state building isn't free)
 
 local function carTune(data: any, carId: string): Tuning.CarTune
 	return Tuning.Migrate(carId, data.Tune and data.Tune[carId])
@@ -121,8 +122,10 @@ function handlers.BuyStage(player: Player, carId: string, slotId: any)
 		return result(player, carId, false, "Not enough cash")
 	end
 	save(player, carId, function(t, d)
-		d.Cash -= price
-		t.Stages[slot.Id] = stage
+		if d.Cash >= price then -- re-checked inside the write: cash can never go negative
+			d.Cash -= price
+			t.Stages[slot.Id] = stage
+		end
 	end)
 	return result(player, carId, true, `{slot.Name} stage {stage} fitted`)
 end
@@ -145,8 +148,10 @@ function handlers.BuyExhaust(player: Player, carId: string, componentId: any, op
 		return result(player, carId, false, "Not enough cash")
 	end
 	save(player, carId, function(tune, d)
-		d.Cash -= price
-		tune.Exhaust[component.Id] = if option.Id == "Stock" then nil else option.Id
+		if d.Cash >= price then
+			d.Cash -= price
+			tune.Exhaust[component.Id] = if option.Id == "Stock" then nil else option.Id
+		end
 	end)
 	return result(
 		player,
@@ -179,7 +184,13 @@ remote.OnServerInvoke = function(player: Player, action: any, carId: any, a: any
 	if not table.find(data.OwnedCars, carId) then
 		return { Ok = false, Message = "You don't own that car" }
 	end
-	if action ~= "Get" then
+	if action == "Get" then
+		local now = os.clock()
+		if lastGet[player] and now - lastGet[player] < 0.05 then
+			return nil
+		end
+		lastGet[player] = now
+	else
 		if REQUIRE_IN_SHOP and not player:GetAttribute("TuningShop") then
 			return result(player, carId, false, "Drive into the tuning shop first")
 		end
@@ -194,4 +205,5 @@ end
 
 Players.PlayerRemoving:Connect(function(player)
 	lastRequest[player] = nil
+	lastGet[player] = nil
 end)
