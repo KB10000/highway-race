@@ -95,3 +95,4 @@ pole nearest each ramp. Re-run the scan after.
   Attempt 1's "worse" verdict used the wrong scan, so it may have been right: re-apply attempt 1 (gantry/overpass
   slide with after = north ? over - ramp : ramp - over in [-15, 200]; remove LightPole within 130 past the ramp) and
   re-check with the landing scan. SoundWall hits: walls bend in near the ramp? check lateral.
+- Fixed (~14:20 UTC): ramps slide away from gantries/overpasses and the light pole(s) past each ramp are removed: landing-side blocks 24 -> 4 of 30 (left: SoundWall at (32,-4050) and (32,-6675), LightPole at (32,-6675) (-115,-20825) (-115,-26075)).

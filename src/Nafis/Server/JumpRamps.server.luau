@@ -54,7 +54,15 @@ end
 -- Light poles on each shoulder (along positions). Smashing one just before a ramp
 -- knocks the car off line, so ramps slide forward to a pole-free run-in.
 local RUN_IN = 90 -- poles stand ~160 studs apart, so this fits between two
+-- Nothing in the flight path (Nafis: "nothing covers the road for the ramps"): sign gantries
+-- and overpasses within FLIGHT past the ramp push it further along, and the light pole(s)
+-- just past each ramp (lamp arms hang over the shoulder) are removed.
+local FLIGHT = 200
+local POLE_CLEAR = 160
 local poles: { north: { number }, south: { number } } = { north = {}, south = {} }
+local poleModels: { north: { { along: number, model: Model } }, south: { { along: number, model: Model } } } =
+	{ north = {}, south = {} }
+local overhead: { number } = {}
 for _, model in root:GetDescendants() do
 	if model:IsA("Model") and model.Name == "LightPole" then
 		local position = model:GetPivot().Position
@@ -62,20 +70,34 @@ for _, model in root:GetDescendants() do
 		local along = Highway.GetDistanceAlong(position)
 		if lateral > Highway.GetRoadWidth() / 2 then
 			table.insert(poles.north, along)
+			table.insert(poleModels.north, { along = along, model = model })
 		elseif lateral < Highway.GetSouthboundOffset() - Highway.GetRoadWidth() / 2 then
 			table.insert(poles.south, along)
+			table.insert(poleModels.south, { along = along, model = model })
 		end
+	end
+end
+for _, model in workspace:GetDescendants() do
+	if model:IsA("Model") and (model.Name == "SignGantry" or model.Name == "Overpass") then
+		table.insert(overhead, Highway.GetDistanceAlong(model:GetPivot().Position))
 	end
 end
 
 local function clearSpot(along: number, south: boolean): number
 	local list = if south then poles.south else poles.north
-	for _ = 1, 20 do
+	for _ = 1, 30 do
 		local blocked = false
 		for _, poleAlong in list do
 			-- Northbound cars arrive from smaller along; southbound from larger.
 			local before = if south then poleAlong - along else along - poleAlong
 			if before >= -5 and before <= RUN_IN then
+				blocked = true
+				break
+			end
+		end
+		for _, overAlong in overhead do
+			local after = if south then along - overAlong else overAlong - along
+			if after >= -15 and after <= FLIGHT then
 				blocked = true
 				break
 			end
@@ -88,15 +110,27 @@ local function clearSpot(along: number, south: boolean): number
 	return along
 end
 
+-- Remove the light pole(s) in the flight path just past a ramp on its side.
+local function clearFlight(rampAlong: number, south: boolean)
+	for _, entry in (if south then poleModels.south else poleModels.north) do
+		local after = if south then rampAlong - entry.along else entry.along - rampAlong
+		if after >= 0 and after <= POLE_CLEAR and entry.model.Parent then
+			entry.model:Destroy()
+		end
+	end
+end
+
 local along = FIRST
 while along < Highway.WrapAt - 400 do
 	local north = clearSpot(along, false)
 	if not onSlope(north) then
 		makeRamp(north, false)
+		clearFlight(north, false)
 	end
 	local southAlong = clearSpot(along + SPACING / 2, true)
 	if not onSlope(southAlong) then
 		makeRamp(southAlong, true)
+		clearFlight(southAlong, true)
 	end
 	along += SPACING
 end
