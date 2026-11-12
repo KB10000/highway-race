@@ -43,3 +43,4 @@ Nafis's words, organised. Build in this order. Tick items as they land.
 ## Progress 2026-11-12 ~10:40 UTC
 - Done: Tuning v2 data (real layouts, 14 slots, migration), V10/V12-only flames, shop screen (press T or TUNE when stopped): EXHAUST 3D editor, PERFORMANCE, DYNO, SOUND. Studio-tested on the S5.
 - Next: turbo spool / blow-off and supercharger whine layers in the stock engine sound (scaled by stages), then the warehouse placement once imported.
+- ~11:00 UTC: turbo spool + blow-off and supercharger whine added to the stock engine sound, scaled by stages (tested on the S5). Next: rev-limiter bounce, then the warehouse with dyno rollers + drive-in zone once Nafis imports the kit.
