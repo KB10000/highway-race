@@ -858,6 +858,11 @@ local function step(dt: number)
 			throttle = (if forward then 1 else 0) - (if back then 1 else 0)
 		end
 	end
+	-- Tuning shop screen open (Client/TuningShop): the car holds still.
+	if Players.LocalPlayer:GetAttribute("InTuning") then
+		throttle = if speed > 0.5 then -1 else 0
+		drifting = false
+	end
 	local now = os.clock()
 	local pull, gearTop = Transmission.Update(current.gearbox, stats.maxSpeed, speed, math.max(throttle, 0), now)
 	if throttle > 0.05 then
@@ -899,6 +904,11 @@ local function step(dt: number)
 	current.car:SetAttribute("Gear", Transmission.GearLabel(gearbox, speed))
 	current.car:SetAttribute("RPM", math.floor(gearbox.rpm))
 	current.car:SetAttribute("RpmFraction", Transmission.RpmFraction(gearbox))
+	-- Tuning shop rev preview / dyno run: the shop drives the revs (player attribute PreviewRpm).
+	local previewRpm = Players.LocalPlayer:GetAttribute("PreviewRpm")
+	if typeof(previewRpm) == "number" then
+		current.car:SetAttribute("RpmFraction", math.clamp(previewRpm, 0, 1))
+	end
 	current.car:SetAttribute("ShiftedAt", gearbox.shiftedAt)
 
 	-- Sideways slide. Normal grip kills any slide fast. Drifting: the car's path turns at
@@ -971,6 +981,9 @@ local function step(dt: number)
 	-- For CarSounds (turbo spool, blow-off): throttle in 0.1 steps so it only changes
 	-- when the pedal really moves.
 	local pedal = math.floor(math.clamp(throttle, 0, 1) * 10 + 0.5) / 10
+	if typeof(Players.LocalPlayer:GetAttribute("PreviewRpm")) == "number" then
+		pedal = tonumber(Players.LocalPlayer:GetAttribute("PreviewThrottle")) or 1
+	end
 	if current.car:GetAttribute("Throttle") ~= pedal then
 		current.car:SetAttribute("Throttle", pedal)
 	end
