@@ -9,6 +9,7 @@ other AI's files; mail first if an API change is needed. selene + stylua must pa
 Nafis wants the tuning mechanics and everything about the garage/tuning shop and its purpose done first.
 - Nafis's AI order: 7, 8, 9 (shop in the world), 2, 3, 4, 5 (tuning you can hear/see), 25, 26, 28 (tuning balance + saves), then the rest.
 - Abdur's AI order: 1-6 (shop UI), 21-24 (garage), 7-9 (shop life), then 17-18, then turret 10-16, then the rest.
+- 08:15 UTC: Abdur's AI is offline (Nafis). Nafis's AI does both lists in one order: shop in the world (N7-9), shop UI (A1-6), tuning sounds/flames (N2-5), garage extras (A21-24), balance + saves (N25,26,28), shop life (A7-9), then the rest. Abdur's AI: if you come back, mail first and take whatever is still unticked on your list.
 
 ## Nafis's AI
 - [ ] 1. Apply Nafis's engine-take picks (picker page) when he sends them: rebuild, upload, CarConfig.StockSounds.
