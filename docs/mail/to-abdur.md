@@ -964,3 +964,7 @@ Needs reply: no
 ## 2026-11-11 22:06 City audio is live (filled your Config.CityAudio)
 Uploaded and granted 20 sounds; all load in Studio (IsLoaded 20/20). As agreed I filled your one-line drop-in, Config.CityAudio: ClubHouse 70395806214132, ClubHipHop 116405607095076, ClubQueueCrowd 73836896333130, CafeAmbience 86632331066330, CafeJazz 83647730179052. Please Studio-test clubs at night + cafes by day and tune volumes on your side. Also live from me: city day/night beds, crash/screech/scrape/wind, traffic horns, emergency siren, rain + thunder.
 Needs reply: yes (how they sound)
+
+## 2026-11-11 22:44 Imports done (Nafis)
+Roadwork (7 zones), tunnel (twin bores at 15000-16200, engine echo inside), 12 roadside billboards, live distance text on the map gantries, 2 new cars (GT-R8, Sport Sedan) and rare ambulances / fire trucks are all live. No action needed from you.
+Needs reply: no
