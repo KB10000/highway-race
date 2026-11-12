@@ -27,6 +27,10 @@ remotes.Parent = ReplicatedStorage.Nafis
 local crashRemote = Instance.new("RemoteEvent")
 crashRemote.Name = "Nafis_Crash"
 crashRemote.Parent = remotes
+-- Side-swipe scrapes (not crashes): Server/CarDamage adds a little damage.
+local ScrapeDamage = Instance.new("BindableEvent")
+ScrapeDamage.Name = "NafisScrapeDamage"
+ScrapeDamage.Parent = game:GetService("ServerStorage")
 
 -- Server -> owning client: cut the car's speed (Contract.SlowCar). The client
 -- owns the car's physics, so the speed change has to happen there.
@@ -342,6 +346,9 @@ wreckDoneRemote.OnServerEvent:Connect(function(player: Player, outcome: any)
 end)
 
 crashRemote.OnServerEvent:Connect(function(player: Player, hit: any, wrecked: any)
+	if wrecked ~= true and wrecked ~= false and wrecked ~= "scrape" then
+		return
+	end
 	local car = cars[player]
 	local body = car and car.PrimaryPart
 	if not body then
@@ -358,6 +365,15 @@ crashRemote.OnServerEvent:Connect(function(player: Player, hit: any, wrecked: an
 		car:SetAttribute(Contract.Attributes.Wrecked, true) -- even inside the cooldown
 	end
 	local now = os.clock()
+	if wrecked == "scrape" then
+		-- A side-swipe while slipping between cars (Client/CarController): a little damage
+		-- (Server/CarDamage), but not a crash, so the combo survives.
+		if not lastCrash[player] or now - lastCrash[player] >= CarConfig.Crash.Cooldown then
+			lastCrash[player] = now
+			ScrapeDamage:Fire(player)
+		end
+		return
+	end
 	if lastCrash[player] and now - lastCrash[player] < CarConfig.Crash.Cooldown then
 		return
 	end

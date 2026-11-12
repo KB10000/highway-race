@@ -171,6 +171,19 @@ Contract.Crash:Connect(function(player: Player)
 	end
 end)
 
+-- Side-swipe scrapes (Server/PlayerCars): a quarter of a crash's damage.
+task.spawn(function()
+	local scrape = game:GetService("ServerStorage"):WaitForChild("NafisScrapeDamage", 30)
+	if scrape and scrape:IsA("BindableEvent") then
+		scrape.Event:Connect(function(player: Player)
+			local car = playerCar(player)
+			if car then
+				addDamage(car, CRASH_DAMAGE * 0.25)
+			end
+		end)
+	end
+end)
+
 -- A wreck hurts a lot more (the Wrecked attribute is set even inside the crash cooldown).
 local watched: { [Model]: boolean } = {}
 local function watch(car: Instance)

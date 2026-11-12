@@ -25,7 +25,7 @@ local SEAT_HEIGHT = 0.9 -- studs from the road to the top of the driver's seat (
 local DRIVER_OFFSET_X = 1.4 -- driver sits this far left of the centre line
 local LIGHT_PARTS = { Headlights = true, Taillights = true }
 -- Hitbox = the Body shell scaled by these (tight: you can thread very small gaps).
-local HITBOX_WIDTH = 0.88
+local HITBOX_WIDTH = 0.8 -- slimmer for threading gaps (Nafis 2026-11-12); side contact scrapes anyway
 local HITBOX_LENGTH = 0.95
 local HITBOX_HEIGHT = 0.85
 

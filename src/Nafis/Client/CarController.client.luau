@@ -100,6 +100,12 @@ local handbrake = false
 local NITRO_ACTION = "NafisNitro"
 local NITRO_SPEED = 0.22 -- +22% top speed
 local NITRO_ACCEL = 1.1 -- +110% acceleration
+-- Side-swipes (see crash): a car mostly beside us (|x| > |z| * RATIO in our space) is a
+-- scrape unless the sideways closing speed reaches WRECK_MPH.
+local SIDESWIPE_RATIO = 0.45
+local SIDESWIPE_WRECK_MPH = 55
+local SIDESWIPE_KEEP = 0.9
+local scrapeSparks: (BasePart, BasePart) -> ()
 local SLIPSTREAM_SPEED = 0.08 -- +8% top speed tucked in behind a car
 local SLIPSTREAM_ACCEL = 0.15
 local updateSlipstream: (any, number) -> boolean
@@ -371,6 +377,27 @@ end
 local function crash(current: Active, hit: BasePart, keep: number, impactMph: number?)
 	current.lastCrash = os.clock()
 	local otherVelocity = velocityOf(hit)
+	-- Side-swipe: slipping between cars and touching one that is mostly BESIDE us (not
+	-- ahead / behind) is a scrape, not a crash. Passing a 60 mph car at 200 mph makes the
+	-- total speed difference huge even for a graze, so only the sideways part counts, and
+	-- below SIDESWIPE_WRECK_MPH it just costs a little speed and damage (Nafis 2026-11-12).
+	if not impactMph then
+		local local_ = current.body.CFrame:PointToObjectSpace(hit.Position)
+		local beside = math.abs(local_.X) > math.abs(local_.Z) * SIDESWIPE_RATIO
+		if beside then
+			local right = current.body.CFrame.RightVector
+			local lateralMph =
+				Units.StudsPerSecondToMph(math.abs((current.body.AssemblyLinearVelocity - otherVelocity):Dot(right)))
+			if lateralMph < SIDESWIPE_WRECK_MPH then
+				current.speed *= SIDESWIPE_KEEP
+				CarSounds.Crash(lateralMph)
+				CarSounds.Scrape()
+				scrapeSparks(current.body, hit)
+				crashRemote:FireServer(hit, "scrape")
+				return
+			end
+		end
+	end
 	local mph = impactMph or Units.StudsPerSecondToMph((current.body.AssemblyLinearVelocity - otherVelocity).Magnitude)
 	local wrecked = mph >= CarConfig.Crash.WreckMph
 	local police = carModelOf(hit)
@@ -501,7 +528,7 @@ end
 
 -- Sparks off the side of the car that's grinding a barrier (one emitter per side, reused).
 local sparkEmitters: { [BasePart]: { [number]: ParticleEmitter } } = {}
-local function scrapeSparks(body: BasePart, barrier: BasePart)
+scrapeSparks = function(body: BasePart, barrier: BasePart)
 	-- Barriers run along the highway, so compare offsets across it (a long barrier part's
 	-- centre can be far ahead of the car), then map onto the car's own right side.
 	local across = Highway.GetLateralOffset(barrier.Position) - Highway.GetLateralOffset(body.Position)
