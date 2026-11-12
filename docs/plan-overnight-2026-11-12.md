@@ -34,7 +34,7 @@ Nafis wants the tuning mechanics and everything about the garage/tuning shop and
 - [ ] 21. Hero building 2: tech store interior.
 - [ ] 22. Hero building 3: 40-floor office, varied floors (lobby + 3 floor styles to start).
 - [ ] 23. Analyse Nafis's latest RunRecorder logs and fix what they show.
-- [ ] 24. Performance audit: sound instances, part counts, client frame time.
+- [x] 24. Performance audit: sound instances, part counts, client frame time (docs/perf-audit-2026-11-12.md: 60 fps, nothing to fix yet).
 - [x] 25. Verify handling with upgrades + tuning together (no runaway speeds).
 - [~] 26. Economy pass (needs real run data; see docs/morning-2026-11-12.md): escape/chase earnings vs new car prices (time to each tier).
 - [ ] 27. Web-verify remaining roster specs (Tier 2-5 not yet checked).
