@@ -28,7 +28,7 @@ Nafis wants the tuning mechanics and everything about the garage/tuning shop and
 - [ ] 12-15. Blender models for Tier 1: TLX, Elantra N, Civic Type R, C300 (one task each).
 - [ ] 16. Get in / out of the car (avatar walks up, door, sits; exit on key).
 - [ ] 17. Two gas-station lobbies (outskirts 7 / city 5), fade to black, random spawn.
-- [ ] 18. Global traffic cap (city + highway together) for performance.
+- [x] 18. Global traffic cap (city + highway together) for performance.
 - [ ] 19. Jump-ramp clearance check (nothing covering the road near ramps).
 - [ ] 20. Hero building 1: Empire-State-style tower with a walkable lobby.
 - [ ] 21. Hero building 2: tech store interior.

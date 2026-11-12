@@ -470,7 +470,11 @@ local function populate()
 	local wanted = math.floor(TrafficConfig.PerPlayer * trafficDensity() + 0.5)
 	for _, playerCar in playerCars do
 		local attempts = 0
-		while countNear(playerCar.along) < wanted and attempts < 12 do
+		while
+			countNear(playerCar.along) < wanted
+			and attempts < 12
+			and #CollectionService:GetTagged(Contract.Tags.TrafficCar) < TrafficConfig.GlobalMax
+		do
 			attempts += 1
 			local sparse = countNear(playerCar.along) < wanted / 2
 			local minAhead = if sparse then 150 else TrafficConfig.SpawnAhead * 0.7

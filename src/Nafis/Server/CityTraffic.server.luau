@@ -334,7 +334,11 @@ local function populate()
 			end
 		end
 		local attempts = 0
-		while count < PER_PLAYER and attempts < 10 do
+		while
+			count < PER_PLAYER
+			and attempts < 10
+			and #CollectionService:GetTagged(Contract.Tags.TrafficCar) < TrafficConfig.GlobalMax
+		do
 			attempts += 1
 			local angle = random:NextNumber(0, math.pi * 2)
 			local radius = random:NextNumber(SPAWN_MIN, SPAWN_MAX)

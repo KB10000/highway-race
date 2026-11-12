@@ -990,6 +990,7 @@ local CarConfig = {
 		FastLaneMph = 70,
 		SlowLaneMph = 45,
 		PerPlayer = 26, -- cars kept in each player's window
+		GlobalMax = 240, -- highway + city traffic cars in the whole server (12 players spread out)
 		SpawnAhead = 1400, -- studs ahead of the player where new cars appear
 		DespawnAhead = 1700,
 		DespawnBehind = 500,
