@@ -673,6 +673,44 @@ local CarConfig = {
 	Engines = Engines,
 	Upgrades = Upgrades,
 	Paints = Paints,
+	-- Per-car STOCK engine sound (Nafis's spec, 2026-11-12): real idle / redline rpm, the
+	-- 3,000 rpm cruise loop (Cruise), an idle loop (Idle) and a cold-start one-shot (Start),
+	-- all ElevenLabs takes Nafis picked (docs/plan-cars-tuning.md). When Cruise is set the car
+	-- uses it instead of EngineSamples: pitch = rpm / reference rpm (0.5..2.0), equal-power
+	-- crossfade Idle -> Cruise. StockPops = crackle chance on lift-off for cars that pop from the
+	-- factory; the tuning shop (SndLoud / SndRaw / SndPops attributes) adds on top.
+	StockSounds = {
+		TLS = { IdleRpm = 750, RedlineRpm = 6800, StockPops = 0 },
+		ElantisN = { IdleRpm = 750, RedlineRpm = 6750, StockPops = 0.35 },
+		CivixR = { IdleRpm = 800, RedlineRpm = 7000, StockPops = 0.05 },
+		MercC3 = { IdleRpm = 650, RedlineRpm = 6200, StockPops = 0 },
+		AvdiS5 = { IdleRpm = 700, RedlineRpm = 6800, StockPops = 0.05 },
+		BmvM44 = { IdleRpm = 650, RedlineRpm = 7000, StockPops = 0.1 },
+		KamriTRS = { IdleRpm = 650, RedlineRpm = 6600, StockPops = 0 },
+		NissonZed = { IdleRpm = 700, RedlineRpm = 7000, StockPops = 0.05 },
+		Stallion = { IdleRpm = 650, RedlineRpm = 7500, StockPops = 0.1 },
+		BmvM3 = { IdleRpm = 700, RedlineRpm = 7200, StockPops = 0.15 },
+		Suprema = { IdleRpm = 700, RedlineRpm = 6800, StockPops = 0 },
+		MercC63 = { IdleRpm = 700, RedlineRpm = 7200, StockPops = 0.35 },
+		AvdiRS3 = { IdleRpm = 750, RedlineRpm = 7000, StockPops = 0.3 },
+		Porshe991 = { IdleRpm = 750, RedlineRpm = 7500, StockPops = 0.1 },
+		CorvettZR1 = { IdleRpm = 800, RedlineRpm = 8600, StockPops = 0.1 },
+		NissonGTX = { IdleRpm = 700, RedlineRpm = 7100, StockPops = 0.05 },
+		AvdiR8 = { IdleRpm = 900, RedlineRpm = 8700, StockPops = 0.1 },
+		Hurricane = { IdleRpm = 900, RedlineRpm = 8500, StockPops = 0.4 },
+		Ferrara812 = { IdleRpm = 900, RedlineRpm = 8900, StockPops = 0.1 },
+		McLaronP1 = { IdleRpm = 950, RedlineRpm = 8500, StockPops = 0.15 },
+		Chyron = { IdleRpm = 800, RedlineRpm = 6700, StockPops = 0 },
+	} :: {
+		[string]: {
+			IdleRpm: number,
+			RedlineRpm: number,
+			StockPops: number,
+			Idle: string?,
+			Cruise: string?,
+			Start: string?,
+		},
+	},
 	-- Recorded engine sets (ElevenLabs SFX, generated for this game; Nafis uploads them as
 	-- private audio). When an engine's Idle id is set, Client/CarSounds crossfades the
 	-- Idle / Mid / High loops by RPM instead of the synthesized engine, plays a random Pops

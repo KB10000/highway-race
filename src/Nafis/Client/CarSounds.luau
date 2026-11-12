@@ -47,6 +47,10 @@ type EngineState = {
 	lastGear: any,
 	engineKey: string, -- CarConfig.Engines key ("V8TT"...)
 	sampled: boolean, -- playing the recorded set (CarConfig.EngineSamples)
+	vehicleId: string?, -- player cars only
+	stock: { [string]: any }?, -- CarConfig.StockSounds entry with clips (player cars)
+	rpm: number, -- smoothed rpm (stock mode)
+	tuneEqs: { EqualizerSoundEffect }, -- rawness EQ on player-car layers (Tuning SndRaw)
 }
 
 local engines: { [Model]: EngineState } = {}
@@ -161,10 +165,65 @@ local function playOneShot(id: string, volume: number, parent: Instance, pitch: 
 	sound:Play()
 end
 
+-- Stock clips for this player car, or nil while its Cruise take isn't uploaded yet.
+local function stockFor(vehicleId: string?): { [string]: any }?
+	local entry = vehicleId and CarConfig.StockSounds[vehicleId]
+	return if entry and type(entry.Cruise) == "string" and entry.Cruise ~= "" then entry else nil
+end
+
+-- Stock mode: Idle + 3,000 rpm Cruise loops, pitched by rpm / reference rpm.
+local CRUISE_RPM = 3000
+local function buildStock(state: EngineState, stock: { [string]: any })
+	local volume = 0.9
+	if type(stock.Idle) == "string" and stock.Idle ~= "" then
+		table.insert(
+			state.layers,
+			{ sound = makeSound(stock.Idle, 0, state.body, true), ratio = stock.IdleRpm, volume = volume }
+		)
+	end
+	table.insert(
+		state.layers,
+		{ sound = makeSound(stock.Cruise, 0, state.body, true), ratio = CRUISE_RPM, volume = volume }
+	)
+	for _, layer in state.layers do
+		layer.sound.TimePosition = math.random() * 2
+		layer.sound:Play()
+	end
+	if type(stock.Start) == "string" and stock.Start ~= "" and state.car == Contract.GetPlayerCar(player) then
+		playOneShot(stock.Start, 0.9, state.body, 1)
+	end
+	state.rpm = stock.IdleRpm
+	state.sampled = true
+	state.running = true
+end
+
+-- Tuning shop rawness: an EQ on every layer of a player car (gains set each frame).
+local function addTuneEqs(state: EngineState)
+	table.clear(state.tuneEqs)
+	if state.ai then
+		return
+	end
+	for _, layer in state.layers do
+		local eq = Instance.new("EqualizerSoundEffect")
+		eq.Name = "TuneEQ"
+		eq.Priority = 0
+		eq.Parent = layer.sound
+		table.insert(state.tuneEqs, eq)
+	end
+end
+
 local function build(state: EngineState)
+	local stock = if state.ai then nil else stockFor(state.vehicleId)
+	if stock then
+		state.stock = stock
+		buildStock(state, stock)
+		addTuneEqs(state)
+		return
+	end
 	local set = samplesFor(state)
 	if set then
 		buildSamples(state, set)
+		addTuneEqs(state)
 		return
 	end
 	local profile = state.profile
@@ -193,6 +252,7 @@ local function build(state: EngineState)
 	if state.whine then
 		state.whine:Play()
 	end
+	addTuneEqs(state)
 	state.running = true
 end
 
@@ -205,6 +265,8 @@ local function stop(state: EngineState)
 		state.whine:Destroy()
 		state.whine = nil
 	end
+	table.clear(state.tuneEqs)
+	state.stock = nil
 	state.running = false
 	state.sampled = false
 end
@@ -240,6 +302,10 @@ local function onCarAdded(car: Instance)
 		lastGear = nil,
 		engineKey = engineName,
 		sampled = false,
+		vehicleId = if ai then nil else car:GetAttribute("VehicleId"),
+		stock = nil,
+		rpm = 0,
+		tuneEqs = {},
 	}
 	car:SetAttribute("EngineName", profile.DisplayName)
 end
@@ -310,6 +376,52 @@ local function updateEngine(state: EngineState, dt: number, camPos: Vector3, min
 	local pitch = profile.IdlePitch + (profile.TopPitch - profile.IdlePitch) * ratio
 	-- Load: a little louder on throttle, softer off it.
 	local load = 0.75 + 0.35 * throttle
+	-- Tuning shop (Shared/Tuning.ApplyToCar): louder exhaust, rawer EQ, pops. Stock = 0.
+	local sndLoud = math.clamp(tonumber(car:GetAttribute("SndLoud")) or 0, 0, 1)
+	local sndRaw = math.clamp(tonumber(car:GetAttribute("SndRaw")) or 0, 0, 1)
+	load *= 1 + 0.7 * sndLoud
+	for _, eq in state.tuneEqs do
+		eq.LowGain = 3 * sndRaw
+		eq.MidGain = -2 * sndRaw
+		eq.HighGain = 5 * sndRaw
+	end
+	-- Pops on lift-off: only when the car crackles from the factory or the player tuned them in.
+	local stockEntry = state.vehicleId and CarConfig.StockSounds[state.vehicleId]
+	local popChance = math.max(
+		if stockEntry then stockEntry.StockPops else 0,
+		math.clamp(tonumber(car:GetAttribute("SndPops")) or 0, 0, 1)
+	)
+	local stock = state.stock
+	if stock then
+		-- Stock clips: rpm from the gearbox, smoothed ~80 ms; pitch = rpm / reference rpm.
+		local target = stock.IdleRpm + (stock.RedlineRpm - stock.IdleRpm) * ratio
+		state.rpm += (target - state.rpm) * math.min(dt / 0.08, 1)
+		local rpm = state.rpm
+		local idleLayer = if #state.layers > 1 then state.layers[1] else nil
+		local cruise = state.layers[#state.layers]
+		-- Equal-power crossfade Idle -> Cruise between idle rpm and ~1,900 rpm.
+		local t = math.clamp((rpm - stock.IdleRpm) / math.max(1900 - stock.IdleRpm, 1), 0, 1)
+		local idleW, cruiseW = math.cos(t * math.pi / 2), math.sin(t * math.pi / 2)
+		if not idleLayer then
+			cruiseW = 1
+		end
+		if idleLayer then
+			idleLayer.sound.PlaybackSpeed = math.clamp(rpm / stock.IdleRpm, 0.5, 2)
+			idleLayer.sound.Volume = idleLayer.volume * idleW * load
+		end
+		cruise.sound.PlaybackSpeed = math.clamp(rpm / CRUISE_RPM, 0.5, 2)
+		cruise.sound.Volume = cruise.volume * cruiseW * load
+		local lifted = state.lastThrottle > 0.6 and throttle < 0.15 and ratio > 0.45
+		local set = samplesFor(state)
+		if set and isMine and lifted and math.random() < popChance then
+			local pops = set.Pops
+			if type(pops) == "table" and #pops > 0 then
+				playOneShot(pops[math.random(1, #pops)], 0.6 + 0.4 * popChance, state.body, 0.95 + math.random() * 0.1)
+			end
+		end
+		state.lastThrottle = throttle
+		return
+	end
 	if state.sampled then
 		-- Recorded loops: each band fades in around its centre and is pitched a little
 		-- across its range so the revs keep climbing between recordings.
@@ -322,8 +434,8 @@ local function updateEngine(state: EngineState, dt: number, camPos: Vector3, min
 		local lifted = state.lastThrottle > 0.6 and throttle < 0.15 and ratio > 0.45
 		if set and isMine and lifted then
 			local pops = set.Pops
-			if type(pops) == "table" and #pops > 0 then
-				playOneShot(pops[math.random(1, #pops)], 0.9, state.body, 0.95 + math.random() * 0.1)
+			if type(pops) == "table" and #pops > 0 and math.random() < popChance then
+				playOneShot(pops[math.random(1, #pops)], 0.6 + 0.4 * popChance, state.body, 0.95 + math.random() * 0.1)
 			end
 			if type(set.Turbo) == "string" and set.Turbo ~= "" then
 				playOneShot(set.Turbo, 0.7, state.body, 0.95 + math.random() * 0.1)
