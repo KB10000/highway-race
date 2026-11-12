@@ -1,11 +1,10 @@
 --!strict
 -- Tuning shop server (remote Nafis_Tuning). Rules and prices live in Shared/Tuning; this script
 -- validates every request, charges cash, saves to PlayerData.Tune and re-applies the tune to the
--- car the player is driving. The shop UI is Abdur's (it only asks; see the API at the top of
--- Shared/Tuning).
+-- car the player is driving. API at the top of Shared/Tuning.
 --
--- Purchases must happen inside the tuning shop once it exists: a "TuningShop" attribute on the
--- player (set by the shop's drive-in zone) is required when REQUIRE_IN_SHOP is true.
+-- Purchases must happen inside the tuning shop once it exists: the "TuningShop" player attribute
+-- (set by the shop's drive-in zone) is required when REQUIRE_IN_SHOP is true.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -25,15 +24,7 @@ remote.Parent = ReplicatedStorage.Nafis:WaitForChild("Remotes")
 local lastRequest: { [Player]: number } = {}
 
 local function carTune(data: any, carId: string): Tuning.CarTune
-	local saved = data.Tune and data.Tune[carId]
-	local t = Tuning.Empty()
-	if type(saved) == "table" then
-		t.Stages = if type(saved.Stages) == "table" then saved.Stages else {}
-		t.Exhaust = if type(saved.Exhaust) == "table" then saved.Exhaust else {}
-		t.Loud = tonumber(saved.Loud) or t.Loud
-		t.Pops = tonumber(saved.Pops) or t.Pops
-	end
-	return t
+	return Tuning.Migrate(carId, data.Tune and data.Tune[carId])
 end
 
 local function buildState(player: Player, carId: string)
@@ -42,36 +33,51 @@ local function buildState(player: Player, carId: string)
 		return nil
 	end
 	local t = carTune(data, carId)
-	local parts = {}
-	for _, part in Tuning.PartsFor(carId) do
-		local stage = math.clamp(t.Stages[part.Id] or 0, 0, Tuning.MaxStage)
-		table.insert(parts, {
-			Id = part.Id,
-			Name = part.Name,
-			Explain = part.Explain,
+	local slots = {}
+	for _, slot in Tuning.SlotsFor(carId) do
+		local stage = math.clamp(t.Stages[slot.Id] or 0, 0, Tuning.MaxStage)
+		table.insert(slots, {
+			Id = slot.Id,
+			Name = slot.Name,
+			Group = slot.Group,
+			Explain = slot.Explain,
 			Stage = stage,
-			NextPrice = Tuning.StagePrice(carId, part, stage + 1),
+			NextPrice = Tuning.StagePrice(carId, slot, stage + 1),
 		})
 	end
-	local options = {}
-	for _, option in Tuning.ExhaustFor(carId) do
-		local allowed, why = Tuning.ExhaustAllowed(carId, t.Exhaust, option.Id)
-		table.insert(options, {
-			Id = option.Id,
-			Name = option.Name,
-			Explain = option.Explain,
-			Owned = t.Exhaust[option.Id] == true,
-			Price = Tuning.ExhaustPrice(carId, option),
-			Allowed = allowed,
-			Why = why,
+	local components = {}
+	for _, entry in Tuning.ExhaustLayout(carId) do
+		local fitted = t.Exhaust[entry.Component.Id] or "Stock"
+		local options = {}
+		for _, option in entry.Component.Options do
+			table.insert(options, {
+				Id = option.Id,
+				Name = option.Name,
+				Explain = option.Explain,
+				Loud = option.Loud,
+				Raw = option.Raw,
+				Pops = option.Pops,
+				Price = Tuning.ExhaustPrice(carId, option, entry.Count),
+				Fitted = option.Id == fitted,
+			})
+		end
+		table.insert(components, {
+			Id = entry.Component.Id,
+			Name = entry.Component.Name,
+			Explain = entry.Component.Explain,
+			Count = entry.Count,
+			Fitted = fitted,
+			Options = options,
 		})
 	end
 	return {
 		CarId = carId,
 		Cash = data.Cash,
-		Parts = parts,
-		Exhaust = { Package = Tuning.UsesExhaustPackage(carId), Options = options },
+		Induction = Tuning.Induction(carId),
+		Slots = slots,
+		Exhaust = { Package = Tuning.UsesExhaustPackage(carId), Components = components },
 		Sound = { Loudness = t.Loud, Pops = t.Pops, Max = Tuning.SoundMod(carId, t.Exhaust, t.Stages) },
+		Dyno = { Stock = Tuning.DynoCurve(carId, {}), Tuned = Tuning.DynoCurve(carId, t.Stages) },
 	}
 end
 
@@ -100,50 +106,54 @@ function handlers.Get(player: Player, carId: string)
 	return buildState(player, carId)
 end
 
-function handlers.BuyStage(player: Player, carId: string, partId: any)
-	local part = typeof(partId) == "string" and Tuning.GetPart(carId, partId)
-	if not part then
+function handlers.BuyStage(player: Player, carId: string, slotId: any)
+	local slot = typeof(slotId) == "string" and Tuning.GetSlot(carId, slotId)
+	if not slot then
 		return result(player, carId, false, "Unknown part")
 	end
 	local data = PlayerData.Get(player) :: any
-	local stage = (carTune(data, carId).Stages[part.Id] or 0) + 1
-	local price = Tuning.StagePrice(carId, part, stage)
+	local stage = (carTune(data, carId).Stages[slot.Id] or 0) + 1
+	local price = Tuning.StagePrice(carId, slot, stage)
 	if not price then
-		return result(player, carId, false, `{part.Name} is maxed out`)
+		return result(player, carId, false, `{slot.Name} is maxed out`)
 	end
 	if data.Cash < price then
 		return result(player, carId, false, "Not enough cash")
 	end
 	save(player, carId, function(t, d)
 		d.Cash -= price
-		t.Stages[part.Id] = stage
+		t.Stages[slot.Id] = stage
 	end)
-	return result(player, carId, true, `{part.Name} stage {stage} fitted`)
+	return result(player, carId, true, `{slot.Name} stage {stage} fitted`)
 end
 
-function handlers.BuyExhaust(player: Player, carId: string, optionId: any)
-	local option = typeof(optionId) == "string" and Tuning.GetExhaust(carId, optionId)
-	if not option then
-		return result(player, carId, false, "Unknown exhaust option")
+function handlers.BuyExhaust(player: Player, carId: string, componentId: any, optionId: any)
+	if typeof(componentId) ~= "string" or typeof(optionId) ~= "string" then
+		return result(player, carId, false, "Unknown exhaust part")
+	end
+	local component, option, count = Tuning.GetExhaust(carId, componentId, optionId)
+	if not component or not option then
+		return result(player, carId, false, "Unknown exhaust part")
 	end
 	local data = PlayerData.Get(player) :: any
 	local t = carTune(data, carId)
-	if t.Exhaust[option.Id] then
+	if (t.Exhaust[component.Id] or "Stock") == option.Id then
 		return result(player, carId, false, `Already fitted: {option.Name}`)
 	end
-	local allowed, why = Tuning.ExhaustAllowed(carId, t.Exhaust, option.Id)
-	if not allowed then
-		return result(player, carId, false, why or "Not allowed")
-	end
-	local price = Tuning.ExhaustPrice(carId, option)
+	local price = Tuning.ExhaustPrice(carId, option, count)
 	if data.Cash < price then
 		return result(player, carId, false, "Not enough cash")
 	end
 	save(player, carId, function(tune, d)
 		d.Cash -= price
-		tune.Exhaust[option.Id] = true
+		tune.Exhaust[component.Id] = if option.Id == "Stock" then nil else option.Id
 	end)
-	return result(player, carId, true, `{option.Name} fitted`)
+	return result(
+		player,
+		carId,
+		true,
+		if option.Id == "Stock" then `{component.Name} back to stock` else `{option.Name} fitted`
+	)
 end
 
 function handlers.SetSound(player: Player, carId: string, loud: any, pops: any)

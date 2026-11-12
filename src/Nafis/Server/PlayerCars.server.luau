@@ -251,7 +251,11 @@ local function spawnCar(player: Player)
 		car:SetAttribute(`Upg{stat}`, levels and levels[stat] or 0)
 	end
 	-- Tuning shop: stat multipliers + exhaust sound amounts (Shared/Tuning).
-	Tuning.ApplyToCar(car, vehicleId, data and (data :: any).Tune and (data :: any).Tune[vehicleId])
+	Tuning.ApplyToCar(
+		car,
+		vehicleId,
+		Tuning.Migrate(vehicleId, data and (data :: any).Tune and (data :: any).Tune[vehicleId])
+	)
 	car:SetAttribute(Contract.Attributes.OwnerUserId, player.UserId)
 	car:SetAttribute(Contract.Attributes.Speed, 0)
 	car:SetAttribute("SpawnedAt", os.clock()) -- Server/CarDamage: no damage for the first moments

@@ -40,7 +40,7 @@ export type Data = {
 	Paint: { [string]: number },
 	-- Tuning shop per car id (Shared/Tuning): part stages 0..4, owned exhaust options,
 	-- and the player's sound sliders (0..1).
-	Tune: { [string]: { Stages: { [string]: number }, Exhaust: { [string]: boolean }, Loud: number, Pops: number } },
+	Tune: { [string]: any }, -- Shared/Tuning.CarTune per car (read through Tuning.Migrate)
 }
 
 local DEFAULT_DATA: Data = {
