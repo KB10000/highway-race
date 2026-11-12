@@ -153,6 +153,22 @@ local panel = make("Frame", {
 	Parent = gui,
 })
 make("UICorner", { CornerRadius = UDim.new(0, 10), Parent = panel })
+-- Phones in landscape are short (~360-430 px): pull the panel up, use the height, keep the
+-- right side free for the car view.
+local function fitPanel()
+	local camera = workspace.CurrentCamera
+	local viewport = if camera then camera.ViewportSize else Vector2.new(1280, 720)
+	-- A not-yet-shown window reports a tiny viewport; ignore it.
+	local small = viewport.X >= 200 and viewport.Y >= 200 and viewport.Y < 520
+	panel.Position = if small then UDim2.fromOffset(8, 40) else UDim2.fromOffset(16, 60)
+	panel.Size = if small
+		then UDim2.new(0, math.min(380, math.floor(viewport.X * 0.5)), 1, -48)
+		else UDim2.new(0, 380, 1, -120)
+end
+fitPanel()
+if workspace.CurrentCamera then
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fitPanel)
+end
 make("UIPadding", {
 	PaddingLeft = UDim.new(0, 14),
 	PaddingRight = UDim.new(0, 14),
@@ -208,14 +224,16 @@ local toast = make("TextLabel", {
 	BackgroundTransparency = 0.1,
 	AnchorPoint = Vector2.new(0.5, 1),
 	Position = UDim2.new(0.5, 0, 1, -24),
-	Size = UDim2.fromOffset(420, 36),
+	Size = UDim2.new(0.9, 0, 0, 36),
 	Font = FONT_BOLD,
 	TextSize = 15,
+	TextWrapped = true,
 	TextColor3 = C.Text,
 	Visible = false,
 	Parent = gui,
 })
 make("UICorner", { CornerRadius = UDim.new(0, 8), Parent = toast })
+make("UISizeConstraint", { MaxSize = Vector2.new(420, 36), Parent = toast })
 local toastToken = 0
 local function showToast(text: string, good: boolean)
 	toastToken += 1
