@@ -94,6 +94,36 @@ collider(Vector3.new(HX * 2, EAVES, 2), lp(0, HY, EAVES / 2))
 for _, x in BAYS_X do
 	place("CarLift", lp(x, -6, 0))
 end
+
+-- Project cars: two of the bays have a customer car raised on its lift (any player-car body
+-- from Assets/Nafis/Vehicles, picked at random each server), the others stand empty for work.
+local vehicles = ReplicatedStorage:FindFirstChild("Assets")
+vehicles = vehicles and vehicles:FindFirstChild("Nafis")
+vehicles = vehicles and vehicles:FindFirstChild("Vehicles")
+if vehicles then
+	local bodies = {}
+	for _, body in vehicles:GetChildren() do
+		if body:IsA("Model") and body.Name ~= "Armored" then
+			table.insert(bodies, body)
+		end
+	end
+	local random = Random.new()
+	for i, x in { BAYS_X[1], BAYS_X[4] } do
+		if #bodies > 0 then
+			local car = bodies[random:NextInteger(1, #bodies)]:Clone()
+			car.Name = `ProjectCar_{i}`
+			-- Raised ~5.5 studs on the lift arms, nose towards the back wall like a driven-in car.
+			car:PivotTo(lp(x, -6, 5.5) * CFrame.Angles(0, math.pi, 0))
+			for _, p in car:GetDescendants() do
+				if p:IsA("BasePart") then
+					p.Anchored = true
+					p.CanCollide = false
+				end
+			end
+			car.Parent = folder
+		end
+	end
+end
 place("ExhaustRig", lp(-30, HY - 34, 0))
 
 -- Dyno rollers in the drive-in lane.

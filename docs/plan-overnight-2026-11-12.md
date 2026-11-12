@@ -21,7 +21,7 @@ Nafis wants the tuning mechanics and everything about the garage/tuning shop and
 - [x] 5. Exhaust flames tied to SndPops for super/hyper cars (Client/Backfire).
 - [x] 6. Remote players' engines: stock clips with an audible LOD cap (4-6 nearest).
 - [~] 7. Tuning shop placement script (written, waits for the import) (warehouse outside the city, colliders, drive-in zone sets player attribute TuningShop) - runs once Nafis imports the kit.
-- [ ] 8. Car lifts + parked project cars inside the shop; exhaust display bay.
+- [x] 8. Car lifts + parked project cars inside the shop (2 random player-car bodies raised on the end lifts); exhaust display bay (ExhaustRig) - tested with a stand-in kit.
 - [ ] 9. Turn on REQUIRE_IN_SHOP once the zone is live; mail Abdur.
 - [x] 10. Shared SafeZones API (Shared/SafeZones: IsSafe(position)) covering every spawn + lobby, for Abdur's turret.
 - [~] 11. Bastion armoured SUV vehicle (TurretMount + GunnerSeat added at spawn; roof gun model exported (RoofGun, awaits import); SUV body: armour details added to the Armored model (re-import pending)): model, 2 seats (driver + gunner), "TurretMount" attachment.
