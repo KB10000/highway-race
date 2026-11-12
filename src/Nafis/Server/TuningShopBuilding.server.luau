@@ -1,0 +1,136 @@
+--!strict
+-- The tuning shop warehouse in the world (Nafis spec 2026-11-12). Waits for the imported kit
+-- (ReplicatedStorage.Assets.Nafis.TuningShop: TuningShop, CarLift, ExhaustRig - see
+-- docs/import-list.md); until then it does nothing.
+--
+-- Places the warehouse beside the highway outside the city, adds invisible colliders (floor +
+-- walls with the door gap), car lifts in the side bays, dyno rollers in the drive-in lane, the
+-- exhaust display, and a drive-in zone: while a player's car is inside, the player attribute
+-- "TuningShop" is true (Server/TuningShop can then require it; Client/TuningShop opens anywhere
+-- while REQUIRE_IN_SHOP is off).
+--
+-- After the import: check the spot and DOOR_YAW in Studio once (door must face the highway).
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Contract = require(ReplicatedStorage.Shared.Contract)
+local Highway = Contract.Highway
+
+local ALONG = 900 -- studs along the highway
+local LATERAL = 190 -- studs right of the centre line (outside the road and shoulder)
+local DOOR_YAW = math.rad(90) -- turns the Blender door (-Y) to face the highway; verify after import
+local HX, HY, EAVES = 80, 60, 34 -- footprint half sizes and wall height (tools/blender/tuningshop.py)
+local DOOR_W = 40
+local BAYS_X = { -52, -26, 26, 52 }
+
+local assets = ReplicatedStorage:WaitForChild("Assets", 30)
+local nafis = assets and assets:WaitForChild("Nafis", 30)
+local kit = nafis and nafis:WaitForChild("TuningShop", 60)
+if not kit or not kit:FindFirstChild("TuningShop") then
+	print("[TuningShopBuilding] kit not imported yet (docs/import-list.md); shop not placed")
+	return
+end
+
+local base = Highway.Origin + Highway.Direction * ALONG + Highway.GetRight() * LATERAL
+local hit = workspace:Raycast(base + Vector3.new(0, 500, 0), Vector3.new(0, -1000, 0))
+local ground = if hit then hit.Position.Y else base.Y
+local facing = CFrame.lookAt(Vector3.zero, Highway.Direction)
+local origin = CFrame.new(base.X, ground, base.Z) * facing * CFrame.Angles(0, DOOR_YAW, 0)
+
+local folder = Instance.new("Folder")
+folder.Name = "TuningShop"
+
+local function place(name: string, cf: CFrame): Instance?
+	local template = kit:FindFirstChild(name)
+	if not template then
+		return nil
+	end
+	local copy = template:Clone()
+	if copy:IsA("Model") then
+		copy:PivotTo(cf)
+	elseif copy:IsA("BasePart") then
+		copy.CFrame = cf
+	end
+	for _, p in copy:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.Anchored = true
+			p.CanCollide = false -- visuals only; colliders below
+		end
+	end
+	if copy:IsA("BasePart") then
+		copy.Anchored = true
+		copy.CanCollide = false
+	end
+	copy.Parent = folder
+	return copy
+end
+
+local function collider(size: Vector3, cf: CFrame, name: string?): Part
+	local p = Instance.new("Part")
+	p.Name = name or "Collider"
+	p.Anchored = true
+	p.Transparency = 1
+	p.Size = size
+	p.CFrame = cf
+	p.Parent = folder
+	return p
+end
+
+-- Local frame: Blender X -> X, Blender Y (door at -Y) -> -Z, Blender Z (up) -> Y.
+local function lp(x: number, y: number, z: number): CFrame
+	return origin * CFrame.new(x, z, -y)
+end
+
+place("TuningShop", origin)
+collider(Vector3.new(HX * 2, 1, HY * 2), lp(0, 0, -0.5), "Floor")
+for _, side in { -1, 1 } do
+	collider(Vector3.new(2, EAVES, HY * 2), lp(side * HX, 0, EAVES / 2))
+	local sideW = HX - DOOR_W / 2
+	collider(Vector3.new(sideW, EAVES, 2), lp(side * (DOOR_W / 2 + sideW / 2), -HY, EAVES / 2))
+end
+collider(Vector3.new(HX * 2, EAVES, 2), lp(0, HY, EAVES / 2))
+for _, x in BAYS_X do
+	place("CarLift", lp(x, -6, 0))
+end
+place("ExhaustRig", lp(-30, HY - 34, 0))
+
+-- Dyno rollers in the drive-in lane.
+for _, y in { -12, 0 } do
+	local roller = Instance.new("Part")
+	roller.Name = "DynoRoller"
+	roller.Shape = Enum.PartType.Cylinder
+	roller.Anchored = true
+	roller.CanCollide = false
+	roller.Material = Enum.Material.DiamondPlate
+	roller.Color = Color3.fromRGB(70, 72, 78)
+	roller.Size = Vector3.new(10, 1.6, 1.6)
+	roller.CFrame = lp(0, y, 0.3)
+	roller.Parent = folder
+end
+
+local zone = collider(Vector3.new(HX * 2 - 6, 20, HY * 2 - 4), lp(0, 0, 10), "DriveInZone")
+zone.CanCollide = false
+zone.CanQuery = false
+zone.CanTouch = false
+
+folder.Parent = workspace
+print("[TuningShopBuilding] placed at along", ALONG, "lateral", LATERAL)
+
+-- Drive-in zone: TuningShop attribute while the player's car is inside.
+local function inside(position: Vector3): boolean
+	local rel = zone.CFrame:PointToObjectSpace(position)
+	local half = zone.Size / 2
+	return math.abs(rel.X) <= half.X and math.abs(rel.Y) <= half.Y and math.abs(rel.Z) <= half.Z
+end
+
+while true do
+	task.wait(0.5)
+	for _, player in Players:GetPlayers() do
+		local car = Contract.GetPlayerCar(player)
+		local isIn = car ~= nil and inside(car:GetPivot().Position)
+		if (player:GetAttribute("TuningShop") == true) ~= isIn then
+			player:SetAttribute("TuningShop", if isIn then true else nil)
+		end
+	end
+end
