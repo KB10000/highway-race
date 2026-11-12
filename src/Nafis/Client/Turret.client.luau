@@ -1,0 +1,209 @@
+--!strict
+-- Bastion roof gun, client side (overnight plan B10, B11, B14). Active when this player may
+-- fire (in the GunnerSeat, or driving a turret car with the gunner seat empty). Aim = where
+-- the mouse points (touch: the screen centre, i.e. where the camera looks); hold the left
+-- mouse button / the FIRE button to shoot. The server (Server/Turret) decides everything:
+-- this only sends aim points and draws the crosshair, heat bar and everyone's tracers.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local remote = ReplicatedStorage.Nafis:WaitForChild("Remotes"):WaitForChild("Nafis_Turret") :: RemoteEvent
+
+local SEND_INTERVAL = 0.11
+local TRACER_LIFE = 0.08
+local TRACER_COLOR = Color3.fromRGB(255, 214, 120)
+
+-- HUD -------------------------------------------------------------------------------------
+local gui = Instance.new("ScreenGui")
+gui.Name = "Turret"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.Enabled = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local crosshair = Instance.new("Frame")
+crosshair.AnchorPoint = Vector2.new(0.5, 0.5)
+crosshair.Size = UDim2.fromOffset(26, 26)
+crosshair.BackgroundTransparency = 1
+crosshair.Parent = gui
+for _, bar in { { 0.5, 0, 2, 9 }, { 0.5, 1, 2, 9 }, { 0, 0.5, 9, 2 }, { 1, 0.5, 9, 2 } } do
+	local line = Instance.new("Frame")
+	line.AnchorPoint = Vector2.new(bar[1], bar[2])
+	line.Position = UDim2.fromScale(bar[1], bar[2])
+	line.Size = UDim2.fromOffset(bar[3], bar[4])
+	line.BackgroundColor3 = Color3.new(1, 1, 1)
+	line.BorderSizePixel = 0
+	line.Parent = crosshair
+end
+
+local heatBack = Instance.new("Frame")
+heatBack.AnchorPoint = Vector2.new(0.5, 1)
+heatBack.Position = UDim2.new(0.5, 0, 1, -120)
+heatBack.Size = UDim2.fromOffset(200, 8)
+heatBack.BackgroundColor3 = Color3.fromRGB(30, 30, 36)
+heatBack.BorderSizePixel = 0
+heatBack.Parent = gui
+local heatFill = Instance.new("Frame")
+heatFill.Size = UDim2.fromScale(0, 1)
+heatFill.BackgroundColor3 = Color3.fromRGB(255, 170, 60)
+heatFill.BorderSizePixel = 0
+heatFill.Parent = heatBack
+local heatLabel = Instance.new("TextLabel")
+heatLabel.AnchorPoint = Vector2.new(0.5, 1)
+heatLabel.Position = UDim2.new(0.5, 0, 0, -2)
+heatLabel.Size = UDim2.fromOffset(200, 16)
+heatLabel.BackgroundTransparency = 1
+heatLabel.Font = Enum.Font.GothamBold
+heatLabel.TextSize = 12
+heatLabel.TextColor3 = Color3.new(1, 1, 1)
+heatLabel.Text = "ROOF GUN  ·  hold left mouse"
+heatLabel.Parent = heatBack
+
+local fireButton = Instance.new("TextButton")
+fireButton.AnchorPoint = Vector2.new(1, 1)
+fireButton.Position = UDim2.new(1, -24, 1, -170)
+fireButton.Size = UDim2.fromOffset(84, 84)
+fireButton.BackgroundColor3 = Color3.fromRGB(200, 50, 40)
+fireButton.Font = Enum.Font.GothamBold
+fireButton.TextSize = 18
+fireButton.TextColor3 = Color3.new(1, 1, 1)
+fireButton.Text = "FIRE"
+fireButton.Visible = UserInputService.TouchEnabled
+fireButton.Parent = gui
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(1, 0)
+corner.Parent = fireButton
+
+-- Who may shoot (mirrors Server/Turret; the server re-checks) -------------------------------
+local function turretCar(): Model?
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local seat = humanoid and humanoid.SeatPart
+	if not seat then
+		return nil
+	end
+	local car = seat:FindFirstAncestorOfClass("Model")
+	while car and not car:GetAttribute("HasTurret") do
+		car = car:FindFirstAncestorOfClass("Model")
+	end
+	if not car then
+		return nil
+	end
+	if seat.Name == "GunnerSeat" then
+		return car
+	end
+	local gunnerSeat = car:FindFirstChild("GunnerSeat")
+	if seat:IsA("VehicleSeat") and (not gunnerSeat or not (gunnerSeat :: Seat).Occupant) then
+		return car
+	end
+	return nil
+end
+
+-- Input --------------------------------------------------------------------------------------
+local mouseDown = false
+local touchDown = false
+UserInputService.InputBegan:Connect(function(input, processed)
+	if not processed and input.UserInputType == Enum.UserInputType.MouseButton1 then
+		mouseDown = true
+	end
+end)
+UserInputService.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		mouseDown = false
+	end
+end)
+fireButton.MouseButton1Down:Connect(function()
+	touchDown = true
+end)
+fireButton.MouseButton1Up:Connect(function()
+	touchDown = false
+end)
+fireButton.MouseLeave:Connect(function()
+	touchDown = false
+end)
+
+local function aimPoint(car: Model): (Vector3, Vector2)
+	local camera = workspace.CurrentCamera
+	local screen = if UserInputService.TouchEnabled and not UserInputService.MouseEnabled
+		then camera.ViewportSize / 2
+		else UserInputService:GetMouseLocation()
+	local ray = camera:ViewportPointToRay(screen.X, screen.Y)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local exclude: { Instance } = { car }
+	if player.Character then
+		table.insert(exclude, player.Character)
+	end
+	params.FilterDescendantsInstances = exclude
+	local hit = workspace:Raycast(ray.Origin, ray.Direction * 600, params)
+	return if hit then hit.Position else ray.Origin + ray.Direction * 600, screen
+end
+
+local lastSend = 0
+RunService.RenderStepped:Connect(function()
+	local car = turretCar()
+	gui.Enabled = car ~= nil
+	if not car then
+		return
+	end
+	local aim, screen = aimPoint(car)
+	crosshair.Position = UDim2.fromOffset(screen.X, screen.Y)
+	local heat = tonumber(player:GetAttribute("TurretHeat")) or 0
+	heatFill.Size = UDim2.fromScale(math.clamp(heat, 0, 1), 1)
+	heatFill.BackgroundColor3 = if heat > 0.85 then Color3.fromRGB(255, 70, 50) else Color3.fromRGB(255, 170, 60)
+	local now = os.clock()
+	if (mouseDown or touchDown) and now - lastSend >= SEND_INTERVAL then
+		lastSend = now
+		remote:FireServer("Fire", aim)
+	end
+end)
+
+-- Tracers (everyone's shots) ----------------------------------------------------------------
+local tracerFolder = Instance.new("Folder")
+tracerFolder.Name = "TurretTracers"
+tracerFolder.Parent = workspace
+
+remote.OnClientEvent:Connect(function(action: string, from: Vector3, to: Vector3, hit: boolean)
+	if action ~= "Tracer" or typeof(from) ~= "Vector3" or typeof(to) ~= "Vector3" then
+		return
+	end
+	local camera = workspace.CurrentCamera
+	if camera and (camera.CFrame.Position - from).Magnitude > 900 then
+		return
+	end
+	local length = (to - from).Magnitude
+	local tracer = Instance.new("Part")
+	tracer.Anchored = true
+	tracer.CanCollide = false
+	tracer.CanQuery = false
+	tracer.CanTouch = false
+	tracer.CastShadow = false
+	tracer.Material = Enum.Material.Neon
+	tracer.Color = TRACER_COLOR
+	tracer.Size = Vector3.new(0.15, 0.15, length)
+	tracer.CFrame = CFrame.lookAt(from, to) * CFrame.new(0, 0, -length / 2)
+	tracer.Parent = tracerFolder
+	task.delay(TRACER_LIFE, function()
+		tracer:Destroy()
+	end)
+	if hit then
+		local spark = Instance.new("Part")
+		spark.Anchored = true
+		spark.CanCollide = false
+		spark.CanQuery = false
+		spark.CanTouch = false
+		spark.Shape = Enum.PartType.Ball
+		spark.Material = Enum.Material.Neon
+		spark.Color = Color3.fromRGB(255, 240, 200)
+		spark.Size = Vector3.new(0.8, 0.8, 0.8)
+		spark.Position = to
+		spark.Parent = tracerFolder
+		task.delay(0.06, function()
+			spark:Destroy()
+		end)
+	end
+end)

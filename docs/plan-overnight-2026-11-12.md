@@ -52,11 +52,11 @@ Nafis wants the tuning mechanics and everything about the garage/tuning shop and
 - [ ] 7. Shop NPC mechanics: idle/walk loops between work spots.
 - [ ] 8. Mechanics working animations (under cars, at benches, on lifts).
 - [ ] 9. Ambient shop sounds (tools, compressor) - licensed/own audio only.
-- [ ] 10. Turret control: gunner seat, 360 degree third-person aim.
-- [ ] 11. Turret bullets: server-validated fire rate, raycasts, tracers.
-- [ ] 12. Damage: traffic + police cars destroyed (Contract.WreckCar).
-- [ ] 13. Damage: NPCs and players (respect safe zones - Shared/SafeZones from Nafis's AI).
-- [ ] 14. Turret HUD: crosshair, heat/ammo, hit markers.
+- [x] 10. Turret control: gunner seat, 360 degree third-person aim (mouse / screen-centre aim; driver may fire while the gunner seat is empty).
+- [x] 11. Turret bullets: server-validated fire rate + heat, raycasts from the roof mount, tracers.
+- [x] 12. Damage: traffic (5 hits) + police (10) destroyed; far kills explode (Contract.Explode, credited).
+- [~] 13. Damage: other players' cars are blasted (Contract.Explode: shove + crash damage) after 22 hits; safe zones respected. City NPCs are client-side - not hit yet.
+- [~] 14. Turret HUD: crosshair + heat bar + touch FIRE button done; hit markers to do.
 - [ ] 15. Turret sounds + muzzle VFX.
 - [ ] 16. Anti-exploit review of turret remotes.
 - [x] 17. Megaphone subtitles: stop covering the right-side HUD buttons.
