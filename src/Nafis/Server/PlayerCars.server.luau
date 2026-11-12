@@ -397,6 +397,89 @@ Contract.Implement("SlowCar", function(player: Player, speedKeep: number)
 	end
 end)
 
+-- Getting out of / back into your car (docs/design-get-in-out.md, steps 1 + 2).
+-- Client -> server Nafis_CarDoor("Exit" | "Enter"). Exit: own car, under 5 mph, not wanted,
+-- not wrecked -> stand up beside the driver door at full size; the car parks (anchored,
+-- "Parked"). Enter: own parked car within reach -> sit back in and fit as at spawn.
+local EXIT_MAX_MPH = 5
+local ENTER_REACH = 14
+local doorRemote = Instance.new("RemoteEvent")
+doorRemote.Name = "Nafis_CarDoor"
+doorRemote.Parent = remotes
+local lastDoor: { [Player]: number } = {}
+-- lihfolk-ignore: remote-unvalidated-args (action is checked against "Exit" / "Enter" on the first line)
+doorRemote.OnServerEvent:Connect(function(player: Player, action: any)
+	if action ~= "Exit" and action ~= "Enter" then
+		return
+	end
+	local now = os.clock()
+	if now - (lastDoor[player] or 0) < 0.5 then
+		return
+	end
+	lastDoor[player] = now
+	local car = cars[player]
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local seat = car and car:FindFirstChildOfClass("VehicleSeat")
+	local body = car and car.PrimaryPart
+	if not car or not character or not humanoid or humanoid.Health <= 0 or not seat or not body then
+		return
+	end
+	if car:GetAttribute(Contract.Attributes.Wrecked) or character:GetAttribute("Fitting") then
+		return
+	end
+	if action == "Exit" then
+		local speed = tonumber(car:GetAttribute(Contract.Attributes.Speed)) or 0
+		if humanoid.SeatPart ~= seat or Contract.Units.StudsPerSecondToMph(speed) > EXIT_MAX_MPH then
+			return
+		end
+		if Contract.IsWanted(player) then
+			return -- no bailing out of a chase
+		end
+		humanoid.Sit = false
+		local seatWeld = seat:FindFirstChild("SeatWeld")
+		if seatWeld then
+			seatWeld:Destroy()
+		end
+		body.AssemblyLinearVelocity = Vector3.zero
+		body.Anchored = true
+		car:SetAttribute(Contract.Attributes.Speed, 0)
+		car:SetAttribute("Parked", true)
+		task.wait()
+		local baseScale = character:GetAttribute("BaseScale")
+		if typeof(baseScale) == "number" and math.abs(character:GetScale() - baseScale) > 1e-3 then
+			character:ScaleTo(baseScale)
+		end
+		local width = car:GetExtentsSize().X
+		character:PivotTo(seat.CFrame * CFrame.new(-(width / 2 + 2.5), 2, 0))
+	else
+		if not car:GetAttribute("Parked") or humanoid.SeatPart then
+			return
+		end
+		local root = character:FindFirstChild("HumanoidRootPart")
+		if not root or not root:IsA("BasePart") or (root.Position - seat.Position).Magnitude > ENTER_REACH then
+			return
+		end
+		body.Anchored = false
+		car:SetAttribute("Parked", nil)
+		pcall(body.SetNetworkOwner, body, player)
+		for _ = 1, 10 do
+			if seat.Occupant == humanoid then
+				break
+			end
+			character:PivotTo(seat.CFrame + Vector3.new(0, 3, 0))
+			seat:Sit(humanoid)
+			task.wait(0.2)
+		end
+		if seat.Occupant == humanoid then
+			fitDriver(character, car, seat, {})
+		end
+	end
+end)
+Players.PlayerRemoving:Connect(function(player)
+	lastDoor[player] = nil
+end)
+
 -- Client -> server: my wrecked car has come to rest. "Recovered": the client set it back
 -- on its wheels where it lies and the player drives on (no reset, Nafis 2026-11-10), so
 -- clear Wrecked. "Reset": it fell off the map, respawn it.
