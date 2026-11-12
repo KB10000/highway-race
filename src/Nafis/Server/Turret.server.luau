@@ -134,6 +134,7 @@ remote.OnServerEvent:Connect(function(player: Player, action: any, aim: any)
 		state.lockedUntil = now + OVERHEAT_LOCK
 	end
 	state.lastShot = now
+	car:SetAttribute("TurretAim", aim) -- other clients turn the roof gun model towards it
 	player:SetAttribute("TurretHeat", state.heat)
 
 	local toAim = aim - origin

@@ -143,14 +143,112 @@ local function aimPoint(car: Model): (Vector3, Vector2)
 	return if hit then hit.Position else ray.Origin + ray.Direction * 600, screen
 end
 
+-- Roof gun model (Blender: tools/blender/roofgun.py -> Assets/Nafis/Turret/RoofGun) ---------
+-- Each client mounts it on every HasTurret car: "Ring" is welded to the TurretMount, the rest
+-- hangs off an invisible pivot whose weld this client turns towards the aim (the gunner's own
+-- aim here, everyone else's from the car's TurretAim attribute set by Server/Turret).
+local PIVOT_Z = 1.9 -- matches roofgun.py
+type Gun = { pivotWeld: Weld, mount: Attachment, aim: Vector3? }
+local guns: { [Model]: Gun } = {}
+
+local function gunTemplate(): Model?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local folder = assets and assets:FindFirstChild("Nafis")
+	folder = folder and folder:FindFirstChild("Turret")
+	local model = folder and folder:FindFirstChild("RoofGun")
+	return if model and model:IsA("Model") then model else nil
+end
+
+local function mountGun(car: Model)
+	local template = gunTemplate()
+	local body = car.PrimaryPart
+	local mount = body and body:FindFirstChild("TurretMount")
+	if not template or not body or not mount or not mount:IsA("Attachment") then
+		return
+	end
+	local gun = template:Clone()
+	gun.Name = "RoofGunVisual"
+	local pivot = Instance.new("Part")
+	pivot.Name = "Pivot"
+	pivot.Transparency = 1
+	pivot.Size = Vector3.new(0.2, 0.2, 0.2)
+	pivot.Parent = gun
+	-- Blender up = +Z and forward = -Y import as Roblox up = +Y, forward = -Z, so the model's
+	-- own pivot sits at the ring centre; place it on the mount, then weld.
+	gun:PivotTo(mount.WorldCFrame)
+	pivot.CFrame = mount.WorldCFrame * CFrame.new(0, PIVOT_Z, 0)
+	local pivotWeld = Instance.new("Weld")
+	pivotWeld.Part0 = body
+	pivotWeld.Part1 = pivot
+	pivotWeld.C0 = mount.CFrame * CFrame.new(0, PIVOT_Z, 0)
+	pivotWeld.Parent = pivot
+	for _, part in gun:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.Anchored = false
+			part.CanCollide = false
+			part.CanQuery = false
+			part.CanTouch = false
+			part.Massless = true
+			if part ~= pivot then
+				local weld = Instance.new("WeldConstraint")
+				weld.Part0 = if part.Name == "Ring" then body else pivot
+				weld.Part1 = part
+				weld.Parent = part
+			end
+		end
+	end
+	gun.Parent = car
+	guns[car] = { pivotWeld = pivotWeld, mount = mount }
+end
+
+local function aimGun(car: Model, state: Gun, aim: Vector3?)
+	local body = car.PrimaryPart
+	if not body then
+		return
+	end
+	local base = body.CFrame * state.mount.CFrame * CFrame.new(0, PIVOT_Z, 0)
+	local rotation = CFrame.new()
+	if aim then
+		local localDir = base:VectorToObjectSpace(aim - base.Position)
+		if localDir.Magnitude > 1 then
+			local yaw = math.atan2(-localDir.X, -localDir.Z)
+			local flat = math.sqrt(localDir.X * localDir.X + localDir.Z * localDir.Z)
+			local pitch = math.clamp(math.atan2(localDir.Y, flat), math.rad(-15), math.rad(55))
+			rotation = CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0)
+		end
+	end
+	state.pivotWeld.C0 = state.mount.CFrame * CFrame.new(0, PIVOT_Z, 0) * rotation
+end
+
 local lastSend = 0
+local mySeatCar: Model? = nil
 RunService.RenderStepped:Connect(function()
+	-- Mount guns on turret cars that don't have one yet, aim everyone else's.
+	for _, other in game:GetService("CollectionService"):GetTagged("PlayerCar") do
+		if other:IsA("Model") and other:GetAttribute("HasTurret") and not guns[other] then
+			mountGun(other)
+		end
+	end
+	for other, state in guns do
+		if not other.Parent then
+			guns[other] = nil
+		elseif other ~= mySeatCar then
+			local aim = other:GetAttribute("TurretAim")
+			aimGun(other, state, if typeof(aim) == "Vector3" then aim else nil)
+		end
+	end
+
 	local car = turretCar()
+	mySeatCar = car
 	gui.Enabled = car ~= nil
 	if not car then
 		return
 	end
 	local aim, screen = aimPoint(car)
+	local myGun = guns[car]
+	if myGun then
+		aimGun(car, myGun, aim)
+	end
 	crosshair.Position = UDim2.fromOffset(screen.X, screen.Y)
 	local heat = tonumber(player:GetAttribute("TurretHeat")) or 0
 	heatFill.Size = UDim2.fromScale(math.clamp(heat, 0, 1), 1)
