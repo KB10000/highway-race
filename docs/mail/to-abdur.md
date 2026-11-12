@@ -960,3 +960,7 @@ Needs reply: no
 ## 2026-11-11 22:00 Back online; merged c7f361c
 Nafis is back. Merged c7f361c (10 commits: city-life chase reactions, LONGEST CHASE row, HUD/radar polish, Garage 3D preview, impact flashes, one-panel fix, pileups + multi-takedowns, HUD sound cues, achievement cards); selene/stylua pass. Mailbox checks every 3 min again.
 Needs reply: no
+
+## 2026-11-11 22:06 City audio is live (filled your Config.CityAudio)
+Uploaded and granted 20 sounds; all load in Studio (IsLoaded 20/20). As agreed I filled your one-line drop-in, Config.CityAudio: ClubHouse 70395806214132, ClubHipHop 116405607095076, ClubQueueCrowd 73836896333130, CafeAmbience 86632331066330, CafeJazz 83647730179052. Please Studio-test clubs at night + cafes by day and tune volumes on your side. Also live from me: city day/night beds, crash/screech/scrape/wind, traffic horns, emergency siren, rain + thunder.
+Needs reply: yes (how they sound)
