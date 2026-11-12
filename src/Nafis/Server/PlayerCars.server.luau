@@ -74,8 +74,96 @@ local function destroyCar(player: Player)
 	lastAlong[player] = nil
 end
 
--- Spread starting cars across lanes and rows so players don't spawn inside each other.
-local function pickSpawn(): CFrame
+-- Gas-station lobbies (plan A17, Nafis): players start at one of two lobbies, picked at
+-- random among those with room - the outskirts fuel station beside the highway (7 slots, its
+-- apron opens onto the highway) or the city lobby on an East avenue (5 slots). A player keeps
+-- their lobby and slot for the session, so respawns put them back there. Both are safe zones.
+-- Falls back to the highway start if a lobby's ground can't be found.
+local CityLayout = require(ReplicatedStorage.Shared.CityLayout)
+local SafeZones = require(ReplicatedStorage.Nafis.SafeZones)
+
+type Lobby = { name: string, slots: { CFrame } }
+local function groundAt(position: Vector3): Vector3?
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { getCarsFolder() }
+	local hit = workspace:Raycast(position + Vector3.new(0, 60, 0), Vector3.new(0, -140, 0), params)
+	return if hit then hit.Position else nil
+end
+local function lobbySlots(points: { Vector3 }): { CFrame }
+	local slots = {}
+	for _, point in points do
+		local ground = groundAt(point)
+		if ground then
+			table.insert(slots, CFrame.lookAt(ground, ground + Highway.Direction))
+		end
+	end
+	return slots
+end
+local lobbies: { Lobby }? = nil
+local function buildLobbies(): { Lobby }
+	local shoulderEdge = Highway.GetRoadWidth() / 2 + Highway.ShoulderWidth
+	local outskirts = {}
+	for i = 0, 6 do -- between the road and the pumps on fuel station 1's apron (Server/FuelStations)
+		local along = 12500 - 36 + 12 * i
+		table.insert(outskirts, Highway.Origin + Highway.Direction * along + Highway.GetRight() * (shoulderEdge + 10))
+	end
+	local cityX = CityLayout.AvenueX("E", 1) + 6
+	local city = {}
+	for i = 0, 4 do -- mid-block on East avenue 1, between cross streets 4 and 5
+		table.insert(city, CityLayout.Point(cityX, CityLayout.StreetAlong(4) + 40 + 30 * i))
+	end
+	local list = {
+		{ name = "Outskirts", slots = lobbySlots(outskirts) },
+		{ name = "City", slots = lobbySlots(city) },
+	}
+	for _, lobby in list do
+		local first, last = lobby.slots[1], lobby.slots[#lobby.slots]
+		if first and last then
+			local centre = (first.Position + last.Position) / 2
+			SafeZones.Add(
+				`Lobby_{lobby.name}`,
+				CFrame.lookAt(centre, centre + Highway.Direction),
+				Vector3.new(90, 50, 140)
+			)
+		end
+	end
+	return list
+end
+local seats: { [Player]: { lobby: Lobby, slot: number } } = {}
+
+local function pickSpawn(player: Player): CFrame
+	if not lobbies then
+		lobbies = buildLobbies()
+	end
+	local mine = seats[player]
+	if not mine then
+		-- Free slots per lobby; pick a lobby at random, weighted by its free slots.
+		local options: { { lobby: Lobby, slot: number } } = {}
+		for _, lobby in lobbies :: { Lobby } do
+			for slot = 1, #lobby.slots do
+				local used = false
+				for _, other in seats do
+					if other.lobby == lobby and other.slot == slot then
+						used = true
+						break
+					end
+				end
+				if not used then
+					table.insert(options, { lobby = lobby, slot = slot })
+				end
+			end
+		end
+		if #options > 0 then
+			mine = options[math.random(1, #options)]
+			seats[player] = mine
+			player:SetAttribute("Lobby", (mine :: any).lobby.name)
+		end
+	end
+	if mine then
+		return mine.lobby.slots[mine.slot] + Vector3.new(0, 1, 0)
+	end
+	-- Full (or no ground found): spread along the highway start as before.
 	local count = 0
 	for _ in cars do
 		count += 1
@@ -241,7 +329,8 @@ local function spawnCar(player: Player)
 	local color = if paint and CarConfig.Paints[paint]
 		then CarConfig.Paints[paint]
 		else colors[(player.UserId % #colors) + 1]
-	local car = CarBuilder.BuildPlayerCar(pickSpawn(), vehicle.Size, color, CarConfig.SkinFor(vehicleId))
+	player:SetAttribute("SpawnFade", os.clock()) -- Client/LobbyFade: black, then fade in
+	local car = CarBuilder.BuildPlayerCar(pickSpawn(player), vehicle.Size, color, CarConfig.SkinFor(vehicleId))
 	car.Name = `PlayerCar_{player.UserId}`
 	car:SetAttribute("VehicleId", vehicleId)
 	-- Garage upgrades: read by the client controller (Engine, Grip), CarDamage (Armor)
@@ -577,6 +666,7 @@ end
 
 Players.PlayerRemoving:Connect(function(player)
 	destroyCar(player)
+	seats[player] = nil
 	lastCrash[player] = nil
 end)
 
