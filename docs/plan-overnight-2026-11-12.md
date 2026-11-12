@@ -29,7 +29,7 @@ Nafis wants the tuning mechanics and everything about the garage/tuning shop and
 - [ ] 16. Get in / out of the car (avatar walks up, door, sits; exit on key).
 - [ ] 17. Two gas-station lobbies (outskirts 7 / city 5), fade to black, random spawn.
 - [x] 18. Global traffic cap (city + highway together) for performance.
-- [ ] 19. Jump-ramp clearance check (nothing covering the road near ramps).
+- [x] 19. Jump-ramp clearance check: all 30 ramps clear (8-wide, 4-30 up, 10-200 past the lip); corridor check removes overhanging light poles.
 - [ ] 20. Hero building 1: Empire-State-style tower with a walkable lobby.
 - [ ] 21. Hero building 2: tech store interior.
 - [ ] 22. Hero building 3: 40-floor office, varied floors (lobby + 3 floor styles to start).

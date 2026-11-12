@@ -26,7 +26,7 @@ local function onSlope(along: number): boolean
 		and Highway.GetElevation(along) < Highway.ViaductHeight - 0.01
 end
 
-local function makeRamp(along: number, south: boolean)
+local function makeRamp(along: number, south: boolean): WedgePart
 	-- Just inside the shoulder middle and 11 wide: easy to hit even after a pole nudges the
 	-- car, while the inner edge stays clear of outer-lane traffic (its sides reach ~26.4).
 	local edge = Highway.GetRoadWidth() / 2 + Highway.ShoulderWidth / 2 - 0.5
@@ -49,6 +49,7 @@ local function makeRamp(along: number, south: boolean)
 	ramp:SetAttribute("Owner", "Nafis")
 	CollectionService:AddTag(ramp, "Road")
 	ramp.Parent = folder
+	return ramp
 end
 
 -- Light poles on each shoulder (along positions). Smashing one just before a ramp
@@ -110,6 +111,26 @@ local function clearSpot(along: number, south: boolean): number
 	return along
 end
 
+-- Any light pole with a part inside the flight corridor (car width + margin, 3-30 studs up,
+-- 0-210 past the lip) goes too: some poles stand across the shoulder line but their lamp arms
+-- reach over the ramp's path, which the along-only check below misses.
+local corridorParams = OverlapParams.new()
+corridorParams.FilterType = Enum.RaycastFilterType.Exclude
+corridorParams.FilterDescendantsInstances = { folder }
+local function clearCorridor(ramp: WedgePart)
+	local dir = -ramp.CFrame.LookVector -- cars fly away from the low end
+	local lip = ramp.Position + dir * (ramp.Size.Z / 2)
+	local base = ramp.Position.Y - ramp.Size.Y / 2
+	local mid = lip + dir * 105
+	mid = Vector3.new(mid.X, base + 16.5, mid.Z)
+	for _, part in workspace:GetPartBoundsInBox(CFrame.lookAt(mid, mid + dir), Vector3.new(9, 27, 210), corridorParams) do
+		local pole = part:FindFirstAncestor("LightPole")
+		if pole and pole:IsA("Model") and pole.Parent then
+			pole:Destroy()
+		end
+	end
+end
+
 -- Remove the light pole(s) in the flight path just past a ramp on its side.
 local function clearFlight(rampAlong: number, south: boolean)
 	for _, entry in (if south then poleModels.south else poleModels.north) do
@@ -124,13 +145,15 @@ local along = FIRST
 while along < Highway.WrapAt - 400 do
 	local north = clearSpot(along, false)
 	if not onSlope(north) then
-		makeRamp(north, false)
+		local ramp = makeRamp(north, false)
 		clearFlight(north, false)
+		clearCorridor(ramp)
 	end
 	local southAlong = clearSpot(along + SPACING / 2, true)
 	if not onSlope(southAlong) then
-		makeRamp(southAlong, true)
+		local ramp = makeRamp(southAlong, true)
 		clearFlight(southAlong, true)
+		clearCorridor(ramp)
 	end
 	along += SPACING
 end
