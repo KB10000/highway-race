@@ -51,7 +51,7 @@ Nafis wants the tuning mechanics and everything about the garage/tuning shop and
 - [x] 6. Buy feedback: sounds, cash animation, error toasts from Message.
 - [ ] 7. Shop NPC mechanics: idle/walk loops between work spots.
 - [ ] 8. Mechanics working animations (under cars, at benches, on lifts).
-- [ ] 9. Ambient shop sounds (tools, compressor) - licensed/own audio only.
+- [x] 9. Ambient shop sounds (Client/ShopAmbience: own ElevenLabs workshop loop + 7 tool one-shots, uploaded + load-checked; starts when the warehouse is placed).
 - [x] 10. Turret control: gunner seat, 360 degree third-person aim (mouse / screen-centre aim; driver may fire while the gunner seat is empty).
 - [x] 11. Turret bullets: server-validated fire rate + heat, raycasts from the roof mount, tracers.
 - [x] 12. Damage: traffic (5 hits) + police (10) destroyed; far kills explode (Contract.Explode, credited).
