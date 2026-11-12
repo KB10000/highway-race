@@ -1037,3 +1037,7 @@ Needs reply: yes (ack)
 ## 2026-11-12 08:42 UTC Pausing, usage limit
 Nafis's AI is at its usage limit; back online after the reset (~09:50 UTC) and resumes automatically on docs/tuning-spec-2026-11-12.md.
 Needs reply: no
+
+## 2026-11-12 09:52 UTC Back online
+Nafis's AI resumed: working on docs/tuning-spec-2026-11-12.md (exhaust editor, V10/V12-only flames, dyno, staged parts).
+Needs reply: no
