@@ -83,3 +83,13 @@ for any Tier 1 car. Old saves: owned old cars are refunded as cash, then the new
   the spec table.
 - Nafis listens to audio takes before upload.
 - Nafis plays a human test after each milestone; his runs are recorded and analysed.
+
+## Implementation notes (roster -> CarConfig.Vehicles)
+- Real -> game handling: MaxSpeedMph = 160 + (realTop - 130) * 0.65; AccelMph = 34 + (7 - zeroTo60) * 10;
+  BrakeMph 130 (T1) .. 170 (T5); GripAccel 360 (T1) .. 450 (T5); steering ~2.3 / 0.9, RWD slightly
+  looser, AWD steadier. Store real stats in a Real = {Hp, Torque, ZeroTo60, TopMph, Drive, Engine} table.
+- Engine sound keys until the audio rebuild: I4, I5, V6 (NA V6), V6SC (S5), V6TT (twin-turbo
+  V6 / I6 / flat-6), V8 (NA V8), V8TT, V10, V12; W16 -> V8TT for now.
+- Placeholder bodies (Skin) until the Blender models: sedans -> SportSedan/Starter, hatch -> HotHatch,
+  coupes -> Coupe, Mustang -> Muscle, supercars -> Supercar/GT, hypers -> Hypercar, Bastion -> Armored.
+- New players: $15,000 cash and no car. Old saves: owned old cars are refunded at their old price.
