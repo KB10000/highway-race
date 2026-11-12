@@ -674,6 +674,20 @@ SPECS["AvdiR8"] = scaled(  # Avdi R8 V10: mid-engine supercar, dark blue
     "Supercar", "AvdiR8Car", (0.06, 0.1, 0.3), 15.5, 7.4, height=1.0, wheel_w=1.2
 )
 
+# Tier 5 (2026-11-12): Hypercar 15.5 x 7.4, GT 16 x 7.5.
+SPECS["Hurricane"] = scaled(  # Lamborgo Hurricane STO: wedge-shaped track supercar, lime
+    "Hypercar", "HurricaneCar", (0.45, 0.85, 0.08), 15.5, 7.4, height=0.95, wheel_w=1.3
+)
+SPECS["Ferrara812"] = scaled(  # Ferrara 812: long-bonnet front-engine V12 GT, red
+    "GT", "Ferrara812Car", (0.75, 0.03, 0.03), 16.0, 7.5, height=0.98, wheel_w=1.25
+)
+SPECS["McLaronP1"] = scaled(  # McLaron P-1: low teardrop hypercar, papaya orange
+    "Hypercar", "McLaronP1Car", (0.98, 0.45, 0.05), 15.5, 7.4, height=0.9, wheel_w=1.3
+)
+SPECS["Chyron"] = scaled(  # Bugatto Chyron: wide, heavy hypercar, two-tone blue
+    "Hypercar", "ChyronCar", (0.05, 0.12, 0.4), 15.5, 7.4, height=1.0, wheel_w=1.35
+)
+
 
 # Emergency traffic (Server/Traffic, rare): light bars "LightBarA" / "LightBarB" flash in
 # turn at runtime (Client/CarLights). Exported as TrafficAmbulance / TrafficFireTruck.

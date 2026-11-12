@@ -1094,6 +1094,19 @@ function CarConfig.GetVehicle(id: any): Vehicle
 	return Vehicles[id] or Vehicles[CarConfig.DefaultVehicle]
 end
 
+-- The body model name for a car: its own Blender model (Assets/Nafis/Vehicles/<id>) once
+-- imported, otherwise the shared skin it borrows. So importing a car is all it takes.
+function CarConfig.SkinFor(id: any): string
+	local vehicle = CarConfig.GetVehicle(id)
+	local assets = game:GetService("ReplicatedStorage"):FindFirstChild("Assets")
+	local folder = assets and assets:FindFirstChild("Nafis")
+	folder = folder and folder:FindFirstChild("Vehicles")
+	if typeof(id) == "string" and Vehicles[id] and folder and folder:FindFirstChild(id) then
+		return id
+	end
+	return vehicle.Skin or (if typeof(id) == "string" then id else CarConfig.DefaultVehicle)
+end
+
 -- Cash price of taking `stat` from `level - 1` to `level` on a car.
 function CarConfig.UpgradePrice(vehicleId: any, level: number): number?
 	local price = UPGRADE_LEVEL_PRICES[level]

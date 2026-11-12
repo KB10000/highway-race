@@ -69,11 +69,10 @@ local function buildShowcase(state: any)
 		showcase = nil
 	end
 	local id = state and state.Selected or CarConfig.DefaultVehicle
-	local vehicle = CarConfig.GetVehicle(id)
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
 	local folder = assets and assets:FindFirstChild("Nafis")
 	folder = folder and folder:FindFirstChild("Vehicles")
-	local template = folder and folder:FindFirstChild(vehicle.Skin or id)
+	local template = folder and folder:FindFirstChild(CarConfig.SkinFor(id))
 	if not template or not template:IsA("Model") then
 		return
 	end

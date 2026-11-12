@@ -66,7 +66,9 @@ local function vehicleTemplate(id: string): Model?
 	if carConfig and carConfig:IsA("ModuleScript") then
 		local ok, config = pcall(require, carConfig)
 		local entry = ok and typeof(config) == "table" and (config :: any).Vehicles and (config :: any).Vehicles[id]
-		if entry and typeof(entry.Skin) == "string" then
+		if ok and typeof((config :: any).SkinFor) == "function" then
+			skin = (config :: any).SkinFor(id)
+		elseif entry and typeof(entry.Skin) == "string" then
 			skin = entry.Skin
 		end
 	end
