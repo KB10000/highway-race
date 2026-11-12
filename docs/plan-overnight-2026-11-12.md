@@ -87,3 +87,11 @@ pole nearest each ramp. Re-run the scan after.
   other gantries). Removing the light pole within 130 studs past each ramp DID cut lamp hits (pole part worked).
   Next try: check the sign (north/south) of "after" against a ramp's real LookVector, and verify the scan box
   covers only the landing side (it may also cover the run-in). Keep the pole removal.
+- CORRECTION (~14:10 UTC): the first scan looked at the RUN-IN, not the landing: a ramp's CFrame.LookVector points
+  back at oncoming cars (makeRamp: lookAt(center, center + facing), facing = -Direction for north). Cars fly along
+  -LookVector. Correct landing scan (box from the lip to 150 studs along -LookVector, 8-36 studs up): 24 of 30 ramps
+  blocked - mostly LightPole, SignGantry at ramps (32,-4000) (32,-22300) (-115,-28625) (32,-32600) (-115,-39000),
+  Overpass at (-115,-28625) (32,-32600), SoundWall at (32,-4000) (32,-6675).
+  Attempt 1's "worse" verdict used the wrong scan, so it may have been right: re-apply attempt 1 (gantry/overpass
+  slide with after = north ? over - ramp : ramp - over in [-15, 200]; remove LightPole within 130 past the ramp) and
+  re-check with the landing scan. SoundWall hits: walls bend in near the ramp? check lateral.
