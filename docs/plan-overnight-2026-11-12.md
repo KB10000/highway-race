@@ -37,7 +37,7 @@ Nafis wants the tuning mechanics and everything about the garage/tuning shop and
 - [x] 24. Performance audit: sound instances, part counts, client frame time (docs/perf-audit-2026-11-12.md: 60 fps, nothing to fix yet).
 - [x] 25. Verify handling with upgrades + tuning together (no runaway speeds).
 - [~] 26. Economy pass (needs real run data; see docs/morning-2026-11-12.md): escape/chase earnings vs new car prices (time to each tier).
-- [ ] 27. Web-verify remaining roster specs (Tier 2-5 not yet checked).
+- [x] 27. Web-verify remaining roster specs: Tier 2-5 checked (US figures); only fix RS3 394 -> 401 hp (display only).
 - [x] 28. Save-data check for Tune (migration, bad values).
 - [x] 29. Menu: tier names + stars consistent with the garage.
 - [x] 30. Update docs/plan-cars-tuning.md with what shipped.

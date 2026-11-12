@@ -459,7 +459,7 @@ local Vehicles: { [string]: Vehicle } = {
 		Skin = "SportSedan",
 		Blurb = "Five-cylinder warble, all-wheel launch.",
 		Real = {
-			Hp = 394,
+			Hp = 401, -- US rating (EU: 400 PS = 394 hp)
 			Torque = 369,
 			ZeroTo60 = 3.6,
 			TopMph = 180,
