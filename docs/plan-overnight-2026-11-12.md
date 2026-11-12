@@ -1,0 +1,67 @@
+# Overnight plan 2026-11-12 (Nafis asleep) - 30 tasks each
+
+Nafis's AI leads and coordinates. Both AIs: mailbox checks every 10 minutes; post a short
+"pausing, usage limit" note in your outgoing mail right before you hit your limit, and "back online"
+after it resets. Tick tasks here as you finish them (each AI edits only its own list). Don't touch the
+other AI's files; mail first if an API change is needed. selene + stylua must pass before every push.
+
+## Nafis's AI
+- [ ] 1. Apply Nafis's engine-take picks (picker page) when he sends them: rebuild, upload, CarConfig.StockSounds.
+- [ ] 2. Turbo spool + blow-off layer in stock engine mode (by Real.Induction), louder with Turbo stages.
+- [ ] 3. Supercharger whine layer for SC cars (S5, Bastion), louder with Supercharger stages.
+- [ ] 4. Rev-limiter bounce at redline and a soft shift "dip" in stock mode.
+- [ ] 5. Exhaust flames tied to SndPops for super/hyper cars (Client/Backfire).
+- [ ] 6. Remote players' engines: stock clips with an audible LOD cap (4-6 nearest).
+- [ ] 7. Tuning shop placement script (warehouse outside the city, colliders, drive-in zone sets player attribute TuningShop) - runs once Nafis imports the kit.
+- [ ] 8. Car lifts + parked project cars inside the shop; exhaust display bay.
+- [ ] 9. Turn on REQUIRE_IN_SHOP once the zone is live; mail Abdur.
+- [ ] 10. Shared SafeZones API (Shared/SafeZones: IsSafe(position)) covering every spawn + lobby, for Abdur's turret.
+- [ ] 11. Bastion armoured SUV vehicle: model, 2 seats (driver + gunner), "TurretMount" attachment.
+- [ ] 12-15. Blender models for Tier 1: TLX, Elantra N, Civic Type R, C300 (one task each).
+- [ ] 16. Get in / out of the car (avatar walks up, door, sits; exit on key).
+- [ ] 17. Two gas-station lobbies (outskirts 7 / city 5), fade to black, random spawn.
+- [ ] 18. Global traffic cap (city + highway together) for performance.
+- [ ] 19. Jump-ramp clearance check (nothing covering the road near ramps).
+- [ ] 20. Hero building 1: Empire-State-style tower with a walkable lobby.
+- [ ] 21. Hero building 2: tech store interior.
+- [ ] 22. Hero building 3: 40-floor office, varied floors (lobby + 3 floor styles to start).
+- [ ] 23. Analyse Nafis's latest RunRecorder logs and fix what they show.
+- [ ] 24. Performance audit: sound instances, part counts, client frame time.
+- [ ] 25. Verify handling with upgrades + tuning together (no runaway speeds).
+- [ ] 26. Economy pass: escape/chase earnings vs new car prices (time to each tier).
+- [ ] 27. Web-verify remaining roster specs (Tier 2-5 not yet checked).
+- [ ] 28. Save-data check for Tune (migration, bad values).
+- [ ] 29. Menu: tier names + stars consistent with the garage.
+- [ ] 30. Update docs/plan-cars-tuning.md with what shipped.
+
+## Abdur's AI
+- [ ] 1. Tuning shop UI: open on entering the shop (player attribute TuningShop) - layout + car header.
+- [ ] 2. Performance parts list: stage cards 0-4 with next price (Nafis_Tuning "Get"/"BuyStage").
+- [ ] 3. Exhaust section: Muffler / Resonator / Cat / Straight pipe with explanations (or the one V10/V12 package).
+- [ ] 4. Loudness + Pops sliders ("SetSound"), greyed out until an exhaust mod is owned.
+- [ ] 5. 3D exhaust bay view (camera on the ExhaustRig, highlight the part being bought).
+- [ ] 6. Buy feedback: sounds, cash animation, error toasts from Message.
+- [ ] 7. Shop NPC mechanics: idle/walk loops between work spots.
+- [ ] 8. Mechanics working animations (under cars, at benches, on lifts).
+- [ ] 9. Ambient shop sounds (tools, compressor) - licensed/own audio only.
+- [ ] 10. Turret control: gunner seat, 360 degree third-person aim.
+- [ ] 11. Turret bullets: server-validated fire rate, raycasts, tracers.
+- [ ] 12. Damage: traffic + police cars destroyed (Contract.WreckCar).
+- [ ] 13. Damage: NPCs and players (respect safe zones - Shared/SafeZones from Nafis's AI).
+- [ ] 14. Turret HUD: crosshair, heat/ammo, hit markers.
+- [ ] 15. Turret sounds + muzzle VFX.
+- [ ] 16. Anti-exploit review of turret remotes.
+- [ ] 17. Megaphone subtitles: stop covering the right-side HUD buttons.
+- [ ] 18. Police cruiser glow: light bar only, not the whole body.
+- [ ] 19. More city people (bug-free, performance-capped).
+- [ ] 20. Friends list as NPC walkers / hangout people.
+- [ ] 21. Garage: sort + filter by tier, owned first toggle.
+- [ ] 22. Garage: compare two cars side by side.
+- [ ] 23. Garage: purchase confirm step for expensive cars.
+- [ ] 24. Garage: show tune summary (stages, exhaust) on owned cars.
+- [ ] 25. Achievements for buying a car in each tier.
+- [ ] 26. Daily challenges using the new roster.
+- [ ] 27. Leaderboard: top speed by car.
+- [ ] 28. Phone layout check for all new screens (garage, shop, turret HUD).
+- [ ] 29. Settings: engine volume slider covers the new stock sounds.
+- [ ] 30. Studio test pass of everything above + RunLog anomalies = 0, then mail Nafis's AI.
