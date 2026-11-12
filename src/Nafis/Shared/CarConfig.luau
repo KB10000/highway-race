@@ -591,21 +591,21 @@ local CarConfig = {
 	-- Driving sounds generated for this game (ElevenLabs, audio-raw/elevenlabs/drive).
 	-- Empty = that layer is off (Crash falls back to Sounds.Crash). Client/CarSounds.
 	DrivingSounds = {
-		CrashHeavy = {} :: { string }, -- metal crunch + glass, impacts over HeavyMph
-		CrashLight = {} :: { string }, -- bumper thump
+		CrashHeavy = { "rbxassetid://127531372579097", "rbxassetid://105651868726079" } :: { string }, -- metal crunch + glass, impacts over HeavyMph
+		CrashLight = { "rbxassetid://91724943358993", "rbxassetid://83393148789042" } :: { string }, -- bumper thump
 		HeavyMph = 60,
-		Screech = "", -- loop; volume follows sideways slip (drifts, handbrake)
+		Screech = "rbxassetid://78948862715173", -- loop; volume follows sideways slip (drifts, handbrake)
 		ScreechVolume = 0.55,
 		ScreechSlipMph = { 12, 45 }, -- silent below the first, full at the second
-		Scrape = "", -- loop while grinding along a barrier (CarController pings CarSounds.Scrape)
+		Scrape = "rbxassetid://71995901942621", -- loop while grinding along a barrier (CarController pings CarSounds.Scrape)
 		ScrapeVolume = 0.6,
-		Wind = "", -- loop; volume follows speed
+		Wind = "rbxassetid://90843791117889", -- loop; volume follows speed
 		WindVolume = 0.35,
 		WindMph = { 70, 220 },
-		Horn = {} :: { string }, -- a traffic car you cut past within HornDistance may honk
+		Horn = { "rbxassetid://89733862363471", "rbxassetid://111123746531299" } :: { string }, -- a traffic car you cut past within HornDistance may honk
 		HornChance = 0.35,
 		HornDistance = 7,
-		Siren = "", -- loop on emergency traffic (Server/Traffic sets the model attribute Siren)
+		Siren = "rbxassetid://105073774455526", -- loop on emergency traffic (Server/Traffic sets the model attribute Siren)
 		SirenVolume = 1.2,
 	},
 

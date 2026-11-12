@@ -157,6 +157,16 @@ if configModule and configModule:IsA("ModuleScript") then
 		for _, id in CarConfig.FlameShot do
 			addId(id)
 		end
+		-- Crash / screech / wind / horn / siren takes (CarConfig.DrivingSounds).
+		for _, value in CarConfig.DrivingSounds or {} do
+			if type(value) == "table" then
+				for _, id in value do
+					addId(id)
+				end
+			else
+				addId(value)
+			end
+		end
 	end
 end
 -- Recorded police lines (Shared/PoliceVoices): the first megaphone call lands on time.

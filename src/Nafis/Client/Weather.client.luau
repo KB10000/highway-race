@@ -198,9 +198,9 @@ end)
 -- colour-correction effect, so it never fights the server's lighting blend.
 -- Weather audio generated for this game (ElevenLabs, audio-raw/elevenlabs/drive);
 -- empty = silent until uploaded.
-local RAIN_SOUND = ""
+local RAIN_SOUND = "rbxassetid://98286447290201"
 local RAIN_VOLUME = 0.45
-local THUNDER: { string } = {}
+local THUNDER: { string } = { "rbxassetid://107677090835729", "rbxassetid://87190119155237" }
 
 local function weatherSound(id: string, volume: number, looped: boolean): Sound
 	local root = SoundService:FindFirstChild("HighwayAudio")

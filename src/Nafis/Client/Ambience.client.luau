@@ -14,8 +14,8 @@ local Highway = require(ReplicatedStorage.Shared.Highway)
 local CITY_SOUND = "rbxassetid://9112867198" -- city traffic wash, honks, voices (fallback)
 -- Generated for this game (ElevenLabs, audio-raw/elevenlabs/city): busy Manhattan day and a
 -- quieter night bed with far sirens. Empty = use CITY_SOUND for that time of day.
-local CITY_DAY_SOUND = ""
-local CITY_NIGHT_SOUND = ""
+local CITY_DAY_SOUND = "rbxassetid://119687192517535"
+local CITY_NIGHT_SOUND = "rbxassetid://132965319224033"
 local NIGHT_VOLUME = 0.8 -- the night bed relative to the day one
 local HIGHWAY_SOUND = "rbxassetid://9112784654" -- freeway traffic
 local CITY_VOLUME = 0.55

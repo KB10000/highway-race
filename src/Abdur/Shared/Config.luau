@@ -210,11 +210,11 @@ Config.Progress = {
 
 -- City ambience (Client/CityAudio). Licensed audio by Nafis; "" = skip that sound.
 Config.CityAudio = {
-	ClubHouse = "", -- 124 BPM tech house loop (clubs with an odd Index)
-	ClubHipHop = "", -- 95 BPM hip hop loop (even Index)
-	ClubQueueCrowd = "", -- excited queue murmur at the rope
-	CafeAmbience = "", -- terrace chatter + cups + espresso
-	CafeJazz = "", -- quiet jazz trio from the doorway
+	ClubHouse = "rbxassetid://70395806214132", -- 124 BPM tech house loop (clubs with an odd Index)
+	ClubHipHop = "rbxassetid://116405607095076", -- 95 BPM hip hop loop (even Index)
+	ClubQueueCrowd = "rbxassetid://73836896333130", -- excited queue murmur at the rope
+	CafeAmbience = "rbxassetid://86632331066330", -- terrace chatter + cups + espresso
+	CafeJazz = "rbxassetid://83647730179052", -- quiet jazz trio from the doorway
 }
 
 Config.Audio = {
