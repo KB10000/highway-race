@@ -30,7 +30,7 @@ Nafis wants the tuning mechanics and everything about the garage/tuning shop and
 - [~] 17. Two gas-station lobbies (outskirts 7 / city 5), fade to black, random spawn: done in Server/PlayerCars + Client/LobbyFade (outskirts = fuel station 1 apron, tested; city = East avenue 1 mid-block, tested). City fuel station model (CityFuelStation.fbx) still to import + place there.
 - [x] 18. Global traffic cap (city + highway together) for performance.
 - [x] 19. Jump-ramp clearance check: all 30 ramps clear (8-wide, 4-30 up, 10-200 past the lip); corridor check removes overhanging light poles.
-- [ ] 20. Hero building 1: Empire-State-style tower with a walkable lobby.
+- [~] 20. Hero building 1: Art Deco tower (460 studs, podium + 4 setbacks + spire) with a walkable marble lobby (columns, desk, brass elevator doors) - Blender model exported, placement + colliders tested with a stand-in; waits for import.
 - [ ] 21. Hero building 2: tech store interior.
 - [ ] 22. Hero building 3: 40-floor office, varied floors (lobby + 3 floor styles to start).
 - [ ] 23. Analyse Nafis's latest RunRecorder logs and fix what they show.
