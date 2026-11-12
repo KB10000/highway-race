@@ -396,8 +396,8 @@ function PoliceCarBuilder.Build(cframe: CFrame, options: Options): PoliceCar
 			local glow = Instance.new("PointLight")
 			glow.Name = "Glow"
 			glow.Color = if name == "LightLeft" then LIGHT_RED else LIGHT_BLUE
-			glow.Brightness = 3
-			glow.Range = 14
+			glow.Brightness = 0.9 -- Nafis: the old 3 / 14 painted the whole cruiser neon pink
+			glow.Range = 8
 			glow.Shadows = false
 			glow.Parent = bar
 		end
