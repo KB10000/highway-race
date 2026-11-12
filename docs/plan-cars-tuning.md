@@ -105,3 +105,13 @@ for any Tier 1 car. Old saves: owned old cars are refunded as cash, then the new
 
 ## Audio v2 progress
 - ElevenLabs flow "Highway Race - Engines v2 (I4 turbo)" id 1QgfdW4BOPnSSr5BoDxs: I4T_Idle, OnLow (3000), OnMid (5000), OnHigh (7000), OffOverrun (4000 coast), Pops (one-shot), BlowOff; 3 takes each. Waiting for Nafis to listen and pick before upload. Then: wire into CarSounds v2 (on/off-load sets, equal-power crossfade, rpmRef pitch 0.5-2.0, 50-120 ms smoothing), then the other families: I5, V6 NA, V6 SC, I6/V6 TT, V8 NA, V8 TT, V10, V12, W16.
+
+## Stock engine clips (ElevenLabs, 2026-11-12)
+Nafis's spec: 4 clips per car (cold start + idle 5 s, rev sweep 4 s, full-throttle pass 6 s, 3,000 rpm cruise loop 4 s), stock only, 2 takes each. Nafis picks takes, then I download, upload to Roblox and wire them into the new CarSounds (pitch from live rpm; Tuning SndLoud/SndRaw/SndPops layer on top).
+- Tier 1 (TLX, Elantra N, Civic Type R, C300): https://elevenlabs.io/app/flows/WHTxvxUKUfs53CbqGKv3
+- Tier 2 (S5, M440i, Camry TRD, Nissan Z): https://elevenlabs.io/app/flows/l8bZtN5t4F5QXOs8vQZ0
+- Tier 3 (Mustang GT, M3 Comp, Supra Mk4, C63 6.2, RS3): https://elevenlabs.io/app/flows/eWYAqjr3Z273VHmpVXdp
+- Tier 4 (911 S, Z06, GT-R, R8): https://elevenlabs.io/app/flows/3ANC856EzjvTtrywU3vN
+- Tier 5 (Huracan STO, 812, P1, Chiron): https://elevenlabs.io/app/flows/0eT8B7wfCvlcOij0eKpz
+- Bastion (armoured SUV): not in Nafis's list yet.
+- Runs are capped at 8 nodes x 2 takes (the status viewer allows 20 sessions max).
