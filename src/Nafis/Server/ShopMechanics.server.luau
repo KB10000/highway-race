@@ -13,19 +13,30 @@ local COUNT = 5
 local WALK_ANIM = "rbxassetid://507777826" -- Roblox stock R15 walk
 local IDLE_ANIM = "rbxassetid://507766388" -- Roblox stock R15 idle
 local POINT_ANIM = "rbxassetid://507770453" -- Roblox stock R15 point
+-- Generated for this game (Studio animation generator, owned by Nafis, 2026-11-12).
+local CROUCH_WORK_ANIM = "rbxassetid://110436436490392" -- crouched at a wheel with a wrench
+local BENCH_WORK_ANIM = "rbxassetid://95275627783050" -- standing at a bench, tools in both hands
 local LANE_HALF = 9 -- keep this far from the centre line (the drive-in / dyno lane)
 
 -- Work spots in the shop's local frame (Blender X, Y; door at -Y), matching tuningshop.py.
 local SPOTS: { Vector2 } = {}
-for _, x in { -52, -26, 26, 52 } do -- either side of each car lift
-	table.insert(SPOTS, Vector2.new(x - 5, -6))
-	table.insert(SPOTS, Vector2.new(x + 5, -6))
-	table.insert(SPOTS, Vector2.new(x, -15))
+-- What each spot looks at, and whether the job there is low (crouched at a car) or at a bench.
+local FACE: { Vector2 } = {}
+local LOW: { boolean } = {}
+local function spotAt(at: Vector2, face: Vector2, low: boolean)
+	table.insert(SPOTS, at)
+	table.insert(FACE, face)
+	table.insert(LOW, low)
 end
-table.insert(SPOTS, Vector2.new(-27, 26)) -- exhaust rig
-table.insert(SPOTS, Vector2.new(-33, 26))
+for _, x in { -52, -26, 26, 52 } do -- either side of each car lift, and in front of it
+	spotAt(Vector2.new(x - 5, -6), Vector2.new(x, -6), true)
+	spotAt(Vector2.new(x + 5, -6), Vector2.new(x, -6), true)
+	spotAt(Vector2.new(x, -15), Vector2.new(x, -6), true)
+end
+spotAt(Vector2.new(-27, 26), Vector2.new(-30, 26), false) -- exhaust rig
+spotAt(Vector2.new(-33, 26), Vector2.new(-30, 26), false)
 for _, x in { -60, -40, -20, 20, 40, 60 } do -- benches / tool walls along the back
-	table.insert(SPOTS, Vector2.new(x, 52))
+	spotAt(Vector2.new(x, 52), Vector2.new(x, 60), false)
 end
 
 local OVERALLS = {
@@ -112,23 +123,37 @@ local function run(model: Model)
 	local walk = loadTrack(humanoid, WALK_ANIM)
 	local idle = loadTrack(humanoid, IDLE_ANIM)
 	local point = loadTrack(humanoid, POINT_ANIM)
+	local crouchWork = loadTrack(humanoid, CROUCH_WORK_ANIM)
+	local benchWork = loadTrack(humanoid, BENCH_WORK_ANIM)
 	idle.Looped = true
 	walk.Looped = true
+	crouchWork.Looped = true
+	benchWork.Looped = true
 	local spot = pickSpot(nil)
 	taken[spot] = true
 	model:PivotTo(CFrame.new(world(SPOTS[spot])))
 	model.Parent = shop
 	root:SetNetworkOwner(nil)
 	while model.Parent do
-		-- Work here for a while.
+		-- Face the job and work on it for a while (crouched at a car, or at a bench / the rig).
 		walk:Stop(0.2)
-		idle:Play(0.2)
-		local workFor = random:NextNumber(5, 12)
-		task.wait(workFor * 0.5)
-		if random:NextNumber() < 0.5 then
+		local here = world(SPOTS[spot])
+		local face = world(FACE[spot])
+		model:PivotTo(CFrame.lookAt(here, Vector3.new(face.X, here.Y, face.Z)))
+		local job = if LOW[spot] then crouchWork else benchWork
+		job:Play(0.3)
+		local workFor = random:NextNumber(6, 14)
+		task.wait(workFor * 0.6)
+		if random:NextNumber() < 0.35 then -- straighten up, point something out, carry on
+			job:Stop(0.3)
+			idle:Play(0.3)
 			point:Play(0.15)
+			task.wait(2)
+			idle:Stop(0.3)
+			job:Play(0.3)
 		end
-		task.wait(workFor * 0.5)
+		task.wait(workFor * 0.4)
+		job:Stop(0.3)
 		-- Walk to another free spot.
 		local nextSpot = pickSpot(spot)
 		taken[spot] = nil
