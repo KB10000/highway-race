@@ -29,6 +29,7 @@ export type Stat =
 	| "Jumps" -- big jumps landed
 	| "BestAir" -- longest air time in seconds (a "max" stat)
 	| "ChaseTime" -- longest police chase in seconds (a "max" stat)
+	| "TakedownChain" -- most police cars wrecked in one multi-takedown chain (a "max" stat)
 
 export type MissionTemplate = {
 	Id: string,
@@ -59,8 +60,15 @@ export type Mission = {
 }
 
 -- Stats that keep the best value instead of adding up.
-local MAX_STATS: { [string]: boolean } =
-	{ EscapeStars = true, ReachStars = true, TopSpeed = true, ComboSize = true, BestAir = true, ChaseTime = true }
+local MAX_STATS: { [string]: boolean } = {
+	EscapeStars = true,
+	ReachStars = true,
+	TopSpeed = true,
+	ComboSize = true,
+	BestAir = true,
+	ChaseTime = true,
+	TakedownChain = true,
+}
 
 function ProgressMath.isMaxStat(stat: string): boolean
 	return MAX_STATS[stat] == true

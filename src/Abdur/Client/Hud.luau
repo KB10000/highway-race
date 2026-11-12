@@ -15,6 +15,7 @@ local Names = require(AbdurShared.Names)
 local Config = require(AbdurShared.Config)
 local ScoreMath = require(AbdurShared.ScoreMath)
 local PoliceMath = require(AbdurShared.PoliceMath)
+local Settings = require(script.Parent.Settings)
 local UiKit = require(script.Parent.UiKit)
 
 local Units = Contract.Units
@@ -88,11 +89,19 @@ local function label(props: { [string]: any }): TextLabel
 	textLabel.FontFace = HUD_FONT
 	textLabel.TextColor3 = COLORS.Text
 	textLabel.TextScaled = true
-	textLabel.TextStrokeColor3 = COLORS.Stroke
-	textLabel.TextStrokeTransparency = 0.75
+	textLabel.TextStrokeTransparency = 1
 	for key, value in props do
 		(textLabel :: any)[key] = value
 	end
+	-- A real outline (UIStroke) so text reads over bright sky and buildings (play-test
+	-- screenshots 2026-11-11: the old 75%-transparent text stroke was too faint).
+	local outline = Instance.new("UIStroke")
+	outline.Name = "Outline"
+	outline.Color = COLORS.Stroke
+	outline.Thickness = 1.6
+	outline.Transparency = 0.35
+	outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+	outline.Parent = textLabel
 	return textLabel
 end
 
@@ -333,6 +342,10 @@ function Hud.Start()
 		Text = "0",
 	})
 	scoreValue.Parent = scorePanel
+	-- Score punch: a little bump each time the run score goes up.
+	local scorePunch = Instance.new("UIScale")
+	scorePunch.Parent = scoreValue
+	local shownScore = 0
 
 	local comboFrame = Instance.new("Frame")
 	comboFrame.Name = "Combo"
@@ -393,14 +406,20 @@ function Hud.Start()
 	-- Who's chasing: the most senior agency on the player, right of the stars.
 	local agencyLabel = label({
 		Name = "Agency",
-		Position = UDim2.fromScale(0.8, -0.12),
-		Size = UDim2.fromScale(0.2, 1.0), -- two lines (agency + EASY/NORMAL/HARD), so taller (was 0.62)
+		-- Two lines (agency, then EASY/NORMAL/HARD + heat bonus). Wider than the space right of
+		-- the stars (it hangs out past the panel into empty sky): at 0.2 wide "SHERIFF'S
+		-- OFFICE" wrapped onto three tiny lines (screenshot 2026-11-11).
+		Position = UDim2.fromScale(0.79, -0.12),
+		Size = UDim2.fromScale(0.38, 1.0),
 		Text = "",
 		TextColor3 = COLORS.Text,
 		TextTransparency = 0.15,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	})
 	agencyLabel.RichText = true -- the tier (EASY / NORMAL / HARD) is coloured
+	local agencySize = Instance.new("UITextSizeConstraint")
+	agencySize.MaxTextSize = 16
+	agencySize.Parent = agencyLabel
 	agencyLabel.Parent = wantedFrame
 
 	-- Chase clock, left of the stars (survival milestones pay a bonus).
@@ -537,15 +556,24 @@ function Hud.Start()
 
 	-- State from the server
 	local comboDeadline = 0
+	local liveCombo = 0 -- near misses in the live combo (sound pitch)
 	local comboWindow = 1
 	local popupOrder = 0
 
 	scoreStateRemote.OnClientEvent:Connect(function(state: Names.ScoreState)
 		scoreValue.Text = formatNumber(state.runScore)
+		if state.runScore > shownScore then
+			scorePunch.Scale = 1.18
+			TweenService:Create(scorePunch, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Scale = 1,
+			}):Play()
+		end
+		shownScore = state.runScore
 		comboWindow = math.max(state.comboWindow, 0.01)
 		-- Live drift counter rides on the combo line: "x2.0  +640   DRIFT 420".
 		local drift = if typeof(state.driftPoints) == "number" then state.driftPoints else 0
 		local driftText = if drift > 0 then `DRIFT {formatNumber(drift)}` else ""
+		liveCombo = state.comboCount
 		if state.comboCount > 0 then
 			comboFrame.Visible = true
 			local combo = `{formatMultiplier(state.multiplier)}  +{formatNumber(state.comboPoints)}`
@@ -558,7 +586,74 @@ function Hud.Start()
 		end
 	end)
 
+	-- Impact flash: a quick full-screen flash on the big moments (warm white for BOOM /
+	-- TAKEDOWN, red when a combo is lost to a crash). Off with the "Police lights on
+	-- screen" setting (photosensitivity).
+	local flashGui = Instance.new("ScreenGui")
+	flashGui.Name = "AbdurFlash"
+	flashGui.IgnoreGuiInset = true
+	flashGui.ResetOnSpawn = false
+	flashGui.DisplayOrder = 1 -- under the HUD
+	flashGui:SetAttribute("Owner", Names.Owner)
+	flashGui.Parent = player:WaitForChild("PlayerGui")
+	local flash = Instance.new("Frame")
+	flash.Size = UDim2.fromScale(1, 1)
+	flash.BorderSizePixel = 0
+	flash.BackgroundTransparency = 1
+	flash.Parent = flashGui
+	local FLASHES: { [string]: { color: Color3, strength: number } } = {
+		Boom = { color = Color3.fromRGB(255, 236, 200), strength = 0.55 },
+		Takedown = { color = Color3.fromRGB(255, 236, 200), strength = 0.6 },
+		ComboLost = { color = Color3.fromRGB(255, 40, 40), strength = 0.7 },
+	}
+	local function impactFlash(kind: string)
+		local spec = FLASHES[kind]
+		if not spec or player:GetAttribute(Names.Attributes.ScreenLights) == false then
+			return
+		end
+		flash.BackgroundColor3 = spec.color
+		flash.BackgroundTransparency = spec.strength
+		TweenService:Create(flash, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			BackgroundTransparency = 1,
+		}):Play()
+	end
+
+	-- Sound cues (Roblox's built-in engine sounds, so no licensing issue), on the Effects
+	-- volume slider. Near misses ping higher as the combo grows.
+	local CUES: { [string]: { id: string, volume: number, pitch: number } } = {
+		NearMiss = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.3, pitch = 1 },
+		Survive = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.4, pitch = 0.75 },
+		Combo = { id = "rbxasset://sounds/victory.wav", volume = 0.3, pitch = 1.1 },
+		Banked = { id = "rbxasset://sounds/victory.wav", volume = 0.35, pitch = 1 },
+		LevelUp = { id = "rbxasset://sounds/victory.wav", volume = 0.4, pitch = 0.9 },
+		Mission = { id = "rbxasset://sounds/victory.wav", volume = 0.35, pitch = 1.2 },
+		Achievement = { id = "rbxasset://sounds/victory.wav", volume = 0.4, pitch = 1.3 },
+		ComboLost = { id = "rbxasset://sounds/bass.wav", volume = 0.5, pitch = 0.7 },
+	}
+	local cueSounds: { [string]: Sound } = {}
+	local function playCue(kind: string)
+		local cue = CUES[kind]
+		if not cue then
+			return
+		end
+		local sound = cueSounds[kind]
+		if not sound then
+			sound = Instance.new("Sound")
+			sound.Name = `Cue{kind}`
+			sound.SoundId = cue.id
+			sound.Volume = cue.volume
+			sound.SoundGroup = Settings.GetSoundGroup("Effects")
+			sound.Parent = flashGui
+			cueSounds[kind] = sound
+		end
+		sound.PlaybackSpeed = if kind == "NearMiss" then math.min(cue.pitch + liveCombo * 0.06, 1.8) else cue.pitch
+		sound.TimePosition = 0
+		sound:Play()
+	end
+
 	scorePopupRemote.OnClientEvent:Connect(function(popup: Names.ScorePopup)
+		impactFlash(popup.kind)
+		playCue(popup.kind)
 		popupOrder += 1
 		local color = POPUP_COLORS[popup.kind] or COLORS.Text
 
@@ -589,6 +684,19 @@ function Hud.Start()
 		local sub = label({ Position = UDim2.fromScale(0, 0.62), Size = UDim2.fromScale(1, 0.38), Text = extras })
 		sub.Parent = item
 
+		-- Pop in: a quick overshoot, bigger for the big moments.
+		local big = popup.kind == "Combo"
+			or popup.kind == "Takedown"
+			or popup.kind == "Boom"
+			or popup.kind == "Survive"
+			or popup.kind == "LevelUp"
+			or popup.kind == "Achievement"
+		local punch = Instance.new("UIScale")
+		punch.Scale = if big then 1.5 else 1.25
+		punch.Parent = item
+		TweenService:Create(punch, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+			:Play()
+
 		item.Parent = popupArea
 
 		-- Drop the oldest popups beyond the limit.
@@ -611,7 +719,11 @@ function Hud.Start()
 			end
 			local fade = TweenInfo.new(0.3)
 			for _, textLabel in { main, sub } do
-				TweenService:Create(textLabel, fade, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+				TweenService:Create(textLabel, fade, { TextTransparency = 1 }):Play()
+				local outline = textLabel:FindFirstChild("Outline")
+				if outline then
+					TweenService:Create(outline, fade, { Transparency = 1 }):Play()
+				end
 			end
 			task.wait(0.3)
 			item:Destroy()
@@ -751,7 +863,8 @@ function Hud.Start()
 				nitroFill.BackgroundColor3 = if nitro >= 0.999 then COLORS.Text else NITRO_COLOR
 			end
 
-			local slipping = car:GetAttribute("Slipstream") == true
+			-- (Nafis's flag holds 1.5 s after the wake; don't show it on a car that just crashed.)
+			local slipping = car:GetAttribute("Slipstream") == true and mph >= 60
 			slipTag.Visible = slipping
 			if slipping then
 				slipTag.TextTransparency = 0.15 + 0.25 * (0.5 + 0.5 * math.sin(now * 12))

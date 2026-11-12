@@ -2,10 +2,12 @@
 -- Police radar: a narrow top-down strip of the highway on the left edge, shown only while
 -- the player is wanted. The player is a white arrow; police and their traps are marks:
 --   red dot = cruiser, purple dot = interceptor, white bar = roadblock car,
---   orange tick = sawhorse, yellow bar = spike strip.
+--   orange tick = sawhorse, yellow bar = spike strip, dim grey = traffic on your side.
+-- Cruisers blink red / blue; the ends of the strip fade like a scope.
 -- Range: RANGE_BEHIND studs behind to RANGE_AHEAD ahead, so roadblocks and spikes show
 -- before they're on screen. Reads replicated police models; no extra network traffic.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -31,9 +33,11 @@ local COLORS = {
 	Roadblock = Color3.fromRGB(235, 235, 235),
 	Sawhorse = Color3.fromRGB(255, 130, 20),
 	Spikes = Color3.fromRGB(255, 210, 30),
+	CruiserFlash = Color3.fromRGB(60, 120, 255), -- cruisers blink red / blue like their lights
+	Traffic = Color3.fromRGB(150, 150, 160),
 }
 
-type MarkKind = "Cruiser" | "Interceptor" | "Roadblock" | "Sawhorse" | "Spikes"
+type MarkKind = "Cruiser" | "Interceptor" | "Roadblock" | "Sawhorse" | "Spikes" | "Traffic"
 
 local PoliceRadar = {}
 
@@ -64,6 +68,7 @@ local MARK_SIZES: { [MarkKind]: Vector2 } = {
 	Roadblock = Vector2.new(0.24, 0.012),
 	Sawhorse = Vector2.new(0.16, 0.008),
 	Spikes = Vector2.new(0.24, 0.008),
+	Traffic = Vector2.new(0.14, 0.02),
 }
 
 function PoliceRadar.Start()
@@ -96,7 +101,7 @@ function PoliceRadar.Start()
 	frame.Parent = gui
 	local sizeLimit = Instance.new("UISizeConstraint")
 	sizeLimit.MinSize = if compact then Vector2.new(36, 100) else Vector2.new(40, 120)
-	sizeLimit.MaxSize = if compact then Vector2.new(52, 160) else Vector2.new(64, 220)
+	sizeLimit.MaxSize = if compact then Vector2.new(56, 160) else Vector2.new(76, 230)
 	sizeLimit.Parent = frame
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 8)
@@ -106,6 +111,17 @@ function PoliceRadar.Start()
 	stroke.Transparency = 0.4
 	stroke.Thickness = 2
 	stroke.Parent = frame
+
+	-- Scope look: the strip fades out at the far ends.
+	local fade = Instance.new("UIGradient")
+	fade.Rotation = 90
+	fade.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.7),
+		NumberSequenceKeypoint.new(0.12, 0),
+		NumberSequenceKeypoint.new(0.88, 0),
+		NumberSequenceKeypoint.new(1, 0.7),
+	})
+	fade.Parent = frame
 
 	for lane = 1, Highway.LaneCount - 1 do
 		local line = Instance.new("Frame")
@@ -146,7 +162,9 @@ function PoliceRadar.Start()
 		local narrow = camera ~= nil and camera.ViewportSize.X < 500
 		-- Narrow: under the radar instead of beside it (no room between radar and popups).
 		warning.AnchorPoint = if narrow then Vector2.new(0, 0) else Vector2.new(0, 0.5)
-		warning.Position = if narrow then UDim2.new(0, 12, centreY, 84) else UDim2.new(0, 84, centreY, 0)
+		warning.Position = if narrow
+			then UDim2.new(0, 12, centreY, 84)
+			else UDim2.new(0, if compact then 76 else 96, centreY, 0)
 		warning.Size = if narrow
 			then UDim2.fromOffset(108, 34)
 			elseif compact then UDim2.fromOffset(130, 34)
@@ -240,6 +258,28 @@ function PoliceRadar.Start()
 		local nearestTrap: MarkKind? = nil
 		local nearestTrapDistance = WARNING_RANGE
 		local used = 0
+		local flashOn = os.clock() % 0.25 < 0.125 -- police marks blink red / blue
+		-- Traffic first (dim, under the police marks): plan a gap through it.
+		for _, traffic in CollectionService:GetTagged(Contract.Tags.TrafficCar) do
+			if not traffic:IsA("Model") then
+				continue
+			end
+			local pivot = traffic:GetPivot().Position
+			local relative = along(pivot) - playerAlong
+			local side = lateral(pivot)
+			if relative < -RANGE_BEHIND or relative > RANGE_AHEAD or math.abs(side) > Highway.GetRoadWidth() / 2 then
+				continue -- out of range, or on the other carriageway
+			end
+			used += 1
+			local mark = getMark(used)
+			local size = MARK_SIZES.Traffic
+			mark.Size = UDim2.fromScale(size.X, size.Y)
+			mark.Position = toRadar(relative, side)
+			mark.BackgroundColor3 = COLORS.Traffic
+			mark.BackgroundTransparency = 0.35
+			mark.ZIndex = 1
+			mark.Visible = true
+		end
 		if police then
 			for _, model in police:GetChildren() do
 				local kind = classify(model)
@@ -260,7 +300,11 @@ function PoliceRadar.Start()
 				local size = MARK_SIZES[kind]
 				mark.Size = UDim2.fromScale(size.X, size.Y)
 				mark.Position = toRadar(relative, lateral(pivot))
-				mark.BackgroundColor3 = COLORS[kind]
+				mark.BackgroundColor3 = if (kind == "Cruiser" or kind == "Interceptor") and flashOn
+					then COLORS.CruiserFlash
+					else COLORS[kind]
+				mark.BackgroundTransparency = 0
+				mark.ZIndex = 2
 				mark.Visible = true
 			end
 		end

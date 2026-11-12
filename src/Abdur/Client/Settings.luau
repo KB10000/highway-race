@@ -145,6 +145,7 @@ function Settings.Start()
 	panel.BackgroundColor3 = Colors.Panel
 	panel.BackgroundTransparency = 0.08
 	panel.Visible = false
+	UiKit.ExclusivePanel(panel) -- one big panel at a time
 	panel.Parent = gui
 	UiKit.Corner(panel, 14)
 	local limit = Instance.new("UISizeConstraint")
@@ -326,7 +327,7 @@ function Settings.Start()
 	choiceRow("Camera view", "CameraMode", CAMERA_MODES)
 	choiceRow("Gearbox", "Transmission", TRANSMISSIONS)
 	heading("SCREEN")
-	sessionToggleRow("Police lights on screen", Names.Attributes.ScreenLights)
+	sessionToggleRow("Screen flashes + police lights", Names.Attributes.ScreenLights)
 	heading("CONTROLS")
 	for _, line in CONTROLS do
 		local frame = row(32)

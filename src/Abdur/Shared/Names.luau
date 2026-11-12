@@ -126,14 +126,14 @@ export type ProgressState = {
 	levelNeed: number, -- XP the current level needs (0 at max level)
 	missions: { ProgressMission },
 	missionsResetIn: number, -- seconds until tomorrow's missions
-	achievements: { { name: string, unlocked: boolean, cash: number } },
+	achievements: { { name: string, unlocked: boolean, cash: number, progress: number?, goal: number? } },
 	records: { [string]: number }, -- lifetime stats (Escapes, Takedowns, TopSpeed, ...)
 	saved: boolean, -- false while the save slot isn't available (progress lasts this session only)
 }
 
 -- Payload of Abdur_RunSummary (sent when a run ends: back to the menu, or busted).
 export type RunSummary = {
-	stats: { [string]: number }, -- Miles, TopMph, NearMisses, BestCombo, Smashes, Jumps, Stars, Cash
+	stats: { [string]: number }, -- Miles, TopMph, NearMisses, BestCombo, Smashes, Jumps, Stars, ChaseTime, Cash
 	newBest: { [string]: boolean }, -- stats that beat the saved personal best
 	ending: string, -- "Menu" | "Busted"
 }

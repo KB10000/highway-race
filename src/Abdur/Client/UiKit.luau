@@ -183,6 +183,24 @@ function UiKit.HideInMenu(gui: ScreenGui)
 	player:GetAttributeChangedSignal("InMenu"):Connect(apply)
 end
 
+-- One big panel at a time (Garage, Career, Settings, How to play): when a registered
+-- panel becomes visible, the others close. Play-test screenshot 2026-11-11: Career opened
+-- on top of the Garage and both stayed up.
+local exclusivePanels: { GuiObject } = {}
+function UiKit.ExclusivePanel(panel: GuiObject)
+	table.insert(exclusivePanels, panel)
+	panel:GetPropertyChangedSignal("Visible"):Connect(function()
+		if not panel.Visible then
+			return
+		end
+		for _, other in exclusivePanels do
+			if other ~= panel and other.Visible then
+				other.Visible = false
+			end
+		end
+	end)
+end
+
 -- Nafis's main menu buttons set LocalPlayer "OpenPanel" = "Garage" | "Career" | "Settings"
 -- (cleared 0.1 s later): run `open` when it names this panel.
 function UiKit.OnOpenPanel(name: string, open: () -> ())

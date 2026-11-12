@@ -90,6 +90,7 @@ function Career.Start()
 	panel.BackgroundColor3 = Colors.Panel
 	panel.BackgroundTransparency = 0.06
 	panel.Visible = false
+	UiKit.ExclusivePanel(panel) -- one big panel at a time
 	panel.Parent = gui
 	UiKit.Corner(panel, 14)
 	local limit = Instance.new("UISizeConstraint")
@@ -223,7 +224,42 @@ function Career.Start()
 	end
 
 	local achievementsHeading = heading("ACHIEVEMENTS")
-	local achievementRows: { TextLabel } = {}
+	-- One small card per achievement: star + name, reward on the right, and while it's
+	-- locked a progress bar with "12 / 25" (from the server's progress / goal).
+	type AchievementRow =
+		{ frame: Frame, name: TextLabel, reward: TextLabel, fill: Frame, bar: Frame, count: TextLabel }
+	local achievementRows: { AchievementRow } = {}
+	local function newAchievementRow(layoutOrder: number): AchievementRow
+		local frame = Instance.new("Frame")
+		frame.LayoutOrder = layoutOrder
+		frame.Size = UDim2.new(1, -8, 0, 40)
+		frame.BackgroundColor3 = Colors.Row
+		frame.Parent = list
+		UiKit.Corner(frame, 8)
+		local name = UiKit.Text({
+			Position = UDim2.fromOffset(10, 4),
+			Size = UDim2.new(0.62, -10, 0, 20),
+			Parent = frame,
+		})
+		local reward = UiKit.Text({
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -10, 0, 4),
+			Size = UDim2.new(0.36, -10, 0, 20),
+			TextXAlignment = Enum.TextXAlignment.Right,
+			Parent = frame,
+		})
+		local fill = bar(frame, UDim2.new(0, 10, 1, -11), UDim2.new(0.62, -10, 0, 5), Colors.Accent)
+		local track = fill.Parent :: Frame
+		local count = UiKit.Text({
+			AnchorPoint = Vector2.new(1, 1),
+			Position = UDim2.new(1, -10, 1, -3),
+			Size = UDim2.new(0.36, -10, 0, 14),
+			TextColor3 = Colors.Muted,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			Parent = frame,
+		})
+		return { frame = frame, name = name, reward = reward, fill = fill, bar = track, count = count }
+	end
 	local recordsHeading = heading("RECORDS")
 	local recordRows: { [string]: TextLabel } = {}
 	for _, entry in RECORD_LABELS do
@@ -295,17 +331,28 @@ function Career.Start()
 			end
 			local row = achievementRows[i]
 			if not row then
-				row = UiKit.Text({
-					LayoutOrder = 500 + i,
-					Size = UDim2.new(1, -8, 0, 24),
-					Parent = list,
-				})
+				row = newAchievementRow(500 + i)
 				achievementRows[i] = row
 			end
-			row.Text = if achievement.unlocked
-				then `  ★  {achievement.name}   ·   {UiKit.FormatCash(achievement.cash)}`
-				else `  ☆  {achievement.name}   ·   {UiKit.FormatCash(achievement.cash)}`
-			row.TextColor3 = if achievement.unlocked then Colors.Accent else Colors.Muted
+			local unlocked = achievement.unlocked
+			row.name.Text = if unlocked then `★  {achievement.name}` else `☆  {achievement.name}`
+			row.name.TextColor3 = if unlocked then Colors.Accent else Colors.Text
+			row.reward.Text = UiKit.FormatCash(achievement.cash)
+			row.reward.TextColor3 = if unlocked then Colors.Accent else Colors.Muted
+			row.frame.BackgroundColor3 = if unlocked then Colors.RowHighlight else Colors.Row
+			local goal = achievement.goal
+			local progress = achievement.progress or 0
+			local showBar = not unlocked and typeof(goal) == "number" and goal > 0
+			row.bar.Visible = showBar
+			row.count.Visible = showBar
+			if showBar and goal then
+				setFill(row.fill, progress / goal, animate)
+				-- Whole numbers, except decimals for air time.
+				local shown = if progress % 1 ~= 0
+					then string.format("%.1f", progress)
+					else UiKit.FormatNumber(progress)
+				row.count.Text = `{shown} / {UiKit.FormatNumber(goal)}`
+			end
 		end
 		achievementsHeading.LayoutOrder = 500
 		achievementsHeading.Text = `ACHIEVEMENTS  ·  {unlockedCount} / {#state.achievements}`

@@ -108,6 +108,8 @@ local function sendState(player: Player, session: Session)
 			name = achievement.Name,
 			unlocked = data.Unlocked[achievement.Id] == true,
 			cash = achievement.Cash,
+			progress = math.min(data.Lifetime[achievement.Stat] or 0, achievement.Goal),
+			goal = achievement.Goal,
 		})
 	end
 	local payload: Names.ProgressState = {
@@ -305,8 +307,11 @@ function Progression.Start()
 		gain(player, seconds * ProgressConfig.XpPerAirSecond)
 		changed(player)
 	end)
-	Scoring.TakedownScored:Connect(function(player)
+	Scoring.TakedownScored:Connect(function(player, _points, _kind, chain)
 		record(player, "Takedowns", 1)
+		if typeof(chain) == "number" then
+			record(player, "TakedownChain", chain)
+		end
 		gain(player, ProgressConfig.XpPerTakedown)
 		changed(player)
 	end)

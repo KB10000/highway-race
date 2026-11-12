@@ -206,7 +206,11 @@ type Cruiser = {
 	pitSide: number, -- -1 / 1: which side of the player's rear it attacks
 	pushing: boolean, -- PIT: alongside and now pushing in
 	lagLateral: number?, -- reaction-delayed target lateral (agency Reaction)
+	bornAt: number, -- os.clock() when it spawned (no crash wrecks just after)
 }
+
+-- Defined further down, used by the cruiser loop (pileups).
+local cruiserCrashed: (Player, Cruiser) -> boolean
 
 type Roadblock = {
 	models: { Model },
@@ -720,6 +724,7 @@ local function spawnCruiser(chase: Chase, playerBody: BasePart, slot: number, in
 		pitSide = if random:NextNumber() < 0.5 then -1 else 1,
 		pushing = false,
 		lagLateral = nil,
+		bornAt = os.clock(),
 	})
 	local speaker = model
 	task.delay(random:NextNumber(0.5, 2), function()
@@ -1120,6 +1125,11 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 			explodeWreck(cruiser.model, player)
 			continue
 		end
+		-- Pileup: slammed into traffic / a roadblock / another cruiser. Both wreck; the
+		-- branch above scores it as a takedown on the next tick.
+		if now - cruiser.bornAt > PoliceConfig.CruiserCrashGrace and cruiserCrashed(player, cruiser) then
+			continue
+		end
 		local distance = if cruiser.model.Parent then (body.Position - playerPosition).Magnitude else math.huge
 		local fellOff = body.Position.Y < Highway.Origin.Y - 50
 		if (distance > PoliceConfig.LoseDistance or fellOff) and now - chase.loopedAt < PoliceConfig.LoopRescueTime then
@@ -1385,6 +1395,79 @@ local function updateTanks(player: Player, chase: Chase, body: BasePart, now: nu
 	chase.lastTank = now
 	ArmyTank.Spawn(player, position, -frameDirection(frame), getFolder())
 	dispatch(player, chase, "Tank")
+end
+
+-- Velocity of another car: physics, or for server-moved (anchored) cars their Speed
+-- attribute along their heading (same as Nafis's CrashPhysics).
+local function carVelocity(model: Model, primary: BasePart): Vector3
+	if primary.Anchored then
+		local speed = model:GetAttribute(Contract.Attributes.Speed)
+		return model:GetPivot().LookVector * (if typeof(speed) == "number" then speed else 0)
+	end
+	return primary.AssemblyLinearVelocity
+end
+
+-- The car / roadblock model a touched part belongs to (traffic, police, roadblock parts).
+local function crashTarget(part: BasePart, own: Model): Model?
+	local node: Instance? = part
+	while node and node ~= workspace do
+		if node:IsA("Model") and node ~= own then
+			if
+				CollectionService:HasTag(node, Contract.Tags.TrafficCar)
+				or CollectionService:HasTag(node, Names.Tags.PoliceCar)
+				or node:GetAttribute(Names.Attributes.Roadblock)
+			then
+				return node
+			end
+		end
+		node = node.Parent
+	end
+	return nil
+end
+
+local crashParams = OverlapParams.new()
+crashParams.FilterType = Enum.RaycastFilterType.Include
+
+-- Did this cruiser just slam into something hard enough to wreck? Wrecks both (the
+-- other one credited to the chased player, like a crash they caused) and returns true.
+cruiserCrashed = function(player: Player, cruiser: Cruiser): boolean
+	local body = cruiser.body
+	local velocity = body.AssemblyLinearVelocity
+	if Contract.Units.StudsPerSecondToMph(velocity.Magnitude) < PoliceConfig.CruiserCrashMph then
+		return false -- too slow to wreck anything, whatever it touches
+	end
+	local include: { Instance } = {}
+	for _, tag in { Contract.Tags.TrafficCar, Names.Tags.PoliceCar } do
+		for _, model in CollectionService:GetTagged(tag) do
+			if model ~= cruiser.model then
+				table.insert(include, model)
+			end
+		end
+	end
+	local folder = workspace:FindFirstChild("Abdur")
+	local policeFolder = folder and folder:FindFirstChild("Police")
+	if policeFolder then
+		table.insert(include, policeFolder) -- roadblocks and sawhorses
+	end
+	crashParams.FilterDescendantsInstances = include
+	local box, size = cruiser.model:GetBoundingBox()
+	for _, part in workspace:GetPartBoundsInBox(box, size + Vector3.new(0.6, 0, 0.6), crashParams) do
+		local other = crashTarget(part, cruiser.model)
+		local primary = other and (other.PrimaryPart or other:FindFirstChildWhichIsA("BasePart", true))
+		if other and primary then
+			local relative = velocity - carVelocity(other, primary)
+			if Contract.Units.StudsPerSecondToMph(relative.Magnitude) >= PoliceConfig.CruiserCrashMph then
+				other:SetAttribute("BlastSource", player.UserId)
+				cruiser.model:SetAttribute("BlastSource", player.UserId)
+				if not other:GetAttribute(Contract.Attributes.Wrecked) then
+					Contract.WreckCar(other, velocity)
+				end
+				Contract.WreckCar(cruiser.model, velocity * 0.6)
+				return true
+			end
+		end
+	end
+	return false
 end
 
 local function updatePlayer(player: Player, chase: Chase, now: number)

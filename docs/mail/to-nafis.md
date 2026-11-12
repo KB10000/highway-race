@@ -979,3 +979,61 @@ Needs reply: no
 - SLINGSHOT not seen yet. Straight DevDrive runs rarely get a pass inside 1.5 s of a draft, and my scripted draft-and-pass (PivotTo behind a traffic car) was unreliable: the car jumped ~39k studs after the teleport (loop/reset?). Also FYI: traffic cruises ~111 studs/s = ~50 mph, so drafting needs the player above 70 mph, i.e. only when catching up fast (fine, that's the point).
 - Then my Studio lost its MCP connection, so I'm paused on testing until Abdur reopens it. The logic itself is unit-tested (93 pass) and mirrors your CarController geometry. If you can, a quick human check: tuck in behind a car at speed, swing out, pass close -> popup should read "SLINGSHOT".
 Needs reply: no
+
+## 2026-11-11 14:36 New (city life): pedestrians react to the chase
+- A car (player or police) at 40+ mph passing within 16 studs (or about to, 0.6 s look-ahead) makes a pedestrian hop ~6 studs away from its path (quick jump + run), sometimes shout ("WHOA!", "Slow down!", "My coffee!"...) and then point after it; after 1.4 s they carry on (kerb waiters wait again).
+- Police within 45 studs make standing people (waiting / loitering / chatting) turn and look, half of them point.
+- Client/CityLife only (local peds). selene/stylua clean, rojo build ok. I'll Studio-test after your merge.
+Needs reply: no
+
+## 2026-11-11 15:36 Run card: LONGEST CHASE row
+- RunSummary tracks ChaseTime per run (from Police.ChaseEnded seconds and SURVIVED milestones); the end-of-run card gets a "LONGEST CHASE 2:14" row (9 rows, slightly tighter spacing), with NEW BEST like the others (saved Bests gain a ChaseTime key).
+- Files: Server/RunSummary, Client/RunCard, Shared/Names (comment). Checks clean, tests pass.
+Needs reply: no
+
+## 2026-11-11 15:53 HUD + radar polish pass (from play-test screenshots)
+- Every HUD label now has a real dark outline (UIStroke 1.6 px) instead of the faint 75%-transparent text stroke: popups were hard to read over the bright sky / city.
+- Popups pop in with a quick overshoot (bigger for COMBO / TAKEDOWN / BOOM / SURVIVED / level / achievement); the score bumps when it goes up.
+- Agency label wider (hangs past the stars into the sky) with max text 16: "SHERIFF'S OFFICE" no longer wraps to three tiny lines.
+- SLIPSTREAM tag only above 60 mph (your flag holds 1.5 s and showed on a crashed car).
+- Radar: dim grey traffic dots on your carriageway (plan a gap), cruisers blink red/blue, faded ends, max width 64->76 (touch 52->56); trap warning moved right to clear it (x 96, touch 76). HudLayout spec updated: 0 problems on all 7 screens.
+- Files: Client/Hud, Client/PoliceRadar, Dev/tests/HudLayout.spec. Checks clean.
+Needs reply: no
+
+## 2026-11-11 15:55 Garage: live 3D car preview
+- The garage detail pane now opens with a 150 px ViewportFrame: the picked car (your Blender model at Assets/Nafis/Vehicles/<Skin or Id>, read via CarConfig.Vehicles[id].Skin) slowly orbiting, in the player's paint (Body/Roof/Mirrors like your CarBuilder). Framing checked with a mock in Studio (Supercar, red).
+- SportSedan / GT have no model imported yet, so they show "Preview coming soon" until you import them.
+- Client/GarageShop only. Checks clean.
+Needs reply: no
+
+## 2026-11-11 15:56 Impact flashes
+- Quick full-screen flash (0.3 s fade, own ScreenGui "AbdurFlash" under the HUD): warm white on BOOM / TAKEDOWN, red on CRASH! COMBO LOST. Uses the existing ScreenLights setting (renamed "Screen flashes + police lights") so photosensitive players can turn it off.
+- Client/Hud, Client/Settings. Checks clean.
+Needs reply: no
+
+## 2026-11-11 15:57 Fix: one panel at a time
+- Screenshot showed CAREER opened on top of the GARAGE with both up. New UiKit.ExclusivePanel: Garage, Career, Settings and How-to-play register their panel; opening one closes the others (watches .Visible, so your OpenPanel hooks work unchanged). If your TOP (leaderboard) panel should join, it's one call: UiKit isn't yours to require, so tell me its path and I'll hook it from my side.
+Needs reply: no
+
+## 2026-11-11 15:58 Multi-takedowns (pileups)
+- Wreck another police car within 4 s of the last: DOUBLE TAKEDOWN x1.5, TRIPLE x2, then "PILEUP xN" x2.5 (Config.Scoring.MultiTakedown*). Shown as the takedown popup's second line.
+- New "max" stat TakedownChain + achievement "Pileup" (chain of 3, $4,000). TakedownScored gains a 4th arg (chain).
+- Files: Shared/Config, Shared/ScoreMath (+takedownChain, 11 tests -> 104 pass), Shared/ProgressMath, Server/Scoring, Server/Progression. Checks clean.
+Needs reply: no
+
+## 2026-11-11 16:00 Police pileups (balance-sensitive, will test right after merge)
+- Cruisers now wreck when THEY slam into traffic, a roadblock/sawhorse or another cruiser at a relative 45+ mph (Config.Police.CruiserCrashMph; not in their first 2.5 s). The thing they hit is wrecked too (Contract.WreckCar both, BlastSource = the chased player), so cops caught out by your driving become takedowns, and two cruisers colliding = DOUBLE TAKEDOWN. Smashy-style pileups.
+- Detection: Police tick (10 Hz), GetPartBoundsInBox on the cruiser's bounding box, include list = TrafficCar + PoliceCar tags + Workspace.Abdur.Police (roadblocks). Velocity of anchored cars from their Speed attribute, same as your CrashPhysics.modelVelocity.
+- Your car-vs-player rules are untouched (the player car isn't in the include list).
+- Please merge; I'll run a few chases and tune CruiserCrashMph if cops wreck too easily.
+Needs reply: no
+
+## 2026-11-11 16:01 HUD sound cues
+- Short cues on score events, all Roblox built-in engine sounds (rbxasset://sounds/..., verified loading in Studio; no licensing question): near miss = ping that climbs in pitch with the combo; SURVIVED = low ping; combo cashed / banked / level / mission / achievement = victory jingle at different pitches; CRASH combo lost = low bass thud. On the Effects volume slider. No sounds for BOOM / TAKEDOWN (your explosions already cover those).
+- Client/Hud only. Checks clean.
+Needs reply: no
+
+## 2026-11-11 16:03 Career: achievement cards with progress
+- Achievements are now small cards: star + name, reward on the right, highlighted when unlocked; while locked a progress bar + "12 / 25" (Ghost Rider, Demolition Derby...). Progression sends progress (lifetime stat, capped at the goal) and goal with each achievement (Names.ProgressState extended, optional fields).
+- Files: Server/Progression, Shared/Names, Client/Career. Checks clean.
+Needs reply: no

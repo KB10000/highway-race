@@ -93,18 +93,18 @@ local function layout(w: number, h: number, compact: boolean): { Box }
 	-- PoliceRadar.luau (compact = touch device: higher and shorter)
 	local radarY = if compact then 0.36 else 0.52
 	if compact then
-		add(place("radar", w, h, { 0, 0.5 }, { 0, 12, radarY, 0 }, { 0.05, 0, 0.3, 0 }, { 36, 100 }, { 52, 160 }))
+		add(place("radar", w, h, { 0, 0.5 }, { 0, 12, radarY, 0 }, { 0.05, 0, 0.3, 0 }, { 36, 100 }, { 56, 160 }))
 	else
-		add(place("radar", w, h, { 0, 0.5 }, { 0, 12, radarY, 0 }, { 0.05, 0, 0.3, 0 }, { 40, 120 }, { 64, 220 }))
+		add(place("radar", w, h, { 0, 0.5 }, { 0, 12, radarY, 0 }, { 0.05, 0, 0.3, 0 }, { 40, 120 }, { 76, 230 }))
 	end
 	if compact then
 		if narrow then
 			add(place("trap warning", w, h, { 0, 0 }, { 0, 12, radarY, 84 }, { 0, 108, 0, 34 }))
 		else
-			add(place("trap warning", w, h, { 0, 0.5 }, { 0, 84, radarY, 0 }, { 0, 130, 0, 34 }))
+			add(place("trap warning", w, h, { 0, 0.5 }, { 0, 76, radarY, 0 }, { 0, 130, 0, 34 }))
 		end
 	else
-		add(place("trap warning", w, h, { 0, 0.5 }, { 0, 84, radarY, 0 }, { 0, 170, 0, 40 }))
+		add(place("trap warning", w, h, { 0, 0.5 }, { 0, 96, radarY, 0 }, { 0, 170, 0, 40 }))
 	end
 
 	do
