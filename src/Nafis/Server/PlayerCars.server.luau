@@ -279,6 +279,30 @@ local function spawnCar(player: Player)
 			weld.Part0 = body
 			weld.Part1 = gunner
 			weld.Parent = gunner
+			-- Only the owner or the owner's friends may man the gun (docs/turret-security):
+			-- anyone else who ends up in the seat is stood straight back up.
+			local owner = player
+			gunner:GetPropertyChangedSignal("Occupant"):Connect(function()
+				local occupant = gunner.Occupant
+				local rider = occupant and Players:GetPlayerFromCharacter(occupant.Parent)
+				if not occupant or rider == owner then
+					return
+				end
+				local allowed = false
+				if rider then
+					local ok, isFriend = pcall(function()
+						return rider:IsFriendsWith(owner.UserId)
+					end)
+					allowed = ok and isFriend == true
+				end
+				if not allowed and gunner.Occupant == occupant then
+					occupant.Sit = false
+					local seatWeld = gunner:FindFirstChild("SeatWeld")
+					if seatWeld then
+						seatWeld:Destroy()
+					end
+				end
+			end)
 			car:SetAttribute("HasTurret", true)
 		end
 	end
@@ -379,6 +403,7 @@ end)
 local wreckDoneRemote = Instance.new("RemoteEvent")
 wreckDoneRemote.Name = "Nafis_WreckDone"
 wreckDoneRemote.Parent = remotes
+-- lihfolk-ignore: remote-unvalidated-args (outcome is checked against its 2 allowed values on the first line)
 wreckDoneRemote.OnServerEvent:Connect(function(player: Player, outcome: any)
 	if outcome ~= "Recovered" and outcome ~= "Reset" then
 		return

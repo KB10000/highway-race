@@ -12,5 +12,5 @@ What a cheating client can send is `("Fire", aimPoint)`. The server checks every
 | Faking damage numbers | hit points live on the server per target model | OK |
 | Self-damage | own car excluded from the ray; kills closer than the blast radius + 6 studs only wreck, no explosion | OK |
 | Tracer flood to every client | one FireAllClients per accepted shot (rate-limited above); clients skip tracers more than 900 studs from their camera | OK |
-| Strangers in your gunner seat | anyone seated in the GunnerSeat may fire. Today players can't leave their cars, so only an exploit could seat them. Revisit when get-in/out (plan A16) lands: limit the gunner seat to the owner's friends or party | Later |
+| Strangers in your gunner seat | Server/PlayerCars stands anyone up who is not the owner or the owner's Roblox friend (Occupant check, SeatWeld removed) | OK (2026-11-12) |
 | No lag compensation | shots use the server's current positions; fast targets need a little lead | Accepted |
