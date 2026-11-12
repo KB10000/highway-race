@@ -62,7 +62,7 @@ Nafis wants the tuning mechanics and everything about the garage/tuning shop and
 - [x] 17. Megaphone subtitles: stop covering the right-side HUD buttons.
 - [x] 18. Police cruiser glow: light bar only, not the whole body.
 - [ ] 19. More city people (bug-free, performance-capped). Now 40 desktop / 25 phone within 260 studs (Abdur CityLife). Not raised yet: hidden Studio spawns no pedestrians (camera stuck at origin), so the frame cost of more cannot be measured here - check in a real session, then try 55 / 30.
-- [ ] 20. Friends list as NPC walkers / hangout people.
+- [x] 20. Friends list as NPC walkers / hangout people (already live: Server/PedestrianTemplates builds rigs from your friends list + townsfolk, CityLife walkers and CityHangouts use them; 14 rigs seen in the last test).
 - [x] 21. Garage: sort + filter by tier, owned first toggle.
 - [x] 22. Garage: compare two cars side by side (green/red difference vs the car you drive on each stat).
 - [x] 23. Garage: purchase confirm step for expensive cars.
