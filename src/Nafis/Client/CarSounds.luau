@@ -394,7 +394,8 @@ local function updateEngine(state: EngineState, dt: number, camPos: Vector3, min
 	local stock = state.stock
 	if stock then
 		-- Stock clips: rpm from the gearbox, smoothed ~80 ms; pitch = rpm / reference rpm.
-		local target = stock.IdleRpm + (stock.RedlineRpm - stock.IdleRpm) * ratio
+		-- The gearbox's RpmFraction is a fraction of redline (about 0.12 when idling).
+		local target = math.max(stock.IdleRpm, stock.RedlineRpm * ratio)
 		state.rpm += (target - state.rpm) * math.min(dt / 0.08, 1)
 		local rpm = state.rpm
 		local idleLayer = if #state.layers > 1 then state.layers[1] else nil
@@ -406,10 +407,15 @@ local function updateEngine(state: EngineState, dt: number, camPos: Vector3, min
 			cruiseW = 1
 		end
 		if idleLayer then
-			idleLayer.sound.PlaybackSpeed = math.clamp(rpm / stock.IdleRpm, 0.5, 2)
+			idleLayer.sound.PlaybackSpeed = math.clamp(rpm / stock.IdleRpm, 0.8, 1.6)
 			idleLayer.sound.Volume = idleLayer.volume * idleW * load
 		end
-		cruise.sound.PlaybackSpeed = math.clamp(rpm / CRUISE_RPM, 0.5, 2)
+		-- Below 3,000 rpm the loop slows in proportion; above it the pitch climbs more gently
+		-- (1.0 at 3,000 -> 1.7 at redline) so a 3,000 rpm recording never squeals an octave up.
+		local cruiseSpeed = if rpm <= CRUISE_RPM
+			then rpm / CRUISE_RPM
+			else 1 + 0.7 * math.clamp((rpm - CRUISE_RPM) / math.max(stock.RedlineRpm - CRUISE_RPM, 1), 0, 1)
+		cruise.sound.PlaybackSpeed = math.clamp(cruiseSpeed, 0.5, 1.7)
 		cruise.sound.Volume = cruise.volume * cruiseW * load
 		local lifted = state.lastThrottle > 0.6 and throttle < 0.15 and ratio > 0.45
 		local set = samplesFor(state)

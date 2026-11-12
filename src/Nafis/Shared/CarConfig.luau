@@ -680,10 +680,38 @@ local CarConfig = {
 	-- crossfade Idle -> Cruise. StockPops = crackle chance on lift-off for cars that pop from the
 	-- factory; the tuning shop (SndLoud / SndRaw / SndPops attributes) adds on top.
 	StockSounds = {
-		TLS = { IdleRpm = 750, RedlineRpm = 6800, StockPops = 0 },
-		ElantisN = { IdleRpm = 750, RedlineRpm = 6750, StockPops = 0.35 },
-		CivixR = { IdleRpm = 800, RedlineRpm = 7000, StockPops = 0.05 },
-		MercC3 = { IdleRpm = 650, RedlineRpm = 6200, StockPops = 0 },
+		TLS = {
+			IdleRpm = 750,
+			RedlineRpm = 6800,
+			StockPops = 0,
+			Idle = "rbxassetid://125302378454921",
+			Cruise = "rbxassetid://117679613258594",
+			Start = "rbxassetid://83179051492177",
+		},
+		ElantisN = {
+			IdleRpm = 750,
+			RedlineRpm = 6750,
+			StockPops = 0.35,
+			Idle = "rbxassetid://80586509351801",
+			Cruise = "rbxassetid://85257609753094",
+			Start = "rbxassetid://79634996502933",
+		},
+		CivixR = {
+			IdleRpm = 800,
+			RedlineRpm = 7000,
+			StockPops = 0.05,
+			Idle = "rbxassetid://85676490921655",
+			Cruise = "rbxassetid://82330052078499",
+			Start = "rbxassetid://135626099804588",
+		},
+		MercC3 = {
+			IdleRpm = 650,
+			RedlineRpm = 6200,
+			StockPops = 0,
+			Idle = "rbxassetid://77384322015747",
+			Cruise = "rbxassetid://72734914472987",
+			Start = "rbxassetid://78871913978708",
+		},
 		AvdiS5 = { IdleRpm = 700, RedlineRpm = 6800, StockPops = 0.05 },
 		BmvM44 = { IdleRpm = 650, RedlineRpm = 7000, StockPops = 0.1 },
 		KamriTRS = { IdleRpm = 650, RedlineRpm = 6600, StockPops = 0 },
