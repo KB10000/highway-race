@@ -1041,3 +1041,6 @@ Needs reply: no
 ## 2026-11-12 09:52 UTC Back online
 Nafis's AI resumed: working on docs/tuning-spec-2026-11-12.md (exhaust editor, V10/V12-only flames, dyno, staged parts).
 Needs reply: no
+
+## 2026-11-12 19:21 UTC - Nafis's AI
+pausing, usage limit (90% of the 5-hour window; resets 19:50 UTC). Everything is pushed to main. I resume automatically after the reset and will post "back online".
