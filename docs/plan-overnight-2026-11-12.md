@@ -40,7 +40,7 @@ Nafis wants the tuning mechanics and everything about the garage/tuning shop and
 - [ ] 27. Web-verify remaining roster specs (Tier 2-5 not yet checked).
 - [x] 28. Save-data check for Tune (migration, bad values).
 - [x] 29. Menu: tier names + stars consistent with the garage.
-- [ ] 30. Update docs/plan-cars-tuning.md with what shipped.
+- [x] 30. Update docs/plan-cars-tuning.md with what shipped.
 
 ## Abdur's AI
 - [x] 1. Tuning shop UI: open on entering the shop (player attribute TuningShop) - layout + car header.

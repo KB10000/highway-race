@@ -102,6 +102,17 @@ for any Tier 1 car. Old saves: owned old cars are refunded as cash, then the new
 ## Done
 - Roster live in CarConfig (22 cars, makeCar() maps real specs to handling; Real + Stars fields; Garage.Get exposes them).
 - Save v2: new players $15,000 + no car; old cars refunded; PlayerCars sets NeedsCar and spawns nothing until a car is owned; menu PLAY -> "BUY YOUR FIRST CAR" opens the Garage.
+- Stock engine sounds for all 22 cars (66 clips, CarConfig.StockSounds; idle / cruise / start, rpm-driven pitch, rev limiter, induction whine + blow-off scaled by tune). Nafis can still re-pick takes on the picker page.
+- Tuning v2 (Shared/Tuning, Server/TuningShop, Client/TuningShop; spec docs/tuning-spec-2026-11-12.md):
+  - 3D exhaust editor: per-car real layouts (downpipes, headers, cats, resonators, mufflers - as many as the real car has), highlight boxes at their spots, Stock / None / aftermarket options with prices and LOUD / RAW / POPS, HEAR IT preview. V10 / V12 cars keep the one full-package rule.
+  - Stages 1-4: ECU, turbo / supercharger / cams (whichever the real car has), intercooler (forced induction only), intake, fuel, clutch, gearbox, final drive, differential, tyres, suspension, brakes, weight, nitrous.
+  - Dyno tab (stock vs tuned curves, RUN DYNO sweep) and a SOUND tab (loudness, pops).
+  - Flames only on V10 / V12 cars (Client/Backfire); pops on every car.
+  - Garage shows "TUNED: N stages · M exhaust parts"; T key / TUNE button opens the shop (anywhere for now: REQUIRE_IN_SHOP waits for the warehouse import).
+- Garage: 5 tiers with stars and real specs, tier filter chips, confirm tap for $50k+ cars, compare vs the car you drive, top-3 top-speed records per car.
+- Tuning shop warehouse kit (TuningShop, CarLift, ExhaustRig) and Tier 1 car bodies exported from Blender; placement script ready (waits for import).
+- Bastion: roof gun (server-validated fire, heat, hit points, safe zones, hit markers, own SFX, muzzle flash, Blender gun model) + armour pass on the body.
+- Still open: Nafis's engine take picks, imports (see docs/import-list.md), Tier 2-5 Blender bodies, web-check of Tier 2-5 specs, shop NPC mechanics.
 
 ## Audio v2 progress
 - ElevenLabs flow "Highway Race - Engines v2 (I4 turbo)" id 1QgfdW4BOPnSSr5BoDxs: I4T_Idle, OnLow (3000), OnMid (5000), OnHigh (7000), OffOverrun (4000 coast), Pops (one-shot), BlowOff; 3 takes each. Waiting for Nafis to listen and pick before upload. Then: wire into CarSounds v2 (on/off-load sets, equal-power crossfade, rpmRef pitch 0.5-2.0, 50-120 ms smoothing), then the other families: I5, V6 NA, V6 SC, I6/V6 TT, V8 NA, V8 TT, V10, V12, W16.
