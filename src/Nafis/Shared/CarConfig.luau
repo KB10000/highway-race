@@ -701,6 +701,7 @@ local CarConfig = {
 		Ferrara812 = { IdleRpm = 900, RedlineRpm = 8900, StockPops = 0.1 },
 		McLaronP1 = { IdleRpm = 950, RedlineRpm = 8500, StockPops = 0.15 },
 		Chyron = { IdleRpm = 800, RedlineRpm = 6700, StockPops = 0 },
+		Bastion = { IdleRpm = 650, RedlineRpm = 6200, StockPops = 0 },
 	} :: {
 		[string]: {
 			IdleRpm: number,

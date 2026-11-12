@@ -113,5 +113,5 @@ Nafis's spec: 4 clips per car (cold start + idle 5 s, rev sweep 4 s, full-thrott
 - Tier 3 (Mustang GT, M3 Comp, Supra Mk4, C63 6.2, RS3): https://elevenlabs.io/app/flows/eWYAqjr3Z273VHmpVXdp
 - Tier 4 (911 S, Z06, GT-R, R8): https://elevenlabs.io/app/flows/3ANC856EzjvTtrywU3vN
 - Tier 5 (Huracan STO, 812, P1, Chiron): https://elevenlabs.io/app/flows/0eT8B7wfCvlcOij0eKpz
-- Bastion (armoured SUV): not in Nafis's list yet.
+- Bastion (armoured SUV, 6.2 SC V8 650-6,200 rpm): added to the Tier 5 flow.
 - Runs are capped at 8 nodes x 2 takes (the status viewer allows 20 sessions max).
