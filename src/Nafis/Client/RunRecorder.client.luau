@@ -108,6 +108,7 @@ player:GetAttributeChangedSignal("InMenu"):Connect(function()
 end)
 
 local wreckedSeen = false
+local parkedSeen = false
 local sinceSample, sinceSummary = 0, 0
 RunService.Heartbeat:Connect(function(dt)
 	sinceSample += dt
@@ -135,6 +136,12 @@ RunService.Heartbeat:Connect(function(dt)
 		log("WRECK", `at along={math.floor(along)} lateral={math.floor(lateral)} mph={math.floor(mph)}`)
 	end
 	wreckedSeen = wrecked
+	-- Getting out / back in (Client/CarDoor): the server parks the car while you're out.
+	local parked = car:GetAttribute("Parked") == true
+	if parked ~= parkedSeen then
+		log(if parked then "EXIT" else "ENTER", `at along={math.floor(along)} lateral={math.floor(lateral)}`)
+	end
+	parkedSeen = parked
 	if mph > ANOMALY_MPH or rawMph > ANOMALY_MPH * 1.5 then
 		run.anomalies += 1
 		log("ANOMALY", `speed attr {math.floor(mph)} mph, raw velocity {math.floor(rawMph)} mph, wrecked={wrecked}`)
