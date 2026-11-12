@@ -36,7 +36,7 @@ Nafis wants the tuning mechanics and everything about the garage/tuning shop and
 - [ ] 23. Analyse Nafis's latest RunRecorder logs and fix what they show.
 - [ ] 24. Performance audit: sound instances, part counts, client frame time.
 - [x] 25. Verify handling with upgrades + tuning together (no runaway speeds).
-- [ ] 26. Economy pass: escape/chase earnings vs new car prices (time to each tier).
+- [~] 26. Economy pass (needs real run data; see docs/morning-2026-11-12.md): escape/chase earnings vs new car prices (time to each tier).
 - [ ] 27. Web-verify remaining roster specs (Tier 2-5 not yet checked).
 - [x] 28. Save-data check for Tune (migration, bad values).
 - [x] 29. Menu: tier names + stars consistent with the garage.
