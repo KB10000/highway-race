@@ -58,3 +58,4 @@ Import settings: Scale Unit Stud, Anchored off, Set Pivot to Scene Origin checke
 - [ ] Tier 3 + 4 cars (art/export/Nafis): StallionCar, BmvM3Car, SupremaCar, MercC63Car, AvdiRS3Car, Porshe991Car, CorvettZR1Car, NissonGTXCar, AvdiR8Car (.fbx) -> Assets/Nafis/Vehicles/<Id without "Car"> (same settings; rename each model to the Id). Tell Nafis's AI "imported". 2026-11-12 17:55
 - [ ] Tier 5 cars (art/export/Nafis): HurricaneCar, Ferrara812Car, McLaronP1Car, ChyronCar (.fbx) -> Assets/Nafis/Vehicles/<Id without "Car">. 2026-11-12 18:05
 - NOTE (2026-11-12 18:05): every car now uses its own model automatically once Assets/Nafis/Vehicles/<Id> exists (CarConfig.SkinFor) - just import and rename, nothing else to do.
+- [ ] City fuel station (art/export/Nafis): CityFuelStation.fbx -> Assets/Nafis/City/CityFuelStation. For the CITY STATION lobby (East avenue 1, between cross streets 4 and 5); Nafis's AI places it and clears that block once imported. 2026-11-12 20:10

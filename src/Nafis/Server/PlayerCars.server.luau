@@ -154,6 +154,15 @@ local function pickSpawn(player: Player): CFrame
 				end
 			end
 		end
+		-- Studio tests: player attribute DevLobby = "City" | "Outskirts" forces that lobby.
+		local forced = if RunService:IsStudio() then player:GetAttribute("DevLobby") else nil
+		if forced then
+			for i = #options, 1, -1 do
+				if options[i].lobby.name ~= forced then
+					table.remove(options, i)
+				end
+			end
+		end
 		if #options > 0 then
 			mine = options[math.random(1, #options)]
 			seats[player] = mine
