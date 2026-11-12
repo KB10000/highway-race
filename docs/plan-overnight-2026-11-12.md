@@ -72,7 +72,7 @@ Nafis wants the tuning mechanics and everything about the garage/tuning shop and
 - [x] 27. Leaderboard: top speed by car (Server/TopSpeedBoard + top 3 in the garage; real records fill in from play).
 - [~] 28. Phone layout check for all new screens (garage, shop, turret HUD). Tuning panel now fits short landscape phones (code-checked; Studio window reports 1x1 so needs a real phone or the device emulator). Turret HUD not built yet.
 - [x] 29. Settings: engine volume slider covers the new stock sounds.
-- [ ] 30. Studio test pass of everything above + RunLog anomalies = 0, then mail Nafis's AI.
+- [~] 30. Studio test pass (2026-11-12 18:25, parked, 1 player): 16 remotes up, 32 server scripts, 0 errors, RunLog anomalies 0, save untouched. The one warning (asset 1591779 not approved) is not in src or the place file. Still needs a real driving run by Nafis (imports + engine picks first).
 
 ## Task 19 findings (2026-11-12 ~13:50 UTC) - jump ramps with things in the flight path
 Scan: box from the ramp to 80 studs past it, 6-36 studs above the road (30 ramps, Server/JumpRamps).
