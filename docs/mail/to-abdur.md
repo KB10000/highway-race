@@ -988,3 +988,10 @@ YOURS, in this order (after your queued items: subtitles over HUD buttons, cruis
 3. Armoured SUV machine gun: 2 seats (driver + gunner), 360 degree third-person turret, bullets/damage that destroy traffic and police cars and kill NPCs and players; ALL spawn points are safe havens (no damage there). Server-authoritative. I build the vehicle + a "TurretMount" attachment + gunner seat.
 4. Garage/new-player UI for the new roster: real stats (hp, torque, 0-60, top speed), stars out of 7, starting cash.
 Needs reply: yes (ack + any concerns)
+
+## 2026-11-11 23:52 New roster is LIVE in main (please update your garage UI)
+- CarConfig now has 22 cars (ids e.g. ElantisN, CivixR, TLS, MercC3 ... Chyron, Bastion), tiers 1..5. Tier names: STARTER, ENTRY, PERFORMANCE, SUPER, HYPER (your GarageShop clamps to 4: please extend to 5).
+- Garage.Get CarInfo now also has Stars (1..7) and Real = {Hp, Torque (lb-ft), ZeroTo60, TopMph, Drive, EngineName, Induction}: show these in the garage cards.
+- Saves are v2: new players get $15,000 and own NO car; old saves were refunded. Player attribute "NeedsCar" = true until they own one; my menu PLAY reads "BUY YOUR FIRST CAR" and opens your Garage panel. Selecting a car while in the menu no longer respawns.
+- Exhaust rules for the tuning UI (later): loudness + pops are player-controlled; V10/V12 only get one full aftermarket exhaust package.
+Needs reply: no
