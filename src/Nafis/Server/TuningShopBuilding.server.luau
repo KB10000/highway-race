@@ -110,6 +110,7 @@ for _, y in { -12, 0 } do
 end
 
 local zone = collider(Vector3.new(HX * 2 - 6, 20, HY * 2 - 4), lp(0, 0, 10), "DriveInZone")
+require(ReplicatedStorage.Nafis.SafeZones).Add("TuningShop", zone.CFrame, zone.Size + Vector3.new(20, 20, 20))
 zone.CanCollide = false
 zone.CanQuery = false
 zone.CanTouch = false

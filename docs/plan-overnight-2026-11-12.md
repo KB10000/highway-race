@@ -23,7 +23,7 @@ Nafis wants the tuning mechanics and everything about the garage/tuning shop and
 - [~] 7. Tuning shop placement script (written, waits for the import) (warehouse outside the city, colliders, drive-in zone sets player attribute TuningShop) - runs once Nafis imports the kit.
 - [ ] 8. Car lifts + parked project cars inside the shop; exhaust display bay.
 - [ ] 9. Turn on REQUIRE_IN_SHOP once the zone is live; mail Abdur.
-- [ ] 10. Shared SafeZones API (Shared/SafeZones: IsSafe(position)) covering every spawn + lobby, for Abdur's turret.
+- [x] 10. Shared SafeZones API (Shared/SafeZones: IsSafe(position)) covering every spawn + lobby, for Abdur's turret.
 - [ ] 11. Bastion armoured SUV vehicle: model, 2 seats (driver + gunner), "TurretMount" attachment.
 - [ ] 12-15. Blender models for Tier 1: TLX, Elantra N, Civic Type R, C300 (one task each).
 - [ ] 16. Get in / out of the car (avatar walks up, door, sits; exit on key).
