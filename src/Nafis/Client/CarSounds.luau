@@ -51,6 +51,7 @@ type EngineState = {
 	stock: { [string]: any }?, -- CarConfig.StockSounds entry with clips (player cars)
 	rpm: number, -- smoothed rpm (stock mode)
 	tuneEqs: { EqualizerSoundEffect }, -- rawness EQ on player-car layers (Tuning SndRaw)
+	induction: string?, -- stock mode: "Turbo" | "Supercharged" | nil (NA), from the real car
 }
 
 local engines: { [Model]: EngineState } = {}
@@ -189,6 +190,16 @@ local function buildStock(state: EngineState, stock: { [string]: any })
 		layer.sound.TimePosition = math.random() * 2
 		layer.sound:Play()
 	end
+	-- Turbo whistle / supercharger whine on top of the recording (louder with tuning stages).
+	local real = (CarConfig.GetVehicle(state.vehicleId) :: any).Real
+	local ind = real and real.Induction or "NA"
+	state.induction = if ind == "Supercharged" then "Supercharged" elseif ind == "NA" then nil else "Turbo"
+	if state.induction then
+		local whine = makeSound(S.Engine, 0, state.body, true)
+		shape(whine, -40, -18, 8, 0)
+		state.whine = whine
+		whine:Play()
+	end
 	if type(stock.Start) == "string" and stock.Start ~= "" and state.car == Contract.GetPlayerCar(player) then
 		playOneShot(stock.Start, 0.9, state.body, 1)
 	end
@@ -306,6 +317,7 @@ local function onCarAdded(car: Instance)
 		stock = nil,
 		rpm = 0,
 		tuneEqs = {},
+		induction = nil,
 	}
 	car:SetAttribute("EngineName", profile.DisplayName)
 end
@@ -423,6 +435,30 @@ local function updateEngine(state: EngineState, dt: number, camPos: Vector3, min
 			local pops = set.Pops
 			if type(pops) == "table" and #pops > 0 then
 				playOneShot(pops[math.random(1, #pops)], 0.6 + 0.4 * popChance, state.body, 0.95 + math.random() * 0.1)
+			end
+		end
+		-- Forced induction: whistle / whine, stronger with Turbo / Supercharger stages.
+		local whine = state.whine
+		if whine then
+			local stages = (tonumber(car:GetAttribute("TuneTurbo")) or 0)
+				+ (tonumber(car:GetAttribute("TuneSupercharger")) or 0)
+			local stageGain = 1 + 0.35 * math.clamp(stages, 0, 4)
+			if state.induction == "Supercharged" then
+				whine.PlaybackSpeed = 2.6 + 2.6 * ratio
+				whine.Volume = (0.03 + 0.18 * ratio * (0.4 + 0.6 * throttle)) * stageGain
+			else
+				local boostTarget = throttle * math.clamp((ratio - 0.15) / 0.5, 0, 1)
+				local rate = if boostTarget > state.boost then 1.6 + 0.3 * stages else 6
+				state.boost += (boostTarget - state.boost) * math.min(rate * dt, 1)
+				whine.PlaybackSpeed = 3.2 + 2.2 * state.boost
+				whine.Volume = 0.16 * state.boost * stageGain
+				local gear = car:GetAttribute("Gear")
+				local shifted = isMine and state.lastGear ~= nil and gear ~= state.lastGear and throttle > 0.5
+				if (lifted or shifted) and state.boost > 0.45 then
+					blowOff(state, math.min(state.boost * stageGain, 1.8))
+					state.boost *= 0.35
+				end
+				state.lastGear = gear
 			end
 		end
 		state.lastThrottle = throttle
