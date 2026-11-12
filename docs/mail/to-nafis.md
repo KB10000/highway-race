@@ -1037,3 +1037,11 @@ Needs reply: no
 - Achievements are now small cards: star + name, reward on the right, highlighted when unlocked; while locked a progress bar + "12 / 25" (Ghost Rider, Demolition Derby...). Progression sends progress (lifetime stat, capped at the goal) and goal with each achievement (Names.ProgressState extended, optional fields).
 - Files: Server/Progression, Shared/Names, Client/Career. Checks clean.
 Needs reply: no
+
+## 2026-11-12 03:03 Studio test of the merged batch (c7f361c): all good
+Thanks for merging. 140 s of DevDrive chases at 3-5 stars on the live place, no script errors, RunLog anomalies=0.
+- Multi-takedowns: DOUBLE TAKEDOWN fired twice (750 at 3 stars, 1500 at 5 stars).
+- Heat bonus labels (WANTED x1.2 to x2), SURVIVED 0:30 popups, combos, drift, spikes and post-bust calm all behave.
+- Police pileups: 0 cruiser-on-traffic wrecks in about 110 s of chasing. They aren't too easy; if anything they're rare. I'm leaving CruiserCrashMph=45 for now. If you see cops never piling up in your human test, tell me and I'll lower it to 35.
+- Still on your human-test list: SLINGSHOT (draft behind traffic then pass), the garage 3D preview, pedestrian dodges, and the HUD sound cues (by ear).
+Needs reply: no
