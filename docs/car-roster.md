@@ -24,10 +24,10 @@ pipe), so players control how loud the car is.
 | 3 | 2025 Ford Mustang GT 5.0 | Fjord Stallion 5.0 | 5.0 NA V8 | 480 | 415 | RWD | 4.3 | 155 | 44,000 | 32,000 | 4 |
 | 3 | 2025 BMW M3 Competition | BMV M3 Comp | 3.0TT I6 | 503 | 479 | RWD | 3.8 | 180 | 84,000 | 45,000 | 5 |
 | 3 | 1997 Toyota Supra Mk4 Turbo | Toyoda Suprema Mk4 | 3.0TT I6 (2JZ) | 320 | 315 | RWD | 4.6 | 177 | ~120,000 mkt | 40,000 | 4 |
-| 3 | Mercedes-AMG C63 S (W205) | Mersedez C63 AMV | 4.0TT V8 | 503 | 516 | RWD | 3.8 | 180 | 79,000 | 48,000 | 5 |
+| 3 | 2015 Mercedes-AMG C63 (W204) | Mersedez C63 AMV | 6.2 NA V8 (M156) | 451 | 443 | RWD | 4.2 | 155 | ~35,000 mkt | 42,000 | 4 |
 | 3 | 2025 Audi RS3 | Avdi RS3 | 2.5T I5 | 394 | 369 | AWD | 3.6 | 180 | 63,400 | 38,000 | 5 |
 | 4 | 2025 Porsche 911 Carrera S (992.2) | Porshe 991 S | 3.0TT flat-6 | 473 | 390 | RWD | 3.1 | 191 | 148,395 | 110,000 | 6 |
-| 4 | 2025 Corvette C8 ZR1 | Corvett ZR-1 | 5.5TT V8 | 1064 | 828 | RWD | 2.3 | 233 | 175,000 | 160,000 | 7 |
+| 4 | 2025 Corvette C8 Z06 | Corvett Z06 | 5.5 NA flat-plane V8 | 670 | 460 | RWD | 2.6 | 195 | 112,000 | 105,000 | 6 |
 | 4 | 2024 Nissan GT-R Premium | Nisson GT-X | 3.8TT V6 | 565 | 467 | AWD | 2.9 | 196 | 121,000 | 100,000 | 6 |
 | 4 | Audi R8 V10 Performance | Avdi R8 V10 | 5.2 NA V10 | 602 | 413 | AWD | 3.1 | 205 | 160,000 | 130,000 | 6 |
 | 5 | Lamborghini Huracan STO (V10) | Lamborgo Hurricane STO | 5.2 NA V10 | 631 | 417 | RWD | 2.8 | 193 | 330,000 | 300,000 | 7 |
@@ -41,4 +41,13 @@ Game prices are scaled to keep each tier above the last.
 Notes:
 - "Lamborghini SVJ V10": the Aventador SVJ is a V12. Used the Huracan STO (V10) to keep the
   V10 Nafis asked for. Swap if he wants the V12 SVJ.
-- C63: used the W205 C63 S with the 4.0 V8 (the 2024 model is a 4-cylinder hybrid), for the V8 sound.
+- C63: Nafis picked the 2015 C63 with the 6.2L NA M156 V8 (2026-11-12).
+- Corvette: Nafis switched the ZR1 to the C8 Z06 (5.5L NA flat-plane V8) on 2026-11-12. The car id stays
+  `CorvettZR1` so saves keep working.
+
+## Sound and the tuning shop
+Stock factory engine clips (ElevenLabs, 4 per car: cold start + idle, rev sweep, full-throttle pass,
+3,000 rpm cruise loop) are each car's base sound. The tuning shop changes it on top: exhaust deletes
+and straight pipe raise loudness and rawness (gain, EQ, more burble), the player-set pop level controls
+crackles and bangs, and performance stages add turbo whistle / blow-off or supercharger whine.
+V10 and V12 cars get one full aftermarket exhaust package instead of separate parts.
