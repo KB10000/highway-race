@@ -26,7 +26,7 @@ Nafis wants the tuning mechanics and everything about the garage/tuning shop and
 - [x] 10. Shared SafeZones API (Shared/SafeZones: IsSafe(position)) covering every spawn + lobby, for Abdur's turret.
 - [~] 11. Bastion armoured SUV vehicle (TurretMount + GunnerSeat added at spawn; roof gun model exported (RoofGun, awaits import); SUV body: armour details added to the Armored model (re-import pending)): model, 2 seats (driver + gunner), "TurretMount" attachment.
 - [~] 12-15. Blender models for Tier 1 (first versions exported, await import): TLX, Elantra N, Civic Type R, C300 (one task each).
-- [ ] 16. Get in / out of the car (avatar walks up, door, sits; exit on key).
+- [ ] 16. Get in / out of the car (avatar walks up, door, sits; exit on key). Design ready: docs/design-get-in-out.md.
 - [ ] 17. Two gas-station lobbies (outskirts 7 / city 5), fade to black, random spawn.
 - [x] 18. Global traffic cap (city + highway together) for performance.
 - [x] 19. Jump-ramp clearance check: all 30 ramps clear (8-wide, 4-30 up, 10-200 past the lip); corridor check removes overhanging light poles.
