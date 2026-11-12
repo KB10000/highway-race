@@ -534,6 +534,41 @@ function GarageShop.Start()
 		previewModel = model
 	end
 
+	-- Top-speed records per car (Nafis Server/TopSpeedBoard, remote Nafis_TopSpeed), cached 30 s.
+	local boards: { [string]: { at: number, rows: { any }? } } = {}
+	local function boardText(id: string): string?
+		local entry = boards[id]
+		if not entry or os.clock() - entry.at > 30 then
+			boards[id] = { at = os.clock(), rows = entry and entry.rows }
+			task.spawn(function()
+				local remotes = ReplicatedStorage:FindFirstChild("Nafis")
+					and ReplicatedStorage.Nafis:FindFirstChild("Remotes")
+				local remote = remotes and remotes:FindFirstChild("Nafis_TopSpeed")
+				if not remote then
+					return
+				end
+				local ok, rows = pcall(function()
+					return (remote :: RemoteFunction):InvokeServer(id)
+				end)
+				if ok and type(rows) == "table" then
+					boards[id] = { at = os.clock(), rows = rows }
+					if pickedId == id then
+						render()
+					end
+				end
+			end)
+		end
+		local rows = entry and entry.rows
+		if not rows or #rows == 0 then
+			return nil
+		end
+		local parts = {}
+		for i = 1, math.min(3, #rows) do
+			table.insert(parts, `{i}. {rows[i].Name} {math.floor(rows[i].Mph)}`)
+		end
+		return "TOP SPEED: " .. table.concat(parts, "  ·  ") .. " mph"
+	end
+
 	local function findCar(id: string?): Garage.CarInfo?
 		if not state or not id then
 			return nil
@@ -666,6 +701,10 @@ function GarageShop.Start()
 		local tuned = (car :: any).TuneSummary
 		if car.Owned and tuned then
 			carBlurb.Text ..= `\nTUNED: {tuned}  (press T to tune)`
+		end
+		local records = boardText(car.Id)
+		if records then
+			carBlurb.Text ..= `\n{records}`
 		end
 		carBlurb.Visible = carBlurb.Text ~= ""
 		-- Compare with the car you drive: green / red difference after each value.
