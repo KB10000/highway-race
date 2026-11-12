@@ -33,6 +33,27 @@ local function handlingScore(vehicle: CarConfig.Vehicle): number
 	return math.clamp(math.floor((vehicle.SteerRateHigh - 0.5) / 0.6 * 100 + 0.5), 0, 100)
 end
 
+-- Short text for the garage card of a tuned car ("6 stages · 2 exhaust parts"), nil when stock.
+local function tuneSummary(id: string, data: any): string?
+	local tune = data.Tune and data.Tune[id]
+	if type(tune) ~= "table" then
+		return nil
+	end
+	local stages, parts = 0, 0
+	for _, s in (if type(tune.Stages) == "table" then tune.Stages else {}) do
+		stages += tonumber(s) or 0
+	end
+	for _, v in (if type(tune.Exhaust) == "table" then tune.Exhaust else {}) do
+		if v ~= "Stock" and v ~= false then
+			parts += 1
+		end
+	end
+	if stages == 0 and parts == 0 then
+		return nil
+	end
+	return `{stages} stage{if stages == 1 then "" else "s"} · {parts} exhaust part{if parts == 1 then "" else "s"}`
+end
+
 local function buildState(player: Player)
 	local data = PlayerData.Get(player)
 	if not data then
@@ -68,6 +89,7 @@ local function buildState(player: Player)
 			Paint = (data.Paint or {})[id] or 0,
 			Stars = (vehicle :: any).Stars, -- 1..7
 			Real = (vehicle :: any).Real, -- stock specs: Hp, Torque, ZeroTo60, TopMph, Drive, EngineName, Induction
+			TuneSummary = tuneSummary(id, data), -- "2 stages · 1 exhaust part" or nil when stock
 		})
 	end
 	table.sort(cars, function(a, b)

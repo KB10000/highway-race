@@ -622,6 +622,10 @@ function GarageShop.Start()
 			then `{real.Hp} hp  ·  {real.Torque} lb-ft  ·  0-60 {real.ZeroTo60}s  ·  {real.TopMph} mph  ·  {real.Drive}`
 			else nil
 		carBlurb.Text = if specs and car.Blurb then `{specs}\n{car.Blurb}` else (specs or car.Blurb or "")
+		local tuned = (car :: any).TuneSummary
+		if car.Owned and tuned then
+			carBlurb.Text ..= `\nTUNED: {tuned}  (press T to tune)`
+		end
 		carBlurb.Visible = carBlurb.Text ~= ""
 		setBar(speedFill, car.MaxSpeedMph / maxSpeed)
 		speedValue.Text = `{math.floor(car.MaxSpeedMph)} mph`
