@@ -645,6 +645,35 @@ SPECS["NissonZed"] = scaled(  # Nisson Zed: long-nose sports coupe, yellow
     "Coupe", "NissonZedCar", (0.95, 0.72, 0.08), 15.0, 7.2, height=0.9, wheel_r=1.25, wheel_w=1.15
 )
 
+# Tier 3 + 4 (2026-11-12): Muscle 16 x 7.2, SportSedan 14.5 x 7.1, Coupe 15 x 7.2, Supercar 15.5 x 7.4.
+SPECS["Stallion"] = scaled(  # Fjord Stallion 5.0: muscle fastback, blue
+    "Muscle", "StallionCar", (0.1, 0.22, 0.62), 16.0, 7.2, height=0.95
+)
+SPECS["BmvM3"] = scaled(  # BMV M3 Comp: aggressive sport sedan, green
+    "Sedan", "BmvM3Car", (0.32, 0.58, 0.22), 14.5, 7.1, height=0.9, ride=-0.12, wheel_r=1.25, wheel_w=1.15
+)
+SPECS["Suprema"] = scaled(  # Toyoda Suprema Mk4: rounded 90s coupe, orange-red
+    "Coupe", "SupremaCar", (0.85, 0.2, 0.06), 15.0, 7.2, height=0.88, wheel_r=1.22, wheel_w=1.1
+)
+SPECS["MercC63"] = scaled(  # Mersedez C63 AMV: muscular luxury sedan, near-black
+    "Sedan", "MercC63Car", (0.13, 0.13, 0.15), 14.5, 7.1, height=0.92, ride=-0.1, wheel_r=1.22, wheel_w=1.1
+)
+SPECS["AvdiRS3"] = scaled(  # Avdi RS3: compact sport sedan, green
+    "Sedan", "AvdiRS3Car", (0.14, 0.38, 0.24), 14.5, 7.1, height=0.92, ride=-0.12, wheel_r=1.2, wheel_w=1.1
+)
+SPECS["Porshe991"] = scaled(  # Porshe 991 S: rear-engined sports coupe, low round roof, white
+    "Starter", "Porshe991Car", (0.92, 0.92, 0.9), 15.0, 7.2, height=0.88, wheel_r=1.22, wheel_w=1.15
+)
+SPECS["CorvettZR1"] = scaled(  # Corvett Z06: mid-engine supercar, red
+    "Supercar", "CorvettZR1Car", (0.8, 0.05, 0.05), 15.5, 7.4, height=1.0, wheel_w=1.25
+)
+SPECS["NissonGTX"] = scaled(  # Nisson GT-X: heavy all-wheel-drive GT, grey
+    "GT", "NissonGTXCar", (0.4, 0.42, 0.45), 15.0, 7.2, height=1.02, wheel_w=1.2
+)
+SPECS["AvdiR8"] = scaled(  # Avdi R8 V10: mid-engine supercar, dark blue
+    "Supercar", "AvdiR8Car", (0.06, 0.1, 0.3), 15.5, 7.4, height=1.0, wheel_w=1.2
+)
+
 
 # Emergency traffic (Server/Traffic, rare): light bars "LightBarA" / "LightBarB" flash in
 # turn at runtime (Client/CarLights). Exported as TrafficAmbulance / TrafficFireTruck.
