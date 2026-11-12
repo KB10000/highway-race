@@ -2,6 +2,7 @@
 -- Bastion roof gun, server side (overnight plan B10-B13). Remote Nafis_Turret (RemoteEvent):
 --   client -> server  ("Fire", aimPoint: Vector3)   one shot towards a world point
 --   server -> clients ("Tracer", from, to, hit: boolean)   for the tracer / impact visuals
+--   server -> shooter ("Marker", kill: boolean)   your shot damaged (or destroyed) a target
 -- Who may shoot: the player in the car's GunnerSeat, or the driver while the gunner seat is
 -- empty (solo play). The server owns everything else: fire rate + heat, the ray (from the
 -- roof TurretMount, max RANGE, never through the shooter's own car), hit points per target
@@ -75,17 +76,18 @@ local function targetOf(part: BasePart): (Model?, string?)
 	return nil, nil
 end
 
-local function onHit(shooter: Player, ownCar: Model, target: Model, kind: string, at: Vector3, dir: Vector3)
+-- Returns "hit" or "kill" when the shot damaged the target (for the shooter's hit marker).
+local function onHit(shooter: Player, ownCar: Model, target: Model, kind: string, at: Vector3, dir: Vector3): string?
 	if target == ownCar or target:GetAttribute(Contract.Attributes.Wrecked) then
-		return
+		return nil
 	end
 	if SafeZones.IsSafe(at) then
-		return
+		return nil
 	end
 	local left = (health[target] or HIT_POINTS[kind]) - 1
 	health[target] = left
 	if left > 0 then
-		return
+		return "hit"
 	end
 	health[target] = nil
 	local ownBody = ownCar.PrimaryPart
@@ -96,6 +98,7 @@ local function onHit(shooter: Player, ownCar: Model, target: Model, kind: string
 	if not target:GetAttribute(Contract.Attributes.Wrecked) then
 		Contract.WreckCar(target, dir * 60 + Vector3.new(0, 25, 0))
 	end
+	return "kill"
 end
 
 -- lihfolk-ignore: remote-unvalidated-args (action is compared to "Fire", aim is typeof-checked + NaN-checked)
@@ -156,7 +159,10 @@ remote.OnServerEvent:Connect(function(player: Player, action: any, aim: any)
 	if result then
 		local target, kind = targetOf(result.Instance)
 		if target and kind then
-			onHit(player, car, target, kind, result.Position, dir)
+			local outcome = onHit(player, car, target, kind, result.Position, dir)
+			if outcome then
+				remote:FireClient(player, "Marker", outcome == "kill")
+			end
 		end
 	end
 end)

@@ -167,7 +167,36 @@ local tracerFolder = Instance.new("Folder")
 tracerFolder.Name = "TurretTracers"
 tracerFolder.Parent = workspace
 
-remote.OnClientEvent:Connect(function(action: string, from: Vector3, to: Vector3, hit: boolean)
+-- Hit marker: the crosshair flashes red on a hit, and grows orange on a kill.
+local markerToken = 0
+local function hitMarker(kill: boolean)
+	markerToken += 1
+	local token = markerToken
+	local color = if kill then Color3.fromRGB(255, 150, 40) else Color3.fromRGB(255, 60, 60)
+	for _, line in crosshair:GetChildren() do
+		if line:IsA("Frame") then
+			line.BackgroundColor3 = color
+		end
+	end
+	crosshair.Size = if kill then UDim2.fromOffset(40, 40) else UDim2.fromOffset(30, 30)
+	task.delay(if kill then 0.35 else 0.12, function()
+		if markerToken ~= token then
+			return
+		end
+		for _, line in crosshair:GetChildren() do
+			if line:IsA("Frame") then
+				line.BackgroundColor3 = Color3.new(1, 1, 1)
+			end
+		end
+		crosshair.Size = UDim2.fromOffset(26, 26)
+	end)
+end
+
+remote.OnClientEvent:Connect(function(action: string, from: any, to: any, hit: any)
+	if action == "Marker" then
+		hitMarker(from == true)
+		return
+	end
 	if action ~= "Tracer" or typeof(from) ~= "Vector3" or typeof(to) ~= "Vector3" then
 		return
 	end
