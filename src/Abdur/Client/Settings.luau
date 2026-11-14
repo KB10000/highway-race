@@ -94,6 +94,22 @@ local function getGroup(name: string, parent: Instance): SoundGroup
 	return group
 end
 
+-- Mix gain per channel on top of the player's slider (play-test 2026-11-13: "too quiet, needs
+-- more impact and depth"). A slider at 100% plays the channel at this gain.
+local CHANNEL_GAIN = { Master = 1, Engine = 2.2, Siren = 1, Effects = 1.6 }
+
+local function addEffect(group: SoundGroup, className: string, props: { [string]: any })
+	if group:FindFirstChild("Mix" .. className) then
+		return
+	end
+	local effect = Instance.new(className)
+	effect.Name = "Mix" .. className
+	for key, value in props do
+		(effect :: any)[key] = value
+	end
+	effect.Parent = group
+end
+
 -- The SoundGroup for a channel ("Engine", "Siren", "Effects"), creating the tree if needed.
 function Settings.GetSoundGroup(channel: string): SoundGroup
 	if not groups.Master then
@@ -101,14 +117,23 @@ function Settings.GetSoundGroup(channel: string): SoundGroup
 		for _, name in { "Engine", "Siren", "Effects" } do
 			groups[name] = getGroup(name, groups.Master)
 		end
+		-- Depth: low-end boost on engines and impacts; a master compressor keeps the louder
+		-- mix from clipping when crashes, sirens and engines stack.
+		addEffect(groups.Engine, "EqualizerSoundEffect", { LowGain = 7, MidGain = 1.5, HighGain = -1, Priority = 5 })
+		addEffect(groups.Effects, "EqualizerSoundEffect", { LowGain = 6, MidGain = 1, HighGain = 0, Priority = 5 })
+		addEffect(
+			groups.Master,
+			"CompressorSoundEffect",
+			{ Threshold = -14, Ratio = 3, Attack = 0.01, Release = 0.15, GainMakeup = 2, Priority = 5 }
+		)
 	end
 	return groups[channel] or groups.Master
 end
 
 local function apply()
-	Settings.GetSoundGroup("Master").Volume = values.Master
+	Settings.GetSoundGroup("Master").Volume = values.Master * CHANNEL_GAIN.Master
 	for _, channel in { "Engine", "Siren", "Effects" } do
-		Settings.GetSoundGroup(channel).Volume = valuesByKey[channel]
+		Settings.GetSoundGroup(channel).Volume = valuesByKey[channel] * CHANNEL_GAIN[channel]
 	end
 	local player = Players.LocalPlayer
 	player:SetAttribute("PreferredCameraMode", values.CameraMode)
