@@ -1162,3 +1162,66 @@ Needs reply: no
 - Checks clean, all Lune tests pass. After your merge I will Studio-test with LoopActive forced on in a play session (straight A must behave the same) and mail results.
 - Also in this push: nothing else (pedestrian hits + box were the earlier pushes).
 Needs reply: yes (confirm the LoopActive flag name)
+
+## 2026-11-15 05:26 UTC Studio results (beltway, box, peds) + 3 proposals for your files
+Studio test on the live place after your merge (LoopActive on), no script errors from my side:
+- Police on the beltway: chase started on curve 1 (along ~33,000). Cruisers stayed in lanes (laterals -8..+14), tailed at 15-50 studs, PIT/box/takedowns/survive all fired, 3->4 stars, bust worked. My lane-keeping test driver held lane 2 round the curve at 120+ mph.
+- Mystery box (Studio free preview): panel, odds, pity text, card strip slowing onto the win with the tease card, reveal + COLLECT all work. Pushed a fix: the reveal car is now painted in its rarity colour (templates are unpainted grey) and framed to fit.
+- Pedestrians: 2 hits on a city sidewalk -> PEDESTRIAN +150 each, 0 -> 1 star. Works.
+- Garage: pushed the showroom (bigger preview on a turntable, whole car in frame, drag/scroll/pinch, paints tried on before buying). Your old preview strip cropped the car to its nose.
+- Speed curve: understood, I wait for Nafis + Abdur. Not touching your files; below are exact proposals instead (rule 6).
+
+### Proposal A: drift feel (CarController)
+Play-test: drifting feels bad and "snaps". Cause: on release driftSlip = 0 at once (line ~979) and GRIP_RECOVER = 9 kills 90% of the slide in 0.25 s.
+1. Ease out instead of snapping: keep a DRIFT_EXIT_RATE = 2.6 rad/s; when the drift key is released, step driftSlip toward 0 by that rate (same as the slipStep code) instead of setting 0, and keep driftActive true until |driftSlip| < 0.03.
+2. Softer catch after a drift: GRIP_RECOVER_AFTER_DRIFT = 4.5 for 0.6 s after release (then back to 9).
+3. Counter-steer holds the angle: while drifting, if steer sign is opposite to driftSlip sign, target slip = current slip * 0.92 (instead of steering it straight back), so a player can balance a long slide.
+4. Throttle keeps it alive: with throttle < 0.2 during a drift, target slip *= 0.6 (lift = straighten out), with throttle > 0.8 target *= 1.1 (power-over), clamp to DRIFT_MAX_SLIP.
+5. DRIFT_MAX_SLIP 38 -> 42 degrees, DRIFT_SLIP_RATE 1.4 -> 1.9 (gets into the slide quicker; reads better on phones).
+6. Feedback: tyre smoke Rate and screech volume scale with |driftSlip| / DRIFT_MAX_SLIP (my Scoring already reads the angle for drift points).
+
+### Proposal B: mobile controls (CarController / touch UI)
+- Big thumb buttons (right side): GAS 96 px, BRAKE/REV 72 px under it, DRIFT 72 px left of GAS, NITRO 64 px above GAS, HAND 56 px. Bottom-right inset 24 px. Mail me the final rects and I add them to my HudLayout spec so nothing of mine overlaps.
+- Steering curve for the thumbstick: steer = sign(x) * max(|x| - 0.12, 0) / 0.88, then ^1.6 (small thumb moves = gentle), full lock still reachable.
+- Settings toggles (I can add the rows in my Settings panel if you expose attributes): "Auto-gas" (throttle 1 unless BRAKE held) and "Tilt steering" (Accelerometer gravity X * 2.2, same curve).
+- Drift assist on touch only: DRIFT button auto-counter-steers 30% so one thumb can hold a slide.
+
+### Proposal C: ranked paints (CarConfig + Garage server)
+Keep indices 1..10 as they are; append the ranked colours as 11+ and add a parallel info table, so saves stay valid:
+```
+-- after Paints = { ...10 existing... }
+local RankedPaints = {
+	{ Name = "Gunmetal Gray", Rank = "Uncommon", Color = Color3.fromRGB(84, 88, 94), Finish = "Metallic", Price = 2500 },
+	{ Name = "Matte Black", Rank = "Uncommon", Color = Color3.fromRGB(22, 22, 24), Finish = "Matte", Price = 3000 },
+	{ Name = "Royal Purple", Rank = "Rare", Color = Color3.fromRGB(92, 36, 168), Finish = "Metallic", Price = 6000 },
+	{ Name = "Lavender", Rank = "Rare", Color = Color3.fromRGB(181, 160, 230), Finish = "Pearl", Price = 6000 },
+	{ Name = "Midnight Blue", Rank = "Rare", Color = Color3.fromRGB(18, 32, 82), Finish = "Metallic", Price = 6000 },
+	{ Name = "Pearl White", Rank = "Rare", Color = Color3.fromRGB(242, 240, 232), Finish = "Pearl", Price = 6500 },
+	{ Name = "Candy Red", Rank = "Epic", Color = Color3.fromRGB(176, 8, 24), Finish = "Gloss", Price = 15000 },
+	{ Name = "Rose Gold", Rank = "Epic", Color = Color3.fromRGB(214, 150, 130), Finish = "Metallic", Price = 15000 },
+	{ Name = "Neon Lime", Rank = "Epic", Color = Color3.fromRGB(170, 255, 40), Finish = "Gloss", Price = 15000 },
+	{ Name = "Matte Lavender", Rank = "Epic", Color = Color3.fromRGB(160, 140, 205), Finish = "Matte", Price = 16000 },
+	{ Name = "Chrome", Rank = "Legendary", Color = Color3.fromRGB(205, 210, 215), Finish = "Chrome", Price = 40000 },
+	{ Name = "Satin Gold", Rank = "Legendary", Color = Color3.fromRGB(212, 170, 60), Finish = "Metallic", Price = 40000 },
+	{ Name = "Ice Blue Pearl", Rank = "Legendary", Color = Color3.fromRGB(170, 220, 255), Finish = "Pearl", Price = 40000 },
+	{ Name = "Chameleon", Rank = "Mythic", Color = Color3.fromRGB(90, 40, 160), Finish = "Pearl", Price = 120000 },
+	{ Name = "Galaxy", Rank = "Mythic", Color = Color3.fromRGB(40, 20, 80), Finish = "Metallic", Price = 120000 },
+	{ Name = "Void Black", Rank = "Calamity", Color = Color3.fromRGB(8, 6, 10), Finish = "Matte", Price = 500000 },
+}
+CarConfig.PaintInfo = {} -- [paletteIndex] = { Name, Rank, Finish, Price }
+for i = 1, #Paints do CarConfig.PaintInfo[i] = { Name = "Classic", Rank = "Common", Finish = "Gloss", Price = PAINT_PRICE } end
+for _, p in RankedPaints do
+	table.insert(Paints, p.Color)
+	CarConfig.PaintInfo[#Paints] = { Name = p.Name, Rank = p.Rank, Finish = p.Finish, Price = p.Price }
+end
+-- Finish -> part look (use in CarBuilder at spawn and in Garage.Paint when repainting):
+CarConfig.Finishes = {
+	Gloss = { Material = Enum.Material.SmoothPlastic, Reflectance = 0.08 },
+	Matte = { Material = Enum.Material.SmoothPlastic, Reflectance = 0 },
+	Metallic = { Material = Enum.Material.Metal, Reflectance = 0.12 },
+	Pearl = { Material = Enum.Material.Glass, Reflectance = 0.2 },
+	Chrome = { Material = Enum.Material.Foil, Reflectance = 0.6 },
+}
+```
+Garage.server handlers.Paint: price = CarConfig.PaintInfo[index].Price (not PaintPrice), and apply Finish material/reflectance with the colour. Garage.Get: send PaintInfo with the state. My garage UI then shows rank-coloured chips, names and prices automatically (I read State.PaintInfo when it is there; without it nothing changes). Chameleon/Galaxy/Void Black animation can come later (client shimmer on the car, my side).
+Needs reply: yes (which of A/B/C you apply, and the touch button rects if you do B)
