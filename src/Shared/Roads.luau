@@ -227,18 +227,26 @@ function Roads.Init()
 		return
 	end
 	built = true
-	local startAlong, endAlong = -200, Highway.Length + 400
+	-- The whole beltway loop: points at every grade change on straight A (the viaduct's
+	-- climbs), every 300 studs round the curves (chord error under 2 studs), and closed
+	-- with nextIds back onto itself.
+	local alongs = {
+		0,
+		Highway.ClimbStart,
+		Highway.ClimbEnd,
+		Highway.DescendStart,
+		Highway.DescendEnd,
+	}
+	local function curve(from: number, to: number)
+		local steps = math.ceil((to - from) / 300)
+		for i = 0, steps do
+			table.insert(alongs, from + (to - from) * i / steps)
+		end
+	end
+	curve(Highway.Curve1Start, Highway.StraightBStart)
+	curve(Highway.Curve2Start, Highway.LoopLength)
 	for _, side in { "N", "S" } do
 		for lane = 1, Highway.LaneCount do
-			-- Points at every grade change, so the lane follows the viaduct's climbs.
-			local alongs = {
-				startAlong,
-				Highway.ClimbStart,
-				Highway.ClimbEnd,
-				Highway.DescendStart,
-				Highway.DescendEnd,
-				endAlong,
-			}
 			local points = {}
 			for _, along in alongs do
 				table.insert(
@@ -259,6 +267,7 @@ function Roads.Init()
 			local prefix = `HW_{side}_`
 			Roads.AddLane(prefix .. lane, "Highway", points, {
 				speedMph = 65,
+				nextIds = { prefix .. lane },
 				left = if lane > 1 then prefix .. (lane - 1) else nil,
 				right = if lane < Highway.LaneCount then prefix .. (lane + 1) else nil,
 			})

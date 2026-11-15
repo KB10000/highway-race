@@ -73,10 +73,7 @@ local function finish(model: Model, collide: boolean)
 end
 
 local function at(along: number, lateral: number): Vector3
-	return Highway.Origin
-		+ Highway.Direction * along
-		+ Highway.GetRight() * lateral
-		+ Highway.Up * Highway.GetElevation(along)
+	return Highway.Point(along, lateral)
 end
 
 local function clearAt(along: number): boolean
@@ -169,7 +166,7 @@ for _, gantry in if map then map:GetDescendants() else {} do
 	local top, bottom = signText(along, if south then -1 else 1)
 	-- Only the face drivers approach (LookVector is the Front face's direction); the
 	-- other carriageway sees the plain back of the board.
-	local toward = -Highway.Direction * (if south then -1 else 1)
+	local toward = -Highway.DirectionAt(along) * (if south then -1 else 1)
 	local front = if board.CFrame.LookVector:Dot(toward) > 0 then Enum.NormalId.Front else Enum.NormalId.Back
 	for _, side in { front } do
 		local gui = Instance.new("SurfaceGui")
@@ -197,7 +194,7 @@ end
 
 -- Billboards beyond the verge, alternating sides (outside the carriageways).
 local side = 1
-for along = 1700, Highway.WrapDistance - 600, 1900 do
+for along = 1700, Highway.LoopLength - 600, 1900 do
 	if clearAt(along) then
 		local outer = Highway.GetRoadWidth() / 2 + Highway.ShoulderWidth + 34
 		local lateral = if side > 0 then outer else Highway.GetSouthboundOffset() - outer
@@ -206,7 +203,7 @@ for along = 1700, Highway.WrapDistance - 600, 1900 do
 		board.Name = "RoadsideBillboard"
 		finish(board, false)
 		-- Northbound-side boards face northbound drivers, southbound-side the other way.
-		face(board, along, lateral, if side > 0 then -Highway.Direction else Highway.Direction)
+		face(board, along, lateral, if side > 0 then -Highway.DirectionAt(along) else Highway.DirectionAt(along))
 		local screen = board:FindFirstChild("Face", true)
 		if screen and screen:IsA("BasePart") then
 			screen.Name = "ScreenFace"

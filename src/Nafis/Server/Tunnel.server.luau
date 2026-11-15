@@ -65,10 +65,7 @@ local function finish(model: Model)
 end
 
 local function at(along: number, lateral: number): Vector3
-	return Highway.Origin
-		+ Highway.Direction * along
-		+ Highway.GetRight() * lateral
-		+ Highway.Up * Highway.GetElevation(along)
+	return Highway.Point(along, lateral)
 end
 
 -- Remove light poles (and trees) that would poke through the roof.

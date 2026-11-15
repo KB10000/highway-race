@@ -93,3 +93,16 @@ Two long straights joined by two big half-circle curves. One closed road, no tel
   - Far towers use low-detail LOD models so they render from 10,000+ studs.
   - Every tower floor is generated with its own theme (office, club, garden, lab, apartment,
     abandoned, aquarium, ...). Floors are built when a player comes near, and removed after.
+
+## Connector highways: the maze (Nafis, 2026-11-15)
+"A very big beltway, and highways from everywhere connecting from the beltway towards the city,
+like a puzzle / maze, looping up and looping down."
+- **Phase 2** (after the loop works): 6-8 connector freeways from beltway interchanges into the city,
+  meeting the city's frontage avenues and the straight-A viaduct.
+- **Stacked interchanges** where they meet: flyover ramps on 2-4 levels (up to ~120 studs high),
+  loop ramps (cloverleaf 270-degree turns) and long sweeping elevated curves crossing over and under
+  each other. Picking the right ramp is part of a chase.
+- Code: Highway grows from one path into a road graph. Each connector is its own path (a spline of
+  arcs and straights with elevation) with the same Point / Locate / FrameAt API. Traffic and police
+  follow paths through the graph. The beltway stays road 1.
+- Built from the same tiles (short pieces on curves) plus Blender pillars, decks and gantries.

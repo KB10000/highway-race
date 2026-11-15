@@ -105,7 +105,7 @@ end
 
 local function laneLateral(lane: number, south: boolean): number
 	if south then
-		return Highway.GetLateralOffset(Highway.GetSouthboundLaneCenter(lane, 0))
+		return Highway.GetSouthboundOffset() + Highway.GetRoadWidth() / 2 - (lane - 0.5) * Highway.LaneWidth
 	end
 	return (lane - 0.5) * Highway.LaneWidth - Highway.GetRoadWidth() / 2
 end
@@ -141,16 +141,17 @@ local function removeTraffic(model: Model)
 end
 
 local function canSpawnAt(lane: number, south: boolean, along: number, playerCars: { PlayerCar }): boolean
-	if along < 50 or along > Highway.WrapAt - 100 then
-		return false
-	end
 	for _, car in traffic do
-		if car.lane == lane and car.south == south and math.abs(car.along - along) < TrafficConfig.MinGap then
+		if
+			car.lane == lane
+			and car.south == south
+			and math.abs(Highway.Delta(along, car.along)) < TrafficConfig.MinGap
+		then
 			return false
 		end
 	end
 	for _, playerCar in playerCars do
-		if math.abs(playerCar.along - along) < TrafficConfig.PlayerClearance then
+		if math.abs(Highway.Delta(along, playerCar.along)) < TrafficConfig.PlayerClearance then
 			return false
 		end
 	end
@@ -190,7 +191,7 @@ end
 
 local function spawnTraffic(lane: number, south: boolean, along: number)
 	local position = if south then Highway.GetSouthboundLaneCenter(lane, along) else Highway.GetLaneCenter(lane, along)
-	local heading = if south then -Highway.Direction else Highway.Direction
+	local heading = if south then -Highway.DirectionAt(along) else Highway.DirectionAt(along)
 	local colors = TrafficConfig.Colors
 	local kind = pickType(lane)
 	-- Now and then an ambulance or fire truck in the fast lane (once its model exists).
@@ -279,7 +280,7 @@ local function laneIsClear(car: TrafficCar, lane: number, playerCars: { PlayerCa
 		if other.lane ~= lane and other.pendingLane ~= lane then
 			continue
 		end
-		local ahead = (other.along - car.along) * sign
+		local ahead = Highway.Delta(car.along, other.along) * sign
 		local needAhead = TrafficConfig.MinGap + (if faster then 0 else CHANGE_GAP_EXTRA)
 		local needBehind = TrafficConfig.MinGap + (if faster then CHANGE_GAP_EXTRA else 0)
 		if ahead >= 0 and ahead < needAhead or ahead < 0 and -ahead < needBehind then
@@ -289,7 +290,7 @@ local function laneIsClear(car: TrafficCar, lane: number, playerCars: { PlayerCa
 	local targetLateral = laneLateral(lane, car.south)
 	for _, playerCar in playerCars do
 		if
-			math.abs(playerCar.along - car.along) < PLAYER_CLEAR
+			math.abs(Highway.Delta(car.along, playerCar.along)) < PLAYER_CLEAR
 			and math.abs(playerCar.lateral - targetLateral) < Highway.LaneWidth
 		then
 			return false
@@ -341,7 +342,7 @@ local function yieldToPolice(car: TrafficCar, now: number, sirens: { Siren }, pl
 	end
 	local sign = if car.south then -1 else 1
 	for _, siren in sirens do
-		local behind = (car.along - siren.along) * sign
+		local behind = Highway.Delta(siren.along, car.along) * sign
 		if siren.south == car.south and behind > 0 and behind < YIELD_RANGE then
 			if math.abs(siren.lateral - car.lateral) < Highway.LaneWidth * 1.4 then
 				car.yieldUntil = now + YIELD_SECONDS
@@ -405,7 +406,7 @@ local function updateLaneChange(car: TrafficCar, now: number, playerCars: { Play
 		local sign = if car.south then -1 else 1
 		for _, other in traffic do
 			if other ~= car and other.south == car.south and other.lane == car.lane then
-				local ahead = (other.along - car.along) * sign
+				local ahead = Highway.Delta(car.along, other.along) * sign
 				if ahead > 0 and ahead < 70 then
 					want = math.min(want, other.speed)
 				end
@@ -432,7 +433,7 @@ end
 local function countNear(along: number): number
 	local count = 0
 	for _, car in traffic do
-		local relative = car.along - along
+		local relative = Highway.Delta(along, car.along)
 		if relative > -TrafficConfig.DespawnBehind and relative < TrafficConfig.DespawnAhead then
 			count += 1
 		end
@@ -446,14 +447,9 @@ local function populate()
 	-- Remove traffic no player can see, or that fell off the highway.
 	for model, car in traffic do
 		local keep = false
-		if
-			model.Parent
-			and car.along < Highway.WrapAt
-			and car.along > -150
-			and car.body.Position.Y > Highway.Origin.Y - 50
-		then
+		if model.Parent and car.body.Position.Y > Highway.Origin.Y - 50 then
 			for _, playerCar in playerCars do
-				local relative = car.along - playerCar.along
+				local relative = Highway.Delta(playerCar.along, car.along)
 				if relative > -TrafficConfig.DespawnBehind and relative < TrafficConfig.DespawnAhead then
 					keep = true
 					break
@@ -478,7 +474,7 @@ local function populate()
 			attempts += 1
 			local sparse = countNear(playerCar.along) < wanted / 2
 			local minAhead = if sparse then 150 else TrafficConfig.SpawnAhead * 0.7
-			local along = playerCar.along + random:NextNumber(minAhead, TrafficConfig.SpawnAhead)
+			local along = Highway.Wrap(playerCar.along + random:NextNumber(minAhead, TrafficConfig.SpawnAhead))
 			local lane = random:NextInteger(1, Highway.LaneCount)
 			local south = random:NextNumber() < ONCOMING_SHARE
 			if canSpawnAt(lane, south, along, playerCars) then
@@ -507,6 +503,14 @@ local function drive()
 		local position = car.body.Position
 		car.along = Highway.GetDistanceAlong(position)
 		car.lateral = Highway.GetLateralOffset(position)
+		-- Follow the beltway round its curves: drive axes and facing track the road direction.
+		local roadDir = Highway.DirectionAt(car.along)
+		local heading = if car.south then -roadDir else roadDir
+		if car.drive.PrimaryTangentAxis:Dot(heading) < 0.99999 then
+			car.drive.PrimaryTangentAxis = heading
+			car.drive.SecondaryTangentAxis = heading:Cross(Highway.Up)
+			car.rotation = CFrame.lookAt(Vector3.zero, heading)
+		end
 		-- The drive's sideways axis is the car's right, which is world -Right when southbound.
 		-- Human drivers wander a little inside their lane now and then: a slow ease
 		-- toward a new small offset, often back to the centre. Opens and closes gaps.
@@ -542,12 +546,12 @@ local function detectNearMisses()
 		local velocity = playerCar.body.AssemblyLinearVelocity
 		local speed = velocity.Magnitude
 		-- +1 when the player drives along Direction, -1 when driving south: "ahead" flips.
-		local heading = if velocity:Dot(Highway.Direction) >= 0 then 1 else -1
+		local heading = if velocity:Dot(Highway.DirectionAt(playerCar.along)) >= 0 then 1 else -1
 		local crashedRecently = lastCrash[player] ~= nil and now - lastCrash[player] < NearMissConfig.CrashGrace
 
 		for model, car in traffic do
 			local position = car.body.Position
-			local relative = (Highway.GetDistanceAlong(position) - playerCar.along) * heading -- > 0: ahead
+			local relative = Highway.Delta(playerCar.along, Highway.GetDistanceAlong(position)) * heading -- > 0: ahead
 			if math.abs(relative) > PASS_WINDOW then
 				state[model] = nil
 				continue

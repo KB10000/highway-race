@@ -13,13 +13,9 @@ Highway.Direction = Vector3.new(0, 0, -1)
 Highway.Up = Vector3.new(0, 1, 0)
 Highway.LaneCount = 4
 Highway.LaneWidth = 14 -- studs
-Highway.Length = 40000 -- studs
 Highway.ShoulderWidth = 10 -- studs on each side, outside the lanes
-
--- The highway loops: when a player car passes WrapAt it is moved back by
--- WrapDistance (same lane, same speed) and Contract.CarTeleported fires.
-Highway.WrapAt = Highway.Length - 400
-Highway.WrapDistance = Highway.Length - 800
+-- Highway.Length (= LoopLength) and the beltway path are defined at the bottom. The old
+-- straight road's WrapAt / WrapDistance teleport is gone: `along` wraps on its own.
 
 -- Unit vector pointing to the right-hand side of the road.
 function Highway.GetRight(): Vector3
@@ -31,13 +27,16 @@ function Highway.GetRoadWidth(): number
 end
 
 -- Signed sideways distance from the road's centre line (positive = right).
+-- On the beltway (below) "right" is the local right at that point of the loop.
 function Highway.GetLateralOffset(position: Vector3): number
-	return (position - Highway.Origin):Dot(Highway.GetRight())
+	local _, lateral = Highway.Locate(position)
+	return lateral
 end
 
--- Distance travelled along the highway from Origin.
+-- Position around the beltway loop, 0 .. LoopLength (wraps; see Highway.Delta).
 function Highway.GetDistanceAlong(position: Vector3): number
-	return (position - Highway.Origin):Dot(Highway.Direction)
+	local along = Highway.Locate(position)
+	return along
 end
 
 -- Lane index (1 = leftmost) for a world position, or nil when off the lanes
@@ -104,20 +103,14 @@ function Highway.GetSouthboundLaneCenter(lane: number, distanceAlong: number): V
 	-- Facing south, the driver's left is +Right, so lane 1 (left) is nearest the median.
 	local fromLeft = (lane - 0.5) * Highway.LaneWidth
 	local lateral = Highway.GetSouthboundOffset() + Highway.GetRoadWidth() / 2 - fromLeft
-	return Highway.Origin
-		+ Highway.Direction * distanceAlong
-		+ Highway.GetRight() * lateral
-		+ Highway.Up * Highway.GetElevation(distanceAlong)
+	return Highway.Point(distanceAlong, lateral)
 end
 
 -- World position of a lane's centre line at a given distance along the highway.
 function Highway.GetLaneCenter(lane: number, distanceAlong: number): Vector3
 	local fromLeft = (lane - 0.5) * Highway.LaneWidth
 	local lateral = fromLeft - Highway.GetRoadWidth() / 2
-	return Highway.Origin
-		+ Highway.Direction * distanceAlong
-		+ Highway.GetRight() * lateral
-		+ Highway.Up * Highway.GetElevation(distanceAlong)
+	return Highway.Point(distanceAlong, lateral)
 end
 
 -- Beltway (docs/design-beltway.md): the highway is one closed stadium-shaped loop.
@@ -137,6 +130,11 @@ Highway.Curve1Start = LA
 Highway.StraightBStart = LA + CURVE
 Highway.Curve2Start = 2 * LA + CURVE
 Highway.LoopLength = 2 * LA + 2 * CURVE
+Highway.Length = Highway.LoopLength
+-- Deprecated (Abdur's Police still reads them until it moves to Delta): nothing teleports
+-- any more; a jump of a whole LoopLength in `along` is the seam, as the old wrap was.
+Highway.WrapAt = math.huge
+Highway.WrapDistance = Highway.LoopLength
 
 local DIR = Highway.Direction
 local RIGHT = Highway.GetRight()

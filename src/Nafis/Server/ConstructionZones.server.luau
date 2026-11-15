@@ -95,10 +95,7 @@ end
 -- Places a copy of `model` on the shoulder. `travel` is the direction traffic drives on
 -- that carriageway; signs face against it, toward oncoming drivers.
 local function place(model: Model, along: number, lateral: number, travel: Vector3, name: string)
-	local position = Highway.Origin
-		+ Highway.Direction * along
-		+ Highway.GetRight() * lateral
-		+ Highway.Up * Highway.GetElevation(along)
+	local position = Highway.Point(along, lateral)
 	local facing = if FACE_FLIP then travel else -travel
 	local copy = model:Clone()
 	copy.Name = name
@@ -120,7 +117,7 @@ local function buildZone(along: number, south: boolean)
 	end
 	-- Southbound traffic drives the other way, so its zone runs toward -along.
 	local dir = if south then -1 else 1
-	local travel = Highway.Direction * dir
+	local travel = Highway.DirectionAt(along) * dir
 	place(sign, along - dir * SIGN_LEAD, lateral(signLateral), travel, "RoadWorkSign")
 	place(board, along - dir * BOARD_LEAD, lateral(signLateral - 1), travel, "ArrowBoard")
 	local count = math.floor(ZONE_LENGTH / CONE_SPACING)
@@ -140,7 +137,7 @@ end
 local zones = 0
 local along = CANDIDATE_FIRST
 local lastBuilt = -math.huge
-while along < Highway.WrapDistance - ZONE_LENGTH - 400 do
+while along < Highway.LoopLength - ZONE_LENGTH - 400 do
 	-- Alternate carriageways so both directions get roadwork; keep zones ~3k apart.
 	local south = zones % 2 == 1
 	if along - lastBuilt > 3000 and not blocked(along, south) then

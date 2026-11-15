@@ -12,7 +12,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Highway = Contract.Highway
 
-local ALONG = { 12500, 21500, 30500 }
+-- Two on straight A (the first is the outskirts lobby, PlayerCars) and two on straight B.
+local ALONG = { 12500, 21500, 55000, 70000 }
 local STATION_OFFSET = 26 -- studs from the shoulder's outer edge to the model's pivot
 local APRON_HALF_LENGTH = 48 -- along the road
 local APRON_DEPTH = 64 -- studs out from the shoulder edge
@@ -36,10 +37,8 @@ folder:SetAttribute("Owner", "Nafis")
 folder.Parent = root
 
 local shoulderEdge = Highway.GetRoadWidth() / 2 + Highway.ShoulderWidth
-local right = Highway.GetRight()
-
 local function surfaceAt(along: number, lateral: number): Vector3
-	return Highway.Origin + Highway.Direction * along + right * lateral + Highway.Up * Highway.GetElevation(along)
+	return Highway.Point(along, lateral)
 end
 
 -- Barriers, trees and poles in the way of the apron/opening (runtime only).
@@ -54,7 +53,7 @@ local function clearArea(along: number)
 		end
 		local position = model:GetPivot().Position
 		local lateral = Highway.GetLateralOffset(position)
-		local offset = math.abs(Highway.GetDistanceAlong(position) - along)
+		local offset = math.abs(Highway.Delta(along, Highway.GetDistanceAlong(position)))
 		local inOpening = name == "Barrier" and lateral > Highway.GetRoadWidth() / 2 and offset < OPENING_HALF
 		local onApron = lateral > shoulderEdge - 2
 			and lateral < shoulderEdge + APRON_DEPTH + 10
@@ -66,6 +65,7 @@ local function clearArea(along: number)
 end
 
 local function build(along: number, index: number)
+	local right = Highway.RightAt(along)
 	clearArea(along)
 	local holder = Instance.new("Model")
 	holder.Name = `FuelStation_{index}`
