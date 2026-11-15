@@ -34,8 +34,9 @@ local function buildState(player: Player, carId: string)
 		return nil
 	end
 	local t = carTune(data, carId)
+	local kit = Tuning.EffectiveKit(carId, t)
 	local slots = {}
-	for _, slot in Tuning.SlotsFor(carId) do
+	for _, slot in Tuning.SlotsFor(carId, kit) do
 		local stage = math.clamp(t.Stages[slot.Id] or 0, 0, Tuning.MaxStage)
 		table.insert(slots, {
 			Id = slot.Id,
@@ -71,14 +72,66 @@ local function buildState(player: Player, carId: string)
 			Options = options,
 		})
 	end
+	-- Forced induction kits: the fitted one keeps its stages; any other starts from stage 1.
+	local stage = t.Stages.Induction or 0
+	local kits = {}
+	for _, k in Tuning.InductionKits do
+		local fitted = k.Id == kit
+		table.insert(kits, {
+			Id = k.Id,
+			Name = k.Name,
+			Explain = k.Explain,
+			Factory = k.Id == Tuning.FactoryKit(carId),
+			Fitted = fitted,
+			Stage = if fitted then stage else 0,
+			NextPrice = Tuning.KitPrice(carId, k.Id, if fitted then stage + 1 else 1),
+		})
+	end
+	local gearings = {}
+	for _, g in Tuning.Gearings do
+		table.insert(gearings, {
+			Id = g.Id,
+			Name = g.Name,
+			Explain = g.Explain,
+			Price = Tuning.GearingPrice(carId, g),
+			Fitted = g.Id == (t.Gearing or "Stock"),
+		})
+	end
+	local cosmetics = {}
+	for _, group in Tuning.Cosmetics do
+		local options = {}
+		for _, option in group.Options do
+			table.insert(options, {
+				Id = option.Id,
+				Name = option.Name,
+				Color = option.Color,
+				Price = option.Price,
+				Fitted = option.Id == (t.Cosmetic[group.Id] or "Stock"),
+			})
+		end
+		table.insert(cosmetics, { Id = group.Id, Name = group.Name, Explain = group.Explain, Options = options })
+	end
+	local mod = Tuning.SoundMod(carId, t.Exhaust, t.Stages, kit)
+	local db = Tuning.Decibels(carId, mod.Loud * t.Loud)
 	return {
 		CarId = carId,
 		Cash = data.Cash,
 		Induction = Tuning.Induction(carId),
+		Kit = kit,
+		Kits = kits,
+		Gearings = gearings,
+		Cosmetics = cosmetics,
 		Slots = slots,
-		Exhaust = { Package = Tuning.UsesExhaustPackage(carId), Components = components },
-		Sound = { Loudness = t.Loud, Pops = t.Pops, Max = Tuning.SoundMod(carId, t.Exhaust, t.Stages) },
-		Dyno = { Stock = Tuning.DynoCurve(carId, {}), Tuned = Tuning.DynoCurve(carId, t.Stages) },
+		Exhaust = { Package = false, Components = components },
+		Sound = {
+			Loudness = t.Loud,
+			Pops = t.Pops,
+			Max = mod,
+			Db = db,
+			StockDb = Tuning.Decibels(carId, 0),
+			Range = Tuning.AudibleRange(db),
+		},
+		Dyno = { Stock = Tuning.DynoCurve(carId, nil), Tuned = Tuning.DynoCurve(carId, t) },
 	}
 end
 
@@ -108,7 +161,8 @@ function handlers.Get(player: Player, carId: string)
 end
 
 function handlers.BuyStage(player: Player, carId: string, slotId: any)
-	local slot = typeof(slotId) == "string" and Tuning.GetSlot(carId, slotId)
+	local tuneNow = carTune(PlayerData.Get(player) :: any, carId)
+	local slot = typeof(slotId) == "string" and Tuning.GetSlot(carId, slotId, Tuning.EffectiveKit(carId, tuneNow))
 	if not slot then
 		return result(player, carId, false, "Unknown part")
 	end
@@ -128,6 +182,80 @@ function handlers.BuyStage(player: Player, carId: string, slotId: any)
 		end
 	end)
 	return result(player, carId, true, `{slot.Name} stage {stage} fitted`)
+end
+
+-- Next stage of an induction kit. A kit the car doesn't have replaces the fitted one (its
+-- stages are lost) and starts at stage 1.
+function handlers.BuyKit(player: Player, carId: string, kitId: any)
+	local kit = typeof(kitId) == "string" and Tuning.GetKit(kitId)
+	if not kit then
+		return result(player, carId, false, "Unknown kit")
+	end
+	local data = PlayerData.Get(player) :: any
+	local t = carTune(data, carId)
+	local fitted = Tuning.EffectiveKit(carId, t) == kit.Id
+	local stage = if fitted then (t.Stages.Induction or 0) + 1 else 1
+	local price = Tuning.KitPrice(carId, kit.Id, stage)
+	if not price then
+		return result(player, carId, false, `{kit.Name} is maxed out`)
+	end
+	if data.Cash < price then
+		return result(player, carId, false, "Not enough cash")
+	end
+	save(player, carId, function(tune, d)
+		if d.Cash >= price then
+			d.Cash -= price
+			tune.InductionType = if kit.Id == Tuning.FactoryKit(carId) then nil else kit.Id
+			tune.Stages.Induction = stage
+		end
+	end)
+	return result(player, carId, true, `{kit.Name} stage {stage} fitted`)
+end
+
+function handlers.SetGearing(player: Player, carId: string, gearingId: any)
+	local gearing = typeof(gearingId) == "string" and Tuning.GetGearing(gearingId)
+	if not gearing then
+		return result(player, carId, false, "Unknown gearing")
+	end
+	local data = PlayerData.Get(player) :: any
+	if (carTune(data, carId).Gearing or "Stock") == gearing.Id then
+		return result(player, carId, false, `Already fitted: {gearing.Name}`)
+	end
+	local price = Tuning.GearingPrice(carId, gearing)
+	if data.Cash < price then
+		return result(player, carId, false, "Not enough cash")
+	end
+	save(player, carId, function(tune, d)
+		if d.Cash >= price then
+			d.Cash -= price
+			tune.Gearing = if gearing.Id == "Stock" then nil else gearing.Id
+		end
+	end)
+	return result(player, carId, true, `{gearing.Name} fitted`)
+end
+
+function handlers.BuyCosmetic(player: Player, carId: string, groupId: any, optionId: any)
+	if typeof(groupId) ~= "string" or typeof(optionId) ~= "string" then
+		return result(player, carId, false, "Unknown part")
+	end
+	local group, option = Tuning.GetCosmetic(groupId, optionId)
+	if not group or not option then
+		return result(player, carId, false, "Unknown part")
+	end
+	local data = PlayerData.Get(player) :: any
+	if (carTune(data, carId).Cosmetic[group.Id] or "Stock") == option.Id then
+		return result(player, carId, false, `Already fitted: {option.Name}`)
+	end
+	if data.Cash < option.Price then
+		return result(player, carId, false, "Not enough cash")
+	end
+	save(player, carId, function(tune, d)
+		if d.Cash >= option.Price then
+			d.Cash -= option.Price
+			tune.Cosmetic[group.Id] = if option.Id == "Stock" then nil else option.Id
+		end
+	end)
+	return result(player, carId, true, `{group.Name}: {option.Name}`)
 end
 
 function handlers.BuyExhaust(player: Player, carId: string, componentId: any, optionId: any)

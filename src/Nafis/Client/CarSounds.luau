@@ -64,6 +64,7 @@ type EngineState = {
 	nextLimiter: number, -- bank mode: os.clock() when the limiter one-shot may play again
 	whineSampled: boolean, -- the whine is the recorded spool / supercharger loop (shared sheet)
 	nextEngage: number, -- bank mode: os.clock() when the gear-engage clunk may play again
+	range: number, -- bank mode: RollOffMaxDistance applied to the layers (from SndRange)
 }
 
 local engines: { [Model]: EngineState } = {}
@@ -307,7 +308,14 @@ local function buildBank(state: EngineState, bank: { [string]: any }, isMine: bo
 		end
 	end
 	local real = (CarConfig.GetVehicle(state.vehicleId) :: any).Real
-	local ind = real and real.Induction or "NA"
+	-- The fitted induction kit (tuning shop) beats the factory type: TuneInduction attribute.
+	local kitAttr = state.car:GetAttribute("TuneInduction")
+	local ind = if kitAttr == "SingleTurbo"
+		then "Turbo"
+		elseif kitAttr == "TwinTurbo" then "TwinTurbo"
+		elseif kitAttr == "Supercharger" then "Supercharged"
+		elseif kitAttr == "NA" then "NA"
+		else real and real.Induction or "NA"
 	if isMine then
 		addShared(shared.IntakeRoar, "intake")
 		addShared(shared.ValveTick, "tick")
@@ -449,6 +457,7 @@ local function stop(state: EngineState)
 	state.stock = nil
 	state.bank = nil
 	state.whineSampled = false
+	state.range = 0
 	state.running = false
 	state.sampled = false
 end
@@ -494,6 +503,7 @@ local function onCarAdded(car: Instance)
 		nextLimiter = 0,
 		whineSampled = false,
 		nextEngage = 0,
+		range = 0,
 	}
 	car:SetAttribute("EngineName", profile.DisplayName)
 end
@@ -602,6 +612,17 @@ local function updateBank(
 	state.rpm += (target - state.rpm) * math.min(dt / 0.08, 1)
 	state.load += (throttle - state.load) * math.min(dt / 0.1, 1)
 	local rpm, onLoad = state.rpm, state.load
+	-- Audible distance from the exhaust (SndRange, studs): a straight-piped V12 carries for blocks.
+	local range = tonumber(car:GetAttribute("SndRange")) or 300
+	if range ~= state.range then
+		state.range = range
+		for _, layer in state.layers do
+			layer.sound.RollOffMaxDistance = range
+		end
+		if state.whine then
+			state.whine.RollOffMaxDistance = range
+		end
+	end
 	local atLimiter = ratio > 0.97 and throttle > 0.8
 
 	-- Core loops: idle is the bottom point of both the on-load and off-load sets.
