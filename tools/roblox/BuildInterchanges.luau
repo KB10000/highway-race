@@ -566,6 +566,44 @@ for _, path in paths do
 	task.wait()
 end
 
+-- HD visuals (tools/blender/interchanges.py -> Assets/Nafis/InterchangesHD/Interchange<n>):
+-- placed at each exit's origin (the bridge's middle point, rounded, y = 0); the parts above
+-- then become invisible colliders and the painted lines go.
+local hdFolder = ReplicatedStorage:FindFirstChild("Assets")
+hdFolder = hdFolder and hdFolder:FindFirstChild("Nafis")
+hdFolder = hdFolder and hdFolder:FindFirstChild("InterchangesHD")
+local hdPlaced = 0
+for index, spec in specs do
+	local template = hdFolder and hdFolder:FindFirstChild(`Interchange{index}`)
+	if template and template:IsA("Model") then
+		local mid = Highway.Point(spec.along, -53) -- the bridge crosses the median here
+		local model = template:Clone()
+		model:PivotTo(CFrame.new(math.floor(mid.X + 0.5), 0, math.floor(mid.Z + 0.5)))
+		for _, part in model:GetDescendants() do
+			if part:IsA("BasePart") then
+				part.Anchored = true
+				part.CanCollide = false
+				part.CanQuery = false
+				part.CanTouch = false
+			end
+		end
+		model.Parent = out
+		hdPlaced += 1
+		for _, folder in out:GetChildren() do
+			if folder:IsA("Folder") and string.match(folder.Name, `^Exit{index}_`) then
+				for _, part in folder:GetChildren() do
+					if part.Name == "EdgeLine" or part.Name == "CentreLine" or part.Name == "LaneDash" then
+						part:Destroy()
+					elseif part:IsA("BasePart") then
+						part.Transparency = 1
+						part.CastShadow = false
+					end
+				end
+			end
+		end
+	end
+end
+
 -- Exit signs beside the outer shoulder, 1,700 before each exit.
 for _, sign in signs do
 	local dir = Highway.DirectionAt(sign.along) * (if sign.south then -1 else 1)
@@ -613,4 +651,4 @@ for _, sign in signs do
 end
 
 out.Parent = root
-return `Built {#specs} interchanges, {#paths} roads, {#crossings} flyovers; cleared {removed}; {#out:GetDescendants()} instances`
+return `Built {#specs} interchanges ({hdPlaced} HD), {#paths} roads, {#crossings} flyovers; cleared {removed}; {#out:GetDescendants()} instances`
