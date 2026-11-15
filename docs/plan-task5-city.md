@@ -99,6 +99,16 @@ over the rivers. So:
 6. Play-test: spawn in the city (PlayerCars city slots), traffic, signals, NPCs, map, ambience.
    Restore Nafis's save after; save the place.
 
+## Step 4 progress
+- [x] 4a Shared/FloorThemes (c5de06d): 13 themes, Plan() lays out walls, a feature and clusters
+  with no overlaps and clear of the core (lune test tools/tests/floorthemes.luau); ThemeFor()
+  gives the lobby on floor 0, a penthouse theme on top and no repeats between neighbours.
+- [ ] 4b Client/TowerInterior furnishes the floor you stand on (parts tagged "Enterable" carry
+  Seed / FloorH / Walkable / Width / Depth / CoreMin / CoreMax). OfficeTower is tagged and names its
+  elevator floors after the themes. Written + linted, NOT committed: needs the InteriorKit import
+  and a Studio test (prop facing: front should face -Z after import).
+- [ ] 4c Skyline / zone buildings: lobby + elevator + Enterable marker per enterable building.
+
 ## Status
 - [ ] 1 ... [ ] 7 (update as steps land)
 
