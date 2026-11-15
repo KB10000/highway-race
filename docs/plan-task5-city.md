@@ -46,5 +46,25 @@ work").
 6. The 5 straight-A exits, once the old city strip at a 3000-9000 is cleared.
 7. Map (MapGui) and the traffic road graph follow from the data automatically. Check both.
 
+## Step 1 design notes (read CityLayout, 2026-11-15)
+- CityLayout today is built around straight A:
+  - avenue 0 is a one-way frontage beside each carriageway;
+  - the ramps (RampCorridor, ExitLead, RampSwing, RampClimb) drop from the highway onto the
+    frontage;
+  - the E side (x > 0) is already inside the loop, the W side outside it.
+- Plan: replace the highway as the grid's spine with a central boulevard at the city centre.
+  - Add CityLayout.Origin (x, a) = CENTRE (6000, 15000); AvenueX(side, k) measures from the
+    boulevard instead of the carriageway edge.
+  - StreetAlong(j) runs from Origin.a - span/2 to + span/2 (about 10 cross streets each way
+    inside INNER).
+  - Frontage avenue 0 becomes the boulevard's two sides, so it is no longer one-way. Drop the
+    ramp-corridor lanes from AddRoads; the city joins the network where the radials meet the
+    inner ring.
+  - Keep CityLayout.Point(x, along) as the one place that maps to world space, so callers mostly
+    follow the move automatically. Grep the callers for hard-coded alongs (3000..9000, 5000-5600,
+    PlazaAlong 6000, Rivers 2360-2872 / 9272-9784) and re-base them on CityLayout.Origin.
+- BuildCity.luau (tools/roblox) rebuilds the visible city from Get(). It needs re-running after
+  the move, and the old strip at a 3000-9000 must be cleared (it frees straight A for the 5 exits).
+
 ## Status
 - [ ] 1 ... [ ] 7 (update as steps land)
