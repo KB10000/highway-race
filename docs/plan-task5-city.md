@@ -66,5 +66,18 @@ work").
 - BuildCity.luau (tools/roblox) rebuilds the visible city from Get(). It needs re-running after
   the move, and the old strip at a 3000-9000 must be cleared (it frees straight A for the 5 exits).
 
+## Step 1 progress
+- [x] CityLayout.OffsetX / OffsetAlong (0 for now), Point() applies them, ToLocal() inverts,
+  Moved(), and Exits() returns {} while moved (no ramps). Commit with the offset at 0, so nothing
+  moves yet.
+- [ ] Switch every city caller that inverts world -> city through Highway.GetDistanceAlong /
+  GetLateralOffset / Locate to CityLayout.ToLocal:
+  - HeroTower 55-56, TechStore 50-51, OfficeTower (check)
+  - Ambience 71-93, Abdur CityDressing 58-70, Abdur CityLife 172-173 (mail Abdur's AI)
+  - PlayerCars 98-126 (city spawn slots), Roadside (only its city parts)
+  - Sidewalk heights use Highway.Origin.Y: fine
+- [ ] Set OffsetX = 6041 and OffsetAlong = 9000, re-run tools/roblox/BuildCity, clear the old
+  strip, play-test the city (traffic, signals, buildings, NPCs, map), then save the place.
+
 ## Status
 - [ ] 1 ... [ ] 7 (update as steps land)

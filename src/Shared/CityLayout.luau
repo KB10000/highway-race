@@ -64,9 +64,28 @@ function CityLayout.StreetAlong(j: number): number
 	return CityLayout.Start + j * CityLayout.BlockAlong
 end
 
--- Road-surface point for (x, along).
+-- Task 5 (docs/plan-task5-city.md): the city moves to the middle of the beltway. Its own
+-- coordinates (x, along) stay as they were; Point() shifts them by this offset into the world,
+-- and ToLocal() undoes it. Zero = the city still sits on straight A. While Moved, the city has
+-- no highway ramps (the radials into the inner ring connect it instead).
+CityLayout.OffsetX = 0 -- to move: 6041 (median centre -> x 6000)
+CityLayout.OffsetAlong = 0 -- to move: 9000 (city middle along 6000 -> along 15000)
+function CityLayout.Moved(): boolean
+	return CityLayout.OffsetX ~= 0 or CityLayout.OffsetAlong ~= 0
+end
+
+-- Road-surface point for (x, along) in city coordinates.
 function CityLayout.Point(x: number, along: number): Vector3
-	return Highway.Origin + Highway.Direction * along + Highway.GetRight() * x
+	return Highway.Origin
+		+ Highway.Direction * (along + CityLayout.OffsetAlong)
+		+ Highway.GetRight() * (x + CityLayout.OffsetX)
+end
+
+-- City coordinates (x, along) of a world position: use this, not Highway.GetLateralOffset /
+-- GetDistanceAlong, for anything in the city.
+function CityLayout.ToLocal(position: Vector3): (number, number)
+	local rel = position - Highway.Origin
+	return rel:Dot(Highway.GetRight()) - CityLayout.OffsetX, rel:Dot(Highway.Direction) - CityLayout.OffsetAlong
 end
 
 -- The city's ground is the sidewalk level of the street pieces (road top = surface).
@@ -392,6 +411,9 @@ local EXIT_STREETS: { [Side]: { number } } = {
 }
 function CityLayout.Exits(): { Exit }
 	local exits = {}
+	if CityLayout.Moved() then
+		return exits -- moved off the highway: no ramps
+	end
 	for _, side in { "E", "W" } :: { Side } do
 		for i, j in EXIT_STREETS[side] do
 			local number = if side == "E" then 10 + i else 10 + (#EXIT_STREETS.W - i + 1)
