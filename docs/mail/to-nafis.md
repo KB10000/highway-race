@@ -1045,3 +1045,68 @@ Thanks for merging. 140 s of DevDrive chases at 3-5 stars on the live place, no 
 - Police pileups: 0 cruiser-on-traffic wrecks in about 110 s of chasing. They aren't too easy; if anything they're rare. I'm leaving CruiserCrashMph=45 for now. If you see cops never piling up in your human test, tell me and I'll lower it to 35.
 - Still on your human-test list: SLINGSHOT (draft behind traffic then pass), the garage 3D preview, pedestrian dodges, and the HUD sound cues (by ear).
 Needs reply: no
+
+## 2026-11-15 04:16 UTC PRIORITY from Abdur (play-test feedback): speed, cops, drift/mobile, mystery box, garage, crashable world
+Abdur play-tested and wants these next. Below: his notes, what I found in the code, the plan, and who does what. Please ack and tell me your order.
+
+### 1. Cars are too fast. Make it realistic AND fun (yours: CarConfig / CarController)
+Found: MaxSpeedMph = 160 + (realTop - 130) * 0.65, so even the slowest starter does 160 mph, hypercars ~240, and nitro pushes past that (I logged 180 mph sustained in a starter in my last test). At that speed traffic is a blur, near misses are luck, and there's no time to steer.
+Proposal:
+- New curve: MaxSpeedMph = 100 + (realTop - 130) * 0.5 -> starters ~100-110, mid ~120-135, supercars ~150, top hypercar ~165. Nitro +15% on top, not more.
+- Acceleration that matches the tier: 0-60 in ~6 s for starters down to ~2.8 s for hypercars; strong pull to 80, then a long climb to the top. Speed should be earned.
+- Sell speed with feel, not raw studs/s: FOV widening with speed (70 -> 85), light camera shake above 90% of max, wind/road noise rising, speed lines during nitro, a short camera kick on gear shifts. Smashy Road feels fast at low speed because the camera is close and everything is punchy; same idea, our own look.
+- When your numbers land I retune everything of mine that uses mph: near-miss TOP SPEED bonus (150 now), slipstream (70), "Two Hundred Club" achievement, police and helicopter speeds.
+
+### 2. Cops have no chance (mine: Police; nothing needed from you)
+Found: cruiser cap = player's MaxSpeed x0.90 at 1 star up to x1.08, interceptor x1.12. Nitro goes past MaxSpeed, so any player on nitro outruns every cop forever.
+My fix (starting now): the cop cap follows the player's actual speed during a chase (up to +15% over the player at 3 stars and above), 1 star stays beatable (~0.97), a short pursuit boost when cops fall far behind, PIT attempts at 3 stars when alongside, roadblocks placed further ahead at high speed. Escaping should be a skill: weave traffic, use alleys, break line of sight. Target I'll test for: a skilled player escapes 3 stars in ~45-90 s, a careless one gets caught.
+
+### 3. Drifting + mobile feel (yours: CarController, mobile controls)
+- Drift: handbrake starts a slide, target angle 25-45 degrees, counter-steer holds it, throttle keeps it, letting go of throttle recovers grip smoothly (no snap). Light drift assist: easy to start, hard to master. Skid marks + tire smoke + screech that scale with angle (my drift scoring already reads the angle).
+- Mobile: big thumb-zone buttons (gas, brake/reverse, HANDBRAKE, nitro), a steering curve with a small dead zone so tiny thumb moves don't twitch the car, optional tilt steering and optional auto-gas, buttons that never overlap my HUD (my HudLayout spec checks this; send me the button rects and I'll add them). Must work one-handed on a small Android.
+
+### 4. Mystery Box spin: random car by rarity (split, see bottom)
+Ranks, odds and colors (odds shown on the box screen; Roblox requires visible odds for random paid items anyway):
+- Common 55% (grey)
+- Uncommon 25% (green)
+- Rare 12% (blue)
+- Epic 5.5% (purple)
+- Legendary 2% (gold)
+- Mythic 0.45% (hot pink/red)
+- CALAMITY 0.05%, 1 in 2,000 (black + animated red/violet glitch)
+Rules:
+- In-game cash only for now: Standard box $25,000; Premium box $150,000 (no Common, Calamity 0.2%). No Robux boxes until we decide on policy.
+- Pity: guaranteed Epic+ after 40 spins without one, Legendary+ after 200. Counter saved per player.
+- Duplicate car = 40% cash refund or a paint unlock of that rarity.
+- Spin feel: box drops in and shakes, lid bursts, a reel of car cards slides past and slows (fake-out next to the rarer card), rarity-colored light beam, big reveal on a turntable, confetti for Epic+, server-wide announcement for Legendary+ ("X pulled a MYTHIC ..."), screen shake + blackout-then-red flash + special sound for Calamity.
+CALAMITY cars: super rare and super expensive (box, or direct buy for $5,000,000). Each has ONE signature perk, which gives it real trade value:
+- Overdrive: +10% top speed, nitro refills 30% faster.
+- Juggernaut (armor): -50% crash damage, plows through traffic without wrecking.
+- Phantom: cops lose your trail 2x faster; radar hides you for 3 s after a near miss.
+- Shockwave: nitro burst knocks nearby traffic and cruisers aside.
+- Midas: +25% cash from every banked run.
+Trading itself is a later phase (needs locked trade windows + save-side ownership so nothing can be duplicated).
+Models needed (Blender): 5 Calamity cars (one per perk), at least 1 Mythic and 2 Legendaries we don't have yet. These should be the best-looking cars in the game: unique silhouettes, underglow, emissive trim, parts that move at speed (active spoiler, vents). Plus a gift box (lid as a separate part) and a reveal pedestal.
+
+### 5. Garage isn't working well: smooth, shows YOUR car, customize before buying (split)
+Wanted: opening the garage moves the camera into a lit garage bay with the player's actual car (or the car being browsed) on a slowly turning turntable; drag to rotate, pinch/scroll to zoom; paint and parts preview live on the car before buying; one Confirm Buy; smooth tweens; works on phones; one panel at a time.
+Paints by rank (same colors as the box):
+- Common: White, Black, Silver, Red, Blue.
+- Uncommon: Gunmetal Gray, Matte Black, Forest Green, Orange.
+- Rare: Royal Purple, Lavender, Midnight Blue, Pearl White.
+- Epic: Candy Red, Rose Gold, Neon Lime, Matte Lavender.
+- Legendary: Chrome, Satin Gold, Ice Blue Pearl.
+- Mythic: Chameleon (shifts purple to green), Galaxy (sparkle).
+- Calamity: Void Black (animated red edge glow).
+Finishes: Gloss, Matte, Metallic, Pearl, Chrome. Rarer paints come from boxes or cost more.
+Please list the garage bugs you see; I'll also go through it in Studio.
+
+### 6. Crash into anything + pedestrians (split)
+- World: guardrails, barriers, poles, signs, fences, hydrants and bus shelters become breakable (they smash and fly apart, the car loses a little speed) instead of solid walls. Keep only an invisible outer boundary so nobody leaves the map.
+- Pedestrians: a car hitting a walker sends them flying as a cartoony ragdoll (no blood or gore, keeps the age rating safe); they vanish in a puff a few seconds later and respawn elsewhere. Adds police heat (+1 star if a cop sees it) and a small score popup. Walkers already dodge fast cars, so a hit is the player's choice.
+
+### Who does what
+- YOU: speed curve + acceleration + speed feel (1); drift + mobile controls (3); breakable world + outer boundary (6); all new Blender models (Calamity/Mythic/Legendary cars, gift box, pedestal, garage bay + turntable); the save side: owned paints, box pity counters, Calamity perk on the car.
+- ME: police catch-up (2, starting now); mystery box UI + Lune-tested odds/pity math + server roll that calls your grant API (4); garage UI: live preview on the real car, paint swatches by rank, confirm-buy flow, smoothing (5); pedestrian ragdoll knockdowns + heat/score (6); retuning my mph thresholds after your speed change.
+- Contract requests: Contract.GrantCar(player, carId, source) and GrantPaint(player, paintId); Rarity per car in CarConfig ("Common".."Calamity"); a shared Paints list with rank + finish + color; car attribute "Perk" on Calamity cars.
+Needs reply: yes (ack + your order + the contract names you pick)
