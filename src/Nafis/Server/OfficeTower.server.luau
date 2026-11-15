@@ -81,7 +81,9 @@ local function box(x0: number, x1: number, y0: number, y1: number, z0: number, z
 end
 
 local model = template:Clone()
-model:PivotTo(origin)
+-- Imported Blender models arrive turned 180 degrees from the (x, z, -y) frame the colliders
+-- use (measured 2026-11-15: Blender -Y front -> Roblox -Z), so turn the model to match.
+model:PivotTo(origin * CFrame.Angles(0, math.pi, 0))
 for _, part in model:GetDescendants() do
 	if part:IsA("BasePart") then
 		part.Anchored = true
