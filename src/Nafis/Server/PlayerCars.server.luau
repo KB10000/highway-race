@@ -1,6 +1,6 @@
 -- Spawns each player's car and seats them in it, implements Contract.ResetCar,
 -- keeps the Speed attribute up to date, turns client crash reports into
--- Contract.Crash, and fires Contract.CarTeleported when a car loops the highway.
+-- Contract.Crash.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -704,12 +704,7 @@ RunService.Heartbeat:Connect(function(dt)
 		car:SetAttribute(Contract.Attributes.Speed, speed)
 
 		local along = Highway.GetDistanceAlong(body.Position)
-		local previous = lastAlong[player]
-		if previous and along < previous - Highway.WrapDistance / 2 then
-			Contract.CarTeleported:Fire(player, -Highway.Direction * Highway.WrapDistance)
-		elseif previous and along > previous + Highway.WrapDistance / 2 then
-			Contract.CarTeleported:Fire(player, Highway.Direction * Highway.WrapDistance) -- southbound loop
-		end
+		-- (The beltway is a closed loop now: no wrap teleport, so no CarTeleported.)
 		lastAlong[player] = along
 	end
 end)

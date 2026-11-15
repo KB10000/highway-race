@@ -31,13 +31,10 @@ local function makeRamp(along: number, south: boolean): WedgePart
 	-- car, while the inner edge stays clear of outer-lane traffic (its sides reach ~26.4).
 	local edge = Highway.GetRoadWidth() / 2 + Highway.ShoulderWidth / 2 - 0.5
 	local lateral = if south then Highway.GetSouthboundOffset() - edge else edge
-	local surface = Highway.Origin
-		+ Highway.Direction * along
-		+ Highway.GetRight() * lateral
-		+ Highway.Up * Highway.GetElevation(along)
+	local surface = Highway.Point(along, lateral)
 	local center = surface + Highway.Up * (SIZE.Y / 2)
 	-- A WedgePart is low at its -Z end: point -Z at oncoming cars.
-	local facing = if south then Highway.Direction else -Highway.Direction
+	local facing = if south then Highway.DirectionAt(along) else -Highway.DirectionAt(along)
 	local ramp = Instance.new("WedgePart")
 	ramp.Name = "JumpRamp"
 	ramp.Size = SIZE
@@ -142,7 +139,7 @@ local function clearFlight(rampAlong: number, south: boolean)
 end
 
 local along = FIRST
-while along < Highway.WrapAt - 400 do
+while along < Highway.LoopLength - 400 do
 	local north = clearSpot(along, false)
 	if not onSlope(north) then
 		local ramp = makeRamp(north, false)

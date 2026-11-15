@@ -38,19 +38,69 @@ map.Name = "Map"
 map:SetAttribute("Owner", "Nafis")
 map.Parent = root
 
-local right = Highway.GetRight()
 local roadWidth = Highway.GetRoadWidth()
 local fullWidth = roadWidth + 2 * Highway.ShoulderWidth
 local surface = Highway.Origin.Y
-local startAlong = -200
-local endAlong = Highway.Length + 400
+-- The beltway loop (docs/design-beltway.md): along 0 .. LoopLength, closed.
+local startAlong = 0
+local endAlong = Highway.LoopLength
 
--- `south` = face the southbound direction of travel (against Highway.Direction).
+-- `south` = face the southbound direction of travel (against the loop's direction).
 local function placeAt(lateral: number, along: number, y: number, south: boolean?): CFrame
-	local flat = Highway.Origin + Highway.Direction * along + right * lateral
+	local flat = Highway.Point(along, lateral)
 	local position = Vector3.new(flat.X, y, flat.Z)
-	local facing = if south then -Highway.Direction else Highway.Direction
+	local direction = Highway.DirectionAt(along)
+	local facing = if south then -direction else direction
 	return CFrame.lookAt(position, position + facing)
+end
+
+-- Road pieces round the loop: { centre along, length }. 256 tiles on the straights (straight
+-- A keeps its old tile edges at -200 + 256n, which the viaduct grades line up with), ~64 on
+-- the curves so the tangent pieces meet without visible gaps.
+local function pieceList(): { { along: number, len: number } }
+	local list = {}
+	local function span(from: number, to: number, target: number)
+		local n = math.max(1, math.floor((to - from) / target + 0.5))
+		local len = (to - from) / n
+		for i = 0, n - 1 do
+			table.insert(list, { along = from + len * (i + 0.5), len = len })
+		end
+	end
+	local first = 56 -- -200 + 256
+	local last = first + math.floor((Highway.StraightLength - first) / 256) * 256
+	span(0, first, 64)
+	span(first, last, 256)
+	span(last, Highway.StraightBStart, 64)
+	span(Highway.StraightBStart, Highway.Curve2Start, 256)
+	span(Highway.Curve2Start, Highway.LoopLength, 64)
+	return list
+end
+
+-- Stretches a placed piece along the road (`frame`'s look direction) by `k`, about `frame`.
+local function stretchAlong(model: Instance, frame: CFrame, k: number)
+	if math.abs(k - 1) < 1e-4 then
+		return
+	end
+	local look = frame.LookVector
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			local l = frame:ToObjectSpace(part.CFrame)
+			local p = l.Position
+			local cf = part.CFrame
+			local ax = math.abs(cf.RightVector:Dot(look))
+			local ay = math.abs(cf.UpVector:Dot(look))
+			local az = math.abs(cf.LookVector:Dot(look))
+			local s = part.Size
+			if az >= ax and az >= ay then
+				part.Size = Vector3.new(s.X, s.Y, s.Z * k)
+			elseif ax >= ay then
+				part.Size = Vector3.new(s.X * k, s.Y, s.Z)
+			else
+				part.Size = Vector3.new(s.X, s.Y * k, s.Z)
+			end
+			part.CFrame = frame * CFrame.new(p.X, p.Y, p.Z * k) * l.Rotation
+		end
+	end
 end
 
 -- Like placeAt, but on the highway: raised by Highway.GetElevation and pitched to the
@@ -182,40 +232,72 @@ local function buildFromMeshes()
 	local BUILDING_CHANCE = 0.35 -- per tile side
 	local rng = Random.new(20261110) -- fixed seed: the same map every rebuild
 	local tiles = 0
-	local along = startAlong + TILE / 2
-	while along - TILE / 2 < endAlong do
+	for _, entry in pieceList() do
+		local along, len = entry.along, entry.len
+		local curved = math.abs(len - TILE) > 1 -- short pieces: curves and the joins
+		-- Curve pieces overlap their neighbours slightly so the tangent joints never gap.
+		local k = (if curved then len + 1.5 else len) / TILE
 		tiles += 1
 		local chunk = Instance.new("Folder")
 		chunk.Name = `Tile_{tiles}`
 
-		local road = place(pieces.road :: Model, chunk, hwAt(0, along, surface - 1))
-		setup(road, function(part)
-			if part.Name == "Markings" then
-				decal(part :: any)
-			else
-				part.CanCollide = true
-				CollectionService:AddTag(part, "Road")
-			end
-		end)
-		-- Southbound carriageway: same road tile, turned to face south, across the median.
-		local carriageways = { 0 }
-		if southCentre then
-			table.insert(carriageways, southCentre)
-			local southRoad = place(pieces.road :: Model, chunk, hwAt(southCentre, along, surface - 1, true))
-			setup(southRoad, function(part)
+		-- A road piece for one carriageway. On short pieces the tile's own markings would
+		-- squash, so they are replaced by lines placed here.
+		local function roadPiece(centre: number, south: boolean?)
+			local frame = hwAt(centre, along, surface - 1, south)
+			local road = place(pieces.road :: Model, chunk, frame)
+			stretchAlong(road, frame, k)
+			setup(road, function(part)
 				if part.Name == "Markings" then
-					decal(part :: any)
+					if curved then
+						part:Destroy()
+					else
+						decal(part :: any)
+					end
 				else
 					part.CanCollide = true
 					CollectionService:AddTag(part, "Road")
 				end
 			end)
+			if curved then
+				local white = Color3.fromRGB(232, 232, 226)
+				for _, x in { -roadWidth / 2 + 0.6, roadWidth / 2 - 0.6 } do
+					local line = makePart(
+						chunk,
+						"EdgeLine",
+						Vector3.new(0.5, 0.05, len + 1.5),
+						hwAt(centre + x, along, surface + 0.03, south),
+						white,
+						Enum.Material.SmoothPlastic
+					)
+					decal(line)
+				end
+				for lane = 1, Highway.LaneCount - 1 do
+					local dash = makePart(
+						chunk,
+						"LaneDash",
+						Vector3.new(0.45, 0.05, DASH_LENGTH),
+						hwAt(centre - roadWidth / 2 + lane * Highway.LaneWidth, along, surface + 0.03, south),
+						white,
+						Enum.Material.SmoothPlastic
+					)
+					decal(dash)
+				end
+			end
+		end
+
+		roadPiece(0)
+		-- Southbound carriageway: same road tile, turned to face south, across the median.
+		local carriageways = { 0 }
+		if southCentre then
+			table.insert(carriageways, southCentre)
+			roadPiece(southCentre, true)
 			-- Median floor between the two inner barriers.
 			local medianWidth = -(southCentre + fullWidth)
 			makePart(
 				chunk,
 				"Median",
-				Vector3.new(medianWidth, 1, TILE),
+				Vector3.new(medianWidth, 1, TILE * k),
 				hwAt(-fullWidth / 2 - medianWidth / 2, along, surface - 0.5),
 				Color3.fromRGB(150, 150, 145),
 				Enum.Material.Concrete
@@ -223,8 +305,9 @@ local function buildFromMeshes()
 		end
 		for _, centre in carriageways do
 			for _, side in { -1, 1 } do
-				local barrier =
-					place(pieces.barrier :: Model, chunk, hwAt(centre + side * (fullWidth / 2 + 1), along, surface))
+				local barrierFrame = hwAt(centre + side * (fullWidth / 2 + 1), along, surface)
+				local barrier = place(pieces.barrier :: Model, chunk, barrierFrame)
+				stretchAlong(barrier, barrierFrame, k)
 				setup(barrier, function(part)
 					CollectionService:AddTag(part, "Barrier")
 				end)
@@ -235,7 +318,7 @@ local function buildFromMeshes()
 			local grass = makePart(
 				chunk,
 				"Grass",
-				Vector3.new(GRASS_WIDTH, 1, TILE),
+				Vector3.new(GRASS_WIDTH, 1, TILE * k),
 				placeAt(edge + side * (BARRIER_SIZE.X + GRASS_WIDTH / 2), along, surface - 0.6),
 				Color3.fromRGB(70, 120, 55),
 				Enum.Material.Grass
@@ -250,7 +333,7 @@ local function buildFromMeshes()
 			makePart(
 				chunk,
 				"UnderViaduct",
-				Vector3.new(170, 1, TILE),
+				Vector3.new(170, 1, len),
 				placeAt(deckCentre, along, surface - 0.6),
 				Color3.fromRGB(96, 94, 88),
 				Enum.Material.Concrete
@@ -265,7 +348,7 @@ local function buildFromMeshes()
 				makePart(
 					chunk,
 					"ViaductDeck",
-					Vector3.new(166, 4, TILE),
+					Vector3.new(166, 4, len),
 					hwAt(deckCentre, along, surface - 3),
 					Color3.fromRGB(150, 148, 142),
 					Enum.Material.Concrete
@@ -313,8 +396,9 @@ local function buildFromMeshes()
 		-- No overpasses over the viaduct (it's already up in the air).
 		local hasOverpass = scenery.overpass ~= nil
 			and not elevated
+			and not curved
 			and along > 300
-			and (along - startAlong) % OVERPASS_SPACING < TILE
+			and along % OVERPASS_SPACING < len
 		if hasOverpass then
 			-- Two-way: centre it over the median and stretch it sideways (not up) so its
 			-- piers clear both carriageways.
@@ -361,23 +445,23 @@ local function buildFromMeshes()
 			end
 		end
 		for _, side in { -1, 1 } do
-			for _ = 1, if #scenery.trees > 0 then TREES_PER_SIDE else 0 do
+			for _ = 1, if #scenery.trees > 0 then math.floor(TREES_PER_SIDE * len / TILE + rng:NextNumber()) else 0 do
 				local tree = scenery.trees[rng:NextInteger(1, #scenery.trees)]
 				local edge = if side < 0 then -leftEdge else fullWidth / 2
 				local lateral = side * rng:NextNumber(edge + 14, edge + 190)
-				local spot = placeAt(lateral, along + rng:NextNumber(-TILE / 2, TILE / 2), surface - 0.1) -- on the grass
+				local spot = placeAt(lateral, along + rng:NextNumber(-len / 2, len / 2), surface - 0.1) -- on the grass
 				place(tree, chunk, spot * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0))
 			end
-			if #scenery.buildings > 0 and rng:NextNumber() < BUILDING_CHANCE then
+			if #scenery.buildings > 0 and rng:NextNumber() < BUILDING_CHANCE * len / TILE then
 				local building = scenery.buildings[rng:NextInteger(1, #scenery.buildings)]
 				local edge = if side < 0 then -leftEdge else fullWidth / 2
 				local lateral = side * rng:NextNumber(edge + 230, edge + 380)
 				place(building, chunk, placeAt(lateral, along + rng:NextNumber(-60, 60), surface - 0.1))
 			end
 		end
-		local hasGantry = pieces.gantry ~= nil and (along - startAlong) % GANTRY_SPACING < TILE
+		local hasGantry = pieces.gantry ~= nil and not curved and along % GANTRY_SPACING < len
 		if pieces.pole and not hasOverpass and not hasGantry then
-			for offset = -TILE / 2, TILE / 2 - 1, POLE_SPACING do
+			for offset = -len / 2, len / 2 - 1, if curved then len * 2 else POLE_SPACING do
 				-- Right side; after the import's X mirror the arm points -X, over the road.
 				-- 0.9 = the base plate radius: the post's centre is 0.9 in from the right edge.
 				place(pieces.pole, chunk, poleAt(fullWidth / 2 + 4, along + offset, false), 0.9)
@@ -395,7 +479,6 @@ local function buildFromMeshes()
 		end
 
 		chunk.Parent = map
-		along += TILE
 		if tiles % 4 == 0 then
 			task.wait()
 		end
@@ -405,16 +488,32 @@ end
 
 if pieces.road and pieces.barrier then
 	local tiles = buildFromMeshes()
-	local startWall = makePart(
-		map,
-		"StartWall",
-		Vector3.new(fullWidth + 2 * BARRIER_SIZE.X, 6, 2),
-		placeAt(0, startAlong - 1, surface + 3),
-		Color3.fromRGB(170, 170, 165),
-		Enum.Material.Concrete
-	)
-	CollectionService:AddTag(startWall, "Barrier")
-	return `Built {tiles} Blender tiles, {#map:GetDescendants()} instances`
+	-- Open ground under and around the whole loop (the loop is closed: no start wall).
+	-- 2048 squares, a little under the grass strips, from 3,000 outside the loop.
+	local ground = Instance.new("Folder")
+	ground.Name = "Ground"
+	local margin = 3000
+	local x0, x1 = -margin - 600, 2 * Highway.CurveRadius + margin
+	local a0, a1 = -Highway.CurveRadius - margin, Highway.StraightLength + Highway.CurveRadius + margin
+	local cells = 0
+	for gx = x0, x1, 2048 do
+		for ga = a0, a1, 2048 do
+			local centre = Highway.Origin + Highway.Direction * (ga + 1024) + Highway.GetRight() * (gx + 1024)
+			local cell = makePart(
+				ground,
+				"GroundCell",
+				Vector3.new(2048, 1, 2048),
+				CFrame.new(centre.X, surface - 1.25, centre.Z),
+				Color3.fromRGB(70, 120, 55),
+				Enum.Material.Grass
+			)
+			cell.CastShadow = false
+			cells += 1
+		end
+		task.wait()
+	end
+	ground.Parent = map
+	return `Built {tiles} pieces round the loop, {cells} ground cells, {#map:GetDescendants()} instances`
 end
 
 -- Fallback: block map (until the Blender pieces are imported).

@@ -13,6 +13,13 @@ local UserInputService = game:GetService("UserInputService")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Highway = Contract.Highway
+
+-- Direction of travel and right vector of the beltway at a world position (they turn on
+-- the curves; on the straights and in the city they are the old fixed axes).
+local function roadAxes(position: Vector3): (Vector3, Vector3)
+	local along = Highway.Locate(position)
+	return Highway.DirectionAt(along), Highway.RightAt(along)
+end
 local Units = Contract.Units
 local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
 local CarSounds = require(script.Parent.CarSounds)
@@ -346,11 +353,12 @@ local function recoverFromWreck(current: Active)
 		flat = Vector3.new(up.X, 0, up.Z)
 	end
 	if flat.Magnitude < 1e-3 then
-		flat = Highway.Direction
+		flat = (Highway.DirectionAt(Highway.GetDistanceAlong(body.Position)))
 	end
 	flat = flat.Unit
-	local heading, best = Highway.Direction, -math.huge
-	for _, axis in { Highway.Direction, -Highway.Direction, Highway.GetRight(), -Highway.GetRight() } do
+	local roadDir, roadRight = roadAxes(body.Position)
+	local heading, best = roadDir, -math.huge
+	for _, axis in { roadDir, -roadDir, roadRight, -roadRight } do
 		if flat:Dot(axis) > best then
 			heading, best = axis, flat:Dot(axis)
 		end
@@ -540,7 +548,8 @@ scrapeSparks = function(body: BasePart, barrier: BasePart)
 	-- Barriers run along the highway, so compare offsets across it (a long barrier part's
 	-- centre can be far ahead of the car), then map onto the car's own right side.
 	local across = Highway.GetLateralOffset(barrier.Position) - Highway.GetLateralOffset(body.Position)
-	local facing = body.CFrame.RightVector:Dot(Highway.GetRight())
+	local _, roadRight = roadAxes(body.Position)
+	local facing = body.CFrame.RightVector:Dot(roadRight)
 	local side = if across * facing > 0 then 1 else -1
 	local set = sparkEmitters[body]
 	if not set then
@@ -606,7 +615,8 @@ local function onTouched(hit: BasePart)
 	then
 		crash(current, hit, CarConfig.Crash.SpeedKeep)
 	elseif CollectionService:HasTag(hit, "Barrier") then
-		local sideways = math.abs(current.body.AssemblyLinearVelocity:Dot(Highway.GetRight()))
+		local _, roadRight = roadAxes(current.body.Position)
+		local sideways = math.abs(current.body.AssemblyLinearVelocity:Dot(roadRight))
 		if sideways > BARRIER_CRASH_SPEED then
 			-- A barrier stops you sideways: the impact is the sideways speed (scaled up,
 			-- a concrete wall is far harder than another car).
@@ -1011,8 +1021,9 @@ local function step(dt: number)
 		-- Arcade assist: with no steering input, straighten up along the nearest road axis
 		-- (either way along the highway, or across it on city cross streets) so a lane
 		-- change ends driving straight instead of drifting into a barrier.
-		local axis, best = Highway.Direction, -math.huge
-		for _, candidate in { Highway.Direction, -Highway.Direction, Highway.GetRight(), -Highway.GetRight() } do
+		local roadDir, roadRight = roadAxes(body.Position)
+		local axis, best = roadDir, -math.huge
+		for _, candidate in { roadDir, -roadDir, roadRight, -roadRight } do
 			local dot = flatForward:Dot(candidate)
 			if dot > best then
 				axis, best = candidate, dot
@@ -1020,7 +1031,15 @@ local function step(dt: number)
 		end
 		local cross = flatForward:Cross(axis).Y -- sin of the heading error, signed
 		if best > ALIGN_MIN_DOT then
-			yawRate = math.clamp(cross * stats.straightenRate, -steerRate, steerRate)
+			-- On the beltway's curves the road itself turns: feed its turn rate forward so a
+			-- car with no steering input follows the bend instead of sliding wide.
+			local roadYaw = 0
+			if axis == roadDir or axis == -roadDir then
+				local along = Highway.Locate(body.Position)
+				local bend = roadDir:Cross(Highway.DirectionAt(along + 1)).Y -- radians per stud
+				roadYaw = bend * body.AssemblyLinearVelocity:Dot(roadDir)
+			end
+			yawRate = math.clamp(cross * stats.straightenRate + roadYaw, -steerRate, steerRate)
 		end
 	end
 	if blownAge then
@@ -1037,21 +1056,7 @@ local function step(dt: number)
 	current.turn.AngularVelocity = Vector3.new(0, yawRate, 0)
 	checkSmash(current)
 
-	-- Loop the highway both ways: jump back (northbound past WrapAt) or forward
-	-- (southbound near the start), keeping lane, heading and speed.
-	-- Only in the direction of travel, so a car spawning near the start isn't thrown forward.
-	local along = Highway.GetDistanceAlong(body.Position)
-	local northward = body.AssemblyLinearVelocity:Dot(Highway.Direction)
-	if along > Highway.WrapAt and northward > 0 then
-		current.car:PivotTo(current.car:GetPivot() - Highway.Direction * Highway.WrapDistance)
-	elseif
-		along < Highway.Length - Highway.WrapAt
-		and northward < -5
-		and Highway.GetLateralOffset(body.Position) < -Highway.GetRoadWidth() / 2 - Highway.ShoulderWidth
-	then
-		-- (southbound carriageway only: reversing at the spawn doesn't loop)
-		current.car:PivotTo(current.car:GetPivot() + Highway.Direction * Highway.WrapDistance)
-	end
+	-- (The beltway is a closed loop: no wrap teleport any more.)
 end
 
 local function onCharacterAdded(character: Model)
