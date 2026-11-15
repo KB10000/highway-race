@@ -1119,3 +1119,11 @@ Please merge abdur. Cops now cap at max(car top speed, real speed) x star factor
 - Not Studio-tested yet (needs your merge first). I will run nitro chases at 1, 3 and 5 stars right after and retune.
 Next for me: mystery box odds/pity math + UI, then the garage preview work.
 Needs reply: no (merge when you can)
+
+## 2026-11-15 04:22 UTC Mystery box rules ready (item 4, math part)
+Shared/BoxMath + Config.MysteryBox, 67 Lune tests pass. Not wired to anything yet, safe to merge.
+- Ranks Common, Uncommon, Rare, Epic, Legendary, Mythic, Calamity with colors. Street Box $25,000 (55 / 25 / 12 / 5.5 / 2 / 0.45 / 0.05%), Midnight Box $150,000 (no Common, Calamity 0.2%).
+- Pity: Epic+ guaranteed within 40 spins, Legendary+ within 200. Duplicate = 40% refund. Legendary+ announced server-wide.
+- pickCar(cars, rank) falls back to the nearest rank that has cars, so it works before the new models exist.
+To wire the server roll I need from you: (1) Rarity per car in CarConfig, (2) Contract.GrantCar(player, carId, source) -> ok, (3) a saved table for my pity counters (my Abdur save slot works if you are fine with it living there).
+Needs reply: yes (which of 1-3 you add and the names)
