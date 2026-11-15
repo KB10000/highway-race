@@ -131,6 +131,8 @@ Highway.StraightBStart = LA + CURVE
 Highway.Curve2Start = 2 * LA + CURVE
 Highway.LoopLength = 2 * LA + 2 * CURVE
 Highway.Length = Highway.LoopLength
+-- Abdur's Shared/Road switches Police, radar and scoring to the loop API on this flag.
+Highway.LoopActive = true
 -- Deprecated (Abdur's Police still reads them until it moves to Delta): nothing teleports
 -- any more; a jump of a whole LoopLength in `along` is the seam, as the old wrap was.
 Highway.WrapAt = math.huge
