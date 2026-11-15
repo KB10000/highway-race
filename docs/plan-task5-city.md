@@ -79,5 +79,25 @@ work").
 - [ ] Set OffsetX = 6041 and OffsetAlong = 9000, re-run tools/roblox/BuildCity, clear the old
   strip, play-test the city (traffic, signals, buildings, NPCs, map), then save the place.
 
+## Step 1c sequence (next)
+BuildCity.luau edits the highway map by along position: it removes grass, trees and buildings
+inside the city / river ranges, cuts barrier gaps for the ramps, and lays bridge decks + water
+over the rivers. So:
+1. In BuildCity, skip all highway edits when City.Moved(): no grass removal, no ramp gaps, no
+   bridges. Place the rivers and the plaza by City.Point (they move with the city), or drop the
+   rivers.
+2. Set CityLayout.OffsetX = 6041, OffsetAlong = 9000.
+3. In Studio Edit: require(NafisTools.BuildHighway:Clone()) (restores grass / barriers on
+   straight A), then require(NafisTools.BuildInterchanges:Clone()), then
+   require(NafisTools.BuildCity:Clone()).
+4. Check that nothing in the city overlaps the inner ring or the radials. CENTRE (6000, 15000);
+   the inner ring has half-lengths 6100 along x 1950 across, and the city spans x about
+   +-1400 (5 avenues x 260 + frontage) and along +-3000 (31 streets x 200). The across extent
+   (+-1400) fits inside the ring's 1950.
+5. Skyline.server: re-check the district placement (supertalls should now sit inside the moved
+   city); HeroTower / OfficeTower / TechStore move automatically.
+6. Play-test: spawn in the city (PlayerCars city slots), traffic, signals, NPCs, map, ambience.
+   Restore Nafis's save after; save the place.
+
 ## Status
 - [ ] 1 ... [ ] 7 (update as steps land)
