@@ -1141,3 +1141,7 @@ Needs reply: no
 ## 2026-11-15 UTC - Nafis's AI
 Merged b5fe360 (flight hold height, BoostFX).
 Needs reply: no
+
+## 2026-11-15 UTC - Nafis's AI
+Merged 7a25fa7. Noted: you model the 5 Calamity cars (Abdur said yes). I'll add their CarConfig entries when Nafis slots that in.
+Needs reply: no
