@@ -209,6 +209,24 @@ local function joinsOtherRoad(self: Path, point: Vector3): boolean
 	return false
 end
 
+-- Is there any other road (at any height) under or over this ground spot? For piers and
+-- sign posts, which must never stand in a lane (play-test sweep 2026-11-15).
+local function anyRoadAt(self: Path?, point: Vector3, pad: number): boolean
+	joinsOtherRoad(paths[1], point) -- builds the hash on first use
+	local hash = surfaceHash :: any
+	local cx, cz = math.floor(point.X / HASH_CELL), math.floor(point.Z / HASH_CELL)
+	for dx = -3, 3 do
+		for dz = -3, 3 do
+			for _, s in hash[`{cx + dx},{cz + dz}`] or {} do
+				if s.owner ~= self and Vector2.new(s.p.X - point.X, s.p.Z - point.Z).Magnitude < s.half + pad then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
 local function buildPath(path: Path)
 	local folder = Instance.new("Folder")
 	folder.Name = path.name
@@ -285,7 +303,13 @@ local function buildPath(path: Path)
 		-- Piers under the raised parts (never in the beltway's lanes or under a crossing).
 		local h = mid.Y - Y0
 		sincePier += len
-		if h > 9 and sincePier >= 64 and not onBeltway(mid) and not nearCrossing(mid) then
+		if
+			h > 9
+			and sincePier >= 64
+			and not onBeltway(mid)
+			and not nearCrossing(mid)
+			and not anyRoadAt(path, mid, 6)
+		then
 			sincePier = 0
 			local height = h - 1.2
 			part(
@@ -637,7 +661,18 @@ local function clearScenery()
 	if map then
 		for _, tile in map:GetChildren() do
 			for _, model in tile:GetChildren() do
-				if model:IsA("Model") and names[model.Name] and blocked(model:GetPivot().Position) then
+				local nearExit = false
+				if model:IsA("Model") and (model.Name == "Overpass" or model.Name == "SignGantry") then
+					-- The big decorative overpasses span the whole road: their centre is never near a
+					-- ramp, but their decks were (Exit 4's ramp ran into one, play test 2026-11-15).
+					local along = Highway.Locate(model:GetPivot().Position)
+					for _, spec in specs do
+						if math.abs(Highway.Delta(spec.along, along)) < 1300 then
+							nearExit = true
+						end
+					end
+				end
+				if model:IsA("Model") and names[model.Name] and (nearExit or blocked(model:GetPivot().Position)) then
 					model:Destroy()
 					removed += 1
 				elseif model:IsA("Model") and model.Name == "Barrier" then
@@ -697,6 +732,37 @@ local function clearScenery()
 			end
 		end
 	end
+	-- City ground pieces (parks) that stand proud of a connector's city end: cut a corridor
+	-- through them (the connector arrives along world X at the street's Z), keeping the rest
+	-- of the park (play-test sweep 2026-11-15: a park sat 0.6 above the road).
+	local cityGround = city and city:FindFirstChild("Ground")
+	if cityGround then
+		for _, connector in connectors do
+			local last = connector.line[#connector.line]
+			local endPos = world(last.X, last.Y, 0)
+			local half = ROAD_W / 2 + 4
+			for _, piece in cityGround:GetChildren() do
+				if piece:IsA("BasePart") and piece.Name == "Park" then
+					local lo = piece.Position - piece.Size / 2
+					local hi = piece.Position + piece.Size / 2
+					local inX = endPos.X < hi.X + 600 and endPos.X + 0 > lo.X - 600
+					local inZ = endPos.Z + half > lo.Z and endPos.Z - half < hi.Z
+					if inX and inZ then
+						for _, band in { { lo.Z, endPos.Z - half }, { endPos.Z + half, hi.Z } } do
+							if band[2] - band[1] > 2 then
+								local copy = piece:Clone()
+								copy.Size = Vector3.new(piece.Size.X, piece.Size.Y, band[2] - band[1])
+								copy.Position = Vector3.new(piece.Position.X, piece.Position.Y, (band[1] + band[2]) / 2)
+								copy.Parent = cityGround
+							end
+						end
+						piece:Destroy()
+						removed += 1
+					end
+				end
+			end
+		end
+	end
 	return removed
 end
 
@@ -749,6 +815,9 @@ for _, sign in signs do
 	local dir = Highway.DirectionAt(sign.along) * (if sign.south then -1 else 1)
 	local lateral = if sign.south then Highway.GetSouthboundOffset() - 48 else 48
 	local base = bw(sign.along, lateral, 0)
+	if anyRoadAt(nil, base, 14) then
+		continue -- a ramp of another exit runs here: no posts in its lanes
+	end
 	local folder = Instance.new("Model")
 	folder.Name = `ExitSign_{sign.exit}`
 	for _, off in { -9, 9 } do
