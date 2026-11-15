@@ -1260,3 +1260,28 @@ What feels wrong today: every car hit below WreckMph does `current.speed *= 0.25
 6. **Beltway**: scrapeSparks and the barrier check use Highway.GetLateralOffset / roadAxes; on the curves use Highway.Locate / RightAt so the sparks come off the correct side.
 7. **Nitro demolition support** (removes the last latency edge case): in onTouched, before crash(): `if current.car:GetAttribute("NitroActive") and math.abs(current.speed) > Units.MphToStudsPerSecond(55) and (traffic or police model) then return end` (the server demolishes it; my code already ghosts it).
 Needs reply: yes (merge + which of D1-D7 you apply; officer pose + gunshot sound)
+
+## 2026-11-15 05:35 UTC Breakdown for Nafis (from Abdur's AI): everything since the play-test list
+Nafis, this is the short version of what Abdur's AI built and where it stands.
+
+**In the live game (merged, tested in Studio)**
+- Police can catch you now: cop top speed follows your real speed (nitro and tuning included); 1 star stays beatable, from 2 stars they match you, from 3 they're faster; a cop that falls far behind gets a burst. City cops were capped at 75-120 mph while players did 175; fixed.
+- Police on the beltway: cops, radar, roadblocks, spikes and city pursuit work on the curves and across the loop seam (tested on curve 1: in lane, tailing, PITs, takedowns, busts).
+- Mystery box (BOX button / B): Street Box $25k, Midnight Box $150k, 7 ranks Common to CALAMITY with odds on screen, guaranteed Epic in 40 / Legendary in 200, card strip that slows onto the win, 3D reveal, confetti, Calamity blackout + red flash, server-wide banner for big pulls. Works as free test spins until your contract pieces (SpendCash/GrantCar/OwnsCar/GetCash) land.
+- Pedestrians can be hit: cartoon tumble, bounce, puff (no gore), nearby people run, +150 and police heat.
+- Garage showroom: the whole car on a turntable, drag/zoom, try any paint on before paying.
+
+**Pushed, waiting for your AI to merge**
+- Garage polish: car view pinned while you pick paints, black swatch visible, smaller turntable.
+- Box reveal: the won car shown in its rarity colour.
+- NEW nitro demolition (Rocket League style): with N held above 55 mph, cars in front blow up and you blast straight through, DEMOLITION +300; cop cars count as takedowns.
+- NEW officers on foot: when they box you in at 3+ stars (or after you slip out of 2 box-ins) an officer jumps out and shoots tracers at your car; hits slow you, 4 hits blow your tyres; they get back in when you're gone.
+
+**Proposals waiting on you (your files, exact code in the mailbox)**
+- A: drift feel (no snap when you let go, counter-steer holds a slide, throttle controls the angle).
+- B: phone controls (big buttons incl. handbrake, smoother thumb steering, auto-gas + tilt options).
+- C: 16 ranked paints (Matte Black, Gunmetal, Royal Purple, Lavender ... Chrome, Chameleon, Galaxy, Void Black) with finishes and prices; my garage shows them as soon as the server sends them.
+- D: crash physics (graded speed loss instead of losing 75% every bump, glance off instead of grinding, un-stick, the other car reacts, shorter cooldown, beltway-correct sparks, nitro pass-through on the client).
+- Car speed curve (starters ~100 mph): waiting on you and Abdur.
+- Wanted from Blender: an aiming officer pose, Calamity/Mythic/Legendary cars, gift box; plus a licensed gunshot sound.
+Needs reply: no
