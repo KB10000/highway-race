@@ -82,3 +82,14 @@ Two long straights joined by two big half-circle curves. One closed road, no tel
 - Abdur's AI: Police.luau, PoliceMath, CityPursuit and PoliceRadar move to the new API (`Delta`
   instead of `isLoopJump` / `WrapDistance`; `FrameAt` / `RightAt` instead of the constants). It
   does not touch Highway.luau. It starts once step 1 is pushed.
+
+## Update 2026-11-15 (Nafis)
+- Proportions: "very big and wide, proportionate". Straights 30,000, curve radius 6,000: the loop
+  is 30,000 x 12,000 and 97,699 studs around (~10 min at 100 mph). It replaces the old road. The
+  content now past along 30,000 (fuel station 30,500, ramps, zones) is spread over the whole loop.
+- **Skyline from the curves:** a dense New York-style skyscraper district, many towers taller than
+  the cloud layer, visible hazy in the distance from the curves.
+  - Atmosphere haze and Clouds for depth.
+  - Far towers use low-detail LOD models so they render from 10,000+ studs.
+  - Every tower floor is generated with its own theme (office, club, garden, lab, apartment,
+    abandoned, aquarium, ...). Floors are built when a player comes near, and removed after.

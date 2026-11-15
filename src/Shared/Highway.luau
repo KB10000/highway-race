@@ -120,4 +120,106 @@ function Highway.GetLaneCenter(lane: number, distanceAlong: number): Vector3
 		+ Highway.Up * Highway.GetElevation(distanceAlong)
 end
 
+-- Beltway (docs/design-beltway.md): the highway is one closed stadium-shaped loop.
+--   straight A  along 0 .. StraightLength            today's road (Origin + Direction * along)
+--   curve 1     a half circle turning right, radius CurveRadius, centre to the right of A's end
+--   straight B  back towards Origin, 2 * CurveRadius to the right of A (heading -Direction)
+--   curve 2     a half circle turning right, back onto A at Origin
+-- `along` runs 0 .. LoopLength and wraps. Lateral is always along the local right (on the
+-- curves that points to the inside of the loop). On straight A every function below returns
+-- exactly what the straight-road helpers above return. All analytic and cheap.
+Highway.StraightLength = 30000
+Highway.CurveRadius = 6000
+local LA = Highway.StraightLength
+local R = Highway.CurveRadius
+local CURVE = math.pi * R
+Highway.Curve1Start = LA
+Highway.StraightBStart = LA + CURVE
+Highway.Curve2Start = 2 * LA + CURVE
+Highway.LoopLength = 2 * LA + 2 * CURVE
+
+local DIR = Highway.Direction
+local RIGHT = Highway.GetRight()
+
+-- `along` wrapped into 0 .. LoopLength.
+function Highway.Wrap(along: number): number
+	return along % Highway.LoopLength
+end
+
+-- Shortest signed distance from `from` to `to` around the loop (positive = `to` is further
+-- along the loop than `from`).
+function Highway.Delta(from: number, to: number): number
+	local L = Highway.LoopLength
+	local d = (to - from) % L
+	if d > L / 2 then
+		d -= L
+	end
+	return d
+end
+
+-- Centre-line position (at Origin.Y, before elevation), direction of travel and right
+-- vector at `along`.
+local function centre(along: number): (Vector3, Vector3, Vector3)
+	local s = along % Highway.LoopLength
+	if s <= LA then
+		return Highway.Origin + DIR * s, DIR, RIGHT
+	elseif s <= Highway.StraightBStart then
+		local t = (s - LA) / R
+		local c, sn = math.cos(t), math.sin(t)
+		local c1 = Highway.Origin + DIR * LA + RIGHT * R
+		return c1 + (-RIGHT * c + DIR * sn) * R, RIGHT * sn + DIR * c, RIGHT * c - DIR * sn
+	elseif s <= Highway.Curve2Start then
+		local u = s - Highway.StraightBStart
+		return Highway.Origin + DIR * (LA - u) + RIGHT * (2 * R), -DIR, -RIGHT
+	end
+	local t = (s - Highway.Curve2Start) / R
+	local c, sn = math.cos(t), math.sin(t)
+	local c2 = Highway.Origin + RIGHT * R
+	return c2 + (RIGHT * c - DIR * sn) * R, -RIGHT * sn - DIR * c, DIR * sn - RIGHT * c
+end
+
+function Highway.DirectionAt(along: number): Vector3
+	local _, d = centre(along)
+	return d
+end
+
+function Highway.RightAt(along: number): Vector3
+	local _, _, r = centre(along)
+	return r
+end
+
+-- World position of (along, lateral) on the road surface, including elevation.
+function Highway.Point(along: number, lateral: number): Vector3
+	local p, _, r = centre(along)
+	local s = along % Highway.LoopLength
+	local up = if s <= LA then Highway.GetElevation(s) else 0
+	return p + r * lateral + Highway.Up * up
+end
+
+-- CFrame at (along, lateral) facing the direction of travel (flat; no grade pitch).
+function Highway.FrameAt(along: number, lateral: number?): CFrame
+	local _, d = centre(along)
+	local p = Highway.Point(along, lateral or 0)
+	return CFrame.lookAt(p, p + d)
+end
+
+-- (along, lateral) of a world position: the nearest point on the loop's centre line.
+function Highway.Locate(position: Vector3): (number, number)
+	local rel = position - Highway.Origin
+	local a = rel:Dot(DIR)
+	local x = rel:Dot(RIGHT)
+	if a > LA then
+		local va, vx = a - LA, x - R
+		local t = math.clamp(math.atan2(va, -vx), 0, math.pi)
+		return LA + R * t, R - math.sqrt(va * va + vx * vx)
+	elseif a < 0 then
+		local vx = x - R
+		local t = math.clamp(math.atan2(-a, vx), 0, math.pi)
+		return Highway.Curve2Start + R * t, R - math.sqrt(a * a + vx * vx)
+	elseif x > R then
+		return Highway.StraightBStart + (LA - a), 2 * R - x
+	end
+	return a, x
+end
+
 return Highway
