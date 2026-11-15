@@ -150,10 +150,15 @@ def main():
         for layer, key in ONE_SHOTS.items():
             if layer in reg:
                 lines.append(f"		{key} = {region(reg[layer])},")
-        lines.append("	},")
+        lines.append("\t},")
     src = open(OUT, encoding="utf-8").read()
     body = "EngineBanks.Banks = {\n" + "\n".join(lines) + "\n} :: { [string]: Bank }"
     src = re.sub(r"EngineBanks\.Banks = \{.*?\} :: \{ \[string\]: Bank \}", lambda _: body, src, flags=re.S)
+    if "SH" in sheets:  # shared bank: every region by name (spool -> Spool, ...)
+        shared = [f'\tSheet = "rbxassetid://{sheets["SH"]}",']
+        shared += [f"\t{name[0].upper() + name[1:]} = {region(r)}," for name, r in sorted(regions("SH").items())]
+        block = "EngineBanks.Shared = {\n" + "\n".join(shared) + "\n} :: { [string]: any }"
+        src = re.sub(r"EngineBanks\.Shared = \{.*?\} :: \{ \[string\]: any \}", lambda _: block, src, flags=re.S)
     open(OUT, "w", encoding="utf-8", newline="\n").write(src)
     print(f"wrote {sum(1 for l in lines if l.endswith('= {') and l.count(chr(9)) == 1)} banks")
 

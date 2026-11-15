@@ -36,7 +36,10 @@ def main():
     out = args[0]
     for fam in args[1:]:
         parts, lines, t, rate = [], [], 0.0, None
-        for layer in LAYERS:
+        layers = LAYERS
+        if fam == "SH":  # shared bank: every take, alphabetical
+            layers = sorted(f[3:-4] for f in os.listdir(out) if f.startswith("SH_") and f.endswith(".wav"))
+        for layer in layers:
             path = os.path.join(out, f"{fam}_{layer}.wav")
             if not os.path.exists(path):
                 continue

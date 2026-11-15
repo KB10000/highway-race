@@ -372,4 +372,63 @@ EngineBanks.Banks = {
 	},
 } :: { [string]: Bank }
 
+-- Each car's real stock gearbox, for the shift sounds: "Auto" (torque converter, soft slur),
+-- "DCT" (dual clutch / PDK, fast with an ignition-cut brap), "Manual" (clutch + lever).
+EngineBanks.Shifts = {
+	TLS = "Auto",
+	ElantisN = "DCT",
+	CivixR = "Manual",
+	MercC3 = "Auto",
+	AvdiRS3 = "DCT",
+	BmvM44 = "Auto",
+	BmvM3 = "Auto",
+	Suprema = "Manual",
+	KamriTRS = "Auto",
+	NissonZed = "Manual",
+	NissonGTX = "DCT",
+	AvdiS5 = "DCT",
+	Stallion = "Manual",
+	MercC63 = "Auto",
+	Bastion = "Auto",
+	CorvettZR1 = "DCT",
+	McLaronP1 = "DCT",
+	Porshe991 = "DCT",
+	AvdiR8 = "DCT",
+	Hurricane = "DCT",
+	Ferrara812 = "DCT",
+	Chyron = "DCT",
+} :: { [string]: string }
+
+-- Shared sounds for every car (turbo / supercharger, gearbox, intake, mechanical): one sheet,
+-- regions by name. Written by tools/audio/make_banks.py.
+EngineBanks.Shared = {
+	Sheet = "rbxassetid://86596871798142",
+	BoostHiss = { 0.000, 5.711 },
+	Bov = { 6.011, 6.752 },
+	Clutch = { 7.052, 7.713 },
+	CoolingFan = { 8.012, 13.724 },
+	CutPop = { 14.024, 14.225 },
+	DiffHum = { 14.524, 20.236 },
+	DownClunk = { 20.536, 21.398 },
+	Flutter = { 21.698, 22.917 },
+	GearEngage = { 23.217, 23.633 },
+	GearWhine = { 23.933, 29.644 },
+	Grind = { 29.944, 30.756 },
+	IntakeHowl = { 31.056, 36.767 },
+	IntakeRoar = { 37.067, 42.778 },
+	Rattle = { 43.078, 48.789 },
+	ReverseWhine = { 49.089, 54.800 },
+	ScWhine = { 55.100, 60.811 },
+	ShiftAuto = { 61.111, 62.299 },
+	ShiftDct = { 62.599, 63.164 },
+	ShiftManual = { 63.464, 64.768 },
+	ShiftSeq = { 65.068, 65.932 },
+	Spool = { 66.232, 71.943 },
+	SpoolTwin = { 72.243, 77.954 },
+	ThrottleSnap = { 78.254, 78.509 },
+	TickDown = { 78.809, 82.219 },
+	ValveTick = { 82.519, 88.230 },
+	Wastegate = { 88.530, 90.001 },
+} :: { [string]: any }
+
 return EngineBanks

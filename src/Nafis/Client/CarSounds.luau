@@ -62,6 +62,8 @@ type EngineState = {
 	bank: { [string]: any }?, -- EngineBanks.Banks entry (player cars, bank mode)
 	load: number, -- bank mode: smoothed throttle 0..1 (on-load vs off-load loops)
 	nextLimiter: number, -- bank mode: os.clock() when the limiter one-shot may play again
+	whineSampled: boolean, -- the whine is the recorded spool / supercharger loop (shared sheet)
+	nextEngage: number, -- bank mode: os.clock() when the gear-engage clunk may play again
 }
 
 local engines: { [Model]: EngineState } = {}
@@ -292,14 +294,47 @@ local function buildBank(state: EngineState, bank: { [string]: any }, isMine: bo
 	if isMine and hasId(bank.Drone) then
 		add(bank.Drone, "drone", 0)
 	end
+	-- Shared sheet layers for the local car: intake roar, idle valve tick, drivetrain hum,
+	-- boost hiss (turbo cars) and reverse whine.
+	local shared = EngineBanks.Shared
+	local hasShared = type(shared.Sheet) == "string" and shared.Sheet ~= ""
+	local function addShared(region: any, kind: string)
+		if hasShared and hasId(region) then
+			local sound = regionSound(shared, region, 0, state.body, true)
+			table.insert(state.layers, { sound = sound, ratio = 1, volume = 0.9, kind = kind, rpm = 0 })
+			sound.TimePosition = region[1] + math.random() * math.max(region[2] - region[1] - 0.5, 0)
+			sound:Play()
+		end
+	end
 	local real = (CarConfig.GetVehicle(state.vehicleId) :: any).Real
 	local ind = real and real.Induction or "NA"
+	if isMine then
+		addShared(shared.IntakeRoar, "intake")
+		addShared(shared.ValveTick, "tick")
+		addShared(shared.DiffHum, "diff")
+		addShared(shared.ReverseWhine, "reverse")
+		if ind ~= "NA" and ind ~= "Supercharged" then
+			addShared(shared.BoostHiss, "hiss")
+		end
+	end
 	state.induction = if ind == "Supercharged" then "Supercharged" elseif ind == "NA" then nil else "Turbo"
 	if state.induction then
-		local whine = makeSound(S.Engine, 0, state.body, true)
-		shape(whine, -40, -18, 8, 0)
-		state.whine = whine
-		whine:Play()
+		local region = if ind == "Supercharged"
+			then shared.ScWhine
+			elseif ind == "Turbo" then shared.Spool
+			else shared.SpoolTwin
+		if hasShared and hasId(region) then
+			-- Recorded spool / supercharger whine from the shared sheet.
+			local whine = regionSound(shared, region, 0, state.body, true)
+			state.whine = whine
+			state.whineSampled = true
+			whine:Play()
+		else
+			local whine = makeSound(S.Engine, 0, state.body, true)
+			shape(whine, -40, -18, 8, 0)
+			state.whine = whine
+			whine:Play()
+		end
 	end
 	if isMine and hasId(bank.Start) then
 		playRegion(bank, bank.Start, 0.9, state.body, 1)
@@ -413,6 +448,7 @@ local function stop(state: EngineState)
 	table.clear(state.tuneEqs)
 	state.stock = nil
 	state.bank = nil
+	state.whineSampled = false
 	state.running = false
 	state.sampled = false
 end
@@ -456,6 +492,8 @@ local function onCarAdded(car: Instance)
 		bank = nil,
 		load = 0,
 		nextLimiter = 0,
+		whineSampled = false,
+		nextEngage = 0,
 	}
 	car:SetAttribute("EngineName", profile.DisplayName)
 end
@@ -504,20 +542,37 @@ local function stockInduction(
 	local stages = (tonumber(car:GetAttribute("TuneTurbo")) or 0)
 		+ (tonumber(car:GetAttribute("TuneSupercharger")) or 0)
 	local stageGain = 1 + 0.35 * math.clamp(stages, 0, 4)
+	local sampled = state.whineSampled
 	if state.induction == "Supercharged" then
-		whine.PlaybackSpeed = 2.6 + 2.6 * ratio
-		whine.Volume = (0.03 + 0.18 * ratio * (0.4 + 0.6 * throttle)) * stageGain
+		-- Locked to engine speed, no lag.
+		whine.PlaybackSpeed = if sampled then 0.7 + 0.7 * ratio else 2.6 + 2.6 * ratio
+		whine.Volume = (
+			if sampled
+				then 0.06 + 0.3 * ratio * (0.4 + 0.6 * throttle)
+				else 0.03 + 0.18 * ratio * (0.4 + 0.6 * throttle)
+		) * stageGain
 		return
 	end
 	local boostTarget = throttle * math.clamp((ratio - 0.15) / 0.5, 0, 1)
 	local rate = if boostTarget > state.boost then 1.6 + 0.3 * stages else 6
 	state.boost += (boostTarget - state.boost) * math.min(rate * dt, 1)
-	whine.PlaybackSpeed = 3.2 + 2.2 * state.boost
-	whine.Volume = 0.16 * state.boost * stageGain
+	whine.PlaybackSpeed = if sampled then 0.75 + 0.45 * state.boost else 3.2 + 2.2 * state.boost
+	whine.Volume = (if sampled then 0.32 else 0.16) * state.boost * stageGain
 	local gear = car:GetAttribute("Gear")
 	local shifted = isMine and state.lastGear ~= nil and gear ~= state.lastGear and throttle > 0.5
 	if (lifted or shifted) and state.boost > 0.45 then
-		blowOff(state, math.min(state.boost * stageGain, 1.8))
+		local shared = EngineBanks.Shared
+		local strength = math.min(state.boost * stageGain, 1.8)
+		if sampled and hasId(shared.Bov) then
+			-- Stock: blow-off valve. Tuned turbo (stage 2+): compressor flutter; stage 4 adds wastegate.
+			local region = if stages >= 2 and hasId(shared.Flutter) then shared.Flutter else shared.Bov
+			playRegion(shared, region, 0.45 * strength, state.body, 0.95 + math.random() * 0.1)
+			if stages >= 4 and hasId(shared.Wastegate) then
+				playRegion(shared, shared.Wastegate, 0.35 * strength, state.body, 1)
+			end
+		else
+			blowOff(state, strength)
+		end
 		state.boost *= 0.35
 	end
 	state.lastGear = gear
@@ -596,6 +651,24 @@ local function updateBank(
 			local band = math.clamp(1 - math.abs(rpm - 2500) / 1500, 0, 1)
 			sound.PlaybackSpeed = math.clamp(rpm / 2500, 0.7, 1.4)
 			sound.Volume = layer.volume * 0.35 * cruise * band
+		elseif kind == "intake" then
+			-- Induction roar under heavy throttle, climbing with rpm.
+			sound.PlaybackSpeed = math.clamp(0.75 + 0.6 * rpm / redline, 0.7, 1.4)
+			sound.Volume = layer.volume * 0.4 * onLoad * math.clamp(rpm / redline, 0.3, 1)
+		elseif kind == "tick" then
+			-- Valvetrain tick, only audible around idle.
+			sound.Volume = layer.volume * 0.18 * (1 - math.clamp((rpm - idleRpm) / 1200, 0, 1))
+		elseif kind == "diff" then
+			local speed = state.body.AssemblyLinearVelocity.Magnitude
+			sound.PlaybackSpeed = math.clamp(0.6 + speed / 250, 0.6, 1.6)
+			sound.Volume = layer.volume * 0.12 * math.clamp(speed / 120, 0, 1)
+		elseif kind == "hiss" then
+			sound.Volume = layer.volume * 0.25 * state.boost
+		elseif kind == "reverse" then
+			local speed = state.body.AssemblyLinearVelocity.Magnitude
+			local reversing = car:GetAttribute("Gear") == "R"
+			sound.PlaybackSpeed = math.clamp(0.7 + speed / 60, 0.7, 1.5)
+			sound.Volume = if reversing then layer.volume * 0.35 * math.clamp(speed / 15, 0, 1) else 0
 		end
 	end
 
@@ -614,10 +687,42 @@ local function updateBank(
 				playRegion(bank, bank.Pops, 0.55 + 0.4 * popChance, state.body, 0.92 + math.random() * 0.16)
 			end
 		end
-		local gear = tonumber(car:GetAttribute("Gear"))
-		local lastGear = tonumber(state.lastGear)
-		if gear and lastGear and gear < lastGear and gear >= 1 and hasId(bank.Blip) then
-			playRegion(bank, bank.Blip, 0.35 * volumeScale, state.body, 1)
+		-- Gearbox: each car shifts like its real stock box (EngineBanks.Shifts).
+		local shared = EngineBanks.Shared
+		local box = EngineBanks.Shifts[state.vehicleId :: string] or "Auto"
+		local rawGear, rawLast = car:GetAttribute("Gear"), state.lastGear
+		local gear, lastGear = tonumber(rawGear), tonumber(rawLast)
+		if gear and lastGear and gear > lastGear then
+			local region = if box == "DCT"
+				then shared.ShiftDct
+				elseif box == "Manual" then shared.ShiftManual
+				else shared.ShiftAuto
+			if hasId(region) then
+				playRegion(shared, region, (if box == "Auto" then 0.25 else 0.45) * volumeScale, state.body, 1)
+			end
+			-- Ignition-cut pop on a flat-out DCT upshift (more often when the car crackles).
+			if box == "DCT" and throttle > 0.8 and hasId(shared.CutPop) and math.random() < 0.35 + popChance then
+				playRegion(shared, shared.CutPop, 0.5, state.body, 0.95 + math.random() * 0.1)
+			end
+		elseif gear and lastGear and gear < lastGear and gear >= 1 then
+			-- DCT / manual rev-match blip; automatics just clunk down.
+			if box == "Auto" then
+				if hasId(shared.DownClunk) then
+					playRegion(shared, shared.DownClunk, 0.25 * volumeScale, state.body, 1)
+				end
+			elseif hasId(bank.Blip) then
+				playRegion(bank, bank.Blip, 0.35 * volumeScale, state.body, 1)
+			end
+		elseif rawLast ~= nil and rawGear ~= rawLast and (rawGear == "R" or (gear == 1 and lastGear == nil)) then
+			-- Into reverse or out of neutral / reverse into first: gear engage clunk.
+			if hasId(shared.GearEngage) and now >= state.nextEngage then
+				state.nextEngage = now + 1.5
+				playRegion(shared, shared.GearEngage, 0.4, state.body, 1)
+			end
+		end
+		-- Throttle body snap when the pedal is stomped from closed.
+		if state.lastThrottle < 0.1 and throttle > 0.9 and hasId(shared.ThrottleSnap) then
+			playRegion(shared, shared.ThrottleSnap, 0.35, state.body, 1)
 		end
 		stockInduction(state, ratio, throttle, lifted, isMine, dt)
 	else

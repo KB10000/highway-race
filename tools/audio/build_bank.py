@@ -24,6 +24,9 @@ import numpy as np
 TARGET_RMS = 0.12  # about -18 dBFS
 PEAK_LIMIT = 0.89
 LOOPS = ("idle", "on", "off", "drone", "rasp", "burble", "loop")
+# Shared bank (SH) loops; everything else in SH is a one-shot.
+SHARED_LOOPS = {"spool", "spoolTwin", "scWhine", "boostHiss", "gearWhine", "reverseWhine", "diffHum",
+                "intakeRoar", "valveTick", "rattle", "coolingFan", "intakeHowl"}
 
 
 def load(path):
@@ -114,7 +117,7 @@ def main():
         rms, cent = frames(x, rate)
         peak = float(np.abs(x).max())
         clip = float(np.mean(np.abs(x) > 0.99))
-        is_loop = layer.startswith(LOOPS)
+        is_loop = layer in SHARED_LOOPS if family == "SH" else layer.startswith(LOOPS)
         info = f"{family}_{layer:<10} {len(x)/rate:4.1f}s rms={rms.mean():.3f} peak={peak:.2f} clip={clip:.4f}"
         if is_loop:
             loud = rms > 0.05 * (rms.max() + 1e-9)
