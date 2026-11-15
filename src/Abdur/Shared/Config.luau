@@ -71,6 +71,7 @@ Config.Scoring = {
 	MultiTakedownMultipliers = { 1, 1.5, 2, 2.5 },
 	-- Smashy stuff (contract v5.1): street props and jumps.
 	SmashPoints = 60, -- per street prop (light pole, sign, traffic light...)
+	PedestrianPoints = 150, -- knocking a walker flying (cartoon, no gore)
 	FuelPumpPoints = 1500, -- hitting a fuel pump (it explodes, Nafis's fuel stations): a BOOM!
 	AirPointsPerSecond = 400, -- big air = this x airTime^1.5 (0.7 s ~ 230, 2 s ~ 1130)
 	NitroPerSmash = 0.03,
@@ -294,6 +295,7 @@ Config.Police = {
 	-- Heat sources.
 	HeatPerNearMissPoint = 0.2, -- a 100-point near miss = 20 heat
 	HeatPerCrash = { TrafficCar = 40, PlayerCar = 30, PoliceCar = 80, Barrier = 15, Other = 10 },
+	HeatPerPedestrian = 60, -- two walkers hit is a star
 	SpeedingMph = 130, -- above this speed, heat builds every second
 	HeatPerSecondSpeeding = 6,
 	HeatCoolPerSecond = 3, -- while NOT wanted, heat drains this fast (stars never drop)

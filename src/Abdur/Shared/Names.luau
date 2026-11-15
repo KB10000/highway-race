@@ -28,6 +28,7 @@ Names.Remotes = {
 	RunSummary = "Abdur_RunSummary", -- (summary: RunSummary) end-of-run results card
 	MysteryBox = "Abdur_MysteryBox", -- RemoteFunction: ("Get") -> BoxState, ("Open", boxId) -> BoxResult
 	BoxAnnounce = "Abdur_BoxAnnounce", -- (playerName, rankId, carName) to everyone: a big pull
+	PedHit = "Abdur_PedHit", -- client -> server: (position: Vector3) my car knocked a walker flying
 }
 
 -- Mystery box (Server/MysteryBox, Client/MysteryBox).

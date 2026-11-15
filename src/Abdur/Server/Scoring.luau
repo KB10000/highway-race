@@ -308,6 +308,20 @@ function Scoring.Takedown(player: Player, kind: string)
 	addNitro(player, ScoringConfig.NitroPerTakedown)
 end
 
+-- The player's car knocked a walker flying (Client/CityLife reports it, Main.server checks
+-- it). Scores like a street prop: joins the combo, popup "PEDESTRIAN".
+function Scoring.PedestrianHit(player: Player)
+	local run = getRun(player)
+	local points, labels = heated(player, ScoringConfig.PedestrianPoints, { "PEDESTRIAN" })
+	local cashedTotal, cashedCount = ScoreMath.addBonus(ScoringConfig, run, os.clock(), points)
+	tally(player, "Smash", points)
+	announceCombo(player, cashedTotal, cashedCount)
+	sendPopup(player, "Smash", points, labels)
+	sendState(player, run)
+	addNitro(player, ScoringConfig.NitroPerSmash)
+	Scoring.SmashScored:Fire(player)
+end
+
 -- Base points per source since the last call (and clears them): the chase card breakdown.
 -- Police: the player has stayed wanted for `seconds` (a survival milestone).
 function Scoring.Survived(player: Player, seconds: number, basePoints: number)

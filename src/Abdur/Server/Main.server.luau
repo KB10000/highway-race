@@ -38,3 +38,44 @@ end)
 Players.PlayerRemoving:Connect(function(player)
 	lastWanted[player] = nil
 end)
+
+-- Pedestrians live on each client (Client/CityLife), so the client reports when its car
+-- knocks one flying. Trust but check: the car must really be there and moving, and the
+-- rate is capped, so a spoofed remote can't farm points.
+local Config = require(AbdurShared.Config)
+local Contract = require(ReplicatedStorage.Shared.Contract)
+local pedHitRemote = AbdurShared.Remotes:WaitForChild(Names.Remotes.PedHit) :: RemoteEvent
+local PED_HIT_RANGE = 30 -- studs between the reported spot and the car
+local PED_HIT_MIN_SPEED = Contract.Units.MphToStudsPerSecond(12)
+local PED_HIT_GAP = 0.35 -- seconds between counted hits
+local PED_HITS_PER_MINUTE = 40
+local pedHits: { [Player]: { last: number, windowStart: number, count: number } } = {}
+pedHitRemote.OnServerEvent:Connect(function(player: Player, position: any)
+	if typeof(position) ~= "Vector3" then
+		return
+	end
+	local car = Contract.GetPlayerCar(player)
+	local body = car and car.PrimaryPart
+	if not body or (body.Position - position).Magnitude > PED_HIT_RANGE then
+		return
+	end
+	if body.AssemblyLinearVelocity.Magnitude < PED_HIT_MIN_SPEED then
+		return
+	end
+	local now = os.clock()
+	local entry = pedHits[player]
+	if not entry or now - entry.windowStart > 60 then
+		entry = { last = -math.huge, windowStart = now, count = 0 }
+		pedHits[player] = entry
+	end
+	if now - entry.last < PED_HIT_GAP or entry.count >= PED_HITS_PER_MINUTE then
+		return
+	end
+	entry.last = now
+	entry.count += 1
+	Scoring.PedestrianHit(player)
+	Police.AddHeat(player, Config.Police.HeatPerPedestrian)
+end)
+Players.PlayerRemoving:Connect(function(player)
+	pedHits[player] = nil
+end)
