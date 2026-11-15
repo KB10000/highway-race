@@ -164,6 +164,8 @@ function PoliceOfficers.Update(officer: Officer, player: Player, playerBody: Bas
 	if hit then
 		sparks(endPoint, parent)
 		officer.hits += 1
+		-- Running count on the player (tests; a HUD "shots" warning can read it later).
+		player:SetAttribute("AbdurOfficerHits", (tonumber(player:GetAttribute("AbdurOfficerHits")) or 0) + 1)
 		Contract.SlowCar(player, PoliceConfig.OfficerHitSpeedKeep)
 		if not officer.tyresShot and officer.hits >= PoliceConfig.OfficerHitsToBlowTyres then
 			officer.tyresShot = true

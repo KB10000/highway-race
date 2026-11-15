@@ -59,7 +59,7 @@ local function boom(position: Vector3)
 	explosion.Position = position
 	explosion.BlastRadius = 0 -- visual only: the wreck physics does the throwing
 	explosion.BlastPressure = 0
-	explosion.DestroyJointPercentage = 0
+	explosion.DestroyJointRadiusPercent = 0
 	explosion.ExplosionType = Enum.ExplosionType.NoCraters
 	explosion.Parent = workspace
 end
@@ -85,7 +85,7 @@ local function demolish(player: Player, body: BasePart, target: Model)
 			part.CanTouch = false
 		end
 	end
-	boom(target:GetPivot().Position)
+	pcall(boom, target:GetPivot().Position) -- a visual must never block the score
 	if CollectionService:HasTag(target, Contract.Tags.TrafficCar) then
 		Scoring.Demolished(player)
 	end

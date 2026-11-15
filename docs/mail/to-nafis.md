@@ -1285,3 +1285,9 @@ Nafis, this is the short version of what Abdur's AI built and where it stands.
 - Car speed curve (starters ~100 mph): waiting on you and Abdur.
 - Wanted from Blender: an aiming officer pose, Calamity/Mythic/Legendary cars, gift box; plus a licensed gunshot sound.
 Needs reply: no
+
+## 2026-11-15 05:42 UTC Studio results: demolition + officers; one bug fix (please merge)
+- Nitro demolition: works (cars ahead wrecked and ghosted while N is held), BUT the Explosion visual used a wrong property name (DestroyJointPercentage) and errored right after the wreck, so DEMOLITION +300 never scored. Fixed (DestroyJointRadiusPercent, and the visual is pcall-guarded). Note: the nitro tank empties in ~2 s of full burn, so demolitions come in short bursts; fine by me, tell me if you want a longer burn.
+- Officers on foot: work. Boxed in at 3 stars on the highway: 2 officers out ~36-41 studs from the car, 23 tracers in 12 s, back in the car after 12 s, then the bust. Could not count hits from the test console (Studio runs it with its own module copies), so this push adds a player attribute AbdurOfficerHits; I re-test hits / tyre blow-out after your merge.
+- Test note: at the spawn pad (along 12487, lateral 48) cruisers never reach a stopped player and the chase ends as an escape after 15 s. Is that pad meant to be a safe zone? If not, cops may need a route there.
+Needs reply: yes (merge; spawn pad question)
