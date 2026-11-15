@@ -414,14 +414,17 @@ local function bAlong(a: number): number
 end
 local cityX = CityLayout.AvenueX("E", CityLayout.Avenues - 1) + CityLayout.StreetWidth / 2 -- outer kerb
 type Spec = { along: number, street: number, via: { { number } }? }
+-- World plan (Nafis approved 2026-11-15, https://claude.ai/artifact/WNFXaRjmAb2vZGCsXLR2Du):
+-- the city goes to the centre of the beltway (x 6000, a 15000). Exits on straight B and the
+-- two curve apexes now; the 5 straight-A exits come when the old city moves (task 5).
 local specs: { Spec } = {
 	{ along = Highway.Curve2Start + math.pi * R / 2, street = 0 },
-	{ along = bAlong(3600), street = 3 },
-	{ along = bAlong(6400), street = 17 },
-	{ along = bAlong(9000), street = 30 },
-	{ along = bAlong(16000), street = 10 },
-	{ along = bAlong(24000), street = 24 },
-	{ along = Highway.Curve1Start + math.pi * R / 2, street = 27 },
+	{ along = bAlong(3500), street = 0 },
+	{ along = bAlong(9000), street = 0 },
+	{ along = bAlong(15000), street = 0 },
+	{ along = bAlong(21000), street = 0 },
+	{ along = bAlong(26500), street = 0 },
+	{ along = Highway.Curve1Start + math.pi * R / 2, street = 0 },
 }
 table.sort(specs, function(x, y)
 	return x.along < y.along
@@ -429,7 +432,13 @@ end)
 
 local gores: { { along: number, lateral: number } } = {} -- mainline barrier openings
 local signs: { { along: number, south: boolean, exit: number, street: number } } = {}
-local connectors: { { name: string, line: { Vector2 }, startH: { number } } } = {}
+-- Highway network (world x/a lines): radials, rings and links. CENTRE = (x, a) of the city centre;
+-- INNER / MIDDLE = ring half-lengths (X = along the long axis, Y = across).
+local CENTRE = Vector2.new(R, LA / 2)
+local INNER = Vector2.new(6100, 1950)
+local MIDDLE = Vector2.new(11800, 3850)
+local network: { { name: string, kind: string, line: { Vector2 } } } = {}
+local connectors = network -- (older code below reads it)
 
 for index, spec in specs do
 	local s = spec.along
@@ -529,30 +538,63 @@ for index, spec in specs do
 		openEnd = 0,
 		endWall = true,
 	})
-	-- Connector line (world x/a): from the bridge's inner end to the city cross street.
+	-- Radial freeway (world x/a): from the bridge's inner end straight in to a ring.
 	local sx, sa = toXA(cross[#cross])
-	local ta = CityLayout.StreetAlong(spec.street)
-	-- One long smooth curve (cubic Bezier) from the bridge, leaving straight inwards, to the
-	-- city street, arriving straight along it: no tight corners (Nafis's test 2026-11-15: the
-	-- old 3-point line turned up to 60 degrees in ~100 studs and cars hit the barriers).
-	local inward = Highway.RightAt(s)
+	local ix, ia = toXA(cross[#cross] + Highway.RightAt(s))
 	local p0 = Vector2.new(sx, sa)
-	local ix, ia = toXA(Highway.Origin + inward + (cross[#cross] - Highway.Origin))
 	local d0 = (Vector2.new(ix, ia) - p0).Unit
-	local p3 = Vector2.new(cityX + 520, ta)
-	local reach = (p3 - p0).Magnitude * 0.42
-	local c1, c2 = p0 + d0 * reach, p3 + Vector2.new(1, 0) * reach
-	local line = {}
-	for k = 0, 60 do
-		local t = k / 60
-		local u = 1 - t
-		table.insert(line, p0 * (u * u * u) + c1 * (3 * u * u * t) + c2 * (3 * u * t * t) + p3 * (t * t * t))
+	local target: Vector2
+	if math.abs(d0.Y) > 0.9 then
+		-- curve apex: along the long axis to the inner ring's end
+		target = Vector2.new(CENTRE.X, CENTRE.Y + (if d0.Y > 0 then -INNER.X else INNER.X))
+	else
+		local ring = if math.abs(sa - CENTRE.Y) < INNER.X - 200 then INNER else MIDDLE
+		local k = math.sqrt(math.max(0, 1 - ((sa - CENTRE.Y) / ring.X) ^ 2))
+		target = Vector2.new(CENTRE.X + math.sign(sx - CENTRE.X) * ring.Y * k, sa)
 	end
-	table.insert(line, Vector2.new(cityX - 12, ta))
-	table.insert(connectors, { name = name .. "_Connector", line = line, startH = { 0 } })
+	local overshoot = target + (target - p0).Unit * 25 -- runs onto the ring so the junction joins
+	table.insert(network, { name = name .. "_Radial", kind = "radial", line = { p0, overshoot } })
 end
 
--- Connector heights: rolling hills, flat at both ends; flyovers where two lines cross.
+-- Rings round the city centre: inner (round downtown) and middle (through the towns).
+local function ellipse(rx: number, ry: number): { Vector2 }
+	local line = {}
+	local steps = 120
+	for k = 0, steps do
+		local t = k / steps * math.pi * 2
+		table.insert(line, Vector2.new(CENTRE.X + ry * math.sin(t), CENTRE.Y + rx * math.cos(t)))
+	end
+	return line
+end
+table.insert(network, { name = "InnerRing", kind = "ring", line = ellipse(INNER.X, INNER.Y) })
+table.insert(network, { name = "MiddleRing", kind = "ring", line = ellipse(MIDDLE.X, MIDDLE.Y) })
+
+-- Cross links between neighbouring radials (world x, a), each ending 25 studs past the radial's
+-- centre line so it joins it. Two of them cut across the middle ring on flyovers.
+local function link(name: string, a: Vector2, b: Vector2, bow: Vector2)
+	local line = {}
+	for k = 0, 40 do
+		local t = k / 40
+		local u = 1 - t
+		local c = (a + b) / 2 + bow
+		table.insert(line, a * (u * u) + c * (2 * u * t) + b * (t * t))
+	end
+	local function extend(p: Vector2, q: Vector2): Vector2
+		return p + (p - q).Unit * 25
+	end
+	line[1] = extend(line[1], line[2])
+	line[#line] = extend(line[#line], line[#line - 1])
+	table.insert(network, { name = name, kind = "link", line = line })
+end
+link("Link_3500_9000", Vector2.new(10600, 3500), Vector2.new(10600, 9000), Vector2.new(500, 0))
+link("Link_21000_26500", Vector2.new(10600, 21000), Vector2.new(10600, 26500), Vector2.new(500, 0))
+link("Link_9000_15000", Vector2.new(7400, 9000), Vector2.new(10600, 15000), Vector2.new(0, 0))
+link("Link_15000_21000", Vector2.new(10600, 15000), Vector2.new(7400, 21000), Vector2.new(0, 0))
+link("Link_ApexW", Vector2.new(CENTRE.X, 800), Vector2.new(10000, 3500), Vector2.new(1200, -900))
+link("Link_ApexE", Vector2.new(CENTRE.X, 29200), Vector2.new(10000, 26500), Vector2.new(1200, 900))
+
+-- Where roads meet: radial x ring and link x radial are junctions (both roads flat, at grade,
+-- barriers open: you can turn); link x ring is a flyover (the link goes over).
 local function segIntersect(p1: Vector2, p2: Vector2, p3: Vector2, p4: Vector2): Vector2?
 	local d = (p2.X - p1.X) * (p4.Y - p3.Y) - (p2.Y - p1.Y) * (p4.X - p3.X)
 	if math.abs(d) < 1e-6 then
@@ -560,27 +602,36 @@ local function segIntersect(p1: Vector2, p2: Vector2, p3: Vector2, p4: Vector2):
 	end
 	local t = ((p3.X - p1.X) * (p4.Y - p3.Y) - (p3.Y - p1.Y) * (p4.X - p3.X)) / d
 	local u = ((p3.X - p1.X) * (p2.Y - p1.Y) - (p3.Y - p1.Y) * (p2.X - p1.X)) / d
-	if t > 0 and t < 1 and u > 0 and u < 1 then
+	if t >= 0 and t <= 1 and u >= 0 and u <= 1 then
 		return p1 + (p2 - p1) * t
 	end
 	return nil
 end
+local junctionsAt: { [number]: { Vector2 } } = {}
 local overAt: { [number]: { Vector2 } } = {}
-local underAt: { [number]: { Vector2 } } = {}
-for i = 1, #connectors do
-	overAt[i], underAt[i] = {}, {}
+for i = 1, #network do
+	junctionsAt[i], overAt[i] = {}, {}
 end
-for i = 1, #connectors do
-	for j = i + 1, #connectors do
-		local li, lj = connectors[i].line, connectors[j].line
+local junctionCount = 0
+for i = 1, #network do
+	for j = i + 1, #network do
+		local ni, nj = network[i], network[j]
+		local kinds = { [ni.kind] = true, [nj.kind] = true }
+		local isFlyover = kinds.link and kinds.ring
+		local li, lj = ni.line, nj.line
 		for a = 1, #li - 1 do
 			for b = 1, #lj - 1 do
 				local hit = segIntersect(li[a], li[a + 1], lj[b], lj[b + 1])
 				if hit then
-					-- The longer connector flies over.
-					table.insert(overAt[j], hit)
-					table.insert(underAt[i], hit)
-					table.insert(crossings, world(hit.X, hit.Y, 0))
+					if isFlyover then
+						local over = if ni.kind == "link" then i else j
+						table.insert(overAt[over], hit)
+						table.insert(crossings, world(hit.X, hit.Y, 0))
+					else
+						table.insert(junctionsAt[i], hit)
+						table.insert(junctionsAt[j], hit)
+						junctionCount += 1
+					end
 				end
 			end
 		end
@@ -590,8 +641,8 @@ local function smooth(t: number): number
 	t = math.clamp(t, 0, 1)
 	return t * t * (3 - 2 * t)
 end
-for i, connector in connectors do
-	local line = connector.line
+for i, road in network do
+	local line = road.line
 	local lengths, total = { 0 }, 0
 	for k = 2, #line do
 		total += (line[k] - line[k - 1]).Magnitude
@@ -600,33 +651,40 @@ for i, connector in connectors do
 	local points = {}
 	local d = 0
 	local seg = 1
+	local step = if road.kind == "ring" then 120 else 140
 	while true do
 		while seg < #line - 1 and d > lengths[seg + 1] do
 			seg += 1
 		end
 		local t = (d - lengths[seg]) / math.max(lengths[seg + 1] - lengths[seg], 1e-6)
 		local p = line[seg]:Lerp(line[seg + 1], math.clamp(t, 0, 1))
-		local ends = smooth(d / 700) * smooth((total - d) / 700)
-		local h = (11 - 11 * math.cos(d / 1900 * math.pi * 2)) * ends -- rolling hills, 0..22
+		local h = 0
+		if road.kind ~= "ring" then
+			-- rolling hills between junctions, 0..22 (links a little gentler)
+			local amp = if road.kind == "link" then 7 else 11
+			h = (amp - amp * math.cos(d / 1900 * math.pi * 2)) * smooth(d / 600) * smooth((total - d) / 600)
+		end
+		for _, c in junctionsAt[i] do
+			h *= smooth(((p - c).Magnitude - 150) / 350)
+		end
 		for _, c in overAt[i] do
 			h = math.max(h, FLY_H * smooth(1 - ((p - c).Magnitude - 120) / 480))
 		end
-		for _, c in underAt[i] do
-			h *= smooth(((p - c).Magnitude - 140) / 300)
-		end
-		if d >= total - 1 then
-			h = 0
-		end
-		table.insert(points, world(p.X, p.Y, h - (if d < 1 or d >= total - 1 then DROP else 0)))
+		local atEnd = road.kind ~= "ring" and (d < 1 or d >= total - 1)
+		table.insert(points, world(p.X, p.Y, h - (if atEnd then DROP else 0)))
 		if d >= total then
 			break
 		end
-		d = math.min(d + 140, total)
+		d = math.min(d + step, total)
 	end
-	table.insert(
-		paths,
-		{ name = connector.name, points = points, width = ROAD_W, twoWay = true, openStart = 60, openEnd = 80 }
-	)
+	table.insert(paths, {
+		name = road.name,
+		points = points,
+		width = ROAD_W,
+		twoWay = true,
+		openStart = if road.kind == "radial" then 60 else 0,
+		openEnd = 0,
+	})
 end
 
 -- Clear what's in the way: scenery models near any path, and the beltway's outer barrier at
@@ -844,7 +902,7 @@ for _, sign in signs do
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = 20
 	gui.MaxDistance = 1800
-	for k, text in { `EXIT {sign.exit}`, `DOWNTOWN  -  ST {sign.street}`, "1 MILE" } do
+	for k, text in { `EXIT {sign.exit}`, "DOWNTOWN", "1 MILE" } do
 		local label = Instance.new("TextLabel")
 		label.BackgroundTransparency = 1
 		label.Position = UDim2.fromScale(0.05, 0.06 + (k - 1) * 0.31)
