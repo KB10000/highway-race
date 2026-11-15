@@ -422,6 +422,27 @@ function Hud.Start()
 	agencySize.Parent = agencyLabel
 	agencyLabel.Parent = wantedFrame
 
+	-- SAFE ZONE pill under the score panel while the car is in a safe haven (spawn lobbies:
+	-- police can't reach you there and a chase ends as an escape). Server/Police sets the
+	-- player attribute from Nafis's SafeZones.
+	local safePill = label({
+		Name = "SafeZone",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 1.04),
+		Size = UDim2.fromScale(0.42, 0.2),
+		Text = "SAFE ZONE",
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		BackgroundColor3 = Color3.fromRGB(40, 170, 90),
+		BackgroundTransparency = 0.15,
+		Visible = player:GetAttribute(Names.Attributes.InSafeZone) == true,
+	})
+	corner(safePill, 8)
+	safePill.Parent = scorePanel
+	player:GetAttributeChangedSignal(Names.Attributes.InSafeZone):Connect(function()
+		safePill.Visible = player:GetAttribute(Names.Attributes.InSafeZone) == true
+	end)
+
 	-- Chase clock, left of the stars (survival milestones pay a bonus).
 	local chaseClock = label({
 		Name = "ChaseClock",
