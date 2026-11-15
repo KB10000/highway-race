@@ -248,6 +248,43 @@ Config.Audio = {
 	SirenRollOffMax = 420,
 }
 
+-- Mystery box: spin for a random car by rarity (rules in Shared/BoxMath, Lune-tested).
+-- Odds are weights out of 100 and are shown on the box screen. In-game cash only.
+Config.MysteryBox = {
+	Ranks = {
+		{ Id = "Common", Name = "Common", Color = { 170, 176, 186 } },
+		{ Id = "Uncommon", Name = "Uncommon", Color = { 76, 205, 110 } },
+		{ Id = "Rare", Name = "Rare", Color = { 62, 140, 255 } },
+		{ Id = "Epic", Name = "Epic", Color = { 170, 85, 255 } },
+		{ Id = "Legendary", Name = "Legendary", Color = { 255, 190, 40 } },
+		{ Id = "Mythic", Name = "Mythic", Color = { 255, 60, 130 } },
+		{ Id = "Calamity", Name = "CALAMITY", Color = { 210, 20, 40 } },
+	},
+	Boxes = {
+		{
+			Id = "Standard",
+			Name = "Street Box",
+			Price = 25000,
+			Odds = { Common = 55, Uncommon = 25, Rare = 12, Epic = 5.5, Legendary = 2, Mythic = 0.45, Calamity = 0.05 },
+		},
+		{
+			Id = "Premium",
+			Name = "Midnight Box",
+			Price = 150000,
+			Odds = { Common = 0, Uncommon = 45, Rare = 32, Epic = 15, Legendary = 6, Mythic = 1.8, Calamity = 0.2 },
+		},
+	},
+	-- Pity: after this many spins in a row without a rank at or above Rank, the next spin is
+	-- at least that rank. Counters are per player and saved.
+	Pity = {
+		{ Rank = "Epic", Spins = 40 },
+		{ Rank = "Legendary", Spins = 200 },
+	},
+	DuplicateRefund = 0.4, -- a car you already own pays back this fraction of its price
+	AnnounceFrom = "Legendary", -- server-wide message for this rank and above
+	CalamityPrice = 5000000, -- direct buy for a Calamity car (besides the box)
+}
+
 Config.Police = {
 	-- Heat needed for each star (index = stars). Stars never drop during a chase.
 	-- Option B (decision from Nafis, 2026-11-10): roughly doubles the time from 2 to 5 stars.
@@ -265,12 +302,18 @@ Config.Police = {
 
 	-- Cruisers chasing the player at each star level (index = stars).
 	CruisersPerStar = { 1, 2, 2, 3, 3, 4, 4 },
-	-- Cruiser top speed as a fraction of the player's car top speed (index = stars).
-	CruiserSpeedFactor = { 0.9, 0.94, 0.98, 1.0, 1.02, 1.05, 1.08 },
+	-- Cruiser top speed as a fraction of the player's car top speed, or of the player's real
+	-- speed when that's higher (nitro, tuning) (index = stars). Flat out you can still pull
+	-- away at 1 star; from 2 stars cops match you, from 3 they're faster.
+	CruiserSpeedFactor = { 0.97, 1.0, 1.05, 1.08, 1.1, 1.13, 1.16 },
+	-- A cruiser that falls this far behind (studs) gets a burst to close back in.
+	PursuitBoostFromStars = 2,
+	PursuitBoostGap = 120,
+	PursuitBoost = 1.12,
 	RamFromStars = 3, -- from this level, cruisers aim into the player instead of tailing
 	RoadblockFromStars = 4,
 	InterceptorFromStars = 5, -- adds one extra, faster car
-	InterceptorSpeedFactor = 1.12,
+	InterceptorSpeedFactor = 1.2,
 	SuvFromStars = 4, -- from this level, tailing (even-slot) cruisers are heavier PoliceSUVs
 
 	-- Cruiser driving.
@@ -356,7 +399,7 @@ Config.Police = {
 		County = {
 			Name = "County Police",
 			Color = { 235, 235, 235 },
-			SpeedFactor = 0.86,
+			SpeedFactor = 0.95, -- easy, but no longer hopeless
 			MaxLateralSpeed = 16,
 			LateralGain = 1.4,
 			DodgeLookAhead = 35,

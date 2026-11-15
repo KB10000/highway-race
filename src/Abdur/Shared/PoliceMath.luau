@@ -10,6 +10,9 @@ export type PoliceConfig = {
 	CruiserSpeedFactor: { number },
 	InterceptorFromStars: number,
 	InterceptorSpeedFactor: number,
+	PursuitBoostFromStars: number,
+	PursuitBoostGap: number,
+	PursuitBoost: number,
 	CatchUpGain: number,
 	MaxCatchUp: number,
 	LateralGain: number,
@@ -101,16 +104,26 @@ function PoliceMath.hasInterceptor(config: PoliceConfig, stars: number): boolean
 end
 
 -- Top speed (studs/s) of a cruiser chasing a car whose top speed is `playerMaxSpeed`.
+-- Scales with whichever is higher, the car's top speed or how fast it's really going
+-- (`playerSpeed`), so nitro and tuning can't leave every cop behind. A cruiser more than
+-- PursuitBoostGap studs behind the player (`gapBehind`, from PursuitBoostFromStars) gets
+-- PursuitBoost on top to close back in.
 function PoliceMath.cruiserMaxSpeed(
 	config: PoliceConfig,
 	stars: number,
 	playerMaxSpeed: number,
-	interceptor: boolean
+	interceptor: boolean,
+	playerSpeed: number?,
+	gapBehind: number?
 ): number
 	local factor = if interceptor
 		then config.InterceptorSpeedFactor
 		else config.CruiserSpeedFactor[math.clamp(stars, 1, config.MaxStars)]
-	return playerMaxSpeed * factor
+	local cap = math.max(playerMaxSpeed, playerSpeed or 0) * factor
+	if gapBehind and stars >= config.PursuitBoostFromStars and gapBehind > config.PursuitBoostGap then
+		cap *= config.PursuitBoost
+	end
+	return cap
 end
 
 -- Forward speed (studs/s) to reach `targetAlong` while matching the player's speed.

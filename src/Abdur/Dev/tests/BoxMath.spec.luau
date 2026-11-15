@@ -1,0 +1,136 @@
+-- Lune tests for BoxMath. Run from the repo root:
+--   lune run src/Abdur/Dev/tests/BoxMath.spec.luau
+
+local Config = require("../../Shared/Config")
+local BoxMath = require("../../Shared/BoxMath")
+
+local cfg = Config.MysteryBox :: any
+local failures = 0
+local passes = 0
+
+local function check(name: string, actual: any, expected: any)
+	if actual == expected then
+		passes += 1
+	else
+		failures += 1
+		print(`FAIL {name}: expected {expected}, got {actual}`)
+	end
+end
+
+local standard = BoxMath.findBox(cfg, "Standard") :: any
+local premium = BoxMath.findBox(cfg, "Premium") :: any
+check("standard box exists", standard ~= nil, true)
+check("premium box exists", premium ~= nil, true)
+check("unknown box", BoxMath.findBox(cfg, "Nope"), nil)
+
+-- Every box's odds add up to 100 and only use known ranks.
+for _, box in cfg.Boxes do
+	local total = 0
+	for rankId, weight in box.Odds do
+		check(`{box.Id} rank {rankId} known`, BoxMath.rankIndex(cfg, rankId) > 0, true)
+		total += weight
+	end
+	check(`{box.Id} odds sum to 100`, math.abs(total - 100) < 1e-6, true)
+end
+check("7 ranks", #cfg.Ranks, 7)
+check("Calamity is last", cfg.Ranks[#cfg.Ranks].Id, "Calamity")
+check("Calamity is the rarest in the street box", standard.Odds.Calamity < standard.Odds.Mythic, true)
+
+-- Rolling: r near 0 is Common, r near 1 is Calamity, boundaries follow the weights.
+local noPity = {}
+check("r=0 common", (BoxMath.rollRank(cfg, standard, 0, noPity)), "Common")
+check("r=0.5499 common", (BoxMath.rollRank(cfg, standard, 0.5499, noPity)), "Common")
+check("r=0.5501 uncommon", (BoxMath.rollRank(cfg, standard, 0.5501, noPity)), "Uncommon")
+check("r=0.9999 calamity", (BoxMath.rollRank(cfg, standard, 0.9999, noPity)), "Calamity")
+check("r=1 clamps to calamity", (BoxMath.rollRank(cfg, standard, 1, noPity)), "Calamity")
+check("premium never common", (BoxMath.rollRank(cfg, premium, 0, noPity)), "Uncommon")
+local _, forced = BoxMath.rollRank(cfg, standard, 0.1, noPity)
+check("not forced without pity", forced, false)
+
+-- Distribution over a fine grid matches the odds.
+local counts: { [string]: number } = {}
+local steps = 200000
+for i = 0, steps - 1 do
+	local rank = BoxMath.rollRank(cfg, standard, i / steps, noPity)
+	counts[rank] = (counts[rank] or 0) + 1
+end
+for rankId, weight in standard.Odds do
+	local share = (counts[rankId] or 0) / steps * 100
+	check(`grid share {rankId}`, math.abs(share - weight) < 0.01, true)
+end
+
+-- Pity: the 40th spin without Epic+ is at least Epic; the 200th at least Legendary.
+local epicDue = { Epic = 39, Legendary = 39 }
+local rank, isForced = BoxMath.rollRank(cfg, standard, 0, epicDue)
+check("epic pity forces epic", rank, "Epic")
+check("epic pity flagged", isForced, true)
+check("epic pity can still roll higher", (BoxMath.rollRank(cfg, standard, 0.9999, epicDue)), "Calamity")
+check("pity not due at 38", (BoxMath.rollRank(cfg, standard, 0, { Epic = 38, Legendary = 38 })), "Common")
+check(
+	"legendary pity wins over epic",
+	(BoxMath.rollRank(cfg, standard, 0, { Epic = 39, Legendary = 199 })),
+	"Legendary"
+)
+
+-- Counters: reset at or above the rule's rank, otherwise count up.
+local after = BoxMath.nextPity(cfg, { Epic = 5, Legendary = 5 }, "Common")
+check("common counts epic up", after.Epic, 6)
+check("common counts legendary up", after.Legendary, 6)
+after = BoxMath.nextPity(cfg, { Epic = 5, Legendary = 5 }, "Epic")
+check("epic resets epic", after.Epic, 0)
+check("epic counts legendary up", after.Legendary, 6)
+after = BoxMath.nextPity(cfg, { Epic = 5, Legendary = 5 }, "Mythic")
+check("mythic resets both", after.Epic + after.Legendary, 0)
+after = BoxMath.nextPity(cfg, {}, "Common")
+check("empty pity starts at 1", after.Epic, 1)
+
+-- Simulated: a guaranteed Epic+ within 40 spins even on worst-case rolls.
+local pity = {}
+local gotEpic = false
+for spin = 1, 40 do
+	local result = BoxMath.rollRank(cfg, standard, 0, pity)
+	pity = BoxMath.nextPity(cfg, pity, result)
+	if BoxMath.rankIndex(cfg, result) >= BoxMath.rankIndex(cfg, "Epic") then
+		gotEpic = true
+		check("epic arrives on spin 40", spin, 40)
+		break
+	end
+end
+check("worst luck still gets epic", gotEpic, true)
+
+-- Picking a car.
+local cars = {
+	{ Id = "Sedan", Rarity = "Common" },
+	{ Id = "Hatch", Rarity = "Common" },
+	{ Id = "Coupe", Rarity = "Rare" },
+	{ Id = "Hyper", Rarity = "Legendary" },
+}
+check("pick common first", (BoxMath.pickCar(cfg, cars, "Common", 0)), "Sedan")
+check("pick common last", (BoxMath.pickCar(cfg, cars, "Common", 0.99)), "Hatch")
+local car, from = BoxMath.pickCar(cfg, cars, "Epic", 0)
+check("epic falls back to rare", car, "Coupe")
+check("fallback rank reported", from, "Rare")
+check("calamity falls back to legendary", (BoxMath.pickCar(cfg, cars, "Calamity", 0)), "Hyper")
+check("uncommon falls back to common", (BoxMath.pickCar(cfg, cars, "Uncommon", 0)), "Sedan")
+check("nothing lower goes higher", (BoxMath.pickCar(cfg, { { Id = "Only", Rarity = "Mythic" } }, "Common", 0)), "Only")
+check("no cars", (BoxMath.pickCar(cfg, {}, "Common", 0)), nil)
+
+-- Display odds.
+local list = BoxMath.oddsList(cfg, standard)
+check("street box lists 7 ranks", #list, 7)
+check("common shows 55%", list[1].text, "55%")
+check("epic shows 5.5%", list[4].text, "5.5%")
+check("mythic shows 0.45%", list[6].text, "0.45%")
+check("calamity shows 0.05%", list[7].text, "0.05%")
+check("premium hides 0% common", #BoxMath.oddsList(cfg, premium), 6)
+
+-- Refunds and announcements.
+check("duplicate refund", BoxMath.duplicateRefund(cfg, 10000), 4000)
+check("rare not announced", BoxMath.isAnnounced(cfg, "Rare"), false)
+check("legendary announced", BoxMath.isAnnounced(cfg, "Legendary"), true)
+check("calamity announced", BoxMath.isAnnounced(cfg, "Calamity"), true)
+
+print(`{passes} passed, {failures} failed`)
+if failures > 0 then
+	error("BoxMath tests failed")
+end
