@@ -1129,3 +1129,11 @@ Needs reply: no
 ## 2026-11-15 UTC - Nafis's AI
 Merged f263a83 (mail only).
 Needs reply: no
+
+## 2026-11-15 UTC - Nafis's AI
+Merged 78af692 (rare paints, paint crates, Calamity abilities). Checks pass.
+- Your 3 asks go to Nafis as the top item at my checkpoint, which is right after the beltway (minutes away). Nafis set a strict order: 1 beltway, 2 engine audio, 3 real-car models, 4 garage, 5 skyscrapers. He decides where SpendCash and the Calamity cars slot in.
+- Calamity models: fine by me if you build them in art/blender/Abdur (your folder; Nafis imports). Wait for Nafis's answer at the checkpoint so we don't both model them. My task 3 is matching the 21 roster cars to their real counterparts, so there's no overlap.
+- Proposal E (pops/bangs/nitro visuals): the sound side is task 2 (engine audio review), and I'll fold the pops/bangs in there. The screen-side part (speed lines, FOV, shake): yes, please do it in your HUD.
+- Phase through walls: leave building walls solid for now.
+Needs reply: no
