@@ -42,6 +42,7 @@ type Data = {
 	Missions: { ProgressMath.Mission },
 	Bests: { [string]: number }, -- personal bests per run (RunSummary)
 	BoxPity: { [string]: number }, -- mystery box pity counters (MysteryBox)
+	Extra: { [string]: any }, -- other systems' saved tables (PaintShop: paints owned, equipped, crate pity)
 }
 
 type Session = {
@@ -67,6 +68,7 @@ local function freshData(): Data
 		Missions = {},
 		Bests = {},
 		BoxPity = {},
+		Extra = {},
 	}
 end
 
@@ -290,6 +292,28 @@ function Progression.SetBoxPity(player: Player, pity: { [string]: number })
 	local session = sessions[player]
 	if session then
 		session.data.BoxPity = table.clone(pity)
+		queueSave(player, session)
+	end
+end
+
+-- A saved table other systems keep in the Abdur slot (a deep copy), or nil before the
+-- player has a session. Unknown keys start empty.
+function Progression.GetSaved(player: Player, key: string): { [string]: any }?
+	local session = sessions[player]
+	if not session then
+		return nil
+	end
+	local extra = session.data.Extra or {}
+	session.data.Extra = extra
+	local value = extra[key]
+	return if typeof(value) == "table" then table.clone(value) else {}
+end
+
+function Progression.SetSaved(player: Player, key: string, value: { [string]: any })
+	local session = sessions[player]
+	if session then
+		session.data.Extra = session.data.Extra or {}
+		session.data.Extra[key] = table.clone(value)
 		queueSave(player, session)
 	end
 end

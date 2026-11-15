@@ -29,10 +29,12 @@ Names.Remotes = {
 	MysteryBox = "Abdur_MysteryBox", -- RemoteFunction: ("Get") -> BoxState, ("Open", boxId) -> BoxResult
 	BoxAnnounce = "Abdur_BoxAnnounce", -- (playerName, rankId, carName) to everyone: a big pull
 	PedHit = "Abdur_PedHit", -- client -> server: (position: Vector3) my car knocked a walker flying
+	PaintShop = "Abdur_PaintShop", -- RemoteFunction: ("Get"), ("Open", crateId), ("Equip", carId, paintId?)
+	Ability = "Abdur_Ability", -- client -> server: (ability, data) a Calamity car ability fired
 }
 
 -- Mystery box (Server/MysteryBox, Client/MysteryBox).
-export type BoxCard = { carId: string, carName: string, rank: string }
+export type BoxCard = { carId: string, carName: string, rank: string, color: { number }? } -- color: paint cards
 export type BoxState = {
 	open: boolean, -- false until Nafis's GrantCar/SpendCash exist (Studio previews still work)
 	preview: boolean, -- Studio without the contract: spins are free and grant nothing

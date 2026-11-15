@@ -130,6 +130,27 @@ check("rare not announced", BoxMath.isAnnounced(cfg, "Rare"), false)
 check("legendary announced", BoxMath.isAnnounced(cfg, "Legendary"), true)
 check("calamity announced", BoxMath.isAnnounced(cfg, "Calamity"), true)
 
+-- Paint crates use the same rules: odds add up, every rank has a paint.
+local crates = Config.PaintCrates :: any
+for _, crate in crates.Boxes do
+	local total = 0
+	for rankId, weight in crate.Odds do
+		check(`crate {crate.Id} rank {rankId} known`, BoxMath.rankIndex(crates, rankId) > 0, true)
+		total += weight
+	end
+	check(`crate {crate.Id} odds sum to 100`, math.abs(total - 100) < 1e-6, true)
+end
+local paintRanks: { [string]: boolean } = {}
+local paintIds: { [string]: boolean } = {}
+for _, paint in Config.Paints do
+	paintRanks[paint.Rank] = true
+	check(`paint {paint.Id} unique`, paintIds[paint.Id], nil)
+	paintIds[paint.Id] = true
+end
+for _, crateRank in crates.Ranks do
+	check(`a {crateRank.Id} paint exists`, paintRanks[crateRank.Id], true)
+end
+
 print(`{passes} passed, {failures} failed`)
 if failures > 0 then
 	error("BoxMath tests failed")
