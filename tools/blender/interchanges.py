@@ -8,7 +8,8 @@ One FBX per exit: art/export/Nafis/Interchange<n>.fbx, objects in chunks of at m
 position. Same textures as tools/blender/roadkit.py (asphalt, concrete, paint), world-scale UVs.
 
 Coordinates: geometry is made in Roblox world space (Y up) and converted with the measured import
-mapping Roblox (x, y, z) = Blender (x, z, y) (2026-11-15), relative to the exit origin.
+mapping Roblox (x, y, z) = Blender (-x, z, y) about the pivot (measured on the first import,
+2026-11-15: X came in mirrored), relative to the exit origin.
 
 Run headless (after roadkit.py has written the textures):
     blender --background --python tools/blender/interchanges.py
@@ -345,7 +346,7 @@ def build_exit(data, exit_paths, origin, name):
                 # Roblox world -> Blender, relative to the exit origin.
                 for v in mesh.bm.verts:
                     x, y, z = v.co
-                    v.co = (x - origin[0], z - origin[2], y - origin[1])
+                    v.co = (-(x - origin[0]), z - origin[2], y - origin[1])
                 bmesh.ops.recalc_face_normals(mesh.bm, faces=mesh.bm.faces[:])
                 me = bpy.data.meshes.new(f"{path['name']}_{c}_{key}")
                 mesh.bm.to_mesh(me)
