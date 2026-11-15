@@ -106,7 +106,7 @@ over the rivers. So:
   InterchangePathData) into workspace.Nafis.Zones/<Zone>; Interiors also scans Zones. Written +
   linted, NOT committed: needs the ZoneKit import and a Studio test (facing, ground height, count,
   frame rate with 700 buildings).
-- [ ] 3c Skyline: supertalls only inside d < 0.8 once the city has moved.
+- [x] 3c Skyline: supertalls only in the core bands beyond the city grid ends when Moved() (inert at offset 0; check in Studio after the move).
 
 ## Step 4 progress
 - [x] 4a Shared/FloorThemes (c5de06d): 13 themes, Plan() lays out walls, a feature and clusters
