@@ -64,7 +64,20 @@ local function visualOnly(model: Instance)
 	end
 end
 
+-- Yield every BREATHE pieces so Studio (and the MCP link) stay responsive: building a whole
+-- side of the city in one go froze Studio long enough to drop the MCP connection twice
+-- (2026-11-15, task 5 city move).
+local BREATHE = 150
+local made = 0
+local function breathe()
+	made += 1
+	if made % BREATHE == 0 then
+		task.wait()
+	end
+end
+
 local function collider(parent: Instance, size: Vector3, cf: CFrame, tag: string?): Part
+	breathe()
 	local p = Instance.new("Part")
 	p.Name = "Collider"
 	p.Anchored = true
@@ -80,6 +93,7 @@ local function collider(parent: Instance, size: Vector3, cf: CFrame, tag: string
 end
 
 local function part(parent: Instance, name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material)
+	breathe()
 	local p = Instance.new("Part")
 	p.Name = name
 	p.Anchored = true
@@ -110,6 +124,7 @@ local function place(piece: Model, parent: Instance, cf: CFrame, sx: number?, sz
 	-- Kit pieces are imported with "pivot at scene origin": the pivot is the Blender origin
 	-- (bottom centre of the footprint, or the deck top for BridgeDeck, the pole base for
 	-- lights), so placing by pivot keeps asymmetric pieces where they belong.
+	breathe()
 	local model = piece:Clone()
 	model:PivotTo(cf)
 	if (sx and sx ~= 1) or (sz and sz ~= 1) then
@@ -135,6 +150,7 @@ end
 -- Visual only.
 local LINE_WHITE = Color3.fromRGB(232, 232, 226)
 local function laneLine(parent: Instance, cf: CFrame, width: number, length: number, color: Color3?)
+	breathe()
 	local p = Instance.new("Part")
 	p.Name = "LaneLine"
 	p.Anchored = true
@@ -211,7 +227,9 @@ local function rampCrossesBarrier(lateral: number, along: number): boolean
 end
 local _ = nearRamp
 
-for _, tile in highwayMap:GetChildren() do
+-- Once moved there is nothing to edit on the highway (no city range, rivers or ramps), so skip
+-- the walk over all ~64k map pieces.
+for _, tile in if City.Moved() then {} else highwayMap:GetChildren() do
 	if not tile:IsA("Folder") then
 		continue
 	end
