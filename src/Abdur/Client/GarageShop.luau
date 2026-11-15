@@ -59,26 +59,7 @@ local PAINTED_PARTS = { Body = true, Roof = true, Mirrors = true } -- same as Na
 local PREVIEW_HEIGHT = 150
 local PREVIEW_SPIN = 0.35 -- radians per second
 
-local function vehicleTemplate(id: string): Model?
-	local skin = id
-	local carConfig = ReplicatedStorage:FindFirstChild("Nafis")
-	carConfig = carConfig and carConfig:FindFirstChild("CarConfig")
-	if carConfig and carConfig:IsA("ModuleScript") then
-		local ok, config = pcall(require, carConfig)
-		local entry = ok and typeof(config) == "table" and (config :: any).Vehicles and (config :: any).Vehicles[id]
-		if ok and typeof((config :: any).SkinFor) == "function" then
-			skin = (config :: any).SkinFor(id)
-		elseif entry and typeof(entry.Skin) == "string" then
-			skin = entry.Skin
-		end
-	end
-	local node: Instance? = ReplicatedStorage:FindFirstChild("Assets")
-	for _, name in { "Nafis", "Vehicles", skin } do
-		node = node and node:FindFirstChild(name)
-	end
-	return if node and node:IsA("Model") then node else nil
-end
-
+local vehicleTemplate = UiKit.VehicleTemplate
 local GarageShop = {}
 
 local function frame(props: { [string]: any }): Frame
