@@ -1,0 +1,50 @@
+# Task 5 plan: skyscrapers in the central city (started 2026-11-15)
+
+Nafis's spec (todo-order-2026-11-15):
+- The city moves to the centre of the beltway, with a radius about a quarter of the way out.
+- Rings out from the centre: dense skyscraper core, then industrial, then hoods / ghettos /
+  gangs, then towns / suburbs, then rural near the beltway.
+- NPCs everywhere, lively.
+- Every building can be entered and is unique inside and out, lit with ads and lighting, with a
+  distinct atmosphere.
+- Packed interiors with elevators; every floor has its own atmosphere.
+- A decent share of buildings are unique or abstract designs; the rest can be basic.
+- Cut some skyscrapers.
+- The 5 straight-A exits get added once the city has moved.
+
+The approved world plan is https://claude.ai/artifact/WNFXaRjmAb2vZGCsXLR2Du ("yes that should
+work").
+
+## Geometry (world x = lateral from straight A, a = along)
+- The beltway encloses x 0..12000 and a 0..30000, plus the two curve ends (radius 6000).
+- The network centre is CENTRE = (x 6000, a 15000), from tools/roblox/BuildInterchanges.luau.
+- INNER ring half-lengths: 6100 along x 1950 across. The core sits inside it.
+- MIDDLE ring half-lengths: 11800 along x 3850 across.
+- Zones by normalised ellipse distance d, where d = 1 is at the inner ring:
+  - d < 0.8: downtown core (supertalls, hero / office / tech buildings)
+  - 0.8 - 1.4: industrial
+  - 1.4 - 2.0 (to the middle ring): hoods
+  - beyond the middle ring: suburbs / towns
+  - next to the beltway: rural
+
+## Steps (small commits, each play-tested)
+1. CityLayout: make the city origin a parameter. The grid is centred on CENTRE with the
+   avenues along a; the old frontage-road grid at a 3000-9000 goes. Update all users found by
+   `grep -rln CityLayout src`:
+   - Abdur: CityLife, CityDressing (mail Abdur's AI about the move)
+   - Nafis: Ambience, MapGui, CityTraffic, ConstructionZones, HeroTower, OfficeTower,
+     PlayerCars, Roadside, Signals, TechStore
+   - Shared: CityTraffic, Roads
+2. Connect the grid's edge streets to the inner ring (junctions at grade, like the radials).
+3. Skyline.server: supertalls only inside d < 0.8, with fewer of them. Mid-rises, then the zone
+   kits (industrial sheds, hood blocks, suburban houses, farms) placed per zone. New Blender
+   kits are needed for the industrial, hood, suburb and rural buildings.
+4. Enterable buildings: a lobby + elevator + floors system, reusing the OfficeTower elevators
+   and InteriorKit.fbx (48 props, still to import). Each floor gets a theme from a list
+   (offices, club, gym, restaurant, apartments, arcade, garage...) so floors differ.
+5. NPCs: CityLife (Abdur) spawns per zone at density by zone.
+6. The 5 straight-A exits, once the old city strip at a 3000-9000 is cleared.
+7. Map (MapGui) and the traffic road graph follow from the data automatically. Check both.
+
+## Status
+- [ ] 1 ... [ ] 7 (update as steps land)
