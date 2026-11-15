@@ -62,6 +62,7 @@ Names.Attributes = {
 	Agency = "Agency", -- "County" | "Sheriff" | "State" on police cars
 	Mode = "Mode", -- "Tail" | "Bump" | "Pit" | "Ram" | "Box": what the cruiser is doing
 	ScreenLights = "AbdurScreenLights", -- LocalPlayer: false turns the on-screen police glow off
+	InSafeZone = "AbdurInSafeZone", -- LocalPlayer: true while the car is in a safe haven (HUD pill)
 }
 
 -- Attributes owned by Nafis that Abdur's code only reads (not in Shared.Contract).

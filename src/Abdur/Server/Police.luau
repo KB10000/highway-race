@@ -42,6 +42,7 @@ local Helicopter = require(script.Parent.Helicopter)
 local ArmyTank = require(script.Parent.ArmyTank)
 local PoliceOfficers = require(script.Parent.PoliceOfficers)
 local CityPursuit = require(script.Parent.CityPursuit)
+local SafeZones = require(ReplicatedStorage:WaitForChild("Nafis"):WaitForChild("SafeZones"))
 
 -- Nafis 2026-11-10 (override, logged in docs/conflicts.md): agencies with their own
 -- driving skill, star-based tactics (tail -> rear-bumper taps -> PIT takedowns) and
@@ -1571,6 +1572,11 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 		return
 	end
 	chase.noCarTime = 0
+	-- Safe havens (spawn lobbies, Nafis's SafeZones): the HUD shows a SAFE ZONE pill.
+	local safe = SafeZones.IsSafe(body.Position)
+	if player:GetAttribute(Names.Attributes.InSafeZone) ~= safe then
+		player:SetAttribute(Names.Attributes.InSafeZone, safe)
+	end
 	-- Everything this tick measures "along" around the player (continuous across the
 	-- beltway seam; on the straight road this is just the plain along).
 	local rawAlong = Road.Along(body.Position)
