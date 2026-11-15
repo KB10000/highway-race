@@ -8,6 +8,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
+local CityLayout = require(ReplicatedStorage.Shared.CityLayout)
 local Highway = Contract.Highway
 
 local SEED = 20261115
@@ -20,6 +21,15 @@ local DISTRICTS = {
 	{ name = "EastNear", x0 = 1500, x1 = 3600, a0 = 2600, a1 = 10600, fill = 0.6 },
 	{ name = "EastFar", x0 = 3600, x1 = 7200, a0 = 1800, a1 = 12000, fill = 0.22 },
 }
+-- Once the city has moved to the middle of the beltway (task 5), the supertalls stand only in
+-- the downtown core (inside 0.8 of the inner ring: along +-4880, across +-1560 round the centre
+-- x 6000 / a 15000), in the two bands beyond the ends of the city grid (along +-3000).
+if CityLayout.Moved() then
+	DISTRICTS = {
+		{ name = "CoreSouth", x0 = 4500, x1 = 7500, a0 = 10200, a1 = 11900, fill = 0.7 },
+		{ name = "CoreNorth", x0 = 4500, x1 = 7500, a0 = 18100, a1 = 19800, fill = 0.7 },
+	}
+end
 local NAMES = { "Spire", "Needle", "Twist", "Drum", "Slab", "Obelisk" }
 
 local assets = ReplicatedStorage:WaitForChild("Assets", 30)
