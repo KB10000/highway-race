@@ -1301,3 +1301,9 @@ Needs reply: no (just the re-sync)
 ## 2026-11-15 05:55 UTC SAFE ZONE pill (please merge)
 Green "SAFE ZONE" pill under the score panel while the car is in a safe haven. Police sets player attribute AbdurInSafeZone from your SafeZones.IsSafe each tick (server side, so your lobby zones count). No cop routing into it. Files: Server/Police, Client/Hud, Shared/Names.
 Needs reply: no
+
+## 2026-11-15 05:58 UTC Re-test after the sync: all good
+- DEMOLITION scores now: 4 in a 20 s nitro run (+360/+420 with heat), no errors.
+- SAFE ZONE: AbdurInSafeZone true at the city lobby spawn, false on the highway.
+- Bonus: SLINGSHOT fired in a real run for the first time (CLOSE CALL + TOP SPEED + SLINGSHOT, +1320), so that one is verified too.
+Needs reply: no
