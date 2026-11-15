@@ -56,7 +56,7 @@ local UPGRADES = {
 -- Live 3D preview of the picked car (Nafis's Blender models at
 -- ReplicatedStorage/Assets/Nafis/Vehicles/<Skin or Id>), in the player's paint.
 local PAINTED_PARTS = { Body = true, Roof = true, Mirrors = true } -- same as Nafis's CarBuilder
-local PREVIEW_HEIGHT = 260 -- showroom (compact: 190)
+local PREVIEW_HEIGHT = 230 -- pinned showroom (compact: 140)
 local PREVIEW_SPIN = 0.35 -- radians per second
 
 local vehicleTemplate = UiKit.VehicleTemplate
@@ -241,9 +241,11 @@ function GarageShop.Start()
 	listPad.Parent = listPane
 
 	-- Right: details
+	-- The showroom stays pinned above the details, so a paint tried on lower down is seen.
+	local showroomHeight = if compact then 140 else PREVIEW_HEIGHT
 	local detail = Instance.new("ScrollingFrame")
-	detail.Position = UDim2.new(0.36, 0, 0, 54)
-	detail.Size = UDim2.new(0.64, -12, 1, -66)
+	detail.Position = UDim2.new(0.36, 0, 0, 54 + showroomHeight + 6)
+	detail.Size = UDim2.new(0.64, -12, 1, -(66 + showroomHeight + 6))
 	detail.BackgroundColor3 = COLORS.Pane
 	detail.BorderSizePixel = 0
 	detail.ScrollBarThickness = 5
@@ -265,13 +267,13 @@ function GarageShop.Start()
 	-- 3D preview, slowly orbiting while the garage is open.
 	local preview = Instance.new("ViewportFrame")
 	preview.Name = "Preview"
-	preview.LayoutOrder = 0
-	preview.Size = UDim2.new(1, 0, 0, if compact then 190 else PREVIEW_HEIGHT)
+	preview.Position = UDim2.new(0.36, 0, 0, 54)
+	preview.Size = UDim2.new(0.64, -12, 0, showroomHeight)
 	preview.BackgroundColor3 = Color3.fromRGB(30, 32, 42)
 	preview.Ambient = Color3.fromRGB(150, 150, 165)
 	preview.LightColor = Color3.fromRGB(255, 248, 235)
 	preview.LightDirection = Vector3.new(-1, -1.4, -0.6)
-	preview.Parent = detail
+	preview.Parent = panel
 	UiKit.Corner(preview, 10)
 	local previewGlow = Instance.new("UIGradient")
 	previewGlow.Rotation = 90
@@ -316,7 +318,7 @@ function GarageShop.Start()
 	turntableRing.Anchored = true
 	turntableRing.Color = COLORS.Accent
 	turntableRing.Material = Enum.Material.Neon
-	turntableRing.Transparency = 0.35
+	turntableRing.Transparency = 0.6
 	turntableRing.Parent = preview
 	local previewHint = text({
 		AnchorPoint = Vector2.new(1, 1),
@@ -617,7 +619,7 @@ function GarageShop.Start()
 		local template = vehicleTemplate(car.Id)
 		previewNote.Visible = template == nil
 		turntable.Transparency = if template then 0 else 1
-		turntableRing.Transparency = if template then 0.35 else 1
+		turntableRing.Transparency = if template then 0.6 else 1
 		if not template then
 			return
 		end
@@ -642,12 +644,13 @@ function GarageShop.Start()
 		previewRadius = sphere / math.sin(math.rad(previewCamera.FieldOfView / 2)) * 0.82
 		-- Turntable under the wheels.
 		local floorY = box.Position.Y - size.Y / 2
-		local diameter = math.max(size.X, size.Z) * 1.25
+		local diameter = math.max(size.X, size.Z) * 1.05
 		turntable.Size = Vector3.new(0.6, diameter, diameter)
 		turntable.CFrame = CFrame.new(previewCentre.X, floorY - 0.3, previewCentre.Z)
 			* CFrame.Angles(0, 0, math.rad(90))
-		turntableRing.Size = Vector3.new(0.4, diameter + 1.2, diameter + 1.2)
+		turntableRing.Size = Vector3.new(0.4, diameter + 0.6, diameter + 0.6)
 		turntableRing.CFrame = turntable.CFrame * CFrame.new(-0.2, 0, 0)
+		previewCentre -= Vector3.new(0, size.Y * 0.2, 0) -- aim a little low so the turntable fits too
 		model.Parent = preview
 		previewModel = model
 		paintPreview(car)
@@ -956,13 +959,16 @@ function GarageShop.Start()
 				paintButtons[index + 1] = swatch
 			end
 			local stroke = swatch:FindFirstChild("Picked") :: UIStroke
-			stroke.Enabled = (if tryPaint ~= nil then tryPaint else car.Paint) == index
-			-- The car's current paint keeps a thin white ring while another is tried on.
-			stroke.Color = if tryPaint ~= nil
-					and tryPaint ~= car.Paint
-					and car.Paint == index
-				then COLORS.Text
-				else COLORS.Accent
+			-- Picked (tried on) = gold, isCurrent paint while trying another = white, others a
+			-- thin grey outline so dark colours (black) still read on the dark panel.
+			local shown = if tryPaint ~= nil then tryPaint else car.Paint
+			local isCurrent = tryPaint ~= nil and tryPaint ~= car.Paint and car.Paint == index
+			stroke.Enabled = true
+			stroke.Thickness = if shown == index or isCurrent then 3 else 1
+			stroke.Color = if shown == index
+				then COLORS.Accent
+				elseif isCurrent then COLORS.Text
+				else Color3.fromRGB(80, 82, 96)
 		end
 		local rows = math.ceil((#paints + 1) / math.max(math.floor((detail.AbsoluteSize.X - 30) / 44), 1))
 		paintRow.Size = UDim2.new(1, 0, 0, rows * 44)
