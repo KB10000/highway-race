@@ -59,7 +59,9 @@ params.FilterType = Enum.RaycastFilterType.Include
 params.FilterDescendantsInstances = blockers
 
 local function clear(centre: Vector3, size: Vector3): boolean
-	for _, part in workspace:GetPartBoundsInBox(CFrame.new(centre + Vector3.new(0, 60, 0)), size, params) do
+	-- From under the ground up (the old box started 10 studs up and missed ground-level
+	-- roads: a tower stood on a connector, play test 2026-11-15).
+	for _, part in workspace:GetPartBoundsInBox(CFrame.new(centre + Vector3.new(0, size.Y / 2 - 5, 0)), size, params) do
 		if part.Name ~= "GroundCell" and part.Name ~= "Ground" and part.Name ~= "Base" then
 			return false
 		end

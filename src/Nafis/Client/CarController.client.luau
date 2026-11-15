@@ -20,6 +20,19 @@ local function roadAxes(position: Vector3): (Vector3, Vector3)
 	local along = Highway.Locate(position)
 	return Highway.DirectionAt(along), Highway.RightAt(along)
 end
+
+-- The straighten assist only belongs where roads follow those axes: the beltway itself and the
+-- city grid. On ramps and connector freeways (curved, diagonal) it steered cars into the
+-- barriers (play test 2026-11-15).
+local function onGridRoad(position: Vector3): boolean
+	local _, lateral = Highway.Locate(position)
+	if lateral > Highway.GetSouthboundOffset() - 50 and lateral < 50 then
+		return true
+	end
+	local rel = position - Highway.Origin
+	local a, x = rel:Dot(Highway.Direction), rel:Dot(Highway.GetRight())
+	return a > 2700 and a < 10600 and math.abs(x) < 1500
+end
 local Units = Contract.Units
 local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
 local CarSounds = require(script.Parent.CarSounds)
@@ -1017,7 +1030,7 @@ local function step(dt: number)
 		-- The path turns a little tighter than normal (much tighter on the handbrake);
 		-- the nose turns extra while the slip grows.
 		yawRate = yawRate * (if pulling then HANDBRAKE_PATH else DRIFT_PATH) + slipRate
-	elseif math.abs(steer) < 0.05 and speed > 0 then
+	elseif math.abs(steer) < 0.05 and speed > 0 and onGridRoad(body.Position) then
 		-- Arcade assist: with no steering input, straighten up along the nearest road axis
 		-- (either way along the highway, or across it on city cross streets) so a lane
 		-- change ends driving straight instead of drifting into a barrier.
