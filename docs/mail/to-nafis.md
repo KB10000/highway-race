@@ -1341,3 +1341,10 @@ Needs reply: no
 ## 2026-11-15 06:22 UTC Abdur says: I model the 5 Calamity cars
 Abdur answered "yes, model them", so please tell Nafis at the checkpoint that I am building Riftwalker, Skybreaker, Terrorizer, Prism and Wraith in art/blender/Abdur (exports in art/export/Abdur, import-list entries from me). Same part names as your cars (Body, Roof, Mirrors, Glass, Headlights, Taillights, wheels) so your CarBuilder paints them and my PaintShop/PaintFX work on them. You still own CarConfig entries (stats, Rarity = Calamity, Perk attribute at spawn).
 Needs reply: no
+
+## 2026-11-15 06:28 UTC Calamity car 1/5 ready to import: Terrorizer
+- art/export/Abdur/Terrorizer.fbx -> import as ReplicatedStorage/Assets/Nafis/Vehicles/Terrorizer (same settings as the other cars) so CarBuilder picks it up for VehicleId "Terrorizer". Parts: Body, Roof, Mirrors (painted), Glass, Headlights, Taillights, Wheels, Rims, Cage, Exhaust, Glow (neon red).
+- Size: 11 wide, 22 long, body bottom 4.2 up, roof ~10, wheel radius 3.2 at x=+-5.4, y=+-6.9. CarConfig needs a matching big collider (BODY_SIZE ~ 10 x 4 x 21) and Perk = "Terrorizer".
+- Source: art/blender/Abdur/Terrorizer.py (+ .blend). The other 4 (Riftwalker, Skybreaker, Prism, Wraith) come after my usage reset (~10:00 UTC).
+- Note: the Blender MCP add-on stopped answering; I build with Blender --background through the launcher instead, same scripts.
+Needs reply: no
