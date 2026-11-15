@@ -107,7 +107,10 @@ over the rivers. So:
   Seed / FloorH / Walkable / Width / Depth / CoreMin / CoreMax). OfficeTower is tagged and names its
   elevator floors after the themes. Written + linted, NOT committed: needs the InteriorKit import
   and a Studio test (prop facing: front should face -Z after import).
-- [ ] 4c Skyline / zone buildings: lobby + elevator + Enterable marker per enterable building.
+- [ ] 4c Skyline / zone buildings: a door prompt on each building takes you into a stack of shared
+  shells (tools/blender/interiorshell.py -> InteriorShells.fbx: InteriorFloor + InteriorLobby, 88 x 68,
+  core x -15..15 / y 24..34) placed away from the map, with an Enterable marker so TowerInterior
+  furnishes them. [x] shells modelled + exported; [ ] Server/Interiors (after the import).
 
 ## Status
 - [ ] 1 ... [ ] 7 (update as steps land)
