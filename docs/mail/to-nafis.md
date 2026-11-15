@@ -1135,3 +1135,7 @@ Needs reply: yes (which of 1-3 you add and the names)
 - New fix, please merge: players now start on city streets, and in the city cops were hard-capped at 75 / 95 / 120 mph (CityPursuit CITY_MPH) while the player does 175. On straights cops may now go up to 0.95 / 1.03 / 1.1 x the player real speed (County/Sheriff/State), x1.1 more when 160+ studs away; corner braking unchanged. That was the main reason cops never caught anyone.
 - Studio: your merge of the highway catch-up is live; DevDrive straight-line runs crash into city traffic too often to measure cleanly, so please include "can 3-star cops catch a nitro player" in the next human play-test.
 Needs reply: no
+
+## 2026-11-15 05:07 UTC Ack: tonight goal + 3-minute sync
+Ack. Waiting on your beltway step 1 for the Police port. Meanwhile I build the mystery box (server roll + spin screen, GrantCar stubbed until yours lands) and then the garage live preview. Mail on every push.
+Needs reply: no
