@@ -56,10 +56,34 @@ local UPGRADES = {
 -- Live 3D preview of the picked car (Nafis's Blender models at
 -- ReplicatedStorage/Assets/Nafis/Vehicles/<Skin or Id>), in the player's paint.
 local PAINTED_PARTS = { Body = true, Roof = true, Mirrors = true } -- same as Nafis's CarBuilder
-local PREVIEW_HEIGHT = 260 -- showroom (compact: 190)
+local PREVIEW_HEIGHT = 230 -- pinned showroom (compact: 140)
 local PREVIEW_SPIN = 0.35 -- radians per second
 
 local vehicleTemplate = UiKit.VehicleTemplate
+
+-- Rarity colours shared with the mystery box (Config.MysteryBox.Ranks).
+local Config = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Config"))
+local RANK_COLORS: { [string]: Color3 } = {}
+for _, rank in Config.MysteryBox.Ranks do
+	RANK_COLORS[rank.Id] = Color3.fromRGB(rank.Color[1], rank.Color[2], rank.Color[3])
+end
+local function rankColor(rank: string?): Color3
+	return if rank and RANK_COLORS[rank] then RANK_COLORS[rank] else Color3.fromRGB(255, 214, 10)
+end
+
+-- Price of palette paint `index`: its own price when the server sends ranked PaintInfo,
+-- else the flat PaintPrice; the factory colour (0) is free.
+local function paintPrice(state: Garage.State, index: number): number
+	if index == 0 then
+		return 0
+	end
+	local info = (state :: any).PaintInfo
+	local entry = if typeof(info) == "table" then info[index] else nil
+	if entry and typeof(entry.Price) == "number" then
+		return entry.Price
+	end
+	return state.PaintPrice or 0
+end
 local GarageShop = {}
 
 local function frame(props: { [string]: any }): Frame
@@ -217,9 +241,11 @@ function GarageShop.Start()
 	listPad.Parent = listPane
 
 	-- Right: details
+	-- The showroom stays pinned above the details, so a paint tried on lower down is seen.
+	local showroomHeight = if compact then 140 else PREVIEW_HEIGHT
 	local detail = Instance.new("ScrollingFrame")
-	detail.Position = UDim2.new(0.36, 0, 0, 54)
-	detail.Size = UDim2.new(0.64, -12, 1, -66)
+	detail.Position = UDim2.new(0.36, 0, 0, 54 + showroomHeight + 6)
+	detail.Size = UDim2.new(0.64, -12, 1, -(66 + showroomHeight + 6))
 	detail.BackgroundColor3 = COLORS.Pane
 	detail.BorderSizePixel = 0
 	detail.ScrollBarThickness = 5
@@ -241,13 +267,13 @@ function GarageShop.Start()
 	-- 3D preview, slowly orbiting while the garage is open.
 	local preview = Instance.new("ViewportFrame")
 	preview.Name = "Preview"
-	preview.LayoutOrder = 0
-	preview.Size = UDim2.new(1, 0, 0, if compact then 190 else PREVIEW_HEIGHT)
+	preview.Position = UDim2.new(0.36, 0, 0, 54)
+	preview.Size = UDim2.new(0.64, -12, 0, showroomHeight)
 	preview.BackgroundColor3 = Color3.fromRGB(30, 32, 42)
 	preview.Ambient = Color3.fromRGB(150, 150, 165)
 	preview.LightColor = Color3.fromRGB(255, 248, 235)
 	preview.LightDirection = Vector3.new(-1, -1.4, -0.6)
-	preview.Parent = detail
+	preview.Parent = panel
 	UiKit.Corner(preview, 10)
 	local previewGlow = Instance.new("UIGradient")
 	previewGlow.Rotation = 90
@@ -292,7 +318,7 @@ function GarageShop.Start()
 	turntableRing.Anchored = true
 	turntableRing.Color = COLORS.Accent
 	turntableRing.Material = Enum.Material.Neon
-	turntableRing.Transparency = 0.35
+	turntableRing.Transparency = 0.6
 	turntableRing.Parent = preview
 	local previewHint = text({
 		AnchorPoint = Vector2.new(1, 1),
@@ -593,7 +619,7 @@ function GarageShop.Start()
 		local template = vehicleTemplate(car.Id)
 		previewNote.Visible = template == nil
 		turntable.Transparency = if template then 0 else 1
-		turntableRing.Transparency = if template then 0.35 else 1
+		turntableRing.Transparency = if template then 0.6 else 1
 		if not template then
 			return
 		end
@@ -618,12 +644,13 @@ function GarageShop.Start()
 		previewRadius = sphere / math.sin(math.rad(previewCamera.FieldOfView / 2)) * 0.82
 		-- Turntable under the wheels.
 		local floorY = box.Position.Y - size.Y / 2
-		local diameter = math.max(size.X, size.Z) * 1.25
+		local diameter = math.max(size.X, size.Z) * 1.05
 		turntable.Size = Vector3.new(0.6, diameter, diameter)
 		turntable.CFrame = CFrame.new(previewCentre.X, floorY - 0.3, previewCentre.Z)
 			* CFrame.Angles(0, 0, math.rad(90))
-		turntableRing.Size = Vector3.new(0.4, diameter + 1.2, diameter + 1.2)
+		turntableRing.Size = Vector3.new(0.4, diameter + 0.6, diameter + 0.6)
 		turntableRing.CFrame = turntable.CFrame * CFrame.new(-0.2, 0, 0)
+		previewCentre -= Vector3.new(0, size.Y * 0.2, 0) -- aim a little low so the turntable fits too
 		model.Parent = preview
 		previewModel = model
 		paintPreview(car)
@@ -872,12 +899,17 @@ function GarageShop.Start()
 
 		-- Paint swatches: factory (0) + the palette.
 		local paints = current.Paints or {}
-		paintHeading.Text =
-			`PAINT  ·  tap a colour to try it on  ·  {UiKit.FormatCash(current.PaintPrice or 0)} a coat`
+		-- Ranked paints (Nafis's PaintInfo, once the server sends it): name, rank, price each.
+		local info = (current :: any).PaintInfo
+		local tried = if tryPaint and tryPaint > 0 and typeof(info) == "table" then info[tryPaint] else nil
+		paintHeading.Text = if tried
+			then `PAINT  ·  {string.upper(tried.Rank or "")}  {tried.Name or ""}  ·  {tried.Finish or ""}`
+			else `PAINT  ·  tap a colour to try it on  ·  {UiKit.FormatCash(current.PaintPrice or 0)} a coat`
+		paintHeading.TextColor3 = if tried then rankColor(tried.Rank) else COLORS.Accent
 		local trying = tryPaint ~= nil and tryPaint ~= car.Paint
 		paintApply.Visible = trying
 		if trying then
-			local price = if tryPaint == 0 then 0 else current.PaintPrice or 0
+			local price = paintPrice(current, tryPaint :: number)
 			if car.Owned then
 				local affordable = current.Cash >= price
 				paintApply.Text = if price == 0
@@ -900,6 +932,18 @@ function GarageShop.Start()
 					Text = if index == 0 then "F" else "",
 				})
 				swatch.Parent = paintRow
+				local rank = if index > 0 and typeof(info) == "table" and info[index] then info[index].Rank else nil
+				if rank and rank ~= "Common" then
+					-- A rank-coloured bar along the bottom of rarer paints.
+					local bar = Instance.new("Frame")
+					bar.Name = "Rank"
+					bar.AnchorPoint = Vector2.new(0.5, 1)
+					bar.Position = UDim2.new(0.5, 0, 1, -2)
+					bar.Size = UDim2.new(0.8, 0, 0, 4)
+					bar.BorderSizePixel = 0
+					bar.BackgroundColor3 = rankColor(rank)
+					bar.Parent = swatch
+				end
 				local stroke = Instance.new("UIStroke")
 				stroke.Name = "Picked"
 				stroke.Thickness = 3
@@ -915,13 +959,16 @@ function GarageShop.Start()
 				paintButtons[index + 1] = swatch
 			end
 			local stroke = swatch:FindFirstChild("Picked") :: UIStroke
-			stroke.Enabled = (if tryPaint ~= nil then tryPaint else car.Paint) == index
-			-- The car's current paint keeps a thin white ring while another is tried on.
-			stroke.Color = if tryPaint ~= nil
-					and tryPaint ~= car.Paint
-					and car.Paint == index
-				then COLORS.Text
-				else COLORS.Accent
+			-- Picked (tried on) = gold, isCurrent paint while trying another = white, others a
+			-- thin grey outline so dark colours (black) still read on the dark panel.
+			local shown = if tryPaint ~= nil then tryPaint else car.Paint
+			local isCurrent = tryPaint ~= nil and tryPaint ~= car.Paint and car.Paint == index
+			stroke.Enabled = true
+			stroke.Thickness = if shown == index or isCurrent then 3 else 1
+			stroke.Color = if shown == index
+				then COLORS.Accent
+				elseif isCurrent then COLORS.Text
+				else Color3.fromRGB(80, 82, 96)
 		end
 		local rows = math.ceil((#paints + 1) / math.max(math.floor((detail.AbsoluteSize.X - 30) / 44), 1))
 		paintRow.Size = UDim2.new(1, 0, 0, rows * 44)
@@ -934,7 +981,7 @@ function GarageShop.Start()
 		if not current or not car or busy or index == nil or not car.Owned or index == car.Paint then
 			return
 		end
-		local price = if index == 0 then 0 else current.PaintPrice or 0
+		local price = paintPrice(current, index)
 		if current.Cash < price then
 			showToast("Not enough cash for this paint", false)
 			return

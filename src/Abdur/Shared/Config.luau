@@ -72,6 +72,7 @@ Config.Scoring = {
 	-- Smashy stuff (contract v5.1): street props and jumps.
 	SmashPoints = 60, -- per street prop (light pole, sign, traffic light...)
 	PedestrianPoints = 150, -- knocking a walker flying (cartoon, no gore)
+	DemolitionPoints = 300, -- nitro: blasting straight through a traffic car (NitroDemolition)
 	FuelPumpPoints = 1500, -- hitting a fuel pump (it explodes, Nafis's fuel stations): a BOOM!
 	AirPointsPerSecond = 400, -- big air = this x airTime^1.5 (0.7 s ~ 230, 2 s ~ 1130)
 	NitroPerSmash = 0.03,
@@ -554,6 +555,24 @@ Config.Police = {
 	ShellBlastPower = 80000,
 	ShellHitSpeedKeep = 0.45, -- a direct hit keeps this fraction of the speed (Contract.SlowCar)
 	HelicopterHeight = 110,
+
+	-- Officers on foot (Server/PoliceOfficers): when the police have you boxed in, an
+	-- officer gets out of a parked cruiser and shoots at the car. From OfficersFromStars, or
+	-- earlier once you have slipped out of OfficersAfterBoxEscapes box-ins this chase.
+	OfficersFromStars = 3,
+	OfficersAfterBoxEscapes = 2, -- (from 2 stars)
+	OfficerMax = 2, -- officers out at once
+	OfficerDeployDistance = 40, -- a cruiser this close to a boxed-in player deploys one
+	OfficerFirstShotDelay = 0.9, -- seconds: getting out and aiming
+	OfficerShotInterval = { 0.55, 0.9 },
+	OfficerRange = 160,
+	OfficerHitChance = 0.55, -- standing still, point blank
+	OfficerMinHitChance = 0.08,
+	OfficerHitSpeedKeep = 0.94, -- each hit (Contract.SlowCar)
+	OfficerHitsToBlowTyres = 4, -- per officer, once
+	OfficerGiveUpDistance = 220, -- gets back in when you are this far away
+	OfficerMaxTime = 12, -- seconds out of the car at most
+	OfficerCooldown = 6, -- seconds before that cruiser can deploy again
 }
 
 return Config
