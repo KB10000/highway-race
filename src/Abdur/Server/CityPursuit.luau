@@ -20,8 +20,12 @@ local REPLAN = 0.8 -- seconds between route searches per cruiser
 local LOOK_AHEAD = 28 -- studs along the route to steer at
 local MAX_SEARCH = 1500 -- lanes a route search may visit
 local DIRECT_RANGE = 140 -- closer than this (and roughly level): drive straight at the player
--- Top speed in the city per agency (mph): County careful, State reckless.
+-- Base top speed in the city per agency (mph): County careful, State reckless.
 local CITY_MPH = { County = 75, Sheriff = 95, State = 120 }
+-- On a straight, a cruiser may also go this fraction of the player's real speed, so a
+-- car doing 170 down a boulevard can't simply leave every cop behind (play-test).
+local CITY_CHASE_FACTOR = { County = 0.95, Sheriff = 1.03, State = 1.1, Swat = 1.06, Army = 1.04 }
+local FAR_BOOST = 1.1 -- extra when more than 160 studs away, to close back in
 
 Roads.Init()
 
@@ -108,7 +112,11 @@ function CityPursuit.Velocity(model: Model, body: BasePart, playerBody: BasePart
 	local toPlayer = target - position
 	local flat = Vector3.new(toPlayer.X, 0, toPlayer.Z)
 	local playerSpeed = playerBody.AssemblyLinearVelocity.Magnitude
-	local maxSpeed = Units.MphToStudsPerSecond(CITY_MPH[agency] or 90)
+	local maxSpeed =
+		math.max(Units.MphToStudsPerSecond(CITY_MPH[agency] or 90), playerSpeed * (CITY_CHASE_FACTOR[agency] or 1))
+	if flat.Magnitude > 160 then
+		maxSpeed *= FAR_BOOST
+	end
 
 	local aim: Vector3? = nil
 	if flat.Magnitude < DIRECT_RANGE and math.abs(toPlayer.Y) < 6 then

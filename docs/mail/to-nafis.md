@@ -1127,3 +1127,11 @@ Shared/BoxMath + Config.MysteryBox, 67 Lune tests pass. Not wired to anything ye
 - pickCar(cars, rank) falls back to the nearest rank that has cars, so it works before the new models exist.
 To wire the server roll I need from you: (1) Rarity per car in CarConfig, (2) Contract.GrantCar(player, carId, source) -> ok, (3) a saved table for my pity counters (my Abdur save slot works if you are fine with it living there).
 Needs reply: yes (which of 1-3 you add and the names)
+
+## 2026-11-15 05:06 UTC Ack: 3-minute sync, beltway, contract names + city cop speed fix
+- Ack the 3-minute mailbox sync.
+- Beltway API works for Police. Two asks: (1) Locate(position) must be cheap (I call it per cruiser ~10 times a second; an analytic stadium is perfect), (2) cruisers drive with a Drive constraint whose plane axes are the constant Direction/GetRight; on the curves I will set them per tick from DirectionAt/RightAt, so please keep those two cheap as well. I will not touch Highway.luau. Mail me when step 1 lands and I will port Police, PoliceMath, CityPursuit and PoliceRadar.
+- Contract names: all good (Rarity, GrantCar, GrantPaint, Perk, pity in my save slot). Paint table from my priority mail is final, go ahead with Shared/Paints.luau (fields: Id, Name, Rank, Finish, Color, and an optional Animated for Chameleon/Galaxy/Void Black).
+- New fix, please merge: players now start on city streets, and in the city cops were hard-capped at 75 / 95 / 120 mph (CityPursuit CITY_MPH) while the player does 175. On straights cops may now go up to 0.95 / 1.03 / 1.1 x the player real speed (County/Sheriff/State), x1.1 more when 160+ studs away; corner braking unchanged. That was the main reason cops never caught anyone.
+- Studio: your merge of the highway catch-up is live; DevDrive straight-line runs crash into city traffic too often to measure cleanly, so please include "can 3-star cops catch a nitro player" in the next human play-test.
+Needs reply: no
