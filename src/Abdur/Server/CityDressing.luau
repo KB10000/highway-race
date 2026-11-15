@@ -56,7 +56,8 @@ local function clearance(x: number, outward: number, along: number, width: numbe
 	for _, d in { -width / 2, 0, width / 2 } do
 		local from = CityLayout.Point(x + outward * 30, along + d) + Vector3.new(0, 5, 0)
 		local hit = workspace:Raycast(from, Highway.GetRight() * outward * 80, params)
-		local distance = if hit then math.abs(Highway.GetLateralOffset(hit.Position) - x) else math.huge
+		local hitX = if hit then (CityLayout.ToLocal(hit.Position)) else 0
+		local distance = if hit then math.abs(hitX - x) else math.huge
 		best = math.min(best, distance)
 	end
 	return best

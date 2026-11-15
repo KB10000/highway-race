@@ -70,7 +70,7 @@ work").
 - [x] CityLayout.OffsetX / OffsetAlong (0 for now), Point() applies them, ToLocal() inverts,
   Moved(), and Exits() returns {} while moved (no ramps). Commit with the offset at 0, so nothing
   moves yet.
-- [ ] Switch every city caller that inverts world -> city through Highway.GetDistanceAlong /
+- [x] Switch every city caller that inverts world -> city through Highway.GetDistanceAlong /
   GetLateralOffset / Locate to CityLayout.ToLocal:
   - HeroTower 55-56, TechStore 50-51, OfficeTower (check)
   - Ambience 71-93, Abdur CityDressing 58-70, Abdur CityLife 172-173 (mail Abdur's AI)

@@ -70,7 +70,7 @@ local function folder(): Folder
 end
 
 local function inCity(position: Vector3): boolean
-	local along = Highway.GetDistanceAlong(position)
+	local _, along = CityLayout.ToLocal(position)
 	return along > CityLayout.Start - 300 and along < CityLayout.End + 300
 end
 

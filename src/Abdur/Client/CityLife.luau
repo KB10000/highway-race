@@ -169,8 +169,7 @@ local function neighbours(c: Corner): { Corner }
 end
 
 local function nearestCorner(position: Vector3): Corner?
-	local lateral = Highway.GetLateralOffset(position)
-	local along = Highway.GetDistanceAlong(position)
+	local lateral, along = CityLayout.ToLocal(position) -- city coordinates (Nafis 2026-11-15: the city can move)
 	if along < CityLayout.Start - 200 or along > CityLayout.End + 200 then
 		return nil
 	end

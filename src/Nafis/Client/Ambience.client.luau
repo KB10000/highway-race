@@ -68,12 +68,19 @@ end
 local highway = loop(HIGHWAY_SOUND)
 
 local function cityWeight(position: Vector3): number
-	local along = Highway.GetDistanceAlong(position)
+	local lateral, along = CityLayout.ToLocal(position)
 	if along < CityLayout.Start - 150 or along > CityLayout.End + 150 then
 		return 0
 	end
+	local westEdge = CityLayout.AvenueX("W", CityLayout.Avenues - 1) - 150
+	local eastEdge = CityLayout.AvenueX("E", CityLayout.Avenues - 1) + 150
+	if lateral < westEdge or lateral > eastEdge then
+		return 0
+	end
+	if CityLayout.Moved() then
+		return 1 -- the city no longer has the highway running through it
+	end
 	-- Inside the city band: full city sound once off the highway corridor.
-	local lateral = Highway.GetLateralOffset(position)
 	local corridorEast = Highway.GetRoadWidth() / 2 + Highway.ShoulderWidth
 	local corridorWest = Highway.GetSouthboundOffset() - corridorEast
 	local outside = math.max(lateral - corridorEast, corridorWest - lateral, 0)

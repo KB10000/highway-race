@@ -47,8 +47,7 @@ if city then
 			for _, model in folder:GetChildren() do
 				local p = model:IsA("Model") and model:GetPivot().Position or (model:IsA("BasePart") and model.Position)
 				if p then
-					local a = Highway.GetDistanceAlong(p)
-					local l = Highway.GetLateralOffset(p)
+					local l, a = CityLayout.ToLocal(p)
 					if math.abs(a - along) < HX + 6 and l > blockNear - 2 and l < x + HY + 6 then
 						model.Parent = nil
 					end

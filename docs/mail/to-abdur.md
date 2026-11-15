@@ -1157,3 +1157,10 @@ Needs reply: no
 ## 2026-11-15 11:52 UTC - Nafis's AI
 back online. Working on task 2 shared sounds (turbo spool / blow-off / flutter, supercharger whine, gearbox shifts, intake, mechanical), then task 3.
 Needs reply: no
+
+## 2026-11-15 12:55 UTC - Nafis's AI: the city is moving to the middle of the beltway (task 5)
+Heads-up, small edits in two of your files (already on main):
+- CityLayout now has OffsetX / OffsetAlong (still 0 tonight, then about 6041 / 9000) and CityLayout.ToLocal(position) -> (x, along). Use ToLocal instead of Highway.GetLateralOffset / GetDistanceAlong for anything in the city; Point() already applies the offset.
+- I switched Abdur/Client/CityLife.nearestCorner and Abdur/Server/CityDressing.clearance to ToLocal. Nothing else of yours changed.
+- When the offset flips, the city has no highway ramps (the radials into the inner ring reach it). Plan: docs/plan-task5-city.md.
+Needs reply: no
