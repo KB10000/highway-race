@@ -272,22 +272,24 @@ def build_from_spec(s):
     # Lights and black trim, set into the nose and tail.
     hl, tl, tr = bmesh.new(), bmesh.new(), bmesh.new()
     front, rear = -L / 2, L / 2
+    # Optional insets (studs) pull the lights / grille back onto rounder noses and tails.
+    fi, ri = s.get("front_inset", 0.45), s.get("rear_inset", 0.3)
     for side in (-1, 1):
         add_box(
             hl,
             (1.4, 0.7, 0.3),
-            (side * (sample(half, front + 0.4) - 0.95), front + 0.45, s["light_z"]),
+            (side * (sample(half, front + fi) - 0.95), front + fi, s["light_z"]),
             Matrix.Rotation(side * 0.22, 3, "Z") @ Matrix.Rotation(-0.35, 3, "X"),  # follows the hood slope
         )
         add_box(
             tl,
             (1.55, 0.5, 0.36),
-            (side * (sample(half, rear - 0.3) - 0.85), rear - 0.3, s["tail_z"]),
+            (side * (sample(half, rear - ri) - 0.85), rear - ri, s["tail_z"]),
             Matrix.Rotation(-side * 0.2, 3, "Z"),
         )
-    add_box(tr, (W * 0.36, 0.5, 0.36), (0, front + 0.32, s["light_z"] - 0.22))  # grille
-    add_box(tr, (W * 0.62, 0.5, 0.24), (0, front + 0.45, 1.12))  # lower intake
-    add_box(tr, (W * 0.7, 0.5, 0.22), (0, rear - 0.3, 1.0))  # rear valance
+    add_box(tr, (W * 0.36, 0.5, 0.36), (0, front + fi - 0.13, s["light_z"] - 0.22))  # grille
+    add_box(tr, (W * 0.62, 0.5, 0.24), (0, front + fi, s.get("intake_z", 1.12)))  # lower intake
+    add_box(tr, (W * 0.7, 0.5, 0.22), (0, rear - ri, s.get("valance_z", 1.0)))  # rear valance
     for name, bm_, mat in (("Headlights", hl, head), ("Taillights", tl, tail), ("Trim", tr, trim)):
         bevel(link_mesh(name, bm_, mat), 0.05)
 
