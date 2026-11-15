@@ -110,7 +110,9 @@ over the rivers. So:
 - [ ] 4c Skyline / zone buildings: a door prompt on each building takes you into a stack of shared
   shells (tools/blender/interiorshell.py -> InteriorShells.fbx: InteriorFloor + InteriorLobby, 88 x 68,
   core x -15..15 / y 24..34) placed away from the map, with an Enterable marker so TowerInterior
-  furnishes them. [x] shells modelled + exported; [ ] Server/Interiors (after the import).
+  furnishes them. [x] shells modelled + exported (0baa8ba); [ ] Server/Interiors.server.luau written +
+  linted, NOT committed (needs the shell import + a Studio test: shell pivot = floor centre at slab
+  top, the door sits on each building's bounding-box -Z face, so check it faces a street).
 
 ## Status
 - [ ] 1 ... [ ] 7 (update as steps land)
