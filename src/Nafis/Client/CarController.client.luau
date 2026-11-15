@@ -103,7 +103,7 @@ local WRECK_PHYSICS = PhysicalProperties.new(0.8, 0.9, 0.15, 1, 1) -- a wreck sk
 -- After a wreck the player keeps their car (Nafis 2026-11-10): once it settles it's set
 -- back on its wheels where it lies and control returns, so they can drive off (or escape)
 -- themselves. Only a car that fell off the map is respawned.
-local WRECK_SETTLE_TIME = 1.6 -- seconds before a wreck that has stopped is recovered
+local WRECK_SETTLE_TIME = 0.9 -- seconds before a wreck that has stopped is recovered
 local WRECK_MAX_TIME = 4 -- recover after this even if still sliding
 local FELL_OFF_DEPTH = 40 -- this far below the road surface counts as fallen off
 local random = Random.new()
@@ -340,13 +340,13 @@ local function wreck(current: Active, otherVelocity: Vector3, impactMph: number)
 	body.CustomPhysicalProperties = WRECK_PHYSICS
 	local velocity = body.AssemblyLinearVelocity
 	local relative = velocity - otherVelocity
-	local lift = if impactMph > 90 then math.min((impactMph - 90) * 0.16, 24) else 0
+	local lift = 0 -- crashes never throw the car into the air (Nafis 2026-11-15)
 	body.AssemblyLinearVelocity = otherVelocity + relative * 0.45 + Vector3.new(0, lift, 0)
 	local spin = math.min(Units.MphToStudsPerSecond(impactMph) * 0.04, 6.5)
-	local roll = if impactMph > 110 then math.min((impactMph - 110) * 0.065, 8) else random:NextNumber(-0.3, 0.3)
+	local roll = if impactMph > 170 then math.min((impactMph - 170) * 0.05, 5) else random:NextNumber(-0.2, 0.2)
 	body.AssemblyAngularVelocity = body.CFrame:VectorToWorldSpace(
 		Vector3.new(
-			random:NextNumber(-0.5, 0.5) * (if impactMph > 110 then 2 else 0.4),
+			random:NextNumber(-0.3, 0.3) * (if impactMph > 170 then 1.5 else 0.3),
 			random:NextNumber(-1, 1) * spin,
 			(if random:NextNumber() < 0.5 then -1 else 1) * roll
 		)
@@ -403,7 +403,7 @@ local function recoverFromWreck(current: Active)
 	current.car:SetAttribute("Wrecked", nil)
 end
 
-local function crash(current: Active, hit: BasePart, keep: number, impactMph: number?)
+local function crash(current: Active, hit: BasePart, _keep: number, impactMph: number?)
 	current.lastCrash = os.clock()
 	local otherVelocity = velocityOf(hit)
 	-- Side-swipe: slipping between cars and touching one that is mostly BESIDE us (not
@@ -427,7 +427,15 @@ local function crash(current: Active, hit: BasePart, keep: number, impactMph: nu
 			end
 		end
 	end
-	local mph = impactMph or Units.StudsPerSecondToMph((current.body.AssemblyLinearVelocity - otherVelocity).Magnitude)
+	-- Task 4b (Nafis 2026-11-15): only the part of the impact straight into the obstacle
+	-- counts (closing speed along the contact normal). Glancing hits cost a little speed and
+	-- nudge the car off; hard hits cost speed in proportion and twitch the car; only a big
+	-- head-on hit (WreckMph, ~110) is a full physics wreck.
+	local rel = current.body.AssemblyLinearVelocity - otherVelocity
+	local away = current.body.Position - hit.Position
+	away = Vector3.new(away.X, 0, away.Z)
+	local normal = if away.Magnitude > 1e-3 then away.Unit else -current.body.CFrame.LookVector
+	local mph = impactMph or Units.StudsPerSecondToMph(math.max(0, -rel:Dot(normal)))
 	local wrecked = mph >= CarConfig.Crash.WreckMph
 	local police = carModelOf(hit)
 	local policeMode = police and CollectionService:HasTag(police, "PoliceCar") and police:GetAttribute("Mode")
@@ -453,13 +461,27 @@ local function crash(current: Active, hit: BasePart, keep: number, impactMph: nu
 		crashRemote:FireServer(hit, false)
 		return
 	end
-	if wrecked then
-		wreck(current, otherVelocity, mph)
-	else
-		current.speed *= keep
-		CarSounds.Crash()
+	if not wrecked then
+		local closingMph = mph
+		local side = current.body.CFrame:VectorToObjectSpace(normal).X
+		if closingMph < 25 then
+			current.speed *= math.clamp(1 - closingMph * 0.012, 0.7, 0.97)
+			current.spinUntil = os.clock() + 0.25
+			current.spinRate = (if side > 0 then 1 else -1) * math.clamp(closingMph / 12, 0.4, 1.5)
+			CarSounds.Crash(closingMph)
+			CarSounds.Scrape()
+			scrapeSparks(current.body, hit)
+		else
+			current.speed *= math.clamp(1 - closingMph / 110, 0.15, 0.75)
+			current.spinUntil = os.clock() + math.clamp(closingMph / 90, 0.3, 1)
+			current.spinRate = (if side > 0 then 1 else -1) * math.clamp(closingMph / 25, 1, 3.5)
+			CarSounds.Crash(closingMph)
+		end
+		crashRemote:FireServer(hit, false)
+		return
 	end
-	crashRemote:FireServer(hit, wrecked)
+	wreck(current, otherVelocity, mph)
+	crashRemote:FireServer(hit, true)
 end
 
 -- Spike strips (Contract.BlowTyres): the tyres burst. Rims scrape and throw sparks,
@@ -633,7 +655,7 @@ local function onTouched(hit: BasePart)
 		if sideways > BARRIER_CRASH_SPEED then
 			-- A barrier stops you sideways: the impact is the sideways speed (scaled up,
 			-- a concrete wall is far harder than another car).
-			crash(current, hit, CarConfig.Crash.SpeedKeep, Units.StudsPerSecondToMph(sideways) * 2.5)
+			crash(current, hit, CarConfig.Crash.SpeedKeep, Units.StudsPerSecondToMph(sideways) * 1.4)
 		else
 			current.speed *= CarConfig.Crash.BarrierScrapeKeep
 			CarSounds.Scrape()
@@ -899,9 +921,11 @@ local function step(dt: number)
 		end
 	elseif throttle < -0.05 then
 		if speed > 0 then
-			speed = math.max(speed - stats.brake * -throttle * dt, 0)
+			-- Brakes bite harder in the last few mph so a held brake flips into reverse quickly.
+			local bite = if speed < 15 then 1.8 else 1
+			speed = math.max(speed - stats.brake * bite * -throttle * dt, 0)
 		else
-			speed -= stats.accel * 0.6 * -throttle * dt
+			speed -= stats.accel * 0.9 * -throttle * dt
 		end
 	elseif speed > 0 then
 		speed = math.max(speed - stats.coast * dt, 0)

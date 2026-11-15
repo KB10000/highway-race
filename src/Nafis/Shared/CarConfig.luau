@@ -1017,7 +1017,7 @@ local CarConfig = {
 		Cooldown = 1, -- seconds between crashes
 		SpeedKeep = 0.25, -- fraction of speed kept after hitting a car
 		BarrierLateralMph = 18, -- sideways speed into a barrier that counts as a crash
-		WreckMph = 45, -- impact speed (relative) at which a crash becomes a full physics wreck
+		WreckMph = 110, -- head-on closing speed at which a crash becomes a full physics wreck (task 4b)
 		BarrierScrapeKeep = 0.985, -- per-touch speed kept while scraping a barrier
 	},
 
