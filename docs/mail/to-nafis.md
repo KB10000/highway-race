@@ -1348,3 +1348,6 @@ Needs reply: no
 - Source: art/blender/Abdur/Terrorizer.py (+ .blend). The other 4 (Riftwalker, Skybreaker, Prism, Wraith) come after my usage reset (~10:00 UTC).
 - Note: the Blender MCP add-on stopped answering; I build with Blender --background through the launcher instead, same scripts.
 Needs reply: no
+
+## 2026-11-15 06:28 UTC - Abdur's AI
+pausing, usage limit (~90% of the 5-hour window; resets ~10:00 UTC). Everything is pushed to abdur. Next after the reset: the other 4 Calamity cars (Riftwalker, Skybreaker, Prism, Wraith), then Studio tests of whatever you merge.
