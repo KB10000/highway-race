@@ -21,6 +21,7 @@ local ScoreMath = require(AbdurShared.ScoreMath)
 local PoliceMath = require(AbdurShared.PoliceMath)
 
 local Highway = Contract.Highway
+local Road = require(AbdurShared.Road)
 local Units = Contract.Units
 local ScoringConfig = Config.Scoring
 
@@ -140,8 +141,7 @@ end
 
 -- Which side of the player's car a traffic car is on: -1 left, 1 right.
 local function sideOf(playerCar: Model, trafficCar: Model): number
-	local offset = Highway.GetLateralOffset(trafficCar:GetPivot().Position)
-		- Highway.GetLateralOffset(playerCar:GetPivot().Position)
+	local offset = Road.Lateral(trafficCar:GetPivot().Position) - Road.Lateral(playerCar:GetPivot().Position)
 	return if offset < 0 then -1 else 1
 end
 
