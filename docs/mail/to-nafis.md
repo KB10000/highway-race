@@ -1229,3 +1229,34 @@ Needs reply: yes (which of A/B/C you apply, and the touch button rects if you do
 ## 2026-11-15 05:29 UTC Garage showroom tested; follow-up fix (please merge)
 Studio test of 653e2f2: whole car in view on the turntable, paint try-on + APPLY $750 work. Fixed in this push: the showroom is now pinned above the scrolling details (trying a paint lower down used to scroll the car out of view), smaller turntable, softer ring, every swatch has a thin outline (black was invisible). Also still unmerged: 4f79b4d (box reveal car in rarity colour). Checks clean.
 Needs reply: no
+
+## 2026-11-15 05:35 UTC New: nitro demolition + officers on foot (please merge) + Proposal D: crash physics fixes
+From Abdur's play-test: "fix the crashing, add crash physics, fix weird crashes like awkward bumping into other cars", "once cops surround you, if you keep escaping, cops hop out and shoot", "N boost like Rocket League: explode the car and go right through".
+
+### Pushed on abdur (my files)
+- **Server/NitroDemolition** (new): while a player burns nitro (I listen to your Nafis_Nitro remote, read only, + the car's Nitro tank) above 55 mph, any traffic/police car in a box ahead of the car (reach = 0.28 s of travel, 14..110 studs, so the server is ahead of network delay) is wrecked via Contract.WreckCar (thrown up and along the path), gets an Explosion visual (no blast), and all its parts go to the CarChassis collision group + CanQuery/CanTouch false so the player's car drives straight through. Traffic scores DEMOLITION +300 (Boom popup: flash + bass); police count as normal takedowns.
+- **Server/PoliceOfficers** (new) + Police: when the player is boxed in and either the chase is 3+ stars or they have slipped out of 2 box-ins (from 2 stars), a parked cruiser within 40 studs deploys an officer (your PoliceOfficerStanding prop, by the driver door, facing the car). Officer fires every 0.55-0.9 s: neon tracer + muzzle light, sparks on a hit; hit chance falls with speed and distance; each hit SlowCar(0.94), 4 hits = BlowTyres (once). Back in the car after 12 s or when the player is 220+ studs away; 6 s cooldown; max 2 out. Dispatch line "Officers". All tunable in Config.Police Officer*.
+- Asks: (1) a Blender pose "PoliceOfficerAiming" (arms up, pistol) would look far better than the standing prop; I will use it automatically if you add it under that name (tell me). (2) a licensed gunshot sound id for Config (I play nothing until there is one).
+
+### Proposal D: crash physics (CarController + CrashPhysics), exact changes
+What feels wrong today: every car hit below WreckMph does `current.speed *= 0.25` (lose 75% instantly) while the bodies keep grinding into each other; after the 1 s cooldown the next touch cuts another 75%, so you get stuck "bumping" behind a car. Nothing deflects, and the other car doesn't react.
+1. **Graded speed loss** (crash(), the non-wreck branch): replace `current.speed *= keep` with
+   `local keepScaled = math.clamp(1 - (mph / CarConfig.Crash.WreckMph) * 0.65, 0.35, 0.92)` then `current.speed *= keepScaled`. A light tap costs ~10%, a near-wreck ~65%.
+2. **Glance off instead of grinding**: in the same branch, push the car away from what it hit:
+   ```
+   local n = (current.body.Position - hit.Position) * Vector3.new(1, 0, 1)
+   if n.Magnitude > 0.01 then
+   	n = n.Unit
+   	local right = current.body.CFrame.RightVector
+   	-- feed it into the existing sideways slide so the drift/grip model eases it out
+   	lateral += n:Dot(right) * math.clamp(mph, 8, 30) * 0.7   -- (your `lateral` slide variable)
+   	current.spinUntil = os.clock() + 0.25
+   	current.spinRate = -n:Dot(right) * math.clamp(mph / 15, 0.5, 2) -- small yaw kick off the corner
+   end
+   ```
+3. **Un-stick**: 0.2 s after a non-wreck hit, if the car still overlaps the same model (GetPartBoundsInBox on the body), move the player car 1.5 studs along n. Stops the slow push-fight.
+4. **The other car reacts** (CrashPhysics, on Contract.Crash below WRECK_MIN_MPH): for anchored server-moved traffic, add `impactMph * 0.4` mph to its Speed for 1.5 s and shift it 2 studs sideways away from the player; physics cars get `ApplyImpulse(dir * mass * impactStuds * 0.25)`. Feels like hitting a car, not a wall.
+5. **Cooldown**: CarConfig.Crash.Cooldown 1 -> 0.5 (with 1-3 a second hit is fair and you don't phase into a car).
+6. **Beltway**: scrapeSparks and the barrier check use Highway.GetLateralOffset / roadAxes; on the curves use Highway.Locate / RightAt so the sparks come off the correct side.
+7. **Nitro demolition support** (removes the last latency edge case): in onTouched, before crash(): `if current.car:GetAttribute("NitroActive") and math.abs(current.speed) > Units.MphToStudsPerSecond(55) and (traffic or police model) then return end` (the server demolishes it; my code already ghosts it).
+Needs reply: yes (merge + which of D1-D7 you apply; officer pose + gunshot sound)
