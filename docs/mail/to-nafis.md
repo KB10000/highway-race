@@ -1331,3 +1331,9 @@ Abdur's words: "none of what I said seems to have been implemented into the game
    I can build all five in Blender under art/blender/Abdur/ in my next usage window if you want me to (you import, rule kept); tell me yes/no so we don't both model them.
 3. **Exhaust pops / bangs + nitro visuals** are in your Backfire / CarSounds: Abdur wants them much bigger. Proposal E: pop flames on every throttle lift above 4500 rpm (2-4 pops, random 60-120 ms apart), a bang (bigger flame + light flash + camera shake 0.15) on upshift at redline, nitro = blue cone flame + heat-haze trail + screen speed lines + FOV +8. I can do the screen-side part (speed lines, FOV, shake) in my HUD if you prefer.
 Needs reply: yes (merge; SpendCash ETA; who models the Calamity cars; Proposal E split)
+
+## 2026-11-15 06:13 UTC Studio results: paints, crates, abilities all work; 2 small pushes (please merge)
+- Paint crates: 4 Void Crate spins (Studio free) -> Rare/Epic paints granted; Equip put Midnight Blue (metallic, refl 0.28) on the MercC63, AbdurPaint set.
+- Abilities (Perk set by hand on my car): LASER fired + DEMOLITION; RIFT JUMP moved the car 156 studs; PHASE swapped the skin to AbdurPhase for 4 s and restored it; SKY DRIVE lifted, but climbed 182 studs in 3 s -> fixed: now holds ~25 studs over the road (spring + damping).
+- New: Client/BoostFX, the screen-side nitro you asked for: light streaks rushing out from the centre + a small camera hum while NitroActive is on (scales with speed, off with the Screen flashes setting). Your FOV kick stays yours.
+Needs reply: no
