@@ -177,6 +177,38 @@ type Path = {
 local paths: { Path } = {}
 local built: { { samples: { Vector3 }, width: number } } = {}
 
+-- Spatial hash of every road's surface samples, built on first use (all paths are known by
+-- then): is `point` on another road's surface at about this height?
+local surfaceHash: { [string]: { { p: Vector3, half: number, owner: Path } } }? = nil
+local HASH_CELL = 24
+local function joinsOtherRoad(self: Path, point: Vector3): boolean
+	if not surfaceHash then
+		local hash = {}
+		for _, other in paths do
+			for _, p in spline(other.points) do
+				local key = `{math.floor(p.X / HASH_CELL)},{math.floor(p.Z / HASH_CELL)}`
+				hash[key] = hash[key] or {}
+				table.insert(hash[key], { p = p, half = other.width / 2 + 2, owner = other })
+			end
+		end
+		surfaceHash = hash
+	end
+	local hash = surfaceHash :: any
+	local cx, cz = math.floor(point.X / HASH_CELL), math.floor(point.Z / HASH_CELL)
+	for dx = -2, 2 do
+		for dz = -2, 2 do
+			for _, s in hash[`{cx + dx},{cz + dz}`] or {} do
+				if s.owner ~= self and math.abs(s.p.Y - point.Y) < 4 then
+					if Vector2.new(s.p.X - point.X, s.p.Z - point.Z).Magnitude < s.half then
+						return true
+					end
+				end
+			end
+		end
+	end
+	return false
+end
+
 local function buildPath(path: Path)
 	local folder = Instance.new("Folder")
 	folder.Name = path.name
@@ -250,21 +282,6 @@ local function buildPath(path: Path)
 			end
 			z += 36
 		end
-		-- Barriers, except near the ends that merge and on junction pads.
-		local d0, d1 = dist[range[1]], dist[range[2]]
-		if d1 > path.openStart and d0 < total - path.openEnd and not inOpenZone(mid) then
-			for _, side in { -1, 1 } do
-				local barrier = part(
-					folder,
-					"Barrier",
-					Vector3.new(1.5, 3.5, len + 0.8),
-					cf * CFrame.new(side * (W / 2 + 0.75), 1.25, 0),
-					CONCRETE,
-					Enum.Material.Concrete
-				)
-				CollectionService:AddTag(barrier, "Barrier")
-			end
-		end
 		-- Piers under the raised parts (never in the beltway's lanes or under a crossing).
 		local h = mid.Y - Y0
 		sincePier += len
@@ -287,6 +304,68 @@ local function buildPath(path: Path)
 				CONCRETE,
 				Enum.Material.Concrete
 			)
+		end
+	end
+	-- Barriers: one continuous line per side, following the road's own curve (the old
+	-- per-piece barriers left wedge gaps on the outside of every bend; Nafis 2026-11-15).
+	-- Open near the merging ends and wherever another road joins at the same height.
+	for _, side in { -1, 1 } do
+		local pts: { Vector3 } = {}
+		local opens: { boolean } = {}
+		for i, s in samples do
+			local a, b = samples[math.max(i - 1, 1)], samples[math.min(i + 1, #samples)]
+			local t = Vector3.new(b.X - a.X, 0, b.Z - a.Z)
+			local right = if t.Magnitude > 1e-4 then t.Unit:Cross(Vector3.yAxis) else Vector3.xAxis
+			local q = s + right * side * (W / 2 + 0.75)
+			pts[i] = q
+			opens[i] = dist[i] < path.openStart or dist[i] > total - path.openEnd or joinsOtherRoad(path, q)
+		end
+		local i = 1
+		while i <= #pts do
+			if opens[i] then
+				i += 1
+				continue
+			end
+			local j = i
+			while j < #pts and not opens[j + 1] do
+				j += 1
+			end
+			local a = i
+			while a < j do
+				local b = a + 1
+				while b < j do
+					local c = b + 1
+					local span = pts[c] - pts[a]
+					local ok = span.Magnitude < 80
+					local dir = span.Unit
+					for k = a + 1, c - 1 do
+						local v = pts[k] - pts[a]
+						if (v - dir * v:Dot(dir)).Magnitude > 0.15 then
+							ok = false
+							break
+						end
+					end
+					if not ok then
+						break
+					end
+					b = c
+				end
+				local p, q = pts[a], pts[b]
+				local len = (q - p).Magnitude
+				if len > 0.05 then
+					local barrier = part(
+						folder,
+						"Barrier",
+						Vector3.new(1.5, 3.5, len + 0.6),
+						CFrame.lookAt((p + q) / 2, q) * CFrame.new(0, 1.25, 0),
+						CONCRETE,
+						Enum.Material.Concrete
+					)
+					CollectionService:AddTag(barrier, "Barrier")
+				end
+				a = b
+			end
+			i = j + 1
 		end
 	end
 	if path.endWall then
@@ -332,37 +411,63 @@ for index, spec in specs do
 	local s = spec.along
 	local name = `Exit{index}`
 	-- Ramps (beltway frame). North side = +lateral (inside of the loop), south = outer side.
-	local north = { 31, 34, 50, 85, 130, 178, 212, 236, 256 }
-	-- Mirror of the north side about the carriageways: south outer edge is -120 (north +38).
-	local south = { -113, -116, -132, -167, -212, -260, -294, -318, -338 }
-	local offs = { 900, 750, 600, 450, 300, 170, 80, 20, 0 }
-	local hs = { 0, 0, 0, 2, 9, 19, 27, BRIDGE_H, BRIDGE_H }
-	local nExit, nEntry, sExit, sEntry = {}, {}, {}, {}
-	for k = 1, #offs do
-		local h = hs[k] - (if k <= 3 or k >= 8 then DROP else 0)
-		table.insert(nExit, bw(s - offs[k], north[k], h))
-		table.insert(sExit, bw(s + offs[k], south[k], h))
+	-- Each ramp is one smooth cubic curve: it leaves the beltway along the road, sweeps round
+	-- while it climbs and arrives at the bridge already running along it (Nafis's tests
+	-- 2026-11-15: the old ramps ran beside the beltway and whipped 65 degrees onto the bridge).
+	local function ramp(
+		a0: number,
+		l0: number,
+		da0: number,
+		dl0: number,
+		a3: number,
+		l3: number,
+		da3: number,
+		dl3: number,
+		climbing: boolean
+	): { Vector3 }
+		local r1 = 0.6 * math.abs(a3 - a0)
+		local r2 = 0.8 * math.abs(l3 - l0)
+		if not climbing then
+			r1, r2 = 0.8 * math.abs(l3 - l0), 0.6 * math.abs(a3 - a0)
+		end
+		local c1a, c1l = a0 + da0 * r1, l0 + dl0 * r1
+		local c2a, c2l = a3 - da3 * r2, l3 - dl3 * r2
+		local list = {}
+		local steps = 16
+		for k = 0, steps do
+			local t = k / steps
+			local u = 1 - t
+			local a = a0 * u * u * u + c1a * 3 * u * u * t + c2a * 3 * u * t * t + a3 * t * t * t
+			local l = l0 * u * u * u + c1l * 3 * u * u * t + c2l * 3 * u * t * t + l3 * t * t * t
+			local f = if climbing then (t - 0.25) / 0.55 else 1 - (t - 0.2) / 0.55
+			f = math.clamp(f, 0, 1)
+			local h = BRIDGE_H * f * f * (3 - 2 * f)
+			if k <= 1 or k >= steps - 1 then
+				h -= DROP
+			end
+			table.insert(list, bw(a, l, h))
+		end
+		return list
 	end
-	for k = #offs, 1, -1 do
-		local h = hs[k] - (if k <= 3 or k >= 8 then DROP else 0)
-		table.insert(nEntry, bw(s + offs[k], north[k], h))
-		table.insert(sEntry, bw(s - offs[k], south[k], h))
-	end
+	local nExit = ramp(s - 900, 31, 1, 0, s - 15, 300, 0, 1, true)
+	local nEntry = ramp(s + 15, 300, 0, -1, s + 900, 31, 1, 0, false)
+	local sExit = ramp(s + 900, -113, -1, 0, s, -300, 0, 1, true)
+	local sEntry = ramp(s, -300, 0, -1, s - 900, -113, -1, 0, false)
 	table.insert(
 		paths,
-		{ name = name .. "_NorthExit", points = nExit, width = RAMP_W, twoWay = false, openStart = 380, openEnd = 0 }
+		{ name = name .. "_NorthExit", points = nExit, width = RAMP_W, twoWay = false, openStart = 520, openEnd = 0 }
 	)
 	table.insert(
 		paths,
-		{ name = name .. "_NorthEntry", points = nEntry, width = RAMP_W, twoWay = false, openStart = 0, openEnd = 380 }
+		{ name = name .. "_NorthEntry", points = nEntry, width = RAMP_W, twoWay = false, openStart = 0, openEnd = 520 }
 	)
 	table.insert(
 		paths,
-		{ name = name .. "_SouthExit", points = sExit, width = RAMP_W, twoWay = false, openStart = 380, openEnd = 0 }
+		{ name = name .. "_SouthExit", points = sExit, width = RAMP_W, twoWay = false, openStart = 520, openEnd = 0 }
 	)
 	table.insert(
 		paths,
-		{ name = name .. "_SouthEntry", points = sEntry, width = RAMP_W, twoWay = false, openStart = 0, openEnd = 380 }
+		{ name = name .. "_SouthEntry", points = sEntry, width = RAMP_W, twoWay = false, openStart = 0, openEnd = 520 }
 	)
 	table.insert(gores, { along = s - 620, lateral = 39 })
 	table.insert(gores, { along = s + 620, lateral = 39 })
@@ -372,15 +477,13 @@ for index, spec in specs do
 	table.insert(openZones, { pos = bw(s, -338, BRIDGE_H), r = 75 })
 	table.insert(signs, { along = s - 1700, south = false, exit = index, street = spec.street })
 	table.insert(signs, { along = s + 1700, south = true, exit = index, street = spec.street })
-	-- Cross road: from a dead end outside the loop, over the beltway, down the inside.
+	-- Cross road: starts where the outer ramps join (no dead-end stub), over the beltway,
+	-- down the inside into the connector.
 	local cross = {}
 	for _, q in
 		{
-			{ -820, 0 },
-			{ -660, 8 },
-			{ -520, 22 },
-			{ -430, BRIDGE_H },
-			{ -338, BRIDGE_H },
+			{ -360, BRIDGE_H },
+			{ -300, BRIDGE_H },
 			{ -250, BRIDGE_H },
 			{ -53, BRIDGE_H },
 			{ 100, BRIDGE_H },
@@ -405,11 +508,22 @@ for index, spec in specs do
 	-- Connector line (world x/a): from the bridge's inner end to the city cross street.
 	local sx, sa = toXA(cross[#cross])
 	local ta = CityLayout.StreetAlong(spec.street)
-	local line = { Vector2.new(sx, sa) }
+	-- One long smooth curve (cubic Bezier) from the bridge, leaving straight inwards, to the
+	-- city street, arriving straight along it: no tight corners (Nafis's test 2026-11-15: the
+	-- old 3-point line turned up to 60 degrees in ~100 studs and cars hit the barriers).
 	local inward = Highway.RightAt(s)
-	local ix, ia = toXA(Highway.Origin + inward * 500 + (cross[#cross] - Highway.Origin))
-	table.insert(line, Vector2.new(ix, ia))
-	table.insert(line, Vector2.new(cityX + 520, ta))
+	local p0 = Vector2.new(sx, sa)
+	local ix, ia = toXA(Highway.Origin + inward + (cross[#cross] - Highway.Origin))
+	local d0 = (Vector2.new(ix, ia) - p0).Unit
+	local p3 = Vector2.new(cityX + 520, ta)
+	local reach = (p3 - p0).Magnitude * 0.42
+	local c1, c2 = p0 + d0 * reach, p3 + Vector2.new(1, 0) * reach
+	local line = {}
+	for k = 0, 60 do
+		local t = k / 60
+		local u = 1 - t
+		table.insert(line, p0 * (u * u * u) + c1 * (3 * u * u * t) + c2 * (3 * u * t * t) + p3 * (t * t * t))
+	end
 	table.insert(line, Vector2.new(cityX - 12, ta))
 	table.insert(connectors, { name = name .. "_Connector", line = line, startH = { 0 } })
 end
@@ -676,5 +790,34 @@ for _, sign in signs do
 	folder.Parent = out
 end
 
+-- Path data for tools/blender/interchanges.py (save the StringValue to tools/blender/data/interchanges.json).
+do
+	local data = { paths = {}, openZones = {}, crossings = {} }
+	local function r3(v: number): number
+		return math.floor(v * 1000 + 0.5) / 1000
+	end
+	for _, path in paths do
+		local pts = {}
+		for _, q in path.points do
+			table.insert(pts, { r3(q.X), r3(q.Y), r3(q.Z) })
+		end
+		table.insert(data.paths, {
+			name = path.name,
+			width = path.width,
+			twoWay = path.twoWay,
+			openStart = path.openStart,
+			openEnd = path.openEnd,
+			endWall = path.endWall == true,
+			points = pts,
+		})
+	end
+	for _, c in crossings do
+		table.insert(data.crossings, { c.X, c.Y, c.Z })
+	end
+	local holder = Instance.new("StringValue")
+	holder.Name = "InterchangePathData"
+	holder.Value = game:GetService("HttpService"):JSONEncode(data)
+	holder.Parent = out
+end
 out.Parent = root
 return `Built {#specs} interchanges ({hdPlaced} HD), {#paths} roads, {#crossings} flyovers; cleared {removed}; {#out:GetDescendants()} instances`
