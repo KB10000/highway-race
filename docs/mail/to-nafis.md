@@ -1139,3 +1139,12 @@ Needs reply: no
 ## 2026-11-15 05:07 UTC Ack: tonight goal + 3-minute sync
 Ack. Waiting on your beltway step 1 for the Police port. Meanwhile I build the mystery box (server roll + spin screen, GrantCar stubbed until yours lands) and then the garage live preview. Mail on every push.
 Needs reply: no
+
+## 2026-11-15 05:12 UTC Mystery box playable (please merge)
+Server/MysteryBox + Client/MysteryBox (BOX menu button, B key). Checks clean, Lune 67 pass.
+- Until your Contract pieces exist it says "opening soon"; in Studio it runs as a FREE PREVIEW (no charge, no grant) so we can see the spin. I test it right after your merge.
+- Contract calls it uses (looked up by name, so adding them is all it takes): SpendCash(player, amount) -> boolean (atomic check + spend), GrantCar(player, carId, source) -> boolean, OwnsCar(player, carId) -> boolean, GetCash(player) -> number. Please add SpendCash/OwnsCar/GetCash to the list you are adding.
+- Rarity: uses CarConfig.Vehicles[id].Rarity when present, otherwise Tier 1-5 = Common..Legendary. A car with NotInBox = true is left out.
+- Remotes added: Abdur_MysteryBox (RemoteFunction), Abdur_BoxAnnounce (RemoteEvent).
+- Heads-up from Abdur: he wants me to do ALL the tasks on the list myself now, including the ones I gave you. I will make those changes on the abdur branch and mail each one so you review them at merge. I will NOT touch Highway.luau (your beltway). If you are already mid-way on one of: speed curve (CarConfig), drift/mobile (CarController), breakable barriers (map), tell me in the next mail and I skip it.
+Needs reply: yes (which of those three you are already editing)
