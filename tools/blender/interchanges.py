@@ -347,7 +347,19 @@ def build_exit(data, exit_paths, origin, name):
                 for v in mesh.bm.verts:
                     x, y, z = v.co
                     v.co = (-(x - origin[0]), z - origin[2], y - origin[1])
-                bmesh.ops.recalc_face_normals(mesh.bm, faces=mesh.bm.faces[:])
+                # Face directions: these are open sweeps, so recalc_face_normals guessed and
+                # flipped some top faces down (Roblox draws one side only -> holes in the road,
+                # Nafis's test 2026-11-15). Road surfaces and paint: every face points up.
+                # Concrete (walls, girders, barriers, piers): made double-sided instead.
+                faces = mesh.bm.faces[:]
+                if key == "concrete":
+                    dup = bmesh.ops.duplicate(mesh.bm, geom=faces + mesh.bm.verts[:] + mesh.bm.edges[:])
+                    bmesh.ops.reverse_faces(mesh.bm, faces=[g for g in dup["geom"] if isinstance(g, bmesh.types.BMFace)])
+                else:
+                    for f in faces:
+                        f.normal_update()
+                        if f.normal.z < 0:
+                            f.normal_flip()
                 me = bpy.data.meshes.new(f"{path['name']}_{c}_{key}")
                 mesh.bm.to_mesh(me)
                 mesh.bm.free()

@@ -364,10 +364,10 @@ for index, spec in specs do
 		paths,
 		{ name = name .. "_SouthEntry", points = sEntry, width = RAMP_W, twoWay = false, openStart = 0, openEnd = 380 }
 	)
-	table.insert(gores, { along = s - 560, lateral = 39 })
-	table.insert(gores, { along = s + 560, lateral = 39 })
-	table.insert(gores, { along = s + 560, lateral = Highway.GetSouthboundOffset() - 39 })
-	table.insert(gores, { along = s - 560, lateral = Highway.GetSouthboundOffset() - 39 })
+	table.insert(gores, { along = s - 620, lateral = 39 })
+	table.insert(gores, { along = s + 620, lateral = 39 })
+	table.insert(gores, { along = s + 620, lateral = Highway.GetSouthboundOffset() - 39 })
+	table.insert(gores, { along = s - 620, lateral = Highway.GetSouthboundOffset() - 39 })
 	table.insert(openZones, { pos = bw(s, 250, BRIDGE_H), r = 75 })
 	table.insert(openZones, { pos = bw(s, -338, BRIDGE_H), r = 75 })
 	table.insert(signs, { along = s - 1700, south = false, exit = index, street = spec.street })
@@ -529,7 +529,7 @@ local function clearScenery()
 				elseif model:IsA("Model") and model.Name == "Barrier" then
 					local along, lateral = Highway.Locate(model:GetPivot().Position)
 					for _, g in gores do
-						if math.abs(Highway.Delta(g.along, along)) < 330 and math.abs(lateral - g.lateral) < 6 then
+						if math.abs(Highway.Delta(g.along, along)) < 440 and math.abs(lateral - g.lateral) < 6 then -- whole merge zone open (Nafis 2026-11-15)
 							model:Destroy()
 							removed += 1
 							break
@@ -552,6 +552,32 @@ local function clearScenery()
 					if pos and blocked(pos) then
 						model:Destroy()
 						removed += 1
+					end
+				end
+			end
+		end
+	end
+	-- Roadside grass strips under any ground-level stretch of road: their top sits 0.07 under
+	-- the road surface and flickered through it (Nafis's test 2026-11-15). The big ground
+	-- cells under them stay, so the verge still looks green.
+	if map then
+		local grassParams = OverlapParams.new()
+		grassParams.FilterType = Enum.RaycastFilterType.Include
+		grassParams.FilterDescendantsInstances = { map }
+		for _, path in paths do
+			for _, p in spline(path.points) do
+				if p.Y - Y0 < 3 then
+					for _, part in
+						workspace:GetPartBoundsInBox(
+							CFrame.new(p),
+							Vector3.new(path.width + 10, 3, path.width + 10),
+							grassParams
+						)
+					do
+						if part.Name == "Ground" and part.Parent then
+							part:Destroy()
+							removed += 1
+						end
 					end
 				end
 			end
