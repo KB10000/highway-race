@@ -322,6 +322,19 @@ function Scoring.PedestrianHit(player: Player)
 	Scoring.SmashScored:Fire(player)
 end
 
+-- Nitro demolition (Server/NitroDemolition): blasted straight through a traffic car.
+-- A big BOOM popup (screen flash + bass on the client), joins the combo.
+function Scoring.Demolished(player: Player)
+	local run = getRun(player)
+	local points, labels = heated(player, ScoringConfig.DemolitionPoints, { "DEMOLITION" })
+	local cashedTotal, cashedCount = ScoreMath.addBonus(ScoringConfig, run, os.clock(), points)
+	tally(player, "Boom", points)
+	announceCombo(player, cashedTotal, cashedCount)
+	sendPopup(player, "Boom", points, labels)
+	sendState(player, run)
+	Scoring.SmashScored:Fire(player)
+end
+
 -- Base points per source since the last call (and clears them): the chase card breakdown.
 -- Police: the player has stayed wanted for `seconds` (a survival milestone).
 function Scoring.Survived(player: Player, seconds: number, basePoints: number)

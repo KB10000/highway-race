@@ -40,6 +40,7 @@ local megaphoneRemote = remotes:WaitForChild(Names.Remotes.Megaphone) :: RemoteE
 local random = Random.new()
 local Helicopter = require(script.Parent.Helicopter)
 local ArmyTank = require(script.Parent.ArmyTank)
+local PoliceOfficers = require(script.Parent.PoliceOfficers)
 local CityPursuit = require(script.Parent.CityPursuit)
 
 -- Nafis 2026-11-10 (override, logged in docs/conflicts.md): agencies with their own
@@ -122,6 +123,10 @@ local MEGAPHONE_LINES = {
 	Rain = {
 		"Be advised, roads are wet out there, watch your speed!",
 		"Rain on the highway, all units take it easy in the bends!",
+	},
+	Officers = {
+		"Suspect is boxed in! Officers out of the vehicle, take out the tyres!",
+		"He keeps slipping out! Units on foot, aim for the tyres!",
 	},
 	Tank = {
 		"Armour on the road ahead, outer lane! Suspect is in its sights!",
@@ -208,6 +213,8 @@ type Cruiser = {
 	pushing: boolean, -- PIT: alongside and now pushing in
 	lagLateral: number?, -- reaction-delayed target lateral (agency Reaction)
 	bornAt: number, -- os.clock() when it spawned (no crash wrecks just after)
+	officer: PoliceOfficers.Officer?, -- out of the car shooting (PoliceOfficers)
+	officerCooldownUntil: number?,
 }
 
 -- Defined further down, used by the cruiser loop (pileups).
@@ -252,6 +259,8 @@ type Chase = {
 	loopedAt: number, -- os.clock() of the last highway loop (lost cruisers are rescued just after)
 	bustGraceUntil: number, -- no bust can complete before this (a spike hit gets its moment)
 	calmUntil: number, -- after a bust no heat builds before this (the cruisers still on scene)
+	boxEscapes: number, -- times the player slipped out of a box-in this chase (officers come out)
+	wasBoxed: boolean,
 	noCarTime: number,
 	nextMegaphone: number, -- os.clock() of the next random megaphone line
 	frame: Frame, -- carriageway the player is on (police and traps work in its coordinates)
@@ -376,6 +385,8 @@ local function getChase(player: Player): Chase
 			loopedAt = -math.huge,
 			bustGraceUntil = 0,
 			calmUntil = 0,
+			boxEscapes = 0,
+			wasBoxed = false,
 			noCarTime = 0,
 			nextMegaphone = 0,
 			frame = NORTH,
@@ -990,6 +1001,10 @@ end
 -- Removes every police model and resets the player to "not wanted".
 local function clearChase(player: Player, chase: Chase, lingerSeconds: number?)
 	for _, cruiser in chase.cruisers do
+		if cruiser.officer then
+			PoliceOfficers.Remove(cruiser.officer)
+			cruiser.officer = nil
+		end
 		if lingerSeconds and cruiser.model.Parent then
 			-- Pull over and stay in view for the BUSTED card, then leave.
 			cruiser.drive.PlaneVelocity = Vector2.zero
@@ -1020,6 +1035,8 @@ local function clearChase(player: Player, chase: Chase, lingerSeconds: number?)
 	chase.unseen = 0
 	chase.bust = 0
 	chase.noCarTime = 0
+	chase.boxEscapes = 0
+	chase.wasBoxed = false
 	if player.Parent then
 		sendWanted(player, chase)
 	end
@@ -1123,6 +1140,16 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 	local playerWidth = car:GetAttribute("Width")
 	local playerHalfWidth = (if typeof(playerWidth) == "number" then playerWidth else 7) / 2
 	local offHighway = CityPursuit.PlayerOffHighway(playerBody)
+	-- Officers on foot (PoliceOfficers): at OfficersFromStars, or from 2 stars once the
+	-- player keeps slipping out of box-ins.
+	local officersAllowed = chase.stars >= PoliceConfig.OfficersFromStars
+		or (chase.stars >= 2 and chase.boxEscapes >= PoliceConfig.OfficersAfterBoxEscapes)
+	local officersOut = 0
+	for _, other in chase.cruisers do
+		if other.officer then
+			officersOut += 1
+		end
+	end
 
 	for i = #chase.cruisers, 1, -1 do
 		local cruiser = chase.cruisers[i]
@@ -1130,6 +1157,10 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 		-- Wrecked (Contract.WreckCar): crash physics owns it; forget it, send a new one later.
 		if cruiser.model:GetAttribute(Contract.Attributes.Wrecked) then
 			CityPursuit.Forget(cruiser.model)
+			if cruiser.officer then
+				PoliceOfficers.Remove(cruiser.officer)
+				cruiser.officer = nil
+			end
 			table.remove(chase.cruisers, i)
 			chase.stats.copsWrecked += 1
 			chase.respawnAt = math.max(chase.respawnAt, now + PoliceConfig.RespawnDelay * 0.5)
@@ -1168,6 +1199,30 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 			continue
 		end
 		nearest = math.min(nearest, distance)
+
+		-- Officers on foot: parked while one is out shooting; gets back in and drives on.
+		if cruiser.officer then
+			if PoliceOfficers.Update(cruiser.officer, player, playerBody, now) then
+				cruiser.drive.PlaneVelocity = Vector2.zero
+				continue
+			end
+			PoliceOfficers.Remove(cruiser.officer)
+			cruiser.officer = nil
+			cruiser.officerCooldownUntil = now + PoliceConfig.OfficerCooldown
+		elseif
+			boxIn
+			and officersAllowed
+			and not cruiser.interceptor
+			and distance < PoliceConfig.OfficerDeployDistance
+			and now >= (cruiser.officerCooldownUntil or 0)
+			and officersOut < PoliceConfig.OfficerMax
+		then
+			officersOut += 1
+			cruiser.drive.PlaneVelocity = Vector2.zero
+			cruiser.officer = PoliceOfficers.Deploy(cruiser.model, playerPosition, getFolder(), now)
+			dispatch(player, chase, "Officers")
+			continue
+		end
 
 		-- Nafis 2026-11-10: off the highway (ramps, city streets) police route along the road
 		-- graph instead of the highway lane model (Server/CityPursuit).
@@ -1333,6 +1388,15 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 		if cruiser.align and math.abs(forward) > 5 then
 			cruiser.align.CFrame = CFrame.lookAt(Vector3.zero, velocity.Unit)
 		end
+	end
+
+	-- Slipping out of a box-in (boxed in close, then away at speed) counts towards the
+	-- officers coming out next time.
+	if boxIn and nearest < PoliceConfig.OfficerDeployDistance then
+		chase.wasBoxed = true
+	elseif chase.wasBoxed and playerSpeed > Units.MphToStudsPerSecond(35) then
+		chase.wasBoxed = false
+		chase.boxEscapes += 1
 	end
 
 	return nearest
