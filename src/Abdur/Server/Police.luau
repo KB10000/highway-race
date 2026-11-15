@@ -26,6 +26,7 @@ local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Config = require(AbdurShared.Config)
 local Names = require(AbdurShared.Names)
 local PoliceMath = require(AbdurShared.PoliceMath)
+local Road = require(AbdurShared.Road)
 local Scoring = require(script.Parent.Scoring)
 
 local Highway = Contract.Highway
@@ -245,6 +246,7 @@ type Chase = {
 	sentHeat: number, -- heat the client last saw while not wanted
 	lastAlong: number?, -- player's distance along the highway on the previous tick
 	lastWorldAlong: number?, -- world Highway along on the previous tick (loop detection)
+	anchor: number?, -- the player's world along, kept continuous across the beltway seam (Road.Unwrap)
 	selfShift: Vector3?, -- loop offset the police tick already applied (skip the signal)
 	selfShiftAt: number,
 	loopedAt: number, -- os.clock() of the last highway loop (lost cruisers are rescued just after)
@@ -518,34 +520,44 @@ end
 -- traffic drives; frame "lateral" is positive to the driver's right, and LANE_CENTRES are
 -- frame laterals on both carriageways (lane 1 next to the median).
 
+-- Positions go through Shared/Road, which is today's straight road or Nafis's beltway loop.
+-- On the loop "along" wraps at LoopLength, so world alongs are unwrapped around the player
+-- being updated (`anchorAlong`, kept continuous per chase): differences and stored alongs
+-- (roadblocks, spikes) stay valid across the seam. On the straight road it changes nothing.
+local anchorAlong: number? = nil
+
+local function worldAlongOf(position: Vector3): number
+	local raw = Road.Along(position)
+	return if anchorAlong then Road.Unwrap(raw, anchorAlong) else raw
+end
+
 -- The carriageway closest to `position` (the median sits halfway between the centres).
 local function frameFor(position: Vector3): Frame
-	return if Highway.GetLateralOffset(position) < SOUTH.centre / 2 then SOUTH else NORTH
+	return if Road.Lateral(position) < SOUTH.centre / 2 then SOUTH else NORTH
 end
 
 local function frameAlong(frame: Frame, position: Vector3): number
-	return frame.sign * Highway.GetDistanceAlong(position)
+	return frame.sign * worldAlongOf(position)
 end
 
 local function frameLateral(frame: Frame, position: Vector3): number
-	return frame.sign * (Highway.GetLateralOffset(position) - frame.centre)
+	return frame.sign * (Road.Lateral(position) - frame.centre)
 end
 
-local function frameDirection(frame: Frame): Vector3
-	return Highway.Direction * frame.sign
+-- Direction of travel / driver's right on this carriageway at frame "along" (the loop
+-- curves, so these depend on where you are).
+local function frameDirection(frame: Frame, along: number): Vector3
+	return Road.DirectionAt(frame.sign * along) * frame.sign
 end
 
-local function frameRight(frame: Frame): Vector3
-	return Highway.GetRight() * frame.sign
+local function frameRight(frame: Frame, along: number): Vector3
+	return Road.RightAt(frame.sign * along) * frame.sign
 end
 
 -- World point on the road surface at frame coordinates (follows the viaduct height).
 local function framePoint(frame: Frame, along: number, lateral: number): Vector3
 	local worldAlong, worldLateral = PoliceMath.fromFrame(frame.sign, frame.centre, along, lateral)
-	return Highway.Origin
-		+ Highway.Direction * worldAlong
-		+ Highway.GetRight() * worldLateral
-		+ Highway.Up * Highway.GetElevation(worldAlong)
+	return Road.Point(worldAlong, worldLateral)
 end
 
 local function frameLaneCenter(frame: Frame, lane: number, along: number): Vector3
@@ -554,6 +566,9 @@ end
 
 -- Whether a frame "along" is a safe place to put things (not past either loop point).
 local function onHighwayStretch(frame: Frame, along: number): boolean
+	if Road.IsLoop() then
+		return true -- the beltway has no ends
+	end
 	local worldAlong = frame.sign * along
 	return worldAlong > SOUTH_LOOP_ALONG and worldAlong < Highway.WrapAt - 100
 end
@@ -608,8 +623,7 @@ end
 -- Whether a police car of `halfLength` studs (half its length along the road) placed at
 -- `position` would overlap any car already on the road (traffic trucks are 22 long).
 local function isClear(position: Vector3, halfLength: number): boolean
-	local along = Highway.GetDistanceAlong(position)
-	local lateral = Highway.GetLateralOffset(position)
+	local along, lateral = Road.Locate(position)
 	for _, tag in OCCUPYING_TAGS do
 		for _, other in CollectionService:GetTagged(tag) do
 			if not other:IsA("Model") or not other:IsDescendantOf(workspace) then
@@ -618,8 +632,9 @@ local function isClear(position: Vector3, halfLength: number): boolean
 			local box, size = other:GetBoundingBox()
 			local reach = math.max(size.X, size.Z) / 2
 			local halfWidth = math.min(size.X, size.Z) / 2
-			local alongGap = math.abs(Highway.GetDistanceAlong(box.Position) - along)
-			local lateralGap = math.abs(Highway.GetLateralOffset(box.Position) - lateral)
+			local otherAlong, otherLateral = Road.Locate(box.Position)
+			local alongGap = math.abs(Road.Delta(along, otherAlong))
+			local lateralGap = math.abs(otherLateral - lateral)
 			if
 				alongGap < reach + halfLength + PoliceConfig.SpawnClearance
 				and lateralGap < halfWidth + CAR_SIZE.X / 2 + 1
@@ -657,7 +672,7 @@ local function spawnCruiser(chase: Chase, playerBody: BasePart, slot: number, in
 		along = playerAlong + PoliceConfig.SpawnBehind -- near a loop point: come from ahead
 	end
 	local position = findSpawnSpot(frame, along)
-	local facing = frameDirection(frame)
+	local facing = frameDirection(frame, along)
 	-- Nafis 2026-11-10: player in the city -> spawn on a nearby street instead.
 	if CityPursuit.PlayerOffHighway(playerBody) then
 		local cityPosition, cityFacing = CityPursuit.SpawnPoint(playerBody)
@@ -746,7 +761,7 @@ local function spawnFlare(position: Vector3, frame: Frame): Model
 	local yaw = CFrame.Angles(0, random:NextNumber(-0.6, 0.6), 0) -- not perfectly lined up
 	local flare = PropBuilder.Build(
 		"RoadFlare",
-		CFrame.lookAt(position, position + frameDirection(frame)) * yaw,
+		CFrame.lookAt(position, position + frameDirection(frame, frameAlong(frame, position))) * yaw,
 		"Flat",
 		FLARE_FALLBACK
 	)
@@ -788,7 +803,7 @@ local function spawnRoadblock(chase: Chase, along: number, now: number)
 		if not isClear(position, CAR_SIZE.X / 2) then
 			continue -- traffic is there right now; leave this lane's car out
 		end
-		local car = PoliceCarBuilder.Build(CFrame.lookAt(position, position + frameRight(frame)), {
+		local car = PoliceCarBuilder.Build(CFrame.lookAt(position, position + frameRight(frame, along)), {
 			skin = SKINS.Cruiser,
 			color = ROADBLOCK_COLOR,
 			driven = false,
@@ -803,7 +818,7 @@ local function spawnRoadblock(chase: Chase, along: number, now: number)
 		local sawhorseAt = frameLaneCenter(frame, lane, along - PoliceConfig.SawhorseLead)
 		local sawhorse = PropBuilder.Build(
 			"Sawhorse",
-			CFrame.lookAt(sawhorseAt, sawhorseAt - frameDirection(frame)),
+			CFrame.lookAt(sawhorseAt, sawhorseAt - frameDirection(frame, along)),
 			"Knockable",
 			SAWHORSE_FALLBACK
 		)
@@ -821,7 +836,7 @@ local function spawnRoadblock(chase: Chase, along: number, now: number)
 			local coneAt = framePoint(frame, coneAlong, laneLateral + side * (i - 2) * 2.5)
 			local cone = PropBuilder.Build(
 				"TrafficCone",
-				CFrame.lookAt(coneAt, coneAt - frameDirection(frame)),
+				CFrame.lookAt(coneAt, coneAt - frameDirection(frame, coneAlong)),
 				"Knockable",
 				CONE_FALLBACK
 			)
@@ -842,7 +857,7 @@ local function spawnRoadblock(chase: Chase, along: number, now: number)
 		local guardAt = framePoint(frame, along + 8, LANE_CENTRES[guardLane])
 		local guard = PropBuilder.Build(
 			"PoliceOfficerStanding",
-			CFrame.lookAt(guardAt, guardAt - frameDirection(frame)),
+			CFrame.lookAt(guardAt, guardAt - frameDirection(frame, along)),
 			"Flat",
 			CONE_FALLBACK
 		)
@@ -877,7 +892,7 @@ local function spawnSpikes(chase: Chase, playerBody: BasePart, now: number)
 		local position = frameLaneCenter(frame, lane, along)
 		local strip = PropBuilder.Build(
 			"SpikeStrip",
-			CFrame.lookAt(position, position + frameDirection(frame)),
+			CFrame.lookAt(position, position + frameDirection(frame, along)),
 			"Flat",
 			SPIKE_FALLBACK
 		)
@@ -898,7 +913,7 @@ local function spawnSpikes(chase: Chase, playerBody: BasePart, now: number)
 		local standAt = framePoint(frame, along + 10, side * edge)
 		local officer = PropBuilder.Build(
 			"PoliceOfficerStanding",
-			CFrame.lookAt(standAt, standAt - frameDirection(frame)),
+			CFrame.lookAt(standAt, standAt - frameDirection(frame, along)),
 			"Flat",
 			CONE_FALLBACK
 		)
@@ -1093,9 +1108,9 @@ end
 local function driveCruisers(player: Player, chase: Chase, car: Model, playerBody: BasePart, now: number): number
 	-- Everything below is in the player's travel frame (works both ways on the highway).
 	local frame = chase.frame
-	local frameForward, frameSide = frameDirection(frame), frameRight(frame)
 	local playerPosition = playerBody.Position
 	local playerAlong = frameAlong(frame, playerPosition)
+	local frameForward, frameSide = frameDirection(frame, playerAlong), frameRight(frame, playerAlong)
 	local playerLateral = frameLateral(frame, playerPosition)
 	local playerSpeed = playerBody.AssemblyLinearVelocity:Dot(frameForward)
 	local playerSideways = playerBody.AssemblyLinearVelocity:Dot(frameSide)
@@ -1309,13 +1324,14 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 		end
 
 		local sideways = math.clamp((clampLateral(steerTo) - lateral) * config.LateralGain, -maxSideways, maxSideways)
-		-- The Drive constraint's plane axes are Highway.Direction / GetRight (world), so a
-		-- southbound frame flips both components.
-		cruiser.drive.PlaneVelocity = Vector2.new(forward * frame.sign, sideways * frame.sign)
+		-- Road axes at the cruiser itself (the beltway curves), turned into the Drive
+		-- constraint's fixed world plane axes (Highway.Direction / GetRight, both flat).
+		local ownForward, ownSide = frameDirection(frame, along), frameRight(frame, along)
+		local velocity = ownForward * forward + ownSide * sideways
+		cruiser.drive.PlaneVelocity = Vector2.new(velocity:Dot(Highway.Direction), velocity:Dot(Highway.GetRight()))
 		-- Point the car the way it's actually moving (a lane change yaws the nose).
 		if cruiser.align and math.abs(forward) > 5 then
-			local heading = frameForward * forward + frameSide * sideways
-			cruiser.align.CFrame = CFrame.lookAt(Vector3.zero, heading.Unit)
+			cruiser.align.CFrame = CFrame.lookAt(Vector3.zero, velocity.Unit)
 		end
 	end
 
@@ -1400,7 +1416,7 @@ local function updateTanks(player: Player, chase: Chase, body: BasePart, now: nu
 		return -- traffic in the way right now; try again next tick
 	end
 	chase.lastTank = now
-	ArmyTank.Spawn(player, position, -frameDirection(frame), getFolder())
+	ArmyTank.Spawn(player, position, -frameDirection(frame, along), getFolder())
 	dispatch(player, chase, "Tank")
 end
 
@@ -1491,6 +1507,11 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 		return
 	end
 	chase.noCarTime = 0
+	-- Everything this tick measures "along" around the player (continuous across the
+	-- beltway seam; on the straight road this is just the plain along).
+	local rawAlong = Road.Along(body.Position)
+	chase.anchor = if chase.anchor then Road.Unwrap(rawAlong, chase.anchor) else rawAlong
+	anchorAlong = chase.anchor
 
 	-- Changing carriageway (U-turn through a gap, exit and re-entry): the police and traps
 	-- were placed for the other direction, so clear them and send fresh units shortly.
@@ -1524,10 +1545,11 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 	-- the police with them now. The CarTeleported signal can arrive a tick later, and by
 	-- then the cruisers would already look "lost" (far beyond LoseDistance) and be
 	-- removed, ending the chase as a free escape (found by Nafis's AI, southbound loop).
+	-- (The beltway has no wrap teleport, so this only runs on the straight road.)
 	local worldAlong = Highway.GetDistanceAlong(body.Position)
 	local previousWorld = chase.lastWorldAlong
 	chase.lastWorldAlong = worldAlong
-	if previousWorld and isLoopJump(worldAlong - previousWorld) then
+	if not Road.IsLoop() and previousWorld and isLoopJump(worldAlong - previousWorld) then
 		local offset = Highway.Direction * (worldAlong - previousWorld)
 		shiftChase(chase, offset)
 		chase.lastWorldAlong = worldAlong

@@ -1,0 +1,817 @@
+--!strict
+-- Mystery box screen (BOX menu button or the B key): pick a box, see the odds and your
+-- pity progress, open it. The server rolls (Server/MysteryBox); this only shows it:
+-- a strip of car cards races past and slows onto the win (one better card teases right
+-- after it), then the reveal: the car turning in 3D under a beam in its rarity colour,
+-- confetti from Epic, and for CALAMITY a blackout, red flash and shake.
+-- Legendary+ pulls by anyone pop a banner for the whole server.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
+local Config = require(AbdurShared:WaitForChild("Config"))
+local Names = require(AbdurShared:WaitForChild("Names"))
+local Settings = require(script.Parent.Settings)
+local UiKit = require(script.Parent.UiKit)
+
+local Colors = UiKit.Colors
+local TOGGLE_KEY = Enum.KeyCode.B
+local CARD_WIDTH = 132
+local CARD_GAP = 10
+local SPIN_TIME = 5.2
+local CONFETTI_FROM = "Epic"
+
+local MysteryBox = {}
+
+local rankInfo: { [string]: { name: string, color: Color3, index: number } } = {}
+for index, rank in Config.MysteryBox.Ranks do
+	rankInfo[rank.Id] = {
+		name = rank.Name,
+		color = Color3.fromRGB(rank.Color[1], rank.Color[2], rank.Color[3]),
+		index = index,
+	}
+end
+
+local function rankColor(rank: string): Color3
+	local info = rankInfo[rank]
+	return if info then info.color else Colors.Muted
+end
+
+local function rankIndex(rank: string): number
+	local info = rankInfo[rank]
+	return if info then info.index else 0
+end
+
+local function play(id: string, volume: number, pitch: number)
+	local sound = Instance.new("Sound")
+	sound.SoundId = id
+	sound.Volume = volume
+	sound.PlaybackSpeed = pitch
+	sound.SoundGroup = Settings.GetSoundGroup("Effects")
+	sound.Parent = SoundService
+	sound:Play()
+	sound.Ended:Once(function()
+		sound:Destroy()
+	end)
+	task.delay(6, function()
+		if sound.Parent then
+			sound:Destroy()
+		end
+	end)
+end
+
+local function frame(props: { [string]: any }): Frame
+	local f = Instance.new("Frame")
+	f.BorderSizePixel = 0
+	for key, value in props do
+		(f :: any)[key] = value
+	end
+	return f
+end
+
+local function stroke(parent: Instance, color: Color3, thickness: number)
+	local s = Instance.new("UIStroke")
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.Color = color
+	s.Thickness = thickness
+	s.Parent = parent
+	return s
+end
+
+-- One car card for the spin strip.
+local function newCard(info: Names.BoxCard, order: number): Frame
+	local color = rankColor(info.rank)
+	local card = frame({
+		Name = `Card{order}`,
+		Size = UDim2.fromOffset(CARD_WIDTH, 170),
+		Position = UDim2.fromOffset((order - 1) * (CARD_WIDTH + CARD_GAP), 0),
+		BackgroundColor3 = Colors.Row,
+	})
+	UiKit.Corner(card, 10)
+	stroke(card, color, 2)
+	local glow = Instance.new("UIGradient")
+	glow.Rotation = 90
+	glow.Color = ColorSequence.new(Colors.Row, color:Lerp(Colors.Row, 0.55))
+	glow.Parent = card
+	local band = frame({
+		Size = UDim2.new(1, 0, 0, 6),
+		Position = UDim2.new(0, 0, 1, -6),
+		BackgroundColor3 = color,
+	})
+	band.Parent = card
+	local rank = UiKit.Text({
+		Position = UDim2.fromOffset(8, 8),
+		Size = UDim2.new(1, -16, 0, 18),
+		Text = (rankInfo[info.rank] and rankInfo[info.rank].name or info.rank):upper(),
+		TextColor3 = color,
+		FontFace = UiKit.BoldFont,
+	})
+	rank.Parent = card
+	local name = UiKit.Text({
+		Position = UDim2.new(0, 8, 1, -64),
+		Size = UDim2.new(1, -16, 0, 48),
+		Text = info.carName,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Center,
+	})
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MaxTextSize = 18
+	limit.Parent = name
+	name.Parent = card
+	local icon = UiKit.Text({
+		Position = UDim2.fromOffset(0, 34),
+		Size = UDim2.new(1, 0, 0, 56),
+		Text = "?",
+		TextColor3 = color,
+		FontFace = UiKit.BoldFont,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextTransparency = 0.35,
+	})
+	icon.Parent = card
+	return card
+end
+
+function MysteryBox.Start()
+	local player = Players.LocalPlayer
+	local remotes = AbdurShared:WaitForChild("Remotes")
+	local boxRemote = remotes:WaitForChild(Names.Remotes.MysteryBox) :: RemoteFunction
+	local announceRemote = remotes:WaitForChild(Names.Remotes.BoxAnnounce) :: RemoteEvent
+	local compact = UiKit.IsCompact()
+
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "AbdurMysteryBox"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.DisplayOrder = 46
+	gui:SetAttribute("Owner", Names.Owner)
+
+	-- Main panel ------------------------------------------------------------------------
+	local panel = frame({
+		Name = "Panel",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = if compact then UDim2.fromScale(0.94, 0.88) else UDim2.fromScale(0.62, 0.72),
+		BackgroundColor3 = Colors.Panel,
+		BackgroundTransparency = 0.04,
+		Visible = false,
+	})
+	UiKit.Corner(panel, 14)
+	stroke(panel, Color3.fromRGB(60, 60, 72), 1.5)
+	local sizeLimit = Instance.new("UISizeConstraint")
+	sizeLimit.MaxSize = Vector2.new(920, 600)
+	sizeLimit.Parent = panel
+	panel.Parent = gui
+	UiKit.ExclusivePanel(panel)
+
+	local title = UiKit.Text({
+		Position = UDim2.fromOffset(18, 12),
+		Size = UDim2.new(0.5, 0, 0, 32),
+		Text = "MYSTERY BOX",
+		FontFace = UiKit.BoldFont,
+	})
+	title.Parent = panel
+	local cashLabel = UiKit.Text({
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -64, 0, 16),
+		Size = UDim2.new(0.3, 0, 0, 24),
+		Text = "",
+		TextColor3 = Colors.Accent,
+		TextXAlignment = Enum.TextXAlignment.Right,
+	})
+	cashLabel.Parent = panel
+	local close = UiKit.Button({
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -12, 0, 12),
+		Size = UDim2.fromOffset(40, 32),
+		BackgroundColor3 = Colors.Row,
+		Text = "X",
+	})
+	close.Parent = panel
+
+	local boxList = frame({
+		Position = UDim2.fromOffset(18, 58),
+		Size = UDim2.new(0.48, -24, 1, -110),
+		BackgroundTransparency = 1,
+	})
+	boxList.Parent = panel
+	local boxLayout = Instance.new("UIListLayout")
+	boxLayout.Padding = UDim.new(0, 12)
+	boxLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	boxLayout.Parent = boxList
+
+	local oddsPanel = frame({
+		Position = UDim2.new(0.48, 6, 0, 58),
+		Size = UDim2.new(0.52, -24, 1, -110),
+		BackgroundColor3 = Colors.Row,
+	})
+	UiKit.Corner(oddsPanel, 10)
+	oddsPanel.Parent = panel
+	local oddsTitle = UiKit.Text({
+		Position = UDim2.fromOffset(14, 10),
+		Size = UDim2.new(1, -28, 0, 22),
+		Text = "ODDS",
+		TextColor3 = Colors.Muted,
+	})
+	oddsTitle.Parent = oddsPanel
+	local oddsRows = frame({
+		Position = UDim2.fromOffset(14, 40),
+		Size = UDim2.new(1, -28, 1, -110),
+		BackgroundTransparency = 1,
+	})
+	oddsRows.Parent = oddsPanel
+	local oddsLayout = Instance.new("UIListLayout")
+	oddsLayout.Padding = UDim.new(0, 4)
+	oddsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	oddsLayout.Parent = oddsRows
+	local pityLabel = UiKit.Text({
+		Position = UDim2.new(0, 14, 1, -62),
+		Size = UDim2.new(1, -28, 0, 52),
+		Text = "",
+		TextColor3 = Colors.Muted,
+		TextWrapped = true,
+	})
+	local pityLimit = Instance.new("UITextSizeConstraint")
+	pityLimit.MaxTextSize = 16
+	pityLimit.Parent = pityLabel
+	pityLabel.Parent = oddsPanel
+
+	local status = UiKit.Text({
+		Position = UDim2.new(0, 18, 1, -44),
+		Size = UDim2.new(1, -36, 0, 28),
+		Text = "",
+		TextColor3 = Colors.Muted,
+		TextXAlignment = Enum.TextXAlignment.Center,
+	})
+	status.Parent = panel
+
+	-- Spin overlay ----------------------------------------------------------------------
+	local overlay = frame({
+		Name = "Spin",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 0.25,
+		Visible = false,
+		ZIndex = 10,
+	})
+	overlay.Parent = gui
+	local window = frame({
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.45),
+		Size = UDim2.new(1, 0, 0, 190),
+		BackgroundColor3 = Color3.fromRGB(10, 10, 14),
+		BackgroundTransparency = 0.2,
+		ClipsDescendants = true,
+		ZIndex = 10,
+	})
+	window.Parent = overlay
+	local strip = frame({
+		Size = UDim2.fromOffset(0, 170),
+		Position = UDim2.new(0.5, 0, 0, 10),
+		BackgroundTransparency = 1,
+		ZIndex = 11,
+	})
+	strip.Parent = window
+	local marker = frame({
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0),
+		Size = UDim2.new(0, 4, 1, 0),
+		BackgroundColor3 = Colors.Accent,
+		ZIndex = 20,
+	})
+	marker.Parent = window
+	local edgeFade = Instance.new("UIGradient")
+	edgeFade.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.9),
+		NumberSequenceKeypoint.new(0.2, 0),
+		NumberSequenceKeypoint.new(0.8, 0),
+		NumberSequenceKeypoint.new(1, 0.9),
+	})
+	edgeFade.Parent = window
+
+	-- Reveal ------------------------------------------------------------------------------
+	local reveal = frame({
+		Name = "Reveal",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 0.15,
+		Visible = false,
+		ZIndex = 30,
+	})
+	reveal.Parent = gui
+	local beam = frame({
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.42),
+		Size = UDim2.fromScale(1.6, 1.6),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 0.55,
+		ZIndex = 30,
+	})
+	local beamGradient = Instance.new("UIGradient")
+	beamGradient.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.45, 1),
+		NumberSequenceKeypoint.new(0.5, 0.2),
+		NumberSequenceKeypoint.new(0.55, 1),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	beamGradient.Parent = beam
+	local beamAspect = Instance.new("UIAspectRatioConstraint")
+	beamAspect.AspectRatio = 1
+	beamAspect.Parent = beam
+	beam.Parent = reveal
+	local viewport = Instance.new("ViewportFrame")
+	viewport.AnchorPoint = Vector2.new(0.5, 0.5)
+	viewport.Position = UDim2.fromScale(0.5, 0.4)
+	viewport.Size = UDim2.fromScale(0.7, 0.42)
+	viewport.BackgroundTransparency = 1
+	viewport.Ambient = Color3.fromRGB(150, 150, 160)
+	viewport.LightColor = Color3.new(1, 1, 1)
+	viewport.ZIndex = 31
+	viewport.Parent = reveal
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = 30
+	camera.Parent = viewport
+	viewport.CurrentCamera = camera
+	local revealRank = UiKit.Text({
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0.08),
+		Size = UDim2.fromScale(0.8, 0.09),
+		Text = "",
+		FontFace = UiKit.BoldFont,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 32,
+	})
+	stroke(revealRank, Color3.new(0, 0, 0), 2).ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+	revealRank.Parent = reveal
+	local revealScale = Instance.new("UIScale")
+	revealScale.Parent = revealRank
+	local revealName = UiKit.Text({
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0.64),
+		Size = UDim2.fromScale(0.8, 0.07),
+		Text = "",
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 32,
+	})
+	revealName.Parent = reveal
+	local revealNote = UiKit.Text({
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0.72),
+		Size = UDim2.fromScale(0.8, 0.04),
+		Text = "",
+		TextColor3 = Colors.Muted,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 32,
+	})
+	revealNote.Parent = reveal
+	local collect = UiKit.Button({
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0.8),
+		Size = UDim2.fromOffset(200, 48),
+		BackgroundColor3 = Colors.Good,
+		Text = "COLLECT",
+		ZIndex = 33,
+	})
+	collect.Parent = reveal
+	local flash = frame({
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 1,
+		ZIndex = 40,
+	})
+	flash.Parent = gui
+
+	-- Server-wide banner ------------------------------------------------------------------
+	local banner = frame({
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, -80),
+		Size = UDim2.fromOffset(if compact then 330 else 520, 52),
+		BackgroundColor3 = Colors.Panel,
+		BackgroundTransparency = 0.1,
+		ZIndex = 50,
+	})
+	UiKit.Corner(banner, 10)
+	local bannerStroke = stroke(banner, Colors.Accent, 2)
+	local bannerText = UiKit.Text({
+		Position = UDim2.fromOffset(12, 8),
+		Size = UDim2.new(1, -24, 1, -16),
+		Text = "",
+		RichText = true,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 51,
+	})
+	bannerText.Parent = banner
+	banner.Parent = gui
+
+	gui.Parent = player:WaitForChild("PlayerGui")
+
+	-- State + drawing ---------------------------------------------------------------------
+	local state: Names.BoxState? = nil
+	local selected = "Standard"
+	local spinning = false
+	local boxButtons: { [string]: TextButton } = {}
+
+	local function drawOdds()
+		for _, child in oddsRows:GetChildren() do
+			if child:IsA("GuiObject") then
+				child:Destroy()
+			end
+		end
+		if not state then
+			return
+		end
+		for _, box in state.boxes do
+			if box.id == selected then
+				for order, entry in box.odds do
+					local row = frame({
+						LayoutOrder = order,
+						Size = UDim2.new(1, 0, 0, 26),
+						BackgroundTransparency = 1,
+					})
+					local dot = frame({
+						AnchorPoint = Vector2.new(0, 0.5),
+						Position = UDim2.fromScale(0, 0.5),
+						Size = UDim2.fromOffset(12, 12),
+						BackgroundColor3 = rankColor(entry.rank),
+					})
+					UiKit.Corner(dot, 6)
+					dot.Parent = row
+					local name = UiKit.Text({
+						Position = UDim2.fromOffset(20, 3),
+						Size = UDim2.new(0.6, -20, 1, -6),
+						Text = rankInfo[entry.rank] and rankInfo[entry.rank].name or entry.rank,
+						TextColor3 = rankColor(entry.rank),
+					})
+					name.Parent = row
+					local odds = UiKit.Text({
+						AnchorPoint = Vector2.new(1, 0),
+						Position = UDim2.new(1, 0, 0, 3),
+						Size = UDim2.new(0.4, 0, 1, -6),
+						Text = entry.text,
+						TextXAlignment = Enum.TextXAlignment.Right,
+					})
+					odds.Parent = row
+					row.Parent = oddsRows
+				end
+			end
+		end
+		local lines = {}
+		for _, rule in state.pityRules do
+			local left = math.max(rule.spins - (state.pity[rule.rank] or 0), 1)
+			local name = rankInfo[rule.rank] and rankInfo[rule.rank].name or rule.rank
+			table.insert(lines, `{name}+ guaranteed within {left} spin{if left == 1 then "" else "s"}`)
+		end
+		pityLabel.Text = table.concat(lines, "\n")
+	end
+
+	local function drawBoxes()
+		if not state then
+			return
+		end
+		cashLabel.Text = if state.cash then UiKit.FormatCash(state.cash) else ""
+		for order, box in state.boxes do
+			local button = boxButtons[box.id]
+			if not button then
+				local b = UiKit.Button({
+					Name = box.id,
+					LayoutOrder = order,
+					Size = UDim2.new(1, 0, 0, if compact then 74 else 96),
+					BackgroundColor3 = Colors.Row,
+					Text = "",
+				})
+				local name = UiKit.Text({
+					Name = "BoxName",
+					Position = UDim2.fromOffset(10, 4),
+					Size = UDim2.new(1, -20, 0.45, 0),
+					Text = box.name,
+					FontFace = UiKit.BoldFont,
+				})
+				name.Parent = b
+				local price = UiKit.Text({
+					Name = "Price",
+					Position = UDim2.new(0, 10, 0.5, 0),
+					Size = UDim2.fromScale(0.5, 0.38),
+					Text = UiKit.FormatCash(box.price),
+					TextColor3 = Colors.Accent,
+				})
+				price.Parent = b
+				local openButton = UiKit.Button({
+					Name = "Open",
+					AnchorPoint = Vector2.new(1, 0.5),
+					Position = UDim2.new(1, -6, 0.65, 0),
+					Size = UDim2.fromScale(0.38, 0.5),
+					BackgroundColor3 = Colors.Good,
+					Text = "OPEN",
+				})
+				openButton.Parent = b
+				b.Activated:Connect(function()
+					selected = box.id
+					drawBoxes()
+					drawOdds()
+				end)
+				openButton.Activated:Connect(function()
+					selected = box.id
+					MysteryBox._open(box.id)
+				end)
+				b.Parent = boxList
+				boxButtons[box.id] = b
+				button = b
+			end
+			local isSelected = box.id == selected
+			local outline = (button :: TextButton):FindFirstChild("Selected") :: UIStroke?
+			if not outline then
+				local made = stroke(button :: TextButton, Colors.Accent, 2)
+				made.Name = "Selected"
+				outline = made
+			end
+			(outline :: UIStroke).Enabled = isSelected
+			local openButton = (button :: TextButton):FindFirstChild("Open") :: TextButton
+			openButton.Text = if state.preview then "OPEN (TEST)" elseif state.open then "OPEN" else "SOON"
+			openButton.BackgroundColor3 = if state.open or state.preview then Colors.Good else Colors.Row
+		end
+		if state.preview then
+			status.Text = "Studio preview: free spins, nothing is granted"
+		elseif not state.open then
+			status.Text = "Mystery boxes open soon"
+		end
+	end
+
+	local function refresh()
+		task.spawn(function()
+			local ok, result = pcall(function()
+				return boxRemote:InvokeServer("Get")
+			end)
+			if ok and typeof(result) == "table" then
+				state = result
+				drawBoxes()
+				drawOdds()
+			end
+		end)
+	end
+
+	-- Spin ----------------------------------------------------------------------------------
+	local spinModel: Model? = nil
+	local spinCentre = Vector3.zero
+	local spinRadius = 20
+
+	local function showCar(carId: string)
+		if spinModel then
+			spinModel:Destroy()
+			spinModel = nil
+		end
+		local template = UiKit.VehicleTemplate(carId)
+		if not template then
+			return
+		end
+		local model = template:Clone()
+		for _, d in model:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.Anchored = true
+			elseif d:IsA("Script") or d:IsA("LocalScript") or d:IsA("Sound") then
+				d:Destroy()
+			end
+		end
+		local box, size = model:GetBoundingBox()
+		spinCentre = box.Position
+		spinRadius = math.max(size.X, size.Z) * 1.2
+		model.Parent = viewport
+		spinModel = model
+	end
+
+	local confetti: { { piece: Frame, velocity: Vector2, spin: number } } = {}
+	local function burstConfetti(color: Color3)
+		for _ = 1, 70 do
+			local piece = frame({
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.38),
+				Size = UDim2.fromOffset(math.random(6, 11), math.random(10, 16)),
+				BackgroundColor3 = if math.random() < 0.6 then color else Color3.fromHSV(math.random(), 0.7, 1),
+				ZIndex = 34,
+			})
+			piece.Parent = reveal
+			local angle = math.random() * math.pi * 2
+			local speed = math.random(350, 900)
+			table.insert(confetti, {
+				piece = piece,
+				velocity = Vector2.new(math.cos(angle) * speed, math.sin(angle) * speed - 500),
+				spin = math.random(-400, 400),
+			})
+		end
+	end
+
+	local shakeUntil = 0
+	local function showReveal(result: Names.BoxResult)
+		local win = result.card :: Names.BoxCard
+		local color = rankColor(win.rank)
+		local big = rankIndex(win.rank) >= rankIndex(CONFETTI_FROM)
+		local calamity = win.rank == "Calamity"
+		revealRank.Text = (rankInfo[win.rank] and rankInfo[win.rank].name or win.rank):upper()
+		revealRank.TextColor3 = color
+		revealName.Text = win.carName
+		local notes = {}
+		if result.duplicate then
+			table.insert(notes, `Already owned: +{UiKit.FormatCash(result.refund or 0)}`)
+		end
+		if result.forced then
+			table.insert(notes, "Guaranteed by your spin streak")
+		end
+		if result.preview then
+			table.insert(notes, "Studio preview: not added to your garage")
+		end
+		revealNote.Text = table.concat(notes, "  |  ")
+		beam.BackgroundColor3 = color
+		showCar(win.carId)
+
+		if calamity then
+			-- Blackout, then a red flash and a shake.
+			flash.BackgroundColor3 = Color3.new(0, 0, 0)
+			flash.BackgroundTransparency = 0
+			play("rbxasset://sounds/bass.wav", 0.8, 0.45)
+			task.wait(0.9)
+			flash.BackgroundColor3 = color
+			flash.BackgroundTransparency = 0.1
+			TweenService:Create(flash, TweenInfo.new(1.2, Enum.EasingStyle.Quad), { BackgroundTransparency = 1 }):Play()
+			shakeUntil = os.clock() + 1.2
+		end
+		reveal.Visible = true
+		overlay.Visible = false
+		revealScale.Scale = 2.2
+		TweenService:Create(revealScale, TweenInfo.new(0.45, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+		play(
+			"rbxasset://sounds/victory.wav",
+			if big then 0.5 else 0.3,
+			if calamity then 0.7 else 1 + rankIndex(win.rank) * 0.03
+		)
+		if big then
+			burstConfetti(color)
+		end
+	end
+
+	function MysteryBox._open(boxId: string)
+		if spinning then
+			return
+		end
+		if state and not state.open and not state.preview then
+			status.Text = "Mystery boxes open soon"
+			return
+		end
+		spinning = true
+		status.Text = "Opening..."
+		local ok, result = pcall(function()
+			return boxRemote:InvokeServer("Open", boxId)
+		end)
+		if not ok or typeof(result) ~= "table" then
+			status.Text = "Couldn't reach the server"
+			spinning = false
+			return
+		end
+		local outcome = result :: Names.BoxResult
+		if outcome.state then
+			state = outcome.state
+			drawBoxes()
+			drawOdds()
+		end
+		if not outcome.ok or not outcome.reel or not outcome.card then
+			status.Text = outcome.message
+			spinning = false
+			return
+		end
+		status.Text = ""
+
+		-- Build the strip and race it to the win.
+		for _, child in strip:GetChildren() do
+			child:Destroy()
+		end
+		for index, info in outcome.reel do
+			newCard(info, index).Parent = strip
+		end
+		local stop = outcome.stop or #outcome.reel
+		local step = CARD_WIDTH + CARD_GAP
+		local jitter = (math.random() - 0.5) * CARD_WIDTH * 0.6 -- don't always stop dead centre
+		local finalX = -((stop - 1) * step + CARD_WIDTH / 2 + jitter)
+		strip.Position = UDim2.new(0.5, 0, 0, 10)
+		overlay.Visible = true
+		panel.Visible = false
+
+		local progress = Instance.new("NumberValue")
+		progress.Value = 0
+		local lastCard = 0
+		local connection = progress.Changed:Connect(function(value: number)
+			local x = finalX * value
+			strip.Position = UDim2.new(0.5, x, 0, 10)
+			local under = math.floor(-x / step)
+			if under ~= lastCard then
+				lastCard = under
+				play("rbxasset://sounds/electronicpingshort.wav", 0.18, 1.4 + math.random() * 0.1)
+			end
+		end)
+		local tween =
+			TweenService:Create(progress, TweenInfo.new(SPIN_TIME, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+				Value = 1,
+			})
+		tween:Play()
+		tween.Completed:Wait()
+		connection:Disconnect()
+		progress:Destroy()
+		task.wait(0.35)
+		showReveal(outcome)
+	end
+
+	local function setOpen(open: boolean)
+		if open then
+			refresh()
+		end
+		panel.Visible = open
+	end
+
+	collect.Activated:Connect(function()
+		reveal.Visible = false
+		for _, bit in confetti do
+			bit.piece:Destroy()
+		end
+		table.clear(confetti)
+		spinning = false
+		setOpen(true)
+	end)
+	close.Activated:Connect(function()
+		setOpen(false)
+	end)
+
+	local openButton = UiKit.MenuButton("BoxButton", "BOX", "B", 6)
+	openButton.Activated:Connect(function()
+		if not spinning then
+			setOpen(not panel.Visible)
+		end
+	end)
+	UiKit.OnOpenPanel("MysteryBox", function()
+		setOpen(true)
+	end)
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if processed or spinning or input.KeyCode ~= TOGGLE_KEY then
+			return
+		end
+		setOpen(not panel.Visible)
+	end)
+
+	-- Everyone sees the big pulls.
+	local bannerToken = 0
+	announceRemote.OnClientEvent:Connect(function(name: any, rank: any, carName: any)
+		if typeof(name) ~= "string" or typeof(rank) ~= "string" or typeof(carName) ~= "string" then
+			return
+		end
+		bannerToken += 1
+		local token = bannerToken
+		local color = rankColor(rank)
+		local hex = color:ToHex()
+		local rankName = (rankInfo[rank] and rankInfo[rank].name or rank):upper()
+		bannerText.Text = `{name} pulled a <font color="#{hex}"><b>{rankName}</b></font> {carName}!`
+		bannerStroke.Color = color
+		TweenService:Create(banner, TweenInfo.new(0.35, Enum.EasingStyle.Back), {
+			Position = UDim2.new(0.5, 0, 0, 56),
+		}):Play()
+		task.delay(4.5, function()
+			if token == bannerToken then
+				TweenService:Create(banner, TweenInfo.new(0.3), { Position = UDim2.new(0.5, 0, 0, -80) }):Play()
+			end
+		end)
+	end)
+
+	-- Per-frame: turn the car, sweep the beam, fall the confetti, shake.
+	local angle = 0
+	RunService.RenderStepped:Connect(function(dt)
+		if not reveal.Visible then
+			return
+		end
+		angle += dt * 0.6
+		camera.CFrame = CFrame.lookAt(
+			spinCentre + Vector3.new(math.sin(angle) * spinRadius, spinRadius * 0.3, math.cos(angle) * spinRadius),
+			spinCentre
+		)
+		beam.Rotation = (beam.Rotation + dt * 25) % 360
+		for i = #confetti, 1, -1 do
+			local bit = confetti[i]
+			bit.velocity += Vector2.new(0, 1100 * dt)
+			bit.piece.Position += UDim2.fromOffset(bit.velocity.X * dt, bit.velocity.Y * dt)
+			bit.piece.Rotation += bit.spin * dt
+			if bit.piece.AbsolutePosition.Y > reveal.AbsoluteSize.Y + 40 then
+				bit.piece:Destroy()
+				table.remove(confetti, i)
+			end
+		end
+		if os.clock() < shakeUntil then
+			local strength = (shakeUntil - os.clock()) * 14
+			revealRank.Position =
+				UDim2.new(0.5, (math.random() - 0.5) * strength, 0.08, (math.random() - 0.5) * strength)
+		else
+			revealRank.Position = UDim2.fromScale(0.5, 0.08)
+		end
+	end)
+end
+
+return MysteryBox

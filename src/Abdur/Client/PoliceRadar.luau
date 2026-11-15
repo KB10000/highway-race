@@ -18,6 +18,7 @@ local Names = require(AbdurShared.Names)
 local UiKit = require(script.Parent.UiKit)
 
 local Highway = Contract.Highway
+local Road = require(AbdurShared:WaitForChild("Road"))
 
 local RANGE_BEHIND = 150
 local RANGE_AHEAD = 650
@@ -242,14 +243,17 @@ function PoliceRadar.Start()
 
 		-- Read the road in the player's travel frame (two-way highway): "ahead" is the
 		-- way they're driving and the strip shows their own carriageway.
-		local southbound = Highway.GetLateralOffset(body.Position) < Highway.GetSouthboundOffset() / 2
+		-- Shared/Road: today's straight road or the beltway loop (alongs measured around the
+		-- player so the strip works across the loop's seam).
+		local playerRaw, playerLateral = Road.Locate(body.Position)
+		local southbound = playerLateral < Highway.GetSouthboundOffset() / 2
 		local sign = if southbound then -1 else 1
 		local centre = if southbound then Highway.GetSouthboundOffset() else 0
 		local function along(position: Vector3): number
-			return sign * Highway.GetDistanceAlong(position)
+			return sign * Road.Unwrap(Road.Along(position), playerRaw)
 		end
 		local function lateral(position: Vector3): number
-			return sign * (Highway.GetLateralOffset(position) - centre)
+			return sign * (Road.Lateral(position) - centre)
 		end
 
 		local playerAlong = along(body.Position)

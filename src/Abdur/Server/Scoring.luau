@@ -21,6 +21,7 @@ local ScoreMath = require(AbdurShared.ScoreMath)
 local PoliceMath = require(AbdurShared.PoliceMath)
 
 local Highway = Contract.Highway
+local Road = require(AbdurShared.Road)
 local Units = Contract.Units
 local ScoringConfig = Config.Scoring
 
@@ -140,8 +141,7 @@ end
 
 -- Which side of the player's car a traffic car is on: -1 left, 1 right.
 local function sideOf(playerCar: Model, trafficCar: Model): number
-	local offset = Highway.GetLateralOffset(trafficCar:GetPivot().Position)
-		- Highway.GetLateralOffset(playerCar:GetPivot().Position)
+	local offset = Road.Lateral(trafficCar:GetPivot().Position) - Road.Lateral(playerCar:GetPivot().Position)
 	return if offset < 0 then -1 else 1
 end
 
@@ -306,6 +306,20 @@ function Scoring.Takedown(player: Player, kind: string)
 	sendState(player, run)
 	Scoring.TakedownScored:Fire(player, points, kind, chain)
 	addNitro(player, ScoringConfig.NitroPerTakedown)
+end
+
+-- The player's car knocked a walker flying (Client/CityLife reports it, Main.server checks
+-- it). Scores like a street prop: joins the combo, popup "PEDESTRIAN".
+function Scoring.PedestrianHit(player: Player)
+	local run = getRun(player)
+	local points, labels = heated(player, ScoringConfig.PedestrianPoints, { "PEDESTRIAN" })
+	local cashedTotal, cashedCount = ScoreMath.addBonus(ScoringConfig, run, os.clock(), points)
+	tally(player, "Smash", points)
+	announceCombo(player, cashedTotal, cashedCount)
+	sendPopup(player, "Smash", points, labels)
+	sendState(player, run)
+	addNitro(player, ScoringConfig.NitroPerSmash)
+	Scoring.SmashScored:Fire(player)
 end
 
 -- Base points per source since the last call (and clears them): the chase card breakdown.

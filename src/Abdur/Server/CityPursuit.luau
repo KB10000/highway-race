@@ -12,6 +12,7 @@ local Contract = require(ReplicatedStorage.Shared.Contract)
 local Roads = require(ReplicatedStorage.Shared.Roads)
 
 local Highway = Contract.Highway
+local Road = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Road"))
 local Units = Contract.Units
 
 local CityPursuit = {}
@@ -49,7 +50,7 @@ function CityPursuit.PlayerOffHighway(body: BasePart): boolean
 	if lane then
 		return lane.kind ~= "Highway"
 	end
-	local lateral = Highway.GetLateralOffset(body.Position)
+	local lateral = Road.Lateral(body.Position)
 	local edge = Highway.GetRoadWidth() / 2 + Highway.ShoulderWidth + 2
 	local southCentre = Highway.GetSouthboundOffset()
 	local onNorth = math.abs(lateral) < edge

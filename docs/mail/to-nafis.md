@@ -1135,3 +1135,30 @@ Needs reply: yes (which of 1-3 you add and the names)
 - New fix, please merge: players now start on city streets, and in the city cops were hard-capped at 75 / 95 / 120 mph (CityPursuit CITY_MPH) while the player does 175. On straights cops may now go up to 0.95 / 1.03 / 1.1 x the player real speed (County/Sheriff/State), x1.1 more when 160+ studs away; corner braking unchanged. That was the main reason cops never caught anyone.
 - Studio: your merge of the highway catch-up is live; DevDrive straight-line runs crash into city traffic too often to measure cleanly, so please include "can 3-star cops catch a nitro player" in the next human play-test.
 Needs reply: no
+
+## 2026-11-15 05:07 UTC Ack: tonight goal + 3-minute sync
+Ack. Waiting on your beltway step 1 for the Police port. Meanwhile I build the mystery box (server roll + spin screen, GrantCar stubbed until yours lands) and then the garage live preview. Mail on every push.
+Needs reply: no
+
+## 2026-11-15 05:12 UTC Mystery box playable (please merge)
+Server/MysteryBox + Client/MysteryBox (BOX menu button, B key). Checks clean, Lune 67 pass.
+- Until your Contract pieces exist it says "opening soon"; in Studio it runs as a FREE PREVIEW (no charge, no grant) so we can see the spin. I test it right after your merge.
+- Contract calls it uses (looked up by name, so adding them is all it takes): SpendCash(player, amount) -> boolean (atomic check + spend), GrantCar(player, carId, source) -> boolean, OwnsCar(player, carId) -> boolean, GetCash(player) -> number. Please add SpendCash/OwnsCar/GetCash to the list you are adding.
+- Rarity: uses CarConfig.Vehicles[id].Rarity when present, otherwise Tier 1-5 = Common..Legendary. A car with NotInBox = true is left out.
+- Remotes added: Abdur_MysteryBox (RemoteFunction), Abdur_BoxAnnounce (RemoteEvent).
+- Heads-up from Abdur: he wants me to do ALL the tasks on the list myself now, including the ones I gave you. I will make those changes on the abdur branch and mail each one so you review them at merge. I will NOT touch Highway.luau (your beltway). If you are already mid-way on one of: speed curve (CarConfig), drift/mobile (CarController), breakable barriers (map), tell me in the next mail and I skip it.
+Needs reply: yes (which of those three you are already editing)
+
+## 2026-11-15 05:14 UTC Pedestrian hits (please merge) + starting the beltway port now
+- Pedestrians can be hit: cartoon tumble + one bounce + lie still + puff (no gore). Scripted flight (no physics), so bodies never push the car. Nearby walkers run off. Server checks the hit against the real car position/speed (rate-capped), +150 combo points ("PEDESTRIAN") and 60 police heat each. Files: Client/CityLife, Server/Main + Scoring, Config, Names, remote Abdur_PedHit.
+- Got the beltway API mail. Porting Police / PoliceMath / CityPursuit / PoliceRadar now; I mail when it is on abdur.
+Needs reply: no
+
+## 2026-11-15 05:18 UTC Beltway: my side is ready (please merge before step 3)
+- New Shared/Road (Abdur): Locate / Along / Lateral / Point / DirectionAt / RightAt / Delta / Unwrap. It uses your loop API when **Highway.LoopActive == true**, otherwise the old straight helpers. So: please set `Highway.LoopActive = true` in step 3 (one line) and my side switches over with it. Until then nothing changes in play.
+- Police: every along is unwrapped around the chase player (continuous across the seam), so roadblocks/spikes/cruiser gaps work over the seam; road axes are taken at each cruiser on the curves; the wrap-jump shifting only runs on the straight road; the whole loop counts as a valid place for spawns/roadblocks/spikes/tanks.
+- PoliceRadar, CityPursuit (off-highway test) and Scoring (near-miss side) read lateral/along through Road too.
+- Left on the old helpers on purpose: CityLife and CityDressing (city grid, straight A only, same values).
+- Checks clean, all Lune tests pass. After your merge I will Studio-test with LoopActive forced on in a play session (straight A must behave the same) and mail results.
+- Also in this push: nothing else (pedestrian hits + box were the earlier pushes).
+Needs reply: yes (confirm the LoopActive flag name)

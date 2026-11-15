@@ -26,6 +26,32 @@ Names.Remotes = {
 	Progress = "Abdur_Progress", -- (state: ProgressState) level, XP, daily missions, records
 	Tutorial = "Abdur_Tutorial", -- client -> server: (action: "Wanted") the coach asks for a 1-star chase
 	RunSummary = "Abdur_RunSummary", -- (summary: RunSummary) end-of-run results card
+	MysteryBox = "Abdur_MysteryBox", -- RemoteFunction: ("Get") -> BoxState, ("Open", boxId) -> BoxResult
+	BoxAnnounce = "Abdur_BoxAnnounce", -- (playerName, rankId, carName) to everyone: a big pull
+	PedHit = "Abdur_PedHit", -- client -> server: (position: Vector3) my car knocked a walker flying
+}
+
+-- Mystery box (Server/MysteryBox, Client/MysteryBox).
+export type BoxCard = { carId: string, carName: string, rank: string }
+export type BoxState = {
+	open: boolean, -- false until Nafis's GrantCar/SpendCash exist (Studio previews still work)
+	preview: boolean, -- Studio without the contract: spins are free and grant nothing
+	cash: number?,
+	boxes: { { id: string, name: string, price: number, odds: { { rank: string, text: string } } } },
+	pity: { [string]: number }, -- spins since the last result at or above each pity rank
+	pityRules: { { rank: string, spins: number } },
+}
+export type BoxResult = {
+	ok: boolean,
+	message: string,
+	card: BoxCard?, -- the win
+	reel: { BoxCard }?, -- cards for the spin strip; the win is at index `stop`
+	stop: number?,
+	forced: boolean?, -- pity guaranteed it
+	duplicate: boolean?,
+	refund: number?,
+	preview: boolean?,
+	state: BoxState?,
 }
 
 -- Attributes Abdur's code sets on police models.

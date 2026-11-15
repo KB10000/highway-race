@@ -505,10 +505,194 @@ local function reactToCars(now: number)
 	end
 end
 
+-- Hits (play-test 2026-11-15: "make it so you can hit the people walking around").
+-- Cartoon only: the person tumbles through the air, bounces once, lies still for a moment
+-- and vanishes in a puff. No blood, no gore. Scripted flight (not physics), so a flying
+-- body never pushes the car around. The server scores it and adds police heat.
+local HIT_MIN_SPEED = Contract.Units.MphToStudsPerSecond(12)
+local HIT_MARGIN = 1.5 -- studs around the car's box that still count as a hit
+local HIT_LAUNCH = 0.75 -- share of the car's speed the body flies off with
+local HIT_LIFT = 38 -- studs/s upwards
+local HIT_MAX_SPEED = 140
+local GRAVITY = 196.2
+local LIE_SECONDS = 2.2
+local SCREAMS = { "AAAH!", "WHOA!", "MY HAT!", "NOT AGAIN!", "OOF!" }
+local PANIC_RADIUS = 30 -- people this close to a hit run off
+
+type Flyer = {
+	model: Model,
+	position: Vector3,
+	velocity: Vector3,
+	rotation: CFrame,
+	spinAxis: Vector3,
+	spinRate: number,
+	bounced: boolean,
+	landedAt: number?,
+	groundY: number,
+	height: number,
+}
+local flyers: { Flyer } = {}
+local pedHitRemote: RemoteEvent? = nil
+
+local function puff(position: Vector3)
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Transparency = 1
+	part.Size = Vector3.one
+	part.Position = position
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	smoke.Color = ColorSequence.new(Color3.fromRGB(235, 235, 240))
+	smoke.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2), NumberSequenceKeypoint.new(1, 6) })
+	smoke.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
+	smoke.Lifetime = NumberRange.new(0.6, 0.9)
+	smoke.Speed = NumberRange.new(6, 12)
+	smoke.SpreadAngle = Vector2.new(180, 180)
+	smoke.Rate = 0
+	smoke.Parent = part
+	part.Parent = folder
+	smoke:Emit(18)
+	task.delay(1.5, function()
+		part:Destroy()
+	end)
+end
+
+local function knockFlying(ped: Ped, carBody: BasePart)
+	local index = table.find(peds, ped)
+	if index then
+		table.remove(peds, index)
+	end
+	if ped.partner then
+		ped.partner.partner = nil
+		ped.partner = nil
+	end
+	ped.state = "hit"
+	for _, track in ped.humanoid:GetPlayingAnimationTracks() do
+		track:Stop(0)
+	end
+	ped.humanoid.PlatformStand = true
+	ped.root.Anchored = true
+	local carVelocity = carBody.AssemblyLinearVelocity
+	local flat = Vector3.new(carVelocity.X, 0, carVelocity.Z)
+	-- Thrown along the car's path, a little off to the side they were on.
+	local side = (ped.root.Position - carBody.Position):Dot(carBody.CFrame.RightVector)
+	local sideways = carBody.CFrame.RightVector * (if side >= 0 then 1 else -1) * flat.Magnitude * 0.18
+	local launch = flat * HIT_LAUNCH + sideways
+	if launch.Magnitude > HIT_MAX_SPEED then
+		launch = launch.Unit * HIT_MAX_SPEED
+	end
+	local pivot = ped.model:GetPivot()
+	local _, size = ped.model:GetBoundingBox()
+	table.insert(flyers, {
+		model = ped.model,
+		position = pivot.Position,
+		velocity = launch + Vector3.new(0, HIT_LIFT + flat.Magnitude * 0.12, 0),
+		rotation = pivot.Rotation,
+		spinAxis = (flat.Unit:Cross(Vector3.yAxis) + Vector3.new(0, random:NextNumber(-0.4, 0.4), 0)).Unit,
+		spinRate = random:NextNumber(8, 14),
+		bounced = false,
+		groundY = pivot.Position.Y,
+		height = size.Y,
+	})
+	say(ped, SCREAMS[random:NextInteger(1, #SCREAMS)])
+	-- Everyone nearby runs for it.
+	for _, other in peds do
+		if (other.root.Position - ped.root.Position).Magnitude < PANIC_RADIUS and other.state ~= "entering" then
+			startle(other, { position = carBody.Position, velocity = carVelocity, police = false }, os.clock())
+		end
+	end
+	if pedHitRemote then
+		pedHitRemote:FireServer(ped.root.Position)
+	end
+end
+
+-- Every frame: does the player's car overlap anyone?
+local function checkHits()
+	local car = Contract.GetPlayerCar(player)
+	local body = car and car.PrimaryPart
+	if not car or not body then
+		return
+	end
+	local velocity = body.AssemblyLinearVelocity
+	if Vector3.new(velocity.X, 0, velocity.Z).Magnitude < HIT_MIN_SPEED then
+		return
+	end
+	local box, size = car:GetBoundingBox()
+	local half = size / 2 + Vector3.new(HIT_MARGIN, HIT_MARGIN, HIT_MARGIN)
+	-- Look a little ahead so a fast car can't skip over someone between frames.
+	local lead = velocity * (1 / 60)
+	for i = #peds, 1, -1 do
+		local ped = peds[i]
+		local position = ped.root.Position
+		for _, offset in { Vector3.zero, lead } do
+			local localPoint = box:PointToObjectSpace(position - offset)
+			if
+				math.abs(localPoint.X) < half.X
+				and math.abs(localPoint.Y) < half.Y + 2
+				and math.abs(localPoint.Z) < half.Z
+			then
+				knockFlying(ped, body)
+				break
+			end
+		end
+	end
+end
+
+local function updateFlyers(dt: number)
+	local now = os.clock()
+	for i = #flyers, 1, -1 do
+		local f = flyers[i]
+		if f.landedAt then
+			if now - f.landedAt > LIE_SECONDS then
+				puff(f.position)
+				f.model:Destroy()
+				table.remove(flyers, i)
+			end
+		else
+			f.velocity -= Vector3.new(0, GRAVITY * dt, 0)
+			f.position += f.velocity * dt
+			f.rotation = CFrame.fromAxisAngle(f.spinAxis, f.spinRate * dt) * f.rotation
+			if f.position.Y <= f.groundY and f.velocity.Y < 0 then
+				f.position = Vector3.new(f.position.X, f.groundY, f.position.Z)
+				if not f.bounced and f.velocity.Magnitude > 25 then
+					f.bounced = true
+					f.velocity = Vector3.new(f.velocity.X * 0.45, -f.velocity.Y * 0.35, f.velocity.Z * 0.45)
+					f.spinRate *= 0.5
+				else
+					-- Lie flat, face up, where they landed.
+					f.landedAt = now
+					local flatForward = Vector3.new(f.rotation.LookVector.X, 0, f.rotation.LookVector.Z)
+					if flatForward.Magnitude < 0.1 then
+						flatForward = Vector3.zAxis
+					end
+					f.rotation = CFrame.lookAt(Vector3.zero, Vector3.yAxis, flatForward.Unit).Rotation
+					f.position = Vector3.new(f.position.X, f.groundY - f.height / 2 + 0.6, f.position.Z)
+				end
+			end
+			if f.model.Parent then
+				f.model:PivotTo(CFrame.new(f.position) * f.rotation)
+			end
+		end
+	end
+end
+
 function CityLife.Start()
 	folder = Instance.new("Folder")
 	folder.Name = "AbdurPedestrians"
 	folder.Parent = workspace
+	local remotes = ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Remotes")
+	pedHitRemote = remotes:WaitForChild(Names.Remotes.PedHit, 10) :: RemoteEvent?
+	RunService.Heartbeat:Connect(function(dt)
+		if #peds > 0 then
+			checkHits()
+		end
+		if #flyers > 0 then
+			updateFlyers(dt)
+		end
+	end)
 
 	local timer = 0
 	RunService.Heartbeat:Connect(function(dt)

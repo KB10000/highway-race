@@ -41,6 +41,7 @@ type Data = {
 	MissionDay: number,
 	Missions: { ProgressMath.Mission },
 	Bests: { [string]: number }, -- personal bests per run (RunSummary)
+	BoxPity: { [string]: number }, -- mystery box pity counters (MysteryBox)
 }
 
 type Session = {
@@ -65,6 +66,7 @@ local function freshData(): Data
 		MissionDay = 0,
 		Missions = {},
 		Bests = {},
+		BoxPity = {},
 	}
 end
 
@@ -272,6 +274,24 @@ function Progression.RecordRunBests(player: Player, run: { [string]: number }): 
 		queueSave(player, session)
 	end
 	return beaten
+end
+
+-- Mystery box pity counters (a copy), or nil while the player has no session.
+function Progression.GetBoxPity(player: Player): { [string]: number }?
+	local session = sessions[player]
+	if not session then
+		return nil
+	end
+	return table.clone(session.data.BoxPity or {})
+end
+
+-- Stores new pity counters and saves them.
+function Progression.SetBoxPity(player: Player, pity: { [string]: number })
+	local session = sessions[player]
+	if session then
+		session.data.BoxPity = table.clone(pity)
+		queueSave(player, session)
+	end
 end
 
 function Progression.Start()
