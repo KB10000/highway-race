@@ -26,6 +26,11 @@
         "$path": "src/Abdur/Server"
       }
     },
+    "ServerStorage": {
+      "NafisTools": {
+        "$path": "tools/roblox"
+      }
+    },
     "StarterPlayer": {
       "StarterPlayerScripts": {
         "Nafis": {

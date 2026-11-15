@@ -333,7 +333,8 @@ for index, spec in specs do
 	local name = `Exit{index}`
 	-- Ramps (beltway frame). North side = +lateral (inside of the loop), south = outer side.
 	local north = { 31, 34, 50, 85, 130, 178, 212, 236, 256 }
-	local south = { -137, -140, -156, -191, -236, -284, -318, -342, -362 }
+	-- Mirror of the north side about the carriageways: south outer edge is -120 (north +38).
+	local south = { -113, -116, -132, -167, -212, -260, -294, -318, -338 }
 	local offs = { 900, 750, 600, 450, 300, 170, 80, 20, 0 }
 	local hs = { 0, 0, 0, 2, 9, 19, 27, BRIDGE_H, BRIDGE_H }
 	local nExit, nEntry, sExit, sEntry = {}, {}, {}, {}
@@ -368,7 +369,7 @@ for index, spec in specs do
 	table.insert(gores, { along = s + 560, lateral = Highway.GetSouthboundOffset() - 39 })
 	table.insert(gores, { along = s - 560, lateral = Highway.GetSouthboundOffset() - 39 })
 	table.insert(openZones, { pos = bw(s, 250, BRIDGE_H), r = 75 })
-	table.insert(openZones, { pos = bw(s, -356, BRIDGE_H), r = 75 })
+	table.insert(openZones, { pos = bw(s, -338, BRIDGE_H), r = 75 })
 	table.insert(signs, { along = s - 1700, south = false, exit = index, street = spec.street })
 	table.insert(signs, { along = s + 1700, south = true, exit = index, street = spec.street })
 	-- Cross road: from a dead end outside the loop, over the beltway, down the inside.
@@ -379,7 +380,7 @@ for index, spec in specs do
 			{ -660, 8 },
 			{ -520, 22 },
 			{ -430, BRIDGE_H },
-			{ -356, BRIDGE_H },
+			{ -338, BRIDGE_H },
 			{ -250, BRIDGE_H },
 			{ -53, BRIDGE_H },
 			{ 100, BRIDGE_H },
@@ -392,18 +393,15 @@ for index, spec in specs do
 	do
 		table.insert(cross, bw(s, q[1], q[2]))
 	end
-	table.insert(
-		paths,
-		{
-			name = name .. "_Bridge",
-			points = cross,
-			width = ROAD_W,
-			twoWay = true,
-			openStart = 0,
-			openEnd = 0,
-			endWall = true,
-		}
-	)
+	table.insert(paths, {
+		name = name .. "_Bridge",
+		points = cross,
+		width = ROAD_W,
+		twoWay = true,
+		openStart = 0,
+		openEnd = 0,
+		endWall = true,
+	})
 	-- Connector line (world x/a): from the bridge's inner end to the city cross street.
 	local sx, sa = toXA(cross[#cross])
 	local ta = CityLayout.StreetAlong(spec.street)

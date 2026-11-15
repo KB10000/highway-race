@@ -41,6 +41,7 @@ map.Parent = root
 local roadWidth = Highway.GetRoadWidth()
 local fullWidth = roadWidth + 2 * Highway.ShoulderWidth
 local surface = Highway.Origin.Y
+local CURVE_PIECES = 295 -- per half circle; must match tools/blender/roadkit.py
 -- The beltway loop (docs/design-beltway.md): along 0 .. LoopLength, closed.
 local startAlong = 0
 local endAlong = Highway.LoopLength
@@ -70,10 +71,16 @@ local function pieceList(): { { along: number, len: number } }
 	local last = first + math.floor((Highway.StraightLength - first) / 256) * 256
 	span(0, first, 64)
 	span(first, last, 256)
-	span(last, Highway.StraightBStart, 64)
+	span(last, Highway.StraightLength, 256)
+	-- Curves: exactly CURVE_PIECES each, matching the HD curve meshes (tools/blender/roadkit.py).
+	span(Highway.Curve1Start, Highway.StraightBStart, Highway.CurveRadius * math.pi / CURVE_PIECES)
 	span(Highway.StraightBStart, Highway.Curve2Start, 256)
-	span(Highway.Curve2Start, Highway.LoopLength, 64)
+	span(Highway.Curve2Start, Highway.LoopLength, Highway.CurveRadius * math.pi / CURVE_PIECES)
 	return list
+end
+
+local function onCurve(along: number): boolean
+	return (along > Highway.Curve1Start and along < Highway.StraightBStart) or along > Highway.Curve2Start
 end
 
 -- Stretches a placed piece along the road (`frame`'s look direction) by `k`, about `frame`.
@@ -223,6 +230,63 @@ local function setup(model: Model, apply: (BasePart) -> ())
 	end
 end
 
+-- HD kit (Assets/Nafis/HighwayHD), when imported.
+local hdFolder = ReplicatedStorage:FindFirstChild("Assets")
+hdFolder = hdFolder and hdFolder:FindFirstChild("Nafis")
+hdFolder = hdFolder and hdFolder:FindFirstChild("HighwayHD")
+local function hdModel(name: string): Model?
+	local found = hdFolder and hdFolder:FindFirstChild(name)
+	return if found and found:IsA("Model") then found else nil
+end
+local hdKit = {
+	deck = hdModel("HwDeck"),
+	deckN = hdModel("HwDeckCurveN"),
+	deckS = hdModel("HwDeckCurveS"),
+	barrier = hdModel("HwBarrier"),
+	median = hdModel("HwMedianCurve"),
+	barrierCurve = {} :: { [number]: Model? },
+}
+for _, rc in { 5961, 6039, 6043, 6121 } do
+	hdKit.barrierCurve[rc] = hdModel(`HwBarrierCurve_{rc}`)
+end
+if not (hdKit.deck and hdKit.deckN and hdKit.deckS and hdKit.barrier) then
+	hdKit.deck = nil -- incomplete import: use the old tile kit everywhere
+	hdKit.barrier = nil
+end
+
+-- A visual-only clone of an HD piece: its pivot (the Blender origin, bottom centre) goes to
+-- `frame`; straight pieces stretch to the piece length.
+local function visual(template: Model, parent: Instance, frame: CFrame, k: number): Model
+	local model = template:Clone()
+	model:PivotTo(frame)
+	stretchAlong(model, frame, k)
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.Anchored = true
+			part.CanCollide = false
+			part.CanQuery = false
+			part.CanTouch = false
+		end
+	end
+	model.Parent = parent
+	return model
+end
+
+local function collider(parent: Instance, name: string, size: Vector3, cframe: CFrame, tag: string?): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.Transparency = 1
+	part.CastShadow = false
+	part.Size = size
+	part.CFrame = cframe
+	if tag then
+		CollectionService:AddTag(part, tag)
+	end
+	part.Parent = parent
+	return part
+end
+
 local function buildFromMeshes()
 	local TILE = 256
 	local POLE_SPACING = 128
@@ -234,16 +298,35 @@ local function buildFromMeshes()
 	local tiles = 0
 	for _, entry in pieceList() do
 		local along, len = entry.along, entry.len
-		local curved = math.abs(len - TILE) > 1 -- short pieces: curves and the joins
-		-- Curve pieces overlap their neighbours slightly so the tangent joints never gap.
+		local curved = onCurve(along)
+		-- Old tile kit only: curve pieces overlap their neighbours slightly so joints never gap.
 		local k = (if curved then len + 1.5 else len) / TILE
 		tiles += 1
 		local chunk = Instance.new("Folder")
 		chunk.Name = `Tile_{tiles}`
 
+		-- HD kit (Blender, tools/blender/roadkit.py): exact-arc pieces on the curves, visuals
+		-- only, with invisible box colliders carrying the Road / Barrier tags.
+		local function roadPieceHD(centre: number, south: boolean?)
+			local frame = hwAt(centre, along, surface - 1, south)
+			local template = if curved then (if south then hdKit.deckS else hdKit.deckN) else hdKit.deck
+			visual(template :: Model, chunk, frame, if curved then 1 else len / TILE)
+			collider(
+				chunk,
+				"RoadCollider",
+				Vector3.new(fullWidth, 1, len + (if curved then 1.5 else 0.05)),
+				frame * CFrame.new(0, 0.5, 0),
+				"Road"
+			)
+		end
+
 		-- A road piece for one carriageway. On short pieces the tile's own markings would
 		-- squash, so they are replaced by lines placed here.
 		local function roadPiece(centre: number, south: boolean?)
+			if hdKit.deck then
+				roadPieceHD(centre, south)
+				return
+			end
 			local frame = hwAt(centre, along, surface - 1, south)
 			local road = place(pieces.road :: Model, chunk, frame)
 			stretchAlong(road, frame, k)
@@ -262,26 +345,28 @@ local function buildFromMeshes()
 			if curved then
 				local white = Color3.fromRGB(232, 232, 226)
 				for _, x in { -roadWidth / 2 + 0.6, roadWidth / 2 - 0.6 } do
-					local line = makePart(
-						chunk,
-						"EdgeLine",
-						Vector3.new(0.5, 0.05, len + 1.5),
-						hwAt(centre + x, along, surface + 0.03, south),
-						white,
-						Enum.Material.SmoothPlastic
+					decal(
+						makePart(
+							chunk,
+							"EdgeLine",
+							Vector3.new(0.5, 0.05, len + 1.5),
+							hwAt(centre + x, along, surface + 0.03, south),
+							white,
+							Enum.Material.SmoothPlastic
+						)
 					)
-					decal(line)
 				end
 				for lane = 1, Highway.LaneCount - 1 do
-					local dash = makePart(
-						chunk,
-						"LaneDash",
-						Vector3.new(0.45, 0.05, DASH_LENGTH),
-						hwAt(centre - roadWidth / 2 + lane * Highway.LaneWidth, along, surface + 0.03, south),
-						white,
-						Enum.Material.SmoothPlastic
+					decal(
+						makePart(
+							chunk,
+							"LaneDash",
+							Vector3.new(0.45, 0.05, DASH_LENGTH),
+							hwAt(centre - roadWidth / 2 + lane * Highway.LaneWidth, along, surface + 0.03, south),
+							white,
+							Enum.Material.SmoothPlastic
+						)
 					)
-					decal(dash)
 				end
 			end
 		end
@@ -294,23 +379,55 @@ local function buildFromMeshes()
 			roadPiece(southCentre, true)
 			-- Median floor between the two inner barriers.
 			local medianWidth = -(southCentre + fullWidth)
-			makePart(
-				chunk,
-				"Median",
-				Vector3.new(medianWidth, 1, TILE * k),
-				hwAt(-fullWidth / 2 - medianWidth / 2, along, surface - 0.5),
-				Color3.fromRGB(150, 150, 145),
-				Enum.Material.Concrete
-			)
+			local medianLateral = -fullWidth / 2 - medianWidth / 2
+			if curved and hdKit.median then
+				visual(hdKit.median, chunk, hwAt(medianLateral, along, surface - 1), 1)
+				collider(
+					chunk,
+					"MedianCollider",
+					Vector3.new(medianWidth, 1, len + 1.5),
+					hwAt(medianLateral, along, surface - 0.5),
+					nil
+				)
+			else
+				makePart(
+					chunk,
+					"Median",
+					Vector3.new(medianWidth, 1, TILE * k),
+					hwAt(medianLateral, along, surface - 0.5),
+					Color3.fromRGB(150, 150, 145),
+					Enum.Material.Concrete
+				)
+			end
 		end
 		for _, centre in carriageways do
 			for _, side in { -1, 1 } do
-				local barrierFrame = hwAt(centre + side * (fullWidth / 2 + 1), along, surface)
-				local barrier = place(pieces.barrier :: Model, chunk, barrierFrame)
-				stretchAlong(barrier, barrierFrame, k)
-				setup(barrier, function(part)
-					CollectionService:AddTag(part, "Barrier")
-				end)
+				local lateral = centre + side * (fullWidth / 2 + 1)
+				local barrierFrame = hwAt(lateral, along, surface)
+				if hdKit.barrier then
+					-- A "Barrier" model (visual + collider) so the interchange builder and the
+					-- fuel stations can still cut openings by name.
+					local holder = Instance.new("Model")
+					holder.Name = "Barrier"
+					local template = if curved
+						then hdKit.barrierCurve[math.floor(Highway.CurveRadius - lateral + 0.5)]
+						else hdKit.barrier
+					visual(template :: Model, holder, barrierFrame, if curved then 1 else len / TILE)
+					collider(
+						holder,
+						"BarrierCollider",
+						Vector3.new(2, 3.4, len + (if curved then 1 else 0.05)),
+						barrierFrame * CFrame.new(0, 1.7, 0),
+						"Barrier"
+					)
+					holder.Parent = chunk
+				else
+					local barrier = place(pieces.barrier :: Model, chunk, barrierFrame)
+					stretchAlong(barrier, barrierFrame, k)
+					setup(barrier, function(part)
+						CollectionService:AddTag(part, "Barrier")
+					end)
+				end
 			end
 		end
 		for _, side in { -1, 1 } do
