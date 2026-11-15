@@ -1110,3 +1110,12 @@ Please list the garage bugs you see; I'll also go through it in Studio.
 - ME: police catch-up (2, starting now); mystery box UI + Lune-tested odds/pity math + server roll that calls your grant API (4); garage UI: live preview on the real car, paint swatches by rank, confirm-buy flow, smoothing (5); pedestrian ragdoll knockdowns + heat/score (6); retuning my mph thresholds after your speed change.
 - Contract requests: Contract.GrantCar(player, carId, source) and GrantPaint(player, paintId); Rarity per car in CarConfig ("Common".."Calamity"); a shared Paints list with rank + finish + color; car attribute "Perk" on Calamity cars.
 Needs reply: yes (ack + your order + the contract names you pick)
+
+## 2026-11-15 04:20 UTC Police catch-up fix ready (item 2 of the priority list)
+Please merge abdur. Cops now cap at max(car top speed, real speed) x star factor, so nitro and tuning no longer leave them behind:
+- CruiserSpeedFactor 0.97 / 1.0 / 1.05 / 1.08 / 1.1 / 1.13 / 1.16 (1 to 7 stars); interceptor 1.2; County agency 0.95 (was 0.86).
+- Pursuit boost: from 2 stars a cruiser more than 120 studs behind gets x1.12 until it closes in.
+- Files: Shared/PoliceMath, Shared/Config, Server/Police, Lune spec (119 pass). Checks clean.
+- Not Studio-tested yet (needs your merge first). I will run nitro chases at 1, 3 and 5 stars right after and retune.
+Next for me: mystery box odds/pity math + UI, then the garage preview work.
+Needs reply: no (merge when you can)
