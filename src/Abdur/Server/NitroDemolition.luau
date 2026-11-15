@@ -24,6 +24,7 @@ local Scoring = require(script.Parent.Scoring)
 local Units = Contract.Units
 
 local MIN_SPEED = Units.MphToStudsPerSecond(55) -- slower than this, nitro is just a boost
+local TERRORIZER_MIN_SPEED = Units.MphToStudsPerSecond(15) -- the monster truck flattens from here
 local LOOK_AHEAD_TIME = 0.28 -- seconds of travel the box reaches ahead (covers latency)
 local MIN_REACH = 14
 local MAX_REACH = 110
@@ -65,6 +66,10 @@ local function boom(position: Vector3)
 end
 
 local function demolish(player: Player, body: BasePart, target: Model)
+	NitroDemolition.Demolish(player, body, target)
+end
+
+function NitroDemolition.Demolish(player: Player, body: BasePart, target: Model)
 	if target:GetAttribute(Contract.Attributes.Wrecked) or target:GetAttribute("Demolished") then
 		return
 	end
@@ -97,13 +102,18 @@ local function check(player: Player)
 	if not car or not body or car:GetAttribute(Contract.Attributes.Wrecked) then
 		return
 	end
-	local tank = car:GetAttribute(Names.ReadAttributes.Nitro)
-	if typeof(tank) ~= "number" or tank <= 0.01 then
-		return
+	-- The Terrorizer (Calamity monster truck) flattens everything all the time; any
+	-- other car only while burning nitro.
+	local terrorizer = car:GetAttribute("Perk") == "Terrorizer"
+	if not terrorizer then
+		local tank = car:GetAttribute(Names.ReadAttributes.Nitro)
+		if not burning[player] or typeof(tank) ~= "number" or tank <= 0.01 then
+			return
+		end
 	end
 	local velocity = body.AssemblyLinearVelocity
 	local forwardSpeed = velocity:Dot(body.CFrame.LookVector)
-	if forwardSpeed < MIN_SPEED then
+	if forwardSpeed < (if terrorizer then TERRORIZER_MIN_SPEED else MIN_SPEED) then
 		return
 	end
 	local include: { Instance } = {}
@@ -149,10 +159,8 @@ function NitroDemolition.Start()
 			return
 		end
 		elapsed = 0
-		for player, on in burning do
-			if on then
-				check(player)
-			end
+		for _, player in Players:GetPlayers() do
+			check(player)
 		end
 	end)
 end
