@@ -18,6 +18,7 @@ local Contract = require(ReplicatedStorage.Shared.Contract)
 local Highway = Contract.Highway
 local Units = Contract.Units
 local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
+local EngineBanks = require(ReplicatedStorage.Nafis.EngineBanks)
 
 local S = CarConfig.Sounds
 local D = CarConfig.DrivingSounds
@@ -37,7 +38,8 @@ local REMOTE_RANGE = 700
 local remoteAllowed: { [Model]: boolean } = {}
 local remotePickAt = 0
 
-type Layer = { sound: Sound, ratio: number, volume: number }
+-- kind / rpm are set in bank mode: "idle" | "on" | "off" | "rasp" | "burble" | "drone".
+type Layer = { sound: Sound, ratio: number, volume: number, kind: string?, rpm: number? }
 type EngineState = {
 	car: Model,
 	body: BasePart,
@@ -57,6 +59,9 @@ type EngineState = {
 	rpm: number, -- smoothed rpm (stock mode)
 	tuneEqs: { EqualizerSoundEffect }, -- rawness EQ on player-car layers (Tuning SndRaw)
 	induction: string?, -- stock mode: "Turbo" | "Supercharged" | nil (NA), from the real car
+	bank: { [string]: any }?, -- EngineBanks.Banks entry (player cars, bank mode)
+	load: number, -- bank mode: smoothed throttle 0..1 (on-load vs off-load loops)
+	nextLimiter: number, -- bank mode: os.clock() when the limiter one-shot may play again
 }
 
 local engines: { [Model]: EngineState } = {}
@@ -213,6 +218,124 @@ local function buildStock(state: EngineState, stock: { [string]: any })
 	state.running = true
 end
 
+-- Bank mode (task 2, 2026-11-15): one ElevenLabs bank per engine family (EngineBanks.luau):
+-- idle + on-load loops at several rpm points + off-load loops, crossfaded equal-power by rpm and
+-- blended on/off by throttle, with rasp / burble / drone layers and one-shots on top.
+-- Each family is one uploaded sheet; a layer is a { start, stop } window of it (seconds).
+local function bankFor(vehicleId: string?): { [string]: any }?
+	local family = vehicleId and EngineBanks.Cars[vehicleId]
+	local bank = family and EngineBanks.Banks[family]
+	if not bank or type(bank.Sheet) ~= "string" or bank.Sheet == "" or not bank.Idle or #bank.On == 0 then
+		return nil
+	end
+	return bank
+end
+
+local function hasId(region: any): boolean
+	return type(region) == "table" and #region == 2
+end
+
+-- A Sound that plays only `region` of the bank's sheet (looping inside it when looped).
+local function regionSound(
+	bank: { [string]: any },
+	region: { number },
+	volume: number,
+	parent: Instance,
+	looped: boolean
+): Sound
+	local sound = makeSound(bank.Sheet, volume, parent, looped)
+	local range = NumberRange.new(region[1], region[2])
+	sound.PlaybackRegionsEnabled = true
+	sound.PlaybackRegion = range
+	if looped then
+		sound.LoopRegion = range
+	end
+	return sound
+end
+
+local function playRegion(bank: { [string]: any }, region: { number }, volume: number, parent: Instance, pitch: number)
+	local sound = regionSound(bank, region, volume, parent, false)
+	sound.PlaybackSpeed = pitch
+	sound.Ended:Once(function()
+		sound:Destroy()
+	end)
+	-- Belt and braces: some clients don't fire Ended at a region's end.
+	task.delay((region[2] - region[1]) / pitch + 0.5, function()
+		if sound.Parent then
+			sound:Destroy()
+		end
+	end)
+	sound:Play()
+end
+
+local function buildBank(state: EngineState, bank: { [string]: any }, isMine: boolean)
+	local function add(region: { number }, kind: string, rpm: number)
+		local sound = regionSound(bank, region, 0, state.body, true)
+		table.insert(state.layers, { sound = sound, ratio = 1, volume = 0.9, kind = kind, rpm = rpm })
+		-- Start each loop somewhere inside its window so the layers aren't in phase.
+		sound.TimePosition = region[1] + math.random() * math.max(region[2] - region[1] - 0.5, 0)
+		sound:Play()
+	end
+	add(bank.Idle, "idle", bank.IdleRpm)
+	for _, point in bank.On do
+		add(point.Region, "on", point.Rpm)
+	end
+	for _, point in bank.Off do
+		add(point.Region, "off", point.Rpm)
+	end
+	if hasId(bank.Rasp) then
+		add(bank.Rasp, "rasp", 0)
+	end
+	if hasId(bank.Burble) then
+		add(bank.Burble, "burble", 0)
+	end
+	if isMine and hasId(bank.Drone) then
+		add(bank.Drone, "drone", 0)
+	end
+	local real = (CarConfig.GetVehicle(state.vehicleId) :: any).Real
+	local ind = real and real.Induction or "NA"
+	state.induction = if ind == "Supercharged" then "Supercharged" elseif ind == "NA" then nil else "Turbo"
+	if state.induction then
+		local whine = makeSound(S.Engine, 0, state.body, true)
+		shape(whine, -40, -18, 8, 0)
+		state.whine = whine
+		whine:Play()
+	end
+	if isMine and hasId(bank.Start) then
+		playRegion(bank, bank.Start, 0.9, state.body, 1)
+	end
+	local stock = CarConfig.StockSounds[state.vehicleId :: string]
+	state.rpm = if stock then stock.IdleRpm else bank.IdleRpm
+	state.bank = bank
+	state.sampled = true
+	state.running = true
+end
+
+-- Equal-power weights over rpm points (sorted ascending): adds gain * weight to out[layer].
+local function pointWeights(points: { Layer }, rpm: number, gain: number, out: { [Layer]: number })
+	local n = #points
+	if n == 0 then
+		return
+	end
+	if rpm <= (points[1].rpm :: number) then
+		out[points[1]] = (out[points[1]] or 0) + gain
+		return
+	end
+	if rpm >= (points[n].rpm :: number) then
+		out[points[n]] = (out[points[n]] or 0) + gain
+		return
+	end
+	for i = 1, n - 1 do
+		local a, b = points[i], points[i + 1]
+		if rpm < (b.rpm :: number) then
+			local t = (rpm - (a.rpm :: number)) / math.max((b.rpm :: number) - (a.rpm :: number), 1)
+			out[a] = (out[a] or 0) + gain * math.cos(t * math.pi / 2)
+			out[b] = (out[b] or 0) + gain * math.sin(t * math.pi / 2)
+			return
+		end
+	end
+end
+
 -- Tuning shop rawness: an EQ on every layer of a player car (gains set each frame).
 local function addTuneEqs(state: EngineState)
 	table.clear(state.tuneEqs)
@@ -229,6 +352,12 @@ local function addTuneEqs(state: EngineState)
 end
 
 local function build(state: EngineState)
+	local bank = if state.ai then nil else bankFor(state.vehicleId)
+	if bank then
+		buildBank(state, bank, state.car == Contract.GetPlayerCar(player))
+		addTuneEqs(state)
+		return
+	end
 	local stock = if state.ai then nil else stockFor(state.vehicleId)
 	if stock then
 		state.stock = stock
@@ -283,6 +412,7 @@ local function stop(state: EngineState)
 	end
 	table.clear(state.tuneEqs)
 	state.stock = nil
+	state.bank = nil
 	state.running = false
 	state.sampled = false
 end
@@ -323,6 +453,9 @@ local function onCarAdded(car: Instance)
 		rpm = 0,
 		tuneEqs = {},
 		induction = nil,
+		bank = nil,
+		load = 0,
+		nextLimiter = 0,
 	}
 	car:SetAttribute("EngineName", profile.DisplayName)
 end
@@ -351,6 +484,147 @@ local function blowOff(state: EngineState, strength: number)
 		hiss:Destroy()
 	end)
 	hiss:Play()
+end
+
+-- Forced induction on stock / bank engines: whistle or whine, stronger with tuning stages,
+-- and a blow-off when lifting or shifting with boost built up.
+local function stockInduction(
+	state: EngineState,
+	ratio: number,
+	throttle: number,
+	lifted: boolean,
+	isMine: boolean,
+	dt: number
+)
+	local whine = state.whine
+	if not whine then
+		return
+	end
+	local car = state.car
+	local stages = (tonumber(car:GetAttribute("TuneTurbo")) or 0)
+		+ (tonumber(car:GetAttribute("TuneSupercharger")) or 0)
+	local stageGain = 1 + 0.35 * math.clamp(stages, 0, 4)
+	if state.induction == "Supercharged" then
+		whine.PlaybackSpeed = 2.6 + 2.6 * ratio
+		whine.Volume = (0.03 + 0.18 * ratio * (0.4 + 0.6 * throttle)) * stageGain
+		return
+	end
+	local boostTarget = throttle * math.clamp((ratio - 0.15) / 0.5, 0, 1)
+	local rate = if boostTarget > state.boost then 1.6 + 0.3 * stages else 6
+	state.boost += (boostTarget - state.boost) * math.min(rate * dt, 1)
+	whine.PlaybackSpeed = 3.2 + 2.2 * state.boost
+	whine.Volume = 0.16 * state.boost * stageGain
+	local gear = car:GetAttribute("Gear")
+	local shifted = isMine and state.lastGear ~= nil and gear ~= state.lastGear and throttle > 0.5
+	if (lifted or shifted) and state.boost > 0.45 then
+		blowOff(state, math.min(state.boost * stageGain, 1.8))
+		state.boost *= 0.35
+	end
+	state.lastGear = gear
+end
+
+local bankWeights: { [Layer]: number } = {}
+local onPoints: { Layer } = {}
+local offPoints: { Layer } = {}
+
+local function updateBank(
+	state: EngineState,
+	bank: { [string]: any },
+	ratio: number,
+	throttle: number,
+	load: number,
+	sndRaw: number,
+	popChance: number,
+	isMine: boolean,
+	dt: number
+)
+	local car = state.car
+	local stock = CarConfig.StockSounds[state.vehicleId :: string]
+	local idleRpm = if stock then stock.IdleRpm else bank.IdleRpm
+	local redline = if stock then stock.RedlineRpm else bank.RedlineRpm
+	-- rpm from the gearbox (fraction of redline), smoothed ~80 ms; throttle smoothed ~100 ms.
+	local target = math.max(idleRpm, redline * ratio)
+	state.rpm += (target - state.rpm) * math.min(dt / 0.08, 1)
+	state.load += (throttle - state.load) * math.min(dt / 0.1, 1)
+	local rpm, onLoad = state.rpm, state.load
+	local atLimiter = ratio > 0.97 and throttle > 0.8
+
+	-- Core loops: idle is the bottom point of both the on-load and off-load sets.
+	table.clear(bankWeights)
+	table.clear(onPoints)
+	table.clear(offPoints)
+	for _, layer in state.layers do
+		if layer.kind == "idle" then
+			table.insert(onPoints, layer)
+			table.insert(offPoints, layer)
+		elseif layer.kind == "on" then
+			table.insert(onPoints, layer)
+		elseif layer.kind == "off" then
+			table.insert(offPoints, layer)
+		end
+	end
+	local onGain = math.sqrt(onLoad)
+	local offGain = math.sqrt(1 - onLoad) * (if #offPoints > 1 then 0.85 else 0)
+	if #offPoints <= 1 then
+		onGain = 1 -- no off-load takes: the on-load loops carry the coast too
+	end
+	pointWeights(onPoints, rpm, onGain, bankWeights)
+	pointWeights(offPoints, rpm, offGain, bankWeights)
+
+	local volumeScale = load / (0.75 + 0.35 * throttle) -- keep only the SndLoud boost from `load`
+	local stutter = atLimiter and math.floor(os.clock() * 14) % 2 == 0
+	for _, layer in state.layers do
+		local kind = layer.kind
+		local sound = layer.sound
+		if kind == "idle" or kind == "on" or kind == "off" then
+			local w = math.min(bankWeights[layer] or 0, 1)
+			sound.PlaybackSpeed = math.clamp(rpm / (layer.rpm :: number), 0.55, 1.8)
+			sound.Volume = layer.volume * w * volumeScale * (if stutter and kind == "on" then 0.5 else 1)
+		elseif kind == "rasp" then
+			-- High-rpm rasp on throttle; straight pipes / deletes (SndRaw) bring it right up.
+			local band = math.clamp((rpm - 0.4 * redline) / (0.5 * redline), 0, 1)
+			sound.PlaybackSpeed = math.clamp(rpm / (0.75 * redline), 0.7, 1.4)
+			sound.Volume = layer.volume * (0.12 + 0.55 * sndRaw) * band * onLoad * volumeScale
+		elseif kind == "burble" then
+			-- Low-rpm gurgle off throttle; louder when the car crackles (stock or tuned).
+			local band = 1 - math.clamp((rpm - 0.35 * redline) / (0.25 * redline), 0, 1)
+			sound.PlaybackSpeed = math.clamp(rpm / 2500, 0.7, 1.4)
+			sound.Volume = layer.volume * (0.08 + 0.5 * popChance) * band * (1 - onLoad) * volumeScale
+		elseif kind == "drone" then
+			-- Cabin drone at a steady cruise (part throttle, 1,500-3,500 rpm).
+			local cruise = math.clamp(1 - math.abs(onLoad - 0.4) / 0.4, 0, 1)
+			local band = math.clamp(1 - math.abs(rpm - 2500) / 1500, 0, 1)
+			sound.PlaybackSpeed = math.clamp(rpm / 2500, 0.7, 1.4)
+			sound.Volume = layer.volume * 0.35 * cruise * band
+		end
+	end
+
+	-- One-shots (local car only): limiter bounce, lift-off pops / backfire, downshift blip.
+	if isMine then
+		local now = os.clock()
+		if atLimiter and hasId(bank.Limiter) and now >= state.nextLimiter then
+			state.nextLimiter = now + 0.9
+			playRegion(bank, bank.Limiter, 0.55 * volumeScale, state.body, 1)
+		end
+		local lifted = state.lastThrottle > 0.6 and throttle < 0.15 and ratio > 0.45
+		if lifted and math.random() < popChance then
+			if hasId(bank.Backfire) and math.random() < 0.25 then
+				playRegion(bank, bank.Backfire, 0.5 + 0.4 * popChance, state.body, 0.95 + math.random() * 0.1)
+			elseif hasId(bank.Pops) then
+				playRegion(bank, bank.Pops, 0.55 + 0.4 * popChance, state.body, 0.92 + math.random() * 0.16)
+			end
+		end
+		local gear = tonumber(car:GetAttribute("Gear"))
+		local lastGear = tonumber(state.lastGear)
+		if gear and lastGear and gear < lastGear and gear >= 1 and hasId(bank.Blip) then
+			playRegion(bank, bank.Blip, 0.35 * volumeScale, state.body, 1)
+		end
+		stockInduction(state, ratio, throttle, lifted, isMine, dt)
+	else
+		stockInduction(state, ratio, throttle, false, false, dt)
+	end
+	state.lastGear = car:GetAttribute("Gear") -- NA / supercharged cars too (the blip needs it)
+	state.lastThrottle = throttle
 end
 
 local function updateEngine(state: EngineState, dt: number, camPos: Vector3, mine: Model?)
@@ -453,31 +727,13 @@ local function updateEngine(state: EngineState, dt: number, camPos: Vector3, min
 				playOneShot(pops[math.random(1, #pops)], 0.6 + 0.4 * popChance, state.body, 0.95 + math.random() * 0.1)
 			end
 		end
-		-- Forced induction: whistle / whine, stronger with Turbo / Supercharger stages.
-		local whine = state.whine
-		if whine then
-			local stages = (tonumber(car:GetAttribute("TuneTurbo")) or 0)
-				+ (tonumber(car:GetAttribute("TuneSupercharger")) or 0)
-			local stageGain = 1 + 0.35 * math.clamp(stages, 0, 4)
-			if state.induction == "Supercharged" then
-				whine.PlaybackSpeed = 2.6 + 2.6 * ratio
-				whine.Volume = (0.03 + 0.18 * ratio * (0.4 + 0.6 * throttle)) * stageGain
-			else
-				local boostTarget = throttle * math.clamp((ratio - 0.15) / 0.5, 0, 1)
-				local rate = if boostTarget > state.boost then 1.6 + 0.3 * stages else 6
-				state.boost += (boostTarget - state.boost) * math.min(rate * dt, 1)
-				whine.PlaybackSpeed = 3.2 + 2.2 * state.boost
-				whine.Volume = 0.16 * state.boost * stageGain
-				local gear = car:GetAttribute("Gear")
-				local shifted = isMine and state.lastGear ~= nil and gear ~= state.lastGear and throttle > 0.5
-				if (lifted or shifted) and state.boost > 0.45 then
-					blowOff(state, math.min(state.boost * stageGain, 1.8))
-					state.boost *= 0.35
-				end
-				state.lastGear = gear
-			end
-		end
+		stockInduction(state, ratio, throttle, lifted, isMine, dt)
 		state.lastThrottle = throttle
+		return
+	end
+	local bank = state.bank
+	if bank then
+		updateBank(state, bank, ratio, throttle, load, sndRaw, popChance, isMine, dt)
 		return
 	end
 	if state.sampled then
