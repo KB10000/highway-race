@@ -130,6 +130,14 @@ over the rivers. So:
   after a Studio rebuild (re-run BuildInterchanges, then check the A bridges cross the right way,
   the radials reach the inner / middle ring on the west side, and the map + traffic follow).
 
+## Found while blocked (uncommitted, test in Studio)
+- CarController onGridRoad used the old city rect in world coordinates; now CityLayout.ToLocal, so
+  the straighten assist follows the moved city (same result at offset 0).
+- Barrier dead-stop bug (play test): the scrape path multiplied speed by 0.985 on EVERY Touched
+  event (every barrier piece, every contact frame), with no cooldown, so a long grind ground the
+  car to a halt with no crash. Now at most 10 scrapes a second (lastScrape). Test: grind the
+  median barrier at 80 mph and check you keep most of your speed.
+
 ## Status
 - [ ] 1 ... [ ] 7 (update as steps land)
 
