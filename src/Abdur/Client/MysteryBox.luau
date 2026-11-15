@@ -560,7 +560,11 @@ function MysteryBox.Start()
 	local spinCentre = Vector3.zero
 	local spinRadius = 20
 
-	local function showCar(carId: string)
+	-- The won car, painted in its rarity colour (templates are unpainted until the game
+	-- builds them), glass and lights finished like Nafis's CarBuilder does.
+	local PAINTED = { Body = true, Roof = true, Mirrors = true }
+	local LIGHTS = { Headlights = true, Taillights = true }
+	local function showCar(carId: string, color: Color3)
 		if spinModel then
 			spinModel:Destroy()
 			spinModel = nil
@@ -573,13 +577,27 @@ function MysteryBox.Start()
 		for _, d in model:GetDescendants() do
 			if d:IsA("BasePart") then
 				d.Anchored = true
+				if d.Transparency >= 0.99 then
+					d:Destroy() -- hitboxes would spoil the framing
+				elseif PAINTED[d.Name] then
+					d.Color = color
+					d.Material = Enum.Material.SmoothPlastic
+					d.Reflectance = 0.08
+				elseif d.Name == "Glass" then
+					d.Color = Color3.fromRGB(20, 24, 32)
+					d.Transparency = 0.2
+					d.Reflectance = 0.15
+				elseif LIGHTS[d.Name] then
+					d.Material = Enum.Material.Neon
+				end
 			elseif d:IsA("Script") or d:IsA("LocalScript") or d:IsA("Sound") then
 				d:Destroy()
 			end
 		end
 		local box, size = model:GetBoundingBox()
 		spinCentre = box.Position
-		spinRadius = math.max(size.X, size.Z) * 1.2
+		-- Fit the whole car (bounding sphere) in the view.
+		spinRadius = size.Magnitude / 2 / math.sin(math.rad(camera.FieldOfView / 2)) * 0.85
 		model.Parent = viewport
 		spinModel = model
 	end
@@ -626,7 +644,7 @@ function MysteryBox.Start()
 		end
 		revealNote.Text = table.concat(notes, "  |  ")
 		beam.BackgroundColor3 = color
-		showCar(win.carId)
+		showCar(win.carId, color)
 
 		if calamity then
 			-- Blackout, then a red flash and a shake.

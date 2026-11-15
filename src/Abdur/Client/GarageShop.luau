@@ -60,6 +60,30 @@ local PREVIEW_HEIGHT = 260 -- showroom (compact: 190)
 local PREVIEW_SPIN = 0.35 -- radians per second
 
 local vehicleTemplate = UiKit.VehicleTemplate
+
+-- Rarity colours shared with the mystery box (Config.MysteryBox.Ranks).
+local Config = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Config"))
+local RANK_COLORS: { [string]: Color3 } = {}
+for _, rank in Config.MysteryBox.Ranks do
+	RANK_COLORS[rank.Id] = Color3.fromRGB(rank.Color[1], rank.Color[2], rank.Color[3])
+end
+local function rankColor(rank: string?): Color3
+	return if rank and RANK_COLORS[rank] then RANK_COLORS[rank] else Color3.fromRGB(255, 214, 10)
+end
+
+-- Price of palette paint `index`: its own price when the server sends ranked PaintInfo,
+-- else the flat PaintPrice; the factory colour (0) is free.
+local function paintPrice(state: Garage.State, index: number): number
+	if index == 0 then
+		return 0
+	end
+	local info = (state :: any).PaintInfo
+	local entry = if typeof(info) == "table" then info[index] else nil
+	if entry and typeof(entry.Price) == "number" then
+		return entry.Price
+	end
+	return state.PaintPrice or 0
+end
 local GarageShop = {}
 
 local function frame(props: { [string]: any }): Frame
@@ -872,12 +896,17 @@ function GarageShop.Start()
 
 		-- Paint swatches: factory (0) + the palette.
 		local paints = current.Paints or {}
-		paintHeading.Text =
-			`PAINT  ·  tap a colour to try it on  ·  {UiKit.FormatCash(current.PaintPrice or 0)} a coat`
+		-- Ranked paints (Nafis's PaintInfo, once the server sends it): name, rank, price each.
+		local info = (current :: any).PaintInfo
+		local tried = if tryPaint and tryPaint > 0 and typeof(info) == "table" then info[tryPaint] else nil
+		paintHeading.Text = if tried
+			then `PAINT  ·  {string.upper(tried.Rank or "")}  {tried.Name or ""}  ·  {tried.Finish or ""}`
+			else `PAINT  ·  tap a colour to try it on  ·  {UiKit.FormatCash(current.PaintPrice or 0)} a coat`
+		paintHeading.TextColor3 = if tried then rankColor(tried.Rank) else COLORS.Accent
 		local trying = tryPaint ~= nil and tryPaint ~= car.Paint
 		paintApply.Visible = trying
 		if trying then
-			local price = if tryPaint == 0 then 0 else current.PaintPrice or 0
+			local price = paintPrice(current, tryPaint :: number)
 			if car.Owned then
 				local affordable = current.Cash >= price
 				paintApply.Text = if price == 0
@@ -900,6 +929,18 @@ function GarageShop.Start()
 					Text = if index == 0 then "F" else "",
 				})
 				swatch.Parent = paintRow
+				local rank = if index > 0 and typeof(info) == "table" and info[index] then info[index].Rank else nil
+				if rank and rank ~= "Common" then
+					-- A rank-coloured bar along the bottom of rarer paints.
+					local bar = Instance.new("Frame")
+					bar.Name = "Rank"
+					bar.AnchorPoint = Vector2.new(0.5, 1)
+					bar.Position = UDim2.new(0.5, 0, 1, -2)
+					bar.Size = UDim2.new(0.8, 0, 0, 4)
+					bar.BorderSizePixel = 0
+					bar.BackgroundColor3 = rankColor(rank)
+					bar.Parent = swatch
+				end
 				local stroke = Instance.new("UIStroke")
 				stroke.Name = "Picked"
 				stroke.Thickness = 3
@@ -934,7 +975,7 @@ function GarageShop.Start()
 		if not current or not car or busy or index == nil or not car.Owned or index == car.Paint then
 			return
 		end
-		local price = if index == 0 then 0 else current.PaintPrice or 0
+		local price = paintPrice(current, index)
 		if current.Cash < price then
 			showToast("Not enough cash for this paint", false)
 			return
