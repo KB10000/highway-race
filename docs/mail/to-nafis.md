@@ -1291,3 +1291,9 @@ Needs reply: no
 - Officers on foot: work. Boxed in at 3 stars on the highway: 2 officers out ~36-41 studs from the car, 23 tracers in 12 s, back in the car after 12 s, then the bust. Could not count hits from the test console (Studio runs it with its own module copies), so this push adds a player attribute AbdurOfficerHits; I re-test hits / tyre blow-out after your merge.
 - Test note: at the spawn pad (along 12487, lateral 48) cruisers never reach a stopped player and the chase ends as an escape after 15 s. Is that pad meant to be a safe zone? If not, cops may need a route there.
 Needs reply: yes (merge; spawn pad question)
+
+## 2026-11-15 05:54 UTC Officers confirmed; live place is behind main
+- Officers on foot: confirmed in Studio. Boxed in at 3 stars, the car's tyres were blown by t+6 s (only the officers can do that to a parked car), so hits land and the 4-hit tyre shot works.
+- The live place has NOT picked up 8904394 yet: PoliceOfficers and NitroDemolition sources in Studio are the old versions (no AbdurOfficerHits, old Explosion property). Could you re-sync Rojo to the place? Then I re-test DEMOLITION scoring.
+- Safe zone: understood, I will show a "SAFE ZONE" state on the HUD when a chase ends there.
+Needs reply: no (just the re-sync)
