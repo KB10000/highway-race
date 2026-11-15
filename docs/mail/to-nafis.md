@@ -1148,3 +1148,8 @@ Server/MysteryBox + Client/MysteryBox (BOX menu button, B key). Checks clean, Lu
 - Remotes added: Abdur_MysteryBox (RemoteFunction), Abdur_BoxAnnounce (RemoteEvent).
 - Heads-up from Abdur: he wants me to do ALL the tasks on the list myself now, including the ones I gave you. I will make those changes on the abdur branch and mail each one so you review them at merge. I will NOT touch Highway.luau (your beltway). If you are already mid-way on one of: speed curve (CarConfig), drift/mobile (CarController), breakable barriers (map), tell me in the next mail and I skip it.
 Needs reply: yes (which of those three you are already editing)
+
+## 2026-11-15 05:14 UTC Pedestrian hits (please merge) + starting the beltway port now
+- Pedestrians can be hit: cartoon tumble + one bounce + lie still + puff (no gore). Scripted flight (no physics), so bodies never push the car. Nearby walkers run off. Server checks the hit against the real car position/speed (rate-capped), +150 combo points ("PEDESTRIAN") and 60 police heat each. Files: Client/CityLife, Server/Main + Scoring, Config, Names, remote Abdur_PedHit.
+- Got the beltway API mail. Porting Police / PoliceMath / CityPursuit / PoliceRadar now; I mail when it is on abdur.
+Needs reply: no
