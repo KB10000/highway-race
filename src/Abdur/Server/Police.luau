@@ -1275,7 +1275,14 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 			cruiser.model:SetAttribute(Names.Attributes.Mode, mode)
 		end
 
-		local maxSpeed = PoliceMath.cruiserMaxSpeed(PoliceConfig, chase.stars, maxPlayer, cruiser.interceptor)
+		local maxSpeed = PoliceMath.cruiserMaxSpeed(
+			PoliceConfig,
+			chase.stars,
+			maxPlayer,
+			cruiser.interceptor,
+			playerSpeed,
+			playerAlong - along
+		)
 		if not cruiser.interceptor then
 			maxSpeed *= agency.SpeedFactor
 		end

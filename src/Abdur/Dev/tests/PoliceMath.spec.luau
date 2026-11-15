@@ -45,6 +45,25 @@ check("interceptor at 5", PoliceMath.hasInterceptor(cfg, 5), true)
 near("cruiser speed 1 star", PoliceMath.cruiserMaxSpeed(cfg, 1, 100, false), 100 * cfg.CruiserSpeedFactor[1])
 near("interceptor speed", PoliceMath.cruiserMaxSpeed(cfg, 5, 100, true), 100 * cfg.InterceptorSpeedFactor)
 check("1-star cruisers are slower than the player", PoliceMath.cruiserMaxSpeed(cfg, 1, 100, false) < 100, true)
+-- Nitro/tuning: cops follow the player's real speed when it's above the car's top speed.
+near("cap follows nitro speed", PoliceMath.cruiserMaxSpeed(cfg, 3, 100, false, 130), 130 * cfg.CruiserSpeedFactor[3])
+near(
+	"slow player keeps the top-speed cap",
+	PoliceMath.cruiserMaxSpeed(cfg, 3, 100, false, 40),
+	100 * cfg.CruiserSpeedFactor[3]
+)
+check("3-star cops outrun a nitro player", PoliceMath.cruiserMaxSpeed(cfg, 3, 100, false, 130) > 130, true)
+near(
+	"pursuit boost when far behind",
+	PoliceMath.cruiserMaxSpeed(cfg, 3, 100, false, 100, cfg.PursuitBoostGap + 1),
+	100 * cfg.CruiserSpeedFactor[3] * cfg.PursuitBoost
+)
+near(
+	"no boost when close",
+	PoliceMath.cruiserMaxSpeed(cfg, 3, 100, false, 100, cfg.PursuitBoostGap - 1),
+	100 * cfg.CruiserSpeedFactor[3]
+)
+near("no boost at 1 star", PoliceMath.cruiserMaxSpeed(cfg, 1, 100, false, 100, 999), 100 * cfg.CruiserSpeedFactor[1])
 
 -- Forward speed: matches the player when on target, catches up, never exceeds max or goes negative.
 near("on target", PoliceMath.forwardSpeed(cfg, 50, 100, 100, 200), 50)

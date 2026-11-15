@@ -265,12 +265,18 @@ Config.Police = {
 
 	-- Cruisers chasing the player at each star level (index = stars).
 	CruisersPerStar = { 1, 2, 2, 3, 3, 4, 4 },
-	-- Cruiser top speed as a fraction of the player's car top speed (index = stars).
-	CruiserSpeedFactor = { 0.9, 0.94, 0.98, 1.0, 1.02, 1.05, 1.08 },
+	-- Cruiser top speed as a fraction of the player's car top speed, or of the player's real
+	-- speed when that's higher (nitro, tuning) (index = stars). Flat out you can still pull
+	-- away at 1 star; from 2 stars cops match you, from 3 they're faster.
+	CruiserSpeedFactor = { 0.97, 1.0, 1.05, 1.08, 1.1, 1.13, 1.16 },
+	-- A cruiser that falls this far behind (studs) gets a burst to close back in.
+	PursuitBoostFromStars = 2,
+	PursuitBoostGap = 120,
+	PursuitBoost = 1.12,
 	RamFromStars = 3, -- from this level, cruisers aim into the player instead of tailing
 	RoadblockFromStars = 4,
 	InterceptorFromStars = 5, -- adds one extra, faster car
-	InterceptorSpeedFactor = 1.12,
+	InterceptorSpeedFactor = 1.2,
 	SuvFromStars = 4, -- from this level, tailing (even-slot) cruisers are heavier PoliceSUVs
 
 	-- Cruiser driving.
@@ -356,7 +362,7 @@ Config.Police = {
 		County = {
 			Name = "County Police",
 			Color = { 235, 235, 235 },
-			SpeedFactor = 0.86,
+			SpeedFactor = 0.95, -- easy, but no longer hopeless
 			MaxLateralSpeed = 16,
 			LateralGain = 1.4,
 			DodgeLookAhead = 35,
