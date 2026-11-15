@@ -438,6 +438,7 @@ local CENTRE = Vector2.new(R, LA / 2)
 local INNER = Vector2.new(6100, 1950)
 local MIDDLE = Vector2.new(11800, 3850)
 local network: { { name: string, kind: string, line: { Vector2 } } } = {}
+local bridgePoints: { [number]: { Vector3 } } = {}
 local connectors = network -- (older code below reads it)
 
 for index, spec in specs do
@@ -513,6 +514,7 @@ for index, spec in specs do
 	-- Cross road: starts where the outer ramps join (no dead-end stub), over the beltway,
 	-- down the inside into the connector.
 	local cross = {}
+	bridgePoints[index] = cross
 	for _, q in
 		{
 			{ -360, BRIDGE_H },
@@ -837,35 +839,51 @@ local hdFolder = ReplicatedStorage:FindFirstChild("Assets")
 hdFolder = hdFolder and hdFolder:FindFirstChild("Nafis")
 hdFolder = hdFolder and hdFolder:FindFirstChild("InterchangesHD")
 local hdPlaced = 0
-for index, spec in specs do
-	local template = hdFolder and hdFolder:FindFirstChild(`Interchange{index}`)
-	if template and template:IsA("Model") then
-		local mid = Highway.Point(spec.along, -53) -- the bridge crosses the median here
-		local model = template:Clone()
-		model:PivotTo(CFrame.new(math.floor(mid.X + 0.5), 0, math.floor(mid.Z + 0.5)))
-		for _, part in model:GetDescendants() do
-			if part:IsA("BasePart") then
-				part.Anchored = true
-				part.CanCollide = false
-				part.CanQuery = false
-				part.CanTouch = false
-			end
+-- Each HD model's origin is what tools/blender/interchanges.py used: the bridge's middle point
+-- (exits) or the city centre (the rings and links, "InterchangeNetwork").
+local function placeHD(template: Instance, origin: Vector3, folderMatch: (string) -> boolean)
+	local model = template:Clone()
+	model:PivotTo(CFrame.new(origin))
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.Anchored = true
+			part.CanCollide = false
+			part.CanQuery = false
+			part.CanTouch = false
 		end
-		model.Parent = out
-		hdPlaced += 1
-		for _, folder in out:GetChildren() do
-			if folder:IsA("Folder") and string.match(folder.Name, `^Exit{index}_`) then
-				for _, part in folder:GetChildren() do
-					if part.Name == "EdgeLine" or part.Name == "CentreLine" or part.Name == "LaneDash" then
-						part:Destroy()
-					elseif part:IsA("BasePart") then
-						part.Transparency = 1
-						part.CastShadow = false
-					end
+	end
+	model.Parent = out
+	hdPlaced += 1
+	for _, folder in out:GetChildren() do
+		if folder:IsA("Folder") and folderMatch(folder.Name) then
+			for _, part in folder:GetChildren() do
+				if part.Name == "EdgeLine" or part.Name == "CentreLine" or part.Name == "LaneDash" then
+					part:Destroy()
+				elseif part:IsA("BasePart") then
+					part.Transparency = 1
+					part.CastShadow = false
 				end
 			end
 		end
 	end
+end
+for index, spec in specs do
+	local template = hdFolder and hdFolder:FindFirstChild(`Interchange{index}`)
+	local bridge = out:FindFirstChild(`Exit{index}_Bridge`)
+	if template and template:IsA("Model") and bridge then
+		local pts = (bridgePoints :: any)[index]
+		local mid = pts[math.floor(#pts / 2) + 1]
+		placeHD(template, Vector3.new(math.floor(mid.X + 0.5), 0, math.floor(mid.Z + 0.5)), function(name)
+			return string.match(name, `^Exit{index}_`) ~= nil
+		end)
+	end
+end
+local networkTemplate = hdFolder and hdFolder:FindFirstChild("InterchangeNetwork")
+if networkTemplate and networkTemplate:IsA("Model") then
+	local centre = world(CENTRE.X, CENTRE.Y, 0)
+	placeHD(networkTemplate, Vector3.new(centre.X, 0, centre.Z), function(name)
+		return string.match(name, "^Exit") == nil
+	end)
 end
 
 -- Exit signs beside the outer shoulder, 1,700 before each exit.

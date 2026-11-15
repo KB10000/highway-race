@@ -374,18 +374,44 @@ def build_exit(data, exit_paths, origin, name):
     return {"objects": objects, "tris": sum(exported["triangles"].values()), "over": exported["over_limit"]}
 
 
+NETWORK = os.path.join(HERE, "data", "network.json")
+CITY_CENTRE = (6000.0, 0.5, -15000.0)  # Roblox world: x 6000, along 15000 -> z -15000
+
+
+def ring_points(rx, ry, steps=120):
+    pts = []
+    for k in range(steps + 1):
+        t = k / steps * math.pi * 2
+        x = CITY_CENTRE[0] + ry * math.sin(t)
+        a = 15000 + rx * math.cos(t)
+        pts.append([x, 0.5, -a])
+    return pts
+
+
 def build_all():
     data = json.load(open(DATA, encoding="utf-8"))
+    paths = list(data["paths"])
+    if os.path.exists(NETWORK):
+        for p in json.load(open(NETWORK, encoding="utf-8"))["paths"]:
+            if p.get("ring"):
+                p = dict(p, points=ring_points(p["rx"], p["ry"]))
+            paths.append(p)
+    data["paths"] = paths
     groups = {}
-    for p in data["paths"]:
-        groups.setdefault(p["name"].split("_")[0], []).append(p)
+    for p in paths:
+        key = p["name"].split("_")[0]
+        groups.setdefault(key if key.startswith("Exit") else "Network", []).append(p)
     results = {}
-    for exit_name, paths in sorted(groups.items()):
-        bridge = next(p for p in paths if p["name"].endswith("_Bridge"))
-        mid = bridge["points"][len(bridge["points"]) // 2]
-        origin = (round(mid[0]), 0.0, round(mid[2]))
-        results[exit_name] = build_exit(data, paths, origin, "Interchange" + exit_name.replace("Exit", ""))
-        results[exit_name]["origin"] = origin
+    for group_name, group in sorted(groups.items()):
+        bridge = next((p for p in group if p["name"].endswith("_Bridge")), None)
+        if bridge:
+            mid = bridge["points"][len(bridge["points"]) // 2]
+            origin = (round(mid[0]), 0.0, round(mid[2]))
+        else:
+            origin = (CITY_CENTRE[0], 0.0, CITY_CENTRE[2])
+        name = "Interchange" + group_name.replace("Exit", "")
+        results[group_name] = build_exit(data, group, origin, name)
+        results[group_name]["origin"] = origin
     return results
 
 
