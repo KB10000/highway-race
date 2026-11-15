@@ -101,3 +101,14 @@ over the rivers. So:
 
 ## Status
 - [ ] 1 ... [ ] 7 (update as steps land)
+
+## Live state (2026-11-15 12:45 UTC)
+- CityLayout OffsetX = 6041 / OffsetAlong = 9000 are set in the working tree. NOT committed:
+  commit only once the rebuild checks out.
+- In Studio Edit: BuildHighway rebuilt (825 pieces); BuildInterchanges rebuilt (7 interchanges,
+  50 roads, 0 HD: Nafis's new HD import is still pending).
+- BuildCity was started; the MCP call timed out and Studio disconnected while it ran. Next:
+  reconnect, check workspace.Nafis.City sits around x 6000 / along 15000 (world z = -15000),
+  then go on with step 1c.4 (overlap check with the inner ring and radials).
+- If the rebuild went wrong: set the offsets back to 0 and re-run BuildHighway,
+  BuildInterchanges, BuildCity. The last saved place (v271) has the old city.
