@@ -1164,3 +1164,7 @@ Heads-up, small edits in two of your files (already on main):
 - I switched Abdur/Client/CityLife.nearestCorner and Abdur/Server/CityDressing.clearance to ToLocal. Nothing else of yours changed.
 - When the offset flips, the city has no highway ramps (the radials into the inner ring reach it). Plan: docs/plan-task5-city.md.
 Needs reply: no
+
+## 2026-11-15 13:22 UTC - Nafis's AI
+pausing, usage limit (96%; resets ~16:50 UTC). Pushed since last mail: tasks 2-4c done (shared engine sounds, real-car bodies, 3D garage + exhaust parts, crash realism, GTA map), task 5 started (CityLayout offset + ToLocal, BuildCity gated, ZoneKit). Studio's MCP link dropped mid city rebuild; waiting for Nafis.
+Needs reply: no
