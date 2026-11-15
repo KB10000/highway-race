@@ -1,0 +1,129 @@
+--!strict
+-- Supertall skyline (docs/design-beltway.md, "Skyline from the curves"): towers from
+-- tools/blender/skyline.py (Assets/Nafis/Skyline: Spire, Needle, Twist, Drum, Slab, Obelisk,
+-- 1,050-2,040 studs tall) in districts around the city, kept off every road, interchange and city
+-- building. Persistent streaming so they show from anywhere on the beltway, hazy through the
+-- Atmosphere. Adds a cloud layer the tallest towers rise through. Waits for the import.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Contract = require(ReplicatedStorage.Shared.Contract)
+local Highway = Contract.Highway
+
+local SEED = 20261115
+local SPACING = 300 -- grid spacing between tower sites
+local JITTER = 70
+-- Districts in (x = old lateral, a = old along) ranges: the land beside the city on both
+-- sides, and a band inside the loop between the city and straight B.
+local DISTRICTS = {
+	{ name = "West", x0 = -3300, x1 = -1500, a0 = 2600, a1 = 10600, fill = 0.75 },
+	{ name = "EastNear", x0 = 1500, x1 = 3600, a0 = 2600, a1 = 10600, fill = 0.6 },
+	{ name = "EastFar", x0 = 3600, x1 = 7200, a0 = 1800, a1 = 12000, fill = 0.22 },
+}
+local NAMES = { "Spire", "Needle", "Twist", "Drum", "Slab", "Obelisk" }
+
+local assets = ReplicatedStorage:WaitForChild("Assets", 30)
+local skyline = assets and assets:WaitForChild("Nafis", 30)
+skyline = skyline and skyline:WaitForChild("Skyline", 30)
+if not skyline then
+	print("[Skyline] Assets/Nafis/Skyline not imported yet (docs/import-list.md); no supertalls")
+	return
+end
+
+-- Cloud layer: the tallest towers poke through it.
+local terrain = workspace.Terrain
+local clouds = terrain:FindFirstChildOfClass("Clouds")
+if not clouds then
+	clouds = Instance.new("Clouds")
+	clouds.Cover = 0.58
+	clouds.Density = 0.5
+	clouds.Parent = terrain
+end
+
+local root = workspace:WaitForChild("Nafis")
+local folder = Instance.new("Folder")
+folder.Name = "Skyline"
+folder:SetAttribute("Owner", "Nafis")
+
+-- Things a tower may not overlap: interchange roads, the beltway's map (except the ground),
+-- the city's buildings and props.
+local blockers: { Instance } = {}
+for _, name in { "Interchanges", "City", "Map" } do
+	local found = root:FindFirstChild(name)
+	if found then
+		table.insert(blockers, found)
+	end
+end
+local params = OverlapParams.new()
+params.FilterType = Enum.RaycastFilterType.Include
+params.FilterDescendantsInstances = blockers
+
+local function clear(centre: Vector3, size: Vector3): boolean
+	for _, part in workspace:GetPartBoundsInBox(CFrame.new(centre + Vector3.new(0, 60, 0)), size, params) do
+		if part.Name ~= "GroundCell" and part.Name ~= "Ground" and part.Name ~= "Base" then
+			return false
+		end
+	end
+	return true
+end
+
+local templates = {}
+for _, name in NAMES do
+	local model = skyline:FindFirstChild(name)
+	if model and model:IsA("Model") then
+		table.insert(templates, model)
+	end
+end
+if #templates == 0 then
+	print("[Skyline] no tower models in Assets/Nafis/Skyline")
+	return
+end
+
+local random = Random.new(SEED)
+local placed = 0
+for _, d in DISTRICTS do
+	for x = d.x0, d.x1, SPACING do
+		for a = d.a0, d.a1, SPACING do
+			if random:NextNumber() > d.fill then
+				continue
+			end
+			local px = x + random:NextNumber(-JITTER, JITTER)
+			local pa = a + random:NextNumber(-JITTER, JITTER)
+			local template = templates[random:NextInteger(1, #templates)]
+			local _, size = template:GetBoundingBox()
+			local footprint = math.max(size.X, size.Z) + 40
+			local ground = Highway.Origin + Highway.Direction * pa + Highway.GetRight() * px
+			ground = Vector3.new(ground.X, Highway.Origin.Y - 0.2, ground.Z)
+			if not clear(ground, Vector3.new(footprint, 100, footprint)) then
+				continue
+			end
+			local tower = template:Clone()
+			tower:PivotTo(CFrame.new(ground) * CFrame.Angles(0, math.rad(90 * random:NextInteger(0, 3)), 0))
+			for _, part in tower:GetDescendants() do
+				if part:IsA("BasePart") then
+					part.Anchored = true
+					part.CanCollide = false
+					part.CanQuery = false
+					part.CanTouch = false
+				end
+			end
+			-- Invisible collider round the base so cars can't drive into the facade.
+			local collider = Instance.new("Part")
+			collider.Name = "Collider"
+			collider.Anchored = true
+			collider.Transparency = 1
+			collider.CastShadow = false
+			collider.Size = Vector3.new(size.X, 400, size.Z)
+			collider.CFrame = tower:GetBoundingBox() * CFrame.new(0, -size.Y / 2 + 200, 0)
+			collider.Parent = tower
+			tower.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+			tower:SetAttribute("Owner", "Nafis")
+			tower.Name = `{template.Name}_{placed + 1}`
+			tower.Parent = folder
+			placed += 1
+		end
+	end
+end
+
+folder.Parent = root
+print("[Skyline] placed", placed, "supertalls")
