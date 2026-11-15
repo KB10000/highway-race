@@ -99,6 +99,15 @@ over the rivers. So:
 6. Play-test: spawn in the city (PlayerCars city slots), traffic, signals, NPCs, map, ambience.
    Restore Nafis's save after; save the place.
 
+## Step 3 progress
+- [x] 3a Shared/ZonePlan (6da7b1d): zone by ellipse distance + beltway depth, neighbourhood sites
+  (700 cap) clear of roads; lune test tools/tests/zoneplan.luau.
+- [ ] 3b Server/ZoneBuildings.server.luau places ZoneKit models at the sites (roads from
+  InterchangePathData) into workspace.Nafis.Zones/<Zone>; Interiors also scans Zones. Written +
+  linted, NOT committed: needs the ZoneKit import and a Studio test (facing, ground height, count,
+  frame rate with 700 buildings).
+- [ ] 3c Skyline: supertalls only inside d < 0.8 once the city has moved.
+
 ## Step 4 progress
 - [x] 4a Shared/FloorThemes (c5de06d): 13 themes, Plan() lays out walls, a feature and clusters
   with no overlaps and clear of the core (lune test tools/tests/floorthemes.luau); ThemeFor()
