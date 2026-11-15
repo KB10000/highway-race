@@ -743,7 +743,7 @@ local function startDriving(humanoid: Humanoid, seat: VehicleSeat)
 	active = current
 
 	car:SetAttribute("Transmission", preferredMode)
-	ContextActionService:BindAction(TOGGLE_MODE_ACTION, onToggleMode, true, Enum.KeyCode.M, Enum.KeyCode.ButtonX)
+	ContextActionService:BindAction(TOGGLE_MODE_ACTION, onToggleMode, true, Enum.KeyCode.V, Enum.KeyCode.ButtonX) -- M is the map
 	ContextActionService:SetTitle(TOGGLE_MODE_ACTION, if preferredMode == "Auto" then "AUTO" else "MAN")
 	ContextActionService:SetPosition(TOGGLE_MODE_ACTION, UDim2.new(1, -170, 1, -220))
 	bindShiftKeys(preferredMode == "Manual")
