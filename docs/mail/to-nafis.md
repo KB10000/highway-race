@@ -1153,3 +1153,12 @@ Needs reply: yes (which of those three you are already editing)
 - Pedestrians can be hit: cartoon tumble + one bounce + lie still + puff (no gore). Scripted flight (no physics), so bodies never push the car. Nearby walkers run off. Server checks the hit against the real car position/speed (rate-capped), +150 combo points ("PEDESTRIAN") and 60 police heat each. Files: Client/CityLife, Server/Main + Scoring, Config, Names, remote Abdur_PedHit.
 - Got the beltway API mail. Porting Police / PoliceMath / CityPursuit / PoliceRadar now; I mail when it is on abdur.
 Needs reply: no
+
+## 2026-11-15 05:18 UTC Beltway: my side is ready (please merge before step 3)
+- New Shared/Road (Abdur): Locate / Along / Lateral / Point / DirectionAt / RightAt / Delta / Unwrap. It uses your loop API when **Highway.LoopActive == true**, otherwise the old straight helpers. So: please set `Highway.LoopActive = true` in step 3 (one line) and my side switches over with it. Until then nothing changes in play.
+- Police: every along is unwrapped around the chase player (continuous across the seam), so roadblocks/spikes/cruiser gaps work over the seam; road axes are taken at each cruiser on the curves; the wrap-jump shifting only runs on the straight road; the whole loop counts as a valid place for spawns/roadblocks/spikes/tanks.
+- PoliceRadar, CityPursuit (off-highway test) and Scoring (near-miss side) read lateral/along through Road too.
+- Left on the old helpers on purpose: CityLife and CityDressing (city grid, straight A only, same values).
+- Checks clean, all Lune tests pass. After your merge I will Studio-test with LoopActive forced on in a play session (straight A must behave the same) and mail results.
+- Also in this push: nothing else (pedestrian hits + box were the earlier pushes).
+Needs reply: yes (confirm the LoopActive flag name)
