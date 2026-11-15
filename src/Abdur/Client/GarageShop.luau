@@ -56,7 +56,7 @@ local UPGRADES = {
 -- Live 3D preview of the picked car (Nafis's Blender models at
 -- ReplicatedStorage/Assets/Nafis/Vehicles/<Skin or Id>), in the player's paint.
 local PAINTED_PARTS = { Body = true, Roof = true, Mirrors = true } -- same as Nafis's CarBuilder
-local PREVIEW_HEIGHT = 150
+local PREVIEW_HEIGHT = 260 -- showroom (compact: 190)
 local PREVIEW_SPIN = 0.35 -- radians per second
 
 local vehicleTemplate = UiKit.VehicleTemplate
@@ -242,7 +242,7 @@ function GarageShop.Start()
 	local preview = Instance.new("ViewportFrame")
 	preview.Name = "Preview"
 	preview.LayoutOrder = 0
-	preview.Size = UDim2.new(1, 0, 0, PREVIEW_HEIGHT)
+	preview.Size = UDim2.new(1, 0, 0, if compact then 190 else PREVIEW_HEIGHT)
 	preview.BackgroundColor3 = Color3.fromRGB(30, 32, 42)
 	preview.Ambient = Color3.fromRGB(150, 150, 165)
 	preview.LightColor = Color3.fromRGB(255, 248, 235)
@@ -271,6 +271,80 @@ function GarageShop.Start()
 	local previewKey = ""
 	local previewRadius = 20
 	local previewCentre = Vector3.zero
+	-- Showroom controls (play-test 2026-11-15: "see your car and customise before buying"):
+	-- drag to turn the car, scroll / pinch to zoom; it turns by itself when left alone.
+	local previewYaw = 0.6
+	local previewPitch = 0.28
+	local previewZoom = 1
+	local dragging = false
+	local lastTouched = -math.huge
+	local paintedParts: { BasePart } = {}
+	local factoryColors: { [BasePart]: Color3 } = {}
+	local tryPaint: number? = nil -- palette index being tried on (not bought yet)
+	local turntable = Instance.new("Part")
+	turntable.Shape = Enum.PartType.Cylinder
+	turntable.Anchored = true
+	turntable.Color = Color3.fromRGB(38, 40, 50)
+	turntable.Material = Enum.Material.SmoothPlastic
+	turntable.Parent = preview
+	local turntableRing = Instance.new("Part")
+	turntableRing.Shape = Enum.PartType.Cylinder
+	turntableRing.Anchored = true
+	turntableRing.Color = COLORS.Accent
+	turntableRing.Material = Enum.Material.Neon
+	turntableRing.Transparency = 0.35
+	turntableRing.Parent = preview
+	local previewHint = text({
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -10, 1, -6),
+		Size = UDim2.new(0.5, 0, 0, 16),
+		TextColor3 = COLORS.Muted,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		Text = if compact then "drag to turn" else "drag to turn · scroll to zoom",
+		Parent = preview,
+	})
+	previewHint.TextTransparency = 0.3
+
+	preview.InputBegan:Connect(function(input)
+		local kind = input.UserInputType
+		if kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch then
+			dragging = true
+			lastTouched = os.clock()
+		elseif kind == Enum.UserInputType.MouseWheel then
+			previewZoom = math.clamp(previewZoom - input.Position.Z * 0.08, 0.65, 1.6)
+			lastTouched = os.clock()
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if not dragging then
+			return
+		end
+		local kind = input.UserInputType
+		if kind == Enum.UserInputType.MouseMovement or kind == Enum.UserInputType.Touch then
+			previewYaw -= input.Delta.X * 0.012
+			previewPitch = math.clamp(previewPitch + input.Delta.Y * 0.006, 0.05, 0.75)
+			lastTouched = os.clock()
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		local kind = input.UserInputType
+		if kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch then
+			dragging = false
+		end
+	end)
+	-- Pinch to zoom on phones.
+	local pinchStartZoom = 1
+	UserInputService.TouchPinch:Connect(function(_positions, scale, _velocity, inputState)
+		if not panel.Visible then
+			return
+		end
+		if inputState == Enum.UserInputState.Begin then
+			pinchStartZoom = previewZoom
+		elseif inputState == Enum.UserInputState.Change and scale > 0 then
+			previewZoom = math.clamp(pinchStartZoom / scale, 0.65, 1.6) -- scale is since the pinch began
+			lastTouched = os.clock()
+		end
+	end)
 
 	local carName = text({
 		LayoutOrder = 1,
@@ -378,6 +452,16 @@ function GarageShop.Start()
 	paintGrid.SortOrder = Enum.SortOrder.LayoutOrder
 	paintGrid.Parent = paintRow
 	local paintButtons: { TextButton } = {}
+	-- Try a colour on the showroom car first; this button buys it.
+	local paintApply = button({
+		LayoutOrder = 22,
+		Size = UDim2.new(1, 0, 0, 40),
+		BackgroundColor3 = COLORS.Buy,
+		Text = "",
+		Visible = false,
+	})
+	paintApply.Parent = detail
+	local tryFor: string? = nil -- car the tried-on paint belongs to
 
 	-- State
 	local state: Garage.State? = nil
@@ -482,29 +566,46 @@ function GarageShop.Start()
 	end
 
 	-- Swap the preview model when the picked car or its paint changes.
+	-- Colours the preview car: the paint being tried on, else the car's own paint, else the
+	-- factory colour. Only the showroom copy changes; nothing is bought.
+	local function paintPreview(car: Garage.CarInfo)
+		local paints = state and (state :: any).Paints
+		local index = tryPaint or car.Paint or 0
+		local paint = if index > 0 and typeof(paints) == "table" then paints[index] else nil
+		for _, part in paintedParts do
+			part.Color = paint or factoryColors[part] or part.Color
+		end
+	end
+
+	-- Swap the showroom car when the picked car changes; repaint it when the paint does.
 	local function showPreview(car: Garage.CarInfo)
-		local key = `{car.Id}:{car.Paint or 0}`
-		if key == previewKey then
+		if car.Id == previewKey then
+			paintPreview(car)
 			return
 		end
-		previewKey = key
+		previewKey = car.Id
 		if previewModel then
 			previewModel:Destroy()
 			previewModel = nil
 		end
+		table.clear(paintedParts)
+		table.clear(factoryColors)
 		local template = vehicleTemplate(car.Id)
 		previewNote.Visible = template == nil
+		turntable.Transparency = if template then 0 else 1
+		turntableRing.Transparency = if template then 0.35 else 1
 		if not template then
 			return
 		end
 		local model = template:Clone()
-		local paints = state and (state :: any).Paints
-		local paint = if car.Paint and car.Paint > 0 and typeof(paints) == "table" then paints[car.Paint] else nil
 		for _, d in model:GetDescendants() do
 			if d:IsA("BasePart") then
 				d.Anchored = true
-				if paint and PAINTED_PARTS[d.Name] then
-					d.Color = paint
+				if d.Transparency >= 0.99 then
+					d:Destroy() -- hitboxes / physics boxes would spoil the framing
+				elseif PAINTED_PARTS[d.Name] then
+					table.insert(paintedParts, d)
+					factoryColors[d] = d.Color
 				end
 			elseif d:IsA("Script") or d:IsA("LocalScript") or d:IsA("Sound") then
 				d:Destroy()
@@ -512,9 +613,20 @@ function GarageShop.Start()
 		end
 		local box, size = model:GetBoundingBox()
 		previewCentre = box.Position
-		previewRadius = math.max(size.X, size.Z) * 1.15 -- fills the strip at FOV 30
+		-- Fit the whole car (its bounding sphere) in the view, with a little room.
+		local sphere = size.Magnitude / 2
+		previewRadius = sphere / math.sin(math.rad(previewCamera.FieldOfView / 2)) * 0.82
+		-- Turntable under the wheels.
+		local floorY = box.Position.Y - size.Y / 2
+		local diameter = math.max(size.X, size.Z) * 1.25
+		turntable.Size = Vector3.new(0.6, diameter, diameter)
+		turntable.CFrame = CFrame.new(previewCentre.X, floorY - 0.3, previewCentre.Z)
+			* CFrame.Angles(0, 0, math.rad(90))
+		turntableRing.Size = Vector3.new(0.4, diameter + 1.2, diameter + 1.2)
+		turntableRing.CFrame = turntable.CFrame * CFrame.new(-0.2, 0, 0)
 		model.Parent = preview
 		previewModel = model
+		paintPreview(car)
 	end
 
 	-- Top-speed records per car (Nafis Server/TopSpeedBoard, remote Nafis_TopSpeed), cached 30 s.
@@ -668,6 +780,10 @@ function GarageShop.Start()
 		end
 		local maxSpeed, maxAccel, maxHandling = maxima()
 		carName.Text = car.DisplayName
+		if tryFor ~= car.Id then
+			tryPaint = nil -- a tried-on colour belongs to the car it was tried on
+			tryFor = car.Id
+		end
 		showPreview(car)
 		local tierIndex = math.clamp(car.Tier or 1, 1, 5)
 		-- Stars out of 7 and the real car's stock specs (Garage.Get: Stars, Real).
@@ -731,8 +847,9 @@ function GarageShop.Start()
 
 		-- Upgrades and paint only for owned cars.
 		upgradesHeading.Visible = car.Owned
-		paintHeading.Visible = car.Owned
-		paintRow.Visible = car.Owned
+		-- Paint shows for every car: try colours on in the showroom before buying.
+		paintHeading.Visible = true
+		paintRow.Visible = true
 		for _, upgrade in UPGRADES do
 			local row = upgradeRows[upgrade.stat]
 			row.row.Visible = car.Owned
@@ -755,7 +872,25 @@ function GarageShop.Start()
 
 		-- Paint swatches: factory (0) + the palette.
 		local paints = current.Paints or {}
-		paintHeading.Text = `PAINT  ·  {UiKit.FormatCash(current.PaintPrice or 0)} a coat (factory colour free)`
+		paintHeading.Text =
+			`PAINT  ·  tap a colour to try it on  ·  {UiKit.FormatCash(current.PaintPrice or 0)} a coat`
+		local trying = tryPaint ~= nil and tryPaint ~= car.Paint
+		paintApply.Visible = trying
+		if trying then
+			local price = if tryPaint == 0 then 0 else current.PaintPrice or 0
+			if car.Owned then
+				local affordable = current.Cash >= price
+				paintApply.Text = if price == 0
+					then "BACK TO FACTORY COLOUR (FREE)"
+					else `APPLY THIS PAINT  ·  {UiKit.FormatCash(price)}`
+				paintApply.BackgroundColor3 = if affordable then COLORS.Buy else COLORS.Disabled
+				paintApply.AutoButtonColor = affordable and not busy
+			else
+				paintApply.Text = "BUY THE CAR TO KEEP THIS PAINT"
+				paintApply.BackgroundColor3 = COLORS.Disabled
+				paintApply.AutoButtonColor = false
+			end
+		end
 		for index = 0, #paints do
 			local swatch = paintButtons[index + 1]
 			if not swatch then
@@ -773,22 +908,46 @@ function GarageShop.Start()
 				stroke.Parent = swatch
 				local paintIndex = index
 				swatch.Activated:Connect(function()
-					local target = findCar(pickedId)
-					if target and target.Owned and target.Paint ~= paintIndex then
-						local id = target.Id
-						act("Painted", function()
-							return Garage.Paint(id, paintIndex)
-						end, swatch)
-					end
+					-- Try it on (the showroom car repaints); APPLY buys it.
+					tryPaint = paintIndex
+					render()
 				end)
 				paintButtons[index + 1] = swatch
 			end
 			local stroke = swatch:FindFirstChild("Picked") :: UIStroke
-			stroke.Enabled = car.Paint == index
+			stroke.Enabled = (if tryPaint ~= nil then tryPaint else car.Paint) == index
+			-- The car's current paint keeps a thin white ring while another is tried on.
+			stroke.Color = if tryPaint ~= nil
+					and tryPaint ~= car.Paint
+					and car.Paint == index
+				then COLORS.Text
+				else COLORS.Accent
 		end
 		local rows = math.ceil((#paints + 1) / math.max(math.floor((detail.AbsoluteSize.X - 30) / 44), 1))
 		paintRow.Size = UDim2.new(1, 0, 0, rows * 44)
 	end
+
+	paintApply.Activated:Connect(function()
+		local current = state
+		local car = findCar(pickedId)
+		local index = tryPaint
+		if not current or not car or busy or index == nil or not car.Owned or index == car.Paint then
+			return
+		end
+		local price = if index == 0 then 0 else current.PaintPrice or 0
+		if current.Cash < price then
+			showToast("Not enough cash for this paint", false)
+			return
+		end
+		local id = car.Id
+		act("Painted", function()
+			local result = Garage.Paint(id, index)
+			if typeof(result) == "table" and result.Ok then
+				tryPaint = nil
+			end
+			return result
+		end, paintApply)
+	end)
 
 	actionButton.Activated:Connect(function()
 		local current = state
@@ -863,13 +1022,18 @@ function GarageShop.Start()
 	end
 
 	-- Orbit the preview camera while the garage is open.
-	RunService.RenderStepped:Connect(function()
+	RunService.RenderStepped:Connect(function(dt)
 		if not panel.Visible or not previewModel then
 			return
 		end
-		local angle = os.clock() * PREVIEW_SPIN
+		-- Turns by itself unless someone dragged it in the last 2.5 s.
+		if not dragging and os.clock() - lastTouched > 2.5 then
+			previewYaw += dt * PREVIEW_SPIN
+		end
+		local distance = previewRadius * previewZoom
+		local flat = math.cos(previewPitch) * distance
 		local eye = previewCentre
-			+ Vector3.new(math.sin(angle) * previewRadius, previewRadius * 0.28, math.cos(angle) * previewRadius)
+			+ Vector3.new(math.sin(previewYaw) * flat, math.sin(previewPitch) * distance, math.cos(previewYaw) * flat)
 		previewCamera.CFrame = CFrame.lookAt(eye, previewCentre)
 	end)
 	UiKit.OnOpenPanel("Garage", function()
