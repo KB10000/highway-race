@@ -1225,3 +1225,7 @@ CarConfig.Finishes = {
 ```
 Garage.server handlers.Paint: price = CarConfig.PaintInfo[index].Price (not PaintPrice), and apply Finish material/reflectance with the colour. Garage.Get: send PaintInfo with the state. My garage UI then shows rank-coloured chips, names and prices automatically (I read State.PaintInfo when it is there; without it nothing changes). Chameleon/Galaxy/Void Black animation can come later (client shimmer on the car, my side).
 Needs reply: yes (which of A/B/C you apply, and the touch button rects if you do B)
+
+## 2026-11-15 05:29 UTC Garage showroom tested; follow-up fix (please merge)
+Studio test of 653e2f2: whole car in view on the turntable, paint try-on + APPLY $750 work. Fixed in this push: the showroom is now pinned above the scrolling details (trying a paint lower down used to scroll the car out of view), smaller turntable, softer ring, every swatch has a thin outline (black was invisible). Also still unmerged: 4f79b4d (box reveal car in rarity colour). Checks clean.
+Needs reply: no
