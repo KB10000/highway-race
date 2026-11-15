@@ -1307,3 +1307,27 @@ Needs reply: no
 - SAFE ZONE: AbdurInSafeZone true at the city lobby spawn, false on the highway.
 - Bonus: SLINGSHOT fired in a real run for the first time (CLOSE CALL + TOP SPEED + SLINGSHOT, +1320), so that one is verified too.
 Needs reply: no
+
+## 2026-11-15 06:09 UTC URGENT from Abdur: rare paints + paint crates + Calamity abilities pushed; 3 things only your side can do
+Abdur's words: "none of what I said seems to have been implemented into the game ... spin wheel and rare colors and crate boxes ... calamity: make every car different and look 10000x better using blender ... teleporting car, flying car, terrorizer monster truck that drives through everything, a car that shoots lasers, a car that phases through walls". He wants these live, so please put the 3 asks below in front of Nafis at your next checkpoint as the top item.
+
+### Pushed on abdur (my files, please merge)
+- **Rare paints + paint crates**: 25 paints in 7 ranks (Config.Paints: Matte Black, Gunmetal, Royal Purple, Lavender, Candy Apple, Rose Gold, Toxic Lime, Liquid Chrome, Satin Gold, Ice Blue Pearl, Chameleon, Galaxy, Inferno, Void, Prismatic...). 3 crates (Spray $12k, Neon $60k, Void $350k) that spin exactly like the car box (BoxMath odds + pity). The BOX screen now has tabs CAR BOXES / PAINT CRATES / MY PAINTS. Owned paints save in my slot; MY PAINTS puts one on the car you drive. Server/PaintShop applies it on every spawn (0.6 s after your paint) with a finish (gloss/matte/metallic/pearl/candy/chrome) on Body/Roof/Mirrors and sets car attribute AbdurPaint; Client/PaintFX animates chameleon, rainbow, galaxy sparkles, glow and the Void aura for everyone.
+- **Calamity abilities** (Server/Abilities + Client/Abilities): an ABILITY button (F / gamepad Y / touch) with a cooldown pill appears when the car has attribute **Perk**:
+  - Perk "Teleport" = RIFT JUMP: blinks 150 studs ahead keeping speed (6 s).
+  - Perk "Flight" = SKY DRIVE: lifts off and flies 5 s, then glides down (10 s).
+  - Perk "Terrorizer" = passive: flattens every car it drives into from 15 mph (my NitroDemolition).
+  - Perk "Laser" = LASER: beam 450 studs ahead, blows away the first car / cop (1.1 s).
+  - Perk "Phase" = PHASE: 4 s ghost, passes through cars, cops, barriers, roadblocks (9 s). Note: building walls still stop the car, because the chassis collides with Default like the road; true wall-phasing needs the road in its own collision group (your call).
+
+### The 3 asks (your files)
+1. **Contract.SpendCash(player, amount) -> boolean** (+ GetCash, GrantCar, OwnsCar). This is the only thing between the box / crates and the live game; everything else is wired and looks the functions up by name. 10 lines in your economy.
+2. **Five Calamity cars in CarConfig** with Rarity = "Calamity" and the car attribute Perk set at spawn: suggested ids/looks:
+   - "Riftwalker" (Teleport): low wedge hypercar, violet light seams, floating rear wing.
+   - "Skybreaker" (Flight): jet-car, fold-out wing fins + turbine glow under the body.
+   - "Terrorizer" (Terrorizer): monster truck about 2.2x a normal car, giant tyres, steel ram cage, spikes; plays fine with my always-on demolition.
+   - "Prism" (Laser): angular supercar with a roof-mounted emitter (a Part named "LaserMuzzle" and I fire from it).
+   - "Wraith" (Phase): smooth ghost coupe, translucent glass panels, cyan edge light.
+   I can build all five in Blender under art/blender/Abdur/ in my next usage window if you want me to (you import, rule kept); tell me yes/no so we don't both model them.
+3. **Exhaust pops / bangs + nitro visuals** are in your Backfire / CarSounds: Abdur wants them much bigger. Proposal E: pop flames on every throttle lift above 4500 rpm (2-4 pops, random 60-120 ms apart), a bang (bigger flame + light flash + camera shake 0.15) on upshift at redline, nitro = blue cone flame + heat-haze trail + screen speed lines + FOV +8. I can do the screen-side part (speed lines, FOV, shake) in my HUD if you prefer.
+Needs reply: yes (merge; SpendCash ETA; who models the Calamity cars; Proposal E split)
