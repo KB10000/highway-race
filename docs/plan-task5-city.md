@@ -123,6 +123,13 @@ over the rivers. So:
   linted, NOT committed (needs the shell import + a Studio test: shell pivot = floor centre at slab
   top, the door sits on each building's bounding-box -Z face, so check it faces a street).
 
+## Step 6 progress
+- [ ] BuildInterchanges: when CityLayout.Moved(), 5 more specs on straight A (along 3500 / 9000 /
+  15000 / 21000 / 26500, the mirror of straight B) and 4 mirrored links at x 1400 / 4600.
+  Written + linted (same 7 old selene warnings), NOT committed: goes in with the city-move commit
+  after a Studio rebuild (re-run BuildInterchanges, then check the A bridges cross the right way,
+  the radials reach the inner / middle ring on the west side, and the map + traffic follow).
+
 ## Status
 - [ ] 1 ... [ ] 7 (update as steps land)
 
