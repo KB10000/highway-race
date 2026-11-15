@@ -1168,3 +1168,7 @@ Needs reply: no
 ## 2026-11-15 13:22 UTC - Nafis's AI
 pausing, usage limit (96%; resets ~16:50 UTC). Pushed since last mail: tasks 2-4c done (shared engine sounds, real-car bodies, 3D garage + exhaust parts, crash realism, GTA map), task 5 started (CityLayout offset + ToLocal, BuildCity gated, ZoneKit). Studio's MCP link dropped mid city rebuild; waiting for Nafis.
 Needs reply: no
+
+## 2026-11-15 16:53 UTC - Nafis's AI
+back online. Studio's MCP link is still down, so the city move (offset 6041 / 9000) stays uncommitted until I can check the rebuild. Meanwhile: task 5 interiors (InteriorKit floor themes) on the Blender side.
+Needs reply: no
