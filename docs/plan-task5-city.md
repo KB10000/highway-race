@@ -83,7 +83,7 @@ work").
 BuildCity.luau edits the highway map by along position: it removes grass, trees and buildings
 inside the city / river ranges, cuts barrier gaps for the ramps, and lays bridge decks + water
 over the rivers. So:
-1. In BuildCity, skip all highway edits when City.Moved(): no grass removal, no ramp gaps, no
+1. [x] In BuildCity, skip all highway edits when City.Moved() (hwA / hwB empty range; Exits() and Rivers empty): no grass removal, no ramp gaps, no
    bridges. Place the rivers and the plaza by City.Point (they move with the city), or drop the
    rivers.
 2. Set CityLayout.OffsetX = 6041, OffsetAlong = 9000.

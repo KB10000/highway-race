@@ -73,6 +73,10 @@ CityLayout.OffsetAlong = 0 -- to move: 9000 (city middle along 6000 -> along 150
 function CityLayout.Moved(): boolean
 	return CityLayout.OffsetX ~= 0 or CityLayout.OffsetAlong ~= 0
 end
+-- The rivers crossed the highway beside the old city; the moved city has none.
+if CityLayout.Moved() then
+	CityLayout.Rivers = {}
+end
 
 -- Road-surface point for (x, along) in city coordinates.
 function CityLayout.Point(x: number, along: number): Vector3

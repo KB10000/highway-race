@@ -160,6 +160,12 @@ local function inRange(along: number, a: number, b: number): boolean
 	return along >= a and along <= b
 end
 local cityA, cityB = City.Start - SW, City.End + SW
+-- Along range of the highway that runs through the city: empty once the city has moved to the
+-- middle of the beltway (task 5), so the highway keeps its grass, walls and billboards.
+local hwA, hwB = cityA, cityB
+if City.Moved() then
+	hwA, hwB = math.huge, -math.huge
+end
 local edited = { removed = 0, barriersCut = 0, decks = 0, curbCuts = 0 }
 local ramps = {}
 for _, lane in Roads.AllLanes() do
@@ -224,7 +230,7 @@ for _, tile in highwayMap:GetChildren() do
 			or child.Name == "Ground"
 		-- Road pieces over a river are replaced by the bridge deck below.
 		local bridged = river
-		if (scenery and (inRange(along, cityA, cityB) or river)) or bridged then
+		if (scenery and (inRange(along, hwA, hwB) or river)) or bridged then
 			child:Destroy()
 			edited.removed += 1
 		elseif
@@ -516,7 +522,7 @@ end
 local WALL_GAP = 90 -- studs either side of a crossing
 for _, x in { 41, Highway.GetSouthboundOffset() - 41 } do
 	local crossings = rampCrossings(x)
-	for along = cityA + WALL_LENGTH / 2, cityB - WALL_LENGTH / 2, WALL_LENGTH do
+	for along = hwA + WALL_LENGTH / 2, hwB - WALL_LENGTH / 2, WALL_LENGTH do
 		local blocked = false
 		for _, c in crossings do
 			if math.abs(c - along) < WALL_GAP + WALL_LENGTH / 2 then
@@ -628,7 +634,7 @@ local carriageway = Highway.GetRoadWidth() + 2 * Highway.ShoulderWidth
 local flip = false
 for along = 600, Highway.WrapAt - 600, 1400 do
 	flip = not flip
-	local skip = along > cityA - 300 and along < cityB + 300
+	local skip = along > hwA - 300 and along < hwB + 300
 	for _, range in City.Rivers do
 		skip = skip or (along > range[1] - 200 and along < range[2] + 200)
 	end
