@@ -23,6 +23,7 @@ local UiKit = require(script.Parent.UiKit)
 
 local ACTION = "AbdurAbility"
 local AbilityConfig = Config.Abilities
+local FLIGHT_HEIGHT = 25 -- studs over the road while flying
 
 local Abilities = {}
 
@@ -173,15 +174,16 @@ function Abilities.Start()
 		-- Flight: hold the car up (a little more than its weight) while flying, then let go.
 		if lift and body then
 			if os.clock() < flyingUntil then
-				lift.Force = Vector3.new(0, body.AssemblyMass * workspace.Gravity * AbilityConfig.Flight.Lift, 0)
-				-- Don't climb forever: ease off above 60 studs over the ground.
+				-- Hold a cruising height over whatever is below (a spring with damping), so
+				-- the car flies over traffic instead of shooting into the sky.
 				local params = RaycastParams.new()
 				params.FilterType = Enum.RaycastFilterType.Exclude
 				params.FilterDescendantsInstances = { model :: Instance }
-				local below = workspace:Raycast(body.Position, Vector3.new(0, -80, 0), params)
-				if not below then
-					lift.Force = Vector3.new(0, body.AssemblyMass * workspace.Gravity * 0.98, 0)
-				end
+				local below = workspace:Raycast(body.Position, Vector3.new(0, -200, 0), params)
+				local height = if below then body.Position.Y - below.Position.Y else 200
+				local climb = body.AssemblyLinearVelocity.Y
+				local push = math.clamp((FLIGHT_HEIGHT - height) * 0.06 - climb * 0.08, -0.5, 0.6)
+				lift.Force = Vector3.new(0, body.AssemblyMass * workspace.Gravity * (1 + push), 0)
 			else
 				lift.Force = Vector3.zero
 			end

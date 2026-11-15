@@ -12,6 +12,7 @@ local Megaphone = require(script.Parent.Megaphone)
 local MysteryBox = require(script.Parent.MysteryBox)
 local PaintFX = require(script.Parent.PaintFX)
 local Abilities = require(script.Parent.Abilities)
+local BoostFX = require(script.Parent.BoostFX)
 local PoliceLights = require(script.Parent.PoliceLights)
 local PoliceRadar = require(script.Parent.PoliceRadar)
 local Rewards = require(script.Parent.Rewards)
@@ -30,6 +31,7 @@ Career.Start()
 MysteryBox.Start() -- car spins by rarity (BOX button, B key)
 PaintFX.Start() -- animated rare paints (chameleon, galaxy, glow, void, rainbow) on every car
 Abilities.Start() -- Calamity car abilities (F / Y / touch)
+BoostFX.Start() -- nitro speed lines + camera hum
 Rewards.Start()
 task.spawn(RunCard.Start) -- end-of-run results card
 HowToPlay.Start()
