@@ -287,6 +287,124 @@ Config.MysteryBox = {
 	CalamityPrice = 5000000, -- direct buy for a Calamity car (besides the box)
 }
 
+-- Rare paints (Server/PaintShop, Client/PaintFX): won from paint crates, owned per player,
+-- put on any of your cars. Finish = how the paint catches light; Effect = an animated
+-- look on the road (Client/PaintFX). Colours are { r, g, b }.
+Config.Paints = {
+	-- Common
+	{ Id = "SolidWhite", Name = "Arctic White", Rank = "Common", Color = { 240, 240, 236 }, Finish = "Gloss" },
+	{ Id = "SolidBlack", Name = "Piano Black", Rank = "Common", Color = { 18, 18, 20 }, Finish = "Gloss" },
+	{ Id = "Silver", Name = "Silver Mist", Rank = "Common", Color = { 170, 174, 180 }, Finish = "Metallic" },
+	{ Id = "RaceRed", Name = "Race Red", Rank = "Common", Color = { 200, 24, 30 }, Finish = "Gloss" },
+	{ Id = "SkyBlue", Name = "Sky Blue", Rank = "Common", Color = { 70, 150, 230 }, Finish = "Gloss" },
+	-- Uncommon
+	{ Id = "Gunmetal", Name = "Gunmetal Gray", Rank = "Uncommon", Color = { 72, 76, 82 }, Finish = "Metallic" },
+	{ Id = "MatteBlack", Name = "Matte Black", Rank = "Uncommon", Color = { 24, 24, 26 }, Finish = "Matte" },
+	{ Id = "Forest", Name = "Forest Green", Rank = "Uncommon", Color = { 30, 90, 50 }, Finish = "Metallic" },
+	{ Id = "Sunset", Name = "Sunset Orange", Rank = "Uncommon", Color = { 255, 110, 20 }, Finish = "Gloss" },
+	-- Rare
+	{ Id = "RoyalPurple", Name = "Royal Purple", Rank = "Rare", Color = { 92, 36, 168 }, Finish = "Metallic" },
+	{ Id = "Lavender", Name = "Lavender", Rank = "Rare", Color = { 181, 160, 230 }, Finish = "Pearl" },
+	{ Id = "Midnight", Name = "Midnight Blue", Rank = "Rare", Color = { 16, 30, 84 }, Finish = "Metallic" },
+	{ Id = "PearlWhite", Name = "Pearl White", Rank = "Rare", Color = { 244, 240, 228 }, Finish = "Pearl" },
+	-- Epic
+	{ Id = "CandyRed", Name = "Candy Apple", Rank = "Epic", Color = { 176, 8, 24 }, Finish = "Candy" },
+	{ Id = "RoseGold", Name = "Rose Gold", Rank = "Epic", Color = { 214, 150, 130 }, Finish = "Metallic" },
+	{
+		Id = "NeonLime",
+		Name = "Toxic Lime",
+		Rank = "Epic",
+		Color = { 170, 255, 40 },
+		Finish = "Gloss",
+		Effect = "Glow",
+	},
+	{ Id = "MatteLavender", Name = "Matte Lavender", Rank = "Epic", Color = { 160, 140, 205 }, Finish = "Matte" },
+	-- Legendary
+	{ Id = "Chrome", Name = "Liquid Chrome", Rank = "Legendary", Color = { 210, 214, 220 }, Finish = "Chrome" },
+	{ Id = "SatinGold", Name = "Satin Gold", Rank = "Legendary", Color = { 212, 170, 60 }, Finish = "Metallic" },
+	{
+		Id = "IcePearl",
+		Name = "Ice Blue Pearl",
+		Rank = "Legendary",
+		Color = { 170, 220, 255 },
+		Finish = "Pearl",
+		Effect = "Glow",
+	},
+	-- Mythic
+	{
+		Id = "Chameleon",
+		Name = "Chameleon",
+		Rank = "Mythic",
+		Color = { 90, 40, 160 },
+		Finish = "Pearl",
+		Effect = "Chameleon",
+		Color2 = { 20, 200, 120 },
+	},
+	{ Id = "Galaxy", Name = "Galaxy", Rank = "Mythic", Color = { 36, 18, 76 }, Finish = "Metallic", Effect = "Galaxy" },
+	{
+		Id = "Inferno",
+		Name = "Inferno",
+		Rank = "Mythic",
+		Color = { 255, 80, 0 },
+		Finish = "Candy",
+		Effect = "Chameleon",
+		Color2 = { 200, 10, 10 },
+	},
+	-- CALAMITY
+	{ Id = "VoidBlack", Name = "Void", Rank = "Calamity", Color = { 6, 4, 10 }, Finish = "Matte", Effect = "Void" },
+	{
+		Id = "Prismatic",
+		Name = "Prismatic",
+		Rank = "Calamity",
+		Color = { 255, 255, 255 },
+		Finish = "Chrome",
+		Effect = "Rainbow",
+	},
+}
+
+-- Paint crates (same rules as the mystery box: Shared/BoxMath). In-game cash only.
+Config.PaintCrates = {
+	Ranks = Config.MysteryBox.Ranks,
+	Boxes = {
+		{
+			Id = "SprayCrate",
+			Name = "Spray Crate",
+			Price = 12000,
+			Odds = { Common = 50, Uncommon = 28, Rare = 14, Epic = 5.5, Legendary = 2, Mythic = 0.45, Calamity = 0.05 },
+		},
+		{
+			Id = "NeonCrate",
+			Name = "Neon Crate",
+			Price = 60000,
+			Odds = { Common = 0, Uncommon = 40, Rare = 34, Epic = 17, Legendary = 6.5, Mythic = 2.2, Calamity = 0.3 },
+		},
+		{
+			Id = "VoidCrate",
+			Name = "Void Crate",
+			Price = 350000,
+			Odds = { Common = 0, Uncommon = 0, Rare = 40, Epic = 35, Legendary = 16, Mythic = 7, Calamity = 2 },
+		},
+	},
+	Pity = {
+		{ Rank = "Epic", Spins = 25 },
+		{ Rank = "Legendary", Spins = 120 },
+	},
+	DuplicateRefund = 0.35, -- a paint you already own refunds this share of the crate price
+	AnnounceFrom = "Legendary",
+	CalamityPrice = 0,
+}
+
+-- Calamity cars (Server/Abilities + Client/Abilities): each has one signature ability on
+-- the ABILITY key (F / gamepad Y / touch button). Nafis's CarConfig marks the car with
+-- attribute Perk = one of these ids when it spawns.
+Config.Abilities = {
+	Teleport = { Name = "RIFT JUMP", Cooldown = 6, Distance = 150 },
+	Flight = { Name = "SKY DRIVE", Cooldown = 10, Duration = 5, Lift = 1.25 },
+	Terrorizer = { Name = "TERRORIZE", Cooldown = 0, Passive = true, MinMph = 15 },
+	Laser = { Name = "LASER", Cooldown = 1.1, Range = 450 },
+	Phase = { Name = "PHASE", Cooldown = 9, Duration = 4 },
+}
+
 Config.Police = {
 	-- Heat needed for each star (index = stars). Stars never drop during a chase.
 	-- Option B (decision from Nafis, 2026-11-10): roughly doubles the time from 2 to 5 stars.

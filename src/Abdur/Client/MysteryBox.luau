@@ -123,6 +123,28 @@ local function newCard(info: Names.BoxCard, order: number): Frame
 	limit.MaxTextSize = 18
 	limit.Parent = name
 	name.Parent = card
+	if info.color then
+		-- Paint card: a glossy swatch of the paint itself.
+		local swatch = frame({
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.fromScale(0.5, 0.2),
+			Size = UDim2.fromOffset(62, 62),
+			BackgroundColor3 = Color3.fromRGB(info.color[1], info.color[2], info.color[3]),
+		})
+		UiKit.Corner(swatch, 31)
+		stroke(swatch, color, 3)
+		local shine = Instance.new("UIGradient")
+		shine.Rotation = 35
+		shine.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.35),
+			NumberSequenceKeypoint.new(0.45, 0),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		shine.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(200, 200, 200))
+		shine.Parent = swatch
+		swatch.Parent = card
+		return card
+	end
 	local icon = UiKit.Text({
 		Position = UDim2.fromOffset(0, 34),
 		Size = UDim2.new(1, 0, 0, 56),
@@ -139,7 +161,13 @@ end
 function MysteryBox.Start()
 	local player = Players.LocalPlayer
 	local remotes = AbdurShared:WaitForChild("Remotes")
-	local boxRemote = remotes:WaitForChild(Names.Remotes.MysteryBox) :: RemoteFunction
+	local carRemote = remotes:WaitForChild(Names.Remotes.MysteryBox) :: RemoteFunction
+	local paintRemote = remotes:WaitForChild(Names.Remotes.PaintShop) :: RemoteFunction
+	-- Tabs: car boxes, paint crates, and the paints you own (put one on your car).
+	local mode = "Cars" -- "Cars" | "Paints" | "Mine"
+	local function boxRemote(): RemoteFunction
+		return if mode == "Cars" then carRemote else paintRemote
+	end
 	local announceRemote = remotes:WaitForChild(Names.Remotes.BoxAnnounce) :: RemoteEvent
 	local compact = UiKit.IsCompact()
 
@@ -169,13 +197,32 @@ function MysteryBox.Start()
 	panel.Parent = gui
 	UiKit.ExclusivePanel(panel)
 
-	local title = UiKit.Text({
-		Position = UDim2.fromOffset(18, 12),
-		Size = UDim2.new(0.5, 0, 0, 32),
-		Text = "MYSTERY BOX",
-		FontFace = UiKit.BoldFont,
+	local tabRow = frame({
+		Position = UDim2.fromOffset(14, 12),
+		Size = UDim2.new(1, -230, 0, 34),
+		BackgroundTransparency = 1,
 	})
-	title.Parent = panel
+	tabRow.Parent = panel
+	local tabLayout = Instance.new("UIListLayout")
+	tabLayout.FillDirection = Enum.FillDirection.Horizontal
+	tabLayout.Padding = UDim.new(0, 6)
+	tabLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	tabLayout.Parent = tabRow
+	local tabButtons: { [string]: TextButton } = {}
+	for order, tab in { { "Cars", "CAR BOXES" }, { "Paints", "PAINT CRATES" }, { "Mine", "MY PAINTS" } } do
+		local tabButton = UiKit.Button({
+			Name = tab[1],
+			LayoutOrder = order,
+			Size = UDim2.new(1 / 3, -4, 1, 0),
+			BackgroundColor3 = Colors.Row,
+			Text = tab[2],
+		})
+		local textLimit = Instance.new("UITextSizeConstraint")
+		textLimit.MaxTextSize = 16
+		textLimit.Parent = tabButton
+		tabButton.Parent = tabRow
+		tabButtons[tab[1]] = tabButton
+	end
 	local cashLabel = UiKit.Text({
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -64, 0, 16),
@@ -249,6 +296,28 @@ function MysteryBox.Start()
 		TextXAlignment = Enum.TextXAlignment.Center,
 	})
 	status.Parent = panel
+
+	-- My paints: every paint you own; tap one to put it on the car you're driving.
+	local minePanel = Instance.new("ScrollingFrame")
+	minePanel.Position = UDim2.fromOffset(18, 58)
+	minePanel.Size = UDim2.new(1, -36, 1, -110)
+	minePanel.BackgroundColor3 = Colors.Row
+	minePanel.BorderSizePixel = 0
+	minePanel.ScrollBarThickness = 5
+	minePanel.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	minePanel.CanvasSize = UDim2.new()
+	minePanel.Visible = false
+	UiKit.Corner(minePanel, 10)
+	minePanel.Parent = panel
+	local mineGrid = Instance.new("UIGridLayout")
+	mineGrid.CellSize = UDim2.fromOffset(if compact then 96 else 118, if compact then 96 else 112)
+	mineGrid.CellPadding = UDim2.fromOffset(10, 10)
+	mineGrid.SortOrder = Enum.SortOrder.LayoutOrder
+	mineGrid.Parent = minePanel
+	local minePad = Instance.new("UIPadding")
+	minePad.PaddingTop = UDim.new(0, 10)
+	minePad.PaddingLeft = UDim.new(0, 10)
+	minePad.Parent = minePanel
 
 	-- Spin overlay ----------------------------------------------------------------------
 	local overlay = frame({
@@ -412,7 +481,7 @@ function MysteryBox.Start()
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	-- State + drawing ---------------------------------------------------------------------
-	local state: Names.BoxState? = nil
+	local state: any = nil -- Names.BoxState (+ owned / equipped / vehicleId for paints)
 	local selected = "Standard"
 	local spinning = false
 	local boxButtons: { [string]: TextButton } = {}
@@ -536,24 +605,140 @@ function MysteryBox.Start()
 			openButton.BackgroundColor3 = if state.open or state.preview then Colors.Good else Colors.Row
 		end
 		if state.preview then
-			status.Text = "Studio preview: free spins, nothing is granted"
+			status.Text = if mode == "Paints"
+				then "Studio preview: free spins (paints are added so you can try them)"
+				else "Studio preview: free spins, nothing is granted"
 		elseif not state.open then
-			status.Text = "Mystery boxes open soon"
+			status.Text = if mode == "Paints" then "Paint crates open soon" else "Mystery boxes open soon"
+		end
+	end
+
+	-- MY PAINTS: owned paints as swatch tiles; tap = on the car you're driving (again =
+	-- off). The equipped one has a gold ring.
+	local function drawMine()
+		for _, child in minePanel:GetChildren() do
+			if child:IsA("GuiObject") then
+				child:Destroy()
+			end
+		end
+		if not state or not state.owned then
+			return
+		end
+		local vehicleId = state.vehicleId
+		local equipped = if vehicleId and state.equipped then state.equipped[vehicleId] else nil
+		local count = 0
+		for order, paint in Config.Paints do
+			if not state.owned[paint.Id] then
+				continue
+			end
+			count += 1
+			local tile = UiKit.Button({
+				Name = paint.Id,
+				LayoutOrder = order,
+				BackgroundColor3 = Colors.Panel,
+				Text = "",
+			})
+			local swatch = frame({
+				AnchorPoint = Vector2.new(0.5, 0),
+				Position = UDim2.new(0.5, 0, 0, 6),
+				Size = UDim2.fromOffset(52, 52),
+				BackgroundColor3 = Color3.fromRGB(paint.Color[1], paint.Color[2], paint.Color[3]),
+			})
+			UiKit.Corner(swatch, 26)
+			stroke(swatch, rankColor(paint.Rank), if equipped == paint.Id then 4 else 2)
+			swatch.Parent = tile
+			local name = UiKit.Text({
+				Position = UDim2.new(0, 4, 1, -40),
+				Size = UDim2.new(1, -8, 0, 20),
+				Text = paint.Name,
+				TextXAlignment = Enum.TextXAlignment.Center,
+			})
+			name.Parent = tile
+			local rankText = UiKit.Text({
+				Position = UDim2.new(0, 4, 1, -20),
+				Size = UDim2.new(1, -8, 0, 16),
+				Text = if equipped == paint.Id
+					then "ON YOUR CAR"
+					else string.upper(rankInfo[paint.Rank] and rankInfo[paint.Rank].name or paint.Rank),
+				TextColor3 = if equipped == paint.Id then Colors.Accent else rankColor(paint.Rank),
+				TextXAlignment = Enum.TextXAlignment.Center,
+			})
+			rankText.Parent = tile
+			tile.Activated:Connect(function()
+				if not vehicleId then
+					status.Text = "Get in a car first"
+					return
+				end
+				local target = if equipped == paint.Id then nil else paint.Id
+				task.spawn(function()
+					local ok, result = pcall(function()
+						return paintRemote:InvokeServer("Equip", vehicleId, target)
+					end)
+					if ok and typeof(result) == "table" then
+						status.Text = result.message or ""
+						if result.state then
+							state = result.state
+							drawMine()
+						end
+					end
+				end)
+			end)
+			tile.Parent = minePanel
+		end
+		if count == 0 then
+			status.Text = "No paints yet: open a paint crate"
+		elseif not vehicleId then
+			status.Text = "Get in a car to put a paint on it"
+		else
+			status.Text = "Tap a paint to put it on your car (tap again to take it off)"
 		end
 	end
 
 	local function refresh()
 		task.spawn(function()
+			local asked = mode
 			local ok, result = pcall(function()
-				return boxRemote:InvokeServer("Get")
+				return boxRemote():InvokeServer("Get")
 			end)
-			if ok and typeof(result) == "table" then
+			if ok and typeof(result) == "table" and asked == mode then
 				state = result
-				drawBoxes()
-				drawOdds()
+				if mode == "Mine" then
+					drawMine()
+				else
+					drawBoxes()
+					drawOdds()
+				end
 			end
 		end)
 	end
+
+	-- Switching tabs: fresh state from the right shop; the box cards are rebuilt.
+	local function setMode(newMode: string)
+		mode = newMode
+		state = nil
+		for _, button in boxButtons do
+			button:Destroy()
+		end
+		table.clear(boxButtons)
+		selected = if newMode == "Paints" then "SprayCrate" else "Standard"
+		boxList.Visible = newMode ~= "Mine"
+		oddsPanel.Visible = newMode ~= "Mine"
+		minePanel.Visible = newMode == "Mine"
+		status.Text = ""
+		for name, button in tabButtons do
+			button.BackgroundColor3 = if name == newMode then Colors.Accent else Colors.Row
+			button.TextColor3 = if name == newMode then Color3.new(0, 0, 0) else Colors.Text
+		end
+		refresh()
+	end
+	for name, button in tabButtons do
+		button.Activated:Connect(function()
+			if not spinning then
+				setMode(name)
+			end
+		end)
+	end
+	setMode("Cars")
 
 	-- Spin ----------------------------------------------------------------------------------
 	local spinModel: Model? = nil
@@ -630,6 +815,7 @@ function MysteryBox.Start()
 		local big = rankIndex(win.rank) >= rankIndex(CONFETTI_FROM)
 		local calamity = win.rank == "Calamity"
 		revealRank.Text = (rankInfo[win.rank] and rankInfo[win.rank].name or win.rank):upper()
+			.. (if win.color then " PAINT" else "")
 		revealRank.TextColor3 = color
 		revealName.Text = win.carName
 		local notes = {}
@@ -644,7 +830,13 @@ function MysteryBox.Start()
 		end
 		revealNote.Text = table.concat(notes, "  |  ")
 		beam.BackgroundColor3 = color
-		showCar(win.carId, color)
+		if win.color then
+			-- A paint: show it on the car you drive (or a showroom car if you are not in one).
+			local carId = if state and state.vehicleId then state.vehicleId else "ElantisN"
+			showCar(carId, Color3.fromRGB(win.color[1], win.color[2], win.color[3]))
+		else
+			showCar(win.carId, color)
+		end
 
 		if calamity then
 			-- Blackout, then a red flash and a shake.
@@ -676,13 +868,13 @@ function MysteryBox.Start()
 			return
 		end
 		if state and not state.open and not state.preview then
-			status.Text = "Mystery boxes open soon"
+			status.Text = if mode == "Paints" then "Paint crates open soon" else "Mystery boxes open soon"
 			return
 		end
 		spinning = true
 		status.Text = "Opening..."
 		local ok, result = pcall(function()
-			return boxRemote:InvokeServer("Open", boxId)
+			return boxRemote():InvokeServer("Open", boxId)
 		end)
 		if not ok or typeof(result) ~= "table" then
 			status.Text = "Couldn't reach the server"

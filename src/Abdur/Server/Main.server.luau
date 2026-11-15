@@ -10,6 +10,8 @@ local Progression = require(script.Parent.Progression)
 local CityDressing = require(script.Parent.CityDressing)
 local RunSummary = require(script.Parent.RunSummary)
 local MysteryBox = require(script.Parent.MysteryBox)
+local PaintShop = require(script.Parent.PaintShop)
+local Abilities = require(script.Parent.Abilities)
 local NitroDemolition = require(script.Parent.NitroDemolition)
 
 Scoring.Start()
@@ -18,6 +20,8 @@ Progression.Start() -- after Police and Scoring (listens to their signals)
 CityDressing.Start() -- cafes, clubs, benches, bus shelters, food carts for city life
 RunSummary.Start() -- end-of-run results card + personal bests
 MysteryBox.Start() -- car spins by rarity (after Progression: pity counters live in its save)
+PaintShop.Start() -- rare paints from paint crates, put on your cars (after Progression)
+Abilities.Start() -- Calamity car abilities: teleport, flight, laser, phase (+ Terrorizer in NitroDemolition)
 NitroDemolition.Start() -- nitro blasts straight through cars (Rocket League style)
 
 -- The live coach (Client/Tutorial) asks for a short 1-star chase to teach escaping. Only
