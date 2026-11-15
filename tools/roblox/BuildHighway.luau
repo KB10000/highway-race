@@ -42,6 +42,9 @@ local roadWidth = Highway.GetRoadWidth()
 local fullWidth = roadWidth + 2 * Highway.ShoulderWidth
 local surface = Highway.Origin.Y
 local CURVE_PIECES = 295 -- per half circle; must match tools/blender/roadkit.py
+-- The import keeps Blender X as Roblox X (measured 2026-11-15 on HwDeckCurveN), so the curve
+-- pieces from roadkit.py bend the wrong way as placed; turned 180 degrees they bend right.
+local TURN = CFrame.Angles(0, math.pi, 0)
 -- The beltway loop (docs/design-beltway.md): along 0 .. LoopLength, closed.
 local startAlong = 0
 local endAlong = Highway.LoopLength
@@ -310,7 +313,7 @@ local function buildFromMeshes()
 		local function roadPieceHD(centre: number, south: boolean?)
 			local frame = hwAt(centre, along, surface - 1, south)
 			local template = if curved then (if south then hdKit.deckS else hdKit.deckN) else hdKit.deck
-			visual(template :: Model, chunk, frame, if curved then 1 else len / TILE)
+			visual(template :: Model, chunk, if curved then frame * TURN else frame, if curved then 1 else len / TILE)
 			collider(
 				chunk,
 				"RoadCollider",
@@ -381,7 +384,7 @@ local function buildFromMeshes()
 			local medianWidth = -(southCentre + fullWidth)
 			local medianLateral = -fullWidth / 2 - medianWidth / 2
 			if curved and hdKit.median then
-				visual(hdKit.median, chunk, hwAt(medianLateral, along, surface - 1), 1)
+				visual(hdKit.median, chunk, hwAt(medianLateral, along, surface - 1) * TURN, 1)
 				collider(
 					chunk,
 					"MedianCollider",
@@ -412,7 +415,12 @@ local function buildFromMeshes()
 					local template = if curved
 						then hdKit.barrierCurve[math.floor(Highway.CurveRadius - lateral + 0.5)]
 						else hdKit.barrier
-					visual(template :: Model, holder, barrierFrame, if curved then 1 else len / TILE)
+					visual(
+						template :: Model,
+						holder,
+						if curved then barrierFrame * TURN else barrierFrame,
+						if curved then 1 else len / TILE
+					)
 					collider(
 						holder,
 						"BarrierCollider",

@@ -16,7 +16,8 @@ Builds, with seamless PBR textures generated here (numpy, tileable by constructi
 Conventions (docs/art-pipeline.md): 1 unit = 1 stud, front = -Y, up = +Z, origin = bottom
 centre. Curve pieces: CURVE_PIECES per half circle (must match tools/roblox/BuildHighway.luau);
 the import maps Blender (x, y, z) to Roblox (-x, z, y) (measured 2026-11-15), so a piece that
-turns right in Roblox bends towards -X here (turn = -1).
+turns right in Roblox bends towards -X here (turn = -1). In practice the pieces import mirrored, so
+BuildHighway places them turned 180 degrees (checked by raycasting the edges, 2026-11-15).
 
 Run headless:
     blender --background --python tools/blender/roadkit.py
