@@ -1,0 +1,618 @@
+-- Edit-time builder for the beltway interchanges and the connector freeways into the city
+-- (docs/design-beltway.md, "Exits and entrances" + "Connector highways: the maze").
+-- Run its contents in Studio's Edit DataModel AFTER tools/roblox/BuildHighway.luau (it opens
+-- the beltway's outer barriers at every exit and entrance). Not synced by Rojo.
+--
+-- Every interchange: a two-way cross road bridges over the beltway (30 up); on each
+-- carriageway an exit ramp leaves before the bridge and climbs to it, and an entrance ramp
+-- comes down from it after the bridge (so you can also turn round). From the bridge a
+-- connector freeway rolls up and down across the inside of the loop into one of the city's
+-- cross streets; where two connectors cross, the later one flies over the other.
+-- Rebuilds Workspace.Nafis.Interchanges. Plain parts (Road / Barrier tags), anchored.
+
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+-- Require clones (Edit mode caches requires).
+local shared = Instance.new("Folder")
+for _, name in { "Highway", "CityLayout" } do
+	ReplicatedStorage.Shared[name]:Clone().Parent = shared
+end
+local Highway = require(shared.Highway) :: any
+local CityLayout = require(shared.CityLayout) :: any
+
+local BRIDGE_H = 30
+local RAMP_W = 34
+local ROAD_W = 60
+local DROP = 0.03 -- ramp ends sit this far under the surface they join (no z-fighting)
+local FLY_H = 46 -- flyover height where two connectors cross
+local STEP = 8 -- spline sample spacing
+
+local LA = Highway.StraightLength
+local R = Highway.CurveRadius
+local Y0 = Highway.Origin.Y
+
+local root = workspace:WaitForChild("Nafis")
+local old = root:FindFirstChild("Interchanges")
+if old then
+	old:Destroy()
+end
+local out = Instance.new("Folder")
+out.Name = "Interchanges"
+out:SetAttribute("Owner", "Nafis")
+
+-- Beltway frame (along, lateral, height) and world frame (x = old lateral, a = old along).
+local function bw(along: number, lateral: number, h: number): Vector3
+	local p = Highway.Point(along, lateral)
+	return Vector3.new(p.X, Y0 + h, p.Z)
+end
+local function world(x: number, a: number, h: number): Vector3
+	local p = Highway.Origin + Highway.Direction * a + Highway.GetRight() * x
+	return Vector3.new(p.X, Y0 + h, p.Z)
+end
+local function toXA(p: Vector3): (number, number)
+	local rel = p - Highway.Origin
+	return rel:Dot(Highway.GetRight()), rel:Dot(Highway.Direction)
+end
+
+local function spline(points: { Vector3 }): { Vector3 }
+	local result = {}
+	local n = #points
+	for i = 1, n - 1 do
+		local p0, p1, p2, p3 = points[math.max(i - 1, 1)], points[i], points[i + 1], points[math.min(i + 2, n)]
+		local steps = math.max(1, math.ceil((p2 - p1).Magnitude / STEP))
+		for k = 0, steps - 1 do
+			local t = k / steps
+			local t2, t3 = t * t, t * t * t
+			table.insert(
+				result,
+				0.5
+					* (
+						(2 * p1)
+						+ (p2 - p0) * t
+						+ (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2
+						+ (3 * p1 - p0 - 3 * p2 + p3) * t3
+					)
+			)
+		end
+	end
+	table.insert(result, points[n])
+	return result
+end
+
+-- Groups samples into straight pieces (chord sag under 0.25 studs, at most 160 long).
+local function pieceRanges(samples: { Vector3 }): { { number } }
+	local ranges = {}
+	local i = 1
+	while i < #samples do
+		local j = i + 1
+		while j < #samples do
+			local c = j + 1
+			local a, b = samples[i], samples[c]
+			if (b - a).Magnitude > 160 then
+				break
+			end
+			local dir = (b - a).Unit
+			local ok = true
+			for k = i + 1, c - 1 do
+				local v = samples[k] - a
+				if (v - dir * v:Dot(dir)).Magnitude > 0.25 then
+					ok = false
+					break
+				end
+			end
+			if not ok then
+				break
+			end
+			j = c
+		end
+		table.insert(ranges, { i, j })
+		i = j
+	end
+	return ranges
+end
+
+local CONCRETE = Color3.fromRGB(165, 163, 157)
+local ASPHALT = Color3.fromRGB(52, 52, 56)
+local WHITE = Color3.fromRGB(232, 232, 226)
+local YELLOW = Color3.fromRGB(230, 180, 40)
+
+local function part(parent: Instance, name: string, size: Vector3, cf: CFrame, color: Color3, material): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	p.Size = size
+	p.CFrame = cf
+	p.Color = color
+	p.Material = material
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Parent = parent
+	return p
+end
+local function mark(p: Part)
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+end
+
+-- Places without barriers (junction pads), and points where connectors cross (no piers).
+local openZones: { { pos: Vector3, r: number } } = {}
+local crossings: { Vector3 } = {}
+
+local function flatDist(a: Vector3, b: Vector3): number
+	return Vector2.new(a.X - b.X, a.Z - b.Z).Magnitude
+end
+local function inOpenZone(p: Vector3): boolean
+	for _, z in openZones do
+		if flatDist(p, z.pos) < z.r then
+			return true
+		end
+	end
+	return false
+end
+local function nearCrossing(p: Vector3): boolean
+	for _, c in crossings do
+		if flatDist(p, c) < 70 then
+			return true
+		end
+	end
+	return false
+end
+local function onBeltway(p: Vector3): boolean
+	local _, lateral = Highway.Locate(p)
+	return lateral > -152 and lateral < 48
+end
+
+type Path = {
+	name: string,
+	points: { Vector3 },
+	width: number,
+	twoWay: boolean,
+	openStart: number,
+	openEnd: number,
+	endWall: boolean?,
+}
+local paths: { Path } = {}
+local built: { { samples: { Vector3 }, width: number } } = {}
+
+local function buildPath(path: Path)
+	local folder = Instance.new("Folder")
+	folder.Name = path.name
+	local samples = spline(path.points)
+	table.insert(built, { samples = samples, width = path.width })
+	local dist = { 0 }
+	for k = 2, #samples do
+		dist[k] = dist[k - 1] + (samples[k] - samples[k - 1]).Magnitude
+	end
+	local total = dist[#samples]
+	local W = path.width
+	local sincePier = 999
+	for _, range in pieceRanges(samples) do
+		local a, b = samples[range[1]], samples[range[2]]
+		local len = (b - a).Magnitude
+		if len < 0.05 then
+			continue
+		end
+		local mid = (a + b) / 2
+		local cf = CFrame.lookAt(mid, b)
+		local road = part(
+			folder,
+			"Road",
+			Vector3.new(W, 1, len + 0.8),
+			cf * CFrame.new(0, -0.5, 0),
+			ASPHALT,
+			Enum.Material.Asphalt
+		)
+		CollectionService:AddTag(road, "Road")
+		-- Lines: edges, then a double yellow centre (two-way) or a dashed lane divider.
+		for _, x in { -W / 2 + 1.5, W / 2 - 1.5 } do
+			mark(
+				part(
+					folder,
+					"EdgeLine",
+					Vector3.new(0.45, 0.05, len + 0.8),
+					cf * CFrame.new(x, 0.03, 0),
+					WHITE,
+					Enum.Material.SmoothPlastic
+				)
+			)
+		end
+		local dashes = if path.twoWay then { -W / 4, W / 4 } else { 0 }
+		if path.twoWay then
+			for _, x in { -0.35, 0.35 } do
+				mark(
+					part(
+						folder,
+						"CentreLine",
+						Vector3.new(0.3, 0.05, len + 0.8),
+						cf * CFrame.new(x, 0.03, 0),
+						YELLOW,
+						Enum.Material.SmoothPlastic
+					)
+				)
+			end
+		end
+		local z = -len / 2 + 6
+		while z < len / 2 - 6 do
+			for _, x in dashes do
+				mark(
+					part(
+						folder,
+						"LaneDash",
+						Vector3.new(0.4, 0.05, 10),
+						cf * CFrame.new(x, 0.03, z),
+						WHITE,
+						Enum.Material.SmoothPlastic
+					)
+				)
+			end
+			z += 36
+		end
+		-- Barriers, except near the ends that merge and on junction pads.
+		local d0, d1 = dist[range[1]], dist[range[2]]
+		if d1 > path.openStart and d0 < total - path.openEnd and not inOpenZone(mid) then
+			for _, side in { -1, 1 } do
+				local barrier = part(
+					folder,
+					"Barrier",
+					Vector3.new(1.5, 3.5, len + 0.8),
+					cf * CFrame.new(side * (W / 2 + 0.75), 1.25, 0),
+					CONCRETE,
+					Enum.Material.Concrete
+				)
+				CollectionService:AddTag(barrier, "Barrier")
+			end
+		end
+		-- Piers under the raised parts (never in the beltway's lanes or under a crossing).
+		local h = mid.Y - Y0
+		sincePier += len
+		if h > 9 and sincePier >= 64 and not onBeltway(mid) and not nearCrossing(mid) then
+			sincePier = 0
+			local height = h - 1.2
+			part(
+				folder,
+				"Pier",
+				Vector3.new(W * 0.55, 3, 5),
+				CFrame.new(mid.X, Y0 + h - 2.5, mid.Z) * cf.Rotation,
+				CONCRETE,
+				Enum.Material.Concrete
+			)
+			part(
+				folder,
+				"Pier",
+				Vector3.new(5, height, 5),
+				CFrame.new(mid.X, Y0 + height / 2 - 0.5, mid.Z),
+				CONCRETE,
+				Enum.Material.Concrete
+			)
+		end
+	end
+	if path.endWall then
+		local e, before = samples[1], samples[2]
+		local cf = CFrame.lookAt(e, before)
+		local wall = part(
+			folder,
+			"EndWall",
+			Vector3.new(W + 3, 4, 2),
+			cf * CFrame.new(0, 1.5, 1),
+			CONCRETE,
+			Enum.Material.Concrete
+		)
+		CollectionService:AddTag(wall, "Barrier")
+	end
+	folder.Parent = out
+end
+
+-- Interchanges: on straight B opposite the city's cross streets, plus one on each curve apex.
+local function bAlong(a: number): number
+	return Highway.StraightBStart + (LA - a)
+end
+local cityX = CityLayout.AvenueX("E", CityLayout.Avenues - 1) + CityLayout.StreetWidth / 2 -- outer kerb
+type Spec = { along: number, street: number, via: { { number } }? }
+local specs: { Spec } = {
+	{ along = Highway.Curve2Start + math.pi * R / 2, street = 0 },
+	{ along = bAlong(3600), street = 3 },
+	{ along = bAlong(6400), street = 17 },
+	{ along = bAlong(9000), street = 30 },
+	{ along = bAlong(16000), street = 10 },
+	{ along = bAlong(24000), street = 24 },
+	{ along = Highway.Curve1Start + math.pi * R / 2, street = 27 },
+}
+table.sort(specs, function(x, y)
+	return x.along < y.along
+end)
+
+local gores: { { along: number, lateral: number } } = {} -- mainline barrier openings
+local signs: { { along: number, south: boolean, exit: number, street: number } } = {}
+local connectors: { { name: string, line: { Vector2 }, startH: { number } } } = {}
+
+for index, spec in specs do
+	local s = spec.along
+	local name = `Exit{index}`
+	-- Ramps (beltway frame). North side = +lateral (inside of the loop), south = outer side.
+	local north = { 31, 34, 50, 85, 130, 178, 212, 236, 256 }
+	local south = { -137, -140, -156, -191, -236, -284, -318, -342, -362 }
+	local offs = { 900, 750, 600, 450, 300, 170, 80, 20, 0 }
+	local hs = { 0, 0, 0, 2, 9, 19, 27, BRIDGE_H, BRIDGE_H }
+	local nExit, nEntry, sExit, sEntry = {}, {}, {}, {}
+	for k = 1, #offs do
+		local h = hs[k] - (if k <= 3 or k >= 8 then DROP else 0)
+		table.insert(nExit, bw(s - offs[k], north[k], h))
+		table.insert(sExit, bw(s + offs[k], south[k], h))
+	end
+	for k = #offs, 1, -1 do
+		local h = hs[k] - (if k <= 3 or k >= 8 then DROP else 0)
+		table.insert(nEntry, bw(s + offs[k], north[k], h))
+		table.insert(sEntry, bw(s - offs[k], south[k], h))
+	end
+	table.insert(
+		paths,
+		{ name = name .. "_NorthExit", points = nExit, width = RAMP_W, twoWay = false, openStart = 380, openEnd = 0 }
+	)
+	table.insert(
+		paths,
+		{ name = name .. "_NorthEntry", points = nEntry, width = RAMP_W, twoWay = false, openStart = 0, openEnd = 380 }
+	)
+	table.insert(
+		paths,
+		{ name = name .. "_SouthExit", points = sExit, width = RAMP_W, twoWay = false, openStart = 380, openEnd = 0 }
+	)
+	table.insert(
+		paths,
+		{ name = name .. "_SouthEntry", points = sEntry, width = RAMP_W, twoWay = false, openStart = 0, openEnd = 380 }
+	)
+	table.insert(gores, { along = s - 560, lateral = 39 })
+	table.insert(gores, { along = s + 560, lateral = 39 })
+	table.insert(gores, { along = s + 560, lateral = Highway.GetSouthboundOffset() - 39 })
+	table.insert(gores, { along = s - 560, lateral = Highway.GetSouthboundOffset() - 39 })
+	table.insert(openZones, { pos = bw(s, 250, BRIDGE_H), r = 75 })
+	table.insert(openZones, { pos = bw(s, -356, BRIDGE_H), r = 75 })
+	table.insert(signs, { along = s - 1700, south = false, exit = index, street = spec.street })
+	table.insert(signs, { along = s + 1700, south = true, exit = index, street = spec.street })
+	-- Cross road: from a dead end outside the loop, over the beltway, down the inside.
+	local cross = {}
+	for _, q in
+		{
+			{ -820, 0 },
+			{ -660, 8 },
+			{ -520, 22 },
+			{ -430, BRIDGE_H },
+			{ -356, BRIDGE_H },
+			{ -250, BRIDGE_H },
+			{ -53, BRIDGE_H },
+			{ 100, BRIDGE_H },
+			{ 250, BRIDGE_H },
+			{ 340, BRIDGE_H },
+			{ 450, 24 },
+			{ 640, 8 },
+			{ 820, 0 },
+		}
+	do
+		table.insert(cross, bw(s, q[1], q[2]))
+	end
+	table.insert(
+		paths,
+		{
+			name = name .. "_Bridge",
+			points = cross,
+			width = ROAD_W,
+			twoWay = true,
+			openStart = 0,
+			openEnd = 0,
+			endWall = true,
+		}
+	)
+	-- Connector line (world x/a): from the bridge's inner end to the city cross street.
+	local sx, sa = toXA(cross[#cross])
+	local ta = CityLayout.StreetAlong(spec.street)
+	local line = { Vector2.new(sx, sa) }
+	local inward = Highway.RightAt(s)
+	local ix, ia = toXA(Highway.Origin + inward * 500 + (cross[#cross] - Highway.Origin))
+	table.insert(line, Vector2.new(ix, ia))
+	table.insert(line, Vector2.new(cityX + 520, ta))
+	table.insert(line, Vector2.new(cityX - 12, ta))
+	table.insert(connectors, { name = name .. "_Connector", line = line, startH = { 0 } })
+end
+
+-- Connector heights: rolling hills, flat at both ends; flyovers where two lines cross.
+local function segIntersect(p1: Vector2, p2: Vector2, p3: Vector2, p4: Vector2): Vector2?
+	local d = (p2.X - p1.X) * (p4.Y - p3.Y) - (p2.Y - p1.Y) * (p4.X - p3.X)
+	if math.abs(d) < 1e-6 then
+		return nil
+	end
+	local t = ((p3.X - p1.X) * (p4.Y - p3.Y) - (p3.Y - p1.Y) * (p4.X - p3.X)) / d
+	local u = ((p3.X - p1.X) * (p2.Y - p1.Y) - (p3.Y - p1.Y) * (p2.X - p1.X)) / d
+	if t > 0 and t < 1 and u > 0 and u < 1 then
+		return p1 + (p2 - p1) * t
+	end
+	return nil
+end
+local overAt: { [number]: { Vector2 } } = {}
+local underAt: { [number]: { Vector2 } } = {}
+for i = 1, #connectors do
+	overAt[i], underAt[i] = {}, {}
+end
+for i = 1, #connectors do
+	for j = i + 1, #connectors do
+		local li, lj = connectors[i].line, connectors[j].line
+		for a = 1, #li - 1 do
+			for b = 1, #lj - 1 do
+				local hit = segIntersect(li[a], li[a + 1], lj[b], lj[b + 1])
+				if hit then
+					-- The longer connector flies over.
+					table.insert(overAt[j], hit)
+					table.insert(underAt[i], hit)
+					table.insert(crossings, world(hit.X, hit.Y, 0))
+				end
+			end
+		end
+	end
+end
+local function smooth(t: number): number
+	t = math.clamp(t, 0, 1)
+	return t * t * (3 - 2 * t)
+end
+for i, connector in connectors do
+	local line = connector.line
+	local lengths, total = { 0 }, 0
+	for k = 2, #line do
+		total += (line[k] - line[k - 1]).Magnitude
+		lengths[k] = total
+	end
+	local points = {}
+	local d = 0
+	local seg = 1
+	while true do
+		while seg < #line - 1 and d > lengths[seg + 1] do
+			seg += 1
+		end
+		local t = (d - lengths[seg]) / math.max(lengths[seg + 1] - lengths[seg], 1e-6)
+		local p = line[seg]:Lerp(line[seg + 1], math.clamp(t, 0, 1))
+		local ends = smooth(d / 700) * smooth((total - d) / 700)
+		local h = (11 - 11 * math.cos(d / 1900 * math.pi * 2)) * ends -- rolling hills, 0..22
+		for _, c in overAt[i] do
+			h = math.max(h, FLY_H * smooth(1 - ((p - c).Magnitude - 120) / 480))
+		end
+		for _, c in underAt[i] do
+			h *= smooth(((p - c).Magnitude - 140) / 300)
+		end
+		if d >= total - 1 then
+			h = 0
+		end
+		table.insert(points, world(p.X, p.Y, h - (if d < 1 or d >= total - 1 then DROP else 0)))
+		if d >= total then
+			break
+		end
+		d = math.min(d + 140, total)
+	end
+	table.insert(
+		paths,
+		{ name = connector.name, points = points, width = ROAD_W, twoWay = true, openStart = 60, openEnd = 80 }
+	)
+end
+
+-- Clear what's in the way: scenery models near any path, and the beltway's outer barrier at
+-- every gore.
+local function clearScenery()
+	local hash: { [string]: boolean } = {}
+	local CELL = 40
+	for _, path in paths do
+		local pad = path.width / 2 + 14
+		for _, p in spline(path.points) do
+			for dx = -pad, pad, CELL / 2 do
+				for dz = -pad, pad, CELL / 2 do
+					hash[`{math.floor((p.X + dx) / CELL)},{math.floor((p.Z + dz) / CELL)}`] = true
+				end
+			end
+		end
+	end
+	local function blocked(p: Vector3): boolean
+		return hash[`{math.floor(p.X / CELL)},{math.floor(p.Z / CELL)}`] == true
+	end
+	local names = {
+		PineTree = true,
+		OakTree = true,
+		LightPole = true,
+		SignGantry = true,
+		Overpass = true,
+		OfficeTower = true,
+		OfficeBlock = true,
+	}
+	local removed = 0
+	local map = root:FindFirstChild("Map")
+	if map then
+		for _, tile in map:GetChildren() do
+			for _, model in tile:GetChildren() do
+				if model:IsA("Model") and names[model.Name] and blocked(model:GetPivot().Position) then
+					model:Destroy()
+					removed += 1
+				elseif model:IsA("Model") and model.Name == "Barrier" then
+					local along, lateral = Highway.Locate(model:GetPivot().Position)
+					for _, g in gores do
+						if math.abs(Highway.Delta(g.along, along)) < 330 and math.abs(lateral - g.lateral) < 6 then
+							model:Destroy()
+							removed += 1
+							break
+						end
+					end
+				end
+			end
+		end
+	end
+	local city = root:FindFirstChild("City")
+	if city then
+		for _, group in { "Buildings", "Trees", "Props" } do
+			local f = city:FindFirstChild(group)
+			if f then
+				for _, model in f:GetChildren() do
+					local pos = if model:IsA("Model")
+						then model:GetPivot().Position
+						elseif model:IsA("BasePart") then model.Position
+						else nil
+					if pos and blocked(pos) then
+						model:Destroy()
+						removed += 1
+					end
+				end
+			end
+		end
+	end
+	return removed
+end
+
+local removed = clearScenery()
+for _, path in paths do
+	buildPath(path)
+	task.wait()
+end
+
+-- Exit signs beside the outer shoulder, 1,700 before each exit.
+for _, sign in signs do
+	local dir = Highway.DirectionAt(sign.along) * (if sign.south then -1 else 1)
+	local lateral = if sign.south then Highway.GetSouthboundOffset() - 48 else 48
+	local base = bw(sign.along, lateral, 0)
+	local folder = Instance.new("Model")
+	folder.Name = `ExitSign_{sign.exit}`
+	for _, off in { -9, 9 } do
+		local post = base + Highway.RightAt(sign.along) * 0 + dir:Cross(Vector3.yAxis) * off
+		part(
+			folder,
+			"Post",
+			Vector3.new(1, 18, 1),
+			CFrame.new(post + Vector3.new(0, 9, 0)),
+			Color3.fromRGB(120, 122, 126),
+			Enum.Material.Metal
+		)
+	end
+	local board = part(
+		folder,
+		"Board",
+		Vector3.new(26, 11, 0.6),
+		CFrame.lookAt(base + Vector3.new(0, 20, 0), base + Vector3.new(0, 20, 0) - dir),
+		Color3.fromRGB(16, 102, 52),
+		Enum.Material.SmoothPlastic
+	)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 20
+	gui.MaxDistance = 1800
+	for k, text in { `EXIT {sign.exit}`, `DOWNTOWN  -  ST {sign.street}`, "1 MILE" } do
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.Position = UDim2.fromScale(0.05, 0.06 + (k - 1) * 0.31)
+		label.Size = UDim2.fromScale(0.9, 0.28)
+		label.FontFace = Font.new("rbxasset://fonts/families/Arimo.json", Enum.FontWeight.Bold)
+		label.Text = text
+		label.TextColor3 = Color3.fromRGB(245, 245, 240)
+		label.TextScaled = true
+		label.Parent = gui
+	end
+	gui.Parent = board
+	folder.Parent = out
+end
+
+out.Parent = root
+return `Built {#specs} interchanges, {#paths} roads, {#crossings} flyovers; cleared {removed}; {#out:GetDescendants()} instances`

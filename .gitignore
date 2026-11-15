@@ -19,3 +19,8 @@ sourcemap.json
 .claude/settings.local.json
 *.pdf
 audio-raw/
+
+# graphify knowledge graph (rebuilt locally)
+graphify-out/
+.claude/settings.local.json
+.claude/scheduled_tasks.lock
