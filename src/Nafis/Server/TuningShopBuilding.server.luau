@@ -49,7 +49,7 @@ local function place(name: string, cf: CFrame): Instance?
 	end
 	local copy = template:Clone()
 	if copy:IsA("Model") then
-		copy:PivotTo(cf)
+		copy:PivotTo(cf * CFrame.Angles(0, math.pi, 0)) -- imports arrive turned 180 from the lp frame
 	elseif copy:IsA("BasePart") then
 		copy.CFrame = cf
 	end
@@ -113,7 +113,7 @@ if vehicles then
 			local car = bodies[random:NextInteger(1, #bodies)]:Clone()
 			car.Name = `ProjectCar_{i}`
 			-- Raised ~5.5 studs on the lift arms, nose towards the back wall like a driven-in car.
-			car:PivotTo(lp(x, -6, 5.5) * CFrame.Angles(0, math.pi, 0))
+			car:PivotTo(lp(x, -6, 5.5)) -- lp -Z = towards the back wall = the car's front
 			for _, p in car:GetDescendants() do
 				if p:IsA("BasePart") then
 					p.Anchored = true

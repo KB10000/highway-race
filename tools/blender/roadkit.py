@@ -15,8 +15,8 @@ Builds, with seamless PBR textures generated here (numpy, tileable by constructi
 
 Conventions (docs/art-pipeline.md): 1 unit = 1 stud, front = -Y, up = +Z, origin = bottom
 centre. Curve pieces: CURVE_PIECES per half circle (must match tools/roblox/BuildHighway.luau);
-they bend towards +X in Blender ("right" here). The FBX import mirrors X, so check one piece
-after import and swap N/S in the builder if they turn the wrong way.
+the import maps Blender (x, y, z) to Roblox (-x, z, y) (measured 2026-11-15), so a piece that
+turns right in Roblox bends towards -X here (turn = -1).
 
 Run headless:
     blender --background --python tools/blender/roadkit.py
@@ -428,15 +428,15 @@ def build_all():
     south_rc = R - SOUTH_CENTRE  # southbound centre line radius (outer)
     jobs = [
         ("HwDeck", lambda: deck(TILE, 32)),
-        ("HwDeckCurveN", lambda: deck(curve_len_n, 8, (R, 1))),
+        ("HwDeckCurveN", lambda: deck(curve_len_n, 8, (R, -1))),
         # Southbound pieces face south: in their own frame the loop turns the other way.
-        ("HwDeckCurveS", lambda: deck(south_rc * DTHETA, 8, (south_rc, -1))),
+        ("HwDeckCurveS", lambda: deck(south_rc * DTHETA, 8, (south_rc, 1))),
         ("HwBarrier", lambda: barrier(TILE, 32)),
-        ("HwMedianCurve", lambda: median((R - (SOUTH_CENTRE / 2)) * DTHETA, 8, -(SOUTH_CENTRE + FULL_W), (R - SOUTH_CENTRE / 2, 1))),
+        ("HwMedianCurve", lambda: median((R - (SOUTH_CENTRE / 2)) * DTHETA, 8, -(SOUTH_CENTRE + FULL_W), (R - SOUTH_CENTRE / 2, -1))),
     ]
     for lateral in (-39, 39, SOUTH_CENTRE - 39, SOUTH_CENTRE + 39):
         rc = R - lateral
-        jobs.append((f"HwBarrierCurve_{int(rc)}", lambda rc=rc: barrier(rc * DTHETA, 8, (rc, 1))))
+        jobs.append((f"HwBarrierCurve_{int(rc)}", lambda rc=rc: barrier(rc * DTHETA, 8, (rc, -1))))
     for name, job in jobs:
         clear_scene()
         job()
