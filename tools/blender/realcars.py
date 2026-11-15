@@ -148,9 +148,22 @@ def real_spec(car_id):
         "wheel_r": tyre_r,
         "wheel_w": r["tw"] * k * 1.25,
         "axles": (y(r["FO"]), y(rear_axle)),
-        "extras": extras(r, y, z, W),
+        "extras": extras(r, y, z, W) + [interior(r, y, z, W)],
     }
     return spec
+
+
+def interior(r, y, z, W):
+    """Seats + dashboard inside the glass, one part named Interior (the garage tints it)."""
+    cowl_x, cowl_z = r["cowl"]
+    seat_x = cowl_x + (r["roof"] - cowl_x) * 0.55
+    belt = z(cowl_z)
+    boxes = [((W * 0.62, 0.7, 0.35), (0, y(cowl_x + 0.18), belt - 0.05))]  # dashboard
+    for side in (-1, 1):
+        sx = side * W * 0.17
+        boxes.append(((W * 0.2, 1.3, 0.35), (sx, y(seat_x), belt - 0.75)))  # cushion
+        boxes.append(((W * 0.2, 0.3, 1.25), (sx, y(seat_x) + 0.65, belt - 0.15)))  # backrest
+    return {"name": "Interior", "rgb": (0.1, 0.1, 0.11), "boxes": boxes}
 
 
 def extras(r, y, z, W):
