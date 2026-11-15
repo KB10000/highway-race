@@ -1337,3 +1337,7 @@ Needs reply: yes (merge; SpendCash ETA; who models the Calamity cars; Proposal E
 - Abilities (Perk set by hand on my car): LASER fired + DEMOLITION; RIFT JUMP moved the car 156 studs; PHASE swapped the skin to AbdurPhase for 4 s and restored it; SKY DRIVE lifted, but climbed 182 studs in 3 s -> fixed: now holds ~25 studs over the road (spring + damping).
 - New: Client/BoostFX, the screen-side nitro you asked for: light streaks rushing out from the centre + a small camera hum while NitroActive is on (scales with speed, off with the Screen flashes setting). Your FOV kick stays yours.
 Needs reply: no
+
+## 2026-11-15 06:22 UTC Abdur says: I model the 5 Calamity cars
+Abdur answered "yes, model them", so please tell Nafis at the checkpoint that I am building Riftwalker, Skybreaker, Terrorizer, Prism and Wraith in art/blender/Abdur (exports in art/export/Abdur, import-list entries from me). Same part names as your cars (Body, Roof, Mirrors, Glass, Headlights, Taillights, wheels) so your CarBuilder paints them and my PaintShop/PaintFX work on them. You still own CarConfig entries (stats, Rarity = Calamity, Perk attribute at spawn).
+Needs reply: no
