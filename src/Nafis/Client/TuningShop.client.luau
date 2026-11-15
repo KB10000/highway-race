@@ -1,12 +1,17 @@
 --!strict
--- Tuning shop screen (Nafis spec 2026-11-12, docs/tuning-spec-2026-11-12.md).
--- Opens with T (or the TUNE button) while your car is stopped. Tabs:
+-- Tuning shop / 3D garage (Nafis spec 2026-11-12 + task 4, 2026-11-15).
+-- Opens with T (or the TUNE button) while your car is stopped. The camera orbits the car (drag to
+-- turn, scroll to zoom); hotspots on the car (ENGINE, DRIVETRAIN, WHEELS, LOOKS, EXHAUST) jump
+-- to their tab. Tabs:
+--   ENGINE       induction kits (supercharger / single turbo / twin turbo, stages 1-4) + engine parts
+--   DRIVETRAIN   gearing (short / long / close-ratio) + clutch, gearbox, final drive, diff
+--   CHASSIS      tyres, suspension, brakes, weight, nitrous
+--   LOOKS        underglow and headlight LEDs, rim colour, window tint, interior colour
 --   EXHAUST      3D view of your car's real exhaust layout: a highlight box on every downpipe /
 --                header, cat, resonator and muffler. Pick one, preview each option's sound
 --                (REV IT), buy it. V10 / V12 cars get the one full-system package.
---   PERFORMANCE  staged slots 1-4 (engine, turbo / supercharger / cams, transmission, chassis...)
 --   DYNO         stock vs tuned hp curve; RUN DYNO revs the car to redline on the spot.
---   SOUND        loudness + pops sliders (need an exhaust mod for headroom).
+--   SOUND        loudness + pops sliders (need an exhaust mod for headroom), dB and how far it carries.
 -- Everything is asked of the server (Server/TuningShop, remote Nafis_Tuning); this only shows it.
 
 local Players = game:GetService("Players")
@@ -40,13 +45,33 @@ local FONT_BOLD = Enum.Font.GothamBold
 local MID_ENGINE =
 	{ Porshe991 = true, CorvettZR1 = true, AvdiR8 = true, Hurricane = true, McLaronP1 = true, Chyron = true }
 local SPOTS = {
-	front = { Downpipe = -0.3, Headers = -0.32, Cat = -0.1, Resonator = 0.15, Muffler = 0.4, System = 0.05 },
-	mid = { Downpipe = 0.08, Headers = 0.06, Cat = 0.2, Resonator = 0.3, Muffler = 0.42, System = 0.25 },
+	front = {
+		Downpipe = -0.3,
+		Headers = -0.32,
+		PrimaryCat = -0.2,
+		SecondaryCat = -0.05,
+		MidPipe = 0.08,
+		Resonator = 0.22,
+		Muffler = 0.42,
+		System = 0.05,
+	},
+	mid = {
+		Downpipe = 0.08,
+		Headers = 0.06,
+		PrimaryCat = 0.15,
+		SecondaryCat = 0.24,
+		MidPipe = 0.3,
+		Resonator = 0.34,
+		Muffler = 0.43,
+		System = 0.25,
+	},
 }
 local BOX = {
 	Downpipe = Vector3.new(0.6, 0.6, 1.6),
 	Headers = Vector3.new(0.7, 0.5, 1.4),
-	Cat = Vector3.new(0.9, 0.6, 1.4),
+	PrimaryCat = Vector3.new(0.9, 0.6, 1.2),
+	SecondaryCat = Vector3.new(1.0, 0.6, 1.5),
+	MidPipe = Vector3.new(1.6, 0.4, 1.2),
 	Resonator = Vector3.new(0.7, 0.7, 1.7),
 	Muffler = Vector3.new(1.5, 0.8, 2.0),
 	System = Vector3.new(3, 0.7, 6),
@@ -203,15 +228,20 @@ closeButton.Position = UDim2.new(1, -80, 0, 0)
 local tabsRow = make("Frame", {
 	BackgroundTransparency = 1,
 	Position = UDim2.fromOffset(0, 52),
-	Size = UDim2.new(1, 0, 0, 30),
+	Size = UDim2.new(1, 0, 0, 62),
 	Parent = panel,
 })
-make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), Parent = tabsRow })
+make("UIGridLayout", {
+	CellSize = UDim2.new(0.25, -5, 0, 28),
+	CellPadding = UDim2.fromOffset(6, 6),
+	SortOrder = Enum.SortOrder.LayoutOrder,
+	Parent = tabsRow,
+})
 local content = make("ScrollingFrame", {
 	BackgroundTransparency = 1,
 	BorderSizePixel = 0,
-	Position = UDim2.fromOffset(0, 92),
-	Size = UDim2.new(1, 0, 1, -92),
+	Position = UDim2.fromOffset(0, 124),
+	Size = UDim2.new(1, 0, 1, -124),
 	CanvasSize = UDim2.new(),
 	AutomaticCanvasSize = Enum.AutomaticSize.Y,
 	ScrollBarThickness = 4,
@@ -312,7 +342,13 @@ local function previewSound(exhaust: { [string]: string })
 	for _, slot in state.Slots do
 		stages[slot.Id] = slot.Stage
 	end
-	local mod = Tuning.SoundMod(carId, exhaust, stages)
+	stages.Induction = 0
+	for _, kit in state.Kits or {} do
+		if kit.Fitted then
+			stages.Induction = kit.Stage
+		end
+	end
+	local mod = Tuning.SoundMod(carId, exhaust, stages, state.Kit)
 	car:SetAttribute("SndLoud", mod.Loud * state.Sound.Loudness)
 	car:SetAttribute("SndRaw", mod.Raw)
 	car:SetAttribute("SndPops", mod.PopsMax * state.Sound.Pops)
@@ -368,11 +404,77 @@ local function clearMarkers()
 	table.clear(markers)
 end
 
-local function buildMarkers()
-	clearMarkers()
-	if not car or not carId or not state or tab ~= "EXHAUST" then
+-- Clickable hotspots on the car (3D garage): each jumps to its tab. x / y / z are fractions of
+-- the car's size from its centre (+z = rear); zMid is used on mid / rear-engined cars.
+local HOTSPOTS = {
+	{ tab = "ENGINE", label = "ENGINE", x = 0, y = 0.4, z = -0.3, zMid = 0.28 },
+	{ tab = "DRIVETRAIN", label = "DRIVETRAIN", x = 0.15, y = -0.15, z = 0.02 },
+	{ tab = "CHASSIS", label = "WHEELS", x = -0.5, y = -0.15, z = -0.3 },
+	{ tab = "LOOKS", label = "LOOKS", x = 0, y = 0.6, z = 0.05 },
+	{ tab = "EXHAUST", label = "EXHAUST", x = 0.3, y = -0.3, z = 0.5 },
+}
+local orbit = { yaw = 0, pitch = 0, zoom = 1, dragging = false }
+
+local function buildHotspots()
+	if not car or not carId then
 		return
 	end
+	local cf, size = car:GetBoundingBox()
+	for _, spot in HOTSPOTS do
+		if spot.tab ~= tab then
+			local z = if spot.zMid and MID_ENGINE[carId] then spot.zMid else spot.z
+			local anchor = make("Part", {
+				Name = "GarageHotspot",
+				Anchored = true,
+				CanCollide = false,
+				CanQuery = false,
+				CanTouch = false,
+				Transparency = 1,
+				Size = Vector3.new(0.2, 0.2, 0.2),
+				CFrame = cf * CFrame.new(spot.x * size.X, spot.y * size.Y, z * size.Z),
+				Parent = workspace,
+			})
+			local bb = make("BillboardGui", {
+				Adornee = anchor,
+				AlwaysOnTop = true,
+				Size = UDim2.fromOffset(112, 28),
+				Active = true,
+				Parent = gui,
+			})
+			local b = make("TextButton", {
+				BackgroundColor3 = C.Panel,
+				BackgroundTransparency = 0.15,
+				Size = UDim2.fromScale(1, 1),
+				Font = FONT_BOLD,
+				TextSize = 12,
+				TextColor3 = C.Text,
+				Text = "+ " .. spot.label,
+				Parent = bb,
+			})
+			make("UICorner", { CornerRadius = UDim.new(0, 14), Parent = b })
+			make("UIStroke", { Color = C.Accent, Thickness = 1.5, Parent = b })
+			b.Activated:Connect(function()
+				tab = spot.tab
+				selected = nil
+				orbit.yaw, orbit.pitch, orbit.zoom = 0, 0, 1
+				render()
+			end)
+			table.insert(markers, bb)
+			table.insert(markers, anchor)
+		end
+	end
+end
+
+local function buildMarkers()
+	clearMarkers()
+	if not car or not carId or not state then
+		return
+	end
+	buildHotspots()
+	if tab ~= "EXHAUST" then
+		return
+	end
+
 	local cf, size = car:GetBoundingBox()
 	local spots = if MID_ENGINE[carId] then SPOTS.mid else SPOTS.front
 	for _, comp in state.Exhaust.Components do
@@ -450,6 +552,17 @@ local function setBodySeeThrough(on: boolean)
 end
 
 local cameraConn: RBXScriptConnection? = nil
+-- Camera view per tab: yaw / pitch in degrees around the car (0 = behind), distance in car
+-- lengths, focus height / position along the car (fractions of its size; + = rear).
+local VIEWS = {
+	EXHAUST = { yaw = 35, pitch = -4, dist = 0.95, focusY = -0.45, focusZ = 0.1 },
+	ENGINE = { yaw = 150, pitch = 22, dist = 0.95, focusY = 0.1, focusZ = -0.3 },
+	DRIVETRAIN = { yaw = 95, pitch = 4, dist = 1.0, focusY = -0.25, focusZ = 0 },
+	CHASSIS = { yaw = 135, pitch = 6, dist = 0.7, focusY = -0.25, focusZ = -0.32 },
+	LOOKS = { yaw = 220, pitch = 18, dist = 1.15, focusY = 0, focusZ = 0 },
+	DYNO = { yaw = 70, pitch = 8, dist = 1.2, focusY = 0, focusZ = 0 },
+	SOUND = { yaw = 20, pitch = 6, dist = 1.0, focusY = -0.1, focusZ = 0.3 },
+}
 local function setCamera(on: boolean)
 	local cam = workspace.CurrentCamera
 	if cameraConn then
@@ -466,16 +579,17 @@ local function setCamera(on: boolean)
 			return
 		end
 		local cf, size = car:GetBoundingBox()
-		local eye, focus
-		if tab == "EXHAUST" then
-			-- Low rear three-quarter view, looking under the car.
-			eye = cf * Vector3.new(size.X * 1.1, -size.Y * 0.15, size.Z * 0.95)
-			focus = cf * Vector3.new(0, -size.Y * 0.45, size.Z * 0.05)
-		else
-			eye = cf * Vector3.new(-size.X * 1.6, size.Y * 0.4, -size.Z * 0.9)
-			focus = cf * Vector3.new(0, 0, 0)
-		end
-		cam.CFrame = CFrame.lookAt(eye, focus)
+		local view = VIEWS[tab] or VIEWS.DYNO
+		-- Each tab has its own angle; dragging orbits around it, scrolling zooms.
+		local target = cf * Vector3.new(0, size.Y * view.focusY, size.Z * view.focusZ)
+		local yaw = math.rad(view.yaw) + orbit.yaw
+		local pitch = math.clamp(math.rad(view.pitch) + orbit.pitch, math.rad(-12), math.rad(70))
+		local dist = size.Z * view.dist * orbit.zoom
+		local offset = Vector3.new(math.sin(yaw) * math.cos(pitch), math.sin(pitch), math.cos(yaw) * math.cos(pitch))
+			* dist
+		local eye = target + cf.Rotation * offset
+		local want = CFrame.lookAt(eye, target)
+		cam.CFrame = cam.CFrame:Lerp(want, 0.18)
 	end)
 end
 
@@ -598,10 +712,14 @@ local function renderExhaust()
 	end
 end
 
-local function renderPerformance()
+-- Staged parts of the given groups ("Engine", "Induction", "Transmission", "Chassis", "Extras").
+local function renderGroups(groups: { string })
 	label(content, "Each part has 4 stages. Every stage adds power or grip and costs a bit more.", 13, C.Muted)
 	local group = ""
 	for _, slot in state.Slots do
+		if not table.find(groups, slot.Group) then
+			continue
+		end
 		if slot.Group ~= group then
 			group = slot.Group
 			label(content, string.upper(group), 13, C.Accent, true)
@@ -776,6 +894,22 @@ local function renderSound()
 		C.Muted
 	)
 	local loud, pops = state.Sound.Loudness, state.Sound.Pops
+	local meter = card()
+	label(meter, `{state.Sound.Db or "?"} dB  (stock {state.Sound.StockDb or "?"} dB)`, 22, C.Accent, true)
+	local range = state.Sound.Range or 300
+	label(
+		meter,
+		`Heard from {math.floor(range)} studs away`
+			.. (
+				if range >= 2500
+					then " - people hear you coming from blocks away."
+					elseif range >= 1000 then " - turns heads down the street."
+					else "."
+			),
+		13,
+		C.Muted
+	)
+	bar(meter, "LOUD", math.clamp(((state.Sound.Db or 90) - 85) / 45, 0, 1) * 0.45, C.Accent)
 	local c = card()
 	slider(c, `LOUDNESS (up to {math.floor(max.Loud * 100)}%)`, loud, max.Loud > 0, function(v)
 		loud = v
@@ -801,14 +935,151 @@ local function renderSound()
 	end
 end
 
-local TABS = { "EXHAUST", "PERFORMANCE", "DYNO", "SOUND" }
+local function stagePips(parent: Instance, stage: number)
+	for i = 1, Tuning.MaxStage do
+		make("Frame", {
+			BackgroundColor3 = if i <= stage then C.Accent else Color3.fromRGB(12, 13, 16),
+			BorderSizePixel = 0,
+			Size = UDim2.fromOffset(22, 8),
+			Parent = parent,
+		})
+	end
+end
+
+local function hrow(parent: Instance): Frame
+	local row = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 32), Parent = parent })
+	make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		Padding = UDim.new(0, 6),
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		Parent = row,
+	})
+	return row
+end
+
+-- ENGINE: forced induction kits, then the engine / induction parts.
+local function renderEngine()
+	label(content, "FORCED INDUCTION", 13, C.Accent, true)
+	local current = "naturally aspirated"
+	for _, kit in state.Kits or {} do
+		if kit.Fitted then
+			current = string.lower(kit.Name)
+		end
+	end
+	label(
+		content,
+		`Fitted: {current}. Pick a kit and stage it 1-4; swapping kits starts the new one at stage 1.`,
+		12,
+		C.Muted
+	)
+	for _, kit in state.Kits or {} do
+		local c = card()
+		c.BackgroundColor3 = if kit.Fitted then Color3.fromRGB(28, 52, 40) else C.Row
+		label(c, kit.Name .. (if kit.Factory then "  (factory)" else ""), 14, C.Text, true)
+		label(c, kit.Explain, 12, C.Muted)
+		local row = hrow(c)
+		if kit.Fitted then
+			stagePips(row, kit.Stage)
+		end
+		if kit.NextPrice then
+			local can = state.Cash >= kit.NextPrice
+			local text = if kit.Fitted
+				then `STAGE {kit.Stage + 1}  {money(kit.NextPrice)}`
+				else `SWAP IN  {money(kit.NextPrice)}`
+			local buy = button(row, text, if can then C.Accent else C.RowHot, if kit.Fitted then 170 else 150)
+			buy.Activated:Connect(function()
+				call("BuyKit", kit.Id)
+			end)
+		elseif kit.Fitted then
+			button(row, "MAXED", C.Fitted, 90).AutoButtonColor = false
+		end
+	end
+	renderGroups({ "Engine", "Induction" })
+end
+
+-- DRIVETRAIN: gearing choice, then clutch / gearbox / final drive / diff stages.
+local function renderDrivetrain()
+	label(content, "GEARING", 13, C.Accent, true)
+	for _, g in state.Gearings or {} do
+		local c = card()
+		c.BackgroundColor3 = if g.Fitted then Color3.fromRGB(28, 52, 40) else C.Row
+		label(c, g.Name, 14, C.Text, true)
+		label(c, g.Explain, 12, C.Muted)
+		local row = hrow(c)
+		if g.Fitted then
+			button(row, "FITTED", C.Fitted, 110).AutoButtonColor = false
+		else
+			local can = state.Cash >= g.Price
+			local buy = button(
+				row,
+				if g.Price == 0 then "BACK TO STOCK" else `FIT {money(g.Price)}`,
+				if can then C.Accent else C.RowHot,
+				150
+			)
+			buy.Activated:Connect(function()
+				call("SetGearing", g.Id)
+			end)
+		end
+	end
+	renderGroups({ "Transmission" })
+end
+
+-- LOOKS: colour swatches per group; tap to buy (Stock puts the factory part back for free).
+local function renderLooks()
+	label(content, "LEDs, wheels, glass and interior. Paint colours and finishes are in the paint shop.", 13, C.Muted)
+	for _, group in state.Cosmetics or {} do
+		local c = card()
+		label(c, string.upper(group.Name), 14, C.Text, true)
+		label(c, group.Explain, 12, C.Muted)
+		local grid = make("Frame", {
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Parent = c,
+		})
+		make("UIGridLayout", {
+			CellSize = UDim2.new(0.33, -6, 0, 44),
+			CellPadding = UDim2.fromOffset(6, 6),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Parent = grid,
+		})
+		for i, option in group.Options do
+			local swatch = make("TextButton", {
+				BackgroundColor3 = option.Color or C.RowHot,
+				Font = FONT_BOLD,
+				TextSize = 11,
+				TextWrapped = true,
+				TextColor3 = Color3.new(1, 1, 1),
+				TextStrokeTransparency = 0.4,
+				Text = option.Name
+					.. "\n"
+					.. (if option.Fitted then "FITTED" elseif option.Price == 0 then "free" else money(option.Price)),
+				LayoutOrder = i,
+				AutoButtonColor = not option.Fitted,
+				Parent = grid,
+			})
+			make("UICorner", { CornerRadius = UDim.new(0, 6), Parent = swatch })
+			if option.Fitted then
+				make("UIStroke", { Color = C.Fitted, Thickness = 2, Parent = swatch })
+			else
+				swatch.Activated:Connect(function()
+					call("BuyCosmetic", group.Id, option.Id)
+				end)
+			end
+		end
+	end
+end
+
+local TABS = { "EXHAUST", "ENGINE", "DRIVETRAIN", "CHASSIS", "LOOKS", "DYNO", "SOUND" }
 local tabButtons: { [string]: TextButton } = {}
 for _, name in TABS do
-	local b = button(tabsRow, name, C.RowHot, if name == "PERFORMANCE" then 110 else 78)
-	b.TextSize = 12
+	local b = button(tabsRow, name, C.RowHot, 78)
+	b.TextSize = 11
+	b.LayoutOrder = table.find(TABS, name) or 0
 	b.Activated:Connect(function()
 		tab = name
 		selected = nil
+		orbit.yaw, orbit.pitch, orbit.zoom = 0, 0, 1
 		previewSound(fittedExhaust())
 		render()
 	end)
@@ -828,8 +1099,14 @@ function render()
 	clearContent()
 	if tab == "EXHAUST" then
 		renderExhaust()
-	elseif tab == "PERFORMANCE" then
-		renderPerformance()
+	elseif tab == "ENGINE" then
+		renderEngine()
+	elseif tab == "DRIVETRAIN" then
+		renderDrivetrain()
+	elseif tab == "CHASSIS" then
+		renderGroups({ "Chassis", "Extras" })
+	elseif tab == "LOOKS" then
+		renderLooks()
 	elseif tab == "DYNO" then
 		renderDyno()
 	else
@@ -884,6 +1161,7 @@ local function open()
 	end
 	isOpen = true
 	tab, selected = "EXHAUST", nil
+	orbit.yaw, orbit.pitch, orbit.zoom = 0, 0, 1
 	player:SetAttribute("InTuning", true)
 	gui.Enabled = true
 	setCamera(true)
@@ -918,6 +1196,48 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		end
 	elseif input.KeyCode == Enum.KeyCode.Escape and isOpen then
 		close()
+	end
+end)
+
+-- Orbit: drag (left mouse on the 3D view, or a finger) turns the camera, wheel / pinch zooms.
+UserInputService.InputBegan:Connect(function(input, processed)
+	if not isOpen or processed then
+		return
+	end
+	if
+		input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.UserInputType == Enum.UserInputType.MouseButton2
+		or input.UserInputType == Enum.UserInputType.Touch
+	then
+		orbit.dragging = true
+	end
+end)
+UserInputService.InputEnded:Connect(function(input)
+	if
+		input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.UserInputType == Enum.UserInputType.MouseButton2
+		or input.UserInputType == Enum.UserInputType.Touch
+	then
+		orbit.dragging = false
+	end
+end)
+UserInputService.InputChanged:Connect(function(input, processed)
+	if not isOpen then
+		return
+	end
+	if
+		orbit.dragging
+		and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch)
+	then
+		orbit.yaw -= input.Delta.X * 0.008
+		orbit.pitch += input.Delta.Y * 0.006
+	elseif input.UserInputType == Enum.UserInputType.MouseWheel and not processed then
+		orbit.zoom = math.clamp(orbit.zoom - input.Position.Z * 0.08, 0.55, 1.8)
+	end
+end)
+UserInputService.TouchPinch:Connect(function(_, scale, _, _, processed)
+	if isOpen and not processed then
+		orbit.zoom = math.clamp(orbit.zoom / math.max(scale, 0.01) ^ 0.05, 0.55, 1.8)
 	end
 end)
 
