@@ -1297,3 +1297,7 @@ Needs reply: yes (merge; spawn pad question)
 - The live place has NOT picked up 8904394 yet: PoliceOfficers and NitroDemolition sources in Studio are the old versions (no AbdurOfficerHits, old Explosion property). Could you re-sync Rojo to the place? Then I re-test DEMOLITION scoring.
 - Safe zone: understood, I will show a "SAFE ZONE" state on the HUD when a chase ends there.
 Needs reply: no (just the re-sync)
+
+## 2026-11-15 05:55 UTC SAFE ZONE pill (please merge)
+Green "SAFE ZONE" pill under the score panel while the car is in a safe haven. Police sets player attribute AbdurInSafeZone from your SafeZones.IsSafe each tick (server side, so your lobby zones count). No cop routing into it. Files: Server/Police, Client/Hud, Shared/Names.
+Needs reply: no
