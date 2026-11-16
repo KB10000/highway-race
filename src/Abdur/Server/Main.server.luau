@@ -14,6 +14,7 @@ local PaintShop = require(script.Parent.PaintShop)
 local Abilities = require(script.Parent.Abilities)
 local Escalation = require(script.Parent.Escalation)
 local EscapeBoard = require(script.Parent.EscapeBoard)
+local Hazards = require(script.Parent.Hazards)
 local NitroDemolition = require(script.Parent.NitroDemolition)
 
 Scoring.Start()
@@ -26,6 +27,7 @@ PaintShop.Start() -- rare paints from paint crates, put on your cars (after Prog
 Abilities.Start() -- Calamity car abilities: teleport, flight, laser, phase (+ Terrorizer in NitroDemolition)
 Escalation.Start() -- 4/6/7-star intros and the alien invasion
 EscapeBoard.Start() -- longest-escape leaderboard (all servers)
+Hazards.Start() -- oil tankers blow up (with you) when you crash into one
 NitroDemolition.Start() -- nitro blasts straight through cars (Rocket League style)
 
 -- The live coach (Client/Tutorial) asks for a short 1-star chase to teach escaping. Only
