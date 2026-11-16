@@ -68,8 +68,8 @@ end
 -- coordinates (x, along) stay as they were; Point() shifts them by this offset into the world,
 -- and ToLocal() undoes it. Zero = the city still sits on straight A. While Moved, the city has
 -- no highway ramps (the radials into the inner ring connect it instead).
-CityLayout.OffsetX = 0 -- to move: 6041 (median centre -> x 6000)
-CityLayout.OffsetAlong = 0 -- to move: 9000 (city middle along 6000 -> along 15000)
+CityLayout.OffsetX = 6041 -- median centre -> x 6000 (moved 2026-11-15, task 5)
+CityLayout.OffsetAlong = 9000 -- city middle along 6000 -> along 15000
 function CityLayout.Moved(): boolean
 	return CityLayout.OffsetX ~= 0 or CityLayout.OffsetAlong ~= 0
 end

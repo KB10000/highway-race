@@ -7,11 +7,13 @@
 -- elevator bank take you to the lobby or floors 10 / 20 / 30 (server-checked: on foot, near
 -- the bank, once a second). Keep the numbers in sync with officetower.py.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local CityLayout = require(ReplicatedStorage.Shared.CityLayout)
+local FloorThemes = require(ReplicatedStorage.Nafis.FloorThemes)
 local Highway = Contract.Highway
 
 local STREET = 12
@@ -105,8 +107,35 @@ for n = 1, FLOORS do
 end
 
 -- Elevators: a bank on each walkable floor with prompts to every other walkable floor.
-local NAMES =
-	{ [0] = "Lobby", [10] = "Floor 10 - Offices", [20] = "Floor 20 - Meeting rooms", [30] = "Floor 30 - Tech lab" }
+-- Floor names follow the furnished themes (Client/TowerInterior, Shared/FloorThemes).
+local SEED = 3001
+local NAMES: { [number]: string } = {}
+for i, n in WALKABLE do
+	local theme = FloorThemes.ThemeFor(SEED, i - 1, #WALKABLE)
+	NAMES[n] = if n == 0 then "Lobby" else `Floor {n} - {theme.label}`
+end
+
+-- Enterable marker for Client/TowerInterior: floor-0 centre, -Z towards the entrance (the
+-- collider frame has the entrance at +Z, so turn it round).
+local marker = Instance.new("Part")
+marker.Name = "InteriorFrame"
+marker.Anchored = true
+marker.CanCollide = false
+marker.CanQuery = false
+marker.CanTouch = false
+marker.Transparency = 1
+marker.Size = Vector3.new(1, 1, 1)
+marker.CFrame = at(0, 0, 0) * CFrame.Angles(0, math.pi, 0)
+marker:SetAttribute("Seed", SEED)
+marker:SetAttribute("FloorH", FLOOR_H)
+marker:SetAttribute("Walkable", table.concat(WALKABLE, ","))
+marker:SetAttribute("Width", HX * 2 - 2)
+marker:SetAttribute("Depth", HY * 2 - 2)
+-- Elevator core + the pads in front of it (collider frame y ELEVATOR_Y - 3 .. HY -> z here).
+marker:SetAttribute("CoreMin", Vector2.new(-15, ELEVATOR_Y - 4))
+marker:SetAttribute("CoreMax", Vector2.new(15, HY))
+marker.Parent = folder
+CollectionService:AddTag(marker, "Enterable")
 local pads: { [number]: BasePart } = {}
 for _, n in WALKABLE do
 	local z = n * FLOOR_H
