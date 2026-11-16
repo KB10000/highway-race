@@ -794,6 +794,10 @@ Config.Police = {
 	HideMaxMph = 12, -- stopped or crawling ...
 	CoverHeight = 70, -- ... with something solid this close overhead = hiding
 	HideEscapeRate = 2.5, -- the escape timer runs this much faster while hiding
+	-- Safe zones / garages (Nafis's SafeZones): no bust inside, cops wait at the edge, and the
+	-- escape timer runs this much faster (out of sight / still seen).
+	SafeZoneEscapeRate = 6,
+	SafeZoneEscapeRateSeen = 3,
 	DisguiseUnseen = 2, -- seconds out of sight before a repaint counts as a disguise
 	DisguiseStars = 2, -- stars a disguise removes (0 left = escaped)
 	DisguiseCooldown = 60,
