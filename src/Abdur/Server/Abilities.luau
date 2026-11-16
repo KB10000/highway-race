@@ -121,6 +121,12 @@ local function fireLaser(player: Player, car: Model, body: BasePart)
 	end
 	local _, size = car:GetBoundingBox()
 	local origin = body.Position + body.CFrame.LookVector * (math.max(size.X, size.Z) / 2 + 1) + Vector3.new(0, 1, 0)
+	-- The Prism model has a roof barrel (part LaserMuzzle): fire from its tip.
+	local muzzle = car:FindFirstChild("LaserMuzzle", true)
+	if muzzle and muzzle:IsA("BasePart") then
+		origin = muzzle.Position
+			+ body.CFrame.LookVector * (math.max(muzzle.Size.X, muzzle.Size.Y, muzzle.Size.Z) / 2 + 0.3)
+	end
 	local direction = body.CFrame.LookVector * AbilityConfig.Laser.Range
 	laserParams.FilterDescendantsInstances = include
 	local hit = if #include > 0 then workspace:Raycast(origin, direction, laserParams) else nil

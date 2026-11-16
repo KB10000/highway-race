@@ -71,6 +71,39 @@ local function rankColor(rank: string?): Color3
 	return if rank and RANK_COLORS[rank] then RANK_COLORS[rank] else Color3.fromRGB(255, 214, 10)
 end
 
+-- Level lock (play-test 2026-11-15: "you need at least level 10 to drive legendary and
+-- above cars"). Rarity from CarConfig (Nafis) or the tier stand-in; level from the
+-- player attribute AbdurLevel (Server/Progression). Returns the level needed, or nil.
+local function playerLevel(): number
+	local level = Players.LocalPlayer:GetAttribute("AbdurLevel")
+	return if typeof(level) == "number" then level else 1
+end
+local function carRarity(car: any): string
+	if typeof(car.Rarity) == "string" then
+		return car.Rarity
+	end
+	return Config.MysteryBox.TierRarity[math.clamp(car.Tier or 1, 1, #Config.MysteryBox.TierRarity)]
+end
+local function levelLock(car: any): number?
+	local need = Config.Progress.EliteDriveLevel
+	local index = 0
+	for i, rank in Config.MysteryBox.Ranks do
+		if rank.Id == carRarity(car) then
+			index = i
+		end
+	end
+	local eliteFrom = 0
+	for i, rank in Config.MysteryBox.Ranks do
+		if rank.Id == Config.Progress.EliteFromRarity then
+			eliteFrom = i
+		end
+	end
+	if index >= eliteFrom and playerLevel() < need then
+		return need
+	end
+	return nil
+end
+
 -- Price of palette paint `index`: its own price when the server sends ranked PaintInfo,
 -- else the flat PaintPrice; the factory colour (0) is free.
 local function paintPrice(state: Garage.State, index: number): number
@@ -855,8 +888,14 @@ function GarageShop.Start()
 		setBar(armorFill, (car.Armor or 0) / 80)
 		armorValue.Text = `{math.floor(car.Armor or 0)}%{delta(car.Armor or 0, driving and (driving.Armor or 0))}`
 
+		local lockedLevel = levelLock(car)
 		if car.Selected then
 			actionButton.Text = "DRIVING"
+			actionButton.BackgroundColor3 = COLORS.Disabled
+			actionButton.AutoButtonColor = false
+		elseif lockedLevel then
+			-- Legendary and up: you need the level first (Config.Progress.EliteDriveLevel).
+			actionButton.Text = `REACH LEVEL {lockedLevel} TO DRIVE  (YOU: LV {playerLevel()})`
 			actionButton.BackgroundColor3 = COLORS.Disabled
 			actionButton.AutoButtonColor = false
 		elseif car.Owned then
@@ -1000,6 +1039,11 @@ function GarageShop.Start()
 		local current = state
 		local car = findCar(pickedId)
 		if not current or not car or busy or car.Selected then
+			return
+		end
+		local lockedLevel = levelLock(car)
+		if lockedLevel then
+			showToast(`Legendary and up: reach level {lockedLevel} first`, false)
 			return
 		end
 		local id = car.Id

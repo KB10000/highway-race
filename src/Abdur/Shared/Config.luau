@@ -82,6 +82,9 @@ Config.Scoring = {
 -- Progression (Server/Progression, maths in ProgressMath): XP and levels, 3 daily
 -- missions, one-time achievements. Saved in Nafis's Abdur save slot (contract v5).
 Config.Progress = {
+	-- Legendary and higher cars need this player level to drive (play-test 2026-11-15).
+	EliteDriveLevel = 10,
+	EliteFromRarity = "Legendary",
 	-- XP from play
 	XpPerBankedScore = 0.1, -- banked run score x this
 	XpPerEscapeStar = 60, -- escaping at N stars = N x this
@@ -284,6 +287,8 @@ Config.MysteryBox = {
 	},
 	DuplicateRefund = 0.4, -- a car you already own pays back this fraction of its price
 	AnnounceFrom = "Legendary", -- server-wide message for this rank and above
+	-- Until CarConfig has Rarity per car, the tier (1-5) stands in for it.
+	TierRarity = { "Common", "Uncommon", "Rare", "Epic", "Legendary" },
 	CalamityPrice = 5000000, -- direct buy for a Calamity car (besides the box)
 }
 
@@ -359,6 +364,95 @@ Config.Paints = {
 		Color = { 255, 255, 255 },
 		Finish = "Chrome",
 		Effect = "Rainbow",
+	},
+}
+
+-- Nitro boost colours (Server/PaintShop "Boost*" actions, Client/BoostFX): bought with
+-- cash, one equipped at a time, shown to everyone while you boost (flame, light trail,
+-- glow) and on your own screen. Core = inside of the flame, Edge = outside and trail.
+-- Style: "Rainbow" cycles colours, "Void" is a black core with a red edge.
+Config.BoostColors = {
+	{
+		Id = "Stock",
+		Name = "Stock Blue",
+		Rank = "Common",
+		Price = 0,
+		Core = { 210, 235, 255 },
+		Edge = { 40, 120, 255 },
+	},
+	{
+		Id = "Inferno",
+		Name = "Inferno",
+		Rank = "Common",
+		Price = 5000,
+		Core = { 255, 240, 160 },
+		Edge = { 255, 90, 10 },
+	},
+	{
+		Id = "Toxic",
+		Name = "Toxic",
+		Rank = "Uncommon",
+		Price = 12000,
+		Core = { 230, 255, 180 },
+		Edge = { 90, 255, 30 },
+	},
+	{
+		Id = "Amethyst",
+		Name = "Amethyst",
+		Rank = "Rare",
+		Price = 25000,
+		Core = { 240, 210, 255 },
+		Edge = { 150, 50, 255 },
+	},
+	{
+		Id = "Bloodline",
+		Name = "Bloodline",
+		Rank = "Rare",
+		Price = 30000,
+		Core = { 255, 200, 200 },
+		Edge = { 220, 0, 20 },
+	},
+	{
+		Id = "Plasma",
+		Name = "Plasma Pink",
+		Rank = "Epic",
+		Price = 60000,
+		Core = { 255, 230, 250 },
+		Edge = { 255, 40, 180 },
+	},
+	{
+		Id = "Glacier",
+		Name = "Glacier",
+		Rank = "Epic",
+		Price = 75000,
+		Core = { 255, 255, 255 },
+		Edge = { 140, 230, 255 },
+	},
+	{
+		Id = "GoldRush",
+		Name = "Gold Rush",
+		Rank = "Legendary",
+		Price = 180000,
+		Core = { 255, 250, 210 },
+		Edge = { 255, 190, 30 },
+	},
+	{
+		Id = "Rainbow",
+		Name = "Rainbow Road",
+		Rank = "Mythic",
+		Price = 500000,
+		Core = { 255, 255, 255 },
+		Edge = { 255, 0, 0 },
+		Style = "Rainbow",
+	},
+	{
+		Id = "Void",
+		Name = "Void Burn",
+		Rank = "Calamity",
+		Price = 2000000,
+		Core = { 10, 0, 6 },
+		Edge = { 255, 20, 40 },
+		Style = "Void",
 	},
 }
 

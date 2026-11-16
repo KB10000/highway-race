@@ -160,6 +160,18 @@ function NitroDemolition.Start()
 		end
 		elapsed = 0
 		for _, player in Players:GetPlayers() do
+			-- Everyone sees each other's boost (Client/BoostFX): the car carries AbdurBoosting.
+			local car = Contract.GetPlayerCar(player)
+			if car then
+				local tank = car:GetAttribute(Names.ReadAttributes.Nitro)
+				local boosting = burning[player] == true
+					and typeof(tank) == "number"
+					and tank > 0.01
+					and not car:GetAttribute(Contract.Attributes.Wrecked)
+				if (car:GetAttribute("AbdurBoosting") == true) ~= boosting then
+					car:SetAttribute("AbdurBoosting", boosting or nil)
+				end
+			end
 			check(player)
 		end
 	end)

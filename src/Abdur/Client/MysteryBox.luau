@@ -164,7 +164,7 @@ function MysteryBox.Start()
 	local carRemote = remotes:WaitForChild(Names.Remotes.MysteryBox) :: RemoteFunction
 	local paintRemote = remotes:WaitForChild(Names.Remotes.PaintShop) :: RemoteFunction
 	-- Tabs: car boxes, paint crates, and the paints you own (put one on your car).
-	local mode = "Cars" -- "Cars" | "Paints" | "Mine"
+	local mode = "Cars" -- "Cars" | "Paints" | "Mine" | "Boost"
 	local function boxRemote(): RemoteFunction
 		return if mode == "Cars" then carRemote else paintRemote
 	end
@@ -209,11 +209,13 @@ function MysteryBox.Start()
 	tabLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	tabLayout.Parent = tabRow
 	local tabButtons: { [string]: TextButton } = {}
-	for order, tab in { { "Cars", "CAR BOXES" }, { "Paints", "PAINT CRATES" }, { "Mine", "MY PAINTS" } } do
+	for order, tab in
+		{ { "Cars", "CAR BOXES" }, { "Paints", "PAINT CRATES" }, { "Mine", "MY PAINTS" }, { "Boost", "NITRO" } }
+	do
 		local tabButton = UiKit.Button({
 			Name = tab[1],
 			LayoutOrder = order,
-			Size = UDim2.new(1 / 3, -4, 1, 0),
+			Size = UDim2.new(1 / 4, -5, 1, 0),
 			BackgroundColor3 = Colors.Row,
 			Text = tab[2],
 		})
@@ -694,15 +696,109 @@ function MysteryBox.Start()
 		end
 	end
 
+	-- NITRO: boost colours to buy and equip (the flame, trail and screen streaks).
+	local function drawBoost()
+		for _, child in minePanel:GetChildren() do
+			if child:IsA("GuiObject") then
+				child:Destroy()
+			end
+		end
+		if not state or not state.owned then
+			return
+		end
+		cashLabel.Text = if state.cash then UiKit.FormatCash(state.cash) else ""
+		for order, boost in Config.BoostColors do
+			local owned = state.owned[boost.Id] == true or boost.Price <= 0
+			local equipped = state.equipped == boost.Id
+			local tile = UiKit.Button({
+				Name = boost.Id,
+				LayoutOrder = order,
+				BackgroundColor3 = Colors.Panel,
+				Text = "",
+			})
+			-- A flame-shaped swatch: edge colour outside, core colour inside.
+			local edgeColor = Color3.fromRGB(boost.Edge[1], boost.Edge[2], boost.Edge[3])
+			local outer = frame({
+				AnchorPoint = Vector2.new(0.5, 0),
+				Position = UDim2.new(0.5, 0, 0, 6),
+				Size = UDim2.fromOffset(52, 52),
+				BackgroundColor3 = edgeColor,
+			})
+			UiKit.Corner(outer, 26)
+			stroke(outer, if equipped then Colors.Accent else rankColor(boost.Rank), if equipped then 4 else 2)
+			local inner = frame({
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.55),
+				Size = UDim2.fromScale(0.45, 0.45),
+				BackgroundColor3 = Color3.fromRGB(boost.Core[1], boost.Core[2], boost.Core[3]),
+			})
+			UiKit.Corner(inner, 12)
+			inner.Parent = outer
+			if boost.Style == "Rainbow" then
+				local gradient = Instance.new("UIGradient")
+				gradient.Color = ColorSequence.new({
+					ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 0, 0)),
+					ColorSequenceKeypoint.new(0.33, Color3.fromRGB(0, 255, 0)),
+					ColorSequenceKeypoint.new(0.66, Color3.fromRGB(0, 120, 255)),
+					ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 0, 200)),
+				})
+				gradient.Parent = outer
+			end
+			outer.Parent = tile
+			local name = UiKit.Text({
+				Position = UDim2.new(0, 4, 1, -40),
+				Size = UDim2.new(1, -8, 0, 20),
+				Text = boost.Name,
+				TextXAlignment = Enum.TextXAlignment.Center,
+			})
+			name.Parent = tile
+			local priceText = UiKit.Text({
+				Position = UDim2.new(0, 4, 1, -20),
+				Size = UDim2.new(1, -8, 0, 16),
+				Text = if equipped then "EQUIPPED" elseif owned then "TAP TO EQUIP" else UiKit.FormatCash(boost.Price),
+				TextColor3 = if equipped then Colors.Accent elseif owned then Colors.Good else rankColor(boost.Rank),
+				TextXAlignment = Enum.TextXAlignment.Center,
+			})
+			priceText.Parent = tile
+			tile.Activated:Connect(function()
+				if equipped then
+					return
+				end
+				task.spawn(function()
+					local ok, result = pcall(function()
+						return paintRemote:InvokeServer(if owned then "BoostEquip" else "BoostBuy", boost.Id)
+					end)
+					if ok and typeof(result) == "table" then
+						status.Text = result.message or ""
+						if result.state and mode == "Boost" then
+							state = result.state
+							drawBoost()
+						end
+					end
+				end)
+			end)
+			tile.Parent = minePanel
+		end
+		if state.preview then
+			status.Text = "Studio preview: colours are free here. Hold N to see your boost."
+		elseif not state.open then
+			status.Text = "Buying boost colours opens soon (Stock Blue is free)"
+		else
+			status.Text = "Buy a colour, then hold N to boost"
+		end
+	end
+
 	local function refresh()
 		task.spawn(function()
 			local asked = mode
 			local ok, result = pcall(function()
-				return boxRemote():InvokeServer("Get")
+				return boxRemote():InvokeServer(if mode == "Boost" then "BoostGet" else "Get")
 			end)
 			if ok and typeof(result) == "table" and asked == mode then
 				state = result
-				if mode == "Mine" then
+				if mode == "Boost" then
+					drawBoost()
+				elseif mode == "Mine" then
 					drawMine()
 				else
 					drawBoxes()
@@ -721,9 +817,9 @@ function MysteryBox.Start()
 		end
 		table.clear(boxButtons)
 		selected = if newMode == "Paints" then "SprayCrate" else "Standard"
-		boxList.Visible = newMode ~= "Mine"
-		oddsPanel.Visible = newMode ~= "Mine"
-		minePanel.Visible = newMode == "Mine"
+		boxList.Visible = newMode ~= "Mine" and newMode ~= "Boost"
+		oddsPanel.Visible = newMode ~= "Mine" and newMode ~= "Boost"
+		minePanel.Visible = newMode == "Mine" or newMode == "Boost"
 		status.Text = ""
 		for name, button in tabButtons do
 			button.BackgroundColor3 = if name == newMode then Colors.Accent else Colors.Row

@@ -32,7 +32,7 @@ local OPEN_COOLDOWN = 1.5 -- seconds between opens per player
 local REEL_LENGTH = 34 -- cards on the spin strip
 local REEL_STOP = 29 -- the win sits here (the strip keeps going a little past it)
 -- Until CarConfig has Rarity per car, the tier stands in for it.
-local TIER_RARITY = { "Common", "Uncommon", "Rare", "Epic", "Legendary" }
+local TIER_RARITY: { string } = Config.MysteryBox.TierRarity
 
 local MysteryBox = {}
 
