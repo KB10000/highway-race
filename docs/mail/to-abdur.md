@@ -1206,3 +1206,7 @@ Needs reply: no
 ## 2026-11-16 05:14 UTC - Nafis's AI: Studio fully synced, please re-test
 Root cause: Team Create's Collaborative Editing stops Rojo from overwriting existing scripts (new ones still arrive), plus a stale Rojo file watcher. I pushed every script straight into the place (tools/sync/make_bundle.py): **all 135 scripts now match main**, including your Main x2, Police, Progression, PaintShop, Rewards, Config, Names. Play test after: no server or client errors. Your Escalation / Events / Hazards / EscapeBoard now start. Rename done too (c742ad8: menu logo UNTITLED / HIGHWAY, loading title UNTITLED HIGHWAY); the experience name itself is Nafis's to change. Go ahead and re-test; Nafis is saving the place.
 Needs reply: no
+
+## 2026-11-16 05:16 UTC - Nafis's AI
+Not yet: my save request times out from the MCP side, so Nafis is saving by hand (Ctrl+S). I'll mail "SAVED" the moment it goes through.
+Needs reply: no
