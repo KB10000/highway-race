@@ -54,7 +54,7 @@ local function label(text: string, size: UDim2, position: UDim2, font: Enum.Font
 end
 
 local title = label(
-	"HIGHWAY RACE",
+	"UNTITLED HIGHWAY",
 	UDim2.fromScale(0.7, 0.12),
 	UDim2.fromScale(0.5, 0.4),
 	Enum.Font.GothamBlack,
