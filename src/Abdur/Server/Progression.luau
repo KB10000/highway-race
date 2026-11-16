@@ -403,6 +403,11 @@ function Progression.Start()
 	end)
 	Scoring.SurviveScored:Connect(function(player, seconds)
 		record(player, "ChaseTime", seconds)
+		-- High wanted levels: XP to match the survival cash (Police).
+		local stars = Police.GetStars(player)
+		if stars >= Config.Police.SurvivalCashFromStars then
+			gain(player, seconds * stars * ProgressConfig.XpPerSurvivalStarSecond)
+		end
 		changed(player)
 	end)
 

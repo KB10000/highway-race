@@ -21,6 +21,8 @@ local BoxMath = require(AbdurShared.BoxMath)
 local Config = require(AbdurShared.Config)
 local Names = require(AbdurShared.Names)
 local Progression = require(script.Parent.Progression)
+local Police = require(script.Parent.Police)
+local eventRemote = AbdurShared:WaitForChild("Remotes"):WaitForChild(Names.Remotes.Event) :: RemoteEvent
 
 local crateConfig: BoxMath.BoxConfig = Config.PaintCrates :: any
 local remotes = AbdurShared:WaitForChild("Remotes")
@@ -347,6 +349,10 @@ local function equip(player: Player, vehicleId: any, paintId: any): { [string]: 
 	local car = Contract.GetPlayerCar(player)
 	if car and car:GetAttribute("VehicleId") == vehicleId then
 		applyPaint(car, paintId)
+		-- A fresh coat while the cops have lost sight of you = a disguise.
+		if paintId then
+			Police.Disguise(player)
+		end
 	end
 	local paint = paintId and paintsById[paintId]
 	return {
@@ -354,6 +360,37 @@ local function equip(player: Player, vehicleId: any, paintId: any): { [string]: 
 		message = if paint then `{paint.Name} on` else "Back to your garage paint (next spawn)",
 		state = state(player),
 	}
+end
+
+-- Escaping at high stars unlocks cosmetics once (Config.Police.EscapeUnlocks).
+local function grantEscapeUnlocks(player: Player, stars: number)
+	local unlock = Config.Police.EscapeUnlocks[math.min(stars, Config.Police.MaxStars)]
+	if not unlock then
+		return
+	end
+	local names = {}
+	if unlock.Paint and paintsById[unlock.Paint] then
+		local saved = load(player)
+		if saved and not saved.owned[unlock.Paint] then
+			saved.owned[unlock.Paint] = true
+			store(player, saved)
+			table.insert(names, `{paintsById[unlock.Paint].Name} paint`)
+		end
+	end
+	if unlock.Boost and boostById[unlock.Boost] then
+		local boost = Progression.GetSaved(player, BOOST_KEY)
+		if boost then
+			boost.owned = if typeof(boost.owned) == "table" then boost.owned else {}
+			if not boost.owned[unlock.Boost] then
+				boost.owned[unlock.Boost] = true
+				Progression.SetSaved(player, BOOST_KEY, boost)
+				table.insert(names, `{boostById[unlock.Boost].Name} nitro`)
+			end
+		end
+	end
+	if #names > 0 then
+		eventRemote:FireClient(player, "Unlock", `{stars}-star escape: ` .. table.concat(names, " + "))
+	end
 end
 
 function PaintShop.Start()
@@ -383,6 +420,11 @@ function PaintShop.Start()
 				end
 			end
 		end)
+	end)
+	Police.ChaseEnded:Connect(function(player, result, stars)
+		if result == "Escaped" and typeof(stars) == "number" then
+			grantEscapeUnlocks(player, stars)
+		end
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		busy[player] = nil

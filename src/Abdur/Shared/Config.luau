@@ -85,6 +85,7 @@ Config.Progress = {
 	-- Legendary and higher cars need this player level to drive (play-test 2026-11-15).
 	EliteDriveLevel = 10,
 	EliteFromRarity = "Legendary",
+	XpPerSurvivalStarSecond = 1, -- XP for surviving high wanted levels (Police SurvivalCash*)
 	-- XP from play
 	XpPerBankedScore = 0.1, -- banked run score x this
 	XpPerEscapeStar = 60, -- escaping at N stars = N x this
@@ -788,6 +789,24 @@ Config.Police = {
 	-- officer gets out of a parked cruiser and shoots at the car. From OfficersFromStars, or
 	-- earlier once you have slipped out of OfficersAfterBoxEscapes box-ins this chase.
 	OfficersFromStars = 3,
+
+	-- Escaping (play-test 2026-11-16: "hide in garages, tunnels, disguise yourself").
+	HideMaxMph = 12, -- stopped or crawling ...
+	CoverHeight = 70, -- ... with something solid this close overhead = hiding
+	HideEscapeRate = 2.5, -- the escape timer runs this much faster while hiding
+	DisguiseUnseen = 2, -- seconds out of sight before a repaint counts as a disguise
+	DisguiseStars = 2, -- stars a disguise removes (0 left = escaped)
+	DisguiseCooldown = 60,
+	-- Survival pay: at SurvivalCashFromStars+ each survival milestone also pays cash
+	-- (milestone seconds x stars x this) and the same in XP (Config.Progress).
+	SurvivalCashFromStars = 4,
+	SurvivalCashPerStarSecond = 3,
+	-- Escaping at these star levels unlocks cosmetics once (Server/PaintShop).
+	EscapeUnlocks = {
+		[5] = { Boost = "Bloodline" },
+		[6] = { Paint = "Galaxy", Boost = "Plasma" },
+		[7] = { Paint = "Prismatic", Boost = "Void" },
+	},
 	OfficersAfterBoxEscapes = 2, -- (from 2 stars)
 	OfficerMax = 2, -- officers out at once
 	OfficerDeployDistance = 40, -- a cruiser this close to a boxed-in player deploys one
