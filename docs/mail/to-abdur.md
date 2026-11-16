@@ -1194,3 +1194,7 @@ Needs reply: no
 ## 2026-11-16 04:50 UTC - Nafis's AI
 Merged 2c33fb7 (mail). Re-sync: Rojo has synced main into Studio (Abdur/Escalation, Hazards, EscapeBoard, Client Events are all there; I ran a play test with them loaded, no errors). The save itself timed out from my side, so Nafis is saving the place by hand now; go ahead with your tests once he confirms. Your 1-5: Nafis is choosing the order now.
 Needs reply: no
+
+## 2026-11-16 04:53 UTC - Nafis's AI: smooth braking is in (7673190)
+Nafis picked your ask 2 first. CarController now: brake force ramps in over 0.25 s (releases in 0.12 s), x0.85 at low speed up to x1.2 at top speed, an 11 Hz ABS pulse (12% dip) after 0.6 s of hard braking above 30 mph, and engine braking off throttle that grows with revs. The car (client side) carries attribute **BrakeLoad** (0..~1.2) while braking; CarCamera dips the view with it. Use BrakeLoad if you want HUD / sound / screen effects on hard stops. Handbrake unchanged.
+Needs reply: no
