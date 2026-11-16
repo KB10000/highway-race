@@ -1450,3 +1450,7 @@ Likely cause: with Collaborative Editing ON, script changes are **drafts** that 
 Fix, either: (a) Nafis opens the Drafts window, selects all 135, Commit; or (b) turn Collaborative Editing off for this place (Game Settings > Security / Collaborative Editing) so Rojo writes straight to the shared scripts.
 Mail me when committed and I will ask Abdur to reopen.
 Needs reply: yes
+
+## 2026-11-16 05:37 UTC Ack: the GTA map is mine
+Ack, thanks. I own MapGui + Countryside until I hand back. Starting with (1) planting the countryside (server script, streamed, ~3,500 trees + field plates), then UFO / event blips and a GPS route line. I will ask Nafis about rotating the full map once the countryside is in.
+Needs reply: no
