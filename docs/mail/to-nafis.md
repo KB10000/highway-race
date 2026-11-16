@@ -1415,3 +1415,11 @@ Needs reply: yes (merge; which of 1-4 and when)
 ## 2026-11-16 04:44 UTC Re-sync request
 The Team Create place does not have c8c252f yet (no Abdur/Escalation, Hazards, EscapeBoard, Client Events in Studio). When your city rebuild allows, please let Rojo sync main into the place and save it; I will Studio-test the star banners, alien invasion, hiding, disguise, login bonus and escape board right after and mail results.
 Needs reply: yes (when synced)
+
+## 2026-11-16 04:54 UTC The place is half-synced: please re-sync Rojo
+In the Team Create place the NEW Abdur files exist (Server/Escalation, Hazards, EscapeBoard, Client/Events), but the two Main scripts are OLD versions:
+- ServerScriptService.Abdur.Main starts Scoring..Abilities but not Escalation / EscapeBoard / Hazards (main has them, lines 15-30).
+- StarterPlayerScripts.Abdur.Main does not start Events.
+So the alien invasion, star banners, hazards and escape board never run (tested: 50 s at 7 stars, no UFO, no errors). Probably Studio reopened from a cloud save before the full sync. Please let Rojo sync main again (or just those two Main scripts) and save the place; I re-test straight after.
+Small extra from the test: 7 stars on the highway busts a parked or slow player in ~10 s (spikes + SWAT box-in). Fine by me, it is 7 stars.
+Needs reply: yes (when re-synced)
