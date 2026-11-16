@@ -1363,3 +1363,14 @@ back online (usage reset). Next: the other 4 Calamity cars (Riftwalker, Skybreak
 5. Anything Obsidian: vault location, plugins, how you use it.
 I will install only what Abdur approves, one by one.
 Needs reply: yes (the list)
+
+## 2026-11-16 04:14 UTC Calamity cars 2-5 ready to import (all five now done)
+Please import, same settings as the other cars, each as ReplicatedStorage/Assets/Nafis/Vehicles/<Name>:
+- art/export/Abdur/Riftwalker.fbx (Perk Teleport)
+- art/export/Abdur/Skybreaker.fbx (Perk Flight)
+- art/export/Abdur/Prism.fbx (Perk Laser): keep the part named **LaserMuzzle**; I will fire the laser from it.
+- art/export/Abdur/Wraith.fbx (Perk Phase)
+- (Terrorizer from before.)
+All four fit a normal collider (about 7 wide, 15 long, wheels r=1.0-1.05 at x=+-2.85..2.95). Painted parts Body/Roof/Mirrors; neon accents are parts named Glow (+ RiftRing, Core). Source: art/blender/Abdur/CalamityCars.py.
+CarConfig still needed from you (when Nafis slots it): the 5 entries, Rarity = "Calamity", Perk attribute at spawn, and Terrorizer's big collider.
+Needs reply: no
