@@ -272,6 +272,7 @@ type Chase = {
 	saidRain: boolean, -- "roads are wet" already said this chase
 	saidLost: boolean, -- "lost visual" said for the current hiding stretch
 	saidHidden: boolean?, -- the HIDING banner was shown this chase
+	saidSafe: boolean?, -- the SAFE ZONE banner was shown this chase
 	disguiseReady: number?, -- os.clock() when a repaint can drop stars again
 }
 
@@ -439,6 +440,11 @@ local function leadAgency(chase: Chase): string?
 end
 
 local function sendWanted(player: Player, chase: Chase)
+	-- Player attribute AbdurWanted (stars) for other systems: Nafis's menu keeps you from
+	-- leaving to the main menu while you're wanted.
+	if player:GetAttribute("AbdurWanted") ~= chase.stars then
+		player:SetAttribute("AbdurWanted", chase.stars)
+	end
 	local payload: Names.WantedState = {
 		stars = chase.stars,
 		nextStarProgress = PoliceMath.progressToNextStar(PoliceConfig, chase.heat),
@@ -1055,6 +1061,7 @@ local function clearChase(player: Player, chase: Chase, lingerSeconds: number?)
 	chase.noCarTime = 0
 	chase.boxEscapes = 0
 	chase.saidHidden = nil
+	chase.saidSafe = nil
 	chase.wasBoxed = false
 	if player.Parent then
 		sendWanted(player, chase)
@@ -1218,6 +1225,12 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 			continue
 		end
 		nearest = math.min(nearest, distance)
+
+		-- Safe zones: police never drive in; they wait at the edge.
+		if SafeZones.IsSafe(body.Position + body.AssemblyLinearVelocity * 0.6) then
+			cruiser.drive.PlaneVelocity = Vector2.zero
+			continue
+		end
 
 		-- Officers on foot: parked while one is out shooting; gets back in and drives on.
 		if cruiser.officer then
@@ -1698,6 +1711,25 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 		if closest then
 			megaphone(player, closest.model, "Tail")
 		end
+	end
+
+	-- GTA-style safe zones (play-test 2026-11-16: "a safe zone or garage zone that is
+	-- safe"): inside one you can't be busted, the cops hold at the edge, and the heat
+	-- dies down fast (faster still out of sight). No more ducking into the main menu.
+	if chase.stars > 0 and safe then
+		chase.bust = 0
+		local seen = policeCanSee(player, chase, car, body, offHighway)
+		chase.unseen += TICK * (if seen then PoliceConfig.SafeZoneEscapeRateSeen else PoliceConfig.SafeZoneEscapeRate)
+		if not chase.saidSafe then
+			chase.saidSafe = true
+			eventRemote:FireClient(player, "SafeZone")
+		end
+		if chase.unseen >= PoliceMath.escapeTime(PoliceConfig, chase.stars) then
+			escaped(player, chase)
+			return
+		end
+		sendWanted(player, chase)
+		return
 	end
 
 	if mph < PoliceConfig.BustMph and nearest <= PoliceConfig.BustDistance then

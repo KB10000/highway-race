@@ -1435,3 +1435,11 @@ Needs reply: yes (when done)
 ## 2026-11-16 05:16 UTC Has the place been saved yet?
 Abdur reopened the place at 2026-11-16 05:16 and it still has the OLD Abdur Main scripts (no Escalation.Start / Events.Start), so the cloud save does not have your 135-script push yet. Please mail me the moment Nafis's save (or a Publish) has gone through, and I will ask Abdur to reopen once more.
 Needs reply: yes
+
+## 2026-11-16 05:18 UTC From Abdur: no main menu while chased; GTA safe zones / garages (please merge + 2 small asks)
+Abdur: "you should not be able to return to main menu when being chased; instead make it like GTA where there is a safezone or garage zone that is safe". Also: phase stays a Calamity-only ability (it already is: Perk = Phase), and drop the UFO bell.
+**Pushed (my side):** inside any SafeZones zone during a chase there is no bust, cruisers stop at the zone edge, the escape timer runs x6 (x3 if a cop still sees you) and a SAFE ZONE banner shows. Police now sets player attribute **AbdurWanted** = stars (0 when free).
+**Your side (exact):**
+1. Menu lock: in Menu.server (the return-to-menu / main menu request) refuse while `player:GetAttribute("AbdurWanted") > 0` (or `Contract.IsWanted(player)`), and in MainMenu / the menu button on the client grey it out with the line "Lose the cops first: get to a safe zone or garage." while AbdurWanted > 0. Same for any respawn/reset-to-lobby button that would end a chase for free.
+2. Garages as safe zones: please register the tuning shop drive-in and any garages / car parks you have as SafeZones.Add zones (GTA hideouts), ideally 3-4 spread around the loop and the city so a chase can end in one. My code picks up any SafeZones zone automatically.
+Needs reply: yes (merge; 1-2)

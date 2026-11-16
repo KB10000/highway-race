@@ -256,6 +256,14 @@ function Events.Start()
 			)
 		elseif kind == "Hidden" then
 			show("HIDING", "Out of sight under cover. Stay still.", Color3.fromRGB(200, 200, 210), 1.8)
+		elseif kind == "SafeZone" then
+			show(
+				"SAFE ZONE",
+				"The cops can't follow you in here. Lie low until the heat dies down.",
+				Color3.fromRGB(60, 220, 120),
+				2.8,
+				Color3.fromRGB(40, 200, 100)
+			)
 		elseif kind == "Disguised" then
 			show(
 				"DISGUISED",
