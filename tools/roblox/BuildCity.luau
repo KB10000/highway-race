@@ -650,7 +650,10 @@ boards.Parent = city
 local boardTemplate = template("RoadsideBillboard")
 local carriageway = Highway.GetRoadWidth() + 2 * Highway.ShoulderWidth
 local flip = false
-for along = 600, Highway.WrapAt - 600, 1400 do
+-- Highway.WrapAt is math.huge since the highway became the closed beltway, so the old
+-- "600 .. WrapAt - 600" loop never ended (it froze Studio and dropped the MCP link twice,
+-- 2026-11-15). Go once round the loop instead, placed in the beltway's own frame.
+for along = 600, Highway.LoopLength - 600, 1400 do
 	flip = not flip
 	local skip = along > hwA - 300 and along < hwB + 300
 	for _, range in City.Rivers do
@@ -661,8 +664,10 @@ for along = 600, Highway.WrapAt - 600, 1400 do
 	end
 	-- East side faces northbound drivers (who see it ahead), west side southbound ones.
 	local x = if flip then carriageway / 2 + 60 else Highway.GetSouthboundOffset() - carriageway / 2 - 60
-	local facing = if flip then -Highway.Direction else Highway.Direction
-	local base = City.Point(x, along) + Vector3.new(0, -0.1, 0)
+	local dirHere = Highway.DirectionAt(along)
+	local facing = if flip then -dirHere else dirHere
+	local onRoad = Highway.Point(along, x)
+	local base = Vector3.new(onRoad.X, Highway.Origin.Y - 0.1, onRoad.Z) -- on the ground, like before
 	local cf = CFrame.lookAt(base, base + facing)
 	local model: Model
 	if boardTemplate then
