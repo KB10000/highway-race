@@ -28,6 +28,7 @@ local shopRemote = remotes:WaitForChild(Names.Remotes.PaintShop) :: RemoteFuncti
 local announceRemote = remotes:WaitForChild(Names.Remotes.BoxAnnounce) :: RemoteEvent
 
 local SAVE_KEY = "Paints"
+local BOOST_KEY = "Boost"
 local PAINTED_PARTS = { Body = true, Roof = true, Mirrors = true }
 local APPLY_DELAY = 0.6 -- after Nafis's own paint goes on at spawn
 local REEL_LENGTH = 34
@@ -124,6 +125,86 @@ local function applyEquipped(player: Player)
 	if typeof(vehicleId) == "string" and saved.equipped[vehicleId] then
 		applyPaint(car, saved.equipped[vehicleId])
 	end
+	-- Nitro boost colour (any car you drive). Client/BoostFX reads it.
+	local boost = Progression.GetSaved(player, BOOST_KEY)
+	car:SetAttribute(
+		"AbdurBoostColor",
+		if boost and typeof(boost.equipped) == "string" then boost.equipped else "Stock"
+	)
+end
+
+-- Boost colours: { owned = { [id] = true }, equipped = id }. Stock is free and always owned.
+local boostById: { [string]: any } = {}
+for _, boost in Config.BoostColors do
+	boostById[boost.Id] = boost
+end
+
+local function boostState(player: Player): { [string]: any }
+	local saved = Progression.GetSaved(player, BOOST_KEY) or {}
+	local owned = if typeof(saved.owned) == "table" then saved.owned else {}
+	owned.Stock = true
+	local cashFn = contractFn("GetCash")
+	local okCash, cash = false, nil
+	if cashFn then
+		okCash, cash = pcall(cashFn, player)
+	end
+	return {
+		open = isLive(),
+		preview = isPreview(),
+		cash = if okCash and typeof(cash) == "number" then cash else nil,
+		owned = owned,
+		equipped = if typeof(saved.equipped) == "string" then saved.equipped else "Stock",
+	}
+end
+
+local function boostBuy(player: Player, boostId: any): { [string]: any }
+	local boost = if typeof(boostId) == "string" then boostById[boostId] else nil
+	if not boost then
+		return { ok = false, message = "Unknown colour" }
+	end
+	local saved = Progression.GetSaved(player, BOOST_KEY)
+	if not saved then
+		return { ok = false, message = "Still loading, try again" }
+	end
+	saved.owned = if typeof(saved.owned) == "table" then saved.owned else {}
+	if saved.owned[boost.Id] or boost.Price <= 0 then
+		return { ok = true, message = "Already yours", state = boostState(player) }
+	end
+	if not isLive() and not isPreview() then
+		return { ok = false, message = "Boost colours open soon", state = boostState(player) }
+	end
+	if isLive() then
+		local spend = contractFn("SpendCash") :: (Player, number) -> boolean
+		if spend(player, boost.Price) ~= true then
+			return { ok = false, message = "Not enough cash", state = boostState(player) }
+		end
+	end
+	saved.owned[boost.Id] = true
+	saved.equipped = boost.Id
+	Progression.SetSaved(player, BOOST_KEY, saved)
+	local car = Contract.GetPlayerCar(player)
+	if car then
+		car:SetAttribute("AbdurBoostColor", boost.Id)
+	end
+	return { ok = true, message = `{boost.Name} nitro unlocked`, state = boostState(player) }
+end
+
+local function boostEquip(player: Player, boostId: any): { [string]: any }
+	local saved = Progression.GetSaved(player, BOOST_KEY)
+	if not saved or typeof(boostId) ~= "string" or not boostById[boostId] then
+		return { ok = false, message = "Still loading, try again" }
+	end
+	local owned = if typeof(saved.owned) == "table" then saved.owned else {}
+	if boostId ~= "Stock" and not owned[boostId] then
+		return { ok = false, message = "Buy it first" }
+	end
+	saved.equipped = boostId
+	Progression.SetSaved(player, BOOST_KEY, saved)
+	local car = Contract.GetPlayerCar(player)
+	if car then
+		car:SetAttribute("AbdurBoostColor", boostId)
+	end
+	return { ok = true, message = `{boostById[boostId].Name} nitro on`, state = boostState(player) }
 end
 
 local function card(paintId: string, rank: string): Names.BoxCard
@@ -283,6 +364,12 @@ function PaintShop.Start()
 			return open(player, a)
 		elseif action == "Equip" then
 			return equip(player, a, b)
+		elseif action == "BoostGet" then
+			return boostState(player)
+		elseif action == "BoostBuy" then
+			return boostBuy(player, a)
+		elseif action == "BoostEquip" then
+			return boostEquip(player, a)
 		end
 		return nil
 	end

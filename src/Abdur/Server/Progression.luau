@@ -119,6 +119,11 @@ local function sendState(player: Player, session: Session)
 			goal = achievement.Goal,
 		})
 	end
+	-- Other systems (garage level lock, Nafis's Garage) read the level from here.
+	local level = ProgressMath.levelForXp(progressConfig, data.Xp)
+	if player:GetAttribute("AbdurLevel") ~= level then
+		player:SetAttribute("AbdurLevel", level)
+	end
 	local payload: Names.ProgressState = {
 		level = ProgressMath.levelForXp(progressConfig, data.Xp),
 		xp = data.Xp,
