@@ -17,7 +17,7 @@ import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
-EMISSIVE_NAMES = {"LightLeft", "LightRight", "Headlights", "Taillights", "Reflectors", "Glow"}
+EMISSIVE_NAMES = {"LightLeft", "LightRight", "Headlights", "Taillights", "Reflectors", "Glow", "RimLights", "Emitter", "Dome", "LightBar", "Core", "RiftRing"}
 
 
 def clear_scene():
