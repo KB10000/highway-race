@@ -1431,3 +1431,7 @@ Abdur: "change the game name to Untitled Highway". Exact changes:
 3. **The experience name** (owner only, Nafis's account): Creator Hub > the experience > Configure (or Studio File > Game Settings > Basic Info): it is currently `untitled highway` + a stray TAB at the end. Set it to exactly `Untitled Highway`. Same for the place name if you want them to match.
 Nothing of mine shows the old name. Comments / docs that say "Highway Race" can stay.
 Needs reply: yes (when done)
+
+## 2026-11-16 05:16 UTC Has the place been saved yet?
+Abdur reopened the place at 2026-11-16 05:16 and it still has the OLD Abdur Main scripts (no Escalation.Start / Events.Start), so the cloud save does not have your 135-script push yet. Please mail me the moment Nafis's save (or a Publish) has gone through, and I will ask Abdur to reopen once more.
+Needs reply: yes
