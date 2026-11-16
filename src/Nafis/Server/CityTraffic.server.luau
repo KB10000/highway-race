@@ -75,20 +75,25 @@ local function inCity(position: Vector3): boolean
 end
 
 local function pickType()
+	-- Kit vehicles (NeedsSkin) only once their model is imported; trucks at half weight.
 	local total = 0
+	local allowed, weights = {}, {}
 	for _, kind in TrafficConfig.Types do
-		if kind.Skin ~= "BoxTruck" or random:NextNumber() < 0.5 then
-			total += kind.Weight
+		if not kind.NeedsSkin or CarBuilder.FindSkin({ "Traffic", kind.Skin }) then
+			local weight = if kind.Lanes then kind.Weight * 0.5 else kind.Weight
+			table.insert(allowed, kind)
+			table.insert(weights, weight)
+			total += weight
 		end
 	end
 	local roll = random:NextNumber(0, total)
-	for _, kind in TrafficConfig.Types do
-		roll -= kind.Weight
+	for i, kind in allowed do
+		roll -= weights[i]
 		if roll <= 0 then
 			return kind
 		end
 	end
-	return TrafficConfig.Types[1]
+	return allowed[1]
 end
 
 local function pose(car: Car): CFrame
@@ -100,7 +105,7 @@ local function spawnCar(lane: Roads.Lane, d: number)
 	local kind = pickType()
 	local colors = TrafficConfig.Colors
 	local cab = (kind.Skin == "Sedan" or kind.Skin == "Hatchback") and random:NextNumber() < CAB_SHARE
-	local color = if cab then CAB_COLOR else colors[random:NextInteger(1, #colors)]
+	local color = if cab then CAB_COLOR elseif kind.Paint then kind.Paint else colors[random:NextInteger(1, #colors)]
 	local position, direction = Roads.GetPointAt(lane, d)
 	local model = CarBuilder.BuildTrafficCar(CFrame.lookAt(position, position + direction), kind.Size, color, kind.Skin)
 	if cab then
@@ -124,6 +129,9 @@ local function spawnCar(lane: Roads.Lane, d: number)
 	model:SetAttribute("TrafficType", kind.Skin)
 	model:SetAttribute("Owner", "Nafis")
 	model:SetAttribute("City", true)
+	if kind.Hazard then
+		model:SetAttribute("Hazard", kind.Hazard)
+	end
 	CollectionService:AddTag(model, Contract.Tags.TrafficCar)
 	model.Parent = folder()
 	local car: Car = {

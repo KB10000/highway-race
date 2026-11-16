@@ -976,6 +976,51 @@ local CarConfig = {
 			{ Skin = "Hatchback", Size = Vector3.new(6.8, 2.6, 12.5), Weight = 3 },
 			{ Skin = "SUV", Size = Vector3.new(7.2, 3.4, 15.5), Weight = 2 },
 			{ Skin = "BoxTruck", Size = Vector3.new(7.6, 4, 22), Weight = 1, Lanes = { 3, 4 } },
+			-- Abdur's traffic kit (art/blender/Abdur/TrafficKit.py -> art/export/Abdur/<Skin>.fbx,
+			-- import to Assets/Nafis/Traffic/<Skin>). NeedsSkin: never spawned as grey blocks,
+			-- only once the model is imported. Paint = fixed colour of the part named "Body".
+			-- Hazard = model attribute "Hazard" (Abdur's Server/Hazards blows up "Explosive").
+			{
+				Skin = "OilTanker",
+				Size = Vector3.new(7.6, 4, 26),
+				Weight = 0.7,
+				Lanes = { 3, 4 },
+				NeedsSkin = true,
+				Hazard = "Explosive",
+				Paint = Color3.fromRGB(200, 204, 212),
+			},
+			{
+				Skin = "CityBus",
+				Size = Vector3.new(8, 4, 28),
+				Weight = 0.8,
+				Lanes = { 3, 4 },
+				NeedsSkin = true,
+				Paint = Color3.fromRGB(242, 244, 247),
+			},
+			{
+				Skin = "SchoolBus",
+				Size = Vector3.new(7.6, 4, 24),
+				Weight = 0.6,
+				Lanes = { 3, 4 },
+				NeedsSkin = true,
+				Paint = Color3.fromRGB(255, 184, 0),
+			},
+			{
+				Skin = "GarbageTruck",
+				Size = Vector3.new(7.8, 4, 22),
+				Weight = 0.6,
+				Lanes = { 3, 4 },
+				NeedsSkin = true,
+				Paint = Color3.fromRGB(26, 115, 38),
+			},
+			{
+				Skin = "CementMixer",
+				Size = Vector3.new(7.8, 4, 22),
+				Weight = 0.6,
+				Lanes = { 3, 4 },
+				NeedsSkin = true,
+				Paint = Color3.fromRGB(217, 217, 209),
+			},
 		},
 		-- Emergency vehicles (Server/Traffic): a rare spawn, fast in lane 1 with lights and
 		-- siren; traffic makes way. Only spawned once their Blender model is imported.

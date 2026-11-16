@@ -163,7 +163,8 @@ local function pickType(lane: number)
 	local total = 0
 	local allowed = {}
 	for _, kind in TrafficConfig.Types do
-		if not kind.Lanes or table.find(kind.Lanes, lane) then
+		local imported = not kind.NeedsSkin or CarBuilder.FindSkin({ "Traffic", kind.Skin }) ~= nil
+		if imported and (not kind.Lanes or table.find(kind.Lanes, lane)) then
 			table.insert(allowed, kind)
 			total += kind.Weight
 		end
@@ -208,6 +209,7 @@ local function spawnTraffic(lane: number, south: boolean, along: number)
 	local paint = if emergency
 		then (if kind.Skin == "FireTruck" then Color3.fromRGB(190, 18, 18) else Color3.fromRGB(240, 240, 236))
 		elseif cab then Color3.fromRGB(245, 190, 20)
+		elseif kind.Paint then kind.Paint
 		else colors[random:NextInteger(1, #colors)]
 	local model = CarBuilder.BuildTrafficCar(CFrame.lookAt(position, position + heading), kind.Size, paint, kind.Skin)
 	if cab then
@@ -233,6 +235,9 @@ local function spawnTraffic(lane: number, south: boolean, along: number)
 		model:SetAttribute("Siren", true)
 	end
 	model:SetAttribute("TrafficType", kind.Skin)
+	if kind.Hazard then
+		model:SetAttribute("Hazard", kind.Hazard)
+	end
 	model:SetAttribute("Owner", "Nafis")
 	model:SetAttribute(Contract.Attributes.Speed, laneSpeed(lane))
 	CollectionService:AddTag(model, Contract.Tags.TrafficCar)
