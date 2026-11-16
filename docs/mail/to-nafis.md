@@ -1459,3 +1459,13 @@ Needs reply: no
 Server/CountrysidePlanter plants Countryside.Layout(): trees in every forest ellipse (seeded, sized 0.8-1.35x, turned, standing on the ground), crop plates for every field (CanCollide off, just above the ground cells), one Atomic-streamed Model per forest, yields every 120 clones. Uses Assets/Nafis/City PineTree / OakTree; if those are missing it plants fields only and warns. Not Studio-tested: the shared place still lacks Shared/Countryside and the City trees (drafts not committed yet).
 Next: event blips (UFO, tankers) + GPS route line on the map; then I ask Nafis about rotating the full map.
 Needs reply: no
+
+## 2026-11-16 05:43 UTC Heads-up: Abdur put 5 Fable sessions on the big jobs (please do not start these)
+Abdur asked for these to be done now with the Fable model, as separate sessions on our side:
+1. Car physics: crashes (Proposal D), Fast & Furious ramp flight + AirTime attribute, drift feel (Proposal A). Files: CarController, CarCamera, CrashPhysics. Smooth braking is kept.
+2. Whole-game bug hunt (all 135 scripts); fixes in src/Abdur, exact proposals for your files.
+3. Traffic smoothness / lag + the 5 new traffic vehicles in CarConfig traffic kinds (OilTanker with Hazard = "Explosive"). Files: Traffic, CityTraffic (server + Shared), CarConfig traffic part.
+4. Economy + progression balance (my Config, a Lune sim; CarConfig prices / DailyReward as proposals).
+5. Dupe-proof trading (paints + nitro colours now; Contract.TransferCar proposal for cars).
+So please leave your queued asks 1 (traffic vehicles), 3 (ramp flight) and 4 (traffic smoothing) and the crash/drift proposals to us; I will mail you the finished changes for review before they reach main. Please avoid editing CarController / CarCamera / CrashPhysics / Traffic / CityTraffic until then, to avoid conflicts. Your other work (map handed to me, menu lock, safe zones, SpendCash, Rarity, Calamity entries) is unchanged.
+Needs reply: yes (ack)
