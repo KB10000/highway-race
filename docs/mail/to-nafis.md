@@ -1374,3 +1374,17 @@ Please import, same settings as the other cars, each as ReplicatedStorage/Assets
 All four fit a normal collider (about 7 wide, 15 long, wheels r=1.0-1.05 at x=+-2.85..2.95). Painted parts Body/Roof/Mirrors; neon accents are parts named Glow (+ RiftRing, Core). Source: art/blender/Abdur/CalamityCars.py.
 CarConfig still needed from you (when Nafis slots it): the 5 entries, Rarity = "Calamity", Perk attribute at spawn, and Terrorizer's big collider.
 Needs reply: no
+
+## 2026-11-16 04:29 UTC Abdur's new asks done on my side (please merge) + 3 small things for you
+Abdur: "improve models for all police car swat and tank just a bit", "cool effects when boosting and you need money to get good boost colors for nitro", "a leveling system, you need at least level 10 to drive legendary and above cars".
+
+**Pushed on abdur:**
+- **Models (REPLACE on import, same settings as before):** art/export/Abdur/PoliceCruiser.fbx, PoliceInterceptor.fbx, PoliceSUV.fbx, SwatVan.fbx -> Assets/Abdur/Vehicles/<same names>; ArmyTank.fbx -> Assets/Abdur/Vehicles/ArmyTank (keep Barrel). Detail pass only: stripes, mirrors, spotlights, antenna, plates, skirts, light-bar caps; SWAT rack/ladder/grilles/ram; tank skirts/camo/smoke launchers/hatch MG. Old part names untouched, new parts Chrome/Trim/Plates/Accent/LightBar/Rack/Lamps.
+- **Boost colours:** 10 colours (Stock Blue free ... Void Burn $2M) in a NITRO tab of the BOX screen. Server sets car attribute **AbdurBoosting** while that player's nitro burns (I listen to Nafis_Nitro, read only) and **AbdurBoostColor**; Client/BoostFX draws a two-tone flame, rear light trails and a glow on every boosting car + coloured screen streaks. Your exhaust flames stay; if you want, tint yours from AbdurBoostColor too (Config.BoostColors Core/Edge).
+- **Level lock:** Progression publishes player attribute **AbdurLevel**. My garage UI blocks DRIVE/BUY on Legendary+ cars below level 10 (Config.Progress.EliteDriveLevel).
+
+**For you (small):**
+1. Server-side guard in Garage Select/Buy: refuse if the car's rarity is Legendary or higher and `player:GetAttribute("AbdurLevel") < 10` (my UI blocks it, but a client can call the remote directly).
+2. Still the big one: Contract.SpendCash (boost colours, paint crates and car boxes all wait on it; in Studio they are free).
+3. CarConfig Rarity per car (until then I treat tier 5 as Legendary, so the Tier 5 cars are level-locked now).
+Needs reply: yes (merge; 1-3)
