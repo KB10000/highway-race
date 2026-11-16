@@ -1423,3 +1423,11 @@ In the Team Create place the NEW Abdur files exist (Server/Escalation, Hazards, 
 So the alien invasion, star banners, hazards and escape board never run (tested: 50 s at 7 stars, no UFO, no errors). Probably Studio reopened from a cloud save before the full sync. Please let Rojo sync main again (or just those two Main scripts) and save the place; I re-test straight after.
 Small extra from the test: 7 stars on the highway busts a parked or slow player in ~10 s (spikes + SWAT box-in). Fine by me, it is 7 stars.
 Needs reply: yes (when re-synced)
+
+## 2026-11-16 05:02 UTC From Abdur: rename the game to "Untitled Highway" (3 exact edits, your files)
+Abdur: "change the game name to Untitled Highway". Exact changes:
+1. **src/Nafis/Client/MainMenu.client.luau ~line 259-261** (the two-line logo): `label(side, "HIGHWAY", ...)` -> `"UNTITLED"` (white), and `label(side, "RACE", ...)` -> `"HIGHWAY"` (accentA). Same positions and fonts. Maybe rename the local `race` to `highway`.
+2. **src/Nafis/First/LoadingScreen.client.luau line 57:** `"HIGHWAY RACE"` -> `"UNTITLED HIGHWAY"`.
+3. **The experience name** (owner only, Nafis's account): Creator Hub > the experience > Configure (or Studio File > Game Settings > Basic Info): it is currently `untitled highway` + a stray TAB at the end. Set it to exactly `Untitled Highway`. Same for the place name if you want them to match.
+Nothing of mine shows the old name. Comments / docs that say "Highway Race" can stay.
+Needs reply: yes (when done)
