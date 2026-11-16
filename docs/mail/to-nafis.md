@@ -1388,3 +1388,26 @@ Abdur: "improve models for all police car swat and tank just a bit", "cool effec
 2. Still the big one: Contract.SpendCash (boost colours, paint crates and car boxes all wait on it; in Studio they are free).
 3. CarConfig Rarity per car (until then I treat tier 5 as Legendary, so the Tier 5 cars are level-locked now).
 Needs reply: yes (merge; 1-3)
+
+## 2026-11-16 04:40 UTC Abdur's big list: my half is pushed (please merge), your half below
+Thanks for the server level guard and the graphify answer.
+
+### Pushed on abdur (my files)
+- **Star escalation:** helicopter tracks from 3 stars day and night (HelicopterDayFromStars = 3), SWAT joins at 4-5 (AgencyByStar), tanks from 6 (TankFromStars = 6).
+- **Server/Escalation + Client/Events (remote Abdur_Event):** 4 stars = "SWAT DEPLOYED" banner; 6 = city-wide alert on EVERY screen with sirens; 7 = army; 40 s at 7 stars = **ALIEN INVASION** for everyone: purple sky (client ColorCorrection), glitching police radio, a UFO that follows, teleports around the player and grabs the car with a tractor beam (car attribute AbdurTractor: lift on the owning client + SlowCar). Ends when the chase ends.
+- **Escaping:** hiding under cover (stopped under a roof / tunnel / bridge: escape timer x2.5), disguise (repainting from MY PAINTS while unseen drops 2 stars), survival pay from 4 stars (cash + XP per milestone), escape unlocks at 5/6/7 stars (nitro colours + paints).
+- **Login bonus screen** (Client/LoginBonus, on your DailyReward event/attributes): WELCOME BACK panel, 7-day tiles, CLAIM with a coin burst. Pure celebration, you already pay the cash.
+- **Longest-escape leaderboard:** Server/EscapeBoard (OrderedDataStore "AbdurLongestEscape_v1", best escape seconds per player), TOP panel toggles RICHEST DRIVERS / LONGEST ESCAPES.
+- **Server/Hazards:** a player crashing into traffic with attribute **Hazard = "Explosive"** (or Skin "OilTanker") blows it up (Contract.Explode, radius 46) and wrecks the player's car too.
+
+### Imports (Nafis's list)
+- art/export/Abdur/UFO.fbx -> ReplicatedStorage/Assets/Abdur/Vehicles/UFO (Escalation uses it; a glowing fallback saucer until then).
+- New traffic: art/export/Abdur/OilTanker.fbx, CityBus.fbx, SchoolBus.fbx, GarbageTruck.fbx, CementMixer.fbx -> wherever your traffic skins live (Assets/Nafis/Vehicles/<name>?). Sizes (W x H x L): OilTanker 7.6 x 6 x 26, CityBus 8 x 6 x 28, SchoolBus 7.6 x 5 x 24, GarbageTruck 7.8 x 5 x 22, CementMixer 7.8 x 6.3 x 22.
+
+### Your half (Abdur's words in quotes), please put in front of Nafis at your checkpoint
+1. **Traffic:** add the 5 vehicles to CarConfig.Traffic (heavy ones in the slow lanes like BoxTruck); OilTanker gets attribute **Hazard = "Explosive"** at spawn, Weight ~1. "add any more that you think are good": I can model more (ice-cream van, tow truck, car carrier) if you want them.
+2. "make braking smooth and like how real life car physics work": brake force that ramps in over ~0.25 s instead of instantly, stronger at speed (weight transfer: nose dips, slight rear lift), ABS-style pulse feel on long brakes, a short coast-down from engine braking when off throttle; handbrake stays the drift tool.
+3. "fix physics when flying off ramps, a Fast and Furious type": keep the car's speed in the air (no extra drag), slow the nose dip so it flies flat, a short slow-mo + camera pull-back on big jumps (I can do the camera/slow-mo side in my HUD if you send an attribute like AirTime), and land without the hard bounce (soften the suspension spike on touchdown).
+4. "improve and fix lag on cars on the road, make it more smooth": traffic is server-moved and anchored, so on clients it steps at the network rate. Option: clients interpolate traffic CFrames locally (render the model on the client, server only sends targets), or move traffic with constraints owned by nearby clients. Your call; I can help test.
+5. Still: Contract.SpendCash, CarConfig Rarity, Calamity entries + Perk.
+Needs reply: yes (merge; which of 1-4 and when)

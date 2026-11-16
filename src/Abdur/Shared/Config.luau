@@ -85,6 +85,7 @@ Config.Progress = {
 	-- Legendary and higher cars need this player level to drive (play-test 2026-11-15).
 	EliteDriveLevel = 10,
 	EliteFromRarity = "Legendary",
+	XpPerSurvivalStarSecond = 1, -- XP for surviving high wanted levels (Police SurvivalCash*)
 	-- XP from play
 	XpPerBankedScore = 0.1, -- banked run score x this
 	XpPerEscapeStar = 60, -- escaping at N stars = N x this
@@ -248,6 +249,8 @@ Config.Audio = {
 	-- tested loading in this experience by Nafis's AI (mail 2026-11-10 03:02). If it's ever
 	-- made private or removed, the siren just stays silent; swap the id here.
 	SirenSoundId = "rbxassetid://4832498807",
+	-- UFO arrival (Client/Events). Licensed audio only: put an original bell / hum id here.
+	UfoSoundId = "",
 	SirenVolume = 0.45,
 	SirenRollOffMin = 25, -- studs at full volume
 	SirenRollOffMax = 420,
@@ -499,6 +502,18 @@ Config.Abilities = {
 	Phase = { Name = "PHASE", Cooldown = 9, Duration = 4 },
 }
 
+-- Alien invasion (Server/Escalation): at 7 stars for Delay seconds a UFO arrives.
+Config.Aliens = {
+	Delay = 40, -- seconds at max stars before the aliens come
+	HoverHeight = 55,
+	BlinkEvery = { 4, 7 }, -- seconds between UFO teleports
+	BeamDelay = 3,
+	BeamEvery = 7, -- seconds between tractor beams
+	BeamTime = 3,
+	BeamSpeedKeep = 0.96, -- per 0.1 s tick while held in the beam
+	Lift = 1.08, -- tractor beam lift on the client (share of gravity: >1 = pulled up)
+}
+
 Config.Police = {
 	-- Heat needed for each star (index = stars). Stars never drop during a chase.
 	-- Option B (decision from Nafis, 2026-11-10): roughly doubles the time from 2 to 5 stars.
@@ -718,9 +733,11 @@ Config.Police = {
 		{ 1, 0, 0, 0, 0 },
 		{ 2, 1, 0, 0, 0 },
 		{ 1, 2, 0, 0, 0 },
-		{ 0, 2, 1, 0, 0 },
-		{ 0, 1, 2, 0, 0 },
-		{ 0, 0, 1, 2, 0 },
+		-- 4-5 stars: SWAT rolls in to surround you (play-test 2026-11-16: "at 4 stars SWAT
+		-- tries to surround"); 6: SWAT + army; 7: the army.
+		{ 0, 1, 1, 2, 0 },
+		{ 0, 0, 1, 3, 0 },
+		{ 0, 0, 0, 2, 1 },
 		{ 0, 0, 0, 1, 2 },
 	},
 	BumpFromStars = 2, -- rear-bumper taps that slow the player
@@ -750,12 +767,12 @@ Config.Police = {
 	SearchlightSweep = 38, -- studs the beam sweeps around you while searching
 	SearchlightWobble = 3, -- studs of wobble while it has you
 	HelicopterMaxSpeed = 150, -- studs/s: a fast car on the open highway can outrun it
-	HelicopterDayFromStars = 7, -- the army brings its helicopter by day too
+	HelicopterDayFromStars = 3, -- 3+ stars: a helicopter tracks you day and night (play-test 2026-11-16)
 
 	-- Army tank (7 stars, Server/ArmyTank): parks in the outer lane ahead and shells the road
 	-- where the player is heading. A red ring marks each landing spot ShellTelegraph seconds
 	-- before the blast, so a lane change dodges it.
-	TankFromStars = 7,
+	TankFromStars = 6, -- tanks shell the road (and your cover) from 6 stars
 	TankInterval = 14, -- seconds between tanks (one at a time)
 	TankAhead = 520, -- studs ahead of the player
 	TankLifetime = 30,
@@ -772,6 +789,24 @@ Config.Police = {
 	-- officer gets out of a parked cruiser and shoots at the car. From OfficersFromStars, or
 	-- earlier once you have slipped out of OfficersAfterBoxEscapes box-ins this chase.
 	OfficersFromStars = 3,
+
+	-- Escaping (play-test 2026-11-16: "hide in garages, tunnels, disguise yourself").
+	HideMaxMph = 12, -- stopped or crawling ...
+	CoverHeight = 70, -- ... with something solid this close overhead = hiding
+	HideEscapeRate = 2.5, -- the escape timer runs this much faster while hiding
+	DisguiseUnseen = 2, -- seconds out of sight before a repaint counts as a disguise
+	DisguiseStars = 2, -- stars a disguise removes (0 left = escaped)
+	DisguiseCooldown = 60,
+	-- Survival pay: at SurvivalCashFromStars+ each survival milestone also pays cash
+	-- (milestone seconds x stars x this) and the same in XP (Config.Progress).
+	SurvivalCashFromStars = 4,
+	SurvivalCashPerStarSecond = 3,
+	-- Escaping at these star levels unlocks cosmetics once (Server/PaintShop).
+	EscapeUnlocks = {
+		[5] = { Boost = "Bloodline" },
+		[6] = { Paint = "Galaxy", Boost = "Plasma" },
+		[7] = { Paint = "Prismatic", Boost = "Void" },
+	},
 	OfficersAfterBoxEscapes = 2, -- (from 2 stars)
 	OfficerMax = 2, -- officers out at once
 	OfficerDeployDistance = 40, -- a cruiser this close to a boxed-in player deploys one

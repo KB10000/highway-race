@@ -1,0 +1,282 @@
+--!strict
+-- The higher your stars, the crazier it gets (play-test 2026-11-16):
+--   4 stars  "SWAT DEPLOYED" (big banner for you; SWAT vans join, Config AgencyByStar)
+--   6 stars  city-wide alert: everyone's screen shows "CITY-WIDE ALERT" and hears the
+--            sirens; tanks start shelling (TankFromStars)
+--   7 stars  the army; and if you keep running for AlienDelay seconds: an ALIEN INVASION.
+--            Every player gets "ALIENS ARE INVADING", the sky turns purple, the police
+--            radio glitches, and a UFO arrives over you: it blinks (teleports) around you
+--            and grabs your car with a tractor beam (lifts and slows it).
+-- Events go to clients over Abdur_Event (Client/Events shows them). The UFO model is
+-- Assets/Abdur/Vehicles/UFO (Blender); a glowing fallback saucer is built if missing.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Contract = require(ReplicatedStorage.Shared.Contract)
+local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
+local Config = require(AbdurShared.Config)
+local Names = require(AbdurShared.Names)
+local Police = require(script.Parent.Police)
+
+local AlienConfig = Config.Aliens
+local eventRemote = AbdurShared:WaitForChild("Remotes"):WaitForChild(Names.Remotes.Event) :: RemoteEvent
+
+type Invasion = {
+	player: Player,
+	ufo: Model,
+	startedAt: number,
+	nextBlink: number,
+	nextBeam: number,
+	beamUntil: number,
+	beam: BasePart?,
+}
+
+local Escalation = {}
+
+local sevenSince: { [Player]: number } = {}
+local invasions: { [Player]: Invasion } = {}
+local random = Random.new()
+
+local function folder(): Folder
+	local abdur = workspace:FindFirstChild("Abdur") or Instance.new("Folder")
+	abdur.Name = "Abdur"
+	abdur.Parent = workspace
+	local f = abdur:FindFirstChild("Aliens")
+	if not f then
+		f = Instance.new("Folder")
+		f.Name = "Aliens"
+		f.Parent = abdur
+	end
+	return f :: Folder
+end
+
+local function neon(name: string, shape: Enum.PartType, size: Vector3, color: Color3, parent: Instance): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Shape = shape
+	part.Size = size
+	part.Color = color
+	part.Material = Enum.Material.Neon
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Parent = parent
+	return part
+end
+
+-- The UFO: the Blender model if imported, otherwise a glowing saucer.
+local function buildUfo(): Model
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local node: Instance? = assets
+	for _, name in { "Abdur", "Vehicles", "UFO" } do
+		node = node and node:FindFirstChild(name)
+	end
+	local model: Model
+	if node and node:IsA("Model") then
+		model = node:Clone()
+		for _, part in model:GetDescendants() do
+			if part:IsA("BasePart") then
+				part.Anchored = true
+				part.CanCollide = false
+				part.CanQuery = false
+				part.CanTouch = false
+			end
+		end
+	else
+		model = Instance.new("Model")
+		local hull = Instance.new("Part")
+		hull.Name = "Hull"
+		hull.Shape = Enum.PartType.Cylinder
+		hull.Size = Vector3.new(3, 34, 34)
+		hull.Color = Color3.fromRGB(120, 125, 140)
+		hull.Material = Enum.Material.Metal
+		hull.Anchored = true
+		hull.CanCollide = false
+		hull.CFrame = CFrame.Angles(0, 0, math.rad(90))
+		hull.Parent = model
+		local dome = neon("Dome", Enum.PartType.Ball, Vector3.new(14, 14, 14), Color3.fromRGB(80, 255, 140), model)
+		dome.Transparency = 0.35
+		dome.CFrame = CFrame.new(0, 2, 0)
+		local ring = neon("Ring", Enum.PartType.Cylinder, Vector3.new(1, 36, 36), Color3.fromRGB(170, 60, 255), model)
+		ring.CFrame = CFrame.new(0, -0.6, 0) * CFrame.Angles(0, 0, math.rad(90))
+		model.PrimaryPart = hull
+	end
+	model.Name = "UFO"
+	model:SetAttribute("Owner", Names.Owner)
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(150, 80, 255)
+	light.Range = 60
+	light.Brightness = 3
+	light.Parent = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
+	model.Parent = folder()
+	return model
+end
+
+local function hoverSpot(body: BasePart): CFrame
+	local ahead = body.Position + body.AssemblyLinearVelocity * 1.2
+	local offset = Vector3.new(random:NextNumber(-30, 30), AlienConfig.HoverHeight, random:NextNumber(-30, 30))
+	return CFrame.new(ahead + offset) * CFrame.Angles(0, random:NextNumber(0, math.pi * 2), 0)
+end
+
+local function flash(position: Vector3)
+	local ball = neon("Blink", Enum.PartType.Ball, Vector3.one * 6, Color3.fromRGB(170, 80, 255), folder())
+	ball.Position = position
+	TweenService:Create(ball, TweenInfo.new(0.5), { Size = Vector3.one * 40, Transparency = 1 }):Play()
+	task.delay(0.6, function()
+		ball:Destroy()
+	end)
+end
+
+local function endInvasion(player: Player)
+	local invasion = invasions[player]
+	if not invasion then
+		return
+	end
+	invasions[player] = nil
+	if invasion.beam then
+		invasion.beam:Destroy()
+	end
+	local car = Contract.GetPlayerCar(player)
+	if car then
+		car:SetAttribute("AbdurTractor", nil)
+	end
+	local ufo = invasion.ufo
+	-- Leaves straight up.
+	if ufo.Parent then
+		local pivot = ufo:GetPivot()
+		local value = Instance.new("CFrameValue")
+		value.Value = pivot
+		value.Changed:Connect(function(cf)
+			if ufo.Parent then
+				ufo:PivotTo(cf)
+			end
+		end)
+		TweenService:Create(value, TweenInfo.new(2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+			Value = pivot + Vector3.new(0, 600, 0),
+		}):Play()
+		task.delay(2.1, function()
+			value:Destroy()
+			ufo:Destroy()
+		end)
+	end
+	-- The sky goes back to normal for everyone once no invasion is left.
+	if next(invasions) == nil then
+		eventRemote:FireAllClients("InvasionOver")
+	end
+end
+
+local function startInvasion(player: Player, body: BasePart)
+	local ufo = buildUfo()
+	ufo:PivotTo(hoverSpot(body) + Vector3.new(0, 400, 0))
+	local now = os.clock()
+	invasions[player] = {
+		player = player,
+		ufo = ufo,
+		startedAt = now,
+		nextBlink = now + 2,
+		nextBeam = now + AlienConfig.BeamDelay,
+		beamUntil = 0,
+	}
+	eventRemote:FireAllClients("Invasion", player.DisplayName)
+end
+
+local function updateInvasion(invasion: Invasion, now: number)
+	local player = invasion.player
+	local car = Contract.GetPlayerCar(player)
+	local body = car and car.PrimaryPart
+	if not car or not body or not invasion.ufo.Parent then
+		endInvasion(player)
+		return
+	end
+	local ufo = invasion.ufo
+	-- Glide after the car; every few seconds blink (teleport) to a new spot.
+	if now >= invasion.nextBlink then
+		invasion.nextBlink = now + random:NextNumber(AlienConfig.BlinkEvery[1], AlienConfig.BlinkEvery[2])
+		flash(ufo:GetPivot().Position)
+		ufo:PivotTo(hoverSpot(body))
+		flash(ufo:GetPivot().Position)
+	else
+		local target = body.Position + Vector3.new(0, AlienConfig.HoverHeight, 0)
+		local pivot = ufo:GetPivot()
+		local position = pivot.Position:Lerp(target, 0.08)
+		ufo:PivotTo(CFrame.new(position) * pivot.Rotation * CFrame.Angles(0, 0.06, 0))
+	end
+	-- Tractor beam.
+	if now >= invasion.nextBeam and invasion.beamUntil == 0 then
+		invasion.beamUntil = now + AlienConfig.BeamTime
+		invasion.nextBeam = now + AlienConfig.BeamTime + AlienConfig.BeamEvery
+		car:SetAttribute("AbdurTractor", true)
+		eventRemote:FireClient(player, "Tractor")
+	end
+	if invasion.beamUntil > 0 then
+		if now >= invasion.beamUntil then
+			invasion.beamUntil = 0
+			car:SetAttribute("AbdurTractor", nil)
+			if invasion.beam then
+				invasion.beam:Destroy()
+				invasion.beam = nil
+			end
+		else
+			local top = ufo:GetPivot().Position
+			local bottom = body.Position
+			local length = math.max((top - bottom).Magnitude, 1)
+			local beam = invasion.beam
+				or neon("TractorBeam", Enum.PartType.Cylinder, Vector3.one, Color3.fromRGB(120, 255, 160), folder())
+			beam.Transparency = 0.55
+			beam.Size = Vector3.new(length, 16, 16)
+			beam.CFrame = CFrame.lookAt((top + bottom) / 2, bottom) * CFrame.Angles(0, math.rad(90), 0)
+			invasion.beam = beam
+			Contract.SlowCar(player, AlienConfig.BeamSpeedKeep)
+		end
+	end
+end
+
+function Escalation.Start()
+	Police.StarsChanged:Connect(function(player, stars)
+		if stars == 4 then
+			eventRemote:FireClient(player, "Swat")
+		elseif stars == 6 then
+			eventRemote:FireAllClients("CityAlert", player.DisplayName)
+		elseif stars >= 7 then
+			eventRemote:FireClient(player, "Army")
+		end
+	end)
+	Police.ChaseEnded:Connect(function(player)
+		sevenSince[player] = nil
+		endInvasion(player)
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		sevenSince[player] = nil
+		endInvasion(player)
+	end)
+	task.spawn(function()
+		while true do
+			local now = os.clock()
+			for _, player in Players:GetPlayers() do
+				local stars = Police.GetStars(player)
+				if stars >= Config.Police.MaxStars then
+					sevenSince[player] = sevenSince[player] or now
+					local car = Contract.GetPlayerCar(player)
+					local body = car and car.PrimaryPart
+					if body and not invasions[player] and now - sevenSince[player] >= AlienConfig.Delay then
+						startInvasion(player, body)
+					end
+				else
+					sevenSince[player] = nil
+					if invasions[player] then
+						endInvasion(player)
+					end
+				end
+			end
+			for _, invasion in invasions do
+				updateInvasion(invasion, now)
+			end
+			task.wait(0.1)
+		end
+	end)
+end
+
+return Escalation

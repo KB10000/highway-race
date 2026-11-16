@@ -36,6 +36,7 @@ local PoliceConfig = Config.Police
 local remotes = AbdurShared:WaitForChild("Remotes")
 local wantedRemote = remotes:WaitForChild(Names.Remotes.WantedState) :: RemoteEvent
 local resultRemote = remotes:WaitForChild(Names.Remotes.ChaseResult) :: RemoteEvent
+local eventRemote = remotes:WaitForChild(Names.Remotes.Event) :: RemoteEvent
 local megaphoneRemote = remotes:WaitForChild(Names.Remotes.Megaphone) :: RemoteEvent
 local random = Random.new()
 local Helicopter = require(script.Parent.Helicopter)
@@ -270,6 +271,8 @@ type Chase = {
 	saidSmoking: boolean, -- "suspect vehicle is smoking" already said this chase
 	saidRain: boolean, -- "roads are wet" already said this chase
 	saidLost: boolean, -- "lost visual" said for the current hiding stretch
+	saidHidden: boolean?, -- the HIDING banner was shown this chase
+	disguiseReady: number?, -- os.clock() when a repaint can drop stars again
 }
 
 -- Dispatch radio line about the chase (kind = MEGAPHONE_LINES key), at most one per
@@ -453,6 +456,20 @@ end
 local sightParams = RaycastParams.new()
 sightParams.FilterType = Enum.RaycastFilterType.Exclude
 sightParams.RespectCanCollide = true
+
+-- Whether something solid is overhead (a roof, a tunnel, a bridge deck): hiding spots.
+local coverParams = RaycastParams.new()
+coverParams.FilterType = Enum.RaycastFilterType.Exclude
+coverParams.RespectCanCollide = true
+local function isUnderCover(car: Model, body: BasePart): boolean
+	coverParams.FilterDescendantsInstances = { car }
+	local hit = workspace:Raycast(
+		body.Position + Vector3.new(0, 4, 0),
+		Vector3.new(0, PoliceConfig.CoverHeight, 0),
+		coverParams
+	)
+	return hit ~= nil and hit.Instance.Transparency < 0.9
+end
 
 local function policeCanSee(
 	player: Player,
@@ -1037,6 +1054,7 @@ local function clearChase(player: Player, chase: Chase, lingerSeconds: number?)
 	chase.bust = 0
 	chase.noCarTime = 0
 	chase.boxEscapes = 0
+	chase.saidHidden = nil
 	chase.wasBoxed = false
 	if player.Parent then
 		sendWanted(player, chase)
@@ -1693,7 +1711,14 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 	end
 
 	if not policeCanSee(player, chase, car, body, offHighway) then
-		chase.unseen += TICK
+		-- Hiding: stopped (or crawling) under cover (a garage, a tunnel, a bridge, a car
+		-- park) the escape timer runs HideEscapeRate times faster (play-test 2026-11-16).
+		local hiding = mph < PoliceConfig.HideMaxMph and isUnderCover(car, body)
+		chase.unseen += TICK * (if hiding then PoliceConfig.HideEscapeRate else 1)
+		if hiding and not chase.saidHidden then
+			chase.saidHidden = true
+			eventRemote:FireClient(player, "Hidden")
+		end
 		if offHighway and chase.unseen >= PoliceConfig.DispatchLostVisualAfter and not chase.saidLost then
 			chase.saidLost = dispatch(player, chase, "LostVisual")
 		end
@@ -1712,9 +1737,46 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 	chase.survived = seconds
 	if mark then
 		Scoring.Survived(player, mark, mark * PoliceConfig.SurvivalPointsPerSecond)
+		-- High wanted levels pay real money (and XP: Progression gives the same amount on
+		-- SurviveScored) the longer you last.
+		if chase.stars >= PoliceConfig.SurvivalCashFromStars then
+			local cash = math.floor(mark * chase.stars * PoliceConfig.SurvivalCashPerStarSecond)
+			local xp = math.floor(mark * chase.stars * Config.Progress.XpPerSurvivalStarSecond)
+			Contract.AwardCash(player, cash)
+			eventRemote:FireClient(
+				player,
+				"SurvivalReward",
+				{ time = PoliceMath.formatClock(mark), cash = cash, xp = xp }
+			)
+		end
 	end
 
 	sendWanted(player, chase)
+end
+
+-- Disguise (play-test 2026-11-16: "disguise yourself"): repainting your car while no cop
+-- has eyes on you (for DisguiseUnseen seconds) drops DisguiseStars stars; at low stars
+-- that's a clean escape. Server/PaintShop calls this when a paint is put on.
+function Police.Disguise(player: Player): boolean
+	local chase = chases[player]
+	local now = os.clock()
+	if not chase or chase.stars == 0 then
+		return false
+	end
+	if chase.unseen < PoliceConfig.DisguiseUnseen or now < (chase.disguiseReady or 0) then
+		return false
+	end
+	chase.disguiseReady = now + PoliceConfig.DisguiseCooldown
+	local newStars = chase.stars - PoliceConfig.DisguiseStars
+	eventRemote:FireClient(player, "Disguised")
+	if newStars <= 0 then
+		escaped(player, chase)
+	else
+		chase.stars = newStars
+		chase.heat = PoliceConfig.StarHeat[newStars]
+		sendWanted(player, chase)
+	end
+	return true
 end
 
 -- Adds heat; raising the star level spawns the extra police straight away.

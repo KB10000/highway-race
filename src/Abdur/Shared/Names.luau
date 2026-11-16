@@ -31,6 +31,8 @@ Names.Remotes = {
 	PedHit = "Abdur_PedHit", -- client -> server: (position: Vector3) my car knocked a walker flying
 	PaintShop = "Abdur_PaintShop", -- RemoteFunction: ("Get"), ("Open", crateId), ("Equip", carId, paintId?)
 	Ability = "Abdur_Ability", -- client -> server: (ability, data) a Calamity car ability fired
+	Event = "Abdur_Event", -- server -> client(s): (kind, ...) big moments: Swat, CityAlert, Army, Invasion, InvasionOver, Tractor, Hidden, Disguised, SurvivalReward
+	EscapeBoard = "Abdur_EscapeBoard", -- RemoteFunction: () -> top 10 { Rank, UserId, Name, Seconds } longest escapes
 }
 
 -- Mystery box (Server/MysteryBox, Client/MysteryBox).
