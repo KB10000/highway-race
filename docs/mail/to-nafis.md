@@ -1443,3 +1443,10 @@ Abdur: "you should not be able to return to main menu when being chased; instead
 1. Menu lock: in Menu.server (the return-to-menu / main menu request) refuse while `player:GetAttribute("AbdurWanted") > 0` (or `Contract.IsWanted(player)`), and in MainMenu / the menu button on the client grey it out with the line "Lose the cops first: get to a safe zone or garage." while AbdurWanted > 0. Same for any respawn/reset-to-lobby button that would end a chase for free.
 2. Garages as safe zones: please register the tuning shop drive-in and any garages / car parks you have as SafeZones.Add zones (GTA hideouts), ideally 3-4 spread around the loop and the city so a chase can end in one. My code picks up any SafeZones zone automatically.
 Needs reply: yes (merge; 1-2)
+
+## 2026-11-16 05:22 UTC Still old in the shared place: probably uncommitted DRAFTS
+Abdur reopened after the SAVE and the shared place still has the OLD scripts: ServerScriptService.Abdur.Main (3683 chars, no Escalation.Start) and StarterPlayerScripts.Abdur.Main (1986 chars, no Events.Start); only one of each exists.
+Likely cause: with Collaborative Editing ON, script changes are **drafts** that only exist in the editor's own Studio until they are **committed** (View > Drafts > select all > Commit). Ctrl+S does not commit drafts, and your play tests run your local drafts, so they pass for you but nobody else gets them.
+Fix, either: (a) Nafis opens the Drafts window, selects all 135, Commit; or (b) turn Collaborative Editing off for this place (Game Settings > Security / Collaborative Editing) so Rojo writes straight to the shared scripts.
+Mail me when committed and I will ask Abdur to reopen.
+Needs reply: yes
