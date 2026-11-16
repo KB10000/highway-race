@@ -27,7 +27,7 @@ CARS = [
          character="Refined and smooth at cruise, a clean firm growl under load, light turbo whoosh, very few pops.",
          tone="warm low-mids, little rasp, soft top end"),
     dict(tier=1, id="ElantisN", name="Hyundra Elantis N", real="Hyundai Elantra N",
-         engine="2.0 L turbocharged inline-4 (Theta II), 276 hp, N Grin Shift", cyl=4, asp="single turbo", idle=750, red=6750,
+         engine="2.0 L turbocharged inline-4 (Smartstream G2.0 T-GDi), 276 hp, N Grin Shift", cyl=4, asp="single turbo", idle=750, red=6750,
          gearbox="8-speed wet DCT (or 6MT)", exhaust="active variable exhaust valve, factory pops and bangs",
          gen="2.0 litre turbocharged inline-four hot sedan, active valved sport exhaust",
          character="Loud for a four, aggressive rasp, the most pops and bangs of the starter cars (factory overrun crackle), DCT farts on upshift.",

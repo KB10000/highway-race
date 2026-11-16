@@ -5,7 +5,7 @@ Open a car, read its character and mix targets, and say keep / change for anythi
 | Tier | Car | Real counterpart | Engine | Clips |
 |---|---|---|---|---|
 | Tier 1 Starter | [Akura TLS A-Spec](cars/T1-TLS.md) | Acura TLX A-Spec (2021+) | 2.0 L turbocharged inline-4 (K20C4), 272 hp | 53 |
-| Tier 1 Starter | [Hyundra Elantis N](cars/T1-ElantisN.md) | Hyundai Elantra N | 2.0 L turbocharged inline-4 (Theta II), 276 hp, N Grin Shift | 53 |
+| Tier 1 Starter | [Hyundra Elantis N](cars/T1-ElantisN.md) | Hyundai Elantra N | 2.0 L turbocharged inline-4 (Smartstream G2.0 T-GDi), 276 hp, N Grin Shift | 53 |
 | Tier 1 Starter | [Hondo Civix Type-RS](cars/T1-CivixR.md) | Honda Civic Type R (FL5) | 2.0 L turbocharged inline-4 (K20C1), 315 hp | 54 |
 | Tier 1 Starter | [Mersedez C3](cars/T1-MercC3.md) | Mercedes-Benz C300 (W206) | 2.0 L turbocharged inline-4 (M254) with 48 V mild hybrid, 255 hp | 55 |
 | Tier 2 Entry | [Avdi S5](cars/T2-AvdiS5.md) | Audi S5 (B8.5) | 3.0 L supercharged V6 (3.0 TFSI, roots-type blower), 333 hp | 51 |

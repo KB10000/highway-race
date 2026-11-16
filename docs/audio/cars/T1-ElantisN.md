@@ -1,7 +1,7 @@
 # Hyundra Elantis N — sound spec
 
 - **Real counterpart:** Hyundai Elantra N
-- **Engine:** 2.0 L turbocharged inline-4 (Theta II), 276 hp, N Grin Shift
+- **Engine:** 2.0 L turbocharged inline-4 (Smartstream G2.0 T-GDi), 276 hp, N Grin Shift
 - **Aspiration:** single turbo  |  **Gearbox:** 8-speed wet DCT (or 6MT)  |  **Exhaust:** active variable exhaust valve, factory pops and bangs
 - **Idle / redline:** 750 / 6750 rpm
 - **Character (what it must sound like):** Loud for a four, aggressive rasp, the most pops and bangs of the starter cars (factory overrun crackle), DCT farts on upshift.
