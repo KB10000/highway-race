@@ -13,6 +13,7 @@ local MysteryBox = require(script.Parent.MysteryBox)
 local PaintShop = require(script.Parent.PaintShop)
 local Abilities = require(script.Parent.Abilities)
 local Escalation = require(script.Parent.Escalation)
+local EscapeBoard = require(script.Parent.EscapeBoard)
 local NitroDemolition = require(script.Parent.NitroDemolition)
 
 Scoring.Start()
@@ -24,6 +25,7 @@ MysteryBox.Start() -- car spins by rarity (after Progression: pity counters live
 PaintShop.Start() -- rare paints from paint crates, put on your cars (after Progression)
 Abilities.Start() -- Calamity car abilities: teleport, flight, laser, phase (+ Terrorizer in NitroDemolition)
 Escalation.Start() -- 4/6/7-star intros and the alien invasion
+EscapeBoard.Start() -- longest-escape leaderboard (all servers)
 NitroDemolition.Start() -- nitro blasts straight through cars (Rocket League style)
 
 -- The live coach (Client/Tutorial) asks for a short 1-star chase to teach escaping. Only

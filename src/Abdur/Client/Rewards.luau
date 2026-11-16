@@ -14,8 +14,11 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Leaderboard = require(ReplicatedStorage.Shared.Leaderboard)
-local Names = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Names"))
+local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
+local Names = require(AbdurShared:WaitForChild("Names"))
+local PoliceMath = require(AbdurShared:WaitForChild("PoliceMath"))
 local UiKit = require(script.Parent.UiKit)
+local LoginBonus = require(script.Parent.LoginBonus)
 
 local Colors = UiKit.Colors
 local TOGGLE_KEY = Enum.KeyCode.L
@@ -155,6 +158,11 @@ function Rewards.Start()
 			return
 		end
 		shownReward = true
+		-- The big interactive WELCOME BACK screen (LoginBonus); the small card is the fallback
+		-- if it fails for any reason.
+		if pcall(LoginBonus.Show, amount, streak) then
+			return
+		end
 		cardTitle.Text = `DAILY REWARD +{UiKit.FormatCash(amount)}  ·  DAY {streak} STREAK`
 		for day, pip in pips do
 			pip.BackgroundColor3 = if day <= streak then Colors.Accent else Colors.Row
@@ -171,6 +179,21 @@ function Rewards.Start()
 	-- Leaderboard button + panel
 	local topButton = UiKit.MenuButton("TopButton", "TOP", "L", 3) -- shared menu bar, after GARAGE
 	local panel, list, footer, close = buildTopPanel(gui)
+	-- Two boards: richest drivers (Nafis) and longest police escapes (Server/EscapeBoard).
+	local boardMode = "Cash"
+	local modeButton = UiKit.Button({
+		Name = "BoardMode",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -60, 0, 10),
+		Size = UDim2.fromOffset(170, 32),
+		BackgroundColor3 = Colors.Row,
+		Text = "LONGEST ESCAPES",
+	})
+	local modeLimit = Instance.new("UITextSizeConstraint")
+	modeLimit.MaxTextSize = 14
+	modeLimit.Parent = modeButton
+	modeButton.Parent = panel
+	local escapeRemote = AbdurShared:WaitForChild("Remotes"):WaitForChild(Names.Remotes.EscapeBoard) :: RemoteFunction
 
 	local function renderTop(entries: { Leaderboard.Entry })
 		for _, child in list:GetChildren() do
@@ -182,7 +205,9 @@ function Rewards.Start()
 			footer.Text = "No scores yet. Escape a chase to get on the board!"
 			return
 		end
-		footer.Text = "Total cash ever earned, all servers. Updates every minute."
+		footer.Text = if boardMode == "Escapes"
+			then "Longest police chase escaped, all servers. Updates every minute."
+			else "Total cash ever earned, all servers. Updates every minute."
 		for _, entry in entries do
 			local mine = entry.UserId == player.UserId
 			local row = Instance.new("Frame")
@@ -213,9 +238,11 @@ function Rewards.Start()
 				AnchorPoint = Vector2.new(1, 0),
 				Position = UDim2.new(1, -10, 0.15, 0),
 				Size = UDim2.new(0.4, -10, 0.7, 0),
-				TextColor3 = Colors.Good,
+				TextColor3 = if boardMode == "Escapes" then Colors.Accent else Colors.Good,
 				TextXAlignment = Enum.TextXAlignment.Right,
-				Text = UiKit.FormatCash(entry.TotalEarned),
+				Text = if boardMode == "Escapes"
+					then PoliceMath.formatClock((entry :: any).Seconds or 0)
+					else UiKit.FormatCash(entry.TotalEarned),
 				Parent = row,
 			})
 		end
@@ -224,7 +251,12 @@ function Rewards.Start()
 	local function refreshTop()
 		footer.Text = "Loading..."
 		task.spawn(function()
-			local ok, entries = pcall(Leaderboard.GetTop)
+			local ok, entries = pcall(function(): any
+				if boardMode == "Escapes" then
+					return escapeRemote:InvokeServer()
+				end
+				return Leaderboard.GetTop()
+			end)
 			if ok and typeof(entries) == "table" then
 				renderTop(entries)
 			else
@@ -239,6 +271,12 @@ function Rewards.Start()
 			refreshTop()
 		end
 	end
+
+	modeButton.Activated:Connect(function()
+		boardMode = if boardMode == "Cash" then "Escapes" else "Cash"
+		modeButton.Text = if boardMode == "Cash" then "LONGEST ESCAPES" else "RICHEST DRIVERS"
+		refreshTop()
+	end)
 
 	topButton.Activated:Connect(function()
 		setOpen(not panel.Visible)
