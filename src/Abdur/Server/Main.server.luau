@@ -15,6 +15,7 @@ local Abilities = require(script.Parent.Abilities)
 local Escalation = require(script.Parent.Escalation)
 local EscapeBoard = require(script.Parent.EscapeBoard)
 local Hazards = require(script.Parent.Hazards)
+local CountrysidePlanter = require(script.Parent.CountrysidePlanter)
 local NitroDemolition = require(script.Parent.NitroDemolition)
 
 Scoring.Start()
@@ -28,6 +29,7 @@ Abilities.Start() -- Calamity car abilities: teleport, flight, laser, phase (+ T
 Escalation.Start() -- 4/6/7-star intros and the alien invasion
 EscapeBoard.Start() -- longest-escape leaderboard (all servers)
 Hazards.Start() -- oil tankers blow up (with you) when you crash into one
+CountrysidePlanter.Start() -- forests + fields round the beltway (Shared/Countryside, same as the map)
 NitroDemolition.Start() -- nitro blasts straight through cars (Rocket League style)
 
 -- The live coach (Client/Tutorial) asks for a short 1-star chase to teach escaping. Only
