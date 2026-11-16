@@ -90,4 +90,4 @@ Loops are checked against this (rpm / 60 x cylinders / 2).
 
 ## Nafis's notes
 
-(keep / change)
+2026-11-16: sound like the C8 **Z06** (naturally aspirated flat-plane LT6), not the twin-turbo ZR1.

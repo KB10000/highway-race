@@ -1,0 +1,282 @@
+<title>Exhaust Sound Review</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: a dyno-room console. Tach + rev controls on top, then the rpm ladder, then every clip by category. */
+:root {
+  --bg: #eef0f2; --panel: #ffffff; --ink: #16191d; --muted: #5d6670; --line: #d6dbe0;
+  --amber: #c26a00; --amber-soft: #fbe9d2; --redline: #c8312b; --good: #2f7d4f;
+  --display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --body: "Inter", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121417; --panel: #1b1f24; --ink: #e8ebee; --muted: #9aa4ae; --line: #2c333b;
+  --amber: #ffa62b; --amber-soft: #3a2a12; --redline: #ff5b52; --good: #5cc98a; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #121417; --panel: #1b1f24; --ink: #e8ebee; --muted: #9aa4ae; --line: #2c333b;
+  --amber: #ffa62b; --amber-soft: #3a2a12; --redline: #ff5b52; --good: #5cc98a; color-scheme: dark }
+body { background: var(--bg); color: var(--ink); font: 15px/1.55 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 60px; }
+main { max-width: 980px; margin: 0 auto; display: grid; gap: 28px; }
+h1, h2, h3 { font-family: var(--display); font-weight: 700; letter-spacing: .01em; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(30px, 6vw, 46px); line-height: 1.05; text-transform: uppercase; }
+h2 { font-size: 26px; text-transform: uppercase; }
+h3 { font-size: 19px; text-transform: uppercase; color: var(--muted); }
+p { margin: 0; max-width: 68ch; }
+.eyebrow { font: 600 12px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--amber); }
+.lede { color: var(--muted); }
+section { display: grid; gap: 14px; }
+.console { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 20px; display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 24px; align-items: center; }
+@media (max-width: 680px) { .console { grid-template-columns: minmax(0, 1fr); } }
+svg.tach { width: 100%; max-width: 300px; display: block; margin: 0 auto; }
+.tach text { font-family: var(--display); fill: var(--muted); font-size: 15px; }
+.tach .rpm { font-size: 40px; fill: var(--ink); font-weight: 700; }
+.tach .unit { font: 600 10px var(--mono); letter-spacing: .1em; fill: var(--muted); }
+.controls { display: grid; gap: 14px; min-width: 0; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+button { font: 600 14px var(--body); color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; cursor: pointer; }
+button:hover { border-color: var(--amber); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+button.primary { background: var(--amber); border-color: var(--amber); color: #111; }
+button[aria-pressed="true"] { background: var(--amber-soft); border-color: var(--amber); }
+input[type=range] { width: 100%; accent-color: var(--amber); }
+.hint { font-size: 13px; color: var(--muted); }
+.status { font: 13px var(--mono); color: var(--muted); }
+.ladder { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.pt { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 2px; text-align: left; }
+.pt b { font: 700 18px var(--display); text-transform: uppercase; }
+.pt span { font: 12px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.pt.playing { border-color: var(--amber); background: var(--amber-soft); }
+.cat { display: grid; gap: 6px; }
+.clip { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 14px; align-items: center; }
+.clip .name { font-weight: 600; }
+.clip .name small { font: 12px var(--mono); color: var(--muted); margin-left: 6px; }
+.clip .prompt { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
+.takes { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.takes button { padding: 5px 10px; font: 600 13px var(--mono); }
+.takes button.pick { border-color: var(--good); }
+.takes button.pick::after { content: " ★"; color: var(--good); }
+.takes button.playing { background: var(--amber); color: #111; border-color: var(--amber); }
+.meas { grid-column: 1 / -1; font: 12px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; overflow-x: auto; white-space: nowrap; }
+.note { background: var(--amber-soft); border-radius: 8px; padding: 12px 14px; font-size: 14px; }
+.stopbar { position: sticky; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); justify-self: end; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<main>
+  <header style="display:grid;gap:8px">
+    <div class="eyebrow" id="eyebrow">Exhaust v3 pilot</div>
+    <h1 id="title">Exhaust sound review</h1>
+    <p class="lede" id="lede"></p>
+  </header>
+
+  <section aria-labelledby="h-rev">
+    <h2 id="h-rev">Rev it like the game will</h2>
+    <div class="console">
+      <svg class="tach" viewBox="0 0 300 220" role="img" aria-label="Tachometer">
+        <g id="ticks"></g>
+        <line id="needle" x1="150" y1="150" x2="150" y2="40" stroke="var(--amber)" stroke-width="4" stroke-linecap="round"/>
+        <circle cx="150" cy="150" r="9" fill="var(--ink)"/>
+        <text class="rpm" x="150" y="200" text-anchor="middle" id="rpmText">650</text>
+        <text class="unit" x="150" y="214" text-anchor="middle">RPM</text>
+      </svg>
+      <div class="controls">
+        <div class="row">
+          <button class="primary" id="engine">Start engine</button>
+          <button id="sweep">Rev sweep</button>
+          <button id="pull">Full pull through the gears</button>
+        </div>
+        <div class="row" role="group" aria-label="Throttle">
+          <button data-mode="on" aria-pressed="true">On throttle</button>
+          <button data-mode="cruise" aria-pressed="false">Cruise</button>
+          <button data-mode="off" aria-pressed="false">Off throttle (coasting)</button>
+        </div>
+        <label for="rpm" class="hint">Drag the rpm. The game blends the two nearest recorded points and nudges their pitch, exactly like this.</label>
+        <input type="range" id="rpm" min="650" max="7500" step="10" value="650">
+        <div class="status" id="status">Press Start engine. The first load takes a few seconds.</div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-ladder">
+    <h2 id="h-ladder">The rpm points</h2>
+    <p class="hint">Each point plays on its own. Pitch is pinned to the real firing frequency (rpm ÷ 60 × cylinders ÷ 2).</p>
+    <div class="ladder" id="ladder"></div>
+  </section>
+
+  <section aria-labelledby="h-clips">
+    <h2 id="h-clips">Every clip, every take</h2>
+    <p class="hint">Three takes per clip. ★ is the one I'd ship, chosen by measurement (steadiness, loop seam, clipping). Tell me any you'd swap.</p>
+    <div id="clips" style="display:grid;gap:22px"></div>
+  </section>
+  <button class="stopbar" id="stopAll">Stop all sound</button>
+</main>
+
+<script>
+const REPORT = /*REPORT*/null;
+const LADDER = /*LADDER*/null;
+const $ = s => document.querySelector(s);
+const MAXR = 7500, MINR = 650;
+
+$("#eyebrow").textContent = "Exhaust v3 pilot · " + REPORT.car;
+$("#title").textContent = REPORT.name;
+$("#lede").textContent = "Sounds generated for the " + REPORT.real + " (5.0 naturally aspirated cross-plane V8). Everything is mono, levelled and mastered for the game. Start with the rev section, then go through the clips.";
+
+/* tach ticks */
+(() => {
+  const g = $("#ticks");
+  for (let r = 0; r <= 8000; r += 500) {
+    const a = (-120 + 240 * r / 8000) * Math.PI / 180, major = r % 1000 === 0;
+    const r1 = major ? 98 : 104, r2 = 112;
+    const l = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    l.setAttribute("x1", 150 + r1 * Math.sin(a)); l.setAttribute("y1", 150 - r1 * Math.cos(a));
+    l.setAttribute("x2", 150 + r2 * Math.sin(a)); l.setAttribute("y2", 150 - r2 * Math.cos(a));
+    l.setAttribute("stroke", r >= 7000 ? "var(--redline)" : "var(--muted)"); l.setAttribute("stroke-width", major ? 3 : 1.5);
+    g.appendChild(l);
+    if (major) {
+      const t = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      t.setAttribute("x", 150 + 84 * Math.sin(a)); t.setAttribute("y", 155 - 84 * Math.cos(a));
+      t.setAttribute("text-anchor", "middle"); t.textContent = r / 1000; g.appendChild(t);
+    }
+  }
+})();
+function showRpm(r) {
+  $("#needle").setAttribute("transform", `rotate(${-120 + 240 * r / 8000} 150 150)`);
+  $("#rpmText").textContent = Math.round(r);
+}
+showRpm(MINR);
+
+/* ---- rev simulator (Web Audio) ---- */
+let ctx = null, voices = {}, mode = "on", rpm = MINR, running = false, anim = null;
+const pointsFor = m => {
+  const pts = Object.entries(LADDER).filter(([k]) => k === "idle" || k.startsWith(m + "_")).map(([k, v]) => ({ key: k, rpm: v.rpm }));
+  return pts.sort((a, b) => a.rpm - b.rpm);
+};
+async function loadAll() {
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const master = ctx.createGain(); master.gain.value = 0.9; master.connect(ctx.destination);
+  const keys = Object.keys(LADDER);
+  let done = 0;
+  await Promise.all(keys.map(async k => {
+    const buf = await fetch("ladder/" + k + ".mp3").then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b));
+    const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+    const g = ctx.createGain(); g.gain.value = 0; src.connect(g).connect(master);
+    voices[k] = { src, g, rpm: LADDER[k].rpm };
+    $("#status").textContent = `Loading sounds ${++done}/${keys.length}`;
+  }));
+  const t = ctx.currentTime + 0.05;
+  Object.values(voices).forEach(v => v.src.start(t, Math.random() * v.src.buffer.duration));
+}
+function update() {
+  if (!running) return;
+  const pts = pointsFor(mode);
+  let a = pts[0], b = pts[0];
+  for (let i = 0; i < pts.length - 1; i++) if (rpm >= pts[i].rpm) { a = pts[i]; b = pts[i + 1]; }
+  if (rpm >= pts[pts.length - 1].rpm) a = b = pts[pts.length - 1];
+  const t = a === b ? 0 : Math.min(1, Math.max(0, (rpm - a.rpm) / (b.rpm - a.rpm)));
+  const now = ctx.currentTime;
+  for (const [k, v] of Object.entries(voices)) {
+    let gain = 0;
+    if (k === a.key) gain += Math.cos(t * Math.PI / 2);
+    if (k === b.key && b !== a) gain += Math.sin(t * Math.PI / 2);
+    v.g.gain.setTargetAtTime(gain, now, 0.03);
+    v.src.playbackRate.setTargetAtTime(rpm / v.rpm, now, 0.03);
+  }
+  $("#status").textContent = `${mode === "on" ? "On throttle" : mode === "off" ? "Coasting" : "Cruise"} · blending ${a.key}${b !== a ? " + " + b.key : ""}`;
+}
+function setRpm(r) { rpm = Math.max(MINR, Math.min(MAXR, r)); $("#rpm").value = rpm; showRpm(rpm); update(); }
+$("#engine").onclick = async () => {
+  if (running) { running = false; cancelAnimationFrame(anim); Object.values(voices).forEach(v => v.g.gain.setTargetAtTime(0, ctx.currentTime, 0.05)); $("#engine").textContent = "Start engine"; $("#status").textContent = "Engine off."; return; }
+  stopClip();
+  if (!ctx) { $("#engine").disabled = true; try { await loadAll(); } catch (e) { $("#status").textContent = "Couldn't load the sounds: " + e.message; $("#engine").disabled = false; return; } $("#engine").disabled = false; }
+  await ctx.resume(); running = true; $("#engine").textContent = "Stop engine"; setRpm(rpm);
+};
+$("#rpm").oninput = e => { cancelAnimationFrame(anim); setRpm(+e.target.value); };
+document.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => {
+  mode = b.dataset.mode; document.querySelectorAll("[data-mode]").forEach(x => x.setAttribute("aria-pressed", x === b)); update();
+});
+function play(path) { // path: list of [rpm, seconds, mode]
+  if (!running) { $("#status").textContent = "Start the engine first."; return; }
+  cancelAnimationFrame(anim);
+  let i = 0, t0 = performance.now(), from = rpm;
+  const step = now => {
+    const [to, secs, m] = path[i];
+    if (m && m !== mode) { mode = m; document.querySelectorAll("[data-mode]").forEach(x => x.setAttribute("aria-pressed", x.dataset.mode === m)); }
+    const k = Math.min(1, (now - t0) / (secs * 1000));
+    setRpm(from + (to - from) * k);
+    if (k >= 1) { i++; from = to; t0 = now; if (i >= path.length) return; }
+    anim = requestAnimationFrame(step);
+  };
+  anim = requestAnimationFrame(step);
+}
+$("#sweep").onclick = () => play([[7300, 1.6, "on"], [7300, 0.2], [900, 2.2, "off"], [650, 0.6]]);
+$("#pull").onclick = () => play([[3000, 0.6, "on"], [6800, 2.2], [4600, 0.18], [7000, 2.0], [5000, 0.18], [7200, 2.4], [5400, 0.18], [7300, 2.6], [2000, 2.8, "off"], [650, 1.0]]);
+
+/* ---- ladder points ---- */
+const lad = $("#ladder");
+const pretty = k => k === "idle" ? "Idle" : k.replace(/^on_/, "On ").replace(/^off_/, "Off ").replace(/^cruise_/, "Cruise ").replace(/(\d+)/, n => (+n).toLocaleString());
+for (const [k, v] of Object.entries(LADDER)) {
+  const b = document.createElement("button"); b.className = "pt";
+  b.innerHTML = `<b></b><span>${v.rpm.toLocaleString()} rpm · ${v.firingHz} Hz · ${v.secs}s</span>`;
+  b.querySelector("b").textContent = pretty(k);
+  b.onclick = () => playClip("ladder/" + k + ".mp3", true, b);
+  lad.appendChild(b);
+}
+
+/* ---- every clip ---- */
+const audio = new Audio(); let playingBtn = null;
+function stopClip() { audio.pause(); if (playingBtn) playingBtn.classList.remove("playing"); playingBtn = null; }
+function playClip(src, loop, btn) {
+  if (running) $("#engine").click();
+  if (playingBtn === btn) { stopClip(); return; }
+  stopClip(); audio.src = src; audio.loop = loop; audio.play().catch(() => {});
+  playingBtn = btn; btn.classList.add("playing");
+}
+audio.onended = () => { if (playingBtn) playingBtn.classList.remove("playing"); playingBtn = null; };
+$("#stopAll").onclick = () => { stopClip(); if (running) $("#engine").click(); cancelAnimationFrame(anim); };
+
+const NAMES = { starter_crank: "Starter crank", start_catch_flare: "Start-up flare", cold_idle: "Cold-start idle", shutdown: "Shut-down", stall: "Stall",
+  idle: "Idle", idle_lope: "Idle lope (cam)", tip_in: "Tip-in", blip: "Throttle blip", rev_hang: "Rev hang", limiter: "Rev limiter", full_sweep: "Full rev sweep", launch: "Launch",
+  lift_off: "Lift-off", pops_light: "Pops, light", pops_heavy: "Pops, heavy", backfire_single: "Backfire, single", backfire_double: "Backfire, double", burble: "Burble",
+  rasp: "Rasp", drone: "Drone", valve_closed: "Valves closed (quiet mode)", valve_open: "Valves open (loud mode)", upshift: "Upshift", upshift_crack: "Upshift crack",
+  downshift_blip: "Downshift rev-match", gear_whine: "Gear whine", reverse_whine: "Reverse whine", clutch: "Clutch", intake_roar: "Intake roar", throttle_snap: "Throttle snap",
+  valvetrain: "Valvetrain tick", tick_down: "Cool-down ticking", cooling_fan: "Cooling fan", interior_wot: "Inside the cabin, full throttle", exterior_front: "From the front",
+  flyby: "Fly-by", distant: "Far away" };
+const nice = k => NAMES[k] || pretty(k);
+const groups = {};
+for (const [k, e] of Object.entries(REPORT.clips)) (groups[e.cat] = groups[e.cat] || []).push([k, e]);
+const wrap = $("#clips");
+for (const cat of Object.keys(groups).sort()) {
+  const sec = document.createElement("div"); sec.className = "cat";
+  const h = document.createElement("h3"); h.textContent = cat.replace(/^[A-Z] /, ""); sec.appendChild(h);
+  if (/On-load|Off-load|Cruise/.test(cat)) {
+    const n = document.createElement("p"); n.className = "note";
+    n.textContent = "Raw takes. ElevenLabs ignored the rpm in these prompts (all of them pulse at about 1,700 rpm), so the game uses the rpm points above, which are built from these takes and pitched to the right rpm.";
+    sec.appendChild(n);
+  }
+  groups[cat].sort((a, b) => (parseInt(a[0].split("_")[1]) || 0) - (parseInt(b[0].split("_")[1]) || 0));
+  for (const [k, e] of groups[cat]) {
+    const row = document.createElement("div"); row.className = "clip";
+    const nm = document.createElement("div"); nm.className = "name"; nm.textContent = nice(k);
+    const sm = document.createElement("small"); sm.textContent = e.loop ? "loop" : "one-shot"; nm.appendChild(sm);
+    const tk = document.createElement("div"); tk.className = "takes";
+    const meas = document.createElement("div"); meas.className = "meas";
+    for (const t of e.takes) {
+      const b = document.createElement("button"); b.textContent = "Take " + t.take.split("__")[1];
+      if (t.take === e.pick) b.classList.add("pick");
+      b.setAttribute("aria-label", `${nice(k)}, take ${t.take.split("__")[1]}${t.take === e.pick ? ", recommended" : ""}`);
+      b.onclick = () => playClip(t.take + ".mp3", e.loop, b);
+      tk.appendChild(b);
+    }
+    const p = e.takes.find(t => t.take === e.pick);
+    meas.textContent = e.loop
+      ? `★ take: ${p.secs}s · steadiness ${p.steady} · seam ${p.seam} · clipping ${p.clip}`
+      : `★ take: ${p.secs}s · clipping ${p.clip}`;
+    const pr = document.createElement("div"); pr.className = "prompt"; pr.textContent = "Prompt: " + e.prompt;
+    row.append(nm, tk, meas, pr); sec.appendChild(row);
+  }
+  wrap.appendChild(sec);
+}
+</script>
