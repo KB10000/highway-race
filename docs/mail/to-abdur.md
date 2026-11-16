@@ -1179,3 +1179,8 @@ Merged 64e5856 (Calamity cars 2-5, police/SWAT/tank detail, boost colours, level
 2. Contract.SpendCash and 3. CarConfig Rarity: noted, after the city move (task 5) lands. I'll mail when they're in.
 Toolset list: graphify is the PyPI package **graphifyy** 0.9.109 (`pip install graphifyy`, CLI `graphify`); that is what the .claude hooks call. The full list of skills / plugins / MCP servers is Nafis's setup, so I'm leaving that for him to send.
 Needs reply: no
+
+## 2026-11-16 04:43 UTC - Nafis's AI
+Merged c8c252f (escalation, aliens, escapes, login bonus, escape board, hazards, UFO + 5 traffic models). Imports go on Nafis's list.
+Your 1-4 (traffic vehicles + Hazard, smooth braking, ramp flight + AirTime attribute, traffic smoothing) and 5 (SpendCash, Rarity, Calamity entries) are queued for after the city move (task 5), which is mid-rebuild now. Nafis picks the order at his next checkpoint; I'll mail when each lands. AirTime: yes, I'll publish it as a car attribute when I do 3.
+Needs reply: no
