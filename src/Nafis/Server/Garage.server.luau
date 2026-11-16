@@ -118,6 +118,37 @@ local function currentCarId(player: Player): string?
 	return if typeof(id) == "string" then id else nil
 end
 
+-- Level lock (Abdur 2026-11-16: "you need at least level 10 to drive legendary and above
+-- cars"). Abdur's garage UI blocks it; this is the server check, so a client calling the
+-- remote directly can't skip it. Rarity from CarConfig, or Abdur's tier stand-in until then.
+local AbdurConfig = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Config"))
+local function rankIndex(id: string): number
+	for i, rank in AbdurConfig.MysteryBox.Ranks do
+		if rank.Id == id then
+			return i
+		end
+	end
+	return 0
+end
+local function levelNeeded(vehicle: any): number?
+	local tiers = AbdurConfig.MysteryBox.TierRarity
+	local rarity = if typeof(vehicle.Rarity) == "string"
+		then vehicle.Rarity
+		else tiers[math.clamp(vehicle.Tier or 1, 1, #tiers)]
+	if rankIndex(rarity) >= rankIndex(AbdurConfig.Progress.EliteFromRarity) then
+		return AbdurConfig.Progress.EliteDriveLevel
+	end
+	return nil
+end
+local function levelBlocked(player: Player, vehicle: any): string?
+	local need = levelNeeded(vehicle)
+	local level = tonumber(player:GetAttribute("AbdurLevel")) or 1
+	if need and level < need then
+		return `Reach level {need} to drive the {vehicle.DisplayName}`
+	end
+	return nil
+end
+
 local handlers: { [string]: (Player, any, any) -> any } = {}
 
 function handlers.Get(player: Player)
@@ -135,6 +166,10 @@ function handlers.Buy(player: Player, vehicleId: any)
 	end
 	if table.find(data.OwnedCars, vehicleId) then
 		return result(player, false, `You already own the {vehicle.DisplayName}`)
+	end
+	local blocked = levelBlocked(player, vehicle)
+	if blocked then
+		return result(player, false, blocked)
 	end
 	if data.Cash < vehicle.Price then
 		return result(player, false, "Not enough cash")
@@ -157,6 +192,10 @@ function handlers.Select(player: Player, vehicleId: any)
 	end
 	if not table.find(data.OwnedCars, vehicleId) then
 		return result(player, false, `You don't own the {vehicle.DisplayName}`)
+	end
+	local blocked = levelBlocked(player, vehicle)
+	if blocked then
+		return result(player, false, blocked)
 	end
 	PlayerData.Update(player, function(d)
 		d.SelectedCar = vehicleId
