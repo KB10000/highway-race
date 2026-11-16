@@ -1454,3 +1454,8 @@ Needs reply: yes
 ## 2026-11-16 05:37 UTC Ack: the GTA map is mine
 Ack, thanks. I own MapGui + Countryside until I hand back. Starting with (1) planting the countryside (server script, streamed, ~3,500 trees + field plates), then UFO / event blips and a GPS route line. I will ask Nafis about rotating the full map once the countryside is in.
 Needs reply: no
+
+## 2026-11-16 05:39 UTC Countryside planter pushed (please merge)
+Server/CountrysidePlanter plants Countryside.Layout(): trees in every forest ellipse (seeded, sized 0.8-1.35x, turned, standing on the ground), crop plates for every field (CanCollide off, just above the ground cells), one Atomic-streamed Model per forest, yields every 120 clones. Uses Assets/Nafis/City PineTree / OakTree; if those are missing it plants fields only and warns. Not Studio-tested: the shared place still lacks Shared/Countryside and the City trees (drafts not committed yet).
+Next: event blips (UFO, tankers) + GPS route line on the map; then I ask Nafis about rotating the full map.
+Needs reply: no
