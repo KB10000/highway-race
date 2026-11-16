@@ -12,6 +12,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
+local CityLayout = require(ReplicatedStorage.Shared.CityLayout)
 local Highway = Contract.Highway
 
 -- Direction of travel and right vector of the beltway at a world position (they turn on
@@ -29,8 +30,8 @@ local function onGridRoad(position: Vector3): boolean
 	if lateral > Highway.GetSouthboundOffset() - 50 and lateral < 50 then
 		return true
 	end
-	local rel = position - Highway.Origin
-	local a, x = rel:Dot(Highway.Direction), rel:Dot(Highway.GetRight())
+	-- City grid in city-local coordinates (follows CityLayout's offset when the city moves).
+	local x, a = CityLayout.ToLocal(position)
 	return a > 2700 and a < 10600 and math.abs(x) < 1500
 end
 local Units = Contract.Units
@@ -121,6 +122,16 @@ local drifting = false
 local HANDBRAKE_ACTION = "NafisHandbrake"
 local HANDBRAKE_PATH = 1.8 -- path turn rate multiplier while the handbrake is pulled
 local HANDBRAKE_DECEL = 0.3 -- share of the car's brake strength
+-- Smooth braking (Abdur / Nafis 2026-11-16: "make braking smooth and like how real life car
+-- physics work"): the pedal force ramps in instead of snapping on, bites harder at speed,
+-- pulses like ABS on a long hard stop, and lifting off the throttle at high revs gives a short
+-- engine-braking coast-down.
+local BRAKE_RAMP = 0.25 -- seconds for the brakes to reach full force
+local BRAKE_RELEASE = 0.12 -- seconds to let go
+local ABS_AFTER = 0.6 -- seconds of hard braking before the ABS pulse
+local ABS_HZ = 11
+local ABS_DEPTH = 0.12 -- share of the brake force the pulse takes away at its low point
+local ENGINE_BRAKE = 1.2 -- extra coast at the rev limiter (x CoastMph)
 local handbrake = false
 -- Nitro (N / R1 / NITRO button): while held and the car's server-owned 'Nitro' tank
 -- (Server/Nitro) has some left, top speed and acceleration jump. Sets the local
@@ -218,6 +229,9 @@ type Active = {
 	gearbox: Transmission.State,
 	speed: number,
 	lastCrash: number,
+	lastScrape: number,
+	brakeLevel: number, -- 0..1, the brake force ramping in (smooth braking)
+	brakeHeld: number, -- seconds the brake has been held (ABS pulse after a while)
 	connections: { RBXScriptConnection },
 	-- Crash physics: set while the car is a free-physics wreck (no control).
 	wreckedAt: number?,
@@ -656,7 +670,11 @@ local function onTouched(hit: BasePart)
 			-- A barrier stops you sideways: the impact is the sideways speed (scaled up,
 			-- a concrete wall is far harder than another car).
 			crash(current, hit, CarConfig.Crash.SpeedKeep, Units.StudsPerSecondToMph(sideways) * 1.4)
-		else
+		elseif os.clock() - current.lastScrape > 0.1 then
+			-- Touched fires for every barrier piece and every frame of contact; without this
+			-- limit a long grind multiplied the speed down to a dead stop with no crash
+			-- (play-test bug 2026-11-15). At most 10 scrapes a second: about 14% a second.
+			current.lastScrape = os.clock()
 			current.speed *= CarConfig.Crash.BarrierScrapeKeep
 			CarSounds.Scrape()
 			scrapeSparks(current.body, hit)
@@ -697,6 +715,9 @@ local function startDriving(humanoid: Humanoid, seat: VehicleSeat)
 		gearbox = Transmission.new(preferredMode),
 		speed = 0,
 		lastCrash = 0,
+		lastScrape = 0,
+		brakeLevel = 0,
+		brakeHeld = 0,
 		connections = {},
 		wreckedAt = nil,
 		wreckDoneSent = false,
@@ -921,16 +942,35 @@ local function step(dt: number)
 		end
 	elseif throttle < -0.05 then
 		if speed > 0 then
+			current.brakeHeld += dt
+			current.brakeLevel = math.min(current.brakeLevel + dt / BRAKE_RAMP, 1)
+			-- Stronger at speed (downforce, weight thrown onto the front tyres).
+			local atSpeed = 0.85 + 0.35 * math.min(speed / stats.maxSpeed, 1)
 			-- Brakes bite harder in the last few mph so a held brake flips into reverse quickly.
 			local bite = if speed < 15 then 1.8 else 1
-			speed = math.max(speed - stats.brake * bite * -throttle * dt, 0)
+			local abs = 1
+			if current.brakeHeld > ABS_AFTER and speed > 30 and -throttle > 0.8 then
+				abs = 1 - ABS_DEPTH * (0.5 + 0.5 * math.sin(now * math.pi * 2 * ABS_HZ))
+			end
+			local force = stats.brake * bite * atSpeed * abs * current.brakeLevel * -throttle
+			speed = math.max(speed - force * dt, 0)
+			current.car:SetAttribute("BrakeLoad", current.brakeLevel * atSpeed)
 		else
 			speed -= stats.accel * 0.9 * -throttle * dt
 		end
 	elseif speed > 0 then
-		speed = math.max(speed - stats.coast * dt, 0)
+		-- Engine braking: lifting off high in the revs slows the car a little more.
+		local revs = Transmission.RpmFraction(current.gearbox)
+		speed = math.max(speed - stats.coast * (1 + ENGINE_BRAKE * revs) * dt, 0)
 	else
 		speed = math.min(speed + stats.coast * dt, 0)
+	end
+	if not (throttle < -0.05 and speed > 0) then
+		current.brakeHeld = 0
+		current.brakeLevel = math.max(current.brakeLevel - dt / BRAKE_RELEASE, 0)
+		if current.car:GetAttribute("BrakeLoad") then
+			current.car:SetAttribute("BrakeLoad", if current.brakeLevel > 0 then current.brakeLevel else nil)
+		end
 	end
 	speed = math.clamp(speed, -stats.maxReverse, stats.maxSpeed)
 	-- Blown tyres: top speed falls from ~55% to ~30% over 8 s, bleeding off gradually.

@@ -256,10 +256,11 @@ local function buildUi(state: any)
 	side.BackgroundTransparency = 1
 	side.Size = UDim2.fromScale(1, 1)
 	side.Parent = root
-	local logo = label(side, "HIGHWAY", 70, 210, 520, 90, Enum.FontWeight.Heavy, WHITE)
+	-- Game name "Untitled Highway" (Abdur 2026-11-16).
+	local logo = label(side, "UNTITLED", 70, 210, 520, 90, Enum.FontWeight.Heavy, WHITE)
 	logo.FontFace = font(Enum.FontWeight.Heavy, true)
-	local race = label(side, "RACE", 70, 290, 520, 90, Enum.FontWeight.Heavy, accentA)
-	race.FontFace = font(Enum.FontWeight.Heavy, true)
+	local highway = label(side, "HIGHWAY", 70, 290, 520, 90, Enum.FontWeight.Heavy, accentA)
+	highway.FontFace = font(Enum.FontWeight.Heavy, true)
 
 	local function menuButton(t: string, hint: string?, y: number, h: number, primary: boolean): TextButton
 		local b = Instance.new("TextButton")

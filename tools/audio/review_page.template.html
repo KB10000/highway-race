@@ -1,0 +1,171 @@
+<title>Engine Sound Review</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: a dyno-room spec sheet. Engine families stack down the page; each one is a
+   card with the cars that use it and its clips grouped by what the sound is for. */
+:root {
+  --bg: #eef0f2; --panel: #ffffff; --ink: #15181d; --muted: #5b6370; --line: #d7dbe0;
+  --accent: #e2531f; --accent-ink: #ffffff; --chip: #f4f5f7; --live: #e2531f;
+  --display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --body: "Inter", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111317; --panel: #1a1d22; --ink: #eceef1; --muted: #9aa2ad; --line: #2b3038;
+  --accent: #ff6a35; --accent-ink: #14100e; --chip: #22262d; --live: #ff6a35; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #111317; --panel: #1a1d22; --ink: #eceef1; --muted: #9aa2ad; --line: #2b3038;
+  --accent: #ff6a35; --accent-ink: #14100e; --chip: #22262d; --live: #ff6a35; color-scheme: dark }
+body { background: var(--bg); color: var(--ink); font-family: var(--body); line-height: 1.45;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 28px 64px; display: grid; gap: 22px; }
+header { display: grid; gap: 8px; }
+h1 { font-family: var(--display); font-weight: 700; font-size: clamp(32px, 6vw, 52px); letter-spacing: .01em; margin: 0; text-transform: uppercase; text-wrap: balance; }
+.lede { color: var(--muted); max-width: 68ch; margin: 0; }
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); padding-block: 10px;
+  display: flex; flex-wrap: wrap; gap: 10px; align-items: center; border-bottom: 1px solid var(--line); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.now { font-family: var(--mono); font-size: 13px; color: var(--muted); min-width: 0; flex: 1 1 240px; overflow-wrap: anywhere; }
+.now b { color: var(--ink); font-weight: 500; }
+.toggle { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--muted); }
+button { font: inherit; cursor: pointer; }
+.stop { background: var(--chip); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; }
+.jump { display: flex; flex-wrap: wrap; gap: 6px; }
+.jump a { font-family: var(--mono); font-size: 12px; color: var(--ink); text-decoration: none; background: var(--chip); border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; }
+.jump a:hover, .jump a:focus-visible { border-color: var(--accent); outline: none; }
+.fam { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 18px 20px; display: grid; gap: 14px; scroll-margin-top: 70px; }
+.fam-head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; justify-content: space-between; }
+.fam h2 { font-family: var(--display); font-weight: 700; font-size: 30px; margin: 0; text-transform: uppercase; letter-spacing: .02em; }
+.code { font-family: var(--mono); font-size: 12px; color: var(--accent); }
+.cars { display: flex; flex-wrap: wrap; gap: 6px; }
+.cars span { font-size: 13px; background: var(--chip); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; }
+.missing { font-size: 13px; color: var(--muted); }
+.group { display: grid; gap: 8px; }
+.group h3 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.clips { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.clip { display: flex; align-items: center; gap: 10px; text-align: left; background: var(--chip); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-width: 0; }
+.clip:hover { border-color: var(--accent); }
+.clip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.clip .ico { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--panel); border: 1px solid var(--line); font-size: 11px; }
+.clip .txt { min-width: 0; display: grid; }
+.clip .name { font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+.clip .meta { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.clip.playing { border-color: var(--live); }
+.clip.playing .ico { background: var(--live); color: var(--accent-ink); border-color: var(--live); }
+@media (prefers-reduced-motion: no-preference) { .clip.playing .ico { animation: pulse 1s ease-in-out infinite; } }
+@keyframes pulse { 50% { transform: scale(.88); } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Engine Sound Review</h1>
+    <p class="lede">Every ElevenLabs take in the game, by engine. Each card lists the cars that use that engine. Tap a clip to hear it; tap again or press Stop to end. Rev and drone clips are loops in the game, so switch on Loop to hear them the way they repeat while driving.</p>
+  </header>
+  <div class="bar">
+    <div class="now" id="now">Nothing playing</div>
+    <label class="toggle"><input type="checkbox" id="loop"> Loop clips</label>
+    <button class="stop" id="stop" type="button">Stop</button>
+  </div>
+  <nav class="jump" id="jump" aria-label="Engines"></nav>
+  <div id="list" style="display:grid;gap:22px"></div>
+</div>
+
+<script>
+const DATA = /*DATA*/null;
+const GROUPS = /*GROUPS*/null;
+const list = document.getElementById("list");
+const jump = document.getElementById("jump");
+const nowEl = document.getElementById("now");
+const loopBox = document.getElementById("loop");
+const players = {};
+let current = null; // { audio, clip, btn, fam }
+
+function fmt(s) { return s.toFixed(1) + " s"; }
+
+function stop() {
+  if (!current) return;
+  current.audio.pause();
+  current.btn.classList.remove("playing");
+  current.btn.querySelector(".ico").textContent = "▶";
+  current = null;
+  nowEl.textContent = "Nothing playing";
+}
+
+function play(fam, clip, btn) {
+  if (current && current.btn === btn) { stop(); return; }
+  stop();
+  const audio = players[fam.id];
+  if (!audio) { nowEl.textContent = "This engine's audio has not been uploaded yet."; return; }
+  audio.currentTime = clip.start;
+  current = { audio, clip, btn, fam };
+  btn.classList.add("playing");
+  btn.querySelector(".ico").textContent = "■";
+  nowEl.innerHTML = "";
+  const b = document.createElement("b");
+  b.textContent = fam.title;
+  nowEl.append(b, document.createTextNode(" · " + clip.label + " · " + fmt(clip.end - clip.start)));
+  audio.play().catch(() => { nowEl.textContent = "Your browser blocked playback. Tap the clip again."; });
+}
+
+function tick() {
+  if (current) {
+    const a = current.audio;
+    if (a.currentTime >= current.clip.end - 0.02) {
+      if (loopBox.checked) a.currentTime = current.clip.start;
+      else stop();
+    }
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+for (const fam of DATA) {
+  const a = document.createElement("a");
+  a.href = "#" + fam.id; a.textContent = fam.id;
+  jump.append(a);
+
+  if (fam.url) {
+    const audio = new Audio();
+    audio.preload = "metadata";
+    audio.src = fam.url;
+    players[fam.id] = audio;
+  }
+  const sec = document.createElement("section");
+  sec.className = "fam"; sec.id = fam.id;
+  const head = document.createElement("div"); head.className = "fam-head";
+  const h2 = document.createElement("h2"); h2.textContent = fam.title;
+  const code = document.createElement("span"); code.className = "code";
+  code.textContent = fam.id + " · " + fam.clips.length + " clips";
+  head.append(h2, code);
+  const cars = document.createElement("div"); cars.className = "cars";
+  for (const c of fam.cars) { const s = document.createElement("span"); s.textContent = c; cars.append(s); }
+  sec.append(head, cars);
+  if (!fam.url) { const m = document.createElement("p"); m.className = "missing"; m.textContent = "Audio file still uploading."; sec.append(m); }
+  for (const g of GROUPS) {
+    const clips = fam.clips.filter(c => c.group === g);
+    if (!clips.length) continue;
+    const grp = document.createElement("div"); grp.className = "group";
+    const h3 = document.createElement("h3"); h3.textContent = g;
+    const box = document.createElement("div"); box.className = "clips";
+    for (const clip of clips) {
+      const btn = document.createElement("button"); btn.type = "button"; btn.className = "clip";
+      const ico = document.createElement("span"); ico.className = "ico"; ico.textContent = "▶"; ico.setAttribute("aria-hidden", "true");
+      const txt = document.createElement("span"); txt.className = "txt";
+      const name = document.createElement("span"); name.className = "name"; name.textContent = clip.label;
+      const meta = document.createElement("span"); meta.className = "meta";
+      meta.textContent = fmt(clip.end - clip.start) + (clip.loop ? " · loop" : " · one-shot");
+      txt.append(name, meta);
+      btn.append(ico, txt);
+      btn.addEventListener("click", () => play(fam, clip, btn));
+      box.append(btn);
+    }
+    grp.append(h3, box);
+    sec.append(grp);
+  }
+  list.append(sec);
+}
+document.getElementById("stop").addEventListener("click", stop);
+</script>

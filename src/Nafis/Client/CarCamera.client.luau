@@ -33,7 +33,10 @@ type State = {
 	roll: number, -- degrees
 	pullback: number, -- studs
 	heading: CFrame, -- smoothed yaw, outside views only
+	dip: number, -- smoothed brake load (CarController's BrakeLoad): the nose dips under braking
 }
+
+local BRAKE_DIP = 2.2 -- studs the chase view's focus drops at full brake load
 
 local modeIndex = 1
 local state: State? = nil
@@ -130,9 +133,15 @@ local function update(dt: number)
 		local targetPullback = C.SpeedPullback * speedRatio + C.AccelPullback * accelRatio
 		current.pullback = lerp(current.pullback, targetPullback, smoothing(3, dt))
 
-		local offset = Vector3.new(0, view.Height, view.Distance + current.pullback)
+		-- Nose dive under braking: the view tips forward and drops a little, like the car's
+		-- weight going onto the front wheels (smooth braking, 2026-11-16).
+		local load = tonumber(current.car:GetAttribute("BrakeLoad")) or 0
+		current.dip = lerp(current.dip, load, smoothing(6, dt))
+		local focus = body.Position
+			+ current.heading.LookVector * view.LookAhead
+			+ Vector3.new(0, view.LookHeight - BRAKE_DIP * current.dip, 0)
+		local offset = Vector3.new(0, view.Height - BRAKE_DIP * 0.3 * current.dip, view.Distance + current.pullback)
 		local position = body.Position + current.heading:VectorToWorldSpace(offset)
-		local focus = body.Position + current.heading.LookVector * view.LookAhead + Vector3.new(0, view.LookHeight, 0)
 		cframe = CFrame.lookAt(position, focus)
 	else
 		local size = body.Size
@@ -146,7 +155,9 @@ local function update(dt: number)
 				then head.Position + forward * head.Size.Z * 0.3 + Vector3.new(0, head.Size.Y * 0.15, 0)
 				else (current.seat.CFrame * CFrame.new(0, current.seat.Size.Y / 2 + 2.6, -0.2)).Position
 		end
-		local pitch = math.rad(-C.InteriorPitchDegrees * accelRatio)
+		local load = tonumber(current.car:GetAttribute("BrakeLoad")) or 0
+		current.dip = lerp(current.dip, load, smoothing(6, dt))
+		local pitch = math.rad(-C.InteriorPitchDegrees * accelRatio - 1.5 * current.dip)
 		cframe = CFrame.lookAt(Vector3.zero, forward) + eye
 		cframe *= CFrame.Angles(pitch, 0, 0)
 		setCharacterHidden(true, mode == "FirstPerson")
@@ -210,6 +221,7 @@ local function startCamera(humanoid: Humanoid, seat: VehicleSeat)
 		fov = C.BaseFov,
 		roll = 0,
 		pullback = 0,
+		dip = 0,
 		heading = CFrame.lookAt(Vector3.zero, flatForwardOf(body.CFrame)),
 	}
 
