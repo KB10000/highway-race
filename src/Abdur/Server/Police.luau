@@ -1394,6 +1394,14 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 		if not cruiser.interceptor then
 			maxSpeed *= agency.SpeedFactor
 		end
+		maxSpeed = PoliceMath.withCatchUpFloor(
+			PoliceConfig,
+			chase.stars,
+			maxSpeed,
+			maxPlayer,
+			playerSpeed,
+			playerAlong - along
+		)
 		-- Boxing in a stopped player, a cruiser may turn back towards them (drives the wrong
 		-- way for a moment, like real police blocking a car).
 		local minSpeed = if boxIn then -PoliceConfig.BoxInReverseSpeed else 0

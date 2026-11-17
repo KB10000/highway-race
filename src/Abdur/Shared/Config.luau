@@ -707,6 +707,11 @@ Config.Police = {
 	PursuitBoostFromStars = 2,
 	PursuitBoostGap = 120,
 	PursuitBoost = 1.12,
+	-- From PursuitBoostFromStars, any cruiser more than CatchUpFloorGap studs behind can
+	-- always reach CatchUpFloor x the player's speed, so every agency can close to bumper /
+	-- PIT range (slow agencies used to sit ~120 studs back for ever).
+	CatchUpFloor = 1.06,
+	CatchUpFloorGap = 10,
 	RamFromStars = 3, -- from this level, cruisers aim into the player instead of tailing
 	RoadblockFromStars = 4,
 	InterceptorFromStars = 5, -- adds one extra, faster car

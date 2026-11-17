@@ -65,6 +65,21 @@ near(
 )
 near("no boost at 1 star", PoliceMath.cruiserMaxSpeed(cfg, 1, 100, false, 100, 999), 100 * cfg.CruiserSpeedFactor[1])
 
+-- Catch-up floor: every agency can close on a flat-out player from 2 stars.
+local slowest = math.huge
+for _, agency in cfg.Agencies do
+	slowest = math.min(slowest, agency.SpeedFactor or 1)
+end
+local slowCap = PoliceMath.cruiserMaxSpeed(cfg, 2, 100, false, 100, 50) * slowest
+check("slowest agency alone can't catch a flat-out player", slowCap < 100, true)
+check("floor lets the slowest agency close in", PoliceMath.withCatchUpFloor(cfg, 2, slowCap, 100, 100, 50) > 100, true)
+near("floor value", PoliceMath.withCatchUpFloor(cfg, 2, slowCap, 100, 100, 50), 100 * cfg.CatchUpFloor)
+near("no floor at 1 star", PoliceMath.withCatchUpFloor(cfg, 1, 90, 100, 100, 50), 90)
+near("no floor alongside", PoliceMath.withCatchUpFloor(cfg, 3, 90, 100, 100, cfg.CatchUpFloorGap), 90)
+near("no floor ahead", PoliceMath.withCatchUpFloor(cfg, 3, 90, 100, 100, -40), 90)
+near("floor never slows a fast cop", PoliceMath.withCatchUpFloor(cfg, 5, 150, 100, 100, 50), 150)
+near("floor follows nitro speed", PoliceMath.withCatchUpFloor(cfg, 2, 90, 100, 130, 50), 130 * cfg.CatchUpFloor)
+
 -- Forward speed: matches the player when on target, catches up, never exceeds max or goes negative.
 near("on target", PoliceMath.forwardSpeed(cfg, 50, 100, 100, 200), 50)
 near("catch up capped", PoliceMath.forwardSpeed(cfg, 50, 0, 1000, 1000), 50 + cfg.MaxCatchUp)

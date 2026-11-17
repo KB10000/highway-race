@@ -13,6 +13,8 @@ export type PoliceConfig = {
 	PursuitBoostFromStars: number,
 	PursuitBoostGap: number,
 	PursuitBoost: number,
+	CatchUpFloor: number,
+	CatchUpFloorGap: number,
 	CatchUpGain: number,
 	MaxCatchUp: number,
 	LateralGain: number,
@@ -124,6 +126,25 @@ function PoliceMath.cruiserMaxSpeed(
 		cap *= config.PursuitBoost
 	end
 	return cap
+end
+
+-- Catch-up floor (car physics pass 2026-11-17): from PursuitBoostFromStars, a cruiser more
+-- than CatchUpFloorGap studs behind may always go CatchUpFloor x the player's speed (or
+-- top speed), whatever its agency's SpeedFactor. Without it a 0.95x County car settled
+-- ~PursuitBoostGap behind a flat-out player for ever and could never bump or PIT them.
+-- `cap` is the cruiser's top speed after the agency factor.
+function PoliceMath.withCatchUpFloor(
+	config: PoliceConfig,
+	stars: number,
+	cap: number,
+	playerMaxSpeed: number,
+	playerSpeed: number,
+	gapBehind: number
+): number
+	if stars < config.PursuitBoostFromStars or gapBehind <= config.CatchUpFloorGap then
+		return cap
+	end
+	return math.max(cap, math.max(playerMaxSpeed, playerSpeed) * config.CatchUpFloor)
 end
 
 -- Forward speed (studs/s) to reach `targetAlong` while matching the player's speed.
