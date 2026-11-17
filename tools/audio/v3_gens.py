@@ -1,6 +1,6 @@
 """Sandbox inputs for a car's generated takes, and the matching pack layout.
 
-<Car>/gens.txt lines: "<clip> <gen> <gen> <gen>". Each take is copied into the ElevenLabs sandbox as
+<Car>/gens.txt lines: "<clip> <gen> [<gen> ...]" (a clip may appear on several lines). Each take is copied into the ElevenLabs sandbox as
 <clip>__<n>__<slot>.mp3, where slot = whole seconds the take occupies in a pack (spec seconds +
 0.5, rounded up). PACK_SH (below) turns the sandbox's /workspace/takes into packs of PACK_SIZE
 takes (sorted by file name), each a mono 16-bit WAV: 0.5 s silence, a one-sample click, 0.5 s
@@ -40,12 +40,15 @@ PY"""
 def takes(car):
     spec = next(c for c in car_specs.CARS if c["id"] == car)
     secs = {k: s for _, k, _, s, _ in car_specs.car_clips(spec)[0]}
-    items = []
+    items, count = [], {}
     for line in open(os.path.join(ROOT, "audio-raw", "elevenlabs", "v3", car, "gens.txt"), encoding="utf-8"):
         p = line.split()
+        if not p:
+            continue
         slot = math.ceil(secs[p[0]] + 0.5)
-        for n, g in enumerate(p[1:], 1):
-            items.append({"generation_id": g, "filename": f"{p[0]}__{n}__{slot}.mp3"})
+        for g in p[1:]:  # a clip may span several lines (re-runs); takes keep counting
+            count[p[0]] = count.get(p[0], 0) + 1
+            items.append({"generation_id": g, "filename": f"{p[0]}__{count[p[0]]}__{slot}.mp3"})
     return items
 
 
