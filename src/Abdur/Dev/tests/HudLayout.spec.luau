@@ -81,7 +81,7 @@ local function layout(w: number, h: number, compact: boolean): { Box }
 		w,
 		h,
 		{ 0.5, 1 },
-		{ 0.5, 0, 1, if narrow then -260 else -16 }, -- narrow: lifted above the touch controls
+		{ 0.5, 0, 1, if narrow then -300 else -16 }, -- narrow: lifted above the touch controls
 		{ 0.18, 0, 0.12, 0 },
 		{ 130, 64 },
 		{ 260, 128 }
@@ -109,7 +109,7 @@ local function layout(w: number, h: number, compact: boolean): { Box }
 
 	do
 		-- Megaphone.placeSubtitle: top centre right under the score panel on every device.
-		local half = if compact then 0.25 else 0.21
+		local half = if compact then 0.23 else 0.21
 		local height = if compact then 26 else 30
 		add({
 			name = "megaphone subtitle",
@@ -119,7 +119,7 @@ local function layout(w: number, h: number, compact: boolean): { Box }
 			y1 = score.y1 + 2 + height,
 		})
 		-- Hud score popups: stacked right under the subtitle row (3 items, newest on top).
-		local popupHalf = if compact then 0.16 else 0.21
+		local popupHalf = if compact then 0.12 else 0.21
 		local itemHeight = if compact then 24 else 34
 		local popupTop = score.y1 + 2 + height + 4
 		add({
@@ -154,12 +154,16 @@ local function layout(w: number, h: number, compact: boolean): { Box }
 	end
 
 	-- Touch controls we don't own (only on touch devices)
-	add(centred("Nafis camera btn", w - 170, h - 150, 70, true))
+	add(centred("Nafis camera btn", w - 95 + 35, h - 280 + 35, 70, true)) -- moved to the top row 2026-11-17
 	add(centred("Nafis AUTO btn", w - 170, h - 220, 70, true))
 	add(centred("Nafis UP btn", w - 95, h - 220, 70, true))
 	add(centred("Nafis DN btn", w - 95, h - 150, 70, true))
 	-- DRIFT touch button (mail 2026-11-10 14:36): top-left at UDim2(1, -245, 1, -150), ~70 px.
-	add(centred("Nafis DRIFT btn", w - 245 + 35, h - 150 + 35, 70, true))
+	add(centred("Nafis DRIFT btn", w - 240 + 35, h - 150 + 35, 70, true))
+	-- Car physics pass 2026-11-17: HAND above DRIFT, NITRO in the old camera spot, camera + ability on the top row.
+	add(centred("Nafis HAND btn", w - 240 + 35, h - 220 + 35, 70, true))
+	add(centred("Nafis NITRO btn", w - 170, h - 150, 70, true)) -- the old camera spot
+	add(centred("Abdur ability btn", w - 170 + 35, h - 280 + 35, 70, true))
 	add({ name = "jump btn", x0 = w - 120, y0 = h - 120, x1 = w - 20, y1 = h - 20, touchOnly = true })
 	add({
 		name = "thumbstick",

@@ -233,7 +233,7 @@ local function startCamera(humanoid: Humanoid, seat: VehicleSeat)
 
 	ContextActionService:BindAction(TOGGLE_ACTION, onToggle, true, Enum.KeyCode.C, Enum.KeyCode.ButtonY)
 	ContextActionService:SetTitle(TOGGLE_ACTION, currentMode())
-	ContextActionService:SetPosition(TOGGLE_ACTION, UDim2.new(1, -170, 1, -150))
+	ContextActionService:SetPosition(TOGGLE_ACTION, UDim2.new(1, -95, 1, -280)) -- top of the touch grid (2026-11-17); NITRO took its old spot
 	RunService:BindToRenderStep(RENDER_STEP, Enum.RenderPriority.Camera.Value + 1, update)
 end
 

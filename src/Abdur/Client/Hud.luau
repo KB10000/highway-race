@@ -329,7 +329,7 @@ function Hud.Start()
 		local camera = workspace.CurrentCamera
 		local narrow = camera ~= nil and camera.ViewportSize.X < 500
 		scoreLimit.MinSize = if narrow then Vector2.new(160, 90) else Vector2.new(200, 90)
-		speedPanel.Position = if narrow then UDim2.new(0.5, 0, 1, -260) else UDim2.new(0.5, 0, 1, -16)
+		speedPanel.Position = if narrow then UDim2.new(0.5, 0, 1, -300) else UDim2.new(0.5, 0, 1, -16)
 	end
 	applyWidth()
 	if workspace.CurrentCamera then
@@ -559,7 +559,7 @@ function Hud.Start()
 		-- Same measure as Megaphone.placeSubtitle, so the two stay stacked.
 		local top = scorePanel.AbsolutePosition.Y + scorePanel.AbsoluteSize.Y
 		popupArea.Position = UDim2.new(0.5, 0, 0, top + 2 + subtitleHeight + 4)
-		popupArea.Size = UDim2.new(if compact then 0.32 else 0.42, 0, 0, MAX_POPUPS * (itemHeight + 4))
+		popupArea.Size = UDim2.new(if compact then 0.24 else 0.42, 0, 0, MAX_POPUPS * (itemHeight + 4))
 		popupArea:SetAttribute("ItemHeight", itemHeight)
 	end
 	placePopups()

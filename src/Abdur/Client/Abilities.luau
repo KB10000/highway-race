@@ -150,7 +150,7 @@ function Abilities.Start()
 				return Enum.ContextActionResult.Sink
 			end, true, Enum.KeyCode.F, Enum.KeyCode.ButtonY)
 			ContextActionService:SetTitle(ACTION, config.Name)
-			ContextActionService:SetPosition(ACTION, UDim2.new(1, -230, 1, -190))
+			ContextActionService:SetPosition(ACTION, UDim2.new(1, -170, 1, -280)) -- top row of the touch grid, above AUTO
 		end
 	end
 
