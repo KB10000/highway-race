@@ -642,6 +642,22 @@ Config.Abilities = {
 	Phase = { Name = "PHASE", Cooldown = 9, Duration = 4 },
 }
 
+-- Uniforms for the police / SWAT / army people (Server/NpcRigs: normal Roblox R15
+-- characters). Shirt / Pants = body colours { r, g, b }; Gear = cap / helmet / vest colour.
+-- Optional catalog ids (Shirt / Pants clothing, a hat accessory): 0 = colours only.
+Config.NpcOutfits = {
+	County = { Shirt = { 32, 48, 96 }, Pants = { 22, 28, 52 }, Gear = { 18, 24, 48 }, Badge = true },
+	Sheriff = { Shirt = { 176, 146, 98 }, Pants = { 74, 58, 40 }, Gear = { 92, 70, 44 }, Badge = true },
+	State = { Shirt = { 128, 134, 146 }, Pants = { 34, 40, 52 }, Gear = { 30, 34, 44 }, Badge = true },
+	Swat = { Shirt = { 30, 30, 34 }, Pants = { 26, 26, 30 }, Gear = { 16, 16, 18 }, Helmet = true, Vest = true },
+	Army = { Shirt = { 88, 98, 62 }, Pants = { 72, 80, 52 }, Gear = { 62, 70, 44 }, Helmet = true, Vest = true },
+}
+for _, outfit in Config.NpcOutfits do
+	outfit.ShirtId = outfit.ShirtId or 0
+	outfit.PantsId = outfit.PantsId or 0
+	outfit.HatId = outfit.HatId or 0
+end
+
 -- Alien invasion (Server/Escalation): at 7 stars for Delay seconds a UFO arrives.
 Config.Aliens = {
 	Delay = 40, -- seconds at max stars before the aliens come

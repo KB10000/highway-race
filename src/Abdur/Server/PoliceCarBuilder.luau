@@ -18,6 +18,7 @@ local Highway = require(ReplicatedStorage.Shared.Highway)
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Config = require(AbdurShared.Config)
 local Names = require(AbdurShared.Names)
+local NpcRigs = require(script.Parent.NpcRigs)
 
 local PoliceConfig = Config.Police
 
@@ -38,6 +39,7 @@ export type Options = {
 	tintSkin: boolean?, -- recolour the skin's Body part with `color`
 	driven: boolean, -- add Drive (LinearVelocity) + Align, for chasing cruisers
 	anchored: boolean, -- roadblocks
+	outfit: string?, -- driver's uniform (Config.NpcOutfits id, e.g. the agency)
 }
 
 export type PoliceCar = {
@@ -252,7 +254,7 @@ end
 -- Fits the interior (and, for driven cars, an officer) into the cabin of a skinned car.
 -- `road` is the car's road point (facing its front). Does nothing until the models are
 -- imported (Assets/Abdur/Vehicles/PoliceInterior and PoliceOfficer).
-local function fitInterior(model: Model, chassis: BasePart, road: CFrame, withOfficer: boolean)
+local function fitInterior(model: Model, chassis: BasePart, road: CFrame, withOfficer: boolean, outfit: string?)
 	local interior = PoliceCarBuilder.FindSkin("PoliceInterior")
 	local glass = model:FindFirstChild("Glass")
 	if not interior or not glass or not glass:IsA("BasePart") then
@@ -270,9 +272,11 @@ local function fitInterior(model: Model, chassis: BasePart, road: CFrame, withOf
 	attachVisual(model, chassis, interior, scale, road * CFrame.new(centreX, floorY, centreZ))
 	glass.Transparency = 0.45 -- let the interior show
 
-	local officer = PoliceCarBuilder.FindSkin("PoliceOfficer")
-	if withOfficer and officer then
-		local officerScale = math.min(scale, headroom / OFFICER_HEIGHT)
+	-- The driver: a normal Roblox character in the agency's uniform (Server/NpcRigs).
+	local officer = if withOfficer then NpcRigs.Driver(outfit or "County") else nil
+	if officer then
+		local _, officerSize = officer:GetBoundingBox()
+		local officerScale = math.min(1, headroom / math.max(officerSize.Y, OFFICER_HEIGHT))
 		local seat = DRIVER_OFFSET * scale
 		attachVisual(
 			model,
@@ -281,6 +285,7 @@ local function fitInterior(model: Model, chassis: BasePart, road: CFrame, withOf
 			officerScale,
 			road * CFrame.new(centreX + seat.X, floorY + seat.Y, centreZ + seat.Z)
 		)
+		officer:Destroy()
 	end
 end
 
@@ -381,7 +386,7 @@ function PoliceCarBuilder.Build(cframe: CFrame, options: Options): PoliceCar
 		-- Cabin interior for every skinned car; an officer at the wheel of chasing cars
 		-- (parked roadblock cars stand empty).
 		if PoliceConfig.Interiors then
-			fitInterior(model, chassis, cframe, options.driven)
+			fitInterior(model, chassis, cframe, options.driven, options.outfit)
 		end
 	else
 		chassis.CollisionGroup = CollisionGroups.Solid

@@ -22,6 +22,7 @@ local Contract = require(ReplicatedStorage.Shared.Contract)
 local CarConfig = require(ReplicatedStorage:WaitForChild("Nafis"):WaitForChild("CarConfig"))
 local PoliceCarBuilder = require(script.Parent.PoliceCarBuilder)
 local PropBuilder = require(script.Parent.PropBuilder)
+local NpcRigs = require(script.Parent.NpcRigs)
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Config = require(AbdurShared.Config)
 local Names = require(AbdurShared.Names)
@@ -742,6 +743,7 @@ local function spawnCruiser(chase: Chase, playerBody: BasePart, slot: number, in
 			else Color3.fromRGB(agencyColor[1], agencyColor[2], agencyColor[3]),
 		driven = true,
 		anchored = false,
+		outfit = agency,
 	})
 	local model, body = car.model, car.chassis
 	model:SetAttribute(Names.Attributes.Interceptor, interceptor)
@@ -830,6 +832,11 @@ local function spawnFlare(position: Vector3, frame: Frame): Model
 	return flare
 end
 
+-- Who mans roadblocks and spike strips: the army at 7 stars, SWAT at 6, else state troopers.
+local function guardOutfit(chase: Chase): string
+	return if chase.stars >= 7 then "Army" elseif chase.stars >= 6 then "Swat" else "State"
+end
+
 local function spawnRoadblock(chase: Chase, along: number, now: number)
 	local frame = chase.frame
 	local gapLane = random:NextInteger(1, Highway.LaneCount)
@@ -892,15 +899,12 @@ local function spawnRoadblock(chase: Chase, along: number, now: number)
 	end
 
 	-- One officer standing guard just behind the roadblock, on the gap side, facing traffic.
-	if PoliceConfig.RoadblockOfficer and PropBuilder.FindProp("PoliceOfficerStanding") then
+	if PoliceConfig.RoadblockOfficer then
 		local guardLane = if gapLane > 1 then gapLane - 1 else gapLane + 1
 		local guardAt = framePoint(frame, along + 8, LANE_CENTRES[guardLane])
-		local guard = PropBuilder.Build(
-			"PoliceOfficerStanding",
-			CFrame.lookAt(guardAt, guardAt - frameDirection(frame, along)),
-			"Flat",
-			CONE_FALLBACK
-		)
+		local stand = CFrame.lookAt(guardAt, guardAt - frameDirection(frame, along))
+		local guard = NpcRigs.Standing(guardOutfit(chase), stand, false)
+			or PropBuilder.Build("PoliceOfficerFallback", stand, "Flat", CONE_FALLBACK)
 		guard:SetAttribute(Names.Attributes.Roadblock, true)
 		guard.Parent = getFolder()
 		table.insert(models, guard)
@@ -947,16 +951,13 @@ local function spawnSpikes(chase: Chase, playerBody: BasePart, now: number)
 	end
 
 	-- The officer who threw the strip, standing on the shoulder beside it, facing traffic.
-	if PoliceConfig.RoadblockOfficer and PropBuilder.FindProp("PoliceOfficerStanding") then
+	if PoliceConfig.RoadblockOfficer then
 		local edge = Highway.GetRoadWidth() / 2 + Highway.ShoulderWidth / 2
 		local side = if (lanes[1] or 1) <= Highway.LaneCount / 2 then -1 else 1
 		local standAt = framePoint(frame, along + 10, side * edge)
-		local officer = PropBuilder.Build(
-			"PoliceOfficerStanding",
-			CFrame.lookAt(standAt, standAt - frameDirection(frame, along)),
-			"Flat",
-			CONE_FALLBACK
-		)
+		local stand = CFrame.lookAt(standAt, standAt - frameDirection(frame, along))
+		local officer = NpcRigs.Standing(guardOutfit(chase), stand, false)
+			or PropBuilder.Build("PoliceOfficerFallback", stand, "Flat", CONE_FALLBACK)
 		officer.Parent = getFolder()
 		table.insert(models, officer)
 	end

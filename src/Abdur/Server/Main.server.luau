@@ -17,7 +17,9 @@ local EscapeBoard = require(script.Parent.EscapeBoard)
 local Hazards = require(script.Parent.Hazards)
 local CountrysidePlanter = require(script.Parent.CountrysidePlanter)
 local NitroDemolition = require(script.Parent.NitroDemolition)
+local NpcRigs = require(script.Parent.NpcRigs)
 
+NpcRigs.Start() -- builds the uniformed police / SWAT / army characters in the background
 Scoring.Start()
 Police.Start()
 Progression.Start() -- after Police and Scoring (listens to their signals)

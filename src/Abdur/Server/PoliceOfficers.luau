@@ -14,6 +14,7 @@ local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Config = require(AbdurShared.Config)
 local Names = require(AbdurShared.Names)
 local Lethal = require(script.Parent.Lethal)
+local NpcRigs = require(script.Parent.NpcRigs)
 local PropBuilder = require(script.Parent.PropBuilder)
 
 local PoliceConfig = Config.Police
@@ -42,12 +43,12 @@ function PoliceOfficers.Deploy(cruiser: Model, target: Vector3, parent: Instance
 	local spot = (pivot * CFrame.new(-(math.min(size.X, size.Z) / 2 + 2.2), 0, -1)).Position
 	local ground = Vector3.new(spot.X, pivot.Position.Y - size.Y / 2, spot.Z)
 	local facing = Vector3.new(target.X, ground.Y, target.Z)
-	local model = PropBuilder.Build(
-		if PropBuilder.FindProp("PoliceOfficerAiming") then "PoliceOfficerAiming" else "PoliceOfficerStanding",
-		CFrame.lookAt(ground, if (facing - ground).Magnitude > 0.1 then facing else ground + pivot.LookVector),
-		"Flat",
-		OFFICER_FALLBACK
-	)
+	-- A normal Roblox character in the cruiser's agency uniform, gun raised (Server/NpcRigs);
+	-- a plain block stands in for the first moments while the rigs are still building.
+	local stand = CFrame.lookAt(ground, if (facing - ground).Magnitude > 0.1 then facing else ground + pivot.LookVector)
+	local agency = cruiser:GetAttribute(Names.Attributes.Agency)
+	local model = NpcRigs.Standing(if typeof(agency) == "string" then agency else "County", stand, true)
+		or PropBuilder.Build("PoliceOfficerFallback", stand, "Flat", OFFICER_FALLBACK)
 	model.Name = "PoliceOfficerOnFoot"
 	model:SetAttribute("Owner", Names.Owner)
 	model.Parent = parent
