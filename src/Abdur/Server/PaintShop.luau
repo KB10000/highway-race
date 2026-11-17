@@ -56,10 +56,24 @@ type Saved = {
 local PaintShop = {}
 
 local paintsById: { [string]: any } = {}
-local pool: { BoxMath.Car } = {}
+-- Each crate rolls from its own pool. Paints with no Crate field drop from the normal
+-- crates; a crate that has exclusives (paints with Crate = its id, e.g. the Royal Vault)
+-- drops only those, so they can't be had any other way.
+local pools: { [string]: { BoxMath.Car } } = {}
 for _, paint in Config.Paints do
 	paintsById[paint.Id] = paint
-	table.insert(pool, { Id = paint.Id, Rarity = paint.Rank })
+end
+for _, crate in Config.PaintCrates.Boxes do
+	local exclusive: { BoxMath.Car } = {}
+	local shared: { BoxMath.Car } = {}
+	for _, paint in Config.Paints do
+		if paint.Crate == crate.Id then
+			table.insert(exclusive, { Id = paint.Id, Rarity = paint.Rank })
+		elseif paint.Crate == nil then
+			table.insert(shared, { Id = paint.Id, Rarity = paint.Rank })
+		end
+	end
+	pools[crate.Id] = if #exclusive > 0 then exclusive else shared
 end
 
 local random = Random.new()
@@ -254,12 +268,13 @@ local function reel(crate: BoxMath.Box, win: Names.BoxCard): { Names.BoxCard }
 			table.insert(strip, win)
 		else
 			local rank = BoxMath.rollRank(crateConfig, crate, random:NextNumber())
-			local id, from = BoxMath.pickCar(crateConfig, pool, rank, random:NextNumber())
+			local id, from = BoxMath.pickCar(crateConfig, pools[crate.Id], rank, random:NextNumber())
 			table.insert(strip, if id and from then card(id, from) else win)
 		end
 	end
 	local better = math.min(BoxMath.rankIndex(crateConfig, win.rank) + 1, #crateConfig.Ranks)
-	local teaseId, teaseFrom = BoxMath.pickCar(crateConfig, pool, crateConfig.Ranks[better].Id, random:NextNumber())
+	local teaseId, teaseFrom =
+		BoxMath.pickCar(crateConfig, pools[crate.Id], crateConfig.Ranks[better].Id, random:NextNumber())
 	if teaseId and teaseFrom then
 		strip[REEL_STOP + 1] = card(teaseId, teaseFrom)
 	end
@@ -295,7 +310,7 @@ local function open(player: Player, crateId: any): { [string]: any }
 			end
 		end
 		local rank, forced = BoxMath.rollRank(crateConfig, crate, random:NextNumber(), saved.pity)
-		local id, from = BoxMath.pickCar(crateConfig, pool, rank, random:NextNumber())
+		local id, from = BoxMath.pickCar(crateConfig, pools[crate.Id], rank, random:NextNumber())
 		if not id or not from then
 			result = { ok = false, message = "Crate was empty", state = state(player) }
 			return

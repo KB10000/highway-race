@@ -6,6 +6,7 @@
 -- confetti from Epic, and for CALAMITY a blackout, red flash and shake.
 -- Legendary+ pulls by anyone pop a banner for the whole server.
 
+local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -21,10 +22,12 @@ local UiKit = require(script.Parent.UiKit)
 
 local Colors = UiKit.Colors
 local TOGGLE_KEY = Enum.KeyCode.B
-local CARD_WIDTH = 132
+local CARD_WIDTH = 132 -- 108 on phones (set in Start)
+local CARD_HEIGHT = 170
 local CARD_GAP = 10
 local SPIN_TIME = 5.2
 local CONFETTI_FROM = "Epic"
+local FLASH_FROM = "Legendary" -- a rank-colour flash before the reveal
 
 local MysteryBox = {}
 
@@ -88,8 +91,10 @@ local function newCard(info: Names.BoxCard, order: number): Frame
 	local color = rankColor(info.rank)
 	local card = frame({
 		Name = `Card{order}`,
-		Size = UDim2.fromOffset(CARD_WIDTH, 170),
-		Position = UDim2.fromOffset((order - 1) * (CARD_WIDTH + CARD_GAP), 0),
+		-- Centre-anchored so the winning card can pulse in place.
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromOffset(CARD_WIDTH, CARD_HEIGHT),
+		Position = UDim2.fromOffset((order - 1) * (CARD_WIDTH + CARD_GAP) + CARD_WIDTH / 2, CARD_HEIGHT / 2),
 		BackgroundColor3 = Colors.Row,
 	})
 	UiKit.Corner(card, 10)
@@ -170,6 +175,9 @@ function MysteryBox.Start()
 	end
 	local announceRemote = remotes:WaitForChild(Names.Remotes.BoxAnnounce) :: RemoteEvent
 	local compact = UiKit.IsCompact()
+	if compact then
+		CARD_WIDTH = 108
+	end
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "AbdurMysteryBox"
@@ -342,7 +350,7 @@ function MysteryBox.Start()
 	})
 	window.Parent = overlay
 	local strip = frame({
-		Size = UDim2.fromOffset(0, 170),
+		Size = UDim2.fromOffset(0, CARD_HEIGHT),
 		Position = UDim2.new(0.5, 0, 0, 10),
 		BackgroundTransparency = 1,
 		ZIndex = 11,
@@ -356,6 +364,40 @@ function MysteryBox.Start()
 		ZIndex = 20,
 	})
 	marker.Parent = window
+	-- Arrow tips above and below the strip (window is 190 tall, centred at 45%); they
+	-- take the colour of the card under them.
+	local pointers: { TextLabel } = {}
+	for _, tip in { { "▼", -95 - 28 }, { "▲", 95 + 2 } } do
+		local arrow = UiKit.Text({
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.new(0.5, 0, 0.45, tip[2] :: number),
+			Size = UDim2.fromOffset(40, 26),
+			Text = tip[1] :: string,
+			TextColor3 = Colors.Accent,
+			FontFace = UiKit.BoldFont,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			ZIndex = 20,
+		})
+		arrow.Parent = overlay
+		table.insert(pointers, arrow)
+	end
+	local skipHint = UiKit.Text({
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0.72),
+		Size = UDim2.fromScale(0.8, 0.04),
+		Text = "", -- set per spin: skip prompt for pass owners, an offer for everyone else
+		TextColor3 = Colors.Muted,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 20,
+	})
+	skipHint.Parent = overlay
+	local skipButton = Instance.new("TextButton")
+	skipButton.Name = "Skip"
+	skipButton.Size = UDim2.fromScale(1, 1)
+	skipButton.BackgroundTransparency = 1
+	skipButton.Text = ""
+	skipButton.ZIndex = 25
+	skipButton.Parent = overlay
 	local edgeFade = Instance.new("UIGradient")
 	edgeFade.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 0.9),
@@ -442,14 +484,38 @@ function MysteryBox.Start()
 	})
 	revealNote.Parent = reveal
 	local collect = UiKit.Button({
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.fromScale(0.5, 0.8),
-		Size = UDim2.fromOffset(200, 48),
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(0.5, -6, 0.8, 0),
+		Size = UDim2.fromOffset(if compact then 150 else 200, 48),
 		BackgroundColor3 = Colors.Good,
 		Text = "COLLECT",
 		ZIndex = 33,
 	})
 	collect.Parent = reveal
+	-- Same box again without going back to the menu (shows the price).
+	local again = UiKit.Button({
+		AnchorPoint = Vector2.new(0, 0),
+		Position = UDim2.new(0.5, 6, 0.8, 0),
+		Size = UDim2.fromOffset(if compact then 150 else 200, 48),
+		BackgroundColor3 = Colors.Accent,
+		TextColor3 = Color3.new(0, 0, 0),
+		Text = "OPEN AGAIN",
+		ZIndex = 33,
+	})
+	local againLimit = Instance.new("UITextSizeConstraint")
+	againLimit.MaxTextSize = 18
+	againLimit.Parent = again
+	again.Parent = reveal
+	local revealHint = UiKit.Text({
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0.8, 54),
+		Size = UDim2.fromScale(0.8, 0.03),
+		Text = if UserInputService.TouchEnabled then "" else "Enter: collect   R: open again",
+		TextColor3 = Colors.Muted,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 32,
+	})
+	revealHint.Parent = reveal
 	local flash = frame({
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = Color3.new(0, 0, 0),
@@ -552,7 +618,7 @@ function MysteryBox.Start()
 				local b = UiKit.Button({
 					Name = box.id,
 					LayoutOrder = order,
-					Size = UDim2.new(1, 0, 0, if compact then 74 else 96),
+					Size = UDim2.new(1, 0, 0, if compact then 66 else 88), -- 4 paint crates fit
 					BackgroundColor3 = Colors.Row,
 					Text = "",
 				})
@@ -905,6 +971,45 @@ function MysteryBox.Start()
 	end
 
 	local shakeUntil = 0
+	-- Skipping the spin is a Robux game pass (Config.SkipSpinPassId; 0 = off for all).
+	-- Cosmetic only, so a client-side ownership check is enough.
+	local passId: number = Config.SkipSpinPassId or 0
+	local ownsSkip = false
+	if passId > 0 then
+		task.spawn(function()
+			local ok, owns = pcall(function()
+				return MarketplaceService:UserOwnsGamePassAsync(player.UserId, passId)
+			end)
+			ownsSkip = ok and owns == true
+		end)
+		MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(who, id, bought)
+			if who == player and id == passId and bought then
+				ownsSkip = true
+				skipHint.Text = "Skip unlocked! Click or press Space to skip"
+			end
+		end)
+	end
+	local function skipText(): string
+		if ownsSkip then
+			return if UserInputService.TouchEnabled then "Tap to skip" else "Click or press Space to skip"
+		elseif passId > 0 then
+			return "Want to skip spins? Click for the SKIP pass (Robux)"
+		end
+		return ""
+	end
+
+	local skipSpin: (() -> ())? = nil -- set while the strip is racing
+	local function trySkip()
+		if not skipSpin then
+			return
+		end
+		if ownsSkip then
+			skipSpin()
+		elseif passId > 0 then
+			MarketplaceService:PromptGamePassPurchase(player, passId)
+		end
+	end
+	skipButton.Activated:Connect(trySkip)
 	local function showReveal(result: Names.BoxResult)
 		local win = result.card :: Names.BoxCard
 		local color = rankColor(win.rank)
@@ -944,7 +1049,23 @@ function MysteryBox.Start()
 			flash.BackgroundTransparency = 0.1
 			TweenService:Create(flash, TweenInfo.new(1.2, Enum.EasingStyle.Quad), { BackgroundTransparency = 1 }):Play()
 			shakeUntil = os.clock() + 1.2
+		elseif rankIndex(win.rank) >= rankIndex(FLASH_FROM) then
+			-- Legendary / Mythic: a white-hot flash fading into the rank colour.
+			flash.BackgroundColor3 = Color3.new(1, 1, 1)
+			flash.BackgroundTransparency = 0
+			TweenService:Create(flash, TweenInfo.new(0.7, Enum.EasingStyle.Quad), {
+				BackgroundTransparency = 1,
+				BackgroundColor3 = color,
+			}):Play()
+			shakeUntil = os.clock() + 0.5
 		end
+		local price = nil
+		for _, box in (state and state.boxes or {}) :: { any } do
+			if box.id == selected then
+				price = box.price
+			end
+		end
+		again.Text = if result.preview or not price then "OPEN AGAIN" else `OPEN AGAIN  {UiKit.FormatCash(price)}`
 		reveal.Visible = true
 		overlay.Visible = false
 		revealScale.Scale = 2.2
@@ -997,13 +1118,27 @@ function MysteryBox.Start()
 		for index, info in outcome.reel do
 			newCard(info, index).Parent = strip
 		end
-		local stop = outcome.stop or #outcome.reel
+		local reel = outcome.reel
+		local stop = outcome.stop or #reel
 		local step = CARD_WIDTH + CARD_GAP
 		local jitter = (math.random() - 0.5) * CARD_WIDTH * 0.6 -- don't always stop dead centre
 		local finalX = -((stop - 1) * step + CARD_WIDTH / 2 + jitter)
 		strip.Position = UDim2.new(0.5, 0, 0, 10)
 		overlay.Visible = true
+		skipHint.Text = skipText()
+		skipHint.Visible = true
 		panel.Visible = false
+
+		local function markUnder(x: number)
+			-- The marker and arrows take the colour of the card they're over.
+			local card = reel[math.floor(-x / step) + 1]
+			local color = if card then rankColor(card.rank) else Colors.Accent
+			marker.BackgroundColor3 = color
+			for _, arrow in pointers do
+				arrow.TextColor3 = color
+			end
+		end
+		markUnder(0)
 
 		local progress = Instance.new("NumberValue")
 		progress.Value = 0
@@ -1014,18 +1149,42 @@ function MysteryBox.Start()
 			local under = math.floor(-x / step)
 			if under ~= lastCard then
 				lastCard = under
-				play("rbxasset://sounds/electronicpingshort.wav", 0.18, 1.4 + math.random() * 0.1)
+				markUnder(x)
+				-- Ticks climb in pitch as the strip slows: the tension builds.
+				play("rbxasset://sounds/electronicpingshort.wav", 0.18, 1.25 + value * 0.45 + math.random() * 0.05)
 			end
 		end)
 		local tween =
 			TweenService:Create(progress, TweenInfo.new(SPIN_TIME, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 				Value = 1,
 			})
+		skipSpin = function()
+			tween:Cancel()
+		end
 		tween:Play()
 		tween.Completed:Wait()
+		skipSpin = nil
 		connection:Disconnect()
 		progress:Destroy()
-		task.wait(0.35)
+		strip.Position = UDim2.new(0.5, finalX, 0, 10) -- a skip lands here too
+		markUnder(finalX)
+		skipHint.Visible = false
+
+		-- The winning card pops before the reveal.
+		local winCard = strip:FindFirstChild(`Card{stop}`)
+		if winCard then
+			local pop = Instance.new("UIScale")
+			pop.Parent = winCard
+			TweenService:Create(pop, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+				Scale = 1.1,
+			}):Play()
+			local edge = winCard:FindFirstChildOfClass("UIStroke")
+			if edge then
+				TweenService:Create(edge, TweenInfo.new(0.25), { Thickness = 5 }):Play()
+			end
+		end
+		play("rbxasset://sounds/electronicpingshort.wav", 0.35, 0.9)
+		task.wait(0.55)
 		showReveal(outcome)
 	end
 
@@ -1036,14 +1195,34 @@ function MysteryBox.Start()
 		panel.Visible = open
 	end
 
-	collect.Activated:Connect(function()
+	local function closeReveal()
 		reveal.Visible = false
 		for _, bit in confetti do
 			bit.piece:Destroy()
 		end
 		table.clear(confetti)
 		spinning = false
+		-- Back to the menu; a re-open hides it again once the strip starts (and if the
+		-- server says no, e.g. not enough cash, the reason shows there).
 		setOpen(true)
+	end
+	collect.Activated:Connect(closeReveal)
+	again.Activated:Connect(function()
+		closeReveal()
+		task.spawn(MysteryBox._open, selected)
+	end)
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if processed then
+			return
+		end
+		if skipSpin and ownsSkip and (input.KeyCode == Enum.KeyCode.Space or input.KeyCode == Enum.KeyCode.Return) then
+			trySkip()
+		elseif reveal.Visible and input.KeyCode == Enum.KeyCode.Return then
+			closeReveal()
+		elseif reveal.Visible and input.KeyCode == Enum.KeyCode.R then
+			closeReveal()
+			task.spawn(MysteryBox._open, selected)
+		end
 	end)
 	close.Activated:Connect(function()
 		setOpen(false)

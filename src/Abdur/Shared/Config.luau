@@ -258,6 +258,11 @@ Config.Audio = {
 
 -- Mystery box: spin for a random car by rarity (rules in Shared/BoxMath, Lune-tested).
 -- Odds are weights out of 100 and are shown on the box screen. In-game cash only.
+-- Robux game pass that lets a player skip the box/crate spin (Client/MysteryBox).
+-- 0 = no pass yet: nobody can skip. Create the pass on the Creator Hub (Monetization >
+-- Passes) and put its id here. Skipping is cosmetic only: the server has already rolled.
+Config.SkipSpinPassId = 0
+
 Config.MysteryBox = {
 	Ranks = {
 		{ Id = "Common", Name = "Common", Color = { 170, 176, 186 } },
@@ -367,6 +372,133 @@ Config.Paints = {
 		Color = { 255, 255, 255 },
 		Finish = "Chrome",
 		Effect = "Rainbow",
+	},
+
+	-- ROYAL VAULT exclusives (Crate = "VaultCrate"): only ever drop from the Royal Vault,
+	-- never sold, never from other crates. The vault drops nothing else.
+	-- Rare
+	{
+		Id = "TealPearl",
+		Name = "Lagoon Pearl",
+		Rank = "Rare",
+		Color = { 0, 150, 150 },
+		Finish = "Pearl",
+		Crate = "VaultCrate",
+	},
+	{
+		Id = "Burgundy",
+		Name = "Bordeaux",
+		Rank = "Rare",
+		Color = { 110, 16, 40 },
+		Finish = "Metallic",
+		Crate = "VaultCrate",
+	},
+	{
+		Id = "Champagne",
+		Name = "Champagne",
+		Rank = "Rare",
+		Color = { 230, 205, 160 },
+		Finish = "Pearl",
+		Crate = "VaultCrate",
+	},
+	{
+		Id = "SageMatte",
+		Name = "Sage Matte",
+		Rank = "Rare",
+		Color = { 130, 150, 120 },
+		Finish = "Matte",
+		Crate = "VaultCrate",
+	},
+	-- Epic
+	{
+		Id = "CobaltCandy",
+		Name = "Cobalt Candy",
+		Rank = "Epic",
+		Color = { 20, 60, 220 },
+		Finish = "Candy",
+		Crate = "VaultCrate",
+	},
+	{
+		Id = "ElectricMint",
+		Name = "Electric Mint",
+		Rank = "Epic",
+		Color = { 60, 255, 190 },
+		Finish = "Gloss",
+		Effect = "Glow",
+		Crate = "VaultCrate",
+	},
+	{
+		Id = "EmberMatte",
+		Name = "Ember Matte",
+		Rank = "Epic",
+		Color = { 210, 70, 20 },
+		Finish = "Matte",
+		Crate = "VaultCrate",
+	},
+	-- Legendary
+	{
+		Id = "SapphireChrome",
+		Name = "Sapphire Chrome",
+		Rank = "Legendary",
+		Color = { 40, 90, 220 },
+		Finish = "Chrome",
+		Crate = "VaultCrate",
+	},
+	{
+		Id = "Amethyst",
+		Name = "Royal Amethyst",
+		Rank = "Legendary",
+		Color = { 130, 50, 220 },
+		Finish = "Pearl",
+		Effect = "Glow",
+		Crate = "VaultCrate",
+	},
+	{
+		Id = "ObsidianGold",
+		Name = "Obsidian Gold",
+		Rank = "Legendary",
+		Color = { 40, 34, 20 },
+		Finish = "Metallic",
+		Crate = "VaultCrate",
+	},
+	{
+		Id = "RoseChrome",
+		Name = "Rose Chrome",
+		Rank = "Legendary",
+		Color = { 235, 140, 160 },
+		Finish = "Chrome",
+		Crate = "VaultCrate",
+	},
+	-- Mythic
+	{
+		Id = "Aurora",
+		Name = "Aurora",
+		Rank = "Mythic",
+		Color = { 40, 220, 160 },
+		Finish = "Pearl",
+		Effect = "Chameleon",
+		Color2 = { 140, 60, 255 },
+		Crate = "VaultCrate",
+	},
+	{
+		Id = "SolarFlare",
+		Name = "Solar Flare",
+		Rank = "Mythic",
+		Color = { 255, 200, 0 },
+		Finish = "Candy",
+		Effect = "Chameleon",
+		Color2 = { 255, 40, 0 },
+		Crate = "VaultCrate",
+	},
+	-- CALAMITY
+	{
+		Id = "Eclipse",
+		Name = "Eclipse",
+		Rank = "Calamity",
+		Color = { 12, 8, 22 },
+		Finish = "Chrome",
+		Effect = "Void",
+		Crate = "VaultCrate",
 	},
 }
 
@@ -480,6 +612,14 @@ Config.PaintCrates = {
 			Name = "Void Crate",
 			Price = 350000,
 			Odds = { Common = 0, Uncommon = 0, Rare = 40, Epic = 35, Legendary = 16, Mythic = 7, Calamity = 2 },
+		},
+		{
+			-- The chase crate: very expensive, drops only its own exclusive paints
+			-- (Config.Paints entries with Crate = "VaultCrate").
+			Id = "VaultCrate",
+			Name = "Royal Vault",
+			Price = 1500000,
+			Odds = { Common = 0, Uncommon = 0, Rare = 42, Epic = 32, Legendary = 18, Mythic = 6.5, Calamity = 1.5 },
 		},
 	},
 	Pity = {
