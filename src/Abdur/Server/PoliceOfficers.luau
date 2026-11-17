@@ -13,6 +13,7 @@ local Contract = require(ReplicatedStorage.Shared.Contract)
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Config = require(AbdurShared.Config)
 local Names = require(AbdurShared.Names)
+local Lethal = require(script.Parent.Lethal)
 local PropBuilder = require(script.Parent.PropBuilder)
 
 local PoliceConfig = Config.Police
@@ -167,6 +168,7 @@ function PoliceOfficers.Update(officer: Officer, player: Player, playerBody: Bas
 		-- Running count on the player (tests; a HUD "shots" warning can read it later).
 		player:SetAttribute("AbdurOfficerHits", (tonumber(player:GetAttribute("AbdurOfficerHits")) or 0) + 1)
 		Contract.SlowCar(player, PoliceConfig.OfficerHitSpeedKeep)
+		Lethal.Hurt(player, PoliceConfig.OfficerHitDamage) -- enough hits destroy the car
 		if not officer.tyresShot and officer.hits >= PoliceConfig.OfficerHitsToBlowTyres then
 			officer.tyresShot = true
 			Contract.BlowTyres(player)

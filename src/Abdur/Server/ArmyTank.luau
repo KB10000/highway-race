@@ -18,6 +18,7 @@ local Contract = require(ReplicatedStorage.Shared.Contract)
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Config = require(AbdurShared.Config)
 local Names = require(AbdurShared.Names)
+local Lethal = require(script.Parent.Lethal)
 local PoliceCarBuilder = require(script.Parent.PoliceCarBuilder)
 
 local PoliceConfig = Config.Police
@@ -265,12 +266,15 @@ local function fire(player: Player, tank: Tank, body: BasePart, explode: (Vector
 			return
 		end
 		explode(target, PoliceConfig.ShellBlastRadius, PoliceConfig.ShellBlastPower, nil)
-		-- Direct hit on the player: a big slow-down (Nafis's Contract.Explode adds the
-		-- real damage once contract v5 is in).
+		-- Hit: a big slow-down and real damage. Dead centre destroys the car outright
+		-- (unless it's armoured up); the edge of the blast hurts.
 		local car = Contract.GetPlayerCar(player)
 		local carBody = car and car.PrimaryPart
-		if carBody and (carBody.Position - target).Magnitude <= PoliceConfig.ShellBlastRadius then
+		local distance = if carBody then (carBody.Position - target).Magnitude else math.huge
+		if distance <= PoliceConfig.ShellBlastRadius then
 			pcall(Contract.SlowCar, player, PoliceConfig.ShellHitSpeedKeep)
+			local direct = distance <= PoliceConfig.ShellBlastRadius * 0.5
+			Lethal.Hurt(player, if direct then PoliceConfig.ShellDirectDamage else PoliceConfig.ShellSplashDamage)
 		end
 	end)
 end

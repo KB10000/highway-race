@@ -654,6 +654,15 @@ Config.Aliens = {
 	Lift = 1.08, -- tractor beam lift on the client (share of gravity: >1 = pulled up)
 	AbductRadius = 24, -- still this close (flat studs) under the UFO when the beam ends = abducted (killed)
 	AbductTime = 1.4, -- seconds to draw the car up into the saucer
+	-- Lasers: escape the beam and the UFO fires volleys at the road ahead of you
+	-- (telegraphed by green rings, so you can swerve), then keeps firing between beams.
+	LaserVolley = 3, -- strikes per volley
+	LaserGap = 0.35, -- seconds between strikes in a volley
+	LaserEvery = 3.5, -- seconds between volleys (while not beaming)
+	LaserLead = { 0.9, 1.8 }, -- aims where you'll be this many seconds ahead
+	LaserTelegraph = 0.9, -- ring on the road before the shot lands
+	LaserRadius = 10,
+	LaserDamage = 0.5, -- car damage per hit (Server/Lethal); two hits on a fresh car = dead
 }
 
 Config.Police = {
@@ -931,6 +940,11 @@ Config.Police = {
 	ShellBlastRadius = 12,
 	ShellBlastPower = 80000,
 	ShellHitSpeedKeep = 0.45, -- a direct hit keeps this fraction of the speed (Contract.SlowCar)
+	-- Car damage from weapons (Server/Lethal; 1 = totalled = the car blows up, driver dies;
+	-- the car's armour reduces it). Never inside safe zones.
+	ShellDirectDamage = 1.5, -- inside half the blast radius: dead unless heavily armoured
+	ShellSplashDamage = 0.4,
+	OfficerHitDamage = 0.08, -- per bullet (about a dozen hits on a fresh car)
 	HelicopterHeight = 110,
 
 	-- Officers on foot (Server/PoliceOfficers): when the police have you boxed in, an

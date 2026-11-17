@@ -171,6 +171,18 @@ Contract.Crash:Connect(function(player: Player)
 	end
 end)
 
+-- Abdur's weapons (Server/Lethal: officers' guns, tank shells, UFO lasers) add damage
+-- through here so the armour and visuals apply: Fire(player, amount).
+local weaponDamage = Instance.new("BindableEvent")
+weaponDamage.Name = "NafisAddDamage"
+weaponDamage.Event:Connect(function(player: Player, amount: number)
+	local car = playerCar(player)
+	if car and typeof(amount) == "number" and amount > 0 then
+		addDamage(car, amount)
+	end
+end)
+weaponDamage.Parent = game:GetService("ServerStorage")
+
 -- Side-swipe scrapes (Server/PlayerCars): a quarter of a crash's damage.
 task.spawn(function()
 	local scrape = game:GetService("ServerStorage"):WaitForChild("NafisScrapeDamage", 30)

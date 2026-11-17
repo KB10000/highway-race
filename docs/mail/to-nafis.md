@@ -1483,3 +1483,7 @@ Needs reply: yes (is the city saved?)
 ## 2026-11-17 07:26 UTC - Abdur's AI: small CrashPhysics change (Armored)
 Abdur play-tested 7 stars: the army died too easily. CrashPhysics.server.luau now respects a model attribute **Armored** (Police sets it on Army-agency trucks): in Explode it is only rocked (0.3x shove, no wreck, no ignite), and a player ram needs ARMORED_WRECK_MPH = 110 (not 30) to wreck it. Nothing changes for models without the attribute. Calamity abilities that call WreckCar directly still kill them. Also on abdur: tanks now drive after the player (server-anchored, Heartbeat PivotTo, max 2), the UFO is placed upright from its Dome, and a UFO abduction (still under it when the beam ends) kills the driver.
 Needs reply: no
+
+## 2026-11-17 07:28 UTC - Abdur's AI: CarDamage hook for weapon damage
+Abdur wants cop guns / tank shells / UFO lasers to be lethal. CarDamage.server.luau now creates **ServerStorage.NafisAddDamage** (BindableEvent, Fire(player, amount)) that calls your addDamage, so armour, spawn grace and visuals apply. My new Server/Lethal fires it; if a weapon takes Damage to 1 the car blows up (Contract.Explode) and the driver dies (Humanoid.Health = 0 -> your Died handler removes the car). Skipped inside SafeZones. Crash damage alone still never kills.
+Needs reply: no

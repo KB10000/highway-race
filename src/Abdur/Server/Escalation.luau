@@ -18,6 +18,7 @@ local Contract = require(ReplicatedStorage.Shared.Contract)
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Config = require(AbdurShared.Config)
 local Names = require(AbdurShared.Names)
+local Lethal = require(script.Parent.Lethal)
 local Police = require(script.Parent.Police)
 
 local AlienConfig = Config.Aliens
@@ -34,6 +35,7 @@ type Invasion = {
 	rest: CFrame, -- turns the model upright (see uprightRotation)
 	yaw: number,
 	abducting: boolean,
+	nextLaser: number, -- 0 until the player first escapes a beam
 }
 
 local Escalation = {}
@@ -204,10 +206,73 @@ local function startInvasion(player: Player, body: BasePart)
 		rest = uprightRotation(ufo),
 		yaw = random:NextNumber(0, math.pi * 2),
 		abducting = false,
+		nextLaser = 0,
 	}
 	place(invasion, hoverSpot(body) + Vector3.new(0, 400, 0))
 	invasions[player] = invasion
 	eventRemote:FireAllClients("Invasion", player.DisplayName)
+end
+
+-- Laser strikes on the road ahead of the player: a green ring warns where it lands,
+-- then a beam from the saucer and a blast. Swerve out of the ring.
+local laserParams = RaycastParams.new()
+laserParams.FilterType = Enum.RaycastFilterType.Exclude
+laserParams.IgnoreWater = true
+
+local function laserStrike(invasion: Invasion)
+	local player = invasion.player
+	local car = Contract.GetPlayerCar(player)
+	local body = car and car.PrimaryPart
+	if not car or not body or not invasion.ufo.Parent or invasion.abducting then
+		return
+	end
+	local lead = random:NextNumber(AlienConfig.LaserLead[1], AlienConfig.LaserLead[2])
+	local flat = body.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
+	local target = body.Position + flat * lead + Vector3.new(random:NextNumber(-6, 6), 0, random:NextNumber(-6, 6))
+	laserParams.FilterDescendantsInstances = { folder(), car }
+	local hit = workspace:Raycast(target + Vector3.new(0, 25, 0), Vector3.new(0, -80, 0), laserParams)
+	target = if hit then hit.Position else target - Vector3.new(0, 1.5, 0)
+
+	local size = AlienConfig.LaserRadius * 2
+	local ring = neon(
+		"LaserTarget",
+		Enum.PartType.Cylinder,
+		Vector3.new(0.2, size, size),
+		Color3.fromRGB(80, 255, 120),
+		folder()
+	)
+	ring.Transparency = 0.6
+	ring.CFrame = CFrame.new(target + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	TweenService:Create(ring, TweenInfo.new(AlienConfig.LaserTelegraph), { Transparency = 0.1 }):Play()
+
+	task.delay(AlienConfig.LaserTelegraph, function()
+		ring:Destroy()
+		if not invasion.ufo.Parent then
+			return
+		end
+		local top = invasion.ufo:GetPivot().Position
+		local length = math.max((top - target).Magnitude, 1)
+		local shot =
+			neon("Laser", Enum.PartType.Block, Vector3.new(2.2, 2.2, length), Color3.fromRGB(120, 255, 140), folder())
+		shot.CFrame = CFrame.lookAt((top + target) / 2, target)
+		TweenService:Create(shot, TweenInfo.new(0.3), { Transparency = 1, Size = Vector3.new(0.4, 0.4, length) }):Play()
+		task.delay(0.35, function()
+			shot:Destroy()
+		end)
+		flash(target)
+		Contract.Explode(target, AlienConfig.LaserRadius, 50000, nil)
+		local nowCar = Contract.GetPlayerCar(player)
+		local nowBody = nowCar and nowCar.PrimaryPart
+		if nowBody and (nowBody.Position - target).Magnitude <= AlienConfig.LaserRadius + 2 then
+			Lethal.Hurt(player, AlienConfig.LaserDamage)
+		end
+	end)
+end
+
+local function laserVolley(invasion: Invasion)
+	for k = 1, AlienConfig.LaserVolley do
+		task.delay((k - 1) * AlienConfig.LaserGap, laserStrike, invasion)
+	end
 end
 
 -- Caught: the car is drawn up into the saucer and the driver is gone.
@@ -283,7 +348,11 @@ local function updateInvasion(invasion: Invasion, now: number)
 			local gap = ufo:GetPivot().Position - body.Position
 			if Vector3.new(gap.X, 0, gap.Z).Magnitude <= AlienConfig.AbductRadius then
 				abduct(invasion, car, body)
+				return
 			end
+			-- Escaped the beam: the saucer opens fire on the road ahead.
+			laserVolley(invasion)
+			invasion.nextLaser = now + AlienConfig.LaserEvery
 		else
 			local top = ufo:GetPivot().Position
 			local bottom = body.Position
@@ -296,6 +365,16 @@ local function updateInvasion(invasion: Invasion, now: number)
 			invasion.beam = beam
 			Contract.SlowCar(player, AlienConfig.BeamSpeedKeep)
 		end
+	end
+	-- Between beams (after the first escape): more volleys, not right before a beam.
+	if
+		invasion.nextLaser > 0
+		and invasion.beamUntil == 0
+		and now >= invasion.nextLaser
+		and invasion.nextBeam - now > 1.5
+	then
+		invasion.nextLaser = now + AlienConfig.LaserEvery
+		laserVolley(invasion)
 	end
 end
 
