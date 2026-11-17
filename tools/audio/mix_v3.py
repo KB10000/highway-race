@@ -428,6 +428,41 @@ def band_ladder(spec, out, meter_rate_cache):
     return info
 
 
+def build_layers(spec, report, cache, out):
+    """Continuous engine layers (docs/audio/bands/<Car>.json "layers"): each layer is one loop
+    of its takes (band takes, or "@clip" = the reviewed pick of that clip), crossfaded, made
+    seamless and levelled to the same loudness; the curves in the file set its gain and
+    PlaybackSpeed over the rev range in the game and on the review page."""
+    cfg_path = os.path.join(ROOT, "docs", "audio", "bands", f"{spec['id']}.json")
+    if not os.path.exists(cfg_path):
+        return None
+    cfg = json.load(open(cfg_path, encoding="utf-8"))
+    if "layers" not in cfg:
+        return None
+    src = os.path.join(ROOT, "audio-raw", "elevenlabs", "v3", spec["id"], "band")
+    dst = os.path.join(out, "layers")
+    os.makedirs(dst, exist_ok=True)
+    info = {}
+    for name, ly in cfg["layers"].items():
+        parts = []
+        for take in ly["takes"]:
+            if take.startswith("@"):
+                y, rate, _ = cache[report["clips"][take[1:]]["pick"]]
+            else:
+                x, rate = load(os.path.join(src, take + ".mp3"))
+                y, _ = mix_take(x, rate, "band", True, spec, pyln.Meter(rate), surgical=False)
+            parts.append(y)
+        z = seamless(xfade_chain(parts, rate, fade=0.4)[: int(MAX_LADDER_SECS * rate)], rate, 0.4)
+        z = level(z, rate, pyln.Meter(rate), True, LOOP_LUFS)
+        save(z, rate, os.path.join(dst, name + ".mp3"))
+        info[name] = {k: ly[k] for k in ("mode", "speed", "gain", "what")}
+        info[name]["secs"] = round(len(z) / rate, 2)
+        info[name]["takes"] = ly["takes"]
+    with open(os.path.join(dst, "layers.json"), "w", encoding="utf-8") as f:
+        json.dump({"idle": spec["idle"], "red": spec["red"], "layers": info}, f, indent=1)
+    return info
+
+
 def resample(x, ratio):
     if ratio > 1:
         spec = np.fft.rfft(x)
@@ -552,6 +587,9 @@ def main():
                 os.remove(f)
     with open(os.path.join(lad, "ladder.json"), "w", encoding="utf-8") as f:
         json.dump(info, f, indent=1)
+    layers = build_layers(spec, report, cache, out)
+    if layers:
+        print(f"{car}: {len(layers)} engine layers built")
     n_eq = sum(1 for e in report["clips"].values() for t in e["takes"] if len(t["chain"]) > 1)
     total = sum(len(e["takes"]) for e in report["clips"].values())
     print(f"{car}: {total} takes mixed ({n_eq} needed EQ beyond the high-pass), {len(info)} rpm points")

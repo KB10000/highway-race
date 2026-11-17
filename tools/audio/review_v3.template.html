@@ -117,6 +117,7 @@ input[type=range] { width: 100%; accent-color: var(--amber); }
 <script>
 const REPORT = /*REPORT*/null;
 const LADDER = /*LADDER*/null;
+const LAYERS = /*LAYERS*/null; // continuous engine layers (when the car has them)
 const $ = s => document.querySelector(s);
 const MINR = LADDER.idle ? LADDER.idle.rpm : 700;
 const MAXR = Math.max(...Object.entries(LADDER).filter(([k]) => k.startsWith("on_")).map(([, v]) => v.rpm));
@@ -161,20 +162,58 @@ const pointsFor = m => {
 async function loadAll() {
   ctx = new (window.AudioContext || window.webkitAudioContext)();
   const master = ctx.createGain(); master.gain.value = 0.9; master.connect(ctx.destination);
-  const keys = Object.keys(LADDER);
+  const keys = LAYERS ? ["idle", ...Object.keys(LAYERS.layers)] : Object.keys(LADDER);
+  const url = k => (LAYERS && k !== "idle" ? "layers/" : "ladder/") + k + ".mp3";
   let done = 0;
   await Promise.all(keys.map(async k => {
-    const buf = await fetch("ladder/" + k + ".mp3").then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b));
+    const buf = await fetch(url(k)).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b));
     const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
     const g = ctx.createGain(); g.gain.value = 0; src.connect(g).connect(master);
-    voices[k] = { src, g, rpm: LADDER[k].rpm };
+    voices[k] = { src, g, rpm: k === "idle" ? MINR : (LADDER[k] || {}).rpm };
     $("#status").textContent = `Loading sounds ${++done}/${keys.length}`;
   }));
   const t = ctx.currentTime + 0.05;
   Object.values(voices).forEach(v => v.src.start(t, Math.random() * v.src.buffer.duration));
 }
+// Layer mode: every layer plays all the time; its gain and speed follow smooth curves over the
+// rev range (u = 0 at idle, 1 at redline), the throttle mode picks which set is heard.
+const curve = (pts, u) => {
+  if (u <= pts[0][0]) return pts[0][1];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [u0, g0] = pts[i], [u1, g1] = pts[i + 1];
+    if (u <= u1) { const t = (u - u0) / (u1 - u0); const s = t * t * (3 - 2 * t); return g0 + (g1 - g0) * s; }
+  }
+  return pts[pts.length - 1][1];
+};
+function updateLayers() {
+  const now = ctx.currentTime, red = LAYERS.red, idle = LAYERS.idle;
+  const u = Math.min(1, Math.max(0, (rpm - idle) / (red - idle)));
+  const idleW = 1 - Math.min(1, Math.max(0, (rpm - idle) / 550));
+  const want = {}; let power = 0;
+  for (const [k, ly] of Object.entries(LAYERS.layers)) {
+    if (ly.mode === "all") continue;
+    const g = ly.mode === mode ? curve(ly.gain, u) : 0;
+    want[k] = g; power += g * g;
+  }
+  const norm = power > 0 ? 1 / Math.sqrt(power) : 0;
+  const lift = mode === "on" ? 0.75 + 0.25 * u : mode === "off" ? 0.6 + 0.2 * u : 0.6 + 0.15 * u;
+  for (const [k, v] of Object.entries(voices)) {
+    let gain, rate;
+    if (k === "idle") { gain = idleW; rate = Math.min(1.6, Math.max(0.8, rpm / idle)); }
+    else {
+      const ly = LAYERS.layers[k];
+      gain = ly.mode === "all" ? curve(ly.gain, u) * (mode === "on" ? 1 : 0.5) : want[k] * norm * lift * (1 - idleW);
+      rate = ly.speed[0] + (ly.speed[1] - ly.speed[0]) * u;
+    }
+    v.g.gain.setTargetAtTime(gain, now, 0.08);
+    v.src.playbackRate.setTargetAtTime(rate, now, 0.05);
+  }
+  const heard = Object.entries(want).filter(([, g]) => g > 0.05).map(([k]) => k).join(" + ");
+  $("#status").textContent = `${mode === "on" ? "On throttle" : mode === "off" ? "Coasting" : "Cruise"} · ${idleW > 0.05 ? "idle + " : ""}${heard}`;
+}
 function update() {
   if (!running) return;
+  if (LAYERS) return updateLayers();
   const pts = pointsFor(mode);
   let a = pts[0], b = pts[0];
   for (let i = 0; i < pts.length - 1; i++) if (rpm >= pts[i].rpm) { a = pts[i]; b = pts[i + 1]; }
@@ -220,8 +259,20 @@ $("#pull").onclick = () => play([[R(0.35), 0.6, "on"], [R(0.9), 2.2], [R(0.58), 
 
 /* ---- ladder points ---- */
 const lad = $("#ladder");
+if (LAYERS) {
+  $("#h-ladder").textContent = "The engine layers";
+  $("#h-ladder").nextElementSibling.textContent = "Each layer is one continuous sound. In the game its volume and pitch follow smooth curves over the rev range, so nothing switches between rpm points. Tap one to hear it alone.";
+}
 const pretty = k => k === "idle" ? "Idle" : k.replace(/^on_/, "On ").replace(/^off_/, "Off ").replace(/^cruise_/, "Cruise ").replace(/(\d+)/, n => (+n).toLocaleString());
-for (const [k, v] of Object.entries(LADDER)) {
+if (LAYERS) for (const [k, ly] of Object.entries(LAYERS.layers)) {
+  const b = document.createElement("button"); b.className = "pt";
+  b.innerHTML = `<b></b><span></span>`;
+  b.querySelector("b").textContent = k.replace("_", " ");
+  b.querySelector("span").textContent = ly.what;
+  b.onclick = () => playClip("layers/" + k + ".mp3", true, b);
+  lad.appendChild(b);
+}
+if (!LAYERS) for (const [k, v] of Object.entries(LADDER)) {
   const b = document.createElement("button"); b.className = "pt";
   b.innerHTML = `<b></b><span>${v.rpm.toLocaleString()} rpm · ${v.firingHz} Hz · ${v.secs}s</span>`;
   b.querySelector("b").textContent = pretty(k);
