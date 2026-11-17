@@ -127,7 +127,14 @@ local function update(dt: number)
 	local cframe: CFrame
 	if mode == "Chase" or mode == "Outside" then
 		local view = if mode == "Chase" then C.Chase else C.Outside
-		local targetHeading = CFrame.lookAt(Vector3.zero, forward)
+		-- Drifting / sliding: look partly along where the car is going, not where its nose
+		-- points, so the slide shows the car side-on instead of the camera whipping round.
+		local aim = forward
+		local moving = body.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
+		if moving.Magnitude > 25 and moving.Unit:Dot(forward) > 0.3 then
+			aim = forward:Lerp(moving.Unit, C.SlideFollow)
+		end
+		local targetHeading = CFrame.lookAt(Vector3.zero, aim)
 		current.heading = current.heading:Lerp(targetHeading, smoothing(view.Swing, dt))
 
 		local targetPullback = C.SpeedPullback * speedRatio + C.AccelPullback * accelRatio

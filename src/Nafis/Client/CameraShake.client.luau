@@ -51,6 +51,13 @@ local function watch(car: Instance)
 			addTrauma(0.75)
 		end
 	end)
+	-- Landings (Client/CarBodyMotion sets LandingImpact = falling speed, studs/s).
+	car:GetAttributeChangedSignal("LandingImpact"):Connect(function()
+		local fall = tonumber(car:GetAttribute("LandingImpact")) or 0
+		if watched == car and fall > 12 then
+			addTrauma(math.clamp((fall - 12) / 60, 0.15, 0.6))
+		end
+	end)
 end
 for _, car in CollectionService:GetTagged(Contract.Tags.PlayerCar) do
 	watch(car)

@@ -130,6 +130,27 @@ function CarPhysicsMath.glanceKeep(closingMph: number, lossPerMph: number, minKe
 	return math.clamp(1 - closingMph * lossPerMph, minKeep, 1)
 end
 
+-- One semi-implicit step of a damped spring pulling `x` (velocity `v`) toward `target`.
+-- `damping` is the damping ratio (1 = critically damped). Stable for any dt the game
+-- produces (sub-steps above 1/120 s).
+function CarPhysicsMath.springStep(
+	x: number,
+	v: number,
+	target: number,
+	stiffness: number,
+	damping: number,
+	dt: number
+): (number, number)
+	local steps = math.max(1, math.ceil(dt * 120))
+	local h = dt / steps
+	local c = 2 * damping * math.sqrt(stiffness)
+	for _ = 1, steps do
+		v += (stiffness * (target - x) - c * v) * h
+		x += v * h
+	end
+	return x, v
+end
+
 -- Touch thumbstick steering: a dead zone, then an expo curve (small thumb moves steer
 -- gently) that still reaches full lock at the edge.
 function CarPhysicsMath.steerCurve(x: number, deadZone: number, expo: number): number

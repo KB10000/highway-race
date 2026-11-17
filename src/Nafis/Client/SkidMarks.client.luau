@@ -137,9 +137,18 @@ RunService.Heartbeat:Connect(function(dt)
 	local state = carState :: { car: Model, wheels: { Wheel } }
 	local skidding = car:GetAttribute("Skidding") == true and not car:GetAttribute(Contract.Attributes.Wrecked)
 	local speed = (car.PrimaryPart :: BasePart).AssemblyLinearVelocity.Magnitude
+	-- Thicker smoke the further the car is sideways (DriftAngle, degrees, from
+	-- CarController); a standing burnout pours it out even with no speed.
+	local angle = tonumber(car:GetAttribute("DriftAngle")) or 0
+	local burnout = car:GetAttribute("Burnout") == true
+	local rate = math.clamp(speed * 0.5, 10, 60) * (0.6 + math.clamp(angle / 35, 0, 1))
+	if burnout then
+		rate = math.max(rate, 70)
+	end
 
 	for _, wheel in state.wheels do
-		wheel.smoke.Rate = if skidding then math.clamp(speed * 0.5, 10, 60) else 0
+		wheel.smoke.Rate = if skidding then rate else 0
+		wheel.smoke.Speed = if burnout then NumberRange.new(4, 9) else NumberRange.new(1, 4)
 		if not skidding then
 			wheel.last = nil
 			continue

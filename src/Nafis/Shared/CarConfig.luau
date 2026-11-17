@@ -1103,6 +1103,22 @@ local CarConfig = {
 		MaxLevelRate = 2,
 	},
 
+	-- Body motion on your own car (Client/CarBodyMotion, local only): the body squats,
+	-- dives and rolls on springs over the planted wheels and bounces on landings.
+	BodyMotion = {
+		PitchPerAccel = 2.2 / 60, -- degrees of nose-up per stud/s^2 of acceleration (- = dive)
+		MaxPitchDeg = 2.6,
+		RollPerAccel = 3 / 70, -- degrees of roll per stud/s^2 of cornering
+		MaxRollDeg = 3.5,
+		Stiffness = 140, -- spring (higher = quicker)
+		Damping = 0.42, -- 1 = no overshoot; lower = more bounce
+		LandingKick = 0.022, -- studs/s of heave per stud/s falling speed at touchdown
+		MaxLandingSpeed = 90, -- studs/s falling speed counted
+		MaxHeave = 0.55, -- studs the body may sink / rise
+		RoadBuzz = 0.025, -- studs of fine vibration at top speed
+		SteerDeg = 24, -- front wheel steer angle at full lock (cars with separate wheels)
+	},
+
 	-- Touch (phones / tablets): thumbstick steering curve.
 	Touch = {
 		SteerDeadZone = 0.12,
@@ -1175,6 +1191,7 @@ local CarConfig = {
 		RollPerYaw = 6, -- degrees of lean per rad/s of turning
 		ShakeAtTopSpeed = 0.12, -- studs of shake at top speed (grows with speed squared)
 		InteriorPitchDegrees = 1.5, -- dashboard / first person: nose-up on acceleration, nose-down on braking
+		SlideFollow = 0.55, -- chase views: 0 = aim along the nose, 1 = along the direction of travel (drifts)
 	},
 }
 

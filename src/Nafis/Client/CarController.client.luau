@@ -120,6 +120,7 @@ local DRIFT_MIN_SPEED = Units.MphToStudsPerSecond(DRIFT.MinMph)
 local AIR = CarConfig.Air
 local TOUCH = CarConfig.Touch
 local CRASH = CarConfig.Crash
+local BURNOUT_MPH = 18 -- flooring it below this lights up the rear tyres (smoke + marks)
 local drifting = false
 -- Handbrake (Space / B / HAND button): locks the rear, scrubs speed and swings the car
 -- round much tighter than a drift. For hairpins and 180s.
@@ -1143,12 +1144,32 @@ local function step(dt: number)
 	local easingOut = driftActive and not isDrifting
 	-- Tyres sliding (drift, sideways slip, spin-out, hard braking at speed): Client/SkidMarks
 	-- lays rubber and smoke while this is set.
-	local skidding = (isDrifting and math.abs(lateral) > 4)
-		or math.abs(lateral) > 14
-		or now < current.spinUntil
-		or (throttle < -0.5 and speed > Units.MphToStudsPerSecond(40))
+	-- Burnout: flooring it from (nearly) a standstill spins the rear tyres for a moment.
+	local burnout = ground ~= nil
+		and throttle > 0.9
+		and speed >= 0
+		and speed < Units.MphToStudsPerSecond(BURNOUT_MPH)
+		and not current.wreckedAt
+	local skidding = ground ~= nil
+		and (
+			(isDrifting and math.abs(lateral) > 4)
+			or math.abs(lateral) > 14
+			or now < current.spinUntil
+			or (throttle < -0.5 and speed > Units.MphToStudsPerSecond(40))
+			or burnout
+		)
 	if current.car:GetAttribute("Skidding") ~= skidding then
 		current.car:SetAttribute("Skidding", skidding)
+	end
+	if (current.car:GetAttribute("Burnout") == true) ~= burnout then
+		current.car:SetAttribute("Burnout", burnout or nil)
+	end
+	-- Slide angle (degrees, whole numbers) for SkidMarks smoke and anything else that wants it.
+	local slideDeg = if math.abs(speed) > 3
+		then math.floor(math.deg(math.abs(math.atan2(lateral, math.abs(speed)))))
+		else 0
+	if (current.car:GetAttribute("DriftAngle") or 0) ~= slideDeg then
+		current.car:SetAttribute("DriftAngle", slideDeg)
 	end
 	-- For CarSounds (turbo spool, blow-off): throttle in 0.1 steps so it only changes
 	-- when the pedal really moves.

@@ -112,6 +112,26 @@ check("full lock left", near(M.steerCurve(-1, 0.12, 1.5), -1))
 check("gentle middle", M.steerCurve(0.5, 0.12, 1.5) < 0.5 and M.steerCurve(0.5, 0.12, 1.5) > 0)
 check("monotonic", M.steerCurve(0.6, 0.12, 1.5) > M.steerCurve(0.5, 0.12, 1.5))
 
+-- Spring: settles on the target, overshoots a little when under-damped, stable at big dt.
+local sx, sv = 0, 0
+local peak = 0
+for _ = 1, 120 do
+	sx, sv = M.springStep(sx, sv, 1, 140, 0.42, 1 / 60)
+	peak = math.max(peak, sx)
+end
+check("spring settles", near(sx, 1, 0.02))
+check("spring bounces a little", peak > 1.02 and peak < 1.5)
+local bx, bv = M.springStep(0, 0, 1, 140, 0.42, 0.5)
+check("spring stable at a long frame", math.abs(bx) < 3 and math.abs(bv) < 50)
+local cx = 0
+local cv = 0
+local over = 0
+for _ = 1, 240 do
+	cx, cv = M.springStep(cx, cv, 1, 140, 1, 1 / 60)
+	over = math.max(over, cx)
+end
+check("critically damped never overshoots", over <= 1 + 1e-6)
+
 print(`{passes} passed, {failures} failed`)
 if failures > 0 then
 	error("CarPhysicsMath tests failed")
