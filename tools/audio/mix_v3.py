@@ -1,0 +1,420 @@
+"""Mix-engineer pass for one car's v3 takes, then its rpm ladder (plain Python: pedalboard,
+pyloudnorm, scipy, numpy).
+
+Input:  audio-raw/elevenlabs/v3/<Car>/<clip>__<n>.mp3
+Output: audio-raw/elevenlabs/v3/<Car>/out/<clip>__<n>.mp3      every take, mixed
+        audio-raw/elevenlabs/v3/<Car>/out/ladder/<point>.mp3    rpm points for the game
+        audio-raw/elevenlabs/v3/<Car>/out/report.json           measurements, the chain applied, the pick
+        audio-raw/elevenlabs/v3/<Car>/out/ladder/ladder.json
+
+The chain follows the mix-engineer skill (Phantom's own processing library is Pedalboard; its
+analysis library doesn't build on Windows, so the measuring is done here with scipy/pyloudnorm):
+  1. Measure first: integrated / momentary loudness, true peak, crest factor, clipping, a
+     smoothed spectrum, and narrow resonances standing out of it.
+  2. Mono sum (3D emitters are points), DC out, high-pass per sound type (rumble below what the
+     layer contributes).
+  3. Cut before boost: up to 3 narrow peak cuts (Q 6-8, at most -6 dB) on measured resonances
+     (narrow, 9+ dB above the 1/3-octave trend) that are not the engine's own firing orders; a wide -2..-4 dB cut at 2-5 kHz when the
+     take is harsh against its 200 Hz-1 kHz body; a wide cut at ~300 Hz when 220-400 Hz bulges 4+ dB above its neighbours.
+  4. Dynamics: loops whose crest factor is over 15 dB get gentle 2:1 compression (slow attack,
+     transients kept); one-shots are never compressed.
+  5. Depth by perspective: everything is dry (the game adds distance and space) except the
+     perspective clips: cabin = low-pass + low shelf (boom), distant = band-limited + room
+     reverb + 6 dB down.
+  6. Loops get an equal-power seam; one-shots are trimmed to the first transient and faded.
+  7. Loudness: loops -18 LUFS (off-load -4 dB, cruise -2 dB, detail layers -24 LUFS); one-shots
+     -18 LUFS momentary max; everything under -1 dBTP (4x oversampled true peak).
+
+rpm ladder: ElevenLabs ignores the rpm in a prompt (every Stallion take pulsed ~1,700 rpm), so each
+rpm point chains the three steadiest takes of its family, each moved to the car's firing frequency
+at that rpm, max 12 s. Pulse readings are octave-aligned per family. The firing rate is changed
+mostly by TD-PSOLA (pulses closer together, resonances unchanged, as on a real engine) and a
+35% share by resampling (the natural brightening with rpm), so idle doesn't turn into a ship's
+diesel and redline doesn't turn into a chipmunk.
+
+Run: python tools/audio/mix_v3.py <Car>
+"""
+
+import glob
+import json
+import os
+import sys
+
+import numpy as np
+import pyloudnorm as pyln
+from pedalboard import (Compressor, HighpassFilter, LowpassFilter, LowShelfFilter, Pedalboard,
+                        PeakFilter, Reverb)
+from pedalboard.io import AudioFile
+from scipy.signal import find_peaks, resample_poly, welch
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
+sys.path.insert(0, HERE)
+import car_specs  # noqa: E402
+
+LOOP_LUFS = -18.0
+DETAIL_LUFS = -24.0
+ONESHOT_LUFS = -18.0
+TP_LIMIT = -1.0
+FAMILY_TRIM = {"off": -4.0, "cruise": -2.0, "idle": -2.0}
+DETAIL = {"valvetrain", "cooling_fan", "tick_down", "gear_whine", "reverse_whine", "boost_hiss",
+          "sc_whine_low", "sc_whine_high", "motor_whine", "clutch", "throttle_snap"}
+HPF = {"gear_whine": 120, "reverse_whine": 120, "boost_hiss": 150, "blowoff": 120, "flutter": 100,
+       "spool": 150, "wastegate": 100, "sc_whine_low": 100, "sc_whine_high": 150, "valvetrain": 150,
+       "cooling_fan": 60, "tick_down": 200, "clutch": 60, "throttle_snap": 80, "intake_roar": 40,
+       "motor_whine": 80}
+MAX_LADDER_SECS = 12
+
+
+def db(x):
+    return 20 * np.log10(np.maximum(x, 1e-12))
+
+
+def load(path):
+    with AudioFile(path) as f:
+        a = f.read(f.frames)
+        rate = int(f.samplerate)
+    return a.mean(axis=0).astype(np.float32), rate
+
+
+def save(x, rate, path):
+    with AudioFile(path, "w", rate, 1, quality=192) as f:
+        f.write(x.reshape(1, -1).astype(np.float32))
+
+
+def true_peak_db(x):
+    return float(db(np.abs(resample_poly(x, 4, 1)).max()))
+
+
+def momentary_max(meter, x, rate):
+    win, hop = int(0.4 * rate), int(0.1 * rate)
+    if len(x) < win:
+        x = np.pad(x, (0, win - len(x)))
+    best = -120.0
+    for i in range(0, len(x) - win + 1, hop):
+        seg = x[i : i + win]
+        if np.abs(seg).max() < 1e-5:
+            continue
+        try:
+            best = max(best, meter.integrated_loudness(seg))
+        except ValueError:
+            pass
+    return best
+
+
+def spectrum(x, rate):
+    f, p = welch(x, rate, nperseg=min(4096, len(x)), noverlap=min(4096, len(x)) * 3 // 4)
+    s = 10 * np.log10(np.maximum(p, 1e-20))
+    # 1/3-octave smoothing in log frequency
+    sm = np.empty_like(s)
+    for i, fi in enumerate(f):
+        lo, hi = fi / 2 ** (1 / 6), fi * 2 ** (1 / 6)
+        m = (f >= lo) & (f <= hi)
+        sm[i] = s[m].mean() if m.any() else s[i]
+    return f, s, sm
+
+
+def band(f, s, lo, hi):
+    m = (f >= lo) & (f < hi)
+    return float(10 * np.log10(np.mean(10 ** (s[m] / 10)) + 1e-20))
+
+
+def pulse_hz(x, rate, cyl):
+    """Firing (pulse) rate of an engine take: autocorrelation over the firing rates this engine
+    has between 900 and 4,500 rpm, with an octave check (a period whose half also correlates
+    almost as well is really the half), else the strongest spectral peak in that band."""
+    lo_hz, hi_hz = 900 / 60 * cyl / 2, 4500 / 60 * cyl / 2
+    seg = x[: rate * 3] - x[: rate * 3].mean()
+    spec = np.fft.rfft(seg, 2 * len(seg))
+    ac = np.fft.irfft(spec * np.conj(spec))[: len(seg)]
+    ac /= ac[0] + 1e-9
+    lo, hi = int(rate / hi_hz), int(rate / lo_hz)
+    lag = lo + int(np.argmax(ac[lo:hi]))
+    while lag // 2 >= lo:
+        h = lag // 2
+        h = h - 2 + int(np.argmax(ac[h - 2 : h + 3]))
+        if ac[h] < 0.85 * ac[lag]:
+            break
+        lag = h
+    if ac[lag] > 0.45:
+        return rate / lag
+    sp = np.abs(np.fft.rfft(seg * np.hanning(len(seg))))
+    f = np.fft.rfftfreq(len(seg), 1 / rate)
+    m = (f >= lo_hz) & (f <= hi_hz)
+    return float(f[m][np.argmax(sp[m])])
+
+
+def seamless(x, rate, fade=0.25):
+    n = min(int(fade * rate), len(x) // 4)
+    t = np.linspace(0, 1, n, dtype=np.float32)
+    body = x[n:].copy()
+    body[-n:] = body[-n:] * np.cos(t * np.pi / 2) + x[:n] * np.sin(t * np.pi / 2)
+    return body
+
+
+def oneshot_trim(x, rate):
+    env = np.abs(x)
+    idx = np.nonzero(env > 0.02 * env.max())[0]
+    if len(idx) == 0:
+        return x
+    start = max(0, idx[0] - int(0.004 * rate))
+    end = min(len(x), idx[-1] + int(0.05 * rate))
+    y = x[start:end].copy()
+    fi, fo = int(0.002 * rate), min(int(0.04 * rate), len(y) // 4)
+    y[:fi] *= np.linspace(0, 1, fi)
+    y[-fo:] *= np.linspace(1, 0, fo)
+    return y
+
+
+def frames(x, rate, frame=0.05):
+    n = int(frame * rate)
+    freqs = np.fft.rfftfreq(n, 1 / rate)
+    win = np.hanning(n)
+    rms, cent = [], []
+    for i in range(len(x) // n):
+        seg = x[i * n : (i + 1) * n]
+        rms.append(float(np.sqrt(np.mean(seg**2))))
+        mag = np.abs(np.fft.rfft(seg * win))
+        cent.append(float((freqs * mag).sum() / (mag.sum() + 1e-9)))
+    return np.array(rms), np.array(cent)
+
+
+def level(x, rate, meter, loop, target):
+    """Loudness-normalise, then hold true peak under TP_LIMIT."""
+    try:
+        cur = meter.integrated_loudness(x) if loop else momentary_max(meter, x, rate)
+    except ValueError:
+        cur = -120.0
+    if cur > -70:
+        x = x * 10 ** ((target - cur) / 20)
+    tp = true_peak_db(x)
+    if tp > TP_LIMIT:
+        # soft-knee peak limiting: compress only the top, then a final trim
+        x = Pedalboard([Compressor(threshold_db=TP_LIMIT - 4, ratio=8, attack_ms=0.5, release_ms=60)])(
+            x.reshape(1, -1), rate)[0]
+        tp = true_peak_db(x)
+        if tp > TP_LIMIT:
+            x = x * 10 ** ((TP_LIMIT - 0.1 - tp) / 20)
+    return x.astype(np.float32)
+
+
+def mix_take(x, rate, clip, loop, spec, meter):
+    """Returns the mixed signal and a dict of what was measured and done."""
+    head = clip.split("_")[0]
+    rpm_family = head in ("on", "off", "cruise", "idle") or clip in ("cold_idle", "idle_lope", "drone")
+    m = {}
+    x = x - x.mean()
+    m["clip"] = round(float(np.mean(np.abs(x) > 0.99)), 4)
+    rms = np.sqrt(np.mean(x**2)) + 1e-12
+    m["crestIn"] = round(float(db(np.abs(x).max() / rms)), 1)
+    chain = [HighpassFilter(cutoff_frequency_hz=HPF.get(clip, 25))]
+    acts = [f"HPF {HPF.get(clip, 25)} Hz"]
+
+    f, s, sm = spectrum(x, rate)
+    resid = s - sm
+    lo, hi = 150, min(9000, rate / 2 - 500)
+    sel = (f >= lo) & (f <= hi)
+    idx = np.nonzero(sel)[0]
+    peaks, props = find_peaks(resid[idx], height=9.0, prominence=7.0, width=(None, 6))
+    fund = pulse_hz(x, rate, spec["cyl"]) if rpm_family else None
+    cuts = []
+    for k in np.argsort(props["peak_heights"])[::-1]:
+        fc = float(f[idx][peaks[k]])
+        if fund:  # keep the engine's own firing harmonics; they are the note
+            h = fc / (fund / 2)  # half orders too: they are part of the firing pattern
+            if abs(h - round(h)) * fund / 2 < max(6.0, 0.02 * fc):
+                continue
+        if any(abs(np.log2(fc / c)) < 1 / 6 for c, _ in cuts):
+            continue
+        gain = -min(6.0, float(props["peak_heights"][k]) - 6.0)
+        cuts.append((fc, gain))
+        if len(cuts) == 3:
+            break
+    for fc, g in cuts:
+        q = 8.0 if fc > 1000 else 6.0
+        chain.append(PeakFilter(cutoff_frequency_hz=fc, gain_db=g, q=q))
+        acts.append(f"{g:+.1f} dB @ {fc/1000:.2f} kHz Q{q:.0f}")
+    body = band(f, s, 200, 1000)
+    harsh = band(f, s, 2000, 5000) - body
+    mud = band(f, s, 220, 400) - (band(f, s, 110, 220) + band(f, s, 400, 800)) / 2
+    m["harsh"] = round(harsh, 1)
+    m["mud"] = round(mud, 1)
+    if harsh > -6 and clip not in ("boost_hiss", "blowoff", "flutter", "wastegate", "spool", "valvetrain", "tick_down"):
+        g = -min(4.0, 2.0 + (harsh + 6) / 3)
+        chain.append(PeakFilter(cutoff_frequency_hz=3500, gain_db=g, q=1.0))
+        acts.append(f"de-harsh {g:+.1f} dB @ 3.5 kHz")
+    if mud > 4:
+        chain.append(PeakFilter(cutoff_frequency_hz=300, gain_db=-2.0, q=1.4))
+        acts.append("de-mud -2 dB @ 300 Hz")
+    if loop and m["crestIn"] > 15:
+        chain.append(Compressor(threshold_db=float(db(rms)) + 6, ratio=2, attack_ms=30, release_ms=200))
+        acts.append("comp 2:1")
+    if clip == "interior_wot":
+        chain += [LowpassFilter(cutoff_frequency_hz=2800), LowShelfFilter(cutoff_frequency_hz=110, gain_db=3.0, q=0.7)]
+        acts.append("cabin: LPF 2.8 kHz, +3 dB shelf 110 Hz")
+    if clip == "distant":
+        chain += [HighpassFilter(cutoff_frequency_hz=180), LowpassFilter(cutoff_frequency_hz=4000),
+                  Reverb(room_size=0.55, damping=0.6, wet_level=0.22, dry_level=0.85, width=0.0)]
+        acts.append("far: band 180 Hz-4 kHz, room 22% wet")
+    y = Pedalboard(chain)(x.reshape(1, -1), rate)[0]
+
+    if loop:
+        y = seamless(y, rate)
+        target = DETAIL_LUFS if clip in DETAIL else LOOP_LUFS + FAMILY_TRIM.get(head, 0.0)
+    else:
+        y = oneshot_trim(y, rate)
+        target = DETAIL_LUFS if clip in DETAIL else ONESHOT_LUFS
+    if clip == "distant":
+        target -= 6
+    y = level(y, rate, meter, loop, target)
+    m["lufsTarget"] = target
+    m["truePeak"] = round(true_peak_db(y), 2)
+    m["chain"] = acts
+    if fund:
+        m["pulseHz"] = round(fund, 1)
+    return y, m
+
+
+TIMBRE_SHARE = 0.35  # share of the rpm change (in log terms) done by resampling; the rest by PSOLA
+
+
+def psola(x, period, ratio):
+    """Change the firing rate of a quasi-periodic engine signal by `ratio` while keeping its
+    length and its resonances (TD-PSOLA with a constant period: Hann grains two periods long
+    taken every `period` samples, laid down every `period / ratio`)."""
+    p0 = max(4, int(round(period)))
+    p1 = p0 / ratio
+    win = np.hanning(2 * p0).astype(np.float32)
+    out = np.zeros(len(x) + 2 * p0, np.float32)
+    norm = np.zeros_like(out)
+    t = float(p0)
+    while t < len(x) - p0:
+        src = int(round(t / p0)) * p0  # nearest analysis mark
+        src = min(max(src, p0), len(x) - p0)
+        g = x[src - p0 : src + p0] * win
+        d = int(round(t))
+        out[d - p0 : d + p0] += g
+        norm[d - p0 : d + p0] += win
+        t += p1
+    norm[norm < 1e-3] = 1.0
+    return (out / norm)[: len(x)]
+
+
+def repitch(x, rate, hz, ratio):
+    """Firing rate x ratio: most of it by PSOLA (resonances stay put, as on a real engine), the
+    rest by resampling (the natural brightening with rpm)."""
+    rr = ratio**TIMBRE_SHARE
+    y = psola(x, rate / hz, ratio / rr)
+    return resample(y, rr)
+
+
+def resample(x, ratio):
+    if ratio > 1:
+        spec = np.fft.rfft(x)
+        spec[int(len(spec) / ratio * 0.95) :] = 0
+        x = np.fft.irfft(spec, len(x)).astype(np.float32)
+    n = int(len(x) / ratio)
+    return np.interp(np.arange(n) * ratio, np.arange(len(x)), x).astype(np.float32)
+
+
+def xfade_chain(parts, rate, fade=0.12):
+    out = parts[0]
+    for p in parts[1:]:
+        m = min(int(fade * rate), len(out) // 3, len(p) // 3)
+        t = np.linspace(0, 1, m, dtype=np.float32)
+        out = np.concatenate([out[:-m], out[-m:] * np.cos(t * np.pi / 2) + p[:m] * np.sin(t * np.pi / 2), p[m:]])
+    return out
+
+
+def main():
+    car = sys.argv[1]
+    spec = next(c for c in car_specs.CARS if c["id"] == car)
+    clip_list, on, off, cruise = car_specs.car_clips(spec)
+    clips = {key: (cat, prompt, secs, loop) for cat, key, prompt, secs, loop in clip_list}
+    src = os.path.join(ROOT, "audio-raw", "elevenlabs", "v3", car)
+    out = os.path.join(src, "out")
+    lad = os.path.join(out, "ladder")
+    os.makedirs(lad, exist_ok=True)
+    report = {"car": car, "name": spec["name"], "real": spec["real"], "engine": spec["engine"], "clips": {}}
+    cache = {}
+    for path in sorted(glob.glob(os.path.join(src, "*.mp3")) + glob.glob(os.path.join(src, "*.wav"))):
+        name = os.path.splitext(os.path.basename(path))[0]
+        clip = name.split("__")[0]
+        if clip not in clips:
+            continue
+        cat, prompt, secs, loop = clips[clip]
+        x, rate = load(path)
+        meter = pyln.Meter(rate)
+        y, m = mix_take(x, rate, clip, loop, spec, meter)
+        m["take"] = name
+        m["secs"] = round(len(y) / rate, 2)
+        bad = m["clip"] * 200
+        if loop:
+            rms, cent = frames(y, rate)
+            loud = rms > 0.05 * (rms.max() + 1e-9)
+            c = cent[loud] if loud.any() else cent
+            m["steady"] = round(float(np.std(rms) / (np.mean(rms) + 1e-9) + np.std(c) / (np.mean(c) + 1e-9)), 3)
+            k = max(2, len(rms) // 10)
+            m["seam"] = round(float(abs(rms[:k].mean() - rms[-k:].mean()) / (rms.mean() + 1e-9)), 3)
+            bad += m["steady"] + m["seam"]
+        m["score"] = round(float(bad), 3)
+        save(y, rate, os.path.join(out, name + ".mp3"))
+        cache[name] = (y, rate, m.get("pulseHz"))
+        e = report["clips"].setdefault(clip, {"cat": cat, "loop": loop, "prompt": prompt, "takes": []})
+        e["takes"].append(m)
+    for e in report["clips"].values():
+        e["takes"].sort(key=lambda t: t["take"])
+        e["pick"] = min(e["takes"], key=lambda t: t["score"])["take"]
+    with open(os.path.join(out, "report.json"), "w", encoding="utf-8") as f:
+        json.dump(report, f, indent=1)
+
+    # rpm ladder
+    def pool(prefix):
+        ts = [t for k, e in report["clips"].items() if k.split("_")[0] == prefix and e["loop"] for t in e["takes"]]
+        if prefix == "idle":
+            ts = [t for k, e in report["clips"].items() if k in ("idle_lope", "idle") for t in e["takes"]]
+        return sorted(ts, key=lambda t: t["steady"] + t["seam"])
+
+    points = [("idle", spec["idle"], "idle")] + [(f"on_{r}", r, "on") for r in on]
+    points += [(f"off_{r}", r, "off") for r in off] + [(f"cruise_{r}", r, "cruise") for r in cruise]
+    # one octave per family: ElevenLabs' pulse is octave-ambiguous (strong 2nd order), so every
+    # take's reading is moved by octaves to sit within half an octave of its family's median
+    fam_pulse = {}
+    for fam in ("idle", "on", "off", "cruise"):
+        hs = [cache[t["take"]][2] or pulse_hz(cache[t["take"]][0], cache[t["take"]][1], spec["cyl"]) for t in pool(fam)]
+        if hs:
+            fam_pulse[fam] = float(np.median(np.log2(hs)))
+
+    def aligned(hz, fam):
+        med = fam_pulse.get(fam)
+        if med is None:
+            return hz
+        return hz * 2 ** round(med - np.log2(hz))
+
+    info = {}
+    for i, (name, rpm, fam) in enumerate(points):
+        ts = pool(fam)
+        if not ts:
+            continue
+        k = i % len(ts)
+        chosen = (ts[k:] + ts[:k])[:3]
+        target = car_specs.firing_hz(rpm, spec["cyl"])
+        parts, used = [], []
+        for t in chosen:
+            y, rate, hz = cache[t["take"]]
+            hz = aligned(hz or pulse_hz(y, rate, spec["cyl"]), fam)
+            ratio = target / hz
+            parts.append(repitch(y, rate, hz, ratio))
+            used.append({"take": t["take"], "pulseHz": round(hz, 1), "ratio": round(ratio, 2)})
+        z = seamless(xfade_chain(parts, rate)[: int(MAX_LADDER_SECS * rate)], rate, 0.12)
+        z = level(z, rate, pyln.Meter(rate), True, LOOP_LUFS + FAMILY_TRIM.get(fam, 0.0))
+        save(z, rate, os.path.join(lad, name + ".mp3"))
+        info[name] = {"rpm": rpm, "firingHz": round(target, 1), "secs": round(len(z) / rate, 2), "from": used}
+    with open(os.path.join(lad, "ladder.json"), "w", encoding="utf-8") as f:
+        json.dump(info, f, indent=1)
+    n_eq = sum(1 for e in report["clips"].values() for t in e["takes"] if len(t["chain"]) > 1)
+    total = sum(len(e["takes"]) for e in report["clips"].values())
+    print(f"{car}: {total} takes mixed ({n_eq} needed EQ beyond the high-pass), {len(info)} rpm points")
+
+
+main()
