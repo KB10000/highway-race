@@ -76,7 +76,7 @@ Loops are checked against this (rpm / 60 x cylinders / 2).
 | 36 | H Forced induction | `boost_hiss` | loop | 5 s | 2.0 litre turbocharged inline-four hot sedan, active valved sport exhaust, turbo boost hiss at full boost, seamless loop |
 | 37 | H Forced induction | `blowoff` | one-shot | 1.5 s | 2.0 litre turbocharged inline-four hot sedan, active valved sport exhaust, blow-off valve release on lift, sharp pssh |
 | 38 | H Forced induction | `flutter` | one-shot | 1.5 s | 2.0 litre turbocharged inline-four hot sedan, active valved sport exhaust, compressor surge flutter on lift, stututu |
-| 39 | H Forced induction | `wastegate` | one-shot | 2 s | 2.0 litre turbocharged inline-four hot sedan, active valved sport exhaust, external wastegate chatter and scream at full boost |
+| 39 | H Forced induction | `wastegate` | one-shot | 2 s | 2.0 litre turbocharged inline-four hot sedan, active valved sport exhaust, external wastegate chatter and hiss at full boost |
 | 40 | I Transmission | `upshift` | one-shot | 2 s | 2.0 litre turbocharged inline-four hot sedan, active valved sport exhaust, dual-clutch paddle gearbox upshift at high rpm, ignition cut and the next gear catching |
 | 41 | I Transmission | `upshift_crack` | one-shot | 1.5 s | 2.0 litre turbocharged inline-four hot sedan, active valved sport exhaust, fast upshift with exhaust crack from the ignition cut |
 | 42 | I Transmission | `downshift_blip` | one-shot | 2 s | 2.0 litre turbocharged inline-four hot sedan, active valved sport exhaust, dual-clutch paddle downshift with rev-match throttle blip |

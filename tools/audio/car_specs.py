@@ -203,7 +203,7 @@ def firing_hz(rpm, cyl):
     return rpm / 60 * cyl / 2
 
 
-def car_clips(c):
+def car_clips_v3(c):
     g = c["gen"]
     on, off, cruise = rpm_points(c["idle"], c["red"])
     turbo = "turbo" in c["asp"]
@@ -262,10 +262,10 @@ def car_clips(c):
         add("H Forced induction", "boost_hiss", f"{g}, turbo boost hiss at full boost, seamless loop", 5, True)
         add("H Forced induction", "blowoff", f"{g}, blow-off valve release on lift, sharp pssh", 1.5, False)
         add("H Forced induction", "flutter", f"{g}, compressor surge flutter on lift, stututu", 1.5, False)
-        add("H Forced induction", "wastegate", f"{g}, external wastegate chatter and scream at full boost", 2, False)
+        add("H Forced induction", "wastegate", f"{g}, external wastegate chatter and hiss at full boost", 2, False)
     if sc:
         add("H Forced induction", "sc_whine_low", f"{g}, supercharger whine at low rpm, seamless loop", 5, True)
-        add("H Forced induction", "sc_whine_high", f"{g}, supercharger whine screaming at high rpm, seamless loop", 5, True)
+        add("H Forced induction", "sc_whine_high", f"{g}, loud supercharger whine at high rpm, seamless loop", 5, True)
     # I. Transmission
     gb = c["gearbox"].lower()
     kind = "dual-clutch paddle" if "dct" in gb or "pdk" in gb or "tronic" in gb or "mct" in gb else ("manual" if "manual" in gb else ("sequential race" if "sequential" in gb else "automatic"))
@@ -302,6 +302,146 @@ def car_clips(c):
     for key, prompt, secs in perk:
         add("M Perk sounds", key, prompt, secs, "loop" in prompt)
     return clips, on, off, cruise
+
+
+# Cars built and approved under spec v3 keep it (their takes, picks and review pages use v3 keys).
+V3_CARS = {"Stallion", "TLS", "ElantisN"}
+
+# Spec v4 rpm bands as a share of the range from idle to redline: (band key, share, prompt).
+# No rpm numbers (the generator ignores them) and no animal words (they summon animals).
+ON_BANDS = [
+    ("on_low", 0.12, "full throttle at low rpm right after a gear change, deep heavy exhaust note with strong distinct combustion pulses"),
+    ("on_midlow", 0.35, "hard acceleration at mid-low rpm, thick exhaust note with strong combustion pulses and some rasp"),
+    ("on_midhigh", 0.58, "hard acceleration at mid-high rpm, loud raw exhaust note with gritty rasp, engine working hard"),
+    ("on_high", 0.80, "flat out at high rpm on a race track, high-revving exhaust note with harsh rasp"),
+    ("on_redline", 0.97, "wide open throttle at very high rpm near the rev limiter, loud raw mechanical exhaust note with metallic rasp"),
+]
+OFF_BANDS = [
+    ("off_low", 0.12, "off throttle at low rpm, coasting, engine braking with deep exhaust burble"),
+    ("off_mid", 0.45, "coasting off throttle at mid rpm, engine braking with exhaust burble"),
+    ("off_high", 0.80, "off throttle at high rpm, engine braking on overrun, crackling exhaust note"),
+]
+CAR_WORDS = "car engine, recorded behind the car, steady engine speed"
+FRONT_WORDS = "car engine, recorded in front of the car"
+NO = "no animals"
+
+
+def band_rpms(c):
+    """rpm each v4 band key stands for (from idle to redline), for the game's crossfade curves."""
+    span = c["red"] - c["idle"]
+    out = {k: int(round((c["idle"] + share * span) / 50) * 50) for k, share, _ in ON_BANDS + OFF_BANDS}
+    out["idle"] = c["idle"]
+    out["cruise"] = int(round((c["idle"] + 0.3 * span) / 50) * 50)
+    return out
+
+
+def car_clips_v4(c):
+    """Spec v4 (Nafis 2026-11-16, ten sections). Engine loops are generated natively per rpm band
+    and played back as continuous layers; nothing is stretched across the rev range."""
+    g = c["gen"]
+    turbo = "turbo" in c["asp"]
+    sc = "supercharger" in c["asp"]
+    hybrid = "hybrid" in c["asp"] or c["id"] in ("MercC3",)
+    electric = c["asp"] == "electric"
+    valved = any(w in c["exhaust"].lower() for w in ("valve", "flap"))
+    clips = []
+
+    def add(cat, key, prompt, secs, loop):
+        clips.append((cat, key, prompt + ", " + NO, secs, loop))
+
+    # 1. Ignition and state changes
+    if not electric:
+        add("1 Ignition", "starter_crank", g + ", starter motor cranking before the engine catches, exterior", 3, False)
+        add("1 Ignition", "engine_catch", g + ", the engine fires and catches on the first try, exterior rear", 2, False)
+        add("1 Ignition", "start_flare", g + ", revs flare up right after starting then settle to idle, exterior rear", 4, False)
+        add("1 Ignition", "shutdown", g + ", key off, the engine dies with a little shudder, exterior", 3, False)
+        add("1 Ignition", "stall", g + ", engine stalls on a bad clutch release, cough and shudder", 2, False)
+    else:
+        add("1 Ignition", "power_on", g + ", power-on chime and rising high-voltage hum", 3, False)
+        add("1 Ignition", "power_off", g + ", power-down falling hum and relay click", 3, False)
+    # 2. Core engine loops, on-load
+    if not electric:
+        add("2 On-load loops", "idle", g + ", " + CAR_WORDS + ", warm steady idle, seamless loop", 6, True)
+    else:
+        add("2 On-load loops", "idle", g + ", standing still, quiet steady high-voltage hum, seamless loop", 6, True)
+    for key, _, words in ON_BANDS:
+        add("2 On-load loops", key, g + ", " + CAR_WORDS + ", " + words + ", seamless loop", 6, True)
+    add("2 On-load loops", "cruise", g + ", " + CAR_WORDS + ", light throttle cruising, steady exhaust drone, seamless loop", 6, True)
+    # 3. Off-load loops
+    for key, _, words in OFF_BANDS:
+        add("3 Off-load loops", key, g + ", " + CAR_WORDS + ", " + words + ", seamless loop", 6, True)
+    # 4. Throttle response one-shots
+    add("4 Throttle response", "blip", g + ", quick throttle stab in neutral, revs up and fall", 3, False)
+    add("4 Throttle response", "lift_off", g + ", sudden lift off the throttle at high rpm, throttle chop", 2, False)
+    add("4 Throttle response", "rev_hang", g + ", revs falling slowly after a throttle blip", 3, False)
+    add("4 Throttle response", "limiter", g + ", bouncing off the rev limiter, rapid brap brap brap", 3, False)
+    add("4 Throttle response", "launch", g + ", launch control two-step holding revs before launching", 4, False)
+    # 5. Exhaust character
+    add("5 Exhaust character", "pops_light", g + ", small random exhaust pops and crackles on deceleration", 3, False)
+    add("5 Exhaust character", "backfire_single", g + ", single loud exhaust backfire bang", 1.5, False)
+    add("5 Exhaust character", "flames_antilag", g + ", tuned rally-style anti-lag exhaust bangs with flames", 3, False)
+    add("5 Exhaust character", "burble", g + ", low rpm exhaust burble and gurgle texture, seamless loop", 5, True)
+    add("5 Exhaust character", "drone", g + ", low exhaust drone resonance at cruising speed, seamless loop", 6, True)
+    if valved:
+        add("5 Exhaust character", "valve_closed", g + ", active exhaust valves closed, quiet muffled drive-by under light throttle", 4, False)
+        add("5 Exhaust character", "valve_open", g + ", active exhaust valves open, loud drive-by under light throttle", 4, False)
+    add("5 Exhaust character", "rasp", g + ", straight-pipe high-frequency exhaust rasp layer, seamless loop", 5, True)
+    # 6. Forced induction
+    if turbo:
+        add("6 Forced induction", "spool", g + ", turbo spool whistle rising with boost, seamless loop", 4, True)
+        add("6 Forced induction", "flutter", g + ", turbo compressor surge flutter on lift, stututu", 1.5, False)
+        add("6 Forced induction", "blowoff", g + ", blow-off valve release on throttle lift, sharp pssh", 1.5, False)
+        add("6 Forced induction", "wastegate", g + ", external wastegate chatter and hiss at full boost", 2, False)
+        add("6 Forced induction", "boost_hiss", g + ", subtle turbo boost air hiss, seamless loop", 5, True)
+    if sc:
+        add("6 Forced induction", "sc_whine", g + ", supercharger whine rising with engine speed, seamless loop", 5, True)
+        add("6 Forced induction", "boost_hiss", g + ", subtle supercharger boost air hiss, seamless loop", 5, True)
+    # 7. Transmission and drivetrain
+    add("7 Transmission", "upshift_manual", g + ", manual gearbox upshift, clutch in, revs drop, next gear engages", 2, False)
+    add("7 Transmission", "upshift_seq", g + ", sequential race gearbox upshift, hard clack with ignition cut", 1.5, False)
+    add("7 Transmission", "upshift_dct", g + ", dual-clutch paddle upshift, fast with a short brap from the ignition cut", 1.5, False)
+    add("7 Transmission", "upshift_auto", g + ", automatic gearbox upshift, soft smooth slur, almost silent", 2, False)
+    add("7 Transmission", "downshift_blip", g + ", downshift with rev-match throttle blip", 2, False)
+    add("7 Transmission", "downshift_noblip", g + ", downshift without blip, driveline clunk and engine braking", 2, False)
+    add("7 Transmission", "shift_pop", g + ", small exhaust pop from the ignition cut on a fast upshift", 1, False)
+    add("7 Transmission", "gear_engage", g + ", shifting into first gear, mechanical gear engage clunk", 1.5, False)
+    add("7 Transmission", "clutch", g + ", clutch pedal in and out, mechanical clutch sound", 1.5, False)
+    add("7 Transmission", "gear_whine", g + ", straight-cut gear whine rising with speed, seamless loop", 5, True)
+    add("7 Transmission", "reverse_whine", g + ", reverse gear whine while backing up, seamless loop", 4, True)
+    add("7 Transmission", "diff_hum", g + ", differential and drivetrain hum while driving, seamless loop", 5, True)
+    add("7 Transmission", "grind", g + ", missed shift, gears grinding briefly", 1.5, False)
+    # 8. Intake
+    add("8 Intake", "intake_roar", g + ", intake roar under heavy throttle heard from the engine bay, seamless loop", 5, True)
+    add("8 Intake", "intake_high", g + ", high rpm intake induction noise from the engine bay, seamless loop", 5, True)
+    add("8 Intake", "throttle_snap", g + ", throttle body snapping open, quick intake air gulp", 1, False)
+    # 9. Mechanical texture
+    add("9 Mechanical", "valvetrain", g + ", valvetrain ticking and mechanical clatter at idle, close mic, seamless loop", 4, True)
+    add("9 Mechanical", "rattle", g + ", engine rattle and vibration at idle, close mic, seamless loop", 4, True)
+    add("9 Mechanical", "cooling_fan", g + ", radiator cooling fan running after shutdown, seamless loop", 5, True)
+    add("9 Mechanical", "tick_down", g + ", hot metal ticking and pinging while cooling after shutdown", 5, False)
+    # 10. Listening perspectives (exterior rear is every loop above)
+    add("10 Perspective", "exterior_front", g + ", " + FRONT_WORDS + ", heard from the front at full throttle, intake and engine", 5, True)
+    add("10 Perspective", "interior_wot", g + ", heard from inside the cabin at full throttle, muffled, boomy, more drone", 5, True)
+    add("10 Perspective", "distant", g + ", the engine at full throttle far away, distant and thin", 5, True)
+    add("10 Perspective", "flyby", g + ", high speed pass-by of a stationary listener, doppler", 4, False)
+    # Electric / hybrid and Calamity perks (as in v3)
+    if hybrid or electric:
+        add("2 On-load loops", "motor_whine", g + ", electric motor whine rising with speed, seamless loop", 5, True)
+        add("4 Throttle response", "regen", g + ", regenerative braking whine falling", 3, False)
+    perk = {
+        "Terrorizer": [("ram_smash", "huge demolition engine roaring as it smashes through cars, metal crunch", 3)],
+        "Riftwalker": [("teleport_out", "sci-fi teleport, energy rift tearing open with a whoosh and crackle", 2), ("teleport_in", "sci-fi teleport arrival, rift snapping shut with a thump", 2)],
+        "Skybreaker": [("liftoff", "jet thrusters igniting and a car lifting off the ground", 3), ("hover", "jet thrust hover hum, seamless loop", 5)],
+        "Prism": [("laser_charge", "laser weapon charging up, rising crystalline whine", 2), ("laser_fire", "powerful laser beam firing, sizzling blast", 2)],
+        "Wraith": [("phase_out", "ghostly phase-out whoosh, car fading into a spirit", 2), ("phase_in", "ghostly phase-in, spectral rush materialising", 2)],
+    }.get(c["id"], [])
+    for key, prompt, secs in perk:
+        add("11 Perk sounds", key, prompt, secs, "loop" in prompt)
+    return clips, [], [], []
+
+
+def car_clips(c):
+    return car_clips_v3(c) if c["id"] in V3_CARS else car_clips_v4(c)
 
 
 CATEGORY_DOC = """# Exhaust sound categories (spec v3, Nafis 2026-11-16)
@@ -390,10 +530,70 @@ non-steady loops (pitch or level drifting), baked reverb, wrong engine character
 """
 
 
+CATEGORY_DOC_V4 = """# Exhaust sound categories (spec v4, Nafis 2026-11-16)
+
+Nafis's ten-section list. Every car except the three finished on spec v3 (Fjord Stallion, Akura
+TL-S, Hyundra Elantis N) is built to it. Each car's file in `docs/audio/cars/` lists its clips
+with the exact generation prompt.
+
+## How it is built (what fixed the Fjord)
+- **No rpm numbers in prompts.** The generator ignores them; it makes everything at ~1,700 rpm.
+  Each rpm band is described in words (low rpm after a gear change ... near the rev limiter) and
+  generated natively.
+- **No animal words.** Engine names like Coyote and verbs like howl / scream made the generator
+  add real animals. Prompts use plain car and exhaust words and end with "no animals".
+- **Layers, not stretching.** The game plays continuous layers whose volume and pitch follow
+  smooth rpm curves (foundation from the low band, mid roar from the mid bands, high scream from
+  the high and redline bands, coasting and cruise sets picked by the throttle). Pitch moves at
+  most 0.8-1.6x, so nothing warbles.
+- **Mix-engineer pass on every clip** (measured: high-pass, cuts only on measured resonances,
+  cabin / distant depth, -18 LUFS loops, -1 dBTP), three takes per clip, best one picked by
+  measurement unless Nafis picks.
+
+## 1. Ignition and state changes (one-shots)
+Starter crank; engine catch / first fire; startup flare; shutdown / key-off with shudder; stall.
+
+## 2. Core engine loops, on-load
+Idle; low (~1,500-2,500); mid-low (~3,000-4,000); mid-high (~4,500-5,500); high (~6,000-7,000);
+redline (7,000+), scaled to each car's idle and redline. Plus a light-throttle cruise loop.
+
+## 3. Off-load loops (coasting)
+Idle-to-low, mid, high: thinner and burblier; what keeps the engine from sounding fake.
+
+## 4. Throttle response one-shots
+Throttle blip; throttle chop / lift-off; rev hang; rev limiter bounce; launch control / two-step.
+
+## 5. Exhaust character
+Pops and crackles on decel; backfire / bang; flames / anti-lag bangs; burble / gurgle (loop);
+drone / resonance (loop); valved exhaust open / closed (cars with active valves or flaps);
+straight-pipe rasp (loop).
+
+## 6. Forced induction (cars that have it)
+Turbo spool (loop); compressor surge flutter; blow-off valve; wastegate chatter; supercharger whine
+(loop); boost hiss (loop).
+
+## 7. Transmission and drivetrain
+Upshift manual / sequential / dual-clutch / automatic (all four, for gearbox swaps); downshift with
+rev-match blip; downshift without blip; shift ignition-cut pop; gear engage clunk; clutch; gear
+whine (loop); reverse whine (loop); differential / drivetrain hum (loop); missed shift / grind.
+
+## 8. Intake (under the exhaust)
+Intake roar (loop); high-rpm intake induction (loop); throttle body snap.
+
+## 9. Mechanical texture
+Valvetrain tick (loop); engine rattle / vibration (loop); cooling fan after shutdown (loop);
+tick-down after shutdown.
+
+## 10. Listening perspectives
+Exterior rear (every engine loop above); exterior front; interior / cabin; distant; doppler
+pass-by.
+"""
+
+
 def write():
     os.makedirs(os.path.join(OUT, "cars"), exist_ok=True)
-    open(os.path.join(OUT, "exhaust-categories.md"), "w", encoding="utf-8", newline="\n").write(CATEGORY_DOC)
-    index = ["# Car sound specs (v3, for Nafis's review)", "",
+    open(os.path.join(OUT, "exhaust-categories.md"), "w", encoding="utf-8", newline="\n").write(CATEGORY_DOC_V4)
+    index = ["# Car sound specs (v4; Fjord, Akura and Elantis stay on v3)", "",
              "Open a car, read its character and mix targets, and say keep / change for anything.", "",
              "| Tier | Car | Real counterpart | Engine | Clips |", "|---|---|---|---|---|"]
     total = 0
@@ -409,7 +609,17 @@ def write():
              f"- **Idle / redline:** {c['idle']} / {c['red']} rpm",
              f"- **Character (what it must sound like):** {c['character']}",
              f"- **Tone target:** {c['tone']}", ""]
-        if c["asp"] != "electric":
+        if c["asp"] != "electric" and c["id"] not in V3_CARS:
+            L += ["## rpm bands (generated natively, played as layers)", "",
+                  "| Band | rpm | Firing frequency |", "|---|---|---|"]
+            for k, r in band_rpms(c).items():
+                L.append(f"| {k} | {r} | {firing_hz(r, c['cyl']):.0f} Hz |")
+            low = firing_hz(c["idle"], c["cyl"])
+            L += ["", "## Mix targets", "",
+                  f"- **High-pass:** {max(20, int(low / 2))} Hz; sub kept mono.",
+                  f"- **Tone:** {c['tone']}.",
+                  "- Measured mix-engineer pass on every clip (see `docs/audio/exhaust-categories.md`).", ""]
+        elif c["asp"] != "electric":
             L += ["## Firing frequency at each rpm point", "",
                   "Loops are checked against this (rpm / 60 x cylinders / 2).", "",
                   "| Layer | rpm | Firing frequency |", "|---|---|---|"]
@@ -433,8 +643,14 @@ def write():
               "| # | Category | Clip | Loop | Length | Prompt |", "|---|---|---|---|---|---|"]
         for i, (cat, key, prompt, secs, loop) in enumerate(clips, 1):
             L.append(f"| {i} | {cat} | `{key}` | {'loop' if loop else 'one-shot'} | {secs} s | {prompt} |")
-        L += ["", "## Nafis's notes", "", "(keep / change)", ""]
-        open(os.path.join(OUT, "cars", fname), "w", encoding="utf-8", newline="\n").write("\n".join(L))
+        notes = "(keep / change)\n"
+        old = os.path.join(OUT, "cars", fname)
+        if os.path.exists(old):  # keep whatever Nafis wrote
+            txt = open(old, encoding="utf-8").read()
+            if "## Nafis's notes" in txt:
+                notes = txt.split("## Nafis's notes", 1)[1].strip("\n") + "\n"
+        L += ["", "## Nafis's notes", "", notes]
+        open(old, "w", encoding="utf-8", newline="\n").write("\n".join(L))
     index += ["", f"**{len(CARS)} cars, {total} clips in total.**", ""]
     open(os.path.join(OUT, "README.md"), "w", encoding="utf-8", newline="\n").write("\n".join(index))
     print(len(CARS), "cars,", total, "clips")

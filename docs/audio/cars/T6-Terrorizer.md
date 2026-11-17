@@ -7,89 +7,84 @@
 - **Character (what it must sound like):** Earth-shaking idle, supercharger howl, flame-throwing bangs; sounds like it eats cars (Nitro Demolition perk).
 - **Tone target:** extreme sub-bass, distorted grind
 
-## Firing frequency at each rpm point
+## rpm bands (generated natively, played as layers)
 
-Loops are checked against this (rpm / 60 x cylinders / 2).
-
-| Layer | rpm | Firing frequency |
+| Band | rpm | Firing frequency |
 |---|---|---|
+| on_low | 1150 | 153 Hz |
+| on_midlow | 2400 | 320 Hz |
+| on_midhigh | 3700 | 493 Hz |
+| on_high | 4900 | 653 Hz |
+| on_redline | 5850 | 780 Hz |
+| off_low | 1150 | 153 Hz |
+| off_mid | 3000 | 400 Hz |
+| off_high | 4900 | 653 Hz |
 | idle | 500 | 67 Hz |
-| on-load | 1500 | 200 Hz |
-| on-load | 2400 | 320 Hz |
-| on-load | 3300 | 440 Hz |
-| on-load | 4200 | 560 Hz |
-| on-load | 5100 | 680 Hz |
-| on-load | 6000 | 800 Hz |
-| off-load | 1500 | 200 Hz |
-| off-load | 3300 | 440 Hz |
-| off-load | 5100 | 680 Hz |
-| cruise | 1500 | 200 Hz |
-| cruise | 2400 | 320 Hz |
-| cruise | 3300 | 440 Hz |
+| cruise | 2150 | 287 Hz |
 
 ## Mix targets
 
-- **High-pass:** 33 Hz (half the idle firing frequency); sub kept mono.
-- **Bass / depth:** keep 66-800 Hz fundamentals and their 2nd harmonics intact.
+- **High-pass:** 33 Hz; sub kept mono.
 - **Tone:** extreme sub-bass, distorted grind.
-- **Rasp / texture / impact / ambience / stereo / loudness:** as in the category list (`docs/audio/exhaust-categories.md`, Engineering table).
+- Measured mix-engineer pass on every clip (see `docs/audio/exhaust-categories.md`).
 
 ## Clips to generate
 
 | # | Category | Clip | Loop | Length | Prompt |
 |---|---|---|---|---|---|
-| 1 | A Ignition | `starter_crank` | one-shot | 3 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, starter motor cranking two seconds before the engine catches, exterior |
-| 2 | A Ignition | `start_catch_flare` | one-shot | 5 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, engine fires and flares to high rpm then settles to fast idle, cold start, exterior rear |
-| 3 | A Ignition | `cold_idle` | loop | 6 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, cold-start fast idle around 1000 rpm, steady, exterior rear |
-| 4 | A Ignition | `shutdown` | one-shot | 3 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, key off, engine dies with a short shudder, exterior |
-| 5 | A Ignition | `stall` | one-shot | 2 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, engine stalls on a bad clutch release, cough and shudder |
-| 6 | B Idle | `idle` | loop | 6 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, warm idle at 500 rpm, steady seamless loop, exterior rear |
-| 7 | B Idle | `idle_lope` | loop | 6 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, idle with uneven cam lope and exhaust burble, seamless loop |
-| 8 | C On-load revs | `on_1500` | loop | 6 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, full throttle under load holding steady 1500 rpm, seamless loop, exterior rear, no gear changes |
-| 9 | C On-load revs | `on_2400` | loop | 6 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, full throttle under load holding steady 2400 rpm, seamless loop, exterior rear, no gear changes |
-| 10 | C On-load revs | `on_3300` | loop | 6 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, full throttle under load holding steady 3300 rpm, seamless loop, exterior rear, no gear changes |
-| 11 | C On-load revs | `on_4200` | loop | 6 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, full throttle under load holding steady 4200 rpm, seamless loop, exterior rear, no gear changes |
-| 12 | C On-load revs | `on_5100` | loop | 6 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, full throttle under load holding steady 5100 rpm, seamless loop, exterior rear, no gear changes |
-| 13 | C On-load revs | `on_6000` | loop | 6 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, full throttle under load holding steady 6000 rpm, seamless loop, exterior rear, no gear changes |
-| 14 | D Off-load revs | `off_1500` | loop | 6 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, off throttle coasting at 1500 rpm, engine braking overrun, seamless loop, exterior rear |
-| 15 | D Off-load revs | `off_3300` | loop | 6 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, off throttle coasting at 3300 rpm, engine braking overrun, seamless loop, exterior rear |
-| 16 | D Off-load revs | `off_5100` | loop | 6 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, off throttle coasting at 5100 rpm, engine braking overrun, seamless loop, exterior rear |
-| 17 | E Cruise (part throttle) | `cruise_1500` | loop | 6 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, light throttle cruising at 1500 rpm, exhaust drone and resonance, seamless loop, interior cabin |
-| 18 | E Cruise (part throttle) | `cruise_2400` | loop | 6 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, light throttle cruising at 2400 rpm, exhaust drone and resonance, seamless loop, interior cabin |
-| 19 | E Cruise (part throttle) | `cruise_3300` | loop | 6 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, light throttle cruising at 3300 rpm, exhaust drone and resonance, seamless loop, interior cabin |
-| 20 | F Throttle transients | `blip` | one-shot | 3 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, single sharp throttle blip in neutral, rev up and fall |
-| 21 | F Throttle transients | `rev_hang` | one-shot | 3 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, revs fall slowly after a blip, rev hang decay |
-| 22 | F Throttle transients | `tip_in` | one-shot | 2 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, stab the throttle from coasting, sudden load and bark |
-| 23 | F Throttle transients | `lift_off` | one-shot | 2 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, sudden lift off the throttle at high rpm, chop |
-| 24 | F Throttle transients | `limiter` | one-shot | 3 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, bouncing off the rev limiter at 6000 rpm, rapid brap brap |
-| 25 | F Throttle transients | `launch` | one-shot | 4 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, launch control two-step holding revs then launching |
-| 26 | F Throttle transients | `full_sweep` | one-shot | 6 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, single full throttle pull from idle to 6000 rpm redline in one gear, exterior rear |
-| 27 | G Exhaust character | `pops_light` | one-shot | 3 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, light exhaust crackles and pops on overrun, a few small pops |
-| 28 | G Exhaust character | `pops_heavy` | one-shot | 3 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, heavy aggressive overrun crackle and popping, many pops |
-| 29 | G Exhaust character | `backfire_single` | one-shot | 1.5 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, single loud exhaust backfire bang |
-| 30 | G Exhaust character | `backfire_double` | one-shot | 2 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, two loud exhaust backfire bangs in a row with flame |
-| 31 | G Exhaust character | `burble` | loop | 5 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, lift-off exhaust burble and gurgle at low rpm, seamless loop |
-| 32 | G Exhaust character | `rasp` | loop | 5 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, high rpm raspy exhaust edge layer, seamless loop |
-| 33 | G Exhaust character | `drone` | loop | 6 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, exhaust drone resonance at highway cruise, low hum, seamless loop |
-| 34 | G Exhaust character | `valve_closed` | one-shot | 4 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, exhaust valves closed, quiet muffled pass under light throttle |
-| 35 | G Exhaust character | `valve_open` | one-shot | 4 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, exhaust valves open, loud pass under light throttle |
-| 36 | H Forced induction | `sc_whine_low` | loop | 5 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, supercharger whine at low rpm, seamless loop |
-| 37 | H Forced induction | `sc_whine_high` | loop | 5 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, supercharger whine screaming at high rpm, seamless loop |
-| 38 | I Transmission | `upshift` | one-shot | 2 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, sequential race gearbox upshift at high rpm, ignition cut and the next gear catching |
-| 39 | I Transmission | `upshift_crack` | one-shot | 1.5 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, fast upshift with exhaust crack from the ignition cut |
-| 40 | I Transmission | `downshift_blip` | one-shot | 2 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, sequential race downshift with rev-match throttle blip |
-| 41 | I Transmission | `gear_whine` | loop | 5 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, drivetrain gear whine rising with speed, seamless loop |
-| 42 | I Transmission | `reverse_whine` | loop | 4 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, reverse gear whine while backing up, seamless loop |
-| 43 | J Intake & mechanical | `intake_roar` | loop | 5 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, intake roar at full throttle heard from the engine bay, seamless loop |
-| 44 | J Intake & mechanical | `throttle_snap` | one-shot | 1 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, throttle body snapping open, intake gulp |
-| 45 | J Intake & mechanical | `valvetrain` | loop | 4 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, valvetrain and injector ticking at idle, close mic, seamless loop |
-| 46 | J Intake & mechanical | `tick_down` | one-shot | 5 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, hot exhaust and engine ticking and pinging while cooling after shutdown |
-| 47 | J Intake & mechanical | `cooling_fan` | loop | 5 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, radiator cooling fan running after shutdown, seamless loop |
-| 48 | L Perspective | `interior_wot` | loop | 5 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, heard from inside the cabin at full throttle, muffled, boomy, structural resonance |
-| 49 | L Perspective | `exterior_front` | loop | 5 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, heard from the front of the car at full throttle, intake and engine |
-| 50 | L Perspective | `flyby` | one-shot | 4 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, high speed flyby past a stationary listener, doppler |
-| 51 | L Perspective | `distant` | loop | 5 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, distant engine at full throttle far away, thin and echoing |
-| 52 | M Perk sounds | `ram_smash` | one-shot | 3 s | monstrous demolition engine roaring as it smashes through cars, metal crunch |
+| 1 | 1 Ignition | `starter_crank` | one-shot | 3 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, starter motor cranking before the engine catches, exterior, no animals |
+| 2 | 1 Ignition | `engine_catch` | one-shot | 2 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, the engine fires and catches on the first try, exterior rear, no animals |
+| 3 | 1 Ignition | `start_flare` | one-shot | 4 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, revs flare up right after starting then settle to idle, exterior rear, no animals |
+| 4 | 1 Ignition | `shutdown` | one-shot | 3 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, key off, the engine dies with a little shudder, exterior, no animals |
+| 5 | 1 Ignition | `stall` | one-shot | 2 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, engine stalls on a bad clutch release, cough and shudder, no animals |
+| 6 | 2 On-load loops | `idle` | loop | 6 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, car engine, recorded behind the car, steady engine speed, warm steady idle, seamless loop, no animals |
+| 7 | 2 On-load loops | `on_low` | loop | 6 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, car engine, recorded behind the car, steady engine speed, full throttle at low rpm right after a gear change, deep heavy exhaust note with strong distinct combustion pulses, seamless loop, no animals |
+| 8 | 2 On-load loops | `on_midlow` | loop | 6 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, car engine, recorded behind the car, steady engine speed, hard acceleration at mid-low rpm, thick exhaust note with strong combustion pulses and some rasp, seamless loop, no animals |
+| 9 | 2 On-load loops | `on_midhigh` | loop | 6 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, car engine, recorded behind the car, steady engine speed, hard acceleration at mid-high rpm, loud raw exhaust note with gritty rasp, engine working hard, seamless loop, no animals |
+| 10 | 2 On-load loops | `on_high` | loop | 6 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, car engine, recorded behind the car, steady engine speed, flat out at high rpm on a race track, high-revving exhaust note with harsh rasp, seamless loop, no animals |
+| 11 | 2 On-load loops | `on_redline` | loop | 6 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, car engine, recorded behind the car, steady engine speed, wide open throttle at very high rpm near the rev limiter, loud raw mechanical exhaust note with metallic rasp, seamless loop, no animals |
+| 12 | 2 On-load loops | `cruise` | loop | 6 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, car engine, recorded behind the car, steady engine speed, light throttle cruising, steady exhaust drone, seamless loop, no animals |
+| 13 | 3 Off-load loops | `off_low` | loop | 6 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, car engine, recorded behind the car, steady engine speed, off throttle at low rpm, coasting, engine braking with deep exhaust burble, seamless loop, no animals |
+| 14 | 3 Off-load loops | `off_mid` | loop | 6 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, car engine, recorded behind the car, steady engine speed, coasting off throttle at mid rpm, engine braking with exhaust burble, seamless loop, no animals |
+| 15 | 3 Off-load loops | `off_high` | loop | 6 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, car engine, recorded behind the car, steady engine speed, off throttle at high rpm, engine braking on overrun, crackling exhaust note, seamless loop, no animals |
+| 16 | 4 Throttle response | `blip` | one-shot | 3 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, quick throttle stab in neutral, revs up and fall, no animals |
+| 17 | 4 Throttle response | `lift_off` | one-shot | 2 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, sudden lift off the throttle at high rpm, throttle chop, no animals |
+| 18 | 4 Throttle response | `rev_hang` | one-shot | 3 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, revs falling slowly after a throttle blip, no animals |
+| 19 | 4 Throttle response | `limiter` | one-shot | 3 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, bouncing off the rev limiter, rapid brap brap brap, no animals |
+| 20 | 4 Throttle response | `launch` | one-shot | 4 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, launch control two-step holding revs before launching, no animals |
+| 21 | 5 Exhaust character | `pops_light` | one-shot | 3 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, small random exhaust pops and crackles on deceleration, no animals |
+| 22 | 5 Exhaust character | `backfire_single` | one-shot | 1.5 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, single loud exhaust backfire bang, no animals |
+| 23 | 5 Exhaust character | `flames_antilag` | one-shot | 3 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, tuned rally-style anti-lag exhaust bangs with flames, no animals |
+| 24 | 5 Exhaust character | `burble` | loop | 5 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, low rpm exhaust burble and gurgle texture, seamless loop, no animals |
+| 25 | 5 Exhaust character | `drone` | loop | 6 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, low exhaust drone resonance at cruising speed, seamless loop, no animals |
+| 26 | 5 Exhaust character | `rasp` | loop | 5 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, straight-pipe high-frequency exhaust rasp layer, seamless loop, no animals |
+| 27 | 6 Forced induction | `sc_whine` | loop | 5 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, supercharger whine rising with engine speed, seamless loop, no animals |
+| 28 | 6 Forced induction | `boost_hiss` | loop | 5 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, subtle supercharger boost air hiss, seamless loop, no animals |
+| 29 | 7 Transmission | `upshift_manual` | one-shot | 2 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, manual gearbox upshift, clutch in, revs drop, next gear engages, no animals |
+| 30 | 7 Transmission | `upshift_seq` | one-shot | 1.5 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, sequential race gearbox upshift, hard clack with ignition cut, no animals |
+| 31 | 7 Transmission | `upshift_dct` | one-shot | 1.5 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, dual-clutch paddle upshift, fast with a short brap from the ignition cut, no animals |
+| 32 | 7 Transmission | `upshift_auto` | one-shot | 2 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, automatic gearbox upshift, soft smooth slur, almost silent, no animals |
+| 33 | 7 Transmission | `downshift_blip` | one-shot | 2 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, downshift with rev-match throttle blip, no animals |
+| 34 | 7 Transmission | `downshift_noblip` | one-shot | 2 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, downshift without blip, driveline clunk and engine braking, no animals |
+| 35 | 7 Transmission | `shift_pop` | one-shot | 1 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, small exhaust pop from the ignition cut on a fast upshift, no animals |
+| 36 | 7 Transmission | `gear_engage` | one-shot | 1.5 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, shifting into first gear, mechanical gear engage clunk, no animals |
+| 37 | 7 Transmission | `clutch` | one-shot | 1.5 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, clutch pedal in and out, mechanical clutch sound, no animals |
+| 38 | 7 Transmission | `gear_whine` | loop | 5 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, straight-cut gear whine rising with speed, seamless loop, no animals |
+| 39 | 7 Transmission | `reverse_whine` | loop | 4 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, reverse gear whine while backing up, seamless loop, no animals |
+| 40 | 7 Transmission | `diff_hum` | loop | 5 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, differential and drivetrain hum while driving, seamless loop, no animals |
+| 41 | 7 Transmission | `grind` | one-shot | 1.5 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, missed shift, gears grinding briefly, no animals |
+| 42 | 8 Intake | `intake_roar` | loop | 5 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, intake roar under heavy throttle heard from the engine bay, seamless loop, no animals |
+| 43 | 8 Intake | `intake_high` | loop | 5 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, high rpm intake induction noise from the engine bay, seamless loop, no animals |
+| 44 | 8 Intake | `throttle_snap` | one-shot | 1 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, throttle body snapping open, quick intake air gulp, no animals |
+| 45 | 9 Mechanical | `valvetrain` | loop | 4 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, valvetrain ticking and mechanical clatter at idle, close mic, seamless loop, no animals |
+| 46 | 9 Mechanical | `rattle` | loop | 4 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, engine rattle and vibration at idle, close mic, seamless loop, no animals |
+| 47 | 9 Mechanical | `cooling_fan` | loop | 5 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, radiator cooling fan running after shutdown, seamless loop, no animals |
+| 48 | 9 Mechanical | `tick_down` | one-shot | 5 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, hot metal ticking and pinging while cooling after shutdown, no animals |
+| 49 | 10 Perspective | `exterior_front` | loop | 5 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, car engine, recorded in front of the car, heard from the front at full throttle, intake and engine, no animals |
+| 50 | 10 Perspective | `interior_wot` | loop | 5 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, heard from inside the cabin at full throttle, muffled, boomy, more drone, no animals |
+| 51 | 10 Perspective | `distant` | loop | 5 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, the engine at full throttle far away, distant and thin, no animals |
+| 52 | 10 Perspective | `flyby` | one-shot | 4 s | monstrous supercharged sixteen-cylinder demolition truck engine, huge upright exhaust stacks, high speed pass-by of a stationary listener, doppler, no animals |
+| 53 | 11 Perk sounds | `ram_smash` | one-shot | 3 s | huge demolition engine roaring as it smashes through cars, metal crunch, no animals |
 
 ## Nafis's notes
 

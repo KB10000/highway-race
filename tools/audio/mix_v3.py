@@ -239,7 +239,7 @@ def detone(x, rate, f0=None, fmin=DETONE_FMIN):
     return y[: len(x)].astype(np.float32), removed
 
 
-def mix_take(x, rate, clip, loop, spec, meter, surgical=True):
+def mix_take(x, rate, clip, loop, spec, meter, surgical=True, native=False):
     """Returns the mixed signal and a dict of what was measured and done."""
     head = clip.split("_")[0]
     rpm_family = head in ("on", "off", "cruise", "idle") or clip in ("cold_idle", "idle_lope", "drone")
@@ -248,7 +248,9 @@ def mix_take(x, rate, clip, loop, spec, meter, surgical=True):
     m["clip"] = round(float(np.mean(np.abs(x) > 0.99)), 4)
     detoned = None
     fund = pulse_hz(x, rate, spec["cyl"]) if rpm_family else None
-    if loop and (head in ENGINE_LOOPS or clip in ("idle_lope", "cold_idle")):
+    if native:
+        surgical = False  # native band loop: its peaks are the engine's overtones
+    elif loop and (head in ENGINE_LOOPS or clip in ("idle_lope", "cold_idle")):
         x, d1 = detone(x, rate, fund)
         x, d2 = detone(x, rate, fund)  # second pass: the neighbourhood is no longer lifted by the tones
         detoned = 1 - (1 - d1) * (1 - d2)
@@ -428,17 +430,38 @@ def band_ladder(spec, out, meter_rate_cache):
     return info
 
 
+V4_BANDS = {k for k, _, _ in car_specs.ON_BANDS + car_specs.OFF_BANDS} | {"cruise", "idle"}
+# Default v4 layers (same curves as the approved Fjord). "@clip" = the picked take of that clip,
+# "clip*" = every take of it (picked first).
+DEFAULT_LAYERS = {
+    "A_on": {"mode": "on", "takes": ["on_low*"], "speed": [0.80, 1.60], "gain": [[0, 1.0], [0.5, 0.85], [1, 0.6]],
+             "what": "deep foundation: growl and combustion pulses, under everything"},
+    "B_on": {"mode": "on", "takes": ["@on_midlow", "@on_midhigh"], "speed": [0.80, 1.35],
+             "gain": [[0, 0], [0.2, 0.35], [0.5, 1.0], [1, 0.85]], "what": "mid roar: raw exhaust texture"},
+    "C_on": {"mode": "on", "takes": ["@on_high", "@on_redline"], "speed": [0.85, 1.20],
+             "gain": [[0, 0], [0.35, 0], [0.65, 0.7], [1, 1.0]], "what": "high-rpm edge: sharp harmonics near redline"},
+    "A_off": {"mode": "off", "takes": ["@off_low", "@off_mid"], "speed": [0.80, 1.50],
+              "gain": [[0, 1.0], [0.6, 0.8], [1, 0.5]], "what": "coasting burble and engine braking"},
+    "C_off": {"mode": "off", "takes": ["off_high*"], "speed": [0.85, 1.20],
+              "gain": [[0, 0], [0.3, 0], [0.7, 0.7], [1, 1.0]], "what": "high-rpm overrun with light crackle"},
+    "cruise": {"mode": "cruise", "takes": ["cruise*"], "speed": [0.80, 1.50],
+               "gain": [[0, 1.0], [0.6, 1.0], [1, 0.7]], "what": "light-throttle drone"},
+    "D_mech": {"mode": "all", "takes": ["@intake_roar", "@valvetrain"], "speed": [0.80, 1.30],
+               "gain": [[0, 0.12], [1, 0.25]], "what": "intake and mechanical texture, very subtle"},
+}
+
+
 def build_layers(spec, report, cache, out):
     """Continuous engine layers (docs/audio/bands/<Car>.json "layers"): each layer is one loop
     of its takes (band takes, or "@clip" = the reviewed pick of that clip), crossfaded, made
     seamless and levelled to the same loudness; the curves in the file set its gain and
     PlaybackSpeed over the rev range in the game and on the review page."""
     cfg_path = os.path.join(ROOT, "docs", "audio", "bands", f"{spec['id']}.json")
-    if not os.path.exists(cfg_path):
-        return None
-    cfg = json.load(open(cfg_path, encoding="utf-8"))
+    cfg = json.load(open(cfg_path, encoding="utf-8")) if os.path.exists(cfg_path) else {}
     if "layers" not in cfg:
-        return None
+        if spec["id"] in car_specs.V3_CARS:
+            return None
+        cfg = {"layers": DEFAULT_LAYERS}
     src = os.path.join(ROOT, "audio-raw", "elevenlabs", "v3", spec["id"], "band")
     dst = os.path.join(out, "layers")
     os.makedirs(dst, exist_ok=True)
@@ -446,12 +469,28 @@ def build_layers(spec, report, cache, out):
     for name, ly in cfg["layers"].items():
         parts = []
         for take in ly["takes"]:
+            if take.endswith("*"):  # every take of a clip, the picked one first
+                e = report["clips"].get(take[:-1])
+                if not e:
+                    continue
+                names = [e["pick"]] + [t["take"] for t in e["takes"] if t["take"] != e["pick"]]
+                for nm in names:
+                    y, rate, _ = cache[nm]
+                    parts.append(y)
+                continue
             if take.startswith("@"):
-                y, rate, _ = cache[report["clips"][take[1:]]["pick"]]
+                e = report["clips"].get(take[1:])
+                if not e:
+                    continue
+                y, rate, _ = cache[e["pick"]]
+            elif take in cache:
+                y, rate, _ = cache[take]
             else:
                 x, rate = load(os.path.join(src, take + ".mp3"))
                 y, _ = mix_take(x, rate, "band", True, spec, pyln.Meter(rate), surgical=False)
             parts.append(y)
+        if not parts:
+            continue
         z = seamless(xfade_chain(parts, rate, fade=0.4)[: int(MAX_LADDER_SECS * rate)], rate, 0.4)
         z = level(z, rate, pyln.Meter(rate), True, LOOP_LUFS)
         save(z, rate, os.path.join(dst, name + ".mp3"))
@@ -486,6 +525,7 @@ def main():
     spec = next(c for c in car_specs.CARS if c["id"] == car)
     clip_list, on, off, cruise = car_specs.car_clips(spec)
     clips = {key: (cat, prompt, secs, loop) for cat, key, prompt, secs, loop in clip_list}
+    v4 = car not in car_specs.V3_CARS
     src = os.path.join(ROOT, "audio-raw", "elevenlabs", "v3", car)
     out = os.path.join(src, "out")
     lad = os.path.join(out, "ladder")
@@ -500,7 +540,7 @@ def main():
         cat, prompt, secs, loop = clips[clip]
         x, rate = load(path)
         meter = pyln.Meter(rate)
-        y, m = mix_take(x, rate, clip, loop, spec, meter)
+        y, m = mix_take(x, rate, clip, loop, spec, meter, native=v4 and clip in V4_BANDS)
         m["take"] = name
         m["secs"] = round(len(y) / rate, 2)
         bad = m["clip"] * 200
@@ -569,7 +609,7 @@ def main():
         for t in chosen:
             y, rate, hz = cache[t["take"]]
             hz = aligned(hz or pulse_hz(y, rate, spec["cyl"]), fam)
-            ratio = target / hz
+            ratio = 1.0 if v4 else target / hz  # v4: native recordings, never stretched
             parts.append(repitch(y, rate, hz, ratio))
             used.append({"take": t["take"], "pulseHz": round(hz, 1), "ratio": round(ratio, 2)})
         z = seamless(xfade_chain(parts, rate)[: int(MAX_LADDER_SECS * rate)], rate, 0.12)

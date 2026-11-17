@@ -119,8 +119,8 @@ const REPORT = /*REPORT*/null;
 const LADDER = /*LADDER*/null;
 const LAYERS = /*LAYERS*/null; // continuous engine layers (when the car has them)
 const $ = s => document.querySelector(s);
-const MINR = LADDER.idle ? LADDER.idle.rpm : 700;
-const MAXR = Math.max(...Object.entries(LADDER).filter(([k]) => k.startsWith("on_")).map(([, v]) => v.rpm));
+const MINR = LAYERS ? LAYERS.idle : (LADDER.idle ? LADDER.idle.rpm : 700);
+const MAXR = LAYERS ? LAYERS.red : Math.max(...Object.entries(LADDER).filter(([k]) => k.startsWith("on_")).map(([, v]) => v.rpm));
 const DIAL = Math.ceil((MAXR + 500) / 1000) * 1000; // tach face
 const R = f => Math.round(MINR + (MAXR - MINR) * f); // fraction of the rev range
 $("#rpm").min = MINR; $("#rpm").max = MAXR; $("#rpm").value = MINR;
@@ -298,7 +298,14 @@ const NAMES = { starter_crank: "Starter crank", start_catch_flare: "Start-up fla
   rasp: "Rasp", drone: "Drone", valve_closed: "Valves closed (quiet mode)", valve_open: "Valves open (loud mode)", upshift: "Upshift", upshift_crack: "Upshift crack",
   downshift_blip: "Downshift rev-match", gear_whine: "Gear whine", reverse_whine: "Reverse whine", clutch: "Clutch", intake_roar: "Intake roar", throttle_snap: "Throttle snap",
   valvetrain: "Valvetrain tick", tick_down: "Cool-down ticking", cooling_fan: "Cooling fan", interior_wot: "Inside the cabin, full throttle", exterior_front: "From the front",
-  flyby: "Fly-by", distant: "Far away" };
+  flyby: "Fly-by", distant: "Far away",
+  engine_catch: "Engine catch", start_flare: "Startup flare", on_low: "On-load, low rpm", on_midlow: "On-load, mid-low rpm",
+  on_midhigh: "On-load, mid-high rpm", on_high: "On-load, high rpm", on_redline: "On-load, redline", cruise: "Cruise (light throttle)",
+  off_low: "Coasting, low rpm", off_mid: "Coasting, mid rpm", off_high: "Coasting, high rpm", flames_antilag: "Flames / anti-lag bangs",
+  upshift_manual: "Upshift, manual", upshift_seq: "Upshift, sequential", upshift_dct: "Upshift, dual-clutch", upshift_auto: "Upshift, automatic",
+  downshift_noblip: "Downshift, no blip", shift_pop: "Shift ignition-cut pop", gear_engage: "Gear engage clunk", diff_hum: "Diff / drivetrain hum",
+  grind: "Missed shift grind", intake_high: "Intake, high rpm", rattle: "Engine rattle", spool: "Turbo spool", flutter: "Turbo flutter",
+  blowoff: "Blow-off valve", wastegate: "Wastegate", boost_hiss: "Boost hiss", sc_whine: "Supercharger whine" };
 const nice = k => NAMES[k] || pretty(k);
 const groups = {};
 for (const [k, e] of Object.entries(REPORT.clips)) (groups[e.cat] = groups[e.cat] || []).push([k, e]);
@@ -306,7 +313,7 @@ const wrap = $("#clips");
 for (const cat of Object.keys(groups).sort()) {
   const sec = document.createElement("div"); sec.className = "cat";
   const h = document.createElement("h3"); h.textContent = cat.replace(/^[A-Z] /, ""); sec.appendChild(h);
-  if (/On-load|Off-load|Cruise/.test(cat)) {
+  if (!LAYERS && /On-load|Off-load|Cruise/.test(cat)) {
     const n = document.createElement("p"); n.className = "note";
     n.textContent = "Raw takes. ElevenLabs ignored the rpm in these prompts (all of them pulse at about 1,700 rpm), so the game uses the rpm points above, which are built from these takes and pitched to the right rpm.";
     sec.appendChild(n);

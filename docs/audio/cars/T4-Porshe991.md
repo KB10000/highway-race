@@ -7,86 +7,83 @@
 - **Character (what it must sound like):** Flat-6 metallic growl that turns into a hard-edged wail at the top; PDK cracks.
 - **Tone target:** metallic flat-six bark, clean high-rpm wail
 
-## Firing frequency at each rpm point
+## rpm bands (generated natively, played as layers)
 
-Loops are checked against this (rpm / 60 x cylinders / 2).
-
-| Layer | rpm | Firing frequency |
+| Band | rpm | Firing frequency |
 |---|---|---|
+| on_low | 1600 | 80 Hz |
+| on_midlow | 3200 | 160 Hz |
+| on_midhigh | 4850 | 242 Hz |
+| on_high | 6400 | 320 Hz |
+| on_redline | 7600 | 380 Hz |
+| off_low | 1600 | 80 Hz |
+| off_mid | 3900 | 195 Hz |
+| off_high | 6400 | 320 Hz |
 | idle | 750 | 38 Hz |
-| on-load | 1600 | 80 Hz |
-| on-load | 2800 | 140 Hz |
-| on-load | 4000 | 200 Hz |
-| on-load | 5300 | 265 Hz |
-| on-load | 6600 | 330 Hz |
-| on-load | 7800 | 390 Hz |
-| off-load | 1600 | 80 Hz |
-| off-load | 4000 | 200 Hz |
-| off-load | 6600 | 330 Hz |
-| cruise | 1600 | 80 Hz |
-| cruise | 2800 | 140 Hz |
-| cruise | 4000 | 200 Hz |
+| cruise | 2850 | 142 Hz |
 
 ## Mix targets
 
-- **High-pass:** 20 Hz (half the idle firing frequency); sub kept mono.
-- **Bass / depth:** keep 37-390 Hz fundamentals and their 2nd harmonics intact.
+- **High-pass:** 20 Hz; sub kept mono.
 - **Tone:** metallic flat-six bark, clean high-rpm wail.
-- **Rasp / texture / impact / ambience / stereo / loudness:** as in the category list (`docs/audio/exhaust-categories.md`, Engineering table).
+- Measured mix-engineer pass on every clip (see `docs/audio/exhaust-categories.md`).
 
 ## Clips to generate
 
 | # | Category | Clip | Loop | Length | Prompt |
 |---|---|---|---|---|---|
-| 1 | A Ignition | `starter_crank` | one-shot | 3 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, starter motor cranking two seconds before the engine catches, exterior |
-| 2 | A Ignition | `start_catch_flare` | one-shot | 5 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, engine fires and flares to high rpm then settles to fast idle, cold start, exterior rear |
-| 3 | A Ignition | `cold_idle` | loop | 6 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, cold-start fast idle around 1250 rpm, steady, exterior rear |
-| 4 | A Ignition | `shutdown` | one-shot | 3 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, key off, engine dies with a short shudder, exterior |
-| 5 | A Ignition | `stall` | one-shot | 2 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, engine stalls on a bad clutch release, cough and shudder |
-| 6 | B Idle | `idle` | loop | 6 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, warm idle at 750 rpm, steady seamless loop, exterior rear |
-| 7 | B Idle | `idle_lope` | loop | 6 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, idle with uneven cam lope and exhaust burble, seamless loop |
-| 8 | C On-load revs | `on_1600` | loop | 6 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, full throttle under load holding steady 1600 rpm, seamless loop, exterior rear, no gear changes |
-| 9 | C On-load revs | `on_2800` | loop | 6 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, full throttle under load holding steady 2800 rpm, seamless loop, exterior rear, no gear changes |
-| 10 | C On-load revs | `on_4000` | loop | 6 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, full throttle under load holding steady 4000 rpm, seamless loop, exterior rear, no gear changes |
-| 11 | C On-load revs | `on_5300` | loop | 6 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, full throttle under load holding steady 5300 rpm, seamless loop, exterior rear, no gear changes |
-| 12 | C On-load revs | `on_6600` | loop | 6 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, full throttle under load holding steady 6600 rpm, seamless loop, exterior rear, no gear changes |
-| 13 | C On-load revs | `on_7800` | loop | 6 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, full throttle under load holding steady 7800 rpm, seamless loop, exterior rear, no gear changes |
-| 14 | D Off-load revs | `off_1600` | loop | 6 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, off throttle coasting at 1600 rpm, engine braking overrun, seamless loop, exterior rear |
-| 15 | D Off-load revs | `off_4000` | loop | 6 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, off throttle coasting at 4000 rpm, engine braking overrun, seamless loop, exterior rear |
-| 16 | D Off-load revs | `off_6600` | loop | 6 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, off throttle coasting at 6600 rpm, engine braking overrun, seamless loop, exterior rear |
-| 17 | E Cruise (part throttle) | `cruise_1600` | loop | 6 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, light throttle cruising at 1600 rpm, exhaust drone and resonance, seamless loop, interior cabin |
-| 18 | E Cruise (part throttle) | `cruise_2800` | loop | 6 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, light throttle cruising at 2800 rpm, exhaust drone and resonance, seamless loop, interior cabin |
-| 19 | E Cruise (part throttle) | `cruise_4000` | loop | 6 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, light throttle cruising at 4000 rpm, exhaust drone and resonance, seamless loop, interior cabin |
-| 20 | F Throttle transients | `blip` | one-shot | 3 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, single sharp throttle blip in neutral, rev up and fall |
-| 21 | F Throttle transients | `rev_hang` | one-shot | 3 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, revs fall slowly after a blip, rev hang decay |
-| 22 | F Throttle transients | `tip_in` | one-shot | 2 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, stab the throttle from coasting, sudden load and bark |
-| 23 | F Throttle transients | `lift_off` | one-shot | 2 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, sudden lift off the throttle at high rpm, chop |
-| 24 | F Throttle transients | `limiter` | one-shot | 3 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, bouncing off the rev limiter at 7800 rpm, rapid brap brap |
-| 25 | F Throttle transients | `launch` | one-shot | 4 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, launch control two-step holding revs then launching |
-| 26 | F Throttle transients | `full_sweep` | one-shot | 6 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, single full throttle pull from idle to 7800 rpm redline in one gear, exterior rear |
-| 27 | G Exhaust character | `pops_light` | one-shot | 3 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, light exhaust crackles and pops on overrun, a few small pops |
-| 28 | G Exhaust character | `pops_heavy` | one-shot | 3 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, heavy aggressive overrun crackle and popping, many pops |
-| 29 | G Exhaust character | `backfire_single` | one-shot | 1.5 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, single loud exhaust backfire bang |
-| 30 | G Exhaust character | `backfire_double` | one-shot | 2 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, two loud exhaust backfire bangs in a row with flame |
-| 31 | G Exhaust character | `burble` | loop | 5 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, lift-off exhaust burble and gurgle at low rpm, seamless loop |
-| 32 | G Exhaust character | `rasp` | loop | 5 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, high rpm raspy exhaust edge layer, seamless loop |
-| 33 | G Exhaust character | `drone` | loop | 6 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, exhaust drone resonance at highway cruise, low hum, seamless loop |
-| 34 | G Exhaust character | `valve_closed` | one-shot | 4 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, exhaust valves closed, quiet muffled pass under light throttle |
-| 35 | G Exhaust character | `valve_open` | one-shot | 4 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, exhaust valves open, loud pass under light throttle |
-| 36 | I Transmission | `upshift` | one-shot | 2 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, dual-clutch paddle gearbox upshift at high rpm, ignition cut and the next gear catching |
-| 37 | I Transmission | `upshift_crack` | one-shot | 1.5 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, fast upshift with exhaust crack from the ignition cut |
-| 38 | I Transmission | `downshift_blip` | one-shot | 2 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, dual-clutch paddle downshift with rev-match throttle blip |
-| 39 | I Transmission | `gear_whine` | loop | 5 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, drivetrain gear whine rising with speed, seamless loop |
-| 40 | I Transmission | `reverse_whine` | loop | 4 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, reverse gear whine while backing up, seamless loop |
-| 41 | J Intake & mechanical | `intake_roar` | loop | 5 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, intake roar at full throttle heard from the engine bay, seamless loop |
-| 42 | J Intake & mechanical | `throttle_snap` | one-shot | 1 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, throttle body snapping open, intake gulp |
-| 43 | J Intake & mechanical | `valvetrain` | loop | 4 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, valvetrain and injector ticking at idle, close mic, seamless loop |
-| 44 | J Intake & mechanical | `tick_down` | one-shot | 5 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, hot exhaust and engine ticking and pinging while cooling after shutdown |
-| 45 | J Intake & mechanical | `cooling_fan` | loop | 5 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, radiator cooling fan running after shutdown, seamless loop |
-| 46 | L Perspective | `interior_wot` | loop | 5 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, heard from inside the cabin at full throttle, muffled, boomy, structural resonance |
-| 47 | L Perspective | `exterior_front` | loop | 5 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, heard from the front of the car at full throttle, intake and engine |
-| 48 | L Perspective | `flyby` | one-shot | 4 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, high speed flyby past a stationary listener, doppler |
-| 49 | L Perspective | `distant` | loop | 5 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, distant engine at full throttle far away, thin and echoing |
+| 1 | 1 Ignition | `starter_crank` | one-shot | 3 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, starter motor cranking before the engine catches, exterior, no animals |
+| 2 | 1 Ignition | `engine_catch` | one-shot | 2 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, the engine fires and catches on the first try, exterior rear, no animals |
+| 3 | 1 Ignition | `start_flare` | one-shot | 4 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, revs flare up right after starting then settle to idle, exterior rear, no animals |
+| 4 | 1 Ignition | `shutdown` | one-shot | 3 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, key off, the engine dies with a little shudder, exterior, no animals |
+| 5 | 1 Ignition | `stall` | one-shot | 2 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, engine stalls on a bad clutch release, cough and shudder, no animals |
+| 6 | 2 On-load loops | `idle` | loop | 6 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, car engine, recorded behind the car, steady engine speed, warm steady idle, seamless loop, no animals |
+| 7 | 2 On-load loops | `on_low` | loop | 6 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, car engine, recorded behind the car, steady engine speed, full throttle at low rpm right after a gear change, deep heavy exhaust note with strong distinct combustion pulses, seamless loop, no animals |
+| 8 | 2 On-load loops | `on_midlow` | loop | 6 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, car engine, recorded behind the car, steady engine speed, hard acceleration at mid-low rpm, thick exhaust note with strong combustion pulses and some rasp, seamless loop, no animals |
+| 9 | 2 On-load loops | `on_midhigh` | loop | 6 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, car engine, recorded behind the car, steady engine speed, hard acceleration at mid-high rpm, loud raw exhaust note with gritty rasp, engine working hard, seamless loop, no animals |
+| 10 | 2 On-load loops | `on_high` | loop | 6 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, car engine, recorded behind the car, steady engine speed, flat out at high rpm on a race track, high-revving exhaust note with harsh rasp, seamless loop, no animals |
+| 11 | 2 On-load loops | `on_redline` | loop | 6 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, car engine, recorded behind the car, steady engine speed, wide open throttle at very high rpm near the rev limiter, loud raw mechanical exhaust note with metallic rasp, seamless loop, no animals |
+| 12 | 2 On-load loops | `cruise` | loop | 6 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, car engine, recorded behind the car, steady engine speed, light throttle cruising, steady exhaust drone, seamless loop, no animals |
+| 13 | 3 Off-load loops | `off_low` | loop | 6 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, car engine, recorded behind the car, steady engine speed, off throttle at low rpm, coasting, engine braking with deep exhaust burble, seamless loop, no animals |
+| 14 | 3 Off-load loops | `off_mid` | loop | 6 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, car engine, recorded behind the car, steady engine speed, coasting off throttle at mid rpm, engine braking with exhaust burble, seamless loop, no animals |
+| 15 | 3 Off-load loops | `off_high` | loop | 6 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, car engine, recorded behind the car, steady engine speed, off throttle at high rpm, engine braking on overrun, crackling exhaust note, seamless loop, no animals |
+| 16 | 4 Throttle response | `blip` | one-shot | 3 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, quick throttle stab in neutral, revs up and fall, no animals |
+| 17 | 4 Throttle response | `lift_off` | one-shot | 2 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, sudden lift off the throttle at high rpm, throttle chop, no animals |
+| 18 | 4 Throttle response | `rev_hang` | one-shot | 3 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, revs falling slowly after a throttle blip, no animals |
+| 19 | 4 Throttle response | `limiter` | one-shot | 3 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, bouncing off the rev limiter, rapid brap brap brap, no animals |
+| 20 | 4 Throttle response | `launch` | one-shot | 4 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, launch control two-step holding revs before launching, no animals |
+| 21 | 5 Exhaust character | `pops_light` | one-shot | 3 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, small random exhaust pops and crackles on deceleration, no animals |
+| 22 | 5 Exhaust character | `backfire_single` | one-shot | 1.5 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, single loud exhaust backfire bang, no animals |
+| 23 | 5 Exhaust character | `flames_antilag` | one-shot | 3 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, tuned rally-style anti-lag exhaust bangs with flames, no animals |
+| 24 | 5 Exhaust character | `burble` | loop | 5 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, low rpm exhaust burble and gurgle texture, seamless loop, no animals |
+| 25 | 5 Exhaust character | `drone` | loop | 6 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, low exhaust drone resonance at cruising speed, seamless loop, no animals |
+| 26 | 5 Exhaust character | `valve_closed` | one-shot | 4 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, active exhaust valves closed, quiet muffled drive-by under light throttle, no animals |
+| 27 | 5 Exhaust character | `valve_open` | one-shot | 4 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, active exhaust valves open, loud drive-by under light throttle, no animals |
+| 28 | 5 Exhaust character | `rasp` | loop | 5 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, straight-pipe high-frequency exhaust rasp layer, seamless loop, no animals |
+| 29 | 7 Transmission | `upshift_manual` | one-shot | 2 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, manual gearbox upshift, clutch in, revs drop, next gear engages, no animals |
+| 30 | 7 Transmission | `upshift_seq` | one-shot | 1.5 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, sequential race gearbox upshift, hard clack with ignition cut, no animals |
+| 31 | 7 Transmission | `upshift_dct` | one-shot | 1.5 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, dual-clutch paddle upshift, fast with a short brap from the ignition cut, no animals |
+| 32 | 7 Transmission | `upshift_auto` | one-shot | 2 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, automatic gearbox upshift, soft smooth slur, almost silent, no animals |
+| 33 | 7 Transmission | `downshift_blip` | one-shot | 2 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, downshift with rev-match throttle blip, no animals |
+| 34 | 7 Transmission | `downshift_noblip` | one-shot | 2 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, downshift without blip, driveline clunk and engine braking, no animals |
+| 35 | 7 Transmission | `shift_pop` | one-shot | 1 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, small exhaust pop from the ignition cut on a fast upshift, no animals |
+| 36 | 7 Transmission | `gear_engage` | one-shot | 1.5 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, shifting into first gear, mechanical gear engage clunk, no animals |
+| 37 | 7 Transmission | `clutch` | one-shot | 1.5 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, clutch pedal in and out, mechanical clutch sound, no animals |
+| 38 | 7 Transmission | `gear_whine` | loop | 5 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, straight-cut gear whine rising with speed, seamless loop, no animals |
+| 39 | 7 Transmission | `reverse_whine` | loop | 4 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, reverse gear whine while backing up, seamless loop, no animals |
+| 40 | 7 Transmission | `diff_hum` | loop | 5 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, differential and drivetrain hum while driving, seamless loop, no animals |
+| 41 | 7 Transmission | `grind` | one-shot | 1.5 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, missed shift, gears grinding briefly, no animals |
+| 42 | 8 Intake | `intake_roar` | loop | 5 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, intake roar under heavy throttle heard from the engine bay, seamless loop, no animals |
+| 43 | 8 Intake | `intake_high` | loop | 5 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, high rpm intake induction noise from the engine bay, seamless loop, no animals |
+| 44 | 8 Intake | `throttle_snap` | one-shot | 1 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, throttle body snapping open, quick intake air gulp, no animals |
+| 45 | 9 Mechanical | `valvetrain` | loop | 4 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, valvetrain ticking and mechanical clatter at idle, close mic, seamless loop, no animals |
+| 46 | 9 Mechanical | `rattle` | loop | 4 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, engine rattle and vibration at idle, close mic, seamless loop, no animals |
+| 47 | 9 Mechanical | `cooling_fan` | loop | 5 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, radiator cooling fan running after shutdown, seamless loop, no animals |
+| 48 | 9 Mechanical | `tick_down` | one-shot | 5 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, hot metal ticking and pinging while cooling after shutdown, no animals |
+| 49 | 10 Perspective | `exterior_front` | loop | 5 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, car engine, recorded in front of the car, heard from the front at full throttle, intake and engine, no animals |
+| 50 | 10 Perspective | `interior_wot` | loop | 5 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, heard from inside the cabin at full throttle, muffled, boomy, more drone, no animals |
+| 51 | 10 Perspective | `distant` | loop | 5 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, the engine at full throttle far away, distant and thin, no animals |
+| 52 | 10 Perspective | `flyby` | one-shot | 4 s | 3.8 litre naturally aspirated flat-six rear-engine sports car, valved sport exhaust, high speed pass-by of a stationary listener, doppler, no animals |
 
 ## Nafis's notes
 

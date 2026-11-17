@@ -1,83 +1,57 @@
-# Exhaust sound categories (spec v3, Nafis 2026-11-16)
+# Exhaust sound categories (spec v4, Nafis 2026-11-16)
 
-The full list of sound types needed to rebuild every car's exhaust from scratch so it matches its
-real counterpart in Roblox. Each car's file in `docs/audio/cars/` lists exactly which of these it
-gets, with the generation prompt for every clip and that car's mix targets. Nothing is generated
-until Nafis approves the car files.
+Nafis's ten-section list. Every car except the three finished on spec v3 (Fjord Stallion, Akura
+TL-S, Hyundra Elantis N) is built to it. Each car's file in `docs/audio/cars/` lists its clips
+with the exact generation prompt.
 
-## How the engine note changes smoothly with rpm (the core of realism)
-- The note is built from **seamless loops recorded at fixed rpm points** (on-load and off-load).
-  The game crossfades the two nearest points with equal-power curves and nudges pitch between them
-  (Sound.PlaybackSpeed, never more than about ±12%, or it sounds chipmunked).
-- More rpm points = smoother. v3 uses **6 on-load + 3 off-load + 3 cruise** points per car
-  (v2 had 5 + 3 + 0).
-- Each point's pitch is pinned by the real **firing frequency**: rpm / 60 x cylinders / 2. Every
-  car file has the table; generated loops are checked against it with a spectrum.
-- **Load** (how hard you press) blends on-load and off-load layers; **cruise** loops fill light
-  throttle so the car isn't always either flat out or coasting.
+## How it is built (what fixed the Fjord)
+- **No rpm numbers in prompts.** The generator ignores them; it makes everything at ~1,700 rpm.
+  Each rpm band is described in words (low rpm after a gear change ... near the rev limiter) and
+  generated natively.
+- **No animal words.** Engine names like Coyote and verbs like howl / scream made the generator
+  add real animals. Prompts use plain car and exhaust words and end with "no animals".
+- **Layers, not stretching.** The game plays continuous layers whose volume and pitch follow
+  smooth rpm curves (foundation from the low band, mid roar from the mid bands, high scream from
+  the high and redline bands, coasting and cruise sets picked by the throttle). Pitch moves at
+  most 0.8-1.6x, so nothing warbles.
+- **Mix-engineer pass on every clip** (measured: high-pass, cuts only on measured resonances,
+  cabin / distant depth, -18 LUFS loops, -1 dBTP), three takes per clip, best one picked by
+  measurement unless Nafis picks.
 
-## A. Ignition and state (one-shots)
-Starter crank, catch and start-up flare, cold-start fast idle (loop), shut-down, stall.
+## 1. Ignition and state changes (one-shots)
+Starter crank; engine catch / first fire; startup flare; shutdown / key-off with shudder; stall.
 
-## B. Idle
-Warm idle loop; idle lope (cam / burble texture) for 6+ cylinders.
+## 2. Core engine loops, on-load
+Idle; low (~1,500-2,500); mid-low (~3,000-4,000); mid-high (~4,500-5,500); high (~6,000-7,000);
+redline (7,000+), scaled to each car's idle and redline. Plus a light-throttle cruise loop.
 
-## C. On-load revs (loops)
-Six rpm points from just above idle to redline, full throttle, exterior rear.
+## 3. Off-load loops (coasting)
+Idle-to-low, mid, high: thinner and burblier; what keeps the engine from sounding fake.
 
-## D. Off-load revs (loops)
-Three points, off throttle (overrun / engine braking): thinner, burblier, more crackle.
+## 4. Throttle response one-shots
+Throttle blip; throttle chop / lift-off; rev hang; rev limiter bounce; launch control / two-step.
 
-## E. Cruise, part throttle (loops)
-Three low points at light load: the drone and resonance you hear holding a speed.
+## 5. Exhaust character
+Pops and crackles on decel; backfire / bang; flames / anti-lag bangs; burble / gurgle (loop);
+drone / resonance (loop); valved exhaust open / closed (cars with active valves or flaps);
+straight-pipe rasp (loop).
 
-## F. Throttle transients (one-shots)
-Throttle blip, rev hang (slow fall), tip-in bark, lift-off chop, rev limiter bounce, launch control,
-full sweep idle to redline (reference for checking the loop set and for showroom revs).
+## 6. Forced induction (cars that have it)
+Turbo spool (loop); compressor surge flutter; blow-off valve; wastegate chatter; supercharger whine
+(loop); boost hiss (loop).
 
-## G. Exhaust character (the personality layer)
-Light pops, heavy crackle, single backfire, double backfire with flame, burble (loop), rasp (loop),
-drone (loop), valves closed pass, valves open pass.
+## 7. Transmission and drivetrain
+Upshift manual / sequential / dual-clutch / automatic (all four, for gearbox swaps); downshift with
+rev-match blip; downshift without blip; shift ignition-cut pop; gear engage clunk; clutch; gear
+whine (loop); reverse whine (loop); differential / drivetrain hum (loop); missed shift / grind.
 
-## H. Forced induction (only where fitted)
-Turbo: spool, boost hiss (loop), blow-off, flutter, wastegate. Supercharger: whine low and high
-(loops).
+## 8. Intake (under the exhaust)
+Intake roar (loop); high-rpm intake induction (loop); throttle body snap.
 
-## I. Transmission and drivetrain
-Upshift (per gearbox type: manual, DCT, automatic, sequential), upshift crack (ignition-cut pop),
-rev-matched downshift, gear whine (loop), reverse whine (loop), clutch (manuals).
+## 9. Mechanical texture
+Valvetrain tick (loop); engine rattle / vibration (loop); cooling fan after shutdown (loop);
+tick-down after shutdown.
 
-## J. Intake and mechanical
-Intake roar (loop), throttle-body snap, valvetrain / injector tick (loop), tick-down after
-shut-down, cooling fan (loop).
-
-## K. Electric and hybrid (where fitted)
-Motor whine (loop), regenerative braking.
-
-## L. Perspectives
-Interior cabin at full throttle, exterior front, high-speed flyby, distant. The game uses these
-for the driver's own car (interior) and for what other players hear (exterior / distant).
-
-## M. Perk sounds (Calamity cars only)
-Each Calamity car's ability: ram smash, teleport out / in, lift-off and hover, laser charge / fire,
-phase out / in.
-
-## Engineering every clip (mix-engineer method)
-Every take is measured and processed before it reaches the game. The targets per car are in its
-file; the method is the same for all:
-
-| Property | What it means here | How it's set |
-|---|---|---|
-| **Tone** | the car's tonal balance | static EQ, cut before boost: high-pass under the car's lowest firing frequency minus an octave, narrow cuts on resonances (generator artefacts), wide gentle boosts only for the car's signature band |
-| **Bass / depth** | chest punch and weight | firing fundamental and its 2nd harmonic kept intact (no HPF above 0.5 x fundamental); sub kept mono |
-| **Rasp** | the high-rpm edge | 2-5 kHz presence on the rasp and on-load loops; de-harsh with a dynamic cut where it whistles |
-| **Texture** | grit, crackle, flutter | transient shaping on pops / bangs; saturation (not EQ) to add harmonics on thin takes |
-| **Impact** | how hard bangs and shifts hit | backfires and upshift cracks: attack kept, peak at -1 dBTP, short tails |
-| **Ambience** | the space around the car | recorded DRY; the game adds space (tunnel / city reverb by zone). Takes with baked reverb are rejected or de-reverbed |
-| **Surround / stereo** | where the sound sits | every 3D layer exported MONO (Roblox positions it); interior and UI-style layers may stay stereo |
-| **Loudness** | consistent levels | every loop levelled to the same loudness so game volume = mix; one-shots peak-normalised to -1 dBTP |
-| **Loop quality** | no clicks or pumping | seamless loop points (zero-crossing, equal-power crossfade), steady pitch (checked against the firing frequency) |
-| **Consistency** | one car, one voice | all of a car's loops share the same mic / perspective character; off-load sits about 3-6 dB under on-load |
-
-Rejected automatically: clipped takes, wrong pitch for the rpm, music or voices in the take,
-non-steady loops (pitch or level drifting), baked reverb, wrong engine character.
+## 10. Listening perspectives
+Exterior rear (every engine loop above); exterior front; interior / cabin; distant; doppler
+pass-by.
