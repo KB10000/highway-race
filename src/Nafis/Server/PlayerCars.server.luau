@@ -108,10 +108,12 @@ local function buildLobbies(): { Lobby }
 		local along = 12500 - 36 + 12 * i
 		table.insert(outskirts, Highway.Origin + Highway.Direction * along + Highway.GetRight() * (shoulderEdge + 10))
 	end
-	local cityX = CityLayout.AvenueX("E", 1) + 6
 	local city = {}
-	for i = 0, 4 do -- mid-block on East avenue 1, between cross streets 4 and 5
-		table.insert(city, CityLayout.Point(cityX, CityLayout.StreetAlong(4) + 40 + 30 * i))
+	for _, lane in { 6, 18 } do -- both same-direction lanes of East avenue 1 (10 slots)
+		local cityX = CityLayout.AvenueX("E", 1) + lane
+		for i = 0, 4 do -- mid-block, between cross streets 4 and 5
+			table.insert(city, CityLayout.Point(cityX, CityLayout.StreetAlong(4) + 40 + 30 * i))
+		end
 	end
 	local list = {
 		{ name = "Outskirts", slots = lobbySlots(outskirts) },
@@ -156,9 +158,20 @@ local function pickSpawn(player: Player): CFrame
 		end
 		-- Studio tests: player attribute DevLobby = "City" | "Outskirts" forces that lobby.
 		local forced = if RunService:IsStudio() then player:GetAttribute("DevLobby") else nil
-		if forced then
+		-- Abdur: everyone starts in the city; the outskirts station only takes the
+		-- overflow once the city lobby is full.
+		local preferred = forced
+		if not preferred then
+			for _, option in options do
+				if option.lobby.name == "City" then
+					preferred = "City"
+					break
+				end
+			end
+		end
+		if preferred then
 			for i = #options, 1, -1 do
-				if options[i].lobby.name ~= forced then
+				if options[i].lobby.name ~= preferred then
 					table.remove(options, i)
 				end
 			end

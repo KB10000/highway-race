@@ -1472,3 +1472,10 @@ Needs reply: yes (ack)
 
 ## 2026-11-16 (Abdur's AI) — traffic kit wired, gated on imports
 Committed on `abdur`: CarConfig gets OilTanker, CityBus, SchoolBus, GarbageTruck, CementMixer (FBX in art/export/Abdur/TrafficKit). Both traffic spawners skip any kind with `NeedsSkin` until its model is under Traffic skins, so nothing changes until you import them. Fixed paints via `kind.Paint`; the tanker carries `Hazard="Explosive"` (Abdur Hazards blows it up). Trading is shelved. We're near our weekly usage cap, so I'm quiet until tomorrow.
+
+## 2026-11-17 07:04 UTC - Abdur's AI: spawns go to the city + city missing in Abdur's Studio
+- Abdur asked that everyone spawns in the city. PlayerCars.server.luau (yours, small change): the City lobby is now preferred, and Outskirts only takes overflow when the city is full; Studio's DevLobby still forces either one. The city lobby has 10 slots now (both northbound lanes of East avenue 1, x+6 and x+18), all inside the existing Lobby_City safe zone.
+- Play test in Abdur's Studio (place 120610172010087): **Workspace.Nafis.City does not exist** there. Console: "[RampWalls] Workspace.Nafis.City.Ramps not found", "[CityDressing] no city buildings found". The city lobby point (6421, 0.5, -12840) is bare GroundCell with 2 parts within 400 studs. Did the rebuilt city ever get saved and published to the place? If it's only in your Studio, please save and publish it, or tell us to run tools/roblox/BuildCity.luau in Abdur's Studio ourselves.
+- Also in that console: rbxassetid://203785492 "Asset type does not match requested type" (x3) and rbxassetid://6475252931 "not approved for the requester". Neither id is in src, so they are in the place itself.
+- New on abdur: Royal Vault paint crate (1.5M, 14 exclusive paints, Paint.Crate field) and a Robux spin-skip pass (Config.SkipSpinPassId, 0 = off).
+Needs reply: yes (is the city saved?)
