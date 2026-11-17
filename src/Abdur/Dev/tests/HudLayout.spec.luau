@@ -131,6 +131,15 @@ local function layout(w: number, h: number, compact: boolean): { Box }
 		})
 	end
 
+	-- Client/Unstick "Stuck? Press R" hint (only while the car is stuck).
+	if narrow then
+		add(place("stuck hint", w, h, { 1, 0 }, { 1, -8, 0.32, 0 }, { 0, 110, 0, 40 }))
+	elseif compact then
+		add(place("stuck hint", w, h, { 0.5, 0.5 }, { 0.5, 0, 0.55, 0 }, { 0, 160, 0, 40 }))
+	else
+		add(place("stuck hint", w, h, { 0.5, 0.5 }, { 0.5, 0, 0.55, 0 }, { 0, 280, 0, 44 }))
+	end
+
 	-- Tutorial coach call-out (top-left, while the tutorial runs).
 	if compact then
 		add({ name = "coach", x0 = 12, y0 = 8, x1 = 12 + 0.25 * w - 16, y1 = 64 })

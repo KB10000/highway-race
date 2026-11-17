@@ -1903,6 +1903,13 @@ function Police.GetHeat(player: Player): number
 	return if chase then chase.heat else 0
 end
 
+-- 0..1: how close the police are to busting the player right now (0 when not wanted).
+-- Server/Unstick refuses a reset while this is above 0, so a reset can't dodge a bust.
+function Police.GetBustProgress(player: Player): number
+	local chase = chases[player]
+	return if chase then math.clamp(chase.bust / PoliceConfig.BustTime, 0, 1) else 0
+end
+
 -- Raises the player straight to `stars` (never lowers it). For Studio testing.
 function Police.SetStars(player: Player, stars: number): number
 	local target = math.clamp(math.floor(stars), 0, PoliceConfig.MaxStars)

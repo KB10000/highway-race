@@ -21,6 +21,7 @@ local RunCard = require(script.Parent.RunCard)
 local ScreenLights = require(script.Parent.ScreenLights)
 local Settings = require(script.Parent.Settings)
 local Tutorial = require(script.Parent.Tutorial)
+local Unstick = require(script.Parent.Unstick)
 
 Settings.Start() -- first: creates the sound groups and preference attributes others use
 Hud.Start()
@@ -35,6 +36,7 @@ Abilities.Start() -- Calamity car abilities (F / Y / touch)
 BoostFX.Start() -- nitro speed lines + camera hum
 Events.Start() -- SWAT / city alert / army / alien invasion banners, purple sky, tractor beam
 Rewards.Start()
+Unstick.Start() -- "Stuck? Press R" when the car is wedged or tipped over
 task.spawn(RunCard.Start) -- end-of-run results card
 HowToPlay.Start()
 task.spawn(Tutorial.Init) -- live coach; starts on Nafis's menu "TutorialRequested"

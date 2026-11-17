@@ -33,6 +33,7 @@ Names.Remotes = {
 	Ability = "Abdur_Ability", -- client -> server: (ability, data) a Calamity car ability fired
 	Event = "Abdur_Event", -- server -> client(s): (kind, ...) big moments: Swat, CityAlert, Army, Invasion, InvasionOver, Tractor, Hidden, Disguised, SurvivalReward
 	EscapeBoard = "Abdur_EscapeBoard", -- RemoteFunction: () -> top 10 { Rank, UserId, Name, Seconds } longest escapes
+	Unstick = "Abdur_Unstick", -- RemoteFunction: () -> (ok, reason) put my stuck car back on the nearest lane
 }
 
 -- Mystery box (Server/MysteryBox, Client/MysteryBox).
