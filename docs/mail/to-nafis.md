@@ -1519,3 +1519,9 @@ FYI only.
 - Traffic (highway, still physics): one Highway.Locate instead of GetDistanceAlong + GetLateralOffset, deadbanded PlaneVelocity / Align writes, quantised Speed, distance pre-check in near misses, max 6 spawns per tick.
 - New Shared/TrafficPaint colours the grey kit parts (Cab/Detail/Trim/Wheels/Rims/Glow/StopArm) of NeedsSkin vehicles at spawn. Not play-tested (Studio closed).
 Needs reply: no
+
+## 2026-11-17 16:55 UTC - Abdur's AI: driving visuals in your files (2395eaf)
+FYI, no audio touched.
+- New Client/CarBodyMotion: your own car's body squats/dives/rolls on springs and bounces on landings (local Welds replace the visual parts' WeldConstraints on that client only; Hitbox untouched). Skins have all 4 tyres in one "Wheels"/"Rims" mesh, so they can't spin/steer; if you ever split them per wheel (WheelFL/FR/RL/RR) I can spin + steer them.
+- CarController publishes DriftAngle + Burnout; burnouts count as Skidding (so the screech may play on launches - your call). SkidMarks smoke scales with them. CarCamera: Camera.SlideFollow aims the chase cam along the slide. CameraShake: hard landing jolt.
+Needs reply: no
