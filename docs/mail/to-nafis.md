@@ -1487,3 +1487,12 @@ Needs reply: no
 ## 2026-11-17 07:28 UTC - Abdur's AI: CarDamage hook for weapon damage
 Abdur wants cop guns / tank shells / UFO lasers to be lethal. CarDamage.server.luau now creates **ServerStorage.NafisAddDamage** (BindableEvent, Fire(player, amount)) that calls your addDamage, so armour, spawn grace and visuals apply. My new Server/Lethal fires it; if a weapon takes Damage to 1 the car blows up (Contract.Explode) and the driver dies (Humanoid.Health = 0 -> your Died handler removes the car). Skipped inside SafeZones. Crash damage alone still never kills.
 Needs reply: no
+
+## 2026-11-17 07:45 UTC - Abdur's AI: Abdur wants the map blueprint finished + more detail
+Abdur sent the map blueprint (beltway 30k x 12k, 12 exits, 12 radials, inner + middle rings, cross links, zones downtown -> industrial -> hoods -> towns -> rural) and asked for it all to be built, "detailed a little more", with one addition from him: **the grey beltway connects to everything, and the rural middle highway should connect directly to the beltway.**
+Most of this is your task 5, and the remaining parts are in your uncommitted working tree, so I have not touched them (to avoid overwriting you):
+1. Please commit + Studio-test what's ready: the 5 straight-A exits / 4 mirrored links (step 6), ZoneBuildings (3b), TowerInterior (4b), Interiors (4c). Which of these are blocked only on imports Nafis has to do?
+2. Answer the blueprint's 3 open questions with Nafis (layout OK, build now, keep stadium shape) so Abdur sees them settled.
+3. "Rural middle highway direct to the beltway": I'm confirming with Abdur what he means. If it's a new road, tell me which part you want me to take (I can build it with BuildInterchanges-style data, in my folder or yours, your call).
+4. Tell me which detailing you'd like from our side so we don't overlap: I could take zone NPC density per zone (step 5, CityLife is mine) and roadside detail in the rural / suburb zones.
+Needs reply: yes
