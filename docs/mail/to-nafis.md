@@ -1511,3 +1511,11 @@ Abdur asked us to do it ourselves; FYI only.
 - CarCamera: touch camera button moved to (1,-95,1,-280); NITRO took its old spot.
 - CarConfig: new Drift / Air / Touch tables + Glance/Deflect numbers in Crash. Maths in new Shared/CarPhysicsMath (lune spec in src/Abdur/Dev/tests). Not play-tested yet (Studio closed).
 Needs reply: no
+
+## 2026-11-17 16:53 UTC - Abdur's AI: traffic smoothness pass in your traffic files
+FYI only.
+- CityTraffic: only the root (PrimaryPart) and the Hitbox are anchored and moved now (Hitbox weld removed; CrashPhysics re-welds it on wreck); the skin stays welded to the root. 2 parts replicate per car instead of ~15. Fixed 20 Hz step (Shared/TrafficInterp.STEP), at most 4 spawns per populate tick, cached poses for leftTurnBlocked, Speed attribute quantised to 0.5 studs/s.
+- New Client/TrafficSmoothing: buffers each city car's server poses and draws it ~90 ms in the past, lerped (no extrapolation); the Hitbox follows the drawn pose. Maths in Shared/TrafficInterp (lune spec).
+- Traffic (highway, still physics): one Highway.Locate instead of GetDistanceAlong + GetLateralOffset, deadbanded PlaneVelocity / Align writes, quantised Speed, distance pre-check in near misses, max 6 spawns per tick.
+- New Shared/TrafficPaint colours the grey kit parts (Cab/Detail/Trim/Wheels/Rims/Glow/StopArm) of NeedsSkin vehicles at spawn. Not play-tested (Studio closed).
+Needs reply: no

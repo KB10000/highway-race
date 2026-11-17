@@ -12,6 +12,7 @@ local Highway = Contract.Highway
 local Units = Contract.Units
 local CarBuilder = require(ReplicatedStorage.Nafis.CarBuilder)
 local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
+local TrafficPaint = require(ReplicatedStorage.Nafis.TrafficPaint)
 
 local TrafficConfig = CarConfig.Traffic
 local NearMissConfig = CarConfig.NearMiss
@@ -20,6 +21,10 @@ local POPULATE_INTERVAL = 0.5
 local DRIVE_INTERVAL = 0.1
 local NEAR_MISS_INTERVAL = 1 / 20
 local PASS_WINDOW = 60 -- studs: only track pass state for cars this close along the road
+local MAX_SPAWNS_PER_TICK = 6 -- spread clones over populate ticks (no hitch frames)
+-- Deadbands for the per-car mover writes (each write replicates).
+local PLANE_DEADBAND = 0.05 -- studs/s
+local YAW_DEADBAND = 0.002 -- radians
 local LANE_CORRECTION_GAIN = 2
 local LANE_CORRECTION_MAX = 10
 local ONCOMING_SHARE = 0.4 -- share of new traffic on the southbound (oncoming) carriageway
@@ -44,6 +49,8 @@ type TrafficCar = {
 	body: BasePart,
 	rotation: CFrame, -- spawn heading; the car yaws a little off it while moving over
 	align: AlignOrientation?,
+	lastPlane: Vector2?, -- last drive.PlaneVelocity written
+	lastYaw: number?, -- last align yaw (off `rotation`) written; nil = write next time
 	lanes: { number }?, -- lanes this type may use (nil = any)
 	nextThink: number, -- os.clock() when this driver next considers a lane change
 	pendingLane: number?, -- signalling toward this lane
@@ -119,12 +126,13 @@ local function getPlayerCars(): { PlayerCar }
 		local body = car.PrimaryPart
 		local player = Contract.GetCarOwner(car)
 		if body and player then
+			local along, lateral = Highway.Locate(body.Position)
 			table.insert(result, {
 				player = player,
 				model = car,
 				body = body,
-				along = Highway.GetDistanceAlong(body.Position),
-				lateral = Highway.GetLateralOffset(body.Position),
+				along = along,
+				lateral = lateral,
 				lane = Highway.GetLane(body.Position),
 			})
 		end
@@ -212,6 +220,9 @@ local function spawnTraffic(lane: number, south: boolean, along: number)
 		elseif kind.Paint then kind.Paint
 		else colors[random:NextInteger(1, #colors)]
 	local model = CarBuilder.BuildTrafficCar(CFrame.lookAt(position, position + heading), kind.Size, paint, kind.Skin)
+	if kind.NeedsSkin then
+		TrafficPaint.PaintKit(model, paint)
+	end
 	if cab then
 		CarBuilder.AddTaxiSign(model)
 	end
@@ -321,9 +332,9 @@ local function chasingPolice(): { Siren }
 		end
 		local body = police.PrimaryPart
 		if body then
-			local lateral = Highway.GetLateralOffset(body.Position)
+			local along, lateral = Highway.Locate(body.Position)
 			table.insert(list, {
-				along = Highway.GetDistanceAlong(body.Position),
+				along = along,
 				lateral = lateral,
 				south = math.abs(lateral - Highway.GetSouthboundOffset()) < math.abs(lateral),
 			})
@@ -425,7 +436,8 @@ local function updateLaneChange(car: TrafficCar, now: number, playerCars: { Play
 		car.speed = math.max(car.speed - DECEL * DRIVE_INTERVAL, want)
 	end
 	setAttr(car.model, "Braking", if car.speed > want + 0.5 then true else nil)
-	setAttr(car.model, Contract.Attributes.Speed, car.speed)
+	-- Quantised (0.5 studs/s): only real speed changes replicate.
+	setAttr(car.model, Contract.Attributes.Speed, math.floor(car.speed * 2 + 0.5) / 2)
 
 	if car.changing then
 		if math.abs(laneLateral(car.lane, car.south) - car.lateral) < 1.2 then
@@ -469,11 +481,13 @@ local function populate()
 	-- Top up each player's window. While it is sparse (just spawned, just
 	-- looped) fill the whole window; otherwise add cars far ahead, out of view.
 	local wanted = math.floor(TrafficConfig.PerPlayer * trafficDensity() + 0.5)
+	local spawned = 0
 	for _, playerCar in playerCars do
 		local attempts = 0
 		while
 			countNear(playerCar.along) < wanted
 			and attempts < 12
+			and spawned < MAX_SPAWNS_PER_TICK
 			and #CollectionService:GetTagged(Contract.Tags.TrafficCar) < TrafficConfig.GlobalMax
 		do
 			attempts += 1
@@ -484,6 +498,7 @@ local function populate()
 			local south = random:NextNumber() < ONCOMING_SHARE
 			if canSpawnAt(lane, south, along, playerCars) then
 				spawnTraffic(lane, south, along)
+				spawned += 1
 			end
 		end
 	end
@@ -506,8 +521,7 @@ local function drive()
 			continue
 		end
 		local position = car.body.Position
-		car.along = Highway.GetDistanceAlong(position)
-		car.lateral = Highway.GetLateralOffset(position)
+		car.along, car.lateral = Highway.Locate(position)
 		-- Follow the beltway round its curves: drive axes and facing track the road direction.
 		local roadDir = Highway.DirectionAt(car.along)
 		local heading = if car.south then -roadDir else roadDir
@@ -515,6 +529,7 @@ local function drive()
 			car.drive.PrimaryTangentAxis = heading
 			car.drive.SecondaryTangentAxis = heading:Cross(Highway.Up)
 			car.rotation = CFrame.lookAt(Vector3.zero, heading)
+			car.lastYaw = nil
 		end
 		-- The drive's sideways axis is the car's right, which is world -Right when southbound.
 		-- Human drivers wander a little inside their lane now and then: a slow ease
@@ -531,10 +546,18 @@ local function drive()
 			-LANE_CORRECTION_MAX,
 			LANE_CORRECTION_MAX
 		)
-		car.drive.PlaneVelocity = Vector2.new(car.speed, correction)
+		local plane = Vector2.new(car.speed, correction)
+		if not car.lastPlane or (plane - car.lastPlane).Magnitude > PLANE_DEADBAND then
+			car.lastPlane = plane
+			car.drive.PlaneVelocity = plane
+		end
 		-- Nose into the sideways motion (mostly visible during lane changes).
 		if car.align then
-			car.align.CFrame = car.rotation * CFrame.Angles(0, -math.atan2(correction, math.max(car.speed, 1)), 0)
+			local yaw = -math.atan2(correction, math.max(car.speed, 1))
+			if not car.lastYaw or math.abs(yaw - car.lastYaw) > YAW_DEADBAND then
+				car.lastYaw = yaw
+				car.align.CFrame = car.rotation * CFrame.Angles(0, yaw, 0)
+			end
 		end
 	end
 end
@@ -554,9 +577,17 @@ local function detectNearMisses()
 		local heading = if velocity:Dot(Highway.DirectionAt(playerCar.along)) >= 0 then 1 else -1
 		local crashedRecently = lastCrash[player] ~= nil and now - lastCrash[player] < NearMissConfig.CrashGrace
 
+		local playerPosition = playerCar.body.Position
 		for model, car in traffic do
 			local position = car.body.Position
-			local relative = Highway.Delta(playerCar.along, Highway.GetDistanceAlong(position)) * heading -- > 0: ahead
+			-- Cheap straight-line check first: farther than the window plus any lateral
+			-- offset means farther along the road too.
+			if (position - playerPosition).Magnitude > PASS_WINDOW + 80 then
+				state[model] = nil
+				continue
+			end
+			local carAlong, carLateral = Highway.Locate(position)
+			local relative = Highway.Delta(playerCar.along, carAlong) * heading -- > 0: ahead
 			if math.abs(relative) > PASS_WINDOW then
 				state[model] = nil
 				continue
@@ -564,7 +595,8 @@ local function detectNearMisses()
 			local previous = state[model]
 			state[model] = relative
 			if previous and previous > 0 and relative <= 0 and speed >= minNearMissSpeed and not crashedRecently then
-				local lateralGap = math.abs(Highway.GetLateralOffset(position) - playerCar.lateral)
+				local lateralGap = math.abs(carLateral - playerCar.lateral)
+
 				local playerWidth = playerCar.model:GetAttribute("Width") or playerCar.body.Size.X
 				local edgeGap = lateralGap - playerWidth / 2 - car.halfWidth
 				if edgeGap >= 0 and edgeGap <= NearMissConfig.MaxEdgeGap then

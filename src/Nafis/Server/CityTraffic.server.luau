@@ -12,6 +12,8 @@ local Roads = require(ReplicatedStorage.Shared.Roads)
 local CityLayout = require(ReplicatedStorage.Shared.CityLayout)
 local CarBuilder = require(ReplicatedStorage.Nafis.CarBuilder)
 local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
+local TrafficInterp = require(ReplicatedStorage.Nafis.TrafficInterp)
+local TrafficPaint = require(ReplicatedStorage.Nafis.TrafficPaint)
 
 local Highway = Contract.Highway
 local Units = Contract.Units
@@ -21,7 +23,8 @@ local NearMissConfig = CarConfig.NearMiss
 local PER_PLAYER = 28
 local SPAWN_MIN, SPAWN_MAX = 180, 520 -- studs from the player
 local DESPAWN = 700
-local STEP = 1 / 15
+local STEP = TrafficInterp.STEP -- fixed: clients (TrafficSmoothing) expect even pose spacing
+local MAX_SPAWNS_PER_TICK = 4 -- spread clones over populate ticks (no hitch frames)
 local GAP = 12 -- studs bumper to bumper when queued
 local STOP_LINE = 3 -- stop this far before the lane end on red
 local ACCEL, BRAKE = 18, 40 -- studs/s^2
@@ -34,8 +37,12 @@ Roads.Init()
 
 type Car = {
 	model: Model,
-	parts: { BasePart },
-	offsets: { CFrame }, -- each part relative to the model pivot
+	root: BasePart, -- anchored PrimaryPart: the skin is welded to it and follows
+	rootOffset: CFrame, -- root relative to the road pose
+	hitbox: BasePart?, -- anchored too (CarController reads hit.Anchored), moved alongside
+	hitOffset: CFrame?,
+	position: Vector3, -- road pose from the last step (leftTurnBlocked reads these)
+	direction: Vector3,
 	lane: Roads.Lane,
 	d: number, -- distance along lane
 	speed: number,
@@ -98,6 +105,7 @@ end
 
 local function pose(car: Car): CFrame
 	local position, direction = Roads.GetPointAt(car.lane, car.d)
+	car.position, car.direction = position, direction
 	return CFrame.lookAt(position, position + direction)
 end
 
@@ -108,23 +116,34 @@ local function spawnCar(lane: Roads.Lane, d: number)
 	local color = if cab then CAB_COLOR elseif kind.Paint then kind.Paint else colors[random:NextInteger(1, #colors)]
 	local position, direction = Roads.GetPointAt(lane, d)
 	local model = CarBuilder.BuildTrafficCar(CFrame.lookAt(position, position + direction), kind.Size, color, kind.Skin)
+	if kind.NeedsSkin then
+		TrafficPaint.PaintKit(model, color)
+	end
 	if cab then
 		CarBuilder.AddTaxiSign(model)
 	end
-	-- Kinematic: no physics movers, every part anchored and moved together.
+	-- Kinematic: no physics movers. Only the root and the Hitbox are anchored and moved
+	-- (2 parts replicate per step instead of every part); the rest stays welded to the
+	-- root. The Hitbox loses its weld (anchored to anchored); CrashPhysics re-welds
+	-- jointless parts when the car is wrecked.
 	for _, child in model:GetDescendants() do
 		if child:IsA("LinearVelocity") or child:IsA("AlignOrientation") then
 			child:Destroy()
 		end
 	end
 	local pivot = model:GetPivot()
-	local parts, offsets = {}, {}
-	for _, p in model:GetDescendants() do
-		if p:IsA("BasePart") then
-			p.Anchored = true
-			table.insert(parts, p)
-			table.insert(offsets, pivot:ToObjectSpace(p.CFrame))
+	local root = model.PrimaryPart :: BasePart
+	root.Anchored = true
+	local hitbox = model:FindFirstChild("Hitbox") :: BasePart?
+	local hitOffset
+	if hitbox then
+		for _, joint in hitbox:GetChildren() do
+			if joint:IsA("WeldConstraint") then
+				joint:Destroy()
+			end
 		end
+		hitbox.Anchored = true
+		hitOffset = pivot:ToObjectSpace(hitbox.CFrame)
 	end
 	model:SetAttribute("TrafficType", kind.Skin)
 	model:SetAttribute("Owner", "Nafis")
@@ -136,8 +155,12 @@ local function spawnCar(lane: Roads.Lane, d: number)
 	model.Parent = folder()
 	local car: Car = {
 		model = model,
-		parts = parts,
-		offsets = offsets,
+		root = root,
+		rootOffset = pivot:ToObjectSpace(root.CFrame),
+		hitbox = hitbox,
+		hitOffset = hitOffset,
+		position = position,
+		direction = direction,
 		lane = lane,
 		d = d,
 		speed = Units.MphToStudsPerSecond(lane.speedMph) * 0.6,
@@ -192,8 +215,7 @@ local function leftTurnBlocked(car: Car, nextLane: Roads.Lane): boolean
 	end
 	for _, other in cars do
 		if other ~= car and other.speed > 1 then
-			local position, dir = Roads.GetPointAt(other.lane, other.d)
-			if dir:Dot(myDir) < -0.8 and (position - laneEnd).Magnitude < 70 then
+			if other.direction:Dot(myDir) < -0.8 and (other.position - laneEnd).Magnitude < 70 then
 				return true
 			end
 		end
@@ -316,9 +338,10 @@ end
 
 local function populate()
 	local players = playerCars()
+	local spawned = 0
 	-- Despawn far cars.
 	for i = #cars, 1, -1 do
-		local position = cars[i].parts[1].Position
+		local position = cars[i].root.Position
 		local near = false
 		for _, pc in players do
 			if (pc.body.Position - position).Magnitude < DESPAWN then
@@ -337,7 +360,7 @@ local function populate()
 		end
 		local count = 0
 		for _, car in cars do
-			if (car.parts[1].Position - pc.body.Position).Magnitude < DESPAWN then
+			if (car.root.Position - pc.body.Position).Magnitude < DESPAWN then
 				count += 1
 			end
 		end
@@ -345,6 +368,7 @@ local function populate()
 		while
 			count < PER_PLAYER
 			and attempts < 10
+			and spawned < MAX_SPAWNS_PER_TICK
 			and #CollectionService:GetTagged(Contract.Tags.TrafficCar) < TrafficConfig.GlobalMax
 		do
 			attempts += 1
@@ -363,6 +387,7 @@ local function populate()
 				if clear then
 					spawnCar(lane, math.clamp(d, 10, lane.length - 10))
 					count += 1
+					spawned += 1
 				end
 			end
 		end
@@ -454,11 +479,17 @@ local function step(dt: number)
 				car.stuckSince = nil
 			end
 			local cf = pose(car)
-			for p, part in car.parts do
-				table.insert(parts, part)
-				table.insert(cframes, cf * car.offsets[p])
+			table.insert(parts, car.root)
+			table.insert(cframes, cf * car.rootOffset)
+			if car.hitbox and car.hitOffset then
+				table.insert(parts, car.hitbox)
+				table.insert(cframes, cf * car.hitOffset)
 			end
-			car.model:SetAttribute(Contract.Attributes.Speed, car.speed)
+			-- Quantised (0.5 studs/s): only real speed changes replicate.
+			local speed = math.floor(car.speed * 2 + 0.5) / 2
+			if car.model:GetAttribute(Contract.Attributes.Speed) ~= speed then
+				car.model:SetAttribute(Contract.Attributes.Speed, speed)
+			end
 		end
 	end
 	workspace:BulkMoveTo(parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
@@ -484,7 +515,7 @@ local function nearMisses()
 		local forward = velocity.Unit
 		local playerWidth = pc.model:GetAttribute("Width") or pc.body.Size.X
 		for _, car in cars do
-			local offset = car.parts[1].Position - pc.body.Position
+			local offset = car.root.Position - pc.body.Position
 			if offset.Magnitude > 60 then
 				state[car.model] = nil
 				continue
@@ -512,10 +543,18 @@ RunService.Heartbeat:Connect(function(dt)
 	acc += dt
 	populateAcc += dt
 	missAcc += dt
+	-- Fixed timestep: poses evenly spaced for client interpolation; at most 3 catch-up
+	-- steps per frame, then drop the backlog.
+	local steps = 0
+	while acc >= STEP and steps < 3 do
+		step(STEP)
+		acc -= STEP
+		steps += 1
+	end
 	if acc >= STEP then
-		step(acc)
 		acc = 0
 	end
+
 	if missAcc >= 1 / 20 then
 		missAcc = 0
 		nearMisses()
