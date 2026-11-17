@@ -276,9 +276,10 @@ for (const cat of Object.keys(groups).sort()) {
     }
     const p = e.takes.find(t => t.take === e.pick);
     const chain = (p.chain || []).join(" · ");
+    const who = e.pickBy ? `★ ${e.pickBy}'s pick (take ${p.take.split("__")[1]})` : "★ take";
     meas.textContent = (e.loop
-      ? `★ take: ${p.secs}s · steadiness ${p.steady} · seam ${p.seam}`
-      : `★ take: ${p.secs}s`) + ` · ${p.lufsTarget} LUFS · peak ${p.truePeak} dBTP · ${chain}`;
+      ? `${who}: ${p.secs}s · steadiness ${p.steady} · seam ${p.seam}`
+      : `${who}: ${p.secs}s`) + ` · ${p.lufsTarget} LUFS · peak ${p.truePeak} dBTP · ${chain}`;
     const pr = document.createElement("div"); pr.className = "prompt"; pr.textContent = "Prompt: " + e.prompt;
     row.append(nm, tk, meas, pr); sec.appendChild(row);
   }

@@ -1,0 +1,6 @@
+{"by": "Nafis", "date": "2026-11-16",
+ "picks": {"cold_idle": 2, "stall": 3, "idle": 1, "idle_lope": 2, "on_2700": 2, "on_3900": 2, "on_6300": 1,
+           "off_1500": 1, "off_6300": 1, "cruise_2700": 1, "blip": 2, "full_sweep": 3, "limiter": 3, "tip_in": 2,
+           "burble": 2, "drone": 3, "pops_light": 2, "rasp": 1, "clutch": 2, "reverse_whine": 3, "intake_roar": 1,
+           "throttle_snap": 2, "valvetrain": 1, "flyby": 3, "interior_wot": 2},
+ "notes": {"on_2700": "UFO-like noise; make it pure 5.0 V8", "on_3900": "same as 2700", "off_1500": "remove the UFO-type noise"}}

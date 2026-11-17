@@ -45,7 +45,8 @@ import pyloudnorm as pyln
 from pedalboard import (Compressor, HighpassFilter, LowpassFilter, LowShelfFilter, Pedalboard,
                         PeakFilter, Reverb)
 from pedalboard.io import AudioFile
-from scipy.signal import find_peaks, resample_poly, welch
+from scipy.ndimage import median_filter, uniform_filter1d
+from scipy.signal import find_peaks, istft, resample_poly, stft, welch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
@@ -64,6 +65,16 @@ HPF = {"gear_whine": 120, "reverse_whine": 120, "boost_hiss": 150, "blowoff": 12
        "cooling_fan": 60, "tick_down": 200, "clutch": 60, "throttle_snap": 80, "intake_roar": 40,
        "motor_whine": 80}
 MAX_LADDER_SECS = 12
+# Per-car voice, from review. Applied to the engine's own voice only (not whines, fans, ticks,
+# turbo hardware). low = low shelf dB at 110 Hz (chest), growl = broad peak dB at 700 Hz (the
+# bark / snarl), drive = parallel tanh saturation blend 0..1 (aggression without phase smear).
+CHARACTER = {
+    "Stallion": {"low": 2.5, "growl": 2.0, "drive": 0.20,
+                 "why": "Nafis 2026-11-16: should sound like a real mustang horse / an aggressive lion"},
+}
+NOT_ENGINE_VOICE = {"starter_crank", "spool", "blowoff", "flutter", "wastegate", "intake_roar", "gear_whine",
+                    "reverse_whine", "valvetrain", "cooling_fan", "tick_down", "clutch", "throttle_snap",
+                    "boost_hiss", "sc_whine_low", "sc_whine_high", "motor_whine", "regen"}
 
 
 def db(x):
@@ -198,6 +209,36 @@ def level(x, rate, meter, loop, target):
     return x.astype(np.float32)
 
 
+DETONE_FMIN = 500.0
+ENGINE_LOOPS = ("on", "off", "cruise", "idle")
+
+
+def detone(x, rate, f0=None, fmin=DETONE_FMIN):
+    """Remove synthetic whistles ("UFO" tones) from an engine take. Above `fmin`, a bin that
+    stands 4+ dB over its neighbourhood for ~0.15 s is pulled down to the neighbourhood, unless
+    (below 3 kHz, where the engine's orders are still separate lines) it sits on the engine's
+    half-order grid (f0 / 2): those lines are the engine. Above 3 kHz a real engine is broadband,
+    so any lasting tone goes. Returns the cleaned signal and the share of energy above fmin removed."""
+    n = 2048
+    f, _, z = stft(x, rate, nperseg=n, noverlap=n * 3 // 4)
+    mag = np.abs(z)
+    db_ = 20 * np.log10(mag + 1e-9)
+    env = median_filter(db_, size=(25, 1), mode="nearest")  # ~0.5 kHz wide at 2048/44.1k
+    excess = uniform_filter1d(db_ - env, size=7, axis=1)  # must persist ~0.15 s
+    keep = np.zeros(len(f), bool)
+    if f0:
+        grid = f0 / 2
+        keep = (np.abs(f - np.round(f / grid) * grid) < 15.0) & (f < 3000)
+    hit = (excess > 4.0) & (f[:, None] >= fmin) & ~keep[:, None]
+    gain = np.ones_like(mag)
+    gain[hit] = 10 ** (-(db_[hit] - env[hit] - 1.0) / 20)
+    gain = np.minimum(gain, 1.0)
+    above = f >= fmin
+    removed = 1 - float(np.sum((mag * gain)[above] ** 2) / (np.sum(mag[above] ** 2) + 1e-12))
+    _, y = istft(z * gain, rate, nperseg=n, noverlap=n * 3 // 4)
+    return y[: len(x)].astype(np.float32), removed
+
+
 def mix_take(x, rate, clip, loop, spec, meter):
     """Returns the mixed signal and a dict of what was measured and done."""
     head = clip.split("_")[0]
@@ -205,10 +246,18 @@ def mix_take(x, rate, clip, loop, spec, meter):
     m = {}
     x = x - x.mean()
     m["clip"] = round(float(np.mean(np.abs(x) > 0.99)), 4)
+    detoned = None
+    fund = pulse_hz(x, rate, spec["cyl"]) if rpm_family else None
+    if loop and (head in ENGINE_LOOPS or clip in ("idle_lope", "cold_idle")):
+        x, d1 = detone(x, rate, fund)
+        x, d2 = detone(x, rate, fund)  # second pass: the neighbourhood is no longer lifted by the tones
+        detoned = 1 - (1 - d1) * (1 - d2)
     rms = np.sqrt(np.mean(x**2)) + 1e-12
     m["crestIn"] = round(float(db(np.abs(x).max() / rms)), 1)
     chain = [HighpassFilter(cutoff_frequency_hz=HPF.get(clip, 25))]
     acts = [f"HPF {HPF.get(clip, 25)} Hz"]
+    if detoned is not None and detoned > 0.005:
+        acts.append(f"whistle removal {detoned * 100:.0f}% of energy above 500 Hz")
 
     f, s, sm = spectrum(x, rate)
     resid = s - sm
@@ -216,7 +265,6 @@ def mix_take(x, rate, clip, loop, spec, meter):
     sel = (f >= lo) & (f <= hi)
     idx = np.nonzero(sel)[0]
     peaks, props = find_peaks(resid[idx], height=9.0, prominence=7.0, width=(None, 6))
-    fund = pulse_hz(x, rate, spec["cyl"]) if rpm_family else None
     cuts = []
     for k in np.argsort(props["peak_heights"])[::-1]:
         fc = float(f[idx][peaks[k]])
@@ -256,7 +304,16 @@ def mix_take(x, rate, clip, loop, spec, meter):
         chain += [HighpassFilter(cutoff_frequency_hz=180), LowpassFilter(cutoff_frequency_hz=4000),
                   Reverb(room_size=0.55, damping=0.6, wet_level=0.22, dry_level=0.85, width=0.0)]
         acts.append("far: band 180 Hz-4 kHz, room 22% wet")
+    ch = CHARACTER.get(spec["id"])
+    if ch and clip not in NOT_ENGINE_VOICE:
+        chain += [LowShelfFilter(cutoff_frequency_hz=110, gain_db=ch["low"], q=0.7),
+                  PeakFilter(cutoff_frequency_hz=700, gain_db=ch["growl"], q=0.9)]
+        acts.append(f"character: +{ch['low']} dB chest, +{ch['growl']} dB snarl, {int(ch['drive'] * 100)}% drive")
     y = Pedalboard(chain)(x.reshape(1, -1), rate)[0]
+    if ch and clip not in NOT_ENGINE_VOICE and ch["drive"] > 0:
+        pk = np.abs(y).max() + 1e-9
+        sat = np.tanh(4.0 * y / pk) / np.tanh(4.0) * pk
+        y = ((1 - ch["drive"]) * y + ch["drive"] * sat).astype(np.float32)
 
     if loop:
         y = seamless(y, rate)
@@ -362,18 +419,26 @@ def main():
         cache[name] = (y, rate, m.get("pulseHz"))
         e = report["clips"].setdefault(clip, {"cat": cat, "loop": loop, "prompt": prompt, "takes": []})
         e["takes"].append(m)
-    for e in report["clips"].values():
+    picks_path = os.path.join(ROOT, "docs", "audio", "picks", f"{car}.json")  # review decisions, in git
+    chosen_by = json.load(open(picks_path, encoding="utf-8")) if os.path.exists(picks_path) else {"picks": {}}
+    for key, e in report["clips"].items():
         e["takes"].sort(key=lambda t: t["take"])
         e["pick"] = min(e["takes"], key=lambda t: t["score"])["take"]
+        want = chosen_by["picks"].get(key)
+        if want and any(t["take"] == f"{key}__{want}" for t in e["takes"]):
+            e["pick"], e["pickBy"] = f"{key}__{want}", chosen_by.get("by", "review")
     with open(os.path.join(out, "report.json"), "w", encoding="utf-8") as f:
         json.dump(report, f, indent=1)
 
     # rpm ladder
     def pool(prefix):
-        ts = [t for k, e in report["clips"].items() if k.split("_")[0] == prefix and e["loop"] for t in e["takes"]]
+        keys = [k for k, e in report["clips"].items() if k.split("_")[0] == prefix and e["loop"]]
         if prefix == "idle":
-            ts = [t for k, e in report["clips"].items() if k in ("idle_lope", "idle") for t in e["takes"]]
-        return sorted(ts, key=lambda t: t["steady"] + t["seam"])
+            keys = [k for k in report["clips"] if k in ("idle_lope", "idle")]
+        ts = [t for k in keys for t in report["clips"][k]["takes"]]
+        # takes chosen in review lead the chains; the rest follow, steadiest first
+        chosen = {report["clips"][k]["pick"] for k in keys if report["clips"][k].get("pickBy")}
+        return sorted(ts, key=lambda t: (t["take"] not in chosen, t["steady"] + t["seam"]))
 
     points = [("idle", spec["idle"], "idle")] + [(f"on_{r}", r, "on") for r in on]
     points += [(f"off_{r}", r, "off") for r in off] + [(f"cruise_{r}", r, "cruise") for r in cruise]
@@ -396,8 +461,11 @@ def main():
         ts = pool(fam)
         if not ts:
             continue
-        k = i % len(ts)
-        chosen = (ts[k:] + ts[:k])[:3]
+        lead = [t for t in ts if report["clips"][t["take"].split("__")[0]].get("pickBy")
+                and report["clips"][t["take"].split("__")[0]]["pick"] == t["take"]]
+        pool_ = lead if len(lead) >= 3 else ts
+        k = i % len(pool_)
+        chosen = (pool_[k:] + pool_[:k])[:3]
         target = car_specs.firing_hz(rpm, spec["cyl"])
         parts, used = [], []
         for t in chosen:
