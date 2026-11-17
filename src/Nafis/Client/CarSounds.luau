@@ -39,7 +39,21 @@ local remoteAllowed: { [Model]: boolean } = {}
 local remotePickAt = 0
 
 -- kind / rpm are set in bank mode: "idle" | "on" | "off" | "rasp" | "burble" | "drone".
-type Layer = { sound: Sound, ratio: number, volume: number, kind: string?, rpm: number? }
+type Layer = { sound: Sound, ratio: number, volume: number, kind: string?, rpm: number?, spec: { [string]: any }? }
+
+-- Piecewise-linear curve { { x, y }, ... } (x ascending) at x.
+local function curveAt(points: { { number } }, x: number): number
+	if x <= points[1][1] then
+		return points[1][2]
+	end
+	for i = 2, #points do
+		local a, b = points[i - 1], points[i]
+		if x <= b[1] then
+			return a[2] + (b[2] - a[2]) * (x - a[1]) / math.max(b[1] - a[1], 1e-6)
+		end
+	end
+	return points[#points][2]
+end
 type EngineState = {
 	car: Model,
 	body: BasePart,
@@ -225,13 +239,23 @@ end
 -- idle + on-load loops at several rpm points + off-load loops, crossfaded equal-power by rpm and
 -- blended on/off by throttle, with rasp / burble / drone layers and one-shots on top.
 -- Each family is one uploaded sheet; a layer is a { start, stop } window of it (seconds).
+-- A car's own approved pack (EngineBanks.CarBanks) wins over its engine family's bank.
+local function usable(bank: { [string]: any }?): boolean
+	return bank ~= nil
+		and type(bank.Sheet) == "string"
+		and bank.Sheet ~= ""
+		and bank.Idle ~= nil
+		and (#bank.On > 0 or (bank.Layers ~= nil and #bank.Layers > 0))
+end
+
 local function bankFor(vehicleId: string?): { [string]: any }?
+	local own = vehicleId and EngineBanks.CarBanks and EngineBanks.CarBanks[vehicleId]
+	if usable(own) then
+		return own
+	end
 	local family = vehicleId and EngineBanks.Cars[vehicleId]
 	local bank = family and EngineBanks.Banks[family]
-	if not bank or type(bank.Sheet) ~= "string" or bank.Sheet == "" or not bank.Idle or #bank.On == 0 then
-		return nil
-	end
-	return bank
+	return if usable(bank) then bank else nil
 end
 
 local function hasId(region: any): boolean
@@ -280,6 +304,11 @@ local function buildBank(state: EngineState, bank: { [string]: any }, isMine: bo
 		sound:Play()
 	end
 	add(bank.Idle, "idle", bank.IdleRpm)
+	-- v4 layered packs: every layer loops at once, shaped per frame by its Gain / Speed curves.
+	for _, spec in bank.Layers or {} do
+		add(spec.Region, "layer", 0)
+		state.layers[#state.layers].spec = spec
+	end
 	for _, point in bank.On do
 		add(point.Region, "on", point.Rpm)
 	end
@@ -649,10 +678,35 @@ local function updateBank(
 
 	local volumeScale = load / (0.75 + 0.35 * throttle) -- keep only the SndLoud boost from `load`
 	local stutter = atLimiter and math.floor(os.clock() * 14) % 2 == 0
+	-- v4 layered packs: t = 0 at idle .. 1 at redline; the idle loop hands over to the layers
+	-- in the first ~15% of the rev range.
+	local layered = bank.Layers ~= nil and #bank.Layers > 0
+	local t = math.clamp((rpm - idleRpm) / math.max(redline - idleRpm, 1), 0, 1)
+	local idleShare = if layered then 1 - math.clamp(t / 0.15, 0, 1) else 0
+	local cruising = math.clamp(1 - math.abs(onLoad - 0.35) / 0.35, 0, 1)
 	for _, layer in state.layers do
 		local kind = layer.kind
 		local sound = layer.sound
-		if kind == "idle" or kind == "on" or kind == "off" then
+		if layered and kind == "idle" then
+			sound.PlaybackSpeed = math.clamp(rpm / idleRpm, 0.8, 1.6)
+			sound.Volume = layer.volume * (0.15 + 0.85 * idleShare) * volumeScale
+		elseif kind == "layer" then
+			local spec = layer.spec :: { [string]: any }
+			local mode = spec.Mode
+			local modeGain = if mode == "on"
+				then math.sqrt(onLoad) * (1 - 0.5 * cruising)
+				elseif mode == "off" then math.sqrt(1 - onLoad) * 0.85
+				elseif mode == "cruise" then cruising * 0.8
+				else 1
+			sound.PlaybackSpeed = spec.Speed[1] + (spec.Speed[2] - spec.Speed[1]) * t
+			sound.Volume = layer.volume
+				* 0.75
+				* curveAt(spec.Gain, t)
+				* modeGain
+				* (1 - 0.85 * idleShare)
+				* volumeScale
+				* (if stutter and mode == "on" then 0.5 else 1)
+		elseif kind == "idle" or kind == "on" or kind == "off" then
 			local w = math.min(bankWeights[layer] or 0, 1)
 			sound.PlaybackSpeed = math.clamp(rpm / (layer.rpm :: number), 0.55, 1.8)
 			sound.Volume = layer.volume * w * volumeScale * (if stutter and kind == "on" then 0.5 else 1)
