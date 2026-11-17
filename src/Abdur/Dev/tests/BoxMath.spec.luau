@@ -125,7 +125,7 @@ check("calamity shows 0.05%", list[7].text, "0.05%")
 check("premium hides 0% common", #BoxMath.oddsList(cfg, premium), 6)
 
 -- Refunds and announcements.
-check("duplicate refund", BoxMath.duplicateRefund(cfg, 10000), 4000)
+check("duplicate refund", BoxMath.duplicateRefund(cfg, 10000), 3000) -- DuplicateRefund 0.3 (2026-11-17)
 check("rare not announced", BoxMath.isAnnounced(cfg, "Rare"), false)
 check("legendary announced", BoxMath.isAnnounced(cfg, "Legendary"), true)
 check("calamity announced", BoxMath.isAnnounced(cfg, "Calamity"), true)

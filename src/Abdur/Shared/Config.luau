@@ -284,7 +284,10 @@ Config.MysteryBox = {
 			Id = "Premium",
 			Name = "Midnight Box",
 			Price = 150000,
-			Odds = { Common = 0, Uncommon = 45, Rare = 32, Epic = 15, Legendary = 6, Mythic = 1.8, Calamity = 0.2 },
+			-- 2026-11-17 balance (Dev/EconomySim): was Uncommon 45 / Rare 32 / Epic 15 / Legendary 6
+			-- / Mythic 1.8 / Calamity 0.2, which made this 6x dearer box a WORSE way to a Legendary
+			-- than the Street Box ($1.87M vs $0.99M per Legendary+). Now ~$0.94M and $30M per Calamity.
+			Odds = { Common = 0, Uncommon = 38, Rare = 30, Epic = 16, Legendary = 12, Mythic = 3.5, Calamity = 0.5 },
 		},
 	},
 	-- Pity: after this many spins in a row without a rank at or above Rank, the next spin is
@@ -293,7 +296,10 @@ Config.MysteryBox = {
 		{ Rank = "Epic", Spins = 40 },
 		{ Rank = "Legendary", Spins = 200 },
 	},
-	DuplicateRefund = 0.4, -- a car you already own pays back this fraction of its price
+	-- A car you already own pays back this fraction of its price. 2026-11-17 balance: 0.4 ->
+	-- 0.3 alongside the tier 3-5 car price rise (CarConfig), so a Street Box spin with a full
+	-- garage still pays back ~55% of its price, not ~72% (near-free Calamity hunting).
+	DuplicateRefund = 0.3,
 	AnnounceFrom = "Legendary", -- server-wide message for this rank and above
 	-- Until CarConfig has Rarity per car, the tier (1-5) stands in for it.
 	TierRarity = { "Common", "Uncommon", "Rare", "Epic", "Legendary" },
@@ -605,13 +611,17 @@ Config.PaintCrates = {
 			Id = "NeonCrate",
 			Name = "Neon Crate",
 			Price = 60000,
-			Odds = { Common = 0, Uncommon = 40, Rare = 34, Epic = 17, Legendary = 6.5, Mythic = 2.2, Calamity = 0.3 },
+			-- 2026-11-17 balance: Mythic 2.2 -> 2.5, Calamity 0.3 -> 0.5 (Uncommon 40 -> 39.5), so
+			-- each dearer crate is the cheaper road to a Mythic+ paint (was a tie with the Spray).
+			Odds = { Common = 0, Uncommon = 39.5, Rare = 34, Epic = 17, Legendary = 6.5, Mythic = 2.5, Calamity = 0.5 },
 		},
 		{
 			Id = "VoidCrate",
 			Name = "Void Crate",
-			Price = 350000,
-			Odds = { Common = 0, Uncommon = 0, Rare = 40, Epic = 35, Legendary = 16, Mythic = 7, Calamity = 2 },
+			-- 2026-11-17 balance: was $350k with Rare 40 / Mythic 7, i.e. $3.9M per Mythic+, the
+			-- WORST crate for top paints. Now $250k and ~$1.9M per Mythic+, ~$8M per Calamity.
+			Price = 250000,
+			Odds = { Common = 0, Uncommon = 0, Rare = 35, Epic = 35, Legendary = 17, Mythic = 10, Calamity = 3 },
 		},
 		{
 			-- The chase crate: very expensive, drops only its own exclusive paints
@@ -619,7 +629,10 @@ Config.PaintCrates = {
 			Id = "VaultCrate",
 			Name = "Royal Vault",
 			Price = 1500000,
-			Odds = { Common = 0, Uncommon = 0, Rare = 42, Epic = 32, Legendary = 18, Mythic = 6.5, Calamity = 1.5 },
+			-- 2026-11-17 balance: Rare 42 -> 40, Mythic 6.5 -> 7.5, Calamity 1.5 -> 2.5. One open
+			-- is still ~16 h for a good player; the Calamity vault paint went from ~67 opens
+			-- ($100M, out of reach) to ~40 ($60M): the very long chase, not an impossible one.
+			Odds = { Common = 0, Uncommon = 0, Rare = 40, Epic = 32, Legendary = 18, Mythic = 7.5, Calamity = 2.5 },
 		},
 	},
 	Pity = {
@@ -987,7 +1000,9 @@ Config.Police = {
 	-- Survival pay: at SurvivalCashFromStars+ each survival milestone also pays cash
 	-- (milestone seconds x stars x this) and the same in XP (Config.Progress).
 	SurvivalCashFromStars = 4,
-	SurvivalCashPerStarSecond = 3,
+	-- 2026-11-17 balance: 3 -> 2. Holding 6-7 stars was over half of a good or expert
+	-- player's cash (one action carrying the economy); now about a third. XP unchanged.
+	SurvivalCashPerStarSecond = 2,
 	-- Escaping at these star levels unlocks cosmetics once (Server/PaintShop).
 	EscapeUnlocks = {
 		[5] = { Boost = "Bloodline" },

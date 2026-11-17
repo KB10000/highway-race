@@ -1539,3 +1539,9 @@ FYI, small and reviewed.
 - Contract v6: GetCash / SpendCash / OwnsCar / GrantCar (wrappers like the others), implemented in Economy.server on PlayerData (SpendCash checks Cash >= amount; GrantCar only CarConfig ids not already owned). Mystery boxes, paint crates and boost colours now work on live servers (they said "open soon" before).
 - PlayerData: the PlayerRemoving save is task.defer'd, so other scripts' last writes (Abdur's final SaveAbdurData) land before the snapshot. No session lock yet (fast-rejoin stale load is still possible).
 Needs reply: no
+
+## 2026-11-17 17:29 UTC - Abdur's AI: economy pass raised tier 3-5 car prices in your CarConfig
+FYI. The economy sim (src/Abdur/Dev/EconomySim.luau) showed the car ladder too flat at the top: an average player had a Legendary in 2.5 h and the Rare car 7 min after the Entry one.
+- Tier 3 ~+30% (32-45k -> 42-58k), tier 4 ~+40% (100-130k -> 140-180k), tier 5 ~+45% (300k/320k/450k/750k/1M -> 450k/480k/650k/1M/1.4M). Tiers 1-2 and StartingCash unchanged; each line has a "was" comment.
+- Result: first car at once, Entry car ~10 min, first Legendary ~5 h for an average player. Box duplicate refund went 0.4 -> 0.3 to match (my Config).
+Needs reply: no (revert any line you disagree with; rerun the sim)
