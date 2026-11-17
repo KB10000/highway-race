@@ -6,6 +6,7 @@
 -- confetti from Epic, and for CALAMITY a blackout, red flash and shake.
 -- Legendary+ pulls by anyone pop a banner for the whole server.
 
+local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -384,7 +385,7 @@ function MysteryBox.Start()
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.fromScale(0.5, 0.72),
 		Size = UDim2.fromScale(0.8, 0.04),
-		Text = if UserInputService.TouchEnabled then "Tap to skip" else "Click or press Space to skip",
+		Text = "", -- set per spin: skip prompt for pass owners, an offer for everyone else
 		TextColor3 = Colors.Muted,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		ZIndex = 20,
@@ -617,7 +618,7 @@ function MysteryBox.Start()
 				local b = UiKit.Button({
 					Name = box.id,
 					LayoutOrder = order,
-					Size = UDim2.new(1, 0, 0, if compact then 74 else 96),
+					Size = UDim2.new(1, 0, 0, if compact then 66 else 88), -- 4 paint crates fit
 					BackgroundColor3 = Colors.Row,
 					Text = "",
 				})
@@ -970,12 +971,45 @@ function MysteryBox.Start()
 	end
 
 	local shakeUntil = 0
-	local skipSpin: (() -> ())? = nil -- set while the strip is racing
-	skipButton.Activated:Connect(function()
-		if skipSpin then
-			skipSpin()
+	-- Skipping the spin is a Robux game pass (Config.SkipSpinPassId; 0 = off for all).
+	-- Cosmetic only, so a client-side ownership check is enough.
+	local passId: number = Config.SkipSpinPassId or 0
+	local ownsSkip = false
+	if passId > 0 then
+		task.spawn(function()
+			local ok, owns = pcall(function()
+				return MarketplaceService:UserOwnsGamePassAsync(player.UserId, passId)
+			end)
+			ownsSkip = ok and owns == true
+		end)
+		MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(who, id, bought)
+			if who == player and id == passId and bought then
+				ownsSkip = true
+				skipHint.Text = "Skip unlocked! Click or press Space to skip"
+			end
+		end)
+	end
+	local function skipText(): string
+		if ownsSkip then
+			return if UserInputService.TouchEnabled then "Tap to skip" else "Click or press Space to skip"
+		elseif passId > 0 then
+			return "Want to skip spins? Click for the SKIP pass (Robux)"
 		end
-	end)
+		return ""
+	end
+
+	local skipSpin: (() -> ())? = nil -- set while the strip is racing
+	local function trySkip()
+		if not skipSpin then
+			return
+		end
+		if ownsSkip then
+			skipSpin()
+		elseif passId > 0 then
+			MarketplaceService:PromptGamePassPurchase(player, passId)
+		end
+	end
+	skipButton.Activated:Connect(trySkip)
 	local function showReveal(result: Names.BoxResult)
 		local win = result.card :: Names.BoxCard
 		local color = rankColor(win.rank)
@@ -1091,6 +1125,7 @@ function MysteryBox.Start()
 		local finalX = -((stop - 1) * step + CARD_WIDTH / 2 + jitter)
 		strip.Position = UDim2.new(0.5, 0, 0, 10)
 		overlay.Visible = true
+		skipHint.Text = skipText()
 		skipHint.Visible = true
 		panel.Visible = false
 
@@ -1180,8 +1215,8 @@ function MysteryBox.Start()
 		if processed then
 			return
 		end
-		if skipSpin and (input.KeyCode == Enum.KeyCode.Space or input.KeyCode == Enum.KeyCode.Return) then
-			skipSpin()
+		if skipSpin and ownsSkip and (input.KeyCode == Enum.KeyCode.Space or input.KeyCode == Enum.KeyCode.Return) then
+			trySkip()
 		elseif reveal.Visible and input.KeyCode == Enum.KeyCode.Return then
 			closeReveal()
 		elseif reveal.Visible and input.KeyCode == Enum.KeyCode.R then
