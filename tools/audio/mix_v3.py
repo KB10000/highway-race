@@ -239,7 +239,7 @@ def detone(x, rate, f0=None, fmin=DETONE_FMIN):
     return y[: len(x)].astype(np.float32), removed
 
 
-def mix_take(x, rate, clip, loop, spec, meter):
+def mix_take(x, rate, clip, loop, spec, meter, surgical=True):
     """Returns the mixed signal and a dict of what was measured and done."""
     head = clip.split("_")[0]
     rpm_family = head in ("on", "off", "cruise", "idle") or clip in ("cold_idle", "idle_lope", "drone")
@@ -265,6 +265,8 @@ def mix_take(x, rate, clip, loop, spec, meter):
     sel = (f >= lo) & (f <= hi)
     idx = np.nonzero(sel)[0]
     peaks, props = find_peaks(resid[idx], height=9.0, prominence=7.0, width=(None, 6))
+    if not surgical:  # band takes: their narrow peaks are the engine's own overtones
+        peaks, props = peaks[:0], {"peak_heights": np.array([])}
     cuts = []
     for k in np.argsort(props["peak_heights"])[::-1]:
         fc = float(f[idx][peaks[k]])
@@ -363,6 +365,67 @@ def repitch(x, rate, hz, ratio):
     rr = ratio**TIMBRE_SHARE
     y = psola(x, rate / hz, ratio / rr)
     return resample(y, rr)
+
+
+def comb_f0(x, rate, lo, hi, fmax=3000.0):
+    """Firing rate by harmonic comb: the f0 in [lo, hi) whose overtone series (k * f0 up to
+    fmax) stands highest over the 1/3-octave-smoothed spectrum. Returns (f0, contrast in dB);
+    contrast under ~7 dB means the take is mostly broadband roar with no reliable pitch."""
+    f, p = welch(x, rate, nperseg=min(len(x), 32768))
+    lvl = 10 * np.log10(p + 1e-20)
+    sm = np.array([lvl[(f >= v / 2 ** (1 / 6)) & (f <= v * 2 ** (1 / 6))].mean() if v > 0 else lvl[0] for v in f])
+    w = lvl - sm
+    cands = np.arange(lo, hi, 0.5)
+    scores = []
+    for f0 in cands:
+        idx = np.searchsorted(f, np.arange(1, int(fmax / f0) + 1) * f0)
+        scores.append(w[idx[idx < len(f)]].mean())
+    scores = np.array(scores)
+    k = int(np.argmax(scores))
+    return float(cands[k]), float(scores[k] - np.median(scores))
+
+
+BAND_NUDGE = (0.83, 1.2)  # largest pitch correction a band take may get (no stretching)
+
+
+def band_ladder(spec, out, meter_rate_cache):
+    """rpm points from takes generated natively in each rpm band (docs/audio/bands/<Car>.json),
+    instead of stretching low-rpm takes. A take's pitch is nudged toward the point only when
+    its firing series is clear (contrast >= 7 dB) and the fix is small (BAND_NUDGE); broadband
+    roar is left as recorded. Three takes per point, crossfaded, seamless, levelled."""
+    car = spec["id"]
+    cfg_path = os.path.join(ROOT, "docs", "audio", "bands", f"{car}.json")
+    if not os.path.exists(cfg_path):
+        return None
+    cfg = json.load(open(cfg_path, encoding="utf-8"))
+    src = os.path.join(ROOT, "audio-raw", "elevenlabs", "v3", car, "band")
+    lad = os.path.join(out, "ladder")
+    per_rpm = spec["cyl"] / 2 / 60
+    info = {}
+    for name, pt in cfg["points"].items():
+        target = pt["rpm"] * per_rpm
+        lo, hi = target / 1.3, target * 1.3
+        parts, used = [], []
+        for take in pt["takes"]:
+            x, rate = load(os.path.join(src, take + ".mp3"))
+            meter = pyln.Meter(rate)
+            y, m = mix_take(x, rate, "band", True, spec, meter, surgical=False)
+            f0, contrast = comb_f0(y, rate, lo, hi)
+            ratio = target / f0
+            nudged = contrast >= 7 and BAND_NUDGE[0] <= ratio <= BAND_NUDGE[1]
+            if nudged:
+                y = resample(y, ratio)
+            parts.append(y)
+            used.append({"take": take, "f0": round(f0, 1), "contrast": round(contrast, 1),
+                         "ratio": round(ratio, 2) if nudged else 1.0})
+        z = xfade_chain(parts, rate)[: int(MAX_LADDER_SECS * rate)]
+        z = seamless(z, rate, 0.12)
+        fam = name.split("_")[0]
+        z = level(z, rate, pyln.Meter(rate), True, LOOP_LUFS + FAMILY_TRIM.get(fam, 0.0))
+        save(z, rate, os.path.join(lad, name + ".mp3"))
+        info[name] = {"rpm": pt["rpm"], "firingHz": round(target, 1), "secs": round(len(z) / rate, 2),
+                      "from": used, "native": True}
+    return info
 
 
 def resample(x, ratio):
@@ -478,6 +541,15 @@ def main():
         z = level(z, rate, pyln.Meter(rate), True, LOOP_LUFS + FAMILY_TRIM.get(fam, 0.0))
         save(z, rate, os.path.join(lad, name + ".mp3"))
         info[name] = {"rpm": rpm, "firingHz": round(target, 1), "secs": round(len(z) / rate, 2), "from": used}
+    native = band_ladder(spec, out, None)
+    if native:
+        # points the band file defines replace the stretched ones; the rest are dropped so the
+        # game only crossfades between natively recorded bands
+        info = {k: v for k, v in info.items() if k == "idle"}
+        info.update(native)
+        for f in glob.glob(os.path.join(lad, "*.mp3")):
+            if os.path.splitext(os.path.basename(f))[0] not in info:
+                os.remove(f)
     with open(os.path.join(lad, "ladder.json"), "w", encoding="utf-8") as f:
         json.dump(info, f, indent=1)
     n_eq = sum(1 for e in report["clips"].values() for t in e["takes"] if len(t["chain"]) > 1)

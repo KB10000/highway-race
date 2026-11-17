@@ -1,0 +1,15 @@
+{"why": "Nafis 2026-11-16 brief: no stretching of low-rpm samples; each rpm band from takes generated natively in that band (round-2 prompts, no animal words).",
+ "points": {
+  "on_1500":     {"rpm": 1500, "takes": ["low_gentle__2", "low_gentle__3", "low_pull__1"]},
+  "on_2700":     {"rpm": 2700, "takes": ["low_pull__2", "low_pull__3", "low_gentle__1"]},
+  "on_3900":     {"rpm": 3900, "takes": ["mid_pull__1", "mid_pull__2", "low_pull__3"]},
+  "on_5100":     {"rpm": 5100, "takes": ["mid_pull__2", "high_track__1", "high_limiter__1"]},
+  "on_6300":     {"rpm": 6300, "takes": ["high_track__1", "high_dyno__2", "high_track__2"]},
+  "on_7500":     {"rpm": 7500, "takes": ["high_limiter__2", "high_dyno__1", "high_limiter__1"]},
+  "off_1500":    {"rpm": 1500, "takes": ["off_mid__1", "off_mid__3"]},
+  "off_3900":    {"rpm": 3900, "takes": ["off_mid__2", "off_high__1", "off_mid__1"]},
+  "off_6300":    {"rpm": 6300, "takes": ["off_high__2", "off_high__3", "off_high__1"]},
+  "cruise_1500": {"rpm": 1500, "takes": ["low_gentle__3", "mid_cruise__2", "low_gentle__2"]},
+  "cruise_2700": {"rpm": 2700, "takes": ["mid_cruise__2", "mid_cruise__1", "low_gentle__1"]},
+  "cruise_3900": {"rpm": 3900, "takes": ["mid_cruise__1", "mid_cruise__3", "mid_cruise__2"]}
+ }}
