@@ -1,0 +1,299 @@
+{
+ "why": "Nafis 2026-11-16 brief: no stretching of low-rpm samples; each rpm band from takes generated natively in that band (round-2 prompts, no animal words).",
+ "points": {
+  "on_1500": {
+   "rpm": 1500,
+   "takes": [
+    "low_gentle__2",
+    "low_gentle__3",
+    "low_pull__1"
+   ]
+  },
+  "on_2700": {
+   "rpm": 2700,
+   "takes": [
+    "low_pull__2",
+    "low_pull__3",
+    "low_gentle__1"
+   ]
+  },
+  "on_3900": {
+   "rpm": 3900,
+   "takes": [
+    "mid_pull__1",
+    "mid_pull__2",
+    "low_pull__3"
+   ]
+  },
+  "on_5100": {
+   "rpm": 5100,
+   "takes": [
+    "mid_pull__2",
+    "high_track__1",
+    "high_limiter__1"
+   ]
+  },
+  "on_6300": {
+   "rpm": 6300,
+   "takes": [
+    "high_track__1",
+    "high_dyno__2",
+    "high_track__2"
+   ]
+  },
+  "on_7500": {
+   "rpm": 7500,
+   "takes": [
+    "high_limiter__2",
+    "high_dyno__1",
+    "high_limiter__1"
+   ]
+  },
+  "off_1500": {
+   "rpm": 1500,
+   "takes": [
+    "off_mid__1",
+    "off_mid__3"
+   ]
+  },
+  "off_3900": {
+   "rpm": 3900,
+   "takes": [
+    "off_mid__2",
+    "off_high__1",
+    "off_mid__1"
+   ]
+  },
+  "off_6300": {
+   "rpm": 6300,
+   "takes": [
+    "off_high__2",
+    "off_high__3",
+    "off_high__1"
+   ]
+  },
+  "cruise_1500": {
+   "rpm": 1500,
+   "takes": [
+    "low_gentle__3",
+    "mid_cruise__2",
+    "low_gentle__2"
+   ]
+  },
+  "cruise_2700": {
+   "rpm": 2700,
+   "takes": [
+    "mid_cruise__2",
+    "mid_cruise__1",
+    "low_gentle__1"
+   ]
+  },
+  "cruise_3900": {
+   "rpm": 3900,
+   "takes": [
+    "mid_cruise__1",
+    "mid_cruise__3",
+    "mid_cruise__2"
+   ]
+  }
+ },
+ "layers_why": "Nafis 2026-11-16: transitions between rpm points were not smooth. Layers are continuous loops whose volume and pitch follow smooth rpm curves (u = rpm position from idle 0 to redline 1), so nothing switches abruptly. Gains are relative; the engine total is power-normalised then lifted slightly with rpm and throttle.",
+ "layers": {
+  "A_on": {
+   "mode": "on",
+   "takes": [
+    "low_pull__2",
+    "low_pull__1",
+    "low_pull__3"
+   ],
+   "speed": [
+    0.8,
+    1.6
+   ],
+   "gain": [
+    [
+     0,
+     1.0
+    ],
+    [
+     0.5,
+     0.85
+    ],
+    [
+     1,
+     0.6
+    ]
+   ],
+   "what": "deep foundation: growl and combustion pulses, under everything"
+  },
+  "B_on": {
+   "mode": "on",
+   "takes": [
+    "mid_pull__1",
+    "mid_pull__2",
+    "high_track__1"
+   ],
+   "speed": [
+    0.8,
+    1.35
+   ],
+   "gain": [
+    [
+     0,
+     0
+    ],
+    [
+     0.2,
+     0.35
+    ],
+    [
+     0.5,
+     1.0
+    ],
+    [
+     1,
+     0.85
+    ]
+   ],
+   "what": "mid roar: raw muscular exhaust texture"
+  },
+  "C_on": {
+   "mode": "on",
+   "takes": [
+    "high_dyno__1",
+    "high_limiter__2",
+    "high_dyno__2"
+   ],
+   "speed": [
+    0.85,
+    1.2
+   ],
+   "gain": [
+    [
+     0,
+     0
+    ],
+    [
+     0.35,
+     0
+    ],
+    [
+     0.65,
+     0.7
+    ],
+    [
+     1,
+     1.0
+    ]
+   ],
+   "what": "high-rpm scream: sharp harmonics near redline"
+  },
+  "A_off": {
+   "mode": "off",
+   "takes": [
+    "off_mid__1",
+    "off_mid__3",
+    "off_mid__2"
+   ],
+   "speed": [
+    0.8,
+    1.5
+   ],
+   "gain": [
+    [
+     0,
+     1.0
+    ],
+    [
+     0.6,
+     0.8
+    ],
+    [
+     1,
+     0.5
+    ]
+   ],
+   "what": "coasting burble and engine braking"
+  },
+  "C_off": {
+   "mode": "off",
+   "takes": [
+    "off_high__2",
+    "off_high__3",
+    "off_high__1"
+   ],
+   "speed": [
+    0.85,
+    1.2
+   ],
+   "gain": [
+    [
+     0,
+     0
+    ],
+    [
+     0.3,
+     0
+    ],
+    [
+     0.7,
+     0.7
+    ],
+    [
+     1,
+     1.0
+    ]
+   ],
+   "what": "high-rpm overrun with light crackle"
+  },
+  "cruise": {
+   "mode": "cruise",
+   "takes": [
+    "low_gentle__3",
+    "mid_cruise__2",
+    "low_gentle__2"
+   ],
+   "speed": [
+    0.8,
+    1.5
+   ],
+   "gain": [
+    [
+     0,
+     1.0
+    ],
+    [
+     0.6,
+     1.0
+    ],
+    [
+     1,
+     0.7
+    ]
+   ],
+   "what": "light-throttle drone"
+  },
+  "D_mech": {
+   "mode": "all",
+   "takes": [
+    "@intake_roar",
+    "@valvetrain"
+   ],
+   "speed": [
+    0.8,
+    1.3
+   ],
+   "gain": [
+    [
+     0,
+     0.12
+    ],
+    [
+     1,
+     0.25
+    ]
+   ],
+   "what": "intake and mechanical texture, very subtle"
+  }
+ }
+}

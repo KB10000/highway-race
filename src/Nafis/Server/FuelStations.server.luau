@@ -10,6 +10,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
+local SafeZones = require(ReplicatedStorage.Nafis.SafeZones)
 local Highway = Contract.Highway
 
 -- Two on straight A (the first is the outskirts lobby, PlayerCars) and two on straight B.
@@ -82,6 +83,9 @@ local function build(along: number, index: number)
 	apron.CFrame = CFrame.fromMatrix(centre, right, Highway.Up)
 	CollectionService:AddTag(apron, "Road")
 	apron.Parent = holder
+	-- GTA-style hideout (Abdur 2026-11-16): pull onto the apron during a chase and the police
+	-- can't bust you there; Abdur's Police reads every SafeZones zone.
+	SafeZones.Add(`FuelStation_{index}`, apron.CFrame, Vector3.new(APRON_DEPTH, 40, APRON_HALF_LENGTH * 2))
 
 	local station = template:Clone()
 	station.Name = "Station"
