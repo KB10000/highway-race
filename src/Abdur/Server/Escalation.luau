@@ -387,6 +387,12 @@ local function updateInvasion(invasion: Invasion, now: number)
 	end
 end
 
+-- Studio tests (DevHook "Ufo"): treat the player as having held max stars long
+-- enough, so the saucer arrives on the next tick if they are still at max stars.
+function Escalation.SkipToInvasion(player: Player)
+	sevenSince[player] = os.clock() - AlienConfig.Delay
+end
+
 function Escalation.Start()
 	Police.StarsChanged:Connect(function(player, stars)
 		if stars == 4 then

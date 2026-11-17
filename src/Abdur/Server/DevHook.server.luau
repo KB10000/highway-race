@@ -21,6 +21,7 @@ end
 
 local Police = require(script.Parent:WaitForChild("Police"))
 local Scoring = require(script.Parent:WaitForChild("Scoring"))
+local Escalation = require(script.Parent:WaitForChild("Escalation"))
 
 local hook = Instance.new("BindableFunction")
 hook.Name = "AbdurDevHook"
@@ -49,6 +50,12 @@ local commands: { [string]: (Player, ...any) -> any } = {
 	end,
 	RunScore = function(player)
 		return Scoring.GetRunScore(player)
+	end,
+	-- Max stars and skip the wait: the alien saucer arrives on the next tick.
+	Ufo = function(player)
+		Police.SetStars(player, math.huge)
+		Escalation.SkipToInvasion(player)
+		return Police.GetStars(player)
 	end,
 }
 
