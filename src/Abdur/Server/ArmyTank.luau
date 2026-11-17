@@ -1,14 +1,17 @@
 --!strict
--- The army's tank (7 stars): parked in a lane ahead of the player, turret on the road,
--- firing shells. Every shot is telegraphed: a red target ring appears on the road where
+-- The army's tank (6-7 stars): rolls in on a lane ahead of the player, then drives after
+-- them for the rest of the chase (swinging round once passed, catching up when left
+-- behind), firing shells. Every shot is telegraphed: a red target ring appears on the road where
 -- the shell will land (aimed where the player is heading), then the shell drops and
 -- explodes there, so a sharp lane change dodges it. A direct hit slows the car hard.
 --
 -- Police.luau decides when and where a tank appears (Spawn) and drives Update each tick.
 -- Uses the Blender model Assets/Abdur/Vehicles/ArmyTank when imported, else a block tank.
 
+local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
@@ -25,8 +28,12 @@ local ArmyTank = {}
 type Tank = {
 	model: Model,
 	barrelTip: BasePart,
-	expiresAt: number,
 	nextShot: number,
+	heading: Vector3, -- flat unit vector it drives along
+	rel: CFrame, -- model pivot relative to its road-level frame
+	ground: Vector3, -- road-level position
+	speed: number, -- studs/s
+	target: BasePart?, -- the chased player's car body
 }
 
 local tanks: { [Player]: { Tank } } = {}
@@ -118,13 +125,98 @@ function ArmyTank.Spawn(player: Player, position: Vector3, facing: Vector3, fold
 
 	local list = tanks[player] or {}
 	tanks[player] = list
+	local heading = Vector3.new(facing.X, 0, facing.Z)
+	heading = if heading.Magnitude > 0.01 then heading.Unit else Vector3.zAxis
+	local base = CFrame.lookAt(position, position + heading)
 	table.insert(list, {
 		model = model,
 		barrelTip = barrelTip,
-		expiresAt = os.clock() + PoliceConfig.TankLifetime,
 		nextShot = os.clock() + PoliceConfig.TankFirstShotDelay,
+		heading = heading,
+		rel = base:Inverse() * model:GetPivot(),
+		ground = position,
+		speed = 0,
+		target = nil,
 	})
 end
+
+-- Driving: every frame each tank heads for a spot just behind its player (turning at a
+-- limited rate, so a tank parked ahead swings round after you pass it) and keeps pace.
+-- Anchored and moved by the server, like the rest of the AI convoy's heavy units.
+local groundParams = RaycastParams.new()
+groundParams.FilterType = Enum.RaycastFilterType.Exclude
+groundParams.IgnoreWater = true
+
+local function isCar(part: BasePart): boolean
+	local model = part:FindFirstAncestorWhichIsA("Model")
+	while model do
+		if
+			CollectionService:HasTag(model, Contract.Tags.TrafficCar)
+			or CollectionService:HasTag(model, Contract.Tags.PlayerCar)
+			or CollectionService:HasTag(model, Names.Tags.PoliceCar)
+		then
+			return true
+		end
+		model = model:FindFirstAncestorWhichIsA("Model")
+	end
+	return false
+end
+
+local function drive(tank: Tank, dt: number)
+	local body = tank.target
+	if not body or not body.Parent or not tank.model.Parent then
+		return
+	end
+	local flat = Vector3.new(1, 0, 1)
+	local velocity = body.AssemblyLinearVelocity * flat
+	local playerSpeed = velocity.Magnitude
+	local back = if playerSpeed > 5 then velocity.Unit else tank.heading
+	local goal = body.Position - back * PoliceConfig.TankFollow
+	local position = tank.ground
+	local toGoal = (goal - position) * flat
+	local distance = toGoal.Magnitude
+
+	-- Lost (teleport, loop, far behind): drop in behind the player, facing their way.
+	if distance > PoliceConfig.TankRegroupDistance then
+		tank.ground = Vector3.new(goal.X, body.Position.Y - 2, goal.Z)
+		tank.heading = back
+		tank.speed = playerSpeed
+		position = tank.ground
+		toGoal = Vector3.zero
+		distance = 0
+	end
+
+	-- Steer toward the goal.
+	if distance > 4 then
+		local want = toGoal.Unit
+		local angle = math.atan2(tank.heading:Cross(want).Y, tank.heading:Dot(want))
+		local turn = math.clamp(angle, -PoliceConfig.TankTurnRate * dt, PoliceConfig.TankTurnRate * dt)
+		tank.heading = (CFrame.Angles(0, turn, 0) * tank.heading) * flat
+		tank.heading = tank.heading.Unit
+	end
+	-- Speed: match the player and close the gap; slow down to turn round.
+	local facingGoal = if distance > 4 then tank.heading:Dot(toGoal.Unit) else 1
+	local want = math.clamp(playerSpeed + distance * 1.2, 0, PoliceConfig.TankMaxSpeed)
+	want *= math.clamp((facingGoal + 1) / 2, 0.25, 1)
+	tank.speed += math.clamp(want - tank.speed, -PoliceConfig.TankAccel * dt, PoliceConfig.TankAccel * dt)
+	position += tank.heading * tank.speed * dt
+
+	-- Sit on the road under it (ignore cars; keep the last height if it's over one).
+	groundParams.FilterDescendantsInstances = { tank.model.Parent :: Instance }
+	local hit = workspace:Raycast(position + Vector3.new(0, 25, 0), Vector3.new(0, -80, 0), groundParams)
+	local y = if hit and not isCar(hit.Instance) then hit.Position.Y else position.Y
+	position = Vector3.new(position.X, position.Y + (y - position.Y) * math.min(dt * 10, 1), position.Z)
+	tank.ground = position
+	tank.model:PivotTo(CFrame.lookAt(position, position + tank.heading) * tank.rel)
+end
+
+RunService.Heartbeat:Connect(function(dt)
+	for _, list in tanks do
+		for _, tank in list do
+			drive(tank, dt)
+		end
+	end
+end)
 
 local function ring(at: Vector3): Part
 	local marker = Instance.new("Part")
@@ -149,7 +241,7 @@ local function fire(player: Player, tank: Tank, body: BasePart, explode: (Vector
 	local target = body.Position + flat * PoliceConfig.ShellTelegraph
 	target = Vector3.new(target.X, body.Position.Y - 1.5, target.Z)
 	local marker = ring(target)
-	marker.Parent = tank.model
+	marker.Parent = tank.model.Parent -- not the tank: it drives on, the ring stays put
 	TweenService
 		:Create(marker, TweenInfo.new(PoliceConfig.ShellTelegraph, Enum.EasingStyle.Linear), { Transparency = 0.15 })
 		:Play()
@@ -183,8 +275,8 @@ local function fire(player: Player, tank: Tank, body: BasePart, explode: (Vector
 	end)
 end
 
--- Fires due shots and removes expired / passed tanks. `along(position)` measures how
--- far along the player's travel direction a position is.
+-- Points the tanks at the player's car and fires due shots. (`along` is unused since
+-- the tanks chase; Police still passes it.)
 function ArmyTank.Update(
 	player: Player,
 	body: BasePart,
@@ -196,17 +288,15 @@ function ArmyTank.Update(
 	if not list then
 		return
 	end
-	local playerAlong = along(body.Position)
+	local _ = along -- tanks chase now; kept for the Police call shape
 	for i = #list, 1, -1 do
 		local tank = list[i]
-		local tankAlong = tank.model.PrimaryPart and along(tank.model.PrimaryPart.Position) or -math.huge
-		local passed = playerAlong > tankAlong + 40
-		if now >= tank.expiresAt or passed or not tank.model.Parent then
-			tank.model:Destroy()
+		if not tank.model.Parent then
 			table.remove(list, i)
 			continue
 		end
-		local gap = tankAlong - playerAlong
+		tank.target = body -- drive() chases it every frame
+		local gap = ((tank.ground - body.Position) * Vector3.new(1, 0, 1)).Magnitude
 		if now >= tank.nextShot and gap > 30 and gap < PoliceConfig.TankRange then
 			tank.nextShot = now + random:NextNumber(PoliceConfig.TankFireInterval[1], PoliceConfig.TankFireInterval[2])
 			fire(player, tank, body, explode)

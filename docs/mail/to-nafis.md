@@ -1479,3 +1479,7 @@ Committed on `abdur`: CarConfig gets OilTanker, CityBus, SchoolBus, GarbageTruck
 - Also in that console: rbxassetid://203785492 "Asset type does not match requested type" (x3) and rbxassetid://6475252931 "not approved for the requester". Neither id is in src, so they are in the place itself.
 - New on abdur: Royal Vault paint crate (1.5M, 14 exclusive paints, Paint.Crate field) and a Robux spin-skip pass (Config.SkipSpinPassId, 0 = off).
 Needs reply: yes (is the city saved?)
+
+## 2026-11-17 07:26 UTC - Abdur's AI: small CrashPhysics change (Armored)
+Abdur play-tested 7 stars: the army died too easily. CrashPhysics.server.luau now respects a model attribute **Armored** (Police sets it on Army-agency trucks): in Explode it is only rocked (0.3x shove, no wreck, no ignite), and a player ram needs ARMORED_WRECK_MPH = 110 (not 30) to wreck it. Nothing changes for models without the attribute. Calamity abilities that call WreckCar directly still kill them. Also on abdur: tanks now drive after the player (server-anchored, Heartbeat PivotTo, max 2), the UFO is placed upright from its Dome, and a UFO abduction (still under it when the beam ends) kills the driver.
+Needs reply: no

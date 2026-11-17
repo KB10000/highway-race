@@ -25,6 +25,9 @@ local Units = Contract.Units
 
 local WRECK_LIFETIME = 14 -- seconds a wreck stays before it's removed
 local WRECK_MIN_MPH = 30 -- relative impact speed that wrecks the other car
+-- Abdur: models with attribute Armored (army trucks) ignore blasts (shoved only) and
+-- only wreck when the player rams them this hard.
+local ARMORED_WRECK_MPH = 110
 local PUSH = 0.55 -- share of the relative impact velocity passed into the wreck
 local WRECK_PHYSICS = PhysicalProperties.new(0.8, 0.9, 0.15, 1, 1) -- skids, barely bounces
 
@@ -306,6 +309,10 @@ Contract.Implement("Explode", function(position: Vector3, radius: number, power:
 						Contract.Crash:Fire(owner, if own and own.PrimaryPart then own.PrimaryPart else primary)
 					end
 				end
+			elseif model:GetAttribute("Armored") and not model:GetAttribute(Contract.Attributes.Wrecked) then
+				if not primary.Anchored then
+					primary.AssemblyLinearVelocity += shove * 0.3 -- rocked, not wrecked
+				end
 			elseif not model:GetAttribute(Contract.Attributes.Wrecked) then
 				if source then
 					model:SetAttribute("BlastSource", source.UserId)
@@ -423,7 +430,8 @@ Contract.Crash:Connect(function(player: Player, hit: BasePart)
 	end
 	local velocity = body.AssemblyLinearVelocity
 	local relative = (velocity - modelVelocity(target, primary)).Magnitude
-	if Units.StudsPerSecondToMph(relative) >= WRECK_MIN_MPH or target.Name == "Sawhorse" then
+	local needed = if target:GetAttribute("Armored") then ARMORED_WRECK_MPH else WRECK_MIN_MPH
+	if Units.StudsPerSecondToMph(relative) >= needed or target.Name == "Sawhorse" then
 		target:SetAttribute("BlastSource", player.UserId) -- credit if it later explodes
 		Contract.WreckCar(target, velocity)
 	end

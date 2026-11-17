@@ -746,6 +746,11 @@ local function spawnCruiser(chase: Chase, playerBody: BasePart, slot: number, in
 	local model, body = car.model, car.chassis
 	model:SetAttribute(Names.Attributes.Interceptor, interceptor)
 	model:SetAttribute(Names.Attributes.Agency, agency)
+	-- Army trucks are armoured: blasts don't wreck them and rams must be brutal
+	-- (CrashPhysics reads "Armored"; pileups below skip them).
+	if agency == "Army" then
+		model:SetAttribute("Armored", true)
+	end
 	-- Door lettering in the agency's name with a unit number (the interceptor is unmarked).
 	if not interceptor then
 		PoliceCarBuilder.ApplyLivery(model, PoliceConfig.Agencies[agency].Name, random:NextInteger(11, 89))
@@ -1499,7 +1504,7 @@ local function updateTanks(player: Player, chase: Chase, body: BasePart, now: nu
 		offHighway
 		or chase.stars < PoliceConfig.TankFromStars
 		or now - chase.lastTank < PoliceConfig.TankInterval
-		or ArmyTank.Count(player) > 0
+		or ArmyTank.Count(player) >= PoliceConfig.TankMax
 	then
 		return
 	end
@@ -1555,6 +1560,9 @@ cruiserCrashed = function(player: Player, cruiser: Cruiser): boolean
 	if Contract.Units.StudsPerSecondToMph(velocity.Magnitude) < PoliceConfig.CruiserCrashMph then
 		return false -- too slow to wreck anything, whatever it touches
 	end
+	if cruiser.model:GetAttribute("Armored") then
+		return false -- army trucks plough through traffic and keep chasing
+	end
 	local include: { Instance } = {}
 	for _, tag in { Contract.Tags.TrafficCar, Names.Tags.PoliceCar } do
 		for _, model in CollectionService:GetTagged(tag) do
@@ -1578,7 +1586,7 @@ cruiserCrashed = function(player: Player, cruiser: Cruiser): boolean
 			if Contract.Units.StudsPerSecondToMph(relative.Magnitude) >= PoliceConfig.CruiserCrashMph then
 				other:SetAttribute("BlastSource", player.UserId)
 				cruiser.model:SetAttribute("BlastSource", player.UserId)
-				if not other:GetAttribute(Contract.Attributes.Wrecked) then
+				if not other:GetAttribute(Contract.Attributes.Wrecked) and not other:GetAttribute("Armored") then
 					Contract.WreckCar(other, velocity)
 				end
 				Contract.WreckCar(cruiser.model, velocity * 0.6)

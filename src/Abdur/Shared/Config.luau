@@ -652,6 +652,8 @@ Config.Aliens = {
 	BeamTime = 3,
 	BeamSpeedKeep = 0.96, -- per 0.1 s tick while held in the beam
 	Lift = 1.08, -- tractor beam lift on the client (share of gravity: >1 = pulled up)
+	AbductRadius = 24, -- still this close (flat studs) under the UFO when the beam ends = abducted (killed)
+	AbductTime = 1.4, -- seconds to draw the car up into the saucer
 }
 
 Config.Police = {
@@ -850,12 +852,12 @@ Config.Police = {
 			Name = "Army",
 			Color = { 74, 84, 52 },
 			Skin = "ArmyTruck",
-			SpeedFactor = 1.06,
+			SpeedFactor = 1.1, -- always on you (Abdur's play test 2026-11-17)
 			MaxLateralSpeed = 42,
 			LateralGain = 3.0,
 			DodgeLookAhead = 90,
-			CatchUpGain = 2.4,
-			MaxCatchUp = 90,
+			CatchUpGain = 3.2,
+			MaxCatchUp = 140,
 			HalfWidth = 3.6,
 			Whiteline = false,
 			BumpInterval = 2.5,
@@ -913,10 +915,16 @@ Config.Police = {
 	-- where the player is heading. A red ring marks each landing spot ShellTelegraph seconds
 	-- before the blast, so a lane change dodges it.
 	TankFromStars = 6, -- tanks shell the road (and your cover) from 6 stars
-	TankInterval = 14, -- seconds between tanks (one at a time)
-	TankAhead = 520, -- studs ahead of the player
-	TankLifetime = 30,
-	TankRange = 480, -- fires while the player is this close (and still in front of it)
+	TankInterval = 14, -- seconds between tank arrivals
+	TankMax = 2, -- tanks chasing one player at once (they stay until the chase ends)
+	TankAhead = 520, -- studs ahead of the player where a tank rolls in
+	TankRange = 480, -- fires while the player is this close (any direction)
+	-- Tanks drive after the player (Server/ArmyTank drive()):
+	TankFollow = 70, -- studs behind the player it aims for
+	TankMaxSpeed = 420, -- studs/s cap (keeps up with fast cars)
+	TankAccel = 160, -- studs/s per second
+	TankTurnRate = 1.6, -- radians/s
+	TankRegroupDistance = 900, -- further than this (loop, teleport): drops in behind you
 	TankFirstShotDelay = 1.5,
 	TankFireInterval = { 2.2, 3.4 },
 	ShellTelegraph = 1.1,

@@ -31,6 +31,9 @@ type Invasion = {
 	nextBeam: number,
 	beamUntil: number,
 	beam: BasePart?,
+	rest: CFrame, -- turns the model upright (see uprightRotation)
+	yaw: number,
+	abducting: boolean,
 }
 
 local Escalation = {}
@@ -115,10 +118,30 @@ local function buildUfo(): Model
 	return model
 end
 
-local function hoverSpot(body: BasePart): CFrame
+-- The imported model can come in on its side or upside down (Blender is Z-up), so its
+-- "up" is worked out from the geometry: the Dome sits on top of the hull. Returns the
+-- rotation (relative to the pivot) that turns that up to world +Y.
+local function uprightRotation(model: Model): CFrame
+	local dome = model:FindFirstChild("Dome", true)
+	if not dome or not dome:IsA("BasePart") then
+		return model:GetPivot().Rotation
+	end
+	local up = dome.Position - model:GetBoundingBox().Position
+	if up.Magnitude < 0.01 then
+		return model:GetPivot().Rotation
+	end
+	local upLocal = model:GetPivot():VectorToObjectSpace(up.Unit)
+	return CFrame.fromRotationBetweenVectors(upLocal, Vector3.yAxis)
+end
+
+local function hoverSpot(body: BasePart): Vector3
 	local ahead = body.Position + body.AssemblyLinearVelocity * 1.2
-	local offset = Vector3.new(random:NextNumber(-30, 30), AlienConfig.HoverHeight, random:NextNumber(-30, 30))
-	return CFrame.new(ahead + offset) * CFrame.Angles(0, random:NextNumber(0, math.pi * 2), 0)
+	return ahead + Vector3.new(random:NextNumber(-30, 30), AlienConfig.HoverHeight, random:NextNumber(-30, 30))
+end
+
+-- Upright, turned `yaw` about the vertical.
+local function place(invasion: Invasion, position: Vector3)
+	invasion.ufo:PivotTo(CFrame.new(position) * CFrame.Angles(0, invasion.yaw, 0) * invasion.rest)
 end
 
 local function flash(position: Vector3)
@@ -170,20 +193,56 @@ end
 
 local function startInvasion(player: Player, body: BasePart)
 	local ufo = buildUfo()
-	ufo:PivotTo(hoverSpot(body) + Vector3.new(0, 400, 0))
 	local now = os.clock()
-	invasions[player] = {
+	local invasion: Invasion = {
 		player = player,
 		ufo = ufo,
 		startedAt = now,
 		nextBlink = now + 2,
 		nextBeam = now + AlienConfig.BeamDelay,
 		beamUntil = 0,
+		rest = uprightRotation(ufo),
+		yaw = random:NextNumber(0, math.pi * 2),
+		abducting = false,
 	}
+	place(invasion, hoverSpot(body) + Vector3.new(0, 400, 0))
+	invasions[player] = invasion
 	eventRemote:FireAllClients("Invasion", player.DisplayName)
 end
 
+-- Caught: the car is drawn up into the saucer and the driver is gone.
+local function abduct(invasion: Invasion, car: Model, body: BasePart)
+	invasion.abducting = true
+	local player = invasion.player
+	body.Anchored = true
+	local from = car:GetPivot()
+	local into = invasion.ufo:GetPivot().Position - Vector3.new(0, 3, 0)
+	local value = Instance.new("CFrameValue")
+	value.Value = from
+	value.Changed:Connect(function(cf)
+		if car.Parent then
+			car:PivotTo(cf)
+		end
+	end)
+	local info = TweenInfo.new(AlienConfig.AbductTime, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	TweenService:Create(value, info, { Value = CFrame.new(into) * from.Rotation }):Play()
+	eventRemote:FireClient(player, "Tractor")
+	task.delay(AlienConfig.AbductTime, function()
+		value:Destroy()
+		flash(into)
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid.Health = 0 -- PlayerCars removes the car when the driver dies
+		end
+		endInvasion(player)
+	end)
+end
+
 local function updateInvasion(invasion: Invasion, now: number)
+	if invasion.abducting then
+		return
+	end
 	local player = invasion.player
 	local car = Contract.GetPlayerCar(player)
 	local body = car and car.PrimaryPart
@@ -196,13 +255,14 @@ local function updateInvasion(invasion: Invasion, now: number)
 	if now >= invasion.nextBlink then
 		invasion.nextBlink = now + random:NextNumber(AlienConfig.BlinkEvery[1], AlienConfig.BlinkEvery[2])
 		flash(ufo:GetPivot().Position)
-		ufo:PivotTo(hoverSpot(body))
+		place(invasion, hoverSpot(body))
 		flash(ufo:GetPivot().Position)
 	else
 		local target = body.Position + Vector3.new(0, AlienConfig.HoverHeight, 0)
-		local pivot = ufo:GetPivot()
-		local position = pivot.Position:Lerp(target, 0.08)
-		ufo:PivotTo(CFrame.new(position) * pivot.Rotation * CFrame.Angles(0, 0.06, 0))
+		-- Locks on harder while the beam is on, so it's hard to shake off.
+		local follow = if invasion.beamUntil > 0 then 0.18 else 0.08
+		invasion.yaw += 0.06
+		place(invasion, ufo:GetPivot().Position:Lerp(target, follow))
 	end
 	-- Tractor beam.
 	if now >= invasion.nextBeam and invasion.beamUntil == 0 then
@@ -218,6 +278,11 @@ local function updateInvasion(invasion: Invasion, now: number)
 			if invasion.beam then
 				invasion.beam:Destroy()
 				invasion.beam = nil
+			end
+			-- Still under the saucer when the beam ends: abducted.
+			local gap = ufo:GetPivot().Position - body.Position
+			if Vector3.new(gap.X, 0, gap.Z).Magnitude <= AlienConfig.AbductRadius then
+				abduct(invasion, car, body)
 			end
 		else
 			local top = ufo:GetPivot().Position
