@@ -37,11 +37,14 @@ NitroDemolition.Start() -- nitro blasts straight through cars (Rocket League sty
 DistrictBuilder.Start() -- downtown, skyscraper ends, hoods, ghettos, suburbs, farms (Shared/Districts)
 
 -- The live coach (Client/Tutorial) asks for a short 1-star chase to teach escaping. Only
--- when the player isn't wanted already, at most once every 30 s per player.
+-- when the player isn't wanted already, at most once every 30 s and twice per session
+-- (each escape pays cash/XP, so a spoofed remote must not farm free chases).
+local TUTORIAL_CHASES = 2
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Names = require(AbdurShared.Names)
 local tutorialRemote = AbdurShared:WaitForChild("Remotes"):WaitForChild(Names.Remotes.Tutorial) :: RemoteEvent
 local lastWanted: { [Player]: number } = {}
+local tutorialChases: { [Player]: number } = {}
 tutorialRemote.OnServerEvent:Connect(function(player: Player, action: any)
 	if action ~= "Wanted" then
 		return
@@ -50,11 +53,16 @@ tutorialRemote.OnServerEvent:Connect(function(player: Player, action: any)
 	if now - (lastWanted[player] or -math.huge) < 30 or Police.GetStars(player) > 0 then
 		return
 	end
+	if (tutorialChases[player] or 0) >= TUTORIAL_CHASES then
+		return
+	end
 	lastWanted[player] = now
+	tutorialChases[player] = (tutorialChases[player] or 0) + 1
 	Police.SetStars(player, 1)
 end)
 Players.PlayerRemoving:Connect(function(player)
 	lastWanted[player] = nil
+	tutorialChases[player] = nil
 end)
 
 -- Pedestrians live on each client (Client/CityLife), so the client reports when its car
@@ -66,7 +74,7 @@ local pedHitRemote = AbdurShared.Remotes:WaitForChild(Names.Remotes.PedHit) :: R
 local PED_HIT_RANGE = 30 -- studs between the reported spot and the car
 local PED_HIT_MIN_SPEED = Contract.Units.MphToStudsPerSecond(12)
 local PED_HIT_GAP = 0.35 -- seconds between counted hits
-local PED_HITS_PER_MINUTE = 40
+local PED_HITS_PER_MINUTE = 15 -- each hit is worth heat-boosted points + XP, keep spoofing cheap
 local pedHits: { [Player]: { last: number, windowStart: number, count: number } } = {}
 pedHitRemote.OnServerEvent:Connect(function(player: Player, position: any)
 	if typeof(position) ~= "Vector3" then

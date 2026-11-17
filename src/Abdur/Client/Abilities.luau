@@ -95,7 +95,7 @@ function Abilities.Start()
 	local function fly(body: BasePart)
 		local config = AbilityConfig.Flight
 		flyingUntil = os.clock() + config.Duration
-		if not lift then
+		if not lift or not lift:IsDescendantOf(body) then
 			local attachment = Instance.new("Attachment")
 			attachment.Name = "AbdurLift"
 			attachment.Parent = body
@@ -172,7 +172,7 @@ function Abilities.Start()
 			fill.Size = UDim2.fromScale(if config.Cooldown > 0 then 1 - left / config.Cooldown else 1, 1)
 		end
 		-- Flight: hold the car up (a little more than its weight) while flying, then let go.
-		if lift and body then
+		if lift and body and lift:IsDescendantOf(body) then
 			if os.clock() < flyingUntil then
 				-- Hold a cruising height over whatever is below (a spring with damping), so
 				-- the car flies over traffic instead of shooting into the sky.

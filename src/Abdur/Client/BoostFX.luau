@@ -200,7 +200,7 @@ function BoostFX.Start()
 					effects[car] = fx
 				end
 			end
-			if fx then
+			if fx and (boosting or fx.on) then -- idle cars: nothing to recolour every frame
 				setFX(fx, boosting, t)
 			end
 		end

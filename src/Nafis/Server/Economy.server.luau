@@ -6,6 +6,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local PlayerData = require(script.Parent.PlayerData)
 
@@ -40,6 +41,37 @@ Contract.Implement("AwardCash", function(player: Player, amount: number)
 	else
 		pendingCash[player] = (pendingCash[player] or 0) + amount
 	end
+end)
+
+-- v6: cash and cars for Abdur's crates / mystery boxes.
+Contract.Implement("GetCash", function(player: Player): number
+	local data = PlayerData.Get(player)
+	return if data then data.Cash else 0
+end)
+
+Contract.Implement("SpendCash", function(player: Player, amount: number): boolean
+	local data = PlayerData.Get(player)
+	if not data or data.Cash < amount then
+		return false
+	end
+	return PlayerData.Update(player, function(d)
+		d.Cash -= amount
+	end)
+end)
+
+Contract.Implement("OwnsCar", function(player: Player, vehicleId: string): boolean
+	local data = PlayerData.Get(player)
+	return data ~= nil and table.find(data.OwnedCars, vehicleId) ~= nil
+end)
+
+Contract.Implement("GrantCar", function(player: Player, vehicleId: string, _source: string): boolean
+	local data = PlayerData.Get(player)
+	if not data or not CarConfig.Vehicles[vehicleId] or table.find(data.OwnedCars, vehicleId) then
+		return false
+	end
+	return PlayerData.Update(player, function(d)
+		table.insert(d.OwnedCars, vehicleId)
+	end)
 end)
 
 PlayerData.Loaded:Connect(function(player, data)

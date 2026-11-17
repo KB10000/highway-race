@@ -245,6 +245,10 @@ local function onPlayerAdded(player: Player)
 					for id in earned.Unlocked do
 						data.Unlocked[id] = true
 					end
+					data.Bests = data.Bests or {}
+					for stat, value in earned.Bests do
+						data.Bests[stat] = math.max(data.Bests[stat] or 0, value)
+					end
 					if data.MissionDay == earned.MissionDay and #earned.Missions > 0 then
 						data.Missions = earned.Missions
 					end
@@ -283,10 +287,11 @@ function Progression.RecordRunBests(player: Player, run: { [string]: number }): 
 	return beaten
 end
 
--- Mystery box pity counters (a copy), or nil while the player has no session.
+-- Mystery box pity counters (a copy), or nil until the player's save has loaded (paid
+-- results stored before that would be overwritten by the loaded copy).
 function Progression.GetBoxPity(player: Player): { [string]: number }?
 	local session = sessions[player]
-	if not session then
+	if not session or not session.loaded then
 		return nil
 	end
 	return table.clone(session.data.BoxPity or {})
@@ -301,11 +306,12 @@ function Progression.SetBoxPity(player: Player, pity: { [string]: number })
 	end
 end
 
--- A saved table other systems keep in the Abdur slot (a deep copy), or nil before the
--- player has a session. Unknown keys start empty.
+-- A saved table other systems keep in the Abdur slot (a deep copy), or nil until the
+-- player's save has loaded (so bought paints can't be overwritten by the load). Unknown
+-- keys start empty.
 function Progression.GetSaved(player: Player, key: string): { [string]: any }?
 	local session = sessions[player]
-	if not session then
+	if not session or not session.loaded then
 		return nil
 	end
 	local extra = session.data.Extra or {}

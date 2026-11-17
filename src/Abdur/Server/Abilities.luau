@@ -17,6 +17,7 @@ local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
 
+local CollisionGroups = require(ReplicatedStorage.Shared.CollisionGroups)
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Config = require(AbdurShared.Config)
@@ -52,6 +53,9 @@ local function folder(): Folder
 end
 
 local function setupPhaseGroup()
+	-- Register the shared car groups first (no-op if already done), so the phase group
+	-- is made non-collidable with them whatever order the scripts start in.
+	CollisionGroups.Setup()
 	pcall(function()
 		PhysicsService:RegisterCollisionGroup(PHASE_GROUP)
 	end)

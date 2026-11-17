@@ -15,6 +15,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
+local SafeZones = require(ReplicatedStorage:WaitForChild("Nafis"):WaitForChild("SafeZones"))
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Config = require(AbdurShared.Config)
 local Names = require(AbdurShared.Names)
@@ -200,6 +201,12 @@ local function drive(tank: Tank, dt: number)
 	local want = math.clamp(playerSpeed + distance * 1.2, 0, PoliceConfig.TankMaxSpeed)
 	want *= math.clamp((facingGoal + 1) / 2, 0.25, 1)
 	tank.speed += math.clamp(want - tank.speed, -PoliceConfig.TankAccel * dt, PoliceConfig.TankAccel * dt)
+	-- Hold at the edge of a safe zone (lobbies, fuel stations): an anchored tank would
+	-- shove parked cars about.
+	if SafeZones.IsSafe(position + tank.heading * math.max(tank.speed, 0) * 0.5) then
+		tank.speed = 0
+		return
+	end
 	position += tank.heading * tank.speed * dt
 
 	-- Sit on the road under it (ignore cars; keep the last height if it's over one).
@@ -301,7 +308,12 @@ function ArmyTank.Update(
 		end
 		tank.target = body -- drive() chases it every frame
 		local gap = ((tank.ground - body.Position) * Vector3.new(1, 0, 1)).Magnitude
-		if now >= tank.nextShot and gap > 30 and gap < PoliceConfig.TankRange then
+		if
+			now >= tank.nextShot
+			and gap > 30
+			and gap < PoliceConfig.TankRange
+			and not SafeZones.IsSafe(body.Position)
+		then
 			tank.nextShot = now + random:NextNumber(PoliceConfig.TankFireInterval[1], PoliceConfig.TankFireInterval[2])
 			fire(player, tank, body, explode)
 		end

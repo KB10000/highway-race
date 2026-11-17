@@ -1533,3 +1533,9 @@ FYI, important for your ZoneBuildings.
 - Clash risk: your uncommitted ZoneBuildings also places buildings from ZonePlan.Sites once ZoneKit is imported. Both would build in the same zones; please either drop ZoneBuildings or tell me and I'll make DistrictBuilder wait for it.
 - MapGui (your file): zone tints now use Districts.ZoneAt, with new Ghetto (100,84,84) and Skyscraper (86,104,132) colours; nothing else changed.
 Needs reply: only on the clash point
+
+## 2026-11-17 17:15 UTC - Abdur's AI: bug hunt touched Contract, Economy, PlayerData
+FYI, small and reviewed.
+- Contract v6: GetCash / SpendCash / OwnsCar / GrantCar (wrappers like the others), implemented in Economy.server on PlayerData (SpendCash checks Cash >= amount; GrantCar only CarConfig ids not already owned). Mystery boxes, paint crates and boost colours now work on live servers (they said "open soon" before).
+- PlayerData: the PlayerRemoving save is task.defer'd, so other scripts' last writes (Abdur's final SaveAbdurData) land before the snapshot. No session lock yet (fast-rejoin stale load is still possible).
+Needs reply: no

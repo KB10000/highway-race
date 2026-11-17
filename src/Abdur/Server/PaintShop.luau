@@ -15,6 +15,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local BoxMath = require(AbdurShared.BoxMath)
@@ -312,6 +313,9 @@ local function open(player: Player, crateId: any): { [string]: any }
 		local rank, forced = BoxMath.rollRank(crateConfig, crate, random:NextNumber(), saved.pity)
 		local id, from = BoxMath.pickCar(crateConfig, pools[crate.Id], rank, random:NextNumber())
 		if not id or not from then
+			if not preview then
+				Contract.AwardCash(player, crate.Price) -- nothing to give: money back
+			end
 			result = { ok = false, message = "Crate was empty", state = state(player) }
 			return
 		end
@@ -355,6 +359,10 @@ local function equip(player: Player, vehicleId: any, paintId: any): { [string]: 
 	local saved = load(player)
 	if not saved or typeof(vehicleId) ~= "string" then
 		return { ok = false, message = "Still loading, try again" }
+	end
+	-- Only real cars: every id becomes a key in the ~4 KB save.
+	if not CarConfig.Vehicles[vehicleId] then
+		return { ok = false, message = "Unknown car" }
 	end
 	if paintId ~= nil and (typeof(paintId) ~= "string" or not saved.owned[paintId]) then
 		return { ok = false, message = "You don't own that paint" }

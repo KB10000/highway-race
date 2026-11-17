@@ -614,15 +614,27 @@ end
 -- other side of the median is no obstacle).
 local obstacleCache: { [Frame]: { PoliceMath.Obstacle } } = {}
 local obstacleCacheAt: { [Frame]: number } = {}
+-- Alongs are unwrapped around the chase's anchor, which grows a LoopLength per lap, so a
+-- cache built for one player is only reused for chases near the same anchor.
+local obstacleCacheAnchor: { [Frame]: number } = {}
 local CARRIAGEWAY_HALF = Highway.GetRoadWidth() / 2 + Highway.ShoulderWidth
 local TRAFFIC_SIGNAL = "Signal" -- Nafis's traffic lane-change indicator (mail 2026-11-10 21:02)
 local RAIN_ATTRIBUTE = "Rain" -- Lighting, 0..1 (Nafis weather, mail 2026-11-10 21:15)
 
 local function getTrafficObstacles(frame: Frame, now: number): { PoliceMath.Obstacle }
-	if obstacleCacheAt[frame] == now then
+	local cachedAnchor = obstacleCacheAnchor[frame]
+	if
+		obstacleCacheAt[frame] == now
+		and (anchorAlong == nil) == (cachedAnchor == nil)
+		and (
+			anchorAlong == nil
+			or math.abs((anchorAlong :: number) - (cachedAnchor :: number)) < Highway.LoopLength / 4
+		)
+	then
 		return obstacleCache[frame]
 	end
 	obstacleCacheAt[frame] = now
+	obstacleCacheAnchor[frame] = anchorAlong :: any
 	local obstacles: { PoliceMath.Obstacle } = {}
 	for _, traffic in CollectionService:GetTagged(Contract.Tags.TrafficCar) do
 		if not traffic:IsA("Model") or not traffic:IsDescendantOf(workspace) then

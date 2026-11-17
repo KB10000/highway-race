@@ -16,7 +16,7 @@ local Highway = require(script.Parent.Highway)
 
 local Contract = {}
 
-Contract.Version = 5
+Contract.Version = 6
 Contract.Units = Units
 Contract.Highway = Highway
 
@@ -65,6 +65,11 @@ export type Implementations = {
 	AddNitro: (player: Player, amount: number) -> (), -- Nafis (car)
 	GetAbdurData: (player: Player) -> { [string]: any }?, -- Nafis (saves)
 	SaveAbdurData: (player: Player, data: { [string]: any }) -> boolean, -- Nafis (saves)
+	-- v6
+	GetCash: (player: Player) -> number, -- Nafis (saves)
+	SpendCash: (player: Player, amount: number) -> boolean, -- Nafis (saves)
+	OwnsCar: (player: Player, vehicleId: string) -> boolean, -- Nafis (saves)
+	GrantCar: (player: Player, vehicleId: string, source: string) -> boolean, -- Nafis (saves)
 }
 
 local implementations: { [string]: (...any) -> ...any } = {}
@@ -175,6 +180,36 @@ function Contract.SaveAbdurData(player: Player, data: { [string]: any }): boolea
 		return false
 	end
 	return call("SaveAbdurData", player, data) == true
+end
+
+-- v6. Cash and cars for Abdur's crates / mystery boxes. GetCash is 0 while the save
+-- loads. SpendCash takes `amount` only if the player has it (false otherwise or while
+-- loading). GrantCar adds a CarConfig vehicle to the player's garage (false if unknown,
+-- already owned or not loaded); `source` is a short label for logs.
+function Contract.GetCash(player: Player): number
+	return tonumber(call("GetCash", player)) or 0
+end
+
+function Contract.SpendCash(player: Player, amount: number): boolean
+	if typeof(amount) ~= "number" or amount ~= amount or amount < 0 or amount == math.huge then
+		warn(`Contract.SpendCash ignored invalid amount {amount}`)
+		return false
+	end
+	return call("SpendCash", player, math.floor(amount)) == true
+end
+
+function Contract.OwnsCar(player: Player, vehicleId: string): boolean
+	if typeof(vehicleId) ~= "string" then
+		return false
+	end
+	return call("OwnsCar", player, vehicleId) == true
+end
+
+function Contract.GrantCar(player: Player, vehicleId: string, source: string): boolean
+	if typeof(vehicleId) ~= "string" then
+		return false
+	end
+	return call("GrantCar", player, vehicleId, tostring(source)) == true
 end
 
 -- Whether police are chasing the player (1+ stars). Server-only. Until police

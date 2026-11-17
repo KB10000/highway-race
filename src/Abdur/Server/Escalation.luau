@@ -15,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
+local SafeZones = require(ReplicatedStorage:WaitForChild("Nafis"):WaitForChild("SafeZones"))
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Config = require(AbdurShared.Config)
 local Names = require(AbdurShared.Names)
@@ -232,6 +233,9 @@ local function laserStrike(invasion: Invasion)
 	laserParams.FilterDescendantsInstances = { folder(), car }
 	local hit = workspace:Raycast(target + Vector3.new(0, 25, 0), Vector3.new(0, -80, 0), laserParams)
 	target = if hit then hit.Position else target - Vector3.new(0, 1.5, 0)
+	if SafeZones.IsSafe(target) or SafeZones.IsSafe(body.Position) then
+		return -- no strikes on safe zones (lobbies, fuel stations)
+	end
 
 	local size = AlienConfig.LaserRadius * 2
 	local ring = neon(
@@ -299,6 +303,8 @@ local function abduct(invasion: Invasion, car: Model, body: BasePart)
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		if humanoid then
 			humanoid.Health = 0 -- PlayerCars removes the car when the driver dies
+		elseif car.Parent then
+			car:Destroy() -- no driver to kill: don't leave the car anchored in the sky
 		end
 		endInvasion(player)
 	end)
@@ -344,9 +350,12 @@ local function updateInvasion(invasion: Invasion, now: number)
 				invasion.beam:Destroy()
 				invasion.beam = nil
 			end
-			-- Still under the saucer when the beam ends: abducted.
+			-- Still under the saucer when the beam ends: abducted (never inside a safe zone).
 			local gap = ufo:GetPivot().Position - body.Position
-			if Vector3.new(gap.X, 0, gap.Z).Magnitude <= AlienConfig.AbductRadius then
+			if
+				Vector3.new(gap.X, 0, gap.Z).Magnitude <= AlienConfig.AbductRadius
+				and not SafeZones.IsSafe(body.Position)
+			then
 				abduct(invasion, car, body)
 				return
 			end

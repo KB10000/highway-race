@@ -68,7 +68,10 @@ local function getRun(player: Player): ScoreMath.RunState
 	local run = runs[player]
 	if not run then
 		run = ScoreMath.newRun()
-		runs[player] = run
+		-- Late signals for a player who already left get a throwaway run (no leak).
+		if player.Parent then
+			runs[player] = run
+		end
 	end
 	return run
 end

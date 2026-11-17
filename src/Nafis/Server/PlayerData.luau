@@ -246,9 +246,13 @@ for _, player in Players:GetPlayers() do
 	task.defer(load, player)
 end
 
+-- Deferred so other scripts' PlayerRemoving handlers (Abdur's last SaveAbdurData) write
+-- into the data before the final snapshot is taken.
 Players.PlayerRemoving:Connect(function(player)
-	save(player)
-	sessions[player] = nil
+	task.defer(function()
+		save(player)
+		sessions[player] = nil
+	end)
 end)
 
 game:BindToClose(function()
