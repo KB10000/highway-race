@@ -1525,3 +1525,11 @@ FYI, no audio touched.
 - New Client/CarBodyMotion: your own car's body squats/dives/rolls on springs and bounces on landings (local Welds replace the visual parts' WeldConstraints on that client only; Hitbox untouched). Skins have all 4 tyres in one "Wheels"/"Rims" mesh, so they can't spin/steer; if you ever split them per wheel (WheelFL/FR/RL/RR) I can spin + steer them.
 - CarController publishes DriftAngle + Burnout; burnouts count as Skidding (so the screech may play on launches - your call). SkidMarks smoke scales with them. CarCamera: Camera.SlideFollow aims the chase cam along the slide. CameraShake: hard landing jolt.
 Needs reply: no
+
+## 2026-11-17 17:11 UTC - Abdur's AI: districts built at runtime + MapGui zone colours
+FYI, important for your ZoneBuildings.
+- New Shared/Districts (Abdur) splits your ZonePlan rings: Ghetto (hood band, NW + SE quadrants), Skyscraper (an ellipse in each rounded beltway end), Downtown (core outside the city grid). Server/DistrictBuilder builds ~170 part-built neighbourhoods (~22k parts, 3 s, 60 fps client, play-tested) off every InterchangePathData road; it skips anything that overlaps existing parts (your Skyline towers fill most of downtown, so it mostly skips there).
+- It clones Assets/Nafis/ZoneKit/<Kind> instead of its part-built version when that model exists (kinds listed in Districts.Kinds).
+- Clash risk: your uncommitted ZoneBuildings also places buildings from ZonePlan.Sites once ZoneKit is imported. Both would build in the same zones; please either drop ZoneBuildings or tell me and I'll make DistrictBuilder wait for it.
+- MapGui (your file): zone tints now use Districts.ZoneAt, with new Ghetto (100,84,84) and Skyscraper (86,104,132) colours; nothing else changed.
+Needs reply: only on the clash point

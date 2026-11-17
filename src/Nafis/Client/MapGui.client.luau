@@ -24,6 +24,7 @@ local Contract = require(ReplicatedStorage.Shared.Contract)
 local CityLayout = require(ReplicatedStorage.Shared.CityLayout)
 local Countryside = require(ReplicatedStorage.Shared.Countryside)
 local ZonePlan = require(ReplicatedStorage.Nafis.ZonePlan)
+local Districts = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Districts"))
 local Highway = Contract.Highway
 
 local player = Players.LocalPlayer
@@ -41,6 +42,8 @@ local C = {
 	Rural = Color3.fromRGB(104, 132, 80),
 	Suburb = Color3.fromRGB(118, 134, 108),
 	Hood = Color3.fromRGB(116, 108, 114),
+	Ghetto = Color3.fromRGB(100, 84, 84),
+	Skyscraper = Color3.fromRGB(86, 104, 132),
 	Industrial = Color3.fromRGB(126, 118, 102),
 	Downtown = Color3.fromRGB(96, 100, 112),
 	Block = Color3.fromRGB(74, 78, 90),
@@ -124,7 +127,15 @@ local function flat(p: Vector3): Vector2
 	return Vector2.new(p.X, p.Z)
 end
 
-local ZONE_COLORS = { Rural = C.Rural, Suburb = C.Suburb, Hood = C.Hood, Industrial = C.Industrial }
+local ZONE_COLORS = {
+	Rural = C.Rural,
+	Suburb = C.Suburb,
+	Hood = C.Hood,
+	Ghetto = C.Ghetto,
+	Industrial = C.Industrial,
+	Skyscraper = C.Skyscraper,
+	Downtown = C.Downtown,
+}
 
 local function collect(): boolean
 	local root = workspace:FindFirstChild("Nafis")
@@ -149,7 +160,7 @@ local function collect(): boolean
 	for x = CELL / 2, 12000, CELL do
 		for z = -36000 + CELL / 2, 6000, CELL do
 			if Countryside.BeltOutside(x, z) < -200 then
-				local zone = ZonePlan.ZoneAt(x, -z)
+				local zone = Districts.ZoneAt(ZonePlan, x, -z) -- Abdur 2026-11-17: ghettos + skyscraper ends
 				local color = if zone then ZONE_COLORS[zone] else C.Downtown
 				if color then
 					addRect(x, z, CELL + 4, CELL + 4, 0, color, 4)
