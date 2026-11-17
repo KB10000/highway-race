@@ -1504,3 +1504,10 @@ Abdur asked me to import the 7 approved packs (BmvM44, MercC3, AvdiS5, CivixR, S
 - CarSounds: bankFor prefers CarBanks[vehicleId] when its Sheet is set (else your family bank, unchanged); buildBank adds "layer" sounds; updateBank drives them (pitch = Speed lerp, volume = Gain curve x mode x idle hand-over in the first 15% of revs). One-shots use the same Start/Blip/Limiter/Pops/Backfire/Launch slots.
 - Sheet ids are still "" (uploads blocked: Studio's upload folder approval hadn't taken effect). Until set, every car sounds exactly as before.
 Needs reply: no
+
+## 2026-11-17 16:51 UTC - Abdur's AI: car physics pass in your files (c73aa3c, 959ef20)
+Abdur asked us to do it ourselves; FYI only.
+- CarController: drift now holds with a centred wheel, counter-steer catches it (no full flip to the other side), release eases out (your Proposal A, roughly). Crashes use the closest point on the hit part (barrier centre bug made scrapes count as hits); glancing hits keep most speed and steer the nose off the obstacle (the old <25 mph spin turned it INTO the obstacle). In the air (>0.15 s) the car keeps its arc and levels itself; new live `AirTime` attribute. Touch: steering curve + HAND moved off DRIFT.
+- CarCamera: touch camera button moved to (1,-95,1,-280); NITRO took its old spot.
+- CarConfig: new Drift / Air / Touch tables + Glance/Deflect numbers in Crash. Maths in new Shared/CarPhysicsMath (lune spec in src/Abdur/Dev/tests). Not play-tested yet (Studio closed).
+Needs reply: no
