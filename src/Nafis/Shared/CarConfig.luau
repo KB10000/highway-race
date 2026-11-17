@@ -1064,6 +1064,50 @@ local CarConfig = {
 		BarrierLateralMph = 18, -- sideways speed into a barrier that counts as a crash
 		WreckMph = 110, -- head-on closing speed at which a crash becomes a full physics wreck (task 4b)
 		BarrierScrapeKeep = 0.985, -- per-touch speed kept while scraping a barrier
+		-- Glancing hits (closing speed under GlanceMph): keep most speed and turn the nose
+		-- back along the obstacle instead of spinning into it (car physics pass 2026-11-17).
+		GlanceMph = 25,
+		GlanceLossPerMph = 0.006, -- 20 mph straight in keeps 88%
+		GlanceMinKeep = 0.85,
+		DeflectGain = 6, -- rad/s of nose turn per unit of "pointing into it" (sin of the angle)
+		DeflectMaxRate = 1.6, -- rad/s
+		DeflectTime = 0.22, -- seconds the deflection steers
+	},
+
+	-- Drift model (Client/CarController + Shared/CarPhysicsMath). Angles in degrees.
+	Drift = {
+		MaxSlipDeg = 42, -- slip angle at full lock (x1.5 on the handbrake)
+		GrowRate = 1.9, -- rad/s steering into the slide builds the angle
+		CatchRate = 2.6, -- rad/s counter-steer pulls it back
+		HoldDecay = 0.35, -- rad/s it bleeds with the wheel centred and the throttle on
+		LiftDecay = 1.1, -- same, off the throttle
+		ExitRate = 2.6, -- rad/s it eases out after the drift key is released
+		FlickShare = 0.35, -- a held counter-steer only swings it this share of full lock the other way
+		SlipPath = 0.6, -- how much of the path's turn comes from the slide vs the wheel
+		SteerDeadZone = 0.08,
+		PowerOver = 1.1, -- full throttle lets the angle grow 10% further
+		PathRate = 1.15, -- path turn rate while drifting (x normal steering)
+		HandbrakePathRate = 1.8,
+		MinMph = 15,
+		AfterGrip = 0.45, -- sideways grip just after a drift (x normal), back to 1 over AfterTime
+		AfterTime = 0.6,
+	},
+
+	-- In the air (ramps, crests). The car keeps its arc: little grip, a little steering,
+	-- and it levels itself gently so it lands on its wheels.
+	Air = {
+		Grace = 0.15, -- seconds off the ground before it counts as flying (bumps don't)
+		Grip = 0.06, -- share of the drive force while flying
+		Steer = 0.3, -- share of the steering rate while flying
+		LevelRate = 2.5, -- rad/s per radian of tilt the car rights itself at
+		MaxLevelRate = 2,
+	},
+
+	-- Touch (phones / tablets): thumbstick steering curve.
+	Touch = {
+		SteerDeadZone = 0.12,
+		SteerExpo = 1.5, -- >1: small thumb moves steer gently, full lock still reachable
+		HighSpeedSteer = 0.8, -- steering share at top speed on touch (less twitchy flat out)
 	},
 
 	-- Gearbox shared by every car (top speed per gear scales with the car's MaxSpeedMph).

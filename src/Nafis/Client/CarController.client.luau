@@ -38,6 +38,7 @@ local Units = Contract.Units
 local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
 local CarSounds = require(script.Parent.CarSounds)
 local Transmission = require(ReplicatedStorage.Nafis.Transmission)
+local CarPhysicsMath = require(ReplicatedStorage.Nafis.CarPhysicsMath)
 
 CarSounds.Start()
 
@@ -109,18 +110,20 @@ local WRECK_MAX_TIME = 4 -- recover after this even if still sliding
 local FELL_OFF_DEPTH = 40 -- this far below the road surface counts as fallen off
 local random = Random.new()
 -- Drift (hold Shift / L2 / DRIFT button): grip drops so the car slides sideways
--- while it turns harder; letting go snaps the grip back.
+-- while it turns harder. Steer in to grow the angle, centre the wheel to hold it,
+-- counter-steer to catch it; letting go eases the slide out (CarConfig.Drift).
 local DRIFT_ACTION = "NafisDrift"
-local DRIFT_PATH = 1.15 -- how much tighter the car's path turns while drifting
-local DRIFT_MAX_SLIP = math.rad(38) -- slip angle at full steering lock
-local DRIFT_SLIP_RATE = 1.4 -- rad/s the slip angle eases toward its target
+local DRIFT = CarConfig.Drift
+local DRIFT_MAX_SLIP = math.rad(DRIFT.MaxSlipDeg) -- slip angle at full steering lock
 local GRIP_RECOVER = 9 -- per-second decay of sideways slide with normal grip
-local DRIFT_MIN_SPEED = Units.MphToStudsPerSecond(15)
+local DRIFT_MIN_SPEED = Units.MphToStudsPerSecond(DRIFT.MinMph)
+local AIR = CarConfig.Air
+local TOUCH = CarConfig.Touch
+local CRASH = CarConfig.Crash
 local drifting = false
 -- Handbrake (Space / B / HAND button): locks the rear, scrubs speed and swings the car
 -- round much tighter than a drift. For hairpins and 180s.
 local HANDBRAKE_ACTION = "NafisHandbrake"
-local HANDBRAKE_PATH = 1.8 -- path turn rate multiplier while the handbrake is pulled
 local HANDBRAKE_DECEL = 0.3 -- share of the car's brake strength
 -- Smooth braking (Abdur / Nafis 2026-11-16: "make braking smooth and like how real life car
 -- physics work"): the pedal force ramps in instead of snapping on, bites harder at speed,
@@ -172,6 +175,7 @@ local groundParams = RaycastParams.new()
 groundParams.FilterType = Enum.RaycastFilterType.Exclude
 local driftActive = false -- the drift model below is running this frame
 local driftSlip = 0 -- current drift slip angle (radians, + = sliding to the right)
+local driftSide = 0 -- side the drift is committed to (CarPhysicsMath.driftSlipStep)
 
 -- Studio-only test driver: set the LocalPlayer attribute "DevDrive" to e.g.
 -- "throttle=1,steer=-0.6,drift=1" (any subset; throttle/steer -1..1, drift 0/1) and
@@ -244,6 +248,10 @@ type Active = {
 	spinUntil: number,
 	spinRate: number,
 	sparks: { ParticleEmitter },
+	-- Glancing hits: steer the nose back along the obstacle for a moment.
+	deflectUntil: number,
+	deflectRate: number,
+	driftEndedAt: number, -- os.clock() the last drift ended (softer grip just after)
 }
 
 local active: Active? = nil
@@ -417,15 +425,52 @@ local function recoverFromWreck(current: Active)
 	current.car:SetAttribute("Wrecked", nil)
 end
 
+-- Where the car touches `hit` and which way the hit pushes it (flat, world space). Uses
+-- the closest point on the hit part's box, not its centre: a long barrier's centre can be
+-- far down the road, which made scrapes along it count as head-on hits.
+local function contactOf(body: BasePart, hit: BasePart): (Vector3, Vector3)
+	local rel = hit.CFrame:PointToObjectSpace(body.Position)
+	local half = hit.Size / 2
+	local x, y, z = CarPhysicsMath.closestOnBox(rel.X, rel.Y, rel.Z, half.X, half.Y, half.Z)
+	local point = hit.CFrame:PointToWorldSpace(Vector3.new(x, y, z))
+	local away = body.Position - point
+	away = Vector3.new(away.X, 0, away.Z)
+	if away.Magnitude < 1e-3 then
+		-- Car centre inside the box (thin part / deep overlap): fall back to centre-to-centre.
+		away = body.Position - hit.Position
+		away = Vector3.new(away.X, 0, away.Z)
+	end
+	local normal = if away.Magnitude > 1e-3 then away.Unit else -body.CFrame.LookVector
+	return point, normal
+end
+
+-- Glancing contact: keep most of the speed and turn the nose back along the obstacle for
+-- a moment, so the car slides off it instead of sticking, bouncing or spinning into it.
+local function deflect(current: Active, normal: Vector3, closingMph: number)
+	local look = current.body.CFrame.LookVector
+	local flat = Vector3.new(look.X, 0, look.Z)
+	if flat.Magnitude < 1e-3 then
+		return
+	end
+	flat = flat.Unit
+	current.speed *= CarPhysicsMath.glanceKeep(closingMph, CRASH.GlanceLossPerMph, CRASH.GlanceMinKeep)
+	local rate = CarPhysicsMath.deflectYaw(flat.X, flat.Z, normal.X, normal.Z, CRASH.DeflectGain, CRASH.DeflectMaxRate)
+	if rate ~= 0 then
+		current.deflectRate = if current.speed >= 0 then rate else -rate
+		current.deflectUntil = os.clock() + CRASH.DeflectTime
+	end
+end
+
 local function crash(current: Active, hit: BasePart, _keep: number, impactMph: number?)
 	current.lastCrash = os.clock()
 	local otherVelocity = velocityOf(hit)
+	local contact, normal = contactOf(current.body, hit)
 	-- Side-swipe: slipping between cars and touching one that is mostly BESIDE us (not
 	-- ahead / behind) is a scrape, not a crash. Passing a 60 mph car at 200 mph makes the
 	-- total speed difference huge even for a graze, so only the sideways part counts, and
 	-- below SIDESWIPE_WRECK_MPH it just costs a little speed and damage (Nafis 2026-11-12).
 	if not impactMph then
-		local local_ = current.body.CFrame:PointToObjectSpace(hit.Position)
+		local local_ = current.body.CFrame:PointToObjectSpace(contact)
 		local beside = math.abs(local_.X) > math.abs(local_.Z) * SIDESWIPE_RATIO
 		if beside then
 			local right = current.body.CFrame.RightVector
@@ -433,6 +478,7 @@ local function crash(current: Active, hit: BasePart, _keep: number, impactMph: n
 				Units.StudsPerSecondToMph(math.abs((current.body.AssemblyLinearVelocity - otherVelocity):Dot(right)))
 			if lateralMph < SIDESWIPE_WRECK_MPH then
 				current.speed *= SIDESWIPE_KEEP
+				deflect(current, normal, 0) -- ease away from it, no extra speed loss
 				CarSounds.Crash(lateralMph)
 				CarSounds.Scrape()
 				scrapeSparks(current.body, hit)
@@ -446,9 +492,6 @@ local function crash(current: Active, hit: BasePart, _keep: number, impactMph: n
 	-- nudge the car off; hard hits cost speed in proportion and twitch the car; only a big
 	-- head-on hit (WreckMph, ~110) is a full physics wreck.
 	local rel = current.body.AssemblyLinearVelocity - otherVelocity
-	local away = current.body.Position - hit.Position
-	away = Vector3.new(away.X, 0, away.Z)
-	local normal = if away.Magnitude > 1e-3 then away.Unit else -current.body.CFrame.LookVector
 	local mph = impactMph or Units.StudsPerSecondToMph(math.max(0, -rel:Dot(normal)))
 	local wrecked = mph >= CarConfig.Crash.WreckMph
 	local police = carModelOf(hit)
@@ -477,18 +520,25 @@ local function crash(current: Active, hit: BasePart, _keep: number, impactMph: n
 	end
 	if not wrecked then
 		local closingMph = mph
-		local side = current.body.CFrame:VectorToObjectSpace(normal).X
-		if closingMph < 25 then
-			current.speed *= math.clamp(1 - closingMph * 0.012, 0.7, 0.97)
-			current.spinUntil = os.clock() + 0.25
-			current.spinRate = (if side > 0 then 1 else -1) * math.clamp(closingMph / 12, 0.4, 1.5)
+		if closingMph < CRASH.GlanceMph then
+			-- Glance: slide off it (the old spin turned the nose INTO the obstacle, which
+			-- made cars stick, jitter and bump along it).
+			deflect(current, normal, closingMph)
 			CarSounds.Crash(closingMph)
 			CarSounds.Scrape()
 			scrapeSparks(current.body, hit)
 		else
+			-- Hard hit: the push at the contact point twists the car (front-corner hit swings
+			-- the nose away, rear-corner hit swings the tail away).
+			local p = current.body.CFrame:PointToObjectSpace(contact)
+			local n = current.body.CFrame:VectorToObjectSpace(normal)
+			local kick = CarPhysicsMath.yawKick(p.X, p.Z, n.X, n.Z)
+			if kick == 0 then
+				kick = if random:NextNumber() < 0.5 then -1 else 1
+			end
 			current.speed *= math.clamp(1 - closingMph / 110, 0.15, 0.75)
 			current.spinUntil = os.clock() + math.clamp(closingMph / 90, 0.3, 1)
-			current.spinRate = (if side > 0 then 1 else -1) * math.clamp(closingMph / 25, 1, 3.5)
+			current.spinRate = kick * math.clamp(closingMph / 25, 1, 3.5)
 			CarSounds.Crash(closingMph)
 		end
 		crashRemote:FireServer(hit, false)
@@ -664,8 +714,10 @@ local function onTouched(hit: BasePart)
 	then
 		crash(current, hit, CarConfig.Crash.SpeedKeep)
 	elseif CollectionService:HasTag(hit, "Barrier") then
-		local _, roadRight = roadAxes(current.body.Position)
-		local sideways = math.abs(current.body.AssemblyLinearVelocity:Dot(roadRight))
+		-- Speed straight into the barrier's face (its real surface normal: the road's axes
+		-- were wrong on cross streets and bends, so plain scrapes counted as crashes).
+		local _, normal = contactOf(current.body, hit)
+		local sideways = math.max(0, -current.body.AssemblyLinearVelocity:Dot(normal))
 		if sideways > BARRIER_CRASH_SPEED then
 			-- A barrier stops you sideways: the impact is the sideways speed (scaled up,
 			-- a concrete wall is far harder than another car).
@@ -676,6 +728,7 @@ local function onTouched(hit: BasePart)
 			-- (play-test bug 2026-11-15). At most 10 scrapes a second: about 14% a second.
 			current.lastScrape = os.clock()
 			current.speed *= CarConfig.Crash.BarrierScrapeKeep
+			deflect(current, normal, 0) -- steer off the wall instead of grinding along it
 			CarSounds.Scrape()
 			scrapeSparks(current.body, hit)
 		end
@@ -728,6 +781,9 @@ local function startDriving(humanoid: Humanoid, seat: VehicleSeat)
 		spinUntil = 0,
 		spinRate = 0,
 		sparks = {},
+		deflectUntil = 0,
+		deflectRate = 0,
+		driftEndedAt = -math.huge,
 	}
 	table.insert(
 		current.connections,
@@ -795,9 +851,12 @@ local function startDriving(humanoid: Humanoid, seat: VehicleSeat)
 		return Enum.ContextActionResult.Sink
 	end, true, Enum.KeyCode.N, Enum.KeyCode.ButtonR1)
 	ContextActionService:SetTitle(NITRO_ACTION, "NITRO")
-	ContextActionService:SetPosition(NITRO_ACTION, UDim2.new(1, -250, 1, -220))
-	ContextActionService:SetPosition(HANDBRAKE_ACTION, UDim2.new(1, -250, 1, -150))
-	ContextActionService:SetPosition(DRIFT_ACTION, UDim2.new(1, -245, 1, -150))
+	-- Touch grid (top-left corners, ~70 px cells): bottom row DRIFT, NITRO, gear DN; middle
+	-- HAND, AUTO, gear UP; top row ability (Abdur) and camera. Fits iPhone SE landscape.
+	-- (HAND used to sit on top of DRIFT.) Mirrored in Abdur's HudLayout spec.
+	ContextActionService:SetPosition(DRIFT_ACTION, UDim2.new(1, -240, 1, -150))
+	ContextActionService:SetPosition(HANDBRAKE_ACTION, UDim2.new(1, -240, 1, -220))
+	ContextActionService:SetPosition(NITRO_ACTION, UDim2.new(1, -170, 1, -150))
 end
 
 -- Slipstream slingshot: running up close behind a traffic / police car (8-50 studs
@@ -1003,6 +1062,11 @@ local function step(dt: number)
 	-- steering (full lock = DRIFT_MAX_SLIP, counter-steer brings it back), easing at
 	-- DRIFT_SLIP_RATE. Heading = path + slip, so the slide is steady and controllable.
 	local steer = if dev then dev.steer else current.seat.SteerFloat
+	local onTouch = not dev and UserInputService:GetLastInputType() == Enum.UserInputType.Touch
+	if onTouch then
+		-- Phone thumbstick: dead zone + gentle centre, full lock still at the edge.
+		steer = CarPhysicsMath.steerCurve(steer, TOUCH.SteerDeadZone, TOUCH.SteerExpo)
+	end
 	local pulling = if dev then dev.hand else handbrake
 	local isDrifting = (drifting or pulling) and speed > DRIFT_MIN_SPEED
 	local actualLateral = body.CFrame:VectorToObjectSpace(body.AssemblyLinearVelocity).X
@@ -1015,11 +1079,19 @@ local function step(dt: number)
 		grip *= LOOSE_GRIP
 	end
 	-- Air time (ramps, crests): report a landing after 0.6 s airborne for BIG AIR scoring.
+	-- AirTime (car attribute, seconds, 0 on the ground) is live for the HUD / camera / sound.
+	local flying = false
 	if not ground and not current.wreckedAt then
 		if not airStart then
 			airStart, airFrom = now, body.Position
 		end
+		flying = now - airStart > AIR.Grace
+		local shown = math.floor((now - airStart) * 10) / 10
+		if current.car:GetAttribute("AirTime") ~= shown then
+			current.car:SetAttribute("AirTime", shown)
+		end
 	elseif airStart then
+		current.car:SetAttribute("AirTime", 0)
 		local airTime = now - airStart
 		if airTime > 0.6 and airFrom and not current.wreckedAt then
 			local flat = body.Position - airFrom
@@ -1042,20 +1114,33 @@ local function step(dt: number)
 		if not driftActive then
 			driftActive = true
 			driftSlip = math.clamp(math.atan2(actualLateral, math.max(speed, 1)), -DRIFT_MAX_SLIP, DRIFT_MAX_SLIP)
+			driftSide = if driftSlip > math.rad(2) then 1 elseif driftSlip < -math.rad(2) then -1 else 0
 		end
 		-- Steering left (steer < 0) swings the nose left of the path: the car slides right (+).
-		-- The handbrake (or low grip) lets the tail swing out further.
+		-- The handbrake (or low grip) lets the tail swing out further. Centred wheel holds
+		-- the angle, counter-steer catches it (Shared/CarPhysicsMath.driftSlipStep).
 		local maxSlip = DRIFT_MAX_SLIP * (if pulling then 1.5 else 1) / math.max(grip, 0.7)
-		local target = -steer * maxSlip
-		local slipStep = math.clamp(target - driftSlip, -DRIFT_SLIP_RATE * dt, DRIFT_SLIP_RATE * dt)
-		driftSlip += slipStep
-		slipRate = if dt > 0 then slipStep / dt else 0
+		local before = driftSlip
+		driftSlip, driftSide = CarPhysicsMath.driftSlipStep(driftSlip, steer, throttle, maxSlip, dt, DRIFT, driftSide)
+		slipRate = if dt > 0 then (driftSlip - before) / dt else 0
 		lateral = speed * math.tan(driftSlip)
+		current.driftEndedAt = now
+	elseif driftActive and math.abs(driftSlip) > 0.03 and speed > 1 then
+		-- Drift key released: ease the slide out instead of snapping straight.
+		local before = driftSlip
+		driftSlip = CarPhysicsMath.easeToZero(driftSlip, DRIFT.ExitRate, dt)
+		slipRate = if dt > 0 then (driftSlip - before) / dt else 0
+		lateral = speed * math.tan(driftSlip)
+		current.driftEndedAt = now
 	else
 		driftActive = false
 		driftSlip = 0
-		lateral = actualLateral * math.exp(-GRIP_RECOVER * grip * grip * dt)
+		-- Just after a drift the tyres bite back in gently (no snap).
+		local after = math.clamp((now - current.driftEndedAt) / DRIFT.AfterTime, 0, 1)
+		local recover = GRIP_RECOVER * (DRIFT.AfterGrip + (1 - DRIFT.AfterGrip) * after)
+		lateral = actualLateral * math.exp(-recover * grip * grip * dt)
 	end
+	local easingOut = driftActive and not isDrifting
 	-- Tyres sliding (drift, sideways slip, spin-out, hard braking at speed): Client/SkidMarks
 	-- lays rubber and smoke while this is set.
 	local skidding = (isDrifting and math.abs(lateral) > 4)
@@ -1079,7 +1164,9 @@ local function step(dt: number)
 	if current.car:GetAttribute("Braking") ~= braking then
 		current.car:SetAttribute("Braking", braking)
 	end
-	current.drive.MaxForce = body.AssemblyMass * stats.gripAccel
+	-- Flying: the car keeps its arc (barely any drive force), so it can't accelerate or
+	-- swerve in mid-air, and lands where the ramp threw it.
+	current.drive.MaxForce = body.AssemblyMass * stats.gripAccel * (if flying then AIR.Grip else 1)
 	current.drive.PlaneVelocity = Vector2.new(speed, lateral)
 
 	local absSpeed = math.abs(speed)
@@ -1088,12 +1175,18 @@ local function step(dt: number)
 	local steerRate = (stats.steerRateLow + (stats.steerRateHigh - stats.steerRateLow) * speedRatio)
 		* steerFade
 		* (0.75 + 0.25 * grip) -- less bite on slippery surfaces
+	if onTouch then
+		steerRate *= 1 - (1 - TOUCH.HighSpeedSteer) * speedRatio -- calmer flat out on a phone
+	end
 	local direction = if speed >= 0 then 1 else -1
 	local yawRate = -steer * steerRate * direction
-	if isDrifting then
-		-- The path turns a little tighter than normal (much tighter on the handbrake);
-		-- the nose turns extra while the slip grows.
-		yawRate = yawRate * (if pulling then HANDBRAKE_PATH else DRIFT_PATH) + slipRate
+	if isDrifting or easingOut then
+		-- The path carves round with the slide (a held drift keeps turning; counter-steer
+		-- opens the line), a little tighter than normal (much tighter on the handbrake);
+		-- the nose turns extra while the slip changes.
+		local share = CarPhysicsMath.driftPathShare(driftSlip, DRIFT_MAX_SLIP, steer, DRIFT)
+		local pathRate = if pulling then DRIFT.HandbrakePathRate else DRIFT.PathRate
+		yawRate = share * steerRate * pathRate + slipRate
 	elseif math.abs(steer) < 0.05 and speed > 0 and onGridRoad(body.Position) then
 		-- Arcade assist: with no steering input, straighten up along the nearest road axis
 		-- (either way along the highway, or across it on city cross streets) so a lane
@@ -1130,7 +1223,22 @@ local function step(dt: number)
 		yawRate = current.spinRate -- spinning out (spikes or a PIT)
 		current.drive.MaxForce = body.AssemblyMass * stats.gripAccel * 0.15 -- little grip
 	end
-	current.turn.AngularVelocity = Vector3.new(0, yawRate, 0)
+	if now < current.deflectUntil and not (now < current.spinUntil) then
+		yawRate += current.deflectRate -- glancing hit: nose back along the obstacle
+	end
+	local pitchRoll = Vector3.zero
+	if flying then
+		yawRate *= AIR.Steer
+		-- Level out gently in the air so the car lands on its wheels (no flips).
+		local tilt = body.CFrame.UpVector:Cross(Vector3.yAxis)
+		local angle = math.asin(math.clamp(tilt.Magnitude, 0, 1))
+		if angle > 1e-3 then
+			local rate = math.min(angle * AIR.LevelRate, AIR.MaxLevelRate)
+			pitchRoll = tilt.Unit * rate
+			pitchRoll = Vector3.new(pitchRoll.X, 0, pitchRoll.Z)
+		end
+	end
+	current.turn.AngularVelocity = Vector3.new(pitchRoll.X, yawRate, pitchRoll.Z)
 	checkSmash(current)
 
 	-- (The beltway is a closed loop: no wrap teleport any more.)
