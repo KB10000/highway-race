@@ -18,6 +18,7 @@ local Hazards = require(script.Parent.Hazards)
 local CountrysidePlanter = require(script.Parent.CountrysidePlanter)
 local NitroDemolition = require(script.Parent.NitroDemolition)
 local NpcRigs = require(script.Parent.NpcRigs)
+local DistrictBuilder = require(script.Parent.DistrictBuilder)
 
 NpcRigs.Start() -- builds the uniformed police / SWAT / army characters in the background
 Scoring.Start()
@@ -33,6 +34,7 @@ EscapeBoard.Start() -- longest-escape leaderboard (all servers)
 Hazards.Start() -- oil tankers blow up (with you) when you crash into one
 CountrysidePlanter.Start() -- forests + fields round the beltway (Shared/Countryside, same as the map)
 NitroDemolition.Start() -- nitro blasts straight through cars (Rocket League style)
+DistrictBuilder.Start() -- downtown, skyscraper ends, hoods, ghettos, suburbs, farms (Shared/Districts)
 
 -- The live coach (Client/Tutorial) asks for a short 1-star chase to teach escaping. Only
 -- when the player isn't wanted already, at most once every 30 s per player.

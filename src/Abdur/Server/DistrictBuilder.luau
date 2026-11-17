@@ -1,0 +1,1201 @@
+--!strict
+-- Builds the districts inside the beltway at runtime (Shared/Districts neighbourhoods): each
+-- neighbourhood is a paved / grass base, a street through the middle with lamp posts, and rows
+-- of buildings made from parts, each district with its own look:
+--   Downtown    mid-rises and glass towers past the ends of the city grid, plazas, neon signs
+--   Skyscraper  glass supertalls with setbacks, neon crowns and logo signs (rounded ends)
+--   Industrial  corrugated warehouses, factories with stacks, container depots
+--   Hood        brick walk-ups with fire escapes and murals, corner stores, basketball courts
+--   Ghetto      projects slabs, boarded-up shops, graffiti, fenced empty lots
+--   Suburb      houses with yards, fences and trees, duplexes, main-street shops, malls, gas
+--   Rural       farmhouse + red barn + silo with crop fields
+-- A model under ReplicatedStorage.Assets.Nafis.ZoneKit named like the site kind replaces the
+-- part-built one. Neighbourhoods that would overlap anything already in the world (city,
+-- Skyline towers, interchanges, Nafis's ZoneBuildings) are skipped. Windows glow and lamps
+-- light up while Lighting's "IsNight" attribute is set. One neighbourhood per frame.
+
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local HttpService = game:GetService("HttpService")
+
+local Districts = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Districts"))
+local ZonePlan = require(ReplicatedStorage:WaitForChild("Nafis"):WaitForChild("ZonePlan"))
+local CityLayout = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CityLayout"))
+
+local DistrictBuilder = {}
+
+local SEED = 20261117
+local STREET = 26 -- street width
+local M = Enum.Material
+
+local random = Random.new(SEED)
+local windowsLit: { { part: BasePart, day: Color3 } } = {}
+local lampLights: { Light } = {}
+local lampHeads: { BasePart } = {}
+local partCount: { [string]: number } = {}
+local currentZone = "?"
+
+local function rgb(r: number, g: number, b: number): Color3
+	return Color3.fromRGB(r, g, b)
+end
+local function pick<T>(list: { T }): T
+	return list[random:NextInteger(1, #list)]
+end
+
+-- One anchored block. Only `solid` parts collide and cast shadows (walls the car can reach).
+local function box(
+	parent: Instance,
+	size: Vector3,
+	cf: CFrame,
+	color: Color3,
+	mat: Enum.Material,
+	solid: boolean?
+): Part
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.Size = size
+	p.CFrame = cf
+	p.Color = color
+	p.Material = mat
+	p.CanCollide = solid == true
+	p.CanQuery = solid == true
+	p.CanTouch = false
+	p.CastShadow = solid == true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Parent = parent
+	partCount[currentZone] = (partCount[currentZone] or 0) + 1
+	return p
+end
+
+local function shaped(
+	parent: Instance,
+	shape: Enum.PartType,
+	size: Vector3,
+	cf: CFrame,
+	color: Color3,
+	mat: Enum.Material
+): Part
+	local p = box(parent, size, cf, color, mat)
+	p.Shape = shape
+	return p
+end
+
+local function wedge(parent: Instance, size: Vector3, cf: CFrame, color: Color3, mat: Enum.Material): WedgePart
+	local p = Instance.new("WedgePart")
+	p.Anchored = true
+	p.Size = size
+	p.CFrame = cf
+	p.Color = color
+	p.Material = mat
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Parent = parent
+	partCount[currentZone] = (partCount[currentZone] or 0) + 1
+	return p
+end
+
+local function lit(p: BasePart, chance: number?)
+	if random:NextNumber() < (chance or 0.65) then
+		table.insert(windowsLit, { part = p, day = p.Color })
+	end
+end
+
+-- Text on the front face of a block; neon signs ignore lighting so they glow at night.
+local function sign(
+	parent: Instance,
+	size: Vector3,
+	cf: CFrame,
+	text: string,
+	bg: Color3,
+	fg: Color3,
+	neon: boolean,
+	font: Enum.Font?
+): Part
+	local p = box(parent, size, cf, bg, if neon then M.Neon else M.SmoothPlastic)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.PixelsPerStud = 16
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.LightInfluence = if neon then 0 else 1
+	gui.Brightness = if neon then 2 else 1
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Text = text
+	label.TextScaled = true
+	label.TextColor3 = fg
+	label.Font = font or Enum.Font.GothamBlack
+	label.Parent = gui
+	gui.Parent = p
+	return p
+end
+
+-- Window strips: per floor on low buildings, a glass skin + floor bands on tall ones.
+local function windows(
+	parent: Instance,
+	cf: CFrame,
+	w: number,
+	d: number,
+	h: number,
+	floors: number,
+	glass: Color3,
+	trim: Color3,
+	base: number
+)
+	if floors <= 6 then
+		local fh = h / floors
+		for f = 0, floors - 1 do
+			local y = base + fh * f + fh * 0.55
+			lit(box(parent, Vector3.new(w - 4, fh * 0.42, d + 0.3), cf * CFrame.new(0, y, 0), glass, M.Glass))
+			lit(box(parent, Vector3.new(w + 0.3, fh * 0.42, d - 4), cf * CFrame.new(0, y, 0), glass, M.Glass))
+		end
+	else
+		lit(box(parent, Vector3.new(w - 5, h - 6, d + 0.3), cf * CFrame.new(0, base + h / 2, 0), glass, M.Glass), 0.8)
+		lit(box(parent, Vector3.new(w + 0.3, h - 6, d - 5), cf * CFrame.new(0, base + h / 2, 0), glass, M.Glass), 0.8)
+		local bands = math.min(8, math.floor(floors / 3))
+		for b = 1, bands do
+			local y = base + h * b / (bands + 1)
+			box(parent, Vector3.new(w + 0.9, 1.6, d + 0.9), cf * CFrame.new(0, y, 0), trim, M.Concrete)
+		end
+	end
+end
+
+-- Core block + windows + parapet. Returns the core.
+local function building(
+	parent: Instance,
+	cf: CFrame,
+	w: number,
+	d: number,
+	h: number,
+	floors: number,
+	wall: Color3,
+	mat: Enum.Material,
+	glass: Color3,
+	trim: Color3
+): Part
+	local core = box(parent, Vector3.new(w, h, d), cf * CFrame.new(0, h / 2, 0), wall, mat, true)
+	windows(parent, cf, w, d, h, floors, glass, trim, 0)
+	box(parent, Vector3.new(w + 1.4, 2, d + 1.4), cf * CFrame.new(0, h + 1, 0), trim, M.Concrete)
+	return core
+end
+
+local function gable(parent: Instance, cf: CFrame, w: number, d: number, h: number, rh: number, color: Color3)
+	wedge(parent, Vector3.new(w + 2, rh, d / 2 + 1), cf * CFrame.new(0, h + rh / 2, -d / 4 - 0.5), color, M.Slate)
+	wedge(
+		parent,
+		Vector3.new(w + 2, rh, d / 2 + 1),
+		cf * CFrame.new(0, h + rh / 2, d / 4 + 0.5) * CFrame.Angles(0, math.pi, 0),
+		color,
+		M.Slate
+	)
+end
+
+local function tree(parent: Instance, pos: Vector3, scale: number?)
+	local s = scale or random:NextNumber(0.8, 1.3)
+	shaped(
+		parent,
+		Enum.PartType.Cylinder,
+		Vector3.new(10 * s, 1.6 * s, 1.6 * s),
+		CFrame.new(pos + Vector3.new(0, 5 * s, 0)) * CFrame.Angles(0, 0, math.pi / 2),
+		rgb(95, 70, 50),
+		M.Wood
+	)
+	local green = pick({ rgb(70, 120, 60), rgb(85, 135, 65), rgb(60, 105, 55), rgb(105, 140, 70) })
+	shaped(
+		parent,
+		Enum.PartType.Ball,
+		Vector3.one * 12 * s,
+		CFrame.new(pos + Vector3.new(0, 13 * s, 0)),
+		green,
+		M.Grass
+	)
+end
+
+local function lamp(parent: Instance, cf: CFrame)
+	box(parent, Vector3.new(0.8, 18, 0.8), cf * CFrame.new(0, 9, 0), rgb(45, 48, 52), M.Metal)
+	box(parent, Vector3.new(0.6, 0.6, 5), cf * CFrame.new(0, 17.7, -2.4), rgb(45, 48, 52), M.Metal)
+	local head =
+		box(parent, Vector3.new(1.6, 0.8, 2.4), cf * CFrame.new(0, 17.2, -4.4), rgb(235, 225, 200), M.SmoothPlastic)
+	local light = Instance.new("SpotLight")
+	light.Face = Enum.NormalId.Bottom
+	light.Angle = 110
+	light.Range = 34
+	light.Brightness = 2.5
+	light.Color = rgb(255, 214, 160)
+	light.Shadows = false
+	light.Enabled = false
+	light.Parent = head
+	table.insert(lampLights, light)
+	table.insert(lampHeads, head)
+end
+
+local function chainLink(parent: Instance, cf: CFrame, length: number, height: number)
+	local p = box(
+		parent,
+		Vector3.new(length, height, 0.3),
+		cf * CFrame.new(0, height / 2, 0),
+		rgb(150, 155, 160),
+		M.DiamondPlate
+	)
+	p.Transparency = 0.45
+	box(parent, Vector3.new(length, 0.4, 0.5), cf * CFrame.new(0, height, 0), rgb(120, 125, 130), M.Metal)
+end
+
+local function graffiti(parent: Instance, cf: CFrame, width: number)
+	local colors = {
+		rgb(255, 60, 140),
+		rgb(60, 220, 255),
+		rgb(255, 210, 40),
+		rgb(120, 255, 90),
+		rgb(190, 90, 255),
+		rgb(255, 120, 40),
+	}
+	local w = math.min(width - 2, random:NextNumber(10, 18))
+	sign(
+		parent,
+		Vector3.new(w, w * 0.4, 0.2),
+		cf,
+		pick({ "UH!", "ZOOM", "N7", "WILD", "RUSH", "KRWN", "SKRT", "ESCAPE", "TURBO", "BLOCK" }),
+		pick(colors),
+		pick(colors),
+		false,
+		Enum.Font.Bangers
+	)
+end
+
+-------------------------------------------------------------------------------------------------
+-- Kinds. `cf` = ground at the lot centre, LookVector toward the street; `lot` = lot size.
+-- front(d, setback) = local z of a building of depth d whose front sits `setback` from the street.
+
+type Ctx = { cf: CFrame, lot: number, front: (number, number) -> number }
+
+local BRICK = { rgb(140, 70, 55), rgb(120, 60, 48), rgb(160, 90, 65), rgb(110, 75, 60), rgb(150, 110, 85) }
+local GLASS = { rgb(90, 130, 160), rgb(70, 110, 130), rgb(120, 150, 170), rgb(140, 120, 90), rgb(80, 95, 110) }
+local PASTEL = {
+	rgb(235, 225, 205),
+	rgb(200, 220, 230),
+	rgb(230, 215, 180),
+	rgb(210, 230, 205),
+	rgb(240, 240, 240),
+	rgb(225, 200, 190),
+}
+local NEON =
+	{ rgb(255, 60, 150), rgb(40, 230, 255), rgb(255, 200, 40), rgb(120, 255, 120), rgb(255, 90, 50), rgb(170, 90, 255) }
+
+local Kinds: { [string]: (Instance, Ctx) -> () } = {}
+
+function Kinds.Tower(m, c)
+	local w, d = random:NextNumber(55, 90), random:NextNumber(55, 90)
+	local h = random:NextNumber(260, 620)
+	local cf = c.cf
+	box(m, Vector3.new(w + 24, 22, d + 24), cf * CFrame.new(0, 11, 0), rgb(200, 195, 185), M.Concrete, true)
+	lit(box(m, Vector3.new(w + 24.4, 12, d + 6), cf * CFrame.new(0, 8, 0), rgb(150, 180, 200), M.Glass), 1)
+	local glass, trim = pick(GLASS), pick({ rgb(220, 220, 225), rgb(60, 62, 68), rgb(180, 170, 150) })
+	local lower = if random:NextNumber() < 0.6 then h * random:NextNumber(0.55, 0.7) else h
+	building(
+		m,
+		cf * CFrame.new(0, 22, 0),
+		w,
+		d,
+		lower,
+		math.floor(lower / 12),
+		glass,
+		M.Glass,
+		glass:Lerp(Color3.new(0, 0, 0), 0.25),
+		trim
+	)
+	local top = 22 + lower
+	if lower < h then
+		local w2, d2 = w * 0.7, d * 0.7
+		building(
+			m,
+			cf * CFrame.new(0, top + 2, 0),
+			w2,
+			d2,
+			h - lower,
+			math.floor((h - lower) / 12),
+			glass,
+			M.Glass,
+			glass:Lerp(Color3.new(0, 0, 0), 0.25),
+			trim
+		)
+		top += 2 + h - lower
+		w, d = w2, d2
+	end
+	local crown = pick(NEON)
+	box(m, Vector3.new(w + 2.5, 2, d + 2.5), cf * CFrame.new(0, top + 3, 0), crown, M.Neon)
+	box(m, Vector3.new(1.5, 50, 1.5), cf * CFrame.new(0, top + 29, 0), rgb(200, 200, 205), M.Metal)
+	box(m, Vector3.new(2.5, 2.5, 2.5), cf * CFrame.new(0, top + 55, 0), rgb(255, 30, 30), M.Neon)
+	if random:NextNumber() < 0.5 then
+		sign(
+			m,
+			Vector3.new(w * 0.8, 12, 1),
+			cf * CFrame.new(0, top - 12, -d / 2 - 1),
+			pick({ "NOVA", "APEX", "KAITO", "HELIX", "ORBIT", "VANTA", "ZENITH", "LUMA", "ATLAS" }),
+			rgb(10, 10, 14),
+			crown,
+			true
+		)
+	end
+end
+
+function Kinds.TowerSlim(m, c)
+	local w = random:NextNumber(40, 55)
+	local h = random:NextNumber(350, 700)
+	local glass = pick(GLASS)
+	box(m, Vector3.new(w + 16, 16, w + 16), c.cf * CFrame.new(0, 8, 0), rgb(190, 190, 195), M.Concrete, true)
+	building(
+		m,
+		c.cf * CFrame.new(0, 16, 0),
+		w,
+		w,
+		h,
+		math.floor(h / 12),
+		glass,
+		M.Glass,
+		glass:Lerp(Color3.new(1, 1, 1), 0.2),
+		rgb(230, 230, 235)
+	)
+	wedge(m, Vector3.new(w, 60, w / 2), c.cf * CFrame.new(0, 16 + h + 30, -w / 4), glass, M.Glass)
+	box(m, Vector3.new(w + 2, 1.5, w + 2), c.cf * CFrame.new(0, 16 + h + 1.5, 0), pick(NEON), M.Neon)
+end
+
+local function plaza(m: Instance, c: Ctx, size: number)
+	local cf = c.cf
+	box(m, Vector3.new(size, 1, size), cf * CFrame.new(0, 0.5, 0), rgb(205, 200, 190), M.Pavement)
+	shaped(
+		m,
+		Enum.PartType.Cylinder,
+		Vector3.new(2, 28, 28),
+		cf * CFrame.new(0, 2, 0) * CFrame.Angles(0, 0, math.pi / 2),
+		rgb(180, 180, 185),
+		M.Marble
+	)
+	shaped(
+		m,
+		Enum.PartType.Cylinder,
+		Vector3.new(0.4, 24, 24),
+		cf * CFrame.new(0, 3.1, 0) * CFrame.Angles(0, 0, math.pi / 2),
+		rgb(80, 170, 220),
+		M.Glass
+	)
+	box(m, Vector3.new(2, 10, 2), cf * CFrame.new(0, 7, 0), rgb(180, 180, 185), M.Marble)
+	for _, k in { { 1, 1 }, { -1, 1 }, { 1, -1 }, { -1, -1 } } do
+		tree(m, (cf * CFrame.new(k[1] * size * 0.35, 1, k[2] * size * 0.35)).Position)
+		box(
+			m,
+			Vector3.new(8, 1.2, 2.5),
+			cf * CFrame.new(k[1] * size * 0.2, 2, k[2] * size * 0.35),
+			rgb(110, 80, 60),
+			M.Wood
+		)
+	end
+	local color = pick(NEON)
+	box(m, Vector3.new(1.5, 24, 1.5), cf * CFrame.new(-size * 0.4, 12, -size * 0.45), rgb(40, 40, 45), M.Metal)
+	sign(
+		m,
+		Vector3.new(14, 7, 1),
+		cf * CFrame.new(-size * 0.4, 26, -size * 0.45),
+		pick({ "PLAZA", "UPTOWN", "METRO", "CENTRAL", "SQUARE" }),
+		rgb(12, 12, 16),
+		color,
+		true
+	)
+end
+
+function Kinds.TowerPlaza(m, c)
+	plaza(m, c, c.lot - 20)
+end
+Kinds.DowntownPlaza = Kinds.TowerPlaza
+
+function Kinds.DowntownMidrise(m, c)
+	local w, d = random:NextNumber(50, 75), random:NextNumber(45, 70)
+	local floors = random:NextInteger(8, 16)
+	local h = floors * 12
+	local cf = c.cf * CFrame.new(0, 0, c.front(d, 4))
+	local wall =
+		pick({ rgb(200, 190, 175), rgb(170, 160, 150), rgb(120, 115, 110), rgb(215, 210, 200), table.unpack(BRICK) })
+	building(m, cf, w, d, h, floors, wall, pick({ M.Concrete, M.Brick, M.Limestone }), pick(GLASS), rgb(230, 228, 220))
+	-- Lit storefront and a neon sign on the street side.
+	local col = pick(NEON)
+	lit(box(m, Vector3.new(w - 6, 9, 0.4), cf * CFrame.new(0, 5, -d / 2 - 0.3), rgb(255, 230, 180), M.Glass), 1)
+	sign(
+		m,
+		Vector3.new(math.min(w * 0.6, 30), 5, 1),
+		cf * CFrame.new(0, 12.5, -d / 2 - 0.8),
+		pick({ "CAFE", "HOTEL", "BAR", "SUSHI", "CLUB", "BANK", "GYM", "CINEMA", "NOODLES" }),
+		rgb(12, 12, 16),
+		col,
+		true
+	)
+	if random:NextNumber() < 0.5 then
+		local side = pick({ -1, 1 })
+		sign(m, Vector3.new(1, 26, 7), cf * CFrame.new(side * (w / 2 + 0.8), h * 0.6, -d / 2 + 6), "", col, col, true)
+	end
+end
+
+Kinds.DowntownTower = Kinds.Tower
+
+function Kinds.IndustrialWarehouse(m, c)
+	local w, d, h = random:NextNumber(80, 110), random:NextNumber(60, 85), random:NextNumber(26, 36)
+	local cf = c.cf * CFrame.new(0, 0, c.front(d, 14))
+	local wall = pick({ rgb(150, 155, 160), rgb(90, 110, 130), rgb(170, 160, 140), rgb(120, 125, 120) })
+	box(m, Vector3.new(w, h, d), cf * CFrame.new(0, h / 2, 0), wall, M.CorrodedMetal, true)
+	box(m, Vector3.new(w + 1, 2, d + 1), cf * CFrame.new(0, h + 1, 0), wall:Lerp(Color3.new(0, 0, 0), 0.3), M.Metal)
+	for i = -1, 1 do
+		box(m, Vector3.new(16, 18, 0.5), cf * CFrame.new(i * w * 0.3, 9, -d / 2 - 0.3), rgb(70, 72, 76), M.Metal)
+	end
+	lit(box(m, Vector3.new(w - 10, 3, 0.4), cf * CFrame.new(0, h - 5, -d / 2 - 0.3), rgb(150, 170, 180), M.Glass), 0.5)
+	sign(
+		m,
+		Vector3.new(26, 5, 1),
+		cf * CFrame.new(-w * 0.25, h - 4, -d / 2 - 1),
+		pick({ "LOGISTICS", "STEEL CO", "AUTO PARTS", "FREIGHT", "TUNING" }),
+		rgb(240, 240, 235),
+		rgb(30, 30, 35),
+		false
+	)
+	for _ = 1, 3 do
+		box(
+			m,
+			Vector3.new(6, 4, 6),
+			cf * CFrame.new(random:NextNumber(-w / 3, w / 3), h + 4, random:NextNumber(-d / 3, d / 3)),
+			rgb(160, 160, 165),
+			M.Metal
+		)
+	end
+end
+
+function Kinds.IndustrialFactory(m, c)
+	local w, d, h = random:NextNumber(70, 95), random:NextNumber(55, 75), random:NextNumber(30, 44)
+	local cf = c.cf * CFrame.new(0, 0, c.front(d, 14))
+	building(m, cf, w, d, h, 3, rgb(155, 85, 65), M.Brick, rgb(110, 125, 120), rgb(90, 90, 90))
+	for i = 1, random:NextInteger(1, 3) do
+		local sh = random:NextNumber(60, 95)
+		local p = cf * CFrame.new(w / 2 - 10 * i, h + sh / 2, d / 4)
+		shaped(
+			m,
+			Enum.PartType.Cylinder,
+			Vector3.new(sh, 7, 7),
+			p * CFrame.Angles(0, 0, math.pi / 2),
+			rgb(130, 75, 60),
+			M.Brick
+		)
+		box(m, Vector3.new(7.4, 3, 7.4), p * CFrame.new(0, sh / 2 - 6, 0), rgb(235, 235, 235), M.SmoothPlastic)
+	end
+end
+
+function Kinds.IndustrialDepot(m, c)
+	local cf = c.cf
+	box(m, Vector3.new(c.lot - 10, 0.6, c.lot - 10), cf * CFrame.new(0, 0.3, 0), rgb(110, 110, 105), M.Asphalt)
+	local colors = { rgb(190, 60, 45), rgb(40, 90, 160), rgb(220, 160, 40), rgb(60, 130, 80), rgb(200, 200, 200) }
+	for row = -1, 1 do
+		local stack = random:NextInteger(1, 3)
+		for s = 0, stack - 1 do
+			box(
+				m,
+				Vector3.new(40, 8.5, 8),
+				cf * CFrame.new(random:NextNumber(-4, 4), 4.25 + s * 8.6, row * 18),
+				pick(colors),
+				M.CorrodedMetal,
+				s == 0
+			)
+		end
+	end
+	box(m, Vector3.new(2, 40, 2), cf * CFrame.new(-28, 20, -30), rgb(230, 180, 30), M.Metal)
+	box(m, Vector3.new(2, 40, 2), cf * CFrame.new(-28, 20, 30), rgb(230, 180, 30), M.Metal)
+	box(m, Vector3.new(3, 3, 62), cf * CFrame.new(-28, 41, 0), rgb(230, 180, 30), M.Metal)
+end
+
+local function walkUp(m: Instance, c: Ctx, ghetto: boolean)
+	local w, d = random:NextNumber(30, 44), random:NextNumber(34, 46)
+	local floors = random:NextInteger(3, 5)
+	local h = floors * 11
+	local cf = c.cf * CFrame.new(0, 0, c.front(d, 6))
+	local wall = pick(BRICK)
+	if ghetto then
+		wall = wall:Lerp(rgb(90, 85, 80), 0.4)
+	end
+	building(m, cf, w, d, h, floors, wall, M.Brick, rgb(70, 80, 90), rgb(200, 190, 175))
+	box(m, Vector3.new(8, 1.5, 5), cf * CFrame.new(0, 0.75, -d / 2 - 2.5), rgb(170, 165, 160), M.Concrete)
+	box(m, Vector3.new(5, 8, 0.4), cf * CFrame.new(0, 4.5, -d / 2 - 0.3), rgb(60, 40, 30), M.Wood)
+	local esc = box(
+		m,
+		Vector3.new(w * 0.35, h - 10, 3),
+		cf * CFrame.new(w * 0.22, h / 2 + 4, -d / 2 - 1.6),
+		rgb(35, 35, 38),
+		M.DiamondPlate
+	)
+	esc.Transparency = 0.25
+	if random:NextNumber() < (if ghetto then 0.2 else 0.4) then
+		-- Mural on a side wall: a base colour and two shapes.
+		local side = pick({ -1, 1 })
+		local wcf = cf * CFrame.new(side * (w / 2 + 0.2), h * 0.45, 0) * CFrame.Angles(0, side * math.pi / 2, 0)
+		box(m, Vector3.new(d - 6, h * 0.6, 0.2), wcf, pick(NEON):Lerp(rgb(40, 40, 60), 0.3), M.SmoothPlastic)
+		shaped(
+			m,
+			Enum.PartType.Cylinder,
+			Vector3.new(0.3, h * 0.35, h * 0.35),
+			wcf * CFrame.new(-d * 0.15, 0, -0.1) * CFrame.Angles(0, math.pi / 2, 0),
+			pick(NEON),
+			M.SmoothPlastic
+		)
+		box(
+			m,
+			Vector3.new(d * 0.3, h * 0.1, 0.3),
+			wcf * CFrame.new(d * 0.15, -h * 0.1, -0.15),
+			pick(NEON),
+			M.SmoothPlastic
+		)
+	end
+	if ghetto or random:NextNumber() < 0.25 then
+		graffiti(m, cf * CFrame.new(random:NextNumber(-w / 4, -2), 6, -d / 2 - 0.5), w / 2)
+	end
+end
+
+function Kinds.HoodWalkUp(m, c)
+	walkUp(m, c, false)
+end
+
+function Kinds.HoodCornerStore(m, c)
+	local w, d, h = random:NextNumber(30, 40), random:NextNumber(28, 36), random:NextNumber(14, 22)
+	local cf = c.cf * CFrame.new(0, 0, c.front(d, 5))
+	building(m, cf, w, d, h, if h > 18 then 2 else 1, pick(BRICK), M.Brick, rgb(70, 80, 90), rgb(190, 185, 175))
+	lit(box(m, Vector3.new(w - 8, 7, 0.4), cf * CFrame.new(0, 4.5, -d / 2 - 0.3), rgb(255, 235, 190), M.Glass), 1)
+	local awning = pick({ rgb(200, 40, 40), rgb(30, 120, 60), rgb(240, 180, 30), rgb(30, 80, 170) })
+	box(
+		m,
+		Vector3.new(w - 2, 0.6, 6),
+		cf * CFrame.new(0, 9.5, -d / 2 - 3) * CFrame.Angles(math.rad(-15), 0, 0),
+		awning,
+		M.Fabric
+	)
+	sign(
+		m,
+		Vector3.new(w * 0.7, 4, 1),
+		cf * CFrame.new(0, 12.5, -d / 2 - 0.8),
+		pick({ "DELI", "24/7", "BODEGA", "GROCERY", "PIZZA", "CHICKEN", "PHONES" }),
+		rgb(15, 15, 20),
+		pick(NEON),
+		true
+	)
+end
+
+function Kinds.HoodCourt(m, c)
+	local cf = c.cf
+	local L, W = math.min(c.lot - 8, 64), math.min(c.lot - 12, 36)
+	box(m, Vector3.new(W, 0.6, L), cf * CFrame.new(0, 0.3, 0), rgb(60, 95, 140), M.Asphalt)
+	for _, z in { -L / 2 + 1, 0, L / 2 - 1 } do
+		box(m, Vector3.new(W - 2, 0.1, 0.6), cf * CFrame.new(0, 0.65, z), rgb(240, 240, 240), M.SmoothPlastic)
+	end
+	shaped(
+		m,
+		Enum.PartType.Cylinder,
+		Vector3.new(0.1, 12, 12),
+		cf * CFrame.new(0, 0.65, 0) * CFrame.Angles(0, 0, math.pi / 2),
+		rgb(220, 110, 40),
+		M.SmoothPlastic
+	)
+	for _, s in { -1, 1 } do
+		box(m, Vector3.new(0.8, 13, 0.8), cf * CFrame.new(0, 6.5, s * (L / 2 - 1)), rgb(60, 60, 65), M.Metal)
+		box(m, Vector3.new(6, 4, 0.3), cf * CFrame.new(0, 12, s * (L / 2 - 2)), rgb(245, 245, 245), M.SmoothPlastic)
+		box(m, Vector3.new(2, 0.3, 2), cf * CFrame.new(0, 10.2, s * (L / 2 - 3.4)), rgb(230, 90, 30), M.Metal)
+	end
+	chainLink(m, cf * CFrame.new(0, 0, -L / 2 - 2), W + 4, 12)
+	chainLink(m, cf * CFrame.new(0, 0, L / 2 + 2), W + 4, 12)
+	chainLink(m, cf * CFrame.new(-W / 2 - 2, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), L + 4, 12)
+	chainLink(m, cf * CFrame.new(W / 2 + 2, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), L + 4, 12)
+	lamp(m, cf * CFrame.new(W / 2 + 4, 0, 0) * CFrame.Angles(0, -math.pi / 2, 0))
+end
+
+function Kinds.GhettoProjects(m, c)
+	local w, d = random:NextNumber(55, 70), random:NextNumber(26, 32)
+	local floors = random:NextInteger(7, 11)
+	local h = floors * 10
+	local cf = c.cf * CFrame.new(0, 0, c.front(d, 10))
+	building(
+		m,
+		cf,
+		w,
+		d,
+		h,
+		floors,
+		pick({ rgb(135, 100, 80), rgb(120, 110, 100), rgb(150, 120, 95) }),
+		M.Brick,
+		rgb(55, 60, 65),
+		rgb(160, 155, 145)
+	)
+	box(m, Vector3.new(12, 10, 4), cf * CFrame.new(0, 5, -d / 2 - 2), rgb(130, 130, 125), M.Concrete)
+	graffiti(m, cf * CFrame.new(-w / 4, 5, -d / 2 - 0.5), w / 2)
+	graffiti(m, cf * CFrame.new(w / 3, 4, -d / 2 - 0.5), w / 3)
+	chainLink(m, cf * CFrame.new(0, 0, -d / 2 - 10), w, 8)
+end
+
+function Kinds.GhettoBoarded(m, c)
+	local w, d, h = random:NextNumber(28, 40), random:NextNumber(26, 36), random:NextNumber(12, 22)
+	local cf = c.cf * CFrame.new(0, 0, c.front(d, 5))
+	local wall = pick(BRICK):Lerp(rgb(80, 75, 70), 0.45)
+	box(m, Vector3.new(w, h, d), cf * CFrame.new(0, h / 2, 0), wall, M.Brick, true)
+	box(m, Vector3.new(w + 1, 1.5, d + 1), cf * CFrame.new(0, h + 0.75, 0), rgb(110, 105, 100), M.Concrete)
+	for i = -1, 1 do
+		local plank = box(
+			m,
+			Vector3.new(w / 3 - 2, 8, 0.4),
+			cf * CFrame.new(i * w / 3, 4.5, -d / 2 - 0.3) * CFrame.Angles(0, 0, math.rad(random:NextNumber(-4, 4))),
+			rgb(180, 150, 105),
+			M.Wood
+		)
+		plank.Color = plank.Color:Lerp(rgb(120, 100, 80), random:NextNumber(0, 0.5))
+	end
+	sign(
+		m,
+		Vector3.new(w * 0.6, 3.5, 0.6),
+		cf * CFrame.new(0, 11, -d / 2 - 0.5),
+		pick({ "CLOSED", "FOR LEASE", "NO VACANCY", "CASH 4 GOLD" }),
+		rgb(200, 190, 160),
+		rgb(120, 30, 30),
+		false
+	)
+	graffiti(m, cf * CFrame.new(random:NextNumber(-w / 4, w / 4), 3, -d / 2 - 0.7), w / 2)
+end
+
+function Kinds.GhettoLot(m, c)
+	local cf = c.cf
+	local s = c.lot - 12
+	box(m, Vector3.new(s, 0.5, s), cf * CFrame.new(0, 0.25, 0), rgb(120, 100, 75), M.Ground)
+	chainLink(m, cf * CFrame.new(0, 0, -s / 2), s, 9)
+	chainLink(m, cf * CFrame.new(-s / 2, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), s, 9)
+	for _ = 1, 4 do
+		local r = box(
+			m,
+			Vector3.new(random:NextNumber(3, 8), random:NextNumber(1, 3), random:NextNumber(3, 7)),
+			cf
+				* CFrame.new(random:NextNumber(-s / 3, s / 3), 1, random:NextNumber(-s / 3, s / 3))
+				* CFrame.Angles(0, random:NextNumber(0, 3), math.rad(10)),
+			rgb(140, 138, 132),
+			M.Concrete
+		)
+		r.CanCollide = false
+	end
+	for _ = 1, 3 do
+		shaped(
+			m,
+			Enum.PartType.Cylinder,
+			Vector3.new(2, 5, 5),
+			cf
+				* CFrame.new(random:NextNumber(-s / 3, s / 3), 2.5, random:NextNumber(-s / 3, s / 3))
+				* CFrame.Angles(0, random:NextNumber(0, 3), 0),
+			rgb(25, 25, 25),
+			M.Rubber
+		)
+	end
+	-- Burnt-out car shell.
+	local car = cf * CFrame.new(s / 5, 0, s / 6) * CFrame.Angles(0, random:NextNumber(0, 3), 0)
+	box(m, Vector3.new(7, 3, 15), car * CFrame.new(0, 2.5, 0), rgb(50, 40, 35), M.CorrodedMetal, true)
+	box(m, Vector3.new(6, 2.4, 7), car * CFrame.new(0, 5.2, 1), rgb(40, 35, 30), M.CorrodedMetal)
+end
+
+local function house(m: Instance, c: Ctx, duplex: boolean)
+	local w, d = if duplex then random:NextNumber(40, 48) else random:NextNumber(26, 34), random:NextNumber(22, 28)
+	local floors = if duplex or random:NextNumber() < 0.5 then 2 else 1
+	local h = floors * 10
+	local cf = c.cf * CFrame.new(if duplex then 0 else -6, 0, c.front(d, 20))
+	local wall = pick(PASTEL)
+	building(m, cf, w, d, h, floors, wall, M.WoodPlanks, rgb(120, 150, 170), rgb(250, 250, 250))
+	gable(m, cf, w, d, h, 8, pick({ rgb(70, 60, 55), rgb(90, 50, 45), rgb(60, 70, 80), rgb(110, 105, 100) }))
+	for _, x in (if duplex then { -w / 4, w / 4 } else { 0 }) do
+		box(
+			m,
+			Vector3.new(4, 7.5, 0.4),
+			cf * CFrame.new(x, 3.75, -d / 2 - 0.3),
+			pick({ rgb(150, 40, 40), rgb(40, 70, 120), rgb(60, 50, 40) }),
+			M.Wood
+		)
+	end
+	if not duplex then
+		box(
+			m,
+			Vector3.new(13, 10, d * 0.8),
+			cf * CFrame.new(w / 2 + 6.5, 5, d * 0.1),
+			wall:Lerp(Color3.new(1, 1, 1), 0.2),
+			M.WoodPlanks,
+			true
+		)
+		box(
+			m,
+			Vector3.new(11, 8, 0.4),
+			cf * CFrame.new(w / 2 + 6.5, 4, -d * 0.3 - 0.3),
+			rgb(235, 235, 235),
+			M.SmoothPlastic
+		)
+		-- Driveway from the garage to the kerb.
+		local garageFront = c.front(d, 20) - d * 0.3
+		local kerb = -(c.lot / 2 - STREET / 2)
+		box(
+			m,
+			Vector3.new(11, 0.3, garageFront - kerb),
+			c.cf * CFrame.new(w / 2, 0.2, (garageFront + kerb) / 2),
+			rgb(180, 178, 172),
+			M.Concrete
+		)
+	end
+	-- Yard: picket fence along the front with a gap for the path, a tree or two.
+	local fz = -(c.lot / 2 - 15)
+	local half = c.lot / 2 - 2
+	box(m, Vector3.new(half - 6, 3, 0.5), c.cf * CFrame.new(-half / 2 - 3, 1.5, fz), rgb(245, 245, 240), M.Wood)
+	box(
+		m,
+		Vector3.new(0.5, 3, c.lot - 18),
+		c.cf * CFrame.new(-half, 1.5, fz + (c.lot - 18) / 2),
+		rgb(245, 245, 240),
+		M.Wood
+	)
+	tree(m, (c.cf * CFrame.new(-half + 8, 0, fz + 8)).Position)
+	if random:NextNumber() < 0.5 then
+		tree(m, (c.cf * CFrame.new(half - 6, 0, c.lot / 2 - 8)).Position)
+	end
+end
+
+function Kinds.SuburbHouse(m, c)
+	house(m, c, false)
+end
+
+function Kinds.SuburbDuplex(m, c)
+	house(m, c, true)
+end
+
+function Kinds.SuburbShop(m, c)
+	local w, d, h = c.lot - 6, random:NextNumber(30, 40), random:NextNumber(14, 22)
+	local cf = c.cf * CFrame.new(0, 0, c.front(d, 6))
+	building(
+		m,
+		cf,
+		w,
+		d,
+		h,
+		if h > 18 then 2 else 1,
+		pick({ rgb(170, 95, 70), rgb(225, 215, 190), rgb(150, 160, 150), rgb(200, 170, 130) }),
+		pick({ M.Brick, M.Plaster }),
+		rgb(90, 110, 120),
+		rgb(240, 235, 225)
+	)
+	lit(box(m, Vector3.new(w - 8, 8, 0.4), cf * CFrame.new(0, 5, -d / 2 - 0.3), rgb(255, 235, 200), M.Glass), 1)
+	box(
+		m,
+		Vector3.new(w - 2, 0.6, 5),
+		cf * CFrame.new(0, 10, -d / 2 - 2.5) * CFrame.Angles(math.rad(-12), 0, 0),
+		pick({ rgb(180, 50, 50), rgb(40, 110, 80), rgb(40, 70, 140), rgb(230, 200, 80) }),
+		M.Fabric
+	)
+	sign(
+		m,
+		Vector3.new(w * 0.6, 4, 1),
+		cf * CFrame.new(0, 13, -d / 2 - 0.8),
+		pick({ "DINER", "BAKERY", "HARDWARE", "BARBER", "PHARMACY", "BOOKS", "TACOS", "ARCADE", "ICE CREAM" }),
+		rgb(250, 245, 230),
+		rgb(40, 40, 50),
+		false
+	)
+	lamp(m, c.cf * CFrame.new(w / 2, 0, -(c.lot / 2 - 15)) * CFrame.Angles(0, math.pi, 0))
+end
+
+function Kinds.SuburbMall(m, c)
+	local cf = c.cf
+	local s = c.lot - 20
+	box(m, Vector3.new(s, 0.4, s), cf * CFrame.new(0, 0.2, 0), rgb(60, 62, 66), M.Asphalt)
+	local w, d, h = s * 0.8, s * 0.45, 30
+	local mcf = cf * CFrame.new(0, 0, s * 0.22)
+	building(m, mcf, w, d, h, 2, rgb(225, 220, 210), M.Plaster, rgb(110, 150, 180), rgb(200, 90, 60))
+	lit(box(m, Vector3.new(30, 20, 30), mcf * CFrame.new(0, 10, -d / 2), rgb(140, 190, 220), M.Glass), 1)
+	sign(
+		m,
+		Vector3.new(60, 8, 1.5),
+		mcf * CFrame.new(0, h + 6, -d / 2),
+		"UNTITLED MALL",
+		rgb(15, 15, 20),
+		pick(NEON),
+		true
+	)
+	for i = -2, 2 do
+		for j = 0, 1 do
+			box(
+				m,
+				Vector3.new(0.4, 0.1, 16),
+				cf * CFrame.new(i * 18, 0.45, -s * 0.12 - j * 30),
+				rgb(240, 240, 240),
+				M.SmoothPlastic
+			)
+		end
+	end
+	for _, x in { -s / 3, 0, s / 3 } do
+		lamp(m, cf * CFrame.new(x, 0, -s * 0.27))
+	end
+	for _ = 1, 4 do
+		box(
+			m,
+			Vector3.new(8, 5, 8),
+			mcf * CFrame.new(random:NextNumber(-w / 3, w / 3), h + 2.5, random:NextNumber(-d / 4, d / 4)),
+			rgb(170, 170, 175),
+			M.Metal
+		)
+	end
+end
+
+function Kinds.SuburbGas(m, c)
+	local cf = c.cf
+	box(m, Vector3.new(c.lot - 4, 0.4, c.lot - 4), cf * CFrame.new(0, 0.2, 0), rgb(150, 150, 148), M.Concrete)
+	local brand = pick(NEON)
+	box(m, Vector3.new(36, 2.5, 22), cf * CFrame.new(0, 16, -6), rgb(240, 240, 240), M.SmoothPlastic)
+	box(m, Vector3.new(36.4, 1, 22.4), cf * CFrame.new(0, 15, -6), brand, M.Neon)
+	for _, k in { { -14, -14 }, { 14, -14 }, { -14, 2 }, { 14, 2 } } do
+		box(m, Vector3.new(1.2, 15, 1.2), cf * CFrame.new(k[1], 7.5, k[2]), rgb(220, 220, 220), M.Metal, true)
+	end
+	for _, x in { -7, 7 } do
+		box(m, Vector3.new(3, 6, 2), cf * CFrame.new(x, 3, -6), rgb(200, 40, 40), M.SmoothPlastic, true)
+	end
+	building(
+		m,
+		cf * CFrame.new(0, 0, c.lot / 2 - 16),
+		26,
+		14,
+		12,
+		1,
+		rgb(235, 235, 230),
+		M.Plaster,
+		rgb(140, 180, 200),
+		brand
+	)
+	box(m, Vector3.new(1.5, 26, 1.5), cf * CFrame.new(c.lot / 2 - 6, 13, -c.lot / 2 + 8), rgb(60, 60, 65), M.Metal)
+	sign(
+		m,
+		Vector3.new(10, 8, 1),
+		cf * CFrame.new(c.lot / 2 - 6, 28, -c.lot / 2 + 8),
+		"GAS",
+		rgb(15, 15, 20),
+		brand,
+		true
+	)
+end
+
+local function fields(m: Instance, c: Ctx)
+	local crops = { rgb(200, 180, 90), rgb(110, 150, 70), rgb(140, 110, 70), rgb(160, 175, 80) }
+	local crop = pick(crops)
+	box(
+		m,
+		Vector3.new(c.lot - 10, 0.3, c.lot * 0.9),
+		c.cf * CFrame.new(0, 0.35, c.lot * 0.55),
+		crop,
+		if crop == crops[3] then M.Ground else M.Grass
+	)
+end
+
+function Kinds.RuralFarmhouse(m, c)
+	local cf = c.cf * CFrame.new(0, 0, c.front(26, 20))
+	building(m, cf, 34, 26, 18, 2, rgb(240, 238, 230), M.WoodPlanks, rgb(110, 140, 160), rgb(250, 250, 250))
+	gable(m, cf, 34, 26, 18, 9, rgb(80, 60, 55))
+	box(m, Vector3.new(34, 0.8, 8), cf * CFrame.new(0, 1, -17), rgb(150, 120, 90), M.WoodPlanks)
+	box(m, Vector3.new(34, 0.6, 8), cf * CFrame.new(0, 10, -17), rgb(240, 238, 230), M.WoodPlanks)
+	tree(m, (cf * CFrame.new(-26, 0, -6)).Position, 1.4)
+	fields(m, c)
+end
+
+function Kinds.RuralBarn(m, c)
+	local cf = c.cf * CFrame.new(0, 0, c.front(46, 18))
+	local red = rgb(155, 40, 35)
+	box(m, Vector3.new(36, 22, 46), cf * CFrame.new(0, 11, 0), red, M.WoodPlanks, true)
+	-- Gambrel-ish roof: two steep wedges and a shallow cap, ridge along the barn's length.
+	local rcf = cf * CFrame.Angles(0, math.pi / 2, 0)
+	wedge(m, Vector3.new(47, 10, 10), rcf * CFrame.new(0, 27, -13), rgb(70, 70, 75), M.Metal)
+	wedge(
+		m,
+		Vector3.new(47, 10, 10),
+		rcf * CFrame.new(0, 27, 13) * CFrame.Angles(0, math.pi, 0),
+		rgb(70, 70, 75),
+		M.Metal
+	)
+	gable(m, rcf * CFrame.new(0, 10, 0), 45, 16, 22, 6, rgb(70, 70, 75))
+	box(m, Vector3.new(16, 16, 0.5), cf * CFrame.new(0, 8, -23.3), rgb(130, 32, 30), M.WoodPlanks)
+	box(m, Vector3.new(17, 1, 0.6), cf * CFrame.new(0, 16.3, -23.4), rgb(245, 245, 240), M.Wood)
+	box(
+		m,
+		Vector3.new(21, 1, 0.6),
+		cf * CFrame.new(0, 8, -23.4) * CFrame.Angles(0, 0, math.rad(45)),
+		rgb(245, 245, 240),
+		M.Wood
+	)
+	box(
+		m,
+		Vector3.new(21, 1, 0.6),
+		cf * CFrame.new(0, 8, -23.4) * CFrame.Angles(0, 0, math.rad(-45)),
+		rgb(245, 245, 240),
+		M.Wood
+	)
+	fields(m, c)
+end
+
+function Kinds.RuralSilo(m, c)
+	local cf = c.cf * CFrame.new(0, 0, c.front(16, 20))
+	for i, x in { -9, 10 } do
+		local h = if i == 1 then 52 else 40
+		shaped(
+			m,
+			Enum.PartType.Cylinder,
+			Vector3.new(h, 15, 15),
+			cf * CFrame.new(x, h / 2, 0) * CFrame.Angles(0, 0, math.pi / 2),
+			rgb(200, 200, 205),
+			M.Metal
+		).CanCollide =
+			true
+		shaped(m, Enum.PartType.Ball, Vector3.one * 15, cf * CFrame.new(x, h, 0), rgb(170, 175, 180), M.Metal)
+	end
+	box(m, Vector3.new(50, 3.5, 0.5), cf * CFrame.new(0, 1.75, -16), rgb(130, 100, 70), M.Wood)
+	fields(m, c)
+end
+
+-------------------------------------------------------------------------------------------------
+
+local function kitTemplate(kind: string): Model?
+	local node: Instance? = ReplicatedStorage:FindFirstChild("Assets")
+	for _, step in { "Nafis", "ZoneKit", kind } do
+		node = node and node:FindFirstChild(step)
+	end
+	return if node and node:IsA("Model") then node else nil
+end
+
+local GROUND: { [string]: { Color3 | Enum.Material } } = {
+	Downtown = { rgb(190, 185, 178), M.Pavement },
+	Skyscraper = { rgb(185, 182, 176), M.Pavement },
+	Industrial = { rgb(120, 118, 112), M.Concrete },
+	Hood = { rgb(160, 155, 148), M.Concrete },
+	Ghetto = { rgb(130, 122, 110), M.Concrete },
+	Suburb = { rgb(95, 140, 70), M.Grass },
+}
+
+-- Network roads (radials, rings, links, ramps) from the interchange path data, as ZonePlan
+-- lines; the two rings from ZonePlan when that data is missing.
+local function networkRoads(): { any }
+	local folder = workspace:WaitForChild("Nafis", 60)
+	local interchanges = folder and folder:WaitForChild("Interchanges", 60)
+	local holder = interchanges and interchanges:WaitForChild("InterchangePathData", 30)
+	if holder and holder:IsA("StringValue") then
+		local ok, data = pcall(HttpService.JSONDecode, HttpService, holder.Value)
+		if ok and type(data) == "table" and type(data.paths) == "table" then
+			local lines = {}
+			for _, path in data.paths do
+				local pts = {}
+				for _, q in path.points or {} do
+					table.insert(pts, { q[1], -q[3] })
+				end
+				if #pts >= 2 then
+					table.insert(lines, { points = pts, half = (tonumber(path.width) or 40) / 2 + 6 })
+				end
+			end
+			return lines
+		end
+	end
+	warn("[Districts] no InterchangePathData: keeping clear of the two rings only")
+	return ZonePlan.RingLines()
+end
+
+-- The city grid as a keep-out rect in (x, a).
+local function cityRect(): { Districts.Rect }
+	local xs, as = {}, {}
+	for _, side in { "E", "W" } :: { CityLayout.Side } do
+		for _, along in { CityLayout.Start - 250, CityLayout.End + 250 } do
+			local p = CityLayout.Point(
+				CityLayout.AvenueX(side, CityLayout.Avenues - 1) + (if side == "E" then 200 else -200),
+				along
+			)
+			table.insert(xs, p.X)
+			table.insert(as, -p.Z)
+		end
+	end
+	return {
+		{
+			x0 = math.min(table.unpack(xs)),
+			x1 = math.max(table.unpack(xs)),
+			a0 = math.min(table.unpack(as)),
+			a1 = math.max(table.unpack(as)),
+		},
+	}
+end
+
+local function setNight(night: boolean)
+	local warm = { rgb(120, 95, 55), rgb(110, 105, 90), rgb(95, 100, 115) }
+	for i, w in windowsLit do
+		if w.part.Parent then
+			w.part.Material = if night then M.Neon else M.Glass
+			w.part.Color = if night then warm[1 + i % #warm] else w.day
+		end
+		if i % 500 == 0 then
+			task.wait()
+		end
+	end
+	for i, light in lampLights do
+		light.Enabled = night
+		local head = lampHeads[i]
+		head.Material = if night then M.Neon else M.SmoothPlastic
+		if i % 500 == 0 then
+			task.wait()
+		end
+	end
+end
+
+function DistrictBuilder.Start()
+	task.spawn(function()
+		local root = Instance.new("Folder")
+		root.Name = "Districts"
+		root:SetAttribute("Owner", "Abdur")
+		local abdur = workspace:FindFirstChild("Abdur") or Instance.new("Folder")
+		abdur.Name = "Abdur"
+		abdur.Parent = workspace
+		root.Parent = abdur
+
+		local roads = networkRoads()
+		local hoods = Districts.Hoods(ZonePlan, roads, cityRect(), SEED)
+		-- Downtown last, so the Skyline towers have stood up and get skipped round.
+		table.sort(hoods, function(p, q)
+			return (p.zone == "Downtown" and 1 or 0) < (q.zone == "Downtown" and 1 or 0)
+		end)
+
+		local rayParams = RaycastParams.new()
+		rayParams.FilterType = Enum.RaycastFilterType.Exclude
+		rayParams.FilterDescendantsInstances = { root }
+		rayParams.IgnoreWater = false
+		local overlap = OverlapParams.new()
+		overlap.FilterType = Enum.RaycastFilterType.Exclude
+		overlap.FilterDescendantsInstances = { root }
+
+		local built, skipped = 0, 0
+		local folders: { [string]: Folder } = {}
+		for _, hood in hoods do
+			local X, Z = hood.x, -hood.a
+			local hit = workspace:Raycast(Vector3.new(X, 1500, Z), Vector3.new(0, -3000, 0), rayParams)
+			-- No ground, water, or a roof (a Skyline tower) instead of the ground: skip.
+			local blocked = not hit or hit.Material == M.Water or math.abs(hit.Position.Y) > 200
+			local y = if hit then hit.Position.Y else 0
+			if not blocked then
+				local size = Vector3.new(hood.spanX + 30, 300, hood.spanA + 30)
+				blocked = #workspace:GetPartBoundsInBox(CFrame.new(X, y + 155, Z), size, overlap) > 0
+			end
+			if blocked then
+				skipped += 1
+			else
+				currentZone = hood.zone
+				local folder = folders[hood.zone]
+				if not folder then
+					folder = Instance.new("Folder")
+					folder.Name = hood.zone
+					folder.Parent = root
+					folders[hood.zone] = folder
+				end
+				local model = Instance.new("Model")
+				model.Name = `{hood.zone}Block`
+				model.ModelStreamingMode = if hood.zone == "Skyscraper"
+					then Enum.ModelStreamingMode.Persistent
+					else Enum.ModelStreamingMode.Atomic
+				local centre = CFrame.new(X, y, Z)
+				local ground = GROUND[hood.zone]
+				if ground then
+					box(
+						model,
+						Vector3.new(hood.spanX + 30, 1, hood.spanA + 30),
+						centre * CFrame.new(0, 0.5, 0),
+						ground[1] :: Color3,
+						ground[2] :: Enum.Material
+					)
+				end
+				local lot = hood.sites[1].lot
+				local streetAlongX = not hood.turned -- untouched rows step along x
+				local length = if streetAlongX then hood.spanX + 30 else hood.spanA + 30
+				local single = #hood.sites == 1 or Districts.Layout[hood.zone].rows == 1
+				if not single and hood.zone ~= "Skyscraper" then
+					local street = if streetAlongX
+						then Vector3.new(length, 0.3, STREET)
+						else Vector3.new(STREET, 0.3, length)
+					box(model, street, centre * CFrame.new(0, 1.1, 0), rgb(55, 57, 60), M.Asphalt)
+					-- Lamp posts along both kerbs, staggered.
+					for k = -length / 2 + 20, length / 2 - 20, 90 do
+						for _, s in { -1, 1 } do
+							local offset = if streetAlongX
+								then Vector3.new(k + s * 22, 1, s * (STREET / 2 + 3))
+								else Vector3.new(s * (STREET / 2 + 3), 1, k + s * 22)
+							local pos = centre.Position + offset
+							lamp(
+								model,
+								CFrame.lookAt(
+									pos,
+									Vector3.new(X, pos.Y, Z)
+										+ (
+											if streetAlongX
+												then Vector3.new(offset.X, 0, 0)
+												else Vector3.new(0, 0, offset.Z)
+										)
+								)
+							)
+						end
+					end
+				elseif hood.zone == "Rural" then
+					local lane = if streetAlongX then Vector3.new(length, 0.3, 14) else Vector3.new(14, 0.3, length)
+					local f = hood.sites[1].face
+					box(
+						model,
+						lane,
+						centre * CFrame.new(f[1] * (lot / 2 + 4), 0.3, -f[2] * (lot / 2 + 4)),
+						rgb(140, 115, 85),
+						M.Ground
+					)
+				end
+				for _, site in hood.sites do
+					local pos = Vector3.new(site.x, y + 1, -site.a)
+					local cf = CFrame.lookAt(pos, pos + Vector3.new(site.face[1], 0, -site.face[2]))
+					local siteLot = site.lot
+					local ctx: Ctx = {
+						cf = cf,
+						lot = siteLot,
+						front = function(d: number, setback: number): number
+							return -((siteLot / 2 - STREET / 2) - setback - d / 2)
+						end,
+					}
+					local kit = kitTemplate(site.kind)
+					if kit then
+						local clone = kit:Clone()
+						clone:PivotTo(cf)
+						clone.Parent = model
+					else
+						local build = Kinds[site.kind]
+						if build then
+							build(model, ctx)
+						end
+					end
+				end
+				model.Parent = folder
+				built += 1
+			end
+			task.wait()
+		end
+		local summary = {}
+		local total = 0
+		for zone, n in partCount do
+			table.insert(summary, `{zone} {n}`)
+			total += n
+		end
+		print(
+			`[Districts] built {built} neighbourhoods ({skipped} skipped: overlap / water), {total} parts: {table.concat(
+				summary,
+				", "
+			)}`
+		)
+
+		Lighting:GetAttributeChangedSignal("IsNight"):Connect(function()
+			setNight(Lighting:GetAttribute("IsNight") == true)
+		end)
+		if Lighting:GetAttribute("IsNight") == true then
+			setNight(true)
+		end
+	end)
+end
+
+return DistrictBuilder
