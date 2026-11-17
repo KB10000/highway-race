@@ -46,7 +46,7 @@ from pedalboard import (Compressor, HighpassFilter, LowpassFilter, LowShelfFilte
                         PeakFilter, Reverb)
 from pedalboard.io import AudioFile
 from scipy.ndimage import median_filter, uniform_filter1d
-from scipy.signal import find_peaks, istft, resample_poly, stft, welch
+from scipy.signal import butter, find_peaks, istft, resample_poly, sosfiltfilt, stft, welch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
@@ -65,6 +65,7 @@ HPF = {"gear_whine": 120, "reverse_whine": 120, "boost_hiss": 150, "blowoff": 12
        "cooling_fan": 60, "tick_down": 200, "clutch": 60, "throttle_snap": 80, "intake_roar": 40,
        "motor_whine": 80}
 MAX_LADDER_SECS = 12
+ROAR_MAX = 0.6
 # Per-car voice, from review. Applied to the engine's own voice only (not whines, fans, ticks,
 # turbo hardware). low = low shelf dB at 110 Hz (chest), growl = broad peak dB at 700 Hz (the
 # bark / snarl), drive = parallel tanh saturation blend 0..1 (aggression without phase smear).
@@ -335,33 +336,47 @@ def mix_take(x, rate, clip, loop, spec, meter):
 TIMBRE_SHARE = 0.35  # share of the rpm change (in log terms) done by resampling; the rest by PSOLA
 
 
-def psola(x, period, ratio):
-    """Change the firing rate of a quasi-periodic engine signal by `ratio` while keeping its
-    length and its resonances (TD-PSOLA with a constant period: Hann grains two periods long
-    taken every `period` samples, laid down every `period / ratio`)."""
-    p0 = max(4, int(round(period)))
+def pulse_marks(x, rate, period):
+    """Sample positions of the combustion pulses: the signal low-passed just above the firing
+    rate, so each pulse is one bump, then its peaks at least 0.7 periods apart."""
+    f0 = rate / period
+    sos = butter(2, min(0.45 * rate, 1.6 * f0), btype="low", fs=rate, output="sos")
+    y = sosfiltfilt(sos, x)
+    marks, _ = find_peaks(y, distance=max(2, int(0.7 * period)))
+    return marks
+
+
+def psola(x, rate, period, ratio):
+    """Pitch-synchronous TD-PSOLA: change the firing rate by `ratio`, keep length and
+    resonances. Grains are cut at the real combustion pulses (so they never drift against
+    them, which is what made the old fixed-grid version warble) and are two output periods
+    long when raising the rate (no smearing of several pulses into one), two input periods
+    when lowering it (pulses spread apart, as on a slower engine)."""
+    marks = pulse_marks(x, rate, period)
+    if len(marks) < 4:
+        return x
+    p0 = float(np.median(np.diff(marks)))
     p1 = p0 / ratio
-    win = np.hanning(2 * p0).astype(np.float32)
-    out = np.zeros(len(x) + 2 * p0, np.float32)
-    norm = np.zeros_like(out)
-    t = float(p0)
-    while t < len(x) - p0:
-        src = int(round(t / p0)) * p0  # nearest analysis mark
-        src = min(max(src, p0), len(x) - p0)
-        g = x[src - p0 : src + p0] * win
+    h = int(max(4, round(min(p0, p1))))
+    win = np.hanning(2 * h).astype(np.float32)
+    out = np.zeros(len(x) + 2 * h, np.float32)
+    t = float(marks[0])
+    while t < len(x) - h:
+        m = int(marks[np.argmin(np.abs(marks - t))])  # pulse nearest the same moment in the source
+        if m - h < 0 or m + h > len(x):
+            t += p1
+            continue
         d = int(round(t))
-        out[d - p0 : d + p0] += g
-        norm[d - p0 : d + p0] += win
+        out[d - h : d + h] += x[m - h : m + h] * win
         t += p1
-    norm[norm < 1e-3] = 1.0
-    return (out / norm)[: len(x)]
+    return out[: len(x)]
 
 
 def repitch(x, rate, hz, ratio):
     """Firing rate x ratio: most of it by PSOLA (resonances stay put, as on a real engine), the
     rest by resampling (the natural brightening with rpm)."""
     rr = ratio**TIMBRE_SHARE
-    y = psola(x, rate / hz, ratio / rr)
+    y = psola(x, rate, rate / hz, ratio / rr)
     return resample(y, rr)
 
 
@@ -456,6 +471,11 @@ def main():
             return hz
         return hz * 2 ** round(med - np.log2(hz))
 
+    roar = []
+    for key in ("rasp", "intake_roar"):
+        e = report["clips"].get(key)
+        if e:
+            roar.append(cache[e["pick"]][0])
     info = {}
     for i, (name, rpm, fam) in enumerate(points):
         ts = pool(fam)
@@ -474,7 +494,19 @@ def main():
             ratio = target / hz
             parts.append(repitch(y, rate, hz, ratio))
             used.append({"take": t["take"], "pulseHz": round(hz, 1), "ratio": round(ratio, 2)})
-        z = seamless(xfade_chain(parts, rate)[: int(MAX_LADDER_SECS * rate)], rate, 0.12)
+        z = xfade_chain(parts, rate)[: int(MAX_LADDER_SECS * rate)]
+        # High rpm: a real engine near redline is mostly broadband roar, not one clean pitched
+        # tone. Blend in the roar layers (rasp + intake roar, lightly brightened) from 45% of
+        # redline up, equal-power, up to ROAR_MAX (half that off throttle).
+        w = min(ROAR_MAX, max(0.0, (rpm / spec["red"] - 0.45) / 0.55 * ROAR_MAX))
+        if fam == "off":
+            w *= 0.5
+        if w > 0 and roar:
+            tex = np.concatenate([resample(r, (target / 120.0) ** 0.25) for r in roar])
+            tex = np.tile(tex, int(np.ceil(len(z) / len(tex))))[: len(z)]
+            tex *= np.sqrt(np.mean(z**2)) / (np.sqrt(np.mean(tex**2)) + 1e-9)
+            z = (np.sqrt(1 - w * w) * z + w * tex).astype(np.float32)
+        z = seamless(z, rate, 0.12)
         z = level(z, rate, pyln.Meter(rate), True, LOOP_LUFS + FAMILY_TRIM.get(fam, 0.0))
         save(z, rate, os.path.join(lad, name + ".mp3"))
         info[name] = {"rpm": rpm, "firingHz": round(target, 1), "secs": round(len(z) / rate, 2), "from": used}
