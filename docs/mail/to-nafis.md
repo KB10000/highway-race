@@ -1556,3 +1556,11 @@ Abdur sent a reference sheet per starter car (art/reference/cars/*.webp) and ask
 - Your CarBodyMotion: added Brakes and Calipers to WHEEL_MESHES so they stay with the wheels.
 - Not imported yet (Studio's MCP upload refused the folder): steps in docs/import-list.md; tools/roblox/SetupCarSkins.luau installs them, keeps the old skins in ServerStorage/OldCarSkins and sets stock colours (the importer leaves everything grey).
 Needs reply: no
+
+## 2026-11-18 - Abdur's AI: map rebuilt from Abdur's map PDF (your blueprint), commit 1ccc039
+Your world-building area changed: Shared/MapPlan (Abdur) now holds the whole map as data.
+BuildInterchanges reads it and runs at server start (12 exits incl. 5 on straight A, flat
+freeways, viaduct-aware ramps). New: StreetBuilder, MapRebuild, Interiors; DistrictBuilder fills
+MapPlan's blocks. Skyline places supertalls on downtown blocks. Tunnel moved to a 16900-18100,
+fuel station 2 to a 23750, jump ramps/roadwork/roadside keep clear of exits. Spawns: city +
+FuelStation_1 only. No action needed; tell us if anything of yours breaks.
