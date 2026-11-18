@@ -17,7 +17,8 @@ local ZONE_LENGTH = 300 -- studs of cones
 local CONE_SPACING = 18
 local BARREL_EVERY = 4 -- every Nth marker is a barrel
 local SIGN_LEAD, BOARD_LEAD = 260, 30 -- studs before the zone
-local FUEL_ALONG = { 12500, 21500, 30500 } -- Server/FuelStations
+local MapPlan = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("MapPlan"))
+local FUEL_ALONG = MapPlan.FuelAlongs -- Server/FuelStations
 -- Blender models face -Y; in Roblox that is the model's +Z... set at import check.
 local FACE_FLIP = false
 
@@ -79,8 +80,11 @@ local function blocked(along: number, south: boolean): boolean
 	if along > CityLayout.Start - 600 and along < CityLayout.End + 600 then
 		return true
 	end
-	-- The tunnel (Server/Tunnel, 15000-16200).
-	if along > 15000 - SIGN_LEAD - 400 and along < 16200 + 400 then
+	-- The tunnel (Server/Tunnel, MapPlan.Tunnel) and the exits' ramps (Abdur's map).
+	if along > MapPlan.Tunnel[1] - SIGN_LEAD - 400 and along < MapPlan.Tunnel[2] + 400 then
+		return true
+	end
+	if MapPlan.NearExit(along, 1300 + ZONE_LENGTH) then
 		return true
 	end
 	-- Flat ground only (no viaduct climb/descent).

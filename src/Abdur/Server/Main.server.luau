@@ -20,7 +20,11 @@ local NitroDemolition = require(script.Parent.NitroDemolition)
 local NpcRigs = require(script.Parent.NpcRigs)
 local DistrictBuilder = require(script.Parent.DistrictBuilder)
 local Unstick = require(script.Parent.Unstick)
+local MapRebuild = require(script.Parent.MapRebuild)
+local Interiors = require(script.Parent.Interiors)
 
+MapRebuild.Start() -- Abdur's map: freeways, streets, city doors, outskirts (Shared/MapPlan)
+Interiors.Start() -- door prompts -> shared furnished rooms
 NpcRigs.Start() -- builds the uniformed police / SWAT / army characters in the background
 Scoring.Start()
 Police.Start()
@@ -36,7 +40,7 @@ Hazards.Start() -- oil tankers blow up (with you) when you crash into one
 CountrysidePlanter.Start() -- forests + fields round the beltway (Shared/Countryside, same as the map)
 NitroDemolition.Start() -- nitro blasts straight through cars (Rocket League style)
 Unstick.Start() -- "Stuck? Press R": puts a wedged car back on the nearest lane (after Police)
-DistrictBuilder.Start() -- downtown, skyscraper ends, hoods, ghettos, suburbs, farms (Shared/Districts)
+DistrictBuilder.Start() -- fills MapPlan's blocks: downtown towers, industry, hoods, ghettos, suburbs, farms, fields
 
 -- The live coach (Client/Tutorial) asks for a short 1-star chase to teach escaping. Only
 -- when the player isn't wanted already, at most once every 30 s and twice per session

@@ -32,11 +32,21 @@ if CityLayout.Moved() then
 end
 local NAMES = { "Spire", "Needle", "Twist", "Drum", "Slab", "Obelisk" }
 
+-- Abdur's map (2026-11-17): the supertalls stand on downtown blocks between the new streets
+-- (Abdur/MapPlan), placed once those streets are built (Abdur/MapRebuild sets StreetsReady).
+-- "SkylineDone" on Workspace.Nafis tells Abdur/DistrictBuilder which blocks are taken.
+local MapPlan = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("MapPlan"))
+local nafisRoot = workspace:WaitForChild("Nafis")
+local function done()
+	nafisRoot:SetAttribute("SkylineDone", true)
+end
+
 local assets = ReplicatedStorage:WaitForChild("Assets", 30)
 local skyline = assets and assets:WaitForChild("Nafis", 30)
 skyline = skyline and skyline:WaitForChild("Skyline", 30)
 if not skyline then
 	print("[Skyline] Assets/Nafis/Skyline not imported yet (docs/import-list.md); no supertalls")
+	done()
 	return
 end
 
@@ -58,11 +68,19 @@ folder:SetAttribute("Owner", "Nafis")
 -- Things a tower may not overlap: interchange roads, the beltway's map (except the ground),
 -- the city's buildings and props.
 local blockers: { Instance } = {}
+local abdurRoot = workspace:WaitForChild("Abdur", 120)
+if abdurRoot and not abdurRoot:GetAttribute("StreetsReady") then
+	abdurRoot:GetAttributeChangedSignal("StreetsReady"):Wait()
+end
 for _, name in { "Interchanges", "City", "Map" } do
 	local found = root:FindFirstChild(name)
 	if found then
 		table.insert(blockers, found)
 	end
+end
+local streets = abdurRoot and abdurRoot:FindFirstChild("Streets")
+if streets then
+	table.insert(blockers, streets)
 end
 local params = OverlapParams.new()
 params.FilterType = Enum.RaycastFilterType.Include
@@ -88,22 +106,42 @@ for _, name in NAMES do
 end
 if #templates == 0 then
 	print("[Skyline] no tower models in Assets/Nafis/Skyline")
+	done()
 	return
 end
 
 local random = Random.new(SEED)
 local placed = 0
+if CityLayout.Moved() then
+	-- one supertall on every other downtown block big enough for it
+	DISTRICTS = {}
+	for i, b in MapPlan.Get().blocks do
+		if b.zone == "Downtown" and i % 2 == 0 then
+			local template = templates[random:NextInteger(1, #templates)]
+			local _, size = template:GetBoundingBox()
+			local w, d = b.x1 - b.x0, b.a1 - b.a0
+			if math.min(w, d) >= math.max(size.X, size.Z) + 10 then
+				local x, a = (b.x0 + b.x1) / 2, (b.a0 + b.a1) / 2
+				table.insert(
+					DISTRICTS,
+					{ name = "Block", x0 = x, x1 = x, a0 = a, a1 = a, fill = 1, template = template }
+				)
+			end
+		end
+	end
+end
 for _, d in DISTRICTS do
 	for x = d.x0, d.x1, SPACING do
 		for a = d.a0, d.a1, SPACING do
 			if random:NextNumber() > d.fill then
 				continue
 			end
-			local px = x + random:NextNumber(-JITTER, JITTER)
-			local pa = a + random:NextNumber(-JITTER, JITTER)
-			local template = templates[random:NextInteger(1, #templates)]
+			local jitter = if (d :: any).template then 0 else JITTER
+			local px = x + random:NextNumber(-jitter, jitter)
+			local pa = a + random:NextNumber(-jitter, jitter)
+			local template = (d :: any).template or templates[random:NextInteger(1, #templates)]
 			local _, size = template:GetBoundingBox()
-			local footprint = math.max(size.X, size.Z) + 40
+			local footprint = math.max(size.X, size.Z) + (if (d :: any).template then 4 else 40)
 			local ground = Highway.Origin + Highway.Direction * pa + Highway.GetRight() * px
 			ground = Vector3.new(ground.X, Highway.Origin.Y - 0.2, ground.Z)
 			if not clear(ground, Vector3.new(footprint, 100, footprint)) then
@@ -139,3 +177,4 @@ end
 
 folder.Parent = root
 print("[Skyline] placed", placed, "supertalls")
+done()

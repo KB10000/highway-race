@@ -16,11 +16,9 @@
 
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local HttpService = game:GetService("HttpService")
 
-local Districts = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Districts"))
-local ZonePlan = require(ReplicatedStorage:WaitForChild("Nafis"):WaitForChild("ZonePlan"))
-local CityLayout = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CityLayout"))
+local MapPlan = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("MapPlan"))
+local Interiors = require(script.Parent.Interiors)
 
 local DistrictBuilder = {}
 
@@ -973,55 +971,6 @@ local GROUND: { [string]: { Color3 | Enum.Material } } = {
 	Suburb = { rgb(95, 140, 70), M.Grass },
 }
 
--- Network roads (radials, rings, links, ramps) from the interchange path data, as ZonePlan
--- lines; the two rings from ZonePlan when that data is missing.
-local function networkRoads(): { any }
-	local folder = workspace:WaitForChild("Nafis", 60)
-	local interchanges = folder and folder:WaitForChild("Interchanges", 60)
-	local holder = interchanges and interchanges:WaitForChild("InterchangePathData", 30)
-	if holder and holder:IsA("StringValue") then
-		local ok, data = pcall(HttpService.JSONDecode, HttpService, holder.Value)
-		if ok and type(data) == "table" and type(data.paths) == "table" then
-			local lines = {}
-			for _, path in data.paths do
-				local pts = {}
-				for _, q in path.points or {} do
-					table.insert(pts, { q[1], -q[3] })
-				end
-				if #pts >= 2 then
-					table.insert(lines, { points = pts, half = (tonumber(path.width) or 40) / 2 + 6 })
-				end
-			end
-			return lines
-		end
-	end
-	warn("[Districts] no InterchangePathData: keeping clear of the two rings only")
-	return ZonePlan.RingLines()
-end
-
--- The city grid as a keep-out rect in (x, a).
-local function cityRect(): { Districts.Rect }
-	local xs, as = {}, {}
-	for _, side in { "E", "W" } :: { CityLayout.Side } do
-		for _, along in { CityLayout.Start - 250, CityLayout.End + 250 } do
-			local p = CityLayout.Point(
-				CityLayout.AvenueX(side, CityLayout.Avenues - 1) + (if side == "E" then 200 else -200),
-				along
-			)
-			table.insert(xs, p.X)
-			table.insert(as, -p.Z)
-		end
-	end
-	return {
-		{
-			x0 = math.min(table.unpack(xs)),
-			x1 = math.max(table.unpack(xs)),
-			a0 = math.min(table.unpack(as)),
-			a1 = math.max(table.unpack(as)),
-		},
-	}
-end
-
 local function setNight(night: boolean)
 	local warm = { rgb(120, 95, 55), rgb(110, 105, 90), rgb(95, 100, 115) }
 	for i, w in windowsLit do
@@ -1043,151 +992,367 @@ local function setNight(night: boolean)
 	end
 end
 
+-- Lot layout per zone: lot width along the street, kinds (two back-to-back rows per block).
+local LOTS: { [string]: { width: number, kinds: { string } } } = {
+	Industrial = {
+		width = 150,
+		kinds = { "IndustrialWarehouse", "IndustrialWarehouse", "IndustrialFactory", "IndustrialDepot" },
+	},
+	Hood = { width = 78, kinds = { "HoodWalkUp", "HoodWalkUp", "HoodWalkUp", "HoodCornerStore", "HoodCourt" } },
+	Ghetto = {
+		width = 80,
+		kinds = { "GhettoProjects", "GhettoProjects", "GhettoBoarded", "GhettoBoarded", "GhettoLot", "HoodWalkUp" },
+	},
+	Suburb = { width = 76, kinds = { "SuburbHouse", "SuburbHouse", "SuburbHouse", "SuburbHouse", "SuburbDuplex" } },
+}
+local DOOR_FOR: { [string]: string } = {
+	HoodCornerStore = "Shop",
+	GhettoBoarded = "Shop",
+	SuburbShop = "Shop",
+	SuburbMall = "Mall",
+	SuburbGas = "Shop",
+	HoodCourt = "Club",
+}
+local DOWNTOWN = { "Tower", "TowerSlim", "TowerPlaza", "DowntownMidrise", "DowntownMidrise" }
+
+-- World CFrame for (x, a) facing (fx, fa), on the ground.
+local function at(x: number, a: number, fx: number, fa: number): CFrame
+	local pos = Vector3.new(x, 1, -a)
+	return CFrame.lookAt(pos, pos + Vector3.new(fx, 0, -fa))
+end
+
+-- Builds one lot: the kind, then a door on its street face (found by a ray from the street).
+local function buildLot(parent: Instance, kind: string, cf: CFrame, lot: number, depth: number, seed: number): boolean
+	local lotModel = Instance.new("Model")
+	lotModel.Name = kind
+	local ctx: Ctx = {
+		cf = cf,
+		lot = lot,
+		front = function(d: number, setback: number): number
+			return -(depth / 2 - setback - d / 2)
+		end,
+	}
+	local kit = kitTemplate(kind)
+	if kit then
+		local clone = kit:Clone()
+		clone:PivotTo(cf)
+		clone.Parent = lotModel
+	else
+		local build = Kinds[kind]
+		if build then
+			build(lotModel, ctx)
+		end
+	end
+	lotModel.Parent = parent
+	if kind == "GhettoLot" or kind == "RuralSilo" then
+		return false
+	end
+	-- Front face: the most street-ward wall (a solid part taller than a door) in front of the
+	-- lot's centre line, measured in the lot's own frame (local -z = toward the street).
+	local frontZ, frontX = math.huge, 0
+	for _, p in lotModel:GetDescendants() do
+		if p:IsA("BasePart") and p.CanCollide and p.Size.Y >= 8 then
+			local rel = cf:ToObjectSpace(p.CFrame)
+			local r = rel.Rotation
+			local hx = math.abs(r.XVector.X) * p.Size.X / 2
+				+ math.abs(r.YVector.X) * p.Size.Y / 2
+				+ math.abs(r.ZVector.X) * p.Size.Z / 2
+			local hz = math.abs(r.XVector.Z) * p.Size.X / 2
+				+ math.abs(r.YVector.Z) * p.Size.Y / 2
+				+ math.abs(r.ZVector.Z) * p.Size.Z / 2
+			local bottom = rel.Y - p.Size.Y / 2
+			if bottom < 3 and hx > 3 then
+				local z = rel.Z - hz
+				if z < frontZ then
+					frontZ = z
+					frontX = math.clamp(0, rel.X - hx + 3, rel.X + hx - 3)
+				end
+			end
+		end
+	end
+	if frontZ < math.huge then
+		local spot = cf * CFrame.new(frontX, 0, frontZ)
+		local pos = Vector3.new(spot.X, cf.Position.Y + 0.1, spot.Z) + cf.LookVector * 0.35
+		local doorKind = DOOR_FOR[kind]
+			or (if string.find(kind, "Tower") or kind == "DowntownMidrise" then "Tower" else nil)
+			or (if string.find(kind, "Rural") then "Farm" else nil)
+			or (if string.find(kind, "Industrial") then "Warehouse" else nil)
+			or (if string.find(kind, "Suburb") then "House" else "Apartments")
+		Interiors.AddDoor(lotModel, CFrame.lookAt(pos, pos + cf.LookVector), doorKind, nil, seed)
+		return true
+	end
+	return false
+end
+
 function DistrictBuilder.Start()
 	task.spawn(function()
+		-- after the streets (Server/MapRebuild) and the supertalls (Nafis/Skyline)
+		local abdur = workspace:WaitForChild("Abdur", 120) :: Folder
+		if not abdur:GetAttribute("StreetsReady") then
+			abdur:GetAttributeChangedSignal("StreetsReady"):Wait()
+		end
+		local nafis = workspace:FindFirstChild("Nafis")
+		local skylineDeadline = os.clock() + 30
+		while nafis and not nafis:GetAttribute("SkylineDone") and os.clock() < skylineDeadline do
+			task.wait(0.5)
+		end
+		local t0 = os.clock()
 		local root = Instance.new("Folder")
 		root.Name = "Districts"
 		root:SetAttribute("Owner", "Abdur")
-		local abdur = workspace:FindFirstChild("Abdur") or Instance.new("Folder")
-		abdur.Name = "Abdur"
-		abdur.Parent = workspace
 		root.Parent = abdur
 
-		local roads = networkRoads()
-		local hoods = Districts.Hoods(ZonePlan, roads, cityRect(), SEED)
-		-- Downtown last, so the Skyline towers have stood up and get skipped round.
-		table.sort(hoods, function(p, q)
-			return (p.zone == "Downtown" and 1 or 0) < (q.zone == "Downtown" and 1 or 0)
-		end)
-
-		local rayParams = RaycastParams.new()
-		rayParams.FilterType = Enum.RaycastFilterType.Exclude
-		rayParams.FilterDescendantsInstances = { root }
-		rayParams.IgnoreWater = false
+		local plan = MapPlan.Get()
 		local overlap = OverlapParams.new()
-		overlap.FilterType = Enum.RaycastFilterType.Exclude
-		overlap.FilterDescendantsInstances = { root }
+		overlap.FilterType = Enum.RaycastFilterType.Include
+		local skyline = nafis and nafis:FindFirstChild("Skyline")
+		overlap.FilterDescendantsInstances = { skyline or root }
 
-		local built, skipped = 0, 0
 		local folders: { [string]: Folder } = {}
-		for _, hood in hoods do
-			local X, Z = hood.x, -hood.a
-			local hit = workspace:Raycast(Vector3.new(X, 1500, Z), Vector3.new(0, -3000, 0), rayParams)
-			-- No ground, water, or a roof (a Skyline tower) instead of the ground: skip.
-			local blocked = not hit or hit.Material == M.Water or math.abs(hit.Position.Y) > 200
-			local y = if hit then hit.Position.Y else 0
-			if not blocked then
-				local size = Vector3.new(hood.spanX + 30, 300, hood.spanA + 30)
-				blocked = #workspace:GetPartBoundsInBox(CFrame.new(X, y + 155, Z), size, overlap) > 0
+		local function zoneFolder(zone: string): Folder
+			local folder = folders[zone]
+			if not folder then
+				folder = Instance.new("Folder")
+				folder.Name = zone
+				folder.Parent = root
+				folders[zone] = folder
 			end
-			if blocked then
-				skipped += 1
-			else
-				currentZone = hood.zone
-				local folder = folders[hood.zone]
-				if not folder then
-					folder = Instance.new("Folder")
-					folder.Name = hood.zone
-					folder.Parent = root
-					folders[hood.zone] = folder
-				end
-				local model = Instance.new("Model")
-				model.Name = `{hood.zone}Block`
-				model.ModelStreamingMode = if hood.zone == "Skyscraper"
-					then Enum.ModelStreamingMode.Persistent
-					else Enum.ModelStreamingMode.Atomic
-				local centre = CFrame.new(X, y, Z)
-				local ground = GROUND[hood.zone]
-				if ground then
-					box(
-						model,
-						Vector3.new(hood.spanX + 30, 1, hood.spanA + 30),
-						centre * CFrame.new(0, 0.5, 0),
-						ground[1] :: Color3,
-						ground[2] :: Enum.Material
-					)
-				end
-				local lot = hood.sites[1].lot
-				local streetAlongX = not hood.turned -- untouched rows step along x
-				local length = if streetAlongX then hood.spanX + 30 else hood.spanA + 30
-				local single = #hood.sites == 1 or Districts.Layout[hood.zone].rows == 1
-				if not single and hood.zone ~= "Skyscraper" then
-					local street = if streetAlongX
-						then Vector3.new(length, 0.3, STREET)
-						else Vector3.new(STREET, 0.3, length)
-					box(model, street, centre * CFrame.new(0, 1.1, 0), rgb(55, 57, 60), M.Asphalt)
-					-- Lamp posts along both kerbs, staggered.
-					for k = -length / 2 + 20, length / 2 - 20, 90 do
-						for _, s in { -1, 1 } do
-							local offset = if streetAlongX
-								then Vector3.new(k + s * 22, 1, s * (STREET / 2 + 3))
-								else Vector3.new(s * (STREET / 2 + 3), 1, k + s * 22)
-							local pos = centre.Position + offset
-							lamp(
-								model,
-								CFrame.lookAt(
-									pos,
-									Vector3.new(X, pos.Y, Z)
-										+ (
-											if streetAlongX
-												then Vector3.new(offset.X, 0, 0)
-												else Vector3.new(0, 0, offset.Z)
-										)
-								)
-							)
-						end
-					end
-				elseif hood.zone == "Rural" then
-					local lane = if streetAlongX then Vector3.new(length, 0.3, 14) else Vector3.new(14, 0.3, length)
-					local f = hood.sites[1].face
-					box(
-						model,
-						lane,
-						centre * CFrame.new(f[1] * (lot / 2 + 4), 0.3, -f[2] * (lot / 2 + 4)),
-						rgb(140, 115, 85),
-						M.Ground
-					)
-				end
-				for _, site in hood.sites do
-					local pos = Vector3.new(site.x, y + 1, -site.a)
-					local cf = CFrame.lookAt(pos, pos + Vector3.new(site.face[1], 0, -site.face[2]))
-					local siteLot = site.lot
-					local ctx: Ctx = {
-						cf = cf,
-						lot = siteLot,
-						front = function(d: number, setback: number): number
-							return -((siteLot / 2 - STREET / 2) - setback - d / 2)
-						end,
-					}
-					local kit = kitTemplate(site.kind)
-					if kit then
-						local clone = kit:Clone()
-						clone:PivotTo(cf)
-						clone.Parent = model
-					else
-						local build = Kinds[site.kind]
-						if build then
-							build(model, ctx)
-						end
-					end
-				end
-				model.Parent = folder
-				built += 1
-			end
-			task.wait()
+			return folder
 		end
+
+		local buildings, doors, built = 0, 0, 0
+		-- Doors on Nafis's supertalls too (their base collider's side nearest a street).
+		if skyline then
+			for i, tower in skyline:GetChildren() do
+				local collider = tower:FindFirstChild("Collider")
+				if collider and collider:IsA("BasePart") then
+					local p = collider.Position
+					local best, side = math.huge, Vector3.new(0, 0, -1)
+					for _, dir in { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis } do
+						local edge = p + dir * (math.abs(dir:Dot(collider.Size)) / 2 + 40)
+						local c = MapPlan.RoadClearance(edge.X, -edge.Z, 300)
+						if c < best then
+							best, side = c, dir
+						end
+					end
+					local half = math.abs(side.X) * collider.Size.X / 2 + math.abs(side.Z) * collider.Size.Z / 2
+					local pos = Vector3.new(p.X, 1.1, p.Z) + side * (half + 0.4)
+					Interiors.AddDoor(tower, CFrame.lookAt(pos, pos + side), "Tower", tower.Name, i)
+					doors += 1
+					buildings += 1
+				end
+			end
+		end
+		for bi, b in plan.blocks do
+			currentZone = b.zone
+			local w, d = b.x1 - b.x0, b.a1 - b.a0
+			local cx, ca = (b.x0 + b.x1) / 2, (b.a0 + b.a1) / 2
+			local model = Instance.new("Model")
+			model.Name = `{b.zone}Block`
+			model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+			local ground = GROUND[b.zone]
+			if ground then
+				box(
+					model,
+					Vector3.new(w, 1, d),
+					CFrame.new(cx, 0.6, -ca),
+					ground[1] :: Color3,
+					ground[2] :: Enum.Material
+				)
+			end
+			if b.zone == "Downtown" then
+				-- one tower per block (a plaza where a Skyline supertall already stands)
+				local blocked = #workspace:GetPartBoundsInBox(
+						CFrame.new(cx, 50, -ca),
+						Vector3.new(w, 80, d),
+						overlap
+					) > 0
+				if not blocked then
+					local face = if w > d
+						then { 0, if ca > 15000 then 1 else -1 }
+						else { if cx > 6000 then 1 else -1, 0 }
+					local kind = DOWNTOWN[1 + bi % #DOWNTOWN]
+					if
+						buildLot(
+							model,
+							kind,
+							at(cx, ca, face[1], face[2]),
+							math.min(w, d),
+							if face[1] ~= 0 then w else d,
+							bi
+						)
+					then
+						doors += 1
+					end
+					buildings += 1
+				else
+					for _ = 1, 4 do
+						tree(
+							model,
+							Vector3.new(
+								cx + random:NextNumber(-w / 2 + 8, w / 2 - 8),
+								1.1,
+								-(ca + random:NextNumber(-d / 2 + 8, d / 2 - 8))
+							),
+							1
+						)
+					end
+				end
+			elseif b.zone == "Suburb" and bi % 23 == 0 then
+				-- a mall or a gas station takes the whole block
+				local kind = if bi % 2 == 0 then "SuburbMall" else "SuburbGas"
+				if buildLot(model, kind, at(cx, ca, 0, -1), math.min(w, d), d, bi) then
+					doors += 1
+				end
+				buildings += 1
+			else
+				local spec = LOTS[b.zone] or LOTS.Suburb
+				local alongX = w >= d
+				local length = if alongX then w else d
+				local depth = (if alongX then d else w) / 2
+				local n = math.max(1, math.floor(length / spec.width))
+				local lotW = length / n
+				for row = -1, 1, 2 do
+					for k = 0, n - 1 do
+						local t = -length / 2 + lotW * (k + 0.5)
+						local x, a, fx, fa
+						if alongX then
+							x, a, fx, fa = cx + t, ca + row * depth / 2, 0, row
+						else
+							x, a, fx, fa = cx + row * depth / 2, ca + t, row, 0
+						end
+						local kind = spec.kinds[1 + (bi * 7 + k * 3 + (row + 1)) % #spec.kinds]
+						if b.zone == "Suburb" and (k == 0 or k == n - 1) and (bi + k) % 5 == 0 then
+							kind = "SuburbShop" -- corner shops on the main streets
+						end
+						if buildLot(model, kind, at(x, a, fx, fa), math.min(lotW, depth), depth, bi * 100 + k) then
+							doors += 1
+						end
+						buildings += 1
+					end
+				end
+			end
+			model.Parent = zoneFolder(b.zone)
+			built += 1
+			if bi % 6 == 0 then
+				task.wait()
+			end
+		end
+
+		-- Parks where a block won't fit: trees and benches.
+		currentZone = "Parks"
+		local parksFolder = zoneFolder("Parks")
+		for pi, p in plan.parks do
+			local model = Instance.new("Model")
+			model.Name = "Park"
+			model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+			local placed = 0
+			for k = 1, 10 do
+				local x = random:NextNumber(p.x0, p.x1)
+				local a = random:NextNumber(p.a0, p.a1)
+				local zone = MapPlan.ZoneAt(x, a)
+				local inside = zone ~= nil and zone ~= "Rural" and (p.zone == "Downtown") == (zone == "Downtown")
+				if inside and MapPlan.RoadClearance(x, a, 60) > 14 then
+					tree(model, Vector3.new(x, 0.5, -a))
+					placed += 1
+					if k % 4 == 0 then
+						box(model, Vector3.new(6, 1.2, 2), CFrame.new(x + 9, 1.6, -a), rgb(120, 85, 55), M.Wood, true)
+					end
+				end
+			end
+			if placed > 0 then
+				model.Parent = parksFolder
+			end
+			if pi % 20 == 0 then
+				task.wait()
+			end
+		end
+
+		-- Houses and shops facing the middle ring along the sides (the towns band beyond the grid).
+		currentZone = "Suburb"
+		local frontage = zoneFolder("Frontage")
+		local FRONT = { "SuburbHouse", "SuburbHouse", "SuburbDuplex", "SuburbHouse", "SuburbShop" }
+		for li, lot in plan.lots do
+			local model = Instance.new("Model")
+			model.Name = "FrontageLot"
+			model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+			local kind = FRONT[1 + li % #FRONT]
+			if buildLot(model, kind, at(lot.x, lot.a, lot.face[1], lot.face[2]), 70, 80, 9000 + li) then
+				doors += 1
+			end
+			buildings += 1
+			model.Parent = frontage
+			if li % 15 == 0 then
+				task.wait()
+			end
+		end
+
+		-- Rural: farms on the lanes, then crop fields with hedges.
+		currentZone = "Rural"
+		local ruralFolder = zoneFolder("Rural")
+		for fi, farm in plan.farms do
+			local model = Instance.new("Model")
+			model.Name = "Farm"
+			model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+			box(model, Vector3.new(170, 0.6, 170), CFrame.new(farm.x, 0.5, -farm.a), rgb(120, 140, 80), M.Grass)
+			if buildLot(model, farm.kind, at(farm.x, farm.a, farm.face[1], farm.face[2]), 120, 170, fi) then
+				doors += 1
+			end
+			buildings += 1
+			model.Parent = ruralFolder
+			if fi % 10 == 0 then
+				task.wait()
+			end
+		end
+		local CROPS: { { any } } = {
+			{ rgb(196, 170, 84), M.Grass }, -- wheat
+			{ rgb(92, 140, 60), M.Grass }, -- green crop
+			{ rgb(118, 92, 62), M.Ground }, -- ploughed
+			{ rgb(140, 160, 70), M.LeafyGrass }, -- young crop
+			{ rgb(170, 150, 70), M.Grass },
+		}
+		for i, f in plan.fields do
+			local w, d = f.x1 - f.x0, f.a1 - f.a0
+			local cx, ca = (f.x0 + f.x1) / 2, (f.a0 + f.a1) / 2
+			local crop = CROPS[1 + (i * 7) % #CROPS]
+			local colour, mat = crop[1] :: Color3, crop[2] :: Enum.Material
+			local model = Instance.new("Model")
+			model.Name = "Field"
+			model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+			box(model, Vector3.new(w, 0.5, d), CFrame.new(cx, 0.45, -ca), colour, mat)
+			for k = -1, 1 do
+				box(
+					model,
+					Vector3.new(w - 20, 0.2, 6),
+					CFrame.new(cx, 0.75, -(ca + k * d / 4)),
+					colour:Lerp(rgb(60, 50, 30), 0.25),
+					mat
+				)
+			end
+			box(model, Vector3.new(w, 4, 3), CFrame.new(cx, 2.5, -(f.a0 + 1.5)), rgb(55, 95, 45), M.LeafyGrass, true)
+			box(model, Vector3.new(3, 4, d), CFrame.new(f.x0 + 1.5, 2.5, -ca), rgb(55, 95, 45), M.LeafyGrass, true)
+			model.Parent = ruralFolder
+			if i % 40 == 0 then
+				task.wait()
+			end
+		end
+
 		local summary = {}
 		local total = 0
 		for zone, n in partCount do
 			table.insert(summary, `{zone} {n}`)
 			total += n
 		end
+		table.sort(summary)
 		print(
-			`[Districts] built {built} neighbourhoods ({skipped} skipped: overlap / water), {total} parts: {table.concat(
+			`[Districts] {built} blocks, {buildings} buildings ({doors} with doors), {#plan.parks} parks, {#plan.farms} farms, {#plan.fields} fields; {total} parts ({table.concat(
 				summary,
 				", "
-			)}`
+			)}) in {math.floor((os.clock() - t0) * 10) / 10} s`
 		)
+		abdur:SetAttribute("DistrictBuildings", buildings)
+		abdur:SetAttribute("DistrictDoors", doors)
+		abdur:SetAttribute("DistrictsReady", true)
 
 		Lighting:GetAttributeChangedSignal("IsNight"):Connect(function()
 			setNight(Lighting:GetAttribute("IsNight") == true)

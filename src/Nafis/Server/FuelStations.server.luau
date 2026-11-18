@@ -14,7 +14,8 @@ local SafeZones = require(ReplicatedStorage.Nafis.SafeZones)
 local Highway = Contract.Highway
 
 -- Two on straight A (the first is the outskirts lobby, PlayerCars) and two on straight B.
-local ALONG = { 12500, 21500, 55000, 70000 }
+-- Abdur's map: station 2 moved off the a 21000 exit's ramps (Abdur/MapPlan.FuelAlongs)
+local ALONG = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("MapPlan")).FuelAlongs
 local STATION_OFFSET = 26 -- studs from the shoulder's outer edge to the model's pivot
 local APRON_HALF_LENGTH = 48 -- along the road
 local APRON_DEPTH = 64 -- studs out from the shoulder edge

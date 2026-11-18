@@ -16,8 +16,9 @@ local Highway = Contract.Highway
 local Units = Contract.Units
 
 local STUDS_PER_MILE = 1609.344 / Units.METERS_PER_STUD
-local TUNNEL_START, TUNNEL_END = 15000, 16200 -- Server/Tunnel
-local FUEL = { 12500, 21500, 30500 } -- Server/FuelStations
+local MapPlan = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("MapPlan"))
+local TUNNEL_START, TUNNEL_END = MapPlan.Tunnel[1], MapPlan.Tunnel[2] -- Server/Tunnel
+local FUEL = MapPlan.FuelAlongs -- Server/FuelStations
 local RAMP_FIRST, RAMP_SPACING = 1400, 2600 -- Server/JumpRamps
 
 local function template(name: string): Model?
@@ -88,6 +89,9 @@ local function clearAt(along: number): boolean
 			return false
 		end
 	end
+	if MapPlan.NearExit(along, 1100) then
+		return false
+	end
 	local k = math.floor((along - RAMP_FIRST) / RAMP_SPACING + 0.5)
 	if math.abs(along - (RAMP_FIRST + k * RAMP_SPACING)) < 300 then
 		return false
@@ -128,8 +132,8 @@ local function signText(along: number, dir: number): (string, string)
 			return "MANHATTAN", `CITY EXITS  {miles(CityLayout.Start - along)}`
 		elseif along < TUNNEL_START then
 			return "HUDSON TUNNEL", miles(TUNNEL_START - along)
-		elseif along < 21500 then
-			return "FUEL  " .. miles(21500 - along), "UPSTATE  ↑"
+		elseif along < FUEL[2] then
+			return "FUEL  " .. miles(FUEL[2] - along), "UPSTATE  ↑"
 		end
 		return "UPSTATE", "KEEP RIGHT FOR FUEL"
 	end

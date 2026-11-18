@@ -9,6 +9,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Highway = Contract.Highway
+-- Abdur's map: no jump ramps in an exit's merge zone (Abdur/MapPlan)
+local MapPlan = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("MapPlan"))
 
 local FIRST, SPACING = 1400, 2600 -- studs along the highway
 local SIZE = Vector3.new(11, 8, 34) -- width, height at the lip, length (~13 degrees)
@@ -141,13 +143,13 @@ end
 local along = FIRST
 while along < Highway.LoopLength - 400 do
 	local north = clearSpot(along, false)
-	if not onSlope(north) then
+	if not onSlope(north) and not MapPlan.NearExit(north, 1100) then
 		local ramp = makeRamp(north, false)
 		clearFlight(north, false)
 		clearCorridor(ramp)
 	end
 	local southAlong = clearSpot(along + SPACING / 2, true)
-	if not onSlope(southAlong) then
+	if not onSlope(southAlong) and not MapPlan.NearExit(southAlong, 1100) then
 		local ramp = makeRamp(southAlong, true)
 		clearFlight(southAlong, true)
 		clearCorridor(ramp)

@@ -13,7 +13,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Highway = Contract.Highway
 
-local START, FINISH = 15000, 16200 -- studs along the highway (flat, clear of ramps/fuel/city)
+-- studs along the highway (flat, clear of ramps/fuel/city); Abdur's map moved it off the
+-- a 15000 exit (Abdur/MapPlan.Tunnel)
+local START, FINISH =
+	table.unpack(require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("MapPlan")).Tunnel :: { number })
 local SEGMENT = 100
 local PORTAL_FLIP = false -- set after the import check if the portals face into the bore
 

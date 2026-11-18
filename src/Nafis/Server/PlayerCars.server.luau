@@ -109,10 +109,15 @@ local function buildLobbies(): { Lobby }
 		table.insert(outskirts, Highway.Origin + Highway.Direction * along + Highway.GetRight() * (shoulderEdge + 10))
 	end
 	local city = {}
-	for _, lane in { 6, 18 } do -- both same-direction lanes of East avenue 1 (10 slots)
-		local cityX = CityLayout.AvenueX("E", 1) + lane
-		for i = 0, 4 do -- mid-block, between cross streets 4 and 5
-			table.insert(city, CityLayout.Point(cityX, CityLayout.StreetAlong(4) + 40 + 30 * i))
+	-- Abdur's map (2026-11-17): exactly two spawns, this city lobby and the farmland station.
+	-- Both same-direction lanes of East avenue 1 over two blocks (20 slots), so the old
+	-- third fallback onto the beltway is never needed.
+	for _, street in { 4, 5 } do
+		for _, lane in { 6, 18 } do
+			local cityX = CityLayout.AvenueX("E", 1) + lane
+			for i = 0, 4 do -- mid-block, between cross streets 4/5 and 5/6
+				table.insert(city, CityLayout.Point(cityX, CityLayout.StreetAlong(street) + 40 + 30 * i))
+			end
 		end
 	end
 	local list = {
@@ -185,14 +190,20 @@ local function pickSpawn(player: Player): CFrame
 	if mine then
 		return mine.lobby.slots[mine.slot] + Vector3.new(0, 1, 0)
 	end
-	-- Full (or no ground found): spread along the highway start as before.
+	-- Full (or no ground found): still one of the two lobbies (never the beltway), stacked a
+	-- car length behind the city slots.
 	local count = 0
 	for _ in cars do
 		count += 1
 	end
-	local lane = (count % Highway.LaneCount) + 1
-	local along = 60 + 40 * math.floor(count / Highway.LaneCount)
-	local position = Highway.GetLaneCenter(lane, along)
+	for _, lobby in lobbies :: { Lobby } do
+		if lobby.name == "City" and #lobby.slots > 0 then
+			local slot = lobby.slots[count % #lobby.slots + 1]
+			return slot * CFrame.new(0, 1, 15)
+		end
+	end
+	local position = CityLayout.Point(CityLayout.AvenueX("E", 1) + 6, CityLayout.StreetAlong(4) + 40)
+		+ Vector3.new(0, 1, 0)
 	return CFrame.lookAt(position, position + Highway.Direction)
 end
 

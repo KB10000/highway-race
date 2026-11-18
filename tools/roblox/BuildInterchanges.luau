@@ -9,23 +9,39 @@
 -- connector freeway rolls up and down across the inside of the loop into one of the city's
 -- cross streets; where two connectors cross, the later one flies over the other.
 -- Rebuilds Workspace.Nafis.Interchanges. Plain parts (Road / Barrier tags), anchored.
+--
+-- Abdur 2026-11-17 (map rebuild): the network now comes from ReplicatedStorage.Abdur.MapPlan
+-- (the blueprint: 12 exits, 12 radials to the inner ring, both rings, 4 cross links), the
+-- freeways are flat (no more rolling humps), exits on straight A's viaduct climb from it, and
+-- the barriers open wherever a street or farm lane meets a freeway. Server/MapRebuild requires
+-- this module at server start (it still runs in the Edit DataModel too).
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
--- Require clones (Edit mode caches requires).
-local shared = Instance.new("Folder")
-for _, name in { "Highway", "CityLayout" } do
-	ReplicatedStorage.Shared[name]:Clone().Parent = shared
+-- Require clones in Edit mode (it caches requires); the real modules at runtime.
+local Highway, CityLayout, MapPlan
+if RunService:IsRunning() then
+	Highway = require(ReplicatedStorage.Shared.Highway) :: any
+	CityLayout = require(ReplicatedStorage.Shared.CityLayout) :: any
+	MapPlan = require(ReplicatedStorage.Abdur.MapPlan) :: any
+else
+	local shared = Instance.new("Folder")
+	for _, name in { "Highway", "CityLayout" } do
+		ReplicatedStorage.Shared[name]:Clone().Parent = shared
+	end
+	ReplicatedStorage.Abdur.MapPlan:Clone().Parent = shared
+	Highway = require(shared.Highway) :: any
+	CityLayout = require(shared.CityLayout) :: any
+	MapPlan = require(shared.MapPlan) :: any
 end
-local Highway = require(shared.Highway) :: any
-local CityLayout = require(shared.CityLayout) :: any
+local plan = MapPlan.Get()
 
 local BRIDGE_H = 30
 local RAMP_W = 34
 local ROAD_W = 60
 local DROP = 0.03 -- ramp ends sit this far under the surface they join (no z-fighting)
-local FLY_H = 46 -- flyover height where two connectors cross
 local STEP = 8 -- spline sample spacing
 
 local LA = Highway.StraightLength
@@ -49,10 +65,6 @@ end
 local function world(x: number, a: number, h: number): Vector3
 	local p = Highway.Origin + Highway.Direction * a + Highway.GetRight() * x
 	return Vector3.new(p.X, Y0 + h, p.Z)
-end
-local function toXA(p: Vector3): (number, number)
-	local rel = p - Highway.Origin
-	return rel:Dot(Highway.GetRight()), rel:Dot(Highway.Direction)
 end
 
 local function spline(points: { Vector3 }): { Vector3 }
@@ -342,7 +354,10 @@ local function buildPath(path: Path)
 			local right = if t.Magnitude > 1e-4 then t.Unit:Cross(Vector3.yAxis) else Vector3.xAxis
 			local q = s + right * side * (W / 2 + 0.75)
 			pts[i] = q
-			opens[i] = dist[i] < path.openStart or dist[i] > total - path.openEnd or joinsOtherRoad(path, q)
+			opens[i] = dist[i] < path.openStart
+				or dist[i] > total - path.openEnd
+				or joinsOtherRoad(path, q)
+				or inOpenZone(q)
 		end
 		local i = 1
 		while i <= #pts do
@@ -408,35 +423,27 @@ local function buildPath(path: Path)
 	folder.Parent = out
 end
 
--- Interchanges: on straight B opposite the city's cross streets, plus one on each curve apex.
-local function bAlong(a: number): number
-	return Highway.StraightBStart + (LA - a)
+-- Interchanges: 12 (MapPlan.exits, sorted by along): 5 on each straight + both curve apexes.
+type Spec = { along: number, street: number, elevated: boolean, bridgeEnd: number }
+local specs: { Spec } = {}
+for _, e in plan.exits do
+	table.insert(specs, {
+		along = e.along,
+		street = 0,
+		elevated = e.elevated,
+		bridgeEnd = if e.elevated then 1100 else 820,
+	})
 end
-local cityX = CityLayout.AvenueX("E", CityLayout.Avenues - 1) + CityLayout.StreetWidth / 2 -- outer kerb
-type Spec = { along: number, street: number, via: { { number } }? }
--- World plan (Nafis approved 2026-11-15, https://claude.ai/artifact/WNFXaRjmAb2vZGCsXLR2Du):
--- the city goes to the centre of the beltway (x 6000, a 15000). Exits on straight B and the
--- two curve apexes now; the 5 straight-A exits come when the old city moves (task 5).
-local specs: { Spec } = {
-	{ along = Highway.Curve2Start + math.pi * R / 2, street = 0 },
-	{ along = bAlong(3500), street = 0 },
-	{ along = bAlong(9000), street = 0 },
-	{ along = bAlong(15000), street = 0 },
-	{ along = bAlong(21000), street = 0 },
-	{ along = bAlong(26500), street = 0 },
-	{ along = Highway.Curve1Start + math.pi * R / 2, street = 0 },
-}
 table.sort(specs, function(x, y)
 	return x.along < y.along
 end)
+local _ = CityLayout
 
 local gores: { { along: number, lateral: number } } = {} -- mainline barrier openings
 local signs: { { along: number, south: boolean, exit: number, street: number } } = {}
 -- Highway network (world x/a lines): radials, rings and links. CENTRE = (x, a) of the city centre;
--- INNER / MIDDLE = ring half-lengths (X = along the long axis, Y = across).
+-- (MapPlan has the plan; these are its world lines.)
 local CENTRE = Vector2.new(R, LA / 2)
-local INNER = Vector2.new(6100, 1950)
-local MIDDLE = Vector2.new(11800, 3850)
 local network: { { name: string, kind: string, line: { Vector2 } } } = {}
 local bridgePoints: { [number]: { Vector3 } } = {}
 local connectors = network -- (older code below reads it)
@@ -475,7 +482,9 @@ for index, spec in specs do
 			local l = l0 * u * u * u + c1l * 3 * u * u * t + c2l * 3 * u * t * t + l3 * t * t * t
 			local f = if climbing then (t - 0.25) / 0.55 else 1 - (t - 0.2) / 0.55
 			f = math.clamp(f, 0, 1)
-			local h = BRIDGE_H * f * f * (3 - 2 * f)
+			-- from the beltway's own height (straight A's viaduct) up to the bridge
+			local g = f * f * (3 - 2 * f)
+			local h = Highway.GetElevation(a) * (1 - g) + (Highway.GetElevation(s) + BRIDGE_H) * g
 			if k <= 1 or k >= steps - 1 then
 				h -= DROP
 			end
@@ -512,23 +521,38 @@ for index, spec in specs do
 	table.insert(signs, { along = s - 1700, south = false, exit = index, street = spec.street })
 	table.insert(signs, { along = s + 1700, south = true, exit = index, street = spec.street })
 	-- Cross road: starts where the outer ramps join (no dead-end stub), over the beltway,
-	-- down the inside into the connector.
+	-- down the inside into the radial. On straight A's viaduct the bridge stands on top of it
+	-- and comes down further in (MapPlan: the radial starts at lateral 1100 there).
 	local cross = {}
 	bridgePoints[index] = cross
-	for _, q in
-		{
-			{ -360, BRIDGE_H },
-			{ -300, BRIDGE_H },
-			{ -250, BRIDGE_H },
-			{ -53, BRIDGE_H },
-			{ 100, BRIDGE_H },
-			{ 250, BRIDGE_H },
-			{ 340, BRIDGE_H },
+	local hb = Highway.GetElevation(s) + BRIDGE_H
+	local profile = if spec.elevated
+		then {
+			{ -360, hb },
+			{ -300, hb },
+			{ -250, hb },
+			{ -53, hb },
+			{ 100, hb },
+			{ 250, hb },
+			{ 340, hb },
+			{ 500, hb - 6 },
+			{ 700, hb * 0.55 },
+			{ 900, hb * 0.15 },
+			{ 1100, 0 },
+		}
+		else {
+			{ -360, hb },
+			{ -300, hb },
+			{ -250, hb },
+			{ -53, hb },
+			{ 100, hb },
+			{ 250, hb },
+			{ 340, hb },
 			{ 450, 24 },
 			{ 640, 8 },
 			{ 820, 0 },
 		}
-	do
+	for _, q in profile do
 		table.insert(cross, bw(s, q[1], q[2]))
 	end
 	table.insert(paths, {
@@ -540,110 +564,43 @@ for index, spec in specs do
 		openEnd = 0,
 		endWall = true,
 	})
-	-- Radial freeway (world x/a): from the bridge's inner end straight in to a ring.
-	local sx, sa = toXA(cross[#cross])
-	local ix, ia = toXA(cross[#cross] + Highway.RightAt(s))
-	local p0 = Vector2.new(sx, sa)
-	local d0 = (Vector2.new(ix, ia) - p0).Unit
-	local target: Vector2
-	if math.abs(d0.Y) > 0.9 then
-		-- curve apex: along the long axis to the inner ring's end
-		target = Vector2.new(CENTRE.X, CENTRE.Y + (if d0.Y > 0 then -INNER.X else INNER.X))
-	else
-		local ring = if math.abs(sa - CENTRE.Y) < INNER.X - 200 then INNER else MIDDLE
-		local k = math.sqrt(math.max(0, 1 - ((sa - CENTRE.Y) / ring.X) ^ 2))
-		target = Vector2.new(CENTRE.X + math.sign(sx - CENTRE.X) * ring.Y * k, sa)
-	end
-	local overshoot = target + (target - p0).Unit * 25 -- runs onto the ring so the junction joins
-	table.insert(network, { name = name .. "_Radial", kind = "radial", line = { p0, overshoot } })
 end
 
--- Rings round the city centre: inner (round downtown) and middle (through the towns).
-local function ellipse(rx: number, ry: number): { Vector2 }
-	local line = {}
-	local steps = 120
-	for k = 0, steps do
-		local t = k / steps * math.pi * 2
-		table.insert(line, Vector2.new(CENTRE.X + ry * math.sin(t), CENTRE.Y + rx * math.cos(t)))
+-- Freeways from MapPlan (radials, both rings, cross links), all flat at ground level. Two
+-- freeways meeting are a junction (barriers open where they overlap); streets and farm lanes
+-- (Server/StreetBuilder) open the barriers where they meet a freeway.
+for _, road in plan.roads do
+	if road.kind == "freeway" then
+		local line = {}
+		for _, q in road.line do
+			table.insert(line, Vector2.new(q[1], q[2]))
+		end
+		table.insert(network, {
+			name = road.name,
+			kind = if road.closed then "ring" elseif string.find(road.name, "Link") then "link" else "radial",
+			line = line,
+		})
 	end
-	return line
 end
-table.insert(network, { name = "InnerRing", kind = "ring", line = ellipse(INNER.X, INNER.Y) })
-table.insert(network, { name = "MiddleRing", kind = "ring", line = ellipse(MIDDLE.X, MIDDLE.Y) })
-
--- Cross links between neighbouring radials (world x, a), each ending 25 studs past the radial's
--- centre line so it joins it. Two of them cut across the middle ring on flyovers.
-local function link(name: string, a: Vector2, b: Vector2, bow: Vector2)
-	local line = {}
-	for k = 0, 40 do
-		local t = k / 40
-		local u = 1 - t
-		local c = (a + b) / 2 + bow
-		table.insert(line, a * (u * u) + c * (2 * u * t) + b * (t * t))
-	end
-	local function extend(p: Vector2, q: Vector2): Vector2
-		return p + (p - q).Unit * 25
-	end
-	line[1] = extend(line[1], line[2])
-	line[#line] = extend(line[#line], line[#line - 1])
-	table.insert(network, { name = name, kind = "link", line = line })
-end
-link("Link_3500_9000", Vector2.new(10600, 3500), Vector2.new(10600, 9000), Vector2.new(500, 0))
-link("Link_21000_26500", Vector2.new(10600, 21000), Vector2.new(10600, 26500), Vector2.new(500, 0))
-link("Link_9000_15000", Vector2.new(7400, 9000), Vector2.new(10600, 15000), Vector2.new(0, 0))
-link("Link_15000_21000", Vector2.new(10600, 15000), Vector2.new(7400, 21000), Vector2.new(0, 0))
-link("Link_ApexW", Vector2.new(CENTRE.X, 800), Vector2.new(10000, 3500), Vector2.new(1200, -900))
-link("Link_ApexE", Vector2.new(CENTRE.X, 29200), Vector2.new(10000, 26500), Vector2.new(1200, 900))
-
--- Where roads meet: radial x ring and link x radial are junctions (both roads flat, at grade,
--- barriers open: you can turn); link x ring is a flyover (the link goes over).
-local function segIntersect(p1: Vector2, p2: Vector2, p3: Vector2, p4: Vector2): Vector2?
-	local d = (p2.X - p1.X) * (p4.Y - p3.Y) - (p2.Y - p1.Y) * (p4.X - p3.X)
-	if math.abs(d) < 1e-6 then
-		return nil
-	end
-	local t = ((p3.X - p1.X) * (p4.Y - p3.Y) - (p3.Y - p1.Y) * (p4.X - p3.X)) / d
-	local u = ((p3.X - p1.X) * (p2.Y - p1.Y) - (p3.Y - p1.Y) * (p2.X - p1.X)) / d
-	if t >= 0 and t <= 1 and u >= 0 and u <= 1 then
-		return p1 + (p2 - p1) * t
-	end
-	return nil
-end
-local junctionsAt: { [number]: { Vector2 } } = {}
-local overAt: { [number]: { Vector2 } } = {}
-for i = 1, #network do
-	junctionsAt[i], overAt[i] = {}, {}
-end
-local junctionCount = 0
-for i = 1, #network do
-	for j = i + 1, #network do
-		local ni, nj = network[i], network[j]
-		local kinds = { [ni.kind] = true, [nj.kind] = true }
-		local isFlyover = kinds.link and kinds.ring
-		local li, lj = ni.line, nj.line
-		for a = 1, #li - 1 do
-			for b = 1, #lj - 1 do
-				local hit = segIntersect(li[a], li[a + 1], lj[b], lj[b + 1])
-				if hit then
-					if isFlyover then
-						local over = if ni.kind == "link" then i else j
-						table.insert(overAt[over], hit)
-						table.insert(crossings, world(hit.X, hit.Y, 0))
-					else
-						table.insert(junctionsAt[i], hit)
-						table.insert(junctionsAt[j], hit)
-						junctionCount += 1
-					end
-				end
-			end
+for _, j in plan.junctions do
+	local freeway, other = nil, nil
+	for _, r in j.roads do
+		local road = plan.roads[r]
+		if road.kind == "freeway" then
+			freeway = road
+		elseif road.kind == "street" or road.kind == "lane" or road.kind == "city" then
+			other = road
 		end
 	end
+	if freeway and other then
+		-- the street's footprint along the freeway's edge grows as the crossing gets shallower
+		local sn = math.max(MapPlan.SinAt(freeway, other, j.x, j.a), 0.25)
+		local cs = math.sqrt(1 - sn * sn)
+		local r = other.width / 2 / sn + (ROAD_W / 2 + 1) * cs / sn + 12
+		table.insert(openZones, { pos = world(j.x, j.a, 0), r = math.sqrt(r * r + (ROAD_W / 2 + 1) ^ 2) })
+	end
 end
-local function smooth(t: number): number
-	t = math.clamp(t, 0, 1)
-	return t * t * (3 - 2 * t)
-end
-for i, road in network do
+for _, road in network do
 	local line = road.line
 	local lengths, total = { 0 }, 0
 	for k = 2, #line do
@@ -660,20 +617,8 @@ for i, road in network do
 		end
 		local t = (d - lengths[seg]) / math.max(lengths[seg + 1] - lengths[seg], 1e-6)
 		local p = line[seg]:Lerp(line[seg + 1], math.clamp(t, 0, 1))
-		local h = 0
-		if road.kind ~= "ring" then
-			-- rolling hills between junctions, 0..22 (links a little gentler)
-			local amp = if road.kind == "link" then 7 else 11
-			h = (amp - amp * math.cos(d / 1900 * math.pi * 2)) * smooth(d / 600) * smooth((total - d) / 600)
-		end
-		for _, c in junctionsAt[i] do
-			h *= smooth(((p - c).Magnitude - 150) / 350)
-		end
-		for _, c in overAt[i] do
-			h = math.max(h, FLY_H * smooth(1 - ((p - c).Magnitude - 120) / 480))
-		end
 		local atEnd = road.kind ~= "ring" and (d < 1 or d >= total - 1)
-		table.insert(points, world(p.X, p.Y, h - (if atEnd then DROP else 0)))
+		table.insert(points, world(p.X, p.Y, -(if atEnd then DROP else 0)))
 		if d >= total then
 			break
 		end
