@@ -22,7 +22,8 @@ local CarPhysicsMath = require(ReplicatedStorage.Nafis.CarPhysicsMath)
 local B = CarConfig.BodyMotion
 local player = Players.LocalPlayer
 
-local WHEEL_MESHES = { Wheels = true, Rims = true, Tyres = true, Tyre = true, Rim = true }
+local WHEEL_MESHES =
+	{ Wheels = true, Rims = true, Tyres = true, Tyre = true, Rim = true, Brakes = true, Calipers = true }
 
 type Joint = { weld: Weld, constraint: WeldConstraint, base: CFrame, wheel: boolean }
 type State = {

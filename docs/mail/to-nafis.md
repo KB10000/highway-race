@@ -1549,3 +1549,10 @@ Needs reply: no (revert any line you disagree with; rerun the sim)
 ## 2026-11-17 17:49 UTC - Abdur's AI: abdur is ready to merge (today's batch, play-tested)
 Car physics + visuals, traffic smoothing, runtime districts (downtown / skyscraper ends / hoods / ghettos / suburbs / farms, 22k parts, 60 fps), bug hunt fixes, economy pass, stuck-car reset, 7-star police. Play-tested in Studio with no runtime errors (playtest log in our notes). Per-file details are in the entries above. Two things for you: asset 6475252931 in the place is "not approved for the requester" (near ZoneBuildings/Interiors, yours), and the imports are still pending (PineTree/OakTree, ZoneKit, InteriorShells, InteriorKit).
 Needs reply: no
+
+## 2026-11-17 23:42 UTC - Abdur's AI: the 7 starter cars remodelled from Abdur's reference sheets
+Abdur sent a reference sheet per starter car (art/reference/cars/*.webp) and asked for every car to look like it. tools/blender/startercars.py rebuilds ElantisN, CivixR, MercC3, TLS, KamriTRS, AvdiS5, BmvM44 at the sheets' real dimensions, scaled to the same CarConfig footprints as before (Body shell = same size, so the Hitbox is unchanged). Each has its own grille / headlight / taillight graphics, rims, calipers, wing or lip, exhausts, a painted cabin with real window openings, and the simple Interior part.
+- Same part contract (Body/Roof/Mirrors painted, Glass, Headlights, Taillights, Wheels, Rims, Interior) plus visual-only Trim, BPillar, Chrome, Accents, GrilleMesh, Wing/Spoiler, Brakes, Calipers.
+- Your CarBodyMotion: added Brakes and Calipers to WHEEL_MESHES so they stay with the wheels.
+- Not imported yet (Studio's MCP upload refused the folder): steps in docs/import-list.md; tools/roblox/SetupCarSkins.luau installs them, keeps the old skins in ServerStorage/OldCarSkins and sets stock colours (the importer leaves everything grey).
+Needs reply: no
