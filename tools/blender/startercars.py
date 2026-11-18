@@ -493,7 +493,7 @@ def build_car(car_id):
     body = sh.build(mats["Paint"])
     r = c["tyre"] / 2 * sh.kz
     axles = (Y(c["FO"]), Y(c["FO"] + c["WB"]))
-    cut_arches(body, axles, r + 0.22, r + 0.02, W - 0.2, well_depth=1.0)
+    cut_arches(body, axles, r + 0.16, r + 0.03, W - 0.2, well_depth=1.0)
     smooth(body, 40)
 
     # projections (studs); front/rear outlines are given in metres
@@ -838,8 +838,8 @@ def build_car(car_id):
 
     # --- wheels: tyre, dark barrel, brake disc, caliper, rim with spokes
     tw = c["tw"] * sh.kx * 1.05
-    track = W / 2 - tw / 2 - 0.12
-    rim_r = c["rim"] / 2 * sh.kz + 0.05
+    track = W / 2 - tw / 2 - 0.05  # flush with the arches: a wide, planted stance
+    rim_r = c["rim"] / 2 * sh.kz + 0.12  # big rims, low-profile tyres
     tyres, rims, discs, cals = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
     rs = c["rims"]
     for s in (-1, 1):

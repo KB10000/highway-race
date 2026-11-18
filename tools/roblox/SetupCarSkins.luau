@@ -35,6 +35,16 @@ local CALIPERS = {
 	BmvM44 = Color3.fromRGB(14, 58, 190),
 }
 local RED = Color3.fromRGB(196, 12, 16)
+local GLOSS: { [string]: number } = {
+	Body = 0.12,
+	Roof = 0.12,
+	Mirrors = 0.12,
+	Chrome = 0.35,
+	Rims = 0.15,
+	Trim = 0.05,
+	Wing = 0.08,
+	Spoiler = 0.08,
+}
 
 type Style = { color: Color3?, material: Enum.Material? }
 local function styleFor(id: string, name: string): Style?
@@ -69,6 +79,8 @@ local function paintSkin(id: string, model: Model)
 			if style then
 				part.Color = style.color or part.Color
 				part.Material = style.material or part.Material
+				-- glossy paint, bright chrome; CarBuilder only recolours, so this survives into each car
+				part.Reflectance = GLOSS[part.Name] or 0
 			end
 			part:SetAttribute("StockColor", nil)
 		end
