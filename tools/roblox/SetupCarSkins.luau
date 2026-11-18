@@ -1,5 +1,6 @@
 --!strict
--- Installs the 7 remodelled starter cars (tools/blender/startercars.py, 2026-11-17).
+-- Installs the remodelled player cars (tools/blender/startercars.py, 2026-11-17): the 7 starters
+-- plus NissonZed, Stallion, AvdiRS3, Suprema, MercC63, BmvM3, NissonGTX.
 --
 -- 1. File > Import 3D each art/export/Nafis/<Id>Car.fbx (Scale Unit Stud, Anchored off,
 --    Set Pivot to Scene Origin on, Merge Meshes off, Insert into Workspace on).
@@ -20,6 +21,13 @@ local IDS = {
 	KamriTRS = Color3.fromRGB(230, 230, 232),
 	AvdiS5 = Color3.fromRGB(14, 30, 86),
 	BmvM44 = Color3.fromRGB(16, 26, 62),
+	NissonZed = Color3.fromRGB(242, 184, 10),
+	Stallion = Color3.fromRGB(178, 10, 13),
+	AvdiRS3 = Color3.fromRGB(36, 115, 41),
+	Suprema = Color3.fromRGB(242, 90, 10),
+	MercC63 = Color3.fromRGB(77, 82, 87),
+	BmvM3 = Color3.fromRGB(10, 84, 56),
+	NissonGTX = Color3.fromRGB(56, 61, 69),
 }
 local RIMS = {
 	ElantisN = Color3.fromRGB(16, 16, 18),
@@ -29,10 +37,18 @@ local RIMS = {
 	KamriTRS = Color3.fromRGB(12, 12, 14),
 	AvdiS5 = Color3.fromRGB(140, 143, 153),
 	BmvM44 = Color3.fromRGB(58, 58, 62),
+	NissonZed = Color3.fromRGB(20, 20, 23),
+	Stallion = Color3.fromRGB(15, 15, 17),
+	AvdiRS3 = Color3.fromRGB(31, 31, 33),
+	Suprema = Color3.fromRGB(179, 181, 189),
+	MercC63 = Color3.fromRGB(13, 13, 14),
+	BmvM3 = Color3.fromRGB(107, 82, 36),
+	NissonGTX = Color3.fromRGB(26, 26, 28),
 }
 local CALIPERS = {
 	MercC3 = Color3.fromRGB(82, 82, 88),
 	BmvM44 = Color3.fromRGB(14, 58, 190),
+	MercC63 = Color3.fromRGB(217, 166, 10),
 }
 local RED = Color3.fromRGB(196, 12, 16)
 local GLOSS: { [string]: number } = {

@@ -35,7 +35,7 @@ link_mesh, loft, add_box, add_wheel_cylinder = _ns["link_mesh"], _ns["loft"], _n
 bevel, smooth, cut_arches, stats, select_only = _ns["bevel"], _ns["smooth"], _ns["cut_arches"], _ns["stats"], _ns["select_only"]
 
 # Collider footprints (CarConfig BODY_SIZE): SportSedan 7.1 x 14.5, HotHatch 6.9 x 13, Coupe 7.2 x 15.
-FOOT = {"SportSedan": (14.5, 7.1), "HotHatch": (13.0, 6.9), "Coupe": (15.0, 7.2)}
+FOOT = {"SportSedan": (14.5, 7.1), "HotHatch": (13.0, 6.9), "Coupe": (15.0, 7.2), "Muscle": (16.0, 7.2)}
 HEIGHT_K = 1.06
 GLASS_P = 5.0
 
@@ -49,6 +49,11 @@ GRILLE = (0.07, 0.07, 0.075)
 # belt: the body top under the greenhouse runs from cowl to deck. cabin: the glass profile.
 # plan: half-width fraction along x. Front outlines are (x across, z) in metres, right side
 # (mirrored); "c" outlines are centred and drawn as given.
+
+def circ(cx, cz, r, n=18):
+    return [(cx + r * math.cos(2 * math.pi * i / n), cz + r * math.sin(2 * math.pi * i / n)) for i in range(n)]
+
+
 CARS = {
     "ElantisN": dict(
         foot="SportSedan", L=4.71, W=1.825, H=1.41, WB=2.72, FO=0.90, tyre=0.654, tw=0.245, rim=0.483,
@@ -195,6 +200,135 @@ CARS = {
     ),
 }
 
+
+# Tier 2-4 cars (no sheets): real dimensions and each car's signature look.
+CARS.update({
+    "NissonZed": dict(  # retro long-hood fastback coupe, teardrop lights, square mouth
+        foot="Coupe", L=4.38, W=1.845, H=1.315, WB=2.55, FO=0.88, tyre=0.687, tw=0.255, rim=0.483, coupe=True,
+        paint=(0.95, 0.72, 0.04), top=[(0, 0.55), (0.08, 0.68), (0.40, 0.78), (1.1, 0.88), (1.85, 0.94), (3.0, 0.98), (4.05, 1.0), (4.25, 0.99), (4.38, 0.9)],
+        bottom=[(0, 0.26), (0.25, 0.15), (4.1, 0.16), (4.38, 0.36)], plan=[], cabin=[(1.85, 0.94), (2.25, 1.15), (2.65, 1.31), (3.0, 1.315), (3.35, 1.25), (3.75, 1.10), (4.05, 1.0)],
+        cabin_w=(0.44, 0.35), shoulder=0.3, tuck=0.88, topr=0.9, p=4.6,
+        head_housing=[(0.45, 0.66), (0.70, 0.69), (0.88, 0.70), (0.89, 0.62), (0.60, 0.59)],
+        drl=[(0.48, 0.665), (0.86, 0.695), (0.865, 0.68), (0.50, 0.652)], projectors=[(0.62, 0.635), (0.76, 0.645)],
+        grille_c=[(-0.42, 0.56), (0.42, 0.56), (0.44, 0.28), (-0.44, 0.28)], grille_style="mesh", grille_frame="Trim",
+        intakes=[[(0.66, 0.40), (0.86, 0.46), (0.88, 0.24), (0.70, 0.22)]],
+        lip=[(-0.80, 0.14), (0.80, 0.14), (0.84, 0.17), (-0.84, 0.17)],
+        tail_panel=[(-0.88, 0.93), (0.88, 0.93), (0.88, 0.83), (-0.88, 0.83)],
+        tail_c=[(-0.88, 0.895), (0.88, 0.895), (0.88, 0.875), (-0.88, 0.875)],
+        tails=[[(0.58, 0.92), (0.90, 0.92), (0.90, 0.84), (0.62, 0.85)]],
+        diffuser=[(-0.66, 0.34), (0.66, 0.34), (0.74, 0.17), (-0.74, 0.17)], diff_accent=False,
+        exhaust=dict(style="round", xs=[0.36], z=0.25, r=0.055),
+        wing=dict(style="lip", x=4.28, h=0.0, chord=0.10, span=0.72),
+        skirt_accent=False, arch_trim=False, rims=dict(spokes=6, pair=0.08, color=(0.08, 0.08, 0.09), w=0.045),
+        caliper=RED, hood_vents=False, plate=(0.0, 0.42),
+    ),
+    "Stallion": dict(  # pony car: long hood, short deck, tri-bar tails, shark nose
+        foot="Muscle", L=4.81, W=1.916, H=1.40, WB=2.72, FO=0.95, tyre=0.687, tw=0.255, rim=0.483, coupe=True,
+        paint=(0.70, 0.04, 0.05), top=[(0, 0.62), (0.08, 0.76), (0.45, 0.84), (1.2, 0.94), (2.0, 1.0), (3.2, 1.02), (4.15, 1.04), (4.65, 1.03), (4.81, 0.9)],
+        bottom=[(0, 0.28), (0.25, 0.17), (4.5, 0.18), (4.81, 0.38)], plan=[], cabin=[(2.0, 1.0), (2.4, 1.22), (2.8, 1.39), (3.2, 1.40), (3.55, 1.30), (3.95, 1.13), (4.15, 1.04)],
+        cabin_w=(0.44, 0.34), shoulder=0.3, tuck=0.88, topr=0.9, p=4.6,
+        head_housing=[(0.50, 0.74), (0.90, 0.77), (0.92, 0.68), (0.55, 0.67)],
+        drl=[(0.52, 0.735), (0.89, 0.762), (0.89, 0.75), (0.53, 0.723)], projectors=[(0.62, 0.70), (0.72, 0.705), (0.82, 0.71)],
+        grille_c=[(-0.50, 0.72), (0.50, 0.72), (0.56, 0.42), (0.46, 0.30), (-0.46, 0.30), (-0.56, 0.42)], grille_style="hex", grille_frame="Trim",
+        intakes=[[(0.66, 0.40), (0.88, 0.46), (0.90, 0.24), (0.70, 0.22)]],
+        lip=[(-0.84, 0.15), (0.84, 0.15), (0.88, 0.18), (-0.88, 0.18)],
+        tail_panel=[(-0.90, 0.98), (0.90, 0.98), (0.90, 0.78), (-0.90, 0.78)], tail_c=None,
+        tails=[[(x - 0.035, 0.96), (x + 0.035, 0.96), (x + 0.035, 0.80), (x - 0.035, 0.80)] for x in (0.56, 0.67, 0.78)],
+        diffuser=[(-0.70, 0.34), (0.70, 0.34), (0.78, 0.18), (-0.78, 0.18)], diff_accent=False,
+        exhaust=dict(style="round", xs=[0.55, 0.68], z=0.26, r=0.05),
+        wing=dict(style="lip", x=4.68, h=0.0, chord=0.12, span=0.80),
+        skirt_accent=False, arch_trim=False, rims=dict(spokes=5, pair=0.11, color=(0.06, 0.06, 0.065), w=0.05),
+        caliper=RED, hood_vents=True, plate=(0.0, 0.30),
+    ),
+    "AvdiRS3": dict(  # compact super-sedan: huge honeycomb mouth, blade intakes, oval tips
+        foot="SportSedan", L=4.54, W=1.851, H=1.41, WB=2.63, FO=0.90, tyre=0.642, tw=0.265, rim=0.483,
+        paint=(0.14, 0.45, 0.16), top=[(0, 0.55), (0.08, 0.69), (0.38, 0.79), (1.0, 0.89), (1.62, 0.97), (3.0, 1.0), (4.05, 1.04), (4.40, 1.02), (4.54, 0.9)],
+        bottom=[(0, 0.28), (0.25, 0.16), (4.25, 0.17), (4.54, 0.38)], plan=[], cabin=[(1.62, 0.97), (2.02, 1.22), (2.42, 1.40), (2.9, 1.41), (3.4, 1.35), (3.8, 1.17), (4.05, 1.04)],
+        cabin_w=(0.44, 0.35), shoulder=0.3, tuck=0.88, topr=0.9, p=4.6,
+        head_housing=[(0.46, 0.70), (0.86, 0.75), (0.89, 0.68), (0.70, 0.645), (0.52, 0.63)],
+        drl=[(0.48, 0.69), (0.86, 0.738), (0.87, 0.722), (0.70, 0.69), (0.50, 0.676)], projectors=[(0.64, 0.665), (0.76, 0.675)],
+        grille_c=[(-0.40, 0.66), (0.40, 0.66), (0.50, 0.54), (0.48, 0.30), (0.36, 0.20), (-0.36, 0.20), (-0.48, 0.30), (-0.50, 0.54)],
+        grille_style="hex", grille_frame="Trim",
+        intakes=[[(0.58, 0.54), (0.86, 0.60), (0.89, 0.22), (0.62, 0.20), (0.54, 0.30)]], intake_blades=True,
+        lip=[(-0.80, 0.15), (0.80, 0.15), (0.84, 0.18), (-0.84, 0.18)],
+        tails=[[(0.40, 0.94), (0.88, 0.95), (0.90, 0.86), (0.45, 0.88)]], tail_c=None,
+        diffuser=[(-0.70, 0.34), (0.70, 0.34), (0.78, 0.17), (-0.78, 0.17)], diff_accent=False,
+        exhaust=dict(style="oval", xs=[0.58], z=0.26, r=0.07),
+        wing=dict(style="lip", x=4.44, h=0.0, chord=0.10, span=0.72),
+        skirt_accent=False, arch_trim=False, rims=dict(spokes=10, pair=0.0, color=(0.12, 0.12, 0.13), w=0.04),
+        caliper=RED, hood_vents=False, plate=(0.0, 0.42),
+    ),
+    "Suprema": dict(  # 90s icon: low long nose, wide mouth, round tails, hoop wing
+        foot="Coupe", L=4.52, W=1.81, H=1.275, WB=2.55, FO=0.98, tyre=0.66, tw=0.255, rim=0.457, coupe=True,
+        paint=(0.95, 0.35, 0.04), top=[(0, 0.50), (0.08, 0.62), (0.45, 0.72), (1.2, 0.84), (2.05, 0.90), (3.2, 0.95), (3.95, 0.98), (4.35, 0.98), (4.52, 0.88)],
+        bottom=[(0, 0.24), (0.25, 0.15), (4.2, 0.16), (4.52, 0.36)], plan=[], cabin=[(2.05, 0.90), (2.40, 1.10), (2.75, 1.265), (3.10, 1.275), (3.40, 1.20), (3.75, 1.06), (3.95, 0.98)],
+        cabin_w=(0.44, 0.34), shoulder=0.35, tuck=0.88, topr=0.9, p=4.6,
+        head_housing=[(0.42, 0.62), (0.86, 0.655), (0.88, 0.575), (0.50, 0.56)],
+        drl=[(0.44, 0.616), (0.86, 0.648), (0.865, 0.636), (0.46, 0.605)], projectors=[(0.55, 0.59), (0.66, 0.595), (0.77, 0.60)],
+        grille_c=[(-0.52, 0.42), (0.52, 0.42), (0.56, 0.24), (-0.56, 0.24)], grille_style="mesh", grille_frame="Trim",
+        intakes=[[(0.66, 0.44), (0.86, 0.48), (0.88, 0.30), (0.70, 0.28)]],
+        lip=[(-0.80, 0.14), (0.80, 0.14), (0.84, 0.17), (-0.84, 0.17)],
+        tail_panel=[(-0.86, 0.92), (0.86, 0.92), (0.86, 0.77), (-0.86, 0.77)], tail_c=None,
+        tails=[circ(0.74, 0.845, 0.062), circ(0.57, 0.845, 0.062)],
+        diffuser=[(-0.64, 0.32), (0.64, 0.32), (0.72, 0.16), (-0.72, 0.16)], diff_accent=False,
+        exhaust=dict(style="round", xs=[0.55], z=0.25, r=0.06),
+        wing=dict(style="hoop", x=4.30, h=0.26, chord=0.22, span=0.84),
+        skirt_accent=False, arch_trim=False, rims=dict(spokes=5, pair=0.0, color=(0.70, 0.71, 0.74), w=0.07),
+        caliper=RED, hood_vents=False, plate=(0.0, 0.30),
+    ),
+    "MercC63": dict(  # AMG-style sedan: vertical-slat grille, wide arches, quad pipes
+        foot="SportSedan", L=4.84, W=1.90, H=1.44, WB=2.875, FO=0.86, tyre=0.69, tw=0.265, rim=0.508,
+        paint=(0.30, 0.32, 0.34), top=[(0, 0.56), (0.08, 0.69), (0.35, 0.79), (1.0, 0.90), (1.72, 0.99), (3.0, 1.02), (4.28, 1.06), (4.66, 1.04), (4.84, 0.90)],
+        bottom=[(0, 0.30), (0.25, 0.17), (4.45, 0.18), (4.84, 0.40)], plan=[], cabin=[(1.72, 0.99), (2.14, 1.25), (2.60, 1.43), (3.08, 1.44), (3.58, 1.38), (3.98, 1.20), (4.28, 1.06)],
+        cabin_w=(0.44, 0.355), shoulder=0.3, tuck=0.88, topr=0.9, p=4.6,
+        head_housing=[(0.44, 0.70), (0.86, 0.735), (0.89, 0.67), (0.80, 0.63), (0.48, 0.62)],
+        drl=[(0.46, 0.688), (0.86, 0.725), (0.87, 0.71), (0.48, 0.676)], projectors=[(0.60, 0.665), (0.70, 0.67), (0.80, 0.675)],
+        grille_c=[(-0.40, 0.68), (0.40, 0.68), (0.44, 0.62), (0.44, 0.40), (0.38, 0.36), (-0.38, 0.36), (-0.44, 0.40), (-0.44, 0.62)],
+        grille_style="vslats", grille_frame="Chrome", badge=dict(r=0.10, z=0.55),
+        intakes=[[(0.52, 0.42), (0.86, 0.48), (0.88, 0.20), (0.56, 0.18)]], intake_blades=True,
+        lip=[(-0.82, 0.15), (0.82, 0.15), (0.86, 0.18), (-0.86, 0.18)],
+        tails=[[(0.30, 0.95), (0.90, 0.955), (0.92, 0.86), (0.36, 0.89)]], tail_c=None,
+        diffuser=[(-0.72, 0.34), (0.72, 0.34), (0.80, 0.18), (-0.80, 0.18)], diff_accent=False,
+        exhaust=dict(style="round", xs=[0.56, 0.69], z=0.25, r=0.05),
+        wing=dict(style="lip", x=4.70, h=0.0, chord=0.12, span=0.74),
+        skirt_accent=False, arch_trim=False, rims=dict(spokes=10, pair=0.0, color=(0.05, 0.05, 0.055), w=0.04),
+        caliper=(0.85, 0.65, 0.04), hood_vents=False, plate=(0.0, 0.30),
+    ),
+    "BmvM3": dict(  # M sedan: full-height kidney grille, bronze rims, carbon lip
+        foot="SportSedan", L=4.79, W=1.903, H=1.43, WB=2.857, FO=0.85, tyre=0.676, tw=0.275, rim=0.483,
+        paint=(0.04, 0.33, 0.22), top=[(0, 0.56), (0.08, 0.70), (0.36, 0.80), (1.0, 0.91), (1.75, 0.99), (3.0, 1.02), (4.20, 1.06), (4.62, 1.04), (4.79, 0.90)],
+        bottom=[(0, 0.28), (0.25, 0.16), (4.45, 0.17), (4.79, 0.40)], plan=[], cabin=[(1.75, 0.99), (2.18, 1.25), (2.62, 1.42), (3.08, 1.43), (3.55, 1.37), (3.95, 1.20), (4.20, 1.06)],
+        cabin_w=(0.44, 0.355), shoulder=0.3, tuck=0.88, topr=0.9, p=4.6,
+        head_housing=[(0.40, 0.725), (0.86, 0.745), (0.89, 0.68), (0.80, 0.665), (0.44, 0.68)],
+        drl=[(0.42, 0.715), (0.86, 0.735), (0.87, 0.705), (0.80, 0.69), (0.80, 0.70), (0.85, 0.722), (0.44, 0.704)], projectors=[(0.56, 0.70), (0.68, 0.705)],
+        kidneys=[(0.03, 0.72), (0.26, 0.72), (0.30, 0.62), (0.30, 0.20), (0.24, 0.14), (0.03, 0.14)], grille_style="slats", grille_frame="Chrome",
+        intakes=[[(0.48, 0.50), (0.86, 0.58), (0.88, 0.20), (0.52, 0.18), (0.44, 0.30)]], intake_blades=True,
+        lip=[(-0.82, 0.13), (0.82, 0.13), (0.86, 0.16), (-0.86, 0.16)], lip_part="Trim",
+        tails=[[(0.40, 0.93), (0.90, 0.94), (0.92, 0.84), (0.84, 0.84), (0.83, 0.90), (0.42, 0.905)]], tail_c=None,
+        diffuser=[(-0.72, 0.34), (0.72, 0.34), (0.80, 0.17), (-0.80, 0.17)], diff_accent=False,
+        exhaust=dict(style="round", xs=[0.52, 0.64], z=0.25, r=0.05),
+        wing=dict(style="lip", x=4.66, h=0.0, chord=0.12, span=0.74),
+        skirt_accent=False, arch_trim=False, rims=dict(spokes=10, pair=0.0, color=(0.42, 0.32, 0.14), w=0.04),
+        caliper=RED, hood_vents=False, plate=(0.0, 0.30),
+    ),
+    "NissonGTX": dict(  # super coupe: boomerang lights, quad round tails, pedestal wing, quad pipes
+        foot="Coupe", L=4.71, W=1.895, H=1.37, WB=2.78, FO=0.96, tyre=0.71, tw=0.285, rim=0.508, coupe=True,
+        paint=(0.22, 0.24, 0.27), top=[(0, 0.56), (0.08, 0.70), (0.40, 0.80), (1.1, 0.91), (1.85, 0.99), (3.1, 1.02), (4.20, 1.08), (4.55, 1.07), (4.71, 0.95)],
+        bottom=[(0, 0.26), (0.25, 0.15), (4.4, 0.16), (4.71, 0.38)], plan=[], cabin=[(1.85, 0.99), (2.25, 1.22), (2.65, 1.36), (3.0, 1.37), (3.35, 1.30), (3.8, 1.17), (4.20, 1.08)],
+        cabin_w=(0.44, 0.35), shoulder=0.3, tuck=0.88, topr=0.9, p=4.6,
+        head_housing=[(0.40, 0.72), (0.88, 0.78), (0.90, 0.70), (0.75, 0.66), (0.45, 0.66)],
+        drl=[(0.42, 0.715), (0.86, 0.77), (0.87, 0.752), (0.76, 0.70), (0.74, 0.69), (0.84, 0.742), (0.44, 0.70)], projectors=[(0.58, 0.69), (0.68, 0.695)],
+        grille_c=[(-0.40, 0.62), (0.40, 0.62), (0.46, 0.34), (0.40, 0.22), (-0.40, 0.22), (-0.46, 0.34)], grille_style="mesh", grille_frame="Chrome",
+        intakes=[[(0.56, 0.48), (0.88, 0.56), (0.90, 0.22), (0.60, 0.20), (0.52, 0.30)]], intake_blades=True,
+        lip=[(-0.84, 0.13), (0.84, 0.13), (0.88, 0.16), (-0.88, 0.16)], lip_part="Trim",
+        tails=[circ(0.76, 0.93, 0.07), circ(0.57, 0.93, 0.07)], tail_c=None,
+        diffuser=[(-0.72, 0.36), (0.72, 0.36), (0.80, 0.17), (-0.80, 0.17)], diff_accent=False,
+        exhaust=dict(style="round", xs=[0.60, 0.73], z=0.26, r=0.06),
+        wing=dict(style="pedestal", x=4.52, h=0.17, chord=0.24, span=0.86),
+        skirt_accent=False, arch_trim=False, rims=dict(spokes=6, pair=0.0, color=(0.10, 0.10, 0.11), w=0.06),
+        caliper=RED, hood_vents=True, plate=(0.0, 0.32),
+    ),
+})
 
 # ------------------------------------------------------------------ the shell model
 
@@ -581,7 +715,7 @@ def build_car(car_id):
             kind = 0  # inside the body, unseen
         elif abs(n.x) >= 0.55:
             if inside(dlo, am, bz):
-                kind = 2 if abs(am - b_pillar) < 0.05 else 0
+                kind = 2 if abs(am - b_pillar) < 0.05 and not c.get("coupe") else 0
             else:
                 kind = 1
         elif p.y < ws_end:
@@ -656,7 +790,7 @@ def build_car(car_id):
         style = c["grille_style"]
         xs = [p[0] for p in inner]
         zs = [p[1] for p in inner]
-        mesh_bm = bms["Chrome"] if style == "dots" else bms["GrilleMesh"]
+        mesh_bm = bms["Chrome"] if style in ("dots", "vslats") else bms["GrilleMesh"]
         if style == "slats":
             z = min(zs) + 0.03
             while z < max(zs) - 0.02:
@@ -665,7 +799,13 @@ def build_car(car_id):
                     prism(mesh_bm, [(row[0], z - 0.008), (row[-1], z - 0.008), (row[-1], z + 0.008), (row[0], z + 0.008)], pf, (0.08, 0.05), step=0.05)
                 z += 0.045
             return
-        if style == "mesh_v":
+        if style == "vslats":
+            x = min(xs) + 0.03
+            while x < max(xs) - 0.02:
+                col = [z for z in frange(min(zs), max(zs), 0.01) if inside(inner, x, z)]
+                if col:
+                    prism(mesh_bm, [(x - 0.007, col[0]), (x + 0.007, col[0]), (x + 0.007, col[-1]), (x - 0.007, col[-1])], pf, (0.08, 0.05), step=0.05)
+                x += 0.04
             return
         sp = {"diamond": 0.06, "hex": 0.055, "mesh": 0.045, "dots": 0.05}[style]
         sz = {"diamond": 0.022, "hex": 0.022, "mesh": 0.016, "dots": 0.012}[style]
@@ -715,7 +855,7 @@ def build_car(car_id):
     fb = c["bottom"][0][1]
     if "lip" in c:
         lip = c["lip"]
-        if c.get("lip_part", "Accents") == "Accents":
+        if c.get("lip_part", "Accents") != "Chrome":  # chrome lips are styling lines, the rest sit on the bumper bottom
             dz = fb + 0.015 - min(p[1] for p in lip)
             lip = [(a, b + dz) for a, b in lip]
         prism(bms[c.get("lip_part", "Accents")], lip, pf, (0.05, 0.1), step=0.05)
@@ -744,6 +884,8 @@ def build_car(car_id):
     dz = min(0.0, deck_top - 0.07 - zmax)
     fx = min(1.0, 0.97 * c["W"] / 2 / xmax)
     fit = lambda poly: [(a * fx, b + dz) for a, b in poly]
+    if c.get("tail_panel"):
+        prism(bms["Trim"], fit(c["tail_panel"]), pr, (0.018, 0.05), step=0.04)
     for poly in c["tails"]:
         for pp in both(fit(poly)):
             prism(bms["Taillights"], pp, pr, (0.03, 0.14), step=0.035)
@@ -789,7 +931,8 @@ def build_car(car_id):
             prism(bms["Accents"], [(fr + 0.05, sill + 0.005), (rr_ - 0.05, sill + 0.005), (rr_ - 0.05, sill + 0.025), (fr + 0.05, sill + 0.025)], sp, (0.05, 0.05), step=0.08)
         # door cut lines: front door leading edge, B pillar, rear door trailing edge
         belt_m = lambda xm: sample(sh.top, Y(xm)) / sh.kz - 0.04
-        for xm in (c["cabin"][0][0] + 0.12, b_pillar, rr_ - 0.12):
+        door_lines = (c["cabin"][0][0] + 0.12, b_pillar + 0.35) if c.get("coupe") else (c["cabin"][0][0] + 0.12, b_pillar, rr_ - 0.12)
+        for xm in door_lines:
             prism(bms["Trim"], [(xm - 0.006, sill + 0.13), (xm + 0.006, sill + 0.13), (xm + 0.006 + 0.03, belt_m(xm)), (xm - 0.006 + 0.03, belt_m(xm))], sp, (0.012, 0.03), step=0.05)
         # handles
         for xm in (b_pillar - 0.35, rr_ - 0.45):
@@ -818,6 +961,9 @@ def build_car(car_id):
         chord = wg["chord"] * sh.k
         add_box(wbm, (span, chord, 0.13), (0, deck_y, deck_z + h), Matrix.Rotation(-0.10, 3, "X"))
         for s in (-1, 1):
+            if wg["style"] == "hoop":
+                add_box(wbm, (0.16, chord * 0.7, h + 0.12), (s * span * 0.47, deck_y + 0.05, deck_z + h / 2))
+                continue
             add_box(wbm, (0.07, chord * 1.1, 0.55 if wg["style"] == "swan" else 0.4), (s * span / 2, deck_y + 0.05, deck_z + h + 0.05))  # end plates
             if wg["style"] == "swan":
                 add_box(wbm, (0.12, 0.35, h + 0.15), (s * span * 0.30, deck_y - chord * 0.25, deck_z + h / 2 + 0.05), Matrix.Rotation(-0.35, 3, "X"))
