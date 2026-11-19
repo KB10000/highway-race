@@ -1,5 +1,7 @@
 """Builds the ArmyTruck (7-star army pursuit unit) in the current Blender scene.
 
+SUPERSEDED 2026-11-19: the exported model now comes from art/blender/Abdur/HeavyForces.py (kept for reference).
+
 Same 7 x 15 footprint as the police cars so it fits the same collider: a military
 utility truck with a flat-fronted cab, a canvas-covered cargo bed, big off-road tyres,
 a brush guard and two amber beacons on the cab. Front = -Y, up = +Z, origin = bottom
