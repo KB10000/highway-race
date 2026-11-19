@@ -1101,7 +1101,7 @@ local function buildLot(
 				+ math.abs(r.YVector.Z) * p.Size.Y / 2
 				+ math.abs(r.ZVector.Z) * p.Size.Z / 2
 			local bottom = rel.Y - p.Size.Y / 2
-			if bottom < 3 and hx > 3 then
+			if bottom < 30 and hx > 3 then -- (towers on a plaza or podium start a little up)
 				local z = rel.Z - hz
 				if z < frontZ then
 					frontZ = z
@@ -1227,7 +1227,9 @@ function DistrictBuilder.Start()
 						)
 						if ok then
 							kept = true
-							buildings += 1
+							if kind ~= "TowerPlaza" then
+								buildings += 1 -- (a plaza isn't a building)
+							end
 							if door then
 								doors += 1
 							end
@@ -1303,9 +1305,9 @@ function DistrictBuilder.Start()
 						if door then
 							doors += 1
 						end
-						if ok then
-							buildings += 1
-						else
+						if ok and kind ~= "HoodCourt" and kind ~= "GhettoLot" then
+							buildings += 1 -- (courts and empty lots aren't buildings)
+						elseif not ok then
 							tree(model, Vector3.new(x, 1.1, -a), 1)
 						end
 					end
