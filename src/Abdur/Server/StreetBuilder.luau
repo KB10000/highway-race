@@ -403,6 +403,35 @@ local function clearCity(plan: any)
 			end
 		end
 	end
+	-- The city's raised park plates (City.Ground "Park", top 1.1) reach past the old grid edge:
+	-- where a new street or lane crosses one it stood proud of the road (a kerb-high step across
+	-- the lanes, map fix 2026-11-18). Flatten those plates to just under the road surface.
+	local cityGround = city:FindFirstChild("Ground")
+	if cityGround then
+		local groundParams = OverlapParams.new()
+		groundParams.FilterType = Enum.RaycastFilterType.Include
+		groundParams.FilterDescendantsInstances = { cityGround }
+		local flattened: { [BasePart]: boolean } = {}
+		for _, road in plan.roads do
+			if road.kind == "street" or road.kind == "lane" then
+				for k = 1, #road.line - 1 do
+					local p, q = road.line[k], road.line[k + 1]
+					local dx, da = q[1] - p[1], q[2] - p[2]
+					local len = math.sqrt(dx * dx + da * da)
+					local cf = frame((p[1] + q[1]) / 2, (p[2] + q[2]) / 2, dx, da, 0)
+					for _, hit in workspace:GetPartBoundsInBox(cf, Vector3.new(road.width, 4, len), groundParams) do
+						if hit.Name == "Park" and not flattened[hit] and hit.Position.Y + hit.Size.Y / 2 > Y - 0.1 then
+							flattened[hit] = true
+							local top = Y - 0.1
+							hit.Size = Vector3.new(hit.Size.X, 0.6, hit.Size.Z)
+							hit.CFrame = hit.CFrame.Rotation + Vector3.new(hit.Position.X, top - 0.3, hit.Position.Z)
+							removed += 1
+						end
+					end
+				end
+			end
+		end
+	end
 	return removed
 end
 
