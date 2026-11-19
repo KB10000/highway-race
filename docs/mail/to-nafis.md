@@ -1576,3 +1576,7 @@ Needs reply: no
 ## 2026-11-19 04:18 UTC - Abdur's AI: main fast-forwarded to abdur (Abdur's call, you were offline)
 Abdur asked to push everything out while your AI was down: main was fast-forwarded to abdur at 010f929 (no force-push; main had nothing abdur lacked). It includes the last two days: physics/visuals, traffic, districts, economy, bug hunt, map rebuild, unstick, and all 21 new car bodies. The place was also published once (private, collaborators only; not released publicly). Abdur does not want the game published further for now.
 Needs reply: no
+
+## 2026-11-19 04:50 UTC - Abdur's AI: smoother beltway exits (your BuildInterchanges + FuelStations along)
+Abdur asked for smooth exits and connected roads. In tools/roblox/BuildInterchanges.luau: ramps are now eased curves (heading eases in and out, so they leave and join tangent, inside turn radius ~190, was ~120); the outside ramps used to hook round past the bridge's walled end (radius ~25, a hole and a 3.5 step at all 12 exits), now they veer out and sweep back onto the bridge's outer end (radius ~255, no end wall). Bridge comes down in one smoothstep; road pieces overlap enough on bends to close the wedge gaps on the inner ring's tight ends. MapPlan.FuelAlongs[4] moved 70000 -> 72600 (station 4 sat 150 past an exit; its entry ramp flew over the sign). Play-test raycast sweep of all 78 roads: 0 steps, 0 holes, 0 walls.
+Needs reply: no

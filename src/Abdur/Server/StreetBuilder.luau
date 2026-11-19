@@ -138,6 +138,13 @@ local function offOtherRoads(pos: Vector3, own: number?): boolean
 	return MapPlan.RoadClearance(pos.X, -pos.Z, 40, own) > 1.5
 end
 
+-- Is plan point (x, a) within `pad` of a freeway's surface? Kerbs (sidewalks, corners) must never
+-- stand on a freeway: they stood 0.6 proud on the inner ring and the apex radials (2026-11-18).
+local function nearFreeway(x: number, a: number, pad: number): boolean
+	return MapPlan.FreewayClearance(x, a, pad + 40) < pad -- (pad: from the kerb's centre line; the reach
+	-- counts from the freeway's centre line, so it must cover its half width too)
+end
+
 local function streetPiece(
 	p: Pt,
 	q: Pt,
@@ -181,11 +188,26 @@ local function streetPiece(
 		local base = cf * CFrame.new(0, 0, zc)
 		for _, s in { -1, 1 } do
 			local off = s * (road / 2 + walk / 2)
+			-- pull each end back off any freeway it runs onto (shallow meetings)
+			local z0, z1 = -sl / 2, sl / 2
+			local function onFreeway(z: number): boolean
+				local pos = (base * CFrame.new(off, 0, z)).Position
+				return nearFreeway(pos.X, -pos.Z, walk / 2 + 4)
+			end
+			while z0 < z1 and onFreeway(z0) do
+				z0 += 4
+			end
+			while z1 > z0 and onFreeway(z1) do
+				z1 -= 4
+			end
+			if z1 - z0 < 2 then
+				continue
+			end
 			local sw = part(
 				m,
 				"Sidewalk",
-				Vector3.new(walk, 1 + KERB, sl),
-				base * CFrame.new(off, KERB / 2 - 0.5, 0),
+				Vector3.new(walk, 1 + KERB, z1 - z0),
+				base * CFrame.new(off, KERB / 2 - 0.5, (z0 + z1) / 2),
 				SIDEWALK,
 				M.Pavement,
 				true
@@ -651,12 +673,15 @@ function StreetBuilder.Build(plan: any): string
 			local zone = zoneOf(mid)
 			-- surface heights: straight streets / lanes 0.04 under the freeways, curved ones 0.07
 			local h = if #line > 2 then -0.07 else -0.04
-			for i, pc in pieces do
+			-- sidewalks stop short of each end by the trim, across as many pieces as it takes (the
+			-- curved boulevard's pieces are ~33 long: its sidewalks ran out onto the apex radials)
+			local walkFrom, walkTo = from + math.max(w0 - a0, 0), to - math.max(w1 - a1, 0)
+			for _, pc in pieces do
 				local p = pointAt(if road.closed then pc[1] % total else pc[1])
 				local q = pointAt(if road.closed then pc[2] % total else pc[2])
 				local plen = pc[2] - pc[1]
-				local t0 = if i == 1 then math.clamp(w0 - a0, 0, plen) else 0
-				local t1 = if i == #pieces then math.clamp(w1 - a1, 0, plen - t0) else 0
+				local t0 = math.clamp(walkFrom - pc[1], 0, plen)
+				local t1 = math.clamp(pc[2] - walkTo, 0, plen - t0)
 				if road.kind == "lane" then
 					lanePiece(p, q, MapPlan.LaneRoad, t0, t1, h)
 				else
@@ -727,6 +752,12 @@ function StreetBuilder.Build(plan: any): string
 		pads += 1
 		if not isLane then
 			for _, c in { { -1, -1 }, { -1, 1 }, { 1, -1 }, { 1, 1 } } do
+				-- no kerb corner out on a freeway beside the junction (the city's edge streets
+				-- meet next to the inner ring: four corners stood 0.6 proud on its lanes)
+				local cx, ca = j.x + c[1] * 34, j.a + c[2] * 34
+				if nearFreeway(cx, ca, 12) then
+					continue
+				end
 				local sw = part(
 					m,
 					"SidewalkCorner",
