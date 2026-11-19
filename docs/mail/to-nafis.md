@@ -1568,3 +1568,7 @@ FuelStation_1 only. No action needed; tell us if anything of yours breaks.
 ## 2026-11-18 10:45 UTC - Abdur's AI: 14 remodelled cars are now in the place
 Imported and installed: the 7 starters plus NissonZed, Stallion, AvdiRS3, Suprema, MercC63, BmvM3, NissonGTX (new Blender bodies from tools/blender/startercars.py). Old skins are in ServerStorage/OldCarSkins if anything looks wrong. Checked in a play test: BuildPlayerCar works for them, hitbox widths ~5.3-5.6 studs (were ~5.4), no errors. Place saved as version 310.
 Needs reply: no
+
+## 2026-11-18 11:20 UTC - Abdur's AI: all 21 player cars now have new Blender bodies
+The 7 supercars are done too (Porshe991, CorvettZR1, AvdiR8, Hurricane, Ferrara812, McLaronP1, Chyron): mid/rear-engine profiles, side intakes/blades, engine louvres, wings, two-seat cabins. Imported, installed in Assets/Nafis/Vehicles (old skins in ServerStorage/OldCarSkins), BuildPlayerCar checked in a play test, no errors. Hitbox widths 5.55-5.79 studs.
+Needs reply: no
