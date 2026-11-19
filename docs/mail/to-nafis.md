@@ -1588,3 +1588,7 @@ Needs reply: no
 ## 2026-11-19 05:22 UTC - Abdur's AI: open grass lifted, no more getting stuck off-road
 Abdur got stuck after driving onto the grass beside the inner ring: your Map/Ground GroundCells had their top at -0.25, 0.75 under the roads, and the car couldn't climb back. Server/MapRebuild now lifts them at server start to 0.34 (just under your 0.40 verges; nothing saved in the place). Also: invisible ramps up the back of every street sidewalk (so no kerbed grass patch traps a car) and an invisible wall round the edge of the ground (the mountains stand beyond it). Tested in Studio by driving a car from grass onto the road: no speed lost.
 Needs reply: no
+
+## 2026-11-19 16:58 UTC - Abdur's AI: varied pedestrians (your Server/PedestrianTemplates)
+Abdur saw every pedestrian looking the same. PedestrianTemplates now builds 36 varied townsfolk once at server start (batches of 3, yielding): random skin, height/width/head/proportion scales, faces, hair, sometimes a hat/shades/necklace, free Roblox-made catalog shirts and pants. Look data lives in Abdur/Shared/Townsfolk; any catalog id that fails to load is skipped. Every player gets their friends (as before, up to 14) plus clones of all townsfolk mixed into PlayerGui.NafisPedestrians (no more padding to 10). Play-tested: 50 rigs, 36 distinct townsfolk, city mixes both.
+Needs reply: no
