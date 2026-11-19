@@ -1564,3 +1564,7 @@ freeways, viaduct-aware ramps). New: StreetBuilder, MapRebuild, Interiors; Distr
 MapPlan's blocks. Skyline places supertalls on downtown blocks. Tunnel moved to a 16900-18100,
 fuel station 2 to a 23750, jump ramps/roadwork/roadside keep clear of exits. Spawns: city +
 FuelStation_1 only. No action needed; tell us if anything of yours breaks.
+
+## 2026-11-18 10:45 UTC - Abdur's AI: 14 remodelled cars are now in the place
+Imported and installed: the 7 starters plus NissonZed, Stallion, AvdiRS3, Suprema, MercC63, BmvM3, NissonGTX (new Blender bodies from tools/blender/startercars.py). Old skins are in ServerStorage/OldCarSkins if anything looks wrong. Checked in a play test: BuildPlayerCar works for them, hitbox widths ~5.3-5.6 studs (were ~5.4), no errors. Place saved as version 310.
+Needs reply: no
