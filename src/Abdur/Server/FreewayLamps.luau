@@ -135,12 +135,19 @@ function FreewayLamps.Build(): string
 	end
 	root.Parent = abdur
 
+	-- yields every 800 lamps; a newer switch stops an older pass so they can't interleave
+	local nightPass = 0
 	local function setNight(night: boolean)
+		nightPass += 1
+		local mine = nightPass
 		for k, head in heads do
 			head.Material = if night then Enum.Material.Neon else Enum.Material.SmoothPlastic
 			head.Color = if night then GLOW else POLE
 			if k % 800 == 0 then
 				task.wait()
+				if mine ~= nightPass then
+					return
+				end
 			end
 		end
 	end

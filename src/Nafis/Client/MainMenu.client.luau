@@ -537,6 +537,12 @@ closeMenu = function()
 			task.wait(0.6)
 			cover:Destroy()
 		end
+		-- The server can drop "Play" (Server/Menu rate-limits menu changes to one a second,
+		-- e.g. PLAY right after Esc -> menu). Still in the menu with no UI: bring it back, or
+		-- the player would sit on an empty screen with no menu and no car.
+		if player:GetAttribute("InMenu") and player:GetAttribute("Loaded") and not gui then
+			openMenu()
+		end
 	end)
 	menuRemote:FireServer("Play")
 	teardown()

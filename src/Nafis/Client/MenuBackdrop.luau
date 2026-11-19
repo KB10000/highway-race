@@ -588,6 +588,11 @@ function MenuBackdrop.Start(showcase: () -> CFrame?, accent: Color3)
 				end
 			end
 			if not nextShot then
+				-- Nothing can be shown here (no shot passed its checks): lift the black so the
+				-- menu isn't left over a black screen.
+				if dip then
+					tween(dip, DIP_OUT, { BackgroundTransparency = 1 })
+				end
 				break
 			end
 			-- Cut under black.

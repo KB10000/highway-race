@@ -846,12 +846,19 @@ function StreetBuilder.Build(plan: any): string
 	end
 	-- night: lamp heads glow; the light itself is the client's, near the camera only
 	-- (Nafis/Client/NightLights lights every part tagged "StreetLamp")
+	-- yields every 800 lamps; a newer switch stops an older pass so they can't interleave
+	local nightPass = 0
 	local function setNight(night: boolean)
+		nightPass += 1
+		local mine = nightPass
 		for k, head in lampHeads do
 			head.Material = if night then M.Neon else M.SmoothPlastic
 			head.Color = if night then Color3.fromRGB(255, 220, 170) else POLE
 			if k % 800 == 0 then
 				task.wait()
+				if mine ~= nightPass then
+					return
+				end
 			end
 		end
 	end
