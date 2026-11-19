@@ -14,6 +14,7 @@
 -- Skyline towers, interchanges, Nafis's ZoneBuildings) are skipped. Windows glow and lamps
 -- light up while Lighting's "IsNight" attribute is set. One neighbourhood per frame.
 
+local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -29,7 +30,6 @@ local M = Enum.Material
 
 local random = Random.new(SEED)
 local windowsLit: { { part: BasePart, day: Color3 } } = {}
-local lampLights: { Light } = {}
 local lampHeads: { BasePart } = {}
 local partCount: { [string]: number } = {}
 local currentZone = "?"
@@ -113,6 +113,10 @@ local function sign(
 	font: Enum.Font?
 ): Part
 	local p = box(parent, size, cf, bg, if neon then M.Neon else M.SmoothPlastic)
+	if neon then
+		-- Nafis/Client/NightLights casts a coloured pool from the nearest few at night.
+		CollectionService:AddTag(p, "NeonSign")
+	end
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Front
 	gui.PixelsPerStud = 16
@@ -217,16 +221,9 @@ local function lamp(parent: Instance, cf: CFrame)
 	box(parent, Vector3.new(0.6, 0.6, 5), cf * CFrame.new(0, 17.7, -2.4), rgb(45, 48, 52), M.Metal)
 	local head =
 		box(parent, Vector3.new(1.6, 0.8, 2.4), cf * CFrame.new(0, 17.2, -4.4), rgb(235, 225, 200), M.SmoothPlastic)
-	local light = Instance.new("SpotLight")
-	light.Face = Enum.NormalId.Bottom
-	light.Angle = 110
-	light.Range = 34
-	light.Brightness = 2.5
-	light.Color = rgb(255, 214, 160)
-	light.Shadows = false
-	light.Enabled = false
-	light.Parent = head
-	table.insert(lampLights, light)
+	-- No server SpotLight per lamp (every one lit map-wide at night): NightLights adds one to
+	-- StreetLamp heads near the camera only.
+	CollectionService:AddTag(head, "StreetLamp")
 	table.insert(lampHeads, head)
 end
 
@@ -994,21 +991,29 @@ local GROUND: { [string]: { Color3 | Enum.Material } } = {
 	Suburb = { rgb(95, 140, 70), M.Grass },
 }
 
+-- Night windows (2026-11-19 night-city pass): small window strips glow warm (homes, shops,
+-- bars); the big glass skins on towers glow a deeper office blue / dim amber so the skyline
+-- reads as lit floors without turning into white slabs under bloom.
+local WARM_WINDOWS = { rgb(235, 170, 95), rgb(215, 185, 135), rgb(250, 150, 80), rgb(190, 200, 215) }
+local TOWER_WINDOWS = { rgb(70, 105, 160), rgb(95, 125, 165), rgb(55, 85, 130), rgb(150, 115, 70) }
+local TALL_WINDOW = 30 -- studs: taller than this is a tower's glass skin
+
 local function setNight(night: boolean)
-	local warm = { rgb(120, 95, 55), rgb(110, 105, 90), rgb(95, 100, 115) }
 	for i, w in windowsLit do
-		if w.part.Parent then
-			w.part.Material = if night then M.Neon else M.Glass
-			w.part.Color = if night then warm[1 + i % #warm] else w.day
+		local part = w.part
+		if part.Parent then
+			part.Material = if night then M.Neon else M.Glass
+			local palette = if part.Size.Y > TALL_WINDOW then TOWER_WINDOWS else WARM_WINDOWS
+			part.Color = if night then palette[1 + i % #palette] else w.day
 		end
 		if i % 500 == 0 then
 			task.wait()
 		end
 	end
-	for i, light in lampLights do
-		light.Enabled = night
-		local head = lampHeads[i]
+	-- Lamp heads glow; Nafis/Client/NightLights lights the ones near the camera (tag StreetLamp).
+	for i, head in lampHeads do
 		head.Material = if night then M.Neon else M.SmoothPlastic
+		head.Color = if night then rgb(255, 214, 160) else rgb(235, 225, 200)
 		if i % 500 == 0 then
 			task.wait()
 		end

@@ -1,18 +1,45 @@
 -- Night lighting (Server/DayNight sets Lighting "IsNight"). Locally, near the camera:
 --   * street lamps and highway light poles (parts named "Lamp") light up with a
---     downward SpotLight (so do Abdur's street / freeway lamp heads, tagged "StreetLamp"),
+--     downward SpotLight (so do Abdur's street / freeway / district lamp heads, tagged
+--     "StreetLamp"); only the nearest MAX_LAMPS are lit,
 --   * about 60% of building windows glow warm (picked per building, stable),
---   * cars (traffic, player, police) switch on headlight SpotLights and brighter
---     taillights.
--- Light objects are only enabled within LIGHT_RADIUS of the camera to keep it fast.
+--   * cars (traffic, player, police) switch on headlights: a bright low-beam SpotLight at
+--     the lamps, a visible light cone (Beam) on the road for cars close by, a red tail
+--     glow; your own car also gets a far "throw" light down the road that turns into high
+--     beams at speed,
+--   * the nearest Abdur neon signs (tagged "NeonSign") cast a coloured pool on the street.
+-- Light objects are only enabled near the camera to keep it fast.
+-- 2026-11-19 (Abdur's AI): night-city pass, the old 55-stud headlight was far too dark.
 
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Contract = require(ReplicatedStorage.Shared.Contract)
 
 local LIGHT_RADIUS = 380
-local UPDATE = 0.75
+local MAX_LAMPS = 56 -- nearest lamp SpotLights lit at once
+local UPDATE = 0.5
 local WINDOW_SHARE = 0.6
 local WARM = Color3.fromRGB(255, 214, 150)
+
+-- Headlights. SpotLight.Range tops out at 60 studs, so your own car adds a second light
+-- hung ahead of the bumper to throw light further down the road.
+local HEAD_COLOR = Color3.fromRGB(255, 246, 228)
+local HEAD_GLOW = Color3.fromRGB(255, 252, 240) -- the lamp lens itself at night
+local LOW_BEAM = { range = 60, angle = 70, brightness = 9, pitch = -5 }
+local THROW_LOW = { ahead = 34, height = 9, range = 60, angle = 85, brightness = 4 }
+local THROW_HIGH = { ahead = 56, height = 12, range = 60, angle = 80, brightness = 6 }
+local HIGH_BEAM_SPEED = 75 -- studs/s: faster than this, your car runs on high beams
+local CONE_RADIUS = 200 -- cars this close also draw a visible light cone
+local CONE_LENGTH = 38
+local TAIL_RADIUS = 220
+local TAIL_COLOR = Color3.fromRGB(255, 30, 24)
+
+-- Neon sign pools.
+local SIGN_RADIUS = 170
+local MAX_SIGNS = 14
 
 local lamps: { [BasePart]: SpotLight } = {}
 local windows: { [BasePart]: { color: Color3, material: Enum.Material, transparency: number } } = {}
@@ -34,11 +61,11 @@ local function addLamp(part: BasePart)
 	local light = Instance.new("SpotLight")
 	light.Name = "NightLamp"
 	light.Face = Enum.NormalId.Bottom
-	-- Highway lamps hang ~26 studs over the deck: wide, long, bright pools.
-	light.Angle = 135
+	-- Highway lamps hang ~26 studs over the deck: wide, long, bright, warm pools.
+	light.Angle = 140
 	light.Range = 60
-	light.Brightness = 4
-	light.Color = Color3.fromRGB(255, 205, 150)
+	light.Brightness = 6
+	light.Color = Color3.fromRGB(255, 200, 140)
 	light.Shadows = false
 	light.Enabled = false
 	light.Parent = part
@@ -111,34 +138,252 @@ local function setWindows(night: boolean)
 	end
 end
 
+-- Lamps: light the nearest MAX_LAMPS within LIGHT_RADIUS.
+local lampScratch: { { part: BasePart, d: number } } = {}
+local function updateLamps(night: boolean, camPos: Vector3)
+	table.clear(lampScratch)
+	for part, light in lamps do
+		if not part.Parent then
+			lamps[part] = nil
+			continue
+		end
+		local d = (part.Position - camPos).Magnitude
+		if night and d < LIGHT_RADIUS then
+			table.insert(lampScratch, { part = part, d = d })
+		elseif light.Enabled then
+			light.Enabled = false
+		end
+	end
+	table.sort(lampScratch, function(a, b)
+		return a.d < b.d
+	end)
+	for i, entry in lampScratch do
+		local light = lamps[entry.part]
+		local on = i <= MAX_LAMPS
+		if light.Enabled ~= on then
+			light.Enabled = on
+		end
+	end
+end
+
+-- Per-car night rig, built once the first time a car is near at night.
+type Rig = {
+	low: SpotLight,
+	throw: SpotLight?,
+	throwAttachment: Attachment?,
+	cone: Beam,
+	tail: PointLight?,
+	head: BasePart,
+	headDay: Color3,
+	forward: number, -- -1 when the car's front is -Z in its PrimaryPart frame, else 1
+}
+local rigs: { [Model]: Rig } = {}
+
+local function attachmentAt(body: BasePart, name: string, position: Vector3, forward: number, pitch: number)
+	local attachment = Instance.new("Attachment")
+	attachment.Name = name
+	-- Face Front (-Z) is the light direction: yaw round if the car faces +Z, then pitch down.
+	local yaw = if forward < 0 then 0 else math.pi
+	attachment.CFrame = CFrame.new(position) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(math.rad(pitch), 0, 0)
+	attachment.Parent = body
+	return attachment
+end
+
+local function spot(parent: Instance, name: string): SpotLight
+	local light = Instance.new("SpotLight")
+	light.Name = name
+	light.Face = Enum.NormalId.Front
+	light.Color = HEAD_COLOR
+	light.Shadows = false
+	light.Enabled = false
+	light.Parent = parent
+	return light
+end
+
+local function buildRig(car: Model, body: BasePart, head: BasePart, isMine: boolean): Rig
+	local local_ = body.CFrame:PointToObjectSpace(head.Position)
+	local forward = if local_.Z <= 0 then -1 else 1
+	local lampPos = Vector3.new(0, local_.Y, local_.Z)
+
+	local lowAttachment = attachmentAt(body, "NightHead", lampPos, forward, LOW_BEAM.pitch)
+	local low = spot(lowAttachment, "NightBeam")
+	low.Range, low.Angle, low.Brightness = LOW_BEAM.range, LOW_BEAM.angle, LOW_BEAM.brightness
+
+	-- Visible cone: a camera-facing ribbon from the lamps to the road ahead.
+	local roadY = -body.Size.Y / 2
+	local coneEnd = Instance.new("Attachment")
+	coneEnd.Name = "NightConeEnd"
+	coneEnd.Position = Vector3.new(0, roadY + 0.4, local_.Z + forward * CONE_LENGTH)
+	coneEnd.Parent = body
+	local cone = Instance.new("Beam")
+	cone.Name = "NightCone"
+	cone.Attachment0 = lowAttachment
+	cone.Attachment1 = coneEnd
+	cone.FaceCamera = true
+	cone.Width0 = math.max(2, head.Size.X * 0.7)
+	cone.Width1 = 20
+	cone.Color = ColorSequence.new(HEAD_COLOR)
+	cone.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.72),
+		NumberSequenceKeypoint.new(0.6, 0.9),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	cone.LightEmission = 1
+	cone.LightInfluence = 0
+	cone.Segments = 4
+	cone.Enabled = false
+	cone.Parent = body
+
+	local throw, throwAttachment = nil, nil
+	if isMine then
+		throwAttachment = attachmentAt(
+			body,
+			"NightThrow",
+			Vector3.new(0, local_.Y + THROW_LOW.height, local_.Z + forward * THROW_LOW.ahead),
+			forward,
+			-35
+		)
+		throw = spot(throwAttachment :: Attachment, "NightThrow")
+	end
+
+	local tail: PointLight? = nil
+	local tailPart = car:FindFirstChild("Taillights")
+	if tailPart and tailPart:IsA("BasePart") then
+		local glow = Instance.new("PointLight")
+		glow.Name = "NightTail"
+		glow.Color = TAIL_COLOR
+		glow.Range = 9
+		glow.Brightness = 1.6
+		glow.Shadows = false
+		glow.Enabled = false
+		glow.Parent = tailPart
+		tail = glow
+	end
+
+	local rig: Rig = {
+		low = low,
+		throw = throw,
+		throwAttachment = throwAttachment,
+		cone = cone,
+		tail = tail,
+		head = head,
+		headDay = head.Color,
+		forward = forward,
+	}
+	rigs[car] = rig
+	car.Destroying:Once(function()
+		rigs[car] = nil
+	end)
+	return rig
+end
+
+local function setRig(rig: Rig, on: boolean, coneOn: boolean, tailOn: boolean)
+	if rig.low.Enabled ~= on then
+		rig.low.Enabled = on
+	end
+	if rig.cone.Enabled ~= coneOn then
+		rig.cone.Enabled = coneOn
+	end
+	if rig.tail and rig.tail.Enabled ~= tailOn then
+		rig.tail.Enabled = tailOn
+	end
+	if rig.throw and not on and rig.throw.Enabled then
+		rig.throw.Enabled = false
+	end
+end
+
+local function updateThrow(rig: Rig, body: BasePart)
+	local throw, attachment = rig.throw, rig.throwAttachment
+	if not throw or not attachment then
+		return
+	end
+	local high = body.AssemblyLinearVelocity.Magnitude > HIGH_BEAM_SPEED
+	local beam = if high then THROW_HIGH else THROW_LOW
+	local base = rig.low.Parent :: Attachment
+	local y, z = base.Position.Y, base.Position.Z
+	attachment.Position = Vector3.new(0, y + beam.height, z + rig.forward * beam.ahead)
+	throw.Range, throw.Angle, throw.Brightness = beam.range, beam.angle, beam.brightness
+	throw.Enabled = true
+end
+
 -- Headlights on cars near the camera.
 local function updateCars(night: boolean, camPos: Vector3)
+	local mine = Contract.GetPlayerCar(Players.LocalPlayer)
 	for _, tag in { "TrafficCar", "PlayerCar", "PoliceCar" } do
 		for _, car in CollectionService:GetTagged(tag) do
 			if not car:IsA("Model") then
 				continue
 			end
 			local head = car:FindFirstChild("Headlights")
-			if head and head:IsA("BasePart") then
-				local near = (head.Position - camPos).Magnitude < LIGHT_RADIUS
-				local beam = head:FindFirstChild("NightBeam") :: SpotLight?
-				if not beam and night and near then
-					beam = Instance.new("SpotLight")
-					beam.Name = "NightBeam"
-					-- The imported car's front is -Z (its LookVector side) = the Front face.
-					beam.Face = Enum.NormalId.Front
-					beam.Angle = 55
-					beam.Range = 55
-					beam.Brightness = 3
-					beam.Color = Color3.fromRGB(255, 245, 225)
-					beam.Shadows = false
-					beam.Parent = head
-				end
-				if beam then
-					-- Server/CarDamage: smashed headlights stay dark.
-					beam.Enabled = night and near and not car:GetAttribute("LightsBroken")
+			local body = car.PrimaryPart
+			if not (head and head:IsA("BasePart") and body) then
+				continue
+			end
+			local d = (head.Position - camPos).Magnitude
+			local near = d < LIGHT_RADIUS
+			local broken = car:GetAttribute("LightsBroken") == true
+			local rig = rigs[car]
+			if not rig and night and near then
+				rig = buildRig(car, body, head, car == mine)
+			end
+			if not rig then
+				continue
+			end
+			local on = night and near and not broken
+			setRig(rig, on, on and d < CONE_RADIUS, night and d < TAIL_RADIUS and not broken)
+			if on then
+				updateThrow(rig, body)
+			end
+			-- Lamp lenses shine white at night; Server/CarDamage darkens broken ones.
+			if not broken then
+				local want = if night then HEAD_GLOW else rig.headDay
+				if head.Color ~= want then
+					head.Color = want
 				end
 			end
+		end
+	end
+end
+
+-- Neon signs: a coloured SurfaceLight on the nearest few.
+local signLights: { [BasePart]: SurfaceLight } = {}
+local signScratch: { { part: BasePart, d: number } } = {}
+local function updateSigns(night: boolean, camPos: Vector3)
+	table.clear(signScratch)
+	if night then
+		for _, part in CollectionService:GetTagged("NeonSign") do
+			if part:IsA("BasePart") then
+				local d = (part.Position - camPos).Magnitude
+				if d < SIGN_RADIUS then
+					table.insert(signScratch, { part = part, d = d })
+				end
+			end
+		end
+		table.sort(signScratch, function(a, b)
+			return a.d < b.d
+		end)
+	end
+	local keep: { [BasePart]: boolean } = {}
+	for i = 1, math.min(MAX_SIGNS, #signScratch) do
+		local part = signScratch[i].part
+		keep[part] = true
+		if not signLights[part] then
+			local light = Instance.new("SurfaceLight")
+			light.Name = "NeonPool"
+			light.Face = Enum.NormalId.Front
+			light.Angle = 120
+			light.Range = 18
+			light.Brightness = 3
+			light.Color = part.Color
+			light.Shadows = false
+			light.Parent = part
+			signLights[part] = light
+		end
+	end
+	for part, light in signLights do
+		if not keep[part] then
+			light:Destroy()
+			signLights[part] = nil
 		end
 	end
 end
@@ -152,13 +397,8 @@ while true do
 	end
 	local camera = workspace.CurrentCamera
 	local camPos = if camera then camera.CFrame.Position else Vector3.zero
-	for part, light in lamps do
-		if not part.Parent then
-			lamps[part] = nil
-		else
-			light.Enabled = night and (part.Position - camPos).Magnitude < LIGHT_RADIUS
-		end
-	end
+	updateLamps(night, camPos)
 	updateCars(night, camPos)
+	updateSigns(night, camPos)
 	task.wait(UPDATE)
 end

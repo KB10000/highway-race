@@ -35,8 +35,8 @@ local KEYS: { Key } = {
 		t = 0,
 		brightness = 1.4,
 		exposure = 0.35,
-		ambient = C(92, 96, 122),
-		outdoor = C(118, 124, 158),
+		ambient = C(80, 84, 112),
+		outdoor = C(102, 108, 146),
 		shiftTop = C(110, 125, 170),
 		haze = 1.3,
 		density = 0.3,
@@ -113,8 +113,8 @@ local KEYS: { Key } = {
 		t = 20.5,
 		brightness = 1.4,
 		exposure = 0.35,
-		ambient = C(92, 96, 122),
-		outdoor = C(118, 124, 158),
+		ambient = C(80, 84, 112),
+		outdoor = C(102, 108, 146),
 		shiftTop = C(110, 125, 170),
 		haze = 1.3,
 		density = 0.3,
@@ -157,6 +157,23 @@ end
 
 local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
 local grade = Lighting:FindFirstChildOfClass("ColorCorrectionEffect")
+local bloom = Lighting:FindFirstChildOfClass("BloomEffect")
+
+-- Night-city grade (2026-11-19): after dark, stronger bloom on neon / lamps / headlights and
+-- a punchier, more saturated grade; by day the SetupLighting values.
+local DAY_BLOOM = { intensity = 0.9, size = 28, threshold = 1.6, contrast = 0.12, saturation = 0.08 }
+local NIGHT_BLOOM = { intensity = 1.5, size = 40, threshold = 1.05, contrast = 0.2, saturation = 0.22 }
+
+local function nightness(clock: number): number
+	if clock >= 20 or clock < 5 then
+		return 1
+	elseif clock >= 18 then
+		return (clock - 18) / 2
+	elseif clock < 7 then
+		return 1 - (clock - 5) / 2
+	end
+	return 0
+end
 
 -- Weather: dry spells with passing showers. Lighting attribute "Rain" (0..1) eases
 -- in and out over RAIN_RAMP seconds; Client/Weather draws the rain and wet roads.
@@ -278,6 +295,14 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 	if grade then
 		grade.TintColor = key.tint
+		local n = nightness(clockNow)
+		grade.Contrast = lerp(DAY_BLOOM.contrast, NIGHT_BLOOM.contrast, n)
+		grade.Saturation = lerp(DAY_BLOOM.saturation, NIGHT_BLOOM.saturation, n)
+		if bloom then
+			bloom.Intensity = lerp(DAY_BLOOM.intensity, NIGHT_BLOOM.intensity, n)
+			bloom.Size = lerp(DAY_BLOOM.size, NIGHT_BLOOM.size, n)
+			bloom.Threshold = lerp(DAY_BLOOM.threshold, NIGHT_BLOOM.threshold, n)
+		end
 	end
 	local clock = Lighting.ClockTime
 	local night = clock >= NIGHT_START or clock < NIGHT_END

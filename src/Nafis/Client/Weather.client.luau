@@ -87,11 +87,16 @@ end
 local DRY_SECONDS = 90
 local wetness = 0
 
+-- Night city look (2026-11-19): roads keep a faint damp sheen after dark, rain or not.
+local NIGHT_DAMP = 0.45
+
 local function updateWet()
-	if math.abs(wetness - appliedWet) >= WET_STEP or (wetness == 0 and appliedWet ~= 0) then
-		setWet(wetness)
+	local sheen = math.max(wetness, if Lighting:GetAttribute("IsNight") == true then NIGHT_DAMP else 0)
+	if math.abs(sheen - appliedWet) >= WET_STEP or (sheen == 0 and appliedWet ~= 0) then
+		setWet(sheen)
 	end
 end
+Lighting:GetAttributeChangedSignal("IsNight"):Connect(updateWet)
 
 local function onRainChanged()
 	local rain = rainAmount()

@@ -7,6 +7,7 @@
 -- Visual only; skipped once the car's lights are broken (CarDamage "LightsBroken").
 
 local CollectionService = game:GetService("CollectionService")
+local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -14,7 +15,9 @@ local Contract = require(ReplicatedStorage.Shared.Contract)
 
 local BRAKE_COLOR = Color3.fromRGB(255, 28, 20)
 local AMBER = Color3.fromRGB(255, 165, 25)
-local RUNNING_DIM = 0.35 -- taillights when not braking: this much darker than the skin colour
+local RUNNING_DIM = 0.35 -- taillights when not braking (day): this much darker than the skin colour
+local NIGHT_RUNNING = Color3.fromRGB(235, 20, 16) -- running taillights at night: full red glow
+local NIGHT_BRAKE = Color3.fromRGB(255, 70, 60) -- braking at night: hotter, near-white red
 local BLINK_PERIOD = 0.8 -- seconds per on+off cycle
 local INDICATOR_HEIGHT = 2.3 -- studs above the road
 local INDICATOR_MAX_DISTANCE = 400
@@ -43,7 +46,9 @@ end
 
 local function updateBrake(state: CarState)
 	local model = state.model
-	local on = model:GetAttribute("Braking") == true and not model:GetAttribute("LightsBroken")
+	local broken = model:GetAttribute("LightsBroken") == true
+	local on = model:GetAttribute("Braking") == true and not broken
+	local night = Lighting:GetAttribute("IsNight") == true and not broken
 	-- Parts can stream in after the tag does, so pick up new taillights each time.
 	for _, part in taillights(model) do
 		if not state.tailOriginal[part] then
@@ -53,7 +58,11 @@ local function updateBrake(state: CarState)
 	for part, original in state.tailOriginal do
 		if part.Parent then
 			-- Running lights sit a bit dimmer than the skin colour so braking stands out.
-			part.Color = if on then BRAKE_COLOR else original:Lerp(Color3.new(), RUNNING_DIM)
+			if night then
+				part.Color = if on then NIGHT_BRAKE else NIGHT_RUNNING
+			else
+				part.Color = if on then BRAKE_COLOR else original:Lerp(Color3.new(), RUNNING_DIM)
+			end
 		end
 	end
 	if on then
@@ -64,8 +73,8 @@ local function updateBrake(state: CarState)
 			local light = Instance.new("PointLight")
 			light.Name = "BrakeGlow"
 			light.Color = BRAKE_COLOR
-			light.Range = 10
-			light.Brightness = 2.5
+			light.Range = 16
+			light.Brightness = 4
 			light.Shadows = false
 			light.Parent = part
 			table.insert(state.brakeLights, light)
@@ -222,6 +231,12 @@ for _, tag in { Contract.Tags.TrafficCar, Contract.Tags.PlayerCar } do
 	CollectionService:GetInstanceAddedSignal(tag):Connect(track)
 	CollectionService:GetInstanceRemovedSignal(tag):Connect(untrack)
 end
+-- Taillights switch to their night glow at dusk and back at dawn.
+Lighting:GetAttributeChangedSignal("IsNight"):Connect(function()
+	for _, state in cars do
+		updateBrake(state)
+	end
+end)
 
 -- Emergency light bars (Server/Traffic ambulances and fire trucks): LightBarA flashes red,
 -- LightBarB / LightBarB2 white, in turn, with a glow light while the car is near.
