@@ -1,5 +1,7 @@
 """Builds the ArmyTank (7-star army pursuit: parks in a lane ahead and shells the road).
 
+SUPERSEDED 2026-11-19: the exported model now comes from art/blender/Abdur/HeavyForces.py (kept for reference).
+
 An original main battle tank: sloped olive hull, two tracks with road wheels and side
 skirts, a low angular turret with a commander's hatch, and a long gun. Front = -Y,
 up = +Z, origin = bottom centre (same as the other Abdur models). Objects:
