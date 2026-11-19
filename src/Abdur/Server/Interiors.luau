@@ -1,7 +1,8 @@
 --!strict
--- Enterable buildings for Abdur's map (2026-11-17: "about 90% of buildings you can go into").
--- Every building gets a front door with an "Enter" prompt (Interiors.AddDoor; DistrictBuilder
--- adds them to its lots, Interiors.DoorCityBuildings to the city's saved buildings). On foot, the
+-- Enterable rooms for Abdur's map. 2026-11-19 (Abdur: "make only a few accessible, like places
+-- where players can run from the police"): ordinary buildings no longer get doors; the few
+-- enterable places are the drive-in hideouts (Server/Hideouts), and DoorCityBuildings does
+-- nothing. Interiors.AddDoor still works for anything that wants a door. On foot, the
 -- prompt takes you into a shared, furnished room for that kind of building (one room per theme,
 -- furnished from Nafis's FloorThemes plans with simple part furniture, since the InteriorKit
 -- props aren't imported); "Exit" brings you back out of the door you came in by. Towers open on
@@ -35,6 +36,7 @@ local KIND_THEMES: { [string]: { string } } = {
 	Farm = { "Construction", "Apartments" },
 }
 Interiors.KindThemes = KIND_THEMES
+Interiors.DoorEverything = false -- true: DoorCityBuildings doors the city's saved buildings again
 local TOWER_FLOORS = { "Offices", "MeetingRooms", "Club", "Gym", "Restaurant", "TechLab", "PoolSpa" }
 
 local rooms: { [string]: CFrame } = {} -- theme -> spawn CFrame inside the room
@@ -327,6 +329,9 @@ end
 -- The city's saved buildings (Workspace.Nafis.City.Buildings): a door on the side facing the
 -- nearest street, tower lobbies for the tall ones, apartments for the brick ones.
 function Interiors.DoorCityBuildings(): number
+	if not Interiors.DoorEverything then
+		return 0 -- only the hideouts are enterable now (2026-11-19)
+	end
 	local nafis = workspace:FindFirstChild("Nafis")
 	local city = nafis and nafis:FindFirstChild("City")
 	local buildings = city and city:FindFirstChild("Buildings")

@@ -18,7 +18,8 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local MapPlan = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("MapPlan"))
-local Interiors = require(script.Parent.Interiors)
+local DistrictKinds = require(script.Parent.DistrictKinds)
+local Hideouts = require(script.Parent.Hideouts)
 
 local DistrictBuilder = {}
 
@@ -267,7 +268,7 @@ end
 -- Kinds. `cf` = ground at the lot centre, LookVector toward the street; `lot` = lot size.
 -- front(d, setback) = local z of a building of depth d whose front sits `setback` from the street.
 
-type Ctx = { cf: CFrame, lot: number, front: (number, number) -> number }
+type Ctx = { cf: CFrame, lot: number, depth: number, front: (number, number) -> number }
 
 local BRICK = { rgb(140, 70, 55), rgb(120, 60, 48), rgb(160, 90, 65), rgb(110, 75, 60), rgb(150, 110, 85) }
 local GLASS = { rgb(90, 130, 160), rgb(70, 110, 130), rgb(120, 150, 170), rgb(140, 120, 90), rgb(80, 95, 110) }
@@ -953,6 +954,28 @@ function Kinds.RuralSilo(m, c)
 end
 
 -------------------------------------------------------------------------------------------------
+-- The part kit, for the extra kinds (Server/DistrictKinds) and the hideouts (Server/Hideouts).
+
+local KIT = {
+	random = random,
+	rgb = rgb,
+	pick = pick,
+	box = box,
+	shaped = shaped,
+	wedge = wedge,
+	lit = lit,
+	sign = sign,
+	gable = gable,
+	tree = tree,
+	lamp = lamp,
+	chainLink = chainLink,
+	graffiti = graffiti,
+	BRICK = BRICK,
+	GLASS = GLASS,
+	PASTEL = PASTEL,
+	NEON = NEON,
+}
+DistrictKinds.Register(Kinds :: any, KIT)
 
 local function kitTemplate(kind: string): Model?
 	local node: Instance? = ReplicatedStorage:FindFirstChild("Assets")
@@ -992,28 +1015,112 @@ local function setNight(night: boolean)
 	end
 end
 
--- Lot layout per zone: lot width along the street, kinds (two back-to-back rows per block).
-local LOTS: { [string]: { width: number, kinds: { string } } } = {
+-- Lot layout per zone: lot width along the street, kinds with weights (two back-to-back rows
+-- per block). Lots pick at random (seeded), never the same kind twice in a row.
+local LOTS: { [string]: { width: number, kinds: { [string]: number } } } = {
 	Industrial = {
 		width = 150,
-		kinds = { "IndustrialWarehouse", "IndustrialWarehouse", "IndustrialFactory", "IndustrialDepot" },
+		kinds = {
+			IndustrialWarehouse = 3,
+			IndustrialFactory = 2,
+			IndustrialDepot = 1,
+			IndustrialSawtooth = 2,
+			IndustrialTanks = 1,
+			IndustrialHangar = 1,
+			IndustrialScrap = 1,
+			IndustrialCold = 2,
+			IndustrialAuto = 2,
+			IndustrialOffice = 1,
+		},
 	},
-	Hood = { width = 78, kinds = { "HoodWalkUp", "HoodWalkUp", "HoodWalkUp", "HoodCornerStore", "HoodCourt" } },
+	Hood = {
+		width = 78,
+		kinds = {
+			HoodWalkUp = 3,
+			HoodCornerStore = 2,
+			HoodCourt = 1,
+			HoodBrownstones = 3,
+			HoodMixed = 3,
+			HoodBar = 1,
+			HoodChurch = 0.5,
+			HoodGarden = 0.7,
+			GhettoTenement = 1,
+		},
+	},
 	Ghetto = {
 		width = 80,
-		kinds = { "GhettoProjects", "GhettoProjects", "GhettoBoarded", "GhettoBoarded", "GhettoLot", "HoodWalkUp" },
+		kinds = {
+			GhettoProjects = 2,
+			GhettoBoarded = 2,
+			GhettoLot = 1,
+			HoodWalkUp = 1,
+			GhettoMotel = 1,
+			GhettoLiquor = 2,
+			GhettoTenement = 3,
+			GhettoBurnt = 1,
+			HoodCornerStore = 1,
+		},
 	},
-	Suburb = { width = 76, kinds = { "SuburbHouse", "SuburbHouse", "SuburbHouse", "SuburbHouse", "SuburbDuplex" } },
+	Suburb = {
+		width = 76,
+		kinds = {
+			SuburbHouse = 3,
+			SuburbDuplex = 1,
+			SuburbRanch = 2,
+			SuburbColonial = 2,
+			SuburbModern = 2,
+			SuburbBungalow = 2,
+			SuburbTownhouses = 1,
+			SuburbCottage = 1,
+			SuburbChurch = 0.3,
+			SuburbDiner = 0.4,
+		},
+	},
 }
-local DOOR_FOR: { [string]: string } = {
-	HoodCornerStore = "Shop",
-	GhettoBoarded = "Shop",
-	SuburbShop = "Shop",
-	SuburbMall = "Mall",
-	SuburbGas = "Shop",
-	HoodCourt = "Club",
+local DOWNTOWN: { [string]: number } = {
+	Tower = 2,
+	TowerSlim = 1,
+	TowerPlaza = 0.6,
+	DowntownMidrise = 2,
+	DowntownStepped = 1.5,
+	DowntownTwin = 1,
+	DowntownRound = 1,
+	DowntownHotel = 1.2,
+	DowntownOffice = 1.5,
+	DowntownPrewar = 1.5,
+	DowntownLShape = 1,
 }
-local DOWNTOWN = { "Tower", "TowerSlim", "TowerPlaza", "DowntownMidrise", "DowntownMidrise" }
+local FRONTAGE: { [string]: number } = {
+	SuburbHouse = 3,
+	SuburbDuplex = 1,
+	SuburbShop = 1.5,
+	SuburbRanch = 1,
+	SuburbColonial = 1,
+	SuburbModern = 1,
+	SuburbBungalow = 1,
+	SuburbDiner = 0.5,
+}
+
+-- Weighted random kind (keys sorted so every server draws the same), never `avoid`.
+local function choose(weights: { [string]: number }, avoid: string?): string
+	local keys = {}
+	local total = 0
+	for k, wgt in weights do
+		if k ~= avoid then
+			table.insert(keys, k)
+			total += wgt
+		end
+	end
+	table.sort(keys)
+	local r = random:NextNumber(0, total)
+	for _, k in keys do
+		r -= weights[k]
+		if r <= 0 then
+			return k
+		end
+	end
+	return keys[#keys]
+end
 
 -- World CFrame for (x, a) facing (fx, fa), on the ground.
 local function at(x: number, a: number, fx: number, fa: number): CFrame
@@ -1021,7 +1128,6 @@ local function at(x: number, a: number, fx: number, fa: number): CFrame
 	return CFrame.lookAt(pos, pos + Vector3.new(fx, 0, -fa))
 end
 
--- Builds one lot: the kind, then a door on its street face (found by a ray from the street).
 -- Does every part of `model` stay inside the (x, a) rect `bounds` {x0, a0, x1, a1} (+ slack)?
 -- Kinds size themselves from the lot, but a tower's podium could still spill over a small
 -- downtown block onto the street and sidewalk (map fix 2026-11-18).
@@ -1048,22 +1154,23 @@ local function fits(model: Instance, bounds: { number }): boolean
 	return true
 end
 
--- Builds one lot; returns (door placed, building kept). With `bounds`, a building that won't
+-- Builds one lot; returns whether the building was kept. With `bounds`, a building that won't
 -- fit inside them is removed again (the caller puts something smaller or trees there).
+-- (No doors any more: only the hideouts can be entered, 2026-11-19.)
 local function buildLot(
 	parent: Instance,
 	kind: string,
 	cf: CFrame,
 	lot: number,
 	depth: number,
-	seed: number,
 	bounds: { number }?
-): (boolean, boolean)
+): boolean
 	local lotModel = Instance.new("Model")
 	lotModel.Name = kind
 	local ctx: Ctx = {
 		cf = cf,
 		lot = lot,
+		depth = depth,
 		front = function(d: number, setback: number): number
 			return -(depth / 2 - setback - d / 2)
 		end,
@@ -1081,47 +1188,10 @@ local function buildLot(
 	end
 	if bounds and not fits(lotModel, bounds) then
 		lotModel:Destroy()
-		return false, false
+		return false
 	end
 	lotModel.Parent = parent
-	if kind == "GhettoLot" or kind == "RuralSilo" then
-		return false, true
-	end
-	-- Front face: the most street-ward wall (a solid part taller than a door) in front of the
-	-- lot's centre line, measured in the lot's own frame (local -z = toward the street).
-	local frontZ, frontX = math.huge, 0
-	for _, p in lotModel:GetDescendants() do
-		if p:IsA("BasePart") and p.CanCollide and p.Size.Y >= 8 then
-			local rel = cf:ToObjectSpace(p.CFrame)
-			local r = rel.Rotation
-			local hx = math.abs(r.XVector.X) * p.Size.X / 2
-				+ math.abs(r.YVector.X) * p.Size.Y / 2
-				+ math.abs(r.ZVector.X) * p.Size.Z / 2
-			local hz = math.abs(r.XVector.Z) * p.Size.X / 2
-				+ math.abs(r.YVector.Z) * p.Size.Y / 2
-				+ math.abs(r.ZVector.Z) * p.Size.Z / 2
-			local bottom = rel.Y - p.Size.Y / 2
-			if bottom < 30 and hx > 3 then -- (towers on a plaza or podium start a little up)
-				local z = rel.Z - hz
-				if z < frontZ then
-					frontZ = z
-					frontX = math.clamp(0, rel.X - hx + 3, rel.X + hx - 3)
-				end
-			end
-		end
-	end
-	if frontZ < math.huge then
-		local spot = cf * CFrame.new(frontX, 0, frontZ)
-		local pos = Vector3.new(spot.X, cf.Position.Y + 0.1, spot.Z) + cf.LookVector * 0.35
-		local doorKind = DOOR_FOR[kind]
-			or (if string.find(kind, "Tower") or kind == "DowntownMidrise" then "Tower" else nil)
-			or (if string.find(kind, "Rural") then "Farm" else nil)
-			or (if string.find(kind, "Industrial") then "Warehouse" else nil)
-			or (if string.find(kind, "Suburb") then "House" else "Apartments")
-		Interiors.AddDoor(lotModel, CFrame.lookAt(pos, pos + cf.LookVector), doorKind, nil, seed)
-		return true, true
-	end
-	return false, true
+	return true
 end
 
 function DistrictBuilder.Start()
@@ -1160,29 +1230,23 @@ function DistrictBuilder.Start()
 			return folder
 		end
 
-		local buildings, doors, built = 0, 0, 0
-		-- Doors on Nafis's supertalls too (their base collider's side nearest a street).
+		local buildings, hideouts, built = 0, 0, 0
 		if skyline then
-			for i, tower in skyline:GetChildren() do
-				local collider = tower:FindFirstChild("Collider")
-				if collider and collider:IsA("BasePart") then
-					local p = collider.Position
-					local best, side = math.huge, Vector3.new(0, 0, -1)
-					for _, dir in { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis } do
-						local edge = p + dir * (math.abs(dir:Dot(collider.Size)) / 2 + 40)
-						local c = MapPlan.RoadClearance(edge.X, -edge.Z, 300)
-						if c < best then
-							best, side = c, dir
-						end
-					end
-					local half = math.abs(side.X) * collider.Size.X / 2 + math.abs(side.Z) * collider.Size.Z / 2
-					local pos = Vector3.new(p.X, 1.1, p.Z) + side * (half + 0.4)
-					Interiors.AddDoor(tower, CFrame.lookAt(pos, pos + side), "Tower", tower.Name, i)
-					doors += 1
-					buildings += 1
-				end
-			end
+			buildings += #skyline:GetChildren()
 		end
+		-- A few blocks, far apart, become drive-in police hideouts (Server/Hideouts); downtown
+		-- ones only where no Skyline supertall stands.
+		local hideoutAt = Hideouts.Choose(plan.blocks, SEED, function(_, b)
+			if b.zone ~= "Downtown" then
+				return true
+			end
+			local cx, ca = (b.x0 + b.x1) / 2, (b.a0 + b.a1) / 2
+			return #workspace:GetPartBoundsInBox(
+				CFrame.new(cx, 50, -ca),
+				Vector3.new(b.x1 - b.x0, 80, b.a1 - b.a0),
+				overlap
+			) == 0
+		end)
 		for bi, b in plan.blocks do
 			currentZone = b.zone
 			local w, d = b.x1 - b.x0, b.a1 - b.a0
@@ -1200,8 +1264,22 @@ function DistrictBuilder.Start()
 					ground[2] :: Enum.Material
 				)
 			end
-			if b.zone == "Downtown" then
-				-- one tower per block (a plaza where a Skyline supertall already stands)
+			local bounds = { b.x0, b.a0, b.x1, b.a1 }
+			local hideKind = hideoutAt[bi]
+			if hideKind and Hideouts.Build(KIT, model, b, hideKind, bi) then
+				hideouts += 1
+				buildings += 1
+				-- the rest of a wide block: trees along the hall
+				local across = math.max(w, d) - 150
+				if across > 30 then
+					for _, s in { -1, 1 } do
+						local off = s * (75 + across / 4)
+						local p = if w <= d then Vector3.new(cx, 1.1, -(ca + off)) else Vector3.new(cx + off, 1.1, -ca)
+						tree(model, p, 1)
+					end
+				end
+			elseif b.zone == "Downtown" then
+				-- one building per block (a plaza where a Skyline supertall already stands)
 				local blocked = #workspace:GetPartBoundsInBox(
 						CFrame.new(cx, 50, -ca),
 						Vector3.new(w, 80, d),
@@ -1211,27 +1289,23 @@ function DistrictBuilder.Start()
 					local face = if w > d
 						then { 0, if ca > 15000 then 1 else -1 }
 						else { if cx > 6000 then 1 else -1, 0 }
-					-- the block's kind first, then slimmer ones until one fits the block
-					local tries = { DOWNTOWN[1 + bi % #DOWNTOWN], "TowerSlim", "DowntownMidrise" }
-					local bounds = { b.x0, b.a0, b.x1, b.a1 }
+					-- a random kind first, then slimmer ones until one fits the block
+					local tries = { choose(DOWNTOWN), choose(DOWNTOWN), "TowerSlim", "DowntownMidrise" }
 					local kept = false
 					for _, kind in tries do
-						local door, ok = buildLot(
-							model,
-							kind,
-							at(cx, ca, face[1], face[2]),
-							math.min(w, d),
-							if face[1] ~= 0 then w else d,
-							bi,
-							bounds
-						)
-						if ok then
+						if
+							buildLot(
+								model,
+								kind,
+								at(cx, ca, face[1], face[2]),
+								math.min(w, d),
+								if face[1] ~= 0 then w else d,
+								bounds
+							)
+						then
 							kept = true
 							if kind ~= "TowerPlaza" then
 								buildings += 1 -- (a plaza isn't a building)
-							end
-							if door then
-								doors += 1
 							end
 							break
 						end
@@ -1265,12 +1339,7 @@ function DistrictBuilder.Start()
 			elseif b.zone == "Suburb" and bi % 23 == 0 then
 				-- a mall or a gas station takes the whole block
 				local kind = if bi % 2 == 0 then "SuburbMall" else "SuburbGas"
-				local door, ok =
-					buildLot(model, kind, at(cx, ca, 0, -1), math.min(w, d), d, bi, { b.x0, b.a0, b.x1, b.a1 })
-				if door then
-					doors += 1
-				end
-				if ok then
+				if buildLot(model, kind, at(cx, ca, 0, -1), math.min(w, d), d, bounds) then
 					buildings += 1
 				end
 			else
@@ -1280,6 +1349,7 @@ function DistrictBuilder.Start()
 				local depth = (if alongX then d else w) / 2
 				local n = math.max(1, math.floor(length / spec.width))
 				local lotW = length / n
+				local last: string? = nil
 				for row = -1, 1, 2 do
 					for k = 0, n - 1 do
 						local t = -length / 2 + lotW * (k + 0.5)
@@ -1289,23 +1359,22 @@ function DistrictBuilder.Start()
 						else
 							x, a, fx, fa = cx + row * depth / 2, ca + t, row, 0
 						end
-						local kind = spec.kinds[1 + (bi * 7 + k * 3 + (row + 1)) % #spec.kinds]
+						local kind = choose(spec.kinds, last)
 						if b.zone == "Suburb" and (k == 0 or k == n - 1) and (bi + k) % 5 == 0 then
 							kind = "SuburbShop" -- corner shops on the main streets
 						end
-						local door, ok = buildLot(
-							model,
-							kind,
-							at(x, a, fx, fa),
-							math.min(lotW, depth),
-							depth,
-							bi * 100 + k,
-							{ b.x0, b.a0, b.x1, b.a1 }
-						)
-						if door then
-							doors += 1
+						last = kind
+						local ok = buildLot(model, kind, at(x, a, fx, fa), math.min(lotW, depth), depth, bounds)
+						if not ok then
+							-- too big for this lot: one plain fallback, else a tree
+							local fallback = if b.zone == "Industrial"
+								then "IndustrialWarehouse"
+								elseif b.zone == "Suburb" then "SuburbHouse"
+								else "HoodCornerStore"
+							kind = fallback
+							ok = buildLot(model, kind, at(x, a, fx, fa), math.min(lotW, depth), depth, bounds)
 						end
-						if ok and kind ~= "HoodCourt" and kind ~= "GhettoLot" then
+						if ok and kind ~= "HoodCourt" and kind ~= "GhettoLot" and kind ~= "HoodGarden" then
 							buildings += 1 -- (courts and empty lots aren't buildings)
 						elseif not ok then
 							tree(model, Vector3.new(x, 1.1, -a), 1)
@@ -1352,15 +1421,12 @@ function DistrictBuilder.Start()
 		-- Houses and shops facing the middle ring along the sides (the towns band beyond the grid).
 		currentZone = "Suburb"
 		local frontage = zoneFolder("Frontage")
-		local FRONT = { "SuburbHouse", "SuburbHouse", "SuburbDuplex", "SuburbHouse", "SuburbShop" }
 		for li, lot in plan.lots do
 			local model = Instance.new("Model")
 			model.Name = "FrontageLot"
 			model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-			local kind = FRONT[1 + li % #FRONT]
-			if buildLot(model, kind, at(lot.x, lot.a, lot.face[1], lot.face[2]), 70, 80, 9000 + li) then
-				doors += 1
-			end
+			local kind = choose(FRONTAGE)
+			buildLot(model, kind, at(lot.x, lot.a, lot.face[1], lot.face[2]), 70, 80)
 			buildings += 1
 			model.Parent = frontage
 			if li % 15 == 0 then
@@ -1376,19 +1442,14 @@ function DistrictBuilder.Start()
 			model.Name = "Farm"
 			model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 			box(model, Vector3.new(170, 0.6, 170), CFrame.new(farm.x, 0.5, -farm.a), rgb(120, 140, 80), M.Grass)
-			if
-				buildLot(
-					model,
-					farm.kind,
-					at(farm.x, farm.a, farm.face[1], farm.face[2]),
-					120,
-					170,
-					fi,
-					{ farm.x - 90, farm.a - 90, farm.x + 90, farm.a + 90 }
-				)
-			then
-				doors += 1
-			end
+			buildLot(
+				model,
+				farm.kind,
+				at(farm.x, farm.a, farm.face[1], farm.face[2]),
+				120,
+				170,
+				{ farm.x - 90, farm.a - 90, farm.x + 90, farm.a + 90 }
+			)
 			buildings += 1
 			model.Parent = ruralFolder
 			if fi % 10 == 0 then
@@ -1436,13 +1497,13 @@ function DistrictBuilder.Start()
 		end
 		table.sort(summary)
 		print(
-			`[Districts] {built} blocks, {buildings} buildings ({doors} with doors), {#plan.parks} parks, {#plan.farms} farms, {#plan.fields} fields; {total} parts ({table.concat(
+			`[Districts] {built} blocks, {buildings} buildings ({hideouts} hideouts), {#plan.parks} parks, {#plan.farms} farms, {#plan.fields} fields; {total} parts ({table.concat(
 				summary,
 				", "
 			)}) in {math.floor((os.clock() - t0) * 10) / 10} s`
 		)
 		abdur:SetAttribute("DistrictBuildings", buildings)
-		abdur:SetAttribute("DistrictDoors", doors)
+		abdur:SetAttribute("DistrictHideouts", hideouts)
 		abdur:SetAttribute("DistrictsReady", true)
 
 		Lighting:GetAttributeChangedSignal("IsNight"):Connect(function()

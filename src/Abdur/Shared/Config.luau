@@ -990,6 +990,9 @@ Config.Police = {
 	HideMaxMph = 12, -- stopped or crawling ...
 	CoverHeight = 70, -- ... with something solid this close overhead = hiding
 	HideEscapeRate = 2.5, -- the escape timer runs this much faster while hiding
+	-- Inside a drive-in hideout (Server/Hideouts: garages, warehouses, underpasses ...) you
+	-- count as hiding at any speed, and the timer runs faster still while no cop sees you.
+	HideoutEscapeRate = 4,
 	-- Safe zones / garages (Nafis's SafeZones): no bust inside, cops wait at the edge, and the
 	-- escape timer runs this much faster (out of sight / still seen).
 	SafeZoneEscapeRate = 6,
