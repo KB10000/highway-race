@@ -695,7 +695,8 @@ local function clearScenery()
 	end
 	local city = root:FindFirstChild("City")
 	if city then
-		for _, group in { "Buildings", "Trees", "Props" } do
+		-- Billboards too: roadside billboard poles stood in two outer exit ramps (map fix 2026-11-18)
+		for _, group in { "Buildings", "Trees", "Props", "Billboards" } do
 			local f = city:FindFirstChild(group)
 			if f then
 				for _, model in f:GetChildren() do
@@ -703,7 +704,17 @@ local function clearScenery()
 						then model:GetPivot().Position
 						elseif model:IsA("BasePart") then model.Position
 						else nil
-					if pos and blocked(pos) then
+					local inWay = pos ~= nil and blocked(pos)
+					if not inWay and group == "Billboards" then
+						-- a billboard's pivot is its board; its poles can stand in a ramp
+						for _, d in model:GetDescendants() do
+							if d:IsA("BasePart") and blocked(d.Position) then
+								inWay = true
+								break
+							end
+						end
+					end
+					if inWay then
 						model:Destroy()
 						removed += 1
 					end
