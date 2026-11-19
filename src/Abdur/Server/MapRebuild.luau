@@ -3,10 +3,10 @@
 -- districts: checks Shared/MapPlan's road graph, rebuilds the freeway network from it
 -- (ServerStorage.NafisTools.BuildInterchanges: 12 exits, 12 radials, both rings, cross links),
 -- builds every street and farm lane (Server/StreetBuilder), puts doors on the city's buildings
--- (Server/Interiors), tidies the leftovers (the origin spawn pad) and dresses the land outside
--- the beltway with hills and a ring of mountains. Sets Workspace.Abdur's "StreetsReady" (the
--- districts and Nafis's Skyline wait for it) and "MapReady" attributes, and logs timings and
--- part counts.
+-- (Server/Interiors), lights the freeways (Server/FreewayLamps), tidies the leftovers (the
+-- origin spawn pad) and dresses the land outside the beltway with hills and a ring of mountains.
+-- Sets Workspace.Abdur's "StreetsReady" (the districts and Nafis's Skyline wait for it) and
+-- "MapReady" attributes, and logs timings and part counts.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -15,6 +15,7 @@ local MapPlan = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Ma
 local Countryside = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Countryside"))
 local Highway = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Highway"))
 local StreetBuilder = require(script.Parent.StreetBuilder)
+local FreewayLamps = require(script.Parent.FreewayLamps)
 local Interiors = require(script.Parent.Interiors)
 
 local MapRebuild = {}
@@ -351,6 +352,11 @@ function MapRebuild.Start()
 			warn("[MapRebuild] StreetBuilder failed:", result)
 		end
 		abdur:SetAttribute("StreetsReady", true)
+		local okLamps, lamps = pcall(FreewayLamps.Build)
+		print(`[MapRebuild] freeway lights: {lamps}`)
+		if not okLamps then
+			warn("[MapRebuild] FreewayLamps failed:", lamps)
+		end
 
 		local doors = Interiors.DoorCityBuildings()
 		local scenery = outskirts(abdur)

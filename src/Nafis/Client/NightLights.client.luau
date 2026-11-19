@@ -1,6 +1,6 @@
 -- Night lighting (Server/DayNight sets Lighting "IsNight"). Locally, near the camera:
 --   * street lamps and highway light poles (parts named "Lamp") light up with a
---     downward SpotLight,
+--     downward SpotLight (so do Abdur's street / freeway lamp heads, tagged "StreetLamp"),
 --   * about 60% of building windows glow warm (picked per building, stable),
 --   * cars (traffic, player, police) switch on headlight SpotLights and brighter
 --     taillights.
@@ -77,6 +77,23 @@ root.DescendantRemoving:Connect(function(d)
 		windows[d] = nil
 	end
 end)
+
+-- Abdur's streets and freeways (Workspace.Abdur, streamed in chunks): lamp heads tagged
+-- "StreetLamp" get the same near-camera SpotLight.
+local function addTagged(instance: Instance)
+	if instance:IsA("BasePart") then
+		addLamp(instance)
+	end
+end
+CollectionService:GetInstanceAddedSignal("StreetLamp"):Connect(addTagged)
+CollectionService:GetInstanceRemovedSignal("StreetLamp"):Connect(function(instance)
+	if instance:IsA("BasePart") then
+		lamps[instance] = nil
+	end
+end)
+for _, instance in CollectionService:GetTagged("StreetLamp") do
+	addTagged(instance)
+end
 
 local function setWindows(night: boolean)
 	for part, original in windows do
