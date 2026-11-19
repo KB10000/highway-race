@@ -213,6 +213,37 @@ local function streetPiece(
 				true
 			)
 			sw.CanQuery = true
+			-- An invisible ramp up the sidewalk's back from the grass, so no patch of grass
+			-- fenced by kerbs can trap a car (Abdur 2026-11-19). Not where the back meets
+			-- another road.
+			local depth = 6
+			local lat = s * (road / 2 + walk + depth / 2)
+			local function onRoad(z: number): boolean
+				return not offOtherRoads((base * CFrame.new(lat, 0, z)).Position, own)
+			end
+			local r0, r1 = z0, z1
+			while r0 < r1 and onRoad(r0) do
+				r0 += 4
+			end
+			while r1 > r0 and onRoad(r1) do
+				r1 -= 4
+			end
+			if r1 - r0 > 4 then
+				local top = base.Position.Y + KERB
+				local bottom = 0.3 -- just under the grass (MapRebuild lifts it to 0.34)
+				local ramp = Instance.new("WedgePart")
+				ramp.Name = "KerbRamp"
+				ramp.Anchored = true
+				ramp.CanTouch = false
+				ramp.CastShadow = false
+				ramp.Transparency = 1
+				ramp.Size = Vector3.new(r1 - r0, top - bottom, depth)
+				-- the wedge's high side (+Z) faces the sidewalk
+				ramp.CFrame = base
+					* CFrame.new(lat, (top + bottom) / 2 - base.Position.Y, (r0 + r1) / 2)
+					* CFrame.Angles(0, -s * math.pi / 2, 0)
+				ramp.Parent = m
+			end
 		end
 		local k = 0
 		for z = -sl / 2 + 30, sl / 2 - 30, 110 do

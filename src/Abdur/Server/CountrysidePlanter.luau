@@ -72,7 +72,8 @@ function CountrysidePlanter.Start()
 			local rgb = Countryside.Crops[field.crop] or { 110, 140, 70 }
 			plate.Color = Color3.fromRGB(rgb[1], rgb[2], rgb[3])
 			plate.Size = Vector3.new(field.w, 0.2, field.d)
-			plate.CFrame = CFrame.new(field.x, y + 0.15, field.z) * CFrame.Angles(0, -field.angle, 0)
+			-- top 0.08 over the grass (now 0.34, MapRebuild), under the roads and verges (0.40+)
+			plate.CFrame = CFrame.new(field.x, y - 0.02, field.z) * CFrame.Angles(0, -field.angle, 0)
 			plate.Parent = fields
 			if i % BATCH == 0 then
 				task.wait()

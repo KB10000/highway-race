@@ -133,7 +133,72 @@ local function outskirts(parent: Instance): number
 	return hills * 1 + mountains * 3
 end
 
+-- The open grass (Nafis/Map/Ground, 2048 cells) sat with its top at -0.25: 0.75 under every road
+-- (0.5) and the grass verges (0.40). Cars that ran off a road onto it couldn't climb back
+-- (Abdur's play test 2026-11-19, beside the inner ring). Lift it to just under the verges, so
+-- every road edge is a small lip. Runs before anything is placed on the ground (fields, trees
+-- and districts raycast for it).
+local GROUND_TOP = 0.34
+local function liftGround()
+	local nafis = workspace:FindFirstChild("Nafis")
+	local map = nafis and nafis:FindFirstChild("Map")
+	local ground = map and map:FindFirstChild("Ground")
+	if not ground then
+		warn("[MapRebuild] Nafis/Map/Ground missing: ground not lifted")
+		return 0
+	end
+	local n = 0
+	for _, cell in ground:GetChildren() do
+		if cell:IsA("BasePart") and cell.Name == "GroundCell" then
+			local top = cell.Position.Y + cell.Size.Y / 2
+			if top < GROUND_TOP then
+				cell.CFrame += Vector3.new(0, GROUND_TOP - top, 0)
+				n += 1
+			end
+		end
+	end
+	return n
+end
+
+-- An invisible wall round the edge of the ground (mountains stand beyond it): past it the world
+-- just ended and cars fell off. Pieces at most 2,000 long (part size limit).
+local function edgeWalls(parent: Instance): number
+	local folder = Instance.new("Folder")
+	folder.Name = "EdgeWalls"
+	local b = Countryside.Bounds
+	local inset, height, thick = 12, 300, 8
+	local x0, x1, z0, z1 = b.x0 + inset, b.x1 - inset, b.z0 + inset, b.z1 - inset
+	local n = 0
+	local function wall(p: Vector3, q: Vector3)
+		local len = (q - p).Magnitude
+		local pieces = math.ceil(len / 2000)
+		for i = 0, pieces - 1 do
+			local a = p:Lerp(q, i / pieces)
+			local c = p:Lerp(q, (i + 1) / pieces)
+			local w = Instance.new("Part")
+			w.Name = "EdgeWall"
+			w.Anchored = true
+			w.CanQuery = false
+			w.CanTouch = false
+			w.CastShadow = false
+			w.Transparency = 1
+			w.Size = Vector3.new(thick, height, (c - a).Magnitude + thick)
+			w.CFrame = CFrame.lookAt((a + c) / 2, c) + Vector3.new(0, height / 2 - 1, 0)
+			w.Parent = folder
+			n += 1
+		end
+	end
+	wall(Vector3.new(x0, 0, z0), Vector3.new(x1, 0, z0))
+	wall(Vector3.new(x1, 0, z0), Vector3.new(x1, 0, z1))
+	wall(Vector3.new(x1, 0, z1), Vector3.new(x0, 0, z1))
+	wall(Vector3.new(x0, 0, z1), Vector3.new(x0, 0, z0))
+	folder.Parent = parent
+	return n
+end
+
 function MapRebuild.Start()
+	local lifted = liftGround()
+	print(`[MapRebuild] ground lifted to {GROUND_TOP}: {lifted} cells`)
 	task.spawn(function()
 		local t0 = os.clock()
 		local abdur = workspace:FindFirstChild("Abdur") or Instance.new("Folder")
@@ -184,6 +249,8 @@ function MapRebuild.Start()
 
 		local doors = Interiors.DoorCityBuildings()
 		local scenery = outskirts(abdur)
+		local walls = edgeWalls(abdur)
+		print(`[MapRebuild] edge walls: {walls}`)
 		local interchanges = nafis and nafis:FindFirstChild("Interchanges")
 		print(
 			`[MapRebuild] done in {math.floor((os.clock() - t0) * 10) / 10} s: {doors} city doors, {scenery} outskirts parts; parts: Interchanges {countParts(
