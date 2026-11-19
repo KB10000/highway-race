@@ -1096,13 +1096,16 @@ function MapPlan.SinAt(r1: Road, r2: Road, x: number, a: number): number
 	return math.abs(d1[1] * d2[2] - d1[2] * d2[1])
 end
 
-function MapPlan.RoadClearance(x: number, a: number, reach: number?): number
+-- `ignore`: a road index left out (a street's own furniture against every other road).
+function MapPlan.RoadClearance(x: number, a: number, reach: number?, ignore: number?): number
 	MapPlan.Get()
 	local hash = MapPlan._hash :: Hash
 	local roads = (cached :: Plan).roads
 	local best = reach or 300
 	for _, s in near(hash, x, a, best) do
-		best = math.min(best, segDist({ x, a }, s.p, s.q) - roads[s.road].width / 2)
+		if s.road ~= ignore then
+			best = math.min(best, segDist({ x, a }, s.p, s.q) - roads[s.road].width / 2)
+		end
 	end
 	return best
 end

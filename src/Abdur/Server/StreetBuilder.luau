@@ -132,7 +132,23 @@ local LEAFY = { Suburb = true, Downtown = true, Hood = false, Ghetto = false, In
 -- t0 / t1: how far the sidewalks (and lights, trees) stop short of p / q (junction corners);
 -- h: surface height offset (streets sit a hair under the freeways so they can run beneath a
 -- freeway's edge without flicker; the curved town boulevard a hair under the straight streets).
-local function streetPiece(p: Pt, q: Pt, w: number, road: number, zone: string, t0: number, t1: number, h: number)
+-- Is (world) `pos` clear of every road but the street's own (index `own`)? For lamps, trees and
+-- signs, which once stood in a neighbouring road's lanes (map fix 2026-11-18).
+local function offOtherRoads(pos: Vector3, own: number?): boolean
+	return MapPlan.RoadClearance(pos.X, -pos.Z, 40, own) > 1.5
+end
+
+local function streetPiece(
+	p: Pt,
+	q: Pt,
+	w: number,
+	road: number,
+	zone: string,
+	t0: number,
+	t1: number,
+	h: number,
+	own: number?
+)
 	local dx, da = q[1] - p[1], q[2] - p[2]
 	local len = math.sqrt(dx * dx + da * da)
 	if len < 1 then
@@ -181,13 +197,17 @@ local function streetPiece(p: Pt, q: Pt, w: number, road: number, zone: string, 
 			k += 1
 			local s = if k % 2 == 0 then 1 else -1
 			local at = base * CFrame.new(s * (road / 2 + 2), KERB, z)
-			lamp(m, at * CFrame.Angles(0, if s > 0 then math.pi / 2 else -math.pi / 2, 0), k % 3 == 0)
+			if offOtherRoads(at.Position, own) then
+				lamp(m, at * CFrame.Angles(0, if s > 0 then math.pi / 2 else -math.pi / 2, 0), k % 3 == 0)
+			end
 		end
 		if LEAFY[zone] then
 			for z = -sl / 2 + 55, sl / 2 - 55, 165 do
 				for _, s in { -1, 1 } do
 					local pos = (base * CFrame.new(s * (road / 2 + walk - 3), KERB, z)).Position
-					tree(m, pos, 0.9)
+					if offOtherRoads(pos, own) then
+						tree(m, pos, 0.9)
+					end
 				end
 			end
 		end
@@ -640,7 +660,7 @@ function StreetBuilder.Build(plan: any): string
 				if road.kind == "lane" then
 					lanePiece(p, q, MapPlan.LaneRoad, t0, t1, h)
 				else
-					streetPiece(p, q, road.width, MapPlan.StreetRoad, zone, t0, t1, h)
+					streetPiece(p, q, road.width, MapPlan.StreetRoad, zone, t0, t1, h, ri)
 				end
 			end
 			built += 1
@@ -654,8 +674,12 @@ function StreetBuilder.Build(plan: any): string
 	local pads = 0
 	for i, j in plan.junctions do
 		local freeway, cityOnly, streets = false, true, {}
+		local cityRoad = false -- the city built its own intersection here (corners, signs)
 		for _, r in j.roads do
 			local road = roads[r]
+			if road.kind == "city" then
+				cityRoad = true
+			end
 			if road.kind == "freeway" or road.kind == "apron" then
 				freeway = true
 			end
@@ -679,7 +703,7 @@ function StreetBuilder.Build(plan: any): string
 			)
 			CollectionService:AddTag(fill, "Road")
 		end
-		if freeway or cityOnly or #streets == 0 or not square(j) then
+		if freeway or cityOnly or cityRoad or #streets == 0 or not square(j) then
 			continue
 		end
 		local isLane = true
@@ -730,7 +754,11 @@ function StreetBuilder.Build(plan: any): string
 				end
 			end
 			if i % 2 == 0 then
-				streetSign(m, j.x + 36, j.a + 36, displayName(streets[1].name))
+				-- just off the corner, clear of every road
+				local spot = Vector3.new(j.x + 44, 0, -(j.a + 44))
+				if offOtherRoads(spot, nil) then
+					streetSign(m, j.x + 44, j.a + 44, displayName(streets[1].name))
+				end
 			end
 		end
 		if i % 50 == 0 then
