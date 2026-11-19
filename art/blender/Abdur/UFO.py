@@ -1,5 +1,7 @@
 """Builds the alien UFO (7-star invasion, Server/Escalation) in the current Blender scene.
 
+SUPERSEDED 2026-11-19: the exported model now comes from art/blender/Abdur/HeavyForces.py (kept for reference).
+
 A wide saucer (about 36 across): a two-tier metal hull with panel seams, a glowing green
 glass dome with a pilot silhouette, a spinning-looking violet light ring of 16 pods round
 the rim, landing legs folded up, three underside thrusters and a big tractor-beam
