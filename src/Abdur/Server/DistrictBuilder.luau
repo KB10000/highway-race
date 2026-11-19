@@ -998,7 +998,11 @@ local WARM_WINDOWS = { rgb(235, 170, 95), rgb(215, 185, 135), rgb(250, 150, 80),
 local TOWER_WINDOWS = { rgb(70, 105, 160), rgb(95, 125, 165), rgb(55, 85, 130), rgb(150, 115, 70) }
 local TALL_WINDOW = 30 -- studs: taller than this is a tower's glass skin
 
+-- Yields every 500 parts; a newer IsNight switch stops an older pass so they can't interleave.
+local nightPass = 0
 local function setNight(night: boolean)
+	nightPass += 1
+	local mine = nightPass
 	for i, w in windowsLit do
 		local part = w.part
 		if part.Parent then
@@ -1008,6 +1012,9 @@ local function setNight(night: boolean)
 		end
 		if i % 500 == 0 then
 			task.wait()
+			if mine ~= nightPass then
+				return
+			end
 		end
 	end
 	-- Lamp heads glow; Nafis/Client/NightLights lights the ones near the camera (tag StreetLamp).
@@ -1016,6 +1023,9 @@ local function setNight(night: boolean)
 		head.Color = if night then rgb(255, 214, 160) else rgb(235, 225, 200)
 		if i % 500 == 0 then
 			task.wait()
+			if mine ~= nightPass then
+				return
+			end
 		end
 	end
 end
