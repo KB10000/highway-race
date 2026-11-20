@@ -1546,6 +1546,7 @@ local function updateTanks(player: Player, chase: Chase, body: BasePart, now: nu
 	end
 	chase.lastTank = now
 	ArmyTank.Spawn(player, position, -frameDirection(frame, along), getFolder())
+	eventRemote:FireClient(player, "Tank") -- Client/Events: TANK AHEAD banner + camera kick
 	dispatch(player, chase, "Tank")
 end
 

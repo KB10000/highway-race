@@ -47,7 +47,7 @@ local function place(button: TextButton)
 	if narrow then
 		-- Portrait phones: right edge, clear of the speedometer and the touch buttons.
 		button.AnchorPoint = Vector2.new(1, 0)
-		button.Position = UDim2.new(1, -8, 0.32, 0)
+		button.Position = UDim2.new(1, -8, 0.26, 0) -- above the cash pill / slipstream tag
 		button.Size = UDim2.fromOffset(110, 40)
 		button.Text = "RESET CAR"
 	elseif UiKit.IsCompact() then
@@ -83,6 +83,7 @@ function Unstick.Start()
 	stroke.Thickness = 1.5
 	stroke.Parent = button
 	button.Parent = gui
+	UiKit.DropShadow(button, 8)
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	local state: State = { stuckFor = 0, clearFor = 0, shown = false, busy = false }

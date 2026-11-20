@@ -112,6 +112,7 @@ function PoliceRadar.Start()
 	stroke.Transparency = 0.4
 	stroke.Thickness = 2
 	stroke.Parent = frame
+	UiKit.DropShadow(frame, 8, 3)
 
 	-- Scope look: the strip fades out at the far ends.
 	local fade = Instance.new("UIGradient")
@@ -194,6 +195,7 @@ function PoliceRadar.Start()
 	local warningCorner = Instance.new("UICorner")
 	warningCorner.CornerRadius = UDim.new(0, 6)
 	warningCorner.Parent = warning
+	UiKit.DropShadow(warning, 6, 2)
 
 	-- Reused mark frames, so the radar creates nothing per frame once warmed up.
 	local pool: { Frame } = {}

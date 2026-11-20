@@ -32,6 +32,9 @@ local COLORS = {
 }
 
 local NITRO_COLOR = Color3.fromRGB(60, 200, 255)
+local STAR_OFF = Color3.fromRGB(70, 70, 82) -- unlit wanted star
+local SIREN_BLUE = Color3.fromRGB(70, 130, 255)
+local BAR_TWEEN = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
 -- Police tiers shown under the agency name (by display name from WantedState.agency).
 local AGENCY_TIERS: { [string]: { name: string, color: Color3 } } = {
@@ -185,11 +188,12 @@ function Hud.Start()
 	speedPanel.Position = UDim2.new(0.5, 0, 1, -16)
 	speedPanel.Size = UDim2.fromScale(0.18, 0.12)
 	speedPanel.BackgroundColor3 = COLORS.Panel
-	speedPanel.BackgroundTransparency = 0.35
+	speedPanel.BackgroundTransparency = 0.3
 	speedPanel.Visible = false
 	speedPanel.Parent = gui
-	corner(speedPanel, 12)
+	UiKit.Glass(speedPanel, 12)
 	sizeLimit(speedPanel, Vector2.new(130, 64), Vector2.new(260, 128))
+	UiKit.DropShadow(speedPanel, 12)
 
 	local speedValue = label({
 		Name = "Value",
@@ -218,10 +222,11 @@ function Hud.Start()
 	gearStrip.Position = UDim2.fromOffset(0, -6)
 	gearStrip.Size = UDim2.fromScale(1, 0.5)
 	gearStrip.BackgroundColor3 = COLORS.Panel
-	gearStrip.BackgroundTransparency = 0.35
+	gearStrip.BackgroundTransparency = 0.3
 	gearStrip.Visible = false
 	gearStrip.Parent = speedPanel
-	corner(gearStrip, 10)
+	UiKit.Glass(gearStrip, 10)
+	UiKit.DropShadow(gearStrip, 10, 2)
 
 	local gearValue = label({
 		Name = "Gear",
@@ -296,13 +301,13 @@ function Hud.Start()
 	damageFill.Parent = damageBack
 	corner(damageFill, 3)
 
-	-- SLIPSTREAM tag, right of the speedometer, while Nafis's slingshot is charged (car
-	-- attribute "Slipstream", set locally by his car controller). Pulses while on.
+	-- SLIPSTREAM tag, right of the speedometer (top half), while Nafis's slingshot is charged
+	-- (car attribute "Slipstream", set locally by his car controller). Pulses while on.
 	local slipTag = label({
 		Name = "Slipstream",
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(1, 8, 0.5, 0),
-		Size = UDim2.fromScale(0.75, 0.34),
+		AnchorPoint = Vector2.new(0, 0),
+		Position = UDim2.new(1, 8, 0, 0),
+		Size = UDim2.fromScale(0.75, 0.4),
 		Text = "SLIPSTREAM",
 		TextColor3 = NITRO_COLOR,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -310,6 +315,59 @@ function Hud.Start()
 	})
 	slipTag.FontFace = UiKit.BoldFont
 	slipTag.Parent = speedPanel
+
+	-- Cash pill, right of the speedometer (bottom half): the player's bank from Nafis's
+	-- leaderstats.Cash (the player list is hidden on phones). Counts up/down smoothly and
+	-- flashes green on a gain. Mirrored in Dev/tests/HudLayout.spec.luau.
+	local cashPill = Instance.new("Frame")
+	cashPill.Name = "Cash"
+	cashPill.AnchorPoint = Vector2.new(0, 1)
+	cashPill.Position = UDim2.new(1, 8, 1, 0)
+	cashPill.Size = UDim2.fromScale(0.75, 0.42)
+	cashPill.BackgroundColor3 = COLORS.Panel
+	cashPill.BackgroundTransparency = 0.3
+	cashPill.Visible = false
+	cashPill.Parent = speedPanel
+	UiKit.Glass(cashPill, 8)
+	UiKit.DropShadow(cashPill, 8, 2)
+	local cashValue = label({
+		Name = "Value",
+		Position = UDim2.fromScale(0.08, 0.12),
+		Size = UDim2.fromScale(0.84, 0.76),
+		Text = "$0",
+		TextColor3 = COLORS.Good,
+	})
+	cashValue.Parent = cashPill
+	local cashPunch = Instance.new("UIScale")
+	cashPunch.Parent = cashPill
+	task.spawn(function()
+		local stats = player:WaitForChild("leaderstats", 60)
+		local cash = stats and stats:WaitForChild("Cash", 30)
+		if not cash or not cash:IsA("ValueBase") then
+			return
+		end
+		local function read(): number
+			return tonumber((cash :: any).Value) or 0
+		end
+		local shown = read()
+		UiKit.CountTo(cashValue, shown, function(v)
+			return UiKit.FormatCash(v)
+		end)
+		cashPill.Visible = true
+		cash.Changed:Connect(function()
+			local value = read()
+			if value > shown then
+				cashPunch.Scale = 1.15
+				TweenService:Create(cashPunch, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+				cashValue.TextColor3 = COLORS.Text
+				TweenService:Create(cashValue, TweenInfo.new(0.6), { TextColor3 = COLORS.Good }):Play()
+			end
+			shown = value
+			UiKit.CountTo(cashValue, value, function(v)
+				return UiKit.FormatCash(v)
+			end, 0.8)
+		end)
+	end)
 
 	-- Score + combo (top-centre)
 	local scorePanel = Instance.new("Frame")
@@ -393,15 +451,20 @@ function Hud.Start()
 	for i = 1, Config.Police.MaxStars do -- 7: stars 6-7 are SWAT and the army
 		local star = label({
 			Name = `Star{i}`,
-			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.fromScale(0.5 + (i - (Config.Police.MaxStars + 1) / 2) * 0.085, 0),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5 + (i - (Config.Police.MaxStars + 1) / 2) * 0.085, 0.34),
 			Size = UDim2.fromScale(0.085, 0.68),
 			Text = "★",
-			TextColor3 = COLORS.Panel,
+			TextColor3 = STAR_OFF,
+			TextTransparency = 0.35,
 		})
 		star.Parent = wantedFrame
+		local pop = Instance.new("UIScale")
+		pop.Name = "Pop"
+		pop.Parent = star
 		starLabels[i] = star
 	end
+	local shownStars = 0
 
 	-- Who's chasing: the most senior agency on the player, right of the stars.
 	local agencyLabel = label({
@@ -439,6 +502,7 @@ function Hud.Start()
 	})
 	corner(safePill, 8)
 	safePill.Parent = scorePanel
+	UiKit.DropShadow(safePill, 8, 2)
 	player:GetAttributeChangedSignal(Names.Attributes.InSafeZone):Connect(function()
 		safePill.Visible = player:GetAttribute(Names.Attributes.InSafeZone) == true
 	end)
@@ -501,8 +565,21 @@ function Hud.Start()
 	resultCard.Visible = false
 	resultCard.ZIndex = 10
 	resultCard.Parent = gui
-	corner(resultCard, 16)
+	UiKit.Glass(resultCard, 16)
 	sizeLimit(resultCard, Vector2.new(260, 150), Vector2.new(640, 330))
+	UiKit.DropShadow(resultCard, 16, 5)
+	local resultEdge = resultCard:FindFirstChild("Edge") :: UIStroke
+	resultEdge.Thickness = 2
+	local resultPop = Instance.new("UIScale")
+	resultPop.Parent = resultCard
+	-- Coloured band across the top of the card (red BUSTED / green ESCAPED).
+	local resultBand = Instance.new("Frame")
+	resultBand.Name = "Band"
+	resultBand.Size = UDim2.new(1, 0, 0, 6)
+	resultBand.BorderSizePixel = 0
+	resultBand.ZIndex = 11
+	resultBand.Parent = resultCard
+	corner(resultBand, 3)
 
 	local resultTitle = label({
 		Name = "Title",
@@ -512,6 +589,11 @@ function Hud.Start()
 		ZIndex = 11,
 	})
 	resultTitle.Parent = resultCard
+	local resultTitleOutline = resultTitle:FindFirstChild("Outline") :: UIStroke
+	resultTitleOutline.Thickness = 3
+	resultTitleOutline.Transparency = 0
+	local resultStamp = Instance.new("UIScale")
+	resultStamp.Parent = resultTitle
 
 	local resultDetail = label({
 		Name = "Detail",
@@ -582,7 +664,8 @@ function Hud.Start()
 	local popupOrder = 0
 
 	scoreStateRemote.OnClientEvent:Connect(function(state: Names.ScoreState)
-		scoreValue.Text = formatNumber(state.runScore)
+		-- Counts up to the new score; drops (run lost) snap down fast.
+		UiKit.CountTo(scoreValue, state.runScore, formatNumber, if state.runScore < shownScore then 0.15 else 0.4)
 		if state.runScore > shownScore then
 			scorePunch.Scale = 1.18
 			TweenService:Create(scorePunch, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
@@ -755,9 +838,31 @@ function Hud.Start()
 		-- Visible while wanted, and before that as soon as any heat has built up.
 		wantedFrame.Visible = state.stars > 0 or state.nextStarProgress > 0
 		for i, star in starLabels do
-			-- Stars 6-7 (SWAT, army) light up red.
-			star.TextColor3 = if i > state.stars then COLORS.Panel elseif i > 5 then COLORS.Bad else COLORS.Accent
+			-- Stars 6-7 (SWAT, army) light up red (and flash red/blue per frame below).
+			local lit = i <= state.stars
+			star.TextColor3 = if not lit then STAR_OFF elseif i > 5 then COLORS.Bad else COLORS.Accent
+			star.TextTransparency = if lit then 0 else 0.35
+			-- A newly lit star pops in, one after another.
+			if lit and i > shownStars then
+				local pop = star:FindFirstChild("Pop") :: UIScale?
+				if pop then
+					pop.Scale = 0.2
+					TweenService:Create(
+						pop,
+						TweenInfo.new(
+							0.4,
+							Enum.EasingStyle.Back,
+							Enum.EasingDirection.Out,
+							0,
+							false,
+							(i - shownStars - 1) * 0.08
+						),
+						{ Scale = 1 }
+					):Play()
+				end
+			end
 		end
+		shownStars = state.stars
 		-- Agency + how tough they are (County easy, Sheriff normal, State hard, SWAT/Army extreme).
 		local tier = if state.agency then AGENCY_TIERS[state.agency] else nil
 		-- Heat bonus on stunts while wanted (Scoring), e.g. " x1.6" after the tier.
@@ -773,17 +878,17 @@ function Hud.Start()
 		chaseClock.Text = if state.stars > 0 and typeof(state.seconds) == "number"
 			then PoliceMath.formatClock(state.seconds)
 			else ""
-		heatFill.Size = UDim2.fromScale(state.nextStarProgress, 1)
+		TweenService:Create(heatFill, BAR_TWEEN, { Size = UDim2.fromScale(state.nextStarProgress, 1) }):Play()
 		heatBack.Visible = state.nextStarProgress < 1
 		-- Bust warning wins over evade progress.
 		if state.bustProgress > 0 then
 			chaseBarBack.Visible = true
 			chaseBarFill.BackgroundColor3 = COLORS.Bad
-			chaseBarFill.Size = UDim2.fromScale(state.bustProgress, 1)
+			TweenService:Create(chaseBarFill, BAR_TWEEN, { Size = UDim2.fromScale(state.bustProgress, 1) }):Play()
 		elseif state.escapeProgress > 0 then
 			chaseBarBack.Visible = true
 			chaseBarFill.BackgroundColor3 = COLORS.Good
-			chaseBarFill.Size = UDim2.fromScale(state.escapeProgress, 1)
+			TweenService:Create(chaseBarFill, BAR_TWEEN, { Size = UDim2.fromScale(state.escapeProgress, 1) }):Play()
 		else
 			chaseBarBack.Visible = false
 		end
@@ -852,8 +957,46 @@ function Hud.Start()
 			table.insert(pieces, `{labels[source.kind] or string.upper(source.kind)} {formatNumber(source.points)}`)
 		end
 		resultBreakdown.Text = table.concat(pieces, "  ·  ")
+
+		-- Finish card: the card pops in, the title stamps down (BUSTED lands crooked, like
+		-- a rubber stamp; ESCAPED lands straight) and the screen flashes the result colour.
+		local busted = result.result == "Busted"
+		local tone = if busted then COLORS.Bad else COLORS.Good
+		resultBand.BackgroundColor3 = tone
+		resultEdge.Color = tone
+		resultEdge.Transparency = 0.3
 		resultCard.Visible = true
+		resultPop.Scale = 0.6
+		TweenService:Create(resultPop, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			Scale = 1,
+		}):Play()
+		resultStamp.Scale = 2.2
+		resultTitle.Rotation = if busted then -14 else 0
+		resultTitle.TextTransparency = 1
+		local stampInfo = TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, 0.12)
+		TweenService:Create(resultStamp, stampInfo, { Scale = 1 }):Play()
+		TweenService:Create(resultTitle, stampInfo, {
+			Rotation = if busted then -4 else 0,
+			TextTransparency = 0,
+		}):Play()
+		if player:GetAttribute(Names.Attributes.ScreenLights) ~= false then
+			flash.BackgroundColor3 = tone
+			flash.BackgroundTransparency = 0.55
+			TweenService:Create(flash, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				BackgroundTransparency = 1,
+			}):Play()
+		end
 		task.delay(3, function()
+			if resultToken ~= token then
+				return
+			end
+			local out = TweenService:Create(
+				resultPop,
+				TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+				{ Scale = 0.8 }
+			)
+			out:Play()
+			out.Completed:Wait()
 			if resultToken == token then
 				resultCard.Visible = false
 			end
@@ -864,8 +1007,18 @@ function Hud.Start()
 	local car: Model? = nil
 	local lastLookup = -math.huge
 
-	RunService.RenderStepped:Connect(function()
+	local shownMph = 0
+	local shownNitro = 0
+	local shownDamage = 0
+	RunService.RenderStepped:Connect(function(dt)
 		local now = os.clock()
+		-- Stars 6-7 flash red / blue like a light bar (static when screen flashes are off).
+		if shownStars >= 6 and wantedFrame.Visible then
+			local blue = player:GetAttribute(Names.Attributes.ScreenLights) ~= false and math.floor(now * 4) % 2 == 0
+			for i = 6, shownStars do
+				starLabels[i].TextColor3 = if blue then SIREN_BLUE else COLORS.Bad
+			end
+		end
 		if now - lastLookup >= CAR_LOOKUP_INTERVAL or (car and not car.Parent) then
 			lastLookup = now
 			car = Contract.GetPlayerCar(player)
@@ -874,14 +1027,23 @@ function Hud.Start()
 		if car then
 			local speed = car:GetAttribute(Contract.Attributes.Speed)
 			local mph = Units.StudsPerSecondToMph(if typeof(speed) == "number" then speed else 0)
-			speedValue.Text = tostring(math.floor(mph + 0.5))
+			-- Eased readout: no flicker between two numbers, still quick to follow.
+			shownMph += (mph - shownMph) * math.min(dt * 12, 1)
+			if math.abs(mph - shownMph) < 0.5 then
+				shownMph = mph
+			end
+			speedValue.Text = tostring(math.floor(shownMph + 0.5))
 			speedPanel.Visible = true
 
 			local nitro = car:GetAttribute(Names.ReadAttributes.Nitro)
 			nitroBack.Visible = typeof(nitro) == "number"
 			if typeof(nitro) == "number" then
-				nitroFill.Size = UDim2.fromScale(math.clamp(nitro, 0, 1), 1)
-				nitroFill.BackgroundColor3 = if nitro >= 0.999 then COLORS.Text else NITRO_COLOR
+				shownNitro += (math.clamp(nitro, 0, 1) - shownNitro) * math.min(dt * 10, 1)
+				nitroFill.Size = UDim2.fromScale(shownNitro, 1)
+				-- Full tank glows (white pulse) so "ready" reads at a glance.
+				nitroFill.BackgroundColor3 = if nitro >= 0.999
+					then NITRO_COLOR:Lerp(COLORS.Text, 0.5 + 0.5 * math.sin(now * 6))
+					else NITRO_COLOR
 			end
 
 			-- (Nafis's flag holds 1.5 s after the wake; don't show it on a car that just crashed.)
@@ -894,7 +1056,8 @@ function Hud.Start()
 			local damage = tonumber(car:GetAttribute(Names.ReadAttributes.Damage)) or 0
 			damageBack.Visible = damage >= 0.02
 			if damageBack.Visible then
-				damageFill.Size = UDim2.fromScale(math.clamp(damage, 0, 1), 1)
+				shownDamage += (math.clamp(damage, 0, 1) - shownDamage) * math.min(dt * 8, 1)
+				damageFill.Size = UDim2.fromScale(shownDamage, 1)
 				damageFill.BackgroundColor3 = if damage >= 0.6
 					then COLORS.Bad
 					elseif damage >= 0.3 then COLORS.Combo

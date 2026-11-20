@@ -124,6 +124,11 @@ local function ensureSubtitle(): TextLabel
 	padding.PaddingLeft = UDim.new(0, 12)
 	padding.PaddingRight = UDim.new(0, 12)
 	padding.Parent = label
+	local edge = Instance.new("UIStroke")
+	edge.Name = "Edge"
+	edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	edge.Thickness = 1
+	edge.Parent = label
 	subtitle = label
 	return label
 end
@@ -144,6 +149,12 @@ local function showSubtitle(who: string, color: Color3, line: string, radio: boo
 	local prefix = `<font color="#{color:ToHex()}">{who}:</font> `
 	label.Font = if radio then RADIO_FONT else PA_FONT
 	label.BackgroundColor3 = if radio then RADIO_BACKGROUND else PA_BACKGROUND
+	-- Radio: a green edge like a handset display; PA: a faint light edge.
+	local edge = label:FindFirstChild("Edge") :: UIStroke?
+	if edge then
+		edge.Color = if radio then Color3.fromRGB(90, 220, 120) else Color3.new(1, 1, 1)
+		edge.Transparency = if radio then 0.45 else 0.85
+	end
 	label.Visible = true
 	if radio then
 		task.spawn(function()

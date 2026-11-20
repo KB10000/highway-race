@@ -89,6 +89,22 @@ local function layout(w: number, h: number, compact: boolean): { Box }
 	add(speed)
 	local stripH = (speed.y1 - speed.y0) * 0.5
 	add({ name = "gearbox strip", x0 = speed.x0, x1 = speed.x1, y0 = speed.y0 - 6 - stripH, y1 = speed.y0 - 6 })
+	-- Right of the speedometer: SLIPSTREAM tag (top 40%) and the cash pill (bottom 42%).
+	local speedW, speedH = speed.x1 - speed.x0, speed.y1 - speed.y0
+	add({
+		name = "slipstream tag",
+		x0 = speed.x1 + 8,
+		x1 = speed.x1 + 8 + 0.75 * speedW,
+		y0 = speed.y0,
+		y1 = speed.y0 + 0.4 * speedH,
+	})
+	add({
+		name = "cash pill",
+		x0 = speed.x1 + 8,
+		x1 = speed.x1 + 8 + 0.75 * speedW,
+		y0 = speed.y1 - 0.42 * speedH,
+		y1 = speed.y1,
+	})
 
 	-- PoliceRadar.luau (compact = touch device: higher and shorter)
 	local radarY = if compact then 0.36 else 0.52
@@ -133,7 +149,7 @@ local function layout(w: number, h: number, compact: boolean): { Box }
 
 	-- Client/Unstick "Stuck? Press R" hint (only while the car is stuck).
 	if narrow then
-		add(place("stuck hint", w, h, { 1, 0 }, { 1, -8, 0.32, 0 }, { 0, 110, 0, 40 }))
+		add(place("stuck hint", w, h, { 1, 0 }, { 1, -8, 0.26, 0 }, { 0, 110, 0, 40 }))
 	elseif compact then
 		add(place("stuck hint", w, h, { 0.5, 0.5 }, { 0.5, 0, 0.55, 0 }, { 0, 160, 0, 40 }))
 	else
