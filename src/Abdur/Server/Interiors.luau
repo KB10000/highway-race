@@ -243,6 +243,9 @@ local function buildRoom(key: string, themeName: string, label: string, lift: { 
 	)
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Back
+	-- the default fixed 800x600 canvas squashed the text flat on this 14 x 2 sign
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
 	local text = Instance.new("TextLabel")
 	text.BackgroundTransparency = 1
 	text.Size = UDim2.fromScale(1, 1)
