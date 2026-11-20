@@ -10,6 +10,9 @@
 --   * the nearest Abdur neon signs (tagged "NeonSign") cast a coloured pool on the street.
 -- Light objects are only enabled near the camera to keep it fast.
 -- 2026-11-19 (Abdur's AI): night-city pass, the old 55-stud headlight was far too dark.
+-- 2026-11-20 (Abdur's AI): performance pass. Every light count comes from Abdur/Quality
+-- (phones and low graphics get far fewer): headlight SpotLights only on your car + the
+-- nearest few, cones / tail glows on the nearest handful, fewer lamps and neon pools.
 
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
@@ -17,9 +20,11 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
+local Quality = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Quality"))
+Quality.Start()
 
-local LIGHT_RADIUS = 380
-local MAX_LAMPS = 56 -- nearest lamp SpotLights lit at once
+-- Light radius and how many lamps / headlights / cones / tails / neon pools are lit at
+-- once come from Quality.Get() (high: 32 lamps, 8 headlights + yours; low: 10 and 2 + yours).
 local UPDATE = 0.5
 local WINDOW_SHARE = 0.6
 local WARM = Color3.fromRGB(255, 214, 150)
@@ -39,7 +44,6 @@ local TAIL_COLOR = Color3.fromRGB(255, 30, 24)
 
 -- Neon sign pools.
 local SIGN_RADIUS = 170
-local MAX_SIGNS = 14
 
 local lamps: { [BasePart]: SpotLight } = {}
 local windows: { [BasePart]: { color: Color3, material: Enum.Material, transparency: number } } = {}
@@ -139,27 +143,39 @@ local function setWindows(night: boolean)
 end
 
 -- Lamps: light the nearest MAX_LAMPS within LIGHT_RADIUS.
+-- Scratch entries are reused tick to tick (thousands of lamps: no new table per lamp).
 local lampScratch: { { part: BasePart, d: number } } = {}
+local function byDistance(a: { d: number }, b: { d: number }): boolean
+	return a.d < b.d
+end
 local function updateLamps(night: boolean, camPos: Vector3)
-	table.clear(lampScratch)
+	local budget = Quality.Get()
+	local n = 0
 	for part, light in lamps do
 		if not part.Parent then
 			lamps[part] = nil
 			continue
 		end
-		local d = (part.Position - camPos).Magnitude
-		if night and d < LIGHT_RADIUS then
-			table.insert(lampScratch, { part = part, d = d })
+		local d = if night then (part.Position - camPos).Magnitude else math.huge
+		if d < budget.lightRadius then
+			n += 1
+			local entry = lampScratch[n]
+			if entry then
+				entry.part, entry.d = part, d
+			else
+				lampScratch[n] = { part = part, d = d }
+			end
 		elseif light.Enabled then
 			light.Enabled = false
 		end
 	end
-	table.sort(lampScratch, function(a, b)
-		return a.d < b.d
-	end)
+	for i = #lampScratch, n + 1, -1 do
+		lampScratch[i] = nil
+	end
+	table.sort(lampScratch, byDistance)
 	for i, entry in lampScratch do
 		local light = lamps[entry.part]
-		local on = i <= MAX_LAMPS
+		local on = i <= budget.lamps
 		if light.Enabled ~= on then
 			light.Enabled = on
 		end
@@ -306,10 +322,18 @@ local function updateThrow(rig: Rig, body: BasePart)
 	throw.Enabled = true
 end
 
--- Headlights on cars near the camera.
+-- Headlights near the camera: your car always gets its lights, then the nearest few
+-- (Quality budget) get a SpotLight / cone / tail glow. Every car in range gets the white
+-- lens (a colour change, free), so far cars still read as lit.
+type CarEntry = { car: Model, head: BasePart, body: BasePart, d: number }
+local carScratch: { CarEntry } = {}
+local CAR_TAGS = { "TrafficCar", "PlayerCar", "PoliceCar" }
+local lensDay: { [BasePart]: Color3 } = setmetatable({}, { __mode = "k" }) :: any
 local function updateCars(night: boolean, camPos: Vector3)
+	local budget = Quality.Get()
 	local mine = Contract.GetPlayerCar(Players.LocalPlayer)
-	for _, tag in { "TrafficCar", "PlayerCar", "PoliceCar" } do
+	local n = 0
+	for _, tag in CAR_TAGS do
 		for _, car in CollectionService:GetTagged(tag) do
 			if not car:IsA("Model") then
 				continue
@@ -319,26 +343,60 @@ local function updateCars(night: boolean, camPos: Vector3)
 			if not (head and head:IsA("BasePart") and body) then
 				continue
 			end
-			local d = (head.Position - camPos).Magnitude
-			local near = d < LIGHT_RADIUS
-			local broken = car:GetAttribute("LightsBroken") == true
-			local rig = rigs[car]
-			if not rig and night and near then
-				rig = buildRig(car, body, head, car == mine)
+			n += 1
+			-- Your own car sorts first.
+			local d = if car == mine then -1 else (head.Position - camPos).Magnitude
+			local entry = carScratch[n]
+			if entry then
+				entry.car, entry.head, entry.body, entry.d = car, head, body, d
+			else
+				carScratch[n] = { car = car, head = head, body = body, d = d }
 			end
-			if not rig then
-				continue
+		end
+	end
+	for i = #carScratch, n + 1, -1 do
+		carScratch[i] = nil
+	end
+	table.sort(carScratch, byDistance)
+	local beams = if mine then budget.carBeams + 1 else budget.carBeams
+	for i, entry in carScratch do
+		local car, head, body, d = entry.car, entry.head, entry.body, entry.d
+		local near = d < budget.lightRadius
+		local broken = car:GetAttribute("LightsBroken") == true
+		local lit = night and near and not broken
+		local rig = rigs[car]
+		if not rig and lit and i <= beams then
+			if not lensDay[head] then
+				lensDay[head] = head.Color
 			end
-			local on = night and near and not broken
-			setRig(rig, on, on and d < CONE_RADIUS, night and d < TAIL_RADIUS and not broken)
+			rig = buildRig(car, body, head, car == mine)
+			rig.headDay = lensDay[head]
+		end
+		if rig then
+			local on = lit and i <= beams
+			setRig(
+				rig,
+				on,
+				lit and i <= budget.cones and d < CONE_RADIUS,
+				night and not broken and i <= budget.tails and d < TAIL_RADIUS
+			)
 			if on then
 				updateThrow(rig, body)
 			end
-			-- Lamp lenses shine white at night; Server/CarDamage darkens broken ones.
-			if not broken then
-				local want = if night then HEAD_GLOW else rig.headDay
-				if head.Color ~= want then
-					head.Color = want
+		end
+		-- Lamp lenses shine white at night; Server/CarDamage darkens broken ones.
+		if not broken then
+			if lit then
+				if not lensDay[head] then
+					lensDay[head] = head.Color
+				end
+				if head.Color ~= HEAD_GLOW then
+					head.Color = HEAD_GLOW
+				end
+			else
+				local day = lensDay[head]
+				if day and head.Color ~= day then
+					head.Color = day
 				end
 			end
 		end
@@ -359,12 +417,10 @@ local function updateSigns(night: boolean, camPos: Vector3)
 				end
 			end
 		end
-		table.sort(signScratch, function(a, b)
-			return a.d < b.d
-		end)
+		table.sort(signScratch, byDistance)
 	end
 	local keep: { [BasePart]: boolean } = {}
-	for i = 1, math.min(MAX_SIGNS, #signScratch) do
+	for i = 1, math.min(Quality.Get().signs, #signScratch) do
 		local part = signScratch[i].part
 		keep[part] = true
 		if not signLights[part] then

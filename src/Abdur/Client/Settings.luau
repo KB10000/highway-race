@@ -19,6 +19,7 @@ local UserInputService = game:GetService("UserInputService")
 local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local Names = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Names"))
 local UiKit = require(script.Parent.UiKit)
+local Quality = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Quality"))
 
 local Colors = UiKit.Colors
 local TOGGLE_KEY = Enum.KeyCode.P
@@ -351,7 +352,40 @@ function Settings.Start()
 	heading("DEFAULTS")
 	choiceRow("Camera view", "CameraMode", CAMERA_MODES)
 	choiceRow("Gearbox", "Transmission", TRANSMISSIONS)
+	-- Graphics: Auto (low on phones / Roblox graphics 1-4) / Low / High (Shared/Quality).
+	local function graphicsRow()
+		local frame = row()
+		UiKit.Text({
+			Position = UDim2.new(0, 10, 0.2, 0),
+			Size = UDim2.new(0.5, -10, 0.6, 0),
+			Text = "Graphics",
+			Parent = frame,
+		})
+		local b = UiKit.Button({
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -6, 0.5, 0),
+			Size = UDim2.new(0.42, 0, 0, ROW_HEIGHT - 10),
+			BackgroundColor3 = Colors.Panel,
+			Text = "",
+		})
+		b.Parent = frame
+		local function mode(): string
+			local value = player:GetAttribute(Quality.Attribute)
+			return if typeof(value) == "string" then value else "Auto"
+		end
+		local function refresh()
+			local current = mode()
+			b.Text = if current == "Auto" then (if Quality.Get().low then "Auto (low)" else "Auto (high)") else current
+		end
+		b.Activated:Connect(function()
+			player:SetAttribute(Quality.Attribute, nextIn(Quality.Modes, mode()))
+			task.delay(0.1, refresh) -- after Quality has re-picked
+		end)
+		refresh()
+	end
+
 	heading("SCREEN")
+	graphicsRow()
 	sessionToggleRow("Screen flashes + police lights", Names.Attributes.ScreenLights)
 	heading("CONTROLS")
 	for _, line in CONTROLS do

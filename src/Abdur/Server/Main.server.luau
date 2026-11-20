@@ -41,6 +41,7 @@ CountrysidePlanter.Start() -- forests + fields round the beltway (Shared/Country
 NitroDemolition.Start() -- nitro blasts straight through cars (Rocket League style)
 Unstick.Start() -- "Stuck? Press R": puts a wedged car back on the nearest lane (after Police)
 DistrictBuilder.Start() -- fills MapPlan's blocks: downtown towers, industry, hoods, ghettos, suburbs, farms, fields
+require(script.Parent.ShadowPass).Start() -- after the districts: small / neon / see-through props stop casting shadows
 
 -- The live coach (Client/Tutorial) asks for a short 1-star chase to teach escaping. Only
 -- when the player isn't wanted already, at most once every 30 s and twice per session

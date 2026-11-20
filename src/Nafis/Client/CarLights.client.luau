@@ -12,6 +12,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
+local Quality = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Quality"))
+Quality.Start()
+
+local BRAKE_GLOW_RANGE = 180 -- studs from the camera: closer braking cars light the road red
 
 local BRAKE_COLOR = Color3.fromRGB(255, 28, 20)
 local AMBER = Color3.fromRGB(255, 165, 25)
@@ -65,7 +69,15 @@ local function updateBrake(state: CarState)
 			end
 		end
 	end
-	if on then
+	-- 2026-11-20 perf pass: the glow light only on cars near the camera, and none on low
+	-- graphics (the red Neon lamps still light up); far braking cars used to light too.
+	local camera = workspace.CurrentCamera
+	local body = model.PrimaryPart
+	local glowOk = not Quality.Get().low
+		and camera ~= nil
+		and body ~= nil
+		and (body.Position - camera.CFrame.Position).Magnitude < BRAKE_GLOW_RANGE
+	if on and glowOk then
 		for part in state.tailOriginal do
 			if part:FindFirstChild("BrakeGlow") then
 				continue
@@ -81,7 +93,7 @@ local function updateBrake(state: CarState)
 		end
 	end
 	for _, light in state.brakeLights do
-		light.Enabled = on
+		light.Enabled = on and glowOk
 	end
 end
 
@@ -254,6 +266,15 @@ RunService.Heartbeat:Connect(function()
 	local camPos = if camera then camera.CFrame.Position else Vector3.zero
 	for model in cars do
 		if not model:GetAttribute("Emergency") or model:GetAttribute(Contract.Attributes.Wrecked) then
+			continue
+		end
+		-- 2026-11-20 perf pass: far bars aren't worth a GetDescendants walk 4x a second.
+		local primary = model.PrimaryPart
+		if primary and (primary.Position - camPos).Magnitude > EMERGENCY_GLOW_RANGE * 2 then
+			local far = emergencyGlow[model]
+			if far and far.Enabled then
+				far.Enabled = false
+			end
 			continue
 		end
 		for _, part in model:GetDescendants() do
