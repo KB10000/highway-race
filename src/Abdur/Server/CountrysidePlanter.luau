@@ -19,12 +19,18 @@ local SEED = 20261116
 
 local CountrysidePlanter = {}
 
+-- Abdur's Blender trees (Assets/Abdur/Props, StreetProps.py) first, then Nafis's (City, Scenery).
 local function template(name: string): Model?
-	local node: Instance? = ReplicatedStorage:FindFirstChild("Assets")
-	for _, step in { "Nafis", "City", name } do
-		node = node and node:FindFirstChild(step)
+	for _, path in { { "Abdur", "Props" }, { "Nafis", "City" }, { "Nafis", "Scenery" } } do
+		local node: Instance? = ReplicatedStorage:FindFirstChild("Assets")
+		for _, step in { path[1], path[2], name } do
+			node = node and node:FindFirstChild(step)
+		end
+		if node and node:IsA("Model") then
+			return node
+		end
 	end
-	return if node and node:IsA("Model") then node else nil
+	return nil
 end
 
 local groundParams = RaycastParams.new()

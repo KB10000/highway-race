@@ -14,6 +14,7 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local MapPlan = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("MapPlan"))
+local PropKit = require(script.Parent.PropKit)
 local StreetSignals = require(script.Parent.StreetSignals)
 
 local StreetBuilder = {}
@@ -86,14 +87,23 @@ local function frame(x: number, a: number, dx: number, da: number, h: number): C
 end
 
 local function lamp(parent: Instance, cf: CFrame)
-	-- cf: base of the pole, LookVector out over the road
-	part(parent, "LampPole", Vector3.new(0.8, 18, 0.8), cf * CFrame.new(0, 9, 0), POLE, M.Metal, true)
-	local head = part(parent, "LampHead", Vector3.new(1.6, 0.7, 6), cf * CFrame.new(0, 17.8, -3), POLE, M.SmoothPlastic)
+	-- cf: base of the pole, LookVector out over the road (Blender model if imported, else blocks)
+	local head: BasePart? = PropKit.Lamp(parent, cf)
+	if head then
+		PropKit.MaybeBin(parent, cf)
+	else
+		part(parent, "LampPole", Vector3.new(0.8, 18, 0.8), cf * CFrame.new(0, 9, 0), POLE, M.Metal, true)
+		head = part(parent, "LampHead", Vector3.new(1.6, 0.7, 6), cf * CFrame.new(0, 17.8, -3), POLE, M.SmoothPlastic)
+	end
+	assert(head, "lamp head")
 	CollectionService:AddTag(head, "StreetLamp")
 	table.insert(lampHeads, head)
 end
 
 local function tree(parent: Instance, pos: Vector3, scale: number)
+	if PropKit.Tree(parent, pos, scale) then
+		return
+	end
 	part(
 		parent,
 		"Trunk",

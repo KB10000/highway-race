@@ -12,6 +12,7 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local MapPlan = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("MapPlan"))
+local PropKit = require(script.Parent.PropKit)
 
 local FreewayLamps = {}
 
@@ -125,9 +126,14 @@ function FreewayLamps.Build(): string
 			local base = CFrame.lookAt(edge.Position, edge.Position + look.Unit)
 			local inward = -side -- local X toward the deck's centre
 			local m = chunkFor(base.Position)
-			part(m, "LampPole", Vector3.new(0.8, HEIGHT, 0.8), base * CFrame.new(0, HEIGHT / 2, 0))
-			part(m, "LampArm", Vector3.new(6, 0.5, 0.5), base * CFrame.new(inward * 3, HEIGHT - 0.4, 0))
-			local head = part(m, "LampHead", Vector3.new(4, 0.7, 1.6), base * CFrame.new(inward * 6.5, HEIGHT - 0.6, 0))
+			-- Blender lamp (Server/PropKit) once imported: its arm reaches along the frame's LookVector
+			local head: BasePart? = PropKit.Lamp(m, base * CFrame.Angles(0, -inward * math.pi / 2, 0), "HighwayLamp")
+			if not head then
+				part(m, "LampPole", Vector3.new(0.8, HEIGHT, 0.8), base * CFrame.new(0, HEIGHT / 2, 0))
+				part(m, "LampArm", Vector3.new(6, 0.5, 0.5), base * CFrame.new(inward * 3, HEIGHT - 0.4, 0))
+				head = part(m, "LampHead", Vector3.new(4, 0.7, 1.6), base * CFrame.new(inward * 6.5, HEIGHT - 0.6, 0))
+			end
+			assert(head, "lamp head")
 			head.Material = Enum.Material.SmoothPlastic
 			CollectionService:AddTag(head, "StreetLamp")
 			table.insert(heads, head)

@@ -21,6 +21,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local MapPlan = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("MapPlan"))
 local DistrictKinds = require(script.Parent.DistrictKinds)
 local Hideouts = require(script.Parent.Hideouts)
+local PropKit = require(script.Parent.PropKit)
 
 local DistrictBuilder = {}
 
@@ -197,6 +198,9 @@ end
 
 local function tree(parent: Instance, pos: Vector3, scale: number?)
 	local s = scale or random:NextNumber(0.8, 1.3)
+	if PropKit.Tree(parent, pos, s * 1.1) then -- Blender tree (Server/PropKit) once imported
+		return
+	end
 	shaped(
 		parent,
 		Enum.PartType.Cylinder,
@@ -217,10 +221,16 @@ local function tree(parent: Instance, pos: Vector3, scale: number?)
 end
 
 local function lamp(parent: Instance, cf: CFrame)
-	box(parent, Vector3.new(0.8, 18, 0.8), cf * CFrame.new(0, 9, 0), rgb(45, 48, 52), M.Metal)
-	box(parent, Vector3.new(0.6, 0.6, 5), cf * CFrame.new(0, 17.7, -2.4), rgb(45, 48, 52), M.Metal)
-	local head =
-		box(parent, Vector3.new(1.6, 0.8, 2.4), cf * CFrame.new(0, 17.2, -4.4), rgb(235, 225, 200), M.SmoothPlastic)
+	local head: BasePart? = PropKit.Lamp(parent, cf) -- Blender lamp (Server/PropKit) once imported
+	if head then
+		PropKit.MaybeBin(parent, cf)
+	else
+		box(parent, Vector3.new(0.8, 18, 0.8), cf * CFrame.new(0, 9, 0), rgb(45, 48, 52), M.Metal)
+		box(parent, Vector3.new(0.6, 0.6, 5), cf * CFrame.new(0, 17.7, -2.4), rgb(45, 48, 52), M.Metal)
+		head =
+			box(parent, Vector3.new(1.6, 0.8, 2.4), cf * CFrame.new(0, 17.2, -4.4), rgb(235, 225, 200), M.SmoothPlastic)
+	end
+	assert(head, "lamp head")
 	-- No server SpotLight per lamp (every one lit map-wide at night): NightLights adds one to
 	-- StreetLamp heads near the camera only.
 	CollectionService:AddTag(head, "StreetLamp")

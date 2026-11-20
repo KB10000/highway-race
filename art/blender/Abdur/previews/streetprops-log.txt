@@ -1,0 +1,6 @@
+StreetLamp: size [1.5, 5.693, 18.07] min [-0.75, -4.943, 0.0] tris 740 {'LampPole': 728, 'LampHead': 12}
+HighwayLamp: size [1.5, 8.193, 24.07] min [-0.75, -7.443, 0.0] tris 740 {'LampPole': 728, 'LampHead': 12}
+StreetTree: size [11.504, 11.702, 16.701] min [-5.209, -6.118, 0.0] tris 256 {'Trunk': 136, 'Leaves': 120}
+PineTree: size [11.411, 11.42, 21.8] min [-5.833, -5.579, 0.0] tris 104 {'Trunk': 24, 'Leaves': 80}
+OakTree: size [15.003, 13.864, 17.393] min [-7.281, -7.107, 0.0] tris 296 {'Trunk': 156, 'Leaves': 140}
+TrashCan: size [2.16, 2.16, 3.75] min [-1.08, -1.08, 0.0] tris 540 {'Bin': 312, 'Lid': 228}
