@@ -1,47 +1,44 @@
 --!strict
--- Enterable rooms for Abdur's map. 2026-11-19 (Abdur: "make only a few accessible, like places
--- where players can run from the police"): ordinary buildings no longer get doors; the few
--- enterable places are the drive-in hideouts (Server/Hideouts), and DoorCityBuildings does
--- nothing. Interiors.AddDoor still works for anything that wants a door. On foot, the
--- prompt takes you into a shared, furnished room for that kind of building (one room per theme,
--- furnished from Nafis's FloorThemes plans with simple part furniture, since the InteriorKit
--- props aren't imported); "Exit" brings you back out of the door you came in by. Towers open on
--- a lobby with a lift panel to themed floors (offices, club, gym, restaurant, pool & spa, ...).
--- Rooms stand underground west of the beltway (y -260), out of sight; the server streams the
--- room in before moving you.
+-- Enterable buildings for Abdur's map. 2026-11-20 (Abdur: "about 90% of the buildings
+-- accessible and interactive"): every enterable building (Shared/BuildingDoors says which) has a
+-- lit door with an "Enter" prompt on its street face. A door doesn't hold an interior: on foot,
+-- the prompt takes you into a shared, furnished room for that building type (corner store,
+-- diner, bar, gym, garage, warehouse, chapel, home, farmhouse, barn ...), built once on first
+-- use and furnished from Nafis's FloorThemes plans with simple part furniture (the InteriorKit
+-- props aren't imported). Lobbies (towers, hotels, malls, apartment blocks) have a lift panel to
+-- themed floors. "Exit" puts you back outside the door you came in by, so a door is never a
+-- shortcut across the map. Rooms stand underground west of the beltway (y -260), out of sight;
+-- the server streams a room in before moving you. Any number of players share a room.
+-- Wanted players can't be on foot (PlayerCars won't let you out during a chase), and a door
+-- refuses them anyway, so a door is no escape from the police; the drive-in hideouts
+-- (Server/Hideouts) are the places to hide.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local BuildingDoors = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("BuildingDoors"))
+local Contract = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Contract"))
 local FloorThemes = require(ReplicatedStorage:WaitForChild("Nafis"):WaitForChild("FloorThemes"))
 
 local Interiors = {}
 
-local ROOM_W, ROOM_D, ROOM_H = 76, 56, 16
+local ROOM_W, ROOM_D, ROOM_H = 76, 56, 16 -- standard room (themes may ask for a smaller one)
+local SLOT = 110 -- rooms stand in a row, this far apart
 local BASE = Vector3.new(-14000, -260, 0)
 local DOOR_TAG = "AbdurDoor"
+local DOOR_RANGE = 12 -- prompt range at street doors (roomy for phones)
+local LIFT_RANGE = 5 -- lift buttons sit 3 apart: only the nearest shows
 local M = Enum.Material
 
--- Theme rooms by building kind (DistrictBuilder kinds + the city's building types).
-local KIND_THEMES: { [string]: { string } } = {
-	Tower = { "Tower" },
-	Apartments = { "Apartments" },
-	Shop = { "Arcade", "Restaurant", "Gallery" },
-	Mall = { "Restaurant", "Arcade", "Gym" },
-	Warehouse = { "Construction", "TechLab" },
-	House = { "Apartments", "Library" },
-	Club = { "Club" },
-	Farm = { "Construction", "Apartments" },
-}
-Interiors.KindThemes = KIND_THEMES
-Interiors.DoorEverything = false -- true: DoorCityBuildings doors the city's saved buildings again
-local TOWER_FLOORS = { "Offices", "MeetingRooms", "Club", "Gym", "Restaurant", "TechLab", "PoolSpa" }
+Interiors.DoorEverything = true -- false: DoorCityBuildings leaves the city's saved buildings shut
 
-local rooms: { [string]: CFrame } = {} -- theme -> spawn CFrame inside the room
+type Built = { spawn: CFrame, arrivals: number }
+local rooms: { [string]: Built } = {} -- room key -> where to stand inside
 local roomIndex = 0
-local returnTo: { [Player]: CFrame } = {}
+local returnTo: { [Player]: CFrame } = {} -- outside the street door you came in by
+local lobbyOf: { [Player]: string } = {} -- the lobby your lift goes back down to
 local folder: Folder
 
 local function part(parent: Instance, name: string, size: Vector3, cf: CFrame, color: Color3, mat: Enum.Material): Part
@@ -52,23 +49,33 @@ local function part(parent: Instance, name: string, size: Vector3, cf: CFrame, c
 	p.CFrame = cf
 	p.Color = color
 	p.Material = mat
+	p.CanTouch = false
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	p.Parent = parent
 	return p
 end
 
-local function prompt(parent: Instance, action: string, object: string, key: string, value: string)
+local function prompt(parent: Instance, action: string, object: string, key: string, value: string, range: number?)
 	local pp = Instance.new("ProximityPrompt")
 	pp.ActionText = action
 	pp.ObjectText = object
-	pp.HoldDuration = 0.25
-	pp.MaxActivationDistance = 10
+	pp.HoldDuration = 0.2
+	pp.MaxActivationDistance = range or 10
 	pp.RequiresLineOfSight = false
+	pp.ClickablePrompt = true -- tap on phones
 	pp:SetAttribute(key, value)
 	pp.Parent = parent
 	CollectionService:AddTag(pp, DOOR_TAG)
 	return pp
+end
+
+local function rgb(c: { number }?, fallback: Color3): Color3
+	return if c then Color3.fromRGB(c[1], c[2], c[3]) else fallback
+end
+
+local function themeOf(name: string): any
+	return BuildingDoors.Themes[name] or FloorThemes.Themes[name] or FloorThemes.Themes.Lobby
 end
 
 -- Furniture heights by prop name (the kit's footprints come from FloorThemes.Size).
@@ -84,6 +91,7 @@ local HEIGHT: { [string]: number } = {
 	CoffeeTable = 1.6,
 	TVStand = 2.5,
 	Bed = 2.2,
+	Nightstand = 2.2,
 	Wardrobe = 7,
 	Kitchen = 3.4,
 	Fridge = 6.5,
@@ -92,6 +100,7 @@ local HEIGHT: { [string]: number } = {
 	FloorLamp = 6,
 	Bookshelf = 7.5,
 	BarCounter = 3.8,
+	BarStool = 2.6,
 	DJBooth = 4,
 	LoungeBooth = 3.5,
 	DanceFloor = 0.3,
@@ -110,6 +119,7 @@ local HEIGHT: { [string]: number } = {
 	Pedestal = 3.5,
 	Painting = 4,
 	Scaffold = 9,
+	CementBags = 3,
 	BeamStack = 2.5,
 }
 
@@ -121,52 +131,56 @@ local function colourFor(prop: string): Color3
 	return Color3.fromHSV((h % 360) / 360, 0.35, 0.55 + (h % 30) / 100)
 end
 
--- One furnished room for `themeName`; returns where to stand inside (by the door, facing in).
-local function buildRoom(themeName: string, label: string): CFrame
+-- One furnished room for theme `themeName`, with an exit door at -z and, for lobbies, a lift
+-- panel beside it (`lift`: theme names, or {"<back>"} for the button back down). Returns where
+-- to stand inside (by the door, facing in).
+local function buildRoom(key: string, themeName: string, label: string, lift: { string }?): CFrame
 	roomIndex += 1
-	local origin = BASE + Vector3.new(0, 0, -roomIndex * (ROOM_D + 40))
+	local theme = themeOf(themeName)
+	local w = theme.room and theme.room[1] or ROOM_W
+	local d = theme.room and theme.room[2] or ROOM_D
+	local origin = BASE + Vector3.new(0, 0, -roomIndex * SLOT)
 	local model = Instance.new("Model")
-	model.Name = `Room_{label}`
+	model.Name = `Room_{key}`
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-	local theme = FloorThemes.Themes[themeName] or FloorThemes.Themes.Lobby
-	local floorColour = Color3.fromRGB(150, 130, 110)
 	part(
 		model,
 		"Floor",
-		Vector3.new(ROOM_W + 2, 1, ROOM_D + 2),
+		Vector3.new(w + 2, 1, d + 2),
 		CFrame.new(origin + Vector3.new(0, -0.5, 0)),
-		floorColour,
+		rgb(theme.floor, Color3.fromRGB(150, 130, 110)),
 		M.WoodPlanks
 	)
 	part(
 		model,
 		"Ceiling",
-		Vector3.new(ROOM_W + 2, 1, ROOM_D + 2),
+		Vector3.new(w + 2, 1, d + 2),
 		CFrame.new(origin + Vector3.new(0, ROOM_H + 0.5, 0)),
 		Color3.fromRGB(235, 232, 225),
 		M.SmoothPlastic
 	)
-	local wall = Color3.fromRGB(215, 205, 190)
+	local wall = rgb(theme.walls, Color3.fromRGB(215, 205, 190))
 	for _, s in { -1, 1 } do
 		part(
 			model,
 			"Wall",
-			Vector3.new(1, ROOM_H, ROOM_D + 2),
-			CFrame.new(origin + Vector3.new(s * (ROOM_W / 2 + 0.5), ROOM_H / 2, 0)),
+			Vector3.new(1, ROOM_H, d + 2),
+			CFrame.new(origin + Vector3.new(s * (w / 2 + 0.5), ROOM_H / 2, 0)),
 			wall,
 			M.Plaster
 		)
 		part(
 			model,
 			"Wall",
-			Vector3.new(ROOM_W + 2, ROOM_H, 1),
-			CFrame.new(origin + Vector3.new(0, ROOM_H / 2, s * (ROOM_D / 2 + 0.5))),
+			Vector3.new(w + 2, ROOM_H, 1),
+			CFrame.new(origin + Vector3.new(0, ROOM_H / 2, s * (d / 2 + 0.5))),
 			wall,
 			M.Plaster
 		)
 	end
 	-- lights
-	for _, x in { -ROOM_W / 4, ROOM_W / 4 } do
+	local c = theme.light or { 255, 236, 205 }
+	for _, x in { -w / 4, w / 4 } do
 		local lamp = part(
 			model,
 			"CeilingLight",
@@ -178,25 +192,28 @@ local function buildRoom(themeName: string, label: string): CFrame
 		local light = Instance.new("PointLight")
 		light.Range = 40
 		light.Brightness = theme.brightness or 1.5
-		local c = theme.light or { 255, 236, 205 }
 		light.Color = Color3.fromRGB(c[1], c[2], c[3])
 		light.Parent = lamp
 	end
-	-- furniture (entrance strip at -z kept clear)
-	local plan = FloorThemes.Plan(
-		theme,
-		ROOM_W,
-		ROOM_D,
-		{ { x0 = -6, x1 = 6, z0 = -ROOM_D / 2, z1 = -ROOM_D / 2 + 8 } },
-		roomIndex
-	)
+	-- furniture (entrance strip and lift panel at -z kept clear)
+	local liftEnd = if lift then 8 + #lift * 3 else 6
+	local keepOut = { { x0 = -6, x1 = liftEnd, z0 = -d / 2, z1 = -d / 2 + 8 } }
+	local plan = FloorThemes.Plan(theme, w, d, keepOut :: any, roomIndex)
+	local tint = theme.tint or {}
 	for _, p in plan do
 		local size = FloorThemes.Size[p.prop]
 		if size then
 			local h = HEIGHT[p.prop] or 3.5
-			local lift = (FloorThemes.WallHung :: any)[p.prop] or 0
-			local cf = CFrame.new(origin + Vector3.new(p.x, lift + h / 2, p.z)) * CFrame.Angles(0, p.yaw, 0)
-			local piece = part(model, p.prop, Vector3.new(size[1], h, size[2]), cf, colourFor(p.prop), M.SmoothPlastic)
+			local raise = (FloorThemes.WallHung :: any)[p.prop] or 0
+			local cf = CFrame.new(origin + Vector3.new(p.x, raise + h / 2, p.z)) * CFrame.Angles(0, p.yaw, 0)
+			local piece = part(
+				model,
+				p.prop,
+				Vector3.new(size[1], h, size[2]),
+				cf,
+				rgb(tint[p.prop], colourFor(p.prop)),
+				M.SmoothPlastic
+			)
 			if p.prop == "PoolBasin" then
 				piece.Color = Color3.fromRGB(70, 160, 210)
 				piece.Material = M.Glass
@@ -206,21 +223,21 @@ local function buildRoom(themeName: string, label: string): CFrame
 			end
 		end
 	end
-	-- sign over the way out + exit door
+	-- exit door + sign over it
 	local exitDoor = part(
 		model,
 		"ExitDoor",
 		Vector3.new(6, 9, 0.6),
-		CFrame.new(origin + Vector3.new(0, 4.5, -ROOM_D / 2 + 0.2)),
+		CFrame.new(origin + Vector3.new(0, 4.5, -d / 2 + 0.2)),
 		Color3.fromRGB(90, 60, 40),
 		M.Wood
 	)
-	prompt(exitDoor, "Exit", label, "Exit", "1")
+	prompt(exitDoor, "Exit", "Street", "Exit", "1", 8)
 	local sign = part(
 		model,
 		"Sign",
 		Vector3.new(14, 2, 0.2),
-		CFrame.new(origin + Vector3.new(0, 11, -ROOM_D / 2 + 0.2)),
+		CFrame.new(origin + Vector3.new(0, 11, -d / 2 + 0.2)),
 		Color3.fromRGB(20, 20, 24),
 		M.SmoothPlastic
 	)
@@ -229,66 +246,67 @@ local function buildRoom(themeName: string, label: string): CFrame
 	local text = Instance.new("TextLabel")
 	text.BackgroundTransparency = 1
 	text.Size = UDim2.fromScale(1, 1)
-	text.Text = string.upper(theme.label or label)
+	text.Text = string.upper(label)
 	text.TextScaled = true
 	text.TextColor3 = Color3.fromRGB(255, 220, 140)
 	text.Parent = gui
 	gui.Parent = sign
-	model.Parent = folder
-	return CFrame.lookAt(origin + Vector3.new(0, 3, -ROOM_D / 2 + 8), origin + Vector3.new(0, 3, 0))
-end
-
-local function roomFor(themeName: string): CFrame
-	local cf = rooms[themeName]
-	if cf then
-		return cf
-	end
-	if themeName == "Tower" then
-		cf = buildRoom("Lobby", "Tower lobby")
-		-- lift panel: one button per floor
-		local lobby = folder:FindFirstChild("Room_Tower lobby") :: Model
-		local origin = cf.Position - Vector3.new(0, 3, -ROOM_D / 2 + 8)
-		for i, floor in TOWER_FLOORS do
-			local button = part(
-				lobby,
-				"LiftButton",
-				Vector3.new(1.4, 1.4, 0.4),
-				CFrame.new(origin + Vector3.new(-ROOM_W / 2 + 6 + (i - 1) * 3, 5, ROOM_D / 2 - 0.4)),
-				Color3.fromRGB(200, 170, 60),
-				M.Neon
-			)
-			prompt(
-				button,
-				`Floor {i * 10}`,
-				FloorThemes.Themes[floor] and FloorThemes.Themes[floor].label or floor,
-				"Floor",
-				floor
-			)
-		end
-	else
-		cf = buildRoom(themeName, themeName)
-		if table.find(TOWER_FLOORS, themeName) then
-			-- floors in a tower: a lift back down too
-			local model = folder:FindFirstChild(`Room_{themeName}`) :: Model
+	-- lift panel: a steel plate beside the exit, one lit button per floor
+	if lift then
+		part(
+			model,
+			"LiftPanel",
+			Vector3.new(#lift * 3 + 1, 7, 0.3),
+			CFrame.new(origin + Vector3.new(7.5 + #lift * 1.5, 4.5, -d / 2 + 0.15)),
+			Color3.fromRGB(150, 152, 158),
+			M.DiamondPlate
+		)
+		for i, floor in lift do
 			local button = part(
 				model,
 				"LiftButton",
 				Vector3.new(1.4, 1.4, 0.4),
-				cf * CFrame.new(-8, 2, -1),
-				Color3.fromRGB(200, 170, 60),
+				CFrame.new(origin + Vector3.new(8 + (i - 1) * 3 + 1.5, 4.5, -d / 2 + 0.4)),
+				Color3.fromRGB(230, 190, 70),
 				M.Neon
 			)
-			prompt(button, "Lobby", "Lift", "Floor", "Tower")
+			if floor == "<back>" then
+				prompt(button, "Lift down", "Lobby", "Floor", "<back>", LIFT_RANGE)
+			else
+				prompt(button, `Lift: floor {i * 10}`, themeOf(floor).label or floor, "Floor", floor, LIFT_RANGE)
+			end
 		end
 	end
-	rooms[themeName] = cf
-	return cf
+	model.Parent = folder
+	return CFrame.lookAt(origin + Vector3.new(0, 3, -d / 2 + 8), origin + Vector3.new(0, 3, 0))
+end
+
+-- Room `key`: a room id (BuildingDoors.Rooms) or "floor:<theme>" for a lift floor.
+local function roomFor(key: string): Built?
+	local built = rooms[key]
+	if built then
+		return built
+	end
+	local spawn: CFrame
+	local floorTheme = string.match(key, "^floor:(.+)$")
+	if floorTheme then
+		spawn = buildRoom(key, floorTheme, themeOf(floorTheme).label or floorTheme, { "<back>" })
+	else
+		local room = BuildingDoors.Rooms[key]
+		if not room then
+			return nil
+		end
+		spawn = buildRoom(key, room.theme, room.label, room.floors)
+	end
+	built = { spawn = spawn, arrivals = 0 }
+	rooms[key] = built
+	return built
 end
 
 local function moveTo(player: Player, cf: CFrame)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if not root then
+	if not character or not root then
 		return
 	end
 	pcall(function()
@@ -297,10 +315,22 @@ local function moveTo(player: Player, cf: CFrame)
 	character:PivotTo(cf)
 end
 
--- Adds a door on `parent` at `cf` (door centre at ground level, LookVector out to the street).
-function Interiors.AddDoor(parent: Instance, cf: CFrame, kind: string, label: string?, seed: number?)
-	local themes = KIND_THEMES[kind] or KIND_THEMES.Shop
-	local theme = themes[1 + ((seed or 0) % #themes)]
+local function enter(player: Player, key: string)
+	local built = roomFor(key)
+	if not built then
+		return
+	end
+	built.arrivals += 1
+	moveTo(player, built.spawn * CFrame.new(BuildingDoors.ArrivalOffset(built.arrivals), 0, 0))
+end
+
+-- Adds a lit door to room `room` (a BuildingDoors room id) on `parent` at `cf`: door centre at
+-- ground level, LookVector out to the street.
+function Interiors.AddDoor(parent: Instance, cf: CFrame, room: string, label: string?): BasePart?
+	local spec = BuildingDoors.Rooms[room]
+	if not spec then
+		return nil
+	end
 	local door = Instance.new("Part")
 	door.Name = "Door"
 	door.Anchored = true
@@ -309,6 +339,7 @@ function Interiors.AddDoor(parent: Instance, cf: CFrame, kind: string, label: st
 	door.Color = Color3.fromRGB(70, 48, 32)
 	door.Material = M.Wood
 	door.CanCollide = false
+	door.CanTouch = false
 	door.CastShadow = false
 	door.Parent = parent
 	local frame = Instance.new("Part")
@@ -320,71 +351,107 @@ function Interiors.AddDoor(parent: Instance, cf: CFrame, kind: string, label: st
 	frame.Material = M.Metal
 	frame.CanCollide = false
 	frame.CanQuery = false
+	frame.CanTouch = false
 	frame.CastShadow = false
 	frame.Parent = parent
-	prompt(door, "Enter", label or theme, "Theme", theme)
+	-- a warm lamp over the door (neon: glows at night, no light source to pay for)
+	local lamp = Instance.new("Part")
+	lamp.Name = "DoorLamp"
+	lamp.Anchored = true
+	lamp.Size = Vector3.new(3, 0.4, 0.7)
+	lamp.CFrame = cf * CFrame.new(0, 9.4, -0.4)
+	lamp.Color = Color3.fromRGB(255, 205, 130)
+	lamp.Material = M.Neon
+	lamp.CanCollide = false
+	lamp.CanQuery = false
+	lamp.CanTouch = false
+	lamp.CastShadow = false
+	lamp.Parent = parent
+	prompt(door, "Enter", label or spec.label, "Room", room, DOOR_RANGE)
 	return door
 end
 
+-- Door for a building whose street side is unknown (the city's saved buildings, Nafis's Skyline
+-- towers): cast in from `dir` (unit, flat) at door height and put the door where it hits.
+local castParams = RaycastParams.new()
+castParams.FilterType = Enum.RaycastFilterType.Include
+local function doorFromOutside(model: Model, dir: Vector3, room: string): boolean
+	local cf, size = model:GetBoundingBox()
+	local ground = cf.Position.Y - size.Y / 2
+	local reach = math.max(size.X, size.Z) + 10
+	castParams.FilterDescendantsInstances = { model }
+	local from = Vector3.new(cf.Position.X, ground + 4, cf.Position.Z) + dir * reach
+	local hit = workspace:Raycast(from, -dir * reach, castParams)
+	if not hit then
+		return false
+	end
+	local pos = Vector3.new(hit.Position.X, ground, hit.Position.Z) + dir * 0.05
+	return Interiors.AddDoor(model, CFrame.lookAt(pos, pos + dir), room) ~= nil
+end
+
 -- The city's saved buildings (Workspace.Nafis.City.Buildings): a door on the side facing the
--- nearest street, tower lobbies for the tall ones, apartments for the brick ones.
+-- nearest street, tower lobbies for the tall ones, apartments for the brick ones. Nafis's Skyline
+-- supertalls: a tower lobby door on the side facing the middle of the beltway.
 function Interiors.DoorCityBuildings(): number
 	if not Interiors.DoorEverything then
-		return 0 -- only the hideouts are enterable now (2026-11-19)
+		return 0
 	end
 	local nafis = workspace:FindFirstChild("Nafis")
 	local city = nafis and nafis:FindFirstChild("City")
 	local buildings = city and city:FindFirstChild("Buildings")
-	if not buildings then
-		return 0
-	end
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Include
 	local added = 0
-	for i, model in buildings:GetChildren() do
-		if
-			not model:IsA("Model")
-			or model:FindFirstChild("Door", true)
-				and model:FindFirstChild("Door", true):FindFirstChildOfClass("ProximityPrompt")
-		then
-			continue
-		end
-		local cf, size = model:GetBoundingBox()
-		local centre = cf.Position
-		-- facing: the nearest of the four sides to a street (city avenues run along z,
-		-- cross streets along x every 200 from a 12000)
-		local x, a = centre.X, -centre.Z
-		local best, dir = math.huge, Vector3.new(1, 0, 0)
-		local avenues = { 6155, 6415, 6675, 6935, 7195, 5845, 5585, 5325, 5065, 4805 }
-		for _, ax in avenues do
-			local d = math.abs(ax - x)
-			if d < best then
-				best, dir = d, Vector3.new(math.sign(ax - x), 0, 0)
+	if buildings then
+		for i, model in buildings:GetChildren() do
+			if not model:IsA("Model") or model:FindFirstChild("Door", true) then
+				continue
 			end
-		end
-		local j = math.floor((a - 12000) / 200 + 0.5)
-		local sa = 12000 + j * 200
-		if math.abs(sa - a) < best then
-			dir = Vector3.new(0, 0, -math.sign(sa - a))
-		end
-		if dir.Magnitude < 0.5 then
-			dir = Vector3.new(1, 0, 0)
-		end
-		params.FilterDescendantsInstances = { model }
-		local from = centre + dir * (math.max(size.X, size.Z) + 10)
-		from = Vector3.new(from.X, 4, from.Z)
-		local hit = workspace:Raycast(from, -dir * (math.max(size.X, size.Z) + 10), params)
-		if hit then
-			local pos = Vector3.new(hit.Position.X, 1.1, hit.Position.Z) + dir * 0.4
+			local box, size = model:GetBoundingBox()
+			local centre = box.Position
+			-- facing: the nearest of the four sides to a street (city avenues run along z,
+			-- cross streets along x every 200 from a 12000)
+			local x, a = centre.X, -centre.Z
+			local best, dir = math.huge, Vector3.new(1, 0, 0)
+			local avenues = { 6155, 6415, 6675, 6935, 7195, 5845, 5585, 5325, 5065, 4805 }
+			for _, ax in avenues do
+				local d = math.abs(ax - x)
+				if d < best then
+					best, dir = d, Vector3.new(math.sign(ax - x), 0, 0)
+				end
+			end
+			local j = math.floor((a - 12000) / 200 + 0.5)
+			local sa = 12000 + j * 200
+			if math.abs(sa - a) < best then
+				dir = Vector3.new(0, 0, -math.sign(sa - a))
+			end
+			if dir.Magnitude < 0.5 then
+				dir = Vector3.new(1, 0, 0)
+			end
 			local kind = if size.Y > 120
 				then "Tower"
 				elseif string.find(model.Name, "Tenement") or string.find(model.Name, "Brownstone") then "Apartments"
 				else "Shop"
-			Interiors.AddDoor(model, CFrame.lookAt(pos, pos + dir), kind, nil, i)
-			added += 1
+			local room = BuildingDoors.RoomFor(kind, i)
+			if room and doorFromOutside(model, dir, room) then
+				added += 1
+			end
+			if i % 200 == 0 then
+				task.wait()
+			end
 		end
-		if i % 200 == 0 then
-			task.wait()
+	end
+	local skyline = nafis and nafis:FindFirstChild("Skyline")
+	if skyline then
+		for _, model in skyline:GetChildren() do
+			if model:IsA("Model") and not model:FindFirstChild("Door", true) then
+				local p = model:GetPivot().Position
+				local toMiddle = Vector3.new(6000 - p.X, 0, -15000 - p.Z)
+				local dir = if math.abs(toMiddle.X) > math.abs(toMiddle.Z)
+					then Vector3.new(math.sign(toMiddle.X), 0, 0)
+					else Vector3.new(0, 0, math.sign(toMiddle.Z))
+				if doorFromOutside(model, dir, BuildingDoors.RoomFor("Skyline") or "Tower") then
+					added += 1
+				end
+			end
 		end
 	end
 	return added
@@ -410,24 +477,37 @@ function Interiors.Start()
 		if not humanoid or humanoid.SeatPart or humanoid.Health <= 0 then
 			return -- on foot only
 		end
-		local theme = pp:GetAttribute("Theme")
+		local room = pp:GetAttribute("Room")
 		local floor = pp:GetAttribute("Floor")
-		if type(theme) == "string" then
+		if type(room) == "string" then
+			if Contract.IsWanted(player) then
+				return -- no ducking out of a chase through a door
+			end
 			local door = pp.Parent :: BasePart
 			-- step back out in front of this door later
 			returnTo[player] = door.CFrame * CFrame.new(0, -1, -5)
-			moveTo(player, roomFor(theme))
+			lobbyOf[player] = room
+			enter(player, room)
+		elseif floor == "<back>" then
+			local lobby = lobbyOf[player]
+			if lobby and BuildingDoors.Rooms[lobby] then
+				enter(player, lobby)
+			end
 		elseif type(floor) == "string" then
-			moveTo(player, roomFor(floor))
+			enter(player, `floor:{floor}`)
 		elseif pp:GetAttribute("Exit") then
 			local back = returnTo[player]
+			returnTo[player] = nil
 			if back then
 				moveTo(player, CFrame.new(back.Position + Vector3.new(0, 2, 0)) * back.Rotation)
+			else
+				player:LoadCharacter() -- no door on record (rejoined inside?): respawn
 			end
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		returnTo[player] = nil
+		lobbyOf[player] = nil
 	end)
 end
 

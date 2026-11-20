@@ -20,7 +20,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local MapPlan = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("MapPlan"))
 local DistrictKinds = require(script.Parent.DistrictKinds)
+local BuildingDoors = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("BuildingDoors"))
 local Hideouts = require(script.Parent.Hideouts)
+local Interiors = require(script.Parent.Interiors)
 local PropKit = require(script.Parent.PropKit)
 
 local DistrictBuilder = {}
@@ -34,6 +36,7 @@ local windowsLit: { { part: BasePart, day: Color3 } } = {}
 local lampHeads: { BasePart } = {}
 local partCount: { [string]: number } = {}
 local currentZone = "?"
+local doors = 0 -- street doors into Server/Interiors rooms
 
 local function rgb(r: number, g: number, b: number): Color3
 	return Color3.fromRGB(r, g, b)
@@ -1179,9 +1182,37 @@ local function fits(model: Instance, bounds: { number }): boolean
 	return true
 end
 
+-- A door on the street face of the lot's building (Abdur 2026-11-20: ~90% of buildings
+-- enterable). Shared/BuildingDoors picks the room by kind and finds the face from the lot's
+-- solid blocks (the only parts that collide), measured in the lot frame.
+local function addDoor(lotModel: Model, kind: string, cf: CFrame)
+	local seed = math.floor(math.abs(cf.X) * 7 + math.abs(cf.Z) * 13)
+	local room = BuildingDoors.RoomFor(kind, seed)
+	if not room then
+		return
+	end
+	local boxes = {}
+	for _, p in lotModel:GetDescendants() do
+		if p:IsA("BasePart") and p.CanCollide then
+			local r = cf:ToObjectSpace(p.CFrame)
+			local hx, hy, hz = BuildingDoors.HalfExtents(
+				{ p.Size.X, p.Size.Y, p.Size.Z },
+				{ r.XVector.X, r.XVector.Y, r.XVector.Z },
+				{ r.YVector.X, r.YVector.Y, r.YVector.Z },
+				{ r.ZVector.X, r.ZVector.Y, r.ZVector.Z }
+			)
+			table.insert(boxes, { x = r.X, y = r.Y, z = r.Z, hx = hx, hy = hy, hz = hz })
+		end
+	end
+	local x, z = BuildingDoors.FrontDoor(boxes)
+	if x and z and Interiors.AddDoor(lotModel, cf * CFrame.new(x, 0, z), room) then
+		doors += 1
+		partCount[currentZone] = (partCount[currentZone] or 0) + 3
+	end
+end
+
 -- Builds one lot; returns whether the building was kept. With `bounds`, a building that won't
 -- fit inside them is removed again (the caller puts something smaller or trees there).
--- (No doors any more: only the hideouts can be entered, 2026-11-19.)
 local function buildLot(
 	parent: Instance,
 	kind: string,
@@ -1215,6 +1246,7 @@ local function buildLot(
 		lotModel:Destroy()
 		return false
 	end
+	addDoor(lotModel, kind, cf)
 	lotModel.Parent = parent
 	return true
 end
@@ -1522,13 +1554,14 @@ function DistrictBuilder.Start()
 		end
 		table.sort(summary)
 		print(
-			`[Districts] {built} blocks, {buildings} buildings ({hideouts} hideouts), {#plan.parks} parks, {#plan.farms} farms, {#plan.fields} fields; {total} parts ({table.concat(
+			`[Districts] {built} blocks, {buildings} buildings ({hideouts} hideouts, {doors} doors),{#plan.parks} parks, {#plan.farms} farms, {#plan.fields} fields; {total} parts ({table.concat(
 				summary,
 				", "
 			)}) in {math.floor((os.clock() - t0) * 10) / 10} s`
 		)
 		abdur:SetAttribute("DistrictBuildings", buildings)
 		abdur:SetAttribute("DistrictHideouts", hideouts)
+		abdur:SetAttribute("DistrictDoors", doors)
 		abdur:SetAttribute("DistrictsReady", true)
 
 		Lighting:GetAttributeChangedSignal("IsNight"):Connect(function()
