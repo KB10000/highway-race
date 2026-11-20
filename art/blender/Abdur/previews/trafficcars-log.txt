@@ -1,0 +1,3 @@
+Sedan: tris 19228 {'Body': 3548, 'BPillar': 64, 'Glass': 3650, 'Roof': 2196, 'Mirrors': 432, 'Wheels': 2864, 'Rims': 1744, 'Brakes': 368, 'Interior': 1512, 'Trim': 1733, 'Chrome': 727, 'GrilleMesh': 202, 'Headlights': 84, 'Taillights': 104}
+Hatchback: tris 20759 {'Body': 3504, 'BPillar': 64, 'Glass': 3537, 'Roof': 2325, 'Mirrors': 432, 'Wheels': 2864, 'Rims': 1744, 'Brakes': 368, 'Interior': 1512, 'Trim': 1732, 'Chrome': 491, 'GrilleMesh': 2020, 'Headlights': 84, 'Taillights': 82}
+SUV: tris 20433 {'Body': 3486, 'BPillar': 96, 'Glass': 3539, 'Roof': 2307, 'Mirrors': 432, 'Wheels': 2864, 'Rims': 1840, 'Brakes': 368, 'Interior': 1512, 'Trim': 3208, 'Chrome': 394, 'GrilleMesh': 214, 'Headlights': 91, 'Taillights': 82}
