@@ -127,7 +127,9 @@ for name, scheme in PAINT do
 		local old = vehicles:FindFirstChild(name)
 		if old then
 			for key, value in old:GetAttributes() do
-				fresh:SetAttribute(key, value)
+				if string.sub(key, 1, 4) ~= "RBX_" then -- Studio's own (e.g. RBX_ReimportId) can't be set
+					fresh:SetAttribute(key, value)
+				end
 			end
 			old.Name = name .. "_" .. os.date("%Y%m%d")
 			old.Parent = backup
