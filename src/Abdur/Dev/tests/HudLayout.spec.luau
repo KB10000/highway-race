@@ -238,6 +238,48 @@ for _, screen in SCREENS do
 	end
 end
 
+-- Timed centre overlays (play-test 2026-11-20): a bust shows Hud's BUSTED card and respawns
+-- the car at once, which starts Nafis's LobbyFade station title card (CITY STATION / ...).
+-- Both are centred, so they must not be on screen at the same time: LobbyFade has to hold
+-- its title until the card's ResultCardUntil time. Read from the real sources so removing
+-- the hand-off (or renaming the attribute on one side) fails here.
+do
+	local fs = require("@lune/fs")
+	local hud = fs.readFile("src/Abdur/Client/Hud.luau")
+	local lobby = fs.readFile("src/Nafis/Client/LobbyFade.client.luau")
+	local attribute = string.match(hud, 'local RESULT_CARD_UNTIL = "(%w+)"')
+	local cardTime = tonumber(string.match(hud, "local RESULT_CARD_TIME = ([%d%.]+)"))
+	local cardOut = tonumber(string.match(hud, "local RESULT_CARD_OUT = ([%d%.]+)"))
+	local hold = tonumber(string.match(lobby, "local HOLD = ([%d%.]+)"))
+	local fadeIn = tonumber(string.match(lobby, "local FADE_IN = ([%d%.]+)"))
+	assert(attribute and cardTime and cardOut and hold and fadeIn, "overlay timing constants not found")
+	local waits = string.find(lobby, `GetAttribute("{attribute}")`, 1, true) ~= nil
+	-- Timeline from the bust (t = 0; the respawn's SpawnFade lands at about the same time).
+	local cardEnd = cardTime :: number + cardOut :: number
+	local titleStart = if waits then math.max(0.15, cardEnd + 0.1) else 0
+	local titleEnd = titleStart + hold :: number + fadeIn :: number
+	for _, screen in SCREENS do
+		local w, h = screen.w, screen.h
+		local card = place("BUSTED card", w, h, { 0.5, 0.5 }, { 0.5, 0, 0.5, 0 }, { 0.5, 0, 0.33, 0 }, { 260, 150 }, {
+			640,
+			330,
+		})
+		-- LobbyFade card: 0.6 x 0.16 of the screen inside a 6:1 aspect ratio, centred.
+		local titleW = math.min(0.6 * w, 6 * 0.16 * h)
+		local title = {
+			name = "station title",
+			x0 = (w - titleW) / 2,
+			x1 = (w + titleW) / 2,
+			y0 = h / 2 - titleW / 12,
+			y1 = h / 2 + titleW / 12,
+		}
+		if overlaps(card, title) and titleStart < cardEnd and 0 < titleEnd then
+			problems += 1
+			print(`[{screen.name}] BUSTED card and station title are on screen together`)
+		end
+	end
+end
+
 print(`{problems} layout problem(s)`)
 if problems > 0 then
 	error("HUD layout check failed")

@@ -34,6 +34,11 @@ local COLORS = {
 local NITRO_COLOR = Color3.fromRGB(60, 200, 255)
 local STAR_OFF = Color3.fromRGB(70, 70, 82) -- unlit wanted star
 local SIREN_BLUE = Color3.fromRGB(70, 130, 255)
+-- BUSTED / ESCAPED card timing. Nafis's Client/LobbyFade reads RESULT_CARD_UNTIL and holds
+-- the station title card until then (sequencing checked in Dev/tests/HudLayout.spec.luau).
+local RESULT_CARD_UNTIL = "ResultCardUntil"
+local RESULT_CARD_TIME = 3
+local RESULT_CARD_OUT = 0.2
 local BAR_TWEEN = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
 -- Police tiers shown under the agency name (by display name from WantedState.agency).
@@ -564,7 +569,17 @@ function Hud.Start()
 	resultCard.BackgroundTransparency = 0.25
 	resultCard.Visible = false
 	resultCard.ZIndex = 10
-	resultCard.Parent = gui
+	-- Own ScreenGui above Nafis's LobbyFade black (DisplayOrder 50): a bust respawns the car
+	-- at once, so BUSTED plays on the black and LobbyFade holds its station title until
+	-- the card is gone (player attribute RESULT_CARD_UNTIL, os.clock() time).
+	local resultGui = Instance.new("ScreenGui")
+	resultGui.Name = "AbdurChaseResult"
+	resultGui.ResetOnSpawn = false
+	resultGui.DisplayOrder = 51
+	resultGui:SetAttribute("Owner", Names.Owner)
+	UiKit.HideInMenu(resultGui)
+	resultGui.Parent = player:WaitForChild("PlayerGui")
+	resultCard.Parent = resultGui
 	UiKit.Glass(resultCard, 16)
 	sizeLimit(resultCard, Vector2.new(260, 150), Vector2.new(640, 330))
 	UiKit.DropShadow(resultCard, 16, 5)
@@ -966,6 +981,7 @@ function Hud.Start()
 		resultEdge.Color = tone
 		resultEdge.Transparency = 0.3
 		resultCard.Visible = true
+		player:SetAttribute(RESULT_CARD_UNTIL, os.clock() + RESULT_CARD_TIME + RESULT_CARD_OUT)
 		resultPop.Scale = 0.6
 		TweenService:Create(resultPop, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 			Scale = 1,
@@ -986,19 +1002,20 @@ function Hud.Start()
 				BackgroundTransparency = 1,
 			}):Play()
 		end
-		task.delay(3, function()
+		task.delay(RESULT_CARD_TIME, function()
 			if resultToken ~= token then
 				return
 			end
 			local out = TweenService:Create(
 				resultPop,
-				TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+				TweenInfo.new(RESULT_CARD_OUT, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
 				{ Scale = 0.8 }
 			)
 			out:Play()
 			out.Completed:Wait()
 			if resultToken == token then
 				resultCard.Visible = false
+				player:SetAttribute(RESULT_CARD_UNTIL, nil)
 			end
 		end)
 	end)

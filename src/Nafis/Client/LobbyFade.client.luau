@@ -74,6 +74,18 @@ player:GetAttributeChangedSignal("SpawnFade"):Connect(function()
 	token += 1
 	local mine = token
 	black.BackgroundTransparency = 0
+	-- Abdur 2026-11-20: a bust respawns the car straight away, so Abdur's BUSTED card
+	-- (Client/Hud, drawn above this black) would sit on top of the title. Wait for it to
+	-- finish first (player attribute ResultCardUntil = its os.clock() end time). The short
+	-- first wait lets the card's remote land if it arrives just after this attribute.
+	task.wait(0.15)
+	local cardUntil = player:GetAttribute("ResultCardUntil")
+	if typeof(cardUntil) == "number" and cardUntil > os.clock() then
+		task.wait(math.min(cardUntil - os.clock(), 4) + 0.1)
+	end
+	if mine ~= token then
+		return
+	end
 	local info = CARDS[tostring(player:GetAttribute("Lobby"))]
 	title.Text = if info then info.title else ""
 	sub.Text = if info then info.sub else ""

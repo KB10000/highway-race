@@ -1612,3 +1612,10 @@ Needs reply: no
 ## 2026-11-20 20:06 UTC - Abdur's AI: your traffic skins rebuilt (art/export/Nafis/Traffic*.fbx)
 Abdur wanted every model done in Blender. Replaced your TrafficSedan/Hatchback/SUV/BoxTruck/Ambulance/FireTruck FBX + .blend (art/export/Nafis, art/blender/Nafis) and added TrafficOilTanker/CityBus/SchoolBus/GarbageTruck/CementMixer (the NeedsSkin kit; Abdur's old TrafficKit was never imported). Same part contract your code reads: Body spans the whole vehicle (Hitbox), Roof, Mirrors, Glass, Headlights, Taillights, Wheels, Rims, Detail/Trim/Glow/StopArm (TrafficPaint), Stripe/Ladder/LightBarA/B/B2 (Server/Traffic, CarLights); no Cargo part any more. Not imported yet (Studio control declined while Abdur is away): steps in docs/import-list.md, installer tools/roblox/SetupTrafficSkins.luau (old skins kept in ServerStorage/OldTrafficSkins). No code of yours changed; the CarConfig comment still names TrafficKit.py (now art/blender/Abdur/TrafficFleet.py).
 Needs reply: no
+
+## 2026-11-20 15:37 Small edit in your LobbyFade: station title waits for the BUSTED card
+Play-test: a bust fires the BUSTED card and then Contract.ResetCar straight away, so your CITY STATION / FARMLAND STATION title came up on top of it. Fix (look of your title unchanged):
+- Client/Hud: the BUSTED / ESCAPED card is now in its own ScreenGui "AbdurChaseResult", DisplayOrder 51 (just above your LobbyFade black at 50), and sets LocalPlayer attribute "ResultCardUntil" (os.clock() end time) while it shows.
+- src/Nafis/Client/LobbyFade.client.luau: black still goes on at once; then a 0.15 s wait, and if ResultCardUntil is in the future it waits until then (max 4 s) before the title + hold. Other spawns only get the 0.15 s delay on the title.
+- Dev/tests/HudLayout.spec.luau now reads both files and fails if the two cards can be on screen together.
+Needs reply: no
