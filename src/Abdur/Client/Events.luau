@@ -432,6 +432,9 @@ function Events.Start()
 				1.5,
 				Color3.fromRGB(90, 255, 140)
 			)
+		elseif kind == "DoorWanted" then
+			-- Server/Interiors: building doors stay shut while you're wanted
+			show("DOOR LOCKED", "Lose the cops first.", Color3.fromRGB(255, 90, 80), 2, Color3.fromRGB(255, 60, 60))
 		elseif kind == "Hidden" then
 			show("HIDING", "Out of sight under cover. Stay still.", Color3.fromRGB(200, 200, 210), 1.8)
 		elseif kind == "SafeZone" then

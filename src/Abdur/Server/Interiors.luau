@@ -21,6 +21,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local BuildingDoors = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("BuildingDoors"))
 local Contract = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Contract"))
 local FloorThemes = require(ReplicatedStorage:WaitForChild("Nafis"):WaitForChild("FloorThemes"))
+local Names = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Names"))
+
+local eventRemote =
+	ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Remotes"):WaitForChild(Names.Remotes.Event) :: RemoteEvent
+local REFUSED_COOLDOWN = 4 -- seconds between "lose the cops first" banners per player
+local lastRefused: { [Player]: number } = {}
 
 local Interiors = {}
 
@@ -484,7 +490,13 @@ function Interiors.Start()
 		local floor = pp:GetAttribute("Floor")
 		if type(room) == "string" then
 			if Contract.IsWanted(player) then
-				return -- no ducking out of a chase through a door
+				-- no ducking out of a chase through a door; say why (Client/Events banner)
+				local now = os.clock()
+				if now - (lastRefused[player] or -math.huge) >= REFUSED_COOLDOWN then
+					lastRefused[player] = now
+					eventRemote:FireClient(player, "DoorWanted")
+				end
+				return
 			end
 			local door = pp.Parent :: BasePart
 			-- step back out in front of this door later
@@ -511,6 +523,7 @@ function Interiors.Start()
 	Players.PlayerRemoving:Connect(function(player)
 		returnTo[player] = nil
 		lobbyOf[player] = nil
+		lastRefused[player] = nil
 	end)
 end
 
