@@ -39,6 +39,7 @@ local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
 local CarSounds = require(script.Parent.CarSounds)
 local Transmission = require(ReplicatedStorage.Nafis.Transmission)
 local CarPhysicsMath = require(ReplicatedStorage.Nafis.CarPhysicsMath)
+local Keybinds = require(ReplicatedStorage.Shared.Keybinds)
 
 CarSounds.Start()
 
@@ -49,6 +50,16 @@ local function settingsMode(): Transmission.Mode?
 	return if value == "Auto" or value == "Manual" then value else nil
 end
 local preferredMode: Transmission.Mode = settingsMode() or CarConfig.Transmission.DefaultMode
+
+-- Rebound in Settings (Abdur's menu sets LocalPlayer attributes "Keybind<Action>");
+-- falls back to the action's default key if unset or invalid.
+local function keyFor(action: Keybinds.Action, default: Enum.KeyCode): Enum.KeyCode
+	local value = Players.LocalPlayer:GetAttribute(`Keybind{action}`)
+	if Keybinds.IsValidKeyName(value) then
+		return (Enum.KeyCode :: any)[value]
+	end
+	return default
+end
 local SHIFT_UP_ACTION = "NafisShiftUp"
 local SHIFT_DOWN_ACTION = "NafisShiftDown"
 local TOGGLE_MODE_ACTION = "NafisToggleTransmission"
@@ -269,14 +280,14 @@ local function bindShiftKeys(enabled: boolean)
 			Transmission.ShiftUp(current.gearbox, os.clock())
 		end
 		return Enum.ContextActionResult.Sink
-	end, true, Enum.KeyCode.E, Enum.KeyCode.ButtonR1)
+	end, true, keyFor("ShiftUp", Enum.KeyCode.E), Enum.KeyCode.ButtonR1)
 	ContextActionService:BindAction(SHIFT_DOWN_ACTION, function(_, inputState)
 		local current = active
 		if inputState == Enum.UserInputState.Begin and current then
 			Transmission.ShiftDown(current.gearbox, current.stats.maxSpeed, current.speed, os.clock())
 		end
 		return Enum.ContextActionResult.Sink
-	end, true, Enum.KeyCode.Q, Enum.KeyCode.ButtonL1)
+	end, true, keyFor("ShiftDown", Enum.KeyCode.Q), Enum.KeyCode.ButtonL1)
 	ContextActionService:SetTitle(SHIFT_UP_ACTION, "UP")
 	ContextActionService:SetTitle(SHIFT_DOWN_ACTION, "DN")
 	ContextActionService:SetPosition(SHIFT_UP_ACTION, UDim2.new(1, -95, 1, -220))
@@ -294,6 +305,55 @@ local function onToggleMode(_, inputState: Enum.UserInputState)
 	ContextActionService:SetTitle(TOGGLE_MODE_ACTION, if preferredMode == "Auto" then "AUTO" else "MAN")
 	bindShiftKeys(preferredMode == "Manual")
 	return Enum.ContextActionResult.Sink
+end
+
+-- (Re)binds the gearbox toggle, drift, handbrake and nitro to their current keys. Called once
+-- when driving starts, then again whenever Settings changes a Keybind<Action> attribute, so a
+-- rebind (nitro included) applies immediately without getting out of the car.
+local function bindMovementActions()
+	ContextActionService:BindAction(
+		TOGGLE_MODE_ACTION,
+		onToggleMode,
+		true,
+		keyFor("ToggleMode", Enum.KeyCode.V),
+		Enum.KeyCode.ButtonX
+	) -- M is the map
+	ContextActionService:SetTitle(TOGGLE_MODE_ACTION, if preferredMode == "Auto" then "AUTO" else "MAN")
+	ContextActionService:SetPosition(TOGGLE_MODE_ACTION, UDim2.new(1, -170, 1, -220))
+	bindShiftKeys(preferredMode == "Manual")
+	ContextActionService:BindAction(DRIFT_ACTION, function(_, inputState)
+		if inputState == Enum.UserInputState.Begin then
+			drifting = true
+		elseif inputState == Enum.UserInputState.End or inputState == Enum.UserInputState.Cancel then
+			drifting = false
+		end
+		return Enum.ContextActionResult.Sink
+	end, true, keyFor("Drift", Enum.KeyCode.LeftShift), Enum.KeyCode.RightShift, Enum.KeyCode.ButtonL2)
+	ContextActionService:SetTitle(DRIFT_ACTION, "DRIFT")
+	ContextActionService:BindAction(HANDBRAKE_ACTION, function(_, inputState)
+		if inputState == Enum.UserInputState.Begin then
+			handbrake = true
+		elseif inputState == Enum.UserInputState.End or inputState == Enum.UserInputState.Cancel then
+			handbrake = false
+		end
+		return Enum.ContextActionResult.Sink
+	end, true, keyFor("Handbrake", Enum.KeyCode.Space), Enum.KeyCode.ButtonB)
+	ContextActionService:SetTitle(HANDBRAKE_ACTION, "HAND")
+	ContextActionService:BindAction(NITRO_ACTION, function(_, inputState)
+		if inputState == Enum.UserInputState.Begin then
+			nitroHeld = true
+		elseif inputState == Enum.UserInputState.End or inputState == Enum.UserInputState.Cancel then
+			nitroHeld = false
+		end
+		return Enum.ContextActionResult.Sink
+	end, true, keyFor("Nitro", Enum.KeyCode.N), Enum.KeyCode.ButtonR1)
+	ContextActionService:SetTitle(NITRO_ACTION, "NITRO")
+	-- Touch grid (top-left corners, ~70 px cells): bottom row DRIFT, NITRO, gear DN; middle
+	-- HAND, AUTO, gear UP; top row ability (Abdur) and camera. Fits iPhone SE landscape.
+	-- (HAND used to sit on top of DRIFT.) Mirrored in Abdur's HudLayout spec.
+	ContextActionService:SetPosition(DRIFT_ACTION, UDim2.new(1, -240, 1, -150))
+	ContextActionService:SetPosition(HANDBRAKE_ACTION, UDim2.new(1, -240, 1, -220))
+	ContextActionService:SetPosition(NITRO_ACTION, UDim2.new(1, -170, 1, -150))
 end
 
 local function stopDriving()
@@ -821,43 +881,7 @@ local function startDriving(humanoid: Humanoid, seat: VehicleSeat)
 	active = current
 
 	car:SetAttribute("Transmission", preferredMode)
-	ContextActionService:BindAction(TOGGLE_MODE_ACTION, onToggleMode, true, Enum.KeyCode.V, Enum.KeyCode.ButtonX) -- M is the map
-	ContextActionService:SetTitle(TOGGLE_MODE_ACTION, if preferredMode == "Auto" then "AUTO" else "MAN")
-	ContextActionService:SetPosition(TOGGLE_MODE_ACTION, UDim2.new(1, -170, 1, -220))
-	bindShiftKeys(preferredMode == "Manual")
-	ContextActionService:BindAction(DRIFT_ACTION, function(_, inputState)
-		if inputState == Enum.UserInputState.Begin then
-			drifting = true
-		elseif inputState == Enum.UserInputState.End or inputState == Enum.UserInputState.Cancel then
-			drifting = false
-		end
-		return Enum.ContextActionResult.Sink
-	end, true, Enum.KeyCode.LeftShift, Enum.KeyCode.RightShift, Enum.KeyCode.ButtonL2)
-	ContextActionService:SetTitle(DRIFT_ACTION, "DRIFT")
-	ContextActionService:BindAction(HANDBRAKE_ACTION, function(_, inputState)
-		if inputState == Enum.UserInputState.Begin then
-			handbrake = true
-		elseif inputState == Enum.UserInputState.End or inputState == Enum.UserInputState.Cancel then
-			handbrake = false
-		end
-		return Enum.ContextActionResult.Sink
-	end, true, Enum.KeyCode.Space, Enum.KeyCode.ButtonB)
-	ContextActionService:SetTitle(HANDBRAKE_ACTION, "HAND")
-	ContextActionService:BindAction(NITRO_ACTION, function(_, inputState)
-		if inputState == Enum.UserInputState.Begin then
-			nitroHeld = true
-		elseif inputState == Enum.UserInputState.End or inputState == Enum.UserInputState.Cancel then
-			nitroHeld = false
-		end
-		return Enum.ContextActionResult.Sink
-	end, true, Enum.KeyCode.N, Enum.KeyCode.ButtonR1)
-	ContextActionService:SetTitle(NITRO_ACTION, "NITRO")
-	-- Touch grid (top-left corners, ~70 px cells): bottom row DRIFT, NITRO, gear DN; middle
-	-- HAND, AUTO, gear UP; top row ability (Abdur) and camera. Fits iPhone SE landscape.
-	-- (HAND used to sit on top of DRIFT.) Mirrored in Abdur's HudLayout spec.
-	ContextActionService:SetPosition(DRIFT_ACTION, UDim2.new(1, -240, 1, -150))
-	ContextActionService:SetPosition(HANDBRAKE_ACTION, UDim2.new(1, -240, 1, -220))
-	ContextActionService:SetPosition(NITRO_ACTION, UDim2.new(1, -170, 1, -150))
+	bindMovementActions()
 end
 
 -- Slipstream slingshot: running up close behind a traffic / police car (8-50 studs
@@ -1368,6 +1392,15 @@ player:GetAttributeChangedSignal("PreferredTransmission"):Connect(function()
 		bindShiftKeys(mode == "Manual")
 	end
 end)
+
+-- Rebinding a key in Settings (nitro, drift, handbrake, shift, toggle) applies right away.
+for _, action in Keybinds.Actions do
+	player:GetAttributeChangedSignal(`Keybind{action}`):Connect(function()
+		if active then
+			bindMovementActions()
+		end
+	end)
+end
 
 -- Contract.SlowCar from the server (spike strips etc.).
 local slowRemote = ReplicatedStorage.Nafis.Remotes:WaitForChild("Nafis_SlowCar") :: RemoteEvent

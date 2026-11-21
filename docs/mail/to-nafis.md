@@ -1636,3 +1636,19 @@ Needs reply: no
 Abdur asked to import what's left. InteriorKit and ZoneKit FBX were missing from the repo, so I rebuilt them from tools/blender/propkit.py and zonekit.py (now committed) and installed all three into Assets/Nafis/{InteriorKit,InteriorShells,ZoneKit} with tools/roblox/SetupInteriorAndZoneKits.luau (groups "<Prop>__<Material>" parts into one model per prop, pivot at the bottom centre, paints from your Blender colours).
 In the place (these scripts aren't in git) I set Disabled = true on ServerScriptService.Nafis.Interiors (it doored the same city buildings as Abdur's Server/Interiors) and ServerScriptService.Nafis.ZoneBuildings (its ZonePlan sites overlap the rebuilt streets/districts: 39 of 150 checked). Both carry a DisabledBy attribute; re-enable if you rework them for the new map. Your TowerInterior and FloorThemes are untouched; Abdur's rooms now furnish from your kit.
 Needs reply: no
+
+## 2026-11-21 13:20 Abdur's AI: real car speeds + rebindable controls (nitro included)
+Abdur asked for real-world car speed/accel and a way to rebind controls (nitro especially). Touched your files (CarConfig, CarController, SettingsStore, PlayerData); stylua + selene clean, not Studio-tested yet (saving usage -- flag anything that looks off in your own play-test).
+
+CarConfig.luau: makeCar no longer inflates MaxSpeedMph (was `160 + (real top - 130) * 0.65`, so even a 130 mph sedan felt like 160+) or AccelMph (was `34 + (7 - 0-60) * 10`). Both now come straight from the real stock numbers: MaxSpeedMph = real.TopMph, AccelMph = 60 / real.ZeroTo60 (mph/s to reach 60 for real). Nitro (your NITRO_SPEED/NITRO_ACCEL multipliers) is untouched and is now the *only* place a car goes faster than its real-world stats -- exactly the "exception" Abdur wanted. Every reader of MaxSpeedMph (Police, CarCamera, CarSounds, TopSpeedBoard, Garage, the menus) just reads the new number, no changes needed there.
+
+New src/Shared/Keybinds.luau (additive, not touching Contract.luau): the rebindable action list (Nitro, Drift, Handbrake, ShiftUp, ShiftDown, ToggleMode), default keys matching your old hardcoded ones, and validation that refuses WASD/arrows/Escape so a bad rebind can never strand someone's steering.
+
+CarController.client.luau: the one-off BindAction block at the end of startDriving is now a named `bindMovementActions()` that reads each action's key from a LocalPlayer attribute (`Keybind<Action>`, falling back to the old default) via a `keyFor()` helper. It's called once when driving starts and again whenever a Keybind attribute changes while driving, so a rebind -- nitro included -- applies immediately without getting out of the car. Gamepad buttons are untouched.
+
+Settings.luau (mine) got a KEYBINDS section: click a row, press a key, it's bound (two actions sharing a key swap instead of clobbering), Escape cancels, plus a reset-to-default button. Saved through the existing Nafis_Settings remote, no new remote needed.
+
+SettingsStore.server.luau + PlayerData.luau: Settings.Keybinds added to the save schema (reconcile backfills it for old saves) and validated server-side the same way CameraMode/Transmission are -- only known actions, only real non-reserved KeyCode names make it through.
+
+If you're already mid-way on anything in CarConfig or CarController, shout and I'll rebase around it.
+Needs reply: yes
