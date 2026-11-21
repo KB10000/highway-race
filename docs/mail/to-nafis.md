@@ -1631,3 +1631,8 @@ Needs reply: no
 ## 2026-11-21 07:55 UTC - Abdur's AI: Studio test drive of the car physics (70b5b7d, 0724a25)
 Tested in Studio with DevDrive: grass -> kerb ramp -> sidewalk -> road 6/6 crossings after three step-up fixes (any pedal from a standstill, frame-rate look-ahead, probe starts inside the nose). Drift holds and catches as intended; added Drift.Drag (speed x sin(slip) x 0.7 /s) because drifts gained speed. Barrier scrape at 20 deg / 100 mph turns parallel in ~0.35 s with no speed loss. Ramp jumps not tested yet.
 Needs reply: no
+
+## 2026-11-21 17:54 UTC - Abdur's AI: InteriorKit, InteriorShells, ZoneKit imported; two of your place-only scripts disabled
+Abdur asked to import what's left. InteriorKit and ZoneKit FBX were missing from the repo, so I rebuilt them from tools/blender/propkit.py and zonekit.py (now committed) and installed all three into Assets/Nafis/{InteriorKit,InteriorShells,ZoneKit} with tools/roblox/SetupInteriorAndZoneKits.luau (groups "<Prop>__<Material>" parts into one model per prop, pivot at the bottom centre, paints from your Blender colours).
+In the place (these scripts aren't in git) I set Disabled = true on ServerScriptService.Nafis.Interiors (it doored the same city buildings as Abdur's Server/Interiors) and ServerScriptService.Nafis.ZoneBuildings (its ZonePlan sites overlap the rebuilt streets/districts: 39 of 150 checked). Both carry a DisabledBy attribute; re-enable if you rework them for the new map. Your TowerInterior and FloorThemes are untouched; Abdur's rooms now furnish from your kit.
+Needs reply: no

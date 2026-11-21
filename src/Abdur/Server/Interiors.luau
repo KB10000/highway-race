@@ -4,8 +4,8 @@
 -- lit door with an "Enter" prompt on its street face. A door doesn't hold an interior: on foot,
 -- the prompt takes you into a shared, furnished room for that building type (corner store,
 -- diner, bar, gym, garage, warehouse, chapel, home, farmhouse, barn ...), built once on first
--- use and furnished from Nafis's FloorThemes plans with simple part furniture (the InteriorKit
--- props aren't imported). Lobbies (towers, hotels, malls, apartment blocks) have a lift panel to
+-- use and furnished from Nafis's FloorThemes plans with his Blender InteriorKit props (simple
+-- part furniture for any prop the kit lacks). Lobbies (towers, hotels, malls, apartment blocks) have a lift panel to
 -- themed floors. "Exit" puts you back outside the door you came in by, so a door is never a
 -- shortcut across the map. Rooms stand underground west of the beltway (y -260), out of sight;
 -- the server streams a room in before moving you. Any number of players share a room.
@@ -84,7 +84,17 @@ local function themeOf(name: string): any
 	return BuildingDoors.Themes[name] or FloorThemes.Themes[name] or FloorThemes.Themes.Lobby
 end
 
--- Furniture heights by prop name (the kit's footprints come from FloorThemes.Size).
+-- Nafis's Blender furniture (Assets/Nafis/InteriorKit/<Prop>, tools/roblox/SetupInteriorAndZoneKits),
+-- or nil while it isn't imported (rooms then use the part furniture below).
+local function kitProp(name: string): Model?
+	local node: Instance? = ReplicatedStorage:FindFirstChild("Assets")
+	for _, step in { "Nafis", "InteriorKit", name } do
+		node = node and node:FindFirstChild(step)
+	end
+	return if node and node:IsA("Model") then node else nil
+end
+
+-- Part furniture heights by prop name (the footprints come from FloorThemes.Size).
 local HEIGHT: { [string]: number } = {
 	OfficeDesk = 3,
 	MeetingTable = 3,
@@ -208,7 +218,20 @@ local function buildRoom(key: string, themeName: string, label: string, lift: { 
 	local tint = theme.tint or {}
 	for _, p in plan do
 		local size = FloorThemes.Size[p.prop]
-		if size then
+		local template = kitProp(p.prop)
+		if template then
+			-- Nafis's Blender prop (same footprint as FloorThemes.Size, pivot at its bottom centre)
+			local raise = (FloorThemes.WallHung :: any)[p.prop] or 0
+			local piece = template:Clone()
+			piece:PivotTo(CFrame.new(origin + Vector3.new(p.x, raise, p.z)) * CFrame.Angles(0, p.yaw, 0))
+			for _, bit in piece:GetDescendants() do
+				if bit:IsA("BasePart") then
+					bit.Anchored = true
+					bit.CanTouch = false
+				end
+			end
+			piece.Parent = model
+		elseif size then
 			local h = HEIGHT[p.prop] or 3.5
 			local raise = (FloorThemes.WallHung :: any)[p.prop] or 0
 			local cf = CFrame.new(origin + Vector3.new(p.x, raise + h / 2, p.z)) * CFrame.Angles(0, p.yaw, 0)
