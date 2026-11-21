@@ -1091,6 +1091,7 @@ local CarConfig = {
 		MinMph = 15,
 		AfterGrip = 0.45, -- sideways grip just after a drift (x normal), back to 1 over AfterTime
 		AfterTime = 0.6,
+		Drag = 0.7, -- extra speed lost per second x sin(slip angle) while drifting (30 deg at 100 mph: -35 mph/s)
 	},
 
 	-- In the air (ramps, crests). The car keeps its arc: little grip, a little steering,

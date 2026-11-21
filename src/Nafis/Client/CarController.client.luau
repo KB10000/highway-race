@@ -1166,7 +1166,10 @@ local function step(dt: number)
 		current.speed = speed
 	end
 	if isDrifting then
-		speed = math.max(speed - stats.coast * 0.4 * dt, 0) -- a drift scrubs a little speed
+		-- A drift scrubs speed: a little always, more the further the car is sideways (Studio
+		-- test 2026-11-21: at 80% throttle a 25-degree drift went 69 -> 104 mph and ran wide).
+		local scrub = stats.coast * 0.4 + speed * math.abs(math.sin(driftSlip)) * DRIFT.Drag
+		speed = math.max(speed - scrub * dt, 0)
 		current.speed = speed
 		if not driftActive then
 			driftActive = true
