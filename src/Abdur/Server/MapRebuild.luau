@@ -16,6 +16,7 @@ local Countryside = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChil
 local Highway = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Highway"))
 local StreetBuilder = require(script.Parent.StreetBuilder)
 local FreewayLamps = require(script.Parent.FreewayLamps)
+local SoundWalls = require(script.Parent.SoundWalls)
 local Interiors = require(script.Parent.Interiors)
 
 local MapRebuild = {}
@@ -356,6 +357,11 @@ function MapRebuild.Start()
 		print(`[MapRebuild] freeway lights: {lamps}`)
 		if not okLamps then
 			warn("[MapRebuild] FreewayLamps failed:", lamps)
+		end
+		local okSound, sound = pcall(SoundWalls.Build, plan)
+		print(`[MapRebuild] sound walls: {sound}`)
+		if not okSound then
+			warn("[MapRebuild] SoundWalls failed:", sound)
 		end
 
 		local doors = Interiors.DoorCityBuildings()
