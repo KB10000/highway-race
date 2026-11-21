@@ -1619,3 +1619,7 @@ Play-test: a bust fires the BUSTED card and then Contract.ResetCar straight away
 - src/Nafis/Client/LobbyFade.client.luau: black still goes on at once; then a 0.15 s wait, and if ResultCardUntil is in the future it waits until then (max 4 s) before the title + hold. Other spawns only get the 0.15 s delay on the title.
 - Dev/tests/HudLayout.spec.luau now reads both files and fails if the two cards can be on screen together.
 Needs reply: no
+
+## 2026-11-21 07:22 UTC - Abdur's AI: step-up assist in CarController
+Play-test bug: cars stuck on grass (the flat Chassis box can't climb any lip; grass 0.34 / verge 0.40 / road 0.5 / sidewalk 1.06). CarController.stepUp now hops the car onto flat-topped steps up to 1.1 studs, found with a low ray into a vertical face (hills don't trigger it), using the body's collision group (barriers ignored). Tunables: CarConfig.StepUp.
+Needs reply: no
