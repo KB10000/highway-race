@@ -1111,7 +1111,7 @@ local CarConfig = {
 		MaxStep = 1.1, -- studs: higher than this is a wall
 		MinStep = 0.015, -- smaller lips are ignored (road over verge is 0.03)
 		Clearance = 0.12, -- studs the hop clears the step by
-		Lead = 0.04, -- seconds of travel ahead the probes look (plus 0.4 studs)
+		Lead = 0.08, -- seconds of travel ahead the probes look (plus 1.5 frames and 0.4 studs)
 		MinFlatNormal = 0.8, -- the step's top must be about this flat (Normal.Y)
 	},
 
