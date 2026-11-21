@@ -151,6 +151,12 @@ function CarPhysicsMath.springStep(
 	return x, v
 end
 
+-- Upward speed that lifts a body `step` studs plus `clearance` against `gravity`
+-- (ballistic: v = sqrt(2 g h)). For the step-up assist.
+function CarPhysicsMath.stepHopSpeed(step: number, clearance: number, gravity: number): number
+	return math.sqrt(2 * gravity * math.max(step + clearance, 0))
+end
+
 -- Touch thumbstick steering: a dead zone, then an expo curve (small thumb moves steer
 -- gently) that still reaches full lock at the edge.
 function CarPhysicsMath.steerCurve(x: number, deadZone: number, expo: number): number

@@ -1103,6 +1103,18 @@ local CarConfig = {
 		MaxLevelRate = 2,
 	},
 
+	-- Step-up assist (Client/CarController): the car's collision body is a flat box held
+	-- level, so any vertical lip (road edge, verge, kerb, field plate, ground seam) stopped it
+	-- dead and cars got stuck on the grass (play test 2026-11-21). Probes just ahead of the
+	-- bumper find a flat-topped step up to MaxStep high and hop the car onto it.
+	StepUp = {
+		MaxStep = 1.1, -- studs: higher than this is a wall
+		MinStep = 0.015, -- smaller lips are ignored (road over verge is 0.03)
+		Clearance = 0.12, -- studs the hop clears the step by
+		Lead = 0.04, -- seconds of travel ahead the probes look (plus 0.4 studs)
+		MinFlatNormal = 0.8, -- the step's top must be about this flat (Normal.Y)
+	},
+
 	-- Body motion on your own car (Client/CarBodyMotion, local only): the body squats,
 	-- dives and rolls on springs over the planted wheels and bounces on landings.
 	BodyMotion = {

@@ -900,6 +900,59 @@ updateSlipstream = function(current: Active, dt: number): boolean
 	return drafting
 end
 
+-- Step-up assist (CarConfig.StepUp): the collision body is a flat box held level, so any
+-- vertical lip stopped it dead (stuck on the grass, play test 2026-11-21). Probe just ahead
+-- of the bumper in the direction of travel (or of the pedal, when pushing against a lip
+-- from a standstill) with the body's own collision group, so only what the body really
+-- collides with counts (ground, roads, kerbs; not barriers, props or cars). A flat-topped
+-- step up to MaxStep gets a small hop onto it.
+local STEP = CarConfig.StepUp
+local stepParams = RaycastParams.new()
+stepParams.FilterType = Enum.RaycastFilterType.Exclude
+stepParams.RespectCanCollide = true
+local function stepUp(current: Active, throttle: number)
+	local body = current.body
+	local cframe = body.CFrame
+	local velocity = body.AssemblyLinearVelocity
+	local forward = velocity:Dot(cframe.LookVector)
+	local direction = if math.abs(forward) > 1
+		then math.sign(forward)
+		elseif math.abs(throttle) > 0.3 then math.sign(throttle)
+		else 0
+	if direction == 0 or cframe.UpVector.Y < 0.9 then
+		return
+	end
+	stepParams.CollisionGroup = body.CollisionGroup
+	stepParams.FilterDescendantsInstances = { current.car, player.Character :: Instance }
+	local half = body.Size / 2
+	local bottomY = (cframe * CFrame.new(0, -half.Y, 0)).Position.Y
+	local reach = 0.4 + math.abs(forward) * STEP.Lead
+	local ahead = cframe.LookVector * direction
+	ahead = Vector3.new(ahead.X, 0, ahead.Z).Unit
+	local top = STEP.MaxStep + 0.25
+	local highest = 0
+	for _, x in { -0.42, 0, 0.42 } do
+		-- A low ray forward finds a near-vertical face (a slope's surface is not one, so
+		-- hills never hop); a ray down just past that face finds the step's flat top.
+		local start = cframe * Vector3.new(x * half.X * 2, -half.Y + STEP.MinStep, -direction * (half.Z - 0.15))
+		local wall = workspace:Raycast(start, ahead * (reach + 0.15), stepParams)
+		if wall and math.abs(wall.Normal.Y) < 0.5 then
+			local over = wall.Position + ahead * 0.1
+			local landing =
+				workspace:Raycast(Vector3.new(over.X, bottomY + top, over.Z), Vector3.new(0, -top, 0), stepParams)
+			if landing and landing.Normal.Y >= STEP.MinFlatNormal then
+				highest = math.max(highest, landing.Position.Y - bottomY)
+			end
+		end
+	end
+	if highest > STEP.MinStep and highest <= STEP.MaxStep then
+		local hop = CarPhysicsMath.stepHopSpeed(highest, STEP.Clearance, workspace.Gravity)
+		if velocity.Y < hop then
+			body.AssemblyLinearVelocity = Vector3.new(velocity.X, hop, velocity.Z)
+		end
+	end
+end
+
 local function step(dt: number)
 	local current = active
 	if not current or not current.body.Parent then
@@ -1184,6 +1237,9 @@ local function step(dt: number)
 	local braking = throttle < -0.1 or pulling
 	if current.car:GetAttribute("Braking") ~= braking then
 		current.car:SetAttribute("Braking", braking)
+	end
+	if ground and not current.wreckedAt then
+		stepUp(current, throttle) -- climb kerbs and road edges instead of stopping dead
 	end
 	-- Flying: the car keeps its arc (barely any drive force), so it can't accelerate or
 	-- swerve in mid-air, and lands where the ramp threw it.
