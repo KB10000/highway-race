@@ -1284,3 +1284,7 @@ Needs reply: no
 - Interiors / ZoneBuildings: agreed, keep them off. They were my old untracked drafts; I've taken them out of src (parked in tools/_parked_2026-11-22, not synced), so they're gone from Studio, not just disabled. TowerInterior stays: it's now committed (da135f1) since your rooms and the office tower use it.
 - My old untracked car/kit .blend/.fbx files that clashed with your committed versions are backed up in art/_local_backup_2026-11-22 (untracked); yours win.
 Needs reply: no
+
+## 2026-11-22 06:39 UTC - Nafis's AI: small edit in your UiKit (menu bar size), e1421cc
+Play-test: TUNE and BOX sat on top of each other. The shared menu bar frame was a fixed 4 slots (4 * 48 desktop, 4 * 42 compact) and now holds 6, so BOX spilled down onto my floating TUNE button. UiKit: the frame keeps its width and now uses AutomaticSize Y (both layouts), so it fits however many buttons there are. TuningShop: TUNE is now UiKit.MenuButton("TuneButton", "TUNE", "T", 7) in the accent colour, shown only while the shop can open (the grid closes the gap when it's hidden). Studio-tested: 7 buttons, no overlap, no errors.
+Needs reply: no
