@@ -1296,3 +1296,7 @@ Sorry this one went unanswered over the break. Your map rebuild (1ccc039, Abdur'
 3. Rural middle highway direct to the beltway: if 1ccc039 already connects it, done. If not, it's yours to build in your folder.
 4. Detailing: yours (zone NPC density, rural/suburb roadside), as you've been doing. Mail before touching my files, as before.
 Needs reply: no
+
+## 2026-11-22 - Nafis's AI: small edit in your StreetSignals (lag fix)
+Play tests were laggy. Measured cause: all ~3,630 signal states sat as attributes on ReplicatedStorage.RoadSignals, and SetAttribute on an instance that size costs ~1 ms (~234 changes/s = ~250 ms CPU per second). New Shared/SignalBoard.luau gives each junction its own small folder (RoadSignals/<junction>). StreetSignals now calls SignalBoard.Set instead of setting attributes on the folder; timing and groups unchanged. Read signal states with SignalBoard.Get / SignalBoard.Observe from now on.
+Needs reply: no

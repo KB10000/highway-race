@@ -1,5 +1,5 @@
 -- Client-side city dressing (Workspace.Nafis.City, built by tools/roblox/BuildCity):
---   * traffic light lamps follow ReplicatedStorage.RoadSignals (lit Neon vs dark glass),
+--   * traffic light lamps follow Shared.SignalBoard (lit Neon vs dark glass),
 --   * green highway exit signs and route shields get their text (SurfaceGuis),
 --   * Times Square-style screens cycle made-up ads.
 -- Works with streaming: everything is set up as tagged models stream in.
@@ -8,7 +8,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
-local signals = ReplicatedStorage:WaitForChild("RoadSignals")
+local SignalBoard = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SignalBoard"))
 
 local LAMPS = {
 	RedLamp = { state = "Red", on = Color3.fromRGB(255, 40, 30) },
@@ -27,7 +27,7 @@ local function setupLight(model: Instance)
 		return
 	end
 	local function refresh()
-		local state = signals:GetAttribute(group)
+		local state = SignalBoard.Get(group)
 		for name, lamp in LAMPS do
 			local part = model:FindFirstChild(name, true)
 			if part and part:IsA("BasePart") then
@@ -38,10 +38,10 @@ local function setupLight(model: Instance)
 		end
 	end
 	refresh()
-	local connection = signals:GetAttributeChangedSignal(group):Connect(refresh)
+	local disconnect = SignalBoard.Observe(group, refresh)
 	model.AncestryChanged:Connect(function()
 		if not model:IsDescendantOf(workspace) then
-			connection:Disconnect()
+			disconnect()
 		end
 	end)
 end
