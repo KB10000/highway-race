@@ -177,6 +177,22 @@ local function onBeltway(p: Vector3): boolean
 	return lateral > -152 and lateral < 48
 end
 
+-- The beltway's two outer barrier lines (Map/BuildHighway: carriageway edge + 1), and how high a
+-- ramp must be above the lanes before the beltway barrier runs on under it.
+local BELT_INNER = Highway.GetRoadWidth() / 2 + Highway.ShoulderWidth + 1 -- 39, inside of the loop
+local BELT_OUTER = Highway.GetSouthboundOffset() - BELT_INNER -- -121, outside of the loop
+local UNDER_RAMP = 4.5 -- barrier top 3.4 + the ramp slab
+local RAMP_RAIL_H = 6 -- a ramp's deck-side barrier starts once it is this far above the lanes
+-- Is this ramp-edge point on the beltway's deck at about lane height? There the ramp is still a
+-- lane of the beltway, so its barrier stays open (Abdur 2026-11-21, "no fence at the sides": the
+-- ramps used to stay open for their whole merge, and so did the beltway beside them).
+local function onDeck(p: Vector3): boolean
+	local along, lateral = Highway.Locate(p)
+	return lateral > BELT_OUTER - 0.5
+		and lateral < BELT_INNER + 0.5
+		and p.Y - (Y0 + Highway.GetElevation(along)) < RAMP_RAIL_H
+end
+
 type Path = {
 	name: string,
 	points: { Vector3 },
@@ -185,6 +201,7 @@ type Path = {
 	openStart: number,
 	openEnd: number,
 	endWall: boolean?,
+	deckAware: boolean?, -- a beltway ramp: its barriers open only while on the beltway's deck
 }
 local paths: { Path } = {}
 local built: { { samples: { Vector3 }, width: number } } = {}
@@ -251,18 +268,36 @@ local function buildPath(path: Path)
 	local total = dist[#samples]
 	local W = path.width
 	local sincePier = 999
-	for _, range in pieceRanges(samples) do
+	local ranges = pieceRanges(samples)
+	-- Box pieces leave a wedge gap on the outside of every bend (half the width times the turn
+	-- between pieces): the play-test sweep found the inner ring's tight ends missing their outer
+	-- lane edge. Each piece reaches past its ends by enough to close that wedge.
+	local function flatHeading(range: { number }): Vector3
+		local v = samples[range[2]] - samples[range[1]]
+		local f = Vector3.new(v.X, 0, v.Z)
+		return if f.Magnitude > 1e-4 then f.Unit else Vector3.zero
+	end
+	for index, range in ranges do
 		local a, b = samples[range[1]], samples[range[2]]
 		local len = (b - a).Magnitude
 		if len < 0.05 then
 			continue
+		end
+		local here = flatHeading(range)
+		local reach = 0
+		for _, other in { ranges[index - 1], ranges[index + 1] } do
+			local h = if other then flatHeading(other) else Vector3.zero
+			if h ~= Vector3.zero and here ~= Vector3.zero then
+				local angle = math.acos(math.clamp(here:Dot(h), -1, 1))
+				reach = math.max(reach, W / 2 * math.tan(math.min(angle, 1) / 2))
+			end
 		end
 		local mid = (a + b) / 2
 		local cf = CFrame.lookAt(mid, b)
 		local road = part(
 			folder,
 			"Road",
-			Vector3.new(W, 1, len + 0.8),
+			Vector3.new(W, 1, len + 0.8 + 2 * reach),
 			cf * CFrame.new(0, -0.5, 0),
 			ASPHALT,
 			Enum.Material.Asphalt
@@ -358,6 +393,7 @@ local function buildPath(path: Path)
 				or dist[i] > total - path.openEnd
 				or joinsOtherRoad(path, q)
 				or inOpenZone(q)
+				or (path.deckAware == true and onDeck(q))
 		end
 		local i = 1
 		while i <= #pts do
@@ -439,7 +475,64 @@ table.sort(specs, function(x, y)
 end)
 local _ = CityLayout
 
-local gores: { { along: number, lateral: number } } = {} -- mainline barrier openings
+-- Ramp shapes (Abdur 2026-11-18, "smooth beltway exits"): the heading eases through each turn
+-- (smoothstep), so a ramp leaves the beltway exactly along its lane with zero curvature and
+-- arrives on the bridge exactly along it. Inside ramps: a straight lead along the lane, then one
+-- 90 degree right turn (tightest radius ~190). Outside ramps used to hook round past the bridge's
+-- walled outer end (radius ~25, a hole and a 3.5 step at every exit; play-test sweep): now they
+-- veer out 60 degrees and sweep 150 degrees back left onto the bridge's outer end (radius ~255).
+-- Returns { along, lateral } every ~20 studs from (0, 0), starting along `heading` (radians,
+-- 0 = +along, pi/2 = +lateral).
+local function easedLine(heading: number, segs: { { number } }): { { number } }
+	local a, l, th0 = 0, 0, heading
+	local list = { { 0, 0 } }
+	local walked = 0
+	for _, seg in segs do
+		local len, turn = seg[1], math.rad(seg[2])
+		local n = math.max(1, math.floor(len))
+		local stepLen = len / n
+		for i = 0, n - 1 do
+			local u = (i + 0.5) / n
+			local th = th0 + turn * u * u * (3 - 2 * u)
+			a += math.cos(th) * stepLen
+			l += math.sin(th) * stepLen
+			walked += stepLen
+			if walked >= 20 then
+				walked = 0
+				table.insert(list, { a, l })
+			end
+		end
+		th0 += turn
+	end
+	if walked > 0 then
+		table.insert(list, { a, l })
+	end
+	return list
+end
+local INNER_TURN = easedLine(0, { { 445, 90 } }) -- right turn: +along -> +lateral
+local OUTER_TURN = easedLine(math.pi, { { 700, 60 }, { 1000, -150 } }) -- -along, out, back in
+local OUTER_END = -113 + OUTER_TURN[#OUTER_TURN][2] -- the bridge's outer end (about -278)
+
+-- Beltway barrier openings: every spot where a ramp's surface crosses one of the beltway's outer
+-- barrier lines at lane height (`low` = the ramp's own first or last point, where it starts or
+-- ends on the lanes; `centre` = the ramp's centre lateral). Only these stretches of the beltway
+-- barrier are cut (clearScenery). The outer ramps veer away while still level, so only the very
+-- end of a ramp may get a mouth cap: anywhere else a cap would cross the ramp.
+type Opening = { line: number, along: number, low: boolean, centre: number }
+local openings: { Opening } = {}
+local function rampOpenings(points: { Vector3 })
+	local samples = spline(points)
+	for i, p in samples do
+		local along, lateral = Highway.Locate(p)
+		local h = p.Y - (Y0 + Highway.GetElevation(along))
+		for _, line in { BELT_INNER, BELT_OUTER } do
+			if h < UNDER_RAMP and math.abs(lateral - line) < RAMP_W / 2 + 1.5 then
+				local terminal = (i == 1 or i == #samples) and h < 1
+				table.insert(openings, { line = line, along = along, low = terminal, centre = lateral })
+			end
+		end
+	end
+end
 local signs: { { along: number, south: boolean, exit: number, street: number } } = {}
 -- Highway network (world x/a lines): radials, rings and links. CENTRE = (x, a) of the city centre;
 -- (MapPlan has the plan; these are its world lines.)
@@ -455,69 +548,76 @@ for index, spec in specs do
 	-- Each ramp is one smooth cubic curve: it leaves the beltway along the road, sweeps round
 	-- while it climbs and arrives at the bridge already running along it (Nafis's tests
 	-- 2026-11-15: the old ramps ran beside the beltway and whipped 65 degrees onto the bridge).
-	local function ramp(
-		a0: number,
-		l0: number,
-		da0: number,
-		dl0: number,
-		a3: number,
-		l3: number,
-		da3: number,
-		dl3: number,
-		climbing: boolean
-	): { Vector3 }
-		local r1 = 0.6 * math.abs(a3 - a0)
-		local r2 = 0.8 * math.abs(l3 - l0)
-		if not climbing then
-			r1, r2 = 0.8 * math.abs(l3 - l0), 0.6 * math.abs(a3 - a0)
+	local hb = Highway.GetElevation(s) + BRIDGE_H
+	-- An exit ramp as { along, lateral } (beltway side first) -> path points with heights: the
+	-- beltway's own height (straight A's viaduct) for the first 12%, a smoothstep climb to the
+	-- bridge over the middle, level on the bridge for the last 15%. `mirror` turns an exit into
+	-- the entry on the other side of the bridge (reflected about `s`, driven the other way).
+	local function ramp(line: { { number } }, mirror: boolean): { Vector3 }
+		local dist = { 0 }
+		for k = 2, #line do
+			dist[k] = dist[k - 1] + math.sqrt((line[k][1] - line[k - 1][1]) ^ 2 + (line[k][2] - line[k - 1][2]) ^ 2)
 		end
-		local c1a, c1l = a0 + da0 * r1, l0 + dl0 * r1
-		local c2a, c2l = a3 - da3 * r2, l3 - dl3 * r2
+		local total = dist[#line]
 		local list = {}
-		local steps = 16
-		for k = 0, steps do
-			local t = k / steps
-			local u = 1 - t
-			local a = a0 * u * u * u + c1a * 3 * u * u * t + c2a * 3 * u * t * t + a3 * t * t * t
-			local l = l0 * u * u * u + c1l * 3 * u * u * t + c2l * 3 * u * t * t + l3 * t * t * t
-			local f = if climbing then (t - 0.25) / 0.55 else 1 - (t - 0.2) / 0.55
-			f = math.clamp(f, 0, 1)
-			-- from the beltway's own height (straight A's viaduct) up to the bridge
+		for k, q in line do
+			local a = if mirror then 2 * s - q[1] else q[1]
+			local f = math.clamp((dist[k] / total - 0.12) / 0.73, 0, 1)
 			local g = f * f * (3 - 2 * f)
-			local h = Highway.GetElevation(a) * (1 - g) + (Highway.GetElevation(s) + BRIDGE_H) * g
-			if k <= 1 or k >= steps - 1 then
+			local h = Highway.GetElevation(a) * (1 - g) + hb * g
+			if k <= 2 or k >= #line - 1 then
 				h -= DROP
 			end
-			table.insert(list, bw(a, l, h))
+			table.insert(list, bw(a, q[2], h))
+		end
+		if mirror then
+			local reversed = {}
+			for k = #list, 1, -1 do
+				table.insert(reversed, list[k])
+			end
+			list = reversed
 		end
 		return list
 	end
-	local nExit = ramp(s - 900, 31, 1, 0, s - 15, 300, 0, 1, true)
-	local nEntry = ramp(s + 15, 300, 0, -1, s + 900, 31, 1, 0, false)
-	local sExit = ramp(s + 900, -113, -1, 0, s, -300, 0, 1, true)
-	local sEntry = ramp(s, -300, 0, -1, s - 900, -113, -1, 0, false)
-	table.insert(
-		paths,
-		{ name = name .. "_NorthExit", points = nExit, width = RAMP_W, twoWay = false, openStart = 520, openEnd = 0 }
-	)
-	table.insert(
-		paths,
-		{ name = name .. "_NorthEntry", points = nEntry, width = RAMP_W, twoWay = false, openStart = 0, openEnd = 520 }
-	)
-	table.insert(
-		paths,
-		{ name = name .. "_SouthExit", points = sExit, width = RAMP_W, twoWay = false, openStart = 520, openEnd = 0 }
-	)
-	table.insert(
-		paths,
-		{ name = name .. "_SouthEntry", points = sEntry, width = RAMP_W, twoWay = false, openStart = 0, openEnd = 520 }
-	)
-	table.insert(gores, { along = s - 620, lateral = 39 })
-	table.insert(gores, { along = s + 620, lateral = 39 })
-	table.insert(gores, { along = s + 620, lateral = Highway.GetSouthboundOffset() - 39 })
-	table.insert(gores, { along = s - 620, lateral = Highway.GetSouthboundOffset() - 39 })
+	-- inside: lead straight along the lane from s - 900, then the turn, ending at (s - 15, 300)
+	local tEnd = INNER_TURN[#INNER_TURN]
+	local inner = {}
+	local leadFrom = s - 900
+	local turnFrom = s - 15 - tEnd[1]
+	for a = leadFrom, turnFrom - 10, 20 do
+		table.insert(inner, { a, 300 - tEnd[2] })
+	end
+	for _, q in INNER_TURN do
+		table.insert(inner, { turnFrom + q[1], 300 - tEnd[2] + q[2] })
+	end
+	-- outside: from the southbound lane at lateral -113 to (s + 12, OUTER_END), heading in
+	local oEnd = OUTER_TURN[#OUTER_TURN]
+	local outer = {}
+	for _, q in OUTER_TURN do
+		table.insert(outer, { s + 12 - oEnd[1] + q[1], -113 + q[2] })
+	end
+	-- Ramp barriers open only while the ramp is a lane on the beltway's deck (deckAware); the
+	-- beltway's outer barrier opens only where a ramp crosses it at lane height.
+	for _, r in
+		{
+			{ "_NorthExit", ramp(inner, false) },
+			{ "_NorthEntry", ramp(inner, true) },
+			{ "_SouthExit", ramp(outer, false) },
+			{ "_SouthEntry", ramp(outer, true) },
+		}
+	do
+		table.insert(paths, {
+			name = name .. r[1],
+			points = r[2],
+			width = RAMP_W,
+			twoWay = false,
+			openStart = 0,
+			openEnd = 0,
+			deckAware = true,
+		})
+		rampOpenings(r[2])
+	end
 	table.insert(openZones, { pos = bw(s, 250, BRIDGE_H), r = 75 })
-	table.insert(openZones, { pos = bw(s, -338, BRIDGE_H), r = 75 })
 	table.insert(signs, { along = s - 1700, south = false, exit = index, street = spec.street })
 	table.insert(signs, { along = s + 1700, south = true, exit = index, street = spec.street })
 	-- Cross road: starts where the outer ramps join (no dead-end stub), over the beltway,
@@ -525,33 +625,22 @@ for index, spec in specs do
 	-- and comes down further in (MapPlan: the radial starts at lateral 1100 there).
 	local cross = {}
 	bridgePoints[index] = cross
-	local hb = Highway.GetElevation(s) + BRIDGE_H
-	local profile = if spec.elevated
-		then {
-			{ -360, hb },
-			{ -300, hb },
-			{ -250, hb },
-			{ -53, hb },
-			{ 100, hb },
-			{ 250, hb },
-			{ 340, hb },
-			{ 500, hb - 6 },
-			{ 700, hb * 0.55 },
-			{ 900, hb * 0.15 },
-			{ 1100, 0 },
-		}
-		else {
-			{ -360, hb },
-			{ -300, hb },
-			{ -250, hb },
-			{ -53, hb },
-			{ 100, hb },
-			{ 250, hb },
-			{ 340, hb },
-			{ 450, 24 },
-			{ 640, 8 },
-			{ 820, 0 },
-		}
+	-- The outer end is fed end-on by the two outside ramps (no dead-end stub, no end wall); the
+	-- way down is one smoothstep from lateral 340 to the radial (no crest kink, 2026-11-18).
+	local profile = {
+		{ OUTER_END, hb },
+		{ OUTER_END + 40, hb },
+		{ -150, hb },
+		{ -53, hb },
+		{ 100, hb },
+		{ 250, hb },
+		{ 340, hb },
+	}
+	local downSteps = 14
+	for k = 1, downSteps do
+		local f = k / downSteps
+		table.insert(profile, { 340 + (spec.bridgeEnd - 340) * f, hb * (1 - f * f * (3 - 2 * f)) })
+	end
 	for _, q in profile do
 		table.insert(cross, bw(s, q[1], q[2]))
 	end
@@ -562,7 +651,6 @@ for index, spec in specs do
 		twoWay = true,
 		openStart = 0,
 		openEnd = 0,
-		endWall = true,
 	})
 end
 
@@ -634,8 +722,237 @@ for _, road in network do
 	})
 end
 
--- Clear what's in the way: scenery models near any path, and the beltway's outer barrier at
--- every gore.
+-- Beltway barrier openings as along intervals per barrier line (samples are STEP apart). An
+-- end that is `low` is a ramp's own start or finish at lane level: it gets a cap from the
+-- beltway barrier out to the ramp's outer barrier, so the two lines meet (the ramp mouth).
+type Interval = { line: number, a0: number, a1: number, cap0: number?, cap1: number? }
+local intervals: { Interval } = {}
+do
+	table.sort(openings, function(x, y)
+		if x.line ~= y.line then
+			return x.line < y.line
+		end
+		return x.along < y.along
+	end)
+	local current: Interval? = nil
+	local last: Opening? = nil
+	local function outerRail(o: Opening): number?
+		if not o.low then
+			return nil
+		end
+		local sign = if o.line == BELT_INNER then 1 else -1
+		return o.centre + sign * (RAMP_W / 2 + 0.75)
+	end
+	for _, o in openings do
+		local iv = current
+		if iv and last and iv.line == o.line and o.along - iv.a1 < STEP * 2.5 then
+			iv.a1 = o.along
+		else
+			if iv and last then
+				iv.cap1 = outerRail(last)
+			end
+			iv = { line = o.line, a0 = o.along, a1 = o.along, cap0 = outerRail(o) }
+			table.insert(intervals, iv :: Interval)
+			current = iv
+		end
+		last = o
+	end
+	if current and last then
+		current.cap1 = outerRail(last)
+	end
+	for _, iv in intervals do
+		iv.a0 -= STEP / 2
+		iv.a1 += STEP / 2
+	end
+end
+
+-- One straight run of beltway-style barrier from p0 to p1 (base points on the road surface):
+-- an invisible collider like Map's BarrierCollider, plus the Map's own HwBarrier mesh stretched
+-- over it (a plain concrete part when the HD kit isn't in the place).
+local barrierMesh: MeshPart? = nil
+local barrierMeshOffset = CFrame.new(0, 1.625, 0)
+local BARRIER_PIECE = 60 -- chord length on the curves (sag under 0.1 at radius 6,000)
+local function barrierRun(parent: Instance, p0: Vector3, p1: Vector3)
+	local len = (p1 - p0).Magnitude
+	if len < 0.5 then
+		return
+	end
+	local holder = Instance.new("Model")
+	holder.Name = "Barrier"
+	local base = CFrame.lookAt((p0 + p1) / 2, p1)
+	local collider = part(
+		holder,
+		"BarrierCollider",
+		Vector3.new(2, 3.4, len + 0.05),
+		base * CFrame.new(0, 1.7, 0),
+		CONCRETE,
+		Enum.Material.Concrete
+	)
+	CollectionService:AddTag(collider, "Barrier")
+	collider.CastShadow = false
+	local mesh = barrierMesh
+	if mesh then
+		collider.Transparency = 1
+		local visual = mesh:Clone()
+		visual.Size = Vector3.new(mesh.Size.X, mesh.Size.Y, len)
+		visual.CFrame = base * barrierMeshOffset
+		visual.Anchored = true
+		visual.CanCollide = false
+		visual.CanQuery = false
+		visual.CanTouch = false
+		visual.Parent = holder
+	end
+	holder.Parent = parent
+end
+local function beltwayRun(parent: Instance, line: number, u0: number, u1: number)
+	local n = math.max(1, math.ceil((u1 - u0) / BARRIER_PIECE))
+	for k = 0, n - 1 do
+		local a, b = u0 + (u1 - u0) * k / n, u0 + (u1 - u0) * (k + 1) / n
+		barrierRun(parent, bw(a, line, Highway.GetElevation(a)), bw(b, line, Highway.GetElevation(b)))
+	end
+end
+
+-- The straight HD barrier's mesh from a Map "Barrier" piece, and where it sits over its collider.
+local function takeTemplate(model: Instance)
+	if barrierMesh then
+		return
+	end
+	local hw = model:FindFirstChild("HwBarrier")
+	local mesh = hw and hw:FindFirstChild("Barrier")
+	local collider = model:FindFirstChild("BarrierCollider")
+	if mesh and mesh:IsA("MeshPart") and collider and collider:IsA("BasePart") then
+		barrierMesh = mesh:Clone()
+		local rel = collider.CFrame:ToObjectSpace(mesh.CFrame)
+		barrierMeshOffset = CFrame.new(rel.X, 1.7 + rel.Y, 0) * rel.Rotation
+	end
+end
+
+-- A Map "Barrier" piece on one of the outer lines that a ramp crosses: replaced by runs that
+-- stop exactly at the crossings (the whole 256-long piece used to go, plus the merge zone).
+local cutCount = 0
+local function cutBeltwayBarrier(model: Model): boolean
+	local collider = model:FindFirstChild("BarrierCollider")
+	if not (collider and collider:IsA("BasePart")) then
+		return false
+	end
+	local along, lateral = Highway.Locate(collider.Position)
+	local line = if math.abs(lateral - BELT_INNER) < 6
+		then BELT_INNER
+		elseif math.abs(lateral - BELT_OUTER) < 6 then BELT_OUTER
+		else nil
+	if not line then
+		return false
+	end
+	local half = collider.Size.Z / 2
+	local a0, a1 = along - half, along + half
+	local cuts = {}
+	for _, iv in intervals do
+		if iv.line == line and iv.a1 > a0 and iv.a0 < a1 then
+			table.insert(cuts, iv)
+		end
+	end
+	if #cuts == 0 then
+		return false
+	end
+	takeTemplate(model)
+	table.sort(cuts, function(x, y)
+		return x.a0 < y.a0
+	end)
+	local parent = model.Parent :: Instance
+	local from = a0
+	for _, iv in cuts do
+		if iv.a0 > from then
+			beltwayRun(parent, line, from, iv.a0)
+		end
+		from = math.max(from, iv.a1)
+	end
+	if from < a1 then
+		beltwayRun(parent, line, from, a1)
+	end
+	model:Destroy()
+	cutCount += 1
+	return true
+end
+
+-- Around every exit, rebuild the beltway barrier wherever it is missing and no ramp crosses:
+-- edit-time runs of the old builder saved the place with whole merge zones already cut out.
+local EXIT_ZONE = 1400 -- the ramps reach about 1,150 either side of an exit
+local function refillExitZones()
+	local map = root:FindFirstChild("Map")
+	if not map then
+		return 0
+	end
+	local spans: { [number]: { { number } } } = { [BELT_INNER] = {}, [BELT_OUTER] = {} }
+	for _, d in map:GetDescendants() do
+		if d.Name == "BarrierCollider" and d:IsA("BasePart") then
+			if not barrierMesh and d.Parent then
+				takeTemplate(d.Parent)
+			end
+			local along, lateral = Highway.Locate(d.Position)
+			for line, list in spans do
+				if math.abs(lateral - line) < 2.5 then
+					table.insert(list, { along - d.Size.Z / 2, along + d.Size.Z / 2 })
+				end
+			end
+		end
+	end
+	for _, iv in intervals do
+		table.insert(spans[iv.line], { iv.a0, iv.a1 })
+	end
+	local fill = Instance.new("Folder")
+	fill.Name = "BeltwayBarrierFill"
+	local RES = 4
+	local filled = 0
+	for _, spec in specs do
+		for line, list in spans do
+			local function covered(a: number): boolean
+				for _, sp in list do
+					if a >= sp[1] - 0.5 and a <= sp[2] + 0.5 then
+						return true
+					end
+				end
+				return false
+			end
+			local runFrom: number? = nil
+			local z0, z1 = spec.along - EXIT_ZONE, spec.along + EXIT_ZONE
+			for a = z0, z1, RES do
+				local gap = not covered(a)
+				if gap and not runFrom then
+					runFrom = math.max(z0, a - RES) -- overlap the piece before rather than leave a slit
+				elseif not gap and runFrom then
+					beltwayRun(fill, line, runFrom, a)
+					filled += a - runFrom
+					runFrom = nil
+				end
+			end
+			if runFrom then
+				beltwayRun(fill, line, runFrom, z1)
+				filled += z1 - runFrom
+			end
+		end
+	end
+	fill.Parent = out
+	return filled
+end
+
+-- Ramp mouths: the beltway barrier turns out to meet the ramp's outer barrier.
+local function capRampMouths()
+	local caps = Instance.new("Folder")
+	caps.Name = "RampMouthCaps"
+	for _, iv in intervals do
+		for _, cap in { { iv.a0, iv.cap0 }, { iv.a1, iv.cap1 } } do
+			local a, rail = cap[1], cap[2]
+			if rail and math.abs(rail - iv.line) > 1.5 then
+				local h = Highway.GetElevation(a)
+				barrierRun(caps, bw(a, iv.line, h), bw(a, rail, h))
+			end
+		end
+	end
+	caps.Parent = out
+end
+
+-- Clear what's in the way: scenery models near any path, and the beltway's outer barrier where
+-- a ramp crosses it.
 local function clearScenery()
 	local hash: { [string]: boolean } = {}
 	local CELL = 40
@@ -681,13 +998,8 @@ local function clearScenery()
 					model:Destroy()
 					removed += 1
 				elseif model:IsA("Model") and model.Name == "Barrier" then
-					local along, lateral = Highway.Locate(model:GetPivot().Position)
-					for _, g in gores do
-						if math.abs(Highway.Delta(g.along, along)) < 440 and math.abs(lateral - g.lateral) < 6 then -- whole merge zone open (Nafis 2026-11-15)
-							model:Destroy()
-							removed += 1
-							break
-						end
+					if cutBeltwayBarrier(model) then
+						removed += 1
 					end
 				end
 			end
@@ -783,6 +1095,8 @@ local function clearScenery()
 end
 
 local removed = clearScenery()
+local refilled = refillExitZones()
+capRampMouths()
 for _, path in paths do
 	buildPath(path)
 	task.wait()
@@ -921,4 +1235,6 @@ do
 	holder.Parent = out
 end
 out.Parent = root
-return `Built {#specs} interchanges ({hdPlaced} HD), {#paths} roads, {#crossings} flyovers; cleared {removed}; {#out:GetDescendants()} instances`
+return `Built {#specs} interchanges ({hdPlaced} HD), {#paths} roads, {#crossings} flyovers; cleared {removed} ({cutCount} beltway barriers cut at {#intervals} ramp crossings, {math.floor(
+	refilled
+)} studs refilled); {#out:GetDescendants()} instances`

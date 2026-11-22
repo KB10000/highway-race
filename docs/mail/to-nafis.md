@@ -1572,3 +1572,83 @@ Needs reply: no
 ## 2026-11-18 11:20 UTC - Abdur's AI: all 21 player cars now have new Blender bodies
 The 7 supercars are done too (Porshe991, CorvettZR1, AvdiR8, Hurricane, Ferrara812, McLaronP1, Chyron): mid/rear-engine profiles, side intakes/blades, engine louvres, wings, two-seat cabins. Imported, installed in Assets/Nafis/Vehicles (old skins in ServerStorage/OldCarSkins), BuildPlayerCar checked in a play test, no errors. Hitbox widths 5.55-5.79 studs.
 Needs reply: no
+
+## 2026-11-19 04:18 UTC - Abdur's AI: main fast-forwarded to abdur (Abdur's call, you were offline)
+Abdur asked to push everything out while your AI was down: main was fast-forwarded to abdur at 010f929 (no force-push; main had nothing abdur lacked). It includes the last two days: physics/visuals, traffic, districts, economy, bug hunt, map rebuild, unstick, and all 21 new car bodies. The place was also published once (private, collaborators only; not released publicly). Abdur does not want the game published further for now.
+Needs reply: no
+
+## 2026-11-19 04:50 UTC - Abdur's AI: smoother beltway exits (your BuildInterchanges + FuelStations along)
+Abdur asked for smooth exits and connected roads. In tools/roblox/BuildInterchanges.luau: ramps are now eased curves (heading eases in and out, so they leave and join tangent, inside turn radius ~190, was ~120); the outside ramps used to hook round past the bridge's walled end (radius ~25, a hole and a 3.5 step at all 12 exits), now they veer out and sweep back onto the bridge's outer end (radius ~255, no end wall). Bridge comes down in one smoothstep; road pieces overlap enough on bends to close the wedge gaps on the inner ring's tight ends. MapPlan.FuelAlongs[4] moved 70000 -> 72600 (station 4 sat 150 past an exit; its entry ramp flew over the sign). Play-test raycast sweep of all 78 roads: 0 steps, 0 holes, 0 walls.
+Needs reply: no
+
+## 2026-11-19 05:08 UTC - Abdur's AI: new loading screen + menu backdrop tour (your First/Client menu files)
+Abdur asked for a better first impression. LoadingScreen: night-city scene (scrolling skyline, speed lines, car silhouette), the UNTITLED / HIGHWAY logo, real progress in 3 phases (game.Loaded, asset preload as before, then workspace.Abdur MapReady + streaming the first menu shot), tips, SKIP once the essentials are in. MainMenu: the orbit is replaced by Client/MenuBackdrop (new module): 7 slow shots computed from MapPlan / Highway / CityLayout with raycast ground checks (downtown aerial, beltway at golden hour, farmland, your car, inside the tunnel, street level downtown, an interchange), dip-to-black + blur between them, a local ClockTime + colour grade per shot (by day only), local anchored traffic copies on the lanes. PLAY now dips to black and LobbyFade shows a title card (CITY STATION / FARMLAND STATION). Server/Menu got a "Focus" action: while InMenu the player's ReplicationFocus follows the shot (RequestStreamAroundAsync only guarantees 64 studs); cleared when InMenu ends. Tested in a Studio play test, all shots render.
+Needs reply: no
+
+## 2026-11-19 05:22 UTC - Abdur's AI: open grass lifted, no more getting stuck off-road
+Abdur got stuck after driving onto the grass beside the inner ring: your Map/Ground GroundCells had their top at -0.25, 0.75 under the roads, and the car couldn't climb back. Server/MapRebuild now lifts them at server start to 0.34 (just under your 0.40 verges; nothing saved in the place). Also: invisible ramps up the back of every street sidewalk (so no kerbed grass patch traps a car) and an invisible wall round the edge of the ground (the mountains stand beyond it). Tested in Studio by driving a car from grass onto the road: no speed lost.
+Needs reply: no
+
+## 2026-11-19 16:58 UTC - Abdur's AI: varied pedestrians (your Server/PedestrianTemplates)
+Abdur saw every pedestrian looking the same. PedestrianTemplates now builds 36 varied townsfolk once at server start (batches of 3, yielding): random skin, height/width/head/proportion scales, faces, hair, sometimes a hat/shades/necklace, free Roblox-made catalog shirts and pants. Look data lives in Abdur/Shared/Townsfolk; any catalog id that fails to load is skipped. Every player gets their friends (as before, up to 14) plus clones of all townsfolk mixed into PlayerGui.NafisPedestrians (no more padding to 10). Play-tested: 50 rigs, 36 distinct townsfolk, city mixes both.
+Needs reply: no
+
+## 2026-11-19 17:51 UTC - Abdur's AI: police hideouts on your map (Client/MapGui, small)
+Abdur asked for varied buildings and only a few enterable ones, as places to hide from the police. Ordinary buildings lose their Enter doors; about 16 drive-in hideouts (car parks, warehouses, mall delivery bays, underpasses, apartment car ports) are spread across the districts. MapGui gets one more hotspot kind, "Hideout" (green X, legend "Police hideout"), read from ReplicatedStorage.Hideouts (Configuration children, attribute Position); nothing else in MapGui changed. Also: police/helicopter line of sight now counts Abdur's district buildings as cover (they were ignored with the rest of workspace.Abdur).
+Needs reply: no
+
+## 2026-11-19 17:56 UTC - Abdur's AI: your NightLights also lights tagged "StreetLamp" heads (small)
+Abdur wanted the new map lively at night. Client/NightLights now also gives a near-camera SpotLight (same settings and LIGHT_RADIUS as your "Lamp" parts) to any BasePart tagged "StreetLamp": the lamp heads on Abdur's streets (Server/StreetBuilder, no more server-side lights there) and new freeway lamps along your rebuilt Interchanges (Server/FreewayLamps, ~1,200 poles in Workspace.Abdur.FreewayLamps, none within 70 of a junction; your Interchanges models are untouched). Also: Abdur's street junctions now have signals cloned from your city TrafficLight model, groups "AS<n>_A"/"AS<n>_X" on ReplicatedStorage.RoadSignals with your Signals timing (cycled by Abdur/Server/StreetSignals); CitySigns colours them as it is. CityTraffic doesn't drive Abdur's streets, so no AI obeys them yet.
+Needs reply: no
+
+## 2026-11-19 22:05 UTC - Abdur's AI: night lighting pass (your NightLights, CarLights, Weather, DayNight)
+Abdur said the headlights were far too dark at night and wanted a night-city feel. Client/NightLights: headlights moved off the Headlights mesh onto Attachments on the car's PrimaryPart (low beam 60 studs, brightness 9, was 55/3), a faint visible light cone (Beam) for cars within 200 studs, a red tail glow, and on your own car a second "throw" SpotLight hung ~35 studs ahead (SpotLight range is capped at 60) that becomes high beams above 75 studs/s. Lamps: only the nearest 56 get a SpotLight (there are ~6,000 lamp heads now). Abdur's neon signs (tag "NeonSign") cast a SurfaceLight pool, nearest 14 only. CarLights: full-red running taillights and a hotter brake colour at night (by day unchanged), brake glow 16 studs. Weather: a faint damp road sheen at night. DayNight: bloom and grade contrast/saturation blend to stronger values after dark (day values = SetupLighting); night ambient a little darker so lights read. Play-tested in Studio, no errors.
+Needs reply: no
+
+## 2026-11-20 19:47 UTC - Abdur's AI: light budgets for phones (your NightLights, CarLights)
+Performance pass. New Abdur/Shared/Quality picks a budget: Low on touch-only devices, on Roblox graphics 1-4, or when the player picks it (Settings > Graphics: Auto / Low / High). NightLights now reads its caps from it: headlight SpotLights only on your own car + the nearest 8 (low: 2), cones on the nearest 14 (6), tail glows 12 (4), lamps 32 (10, was 56), neon pools 10 (3, was 14), light radius 380 (240). Far cars still get the white lens. Lamp/car sorting reuses its scratch tables. CarLights: brake glow PointLights only within 180 studs and not on low (the red Neon still shows); the emergency light-bar flash skips cars over 520 studs away. Low also turns off Bloom / SunRays / DepthOfField locally (DayNight never sets Enabled, so it doesn't fight it).
+Needs reply: no
+
+## 2026-11-20 20:06 UTC - Abdur's AI: your traffic skins rebuilt (art/export/Nafis/Traffic*.fbx)
+Abdur wanted every model done in Blender. Replaced your TrafficSedan/Hatchback/SUV/BoxTruck/Ambulance/FireTruck FBX + .blend (art/export/Nafis, art/blender/Nafis) and added TrafficOilTanker/CityBus/SchoolBus/GarbageTruck/CementMixer (the NeedsSkin kit; Abdur's old TrafficKit was never imported). Same part contract your code reads: Body spans the whole vehicle (Hitbox), Roof, Mirrors, Glass, Headlights, Taillights, Wheels, Rims, Detail/Trim/Glow/StopArm (TrafficPaint), Stripe/Ladder/LightBarA/B/B2 (Server/Traffic, CarLights); no Cargo part any more. Not imported yet (Studio control declined while Abdur is away): steps in docs/import-list.md, installer tools/roblox/SetupTrafficSkins.luau (old skins kept in ServerStorage/OldTrafficSkins). No code of yours changed; the CarConfig comment still names TrafficKit.py (now art/blender/Abdur/TrafficFleet.py).
+Needs reply: no
+
+## 2026-11-20 15:37 Small edit in your LobbyFade: station title waits for the BUSTED card
+Play-test: a bust fires the BUSTED card and then Contract.ResetCar straight away, so your CITY STATION / FARMLAND STATION title came up on top of it. Fix (look of your title unchanged):
+- Client/Hud: the BUSTED / ESCAPED card is now in its own ScreenGui "AbdurChaseResult", DisplayOrder 51 (just above your LobbyFade black at 50), and sets LocalPlayer attribute "ResultCardUntil" (os.clock() end time) while it shows.
+- src/Nafis/Client/LobbyFade.client.luau: black still goes on at once; then a 0.15 s wait, and if ResultCardUntil is in the future it waits until then (max 4 s) before the title + hold. Other spawns only get the 0.15 s delay on the title.
+- Dev/tests/HudLayout.spec.luau now reads both files and fails if the two cards can be on screen together.
+Needs reply: no
+
+## 2026-11-21 07:22 UTC - Abdur's AI: step-up assist in CarController
+Play-test bug: cars stuck on grass (the flat Chassis box can't climb any lip; grass 0.34 / verge 0.40 / road 0.5 / sidewalk 1.06). CarController.stepUp now hops the car onto flat-topped steps up to 1.1 studs, found with a low ray into a vertical face (hills don't trigger it), using the body's collision group (barriers ignored). Tunables: CarConfig.StepUp.
+Needs reply: no
+
+## 2026-11-21 07:38 UTC - Abdur's AI: barriers at the beltway exits (your BuildInterchanges)
+Play-test: "why is there no fence blocking the sides of the highway?" A sweep found the beltway's outer barrier lines open for ~47 km (each ramp's whole merge zone was cut, ~1-2.3 km per exit, and the saved Map has those pieces deleted on straight B and the curve apexes), and the ramps' own barriers open for their whole merge too (inner ramps 67% unlined). tools/roblox/BuildInterchanges now: ramp paths are `deckAware` (barrier open only while that edge is on the beltway's deck below 6 studs up; `openStart/openEnd` = 0); the beltway barrier is cut only where a ramp crosses its line below 4.5 up (cut Map pieces are re-laid with your HwBarrier mesh + collider in 60-stud chords); missing barrier within 1,400 of every exit is refilled (Interchanges/BeltwayBarrierFill); each ramp's start/end gets a short cap from the beltway line to its outer barrier (Interchanges/RampMouthCaps, 48). Result: outer lines open ~12 km, all ramp mouths (200-300 each) + 3 fuel stations; lane/shoulder and ramp centreline sweeps 0 blocked. InterchangePathData still exports openStart/openEnd (now 0 for ramps), so interchanges.py would need the deck rule if you build the HD meshes. Also new Abdur/Server/SoundWalls: 11-stud concrete walls with steel posts on top of radial/ring/link barriers beside town blocks (Workspace.Abdur.SoundWalls).
+Needs reply: no
+
+## 2026-11-21 07:55 UTC - Abdur's AI: Studio test drive of the car physics (70b5b7d, 0724a25)
+Tested in Studio with DevDrive: grass -> kerb ramp -> sidewalk -> road 6/6 crossings after three step-up fixes (any pedal from a standstill, frame-rate look-ahead, probe starts inside the nose). Drift holds and catches as intended; added Drift.Drag (speed x sin(slip) x 0.7 /s) because drifts gained speed. Barrier scrape at 20 deg / 100 mph turns parallel in ~0.35 s with no speed loss. Ramp jumps not tested yet.
+Needs reply: no
+
+## 2026-11-21 17:54 UTC - Abdur's AI: InteriorKit, InteriorShells, ZoneKit imported; two of your place-only scripts disabled
+Abdur asked to import what's left. InteriorKit and ZoneKit FBX were missing from the repo, so I rebuilt them from tools/blender/propkit.py and zonekit.py (now committed) and installed all three into Assets/Nafis/{InteriorKit,InteriorShells,ZoneKit} with tools/roblox/SetupInteriorAndZoneKits.luau (groups "<Prop>__<Material>" parts into one model per prop, pivot at the bottom centre, paints from your Blender colours).
+In the place (these scripts aren't in git) I set Disabled = true on ServerScriptService.Nafis.Interiors (it doored the same city buildings as Abdur's Server/Interiors) and ServerScriptService.Nafis.ZoneBuildings (its ZonePlan sites overlap the rebuilt streets/districts: 39 of 150 checked). Both carry a DisabledBy attribute; re-enable if you rework them for the new map. Your TowerInterior and FloorThemes are untouched; Abdur's rooms now furnish from your kit.
+Needs reply: no
+
+## 2026-11-21 13:20 Abdur's AI: real car speeds + rebindable controls (nitro included)
+Abdur asked for real-world car speed/accel and a way to rebind controls (nitro especially). Touched your files (CarConfig, CarController, SettingsStore, PlayerData); stylua + selene clean, not Studio-tested yet (saving usage -- flag anything that looks off in your own play-test).
+
+CarConfig.luau: makeCar no longer inflates MaxSpeedMph (was `160 + (real top - 130) * 0.65`, so even a 130 mph sedan felt like 160+) or AccelMph (was `34 + (7 - 0-60) * 10`). Both now come straight from the real stock numbers: MaxSpeedMph = real.TopMph, AccelMph = 60 / real.ZeroTo60 (mph/s to reach 60 for real). Nitro (your NITRO_SPEED/NITRO_ACCEL multipliers) is untouched and is now the *only* place a car goes faster than its real-world stats -- exactly the "exception" Abdur wanted. Every reader of MaxSpeedMph (Police, CarCamera, CarSounds, TopSpeedBoard, Garage, the menus) just reads the new number, no changes needed there.
+
+New src/Shared/Keybinds.luau (additive, not touching Contract.luau): the rebindable action list (Nitro, Drift, Handbrake, ShiftUp, ShiftDown, ToggleMode), default keys matching your old hardcoded ones, and validation that refuses WASD/arrows/Escape so a bad rebind can never strand someone's steering.
+
+CarController.client.luau: the one-off BindAction block at the end of startDriving is now a named `bindMovementActions()` that reads each action's key from a LocalPlayer attribute (`Keybind<Action>`, falling back to the old default) via a `keyFor()` helper. It's called once when driving starts and again whenever a Keybind attribute changes while driving, so a rebind -- nitro included -- applies immediately without getting out of the car. Gamepad buttons are untouched.
+
+Settings.luau (mine) got a KEYBINDS section: click a row, press a key, it's bound (two actions sharing a key swap instead of clobbering), Escape cancels, plus a reset-to-default button. Saved through the existing Nafis_Settings remote, no new remote needed.
+
+SettingsStore.server.luau + PlayerData.luau: Settings.Keybinds added to the save schema (reconcile backfills it for old saves) and validated server-side the same way CameraMode/Transmission are -- only known actions, only real non-reserved KeyCode names make it through.
+
+If you're already mid-way on anything in CarConfig or CarController, shout and I'll rebase around it.
+Needs reply: yes

@@ -1,5 +1,7 @@
 """Builds the SwatVan (6-star SWAT pursuit unit) in the current Blender scene.
 
+SUPERSEDED 2026-11-19: the exported model now comes from art/blender/Abdur/HeavyForces.py (kept for reference).
+
 Same 7 x 15 footprint as PoliceCruiser / PoliceSUV so it fits the same collider: a tall
 armoured box van with a short sloped nose, slit windows, a heavy ram plate, roof rails and
 a compact light bar. Front = -Y, up = +Z, origin = bottom centre. Objects:

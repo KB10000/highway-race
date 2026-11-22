@@ -18,8 +18,17 @@ local ScreenLights = {}
 local RED = Color3.fromRGB(255, 40, 40)
 local BLUE = Color3.fromRGB(40, 90, 255)
 local RANGE = 140 -- studs: no glow beyond this
-local MAX_ALPHA = 0.32 -- strongest glow (0 = invisible, 1 = solid)
-local FLASH_RATE = 2.4 -- light-bar swaps per second
+-- Escalates with the wanted level (2026-11-20): brighter and faster at higher stars, and
+-- from 5 stars the light bars never fully leave the screen (sirens everywhere).
+local function maxAlpha(stars: number): number
+	return 0.24 + 0.035 * math.clamp(stars, 1, 7) -- 0.275 at 1 star .. 0.485 at 7
+end
+local function flashRate(stars: number): number
+	return 2 + 0.3 * math.clamp(stars, 1, 7) -- light-bar swaps per second
+end
+local function floorStrength(stars: number): number
+	return if stars >= 5 then 0.35 + 0.1 * (stars - 5) else 0
+end
 local EDGE_WIDTH = 0.16 -- of the screen width
 
 local function edge(gui: ScreenGui, side: number): (Frame, UIGradient)
@@ -67,9 +76,11 @@ function ScreenLights.Start()
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	local wanted = false
+	local stars = 0
 	local remote = AbdurShared:WaitForChild("Remotes"):WaitForChild(Names.Remotes.WantedState) :: RemoteEvent
 	remote.OnClientEvent:Connect(function(state: Names.WantedState)
 		wanted = typeof(state) == "table" and state.stars > 0
+		stars = if wanted then state.stars else 0
 	end)
 
 	local strength = 0 -- smoothed 0..1
@@ -87,13 +98,14 @@ function ScreenLights.Start()
 					end
 				end
 			end
-			target = 1 - nearest / RANGE
+			target = math.max(1 - nearest / RANGE, floorStrength(stars))
 		end
 		strength += (target - strength) * math.min(dt * 4, 1)
-		local alpha = MAX_ALPHA * strength * strength
-		local redLeft = math.floor(os.clock() * FLASH_RATE) % 2 == 0
+		local alpha = maxAlpha(stars) * strength * strength
+		local rate = flashRate(stars)
+		local redLeft = math.floor(os.clock() * rate) % 2 == 0
 		-- The side that just flashed fades a little, like a rotating beacon.
-		local phase = (os.clock() * FLASH_RATE) % 1
+		local phase = (os.clock() * rate) % 1
 		local pulse = 0.65 + 0.35 * (1 - phase)
 		setGlow(left, leftGradient, if redLeft then RED else BLUE, alpha * pulse)
 		setGlow(right, rightGradient, if redLeft then BLUE else RED, alpha * (1.3 - pulse))

@@ -11,11 +11,12 @@ local RunService = game:GetService("RunService")
 local TextChatService = game:GetService("TextChatService")
 
 local UiKit = require(script.Parent.UiKit)
+local Quality = require(game:GetService("ReplicatedStorage"):WaitForChild("Abdur"):WaitForChild("Quality"))
 
 local CityHangouts = {}
 
 local MAX_DESKTOP, MAX_TOUCH = 26, 12
-local RADIUS = 150 -- fill spots this close to the camera
+-- Spots this close to the camera get filled: Abdur/Quality (150 studs; 100 on low graphics).
 local IDLE_ANIM = "rbxassetid://507766388" -- Roblox stock R15 idle
 local SIT_ANIM = "rbxassetid://2506281703" -- Roblox stock R15 sit
 local GESTURES = { "rbxassetid://507770239", "rbxassetid://507770453", "rbxassetid://507770818" } -- wave, point, laugh
@@ -139,7 +140,7 @@ function CityHangouts.Start()
 	folder = Instance.new("Folder")
 	folder.Name = "AbdurHangouts"
 	folder.Parent = workspace
-	local budgetMax = if UiKit.IsCompact() then MAX_TOUCH else MAX_DESKTOP
+	local maxPeople = if UiKit.IsCompact() then MAX_TOUCH else MAX_DESKTOP
 
 	local timer = 0
 	RunService.Heartbeat:Connect(function(dt)
@@ -155,6 +156,9 @@ function CityHangouts.Start()
 			return
 		end
 		local focus = camera.Focus.Position
+		local budget = Quality.Get()
+		local radius = budget.hangoutRadius
+		local budgetMax = math.floor(maxPeople * budget.crowd)
 		local now = os.clock()
 
 		-- Release far or no-longer-wanted spots.
@@ -162,7 +166,7 @@ function CityHangouts.Start()
 		for spot, sitter in sitters do
 			if
 				not spot.Parent
-				or (spot.WorldPosition - focus).Magnitude > RADIUS + 30
+				or (spot.WorldPosition - focus).Magnitude > radius + 30
 				or not chosen(spot, sitter.kind)
 			then
 				release(spot)
@@ -176,7 +180,7 @@ function CityHangouts.Start()
 		for _, spot in cityLife:GetDescendants() do
 			if spot:IsA("Attachment") and not sitters[spot] then
 				local distance = (spot.WorldPosition - focus).Magnitude
-				if distance <= RADIUS then
+				if distance <= radius then
 					local kind = if spot.Name == "Bouncer" then "Bouncer" else spot:GetAttribute("Spot") or "Bench"
 					if spot.Name ~= "Door" and chosen(spot, kind) then
 						table.insert(candidates, { spot = spot, kind = kind, distance = distance })

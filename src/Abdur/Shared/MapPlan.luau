@@ -73,9 +73,12 @@ MapPlan.FarmStation = { x = 42, a = 12500, laneA = 12535 } -- apron x 38..102, a
 -- With exits on both straights now, the beltway's own furniture moves clear of their ramps:
 -- the tunnel to a 16,900..18,100 on straight A, fuel station 2 from a 21,500 to 23,750.
 MapPlan.Tunnel = { 16900, 18100 }
-MapPlan.FuelAlongs = { 12500, 23750, 55000, 70000 }
+-- station 4 moved from 70000 (150 past the b 9000 exit: its entry ramp flew over the sign) to
+-- halfway between the b 9000 and b 3500 exits (2026-11-18)
+MapPlan.FuelAlongs = { 12500, 23750, 55000, 72600 }
 
--- Is beltway position `along` within `margin` of an exit (its ramps run 900 either side)?
+-- Is beltway position `along` within `margin` of an exit? Callers sized `margin` for ramps that ran
+-- 900 either side; the outside ramps now leave ~1190 out (smooth S-curves, 2026-11-18), so add 300.
 function MapPlan.NearExit(along: number, margin: number): boolean
 	local loop = 2 * 30000 + 2 * math.pi * 6000
 	local curve = math.pi * 6000
@@ -88,7 +91,7 @@ function MapPlan.NearExit(along: number, margin: number): boolean
 	table.insert(alongs, 2 * 30000 + curve + curve / 2)
 	for _, e in alongs do
 		local d = (along - e) % loop
-		if math.min(d, loop - d) < margin then
+		if math.min(d, loop - d) < margin + 300 then
 			return true
 		end
 	end
@@ -340,11 +343,11 @@ local function fixedRoads(): ({ Road }, { any })
 		e.bridgeEnd = bridgeEnd
 		local start = p(0, bridgeEnd)
 		e.x, e.a = start[1], start[2]
-		add(name .. "_Bridge", "bridge", { p(0, -300), start })
+		add(name .. "_Bridge", "bridge", { p(0, -278), start })
 		add(name .. "_Ramp1", "ramp", { p(-900, 31), p(-15, 300) })
 		add(name .. "_Ramp2", "ramp", { p(15, 300), p(900, 31) })
-		add(name .. "_Ramp3", "ramp", { p(900, -113), p(0, -300) })
-		add(name .. "_Ramp4", "ramp", { p(0, -300), p(-900, -113) })
+		add(name .. "_Ramp3", "ramp", { p(1183, -113), p(12, -278) }) -- BuildInterchanges: an S-curve out to -694
+		add(name .. "_Ramp4", "ramp", { p(-12, -278), p(-1183, -113) })
 		-- Radial: straight in from the bridge.
 		local target: Pt
 		if e.side == "C1" then
@@ -1104,6 +1107,20 @@ function MapPlan.RoadClearance(x: number, a: number, reach: number?, ignore: num
 	local best = reach or 300
 	for _, s in near(hash, x, a, best) do
 		if s.road ~= ignore then
+			best = math.min(best, segDist({ x, a }, s.p, s.q) - roads[s.road].width / 2)
+		end
+	end
+	return best
+end
+
+-- Distance from (x, a) to the nearest freeway's edge (negative: on it), up to `reach`.
+function MapPlan.FreewayClearance(x: number, a: number, reach: number?): number
+	MapPlan.Get()
+	local hash = MapPlan._hash :: Hash
+	local roads = (cached :: Plan).roads
+	local best = reach or 300
+	for _, s in near(hash, x, a, best) do
+		if roads[s.road].kind == "freeway" then
 			best = math.min(best, segDist({ x, a }, s.p, s.q) - roads[s.road].width / 2)
 		end
 	end

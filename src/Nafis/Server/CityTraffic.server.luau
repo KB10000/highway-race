@@ -131,8 +131,12 @@ local function spawnCar(lane: Roads.Lane, d: number)
 			child:Destroy()
 		end
 	end
-	local pivot = model:GetPivot()
+	-- Offsets from the ROAD point (where BuildTrafficCar put the wheels), not from the
+	-- model pivot: the pivot is the chassis centre, which put every car's centre on the
+	-- road line, half sunk (play test 2026-11-21).
+	local pivot = CFrame.lookAt(position, position + direction)
 	local root = model.PrimaryPart :: BasePart
+
 	root.Anchored = true
 	local hitbox = model:FindFirstChild("Hitbox") :: BasePart?
 	local hitOffset

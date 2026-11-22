@@ -164,9 +164,12 @@ local Engines: { [string]: Engine } = {
 	},
 }
 -- Every car the player can drive (docs/car-roster.md, Nafis 2026-11-12): real stock specs of
--- real-world cars under parody names. Game handling comes from the real numbers (makeCar):
---   MaxSpeedMph = 160 + (real top speed - 130) * 0.65   (130 mph limited sedans still feel quick)
---   AccelMph    = 34 + (7 - real 0-60) * 10             (2.3 s hypercar ~81, 6.0 s sedan ~44)
+-- real-world cars under parody names. Game handling comes straight from the real numbers
+-- (makeCar) -- no arcade inflation, so a 130 mph limited sedan tops out at 130 for real. Nitro
+-- (Client/CarController NITRO_SPEED/NITRO_ACCEL) is the one deliberate exception: it boosts a
+-- car above its real-world stats while the tank lasts.
+--   MaxSpeedMph = real top speed, unchanged
+--   AccelMph    = 60 / real 0-60 time -- real-world mph/s to reach 60 (2.4 s hypercar 25, 6.0 s sedan 10)
 -- Real = the stock numbers shown in the garage; Stars = 1..7 rating.
 type RealSpecs = {
 	Hp: number,
@@ -210,9 +213,9 @@ local function makeCar(spec: {
 		DisplayName = spec.Name,
 		Price = spec.Price,
 		Size = BODY_SIZE[spec.Skin] or BODY_SIZE.SportSedan,
-		MaxSpeedMph = math.floor(160 + (real.TopMph - 130) * 0.65 + 0.5),
+		MaxSpeedMph = real.TopMph,
 		ReverseMph = 25,
-		AccelMph = math.floor(34 + (7 - real.ZeroTo60) * 10 + 0.5),
+		AccelMph = math.floor(60 / real.ZeroTo60 + 0.5),
 		BrakeMph = if heavy then 125 else TIER_BRAKE[tier],
 		CoastMph = 10,
 		SteerRateLow = if heavy then 1.9 elseif drive == "RWD" then 2.4 else 2.3,
@@ -1091,6 +1094,7 @@ local CarConfig = {
 		MinMph = 15,
 		AfterGrip = 0.45, -- sideways grip just after a drift (x normal), back to 1 over AfterTime
 		AfterTime = 0.6,
+		Drag = 0.7, -- extra speed lost per second x sin(slip angle) while drifting (30 deg at 100 mph: -35 mph/s)
 	},
 
 	-- In the air (ramps, crests). The car keeps its arc: little grip, a little steering,
@@ -1101,6 +1105,18 @@ local CarConfig = {
 		Steer = 0.3, -- share of the steering rate while flying
 		LevelRate = 2.5, -- rad/s per radian of tilt the car rights itself at
 		MaxLevelRate = 2,
+	},
+
+	-- Step-up assist (Client/CarController): the car's collision body is a flat box held
+	-- level, so any vertical lip (road edge, verge, kerb, field plate, ground seam) stopped it
+	-- dead and cars got stuck on the grass (play test 2026-11-21). Probes just ahead of the
+	-- bumper find a flat-topped step up to MaxStep high and hop the car onto it.
+	StepUp = {
+		MaxStep = 1.1, -- studs: higher than this is a wall
+		MinStep = 0.015, -- smaller lips are ignored (road over verge is 0.03)
+		Clearance = 0.12, -- studs the hop clears the step by
+		Lead = 0.08, -- seconds of travel ahead the probes look (plus 1.5 frames and 0.4 studs)
+		MinFlatNormal = 0.8, -- the step's top must be about this flat (Normal.Y)
 	},
 
 	-- Body motion on your own car (Client/CarBodyMotion, local only): the body squats,

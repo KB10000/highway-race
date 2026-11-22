@@ -1,4 +1,6 @@
 """Police helicopter for the 4-star night chase (Server/Helicopter.luau).
+
+SUPERSEDED 2026-11-19: the exported model now comes from art/blender/Abdur/HeavyForces.py (kept for reference).
 Parts: Body, Glass, TailBoom, Rotor, TailRotor, Skids, Searchlight. Front = -Y.
 Exported as art/export/Abdur/PoliceHelicopter.fbx (Assets/Abdur/Vehicles/PoliceHelicopter).
 """

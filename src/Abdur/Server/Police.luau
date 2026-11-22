@@ -44,6 +44,7 @@ local Helicopter = require(script.Parent.Helicopter)
 local ArmyTank = require(script.Parent.ArmyTank)
 local PoliceOfficers = require(script.Parent.PoliceOfficers)
 local CityPursuit = require(script.Parent.CityPursuit)
+local Hideouts = require(script.Parent.Hideouts)
 local SafeZones = require(ReplicatedStorage:WaitForChild("Nafis"):WaitForChild("SafeZones"))
 
 -- Nafis 2026-11-10 (override, logged in docs/conflicts.md): agencies with their own
@@ -516,9 +517,15 @@ local function policeCanSee(
 			table.insert(ignore, other.Character)
 		end
 	end
+	-- Our props, roads and police kit don't hide you; district buildings and hideouts do
+	-- (they used to be ignored with the rest of workspace.Abdur, so only Nafis's city hid you).
 	local abdurWorld = workspace:FindFirstChild("Abdur")
 	if abdurWorld then
-		table.insert(ignore, abdurWorld)
+		for _, child in abdurWorld:GetChildren() do
+			if child.Name ~= "Districts" then
+				table.insert(ignore, child)
+			end
+		end
 	end
 	sightParams.FilterDescendantsInstances = ignore
 	local lift = Vector3.new(0, PoliceConfig.SightEyeHeight, 0)
@@ -1539,6 +1546,7 @@ local function updateTanks(player: Player, chase: Chase, body: BasePart, now: nu
 	end
 	chase.lastTank = now
 	ArmyTank.Spawn(player, position, -frameDirection(frame, along), getFolder())
+	eventRemote:FireClient(player, "Tank") -- Client/Events: TANK AHEAD banner + camera kick
 	dispatch(player, chase, "Tank")
 end
 
@@ -1774,8 +1782,13 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 	if not policeCanSee(player, chase, car, body, offHighway) then
 		-- Hiding: stopped (or crawling) under cover (a garage, a tunnel, a bridge, a car
 		-- park) the escape timer runs HideEscapeRate times faster (play-test 2026-11-16).
-		local hiding = mph < PoliceConfig.HideMaxMph and isUnderCover(car, body)
-		chase.unseen += TICK * (if hiding then PoliceConfig.HideEscapeRate else 1)
+		-- In a drive-in hideout (Server/Hideouts) you're hiding at any speed, and faster.
+		local inHideout = Hideouts.Contains(body.Position)
+		local hiding = inHideout or mph < PoliceConfig.HideMaxMph and isUnderCover(car, body)
+		chase.unseen += TICK * (if inHideout
+			then PoliceConfig.HideoutEscapeRate
+			elseif hiding then PoliceConfig.HideEscapeRate
+			else 1)
 		if hiding and not chase.saidHidden then
 			chase.saidHidden = true
 			eventRemote:FireClient(player, "Hidden")

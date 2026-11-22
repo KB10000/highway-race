@@ -198,8 +198,32 @@ local function trafficDensity(): number
 	return 1
 end
 
+-- The real road surface under `position` (a deck or ramp may sit a little off the
+-- Highway's nominal height), so a new car never starts inside the road and sinks.
+local groundParams = RaycastParams.new()
+groundParams.FilterType = Enum.RaycastFilterType.Exclude
+groundParams.RespectCanCollide = true
+local function onRoadSurface(position: Vector3): Vector3
+	local ignore: { Instance } = CollectionService:GetTagged(Contract.Tags.PlayerCar)
+	table.insert(ignore, getFolder())
+	local city = getFolder().Parent and (getFolder().Parent :: Instance):FindFirstChild("CityTraffic")
+	if city then
+		table.insert(ignore, city)
+	end
+	groundParams.FilterDescendantsInstances = ignore
+
+	local hit = workspace:Raycast(position + Vector3.new(0, 6, 0), Vector3.new(0, -12, 0), groundParams)
+	if hit and math.abs(hit.Position.Y - position.Y) < 4 then
+		return Vector3.new(position.X, hit.Position.Y, position.Z)
+	end
+	return position
+end
+
 local function spawnTraffic(lane: number, south: boolean, along: number)
-	local position = if south then Highway.GetSouthboundLaneCenter(lane, along) else Highway.GetLaneCenter(lane, along)
+	local position = onRoadSurface(
+		if south then Highway.GetSouthboundLaneCenter(lane, along) else Highway.GetLaneCenter(lane, along)
+	)
+
 	local heading = if south then -Highway.DirectionAt(along) else Highway.DirectionAt(along)
 	local colors = TrafficConfig.Colors
 	local kind = pickType(lane)

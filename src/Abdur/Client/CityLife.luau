@@ -24,6 +24,7 @@ local Contract = require(ReplicatedStorage.Shared.Contract)
 local CityTraffic = require(ReplicatedStorage.Shared.CityTraffic)
 local Highway = require(ReplicatedStorage.Shared.Highway)
 local Names = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Names"))
+local Quality = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Quality"))
 local UiKit = require(script.Parent.UiKit)
 local CityAudio = require(script.Parent.CityAudio)
 
@@ -207,7 +208,7 @@ local function crowdSize(): number
 	local base = if UiKit.IsCompact() then MAX_PEDS_TOUCH else MAX_PEDS_DESKTOP
 	local t = Lighting.ClockTime
 	local factor = if t >= 1 and t < 5.5 then 0.45 elseif t >= 22 or t < 1 then 0.75 else 1
-	return math.floor(base * factor)
+	return math.floor(base * factor * Quality.Get().crowd)
 end
 
 -- Starts the next leg: sidewalk legs walk straight away; crossings wait for WALK.

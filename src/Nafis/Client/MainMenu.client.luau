@@ -1,30 +1,29 @@
 --!strict
 -- Interactive 3D main menu. After the loading screen (ReplicatedFirst/LoadingScreen sets
 -- "Loaded"), while the server keeps the player "InMenu" (Server/Menu): your avatar stands
--- beside your selected car (its real paint) on the highway shoulder with traffic rushing
--- past, and the camera drifts around them. The menu's colours follow the time of day
--- (day / evening / night, Server/DayNight). PLAY hands over to the server, which spawns
+-- beside your selected car (its real paint) on the highway shoulder, and behind the UI the
+-- camera tours the map in slow cinematic shots (Client/MenuBackdrop: skyline, beltway,
+-- farmland, your car, tunnel, streets, interchange). The menu's colours follow the time of day
+-- (day / evening / night, Server/DayNight). PLAY dips to black and hands over to the server, which spawns
 -- the car; a first-time player gets the LocalPlayer attribute "TutorialRequested" for
 -- Abdur's tutorial. Esc / the MENU button during a run (outside chases) comes back here.
 
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Garage = require(ReplicatedStorage.Shared.Garage)
 local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
+local MenuBackdrop = require(script.Parent:WaitForChild("MenuBackdrop"))
 local Highway = Contract.Highway
 
 local player = Players.LocalPlayer
 local menuRemote = ReplicatedStorage.Nafis:WaitForChild("Remotes"):WaitForChild("Nafis_Menu") :: RemoteEvent
 
 local SHOW_ALONG, SHOW_LATERAL = 170, 33 -- the shoulder, next to the traffic
-local ORBIT_RADIUS, ORBIT_HEIGHT, ORBIT_SPEED = 24, 6, 0.08
 
 type Theme = { accent: Color3, name: string }
 local THEMES: { [string]: Theme } = {
@@ -45,8 +44,8 @@ end
 
 local showcase: Model? = nil
 local gui: ScreenGui? = nil
-local renderBound = false
-local angle = math.rad(200)
+local backdropOn = false
+local closing = false
 
 local function surface(along: number, lateral: number): Vector3
 	return Highway.Origin
@@ -479,43 +478,72 @@ local function buildUi(state: any)
 	gui = screen
 end
 
-local function orbit(dt: number)
-	local camera = workspace.CurrentCamera
-	if not camera then
-		return
-	end
-	camera.CameraType = Enum.CameraType.Scriptable
-	angle += dt * ORBIT_SPEED
-	local centre = carCFrame().Position + Vector3.new(0, 2, 0)
-	-- Mouse parallax: a slight lean toward the pointer.
-	local mouse = UserInputService:GetMouseLocation()
-	local view = camera.ViewportSize
-	local lean = if view.X > 0 then (mouse.X / view.X - 0.5) * 0.25 else 0
-	local a = angle + lean
-	local eye = centre
-		+ Vector3.new(math.cos(a), 0, math.sin(a)) * ORBIT_RADIUS
-		+ Vector3.new(0, ORBIT_HEIGHT + math.sin(os.clock() * 0.4) * 0.6, 0)
-	-- Car centred on screen: the gap between the button column and the card.
-	local target = centre
-	camera.CFrame = camera.CFrame:Lerp(CFrame.lookAt(eye, target), math.min(dt * 3, 1))
-end
-
 local function openMenu()
 	local ok, state = pcall(Garage.Get)
 	state = if ok then state else nil
 	buildShowcase(state)
 	buildUi(state)
 	placeAvatar(true)
-	if not renderBound then
-		renderBound = true
-		RunService:BindToRenderStep("NafisMainMenu", Enum.RenderPriority.Camera.Value + 10, orbit)
+	if not backdropOn then
+		backdropOn = true
+		MenuBackdrop.Start(function(): CFrame?
+			return if showcase then carCFrame() else nil
+		end, (accents(themeNow())))
 	end
 end
 
 closeMenu = function()
-	if not player:GetAttribute("InMenu") then
+	if not player:GetAttribute("InMenu") or closing then
 		return
 	end
+	closing = true
+	-- Slide the buttons out and dip to black, then hand over. The black cover stays up
+	-- until Client/LobbyFade (server "SpawnFade") takes over, so the menu spot never shows.
+	local cover = Instance.new("ScreenGui")
+	cover.Name = "MenuHandover"
+	cover.IgnoreGuiInset = true
+	cover.ResetOnSpawn = false
+	cover.DisplayOrder = 60
+	local black = Instance.new("Frame")
+	black.Size = UDim2.fromScale(1, 1)
+	black.BackgroundColor3 = Color3.new(0, 0, 0)
+	black.BackgroundTransparency = 1
+	black.BorderSizePixel = 0
+	black.Parent = cover
+	cover.Parent = player:WaitForChild("PlayerGui")
+	local side = gui and gui:FindFirstChild("Side", true)
+	if side and side:IsA("Frame") then
+		TweenService:Create(side, TweenInfo.new(0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {
+			Position = UDim2.fromScale(-0.45, 0),
+		}):Play()
+	end
+	TweenService:Create(black, TweenInfo.new(0.5, Enum.EasingStyle.Sine), { BackgroundTransparency = 0 }):Play()
+	task.wait(0.5)
+	closing = false
+	local fadeConn: RBXScriptConnection? = nil
+	fadeConn = player:GetAttributeChangedSignal("SpawnFade"):Connect(function()
+		if fadeConn then
+			fadeConn:Disconnect()
+		end
+		task.wait(0.1)
+		cover:Destroy()
+	end)
+	task.delay(4, function()
+		if fadeConn then
+			fadeConn:Disconnect()
+		end
+		if cover.Parent then
+			TweenService:Create(black, TweenInfo.new(0.6), { BackgroundTransparency = 1 }):Play()
+			task.wait(0.6)
+			cover:Destroy()
+		end
+		-- The server can drop "Play" (Server/Menu rate-limits menu changes to one a second,
+		-- e.g. PLAY right after Esc -> menu). Still in the menu with no UI: bring it back, or
+		-- the player would sit on an empty screen with no menu and no car.
+		if player:GetAttribute("InMenu") and player:GetAttribute("Loaded") and not gui then
+			openMenu()
+		end
+	end)
 	menuRemote:FireServer("Play")
 	teardown()
 	-- First time: Abdur's NPC tutorial picks this up.
@@ -529,9 +557,9 @@ end
 
 -- Removes the menu scene and UI (PLAY, or the server ending the menu itself).
 teardown = function()
-	if renderBound then
-		renderBound = false
-		RunService:UnbindFromRenderStep("NafisMainMenu")
+	if backdropOn then
+		backdropOn = false
+		MenuBackdrop.Stop()
 	end
 	local camera = workspace.CurrentCamera
 	if camera then

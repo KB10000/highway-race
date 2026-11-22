@@ -132,6 +132,11 @@ for _ = 1, 240 do
 end
 check("critically damped never overshoots", over <= 1 + 1e-6)
 
+-- Step-up hop: rises exactly step + clearance against gravity.
+local hopV = M.stepHopSpeed(0.16, 0.12, 196.2)
+check("hop reaches step + clearance", near(hopV * hopV / (2 * 196.2), 0.28, 1e-9))
+check("no negative hop", M.stepHopSpeed(-1, 0, 196.2) == 0)
+
 print(`{passes} passed, {failures} failed`)
 if failures > 0 then
 	error("CarPhysicsMath tests failed")

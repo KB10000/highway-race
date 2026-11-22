@@ -203,9 +203,14 @@ function Helicopter.Sees(player: Player, position: Vector3, range: number): bool
 			table.insert(ignore, other)
 		end
 	end
+	-- Our props and roads don't hide you, but district buildings and hideout roofs do.
 	local abdur = workspace:FindFirstChild("Abdur")
 	if abdur then
-		table.insert(ignore, abdur)
+		for _, child in abdur:GetChildren() do
+			if child.Name ~= "Districts" then
+				table.insert(ignore, child)
+			end
+		end
 	end
 	sightParams.FilterDescendantsInstances = ignore
 	local from = heli.position

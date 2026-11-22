@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Signal = require(ReplicatedStorage.Shared.Signal)
+local Keybinds = require(ReplicatedStorage.Shared.Keybinds)
 
 local STORE_NAME = "PlayerData_v1"
 local AUTOSAVE_INTERVAL = 60
@@ -33,6 +34,7 @@ export type Data = {
 		Transmission: string, -- "Auto" | "Manual"
 		SeenTutorial: boolean, -- the how-to-play cards were shown once
 		ScreenLights: boolean, -- red/blue police glow at the screen edges (Abdur's ScreenLights)
+		Keybinds: { [string]: string }, -- action name -> Enum.KeyCode name (Shared/Keybinds)
 	},
 	Abdur: { [string]: any }, -- Abdur's progression save (Contract.Get/SaveAbdurData), max ~4 KB
 	-- Per car id: upgrade levels (0..5) and paint (palette index, 0 = factory colour).
@@ -60,6 +62,7 @@ local DEFAULT_DATA: Data = {
 		Transmission = "Auto",
 		SeenTutorial = false,
 		ScreenLights = true,
+		Keybinds = table.clone(Keybinds.Defaults),
 	},
 	Abdur = {},
 	Upgrades = {},

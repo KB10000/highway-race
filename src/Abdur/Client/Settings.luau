@@ -17,8 +17,10 @@ local SoundService = game:GetService("SoundService")
 local UserInputService = game:GetService("UserInputService")
 
 local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
+local Keybinds = require(ReplicatedStorage.Shared.Keybinds)
 local Names = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Names"))
 local UiKit = require(script.Parent.UiKit)
+local Quality = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Quality"))
 
 local Colors = UiKit.Colors
 local TOGGLE_KEY = Enum.KeyCode.P
@@ -32,11 +34,9 @@ local TRANSMISSIONS = { "Auto", "Manual" }
 local CONTROLS = {
 	"W / S or arrows: drive and brake",
 	"A / D: steer",
-	"Shift (hold): drift   ·   Space: handbrake   ·   N (hold): nitro",
 	"C: camera view",
-	"M: automatic / manual gearbox",
-	"E / Q: shift up / down (manual)",
 	"G: garage   ·   J: career   ·   L: leaderboard   ·   P: settings   ·   H: how to play",
+	"Drift, handbrake, nitro and shifting are rebindable below.",
 }
 
 local Settings = {}
@@ -48,6 +48,7 @@ export type Values = {
 	Effects: number,
 	CameraMode: string,
 	Transmission: string,
+	Keybinds: { [string]: string },
 }
 
 local values: Values = {
@@ -57,7 +58,11 @@ local values: Values = {
 	Effects = 1,
 	CameraMode = "Chase",
 	Transmission = "Auto",
+	Keybinds = table.clone(Keybinds.Defaults),
 }
+
+-- Set while waiting for the next key press to rebind `listeningFor`; nil otherwise.
+local listeningFor: Keybinds.Action? = nil
 
 -- Same table, for reading and writing by key name from the generic rows below.
 local valuesByKey: { [string]: any } = values :: any
@@ -138,6 +143,9 @@ local function apply()
 	local player = Players.LocalPlayer
 	player:SetAttribute("PreferredCameraMode", values.CameraMode)
 	player:SetAttribute("PreferredTransmission", values.Transmission)
+	for _, action in Keybinds.Actions do
+		player:SetAttribute(`Keybind{action}`, values.Keybinds[action])
+	end
 end
 
 local function nextIn(list: { string }, current: string): string
@@ -351,7 +359,40 @@ function Settings.Start()
 	heading("DEFAULTS")
 	choiceRow("Camera view", "CameraMode", CAMERA_MODES)
 	choiceRow("Gearbox", "Transmission", TRANSMISSIONS)
+	-- Graphics: Auto (low on phones / Roblox graphics 1-4) / Low / High (Shared/Quality).
+	local function graphicsRow()
+		local frame = row()
+		UiKit.Text({
+			Position = UDim2.new(0, 10, 0.2, 0),
+			Size = UDim2.new(0.5, -10, 0.6, 0),
+			Text = "Graphics",
+			Parent = frame,
+		})
+		local b = UiKit.Button({
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -6, 0.5, 0),
+			Size = UDim2.new(0.42, 0, 0, ROW_HEIGHT - 10),
+			BackgroundColor3 = Colors.Panel,
+			Text = "",
+		})
+		b.Parent = frame
+		local function mode(): string
+			local value = player:GetAttribute(Quality.Attribute)
+			return if typeof(value) == "string" then value else "Auto"
+		end
+		local function refresh()
+			local current = mode()
+			b.Text = if current == "Auto" then (if Quality.Get().low then "Auto (low)" else "Auto (high)") else current
+		end
+		b.Activated:Connect(function()
+			player:SetAttribute(Quality.Attribute, nextIn(Quality.Modes, mode()))
+			task.delay(0.1, refresh) -- after Quality has re-picked
+		end)
+		refresh()
+	end
+
 	heading("SCREEN")
+	graphicsRow()
 	sessionToggleRow("Screen flashes + police lights", Names.Attributes.ScreenLights)
 	heading("CONTROLS")
 	for _, line in CONTROLS do
@@ -366,6 +407,61 @@ function Settings.Start()
 			Parent = frame,
 		})
 	end
+
+	-- Keybind row: name and a button that captures the next key press. If that key is
+	-- already used by another action, the two swap so no binding is ever lost.
+	local function keybindRow(action: Keybinds.Action)
+		local frame = row()
+		UiKit.Text({
+			Position = UDim2.new(0, 10, 0.2, 0),
+			Size = UDim2.new(0.5, -10, 0.6, 0),
+			Text = Keybinds.Labels[action],
+			Parent = frame,
+		})
+		local b = UiKit.Button({
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -6, 0.5, 0),
+			Size = UDim2.new(0.42, 0, 0, ROW_HEIGHT - 10),
+			BackgroundColor3 = Colors.Panel,
+			Text = values.Keybinds[action],
+		})
+		b.Parent = frame
+		local function refresh()
+			b.Text = if listeningFor == action then "Press a key..." else values.Keybinds[action]
+		end
+		b.Activated:Connect(function()
+			listeningFor = action
+			for _, r in refreshers do
+				r()
+			end
+		end)
+		table.insert(refreshers, refresh)
+	end
+
+	heading("KEYBINDS (click, then press a key)")
+	for _, action in Keybinds.Actions do
+		keybindRow(action)
+	end
+	do
+		local frame = row()
+		local b = UiKit.Button({
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.new(1, -12, 0, ROW_HEIGHT - 10),
+			BackgroundColor3 = Colors.Panel,
+			Text = "Reset keybinds to default",
+		})
+		b.Parent = frame
+		b.Activated:Connect(function()
+			listeningFor = nil
+			values.Keybinds = table.clone(Keybinds.Defaults)
+			apply()
+			queueSave("Keybinds")
+			for _, r in refreshers do
+				r()
+			end
+		end)
+	end
 	heading("Settings are saved to your account.")
 
 	-- Load the saved settings (nil while the save is still loading, so retry).
@@ -376,7 +472,11 @@ function Settings.Start()
 				for key in values do
 					local v = (saved :: any)[key]
 					-- Keep a local change made before the save loaded; it'll be saved next.
-					if v ~= nil and pending[key] == nil then
+					if key == "Keybinds" then
+						if pending.Keybinds == nil then
+							values.Keybinds = Keybinds.Resolve(if typeof(v) == "table" then v else nil)
+						end
+					elseif v ~= nil and pending[key] == nil then
 						valuesByKey[key] = v
 					end
 				end
@@ -403,6 +503,28 @@ function Settings.Start()
 		setOpen(false)
 	end)
 	UserInputService.InputBegan:Connect(function(input, processed)
+		if listeningFor then
+			local action = listeningFor
+			if input.UserInputType == Enum.UserInputType.Keyboard then
+				listeningFor = nil
+				local keyName = input.KeyCode.Name
+				if keyName ~= "Escape" and Keybinds.IsValidKeyName(keyName) then
+					-- Swap rather than leaving two actions on the same key.
+					for otherAction, bound in values.Keybinds do
+						if otherAction ~= action and bound == keyName then
+							values.Keybinds[otherAction] = values.Keybinds[action]
+						end
+					end
+					values.Keybinds[action] = keyName
+					apply()
+					queueSave("Keybinds")
+				end
+				for _, refresh in refreshers do
+					refresh()
+				end
+			end
+			return
+		end
 		if not processed and input.KeyCode == TOGGLE_KEY then
 			setOpen(not panel.Visible)
 		end

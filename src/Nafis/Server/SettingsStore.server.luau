@@ -1,6 +1,6 @@
 --!strict
--- Saves each player's settings (volumes, default camera view, default gearbox)
--- in PlayerData.Settings. Abdur's settings menu talks to it through
+-- Saves each player's settings (volumes, default camera view, default gearbox,
+-- keybinds) in PlayerData.Settings. Abdur's settings menu talks to it through
 -- Shared/PlayerSettings (RemoteFunction Nafis_Settings). Everything sent by the
 -- client is validated; unknown keys and bad values are ignored.
 
@@ -8,6 +8,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local PlayerData = require(script.Parent.PlayerData)
+local Keybinds = require(ReplicatedStorage.Shared.Keybinds)
 
 local MIN_INTERVAL = 0.5 -- seconds between saves per player
 local VOLUME_KEYS = { "Master", "Engine", "Siren", "Effects" }
@@ -49,6 +50,16 @@ local function apply(player: Player, incoming: any)
 		end
 		if typeof(incoming.ScreenLights) == "boolean" then
 			settings.ScreenLights = incoming.ScreenLights
+		end
+		if typeof(incoming.Keybinds) == "table" then
+			local keybinds = settings.Keybinds or {}
+			for _, action in Keybinds.Actions do
+				local value = incoming.Keybinds[action]
+				if Keybinds.IsValidKeyName(value) then
+					keybinds[action] = value
+				end
+			end
+			settings.Keybinds = keybinds
 		end
 	end)
 end

@@ -347,6 +347,8 @@ local HOTSPOT_STYLE: { [string]: { color: Color3, glyph: string, legend: string 
 	Ramp = { color = Color3.fromRGB(255, 214, 40), glyph = "^", legend = "Jump ramp" },
 	Tower = { color = Color3.fromRGB(170, 110, 255), glyph = "B", legend = "Landmark building" },
 	Tunnel = { color = Color3.fromRGB(120, 124, 134), glyph = "U", legend = "Tunnel" },
+	-- Abdur 2026-11-19: drive-in police hideouts (Abdur's Server/Hideouts lists them)
+	Hideout = { color = Color3.fromRGB(40, 200, 90), glyph = "X", legend = "Police hideout" },
 }
 local hotspots: { Hotspot } = {}
 
@@ -401,6 +403,13 @@ local function gatherHotspots()
 	add("Outskirts spawn", "Safe", Highway.Origin + Highway.Direction * 12500 + Highway.GetRight() * (shoulder + 10))
 	add("City spawn", "Safe", CityLayout.Point(CityLayout.AvenueX("E", 1) + 6, CityLayout.StreetAlong(4) + 100))
 	add("Tunnel", "Tunnel", Highway.Point(15600, Highway.GetSouthboundOffset() / 2))
+	local hideouts = ReplicatedStorage:FindFirstChild("Hideouts")
+	if hideouts then
+		for _, h in hideouts:GetChildren() do
+			local at = h:GetAttribute("Position")
+			add(h.Name, "Hideout", if typeof(at) == "Vector3" then at else nil)
+		end
+	end
 end
 
 local DISTRICTS = {
@@ -603,7 +612,7 @@ legendRow(4, C.Police2, "H", "Police helicopter")
 legendRow(5, C.Waypoint, "", "Waypoint", true)
 do
 	local order = 6
-	for _, kind in { "Fuel", "Tuning", "Safe", "Ramp", "Tower", "Tunnel" } do
+	for _, kind in { "Fuel", "Tuning", "Safe", "Ramp", "Tower", "Tunnel", "Hideout" } do
 		local st = HOTSPOT_STYLE[kind]
 		legendRow(order, st.color, st.glyph, st.legend)
 		order += 1

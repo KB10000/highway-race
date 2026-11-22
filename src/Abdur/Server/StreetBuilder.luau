@@ -14,6 +14,8 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local MapPlan = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("MapPlan"))
+local PropKit = require(script.Parent.PropKit)
+local StreetSignals = require(script.Parent.StreetSignals)
 
 local StreetBuilder = {}
 
@@ -35,7 +37,6 @@ local chunks: { [string]: Model } = {}
 local root: Folder
 local partCount = 0
 local lampHeads: { BasePart } = {}
-local lampLights: { Light } = {}
 
 local function chunkFor(x: number, a: number): Model
 	local k = `{math.floor(x / CHUNK)}_{math.floor(a / CHUNK)}`
@@ -85,26 +86,24 @@ local function frame(x: number, a: number, dx: number, da: number, h: number): C
 	return CFrame.lookAt(pos, pos + Vector3.new(dx, 0, -da))
 end
 
-local function lamp(parent: Instance, cf: CFrame, withLight: boolean)
-	-- cf: base of the pole, LookVector out over the road
-	part(parent, "LampPole", Vector3.new(0.8, 18, 0.8), cf * CFrame.new(0, 9, 0), POLE, M.Metal, true)
-	local head = part(parent, "LampHead", Vector3.new(1.6, 0.7, 6), cf * CFrame.new(0, 17.8, -3), POLE, M.SmoothPlastic)
+local function lamp(parent: Instance, cf: CFrame)
+	-- cf: base of the pole, LookVector out over the road (Blender model if imported, else blocks)
+	local head: BasePart? = PropKit.Lamp(parent, cf)
+	if head then
+		PropKit.MaybeBin(parent, cf)
+	else
+		part(parent, "LampPole", Vector3.new(0.8, 18, 0.8), cf * CFrame.new(0, 9, 0), POLE, M.Metal, true)
+		head = part(parent, "LampHead", Vector3.new(1.6, 0.7, 6), cf * CFrame.new(0, 17.8, -3), POLE, M.SmoothPlastic)
+	end
+	assert(head, "lamp head")
 	CollectionService:AddTag(head, "StreetLamp")
 	table.insert(lampHeads, head)
-	if withLight then
-		local light = Instance.new("SpotLight")
-		light.Face = Enum.NormalId.Bottom
-		light.Angle = 120
-		light.Range = 40
-		light.Brightness = 2
-		light.Color = Color3.fromRGB(255, 214, 160)
-		light.Enabled = false
-		light.Parent = head
-		table.insert(lampLights, light)
-	end
 end
 
 local function tree(parent: Instance, pos: Vector3, scale: number)
+	if PropKit.Tree(parent, pos, scale) then
+		return
+	end
 	part(
 		parent,
 		"Trunk",
@@ -136,6 +135,27 @@ local LEAFY = { Suburb = true, Downtown = true, Hood = false, Ghetto = false, In
 -- signs, which once stood in a neighbouring road's lanes (map fix 2026-11-18).
 local function offOtherRoads(pos: Vector3, own: number?): boolean
 	return MapPlan.RoadClearance(pos.X, -pos.Z, 40, own) > 1.5
+end
+
+-- Is plan point (x, a) within `pad` of a freeway's surface? Kerbs (sidewalks, corners) must never
+-- stand on a freeway: they stood 0.6 proud on the inner ring and the apex radials (2026-11-18).
+-- Distance from plan point (x, a) to a road's centre line.
+local function lineDist(road: any, x: number, a: number): number
+	local best = math.huge
+	local line = road.line
+	for k = 1, #line - 1 do
+		local p, q = line[k], line[k + 1]
+		local dx, da = q[1] - p[1], q[2] - p[2]
+		local t = math.clamp(((x - p[1]) * dx + (a - p[2]) * da) / math.max(dx * dx + da * da, 1e-9), 0, 1)
+		best = math.min(best, math.sqrt((p[1] + dx * t - x) ^ 2 + (p[2] + da * t - a) ^ 2))
+	end
+	return best
+end
+StreetBuilder.LineDist = lineDist
+
+local function nearFreeway(x: number, a: number, pad: number): boolean
+	return MapPlan.FreewayClearance(x, a, pad + 40) < pad -- (pad: from the kerb's centre line; the reach
+	-- counts from the freeway's centre line, so it must cover its half width too)
 end
 
 local function streetPiece(
@@ -181,16 +201,62 @@ local function streetPiece(
 		local base = cf * CFrame.new(0, 0, zc)
 		for _, s in { -1, 1 } do
 			local off = s * (road / 2 + walk / 2)
+			-- pull each end back off any freeway it runs onto (shallow meetings)
+			local z0, z1 = -sl / 2, sl / 2
+			local function onFreeway(z: number): boolean
+				local pos = (base * CFrame.new(off, 0, z)).Position
+				return nearFreeway(pos.X, -pos.Z, walk / 2 + 4)
+			end
+			while z0 < z1 and onFreeway(z0) do
+				z0 += 4
+			end
+			while z1 > z0 and onFreeway(z1) do
+				z1 -= 4
+			end
+			if z1 - z0 < 2 then
+				continue
+			end
 			local sw = part(
 				m,
 				"Sidewalk",
-				Vector3.new(walk, 1 + KERB, sl),
-				base * CFrame.new(off, KERB / 2 - 0.5, 0),
+				Vector3.new(walk, 1 + KERB, z1 - z0),
+				base * CFrame.new(off, KERB / 2 - 0.5, (z0 + z1) / 2),
 				SIDEWALK,
 				M.Pavement,
 				true
 			)
 			sw.CanQuery = true
+			-- An invisible ramp up the sidewalk's back from the grass, so no patch of grass
+			-- fenced by kerbs can trap a car (Abdur 2026-11-19). Not where the back meets
+			-- another road.
+			local depth = 6
+			local lat = s * (road / 2 + walk + depth / 2)
+			local function onRoad(z: number): boolean
+				return not offOtherRoads((base * CFrame.new(lat, 0, z)).Position, own)
+			end
+			local r0, r1 = z0, z1
+			while r0 < r1 and onRoad(r0) do
+				r0 += 4
+			end
+			while r1 > r0 and onRoad(r1) do
+				r1 -= 4
+			end
+			if r1 - r0 > 4 then
+				local top = base.Position.Y + KERB
+				local bottom = 0.3 -- just under the grass (MapRebuild lifts it to 0.34)
+				local ramp = Instance.new("WedgePart")
+				ramp.Name = "KerbRamp"
+				ramp.Anchored = true
+				ramp.CanTouch = false
+				ramp.CastShadow = false
+				ramp.Transparency = 1
+				ramp.Size = Vector3.new(r1 - r0, top - bottom, depth)
+				-- the wedge's high side (+Z) faces the sidewalk
+				ramp.CFrame = base
+					* CFrame.new(lat, (top + bottom) / 2 - base.Position.Y, (r0 + r1) / 2)
+					* CFrame.Angles(0, -s * math.pi / 2, 0)
+				ramp.Parent = m
+			end
 		end
 		local k = 0
 		for z = -sl / 2 + 30, sl / 2 - 30, 110 do
@@ -198,7 +264,7 @@ local function streetPiece(
 			local s = if k % 2 == 0 then 1 else -1
 			local at = base * CFrame.new(s * (road / 2 + 2), KERB, z)
 			if offOtherRoads(at.Position, own) then
-				lamp(m, at * CFrame.Angles(0, if s > 0 then math.pi / 2 else -math.pi / 2, 0), k % 3 == 0)
+				lamp(m, at * CFrame.Angles(0, if s > 0 then math.pi / 2 else -math.pi / 2, 0))
 			end
 		end
 		if LEAFY[zone] then
@@ -561,9 +627,16 @@ function StreetBuilder.Build(plan: any): string
 						(oh + (if other.kind == "freeway" then 3 else 0)) / sn + road.width / 2 * cs / sn
 					)
 					if other.kind == "city" then
-						asphalt = math.max(asphalt, 28)
+						-- clear of the city's own intersection pad, measured from the city road's
+						-- centre line: a junction merged with a city street's end 40 off its avenue
+						-- left a 28-stud strip of bare ground at 106 street ends (2026-11-19)
+						asphalt = math.max(asphalt, 28 - lineDist(other, j.x, j.a))
 					elseif sq and (other.kind == "street" or other.kind == "lane") then
-						asphalt = math.max(asphalt, if road.kind == "lane" and other.kind == "lane" then 12 else 28)
+						asphalt = math.max(
+							asphalt,
+							(if road.kind == "lane" and other.kind == "lane" then 12 else 28)
+								- lineDist(other, j.x, j.a)
+						)
 					end
 				end
 			end
@@ -651,12 +724,15 @@ function StreetBuilder.Build(plan: any): string
 			local zone = zoneOf(mid)
 			-- surface heights: straight streets / lanes 0.04 under the freeways, curved ones 0.07
 			local h = if #line > 2 then -0.07 else -0.04
-			for i, pc in pieces do
+			-- sidewalks stop short of each end by the trim, across as many pieces as it takes (the
+			-- curved boulevard's pieces are ~33 long: its sidewalks ran out onto the apex radials)
+			local walkFrom, walkTo = from + math.max(w0 - a0, 0), to - math.max(w1 - a1, 0)
+			for _, pc in pieces do
 				local p = pointAt(if road.closed then pc[1] % total else pc[1])
 				local q = pointAt(if road.closed then pc[2] % total else pc[2])
 				local plen = pc[2] - pc[1]
-				local t0 = if i == 1 then math.clamp(w0 - a0, 0, plen) else 0
-				local t1 = if i == #pieces then math.clamp(w1 - a1, 0, plen - t0) else 0
+				local t0 = math.clamp(walkFrom - pc[1], 0, plen)
+				local t1 = math.clamp(pc[2] - walkTo, 0, plen - t0)
 				if road.kind == "lane" then
 					lanePiece(p, q, MapPlan.LaneRoad, t0, t1, h)
 				else
@@ -727,6 +803,12 @@ function StreetBuilder.Build(plan: any): string
 		pads += 1
 		if not isLane then
 			for _, c in { { -1, -1 }, { -1, 1 }, { 1, -1 }, { 1, 1 } } do
+				-- no kerb corner out on a freeway beside the junction (the city's edge streets
+				-- meet next to the inner ring: four corners stood 0.6 proud on its lanes)
+				local cx, ca = j.x + c[1] * 34, j.a + c[2] * 34
+				if nearFreeway(cx, ca, 12) then
+					continue
+				end
 				local sw = part(
 					m,
 					"SidewalkCorner",
@@ -767,17 +849,27 @@ function StreetBuilder.Build(plan: any): string
 	end
 
 	root.Parent = abdur
-	-- night lights
+	local okSignals, signalJunctions, signalPoles = pcall(StreetSignals.Build, plan, chunkFor)
+	if not okSignals then
+		warn("[StreetBuilder] signals failed:", signalJunctions)
+		signalJunctions, signalPoles = 0, 0
+	end
+	-- night: lamp heads glow; the light itself is the client's, near the camera only
+	-- (Nafis/Client/NightLights lights every part tagged "StreetLamp")
+	-- yields every 800 lamps; a newer switch stops an older pass so they can't interleave
+	local nightPass = 0
 	local function setNight(night: boolean)
+		nightPass += 1
+		local mine = nightPass
 		for k, head in lampHeads do
 			head.Material = if night then M.Neon else M.SmoothPlastic
 			head.Color = if night then Color3.fromRGB(255, 220, 170) else POLE
 			if k % 800 == 0 then
 				task.wait()
+				if mine ~= nightPass then
+					return
+				end
 			end
-		end
-		for _, light in lampLights do
-			light.Enabled = night
 		end
 	end
 	Lighting:GetAttributeChangedSignal("IsNight"):Connect(function()
@@ -786,7 +878,7 @@ function StreetBuilder.Build(plan: any): string
 	if Lighting:GetAttribute("IsNight") == true then
 		task.spawn(setNight, true)
 	end
-	return `{built} street stretches, {pads} junctions, {partCount} parts, {#lampLights} lights, cleared {removed} city items in {math.floor(
+	return `{built} street stretches, {pads} junctions, {partCount} parts, {#lampHeads} lamps, {signalJunctions} signalled junctions ({signalPoles} poles), cleared {removed} city items in {math.floor(
 		(os.clock() - started) * 10
 	) / 10} s`
 end

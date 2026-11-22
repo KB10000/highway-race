@@ -49,6 +49,89 @@ function UiKit.Corner(parent: Instance, radius: number)
 	corner.Parent = parent
 end
 
+-- Soft drop shadow under any GuiObject: a rounded black sibling a few pixels lower that
+-- follows the target's real on-screen box (so UISizeConstraints and moves are respected).
+-- Updates only when the target moves / resizes / shows, never per frame.
+function UiKit.DropShadow(target: GuiObject, radius: number?, offset: number?): Frame
+	local parent = target.Parent :: any
+	assert(parent and parent:IsA("GuiBase2d"), "UiKit.DropShadow: parent the target first")
+	local drop = offset or 3
+	local shadow = Instance.new("Frame")
+	shadow.Name = target.Name .. "Shadow"
+	shadow.BackgroundColor3 = Color3.new(0, 0, 0)
+	shadow.BackgroundTransparency = 0.6
+	shadow.BorderSizePixel = 0
+	shadow.Active = false
+	if target.ZIndex < 2 then
+		target.ZIndex = 2
+	end
+	shadow.ZIndex = target.ZIndex - 1
+	UiKit.Corner(shadow, (radius or 8) + 2)
+	local function sync()
+		local origin = parent.AbsolutePosition
+		local pos = target.AbsolutePosition - origin
+		shadow.Position = UDim2.fromOffset(pos.X - 1, pos.Y + drop)
+		shadow.Size = UDim2.fromOffset(target.AbsoluteSize.X + 2, target.AbsoluteSize.Y + 1)
+		shadow.Visible = target.Visible
+	end
+	sync()
+	target:GetPropertyChangedSignal("AbsolutePosition"):Connect(sync)
+	target:GetPropertyChangedSignal("AbsoluteSize"):Connect(sync)
+	target:GetPropertyChangedSignal("Visible"):Connect(sync)
+	parent:GetPropertyChangedSignal("AbsolutePosition"):Connect(sync)
+	shadow.Parent = parent
+	return shadow
+end
+
+-- Glass panel look shared by the HUD: dark fill with a faint top-to-bottom sheen and a
+-- hairline light edge.
+function UiKit.Glass(panel: GuiObject, radius: number)
+	UiKit.Corner(panel, radius)
+	local sheen = Instance.new("UIGradient")
+	sheen.Name = "Sheen"
+	sheen.Rotation = 90
+	sheen.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(150, 150, 165))
+	sheen.Parent = panel
+	local edge = Instance.new("UIStroke")
+	edge.Name = "Edge"
+	edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	edge.Color = Color3.new(1, 1, 1)
+	edge.Transparency = 0.82
+	edge.Thickness = 1
+	edge.Parent = panel
+end
+
+-- Smoothly counts a label up/down to `value` (score, cash). `format` turns the number
+-- into text. Re-targeting mid-count continues from the number currently shown.
+local counters: { [Instance]: { value: NumberValue, tween: Tween? } } = {}
+function UiKit.CountTo(label: TextLabel, value: number, format: (number) -> string, seconds: number?)
+	local state = counters[label]
+	if not state then
+		local holder = Instance.new("NumberValue")
+		holder.Value = value
+		holder.Changed:Connect(function(v)
+			label.Text = format(v)
+		end)
+		state = { value = holder, tween = nil }
+		counters[label] = state
+		label.Destroying:Connect(function()
+			counters[label] = nil
+		end)
+		label.Text = format(value)
+		return
+	end
+	if state.tween then
+		state.tween:Cancel()
+	end
+	local tween = game:GetService("TweenService"):Create(
+		state.value,
+		TweenInfo.new(seconds or 0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Value = value }
+	)
+	state.tween = tween
+	tween:Play()
+end
+
 function UiKit.Text(props: { [string]: any }): TextLabel
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1

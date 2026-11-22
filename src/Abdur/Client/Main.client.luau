@@ -22,12 +22,15 @@ local ScreenLights = require(script.Parent.ScreenLights)
 local Settings = require(script.Parent.Settings)
 local Tutorial = require(script.Parent.Tutorial)
 local Unstick = require(script.Parent.Unstick)
+local WantedFX = require(script.Parent.WantedFX)
 
+require(game:GetService("ReplicatedStorage"):WaitForChild("Abdur"):WaitForChild("Quality")).Start() -- graphics budget (phones / low graphics: fewer lights, no bloom)
 Settings.Start() -- first: creates the sound groups and preference attributes others use
 Hud.Start()
 PoliceLights.Start()
 PoliceRadar.Start()
 ScreenLights.Start()
+WantedFX.Start() -- wanted-level vignette / colour grade / searchlight glare / arrival kicks
 GarageShop.Start()
 Career.Start()
 MysteryBox.Start() -- car spins by rarity (BOX button, B key)
