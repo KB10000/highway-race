@@ -1,0 +1,6 @@
+{"by": "Nafis", "date": "2026-11-22",
+ "picks": {"shutdown": 3, "stall": 3, "start_flare": 3, "starter_crank": 3, "distant": 1,
+           "exterior_front": 2, "cruise": 2, "idle": 2, "on_high": 3, "on_low": 2, "on_redline": 1,
+           "blip": 2, "limiter": 3, "backfire_single": 3, "drone": 3, "flames_antilag": 2,
+           "pops_light": 1, "flutter": 2, "gear_engage": 2, "shift_pop": 2, "upshift_manual": 3,
+           "intake_high": 3, "intake_roar": 2}}
