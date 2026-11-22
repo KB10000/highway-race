@@ -278,18 +278,14 @@ local function showToast(text: string, good: boolean)
 	end)
 end
 
-local tuneButton = button(
-	make("ScreenGui", {
-		Name = "TuningShopButton",
-		ResetOnSpawn = false,
-		Parent = player.PlayerGui,
-	}),
-	"TUNE [T]",
-	C.Accent,
-	110
-)
-tuneButton.AnchorPoint = Vector2.new(1, 1)
-tuneButton.Position = UDim2.new(1, -16, 1, -150)
+-- TUNE sits in the shared menu bar (Abdur's UiKit) as its last slot, in the accent colour, and
+-- only shows while the shop can open; the bar's grid closes the gap when it's hidden. It used to
+-- float on its own at the bottom right, under the bar, until the bar grew to 6 buttons and
+-- covered it (play-test 2026-11-22: TUNE and BOX on top of each other).
+local UiKit = require(player:WaitForChild("PlayerScripts"):WaitForChild("Abdur"):WaitForChild("UiKit")) :: any
+local tuneButton: TextButton = UiKit.MenuButton("TuneButton", "TUNE", "T", 7)
+tuneButton.BackgroundColor3 = C.Accent
+tuneButton.BackgroundTransparency = 0
 tuneButton.Visible = false
 
 ------------------------------------------------------------------------------------------------

@@ -209,7 +209,8 @@ local function getMenu(): Frame
 
 		frame.AnchorPoint = Vector2.new(1, 0)
 		frame.Position = UDim2.new(1, -8, 0, 48)
-		frame.Size = UDim2.fromOffset(132, 4 * 42)
+		frame.Size = UDim2.fromOffset(132, 0)
+		frame.AutomaticSize = Enum.AutomaticSize.Y -- grows with however many buttons there are
 		frame.Visible = false
 		grid.CellSize = UDim2.fromOffset(132, 36)
 		grid.CellPadding = UDim2.fromOffset(0, 6)
@@ -217,7 +218,8 @@ local function getMenu(): Frame
 	else
 		frame.AnchorPoint = Vector2.new(1, 0)
 		frame.Position = UDim2.new(1, -12, 0.34, -20)
-		frame.Size = UDim2.fromOffset(112, 4 * 48)
+		frame.Size = UDim2.fromOffset(112, 0)
+		frame.AutomaticSize = Enum.AutomaticSize.Y -- was 4 slots; 6+ buttons spilled past it
 		grid.CellSize = UDim2.fromOffset(112, 40)
 		grid.CellPadding = UDim2.fromOffset(0, 8)
 		grid.FillDirectionMaxCells = 1
