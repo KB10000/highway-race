@@ -104,7 +104,7 @@ local function lamp(position: Vector3, parent: Instance)
 	spot.Face = Enum.NormalId.Bottom
 	spot.Angle = 55
 	spot.Range = 48
-	spot.Brightness = 3.5
+	spot.Brightness = 1.4 -- brighter washed real car paint out to white (play test 2026-11-22)
 	spot.Color = LAMP_COLOR
 	spot.Shadows = true
 	spot.Parent = housing
@@ -112,8 +112,9 @@ end
 
 -- The game's name as the menu shows it (Client/MainMenu: UNTITLED in white, HIGHWAY in accent).
 local function logo(accent: Color3, parent: Instance)
-	-- Flat sign on a curved wall: far enough in that its ends clear the wall panels.
-	local board = onRing(ROOM_RADIUS - 3.8, 0, 17, Vector3.new(32, 8, 0.4), {
+	-- Flat sign on a curved wall: far enough in that its ends clear the wall panels. Low enough to
+	-- sit just above the car in the menu shot (higher, it hid behind the top bar).
+	local board = onRing(ROOM_RADIUS - 3.8, 0, 11.5, Vector3.new(32, 8, 0.4), {
 		Name = "LogoBoard",
 		Color = Color3.fromRGB(12, 12, 16),
 	}, parent)
@@ -148,7 +149,7 @@ local function logo(accent: Color3, parent: Instance)
 	sub.TextScaled = true
 	sub.Parent = gui
 	-- Accent underline below the board.
-	onRing(ROOM_RADIUS - 3.7, 0, 12.4, Vector3.new(30, 0.3, 0.3), {
+	onRing(ROOM_RADIUS - 3.7, 0, 6.9, Vector3.new(30, 0.3, 0.3), {
 		Name = "LogoUnderline",
 		Color = accent,
 		Material = Enum.Material.Neon,
@@ -240,7 +241,7 @@ function MenuShowroom.Build(accent: Color3)
 	fill.CFrame = CFrame.new(origin + Vector3.new(-10, 14, 0))
 	local fillLight = Instance.new("PointLight")
 	fillLight.Range = 60
-	fillLight.Brightness = 0.9
+	fillLight.Brightness = 0.6
 	fillLight.Color = Color3.fromRGB(205, 220, 255)
 	fillLight.Parent = fill
 	for _, side in { -1, 1 } do
