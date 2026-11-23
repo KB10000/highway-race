@@ -1,7 +1,7 @@
 --!strict
 -- Main-menu backdrop (Client/MainMenu): while the menu is up the camera tours the map in slow
 -- cinematic shots: the downtown skyline from the air, golden hour on the raised beltway, the
--- farmland round the farm station, your own car, inside the tunnel, down at street level in
+-- farmland round the farm station, your car in the showroom, inside the tunnel, down at street level in
 -- the city and an interchange from above. Each shot dollies or orbits for a few seconds,
 -- then dips through black (with a blur) into the next.
 --
@@ -24,6 +24,7 @@ local TweenService = game:GetService("TweenService")
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local CityLayout = require(ReplicatedStorage.Shared.CityLayout)
 local MapPlan = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("MapPlan")) :: any
+local MenuShowroom = require(script.Parent:WaitForChild("MenuShowroom"))
 local Highway = Contract.Highway
 
 local player = Players.LocalPlayer
@@ -195,19 +196,20 @@ local function buildShots(showcase: () -> CFrame?): { Shot }
 		table.insert(shots, shot)
 	end
 
-	-- 4. Your car (Client/MainMenu's showcase, the avatar beside it): a slow half orbit.
+	-- 4. Your car in the showroom (Client/MenuShowroom; MainMenu's showcase, the avatar beside
+	-- it): a slow half orbit round the turntable, the logo wall behind.
 	do
 		local shot: Shot = {
 			name = "YOUR RIDE",
-			focus = Highway.Point(170, 33),
+			focus = MenuShowroom.Origin.Position,
 			fov = 50,
 			tint = Color3.fromRGB(255, 246, 236),
-			saturation = 0.1,
-			contrast = 0.06,
+			saturation = 0.12,
+			contrast = 0.08,
 			dof = true,
-			flows = beltwayFlows(170, 1200),
+			prepare = MenuShowroom.IsBuilt,
 			camera = function(t)
-				local car = showcase() or Highway.FrameAt(170, 33)
+				local car = showcase() or MenuShowroom.CarCFrame()
 				local angle = math.rad(150) + smooth(t) * math.rad(70)
 				local target = car.Position + Vector3.new(0, 2, 0)
 				local eye = target

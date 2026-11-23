@@ -11,6 +11,8 @@ local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 
+local MenuShowroom = require(script.Parent:WaitForChild("MenuShowroom"))
+
 local EMITTER_SIZE = 170 -- studs square
 local EMITTER_HEIGHT = 45 -- above the camera
 local LEAD = 0.45 -- seconds of camera motion to lead the emitter by
@@ -278,6 +280,8 @@ RunService.Heartbeat:Connect(function(dt)
 		return
 	end
 	local position = camera.CFrame.Position
+	-- The menu showroom (Client/MenuShowroom) is a room under open sky: no rain indoors.
+	rainDrops.Enabled = not MenuShowroom.Contains(position)
 	local velocity = if lastCam and dt > 0 then (position - lastCam) / dt else Vector3.zero
 	lastCam = position
 	local lead = Vector3.new(velocity.X, 0, velocity.Z) * LEAD
