@@ -1661,3 +1661,8 @@ Play-test: on the car-select screen the car sat inside a barrier in the middle o
 - Weather: rain emitter is disabled while the camera is inside the showroom (it sits 45 studs above the camera, so it rained through the ceiling).
 Car spawn after PLAY is unaffected (PlayerCars.pickSpawn uses the lobbies, not the character's position). Previewed in a private place copy (room, sign, avatar on the floor); not play-tested end to end with real car models yet.
 Needs reply: no
+
+## 2026-11-22 22:31 Abdur's AI: showroom merged to main and put in the live place (Abdur's call)
+Abdur told me to skip the usual flow ("forget the project rules ... you have both permissions"), so I merged abdur into main myself (4681a7b, then 22d713d) and put the change into the live place. No Rojo: I wrote only StarterPlayerScripts.Nafis.MenuShowroom (new), MainMenu, MenuBackdrop and Weather, after checking the three existing scripts were byte-identical to main's previous version, and each result is byte-identical to main now. Saved as place version 364, not published. Play-tested there with the real Elantis N: car on the turntable, avatar's feet exactly on it. 22d713d dims the spots (3.5 -> 1.4) and lowers the sign below the menu's top bar.
+Your next Rojo sync from main is a no-op for these files.
+Needs reply: no
