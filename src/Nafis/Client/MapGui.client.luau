@@ -349,6 +349,8 @@ local HOTSPOT_STYLE: { [string]: { color: Color3, glyph: string, legend: string 
 	Tunnel = { color = Color3.fromRGB(120, 124, 134), glyph = "U", legend = "Tunnel" },
 	-- Abdur 2026-11-19: drive-in police hideouts (Abdur's Server/Hideouts lists them)
 	Hideout = { color = Color3.fromRGB(40, 200, 90), glyph = "X", legend = "Police hideout" },
+	-- Abdur 2026-11-24: tuning garages, one per car tier (Abdur's Server/TuneGarages lists them)
+	Garage = { color = Color3.fromRGB(235, 60, 170), glyph = "G", legend = "Tuning garage (tier)" },
 }
 local hotspots: { Hotspot } = {}
 
@@ -408,6 +410,17 @@ local function gatherHotspots()
 		for _, h in hideouts:GetChildren() do
 			local at = h:GetAttribute("Position")
 			add(h.Name, "Hideout", if typeof(at) == "Vector3" then at else nil)
+		end
+	end
+	local garages = ReplicatedStorage:FindFirstChild("TuneGarages")
+	if garages then
+		for _, g in garages:GetChildren() do
+			local at = g:GetAttribute("Position")
+			add(
+				`{g.Name} (cars up to tier {g:GetAttribute("Tier")})`,
+				"Garage",
+				if typeof(at) == "Vector3" then at else nil
+			)
 		end
 	end
 end

@@ -22,6 +22,7 @@ local MapPlan = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Ma
 local DistrictKinds = require(script.Parent.DistrictKinds)
 local BuildingDoors = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("BuildingDoors"))
 local Hideouts = require(script.Parent.Hideouts)
+local TuneGarages = require(script.Parent.TuneGarages)
 local Interiors = require(script.Parent.Interiors)
 local PropKit = require(script.Parent.PropKit)
 
@@ -1304,6 +1305,18 @@ function DistrictBuilder.Start()
 				overlap
 			) == 0
 		end)
+		-- The four downtown tuning garages (Server/TuneGarages): free blocks only, no supertall.
+		local garageAt = TuneGarages.Choose(plan.blocks, function(i, b)
+			if hideoutAt[i] then
+				return false
+			end
+			local cx, ca = (b.x0 + b.x1) / 2, (b.a0 + b.a1) / 2
+			return #workspace:GetPartBoundsInBox(
+				CFrame.new(cx, 50, -ca),
+				Vector3.new(b.x1 - b.x0, 80, b.a1 - b.a0),
+				overlap
+			) == 0
+		end)
 		for bi, b in plan.blocks do
 			currentZone = b.zone
 			local w, d = b.x1 - b.x0, b.a1 - b.a0
@@ -1323,7 +1336,11 @@ function DistrictBuilder.Start()
 			end
 			local bounds = { b.x0, b.a0, b.x1, b.a1 }
 			local hideKind = hideoutAt[bi]
-			if hideKind and Hideouts.Build(KIT, model, b, hideKind, bi) then
+			local garageTier = garageAt[bi]
+			if garageTier and TuneGarages.Build(KIT, model, b, garageTier) then
+				buildings += 1
+				model.Name = `TuneGarage_{garageTier}`
+			elseif hideKind and Hideouts.Build(KIT, model, b, hideKind, bi) then
 				hideouts += 1
 				buildings += 1
 				-- the rest of a wide block: trees along the hall
@@ -1545,6 +1562,10 @@ function DistrictBuilder.Start()
 				task.wait()
 			end
 		end
+
+		-- The farmland spawn's tier-1 garage, beside the lane behind fuel station 1.
+		currentZone = "Rural"
+		TuneGarages.BuildFarm(KIT, ruralFolder)
 
 		local summary = {}
 		local total = 0

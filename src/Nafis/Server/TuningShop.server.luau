@@ -3,8 +3,7 @@
 -- validates every request, charges cash, saves to PlayerData.Tune and re-applies the tune to the
 -- car the player is driving. API at the top of Shared/Tuning.
 --
--- Purchases must happen inside the tuning shop once it exists: the "TuningShop" player attribute
--- (set by the shop's drive-in zone) is required when REQUIRE_IN_SHOP is true.
+-- Purchases only happen inside a tuning garage of the car's tier or higher (garageBlocked below).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,7 +14,25 @@ local Tuning = require(ReplicatedStorage.Nafis.Tuning)
 local PlayerData = require(script.Parent.PlayerData)
 
 local MIN_INTERVAL = 0.2 -- seconds between paid / changing requests per player
-local REQUIRE_IN_SHOP = false -- flip on when the warehouse drive-in zone is live
+
+-- Tuning only inside a garage (Abdur 2026-11-24). Abdur's Server/TuneGarages sets the player
+-- attribute "GarageTier" (1..5) while the car is in a garage's bay; a garage tunes cars of its
+-- tier and below. The highway warehouse (TuningShopBuilding, attribute "TuningShop") takes any car.
+-- Returns why the change is refused, or nil.
+local function garageBlocked(player: Player, carId: string): string?
+	if player:GetAttribute("TuningShop") then
+		return nil
+	end
+	local garageTier = player:GetAttribute("GarageTier")
+	if typeof(garageTier) ~= "number" then
+		return "Drive into a tuning garage first"
+	end
+	local carTier = (CarConfig.Vehicles[carId] :: any).Tier or 1
+	if carTier > garageTier then
+		return `This garage tunes tier {garageTier} cars and below; yours is tier {carTier}`
+	end
+	return nil
+end
 
 local remote = Instance.new("RemoteFunction")
 remote.Name = "Nafis_Tuning"
@@ -319,8 +336,9 @@ remote.OnServerInvoke = function(player: Player, action: any, carId: any, a: any
 		end
 		lastGet[player] = now
 	else
-		if REQUIRE_IN_SHOP and not player:GetAttribute("TuningShop") then
-			return result(player, carId, false, "Drive into the tuning shop first")
+		local blocked = garageBlocked(player, carId)
+		if blocked then
+			return result(player, carId, false, blocked)
 		end
 		local now = os.clock()
 		if lastRequest[player] and now - lastRequest[player] < MIN_INTERVAL then

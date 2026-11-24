@@ -19,6 +19,7 @@ local CountrysidePlanter = require(script.Parent.CountrysidePlanter)
 local NitroDemolition = require(script.Parent.NitroDemolition)
 local NpcRigs = require(script.Parent.NpcRigs)
 local DistrictBuilder = require(script.Parent.DistrictBuilder)
+local TuneGarages = require(script.Parent.TuneGarages)
 local Unstick = require(script.Parent.Unstick)
 local TyreRepair = require(script.Parent.TyreRepair)
 local MapRebuild = require(script.Parent.MapRebuild)
@@ -43,6 +44,7 @@ NitroDemolition.Start() -- nitro blasts straight through cars (Rocket League sty
 Unstick.Start() -- "Stuck? Press R": puts a wedged car back on the nearest lane (after Police)
 TyreRepair.Start() -- pay to repair blown tyres from spike strips (Contract.SpendCash)
 DistrictBuilder.Start() -- fills MapPlan's blocks: downtown towers, industry, hoods, ghettos, suburbs, farms, fields
+TuneGarages.Start() -- GarageTier / GarageName while a car is in a tuning garage (built by DistrictBuilder)
 require(script.Parent.ShadowPass).Start() -- after the districts: small / neon / see-through props stop casting shadows
 
 -- The live coach (Client/Tutorial) asks for a short 1-star chase to teach escaping. Only

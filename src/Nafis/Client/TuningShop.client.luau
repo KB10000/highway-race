@@ -278,9 +278,46 @@ local function showToast(text: string, good: boolean)
 	end)
 end
 
--- Tuning is reached only from the garage: the garage panel sets the LocalPlayer attribute
--- "GarageMode" while it is open and fires "OpenTuning" from its TUNE button. There is no TUNE
--- button or T key on the main HUD any more.
+-- Tuning happens only inside a tuning garage (Abdur 2026-11-24): Abdur's Server/TuneGarages sets
+-- the player attributes "GarageTier" / "GarageName" while the car is in a garage's bay (the
+-- highway warehouse sets "TuningShop"). Only then does the TUNE button (menu bar, T key) show; the
+-- garage panel's TUNE button fires "OpenTuning". A garage tunes cars of its tier and below; the
+-- server checks the same (Server/TuningShop garageBlocked).
+local UiKit = require(player:WaitForChild("PlayerScripts"):WaitForChild("Abdur"):WaitForChild("UiKit")) :: any
+local tuneButton: TextButton = UiKit.MenuButton("TuneButton", "TUNE", "T", 8)
+tuneButton.BackgroundColor3 = C.Accent
+tuneButton.BackgroundTransparency = 0
+tuneButton.Visible = false
+
+-- Banner at the top of the screen while you're in a garage (and why you can't tune, if so).
+local hintGui = make("ScreenGui", {
+	Name = "TuneGarageHint",
+	ResetOnSpawn = false,
+	IgnoreGuiInset = true,
+	Parent = player:WaitForChild("PlayerGui"),
+})
+local hint = make("TextLabel", {
+	BackgroundColor3 = C.Panel,
+	BackgroundTransparency = 0.15,
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, 64),
+	Size = UDim2.new(0.9, 0, 0, 30),
+	Font = FONT_BOLD,
+	TextSize = 14,
+	TextWrapped = true,
+	TextColor3 = C.Text,
+	Visible = false,
+	Parent = hintGui,
+})
+make("UICorner", { CornerRadius = UDim.new(0, 8), Parent = hint })
+make("UISizeConstraint", { MaxSize = Vector2.new(560, 30), Parent = hint })
+make("UIStroke", {
+	Color = C.Accent,
+	Thickness = 1.5,
+	ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	Parent = hint,
+})
+local hintFlash = 0 -- os.clock() until which a refusal message replaces the banner
 
 ------------------------------------------------------------------------------------------------
 -- State
@@ -354,6 +391,87 @@ local function fittedExhaust(): { [string]: string }
 		end
 	end
 	return map
+end
+
+-- Live look preview (Abdur 2026-11-24): tapping a LOOKS option shows it on your car right away,
+-- locally (nothing replicates), until you FIT it or CANCEL / switch tab / close, which puts the
+-- car back exactly as it was. Part names are the car contract's (Shared/Tuning.ApplyCosmetics).
+local PREVIEW_PARTS: { [string]: string } =
+	{ Headlights = "Headlights", Rims = "Rims", Tint = "Glass", Interior = "Interior" }
+local preview: { group: string, option: any }? = nil
+local previewColours: { [BasePart]: Color3 } = {} -- part -> colour before the preview
+local previewLight: PointLight? = nil
+local dimmedGlow: PointLight? = nil -- the car's own underglow, switched off locally while previewing
+
+local function carRoot(): BasePart?
+	if not car then
+		return nil
+	end
+	local root = (car :: any).PrimaryPart or car:FindFirstChild("Chassis", true)
+	return if root and root:IsA("BasePart") then root else nil
+end
+
+local function clearPreview(restore: boolean)
+	if restore then
+		for part, colour in previewColours do
+			if part.Parent then
+				part.Color = colour
+			end
+		end
+	end
+	table.clear(previewColours)
+	if previewLight then
+		previewLight:Destroy()
+		previewLight = nil
+	end
+	if dimmedGlow then
+		if dimmedGlow.Parent then
+			dimmedGlow.Enabled = true
+		end
+		dimmedGlow = nil
+	end
+	preview = nil
+end
+
+local function showPreview(groupId: string, option: any)
+	clearPreview(true)
+	if not car then
+		return
+	end
+	preview = { group = groupId, option = option }
+	if groupId == "Underglow" then
+		local root = carRoot()
+		if not root then
+			return
+		end
+		local own = root:FindFirstChild("CosUnderglow")
+		if own and own:IsA("PointLight") then
+			own.Enabled = false
+			dimmedGlow = own
+		end
+		if option.Color then
+			local light = Instance.new("PointLight")
+			light.Name = "PreviewUnderglow"
+			light.Range = 16
+			light.Brightness = 3
+			light.Shadows = false
+			light.Color = option.Color
+			light.Parent = root
+			previewLight = light
+		end
+		return
+	end
+	local partName = PREVIEW_PARTS[groupId]
+	if not partName then
+		return
+	end
+	for _, d in car:GetDescendants() do
+		if d.Name == partName and d:IsA("BasePart") then
+			previewColours[d] = d.Color
+			local stock = d:GetAttribute("StockColor")
+			d.Color = option.Color or (if typeof(stock) == "Color3" then stock else d.Color)
+		end
+	end
 end
 
 -- Rev sweep for previews and the dyno: drives PreviewRpm (CarController -> CarSounds).
@@ -444,6 +562,7 @@ local function buildHotspots()
 			make("UICorner", { CornerRadius = UDim.new(0, 14), Parent = b })
 			make("UIStroke", { Color = C.Accent, Thickness = 1.5, Parent = b })
 			b.Activated:Connect(function()
+				clearPreview(true)
 				tab = spot.tab
 				selected = nil
 				orbit.yaw, orbit.pitch, orbit.zoom = 0, 0, 1
@@ -1014,13 +1133,52 @@ local function renderDrivetrain()
 	renderGroups({ "Transmission" })
 end
 
--- LOOKS: colour swatches per group; tap to buy (Stock puts the factory part back for free).
+-- LOOKS: colour swatches per group. Tap one to see it on the car (live preview), then FIT to buy
+-- it or CANCEL to put the car back (Stock puts the factory part back for free).
 local function renderLooks()
-	label(content, "LEDs, wheels, glass and interior. Paint colours and finishes are in the paint shop.", 13, C.Muted)
+	label(
+		content,
+		"LEDs, wheels, glass and interior. Tap a colour to see it on your car, then FIT or CANCEL. Paint is in the paint shop.",
+		13,
+		C.Muted
+	)
 	for _, group in state.Cosmetics or {} do
 		local c = card()
 		label(c, string.upper(group.Name), 14, C.Text, true)
 		label(c, group.Explain, 12, C.Muted)
+		local current = preview
+		if current and current.group == group.Id then
+			local option = current.option
+			label(c, `Previewing: {option.Name} on your car`, 13, C.Accent, true)
+			local row = hrow(c)
+			local can = state.Cash >= option.Price
+			local fit = button(
+				row,
+				if option.Price == 0 then "BACK TO STOCK" else `FIT {money(option.Price)}`,
+				if can then C.Accent else C.RowHot,
+				150
+			)
+			fit.Activated:Connect(function()
+				-- Keep the previewed colours on screen; the server now paints the same ones.
+				call("BuyCosmetic", group.Id, option.Id)
+				-- Bought: the server paints the same colours, so keep them. Refused: put the car back.
+				local bought = false
+				for _, g in state and state.Cosmetics or {} do
+					for _, o in g.Options do
+						if g.Id == group.Id and o.Id == option.Id and o.Fitted then
+							bought = true
+						end
+					end
+				end
+				clearPreview(not bought)
+				render()
+			end)
+			local cancel = button(row, "CANCEL", C.RowHot, 100)
+			cancel.Activated:Connect(function()
+				clearPreview(true)
+				render()
+			end)
+		end
 		local grid = make("Frame", {
 			BackgroundTransparency = 1,
 			Size = UDim2.fromScale(1, 0),
@@ -1049,11 +1207,23 @@ local function renderLooks()
 				Parent = grid,
 			})
 			make("UICorner", { CornerRadius = UDim.new(0, 6), Parent = swatch })
+			local previewing = current ~= nil and current.group == group.Id and current.option.Id == option.Id
 			if option.Fitted then
 				make("UIStroke", { Color = C.Fitted, Thickness = 2, Parent = swatch })
-			else
+				-- tapping the fitted one drops a preview of this group
 				swatch.Activated:Connect(function()
-					call("BuyCosmetic", group.Id, option.Id)
+					if current and current.group == group.Id then
+						clearPreview(true)
+						render()
+					end
+				end)
+			else
+				if previewing then
+					make("UIStroke", { Color = C.Accent, Thickness = 3, Parent = swatch })
+				end
+				swatch.Activated:Connect(function()
+					showPreview(group.Id, option)
+					render()
 				end)
 			end
 		end
@@ -1067,6 +1237,7 @@ for _, name in TABS do
 	b.TextSize = 11
 	b.LayoutOrder = table.find(TABS, name) or 0
 	b.Activated:Connect(function()
+		clearPreview(true)
 		tab = name
 		selected = nil
 		orbit.yaw, orbit.pitch, orbit.zoom = 0, 0, 1
@@ -1124,24 +1295,60 @@ local function close()
 	player:SetAttribute("InTuning", nil)
 	player:SetAttribute("PreviewRpm", nil)
 	player:SetAttribute("PreviewThrottle", nil)
-	-- Put the real (server) tune sound back.
+	-- Put the real (server) tune sound and looks back.
 	if car and carId and state then
 		previewSound(fittedExhaust())
 	end
+	clearPreview(true)
 	state, carId, car, selected = nil, nil, nil, nil
 end
 
-local function canOpen(): boolean
-	local c = myCar()
-	if not c or player:GetAttribute("InMenu") or not player:GetAttribute("GarageMode") then
-		return false
+-- Is the car in a garage that may tune it? Returns nil, or why not (shown in the banner).
+local function garageProblem(c: Model?): string?
+	if player:GetAttribute("TuningShop") then
+		return nil
 	end
+	local garageTier = player:GetAttribute("GarageTier")
+	if typeof(garageTier) ~= "number" then
+		return "Drive into a tuning garage (G on the map) to tune"
+	end
+	local id = c and c:GetAttribute("VehicleId")
+	local vehicle = if typeof(id) == "string" then CarConfig.Vehicles[id] else nil
+	local carTier = vehicle and (vehicle :: any).Tier or 1
+	if carTier > garageTier then
+		return `Tier {carTier} car: this garage only tunes up to tier {garageTier}. Find a tier {carTier}+ garage on the map`
+	end
+	return nil
+end
+
+local function stopped(c: Model): boolean
 	local speed = tonumber(c:GetAttribute(Contract.Attributes.Speed)) or 0
 	return math.abs(speed) < 4
 end
 
+local function canOpen(): boolean
+	local c = myCar()
+	if not c or player:GetAttribute("InMenu") or garageProblem(c) then
+		return false
+	end
+	return stopped(c)
+end
+
 local function open()
-	if isOpen or not canOpen() then
+	if isOpen then
+		return
+	end
+	if not canOpen() then
+		local c = myCar()
+		local why = if c then garageProblem(c) else nil
+		if c and not why and not stopped(c) then
+			why = "Stop the car to tune"
+		end
+		if why then
+			hint.Text = why
+			hint.TextColor3 = C.Bad
+			hintFlash = os.clock() + 3
+		end
 		return
 	end
 	car = myCar()
@@ -1173,14 +1380,17 @@ if RunService:IsStudio() then
 end
 
 closeButton.Activated:Connect(close)
--- The garage's TUNE button sets "OpenTuning" (to a fresh value each press); open() still
--- refuses unless the garage is open (GarageMode) and the car is stopped.
+tuneButton.Activated:Connect(open)
+-- The garage panel's TUNE button sets "OpenTuning" (to a fresh value each press); open() still
+-- refuses unless the car is stopped in a garage that takes its tier.
 player:GetAttributeChangedSignal("OpenTuning"):Connect(open)
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed or UserInputService:GetFocusedTextBox() then
 		return
 	end
-	if input.KeyCode == Enum.KeyCode.Escape and isOpen then
+	if input.KeyCode == Enum.KeyCode.T and not isOpen and player:GetAttribute("GarageTier") then
+		open()
+	elseif input.KeyCode == Enum.KeyCode.Escape and isOpen then
 		close()
 	end
 end)
@@ -1227,9 +1437,32 @@ UserInputService.TouchPinch:Connect(function(_, scale, _, _, processed)
 	end
 end)
 
--- Close the shop if the car goes away.
+-- Close the shop if the car goes away or leaves the garage; the TUNE button and the banner only
+-- while the car is in a garage.
 RunService.Heartbeat:Connect(function()
-	if isOpen and (not car or not car.Parent) then
+	if isOpen and (not car or not car.Parent or garageProblem(car)) then
 		close()
+	end
+	local inGarage = player:GetAttribute("GarageTier") ~= nil or player:GetAttribute("TuningShop") == true
+	tuneButton.Visible = inGarage and not isOpen and not player:GetAttribute("InMenu")
+	if os.clock() < hintFlash then
+		hint.Visible = not isOpen
+		return
+	end
+	if inGarage and not isOpen and not player:GetAttribute("InMenu") then
+		local c = myCar()
+		local why = garageProblem(c)
+		local name = player:GetAttribute("GarageName")
+		local where = if typeof(name) == "string"
+			then `{string.upper(name)} · CARS UP TO TIER {player:GetAttribute("GarageTier")}`
+			else "TUNING SHOP"
+		hint.Text = if why
+			then `{where}  ·  {why}`
+			elseif c and not stopped(c) then `{where}  ·  stop to tune`
+			else `{where}  ·  press TUNE (T) to tune your car`
+		hint.TextColor3 = if why then C.Bad else C.Text
+		hint.Visible = true
+	else
+		hint.Visible = false
 	end
 end)

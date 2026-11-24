@@ -222,8 +222,8 @@ function GarageShop.Start()
 		Text = "X",
 	})
 	close.Parent = panel
-	-- Tuning is only reachable from here (the main HUD has no TUNE button). Opening it hands over to
-	-- the tuning shop, which needs "GarageMode" (set while this panel is open) and a stopped car.
+	-- TUNE shows only while the car is in a tuning garage (updateTune below); opening it hands over to
+	-- the tuning shop, which checks the garage's tier and that the car is stopped.
 	local tuneButton = button({
 		Name = "TuneButton",
 		AnchorPoint = Vector2.new(1, 0),
@@ -864,7 +864,7 @@ function GarageShop.Start()
 		carBlurb.Text = if specs and car.Blurb then `{specs}\n{car.Blurb}` else (specs or car.Blurb or "")
 		local tuned = (car :: any).TuneSummary
 		if car.Owned and tuned then
-			carBlurb.Text ..= `\nTUNED: {tuned}  (tune from the TUNE button, stopped)`
+			carBlurb.Text ..= `\nTUNED: {tuned}  (tune it in a tuning garage: G on the map)`
 		end
 		local records = boardText(car.Id)
 		if records then
@@ -1118,8 +1118,17 @@ function GarageShop.Start()
 		end
 	end
 
-	-- TUNE: ask the tuning shop to open (it checks GarageMode and that the car is stopped).
-	-- The garage closes only if the shop actually opened.
+	-- TUNE: only while the car is in a tuning garage (Server/TuneGarages sets GarageTier; the
+	-- highway warehouse sets TuningShop). Asks the tuning shop to open (it checks the garage's
+	-- tier and that the car is stopped); the garage closes only if the shop actually opened.
+	local function updateTune()
+		local localPlayer = Players.LocalPlayer
+		tuneButton.Visible = localPlayer:GetAttribute("GarageTier") ~= nil
+			or localPlayer:GetAttribute("TuningShop") == true
+	end
+	updateTune()
+	Players.LocalPlayer:GetAttributeChangedSignal("GarageTier"):Connect(updateTune)
+	Players.LocalPlayer:GetAttributeChangedSignal("TuningShop"):Connect(updateTune)
 	tuneButton.Activated:Connect(function()
 		local localPlayer = Players.LocalPlayer
 		localPlayer:SetAttribute("OpenTuning", os.clock())
