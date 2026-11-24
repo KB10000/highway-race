@@ -9,6 +9,8 @@
 --   ServerStorage.AbdurDevHook:Invoke("EndChase", player)      (no bank, no bust)
 --   ServerStorage.AbdurDevHook:Invoke("Bank", player)          --> cash
 --   ServerStorage.AbdurDevHook:Invoke("RunScore", player)      --> unbanked score
+--   ServerStorage.AbdurDevHook:Invoke("SetXp", player, 560000)    (no level-up rewards)
+--   ServerStorage.AbdurDevHook:Invoke("OwnAllPaints", player)  (every paint + boost colour)
 --   ServerStorage.AbdurDevHook:Invoke("Witnessed", player)     (a crash / walker hit while wanted)
 --   ServerStorage.AbdurDevHook:Invoke("PoliceConfig", player, "SightDistance", 0) --> old value
 --     (changes the server's Config.Police for this play session only; put it back after)
@@ -26,6 +28,7 @@ end
 local Police = require(script.Parent:WaitForChild("Police"))
 local Scoring = require(script.Parent:WaitForChild("Scoring"))
 local Escalation = require(script.Parent:WaitForChild("Escalation"))
+local Progression = require(script.Parent:WaitForChild("Progression"))
 
 local hook = Instance.new("BindableFunction")
 hook.Name = "AbdurDevHook"
@@ -54,6 +57,28 @@ local commands: { [string]: (Player, ...any) -> any } = {
 	end,
 	RunScore = function(player)
 		return Scoring.GetRunScore(player)
+	end,
+	SetXp = function(player, xp)
+		return Progression.DevSetXp(player, tonumber(xp) or 0)
+	end,
+	OwnAllPaints = function(player)
+		local config = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Config")) :: any
+		local paints = Progression.GetSaved(player, "Paints")
+		local boost = Progression.GetSaved(player, "Boost")
+		if not paints or not boost then
+			return false
+		end
+		paints.owned = if typeof(paints.owned) == "table" then paints.owned else {}
+		for _, paint in config.Paints do
+			paints.owned[paint.Id] = true
+		end
+		boost.owned = if typeof(boost.owned) == "table" then boost.owned else {}
+		for _, color in config.BoostColors do
+			boost.owned[color.Id] = true
+		end
+		Progression.SetSaved(player, "Paints", paints)
+		Progression.SetSaved(player, "Boost", boost)
+		return true
 	end,
 	Witnessed = function(player)
 		Police.Witnessed(player)

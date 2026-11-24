@@ -329,6 +329,19 @@ function Progression.SetSaved(player: Player, key: string, value: { [string]: an
 	end
 end
 
+-- Studio dev hook only (Server/DevHook "SetXp"): sets the saved XP directly, without the
+-- level-up rewards in between. Returns false until the save has loaded.
+function Progression.DevSetXp(player: Player, xp: number): boolean
+	local session = sessions[player]
+	if not session or not session.loaded then
+		return false
+	end
+	session.data.Xp = math.max(math.floor(xp), 0)
+	queueSave(player, session)
+	sendState(player, session)
+	return true
+end
+
 function Progression.Start()
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	for _, player in Players:GetPlayers() do
