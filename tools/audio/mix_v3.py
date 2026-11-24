@@ -491,6 +491,10 @@ def build_layers(spec, report, cache, out):
             parts.append(y)
         if not parts:
             continue
+        # One take per layer (the pick, or the first listed): chaining different takes made each
+        # loop swap recordings every few seconds, so the engine flipped back and forth as it revved
+        # (Nafis, 2026-11-24). A single looped take keeps one steady character per layer.
+        parts = parts[:1]
         z = seamless(xfade_chain(parts, rate, fade=0.4)[: int(MAX_LADDER_SECS * rate)], rate, 0.4)
         z = level(z, rate, pyln.Meter(rate), True, LOOP_LUFS)
         save(z, rate, os.path.join(dst, name + ".mp3"))
