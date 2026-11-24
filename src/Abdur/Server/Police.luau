@@ -972,11 +972,11 @@ local function spawnSpikes(chase: Chase, playerBody: BasePart, now: number)
 		strip.Parent = getFolder()
 		table.insert(models, strip)
 		laneSet[lane] = true
-		-- Easy to spot: a yellow outline on the strip, a glowing stripe across the lane and a
-		-- SPIKES sign above it (see PoliceConfig.SpikeWarn*).
+		-- Easy to spot without a sign: a soft yellow outline on the strip and a stripe across
+		-- the lane up ahead (the radar shows the strip as a marker).
 		local outline = Instance.new("Highlight")
 		outline.FillColor = SPIKE_WARN_COLOR
-		outline.FillTransparency = 0.5
+		outline.FillTransparency = 0.75
 		outline.OutlineColor = Color3.new(1, 1, 1)
 		outline.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 		outline.Parent = strip
@@ -988,39 +988,14 @@ local function spawnSpikes(chase: Chase, playerBody: BasePart, now: number)
 		stripe.CanTouch = false
 		stripe.Material = Enum.Material.Neon
 		stripe.Color = SPIKE_WARN_COLOR
-		stripe.Transparency = 0.1
-		stripe.Size = Vector3.new(Highway.LaneWidth - 1, 0.2, 8)
+		stripe.Transparency = 0.35
+		stripe.Size = Vector3.new(Highway.LaneWidth - 1, 0.2, 5)
 		stripe.CFrame = CFrame.lookAt(
 			position + Vector3.new(0, 0.25, 0),
 			position + Vector3.new(0, 0.25, 0) + frameDirection(frame, along)
 		)
 		stripe.Parent = getFolder()
 		table.insert(models, stripe)
-		local sign = Instance.new("Part")
-		sign.Name = "SpikeSign"
-		sign.Anchored = true
-		sign.CanCollide = false
-		sign.CanQuery = false
-		sign.CanTouch = false
-		sign.Transparency = 1
-		sign.Size = Vector3.new(1, 1, 1)
-		sign.Position = position + Vector3.new(0, PoliceConfig.SpikeWarnHeight, 0)
-		sign.Parent = getFolder()
-		local billboard = Instance.new("BillboardGui")
-		billboard.Size = UDim2.fromOffset(190, 46)
-		billboard.AlwaysOnTop = true
-		billboard.MaxDistance = PoliceConfig.SpikeWarnStudsAhead
-		billboard.Parent = sign
-		local label = Instance.new("TextLabel")
-		label.Size = UDim2.fromScale(1, 1)
-		label.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
-		label.BackgroundTransparency = 0.2
-		label.TextColor3 = SPIKE_WARN_COLOR
-		label.Font = Enum.Font.GothamBlack
-		label.TextScaled = true
-		label.Text = "⚠ SPIKES"
-		label.Parent = billboard
-		table.insert(models, sign)
 		-- A flare at the lane edge just past the strip, like an officer laid it.
 		local flare = spawnFlare(framePoint(frame, along + 6, LANE_CENTRES[lane] + 6), frame)
 		flare:SetAttribute(Names.Attributes.Roadblock, nil)

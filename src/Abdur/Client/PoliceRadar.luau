@@ -68,7 +68,7 @@ local MARK_SIZES: { [MarkKind]: Vector2 } = {
 	Interceptor = Vector2.new(0.2, 0.03),
 	Roadblock = Vector2.new(0.24, 0.012),
 	Sawhorse = Vector2.new(0.16, 0.008),
-	Spikes = Vector2.new(0.24, 0.008),
+	Spikes = Vector2.new(0.24, 0.022),
 	Traffic = Vector2.new(0.14, 0.02),
 }
 

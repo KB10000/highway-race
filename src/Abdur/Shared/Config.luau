@@ -817,10 +817,6 @@ Config.Police = {
 	SpikeAhead = 600, -- studs ahead of the player (far enough to see and steer around them)
 	SpikeMaxLanes = 2, -- never more than this many lanes (and never all of them)
 	SpikeLifetime = 25,
-	-- Easy to see: a glowing yellow stripe across the lanes, a "SPIKES" sign above the strip,
-	-- and a yellow outline on the strip itself (all visible from far off).
-	SpikeWarnStudsAhead = 700, -- the sign is shown only within this distance of the player
-	SpikeWarnHeight = 9, -- studs above the road for the SPIKES sign
 	-- Heavy police (more than 3 stars: "Tough" cruisers). Hard to wreck by ramming and only
 	-- wreck from a close blast; a wreck often burns out instead of exploding.
 	ToughFromStars = 4,
