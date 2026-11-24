@@ -19,6 +19,7 @@ local Config = require(AbdurShared:WaitForChild("Config"))
 local Names = require(AbdurShared:WaitForChild("Names"))
 local Settings = require(script.Parent.Settings)
 local UiKit = require(script.Parent.UiKit)
+local CrateModel = require(script.Parent.CrateModel)
 
 local Colors = UiKit.Colors
 local TOGGLE_KEY = Enum.KeyCode.B
@@ -406,6 +407,66 @@ function MysteryBox.Start()
 		NumberSequenceKeypoint.new(1, 0.9),
 	})
 	edgeFade.Parent = window
+
+	-- The crate: a 3D model in the window's spot that opens (lid lifts, camera orbits) before
+	-- the roll. Skip is not offered here, so the lid always gets its beat.
+	local crateView = Instance.new("ViewportFrame")
+	crateView.Name = "Crate"
+	crateView.AnchorPoint = Vector2.new(0.5, 0.5)
+	crateView.Position = UDim2.fromScale(0.5, 0.45)
+	crateView.Size = UDim2.new(1, 0, 0, 190)
+	crateView.BackgroundTransparency = 1
+	crateView.Visible = false
+	crateView.ZIndex = 11
+	local crateCamera = Instance.new("Camera")
+	crateCamera.FieldOfView = 40
+	crateCamera.Parent = crateView
+	crateView.CurrentCamera = crateCamera
+	crateView.Parent = overlay
+	local crateModel: Model? = nil
+	local crateLight = Instance.new("PointLight")
+	crateLight.Brightness = 2
+	crateLight.Range = 24
+
+	-- Shows the crate for boxId: the lid lifts with an ease, the camera swings round to it.
+	local function openCrate(boxId: string)
+		if crateModel then
+			crateModel:Destroy()
+		end
+		local model, setOpen = CrateModel.Build(boxId)
+		model.Parent = crateView
+		crateLight.Parent = model.PrimaryPart
+		crateModel = model
+		window.Visible = false
+		for _, arrow in pointers do
+			arrow.Visible = false
+		end
+		crateView.Visible = true
+		local lift = Instance.new("NumberValue")
+		lift.Value = 0
+		local function aim(value: number)
+			setOpen(value)
+			local angle = value * 0.9
+			local eye = Vector3.new(math.sin(angle) * 11, 4.5, math.cos(angle) * 11)
+			crateCamera.CFrame = CFrame.lookAt(eye, Vector3.new(0, 2, 0))
+		end
+		aim(0)
+		local changed = lift.Changed:Connect(aim)
+		local tween = TweenService:Create(lift, TweenInfo.new(1.1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+			Value = 1,
+		})
+		tween:Play()
+		play("rbxasset://sounds/electronicpingshort.wav", 0.25, 0.7)
+		tween.Completed:Wait()
+		task.wait(0.35)
+		changed:Disconnect()
+		lift:Destroy()
+		crateView.Visible = false
+		window.Visible = true
+		for _, arrow in pointers do
+			arrow.Visible = true
+		end
+	end
 
 	-- Reveal ------------------------------------------------------------------------------
 	local reveal = frame({
@@ -1125,6 +1186,7 @@ function MysteryBox.Start()
 		local finalX = -((stop - 1) * step + CARD_WIDTH / 2 + jitter)
 		strip.Position = UDim2.new(0.5, 0, 0, 10)
 		overlay.Visible = true
+		openCrate(boxId)
 		skipHint.Text = skipText()
 		skipHint.Visible = true
 		panel.Visible = false
