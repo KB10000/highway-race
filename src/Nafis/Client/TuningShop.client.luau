@@ -465,11 +465,24 @@ local function showPreview(groupId: string, option: any)
 	if not partName then
 		return
 	end
+	-- What CANCEL puts back: the fitted option's colour, else the part's stock colour (not just
+	-- the current colour: at night NightLights has the headlight lens glowing white).
+	local fittedColour: Color3? = nil
+	for _, g in state and state.Cosmetics or {} do
+		if g.Id == groupId then
+			for _, o in g.Options do
+				if o.Fitted then
+					fittedColour = o.Color
+				end
+			end
+		end
+	end
 	for _, d in car:GetDescendants() do
 		if d.Name == partName and d:IsA("BasePart") then
-			previewColours[d] = d.Color
 			local stock = d:GetAttribute("StockColor")
-			d.Color = option.Color or (if typeof(stock) == "Color3" then stock else d.Color)
+			local stockColour = if typeof(stock) == "Color3" then stock else d.Color
+			previewColours[d] = fittedColour or stockColour
+			d.Color = option.Color or stockColour
 		end
 	end
 end

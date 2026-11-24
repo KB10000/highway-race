@@ -331,6 +331,27 @@ type CarEntry = { car: Model, head: BasePart, body: BasePart, d: number }
 local carScratch: { CarEntry } = {}
 local CAR_TAGS = { "TrafficCar", "PlayerCar", "PoliceCar" }
 local lensDay: { [BasePart]: Color3 } = setmetatable({}, { __mode = "k" }) :: any
+-- The colour this script last put on each lens. If the lens no longer has it, something else
+-- (the server's cosmetics, the tuning preview) repainted it: that is the new daytime colour.
+local lensWritten: { [BasePart]: Color3 } = setmetatable({}, { __mode = "k" }) :: any
+local function sameColour(a: Color3, b: Color3): boolean
+	return math.abs(a.R - b.R) < 0.002 and math.abs(a.G - b.G) < 0.002 and math.abs(a.B - b.B) < 0.002
+end
+local function lensColour(head: BasePart): Color3
+	local written = lensWritten[head]
+	if not lensDay[head] or not written or not sameColour(head.Color, written) then
+		lensDay[head] = head.Color
+	end
+	return lensDay[head]
+end
+-- Night lens: white, or a bright version of the LED colour when the lens isn't stock.
+local function nightLens(head: BasePart, day: Color3): Color3
+	local stock = head:GetAttribute("StockColor")
+	if typeof(stock) == "Color3" and not sameColour(stock, day) then
+		return day:Lerp(Color3.new(1, 1, 1), 0.2)
+	end
+	return HEAD_GLOW
+end
 local function updateCars(night: boolean, camPos: Vector3)
 	local budget = Quality.Get()
 	local mine = Contract.GetPlayerCar(Players.LocalPlayer)
@@ -386,21 +407,16 @@ local function updateCars(night: boolean, camPos: Vector3)
 				updateThrow(rig, body)
 			end
 		end
-		-- Lamp lenses shine white at night; Server/CarDamage darkens broken ones.
+		-- Lamp lenses shine white at night; Server/CarDamage darkens broken ones. A headlight LED
+		-- colour (Shared/Tuning cosmetics, or the tuning shop's live preview) is kept: by day the
+		-- lens shows it, at night it glows in that colour instead of plain white.
 		if not broken then
-			if lit then
-				if not lensDay[head] then
-					lensDay[head] = head.Color
-				end
-				if head.Color ~= HEAD_GLOW then
-					head.Color = HEAD_GLOW
-				end
-			else
-				local day = lensDay[head]
-				if day and head.Color ~= day then
-					head.Color = day
-				end
+			local day = lensColour(head)
+			local want = if lit then nightLens(head, day) else day
+			if not sameColour(head.Color, want) then
+				head.Color = want
 			end
+			lensWritten[head] = head.Color
 		end
 	end
 end
