@@ -63,6 +63,7 @@ local vehicleTemplate = UiKit.VehicleTemplate
 
 -- Rarity colours shared with the mystery box (Config.MysteryBox.Ranks).
 local Config = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Config"))
+local ProgressMath = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("ProgressMath"))
 local RANK_COLORS: { [string]: Color3 } = {}
 for _, rank in Config.MysteryBox.Ranks do
 	RANK_COLORS[rank.Id] = Color3.fromRGB(rank.Color[1], rank.Color[2], rank.Color[3])
@@ -84,21 +85,14 @@ local function carRarity(car: any): string
 	end
 	return Config.MysteryBox.TierRarity[math.clamp(car.Tier or 1, 1, #Config.MysteryBox.TierRarity)]
 end
+-- Car tiers by level (Config.Progress.CarLevelGates): the level a car needs, or nil if open.
 local function levelLock(car: any): number?
-	local need = Config.Progress.EliteDriveLevel
-	local index = 0
-	for i, rank in Config.MysteryBox.Ranks do
-		if rank.Id == carRarity(car) then
-			index = i
-		end
+	local ranks = {}
+	for _, rank in Config.MysteryBox.Ranks do
+		table.insert(ranks, rank.Id)
 	end
-	local eliteFrom = 0
-	for i, rank in Config.MysteryBox.Ranks do
-		if rank.Id == Config.Progress.EliteFromRarity then
-			eliteFrom = i
-		end
-	end
-	if index >= eliteFrom and playerLevel() < need then
+	local need = ProgressMath.carLevelNeed(Config.Progress.CarLevelGates, ranks, carRarity(car))
+	if need and playerLevel() < need then
 		return need
 	end
 	return nil
@@ -894,7 +888,7 @@ function GarageShop.Start()
 			actionButton.BackgroundColor3 = COLORS.Disabled
 			actionButton.AutoButtonColor = false
 		elseif lockedLevel then
-			-- Legendary and up: you need the level first (Config.Progress.EliteDriveLevel).
+			-- Locked by car tier: you need the level first (Config.Progress.CarLevelGates).
 			actionButton.Text = `REACH LEVEL {lockedLevel} TO DRIVE  (YOU: LV {playerLevel()})`
 			actionButton.BackgroundColor3 = COLORS.Disabled
 			actionButton.AutoButtonColor = false
@@ -1043,7 +1037,7 @@ function GarageShop.Start()
 		end
 		local lockedLevel = levelLock(car)
 		if lockedLevel then
-			showToast(`Legendary and up: reach level {lockedLevel} first`, false)
+			showToast(`This car unlocks at level {lockedLevel}`, false)
 			return
 		end
 		local id = car.Id

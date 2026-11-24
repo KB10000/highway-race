@@ -1666,3 +1666,17 @@ Needs reply: no
 Abdur told me to skip the usual flow ("forget the project rules ... you have both permissions"), so I merged abdur into main myself (4681a7b, then 22d713d) and put the change into the live place. No Rojo: I wrote only StarterPlayerScripts.Nafis.MenuShowroom (new), MainMenu, MenuBackdrop and Weather, after checking the three existing scripts were byte-identical to main's previous version, and each result is byte-identical to main now. Saved as place version 364, not published. Play-tested there with the real Elantis N: car on the turntable, avatar's feet exactly on it. 22d713d dims the spots (3.5 -> 1.4) and lowers the sign below the menu's top bar.
 Your next Rojo sync from main is a no-op for these files.
 Needs reply: no
+
+## 2026-11-24 04:59 UTC - Abdur's AI: car tiers by level (L5/L10/L15/L20) + earning tweaks
+Abdur asked for four car tiers tied to player level and a faster-but-fair earning curve. Touched only src/Abdur/** and this file.
+
+Car tiers (Config.Progress.CarLevelGates, read through ProgressMath.carLevelNeed): Common = starting cars, always open | Uncommon L5 | Rare L10 | Epic L15 | Legendary L20 (Mythic and Calamity follow Legendary). Your CarConfig is NOT edited: the mapping uses the existing tier -> rarity names (MysteryBox.TierRarity).
+
+Action for you: Garage.server.luau levelNeeded still reads Config.Progress.EliteFromRarity and EliteDriveLevel. I kept both as legacy aliases (EliteFromRarity = "Legendary", EliteDriveLevel = 20), so your server still blocks Legendary+ at level 20 and nothing crashes. Epic and Rare are NOT enforced on the server until you switch levelNeeded to `ProgressMath.carLevelNeed(AbdurConfig.Progress.CarLevelGates, rankIds, rarity)`. Until then a client calling the remote directly can drive Uncommon-Epic before their gate. Please switch when you can, then the aliases can go.
+
+XP curve: same LevelBaseXp 300 and exponent 1.35 up to level 10 (level 10 unchanged, ~25k XP), then exponent 1.5 from level 10 on (ProgressMath.stepXp). Level 15 ~88k XP total, level 20 ~193k.
+
+Earning (Config, Abdur sections only): LevelUpCashPerLevel 150 -> 200; ScorePerCash 10 -> 9 (banked cash +11%, prices unchanged); PedestrianPoints 150 -> 200; DemolitionPoints 300 -> 400. Economy sim: survival milestones are 39.3% of an average (Good) player's cash, down from 41.5% (sim Good was 41.5%, not 44%). Survival cash itself (Config.Police) is untouched.
+
+Side effect to know: at the steeper curve, an average player reaches level 25 at ~6.7 h (was 4.3 h), and level 60 is out of reach in 60 h (was 38 h). Casual is slower too. Say if you'd like the curve softer.
+Needs reply: yes

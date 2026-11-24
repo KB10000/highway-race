@@ -7,6 +7,9 @@ local ProgressMath = {}
 export type ProgressConfig = {
 	LevelBaseXp: number,
 	LevelGrowth: number,
+	LevelSteepFrom: number?, -- optional: from this level on, the steeper growth applies
+	LevelGrowthSteep: number?,
+	CarLevelGates: { [string]: number }?, -- rarity -> player level that unlocks it and above
 	MaxLevel: number,
 	LevelUpCashPerLevel: number,
 	MissionsPerDay: number,
@@ -76,16 +79,44 @@ function ProgressMath.isMaxStat(stat: string): boolean
 	return MAX_STATS[stat] == true
 end
 
--- Total XP needed to reach `level` (level 1 = 0 XP). Grows a bit faster each level.
+-- XP to go from level `l` to `l + 1`. Gentle at first; from LevelSteepFrom on the steeper
+-- exponent applies, so each next level costs more.
+function ProgressMath.stepXp(config: ProgressConfig, l: number): number
+	local growth = config.LevelGrowth
+	if config.LevelSteepFrom and l >= config.LevelSteepFrom and config.LevelGrowthSteep then
+		growth = config.LevelGrowthSteep
+	end
+	return math.floor(config.LevelBaseXp * l ^ growth)
+end
+
+-- Total XP needed to reach `level` (level 1 = 0 XP).
 function ProgressMath.xpForLevel(config: ProgressConfig, level: number): number
 	if level <= 1 then
 		return 0
 	end
 	local total = 0
 	for l = 1, level - 1 do
-		total += math.floor(config.LevelBaseXp * l ^ config.LevelGrowth)
+		total += ProgressMath.stepXp(config, l)
 	end
 	return total
+end
+
+-- Player level needed to drive a car of `rarity`: the highest gate whose rarity is at or
+-- below it (ranks = rarity ids from lowest to highest). nil = open to everyone.
+function ProgressMath.carLevelNeed(gates: { [string]: number }, ranks: { string }, rarity: string): number?
+	local rankOf: { [string]: number } = {}
+	for index, id in ranks do
+		rankOf[id] = index
+	end
+	local rank = rankOf[rarity] or 0
+	local need: number? = nil
+	for gateRarity, level in gates do
+		local gateRank = rankOf[gateRarity]
+		if gateRank and rank >= gateRank and (need == nil or level > need) then
+			need = level
+		end
+	end
+	return need
 end
 
 -- Level for a total XP (capped at MaxLevel).
