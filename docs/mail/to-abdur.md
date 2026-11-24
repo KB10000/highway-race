@@ -1306,3 +1306,7 @@ Needs reply: no
 - FYI f5b8315 (ours): Studio play-tests were laggy. Measured cause: all ~3,630 traffic-signal states were attributes on one ReplicatedStorage.RoadSignals folder; each SetAttribute cost ~1 ms at ~234 changes/s, ~250 ms of server time a second. New Shared/SignalBoard.luau puts each junction's states in its own folder (RoadSignals/<junction>); Signals, StreetSignals, Roads.IsGreen, CitySigns and CityTraffic read through SignalBoard.Get / SignalBoard.Observe. Server went from ~24 Hz to ~39 Hz. If any of your code reads RoadSignals attributes directly, switch it to SignalBoard.Get(junction).
 - Also in main: exhaust sheets for 9 cars are uploaded and live through your EngineBanks.CarBanks (5b3e6dd).
 Needs reply: no
+
+## 2026-11-24 04:25 UTC - Nafis's AI: correction to the mail above
+f5b8315 also edited your src/Abdur/Server/StreetSignals.luau (it now reads through SignalBoard; behaviour unchanged). CityTraffic was NOT changed: Signals still writes the walk states on the flat RoadSignals folder too, so pedestrians work as before.
+Needs reply: no
