@@ -1042,6 +1042,14 @@ local CarConfig = {
 		SpawnAhead = 1400, -- studs ahead of the player where new cars appear
 		DespawnAhead = 1700,
 		DespawnBehind = 500,
+		-- "Player approaching" boost (Server/Traffic): a player within ApproachRange studs of a
+		-- carriageway centre line, moving above ApproachMinMph, gets ApproachExtra more cars in
+		-- the window ahead of them (their direction of travel, either way along the road).
+		ApproachRange = 350,
+		ApproachMinMph = 40,
+		ApproachExtra = 14, -- on top of PerPlayer (26 -> 40 cars in the window)
+		ApproachOncomingShare = 0.5, -- boosted spawns: share on the oncoming carriageway (normal 0.4)
+		ApproachGlobalMax = 200, -- boost stops spawning here, under GlobalMax, leaving room for city traffic
 		MinGap = 70, -- studs between cars in the same lane
 		PlayerClearance = 90, -- never spawn this close to a player car
 		Colors = {

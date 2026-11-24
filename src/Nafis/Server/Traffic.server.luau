@@ -77,13 +77,17 @@ type PlayerCar = {
 	along: number,
 	lateral: number,
 	lane: number?,
+	heading: number, -- +1 driving along Highway.Direction, -1 against it (last known when slow)
+	boosted: boolean, -- on or heading to the highway at speed: gets extra traffic ahead
 }
 
 local traffic: { [Model]: TrafficCar } = {}
 local passState: { [Player]: { [Model]: number } } = {}
 local lastCrash: { [Player]: number } = {}
+local lastHeading: { [Player]: number } = {}
 local random = Random.new()
 
+local minBoostSpeed = Units.MphToStudsPerSecond(TrafficConfig.ApproachMinMph)
 local minNearMissSpeed = Units.MphToStudsPerSecond(NearMissConfig.MinPlayerMph)
 
 local function getFolder(): Folder
@@ -127,7 +131,20 @@ local function getPlayerCars(): { PlayerCar }
 		local player = Contract.GetCarOwner(car)
 		if body and player then
 			local along, lateral = Highway.Locate(body.Position)
+			-- Direction of travel along the road; a slow or sideways car keeps its last one.
+			local velocity = body.AssemblyLinearVelocity
+			local speed = velocity.Magnitude
+			local alongSpeed = velocity:Dot(Highway.DirectionAt(along))
+			local heading = lastHeading[player] or 1
+			if speed >= minBoostSpeed and math.abs(alongSpeed) > speed * 0.3 then
+				heading = if alongSpeed >= 0 then 1 else -1
+				lastHeading[player] = heading
+			end
+			-- Within ApproachRange of either carriageway's centre line, moving fast enough.
+			local offRoad = math.min(math.abs(lateral), math.abs(lateral - Highway.GetSouthboundOffset()))
 			table.insert(result, {
+				heading = heading,
+				boosted = speed >= minBoostSpeed and offRoad <= TrafficConfig.ApproachRange,
 				player = player,
 				model = car,
 				body = body,
@@ -471,10 +488,10 @@ local function updateLaneChange(car: TrafficCar, now: number, playerCars: { Play
 	end
 end
 
-local function countNear(along: number): number
+local function countNear(along: number, heading: number): number
 	local count = 0
 	for _, car in traffic do
-		local relative = Highway.Delta(along, car.along)
+		local relative = Highway.Delta(along, car.along) * heading
 		if relative > -TrafficConfig.DespawnBehind and relative < TrafficConfig.DespawnAhead then
 			count += 1
 		end
@@ -490,7 +507,7 @@ local function populate()
 		local keep = false
 		if model.Parent and car.body.Position.Y > Highway.Origin.Y - 50 then
 			for _, playerCar in playerCars do
-				local relative = Highway.Delta(playerCar.along, car.along)
+				local relative = Highway.Delta(playerCar.along, car.along) * playerCar.heading
 				if relative > -TrafficConfig.DespawnBehind and relative < TrafficConfig.DespawnAhead then
 					keep = true
 					break
@@ -504,22 +521,31 @@ local function populate()
 
 	-- Top up each player's window. While it is sparse (just spawned, just
 	-- looped) fill the whole window; otherwise add cars far ahead, out of view.
-	local wanted = math.floor(TrafficConfig.PerPlayer * trafficDensity() + 0.5)
+	-- A player on or heading to the highway at speed gets ApproachExtra more cars in the
+	-- stretch ahead (their direction of travel), capped lower in total (ApproachGlobalMax).
+	local density = trafficDensity()
 	local spawned = 0
 	for _, playerCar in playerCars do
+		local boosted = playerCar.boosted
+		local heading = playerCar.heading
+		local wanted =
+			math.floor((TrafficConfig.PerPlayer + (if boosted then TrafficConfig.ApproachExtra else 0)) * density + 0.5)
+		local cap = if boosted then TrafficConfig.ApproachGlobalMax else TrafficConfig.GlobalMax
 		local attempts = 0
 		while
-			countNear(playerCar.along) < wanted
+			countNear(playerCar.along, heading) < wanted
 			and attempts < 12
 			and spawned < MAX_SPAWNS_PER_TICK
-			and #CollectionService:GetTagged(Contract.Tags.TrafficCar) < TrafficConfig.GlobalMax
+			and #CollectionService:GetTagged(Contract.Tags.TrafficCar) < cap
 		do
 			attempts += 1
-			local sparse = countNear(playerCar.along) < wanted / 2
+			local sparse = countNear(playerCar.along, heading) < wanted / 2
 			local minAhead = if sparse then 150 else TrafficConfig.SpawnAhead * 0.7
-			local along = Highway.Wrap(playerCar.along + random:NextNumber(minAhead, TrafficConfig.SpawnAhead))
+			local along =
+				Highway.Wrap(playerCar.along + heading * random:NextNumber(minAhead, TrafficConfig.SpawnAhead))
 			local lane = random:NextInteger(1, Highway.LaneCount)
-			local south = random:NextNumber() < ONCOMING_SHARE
+			local south = random:NextNumber()
+				< (if boosted then TrafficConfig.ApproachOncomingShare else ONCOMING_SHARE)
 			if canSpawnAt(lane, south, along, playerCars) then
 				spawnTraffic(lane, south, along)
 				spawned += 1
@@ -638,6 +664,7 @@ end)
 game:GetService("Players").PlayerRemoving:Connect(function(player)
 	passState[player] = nil
 	lastCrash[player] = nil
+	lastHeading[player] = nil
 end)
 
 -- After a loop, the player is far from their old traffic: clear pass state so
