@@ -34,7 +34,7 @@ Config.Scoring = {
 	HeatBonusPerStar = 0.2,
 
 	-- Banked score is converted to cash at this rate (score per 1 cash).
-	ScorePerCash = 10,
+	ScorePerCash = 9, -- 2026-11-23: 10 -> 9 (+11% banked cash; prices unchanged)
 
 	-- Drifting (ScoreMath.stepDrift): a slide of DriftMinAngle..DriftMaxAngle degrees
 	-- between facing and moving, at DriftMinMph+. A finished drift joins the combo.
@@ -71,8 +71,8 @@ Config.Scoring = {
 	MultiTakedownMultipliers = { 1, 1.5, 2, 2.5 },
 	-- Smashy stuff (contract v5.1): street props and jumps.
 	SmashPoints = 60, -- per street prop (light pole, sign, traffic light...)
-	PedestrianPoints = 150, -- knocking a walker flying (cartoon, no gore)
-	DemolitionPoints = 300, -- nitro: blasting straight through a traffic car (NitroDemolition)
+	PedestrianPoints = 200, -- knocking a walker flying (cartoon, no gore)
+	DemolitionPoints = 400, -- nitro: blasting straight through a traffic car (NitroDemolition)
 	FuelPumpPoints = 1500, -- hitting a fuel pump (it explodes, Nafis's fuel stations): a BOOM!
 	AirPointsPerSecond = 400, -- big air = this x airTime^1.5 (0.7 s ~ 230, 2 s ~ 1130)
 	NitroPerSmash = 0.03,
@@ -82,8 +82,14 @@ Config.Scoring = {
 -- Progression (Server/Progression, maths in ProgressMath): XP and levels, 3 daily
 -- missions, one-time achievements. Saved in Nafis's Abdur save slot (contract v5).
 Config.Progress = {
-	-- Legendary and higher cars need this player level to drive (play-test 2026-11-15).
-	EliteDriveLevel = 10,
+	-- Car tiers by player level (2026-11-23, Abdur). A car needs the level of the highest gate
+	-- at or below its rarity (ProgressMath.carLevelNeed). Common cars (the starting cars) are
+	-- always open. Mythic and Calamity follow Legendary (level 20).
+	--   Uncommon (starter upgrades) L5 | Rare (mid) L10 | Epic (super) L15 | Legendary (hyper) L20
+	CarLevelGates = { Uncommon = 5, Rare = 10, Epic = 15, Legendary = 20 },
+	-- Legacy aliases read by Nafis's Garage.server (levelNeeded) until it switches to CarLevelGates:
+	-- they keep the server's check at the hyper gate (L20) for Legendary and above.
+	EliteDriveLevel = 20,
 	EliteFromRarity = "Legendary",
 	XpPerSurvivalStarSecond = 1, -- XP for surviving high wanted levels (Police SurvivalCash*)
 	-- XP from play
@@ -94,11 +100,15 @@ Config.Progress = {
 	XpPerNearMiss = 3,
 	XpPerSmash = 5,
 	XpPerAirSecond = 25,
-	-- Levels: level n -> n+1 needs LevelBaseXp * n^LevelGrowth XP.
+	-- Levels: level n -> n+1 needs LevelBaseXp * n^LevelGrowth XP. From LevelSteepFrom on the
+	-- exponent is LevelGrowthSteep instead, so the early levels stay gentle and each next
+	-- level costs more as you climb (2026-11-23).
 	LevelBaseXp = 300, -- level 10 at ~25k XP (~10-15 good runs)
 	LevelGrowth = 1.35,
+	LevelSteepFrom = 10,
+	LevelGrowthSteep = 1.5,
 	MaxLevel = 60,
-	LevelUpCashPerLevel = 150, -- cash on reaching level n = n x this
+	LevelUpCashPerLevel = 200, -- cash on reaching level n = n x this
 	-- Daily missions (new set every UTC day; picked from day + player id)
 	MissionsPerDay = 3,
 	Missions = {

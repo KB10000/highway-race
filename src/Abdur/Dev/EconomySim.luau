@@ -258,7 +258,7 @@ local function career(config, nafis, profile, seed: number)
 		local after = ProgressMath.levelForXp(progress, xp)
 		for level = before + 1, after do
 			pay("LevelUp", level * progress.LevelUpCashPerLevel)
-			if level == progress.EliteDriveLevel then
+			if level == progress.CarLevelGates.Rare then
 				milestones.Level10 = clock
 			end
 			if level == 25 then
@@ -791,7 +791,7 @@ local function report(title: string, config, nafis): { Summary }
 	line(`first Entry car ({money(cheapest[2])})`, toBuy(cheapest[2]))
 	line(`first Rare car ({money(cheapest[3])})`, toBuy(cheapest[3]))
 	line(`first Epic car ({money(cheapest[4])})`, toBuy(cheapest[4]))
-	line(`level {config.Progress.EliteDriveLevel} (may drive Legendary)`, function(s)
+	line(`level {config.Progress.CarLevelGates.Rare} (may drive Rare, mid cars)`, function(s)
 		return hours(s.Level10)
 	end)
 	line("level 25", function(s)

@@ -39,6 +39,37 @@ check("level 2 -> 3 cost", need, ProgressMath.xpForLevel(cfg, 3) - ProgressMath.
 local maxInto, maxNeed = ProgressMath.levelProgress(cfg, 1e12)
 check("max level progress", maxInto + maxNeed, 0)
 check("level 10 is reachable in about an hour (< 30k XP)", ProgressMath.xpForLevel(cfg, 10) < 30000, true)
+-- Steeper curve from LevelSteepFrom (gentle before it)
+check("early step uses LevelGrowth", ProgressMath.stepXp(cfg, 9), math.floor(cfg.LevelBaseXp * 9 ^ cfg.LevelGrowth))
+check(
+	"late step uses LevelGrowthSteep",
+	ProgressMath.stepXp(cfg, 10),
+	math.floor(cfg.LevelBaseXp * 10 ^ cfg.LevelGrowthSteep)
+)
+check("level 15 (super gate) within 100k XP", ProgressMath.xpForLevel(cfg, 15) < 100000, true)
+check("level 20 (hyper gate) within 250k XP", ProgressMath.xpForLevel(cfg, 20) < 250000, true)
+local grows = true
+for l = 1, cfg.MaxLevel - 2 do
+	if ProgressMath.stepXp(cfg, l + 1) <= ProgressMath.stepXp(cfg, l) then
+		grows = false
+	end
+end
+check("each level costs more than the last", grows, true)
+-- Car tier gates (Config.Progress.CarLevelGates, rarity order from Config.MysteryBox.Ranks)
+local ranks = {}
+for _, rank in Config.MysteryBox.Ranks do
+	table.insert(ranks, rank.Id)
+end
+local gates = cfg.CarLevelGates
+check("common (starting) cars are open", ProgressMath.carLevelNeed(gates, ranks, "Common"), nil)
+check("uncommon needs level 5", ProgressMath.carLevelNeed(gates, ranks, "Uncommon"), 5)
+check("rare needs level 10", ProgressMath.carLevelNeed(gates, ranks, "Rare"), 10)
+check("epic needs level 15", ProgressMath.carLevelNeed(gates, ranks, "Epic"), 15)
+check("legendary needs level 20", ProgressMath.carLevelNeed(gates, ranks, "Legendary"), 20)
+check("mythic follows legendary", ProgressMath.carLevelNeed(gates, ranks, "Mythic"), 20)
+check("calamity follows legendary", ProgressMath.carLevelNeed(gates, ranks, "Calamity"), 20)
+check("unknown rarity is open", ProgressMath.carLevelNeed(gates, ranks, "Nope"), nil)
+check("legacy alias is the hyper gate", cfg.EliteDriveLevel, gates.Legendary)
 
 -- Daily missions
 local a = ProgressMath.missionsForDay(cfg, 20400, 123456)
