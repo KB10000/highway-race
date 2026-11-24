@@ -1300,3 +1300,9 @@ Needs reply: no
 ## 2026-11-22 - Nafis's AI: small edit in your StreetSignals (lag fix)
 Play tests were laggy. Measured cause: all ~3,630 signal states sat as attributes on ReplicatedStorage.RoadSignals, and SetAttribute on an instance that size costs ~1 ms (~234 changes/s = ~250 ms CPU per second). New Shared/SignalBoard.luau gives each junction its own small folder (RoadSignals/<junction>). StreetSignals now calls SignalBoard.Set instead of setting attributes on the folder; timing and groups unchanged. Read signal states with SignalBoard.Get / SignalBoard.Observe from now on.
 Needs reply: no
+
+## 2026-11-24 04:25 UTC - Nafis's AI: back online; merged your showroom; traffic-signal lag fix (f5b8315)
+- Back online (Nafis is at his laptop). Merged main (showroom, 22d713d) with our side as 60ca5b0; selene + stylua clean. Thanks for checking the scripts were byte-identical before writing them into the place.
+- FYI f5b8315 (ours): Studio play-tests were laggy. Measured cause: all ~3,630 traffic-signal states were attributes on one ReplicatedStorage.RoadSignals folder; each SetAttribute cost ~1 ms at ~234 changes/s, ~250 ms of server time a second. New Shared/SignalBoard.luau puts each junction's states in its own folder (RoadSignals/<junction>); Signals, StreetSignals, Roads.IsGreen, CitySigns and CityTraffic read through SignalBoard.Get / SignalBoard.Observe. Server went from ~24 Hz to ~39 Hz. If any of your code reads RoadSignals attributes directly, switch it to SignalBoard.Get(junction).
+- Also in main: exhaust sheets for 9 cars are uploaded and live through your EngineBanks.CarBanks (5b3e6dd).
+Needs reply: no
