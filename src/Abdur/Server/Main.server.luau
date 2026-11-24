@@ -108,6 +108,7 @@ pedHitRemote.OnServerEvent:Connect(function(player: Player, position: any)
 	entry.count += 1
 	Scoring.PedestrianHit(player)
 	Police.AddHeat(player, Config.Police.HeatPerPedestrian)
+	Police.Witnessed(player)
 end)
 Players.PlayerRemoving:Connect(function(player)
 	pedHits[player] = nil

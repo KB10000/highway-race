@@ -9,9 +9,13 @@
 --   ServerStorage.AbdurDevHook:Invoke("EndChase", player)      (no bank, no bust)
 --   ServerStorage.AbdurDevHook:Invoke("Bank", player)          --> cash
 --   ServerStorage.AbdurDevHook:Invoke("RunScore", player)      --> unbanked score
+--   ServerStorage.AbdurDevHook:Invoke("Witnessed", player)     (a crash / walker hit while wanted)
+--   ServerStorage.AbdurDevHook:Invoke("PoliceConfig", player, "SightDistance", 0) --> old value
+--     (changes the server's Config.Police for this play session only; put it back after)
 -- Example (command bar, during Play): local p = game.Players:GetPlayers()[1]
 --   game.ServerStorage.AbdurDevHook:Invoke("SetStars", p, 5)
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -50,6 +54,18 @@ local commands: { [string]: (Player, ...any) -> any } = {
 	end,
 	RunScore = function(player)
 		return Scoring.GetRunScore(player)
+	end,
+	Witnessed = function(player)
+		Police.Witnessed(player)
+		return true
+	end,
+	PoliceConfig = function(_player, key, value)
+		local policeConfig = (require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Config")) :: any).Police
+		local old = policeConfig[key]
+		if value ~= nil then
+			policeConfig[key] = value
+		end
+		return old
 	end,
 	-- Max stars and skip the wait: the alien saucer arrives on the next tick.
 	Ufo = function(player)

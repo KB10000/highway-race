@@ -251,6 +251,7 @@ type Chase = {
 	lastSpike: number,
 	lastTank: number, -- os.clock() of the last army tank (7 stars)
 	lastHeatGain: number, -- os.clock() of the last AddHeat
+	recklessUntil: number, -- os.clock() until which a wanted player counts as reckless
 	startedAt: number, -- os.clock() when the current chase reached 1 star
 	survived: number, -- chase seconds at the last survival check (milestone bonuses)
 	lastHeatSent: number, -- os.clock() of the last heat-bar update while not wanted
@@ -381,6 +382,7 @@ local function getChase(player: Player): Chase
 			lastSpike = 0,
 			lastTank = 0,
 			lastHeatGain = 0,
+			recklessUntil = 0,
 			startedAt = 0,
 			survived = 0,
 			lastHeatSent = 0,
@@ -490,12 +492,14 @@ local function policeCanSee(
 	if Helicopter.Sees(player, playerPosition, PoliceConfig.HelicopterSightDistance) then
 		return true
 	end
+	-- Reckless drivers get reported: cruisers spot them from further away.
+	local sight = PoliceConfig.SightDistance
+	if os.clock() < chase.recklessUntil then
+		sight *= PoliceConfig.RecklessSightFactor
+	end
 	local inRange = {}
 	for _, cruiser in chase.cruisers do
-		if
-			cruiser.model.Parent
-			and (cruiser.body.Position - playerPosition).Magnitude <= PoliceConfig.SightDistance
-		then
+		if cruiser.model.Parent and (cruiser.body.Position - playerPosition).Magnitude <= sight then
 			table.insert(inRange, cruiser)
 		end
 	end
@@ -1083,6 +1087,7 @@ local function clearChase(player: Player, chase: Chase, lingerSeconds: number?)
 	chase.stars = 0
 	chase.unseen = 0
 	chase.bust = 0
+	chase.recklessUntil = 0
 	chase.noCarTime = 0
 	chase.boxEscapes = 0
 	chase.saidHidden = nil
@@ -1788,6 +1793,7 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 		chase.unseen += TICK * (if inHideout
 			then PoliceConfig.HideoutEscapeRate
 			elseif hiding then PoliceConfig.HideEscapeRate
+			elseif now < chase.recklessUntil then PoliceConfig.RecklessEscapeRate
 			else 1)
 		if hiding and not chase.saidHidden then
 			chase.saidHidden = true
@@ -1854,6 +1860,17 @@ function Police.Disguise(player: Player): boolean
 end
 
 -- Adds heat; raising the star level spawns the extra police straight away.
+-- A crash or a walker hit while wanted: witnesses call it in, and the escape timer
+-- loses RecklessSetback seconds. Does nothing while not wanted.
+function Police.Witnessed(player: Player)
+	local chase = chases[player]
+	if not chase or chase.stars == 0 then
+		return
+	end
+	chase.unseen = math.max(chase.unseen - PoliceConfig.RecklessSetback, 0)
+	chase.recklessUntil = os.clock() + PoliceConfig.RecklessWindow
+end
+
 function Police.AddHeat(player: Player, amount: number)
 	if amount ~= amount or amount <= 0 then
 		return
@@ -1865,6 +1882,9 @@ function Police.AddHeat(player: Player, amount: number)
 	end
 	chase.heat += amount
 	chase.lastHeatGain = now
+	if chase.stars > 0 then
+		chase.recklessUntil = now + PoliceConfig.RecklessWindow
+	end
 	local stars = PoliceMath.starsForHeat(PoliceConfig, chase.heat)
 	if stars > chase.stars then
 		if chase.stars == 0 then
@@ -1979,6 +1999,7 @@ function Police.Start()
 	end)
 	Scoring.Crashed:Connect(function(player, kind)
 		Police.AddHeat(player, PoliceConfig.HeatPerCrash[kind] or 0)
+		Police.Witnessed(player)
 	end)
 
 	-- The highway loop moves the player back; move their police with them.
