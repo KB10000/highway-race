@@ -924,9 +924,22 @@ function Hud.Start()
 		else
 			resultTitle.Text = "ESCAPED"
 			resultTitle.TextColor3 = COLORS.Good
-			resultDetail.Text = `{result.stars}★ ESCAPE  +${formatNumber(result.cash)}{duration}`
+			local xp = if typeof(result.xp) == "number" and result.xp > 0
+				then `  ·  +{formatNumber(result.xp)} XP`
+				else ""
+			resultDetail.Text = `{result.stars}★ ESCAPE  +${formatNumber(result.cash)}{xp}{duration}`
 		end
 		local parts = {}
+		-- Free crate from a high-star escape: shown first on the stats line.
+		local crate = result.crate
+		if result.result == "Escaped" and typeof(crate) == "table" then
+			table.insert(
+				parts,
+				if crate.duplicate
+					then `{string.upper(crate.crateName)}: {crate.paintName} (DUPE +${formatNumber(crate.refund)})`
+					else `{string.upper(crate.crateName)}: {string.upper(crate.rank)} {crate.paintName} PAINT!`
+			)
+		end
 		local stats = result.stats
 		if typeof(stats) == "table" then
 			if stats.topMph >= 1 then

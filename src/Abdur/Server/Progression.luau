@@ -17,6 +17,7 @@ local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Config = require(AbdurShared.Config)
 local Names = require(AbdurShared.Names)
 local ProgressMath = require(AbdurShared.ProgressMath)
+local ChaseRewards = require(AbdurShared.ChaseRewards)
 local Police = require(script.Parent.Police)
 local Scoring = require(script.Parent.Scoring)
 
@@ -412,7 +413,7 @@ function Progression.Start()
 		if result == "Escaped" then
 			record(player, "Escapes", 1)
 			record(player, "EscapeStars", stars)
-			gain(player, stars * ProgressConfig.XpPerEscapeStar)
+			gain(player, ChaseRewards.escapeXp(Config.ChaseRewards :: any, stars))
 		end
 		-- Longest chase, escaped or busted (survival milestones also count mid-chase).
 		if typeof(seconds) == "number" and seconds == seconds then

@@ -105,7 +105,7 @@ Config.Progress = {
 	XpPerSurvivalStarSecond = 1, -- XP for surviving high wanted levels (Police SurvivalCash*)
 	-- XP from play
 	XpPerBankedScore = 0.1, -- banked run score x this
-	XpPerEscapeStar = 60, -- escaping at N stars = N x this
+	-- Escape XP: Config.ChaseRewards.EscapeXp (by star level).
 	XpPerTakedown = 40,
 	XpPerDriftPoint = 0.05,
 	XpPerNearMiss = 3,
@@ -795,7 +795,7 @@ Config.Police = {
 	RecklessEscapeRate = 0.5,
 	RecklessSetback = 3,
 	FirstTrapDelay = 3, -- seconds after reaching 4 / 5 stars before the first roadblock / spikes
-	EscapeBonusPerStar = 100, -- cash on top of the banked score
+	-- Escape cash / XP / crates and the bust fine: Config.ChaseRewards (end of this file).
 	-- Survival: staying wanted this long (seconds since the first star) pays a bonus into the
 	-- combo, SurvivalPointsPerSecond x the milestone ("SURVIVED 1:00 +600"). The HUD shows the
 	-- chase clock left of the stars.
@@ -832,9 +832,6 @@ Config.Police = {
 	-- wreck from a close blast; a wreck often burns out instead of exploding.
 	ToughFromStars = 4,
 	ToughExplodeChance = 0.4, -- chance a wrecked tough cruiser explodes (else it just burns)
-	-- Caught (bust): the cops take a share of your cash, capped.
-	BustCashFraction = 0.1, -- 10% of the cash you have
-	BustCashCap = 250000, -- never more than this per bust
 	-- Blown tyres (spike strips): repair them from the HUD prompt, below TyreRepairMaxMph.
 	TyreRepairCost = 150000,
 	TyreRepairMaxMph = 10,
@@ -1086,6 +1083,38 @@ Config.Police = {
 	NpcBlastKillRadius = 1.1, -- x the blast radius: officers inside are blown away
 	HeatPerOfficer = 120, -- heat for knocking an officer down (a pedestrian is 60)
 	HeatPerCopTakedown = 150, -- heat for wrecking a cop car: fighting the police raises stars fast
+}
+
+-- Chase economy (2026-11-24, Abdur: gaining money should be easier than losing it).
+-- The maths is Shared/ChaseRewards (Lune spec: Dev/tests/ChaseRewards.spec.luau). Each list
+-- is indexed by the star level the chase ended at (1..Police.MaxStars).
+Config.ChaseRewards = {
+	-- ESCAPED: cash on top of the banked run score, and XP. Grows faster than the stars, so
+	-- a high-star escape is clearly worth more than a low one.
+	EscapeCash = { 300, 600, 1000, 1600, 2500, 4000, 6500 },
+	EscapeXp = { 60, 150, 300, 500, 800, 1200, 1800 },
+	-- A free paint crate (Config.PaintCrates id) opens on some high-star escapes (Chance 0..1).
+	-- None below 3 stars. Duplicates refund like a bought crate (PaintCrates.DuplicateRefund).
+	-- Kept occasional: an expert escapes 7 stars ~3 times an hour (EconomySim), so 25% Neon
+	-- is ~$45k/h of crates on ~$315k/h (a Void here would have doubled their paint income).
+	EscapeCrates = {
+		[3] = { Chance = 0.03, Crate = "SprayCrate" },
+		[4] = { Chance = 0.08, Crate = "SprayCrate" },
+		[5] = { Chance = 0.15, Crate = "SprayCrate" },
+		[6] = { Chance = 0.2, Crate = "NeonCrate" },
+		[7] = { Chance = 0.25, Crate = "NeonCrate" },
+	},
+	-- BUSTED: the cops take BustShareBase + BustSharePerStar x stars of the wallet, never
+	-- more than BustMaxShare of it and never more than BustCap[stars]. Wallets under
+	-- BustMinWallet are left alone (new players). The unbanked run score is lost as before.
+	BustShareBase = 0.01,
+	BustSharePerStar = 0.005,
+	BustMaxShare = 0.05,
+	BustCap = { 150, 300, 500, 800, 1200, 2000, 3000 },
+	BustMinWallet = 1000,
+	-- Normal driving income, cash per minute (EconomySim steady rate: casual ~$16k/h, good
+	-- ~$79k/h), for the "minutes to earn a bust back" figures.
+	CashPerMinute = { Casual = 270, Good = 1300 },
 }
 
 return Config

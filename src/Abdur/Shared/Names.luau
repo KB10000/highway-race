@@ -101,14 +101,25 @@ export type ChaseStats = {
 	worstDamage: number?, -- highest car damage (0..1) during the chase
 }
 
+-- A free paint crate opened on an escape (Server/PaintShop, via Police.OpenEscapeCrate).
+export type ChaseCrate = {
+	crateName: string, -- e.g. "Neon Crate"
+	paintName: string, -- the paint won
+	rank: string, -- its rarity (Config.MysteryBox.Ranks id)
+	duplicate: boolean, -- already owned: refunded in cash instead
+	refund: number,
+}
+
 -- Payload of Abdur_ChaseResult.
 export type ChaseResult = {
 	result: "Escaped" | "Busted",
 	stars: number,
 	cash: number, -- cash banked on an escape (bonus included)
+	xp: number?, -- escape XP (Config.ChaseRewards.EscapeXp)
+	crate: ChaseCrate?, -- free paint crate dropped by a high-star escape
 	seconds: number, -- how long the chase lasted (from the first star)
 	lost: number, -- score lost on a bust
-	taken: number?, -- cash the cops took on a bust (Config.Police.BustCashFraction)
+	taken: number?, -- cash the cops took on a bust (Config.ChaseRewards bust fine)
 	stats: ChaseStats?,
 	breakdown: { [string]: number }?, -- base points this run by source (NearMiss, Drift, Takedown, Boom, Smash, Air)
 }

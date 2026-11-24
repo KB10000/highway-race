@@ -28,12 +28,14 @@ local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Config = require(AbdurShared.Config)
 local Names = require(AbdurShared.Names)
 local PoliceMath = require(AbdurShared.PoliceMath)
+local ChaseRewards = require(AbdurShared.ChaseRewards)
 local Road = require(AbdurShared.Road)
 local Scoring = require(script.Parent.Scoring)
 
 local Highway = Contract.Highway
 local Units = Contract.Units
 local PoliceConfig = Config.Police
+local RewardConfig: ChaseRewards.Config = Config.ChaseRewards :: any
 
 local remotes = AbdurShared:WaitForChild("Remotes")
 local wantedRemote = remotes:WaitForChild(Names.Remotes.WantedState) :: RemoteEvent
@@ -350,6 +352,9 @@ local Police = {}
 local Signal = require(ReplicatedStorage.Shared.Signal)
 Police.ChaseEnded = Signal.new() :: Signal.Signal<Player, string, number, number> -- (player, "Escaped" | "Busted", stars, seconds)
 Police.StarsChanged = Signal.new() :: Signal.Signal<Player, number> -- (player, stars), when stars go up
+-- Set by Server/PaintShop (it requires Police, so Police can't require it): opens a free
+-- paint crate for an escape drop (Config.ChaseRewards.EscapeCrates) and returns what was won.
+Police.OpenEscapeCrate = nil :: ((Player, string) -> Names.ChaseCrate?)?
 
 local chases: { [Player]: Chase } = {}
 local started = false
@@ -1132,14 +1137,14 @@ local function clearChase(player: Player, chase: Chase, lingerSeconds: number?)
 	end
 end
 
--- The cops take a share of the player's cash on a bust (Config.Police.BustCashFraction, capped
--- at BustCashCap). Returns the amount taken (0 if the save isn't loaded or nothing is owed).
-local function takeBustCash(player: Player): number
+-- The cops take a small, capped share of the player's cash on a bust (Config.ChaseRewards,
+-- ChaseRewards.bustCash). Returns the amount taken (0 if the save isn't loaded or nothing is owed).
+local function takeBustCash(player: Player, stars: number): number
 	local ok, cash = pcall(Contract.GetCash, player)
 	if not ok or typeof(cash) ~= "number" or cash <= 0 then
 		return 0
 	end
-	local owed = math.min(math.floor(cash * PoliceConfig.BustCashFraction), PoliceConfig.BustCashCap)
+	local owed = ChaseRewards.bustCash(RewardConfig, stars, cash)
 	if owed <= 0 then
 		return 0
 	end
@@ -1150,7 +1155,7 @@ end
 local function busted(player: Player, chase: Chase)
 	local stars = chase.stars
 	local lost = Scoring.LoseRun(player)
-	local taken = takeBustCash(player)
+	local taken = takeBustCash(player, stars)
 	-- The arrest: an officer steps up to the driver's door while the BUSTED card shows.
 	local _, playerBody = getPlayerBody(player)
 	if playerBody and PropBuilder.FindProp("PoliceOfficerStanding") then
@@ -1188,12 +1193,26 @@ end
 
 local function escaped(player: Player, chase: Chase)
 	local stars = chase.stars
-	local cash = Scoring.Bank(player, stars * PoliceConfig.EscapeBonusPerStar)
+	local cash = Scoring.Bank(player, ChaseRewards.escapeCash(RewardConfig, stars))
 	clearChase(player, chase)
+	-- Sometimes a free paint crate on a high-star escape.
+	local crate: Names.ChaseCrate? = nil
+	local crateId = ChaseRewards.escapeCrate(RewardConfig, stars, random:NextNumber())
+	local openCrate = Police.OpenEscapeCrate
+	if crateId and openCrate then
+		local ok, won = pcall(openCrate, player, crateId)
+		if ok then
+			crate = won
+		else
+			warn(`[Police] escape crate failed for {player.Name}: {won}`)
+		end
+	end
 	local payload: Names.ChaseResult = {
 		result = "Escaped",
 		stars = stars,
 		cash = cash,
+		xp = ChaseRewards.escapeXp(RewardConfig, stars),
+		crate = crate,
 		lost = 0,
 		seconds = os.clock() - chase.startedAt,
 		stats = chase.stats,

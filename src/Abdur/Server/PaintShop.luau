@@ -282,6 +282,61 @@ local function reel(crate: BoxMath.Box, win: Names.BoxCard): { Names.BoxCard }
 	return strip
 end
 
+type Roll = { win: Names.BoxCard, duplicate: boolean, refund: number, forced: boolean? }
+
+-- Rolls one paint from `crate` (pity counted), gives it (or the duplicate refund) and saves.
+-- Nil when the pool was empty. Shared by bought crates and free escape crates.
+local function rollAndGrant(player: Player, crate: BoxMath.Box, saved: Saved, preview: boolean): Roll?
+	local rank, forced = BoxMath.rollRank(crateConfig, crate, random:NextNumber(), saved.pity)
+	local id, from = BoxMath.pickCar(crateConfig, pools[crate.Id], rank, random:NextNumber())
+	if not id or not from then
+		return nil
+	end
+	local win = card(id, from)
+	local duplicate = saved.owned[id] == true
+	local refund = 0
+	if duplicate then
+		refund = math.floor(crate.Price * crateConfig.DuplicateRefund + 0.5)
+		if not preview then
+			Contract.AwardCash(player, refund)
+		end
+	else
+		saved.owned[id] = true
+	end
+	saved.pity = BoxMath.nextPity(crateConfig, saved.pity, rank)
+	store(player, saved)
+	if BoxMath.isAnnounced(crateConfig, from) then
+		announceRemote:FireAllClients(player.DisplayName, from, `{win.carName} paint`)
+	end
+	return { win = win, duplicate = duplicate, refund = refund, forced = forced }
+end
+
+-- A free crate from a high-star escape (Police.OpenEscapeCrate, Config.ChaseRewards).
+local function openEscapeCrate(player: Player, crateId: string): Names.ChaseCrate?
+	local crate = BoxMath.findBox(crateConfig, crateId)
+	local saved = load(player)
+	if not crate or not saved or busy[player] then
+		return nil
+	end
+	busy[player] = true
+	local ok, roll = pcall(rollAndGrant, player, crate, saved, isPreview())
+	busy[player] = nil
+	if not ok then
+		warn(`[PaintShop] escape crate failed for {player.Name}: {roll}`)
+		return nil
+	end
+	if not roll then
+		return nil
+	end
+	return {
+		crateName = crate.Name,
+		paintName = roll.win.carName,
+		rank = roll.win.rank,
+		duplicate = roll.duplicate,
+		refund = roll.refund,
+	}
+end
+
 local function open(player: Player, crateId: any): { [string]: any }
 	local crate = if typeof(crateId) == "string" then BoxMath.findBox(crateConfig, crateId) else nil
 	if not crate then
@@ -310,31 +365,15 @@ local function open(player: Player, crateId: any): { [string]: any }
 				return
 			end
 		end
-		local rank, forced = BoxMath.rollRank(crateConfig, crate, random:NextNumber(), saved.pity)
-		local id, from = BoxMath.pickCar(crateConfig, pools[crate.Id], rank, random:NextNumber())
-		if not id or not from then
+		local roll = rollAndGrant(player, crate, saved, preview)
+		if not roll then
 			if not preview then
 				Contract.AwardCash(player, crate.Price) -- nothing to give: money back
 			end
 			result = { ok = false, message = "Crate was empty", state = state(player) }
 			return
 		end
-		local win = card(id, from)
-		local duplicate = saved.owned[id] == true
-		local refund = 0
-		if duplicate then
-			refund = math.floor(crate.Price * crateConfig.DuplicateRefund + 0.5)
-			if not preview then
-				Contract.AwardCash(player, refund)
-			end
-		else
-			saved.owned[id] = true
-		end
-		saved.pity = BoxMath.nextPity(crateConfig, saved.pity, rank)
-		store(player, saved)
-		if BoxMath.isAnnounced(crateConfig, from) then
-			announceRemote:FireAllClients(player.DisplayName, from, `{win.carName} paint`)
-		end
+		local win, duplicate, refund, forced = roll.win, roll.duplicate, roll.refund, roll.forced
 		result = {
 			ok = true,
 			message = if duplicate then `Duplicate: +{refund} cash` else `New paint: {win.carName}!`,
@@ -444,6 +483,7 @@ function PaintShop.Start()
 			end
 		end)
 	end)
+	Police.OpenEscapeCrate = openEscapeCrate
 	Police.ChaseEnded:Connect(function(player, result, stars)
 		if result == "Escaped" and typeof(stars) == "number" then
 			grantEscapeUnlocks(player, stars)

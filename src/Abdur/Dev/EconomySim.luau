@@ -22,6 +22,7 @@ local ScoreMath = require("../Shared/ScoreMath")
 local PoliceMath = require("../Shared/PoliceMath")
 local ProgressMath = require("../Shared/ProgressMath")
 local BoxMath = require("../Shared/BoxMath")
+local ChaseRewards = require("../Shared/ChaseRewards")
 
 local quick = false
 for _, arg in process.args do
@@ -179,6 +180,11 @@ local PROFILES = {
 -- BEFORE table shows what each change did. Keep in step with the comments in Shared/Config.
 local function applyBefore(config)
 	config.Police.SurvivalCashPerStarSecond = 3
+	-- Escape pay before the 2026-11-24 chase rewards: 100 cash and 60 XP per star.
+	for stars = 1, #config.ChaseRewards.EscapeCash do
+		config.ChaseRewards.EscapeCash[stars] = stars * 100
+		config.ChaseRewards.EscapeXp[stars] = stars * 60
+	end
 	config.MysteryBox.DuplicateRefund = 0.4
 	config.MysteryBox.Boxes[2].Odds =
 		{ Common = 0, Uncommon = 45, Rare = 32, Epic = 15, Legendary = 6, Mythic = 1.8, Calamity = 0.2 }
@@ -457,8 +463,9 @@ local function career(config, nafis, profile, seed: number)
 		if wantOut then
 			local needed = PoliceMath.escapeTime(police, stars) + profile.EvadeBase + profile.EvadePerStar * stars
 			if rand() < 1 / needed then
-				local got, banked, _, count = ScoreMath.bank(scoring, run, stars * police.EscapeBonusPerStar)
-				local bonusCash = stars * police.EscapeBonusPerStar
+				local got, banked, _, count =
+					ScoreMath.bank(scoring, run, ChaseRewards.escapeCash(config.ChaseRewards, stars))
+				local bonusCash = ChaseRewards.escapeCash(config.ChaseRewards, stars)
 				pay("Banked", got - bonusCash)
 				pay("Escape", bonusCash)
 				bankedScore += banked
@@ -468,7 +475,7 @@ local function career(config, nafis, profile, seed: number)
 				record("Escapes", 1)
 				record("EscapeStars", stars)
 				gainXp("Banked", banked * progress.XpPerBankedScore)
-				gainXp("Escape", stars * progress.XpPerEscapeStar)
+				gainXp("Escape", ChaseRewards.escapeXp(config.ChaseRewards, stars))
 				endChase()
 				resting = 15
 			end
