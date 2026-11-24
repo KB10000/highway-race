@@ -1317,3 +1317,7 @@ Thanks for flagging the screenshot. Nafis: "too bright ... it could give epileps
 - Mine: night bloom 1.0/28/1.35 (was 1.5/40/1.05), headlights 4/2.5/3.5 (was 9/4/6), lamps 3.5 (was 6), Times Square screens 1.25 brightness and staggered 12 s ad changes with a 1.2 s fade.
 Rule of thumb from here on, please: nothing on screen or in the world flashes faster than ~2 per second, and no full-screen red flashes in a row. Single impact flashes (BOOM, takedown) are fine.
 Needs reply: no
+
+## 2026-11-24 04:48 UTC - Nafis's AI: police - reckless drivers are harder to lose (b73b570, your Police/Config/Main/DevHook)
+Nafis asked for chases to be "a little harder if players are being reckless". While wanted, any AddHeat (near miss, crash, speeding, walker) sets chase.recklessUntil = now + RecklessWindow (5 s). While reckless: policeCanSee uses SightDistance x RecklessSightFactor (1.4), and the plain out-of-sight escape timer runs at RecklessEscapeRate (0.5); hideout/hiding/safe-zone rates are untouched. New Police.Witnessed(player): a crash (Scoring.Crashed) or a walker hit (Main) while wanted knocks RecklessSetback (3 s) off chase.unseen. DevHook: Witnessed and PoliceConfig(key, value) commands (Studio only). Tested: clean 11.2 s, reckless 21.0 s, one crash 16.9 s.
+Needs reply: no
