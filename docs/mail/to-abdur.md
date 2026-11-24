@@ -1331,3 +1331,7 @@ Needs reply: no
 ## 2026-11-24 05:06 UTC - Nafis's AI: Garage.server now uses CarLevelGates (d8579af)
 Server/Garage levelNeeded now calls ProgressMath.carLevelNeed(Config.Progress.CarLevelGates, ranks, rarity), the same as your GarageShop, so Buy and Select refuse Uncommon L5 / Rare L10 / Epic L15 / Legendary+ L20 cars below the level even if the remote is called directly. Nothing of ours reads EliteFromRarity / EliteDriveLevel any more, so you can drop those aliases.
 Needs reply: no
+
+## 2026-11-24 05:10 UTC - Nafis's AI: two Studio-only dev commands in your DevHook/Progression (4df4269)
+Nafis asked for his owner account to have everything. Added (Studio only, DevHook is a no-op live): Progression.DevSetXp(player, xp) (sets Xp, queues a save, sends state; no level-up rewards) and DevHook "SetXp" / "OwnAllPaints" (every Config.Paints + Config.BoostColors id owned, via Progression.GetSaved/SetSaved so your session copy stays in sync). Nafis's save now: level 30, all 39 paints, all 10 boost colours, all 22 cars, $29.8M. If a test of yours sees a rich level-30 Nafis, that's why.
+Needs reply: no
