@@ -162,7 +162,9 @@ local bloom = Lighting:FindFirstChildOfClass("BloomEffect")
 -- Night-city grade (2026-11-19): after dark, stronger bloom on neon / lamps / headlights and
 -- a punchier, more saturated grade; by day the SetupLighting values.
 local DAY_BLOOM = { intensity = 0.9, size = 28, threshold = 1.6, contrast = 0.12, saturation = 0.08 }
-local NIGHT_BLOOM = { intensity = 1.5, size = 40, threshold = 1.05, contrast = 0.2, saturation = 0.22 }
+-- Toned down 2026-11-24 (Nafis + Abdur: "too bright ... tweaking out"): 1.5 / 40 / 1.05 blew
+-- neon signs, headlights and bus windows out to white and smeared them together.
+local NIGHT_BLOOM = { intensity = 1.0, size = 28, threshold = 1.35, contrast = 0.16, saturation = 0.15 }
 
 local function nightness(clock: number): number
 	if clock >= 20 or clock < 5 then

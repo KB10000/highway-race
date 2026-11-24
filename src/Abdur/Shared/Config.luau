@@ -772,6 +772,17 @@ Config.Police = {
 	HelicopterSightDistance = 450,
 	EscapeTime = 10, -- at 1 star
 	EscapeTimePerStar = 2, -- extra seconds per star above 1 (5 stars: 18 s)
+	-- Reckless driving makes escaping harder (Nafis 2026-11-24: "too easy to escape ... make
+	-- it a little harder if players are being reckless"). While wanted, any heat gain (a
+	-- near miss, a crash, speeding over SpeedingMph, hitting a walker) marks the player
+	-- reckless for RecklessWindow seconds. While reckless: cruisers see RecklessSightFactor
+	-- times further (witnesses phone it in) and the out-of-sight escape timer runs at
+	-- RecklessEscapeRate. A crash or a walker hit while wanted also knocks
+	-- RecklessSetback seconds off the escape timer. Hideouts and safe zones are unaffected.
+	RecklessWindow = 5,
+	RecklessSightFactor = 1.4,
+	RecklessEscapeRate = 0.5,
+	RecklessSetback = 3,
 	FirstTrapDelay = 3, -- seconds after reaching 4 / 5 stars before the first roadblock / spikes
 	EscapeBonusPerStar = 100, -- cash on top of the banked score
 	-- Survival: staying wanted this long (seconds since the first star) pays a bonus into the

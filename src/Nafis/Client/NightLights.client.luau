@@ -33,9 +33,11 @@ local WARM = Color3.fromRGB(255, 214, 150)
 -- hung ahead of the bumper to throw light further down the road.
 local HEAD_COLOR = Color3.fromRGB(255, 246, 228)
 local HEAD_GLOW = Color3.fromRGB(255, 252, 240) -- the lamp lens itself at night
-local LOW_BEAM = { range = 60, angle = 70, brightness = 9, pitch = -5 }
-local THROW_LOW = { ahead = 34, height = 9, range = 60, angle = 85, brightness = 4 }
-local THROW_HIGH = { ahead = 56, height = 12, range = 60, angle = 80, brightness = 6 }
+-- Brightness lowered 2026-11-24 (Nafis + Abdur screenshot: a bus next to the car blew out to
+-- white): 9 / 4 / 6 over-exposed anything close; the reach (Range) is unchanged.
+local LOW_BEAM = { range = 60, angle = 70, brightness = 4, pitch = -5 }
+local THROW_LOW = { ahead = 34, height = 9, range = 60, angle = 85, brightness = 2.5 }
+local THROW_HIGH = { ahead = 56, height = 12, range = 60, angle = 80, brightness = 3.5 }
 local HIGH_BEAM_SPEED = 75 -- studs/s: faster than this, your car runs on high beams
 local CONE_RADIUS = 200 -- cars this close also draw a visible light cone
 local CONE_LENGTH = 38
@@ -68,7 +70,7 @@ local function addLamp(part: BasePart)
 	-- Highway lamps hang ~26 studs over the deck: wide, long, bright, warm pools.
 	light.Angle = 140
 	light.Range = 60
-	light.Brightness = 6
+	light.Brightness = 3.5 -- was 6: lamp pools glared white under the softer night bloom too
 	light.Color = Color3.fromRGB(255, 200, 140)
 	light.Shadows = false
 	light.Enabled = false

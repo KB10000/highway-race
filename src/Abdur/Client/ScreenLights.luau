@@ -20,11 +20,14 @@ local BLUE = Color3.fromRGB(40, 90, 255)
 local RANGE = 140 -- studs: no glow beyond this
 -- Escalates with the wanted level (2026-11-20): brighter and faster at higher stars, and
 -- from 5 stars the light bars never fully leave the screen (sirens everywhere).
+-- Photosensitivity (Nafis 2026-11-24: "tweaking out like epilepsy"): red/blue swaps were
+-- 2.3-4.1 per second with a hard jump on every swap. Now a smooth red <-> blue cross-fade
+-- at most 1.2 cycles a second (well under 3 flashes/s) and a softer peak.
 local function maxAlpha(stars: number): number
-	return 0.24 + 0.035 * math.clamp(stars, 1, 7) -- 0.275 at 1 star .. 0.485 at 7
+	return 0.14 + 0.02 * math.clamp(stars, 1, 7) -- 0.16 at 1 star .. 0.28 at 7
 end
 local function flashRate(stars: number): number
-	return 2 + 0.3 * math.clamp(stars, 1, 7) -- light-bar swaps per second
+	return 0.7 + 0.07 * math.clamp(stars, 1, 7) -- red/blue cycles per second (0.77 .. 1.19)
 end
 local function floorStrength(stars: number): number
 	return if stars >= 5 then 0.35 + 0.1 * (stars - 5) else 0
@@ -102,13 +105,13 @@ function ScreenLights.Start()
 		end
 		strength += (target - strength) * math.min(dt * 4, 1)
 		local alpha = maxAlpha(stars) * strength * strength
-		local rate = flashRate(stars)
-		local redLeft = math.floor(os.clock() * rate) % 2 == 0
-		-- The side that just flashed fades a little, like a rotating beacon.
-		local phase = (os.clock() * rate) % 1
-		local pulse = 0.65 + 0.35 * (1 - phase)
-		setGlow(left, leftGradient, if redLeft then RED else BLUE, alpha * pulse)
-		setGlow(right, rightGradient, if redLeft then BLUE else RED, alpha * (1.3 - pulse))
+		-- Smooth cross-fade: each side eases between red and blue (no hard steps).
+		local wave = 0.5 + 0.5 * math.sin(os.clock() * flashRate(stars) * 2 * math.pi)
+		local leftColor = RED:Lerp(BLUE, wave)
+		local rightColor = BLUE:Lerp(RED, wave)
+		local pulse = 0.85 + 0.15 * math.abs(wave - 0.5) * 2
+		setGlow(left, leftGradient, leftColor, alpha * pulse)
+		setGlow(right, rightGradient, rightColor, alpha * pulse)
 	end)
 end
 

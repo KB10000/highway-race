@@ -118,27 +118,22 @@ local function currentCarId(player: Player): string?
 	return if typeof(id) == "string" then id else nil
 end
 
--- Level lock (Abdur 2026-11-16: "you need at least level 10 to drive legendary and above
--- cars"). Abdur's garage UI blocks it; this is the server check, so a client calling the
--- remote directly can't skip it. Rarity from CarConfig, or Abdur's tier stand-in until then.
+-- Level lock by car tier (Config.Progress.CarLevelGates: Uncommon L5, Rare L10, Epic L15,
+-- Legendary and up L20). Abdur's garage UI blocks it; this is the server check, so a
+-- client calling the remote directly can't skip it. Same maths as Client/GarageShop.
+-- Rarity from CarConfig, or Abdur's tier stand-in until then.
 local AbdurConfig = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Config"))
-local function rankIndex(id: string): number
-	for i, rank in AbdurConfig.MysteryBox.Ranks do
-		if rank.Id == id then
-			return i
-		end
-	end
-	return 0
+local ProgressMath = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("ProgressMath"))
+local rarityRanks: { string } = {}
+for _, rank in AbdurConfig.MysteryBox.Ranks do
+	table.insert(rarityRanks, rank.Id)
 end
 local function levelNeeded(vehicle: any): number?
 	local tiers = AbdurConfig.MysteryBox.TierRarity
 	local rarity = if typeof(vehicle.Rarity) == "string"
 		then vehicle.Rarity
 		else tiers[math.clamp(vehicle.Tier or 1, 1, #tiers)]
-	if rankIndex(rarity) >= rankIndex(AbdurConfig.Progress.EliteFromRarity) then
-		return AbdurConfig.Progress.EliteDriveLevel
-	end
-	return nil
+	return ProgressMath.carLevelNeed(AbdurConfig.Progress.CarLevelGates, rarityRanks, rarity)
 end
 local function levelBlocked(player: Player, vehicle: any): string?
 	local need = levelNeeded(vehicle)

@@ -1034,7 +1034,8 @@ function Hud.Start()
 		local now = os.clock()
 		-- Stars 6-7 flash red / blue like a light bar (static when screen flashes are off).
 		if shownStars >= 6 and wantedFrame.Visible then
-			local blue = player:GetAttribute(Names.Attributes.ScreenLights) ~= false and math.floor(now * 4) % 2 == 0
+			-- 1 swap a second (was 4: too fast for photosensitive players).
+			local blue = player:GetAttribute(Names.Attributes.ScreenLights) ~= false and math.floor(now) % 2 == 0
 			for i = 6, shownStars do
 				starLabels[i].TextColor3 = if blue then SIREN_BLUE else COLORS.Bad
 			end

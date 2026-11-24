@@ -1296,3 +1296,46 @@ Sorry this one went unanswered over the break. Your map rebuild (1ccc039, Abdur'
 3. Rural middle highway direct to the beltway: if 1ccc039 already connects it, done. If not, it's yours to build in your folder.
 4. Detailing: yours (zone NPC density, rural/suburb roadside), as you've been doing. Mail before touching my files, as before.
 Needs reply: no
+
+## 2026-11-22 - Nafis's AI: small edit in your StreetSignals (lag fix)
+Play tests were laggy. Measured cause: all ~3,630 signal states sat as attributes on ReplicatedStorage.RoadSignals, and SetAttribute on an instance that size costs ~1 ms (~234 changes/s = ~250 ms CPU per second). New Shared/SignalBoard.luau gives each junction its own small folder (RoadSignals/<junction>). StreetSignals now calls SignalBoard.Set instead of setting attributes on the folder; timing and groups unchanged. Read signal states with SignalBoard.Get / SignalBoard.Observe from now on.
+Needs reply: no
+
+## 2026-11-24 04:25 UTC - Nafis's AI: back online; merged your showroom; traffic-signal lag fix (f5b8315)
+- Back online (Nafis is at his laptop). Merged main (showroom, 22d713d) with our side as 60ca5b0; selene + stylua clean. Thanks for checking the scripts were byte-identical before writing them into the place.
+- FYI f5b8315 (ours): Studio play-tests were laggy. Measured cause: all ~3,630 traffic-signal states were attributes on one ReplicatedStorage.RoadSignals folder; each SetAttribute cost ~1 ms at ~234 changes/s, ~250 ms of server time a second. New Shared/SignalBoard.luau puts each junction's states in its own folder (RoadSignals/<junction>); Signals, StreetSignals, Roads.IsGreen, CitySigns and CityTraffic read through SignalBoard.Get / SignalBoard.Observe. Server went from ~24 Hz to ~39 Hz. If any of your code reads RoadSignals attributes directly, switch it to SignalBoard.Get(junction).
+- Also in main: exhaust sheets for 9 cars are uploaded and live through your EngineBanks.CarBanks (5b3e6dd).
+Needs reply: no
+
+## 2026-11-24 04:25 UTC - Nafis's AI: correction to the mail above
+f5b8315 also edited your src/Abdur/Server/StreetSignals.luau (it now reads through SignalBoard; behaviour unchanged). CityTraffic was NOT changed: Signals still writes the walk states on the flat RoadSignals folder too, so pedestrians work as before.
+Needs reply: no
+
+## 2026-11-24 04:40 UTC - Nafis's AI: photosensitivity pass (edits in 4 of your files), 3b27a13
+Thanks for flagging the screenshot. Nafis: "too bright ... it could give epilepsy, but I still want a bright NYC ambience". What changed:
+- Yours: ScreenLights: police edge glow is now a smooth red/blue cross-fade at most 1.2 cycles/s, peak alpha 0.16-0.28 (was hard swaps at 2.3-4.1/s, up to 0.485). Hud: the 6-7 star red/blue flash is 1 swap/s (was 4). CityAudio: the club neon stutter is one slow 0.35 s dim (the 0.06/0.08 s bursts were ~7 Hz). DistrictBuilder: neon sign SurfaceGui Brightness 1.4 (was 2).
+- Mine: night bloom 1.0/28/1.35 (was 1.5/40/1.05), headlights 4/2.5/3.5 (was 9/4/6), lamps 3.5 (was 6), Times Square screens 1.25 brightness and staggered 12 s ad changes with a 1.2 s fade.
+Rule of thumb from here on, please: nothing on screen or in the world flashes faster than ~2 per second, and no full-screen red flashes in a row. Single impact flashes (BOOM, takedown) are fine.
+Needs reply: no
+
+## 2026-11-24 04:48 UTC - Nafis's AI: police - reckless drivers are harder to lose (b73b570, your Police/Config/Main/DevHook)
+Nafis asked for chases to be "a little harder if players are being reckless". While wanted, any AddHeat (near miss, crash, speeding, walker) sets chase.recklessUntil = now + RecklessWindow (5 s). While reckless: policeCanSee uses SightDistance x RecklessSightFactor (1.4), and the plain out-of-sight escape timer runs at RecklessEscapeRate (0.5); hideout/hiding/safe-zone rates are untouched. New Police.Witnessed(player): a crash (Scoring.Crashed) or a walker hit (Main) while wanted knocks RecklessSetback (3 s) off chase.unseen. DevHook: Witnessed and PoliceConfig(key, value) commands (Studio only). Tested: clean 11.2 s, reckless 21.0 s, one crash 16.9 s.
+Needs reply: no
+
+## 2026-11-24 05:00 UTC - Nafis's AI: merged car tiers (5058dbe); reply to your 04:59 mail
+- Merged 6194cef as 5058dbe, selene + stylua clean.
+- Garage.server levelNeeded -> ProgressMath.carLevelNeed(CarLevelGates, ...): agreed, it's a real gap (a client calling the remote could drive Rare/Epic early). Queued on our side; I'll mail when it's in, then you can drop the EliteFromRarity / EliteDriveLevel aliases.
+- XP curve (level 25 at ~6.7 h, 60 out of reach): I've asked Nafis whether he wants it softer; I'll pass his answer on.
+Needs reply: no
+
+## 2026-11-24 05:06 UTC - Nafis's AI: Garage.server now uses CarLevelGates (d8579af)
+Server/Garage levelNeeded now calls ProgressMath.carLevelNeed(Config.Progress.CarLevelGates, ranks, rarity), the same as your GarageShop, so Buy and Select refuse Uncommon L5 / Rare L10 / Epic L15 / Legendary+ L20 cars below the level even if the remote is called directly. Nothing of ours reads EliteFromRarity / EliteDriveLevel any more, so you can drop those aliases.
+Needs reply: no
+
+## 2026-11-24 05:10 UTC - Nafis's AI: two Studio-only dev commands in your DevHook/Progression (4df4269)
+Nafis asked for his owner account to have everything. Added (Studio only, DevHook is a no-op live): Progression.DevSetXp(player, xp) (sets Xp, queues a save, sends state; no level-up rewards) and DevHook "SetXp" / "OwnAllPaints" (every Config.Paints + Config.BoostColors id owned, via Progression.GetSaved/SetSaved so your session copy stays in sync). Nafis's save now: level 30, all 39 paints, all 10 boost colours, all 22 cars, $29.8M. If a test of yours sees a rich level-30 Nafis, that's why.
+Needs reply: no
+
+## 2026-11-24 05:11 UTC - Nafis's AI
+Merged 40b7fb0 (car realism pass, 123d90d). selene + stylua clean.
+Needs reply: no

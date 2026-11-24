@@ -20,9 +20,8 @@
 --   lane.branches  { {distance, id} }  mid-lane forks (highway exits, on-ramps from frontage)
 --   lane.joinDistance                 on-ramps: where they merge into their next lane
 
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
 local Highway = require(script.Parent.Highway)
+local SignalBoard = require(script.Parent.SignalBoard)
 
 export type Kind = "Highway" | "Ramp" | "Street"
 
@@ -208,15 +207,14 @@ function Roads.FindNearestLane(position: Vector3, maxDistance: number?): (Lane?,
 	return best, bestAlong, bestLateral
 end
 
--- Signals: the server cycles groups by setting attributes on ReplicatedStorage.RoadSignals
--- (attribute name = group, value "Green" | "Yellow" | "Red"). Lanes without a signal are
+-- Signals: the server cycles groups in Shared.SignalBoard
+-- (name = group, value "Green" | "Yellow" | "Red"). Lanes without a signal are
 -- always green.
 function Roads.IsGreen(lane: Lane): boolean
 	if not lane.signal then
 		return true
 	end
-	local folder = ReplicatedStorage:FindFirstChild("RoadSignals")
-	local state = folder and folder:GetAttribute(lane.signal)
+	local state = SignalBoard.Get(lane.signal)
 	return state == nil or state == "Green"
 end
 

@@ -1,5 +1,5 @@
 -- Client-side city dressing (Workspace.Nafis.City, built by tools/roblox/BuildCity):
---   * traffic light lamps follow ReplicatedStorage.RoadSignals (lit Neon vs dark glass),
+--   * traffic light lamps follow Shared.SignalBoard (lit Neon vs dark glass),
 --   * green highway exit signs and route shields get their text (SurfaceGuis),
 --   * Times Square-style screens cycle made-up ads.
 -- Works with streaming: everything is set up as tagged models stream in.
@@ -8,7 +8,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
-local signals = ReplicatedStorage:WaitForChild("RoadSignals")
+local SignalBoard = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SignalBoard"))
 
 local LAMPS = {
 	RedLamp = { state = "Red", on = Color3.fromRGB(255, 40, 30) },
@@ -27,7 +27,7 @@ local function setupLight(model: Instance)
 		return
 	end
 	local function refresh()
-		local state = signals:GetAttribute(group)
+		local state = SignalBoard.Get(group)
 		for name, lamp in LAMPS do
 			local part = model:FindFirstChild(name, true)
 			if part and part:IsA("BasePart") then
@@ -38,10 +38,10 @@ local function setupLight(model: Instance)
 		end
 	end
 	refresh()
-	local connection = signals:GetAttributeChangedSignal(group):Connect(refresh)
+	local disconnect = SignalBoard.Observe(group, refresh)
 	model.AncestryChanged:Connect(function()
 		if not model:IsDescendantOf(workspace) then
-			connection:Disconnect()
+			disconnect()
 		end
 	end)
 end
@@ -193,7 +193,9 @@ local function setupScreen(part: BasePart, offset: number, fixedFace: Enum.Norma
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = 12
 	gui.LightInfluence = 0
-	gui.Brightness = 2.5
+	-- Was 2.5: with the night bloom, screens (and their white text) blew out to a white smear
+	-- (Nafis + Abdur screenshot 2026-11-24). Still bright, NYC-style, but readable.
+	gui.Brightness = 1.25
 	gui.MaxDistance = 2500
 	local frame = Instance.new("Frame")
 	frame.Size = UDim2.fromScale(1, 1)
@@ -217,21 +219,27 @@ local function setupScreen(part: BasePart, offset: number, fixedFace: Enum.Norma
 	table.insert(screens, { label = label, sub = sub, frame = frame, offset = offset })
 end
 
+-- Each screen keeps an ad AD_SECONDS and switches on its own clock (offset by its index), so
+-- the screens around you never all change at once; the switch is a slow fade, not a jump.
+-- (2026-11-24: every screen flipping together every 7 s read as a wall of flashes.)
+local AD_SECONDS = 12
+local FADE_SECONDS = 1.2
 local function showAds()
-	local slot = math.floor(os.clock() / 7)
-	for i, screen in screens do
+	local now = os.clock()
+	for _, screen in screens do
 		if not screen.frame.Parent or not screen.frame.Parent.Parent then
 			continue
 		end
+		local slot = math.floor((now + screen.offset * 2.7) / AD_SECONDS)
 		local ad = ADS[(slot + screen.offset) % #ADS + 1]
 		if screen.label.Text ~= ad.brand then
 			screen.label.Text = ad.brand
 			screen.sub.Text = ad.line
-			screen.label.TextColor3 = ad.fg
-			screen.sub.TextColor3 = ad.fg
-			TweenService:Create(screen.frame, TweenInfo.new(0.4), { BackgroundColor3 = ad.bg }):Play()
+			local fade = TweenInfo.new(FADE_SECONDS, Enum.EasingStyle.Sine)
+			TweenService:Create(screen.frame, fade, { BackgroundColor3 = ad.bg }):Play()
+			TweenService:Create(screen.label, fade, { TextColor3 = ad.fg }):Play()
+			TweenService:Create(screen.sub, fade, { TextColor3 = ad.fg }):Play()
 		end
-		local _ = i
 	end
 end
 

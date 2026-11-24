@@ -5,7 +5,7 @@
 -- has Nafis's signals). Reuses the city's traffic-light model (a clone of one tagged
 -- "TrafficLight" under Workspace.Nafis.City) and the cycle of Nafis/Server/Signals: two groups
 -- per junction, "AS<n>_A" (one road's axis) and "AS<n>_X" (the cross traffic), "Green" |
--- "Yellow" | "Red" on ReplicatedStorage.RoadSignals; Nafis/Client/CitySigns lights the lamps.
+-- "Yellow" | "Red" in Shared/SignalBoard; Nafis/Client/CitySigns lights the lamps.
 -- One pole per arm on the far-right corner, its arm reaching over the approach lanes; the pole
 -- stands clear of every road's asphalt at the junction.
 -- AI traffic (Nafis/Server/CityTraffic) only drives the city's lanes, so nothing obeys these
@@ -15,6 +15,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local MapPlan = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("MapPlan"))
+local SignalBoard = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SignalBoard"))
 
 local StreetSignals = {}
 
@@ -83,12 +84,6 @@ function StreetSignals.Build(plan: any, parentFor: (number, number) -> Instance)
 	if not template then
 		warn("[StreetSignals] no city TrafficLight to copy: no street signals")
 		return 0, 0
-	end
-	local folder = ReplicatedStorage:FindFirstChild("RoadSignals")
-	if not folder then
-		folder = Instance.new("Folder")
-		folder.Name = "RoadSignals"
-		folder.Parent = ReplicatedStorage
 	end
 	local rp = RaycastParams.new()
 	rp.FilterType = Enum.RaycastFilterType.Include
@@ -205,12 +200,8 @@ function StreetSignals.Build(plan: any, parentFor: (number, number) -> Instance)
 			local now = workspace:GetServerTimeNow()
 			for _, g in groups do
 				local sa, sx = states((now + g.offset) % CYCLE)
-				if folder:GetAttribute(g.a) ~= sa then
-					folder:SetAttribute(g.a, sa)
-				end
-				if folder:GetAttribute(g.x) ~= sx then
-					folder:SetAttribute(g.x, sx)
-				end
+				SignalBoard.Set(g.a, sa)
+				SignalBoard.Set(g.x, sx)
 			end
 			task.wait(0.25)
 		end
