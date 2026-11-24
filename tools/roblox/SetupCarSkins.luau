@@ -1,5 +1,5 @@
 --!strict
--- Installs the remodelled player cars (tools/blender/startercars.py, 2026-11-17): the 7 starters
+-- Installs the remodelled player cars (tools/blender/detailcars.py 2026-11-23, on startercars.py specs): the 7 starters
 -- plus NissonZed, Stallion, AvdiRS3, Suprema, MercC63, BmvM3, NissonGTX and the supercars Porshe991,
 -- CorvettZR1, AvdiR8, Hurricane, Ferrara812, McLaronP1, Chyron.
 --
@@ -82,7 +82,7 @@ local GLOSS: { [string]: number } = {
 	Spoiler = 0.08,
 }
 
-type Style = { color: Color3?, material: Enum.Material? }
+type Style = { color: Color3?, material: Enum.Material?, transparency: number? }
 local function styleFor(id: string, name: string): Style?
 	local paint = IDS[id]
 	local byName: { [string]: Style } = {
@@ -104,6 +104,8 @@ local function styleFor(id: string, name: string): Style?
 		Interior = { color = Color3.fromRGB(20, 20, 22), material = Enum.Material.Fabric },
 		Wing = { color = Color3.fromRGB(14, 14, 16), material = Enum.Material.SmoothPlastic },
 		Spoiler = { color = Color3.fromRGB(14, 14, 16), material = Enum.Material.SmoothPlastic },
+		-- clear cover over the lamp pockets (tools/blender/detailcars.py, 2026-11-23)
+		Lens = { color = Color3.fromRGB(235, 240, 245), material = Enum.Material.Glass, transparency = 0.75 },
 	}
 	return byName[name]
 end
@@ -117,6 +119,10 @@ local function paintSkin(id: string, model: Model)
 				part.Material = style.material or part.Material
 				-- glossy paint, bright chrome; CarBuilder only recolours, so this survives into each car
 				part.Reflectance = GLOSS[part.Name] or 0
+				if style.transparency then
+					part.Transparency = style.transparency
+					part.CastShadow = false
+				end
 			end
 			part:SetAttribute("StockColor", nil)
 		end
