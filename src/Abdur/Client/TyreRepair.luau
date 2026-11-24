@@ -27,7 +27,7 @@ function TyreRepair.Start()
 	local remote = AbdurShared:WaitForChild("Remotes"):WaitForChild(Names.Remotes.TyreRepair) :: RemoteFunction
 
 	-- Shared side menu (like GARAGE / CAREER), after BOX; hidden until the tyres are blown.
-	local button = UiKit.MenuButton("TyreRepairButton", "REPAIR TYRES", shortCost(), 7)
+	local button = UiKit.MenuButton("TyreRepairButton", "REPAIR", shortCost(), 7)
 	button.Visible = false
 	local idle = button.Text
 	local busy = false
