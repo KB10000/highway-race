@@ -43,6 +43,16 @@ local ACCEL = 5 -- studs/s² when speeding up to a faster lane
 local DECEL = 9 -- studs/s² when slowing to a slower lane
 local CHANGE_GAP_EXTRA = 70 -- extra clear road needed on the side that closes in
 local PLAYER_CLEAR = 45 -- never start moving over beside a player this close (studs along)
+-- Car following: every car keeps a speed it can still stop from behind whatever is ahead
+-- in its lane (traffic, players, merged city cars). Without it cars ran into anything slow
+-- at full drive force and piled up (play test 2026-11-24).
+local FOLLOW_GAP = 14 -- studs bumper to bumper when queued
+local FOLLOW_BRAKE = 28 -- studs/s^2 planned (and allowed) braking when following
+local FOLLOW_LOOK = 260 -- studs ahead that count
+local SAME_LANE = Highway.LaneWidth * 0.7 -- lateral distance that counts as "in my lane"
+-- A car that cannot do what it is told (stuck on a wall, knocked out of its lane, tipped,
+-- off the road) for this long is removed: it only blocks and glitches.
+local STUCK_SECONDS = 3
 
 type TrafficCar = {
 	model: Model,
@@ -59,6 +69,9 @@ type TrafficCar = {
 	yieldUntil: number, -- os.clock() until which this driver is easing off for police
 	emergency: boolean, -- ambulance / fire truck: fast, siren, never yields or wanders
 	halfWidth: number, -- half the visible (skin) width, for near-miss gaps
+	length: number, -- visible (skin) length, for following gaps
+	followCap: number?, -- speed limit from the car ahead this tick
+	badSince: number?, -- os.clock() since it was stuck / out of place
 	drive: LinearVelocity,
 	lane: number,
 	south: boolean, -- on the southbound carriageway (drives against Highway.Direction)
@@ -287,6 +300,7 @@ local function spawnTraffic(lane: number, south: boolean, along: number)
 		model = model,
 		body = body,
 		halfWidth = (model:GetAttribute("Width") or kind.Size.X) / 2,
+		length = math.max(model:GetExtentsSize().Z, kind.Size.Z),
 		drive = body:FindFirstChild("Drive") :: LinearVelocity,
 		lane = lane,
 		south = south,
@@ -411,7 +425,9 @@ local function updateLaneChange(car: TrafficCar, now: number, playerCars: { Play
 	end
 	if not car.emergency and not car.pendingLane and not car.changing and now >= car.nextThink then
 		car.nextThink = now + random:NextNumber(LANE_THINK_MIN, LANE_THINK_MAX)
-		if random:NextNumber() < LANE_CHANGE_CHANCE then
+		-- Stuck behind something slow: look for a way round every time.
+		local held = car.followCap ~= nil and car.followCap < laneSpeed(car.lane) * 0.8
+		if held or random:NextNumber() < LANE_CHANGE_CHANCE then
 			local target = car.lane + (if random:NextNumber() < 0.5 then -1 else 1)
 			if target < 1 or target > Highway.LaneCount then
 				target = car.lane - (target - car.lane)
@@ -440,6 +456,10 @@ local function updateLaneChange(car: TrafficCar, now: number, playerCars: { Play
 
 	-- Ease to the lane's speed (slower while making way for police).
 	local want = laneSpeed(car.lane) * (if now < car.yieldUntil then YIELD_SPEED else 1)
+	local following = car.followCap ~= nil and car.followCap < want
+	if following then
+		want = car.followCap :: number
+	end
 	if car.emergency then
 		-- Fast, but never into the back of someone who could not get out of the way.
 		want = laneSpeed(car.lane) * TrafficConfig.EmergencySpeed
@@ -457,7 +477,7 @@ local function updateLaneChange(car: TrafficCar, now: number, playerCars: { Play
 	if car.speed < want then
 		car.speed = math.min(car.speed + ACCEL * DRIVE_INTERVAL, want)
 	elseif car.speed > want then
-		car.speed = math.max(car.speed - DECEL * DRIVE_INTERVAL, want)
+		car.speed = math.max(car.speed - (if following then FOLLOW_BRAKE else DECEL) * DRIVE_INTERVAL, want)
 	end
 	setAttr(car.model, "Braking", if car.speed > want + 0.5 then true else nil)
 	-- Quantised (0.5 studs/s): only real speed changes replicate.
@@ -528,10 +548,88 @@ local function populate()
 	end
 end
 
+-- Everything a traffic car could run into, as highway positions: other traffic, players and
+-- city cars that merged onto the highway (anchored, so a hit stops a physics car dead).
+type Obstacle = {
+	along: number,
+	lateral: number,
+	velocity: Vector3,
+	speed: number?,
+	south: boolean?,
+	length: number,
+	car: TrafficCar?,
+}
+local function obstacles(playerCars: { PlayerCar }): { Obstacle }
+	local list: { Obstacle } = {}
+	for _, car in traffic do
+		table.insert(list, {
+			along = car.along,
+			lateral = car.lateral,
+			velocity = Vector3.zero,
+			speed = car.speed,
+			south = car.south,
+			length = car.length,
+			car = car,
+		})
+	end
+	for _, playerCar in playerCars do
+		table.insert(list, {
+			along = playerCar.along,
+			lateral = playerCar.lateral,
+			velocity = playerCar.body.AssemblyLinearVelocity,
+			length = playerCar.body.Size.Z,
+		})
+	end
+	local halfRoad = Highway.GetRoadWidth() + math.abs(Highway.GetSouthboundOffset())
+	for _, model in CollectionService:GetTagged(Contract.Tags.TrafficCar) do
+		local root = model:IsA("Model") and model:GetAttribute("City") and model.PrimaryPart
+		if root and root.Anchored then
+			local along, lateral = Highway.Locate(root.Position)
+			if math.abs(lateral) < halfRoad then
+				local speed = model:GetAttribute(Contract.Attributes.Speed)
+				table.insert(list, {
+					along = along,
+					lateral = lateral,
+					velocity = root.CFrame.LookVector * (if typeof(speed) == "number" then speed else 0),
+					length = root.Size.Z,
+				})
+			end
+		end
+	end
+	return list
+end
+
+-- Highest speed this car can drive and still stop behind the nearest thing ahead in its lane.
+local function followCap(car: TrafficCar, heading: Vector3, list: { Obstacle }): number?
+	local sign = if car.south then -1 else 1
+	local best: number? = nil
+	for _, o in list do
+		if o.car == car or math.abs(o.lateral - car.lateral) > SAME_LANE then
+			continue
+		end
+		if o.south ~= nil and o.south ~= car.south then
+			continue
+		end
+		local ahead = Highway.Delta(car.along, o.along) * sign
+		if ahead <= 0 or ahead > FOLLOW_LOOK then
+			continue
+		end
+		local leaderSpeed = math.max(if o.speed then o.speed else o.velocity:Dot(heading), 0)
+		local gap = ahead - (car.length + o.length) / 2 - FOLLOW_GAP
+		local cap = math.sqrt(leaderSpeed * leaderSpeed + 2 * FOLLOW_BRAKE * math.max(gap, 0))
+		if gap <= 0 then
+			cap = math.min(cap, leaderSpeed * 0.8)
+		end
+		best = if best then math.min(best, cap) else cap
+	end
+	return best
+end
+
 local function drive()
 	local playerCars = getPlayerCars()
 	local now = os.clock()
 	local sirens = chasingPolice()
+	local list = obstacles(playerCars)
 	for model, car in traffic do
 		if not model.Parent then
 			continue
@@ -558,7 +656,24 @@ local function drive()
 		-- The drive's sideways axis is the car's right, which is world -Right when southbound.
 		-- Human drivers wander a little inside their lane now and then: a slow ease
 		-- toward a new small offset, often back to the centre. Opens and closes gaps.
+		-- Stuck or out of place for a few seconds: remove it before it blocks or glitches.
+		local actual = car.body.AssemblyLinearVelocity:Dot(heading)
+		local bad = (car.speed > 15 and actual < car.speed * 0.35)
+			or math.abs(laneLateral(car.lane, car.south) - car.lateral) > Highway.LaneWidth * 1.3
+			or car.body.CFrame.UpVector.Y < 0.6
+			or math.abs(position.Y - Highway.Origin.Y) > 12
+		if bad then
+			car.badSince = car.badSince or now
+			if now - (car.badSince :: number) > STUCK_SECONDS then
+				removeTraffic(model)
+				continue
+			end
+		else
+			car.badSince = nil
+		end
+		car.followCap = followCap(car, heading, list)
 		updateLaneChange(car, now, playerCars, sirens)
+
 		if now >= car.nextDrift and not car.changing then
 			car.nextDrift = now + random:NextNumber(DRIFT_INTERVAL_MIN, DRIFT_INTERVAL_MAX)
 			car.driftTarget = if random:NextNumber() < 0.45 then 0 else random:NextNumber(-DRIFT_MAX, DRIFT_MAX)

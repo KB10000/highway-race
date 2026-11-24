@@ -168,7 +168,10 @@ local function spawnCar(lane: Roads.Lane, d: number)
 		lane = lane,
 		d = d,
 		speed = Units.MphToStudsPerSecond(lane.speedMph) * 0.6,
-		length = kind.Size.Z,
+		-- Real (skin) length: the imported bodies are longer than kind.Size, so queues
+		-- spaced by Size alone stood bumper to bumper.
+		length = math.max(model:GetExtentsSize().Z, kind.Size.Z),
+
 		halfWidth = (model:GetAttribute("Width") or kind.Size.X) / 2,
 	}
 	table.insert(cars, car)
