@@ -32,6 +32,30 @@ local NITRO_COLOR = ColorSequence.new({
 })
 local lastNitro = false
 
+-- The nitro jet takes the colours of the car's nitro variant (Abdur's Config.BoostColors,
+-- car attribute AbdurBoostColor; the NITRO screen's preview overrides it locally).
+local AbdurConfig = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Config"))
+local variants: { [string]: any } = {}
+for _, variant in AbdurConfig.BoostColors do
+	variants[variant.Id] = variant
+end
+local function nitroColors(car: Model): (ColorSequence, Color3)
+	local variant = variants[car:GetAttribute("AbdurBoostPreview") :: any]
+		or variants[car:GetAttribute("AbdurBoostColor") :: any]
+	if not variant or variant.Id == "Stock" then
+		return NITRO_COLOR, Color3.fromRGB(140, 180, 255)
+	end
+	local core = Color3.fromRGB(variant.Core[1], variant.Core[2], variant.Core[3])
+	local edge = Color3.fromRGB(variant.Edge[1], variant.Edge[2], variant.Edge[3])
+	return ColorSequence.new({
+		ColorSequenceKeypoint.new(0, core),
+		ColorSequenceKeypoint.new(0.4, edge),
+		ColorSequenceKeypoint.new(1, edge:Lerp(Color3.new(), 0.3)),
+	}),
+		edge
+end
+local lastVariant: any = nil
+
 type Rig = { car: Model, tips: { Attachment }, emitters: { ParticleEmitter }, lights: { PointLight } }
 
 local rig: Rig? = nil
@@ -177,15 +201,18 @@ game:GetService("RunService").Heartbeat:Connect(function()
 		lastThrottle = 0
 	end
 	local current = rig :: Rig
-	-- Nitro: a steady blue-white jet from every tip while it burns.
+	-- Nitro: a steady jet from every tip while it burns, in the nitro variant's colours.
 	local nitro = car:GetAttribute("NitroActive") == true
-	if nitro ~= lastNitro then
+	local variant = car:GetAttribute("AbdurBoostPreview") or car:GetAttribute("AbdurBoostColor")
+	if nitro ~= lastNitro or (nitro and variant ~= lastVariant) then
 		lastNitro = nitro
+		lastVariant = variant
+		local jet, glow = nitroColors(car)
 		for i, emitter in current.emitters do
 			emitter.Rate = if nitro then 90 else 0
-			emitter.Color = if nitro then NITRO_COLOR else FLAME_COLOR
+			emitter.Color = if nitro then jet else FLAME_COLOR
 			current.lights[i].Enabled = nitro
-			current.lights[i].Color = if nitro then Color3.fromRGB(140, 180, 255) else Color3.fromRGB(255, 150, 60)
+			current.lights[i].Color = if nitro then glow else Color3.fromRGB(255, 150, 60)
 		end
 	end
 	local throttle = car:GetAttribute("Throttle")

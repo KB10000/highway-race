@@ -17,6 +17,8 @@ local UserInputService = game:GetService("UserInputService")
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Config = require(AbdurShared:WaitForChild("Config"))
 local Names = require(AbdurShared:WaitForChild("Names"))
+local NitroUnlocks = require(AbdurShared:WaitForChild("NitroUnlocks"))
+local Contract = require(ReplicatedStorage.Shared.Contract)
 local Settings = require(script.Parent.Settings)
 local UiKit = require(script.Parent.UiKit)
 local CrateModel = require(script.Parent.CrateModel)
@@ -29,6 +31,12 @@ local CARD_GAP = 10
 local SPIN_TIME = 5.2
 local CONFETTI_FROM = "Epic"
 local FLASH_FROM = "Legendary" -- a rank-colour flash before the reveal
+local PREVIEW_ATTRIBUTE = "AbdurBoostPreview" -- local car attribute read by Client/BoostFX
+
+local boostById: { [string]: any } = {}
+for _, boost in Config.BoostColors do
+	boostById[boost.Id] = boost
+end
 
 local MysteryBox = {}
 
@@ -169,10 +177,21 @@ function MysteryBox.Start()
 	local remotes = AbdurShared:WaitForChild("Remotes")
 	local carRemote = remotes:WaitForChild(Names.Remotes.MysteryBox) :: RemoteFunction
 	local paintRemote = remotes:WaitForChild(Names.Remotes.PaintShop) :: RemoteFunction
-	-- Tabs: car boxes, paint crates, and the paints you own (put one on your car).
-	local mode = "Cars" -- "Cars" | "Paints" | "Mine" | "Boost"
+	-- Tabs: car boxes, paint crates, the paints you own (put one on your car), nitro
+	-- canisters and every nitro variant (buy / equip / preview; Server/NitroShop).
+	local mode = "Cars" -- "Cars" | "Paints" | "Mine" | "NitroCrates" | "Boost"
 	local function boxRemote(): RemoteFunction
 		return if mode == "Cars" then carRemote else paintRemote
+	end
+	-- The nitro canisters use the paint remote's Nitro* actions.
+	local function boxAction(base: string): string
+		return if mode == "NitroCrates" then `Nitro{base}` else base
+	end
+	local function crateWord(): string
+		return if mode == "Paints"
+			then "Paint crates"
+			elseif mode == "NitroCrates" then "Nitro canisters"
+			else "Mystery boxes"
 	end
 	local announceRemote = remotes:WaitForChild(Names.Remotes.BoxAnnounce) :: RemoteEvent
 	local compact = UiKit.IsCompact()
@@ -219,12 +238,18 @@ function MysteryBox.Start()
 	tabLayout.Parent = tabRow
 	local tabButtons: { [string]: TextButton } = {}
 	for order, tab in
-		{ { "Cars", "CAR BOXES" }, { "Paints", "PAINT CRATES" }, { "Mine", "MY PAINTS" }, { "Boost", "NITRO" } }
+		{
+			{ "Cars", "CAR BOXES" },
+			{ "Paints", "PAINT CRATES" },
+			{ "Mine", "MY PAINTS" },
+			{ "NitroCrates", "NITRO CANS" },
+			{ "Boost", "NITRO" },
+		}
 	do
 		local tabButton = UiKit.Button({
 			Name = tab[1],
 			LayoutOrder = order,
-			Size = UDim2.new(1 / 4, -5, 1, 0),
+			Size = UDim2.new(1 / 5, -5, 1, 0),
 			BackgroundColor3 = Colors.Row,
 			Text = tab[2],
 		})
@@ -734,11 +759,11 @@ function MysteryBox.Start()
 			openButton.BackgroundColor3 = if state.open or state.preview then Colors.Good else Colors.Row
 		end
 		if state.preview then
-			status.Text = if mode == "Paints"
-				then "Studio preview: free spins (paints are added so you can try them)"
+			status.Text = if mode == "Paints" or mode == "NitroCrates"
+				then "Studio preview: free spins (what you win is added so you can try it)"
 				else "Studio preview: free spins, nothing is granted"
 		elseif not state.open then
-			status.Text = if mode == "Paints" then "Paint crates open soon" else "Mystery boxes open soon"
+			status.Text = `{crateWord()} open soon`
 		end
 	end
 
@@ -823,7 +848,53 @@ function MysteryBox.Start()
 		end
 	end
 
-	-- NITRO: boost colours to buy and equip (the flame, trail and screen streaks).
+	-- NITRO: every nitro variant. Tap one to preview it on your own car (only you see the
+	-- preview; Client/BoostFX), tap it again to equip it (owned) or buy it (shop ones).
+	-- Locked ones say how to get them. SEE ON CAR hides this screen for a moment.
+	local previewId: string? = nil
+	local function setPreview(id: string?)
+		previewId = id
+		local car = Contract.GetPlayerCar(player)
+		if car then
+			car:SetAttribute(PREVIEW_ATTRIBUTE, id) -- local only: never replicates
+		end
+	end
+	local previewButton = UiKit.Button({
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -18, 1, -12),
+		Size = UDim2.fromOffset(if compact then 110 else 140, 30),
+		BackgroundColor3 = Colors.Accent,
+		TextColor3 = Color3.new(0, 0, 0),
+		Text = "SEE ON CAR",
+		Visible = false,
+	})
+	previewButton.Parent = panel
+	local peeking = false
+	-- The preview ends when this screen goes away (closed, or another panel opened).
+	panel:GetPropertyChangedSignal("Visible"):Connect(function()
+		if not panel.Visible and not peeking and previewId then
+			setPreview(nil)
+		end
+	end)
+	previewButton.Activated:Connect(function()
+		if peeking or not previewId then
+			status.Text = "Tap a nitro first"
+			return
+		end
+		if not Contract.GetPlayerCar(player) then
+			status.Text = "Get in a car to see it"
+			return
+		end
+		peeking = true
+		panel.Visible = false
+		task.delay(3.5, function()
+			peeking = false
+			if mode == "Boost" and not spinning then
+				panel.Visible = true
+			end
+		end)
+	end)
+
 	local function drawBoost()
 		for _, child in minePanel:GetChildren() do
 			if child:IsA("GuiObject") then
@@ -834,61 +905,122 @@ function MysteryBox.Start()
 			return
 		end
 		cashLabel.Text = if state.cash then UiKit.FormatCash(state.cash) else ""
+		local ownedCount = 0
 		for order, boost in Config.BoostColors do
-			local owned = state.owned[boost.Id] == true or boost.Price <= 0
+			local owned = state.owned[boost.Id] == true or boost.Price == 0
+			if owned then
+				ownedCount += 1
+			end
 			local equipped = state.equipped == boost.Id
+			local picked = previewId == boost.Id
 			local tile = UiKit.Button({
 				Name = boost.Id,
 				LayoutOrder = order,
-				BackgroundColor3 = Colors.Panel,
+				BackgroundColor3 = if picked then Colors.Row else Colors.Panel,
 				Text = "",
 			})
+			if picked then
+				stroke(tile, Colors.Accent, 2)
+			end
 			-- A flame-shaped swatch: edge colour outside, core colour inside.
 			local edgeColor = Color3.fromRGB(boost.Edge[1], boost.Edge[2], boost.Edge[3])
 			local outer = frame({
 				AnchorPoint = Vector2.new(0.5, 0),
 				Position = UDim2.new(0.5, 0, 0, 6),
-				Size = UDim2.fromOffset(52, 52),
+				Size = UDim2.fromOffset(46, 46),
 				BackgroundColor3 = edgeColor,
+				BackgroundTransparency = if owned then 0 else 0.55,
 			})
-			UiKit.Corner(outer, 26)
+			UiKit.Corner(outer, 23)
 			stroke(outer, if equipped then Colors.Accent else rankColor(boost.Rank), if equipped then 4 else 2)
 			local inner = frame({
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.fromScale(0.5, 0.55),
 				Size = UDim2.fromScale(0.45, 0.45),
 				BackgroundColor3 = Color3.fromRGB(boost.Core[1], boost.Core[2], boost.Core[3]),
+				BackgroundTransparency = if owned then 0 else 0.55,
 			})
 			UiKit.Corner(inner, 12)
 			inner.Parent = outer
-			if boost.Style == "Rainbow" then
+			if boost.Effect == "Rainbow" or boost.Color2 then
 				local gradient = Instance.new("UIGradient")
-				gradient.Color = ColorSequence.new({
-					ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 0, 0)),
-					ColorSequenceKeypoint.new(0.33, Color3.fromRGB(0, 255, 0)),
-					ColorSequenceKeypoint.new(0.66, Color3.fromRGB(0, 120, 255)),
-					ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 0, 200)),
-				})
+				gradient.Color = if boost.Effect == "Rainbow"
+					then ColorSequence.new({
+						ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 0, 0)),
+						ColorSequenceKeypoint.new(0.33, Color3.fromRGB(0, 255, 0)),
+						ColorSequenceKeypoint.new(0.66, Color3.fromRGB(0, 120, 255)),
+						ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 0, 200)),
+					})
+					else ColorSequence.new(
+						Color3.new(1, 1, 1),
+						Color3.fromRGB(boost.Color2[1], boost.Color2[2], boost.Color2[3])
+					)
+				gradient.Rotation = 45
 				gradient.Parent = outer
+			end
+			if not owned then
+				local lock = UiKit.Text({
+					Size = UDim2.fromScale(1, 1),
+					Text = "LOCKED",
+					TextColor3 = Color3.new(1, 1, 1),
+					FontFace = UiKit.BoldFont,
+					TextXAlignment = Enum.TextXAlignment.Center,
+				})
+				local lockLimit = Instance.new("UITextSizeConstraint")
+				lockLimit.MaxTextSize = 11
+				lockLimit.Parent = lock
+				lock.Parent = outer
 			end
 			outer.Parent = tile
 			local name = UiKit.Text({
-				Position = UDim2.new(0, 4, 1, -40),
-				Size = UDim2.new(1, -8, 0, 20),
+				Position = UDim2.new(0, 4, 1, -58),
+				Size = UDim2.new(1, -8, 0, 18),
 				Text = boost.Name,
 				TextXAlignment = Enum.TextXAlignment.Center,
 			})
 			name.Parent = tile
+			local rankText = UiKit.Text({
+				Position = UDim2.new(0, 4, 1, -40),
+				Size = UDim2.new(1, -8, 0, 14),
+				Text = string.upper(rankInfo[boost.Rank] and rankInfo[boost.Rank].name or boost.Rank)
+					.. ` · {string.upper(boost.Effect or "Flame")}`,
+				TextColor3 = rankColor(boost.Rank),
+				TextXAlignment = Enum.TextXAlignment.Center,
+			})
+			rankText.Parent = tile
+			local how = NitroUnlocks.howToGet(boost)
 			local priceText = UiKit.Text({
-				Position = UDim2.new(0, 4, 1, -20),
+				Position = UDim2.new(0, 4, 1, -22),
 				Size = UDim2.new(1, -8, 0, 16),
-				Text = if equipped then "EQUIPPED" elseif owned then "TAP TO EQUIP" else UiKit.FormatCash(boost.Price),
-				TextColor3 = if equipped then Colors.Accent elseif owned then Colors.Good else rankColor(boost.Rank),
+				Text = if equipped
+					then "EQUIPPED"
+					elseif owned then "OWNED"
+					elseif boost.Price then UiKit.FormatCash(boost.Price)
+					else how[1] or "",
+				TextColor3 = if equipped then Colors.Accent elseif owned then Colors.Good else Colors.Muted,
 				TextXAlignment = Enum.TextXAlignment.Center,
 			})
 			priceText.Parent = tile
 			tile.Activated:Connect(function()
-				if equipped then
+				if previewId ~= boost.Id then
+					-- First tap: preview it and say how to get it.
+					setPreview(boost.Id)
+					drawBoost()
+					local ways = table.clone(how)
+					if boost.Price and boost.Price > 0 and not owned then
+						table.insert(ways, 1, `Buy for {UiKit.FormatCash(boost.Price)}`)
+					end
+					status.Text = if equipped
+						then `{boost.Name}: on your car`
+						elseif owned then `{boost.Name}: tap again to equip`
+						elseif boost.Price and boost.Price > 0 then `{boost.Name}: tap again to buy ({table.concat(
+							ways,
+							" / "
+						)})`
+						else `{boost.Name}: ` .. table.concat(ways, " / ")
+					return
+				end
+				if equipped or (not owned and not (boost.Price and boost.Price > 0)) then
 					return
 				end
 				task.spawn(function()
@@ -906,12 +1038,14 @@ function MysteryBox.Start()
 			end)
 			tile.Parent = minePanel
 		end
+		if previewId then
+			return -- keep the picked variant's text
+		end
 		if state.preview then
-			status.Text = "Studio preview: colours are free here. Hold N to see your boost."
-		elseif not state.open then
-			status.Text = "Buying boost colours opens soon (Stock Blue is free)"
+			status.Text =
+				`{ownedCount}/{#Config.BoostColors} owned. Studio: the shop is free here. Tap one to preview it.`
 		else
-			status.Text = "Buy a colour, then hold N to boost"
+			status.Text = `{ownedCount}/{#Config.BoostColors} owned. Tap one to preview it, again to equip or buy.`
 		end
 	end
 
@@ -919,7 +1053,7 @@ function MysteryBox.Start()
 		task.spawn(function()
 			local asked = mode
 			local ok, result = pcall(function()
-				return boxRemote():InvokeServer(if mode == "Boost" then "BoostGet" else "Get")
+				return boxRemote():InvokeServer(if mode == "Boost" then "BoostGet" else boxAction("Get"))
 			end)
 			if ok and typeof(result) == "table" and asked == mode then
 				state = result
@@ -943,10 +1077,18 @@ function MysteryBox.Start()
 			button:Destroy()
 		end
 		table.clear(boxButtons)
-		selected = if newMode == "Paints" then "SprayCrate" else "Standard"
+		selected = if newMode == "Paints"
+			then "SprayCrate"
+			elseif newMode == "NitroCrates" then "NitroCan"
+			else "Standard"
 		boxList.Visible = newMode ~= "Mine" and newMode ~= "Boost"
 		oddsPanel.Visible = newMode ~= "Mine" and newMode ~= "Boost"
 		minePanel.Visible = newMode == "Mine" or newMode == "Boost"
+		previewButton.Visible = newMode == "Boost"
+		mineGrid.CellSize = if newMode == "Boost"
+			then UDim2.fromOffset(if compact then 100 else 118, if compact then 122 else 124)
+			else UDim2.fromOffset(if compact then 96 else 118, if compact then 96 else 112)
+		setPreview(nil)
 		status.Text = ""
 		for name, button in tabButtons do
 			button.BackgroundColor3 = if name == newMode then Colors.Accent else Colors.Row
@@ -1076,8 +1218,9 @@ function MysteryBox.Start()
 		local color = rankColor(win.rank)
 		local big = rankIndex(win.rank) >= rankIndex(CONFETTI_FROM)
 		local calamity = win.rank == "Calamity"
+		local nitroWin = mode == "NitroCrates"
 		revealRank.Text = (rankInfo[win.rank] and rankInfo[win.rank].name or win.rank):upper()
-			.. (if win.color then " PAINT" else "")
+			.. (if nitroWin then " NITRO" elseif win.color then " PAINT" else "")
 		revealRank.TextColor3 = color
 		revealName.Text = win.carName
 		local notes = {}
@@ -1092,7 +1235,27 @@ function MysteryBox.Start()
 		end
 		revealNote.Text = table.concat(notes, "  |  ")
 		beam.BackgroundColor3 = color
-		if win.color then
+		if nitroWin then
+			-- A nitro: a dark showroom car with a glowing jet in the variant's colours.
+			showCar(if state and state.vehicleId then state.vehicleId else "ElantisN", Color3.fromRGB(26, 26, 32))
+			local variant = boostById[win.carId]
+			if spinModel and variant then
+				local box, size = spinModel:GetBoundingBox()
+				local length = math.max(size.X, size.Z)
+				local rear = box * CFrame.new(0, -size.Y * 0.15, length / 2)
+				for _, layer in { { variant.Edge, 1.6, 0.35 }, { variant.Core, 0.8, 0 } } do
+					local jet = Instance.new("Part")
+					jet.Shape = Enum.PartType.Cylinder
+					jet.Anchored = true
+					jet.Material = Enum.Material.Neon
+					jet.Color = Color3.fromRGB(layer[1][1], layer[1][2], layer[1][3])
+					jet.Transparency = layer[3]
+					jet.Size = Vector3.new(length * 0.45, layer[2], layer[2])
+					jet.CFrame = rear * CFrame.new(0, 0, length * 0.22) * CFrame.Angles(0, math.rad(90), 0)
+					jet.Parent = spinModel
+				end
+			end
+		elseif win.color then
 			-- A paint: show it on the car you drive (or a showroom car if you are not in one).
 			local carId = if state and state.vehicleId then state.vehicleId else "ElantisN"
 			showCar(carId, Color3.fromRGB(win.color[1], win.color[2], win.color[3]))
@@ -1146,13 +1309,13 @@ function MysteryBox.Start()
 			return
 		end
 		if state and not state.open and not state.preview then
-			status.Text = if mode == "Paints" then "Paint crates open soon" else "Mystery boxes open soon"
+			status.Text = `{crateWord()} open soon`
 			return
 		end
 		spinning = true
 		status.Text = "Opening..."
 		local ok, result = pcall(function()
-			return boxRemote():InvokeServer("Open", boxId)
+			return boxRemote():InvokeServer(boxAction("Open"), boxId)
 		end)
 		if not ok or typeof(result) ~= "table" then
 			status.Text = "Couldn't reach the server"
@@ -1298,6 +1461,13 @@ function MysteryBox.Start()
 	end)
 	UiKit.OnOpenPanel("MysteryBox", function()
 		setOpen(true)
+	end)
+	-- The garage's NITRO button opens straight on the NITRO tab.
+	UiKit.OnOpenPanel("Nitro", function()
+		if not spinning then
+			setMode("Boost")
+			setOpen(true)
+		end
 	end)
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if processed or spinning or input.KeyCode ~= TOGGLE_KEY then

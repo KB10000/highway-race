@@ -529,40 +529,131 @@ Config.Paints = {
 	},
 }
 
--- Nitro boost colours (Server/PaintShop "Boost*" actions, Client/BoostFX): bought with
--- cash, one equipped at a time, shown to everyone while you boost (flame, light trail,
--- glow) and on your own screen. Core = inside of the flame, Edge = outside and trail.
--- Style: "Rainbow" cycles colours, "Void" is a black core with a red edge.
+-- Nitro boost variants (Server/NitroShop, Client/BoostFX): one equipped at a time, shown to
+-- everyone while you boost (flame, light trail, glow, the effect's own particles) and on
+-- your own screen. Core = inside of the flame, Edge = outside and trail, Color2 = the second
+-- colour some effects blend to.
+-- Effect (Client/BoostFX): Flame (plain), Fire (embers + smoke), Lightning (sparks, flicker),
+-- Ice (frost flakes), Toxic (bubbling smoke), Plasma (pulsing two-tone), Galaxy (star dust,
+-- two-tone drift), Rainbow (hue cycle), Void (black core, dark smoke).
+-- How to get one (every variant has at least one, Shared/NitroUnlocks; Lune-tested):
+--   Price  = buy it in the NITRO tab (cheap ones only)
+--   Crate  = true: drops from the nitro canisters (Config.NitroCrates)
+--   Level  = unlocked on reaching that player level
+--   Escape = unlocked by escaping the police at that many stars or more
+--   Drop   = true: a rare drop on a 4+ star escape (Config.NitroDrops)
+-- Ids are saved: never rename one (Inferno ... Void are from the first version).
 Config.BoostColors = {
+	-- Common
 	{
 		Id = "Stock",
 		Name = "Stock Blue",
 		Rank = "Common",
 		Price = 0,
+		Effect = "Flame",
 		Core = { 210, 235, 255 },
 		Edge = { 40, 120, 255 },
+	},
+	{
+		Id = "Crimson",
+		Name = "Crimson",
+		Rank = "Common",
+		Price = 3000,
+		Crate = true,
+		Effect = "Flame",
+		Core = { 255, 210, 200 },
+		Edge = { 230, 20, 30 },
+	},
+	{
+		Id = "Lime",
+		Name = "Lime",
+		Rank = "Common",
+		Price = 3000,
+		Crate = true,
+		Effect = "Flame",
+		Core = { 240, 255, 200 },
+		Edge = { 140, 230, 20 },
+	},
+	{
+		Id = "Sunbeam",
+		Name = "Sunbeam",
+		Rank = "Common",
+		Price = 3000,
+		Crate = true,
+		Effect = "Flame",
+		Core = { 255, 255, 220 },
+		Edge = { 255, 220, 40 },
+	},
+	{
+		Id = "Skyline",
+		Name = "Skyline Cyan",
+		Rank = "Common",
+		Price = 3000,
+		Crate = true,
+		Effect = "Flame",
+		Core = { 225, 255, 255 },
+		Edge = { 20, 210, 255 },
 	},
 	{
 		Id = "Inferno",
 		Name = "Inferno",
 		Rank = "Common",
 		Price = 5000,
+		Crate = true,
+		Effect = "Fire",
 		Core = { 255, 240, 160 },
 		Edge = { 255, 90, 10 },
+	},
+	-- Uncommon
+	{
+		Id = "Bubblegum",
+		Name = "Bubblegum",
+		Rank = "Uncommon",
+		Price = 10000,
+		Crate = true,
+		Effect = "Flame",
+		Core = { 255, 230, 245 },
+		Edge = { 255, 110, 200 },
 	},
 	{
 		Id = "Toxic",
 		Name = "Toxic",
 		Rank = "Uncommon",
 		Price = 12000,
+		Crate = true,
+		Effect = "Toxic",
 		Core = { 230, 255, 180 },
 		Edge = { 90, 255, 30 },
 	},
+	{
+		Id = "Seafoam",
+		Name = "Seafoam",
+		Rank = "Uncommon",
+		Level = 5,
+		Crate = true,
+		Effect = "Flame",
+		Core = { 220, 255, 240 },
+		Edge = { 40, 230, 170 },
+	},
+	{
+		Id = "Smolder",
+		Name = "Smolder",
+		Rank = "Uncommon",
+		Escape = 3,
+		Crate = true,
+		Drop = true,
+		Effect = "Fire",
+		Core = { 255, 200, 120 },
+		Edge = { 200, 60, 10 },
+	},
+	-- Rare
 	{
 		Id = "Amethyst",
 		Name = "Amethyst",
 		Rank = "Rare",
 		Price = 25000,
+		Crate = true,
+		Effect = "Flame",
 		Core = { 240, 210, 255 },
 		Edge = { 150, 50, 255 },
 	},
@@ -571,51 +662,213 @@ Config.BoostColors = {
 		Name = "Bloodline",
 		Rank = "Rare",
 		Price = 30000,
+		Escape = 5,
+		Effect = "Fire",
 		Core = { 255, 200, 200 },
 		Edge = { 220, 0, 20 },
 	},
+	{
+		Id = "Static",
+		Name = "Static Shock",
+		Rank = "Rare",
+		Level = 10,
+		Crate = true,
+		Effect = "Lightning",
+		Core = { 255, 255, 230 },
+		Edge = { 255, 230, 60 },
+	},
+	{
+		Id = "Frost",
+		Name = "Frostbite",
+		Rank = "Rare",
+		Crate = true,
+		Drop = true,
+		Effect = "Ice",
+		Core = { 235, 250, 255 },
+		Edge = { 90, 180, 255 },
+	},
+	-- Epic
 	{
 		Id = "Plasma",
 		Name = "Plasma Pink",
 		Rank = "Epic",
 		Price = 60000,
+		Escape = 6,
+		Effect = "Plasma",
 		Core = { 255, 230, 250 },
 		Edge = { 255, 40, 180 },
+		Color2 = { 120, 60, 255 },
 	},
 	{
 		Id = "Glacier",
 		Name = "Glacier",
 		Rank = "Epic",
 		Price = 75000,
+		Crate = true,
+		Effect = "Ice",
 		Core = { 255, 255, 255 },
 		Edge = { 140, 230, 255 },
 	},
 	{
+		Id = "Thunder",
+		Name = "Thunderstrike",
+		Rank = "Epic",
+		Escape = 4,
+		Crate = true,
+		Effect = "Lightning",
+		Core = { 245, 235, 255 },
+		Edge = { 160, 90, 255 },
+	},
+	{
+		Id = "Biohazard",
+		Name = "Biohazard",
+		Rank = "Epic",
+		Crate = true,
+		Drop = true,
+		Effect = "Toxic",
+		Core = { 255, 255, 160 },
+		Edge = { 200, 255, 0 },
+	},
+	{
+		Id = "Wildfire",
+		Name = "Wildfire",
+		Rank = "Epic",
+		Level = 20,
+		Crate = true,
+		Effect = "Fire",
+		Core = { 255, 250, 200 },
+		Edge = { 255, 120, 0 },
+	},
+	-- Legendary
+	{
 		Id = "GoldRush",
 		Name = "Gold Rush",
 		Rank = "Legendary",
-		Price = 180000,
+		Level = 30,
+		Crate = true,
+		Effect = "Plasma",
 		Core = { 255, 250, 210 },
 		Edge = { 255, 190, 30 },
+		Color2 = { 255, 120, 0 },
 	},
+	{
+		Id = "Stormcaller",
+		Name = "Stormcaller",
+		Rank = "Legendary",
+		Crate = true,
+		Drop = true,
+		Effect = "Lightning",
+		Core = { 230, 255, 255 },
+		Edge = { 0, 200, 255 },
+	},
+	{
+		Id = "Hellfire",
+		Name = "Hellfire",
+		Rank = "Legendary",
+		Crate = true,
+		Effect = "Fire",
+		Core = { 255, 120, 40 },
+		Edge = { 120, 0, 0 },
+	},
+	{
+		Id = "AbsoluteZero",
+		Name = "Absolute Zero",
+		Rank = "Legendary",
+		Level = 40,
+		Crate = true,
+		Effect = "Ice",
+		Core = { 255, 255, 255 },
+		Edge = { 60, 120, 255 },
+	},
+	-- Mythic
 	{
 		Id = "Rainbow",
 		Name = "Rainbow Road",
 		Rank = "Mythic",
-		Price = 500000,
+		Level = 50,
+		Crate = true,
+		Effect = "Rainbow",
 		Core = { 255, 255, 255 },
 		Edge = { 255, 0, 0 },
-		Style = "Rainbow",
 	},
+	{
+		Id = "Galaxy",
+		Name = "Galaxy",
+		Rank = "Mythic",
+		Crate = true,
+		Drop = true,
+		Effect = "Galaxy",
+		Core = { 230, 210, 255 },
+		Edge = { 90, 40, 220 },
+		Color2 = { 255, 80, 200 },
+	},
+	{
+		Id = "Nebula",
+		Name = "Nebula",
+		Rank = "Mythic",
+		Crate = true,
+		Effect = "Galaxy",
+		Core = { 210, 255, 250 },
+		Edge = { 0, 180, 200 },
+		Color2 = { 255, 100, 160 },
+	},
+	-- CALAMITY
 	{
 		Id = "Void",
 		Name = "Void Burn",
 		Rank = "Calamity",
-		Price = 2000000,
+		Escape = 7,
+		Crate = true,
+		Effect = "Void",
 		Core = { 10, 0, 6 },
 		Edge = { 255, 20, 40 },
-		Style = "Void",
 	},
+	{
+		Id = "Singularity",
+		Name = "Singularity",
+		Rank = "Calamity",
+		Level = 60,
+		Crate = true,
+		Effect = "Void",
+		Core = { 6, 0, 14 },
+		Edge = { 170, 60, 255 },
+		Color2 = { 255, 255, 255 },
+	},
+}
+
+-- Nitro canisters (Server/NitroShop, same rules as the paint crates: Shared/BoxMath). They drop
+-- the BoostColors with Crate = true. In-game cash only.
+Config.NitroCrates = {
+	Ranks = Config.MysteryBox.Ranks,
+	Boxes = {
+		{
+			Id = "NitroCan",
+			Name = "Nitro Canister",
+			Price = 15000,
+			Odds = { Common = 48, Uncommon = 28, Rare = 14, Epic = 6.5, Legendary = 2.8, Mythic = 0.6, Calamity = 0.1 },
+		},
+		{
+			Id = "OverdriveCan",
+			Name = "Overdrive Canister",
+			Price = 120000,
+			Odds = { Common = 0, Uncommon = 30, Rare = 33, Epic = 20, Legendary = 11, Mythic = 4.8, Calamity = 1.2 },
+		},
+	},
+	Pity = {
+		{ Rank = "Epic", Spins = 20 },
+		{ Rank = "Legendary", Spins = 90 },
+	},
+	DuplicateRefund = 0.35, -- a nitro you already own refunds this share of the canister price
+	AnnounceFrom = "Legendary",
+	CalamityPrice = 0,
+}
+
+-- Rare nitro drops from chase rewards (Server/NitroShop): escaping at Chance's star level
+-- (or more) may drop one BoostColors entry with Drop = true that you don't own yet, picked
+-- by Weights (rarer = less likely).
+Config.NitroDrops = {
+	Chance = { [4] = 0.03, [5] = 0.05, [6] = 0.07, [7] = 0.1 },
+	Weights = { Common = 40, Uncommon = 30, Rare = 18, Epic = 9, Legendary = 3, Mythic = 0.8, Calamity = 0.2 },
 }
 
 -- Paint crates (same rules as the mystery box: Shared/BoxMath). In-game cash only.
@@ -1045,8 +1298,12 @@ Config.Police = {
 	-- 2026-11-17 balance: 3 -> 2. Holding 6-7 stars was over half of a good or expert
 	-- player's cash (one action carrying the economy); now about a third. XP unchanged.
 	SurvivalCashPerStarSecond = 2,
-	-- Escaping at these star levels unlocks cosmetics once (Server/PaintShop).
+	-- Escaping at these star levels (or more) unlocks paints once (Server/PaintShop). Nitro
+	-- escape unlocks come from Config.BoostColors Escape (Server/NitroShop); the Boost keys
+	-- here mirror them for TradeConfig (Lune-tested that they agree).
 	EscapeUnlocks = {
+		[3] = { Boost = "Smolder" },
+		[4] = { Boost = "Thunder" },
 		[5] = { Boost = "Bloodline" },
 		[6] = { Paint = "Galaxy", Boost = "Plasma" },
 		[7] = { Paint = "Prismatic", Boost = "Void" },

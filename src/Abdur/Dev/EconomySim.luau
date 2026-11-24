@@ -724,7 +724,7 @@ end
 local function topBoost(config): number
 	local price = 0
 	for _, colour in config.BoostColors do
-		price = math.max(price, colour.Price)
+		price = math.max(price, colour.Price or 0) -- only the shop ones have a price
 	end
 	return price
 end
@@ -969,10 +969,12 @@ do
 	local last = 0
 	local rising = true
 	for _, colour in Config.BoostColors do
-		rising = rising and colour.Price >= last
-		last = colour.Price
+		if colour.Price then -- shop variants only
+			rising = rising and colour.Price >= last
+			last = colour.Price
+		end
 	end
-	rule("nitro colours get dearer with rank", rising)
+	rule("shop nitro variants get dearer with rank", rising)
 	rule(
 		"the level gate for Legendary cars comes before an expert can afford one",
 		(now[3].Level10 or math.huge) < now[3].hoursToEarn(300000)
