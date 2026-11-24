@@ -426,6 +426,128 @@ def build_wheels(c, sh, axles, mats):
 # ------------------------------------------------------------------ the car
 
 
+def build_greenhouse(c, sh, mats, b_pillar):
+    """Roof + Glass + BPillar over the body; returns the cabin y range (c0, c1). shapecars.py overrides this."""
+    X, Y, Z, W = sh.X, sh.Y, sh.Z, sh.W
+    xs_cab = [p[0] for p in c["cabin"]]
+    # ================= GREENHOUSE: thin shell, windows cut out cleanly
+    cab = [(Y(x), Z(z)) for x, z in c["cabin"]]
+    c0, c1 = cab[0][0], cab[-1][0]
+    belt = [(y, sample(sh.top, y) - 0.25) for y in cosine_spacing(c0, c1, 10)]
+    half_b = [(y, sh.half_at(y, zb) * 0.85) for y, zb in belt]
+    cw0, cw1 = c["cabin_w"]
+    cw1 = cw1 * 1.1
+    half_t = [(c0, W * (cw1 - 0.05)), ((c0 + c1) / 2, W * cw1), (c1, W * (cw1 - 0.04))]
+    green = loft("Greenhouse", cosine_spacing(c0, c1, 56), belt, cab, half_b, half_t, mats["Paint"], ring=72, power=GLASS_P)
+    # drop the end caps, then thicken inward: a surface, not a solid
+    gbm = bmesh.new()
+    gbm.from_mesh(green.data)
+    caps = [f for f in gbm.faces if len(f.verts) > 4]
+    bmesh.ops.delete(gbm, geom=caps, context="FACES")
+    gbm.to_mesh(green.data)
+    gbm.free()
+    shell_of(green, 0.04)
+
+    def glass_half(y, z):
+        zb, zt = sample(belt, y), sample(cab, y)
+        zc, hh = (zb + zt) / 2, (zt - zb) / 2
+        v = max(-1.0, min(1.0, (z - zc) / hh))
+        ss = abs(v) ** (GLASS_P / 2)
+        cc = math.sqrt(max(0.0, 1 - ss * ss)) ** (2 / GLASS_P)
+        wb, wt = sample(half_b, y), sample(half_t, y)
+        return cc * (wb + (wt - wb) * (v + 1) / 2)
+
+    zs_cab = [p[1] for p in c["cabin"]]
+    belt_g = lambda xm: sample(sh.top, Y(xm)) / sh.kz
+    cab_m = lambda xm: sample(cab, Y(xm)) / sh.kz
+    a0 = xs_cab[0] + c.get("a_pillar", 0.28)
+    r_top = xs_cab[4] + c.get("dlo_rear", 0.0)
+    r_bot = xs_cab[5] - 0.05 + c.get("dlo_rear", 0.0)
+    dlo = [(a0, belt_g(a0) + 0.03)]
+    for i in range(1, 13):
+        t = i / 12
+        xm = a0 + (xs_cab[2] + 0.06 - a0) * t
+        dlo.append((xm, min(cab_m(xm - 0.16) - 0.06, belt_g(a0) + 0.03 + (zs_cab[2] - 0.09 - belt_g(a0) - 0.03) * math.sin(t * math.pi / 2) ** 0.8)))
+    for i in range(1, 13):
+        xm = xs_cab[2] + 0.06 + (r_top - xs_cab[2] - 0.06) * i / 12
+        dlo.append((xm, cab_m(xm) - 0.09))
+    # rounded rear corner down to the belt
+    for i in range(1, 7):
+        t = i / 6
+        xm = r_top + (r_bot - r_top) * t
+        dlo.append((xm + 0.04 * math.sin(t * math.pi), cab_m(r_top) - 0.09 - (cab_m(r_top) - 0.09 - belt_g(r_bot) - 0.05) * t ** 1.5))
+    for i in range(1, 12):
+        xm = r_bot + (a0 - r_bot) * i / 12
+        dlo.append((xm, belt_g(xm) + 0.03))
+    # windows prism set (studs)
+    wbm = bmesh.new()
+    pieces = [dlo]
+    if not c.get("coupe"):
+        bw = 0.05
+        front_w = clip(dlo, 0, b_pillar - bw, False)
+        rear_w = clip(dlo, 0, b_pillar + bw, True)
+        pieces = [p for p in (front_w, rear_w) if len(p) >= 3]
+    for poly in pieces:
+        axis_prism(wbm, poly, lambda a, b, t: (t, Y(a), Z(b)), -W, W)
+    # windscreen + backlight in plan view, pillars left at the edges
+    hdr = xs_cab[2] - 0.02
+    ws = []
+    ysw = [xs_cab[0] - 0.4 + (hdr - xs_cab[0] + 0.4) * i / 14 for i in range(15)]
+    for xm in ysw:
+        y = Y(xm)
+        hw = glass_half(y, sample(cab, y) - 0.15) - Z(0.09)
+        ws.append((hw / sh.kx, xm))
+    ws = ws + [(-a, b) for a, b in reversed(ws)]
+    axis_prism(wbm, ws, lambda a, b, t: (X(a), Y(b), t), Z(0.4), Z(3.0))
+    rg0 = xs_cab[4] + 0.03 + c.get("dlo_rear", 0.0) * 0.0
+    rg1 = xs_cab[-1] + 0.4
+    bl = []
+    for i in range(15):
+        xm = rg0 + (rg1 - rg0) * i / 14
+        y = Y(min(xm, xs_cab[-1] - 0.02))
+        hw = glass_half(y, sample(cab, y) - 0.12) - Z(0.12)
+        bl.append((max(hw, 0.3) / sh.kx, xm))
+    bl = bl + [(-a, b) for a, b in reversed(bl)]
+    axis_prism(wbm, bl, lambda a, b, t: (X(a), Y(b), t), sample(sh.top, Y(xs_cab[-1])) + 0.08, Z(3.0))
+    wcut = obj_from_bm("WinCut", wbm, mats["Glass"])
+    glass = green.copy()
+    glass.data = green.data.copy()
+    bpy.context.collection.objects.link(glass)
+    boolean(glass, wcut, "INTERSECT")
+    boolean(green, wcut, "DIFFERENCE")
+    remove(wcut)
+    glass.data.materials.clear()
+    glass.data.materials.append(mats["Glass"])
+    glass.name = glass.data.name = "Glass"
+    green.name = green.data.name = "Roof"
+    green.data.materials.clear()
+    green.data.materials.append(mats["Carbon"] if c.get("black_roof") else mats["Paint"])
+    for o in (glass, green):  # drop what is buried in the body (unseen, saves triangles)
+        tb = bmesh.new()
+        tb.from_mesh(o.data)
+        dead = [f for f in tb.faces if all(v.co.z < sample(sh.top, v.co.y) - 0.03 for v in f.verts)]
+        bmesh.ops.delete(tb, geom=dead, context="FACES")
+        tb.to_mesh(o.data)
+        tb.free()
+    smooth(glass, 40)
+    smooth(green, 40)
+    # black B-pillar applique and window seals (thin strips along the DLO)
+    gbm = bmesh.new()
+    if not c.get("coupe"):
+        bp = [(b_pillar - 0.05, belt_g(b_pillar) + 0.02), (b_pillar + 0.05, belt_g(b_pillar) + 0.02), (b_pillar + 0.05, cab_m(b_pillar) - 0.08), (b_pillar - 0.05, cab_m(b_pillar) - 0.08)]
+        for side in (-1, 1):
+            def gp(a, b, off, side=side):
+                y, z = Y(a), Z(b)
+                return (side * (glass_half(y, z) + off), y, z)
+            gp.hint = Vector((side, 0, 0))
+            prism(gbm, bp if side > 0 else bp[::-1], gp, (0.012, 0.0), step=0.03)
+    if gbm.verts:
+        g["finish"]("BPillar", gbm, mats["Trim"], recalc=False)
+    else:
+        gbm.free()
+    return c0, c1
+
+
 def build_car(car_id, fast=False):
     c = dict(CARS[car_id])
     c.update(V2.get(car_id, {}))
@@ -465,7 +587,7 @@ def build_car(car_id, fast=False):
     body = sh.build(mats["Paint"])
     r = c["tyre"] / 2 * sh.kz
     axles = (Y(c["FO"]), Y(c["FO"] + c["WB"]))
-    cut_arches(body, axles, r + 0.16, r + 0.03, W - 0.2, well_depth=1.0)
+    cut_arches(body, axles, r + c.get("arch_gap", 0.16), r + 0.03, W - 0.2, well_depth=1.0)
 
     # --- surface projections (outlines in metres)
     def surf(base, hint):
@@ -787,121 +909,8 @@ def build_car(car_id, fast=False):
     body.name = body.data.name = "Body"
     smooth(body, 32)
 
-    # ================= GREENHOUSE: thin shell, windows cut out cleanly
-    cab = [(Y(x), Z(z)) for x, z in c["cabin"]]
-    c0, c1 = cab[0][0], cab[-1][0]
-    belt = [(y, sample(sh.top, y) - 0.25) for y in cosine_spacing(c0, c1, 10)]
-    half_b = [(y, sh.half_at(y, zb) * 0.85) for y, zb in belt]
-    cw0, cw1 = c["cabin_w"]
-    cw1 = cw1 * 1.1
-    half_t = [(c0, W * (cw1 - 0.05)), ((c0 + c1) / 2, W * cw1), (c1, W * (cw1 - 0.04))]
-    green = loft("Greenhouse", cosine_spacing(c0, c1, 56), belt, cab, half_b, half_t, mats["Paint"], ring=72, power=GLASS_P)
-    # drop the end caps, then thicken inward: a surface, not a solid
-    gbm = bmesh.new()
-    gbm.from_mesh(green.data)
-    caps = [f for f in gbm.faces if len(f.verts) > 4]
-    bmesh.ops.delete(gbm, geom=caps, context="FACES")
-    gbm.to_mesh(green.data)
-    gbm.free()
-    shell_of(green, 0.04)
+    c0, c1 = build_greenhouse(c, sh, mats, b_pillar)
 
-    def glass_half(y, z):
-        zb, zt = sample(belt, y), sample(cab, y)
-        zc, hh = (zb + zt) / 2, (zt - zb) / 2
-        v = max(-1.0, min(1.0, (z - zc) / hh))
-        ss = abs(v) ** (GLASS_P / 2)
-        cc = math.sqrt(max(0.0, 1 - ss * ss)) ** (2 / GLASS_P)
-        wb, wt = sample(half_b, y), sample(half_t, y)
-        return cc * (wb + (wt - wb) * (v + 1) / 2)
-
-    zs_cab = [p[1] for p in c["cabin"]]
-    belt_g = lambda xm: sample(sh.top, Y(xm)) / sh.kz
-    cab_m = lambda xm: sample(cab, Y(xm)) / sh.kz
-    a0 = xs_cab[0] + c.get("a_pillar", 0.28)
-    r_top = xs_cab[4] + c.get("dlo_rear", 0.0)
-    r_bot = xs_cab[5] - 0.05 + c.get("dlo_rear", 0.0)
-    dlo = [(a0, belt_g(a0) + 0.03)]
-    for i in range(1, 13):
-        t = i / 12
-        xm = a0 + (xs_cab[2] + 0.06 - a0) * t
-        dlo.append((xm, min(cab_m(xm - 0.16) - 0.06, belt_g(a0) + 0.03 + (zs_cab[2] - 0.09 - belt_g(a0) - 0.03) * math.sin(t * math.pi / 2) ** 0.8)))
-    for i in range(1, 13):
-        xm = xs_cab[2] + 0.06 + (r_top - xs_cab[2] - 0.06) * i / 12
-        dlo.append((xm, cab_m(xm) - 0.09))
-    # rounded rear corner down to the belt
-    for i in range(1, 7):
-        t = i / 6
-        xm = r_top + (r_bot - r_top) * t
-        dlo.append((xm + 0.04 * math.sin(t * math.pi), cab_m(r_top) - 0.09 - (cab_m(r_top) - 0.09 - belt_g(r_bot) - 0.05) * t ** 1.5))
-    for i in range(1, 12):
-        xm = r_bot + (a0 - r_bot) * i / 12
-        dlo.append((xm, belt_g(xm) + 0.03))
-    # windows prism set (studs)
-    wbm = bmesh.new()
-    pieces = [dlo]
-    if not c.get("coupe"):
-        bw = 0.05
-        front_w = clip(dlo, 0, b_pillar - bw, False)
-        rear_w = clip(dlo, 0, b_pillar + bw, True)
-        pieces = [p for p in (front_w, rear_w) if len(p) >= 3]
-    for poly in pieces:
-        axis_prism(wbm, poly, lambda a, b, t: (t, Y(a), Z(b)), -W, W)
-    # windscreen + backlight in plan view, pillars left at the edges
-    hdr = xs_cab[2] - 0.02
-    ws = []
-    ysw = [xs_cab[0] - 0.4 + (hdr - xs_cab[0] + 0.4) * i / 14 for i in range(15)]
-    for xm in ysw:
-        y = Y(xm)
-        hw = glass_half(y, sample(cab, y) - 0.15) - Z(0.09)
-        ws.append((hw / sh.kx, xm))
-    ws = ws + [(-a, b) for a, b in reversed(ws)]
-    axis_prism(wbm, ws, lambda a, b, t: (X(a), Y(b), t), Z(0.4), Z(3.0))
-    rg0 = xs_cab[4] + 0.03 + c.get("dlo_rear", 0.0) * 0.0
-    rg1 = xs_cab[-1] + 0.4
-    bl = []
-    for i in range(15):
-        xm = rg0 + (rg1 - rg0) * i / 14
-        y = Y(min(xm, xs_cab[-1] - 0.02))
-        hw = glass_half(y, sample(cab, y) - 0.12) - Z(0.12)
-        bl.append((max(hw, 0.3) / sh.kx, xm))
-    bl = bl + [(-a, b) for a, b in reversed(bl)]
-    axis_prism(wbm, bl, lambda a, b, t: (X(a), Y(b), t), sample(sh.top, Y(xs_cab[-1])) + 0.08, Z(3.0))
-    wcut = obj_from_bm("WinCut", wbm, mats["Glass"])
-    glass = green.copy()
-    glass.data = green.data.copy()
-    bpy.context.collection.objects.link(glass)
-    boolean(glass, wcut, "INTERSECT")
-    boolean(green, wcut, "DIFFERENCE")
-    remove(wcut)
-    glass.data.materials.clear()
-    glass.data.materials.append(mats["Glass"])
-    glass.name = glass.data.name = "Glass"
-    green.name = green.data.name = "Roof"
-    green.data.materials.clear()
-    green.data.materials.append(mats["Carbon"] if c.get("black_roof") else mats["Paint"])
-    for o in (glass, green):  # drop what is buried in the body (unseen, saves triangles)
-        tb = bmesh.new()
-        tb.from_mesh(o.data)
-        dead = [f for f in tb.faces if all(v.co.z < sample(sh.top, v.co.y) - 0.03 for v in f.verts)]
-        bmesh.ops.delete(tb, geom=dead, context="FACES")
-        tb.to_mesh(o.data)
-        tb.free()
-    smooth(glass, 40)
-    smooth(green, 40)
-    # black B-pillar applique and window seals (thin strips along the DLO)
-    gbm = bmesh.new()
-    if not c.get("coupe"):
-        bp = [(b_pillar - 0.05, belt_g(b_pillar) + 0.02), (b_pillar + 0.05, belt_g(b_pillar) + 0.02), (b_pillar + 0.05, cab_m(b_pillar) - 0.08), (b_pillar - 0.05, cab_m(b_pillar) - 0.08)]
-        for side in (-1, 1):
-            def gp(a, b, off, side=side):
-                y, z = Y(a), Z(b)
-                return (side * (glass_half(y, z) + off), y, z)
-            gp.hint = Vector((side, 0, 0))
-            prism(gbm, bp if side > 0 else bp[::-1], gp, (0.012, 0.0), step=0.03)
-    if gbm.verts:
-        g["finish"]("BPillar", gbm, mats["Trim"], recalc=False)
-    else:
-        gbm.free()
 
     # ================= WING / SPOILER
     wg = c["wing"]
@@ -1042,8 +1051,8 @@ def build_car(car_id, fast=False):
 # ------------------------------------------------------------------ preview
 
 
-def render_preview(path, fast=False):
-    """EEVEE studio render: front 3/4, rear 3/4, side. Falls back to Workbench."""
+def render_preview(path, fast=False, views=None, res=(800, 480)):
+    """EEVEE studio render: front 3/4, rear 3/4, side (or the given views: (loc, target, kind, lens_or_ortho_scale)). Falls back to Workbench."""
     import numpy as np
 
     scene = bpy.context.scene
@@ -1111,7 +1120,7 @@ def render_preview(path, fast=False):
     scene.collection.objects.link(sun)
     if bpy.data.objects.get("Lens"):  # clear in game (Glass, transparent); EEVEE would show it opaque
         bpy.data.objects["Lens"].hide_render = True
-    scene.render.resolution_x, scene.render.resolution_y = 800, 480
+    scene.render.resolution_x, scene.render.resolution_y = res
     scene.render.image_settings.file_format = "PNG"
     bm = bmesh.new()
     add_box(bm, (80, 80, 0.02), (0, 0, -0.01))
@@ -1123,12 +1132,12 @@ def render_preview(path, fast=False):
     scene.collection.objects.link(cam)
     scene.camera = cam
     shots = []
-    views = [((-12.5, -14.5, 4.6), (0, -0.6, 1.7), "PERSP"), ((12.0, 14.0, 5.0), (0, 0.6, 1.8), "PERSP"), ((30, 0, 2.4), (0, 0, 2.4), "ORTHO")]
+    views = views or [((-12.5, -14.5, 4.6), (0, -0.6, 1.7), "PERSP", 45), ((12.0, 14.0, 5.0), (0, 0.6, 1.8), "PERSP", 45), ((30, 0, 2.4), (0, 0, 2.4), "ORTHO", 17)]
     tmp = path[:-4]
-    for i, (loc, target, kind) in enumerate(views):
+    for i, (loc, target, kind, lens) in enumerate(views):
         cam_data.type = kind
-        cam_data.lens = 45
-        cam_data.ortho_scale = 17
+        cam_data.lens = lens if kind == "PERSP" else 45
+        cam_data.ortho_scale = lens if kind == "ORTHO" else 17
         cam.location = loc
         d = Vector(target) - Vector(loc)
         cam.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
