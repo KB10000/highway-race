@@ -48,7 +48,18 @@ Config.Scoring = {
 	DriftSampleRate = 10, -- server checks per second
 
 	-- Cop takedowns (Police wrecks): points by who you took down; they join the combo.
-	TakedownPoints = { County = 400, Sheriff = 500, State = 650, Interceptor = 1000, Swat = 900, Army = 1500 },
+	TakedownPoints = {
+		County = 400,
+		Sheriff = 500,
+		State = 650,
+		Interceptor = 1000,
+		Swat = 900,
+		Army = 1500,
+		Officer = 300,
+	},
+	-- Cash paid at once for each takedown (a cop car wrecked or an officer knocked down),
+	-- on top of the points; multi-takedown chains multiply it too.
+	TakedownCash = { Default = 150, Officer = 75, Interceptor = 300, Swat = 250, Army = 400 },
 	ExplosionPoints = 250, -- a traffic car the player blew up (Contract.CarExploded)
 	-- Nitro refills (fraction of a full tank) through Contract.AddNitro.
 	NitroPerNearMiss = 0.06,
@@ -1056,6 +1067,25 @@ Config.Police = {
 	OfficerGiveUpDistance = 220, -- gets back in when you are this far away
 	OfficerMaxTime = 12, -- seconds out of the car at most
 	OfficerCooldown = 6, -- seconds before that cruiser can deploy again
+
+	-- Police on foot are living NPCs (Server/PoliceNpcs): roadblock and spike guards and
+	-- officers out of their cars idle, turn to face you, aim, dive aside or run from a car
+	-- speeding at them, and are knocked flying (ragdoll) when hit, by the car, the laser,
+	-- the roof turret or any blast. All checks are on the server.
+	NpcMax = 10, -- living police NPCs at once (more stand still as plain figures)
+	NpcBodyMax = 8, -- ragdolls lying around at once (oldest go first)
+	NpcBodyLifetime = 12, -- seconds a body stays before it despawns
+	NpcRunOverMph = 18, -- a car at least this fast knocks an officer down
+	NpcDodgeChance = 0.65, -- chance an officer gets out of the way of a car speeding at them
+	NpcFleeChance = 0.35, -- of those, how many run instead of diving
+	NpcReactTime = 1.1, -- seconds before impact they react
+	NpcGuardRange = 130, -- roadblock / spike guards open fire inside this
+	NpcGuardShotInterval = { 0.9, 1.6 },
+	NpcGuardHitChance = 0.35, -- standing still, point blank (falls with speed and range)
+	NpcGuardHitDamage = 0.05,
+	NpcBlastKillRadius = 1.1, -- x the blast radius: officers inside are blown away
+	HeatPerOfficer = 120, -- heat for knocking an officer down (a pedestrian is 60)
+	HeatPerCopTakedown = 150, -- heat for wrecking a cop car: fighting the police raises stars fast
 }
 
 return Config

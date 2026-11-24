@@ -23,6 +23,7 @@ local CarConfig = require(ReplicatedStorage:WaitForChild("Nafis"):WaitForChild("
 local PoliceCarBuilder = require(script.Parent.PoliceCarBuilder)
 local PropBuilder = require(script.Parent.PropBuilder)
 local NpcRigs = require(script.Parent.NpcRigs)
+local PoliceNpcs = require(script.Parent.PoliceNpcs)
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Config = require(AbdurShared.Config)
 local Names = require(AbdurShared.Names)
@@ -865,7 +866,7 @@ local function guardOutfit(chase: Chase): string
 	return if chase.stars >= 7 then "Army" elseif chase.stars >= 6 then "Swat" else "State"
 end
 
-local function spawnRoadblock(chase: Chase, along: number, now: number)
+local function spawnRoadblock(player: Player, chase: Chase, along: number, now: number)
 	local frame = chase.frame
 	local gapLane = random:NextInteger(1, Highway.LaneCount)
 	local models = {}
@@ -935,18 +936,21 @@ local function spawnRoadblock(chase: Chase, along: number, now: number)
 			or PropBuilder.Build("PoliceOfficerFallback", stand, "Flat", CONE_FALLBACK)
 		guard:SetAttribute(Names.Attributes.Roadblock, true)
 		guard.Parent = getFolder()
+		-- Alive: watches you, opens fire, dodges, can be run over (Server/PoliceNpcs).
+		PoliceNpcs.Register(guard, { kind = "Guard", target = player })
 		table.insert(models, guard)
 	end
 	table.insert(chase.roadblocks, { models = models, along = along, spawnedAt = now })
 end
 
+-- (A knocked-down guard's body is left to despawn on its own.)
 local function destroyRoadblock(roadblock: Roadblock)
 	for _, model in roadblock.models do
-		model:Destroy()
+		PoliceNpcs.Discard(model)
 	end
 end
 
-local function spawnSpikes(chase: Chase, playerBody: BasePart, now: number)
+local function spawnSpikes(player: Player, chase: Chase, playerBody: BasePart, now: number)
 	local frame = chase.frame
 	local along = frameAlong(frame, playerBody.Position) + PoliceConfig.SpikeAhead
 	if not onHighwayStretch(frame, along) then
@@ -1011,6 +1015,7 @@ local function spawnSpikes(chase: Chase, playerBody: BasePart, now: number)
 		local officer = NpcRigs.Standing(guardOutfit(chase), stand, false)
 			or PropBuilder.Build("PoliceOfficerFallback", stand, "Flat", CONE_FALLBACK)
 		officer.Parent = getFolder()
+		PoliceNpcs.Register(officer, { kind = "Guard", target = player })
 		table.insert(models, officer)
 	end
 	table.insert(chase.spikes, { models = models, along = along, lanes = laneSet, spawnedAt = now, hit = false })
@@ -1018,7 +1023,7 @@ end
 
 local function destroySpikes(spikes: SpikeStrip)
 	for _, model in spikes.models do
-		model:Destroy()
+		PoliceNpcs.Discard(model)
 	end
 end
 
@@ -1076,7 +1081,7 @@ local function updateSpikes(
 		and now - chase.lastSpike >= PoliceConfig.SpikeInterval
 	then
 		chase.lastSpike = now
-		spawnSpikes(chase, playerBody, now)
+		spawnSpikes(player, chase, playerBody, now)
 	end
 end
 
@@ -1269,6 +1274,7 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 			-- Takedown: the player who's being chased gets the credit when they were close.
 			if (body.Position - playerPosition).Magnitude <= PoliceConfig.TakedownCreditDistance then
 				Scoring.Takedown(player, if cruiser.interceptor then "Interceptor" else cruiser.agency)
+				Police.AddHeat(player, PoliceConfig.HeatPerCopTakedown)
 			end
 			explodeWreck(cruiser.model, player)
 			continue
@@ -1335,7 +1341,7 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 		then
 			officersOut += 1
 			cruiser.drive.PlaneVelocity = Vector2.zero
-			cruiser.officer = PoliceOfficers.Deploy(cruiser.model, playerPosition, getFolder(), now)
+			cruiser.officer = PoliceOfficers.Deploy(cruiser.model, playerPosition, getFolder(), now, player)
 			dispatch(player, chase, "Officers")
 			continue
 		end
@@ -1526,7 +1532,7 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 	return nearest
 end
 
-local function updateRoadblocks(chase: Chase, playerBody: BasePart, now: number, offHighway: boolean)
+local function updateRoadblocks(player: Player, chase: Chase, playerBody: BasePart, now: number, offHighway: boolean)
 	local playerAlong = frameAlong(chase.frame, playerBody.Position)
 	for i = #chase.roadblocks, 1, -1 do
 		local roadblock = chase.roadblocks[i]
@@ -1546,7 +1552,7 @@ local function updateRoadblocks(chase: Chase, playerBody: BasePart, now: number,
 	local along = playerAlong + PoliceConfig.RoadblockAhead
 	if onHighwayStretch(chase.frame, along) then
 		chase.lastRoadblock = now
-		spawnRoadblock(chase, along, now)
+		spawnRoadblock(player, chase, along, now)
 	end
 end
 
@@ -1788,7 +1794,7 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 
 	topUpCruisers(chase, body, now)
 	local nearest = driveCruisers(player, chase, car, body, now)
-	updateRoadblocks(chase, body, now, offHighway)
+	updateRoadblocks(player, chase, body, now, offHighway)
 	updateSpikes(player, chase, body, previousAlong, now, offHighway)
 	updateTanks(player, chase, body, now, offHighway)
 	Helicopter.Update(player, chase.stars, body, chase.unseen > 0.5)
@@ -2055,6 +2061,21 @@ function Police.Start()
 		Police.AddHeat(player, PoliceConfig.HeatPerCrash[kind] or 0)
 		Police.Witnessed(player)
 	end)
+
+	-- Police on foot are living NPCs (Server/PoliceNpcs). Guards only fire at wanted
+	-- players; knocking one down (decided on the server) is a takedown and heat.
+	PoliceNpcs.SetWantedCheck(function(player)
+		return Police.GetStars(player) > 0
+	end)
+	PoliceNpcs.Killed:Connect(function(player, _model, _kind)
+		if not player.Parent then
+			return
+		end
+		Scoring.Takedown(player, "Officer")
+		Police.AddHeat(player, PoliceConfig.HeatPerOfficer)
+		Police.Witnessed(player)
+	end)
+	PoliceNpcs.Start()
 
 	-- The highway loop moves the player back; move their police with them.
 	-- The police tick may notice the loop jump first (it shifts the police itself, see

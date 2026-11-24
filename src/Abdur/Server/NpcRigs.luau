@@ -205,22 +205,50 @@ function NpcRigs.Standing(outfit: string, ground: CFrame, aiming: boolean): Mode
 	root.Anchored = true
 	model.PrimaryPart = root
 	model:PivotTo(ground + Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0))
-	if aiming then
-		local arm = model:FindFirstChild("RightUpperArm")
-		local shoulder = arm and arm:FindFirstChild("RightShoulder")
-		if shoulder and shoulder:IsA("Motor6D") then
-			shoulder.C0 = shoulder.C0 * CFrame.Angles(math.rad(90), 0, 0) -- arm straight out ahead
-		end
-		local hand = model:FindFirstChild("RightHand") :: BasePart?
-		if hand then
-			local long = outfit == "Army" or outfit == "Swat"
-			local length = if long then 2.2 else 0.9
-			-- Pointing along the raised arm (down the arm = -Y of the hand).
-			local along = CFrame.Angles(math.rad(-90), 0, 0) * CFrame.new(0, 0, -length / 2 + 0.2)
-			gear(model, hand, "Gun", Vector3.new(0.22, 0.35, length), along, Color3.fromRGB(20, 20, 22))
-		end
+	-- Everyone on foot carries a pistol (SWAT / army a rifle), held along the arm.
+	local hand = model:FindFirstChild("RightHand") :: BasePart?
+	if hand then
+		local long = outfit == "Army" or outfit == "Swat"
+		local length = if long then 2.2 else 0.9
+		-- Pointing along the arm (down the arm = -Y of the hand).
+		local along = CFrame.Angles(math.rad(-90), 0, 0) * CFrame.new(0, 0, -length / 2 + 0.2)
+		gear(model, hand, "Gun", Vector3.new(0.22, 0.35, length), along, Color3.fromRGB(20, 20, 22))
 	end
+	NpcRigs.Aim(model, aiming)
 	return model
+end
+
+-- Raises the right arm straight out ahead (aiming) or lets it hang.
+function NpcRigs.Aim(model: Model, aiming: boolean)
+	local torso = model:FindFirstChild("UpperTorso")
+	local socket = torso and torso:FindFirstChild("RightShoulderRigAttachment")
+	if not socket or not socket:IsA("Attachment") then
+		return
+	end
+	local raise = CFrame.Angles(math.rad(90), 0, 0)
+	local shoulder = model:FindFirstChild("RightShoulder", true)
+	if shoulder and shoulder:IsA("Motor6D") then
+		-- Classic rig: the joint's C0 is the torso's rig attachment at rest.
+		shoulder.C0 = if aiming then socket.CFrame * raise else socket.CFrame
+		return
+	end
+	-- Rigs from CreateHumanoidModelFromDescription use AnimationConstraints, posed from
+	-- the attachment itself: turn the attachment (its rest pose kept on it).
+	local rest = socket:GetAttribute("RestCFrame")
+	if typeof(rest) ~= "CFrame" then
+		rest = socket.CFrame
+		socket:SetAttribute("RestCFrame", rest)
+	end
+	socket.CFrame = if aiming then (rest :: CFrame) * raise else rest :: CFrame
+end
+
+-- The gun's muzzle (its far end), or nil.
+function NpcRigs.Muzzle(model: Model): Vector3?
+	local gun = model:FindFirstChild("Gun")
+	if gun and gun:IsA("BasePart") then
+		return (gun.CFrame * CFrame.new(0, 0, -gun.Size.Z / 2)).Position
+	end
+	return nil
 end
 
 -- Upper body (legs removed) for the driver's seat; the caller welds its parts in place.

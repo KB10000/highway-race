@@ -23,6 +23,7 @@ local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Config = require(AbdurShared.Config)
 local Names = require(AbdurShared.Names)
 local NitroDemolition = require(script.Parent.NitroDemolition)
+local PoliceNpcs = require(script.Parent.PoliceNpcs)
 
 local AbilityConfig = Config.Abilities
 local PHASE_GROUP = "AbdurPhase"
@@ -135,6 +136,13 @@ local function fireLaser(player: Player, car: Model, body: BasePart)
 	laserParams.FilterDescendantsInstances = include
 	local hit = if #include > 0 then workspace:Raycast(origin, direction, laserParams) else nil
 	local finish = if hit then hit.Position else origin + direction
+	-- An officer on foot in the beam's path is blasted away first (Server/PoliceNpcs).
+	local officerAt = PoliceNpcs.ShootRay(player, origin, finish, 90)
+	if officerAt then
+		finish = officerAt
+		hit = nil
+		flash(finish, COLORS.Laser, 8)
+	end
 	beam(origin, finish, COLORS.Laser, 0.9, 0.25)
 	beam(origin, finish, Color3.new(1, 1, 1), 0.3, 0.2)
 	if hit then

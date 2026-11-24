@@ -1,0 +1,785 @@
+--!strict
+-- Police on foot as living NPCs (Abdur's list item 3, 2026-11-24): roadblock and spike
+-- strip guards and officers out of their cars are normal Roblox characters (NpcRigs) that
+--   * play the stock R15 idle / run / fall animations,
+--   * turn to face the player, raise their gun and (guards) open fire in range,
+--   * dive aside or run when a car speeds at them (not always in time),
+--   * are knocked flying as a ragdoll when hit: by a player's car, the Prism laser
+--     (Server/Abilities), the roof turret (Nafis Turret via ServerStorage.AbdurShootNpcs)
+--     or any blast (every Contract.Explode makes an Explosion in workspace),
+--   * and the body despawns after a while.
+-- Everything is decided on the server from replicated car positions; nothing the client
+-- says can kill an officer. A kill credited to a player fires PoliceNpcs.Killed (Police
+-- adds heat and a takedown). Cheap: anchored roots moved with PivotTo, one Heartbeat for
+-- all of them, at most Config.Police.NpcMax alive.
+
+local Debris = game:GetService("Debris")
+local PhysicsService = game:GetService("PhysicsService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Contract = require(ReplicatedStorage.Shared.Contract)
+local Signal = require(ReplicatedStorage.Shared.Signal)
+local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
+local Config = require(AbdurShared.Config)
+local Lethal = require(script.Parent.Lethal)
+local NpcRigs = require(script.Parent.NpcRigs)
+
+local PoliceConfig = Config.Police
+local Units = Contract.Units
+
+local ANIMATIONS = {
+	Idle = "rbxassetid://507766388",
+	Run = "rbxassetid://507767714",
+	Fall = "rbxassetid://507767968",
+}
+local RAGDOLL_GROUP = "PoliceRagdoll"
+local TRACER_COLOR = Color3.fromRGB(255, 220, 120)
+local TURN_RATE = 7 -- radians a second
+local LOGIC_STEP = 0.1 -- seconds between threat / shooting checks
+local DIVE_TIME = 0.45
+local DIVE_DISTANCE = 9
+local LIE_TIME = 0.9
+local GETUP_TIME = 0.45
+local FLEE_TIME = 1.3
+local FLEE_SPEED = 16 -- studs a second
+local LYING_HEIGHT = 0.9 -- root height of a body lying on the road
+local HIT_RADIUS = 1.7 -- a bullet / laser passing this close to the body hits
+
+export type Options = {
+	kind: string, -- "Guard" (roadblock / spikes, shoots on its own) or "Officer" (PoliceOfficers shoots)
+	target: Player?, -- who they watch and shoot at (else the nearest car)
+}
+
+type Mode = "Guard" | "Dive" | "Lie" | "GetUp" | "Flee" | "Stunned"
+
+type Npc = {
+	model: Model,
+	root: BasePart,
+	humanoid: Humanoid,
+	kind: string,
+	target: Player?,
+	tracks: { [string]: AnimationTrack },
+	playing: string?,
+	ground: Vector3, -- feet
+	yaw: number, -- facing (radians, around Y)
+	standHeight: number, -- root centre above the feet
+	lastSet: Vector3, -- where we last put the root (detects outside moves: the highway loop)
+	mode: Mode,
+	modeAt: number,
+	from: Vector3,
+	to: Vector3,
+	aiming: boolean,
+	nextShot: number,
+	nextReact: number,
+}
+
+local PoliceNpcs = {}
+
+-- (killer, officer model, kind) when a player knocked an officer down.
+PoliceNpcs.Killed = Signal.new() :: Signal.Signal<Player, Model, string>
+
+local npcs: { [Model]: Npc } = {}
+local count = 0
+local bodies: { Model } = {}
+local animations: { [string]: Animation } = {}
+local carSizes: { [Model]: Vector3 } = setmetatable({}, { __mode = "k" }) :: any
+local random = Random.new()
+local wantedCheck: (Player) -> boolean = function(_player: Player)
+	return true
+end
+
+local function animation(name: string): Animation
+	local existing = animations[name]
+	if existing then
+		return existing
+	end
+	local anim = Instance.new("Animation")
+	anim.AnimationId = ANIMATIONS[name]
+	animations[name] = anim
+	return anim
+end
+
+local function play(npc: Npc, name: string?)
+	if npc.playing == name then
+		return
+	end
+	if npc.playing then
+		local old = npc.tracks[npc.playing]
+		if old then
+			old:Stop(0.2)
+		end
+	end
+	npc.playing = name
+	local track = name and npc.tracks[name]
+	if track then
+		track:Play(0.2)
+	end
+end
+
+local function setAim(npc: Npc, aiming: boolean)
+	if npc.aiming ~= aiming then
+		npc.aiming = aiming
+		NpcRigs.Aim(npc.model, aiming)
+	end
+end
+
+local function flat(v: Vector3): Vector3
+	return Vector3.new(v.X, 0, v.Z)
+end
+
+local function yawTowards(direction: Vector3): number
+	return math.atan2(-direction.X, -direction.Z)
+end
+
+local groundParams = RaycastParams.new()
+groundParams.FilterType = Enum.RaycastFilterType.Exclude
+
+-- The road surface under `point` (police props, cars and bodies ignored), or nil. The
+-- highway frame is flat but the real road rises and falls: stand on what's there.
+local function groundBelow(point: Vector3, model: Model): Vector3?
+	local ignore: { Instance } = { model }
+	if model.Parent then
+		table.insert(ignore, model.Parent)
+	end
+	local bodyFolder = workspace:FindFirstChild("PoliceBodies")
+	if bodyFolder then
+		table.insert(ignore, bodyFolder)
+	end
+	local nafis = workspace:FindFirstChild("Nafis")
+	local cars = nafis and nafis:FindFirstChild("Cars")
+	if cars then
+		table.insert(ignore, cars)
+	end
+	groundParams.FilterDescendantsInstances = ignore
+	local hit = workspace:Raycast(point + Vector3.new(0, 12, 0), Vector3.new(0, -30, 0), groundParams)
+	return hit and hit.Position
+end
+
+local function place(npc: Npc, ground: Vector3, height: number, tilt: CFrame?)
+	local cframe = CFrame.new(ground + Vector3.new(0, height, 0)) * CFrame.Angles(0, npc.yaw, 0)
+	if tilt then
+		cframe *= tilt
+	end
+	npc.root.CFrame = cframe
+	npc.lastSet = cframe.Position
+end
+
+-- A short tracer from `from` to `to` with a muzzle flash.
+function PoliceNpcs.Tracer(from: Vector3, to: Vector3, parent: Instance)
+	local length = (to - from).Magnitude
+	if length < 0.5 then
+		return
+	end
+	local beam = Instance.new("Part")
+	beam.Name = "Tracer"
+	beam.Anchored = true
+	beam.CanCollide = false
+	beam.CanQuery = false
+	beam.CanTouch = false
+	beam.Material = Enum.Material.Neon
+	beam.Color = TRACER_COLOR
+	beam.Size = Vector3.new(0.12, 0.12, length)
+	beam.CFrame = CFrame.lookAt(from, to) * CFrame.new(0, 0, -length / 2)
+	local flash = Instance.new("PointLight")
+	flash.Color = TRACER_COLOR
+	flash.Range = 10
+	flash.Brightness = 3
+	flash.Parent = beam
+	beam.Parent = parent
+	Debris:AddItem(beam, 0.07)
+end
+
+function PoliceNpcs.Sparks(position: Vector3, parent: Instance)
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Transparency = 1
+	part.Size = Vector3.one
+	part.Position = position
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	emitter.Color = ColorSequence.new(Color3.fromRGB(255, 230, 150), Color3.fromRGB(255, 140, 40))
+	emitter.LightEmission = 1
+	emitter.Size = NumberSequence.new(0.3, 0)
+	emitter.Lifetime = NumberRange.new(0.1, 0.3)
+	emitter.Speed = NumberRange.new(10, 22)
+	emitter.SpreadAngle = Vector2.new(70, 70)
+	emitter.Rate = 0
+	emitter.Parent = part
+	part.Parent = parent
+	emitter:Emit(10)
+	Debris:AddItem(part, 0.6)
+end
+
+-- Makes `model` (from NpcRigs.Standing, already placed) a living NPC. Returns false when
+-- it can't (a fallback block, or NpcMax are already alive): it then stays a still figure.
+function PoliceNpcs.Register(model: Model, options: Options): boolean
+	if npcs[model] or count >= PoliceConfig.NpcMax then
+		return false
+	end
+	local root = model:FindFirstChild("HumanoidRootPart")
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	if not root or not root:IsA("BasePart") or not humanoid then
+		return false
+	end
+	-- Nothing for the humanoid to decide: we move it ourselves (anchored root).
+	humanoid.EvaluateStateMachine = false
+	local animator = humanoid:FindFirstChildOfClass("Animator")
+	if not animator then
+		local created = Instance.new("Animator")
+		created.Parent = humanoid
+		animator = created
+	end
+	local tracks: { [string]: AnimationTrack } = {}
+	for name in ANIMATIONS do
+		local ok, track = pcall(function()
+			return (animator :: Animator):LoadAnimation(animation(name))
+		end)
+		if ok and track then
+			track.Looped = name ~= "Fall"
+			track.Priority = if name == "Idle" then Enum.AnimationPriority.Idle else Enum.AnimationPriority.Movement
+			tracks[name] = track
+		end
+	end
+	local pivot = root.CFrame
+	local standHeight = humanoid.HipHeight + root.Size.Y / 2
+	local look = flat(pivot.LookVector)
+	local feet = pivot.Position - Vector3.new(0, standHeight, 0)
+	local npc: Npc = {
+		model = model,
+		root = root,
+		humanoid = humanoid,
+		kind = options.kind,
+		target = options.target,
+		tracks = tracks,
+		playing = nil,
+		ground = groundBelow(feet, model) or feet,
+		yaw = if look.Magnitude > 0.01 then yawTowards(look) else 0,
+		standHeight = standHeight,
+		lastSet = pivot.Position,
+		mode = "Guard",
+		modeAt = os.clock(),
+		from = pivot.Position,
+		to = pivot.Position,
+		aiming = false,
+		nextShot = os.clock() + random:NextNumber(1, 2),
+		nextReact = 0,
+	}
+	npcs[model] = npc
+	count += 1
+	model:SetAttribute("PoliceNpc", true)
+	place(npc, npc.ground, standHeight)
+	play(npc, "Idle")
+	model.Destroying:Once(function()
+		if npcs[model] then
+			npcs[model] = nil
+			count -= 1
+		end
+	end)
+	return true
+end
+
+function PoliceNpcs.IsDead(model: Model): boolean
+	return model:GetAttribute("Dead") == true
+end
+
+-- True while diving, running or getting up (no shooting).
+function PoliceNpcs.IsBusy(model: Model): boolean
+	local npc = npcs[model]
+	return npc ~= nil and npc.mode ~= "Guard"
+end
+
+-- Removes a roadblock / officer model, except a body: that despawns on its own.
+function PoliceNpcs.Discard(model: Instance)
+	if model:IsA("Model") and PoliceNpcs.IsDead(model) then
+		return
+	end
+	model:Destroy()
+end
+
+local function setupRagdollGroup()
+	local ok = pcall(function()
+		if not PhysicsService:IsCollisionGroupRegistered(RAGDOLL_GROUP) then
+			PhysicsService:RegisterCollisionGroup(RAGDOLL_GROUP)
+		end
+		-- Bodies land on the road and bounce off barriers, but never bump cars.
+		for _, group in PhysicsService:GetRegisteredCollisionGroups() do
+			local name = group.name
+			local collides = name == "Default" or name == "Barrier" or name == RAGDOLL_GROUP
+			PhysicsService:CollisionGroupSetCollidable(RAGDOLL_GROUP, name, collides)
+		end
+	end)
+	if not ok then
+		warn("[PoliceNpcs] could not set up the ragdoll collision group")
+	end
+end
+
+local function bodiesFolder(): Instance
+	local folder = workspace:FindFirstChild("PoliceBodies")
+	if not folder then
+		folder = Instance.new("Folder")
+		folder.Name = "PoliceBodies"
+		folder.Parent = workspace
+	end
+	return folder :: Instance
+end
+
+-- Knocks the officer down: a ragdoll flung with `impulse` (studs/s). `killer` gets the
+-- credit (heat + takedown) when known.
+function PoliceNpcs.Kill(model: Model, impulse: Vector3, killer: Player?)
+	local npc = npcs[model]
+	if not npc or PoliceNpcs.IsDead(model) then
+		return
+	end
+	npcs[model] = nil
+	count -= 1
+	model:SetAttribute("Dead", true)
+	for _, track in npc.tracks do
+		track:Stop(0)
+	end
+	-- Joints become loose ball sockets; the limbs collide with the road. Description-built
+	-- rigs pose with AnimationConstraints and already carry the ball sockets: switch the
+	-- animated joints off (the Root stays, keeping the hip on the root part). Classic
+	-- Motor6D rigs get sockets made here.
+	for _, joint in model:GetDescendants() do
+		if joint:IsA("AnimationConstraint") and joint.Name ~= "Root" then
+			joint.Enabled = false
+		elseif joint:IsA("BallSocketConstraint") then
+			joint.Enabled = true
+		elseif joint:IsA("Motor6D") and joint.Name ~= "Root" and joint.Part0 and joint.Part1 then
+			local a0 = Instance.new("Attachment")
+			a0.CFrame = joint.C0
+			a0.Parent = joint.Part0
+			local a1 = Instance.new("Attachment")
+			a1.CFrame = joint.C1
+			a1.Parent = joint.Part1
+			local socket = Instance.new("BallSocketConstraint")
+			socket.Attachment0 = a0
+			socket.Attachment1 = a1
+			socket.LimitsEnabled = true
+			socket.UpperAngle = if joint.Name == "Neck" then 40 else 70
+			socket.TwistLimitsEnabled = true
+			socket.TwistLowerAngle = -40
+			socket.TwistUpperAngle = 40
+			socket.Parent = joint.Part1
+			joint.Enabled = false
+		end
+	end
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.Anchored = false
+			part.CollisionGroup = RAGDOLL_GROUP
+			if part ~= npc.root and not part:FindFirstChildOfClass("WeldConstraint") then
+				part.CanCollide = true
+			end
+		end
+	end
+	-- Let the humanoid go limp (it stops balancing the body upright).
+	npc.humanoid.EvaluateStateMachine = true
+	npc.humanoid:SetStateEnabled(Enum.HumanoidStateType.GettingUp, false)
+	npc.humanoid:ChangeState(Enum.HumanoidStateType.Physics)
+	npc.humanoid.PlatformStand = true
+	model.Parent = bodiesFolder()
+	pcall(function()
+		npc.root:SetNetworkOwner(nil) -- the server owns the fall (no client flings it)
+	end)
+	npc.root.AssemblyLinearVelocity = impulse
+	npc.root.AssemblyAngularVelocity =
+		Vector3.new(random:NextNumber(-8, 8), random:NextNumber(-4, 4), random:NextNumber(-8, 8))
+	table.insert(bodies, model)
+	while #bodies > PoliceConfig.NpcBodyMax do
+		local oldest = table.remove(bodies, 1)
+		if oldest then
+			oldest:Destroy()
+		end
+	end
+	task.delay(PoliceConfig.NpcBodyLifetime, function()
+		local index = table.find(bodies, model)
+		if index then
+			table.remove(bodies, index)
+		end
+		model:Destroy()
+	end)
+	if killer then
+		PoliceNpcs.Killed:Fire(killer, model, npc.kind)
+	end
+end
+
+local function bodyPoints(npc: Npc): (Vector3, Vector3)
+	local centre = npc.root.Position
+	return centre - Vector3.new(0, npc.standHeight * 0.6, 0), centre + Vector3.new(0, 1.6, 0)
+end
+
+local function distanceToSegment(point: Vector3, a: Vector3, b: Vector3): (number, number)
+	local ab = b - a
+	local lengthSq = ab:Dot(ab)
+	local t = if lengthSq > 0 then math.clamp((point - a):Dot(ab) / lengthSq, 0, 1) else 0
+	return (a + ab * t - point).Magnitude, t
+end
+
+-- A shot from `from` to `to` (laser, turret): the first living officer it passes through
+-- is knocked down. Returns where it hit them, or nil.
+function PoliceNpcs.ShootRay(shooter: Player?, from: Vector3, to: Vector3, force: number?): Vector3?
+	local best: Npc?, bestT = nil, math.huge
+	for _, npc in npcs do
+		local low, high = bodyPoints(npc)
+		local d1, t1 = distanceToSegment(low, from, to)
+		local d2, t2 = distanceToSegment(high, from, to)
+		local d, t = math.min(d1, d2), if d1 < d2 then t1 else t2
+		if d < HIT_RADIUS and t < bestT then
+			best, bestT = npc, t
+		end
+	end
+	if not best then
+		return nil
+	end
+	local at = from + (to - from) * bestT
+	local direction = (to - from).Unit
+	PoliceNpcs.Kill(best.model, direction * (force or 60) + Vector3.new(0, 25, 0), shooter)
+	return at
+end
+
+-- The player whose car is nearest `position` (within `range`), for blast credit.
+local function nearestDriver(position: Vector3, range: number): Player?
+	local best, bestDistance = nil, range
+	for _, player in Players:GetPlayers() do
+		local car = Contract.GetPlayerCar(player)
+		local body = car and car.PrimaryPart
+		if body then
+			local distance = (body.Position - position).Magnitude
+			if distance < bestDistance then
+				best, bestDistance = player, distance
+			end
+		end
+	end
+	return best
+end
+
+-- Every Contract.Explode (car blow-ups, turret kills, tank shells, UFO lasers, fuel pumps).
+local function onBlast(position: Vector3, radius: number)
+	local reach = radius * PoliceConfig.NpcBlastKillRadius
+	local victims = {}
+	for model, npc in npcs do
+		local offset = npc.root.Position - position
+		if offset.Magnitude <= reach then
+			table.insert(victims, { model = model, offset = offset })
+		end
+	end
+	if #victims == 0 then
+		return
+	end
+	local killer = nearestDriver(position, 120)
+	for _, victim in victims do
+		local away = flat(victim.offset)
+		away = if away.Magnitude > 0.1 then away.Unit else Vector3.xAxis
+		local strength = 70 * (1 - victim.offset.Magnitude / (reach + 1)) + 30
+		PoliceNpcs.Kill(victim.model, away * strength + Vector3.new(0, strength * 0.8, 0), killer)
+	end
+end
+
+type CarInfo = { player: Player, car: Model, body: BasePart, velocity: Vector3, size: Vector3 }
+
+local function playerCars(): { CarInfo }
+	local list = {}
+	for _, player in Players:GetPlayers() do
+		local car = Contract.GetPlayerCar(player)
+		local body = car and car.PrimaryPart
+		if car and body and not car:GetAttribute(Contract.Attributes.Wrecked) then
+			local size = carSizes[car]
+			if not size then
+				size = car:GetExtentsSize()
+				carSizes[car] = size
+			end
+			table.insert(list, {
+				player = player,
+				car = car,
+				body = body,
+				velocity = body.AssemblyLinearVelocity,
+				size = size :: Vector3,
+			})
+		end
+	end
+	return list
+end
+
+-- Ran over: the car's box (stretched back by how far it moved this frame) covers the body.
+local function runOverBy(npc: Npc, cars: { CarInfo }, dt: number): CarInfo?
+	local minSpeed = Units.MphToStudsPerSecond(PoliceConfig.NpcRunOverMph)
+	for _, info in cars do
+		local speed = info.velocity.Magnitude
+		if speed < minSpeed then
+			continue
+		end
+		local relative = info.body.CFrame:PointToObjectSpace(npc.root.Position)
+		local halfWidth = math.min(info.size.X, info.size.Z) / 2 + 1
+		local halfLength = math.max(info.size.X, info.size.Z) / 2 + 1
+		local travel = speed * dt + 1
+		if
+			math.abs(relative.X) < halfWidth
+			and math.abs(relative.Y) < info.size.Y / 2 + npc.standHeight
+			and relative.Z > -halfLength
+			and relative.Z < halfLength + travel
+		then
+			return info
+		end
+	end
+	return nil
+end
+
+-- A car about to hit them: returns the side to get out to (a flat unit vector), or nil.
+local function threatFrom(npc: Npc, cars: { CarInfo }): Vector3?
+	for _, info in cars do
+		local velocity = flat(info.velocity)
+		local speed = velocity.Magnitude
+		if speed < Units.MphToStudsPerSecond(PoliceConfig.NpcRunOverMph) then
+			continue
+		end
+		local offset = flat(npc.root.Position - info.body.Position)
+		local heading = velocity / speed
+		local ahead = offset:Dot(heading)
+		if ahead <= 0 or ahead / speed > PoliceConfig.NpcReactTime then
+			continue
+		end
+		local sideways = offset - heading * ahead
+		local halfWidth = math.min(info.size.X, info.size.Z) / 2
+		if sideways.Magnitude < halfWidth + 3 then
+			local right = Vector3.new(-heading.Z, 0, heading.X)
+			return if sideways:Dot(right) >= 0 then right else -right
+		end
+	end
+	return nil
+end
+
+local function targetOf(npc: Npc, cars: { CarInfo }): CarInfo?
+	local best, bestDistance = nil, math.huge
+	for _, info in cars do
+		if npc.target and info.player ~= npc.target then
+			continue
+		end
+		local distance = (info.body.Position - npc.root.Position).Magnitude
+		if distance < bestDistance then
+			best, bestDistance = info, distance
+		end
+	end
+	return best
+end
+
+local function guardShoot(npc: Npc, info: CarInfo, now: number)
+	local distance = (info.body.Position - npc.root.Position).Magnitude
+	if now < npc.nextShot or distance > PoliceConfig.NpcGuardRange or not wantedCheck(info.player) then
+		return
+	end
+	local interval = PoliceConfig.NpcGuardShotInterval
+	npc.nextShot = now + random:NextNumber(interval[1], interval[2])
+	local mph = Units.StudsPerSecondToMph(info.velocity.Magnitude)
+	local chance = math.clamp(
+		PoliceConfig.NpcGuardHitChance - mph / 220 - distance / 400,
+		PoliceConfig.OfficerMinHitChance,
+		PoliceConfig.NpcGuardHitChance
+	)
+	local hit = random:NextNumber() < chance
+	local muzzle = NpcRigs.Muzzle(npc.model) or npc.root.Position + Vector3.new(0, 1.2, 0)
+	local aim = info.body.Position
+	local endPoint = if hit
+		then aim + Vector3.new(random:NextNumber(-1.5, 1.5), random:NextNumber(-0.5, 0.8), random:NextNumber(-1.5, 1.5))
+		else aim + (aim - muzzle).Unit * random:NextNumber(4, 12) + Vector3.new(
+			random:NextNumber(-6, 6),
+			random:NextNumber(-1, 3),
+			random:NextNumber(-6, 6)
+		)
+	local parent = npc.model.Parent or workspace
+	PoliceNpcs.Tracer(muzzle, endPoint, parent)
+	if hit then
+		PoliceNpcs.Sparks(endPoint, parent)
+		local player = info.player
+		player:SetAttribute("AbdurOfficerHits", (tonumber(player:GetAttribute("AbdurOfficerHits")) or 0) + 1)
+		Lethal.Hurt(player, PoliceConfig.NpcGuardHitDamage)
+	end
+end
+
+local function setMode(npc: Npc, mode: Mode, now: number)
+	npc.mode = mode
+	npc.modeAt = now
+	if mode == "Guard" then
+		-- Back on their feet after a dive or a run: stand on the road where they ended up.
+		npc.ground = groundBelow(npc.ground, npc.model) or npc.ground
+	end
+end
+
+-- Threats, facing and shooting (every LOGIC_STEP).
+local function think(npc: Npc, cars: { CarInfo }, now: number)
+	if npc.mode ~= "Guard" or now < npc.nextReact then
+		return
+	end
+	local side = threatFrom(npc, cars)
+	if side then
+		npc.nextReact = now + 1.5
+		if random:NextNumber() >= PoliceConfig.NpcDodgeChance then
+			setMode(npc, "Stunned", now) -- froze in the headlights
+			setAim(npc, false)
+			return
+		end
+		setAim(npc, false)
+		npc.from = npc.ground
+		if random:NextNumber() < PoliceConfig.NpcFleeChance then
+			npc.to = npc.ground + side * FLEE_SPEED * FLEE_TIME
+			npc.yaw = yawTowards(side)
+			setMode(npc, "Flee", now)
+			play(npc, "Run")
+		else
+			npc.to = npc.ground + side * DIVE_DISTANCE
+			npc.yaw = yawTowards(side)
+			setMode(npc, "Dive", now)
+			play(npc, "Fall")
+		end
+	end
+end
+
+-- Turns towards the target car, aims while they're wanted, and (guards) shoots.
+local function face(npc: Npc, cars: { CarInfo }, dt: number, now: number)
+	local info = targetOf(npc, cars)
+	local direction = if info then flat(info.body.Position - npc.root.Position) else Vector3.zero
+	if info and direction.Magnitude > 0.5 and direction.Magnitude < PoliceConfig.NpcGuardRange * 1.4 then
+		local delta = (yawTowards(direction) - npc.yaw + math.pi) % (2 * math.pi) - math.pi
+		local turn = math.clamp(delta, -TURN_RATE * dt, TURN_RATE * dt)
+		npc.yaw += turn
+		local wanted = wantedCheck(info.player)
+		setAim(npc, wanted or npc.kind == "Officer")
+		if npc.kind == "Guard" and math.abs(delta) < 0.35 then
+			guardShoot(npc, info, now)
+		end
+		if math.abs(turn) < 1e-4 and (npc.root.Position - npc.lastSet).Magnitude < 0.01 then
+			return -- already facing it: no need to move the root this frame
+		end
+	else
+		setAim(npc, npc.kind == "Officer")
+	end
+	place(npc, npc.ground, npc.standHeight)
+end
+
+-- Moves one NPC this frame.
+local function step(npc: Npc, cars: { CarInfo }, dt: number, now: number, thinkNow: boolean)
+	-- Moved from outside (the highway loop shifts the whole chase): follow.
+	local moved = npc.root.Position - npc.lastSet
+	if moved.Magnitude > 5 then
+		npc.ground += moved
+		npc.from += moved
+		npc.to += moved
+	end
+	local hitBy = runOverBy(npc, cars, dt)
+	if hitBy then
+		local fling = hitBy.velocity * 0.9 + Vector3.new(0, 30 + hitBy.velocity.Magnitude * 0.25, 0)
+		PoliceNpcs.Kill(npc.model, fling, hitBy.player)
+		return
+	end
+	local elapsed = now - npc.modeAt
+	if thinkNow then
+		NpcRigs.Aim(npc.model, npc.aiming) -- keeps the arm right if the humanoid rebuilt its joints
+	end
+	if npc.mode == "Guard" then
+		if thinkNow then
+			think(npc, cars, now)
+		end
+		if npc.mode == "Guard" then
+			play(npc, "Idle")
+			face(npc, cars, dt, now)
+		end
+	elseif npc.mode == "Stunned" then
+		if elapsed > 1 then
+			setMode(npc, "Guard", now)
+		end
+	elseif npc.mode == "Dive" then
+		local alpha = math.min(elapsed / DIVE_TIME, 1)
+		npc.ground = npc.from:Lerp(npc.to, alpha)
+		local arc = math.sin(alpha * math.pi) * 1.5
+		local height = npc.standHeight + (LYING_HEIGHT - npc.standHeight) * alpha + arc
+		place(npc, npc.ground, height, CFrame.Angles(-math.rad(85) * alpha, 0, 0))
+		if alpha >= 1 then
+			setMode(npc, "Lie", now)
+			play(npc, nil)
+		end
+	elseif npc.mode == "Lie" then
+		place(npc, npc.ground, LYING_HEIGHT, CFrame.Angles(-math.rad(85), 0, 0))
+		if elapsed > LIE_TIME then
+			setMode(npc, "GetUp", now)
+		end
+	elseif npc.mode == "GetUp" then
+		local alpha = math.min(elapsed / GETUP_TIME, 1)
+		local height = LYING_HEIGHT + (npc.standHeight - LYING_HEIGHT) * alpha
+		place(npc, npc.ground, height, CFrame.Angles(-math.rad(85) * (1 - alpha), 0, 0))
+		if alpha >= 1 then
+			setMode(npc, "Guard", now)
+		end
+	elseif npc.mode == "Flee" then
+		local alpha = math.min(elapsed / FLEE_TIME, 1)
+		npc.ground = npc.from:Lerp(npc.to, alpha)
+		place(npc, npc.ground, npc.standHeight)
+		if alpha >= 1 then
+			setMode(npc, "Guard", now)
+		end
+	end
+end
+
+-- Police passes its wanted test, so guards only shoot at wanted players.
+function PoliceNpcs.SetWantedCheck(check: (Player) -> boolean)
+	wantedCheck = check
+end
+
+local started = false
+function PoliceNpcs.Start()
+	if started then
+		return
+	end
+	started = true
+	setupRagdollGroup()
+
+	-- Nafis's roof turret asks here whether its shot went through an officer first.
+	local shoot = Instance.new("BindableFunction")
+	shoot.Name = "AbdurShootNpcs"
+	shoot.OnInvoke = function(shooter: any, from: any, to: any): Vector3?
+		if typeof(from) ~= "Vector3" or typeof(to) ~= "Vector3" then
+			return nil
+		end
+		return PoliceNpcs.ShootRay(
+			if typeof(shooter) == "Instance" and shooter:IsA("Player") then shooter else nil,
+			from,
+			to,
+			70
+		)
+	end
+	shoot.Parent = ServerStorage
+
+	workspace.ChildAdded:Connect(function(child)
+		if child:IsA("Explosion") and count > 0 then
+			-- CrashPhysics sets BlastRadius to 0.6 x the Contract.Explode radius.
+			onBlast(child.Position, child.BlastRadius / 0.6)
+		end
+	end)
+
+	local sinceThink = 0
+	RunService.Heartbeat:Connect(function(dt)
+		if count == 0 then
+			return
+		end
+		sinceThink += dt
+		local thinkNow = sinceThink >= LOGIC_STEP
+		if thinkNow then
+			sinceThink = 0
+		end
+		local cars = playerCars()
+		local now = os.clock()
+		for model, npc in npcs do
+			if not model.Parent then
+				continue
+			end
+			step(npc, cars, dt, now, thinkNow)
+		end
+	end)
+end
+
+return PoliceNpcs

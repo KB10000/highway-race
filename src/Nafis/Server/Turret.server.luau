@@ -13,6 +13,7 @@
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local SafeZones = require(ReplicatedStorage.Nafis.SafeZones)
@@ -156,6 +157,17 @@ remote.OnServerEvent:Connect(function(player: Player, action: any, aim: any)
 	params.FilterDescendantsInstances = exclude
 	local result = workspace:Raycast(origin, dir * RANGE, params)
 	local to = if result then result.Position else origin + dir * RANGE
+	-- Police on foot (Abdur Server/PoliceNpcs) aren't raycastable: ask whether the shot
+	-- went through one first. The server decides; it knocks them down.
+	local npcShot = ServerStorage:FindFirstChild("AbdurShootNpcs")
+	if npcShot and npcShot:IsA("BindableFunction") and not SafeZones.IsSafe(to) then
+		local officerAt = npcShot:Invoke(player, origin, to)
+		if typeof(officerAt) == "Vector3" then
+			remote:FireAllClients("Tracer", origin, officerAt, true)
+			remote:FireClient(player, "Marker", true)
+			return
+		end
+	end
 	remote:FireAllClients("Tracer", origin, to, result ~= nil)
 	if result then
 		local target, kind = targetOf(result.Instance)
