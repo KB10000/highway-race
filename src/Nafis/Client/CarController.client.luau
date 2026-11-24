@@ -609,6 +609,24 @@ local function crash(current: Active, hit: BasePart, _keep: number, impactMph: n
 	crashRemote:FireServer(hit, true)
 end
 
+-- Wheel repair (the TyresBlown attribute is cleared on the server): undo the blow-out.
+local function repairTyres(current: Active)
+	if not current.blownAt then
+		return
+	end
+	current.blownAt = nil
+	current.pull = 0
+	for _, sparks in current.sparks do
+		sparks:Destroy()
+	end
+	table.clear(current.sparks)
+	for _, child in current.body:GetChildren() do
+		if child.Name == "RimSparks" then
+			child:Destroy()
+		end
+	end
+end
+
 -- Spike strips (Contract.BlowTyres): the tyres burst. Rims scrape and throw sparks,
 -- the car pulls to one side and wobbles, top speed falls away; above ~85 mph it
 -- spins out, and above ~140 mph it may flip.
@@ -851,6 +869,8 @@ local function startDriving(humanoid: Humanoid, seat: VehicleSeat)
 		car:GetAttributeChangedSignal(Contract.Attributes.TyresBlown):Connect(function()
 			if car:GetAttribute(Contract.Attributes.TyresBlown) then
 				blowTyres(current)
+			else
+				repairTyres(current)
 			end
 		end)
 	)

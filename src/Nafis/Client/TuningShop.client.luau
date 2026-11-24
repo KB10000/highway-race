@@ -1,6 +1,6 @@
 --!strict
 -- Tuning shop / 3D garage (Nafis spec 2026-11-12 + task 4, 2026-11-15).
--- Opens with T (or the TUNE button) while your car is stopped. The camera orbits the car (drag to
+-- Opens from the garage's TUNE button while your car is stopped. The camera orbits the car (drag to
 -- turn, scroll to zoom); hotspots on the car (ENGINE, DRIVETRAIN, WHEELS, LOOKS, EXHAUST) jump
 -- to their tab. Tabs:
 --   ENGINE       induction kits (supercharger / single turbo / twin turbo, stages 1-4) + engine parts
@@ -278,15 +278,9 @@ local function showToast(text: string, good: boolean)
 	end)
 end
 
--- TUNE sits in the shared menu bar (Abdur's UiKit) as its last slot, in the accent colour, and
--- only shows while the shop can open; the bar's grid closes the gap when it's hidden. It used to
--- float on its own at the bottom right, under the bar, until the bar grew to 6 buttons and
--- covered it (play-test 2026-11-22: TUNE and BOX on top of each other).
-local UiKit = require(player:WaitForChild("PlayerScripts"):WaitForChild("Abdur"):WaitForChild("UiKit")) :: any
-local tuneButton: TextButton = UiKit.MenuButton("TuneButton", "TUNE", "T", 7)
-tuneButton.BackgroundColor3 = C.Accent
-tuneButton.BackgroundTransparency = 0
-tuneButton.Visible = false
+-- Tuning is reached only from the garage: the garage panel sets the LocalPlayer attribute
+-- "GarageMode" while it is open and fires "OpenTuning" from its TUNE button. There is no TUNE
+-- button or T key on the main HUD any more.
 
 ------------------------------------------------------------------------------------------------
 -- State
@@ -1139,7 +1133,7 @@ end
 
 local function canOpen(): boolean
 	local c = myCar()
-	if not c or player:GetAttribute("InMenu") then
+	if not c or player:GetAttribute("InMenu") or not player:GetAttribute("GarageMode") then
 		return false
 	end
 	local speed = tonumber(c:GetAttribute(Contract.Attributes.Speed)) or 0
@@ -1179,18 +1173,14 @@ if RunService:IsStudio() then
 end
 
 closeButton.Activated:Connect(close)
-tuneButton.Activated:Connect(open)
+-- The garage's TUNE button sets "OpenTuning" (to a fresh value each press); open() still
+-- refuses unless the garage is open (GarageMode) and the car is stopped.
+player:GetAttributeChangedSignal("OpenTuning"):Connect(open)
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed or UserInputService:GetFocusedTextBox() then
 		return
 	end
-	if input.KeyCode == Enum.KeyCode.T then
-		if isOpen then
-			close()
-		else
-			open()
-		end
-	elseif input.KeyCode == Enum.KeyCode.Escape and isOpen then
+	if input.KeyCode == Enum.KeyCode.Escape and isOpen then
 		close()
 	end
 end)
@@ -1237,9 +1227,8 @@ UserInputService.TouchPinch:Connect(function(_, scale, _, _, processed)
 	end
 end)
 
--- Show the TUNE button while stopped; close the shop if the car goes away.
+-- Close the shop if the car goes away.
 RunService.Heartbeat:Connect(function()
-	tuneButton.Visible = not isOpen and canOpen()
 	if isOpen and (not car or not car.Parent) then
 		close()
 	end

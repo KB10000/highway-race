@@ -28,6 +28,10 @@ local WRECK_MIN_MPH = 30 -- relative impact speed that wrecks the other car
 -- Abdur: models with attribute Armored (army trucks) ignore blasts (shoved only) and
 -- only wreck when the player rams them this hard.
 local ARMORED_WRECK_MPH = 110
+-- Abdur: "Tough" police cruisers (above 3 stars) need a proper ram to wreck, and a blast only
+-- wrecks them close to its centre (falloff from 1 at the centre); further out they're shoved.
+local TOUGH_WRECK_MPH = 70
+local TOUGH_BLAST_FALLOFF = 0.6
 local PUSH = 0.55 -- share of the relative impact velocity passed into the wreck
 local WRECK_PHYSICS = PhysicalProperties.new(0.8, 0.9, 0.15, 1, 1) -- skids, barely bounces
 
@@ -309,7 +313,10 @@ Contract.Implement("Explode", function(position: Vector3, radius: number, power:
 						Contract.Crash:Fire(owner, if own and own.PrimaryPart then own.PrimaryPart else primary)
 					end
 				end
-			elseif model:GetAttribute("Armored") and not model:GetAttribute(Contract.Attributes.Wrecked) then
+			elseif
+				(model:GetAttribute("Armored") or (model:GetAttribute("Tough") and falloff < TOUGH_BLAST_FALLOFF))
+				and not model:GetAttribute(Contract.Attributes.Wrecked)
+			then
 				if not primary.Anchored then
 					primary.AssemblyLinearVelocity += shove * 0.3 -- rocked, not wrecked
 				end
@@ -430,7 +437,10 @@ Contract.Crash:Connect(function(player: Player, hit: BasePart)
 	end
 	local velocity = body.AssemblyLinearVelocity
 	local relative = (velocity - modelVelocity(target, primary)).Magnitude
-	local needed = if target:GetAttribute("Armored") then ARMORED_WRECK_MPH else WRECK_MIN_MPH
+	local needed = if target:GetAttribute("Armored")
+		then ARMORED_WRECK_MPH
+		elseif target:GetAttribute("Tough") then TOUGH_WRECK_MPH
+		else WRECK_MIN_MPH
 	if Units.StudsPerSecondToMph(relative) >= needed or target.Name == "Sawhorse" then
 		target:SetAttribute("BlastSource", player.UserId) -- credit if it later explodes
 		Contract.WreckCar(target, velocity)

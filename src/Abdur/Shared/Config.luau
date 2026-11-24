@@ -803,9 +803,23 @@ Config.Police = {
 	-- the burst-tyre handling is Nafis's. No Crash.
 	SpikeFromStars = 5,
 	SpikeInterval = 12, -- seconds between strips
-	SpikeAhead = 450, -- studs ahead of the player
+	SpikeAhead = 600, -- studs ahead of the player (far enough to see and steer around them)
 	SpikeMaxLanes = 2, -- never more than this many lanes (and never all of them)
 	SpikeLifetime = 25,
+	-- Easy to see: a glowing yellow stripe across the lanes, a "SPIKES" sign above the strip,
+	-- and a yellow outline on the strip itself (all visible from far off).
+	SpikeWarnStudsAhead = 700, -- the sign is shown only within this distance of the player
+	SpikeWarnHeight = 9, -- studs above the road for the SPIKES sign
+	-- Heavy police (more than 3 stars: "Tough" cruisers). Hard to wreck by ramming and only
+	-- wreck from a close blast; a wreck often burns out instead of exploding.
+	ToughFromStars = 4,
+	ToughExplodeChance = 0.4, -- chance a wrecked tough cruiser explodes (else it just burns)
+	-- Caught (bust): the cops take a share of your cash, capped.
+	BustCashFraction = 0.1, -- 10% of the cash you have
+	BustCashCap = 250000, -- never more than this per bust
+	-- Blown tyres (spike strips): repair them from the HUD prompt, below TyreRepairMaxMph.
+	TyreRepairCost = 150000,
+	TyreRepairMaxMph = 10,
 	SpikeBustGrace = 3, -- seconds after a spike hit before a bust can complete (see "SPIKED!")
 	LoopRescueTime = 4, -- seconds after a highway loop when lost cruisers are put back
 

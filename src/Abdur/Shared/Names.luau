@@ -34,6 +34,7 @@ Names.Remotes = {
 	Event = "Abdur_Event", -- server -> client(s): (kind, ...) big moments: Swat, CityAlert, Army, Invasion, InvasionOver, Tractor, Hidden, Disguised, SurvivalReward
 	EscapeBoard = "Abdur_EscapeBoard", -- RemoteFunction: () -> top 10 { Rank, UserId, Name, Seconds } longest escapes
 	Unstick = "Abdur_Unstick", -- RemoteFunction: () -> (ok, reason) put my stuck car back on the nearest lane
+	TyreRepair = "Abdur_TyreRepair", -- RemoteFunction: () -> (ok, message) pay to repair blown tyres (Server/TyreRepair)
 }
 
 -- Mystery box (Server/MysteryBox, Client/MysteryBox).
@@ -102,6 +103,7 @@ export type ChaseResult = {
 	cash: number, -- cash banked on an escape (bonus included)
 	seconds: number, -- how long the chase lasted (from the first star)
 	lost: number, -- score lost on a bust
+	taken: number?, -- cash the cops took on a bust (Config.Police.BustCashFraction)
 	stats: ChaseStats?,
 	breakdown: { [string]: number }?, -- base points this run by source (NearMiss, Drift, Takedown, Boom, Smash, Air)
 }

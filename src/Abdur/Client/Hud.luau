@@ -917,7 +917,10 @@ function Hud.Start()
 		if result.result == "Busted" then
 			resultTitle.Text = "BUSTED"
 			resultTitle.TextColor3 = COLORS.Bad
-			resultDetail.Text = `RUN LOST -{formatNumber(result.lost)}{duration}`
+			local taken = if typeof(result.taken) == "number" and result.taken > 0
+				then `  ·  COPS TOOK -${formatNumber(result.taken)}`
+				else ""
+			resultDetail.Text = `RUN LOST -{formatNumber(result.lost)}{taken}{duration}`
 		else
 			resultTitle.Text = "ESCAPED"
 			resultTitle.TextColor3 = COLORS.Good

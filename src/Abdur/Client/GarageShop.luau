@@ -222,6 +222,17 @@ function GarageShop.Start()
 		Text = "X",
 	})
 	close.Parent = panel
+	-- Tuning is only reachable from here (the main HUD has no TUNE button). Opening it hands over to
+	-- the tuning shop, which needs "GarageMode" (set while this panel is open) and a stopped car.
+	local tuneButton = button({
+		Name = "TuneButton",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -262, 0, 8),
+		Size = UDim2.fromOffset(96, 38),
+		BackgroundColor3 = COLORS.Buy,
+		Text = "TUNE",
+	})
+	tuneButton.Parent = panel
 	local toast = text({
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -8),
@@ -853,7 +864,7 @@ function GarageShop.Start()
 		carBlurb.Text = if specs and car.Blurb then `{specs}\n{car.Blurb}` else (specs or car.Blurb or "")
 		local tuned = (car :: any).TuneSummary
 		if car.Owned and tuned then
-			carBlurb.Text ..= `\nTUNED: {tuned}  (press T to tune)`
+			carBlurb.Text ..= `\nTUNED: {tuned}  (tune from the TUNE button, stopped)`
 		end
 		local records = boardText(car.Id)
 		if records then
@@ -1101,10 +1112,21 @@ function GarageShop.Start()
 
 	local function setOpen(open: boolean)
 		panel.Visible = open
+		Players.LocalPlayer:SetAttribute("GarageMode", if open then true else nil)
 		if open then
 			refresh()
 		end
 	end
+
+	-- TUNE: ask the tuning shop to open (it checks GarageMode and that the car is stopped).
+	-- The garage closes only if the shop actually opened.
+	tuneButton.Activated:Connect(function()
+		local localPlayer = Players.LocalPlayer
+		localPlayer:SetAttribute("OpenTuning", os.clock())
+		if localPlayer:GetAttribute("InTuning") then
+			setOpen(false)
+		end
+	end)
 
 	-- Orbit the preview camera while the garage is open.
 	RunService.RenderStepped:Connect(function(dt)

@@ -199,6 +199,7 @@ local CONE_FALLBACK = { size = Vector3.new(1.2, 2.4, 1.2), color = Color3.fromRG
 local FLARE_FALLBACK = { size = Vector3.new(0.3, 0.3, 1.4), color = Color3.fromRGB(220, 30, 20) }
 local FLARE_COLOR = Color3.fromRGB(255, 70, 30)
 local SPIKE_LANE_MARGIN = 1 -- studs outside the lane that still count as running over it
+local SPIKE_WARN_COLOR = Color3.fromRGB(255, 225, 40) -- spike strips' warning yellow
 -- Car tags whose models must not overlap a newly spawned police car.
 local OCCUPYING_TAGS = { Contract.Tags.TrafficCar, Contract.Tags.PlayerCar, Names.Tags.PoliceCar }
 
@@ -310,9 +311,13 @@ local function explodeWreck(model: Model, source: Player?)
 	fire.Heat = 12
 	fire.Parent = primary
 	local fuse = random:NextNumber(PoliceConfig.WreckFuse[1], PoliceConfig.WreckFuse[2])
+	-- Heavy (tough) cruisers mostly just burn out instead of blowing up.
+	local explodes = not model:GetAttribute("Tough") or random:NextNumber() < PoliceConfig.ToughExplodeChance
 	task.delay(fuse, function()
 		if model.Parent and primary.Parent then
-			explodeAt(primary.Position, PoliceConfig.WreckBlastRadius, PoliceConfig.WreckBlastPower, source)
+			if explodes then
+				explodeAt(primary.Position, PoliceConfig.WreckBlastRadius, PoliceConfig.WreckBlastPower, source)
+			end
 			fire.Size = 12
 			local smoke = Instance.new("Smoke")
 			smoke.Color = Color3.fromRGB(40, 40, 40)
@@ -963,6 +968,55 @@ local function spawnSpikes(chase: Chase, playerBody: BasePart, now: number)
 		strip.Parent = getFolder()
 		table.insert(models, strip)
 		laneSet[lane] = true
+		-- Easy to spot: a yellow outline on the strip, a glowing stripe across the lane and a
+		-- SPIKES sign above it (see PoliceConfig.SpikeWarn*).
+		local outline = Instance.new("Highlight")
+		outline.FillColor = SPIKE_WARN_COLOR
+		outline.FillTransparency = 0.5
+		outline.OutlineColor = Color3.new(1, 1, 1)
+		outline.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		outline.Parent = strip
+		local stripe = Instance.new("Part")
+		stripe.Name = "SpikeWarning"
+		stripe.Anchored = true
+		stripe.CanCollide = false
+		stripe.CanQuery = false
+		stripe.CanTouch = false
+		stripe.Material = Enum.Material.Neon
+		stripe.Color = SPIKE_WARN_COLOR
+		stripe.Transparency = 0.1
+		stripe.Size = Vector3.new(Highway.LaneWidth - 1, 0.2, 8)
+		stripe.CFrame = CFrame.lookAt(
+			position + Vector3.new(0, 0.25, 0),
+			position + Vector3.new(0, 0.25, 0) + frameDirection(frame, along)
+		)
+		stripe.Parent = getFolder()
+		table.insert(models, stripe)
+		local sign = Instance.new("Part")
+		sign.Name = "SpikeSign"
+		sign.Anchored = true
+		sign.CanCollide = false
+		sign.CanQuery = false
+		sign.CanTouch = false
+		sign.Transparency = 1
+		sign.Size = Vector3.new(1, 1, 1)
+		sign.Position = position + Vector3.new(0, PoliceConfig.SpikeWarnHeight, 0)
+		sign.Parent = getFolder()
+		local billboard = Instance.new("BillboardGui")
+		billboard.Size = UDim2.fromOffset(190, 46)
+		billboard.AlwaysOnTop = true
+		billboard.MaxDistance = PoliceConfig.SpikeWarnStudsAhead
+		billboard.Parent = sign
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+		label.BackgroundTransparency = 0.2
+		label.TextColor3 = SPIKE_WARN_COLOR
+		label.Font = Enum.Font.GothamBlack
+		label.TextScaled = true
+		label.Text = "⚠ SPIKES"
+		label.Parent = billboard
+		table.insert(models, sign)
 		-- A flare at the lane edge just past the strip, like an officer laid it.
 		local flare = spawnFlare(framePoint(frame, along + 6, LANE_CENTRES[lane] + 6), frame)
 		flare:SetAttribute(Names.Attributes.Roadblock, nil)
@@ -1093,9 +1147,25 @@ local function clearChase(player: Player, chase: Chase, lingerSeconds: number?)
 	end
 end
 
+-- The cops take a share of the player's cash on a bust (Config.Police.BustCashFraction, capped
+-- at BustCashCap). Returns the amount taken (0 if the save isn't loaded or nothing is owed).
+local function takeBustCash(player: Player): number
+	local ok, cash = pcall(Contract.GetCash, player)
+	if not ok or typeof(cash) ~= "number" or cash <= 0 then
+		return 0
+	end
+	local owed = math.min(math.floor(cash * PoliceConfig.BustCashFraction), PoliceConfig.BustCashCap)
+	if owed <= 0 then
+		return 0
+	end
+	local paid, spent = pcall(Contract.SpendCash, player, owed)
+	return if paid and spent == true then owed else 0
+end
+
 local function busted(player: Player, chase: Chase)
 	local stars = chase.stars
 	local lost = Scoring.LoseRun(player)
+	local taken = takeBustCash(player)
 	-- The arrest: an officer steps up to the driver's door while the BUSTED card shows.
 	local _, playerBody = getPlayerBody(player)
 	if playerBody and PropBuilder.FindProp("PoliceOfficerStanding") then
@@ -1121,6 +1191,7 @@ local function busted(player: Player, chase: Chase)
 		stars = stars,
 		cash = 0,
 		lost = lost,
+		taken = taken,
 		seconds = os.clock() - chase.startedAt,
 		stats = chase.stats,
 		breakdown = Scoring.TakeBreakdown(player),
@@ -1222,6 +1293,14 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 			explodeWreck(cruiser.model, player)
 			continue
 		end
+		-- Above 3 stars the cruisers are "Tough" (CrashPhysics: harder to wreck, blasts shove
+		-- them; explodeWreck: they mostly burn out). Army trucks keep their own rules.
+		cruiser.model:SetAttribute(
+			"Tough",
+			if chase.stars >= PoliceConfig.ToughFromStars and not cruiser.model:GetAttribute("Armored")
+				then true
+				else nil
+		)
 		-- Pileup: slammed into traffic / a roadblock / another cruiser. Both wreck; the
 		-- branch above scores it as a takedown on the next tick.
 		if now - cruiser.bornAt > PoliceConfig.CruiserCrashGrace and cruiserCrashed(player, cruiser) then

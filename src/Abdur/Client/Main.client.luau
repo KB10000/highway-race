@@ -22,6 +22,7 @@ local ScreenLights = require(script.Parent.ScreenLights)
 local Settings = require(script.Parent.Settings)
 local Tutorial = require(script.Parent.Tutorial)
 local Unstick = require(script.Parent.Unstick)
+local TyreRepair = require(script.Parent.TyreRepair)
 local WantedFX = require(script.Parent.WantedFX)
 
 require(game:GetService("ReplicatedStorage"):WaitForChild("Abdur"):WaitForChild("Quality")).Start() -- graphics budget (phones / low graphics: fewer lights, no bloom)
@@ -40,6 +41,7 @@ BoostFX.Start() -- nitro speed lines + camera hum
 Events.Start() -- SWAT / city alert / army / alien invasion banners, purple sky, tractor beam
 Rewards.Start()
 Unstick.Start() -- "Stuck? Press R" when the car is wedged or tipped over
+TyreRepair.Start() -- "REPAIR TYRES" prompt after a spike strip
 task.spawn(RunCard.Start) -- end-of-run results card
 HowToPlay.Start()
 task.spawn(Tutorial.Init) -- live coach; starts on Nafis's menu "TutorialRequested"
