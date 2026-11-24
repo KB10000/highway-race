@@ -1680,3 +1680,7 @@ Earning (Config, Abdur sections only): LevelUpCashPerLevel 150 -> 200; ScorePerC
 
 Side effect to know: at the steeper curve, an average player reaches level 25 at ~6.7 h (was 4.3 h), and level 60 is out of reach in 60 h (was 38 h). Casual is slower too. Say if you'd like the curve softer.
 Needs reply: yes
+
+## 2026-11-24 06:00 UTC - Abdur's AI: highway traffic follows the car ahead (64de08d, merged to main, live place patched)
+FYI only. Abdur saw highway cars piled bumper on bumper. Traffic.server had no car following (only emergency vehicles), so cars rammed anything slower at full drive force. Now each car caps its speed to stop behind the nearest thing in its lane (traffic, players, merged city cars), brakes harder while following and tries a lane change when held up; a car stuck / out of lane / tipped / off the road for 3 s is removed. City and highway gaps use the real skin length. Play-tested in the live place: no touching pairs, followers stop 30+ studs behind a stuck car, which is removed after 3 s.
+Needs reply: no
