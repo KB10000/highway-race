@@ -193,7 +193,9 @@ local function setupScreen(part: BasePart, offset: number, fixedFace: Enum.Norma
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = 12
 	gui.LightInfluence = 0
-	gui.Brightness = 2.5
+	-- Was 2.5: with the night bloom, screens (and their white text) blew out to a white smear
+	-- (Nafis + Abdur screenshot 2026-11-24). Still bright, NYC-style, but readable.
+	gui.Brightness = 1.25
 	gui.MaxDistance = 2500
 	local frame = Instance.new("Frame")
 	frame.Size = UDim2.fromScale(1, 1)
@@ -217,21 +219,27 @@ local function setupScreen(part: BasePart, offset: number, fixedFace: Enum.Norma
 	table.insert(screens, { label = label, sub = sub, frame = frame, offset = offset })
 end
 
+-- Each screen keeps an ad AD_SECONDS and switches on its own clock (offset by its index), so
+-- the screens around you never all change at once; the switch is a slow fade, not a jump.
+-- (2026-11-24: every screen flipping together every 7 s read as a wall of flashes.)
+local AD_SECONDS = 12
+local FADE_SECONDS = 1.2
 local function showAds()
-	local slot = math.floor(os.clock() / 7)
-	for i, screen in screens do
+	local now = os.clock()
+	for _, screen in screens do
 		if not screen.frame.Parent or not screen.frame.Parent.Parent then
 			continue
 		end
+		local slot = math.floor((now + screen.offset * 2.7) / AD_SECONDS)
 		local ad = ADS[(slot + screen.offset) % #ADS + 1]
 		if screen.label.Text ~= ad.brand then
 			screen.label.Text = ad.brand
 			screen.sub.Text = ad.line
-			screen.label.TextColor3 = ad.fg
-			screen.sub.TextColor3 = ad.fg
-			TweenService:Create(screen.frame, TweenInfo.new(0.4), { BackgroundColor3 = ad.bg }):Play()
+			local fade = TweenInfo.new(FADE_SECONDS, Enum.EasingStyle.Sine)
+			TweenService:Create(screen.frame, fade, { BackgroundColor3 = ad.bg }):Play()
+			TweenService:Create(screen.label, fade, { TextColor3 = ad.fg }):Play()
+			TweenService:Create(screen.sub, fade, { TextColor3 = ad.fg }):Play()
 		end
-		local _ = i
 	end
 end
 

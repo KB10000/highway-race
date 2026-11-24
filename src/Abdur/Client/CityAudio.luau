@@ -165,13 +165,12 @@ function CityAudio.Start()
 				end
 				if on and #place.neon > 0 and math.random() < 0.04 then
 					local part = place.neon[math.random(1, #place.neon)]
+					-- One slow dim and back (2026-11-24, photosensitivity): the old 0.06 s
+					-- off / 0.08 s on bursts flickered at ~7 Hz.
 					task.spawn(function()
-						for _ = 1, math.random(1, 3) do
-							part.LocalTransparencyModifier = 0.85
-							task.wait(0.06)
-							part.LocalTransparencyModifier = 0
-							task.wait(0.08)
-						end
+						part.LocalTransparencyModifier = 0.45
+						task.wait(0.35)
+						part.LocalTransparencyModifier = 0
 					end)
 				end
 				if place.eq and place.openUntil > 0 and now > place.openUntil then

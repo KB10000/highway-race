@@ -126,7 +126,7 @@ local function sign(
 	gui.PixelsPerStud = 16
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.LightInfluence = if neon then 0 else 1
-	gui.Brightness = if neon then 2 else 1
+	gui.Brightness = if neon then 1.4 else 1 -- neon was 2: blew out under the night bloom (2026-11-24)
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(1, 1)
