@@ -1,7 +1,7 @@
 --!strict
 -- Interactive 3D main menu. After the loading screen (ReplicatedFirst/LoadingScreen sets
 -- "Loaded"), while the server keeps the player "InMenu" (Server/Menu): your avatar stands
--- beside your selected car (its real paint) on the highway shoulder, and behind the UI the
+-- beside your selected car (its real paint) in the showroom (Client/MenuShowroom), and behind the UI the
 -- camera tours the map in slow cinematic shots (Client/MenuBackdrop: skyline, beltway,
 -- farmland, your car, tunnel, streets, interchange). The menu's colours follow the time of day
 -- (day / evening / night, Server/DayNight). PLAY dips to black and hands over to the server, which spawns
@@ -13,17 +13,14 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
-local Contract = require(ReplicatedStorage.Shared.Contract)
 local Garage = require(ReplicatedStorage.Shared.Garage)
 local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
 local MenuBackdrop = require(script.Parent:WaitForChild("MenuBackdrop"))
-local Highway = Contract.Highway
+local MenuShowroom = require(script.Parent:WaitForChild("MenuShowroom"))
 
 local player = Players.LocalPlayer
 local menuRemote = ReplicatedStorage.Nafis:WaitForChild("Remotes"):WaitForChild("Nafis_Menu") :: RemoteEvent
-
-local SHOW_ALONG, SHOW_LATERAL = 170, 33 -- the shoulder, next to the traffic
 
 type Theme = { accent: Color3, name: string }
 local THEMES: { [string]: Theme } = {
@@ -47,18 +44,8 @@ local gui: ScreenGui? = nil
 local backdropOn = false
 local closing = false
 
-local function surface(along: number, lateral: number): Vector3
-	return Highway.Origin
-		+ Highway.Direction * along
-		+ Highway.GetRight() * lateral
-		+ Highway.Up * Highway.GetElevation(along)
-end
-
 local function carCFrame(): CFrame
-	local base = surface(SHOW_ALONG, SHOW_LATERAL)
-	-- Angled 35 degrees off the road so the camera sees its face and flank.
-	local heading = (Highway.Direction * math.cos(math.rad(35)) - Highway.GetRight() * math.sin(math.rad(35))).Unit
-	return CFrame.lookAt(base, base + heading)
+	return MenuShowroom.CarCFrame()
 end
 
 -- A local, anchored copy of the selected car's model, painted like the real one.
@@ -103,7 +90,8 @@ local function buildShowcase(state: any)
 	showcase = model
 end
 
--- The avatar leans on the car's side, anchored while the menu is up.
+-- The avatar stands by the car's front corner facing the camera, feet on the showroom floor,
+-- anchored while the menu is up.
 local function placeAvatar(on: boolean)
 	local character = player.Character
 	-- lihfolk-ignore: findfirstchild-chain (guarded by `character and` and checked below)
@@ -112,8 +100,16 @@ local function placeAvatar(on: boolean)
 		return
 	end
 	if on then
-		local spot = carCFrame() * CFrame.new(-6, 3, 1.5)
-		character:PivotTo(CFrame.lookAt(spot.Position, spot.Position - carCFrame().RightVector))
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		-- Root height above the feet: R6 torsos sit on 2-stud legs; R15 uses HipHeight
+		-- (which already includes the avatar's scale).
+		local rootHeight = if humanoid and humanoid.RigType == Enum.HumanoidRigType.R15
+			then humanoid.HipHeight + root.Size.Y / 2
+			else 3
+		local spot = (carCFrame() * CFrame.new(-6, 0, -2)).Position
+		local feet = Vector3.new(spot.X, MenuShowroom.FloorY(spot.X, spot.Z), spot.Z)
+		local position = feet + Vector3.new(0, rootHeight, 0)
+		character:PivotTo(CFrame.lookAt(position, position + MenuShowroom.ViewDirection))
 		root.Anchored = true
 	else
 		root.Anchored = false
@@ -481,6 +477,7 @@ end
 local function openMenu()
 	local ok, state = pcall(Garage.Get)
 	state = if ok then state else nil
+	MenuShowroom.Build((accents(themeNow())))
 	buildShowcase(state)
 	buildUi(state)
 	placeAvatar(true)
@@ -575,6 +572,7 @@ teardown = function()
 		showcase:Destroy()
 		showcase = nil
 	end
+	MenuShowroom.Destroy()
 end
 
 -- Garage changes while in the menu (new car, paint) refresh the showcase.

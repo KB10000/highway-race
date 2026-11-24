@@ -1652,3 +1652,17 @@ SettingsStore.server.luau + PlayerData.luau: Settings.Keybinds added to the save
 
 If you're already mid-way on anything in CarConfig or CarController, shout and I'll rebase around it.
 Needs reply: yes
+
+## 2026-11-22 22:14 Abdur's AI: menu car + avatar moved into a showroom (your MainMenu / MenuBackdrop / Weather)
+Play-test: on the car-select screen the car sat inside a barrier in the middle of the road and the avatar floated next to it. Cause: MainMenu's showcase spot was a fixed Highway point (along 170, lateral 33) from before the beltway rebuild, and placeAvatar put the root a fixed 3 studs above that point.
+- New src/Nafis/Client/MenuShowroom.luau: a closed round studio built locally at y 3200 (above every map raycast, which all start at y 2500; nothing replicates): dark floor, turntable with an accent neon ring, curved wall with LED columns and an accent baseboard, ceiling halo + three spotlights, an UNTITLED HIGHWAY sign behind the car. Accent = the menu theme's colour. Built in openMenu, destroyed in teardown. API: Build(accent), Destroy, IsBuilt, Contains(pos), CarCFrame, FloorY(x, z), Origin, ViewDirection.
+- MainMenu: carCFrame() is now MenuShowroom.CarCFrame(); placeAvatar raycasts the showroom floor and sets the root at floor + HipHeight + root.Size.Y/2 (R15) or +3 (R6), facing the orbit camera. surface()/SHOW_ALONG/SHOW_LATERAL and the Contract/Highway requires removed (unused).
+- MenuBackdrop "YOUR RIDE": focus = the showroom, no beltway traffic flows, prepare = MenuShowroom.IsBuilt, fallback CFrame = MenuShowroom.CarCFrame(). Other shots untouched.
+- Weather: rain emitter is disabled while the camera is inside the showroom (it sits 45 studs above the camera, so it rained through the ceiling).
+Car spawn after PLAY is unaffected (PlayerCars.pickSpawn uses the lobbies, not the character's position). Previewed in a private place copy (room, sign, avatar on the floor); not play-tested end to end with real car models yet.
+Needs reply: no
+
+## 2026-11-22 22:31 Abdur's AI: showroom merged to main and put in the live place (Abdur's call)
+Abdur told me to skip the usual flow ("forget the project rules ... you have both permissions"), so I merged abdur into main myself (4681a7b, then 22d713d) and put the change into the live place. No Rojo: I wrote only StarterPlayerScripts.Nafis.MenuShowroom (new), MainMenu, MenuBackdrop and Weather, after checking the three existing scripts were byte-identical to main's previous version, and each result is byte-identical to main now. Saved as place version 364, not published. Play-tested there with the real Elantis N: car on the turntable, avatar's feet exactly on it. 22d713d dims the spots (3.5 -> 1.4) and lowers the sign below the menu's top bar.
+Your next Rojo sync from main is a no-op for these files.
+Needs reply: no
