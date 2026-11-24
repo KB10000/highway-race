@@ -170,14 +170,11 @@ class Shell3:
         else:
             top = dense(s["top"])
         # the hood leading edge sits above the headlights, so they sit in the fascia, not on the hood
-        hl_top = max(p[1] for p in c["head_housing"]) + s.get("nose_lift", 0.03)
-        D_ = D["smoothstep"]
-        top = [(x, max(z, (hl_top + 0.0) + 0.04 * D_(0.0, 0.25, x) - 0.10 * D_(0.25, 0.6, x))) if x < 0.6 else (x, z) for x, z in top]
+        # (the front graphics are moved under the traced hood edge by fit_front, the nose stays as traced)
         self.top_m = top
-        belt = [(x, max(z, (hl_top - 0.03) + 0.02 * D_(0.0, 0.25, x) - 0.10 * D_(0.25, 0.6, x))) if x < 0.6 else (x, z) for x, z in dense(s["belt"])]
-        self.belt_m = belt
+        self.belt_m = dense(s["belt"])
         self.bot_m = dense(s.get("bottom", c["bottom"]))
-        nose_w = s.get("nose_w", 0.80)  # the nose is at least this wide (fraction), so the lamps sit on its face
+        nose_w = s.get("nose_w", 0.74)  # the nose is at least this wide (fraction), so the lamps sit on its face
         self.plan_m = [(x, max(f, min(1.0, nose_w + (1 - nose_w) * x / 0.3))) if x < 0.3 else (x, f) for x, f in dense(s.get("plan", c["plan"]))]
         self.valley_m = dense(s["valley"]) if s.get("valley") else [(0, 0.0), (Lm, 0.0)]
         self.cowl, self.deck = s["cowl"], s["deck"]
@@ -540,6 +537,63 @@ def build_greenhouse3(c, sh, mats, b_pillar):
 # shelf, tumble (glass tumblehome m/m), hood_n (hood crown exponent).
 
 SHAPE = {
+    "ElantisN": dict(  # sporty fastback sedan: long rising roof to a short deck, 6-light DLO, pedestal wing
+        trace=True, cowl=1.33, deck=4.05, header=2.20, bl_top=3.25,
+        top_fix=[(4.10, 1.08), (4.30, 1.065), (4.55, 1.04), (4.66, 1.0), (4.71, 0.86)],
+        belt=[(0.0, 0.55), (0.15, 0.66), (0.6, 0.79), (1.33, 0.96), (2.0, 1.0), (3.0, 1.03), (3.9, 1.06), (4.3, 1.04), (4.6, 1.0), (4.71, 0.85)],
+        bottom=[(0.0, 0.30), (0.2, 0.16), (0.9, 0.15), (4.3, 0.17), (4.55, 0.26), (4.71, 0.38)],
+        plan=[(0.0, 0.66), (0.1, 0.85), (0.35, 0.95), (0.9, 1.0), (1.4, 0.98), (3.3, 0.98), (3.7, 1.0), (4.3, 0.96), (4.6, 0.88), (4.71, 0.78)],
+        roof_plan=[(1.33, 0.82), (2.3, 0.72), (3.3, 0.70), (4.05, 0.60)],
+        dlo_rear=(3.92, 4.0), a_pillar=0.12, frame="Trim", c_over=dict(wing=dict(style="pedestal", x=4.50, h=0.07, chord=0.22, span=0.80)),
+        section=dict(tuck=0.86, ts=0.60, topk=0.91, shelf=0.05, tumble=0.45, hood_n=2.2), arch_gap=0.08, tyre_k=1.03,
+    ),
+    "CivixR": dict(  # hatchback: long flat roof, short sloping hatch under a swan-neck wing, flared arches
+        trace=True, cowl=1.40, deck=4.20, header=2.25, bl_top=3.65,
+        top_fix=[(4.10, 1.23), (4.25, 1.15), (4.40, 1.10), (4.52, 1.06), (4.595, 0.95)],
+        belt=[(0.0, 0.52), (0.15, 0.66), (0.6, 0.80), (1.40, 0.96), (2.0, 0.98), (3.0, 1.0), (3.9, 1.04), (4.2, 1.06), (4.45, 1.03), (4.595, 0.92)],
+        bottom=[(0.0, 0.26), (0.2, 0.14), (0.9, 0.13), (4.25, 0.15), (4.45, 0.24), (4.595, 0.38)],
+        plan=[(0.0, 0.68), (0.1, 0.86), (0.35, 0.96), (0.95, 1.0), (1.45, 0.97), (3.3, 0.97), (3.73, 1.0), (4.3, 0.97), (4.595, 0.86)],
+        roof_plan=[(1.40, 0.84), (2.3, 0.76), (3.6, 0.74), (4.20, 0.66)],
+        dlo_rear=(3.85, 3.92), a_pillar=0.12, c_pillar=0.12, frame="Trim", c_over=dict(wing=dict(style="swan", x=4.42, h=0.17, chord=0.28, span=0.86)),
+        section=dict(tuck=0.85, ts=0.58, topk=0.91, shelf=0.05, tumble=0.40, hood_n=2.4), arch_gap=0.2, tyre_k=1.03,
+    ),
+    "MercC3": dict(  # three-box saloon: long hood, cab-backward greenhouse, short high deck, chrome DLO
+        trace=True, cowl=1.59, deck=4.03, header=2.29, bl_top=3.45,
+        belt=[(0.0, 0.58), (0.15, 0.70), (0.6, 0.82), (1.59, 0.99), (2.0, 1.0), (3.0, 1.03), (3.9, 1.06), (4.4, 1.06), (4.65, 1.02), (4.751, 0.88)],
+        bottom=[(0.0, 0.32), (0.2, 0.21), (0.9, 0.20), (4.35, 0.21), (4.6, 0.30), (4.751, 0.42)],
+        plan=[(0.0, 0.70), (0.1, 0.87), (0.35, 0.95), (0.85, 1.0), (1.4, 0.98), (3.3, 0.98), (3.71, 1.0), (4.4, 0.96), (4.65, 0.88), (4.751, 0.80)],
+        roof_plan=[(1.59, 0.82), (2.4, 0.72), (3.3, 0.70), (4.03, 0.62)],
+        dlo_rear=(3.74, 3.86), a_pillar=0.12, frame="Chrome", frame_w=0.025,
+        section=dict(tuck=0.88, ts=0.62, topk=0.93, shelf=0.05, tumble=0.42, hood_n=2.0), arch_gap=0.09,
+    ),
+    "TLS": dict(  # long-hood sport sedan: low swept roof to a long deck with a ducktail, chrome DLO
+        trace=True, cowl=1.66, deck=4.31, header=2.31, bl_top=3.55,
+        belt=[(0.0, 0.58), (0.15, 0.70), (0.6, 0.83), (1.66, 1.0), (2.0, 1.0), (3.0, 1.02), (3.9, 1.04), (4.5, 1.06), (4.85, 1.04), (4.943, 0.88)],
+        bottom=[(0.0, 0.30), (0.2, 0.17), (0.9, 0.165), (4.55, 0.18), (4.8, 0.28), (4.943, 0.40)],
+        plan=[(0.0, 0.66), (0.1, 0.85), (0.35, 0.95), (1.0, 1.0), (1.5, 0.98), (3.4, 0.98), (3.9, 1.0), (4.6, 0.96), (4.85, 0.88), (4.943, 0.80)],
+        roof_plan=[(1.66, 0.82), (2.4, 0.72), (3.4, 0.70), (4.31, 0.60)],
+        dlo_rear=(3.85, 3.95), a_pillar=0.12, frame="Chrome", frame_w=0.025,
+        section=dict(tuck=0.87, ts=0.60, topk=0.92, shelf=0.05, tumble=0.44, hood_n=2.2), arch_gap=0.08, tyre_k=1.03,
+    ),
+    "KamriTRS": dict(  # family sedan in TRS kit: fastback-ish roof, black roof, rear wing, wide skirts
+        trace=True, cowl=1.55, deck=4.22, header=2.25, bl_top=3.62,
+        top_fix=[(4.25, 1.12), (4.50, 1.10), (4.75, 1.07), (4.885, 0.90)],
+        belt=[(0.0, 0.58), (0.15, 0.71), (0.6, 0.84), (1.55, 1.0), (2.0, 1.02), (3.0, 1.04), (3.9, 1.06), (4.5, 1.07), (4.8, 1.04), (4.885, 0.88)],
+        bottom=[(0.0, 0.26), (0.2, 0.15), (0.9, 0.15), (4.5, 0.17), (4.75, 0.27), (4.885, 0.38)],
+        plan=[(0.0, 0.66), (0.1, 0.85), (0.35, 0.95), (1.0, 1.0), (1.5, 0.98), (3.4, 0.98), (3.83, 1.0), (4.5, 0.96), (4.8, 0.88), (4.885, 0.80)],
+        roof_plan=[(1.55, 0.82), (2.4, 0.72), (3.4, 0.70), (4.22, 0.60)],
+        dlo_rear=(3.78, 3.90), a_pillar=0.12, frame="Trim", c_over=dict(black_roof=True),
+        section=dict(tuck=0.86, ts=0.60, topk=0.92, shelf=0.05, tumble=0.44, hood_n=2.2), arch_gap=0.08, tyre_k=1.03,
+    ),
+    "AvdiS5": dict(  # Sportback: long arching roof sliding into a hatch with a lip, tornado line, chrome DLO
+        trace=True, cowl=1.62, deck=4.45, header=2.30, bl_top=3.45,
+        belt=[(0.0, 0.52), (0.15, 0.64), (0.6, 0.78), (1.62, 0.95), (2.0, 0.96), (3.0, 0.98), (4.0, 1.0), (4.45, 1.0), (4.68, 0.97), (4.76, 0.84)],
+        bottom=[(0.0, 0.28), (0.2, 0.17), (0.9, 0.17), (4.35, 0.18), (4.6, 0.27), (4.76, 0.38)],
+        plan=[(0.0, 0.66), (0.1, 0.85), (0.35, 0.95), (0.9, 1.0), (1.4, 0.98), (3.3, 0.98), (3.7, 1.0), (4.4, 0.96), (4.66, 0.88), (4.76, 0.80)],
+        roof_plan=[(1.62, 0.82), (2.4, 0.72), (3.4, 0.68), (4.2, 0.58), (4.45, 0.54)],
+        dlo_rear=(3.86, 3.93), a_pillar=0.12, c_pillar=0.16, frame="Chrome", frame_w=0.025,
+        section=dict(tuck=0.87, ts=0.66, topk=0.92, shelf=0.05, tumble=0.44, hood_n=2.2, crease=0.016), arch_gap=0.08, tyre_k=1.03,
+    ),
     "BmvM44": dict(
         trace=True, cowl=1.50, deck=4.45, header=2.30, bl_top=3.30,
         belt=[(0.0, 0.50), (0.12, 0.68), (0.5, 0.76), (1.0, 0.86), (1.5, 0.955), (2.5, 1.00), (3.5, 1.04), (4.2, 1.07), (4.55, 1.08), (4.72, 1.02), (4.783, 0.80)],
@@ -560,6 +614,7 @@ def apply_shape(car_id):
     for k in ("bottom", "plan", "arch_gap"):
         if k in s:
             c[k] = s[k]
+    c.update(s.get("c_over", {}))
     if s.get("tyre_k") and not c.get("_tyre0"):
         c["_tyre0"] = c["tyre"]
         c["tyre"] = c["tyre"] * s["tyre_k"]
@@ -572,6 +627,9 @@ def apply_shape(car_id):
     c["cabin"] = [(x, sh.zt(x)) for x in xs_c]
     Lm = c["L"]
     body_top = [(x, sh.zsh(x) + 0.012 if sh.in_cabin(x) else sh.zt(x) - lin(sh.valley_m, x)) for x in (0, 0.08, 0.36, 1.0, s["cowl"], (s["cowl"] + s["deck"]) / 2, s["deck"], Lm - 0.15, Lm)]
+    # the tail lamps are fitted under top[-2]: use the deck height over the last half metre
+    zr = max(sh.zt(Lm - 0.6 + 0.05 * i) if not sh.in_cabin(Lm - 0.6 + 0.05 * i) else sh.zsh(Lm - 0.6 + 0.05 * i) for i in range(11))
+    body_top[-2] = (Lm - 0.15, zr + 0.03)
     c["top"] = body_top
     fit_front(c, sh)
     return c
@@ -580,7 +638,24 @@ def apply_shape(car_id):
 def fit_front(c, sh):
     """Scale the front graphics (lamps, grille, intakes, lip) sideways so they sit on this nose's face
     instead of wrapping onto the fenders."""
-    sec = sh.section_m(c["shape"].get("fit_x", 0.16))[0]
+    s_ = c["shape"]
+    # move graphics that poke above the hood's leading edge down onto the fascia
+    edge = min(sh.zt(x) for x in (0.12, 0.16, 0.20)) - s_.get("lamp_gap", 0.03)
+    lamp_top = max(b for a, b in c["head_housing"])
+    dz = max(-0.06, min(0.0, edge - lamp_top))
+    if dz < 0:
+        for key in ("head_housing", "drl"):
+            c[key] = [(a, b + dz) for a, b in c[key]]
+        c["projectors"] = [(a, b + dz) for a, b in c["projectors"]]
+    for key in ("grille_c", "kidneys"):
+        if c.get(key):
+            top_ = max(b for a, b in c[key])
+            d2 = max(-0.06, min(0.0, edge + 0.01 - top_))
+            if d2 < 0:  # squash from the top, keep the bottom edge
+                bot_ = min(b for a, b in c[key])
+                k_ = (top_ + d2 - bot_) / (top_ - bot_)
+                c[key] = [(a, bot_ + (b - bot_) * k_) for a, b in c[key]]
+    sec = sh.section_m(s_.get("fit_x", 0.16))[0]
 
     def width_at(z):
         best = 0.0
