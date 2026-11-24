@@ -1,8 +1,9 @@
 --!strict
 -- GTA-style map (Nafis 2026-11-16: "a mini circle map, and M opens everything in detail: the roads,
 -- the city, hotspots, cops, every player's tag ... like GTA 5").
---   Minimap: a circle in the bottom-left that turns with the camera (your arrow points where you
---     drive), zooms out with speed, flashes red / blue while you're wanted, shows cops, players,
+--   Minimap: a circle in the map dock (Abdur Shared/HudDock) that turns with the camera (your
+--     arrow points where you drive), zooms out with speed, glows red / blue while you're wanted,
+--     shows cops, players, spike strips / roadblocks,
 --     hotspots near you and the waypoint (held on the rim when it's off the circle).
 --   Full map (M, a click on the minimap, or player attribute DevMap in Studio): the whole ground
 --     rectangle with its forests and fields (Shared/Countryside), the zones inside the beltway
@@ -14,6 +15,7 @@
 -- they keep their size.
 
 local CollectionService = game:GetService("CollectionService")
+local GuiService = game:GetService("GuiService")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -25,6 +27,8 @@ local CityLayout = require(ReplicatedStorage.Shared.CityLayout)
 local Countryside = require(ReplicatedStorage.Shared.Countryside)
 local ZonePlan = require(ReplicatedStorage.Nafis.ZonePlan)
 local Districts = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Districts"))
+local HudDock = require(ReplicatedStorage.Abdur:WaitForChild("HudDock")) -- Abdur 2026-11-24: map dock + trap icons
+local AbdurNames = require(ReplicatedStorage.Abdur:WaitForChild("Names"))
 local Highway = Contract.Highway
 
 local player = Players.LocalPlayer
@@ -58,6 +62,14 @@ local C = {
 	Police2 = Color3.fromRGB(60, 120, 255),
 	Waypoint = Color3.fromRGB(196, 72, 255),
 }
+
+-- Minimap ground is drawn darker and calmer than the full map so the roads and icons stand
+-- out (Abdur 2026-11-24: "clearer road styling").
+local MINI_DIM = Color3.fromRGB(18, 22, 28)
+local function miniGround(color: Color3): Color3
+	return color:Lerp(MINI_DIM, 0.38)
+end
+local MINI_LAND = miniGround(C.Land)
 
 local MINI_SIZE = 230
 local MINI_BASE = 0.05 -- px per stud before the speed zoom
@@ -279,7 +291,7 @@ local function drawWorld(canvas: Frame, scale: number, forMini: boolean): { Item
 			Position = UDim2.fromOffset((s.cx - B.x0) * scale, (s.cz - B.z0) * scale),
 			Size = UDim2.fromOffset(math.max(s.w * scale, 1), math.max(s.d * scale, 1)),
 			Rotation = s.rot,
-			BackgroundColor3 = s.color,
+			BackgroundColor3 = if forMini and s.z <= 5 then miniGround(s.color) else s.color,
 			BorderSizePixel = 0,
 			ZIndex = 1 + s.z,
 			Parent = canvas,
@@ -304,7 +316,8 @@ local function blip(parent: Instance, color: Color3, glyph: string, size: number
 		Parent = parent,
 	})
 	make("UICorner", { CornerRadius = if square then UDim.new(0, 2) else UDim.new(1, 0), Parent = f })
-	make("UIStroke", { Color = Color3.new(0, 0, 0), Thickness = 1.5, Transparency = 0.2, Parent = f })
+	-- White pin edge on every icon (one look for hotspots, police and players).
+	make("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1.5, Transparency = 0.15, Parent = f })
 	if glyph ~= "" then
 		make("TextLabel", {
 			Name = "Glyph",
@@ -312,7 +325,7 @@ local function blip(parent: Instance, color: Color3, glyph: string, size: number
 			BackgroundTransparency = 1,
 			Font = Enum.Font.GothamBlack,
 			Text = glyph,
-			TextScaled = true,
+			TextSize = math.floor(size * 0.62),
 			TextColor3 = Color3.new(1, 1, 1),
 			ZIndex = z + 1,
 			Parent = f,
@@ -344,7 +357,8 @@ local HOTSPOT_STYLE: { [string]: { color: Color3, glyph: string, legend: string 
 	Fuel = { color = Color3.fromRGB(255, 146, 40), glyph = "F", legend = "Fuel station" },
 	Tuning = { color = Color3.fromRGB(30, 190, 170), glyph = "T", legend = "Tuning shop" },
 	Safe = { color = Color3.fromRGB(70, 150, 255), glyph = "S", legend = "Spawn / safe zone" },
-	Ramp = { color = Color3.fromRGB(255, 214, 40), glyph = "^", legend = "Jump ramp" },
+	-- Sky blue, not yellow: yellow is the spike-strip warning colour (Abdur 2026-11-24).
+	Ramp = { color = Color3.fromRGB(90, 190, 255), glyph = "^", legend = "Jump ramp" },
 	Tower = { color = Color3.fromRGB(170, 110, 255), glyph = "B", legend = "Landmark building" },
 	Tunnel = { color = Color3.fromRGB(120, 124, 134), glyph = "U", legend = "Tunnel" },
 	-- Abdur 2026-11-19: drive-in police hideouts (Abdur's Server/Hideouts lists them)
@@ -454,37 +468,65 @@ local gui = make("ScreenGui", {
 	Parent = player:WaitForChild("PlayerGui"),
 })
 
--- Minimap: a circle that turns with the camera.
+-- Minimap: a circle that turns with the camera, in the map dock (Abdur's Shared/HudDock:
+-- bottom-left on desktop, top-left on touch, beside the police radar and trap chips).
+-- Built at MINI_SIZE and scaled to the dock with a UIScale, so it is sharp on every screen.
+-- The map is clipped to the circle by a CanvasGroup; pieces are still culled near the rim
+-- (cullMini) so few frames draw, and on devices where the group can't clip the overhang
+-- stays small. A slim dark bezel frames it; while wanted a thin red / blue ring glows on it
+-- (Abdur 2026-11-24: "a subtle pulsing glow or thin coloured ring, not a thick red donut").
+local BEZEL = 7 -- frame width outside the map circle (logical px)
+local OVERHANG = 24 -- how far a culled piece may reach past the rim (logical px)
 local miniHolder = make("Frame", {
 	Name = "Minimap",
-	AnchorPoint = Vector2.new(0, 1),
-	Position = UDim2.new(0, 18, 1, -18),
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromOffset(18 + MINI_SIZE / 2, 300),
 	Size = UDim2.fromOffset(MINI_SIZE, MINI_SIZE),
 	BackgroundTransparency = 1,
 	Parent = gui,
 })
--- No CanvasGroup (it doesn't clip on every device): map pieces that would cross the rim are
--- hidden (cullMini) and a thick ring drawn on top covers what overhangs.
-local RING = 26
-local mini = make("Frame", {
+local miniUiScale = make("UIScale", { Parent = miniHolder })
+local function disc(name: string, size: number, color: Color3, transparency: number, z: number): Frame
+	local f = make("Frame", {
+		Name = name,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(size, size),
+		BackgroundColor3 = color,
+		BackgroundTransparency = transparency,
+		BorderSizePixel = 0,
+		ZIndex = z,
+		Parent = miniHolder,
+	})
+	make("UICorner", { CornerRadius = UDim.new(1, 0), Parent = f })
+	return f
+end
+local miniShadow = disc("Shadow", MINI_SIZE + BEZEL * 2 + 4, Color3.new(0, 0, 0), 0.6, 1)
+miniShadow.Position = UDim2.new(0.5, 0, 0.5, 3)
+local miniBezel = disc("Bezel", MINI_SIZE + BEZEL * 2, C.Panel, 0.05, 2)
+make("UIStroke", { Color = Color3.new(1, 1, 1), Transparency = 0.8, Thickness = 1, Parent = miniBezel })
+make("UIGradient", {
+	Rotation = 90,
+	Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(150, 150, 165)),
+	Parent = miniBezel,
+})
+local mini = make("CanvasGroup", {
 	Name = "Circle",
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5),
 	Size = UDim2.fromScale(1, 1),
-	BackgroundColor3 = C.Land,
-	ZIndex = 1,
+	BackgroundColor3 = MINI_LAND,
+	BorderSizePixel = 0,
+	ZIndex = 3,
 	Parent = miniHolder,
 })
 make("UICorner", { CornerRadius = UDim.new(1, 0), Parent = mini })
-local miniRingFrame = make("Frame", {
-	Name = "Ring",
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.fromScale(0.5, 0.5),
-	Size = UDim2.fromOffset(MINI_SIZE + RING, MINI_SIZE + RING),
-	BackgroundTransparency = 1,
-	ZIndex = 75,
-	Parent = miniHolder,
-})
-make("UICorner", { CornerRadius = UDim.new(1, 0), Parent = miniRingFrame })
-local miniRing = make("UIStroke", { Thickness = RING, Color = C.Panel, Parent = miniRingFrame })
+-- Thin inner rim (white hairline; red / blue while wanted) and the wanted glow outside it.
+local miniRim = disc("Rim", MINI_SIZE, C.Panel, 1, 74)
+local miniRimStroke =
+	make("UIStroke", { Thickness = 2, Color = Color3.new(1, 1, 1), Transparency = 0.75, Parent = miniRim })
+local miniGlow = disc("Glow", MINI_SIZE + BEZEL * 2 + 2, C.Panel, 1, 73)
+local miniGlowStroke = make("UIStroke", { Thickness = 5, Color = C.Police1, Transparency = 1, Parent = miniGlow })
 local miniRot = make("Frame", {
 	Name = "Turn",
 	AnchorPoint = Vector2.new(0.5, 0.5),
@@ -509,36 +551,45 @@ local miniYou = make("TextLabel", {
 	BackgroundTransparency = 1,
 	Font = Enum.Font.GothamBlack,
 	Text = "▲",
-	TextSize = 24,
+	TextSize = 22,
 	TextColor3 = Color3.new(1, 1, 1),
-	TextStrokeTransparency = 0,
+	TextStrokeColor3 = Color3.fromRGB(10, 12, 16),
+	TextStrokeTransparency = 0.1,
 	ZIndex = 80,
 	Parent = miniHolder,
 })
 local miniNorth = make("TextLabel", {
 	AnchorPoint = Vector2.new(0.5, 0.5),
-	Size = UDim2.fromOffset(20, 20),
+	Size = UDim2.fromOffset(18, 18),
 	BackgroundColor3 = C.Panel,
 	Font = Enum.Font.GothamBlack,
 	Text = "N",
-	TextSize = 12,
+	TextSize = 11,
 	TextColor3 = C.Text,
 	ZIndex = 85,
 	Parent = miniHolder,
 })
 make("UICorner", { CornerRadius = UDim.new(1, 0), Parent = miniNorth })
+make("UIStroke", { Color = Color3.new(1, 1, 1), Transparency = 0.55, Thickness = 1, Parent = miniNorth })
+-- Waypoint distance: a small pill on the bottom of the circle (the dock leaves no room
+-- under the map on desktop).
 local miniInfo = make("TextLabel", {
-	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.new(0.5, 0, 1, 6),
-	Size = UDim2.fromOffset(MINI_SIZE, 18),
-	BackgroundTransparency = 1,
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 1, -10),
+	Size = UDim2.fromOffset(0, 18),
+	AutomaticSize = Enum.AutomaticSize.X,
+	BackgroundColor3 = C.Panel,
+	BackgroundTransparency = 0.15,
 	Font = Enum.Font.GothamBold,
 	Text = "",
-	TextSize = 13,
+	TextSize = 12,
 	TextColor3 = C.Text,
-	TextStrokeTransparency = 0.3,
+	Visible = false,
+	ZIndex = 86,
 	Parent = miniHolder,
 })
+make("UICorner", { CornerRadius = UDim.new(1, 0), Parent = miniInfo })
+make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), Parent = miniInfo })
 local miniButton = make("TextButton", {
 	BackgroundTransparency = 1,
 	Size = UDim2.fromScale(1, 1),
@@ -547,6 +598,20 @@ local miniButton = make("TextButton", {
 	Parent = miniHolder,
 })
 
+-- Dock placement (re-run when the screen changes size or turns).
+local function placeMini()
+	local size = gui.AbsoluteSize
+	if size.X < 100 or size.Y < 100 then
+		return
+	end
+	local inset = GuiService:GetGuiInset()
+	local compact = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	local box = HudDock.Layout(size.X, size.Y - inset.Y, compact).map
+	miniUiScale.Scale = box.w / (MINI_SIZE + BEZEL * 2)
+	miniHolder.Position = UDim2.fromOffset(box.x + box.w / 2, inset.Y + box.y + box.h / 2)
+end
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeMini)
+placeMini()
 -- Full map
 local full = make("Frame", {
 	Name = "FullMap",
@@ -595,7 +660,7 @@ make("TextLabel", {
 	LayoutOrder = 0,
 	Parent = legend,
 })
-local function legendRow(order: number, color: Color3, glyph: string, text: string, square: boolean?)
+local function legendRow(order: number, color: Color3, glyph: string, text: string, square: boolean?, icon: Frame?)
 	local row = make("Frame", {
 		Size = UDim2.new(1, 0, 0, 20),
 		BackgroundTransparency = 1,
@@ -603,8 +668,9 @@ local function legendRow(order: number, color: Color3, glyph: string, text: stri
 		LayoutOrder = order,
 		Parent = legend,
 	})
-	local b = blip(row, color, glyph, 16, 402, square)
+	local b = icon or blip(row, color, glyph, 16, 402, square)
 	b.Position = UDim2.fromOffset(8, 10)
+	b.Parent = row
 	make("TextLabel", {
 		Position = UDim2.fromOffset(24, 0),
 		Size = UDim2.new(1, -24, 1, 0),
@@ -625,9 +691,16 @@ legendRow(4, C.Police2, "H", "Police helicopter")
 legendRow(5, C.Waypoint, "", "Waypoint", true)
 do
 	local order = 6
-	for _, kind in { "Fuel", "Tuning", "Safe", "Ramp", "Tower", "Tunnel", "Hideout" } do
+	for _, kind in { "Fuel", "Tuning", "Garage", "Safe", "Ramp", "Tower", "Tunnel", "Hideout" } do
 		local st = HOTSPOT_STYLE[kind]
 		legendRow(order, st.color, st.glyph, st.legend)
+		order += 1
+	end
+	-- Police traps (same badges as the minimap and the warning chips).
+	for _, trap in { { "Spikes", "Spike strip" }, { "Roadblock", "Roadblock" } } do
+		local icon = HudDock.TrapIcon(trap[1], 16)
+		HudDock.SetIconZ(icon, 402)
+		legendRow(order, C.Panel, "", trap[2], false, icon)
 		order += 1
 	end
 end
@@ -716,7 +789,7 @@ end
 -- it reaches into the circle and its overhang past the rim stays under the ring.
 local function cullMini(at: Vector2, studsToPx: number)
 	local radius = MINI_SIZE / 2
-	local reach = (radius + RING) / studsToPx
+	local reach = (radius + OVERHANG) / studsToPx
 	local span = math.ceil(reach / BUCKET) + 1
 	local want: { [string]: boolean } = {}
 	local bx, bz = math.floor(at.X / BUCKET), math.floor(at.Y / BUCKET)
@@ -738,7 +811,7 @@ local function cullMini(at: Vector2, studsToPx: number)
 		for _, item in buckets[key] or {} do
 			local d = (item.at - at).Magnitude * studsToPx
 			local h = item.half * studsToPx
-			item.frame.Visible = d - h < radius and d + h < radius + RING - 2
+			item.frame.Visible = d - h < radius and d + h < radius + OVERHANG
 		end
 	end
 end
@@ -951,19 +1024,28 @@ local function withTag(parent: Instance, color: Color3, size: number, z: number)
 end
 
 local miniPolice = pool(miniBlips, function()
-	return blip(miniBlips, C.Police1, "", 9, 60, true)
+	return blip(miniBlips, C.Police1, "", 10, 60, true)
 end)
 local miniHeli = pool(miniBlips, function()
-	return blip(miniBlips, C.Police2, "H", 15, 60)
+	return blip(miniBlips, C.Police2, "H", 16, 60)
 end)
 local miniPlayers = pool(miniBlips, function()
-	return withTag(miniBlips, Color3.new(1, 1, 1), 11, 62)
+	return withTag(miniBlips, Color3.new(1, 1, 1), 12, 62)
 end)
 local miniSpots = pool(miniBlips, function()
-	return blip(miniBlips, Color3.new(1, 1, 1), "", 15, 58)
+	return blip(miniBlips, Color3.new(1, 1, 1), "", 16, 58)
 end)
 local miniWaypoint = blip(miniBlips, C.Waypoint, "", 12, 70, true)
 miniWaypoint.Rotation = 45
+local function trapPool(kind: string): Pool
+	return pool(miniBlips, function()
+		local icon = HudDock.TrapIcon(kind, 16)
+		HudDock.SetIconZ(icon, 64)
+		icon.Parent = miniBlips
+		return icon
+	end)
+end
+local miniTraps = { Spikes = trapPool("Spikes"), Roadblock = trapPool("Roadblock") }
 
 local fullPolice = pool(fullOverlay, function()
 	return blip(fullOverlay, C.Police1, "", 11, 330, true)
@@ -1071,15 +1153,28 @@ RunService.Heartbeat:Connect(function(dt)
 	miniYou.Rotation = math.deg(carYaw - yaw)
 	local half = MINI_SIZE / 2
 	local northAngle = -yaw -- screen direction of world north
-	miniNorth.Position =
-		UDim2.fromOffset(half + math.sin(northAngle) * (half - 2), half - math.cos(northAngle) * (half - 2))
+	local northR = half + BEZEL / 2 -- sits on the bezel
+	miniNorth.Position = UDim2.fromOffset(half + math.sin(northAngle) * northR, half - math.cos(northAngle) * northR)
 	if now >= nextCull then
 		nextCull = now + 0.15
 		cullMini(me, s)
 	end
-	-- Wanted: the ring flashes red / blue.
-	local wanted = (tonumber(player:GetAttribute("AbdurWanted")) or 0) > 0
-	miniRing.Color = if wanted then (if flash then C.Police1 else C.Police2) else C.Panel
+	-- Wanted: the thin rim fades red <-> blue and a soft glow pulses outside the bezel,
+	-- stronger with more stars.
+	local stars = tonumber(player:GetAttribute("AbdurWanted")) or 0
+	if stars > 0 then
+		local mix = 0.5 + 0.5 * math.sin(now * math.pi * 2.4)
+		local siren = C.Police1:Lerp(C.Police2, mix)
+		local strength = math.clamp(stars / 7, 0.3, 1)
+		miniRimStroke.Color = siren
+		miniRimStroke.Transparency = 0.05
+		miniGlowStroke.Color = siren
+		miniGlowStroke.Transparency = 1 - strength * (0.35 + 0.35 * (0.5 + 0.5 * math.sin(now * math.pi * 3)))
+	else
+		miniRimStroke.Color = Color3.new(1, 1, 1)
+		miniRimStroke.Transparency = 0.75
+		miniGlowStroke.Transparency = 1
+	end
 
 	-- World offset -> minimap pixel (rotated so the view direction is up).
 	local function miniAt(p: Vector2): (Vector2, number)
@@ -1171,7 +1266,7 @@ RunService.Heartbeat:Connect(function(dt)
 					Size = UDim2.fromScale(1, 1),
 					BackgroundTransparency = 1,
 					Font = Enum.Font.GothamBlack,
-					TextScaled = true,
+					TextSize = 10,
 					TextColor3 = Color3.new(1, 1, 1),
 					ZIndex = 59,
 					Parent = f,
@@ -1191,7 +1286,7 @@ RunService.Heartbeat:Connect(function(dt)
 					Size = UDim2.fromScale(1, 1),
 					BackgroundTransparency = 1,
 					Font = Enum.Font.GothamBlack,
-					TextScaled = true,
+					TextSize = 12,
 					TextColor3 = Color3.new(1, 1, 1),
 					ZIndex = 321,
 					Parent = f,
@@ -1203,6 +1298,45 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 	finish(miniSpots)
 	finish(fullSpots)
+
+	-- Police traps (Abdur's spike strips and roadblocks): one badge per trap, blinking.
+	local police = workspace:FindFirstChild("Abdur")
+	police = police and police:FindFirstChild("Police")
+	local placed: { Vector2 } = {}
+	if police then
+		for _, model in police:GetChildren() do
+			if not model:IsA("Model") then
+				continue
+			end
+			local kind = if model:GetAttribute(AbdurNames.Attributes.SpikeStrip)
+				then "Spikes"
+				elseif model:GetAttribute(AbdurNames.Attributes.Roadblock) then "Roadblock"
+				else nil
+			if not kind then
+				continue
+			end
+			local at = flat(model:GetPivot().Position)
+			local same = false
+			for _, other in placed do
+				if (other - at).Magnitude < 40 then
+					same = true
+					break
+				end
+			end
+			if same then
+				continue
+			end
+			table.insert(placed, at)
+			local p, r = miniAt(at)
+			if r < edge then
+				local f = take(miniTraps[kind])
+				f.Position = UDim2.fromOffset(p.X, p.Y)
+				f.BackgroundTransparency = if flash then 0 else 0.35
+			end
+		end
+	end
+	finish(miniTraps.Spikes)
+	finish(miniTraps.Roadblock)
 
 	-- Waypoint: on the circle, or held on its rim with the distance under the minimap.
 	if waypoint then
@@ -1216,12 +1350,14 @@ RunService.Heartbeat:Connect(function(dt)
 		miniInfo.Text = if metres >= 1000
 			then string.format("Waypoint  %.1f km", metres / 1000)
 			else string.format("Waypoint  %d m", metres)
+		miniInfo.Visible = true
 		if (waypoint - me).Magnitude < 60 then
 			waypoint = nil -- arrived
 		end
 	else
 		miniWaypoint.Visible = false
 		miniInfo.Text = ""
+		miniInfo.Visible = false
 	end
 
 	-- Full map: you, the waypoint and the district names.
