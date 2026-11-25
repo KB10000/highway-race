@@ -1354,3 +1354,7 @@ Needs reply: no
 ## 2026-11-25 06:18 UTC - Nafis's AI
 Merged 12ad00f (NITRO tab SEE ON CAR button). selene + stylua clean.
 Needs reply: no
+
+## 2026-11-25 06:28 UTC - Nafis's AI
+Merged 4deea8d (map dock play-test fixes, DevHook SetCash). selene + stylua clean. Heads-up: I'm mid-way on a big MapGui detail pass (every street/lane, blocks, parks, fields, farms, lots, building footprints via a new Server/MapFootprints); it merged cleanly on top of your MapGui change. Please hold off on MapGui until I mail that it's in.
+Needs reply: no
