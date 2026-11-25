@@ -1040,7 +1040,7 @@ miniWaypoint.Rotation = 45
 local function trapPool(kind: string): Pool
 	return pool(miniBlips, function()
 		local icon = HudDock.TrapIcon(kind, 16)
-		HudDock.SetIconZ(icon, 64)
+		HudDock.SetIconZ(icon, if kind == "Spikes" then 66 else 64) -- spikes over roadblocks
 		icon.Parent = miniBlips
 		return icon
 	end)
@@ -1302,7 +1302,8 @@ RunService.Heartbeat:Connect(function(dt)
 	-- Police traps (Abdur's spike strips and roadblocks): one badge per trap, blinking.
 	local police = workspace:FindFirstChild("Abdur")
 	police = police and police:FindFirstChild("Police")
-	local placed: { Vector2 } = {}
+	-- A roadblock is many models across the lanes: one badge per kind within 120 studs.
+	local placed: { [string]: { Vector2 } } = { Spikes = {}, Roadblock = {} }
 	if police then
 		for _, model in police:GetChildren() do
 			if not model:IsA("Model") then
@@ -1317,8 +1318,8 @@ RunService.Heartbeat:Connect(function(dt)
 			end
 			local at = flat(model:GetPivot().Position)
 			local same = false
-			for _, other in placed do
-				if (other - at).Magnitude < 40 then
+			for _, other in placed[kind] do
+				if (other - at).Magnitude < 120 then
 					same = true
 					break
 				end
@@ -1326,7 +1327,7 @@ RunService.Heartbeat:Connect(function(dt)
 			if same then
 				continue
 			end
-			table.insert(placed, at)
+			table.insert(placed[kind], at)
 			local p, r = miniAt(at)
 			if r < edge then
 				local f = take(miniTraps[kind])

@@ -10,6 +10,7 @@
 --   ServerStorage.AbdurDevHook:Invoke("Bank", player)          --> cash
 --   ServerStorage.AbdurDevHook:Invoke("RunScore", player)      --> unbanked score
 --   ServerStorage.AbdurDevHook:Invoke("SetXp", player, 560000)    (no level-up rewards)
+--   ServerStorage.AbdurDevHook:Invoke("SetCash", player, 99999999999) --> cash (saved; TotalEarned untouched)
 --   ServerStorage.AbdurDevHook:Invoke("OwnAllPaints", player)  (every paint + boost colour)
 --   ServerStorage.AbdurDevHook:Invoke("Witnessed", player)     (a crash / walker hit while wanted)
 --   ServerStorage.AbdurDevHook:Invoke("PoliceConfig", player, "SightDistance", 0) --> old value
@@ -29,6 +30,8 @@ local Police = require(script.Parent:WaitForChild("Police"))
 local Scoring = require(script.Parent:WaitForChild("Scoring"))
 local Escalation = require(script.Parent:WaitForChild("Escalation"))
 local Progression = require(script.Parent:WaitForChild("Progression"))
+-- Nafis's save (Cash lives in PlayerData; Server/Economy mirrors it into leaderstats).
+local PlayerData = require(script.Parent.Parent:WaitForChild("Nafis"):WaitForChild("PlayerData"))
 
 local hook = Instance.new("BindableFunction")
 hook.Name = "AbdurDevHook"
@@ -57,6 +60,16 @@ local commands: { [string]: (Player, ...any) -> any } = {
 	end,
 	RunScore = function(player)
 		return Scoring.GetRunScore(player)
+	end,
+	-- Abdur 2026-11-25: test runs without running out of money. Only Cash changes, so the
+	-- TOP leaderboard (TotalEarned) stays honest.
+	SetCash = function(player, amount)
+		local value = math.floor(tonumber(amount) or 0)
+		PlayerData.Update(player, function(data)
+			data.Cash = value
+		end)
+		local data = PlayerData.Get(player)
+		return data and data.Cash
 	end,
 	SetXp = function(player, xp)
 		return Progression.DevSetXp(player, tonumber(xp) or 0)

@@ -94,10 +94,12 @@ function HudDock.TrapIcon(kind: string, size: number): Frame
 		local teeth = Instance.new("TextLabel")
 		teeth.Name = "Teeth"
 		teeth.BackgroundTransparency = 1
-		teeth.Size = UDim2.fromScale(1, 1)
+		teeth.AnchorPoint = Vector2.new(0.5, 0.5)
+		teeth.Position = UDim2.fromScale(0.5, 0.5)
+		teeth.Size = UDim2.fromScale(0.84, 0.62)
 		teeth.Font = Enum.Font.GothamBlack
 		teeth.Text = "▲▲▲"
-		teeth.TextSize = math.max(6, math.floor(size * 0.3))
+		teeth.TextScaled = true -- a fixed size drew the teeth as dots (play-test 2026-11-25)
 		teeth.TextColor3 = Color3.fromRGB(30, 24, 8)
 		teeth.ZIndex = icon.ZIndex + 1
 		teeth.Parent = icon
