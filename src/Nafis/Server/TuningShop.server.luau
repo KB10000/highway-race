@@ -149,6 +149,12 @@ local function buildState(player: Player, carId: string)
 			Range = Tuning.AudibleRange(db),
 		},
 		Dyno = { Stock = Tuning.DynoCurve(carId, nil), Tuned = Tuning.DynoCurve(carId, t) },
+		PopTune = {
+			Allowed = Tuning.PopTuneAllowed(carId),
+			Current = t.PopTune, -- nil = stock
+			Patterns = Tuning.PopPatterns,
+			Price = Tuning.PopTunePrice,
+		},
 	}
 end
 
@@ -315,6 +321,56 @@ function handlers.SetSound(player: Player, carId: string, loud: any, pops: any)
 		t.Pops = math.clamp(pops, 0, 1)
 	end)
 	return result(player, carId, true, "Sound set")
+end
+
+-- Pops / bangs / burble tune: the first one costs PopTunePrice, re-mapping it after that is free.
+function handlers.SetPopTune(player: Player, carId: string, settings: any)
+	if not Tuning.PopTuneAllowed(carId) then
+		return result(player, carId, false, "V10 and bigger engines can't take a pop tune")
+	end
+	local pop = Tuning.SanitizePopTune(settings)
+	if not pop then
+		return result(player, carId, false, "Bad pop tune")
+	end
+	local data = PlayerData.Get(player) :: any
+	local hadTune = carTune(data, carId).PopTune ~= nil
+	local price = if hadTune then 0 else Tuning.PopTunePrice
+	if data.Cash < price then
+		return result(player, carId, false, "Not enough cash")
+	end
+	save(player, carId, function(t, d)
+		if d.Cash >= price then
+			d.Cash -= price
+			t.PopTune = pop
+		end
+	end)
+	return result(player, carId, true, `{pop.Pattern} tune flashed`)
+end
+
+-- Back to stock (free, no refund): the pop tune, a staged part, or the induction kit.
+function handlers.StockPopTune(player: Player, carId: string)
+	save(player, carId, function(t)
+		t.PopTune = nil
+	end)
+	return result(player, carId, true, "Pop tune removed: stock map")
+end
+
+function handlers.StockStage(player: Player, carId: string, slotId: any)
+	if typeof(slotId) ~= "string" then
+		return result(player, carId, false, "Unknown part")
+	end
+	save(player, carId, function(t)
+		t.Stages[slotId] = nil
+	end)
+	return result(player, carId, true, "Back to stock")
+end
+
+function handlers.StockKit(player: Player, carId: string)
+	save(player, carId, function(t)
+		t.InductionType = nil
+		t.Stages.Induction = nil
+	end)
+	return result(player, carId, true, "Factory induction back on")
 end
 
 remote.OnServerInvoke = function(player: Player, action: any, carId: any, a: any, b: any)

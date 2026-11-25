@@ -801,7 +801,65 @@ export type CarTune = {
 	InductionType: string?,
 	Gearing: string?,
 	Cosmetic: { [string]: string },
+	PopTune: PopTune?,
 }
+
+-- Pops / bangs / burble tune (Nafis 2026-11-24): the overrun map a real tuner writes. The
+-- patterns are universal; the settings are what tuners actually adjust. Cars with V10s and
+-- bigger can't take one (Tuning.PopTuneAllowed).
+--   Pattern  "Burble" soft low gurgle | "Crackle" fast light crackles | "Bangs" fewer, louder
+--            gunshot bangs | "AntiLag" rally-style bangs that keep going (turbo flutter on top)
+--   Aggr     0..1 how hard (ignition retard): loudness and how often
+--   Duration seconds of overrun after lifting (the burble timer)
+--   MinRpm / MaxRpm  rev window, fractions of redline (0..1), where it is allowed to pop
+export type PopTune = { Pattern: string, Aggr: number, Duration: number, MinRpm: number, MaxRpm: number }
+
+Tuning.PopPatterns = {
+	{
+		Id = "Burble",
+		Name = "Burble",
+		Explain = "Soft, deep gurgle and a few pops when you lift. The daily-driver tune.",
+	},
+	{ Id = "Crackle", Name = "Crackle", Explain = "Fast, light crackles like popcorn on every lift." },
+	{ Id = "Bangs", Name = "Bangs", Explain = "Fewer but loud gunshot bangs, with flames at night." },
+	{
+		Id = "AntiLag",
+		Name = "Anti-lag",
+		Explain = "Rally-style bangs that keep firing off throttle. Loudest and most aggressive.",
+	},
+}
+Tuning.PopTunePrice = 4500
+
+function Tuning.PopTuneAllowed(vehicleId: string): boolean
+	local v = CarConfig.Vehicles[vehicleId]
+	local engine = v and (v :: any).Engine or ""
+	return not (string.find(engine, "V10") or string.find(engine, "V12") or string.find(engine, "W16"))
+end
+
+-- A safe copy of a saved / requested pop tune, or nil (stock: no tune).
+function Tuning.SanitizePopTune(x: any): PopTune?
+	if type(x) ~= "table" or type(x.Pattern) ~= "string" then
+		return nil
+	end
+	local known = false
+	for _, p in Tuning.PopPatterns do
+		known = known or p.Id == x.Pattern
+	end
+	if not known then
+		return nil
+	end
+	local function num(v: any, lo: number, hi: number, default: number): number
+		return if type(v) == "number" and v == v then math.clamp(v, lo, hi) else default
+	end
+	local minRpm = num(x.MinRpm, 0.1, 0.9, 0.3)
+	return {
+		Pattern = x.Pattern,
+		Aggr = num(x.Aggr, 0, 1, 0.6),
+		Duration = num(x.Duration, 0.3, 4, 1.5),
+		MinRpm = minRpm,
+		MaxRpm = num(x.MaxRpm, minRpm + 0.1, 1, 0.9),
+	}
+end
 
 function Tuning.Empty(): CarTune
 	return { Stages = {}, Exhaust = {}, Loud = 1, Pops = 0.5, Cosmetic = {} }
@@ -897,6 +955,9 @@ function Tuning.Migrate(vehicleId: string, saved: any): CarTune
 	end
 	if Tuning.EffectiveKit(vehicleId, t) == "NA" then
 		t.Stages.Induction = nil
+	end
+	if Tuning.PopTuneAllowed(vehicleId) then
+		t.PopTune = Tuning.SanitizePopTune(saved.PopTune)
 	end
 	if type(saved.Gearing) == "string" and Tuning.GetGearing(saved.Gearing) and saved.Gearing ~= "Stock" then
 		t.Gearing = saved.Gearing
@@ -1063,6 +1124,13 @@ function Tuning.ApplyToCar(car: Instance, vehicleId: string, tune: CarTune?)
 	local db = Tuning.Decibels(vehicleId, loud)
 	car:SetAttribute("SndDb", db)
 	car:SetAttribute("SndRange", Tuning.AudibleRange(db))
+	-- Pop tune: replicated attributes every client's CarSounds reads (stock = no PopPattern).
+	local pop = if Tuning.PopTuneAllowed(vehicleId) then t.PopTune else nil
+	car:SetAttribute("PopPattern", if pop then pop.Pattern else nil)
+	car:SetAttribute("PopAggr", if pop then pop.Aggr else nil)
+	car:SetAttribute("PopDuration", if pop then pop.Duration else nil)
+	car:SetAttribute("PopMinRpm", if pop then pop.MinRpm else nil)
+	car:SetAttribute("PopMaxRpm", if pop then pop.MaxRpm else nil)
 	Tuning.ApplyCosmetics(car, t)
 end
 

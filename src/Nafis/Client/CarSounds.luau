@@ -38,6 +38,42 @@ local REMOTE_RANGE = 700
 local remoteAllowed: { [Model]: boolean } = {}
 local remotePickAt = 0
 
+-- Send the local car's revs / throttle / gear to the server (Server/EngineNet) ~10x a second so
+-- other players hear the real engine; skipped while nothing changes.
+local engineRemote: RemoteEvent? = nil
+local lastSendAt, lastSent = 0, ""
+local function sendEngineState(car: Model, ratio: number, throttle: number)
+	local now = os.clock()
+	if now - lastSendAt < 0.1 then
+		return
+	end
+	if not engineRemote then
+		local remotes = ReplicatedStorage.Nafis:FindFirstChild("Remotes")
+		-- lihfolk-ignore: findfirstchild-chain (remotes is nil-checked first)
+		engineRemote = remotes and remotes:FindFirstChild("Nafis_EngineState") :: RemoteEvent?
+		if not engineRemote then
+			return
+		end
+	end
+	local gear = car:GetAttribute("Gear")
+	local key = string.format("%.2f|%.1f|%s", ratio, throttle, tostring(gear))
+	if key == lastSent and now - lastSendAt < 1 then
+		return
+	end
+	lastSendAt, lastSent = now, key
+	local remote = engineRemote :: RemoteEvent
+	remote:FireServer(ratio, throttle, gear)
+end
+
+-- The gear the engine should sound in: our own car's live gear, the server copy for others.
+local function gearOf(car: Model, isMine: boolean): any
+	if isMine then
+		return car:GetAttribute("Gear")
+	end
+	local net = car:GetAttribute("NetGear")
+	return if net ~= nil then net else car:GetAttribute("Gear")
+end
+
 -- kind / rpm are set in bank mode: "idle" | "on" | "off" | "rasp" | "burble" | "drone".
 type Layer = { sound: Sound, ratio: number, volume: number, kind: string?, rpm: number?, spec: { [string]: any }? }
 
@@ -78,6 +114,7 @@ type EngineState = {
 	nextLimiter: number, -- bank mode: os.clock() when the limiter one-shot may play again
 	whineSampled: boolean, -- the whine is the recorded spool / supercharger loop (shared sheet)
 	nextEngage: number, -- bank mode: os.clock() when the gear-engage clunk may play again
+	popUntil: number?, -- pop tune: os.clock() until which the overrun map keeps firing
 	range: number, -- bank mode: RollOffMaxDistance applied to the layers (from SndRange)
 }
 
@@ -597,8 +634,8 @@ local function stockInduction(
 	state.boost += (boostTarget - state.boost) * math.min(rate * dt, 1)
 	whine.PlaybackSpeed = if sampled then 0.75 + 0.45 * state.boost else 3.2 + 2.2 * state.boost
 	whine.Volume = (if sampled then 0.32 else 0.16) * state.boost * stageGain
-	local gear = car:GetAttribute("Gear")
-	local shifted = isMine and state.lastGear ~= nil and gear ~= state.lastGear and throttle > 0.5
+	local gear = gearOf(car, isMine)
+	local shifted = state.lastGear ~= nil and gear ~= state.lastGear and throttle > 0.5
 	if (lifted or shifted) and state.boost > 0.45 then
 		local shared = EngineBanks.Shared
 		local strength = math.min(state.boost * stageGain, 1.8)
@@ -714,7 +751,7 @@ local function updateBank(
 			-- High-rpm rasp on throttle; straight pipes / deletes (SndRaw) bring it right up.
 			local band = math.clamp((rpm - 0.4 * redline) / (0.5 * redline), 0, 1)
 			sound.PlaybackSpeed = math.clamp(rpm / (0.75 * redline), 0.7, 1.4)
-			sound.Volume = layer.volume * (0.12 + 0.55 * sndRaw) * band * onLoad * volumeScale
+			sound.Volume = layer.volume * (0.12 + 1.1 * sndRaw) * band * onLoad * volumeScale
 		elseif kind == "burble" then
 			-- Low-rpm gurgle off throttle; louder when the car crackles (stock or tuned).
 			local band = 1 - math.clamp((rpm - 0.35 * redline) / (0.25 * redline), 0, 1)
@@ -741,14 +778,15 @@ local function updateBank(
 			sound.Volume = layer.volume * 0.25 * state.boost
 		elseif kind == "reverse" then
 			local speed = state.body.AssemblyLinearVelocity.Magnitude
-			local reversing = car:GetAttribute("Gear") == "R"
+			local reversing = gearOf(car, isMine) == "R"
 			sound.PlaybackSpeed = math.clamp(0.7 + speed / 60, 0.7, 1.5)
 			sound.Volume = if reversing then layer.volume * 0.35 * math.clamp(speed / 15, 0, 1) else 0
 		end
 	end
 
-	-- One-shots (local car only): limiter bounce, lift-off pops / backfire, downshift blip.
-	if isMine then
+	-- One-shots for every player car (ours from the gearbox, others from Server/EngineNet):
+	-- limiter bounce, lift-off pops / backfire, shifts, downshift blip.
+	if not state.ai then
 		local now = os.clock()
 		if atLimiter and hasId(bank.Limiter) and now >= state.nextLimiter then
 			state.nextLimiter = now + 0.9
@@ -762,10 +800,49 @@ local function updateBank(
 				playRegion(bank, bank.Pops, 0.55 + 0.4 * popChance, state.body, 0.92 + math.random() * 0.16)
 			end
 		end
+		-- Pop tune (Shared/Tuning PopTune, replicated attributes): after a lift the overrun map
+		-- fires its pattern for PopDuration seconds while the revs are inside the tuned window.
+		local pattern = car:GetAttribute("PopPattern")
+		if typeof(pattern) == "string" then
+			local aggr = math.clamp(tonumber(car:GetAttribute("PopAggr")) or 0.6, 0, 1)
+			if lifted then
+				state.popUntil = now + (tonumber(car:GetAttribute("PopDuration")) or 1.5)
+			end
+			local minRpm = tonumber(car:GetAttribute("PopMinRpm")) or 0.3
+			local maxRpm = tonumber(car:GetAttribute("PopMaxRpm")) or 0.9
+			local offThrottle = throttle < (if pattern == "AntiLag" then 0.35 else 0.15)
+			if now < (state.popUntil or 0) and offThrottle and ratio >= minRpm and ratio <= maxRpm then
+				local rate = (
+					if pattern == "Crackle"
+						then 9
+						elseif pattern == "Bangs" then 1.6
+						elseif pattern == "AntiLag" then 5
+						else 3
+				) * (0.4 + 0.6 * aggr)
+				if math.random() < rate * dt then
+					local big = pattern == "Bangs" or pattern == "AntiLag"
+					local region = if big and hasId(bank.Backfire) then bank.Backfire else bank.Pops
+					if hasId(region) then
+						local vol = if big
+							then 0.65 + 0.55 * aggr
+							elseif pattern == "Crackle" then 0.3 + 0.35 * aggr
+							else 0.35 + 0.45 * aggr
+						local pitch = if pattern == "Crackle"
+							then 1.05 + math.random() * 0.25
+							else 0.9 + math.random() * 0.2
+						playRegion(bank, region, vol * volumeScale, state.body, pitch)
+					end
+					local shared = EngineBanks.Shared
+					if pattern == "AntiLag" and math.random() < 0.3 and hasId(shared.Flutter) then
+						playRegion(shared, shared.Flutter, 0.4 * aggr, state.body, 0.95 + math.random() * 0.1)
+					end
+				end
+			end
+		end
 		-- Gearbox: each car shifts like its real stock box (EngineBanks.Shifts).
 		local shared = EngineBanks.Shared
 		local box = EngineBanks.Shifts[state.vehicleId :: string] or "Auto"
-		local rawGear, rawLast = car:GetAttribute("Gear"), state.lastGear
+		local rawGear, rawLast = gearOf(car, isMine), state.lastGear
 		local gear, lastGear = tonumber(rawGear), tonumber(rawLast)
 		if gear and lastGear and gear > lastGear then
 			local region = if box == "DCT"
@@ -803,7 +880,7 @@ local function updateBank(
 	else
 		stockInduction(state, ratio, throttle, false, false, dt)
 	end
-	state.lastGear = car:GetAttribute("Gear") -- NA / supercharged cars too (the blip needs it)
+	state.lastGear = gearOf(car, isMine) -- NA / supercharged cars too (the blip needs it)
 	state.lastThrottle = throttle
 end
 
@@ -834,9 +911,16 @@ local function updateEngine(state: EngineState, dt: number, camPos: Vector3, min
 	local ratio: number
 	local throttle: number
 	local rpmFraction = isMine and car:GetAttribute("RpmFraction")
+	local netRpm = not isMine and not state.ai and car:GetAttribute("NetRpm")
 	if typeof(rpmFraction) == "number" then
 		ratio = rpmFraction
 		throttle = math.clamp((tonumber(car:GetAttribute("Throttle")) or 0), 0, 1)
+		sendEngineState(car, ratio, throttle)
+	elseif typeof(netRpm) == "number" then
+		-- Another player's car: their real revs and throttle (Server/EngineNet), so revving in
+		-- neutral, pops, the limiter and every tune are heard by everyone.
+		ratio = netRpm
+		throttle = math.clamp(tonumber(car:GetAttribute("NetThrottle")) or 0, 0, 1)
 	else
 		local speed = (
 			tonumber(car:GetAttribute(Contract.Attributes.Speed)) or state.body.AssemblyLinearVelocity.Magnitude
@@ -855,17 +939,21 @@ local function updateEngine(state: EngineState, dt: number, camPos: Vector3, min
 	-- Tuning shop (Shared/Tuning.ApplyToCar): louder exhaust, rawer EQ, pops. Stock = 0.
 	local sndLoud = math.clamp(tonumber(car:GetAttribute("SndLoud")) or 0, 0, 1)
 	local sndRaw = math.clamp(tonumber(car:GetAttribute("SndRaw")) or 0, 0, 1)
-	load *= 1 + 0.7 * sndLoud
+	load *= 1 + 1.8 * sndLoud -- a straight pipe is clearly louder (Nafis 2026-11-24)
 	for _, eq in state.tuneEqs do
-		eq.LowGain = 3 * sndRaw
+		eq.LowGain = 5 * sndRaw
 		eq.MidGain = -2 * sndRaw
-		eq.HighGain = 5 * sndRaw
+		eq.HighGain = 9 * sndRaw
 	end
 	-- Pops on lift-off: only when the car crackles from the factory or the player tuned them in.
 	local stockEntry = state.vehicleId and CarConfig.StockSounds[state.vehicleId]
 	local popChance = math.max(
 		if stockEntry then stockEntry.StockPops else 0,
-		math.clamp(tonumber(car:GetAttribute("SndPops")) or 0, 0, 1)
+		math.clamp(tonumber(car:GetAttribute("SndPops")) or 0, 0, 1),
+		-- A pop tune makes the off-throttle burble layer come up with its aggression too.
+		if typeof(car:GetAttribute("PopPattern")) == "string"
+			then 0.5 * math.clamp(tonumber(car:GetAttribute("PopAggr")) or 0.6, 0, 1)
+			else 0
 	)
 	local stock = state.stock
 	if stock then
@@ -901,7 +989,7 @@ local function updateEngine(state: EngineState, dt: number, camPos: Vector3, min
 		end
 		local lifted = state.lastThrottle > 0.6 and throttle < 0.15 and ratio > 0.45
 		local set = samplesFor(state)
-		if set and isMine and lifted and math.random() < popChance then
+		if set and not state.ai and lifted and math.random() < popChance then
 			local pops = set.Pops
 			if type(pops) == "table" and #pops > 0 then
 				playOneShot(pops[math.random(1, #pops)], 0.6 + 0.4 * popChance, state.body, 0.95 + math.random() * 0.1)
@@ -926,7 +1014,7 @@ local function updateEngine(state: EngineState, dt: number, camPos: Vector3, min
 		end
 		local set = samplesFor(state)
 		local lifted = state.lastThrottle > 0.6 and throttle < 0.15 and ratio > 0.45
-		if set and isMine and lifted then
+		if set and not state.ai and lifted then
 			local pops = set.Pops
 			if type(pops) == "table" and #pops > 0 and math.random() < popChance then
 				playOneShot(pops[math.random(1, #pops)], 0.6 + 0.4 * popChance, state.body, 0.95 + math.random() * 0.1)

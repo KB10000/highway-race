@@ -685,6 +685,14 @@ local VIEWS = {
 	DYNO = { yaw = 70, pitch = 8, dist = 1.2, focusY = 0, focusZ = 0 },
 	SOUND = { yaw = 20, pitch = 6, dist = 1.0, focusY = -0.1, focusZ = 0.3 },
 }
+-- Drive-in cutscene: on open the camera sweeps half way round the car from high and wide, then
+-- settles on the tab view; the menu fades in when it lands (Nafis 2026-11-24).
+local CUTSCENE_SECS = 2.2
+local cutsceneStart = 0
+local function cutsceneProgress(): number
+	local p = math.clamp((os.clock() - cutsceneStart) / CUTSCENE_SECS, 0, 1)
+	return 1 - (1 - p) ^ 3 -- ease out
+end
 local function setCamera(on: boolean)
 	local cam = workspace.CurrentCamera
 	if cameraConn then
@@ -702,21 +710,24 @@ local function setCamera(on: boolean)
 		end
 		local cf, size = car:GetBoundingBox()
 		local view = VIEWS[tab] or VIEWS.DYNO
+		local sweep = 1 - cutsceneProgress()
 		-- Each tab has its own angle; dragging orbits around it, scrolling zooms.
 		local target = cf * Vector3.new(0, size.Y * view.focusY, size.Z * view.focusZ)
-		local yaw = math.rad(view.yaw) + orbit.yaw
-		local pitch = math.clamp(math.rad(view.pitch) + orbit.pitch, math.rad(-12), math.rad(70))
-		local dist = size.Z * view.dist * orbit.zoom
+		local yaw = math.rad(view.yaw) + orbit.yaw + math.rad(200) * sweep
+		local pitch = math.clamp(math.rad(view.pitch) + orbit.pitch + math.rad(28) * sweep, math.rad(-12), math.rad(70))
+		local dist = size.Z * view.dist * orbit.zoom * (1 + 1.6 * sweep)
 		local offset = Vector3.new(math.sin(yaw) * math.cos(pitch), math.sin(pitch), math.cos(yaw) * math.cos(pitch))
 			* dist
 		local eye = target + cf.Rotation * offset
 		local want = CFrame.lookAt(eye, target)
-		cam.CFrame = cam.CFrame:Lerp(want, 0.18)
+		cam.CFrame = cam.CFrame:Lerp(want, if sweep > 0 then 0.12 else 0.18)
 	end)
 end
 
 ------------------------------------------------------------------------------------------------
 -- Tabs
+
+local renderPopTune: () -> ()
 
 local function clearContent()
 	for _, c in content:GetChildren() do
@@ -874,6 +885,12 @@ local function renderGroups(groups: { string })
 		else
 			button(row, "MAXED", C.Fitted, 90).AutoButtonColor = false
 		end
+		if slot.Stage > 0 then
+			-- Back to stock: free, takes the part off (no refund).
+			button(row, "STOCK", C.Stock, 70).Activated:Connect(function()
+				call("StockStage", slot.Id)
+			end)
+		end
 	end
 end
 
@@ -1004,6 +1021,101 @@ local function slider(parent: Instance, name: string, value: number, enabled: bo
 	end)
 end
 
+-- Pops / bangs / burble tune: pick a pattern and dial it in like a tuner's overrun map. Everyone
+-- nearby hears it (the server puts it on the car). V10 and bigger engines can't take one.
+local popDraft: { [string]: any }? = nil
+local function popRow(parent: Instance): Frame
+	local row = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 32), Parent = parent })
+	make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		Padding = UDim.new(0, 6),
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		Parent = row,
+	})
+	return row
+end
+renderPopTune = function()
+	local info = state.PopTune
+	if not info then
+		return
+	end
+	label(content, "POPS / BANGS / BURBLE TUNE", 13, C.Accent, true)
+	if not info.Allowed then
+		label(content, "V10, V12 and W16 engines can't take a pop tune.", 12, C.Muted)
+		return
+	end
+	local cur = info.Current
+	local d = popDraft
+	if not d or d.CarId ~= carId then
+		d = {
+			CarId = carId,
+			Pattern = if cur then cur.Pattern else "Burble",
+			Aggr = if cur then cur.Aggr else 0.6,
+			Duration = if cur then cur.Duration else 1.5,
+			MinRpm = if cur then cur.MinRpm else 0.3,
+			MaxRpm = if cur then cur.MaxRpm else 0.9,
+		}
+		popDraft = d
+	end
+	local draft = d :: { [string]: any }
+	label(
+		content,
+		if cur
+			then `Flashed: {cur.Pattern}. Change the settings and FLASH again (free), or STOCK to remove it.`
+			else `Stock map (no pops). The first flash costs {money(info.Price)}; re-tuning after that is free.`,
+		12,
+		C.Muted
+	)
+	local pc = card()
+	local row = popRow(pc)
+	for _, p in info.Patterns do
+		local chosen = draft.Pattern == p.Id
+		button(row, string.upper(p.Name), if chosen then C.Accent else C.RowHot, 96).Activated:Connect(function()
+			draft.Pattern = p.Id
+			render()
+		end)
+	end
+	for _, p in info.Patterns do
+		if p.Id == draft.Pattern then
+			label(pc, p.Explain, 12, C.Muted)
+		end
+	end
+	local sc = card()
+	slider(sc, "AGGRESSION (ignition retard: louder, more often)", draft.Aggr, true, function(v)
+		draft.Aggr = v
+	end)
+	slider(sc, `BURBLE TIME (0.3 - 4 s after you lift)`, (draft.Duration - 0.3) / 3.7, true, function(v)
+		draft.Duration = 0.3 + 3.7 * v
+	end)
+	slider(sc, "LOWEST RPM IT POPS AT (% of redline)", draft.MinRpm, true, function(v)
+		draft.MinRpm = math.clamp(v, 0.1, 0.9)
+	end)
+	slider(sc, "HIGHEST RPM IT POPS AT (% of redline)", draft.MaxRpm, true, function(v)
+		draft.MaxRpm = math.clamp(v, 0.2, 1)
+	end)
+	local brow = popRow(sc)
+	button(brow, if cur then "FLASH (free)" else `FLASH  {money(info.Price)}`, C.Accent, 150).Activated:Connect(
+		function()
+			call("SetPopTune", {
+				Pattern = draft.Pattern,
+				Aggr = draft.Aggr,
+				Duration = draft.Duration,
+				MinRpm = draft.MinRpm,
+				MaxRpm = math.max(draft.MaxRpm, draft.MinRpm + 0.1),
+			})
+		end
+	)
+	button(brow, "HEAR IT", C.RowHot, 100).Activated:Connect(function()
+		rev(2.6)
+	end)
+	if cur then
+		button(brow, "STOCK", C.Stock, 80).Activated:Connect(function()
+			popDraft = nil
+			call("StockPopTune")
+		end)
+	end
+end
+
 local function renderSound()
 	local max = state.Sound.Max
 	local open = max.Loud > 0 or max.PopsMax > 0
@@ -1055,6 +1167,7 @@ local function renderSound()
 			call("SetSound", loud, pops)
 		end)
 	end
+	renderPopTune()
 end
 
 local function stagePips(parent: Instance, stage: number)
@@ -1114,6 +1227,11 @@ local function renderEngine()
 			end)
 		elseif kit.Fitted then
 			button(row, "MAXED", C.Fitted, 90).AutoButtonColor = false
+		end
+		if kit.Fitted and not kit.Factory then
+			button(row, "STOCK", C.Stock, 70).Activated:Connect(function()
+				call("StockKit")
+			end)
 		end
 	end
 	renderGroups({ "Engine", "Induction" })
@@ -1373,12 +1491,20 @@ local function open()
 	tab, selected = "EXHAUST", nil
 	orbit.yaw, orbit.pitch, orbit.zoom = 0, 0, 1
 	player:SetAttribute("InTuning", true)
-	gui.Enabled = true
+	cutsceneStart = os.clock()
 	setCamera(true)
 	call("Get")
 	if not state then
 		close()
+		return
 	end
+	-- The menu appears once the drive-in camera sweep has landed.
+	local token = cutsceneStart
+	task.delay(CUTSCENE_SECS * 0.85, function()
+		if isOpen and token == cutsceneStart then
+			gui.Enabled = true
+		end
+	end)
 end
 
 -- Studio tests: set player attribute DevTuning = true / false to open / close.
@@ -1452,11 +1578,28 @@ end)
 
 -- Close the shop if the car goes away or leaves the garage; the TUNE button and the banner only
 -- while the car is in a garage.
+-- Driving in and stopping opens the shop by itself (once per visit; T / TUNE reopens it).
+local stoppedSince: number? = nil
+local autoOpenedThisVisit = false
 RunService.Heartbeat:Connect(function()
 	if isOpen and (not car or not car.Parent or garageProblem(car)) then
 		close()
 	end
 	local inGarage = player:GetAttribute("GarageTier") ~= nil or player:GetAttribute("TuningShop") == true
+	if not inGarage then
+		autoOpenedThisVisit, stoppedSince = false, nil
+	elseif not isOpen and not autoOpenedThisVisit then
+		local c = myCar()
+		if c and stopped(c) and not garageProblem(c) and not player:GetAttribute("InMenu") then
+			stoppedSince = stoppedSince or os.clock()
+			if os.clock() - (stoppedSince :: number) > 1 then
+				autoOpenedThisVisit = true
+				open()
+			end
+		else
+			stoppedSince = nil
+		end
+	end
 	tuneButton.Visible = inGarage and not isOpen and not player:GetAttribute("InMenu")
 	if os.clock() < hintFlash then
 		hint.Visible = not isOpen
