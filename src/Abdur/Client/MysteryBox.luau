@@ -860,6 +860,7 @@ function MysteryBox.Start()
 		end
 	end
 	local previewButton = UiKit.Button({
+		Name = "SeeOnCar",
 		AnchorPoint = Vector2.new(1, 1),
 		Position = UDim2.new(1, -18, 1, -12),
 		Size = UDim2.fromOffset(if compact then 110 else 140, 30),
@@ -1085,6 +1086,7 @@ function MysteryBox.Start()
 		oddsPanel.Visible = newMode ~= "Mine" and newMode ~= "Boost"
 		minePanel.Visible = newMode == "Mine" or newMode == "Boost"
 		previewButton.Visible = newMode == "Boost"
+		status.Size = UDim2.new(1, if newMode == "Boost" then -200 else -36, 0, 28) -- clear of SEE ON CAR
 		mineGrid.CellSize = if newMode == "Boost"
 			then UDim2.fromOffset(if compact then 100 else 118, if compact then 122 else 124)
 			else UDim2.fromOffset(if compact then 96 else 118, if compact then 96 else 112)
