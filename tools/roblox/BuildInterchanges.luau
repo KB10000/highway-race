@@ -37,6 +37,11 @@ else
 	MapPlan = require(shared.MapPlan) :: any
 end
 local plan = MapPlan.Get()
+-- Springfield-style flyover stacks at the freeway crossroads (tools/roblox/Flyovers).
+local flyModule = (if script then script.Parent:FindFirstChild("Flyovers") else nil)
+	or game:GetService("ServerStorage").NafisTools.Flyovers
+local Flyovers = require(if RunService:IsRunning() then flyModule else flyModule:Clone()) :: any
+local fly = Flyovers.Design(plan)
 
 local BRIDGE_H = 30
 local RAMP_W = 34
@@ -65,6 +70,14 @@ end
 local function world(x: number, a: number, h: number): Vector3
 	local p = Highway.Origin + Highway.Direction * a + Highway.GetRight() * x
 	return Vector3.new(p.X, Y0 + h, p.Z)
+end
+local function planX(p: Vector3): number
+	local d = p - Highway.Origin
+	return Vector3.new(d.X, 0, d.Z):Dot(Highway.GetRight())
+end
+local function planA(p: Vector3): number
+	local d = p - Highway.Origin
+	return Vector3.new(d.X, 0, d.Z):Dot(Highway.Direction)
 end
 
 local function spline(points: { Vector3 }): { Vector3 }
@@ -356,6 +369,7 @@ local function buildPath(path: Path)
 			and not onBeltway(mid)
 			and not nearCrossing(mid)
 			and not anyRoadAt(path, mid, 6)
+			and not Flyovers.PierBlocked(fly, planX(mid), planA(mid))
 		then
 			sincePier = 0
 			local height = h - 1.2
@@ -706,11 +720,11 @@ for _, road in network do
 		local t = (d - lengths[seg]) / math.max(lengths[seg + 1] - lengths[seg], 1e-6)
 		local p = line[seg]:Lerp(line[seg + 1], math.clamp(t, 0, 1))
 		local atEnd = road.kind ~= "ring" and (d < 1 or d >= total - 1)
-		table.insert(points, world(p.X, p.Y, -(if atEnd then DROP else 0)))
+		table.insert(points, world(p.X, p.Y, Flyovers.Height(fly, road.name, d) - (if atEnd then DROP else 0)))
 		if d >= total then
 			break
 		end
-		d = math.min(d + step, total)
+		d = math.min(d + Flyovers.Step(fly, road.name, d, step), total)
 	end
 	table.insert(paths, {
 		name = road.name,
@@ -720,6 +734,22 @@ for _, road in network do
 		openStart = if road.kind == "radial" then 60 else 0,
 		openEnd = 0,
 	})
+end
+-- The flyover ramps (one-way, ends on their roads' outer lanes) and the stacks' centres.
+for _, ramp in fly.ramps do
+	local pts = {}
+	for _, q in ramp.points do
+		table.insert(pts, world(q[1], q[2], q[3]))
+	end
+	table.insert(
+		paths,
+		{ name = ramp.name, points = pts, width = ramp.width, twoWay = false, openStart = 0, openEnd = 0 }
+	)
+end
+for _, site in fly.sites do
+	if site.kind ~= "grade" then
+		table.insert(crossings, world(site.x, site.a, 0))
+	end
 end
 
 -- Beltway barrier openings as along intervals per barrier line (samples are STEP apart). An
