@@ -1239,12 +1239,16 @@ end
 do
 	local data = { paths = {}, openZones = {}, crossings = {} }
 	local function r3(v: number): number
-		return math.floor(v * 1000 + 0.5) / 1000
+		return math.floor(v * 100 + 0.5) / 100 -- (0.01 studs: the string is capped at 200k)
 	end
 	for _, path in paths do
 		local pts = {}
-		for _, q in path.points do
-			table.insert(pts, { r3(q.X), r3(q.Y), r3(q.Z) })
+		-- flyover ramps are sampled every 20: every fourth point keeps the string under its 200k cap
+		local stride = if string.sub(path.name, 1, 4) == "Fly_" then 4 else 1
+		for k, q in path.points do
+			if (k - 1) % stride == 0 or k == #path.points then
+				table.insert(pts, { r3(q.X), r3(q.Y), r3(q.Z) })
+			end
 		end
 		table.insert(data.paths, {
 			name = path.name,
@@ -1265,6 +1269,100 @@ do
 	holder.Parent = out
 end
 out.Parent = root
+
+-- Seal open raised edges (Nafis play-test 2026-11-24: "the highway railings, some need to be
+-- fixed"). Where a ramp meets its bridge, 30-54 studs up, the ramp's outer barrier stopped short
+-- of the bridge's, leaving an open corner you could fly off at every exit. This pass walks both
+-- side edges of every raised deck the builder made; wherever an edge has no barrier, no road
+-- carrying on beside it (a merge / gore stays open) and a drop of over SEAL_DROP studs below,
+-- it lays a concrete barrier along that stretch. Needs `out` in the workspace (raycasts).
+local SEAL_STEP = 8
+local SEAL_DROP = 6
+local sealed, sealedStuds = 0, 0
+do
+	local decks: { BasePart } = {}
+	for _, d in out:GetDescendants() do
+		if d:IsA("BasePart") and CollectionService:HasTag(d, "Road") and d.Position.Y + d.Size.Y / 2 > SEAL_DROP then
+			table.insert(decks, d)
+		end
+	end
+	local roadParams = RaycastParams.new()
+	roadParams.FilterType = Enum.RaycastFilterType.Include
+	roadParams.FilterDescendantsInstances = CollectionService:GetTagged("Road")
+	local barrierParams = RaycastParams.new()
+	barrierParams.FilterType = Enum.RaycastFilterType.Include
+	barrierParams.FilterDescendantsInstances = CollectionService:GetTagged("Barrier")
+	local sealFolder = Instance.new("Folder")
+	sealFolder.Name = "EdgeSeals"
+	sealFolder.Parent = out
+	for n, deck in decks do
+		local size = deck.Size
+		-- Length runs along the deck's longer horizontal axis (local Z or X).
+		local alongZ = size.Z >= size.X
+		local len = if alongZ then size.Z else size.X
+		local wid = if alongZ then size.X else size.Z
+		if len >= 20 and wid >= 14 then
+			local function localPoint(t: number, side: number, up: number): Vector3
+				local offset = if alongZ
+					then Vector3.new(side * wid / 2, size.Y / 2 + up, t)
+					else Vector3.new(t, size.Y / 2 + up, side * wid / 2)
+				return deck.CFrame:PointToWorldSpace(offset)
+			end
+			for _, side in { -1, 1 } do
+				local outward =
+					deck.CFrame:VectorToWorldSpace(if alongZ then Vector3.new(side, 0, 0) else Vector3.new(0, 0, side))
+				local runStart: number? = nil
+				local function close(runEnd: number)
+					if runStart then
+						local t0, t1 = runStart - SEAL_STEP / 2, runEnd + SEAL_STEP / 2
+						local a = localPoint(t0, side, 0) - outward * 0.75
+						local b = localPoint(t1, side, 0) - outward * 0.75
+						local length = (b - a).Magnitude
+						if length > 4 then
+							local seal = part(
+								sealFolder,
+								"Barrier",
+								Vector3.new(1.5, 3.5, length + 0.6),
+								CFrame.lookAt((a + b) / 2, b, deck.CFrame.UpVector) * CFrame.new(0, 1.25, 0),
+								CONCRETE,
+								Enum.Material.Concrete
+							)
+							CollectionService:AddTag(seal, "Barrier")
+							sealed += 1
+							sealedStuds += length
+						end
+					end
+					runStart = nil
+				end
+				local t = -len / 2 + SEAL_STEP / 2
+				while t <= len / 2 - SEAL_STEP / 2 do
+					local centre = localPoint(t, 0, 2.5)
+					local open = false
+					if not workspace:Raycast(centre, outward * (wid / 2 + 12), barrierParams) then
+						local edge = localPoint(t, side, 0) + outward * 4
+						if not workspace:Raycast(edge + Vector3.new(0, 8, 0), Vector3.new(0, -16, 0), roadParams) then
+							local below = workspace:Raycast(edge + Vector3.new(0, 1, 0), Vector3.new(0, -400, 0))
+							open = (if below then edge.Y - below.Position.Y else math.huge) > SEAL_DROP
+						end
+					end
+					if open then
+						runStart = runStart or t
+					elseif runStart then
+						close(t - SEAL_STEP)
+					end
+					t += SEAL_STEP
+				end
+				if runStart then
+					close(t - SEAL_STEP)
+				end
+			end
+		end
+		if n % 150 == 0 then
+			task.wait()
+		end
+	end
+end
+
 return `Built {#specs} interchanges ({hdPlaced} HD), {#paths} roads, {#crossings} flyovers; cleared {removed} ({cutCount} beltway barriers cut at {#intervals} ramp crossings, {math.floor(
 	refilled
-)} studs refilled); {#out:GetDescendants()} instances`
+)} studs refilled); sealed {sealed} open raised edges ({math.floor(sealedStuds)} studs); {#out:GetDescendants()} instances`
