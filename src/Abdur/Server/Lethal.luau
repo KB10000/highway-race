@@ -1,8 +1,14 @@
 --!strict
--- Weapon hits on a player's car (officers' guns, tank shells, UFO lasers). Each hit adds
+-- Weapon hits on a player's car (officers' guns, tank missiles, UFO lasers). Each hit adds
 -- car Damage through Nafis's CarDamage (Fire on ServerStorage.NafisAddDamage, so his armour
 -- and damage visuals apply). A weapon hit that takes the car to full damage destroys it:
 -- the car blows up and the driver dies. Never inside a safe zone (spawn lobbies, garages).
+--
+-- Death causes (Abdur 2026-11-25: "DEATH BY <cause>" before respawning): every death sets
+-- Player attributes DeathBy ("MISSILE", "POLICE", "UFO LASER", "SPIKES", "CRASH" ...) and
+-- DeathByAt (server time) just before the driver dies, for Client/Hud's death card. A
+-- weapon kill names its weapon; any other death names the latest hazard noted in the last
+-- NOTE_WINDOW seconds (a weapon hit, a spike strip, a crash).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10,20 +16,36 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local SafeZones = require(ReplicatedStorage:WaitForChild("Nafis"):WaitForChild("SafeZones"))
+local Names = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Names"))
 
 local Lethal = {}
 
+local NOTE_WINDOW = 8 -- seconds a noted hazard still names a death
+
 local dying: { [Player]: boolean } = {}
+local notes: { [Player]: { cause: string, at: number } } = {}
 
 local function damageOf(car: Model): number
 	return tonumber(car:GetAttribute("Damage")) or 0
 end
 
-local function destroy(player: Player, car: Model, body: BasePart)
+-- Names what is about to kill `player` (read by Client/Hud's DEATH BY card).
+function Lethal.MarkDeath(player: Player, cause: string)
+	player:SetAttribute(Names.Attributes.DeathBy, cause)
+	player:SetAttribute(Names.Attributes.DeathByAt, workspace:GetServerTimeNow())
+end
+
+-- Remembers the latest hazard that hit `player`, in case it leads to a death.
+function Lethal.Note(player: Player, cause: string)
+	notes[player] = { cause = cause, at = os.clock() }
+end
+
+local function destroy(player: Player, car: Model, body: BasePart, cause: string)
 	if dying[player] then
 		return
 	end
 	dying[player] = true
+	Lethal.MarkDeath(player, cause)
 	Contract.Explode(body.Position, 22, 60000, nil)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -37,13 +59,16 @@ local function destroy(player: Player, car: Model, body: BasePart)
 	end)
 end
 
--- `amount` = car damage (0..1 is a fresh car to totalled; armour reduces it).
-function Lethal.Hurt(player: Player, amount: number)
+-- `amount` = car damage (0..1 is a fresh car to totalled; armour reduces it). `cause`
+-- names the weapon on the death card (default "POLICE").
+function Lethal.Hurt(player: Player, amount: number, cause: string?)
 	local car = Contract.GetPlayerCar(player)
 	local body = car and car.PrimaryPart
 	if not car or not body or dying[player] or SafeZones.IsSafe(body.Position) then
 		return
 	end
+	local weapon = cause or "POLICE"
+	Lethal.Note(player, weapon)
 	local event = ServerStorage:FindFirstChild("NafisAddDamage")
 	if event and event:IsA("BindableEvent") then
 		event:Fire(player, amount)
@@ -53,13 +78,49 @@ function Lethal.Hurt(player: Player, amount: number)
 	-- Bindable handlers may run deferred: check once they have.
 	task.delay(0.1, function()
 		if car.Parent and body.Parent and damageOf(car) >= 0.999 then
-			destroy(player, car, body)
+			destroy(player, car, body, weapon)
 		end
 	end)
 end
 
+-- Any other death (wrecked and blown up, fell off, reset): name the latest noted hazard.
+local function watchCharacter(player: Player, character: Model)
+	local humanoid = character:WaitForChild("Humanoid", 10)
+	if not humanoid or not humanoid:IsA("Humanoid") then
+		return
+	end
+	humanoid.Died:Connect(function()
+		local at = player:GetAttribute(Names.Attributes.DeathByAt)
+		if typeof(at) == "number" and workspace:GetServerTimeNow() - at < 1 then
+			return -- already named (weapon kill, abduction)
+		end
+		local note = notes[player]
+		if note and os.clock() - note.at <= NOTE_WINDOW then
+			Lethal.MarkDeath(player, note.cause)
+		end
+	end)
+end
+
+Contract.Crash:Connect(function(player)
+	Lethal.Note(player, "CRASH")
+end)
+
+local function onPlayer(player: Player)
+	player.CharacterAdded:Connect(function(character)
+		watchCharacter(player, character)
+	end)
+	if player.Character then
+		task.spawn(watchCharacter, player, player.Character)
+	end
+end
+Players.PlayerAdded:Connect(onPlayer)
+for _, player in Players:GetPlayers() do
+	task.spawn(onPlayer, player)
+end
+
 Players.PlayerRemoving:Connect(function(player)
 	dying[player] = nil
+	notes[player] = nil
 end)
 
 return Lethal

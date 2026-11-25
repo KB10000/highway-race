@@ -268,7 +268,7 @@ local function laserStrike(invasion: Invasion)
 		local nowCar = Contract.GetPlayerCar(player)
 		local nowBody = nowCar and nowCar.PrimaryPart
 		if nowBody and (nowBody.Position - target).Magnitude <= AlienConfig.LaserRadius + 2 then
-			Lethal.Hurt(player, AlienConfig.LaserDamage)
+			Lethal.Hurt(player, AlienConfig.LaserDamage, "UFO LASER")
 		end
 	end)
 end
@@ -299,6 +299,7 @@ local function abduct(invasion: Invasion, car: Model, body: BasePart)
 	task.delay(AlienConfig.AbductTime, function()
 		value:Destroy()
 		flash(into)
+		Lethal.MarkDeath(player, "UFO")
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		if humanoid then

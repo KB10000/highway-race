@@ -1022,6 +1022,59 @@ Config.Police = {
 	MaxLateralSpeed = 28, -- studs/s sideways
 	DodgeLookAhead = 45, -- studs ahead a cruiser checks for traffic to steer around
 	DodgeBrakeGap = 12, -- studs behind blocking traffic where a cruiser matches its speed
+	-- Car-like driving (Abdur 2026-11-25: "they spin in circles in place and crash into each
+	-- other"). Police.driveCruisers decides where each cruiser wants to go; PoliceMath.steer
+	-- then drives it there like a car every frame: limited acceleration and braking, a
+	-- minimum turning circle (no turning on the spot), smoothed steering, slowing into
+	-- sharp turns and backing up (not U-turning) when the goal is just behind.
+	Steer = {
+		Accel = 150, -- studs/s per second
+		Brake = 260,
+		TurnRadius = 22, -- studs: the tightest circle at speed (yaw rate = speed / radius)
+		MaxYawRate = 2.6, -- radians/s cap
+		MinYawRate = 0.25, -- radians/s it may still turn while crawling
+		SteerGain = 2.2, -- steering lock per radian of heading error (capped at full lock)
+		SteerResponse = 7, -- 1/s: how fast the wheel follows (smooth, no snapping)
+		ReverseMaxSpeed = 40, -- goals behind it and slower than this are reached in reverse
+		CornerSlow = 0.35, -- speed fraction left when the goal is far round a corner
+		SlipMax = 7, -- studs/s of sideways slide allowed on top (fine lane holding)
+		KnockAngle = 1.0, -- radians: knocked further off its heading than this (a PIT, a
+		-- crash), it drives on from where it points instead of fighting back
+	},
+	LookAheadTime = 0.45, -- pure pursuit: seconds of travel ahead it aims at ...
+	LookAheadMin = 16, -- ... at least this many studs
+	LookAheadMax = 70,
+	-- Spacing: cruisers within SeparationRadius push apart (sideways and along the road), so
+	-- they hold a loose formation instead of stacking into each other.
+	SeparationRadius = 22,
+	SeparationLateral = 7, -- studs of sideways target shift at full overlap
+	SeparationSpeed = 35, -- studs/s of along-road speed change at full overlap
+	FollowCheck = 70, -- studs ahead a cruiser looks for another cruiser in its path ...
+	FollowGap = 5, -- ... keeps this many studs clear behind it ...
+	FollowCloseRate = 2.5, -- ... closing at most this many studs/s per stud of clear road
+	FollowCreep = 14, -- studs/s past it when it is pulling out to another lane
+	-- Tail formation by rank: { studs along (negative = behind), lanes across }.
+	Formation = {
+		{ -30, 0 },
+		{ -14, -1 },
+		{ -14, 1 },
+		{ -48, -0.5 },
+		{ -48, 0.5 },
+		{ -64, 0 },
+	},
+	-- Swarm (Abdur 2026-11-25: "when the player drifts out, spins, slows or hits a wall,
+	-- nearby police immediately swarm and box the car in"). Any of these, from
+	-- SwarmFromStars, sends every cruiser to a box slot (rear, both sides, front, then the
+	-- rear corners) for SwarmTime seconds, nearest cruiser to each slot first.
+	SwarmFromStars = 1,
+	SwarmTime = 3,
+	SwarmMph = 40, -- slower than this
+	SwarmSpinRate = 2.6, -- radians/s of yaw (a spin-out)
+	SwarmSlipAngle = 38, -- degrees between where the car points and where it's going (drift-out)
+	SwarmSlipMinSpeed = 30, -- studs/s: no drift-out test below this
+	SwarmSpeedDrop = 55, -- studs/s lost in one police tick (0.1 s): hit a wall
+	SwarmSpeedBoost = 1.15, -- top speed factor while swarming
+	SwarmSideGap = 1.2, -- studs between the player's side and a side-box cruiser
 	SpawnBehind = 180, -- studs behind the player where cruisers appear
 	LoseDistance = 700, -- a cruiser this far from the player is removed
 	RespawnDelay = 15, -- seconds before lost cruisers are replaced (longer than the 1-star EscapeTime)
@@ -1262,7 +1315,13 @@ Config.Police = {
 	TankRegroupDistance = 900, -- further than this (loop, teleport): drops in behind you
 	TankFirstShotDelay = 1.5,
 	TankFireInterval = { 2.2, 3.4 },
-	ShellTelegraph = 1.1,
+	-- Shells are guided missiles (Abdur 2026-11-25): one flies from the barrel to a red circle
+	-- that shrinks as it comes in; it leads the car (aims where it will be at impact
+	-- plus ShellLeadExtra seconds more of its velocity).
+	ShellTelegraph = 1.3, -- seconds of flight (the warning time)
+	ShellLeadExtra = 0.15,
+	ShellArcHeight = 40, -- studs the missile climbs above the straight line
+	ShellRingStart = 2.2, -- the red target circle starts this many times the blast size and shrinks to 1
 	ShellBlastRadius = 12,
 	ShellBlastPower = 80000,
 	ShellHitSpeedKeep = 0.45, -- a direct hit keeps this fraction of the speed (Contract.SlowCar)

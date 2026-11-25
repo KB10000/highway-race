@@ -45,6 +45,7 @@ local megaphoneRemote = remotes:WaitForChild(Names.Remotes.Megaphone) :: RemoteE
 local random = Random.new()
 local Helicopter = require(script.Parent.Helicopter)
 local ArmyTank = require(script.Parent.ArmyTank)
+local Lethal = require(script.Parent.Lethal)
 local PoliceOfficers = require(script.Parent.PoliceOfficers)
 local CityPursuit = require(script.Parent.CityPursuit)
 local Hideouts = require(script.Parent.Hideouts)
@@ -179,8 +180,9 @@ local function pickAgency(stars: number, interceptor: boolean): AgencyName
 end
 
 local TICK = 0.1
+local FLAT = Vector3.new(1, 0, 1)
+local STEER = PoliceConfig.Steer
 local NO_CAR_GIVE_UP = 3 -- seconds without a car before a chase is dropped
-local TAIL_LANE_OFFSETS = { 0, -Highway.LaneWidth, Highway.LaneWidth }
 local INTERCEPTOR_COLOR = Color3.fromRGB(8, 8, 10)
 local ROADBLOCK_COLOR = Color3.fromRGB(235, 235, 235)
 local CAR_SIZE = PoliceCarBuilder.Size
@@ -223,6 +225,11 @@ type Cruiser = {
 	bornAt: number, -- os.clock() when it spawned (no crash wrecks just after)
 	officer: PoliceOfficers.Officer?, -- out of the car shooting (PoliceOfficers)
 	officerCooldownUntil: number?,
+	-- Car-like driving (PoliceMath.steer, every frame): the police tick sets `want` (the flat
+	-- world velocity it would like); steerCruisers drives towards it like a car.
+	steer: PoliceMath.SteerState,
+	want: Vector3,
+	hardStop: boolean, -- stop dead this frame (safe-zone edge, officer out), no braking distance
 }
 
 -- Defined further down, used by the cruiser loop (pileups).
@@ -281,6 +288,9 @@ type Chase = {
 	saidHidden: boolean?, -- the HIDING banner was shown this chase
 	saidSafe: boolean?, -- the SAFE ZONE banner was shown this chase
 	disguiseReady: number?, -- os.clock() when a repaint can drop stars again
+	swarmUntil: number, -- os.clock() until which every cruiser boxes the player in
+	lastPlayerSpeed: number?, -- flat speed on the previous tick (wall-hit test)
+	crashedAt: number, -- os.clock() of the player's last Contract.Crash
 }
 
 -- Dispatch radio line about the chase (kind = MEGAPHONE_LINES key), at most one per
@@ -415,6 +425,9 @@ local function getChase(player: Player): Chase
 			saidSmoking = false,
 			saidRain = false,
 			saidLost = false,
+			swarmUntil = 0,
+			lastPlayerSpeed = nil,
+			crashedAt = -math.huge,
 		}
 		chases[player] = chase
 	end
@@ -816,6 +829,13 @@ local function spawnCruiser(chase: Chase, playerBody: BasePart, slot: number, in
 		pushing = false,
 		lagLateral = nil,
 		bornAt = os.clock(),
+		steer = {
+			yaw = math.atan2(forward.X, forward.Z),
+			speed = body.AssemblyLinearVelocity:Dot(forward),
+			yawRate = 0,
+		},
+		want = body.AssemblyLinearVelocity * FLAT,
+		hardStop = false,
 	})
 	local speaker = model
 	task.delay(random:NextNumber(0.5, 2), function()
@@ -1071,6 +1091,7 @@ local function updateSpikes(
 			-- at speed), owned by Nafis's car code. Still no Contract.Crash.
 			Contract.BlowTyres(player)
 			chase.stats.spiked = true
+			Lethal.Note(player, "SPIKES") -- named on the DEATH BY card if it ends in a death
 			chase.bustGraceUntil = now + PoliceConfig.SpikeBustGrace
 			Scoring.ShowPopup(player, "Spiked")
 		end
@@ -1266,6 +1287,68 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 	local playerWidth = car:GetAttribute("Width")
 	local playerHalfWidth = (if typeof(playerWidth) == "number" then playerWidth else 7) / 2
 	local offHighway = CityPursuit.PlayerOffHighway(playerBody)
+	local contactGap = playerHalfLength + CAR_SIZE.Z / 2
+
+	-- Swarm (Config.Police.SwarmFromStars): the player slowed, spun, drifted out or hit
+	-- a wall, so every nearby cruiser goes for a box slot round them at once.
+	local flatVelocity = playerBody.AssemblyLinearVelocity * FLAT
+	local flatSpeed = flatVelocity.Magnitude
+	local look = playerBody.CFrame.LookVector * FLAT
+	local slipAngle = 0
+	if flatSpeed > PoliceConfig.SwarmSlipMinSpeed and look.Magnitude > 0.1 then
+		slipAngle = math.deg(math.acos(math.clamp(look.Unit:Dot(flatVelocity.Unit), -1, 1)))
+	end
+	local hitWall = chase.lastPlayerSpeed ~= nil and chase.lastPlayerSpeed - flatSpeed > PoliceConfig.SwarmSpeedDrop
+	chase.lastPlayerSpeed = flatSpeed
+	if
+		chase.stars >= PoliceConfig.SwarmFromStars
+		and (
+			playerSpeed < Units.MphToStudsPerSecond(PoliceConfig.SwarmMph)
+			or math.abs(playerBody.AssemblyAngularVelocity.Y) > PoliceConfig.SwarmSpinRate
+			or slipAngle > PoliceConfig.SwarmSlipAngle
+			or hitWall
+			or now - chase.crashedAt < 0.5
+		)
+	then
+		chase.swarmUntil = now + PoliceConfig.SwarmTime
+	end
+	local swarm = boxIn or now < chase.swarmUntil
+	if player:GetAttribute("PoliceSwarm") ~= swarm then
+		player:SetAttribute("PoliceSwarm", swarm) -- for play-tests / the HUD
+	end
+	-- Box slots { along, lateral } round the player: rear, left, right, front, rear corners.
+	local swarmSlot: { [Cruiser]: { number } } = {}
+	if swarm and not offHighway then
+		local side = playerHalfWidth + CAR_SIZE.X / 2 + PoliceConfig.SwarmSideGap
+		local rear, front = contactGap + 1.5, contactGap + 2.5
+		local slots = {
+			{ -rear, 0 },
+			{ 0, -side },
+			{ 0, side },
+			{ front, 0 },
+			{ -rear - 4, -side },
+			{ -rear - 4, side },
+		}
+		local points, list = {}, {}
+		for _, other in chase.cruisers do
+			if
+				other.model.Parent
+				and not other.officer
+				and not other.model:GetAttribute(Contract.Attributes.Wrecked)
+			then
+				table.insert(list, other)
+				local at = other.body.Position
+				table.insert(points, { frameAlong(frame, at) - playerAlong, frameLateral(frame, at) - playerLateral })
+			end
+		end
+		local assigned = PoliceMath.assignSlots(points, slots)
+		for k, other in list do
+			local j = assigned[k]
+			if j then
+				swarmSlot[other] = slots[j]
+			end
+		end
+	end
 	-- Officers on foot (PoliceOfficers): at OfficersFromStars, or from 2 stars once the
 	-- player keeps slipping out of box-ins.
 	local officersAllowed = chase.stars >= PoliceConfig.OfficersFromStars
@@ -1337,14 +1420,16 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 
 		-- Safe zones: police never drive in; they wait at the edge.
 		if SafeZones.IsSafe(body.Position + body.AssemblyLinearVelocity * 0.6) then
-			cruiser.drive.PlaneVelocity = Vector2.zero
+			cruiser.want = Vector3.zero
+			cruiser.hardStop = true
 			continue
 		end
 
 		-- Officers on foot: parked while one is out shooting; gets back in and drives on.
 		if cruiser.officer then
 			if PoliceOfficers.Update(cruiser.officer, player, playerBody, now) then
-				cruiser.drive.PlaneVelocity = Vector2.zero
+				cruiser.want = Vector3.zero
+				cruiser.hardStop = true
 				continue
 			end
 			PoliceOfficers.Remove(cruiser.officer)
@@ -1359,7 +1444,8 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 			and officersOut < PoliceConfig.OfficerMax
 		then
 			officersOut += 1
-			cruiser.drive.PlaneVelocity = Vector2.zero
+			cruiser.want = Vector3.zero
+			cruiser.hardStop = true
 			cruiser.officer = PoliceOfficers.Deploy(cruiser.model, playerPosition, getFolder(), now, player)
 			dispatch(player, chase, "Officers")
 			continue
@@ -1369,10 +1455,7 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 		-- graph instead of the highway lane model (Server/CityPursuit).
 		if offHighway then
 			local velocity = CityPursuit.Velocity(cruiser.model, body, playerBody, cruiser.agency, now)
-			cruiser.drive.PlaneVelocity = Vector2.new(velocity:Dot(Highway.Direction), velocity:Dot(Highway.GetRight()))
-			if cruiser.align and velocity.Magnitude > 5 then
-				cruiser.align.CFrame = CFrame.lookAt(Vector3.zero, velocity.Unit)
-			end
+			cruiser.want = velocity * FLAT -- steerCruisers turns it like a car
 			if cruiser.model:GetAttribute(Names.Attributes.Mode) ~= "City" then
 				cruiser.model:SetAttribute(Names.Attributes.Mode, "City")
 			end
@@ -1388,7 +1471,7 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 
 		-- Tactics by star level: 1 tail; 2+ rear-bumper taps; 3+ PIT takedowns
 		-- (odd slots and the interceptor). Attempts alternate with tailing.
-		if cruiser.mode == "Tail" and now >= cruiser.nextAttempt and not boxIn then
+		if cruiser.mode == "Tail" and now >= cruiser.nextAttempt and not swarm then
 			local leader = cruiser.interceptor or cruiser.slot <= 2 or cruiser.agency == "State"
 			if
 				leader
@@ -1410,7 +1493,7 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 					megaphone(player, cruiser.model, "Bump")
 				end
 			end
-		elseif cruiser.mode ~= "Tail" and (now > cruiser.modeUntil or boxIn) then
+		elseif cruiser.mode ~= "Tail" and (now > cruiser.modeUntil or swarm) then
 			local interval = if cruiser.mode == "Pit" then agency.PitInterval else agency.BumpInterval
 			cruiser.mode = "Tail"
 			cruiser.pushing = false
@@ -1418,19 +1501,15 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 		end
 
 		local targetAlong: number, targetLateral: number
-		local mode = if boxIn then "Box" else cruiser.mode
+		local slot = swarmSlot[cruiser]
+		local mode = if slot then "Box" else cruiser.mode
 		local maxSideways = config.MaxLateralSpeed
-		local contactGap = playerHalfLength + CAR_SIZE.Z / 2
-		if boxIn then
-			local rank = math.max(cruiser.slot, 1)
-			-- Box in from whichever side the cruiser is on. One that came from ahead (spawned
-			-- near the start of the highway or a loop point) blocks the front instead of
-			-- sitting still ahead forever (play-test 2026-11-10 23:0x: stuck 180 studs away).
-			local ahead = along > playerAlong + contactGap
-			targetAlong = if ahead
-				then playerAlong + PoliceConfig.BoxInDistance
-				else playerAlong - PoliceConfig.BoxInDistance
-			targetLateral = playerLateral + TAIL_LANE_OFFSETS[(rank - 1) % #TAIL_LANE_OFFSETS + 1]
+		if slot then
+			-- Swarm: drive for its box slot (PoliceMath.assignSlots gave the nearest one), so
+			-- the car gets hemmed in front, sides and rear.
+			targetAlong = playerAlong + slot[1]
+			targetLateral = playerLateral + slot[2]
+			maxSideways *= 1.4
 		elseif mode == "Bump" then
 			-- Nose into the rear bumper: aim a little inside it so the cars touch.
 			targetAlong = playerAlong - contactGap + 2.5
@@ -1458,14 +1537,17 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 			targetAlong = playerAlong + PoliceConfig.RamLead
 			targetLateral = playerLateral + playerSideways * PoliceConfig.RamPredictTime
 		else
+			-- Loose pursuit formation behind and beside the player (Config.Police.Formation).
 			local rank = math.max(cruiser.slot, 1)
-			targetAlong = playerAlong - (PoliceConfig.FollowDistance + (rank - 1) * PoliceConfig.FollowSpacing)
-			targetLateral = playerLateral + TAIL_LANE_OFFSETS[(rank - 1) % #TAIL_LANE_OFFSETS + 1]
+			local spot = PoliceConfig.Formation[(rank - 1) % #PoliceConfig.Formation + 1]
+			local row = math.floor((rank - 1) / #PoliceConfig.Formation) -- a 7th car starts a new row
+			targetAlong = playerAlong + spot[1] - row * PoliceConfig.FollowSpacing * 4
+			targetLateral = playerLateral + spot[2] * Highway.LaneWidth
 		end
 		-- Skill by tier (County easy, Sheriff normal, State hard; SWAT/Army on top):
 		-- good drivers aim where you're swerving to (Predict), sloppy ones weave (Wobble)
 		-- and react late (Reaction). PIT pushes and box-ins stay precise.
-		if not boxIn and mode ~= "Pit" then
+		if not slot and mode ~= "Pit" then
 			targetLateral += playerSideways * (agency.Predict or 0)
 			local wobble = agency.Wobble or 0
 			if wobble > 0 then
@@ -1481,6 +1563,42 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 		else
 			cruiser.lagLateral = nil
 		end
+		-- Spacing: push away from cruisers that are too close (half as hard in a box-in,
+		-- where the slots already keep them apart).
+		local sepAlong, sepLateral = 0, 0
+		-- Adaptive cruise: never close on a cruiser in its path faster than it can stop
+		-- behind it (play-test 2026-11-25: a cop catching up at full speed rear-ended one
+		-- holding formation and both wrecked).
+		local followCap = math.huge
+		for _, other in chase.cruisers do
+			if other ~= cruiser and other.body.Parent then
+				local offset = (position - other.body.Position) * FLAT
+				local gap = offset.Magnitude
+				if gap > 0.01 and gap < PoliceConfig.SeparationRadius then
+					local weight = (1 - gap / PoliceConfig.SeparationRadius) / gap
+					sepAlong += offset:Dot(frameForward) * weight
+					sepLateral += offset:Dot(frameSide) * weight
+				end
+				local ahead = -offset:Dot(frameForward)
+				if
+					ahead > 0
+					and ahead < PoliceConfig.FollowCheck
+					and math.abs(offset:Dot(frameSide)) < CAR_SIZE.X + 1.5
+				then
+					local clear = ahead - CAR_SIZE.Z - PoliceConfig.FollowGap
+					local otherSpeed = other.body.AssemblyLinearVelocity:Dot(frameForward)
+					local cap = otherSpeed + math.max(clear, 0) * PoliceConfig.FollowCloseRate
+					-- Heading for another lane (round it to a box slot): may creep on past it,
+					-- or a queue of cruisers behind a stopped one never gets round.
+					if math.abs(targetLateral - lateral) > CAR_SIZE.X * 0.6 then
+						cap = math.max(cap, otherSpeed + PoliceConfig.FollowCreep)
+					end
+					followCap = math.min(followCap, cap)
+				end
+			end
+		end
+		local spacing = if slot then 0.5 else 1
+		targetLateral += sepLateral * PoliceConfig.SeparationLateral * spacing
 		targetLateral = clampLateral(targetLateral)
 		if cruiser.model:GetAttribute(Names.Attributes.Mode) ~= mode then
 			cruiser.model:SetAttribute(Names.Attributes.Mode, mode)
@@ -1497,6 +1615,9 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 		if not cruiser.interceptor then
 			maxSpeed *= agency.SpeedFactor
 		end
+		if slot then
+			maxSpeed *= PoliceConfig.SwarmSpeedBoost
+		end
 		maxSpeed = PoliceMath.withCatchUpFloor(
 			PoliceConfig,
 			chase.stars,
@@ -1509,6 +1630,8 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 		-- way for a moment, like real police blocking a car).
 		local minSpeed = if boxIn then -PoliceConfig.BoxInReverseSpeed else 0
 		local forward = PoliceMath.forwardSpeed(config, playerSpeed, along, targetAlong, maxSpeed, minSpeed)
+		forward += sepAlong * PoliceConfig.SeparationSpeed * spacing
+		forward = math.min(forward, math.max(followCap, minSpeed))
 
 		-- Steer around traffic. State troopers think they're thinner and also try the
 		-- lane lines, so they whiteline between cars; County cops wait for big gaps.
@@ -1527,16 +1650,21 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 			forward = math.min(forward, math.max(allowed, 0))
 		end
 
-		local sideways = math.clamp((clampLateral(steerTo) - lateral) * config.LateralGain, -maxSideways, maxSideways)
-		-- Road axes at the cruiser itself (the beltway curves), turned into the Drive
-		-- constraint's fixed world plane axes (Highway.Direction / GetRight, both flat).
+		-- Pure pursuit: aim at the target lane a speed-scaled distance up the road, so lane
+		-- changes are smooth curves. Never ask for more sideways than the forward speed
+		-- allows (a crawling car slides over a little, it doesn't turn 90 degrees).
+		local lookAhead = math.clamp(
+			math.abs(forward) * PoliceConfig.LookAheadTime,
+			PoliceConfig.LookAheadMin,
+			PoliceConfig.LookAheadMax
+		)
+		local sideways = (clampLateral(steerTo) - lateral) * math.max(math.abs(forward), 20) / lookAhead
+		local sideLimit = math.min(maxSideways, math.abs(forward) * 0.7 + STEER.SlipMax)
+		sideways = math.clamp(sideways, -sideLimit, sideLimit)
+		-- Road axes at the cruiser itself (the beltway curves); steerCruisers turns this
+		-- into the Drive constraint's world plane velocity every frame.
 		local ownForward, ownSide = frameDirection(frame, along), frameRight(frame, along)
-		local velocity = ownForward * forward + ownSide * sideways
-		cruiser.drive.PlaneVelocity = Vector2.new(velocity:Dot(Highway.Direction), velocity:Dot(Highway.GetRight()))
-		-- Point the car the way it's actually moving (a lane change yaws the nose).
-		if cruiser.align and math.abs(forward) > 5 then
-			cruiser.align.CFrame = CFrame.lookAt(Vector3.zero, velocity.Unit)
-		end
+		cruiser.want = ownForward * forward + ownSide * sideways
 	end
 
 	-- Slipping out of a box-in (boxed in close, then away at speed) counts towards the
@@ -1549,6 +1677,48 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 	end
 
 	return nearest
+end
+
+-- Every frame: each cruiser drives towards its `want` velocity like a car
+-- (PoliceMath.steer): its nose turns with a speed-limited turning circle and the Drive
+-- constraint pushes it along that heading, plus a little sideways slide for lane holding.
+local function steerCruisers(dt: number)
+	for _, chase in chases do
+		for _, cruiser in chase.cruisers do
+			local body = cruiser.body
+			if not body.Parent or cruiser.model:GetAttribute(Contract.Attributes.Wrecked) then
+				continue
+			end
+			local state = cruiser.steer
+			if cruiser.hardStop then
+				cruiser.hardStop = false
+				state.speed = 0
+				state.yawRate = 0
+			end
+			-- Knocked round (a PIT, a crash): carry on from where it points now.
+			local look = body.CFrame.LookVector
+			if math.abs(look.Y) < 0.8 then
+				local actual = math.atan2(look.X, look.Z)
+				if math.abs(PoliceMath.wrapAngle(actual - state.yaw)) > STEER.KnockAngle then
+					state.yaw = actual
+					state.yawRate = 0
+					state.speed = body.AssemblyLinearVelocity:Dot((look * FLAT).Unit)
+				end
+			end
+			local want = cruiser.want
+			PoliceMath.steer(STEER, state, want.X, want.Z, dt)
+			local heading = Vector3.new(math.sin(state.yaw), 0, math.cos(state.yaw))
+			local slide = want - heading * want:Dot(heading)
+			if slide.Magnitude > STEER.SlipMax then
+				slide = slide.Unit * STEER.SlipMax
+			end
+			local velocity = heading * state.speed + slide
+			cruiser.drive.PlaneVelocity = Vector2.new(velocity:Dot(Highway.Direction), velocity:Dot(Highway.GetRight()))
+			if cruiser.align then
+				cruiser.align.CFrame = CFrame.lookAt(Vector3.zero, heading)
+			end
+		end
+	end
 end
 
 local function updateRoadblocks(player: Player, chase: Chase, playerBody: BasePart, now: number, offHighway: boolean)
@@ -2120,8 +2290,17 @@ function Police.Start()
 		end
 	end)
 
+	-- Wall hits and crashes set the swarm off (driveCruisers).
+	Contract.Crash:Connect(function(player)
+		local chase = chases[player]
+		if chase then
+			chase.crashedAt = os.clock()
+		end
+	end)
+
 	local elapsed = 0
 	RunService.Heartbeat:Connect(function(dt)
+		steerCruisers(dt)
 		elapsed += dt
 		if elapsed < TICK then
 			return

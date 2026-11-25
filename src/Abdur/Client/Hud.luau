@@ -1036,6 +1036,86 @@ function Hud.Start()
 		end)
 	end)
 
+	-- DEATH BY <cause> (Abdur 2026-11-25): when the driver dies, the result card names what
+	-- did it (Server/Lethal sets Player attributes DeathBy / DeathByAt) and stays up until
+	-- the respawn, then DEATH_CARD_AFTER seconds more; LobbyFade holds its station title
+	-- for it through RESULT_CARD_UNTIL like a BUSTED card.
+	local DEATH_CARD_AFTER = 1.2
+	local function showDeath()
+		task.wait(0.3) -- a death named in the server's Died handler lands just after
+		local cause = player:GetAttribute(Names.Attributes.DeathBy)
+		local at = player:GetAttribute(Names.Attributes.DeathByAt)
+		if typeof(cause) ~= "string" or typeof(at) ~= "number" or workspace:GetServerTimeNow() - at > 4 then
+			return -- nothing named it (a menu reset, a respawn button)
+		end
+		resultToken += 1
+		local token = resultToken
+		resultTitle.Text = `DEATH BY {cause}`
+		resultTitle.TextColor3 = COLORS.Bad
+		resultDetail.Text = "WRECKED  ·  RESPAWNING"
+		resultStats.Text = ""
+		resultBreakdown.Text = ""
+		resultBand.BackgroundColor3 = COLORS.Bad
+		resultEdge.Color = COLORS.Bad
+		resultEdge.Transparency = 0.3
+		resultCard.Visible = true
+		player:SetAttribute(RESULT_CARD_UNTIL, os.clock() + 8)
+		resultPop.Scale = 0.6
+		TweenService:Create(resultPop, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			Scale = 1,
+		}):Play()
+		resultStamp.Scale = 2.2
+		resultTitle.Rotation = -10
+		resultTitle.TextTransparency = 1
+		local stampInfo = TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, 0.12)
+		TweenService:Create(resultStamp, stampInfo, { Scale = 1 }):Play()
+		TweenService:Create(resultTitle, stampInfo, { Rotation = -3, TextTransparency = 0 }):Play()
+		if player:GetAttribute(Names.Attributes.ScreenLights) ~= false then
+			flash.BackgroundColor3 = COLORS.Bad
+			flash.BackgroundTransparency = 0.45
+			TweenService:Create(flash, TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				BackgroundTransparency = 1,
+			}):Play()
+		end
+		-- Hold until the new character arrives (or 10 s), then a moment more.
+		local started = os.clock()
+		local character = player.Character
+		while resultToken == token and player.Character == character and os.clock() - started < 10 do
+			task.wait(0.1)
+		end
+		if resultToken ~= token then
+			return
+		end
+		player:SetAttribute(RESULT_CARD_UNTIL, os.clock() + DEATH_CARD_AFTER + RESULT_CARD_OUT)
+		task.wait(DEATH_CARD_AFTER)
+		if resultToken ~= token then
+			return
+		end
+		local out = TweenService:Create(
+			resultPop,
+			TweenInfo.new(RESULT_CARD_OUT, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+			{ Scale = 0.8 }
+		)
+		out:Play()
+		out.Completed:Wait()
+		if resultToken == token then
+			resultCard.Visible = false
+			player:SetAttribute(RESULT_CARD_UNTIL, nil)
+		end
+	end
+	local function watchDeath(character: Model)
+		local humanoid = character:WaitForChild("Humanoid", 10)
+		if humanoid and humanoid:IsA("Humanoid") then
+			humanoid.Died:Connect(function()
+				task.spawn(showDeath)
+			end)
+		end
+	end
+	player.CharacterAdded:Connect(watchDeath)
+	if player.Character then
+		task.spawn(watchDeath, player.Character)
+	end
+
 	-- Per-frame: speed and combo timer
 	local car: Model? = nil
 	local lastLookup = -math.huge

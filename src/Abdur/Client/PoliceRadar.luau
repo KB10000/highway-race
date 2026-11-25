@@ -9,6 +9,9 @@
 -- Trap warnings (Abdur 2026-11-24: small, blinking and highlighted, not a big banner):
 -- up to three chips next to the radar, nearest first: icon, distance in metres and an
 -- arrow pointing at the trap from the camera's view.
+-- Incoming missiles (Abdur 2026-11-25) get a chip too, always first: red circle icon, seconds
+-- to impact and an arrow at the landing spot (the tank's target circles, tagged
+-- Names.Tags.MissileTarget with their server-time ImpactAt).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -30,6 +33,7 @@ local UPDATE_INTERVAL = 1 / 20
 local WARNING_RANGE = 350 -- studs ahead at which a roadblock or spike strip is announced
 local SAME_TRAP = 45 -- trap pieces closer than this (along the road) are one warning
 local STUDS_TO_METRES = 0.28 -- same scale as the map's waypoint distance
+local MISSILE_RANGE = 600 -- studs from the car within which an incoming missile is shown
 
 local COLORS = {
 	Road = HudDock.Colors.Glass,
@@ -78,7 +82,7 @@ local MARK_SIZES: { [MarkKind]: Vector2 } = {
 	Traffic = Vector2.new(0.14, 0.022),
 }
 
-type Trap = { kind: string, distance: number, at: Vector3 }
+type Trap = { kind: string, distance: number, at: Vector3, eta: number? }
 type Chip = {
 	frame: Frame,
 	stroke: UIStroke,
@@ -268,13 +272,13 @@ function PoliceRadar.Start()
 		HudDock.SetIconZ(icon, 3)
 		icon.Parent = chip.frame
 		chip.icon = icon
-		local color = if kind == "Spikes" then COLORS.Spikes else COLORS.Roadblock
+		local color = HudDock.TrapColor(kind)
 		chip.stroke.Color = color
 		chip.accent.BackgroundColor3 = color
 		chip.distance.TextColor3 = color
 		local label = chip.label
 		if label then
-			label.Text = if kind == "Spikes" then "SPIKES" else "ROADBLOCK"
+			label.Text = if kind == "Spikes" then "SPIKES" elseif kind == "Missile" then "MISSILE" else "ROADBLOCK"
 		end
 	end
 
@@ -429,11 +433,34 @@ function PoliceRadar.Start()
 			pool[i].Visible = false
 		end
 
+		-- Incoming missiles: soonest first, ahead of every trap.
+		local serverNow = workspace:GetServerTimeNow()
+		local missiles: { Trap } = {}
+		for _, target in CollectionService:GetTagged(Names.Tags.MissileTarget) do
+			local impactAt = target:GetAttribute("ImpactAt")
+			if not target:IsA("Model") or typeof(impactAt) ~= "number" then
+				continue
+			end
+			local eta = impactAt - serverNow
+			local at = target:GetPivot().Position
+			local gap = ((at - body.Position) * Vector3.new(1, 0, 1)).Magnitude
+			if eta > -0.1 and gap < MISSILE_RANGE then
+				table.insert(missiles, { kind = "Missile", distance = gap, at = at, eta = math.max(eta, 0) })
+			end
+		end
+		table.sort(missiles, function(a, b)
+			return (a.eta or 0) < (b.eta or 0)
+		end)
 		-- Warnings: nearest first, one chip per trap (a roadblock is several models).
 		table.sort(traps, function(a, b)
 			return a.distance < b.distance
 		end)
 		local warnings: { Trap } = {}
+		for _, missile in missiles do
+			if #warnings < dock.maxChips then
+				table.insert(warnings, missile)
+			end
+		end
 		for _, trap in traps do
 			local merged = false
 			for _, w in warnings do
@@ -458,13 +485,20 @@ function PoliceRadar.Start()
 			end
 			setKind(chip, trap.kind)
 			placeChip(chip, i)
-			local color = if trap.kind == "Spikes" then COLORS.Spikes else COLORS.Roadblock
-			local metres = math.floor(trap.distance * STUDS_TO_METRES)
-			chip.distance.Text = if dock.compactChips then `{metres}m` else `{metres} m`
+			local color = HudDock.TrapColor(trap.kind)
+			local eta = trap.eta
+			if eta then
+				chip.distance.Text = string.format("%.1fs", eta) -- seconds to impact
+			else
+				local metres = math.floor(trap.distance * STUDS_TO_METRES)
+				chip.distance.Text = if dock.compactChips then `{metres}m` else `{metres} m`
+			end
 			local offset = trap.at - body.Position
 			chip.arrow.Rotation = math.deg(math.atan2(offset.X, -offset.Z) - yaw)
-			-- Blink: the chip glows in the trap's colour, faster as it gets close.
-			local rate = if trap.distance < 120 then 4 else 2
+			-- Blink: the chip glows in the trap's colour, faster as it gets close (a missile
+			-- always blinks fast).
+			local rate = if eta then (if eta < 0.6 then 7 else 5) elseif trap.distance < 120 then 4 else 2
+
 			local pulse = 0.5 + 0.5 * math.sin(now * rate * 2 * math.pi)
 			chip.frame.BackgroundColor3 = HudDock.Colors.Glass:Lerp(color, 0.45 * pulse)
 			chip.stroke.Transparency = 0.7 * (1 - pulse)
