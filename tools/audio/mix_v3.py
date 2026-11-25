@@ -400,6 +400,8 @@ def band_ladder(spec, out, meter_rate_cache):
     if not os.path.exists(cfg_path):
         return None
     cfg = json.load(open(cfg_path, encoding="utf-8"))
+    if "points" not in cfg:  # a bands file with only "layers" (e.g. Ferrara812): no native ladder
+        return None
     src = os.path.join(ROOT, "audio-raw", "elevenlabs", "v3", car, "band")
     lad = os.path.join(out, "ladder")
     per_rpm = spec["cyl"] / 2 / 60
@@ -496,6 +498,8 @@ def build_layers(spec, report, cache, out):
         # (Nafis, 2026-11-24). A single looped take keeps one steady character per layer.
         parts = parts[:1]
         z = seamless(xfade_chain(parts, rate, fade=0.4)[: int(MAX_LADDER_SECS * rate)], rate, 0.4)
+        if ly.get("hpf"):  # a band that must lose its bass (812 valves open: the bass vanishes)
+            z = Pedalboard([HighpassFilter(cutoff_frequency_hz=float(ly["hpf"]))])(z.astype(np.float32), rate)
         z = level(z, rate, pyln.Meter(rate), True, LOOP_LUFS)
         save(z, rate, os.path.join(dst, name + ".mp3"))
         info[name] = {k: ly[k] for k in ("mode", "speed", "gain", "what")}

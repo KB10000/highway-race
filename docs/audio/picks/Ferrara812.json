@@ -1,0 +1,4 @@
+{"by": "Claude (rpm-band character from Nafis's 2026-11-25 description; Nafis can override)", "date": "2026-11-25",
+ "picks": {"idle": 1, "on_low": 2, "on_midlow": 1, "on_midhigh": 1, "on_high": 3, "on_redline": 1,
+           "off_low": 2, "off_mid": 1, "off_high": 3, "rasp": 2, "limiter": 2, "blip": 3,
+           "backfire_single": 1, "shift_pop": 2, "pops_light": 1, "launch": 2}}

@@ -479,6 +479,48 @@ function TuneGarages.At(position: Vector3): Bay?
 	return nil
 end
 
+-- Payday (Nafis's AI 2026-11-24, core loop): stunt score used to turn into cash only when you
+-- escaped the police, so a player who just drives earned almost nothing. Now driving into a
+-- garage while NOT wanted cashes the run out, plus a "ride bonus" that grows +10% for every
+-- minute since you last banked (max +50%): keep riding to earn more, but a bust loses it all
+-- and a crash loses the combo. Escaping a chase still banks the run + the escape bonus.
+local RIDE_BONUS_PER_MIN = 0.10
+local RIDE_BONUS_MAX = 0.50
+local lastBankAt: { [Player]: number } = {}
+local scoringModule: any = nil
+local policeModule: any = nil
+local function payday(player: Player)
+	if not scoringModule then
+		local ok, s = pcall(require, script.Parent:WaitForChild("Scoring"))
+		local ok2, p = pcall(require, script.Parent:WaitForChild("Police"))
+		if not ok or not ok2 then
+			return
+		end
+		scoringModule, policeModule = s, p
+		scoringModule.Banked:Connect(function(who: Player)
+			lastBankAt[who] = os.clock()
+		end)
+	end
+	if policeModule.GetStars(player) > 0 then
+		return -- wanted: lose the cops first (that banks the run with the escape bonus)
+	end
+	local score = scoringModule.GetRunScore(player)
+	if score <= 0 then
+		return
+	end
+	local minutes = (os.clock() - (lastBankAt[player] or os.clock())) / 60
+	local bonusPct = math.clamp(minutes * RIDE_BONUS_PER_MIN, 0, RIDE_BONUS_MAX)
+	local base = math.floor(score / 9) -- Config ScorePerCash
+	scoringModule.Bank(player, math.floor(base * bonusPct))
+end
+
+Players.PlayerAdded:Connect(function(player)
+	lastBankAt[player] = os.clock()
+end)
+Players.PlayerRemoving:Connect(function(player)
+	lastBankAt[player] = nil
+end)
+
 -- Player attributes GarageTier / GarageName while their car is in a garage.
 function TuneGarages.Start()
 	task.spawn(function()
@@ -489,8 +531,12 @@ function TuneGarages.Start()
 				local bay = if car and #bays > 0 then TuneGarages.At(car:GetPivot().Position) else nil
 				local tier = bay and bay.tier
 				if player:GetAttribute("GarageTier") ~= tier then
+					local entering = tier ~= nil and player:GetAttribute("GarageTier") == nil
 					player:SetAttribute("GarageTier", tier)
 					player:SetAttribute("GarageName", bay and bay.name)
+					if entering then
+						task.spawn(payday, player)
+					end
 				end
 			end
 		end
