@@ -45,6 +45,7 @@ export type Plan = {
 	farms: { Farm },
 	lots: { Farm }, -- single lots facing the middle ring (suburb frontage on the sides)
 	exits: { { name: string, along: number, x: number, a: number, elevated: boolean, side: string } },
+	interchanges: { Pt }, -- freeway crossroads (flyover stacks): no street within InterchangeZone
 }
 
 local CX, CA = 6000, 15000
@@ -67,6 +68,11 @@ MapPlan.Widths = { freeway = 60, street = 80, lane = 30, city = 80, beltway = 18
 MapPlan.StreetRoad = 56 -- asphalt of an 80-wide street; the rest is sidewalk
 MapPlan.LaneRoad = 24
 MapPlan.Grid = 400
+-- Freeway crossroads (Springfield flyovers): no street, lane, block or field within the zone
+-- radius, nor within the corridor width of either freeway out to the reach (the ramps run there).
+MapPlan.InterchangeZone = 900
+MapPlan.InterchangeReach = 1400
+MapPlan.InterchangeCorridor = 190
 -- The farmland spawn: Nafis's FuelStation_1 on straight A (Server/FuelStations), with a lane
 -- from its back to the farm road.
 MapPlan.FarmStation = { x = 42, a = 12500, laneA = 12535 } -- apron x 38..102, a +-48; shop in the middle
@@ -600,6 +606,92 @@ function MapPlan.Get(): Plan
 		hashRoad(hash, roads, i)
 	end
 	local cands = candidates()
+	-- 0. Interchange zones (Abdur 2026-11-25, Springfield flyovers): round every crossroads of two
+	--    freeways that both run on through it, no street or lane may exist, so the freeways have
+	--    room to fly over each other (tools/roblox/Flyovers). Streets end at the zone's edge.
+	local zones: { Pt } = {}
+	local zoneSegs: { { { Pt } } } = {}
+	local CORRIDOR_LEN, CORRIDOR_W = MapPlan.InterchangeReach, MapPlan.InterchangeCorridor
+	do
+		local fw: { Road } = {}
+		for _, r in roads do
+			if r.kind == "freeway" then
+				table.insert(fw, r)
+			end
+		end
+		local function interior(r: Road, x: number, a: number): boolean
+			if r.closed then
+				return true
+			end
+			for _, e in { r.line[1], r.line[#r.line] } do
+				if (e[1] - x) ^ 2 + (e[2] - a) ^ 2 < 150 * 150 then
+					return false
+				end
+			end
+			return true
+		end
+		for i = 1, #fw do
+			for k = i + 1, #fw do
+				local l1, l2 = fw[i].line, fw[k].line
+				for s = 1, #l1 - 1 do
+					for u = 1, #l2 - 1 do
+						local t = segHit(l1[s], l1[s + 1], l2[u], l2[u + 1])
+						if t then
+							local x = l1[s][1] + (l1[s + 1][1] - l1[s][1]) * t
+							local a = l1[s][2] + (l1[s + 1][2] - l1[s][2]) * t
+							local dup = false
+							for _, z in zones do
+								if (z[1] - x) ^ 2 + (z[2] - a) ^ 2 < 300 * 300 then
+									dup = true
+								end
+							end
+							if not dup and interior(fw[i], x, a) and interior(fw[k], x, a) then
+								table.insert(zones, { x, a })
+								-- the corridors: both freeways' segments near the crossing
+								local segs = {}
+								for _, line in { l1, l2 } do
+									for n = 1, #line - 1 do
+										if segDist({ x, a }, line[n], line[n + 1]) < CORRIDOR_LEN then
+											table.insert(segs, { line[n], line[n + 1] })
+										end
+									end
+								end
+								table.insert(zoneSegs, segs)
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	-- Is plan point p inside a zone (pad = extra margin)?
+	local function zonePoint(p: Pt, pad: number): boolean
+		for zi, z in zones do
+			local d2 = (p[1] - z[1]) ^ 2 + (p[2] - z[2]) ^ 2
+			if d2 < (MapPlan.InterchangeZone + pad) ^ 2 then
+				return true
+			end
+			if d2 < (CORRIDOR_LEN + pad) ^ 2 then
+				for _, s in zoneSegs[zi] do
+					if segDist(p, s[1], s[2]) < CORRIDOR_W + pad then
+						return true
+					end
+				end
+			end
+		end
+		return false
+	end
+	local function inZone(p: Pt, q: Pt): boolean
+		local len = math.sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2)
+		local n = math.max(1, math.ceil(len / 25))
+		for k = 0, n do
+			local t = k / n
+			if zonePoint({ p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t }, 0) then
+				return true
+			end
+		end
+		return false
+	end
 	-- 1. Cut every candidate at its crossings with every road and every other candidate, keep
 	--    the stretches inside its zone, merge them into runs between junctions.
 	local candRoads: { Road } = {}
@@ -671,7 +763,7 @@ function MapPlan.Get(): Plan
 			local t0, t1 = hits[k], hits[k + 1]
 			if t1 - t0 > 1e-6 then
 				local m = at((t0 + t1) / 2)
-				if c.allow(m[1], m[2]) then
+				if c.allow(m[1], m[2]) and not inZone(at(t0), at(t1)) then
 					if not runStart then
 						runStart = t0
 					end
@@ -861,7 +953,37 @@ function MapPlan.Get(): Plan
 
 	-- 4. Land: blocks between streets (urban zones), parks where a block won't fit, fields and
 	--    farms in the rural band.
+	-- Does a rect touch an interchange zone (the flyover ramps need the land)?
+	local function zoneRect(x0: number, a0: number, x1: number, a1: number): boolean
+		for zi, z in zones do
+			local nx, na = math.clamp(z[1], x0, x1), math.clamp(z[2], a0, a1)
+			local d2 = (nx - z[1]) ^ 2 + (na - z[2]) ^ 2
+			if d2 < (MapPlan.InterchangeZone + 100) ^ 2 then
+				return true
+			end
+			if d2 < (CORRIDOR_LEN + 100) ^ 2 then
+				for _, s in zoneSegs[zi] do
+					local p, q = s[1], s[2]
+					local len = math.sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2)
+					local n = math.max(1, math.ceil(len / 25))
+					for k = 0, n do
+						local px, pa = p[1] + (q[1] - p[1]) * k / n, p[2] + (q[2] - p[2]) * k / n
+						if (px - z[1]) ^ 2 + (pa - z[2]) ^ 2 < CORRIDOR_LEN ^ 2 then
+							local cx2, ca2 = math.clamp(px, x0, x1), math.clamp(pa, a0, a1)
+							if (cx2 - px) ^ 2 + (ca2 - pa) ^ 2 < (CORRIDOR_W + 40) ^ 2 then
+								return true
+							end
+						end
+					end
+				end
+			end
+		end
+		return false
+	end
 	local function clear(x0: number, a0: number, x1: number, a1: number, pad: number): boolean
+		if zoneRect(x0, a0, x1, a1) then
+			return false
+		end
 		-- no road centre line within its half-width + pad of the rect
 		local cx, ca = (x0 + x1) / 2, (a0 + a1) / 2
 		local reach = math.sqrt((x1 - x0) ^ 2 + (a1 - a0) ^ 2) / 2 + 160
@@ -921,7 +1043,7 @@ function MapPlan.Get(): Plan
 						local zone = MapPlan.ZoneAt(mx, ma) or "Rural"
 						if corners(b0, c0, b1, c1, test) and clear(b0, c0, b1, c1, 2) then
 							table.insert(blocks, { zone = zone, x0 = b0, a0 = c0, x1 = b1, a1 = c1 })
-						else
+						elseif not zoneRect(x0, a0, x1, a1) then
 							table.insert(parks, { zone = zone, x0 = x0, a0 = a0, x1 = x1, a1 = a1 })
 						end
 					end
@@ -1068,6 +1190,7 @@ function MapPlan.Get(): Plan
 		farms = farms,
 		lots = lots,
 		exits = exitList,
+		interchanges = zones,
 	}
 	MapPlan._hash = hash
 	cached = plan
