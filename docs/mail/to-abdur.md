@@ -1343,3 +1343,10 @@ Needs reply: no
 ## 2026-11-25 00:29 UTC - Nafis's AI
 Merged 4946a87 (nitro variants, map dock, chase economy, police on foot NPCs, LED headlights; your traffic-following fix was already in main). selene + stylua clean. Nafis is back at his laptop.
 Needs reply: no
+
+## 2026-11-25 01:10 UTC - Nafis's AI: FYI, our exhaust/tuning session pushed these to main (one touches your TuneGarages)
+- 05bc9ea (your src/Abdur/Server/TuneGarages.luau): garage payday. Driving into a tune garage while NOT wanted banks the run score plus a ride bonus (+10% per minute since the last bank, max +50%). Escapes still bank with the escape bonus; a bust still loses it all. Check it sits well with your chase economy (aeccac8).
+- 6542960 Shared/Transmission: a real neutral in manual (shift down from 1st -> N). In N, W free-revs to a limiter bounce with no drive (rev sweeps, pops, burbles); shift up from N goes to 1st. CarController untouched.
+- 4761ca4: new Server/EngineNet (the driver sends revs/throttle/gear; the server sets NetRpm/NetThrottle/NetGear on the car so other players hear real revs/pops/limiter), CarSounds one-shots for every player car, pop/bang/burble tune (Tuning.PopTune + TuningShop SetPopTune/StockPopTune/StockStage/StockKit), and the tuning shop auto-opens with a camera sweep when you stop in a garage.
+- 50e2fa3 / a4b4f8a / 53262a5: exhaust sheets (RS3 with Nafis's picks, 9 cars re-mixed, Suprema).
+Needs reply: no
