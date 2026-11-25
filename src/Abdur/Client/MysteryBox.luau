@@ -2,8 +2,12 @@
 -- Mystery box screen (BOX menu button or the B key): pick a box, see the odds and your
 -- pity progress, open it. The server rolls (Server/MysteryBox); this only shows it:
 -- a strip of car cards races past and slows onto the win (one better card teases right
--- after it), then the reveal: the car turning in 3D under a beam in its rarity colour,
--- confetti from Epic, and for CALAMITY a blackout, red flash and shake.
+-- after it), then the reveal: the car turning in 3D under a beam in its rarity colour.
+-- Everything scales with the rarity (dramaFor): Legendary+ rolls longer, stalls just short
+-- of the win and creeps over (the near miss), charges up, then flashes, shakes, rings out
+-- shockwaves and confetti; CALAMITY adds a blackout and a red flash.
+-- The spin runs in its own thread with a watchdog: an error, a character reset or a stall
+-- jumps straight to the reveal (or closes), so the overlay can never get stuck.
 -- Legendary+ pulls by anyone pop a banner for the whole server.
 
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -28,9 +32,7 @@ local TOGGLE_KEY = Enum.KeyCode.B
 local CARD_WIDTH = 132 -- 108 on phones (set in Start)
 local CARD_HEIGHT = 170
 local CARD_GAP = 10
-local SPIN_TIME = 5.2
-local CONFETTI_FROM = "Epic"
-local FLASH_FROM = "Legendary" -- a rank-colour flash before the reveal
+local CRATE_TIME = 1.45 -- the lid beat before the roll (openCrate)
 local PREVIEW_ATTRIBUTE = "AbdurBoostPreview" -- local car attribute read by Client/BoostFX
 
 local boostById: { [string]: any } = {}
@@ -57,6 +59,92 @@ end
 local function rankIndex(rank: string): number
 	local info = rankInfo[rank]
 	return if info then info.index else 0
+end
+
+-- How big the show is for a rank. Each tier adds to the one below; Legendary and up are
+-- clearly the biggest (longer roll, near miss, charge-up, white flash, shake).
+type Drama = {
+	spinTime: number, -- seconds the strip races
+	tease: boolean, -- stall just short of the win, then creep over it
+	creep: number, -- seconds of that creep
+	pop: number, -- win card scale when it lands
+	flash: string, -- "none" | "soft" (rank colour) | "white" | "blackout"
+	rings: number, -- shockwave rings at the reveal
+	confetti: number,
+	shake: number, -- seconds
+	shakeStrength: number, -- pixels at the start of the shake
+	charge: number, -- seconds the screen dims and the card pulses before the reveal
+	titleScale: number, -- the rank title slams in from this scale
+	beamSpeed: number, -- degrees per second
+}
+
+local function dramaFor(rank: string): Drama
+	local tier = rankIndex(rank)
+	local drama: Drama = {
+		spinTime = 5.2,
+		tease = false,
+		creep = 0,
+		pop = 1.06,
+		flash = "none",
+		rings = 0,
+		confetti = 0,
+		shake = 0,
+		shakeStrength = 0,
+		charge = 0,
+		titleScale = 2.2,
+		beamSpeed = 25,
+	}
+	if tier >= rankIndex("Rare") then
+		drama.pop = 1.08
+		drama.rings = 1
+		drama.beamSpeed = 35
+	end
+	if tier >= rankIndex("Epic") then
+		drama.flash = "soft"
+		drama.confetti = 50
+		drama.rings = 2
+		drama.shake = 0.25
+		drama.shakeStrength = 6
+		drama.beamSpeed = 45
+	end
+	if tier >= rankIndex("Legendary") then
+		drama.spinTime = 6.4
+		drama.tease = true
+		drama.creep = 1.1
+		drama.pop = 1.11 -- the strip window is 190 tall: 1.117 is the most a 170 card can grow
+		drama.flash = "white"
+		drama.rings = 3
+		drama.confetti = 100
+		drama.shake = 0.6
+		drama.shakeStrength = 16
+		drama.charge = 0.7
+		drama.titleScale = 3
+		drama.beamSpeed = 70
+	end
+	if tier >= rankIndex("Mythic") then
+		drama.spinTime = 7
+		drama.creep = 1.4
+		drama.rings = 4
+		drama.confetti = 140
+		drama.shake = 0.9
+		drama.shakeStrength = 22
+		drama.charge = 0.9
+		drama.titleScale = 3.4
+		drama.beamSpeed = 95
+	end
+	if rank == "Calamity" then
+		drama.spinTime = 7.6
+		drama.creep = 1.8
+		drama.flash = "blackout"
+		drama.rings = 5
+		drama.confetti = 170
+		drama.shake = 1.4
+		drama.shakeStrength = 28
+		drama.charge = 1
+		drama.titleScale = 4
+		drama.beamSpeed = 120
+	end
+	return drama
 end
 
 local function play(id: string, volume: number, pitch: number)
@@ -432,6 +520,21 @@ function MysteryBox.Start()
 		NumberSequenceKeypoint.new(1, 0.9),
 	})
 	edgeFade.Parent = window
+	-- Rarity glow along the strip's edges, lit when the strip lands (Epic and up).
+	local windowGlow = stroke(window, Colors.Accent, 3)
+	windowGlow.Transparency = 1
+	-- Failsafe close: only shows if a spin runs well past its expected length.
+	local spinClose = UiKit.Button({
+		Name = "SpinClose",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -16, 0, 16),
+		Size = UDim2.fromOffset(44, 44),
+		BackgroundColor3 = Colors.Row,
+		Text = "X",
+		Visible = false,
+		ZIndex = 26,
+	})
+	spinClose.Parent = overlay
 
 	-- The crate: a 3D model in the window's spot that opens (lid lifts, camera orbits) before
 	-- the roll. Skip is not offered here, so the lid always gets its beat.
@@ -449,9 +552,6 @@ function MysteryBox.Start()
 	crateView.CurrentCamera = crateCamera
 	crateView.Parent = overlay
 	local crateModel: Model? = nil
-	local crateLight = Instance.new("PointLight")
-	crateLight.Brightness = 2
-	crateLight.Range = 24
 
 	-- Shows the crate for boxId: the lid lifts with an ease, the camera swings round to it.
 	local function openCrate(boxId: string)
@@ -460,6 +560,12 @@ function MysteryBox.Start()
 		end
 		local model, setOpen = CrateModel.Build(boxId)
 		model.Parent = crateView
+		-- A fresh light per crate. (One shared light used to be destroyed along with the
+		-- previous crate, so the second open of a session threw "Parent property of
+		-- PointLight is locked" here and left the spin overlay frozen on screen.)
+		local crateLight = Instance.new("PointLight")
+		crateLight.Brightness = 2
+		crateLight.Range = 24
 		crateLight.Parent = model.PrimaryPart
 		crateModel = model
 		window.Visible = false
@@ -524,6 +630,41 @@ function MysteryBox.Start()
 	beamAspect.AspectRatio = 1
 	beamAspect.Parent = beam
 	beam.Parent = reveal
+	-- A soft glow in the rarity colour behind the car: three stacked discs, pulsing.
+	local halo = frame({
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.4),
+		Size = UDim2.fromScale(0.5, 0.5),
+		BackgroundTransparency = 1,
+		ZIndex = 30,
+	})
+	local haloAspect = Instance.new("UIAspectRatioConstraint")
+	haloAspect.AspectRatio = 1
+	haloAspect.Parent = halo
+	local haloDiscs: { Frame } = {}
+	for index, scale in { 1, 0.72, 0.46 } do
+		local disc = frame({
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(scale, scale),
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			BackgroundTransparency = 1,
+			ZIndex = 30,
+		})
+		local round = Instance.new("UICorner")
+		round.CornerRadius = UDim.new(0.5, 0)
+		round.Parent = disc
+		disc.Parent = halo
+		haloDiscs[index] = disc
+	end
+	halo.Parent = reveal
+	-- Shockwave rings and the reveal card's pieces live here so a close clears them.
+	local ringLayer = frame({
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ZIndex = 33,
+	})
+	ringLayer.Parent = reveal
 	local viewport = Instance.new("ViewportFrame")
 	viewport.AnchorPoint = Vector2.new(0.5, 0.5)
 	viewport.Position = UDim2.fromScale(0.5, 0.4)
@@ -550,6 +691,39 @@ function MysteryBox.Start()
 	revealRank.Parent = reveal
 	local revealScale = Instance.new("UIScale")
 	revealScale.Parent = revealRank
+	-- The reveal card: a rarity-framed plate under the car with the name and notes on it.
+	local revealCard = frame({
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0.625),
+		Size = UDim2.fromScale(if compact then 0.9 else 0.5, 0.16),
+		BackgroundColor3 = Colors.Row,
+		BackgroundTransparency = 0.1,
+		ZIndex = 31,
+	})
+	UiKit.Corner(revealCard, 14)
+	local revealCardStroke = stroke(revealCard, Colors.Accent, 3)
+	local revealCardGradient = Instance.new("UIGradient")
+	revealCardGradient.Rotation = 90
+	revealCardGradient.Parent = revealCard
+	local revealCardScale = Instance.new("UIScale")
+	revealCardScale.Parent = revealCard
+	-- The won paint's swatch on the card's left (paint crates only).
+	local revealSwatch = frame({
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 14, 0.5, 0),
+		Size = UDim2.fromScale(0.6, 0.6),
+		Visible = false,
+		ZIndex = 32,
+	})
+	local swatchAspect = Instance.new("UIAspectRatioConstraint")
+	swatchAspect.AspectRatio = 1
+	swatchAspect.Parent = revealSwatch
+	local swatchRound = Instance.new("UICorner")
+	swatchRound.CornerRadius = UDim.new(0.5, 0)
+	swatchRound.Parent = revealSwatch
+	local revealSwatchStroke = stroke(revealSwatch, Colors.Accent, 3)
+	revealSwatch.Parent = revealCard
+	revealCard.Parent = reveal
 	local revealName = UiKit.Text({
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.fromScale(0.5, 0.64),
@@ -1155,8 +1329,8 @@ function MysteryBox.Start()
 	end
 
 	local confetti: { { piece: Frame, velocity: Vector2, spin: number } } = {}
-	local function burstConfetti(color: Color3)
-		for _ = 1, 70 do
+	local function burstConfetti(color: Color3, count: number)
+		for _ = 1, count do
 			local piece = frame({
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.fromScale(0.5, 0.38),
@@ -1175,7 +1349,43 @@ function MysteryBox.Start()
 		end
 	end
 
+	-- Shockwave rings from the middle of the screen, one every 0.14 s.
+	local function burstRings(color: Color3, count: number)
+		for index = 1, count do
+			task.delay((index - 1) * 0.14, function()
+				if not reveal.Visible then
+					return
+				end
+				local ring = frame({
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.fromScale(0.5, 0.4),
+					Size = UDim2.fromScale(0.05, 0.05),
+					BackgroundTransparency = 1,
+					ZIndex = 33,
+				})
+				local aspect = Instance.new("UIAspectRatioConstraint")
+				aspect.AspectRatio = 1
+				aspect.Parent = ring
+				local round = Instance.new("UICorner")
+				round.CornerRadius = UDim.new(0.5, 0)
+				round.Parent = ring
+				local edge = stroke(ring, if index % 2 == 0 then Color3.new(1, 1, 1) else color, 6)
+				ring.Parent = ringLayer
+				local info = TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+				TweenService:Create(ring, info, { Size = UDim2.fromScale(1.4, 1.4) }):Play()
+				TweenService:Create(edge, info, { Transparency = 1, Thickness = 1 }):Play()
+				task.delay(1, function()
+					ring:Destroy()
+				end)
+			end)
+		end
+	end
+
 	local shakeUntil = 0
+	local shakeLength = 1
+	local shakeStrength = 0
+	local haloStrength = 0 -- 0 (none) .. 1 (Calamity): how bright the glow behind the car pulses
+	local beamSpeed = 25
 	-- Skipping the spin is a Robux game pass (Config.SkipSpinPassId; 0 = off for all).
 	-- Cosmetic only, so a client-side ownership check is enough.
 	local passId: number = Config.SkipSpinPassId or 0
@@ -1215,11 +1425,12 @@ function MysteryBox.Start()
 		end
 	end
 	skipButton.Activated:Connect(trySkip)
-	local function showReveal(result: Names.BoxResult)
+	-- quick = the failsafe path (error, reset, stall): no pauses, straight to the result.
+	local function showReveal(result: Names.BoxResult, quick: boolean?)
 		local win = result.card :: Names.BoxCard
 		local color = rankColor(win.rank)
-		local big = rankIndex(win.rank) >= rankIndex(CONFETTI_FROM)
-		local calamity = win.rank == "Calamity"
+		local drama = dramaFor(win.rank)
+		local tier = rankIndex(win.rank)
 		local nitroWin = mode == "NitroCrates"
 		revealRank.Text = (rankInfo[win.rank] and rankInfo[win.rank].name or win.rank):upper()
 			.. (if nitroWin then " NITRO" elseif win.color then " PAINT" else "")
@@ -1237,54 +1448,86 @@ function MysteryBox.Start()
 		end
 		revealNote.Text = table.concat(notes, "  |  ")
 		beam.BackgroundColor3 = color
-		if nitroWin then
-			-- A nitro: a dark showroom car with a glowing jet in the variant's colours.
-			showCar(if state and state.vehicleId then state.vehicleId else "ElantisN", Color3.fromRGB(26, 26, 32))
-			local variant = boostById[win.carId]
-			if spinModel and variant then
-				local box, size = spinModel:GetBoundingBox()
-				local length = math.max(size.X, size.Z)
-				local rear = box * CFrame.new(0, -size.Y * 0.15, length / 2)
-				for _, layer in { { variant.Edge, 1.6, 0.35 }, { variant.Core, 0.8, 0 } } do
-					local jet = Instance.new("Part")
-					jet.Shape = Enum.PartType.Cylinder
-					jet.Anchored = true
-					jet.Material = Enum.Material.Neon
-					jet.Color = Color3.fromRGB(layer[1][1], layer[1][2], layer[1][3])
-					jet.Transparency = layer[3]
-					jet.Size = Vector3.new(length * 0.45, layer[2], layer[2])
-					jet.CFrame = rear * CFrame.new(0, 0, length * 0.22) * CFrame.Angles(0, math.rad(90), 0)
-					jet.Parent = spinModel
-				end
-			end
-		elseif win.color then
-			-- A paint: show it on the car you drive (or a showroom car if you are not in one).
-			local carId = if state and state.vehicleId then state.vehicleId else "ElantisN"
-			showCar(carId, Color3.fromRGB(win.color[1], win.color[2], win.color[3]))
+		beamSpeed = drama.beamSpeed
+		haloStrength = math.clamp((tier - 2) / 5, 0, 1)
+		for _, disc in haloDiscs do
+			disc.BackgroundColor3 = color
+		end
+		revealCardStroke.Color = color
+		revealCardGradient.Color = ColorSequence.new(Colors.Row, color:Lerp(Colors.Row, 0.6))
+		if win.color then
+			revealSwatch.Visible = true
+			revealSwatch.BackgroundColor3 = Color3.fromRGB(win.color[1], win.color[2], win.color[3])
+			revealSwatchStroke.Color = color
 		else
-			showCar(win.carId, color)
+			revealSwatch.Visible = false
+		end
+		local ok, err = pcall(function()
+			if nitroWin then
+				-- A nitro: a dark showroom car with a glowing jet in the variant's colours.
+				showCar(if state and state.vehicleId then state.vehicleId else "ElantisN", Color3.fromRGB(26, 26, 32))
+				local variant = boostById[win.carId]
+				if spinModel and variant then
+					local box, size = spinModel:GetBoundingBox()
+					local length = math.max(size.X, size.Z)
+					local rear = box * CFrame.new(0, -size.Y * 0.15, length / 2)
+					for _, layer in { { variant.Edge, 1.6, 0.35 }, { variant.Core, 0.8, 0 } } do
+						local jet = Instance.new("Part")
+						jet.Shape = Enum.PartType.Cylinder
+						jet.Anchored = true
+						jet.Material = Enum.Material.Neon
+						jet.Color = Color3.fromRGB(layer[1][1], layer[1][2], layer[1][3])
+						jet.Transparency = layer[3]
+						jet.Size = Vector3.new(length * 0.45, layer[2], layer[2])
+						jet.CFrame = rear * CFrame.new(0, 0, length * 0.22) * CFrame.Angles(0, math.rad(90), 0)
+						jet.Parent = spinModel
+					end
+				end
+			elseif win.color then
+				-- A paint: show it on the car you drive (or a showroom car if you are not in one).
+				local carId = if state and state.vehicleId then state.vehicleId else "ElantisN"
+				showCar(carId, Color3.fromRGB(win.color[1], win.color[2], win.color[3]))
+			else
+				showCar(win.carId, color)
+			end
+		end)
+		if not ok then
+			-- The 3D car is a garnish: never let it block the reveal.
+			warn(`[MysteryBox] reveal car failed: {err}`)
 		end
 
-		if calamity then
-			-- Blackout, then a red flash and a shake.
+		if drama.flash == "blackout" then
+			-- Blackout, then a red flash.
 			flash.BackgroundColor3 = Color3.new(0, 0, 0)
 			flash.BackgroundTransparency = 0
 			play("rbxasset://sounds/bass.wav", 0.8, 0.45)
-			task.wait(0.9)
+			if not quick then
+				task.wait(0.9)
+			end
 			flash.BackgroundColor3 = color
-			flash.BackgroundTransparency = 0.1
-			TweenService:Create(flash, TweenInfo.new(1.2, Enum.EasingStyle.Quad), { BackgroundTransparency = 1 }):Play()
-			shakeUntil = os.clock() + 1.2
-		elseif rankIndex(win.rank) >= rankIndex(FLASH_FROM) then
+			flash.BackgroundTransparency = 0.05
+			TweenService:Create(flash, TweenInfo.new(1.4, Enum.EasingStyle.Quad), { BackgroundTransparency = 1 }):Play()
+		elseif drama.flash == "white" then
 			-- Legendary / Mythic: a white-hot flash fading into the rank colour.
 			flash.BackgroundColor3 = Color3.new(1, 1, 1)
 			flash.BackgroundTransparency = 0
-			TweenService:Create(flash, TweenInfo.new(0.7, Enum.EasingStyle.Quad), {
-				BackgroundTransparency = 1,
-				BackgroundColor3 = color,
-			}):Play()
-			shakeUntil = os.clock() + 0.5
+			TweenService
+				:Create(flash, TweenInfo.new(if tier >= rankIndex("Mythic") then 1.1 else 0.8, Enum.EasingStyle.Quad), {
+					BackgroundTransparency = 1,
+					BackgroundColor3 = color,
+				})
+				:Play()
+		elseif drama.flash == "soft" then
+			-- Epic: a quick wash of the rank colour.
+			flash.BackgroundColor3 = color
+			flash.BackgroundTransparency = 0.45
+			TweenService:Create(flash, TweenInfo.new(0.5, Enum.EasingStyle.Quad), { BackgroundTransparency = 1 }):Play()
+		else
+			flash.BackgroundTransparency = 1
 		end
+		shakeLength = math.max(drama.shake, 0.01)
+		shakeStrength = drama.shakeStrength
+		shakeUntil = os.clock() + drama.shake
 		local price = nil
 		for _, box in (state and state.boxes or {}) :: { any } do
 			if box.id == selected then
@@ -1294,16 +1537,262 @@ function MysteryBox.Start()
 		again.Text = if result.preview or not price then "OPEN AGAIN" else `OPEN AGAIN  {UiKit.FormatCash(price)}`
 		reveal.Visible = true
 		overlay.Visible = false
-		revealScale.Scale = 2.2
+		revealScale.Scale = drama.titleScale
 		TweenService:Create(revealScale, TweenInfo.new(0.45, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+		revealCardScale.Scale = 0.4
+		TweenService:Create(revealCardScale, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			Scale = 1,
+		}):Play()
 		play(
 			"rbxasset://sounds/victory.wav",
-			if big then 0.5 else 0.3,
-			if calamity then 0.7 else 1 + rankIndex(win.rank) * 0.03
+			if drama.confetti > 0 then 0.5 else 0.3,
+			if win.rank == "Calamity" then 0.7 else 1 + tier * 0.03
 		)
-		if big then
-			burstConfetti(color)
+		if tier >= rankIndex("Legendary") then
+			play("rbxasset://sounds/bass.wav", 0.6, 0.8)
 		end
+		burstRings(color, drama.rings)
+		if drama.confetti > 0 then
+			burstConfetti(color, drama.confetti)
+		end
+	end
+
+	-- Spin lifecycle: the whole show runs in spinThread. abortSpin (error, reset, watchdog,
+	-- failsafe X) cancels it and jumps to the reveal of the result the server already gave.
+	local spinToken = 0
+	local spinThread: thread? = nil
+	local pendingOutcome: Names.BoxResult? = nil
+	local spinJunk: { any } = {} -- connections / instances the running spin made
+	local setOpen: (boolean) -> ()
+
+	local function clearSpinJunk()
+		for _, item in spinJunk do
+			if typeof(item) == "RBXScriptConnection" then
+				item:Disconnect()
+			elseif typeof(item) == "Instance" then
+				item:Destroy()
+			end
+		end
+		table.clear(spinJunk)
+	end
+
+	local function resetSpinScreen()
+		clearSpinJunk()
+		skipSpin = nil
+		skipHint.Visible = false
+		spinClose.Visible = false
+		crateView.Visible = false
+		window.Visible = true
+		window.Position = UDim2.fromScale(0.5, 0.45)
+		windowGlow.Transparency = 1
+		windowGlow.Thickness = 3
+		for _, arrow in pointers do
+			arrow.Visible = true
+		end
+		overlay.Visible = false
+		overlay.BackgroundTransparency = 0.25
+		flash.BackgroundTransparency = 1
+	end
+
+	local function abortSpin(why: string)
+		spinToken += 1
+		local thread = spinThread
+		spinThread = nil
+		if thread and thread ~= coroutine.running() and coroutine.status(thread) ~= "dead" then
+			pcall(task.cancel, thread)
+		end
+		resetSpinScreen()
+		local outcome = pendingOutcome
+		pendingOutcome = nil
+		if outcome and not reveal.Visible then
+			warn(`[MysteryBox] spin cut short ({why}): showing the result`)
+			local ok, err = pcall(showReveal, outcome, true)
+			if ok then
+				return
+			end
+			warn(`[MysteryBox] reveal failed: {err}`)
+			reveal.Visible = false
+			status.Text = `You got {outcome.card and outcome.card.carName or "your prize"}!`
+		end
+		if not reveal.Visible then
+			spinning = false
+			setOpen(true)
+		end
+	end
+	spinClose.Activated:Connect(function()
+		abortSpin("closed")
+	end)
+
+	-- The show for one result: crate lid, the strip (with a near miss for Legendary+),
+	-- the landing, the charge-up, the reveal. Runs inside spinThread.
+	local function runSpin(outcome: Names.BoxResult, boxId: string, token: number)
+		local win = outcome.card :: Names.BoxCard
+		local drama = dramaFor(win.rank)
+		local winColor = rankColor(win.rank)
+
+		-- Build the strip and race it to the win.
+		for _, child in strip:GetChildren() do
+			child:Destroy()
+		end
+		local reel = outcome.reel :: { Names.BoxCard }
+		for index, info in reel do
+			newCard(info, index).Parent = strip
+		end
+		local stop = outcome.stop or #reel
+		local step = CARD_WIDTH + CARD_GAP
+		-- Don't always stop dead centre (less wobble on a near miss: it lands cleanly).
+		local jitter = (math.random() - 0.5) * CARD_WIDTH * (if drama.tease then 0.3 else 0.6)
+		local finalX = -((stop - 1) * step + CARD_WIDTH / 2 + jitter)
+		-- Near miss: the strip stalls with the marker just short of the win card...
+		local stallX = -((stop - 1) * step - CARD_GAP / 2 - 3)
+		strip.Position = UDim2.new(0.5, 0, 0, 10)
+		overlay.BackgroundTransparency = 0.25
+		windowGlow.Transparency = 1
+		windowGlow.Thickness = 3
+		overlay.Visible = true
+		panel.Visible = false
+		openCrate(boxId)
+		if spinToken ~= token then
+			return
+		end
+		skipHint.Text = skipText()
+		skipHint.Visible = true
+
+		local function markUnder(x: number)
+			-- The marker and arrows take the colour of the card they're over.
+			local card = reel[math.floor(-x / step) + 1]
+			local color = if card then rankColor(card.rank) else Colors.Accent
+			marker.BackgroundColor3 = color
+			for _, arrow in pointers do
+				arrow.TextColor3 = color
+			end
+		end
+		markUnder(0)
+
+		local position = Instance.new("NumberValue")
+		position.Value = 0
+		table.insert(spinJunk, position)
+		local lastCard = 0
+		table.insert(
+			spinJunk,
+			position.Changed:Connect(function(x: number)
+				strip.Position = UDim2.new(0.5, x, 0, 10)
+				local under = math.floor(-x / step)
+				if under ~= lastCard then
+					lastCard = under
+					markUnder(x)
+					-- Ticks climb in pitch as the strip slows: the tension builds.
+					local done = math.clamp(x / finalX, 0, 1)
+					play("rbxasset://sounds/electronicpingshort.wav", 0.18, 1.25 + done * 0.45 + math.random() * 0.05)
+				end
+			end)
+		)
+		local skipped = false
+		local current: Tween? = nil
+		skipSpin = function()
+			skipped = true
+			if current then
+				current:Cancel()
+			end
+		end
+		local function glide(target: number, seconds: number, style: Enum.EasingStyle)
+			if skipped then
+				return
+			end
+			local tween = TweenService:Create(position, TweenInfo.new(seconds, style, Enum.EasingDirection.Out), {
+				Value = target,
+			})
+			current = tween
+			tween:Play()
+			tween.Completed:Wait()
+			current = nil
+		end
+		if drama.tease then
+			glide(stallX, drama.spinTime, Enum.EasingStyle.Quint)
+			if not skipped then
+				-- ...hangs there, the win card glowing next door...
+				local nextCard = strip:FindFirstChild(`Card{stop}`)
+				local edge = nextCard and nextCard:FindFirstChildOfClass("UIStroke")
+				if edge then
+					TweenService
+						:Create(edge, TweenInfo.new(0.3, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, 1, true), {
+							Thickness = 6,
+						})
+						:Play()
+				end
+				play("rbxasset://sounds/electronicpingshort.wav", 0.3, 0.6)
+				task.wait(0.45)
+			end
+			-- ...then creeps over onto it.
+			glide(finalX, drama.creep, Enum.EasingStyle.Sine)
+		else
+			glide(finalX, drama.spinTime, Enum.EasingStyle.Quint)
+		end
+		skipSpin = nil
+		clearSpinJunk()
+		strip.Position = UDim2.new(0.5, finalX, 0, 10) -- a skip lands here too
+		markUnder(finalX)
+		skipHint.Visible = false
+
+		-- The winning card pops (bigger for better ranks) and the strip lights up.
+		local winCard = strip:FindFirstChild(`Card{stop}`)
+		if winCard then
+			local pop = Instance.new("UIScale")
+			pop.Parent = winCard
+			TweenService:Create(pop, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+				Scale = drama.pop,
+			}):Play()
+			local edge = winCard:FindFirstChildOfClass("UIStroke")
+			if edge then
+				TweenService:Create(edge, TweenInfo.new(0.25), { Thickness = 5 }):Play()
+			end
+		end
+		if drama.flash ~= "none" then
+			windowGlow.Color = winColor
+			windowGlow.Transparency = 0
+		end
+		play("rbxasset://sounds/electronicpingshort.wav", 0.35, 0.9)
+		if drama.shake > 0 then
+			-- A jolt of the strip on landing.
+			local started = os.clock()
+			table.insert(
+				spinJunk,
+				RunService.RenderStepped:Connect(function()
+					local left = 1 - (os.clock() - started) / 0.35
+					if left <= 0 then
+						window.Position = UDim2.fromScale(0.5, 0.45)
+						return
+					end
+					local s = drama.shakeStrength * 0.6 * left
+					window.Position = UDim2.new(0.5, (math.random() - 0.5) * s, 0.45, (math.random() - 0.5) * s)
+				end)
+			)
+		end
+		task.wait(0.55)
+		if drama.charge > 0 then
+			-- Charge-up: the world behind the strip goes dark, the card's frame and the strip's
+			-- glow throb, a low hum climbs.
+			TweenService:Create(overlay, TweenInfo.new(drama.charge, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+				BackgroundTransparency = 0.02,
+			}):Play()
+			local throb = TweenInfo.new(drama.charge / 4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, 1, true)
+			local edge = winCard and winCard:FindFirstChildOfClass("UIStroke")
+			if edge then
+				TweenService:Create(edge, throb, { Thickness = 9 }):Play()
+			end
+			TweenService:Create(windowGlow, throb, { Thickness = 7 }):Play()
+			play("rbxasset://sounds/bass.wav", 0.5, 0.6)
+			task.wait(drama.charge)
+		end
+		clearSpinJunk()
+		window.Position = UDim2.fromScale(0.5, 0.45)
+		windowGlow.Transparency = 1
+		if spinToken ~= token then
+			return
+		end
+		pendingOutcome = nil
+		spinThread = nil
+		showReveal(outcome)
 	end
 
 	function MysteryBox._open(boxId: string)
@@ -1337,85 +1826,38 @@ function MysteryBox.Start()
 		end
 		status.Text = ""
 
-		-- Build the strip and race it to the win.
-		for _, child in strip:GetChildren() do
-			child:Destroy()
-		end
-		for index, info in outcome.reel do
-			newCard(info, index).Parent = strip
-		end
-		local reel = outcome.reel
-		local stop = outcome.stop or #reel
-		local step = CARD_WIDTH + CARD_GAP
-		local jitter = (math.random() - 0.5) * CARD_WIDTH * 0.6 -- don't always stop dead centre
-		local finalX = -((stop - 1) * step + CARD_WIDTH / 2 + jitter)
-		strip.Position = UDim2.new(0.5, 0, 0, 10)
-		overlay.Visible = true
-		openCrate(boxId)
-		skipHint.Text = skipText()
-		skipHint.Visible = true
-		panel.Visible = false
-
-		local function markUnder(x: number)
-			-- The marker and arrows take the colour of the card they're over.
-			local card = reel[math.floor(-x / step) + 1]
-			local color = if card then rankColor(card.rank) else Colors.Accent
-			marker.BackgroundColor3 = color
-			for _, arrow in pointers do
-				arrow.TextColor3 = color
-			end
-		end
-		markUnder(0)
-
-		local progress = Instance.new("NumberValue")
-		progress.Value = 0
-		local lastCard = 0
-		local connection = progress.Changed:Connect(function(value: number)
-			local x = finalX * value
-			strip.Position = UDim2.new(0.5, x, 0, 10)
-			local under = math.floor(-x / step)
-			if under ~= lastCard then
-				lastCard = under
-				markUnder(x)
-				-- Ticks climb in pitch as the strip slows: the tension builds.
-				play("rbxasset://sounds/electronicpingshort.wav", 0.18, 1.25 + value * 0.45 + math.random() * 0.05)
+		spinToken += 1
+		local token = spinToken
+		pendingOutcome = outcome
+		local drama = dramaFor((outcome.card :: Names.BoxCard).rank)
+		-- Longest honest run: lid + roll + stall + creep + landing + charge + blackout.
+		local expected = CRATE_TIME + drama.spinTime + 0.45 + drama.creep + 0.55 + drama.charge + 1
+		-- Watchdog: a spin that runs well past that gets an X, then is finished for you.
+		task.delay(expected + 2, function()
+			if spinToken == token and spinning and not reveal.Visible then
+				spinClose.Visible = true
 			end
 		end)
-		local tween =
-			TweenService:Create(progress, TweenInfo.new(SPIN_TIME, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-				Value = 1,
-			})
-		skipSpin = function()
-			tween:Cancel()
-		end
-		tween:Play()
-		tween.Completed:Wait()
-		skipSpin = nil
-		connection:Disconnect()
-		progress:Destroy()
-		strip.Position = UDim2.new(0.5, finalX, 0, 10) -- a skip lands here too
-		markUnder(finalX)
-		skipHint.Visible = false
-
-		-- The winning card pops before the reveal.
-		local winCard = strip:FindFirstChild(`Card{stop}`)
-		if winCard then
-			local pop = Instance.new("UIScale")
-			pop.Parent = winCard
-			TweenService:Create(pop, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-				Scale = 1.1,
-			}):Play()
-			local edge = winCard:FindFirstChildOfClass("UIStroke")
-			if edge then
-				TweenService:Create(edge, TweenInfo.new(0.25), { Thickness = 5 }):Play()
+		task.delay(expected + 5, function()
+			if spinToken == token and spinning and not reveal.Visible then
+				abortSpin("watchdog")
 			end
+		end)
+		local thread = task.spawn(function()
+			local done, err = xpcall(runSpin, debug.traceback, outcome, boxId, token)
+			if not done then
+				warn(`[MysteryBox] spin failed: {err}`)
+				if spinToken == token then
+					abortSpin("error")
+				end
+			end
+		end)
+		if spinToken == token and coroutine.status(thread) ~= "dead" then
+			spinThread = thread
 		end
-		play("rbxasset://sounds/electronicpingshort.wav", 0.35, 0.9)
-		task.wait(0.55)
-		showReveal(outcome)
 	end
 
-	local function setOpen(open: boolean)
+	setOpen = function(open: boolean)
 		if open then
 			refresh()
 		end
@@ -1428,12 +1870,24 @@ function MysteryBox.Start()
 			bit.piece:Destroy()
 		end
 		table.clear(confetti)
+		for _, child in ringLayer:GetChildren() do
+			child:Destroy()
+		end
+		shakeUntil = 0
+		flash.BackgroundTransparency = 1
 		spinning = false
 		-- Back to the menu; a re-open hides it again once the strip starts (and if the
 		-- server says no, e.g. not enough cash, the reason shows there).
 		setOpen(true)
 	end
 	collect.Activated:Connect(closeReveal)
+	-- A character reset mid-spin skips to the result (the GUI itself survives: ResetOnSpawn
+	-- is off), so nothing is left half-shown over the respawned player.
+	player.CharacterAdded:Connect(function()
+		if spinning and not reveal.Visible then
+			abortSpin("respawn")
+		end
+	end)
 	again.Activated:Connect(function()
 		closeReveal()
 		task.spawn(MysteryBox._open, selected)
@@ -1512,7 +1966,14 @@ function MysteryBox.Start()
 			spinCentre + Vector3.new(math.sin(angle) * spinRadius, spinRadius * 0.3, math.cos(angle) * spinRadius),
 			spinCentre
 		)
-		beam.Rotation = (beam.Rotation + dt * 25) % 360
+		beam.Rotation = (beam.Rotation + dt * beamSpeed) % 360
+		-- The glow behind the car breathes; brighter and faster for better ranks.
+		local pulse = 0.5 + 0.5 * math.sin(os.clock() * (2 + haloStrength * 3))
+		for index, disc in haloDiscs do
+			disc.BackgroundTransparency = if haloStrength <= 0
+				then 1
+				else 1 - haloStrength * (0.12 + 0.1 * index) * (0.7 + 0.3 * pulse)
+		end
 		for i = #confetti, 1, -1 do
 			local bit = confetti[i]
 			bit.velocity += Vector2.new(0, 1100 * dt)
@@ -1524,11 +1985,16 @@ function MysteryBox.Start()
 			end
 		end
 		if os.clock() < shakeUntil then
-			local strength = (shakeUntil - os.clock()) * 14
-			revealRank.Position =
-				UDim2.new(0.5, (math.random() - 0.5) * strength, 0.08, (math.random() - 0.5) * strength)
+			-- The whole reveal shakes, fading out over the rank's shake time.
+			local strength = shakeStrength * (shakeUntil - os.clock()) / shakeLength
+			local dx, dy = (math.random() - 0.5) * strength, (math.random() - 0.5) * strength
+			revealRank.Position = UDim2.new(0.5, dx, 0.08, dy)
+			viewport.Position = UDim2.new(0.5, dx * 0.6, 0.4, dy * 0.6)
+			revealCard.Position = UDim2.new(0.5, dx * 0.4, 0.625, dy * 0.4)
 		else
 			revealRank.Position = UDim2.fromScale(0.5, 0.08)
+			viewport.Position = UDim2.fromScale(0.5, 0.4)
+			revealCard.Position = UDim2.fromScale(0.5, 0.625)
 		end
 	end)
 end
