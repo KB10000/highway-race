@@ -13,11 +13,12 @@ export type Mode = "Auto" | "Manual"
 
 export type State = {
 	mode: Mode,
-	gear: number, -- 1..GEARS
+	gear: number, -- 1..GEARS, or 0 = neutral (manual only)
 	rpm: number,
 	reverse: boolean,
 	shiftUntil: number, -- os.clock() until which power is cut for a shift
 	shiftedAt: number, -- os.clock() of the last shift (for the shifter animation)
+	lastUpdate: number, -- os.clock() of the last Update (neutral free-revving needs dt)
 }
 
 local Transmission = {}
@@ -32,6 +33,7 @@ function Transmission.new(mode: Mode?): State
 		reverse = false,
 		shiftUntil = 0,
 		shiftedAt = 0,
+		lastUpdate = 0,
 	}
 end
 
@@ -72,10 +74,19 @@ function Transmission.ShiftUp(state: State, now: number): boolean
 	return true
 end
 
--- Manual shift down. Refused (returns false) if it would over-rev the engine.
+-- Manual shift down. Refused (returns false) if it would over-rev the engine. Below 1st is
+-- neutral (manual only): the engine free-revs with W, so rev sweeps, burbles and pops work in N.
 function Transmission.ShiftDown(state: State, maxSpeed: number, speed: number, now: number): boolean
-	if state.gear <= 1 then
+	if state.gear <= 0 then
 		return false
+	end
+	if state.gear == 1 then
+		if state.mode ~= "Manual" then
+			return false
+		end
+		state.gear = 0
+		state.shiftedAt = now
+		return true
 	end
 	if math.abs(speed) > Transmission.GearTop(maxSpeed, state.gear - 1) * 1.02 then
 		return false
@@ -94,6 +105,24 @@ function Transmission.Update(
 	now: number
 ): (number, number)
 	state.reverse = speed < -0.5
+	local dt = math.clamp(now - state.lastUpdate, 0, 0.1)
+	state.lastUpdate = now
+	if state.gear == 0 and state.mode ~= "Manual" then
+		state.gear = 1 -- switched to Auto while in neutral
+	end
+
+	-- Neutral: no drive at all; W revs the engine on its own (quick to rise, slower to fall)
+	-- and bounces off the limiter at redline. The speed cap of 0 lets the car coast down.
+	if state.gear == 0 and not state.reverse then
+		local target = T.IdleRPM + math.clamp(throttle, 0, 1) * (T.RedlineRPM * 1.04 - T.IdleRPM)
+		local rate = if target > state.rpm then 9 else 3.5
+		state.rpm += (target - state.rpm) * math.min(rate * dt, 1)
+		if throttle > 0.9 and state.rpm > T.RedlineRPM * 0.985 then
+			state.rpm = T.RedlineRPM * 0.93 -- limiter cut
+		end
+		state.rpm = math.clamp(state.rpm, T.IdleRPM, T.RedlineRPM)
+		return 0, 0
+	end
 
 	if state.reverse then
 		state.rpm = T.IdleRPM
@@ -136,7 +165,9 @@ end
 function Transmission.GearLabel(state: State, speed: number): string
 	if state.reverse then
 		return "R"
-	elseif math.abs(speed) < 0.5 and state.gear == 1 then
+	elseif state.gear == 0 then
+		return "N"
+	elseif state.mode == "Auto" and math.abs(speed) < 0.5 and state.gear == 1 then
 		return "N"
 	end
 	return tostring(state.gear)
