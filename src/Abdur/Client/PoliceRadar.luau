@@ -1,11 +1,14 @@
 --!strict
--- Police radar: a narrow top-down strip of the highway on the left edge, shown only while
--- the player is wanted. The player is a white arrow; police and their traps are marks:
---   red dot = cruiser, purple dot = interceptor, white bar = roadblock car,
---   orange tick = sawhorse, yellow bar = spike strip, dim grey = traffic on your side.
--- Cruisers blink red / blue; the ends of the strip fade like a scope.
+-- Police radar: a slim top-down strip of your carriageway docked beside the minimap
+-- (Shared/HudDock), shown only while the player is wanted. The player is a white arrow;
+-- police and their traps are marks:
+--   red / blue dot = cruiser, purple dot = interceptor, red bar = roadblock car,
+--   orange tick = sawhorse, amber bar = spike strip, dim grey = traffic on your side.
 -- Range: RANGE_BEHIND studs behind to RANGE_AHEAD ahead, so roadblocks and spikes show
 -- before they're on screen. Reads replicated police models; no extra network traffic.
+-- Trap warnings (Abdur 2026-11-24: small, blinking and highlighted, not a big banner):
+-- up to three chips next to the radar, nearest first: icon, distance in metres and an
+-- arrow pointing at the trap from the camera's view.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -15,6 +18,7 @@ local RunService = game:GetService("RunService")
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Names = require(AbdurShared.Names)
+local HudDock = require(AbdurShared:WaitForChild("HudDock"))
 local UiKit = require(script.Parent.UiKit)
 
 local Highway = Contract.Highway
@@ -24,17 +28,19 @@ local RANGE_BEHIND = 150
 local RANGE_AHEAD = 650
 local UPDATE_INTERVAL = 1 / 20
 local WARNING_RANGE = 350 -- studs ahead at which a roadblock or spike strip is announced
+local SAME_TRAP = 45 -- trap pieces closer than this (along the road) are one warning
+local STUDS_TO_METRES = 0.28 -- same scale as the map's waypoint distance
 
 local COLORS = {
-	Road = Color3.fromRGB(28, 28, 32),
-	LaneLine = Color3.fromRGB(80, 80, 88),
+	Road = HudDock.Colors.Glass,
+	LaneLine = Color3.fromRGB(120, 124, 136),
 	Player = Color3.fromRGB(255, 255, 255),
-	Cruiser = Color3.fromRGB(255, 50, 50),
+	Cruiser = HudDock.Colors.Police1,
 	Interceptor = Color3.fromRGB(190, 70, 255),
-	Roadblock = Color3.fromRGB(235, 235, 235),
-	Sawhorse = Color3.fromRGB(255, 130, 20),
-	Spikes = Color3.fromRGB(255, 210, 30),
-	CruiserFlash = Color3.fromRGB(60, 120, 255), -- cruisers blink red / blue like their lights
+	Roadblock = HudDock.Colors.Roadblock,
+	Sawhorse = Color3.fromRGB(255, 140, 40),
+	Spikes = HudDock.Colors.Spikes,
+	CruiserFlash = HudDock.Colors.Police2, -- cruisers blink red / blue like their lights
 	Traffic = Color3.fromRGB(150, 150, 160),
 }
 
@@ -64,22 +70,49 @@ end
 
 -- Size of a mark, in fractions of the radar (width, height).
 local MARK_SIZES: { [MarkKind]: Vector2 } = {
-	Cruiser = Vector2.new(0.18, 0.025),
-	Interceptor = Vector2.new(0.2, 0.03),
-	Roadblock = Vector2.new(0.24, 0.012),
-	Sawhorse = Vector2.new(0.16, 0.008),
-	Spikes = Vector2.new(0.24, 0.022),
-	Traffic = Vector2.new(0.14, 0.02),
+	Cruiser = Vector2.new(0.2, 0.03),
+	Interceptor = Vector2.new(0.22, 0.034),
+	Roadblock = Vector2.new(0.26, 0.016),
+	Sawhorse = Vector2.new(0.16, 0.01),
+	Spikes = Vector2.new(0.26, 0.024),
+	Traffic = Vector2.new(0.14, 0.022),
 }
+
+type Trap = { kind: string, distance: number, at: Vector3 }
+type Chip = {
+	frame: Frame,
+	stroke: UIStroke,
+	accent: Frame,
+	icon: Frame,
+	label: TextLabel?,
+	distance: TextLabel,
+	arrow: TextLabel,
+	kind: string?,
+}
+
+local function text(parent: Instance, props: { [string]: any }): TextLabel
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.FontFace = UiKit.BoldFont
+	label.TextColor3 = HudDock.Colors.Text
+	label.TextStrokeTransparency = 0.6
+	for key, value in props do
+		(label :: any)[key] = value
+	end
+	label.Parent = parent
+	return label
+end
 
 function PoliceRadar.Start()
 	local player = Players.LocalPlayer
 	local wantedRemote = AbdurShared:WaitForChild("Remotes"):WaitForChild(Names.Remotes.WantedState) :: RemoteEvent
+	local compact = UiKit.IsCompact()
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "AbdurRadar"
 	gui.ResetOnSpawn = false
 	gui.Enabled = false
+	gui.DisplayOrder = 3 -- with the minimap (MapGui), under the menus
 	local wanted = false
 	-- Off while Nafis's main menu is up (and only on while wanted).
 	Players.LocalPlayer:GetAttributeChangedSignal("InMenu"):Connect(function()
@@ -89,28 +122,17 @@ function PoliceRadar.Start()
 
 	local frame = Instance.new("Frame")
 	frame.Name = "Radar"
-	frame.AnchorPoint = Vector2.new(0, 0.5)
-	-- Desktop: mid-left, below the chat window. Compact (touch): higher and shorter, so it
-	-- stays above the thumbstick area at the bottom-left.
-	local compact = UiKit.IsCompact()
-	local centreY = if compact then 0.36 else 0.52
-	frame.Position = UDim2.new(0, 12, centreY, 0)
-	frame.Size = UDim2.fromScale(0.05, 0.3)
 	frame.BackgroundColor3 = COLORS.Road
-	frame.BackgroundTransparency = 0.25
+	frame.BackgroundTransparency = 0.18
 	frame.ClipsDescendants = true
 	frame.Parent = gui
-	local sizeLimit = Instance.new("UISizeConstraint")
-	sizeLimit.MinSize = if compact then Vector2.new(36, 100) else Vector2.new(40, 120)
-	sizeLimit.MaxSize = if compact then Vector2.new(56, 160) else Vector2.new(76, 230)
-	sizeLimit.Parent = frame
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 8)
 	corner.Parent = frame
 	local stroke = Instance.new("UIStroke")
-	stroke.Color = Color3.fromRGB(0, 0, 0)
-	stroke.Transparency = 0.4
-	stroke.Thickness = 2
+	stroke.Color = HudDock.Colors.Edge
+	stroke.Transparency = 0.82
+	stroke.Thickness = 1
 	stroke.Parent = frame
 	UiKit.DropShadow(frame, 8, 3)
 
@@ -118,10 +140,10 @@ function PoliceRadar.Start()
 	local fade = Instance.new("UIGradient")
 	fade.Rotation = 90
 	fade.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.7),
+		NumberSequenceKeypoint.new(0, 0.75),
 		NumberSequenceKeypoint.new(0.12, 0),
 		NumberSequenceKeypoint.new(0.88, 0),
-		NumberSequenceKeypoint.new(1, 0.7),
+		NumberSequenceKeypoint.new(1, 0.75),
 	})
 	fade.Parent = frame
 
@@ -133,6 +155,7 @@ function PoliceRadar.Start()
 		line.Size = UDim2.new(0, 1, 1, 0)
 		line.BorderSizePixel = 0
 		line.BackgroundColor3 = COLORS.LaneLine
+		line.BackgroundTransparency = 0.6
 		line.Parent = frame
 	end
 
@@ -145,57 +168,133 @@ function PoliceRadar.Start()
 	local playerMark = Instance.new("TextLabel")
 	playerMark.Name = "Player"
 	playerMark.AnchorPoint = Vector2.new(0.5, 0.5)
-	playerMark.Size = UDim2.fromScale(0.34, 0.07)
 	playerMark.BackgroundTransparency = 1
 	playerMark.Text = "▲"
 	playerMark.TextScaled = true
 	playerMark.TextColor3 = COLORS.Player
+	playerMark.TextStrokeTransparency = 0.3
 	playerMark.Font = Enum.Font.GothamBlack
-	playerMark.ZIndex = 3
+	playerMark.ZIndex = 4
 	playerMark.Parent = frame
 
-	-- Trap warning to the right of the radar: "SPIKES AHEAD 240" / "ROADBLOCK AHEAD 310".
-	local warning = Instance.new("TextLabel")
-	warning.Name = "TrapWarning"
-	warning.AnchorPoint = Vector2.new(0, 0.5)
-	-- Portrait phones (under 500 px wide): under the radar, clear of the lifted speedometer.
-	local function placeWarning()
-		local camera = workspace.CurrentCamera
-		local narrow = camera ~= nil and camera.ViewportSize.X < 500
-		-- Narrow: under the radar instead of beside it (no room between radar and popups).
-		warning.AnchorPoint = if narrow then Vector2.new(0, 0) else Vector2.new(0, 0.5)
-		warning.Position = if narrow
-			then UDim2.new(0, 12, centreY, 84)
-			else UDim2.new(0, if compact then 76 else 96, centreY, 0)
-		warning.Size = if narrow
-			then UDim2.fromOffset(108, 34)
-			elseif compact then UDim2.fromOffset(130, 34)
-			else UDim2.fromOffset(170, 40)
+	-- Trap chips, nearest first.
+	local chips: { Chip } = {}
+	local dock: HudDock.Dock = HudDock.Layout(1280, 684, compact)
+	local function makeChip(): Chip
+		local chipFrame = Instance.new("Frame")
+		chipFrame.Name = "TrapChip"
+		chipFrame.BackgroundColor3 = HudDock.Colors.Glass
+		chipFrame.BackgroundTransparency = 0.12
+		chipFrame.BorderSizePixel = 0
+		chipFrame.Visible = false
+		chipFrame.ZIndex = 2
+		chipFrame.Parent = gui
+		local chipCorner = Instance.new("UICorner")
+		chipCorner.CornerRadius = UDim.new(0, 7)
+		chipCorner.Parent = chipFrame
+		local chipStroke = Instance.new("UIStroke")
+		chipStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		chipStroke.Thickness = 1.5
+		chipStroke.Parent = chipFrame
+		local accent = Instance.new("Frame")
+		accent.Name = "Accent"
+		accent.BorderSizePixel = 0
+		accent.Size = UDim2.new(0, 3, 1, -10)
+		accent.Position = UDim2.fromOffset(4, 5)
+		accent.ZIndex = 3
+		accent.Parent = chipFrame
+		local chip: Chip = {
+			frame = chipFrame,
+			stroke = chipStroke,
+			accent = accent,
+			icon = Instance.new("Frame"), -- replaced by setKind
+			label = nil,
+			distance = text(chipFrame, {
+				Name = "Distance",
+				AnchorPoint = Vector2.new(1, 0.5),
+				TextXAlignment = Enum.TextXAlignment.Right,
+				ZIndex = 3,
+			}),
+			arrow = text(chipFrame, {
+				Name = "Arrow",
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Font = Enum.Font.GothamBlack,
+				Text = "▲",
+				ZIndex = 3,
+			}),
+			kind = nil,
+		}
+		if not dock.compactChips then
+			chip.label = text(chipFrame, {
+				Name = "Label",
+				AnchorPoint = Vector2.new(0, 0.5),
+				TextXAlignment = Enum.TextXAlignment.Left,
+				ZIndex = 3,
+			})
+		end
+		return chip
 	end
-	-- Narrower on touch devices so it stays clear of the score panel on small phones.
-	warning.Size = if compact then UDim2.fromOffset(130, 34) else UDim2.fromOffset(170, 40)
-	warning.BackgroundColor3 = COLORS.Road
-	warning.BackgroundTransparency = 0.25
-	warning.Font = Enum.Font.GothamBlack
-	warning.TextScaled = true
-	warning.TextColor3 = COLORS.Spikes
-	warning.TextStrokeTransparency = 0.4
-	warning.Visible = false
-	warning.Parent = gui
-	placeWarning()
-	if workspace.CurrentCamera then
-		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(placeWarning)
+
+	local function placeChip(chip: Chip, index: number)
+		local box = dock.chips
+		local h = box.h
+		chip.frame.Position = UDim2.fromOffset(box.x, box.y + (index - 1) * (h + dock.chipGap))
+		chip.frame.Size = UDim2.fromOffset(box.w, h)
+		local iconSize = math.floor(h * 0.66)
+		chip.icon.Size = UDim2.fromOffset(iconSize, iconSize)
+		chip.icon.Position = UDim2.fromOffset(10 + iconSize / 2, h / 2)
+		local textSize = if dock.compactChips then 12 else 14
+		chip.distance.TextSize = textSize
+		chip.distance.Position = UDim2.new(1, -(h * 0.75), 0.5, 0)
+		chip.distance.Size = UDim2.fromOffset(if dock.compactChips then 34 else 48, h)
+		chip.arrow.TextSize = textSize - 1
+		chip.arrow.Position = UDim2.new(1, -(h * 0.38), 0.5, 0)
+		chip.arrow.Size = UDim2.fromOffset(h * 0.6, h * 0.6)
+		local label = chip.label
+		if label then
+			label.TextSize = 13
+			label.Position = UDim2.fromOffset(14 + iconSize, h / 2)
+			label.Size = UDim2.fromOffset(box.w - (14 + iconSize) - 48 - h * 0.75, h)
+		end
 	end
-	local warningPadding = Instance.new("UIPadding")
-	warningPadding.PaddingLeft = UDim.new(0, 6)
-	warningPadding.PaddingRight = UDim.new(0, 6)
-	warningPadding.PaddingTop = UDim.new(0, 4)
-	warningPadding.PaddingBottom = UDim.new(0, 4)
-	warningPadding.Parent = warning
-	local warningCorner = Instance.new("UICorner")
-	warningCorner.CornerRadius = UDim.new(0, 6)
-	warningCorner.Parent = warning
-	UiKit.DropShadow(warning, 6, 2)
+
+	local function setKind(chip: Chip, kind: string)
+		if chip.kind == kind then
+			return
+		end
+		chip.kind = kind
+		chip.icon:Destroy()
+		local icon = HudDock.TrapIcon(kind, 18)
+		HudDock.SetIconZ(icon, 3)
+		icon.Parent = chip.frame
+		chip.icon = icon
+		local color = if kind == "Spikes" then COLORS.Spikes else COLORS.Roadblock
+		chip.stroke.Color = color
+		chip.accent.BackgroundColor3 = color
+		chip.distance.TextColor3 = color
+		local label = chip.label
+		if label then
+			label.Text = if kind == "Spikes" then "SPIKES" else "ROADBLOCK"
+		end
+	end
+
+	local function applyLayout()
+		local size = gui.AbsoluteSize
+		if size.X < 100 or size.Y < 100 then
+			return
+		end
+		dock = HudDock.Layout(size.X, size.Y, compact)
+		local box = dock.radar
+		frame.Position = UDim2.fromOffset(box.x, box.y)
+		frame.Size = UDim2.fromOffset(box.w, box.h)
+		playerMark.Size = UDim2.fromOffset(box.w * 0.6, box.w * 0.6)
+		for i, chip in chips do
+			placeChip(chip, i)
+		end
+	end
+	for i = 1, 3 do
+		chips[i] = makeChip()
+	end
 
 	-- Reused mark frames, so the radar creates nothing per frame once warmed up.
 	local pool: { Frame } = {}
@@ -208,7 +307,7 @@ function PoliceRadar.Start()
 			mark.BorderSizePixel = 0
 			mark.ZIndex = 2
 			local markCorner = Instance.new("UICorner")
-			markCorner.CornerRadius = UDim.new(0.3, 0)
+			markCorner.CornerRadius = UDim.new(0.4, 0)
 			markCorner.Parent = mark
 			mark.Parent = frame
 			pool[index] = mark
@@ -217,11 +316,19 @@ function PoliceRadar.Start()
 	end
 
 	gui.Parent = player:WaitForChild("PlayerGui")
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(applyLayout)
+	applyLayout()
 
 	wantedRemote.OnClientEvent:Connect(function(state: Names.WantedState)
 		wanted = state.stars > 0
 		gui.Enabled = wanted and Players.LocalPlayer:GetAttribute("InMenu") ~= true
 	end)
+
+	local function hideChips()
+		for _, chip in chips do
+			chip.frame.Visible = false
+		end
+	end
 
 	local elapsed = 0
 	RunService.RenderStepped:Connect(function(dt)
@@ -239,7 +346,7 @@ function PoliceRadar.Start()
 			for _, mark in pool do
 				mark.Visible = false
 			end
-			warning.Visible = false
+			hideChips()
 			return
 		end
 
@@ -261,8 +368,7 @@ function PoliceRadar.Start()
 		local playerAlong = along(body.Position)
 		playerMark.Position = toRadar(0, lateral(body.Position))
 
-		local nearestTrap: MarkKind? = nil
-		local nearestTrapDistance = WARNING_RANGE
+		local traps: { Trap } = {}
 		local used = 0
 		local flashOn = os.clock() % 0.25 < 0.125 -- police marks blink red / blue
 		-- Traffic first (dim, under the police marks): plan a gap through it.
@@ -282,7 +388,7 @@ function PoliceRadar.Start()
 			mark.Size = UDim2.fromScale(size.X, size.Y)
 			mark.Position = toRadar(relative, side)
 			mark.BackgroundColor3 = COLORS.Traffic
-			mark.BackgroundTransparency = 0.35
+			mark.BackgroundTransparency = 0.45
 			mark.ZIndex = 1
 			mark.Visible = true
 		end
@@ -297,9 +403,14 @@ function PoliceRadar.Start()
 				if relative < -RANGE_BEHIND or relative > RANGE_AHEAD then
 					continue
 				end
-				if (kind == "Spikes" or kind == "Roadblock") and relative > 0 and relative < nearestTrapDistance then
-					nearestTrap = kind
-					nearestTrapDistance = relative
+				if
+					(kind == "Spikes" or kind == "Roadblock" or kind == "Sawhorse")
+					and relative > 0
+					and relative < WARNING_RANGE
+					and math.abs(lateral(pivot)) < Highway.GetRoadWidth()
+				then
+					local trapKind = if kind == "Spikes" then "Spikes" else "Roadblock"
+					table.insert(traps, { kind = trapKind, distance = relative, at = pivot })
 				end
 				used += 1
 				local mark = getMark(used)
@@ -318,14 +429,47 @@ function PoliceRadar.Start()
 			pool[i].Visible = false
 		end
 
-		if nearestTrap then
-			local label = if nearestTrap == "Spikes" then "SPIKES AHEAD" else "ROADBLOCK AHEAD"
-			warning.Text = `⚠ {label} {math.floor(nearestTrapDistance)}`
-			warning.TextColor3 = COLORS[nearestTrap]
-			-- Flash twice a second so it's noticed at speed.
-			warning.Visible = os.clock() % 0.5 < 0.35
-		else
-			warning.Visible = false
+		-- Warnings: nearest first, one chip per trap (a roadblock is several models).
+		table.sort(traps, function(a, b)
+			return a.distance < b.distance
+		end)
+		local warnings: { Trap } = {}
+		for _, trap in traps do
+			local merged = false
+			for _, w in warnings do
+				if w.kind == trap.kind and trap.distance - w.distance < SAME_TRAP then
+					merged = true
+					break
+				end
+			end
+			if not merged and #warnings < dock.maxChips then
+				table.insert(warnings, trap)
+			end
+		end
+		local camera = workspace.CurrentCamera
+		local look = if camera then camera.CFrame.LookVector else body.CFrame.LookVector
+		local yaw = math.atan2(look.X, -look.Z)
+		local now = os.clock()
+		for i, chip in chips do
+			local trap = warnings[i]
+			if not trap then
+				chip.frame.Visible = false
+				continue
+			end
+			setKind(chip, trap.kind)
+			placeChip(chip, i)
+			local color = if trap.kind == "Spikes" then COLORS.Spikes else COLORS.Roadblock
+			local metres = math.floor(trap.distance * STUDS_TO_METRES)
+			chip.distance.Text = if dock.compactChips then `{metres}m` else `{metres} m`
+			local offset = trap.at - body.Position
+			chip.arrow.Rotation = math.deg(math.atan2(offset.X, -offset.Z) - yaw)
+			-- Blink: the chip glows in the trap's colour, faster as it gets close.
+			local rate = if trap.distance < 120 then 4 else 2
+			local pulse = 0.5 + 0.5 * math.sin(now * rate * 2 * math.pi)
+			chip.frame.BackgroundColor3 = HudDock.Colors.Glass:Lerp(color, 0.45 * pulse)
+			chip.stroke.Transparency = 0.7 * (1 - pulse)
+			chip.icon.BackgroundTransparency = 0.25 * (1 - pulse)
+			chip.frame.Visible = true
 		end
 	end)
 end

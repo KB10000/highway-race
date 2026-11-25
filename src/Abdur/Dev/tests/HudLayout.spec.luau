@@ -8,6 +8,8 @@
 --   Roblox thumbstick: bottom-left. Roblox jump button: bottom-right.
 -- Screen sizes are the ScreenGui area (below the Roblox top bar), in pixels.
 
+local HudDock = require("../../Shared/HudDock")
+
 type Box = { name: string, x0: number, y0: number, x1: number, y1: number, touchOnly: boolean? }
 
 local SCREENS = {
@@ -106,22 +108,17 @@ local function layout(w: number, h: number, compact: boolean): { Box }
 		y1 = speed.y1,
 	})
 
-	-- PoliceRadar.luau (compact = touch device: higher and shorter)
-	local radarY = if compact then 0.36 else 0.52
-	if compact then
-		add(place("radar", w, h, { 0, 0.5 }, { 0, 12, radarY, 0 }, { 0.05, 0, 0.3, 0 }, { 36, 100 }, { 56, 160 }))
-	else
-		add(place("radar", w, h, { 0, 0.5 }, { 0, 12, radarY, 0 }, { 0.05, 0, 0.3, 0 }, { 40, 120 }, { 76, 230 }))
+	-- Map dock (Shared/HudDock, used by Nafis's MapGui and PoliceRadar): minimap with its
+	-- frame, the lane radar and up to three trap chips.
+	local dock = HudDock.Layout(w, h, compact)
+	local function dockBox(name: string, b: { x: number, y: number, w: number, h: number }): Box
+		return { name = name, x0 = b.x, y0 = b.y, x1 = b.x + b.w, y1 = b.y + b.h }
 	end
-	if compact then
-		if narrow then
-			add(place("trap warning", w, h, { 0, 0 }, { 0, 12, radarY, 84 }, { 0, 108, 0, 34 }))
-		else
-			add(place("trap warning", w, h, { 0, 0.5 }, { 0, 76, radarY, 0 }, { 0, 130, 0, 34 }))
-		end
-	else
-		add(place("trap warning", w, h, { 0, 0.5 }, { 0, 96, radarY, 0 }, { 0, 170, 0, 40 }))
-	end
+	add(dockBox("minimap", dock.map))
+	add(dockBox("radar", dock.radar))
+	local chips = dock.chips
+	local chipsH = dock.maxChips * chips.h + (dock.maxChips - 1) * dock.chipGap
+	add(dockBox("trap chips", { x = chips.x, y = chips.y, w = chips.w, h = chipsH }))
 
 	do
 		-- Megaphone.placeSubtitle: top centre right under the score panel on every device.

@@ -38,6 +38,17 @@ local STYLES: { [string]: Style } = {
 		trim = Color3.fromRGB(212, 170, 60),
 		material = Enum.Material.Metal,
 	},
+	-- Nitro canisters (Config.NitroCrates).
+	NitroCan = {
+		body = Color3.fromRGB(30, 70, 200),
+		trim = Color3.fromRGB(120, 220, 255),
+		material = Enum.Material.Metal,
+	},
+	OverdriveCan = {
+		body = Color3.fromRGB(20, 20, 24),
+		trim = Color3.fromRGB(255, 120, 20),
+		material = Enum.Material.Metal,
+	},
 }
 local FALLBACK: Style = STYLES.Standard
 

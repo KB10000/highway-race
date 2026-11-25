@@ -23,6 +23,7 @@ local Config = require(AbdurShared.Config)
 local Names = require(AbdurShared.Names)
 local Progression = require(script.Parent.Progression)
 local Police = require(script.Parent.Police)
+local NitroShop = require(script.Parent.NitroShop)
 local eventRemote = AbdurShared:WaitForChild("Remotes"):WaitForChild(Names.Remotes.Event) :: RemoteEvent
 
 local crateConfig: BoxMath.BoxConfig = Config.PaintCrates :: any
@@ -31,7 +32,6 @@ local shopRemote = remotes:WaitForChild(Names.Remotes.PaintShop) :: RemoteFuncti
 local announceRemote = remotes:WaitForChild(Names.Remotes.BoxAnnounce) :: RemoteEvent
 
 local SAVE_KEY = "Paints"
-local BOOST_KEY = "Boost"
 local PAINTED_PARTS = { Body = true, Roof = true, Mirrors = true }
 local APPLY_DELAY = 0.6 -- after Nafis's own paint goes on at spawn
 local REEL_LENGTH = 34
@@ -142,86 +142,6 @@ local function applyEquipped(player: Player)
 	if typeof(vehicleId) == "string" and saved.equipped[vehicleId] then
 		applyPaint(car, saved.equipped[vehicleId])
 	end
-	-- Nitro boost colour (any car you drive). Client/BoostFX reads it.
-	local boost = Progression.GetSaved(player, BOOST_KEY)
-	car:SetAttribute(
-		"AbdurBoostColor",
-		if boost and typeof(boost.equipped) == "string" then boost.equipped else "Stock"
-	)
-end
-
--- Boost colours: { owned = { [id] = true }, equipped = id }. Stock is free and always owned.
-local boostById: { [string]: any } = {}
-for _, boost in Config.BoostColors do
-	boostById[boost.Id] = boost
-end
-
-local function boostState(player: Player): { [string]: any }
-	local saved = Progression.GetSaved(player, BOOST_KEY) or {}
-	local owned = if typeof(saved.owned) == "table" then saved.owned else {}
-	owned.Stock = true
-	local cashFn = contractFn("GetCash")
-	local okCash, cash = false, nil
-	if cashFn then
-		okCash, cash = pcall(cashFn, player)
-	end
-	return {
-		open = isLive(),
-		preview = isPreview(),
-		cash = if okCash and typeof(cash) == "number" then cash else nil,
-		owned = owned,
-		equipped = if typeof(saved.equipped) == "string" then saved.equipped else "Stock",
-	}
-end
-
-local function boostBuy(player: Player, boostId: any): { [string]: any }
-	local boost = if typeof(boostId) == "string" then boostById[boostId] else nil
-	if not boost then
-		return { ok = false, message = "Unknown colour" }
-	end
-	local saved = Progression.GetSaved(player, BOOST_KEY)
-	if not saved then
-		return { ok = false, message = "Still loading, try again" }
-	end
-	saved.owned = if typeof(saved.owned) == "table" then saved.owned else {}
-	if saved.owned[boost.Id] or boost.Price <= 0 then
-		return { ok = true, message = "Already yours", state = boostState(player) }
-	end
-	if not isLive() and not isPreview() then
-		return { ok = false, message = "Boost colours open soon", state = boostState(player) }
-	end
-	if isLive() then
-		local spend = contractFn("SpendCash") :: (Player, number) -> boolean
-		if spend(player, boost.Price) ~= true then
-			return { ok = false, message = "Not enough cash", state = boostState(player) }
-		end
-	end
-	saved.owned[boost.Id] = true
-	saved.equipped = boost.Id
-	Progression.SetSaved(player, BOOST_KEY, saved)
-	local car = Contract.GetPlayerCar(player)
-	if car then
-		car:SetAttribute("AbdurBoostColor", boost.Id)
-	end
-	return { ok = true, message = `{boost.Name} nitro unlocked`, state = boostState(player) }
-end
-
-local function boostEquip(player: Player, boostId: any): { [string]: any }
-	local saved = Progression.GetSaved(player, BOOST_KEY)
-	if not saved or typeof(boostId) ~= "string" or not boostById[boostId] then
-		return { ok = false, message = "Still loading, try again" }
-	end
-	local owned = if typeof(saved.owned) == "table" then saved.owned else {}
-	if boostId ~= "Stock" and not owned[boostId] then
-		return { ok = false, message = "Buy it first" }
-	end
-	saved.equipped = boostId
-	Progression.SetSaved(player, BOOST_KEY, saved)
-	local car = Contract.GetPlayerCar(player)
-	if car then
-		car:SetAttribute("AbdurBoostColor", boostId)
-	end
-	return { ok = true, message = `{boostById[boostId].Name} nitro on`, state = boostState(player) }
 end
 
 local function card(paintId: string, rank: string): Names.BoxCard
@@ -424,33 +344,23 @@ local function equip(player: Player, vehicleId: any, paintId: any): { [string]: 
 	}
 end
 
--- Escaping at high stars unlocks cosmetics once (Config.Police.EscapeUnlocks).
+-- Escaping at high stars unlocks paints once (Config.Police.EscapeUnlocks, that star level
+-- or any below it). Nitro escape unlocks are Server/NitroShop's.
 local function grantEscapeUnlocks(player: Player, stars: number)
-	local unlock = Config.Police.EscapeUnlocks[math.min(stars, Config.Police.MaxStars)]
-	if not unlock then
+	local saved = load(player)
+	if not saved then
 		return
 	end
 	local names = {}
-	if unlock.Paint and paintsById[unlock.Paint] then
-		local saved = load(player)
-		if saved and not saved.owned[unlock.Paint] then
+	for at = 1, math.min(stars, Config.Police.MaxStars) do
+		local unlock = Config.Police.EscapeUnlocks[at]
+		if unlock and unlock.Paint and paintsById[unlock.Paint] and not saved.owned[unlock.Paint] then
 			saved.owned[unlock.Paint] = true
-			store(player, saved)
 			table.insert(names, `{paintsById[unlock.Paint].Name} paint`)
 		end
 	end
-	if unlock.Boost and boostById[unlock.Boost] then
-		local boost = Progression.GetSaved(player, BOOST_KEY)
-		if boost then
-			boost.owned = if typeof(boost.owned) == "table" then boost.owned else {}
-			if not boost.owned[unlock.Boost] then
-				boost.owned[unlock.Boost] = true
-				Progression.SetSaved(player, BOOST_KEY, boost)
-				table.insert(names, `{boostById[unlock.Boost].Name} nitro`)
-			end
-		end
-	end
 	if #names > 0 then
+		store(player, saved)
 		eventRemote:FireClient(player, "Unlock", `{stars}-star escape: ` .. table.concat(names, " + "))
 	end
 end
@@ -463,14 +373,9 @@ function PaintShop.Start()
 			return open(player, a)
 		elseif action == "Equip" then
 			return equip(player, a, b)
-		elseif action == "BoostGet" then
-			return boostState(player)
-		elseif action == "BoostBuy" then
-			return boostBuy(player, a)
-		elseif action == "BoostEquip" then
-			return boostEquip(player, a)
 		end
-		return nil
+		local handled, result = NitroShop.Handle(player, action, a)
+		return if handled then result else nil
 	end
 	-- Equipped paint goes on every time the car spawns.
 	CollectionService:GetInstanceAddedSignal(Contract.Tags.PlayerCar):Connect(function(car)
@@ -479,10 +384,12 @@ function PaintShop.Start()
 				local owner = Contract.GetCarOwner(car)
 				if owner then
 					applyEquipped(owner)
+					NitroShop.ApplyEquipped(owner)
 				end
 			end
 		end)
 	end)
+	NitroShop.Start()
 	Police.OpenEscapeCrate = openEscapeCrate
 	Police.ChaseEnded:Connect(function(player, result, stars)
 		if result == "Escaped" and typeof(stars) == "number" then

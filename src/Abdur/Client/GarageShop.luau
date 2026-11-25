@@ -233,6 +233,25 @@ function GarageShop.Start()
 		Text = "TUNE",
 	})
 	tuneButton.Parent = panel
+	-- NITRO: your nitro variants (preview, equip, buy) on the BOX screen's NITRO tab.
+	local nitroButton = button({
+		Name = "NitroButton",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -364, 0, 8),
+		Size = UDim2.fromOffset(96, 38),
+		BackgroundColor3 = COLORS.Drive,
+		Text = "NITRO",
+	})
+	nitroButton.Parent = panel
+	nitroButton.Activated:Connect(function()
+		local localPlayer = Players.LocalPlayer
+		localPlayer:SetAttribute("OpenPanel", "Nitro")
+		task.delay(0.1, function()
+			if localPlayer:GetAttribute("OpenPanel") == "Nitro" then
+				localPlayer:SetAttribute("OpenPanel", nil)
+			end
+		end)
+	end)
 	local toast = text({
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -8),
