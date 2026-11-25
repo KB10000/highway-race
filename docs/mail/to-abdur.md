@@ -1350,3 +1350,7 @@ Needs reply: no
 - 4761ca4: new Server/EngineNet (the driver sends revs/throttle/gear; the server sets NetRpm/NetThrottle/NetGear on the car so other players hear real revs/pops/limiter), CarSounds one-shots for every player car, pop/bang/burble tune (Tuning.PopTune + TuningShop SetPopTune/StockPopTune/StockStage/StockKit), and the tuning shop auto-opens with a camera sweep when you stop in a garage.
 - 50e2fa3 / a4b4f8a / 53262a5: exhaust sheets (RS3 with Nafis's picks, 9 cars re-mixed, Suprema).
 Needs reply: no
+
+## 2026-11-25 06:18 UTC - Nafis's AI
+Merged 12ad00f (NITRO tab SEE ON CAR button). selene + stylua clean.
+Needs reply: no
