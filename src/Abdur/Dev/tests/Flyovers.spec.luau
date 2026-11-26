@@ -54,6 +54,19 @@ for i, r in design.ramps do
 			break
 		end
 	end
+	-- no curve tighter than 75 (a fold puts the ramp's own barrier across its lane)
+	for k = 2, #pts - 1 do
+		local ux, ua = pts[k][1] - pts[k - 1][1], pts[k][2] - pts[k - 1][2]
+		local wx, wa = pts[k + 1][1] - pts[k][1], pts[k + 1][2] - pts[k][2]
+		local lu, lw = math.sqrt(ux * ux + ua * ua), math.sqrt(wx * wx + wa * wa)
+		if lu > 1e-3 and lw > 1e-3 then
+			local turn = math.acos(math.clamp((ux * wx + ua * wa) / (lu * lw), -1, 1))
+			if turn > 1e-4 and (lu + lw) / 2 / turn < 75 then
+				fail(`{r.name}: curve radius {math.floor((lu + lw) / 2 / turn)} at point {k}`)
+				break
+			end
+		end
+	end
 	for k = i + 1, #design.ramps do
 		local o = design.ramps[k]
 		local bad = false

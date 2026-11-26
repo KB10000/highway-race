@@ -30,6 +30,7 @@ local GRADE = 0.075 -- a flyover's average climb (smoothstep peak 11 %)
 local DROP = 0.03 -- ramp ends sit this far under the road they join (no z-fighting)
 local SAMPLE = 20 -- ramp point spacing
 local NEAR = 3600 -- only roads and obstacles this close to a crossing are checked
+local MIN_RADIUS = 80 -- tightest curve a ramp may have (34 wide: it folds under 17)
 
 type V = { x: number, a: number }
 type Line = { name: string, index: number, pts: { V }, cum: { number }, total: number, closed: boolean }
@@ -274,6 +275,19 @@ local function rampSamples(
 	end
 	if level > 0 and M < 2 * level / GRADE then
 		return {} -- too short to climb that high
+	end
+	-- too tight anywhere: a curve that folds back on itself put a slip's own barrier across its
+	-- lane at the shallow link x ring crossings (deck scan 2026-11-25)
+	for i = 2, #pts - 1 do
+		local a, b, c = pts[i - 1][1], pts[i][1], pts[i + 1][1]
+		local u, w = { x = b.x - a.x, a = b.a - a.a }, { x = c.x - b.x, a = c.a - b.a }
+		local lu, lw = math.sqrt(u.x * u.x + u.a * u.a), math.sqrt(w.x * w.x + w.a * w.a)
+		if lu > 1e-3 and lw > 1e-3 then
+			local turn = math.acos(math.clamp((u.x * w.x + u.a * w.a) / (lu * lw), -1, 1))
+			if turn > 1e-4 and (lu + lw) / 2 / turn < MIN_RADIUS then
+				return {}
+			end
+		end
 	end
 	return pts
 end

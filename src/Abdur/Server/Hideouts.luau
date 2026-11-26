@@ -183,7 +183,9 @@ function Hideouts.Build(K: any, model: Model, b: Block, kind: string, index: num
 	local open: { number } = {}
 	for _, s in { -1, 1 } do
 		local edge = origin + axis * s * (L / 2 + GAP + WALK / 2)
-		if MapPlan.RoadClearance(edge.X, -edge.Z, 60) < 10 then
+		-- a street, never a freeway: the entrance ramp would stand in its outer lane (deck scan
+		-- 2026-11-25: a Mall on Exit 12's radial and a Warehouse on Exit 8's)
+		if MapPlan.RoadClearance(edge.X, -edge.Z, 60) < 10 and MapPlan.FreewayClearance(edge.X, -edge.Z, 60) > 10 then
 			table.insert(open, s)
 		end
 	end

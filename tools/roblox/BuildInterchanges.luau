@@ -1292,16 +1292,41 @@ do
 	local barrierParams = RaycastParams.new()
 	barrierParams.FilterType = Enum.RaycastFilterType.Include
 	barrierParams.FilterDescendantsInstances = CollectionService:GetTagged("Barrier")
+	-- Is this edge spot on another road's surface at about the deck's height? There a ramp joins
+	-- the deck (it overlaps the deck's edge): a seal would stand across the ramp's lane (deck scan
+	-- 2026-11-25: one at every exit ramp's bridge end, all 12 exits).
+	local overlapRoads = OverlapParams.new()
+	overlapRoads.FilterType = Enum.RaycastFilterType.Include
+	overlapRoads.FilterDescendantsInstances = CollectionService:GetTagged("Road")
+	local function coveredByRoad(deck: BasePart, p: Vector3): boolean
+		for _, other in workspace:GetPartBoundsInBox(CFrame.new(p), Vector3.new(2, 3, 2), overlapRoads) do
+			-- (another road: pieces of the same road overlap at their joins)
+			if other.Parent ~= deck.Parent and other:IsA("BasePart") then
+				local q = other.CFrame:PointToObjectSpace(p)
+				local surface = other.CFrame:PointToWorldSpace(Vector3.new(q.X, other.Size.Y / 2, q.Z))
+				if
+					math.abs(q.X) < other.Size.X / 2
+					and math.abs(q.Z) < other.Size.Z / 2
+					and math.abs(surface.Y - p.Y) < 1.5
+				then
+					return true
+				end
+			end
+		end
+		return false
+	end
 	local sealFolder = Instance.new("Folder")
 	sealFolder.Name = "EdgeSeals"
 	sealFolder.Parent = out
 	for n, deck in decks do
 		local size = deck.Size
-		-- Length runs along the deck's longer horizontal axis (local Z or X).
-		local alongZ = size.Z >= size.X
+		-- Length runs along local Z: every deck here is a buildPath piece (CFrame.lookAt along the road).
+		-- (It used to pick the longer side: short pieces on curves, 34 wide and under 34 long, then had
+		-- their ends checked instead of their sides, leaving the exit ramps' outer edges open.)
+		local alongZ = true
 		local len = if alongZ then size.Z else size.X
 		local wid = if alongZ then size.X else size.Z
-		if len >= 20 and wid >= 14 then
+		if len >= 8 and wid >= 14 then -- (short pieces too: tight curves are made of them)
 			local function localPoint(t: number, side: number, up: number): Vector3
 				local offset = if alongZ
 					then Vector3.new(side * wid / 2, size.Y / 2 + up, t)
@@ -1338,7 +1363,12 @@ do
 				while t <= len / 2 - SEAL_STEP / 2 do
 					local centre = localPoint(t, 0, 2.5)
 					local open = false
-					if not workspace:Raycast(centre, outward * (wid / 2 + 12), barrierParams) then
+					-- a barrier must stand AT this edge (a neighbour's 4-12 studs out left gaps you could fall
+					-- through where exit ramps overhang their bridges: deck scan 2026-11-26)
+					if
+						not workspace:Raycast(centre, outward * (wid / 2 + 3), barrierParams)
+						and not coveredByRoad(deck, localPoint(t, side, 0) - outward * 1.5)
+					then
 						local edge = localPoint(t, side, 0) + outward * 4
 						if not workspace:Raycast(edge + Vector3.new(0, 8, 0), Vector3.new(0, -16, 0), roadParams) then
 							local below = workspace:Raycast(edge + Vector3.new(0, 1, 0), Vector3.new(0, -400, 0))
