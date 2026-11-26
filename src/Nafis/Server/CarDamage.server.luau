@@ -164,9 +164,22 @@ local function addDamage(car: Model, amount: number)
 	apply(car, damage)
 end
 
-Contract.Crash:Connect(function(player: Player)
+-- Another player's car: Server/CrashPhysics damages both cars itself, scaled by the closing
+-- speed it measured (Abdur 2026-11-26), so the client's own report adds nothing here.
+local function isOtherPlayersCar(hit: Instance?, own: Model): boolean
+	local node = if typeof(hit) == "Instance" then hit.Parent else nil
+	while node and node ~= workspace do
+		if node ~= own and CollectionService:HasTag(node, Contract.Tags.PlayerCar) then
+			return true
+		end
+		node = node.Parent
+	end
+	return false
+end
+
+Contract.Crash:Connect(function(player: Player, hit: Instance?)
 	local car = playerCar(player)
-	if car then
+	if car and not isOtherPlayersCar(hit, car) then
 		addDamage(car, CRASH_DAMAGE)
 	end
 end)

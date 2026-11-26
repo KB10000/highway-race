@@ -64,6 +64,18 @@ for _, car in CollectionService:GetTagged(Contract.Tags.PlayerCar) do
 end
 CollectionService:GetInstanceAddedSignal(Contract.Tags.PlayerCar):Connect(watch)
 
+-- Another player's car hit ours (Server/CrashPhysics): shake by how hard (Abdur 2026-11-26).
+task.spawn(function()
+	local remote = ReplicatedStorage:WaitForChild("Nafis"):WaitForChild("Remotes"):WaitForChild("Nafis_PvpCrash", 30)
+	if remote and remote:IsA("RemoteEvent") then
+		remote.OnClientEvent:Connect(function(_shove: any, _spin: any, mph: any)
+			if typeof(mph) == "number" then
+				addTrauma(math.clamp(mph / 110, 0.2, 0.85))
+			end
+		end)
+	end
+end)
+
 -- Nitro FOV kick: eased in/out on top of Client/CarCamera's FOV each frame.
 local NITRO_FOV = 7
 local nitroFov = 0
