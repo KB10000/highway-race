@@ -1,8 +1,8 @@
 --!strict
 -- The army's tank (6-7 stars): rolls in on a lane ahead of the player, then drives after
 -- them for the rest of the chase (swinging round once passed, catching up when left
--- behind), firing shells. Every shot is telegraphed: a red target ring appears on the road where
--- the shell will land (aimed where the player is heading), then the shell drops and
+-- behind), firing missiles. Every shot is telegraphed: a shrinking red circle marks the road where
+-- the missile will land (leading the player), while the missile arcs in from the barrel and
 -- explodes there, so a sharp lane change dodges it. A direct hit slows the car hard.
 --
 -- Police.luau decides when and where a tank appears (Spawn) and drives Update each tick.
@@ -226,33 +226,136 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 end)
 
-local function ring(at: Vector3): Part
-	local marker = Instance.new("Part")
-	marker.Name = "ShellTarget"
-	marker.Shape = Enum.PartType.Cylinder
-	marker.Size = Vector3.new(0.2, PoliceConfig.ShellBlastRadius * 2, PoliceConfig.ShellBlastRadius * 2)
-	marker.CFrame = CFrame.new(at + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, 0, math.rad(90))
-	marker.Color = Color3.fromRGB(255, 40, 30)
-	marker.Material = Enum.Material.Neon
-	marker.Transparency = 0.55
-	marker.Anchored = true
-	marker.CanCollide = false
-	marker.CanQuery = false
-	marker.CanTouch = false
-	marker:SetAttribute("Owner", Names.Owner)
-	return marker
+-- Red circle on the road where a missile will land (Abdur 2026-11-25: "a red circle that
+-- gets smaller when the bomb is about to land"): one glowing red disc that starts
+-- ShellRingStart x the blast size and shrinks to the real blast circle at impact, blinking
+-- faster as it closes. A red Highlight outline keeps it readable through traffic. Tagged
+-- Names.Tags.MissileTarget with ImpactAt (server time) for the HUD's missile chip.
+local CIRCLE_RED = Color3.fromRGB(255, 34, 28)
+
+local function targetCircle(at: Vector3, impactAt: number, flight: number): Model
+	local model = Instance.new("Model")
+	model.Name = "MissileTarget"
+	model:SetAttribute("Owner", Names.Owner)
+	model:SetAttribute("ImpactAt", impactAt)
+	local diameter = PoliceConfig.ShellBlastRadius * 2
+	local final = Vector3.new(0.12, diameter, diameter)
+	local disc = Instance.new("Part")
+	disc.Name = "Circle"
+	disc.Shape = Enum.PartType.Cylinder
+	disc.Size = Vector3.new(0.12, diameter * PoliceConfig.ShellRingStart, diameter * PoliceConfig.ShellRingStart)
+	disc.CFrame = CFrame.new(at + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	disc.Color = CIRCLE_RED
+	disc.Material = Enum.Material.Neon
+	disc.Transparency = 0.35
+	disc.Anchored = true
+	disc.CanCollide = false
+	disc.CanQuery = false
+	disc.CanTouch = false
+	disc.CastShadow = false
+	disc.Parent = model
+	model.PrimaryPart = disc
+	TweenService:Create(disc, TweenInfo.new(flight, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		Size = final,
+	}):Play()
+	local glow = Instance.new("Highlight")
+	glow.FillColor = CIRCLE_RED
+	glow.FillTransparency = 0.6
+	glow.OutlineColor = CIRCLE_RED
+	glow.OutlineTransparency = 0
+	glow.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	glow.Parent = model
+	-- Blinks faster as impact nears.
+	task.spawn(function()
+		while model.Parent do
+			local left = impactAt - workspace:GetServerTimeNow()
+			if left <= 0 or not model:IsDescendantOf(workspace) then
+				break
+			end
+			local bright = disc.Transparency > 0.3
+			disc.Transparency = if bright then 0.15 else 0.45
+			glow.FillTransparency = if bright then 0.4 else 0.75
+			task.wait(math.clamp(left * 0.25, 0.06, 0.2))
+		end
+	end)
+	CollectionService:AddTag(model, Names.Tags.MissileTarget)
+	return model
 end
 
--- One telegraphed shot from `tank` at the player's predicted position.
+-- The missile itself: a dark body with a hot tail and a smoke trail, flown on an arc from
+-- the barrel to the target over `flight` seconds (anchored, moved every frame).
+local function launchMissile(from: Vector3, to: Vector3, flight: number, parent: Instance)
+	local missile = Instance.new("Part")
+	missile.Name = "TankMissile"
+	missile.Size = Vector3.new(0.9, 0.9, 4.2)
+	missile.Color = Color3.fromRGB(46, 50, 40)
+	missile.Material = Enum.Material.Metal
+	missile.Anchored = true
+	missile.CanCollide = false
+	missile.CanQuery = false
+	missile.CanTouch = false
+	missile:SetAttribute("Owner", Names.Owner)
+	local tail = Instance.new("Attachment")
+	tail.Position = Vector3.new(0, 0, 2.1)
+	tail.Parent = missile
+	local tip = Instance.new("Attachment")
+	tip.Position = Vector3.new(0, 0, 1.6)
+	tip.Parent = missile
+	local trail = Instance.new("Trail")
+	trail.Attachment0 = tail
+	trail.Attachment1 = tip
+	trail.Lifetime = 0.5
+	trail.WidthScale = NumberSequence.new(1, 3)
+	trail.Color = ColorSequence.new(Color3.fromRGB(255, 170, 70), Color3.fromRGB(120, 120, 120))
+	trail.Transparency = NumberSequence.new(0.1, 1)
+	trail.LightEmission = 0.6
+	trail.Parent = missile
+	local flame = Instance.new("PointLight")
+	flame.Color = Color3.fromRGB(255, 150, 60)
+	flame.Brightness = 4
+	flame.Range = 14
+	flame.Parent = missile
+	local fire = Instance.new("Fire")
+	fire.Size = 2
+	fire.Heat = 0
+	fire.Color = Color3.fromRGB(255, 140, 40)
+	fire.SecondaryColor = Color3.fromRGB(255, 230, 120)
+	fire.Parent = missile
+	local function point(t: number): Vector3
+		return from:Lerp(to, t) + Vector3.new(0, math.sin(t * math.pi) * PoliceConfig.ShellArcHeight, 0)
+	end
+	missile.CFrame = CFrame.lookAt(from, point(0.02))
+	missile.Parent = parent
+	local started = os.clock()
+	local connection: RBXScriptConnection
+	connection = RunService.Heartbeat:Connect(function()
+		local t = (os.clock() - started) / flight
+		if t >= 1 or not missile.Parent then
+			connection:Disconnect()
+			missile:Destroy()
+			return
+		end
+		local here = point(t)
+		missile.CFrame = CFrame.lookAt(here, point(math.min(t + 0.02, 1)))
+	end)
+end
+
+-- One telegraphed missile from `tank`, leading the player: aimed where the car will be at
+-- impact (its velocity x flight time), plus ShellLeadExtra seconds more.
 local function fire(player: Player, tank: Tank, body: BasePart, explode: (Vector3, number, number, Player?) -> ())
 	local flat = body.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
-	local target = body.Position + flat * PoliceConfig.ShellTelegraph
+	local flight = PoliceConfig.ShellTelegraph
+	local target = body.Position + flat * (flight + PoliceConfig.ShellLeadExtra)
 	target = Vector3.new(target.X, body.Position.Y - 1.5, target.Z)
-	local marker = ring(target)
-	marker.Parent = tank.model.Parent -- not the tank: it drives on, the ring stays put
-	TweenService
-		:Create(marker, TweenInfo.new(PoliceConfig.ShellTelegraph, Enum.EasingStyle.Linear), { Transparency = 0.15 })
-		:Play()
+	-- Land on the road surface under the aim point when there is one.
+	groundParams.FilterDescendantsInstances = { tank.model.Parent :: Instance }
+	local hit = workspace:Raycast(target + Vector3.new(0, 30, 0), Vector3.new(0, -80, 0), groundParams)
+	if hit and not isCar(hit.Instance) then
+		target = hit.Position
+	end
+	local marker = targetCircle(target, workspace:GetServerTimeNow() + flight, flight)
+	marker.Parent = tank.model.Parent -- not the tank: it drives on, the circle stays put
+	launchMissile(tank.barrelTip.Position, target, flight, tank.model.Parent :: Instance)
 
 	-- Muzzle flash right away (the shell is in the air for the telegraph time).
 	local flash = Instance.new("PointLight")
@@ -281,7 +384,11 @@ local function fire(player: Player, tank: Tank, body: BasePart, explode: (Vector
 		if distance <= PoliceConfig.ShellBlastRadius then
 			pcall(Contract.SlowCar, player, PoliceConfig.ShellHitSpeedKeep)
 			local direct = distance <= PoliceConfig.ShellBlastRadius * 0.5
-			Lethal.Hurt(player, if direct then PoliceConfig.ShellDirectDamage else PoliceConfig.ShellSplashDamage)
+			Lethal.Hurt(
+				player,
+				if direct then PoliceConfig.ShellDirectDamage else PoliceConfig.ShellSplashDamage,
+				"MISSILE"
+			)
 		end
 	end)
 end

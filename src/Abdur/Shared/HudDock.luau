@@ -36,6 +36,7 @@ HudDock.Colors = {
 	Text = rgb(245, 245, 245),
 	Spikes = rgb(255, 196, 40),
 	Roadblock = rgb(255, 72, 72),
+	Missile = rgb(255, 40, 32),
 	Police1 = rgb(255, 50, 60),
 	Police2 = rgb(60, 120, 255),
 }
@@ -74,16 +75,25 @@ function HudDock.Layout(w: number, h: number, compact: boolean): Dock
 	return { map = map, radar = radar, chips = chips, chipGap = 4, maxChips = 3, compactChips = true }
 end
 
--- A square trap badge: amber with spike teeth, or red with a white barrier bar.
+-- The badge colour for a trap kind ("Spikes", "Roadblock", "Missile").
+function HudDock.TrapColor(kind: string): Color3
+	return if kind == "Spikes"
+		then HudDock.Colors.Spikes
+		elseif kind == "Missile" then HudDock.Colors.Missile
+		else HudDock.Colors.Roadblock
+end
+
+-- A square trap badge: amber with spike teeth, red with a white barrier bar, or (incoming
+-- missile) a red circle like the one on the road.
 function HudDock.TrapIcon(kind: string, size: number): Frame
 	local icon = Instance.new("Frame")
 	icon.Name = "TrapIcon"
 	icon.AnchorPoint = Vector2.new(0.5, 0.5)
 	icon.Size = UDim2.fromOffset(size, size)
 	icon.BorderSizePixel = 0
-	icon.BackgroundColor3 = if kind == "Spikes" then HudDock.Colors.Spikes else HudDock.Colors.Roadblock
+	icon.BackgroundColor3 = HudDock.TrapColor(kind)
 	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0.28, 0)
+	corner.CornerRadius = if kind == "Missile" then UDim.new(0.5, 0) else UDim.new(0.28, 0)
 	corner.Parent = icon
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = Color3.new(1, 1, 1)
@@ -103,6 +113,20 @@ function HudDock.TrapIcon(kind: string, size: number): Frame
 		teeth.TextColor3 = Color3.fromRGB(30, 24, 8)
 		teeth.ZIndex = icon.ZIndex + 1
 		teeth.Parent = icon
+	elseif kind == "Missile" then
+		-- A plain red circle, like the one on the road (a dark centre so it reads as a ring).
+		local hole = Instance.new("Frame")
+		hole.Name = "Hole"
+		hole.AnchorPoint = Vector2.new(0.5, 0.5)
+		hole.Position = UDim2.fromScale(0.5, 0.5)
+		hole.Size = UDim2.fromScale(0.42, 0.42)
+		hole.BorderSizePixel = 0
+		hole.BackgroundColor3 = Color3.fromRGB(70, 8, 6)
+		hole.ZIndex = icon.ZIndex + 1
+		local holeCorner = Instance.new("UICorner")
+		holeCorner.CornerRadius = UDim.new(0.5, 0)
+		holeCorner.Parent = hole
+		hole.Parent = icon
 	else
 		local bar = Instance.new("Frame")
 		bar.Name = "Bar"

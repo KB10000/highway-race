@@ -9,6 +9,7 @@ Names.Owner = "Abdur"
 Names.Tags = {
 	PoliceCar = "PoliceCar", -- police vehicles spawned by Abdur's police system
 	Flare = "AbdurFlare", -- burning road flares (the client flickers their light)
+	MissileTarget = "AbdurMissileTarget", -- tank missile target circles (attribute ImpactAt = server time; radar chip)
 }
 
 -- Tags owned by Nafis that Abdur's code only reads (not in Shared.Contract).
@@ -63,6 +64,8 @@ export type BoxResult = {
 -- Attributes Abdur's code sets on police models.
 Names.Attributes = {
 	Roadblock = "Roadblock", -- true on parked roadblock cars
+	DeathBy = "DeathBy", -- on the Player: what killed them ("MISSILE", "POLICE" ...), set just before the driver dies
+	DeathByAt = "DeathByAt", -- on the Player: workspace:GetServerTimeNow() when DeathBy was set
 	Interceptor = "Interceptor", -- true on the 5-star interceptor
 	SpikeStrip = "SpikeStrip", -- true on spike strip props
 	Agency = "Agency", -- "County" | "Sheriff" | "State" on police cars

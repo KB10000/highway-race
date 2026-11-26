@@ -286,6 +286,84 @@ function PoliceMath.dodge(
 	return mover.lateral, onCurrent or onTarget
 end
 
+-- Car-like steering (Config.Police.Steer). `state.yaw` is the heading in radians with the
+-- heading vector (x, z) = (sin yaw, cos yaw); `state.speed` is studs/s along it (negative =
+-- reversing); `state.yawRate` is the smoothed turn rate. Moves the state `dt` seconds
+-- towards the wanted flat world velocity (wantX, wantZ). Never turns on the spot: the
+-- turn rate is limited by speed / TurnRadius.
+export type SteerParams = {
+	Accel: number,
+	Brake: number,
+	TurnRadius: number,
+	MaxYawRate: number,
+	MinYawRate: number,
+	SteerGain: number,
+	SteerResponse: number,
+	ReverseMaxSpeed: number,
+	CornerSlow: number,
+}
+export type SteerState = { yaw: number, speed: number, yawRate: number }
+
+function PoliceMath.wrapAngle(angle: number): number
+	return (angle + math.pi) % (2 * math.pi) - math.pi
+end
+
+function PoliceMath.steer(p: SteerParams, state: SteerState, wantX: number, wantZ: number, dt: number)
+	local wantSpeed = math.sqrt(wantX * wantX + wantZ * wantZ)
+	local targetSpeed, err = 0, 0
+	if wantSpeed > 0.5 then
+		local hx, hz = math.sin(state.yaw), math.cos(state.yaw)
+		local dot = (wantX * hx + wantZ * hz) / wantSpeed
+		-- Goal just behind and slow: back up to it (hysteresis keeps a reverse going).
+		local reverse = wantSpeed <= p.ReverseMaxSpeed
+			and (if state.speed < -1 then dot < 0.3 else dot < -0.2 and state.speed < p.ReverseMaxSpeed * 0.5)
+		local tx, tz = wantX, wantZ
+		if reverse then
+			tx, tz = -wantX, -wantZ
+		end
+		err = PoliceMath.wrapAngle(math.atan2(tx, tz) - state.yaw)
+		-- Slow into sharp turns, like a driver would.
+		local k = math.clamp((math.abs(err) - 0.3) / 1.4, 0, 1)
+		targetSpeed = wantSpeed * (1 - (1 - p.CornerSlow) * k)
+		if reverse then
+			targetSpeed = -targetSpeed
+		end
+	end
+	local maxRate = math.clamp(math.abs(state.speed) / p.TurnRadius, p.MinYawRate, p.MaxYawRate)
+	local wantRate = math.clamp(err * p.SteerGain, -1, 1) * maxRate
+	state.yawRate += (wantRate - state.yawRate) * math.min(1, dt * p.SteerResponse)
+	state.yaw = PoliceMath.wrapAngle(state.yaw + state.yawRate * dt)
+	local speeding = (targetSpeed > state.speed and state.speed >= 0)
+		or (targetSpeed < state.speed and state.speed <= 0)
+	local rate = if speeding then p.Accel else p.Brake
+	state.speed += math.clamp(targetSpeed - state.speed, -rate * dt, rate * dt)
+end
+
+-- Box-in slots for a swarm, nearest cruiser to each slot first. `cruisers` and `slots` are
+-- { x, y } points in any flat frame; returns slot index per cruiser index (nil = no slot).
+function PoliceMath.assignSlots(cruisers: { { number } }, slots: { { number } }): { [number]: number }
+	local pairs_ = {}
+	for i, c in cruisers do
+		for j, s in slots do
+			local dx, dy = c[1] - s[1], c[2] - s[2]
+			-- Earlier slots matter more (rear and sides before the front): a small bias.
+			table.insert(pairs_, { i = i, j = j, cost = math.sqrt(dx * dx + dy * dy) + (j - 1) * 4 })
+		end
+	end
+	table.sort(pairs_, function(a, b)
+		return a.cost < b.cost
+	end)
+	local result: { [number]: number } = {}
+	local taken: { [number]: boolean } = {}
+	for _, pair in pairs_ do
+		if not result[pair.i] and not taken[pair.j] then
+			result[pair.i] = pair.j
+			taken[pair.j] = true
+		end
+	end
+	return result
+end
+
 -- Sideways speed (studs/s, positive = right) to reach `targetLateral`.
 function PoliceMath.lateralSpeed(config: PoliceConfig, lateral: number, targetLateral: number): number
 	return math.clamp((targetLateral - lateral) * config.LateralGain, -config.MaxLateralSpeed, config.MaxLateralSpeed)

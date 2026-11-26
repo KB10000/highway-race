@@ -598,7 +598,7 @@ local function guardShoot(npc: Npc, info: CarInfo, now: number)
 		PoliceNpcs.Sparks(endPoint, parent)
 		local player = info.player
 		player:SetAttribute("AbdurOfficerHits", (tonumber(player:GetAttribute("AbdurOfficerHits")) or 0) + 1)
-		Lethal.Hurt(player, PoliceConfig.NpcGuardHitDamage)
+		Lethal.Hurt(player, PoliceConfig.NpcGuardHitDamage, "POLICE")
 	end
 end
 

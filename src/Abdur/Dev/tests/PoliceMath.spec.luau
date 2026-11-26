@@ -255,6 +255,51 @@ check("clock 65", PoliceMath.formatClock(65.7), "1:05")
 check("clock 600", PoliceMath.formatClock(600), "10:00")
 check("clock negative", PoliceMath.formatClock(-3), "0:00")
 
+-- Car-like steering: no turning on the spot, backs up to a goal just behind.
+do
+	local p = cfg.Steer
+	local s = { yaw = 0, speed = 0, yawRate = 0 }
+	for _ = 1, 6 do -- 0.1 s, want to go sideways fast from standing
+		PoliceMath.steer(p, s, 120, 0, 1 / 60)
+	end
+	check("no pivot from standing", math.abs(s.yaw) < 0.1, true)
+	local r = { yaw = 0, speed = 0, yawRate = 0 }
+	for _ = 1, 60 do
+		PoliceMath.steer(p, r, 0, -20, 1 / 60)
+	end
+	check("reverses to a goal just behind", r.speed < -10, true)
+	check("reversing keeps its heading", math.abs(r.yaw) < 0.05, true)
+	-- Lane change at speed: follows a pure-pursuit goal 12 studs over without spinning.
+	local c = { yaw = 0, speed = 150, yawRate = 0 }
+	local x, z, maxYaw = 0, 0, 0
+	for _ = 1, 240 do
+		local look = math.max(c.speed * cfg.LookAheadTime, cfg.LookAheadMin)
+		local lat = math.clamp((12 - x) * 150 / look, -40, 40)
+		PoliceMath.steer(p, c, lat, 150, 1 / 60)
+		x += math.sin(c.yaw) * c.speed / 60
+		z += math.cos(c.yaw) * c.speed / 60
+		maxYaw = math.max(maxYaw, math.abs(c.yaw))
+	end
+	check("lane change settles", math.abs(x - 12) < 2, true)
+	check("lane change never spins", maxYaw < 0.6, true)
+	-- U-turn at speed: slows into it and comes round.
+	local u = { yaw = 0, speed = 150, yawRate = 0 }
+	local uSlowest = 150
+	for _ = 1, 300 do
+		PoliceMath.steer(p, u, 0, -150, 1 / 60)
+		uSlowest = math.min(uSlowest, u.speed)
+	end
+	check("u-turn comes round", math.abs(math.abs(u.yaw) - math.pi) < 0.2, true)
+	check("u-turn slows into it", uSlowest < 100, true)
+end
+local slots = PoliceMath.assignSlots(
+	{ { 0, -40 }, { 0, 30 }, { -10, -5 } },
+	{ { 0, -16 }, { -9, 0 }, { 9, 0 }, { 0, 16 } }
+)
+check("rear slot to the car behind", slots[1], 1)
+check("front slot to the car ahead", slots[2], 4)
+check("side slot to the car beside", slots[3], 2)
+
 print(`{passes} passed, {failures} failed`)
 if failures > 0 then
 	error("PoliceMath tests failed")
