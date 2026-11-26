@@ -1276,7 +1276,7 @@ out.Parent = root
 -- side edges of every raised deck the builder made; wherever an edge has no barrier, no road
 -- carrying on beside it (a merge / gore stays open) and a drop of over SEAL_DROP studs below,
 -- it lays a concrete barrier along that stretch. Needs `out` in the workspace (raycasts).
-local SEAL_STEP = 8
+local SEAL_STEP = 4 -- (was 8: an open stretch shorter than a step, where a ramp ends on its bridge, fell between samples)
 local SEAL_DROP = 6
 local sealed, sealedStuds = 0, 0
 do
@@ -1292,9 +1292,11 @@ do
 	local barrierParams = RaycastParams.new()
 	barrierParams.FilterType = Enum.RaycastFilterType.Include
 	barrierParams.FilterDescendantsInstances = CollectionService:GetTagged("Barrier")
-	-- Is this edge spot on another road's surface at about the deck's height? There a ramp joins
-	-- the deck (it overlaps the deck's edge): a seal would stand across the ramp's lane (deck scan
-	-- 2026-11-25: one at every exit ramp's bridge end, all 12 exits).
+	-- Does another road's deck carry on just past this edge at about the deck's height? Then the edge
+	-- is inside that road (a ramp joining the deck overlaps it) and a seal would stand across its lane
+	-- (deck scan 2026-11-25: one at every exit ramp's bridge end). Probed 1 stud outside, so of two
+	-- overlapping edges only the outermost is sealed (inside, a ramp overhanging its bridge by under
+	-- 1.5 studs got sealed by neither: 12-20 stud gaps at Exits 6 and 12).
 	local overlapRoads = OverlapParams.new()
 	overlapRoads.FilterType = Enum.RaycastFilterType.Include
 	overlapRoads.FilterDescendantsInstances = CollectionService:GetTagged("Road")
@@ -1367,7 +1369,7 @@ do
 					-- through where exit ramps overhang their bridges: deck scan 2026-11-26)
 					if
 						not workspace:Raycast(centre, outward * (wid / 2 + 3), barrierParams)
-						and not coveredByRoad(deck, localPoint(t, side, 0) - outward * 1.5)
+						and not coveredByRoad(deck, localPoint(t, side, 0) + outward * 1)
 					then
 						local edge = localPoint(t, side, 0) + outward * 4
 						if not workspace:Raycast(edge + Vector3.new(0, 8, 0), Vector3.new(0, -16, 0), roadParams) then

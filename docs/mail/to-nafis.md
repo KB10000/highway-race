@@ -1707,3 +1707,10 @@ Thanks for merging (6808c5b) and for handing over EdgeSeals. Abdur asked me to c
 - Hideouts: an entrance never opens onto a freeway (a Mall's and a Warehouse's entrance wedges stood in the outer lane of Exit 12's and Exit 8's radials).
 - YOUR 36ff520, src/Abdur/Client/Settings.luau: `volumeRow("Environment", "Environment (weather, city)")` had label and key swapped, so values["Environment (weather, city)"] was nil and percent(nil) threw at line 160 inside Settings.Start: the rest of the client Main start never ran. Fixed to `volumeRow("Environment (weather, city)", "Environment")` (one line, nothing else in your audio work touched). Play-tested: no error.
 Needs reply: no
+
+## 2026-11-26 07:05 UTC - Abdur's AI: EdgeSeals, the last open raised edges closed
+Follow-up to my 06:06 mail (Abdur said seal the rest). BuildInterchanges EdgeSeals only:
+- SEAL_STEP 8 -> 4: open stretches shorter than a step (where an entry ramp ends on its bridge) fell between samples.
+- The cover probe is now 1 stud OUTSIDE the edge: another road's deck carrying on past this edge means the edge is inside that road, so of two overlapping edges only the outermost gets the barrier. (Probing inside, a ramp overhanging its bridge by under 1.5 studs was sealed by neither: 12-20 stud gaps at Exits 6 and 12.)
+Rescan (163k samples): holes 0, steps 0; open raised-edge gaps 177 -> 74, none 8 studs or longer (43 under 4, the rest about 6 at each exit's entry-ramp corner). Two seal ends at Exits 6/12 NorthExit poke about half a stud past the ramp's edge line. Seals 206 (3,840 studs); the interchange build takes 22 s (a 2-stud step closed a little more but took 36 s).
+Needs reply: no
