@@ -1475,6 +1475,45 @@ blastRemote.OnClientEvent:Connect(function(shove: Vector3)
 	end
 end)
 
+-- Another player's car hit ours (Server/CrashPhysics measured it, Abdur 2026-11-26): `shove`
+-- knocks us away from them (studs/s), `spin` twists us by where we were struck (rad/s), `mph`
+-- is how fast we closed. If this client already reacted to the touch itself, only part of
+-- the shove is added so the two don't stack; a huge hit wrecks the car.
+local PVP_WRECK_MPH = 105
+local function onPvpCrash(shove: Vector3, spin: number, mph: number)
+	local current = active
+	if
+		not current
+		or current.wreckedAt
+		or typeof(shove) ~= "Vector3"
+		or typeof(spin) ~= "number"
+		or typeof(mph) ~= "number"
+	then
+		return
+	end
+	local now = os.clock()
+	if mph >= PVP_WRECK_MPH then
+		wreck(current, current.body.AssemblyLinearVelocity + shove * 1.6, mph)
+		return
+	end
+	local reacted = now - current.lastCrash < 0.35
+	current.body.AssemblyLinearVelocity += shove * (if reacted then 0.4 else 1)
+	if not reacted then
+		current.speed *= math.clamp(1 - mph / 140, 0.3, 0.9)
+	end
+	if math.abs(spin) > 0.6 and now >= current.spinUntil then
+		current.spinUntil = now + math.clamp(mph / 100, 0.3, 1.2)
+		current.spinRate = spin
+	end
+	current.lastCrash = now
+end
+task.spawn(function()
+	local pvpRemote = ReplicatedStorage.Nafis.Remotes:WaitForChild("Nafis_PvpCrash", 60)
+	if pvpRemote and pvpRemote:IsA("RemoteEvent") then
+		pvpRemote.OnClientEvent:Connect(onPvpCrash)
+	end
+end)
+
 player.CharacterAdded:Connect(onCharacterAdded)
 if player.Character then
 	task.spawn(onCharacterAdded, player.Character)

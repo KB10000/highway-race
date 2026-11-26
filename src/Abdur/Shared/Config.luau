@@ -1077,6 +1077,8 @@ Config.Police = {
 	SwarmSideGap = 1.2, -- studs between the player's side and a side-box cruiser
 	SpawnBehind = 180, -- studs behind the player where cruisers appear
 	LoseDistance = 700, -- a cruiser this far from the player is removed
+	StuckTime = 2.5, -- a cruiser that wants to drive but stands still this long is replaced
+	StuckMinDistance = 60, -- ...unless it is this close to the player (boxing in, busting)
 	RespawnDelay = 15, -- seconds before lost cruisers are replaced (longer than the 1-star EscapeTime)
 
 	-- Escape: no cruiser within SightDistance for EscapeTime seconds.
@@ -1118,6 +1120,7 @@ Config.Police = {
 	-- Roadblocks (from RoadblockFromStars).
 	RoadblockInterval = 18, -- seconds between roadblocks
 	RoadblockAhead = 650, -- studs ahead of the player
+	CityRoadblockAhead = 360, -- off the highway: studs ahead along the player's road (Server/PursuitGraph)
 	RoadblockLifetime = 40,
 	SawhorseLead = 10, -- studs in front of each roadblock car (towards the player)
 	-- Roadblock dressing (Blender: TrafficCone, RoadFlare, PoliceOfficerStanding).
@@ -1132,6 +1135,7 @@ Config.Police = {
 	SpikeFromStars = 5,
 	SpikeInterval = 12, -- seconds between strips
 	SpikeAhead = 600, -- studs ahead of the player (far enough to see and steer around them)
+	CitySpikeAhead = 300, -- off the highway: studs ahead along the player's road
 	SpikeMaxLanes = 2, -- never more than this many lanes (and never all of them)
 	SpikeLifetime = 25,
 	-- Heavy police (more than 3 stars: "Tough" cruisers). Hard to wreck by ramming and only
@@ -1305,8 +1309,9 @@ Config.Police = {
 	TankFromStars = 6, -- tanks shell the road (and your cover) from 6 stars
 	TankInterval = 14, -- seconds between tank arrivals
 	TankMax = 2, -- tanks chasing one player at once (they stay until the chase ends)
-	TankAhead = 520, -- studs ahead of the player where a tank rolls in
-	TankRange = 480, -- fires while the player is this close (any direction)
+	TankAhead = 340, -- studs ahead of the player where a tank rolls in (close enough to see it)
+	TankRange = 280, -- fires while the player is this close and in its line of sight (was 480: shots
+	-- came from tanks too far away to see, Abdur 2026-11-26)
 	-- Tanks drive after the player (Server/ArmyTank drive()):
 	TankFollow = 70, -- studs behind the player it aims for
 	TankMaxSpeed = 420, -- studs/s cap (keeps up with fast cars)

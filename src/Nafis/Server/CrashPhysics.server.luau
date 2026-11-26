@@ -423,6 +423,251 @@ Contract.Implement("BlowTyres", function(player: Player)
 	end
 end)
 
+-- Player vs player crashes (Abdur 2026-11-26) ---------------------------------------
+-- Two players' cars hitting each other damage BOTH, scaled by how fast they closed. The
+-- server finds the contacts itself from where the cars are (no client report is trusted,
+-- so nobody can claim a hit on someone else), once per pair per PVP_COOLDOWN.
+--   Damage: Server/CarDamage through ServerStorage.NafisAddDamage (armour, scuffs, cracked
+--   glass, mirrors snapping off, broken lights, smoke).
+--   Effects: sparks and debris at the contact for everyone; each driver gets
+--   Nafis_PvpCrash(shove, spin, mph) for the knock, spin-out and camera shake
+--   (Client/CarController, Client/CameraShake).
+-- Never inside a safe zone.
+
+local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
+local SafeZones = require(ReplicatedStorage:WaitForChild("Nafis"):WaitForChild("SafeZones"))
+
+local PVP_MIN_MPH = 10 -- closing speed below this is a nudge
+local PVP_COOLDOWN = 1.2 -- seconds before the same two cars can hurt each other again
+local PVP_DAMAGE_PER_MPH = 1 / 230 -- 115 mph closing = half a car's health (before armour)
+local PVP_MAX_DAMAGE = 0.65
+local PVP_SHOVE = 0.45 -- share of the closing speed each car is knocked back with
+local PVP_MARGIN = 1.2 -- studs of slack on the box test (cars bounce apart within a frame)
+local MAX_PLAUSIBLE_SPEED = 420 -- studs/s; anything faster is a teleport, not driving
+local HISTORY = 0.4 -- seconds of positions kept per car
+
+local pvpRemote = Instance.new("RemoteEvent")
+pvpRemote.Name = "Nafis_PvpCrash" -- (shove: Vector3, spin: number, mph: number) to a driver
+pvpRemote.Parent = remotes
+
+type Sample = { t: number, position: Vector3 }
+local history: { [Model]: { Sample } } = {}
+local pairCooldown: { [string]: number } = {}
+
+-- Velocity from where the server saw the car ~0.05..0.2 s ago (before the bounce), capped.
+local function velocityBefore(samples: { Sample }, now: number): Vector3
+	local late, early = nil, nil
+	for i = #samples, 1, -1 do
+		local sample = samples[i]
+		if not late and now - sample.t >= 0.04 then
+			late = sample
+		end
+		if now - sample.t >= 0.18 then
+			early = sample
+			break
+		end
+	end
+	early = early or samples[1]
+	if not late or not early or late.t - early.t < 0.02 then
+		return Vector3.zero
+	end
+	local velocity = (late.position - early.position) / (late.t - early.t)
+	if velocity.Magnitude > MAX_PLAUSIBLE_SPEED then
+		return Vector3.zero -- teleported (respawn, loop, exploit): no crash from it
+	end
+	return velocity
+end
+
+-- Flat oriented-box overlap of two cars' chassis (plus a little slack), and level enough.
+local function touching(a: BasePart, b: BasePart): boolean
+	local offset = b.Position - a.Position
+	if math.abs(offset.Y) > (a.Size.Y + b.Size.Y) / 2 + 2 then
+		return false
+	end
+	local axes = { a.CFrame.RightVector, a.CFrame.LookVector, b.CFrame.RightVector, b.CFrame.LookVector }
+	for _, axis in axes do
+		axis = Vector3.new(axis.X, 0, axis.Z)
+		if axis.Magnitude < 0.1 then
+			continue
+		end
+		axis = axis.Unit
+		local function radius(part: BasePart): number
+			return math.abs(part.CFrame.RightVector:Dot(axis)) * part.Size.X / 2
+				+ math.abs(part.CFrame.LookVector:Dot(axis)) * part.Size.Z / 2
+		end
+		if math.abs(offset:Dot(axis)) > radius(a) + radius(b) + PVP_MARGIN then
+			return false
+		end
+	end
+	return true
+end
+
+-- Yaw kick from a push at `contact` along `push` on `body` (radians/s, signed): a hit near a
+-- corner spins the car, a square hit through the middle barely turns it.
+local function spinFrom(body: BasePart, contact: Vector3, push: Vector3, mph: number): number
+	local arm = (contact - body.Position) * Vector3.new(1, 0, 1)
+	if arm.Magnitude < 0.5 or push.Magnitude < 0.01 then
+		return 0
+	end
+	local twist = arm.Unit:Cross(push.Unit).Y -- -1..1
+	return math.clamp(twist * mph / 22, -4.5, 4.5)
+end
+
+local function sparksAt(position: Vector3, mph: number)
+	local holder = Instance.new("Part")
+	holder.Name = "PvpSparks"
+	holder.Anchored = true
+	holder.CanCollide = false
+	holder.CanTouch = false
+	holder.CanQuery = false
+	holder.Transparency = 1
+	holder.Size = Vector3.new(1, 1, 1)
+	holder.Position = position
+	holder.Parent = workspace
+	local sparks = Instance.new("ParticleEmitter")
+	sparks.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	sparks.Color = ColorSequence.new(Color3.fromRGB(255, 220, 120), Color3.fromRGB(255, 120, 30))
+	sparks.LightEmission = 1
+	sparks.Size = NumberSequence.new(0.4, 0)
+	sparks.Lifetime = NumberRange.new(0.25, 0.7)
+	sparks.Speed = NumberRange.new(25, 55)
+	sparks.SpreadAngle = Vector2.new(180, 180)
+	sparks.Acceleration = Vector3.new(0, -70, 0)
+	sparks.Rate = 0
+	sparks.Parent = holder
+	sparks:Emit(math.clamp(math.floor(mph * 1.2), 25, 160))
+	local flash = Instance.new("PointLight")
+	flash.Color = Color3.fromRGB(255, 190, 110)
+	flash.Brightness = 6
+	flash.Range = 18
+	flash.Parent = holder
+	Debris:AddItem(flash, 0.12)
+	Debris:AddItem(holder, 1.5)
+end
+
+local function ownerOf(car: Model): Player?
+	local userId = car:GetAttribute(Contract.Attributes.OwnerUserId)
+	return if typeof(userId) == "number" then Players:GetPlayerByUserId(userId) else nil
+end
+
+-- Studio play-tests only: a car with attribute DevPvpDummy stands in for a second player (its
+-- damage goes straight onto its Damage attribute), since a 2-player test can't be scripted.
+local function isDummy(car: Model): boolean
+	return RunService:IsStudio() and car:GetAttribute("DevPvpDummy") == true
+end
+
+local function hurt(player: Player?, car: Model, damage: number)
+	local addDamage = ServerStorage:FindFirstChild("NafisAddDamage")
+	if player and addDamage and addDamage:IsA("BindableEvent") then
+		addDamage:Fire(player, damage)
+	elseif not player then
+		car:SetAttribute("Damage", math.clamp((tonumber(car:GetAttribute("Damage")) or 0) + damage, 0, 1))
+	end
+end
+
+local function pvpCrash(carA: Model, bodyA: BasePart, carB: Model, bodyB: BasePart, now: number)
+	local playerA, playerB = ownerOf(carA), ownerOf(carB)
+	if (not playerA and not isDummy(carA)) or (not playerB and not isDummy(carB)) or playerA == playerB then
+		return
+	end
+	local idA = if playerA then tostring(playerA.UserId) else carA:GetFullName()
+	local idB = if playerB then tostring(playerB.UserId) else carB:GetFullName()
+	local key = if idA < idB then `{idA}:{idB}` else `{idB}:{idA}`
+	if now < (pairCooldown[key] or 0) then
+		return
+	end
+	local velocityA = velocityBefore(history[carA] or {}, now)
+	local velocityB = velocityBefore(history[carB] or {}, now)
+	local between = (bodyB.Position - bodyA.Position) * Vector3.new(1, 0, 1)
+	if between.Magnitude < 0.1 then
+		return
+	end
+	local normal = between.Unit -- A -> B
+	local closing = (velocityA - velocityB):Dot(normal) -- > 0: driving into each other
+	local mph = Units.StudsPerSecondToMph(closing)
+	if mph < PVP_MIN_MPH then
+		return
+	end
+	local contact = (bodyA.Position + bodyB.Position) / 2
+	if SafeZones.IsSafe(bodyA.Position) or SafeZones.IsSafe(bodyB.Position) or SafeZones.IsSafe(contact) then
+		return
+	end
+	pairCooldown[key] = now + PVP_COOLDOWN
+
+	local damage = math.min(mph * PVP_DAMAGE_PER_MPH, PVP_MAX_DAMAGE)
+	hurt(playerA, carA, damage)
+	hurt(playerB, carB, damage)
+
+	sparksAt(contact + Vector3.new(0, 1.5, 0), mph)
+	if mph > 30 then
+		local average = (velocityA + velocityB) / 2
+		spawnDebris(contact, average, bodyColor(carA), math.floor(mph / 18))
+		spawnDebris(contact, average, bodyColor(carB), math.floor(mph / 18))
+	end
+
+	-- Each car is knocked away from the other and twisted by where it was struck.
+	local shoveA = -normal * closing * PVP_SHOVE
+	local shoveB = normal * closing * PVP_SHOVE
+	if playerA then
+		pvpRemote:FireClient(playerA, shoveA, spinFrom(bodyA, contact, -normal, mph), mph)
+	elseif not bodyA.Anchored then
+		bodyA.AssemblyLinearVelocity += shoveA
+	end
+	if playerB then
+		pvpRemote:FireClient(playerB, shoveB, spinFrom(bodyB, contact, normal, mph), mph)
+	elseif not bodyB.Anchored then
+		bodyB.AssemblyLinearVelocity += shoveB
+	end
+	if RunService:IsStudio() then
+		print(string.format("[PvpCrash] %s x %s at %.0f mph closing: %.2f damage each", idA, idB, mph, damage))
+	end
+end
+
+RunService.Heartbeat:Connect(function()
+	local now = os.clock()
+	local cars: { Model } = {}
+	for _, car in CollectionService:GetTagged(Contract.Tags.PlayerCar) do
+		local body = car:IsA("Model") and car.PrimaryPart
+		if body and car:IsDescendantOf(workspace) then
+			local samples = history[car]
+			if not samples then
+				samples = {}
+				history[car] = samples
+			end
+			table.insert(samples, { t = now, position = body.Position })
+			while samples[1] and now - samples[1].t > HISTORY do
+				table.remove(samples, 1)
+			end
+			table.insert(cars, car)
+		end
+	end
+	for car in history do
+		if not car:IsDescendantOf(workspace) then
+			history[car] = nil
+		end
+	end
+	for i = 1, #cars - 1 do
+		local carA = cars[i]
+		local bodyA = carA.PrimaryPart :: BasePart
+		for j = i + 1, #cars do
+			local carB = cars[j]
+			local bodyB = carB.PrimaryPart :: BasePart
+			if (bodyA.Position - bodyB.Position).Magnitude < 40 and touching(bodyA, bodyB) then
+				pvpCrash(carA, bodyA, carB, bodyB, now)
+			end
+		end
+	end
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	for key in pairCooldown do
+		if string.find(key, tostring(player.UserId), 1, true) then
+			pairCooldown[key] = nil
+		end
+	end
+end)
+
 -- A hard hit wrecks whatever the player ran into.
 Contract.Crash:Connect(function(player: Player, hit: BasePart)
 	local target = wreckableModel(hit)

@@ -21,6 +21,7 @@ local Config = require(AbdurShared.Config)
 local Names = require(AbdurShared.Names)
 local Lethal = require(script.Parent.Lethal)
 local PoliceCarBuilder = require(script.Parent.PoliceCarBuilder)
+local FadeOut = require(script.Parent.FadeOut)
 
 local PoliceConfig = Config.Police
 local random = Random.new()
@@ -395,6 +396,19 @@ end
 
 -- Points the tanks at the player's car and fires due shots. (`along` is unused since
 -- the tanks chase; Police still passes it.)
+-- A clear line from the barrel to the car: buildings, walls and bridges block a shot (Abdur
+-- 2026-11-26: tanks were firing from out of sight). Small props and other cars don't.
+local sightParams = RaycastParams.new()
+sightParams.FilterType = Enum.RaycastFilterType.Exclude
+sightParams.IgnoreWater = true
+local function canSee(tank: Tank, body: BasePart): boolean
+	local from = tank.barrelTip.Position
+	local car = body:FindFirstAncestorOfClass("Model")
+	sightParams.FilterDescendantsInstances = { tank.model.Parent :: Instance, car or body }
+	local hit = workspace:Raycast(from, body.Position - from, sightParams)
+	return hit == nil or isCar(hit.Instance) or hit.Instance.Size.Magnitude < 20
+end
+
 function ArmyTank.Update(
 	player: Player,
 	body: BasePart,
@@ -420,6 +434,7 @@ function ArmyTank.Update(
 			and gap > 30
 			and gap < PoliceConfig.TankRange
 			and not SafeZones.IsSafe(body.Position)
+			and canSee(tank, body)
 		then
 			tank.nextShot = now + random:NextNumber(PoliceConfig.TankFireInterval[1], PoliceConfig.TankFireInterval[2])
 			fire(player, tank, body, explode)
@@ -437,7 +452,7 @@ function ArmyTank.Clear(player: Player)
 	local list = tanks[player]
 	if list then
 		for _, tank in list do
-			tank.model:Destroy()
+			FadeOut.Model(tank.model)
 		end
 	end
 	tanks[player] = nil
