@@ -67,7 +67,14 @@ local function updatePrompt()
 	local car = Contract.GetPlayerCar(player)
 	local parked = car and car:GetAttribute("Parked") == true
 	local seat = car and car:FindFirstChildOfClass("VehicleSeat")
-	if parked and seat then
+	-- Also when we're just standing outside our car (a spawn seat that didn't take).
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local outside = humanoid ~= nil
+		and humanoid.SeatPart == nil
+		and humanoid.Health > 0
+		and not (character :: Model):GetAttribute("Fitting")
+	if seat and (parked or outside) then
 		if not prompt or prompt.Parent ~= seat then
 			if prompt then
 				prompt:Destroy()

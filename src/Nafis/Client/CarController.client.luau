@@ -310,7 +310,24 @@ end
 -- (Re)binds the gearbox toggle, drift, handbrake and nitro to their current keys. Called once
 -- when driving starts, then again whenever Settings changes a Keybind<Action> attribute, so a
 -- rebind (nitro included) applies immediately without getting out of the car.
+-- Ignition: turn the engine off and on (any car). CarSounds plays the car's own shutdown /
+-- start-up sound and tells everyone else (Server/EngineNet).
+local ENGINE_ACTION = "NafisEngine"
+local function onEngine(_, inputState: Enum.UserInputState)
+	local current = active
+	if inputState ~= Enum.UserInputState.Begin or not current then
+		return Enum.ContextActionResult.Pass
+	end
+	local off = current.car:GetAttribute("EngineOff") == true
+	current.car:SetAttribute("EngineOff", if off then nil else true)
+	ContextActionService:SetTitle(ENGINE_ACTION, if off then "OFF" else "ON")
+	return Enum.ContextActionResult.Sink
+end
+
 local function bindMovementActions()
+	ContextActionService:BindAction(ENGINE_ACTION, onEngine, true, keyFor("Engine", Enum.KeyCode.I))
+	ContextActionService:SetTitle(ENGINE_ACTION, "OFF")
+	ContextActionService:SetPosition(ENGINE_ACTION, UDim2.new(1, -245, 1, -220))
 	ContextActionService:BindAction(
 		TOGGLE_MODE_ACTION,
 		onToggleMode,
@@ -368,6 +385,7 @@ local function stopDriving()
 	bindShiftKeys(false)
 	ContextActionService:UnbindAction(TOGGLE_MODE_ACTION)
 	ContextActionService:UnbindAction(DRIFT_ACTION)
+	ContextActionService:UnbindAction(ENGINE_ACTION)
 	ContextActionService:UnbindAction(HANDBRAKE_ACTION)
 	ContextActionService:UnbindAction(NITRO_ACTION)
 	drifting = false
@@ -1089,6 +1107,10 @@ local function step(dt: number)
 		throttle = if speed > 0.5 then -1 else 0
 		drifting = false
 	end
+	-- Engine off (ignition key): no drive; the brakes still work.
+	if current.car:GetAttribute("EngineOff") then
+		throttle = if speed > 0.5 then math.min(throttle, 0) else 0
+	end
 	local now = os.clock()
 	local pull, gearTop = Transmission.Update(current.gearbox, stats.maxSpeed, speed, math.max(throttle, 0), now)
 	if throttle > 0.05 then
@@ -1150,7 +1172,10 @@ local function step(dt: number)
 	local gearbox = current.gearbox
 	current.car:SetAttribute("Gear", Transmission.GearLabel(gearbox, speed))
 	current.car:SetAttribute("RPM", math.floor(gearbox.rpm))
-	current.car:SetAttribute("RpmFraction", Transmission.RpmFraction(gearbox))
+	current.car:SetAttribute(
+		"RpmFraction",
+		if current.car:GetAttribute("EngineOff") then 0 else Transmission.RpmFraction(gearbox)
+	)
 	-- Tuning shop rev preview / dyno run: the shop drives the revs (player attribute PreviewRpm).
 	local previewRpm = Players.LocalPlayer:GetAttribute("PreviewRpm")
 	if typeof(previewRpm) == "number" then

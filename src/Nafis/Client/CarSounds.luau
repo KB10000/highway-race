@@ -63,13 +63,14 @@ local function sendEngineState(car: Model, ratio: number, throttle: number)
 		end
 	end
 	local gear = car:GetAttribute("Gear")
-	local key = string.format("%.2f|%.1f|%s", ratio, throttle, tostring(gear))
+	local off = car:GetAttribute("EngineOff") == true
+	local key = string.format("%.2f|%.1f|%s|%s", ratio, throttle, tostring(gear), tostring(off))
 	if key == lastSent and now - lastSendAt < 1 then
 		return
 	end
 	lastSendAt, lastSent = now, key
 	local remote = engineRemote :: RemoteEvent
-	remote:FireServer(ratio, throttle, gear)
+	remote:FireServer(ratio, throttle, gear, off)
 end
 
 -- The gear the engine should sound in: our own car's live gear, the server copy for others.
@@ -125,6 +126,7 @@ type EngineState = {
 	popNext: number?, -- pop tune: os.clock() of the next crack
 	popHeat: number?, -- pop tune: 0.5..1.3, how hard the last lift was (rpm when lifting)
 	nextRev: number?, -- os.clock() of the next "rev" noise event (NoiseEvents)
+	engineOff: boolean?, -- last seen EngineOff (nil until first seen)
 	range: number, -- bank mode: RollOffMaxDistance applied to the layers (from SndRange)
 }
 
@@ -973,6 +975,36 @@ end
 
 local function updateEngine(state: EngineState, dt: number, camPos: Vector3, mine: Model?)
 	local car = state.car
+	-- Engine on / off (ignition key, Client/CarController; others' via Server/EngineNet):
+	-- off = the car's own shutdown sound, then silence; on = its own start-up sound.
+	if not state.ai then
+		local off = car:GetAttribute("EngineOff") == true
+		if off ~= state.engineOff then
+			local seenBefore = state.engineOff ~= nil
+			state.engineOff = off
+			if off and state.running then
+				local bank = state.bank
+				if bank and hasId(bank.Shutdown) then
+					playRegion(bank, bank.Shutdown, 1, state.body, 1)
+				end
+				stop(state)
+			elseif not off and seenBefore then
+				if not state.running and (car == mine or remoteAllowed[car]) then
+					build(state)
+				end
+				local bank = state.bank
+				if car ~= mine and bank and hasId(bank.Start) then
+					playRegion(bank, bank.Start, 0.9, state.body, 1) -- build plays it for our own car
+				end
+			end
+		end
+		if off then
+			if car == mine then
+				sendEngineState(car, 0, 0)
+			end
+			return
+		end
+	end
 	-- AI cars only run near the camera, and at most AI_BUILDS_PER_FRAME start per frame.
 	if state.ai then
 		local near = (state.body.Position - camPos).Magnitude < AI_RANGE

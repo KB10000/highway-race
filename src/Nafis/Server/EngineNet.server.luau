@@ -24,29 +24,33 @@ local lastAt: { [Player]: number } = {}
 local GEARS = { N = true, R = true, P = true }
 local engineRemote = remote :: RemoteEvent
 
-engineRemote.OnServerEvent:Connect(function(player: Player, rpm: unknown, throttle: unknown, gear: unknown)
-	local now = os.clock()
-	if now - (lastAt[player] or 0) < MIN_GAP then
-		return
+engineRemote.OnServerEvent:Connect(
+	function(player: Player, rpm: unknown, throttle: unknown, gear: unknown, off: unknown)
+		local now = os.clock()
+		if now - (lastAt[player] or 0) < MIN_GAP then
+			return
+		end
+		lastAt[player] = now
+		if typeof(rpm) ~= "number" or typeof(throttle) ~= "number" or rpm ~= rpm or throttle ~= throttle then
+			return
+		end
+		local car = Contract.GetPlayerCar(player)
+		if not car then
+			return
+		end
+		-- Ignition off (the driver's I key): everyone hears the shutdown, then nothing.
+		car:SetAttribute("EngineOff", if off == true then true else nil)
+		car:SetAttribute("NetRpm", math.floor(math.clamp(rpm, 0, 1) * 1000 + 0.5) / 1000)
+		car:SetAttribute("NetThrottle", math.floor(math.clamp(throttle, 0, 1) * 100 + 0.5) / 100)
+		-- The client's Gear attribute is a label: "N", "R" or a number as text ("3").
+		local n = if typeof(gear) == "number" then gear elseif typeof(gear) == "string" then tonumber(gear) else nil
+		if n and n == n then
+			car:SetAttribute("NetGear", math.clamp(math.floor(n), 1, 10))
+		elseif typeof(gear) == "string" and GEARS[gear] then
+			car:SetAttribute("NetGear", gear)
+		end
 	end
-	lastAt[player] = now
-	if typeof(rpm) ~= "number" or typeof(throttle) ~= "number" or rpm ~= rpm or throttle ~= throttle then
-		return
-	end
-	local car = Contract.GetPlayerCar(player)
-	if not car then
-		return
-	end
-	car:SetAttribute("NetRpm", math.floor(math.clamp(rpm, 0, 1) * 1000 + 0.5) / 1000)
-	car:SetAttribute("NetThrottle", math.floor(math.clamp(throttle, 0, 1) * 100 + 0.5) / 100)
-	-- The client's Gear attribute is a label: "N", "R" or a number as text ("3").
-	local n = if typeof(gear) == "number" then gear elseif typeof(gear) == "string" then tonumber(gear) else nil
-	if n and n == n then
-		car:SetAttribute("NetGear", math.clamp(math.floor(n), 1, 10))
-	elseif typeof(gear) == "string" and GEARS[gear] then
-		car:SetAttribute("NetGear", gear)
-	end
-end)
+)
 
 game:GetService("Players").PlayerRemoving:Connect(function(player)
 	lastAt[player] = nil

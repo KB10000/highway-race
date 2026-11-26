@@ -433,10 +433,9 @@ local function spawnCar(player: Player)
 	car:SetAttribute("SpawnedAt", os.clock()) -- Server/CarDamage: no damage for the first moments
 	car:SetAttribute("Owner", "Nafis")
 	CollectionService:AddTag(car, Contract.Tags.PlayerCar)
-	-- StreamingEnabled: send the whole car at once. In Default mode the model reached other
-	-- players before its body part, CarSounds gave up waiting, and the car stayed silent for
-	-- them all session (Abdur 2026-11-26: "can't hear anything").
-	car.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	-- Not Atomic streaming: the server seats the driver straight away, and an Atomic car had not
+	-- reached the driver's client yet, so they stood beside it shrunk and couldn't get in
+	-- (2026-11-26). Other players' silence was fixed in CarSounds (it keeps waiting for parts).
 	car.Parent = getCarsFolder()
 	cars[player] = car
 
@@ -484,7 +483,18 @@ local function spawnCar(player: Player)
 			task.wait(0.2)
 		end
 		if seat.Occupant ~= humanoid then
-			warn(`[PlayerCars] Couldn't seat {player.Name} in their car`)
+			-- Couldn't seat them: park the car and stand them beside it at full size, so the
+			-- "Get in" prompt works instead of leaving them stuck outside, shrunk.
+			warn(`[PlayerCars] Couldn't seat {player.Name} in their car; parked it for them`)
+			if body and car.Parent then
+				body.AssemblyLinearVelocity = Vector3.zero
+				body.Anchored = true
+				car:SetAttribute("Parked", true)
+			end
+			local baseScale = character:GetAttribute("BaseScale")
+			if typeof(baseScale) == "number" and math.abs(character:GetScale() - baseScale) > 1e-3 then
+				character:ScaleTo(baseScale)
+			end
 		else
 			fitDriver(character, car, seat, saved)
 		end
@@ -579,8 +589,8 @@ doorRemote.OnServerEvent:Connect(function(player: Player, action: any)
 		local width = car:GetExtentsSize().X
 		character:PivotTo(seat.CFrame * CFrame.new(-(width / 2 + 2.5), 2, 0))
 	else
-		if not car:GetAttribute("Parked") or humanoid.SeatPart then
-			return
+		if humanoid.SeatPart then
+			return -- already sitting somewhere (any own car you stand next to can be entered)
 		end
 		local root = character:FindFirstChild("HumanoidRootPart")
 		if not root or not root:IsA("BasePart") or (root.Position - seat.Position).Magnitude > ENTER_REACH then
