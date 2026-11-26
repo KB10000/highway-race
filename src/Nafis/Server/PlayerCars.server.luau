@@ -433,6 +433,10 @@ local function spawnCar(player: Player)
 	car:SetAttribute("SpawnedAt", os.clock()) -- Server/CarDamage: no damage for the first moments
 	car:SetAttribute("Owner", "Nafis")
 	CollectionService:AddTag(car, Contract.Tags.PlayerCar)
+	-- StreamingEnabled: send the whole car at once. In Default mode the model reached other
+	-- players before its body part, CarSounds gave up waiting, and the car stayed silent for
+	-- them all session (Abdur 2026-11-26: "can't hear anything").
+	car.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	car.Parent = getCarsFolder()
 	cars[player] = car
 

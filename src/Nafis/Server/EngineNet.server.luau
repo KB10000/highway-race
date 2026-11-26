@@ -39,8 +39,10 @@ engineRemote.OnServerEvent:Connect(function(player: Player, rpm: unknown, thrott
 	end
 	car:SetAttribute("NetRpm", math.floor(math.clamp(rpm, 0, 1) * 1000 + 0.5) / 1000)
 	car:SetAttribute("NetThrottle", math.floor(math.clamp(throttle, 0, 1) * 100 + 0.5) / 100)
-	if typeof(gear) == "number" and gear == gear then
-		car:SetAttribute("NetGear", math.clamp(math.floor(gear), 1, 10))
+	-- The client's Gear attribute is a label: "N", "R" or a number as text ("3").
+	local n = if typeof(gear) == "number" then gear elseif typeof(gear) == "string" then tonumber(gear) else nil
+	if n and n == n then
+		car:SetAttribute("NetGear", math.clamp(math.floor(n), 1, 10))
 	elseif typeof(gear) == "string" and GEARS[gear] then
 		car:SetAttribute("NetGear", gear)
 	end

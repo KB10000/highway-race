@@ -546,8 +546,17 @@ local function onCarAdded(car: Instance)
 	if not car:IsA("Model") or engines[car] then
 		return
 	end
-	local body = car.PrimaryPart or car:WaitForChild("Body", 5) or car:WaitForChild("Chassis", 5)
-	if not body or not body:IsA("BasePart") then
+	-- Streaming can deliver the model before its parts: keep waiting while the car exists
+	-- (giving up left other players' cars silent for the whole session).
+	local body: Instance? = nil
+	while car.Parent and not engines[car] do
+		body = car.PrimaryPart or car:FindFirstChild("Body") or car:FindFirstChild("Chassis")
+		if body and body:IsA("BasePart") then
+			break
+		end
+		task.wait(0.5)
+	end
+	if not body or not body:IsA("BasePart") or not car.Parent or engines[car] then
 		return
 	end
 	-- Police get their agency a moment after spawning.
@@ -1295,6 +1304,10 @@ local function update(dt: number)
 		if not car.Parent or not state.body.Parent then
 			stop(state)
 			engines[car] = nil
+			if car.Parent then
+				-- Its parts streamed out (or the body was rebuilt): pick it up again when back.
+				task.spawn(onCarAdded, car)
+			end
 			continue
 		end
 		updateEngine(state, dt, camPos, mine)
