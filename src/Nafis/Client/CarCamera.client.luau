@@ -143,6 +143,11 @@ local function update(dt: number)
 			aim = forward:Lerp(moving.Unit, C.SlideFollow)
 		end
 		local targetHeading = CFrame.lookAt(Vector3.zero, aim)
+		-- Showcase (LocalPlayer "CarShowcase", Abdur's NITRO preview): swing round to a
+		-- three-quarter rear view so what trails behind the car is in frame, not under the HUD.
+		if player:GetAttribute("CarShowcase") then
+			targetHeading *= CFrame.Angles(0, math.rad(40), 0)
+		end
 		current.heading = current.heading:Lerp(targetHeading, smoothing(view.Swing, dt))
 
 		local targetPullback = C.SpeedPullback * speedRatio + C.AccelPullback * accelRatio

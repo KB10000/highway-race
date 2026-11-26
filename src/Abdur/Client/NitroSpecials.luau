@@ -8,8 +8,8 @@
 --              event horizon and particles sucked inward
 --   Phoenix    two flapping flame wings off the rear corners
 --   Comet      a long glowing tail with a bright head
---   Warp       shock rings punching out behind the car (hyperdrive)
---   Spirit     ghost afterimages of the car trailing behind it
+--   Warp       shimmering shock rings punching out behind the car (hyperdrive)
+--   Spirit     ghost afterimages of the car (its biggest body parts) trailing behind it
 --   Supernova  pulsing star bursts: an expanding flash ball and a ring of sparks
 -- Budget: at most ~20 parts and 2 emitters per special.
 
@@ -29,7 +29,7 @@ export type Special = {
 }
 
 local SPARKLES = "rbxasset://textures/particles/sparkles_main.dds"
-local SHOCKWAVE = "rbxasset://textures/particles/explosion01_shockwave_main.dds"
+local FIRE = "rbxasset://textures/particles/fire_main.dds"
 
 local folder: Folder? = nil
 local function fxFolder(): Folder
@@ -210,10 +210,11 @@ local function blackHole(ctx: Context): Special
 
 	local function place(scale: number, t: number, core: Color3, edge: Color3)
 		local _, cf = rearOf(ctx)
-		-- Low and well back: the chase camera looks down over the car, so a hole sitting at
-		-- car height right behind it hid the car (play-test 2026-11-26).
-		local centre = ctx.rear.WorldPosition + cf.LookVector * -9 + cf.UpVector * 0.4
-		local radius = 1.25 * scale
+		-- Hovering above and just behind the tail: the chase camera looks down over the car, so
+		-- a hole at car height behind it hid the car, and one low on the road sat under the
+		-- speedometer (play-tests 2026-11-26). Up here it frames the car from above.
+		local centre = ctx.rear.WorldPosition + cf.LookVector * -3.5 + cf.UpVector * (ctx.height + 2.4)
+		local radius = 1.35 * scale
 		hole.Size = Vector3.one * radius * 2
 		hole.CFrame = CFrame.new(centre)
 		hole.Transparency = if scale > 0.02 then 0 else 1
@@ -285,13 +286,29 @@ local function phoenix(ctx: Context): Special
 		trail.WidthScale = NumberSequence.new(1, 0.3)
 		trail.Enabled = false
 		trail.Parent = ctx.body
-		table.insert(trails, { trail = trail, root = root, tip = tip, side = side })
+		-- Fire streaming off the wing tip: the wing shows even while parked (a trail only draws
+		-- when it moves; play-test 2026-11-26).
+		local fire = emitter(tip, {
+			Texture = FIRE,
+			EmissionDirection = Enum.NormalId.Back,
+			Rate = 45,
+			Lifetime = NumberRange.new(0.3, 0.45),
+			Speed = NumberRange.new(2, 4),
+			SpreadAngle = Vector2.new(20, 20),
+			Acceleration = Vector3.new(0, 4, 0),
+			Size = NumberSequence.new(1.4, 0),
+			Transparency = NumberSequence.new(0.1, 1),
+			LightEmission = 1,
+		})
+		table.insert(trails, { trail = trail, root = root, tip = tip, side = side, fire = fire })
 	end
 	return {
 		update = function(on, _dt, t, core, edge)
 			for _, wing in trails do
 				wing.trail.Enabled = on
-				wing.trail.Color = ColorSequence.new(core, edge)
+				wing.trail.Color = ColorSequence.new(edge, core:Lerp(edge, 0.5))
+				wing.fire.Enabled = on
+				wing.fire.Color = ColorSequence.new(core, edge)
 				-- Flap: the tip rises and falls, sweeping slightly back on the down stroke.
 				local flap = math.sin(t * 7)
 				wing.tip.Position = Vector3.new(
@@ -353,26 +370,48 @@ local function comet(ctx: Context): Special
 end
 
 ----------------------------------------------------------------------------------------
--- Warp: shock rings that face along the road and grow as they fall behind.
+-- Warp: 5 pooled rings of light punched out behind the car every 0.13 s; each swells and
+-- fades as it falls behind (left where it was dropped). A ring is two glowing Beams curved
+-- into half circles between the same two points (a force-field disc read too faint,
+-- play-test 2026-11-26). Plus streaks of light shooting back.
 local function warp(ctx: Context): Special
-	local rings = emitter(ctx.rear, {
-		Texture = SHOCKWAVE,
-		EmissionDirection = Enum.NormalId.Back,
-		Orientation = Enum.ParticleOrientation.VelocityPerpendicular,
-		Rate = 7,
-		Lifetime = NumberRange.new(0.55, 0.65),
-		Speed = NumberRange.new(14, 14),
-		SpreadAngle = Vector2.zero,
-		Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 1.5),
-			NumberSequenceKeypoint.new(1, 7),
-		}),
-		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.1),
-			NumberSequenceKeypoint.new(1, 1),
-		}),
-		LightEmission = 1,
-	})
+	local RINGS = 5
+	type Ring = {
+		anchor: Part,
+		left: Attachment,
+		right: Attachment,
+		beams: { Beam },
+		born: number,
+		at: CFrame,
+	}
+	local rings: { Ring } = {}
+	for i = 1, RINGS do
+		local anchor = neon(Enum.PartType.Block, Vector3.one * 0.2)
+		local left = Instance.new("Attachment")
+		local right = Instance.new("Attachment")
+		-- Both ends' Axis points up the ring, so the curves bow up (top half) or down.
+		for _, a in { left, right } do
+			a.Axis = Vector3.yAxis
+			a.SecondaryAxis = Vector3.zAxis
+			a.Parent = anchor
+		end
+		local beams = {}
+		for _ = 1, 2 do
+			local beam = Instance.new("Beam")
+			beam.Attachment0 = left
+			beam.Attachment1 = right
+			beam.Segments = 16
+			beam.FaceCamera = true
+			beam.LightEmission = 1
+			beam.LightInfluence = 0
+			beam.Brightness = 3
+			beam.Enabled = false
+			beam.Parent = anchor
+			table.insert(beams, beam)
+		end
+		rings[i] =
+			{ anchor = anchor, left = left, right = right, beams = beams, born = -math.huge, at = CFrame.identity }
+	end
 	local streaks = emitter(ctx.rear, {
 		Texture = SPARKLES,
 		EmissionDirection = Enum.NormalId.Back,
@@ -385,51 +424,124 @@ local function warp(ctx: Context): Special
 		Squash = NumberSequence.new(-2.5),
 		LightEmission = 1,
 	})
+	local LIFE = 0.6
+	local nextRing, index = 0, 0
 	return {
-		update = function(on, _dt, _t, core, edge)
-			rings.Enabled = on
+		update = function(on, _dt, t, core, edge)
 			streaks.Enabled = on
-			rings.Color = ColorSequence.new(core, edge)
 			streaks.Color = ColorSequence.new(core)
+			if on and t >= nextRing then
+				nextRing = t + 0.13
+				index = index % RINGS + 1
+				local ring = rings[index]
+				ring.born = t
+				-- The ring stands across the road, in the car's sideways/up plane.
+				ring.at = ctx.body.CFrame.Rotation + ctx.rear.WorldPosition + ctx.body.CFrame.LookVector * -1.5
+			end
+			for _, ring in rings do
+				local f = (t - ring.born) / LIFE
+				local live = f < 1
+				for _, beam in ring.beams do
+					beam.Enabled = live
+				end
+				if live then
+					local r = 1.4 + 4.5 * f
+					-- A cubic Bezier half circle: control points 4/3 r off each end.
+					local k = r * 4 / 3
+					-- Lifted with its radius so the lower half stays above the road as it grows.
+					ring.anchor.CFrame = ring.at + ring.at.UpVector * (r * 0.8)
+					ring.left.Position = Vector3.new(-r, 0, 0)
+					ring.right.Position = Vector3.new(r, 0, 0)
+					local colour = ColorSequence.new(edge:Lerp(core, f * 0.5))
+					local fade = NumberSequence.new(0.05 + 0.95 * f)
+					local width = 0.45 * (1 - f * 0.6)
+					for side, beam in ring.beams do
+						local sign = if side == 1 then 1 else -1
+						beam.CurveSize0 = k * sign
+						beam.CurveSize1 = -k * sign
+						beam.Color = colour
+						beam.Transparency = fade
+						beam.Width0 = width
+						beam.Width1 = width
+					end
+				end
+			end
 		end,
 		destroy = function()
-			rings:Destroy()
+			for _, ring in rings do
+				ring.anchor:Destroy()
+			end
 			streaks:Destroy()
 		end,
 	}
 end
 
 ----------------------------------------------------------------------------------------
--- Spirit: 4 ghost copies of the car's box left behind, fading out.
+-- Spirit: 3 ghost copies of the car, dropped every 0.12 s and fading out behind it. Each ghost
+-- is the car's 8 biggest visible body parts as shimmering ForceField copies (meshes kept), so
+-- it has the car's shape without cloning the whole model (≤24 parts).
 local function spirit(ctx: Context): Special
-	local GHOSTS = 4
-	local ghostSize = Vector3.new(ctx.halfWidth * 2, ctx.height * 0.75, ctx.halfLength * 2)
-	local ghosts = {}
-	for i = 1, GHOSTS do
-		local g = neon(Enum.PartType.Block, ghostSize)
-		g.Material = Enum.Material.ForceField
-		ghosts[i] = { part = g, born = -math.huge }
+	local GHOSTS, PIECES = 3, 8
+	local candidates: { BasePart } = {}
+	for _, d in ctx.car:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 0.5 and d.Size.Magnitude > 1 then
+			table.insert(candidates, d)
+		end
 	end
-	local nextDrop = 0
-	local index = 0
+	table.sort(candidates, function(a, b)
+		return a.Size.X * a.Size.Y * a.Size.Z > b.Size.X * b.Size.Y * b.Size.Z
+	end)
+	local offsets: { CFrame } = {}
+	local templates: { BasePart } = {}
+	for i = 1, math.min(PIECES, #candidates) do
+		local copy = candidates[i]:Clone()
+		copy:ClearAllChildren()
+		copy.Anchored = true
+		copy.CanCollide = false
+		copy.CanQuery = false
+		copy.CanTouch = false
+		copy.CastShadow = false
+		copy.Material = Enum.Material.ForceField
+		copy.Transparency = 1
+		table.insert(templates, copy)
+		table.insert(offsets, ctx.body.CFrame:ToObjectSpace(candidates[i].CFrame))
+	end
+	local ghosts = {}
+	for g = 1, GHOSTS do
+		local pieces = {}
+		for i, template in templates do
+			local piece = if g == 1 then template else template:Clone()
+			piece.Parent = fxFolder()
+			pieces[i] = piece
+		end
+		ghosts[g] = { pieces = pieces, born = -math.huge }
+	end
+	local nextDrop, index = 0, 0
 	return {
 		update = function(on, _dt, t, _core, edge)
 			if on and t >= nextDrop then
-				nextDrop = t + 0.11
+				nextDrop = t + 0.12
 				index = index % GHOSTS + 1
 				local ghost = ghosts[index]
 				ghost.born = t
-				ghost.part.CFrame = ctx.body.CFrame
+				for i, piece in ghost.pieces do
+					piece.CFrame = ctx.body.CFrame * offsets[i]
+				end
 			end
 			for _, ghost in ghosts do
 				local age = t - ghost.born
-				ghost.part.Color = edge
-				ghost.part.Transparency = if age < 0.45 then 0.1 + age / 0.45 * 0.9 else 1
+				local alpha = if age < 0.4 then 0.15 + age / 0.4 * 0.85 else 1
+				for _, piece in ghost.pieces do
+					piece.Color = edge
+					piece.Transparency = alpha
+				end
 			end
 		end,
 		destroy = function()
 			for _, ghost in ghosts do
-				ghost.part:Destroy()
+				for _, piece in ghost.pieces do
+					piece:Destroy()
+				end
 			end
 		end,
 	}

@@ -425,6 +425,8 @@ local function refreshBusy()
 		end
 	end
 	local player = Players.LocalPlayer
+	-- A car showcase (the NITRO preview's side view) keeps the screen clear too.
+	open = open or player:GetAttribute("CarShowcase") == true
 	if (player:GetAttribute("AbdurPanelOpen") == true) ~= open then
 		player:SetAttribute("AbdurPanelOpen", open or nil)
 	end
@@ -443,6 +445,7 @@ function UiKit.ExclusivePanel(panel: GuiObject)
 				end
 			end
 		end)
+		player:GetAttributeChangedSignal("CarShowcase"):Connect(refreshBusy)
 	end
 	panel:GetPropertyChangedSignal("Visible"):Connect(function()
 		if panel.Visible then
