@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Config = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Config"))
+local FadeOut = require(script.Parent.FadeOut)
 
 local Highway = Contract.Highway
 local PoliceConfig = Config.Police
@@ -221,7 +222,7 @@ end
 function Helicopter.Clear(player: Player)
 	local heli = helis[player]
 	if heli then
-		heli.model:Destroy()
+		FadeOut.Model(heli.model, 2)
 		helis[player] = nil
 	end
 end

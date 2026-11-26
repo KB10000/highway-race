@@ -26,6 +26,7 @@ local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Config = require(AbdurShared.Config)
 local Lethal = require(script.Parent.Lethal)
 local NpcRigs = require(script.Parent.NpcRigs)
+local FadeOut = require(script.Parent.FadeOut)
 
 local PoliceConfig = Config.Police
 local Units = Contract.Units
@@ -299,7 +300,12 @@ function PoliceNpcs.Discard(model: Instance)
 	if model:IsA("Model") and PoliceNpcs.IsDead(model) then
 		return
 	end
-	model:Destroy()
+	-- Stop it acting at once (no more aiming or shooting), then fade it out (2026-11-26).
+	if model:IsA("Model") and npcs[model] then
+		npcs[model] = nil
+		count -= 1
+	end
+	FadeOut.Model(model)
 end
 
 local function setupRagdollGroup()

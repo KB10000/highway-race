@@ -1,15 +1,19 @@
 --!strict
 -- Nafis 2026-11-10 (override, logged in docs/conflicts.md): police pursuit off the highway.
 -- When the player leaves the highway (exit ramps, city streets), cruisers stop using the
--- highway lane model and follow the Shared.Roads graph instead: route through streets,
--- intersections and ramps to the player's lane, then close in directly once near.
+-- highway lane model and follow the road graph instead: route through streets, junctions
+-- and ramps to the player, then close in directly once near.
 -- Returns world velocities; Police.driveCruisers turns them into PlaneVelocity.
+--
+-- 2026-11-26 (Abdur's play-test: "the police don't even come"): routing and spawning now use
+-- Server/PursuitGraph, built from the rebuilt map's MapPlan. Shared/Roads only knows the old
+-- downtown grid, so anywhere else SpawnPoint found no lane and Police dropped every cruiser.
 
-local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Roads = require(ReplicatedStorage.Shared.Roads)
+local PursuitGraph = require(script.Parent.PursuitGraph)
 
 local Highway = Contract.Highway
 local Road = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Road"))
@@ -18,8 +22,8 @@ local Units = Contract.Units
 local CityPursuit = {}
 
 local REPLAN = 0.8 -- seconds between route searches per cruiser
-local LOOK_AHEAD = 28 -- studs along the route to steer at
-local MAX_SEARCH = 1500 -- lanes a route search may visit
+local LOOK_AHEAD = 28 -- studs along the route to steer at (more when fast)
+local ROUTE_REACH = 400 -- studs from a road that still routes (fields, car parks, off-road)
 local DIRECT_RANGE = 140 -- closer than this (and roughly level): drive straight at the player
 -- Base top speed in the city per agency (mph): County careful, State reckless.
 local CITY_MPH = { County = 75, Sheriff = 95, State = 120 }
@@ -29,18 +33,11 @@ local CITY_CHASE_FACTOR = { County = 0.95, Sheriff = 1.03, State = 1.1, Swat = 1
 local FAR_BOOST = 1.1 -- extra when more than 160 studs away, to close back in
 
 Roads.Init()
+PursuitGraph.Init()
 
--- Lane id -> lanes reachable from it (end links and mid-lane forks).
-local successors: { [string]: { string } } = {}
-for _, lane in Roads.AllLanes() do
-	local list = table.clone(lane.nextIds)
-	for _, branch in lane.branches do
-		table.insert(list, branch.id)
-	end
-	successors[lane.id] = list
-end
+local random = Random.new()
 
-type Plan = { route: { string }, plannedAt: number, target: string }
+type Plan = { points: { Vector3 }, index: number, plannedAt: number }
 local plans: { [Model]: Plan } = {}
 
 -- Whether the player has left the highway: on a street or ramp lane, or off the
@@ -58,52 +55,34 @@ function CityPursuit.PlayerOffHighway(body: BasePart): boolean
 	return not (onNorth or onSouth)
 end
 
--- Breadth-first route over lanes from `fromId` to `toId` (list of lane ids, inclusive).
-local function route(fromId: string, toId: string): { string }?
-	if fromId == toId then
-		return { fromId }
-	end
-	local previous: { [string]: string } = { [fromId] = fromId }
-	local queue = { fromId }
-	local head = 1
-	while head <= #queue and head <= MAX_SEARCH do
-		local id = queue[head]
-		head += 1
-		for _, nextId in successors[id] or {} do
-			if not previous[nextId] then
-				previous[nextId] = id
-				if nextId == toId then
-					local path = { toId }
-					local node = toId
-					while node ~= fromId do
-						node = previous[node]
-						table.insert(path, 1, node)
-					end
-					return path
-				end
-				table.insert(queue, nextId)
-			end
+-- The point `ahead` studs further along `plan` from the cruiser at `position` (flat), moving
+-- the plan's index past waypoints already reached.
+local function lookAhead(plan: Plan, position: Vector3, ahead: number): Vector3
+	local points = plan.points
+	local flat = Vector3.new(position.X, 0, position.Z)
+	-- Closest segment from the current index on (a few segments ahead are enough per tick).
+	local bestIndex, bestDistance, bestT = plan.index, math.huge, 0
+	for i = plan.index, math.min(plan.index + 6, #points - 1) do
+		local a, b = points[i], points[i + 1]
+		local ab = b - a
+		local t = if ab:Dot(ab) > 0.01 then math.clamp((flat - a):Dot(ab) / ab:Dot(ab), 0, 1) else 1
+		local distance = (a + ab * t - flat).Magnitude
+		if distance < bestDistance then
+			bestIndex, bestDistance, bestT = i, distance, t
 		end
 	end
-	return nil
-end
-
--- The point LOOK_AHEAD studs further along `path`, starting `d` into its first lane.
-local function lookAhead(path: { string }, d: number): Vector3?
-	local remaining = LOOK_AHEAD
-	local distance = d
-	for i, id in path do
-		local lane = Roads.GetLane(id)
-		if not lane then
-			return nil
+	plan.index = bestIndex
+	local at = points[bestIndex]:Lerp(points[bestIndex + 1] or points[bestIndex], bestT)
+	local left = ahead
+	for i = bestIndex + 1, #points do
+		local leg = (points[i] - at).Magnitude
+		if leg >= left and leg > 0.01 then
+			return at + (points[i] - at).Unit * left
 		end
-		local start = if i == 1 then distance else (lane.joinDistance or 0)
-		if start + remaining <= lane.length or i == #path then
-			return (Roads.GetPointAt(lane, math.min(start + remaining, lane.length)))
-		end
-		remaining -= lane.length - start
+		left -= leg
+		at = points[i]
 	end
-	return nil
+	return at
 end
 
 -- World velocity for a cruiser chasing a player who is off the highway.
@@ -125,48 +104,17 @@ function CityPursuit.Velocity(model: Model, body: BasePart, playerBody: BasePart
 		local behind = playerBody.AssemblyLinearVelocity
 		aim = target - (if behind.Magnitude > 3 then behind.Unit * 12 else Vector3.zero)
 	else
-		local myLane, myD = Roads.FindNearestLane(position, 25)
-		local theirLane = Roads.FindNearestLane(target, 25)
-		if myLane and theirLane then
-			local plan = plans[model]
-			if not plan or now - plan.plannedAt > REPLAN or plan.target ~= theirLane.id then
-				local path = route(myLane.id, theirLane.id)
-				plan = { route = path or { myLane.id }, plannedAt = now, target = theirLane.id }
-				plans[model] = plan
-			end
-			-- Start the route from the lane we're on now (skip lanes already passed).
-			local path = plan.route
-			local index = table.find(path, myLane.id)
-			if not index then
-				-- (A, Abdur's review) Off the planned route (overshot / changed lane):
-				-- re-route from here right away instead of cutting through buildings.
-				local fresh = route(myLane.id, theirLane.id)
-				plan = { route = fresh or { myLane.id }, plannedAt = now, target = theirLane.id }
-				plans[model] = plan
-				path = plan.route
-				index = 1
-			end
-			path = table.move(path, index, #path, 1, {})
-			-- (B, Abdur's review) City traffic is server-moved and can't be pushed: if a
-			-- city car is close ahead on this lane, swing into the neighbouring lane to pass.
-			local blocked = false
-			for _, car in CollectionService:GetTagged(Contract.Tags.TrafficCar) do
-				if car:IsA("Model") and car:GetAttribute("City") and car.PrimaryPart then
-					local carLane, carD = Roads.FindNearestLane(car.PrimaryPart.Position, 4)
-					if carLane == myLane and carD > myD and carD - myD < 28 then
-						blocked = true
-						break
-					end
-				end
-			end
-			local passLane = blocked and (Roads.GetNeighbourLane(myLane, -1) or Roads.GetNeighbourLane(myLane, 1))
-			if passLane then
-				aim = (Roads.GetPointAt(passLane, math.min(myD + LOOK_AHEAD, passLane.length)))
-			else
-				aim = lookAhead(path, myD)
-			end
+		local plan = plans[model]
+		if not plan or now - plan.plannedAt > REPLAN then
+			local points = PursuitGraph.Route(position, target, ROUTE_REACH)
+			plan = if points then { points = points, index = 1, plannedAt = now } else nil
+			plans[model] = plan
 		end
-		aim = aim or target -- no lane found: head straight for the player
+		if plan then
+			local speedNow = body.AssemblyLinearVelocity.Magnitude
+			aim = lookAhead(plan, position, math.max(LOOK_AHEAD, speedNow * 0.3))
+		end
+		aim = aim or target -- no road found: head straight for the player
 	end
 
 	local delta = (aim :: Vector3) - position
@@ -186,21 +134,99 @@ function CityPursuit.Velocity(model: Model, body: BasePart, playerBody: BasePart
 	return direction * speed
 end
 
--- A street spot 140..260 studs from the player to spawn a cruiser in the city, facing
--- along its lane (nil if none found this try).
-local random = Random.new()
+-- Ground (road surface) height below a flat point, near the player's height: the first hit
+-- from above that isn't a car, character or police unit. Nil over a hole.
+-- Raycast params skipping every car, player character and police unit.
+local function sightParams(): RaycastParams
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local skip = {}
+	for _, tag in { Contract.Tags.TrafficCar, Contract.Tags.PlayerCar } do
+		for _, car in game:GetService("CollectionService"):GetTagged(tag) do
+			table.insert(skip, car)
+		end
+	end
+	for _, player in game:GetService("Players"):GetPlayers() do
+		if player.Character then
+			table.insert(skip, player.Character)
+		end
+	end
+	local abdur = workspace:FindFirstChild("Abdur")
+	local police = abdur and abdur:FindFirstChild("Police")
+	if police then
+		table.insert(skip, police)
+	end
+	params.FilterDescendantsInstances = skip
+	return params
+end
+
+local function groundAt(point: Vector3, nearY: number): Vector3?
+	local hit = workspace:Raycast(Vector3.new(point.X, nearY + 60, point.Z), Vector3.new(0, -160, 0), sightParams())
+	if not hit or hit.Normal.Y < 0.85 then
+		return nil
+	end
+	return hit.Position
+end
+
+-- A road spot 140..260 studs from the player to spawn a cruiser off the highway, facing
+-- towards the player along its road (nil if none found this try). Further out (to 420) when
+-- the player is far from any road; never off the ground.
 function CityPursuit.SpawnPoint(playerBody: BasePart): (Vector3?, Vector3?)
-	for _ = 1, 12 do
+	local position = playerBody.Position
+	for _, band in { { 140, 260 }, { 220, 420 } } do
+		for _ = 1, 3 do
+			local point, facing = PursuitGraph.SpawnPoint(position, band[1], band[2])
+			if point and facing then
+				local ground = groundAt(point, position.Y)
+				if ground and math.abs(ground.Y - position.Y) < 40 then
+					return ground, facing
+				end
+			end
+		end
+	end
+	-- Off-road (fields, the countryside outside the beltway): open, level ground with nothing
+	-- solid where the car would stand, facing the player.
+	local overlap = OverlapParams.new()
+	overlap.RespectCanCollide = true
+	for _ = 1, 10 do
 		local angle = random:NextNumber(0, math.pi * 2)
-		local radius = random:NextNumber(140, 260)
-		local probe = playerBody.Position + Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius)
-		local lane, d = Roads.FindNearestLane(probe, 20)
-		if lane and lane.kind == "Street" and lane.length > 30 then
-			local position, direction = Roads.GetPointAt(lane, math.clamp(d, 10, lane.length - 10))
-			return position, direction
+		local radius = random:NextNumber(160, 300)
+		local probe = position + Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius)
+		local ground = groundAt(probe, position.Y)
+		if ground and math.abs(ground.Y - position.Y) < 25 then
+			local box = CFrame.new(ground + Vector3.new(0, 4, 0))
+			-- And a clear line to the player: never behind the map's edge wall, a building or a
+			-- sound wall it could not drive round (play-test: cruisers stuck past the EdgeWall).
+			local from = ground + Vector3.new(0, 4, 0)
+			local sight = workspace:Raycast(from, position + Vector3.new(0, 3, 0) - from, sightParams())
+			local blocked = sight ~= nil and sight.Instance.Size.Magnitude > 20
+			if not blocked and #workspace:GetPartBoundsInBox(box, Vector3.new(16, 6, 16), overlap) == 0 then
+				local toPlayer = (position - ground) * Vector3.new(1, 0, 1)
+				return ground, toPlayer.Unit
+			end
 		end
 	end
 	return nil, nil
+end
+
+-- The road `distance` studs ahead of the player, following their street the way they are
+-- heading (straightest way on at junctions): ground point, flat direction of travel there and
+-- the asphalt width. Nil when the player is off the roads, the road ends, or it's a ramp.
+-- Used for city roadblocks, spike strips and tanks (Police).
+function CityPursuit.RoadAhead(playerBody: BasePart, distance: number): (Vector3?, Vector3?, number?)
+	local velocity = playerBody.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
+	local heading = if velocity.Magnitude > 15 then velocity else playerBody.CFrame.LookVector
+	local hit = PursuitGraph.Ahead(playerBody.Position, heading, distance)
+	if not hit or hit.kind == "ramp" then
+		return nil, nil, nil
+	end
+	local ground = groundAt(hit.point, playerBody.Position.Y)
+	if not ground or math.abs(ground.Y - playerBody.Position.Y) > 40 then
+		return nil, nil, nil
+	end
+	-- Streets are 80 wide with sidewalks (56 of road); the rest are road edge to edge.
+	local asphalt = if hit.kind == "street" or hit.kind == "city" then hit.width * 0.7 else hit.width
+	return ground, hit.direction, asphalt
 end
 
 function CityPursuit.Forget(model: Model)
