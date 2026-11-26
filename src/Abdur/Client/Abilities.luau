@@ -36,7 +36,7 @@ function Abilities.Start()
 	gui.Name = "AbdurAbility"
 	gui.ResetOnSpawn = false
 	gui:SetAttribute("Owner", Names.Owner)
-	UiKit.HideInMenu(gui)
+	UiKit.HideWhenBusy(gui)
 	local pill = Instance.new("Frame")
 	pill.AnchorPoint = Vector2.new(0.5, 1)
 	pill.Position = UDim2.new(0.5, 0, 1, -170)

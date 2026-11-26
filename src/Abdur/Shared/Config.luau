@@ -536,6 +536,10 @@ Config.Paints = {
 -- Effect (Client/BoostFX): Flame (plain), Fire (embers + smoke), Lightning (sparks, flicker),
 -- Ice (frost flakes), Toxic (bubbling smoke), Plasma (pulsing two-tone), Galaxy (star dust,
 -- two-tone drift), Rainbow (hue cycle), Void (black core, dark smoke).
+-- Showpieces (Client/NitroSpecials): Storm (forked lightning bolts), BlackHole (black sphere,
+-- spinning accretion ring, infalling sparks), Phoenix (flapping flame wings), Comet (long
+-- glowing tail), Warp (hyperdrive shock rings), Spirit (ghost afterimages), Supernova (star
+-- bursts).
 -- How to get one (every variant has at least one, Shared/NitroUnlocks; Lune-tested):
 --   Price  = buy it in the NITRO tab (cheap ones only)
 --   Crate  = true: drops from the nitro canisters (Config.NitroCrates)
@@ -687,6 +691,16 @@ Config.BoostColors = {
 		Core = { 235, 250, 255 },
 		Edge = { 90, 180, 255 },
 	},
+	{
+		Id = "Spectre",
+		Name = "Spectre",
+		Rank = "Rare",
+		Price = 40000,
+		Crate = true,
+		Effect = "Spirit",
+		Core = { 230, 245, 255 },
+		Edge = { 150, 200, 255 },
+	},
 	-- Epic
 	{
 		Id = "Plasma",
@@ -739,6 +753,36 @@ Config.BoostColors = {
 		Core = { 255, 250, 200 },
 		Edge = { 255, 120, 0 },
 	},
+	{
+		Id = "IonStorm",
+		Name = "Ion Storm",
+		Rank = "Epic",
+		Level = 25,
+		Crate = true,
+		Effect = "Storm",
+		Core = { 240, 255, 255 },
+		Edge = { 60, 160, 255 },
+	},
+	{
+		Id = "Wraith",
+		Name = "Wraith",
+		Rank = "Epic",
+		Crate = true,
+		Drop = true,
+		Effect = "Spirit",
+		Core = { 210, 255, 220 },
+		Edge = { 40, 255, 140 },
+	},
+	{
+		Id = "Comet",
+		Name = "Comet",
+		Rank = "Epic",
+		Price = 90000,
+		Crate = true,
+		Effect = "Comet",
+		Core = { 255, 255, 255 },
+		Edge = { 110, 190, 255 },
+	},
 	-- Legendary
 	{
 		Id = "GoldRush",
@@ -780,6 +824,44 @@ Config.BoostColors = {
 		Core = { 255, 255, 255 },
 		Edge = { 60, 120, 255 },
 	},
+	{
+		Id = "Thunderbolt",
+		Name = "Thunderbolt",
+		Rank = "Legendary",
+		Crate = true,
+		Drop = true,
+		Effect = "Storm",
+		Core = { 255, 255, 255 },
+		Edge = { 255, 220, 40 },
+	},
+	{
+		Id = "Overdrive",
+		Name = "Overdrive",
+		Rank = "Legendary",
+		Level = 35,
+		Crate = true,
+		Effect = "Warp",
+		Core = { 255, 230, 220 },
+		Edge = { 255, 50, 40 },
+	},
+	{
+		Id = "IcePhoenix",
+		Name = "Ice Phoenix",
+		Rank = "Legendary",
+		Crate = true,
+		Effect = "Phoenix",
+		Core = { 240, 255, 255 },
+		Edge = { 60, 200, 255 },
+	},
+	{
+		Id = "StardustComet",
+		Name = "Stardust Comet",
+		Rank = "Legendary",
+		Crate = true,
+		Effect = "Comet",
+		Core = { 255, 240, 255 },
+		Edge = { 200, 120, 255 },
+	},
 	-- Mythic
 	{
 		Id = "Rainbow",
@@ -812,6 +894,35 @@ Config.BoostColors = {
 		Edge = { 0, 180, 200 },
 		Color2 = { 255, 100, 160 },
 	},
+	{
+		Id = "Tempest",
+		Name = "Tempest",
+		Rank = "Mythic",
+		Crate = true,
+		Drop = true,
+		Effect = "Storm",
+		Core = { 250, 235, 255 },
+		Edge = { 170, 60, 255 },
+	},
+	{
+		Id = "Phoenix",
+		Name = "Phoenix",
+		Rank = "Mythic",
+		Level = 45,
+		Crate = true,
+		Effect = "Phoenix",
+		Core = { 255, 240, 160 },
+		Edge = { 255, 90, 0 },
+	},
+	{
+		Id = "Hyperdrive",
+		Name = "Hyperdrive",
+		Rank = "Mythic",
+		Crate = true,
+		Effect = "Warp",
+		Core = { 230, 255, 255 },
+		Edge = { 0, 230, 255 },
+	},
 	-- CALAMITY
 	{
 		Id = "Void",
@@ -833,6 +944,35 @@ Config.BoostColors = {
 		Core = { 6, 0, 14 },
 		Edge = { 170, 60, 255 },
 		Color2 = { 255, 255, 255 },
+	},
+	{
+		Id = "EventHorizon",
+		Name = "Event Horizon",
+		Rank = "Calamity",
+		Crate = true,
+		Drop = true,
+		Effect = "BlackHole",
+		Core = { 255, 230, 160 },
+		Edge = { 255, 110, 20 },
+	},
+	{
+		Id = "Abyss",
+		Name = "Abyss",
+		Rank = "Calamity",
+		Level = 55,
+		Crate = true,
+		Effect = "BlackHole",
+		Core = { 220, 180, 255 },
+		Edge = { 120, 0, 255 },
+	},
+	{
+		Id = "Supernova",
+		Name = "Supernova",
+		Rank = "Calamity",
+		Crate = true,
+		Effect = "Supernova",
+		Core = { 255, 255, 240 },
+		Edge = { 255, 200, 60 },
 	},
 }
 

@@ -22,6 +22,7 @@ local Contract = require(ReplicatedStorage.Shared.Contract)
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Config = require(AbdurShared:WaitForChild("Config"))
 local Names = require(AbdurShared:WaitForChild("Names"))
+local NitroSpecials = require(script.Parent:WaitForChild("NitroSpecials"))
 
 local LINES = 26
 local SHAKE = 0.06
@@ -141,6 +142,73 @@ local EXTRAS: { [string]: Extra } = {
 		color = "both",
 		world = true,
 	},
+	-- Showpiece effects (Client/NitroSpecials) get a matching emitter on top.
+	Storm = {
+		texture = SPARKLES,
+		rate = 30,
+		life = { 0.06, 0.12 },
+		speed = { 26, 38 },
+		size = { 0.7, 0.1 },
+		spread = 50,
+		rotSpeed = 600,
+		light = 1,
+		transparency = 0,
+		color = "core",
+		world = false,
+	},
+	Phoenix = {
+		texture = EMBERS,
+		rate = 34,
+		life = { 0.5, 0.9 },
+		speed = { 5, 10 },
+		size = { 0.45, 0 },
+		spread = 35,
+		accel = Vector3.new(0, 9, 0),
+		light = 1,
+		transparency = 0,
+		color = "both",
+		world = true,
+	},
+	Comet = {
+		texture = SPARKLES,
+		rate = 24,
+		life = { 0.8, 1.3 },
+		speed = { 1, 3 },
+		size = { 0.35, 0 },
+		spread = 60,
+		drag = 2,
+		light = 1,
+		transparency = 0,
+		color = "core",
+		world = true,
+	},
+	Spirit = {
+		texture = SMOKE,
+		rate = 10,
+		life = { 0.9, 1.4 },
+		speed = { 1, 3 },
+		size = { 1.5, 3.5 },
+		spread = 40,
+		accel = Vector3.new(0, 3, 0),
+		rotSpeed = 60,
+		light = 0.8,
+		transparency = 0.55,
+		color = "edge",
+		world = true,
+	},
+	Supernova = {
+		texture = SPARKLES,
+		rate = 14,
+		life = { 0.4, 0.7 },
+		speed = { 6, 12 },
+		size = { 0.5, 0 },
+		spread = 70,
+		drag = 2,
+		light = 1,
+		transparency = 0,
+		color = "both",
+		world = true,
+	},
 	Void = {
 		texture = SMOKE,
 		rate = 14,
@@ -165,7 +233,14 @@ type CarFX = {
 	light: PointLight,
 	on: boolean,
 	effect: string?,
+	ctx: NitroSpecials.Context,
+	special: NitroSpecials.Special?,
+	offAt: number, -- when the boost stopped (specials fade out for SETTLE seconds)
 }
+
+-- Showpiece effects (Client/NitroSpecials) only on cars this close to the camera.
+local SPECIAL_RANGE = 450
+local SETTLE = 0.7
 
 local BoostFX = {}
 
@@ -265,6 +340,16 @@ local function makeFX(car: Model): CarFX?
 	light.Parent = rear
 	return {
 		car = car,
+		ctx = {
+			car = car,
+			body = body,
+			rear = rear,
+			halfLength = halfLength,
+			halfWidth = halfWidth,
+			height = size.Y,
+		},
+		special = nil,
+		offAt = -math.huge,
 		flameCore = emitter(1.1, 18, 0.18, 1),
 		flameEdge = emitter(2.2, 14, 0.28, 0.8),
 		extra = extra,
@@ -278,7 +363,11 @@ end
 -- Sets the effect emitter up for a new effect (only when the effect changes).
 local function setEffect(fx: CarFX, effect: string)
 	fx.effect = effect
-	fx.flameCore.LightEmission = if effect == "Void" then 0 else 1 -- a black core reads dark
+	fx.flameCore.LightEmission = if effect == "Void" or effect == "BlackHole" then 0 else 1 -- a black core reads dark
+	if fx.special then
+		fx.special.destroy()
+		fx.special = nil
+	end
 	fx.flameEdge.Texture = if effect == "Toxic" then SMOKE else "rbxasset://textures/particles/fire_main.dds"
 	local extra = EXTRAS[effect]
 	if not extra then
@@ -302,10 +391,19 @@ local function setEffect(fx: CarFX, effect: string)
 	e.LockedToPart = not extra.world
 end
 
-local function setFX(fx: CarFX, on: boolean, t: number)
+local function setFX(fx: CarFX, on: boolean, t: number, dt: number)
 	local core, edge, effect = colorsFor(fx.car, t)
 	if fx.effect ~= effect then
 		setEffect(fx, effect)
+	end
+	-- The showpiece, built the first time this car boosts near us with that effect.
+	local camera = workspace.CurrentCamera
+	local near = camera ~= nil and (fx.ctx.body.Position - camera.CFrame.Position).Magnitude < SPECIAL_RANGE
+	if on and near and not fx.special and NitroSpecials.Has(effect) then
+		fx.special = NitroSpecials.Build(effect, fx.ctx)
+	end
+	if fx.special then
+		fx.special.update(on and near, dt, t, core, edge)
 	end
 	fx.flameCore.Color = ColorSequence.new(core)
 	fx.flameEdge.Color = ColorSequence.new(edge)
@@ -326,6 +424,9 @@ local function setFX(fx: CarFX, on: boolean, t: number)
 	fx.light.Brightness = if flicker then 1 + math.random() * 5 else 3
 	if fx.on ~= on then
 		fx.on = on
+		if not on then
+			fx.offAt = t
+		end
 		fx.flameCore.Enabled = on
 		fx.flameEdge.Enabled = on
 		fx.light.Enabled = on
@@ -343,6 +444,10 @@ function BoostFX.Start()
 			return
 		end
 		car.Destroying:Once(function()
+			local fx = effects[car]
+			if fx and fx.special then
+				fx.special.destroy() -- its parts live outside the car
+			end
 			effects[car] = nil
 		end)
 	end
@@ -379,6 +484,38 @@ function BoostFX.Start()
 			speed = random:NextNumber(1.6, 2.6),
 		})
 	end
+	-- Vignette: the screen edges glow in your nitro colour and darken towards the corners,
+	-- so the middle of the screen feels like it rushes at you. Four edge bands, each a
+	-- gradient fading towards the centre.
+	local vignette: { { frame: Frame, gradient: UIGradient } } = {}
+	for _, edge in
+		{
+			{ UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.32), 90 },
+			{ UDim2.fromScale(0, 0.68), UDim2.fromScale(1, 0.32), -90 },
+			{ UDim2.fromScale(0, 0), UDim2.fromScale(0.26, 1), 0 },
+			{ UDim2.fromScale(0.74, 0), UDim2.fromScale(0.26, 1), 180 },
+		}
+	do
+		local band = Instance.new("Frame")
+		band.Position = edge[1]
+		band.Size = edge[2]
+		band.BorderSizePixel = 0
+		band.BackgroundColor3 = Color3.new(1, 1, 1)
+		band.BackgroundTransparency = 1
+		local gradient = Instance.new("UIGradient")
+		gradient.Rotation = edge[3]
+		gradient.Parent = band
+		band.Parent = holder
+		table.insert(vignette, { frame = band, gradient = gradient })
+	end
+	-- A quick flash in your colour the moment the boost kicks in.
+	local flash = Instance.new("Frame")
+	flash.Size = UDim2.fromScale(1, 1)
+	flash.BorderSizePixel = 0
+	flash.BackgroundTransparency = 1
+	flash.Parent = gui
+	local flashLeft = 0
+	local wasOn = false
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	local strength = 0
@@ -396,8 +533,9 @@ function BoostFX.Start()
 					effects[car] = fx
 				end
 			end
-			if fx and (boosting or fx.on) then -- idle cars: nothing to recolour every frame
-				setFX(fx, boosting, t)
+			-- Idle cars: nothing to recolour every frame (a showpiece gets SETTLE s to fade out).
+			if fx and (boosting or fx.on or (fx.special and t - fx.offAt < SETTLE)) then
+				setFX(fx, boosting, t, dt)
 			end
 		end
 
@@ -409,11 +547,28 @@ function BoostFX.Start()
 		local mph = if body then Contract.Units.StudsPerSecondToMph(body.AssemblyLinearVelocity.Magnitude) else 0
 		local target = if on then math.clamp(mph / 160, 0.35, 1) else 0
 		strength += (target - strength) * math.clamp(dt * 6, 0, 1)
+		if on and not wasOn and car then
+			flashLeft = 0.22
+			local _, flashEdge = colorsFor(car, t)
+			flash.BackgroundColor3 = flashEdge:Lerp(Color3.new(1, 1, 1), 0.5)
+		end
+		wasOn = on
+		flashLeft = math.max(flashLeft - dt, 0)
+		flash.BackgroundTransparency = 1 - (flashLeft / 0.22) * 0.35
 		holder.Visible = strength > 0.02
 		if not holder.Visible or not car then
 			return
 		end
 		local core, edge = colorsFor(car, t)
+		for _, band in vignette do
+			band.frame.BackgroundColor3 = edge:Lerp(Color3.new(0, 0, 0), 0.35)
+			-- Solid-ish at the screen edge, clear by the inner side of the band.
+			band.gradient.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1 - 0.55 * strength),
+				NumberSequenceKeypoint.new(0.45, 1 - 0.18 * strength),
+				NumberSequenceKeypoint.new(1, 1),
+			})
+		end
 		local size = holder.AbsoluteSize
 		local radius = math.max(size.X, size.Y) * 0.75
 		for i, streak in streaks do

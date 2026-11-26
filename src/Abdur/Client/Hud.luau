@@ -180,7 +180,7 @@ function Hud.Start()
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "AbdurHud"
-	UiKit.HideInMenu(gui) -- hidden while Nafis's main menu is up
+	UiKit.HideWhenBusy(gui) -- hidden under the main menu, a big panel or the tuning screen
 	gui.ResetOnSpawn = false
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui:SetAttribute("Owner", Names.Owner)

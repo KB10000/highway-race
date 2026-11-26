@@ -69,7 +69,7 @@ function Unstick.Start()
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 3
 	gui:SetAttribute("Owner", "Abdur")
-	UiKit.HideInMenu(gui)
+	UiKit.HideWhenBusy(gui)
 	local button = UiKit.Button({
 		Name = "StuckHint",
 		BackgroundColor3 = UiKit.Colors.Panel,

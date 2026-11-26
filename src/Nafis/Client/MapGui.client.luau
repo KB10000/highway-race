@@ -1123,7 +1123,9 @@ RunService.Heartbeat:Connect(function(dt)
 		gatherHotspots()
 	end
 	local focus = focusPosition()
-	local hidden = player:GetAttribute("InMenu") or player:GetAttribute("InTuning")
+	local hidden = player:GetAttribute("InMenu")
+		or player:GetAttribute("InTuning")
+		or player:GetAttribute("AbdurPanelOpen") -- a big panel is up (Abdur's UiKit)
 	miniHolder.Visible = not full.Visible and focus ~= nil and not hidden
 	if not focus then
 		return

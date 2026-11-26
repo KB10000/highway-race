@@ -179,6 +179,8 @@ function Rewards.Start()
 	-- Leaderboard button + panel
 	local topButton = UiKit.MenuButton("TopButton", "TOP", "L", 3) -- shared menu bar, after GARAGE
 	local panel, list, footer, close = buildTopPanel(gui)
+	-- One big panel at a time: TOP used to open underneath Settings / Garage and both stayed up.
+	UiKit.ExclusivePanel(panel)
 	-- Two boards: richest drivers (Nafis) and longest police escapes (Server/EscapeBoard).
 	local boardMode = "Cash"
 	local modeButton = UiKit.Button({
