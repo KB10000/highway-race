@@ -2,7 +2,8 @@
 -- Settings menu (client). SETTINGS menu button or the P key.
 --
 -- What it controls and how:
---   Volumes: SoundGroups under SoundService.HighwayAudio (master) > Engine, Siren, Effects.
+--   Volumes: SoundGroups under SoundService.HighwayAudio (master) > Engine, Siren, Effects,
+--     Environment (weather, highway / city background, shop ambience).
 --     Nested SoundGroups multiply, so the master scales the others. Abdur's siren plays
 --     through Siren; Nafis's CarSounds uses Engine and Effects.
 --   Default camera and gearbox: LocalPlayer attributes PreferredCameraMode
@@ -46,6 +47,7 @@ export type Values = {
 	Engine: number,
 	Siren: number,
 	Effects: number,
+	Environment: number, -- weather, traffic / city background, shop ambience
 	CameraMode: string,
 	Transmission: string,
 	Keybinds: { [string]: string },
@@ -56,6 +58,7 @@ local values: Values = {
 	Engine = 1,
 	Siren = 1,
 	Effects = 1,
+	Environment = 1,
 	CameraMode = "Chase",
 	Transmission = "Auto",
 	Keybinds = table.clone(Keybinds.Defaults),
@@ -101,7 +104,7 @@ end
 
 -- Mix gain per channel on top of the player's slider (play-test 2026-11-13: "too quiet, needs
 -- more impact and depth"). A slider at 100% plays the channel at this gain.
-local CHANNEL_GAIN = { Master = 1, Engine = 2.2, Siren = 1, Effects = 1.6 }
+local CHANNEL_GAIN = { Master = 1, Engine = 2.2, Siren = 1, Effects = 1.6, Environment = 0.6 } -- background was too loud (Nafis 2026-11-26)
 
 local function addEffect(group: SoundGroup, className: string, props: { [string]: any })
 	if group:FindFirstChild("Mix" .. className) then
@@ -119,7 +122,7 @@ end
 function Settings.GetSoundGroup(channel: string): SoundGroup
 	if not groups.Master then
 		groups.Master = getGroup("HighwayAudio", SoundService)
-		for _, name in { "Engine", "Siren", "Effects" } do
+		for _, name in { "Engine", "Siren", "Effects", "Environment" } do
 			groups[name] = getGroup(name, groups.Master)
 		end
 		-- Depth: low-end boost on engines and impacts; a master compressor keeps the louder
@@ -129,7 +132,7 @@ function Settings.GetSoundGroup(channel: string): SoundGroup
 		addEffect(
 			groups.Master,
 			"CompressorSoundEffect",
-			{ Threshold = -14, Ratio = 3, Attack = 0.01, Release = 0.15, GainMakeup = 2, Priority = 5 }
+			{ Threshold = -4, Ratio = 4, Attack = 0.005, Release = 0.12, GainMakeup = 0, Priority = 5 }
 		)
 	end
 	return groups[channel] or groups.Master
@@ -137,7 +140,7 @@ end
 
 local function apply()
 	Settings.GetSoundGroup("Master").Volume = values.Master * CHANNEL_GAIN.Master
-	for _, channel in { "Engine", "Siren", "Effects" } do
+	for _, channel in { "Engine", "Siren", "Effects", "Environment" } do
 		Settings.GetSoundGroup(channel).Volume = valuesByKey[channel] * CHANNEL_GAIN[channel]
 	end
 	local player = Players.LocalPlayer
@@ -356,6 +359,7 @@ function Settings.Start()
 	volumeRow("Engine", "Engine")
 	volumeRow("Siren", "Siren")
 	volumeRow("Effects", "Effects")
+	volumeRow("Environment", "Environment (weather, city)")
 	heading("DEFAULTS")
 	choiceRow("Camera view", "CameraMode", CAMERA_MODES)
 	choiceRow("Gearbox", "Transmission", TRANSMISSIONS)

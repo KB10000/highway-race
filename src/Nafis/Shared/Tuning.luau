@@ -805,8 +805,7 @@ export type CarTune = {
 }
 
 -- Pops / bangs / burble tune (Nafis 2026-11-24): the overrun map a real tuner writes. The
--- patterns are universal; the settings are what tuners actually adjust. Cars with V10s and
--- bigger can't take one (Tuning.PopTuneAllowed).
+-- patterns are universal; the settings are what tuners actually adjust. Every car can take one.
 --   Pattern  "Burble" soft low gurgle | "Crackle" fast light crackles | "Bangs" fewer, louder
 --            gunshot bangs | "AntiLag" rally-style bangs that keep going (turbo flutter on top)
 --   Aggr     0..1 how hard (ignition retard): loudness and how often
@@ -830,10 +829,10 @@ Tuning.PopPatterns = {
 }
 Tuning.PopTunePrice = 4500
 
+-- Every car can take a pop tune (Nafis 2026-11-26: "every car technically has pops and bangs,
+-- burbles and tunes of every kind, you unlock it and customise it through the tune").
 function Tuning.PopTuneAllowed(vehicleId: string): boolean
-	local v = CarConfig.Vehicles[vehicleId]
-	local engine = v and (v :: any).Engine or ""
-	return not (string.find(engine, "V10") or string.find(engine, "V12") or string.find(engine, "W16"))
+	return CarConfig.Vehicles[vehicleId] ~= nil
 end
 
 -- A safe copy of a saved / requested pop tune, or nil (stock: no tune).

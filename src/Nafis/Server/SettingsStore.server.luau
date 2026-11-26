@@ -11,7 +11,7 @@ local PlayerData = require(script.Parent.PlayerData)
 local Keybinds = require(ReplicatedStorage.Shared.Keybinds)
 
 local MIN_INTERVAL = 0.5 -- seconds between saves per player
-local VOLUME_KEYS = { "Master", "Engine", "Siren", "Effects" }
+local VOLUME_KEYS = { "Master", "Engine", "Siren", "Effects", "Environment" }
 local CAMERA_MODES = { "Chase", "Outside", "Dashboard", "FirstPerson" }
 local TRANSMISSIONS = { "Auto", "Manual" }
 

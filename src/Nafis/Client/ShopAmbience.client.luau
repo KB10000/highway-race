@@ -20,9 +20,20 @@ local TOOLS = {
 }
 
 local function effectsGroup(): SoundGroup?
+	-- Settings > Environment slider (background sound).
 	local master = SoundService:FindFirstChild("HighwayAudio")
-	local group = master and master:FindFirstChild("Effects")
-	return if group and group:IsA("SoundGroup") then group else nil
+	if not master then
+		master = Instance.new("SoundGroup")
+		master.Name = "HighwayAudio"
+		master.Parent = SoundService
+	end
+	local group = master:FindFirstChild("Environment")
+	if not group then
+		group = Instance.new("SoundGroup")
+		group.Name = "Environment"
+		group.Parent = master
+	end
+	return if group:IsA("SoundGroup") then group else nil
 end
 
 local function makeSound(id: string, parent: Instance, volume: number, maxDistance: number): Sound

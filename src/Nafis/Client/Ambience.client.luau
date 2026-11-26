@@ -1,8 +1,8 @@
 -- Background ambience, crossfaded by where the camera is:
 --   * city streets: traffic wash, horns, voices (louder near the plaza),
 --   * highway: freeway roar.
--- Both loops play through SoundService.HighwayAudio > Effects, so the settings menu's
--- Effects / Master volumes apply. Sounds: Roblox Creator Store, Pro Sound Effects (free).
+-- Both loops play through SoundService.HighwayAudio > Environment, so the settings menu's
+-- Environment / Master volumes apply. Sounds: Roblox Creator Store, Pro Sound Effects (free).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -29,10 +29,10 @@ local function group(): SoundGroup
 		root.Name = "HighwayAudio"
 		root.Parent = SoundService
 	end
-	local effects = root:FindFirstChild("Effects")
+	local effects = root:FindFirstChild("Environment")
 	if not effects then
 		effects = Instance.new("SoundGroup")
-		effects.Name = "Effects"
+		effects.Name = "Environment"
 		effects.Parent = root
 	end
 	return effects :: SoundGroup

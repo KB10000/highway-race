@@ -1022,7 +1022,7 @@ local function slider(parent: Instance, name: string, value: number, enabled: bo
 end
 
 -- Pops / bangs / burble tune: pick a pattern and dial it in like a tuner's overrun map. Everyone
--- nearby hears it (the server puts it on the car). V10 and bigger engines can't take one.
+-- nearby hears it (the server puts it on the car).
 local popDraft: { [string]: any }? = nil
 local function popRow(parent: Instance): Frame
 	local row = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 32), Parent = parent })

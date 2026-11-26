@@ -55,7 +55,7 @@ local function makeSound(parent: Instance, id: string, volume: number, minDistan
 	sound.Volume = volume
 	sound.RollOffMinDistance = minDistance
 	sound.RollOffMaxDistance = maxDistance
-	sound.SoundGroup = Settings.GetSoundGroup("Effects")
+	sound.SoundGroup = Settings.GetSoundGroup("Environment")
 	sound.Parent = parent
 	return sound
 end

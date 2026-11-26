@@ -29,6 +29,12 @@ local CarSounds = {}
 
 local AI_RANGE = 220 -- AI engines run only this close to the camera
 local AI_VOLUME = 0.45 -- AI engines relative to a player car
+local LOUD_DB = 16 -- dB a fully straight-piped car (SndLoud = 1) adds over stock
+local POP_GAIN = 2.5 -- pops / bangs / pop-tune cracks over the engine (Nafis: "very loud")
+-- Player engines fade over distance like a real loud car: full volume out to this many studs
+-- (more with a loud exhaust), then InverseTapered down to SndRange. Was a flat 15 studs, so a
+-- friend two car lengths away already heard the car at a third of its volume.
+local PLAYER_MIN_DIST = 35
 local AI_MAX_SPEED = Units.MphToStudsPerSecond(90) -- speed that counts as "redline" for AI cars
 local AI_BUILDS_PER_FRAME = 2 -- spread engine starts out so spawn bursts don't flood sound loading
 local buildsThisFrame = 0
@@ -115,6 +121,7 @@ type EngineState = {
 	whineSampled: boolean, -- the whine is the recorded spool / supercharger loop (shared sheet)
 	nextEngage: number, -- bank mode: os.clock() when the gear-engage clunk may play again
 	popUntil: number?, -- pop tune: os.clock() until which the overrun map keeps firing
+	popNext: number?, -- pop tune: os.clock() of the next crack
 	range: number, -- bank mode: RollOffMaxDistance applied to the layers (from SndRange)
 }
 
@@ -320,6 +327,10 @@ end
 local function playRegion(bank: { [string]: any }, region: { number }, volume: number, parent: Instance, pitch: number)
 	local sound = regionSound(bank, region, volume, parent, false)
 	sound.PlaybackSpeed = pitch
+	-- Pops, bangs and shift cracks carry: others hear them from down the road.
+	sound.RollOffMode = Enum.RollOffMode.InverseTapered
+	sound.RollOffMinDistance = PLAYER_MIN_DIST * 1.5
+	sound.RollOffMaxDistance = 700
 	sound.Ended:Once(function()
 		sound:Destroy()
 	end)
@@ -654,6 +665,84 @@ local function stockInduction(
 	state.lastGear = gear
 end
 
+-- Audible distance of a player car (SndRange, studs: a straight-piped V12 carries for blocks):
+-- full volume out to the min distance (further with a loud exhaust), then InverseTapered.
+local function applyRange(state: EngineState)
+	local car = state.car
+	local range = tonumber(car:GetAttribute("SndRange")) or 300
+	if range == state.range then
+		return
+	end
+	state.range = range
+	local minDist = PLAYER_MIN_DIST * (1 + 2 * math.sqrt(math.clamp(tonumber(car:GetAttribute("SndLoud")) or 0, 0, 1)))
+	local maxDist = math.max(range, minDist * 4)
+	local function spread(sound: Sound)
+		sound.RollOffMode = Enum.RollOffMode.InverseTapered
+		sound.RollOffMinDistance = minDist
+		sound.RollOffMaxDistance = maxDist
+	end
+	for _, layer in state.layers do
+		spread(layer.sound)
+	end
+	if state.whine then
+		spread(state.whine)
+	end
+end
+
+-- Pop tune (Shared/Tuning PopTune, replicated attributes): after a lift the overrun map fires its
+-- pattern for PopDuration seconds while the revs are inside the tuned window. Bank cars use their
+-- own pops / backfire; stock-clip cars use the shared ignition-cut crack (big = pitched down).
+local function popTune(
+	state: EngineState,
+	bank: { [string]: any }?,
+	ratio: number,
+	throttle: number,
+	liftedNow: boolean,
+	volumeScale: number
+)
+	local car = state.car
+	local pattern = car:GetAttribute("PopPattern")
+	if typeof(pattern) ~= "string" then
+		return
+	end
+	local now = os.clock()
+	local aggr = math.clamp(tonumber(car:GetAttribute("PopAggr")) or 0.6, 0, 1)
+	if liftedNow then
+		state.popUntil = now + (tonumber(car:GetAttribute("PopDuration")) or 1.5)
+		-- The first crack lands right on the lift, so every tune is heard at once.
+		state.popNext = now
+	end
+	local minRpm = tonumber(car:GetAttribute("PopMinRpm")) or 0.3
+	local maxRpm = tonumber(car:GetAttribute("PopMaxRpm")) or 0.9
+	local offThrottle = throttle < (if pattern == "AntiLag" then 0.35 else 0.15)
+	if not (now < (state.popUntil or 0) and offThrottle and ratio >= minRpm - 0.08 and ratio <= maxRpm + 0.05) then
+		return
+	end
+	if now < (state.popNext or 0) then
+		return
+	end
+	local rate = (
+		if pattern == "Crackle" then 9 elseif pattern == "Bangs" then 1.6 elseif pattern == "AntiLag" then 5 else 3
+	) * (0.4 + 0.6 * aggr)
+	-- Next crack after a jittered gap (rate per second); random-per-frame missed whole lifts.
+	state.popNext = now + (0.5 + math.random()) / rate
+	local big = pattern == "Bangs" or pattern == "AntiLag"
+	local vol = (if big then 1.1 + 0.9 * aggr elseif pattern == "Crackle" then 0.6 + 0.6 * aggr else 0.7 + 0.7 * aggr)
+		* POP_GAIN
+		* volumeScale
+	local pitch = if pattern == "Crackle" then 1.05 + math.random() * 0.25 else 0.9 + math.random() * 0.2
+	local shared = EngineBanks.Shared
+	local region = if bank then (if big and hasId(bank.Backfire) then bank.Backfire else bank.Pops) else nil
+	if bank and hasId(region) then
+		playRegion(bank, region, vol, state.body, pitch)
+	elseif hasId(shared.CutPop) then
+		playRegion(shared, shared.CutPop, vol, state.body, if big then pitch * 0.7 else pitch)
+	end
+	if pattern == "AntiLag" and math.random() < 0.3 and hasId(shared.Flutter) then
+		playRegion(shared, shared.Flutter, 0.4 * aggr, state.body, 0.95 + math.random() * 0.1)
+	end
+end
+
 local bankWeights: { [Layer]: number } = {}
 local onPoints: { Layer } = {}
 local offPoints: { Layer } = {}
@@ -679,16 +768,7 @@ local function updateBank(
 	state.load += (throttle - state.load) * math.min(dt / 0.1, 1)
 	local rpm, onLoad = state.rpm, state.load
 	-- Audible distance from the exhaust (SndRange, studs): a straight-piped V12 carries for blocks.
-	local range = tonumber(car:GetAttribute("SndRange")) or 300
-	if range ~= state.range then
-		state.range = range
-		for _, layer in state.layers do
-			layer.sound.RollOffMaxDistance = range
-		end
-		if state.whine then
-			state.whine.RollOffMaxDistance = range
-		end
-	end
+	applyRange(state)
 	local atLimiter = ratio > 0.97 and throttle > 0.8
 
 	-- Core loops: idle is the bottom point of both the on-load and off-load sets.
@@ -756,7 +836,7 @@ local function updateBank(
 			-- Low-rpm gurgle off throttle; louder when the car crackles (stock or tuned).
 			local band = 1 - math.clamp((rpm - 0.35 * redline) / (0.25 * redline), 0, 1)
 			sound.PlaybackSpeed = math.clamp(rpm / 2500, 0.7, 1.4)
-			sound.Volume = layer.volume * (0.08 + 0.5 * popChance) * band * (1 - onLoad) * volumeScale
+			sound.Volume = layer.volume * (0.1 + 1.2 * popChance) * POP_GAIN * band * (1 - onLoad) * volumeScale
 		elseif kind == "drone" then
 			-- Cabin drone at a steady cruise (part throttle, 1,500-3,500 rpm).
 			local cruise = math.clamp(1 - math.abs(onLoad - 0.4) / 0.4, 0, 1)
@@ -792,53 +872,30 @@ local function updateBank(
 			state.nextLimiter = now + 0.9
 			playRegion(bank, bank.Limiter, 0.55 * volumeScale, state.body, 1)
 		end
-		local lifted = state.lastThrottle > 0.6 and throttle < 0.15 and ratio > 0.45
+		-- A lift = the pedal coming off (from over half to under 0.2). Any rpm counts: the old
+		-- "above 45 % of redline" rule meant normal highway lifts never popped at all.
+		local liftedNow = state.lastThrottle > 0.5 and throttle < 0.2
+		local lifted = liftedNow and ratio > 0.25
 		if lifted and math.random() < popChance then
 			if hasId(bank.Backfire) and math.random() < 0.25 then
-				playRegion(bank, bank.Backfire, 0.5 + 0.4 * popChance, state.body, 0.95 + math.random() * 0.1)
+				playRegion(
+					bank,
+					bank.Backfire,
+					(0.8 + 0.6 * popChance) * POP_GAIN * volumeScale,
+					state.body,
+					0.95 + math.random() * 0.1
+				)
 			elseif hasId(bank.Pops) then
-				playRegion(bank, bank.Pops, 0.55 + 0.4 * popChance, state.body, 0.92 + math.random() * 0.16)
+				playRegion(
+					bank,
+					bank.Pops,
+					(0.8 + 0.6 * popChance) * POP_GAIN * volumeScale,
+					state.body,
+					0.92 + math.random() * 0.16
+				)
 			end
 		end
-		-- Pop tune (Shared/Tuning PopTune, replicated attributes): after a lift the overrun map
-		-- fires its pattern for PopDuration seconds while the revs are inside the tuned window.
-		local pattern = car:GetAttribute("PopPattern")
-		if typeof(pattern) == "string" then
-			local aggr = math.clamp(tonumber(car:GetAttribute("PopAggr")) or 0.6, 0, 1)
-			if lifted then
-				state.popUntil = now + (tonumber(car:GetAttribute("PopDuration")) or 1.5)
-			end
-			local minRpm = tonumber(car:GetAttribute("PopMinRpm")) or 0.3
-			local maxRpm = tonumber(car:GetAttribute("PopMaxRpm")) or 0.9
-			local offThrottle = throttle < (if pattern == "AntiLag" then 0.35 else 0.15)
-			if now < (state.popUntil or 0) and offThrottle and ratio >= minRpm and ratio <= maxRpm then
-				local rate = (
-					if pattern == "Crackle"
-						then 9
-						elseif pattern == "Bangs" then 1.6
-						elseif pattern == "AntiLag" then 5
-						else 3
-				) * (0.4 + 0.6 * aggr)
-				if math.random() < rate * dt then
-					local big = pattern == "Bangs" or pattern == "AntiLag"
-					local region = if big and hasId(bank.Backfire) then bank.Backfire else bank.Pops
-					if hasId(region) then
-						local vol = if big
-							then 0.65 + 0.55 * aggr
-							elseif pattern == "Crackle" then 0.3 + 0.35 * aggr
-							else 0.35 + 0.45 * aggr
-						local pitch = if pattern == "Crackle"
-							then 1.05 + math.random() * 0.25
-							else 0.9 + math.random() * 0.2
-						playRegion(bank, region, vol * volumeScale, state.body, pitch)
-					end
-					local shared = EngineBanks.Shared
-					if pattern == "AntiLag" and math.random() < 0.3 and hasId(shared.Flutter) then
-						playRegion(shared, shared.Flutter, 0.4 * aggr, state.body, 0.95 + math.random() * 0.1)
-					end
-				end
-			end
-		end
+		popTune(state, bank, ratio, throttle, liftedNow, volumeScale)
 		-- Gearbox: each car shifts like its real stock box (EngineBanks.Shifts).
 		local shared = EngineBanks.Shared
 		local box = EngineBanks.Shifts[state.vehicleId :: string] or "Auto"
@@ -939,11 +996,15 @@ local function updateEngine(state: EngineState, dt: number, camPos: Vector3, min
 	-- Tuning shop (Shared/Tuning.ApplyToCar): louder exhaust, rawer EQ, pops. Stock = 0.
 	local sndLoud = math.clamp(tonumber(car:GetAttribute("SndLoud")) or 0, 0, 1)
 	local sndRaw = math.clamp(tonumber(car:GetAttribute("SndRaw")) or 0, 0, 1)
-	load *= 1 + 1.8 * sndLoud -- a straight pipe is clearly louder (Nafis 2026-11-24)
+	-- Exhaust mods in dB, on a square-root curve so even one part is clearly heard: a single
+	-- muffler delete (~0.1) is about +5 dB, a full straight pipe (1.0) +16 dB = 6x louder
+	-- (Nafis 2026-11-26: "the mods did NOTHING", "should be breaking decibels").
+	load *= 10 ^ (LOUD_DB * math.sqrt(sndLoud) / 20)
+	local raw = math.sqrt(sndRaw)
 	for _, eq in state.tuneEqs do
-		eq.LowGain = 5 * sndRaw
-		eq.MidGain = -2 * sndRaw
-		eq.HighGain = 9 * sndRaw
+		eq.LowGain = 7 * raw
+		eq.MidGain = -3 * raw
+		eq.HighGain = 11 * raw
 	end
 	-- Pops on lift-off: only when the car crackles from the factory or the player tuned them in.
 	local stockEntry = state.vehicleId and CarConfig.StockSounds[state.vehicleId]
@@ -987,12 +1048,32 @@ local function updateEngine(state: EngineState, dt: number, camPos: Vector3, min
 			cruise.sound.Volume *= if cut then 0.55 else 1
 			cruise.sound.PlaybackSpeed *= if cut then 0.97 else 1
 		end
-		local lifted = state.lastThrottle > 0.6 and throttle < 0.15 and ratio > 0.45
+		local liftedNow = state.lastThrottle > 0.5 and throttle < 0.2
+		local lifted = liftedNow and ratio > 0.25
 		local set = samplesFor(state)
-		if set and not state.ai and lifted and math.random() < popChance then
-			local pops = set.Pops
+		if not state.ai then
+			applyRange(state)
+			popTune(state, nil, ratio, throttle, liftedNow, load / (0.75 + 0.35 * throttle))
+		end
+		if not state.ai and lifted and math.random() < popChance then
+			local pops = set and set.Pops
+			local shared = EngineBanks.Shared
 			if type(pops) == "table" and #pops > 0 then
-				playOneShot(pops[math.random(1, #pops)], 0.6 + 0.4 * popChance, state.body, 0.95 + math.random() * 0.1)
+				playOneShot(
+					pops[math.random(1, #pops)],
+					(0.6 + 0.4 * popChance) * POP_GAIN,
+					state.body,
+					0.95 + math.random() * 0.1
+				)
+			elseif hasId(shared.CutPop) then
+				-- No recorded pops for this engine: the shared exhaust crack.
+				playRegion(
+					shared,
+					shared.CutPop,
+					(0.8 + 0.6 * popChance) * POP_GAIN * load / (0.75 + 0.35 * throttle),
+					state.body,
+					0.85 + math.random() * 0.2
+				)
 			end
 		end
 		stockInduction(state, ratio, throttle, lifted, isMine, dt)
@@ -1017,7 +1098,12 @@ local function updateEngine(state: EngineState, dt: number, camPos: Vector3, min
 		if set and not state.ai and lifted then
 			local pops = set.Pops
 			if type(pops) == "table" and #pops > 0 and math.random() < popChance then
-				playOneShot(pops[math.random(1, #pops)], 0.6 + 0.4 * popChance, state.body, 0.95 + math.random() * 0.1)
+				playOneShot(
+					pops[math.random(1, #pops)],
+					(0.6 + 0.4 * popChance) * POP_GAIN,
+					state.body,
+					0.95 + math.random() * 0.1
+				)
 			end
 			if type(set.Turbo) == "string" and set.Turbo ~= "" then
 				playOneShot(set.Turbo, 0.7, state.body, 0.95 + math.random() * 0.1)

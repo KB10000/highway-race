@@ -7,7 +7,7 @@
 --   local s = PlayerSettings.Get()         -- nil while the save is still loading
 --   s = PlayerSettings.Set({ Engine = 0.5, CameraMode = "FirstPerson" }) -- returns what was saved
 --
--- Fields: Master, Engine, Siren, Effects (0..1), CameraMode ("Chase" | "Outside" |
+-- Fields: Master, Engine, Siren, Effects, Environment (0..1), CameraMode ("Chase" | "Outside" |
 -- "Dashboard" | "FirstPerson"), Transmission ("Auto" | "Manual"). Set accepts any
 -- subset; invalid values are ignored. Saves are rate-limited to 2 per second, so
 -- debounce slider drags.
@@ -19,6 +19,7 @@ export type Settings = {
 	Engine: number,
 	Siren: number,
 	Effects: number,
+	Environment: number, -- weather, traffic / city background, shop ambience
 	CameraMode: string,
 	Transmission: string,
 	SeenTutorial: boolean, -- set true once the how-to-play cards were shown

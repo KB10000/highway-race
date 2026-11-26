@@ -210,8 +210,19 @@ local RAIN_VOLUME = 0.45
 local THUNDER: { string } = { "rbxassetid://107677090835729", "rbxassetid://87190119155237" }
 
 local function weatherSound(id: string, volume: number, looped: boolean): Sound
+	-- Settings > Environment slider (weather and background), created here if the menu hasn't yet.
 	local root = SoundService:FindFirstChild("HighwayAudio")
-	local group = root and root:FindFirstChild("Effects")
+	if not root then
+		root = Instance.new("SoundGroup")
+		root.Name = "HighwayAudio"
+		root.Parent = SoundService
+	end
+	local group = root:FindFirstChild("Environment")
+	if not group then
+		group = Instance.new("SoundGroup")
+		group.Name = "Environment"
+		group.Parent = root
+	end
 	local sound = Instance.new("Sound")
 	sound.SoundId = id
 	sound.Volume = volume
