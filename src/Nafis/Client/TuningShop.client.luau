@@ -1025,15 +1025,29 @@ end
 -- Pops / bangs / burble tune: pick a pattern and dial it in like a tuner's overrun map. Everyone
 -- nearby hears it (the server puts it on the car).
 local popDraft: { [string]: any }? = nil
+-- A row of buttons that scrolls sideways when it's wider than the menu (Nafis 2026-11-26:
+-- the pattern / colour / button rows were cut off), with a thin horizontal scroll bar.
 local function popRow(parent: Instance): Frame
-	local row = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 32), Parent = parent })
+	local row = make("ScrollingFrame", {
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 0, 44),
+		CanvasSize = UDim2.new(0, 0, 0, 0),
+		AutomaticCanvasSize = Enum.AutomaticSize.X,
+		ScrollingDirection = Enum.ScrollingDirection.X,
+		ScrollBarThickness = 6,
+		ScrollBarImageColor3 = Color3.fromRGB(255, 120, 60),
+		HorizontalScrollBarInset = Enum.ScrollBarInset.None,
+		ElasticBehavior = Enum.ElasticBehavior.Never,
+		Parent = parent,
+	})
 	make("UIListLayout", {
 		FillDirection = Enum.FillDirection.Horizontal,
 		Padding = UDim.new(0, 6),
-		VerticalAlignment = Enum.VerticalAlignment.Center,
+		VerticalAlignment = Enum.VerticalAlignment.Top,
 		Parent = row,
 	})
-	return row
+	return row :: any
 end
 renderPopTune = function()
 	local info = state.PopTune
