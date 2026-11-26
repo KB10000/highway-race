@@ -13,7 +13,7 @@ export type Mode = "Auto" | "Manual"
 
 export type State = {
 	mode: Mode,
-	gear: number, -- 1..GEARS, or 0 = neutral (manual only)
+	gear: number, -- 1..GEARS, or 0 = neutral (either gearbox: the Neutral key)
 	rpm: number,
 	reverse: boolean,
 	shiftUntil: number, -- os.clock() until which power is cut for a shift
@@ -65,31 +65,42 @@ local function shift(state: State, gear: number, now: number)
 	state.shiftedAt = now
 end
 
--- Manual shift up. Returns false when already in top gear.
-function Transmission.ShiftUp(state: State, now: number): boolean
+-- The lowest gear that won't over-rev at this speed (leaving neutral on the move).
+local function gearFor(maxSpeed: number, speed: number): number
+	for g = 1, GEARS do
+		if math.abs(speed) <= Transmission.GearTop(maxSpeed, g) * 0.92 then
+			return g
+		end
+	end
+	return GEARS
+end
+
+-- Manual shift up. Returns false when already in top gear. Out of neutral it drops into the gear
+-- that suits the speed (pass maxSpeed and speed), or 1st when standing.
+function Transmission.ShiftUp(state: State, now: number, maxSpeed: number?, speed: number?): boolean
 	if state.gear >= GEARS then
 		return false
+	end
+	if state.gear == 0 and maxSpeed and speed then
+		shift(state, gearFor(maxSpeed, speed), now)
+		return true
 	end
 	shift(state, state.gear + 1, now)
 	return true
 end
 
--- Manual shift down. Refused (returns false) if it would over-rev the engine. Below 1st is
--- neutral (manual only): the engine free-revs with W, so rev sweeps, burbles and pops work in N.
-function Transmission.ShiftDown(state: State, maxSpeed: number, speed: number, now: number): boolean
+-- Shift down (Q), at any speed (Nafis 2026-11-26). A gear too low for the speed is allowed: the
+-- engine sits on the rev limiter while the car slows. Below 1st is neutral, at any speed: the
+-- revs fall slowly and W free-revs the engine, so people can rev and pop mid-chase. In Auto, Q
+-- goes straight to neutral and E (ShiftUp) drops back into the gear that suits the speed.
+function Transmission.ShiftDown(state: State, _maxSpeed: number, _speed: number, now: number): boolean
 	if state.gear <= 0 then
 		return false
 	end
-	if state.gear == 1 then
-		if state.mode ~= "Manual" then
-			return false
-		end
+	if state.gear == 1 or state.mode ~= "Manual" then
 		state.gear = 0
 		state.shiftedAt = now
 		return true
-	end
-	if math.abs(speed) > Transmission.GearTop(maxSpeed, state.gear - 1) * 1.02 then
-		return false
 	end
 	shift(state, state.gear - 1, now)
 	return true
@@ -107,15 +118,12 @@ function Transmission.Update(
 	state.reverse = speed < -0.5
 	local dt = math.clamp(now - state.lastUpdate, 0, 0.1)
 	state.lastUpdate = now
-	if state.gear == 0 and state.mode ~= "Manual" then
-		state.gear = 1 -- switched to Auto while in neutral
-	end
 
 	-- Neutral: no drive at all; W revs the engine on its own (quick to rise, slower to fall)
 	-- and bounces off the limiter at redline. The speed cap of 0 lets the car coast down.
-	if state.gear == 0 and not state.reverse then
+	if state.gear == 0 then
 		local target = T.IdleRPM + math.clamp(throttle, 0, 1) * (T.RedlineRPM * 1.04 - T.IdleRPM)
-		local rate = if target > state.rpm then 9 else 3.5
+		local rate = if target > state.rpm then 9 else 0.6 -- revs fall slowly in neutral
 		state.rpm += (target - state.rpm) * math.min(rate * dt, 1)
 		if throttle > 0.9 and state.rpm > T.RedlineRPM * 0.985 then
 			state.rpm = T.RedlineRPM * 0.93 -- limiter cut

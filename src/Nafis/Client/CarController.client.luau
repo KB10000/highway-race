@@ -277,7 +277,7 @@ local function bindShiftKeys(enabled: boolean)
 	ContextActionService:BindAction(SHIFT_UP_ACTION, function(_, inputState)
 		local current = active
 		if inputState == Enum.UserInputState.Begin and current then
-			Transmission.ShiftUp(current.gearbox, os.clock())
+			Transmission.ShiftUp(current.gearbox, os.clock(), current.stats.maxSpeed, current.speed)
 		end
 		return Enum.ContextActionResult.Sink
 	end, true, keyFor("ShiftUp", Enum.KeyCode.E), Enum.KeyCode.ButtonR1)
@@ -303,7 +303,7 @@ local function onToggleMode(_, inputState: Enum.UserInputState)
 	current.gearbox.mode = preferredMode
 	current.car:SetAttribute("Transmission", preferredMode)
 	ContextActionService:SetTitle(TOGGLE_MODE_ACTION, if preferredMode == "Auto" then "AUTO" else "MAN")
-	bindShiftKeys(preferredMode == "Manual")
+	bindShiftKeys(true) -- Q / E in Auto too: Q = neutral, E = back into drive
 	return Enum.ContextActionResult.Sink
 end
 
@@ -320,7 +320,7 @@ local function bindMovementActions()
 	) -- M is the map
 	ContextActionService:SetTitle(TOGGLE_MODE_ACTION, if preferredMode == "Auto" then "AUTO" else "MAN")
 	ContextActionService:SetPosition(TOGGLE_MODE_ACTION, UDim2.new(1, -170, 1, -220))
-	bindShiftKeys(preferredMode == "Manual")
+	bindShiftKeys(true) -- Q / E in Auto too: Q = neutral, E = back into drive
 	ContextActionService:BindAction(DRIFT_ACTION, function(_, inputState)
 		if inputState == Enum.UserInputState.Begin then
 			drifting = true
@@ -1409,7 +1409,7 @@ player:GetAttributeChangedSignal("PreferredTransmission"):Connect(function()
 		current.gearbox.mode = mode
 		current.car:SetAttribute("Transmission", mode)
 		ContextActionService:SetTitle(TOGGLE_MODE_ACTION, if mode == "Auto" then "AUTO" else "MAN")
-		bindShiftKeys(mode == "Manual")
+		bindShiftKeys(true)
 	end
 end)
 

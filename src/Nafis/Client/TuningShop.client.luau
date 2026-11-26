@@ -728,6 +728,7 @@ end
 -- Tabs
 
 local renderPopTune: () -> ()
+local renderFlameKit: () -> ()
 
 local function clearContent()
 	for _, c in content:GetChildren() do
@@ -1116,6 +1117,108 @@ renderPopTune = function()
 	end
 end
 
+-- Flame kit: any car. Buy once, then dial in the flame length, size, colour and when it fires.
+local flameDraft: { [string]: any }? = nil
+renderFlameKit = function()
+	local info = state.FlameKit
+	if not info then
+		return
+	end
+	label(content, "FLAME KIT", 13, C.Accent, true)
+	local cur = info.Current
+	local d = flameDraft
+	if not d or d.CarId ~= carId then
+		d = {
+			CarId = carId,
+			Length = if cur then cur.Length else 0.4,
+			Size = if cur then cur.Size else 0.5,
+			Color = if cur then cur.Color else "Classic",
+			Trigger = if cur then cur.Trigger else "Pops",
+		}
+		flameDraft = d
+	end
+	local draft = d :: { [string]: any }
+	label(
+		content,
+		if cur
+			then "Fitted. Change it and SAVE (free), or STOCK to take it off. Flames fire with your pops and bangs."
+			else `No flames. The kit costs {money(info.Price)}; changing it after that is free. Fit a pop tune for more fire.`,
+		12,
+		C.Muted
+	)
+	local fc = card()
+	label(fc, "COLOUR", 13, C.Text, true)
+	local crow = popRow(fc)
+	for _, c in info.Colors do
+		local rgb = Color3.fromRGB(c.Rgb[1], c.Rgb[2], c.Rgb[3])
+		local b = button(crow, string.upper(c.Name), if draft.Color == c.Id then rgb else C.RowHot, 86)
+		b.Activated:Connect(function()
+			draft.Color = c.Id
+			render()
+		end)
+	end
+	label(fc, "FLAME TUNE (when it fires)", 13, C.Text, true)
+	local trow = popRow(fc)
+	for _, tr in info.Triggers do
+		button(trow, string.upper(tr.Name), if draft.Trigger == tr.Id then C.Accent else C.RowHot, 110).Activated:Connect(
+			function()
+				draft.Trigger = tr.Id
+				render()
+			end
+		)
+	end
+	for _, tr in info.Triggers do
+		if tr.Id == draft.Trigger then
+			label(fc, tr.Explain, 12, C.Muted)
+		end
+	end
+	local sc = card()
+	slider(sc, "FLAME LENGTH (short spit -> long dragged flame)", draft.Length, true, function(v)
+		draft.Length = v
+	end)
+	slider(sc, "FLAME SIZE (thin -> fireball)", draft.Size, true, function(v)
+		draft.Size = v
+	end)
+	local brow = popRow(sc)
+	button(brow, if cur then "SAVE (free)" else `BUY  {money(info.Price)}`, C.Accent, 150).Activated:Connect(function()
+		call("SetFlameKit", { Length = draft.Length, Size = draft.Size, Color = draft.Color, Trigger = draft.Trigger })
+	end)
+	button(brow, "SEE IT", C.RowHot, 100).Activated:Connect(function()
+		-- Preview the draft on this screen only, then put the real (server) kit back.
+		local seeCar = myCar()
+		local keys =
+			{ FlameColor = draft.Color, FlameLength = draft.Length, FlameSize = draft.Size, FlameTrigger = "Wild" }
+		local before = {}
+		if seeCar then
+			for key, value in keys do
+				local was = seeCar:GetAttribute(key)
+				before[key] = if was == nil then false else was -- false = had none
+				seeCar:SetAttribute(key, value)
+			end
+			-- A crackle so the preview fires even on a car with no pop tune yet.
+			if seeCar:GetAttribute("PopPattern") == nil then
+				before.PopPattern, before.PopAggr = false, false
+				seeCar:SetAttribute("PopPattern", "Crackle")
+				seeCar:SetAttribute("PopAggr", 0.8)
+			end
+		end
+		rev(2.6)
+		task.delay(4.5, function()
+			if seeCar and seeCar.Parent then
+				for key, value in before do
+					seeCar:SetAttribute(key, if value == false then nil else value)
+				end
+			end
+		end)
+	end)
+	if cur then
+		button(brow, "STOCK", C.Stock, 80).Activated:Connect(function()
+			flameDraft = nil
+			call("StockFlameKit")
+		end)
+	end
+end
+
 local function renderSound()
 	local max = state.Sound.Max
 	local open = max.Loud > 0 or max.PopsMax > 0
@@ -1168,6 +1271,7 @@ local function renderSound()
 		end)
 	end
 	renderPopTune()
+	renderFlameKit()
 end
 
 local function stagePips(parent: Instance, stage: number)
