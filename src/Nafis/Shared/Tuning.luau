@@ -802,6 +802,7 @@ export type CarTune = {
 	Gearing: string?,
 	Cosmetic: { [string]: string },
 	PopTune: PopTune?,
+	FlameKit: FlameKit?,
 }
 
 -- Pops / bangs / burble tune (Nafis 2026-11-24): the overrun map a real tuner writes. The
@@ -828,6 +829,53 @@ Tuning.PopPatterns = {
 	},
 }
 Tuning.PopTunePrice = 4500
+
+-- Flame kit (Nafis 2026-11-26): exhaust flames for any car, bought once in the shop and then
+-- customised for free. Flames fire with the car's pops / bangs (stock pops or the pop tune).
+--   Length   0..1 short spit -> long flame dragged out behind the car
+--   Size     0..1 thin -> fat fireball
+--   Color    one of Tuning.FlameColors
+--   Trigger  the "flame tune": "Pops" every crack | "Bangs" only the big bangs |
+--            "Wild" every crack plus shots off the rev limiter
+export type FlameKit = { Length: number, Size: number, Color: string, Trigger: string }
+Tuning.FlameColors = {
+	{ Id = "Classic", Name = "Classic", Rgb = { 255, 150, 50 } },
+	{ Id = "Blue", Name = "Blue", Rgb = { 80, 150, 255 } },
+	{ Id = "Green", Name = "Green", Rgb = { 70, 255, 120 } },
+	{ Id = "Purple", Name = "Purple", Rgb = { 180, 90, 255 } },
+	{ Id = "Pink", Name = "Pink", Rgb = { 255, 90, 190 } },
+	{ Id = "White", Name = "White hot", Rgb = { 235, 240, 255 } },
+}
+Tuning.FlameTriggers = {
+	{ Id = "Pops", Name = "Every pop", Explain = "A flame with every crack and bang." },
+	{ Id = "Bangs", Name = "Bangs only", Explain = "Only the big bangs throw fire: rarer, bigger." },
+	{ Id = "Wild", Name = "Wild", Explain = "Every crack, and fire off the rev limiter too." },
+}
+Tuning.FlameKitPrice = 6000
+
+-- A safe copy of a saved / requested flame kit, or nil (no kit).
+function Tuning.SanitizeFlameKit(x: any): FlameKit?
+	if type(x) ~= "table" then
+		return nil
+	end
+	local function known(list: { any }, id: any, default: string): string
+		for _, item in list do
+			if item.Id == id then
+				return id
+			end
+		end
+		return default
+	end
+	local function num(v: any, default: number): number
+		return if type(v) == "number" and v == v then math.clamp(v, 0, 1) else default
+	end
+	return {
+		Length = num(x.Length, 0.4),
+		Size = num(x.Size, 0.5),
+		Color = known(Tuning.FlameColors, x.Color, "Classic"),
+		Trigger = known(Tuning.FlameTriggers, x.Trigger, "Pops"),
+	}
+end
 
 -- Every car can take a pop tune (Nafis 2026-11-26: "every car technically has pops and bangs,
 -- burbles and tunes of every kind, you unlock it and customise it through the tune").
@@ -958,6 +1006,7 @@ function Tuning.Migrate(vehicleId: string, saved: any): CarTune
 	if Tuning.PopTuneAllowed(vehicleId) then
 		t.PopTune = Tuning.SanitizePopTune(saved.PopTune)
 	end
+	t.FlameKit = Tuning.SanitizeFlameKit(saved.FlameKit)
 	if type(saved.Gearing) == "string" and Tuning.GetGearing(saved.Gearing) and saved.Gearing ~= "Stock" then
 		t.Gearing = saved.Gearing
 	end
@@ -1130,6 +1179,12 @@ function Tuning.ApplyToCar(car: Instance, vehicleId: string, tune: CarTune?)
 	car:SetAttribute("PopDuration", if pop then pop.Duration else nil)
 	car:SetAttribute("PopMinRpm", if pop then pop.MinRpm else nil)
 	car:SetAttribute("PopMaxRpm", if pop then pop.MaxRpm else nil)
+	-- Flame kit: every client's Client/Backfire reads these (no kit = no FlameColor).
+	local flame = t.FlameKit
+	car:SetAttribute("FlameColor", if flame then flame.Color else nil)
+	car:SetAttribute("FlameLength", if flame then flame.Length else nil)
+	car:SetAttribute("FlameSize", if flame then flame.Size else nil)
+	car:SetAttribute("FlameTrigger", if flame then flame.Trigger else nil)
 	Tuning.ApplyCosmetics(car, t)
 end
 

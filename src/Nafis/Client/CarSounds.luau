@@ -19,6 +19,7 @@ local Highway = Contract.Highway
 local Units = Contract.Units
 local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
 local EngineBanks = require(ReplicatedStorage.Nafis.EngineBanks)
+local NoiseEvents = require(ReplicatedStorage.Shared.NoiseEvents)
 
 local S = CarConfig.Sounds
 local D = CarConfig.DrivingSounds
@@ -62,13 +63,14 @@ local function sendEngineState(car: Model, ratio: number, throttle: number)
 		end
 	end
 	local gear = car:GetAttribute("Gear")
-	local key = string.format("%.2f|%.1f|%s", ratio, throttle, tostring(gear))
+	local off = car:GetAttribute("EngineOff") == true
+	local key = string.format("%.2f|%.1f|%s|%s", ratio, throttle, tostring(gear), tostring(off))
 	if key == lastSent and now - lastSendAt < 1 then
 		return
 	end
 	lastSendAt, lastSent = now, key
 	local remote = engineRemote :: RemoteEvent
-	remote:FireServer(ratio, throttle, gear)
+	remote:FireServer(ratio, throttle, gear, off)
 end
 
 -- The gear the engine should sound in: our own car's live gear, the server copy for others.
@@ -122,6 +124,9 @@ type EngineState = {
 	nextEngage: number, -- bank mode: os.clock() when the gear-engage clunk may play again
 	popUntil: number?, -- pop tune: os.clock() until which the overrun map keeps firing
 	popNext: number?, -- pop tune: os.clock() of the next crack
+	popHeat: number?, -- pop tune: 0.5..1.3, how hard the last lift was (rpm when lifting)
+	nextRev: number?, -- os.clock() of the next "rev" noise event (NoiseEvents)
+	engineOff: boolean?, -- last seen EngineOff (nil until first seen)
 	range: number, -- bank mode: RollOffMaxDistance applied to the layers (from SndRange)
 }
 
@@ -543,8 +548,17 @@ local function onCarAdded(car: Instance)
 	if not car:IsA("Model") or engines[car] then
 		return
 	end
-	local body = car.PrimaryPart or car:WaitForChild("Body", 5) or car:WaitForChild("Chassis", 5)
-	if not body or not body:IsA("BasePart") then
+	-- Streaming can deliver the model before its parts: keep waiting while the car exists
+	-- (giving up left other players' cars silent for the whole session).
+	local body: Instance? = nil
+	while car.Parent and not engines[car] do
+		body = car.PrimaryPart or car:FindFirstChild("Body") or car:FindFirstChild("Chassis")
+		if body and body:IsA("BasePart") then
+			break
+		end
+		task.wait(0.5)
+	end
+	if not body or not body:IsA("BasePart") or not car.Parent or engines[car] then
 		return
 	end
 	-- Police get their agency a moment after spawning.
@@ -711,6 +725,9 @@ local function popTune(
 		state.popUntil = now + (tonumber(car:GetAttribute("PopDuration")) or 1.5)
 		-- The first crack lands right on the lift, so every tune is heard at once.
 		state.popNext = now
+		-- The higher the revs when you lift (a neutral rev to the limiter most of all), the
+		-- more often and the harder it cracks (Nafis 2026-11-26).
+		state.popHeat = 0.5 + 0.8 * math.clamp(ratio, 0, 1)
 	end
 	local minRpm = tonumber(car:GetAttribute("PopMinRpm")) or 0.3
 	local maxRpm = tonumber(car:GetAttribute("PopMaxRpm")) or 0.9
@@ -723,13 +740,16 @@ local function popTune(
 	end
 	local rate = (
 		if pattern == "Crackle" then 9 elseif pattern == "Bangs" then 1.6 elseif pattern == "AntiLag" then 5 else 3
-	) * (0.4 + 0.6 * aggr)
+	)
+		* (0.4 + 0.6 * aggr)
+		* (state.popHeat or 1)
 	-- Next crack after a jittered gap (rate per second); random-per-frame missed whole lifts.
 	state.popNext = now + (0.5 + math.random()) / rate
 	local big = pattern == "Bangs" or pattern == "AntiLag"
 	local vol = (if big then 1.1 + 0.9 * aggr elseif pattern == "Crackle" then 0.6 + 0.6 * aggr else 0.7 + 0.7 * aggr)
 		* POP_GAIN
 		* volumeScale
+		* (state.popHeat or 1)
 	local pitch = if pattern == "Crackle" then 1.05 + math.random() * 0.25 else 0.9 + math.random() * 0.2
 	local shared = EngineBanks.Shared
 	local region = if bank then (if big and hasId(bank.Backfire) then bank.Backfire else bank.Pops) else nil
@@ -741,6 +761,13 @@ local function popTune(
 	if pattern == "AntiLag" and math.random() < 0.3 and hasId(shared.Flutter) then
 		playRegion(shared, shared.Flutter, 0.4 * aggr, state.body, 0.95 + math.random() * 0.1)
 	end
+	-- Flames (Client/Backfire) and the people on the street (CityLife) react to it.
+	NoiseEvents.Emit({
+		car = car,
+		position = state.body.Position,
+		kind = if big then "bang" else "pop",
+		loudness = math.clamp(vol / (2 * POP_GAIN), 0.2, 1),
+	})
 end
 
 local bankWeights: { [Layer]: number } = {}
@@ -868,9 +895,13 @@ local function updateBank(
 	-- limiter bounce, lift-off pops / backfire, shifts, downshift blip.
 	if not state.ai then
 		local now = os.clock()
-		if atLimiter and hasId(bank.Limiter) and now >= state.nextLimiter then
-			state.nextLimiter = now + 0.9
-			playRegion(bank, bank.Limiter, 0.55 * volumeScale, state.body, 1)
+		if atLimiter and now >= state.nextLimiter then
+			state.nextLimiter = now + 0.45
+			if hasId(bank.Limiter) and math.random() < 0.5 then
+				playRegion(bank, bank.Limiter, 0.55 * volumeScale, state.body, 1)
+			end
+			-- Bouncing off the limiter: "Wild" flame kits shoot fire, people on the street react.
+			NoiseEvents.Emit({ car = car, position = state.body.Position, kind = "limiter", loudness = 0.7 })
 		end
 		-- A lift = the pedal coming off (from over half to under 0.2). Any rpm counts: the old
 		-- "above 45 % of redline" rule meant normal highway lifts never popped at all.
@@ -894,6 +925,7 @@ local function updateBank(
 					0.92 + math.random() * 0.16
 				)
 			end
+			NoiseEvents.Emit({ car = car, position = state.body.Position, kind = "pop", loudness = 0.5 })
 		end
 		popTune(state, bank, ratio, throttle, liftedNow, volumeScale)
 		-- Gearbox: each car shifts like its real stock box (EngineBanks.Shifts).
@@ -943,6 +975,36 @@ end
 
 local function updateEngine(state: EngineState, dt: number, camPos: Vector3, mine: Model?)
 	local car = state.car
+	-- Engine on / off (ignition key, Client/CarController; others' via Server/EngineNet):
+	-- off = the car's own shutdown sound, then silence; on = its own start-up sound.
+	if not state.ai then
+		local off = car:GetAttribute("EngineOff") == true
+		if off ~= state.engineOff then
+			local seenBefore = state.engineOff ~= nil
+			state.engineOff = off
+			if off and state.running then
+				local bank = state.bank
+				if bank and hasId(bank.Shutdown) then
+					playRegion(bank, bank.Shutdown, 1, state.body, 1)
+				end
+				stop(state)
+			elseif not off and seenBefore then
+				if not state.running and (car == mine or remoteAllowed[car]) then
+					build(state)
+				end
+				local bank = state.bank
+				if car ~= mine and bank and hasId(bank.Start) then
+					playRegion(bank, bank.Start, 0.9, state.body, 1) -- build plays it for our own car
+				end
+			end
+		end
+		if off then
+			if car == mine then
+				sendEngineState(car, 0, 0)
+			end
+			return
+		end
+	end
 	-- AI cars only run near the camera, and at most AI_BUILDS_PER_FRAME start per frame.
 	if state.ai then
 		local near = (state.body.Position - camPos).Magnitude < AI_RANGE
@@ -1005,6 +1067,18 @@ local function updateEngine(state: EngineState, dt: number, camPos: Vector3, min
 		eq.LowGain = 7 * raw
 		eq.MidGain = -3 * raw
 		eq.HighGain = 11 * raw
+	end
+	-- Screaming revs (high rpm on throttle, neutral revs included) are a "rev" noise for the
+	-- people on the street; a loud exhaust carries further and scares more of them.
+	local now = os.clock()
+	if not state.ai and ratio > 0.72 and throttle > 0.6 and now >= (state.nextRev or 0) then
+		state.nextRev = now + 0.7
+		NoiseEvents.Emit({
+			car = car,
+			position = state.body.Position,
+			kind = "rev",
+			loudness = math.clamp(0.3 + 0.7 * math.sqrt(sndLoud), 0, 1) * math.clamp((ratio - 0.6) / 0.4, 0.3, 1),
+		})
 	end
 	-- Pops on lift-off: only when the car crackles from the factory or the player tuned them in.
 	local stockEntry = state.vehicleId and CarConfig.StockSounds[state.vehicleId]
@@ -1075,6 +1149,7 @@ local function updateEngine(state: EngineState, dt: number, camPos: Vector3, min
 					0.85 + math.random() * 0.2
 				)
 			end
+			NoiseEvents.Emit({ car = state.car, position = state.body.Position, kind = "pop", loudness = 0.5 })
 		end
 		stockInduction(state, ratio, throttle, lifted, isMine, dt)
 		state.lastThrottle = throttle
@@ -1261,6 +1336,10 @@ local function update(dt: number)
 		if not car.Parent or not state.body.Parent then
 			stop(state)
 			engines[car] = nil
+			if car.Parent then
+				-- Its parts streamed out (or the body was rebuilt): pick it up again when back.
+				task.spawn(onCarAdded, car)
+			end
 			continue
 		end
 		updateEngine(state, dt, camPos, mine)

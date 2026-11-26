@@ -9,6 +9,9 @@
 --   * Pairs that meet may stop to chat (bubble lines).
 --   * A car tearing past close (40+ mph) makes people jump aside, shout and point after
 --     it; police driving by make standing people turn and look.
+--   * Loud cars (Shared/NoiseEvents from Nafis's CarSounds: pops, bangs, limiter, screaming
+--     revs, neutral revs included) terrorise the street: haters flinch, back off and shout,
+--     fans turn, cheer and hype it up. Louder exhausts carry further (Nafis 2026-11-26).
 -- Rigs: the friends-list avatars + townsfolk Nafis's Server/PedestrianTemplates hands to
 -- this player (PlayerGui.NafisPedestrians). Animations: Roblox's stock R15 walk / idle.
 
@@ -27,6 +30,7 @@ local Names = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Name
 local Quality = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Quality"))
 local UiKit = require(script.Parent.UiKit)
 local CityAudio = require(script.Parent.CityAudio)
+local NoiseEvents = require(ReplicatedStorage.Shared.NoiseEvents)
 
 local CityLife = {}
 
@@ -115,6 +119,7 @@ type Ped = {
 	ignoreUntil: number,
 	reactUntil: number, -- no new reaction (dodge / watch) before this
 	startledUntil: number, -- dodging a fast car until this
+	mood: string, -- reaction to loud cars: "hater" | "fan" | "meh"
 	partner: Ped?,
 }
 
@@ -253,6 +258,12 @@ local function chooseNext(ped: Ped)
 end
 
 -- `door`: come out of this doorway (a "Door" attachment from Server/CityDressing).
+-- Each person's attitude to loud cars (Nafis 2026-11-26: "some bad and some good").
+local function moodRoll(): string
+	local r = random:NextNumber()
+	return if r < 0.45 then "hater" elseif r < 0.8 then "fan" else "meh"
+end
+
 local function spawnPed(near: Vector3, door: Attachment?)
 	local pool = templates()
 	if #pool == 0 then
@@ -316,6 +327,7 @@ local function spawnPed(near: Vector3, door: Attachment?)
 		chattingUntil = 0,
 		ignoreUntil = 0,
 		reactUntil = 0,
+		mood = moodRoll(),
 		startledUntil = 0,
 		partner = nil,
 	}
@@ -462,6 +474,98 @@ local function startle(ped: Ped, mover: Mover, now: number)
 			gesture(ped, "Point")
 		end
 	end)
+end
+
+-- Loud cars: haters flinch, back off and complain; fans turn, cheer and hype it up.
+local NOISE_RADIUS = 25 -- studs a quiet pop reaches; loudness adds up to NOISE_RADIUS_LOUD more
+local NOISE_RADIUS_LOUD = 75
+local HATER_LINES = {
+	"TURN IT DOWN!",
+	"Some of us live here!",
+	"My ears!!",
+	"It's the middle of the day, buddy!",
+	"I'm calling the cops!",
+	"Get a real car!",
+	"You scared my dog!",
+	"Ugh, not this guy again.",
+	"Grow up!",
+}
+local FAN_LINES = {
+	"YOOO!",
+	"SEND IT!",
+	"Do it again!!",
+	"That sounds INSANE!",
+	"Bro I got that on video!",
+	"Listen to that thing!",
+	"Let it eat!!",
+	"Now THAT'S a car!",
+	"Rev it!! REV IT!",
+}
+
+local function reactToNoise(noise: NoiseEvents.Noise)
+	local now = os.clock()
+	local boom = noise.kind == "bang" or noise.kind == "limiter"
+	local radius = (NOISE_RADIUS + NOISE_RADIUS_LOUD * noise.loudness) * (if boom then 1.25 else 1)
+	for _, ped in peds do
+		if now >= ped.reactUntil and ped.state ~= "entering" and ped.state ~= "startled" and ped.mood ~= "meh" then
+			local offset = ped.root.Position - noise.position
+			local flat = Vector3.new(offset.X, 0, offset.Z)
+			local dist = flat.Magnitude
+			-- Closer and louder = more likely to react; not everyone turns at once.
+			if dist < radius and random:NextNumber() < 0.35 + 0.5 * (1 - dist / radius) then
+				ped.reactUntil = now + random:NextNumber(4, 7)
+				local look = Vector3.new(noise.position.X, ped.root.Position.Y, noise.position.Z)
+				if ped.partner then
+					local partner = ped.partner
+					ped.partner = nil
+					partner.partner = nil
+					partner.ignoreUntil = now + 4
+				end
+				if ped.mood == "hater" then
+					if dist < 18 or (boom and dist < 35) then
+						-- Flinch and back away from the car.
+						local away = if dist > 0.1 then flat.Unit else Vector3.xAxis
+						ped.state = "startled"
+						ped.startledUntil = now + DODGE_SECONDS
+						ped.idle:Stop(0.1)
+						ped.walk:Play(0.1)
+						ped.humanoid.WalkSpeed = DODGE_SPEED
+						ped.humanoid:MoveTo(ped.root.Position + away * DODGE_STEP * 1.5)
+						ped.humanoid.Jump = boom
+					elseif ped.state ~= "walking" and ped.state ~= "crossing" then
+						ped.root.CFrame = CFrame.lookAt(ped.root.Position, look)
+					end
+					if random:NextNumber() < 0.6 then
+						say(ped, HATER_LINES[random:NextInteger(1, #HATER_LINES)])
+					end
+					task.delay(0.7, function()
+						if ped.model.Parent then
+							gesture(ped, "Point")
+						end
+					end)
+				else
+					-- Fans stop to watch, turn to the car and hype it up, then walk on.
+					local wasMoving = ped.state == "walking" or ped.state == "crossing"
+					if wasMoving then
+						ped.humanoid:MoveTo(ped.root.Position)
+					end
+					ped.root.CFrame = CFrame.lookAt(ped.root.Position, look)
+					local roll = random:NextNumber()
+					gesture(ped, if roll < 0.6 then "Cheer" elseif roll < 0.8 then "Wave" else "Point")
+					if random:NextNumber() < 0.6 then
+						say(ped, FAN_LINES[random:NextInteger(1, #FAN_LINES)])
+					end
+					if wasMoving then
+						task.delay(2.5, function()
+							if ped.model.Parent and ped.state ~= "startled" then
+								startLeg(ped)
+							end
+						end)
+					end
+				end
+			end
+		end
+	end
 end
 
 -- Turn to watch a police car go by (sometimes pointing).
@@ -680,6 +784,11 @@ local function updateFlyers(dt: number)
 end
 
 function CityLife.Start()
+	NoiseEvents.Connect(function(noise)
+		if #peds > 0 then
+			reactToNoise(noise)
+		end
+	end)
 	folder = Instance.new("Folder")
 	folder.Name = "AbdurPedestrians"
 	folder.Parent = workspace

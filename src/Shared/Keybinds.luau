@@ -6,9 +6,9 @@
 
 local Keybinds = {}
 
-export type Action = "Nitro" | "Drift" | "Handbrake" | "ShiftUp" | "ShiftDown" | "ToggleMode"
+export type Action = "Nitro" | "Drift" | "Handbrake" | "ShiftUp" | "ShiftDown" | "ToggleMode" | "Engine"
 
-Keybinds.Actions = { "Nitro", "Drift", "Handbrake", "ShiftUp", "ShiftDown", "ToggleMode" } :: { Action }
+Keybinds.Actions = { "Nitro", "Drift", "Handbrake", "ShiftUp", "ShiftDown", "ToggleMode", "Engine" } :: { Action }
 
 Keybinds.Labels = {
 	Nitro = "Nitro boost",
@@ -17,6 +17,7 @@ Keybinds.Labels = {
 	ShiftUp = "Shift up (manual)",
 	ShiftDown = "Shift down (manual)",
 	ToggleMode = "Camera / gearbox toggle",
+	Engine = "Engine on / off",
 } :: { [Action]: string }
 
 Keybinds.Defaults = {
@@ -26,6 +27,7 @@ Keybinds.Defaults = {
 	ShiftUp = "E",
 	ShiftDown = "Q",
 	ToggleMode = "V",
+	Engine = "I", -- ignition (E is shift up and the "Get in" prompt)
 } :: { [Action]: string }
 
 -- Driving keys that stay fixed; never valid as a rebind target.

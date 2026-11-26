@@ -155,6 +155,12 @@ local function buildState(player: Player, carId: string)
 			Patterns = Tuning.PopPatterns,
 			Price = Tuning.PopTunePrice,
 		},
+		FlameKit = {
+			Current = t.FlameKit, -- nil = no kit
+			Colors = Tuning.FlameColors,
+			Triggers = Tuning.FlameTriggers,
+			Price = Tuning.FlameKitPrice,
+		},
 	}
 end
 
@@ -345,6 +351,34 @@ function handlers.SetPopTune(player: Player, carId: string, settings: any)
 		end
 	end)
 	return result(player, carId, true, `{pop.Pattern} tune flashed`)
+end
+
+-- Flame kit: the first fit costs Tuning.FlameKitPrice, re-tuning it after that is free.
+function handlers.SetFlameKit(player: Player, carId: string, settings: any)
+	local kit = Tuning.SanitizeFlameKit(settings)
+	if not kit then
+		return result(player, carId, false, "Bad flame kit")
+	end
+	local data = PlayerData.Get(player) :: any
+	local hadKit = carTune(data, carId).FlameKit ~= nil
+	local price = if hadKit then 0 else Tuning.FlameKitPrice
+	if data.Cash < price then
+		return result(player, carId, false, "Not enough cash")
+	end
+	save(player, carId, function(t, d)
+		if d.Cash >= price then
+			d.Cash -= price
+			t.FlameKit = kit
+		end
+	end)
+	return result(player, carId, true, if hadKit then "Flame kit re-tuned" else "Flame kit fitted")
+end
+
+function handlers.StockFlameKit(player: Player, carId: string)
+	save(player, carId, function(t)
+		t.FlameKit = nil
+	end)
+	return result(player, carId, true, "Flame kit removed")
 end
 
 -- Back to stock (free, no refund): the pop tune, a staged part, or the induction kit.

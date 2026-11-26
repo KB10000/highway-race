@@ -1,8 +1,12 @@
 --!strict
--- Exhaust backfire: when you snap off the throttle at speed, a V10 / V12 car spits a few
--- quick flame pops from its exhaust (more often with tuned pops). Other cars get no
--- exhaust flames, only the nitro jet. Visual only, local car only. Reads the client attributes CarController
--- ("Throttle") and CarSounds ("EngineName") set.
+-- Exhaust flames.
+--   Stock: when you snap off the throttle at speed, a V10 / V12 car spits a few quick flame pops
+--     (more often with tuned pops). Your own car only.
+--   Flame kit (tuning shop, any car; attributes FlameColor / FlameLength / FlameSize /
+--     FlameTrigger from Shared/Tuning.ApplyToCar): flames fire with that car's pops and bangs
+--     (CarSounds -> Shared/NoiseEvents), standing still in neutral too, and every player sees
+--     them on every car. Length = short spit to a long flame dragged out behind the car.
+-- Visual only. Reads the client attributes CarController ("Throttle") and CarSounds ("EngineName") set.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -10,6 +14,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local CarSounds = require(script.Parent:WaitForChild("CarSounds"))
+local NoiseEvents = require(ReplicatedStorage.Shared.NoiseEvents)
+local Tuning = require(ReplicatedStorage.Nafis.Tuning)
 local Units = Contract.Units
 
 local player = Players.LocalPlayer
@@ -228,9 +234,102 @@ game:GetService("RunService").Heartbeat:Connect(function()
 		and (car.PrimaryPart :: BasePart).AssemblyLinearVelocity.Magnitude >= MIN_SPEED
 	then
 		lastBurst = now
-		if flamesAllowed(car) and math.random() < flameChance(car) then
-			burst(current)
+		if car:GetAttribute("FlameColor") == nil and flamesAllowed(car) and math.random() < flameChance(car) then
+			burst(current) -- a flame kit fires from NoiseEvents instead
 		end
 	end
 	lastThrottle = throttle
+end)
+
+-- Flame kits: rigs for other players' cars too (built on their first flame).
+local others: { [Model]: Rig } = {}
+local kitColors: { [string]: Color3 } = {}
+for _, c in Tuning.FlameColors do
+	kitColors[c.Id] = Color3.fromRGB(c.Rgb[1], c.Rgb[2], c.Rgb[3])
+end
+
+local function rigFor(car: Model): Rig?
+	if rig and rig.car == car then
+		return rig
+	end
+	local existing = others[car]
+	if existing and existing.tips[1] and existing.tips[1].Parent then
+		return existing
+	end
+	if not car.PrimaryPart then
+		return nil
+	end
+	local built = buildRig(car)
+	others[car] = built
+	car.Destroying:Once(function()
+		others[car] = nil
+	end)
+	return built
+end
+
+-- One kit flame: length stretches the flame out behind the car (long life, fast, low drag),
+-- size fattens it, the colour runs white-hot core -> kit colour -> dark tip.
+local function kitFlame(current: Rig, car: Model, strength: number)
+	local length = math.clamp(tonumber(car:GetAttribute("FlameLength")) or 0.4, 0, 1)
+	local size = math.clamp(tonumber(car:GetAttribute("FlameSize")) or 0.5, 0, 1)
+	local color = kitColors[car:GetAttribute("FlameColor") :: any] or kitColors.Classic
+	local nitro = car:GetAttribute("NitroActive") == true
+	local s = 0.5 + 1.6 * size
+	for i, emitter in current.emitters do
+		if emitter.Parent then
+			emitter.Lifetime = NumberRange.new(0.06 + 0.45 * length, 0.12 + 0.75 * length)
+			emitter.Speed = NumberRange.new(10 + 30 * length, 18 + 50 * length)
+			emitter.SpreadAngle = Vector2.new(12 - 8 * length, 12 - 8 * length)
+			emitter.Size = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.5 * s),
+				NumberSequenceKeypoint.new(0.35, 1.0 * s),
+				NumberSequenceKeypoint.new(1, 0.25 * s),
+			})
+			if not nitro then
+				emitter.Color = ColorSequence.new({
+					ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1):Lerp(color, 0.35)),
+					ColorSequenceKeypoint.new(0.3, color),
+					ColorSequenceKeypoint.new(1, color:Lerp(Color3.new(), 0.55)),
+				})
+			end
+			emitter:Emit(math.floor((5 + 9 * strength) * (1 + 1.5 * length)))
+			local light = current.lights[i]
+			light.Color = color
+			light.Range = 9 + 10 * size
+			light.Enabled = true
+		end
+	end
+	task.delay(0.08 + 0.15 * length, function()
+		if car:GetAttribute("NitroActive") ~= true then
+			for _, light in current.lights do
+				light.Enabled = false
+			end
+		end
+	end)
+end
+
+NoiseEvents.Connect(function(noise)
+	local car = noise.car
+	if not car or not car.Parent or car:GetAttribute(Contract.Attributes.Wrecked) then
+		return
+	end
+	local kind = noise.kind
+	local trigger = car:GetAttribute("FlameTrigger")
+	local fire
+	if car:GetAttribute("FlameColor") ~= nil then
+		fire = if trigger == "Bangs"
+			then kind == "bang"
+			elseif trigger == "Wild" then kind == "pop" or kind == "bang" or kind == "limiter"
+			else kind == "pop" or kind == "bang"
+	else
+		-- No kit: factory V10 / V12 fire with the big bangs only.
+		fire = kind == "bang" and flamesAllowed(car) and math.random() < 0.6
+	end
+	if not fire then
+		return
+	end
+	local current = rigFor(car)
+	if current then
+		kitFlame(current, car, math.clamp(noise.loudness, 0.2, 1))
+	end
 end)
