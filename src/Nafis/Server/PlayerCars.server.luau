@@ -433,11 +433,21 @@ local function spawnCar(player: Player)
 	car:SetAttribute("SpawnedAt", os.clock()) -- Server/CarDamage: no damage for the first moments
 	car:SetAttribute("Owner", "Nafis")
 	CollectionService:AddTag(car, Contract.Tags.PlayerCar)
-	-- Not Atomic streaming: the server seats the driver straight away, and an Atomic car had not
-	-- reached the driver's client yet, so they stood beside it shrunk and couldn't get in
-	-- (2026-11-26). Other players' silence was fixed in CarSounds (it keeps waiting for parts).
+	-- Streaming (LihFolk "Vehicles and StreamingEnabled"): other players get the car whole or not
+	-- at all (Atomic), and the driver's own car is persistent for them, so it never streams out
+	-- from under them and is on their client before they are seated. Plain Atomic without the
+	-- persistent driver left them standing beside it, shrunk (2026-11-26).
+	car.ModelStreamingMode = Enum.ModelStreamingMode.PersistentPerPlayer
+	car:AddPersistentPlayer(player)
 	car.Parent = getCarsFolder()
 	cars[player] = car
+	-- Give the driver's client a moment to receive the car (and the ground around it) first.
+	local spawnAt = car:GetPivot().Position
+	pcall(player.RequestStreamAroundAsync, player, spawnAt, 3)
+	task.wait(0.3)
+	if car.Parent == nil or cars[player] ~= car then
+		return
+	end
 
 	local body = car.PrimaryPart
 	local seat = car:FindFirstChildOfClass("VehicleSeat")
