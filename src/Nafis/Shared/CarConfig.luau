@@ -1297,18 +1297,22 @@ function CarConfig.ReadUpgrades(car: Instance): UpgradeLevels
 end
 
 -- Calling your car back while on foot (Server/PlayerCars "Summon", Client/CarDoor): free for an
--- undamaged car; a damaged one costs a share of its price by how damaged it is (a wreck counts
--- as fully damaged). Abdur 2026-11-27: "not too much but a good chunk".
-CarConfig.RecallShare = 0.1 -- of the car's price at full damage
-CarConfig.RecallMin = 500
+-- undamaged car; a damaged one pays a repair fee by the car's tier, scaled by how damaged it is
+-- (a wreck counts as fully damaged). Abdur 2026-11-27: "a good chunk, not too much ... based off
+-- the tiers and how much the game earns you". Set against Abdur's Config.ChaseRewards: escapes
+-- pay $300 (1 star) .. $6,500 (7 stars), daily missions $600-900, busts take at most $150-3,000,
+-- and normal driving earns ~$270-1,300 a minute. So a full wreck costs about one low-star escape
+-- for a tier-1 car and one 4-star escape for a tier-5 car.
+CarConfig.RecallByTier = { 300, 500, 800, 1200, 1800 } -- full damage, by car tier 1..5
+CarConfig.RecallMin = 100
 function CarConfig.RecallCost(vehicleId: any, damage: number, wrecked: boolean?): number
 	local d = if wrecked then 1 else math.clamp(tonumber(damage) or 0, 0, 1)
 	if d < 0.02 then
 		return 0
 	end
-	local price = tonumber(CarConfig.GetVehicle(vehicleId).Price) or 0
-	local cost = math.max(CarConfig.RecallMin, price * CarConfig.RecallShare * d)
-	return math.floor(cost / 50 + 0.5) * 50
+	local tier = math.clamp(tonumber(CarConfig.GetVehicle(vehicleId).Tier) or 1, 1, #CarConfig.RecallByTier)
+	local cost = math.max(CarConfig.RecallMin, CarConfig.RecallByTier[math.floor(tier)] * d)
+	return math.floor(cost / 25 + 0.5) * 25
 end
 
 -- Damage multiplier (0.2..1) for a car: base Armor plus Armor upgrades.
