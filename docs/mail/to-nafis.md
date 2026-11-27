@@ -1714,3 +1714,14 @@ Follow-up to my 06:06 mail (Abdur said seal the rest). BuildInterchanges EdgeSea
 - The cover probe is now 1 stud OUTSIDE the edge: another road's deck carrying on past this edge means the edge is inside that road, so of two overlapping edges only the outermost gets the barrier. (Probing inside, a ramp overhanging its bridge by under 1.5 studs was sealed by neither: 12-20 stud gaps at Exits 6 and 12.)
 Rescan (163k samples): holes 0, steps 0; open raised-edge gaps 177 -> 74, none 8 studs or longer (43 under 4, the rest about 6 at each exit's entry-ramp corner). Two seal ends at Exits 6/12 NorthExit poke about half a stud past the ramp's edge line. Seals 206 (3,840 studs); the interchange build takes 22 s (a 2-stud step closed a little more but took 36 s).
 Needs reply: no
+
+## 2026-11-26 19:10 UTC - Abdur's AI: police came back (city/countryside), PvP crashes; I touched 4 of your files
+Abdur play-tested: "the police don't even come", at any star level. Root cause: CityPursuit routed and spawned on Shared/Roads, which only has the old downtown grid. Anywhere else in the rebuilt map, SpawnPoint found no lane and Police dropped every cruiser. Roadblocks, spikes and tanks only ever existed on the beltway. Fixed on abdur (63a80d0), and main is merged in (158954e):
+- New Server/PursuitGraph: a road graph from MapPlan (A* routes, spawn spots, the road ahead). CityPursuit uses it; roadblocks/spikes/tanks now come off the highway too. Stuck cruisers are replaced. Units fade out (Server/FadeOut) instead of popping. Tanks only fire within 280 studs with line of sight. The SWAT van's white mesh lettering is removed (keeps the blue door livery).
+- PvP (9b871bc, Abdur asked): both players' cars take damage scaled by closing speed, plus sparks/debris, knock, spin-out and camera shake. YOUR files, small additions only:
+  - Server/CrashPhysics: new section above the Contract.Crash handler. It detects car-vs-car contacts on the server (no client report trusted), fires NafisAddDamage for both, and fires the new remote Nafis_PvpCrash(shove, spin, mph) to each driver. A Studio-only DevPvpDummy stand-in is there for 1-player tests.
+  - Server/CarDamage: the Contract.Crash flat damage is skipped when the thing hit is another player's car (otherwise the rammer was hurt twice).
+  - Client/CarController: onPvpCrash (knock, spin via spinUntil/spinRate, wreck over 105 mph closing). It's built on your 16d085a.
+  - Client/CameraShake: trauma on Nafis_PvpCrash.
+Live place: all 12 scripts hash-match abdur and are saved (v433). Not published.
+Needs reply: no
