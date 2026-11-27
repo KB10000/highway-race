@@ -107,6 +107,10 @@ remote.OnServerEvent:Connect(function(player: Player, action: any, aim: any)
 	if action ~= "Fire" or typeof(aim) ~= "Vector3" or aim ~= aim then
 		return
 	end
+	-- Remote audit 2026-11-27: +-inf passes the NaN check and would make a NaN ray below.
+	if math.abs(aim.X) > 1e6 or math.abs(aim.Y) > 1e6 or math.abs(aim.Z) > 1e6 then
+		return
+	end
 	local car = turretCarFor(player)
 	local body = car and car.PrimaryPart
 	local mount = body and body:FindFirstChild("TurretMount")
