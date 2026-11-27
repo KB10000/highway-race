@@ -72,7 +72,7 @@ Names.Attributes = {
 	Mode = "Mode", -- "Tail" | "Bump" | "Pit" | "Ram" | "Box": what the cruiser is doing
 	ScreenLights = "AbdurScreenLights", -- LocalPlayer: false turns the on-screen police glow off
 	InSafeZone = "AbdurInSafeZone", -- LocalPlayer: true while the car is in a safe haven (HUD pill)
-	-- Player, while the car is in a tuning garage's bay (Server/TuneGarages; Nafis's TuningShop
+	-- Player, while the car is in their private tuning bay (Server/TuneGarages; Nafis's TuningShop
 	-- reads them by these literal names): the garage's tier (tunes cars of that tier and below)
 	-- and its display name.
 	GarageTier = "GarageTier",
