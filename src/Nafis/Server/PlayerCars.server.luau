@@ -90,12 +90,21 @@ local function groundAt(position: Vector3): Vector3?
 	local hit = workspace:Raycast(position + Vector3.new(0, 60, 0), Vector3.new(0, -140, 0), params)
 	return if hit then hit.Position else nil
 end
-local function lobbySlots(points: { Vector3 }): { CFrame }
+local function lobbySlots(points: { Vector3 }, facing: Vector3?): { CFrame }
 	local slots = {}
 	for _, point in points do
 		local ground = groundAt(point)
+		-- The ray starts 60 studs up, so it can land on a sign, canopy or overpass over the slot
+		-- (fuel stations' sign panels, 2026-11-27): then look again from just above the slot.
+		if ground and ground.Y > point.Y + 8 then
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			params.FilterDescendantsInstances = { getCarsFolder() }
+			local hit = workspace:Raycast(point + Vector3.new(0, 6, 0), Vector3.new(0, -40, 0), params)
+			ground = if hit then hit.Position else nil
+		end
 		if ground then
-			table.insert(slots, CFrame.lookAt(ground, ground + Highway.Direction))
+			table.insert(slots, CFrame.lookAt(ground, ground + (facing or Highway.Direction)))
 		end
 	end
 	return slots
@@ -137,13 +146,41 @@ local function buildLobbies(): { Lobby }
 	end
 	return list
 end
-local seats: { [Player]: { lobby: Lobby, slot: number } } = {}
+local seats: { [Player]: { lobby: Lobby, slot: number, choice: string? } } = {}
+
+-- Spawn picker (Abdur's Shared/SpawnPoints; Server/Menu sets the player attribute "SpawnChoice"
+-- only to a point they've unlocked): the lobby for that point. The city and outskirts lobbies
+-- are the two above; any other point's slots are found on first use.
+local SpawnPoints = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("SpawnPoints"))
+local function lobbyFor(id: string): Lobby?
+	for _, lobby in lobbies :: { Lobby } do
+		if lobby.name == id then
+			return if #lobby.slots > 0 then lobby else nil
+		end
+	end
+	local point = SpawnPoints.Find(id)
+	if not point then
+		return nil
+	end
+	local lobby = { name = id, slots = lobbySlots(point.slots, point.facing) }
+	if #lobby.slots == 0 then
+		return nil -- no ground there (yet): try again next time
+	end
+	table.insert(lobbies :: { Lobby }, lobby)
+	return lobby
+end
 
 local function pickSpawn(player: Player): CFrame
 	if not lobbies then
 		lobbies = buildLobbies()
 	end
+	local choice = player:GetAttribute("SpawnChoice")
+	local chosen: Lobby? = if type(choice) == "string" then lobbyFor(choice) else nil
 	local mine = seats[player]
+	if mine and mine.choice ~= (if chosen then choice else nil) then
+		mine = nil -- picked another spawn in the menu: take a slot there
+		seats[player] = nil
+	end
 	if not mine then
 		-- Free slots per lobby; pick a lobby at random, weighted by its free slots.
 		local options: { { lobby: Lobby, slot: number } } = {}
@@ -166,6 +203,14 @@ local function pickSpawn(player: Player): CFrame
 		-- Abdur: everyone starts in the city; the outskirts station only takes the
 		-- overflow once the city lobby is full.
 		local preferred = forced
+		if not preferred and chosen then
+			for _, option in options do
+				if option.lobby == chosen then
+					preferred = chosen.name
+					break
+				end
+			end
+		end
 		if not preferred then
 			for _, option in options do
 				if option.lobby.name == "City" then
@@ -182,7 +227,8 @@ local function pickSpawn(player: Player): CFrame
 			end
 		end
 		if #options > 0 then
-			mine = options[math.random(1, #options)]
+			mine = options[math.random(1, #options)];
+			(mine :: any).choice = if chosen and (mine :: any).lobby == chosen then choice else nil
 			seats[player] = mine
 			player:SetAttribute("Lobby", (mine :: any).lobby.name)
 		end

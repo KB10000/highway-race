@@ -334,19 +334,27 @@ local function blip(parent: Instance, color: Color3, glyph: string, size: number
 	return f
 end
 
+-- Name tags sit on a dark pill (Abdur 2026-11-27: "make it easy to see instead of the words
+-- being crumbed up"): readable over roads, water and city blocks alike.
 local function tag(parent: Instance, text: string, z: number): TextLabel
-	return make("TextLabel", {
+	local t = make("TextLabel", {
 		AnchorPoint = Vector2.new(0.5, 1),
-		Size = UDim2.fromOffset(160, 16),
-		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(0, 19),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundColor3 = C.Panel,
+		BackgroundTransparency = 0.2,
 		Font = Enum.Font.GothamBold,
 		Text = text,
-		TextSize = 12,
+		TextSize = 13,
 		TextColor3 = C.Text,
-		TextStrokeTransparency = 0.25,
+		TextStrokeTransparency = 0.75,
+		Visible = text ~= "",
 		ZIndex = z,
 		Parent = parent,
 	})
+	make("UICorner", { CornerRadius = UDim.new(1, 0), Parent = t })
+	make("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), Parent = t })
+	return t
 end
 
 ------------------------------------------------------------------------------------------------
@@ -430,11 +438,7 @@ local function gatherHotspots()
 	if garages then
 		for _, g in garages:GetChildren() do
 			local at = g:GetAttribute("Position")
-			add(
-				`{g.Name} (cars up to tier {g:GetAttribute("Tier")})`,
-				"Garage",
-				if typeof(at) == "Vector3" then at else nil
-			)
+			add(`{g.Name} · T{g:GetAttribute("Tier")}`, "Garage", if typeof(at) == "Vector3" then at else nil)
 		end
 	end
 end
@@ -648,11 +652,16 @@ make("UIPadding", {
 	Parent = legend,
 })
 make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = legend })
-make("TextLabel", {
+-- The key scales down on short screens (placePanels) and folds up to its title: tap the title.
+-- Phones start folded so the map isn't covered.
+local TOUCH = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local legendScale = make("UIScale", { Parent = legend })
+local legendOpen = not TOUCH
+local legendTitle = make("TextButton", {
 	Size = UDim2.new(1, 0, 0, 26),
 	BackgroundTransparency = 1,
 	Font = Enum.Font.GothamBlack,
-	Text = "UNTITLED HIGHWAY",
+	Text = "",
 	TextSize = 18,
 	TextColor3 = C.Beltway,
 	TextXAlignment = Enum.TextXAlignment.Left,
@@ -709,7 +718,9 @@ make("TextLabel", {
 	AutomaticSize = Enum.AutomaticSize.Y,
 	BackgroundTransparency = 1,
 	Font = Enum.Font.Gotham,
-	Text = "Drag to move · Scroll to zoom\nClick: set / clear waypoint\nF fit · C centre · M / Esc close",
+	Text = if TOUCH
+		then "Drag to move · + / − to zoom\nTap: set / clear waypoint"
+		else "Drag to move · Scroll to zoom\nClick: set / clear waypoint\nF fit · C centre · M / Esc close",
 	TextSize = 12,
 	TextWrapped = true,
 	TextColor3 = C.Muted,
@@ -757,6 +768,145 @@ local closeButton = make("TextButton", {
 	Parent = full,
 })
 make("UICorner", { CornerRadius = UDim.new(0, 8), Parent = closeButton })
+
+local function setLegendOpen(open: boolean)
+	legendOpen = open
+	legendTitle.Text = if open then "UNTITLED HIGHWAY  ▾" else "MAP KEY  ▸"
+	for _, child in legend:GetChildren() do
+		if child:IsA("GuiObject") and child ~= legendTitle then
+			child.Visible = open
+		end
+	end
+	legend.Size = UDim2.fromOffset(if open then 220 else 150, 0)
+end
+setLegendOpen(legendOpen)
+legendTitle.Activated:Connect(function()
+	setLegendOpen(not legendOpen)
+end)
+
+-- Spawn picker panel (Abdur 2026-11-27: spawn at any spawn point you've explored, chosen before
+-- the car spawns). Client/MainMenu's PLAY sets the LocalPlayer attribute "SpawnPick"; the map
+-- opens with every spawn point marked (locked ones grey: "explore to unlock") and this list on
+-- the left. SPAWN answers with "SpawnPicked" = the point's id, BACK with "". Server/Menu checks
+-- the id against the player's save before Server/PlayerCars uses it.
+local SpawnPoints = require(ReplicatedStorage.Abdur:WaitForChild("SpawnPoints"))
+local OPEN_COLOR = Color3.fromRGB(70, 150, 255)
+local PICK_COLOR = Color3.fromRGB(60, 210, 110)
+local LOCKED_COLOR = Color3.fromRGB(78, 82, 92)
+local ROW_COLOR = Color3.fromRGB(34, 38, 48)
+local pickPanel = make("Frame", {
+	Name = "SpawnPicker",
+	Position = UDim2.fromOffset(20, 20),
+	Size = UDim2.fromOffset(300, 0),
+	AutomaticSize = Enum.AutomaticSize.Y,
+	BackgroundColor3 = C.Panel,
+	BackgroundTransparency = 0.06,
+	Visible = false,
+	ZIndex = 400,
+	Parent = full,
+})
+make("UICorner", { CornerRadius = UDim.new(0, 12), Parent = pickPanel })
+make("UIStroke", { Color = PICK_COLOR, Transparency = 0.5, Thickness = 1.5, Parent = pickPanel })
+make("UIPadding", {
+	PaddingTop = UDim.new(0, 14),
+	PaddingBottom = UDim.new(0, 14),
+	PaddingLeft = UDim.new(0, 14),
+	PaddingRight = UDim.new(0, 14),
+	Parent = pickPanel,
+})
+make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = pickPanel })
+local pickScale = make("UIScale", { Parent = pickPanel })
+make("TextLabel", {
+	Size = UDim2.new(1, 0, 0, 24),
+	BackgroundTransparency = 1,
+	Font = Enum.Font.GothamBlack,
+	Text = "CHOOSE WHERE TO SPAWN",
+	TextSize = 19,
+	TextColor3 = C.Text,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	ZIndex = 401,
+	LayoutOrder = 1,
+	Parent = pickPanel,
+})
+make("TextLabel", {
+	Size = UDim2.fromScale(1, 0),
+	AutomaticSize = Enum.AutomaticSize.Y,
+	BackgroundTransparency = 1,
+	Font = Enum.Font.GothamMedium,
+	Text = "Drive near a spawn point to unlock it. Pick one here or on the map.",
+	TextSize = 13,
+	TextWrapped = true,
+	TextColor3 = C.Muted,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	ZIndex = 401,
+	LayoutOrder = 2,
+	Parent = pickPanel,
+})
+local pickList = make("ScrollingFrame", {
+	Size = UDim2.new(1, 0, 0, 260),
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	CanvasSize = UDim2.fromScale(0, 0),
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	ScrollBarThickness = 4,
+	ScrollingDirection = Enum.ScrollingDirection.Y,
+	ZIndex = 401,
+	LayoutOrder = 3,
+	Parent = pickPanel,
+})
+make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, Parent = pickList })
+local function panelButton(text: string, color: Color3, height: number, order: number): TextButton
+	local b = make("TextButton", {
+		Size = UDim2.new(1, 0, 0, height),
+		BackgroundColor3 = color,
+		Font = Enum.Font.GothamBlack,
+		Text = text,
+		TextSize = 15,
+		TextColor3 = Color3.new(1, 1, 1),
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 401,
+		LayoutOrder = order,
+		Parent = pickPanel,
+	})
+	make("UICorner", { CornerRadius = UDim.new(0, 8), Parent = b })
+	return b
+end
+local spawnButton = panelButton("SPAWN", PICK_COLOR, 46, 4)
+spawnButton.Name = "SpawnButton"
+local backButton = panelButton("BACK", ROW_COLOR, 34, 5)
+backButton.Name = "BackButton"
+
+-- Short toast in the middle of the screen (new spawn unlocked, locked spawn tapped).
+local toast = make("TextLabel", {
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.fromScale(0.5, 0.16),
+	Size = UDim2.fromOffset(0, 36),
+	AutomaticSize = Enum.AutomaticSize.X,
+	BackgroundColor3 = C.Panel,
+	BackgroundTransparency = 0.08,
+	Font = Enum.Font.GothamBold,
+	Text = "",
+	TextSize = 16,
+	TextColor3 = C.Text,
+	Visible = false,
+	ZIndex = 500,
+	Parent = gui,
+})
+make("UICorner", { CornerRadius = UDim.new(1, 0), Parent = toast })
+make("UIPadding", { PaddingLeft = UDim.new(0, 16), PaddingRight = UDim.new(0, 16), Parent = toast })
+make("UIStroke", { Color = PICK_COLOR, Transparency = 0.3, Thickness = 1.5, Parent = toast })
+local toastUntil = 0
+local function showToast(text: string)
+	toast.Text = text
+	toast.Visible = true
+	toastUntil = os.clock() + 4
+end
+player:GetAttributeChangedSignal("SpawnUnlockedNow"):Connect(function()
+	local name = player:GetAttribute("SpawnUnlockedNow")
+	if type(name) == "string" then
+		showToast(`NEW SPAWN UNLOCKED · {name}`)
+	end
+end)
 
 ------------------------------------------------------------------------------------------------
 -- State
@@ -1024,7 +1174,37 @@ local function zoomAt(factor: number, screen: Vector2)
 	applyFull()
 end
 
+-- Spawn picker state (panel above).
+local picking = false
+local pickSel: string? = nil
+local lastPick: string? = nil -- the last spawn picked this session (preselected next time)
+local unlocked: { [string]: boolean } = {}
+local finishPick: (id: string) -> ()
+
+-- Key and picker scale to the screen height so they fit on phones; the picker's list takes
+-- what's left under its title and above its buttons.
+local function placePanels()
+	local v = viewSize()
+	-- Below Roblox's top bar (this ScreenGui ignores the inset, so the bar's buttons would cover
+	-- the panels' titles).
+	local top = GuiService:GetGuiInset().Y + 8
+	local s = math.clamp((v.Y - top) / 760, 0.6, 1)
+	legendScale.Scale = s
+	pickScale.Scale = s
+	legend.Position = UDim2.fromOffset(20, top)
+	pickPanel.Position = UDim2.fromOffset(20, top)
+	pickList.Size = UDim2.new(1, 0, 0, math.clamp((v.Y - top) / s - 250, 90, 330))
+end
+full:GetPropertyChangedSignal("AbsoluteSize"):Connect(placePanels)
+
 local function setFull(on: boolean)
+	if not on and picking then
+		finishPick("") -- closing the map while picking = BACK (finishPick closes it)
+		return
+	end
+	if on then
+		placePanels()
+	end
 	if on and not collected then
 		if not collect() then
 			return
@@ -1047,6 +1227,143 @@ local function setFull(on: boolean)
 	-- Over every other HUD while open (Abdur's buttons sit at DisplayOrder 5+).
 	gui.DisplayOrder = if on then 60 else 3
 end
+
+local function refreshPick()
+	for _, row in pickList:GetChildren() do
+		if row:IsA("TextButton") then
+			local sel = row:GetAttribute("SpawnId") == pickSel
+			row.BackgroundColor3 = if sel then Color3.fromRGB(36, 92, 58) else ROW_COLOR
+		end
+	end
+	local p = pickSel and SpawnPoints.Find(pickSel)
+	spawnButton.Text = if p then `SPAWN · {string.upper(p.name)}` else "SPAWN"
+	spawnButton.AutoButtonColor = p ~= nil
+	spawnButton.BackgroundColor3 = if p then PICK_COLOR else LOCKED_COLOR
+end
+
+local function selectSpawn(id: string, centre: boolean)
+	local p = SpawnPoints.Find(id)
+	if not p then
+		return
+	end
+	if centre then
+		centreOn(flat(p.at), math.max(zoom, 1.2))
+	end
+	if unlocked[id] then
+		pickSel = id
+		refreshPick()
+	else
+		showToast(`{p.name}: drive near it to unlock this spawn`)
+	end
+end
+
+local function buildPickRows()
+	for _, child in pickList:GetChildren() do
+		if child:IsA("GuiButton") then
+			child:Destroy()
+		end
+	end
+	for i, p in SpawnPoints.List() do
+		local open = unlocked[p.id] == true
+		local row = make("TextButton", {
+			Size = UDim2.new(1, -6, 0, 36),
+			BackgroundColor3 = ROW_COLOR,
+			AutoButtonColor = open,
+			Text = "",
+			LayoutOrder = i,
+			ZIndex = 402,
+			Parent = pickList,
+		})
+		row.Name = `Row_{p.id}`
+		row:SetAttribute("SpawnId", p.id)
+		make("UICorner", { CornerRadius = UDim.new(0, 8), Parent = row })
+		local dot = blip(row, if open then OPEN_COLOR else LOCKED_COLOR, if open then "S" else "", 18, 403)
+		dot.Position = UDim2.new(0, 17, 0.5, 0)
+		make("TextLabel", {
+			Position = UDim2.fromOffset(34, 0),
+			Size = UDim2.new(1, -40, 1, 0),
+			BackgroundTransparency = 1,
+			Font = Enum.Font.GothamBold,
+			Text = p.name,
+			TextSize = 14,
+			TextColor3 = if open then C.Text else C.Muted,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			ZIndex = 403,
+			Parent = row,
+		})
+		make("TextLabel", {
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -10, 0, 0),
+			Size = UDim2.new(0, 120, 1, 0),
+			BackgroundTransparency = 1,
+			Font = Enum.Font.GothamMedium,
+			Text = if open then "OPEN" else "explore to unlock",
+			TextSize = 11,
+			TextColor3 = if open then PICK_COLOR else C.Muted,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			ZIndex = 403,
+			Parent = row,
+		})
+		row.Activated:Connect(function()
+			selectSpawn(p.id, true)
+		end)
+	end
+	refreshPick()
+end
+
+local function openPicker()
+	if picking then
+		return
+	end
+	setFull(true)
+	if not full.Visible then
+		return -- the map data hasn't arrived: Client/MainMenu goes on to the default lobby
+	end
+	picking = true
+	legend.Visible = false
+	unlocked = SpawnPoints.UnlockedFrom(player:GetAttribute(SpawnPoints.Attribute))
+	local last = lastPick
+	pickSel = if last and unlocked[last] then last else SpawnPoints.Default
+	buildPickRows()
+	fitAll()
+	pickPanel.Visible = true
+	closeButton.Text = "BACK"
+	player:SetAttribute("SpawnPickerOpen", true)
+end
+
+finishPick = function(id: string)
+	if not picking then
+		return
+	end
+	picking = false
+	if id ~= "" then
+		lastPick = id
+	end
+	pickPanel.Visible = false
+	legend.Visible = true
+	closeButton.Text = "CLOSE  [M]"
+	setFull(false)
+	player:SetAttribute("SpawnPickerOpen", nil)
+	player:SetAttribute("SpawnPicked", id)
+	player:SetAttribute("SpawnPick", nil)
+end
+
+spawnButton.Activated:Connect(function()
+	if pickSel and unlocked[pickSel] then
+		finishPick(pickSel)
+	end
+end)
+backButton.Activated:Connect(function()
+	finishPick("")
+end)
+player:GetAttributeChangedSignal("SpawnPick"):Connect(function()
+	if player:GetAttribute("SpawnPick") then
+		openPicker()
+	elseif picking then
+		finishPick("")
+	end
+end)
 
 miniButton.Activated:Connect(function()
 	setFull(true)
@@ -1103,7 +1420,7 @@ full.InputChanged:Connect(function(input)
 end)
 full.InputEnded:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-		if dragFrom and not dragged then
+		if dragFrom and not dragged and not picking then -- picking: taps choose spawns instead
 			local at = toWorld(screenAt(input))
 			if waypoint and (toScreen(waypoint) - screenAt(input)).Magnitude < 18 then
 				waypoint = nil
@@ -1228,7 +1545,7 @@ local fullLabels = pool(fullOverlay, function()
 		Font = Enum.Font.GothamBlack,
 		TextColor3 = C.Text,
 		TextTransparency = 0.1,
-		TextStrokeTransparency = 0.45,
+		TextStrokeTransparency = 0.2,
 		ZIndex = 310,
 		Parent = fullOverlay,
 	})
@@ -1265,11 +1582,133 @@ local fullRouteInfo = make("TextLabel", { -- distance along the route, over the 
 make("UICorner", { CornerRadius = UDim.new(1, 0), Parent = fullRouteInfo })
 make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), Parent = fullRouteInfo })
 
-local function setTag(f: Frame, text: string)
+local function setTag(f: Frame, text: string, size: number?): TextLabel?
 	local t = f:FindFirstChild("Tag")
 	if t and t:IsA("TextLabel") then
 		t.Text = text
+		t.Visible = text ~= ""
+		if size and t.TextSize ~= size then
+			t.TextSize = size
+			t.Size = UDim2.fromOffset(0, size + 6)
+		end
+		return t
 	end
+	return nil
+end
+
+-- Spawn picker markers: a blip with a big invisible button over it.
+local fullSpawns = pool(fullOverlay, function()
+	local f = blip(fullOverlay, OPEN_COLOR, "S", 26, 370)
+	local t = tag(f, "", 372)
+	t.Name = "Tag"
+	t.Position = UDim2.new(0.5, 0, 0, -3)
+	local hit = make("TextButton", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(44, 44),
+		BackgroundTransparency = 1,
+		Text = "",
+		ZIndex = 375,
+		Parent = f,
+	})
+	hit.Activated:Connect(function()
+		local id = f:GetAttribute("SpawnId")
+		if type(id) == "string" then
+			selectSpawn(id, false)
+		end
+	end)
+	return f
+end)
+
+------------------------------------------------------------------------------------------------
+-- Full-map label layout (Abdur 2026-11-27: "make it easy to see instead of the words being
+-- crumbed up"). Every name offered in a frame is placed greedily by priority - spawn picks,
+-- then player names, then district names, then hotspot names - and any label that would
+-- overlap one already placed (or the key / picker panels) is hidden for that frame. Zooming in
+-- spreads the blips apart, so more names fit; what shows at each zoom is also capped below.
+
+local TextService = game:GetService("TextService")
+local widthCache: { [string]: number } = {}
+local function textWidth(text: string, size: number, font: Enum.Font): number
+	local key = `{size}|{font.Name}|{text}`
+	local w = widthCache[key]
+	if not w then
+		w = TextService:GetTextSize(text, size, font, Vector2.new(4000, 400)).X
+		widthCache[key] = w
+	end
+	return w :: number
+end
+
+type Box = { x0: number, y0: number, x1: number, y1: number }
+type Offer = { label: GuiObject, prio: number, order: number, box: Box }
+local offers: { Offer } = {}
+local function offer(label: GuiObject, prio: number, cx: number, cy: number, w: number, h: number)
+	table.insert(offers, {
+		label = label,
+		prio = prio,
+		order = #offers,
+		box = { x0 = cx - w / 2, y0 = cy - h / 2, x1 = cx + w / 2, y1 = cy + h / 2 },
+	})
+end
+-- A blip's tag pill, anchored on the blip's top edge at screen point `q`.
+local function offerTag(t: TextLabel?, prio: number, q: Vector2, blipSize: number)
+	if not t or t.Text == "" then
+		return
+	end
+	local h = t.TextSize + 6
+	offer(t, prio, q.X, q.Y - blipSize / 2 - 2 - h / 2, textWidth(t.Text, t.TextSize, t.Font) + 14, h)
+end
+local function overlaps(a: Box, b: Box): boolean
+	return a.x0 < b.x1 + 4 and a.x1 > b.x0 - 4 and a.y0 < b.y1 + 2 and a.y1 > b.y0 - 2
+end
+local function layoutLabels(view: Vector2)
+	table.sort(offers, function(a, b)
+		if a.prio ~= b.prio then
+			return a.prio < b.prio
+		end
+		return a.order < b.order
+	end)
+	local placed: { Box } = {}
+	local origin = full.AbsolutePosition
+	for _, panel in { legend, pickPanel, zoomBox, closeButton } :: { GuiObject } do
+		if panel.Visible then
+			local p, s = panel.AbsolutePosition - origin, panel.AbsoluteSize
+			table.insert(placed, { x0 = p.X, y0 = p.Y, x1 = p.X + s.X, y1 = p.Y + s.Y })
+		end
+	end
+	for _, o in offers do
+		local b = o.box
+		local ok = b.x1 > 0 and b.y1 > 0 and b.x0 < view.X and b.y0 < view.Y
+		if ok then
+			for _, other in placed do
+				if overlaps(b, other) then
+					ok = false
+					break
+				end
+			end
+		end
+		o.label.Visible = ok
+		if ok then
+			table.insert(placed, b)
+		end
+	end
+	table.clear(offers)
+end
+
+-- Hotspot names by zoom: the places you drive to first, then the rest, ramps last.
+local KEY_SPOTS = { Safe = true, Garage = true, Tuning = true, Hideout = true }
+local function spotNameShown(kind: string): boolean
+	if picking then
+		return false -- the picker's own markers carry the names
+	elseif kind == "Ramp" then
+		return zoom >= 2.2
+	elseif KEY_SPOTS[kind] then
+		return zoom >= 0.7
+	end
+	return zoom >= 1.3
+end
+local function spotTextSize(): number
+	return math.clamp(math.floor(10 + 2 * zoom), 12, 16)
 end
 
 ------------------------------------------------------------------------------------------------
@@ -1295,7 +1734,10 @@ RunService.Heartbeat:Connect(function(dt)
 		nextSpots = now + 10
 		gatherHotspots()
 	end
-	local focus = focusPosition()
+	if toast.Visible and now > toastUntil then
+		toast.Visible = false
+	end
+	local focus = focusPosition() or (if picking then Vector3.zero else nil)
 	local hidden = player:GetAttribute("InMenu")
 		or player:GetAttribute("InTuning")
 		or player:GetAttribute("AbdurPanelOpen") -- a big panel is up (Abdur's UiKit)
@@ -1425,7 +1867,7 @@ RunService.Heartbeat:Connect(function(dt)
 					local g = take(fullPlayers)
 					g.Position = UDim2.fromOffset(q.X, q.Y)
 					g.BackgroundColor3 = color
-					setTag(g, other.DisplayName)
+					offerTag(setTag(g, other.DisplayName, 14), 1, q, 14)
 				end
 			end
 		end
@@ -1475,7 +1917,7 @@ RunService.Heartbeat:Connect(function(dt)
 				})
 			end
 			(g :: TextLabel).Text = st.glyph
-			setTag(f, if zoom >= 1.4 or (zoom >= 0.9 and h.kind ~= "Ramp") then h.name else "")
+			offerTag(setTag(f, if spotNameShown(h.kind) then h.name else "", spotTextSize()), 3, q, 20)
 		end
 	end
 	finish(miniSpots)
@@ -1546,10 +1988,11 @@ RunService.Heartbeat:Connect(function(dt)
 	-- Full map: you, the waypoint and the district names.
 	if full.Visible then
 		local q = toScreen(me)
+		fullYou.Visible = not picking -- in the menu "you" are in the showroom
 		fullYou.Position = UDim2.fromOffset(q.X, q.Y)
 		fullYou.Rotation = math.deg(carYaw)
-		fullWaypoint.Visible = waypoint ~= nil
-		fullRouteInfo.Visible = waypoint ~= nil
+		fullWaypoint.Visible = waypoint ~= nil and not picking
+		fullRouteInfo.Visible = waypoint ~= nil and not picking
 		if waypoint then
 			local w = toScreen(waypoint)
 			fullWaypoint.Position = UDim2.fromOffset(w.X, w.Y)
@@ -1564,12 +2007,46 @@ RunService.Heartbeat:Connect(function(dt)
 			end
 			local l = take(fullLabels) :: any
 			local p = toScreen(d[2])
+			local belt = d[1] == "THE BELTWAY"
+			local size = math.max(12, math.floor((d[3] :: number) * math.clamp(zoom, 0.75, 1.8)))
+			local w, h = textWidth(d[1], size, Enum.Font.GothamBlack) + 10, size + 6
 			l.Position = UDim2.fromOffset(p.X, p.Y)
+			l.Size = UDim2.fromOffset(w, h)
 			l.Text = d[1]
-			l.TextSize = math.floor((d[3] :: number) * math.clamp(zoom, 0.8, 1.6))
-			l.TextColor3 = if d[1] == "THE BELTWAY" then C.Beltway else C.Text
-			l.Rotation = if d[1] == "THE BELTWAY" then -90 else 0
+			l.TextSize = size
+			l.TextColor3 = if belt then C.Beltway else C.Text
+			l.Rotation = if belt then -90 else 0
+			if belt then
+				w, h = h, w
+			end
+			offer(l, 2, p.X, p.Y, w, h)
 		end
 		finish(fullLabels)
+
+		-- Spawn picker: every spawn point, open ones blue (the chosen one green and larger),
+		-- locked ones grey with "explore to unlock".
+		if picking then
+			for _, sp in SpawnPoints.List() do
+				local sq = toScreen(flat(sp.at))
+				local m = take(fullSpawns)
+				local open = unlocked[sp.id] == true
+				local chosen = sp.id == pickSel
+				m:SetAttribute("SpawnId", sp.id)
+				m.Position = UDim2.fromOffset(sq.X, sq.Y)
+				m.Size = UDim2.fromOffset(if chosen then 32 else 26, if chosen then 32 else 26)
+				m.BackgroundColor3 = if chosen then PICK_COLOR elseif open then OPEN_COLOR else LOCKED_COLOR
+				local glyph = m:FindFirstChild("Glyph")
+				if glyph and glyph:IsA("TextLabel") then
+					glyph.Text = if open then "S" else "?"
+				end
+				local t = setTag(m, if open then sp.name else `{sp.name} · explore to unlock`, 14)
+				if t then
+					t.TextColor3 = if open then C.Text else C.Muted
+				end
+				offerTag(t, if chosen then 0 else 1, sq, if chosen then 32 else 26)
+			end
+		end
+		finish(fullSpawns)
+		layoutLabels(viewSize())
 	end
 end)
