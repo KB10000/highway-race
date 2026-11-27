@@ -3,12 +3,13 @@
 -- tier, fancier for the higher tiers"). Five drive-in shops, one per car tier (CarConfig
 -- Tier 1..5), built by Server/TuneShops from Abdur's tier reference sheet (2026-11-26). A garage
 -- of tier N tunes cars of tier N and below:
---   1 Drive-In Shed       farmland spawn: beside the lane behind fuel station 1 (MapPlan.FarmStation)
+--   1 Drive-In Shed       the west hood, between the farmland spawn and downtown (Abdur 2026-11-26:
+--                         "closer but not too close to the city ... in a small hood area")
 --   2 Street Tune Shop    downtown, south of the city, near the city spawn
 --   3 Tuner Shop          downtown, south-west
 --   4 Pro Tuning Studio   downtown, north-east
 --   5 Elite Aero Lab      downtown, north-west
--- The downtown four each take a MapPlan block (the nearest free one to their target, never a
+-- Each takes a MapPlan block (the nearest free one of its zone to its target, never a
 -- hideout or a Skyline supertall), built by DistrictBuilder, the door facing the city. Every
 -- garage is a safe zone and a map blip (ReplicatedStorage.TuneGarages, read by Nafis/Client/MapGui).
 --
@@ -44,8 +45,9 @@ local BAY_SPACING = 400
 local REENTER_SECS = 4
 
 TuneGarages.Names = TuneShops.Names
--- Downtown targets (MapPlan x, a) for tiers 2..5; each takes the nearest free block.
+-- Targets (MapPlan x, a): tier 1 in a hood block, 2..5 downtown; each takes the nearest free block.
 local TARGETS: { [number]: { number } } = {
+	[1] = { 2800, 12600 },
 	[2] = { 6285, 11850 },
 	[3] = { 5455, 11850 },
 	[4] = { 6545, 18150 },
@@ -68,11 +70,12 @@ end
 -- (hideouts, supertalls). Pure and deterministic: every server picks the same blocks.
 function TuneGarages.Choose(blocks: { Block }, usable: (number, Block) -> boolean): { [number]: number }
 	local chosen: { [number]: number } = {}
-	for tier = 2, 5 do
+	for tier = 1, 5 do
+		local zone = if tier == 1 then "Hood" else "Downtown"
 		local target = TARGETS[tier]
 		local best, bestD = nil, math.huge
 		for i, b in blocks do
-			if b.zone == "Downtown" and not chosen[i] and math.min(b.x1 - b.x0, b.a1 - b.a0) >= 150 then
+			if b.zone == zone and not chosen[i] and math.min(b.x1 - b.x0, b.a1 - b.a0) >= 150 then
 				local cx, ca = (b.x0 + b.x1) / 2, (b.a0 + b.a1) / 2
 				local d = math.sqrt((cx - target[1]) ^ 2 + (ca - target[2]) ^ 2)
 				if d < bestD and usable(i, b) then
@@ -207,8 +210,14 @@ function TuneGarages.Build(K: any, model: Model, b: Block, tier: number): boolea
 	return false
 end
 
--- The farmland garage beside the lane behind fuel station 1 (no block out there).
+-- Fallback only: the tier-1 garage on the farmland lane behind fuel station 1, when no hood
+-- block took it (it lives in the west hood since 2026-11-26).
 function TuneGarages.BuildFarm(K: any, parent: Instance)
+	for _, g in garages do
+		if g.tier == 1 then
+			return
+		end
+	end
 	local model = Instance.new("Model")
 	model.Name = "TuneGarage_1"
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
