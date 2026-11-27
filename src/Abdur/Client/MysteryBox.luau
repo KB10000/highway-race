@@ -19,6 +19,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
+local BoxMath = require(AbdurShared:WaitForChild("BoxMath"))
 local Config = require(AbdurShared:WaitForChild("Config"))
 local Names = require(AbdurShared:WaitForChild("Names"))
 local NitroUnlocks = require(AbdurShared:WaitForChild("NitroUnlocks"))
@@ -400,17 +401,19 @@ function MysteryBox.Start()
 	oddsLayout.Padding = UDim.new(0, 4)
 	oddsLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	oddsLayout.Parent = oddsRows
-	local pityLabel = UiKit.Text({
-		Position = UDim2.new(0, 14, 1, -62),
-		Size = UDim2.new(1, -28, 0, 52),
-		Text = "",
-		TextColor3 = Colors.Muted,
-		TextWrapped = true,
+	-- Pity bars: one per pity rank ("Epic+ 9/15 ... 6 more to guarantee"), filling with each
+	-- spin and emptying when that rank (or better) comes out. Same spot on every crate tab.
+	local pityBars = frame({
+		Name = "PityBars",
+		Position = UDim2.new(0, 14, 1, -66),
+		Size = UDim2.new(1, -28, 0, 60),
+		BackgroundTransparency = 1,
 	})
-	local pityLimit = Instance.new("UITextSizeConstraint")
-	pityLimit.MaxTextSize = 16
-	pityLimit.Parent = pityLabel
-	pityLabel.Parent = oddsPanel
+	pityBars.Parent = oddsPanel
+	local pityLayout = Instance.new("UIListLayout")
+	pityLayout.Padding = UDim.new(0, 4)
+	pityLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	pityLayout.Parent = pityBars
 
 	local status = UiKit.Text({
 		Position = UDim2.new(0, 18, 1, -44),
@@ -814,6 +817,110 @@ function MysteryBox.Start()
 	local spinning = false
 	local boxButtons: { [string]: TextButton } = {}
 
+	-- Pity bars for the current tab. Rows are kept per rank so a spin tweens the fill (up a
+	-- notch, or back to empty when the guarantee pays out); a tab switch rebuilds them.
+	type PityRow = { row: Frame, fill: Frame, label: TextLabel, left: TextLabel, glow: UIStroke }
+	local pityRows: { [string]: PityRow } = {}
+	local pityMode = ""
+	local function pityRow(rank: string, order: number): PityRow
+		local color = rankColor(rank)
+		local row = frame({
+			Name = `Pity{rank}`,
+			LayoutOrder = order,
+			BackgroundTransparency = 1,
+		})
+		local label = UiKit.Text({
+			Name = "Count",
+			Size = UDim2.new(0.45, 0, 1, -11),
+			Text = "",
+			TextColor3 = color,
+			FontFace = UiKit.BoldFont,
+		})
+		local labelLimit = Instance.new("UITextSizeConstraint")
+		labelLimit.MaxTextSize = 15
+		labelLimit.Parent = label
+		label.Parent = row
+		local left = UiKit.Text({
+			Name = "Left",
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.fromScale(1, 0),
+			Size = UDim2.new(0.55, 0, 1, -11),
+			Text = "",
+			TextColor3 = Colors.Muted,
+			TextXAlignment = Enum.TextXAlignment.Right,
+		})
+		local leftLimit = Instance.new("UITextSizeConstraint")
+		leftLimit.MaxTextSize = 14
+		leftLimit.Parent = left
+		left.Parent = row
+		local track = frame({
+			Name = "Track",
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.fromScale(0, 1),
+			Size = UDim2.new(1, 0, 0, 8),
+			BackgroundColor3 = Color3.fromRGB(12, 12, 16),
+		})
+		UiKit.Corner(track, 4)
+		local glow = stroke(track, color, 1.5)
+		glow.Transparency = 0.7
+		track.Parent = row
+		local fill = frame({
+			Name = "Fill",
+			Size = UDim2.fromScale(0, 1),
+			BackgroundColor3 = color,
+		})
+		UiKit.Corner(fill, 4)
+		fill.Parent = track
+		row.Parent = pityBars
+		return { row = row, fill = fill, label = label, left = left, glow = glow }
+	end
+	local function drawPity()
+		local rules: { { rank: string, spins: number } } = if state and state.pityRules then state.pityRules else {}
+		if pityMode ~= mode or #rules == 0 then
+			for _, entry in pityRows do
+				entry.row:Destroy()
+			end
+			table.clear(pityRows)
+			pityMode = mode
+		end
+		local rowHeight = math.floor((60 - 4 * math.max(#rules - 1, 0)) / math.max(#rules, 1))
+		local wanted: { [string]: boolean } = {}
+		for order, rule in rules do
+			wanted[rule.rank] = true
+			local done = if state.pity then state.pity[rule.rank] else nil
+			local progress = BoxMath.pityProgress(rule.spins, done)
+			local entry = pityRows[rule.rank]
+			local fresh = entry == nil
+			if not entry then
+				entry = pityRow(rule.rank, order)
+				pityRows[rule.rank] = entry
+			end
+			local e = entry :: PityRow
+			local color = rankColor(rule.rank)
+			local name = if rankInfo[rule.rank] then rankInfo[rule.rank].name else rule.rank
+			e.row.Size = UDim2.new(1, 0, 0, rowHeight)
+			e.label.Text = `{name}+  {progress.count}/{progress.total}`
+			e.left.Text = if progress.due then "NEXT spin guaranteed!" else `{progress.left} more to guarantee`
+			e.left.TextColor3 = if progress.due then color else Colors.Muted
+			e.glow.Transparency = if progress.due then 0 else 0.7
+			-- A sliver shows at 0 so an empty bar still reads as a bar.
+			local target = UDim2.fromScale(math.max(progress.fill, 0.02), 1)
+			if fresh then
+				e.fill.Size = target
+			elseif e.fill.Size ~= target then
+				TweenService:Create(e.fill, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+					Size = target,
+				}):Play()
+			end
+		end
+		for rank, entry in pityRows do
+			if not wanted[rank] then
+				entry.row:Destroy()
+				pityRows[rank] = nil
+			end
+		end
+	end
+
 	local function drawOdds()
 		for _, child in oddsRows:GetChildren() do
 			if child:IsA("GuiObject") then
@@ -821,6 +928,7 @@ function MysteryBox.Start()
 			end
 		end
 		if not state then
+			drawPity()
 			return
 		end
 		for _, box in state.boxes do
@@ -858,13 +966,7 @@ function MysteryBox.Start()
 				end
 			end
 		end
-		local lines = {}
-		for _, rule in state.pityRules do
-			local left = math.max(rule.spins - (state.pity[rule.rank] or 0), 1)
-			local name = rankInfo[rule.rank] and rankInfo[rule.rank].name or rule.rank
-			table.insert(lines, `{name}+ guaranteed within {left} spin{if left == 1 then "" else "s"}`)
-		end
-		pityLabel.Text = table.concat(lines, "\n")
+		drawPity()
 	end
 
 	local function drawBoxes()
