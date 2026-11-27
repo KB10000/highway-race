@@ -54,6 +54,22 @@ local C = {
 	Block = Color3.fromRGB(74, 78, 90),
 	Street = Color3.fromRGB(206, 208, 214),
 	Network = Color3.fromRGB(240, 240, 236),
+	-- Detail pass (Nafis 2026-11-25: "not all the roads are drawn ... make it a realistic looking
+	-- map with a lot of details"): every street / farm lane, blocks, parks, fields, farms, lots,
+	-- building footprints, and map-style road casings.
+	StreetCasing = Color3.fromRGB(52, 56, 64),
+	Lane = Color3.fromRGB(196, 184, 156),
+	LaneCasing = Color3.fromRGB(96, 88, 70),
+	Freeway = Color3.fromRGB(244, 178, 74),
+	FreewayCasing = Color3.fromRGB(122, 78, 24),
+	Park = Color3.fromRGB(70, 128, 72),
+	ParkEdge = Color3.fromRGB(54, 104, 58),
+	FarmField = Color3.fromRGB(150, 156, 84),
+	FarmField2 = Color3.fromRGB(122, 146, 74),
+	Lot = Color3.fromRGB(88, 90, 96),
+	Barn = Color3.fromRGB(150, 70, 56),
+	Building = Color3.fromRGB(58, 62, 74),
+	Tower = Color3.fromRGB(44, 52, 70),
 	Beltway = Color3.fromRGB(255, 196, 64),
 	BeltwayEdge = Color3.fromRGB(120, 86, 20),
 	Panel = Color3.fromRGB(16, 18, 22),
@@ -150,11 +166,19 @@ local ZONE_COLORS = {
 	Downtown = C.Downtown,
 }
 
+local firstTry: number? = nil
 local function collect(): boolean
 	local root = workspace:FindFirstChild("Nafis")
 	local folder = root and root:FindFirstChild("Interchanges")
 	local holder = folder and folder:FindFirstChild("InterchangePathData")
 	if not (holder and holder:IsA("StringValue")) then
+		return false
+	end
+	-- Building footprints come from the server (Server/MapFootprints) a little after the map
+	-- builds; wait up to 90 s for them, then draw without.
+	firstTry = firstTry or os.clock()
+	local footprints = ReplicatedStorage.Nafis:FindFirstChild("MapFootprints")
+	if not footprints and os.clock() - (firstTry :: number) < 90 then
 		return false
 	end
 	table.clear(shapes)
@@ -181,6 +205,63 @@ local function collect(): boolean
 			end
 		end
 	end
+	-- Abdur's map plan (network frame: world X = x, world Z = -a): blocks, parks, farm fields,
+	-- roadside lots, farms, then every street and farm lane (the city's own grid is drawn below).
+	local plan = MapPlan.Get()
+	local function planRect(r: any, color: Color3, z: number, inset: number?)
+		local i = inset or 0
+		local w, d = (r.x1 - r.x0) - i * 2, (r.a1 - r.a0) - i * 2
+		if w > 2 and d > 2 then
+			addRect((r.x0 + r.x1) / 2, -(r.a0 + r.a1) / 2, w, d, 0, color, z)
+		end
+	end
+	for n, f in plan.fields do
+		planRect(f, if n % 3 == 0 then C.FarmField2 else C.FarmField, 5, 6)
+	end
+	for _, b in plan.blocks do
+		local tint = ZONE_COLORS[b.zone] or C.Downtown
+		planRect(b, tint:Lerp(C.Block, 0.55), 5, 4)
+	end
+	for _, pk in plan.parks do
+		planRect(pk, C.ParkEdge, 5)
+		planRect(pk, C.Park, 5, 10)
+	end
+	for _, lot in plan.lots do
+		local face = lot.face or { 0, 1 }
+		addRect(lot.x, -lot.a, 70, 46, math.deg(math.atan2(-face[2], face[1])), C.Lot, 5)
+	end
+	for _, farm in plan.farms do
+		local face = farm.face or { 0, 1 }
+		addRect(farm.x, -farm.a, 46, 30, math.deg(math.atan2(-face[2], face[1])), C.Barn, 6)
+	end
+	-- Building footprints (Server/MapFootprints): full map only, the minimap keeps the roads clear.
+	if footprints and footprints:IsA("StringValue") then
+		local okF, list = pcall(HttpService.JSONDecode, HttpService, footprints.Value)
+		if okF and type(list) == "table" then
+			for _, f in list do
+				addRect(f[1], f[2], f[3], f[4], f[5], if f[6] == 2 then C.Tower else C.Building, 6, false, true)
+			end
+		end
+	end
+	for _, road in plan.roads do
+		if road.kind == "street" or road.kind == "lane" then
+			local pts: { Vector2 } = {}
+			for _, q in road.line do
+				table.insert(pts, Vector2.new(q[1], -q[2]))
+			end
+			if road.closed and #pts > 1 then
+				table.insert(pts, pts[1])
+			end
+			if road.kind == "street" then
+				addLine(pts, 58, C.StreetCasing, 7)
+				addLine(pts, 44, C.Street, 8)
+			else
+				addLine(pts, 30, C.LaneCasing, 7)
+				addLine(pts, 20, C.Lane, 8)
+			end
+		end
+	end
+
 	-- City: blocks, then streets.
 	for _, side in { "E", "W" } :: { CityLayout.Side } do
 		for k = 0, CityLayout.Avenues - 2 do
@@ -207,7 +288,8 @@ local function collect(): boolean
 			for j = 0, CityLayout.Streets - 1 do
 				table.insert(pts, flat(CityLayout.Point(x, CityLayout.StreetAlong(j))))
 			end
-			addLine(pts, 46, C.Street, 6)
+			addLine(pts, 58, C.StreetCasing, 7)
+			addLine(pts, 46, C.Street, 8)
 		end
 		for j = 0, CityLayout.Streets - 1 do
 			local a = CityLayout.StreetAlong(j)
@@ -215,7 +297,8 @@ local function collect(): boolean
 			for k = 0, CityLayout.Avenues - 1 do
 				table.insert(pts, flat(CityLayout.Point(CityLayout.AvenueX(side, k), a)))
 			end
-			addLine(pts, 40, C.Street, 6)
+			addLine(pts, 52, C.StreetCasing, 7)
+			addLine(pts, 40, C.Street, 8)
 		end
 	end
 	-- Interchange network (radials, rings, links, ramps), thinned to ~180-stud steps.
@@ -232,7 +315,9 @@ local function collect(): boolean
 					lastP = p
 				end
 			end
-			addLine(pts, math.max(tonumber(path.width) or 40, 50), C.Network, 7)
+			local width = math.max(tonumber(path.width) or 40, 50)
+			addLine(pts, width + 18, C.FreewayCasing, 9)
+			addLine(pts, width, C.Freeway, 10)
 		end
 	end
 	-- Beltway: a dark edge under a bright band (both carriageways).
@@ -242,8 +327,8 @@ local function collect(): boolean
 		table.insert(loop, flat(Highway.Point(along, mid)))
 	end
 	table.insert(loop, flat(Highway.Point(0, mid)))
-	addLine(loop, 260, C.BeltwayEdge, 8)
-	addLine(loop, 190, C.Beltway, 9)
+	addLine(loop, 260, C.BeltwayEdge, 11)
+	addLine(loop, 190, C.Beltway, 12)
 	collected = true
 	return true
 end
@@ -292,7 +377,7 @@ local function drawWorld(canvas: Frame, scale: number, forMini: boolean): { Item
 			Position = UDim2.fromOffset((s.cx - B.x0) * scale, (s.cz - B.z0) * scale),
 			Size = UDim2.fromOffset(math.max(s.w * scale, 1), math.max(s.d * scale, 1)),
 			Rotation = s.rot,
-			BackgroundColor3 = if forMini and s.z <= 5 then miniGround(s.color) else s.color,
+			BackgroundColor3 = if forMini and s.z <= 6 then miniGround(s.color) else s.color,
 			BorderSizePixel = 0,
 			ZIndex = 1 + s.z,
 			Parent = canvas,
