@@ -100,6 +100,17 @@ function BoxMath.nextPity(config: BoxConfig, pity: Pity, rankId: string): Pity
 	return result
 end
 
+-- Pity bar numbers for one rule: `count` spins done of `total` (the last one is the
+-- guaranteed spin), `left` spins until it (counting that spin), `fill` 0..1 for the bar,
+-- and `due` when the very next spin is guaranteed.
+export type PityProgress = { count: number, total: number, left: number, fill: number, due: boolean }
+function BoxMath.pityProgress(spins: number, done: number?): PityProgress
+	local total = math.max(math.floor(spins), 1)
+	local count = math.clamp(math.floor(done or 0), 0, total - 1)
+	local left = total - count
+	return { count = count, total = total, left = left, fill = count / total, due = left <= 1 }
+end
+
 -- A car of `rankId` chosen with `r` in [0, 1). If no car has that rank yet, the nearest
 -- lower rank that has cars is used, then the nearest higher one. Returns the car id and
 -- the rank it actually came from, or nil if there are no cars at all.

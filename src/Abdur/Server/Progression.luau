@@ -332,6 +332,14 @@ end
 
 -- Studio dev hook only (Server/DevHook "SetXp"): sets the saved XP directly, without the
 -- level-up rewards in between. Returns false until the save has loaded.
+-- XP from another system (Server/JobBoards deliveries); level-ups pay as usual.
+function Progression.AddXp(player: Player, xp: number)
+	if typeof(xp) == "number" and xp > 0 and xp == xp then
+		gain(player, xp)
+		changed(player)
+	end
+end
+
 function Progression.DevSetXp(player: Player, xp: number): boolean
 	local session = sessions[player]
 	if not session or not session.loaded then

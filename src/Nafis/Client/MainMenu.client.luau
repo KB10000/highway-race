@@ -187,8 +187,33 @@ local function gradient(parent: Instance, a: Color3, b: Color3)
 	g.Parent = parent
 end
 
-local closeMenu: () -> ()
+local closeMenu: (spawnId: string?) -> ()
 local teardown: () -> ()
+
+-- Spawn picker (Abdur 2026-11-27: "make it a option before the player gets spawned in with
+-- their car"). PLAY asks Client/MapGui for a spawn with the LocalPlayer attribute "SpawnPick";
+-- the map answers in "SpawnPicked" (a spawn point id, or "" for BACK) and clears "SpawnPick".
+-- If the map can't open (its data hasn't arrived), PLAY goes on to the default lobby.
+-- Returns the id, nil for the default, or false to stay in the menu.
+local picking = false
+local function chooseSpawn(): string | false | nil
+	player:SetAttribute("SpawnPicked", nil)
+	player:SetAttribute("SpawnPick", true)
+	local deadline = os.clock() + 2
+	while player:GetAttribute("SpawnPick") do
+		if not player:GetAttribute("SpawnPickerOpen") and os.clock() > deadline then
+			player:SetAttribute("SpawnPick", nil)
+			return nil
+		end
+		if not player:GetAttribute("InMenu") then
+			player:SetAttribute("SpawnPick", nil)
+			return false
+		end
+		task.wait(0.05)
+	end
+	local picked = player:GetAttribute("SpawnPicked")
+	return if type(picked) == "string" and picked ~= "" then picked else false
+end
 
 -- Abdur's Garage / Career / Settings panels open on keys G / J / P; from the menu they're
 -- asked for with the LocalPlayer attribute "OpenPanel" (cleared again right after).
@@ -303,7 +328,15 @@ local function buildUi(state: any)
 			openPanel("Garage")
 			return
 		end
-		closeMenu()
+		if picking or closing then
+			return
+		end
+		picking = true
+		local spawnId = chooseSpawn()
+		picking = false
+		if spawnId ~= false then
+			closeMenu(spawnId)
+		end
 	end)
 	local garage = menuButton("GARAGE", "Upgrades · Paint", 560, 86, false)
 	garage.MouseButton1Click:Connect(function()
@@ -489,7 +522,7 @@ local function openMenu()
 	end
 end
 
-closeMenu = function()
+closeMenu = function(spawnId: string?)
 	if not player:GetAttribute("InMenu") or closing then
 		return
 	end
@@ -541,7 +574,7 @@ closeMenu = function()
 			openMenu()
 		end
 	end)
-	menuRemote:FireServer("Play")
+	menuRemote:FireServer("Play", spawnId)
 	teardown()
 	-- First time: Abdur's NPC tutorial picks this up.
 	task.spawn(function()

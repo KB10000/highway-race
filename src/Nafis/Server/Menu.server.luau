@@ -10,10 +10,12 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
+local SpawnPoints = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("SpawnPoints"))
+local PlayerData = require(script.Parent.PlayerData)
 
 local remotes = ReplicatedStorage.Nafis:WaitForChild("Remotes")
 local menuRemote = Instance.new("RemoteEvent")
-menuRemote.Name = "Nafis_Menu" -- client -> server: "Play" | "Menu"
+menuRemote.Name = "Nafis_Menu" -- client -> server: "Play" (, spawn point id) | "Menu"
 menuRemote.Parent = remotes
 
 local lastChange: { [Player]: number } = {}
@@ -92,6 +94,16 @@ menuRemote.OnServerEvent:Connect(function(player: Player, action: any, position:
 	end
 	lastChange[player] = now
 	if action == "Play" and player:GetAttribute("InMenu") then
+		-- Spawn picker (Client/MapGui): the chosen spawn point, if the player has unlocked it
+		-- (Abdur's Shared/SpawnPoints, Server/SpawnExplore). Anything else: the default lobby.
+		local choice: string? = nil
+		if type(position) == "string" and #position <= 40 then
+			local data = PlayerData.Get(player)
+			if SpawnPoints.IsUnlocked(data and data.Explored, position) then
+				choice = position
+			end
+		end
+		player:SetAttribute("SpawnChoice", choice) -- read by Server/PlayerCars before InMenu clears
 		player:SetAttribute("InMenu", nil)
 	elseif action == "Menu" and not player:GetAttribute("InMenu") then
 		if Contract.IsWanted(player) then

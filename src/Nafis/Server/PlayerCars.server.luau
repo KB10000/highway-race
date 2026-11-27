@@ -133,12 +133,21 @@ local function groundAt(position: Vector3): Vector3?
 	local hit = workspace:Raycast(position + Vector3.new(0, 60, 0), Vector3.new(0, -140, 0), params)
 	return if hit then hit.Position else nil
 end
-local function lobbySlots(points: { Vector3 }): { CFrame }
+local function lobbySlots(points: { Vector3 }, facing: Vector3?): { CFrame }
 	local slots = {}
 	for _, point in points do
 		local ground = groundAt(point)
+		-- The ray starts 60 studs up, so it can land on a sign, canopy or overpass over the slot
+		-- (fuel stations' sign panels, 2026-11-27): then look again from just above the slot.
+		if ground and ground.Y > point.Y + 8 then
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			params.FilterDescendantsInstances = { getCarsFolder() }
+			local hit = workspace:Raycast(point + Vector3.new(0, 6, 0), Vector3.new(0, -40, 0), params)
+			ground = if hit then hit.Position else nil
+		end
 		if ground then
-			table.insert(slots, CFrame.lookAt(ground, ground + Highway.Direction))
+			table.insert(slots, CFrame.lookAt(ground, ground + (facing or Highway.Direction)))
 		end
 	end
 	return slots
@@ -180,13 +189,51 @@ local function buildLobbies(): { Lobby }
 	end
 	return list
 end
-local seats: { [Player]: { lobby: Lobby, slot: number } } = {}
+local seats: { [Player]: { lobby: Lobby, slot: number, choice: string? } } = {}
+
+-- Spawn picker (Abdur's Shared/SpawnPoints; Server/Menu sets the player attribute "SpawnChoice"
+-- only to a point they've unlocked): the lobby for that point. The city and outskirts lobbies
+-- are the two above; any other point's slots are found on first use.
+local SpawnPoints = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("SpawnPoints"))
+local function lobbyFor(id: string): Lobby?
+	for _, lobby in lobbies :: { Lobby } do
+		if lobby.name == id then
+			return if #lobby.slots > 0 then lobby else nil
+		end
+	end
+	local point = SpawnPoints.Find(id)
+	if not point then
+		return nil
+	end
+	local lobby = { name = id, slots = lobbySlots(point.slots, point.facing) }
+	if #lobby.slots == 0 then
+		return nil -- no ground there (yet): try again next time
+	end
+	table.insert(lobbies :: { Lobby }, lobby)
+	return lobby
+end
+
+-- Call your car (Abdur 2026-11-27: "when players are out in the world, they can spawn their
+-- car again"): Nafis_CarDoor("Summon") below picks a clear spot beside the player and the
+-- next spawn uses it once.
+local summonAt: { [Player]: CFrame } = {}
 
 local function pickSpawn(player: Player): CFrame
+	local summoned = summonAt[player]
+	if summoned then
+		summonAt[player] = nil
+		return summoned
+	end
 	if not lobbies then
 		lobbies = buildLobbies()
 	end
+	local choice = player:GetAttribute("SpawnChoice")
+	local chosen: Lobby? = if type(choice) == "string" then lobbyFor(choice) else nil
 	local mine = seats[player]
+	if mine and mine.choice ~= (if chosen then choice else nil) then
+		mine = nil -- picked another spawn in the menu: take a slot there
+		seats[player] = nil
+	end
 	if not mine then
 		-- Free slots per lobby; pick a lobby at random, weighted by its free slots.
 		local options: { { lobby: Lobby, slot: number } } = {}
@@ -209,6 +256,14 @@ local function pickSpawn(player: Player): CFrame
 		-- Abdur: everyone starts in the city; the outskirts station only takes the
 		-- overflow once the city lobby is full.
 		local preferred = forced
+		if not preferred and chosen then
+			for _, option in options do
+				if option.lobby == chosen then
+					preferred = chosen.name
+					break
+				end
+			end
+		end
 		if not preferred then
 			for _, option in options do
 				if option.lobby.name == "City" then
@@ -225,7 +280,8 @@ local function pickSpawn(player: Player): CFrame
 			end
 		end
 		if #options > 0 then
-			mine = options[math.random(1, #options)]
+			mine = options[math.random(1, #options)];
+			(mine :: any).choice = if chosen and (mine :: any).lobby == chosen then choice else nil
 			seats[player] = mine
 			player:SetAttribute("Lobby", (mine :: any).lobby.name)
 		end
@@ -271,7 +327,7 @@ end
 -- car's roof: every car size, every avatar, nothing pokes out. The avatar's own
 -- size is remembered and restored before fitting the next car.
 -- `saved` holds the avatar's real transparencies: the caller hides it while fitting.
-function fitDriver(character: Model, car: Model, seat: VehicleSeat, saved: { [Instance]: number })
+local function fitToCabin(character: Model, car: Model, seat: VehicleSeat, saved: { [Instance]: number })
 	local ceilingPart = car:FindFirstChild("Roof") or car:FindFirstChild("Glass")
 	if not ceilingPart or not ceilingPart:IsA("BasePart") then
 		return -- placeholder block car: no cabin to fit into
@@ -351,6 +407,19 @@ function fitDriver(character: Model, car: Model, seat: VehicleSeat, saved: { [In
 	rescale(low)
 	if player then
 		player:SetAttribute(cacheKey, low / baseScale)
+	end
+end
+
+-- Fitting stands the avatar up and sits it back down at each size it tries: flag the
+-- character "Fitting" meanwhile, so the out-of-seat safety net (below) and the clients
+-- ignore those blips. Nested calls (spawn already sets it) keep the outer flag.
+function fitDriver(character: Model, car: Model, seat: VehicleSeat, saved: { [Instance]: number })
+	local wasFitting = character:GetAttribute("Fitting")
+	character:SetAttribute("Fitting", true)
+	local ok, err = pcall(fitToCabin, character, car, seat, saved)
+	character:SetAttribute("Fitting", wasFitting == true)
+	if not ok then
+		warn(`[PlayerCars] fitting the driver failed: {err}`)
 	end
 end
 
@@ -640,7 +709,7 @@ local function ride(player: Player, car: Model)
 	-- First free passenger seat (front passenger first).
 	local free: Seat? = nil
 	for _, s in car:GetChildren() do
-		if s:IsA("Seat") and s.Name == "PassengerSeat" and not s.Occupant then
+		if s:IsA("Seat") and s.Name == "PassengerSeat" and not s.Occupant and not s:GetAttribute("Reserved") then
 			if
 				not free
 				or (tonumber(s:GetAttribute("SeatIndex")) or 99) < (tonumber(free:GetAttribute("SeatIndex")) or 99)
@@ -653,17 +722,25 @@ local function ride(player: Player, car: Model)
 		return
 	end
 	local seat = free :: Seat
+	-- Held for this rider while they're sat (two riders at once never pick the same seat), and
+	-- the car streams to them like the driver's own, so it never streams out from under them.
+	seat:SetAttribute("Reserved", player.UserId)
+	car:AddPersistentPlayer(player)
 	seat.Disabled = false
 	for _ = 1, 10 do
-		if seat.Occupant == humanoid then
+		if seat.Occupant == humanoid or not car.Parent then
 			break
 		end
 		character:PivotTo(seat.CFrame + Vector3.new(0, 3, 0))
 		seat:Sit(humanoid)
 		task.wait(0.2)
 	end
+	seat:SetAttribute("Reserved", nil)
 	if seat.Occupant ~= humanoid then
 		seat.Disabled = true
+		if car.Parent then
+			car:RemovePersistentPlayer(player)
+		end
 		return
 	end
 	fitDriver(character, car, seat :: any, {})
@@ -673,6 +750,9 @@ local function ride(player: Player, car: Model)
 		if seat.Occupant ~= humanoid then
 			conn:Disconnect()
 			seat.Disabled = true
+			if car.Parent and player.Parent then
+				car:RemovePersistentPlayer(player)
+			end
 			-- Jumped out (Space) instead of F: back to their own size.
 			local baseScale = character:GetAttribute("BaseScale")
 			if
@@ -687,7 +767,84 @@ local function ride(player: Player, car: Model)
 	end)
 end
 
+-- "Summon": on foot out in the world (not in the menu, not seated, not wanted), get your
+-- car back right beside you - the old one (parked or lost somewhere) is removed and a fresh
+-- one spawns with you in it. Needs a clear, flat spot within a few car lengths.
+local SUMMON_COOLDOWN = 8
+local lastSummon: { [Player]: number } = {}
+local function summonSpot(character: Model, root: BasePart): CFrame?
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { character, getCarsFolder() }
+	local overlap = OverlapParams.new()
+	overlap.FilterType = Enum.RaycastFilterType.Exclude
+	overlap.FilterDescendantsInstances = { character, getCarsFolder() }
+	local look = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+	look = if look.Magnitude > 0.1 then look.Unit else Vector3.new(0, 0, -1)
+	local side = look:Cross(Vector3.yAxis)
+	for _, offset in { side * 9, -side * 9, look * 12, -look * 12, side * 16, -side * 16 } do
+		local at = root.Position + offset
+		local hit = workspace:Raycast(at + Vector3.new(0, 6, 0), Vector3.new(0, -30, 0), params)
+		if hit and hit.Normal.Y > 0.85 and math.abs(hit.Position.Y - root.Position.Y) < 8 then
+			local spot = CFrame.lookAt(hit.Position, hit.Position + look)
+			local blocking = false
+			for _, part in workspace:GetPartBoundsInBox(spot * CFrame.new(0, 3.5, 0), Vector3.new(8, 5, 16), overlap) do
+				if part.CanCollide then
+					blocking = true
+					break
+				end
+			end
+			if not blocking then
+				return spot + Vector3.new(0, 1, 0)
+			end
+		end
+	end
+	return nil
+end
+
+-- lihfolk-ignore: remote-unvalidated-args (action is compared to fixed strings; target goes through isPlayerCar)
 doorRemote.OnServerEvent:Connect(function(player: Player, action: any, target: any)
+	if action == "Summon" then
+		local now = os.clock()
+		if now - (lastSummon[player] or -math.huge) < SUMMON_COOLDOWN then
+			return
+		end
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if not character or not humanoid or humanoid.Health <= 0 or humanoid.SeatPart then
+			return
+		end
+		if not root or not root:IsA("BasePart") or character:GetAttribute("Fitting") then
+			return
+		end
+		if player:GetAttribute("InMenu") or Contract.IsWanted(player) then
+			return
+		end
+		local spot = summonSpot(character, root)
+		if not spot then
+			player:SetAttribute("SummonFailed", `room:{os.clock()}`) -- Client/CarDoor: "no room here"
+			return
+		end
+		-- A damaged (or wrecked) car costs to call back (CarConfig.RecallCost).
+		local old = cars[player]
+		local cost = if old
+			then CarConfig.RecallCost(
+				old:GetAttribute("VehicleId"),
+				tonumber(old:GetAttribute("Damage")) or 0,
+				old:GetAttribute(Contract.Attributes.Wrecked) == true
+			)
+			else 0
+		if cost > 0 and not Contract.SpendCash(player, cost) then
+			player:SetAttribute("SummonFailed", `cash:{os.clock()}`) -- Client/CarDoor: "need $X"
+			return
+		end
+		player:SetAttribute("SummonFailed", nil)
+		lastSummon[player] = now
+		summonAt[player] = spot
+		Contract.ResetCar(player)
+		return
+	end
 	if action == "Ride" then
 		local now = os.clock()
 		if now - (lastDoor[player] or 0) < 0.5 or not isPlayerCar(target) then
@@ -780,6 +937,8 @@ doorRemote.OnServerEvent:Connect(function(player: Player, action: any, target: a
 end)
 Players.PlayerRemoving:Connect(function(player)
 	lastDoor[player] = nil
+	lastSummon[player] = nil
+	summonAt[player] = nil
 end)
 
 -- Client -> server: my wrecked car has come to rest. "Recovered": the client set it back
@@ -841,11 +1000,58 @@ crashRemote.OnServerEvent:Connect(function(player: Player, hit: any, wrecked: an
 	Contract.Crash:Fire(player, hit)
 end)
 
+-- Safety net for a driver who ends up out of their seat by any way other than the
+-- Exit button (a fit that couldn't re-seat them, a lost seat weld): Abdur 2026-11-27
+-- saw a shrunk avatar standing beside a car that still drove from his keys. Once the
+-- avatar has been out of the driver seat a moment (and the server isn't fitting it),
+-- give it its own size back and park the car, so it stops and "Get in" works.
+local OUT_OF_SEAT_GRACE = 0.4
+local function settleDriverOutside(player: Player, character: Model, humanoid: Humanoid)
+	if player.Character ~= character or humanoid.Health <= 0 or character:GetAttribute("Fitting") then
+		return
+	end
+	local car = cars[player]
+	local seat = car and car:FindFirstChildOfClass("VehicleSeat")
+	if humanoid.SeatPart and humanoid.SeatPart == seat then
+		return -- driving normally
+	end
+	if not humanoid.SeatPart then
+		local baseScale = character:GetAttribute("BaseScale")
+		if typeof(baseScale) == "number" and math.abs(character:GetScale() - baseScale) > 1e-3 then
+			character:ScaleTo(baseScale)
+		end
+	end
+	local body = car and car.PrimaryPart
+	if car and body and not car:GetAttribute("Parked") then
+		body.AssemblyLinearVelocity = Vector3.zero
+		body.AssemblyAngularVelocity = Vector3.zero
+		body.Anchored = true
+		car:SetAttribute(Contract.Attributes.Speed, 0)
+		car:SetAttribute("Parked", true)
+	end
+end
+
+local function watchDriverSeat(player: Player, character: Model, humanoid: Humanoid)
+	local pending = 0
+	local function schedule()
+		pending += 1
+		local mine = pending
+		task.delay(OUT_OF_SEAT_GRACE, function()
+			if mine == pending then
+				settleDriverOutside(player, character, humanoid)
+			end
+		end)
+	end
+	humanoid:GetPropertyChangedSignal("SeatPart"):Connect(schedule)
+	character:GetAttributeChangedSignal("Fitting"):Connect(schedule)
+end
+
 local function onCharacterAdded(player: Player, character: Model)
 	local humanoid = character:WaitForChild("Humanoid", 10)
 	if not humanoid or not humanoid:IsA("Humanoid") then
 		return
 	end
+	watchDriverSeat(player, character, humanoid)
 	humanoid.Died:Connect(function()
 		if cars[player] then
 			destroyCar(player)

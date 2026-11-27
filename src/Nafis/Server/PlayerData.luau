@@ -44,6 +44,8 @@ export type Data = {
 	-- Tuning shop per car id (Shared/Tuning): part stages 0..4, owned exhaust options,
 	-- and the player's sound sliders (0..1).
 	Tune: { [string]: any }, -- Shared/Tuning.CarTune per car (read through Tuning.Migrate)
+	-- Spawn points the player has explored (Abdur's Shared/SpawnPoints ids -> true; Server/SpawnExplore).
+	Explored: { [string]: boolean },
 }
 
 local DEFAULT_DATA: Data = {
@@ -70,6 +72,7 @@ local DEFAULT_DATA: Data = {
 	Upgrades = {},
 	Paint = {},
 	Tune = {},
+	Explored = {},
 }
 
 type Session = {

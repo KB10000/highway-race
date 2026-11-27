@@ -90,7 +90,7 @@ function TuneGarages.Choose(blocks: { Block }, usable: (number, Block) -> boolea
 	return chosen
 end
 
-local function publish(name: string, tier: number, position: Vector3)
+local function publish(name: string, tier: number, position: Vector3, facing: Vector3)
 	if not markers then
 		local folder = Instance.new("Folder")
 		folder.Name = "TuneGarages"
@@ -101,6 +101,7 @@ local function publish(name: string, tier: number, position: Vector3)
 	entry.Name = name
 	entry:SetAttribute("Tier", tier)
 	entry:SetAttribute("Position", position)
+	entry:SetAttribute("Facing", facing) -- out of the door (Shared/SpawnPoints parks spawns there)
 	entry.Parent = markers
 end
 
@@ -151,7 +152,7 @@ local function buildHall(_K: any, model: Model, cf: CFrame, tier: number)
 	}
 	table.insert(garages, garage)
 	SafeZones.Add(`TuneGarage_{tier}`, cf * CFrame.new(0, size.Y / 2, -6), size + Vector3.new(10, 10, 28))
-	publish(garage.name, tier, (cf * CFrame.new(info.doors[1].x, 0, -size.Z / 2)).Position)
+	publish(garage.name, tier, (cf * CFrame.new(info.doors[1].x, 0, -size.Z / 2)).Position, cf.LookVector)
 end
 
 -- The span of a shop's door(s) across its front: centre x and width.

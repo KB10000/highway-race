@@ -684,7 +684,7 @@ local SEATS: { [string]: number } = {
 	NissonZed = 2, -- Nissan Z, 2
 	Stallion = 4, -- Mustang GT coupe, 2+2
 	BmvM3 = 5, -- BMW M3 Competition sedan, 2+3
-	Suprema = 4, -- Supra Mk4 A80, 2+2
+	Suprema = 4, -- Supra Mk4 A80, 2+2 (the A80 has small rear seats; the A90 is the 2-seater)
 	MercC63 = 5, -- C63 AMG sedan W204, 2+3
 	AvdiRS3 = 5, -- Audi RS3 sedan, 2+3
 	Porshe991 = 4, -- Porsche 911 Carrera S 991, 2+2
@@ -695,7 +695,7 @@ local SEATS: { [string]: number } = {
 	Ferrara812 = 2, -- 812 Superfast, 2
 	McLaronP1 = 2, -- McLaren P1, 2
 	Chyron = 2, -- Bugatti Chiron, 2
-	Bastion = 7, -- armoured SUV (Suburban-based): driver + gunner + 5
+	Bastion = 7, -- armoured SUV (Suburban-based, captain chairs): driver + gunner + 5
 }
 for id, vehicle in Vehicles do
 	(vehicle :: any).Seats = SEATS[id] or 4
@@ -1294,6 +1294,25 @@ function CarConfig.ReadUpgrades(car: Instance): UpgradeLevels
 		return if typeof(value) == "number" then math.clamp(math.floor(value), 0, Upgrades.MaxLevel) else 0
 	end
 	return { Engine = level("Engine"), Grip = level("Grip"), Armor = level("Armor"), Nitro = level("Nitro") }
+end
+
+-- Calling your car back while on foot (Server/PlayerCars "Summon", Client/CarDoor): free for an
+-- undamaged car; a damaged one pays a repair fee by the car's tier, scaled by how damaged it is
+-- (a wreck counts as fully damaged). Abdur 2026-11-27: "a good chunk, not too much ... based off
+-- the tiers and how much the game earns you". Set against Abdur's Config.ChaseRewards: escapes
+-- pay $300 (1 star) .. $6,500 (7 stars), daily missions $600-900, busts take at most $150-3,000,
+-- and normal driving earns ~$270-1,300 a minute. So a full wreck costs about one low-star escape
+-- for a tier-1 car and one 4-star escape for a tier-5 car.
+CarConfig.RecallByTier = { 300, 500, 800, 1200, 1800 } -- full damage, by car tier 1..5
+CarConfig.RecallMin = 100
+function CarConfig.RecallCost(vehicleId: any, damage: number, wrecked: boolean?): number
+	local d = if wrecked then 1 else math.clamp(tonumber(damage) or 0, 0, 1)
+	if d < 0.02 then
+		return 0
+	end
+	local tier = math.clamp(tonumber(CarConfig.GetVehicle(vehicleId).Tier) or 1, 1, #CarConfig.RecallByTier)
+	local cost = math.max(CarConfig.RecallMin, CarConfig.RecallByTier[math.floor(tier)] * d)
+	return math.floor(cost / 25 + 0.5) * 25
 end
 
 -- Damage multiplier (0.2..1) for a car: base Armor plus Armor upgrades.

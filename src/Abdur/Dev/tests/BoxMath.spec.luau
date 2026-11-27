@@ -151,6 +151,33 @@ for _, crateRank in crates.Ranks do
 	check(`a {crateRank.Id} paint exists`, paintRanks[crateRank.Id], true)
 end
 
+-- Pity bars (Client/MysteryBox): count/total, spins left, fill, due.
+do
+	local fresh = BoxMath.pityProgress(15, nil)
+	check("pity bar fresh count", fresh.count, 0)
+	check("pity bar fresh left", fresh.left, 15)
+	check("pity bar fresh fill", fresh.fill, 0)
+	check("pity bar fresh due", fresh.due, false)
+	local mid = BoxMath.pityProgress(15, 9)
+	check("pity bar 9/15 left", mid.left, 6)
+	check("pity bar 9/15 fill", math.abs(mid.fill - 0.6) < 1e-9, true)
+	local due = BoxMath.pityProgress(15, 14)
+	check("pity bar due left", due.left, 1)
+	check("pity bar due", due.due, true)
+	check("pity bar over-count clamps", BoxMath.pityProgress(15, 99).count, 14)
+	check("pity bar negative clamps", BoxMath.pityProgress(15, -3).count, 0)
+	-- The bar agrees with the roll: due exactly when pityDue fires for that rule.
+	for _, rule in cfg.Pity do
+		for done = 0, rule.Spins do
+			local fires = BoxMath.pityDue({ Ranks = cfg.Ranks, Pity = { rule } } :: any, { [rule.Rank] = done }) ~= nil
+			check(`pity bar {rule.Rank} {done} due matches roll`, BoxMath.pityProgress(rule.Spins, done).due, fires)
+		end
+	end
+	-- After a pity spin the counter resets, and so does the bar.
+	local reset = BoxMath.nextPity(cfg, { Epic = 39, Legendary = 39 }, "Epic")
+	check("pity bar resets after the guarantee", BoxMath.pityProgress(40, reset.Epic).fill, 0)
+end
+
 print(`{passes} passed, {failures} failed`)
 if failures > 0 then
 	error("BoxMath tests failed")

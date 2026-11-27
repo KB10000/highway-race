@@ -133,13 +133,20 @@ local function updateRidePrompts()
 				and not car:GetAttribute(Contract.Attributes.Wrecked)
 			if ok then
 				seen[car] = true
-				local prompt = ridePrompts[car]
-				if not prompt or not prompt.Parent then
-					local owner =
-						Players:GetPlayerByUserId(tonumber(car:GetAttribute(Contract.Attributes.OwnerUserId)) or 0)
+				local owner =
+					Players:GetPlayerByUserId(tonumber(car:GetAttribute(Contract.Attributes.OwnerUserId)) or 0)
+				local free = freeSeats(car)
+				-- e.g. "Sam's car · 2 seats free" (kept current while the prompt is up)
+				local whose = if owner then `{owner.DisplayName}'s car` else "Car"
+				local seatsText = if free == 1 then "1 seat free" else `{free} seats free`
+				local label = `{whose} · {seatsText}`
+				local ridePrompt = ridePrompts[car]
+				if ridePrompt and ridePrompt.Parent then
+					ridePrompt.ObjectText = label
+				else
 					local newPrompt = Instance.new("ProximityPrompt")
 					newPrompt.ActionText = "Ride along"
-					newPrompt.ObjectText = if owner then `{owner.DisplayName}'s car` else "Car"
+					newPrompt.ObjectText = label
 					newPrompt.KeyboardKeyCode = Enum.KeyCode.E
 					newPrompt.MaxActivationDistance = 12
 					newPrompt.RequiresLineOfSight = false
@@ -152,11 +159,145 @@ local function updateRidePrompts()
 			end
 		end
 	end
-	for car, prompt in ridePrompts do
+	for car, ridePrompt in ridePrompts do
 		if not seen[car] then
-			prompt:Destroy()
+			ridePrompt:Destroy()
 			ridePrompts[car] = nil
 		end
+	end
+end
+
+-- Call your car (Abdur 2026-11-27: "when players are out in the world, they can spawn their car
+-- again"): on foot, away from your car, C or the CALL CAR button brings a fresh one beside you
+-- (Server/PlayerCars "Summon"). A damaged or wrecked car costs CarConfig.RecallCost.
+local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
+local SUMMON_KEY = Enum.KeyCode.C
+local SUMMON_NEAR = 30 -- studs: closer than this, just walk over and get in
+local summonCooldownUntil = 0
+
+local function money(n: number): string
+	local s = tostring(math.floor(n))
+	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	return "$" .. out:gsub("^,", "")
+end
+
+local function recallCost(): number
+	local car = Contract.GetPlayerCar(player)
+	if not car then
+		return 0
+	end
+	return CarConfig.RecallCost(
+		car:GetAttribute("VehicleId"),
+		tonumber(car:GetAttribute("Damage")) or 0,
+		car:GetAttribute(Contract.Attributes.Wrecked) == true
+	)
+end
+
+local function canSummon(): boolean
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not humanoid or humanoid.Health <= 0 or humanoid.SeatPart or not root or not root:IsA("BasePart") then
+		return false
+	end
+	if
+		player:GetAttribute("InMenu")
+		or player:GetAttribute("InTuning")
+		or (character :: Model):GetAttribute("Fitting")
+	then
+		return false
+	end
+	if (tonumber(player:GetAttribute("AbdurWanted")) or 0) > 0 then
+		return false -- no fresh car in the middle of a chase
+	end
+	local car = Contract.GetPlayerCar(player)
+	local body = car and car.PrimaryPart
+	if body and not car:GetAttribute(Contract.Attributes.Wrecked) then
+		return (body.Position - root.Position).Magnitude > SUMMON_NEAR
+	end
+	return true
+end
+
+local summonButton = Instance.new("TextButton")
+summonButton.Name = "CallCar"
+summonButton.AnchorPoint = Vector2.new(0.5, 1)
+summonButton.Position = UDim2.new(0.5, 0, 1, -190)
+summonButton.Size = UDim2.fromOffset(200, 52)
+summonButton.BackgroundColor3 = Color3.fromRGB(30, 30, 36)
+summonButton.BackgroundTransparency = 0.08
+summonButton.TextColor3 = Color3.new(1, 1, 1)
+summonButton.Font = Enum.Font.GothamBlack
+summonButton.TextSize = 16
+summonButton.TextYAlignment = Enum.TextYAlignment.Top
+summonButton.Text = ""
+summonButton.Visible = false
+summonButton.Parent = gui
+local summonCorner = Instance.new("UICorner")
+summonCorner.CornerRadius = UDim.new(0, 10)
+summonCorner.Parent = summonButton
+local summonStroke = Instance.new("UIStroke")
+summonStroke.Color = Color3.fromRGB(60, 210, 110)
+summonStroke.Thickness = 1.5
+summonStroke.Transparency = 0.3
+summonStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+summonStroke.Parent = summonButton
+local summonPadding = Instance.new("UIPadding")
+summonPadding.PaddingTop = UDim.new(0, 8)
+summonPadding.Parent = summonButton
+local summonSub = Instance.new("TextLabel")
+summonSub.AnchorPoint = Vector2.new(0.5, 1)
+summonSub.Position = UDim2.new(0.5, 0, 1, -6)
+summonSub.Size = UDim2.new(1, -12, 0, 14)
+summonSub.BackgroundTransparency = 1
+summonSub.Font = Enum.Font.GothamMedium
+summonSub.TextSize = 12
+summonSub.TextColor3 = Color3.fromRGB(190, 196, 206)
+summonSub.Text = ""
+summonSub.Parent = summonButton
+local summonNote = "" -- last failure from the server, shown for a few seconds
+local summonNoteUntil = 0
+
+local function summon()
+	if not canSummon() or os.clock() < summonCooldownUntil then
+		return
+	end
+	summonCooldownUntil = os.clock() + 8
+	remote:FireServer("Summon")
+end
+summonButton.Activated:Connect(summon)
+UserInputService.InputBegan:Connect(function(input, processed)
+	if not processed and input.KeyCode == SUMMON_KEY and not UserInputService:GetFocusedTextBox() then
+		summon()
+	end
+end)
+player:GetAttributeChangedSignal("SummonFailed"):Connect(function()
+	local why = player:GetAttribute("SummonFailed")
+	if type(why) ~= "string" then
+		return
+	end
+	summonCooldownUntil = 0 -- nothing happened: try again right away
+	summonNote = if string.sub(why, 1, 4) == "cash"
+		then `Need {money(recallCost())} to repair it`
+		else "No room here: step onto open road"
+	summonNoteUntil = os.clock() + 3
+end)
+
+local function updateSummon()
+	local show = canSummon()
+	summonButton.Visible = show
+	if not show then
+		return
+	end
+	local cost = recallCost()
+	local key = if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then "" else "  [C]"
+	local wait = summonCooldownUntil - os.clock()
+	summonButton.Text = if wait > 0 then `CALLING…` else `CALL CAR{key}`
+	if os.clock() < summonNoteUntil then
+		summonSub.Text = summonNote
+		summonSub.TextColor3 = Color3.fromRGB(255, 120, 110)
+	else
+		summonSub.Text = if cost > 0 then `Damaged · repair {money(cost)}` else "Free · car is undamaged"
+		summonSub.TextColor3 = if cost > 0 then Color3.fromRGB(255, 196, 90) else Color3.fromRGB(190, 196, 206)
 	end
 end
 
@@ -166,5 +307,6 @@ task.spawn(function()
 		updatePrompt()
 		updateRidePrompts()
 		exitButton.Visible = UserInputService.TouchEnabled and (drivingSlowly() or riding())
+		updateSummon()
 	end
 end)

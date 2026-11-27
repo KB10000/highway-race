@@ -23,6 +23,7 @@ local Settings = require(script.Parent.Settings)
 local Tutorial = require(script.Parent.Tutorial)
 local Unstick = require(script.Parent.Unstick)
 local TyreRepair = require(script.Parent.TyreRepair)
+local JobBoard = require(script.Parent.JobBoard)
 local TuneBay = require(script.Parent.TuneBay)
 local WantedFX = require(script.Parent.WantedFX)
 
@@ -44,6 +45,7 @@ Events.Start() -- SWAT / city alert / army / alien invasion banners, purple sky,
 Rewards.Start()
 Unstick.Start() -- "Stuck? Press R" when the car is wedged or tipped over
 TyreRepair.Start() -- "REPAIR TYRES" prompt after a spike strip
+task.spawn(JobBoard.Start) -- hood job boards: offers panel, JOB timer, the black van
 task.spawn(RunCard.Start) -- end-of-run results card
 HowToPlay.Start()
 task.spawn(Tutorial.Init) -- live coach; starts on Nafis's menu "TutorialRequested"
