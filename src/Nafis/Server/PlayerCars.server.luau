@@ -228,7 +228,7 @@ end
 -- car's roof: every car size, every avatar, nothing pokes out. The avatar's own
 -- size is remembered and restored before fitting the next car.
 -- `saved` holds the avatar's real transparencies: the caller hides it while fitting.
-function fitDriver(character: Model, car: Model, seat: VehicleSeat, saved: { [Instance]: number })
+local function fitToCabin(character: Model, car: Model, seat: VehicleSeat, saved: { [Instance]: number })
 	local ceilingPart = car:FindFirstChild("Roof") or car:FindFirstChild("Glass")
 	if not ceilingPart or not ceilingPart:IsA("BasePart") then
 		return -- placeholder block car: no cabin to fit into
@@ -308,6 +308,19 @@ function fitDriver(character: Model, car: Model, seat: VehicleSeat, saved: { [In
 	rescale(low)
 	if player then
 		player:SetAttribute(cacheKey, low / baseScale)
+	end
+end
+
+-- Fitting stands the avatar up and sits it back down at each size it tries: flag the
+-- character "Fitting" meanwhile, so the out-of-seat safety net (below) and the clients
+-- ignore those blips. Nested calls (spawn already sets it) keep the outer flag.
+function fitDriver(character: Model, car: Model, seat: VehicleSeat, saved: { [Instance]: number })
+	local wasFitting = character:GetAttribute("Fitting")
+	character:SetAttribute("Fitting", true)
+	local ok, err = pcall(fitToCabin, character, car, seat, saved)
+	character:SetAttribute("Fitting", wasFitting == true)
+	if not ok then
+		warn(`[PlayerCars] fitting the driver failed: {err}`)
 	end
 end
 
@@ -675,11 +688,58 @@ crashRemote.OnServerEvent:Connect(function(player: Player, hit: any, wrecked: an
 	Contract.Crash:Fire(player, hit)
 end)
 
+-- Safety net for a driver who ends up out of their seat by any way other than the
+-- Exit button (a fit that couldn't re-seat them, a lost seat weld): Abdur 2026-11-27
+-- saw a shrunk avatar standing beside a car that still drove from his keys. Once the
+-- avatar has been out of the driver seat a moment (and the server isn't fitting it),
+-- give it its own size back and park the car, so it stops and "Get in" works.
+local OUT_OF_SEAT_GRACE = 0.4
+local function settleDriverOutside(player: Player, character: Model, humanoid: Humanoid)
+	if player.Character ~= character or humanoid.Health <= 0 or character:GetAttribute("Fitting") then
+		return
+	end
+	local car = cars[player]
+	local seat = car and car:FindFirstChildOfClass("VehicleSeat")
+	if humanoid.SeatPart and humanoid.SeatPart == seat then
+		return -- driving normally
+	end
+	if not humanoid.SeatPart then
+		local baseScale = character:GetAttribute("BaseScale")
+		if typeof(baseScale) == "number" and math.abs(character:GetScale() - baseScale) > 1e-3 then
+			character:ScaleTo(baseScale)
+		end
+	end
+	local body = car and car.PrimaryPart
+	if car and body and not car:GetAttribute("Parked") then
+		body.AssemblyLinearVelocity = Vector3.zero
+		body.AssemblyAngularVelocity = Vector3.zero
+		body.Anchored = true
+		car:SetAttribute(Contract.Attributes.Speed, 0)
+		car:SetAttribute("Parked", true)
+	end
+end
+
+local function watchDriverSeat(player: Player, character: Model, humanoid: Humanoid)
+	local pending = 0
+	local function schedule()
+		pending += 1
+		local mine = pending
+		task.delay(OUT_OF_SEAT_GRACE, function()
+			if mine == pending then
+				settleDriverOutside(player, character, humanoid)
+			end
+		end)
+	end
+	humanoid:GetPropertyChangedSignal("SeatPart"):Connect(schedule)
+	character:GetAttributeChangedSignal("Fitting"):Connect(schedule)
+end
+
 local function onCharacterAdded(player: Player, character: Model)
 	local humanoid = character:WaitForChild("Humanoid", 10)
 	if not humanoid or not humanoid:IsA("Humanoid") then
 		return
 	end
+	watchDriverSeat(player, character, humanoid)
 	humanoid.Died:Connect(function()
 		if cars[player] then
 			destroyCar(player)

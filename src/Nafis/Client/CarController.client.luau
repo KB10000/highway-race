@@ -396,6 +396,14 @@ local function stopDriving()
 		nitroRemote:FireServer(false)
 	end
 	current.humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
+	-- Let go of the car: the drive constraints keep their last values otherwise, so a
+	-- car whose driver ended up outside kept cruising (and turning) on its own.
+	if current.drive.Parent then
+		current.drive.PlaneVelocity = Vector2.zero
+	end
+	if current.turn.Parent then
+		current.turn.AngularVelocity = Vector3.zero
+	end
 end
 
 -- The outermost tagged model a part belongs to (car, police car).
@@ -1412,7 +1420,8 @@ local function onCharacterAdded(character: Model)
 	end)
 	-- If fitting ends with the driver out of the seat, stop driving then.
 	character:GetAttributeChangedSignal("Fitting"):Connect(function()
-		if not character:GetAttribute("Fitting") and not humanoid.SeatPart then
+		local current = active
+		if not character:GetAttribute("Fitting") and current and humanoid.SeatPart ~= current.seat then
 			stopDriving()
 		end
 	end)
@@ -1522,20 +1531,22 @@ end
 RunService.Heartbeat:Connect(step)
 
 -- Safety net: if the driver is sitting in their own car but the controller isn't
--- driving it (a seat event got lost during a reset), pick it up again.
+-- driving it (a seat event got lost during a reset), pick it up again. And the other
+-- way round: if the controller still drives a car the driver is no longer sitting in
+-- (the "Seated" event came while the server was fitting the driver, so it was
+-- ignored), stop, so the car never drives on with its driver standing outside.
 task.spawn(function()
 	while true do
 		task.wait(0.5)
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local seat = humanoid and humanoid.SeatPart
-		if
-			seat
-			and seat:IsA("VehicleSeat")
-			and not character:GetAttribute("Fitting")
-			and (active == nil or active.seat ~= seat)
-		then
+		local fitting = character ~= nil and character:GetAttribute("Fitting") == true
+		local current = active
+		if seat and seat:IsA("VehicleSeat") and not fitting and (current == nil or current.seat ~= seat) then
 			startDriving(humanoid :: Humanoid, seat)
+		elseif current and not fitting and seat ~= current.seat then
+			stopDriving()
 		end
 	end
 end)
