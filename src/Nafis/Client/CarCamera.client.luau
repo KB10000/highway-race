@@ -9,6 +9,7 @@ local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Units = Contract.Units
@@ -40,6 +41,27 @@ local BRAKE_DIP = 2.2 -- studs the chase view's focus drops at full brake load
 
 local modeIndex = 1
 local state: State? = nil
+
+-- Free look (Nafis 2026-11-27): hold the right mouse button and drag to look around the car,
+-- in every view. Let go and the view eases back behind the car.
+local LOOK_SENSITIVITY = 0.006 -- radians per pixel of mouse movement
+local LOOK_RETURN = 3 -- how fast the view swings back once released
+local MAX_PITCH_UP, MAX_PITCH_DOWN = 0.9, 0.5 -- radians
+local lookYaw, lookPitch = 0, 0
+local lookDragging = false
+
+UserInputService.InputBegan:Connect(function(input, processed)
+	if input.UserInputType == Enum.UserInputType.MouseButton2 and not processed and state then
+		lookDragging = true
+		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCurrentPosition
+	end
+end)
+UserInputService.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton2 and lookDragging then
+		lookDragging = false
+		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+	end
+end)
 
 local function smoothing(rate: number, dt: number): number
 	return 1 - math.exp(-rate * dt)
@@ -92,6 +114,20 @@ local function update(dt: number)
 		return
 	end
 	camera.CameraType = Enum.CameraType.Scriptable
+
+	-- Free look: drag while the right button is held, ease back when released.
+	if lookDragging then
+		local delta = UserInputService:GetMouseDelta()
+		lookYaw -= delta.X * LOOK_SENSITIVITY
+		lookPitch = math.clamp(lookPitch - delta.Y * LOOK_SENSITIVITY, -MAX_PITCH_DOWN, MAX_PITCH_UP)
+	else
+		local k = smoothing(LOOK_RETURN, dt)
+		lookYaw = lerp(lookYaw, 0, k)
+		lookPitch = lerp(lookPitch, 0, k)
+	end
+	-- Keep the yaw in -pi..pi so a full spin eases back the short way round.
+	lookYaw = (lookYaw + math.pi) % (2 * math.pi) - math.pi
+	local looking = math.clamp(math.abs(lookYaw) / 0.4 + math.abs(lookPitch) / 0.3, 0, 1)
 
 	local forward = flatForwardOf(body.CFrame)
 	local speed = body.AssemblyLinearVelocity:Dot(forward)
@@ -148,7 +184,11 @@ local function update(dt: number)
 			+ current.heading.LookVector * view.LookAhead
 			+ Vector3.new(0, view.LookHeight - BRAKE_DIP * current.dip, 0)
 		local offset = Vector3.new(0, view.Height - BRAKE_DIP * 0.3 * current.dip, view.Distance + current.pullback)
-		local position = body.Position + current.heading:VectorToWorldSpace(offset)
+		-- Free look orbits the camera round the car (yaw), and up / down (pitch).
+		local orbit = current.heading * CFrame.Angles(0, lookYaw, 0) * CFrame.Angles(-lookPitch, 0, 0)
+		local position = body.Position + orbit:VectorToWorldSpace(offset)
+		-- Looking around: aim at the car itself instead of the road ahead.
+		focus = focus:Lerp(body.Position + Vector3.new(0, view.LookHeight, 0), looking)
 		cframe = CFrame.lookAt(position, focus)
 	else
 		local size = body.Size
@@ -166,7 +206,8 @@ local function update(dt: number)
 		current.dip = lerp(current.dip, load, smoothing(6, dt))
 		local pitch = math.rad(-C.InteriorPitchDegrees * accelRatio - 1.5 * current.dip)
 		cframe = CFrame.lookAt(Vector3.zero, forward) + eye
-		cframe *= CFrame.Angles(pitch, 0, 0)
+		-- Free look: turn the head (left / right, up / down).
+		cframe *= CFrame.Angles(0, lookYaw, 0) * CFrame.Angles(pitch + lookPitch, 0, 0)
 		setCharacterHidden(true, mode == "FirstPerson")
 	end
 
@@ -192,6 +233,11 @@ function stopCamera()
 		return
 	end
 	state = nil
+	lookYaw, lookPitch = 0, 0
+	if lookDragging then
+		lookDragging = false
+		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+	end
 	RunService:UnbindFromRenderStep(RENDER_STEP)
 	ContextActionService:UnbindAction(TOGGLE_ACTION)
 	setCharacterHidden(false)

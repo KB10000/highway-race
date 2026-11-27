@@ -3,6 +3,7 @@
 
 export type Vehicle = {
 	DisplayName: string,
+	Seats: number?, -- real seating (driver included); the rest are passenger seats
 	Price: number,
 	Size: Vector3, -- collision box (studs)
 	MaxSpeedMph: number,
@@ -668,6 +669,37 @@ local Paints = {
 	Color3.fromRGB(120, 125, 130), -- gunmetal
 	Color3.fromRGB(255, 90, 170), -- pink
 }
+
+-- Real seating of each car's real counterpart, driver included (Haiku research 2026-11-27,
+-- side-session-notes/car-seat-counts.md; GT-R as Nissan lists it, 2+2). Other players can ride
+-- along in the passenger seats (Client/CarDoor "Ride along", Server/PlayerCars).
+local SEATS: { [string]: number } = {
+	TLS = 5, -- Acura TLX A-Spec, 2+3
+	ElantisN = 5, -- Hyundai Elantra N, 2+3
+	CivixR = 4, -- Honda Civic Type R FL5, 2+2 (Honda lists 4)
+	MercC3 = 5, -- Mercedes C300 W206, 2+3
+	AvdiS5 = 4, -- Audi S5 coupe B8.5, 2+2
+	BmvM44 = 5, -- BMW M440i Gran Coupe, 2+3
+	KamriTRS = 5, -- Toyota Camry TRD, 2+3
+	NissonZed = 2, -- Nissan Z, 2
+	Stallion = 4, -- Mustang GT coupe, 2+2
+	BmvM3 = 5, -- BMW M3 Competition sedan, 2+3
+	Suprema = 4, -- Supra Mk4 A80, 2+2
+	MercC63 = 5, -- C63 AMG sedan W204, 2+3
+	AvdiRS3 = 5, -- Audi RS3 sedan, 2+3
+	Porshe991 = 4, -- Porsche 911 Carrera S 991, 2+2
+	CorvettZR1 = 2, -- Corvette Z06 C8, 2
+	NissonGTX = 4, -- Nissan GT-R R35, 2+2
+	AvdiR8 = 2, -- Audi R8 V10, 2
+	Hurricane = 2, -- Huracan STO, 2
+	Ferrara812 = 2, -- 812 Superfast, 2
+	McLaronP1 = 2, -- McLaren P1, 2
+	Chyron = 2, -- Bugatti Chiron, 2
+	Bastion = 7, -- armoured SUV (Suburban-based): driver + gunner + 5
+}
+for id, vehicle in Vehicles do
+	(vehicle :: any).Seats = SEATS[id] or 4
+end
 
 local CarConfig = {
 	DefaultVehicle = "ElantisN", -- fallback only; new players buy their first car with StartingCash

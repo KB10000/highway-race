@@ -30,8 +30,16 @@ local function drivingSlowly(): boolean
 	return Contract.Units.StudsPerSecondToMph(speed) <= EXIT_MAX_MPH
 end
 
+-- Riding in someone else's car (a passenger seat).
+local function riding(): boolean
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local seat = humanoid and humanoid.SeatPart
+	return seat ~= nil and seat:IsA("Seat") and seat.Name == "PassengerSeat"
+end
+
 UserInputService.InputBegan:Connect(function(input, processed)
-	if not processed and input.KeyCode == EXIT_KEY and drivingSlowly() then
+	if not processed and input.KeyCode == EXIT_KEY and (drivingSlowly() or riding()) then
 		remote:FireServer("Exit")
 	end
 end)
@@ -56,7 +64,7 @@ local corner = Instance.new("UICorner")
 corner.CornerRadius = UDim.new(0, 8)
 corner.Parent = exitButton
 exitButton.Activated:Connect(function()
-	if drivingSlowly() then
+	if drivingSlowly() or riding() then
 		remote:FireServer("Exit")
 	end
 end)
@@ -97,10 +105,66 @@ local function updatePrompt()
 	end
 end
 
+-- "Ride along" prompt on other players' cars with a free passenger seat while they're stopped
+-- (seats per car match the real car). The server checks it all again.
+local CollectionService = game:GetService("CollectionService")
+local ridePrompts: { [Model]: ProximityPrompt } = {}
+local function freeSeats(car: Model): number
+	local n = 0
+	for _, s in car:GetChildren() do
+		if s:IsA("Seat") and s.Name == "PassengerSeat" and not s.Occupant then
+			n += 1
+		end
+	end
+	return n
+end
+local function updateRidePrompts()
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local onFoot = humanoid ~= nil and humanoid.SeatPart == nil and humanoid.Health > 0
+	local mine = Contract.GetPlayerCar(player)
+	local seen: { [Model]: boolean } = {}
+	for _, car in CollectionService:GetTagged(Contract.Tags.PlayerCar) do
+		if car:IsA("Model") and car ~= mine and car.PrimaryPart then
+			local speed = tonumber(car:GetAttribute(Contract.Attributes.Speed)) or 0
+			local ok = onFoot
+				and freeSeats(car) > 0
+				and Contract.Units.StudsPerSecondToMph(speed) <= EXIT_MAX_MPH
+				and not car:GetAttribute(Contract.Attributes.Wrecked)
+			if ok then
+				seen[car] = true
+				local prompt = ridePrompts[car]
+				if not prompt or not prompt.Parent then
+					local owner =
+						Players:GetPlayerByUserId(tonumber(car:GetAttribute(Contract.Attributes.OwnerUserId)) or 0)
+					local newPrompt = Instance.new("ProximityPrompt")
+					newPrompt.ActionText = "Ride along"
+					newPrompt.ObjectText = if owner then `{owner.DisplayName}'s car` else "Car"
+					newPrompt.KeyboardKeyCode = Enum.KeyCode.E
+					newPrompt.MaxActivationDistance = 12
+					newPrompt.RequiresLineOfSight = false
+					newPrompt.Triggered:Connect(function()
+						remote:FireServer("Ride", car)
+					end)
+					newPrompt.Parent = car.PrimaryPart
+					ridePrompts[car] = newPrompt
+				end
+			end
+		end
+	end
+	for car, prompt in ridePrompts do
+		if not seen[car] then
+			prompt:Destroy()
+			ridePrompts[car] = nil
+		end
+	end
+end
+
 task.spawn(function()
 	while true do
 		task.wait(0.25)
 		updatePrompt()
-		exitButton.Visible = UserInputService.TouchEnabled and drivingSlowly()
+		updateRidePrompts()
+		exitButton.Visible = UserInputService.TouchEnabled and (drivingSlowly() or riding())
 	end
 end)
