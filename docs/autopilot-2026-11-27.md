@@ -37,6 +37,13 @@
 - **Sonnet helper:** asked to make the garage payday read the game's cash setting instead of a
   fixed number.
 
+- **The exhaust session's last changes, checked in Studio:**
+  - Jump airtime is now checked by the server: a 30-stud drop was credited 1.09 s, which is
+    real free fall.
+  - The armoured SUV (Bastion) has 7 seats plus the roof gunner seat.
+  - No errors.
+  - Not tested: the "Man the gun" prompt, which only shows for the owner's friends on foot.
+
 ## Notes
 - In Studio, after a long camera flight, the client stopped loading new areas (Studio was at
   3–4.6 GB of memory). A fresh Play loaded fine. I flagged it to Abdur's AI.
