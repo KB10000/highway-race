@@ -373,6 +373,8 @@ local HOTSPOT_STYLE: { [string]: { color: Color3, glyph: string, legend: string 
 	Hideout = { color = Color3.fromRGB(40, 200, 90), glyph = "X", legend = "Police hideout" },
 	-- Abdur 2026-11-24: tuning garages, one per car tier (Abdur's Server/TuneGarages lists them)
 	Garage = { color = Color3.fromRGB(235, 60, 170), glyph = "G", legend = "Tuning garage (tier)" },
+	-- Abdur 2026-11-27: hood job boards, package runs to a black van (Abdur's Server/JobBoards)
+	Job = { color = Color3.fromRGB(176, 128, 74), glyph = "J", legend = "Job board (deliveries)" },
 }
 local hotspots: { Hotspot } = {}
 
@@ -439,6 +441,13 @@ local function gatherHotspots()
 		for _, g in garages:GetChildren() do
 			local at = g:GetAttribute("Position")
 			add(`{g.Name} · T{g:GetAttribute("Tier")}`, "Garage", if typeof(at) == "Vector3" then at else nil)
+		end
+	end
+	local jobBoards = ReplicatedStorage:FindFirstChild("JobBoards")
+	if jobBoards then
+		for _, j in jobBoards:GetChildren() do
+			local at = j:GetAttribute("Position")
+			add(j.Name, "Job", if typeof(at) == "Vector3" then at else nil)
 		end
 	end
 end
@@ -700,7 +709,7 @@ legendRow(4, C.Police2, "H", "Police helicopter")
 legendRow(5, C.Waypoint, "", "Waypoint", true)
 do
 	local order = 6
-	for _, kind in { "Fuel", "Tuning", "Garage", "Safe", "Ramp", "Tower", "Tunnel", "Hideout" } do
+	for _, kind in { "Fuel", "Tuning", "Garage", "Safe", "Ramp", "Tower", "Tunnel", "Hideout", "Job" } do
 		local st = HOTSPOT_STYLE[kind]
 		legendRow(order, st.color, st.glyph, st.legend)
 		order += 1
@@ -918,6 +927,9 @@ local fullBuilt = false
 local zoom = 1
 local pan = Vector2.zero -- full map: screen offset of the world canvas's top-left corner
 local waypoint: Vector2? = nil
+-- A delivery job's van (Abdur's Server/JobBoards sets the player's "AbdurJobTarget"): the
+-- waypoint goes there and a click can't clear or move it until the job ends.
+local jobTarget: Vector2? = nil
 
 ------------------------------------------------------------------------------------------------
 -- GPS route to the waypoint (Abdur 2026-11-26: "make the map follow a route like a gps would on
@@ -1036,17 +1048,17 @@ local beaconLabel = make("BillboardGui", {
 	LightInfluence = 0,
 	Parent = beacon,
 })
+-- No backing pill (Abdur 2026-11-27: "remove gray bar in the pinged system"): white text with
+-- the waypoint-coloured outline reads on its own.
 local beaconText = make("TextLabel", {
 	Size = UDim2.fromScale(1, 1),
-	BackgroundColor3 = C.Panel,
-	BackgroundTransparency = 0.2,
+	BackgroundTransparency = 1,
 	Font = Enum.Font.GothamBlack,
 	TextSize = 18,
 	TextColor3 = C.Text,
 	Text = "",
 	Parent = beaconLabel,
 })
-make("UICorner", { CornerRadius = UDim.new(1, 0), Parent = beaconText })
 make("UIStroke", { Color = C.Waypoint, Thickness = 2, Parent = beaconText })
 local beaconFor: Vector2? = nil
 
@@ -1067,7 +1079,9 @@ local function updateBeacon()
 		beacon.CFrame = CFrame.new(w.X, y + 150, w.Y)
 		beacon.Parent = workspace
 	end
-	beaconText.Text = `▼  {distanceText(routeLeft)}`
+	beaconText.Text = if waypoint == jobTarget
+		then `▼  VAN  {distanceText(routeLeft)}`
+		else `▼  {distanceText(routeLeft)}`
 end
 
 local function bucketKey(x: number, z: number): string
@@ -1420,7 +1434,8 @@ full.InputChanged:Connect(function(input)
 end)
 full.InputEnded:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-		if dragFrom and not dragged and not picking then -- picking: taps choose spawns instead
+		-- picking: taps choose spawns instead; on a delivery the van stays the waypoint
+		if dragFrom and not dragged and not picking and not jobTarget then
 			local at = toWorld(screenAt(input))
 			if waypoint and (toScreen(waypoint) - screenAt(input)).Magnitude < 18 then
 				waypoint = nil
@@ -1965,7 +1980,20 @@ RunService.Heartbeat:Connect(function(dt)
 
 	-- Waypoint: on the circle, or held on its rim with the distance (along the GPS route) under
 	-- the minimap.
-	if waypoint and (waypoint - me).Magnitude < 60 then
+	local job = player:GetAttribute("AbdurJobTarget")
+	if typeof(job) == "Vector3" then
+		local t = Vector2.new(job.X, job.Z)
+		if jobTarget ~= t then
+			jobTarget = t
+			waypoint = t
+		end
+	elseif jobTarget then
+		if waypoint == jobTarget then
+			waypoint = nil -- delivered, cancelled or failed
+		end
+		jobTarget = nil
+	end
+	if waypoint and waypoint ~= jobTarget and (waypoint - me).Magnitude < 60 then
 		waypoint = nil -- arrived
 	end
 	updateRoute(me, now)
@@ -1977,7 +2005,10 @@ RunService.Heartbeat:Connect(function(dt)
 		end
 		miniWaypoint.Visible = true
 		miniWaypoint.Position = UDim2.fromOffset(p.X, p.Y)
-		miniInfo.Text = `Waypoint  {distanceText(routeLeft)}`
+		miniInfo.Text = if waypoint ~= jobTarget
+			then `Waypoint  {distanceText(routeLeft)}`
+			elseif player:GetAttribute("AbdurJobHeld") then `Van  {distanceText(routeLeft)}  ·  lose the cops`
+			else `Van  {distanceText(routeLeft)}`
 		miniInfo.Visible = true
 	else
 		miniWaypoint.Visible = false
@@ -1997,7 +2028,9 @@ RunService.Heartbeat:Connect(function(dt)
 			local w = toScreen(waypoint)
 			fullWaypoint.Position = UDim2.fromOffset(w.X, w.Y)
 			fullRouteInfo.Position = UDim2.fromOffset(w.X, w.Y - 14)
-			fullRouteInfo.Text = distanceText(routeLeft)
+			fullRouteInfo.Text = if waypoint == jobTarget
+				then `Van · {player:GetAttribute("AbdurJobArea") or ""} · {distanceText(routeLeft)}`
+				else distanceText(routeLeft)
 		end
 		-- Zoomed out, only the big names stay (the rest would pile up on each other).
 		local MAJOR = { DOWNTOWN = true, ["NORTH WOODS"] = true, ["SOUTH WOODS"] = true, ["THE BELTWAY"] = true }
