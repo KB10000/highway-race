@@ -232,6 +232,15 @@ function PlayerData.WaitForData(player: Player): Data?
 	return PlayerData.Get(player)
 end
 
+-- Test account (Server/TestPerks): this session's data is never written back, so test-only
+-- perks (cars, cash) don't stick to the player's real save.
+function PlayerData.MarkTestSession(player: Player)
+	local session = sessions[player]
+	if session then
+		session.canSave = false
+	end
+end
+
 -- Change the player's data. `mutate` edits the table in place. Returns false
 -- if the data isn't loaded.
 function PlayerData.Update(player: Player, mutate: (Data) -> ()): boolean
