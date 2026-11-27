@@ -213,7 +213,17 @@ local function lobbyFor(id: string): Lobby?
 	return lobby
 end
 
+-- Call your car (Abdur 2026-11-27: "when players are out in the world, they can spawn their
+-- car again"): Nafis_CarDoor("Summon") below picks a clear spot beside the player and the
+-- next spawn uses it once.
+local summonAt: { [Player]: CFrame } = {}
+
 local function pickSpawn(player: Player): CFrame
+	local summoned = summonAt[player]
+	if summoned then
+		summonAt[player] = nil
+		return summoned
+	end
 	if not lobbies then
 		lobbies = buildLobbies()
 	end
@@ -757,8 +767,84 @@ local function ride(player: Player, car: Model)
 	end)
 end
 
+-- "Summon": on foot out in the world (not in the menu, not seated, not wanted), get your
+-- car back right beside you - the old one (parked or lost somewhere) is removed and a fresh
+-- one spawns with you in it. Needs a clear, flat spot within a few car lengths.
+local SUMMON_COOLDOWN = 8
+local lastSummon: { [Player]: number } = {}
+local function summonSpot(character: Model, root: BasePart): CFrame?
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { character, getCarsFolder() }
+	local overlap = OverlapParams.new()
+	overlap.FilterType = Enum.RaycastFilterType.Exclude
+	overlap.FilterDescendantsInstances = { character, getCarsFolder() }
+	local look = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+	look = if look.Magnitude > 0.1 then look.Unit else Vector3.new(0, 0, -1)
+	local side = look:Cross(Vector3.yAxis)
+	for _, offset in { side * 9, -side * 9, look * 12, -look * 12, side * 16, -side * 16 } do
+		local at = root.Position + offset
+		local hit = workspace:Raycast(at + Vector3.new(0, 6, 0), Vector3.new(0, -30, 0), params)
+		if hit and hit.Normal.Y > 0.85 and math.abs(hit.Position.Y - root.Position.Y) < 8 then
+			local spot = CFrame.lookAt(hit.Position, hit.Position + look)
+			local blocking = false
+			for _, part in workspace:GetPartBoundsInBox(spot * CFrame.new(0, 3.5, 0), Vector3.new(8, 5, 16), overlap) do
+				if part.CanCollide then
+					blocking = true
+					break
+				end
+			end
+			if not blocking then
+				return spot + Vector3.new(0, 1, 0)
+			end
+		end
+	end
+	return nil
+end
+
 -- lihfolk-ignore: remote-unvalidated-args (action is compared to fixed strings; target goes through isPlayerCar)
 doorRemote.OnServerEvent:Connect(function(player: Player, action: any, target: any)
+	if action == "Summon" then
+		local now = os.clock()
+		if now - (lastSummon[player] or -math.huge) < SUMMON_COOLDOWN then
+			return
+		end
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if not character or not humanoid or humanoid.Health <= 0 or humanoid.SeatPart then
+			return
+		end
+		if not root or not root:IsA("BasePart") or character:GetAttribute("Fitting") then
+			return
+		end
+		if player:GetAttribute("InMenu") or Contract.IsWanted(player) then
+			return
+		end
+		local spot = summonSpot(character, root)
+		if not spot then
+			player:SetAttribute("SummonFailed", `room:{os.clock()}`) -- Client/CarDoor: "no room here"
+			return
+		end
+		-- A damaged (or wrecked) car costs to call back (CarConfig.RecallCost).
+		local old = cars[player]
+		local cost = if old
+			then CarConfig.RecallCost(
+				old:GetAttribute("VehicleId"),
+				tonumber(old:GetAttribute("Damage")) or 0,
+				old:GetAttribute(Contract.Attributes.Wrecked) == true
+			)
+			else 0
+		if cost > 0 and not Contract.SpendCash(player, cost) then
+			player:SetAttribute("SummonFailed", `cash:{os.clock()}`) -- Client/CarDoor: "need $X"
+			return
+		end
+		player:SetAttribute("SummonFailed", nil)
+		lastSummon[player] = now
+		summonAt[player] = spot
+		Contract.ResetCar(player)
+		return
+	end
 	if action == "Ride" then
 		local now = os.clock()
 		if now - (lastDoor[player] or 0) < 0.5 or not isPlayerCar(target) then
@@ -851,6 +937,8 @@ doorRemote.OnServerEvent:Connect(function(player: Player, action: any, target: a
 end)
 Players.PlayerRemoving:Connect(function(player)
 	lastDoor[player] = nil
+	lastSummon[player] = nil
+	summonAt[player] = nil
 end)
 
 -- Client -> server: my wrecked car has come to rest. "Recovered": the client set it back

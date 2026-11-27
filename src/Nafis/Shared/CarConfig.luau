@@ -1296,6 +1296,21 @@ function CarConfig.ReadUpgrades(car: Instance): UpgradeLevels
 	return { Engine = level("Engine"), Grip = level("Grip"), Armor = level("Armor"), Nitro = level("Nitro") }
 end
 
+-- Calling your car back while on foot (Server/PlayerCars "Summon", Client/CarDoor): free for an
+-- undamaged car; a damaged one costs a share of its price by how damaged it is (a wreck counts
+-- as fully damaged). Abdur 2026-11-27: "not too much but a good chunk".
+CarConfig.RecallShare = 0.1 -- of the car's price at full damage
+CarConfig.RecallMin = 500
+function CarConfig.RecallCost(vehicleId: any, damage: number, wrecked: boolean?): number
+	local d = if wrecked then 1 else math.clamp(tonumber(damage) or 0, 0, 1)
+	if d < 0.02 then
+		return 0
+	end
+	local price = tonumber(CarConfig.GetVehicle(vehicleId).Price) or 0
+	local cost = math.max(CarConfig.RecallMin, price * CarConfig.RecallShare * d)
+	return math.floor(cost / 50 + 0.5) * 50
+end
+
 -- Damage multiplier (0.2..1) for a car: base Armor plus Armor upgrades.
 function CarConfig.DamageTaken(vehicleId: any, armorLevel: number): number
 	local armor = (CarConfig.GetVehicle(vehicleId).Armor or 0) + armorLevel * Upgrades.ArmorPerLevel
