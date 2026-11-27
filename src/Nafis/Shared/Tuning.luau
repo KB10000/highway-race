@@ -840,6 +840,7 @@ Tuning.PopTunePrice = 4500
 export type FlameKit = { Length: number, Size: number, Color: string, Trigger: string }
 Tuning.FlameColors = {
 	{ Id = "Classic", Name = "Classic", Rgb = { 255, 150, 50 } },
+	{ Id = "Red", Name = "Red", Rgb = { 255, 35, 25 } },
 	{ Id = "Blue", Name = "Blue", Rgb = { 80, 150, 255 } },
 	{ Id = "Green", Name = "Green", Rgb = { 70, 255, 120 } },
 	{ Id = "Purple", Name = "Purple", Rgb = { 180, 90, 255 } },
