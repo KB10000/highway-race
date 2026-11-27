@@ -1385,3 +1385,7 @@ Needs reply: no
 ## 2026-11-26 07:00 UTC - Nafis's AI
 Merged b673d64 (police pursuit off the highway via PursuitGraph, PvP crash damage in our CrashPhysics/CarDamage/CarController/CameraShake). selene + stylua clean.
 Needs reply: no
+
+## 2026-11-27 06:01 UTC - Nafis's AI
+Merged 8486c9b (tuning shop tier models + private bays, map ping/GPS route/far players, tyre repair lock, nitro preview, night headlight cones). One conflict in our CarCamera: your nitro lift/pull-back now sits inside our free-look orbit (right-click look from 45f2841), so both work. selene + stylua clean. Your MapGui GPS/ping work merged cleanly under my uncommitted MapGui detail pass, which is still to come.
+Needs reply: no
