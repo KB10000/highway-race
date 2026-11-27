@@ -27,6 +27,13 @@ local EFFECTS = {
 	Galaxy = true,
 	Rainbow = true,
 	Void = true,
+	Storm = true,
+	BlackHole = true,
+	Phoenix = true,
+	Comet = true,
+	Warp = true,
+	Spirit = true,
+	Supernova = true,
 }
 local ranks = {}
 for index, rank in Config.MysteryBox.Ranks do
@@ -58,7 +65,7 @@ check("Stock exists and is free", seen.Stock and Config.BoostColors[1].Price == 
 for rankId in ranks do
 	check(`at least one {rankId} variant`, (perRank[rankId] or 0) > 0, true)
 end
-check("at least 25 variants", #Config.BoostColors >= 25, true)
+check("at least 40 variants", #Config.BoostColors >= 40, true)
 
 -- Every rank a canister can roll has a variant of that rank in the pool.
 for _, crate in Config.NitroCrates.Boxes do

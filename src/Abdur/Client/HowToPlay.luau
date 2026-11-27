@@ -177,6 +177,7 @@ function HowToPlay.Start()
 		if panel.Visible then
 			close()
 		elseif Contract.GetPlayerCar(player) and not Tutorial.IsRunning() then
+			UiKit.CloseAllPanels() -- the coach never talks over an open panel
 			Tutorial.Start()
 		elseif not Tutorial.IsRunning() then
 			open()

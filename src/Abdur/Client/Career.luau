@@ -298,7 +298,7 @@ function Career.Start()
 	local function apply(state: Names.ProgressState)
 		local animate = panel.Visible
 		badgeLevel.Text = tostring(state.level)
-		openButton.Text = if UiKit.IsCompact() then `CAREER  LV{state.level}` else `LV{state.level}  CAREER (J)`
+		openButton.Text = if UiKit.IsCompact() then `CAREER  LV{state.level}` else `LV{state.level} CAREER` -- as long as the others, so one line (J opens it too)
 		local fraction = if state.levelNeed > 0 then state.levelXp / state.levelNeed else 1
 		setFill(xpFill, fraction, animate)
 		setFill(buttonXp, fraction, lastLevel == state.level)

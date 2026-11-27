@@ -35,6 +35,7 @@ type State = {
 	pullback: number, -- studs
 	heading: CFrame, -- smoothed yaw, outside views only
 	dip: number, -- smoothed brake load (CarController's BrakeLoad): the nose dips under braking
+	boost: number, -- 0..1, smoothed: nitro burning
 }
 
 local BRAKE_DIP = 2.2 -- studs the chase view's focus drops at full brake load
@@ -140,8 +141,15 @@ local function update(dt: number)
 	local speedRatio = math.clamp(math.abs(speed) / current.maxSpeed, 0, 1)
 	local accelRatio = math.clamp(current.accel / C.AccelReference, -1, 1)
 
+	-- Nitro: eases in fast, out slowly.
+	local boosting = current.car:GetAttribute("NitroActive") == true
+		or current.car:GetAttribute("AbdurBoosting") == true
+	current.boost = lerp(current.boost, if boosting then 1 else 0, smoothing(if boosting then 5 else 2.2, dt))
+	local boost = current.boost
+
 	-- Field of view: widens with speed, extra kick on throttle, pulls in on brakes.
 	local targetFov = C.BaseFov
+		+ C.NitroFov * boost
 		+ C.SpeedFov * speedRatio ^ 1.4
 		+ C.AccelFov * math.max(accelRatio, 0)
 		- C.BrakeFov * math.max(-accelRatio, 0)
@@ -156,7 +164,7 @@ local function update(dt: number)
 
 	-- Speed shake, growing with the square of speed.
 	local t = os.clock()
-	local shakeAmount = C.ShakeAtTopSpeed * speedRatio * speedRatio
+	local shakeAmount = C.ShakeAtTopSpeed * speedRatio * speedRatio + C.NitroShake * boost
 	local shake = Vector3.new(math.noise(t * 9, 0.37) * shakeAmount, math.noise(t * 11, 7.13) * shakeAmount, 0)
 
 	local mode = currentMode()
@@ -171,6 +179,11 @@ local function update(dt: number)
 			aim = forward:Lerp(moving.Unit, C.SlideFollow)
 		end
 		local targetHeading = CFrame.lookAt(Vector3.zero, aim)
+		-- Showcase (LocalPlayer "CarShowcase", Abdur's NITRO preview): swing round to a
+		-- three-quarter rear view so what trails behind the car is in frame, not under the HUD.
+		if player:GetAttribute("CarShowcase") then
+			targetHeading *= CFrame.Angles(0, math.rad(40), 0)
+		end
 		current.heading = current.heading:Lerp(targetHeading, smoothing(view.Swing, dt))
 
 		local targetPullback = C.SpeedPullback * speedRatio + C.AccelPullback * accelRatio
@@ -183,7 +196,11 @@ local function update(dt: number)
 		local focus = body.Position
 			+ current.heading.LookVector * view.LookAhead
 			+ Vector3.new(0, view.LookHeight - BRAKE_DIP * current.dip, 0)
-		local offset = Vector3.new(0, view.Height - BRAKE_DIP * 0.3 * current.dip, view.Distance + current.pullback)
+		local offset = Vector3.new(
+			0,
+			view.Height - BRAKE_DIP * 0.3 * current.dip + C.NitroLift * boost,
+			view.Distance + current.pullback + C.NitroPullback * boost
+		)
 		-- Free look orbits the camera round the car (yaw), and up / down (pitch).
 		local orbit = current.heading * CFrame.Angles(0, lookYaw, 0) * CFrame.Angles(-lookPitch, 0, 0)
 		local position = body.Position + orbit:VectorToWorldSpace(offset)
@@ -272,6 +289,7 @@ local function startCamera(humanoid: Humanoid, seat: VehicleSeat)
 		lastSpeed = 0,
 		accel = 0,
 		fov = C.BaseFov,
+		boost = 0,
 		roll = 0,
 		pullback = 0,
 		dip = 0,

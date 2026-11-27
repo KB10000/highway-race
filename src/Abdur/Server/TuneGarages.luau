@@ -1,44 +1,53 @@
 --!strict
 -- Tuning garages (Abdur 2026-11-24: "tuning only inside a garage, a different garage per car
--- tier, fancier for the higher tiers"). Five drive-in workshops, one per car tier (CarConfig
--- Tier 1..5). A garage of tier N tunes cars of tier N and below:
---   1 Barn Garage          farmland spawn: beside the lane behind fuel station 1 (MapPlan.FarmStation)
---   2 Street Tune Shop     downtown, south of the city, near the city spawn
---   3 Performance Garage   downtown, south-west
---   4 Pro Tuning Studio    downtown, north-east
---   5 Elite Atelier        downtown, north-west
--- The downtown four each take a MapPlan block (the nearest free one to their target, never a
--- hideout or a Skyline supertall), built by DistrictBuilder with its part kit, the door facing the
--- city. While a player's car is inside a garage's bay the server sets player attributes
--- "GarageTier" (number) and "GarageName" (string); Nafis's TuningShop (server and client) only
--- tunes there, and only cars whose tier is at most GarageTier. Every garage is a safe zone and a
--- map blip (ReplicatedStorage.TuneGarages, read by Nafis/Client/MapGui).
+-- tier, fancier for the higher tiers"). Five drive-in shops, one per car tier (CarConfig
+-- Tier 1..5), built by Server/TuneShops from Abdur's tier reference sheet (2026-11-26). A garage
+-- of tier N tunes cars of tier N and below:
+--   1 Drive-In Shed       the west hood, between the farmland spawn and downtown (Abdur 2026-11-26:
+--                         "closer but not too close to the city ... in a small hood area")
+--   2 Street Tune Shop    downtown, south of the city, near the city spawn
+--   3 Tuner Shop          downtown, south-west
+--   4 Pro Tuning Studio   downtown, north-east
+--   5 Elite Aero Lab      downtown, north-west
+-- Each takes a MapPlan block (the nearest free one of its zone to its target, never a
+-- hideout or a Skyline supertall), built by DistrictBuilder, the door facing the city. Every
+-- garage is a safe zone and a map blip (ReplicatedStorage.TuneGarages, read by Nafis/Client/MapGui).
+--
+-- Private bays (Abdur 2026-11-26: "when you go into garage you get your own area where you cannot
+-- hear other player cars"): a car that drives into a shop's TuneZone (just inside the door) is
+-- moved, with its driver, into a bay of that shop's tier built for that player alone, far above
+-- the map. The car is parked (anchored) there; the server sets the player attributes
+-- "GarageTier" / "GarageName" (Nafis's TuningShop only tunes while they're set, and only cars of
+-- that tier and below) and "TuneBay". Client/TuneBay mutes other cars, animates the bay and sends
+-- "Leave" (closing tuning, or the LEAVE button); the car comes back out of the door it went in by.
+-- A wanted car, or one above the shop's tier, isn't let in: "TuneZoneMsg" says why.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
+local CarConfig = require(ReplicatedStorage:WaitForChild("Nafis"):WaitForChild("CarConfig"))
 local MapPlan = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("MapPlan"))
 local SafeZones = require(ReplicatedStorage:WaitForChild("Nafis"):WaitForChild("SafeZones"))
+local TuneShops = require(script.Parent.TuneShops)
 
 local TuneGarages = {}
 
 type Block = { zone: string, x0: number, a0: number, x1: number, a1: number }
-type Bay = { name: string, tier: number, cf: CFrame, half: Vector3 }
+type Garage = { name: string, tier: number, cf: CFrame, size: Vector3, doors: { TuneShops.Door }, zone: BasePart }
+type Visit = { garage: Garage, car: Model, bay: Model, slot: number, exit: CFrame, lift: number }
 
 local M = Enum.Material
 local GAP = 4 -- block edge to sidewalk (MapPlan blocks sit 44 from a street's centre line)
 local WALK = 12 -- sidewalk width
+local BAY_BASE = Vector3.new(-6000, 1600, 6000) -- private bays: far off the map, high up
+local BAY_SPACING = 400
+local REENTER_SECS = 4
 
-TuneGarages.Names = {
-	"Barn Garage",
-	"Street Tune Shop",
-	"Performance Garage",
-	"Pro Tuning Studio",
-	"Elite Atelier",
-}
--- Downtown targets (MapPlan x, a) for tiers 2..5; each takes the nearest free block.
+TuneGarages.Names = TuneShops.Names
+-- Targets (MapPlan x, a): tier 1 in a hood block, 2..5 downtown; each takes the nearest free block.
 local TARGETS: { [number]: { number } } = {
+	[1] = { 2800, 12600 },
 	[2] = { 6285, 11850 },
 	[3] = { 5455, 11850 },
 	[4] = { 6545, 18150 },
@@ -47,16 +56,10 @@ local TARGETS: { [number]: { number } } = {
 -- Farm garage centre (beside MapPlan's FarmStationLane, a 12535, 30 wide), door south to the lane.
 local FARM = { x = 470, a = 12588 }
 
--- Hall size (W across the door, L deep, H tall) by tier.
-local SIZES: { [number]: Vector3 } = {
-	[1] = Vector3.new(60, 20, 64),
-	[2] = Vector3.new(64, 20, 76),
-	[3] = Vector3.new(72, 22, 86),
-	[4] = Vector3.new(80, 24, 92),
-	[5] = Vector3.new(90, 30, 100),
-}
+-- Hall size (W across the door, H tall, L deep) by tier.
+local SIZES = TuneShops.Sizes
 
-local bays: { Bay } = {}
+local garages: { Garage } = {}
 local markers: Folder? = nil
 
 local function rgb(r: number, g: number, b: number): Color3
@@ -67,11 +70,12 @@ end
 -- (hideouts, supertalls). Pure and deterministic: every server picks the same blocks.
 function TuneGarages.Choose(blocks: { Block }, usable: (number, Block) -> boolean): { [number]: number }
 	local chosen: { [number]: number } = {}
-	for tier = 2, 5 do
+	for tier = 1, 5 do
+		local zone = if tier == 1 then "Hood" else "Downtown"
 		local target = TARGETS[tier]
 		local best, bestD = nil, math.huge
 		for i, b in blocks do
-			if b.zone == "Downtown" and not chosen[i] and math.min(b.x1 - b.x0, b.a1 - b.a0) >= 150 then
+			if b.zone == zone and not chosen[i] and math.min(b.x1 - b.x0, b.a1 - b.a0) >= 150 then
 				local cx, ca = (b.x0 + b.x1) / 2, (b.a0 + b.a1) / 2
 				local d = math.sqrt((cx - target[1]) ^ 2 + (ca - target[2]) ^ 2)
 				if d < bestD and usable(i, b) then
@@ -131,236 +135,32 @@ local function clearArea(cf: CFrame, size: Vector3, keep: Instance)
 	end
 end
 
--- The building, in its own frame: origin on the ground at the hall's centre, local -Z out of the
--- door. `K` is DistrictBuilder's part kit (box, wedge, sign, shaped, gable).
-local function buildHall(K: any, model: Model, cf: CFrame, tier: number)
-	local box, wedge, sign, shaped = K.box, K.wedge, K.sign, K.shaped
-	local size = SIZES[tier]
-	local W, H, L = size.X, size.Y, size.Z
-	local O, OH = 30, 15 -- door opening
-	local style = ({
-		[1] = {
-			wall = rgb(140, 48, 38),
-			wallMat = M.WoodPlanks,
-			floor = rgb(120, 118, 112),
-			floorMat = M.Concrete,
-			trim = rgb(235, 230, 220),
-			accent = rgb(255, 196, 60),
-		},
-		[2] = {
-			wall = rgb(150, 82, 60),
-			wallMat = M.Brick,
-			floor = rgb(70, 70, 74),
-			floorMat = M.Concrete,
-			trim = rgb(60, 60, 64),
-			accent = rgb(255, 200, 40),
-		},
-		[3] = {
-			wall = rgb(118, 124, 132),
-			wallMat = M.DiamondPlate,
-			floor = rgb(84, 86, 92),
-			floorMat = M.DiamondPlate,
-			trim = rgb(40, 60, 120),
-			accent = rgb(40, 140, 255),
-		},
-		[4] = {
-			wall = rgb(232, 232, 236),
-			wallMat = M.SmoothPlastic,
-			floor = rgb(40, 42, 48),
-			floorMat = M.Marble,
-			trim = rgb(30, 32, 36),
-			accent = rgb(0, 230, 255),
-		},
-		[5] = {
-			wall = rgb(18, 18, 22),
-			wallMat = M.Glass,
-			floor = rgb(235, 232, 226),
-			floorMat = M.Marble,
-			trim = rgb(212, 170, 70),
-			accent = rgb(255, 196, 70),
-		},
-	} :: any)[tier]
-	local function solid(s: Vector3, at: CFrame, colour: Color3?, mat: Enum.Material?): Part
-		return box(model, s, cf * at, colour or style.wall, mat or style.wallMat, true)
-	end
-
-	-- floor, walls (door gap at the front), roof
-	box(model, Vector3.new(W, 0.4, L), cf * CFrame.new(0, 0, 0), style.floor, style.floorMat).CanCollide = true
-	for _, sx in { -1, 1 } do
-		solid(Vector3.new(2, H, L), CFrame.new(sx * (W / 2 - 1), H / 2, 0))
-	end
-	solid(Vector3.new(W, H, 2), CFrame.new(0, H / 2, L / 2 - 1))
-	local seg = (W - O) / 2
-	for _, sx in { -1, 1 } do
-		solid(Vector3.new(seg, H, 2), CFrame.new(sx * (O / 2 + seg / 2), H / 2, -L / 2 + 1))
-	end
-	solid(Vector3.new(O, H - OH, 2), CFrame.new(0, OH + (H - OH) / 2, -L / 2 + 1))
-	-- door frame in the accent colour, a roller-door drum over it
-	box(model, Vector3.new(O + 2, 1, 2.4), cf * CFrame.new(0, OH + 0.5, -L / 2 + 1), style.accent, M.Neon)
-	for _, sx in { -1, 1 } do
-		box(
-			model,
-			Vector3.new(1, OH, 2.4),
-			cf * CFrame.new(sx * (O / 2 + 0.5), OH / 2, -L / 2 + 1),
-			style.trim,
-			M.Metal
-		)
-	end
-	shaped(
-		model,
-		Enum.PartType.Cylinder,
-		Vector3.new(O, 2.4, 2.4),
-		cf * CFrame.new(0, OH + 2.4, -L / 2 + 2.6),
-		style.trim,
-		M.Metal
-	)
-	if tier == 1 then
-		K.gable(model, cf, W, L, H, 12, rgb(70, 66, 62))
-	else
-		solid(Vector3.new(W + 2, 2, L + 2), CFrame.new(0, H + 1, 0), style.trim, M.Concrete)
-	end
-
-	-- the bay: a painted box where you park, tier number on the floor
-	local bayW, bayL = 16, 28
-	for _, sx in { -1, 1 } do
-		box(model, Vector3.new(0.6, 0.1, bayL), cf * CFrame.new(sx * bayW / 2, 0.25, -2), style.accent, M.Neon)
-	end
-	box(model, Vector3.new(bayW, 0.1, 0.6), cf * CFrame.new(0, 0.25, -2 + bayL / 2), style.accent, M.Neon)
-	-- ceiling lights
-	for _, z in { -L / 4, L / 4 } do
-		local strip =
-			box(model, Vector3.new(W * 0.5, 0.4, 1.2), cf * CFrame.new(0, H - 0.4, z), rgb(255, 248, 230), M.Neon)
-		local light = Instance.new("PointLight")
-		light.Range = 40
-		light.Brightness = 1.6
-		light.Color = rgb(255, 244, 222)
-		light.Parent = strip
-	end
-
-	-- sign over the door, facing out
-	local title = string.upper(TuneGarages.Names[tier])
-	sign(
-		model,
-		Vector3.new(math.min(W - 6, 44), 5, 0.6),
-		cf * CFrame.new(0, OH + 5.2, -L / 2 - 0.4), -- Front face (-Z) points out of the door
-		title,
-		if tier >= 4 then rgb(10, 10, 14) else rgb(24, 24, 28),
-		style.accent,
-		true
-	)
-	sign(
-		model,
-		Vector3.new(12, 3, 0.4),
-		cf * CFrame.new(W / 2 - 9, OH + 1.6, -L / 2 - 0.3),
-		if tier == 1 then "TIER 1" else `TIER 1-{tier}`,
-		rgb(20, 20, 24),
-		rgb(255, 255, 255),
-		true
-	)
-
-	-- Tier props (all along the side walls, out of the drive lane).
-	local side = W / 2 - 6
-	if tier == 1 then
-		for i = 0, 3 do -- hay bales and oil drums
-			solid(
-				Vector3.new(6, 4, 4),
-				CFrame.new(-side, 2.5 + (i % 2) * 4, 10 + math.floor(i / 2) * 5),
-				rgb(205, 175, 90),
-				M.Fabric
-			)
-		end
-		for i = 0, 2 do
-			shaped(
-				model,
-				Enum.PartType.Cylinder,
-				Vector3.new(4.5, 3, 3),
-				cf * CFrame.new(side, 2.7, 6 + i * 4) * CFrame.Angles(0, 0, math.pi / 2),
-				rgb(40, 90, 150),
-				M.Metal
-			)
-		end
-	else
-		-- workbench + tool chest
-		solid(Vector3.new(4, 3.5, 14), CFrame.new(side, 2.2, L / 4), style.trim, M.Metal)
-		solid(Vector3.new(4, 6, 5), CFrame.new(side, 3.4, L / 4 - 11), rgb(190, 30, 30), M.SmoothPlastic)
-	end
-	if tier == 2 then
-		for i = 0, 2 do -- tyre stacks
-			for k = 0, 2 do
-				shaped(
-					model,
-					Enum.PartType.Cylinder,
-					Vector3.new(1.6, 4.4, 4.4),
-					cf * CFrame.new(-side, 1.3 + k * 1.7, 8 + i * 6) * CFrame.Angles(0, 0, math.pi / 2),
-					rgb(22, 22, 24),
-					M.Rubber
-				)
-			end
-		end
-	elseif tier == 3 then
-		-- a two-post lift in the side bay
-		for _, z in { 4, 22 } do
-			solid(Vector3.new(1.6, 12, 1.6), CFrame.new(-side, 6.5, z), rgb(200, 40, 40), M.Metal)
-		end
-		box(model, Vector3.new(6, 0.6, 18), cf * CFrame.new(-side + 3, 5, 13), rgb(60, 60, 64), M.Metal)
-	elseif tier >= 4 then
-		-- turntable podium in the bay and accent strips along the floor edges
-		shaped(
-			model,
-			Enum.PartType.Cylinder,
-			Vector3.new(0.4, 26, 26),
-			cf * CFrame.new(0, 0.6, -2) * CFrame.Angles(0, 0, math.pi / 2),
-			style.trim,
-			M.Metal
-		)
-		for _, sx in { -1, 1 } do
-			box(model, Vector3.new(0.6, 0.6, L - 6), cf * CFrame.new(sx * (W / 2 - 2.4), 0.8, 0), style.accent, M.Neon)
-		end
-		-- glass shopfront beside the door
-		for _, sx in { -1, 1 } do
-			box(
-				model,
-				Vector3.new(seg - 4, H - 6, 0.6),
-				cf * CFrame.new(sx * (O / 2 + seg / 2), H / 2, -L / 2 - 0.2),
-				rgb(120, 170, 200),
-				M.Glass
-			).Transparency =
-				0.4
-		end
-	end
-	if tier == 5 then
-		-- gold columns at the door, spotlights on the bay, a gold band round the roof
-		for _, sx in { -1, 1 } do
-			shaped(
-				model,
-				Enum.PartType.Cylinder,
-				Vector3.new(H, 3, 3),
-				cf * CFrame.new(sx * (O / 2 + 3), H / 2, -L / 2 - 2) * CFrame.Angles(0, 0, math.pi / 2),
-				style.trim,
-				M.Foil
-			)
-			local lamp = box(model, Vector3.new(2, 1, 2), cf * CFrame.new(sx * 12, H - 1, -2), style.trim, M.Neon)
-			local spot = Instance.new("SpotLight")
-			spot.Face = Enum.NormalId.Bottom
-			spot.Angle = 50
-			spot.Range = 40
-			spot.Brightness = 3
-			spot.Color = rgb(255, 236, 200)
-			spot.Parent = lamp
-		end
-		box(model, Vector3.new(W + 3, 1.2, L + 3), cf * CFrame.new(0, H + 2.4, 0), style.trim, M.Foil)
-		wedge(model, Vector3.new(W * 0.6, 6, 10), cf * CFrame.new(0, H + 5, -L / 2 + 6), rgb(18, 18, 22), M.Glass)
-	end
-
-	local bay: Bay = {
+-- The street shop of `tier` at `cf` (origin on the ground at the hall's centre, local -Z out of
+-- the door), inside `model`. `_K` (DistrictBuilder's part kit) is unused: TuneShops has its own.
+local function buildHall(_K: any, model: Model, cf: CFrame, tier: number)
+	local info = TuneShops.Build(tier, cf, false)
+	info.model.Parent = model
+	local size = info.size
+	local garage: Garage = {
 		name = TuneGarages.Names[tier],
 		tier = tier,
-		cf = cf * CFrame.new(0, H / 2, 0),
-		half = Vector3.new(W / 2 - 2, H / 2, L / 2),
+		cf = cf,
+		size = size,
+		doors = info.doors,
+		zone = info.zone :: BasePart,
 	}
-	table.insert(bays, bay)
-	SafeZones.Add(`TuneGarage_{tier}`, bay.cf, bay.half * 2 + Vector3.new(10, 10, 16))
-	publish(bay.name, tier, (cf * CFrame.new(0, 0, -L / 2)).Position)
+	table.insert(garages, garage)
+	SafeZones.Add(`TuneGarage_{tier}`, cf * CFrame.new(0, size.Y / 2, -6), size + Vector3.new(10, 10, 28))
+	publish(garage.name, tier, (cf * CFrame.new(info.doors[1].x, 0, -size.Z / 2)).Position)
+end
+
+-- The span of a shop's door(s) across its front: centre x and width.
+local function doorSpan(tier: number): (number, number)
+	local x0, x1 = math.huge, -math.huge
+	for _, d in TuneShops.Doors[tier] do
+		x0, x1 = math.min(x0, d.x - d.w / 2), math.max(x1, d.x + d.w / 2)
+	end
+	return (x0 + x1) / 2, x1 - x0
 end
 
 -- Builds the downtown garage `tier` on block `b` into `model`, door towards the city centre's
@@ -380,32 +180,44 @@ function TuneGarages.Build(K: any, model: Model, b: Block, tier: number): boolea
 			local out = Vector3.new(0, 0, -s)
 			local cf = CFrame.lookAt(origin, origin + out)
 			buildHall(K, model, cf, tier)
-			-- driveway over the gap and sidewalk, a ramp down the kerb
+			-- driveway over the gap and sidewalk in front of the door(s), a ramp down the kerb
+			local dx, dw = doorSpan(tier)
+			dw += 8
 			K.box(
 				model,
-				Vector3.new(34, 1, GAP + 0.5),
-				cf * CFrame.new(0, -0.4, -(size.Z / 2 + GAP / 2)),
+				Vector3.new(dw, 1, GAP + 0.5),
+				cf * CFrame.new(dx, -0.4, -(size.Z / 2 + GAP / 2)),
 				rgb(170, 168, 162),
 				M.Concrete,
 				true
 			)
 			K.wedge(
 				model,
-				Vector3.new(34, 0.6, 5),
-				cf * CFrame.new(0, -0.2, -(size.Z / 2 + GAP + WALK + 2.5)),
+				Vector3.new(dw, 0.6, 5),
+				cf * CFrame.new(dx, -0.2, -(size.Z / 2 + GAP + WALK + 2.5)),
 				rgb(170, 168, 162),
 				M.Concrete
 			).CanCollide =
 				true
-			clearArea(cf * CFrame.new(0, 14, -(size.Z / 2 + GAP + WALK / 2)), Vector3.new(44, 26, GAP + WALK), model)
+			clearArea(
+				cf * CFrame.new(dx, 14, -(size.Z / 2 + GAP + WALK / 2)),
+				Vector3.new(dw + 10, 26, GAP + WALK),
+				model
+			)
 			return true
 		end
 	end
 	return false
 end
 
--- The farmland garage beside the lane behind fuel station 1 (no block out there).
+-- Fallback only: the tier-1 garage on the farmland lane behind fuel station 1, when no hood
+-- block took it (it lives in the west hood since 2026-11-26).
 function TuneGarages.BuildFarm(K: any, parent: Instance)
+	for _, g in garages do
+		if g.tier == 1 then
+			return
+		end
+	end
 	local model = Instance.new("Model")
 	model.Name = "TuneGarage_1"
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
@@ -468,17 +280,6 @@ function TuneGarages.BuildFarm(K: any, parent: Instance)
 	model.Parent = parent
 end
 
--- The garage bay a position is in (nil outside every garage).
-function TuneGarages.At(position: Vector3): Bay?
-	for _, bay in bays do
-		local p = bay.cf:PointToObjectSpace(position)
-		if math.abs(p.X) <= bay.half.X and math.abs(p.Y) <= bay.half.Y and math.abs(p.Z) <= bay.half.Z then
-			return bay
-		end
-	end
-	return nil
-end
-
 -- Payday (Nafis's AI 2026-11-24, core loop): stunt score used to turn into cash only when you
 -- escaped the police, so a player who just drives earned almost nothing. Now driving into a
 -- garage while NOT wanted cashes the run out, plus a "ride bonus" that grows +10% for every
@@ -521,26 +322,200 @@ Players.PlayerRemoving:Connect(function(player)
 	lastBankAt[player] = nil
 end)
 
--- Player attributes GarageTier / GarageName while their car is in a garage.
+------------------------------------------------------------------------------------------------
+-- Private bays
+
+local visits: { [Player]: Visit } = {}
+local slotsUsed: { [number]: boolean } = {}
+local cooldownUntil: { [Player]: number } = {}
+local bayFolder: Folder? = nil
+
+-- The car pivot's height above the car's lowest point (so it can be set down on a floor).
+local function pivotHeight(car: Model): number
+	local boxCf, boxSize = car:GetBoundingBox()
+	local rel = car:GetPivot():ToObjectSpace(boxCf)
+	return math.clamp(boxSize.Y / 2 - rel.Y, 0, 12)
+end
+
+local function setDown(car: Model, at: CFrame, lift: number)
+	car:PivotTo(at * CFrame.new(0, lift + 0.15, 0))
+end
+
+local function leave(player: Player)
+	local visit = visits[player]
+	if not visit then
+		return
+	end
+	visits[player] = nil
+	cooldownUntil[player] = os.clock() + REENTER_SECS
+	-- Attributes first: Client/TuneBay stops animating the car before it is moved out.
+	player:SetAttribute("TuneBay", nil)
+	player:SetAttribute("GarageTier", nil)
+	player:SetAttribute("GarageName", nil)
+	local car = visit.car
+	if car.Parent and Contract.GetPlayerCar(player) == car then
+		pcall(player.RequestStreamAroundAsync, player, visit.exit.Position, 5)
+		task.wait(0.15)
+	end
+	if car.Parent then
+		setDown(car, visit.exit, visit.lift)
+		local body = car.PrimaryPart
+		if body and not car:GetAttribute("Parked") then
+			body.AssemblyLinearVelocity = Vector3.zero
+			body.AssemblyAngularVelocity = Vector3.zero
+			body.Anchored = false
+			pcall(body.SetNetworkOwner, body, player)
+		end
+		-- On foot in the bay (got out of the car): out you come too, beside the car.
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local seat = car:FindFirstChildOfClass("VehicleSeat")
+		if character and humanoid and seat and humanoid.SeatPart ~= seat then
+			local root = character:FindFirstChild("HumanoidRootPart")
+			if root and root:IsA("BasePart") and (root.Position - visit.bay:GetPivot().Position).Magnitude < 200 then
+				character:PivotTo(visit.exit * CFrame.new(-car:GetExtentsSize().X / 2 - 4, 3, 0))
+			end
+		end
+	end
+	visit.bay:Destroy()
+	slotsUsed[visit.slot] = nil
+end
+
+-- Why `player` can't go into `garage` with `car` right now, or nil.
+local function refused(player: Player, car: Model, garage: Garage): string?
+	if Contract.IsWanted(player) then
+		return "Lose the cops before you tune"
+	end
+	local id = car:GetAttribute("VehicleId")
+	local vehicle = if typeof(id) == "string" then CarConfig.Vehicles[id] else nil
+	local carTier = vehicle and (vehicle :: any).Tier or 1
+	if carTier > garage.tier then
+		return `This shop tunes tier {garage.tier} cars and below; yours is tier {carTier}. Find a tier {carTier}+ shop (G on the map)`
+	end
+	return nil
+end
+
+local function enter(player: Player, car: Model, garage: Garage)
+	local body = car.PrimaryPart
+	if not body then
+		return
+	end
+	local slot = 1
+	while slotsUsed[slot] do
+		slot += 1
+	end
+	slotsUsed[slot] = true
+	if not bayFolder then
+		local f = Instance.new("Folder")
+		f.Name = "TuneBays"
+		f.Parent = workspace
+		bayFolder = f
+	end
+	local info = TuneShops.Build(garage.tier, CFrame.new(BAY_BASE + Vector3.new(slot * BAY_SPACING, 0, 0)), true)
+	local bay = info.model
+	bay.Name = `Bay_{player.UserId}`
+	bay.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	bay:SetAttribute("Owner", player.UserId)
+	bay.Parent = bayFolder
+	-- Out again by the door nearest to where the car came in, facing the street.
+	local here = garage.cf:PointToObjectSpace(car:GetPivot().Position)
+	local door = garage.doors[1]
+	for _, d in garage.doors do
+		if math.abs(d.x - here.X) < math.abs(door.x - here.X) then
+			door = d
+		end
+	end
+	local visit: Visit = {
+		garage = garage,
+		car = car,
+		bay = bay,
+		slot = slot,
+		exit = garage.cf * CFrame.new(door.x, 0, -(garage.size.Z / 2 + 14)),
+		lift = pivotHeight(car),
+	}
+	visits[player] = visit
+	player:SetAttribute("TuneZoneMsg", nil)
+	body.AssemblyLinearVelocity = Vector3.zero
+	body.AssemblyAngularVelocity = Vector3.zero
+	body.Anchored = true
+	car:SetAttribute(Contract.Attributes.Speed, 0)
+	pcall(player.RequestStreamAroundAsync, player, info.spot.Position, 5)
+	if visits[player] ~= visit or not car.Parent then
+		return
+	end
+	setDown(car, info.spot, visit.lift)
+	player:SetAttribute("GarageTier", garage.tier)
+	player:SetAttribute("GarageName", garage.name)
+	player:SetAttribute("TuneBay", true)
+	task.spawn(payday, player)
+end
+
+-- Server side of the bays: the TuneZone check (4 times a second),
+-- leaving, and cleaning up after cars that vanish.
 function TuneGarages.Start()
+	local remote = Instance.new("RemoteEvent")
+	remote.Name = "Abdur_TuneBay"
+	remote.Parent = ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Remotes")
+	remote.OnServerEvent:Connect(function(player: Player, action: any)
+		if action == "Leave" and visits[player] then
+			task.spawn(leave, player)
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		cooldownUntil[player] = nil
+		task.spawn(leave, player)
+	end)
 	task.spawn(function()
 		while true do
-			task.wait(0.4)
+			task.wait(0.25)
+			-- cars that left their bay some other way (reset, wreck, despawn)
+			for player, visit in visits do
+				if not visit.car.Parent or Contract.GetPlayerCar(player) ~= visit.car then
+					task.spawn(leave, player)
+				end
+			end
+			if #garages == 0 then
+				continue
+			end
+			-- Which TuneZone each car's pivot is in (a box test per shop; the car body may not
+			-- take part in spatial queries, so no GetPartBoundsInBox).
+			local inZone: { [Player]: Garage } = {}
 			for _, player in Players:GetPlayers() do
 				local car = Contract.GetPlayerCar(player)
-				local bay = if car and #bays > 0 then TuneGarages.At(car:GetPivot().Position) else nil
-				local tier = bay and bay.tier
-				if player:GetAttribute("GarageTier") ~= tier then
-					local entering = tier ~= nil and player:GetAttribute("GarageTier") == nil
-					player:SetAttribute("GarageTier", tier)
-					player:SetAttribute("GarageName", bay and bay.name)
-					if entering then
-						task.spawn(payday, player)
+				if car and not visits[player] then
+					local pos = car:GetPivot().Position
+					for _, garage in garages do
+						local zone = garage.zone
+						local p = zone.CFrame:PointToObjectSpace(pos)
+						local half = zone.Size / 2
+						if math.abs(p.X) <= half.X and math.abs(p.Y) <= half.Y and math.abs(p.Z) <= half.Z then
+							inZone[player] = garage
+							break
+						end
 					end
+				end
+			end
+			for _, player in Players:GetPlayers() do
+				local garage = inZone[player]
+				local car = Contract.GetPlayerCar(player)
+				if garage and car and os.clock() >= (cooldownUntil[player] or 0) then
+					local why = refused(player, car, garage)
+					player:SetAttribute("TuneZoneMsg", why)
+					if not why and not car:GetAttribute(Contract.Attributes.Wrecked) then
+						task.spawn(enter, player, car, garage)
+					end
+				elseif not garage and player:GetAttribute("TuneZoneMsg") ~= nil then
+					player:SetAttribute("TuneZoneMsg", nil)
 				end
 			end
 		end
 	end)
+end
+
+-- Studio / tests: the player's current bay model, if any.
+function TuneGarages.BayOf(player: Player): Model?
+	local visit = visits[player]
+	return visit and visit.bay
 end
 
 return TuneGarages

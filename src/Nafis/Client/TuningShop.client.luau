@@ -118,6 +118,12 @@ local function button(parent: Instance, text: string, color: Color3, width: numb
 		Parent = parent,
 	})
 	make("UICorner", { CornerRadius = UDim.new(0, 6), Parent = b })
+	-- Lit from above: a light-to-dark bevel over whatever colour the button has.
+	make("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(180, 180, 194)),
+		Parent = b,
+	})
 	return b
 end
 
@@ -284,6 +290,7 @@ end
 -- garage panel's TUNE button fires "OpenTuning". A garage tunes cars of its tier and below; the
 -- server checks the same (Server/TuningShop garageBlocked).
 local UiKit = require(player:WaitForChild("PlayerScripts"):WaitForChild("Abdur"):WaitForChild("UiKit")) :: any
+UiKit.Polish(panel, 10) -- shading, lit rim and the passing glint (Abdur's UiKit)
 local tuneButton: TextButton = UiKit.MenuButton("TuneButton", "TUNE", "T", 8)
 tuneButton.BackgroundColor3 = C.Accent
 tuneButton.BackgroundTransparency = 0
@@ -720,6 +727,17 @@ local function setCamera(on: boolean)
 			* dist
 		local eye = target + cf.Rotation * offset
 		local want = CFrame.lookAt(eye, target)
+		-- The panel covers the left of the screen: slide the view sideways so the car sits in
+		-- the middle of the free space to its right instead of half under the panel.
+		local screen = cam.ViewportSize
+		if panel.Visible and screen.X > 0 then
+			local panelRight = panel.AbsolutePosition.X + panel.AbsoluteSize.X
+			local freeCentre = (panelRight + screen.X) / 2
+			local shiftPx = freeCentre - screen.X / 2
+			local halfHeight = math.tan(math.rad(cam.FieldOfView) / 2) * dist
+			local worldPerPx = 2 * halfHeight / screen.Y
+			want *= CFrame.new(-shiftPx * worldPerPx, 0, 0)
+		end
 		cam.CFrame = cam.CFrame:Lerp(want, if sweep > 0 then 0.12 else 0.18)
 	end)
 end
@@ -1719,8 +1737,10 @@ RunService.Heartbeat:Connect(function()
 		end
 	end
 	tuneButton.Visible = inGarage and not isOpen and not player:GetAttribute("InMenu")
+	-- Never over one of Abdur's big panels (LocalPlayer "AbdurPanelOpen").
+	local panelUp = player:GetAttribute("AbdurPanelOpen") == true
 	if os.clock() < hintFlash then
-		hint.Visible = not isOpen
+		hint.Visible = not isOpen and not panelUp
 		return
 	end
 	if inGarage and not isOpen and not player:GetAttribute("InMenu") then
@@ -1735,7 +1755,7 @@ RunService.Heartbeat:Connect(function()
 			elseif c and not stopped(c) then `{where}  ·  stop to tune`
 			else `{where}  ·  press TUNE (T) to tune your car`
 		hint.TextColor3 = if why then C.Bad else C.Text
-		hint.Visible = true
+		hint.Visible = not panelUp
 	else
 		hint.Visible = false
 	end

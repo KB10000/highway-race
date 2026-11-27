@@ -6,6 +6,7 @@
 --
 -- Rules: own car, tyres actually blown, not wrecked, under TyreRepairMaxMph, enough cash.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
@@ -15,7 +16,10 @@ local Names = require(AbdurShared.Names)
 
 local TyreRepair = {}
 
-local function repair(player: Player): (boolean, string)
+-- One repair at a time per player: a double press must not charge twice (the spend can yield).
+local busy: { [Player]: boolean } = {}
+
+local function repairOnce(player: Player): (boolean, string)
 	local car = Contract.GetPlayerCar(player)
 	if not car or not car:GetAttribute(Contract.Attributes.TyresBlown) then
 		return false, "Your tyres are fine"
@@ -36,6 +40,20 @@ local function repair(player: Player): (boolean, string)
 	return true, `Tyres repaired  -${cost}`
 end
 
+local function repair(player: Player): (boolean, string)
+	if busy[player] then
+		return false, "Already repairing"
+	end
+	busy[player] = true
+	local ok, result, message = pcall(repairOnce, player)
+	busy[player] = nil
+	if not ok then
+		warn(`[TyreRepair] repair failed for {player.Name}: {result}`)
+		return false, "Something went wrong"
+	end
+	return result, message
+end
+
 function TyreRepair.Start()
 	local remote = Instance.new("RemoteFunction")
 	remote.Name = Names.Remotes.TyreRepair
@@ -43,6 +61,9 @@ function TyreRepair.Start()
 		return repair(player)
 	end
 	remote.Parent = AbdurShared:WaitForChild("Remotes")
+	Players.PlayerRemoving:Connect(function(player)
+		busy[player] = nil
+	end)
 end
 
 return TyreRepair

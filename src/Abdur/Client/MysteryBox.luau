@@ -1062,8 +1062,12 @@ function MysteryBox.Start()
 		end
 		peeking = true
 		panel.Visible = false
-		task.delay(3.5, function()
+		-- The camera swings to a side view (Nafis's CarCamera) and the HUD stays away
+		-- (UiKit.HideWhenBusy), so the effect is in clear view.
+		player:SetAttribute("CarShowcase", true)
+		task.delay(4, function()
 			peeking = false
+			player:SetAttribute("CarShowcase", nil)
 			if mode == "Boost" and not spinning then
 				panel.Visible = true
 			end

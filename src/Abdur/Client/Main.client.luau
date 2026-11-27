@@ -23,6 +23,7 @@ local Settings = require(script.Parent.Settings)
 local Tutorial = require(script.Parent.Tutorial)
 local Unstick = require(script.Parent.Unstick)
 local TyreRepair = require(script.Parent.TyreRepair)
+local TuneBay = require(script.Parent.TuneBay)
 local WantedFX = require(script.Parent.WantedFX)
 
 require(game:GetService("ReplicatedStorage"):WaitForChild("Abdur"):WaitForChild("Quality")).Start() -- graphics budget (phones / low graphics: fewer lights, no bloom)
@@ -33,6 +34,7 @@ PoliceRadar.Start()
 ScreenLights.Start()
 WantedFX.Start() -- wanted-level vignette / colour grade / searchlight glare / arrival kicks
 GarageShop.Start()
+task.spawn(TuneBay.Start) -- tuning shop doors, your private bay (other cars muted), LEAVE GARAGE
 Career.Start()
 MysteryBox.Start() -- car spins by rarity (BOX button, B key)
 PaintFX.Start() -- animated rare paints (chameleon, galaxy, glow, void, rainbow) on every car

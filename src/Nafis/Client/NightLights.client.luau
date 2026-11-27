@@ -352,6 +352,13 @@ local function nightLens(head: BasePart, day: Color3): Color3
 	end
 	return HEAD_GLOW
 end
+-- The cone runs from the lamps in the car's forward direction. A camera out in front of the car
+-- looks straight into it, and the translucent ribbon washes out the whole front, so skip it then.
+local function cameraAhead(rig: Rig, body: BasePart, camPos: Vector3): boolean
+	local beamDir = body.CFrame.LookVector * -rig.forward
+	return (camPos - body.Position):Dot(beamDir) > 0
+end
+
 local function updateCars(night: boolean, camPos: Vector3)
 	local budget = Quality.Get()
 	local mine = Contract.GetPlayerCar(Players.LocalPlayer)
@@ -400,7 +407,7 @@ local function updateCars(night: boolean, camPos: Vector3)
 			setRig(
 				rig,
 				on,
-				lit and i <= budget.cones and d < CONE_RADIUS,
+				lit and i <= budget.cones and d < CONE_RADIUS and not cameraAhead(rig, body, camPos),
 				night and not broken and i <= budget.tails and d < TAIL_RADIUS
 			)
 			if on then

@@ -3,6 +3,7 @@
 -- the shared menu-button bar (GARAGE / TOP / SETTINGS / HOW TO).
 
 local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local UiKit = {}
@@ -101,6 +102,106 @@ function UiKit.Glass(panel: GuiObject, radius: number)
 	edge.Parent = panel
 end
 
+-- Glint: a soft diagonal band of light that sweeps across `target` (under its children, so
+-- it never covers text or eats clicks). Auto sweeps repeat every few seconds while the
+-- target is on screen; otherwise call the returned function (e.g. on hover).
+local autoShines: { { frame: Frame, target: GuiObject } } = {}
+local shineLoop = false
+local SHINE_INFO = TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
+function UiKit.Shine(target: GuiObject, radius: number, auto: boolean?): () -> ()
+	local frame = Instance.new("Frame")
+	frame.Name = "Shine"
+	frame.Size = UDim2.fromScale(1, 1)
+	frame.BackgroundColor3 = Color3.new(1, 1, 1)
+	frame.BorderSizePixel = 0
+	frame.Active = false
+	frame.ZIndex = 0 -- under the target's own children
+	UiKit.Corner(frame, radius)
+	local band = Instance.new("UIGradient")
+	band.Rotation = 22
+	band.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.42, 1),
+		NumberSequenceKeypoint.new(0.5, 0.8),
+		NumberSequenceKeypoint.new(0.58, 1),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	band.Offset = Vector2.new(-1, 0)
+	band.Parent = frame
+	frame.Parent = target
+	local function sweep()
+		band.Offset = Vector2.new(-1, 0)
+		TweenService:Create(band, SHINE_INFO, { Offset = Vector2.new(1, 0) }):Play()
+	end
+	if auto then
+		table.insert(autoShines, { frame = frame, target = target })
+		if not shineLoop then
+			shineLoop = true
+			task.spawn(function()
+				while true do
+					task.wait(4.5)
+					for i = #autoShines, 1, -1 do
+						local entry = autoShines[i]
+						if not entry.frame.Parent then
+							table.remove(autoShines, i)
+						elseif entry.target.Visible then
+							local gradient = entry.frame:FindFirstChildOfClass("UIGradient")
+							if gradient then
+								gradient.Offset = Vector2.new(-1, 0)
+								TweenService:Create(gradient, SHINE_INFO, { Offset = Vector2.new(1, 0) }):Play()
+							end
+						end
+					end
+				end
+			end)
+		end
+	end
+	return sweep
+end
+
+-- Finish for a big panel: top-lit shading (lighter top, deeper bottom), a gradient rim that
+-- catches the light along the top edge, and the periodic glint. Keeps what the panel
+-- already has (its own UIGradient / UIStroke are reused, not doubled).
+function UiKit.Polish(panel: GuiObject, radius: number?)
+	if panel:GetAttribute("AbdurPolished") then
+		return
+	end
+	panel:SetAttribute("AbdurPolished", true)
+	local r = radius or 12
+	if not panel:FindFirstChildOfClass("UIGradient") then
+		local shade = Instance.new("UIGradient")
+		shade.Name = "Shade"
+		shade.Rotation = 90
+		shade.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(215, 215, 228)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 150, 170)),
+		})
+		shade.Parent = panel
+	end
+	local rim = panel:FindFirstChildOfClass("UIStroke")
+	if not rim then
+		local made = Instance.new("UIStroke")
+		made.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		made.Thickness = 1.5
+		made.Color = Color3.fromRGB(120, 120, 140)
+		made.Parent = panel
+		rim = made
+	end
+	local rimStroke = rim :: UIStroke
+	if not rimStroke:FindFirstChildOfClass("UIGradient") then
+		local glow = Instance.new("UIGradient")
+		glow.Rotation = 90
+		glow.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 236, 160)),
+			ColorSequenceKeypoint.new(0.35, Color3.fromRGB(200, 200, 215)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(70, 70, 86)),
+		})
+		glow.Parent = rimStroke
+	end
+	UiKit.Shine(panel, r, true)
+end
+
 -- Smoothly counts a label up/down to `value` (score, cash). `format` turns the number
 -- into text. Re-targeting mid-count continues from the number currently shown.
 local counters: { [Instance]: { value: NumberValue, tween: Tween? } } = {}
@@ -155,6 +256,14 @@ function UiKit.Button(props: { [string]: any }): TextButton
 		(button :: any)[key] = value
 	end
 	UiKit.Corner(button, 8)
+	-- Bevel: lit from above. Multiplies whatever BackgroundColor3 the caller sets.
+	local shade = Instance.new("UIGradient")
+	shade.Name = "Shade"
+	shade.Rotation = 90
+	shade.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(185, 185, 198))
+	shade.Parent = button
+	local glint = UiKit.Shine(button, 8)
+	button.MouseEnter:Connect(glint)
 	local padding = Instance.new("UIPadding")
 	padding.PaddingTop = UDim.new(0, 6)
 	padding.PaddingBottom = UDim.new(0, 6)
@@ -179,7 +288,17 @@ local function getMenu(): Frame
 	end
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "AbdurMenu"
-	UiKit.HideInMenu(gui) -- the side buttons stay off while Nafis's main menu is up
+	-- The side buttons stay off while Nafis's main menu is up and while tuning (the tuning
+	-- screen is its own full mode; its CLOSE gets you back).
+	do
+		local player = Players.LocalPlayer
+		local function apply()
+			gui.Enabled = player:GetAttribute("InMenu") ~= true and player:GetAttribute("InTuning") ~= true
+		end
+		apply()
+		player:GetAttributeChangedSignal("InMenu"):Connect(apply)
+		player:GetAttributeChangedSignal("InTuning"):Connect(apply)
+	end
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 4
 	gui:SetAttribute("Owner", "Abdur")
@@ -294,19 +413,76 @@ end
 -- One big panel at a time (Garage, Career, Settings, How to play): when a registered
 -- panel becomes visible, the others close. Play-test screenshot 2026-11-11: Career opened
 -- on top of the Garage and both stayed up.
+-- While one is up, LocalPlayer "AbdurPanelOpen" is true and the HUD steps aside
+-- (UiKit.HideWhenBusy), so nothing draws over or under the panel. None opens over Nafis's
+-- tuning screen (LocalPlayer "InTuning"), and starting tuning closes them.
 local exclusivePanels: { GuiObject } = {}
+local function refreshBusy()
+	local open = false
+	for _, panel in exclusivePanels do
+		if panel.Visible then
+			open = true
+		end
+	end
+	local player = Players.LocalPlayer
+	-- A car showcase (the NITRO preview's side view) keeps the screen clear too.
+	open = open or player:GetAttribute("CarShowcase") == true
+	if (player:GetAttribute("AbdurPanelOpen") == true) ~= open then
+		player:SetAttribute("AbdurPanelOpen", open or nil)
+	end
+end
+local tuningWatched = false
 function UiKit.ExclusivePanel(panel: GuiObject)
 	table.insert(exclusivePanels, panel)
+	UiKit.Polish(panel, 14)
+	local player = Players.LocalPlayer
+	if not tuningWatched then
+		tuningWatched = true
+		player:GetAttributeChangedSignal("InTuning"):Connect(function()
+			if player:GetAttribute("InTuning") then
+				for _, other in exclusivePanels do
+					other.Visible = false
+				end
+			end
+		end)
+		player:GetAttributeChangedSignal("CarShowcase"):Connect(refreshBusy)
+	end
 	panel:GetPropertyChangedSignal("Visible"):Connect(function()
-		if not panel.Visible then
-			return
-		end
-		for _, other in exclusivePanels do
-			if other ~= panel and other.Visible then
-				other.Visible = false
+		if panel.Visible then
+			if player:GetAttribute("InTuning") then
+				panel.Visible = false -- finish tuning first
+				return
+			end
+			for _, other in exclusivePanels do
+				if other ~= panel and other.Visible then
+					other.Visible = false
+				end
 			end
 		end
+		refreshBusy()
 	end)
+end
+
+-- Closes whichever big panel is open (before something else takes the screen, e.g. the coach).
+function UiKit.CloseAllPanels()
+	for _, panel in exclusivePanels do
+		panel.Visible = false
+	end
+end
+
+-- HUD pieces: hidden while Nafis's main menu is up, while a big panel is open and while
+-- tuning, so they never sit on top of (or peek out from under) a panel.
+function UiKit.HideWhenBusy(gui: ScreenGui)
+	local player = Players.LocalPlayer
+	local function apply()
+		gui.Enabled = player:GetAttribute("InMenu") ~= true
+			and player:GetAttribute("AbdurPanelOpen") ~= true
+			and player:GetAttribute("InTuning") ~= true
+	end
+	apply()
+	player:GetAttributeChangedSignal("InMenu"):Connect(apply)
+	player:GetAttributeChangedSignal("AbdurPanelOpen"):Connect(apply)
+	player:GetAttributeChangedSignal("InTuning"):Connect(apply)
 end
 
 -- Nafis's main menu buttons set LocalPlayer "OpenPanel" = "Garage" | "Career" | "Settings"

@@ -45,6 +45,25 @@ Unstick.Start() -- "Stuck? Press R": puts a wedged car back on the nearest lane 
 TyreRepair.Start() -- pay to repair blown tyres from spike strips (Contract.SpendCash)
 DistrictBuilder.Start() -- fills MapPlan's blocks: downtown towers, industry, hoods, ghettos, suburbs, farms, fields
 TuneGarages.Start() -- GarageTier / GarageName while a car is in a tuning garage (built by DistrictBuilder)
+-- Map dots (Abdur 2026-11-26: "show other players on the map as dots"): every player's position
+-- once a second as player attribute "AbdurMapPos", so Nafis/Client/MapGui can draw players whose
+-- character isn't streamed in on your client. Frozen while in a private tuning bay (off the map).
+task.spawn(function()
+	local Contract = require(ReplicatedStorage.Shared.Contract)
+	while true do
+		task.wait(1)
+		for _, p in Players:GetPlayers() do
+			if not p:GetAttribute("TuneBay") then
+				local car = Contract.GetPlayerCar(p)
+				local root = p.Character and p.Character.PrimaryPart
+				p:SetAttribute(
+					"AbdurMapPos",
+					if car then car:GetPivot().Position elseif root then root.Position else nil
+				)
+			end
+		end
+	end
+end)
 require(script.Parent.ShadowPass).Start() -- after the districts: small / neon / see-through props stop casting shadows
 
 -- The live coach (Client/Tutorial) asks for a short 1-star chase to teach escaping. Only

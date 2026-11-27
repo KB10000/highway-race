@@ -118,10 +118,19 @@ function PoliceRadar.Start()
 	gui.Enabled = false
 	gui.DisplayOrder = 3 -- with the minimap (MapGui), under the menus
 	local wanted = false
-	-- Off while Nafis's main menu is up (and only on while wanted).
-	Players.LocalPlayer:GetAttributeChangedSignal("InMenu"):Connect(function()
-		gui.Enabled = wanted and Players.LocalPlayer:GetAttribute("InMenu") ~= true
-	end)
+	-- Off while Nafis's main menu, a big panel or the tuning screen is up (and only on
+	-- while wanted).
+	local function busy(): boolean
+		local me = Players.LocalPlayer
+		return me:GetAttribute("InMenu") == true
+			or me:GetAttribute("AbdurPanelOpen") == true
+			or me:GetAttribute("InTuning") == true
+	end
+	for _, name in { "InMenu", "AbdurPanelOpen", "InTuning" } do
+		Players.LocalPlayer:GetAttributeChangedSignal(name):Connect(function()
+			gui.Enabled = wanted and not busy()
+		end)
+	end
 	gui:SetAttribute("Owner", Names.Owner)
 
 	local frame = Instance.new("Frame")
@@ -325,7 +334,7 @@ function PoliceRadar.Start()
 
 	wantedRemote.OnClientEvent:Connect(function(state: Names.WantedState)
 		wanted = state.stars > 0
-		gui.Enabled = wanted and Players.LocalPlayer:GetAttribute("InMenu") ~= true
+		gui.Enabled = wanted and not busy()
 	end)
 
 	local function hideChips()

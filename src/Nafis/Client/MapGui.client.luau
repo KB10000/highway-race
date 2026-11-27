@@ -769,6 +769,157 @@ local zoom = 1
 local pan = Vector2.zero -- full map: screen offset of the world canvas's top-left corner
 local waypoint: Vector2? = nil
 
+------------------------------------------------------------------------------------------------
+-- GPS route to the waypoint (Abdur 2026-11-26: "make the map follow a route like a gps would on
+-- google maps" + "a measurement of distance until you reach your pinged area within the game").
+-- Abdur's Shared/MapRoute finds the shortest drive over MapPlan's roads. The route is drawn on
+-- both maps under the blips and re-planned when you leave it; the distance still to drive shows
+-- on the minimap pill, by the waypoint on the full map, and on a beacon standing at the spot.
+
+local MapRoute = require(ReplicatedStorage.Abdur:WaitForChild("MapRoute"))
+local RoutePlan = require(ReplicatedStorage.Abdur:WaitForChild("MapPlan"))
+local STUDS_TO_M = 0.28
+local ROUTE_OFF = 90 -- studs off the route before it is planned again
+local routeGraph: MapRoute.Graph? = nil
+local routePts: { MapRoute.Pt } = {} -- plan space (x, a): world X = x, world Z = -a
+local routeFor: Vector2? = nil
+local routeSeg = 1
+local routeLeft = 0 -- studs still to drive
+local nextRouteCheck = 0
+
+local function distanceText(studs: number): string
+	local metres = studs * STUDS_TO_M
+	return if metres >= 1000 then string.format("%.1f km", metres / 1000) else string.format("%d m", metres)
+end
+
+local function drawRoute(canvas: Frame, scale: number, width: number)
+	local layer = canvas:FindFirstChild("GpsRoute")
+	if not layer then
+		layer = make("Frame", {
+			Name = "GpsRoute",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			ZIndex = 40, -- over the roads (their ZIndex stays under 20)
+			Parent = canvas,
+		})
+	end
+	(layer :: Frame):ClearAllChildren()
+	local last: Vector2? = nil
+	for i, q in routePts do
+		local p = Vector2.new(q[1], -q[2])
+		if not last then
+			last = p
+		elseif (p - last).Magnitude >= 40 or i == #routePts then
+			local from = last :: Vector2
+			local d = p - from
+			local mid = (p + from) / 2
+			make("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromOffset((mid.X - B.x0) * scale, (mid.Y - B.z0) * scale),
+				Size = UDim2.fromOffset(math.max((d.Magnitude + width) * scale, 2), math.max(width * scale, 2)),
+				Rotation = math.deg(math.atan2(d.Y, d.X)),
+				BackgroundColor3 = C.Waypoint,
+				BorderSizePixel = 0,
+				ZIndex = 41,
+				Parent = layer,
+			})
+			last = p
+		end
+	end
+end
+
+local function redrawRoute()
+	drawRoute(miniWorld, MINI_BASE, 90)
+	drawRoute(fullWorld, FULL_BASE, 70)
+end
+
+-- Plans (or re-plans) the route when the waypoint changes or you drive off it, and keeps the
+-- distance left up to date. `me` is your world (X, Z).
+local function updateRoute(me: Vector2, now: number)
+	if not waypoint then
+		if #routePts > 0 then
+			routePts = {}
+			redrawRoute()
+		end
+		routeFor = nil
+		return
+	end
+	local off = math.huge
+	if #routePts > 1 then
+		off, routeSeg = MapRoute.Progress(routePts, me.X, -me.Y)
+	end
+	if routeFor ~= waypoint or (off > ROUTE_OFF and now >= nextRouteCheck) then
+		nextRouteCheck = now + 1
+		if not routeGraph then
+			local plan = RoutePlan.Get()
+			routeGraph = MapRoute.Build(plan.roads, plan.junctions)
+		end
+		local target = waypoint :: Vector2
+		local r = MapRoute.Find(routeGraph :: MapRoute.Graph, me.X, -me.Y, target.X, -target.Y)
+		routePts = if r then r.points else { { me.X, -me.Y }, { target.X, -target.Y } }
+		routeFor = waypoint
+		routeSeg = 1
+		redrawRoute()
+	elseif not fullWorld:FindFirstChild("GpsRoute") or not miniWorld:FindFirstChild("GpsRoute") then
+		redrawRoute() -- a map was (re)drawn and took the route layer with it
+	end
+	routeLeft = MapRoute.Remaining(routePts, routeSeg, me.X, -me.Y)
+end
+
+-- The beacon at the waypoint in the world: a tall light with the distance on it (local only).
+local beacon = make("Part", {
+	Name = "WaypointBeacon",
+	Anchored = true,
+	CanCollide = false,
+	CanQuery = false,
+	CanTouch = false,
+	CastShadow = false,
+	Material = Enum.Material.Neon,
+	Color = C.Waypoint,
+	Transparency = 0.45,
+	Size = Vector3.new(2.5, 300, 2.5),
+})
+local beaconLabel = make("BillboardGui", {
+	Size = UDim2.fromOffset(170, 44),
+	StudsOffsetWorldSpace = Vector3.new(0, -130, 0),
+	AlwaysOnTop = true,
+	LightInfluence = 0,
+	Parent = beacon,
+})
+local beaconText = make("TextLabel", {
+	Size = UDim2.fromScale(1, 1),
+	BackgroundColor3 = C.Panel,
+	BackgroundTransparency = 0.2,
+	Font = Enum.Font.GothamBlack,
+	TextSize = 18,
+	TextColor3 = C.Text,
+	Text = "",
+	Parent = beaconLabel,
+})
+make("UICorner", { CornerRadius = UDim.new(1, 0), Parent = beaconText })
+make("UIStroke", { Color = C.Waypoint, Thickness = 2, Parent = beaconText })
+local beaconFor: Vector2? = nil
+
+local function updateBeacon()
+	if not waypoint then
+		beacon.Parent = nil
+		beaconFor = nil
+		return
+	end
+	if beaconFor ~= waypoint then
+		beaconFor = waypoint
+		local w = waypoint :: Vector2
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = { beacon, player.Character :: Instance }
+		local hit = workspace:Raycast(Vector3.new(w.X, 1500, w.Y), Vector3.new(0, -3000, 0), params)
+		local y = if hit then hit.Position.Y else Highway.Origin.Y
+		beacon.CFrame = CFrame.new(w.X, y + 150, w.Y)
+		beacon.Parent = workspace
+	end
+	beaconText.Text = `▼  {distanceText(routeLeft)}`
+end
+
 local function bucketKey(x: number, z: number): string
 	return `{math.floor(x / BUCKET)},{math.floor(z / BUCKET)}`
 end
@@ -917,24 +1068,30 @@ centreButton.Activated:Connect(function()
 end)
 
 -- Drag to pan, wheel to zoom, a click (no drag) drops or clears the waypoint.
+-- Input positions start below the top bar, but this ScreenGui ignores the inset: add it back,
+-- or the waypoint lands one top-bar height above the cursor (Abdur 2026-11-26: "the ping goes
+-- above the cursor instead of on it").
+local function screenAt(input: InputObject): Vector2
+	return Vector2.new(input.Position.X, input.Position.Y) + GuiService:GetGuiInset()
+end
 local dragFrom: Vector2? = nil
 local panFrom = Vector2.zero
 local dragged = false
 full.InputBegan:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-		dragFrom = Vector2.new(input.Position.X, input.Position.Y)
+		dragFrom = screenAt(input)
 		panFrom = pan
 		dragged = false
 	end
 end)
 full.InputChanged:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseWheel then
-		zoomAt(if input.Position.Z > 0 then 1.25 else 0.8, Vector2.new(input.Position.X, input.Position.Y))
+		zoomAt(if input.Position.Z > 0 then 1.25 else 0.8, screenAt(input))
 	elseif
 		dragFrom
 		and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch)
 	then
-		local now = Vector2.new(input.Position.X, input.Position.Y)
+		local now = screenAt(input)
 		if (now - dragFrom).Magnitude > 6 then
 			dragged = true
 		end
@@ -947,8 +1104,8 @@ end)
 full.InputEnded:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 		if dragFrom and not dragged then
-			local at = toWorld(Vector2.new(input.Position.X, input.Position.Y))
-			if waypoint and (toScreen(waypoint) - Vector2.new(input.Position.X, input.Position.Y)).Magnitude < 18 then
+			local at = toWorld(screenAt(input))
+			if waypoint and (toScreen(waypoint) - screenAt(input)).Magnitude < 18 then
 				waypoint = nil
 			else
 				waypoint = at
@@ -1091,6 +1248,22 @@ local fullYou = make("TextLabel", {
 })
 local fullWaypoint = blip(fullOverlay, C.Waypoint, "", 16, 350, true)
 fullWaypoint.Rotation = 45
+local fullRouteInfo = make("TextLabel", { -- distance along the route, over the waypoint
+	AnchorPoint = Vector2.new(0.5, 1),
+	Size = UDim2.fromOffset(0, 20),
+	AutomaticSize = Enum.AutomaticSize.X,
+	BackgroundColor3 = C.Panel,
+	BackgroundTransparency = 0.15,
+	Font = Enum.Font.GothamBold,
+	Text = "",
+	TextSize = 13,
+	TextColor3 = C.Text,
+	Visible = false,
+	ZIndex = 352,
+	Parent = fullOverlay,
+})
+make("UICorner", { CornerRadius = UDim.new(1, 0), Parent = fullRouteInfo })
+make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), Parent = fullRouteInfo })
 
 local function setTag(f: Frame, text: string)
 	local t = f:FindFirstChild("Tag")
@@ -1123,7 +1296,9 @@ RunService.Heartbeat:Connect(function(dt)
 		gatherHotspots()
 	end
 	local focus = focusPosition()
-	local hidden = player:GetAttribute("InMenu") or player:GetAttribute("InTuning")
+	local hidden = player:GetAttribute("InMenu")
+		or player:GetAttribute("InTuning")
+		or player:GetAttribute("AbdurPanelOpen") -- a big panel is up (Abdur's UiKit)
 	miniHolder.Visible = not full.Visible and focus ~= nil and not hidden
 	if not focus then
 		return
@@ -1222,13 +1397,20 @@ RunService.Heartbeat:Connect(function(dt)
 	finish(fullPolice)
 	finish(fullHeli)
 
-	-- Other players: a coloured blip with their name (held on the rim of the minimap).
+	-- Other players: a coloured blip with their name (held on the rim of the minimap). Far-away
+	-- characters aren't streamed in, so fall back on the position Abdur's server publishes every
+	-- second (player attribute "AbdurMapPos"; Abdur 2026-11-26: "show other players on the map").
 	for _, other in Players:GetPlayers() do
 		if other ~= player then
 			local character = other.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart")
-			if root and root:IsA("BasePart") then
-				local at = flat(root.Position)
+			local published = other:GetAttribute("AbdurMapPos")
+			local pos = if root and root:IsA("BasePart")
+				then root.Position
+				elseif typeof(published) == "Vector3" then published
+				else nil
+			if pos then
+				local at = flat(pos)
 				local color = playerColor(other.UserId)
 				local p, r = miniAt(at)
 				if r > edge then
@@ -1339,7 +1521,13 @@ RunService.Heartbeat:Connect(function(dt)
 	finish(miniTraps.Spikes)
 	finish(miniTraps.Roadblock)
 
-	-- Waypoint: on the circle, or held on its rim with the distance under the minimap.
+	-- Waypoint: on the circle, or held on its rim with the distance (along the GPS route) under
+	-- the minimap.
+	if waypoint and (waypoint - me).Magnitude < 60 then
+		waypoint = nil -- arrived
+	end
+	updateRoute(me, now)
+	updateBeacon()
 	if waypoint then
 		local p, r = miniAt(waypoint)
 		if r > edge then
@@ -1347,14 +1535,8 @@ RunService.Heartbeat:Connect(function(dt)
 		end
 		miniWaypoint.Visible = true
 		miniWaypoint.Position = UDim2.fromOffset(p.X, p.Y)
-		local metres = (waypoint - me).Magnitude * 0.28
-		miniInfo.Text = if metres >= 1000
-			then string.format("Waypoint  %.1f km", metres / 1000)
-			else string.format("Waypoint  %d m", metres)
+		miniInfo.Text = `Waypoint  {distanceText(routeLeft)}`
 		miniInfo.Visible = true
-		if (waypoint - me).Magnitude < 60 then
-			waypoint = nil -- arrived
-		end
 	else
 		miniWaypoint.Visible = false
 		miniInfo.Text = ""
@@ -1367,9 +1549,12 @@ RunService.Heartbeat:Connect(function(dt)
 		fullYou.Position = UDim2.fromOffset(q.X, q.Y)
 		fullYou.Rotation = math.deg(carYaw)
 		fullWaypoint.Visible = waypoint ~= nil
+		fullRouteInfo.Visible = waypoint ~= nil
 		if waypoint then
 			local w = toScreen(waypoint)
 			fullWaypoint.Position = UDim2.fromOffset(w.X, w.Y)
+			fullRouteInfo.Position = UDim2.fromOffset(w.X, w.Y - 14)
+			fullRouteInfo.Text = distanceText(routeLeft)
 		end
 		-- Zoomed out, only the big names stay (the rest would pile up on each other).
 		local MAJOR = { DOWNTOWN = true, ["NORTH WOODS"] = true, ["SOUTH WOODS"] = true, ["THE BELTWAY"] = true }
