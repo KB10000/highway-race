@@ -65,9 +65,52 @@ local function getCarsFolder(): Folder
 	return folder
 end
 
+-- Stands a rider up beside the car at their own size (the car is going away, or they got out).
+local function dropPassenger(rider: Player, car: Model)
+	local character = rider.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not character or not humanoid then
+		return
+	end
+	local seat = humanoid.SeatPart
+	-- Where to stand them, worked out now (the car may be destroyed right after this yields).
+	local body = car.PrimaryPart
+	local target: CFrame? = nil
+	if body then
+		local width = car:GetExtentsSize().X
+		local side = if seat and body.CFrame:PointToObjectSpace(seat.Position).X > 0 then 1 else -1
+		target = body.CFrame * CFrame.new(side * (width / 2 + 2.5), 3, 0)
+	end
+	humanoid.Sit = false
+	if seat then
+		local weld = seat:FindFirstChild("SeatWeld")
+		if weld then
+			weld:Destroy()
+		end
+		if seat:IsA("Seat") and seat.Name == "PassengerSeat" then
+			seat.Disabled = true
+		end
+	end
+	task.wait()
+	local baseScale = character:GetAttribute("BaseScale")
+	if typeof(baseScale) == "number" and math.abs(character:GetScale() - baseScale) > 1e-3 then
+		character:ScaleTo(baseScale)
+	end
+	if target then
+		character:PivotTo(target)
+	end
+end
+
 local function destroyCar(player: Player)
 	local car = cars[player]
 	if car then
+		for _, seat in car:GetChildren() do
+			local occupant = seat:IsA("Seat") and seat.Occupant
+			local rider = occupant and Players:GetPlayerFromCharacter(occupant.Parent)
+			if rider then
+				task.spawn(dropPassenger, rider, car)
+			end
+		end
 		car:Destroy()
 	end
 	cars[player] = nil
@@ -422,7 +465,11 @@ local function spawnCar(player: Player)
 		then CarConfig.Paints[paint]
 		else colors[(player.UserId % #colors) + 1]
 	player:SetAttribute("SpawnFade", os.clock()) -- Client/LobbyFade: black, then fade in
-	local car = CarBuilder.BuildPlayerCar(pickSpawn(player), vehicle.Size, color, CarConfig.SkinFor(vehicleId))
+	-- Passenger seats: the real car's seating minus the driver (the Bastion's gunner seat counts).
+	local passengers =
+		math.max((tonumber((vehicle :: any).Seats) or 4) - 1 - (if vehicleId == "Bastion" then 1 else 0), 0)
+	local car =
+		CarBuilder.BuildPlayerCar(pickSpawn(player), vehicle.Size, color, CarConfig.SkinFor(vehicleId), passengers)
 	car.Name = `PlayerCar_{player.UserId}`
 	car:SetAttribute("VehicleId", vehicleId)
 	-- Garage upgrades: read by the client controller (Engine, Grip), CarDamage (Armor)
@@ -492,11 +539,21 @@ local function spawnCar(player: Player)
 	car:SetAttribute("SpawnedAt", os.clock()) -- Server/CarDamage: no damage for the first moments
 	car:SetAttribute("Owner", "Nafis")
 	CollectionService:AddTag(car, Contract.Tags.PlayerCar)
-	-- Not Atomic streaming: the server seats the driver straight away, and an Atomic car had not
-	-- reached the driver's client yet, so they stood beside it shrunk and couldn't get in
-	-- (2026-11-26). Other players' silence was fixed in CarSounds (it keeps waiting for parts).
+	-- Streaming (LihFolk "Vehicles and StreamingEnabled"): other players get the car whole or not
+	-- at all (Atomic), and the driver's own car is persistent for them, so it never streams out
+	-- from under them and is on their client before they are seated. Plain Atomic without the
+	-- persistent driver left them standing beside it, shrunk (2026-11-26).
+	car.ModelStreamingMode = Enum.ModelStreamingMode.PersistentPerPlayer
+	car:AddPersistentPlayer(player)
 	car.Parent = getCarsFolder()
 	cars[player] = car
+	-- Give the driver's client a moment to receive the car (and the ground around it) first.
+	local spawnAt = car:GetPivot().Position
+	pcall(player.RequestStreamAroundAsync, player, spawnAt, 3)
+	task.wait(0.3)
+	if car.Parent == nil or cars[player] ~= car then
+		return
+	end
 
 	local body = car.PrimaryPart
 	local seat = car:FindFirstChildOfClass("VehicleSeat")
@@ -603,7 +660,116 @@ doorRemote.Name = "Nafis_CarDoor"
 doorRemote.Parent = remotes
 local lastDoor: { [Player]: number } = {}
 -- lihfolk-ignore: remote-unvalidated-args (action is checked against "Exit" / "Enter" on the first line)
-doorRemote.OnServerEvent:Connect(function(player: Player, action: any)
+-- Riding along (Nafis 2026-11-27): "Ride" + another player's car model -> a free passenger seat
+-- (seats match the real car). "Exit" while riding -> stand up beside the car. The car owner
+-- drives; riders only sit, fitted to the cabin like the driver.
+local function isPlayerCar(car: any): boolean
+	if
+		typeof(car) ~= "Instance"
+		or not car:IsA("Model")
+		or not CollectionService:HasTag(car, Contract.Tags.PlayerCar)
+	then
+		return false
+	end
+	for _, owned in cars do
+		if owned == car then
+			return true
+		end
+	end
+	return false
+end
+local function ride(player: Player, car: Model)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not character or not humanoid or humanoid.Health <= 0 or humanoid.SeatPart or not root then
+		return
+	end
+	if cars[player] == car or car:GetAttribute(Contract.Attributes.Wrecked) or character:GetAttribute("Fitting") then
+		return
+	end
+	local body = car.PrimaryPart
+	if not body or ((root :: BasePart).Position - body.Position).Magnitude > ENTER_REACH + 4 then
+		return
+	end
+	local speed = tonumber(car:GetAttribute(Contract.Attributes.Speed)) or 0
+	if Contract.Units.StudsPerSecondToMph(speed) > EXIT_MAX_MPH then
+		return -- hop in only while it's stopped
+	end
+	-- First free passenger seat (front passenger first).
+	local free: Seat? = nil
+	for _, s in car:GetChildren() do
+		if s:IsA("Seat") and s.Name == "PassengerSeat" and not s.Occupant then
+			if
+				not free
+				or (tonumber(s:GetAttribute("SeatIndex")) or 99) < (tonumber(free:GetAttribute("SeatIndex")) or 99)
+			then
+				free = s
+			end
+		end
+	end
+	if not free then
+		return
+	end
+	local seat = free :: Seat
+	seat.Disabled = false
+	for _ = 1, 10 do
+		if seat.Occupant == humanoid then
+			break
+		end
+		character:PivotTo(seat.CFrame + Vector3.new(0, 3, 0))
+		seat:Sit(humanoid)
+		task.wait(0.2)
+	end
+	if seat.Occupant ~= humanoid then
+		seat.Disabled = true
+		return
+	end
+	fitDriver(character, car, seat :: any, {})
+	-- Free the seat again when they leave it.
+	local conn
+	conn = seat:GetPropertyChangedSignal("Occupant"):Connect(function()
+		if seat.Occupant ~= humanoid then
+			conn:Disconnect()
+			seat.Disabled = true
+			-- Jumped out (Space) instead of F: back to their own size.
+			local baseScale = character:GetAttribute("BaseScale")
+			if
+				character.Parent
+				and not humanoid.SeatPart
+				and typeof(baseScale) == "number"
+				and math.abs(character:GetScale() - baseScale) > 1e-3
+			then
+				character:ScaleTo(baseScale)
+			end
+		end
+	end)
+end
+
+doorRemote.OnServerEvent:Connect(function(player: Player, action: any, target: any)
+	if action == "Ride" then
+		local now = os.clock()
+		if now - (lastDoor[player] or 0) < 0.5 or not isPlayerCar(target) then
+			return
+		end
+		lastDoor[player] = now
+		ride(player, target :: Model)
+		return
+	end
+	if action == "Exit" then
+		-- Riding in someone else's car: just get out (any speed under the exit limit).
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local seatPart = humanoid and humanoid.SeatPart
+		if seatPart and seatPart:IsA("Seat") and seatPart.Name == "PassengerSeat" then
+			local car = seatPart.Parent :: Model
+			local speed = tonumber(car:GetAttribute(Contract.Attributes.Speed)) or 0
+			if Contract.Units.StudsPerSecondToMph(speed) <= EXIT_MAX_MPH then
+				dropPassenger(player, car)
+			end
+			return
+		end
+	end
 	if action ~= "Exit" and action ~= "Enter" then
 		return
 	end

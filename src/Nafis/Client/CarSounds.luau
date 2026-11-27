@@ -153,9 +153,12 @@ local function soundGroup(name: string): SoundGroup
 	return group :: SoundGroup
 end
 
-local function makeSound(id: string, volume: number, parent: Instance, looped: boolean): Sound
+-- `group` forces a channel; by default loops are Engine and one-shots Effects. Every sound the
+-- car itself makes (pops, bangs, shifts, start / shutdown, flames, blow-off) goes on Engine:
+-- on Effects a lowered Effects slider made the pops near silent (Nafis 2026-11-26).
+local function makeSound(id: string, volume: number, parent: Instance, looped: boolean, group: string?): Sound
 	local sound = Instance.new("Sound")
-	sound.SoundGroup = soundGroup(if looped then "Engine" else "Effects")
+	sound.SoundGroup = soundGroup(group or (if looped then "Engine" else "Effects"))
 	sound.SoundId = id
 	sound.Volume = volume
 	sound.Looped = looped
@@ -233,8 +236,8 @@ local function buildSamples(state: EngineState, set: { [string]: any })
 	state.running = true
 end
 
-local function playOneShot(id: string, volume: number, parent: Instance, pitch: number)
-	local sound = makeSound(id, volume, parent, false)
+local function playOneShot(id: string, volume: number, parent: Instance, pitch: number, group: string?)
+	local sound = makeSound(id, volume, parent, false, group)
 	sound.PlaybackSpeed = pitch
 	sound.Ended:Once(function()
 		sound:Destroy()
@@ -277,7 +280,7 @@ local function buildStock(state: EngineState, stock: { [string]: any })
 		whine:Play()
 	end
 	if type(stock.Start) == "string" and stock.Start ~= "" and state.car == Contract.GetPlayerCar(player) then
-		playOneShot(stock.Start, 0.9, state.body, 1)
+		playOneShot(stock.Start, 0.9, state.body, 1, "Engine")
 	end
 	state.rpm = stock.IdleRpm
 	state.sampled = true
@@ -319,7 +322,7 @@ local function regionSound(
 	parent: Instance,
 	looped: boolean
 ): Sound
-	local sound = makeSound(bank.Sheet, volume, parent, looped)
+	local sound = makeSound(bank.Sheet, volume, parent, looped, "Engine")
 	local range = NumberRange.new(region[1], region[2])
 	sound.PlaybackRegionsEnabled = true
 	sound.PlaybackRegion = range
@@ -612,7 +615,7 @@ local function localCar(): Model?
 end
 
 local function blowOff(state: EngineState, strength: number)
-	local hiss = makeSound(S.Whoosh, S.WhooshVolume * 0.55 * strength, state.body, false)
+	local hiss = makeSound(S.Whoosh, S.WhooshVolume * 0.55 * strength, state.body, false, "Engine")
 	hiss.PlaybackSpeed = if state.profile.Induction == "TwinTurbo" then 1.9 else 2.2
 	local eq = Instance.new("EqualizerSoundEffect")
 	eq.LowGain = -30
@@ -1137,7 +1140,8 @@ local function updateEngine(state: EngineState, dt: number, camPos: Vector3, min
 					pops[math.random(1, #pops)],
 					(0.6 + 0.4 * popChance) * POP_GAIN,
 					state.body,
-					0.95 + math.random() * 0.1
+					0.95 + math.random() * 0.1,
+					"Engine"
 				)
 			elseif hasId(shared.CutPop) then
 				-- No recorded pops for this engine: the shared exhaust crack.
@@ -1177,11 +1181,12 @@ local function updateEngine(state: EngineState, dt: number, camPos: Vector3, min
 					pops[math.random(1, #pops)],
 					(0.6 + 0.4 * popChance) * POP_GAIN,
 					state.body,
-					0.95 + math.random() * 0.1
+					0.95 + math.random() * 0.1,
+					"Engine"
 				)
 			end
 			if type(set.Turbo) == "string" and set.Turbo ~= "" then
-				playOneShot(set.Turbo, 0.7, state.body, 0.95 + math.random() * 0.1)
+				playOneShot(set.Turbo, 0.7, state.body, 0.95 + math.random() * 0.1, "Engine")
 			end
 		end
 		if state.whine then
@@ -1392,7 +1397,7 @@ end
 function CarSounds.FlameShot(at: Instance)
 	local takes = CarConfig.FlameShot
 	if #takes > 0 then
-		playOneShot(takes[math.random(1, #takes)], 1, at, 0.92 + math.random() * 0.16)
+		playOneShot(takes[math.random(1, #takes)], 1, at, 0.92 + math.random() * 0.16, "Engine")
 	end
 end
 

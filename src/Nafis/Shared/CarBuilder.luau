@@ -190,7 +190,16 @@ end
 -- for speed + grip, and an AngularVelocity ("Turn") for steering that also
 -- keeps the car upright. The client controller sets both while driving.
 -- `vehicleId` picks the skin at Assets/Nafis/Vehicles/<vehicleId>.
-function CarBuilder.BuildPlayerCar(cframe: CFrame, size: Vector3, color: Color3, vehicleId: string?): Model
+-- `passengers`: passenger Seats besides the driver (the real car's seating minus one), laid out
+-- front passenger first, then the rear row. They start Disabled so nobody sits by bumping into
+-- the car; Server/PlayerCars enables one and seats a rider who asked to get in.
+function CarBuilder.BuildPlayerCar(
+	cframe: CFrame,
+	size: Vector3,
+	color: Color3,
+	vehicleId: string?,
+	passengers: number?
+): Model
 	local skin = if vehicleId then CarBuilder.FindSkin({ "Vehicles", vehicleId }) else nil
 	local model, body, center = buildShell("PlayerCar", cframe, size, color, skin)
 
@@ -215,6 +224,43 @@ function CarBuilder.BuildPlayerCar(cframe: CFrame, size: Vector3, color: Color3,
 	seat.TurnSpeed = 0
 	seat.Parent = model
 	weldVisual(seat, body)
+
+	-- Passenger seats, relative to the driver's seat: front passenger mirrored across the
+	-- centre line, then a rear row (2 seats, or 3 for a 5-seater) behind it, rows further back
+	-- for bigger vehicles.
+	local extra = math.clamp(passengers or 0, 0, 7)
+	local layout: { Vector3 } = {}
+	if extra >= 1 then
+		table.insert(layout, Vector3.new(2 * DRIVER_OFFSET_X, 0, 0))
+	end
+	local left = extra - 1
+	local row = 1
+	while left > 0 do
+		local inRow = if left >= 3 and row == 1 and extra ~= 3 then math.min(left, 3) else math.min(left, 2)
+		local xs = if inRow == 3
+			then { 0, DRIVER_OFFSET_X, 2 * DRIVER_OFFSET_X }
+			elseif inRow == 2 then { 0.3, 2 * DRIVER_OFFSET_X - 0.3 }
+			else { DRIVER_OFFSET_X }
+		for i = 1, inRow do
+			table.insert(layout, Vector3.new(xs[i], 0, 2.4 * row))
+		end
+		left -= inRow
+		row += 1
+	end
+	for i, offset in layout do
+		local p = Instance.new("Seat")
+		p.Name = "PassengerSeat"
+		p:SetAttribute("SeatIndex", i)
+		p.Size = Vector3.new(2, 1, 2)
+		p.Transparency = 1
+		p.CanCollide = false
+		p.Massless = true
+		p.Disabled = true
+		p.CFrame = seat.CFrame * CFrame.new(offset)
+		p.Parent = model
+		weldVisual(p, body)
+	end
+	model:SetAttribute("PassengerSeats", #layout)
 
 	-- With RelativeTo = Attachment0, Plane mode uses the attachment's Axis and
 	-- SecondaryAxis (not Primary/SecondaryTangentAxis), so this attachment's
