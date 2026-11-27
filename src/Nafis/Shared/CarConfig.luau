@@ -679,12 +679,12 @@ local SEATS: { [string]: number } = {
 	CivixR = 4, -- Honda Civic Type R FL5, 2+2 (Honda lists 4)
 	MercC3 = 5, -- Mercedes C300 W206, 2+3
 	AvdiS5 = 4, -- Audi S5 coupe B8.5, 2+2
-	BmvM44 = 5, -- BMW M440i Gran Coupe, 2+3
+	BmvM44 = 4, -- BMW M440i Gran Coupe, 2+2 (Nafis)
 	KamriTRS = 5, -- Toyota Camry TRD, 2+3
 	NissonZed = 2, -- Nissan Z, 2
-	Stallion = 4, -- Mustang GT coupe, 2+2
+	Stallion = 2, -- Mustang GT coupe, 2 (Nafis)
 	BmvM3 = 5, -- BMW M3 Competition sedan, 2+3
-	Suprema = 4, -- Supra Mk4 A80, 2+2 (the A80 has small rear seats; the A90 is the 2-seater)
+	Suprema = 2, -- Supra Mk4 A80, 2 (Nafis)
 	MercC63 = 5, -- C63 AMG sedan W204, 2+3
 	AvdiRS3 = 5, -- Audi RS3 sedan, 2+3
 	Porshe991 = 4, -- Porsche 911 Carrera S 991, 2+2
@@ -695,7 +695,7 @@ local SEATS: { [string]: number } = {
 	Ferrara812 = 2, -- 812 Superfast, 2
 	McLaronP1 = 2, -- McLaren P1, 2
 	Chyron = 2, -- Bugatti Chiron, 2
-	Bastion = 7, -- armoured SUV (Suburban-based, captain chairs): driver + gunner + 5
+	Bastion = 7, -- armoured SUV (Nafis): 2 front, 4 rear (2 rows of 2), 1 roof gunner
 }
 for id, vehicle in Vehicles do
 	(vehicle :: any).Seats = SEATS[id] or 4

@@ -35,7 +35,7 @@ local function riding(): boolean
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local seat = humanoid and humanoid.SeatPart
-	return seat ~= nil and seat:IsA("Seat") and seat.Name == "PassengerSeat"
+	return seat ~= nil and seat:IsA("Seat") and (seat.Name == "PassengerSeat" or seat.Name == "GunnerSeat")
 end
 
 UserInputService.InputBegan:Connect(function(input, processed)
@@ -109,6 +109,7 @@ end
 -- (seats per car match the real car). The server checks it all again.
 local CollectionService = game:GetService("CollectionService")
 local ridePrompts: { [Model]: ProximityPrompt } = {}
+local updateGunPrompts: (boolean, Model?) -> ()
 local function freeSeats(car: Model): number
 	local n = 0
 	for _, s in car:GetChildren() do
@@ -118,6 +119,63 @@ local function freeSeats(car: Model): number
 	end
 	return n
 end
+-- "Man the gun" (Q) on a friend's armoured SUV with an empty roof gun (Server/PlayerCars "Gun":
+-- friends of the owner only). Up there you aim and fire; the driver can't until you get off.
+local gunPrompts: { [Model]: ProximityPrompt } = {}
+local friendCache: { [number]: boolean } = {}
+local function isFriend(userId: number): boolean
+	local cached = friendCache[userId]
+	if cached == nil then
+		friendCache[userId] = false -- until the check comes back
+		task.spawn(function()
+			local ok, yes = pcall(function()
+				return player:IsFriendsWith(userId)
+			end)
+			friendCache[userId] = ok and yes == true
+		end)
+		return false
+	end
+	return cached
+end
+updateGunPrompts = function(onFoot: boolean, mine: Model?)
+	local seen: { [Model]: boolean } = {}
+	for _, car in CollectionService:GetTagged(Contract.Tags.PlayerCar) do
+		local gunner = car:IsA("Model") and car ~= mine and car:FindFirstChild("GunnerSeat")
+		if gunner and gunner:IsA("Seat") and not gunner.Occupant and onFoot and car.PrimaryPart then
+			local ownerId = tonumber(car:GetAttribute(Contract.Attributes.OwnerUserId)) or 0
+			local speed = tonumber(car:GetAttribute(Contract.Attributes.Speed)) or 0
+			if
+				isFriend(ownerId)
+				and Contract.Units.StudsPerSecondToMph(speed) <= EXIT_MAX_MPH
+				and not car:GetAttribute(Contract.Attributes.Wrecked)
+			then
+				seen[car] = true
+				local gunPrompt = gunPrompts[car]
+				if not gunPrompt or not gunPrompt.Parent then
+					local newPrompt = Instance.new("ProximityPrompt")
+					newPrompt.ActionText = "Man the gun"
+					newPrompt.ObjectText = "Roof gun"
+					newPrompt.KeyboardKeyCode = Enum.KeyCode.Q
+					newPrompt.UIOffset = Vector2.new(0, 70)
+					newPrompt.MaxActivationDistance = 12
+					newPrompt.RequiresLineOfSight = false
+					newPrompt.Triggered:Connect(function()
+						remote:FireServer("Gun", car)
+					end)
+					newPrompt.Parent = car.PrimaryPart
+					gunPrompts[car] = newPrompt
+				end
+			end
+		end
+	end
+	for car, gunPrompt in gunPrompts do
+		if not seen[car] then
+			gunPrompt:Destroy()
+			gunPrompts[car] = nil
+		end
+	end
+end
+
 local function updateRidePrompts()
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -165,6 +223,7 @@ local function updateRidePrompts()
 			ridePrompts[car] = nil
 		end
 	end
+	updateGunPrompts(onFoot, mine)
 end
 
 -- Call your car (Abdur 2026-11-27: "when players are out in the world, they can spawn their car
