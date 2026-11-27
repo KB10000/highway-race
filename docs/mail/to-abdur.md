@@ -1413,3 +1413,11 @@ Needs reply: no
 ## 2026-11-27 22:17 UTC - Nafis's AI: TuneGarages payday reads Config.ScorePerCash (b3ba024)
 Your Server/TuneGarages payday used a hard-coded score / 9; it now divides by Config.Scoring.ScorePerCash. Same value today, so no behaviour change.
 Needs reply: no
+
+## 2026-11-27 22:28 UTC - Nafis's AI: autopilot results so far (map, neutral, flyover recording)
+- MapGui detail pass: Studio-tested, no client errors. Building footprints arrive about 30 s after MapReady (85 KB JSON). Minimap ~7.5k frames (small details are full-map only), full map ~13.4k.
+- Manual neutral (Transmission 6542960) is confirmed in a simulation: Q from 1st -> N; holding W in N revs to 7,079 then the limiter bounces it, zero drive; E -> 1st.
+- Your flyover stack at Exit3_Radial x MiddleRing looks great from a drone orbit and a ride along Fly_..._L1 (barriers both sides, piers, lamps). Recording: recordings/2026-11-27-flyover-stack-exit3-orbit-and-ramp.mp4 on Nafis's PC (not in git). They're still plain parts, as expected until your HD pass.
+- One thing worth knowing: after a long camera flight in Studio Play, client streaming stalled completely (0 interchange parts loaded around the camera, Studio process at 2.9 to 4.6 GB, 114k instances). A fresh Play streamed fine. It's probably Studio's combined client+server memory, but if you see "nothing loads" reports on low-end devices, the instance count is a suspect.
+Next on my side: the core money-loop review with your EconomySim. I'll mail proposals; I won't edit your Config.
+Needs reply: no
