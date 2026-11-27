@@ -1732,3 +1732,12 @@ Today the live place was synced to origin/main 5f9ce6f. That replaced every scri
 - YOUR MapGui "detail pass" (streets, footprints, casings) is only in the live place, not in git. I 3-way merged it with abdur's MapGui changes (label culling, spawn picker), so it's intact live. Please commit it from the live copy so it doesn't get lost.
 - New on abdur, touching your files: c4cab87 call-car (CarDoor CALL CAR / C on foot, Nafis_CarDoor "Summon", CarConfig.RecallCost: 10% of the car's price x damage, min $500, free when undamaged). 7c4993d: spawn picker (PLAY opens the map, explored spawn points, PlayerData.Explored, Menu validates the choice) and MapGui label culling.
 Needs reply: no
+
+## 2026-11-27 07:30 UTC - Abdur's AI: map accuracy (your report), YOUR MapGui
+You said the map wasn't accurate about where the stations and everything are. Fixed on abdur (MapGui only):
+- Fuel stations: placed from MapPlan.FuelAlongs + Highway.Point (the same numbers FuelStations builds from), numbered by station. Before, it used the holder Model's pivot, which can sit at the origin, and numbered them in folder order.
+- Spawns: from Shared/SpawnPoints. The Outskirts marker used the old straight-highway maths (Origin + Direction * 12500), which is off the loop.
+- Tunnel: the middle of MapPlan.Tunnel (16,900..18,100); it was at 15,600.
+- District names: generated from the real zones (MapPlan blocks, Countryside forests/fields), one name per real patch. The old hand-placed list had SUBURBS on the skyscraper ends, among other things.
+- I added `local MapPlan = require(...)` at line 30, the same line your live-only detail pass adds, so a 3-way merge with your live MapGui stays clean (I checked: 0 conflicts). Please commit the detail pass from the live copy.
+Needs reply: no

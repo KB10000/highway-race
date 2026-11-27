@@ -27,6 +27,7 @@ local CityLayout = require(ReplicatedStorage.Shared.CityLayout)
 local Countryside = require(ReplicatedStorage.Shared.Countryside)
 local ZonePlan = require(ReplicatedStorage.Nafis.ZonePlan)
 local Districts = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Districts"))
+local MapPlan = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("MapPlan"))
 local HudDock = require(ReplicatedStorage.Abdur:WaitForChild("HudDock")) -- Abdur 2026-11-24: map dock + trap icons
 local AbdurNames = require(ReplicatedStorage.Abdur:WaitForChild("Names"))
 local Highway = Contract.Highway
@@ -400,12 +401,14 @@ local function gatherHotspots()
 			table.insert(hotspots, { name = name, kind = kind, at = flat(p) })
 		end
 	end
-	local fuel = findFolder("FuelStations")
-	if fuel then
-		local n = 0
-		for _, s in fuel:GetChildren() do
-			n += 1
-			add(`Fuel station {n}`, "Fuel", pivotOf(s))
+	-- Map accuracy (Nafis 2026-11-27: "the map is not accurate on where each station and
+	-- everything is"): stations, spawns and the tunnel come from the same plan the server builds
+	-- them from (MapPlan.FuelAlongs, Shared/SpawnPoints, MapPlan.Tunnel) instead of streamed
+	-- models (a new Model's pivot can sit at the world origin) or the old straight-highway maths.
+	local shoulderEdge = Highway.GetRoadWidth() / 2 + Highway.ShoulderWidth
+	for index, along in MapPlan.FuelAlongs do
+		if Highway.GetElevation(along) == 0 then -- Server/FuelStations skips raised stretches
+			add(`Fuel station {index}`, "Fuel", Highway.Point(along, shoulderEdge + 26))
 		end
 	end
 	local ramps = findFolder("JumpRamps")
@@ -425,10 +428,14 @@ local function gatherHotspots()
 			add(label, "Tower", pivotOf(f))
 		end
 	end
-	local shoulder = Highway.GetRoadWidth() / 2 + Highway.ShoulderWidth
-	add("Outskirts spawn", "Safe", Highway.Origin + Highway.Direction * 12500 + Highway.GetRight() * (shoulder + 10))
-	add("City spawn", "Safe", CityLayout.Point(CityLayout.AvenueX("E", 1) + 6, CityLayout.StreetAlong(4) + 100))
-	add("Tunnel", "Tunnel", Highway.Point(15600, Highway.GetSouthboundOffset() / 2))
+	local spawns = require(ReplicatedStorage.Abdur:WaitForChild("SpawnPoints"))
+	for _, id in { "City", "Outskirts" } do -- the two lobbies (Server/PlayerCars); safe zones
+		local sp = spawns.Find(id)
+		if sp then
+			add(if id == "City" then "City spawn" else "Outskirts spawn", "Safe", sp.at)
+		end
+	end
+	add("Tunnel", "Tunnel", Highway.Point((MapPlan.Tunnel[1] + MapPlan.Tunnel[2]) / 2, 0))
 	local hideouts = ReplicatedStorage:FindFirstChild("Hideouts")
 	if hideouts then
 		for _, h in hideouts:GetChildren() do
@@ -452,20 +459,88 @@ local function gatherHotspots()
 	end
 end
 
-local DISTRICTS = {
-	{ "DOWNTOWN", Vector2.new(6000, -15000), 20 },
-	{ "INDUSTRIAL", Vector2.new(6000, -7400), 14 },
-	{ "INDUSTRIAL", Vector2.new(6000, -22600), 14 },
-	{ "THE HOODS", Vector2.new(9800, -15000), 14 },
-	{ "THE HOODS", Vector2.new(2200, -15000), 14 },
-	{ "SUBURBS", Vector2.new(6000, -30000), 14 },
-	{ "SUBURBS", Vector2.new(6000, 1000), 14 },
-	{ "FARMLAND", Vector2.new(-1900, -15000), 15 },
-	{ "FARMLAND", Vector2.new(14400, -15000), 15 },
-	{ "SOUTH WOODS", Vector2.new(6000, 7600), 15 },
-	{ "NORTH WOODS", Vector2.new(6000, -38600), 15 },
-	{ "THE BELTWAY", Vector2.new(12000, -20000), 13 },
+-- District names (Nafis 2026-11-27: the map wasn't accurate). The old hand-placed list came
+-- from the first zone plan and put e.g. SUBURBS on the skyscraper ends. Now each name sits at
+-- the middle of a real patch of that zone: Abdur's MapPlan blocks inside the beltway
+-- (Districts zones) and the Countryside forests / fields outside it, grouped per CELL and kept
+-- only where the zone covers a fair share of the cell, one name per zone per LABEL_GAP.
+-- { text, world (x, z), base text size }
+local DISTRICTS: { { any } } = {}
+local ZONE_NAMES: { [string]: { any } } = {
+	Downtown = { "DOWNTOWN", 20 },
+
+	Ghetto = { "THE GHETTO", 14 },
+	Hood = { "THE HOODS", 14 },
+	Industrial = { "INDUSTRIAL", 14 },
+	Suburb = { "SUBURBS", 14 },
+	Rural = { "FARMLAND", 14 },
+	Fields = { "FARMLAND", 14 },
+	Woods = { "WOODS", 15 },
 }
+local MAJOR_NAMES = { DOWNTOWN = true, WOODS = true, ["THE BELTWAY"] = true }
+local districtsBuilt = false
+local function buildDistricts()
+	districtsBuilt = true
+	local CELL, LABEL_GAP, LABEL_GAP_OUTSIDE = 2400, 4500, 11000
+	type Cell = { name: string, size: number, sx: number, sz: number, w: number }
+	local cells: { [string]: Cell } = {}
+	local function addArea(zone: string, x: number, z: number, area: number)
+		local style = ZONE_NAMES[zone]
+		if not style or area <= 0 then
+			return
+		end
+		local key = `{style[1]}|{math.floor(x / CELL)}|{math.floor(z / CELL)}`
+		local c = cells[key]
+		if not c then
+			c = { name = style[1], size = style[2], sx = 0, sz = 0, w = 0 }
+			cells[key] = c
+		end
+		c.sx += x * area
+		c.sz += z * area
+		c.w += area
+	end
+	local ok, plan = pcall(MapPlan.Get)
+	if ok and plan then
+		for _, b in plan.blocks do
+			addArea(b.zone, (b.x0 + b.x1) / 2, -(b.a0 + b.a1) / 2, (b.x1 - b.x0) * (b.a1 - b.a0))
+		end
+	end
+	local layout = Countryside.Layout()
+	for _, f in layout.forests do
+		addArea("Woods", f.x, f.z, math.pi * f.rx * f.rz)
+	end
+	for _, f in layout.fields do
+		addArea("Fields", f.x, f.z, f.w * f.d)
+	end
+	-- Countryside names (outside the beltway) need a denser patch and stand further apart.
+	local OUTSIDE = { FARMLAND = true, WOODS = true }
+	local list: { Cell } = {}
+	for _, c in cells do
+		if c.w >= CELL * CELL * (if OUTSIDE[c.name] then 0.3 else 0.12) then
+			table.insert(list, c)
+		end
+	end
+	table.sort(list, function(a, b)
+		return a.w > b.w
+	end)
+	for _, c in list do
+		local at = Vector2.new(c.sx / c.w, c.sz / c.w)
+		local gap = if OUTSIDE[c.name] then LABEL_GAP_OUTSIDE else LABEL_GAP
+		local near = false
+		for _, d in DISTRICTS do
+			if d[1] == c.name and ((d[2] :: Vector2) - at).Magnitude < gap then
+				near = true
+				break
+			end
+		end
+		if not near then
+			table.insert(DISTRICTS, { c.name, at, c.size })
+		end
+	end
+	-- The beltway's name beside straight A, outside the loop (drawn turned to run along it).
+	local belt = Highway.Point(6500, -170)
+	table.insert(DISTRICTS, { "THE BELTWAY", Vector2.new(belt.X, belt.Z), 13 })
+end
 
 ------------------------------------------------------------------------------------------------
 -- GUI
@@ -2033,9 +2108,11 @@ RunService.Heartbeat:Connect(function(dt)
 				else distanceText(routeLeft)
 		end
 		-- Zoomed out, only the big names stay (the rest would pile up on each other).
-		local MAJOR = { DOWNTOWN = true, ["NORTH WOODS"] = true, ["SOUTH WOODS"] = true, ["THE BELTWAY"] = true }
+		if not districtsBuilt then
+			buildDistricts()
+		end
 		for _, d in DISTRICTS do
-			if zoom < 0.9 and not MAJOR[d[1]] then
+			if zoom < 0.9 and not MAJOR_NAMES[d[1]] then
 				continue
 			end
 			local l = take(fullLabels) :: any
