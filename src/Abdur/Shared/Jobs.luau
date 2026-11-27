@@ -40,6 +40,7 @@ Jobs.Config = {
 	Cooldown = 20, -- seconds after a delivery (or a failed job) before the next pick
 	CancelCooldown = 45, -- seconds after cancelling
 	PerHour = 15, -- deliveries paid per player per hour (a spoofed remote can't farm)
+	AvoidRadius = 150, -- no van this close to a police hideout or tuning garage entrance
 	CurbLane = 14, -- van: studs from the street's centre line toward the block (curb lane)
 	BoardSetback = 34, -- board: studs from the street's centre line (sidewalk is 28..40)
 }
@@ -247,14 +248,17 @@ end
 
 -- Up to Config.Offers deliveries from (fromX, fromA): each to a different area (never the board's
 -- own), one short, one medium, one long where the map allows. `findRoute(fx, fa, tx, ta)`
--- is the GPS route (MapRoute.Find over the plan's graph); a spot with no route is skipped.
+-- is the GPS route (MapRoute.Find over the plan's graph); a spot with no route is skipped, and so
+-- is one within Config.AvoidRadius of an `avoid` point (plan space: police hideout and tuning
+-- garage entrances, play-test 2026-11-27: a van parked in a hideout's driveway).
 function Jobs.Offers(
 	plan: PlanLike,
 	findRoute: (number, number, number, number) -> { length: number }?,
 	fromX: number,
 	fromA: number,
 	fromArea: string,
-	roll: () -> number
+	roll: () -> number,
+	avoid: { Pt }?
 ): { Offer }
 	local cfg = Jobs.Config
 	-- Candidate blocks by distance band.
@@ -281,6 +285,11 @@ function Jobs.Offers(
 			local area = Jobs.AreaName(b.zone, cx, ca)
 			if not usedArea[area] then
 				local spot = Jobs.VanSpot(plan, b, roll)
+				for _, p in avoid or {} do
+					if spot and dist(spot.x, spot.a, p[1], p[2]) < cfg.AvoidRadius then
+						spot = nil
+					end
+				end
 				local route = spot and findRoute(fromX, fromA, spot.x, spot.a)
 				if spot and route then
 					usedArea[area] = true

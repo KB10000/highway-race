@@ -194,8 +194,7 @@ function JobBoard.Start()
 	panel.Name = "JobOffers"
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
-	panel.Size = UDim2.fromScale(0.9, 0)
-	panel.AutomaticSize = Enum.AutomaticSize.Y
+	panel.Size = UDim2.new(0.9, 0, 0, 200) -- height set per offer list (showOffers)
 	panel.BackgroundColor3 = UiKit.Colors.Panel
 	panel.BackgroundTransparency = 0.05
 	panel.Visible = false
@@ -205,14 +204,22 @@ function JobBoard.Start()
 	limit.Parent = panel
 	UiKit.Corner(panel, 14)
 	UiKit.Polish(panel, 14)
+	-- The rows live in their own frame: Polish's shade / shine layers on the panel would
+	-- otherwise join the list layout and push the rows out of the panel.
+	local content = Instance.new("Frame")
+	content.Name = "Content"
+	content.Size = UDim2.fromScale(1, 1)
+	content.BackgroundTransparency = 1
+	content.ZIndex = 5
+	content.Parent = panel
 	local pad = Instance.new("UIPadding")
 	pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 14), UDim.new(0, 14)
 	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 14), UDim.new(0, 14)
-	pad.Parent = panel
+	pad.Parent = content
 	local list = Instance.new("UIListLayout")
 	list.Padding = UDim.new(0, 8)
 	list.SortOrder = Enum.SortOrder.LayoutOrder
-	list.Parent = panel
+	list.Parent = content
 
 	local title = UiKit.Text({
 		Name = "Title",
@@ -221,7 +228,7 @@ function JobBoard.Start()
 		FontFace = UiKit.BoldFont,
 		Text = "JOB BOARD",
 		TextColor3 = UiKit.Colors.Accent,
-		Parent = panel,
+		Parent = content,
 	})
 	local sub = UiKit.Text({
 		Name = "Sub",
@@ -229,12 +236,12 @@ function JobBoard.Start()
 		Size = UDim2.new(1, 0, 0, 18),
 		Text = "Take a package to the black van. Stop next to it to hand it over.",
 		TextColor3 = UiKit.Colors.Muted,
-		Parent = panel,
+		Parent = content,
 	})
 	local close = UiKit.Button({
 		Name = "Close",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.fromScale(1, 0),
+		Position = UDim2.new(1, 40, 0, -1), -- right of the title, in the panel's corner
 		Size = UDim2.fromOffset(32, 32),
 		BackgroundColor3 = UiKit.Colors.Row,
 		Text = "X",
@@ -252,15 +259,19 @@ function JobBoard.Start()
 			r:Destroy()
 		end
 		table.clear(rows)
-		title.Text = `JOB BOARD · {string.upper(area)}`
+		title.Text = "JOB BOARD"
+		sub.Text = `{area}  ·  take a package to the black van, stop next to it to hand it over`
+		local rowH = if compact then 54 else 62
+		-- padding 14 + title 30 + 8 + sub 18 + rows (8 + rowH each) + padding 14
+		panel.Size = UDim2.new(0.9, 0, 0, 84 + #offers * (rowH + 8))
 		for i, o in offers do
 			local row = UiKit.Button({
 				Name = `Offer{i}`,
 				LayoutOrder = 10 + i,
-				Size = UDim2.new(1, 0, 0, if compact then 54 else 62),
+				Size = UDim2.new(1, 0, 0, rowH),
 				BackgroundColor3 = UiKit.Colors.Row,
 				Text = "",
-				Parent = panel,
+				Parent = content,
 			})
 			UiKit.Text({
 				Position = UDim2.fromOffset(12, 6),

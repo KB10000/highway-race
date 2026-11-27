@@ -176,7 +176,7 @@ local function buildBoard(index: number, spot: Jobs.Spot, folder: Folder)
 	prompt.KeyboardKeyCode = Enum.KeyCode.E
 	prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
 	prompt.HoldDuration = 0
-	prompt.MaxActivationDistance = 26 -- reaches a car stopped in the curb lane
+	prompt.MaxActivationDistance = 32 -- reaches a car stopped in the curb lane (seat ~27 studs off)
 	prompt.RequiresLineOfSight = false
 	prompt.Style = Enum.ProximityPromptStyle.Default
 	prompt:SetAttribute("JobBoard", index)
@@ -355,9 +355,20 @@ local function openBoard(player: Player, index: number)
 	local roll = function()
 		return random:NextNumber()
 	end
+	-- Keep vans out of hideout / tuning garage driveways (their map markers, plan space).
+	local avoid = {}
+	for _, name in { "Hideouts", "TuneGarages" } do
+		local folder = ReplicatedStorage:FindFirstChild(name)
+		for _, m in if folder then folder:GetChildren() else {} do
+			local at = m:GetAttribute("Position")
+			if typeof(at) == "Vector3" then
+				table.insert(avoid, { at.X, -at.Z })
+			end
+		end
+	end
 	local offers = Jobs.Offers(MapPlan.Get(), function(fx, fa, tx, ta)
 		return MapRoute.Find(g, fx, fa, tx, ta)
-	end, spot.x, spot.a, spot.area, roll)
+	end, spot.x, spot.a, spot.area, roll, avoid)
 	if #offers == 0 then
 		note(player, "No work on this board")
 		return
