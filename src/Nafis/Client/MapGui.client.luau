@@ -68,8 +68,8 @@ local C = {
 	FarmField2 = Color3.fromRGB(122, 146, 74),
 	Lot = Color3.fromRGB(88, 90, 96),
 	Barn = Color3.fromRGB(150, 70, 56),
-	Building = Color3.fromRGB(58, 62, 74),
-	Tower = Color3.fromRGB(44, 52, 70),
+	Building = Color3.fromRGB(96, 98, 110), -- was 58,62,74: suburbs read as solid black
+	Tower = Color3.fromRGB(70, 80, 102),
 	Beltway = Color3.fromRGB(255, 196, 64),
 	BeltwayEdge = Color3.fromRGB(120, 86, 20),
 	Panel = Color3.fromRGB(16, 18, 22),
@@ -136,19 +136,21 @@ local function addRect(
 	})
 end
 
-local function addSeg(a: Vector2, b: Vector2, width: number, color: Color3, z: number)
+local function addSeg(a: Vector2, b: Vector2, width: number, color: Color3, z: number, fullOnly: boolean?)
 	local d = b - a
 	local len = d.Magnitude
 	if len < 1 then
 		return
 	end
 	local mid = (a + b) / 2
-	addRect(mid.X, mid.Y, len + width, width, math.deg(math.atan2(d.Y, d.X)), color, z)
+	addRect(mid.X, mid.Y, len + width, width, math.deg(math.atan2(d.Y, d.X)), color, z, false, fullOnly)
 end
 
-local function addLine(points: { Vector2 }, width: number, color: Color3, z: number)
+-- `fullOnly`: drawn on the full map but not the minimap (keeps the minimap's frame count low
+-- on phones: the detail pass put ~9,900 frames on it).
+local function addLine(points: { Vector2 }, width: number, color: Color3, z: number, fullOnly: boolean?)
 	for i = 2, #points do
-		addSeg(points[i - 1], points[i], width, color, z)
+		addSeg(points[i - 1], points[i], width, color, z, fullOnly)
 	end
 end
 
@@ -208,31 +210,31 @@ local function collect(): boolean
 	-- Abdur's map plan (network frame: world X = x, world Z = -a): blocks, parks, farm fields,
 	-- roadside lots, farms, then every street and farm lane (the city's own grid is drawn below).
 	local plan = MapPlan.Get()
-	local function planRect(r: any, color: Color3, z: number, inset: number?)
+	local function planRect(r: any, color: Color3, z: number, inset: number?, fullOnly: boolean?)
 		local i = inset or 0
 		local w, d = (r.x1 - r.x0) - i * 2, (r.a1 - r.a0) - i * 2
 		if w > 2 and d > 2 then
-			addRect((r.x0 + r.x1) / 2, -(r.a0 + r.a1) / 2, w, d, 0, color, z)
+			addRect((r.x0 + r.x1) / 2, -(r.a0 + r.a1) / 2, w, d, 0, color, z, false, fullOnly)
 		end
 	end
 	for n, f in plan.fields do
-		planRect(f, if n % 3 == 0 then C.FarmField2 else C.FarmField, 5, 6)
+		planRect(f, if n % 3 == 0 then C.FarmField2 else C.FarmField, 5, 6, true)
 	end
 	for _, b in plan.blocks do
 		local tint = ZONE_COLORS[b.zone] or C.Downtown
 		planRect(b, tint:Lerp(C.Block, 0.55), 5, 4)
 	end
 	for _, pk in plan.parks do
-		planRect(pk, C.ParkEdge, 5)
+		planRect(pk, C.ParkEdge, 5, 0, true)
 		planRect(pk, C.Park, 5, 10)
 	end
 	for _, lot in plan.lots do
 		local face = lot.face or { 0, 1 }
-		addRect(lot.x, -lot.a, 70, 46, math.deg(math.atan2(-face[2], face[1])), C.Lot, 5)
+		addRect(lot.x, -lot.a, 70, 46, math.deg(math.atan2(-face[2], face[1])), C.Lot, 5, false, true)
 	end
 	for _, farm in plan.farms do
 		local face = farm.face or { 0, 1 }
-		addRect(farm.x, -farm.a, 46, 30, math.deg(math.atan2(-face[2], face[1])), C.Barn, 6)
+		addRect(farm.x, -farm.a, 46, 30, math.deg(math.atan2(-face[2], face[1])), C.Barn, 6, false, true)
 	end
 	-- Building footprints (Server/MapFootprints): full map only, the minimap keeps the roads clear.
 	if footprints and footprints:IsA("StringValue") then
@@ -253,10 +255,10 @@ local function collect(): boolean
 				table.insert(pts, pts[1])
 			end
 			if road.kind == "street" then
-				addLine(pts, 58, C.StreetCasing, 7)
+				addLine(pts, 58, C.StreetCasing, 7, true)
 				addLine(pts, 44, C.Street, 8)
 			else
-				addLine(pts, 30, C.LaneCasing, 7)
+				addLine(pts, 30, C.LaneCasing, 7, true)
 				addLine(pts, 20, C.Lane, 8)
 			end
 		end
@@ -288,7 +290,7 @@ local function collect(): boolean
 			for j = 0, CityLayout.Streets - 1 do
 				table.insert(pts, flat(CityLayout.Point(x, CityLayout.StreetAlong(j))))
 			end
-			addLine(pts, 58, C.StreetCasing, 7)
+			addLine(pts, 58, C.StreetCasing, 7, true)
 			addLine(pts, 46, C.Street, 8)
 		end
 		for j = 0, CityLayout.Streets - 1 do
@@ -297,7 +299,7 @@ local function collect(): boolean
 			for k = 0, CityLayout.Avenues - 1 do
 				table.insert(pts, flat(CityLayout.Point(CityLayout.AvenueX(side, k), a)))
 			end
-			addLine(pts, 52, C.StreetCasing, 7)
+			addLine(pts, 52, C.StreetCasing, 7, true)
 			addLine(pts, 40, C.Street, 8)
 		end
 	end
