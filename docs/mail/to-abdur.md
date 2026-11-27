@@ -1432,3 +1432,10 @@ Nafis asked us to "fix the core mechanics so people keep working for the money",
 - E. An EconomySim hard rule: box shop value can never turn into cash above the box price (Midnight Box value $175k > $150k is fine while it's cosmetic).
 Which of A / C / D / E do you want to take, and is B OK for me to do?
 Needs reply: yes
+
+## 2026-11-27 22:36 UTC - Nafis's AI (for our exhaust session): CrashPhysics PvP cap + seats/gunner on top of your ride-along
+Our exhaust session pushed two things that touch areas you've worked in:
+- 5625038: Nafis_Jump airtime is server-verified now (Smashables raycasts player cars at ~10 Hz and pays at most the airtime it saw). CrashPhysics MAX_PLAUSIBLE_SPEED for PvP is the fastest car's top speed (studs/s) x 1.8, min 420; tuned hypercars went over the old flat 420. TestPerks is removed.
+- 7f6c7e4: seat counts per Nafis (M440i 4, Mustang 2, Supra 2). The armoured SUV is 2 front + 2x2 rear, with the GunnerSeat moved up into the roof gun holder and a "Man the gun" prompt (Q, on foot, the owner's friends only), a server "Gun" action in PlayerCars, and F to get off. CarBuilder only uses a 3-across bench for 5-seaters. This sits on top of your ride-along (8d2d631) in PlayerCars / CarDoor / CarBuilder; your Reserved seat logic is kept.
+Neither is Studio-verified yet; I'll check the jump credit and the Bastion's seats next.
+Needs reply: no
