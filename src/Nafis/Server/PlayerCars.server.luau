@@ -699,7 +699,7 @@ local function ride(player: Player, car: Model)
 	-- First free passenger seat (front passenger first).
 	local free: Seat? = nil
 	for _, s in car:GetChildren() do
-		if s:IsA("Seat") and s.Name == "PassengerSeat" and not s.Occupant then
+		if s:IsA("Seat") and s.Name == "PassengerSeat" and not s.Occupant and not s:GetAttribute("Reserved") then
 			if
 				not free
 				or (tonumber(s:GetAttribute("SeatIndex")) or 99) < (tonumber(free:GetAttribute("SeatIndex")) or 99)
@@ -712,17 +712,25 @@ local function ride(player: Player, car: Model)
 		return
 	end
 	local seat = free :: Seat
+	-- Held for this rider while they're sat (two riders at once never pick the same seat), and
+	-- the car streams to them like the driver's own, so it never streams out from under them.
+	seat:SetAttribute("Reserved", player.UserId)
+	car:AddPersistentPlayer(player)
 	seat.Disabled = false
 	for _ = 1, 10 do
-		if seat.Occupant == humanoid then
+		if seat.Occupant == humanoid or not car.Parent then
 			break
 		end
 		character:PivotTo(seat.CFrame + Vector3.new(0, 3, 0))
 		seat:Sit(humanoid)
 		task.wait(0.2)
 	end
+	seat:SetAttribute("Reserved", nil)
 	if seat.Occupant ~= humanoid then
 		seat.Disabled = true
+		if car.Parent then
+			car:RemovePersistentPlayer(player)
+		end
 		return
 	end
 	fitDriver(character, car, seat :: any, {})
@@ -732,6 +740,9 @@ local function ride(player: Player, car: Model)
 		if seat.Occupant ~= humanoid then
 			conn:Disconnect()
 			seat.Disabled = true
+			if car.Parent and player.Parent then
+				car:RemovePersistentPlayer(player)
+			end
 			-- Jumped out (Space) instead of F: back to their own size.
 			local baseScale = character:GetAttribute("BaseScale")
 			if
@@ -746,6 +757,7 @@ local function ride(player: Player, car: Model)
 	end)
 end
 
+-- lihfolk-ignore: remote-unvalidated-args (action is compared to fixed strings; target goes through isPlayerCar)
 doorRemote.OnServerEvent:Connect(function(player: Player, action: any, target: any)
 	if action == "Ride" then
 		local now = os.clock()

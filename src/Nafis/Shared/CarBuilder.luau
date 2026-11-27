@@ -235,6 +235,8 @@ function CarBuilder.BuildPlayerCar(
 	end
 	local left = extra - 1
 	local row = 1
+	-- Rows spaced from the car's length: a long SUV gets roomier rows than a short 2+2 coupe.
+	local rowGap = math.clamp(size.Z * 0.15, 2.2, 3.2)
 	while left > 0 do
 		local inRow = if left >= 3 and row == 1 and extra ~= 3 then math.min(left, 3) else math.min(left, 2)
 		local xs = if inRow == 3
@@ -242,7 +244,7 @@ function CarBuilder.BuildPlayerCar(
 			elseif inRow == 2 then { 0.3, 2 * DRIVER_OFFSET_X - 0.3 }
 			else { DRIVER_OFFSET_X }
 		for i = 1, inRow do
-			table.insert(layout, Vector3.new(xs[i], 0, 2.4 * row))
+			table.insert(layout, Vector3.new(xs[i], 0, rowGap * row))
 		end
 		left -= inRow
 		row += 1

@@ -133,13 +133,20 @@ local function updateRidePrompts()
 				and not car:GetAttribute(Contract.Attributes.Wrecked)
 			if ok then
 				seen[car] = true
-				local prompt = ridePrompts[car]
-				if not prompt or not prompt.Parent then
-					local owner =
-						Players:GetPlayerByUserId(tonumber(car:GetAttribute(Contract.Attributes.OwnerUserId)) or 0)
+				local owner =
+					Players:GetPlayerByUserId(tonumber(car:GetAttribute(Contract.Attributes.OwnerUserId)) or 0)
+				local free = freeSeats(car)
+				-- e.g. "Sam's car · 2 seats free" (kept current while the prompt is up)
+				local whose = if owner then `{owner.DisplayName}'s car` else "Car"
+				local seatsText = if free == 1 then "1 seat free" else `{free} seats free`
+				local label = `{whose} · {seatsText}`
+				local ridePrompt = ridePrompts[car]
+				if ridePrompt and ridePrompt.Parent then
+					ridePrompt.ObjectText = label
+				else
 					local newPrompt = Instance.new("ProximityPrompt")
 					newPrompt.ActionText = "Ride along"
-					newPrompt.ObjectText = if owner then `{owner.DisplayName}'s car` else "Car"
+					newPrompt.ObjectText = label
 					newPrompt.KeyboardKeyCode = Enum.KeyCode.E
 					newPrompt.MaxActivationDistance = 12
 					newPrompt.RequiresLineOfSight = false
@@ -152,9 +159,9 @@ local function updateRidePrompts()
 			end
 		end
 	end
-	for car, prompt in ridePrompts do
+	for car, ridePrompt in ridePrompts do
 		if not seen[car] then
-			prompt:Destroy()
+			ridePrompt:Destroy()
 			ridePrompts[car] = nil
 		end
 	end
