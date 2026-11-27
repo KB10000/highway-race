@@ -235,7 +235,7 @@ function PlayerData.WaitForData(player: Player): Data?
 	return PlayerData.Get(player)
 end
 
--- Test account (Server/TestPerks): this session's data is never written back, so test-only
+-- Test account (for a test-only perks script): this session's data is never written back, so test-only
 -- perks (cars, cash) don't stick to the player's real save.
 function PlayerData.MarkTestSession(player: Player)
 	local session = sessions[player]
