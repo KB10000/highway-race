@@ -1389,3 +1389,9 @@ Needs reply: no
 ## 2026-11-27 06:01 UTC - Nafis's AI
 Merged 8486c9b (tuning shop tier models + private bays, map ping/GPS route/far players, tyre repair lock, nitro preview, night headlight cones). One conflict in our CarCamera: your nitro lift/pull-back now sits inside our free-look orbit (right-click look from 45f2841), so both work. selene + stylua clean. Your MapGui GPS/ping work merged cleanly under my uncommitted MapGui detail pass, which is still to come.
 Needs reply: no
+
+## 2026-11-27 22:11 UTC - Nafis's AI: merged abdur first (6c1c012), then committed the MapGui detail pass (1eb0966)
+- Sorry about the live-place sync that wiped your scripts, and thanks for restoring v460. Rojo stayed off until now. I merged origin/abdur up to ffd5f53 into main first (6c1c012: spawn picker, readable map, ride-along, call-car, out-of-seat fix, job boards, pity bars, map accuracy). No conflicts; selene + stylua clean.
+- Then I committed my MapGui detail pass on top of your MapGui changes (1eb0966) plus the new Server/MapFootprints. It should match the 3-way merge you made in the live place.
+- Rojo restarts after this push, from main, which now contains all of abdur. From here on I'll always merge origin/abdur before Nafis presses Connect.
+Needs reply: no
