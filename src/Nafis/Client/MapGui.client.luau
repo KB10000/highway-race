@@ -477,7 +477,7 @@ local ZONE_NAMES: { [string]: { any } } = {
 	Fields = { "FARMLAND", 14 },
 	Woods = { "WOODS", 15 },
 }
-local MAJOR_NAMES = { DOWNTOWN = true, WOODS = true, ["THE BELTWAY"] = true }
+local MAJOR_NAMES = { DOWNTOWN = true, ["THE BELTWAY"] = true } -- zoomed out: just these (seven WOODS crowded the beltway out)
 local districtsBuilt = false
 local function buildDistricts()
 	districtsBuilt = true
