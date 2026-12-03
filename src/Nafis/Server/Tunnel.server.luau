@@ -2,9 +2,14 @@
 -- A twin-bore tunnel on the open highway (one bore per carriageway) between
 -- Tunnel.Start and Tunnel.End along the road: Blender segments (Assets/Nafis/Tunnel/
 -- TunnelSegment, 100 studs each) end to end, a TunnelPortal at both ends of each bore,
--- a grass hill over the roof (terrain) and a few lights. Every tunnel part is
--- non-colliding: the highway barriers already keep cars in, and a mesh collision box
--- would seal the bore. Light poles inside the bores are removed (runtime only).
+-- a grass hill over the roof (terrain) and a few lights. The Blender meshes are
+-- non-colliding (a mesh collision box would seal the bore); invisible box colliders make
+-- the walls, the central wall and the roof solid instead (Abdur 2026-12-02: no driving
+-- through the tunnel). Light poles inside the bores are removed (runtime only).
+-- The bores are 90 studs wide but only 82 apart, so the Blender portal's inner pier and
+-- wing walls stood across the OTHER carriageway's lanes at every entrance and cars drove
+-- straight through them. The portal facade is built from parts here instead, without
+-- those pieces: outer pier and wings, a lintel, and one shared pier in the median.
 -- workspace.Nafis.Tunnel gets attributes Start / End for the client (engine echo).
 -- Skipped until the models are imported.
 
@@ -71,6 +76,45 @@ local function at(along: number, lateral: number): Vector3
 	return Highway.Point(along, lateral)
 end
 
+-- Bore cross-section (tools/blender/tunnel.py): inner half-width, clear height, wall.
+local HALF, HEIGHT, WALL = 42, 24, 3
+local FACADE_LOOK = LOOKS.Facade
+
+-- A box spanning lateral `fromLat`..`toLat`, `bottom`..`top` above the road and `depth`
+-- studs along the road centred on `along`. Visible concrete, or an invisible collider.
+local function slab(
+	parent: Instance,
+	name: string,
+	along: number,
+	depth: number,
+	fromLat: number,
+	toLat: number,
+	bottom: number,
+	top: number,
+	visible: boolean
+): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.CanCollide = true
+	part.CanTouch = false
+	part.CanQuery = true
+	part.Size = Vector3.new(math.abs(toLat - fromLat), top - bottom, depth)
+	local centre = at(along, (fromLat + toLat) / 2) + Highway.Up * ((bottom + top) / 2)
+	part.CFrame = CFrame.lookAt(centre, centre + Highway.Direction)
+	if visible then
+		part.Color = FACADE_LOOK.color
+		part.Material = FACADE_LOOK.material
+		part.TopSurface = Enum.SurfaceType.Smooth
+		part.BottomSurface = Enum.SurfaceType.Smooth
+	else
+		part.Transparency = 1
+		part.CastShadow = false
+	end
+	part.Parent = parent
+	return part
+end
+
 -- Remove light poles (and trees) that would poke through the roof.
 for _, model in root:GetDescendants() do
 	if model:IsA("Model") and (model.Name == "LightPole" or model.Name == "PineTree" or model.Name == "OakTree") then
@@ -95,6 +139,25 @@ for _, centre in bores do
 		segment.Parent = folder
 		along += SEGMENT
 	end
+	-- Colliders: the outer wall (with its kerb walkway) and the roof, the whole bore long.
+	local outer = if centre == bores[1] then 1 else -1 -- away from the other bore
+	local length = FINISH - START
+	local mid = (START + FINISH) / 2
+	local colliders = Instance.new("Folder")
+	colliders.Name = "Colliders"
+	colliders.Parent = folder
+	slab(
+		colliders,
+		"OuterWall",
+		mid,
+		length,
+		centre + outer * (HALF - 3),
+		centre + outer * (HALF + WALL),
+		0,
+		HEIGHT + WALL,
+		false
+	)
+	slab(colliders, "Roof", mid, length, centre - HALF - WALL, centre + HALF + WALL, HEIGHT, HEIGHT + WALL, false)
 	-- Portals face out of the bore at both ends.
 	for _, endAlong in { START, FINISH } do
 		local outward = if endAlong == START then -Highway.Direction else Highway.Direction
@@ -106,6 +169,31 @@ for _, centre in bores do
 		finish(portal)
 		local position = at(endAlong, centre)
 		portal:PivotTo(CFrame.lookAt(position, position + outward))
+		-- The mesh facade's inner pier and wing walls stood on the other carriageway: swap
+		-- it for solid parts with only the outer side (the median pier is built once below).
+		local meshFacade = portal:FindFirstChild("Facade", true)
+		if meshFacade then
+			meshFacade:Destroy()
+		end
+		local back = if endAlong == START then 1 else -1 -- into the hill, along the road
+		local innerEdge = (bores[1] + bores[2]) / 2 -- middle of the median
+		local outerEdge = centre + outer * (HALF + 8)
+		slab(portal, "Lintel", endAlong, 4, innerEdge, outerEdge, HEIGHT, HEIGHT + 8, true)
+		slab(portal, "Pier", endAlong, 4, centre + outer * HALF, outerEdge, 0, HEIGHT, true)
+		for i = 0, 2 do
+			local fromLat = centre + outer * (HALF + 8 + i * 8)
+			slab(
+				portal,
+				"Wing",
+				endAlong + back * (2 + i * 3),
+				4,
+				fromLat,
+				fromLat + outer * 8,
+				0,
+				HEIGHT + 8 - i * 7,
+				true
+			)
+		end
 		-- Name board on the header band.
 		local band = portal:FindFirstChild("HeaderBand", true)
 		if band and band:IsA("BasePart") then
@@ -147,6 +235,17 @@ for _, centre in bores do
 		light.Color = Color3.fromRGB(255, 226, 180)
 		light.Parent = holder
 		holder.Parent = folder
+	end
+end
+
+-- The wall between the bores: the two Blender inner walls (and their walkways) overlap in the
+-- median, so one collider covers both, and one concrete pier closes the median at each end.
+do
+	local fromLat, toLat = bores[1] - HALF - WALL, bores[2] + HALF + WALL
+	slab(folder, "CentralWall", (START + FINISH) / 2, FINISH - START, fromLat, toLat, 0, HEIGHT + WALL, false)
+	local carriageway = Highway.GetRoadWidth() / 2 + Highway.ShoulderWidth
+	for _, endAlong in { START, FINISH } do
+		slab(folder, "MedianPier", endAlong, 4, bores[1] - carriageway, bores[2] + carriageway, 0, HEIGHT + 8, true)
 	end
 end
 

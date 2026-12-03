@@ -572,7 +572,9 @@ local function onCarAdded(car: Instance)
 	local profile = CarConfig.Engines[engineName] or CarConfig.Engines.I4
 	local maxSpeed = if ai
 		then AI_MAX_SPEED
-		else Units.MphToStudsPerSecond(CarConfig.GetVehicle(car:GetAttribute("VehicleId")).MaxSpeedMph)
+		else Units.MphToStudsPerSecond(
+			CarConfig.GameTopMph(CarConfig.GetVehicle(car:GetAttribute("VehicleId")).MaxSpeedMph)
+		)
 	engines[car] = {
 		car = car,
 		body = body :: BasePart,

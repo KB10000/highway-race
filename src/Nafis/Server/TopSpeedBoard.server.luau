@@ -156,7 +156,7 @@ task.spawn(function()
 			end
 			local mph = math.floor(Contract.Units.StudsPerSecondToMph(speed))
 			local tune = math.clamp(tonumber(car:GetAttribute("TuneSpeed")) or 1, 1, 2)
-			local cap = vehicle.MaxSpeedMph * tune * NITRO_ALLOWANCE
+			local cap = CarConfig.GameTopMph(vehicle.MaxSpeedMph * tune) * NITRO_ALLOWANCE
 			if mph < MIN_MPH or mph > cap then
 				continue
 			end

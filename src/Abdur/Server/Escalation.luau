@@ -229,7 +229,11 @@ local function laserStrike(invasion: Invasion)
 	end
 	local lead = random:NextNumber(AlienConfig.LaserLead[1], AlienConfig.LaserLead[2])
 	local flat = body.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
-	local target = body.Position + flat * lead + Vector3.new(random:NextNumber(-6, 6), 0, random:NextNumber(-6, 6))
+	-- Edge hugging / off-road (Police.IsHugging): dead on their line, no scatter.
+	local scatter = if Police.IsHugging(player) then 0 else 6
+	local target = body.Position
+		+ flat * lead
+		+ Vector3.new(random:NextNumber(-scatter, scatter), 0, random:NextNumber(-scatter, scatter))
 	laserParams.FilterDescendantsInstances = { folder(), car }
 	local hit = workspace:Raycast(target + Vector3.new(0, 25, 0), Vector3.new(0, -80, 0), laserParams)
 	target = if hit then hit.Position else target - Vector3.new(0, 1.5, 0)
@@ -251,7 +255,7 @@ local function laserStrike(invasion: Invasion)
 
 	task.delay(AlienConfig.LaserTelegraph, function()
 		ring:Destroy()
-		if not invasion.ufo.Parent then
+		if not invasion.ufo.Parent or invasions[player] ~= invasion then -- reset (died, chase over)
 			return
 		end
 		local top = invasion.ufo:GetPivot().Position
@@ -376,6 +380,10 @@ local function updateInvasion(invasion: Invasion, now: number)
 			Contract.SlowCar(player, AlienConfig.BeamSpeedKeep)
 		end
 	end
+	-- Hugging the edges / off-road: the saucer opens fire on their line straight away.
+	if invasion.nextLaser == 0 and Police.IsHugging(player) then
+		invasion.nextLaser = now
+	end
 	-- Between beams (after the first escape): more volleys, not right before a beam.
 	if
 		invasion.nextLaser > 0
@@ -405,6 +413,11 @@ function Escalation.Start()
 		end
 	end)
 	Police.ChaseEnded:Connect(function(player)
+		sevenSince[player] = nil
+		endInvasion(player)
+	end)
+	-- Died / lost the car mid-chase: the UFO goes too, and the next run starts fresh.
+	Police.ChaseReset:Connect(function(player)
 		sevenSince[player] = nil
 		endInvasion(player)
 	end)

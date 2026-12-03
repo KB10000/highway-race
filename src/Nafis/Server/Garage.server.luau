@@ -77,7 +77,9 @@ local function buildState(player: Player)
 			Tier = vehicle.Tier or 1,
 			Price = vehicle.Price,
 			-- Stats include Engine / Grip upgrades.
-			MaxSpeedMph = math.floor(vehicle.MaxSpeedMph * (1 + upgrades.Engine * U.EngineSpeed) + 0.5),
+			MaxSpeedMph = math.floor(
+				CarConfig.GameTopMph(vehicle.MaxSpeedMph * (1 + upgrades.Engine * U.EngineSpeed)) + 0.5
+			),
 			AccelMph = math.floor(vehicle.AccelMph * (1 + upgrades.Engine * U.EngineAccel) + 0.5),
 			BrakeMph = vehicle.BrakeMph,
 			Handling = math.min(handlingScore(vehicle) + upgrades.Grip * 6, 100),

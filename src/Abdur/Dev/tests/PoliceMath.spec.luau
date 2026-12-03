@@ -300,6 +300,34 @@ check("rear slot to the car behind", slots[1], 1)
 check("front slot to the car ahead", slots[2], 4)
 check("side slot to the car beside", slots[3], 2)
 
+-- Edge hugging: lane edge and beyond count, the outer lane's centre doesn't.
+check("outer lane centre is not the edge", PoliceMath.isEdge(21 - 7, 21, cfg.HugEdgeMargin), false)
+check("on the edge line", PoliceMath.isEdge(20, 21, cfg.HugEdgeMargin), true)
+check("median side edge", PoliceMath.isEdge(-20, 21, cfg.HugEdgeMargin), true)
+check("on the shoulder", PoliceMath.isEdge(27, 21, cfg.HugEdgeMargin), true)
+do
+	-- A 1 s swerve onto the shoulder doesn't flag; holding it does; back on the lanes clears.
+	local score, flagged = 0, false
+	for _ = 1, 10 do
+		score, flagged = PoliceMath.hugStep(score, flagged, true, 0.1, cfg.HugSeconds, cfg.HugDecay)
+	end
+	check("brief swerve not flagged", flagged, false)
+	for _ = 1, 40 do
+		score, flagged = PoliceMath.hugStep(score, flagged, false, 0.1, cfg.HugSeconds, cfg.HugDecay)
+	end
+	check("swerve drains", score, 0)
+	for _ = 1, math.ceil(cfg.HugSeconds / 0.1) + 1 do
+		score, flagged = PoliceMath.hugStep(score, flagged, true, 0.1, cfg.HugSeconds, cfg.HugDecay)
+	end
+	check("sustained hugging flagged", flagged, true)
+	score, flagged = PoliceMath.hugStep(score, flagged, false, 0.1, cfg.HugSeconds, cfg.HugDecay)
+	check("one tick back on the road stays flagged", flagged, true)
+	for _ = 1, 100 do
+		score, flagged = PoliceMath.hugStep(score, flagged, false, 0.1, cfg.HugSeconds, cfg.HugDecay)
+	end
+	check("back on the road clears", flagged, false)
+end
+
 print(`{passes} passed, {failures} failed`)
 if failures > 0 then
 	error("PoliceMath tests failed")

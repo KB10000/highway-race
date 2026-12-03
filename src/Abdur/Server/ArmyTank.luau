@@ -15,6 +15,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
+local CollisionGroups = require(ReplicatedStorage.Shared.CollisionGroups)
 local SafeZones = require(ReplicatedStorage:WaitForChild("Nafis"):WaitForChild("SafeZones"))
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Config = require(AbdurShared.Config)
@@ -37,6 +38,7 @@ type Tank = {
 	ground: Vector3, -- road-level position
 	speed: number, -- studs/s
 	target: BasePart?, -- the chased player's car body
+	cleared: boolean?, -- removed (chase over, driver died): shots in the air are called off
 }
 
 local tanks: { [Player]: { Tank } } = {}
@@ -79,6 +81,53 @@ local function buildBlocks(model: Model, ground: CFrame): BasePart
 		Enum.PartType.Cylinder
 	)
 	return barrel
+end
+
+-- One invisible solid box around the hull and tracks, from the road up (Abdur 2026-12-02:
+-- fast cars slid under the tank). The visible parts are meshes whose collision didn't reach
+-- the road, and the Default group never touches a player car's hitbox; CarSolid touches the
+-- car hitbox (CarSkin), and the cars' swept check (CarController sweepAhead) sees it too.
+-- The barrel is left out so the box isn't longer than the tank's body.
+local function addHitbox(model: Model, ground: CFrame)
+	local low, high = Vector3.one * math.huge, -Vector3.one * math.huge
+	for _, part in model:GetDescendants() do
+		if not part:IsA("BasePart") or part.Name == "Barrel" or part.Transparency >= 1 then
+			continue
+		end
+		local half = part.Size / 2
+		for _, corner in
+			{
+				Vector3.new(1, 1, 1),
+				Vector3.new(1, 1, -1),
+				Vector3.new(1, -1, 1),
+				Vector3.new(1, -1, -1),
+				Vector3.new(-1, 1, 1),
+				Vector3.new(-1, 1, -1),
+				Vector3.new(-1, -1, 1),
+				Vector3.new(-1, -1, -1),
+			}
+		do
+			local p = ground:PointToObjectSpace(part.CFrame:PointToWorldSpace(half * corner))
+			low, high = low:Min(p), high:Max(p)
+		end
+	end
+	if low.X > high.X then
+		return
+	end
+	-- Hull height at most: the turret top isn't needed and the box stays out of bridges' way.
+	local top = math.min(high.Y, low.Y + 6)
+	local bottom = 0.15 -- just off the road so it slides over it
+	local hitbox = Instance.new("Part")
+	hitbox.Name = "TankHitbox"
+	hitbox.Size = Vector3.new(high.X - low.X, top - bottom, high.Z - low.Z)
+	hitbox.CFrame = ground * CFrame.new((low.X + high.X) / 2, (top + bottom) / 2, (low.Z + high.Z) / 2)
+	hitbox.Transparency = 1
+	hitbox.Anchored = true
+	hitbox.CanCollide = true
+	hitbox.CanTouch = false
+	hitbox.CanQuery = true
+	hitbox.CollisionGroup = CollisionGroups.Solid
+	hitbox.Parent = model
 end
 
 -- Puts a tank at `position` (road level) facing `facing`, for `player`'s chase.
@@ -124,6 +173,7 @@ function ArmyTank.Spawn(player: Player, position: Vector3, facing: Vector3, fold
 	else
 		barrelTip = buildBlocks(model, ground)
 	end
+	addHitbox(model, ground)
 	model.Parent = folder
 
 	local list = tanks[player] or {}
@@ -373,7 +423,7 @@ local function fire(player: Player, tank: Tank, body: BasePart, explode: (Vector
 
 	task.delay(PoliceConfig.ShellTelegraph, function()
 		marker:Destroy()
-		if not tank.model.Parent then
+		if not tank.model.Parent or tank.cleared then
 			return
 		end
 		explode(target, PoliceConfig.ShellBlastRadius, PoliceConfig.ShellBlastPower, nil)
@@ -401,20 +451,34 @@ end
 local sightParams = RaycastParams.new()
 sightParams.FilterType = Enum.RaycastFilterType.Exclude
 sightParams.IgnoreWater = true
-local function canSee(tank: Tank, body: BasePart): boolean
+-- `hugging` (edge-hugging / off-road player, Police): a low wall or barrier between the road
+-- and the shoulder or verge doesn't hide them; only something taller than a car does.
+local function canSee(tank: Tank, body: BasePart, hugging: boolean): boolean
 	local from = tank.barrelTip.Position
 	local car = body:FindFirstAncestorOfClass("Model")
 	sightParams.FilterDescendantsInstances = { tank.model.Parent :: Instance, car or body }
 	local hit = workspace:Raycast(from, body.Position - from, sightParams)
-	return hit == nil or isCar(hit.Instance) or hit.Instance.Size.Magnitude < 20
+	if hit == nil or isCar(hit.Instance) or hit.Instance.Size.Magnitude < 20 then
+		return true
+	end
+	if hugging then
+		local part = hit.Instance
+		local top = part.Position.Y + part.Size.Y / 2
+		return part.Size.Y < 8 or top < body.Position.Y + 5
+	end
+	return false
 end
 
+-- `hugging`: the player is flagged as hugging the edges / off-road. The missiles already
+-- lead the car's real position (shoulder, verge, grass); flagged, they also come faster and
+-- over low barriers.
 function ArmyTank.Update(
 	player: Player,
 	body: BasePart,
 	now: number,
 	along: (Vector3) -> number,
-	explode: (Vector3, number, number, Player?) -> ()
+	explode: (Vector3, number, number, Player?) -> (),
+	hugging: boolean?
 )
 	local list = tanks[player]
 	if not list then
@@ -434,9 +498,11 @@ function ArmyTank.Update(
 			and gap > 30
 			and gap < PoliceConfig.TankRange
 			and not SafeZones.IsSafe(body.Position)
-			and canSee(tank, body)
+			and canSee(tank, body, hugging == true)
 		then
-			tank.nextShot = now + random:NextNumber(PoliceConfig.TankFireInterval[1], PoliceConfig.TankFireInterval[2])
+			local scale = if hugging then PoliceConfig.HugTankFireScale else 1
+			tank.nextShot = now
+				+ scale * random:NextNumber(PoliceConfig.TankFireInterval[1], PoliceConfig.TankFireInterval[2])
 			fire(player, tank, body, explode)
 		end
 	end
@@ -452,6 +518,7 @@ function ArmyTank.Clear(player: Player)
 	local list = tanks[player]
 	if list then
 		for _, tank in list do
+			tank.cleared = true
 			FadeOut.Model(tank.model)
 		end
 	end

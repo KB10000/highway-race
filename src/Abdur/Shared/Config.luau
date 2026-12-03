@@ -1278,6 +1278,22 @@ Config.Police = {
 	CitySpikeAhead = 300, -- off the highway: studs ahead along the player's road
 	SpikeMaxLanes = 2, -- never more than this many lanes (and never all of them)
 	SpikeLifetime = 25,
+	-- Edge hugging (Abdur 2026-12-02: players stayed off the main road, on the shoulders and
+	-- the grass, to dodge the traps). A wanted car whose centre stays within HugEdgeMargin of
+	-- the lane edge (or past it: shoulder, verge, grass, off any road) for HugSeconds is
+	-- flagged; a brief swerve isn't. Back on the lanes the score drains HugDecay times as fast
+	-- and the flag clears at 0. While flagged, spikes and roadblocks go on the player's own
+	-- line (raycast onto solid ground), sooner, and tanks and the UFO fire there.
+	HugEdgeMargin = 3, -- studs inside the lane edge that already count as hugging
+	HugSeconds = 3,
+	HugDecay = 1.5,
+	HugMinMph = 25, -- slower than this doesn't count (parked on the shoulder: the bust handles it)
+	HugCityLaneReach = 14, -- off the highway: further than this from any road lane = off-road
+	HugSpikeAhead = 280, -- studs ahead on the player's line
+	HugRoadblockAhead = 340,
+	HugTrapIntervalScale = 0.6, -- spike and roadblock intervals while flagged
+	HugBlockSpacing = 16, -- studs between the two roadblock cars across the player's line
+	HugTankFireScale = 0.6, -- tank fire interval while flagged
 	-- Heavy police (more than 3 stars: "Tough" cruisers). Hard to wreck by ramming and only
 	-- wreck from a close blast; a wreck often burns out instead of exploding.
 	ToughFromStars = 4,
