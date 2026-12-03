@@ -285,7 +285,7 @@ local function startCamera(humanoid: Humanoid, seat: VehicleSeat)
 		body = body,
 		seat = seat,
 		humanoid = humanoid,
-		maxSpeed = Units.MphToStudsPerSecond(vehicle.MaxSpeedMph),
+		maxSpeed = Units.MphToStudsPerSecond(CarConfig.GameTopMph(vehicle.MaxSpeedMph)),
 		lastSpeed = 0,
 		accel = 0,
 		fov = C.BaseFov,

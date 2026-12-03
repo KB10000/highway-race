@@ -15,6 +15,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
+local CollisionGroups = require(ReplicatedStorage.Shared.CollisionGroups)
 local SafeZones = require(ReplicatedStorage:WaitForChild("Nafis"):WaitForChild("SafeZones"))
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Config = require(AbdurShared.Config)
@@ -81,6 +82,53 @@ local function buildBlocks(model: Model, ground: CFrame): BasePart
 	return barrel
 end
 
+-- One invisible solid box around the hull and tracks, from the road up (Abdur 2026-12-02:
+-- fast cars slid under the tank). The visible parts are meshes whose collision didn't reach
+-- the road, and the Default group never touches a player car's hitbox; CarSolid touches the
+-- car hitbox (CarSkin), and the cars' swept check (CarController sweepAhead) sees it too.
+-- The barrel is left out so the box isn't longer than the tank's body.
+local function addHitbox(model: Model, ground: CFrame)
+	local low, high = Vector3.one * math.huge, -Vector3.one * math.huge
+	for _, part in model:GetDescendants() do
+		if not part:IsA("BasePart") or part.Name == "Barrel" or part.Transparency >= 1 then
+			continue
+		end
+		local half = part.Size / 2
+		for _, corner in
+			{
+				Vector3.new(1, 1, 1),
+				Vector3.new(1, 1, -1),
+				Vector3.new(1, -1, 1),
+				Vector3.new(1, -1, -1),
+				Vector3.new(-1, 1, 1),
+				Vector3.new(-1, 1, -1),
+				Vector3.new(-1, -1, 1),
+				Vector3.new(-1, -1, -1),
+			}
+		do
+			local p = ground:PointToObjectSpace(part.CFrame:PointToWorldSpace(half * corner))
+			low, high = low:Min(p), high:Max(p)
+		end
+	end
+	if low.X > high.X then
+		return
+	end
+	-- Hull height at most: the turret top isn't needed and the box stays out of bridges' way.
+	local top = math.min(high.Y, low.Y + 6)
+	local bottom = 0.15 -- just off the road so it slides over it
+	local hitbox = Instance.new("Part")
+	hitbox.Name = "TankHitbox"
+	hitbox.Size = Vector3.new(high.X - low.X, top - bottom, high.Z - low.Z)
+	hitbox.CFrame = ground * CFrame.new((low.X + high.X) / 2, (top + bottom) / 2, (low.Z + high.Z) / 2)
+	hitbox.Transparency = 1
+	hitbox.Anchored = true
+	hitbox.CanCollide = true
+	hitbox.CanTouch = false
+	hitbox.CanQuery = true
+	hitbox.CollisionGroup = CollisionGroups.Solid
+	hitbox.Parent = model
+end
+
 -- Puts a tank at `position` (road level) facing `facing`, for `player`'s chase.
 function ArmyTank.Spawn(player: Player, position: Vector3, facing: Vector3, folder: Instance)
 	local ground = CFrame.lookAt(position, position + facing)
@@ -124,6 +172,7 @@ function ArmyTank.Spawn(player: Player, position: Vector3, facing: Vector3, fold
 	else
 		barrelTip = buildBlocks(model, ground)
 	end
+	addHitbox(model, ground)
 	model.Parent = folder
 
 	local list = tanks[player] or {}

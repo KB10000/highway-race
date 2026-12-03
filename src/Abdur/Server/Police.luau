@@ -454,7 +454,7 @@ end
 
 local function playerMaxSpeed(car: Model): number
 	local vehicle = CarConfig.GetVehicle(car:GetAttribute("VehicleId"))
-	return Units.MphToStudsPerSecond(vehicle.MaxSpeedMph)
+	return Units.MphToStudsPerSecond(CarConfig.GameTopMph(vehicle.MaxSpeedMph))
 end
 
 local function playerMph(car: Model): number

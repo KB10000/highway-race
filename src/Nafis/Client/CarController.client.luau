@@ -70,6 +70,7 @@ local crashRemote = ReplicatedStorage.Nafis:WaitForChild("Remotes"):WaitForChild
 -- A vehicle's handling, converted to studs/s once when the player gets in.
 type Stats = {
 	maxSpeed: number,
+	topMph: number, -- before CarConfig.GameTopMph (nitro / slipstream multiply this)
 	maxReverse: number,
 	accel: number,
 	brake: number,
@@ -98,7 +99,8 @@ local function makeStats(car: Model): Stats
 	engineAccel *= tune("TuneAccel")
 	gripSteer *= tune("TuneGrip")
 	return {
-		maxSpeed = Units.MphToStudsPerSecond(vehicle.MaxSpeedMph * engineSpeed),
+		maxSpeed = Units.MphToStudsPerSecond(CarConfig.GameTopMph(vehicle.MaxSpeedMph * engineSpeed)),
+		topMph = vehicle.MaxSpeedMph * engineSpeed,
 		maxReverse = Units.MphToStudsPerSecond(vehicle.ReverseMph),
 		accel = Units.MphToStudsPerSecond(vehicle.AccelMph * engineAccel),
 		brake = Units.MphToStudsPerSecond(vehicle.BrakeMph * tune("TuneBrake")),
@@ -840,6 +842,116 @@ local function onTouched(hit: BasePart)
 	end
 end
 
+-- Continuous collision (Abdur 2026-12-02: fast, max-tuned cars slid under the tank, under
+-- other cars and through walls). The visible hitbox (CarSkin) never touches Default parts and
+-- the chassis box is low, so walls, the tank's hull or a truck's body could be driven into or
+-- under, and at top speed a car moves several studs a frame. Every frame a box the car's width
+-- and length, from just above kerb height (stepUp climbs lower lips) to bonnet height, is swept
+-- along where the car is about to go. Anything solid in the way (CarSolid's view: Default,
+-- other cars, barriers) caps the speed into it so the car reaches it but never passes it, and
+-- a hard head-on hit is reported through the normal crash rules.
+local SWEEP = {
+	MinSpeed = 25, -- studs/s; slower than this the physics contact is enough
+	Clear = CarConfig.StepUp.MaxStep + 0.3, -- studs above the chassis bottom (stepUp handles lower lips)
+	Height = 3.2, -- studs above the chassis bottom: bonnet height, under signs and leaves
+	Frames = 2, -- look this many frames ahead
+	Gap = 0.35, -- studs kept to the obstacle
+	MaxUpNormal = 0.55, -- steeper faces than this are slopes to drive up, not walls
+	HeadOn = 0.35, -- share of the speed going into the face to count as a hit, not a graze
+}
+local sweepParams = RaycastParams.new()
+sweepParams.FilterType = Enum.RaycastFilterType.Exclude
+sweepParams.RespectCanCollide = true
+sweepParams.CollisionGroup = "CarSolid" -- Shared/CollisionGroups.Solid: hits Default, cars and barriers
+
+local function ignoreInSweep(hit: BasePart): boolean
+	if CollectionService:HasTag(hit, "Road") then
+		return true
+	end
+	local model = hit:FindFirstAncestorOfClass("Model")
+	-- People are knocked down by their own code, never a wall.
+	return model ~= nil and model:FindFirstChildOfClass("Humanoid") ~= nil
+end
+
+-- Returns the forward and sideways drive speeds, capped so the car stops at whatever is ahead.
+local function sweepAhead(current: Active, speed: number, lateral: number, dt: number): (number, number)
+	local body = current.body
+	local cf = body.CFrame
+	local forward, right = cf.LookVector, cf.RightVector
+	local want = forward * speed + right * lateral
+	local flat = Vector3.new(want.X, 0, want.Z)
+	local moving = flat.Magnitude
+	if moving < SWEEP.MinSpeed then
+		return speed, lateral
+	end
+	local hitbox = current.car:FindFirstChild("Hitbox")
+	local footprint = if hitbox and hitbox:IsA("BasePart") then hitbox.Size else body.Size
+	local bottom = body.Position.Y - body.Size.Y / 2
+	local height = SWEEP.Height - SWEEP.Clear
+	local yaw = CFrame.lookAt(Vector3.zero, Vector3.new(forward.X, 0, forward.Z))
+	local origin = CFrame.new(body.Position.X, bottom + SWEEP.Clear + height / 2, body.Position.Z) * yaw
+	-- Slightly narrower than the body so a car can still slip through a gap it fits.
+	local size = Vector3.new(footprint.X * 0.92, height, math.max(footprint.Z, body.Size.Z) * 0.96)
+	local direction = flat.Unit
+	local reach = moving * dt * SWEEP.Frames + 1
+	sweepParams.FilterDescendantsInstances = { current.car, player.Character :: Instance }
+	local result = workspace:Blockcast(origin, size, direction * reach, sweepParams)
+	if not result or math.abs(result.Normal.Y) > SWEEP.MaxUpNormal or ignoreInSweep(result.Instance) then
+		return speed, lateral
+	end
+	local hit = result.Instance
+	local prop = hit:FindFirstAncestorOfClass("Model")
+	if prop and SMASHABLE[prop.Name] then
+		onTouched(hit) -- lamp posts and signs are smashed through, not stopped at
+		return speed, lateral
+	end
+	local normal = Vector3.new(result.Normal.X, 0, result.Normal.Z)
+	if normal.Magnitude < 1e-3 then
+		return speed, lateral
+	end
+	normal = normal.Unit
+	local otherVelocity = velocityOf(hit)
+	local closing = -(flat - Vector3.new(otherVelocity.X, 0, otherVelocity.Z)):Dot(normal)
+	if closing <= 0 then
+		return speed, lateral -- it is pulling away as fast as we close
+	end
+	-- Most it may close this frame and still stop SWEEP.Gap short of the face.
+	local gap = math.max(result.Distance * direction:Dot(-normal) - SWEEP.Gap, 0)
+	local allowed = gap / (dt * SWEEP.Frames)
+	if closing <= allowed then
+		return speed, lateral
+	end
+	-- A real hit (not a graze) gets the usual crash / barrier handling first.
+	if closing > moving * SWEEP.HeadOn and not current.wreckedAt then
+		if os.clock() - current.lastCrash >= CarConfig.Crash.Cooldown then
+			local model = carModelOf(hit)
+			if model or CollectionService:HasTag(hit, "Barrier") then
+				onTouched(hit)
+			elseif Units.StudsPerSecondToMph(closing) > CarConfig.Crash.BarrierLateralMph then
+				-- Walls, the tank, the tunnel: as hard as a barrier.
+				crash(current, hit, CarConfig.Crash.SpeedKeep, Units.StudsPerSecondToMph(closing) * 1.4)
+			end
+		end
+		if current.wreckedAt then
+			return current.speed, lateral
+		end
+		speed = math.clamp(speed, -math.abs(current.speed), math.abs(current.speed))
+		want = forward * speed + right * lateral
+	end
+	-- Take away the part of the motion that would carry the car into the face.
+	local into = -want:Dot(normal)
+	if into > allowed then
+		want += normal * (into - allowed)
+	end
+	-- Physics can still be carrying the car in faster than the drive wants (a shove, a wreck).
+	local velocity = body.AssemblyLinearVelocity
+	local bodyInto = -velocity:Dot(normal)
+	if bodyInto > allowed then
+		body.AssemblyLinearVelocity = velocity + normal * (bodyInto - allowed)
+	end
+	return want:Dot(forward), want:Dot(right)
+end
+
 local function startDriving(humanoid: Humanoid, seat: VehicleSeat)
 	stopDriving()
 	local car = seat.Parent
@@ -1084,7 +1196,8 @@ local function step(dt: number)
 	end
 	if boosting then
 		local boosted = table.clone(stats)
-		boosted.maxSpeed *= 1 + NITRO_SPEED
+		boosted.topMph *= 1 + NITRO_SPEED
+		boosted.maxSpeed = Units.MphToStudsPerSecond(CarConfig.GameTopMph(boosted.topMph))
 		boosted.accel *= 1 + NITRO_ACCEL
 		stats = boosted
 	end
@@ -1092,7 +1205,8 @@ local function step(dt: number)
 	local drafting = updateSlipstream(current, dt)
 	if drafting then
 		local boosted = table.clone(stats)
-		boosted.maxSpeed *= 1 + SLIPSTREAM_SPEED
+		boosted.topMph *= 1 + SLIPSTREAM_SPEED
+		boosted.maxSpeed = Units.MphToStudsPerSecond(CarConfig.GameTopMph(boosted.topMph))
 		boosted.accel *= 1 + SLIPSTREAM_ACCEL
 		stats = boosted
 	end
@@ -1324,6 +1438,12 @@ local function step(dt: number)
 	if ground and not current.wreckedAt then
 		stepUp(current, throttle, dt) -- climb kerbs and road edges instead of stopping dead
 	end
+	-- Never drive into or through anything solid ahead (continuous collision, sweepAhead).
+	speed, lateral = sweepAhead(current, speed, lateral, dt)
+	if current.wreckedAt then
+		return -- the sweep found a head-on wreck: physics has the car now
+	end
+	current.speed = speed
 	-- Flying: the car keeps its arc (barely any drive force), so it can't accelerate or
 	-- swerve in mid-air, and lands where the ramp threw it.
 	current.drive.MaxForce = body.AssemblyMass * stats.gripAccel * (if flying then AIR.Grip else 1)

@@ -1285,6 +1285,25 @@ function CarConfig.UpgradePrice(vehicleId: any, level: number): number?
 	return price * (CarConfig.GetVehicle(vehicleId).Tier or 1)
 end
 
+-- Top-speed limiter (Abdur 2026-12-02: "cars are driving too fast", max-tuned cars clipped
+-- under the tank). Every speed a player car can reach -- stock, Engine upgrades, tuning
+-- stages, nitro and slipstream all multiplied together -- goes through GameTopMph. Up to
+-- KneeMph it is unchanged; above it only Slope of each extra mph counts, and nothing passes
+-- CeilingMph. The curve only ever rises, so a faster car or a bigger tune is still faster.
+CarConfig.SpeedLimit = {
+	KneeMph = 140,
+	Slope = 0.5,
+	CeilingMph = 230,
+}
+
+function CarConfig.GameTopMph(mph: number): number
+	local limit = CarConfig.SpeedLimit
+	if mph <= limit.KneeMph then
+		return mph
+	end
+	return math.min(limit.KneeMph + (mph - limit.KneeMph) * limit.Slope, limit.CeilingMph)
+end
+
 export type UpgradeLevels = { Engine: number, Grip: number, Armor: number, Nitro: number }
 
 -- Upgrade levels read from a car model's attributes (UpgEngine, UpgGrip, ...).
