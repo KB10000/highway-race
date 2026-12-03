@@ -38,6 +38,7 @@ type Tank = {
 	ground: Vector3, -- road-level position
 	speed: number, -- studs/s
 	target: BasePart?, -- the chased player's car body
+	cleared: boolean?, -- removed (chase over, driver died): shots in the air are called off
 }
 
 local tanks: { [Player]: { Tank } } = {}
@@ -422,7 +423,7 @@ local function fire(player: Player, tank: Tank, body: BasePart, explode: (Vector
 
 	task.delay(PoliceConfig.ShellTelegraph, function()
 		marker:Destroy()
-		if not tank.model.Parent then
+		if not tank.model.Parent or tank.cleared then
 			return
 		end
 		explode(target, PoliceConfig.ShellBlastRadius, PoliceConfig.ShellBlastPower, nil)
@@ -450,20 +451,34 @@ end
 local sightParams = RaycastParams.new()
 sightParams.FilterType = Enum.RaycastFilterType.Exclude
 sightParams.IgnoreWater = true
-local function canSee(tank: Tank, body: BasePart): boolean
+-- `hugging` (edge-hugging / off-road player, Police): a low wall or barrier between the road
+-- and the shoulder or verge doesn't hide them; only something taller than a car does.
+local function canSee(tank: Tank, body: BasePart, hugging: boolean): boolean
 	local from = tank.barrelTip.Position
 	local car = body:FindFirstAncestorOfClass("Model")
 	sightParams.FilterDescendantsInstances = { tank.model.Parent :: Instance, car or body }
 	local hit = workspace:Raycast(from, body.Position - from, sightParams)
-	return hit == nil or isCar(hit.Instance) or hit.Instance.Size.Magnitude < 20
+	if hit == nil or isCar(hit.Instance) or hit.Instance.Size.Magnitude < 20 then
+		return true
+	end
+	if hugging then
+		local part = hit.Instance
+		local top = part.Position.Y + part.Size.Y / 2
+		return part.Size.Y < 8 or top < body.Position.Y + 5
+	end
+	return false
 end
 
+-- `hugging`: the player is flagged as hugging the edges / off-road. The missiles already
+-- lead the car's real position (shoulder, verge, grass); flagged, they also come faster and
+-- over low barriers.
 function ArmyTank.Update(
 	player: Player,
 	body: BasePart,
 	now: number,
 	along: (Vector3) -> number,
-	explode: (Vector3, number, number, Player?) -> ()
+	explode: (Vector3, number, number, Player?) -> (),
+	hugging: boolean?
 )
 	local list = tanks[player]
 	if not list then
@@ -483,9 +498,11 @@ function ArmyTank.Update(
 			and gap > 30
 			and gap < PoliceConfig.TankRange
 			and not SafeZones.IsSafe(body.Position)
-			and canSee(tank, body)
+			and canSee(tank, body, hugging == true)
 		then
-			tank.nextShot = now + random:NextNumber(PoliceConfig.TankFireInterval[1], PoliceConfig.TankFireInterval[2])
+			local scale = if hugging then PoliceConfig.HugTankFireScale else 1
+			tank.nextShot = now
+				+ scale * random:NextNumber(PoliceConfig.TankFireInterval[1], PoliceConfig.TankFireInterval[2])
 			fire(player, tank, body, explode)
 		end
 	end
@@ -501,6 +518,7 @@ function ArmyTank.Clear(player: Player)
 	local list = tanks[player]
 	if list then
 		for _, tank in list do
+			tank.cleared = true
 			FadeOut.Model(tank.model)
 		end
 	end

@@ -364,6 +364,35 @@ function PoliceMath.assignSlots(cruisers: { { number } }, slots: { { number } })
 	return result
 end
 
+-- Edge hugging (Config.Police HugEdgeMargin..): whether a car at `lateral` (from its
+-- carriageway's centre) is on the lane edge or past it.
+function PoliceMath.isEdge(lateral: number, roadHalfWidth: number, margin: number): boolean
+	return math.abs(lateral) > roadHalfWidth - margin
+end
+
+-- One tick of the hug score: grows while `onEdge` (capped at twice `holdSeconds`), drains
+-- `decay` times as fast otherwise. Flagged from `holdSeconds` until it drains to 0.
+function PoliceMath.hugStep(
+	score: number,
+	flagged: boolean,
+	onEdge: boolean,
+	dt: number,
+	holdSeconds: number,
+	decay: number
+): (number, boolean)
+	if onEdge then
+		score = math.min(score + dt, holdSeconds * 2)
+	else
+		score = math.max(score - dt * decay, 0)
+	end
+	if score >= holdSeconds then
+		flagged = true
+	elseif score <= 0 then
+		flagged = false
+	end
+	return score, flagged
+end
+
 -- Sideways speed (studs/s, positive = right) to reach `targetLateral`.
 function PoliceMath.lateralSpeed(config: PoliceConfig, lateral: number, targetLateral: number): number
 	return math.clamp((targetLateral - lateral) * config.LateralGain, -config.MaxLateralSpeed, config.MaxLateralSpeed)

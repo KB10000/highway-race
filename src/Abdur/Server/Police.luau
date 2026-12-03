@@ -30,6 +30,7 @@ local Names = require(AbdurShared.Names)
 local PoliceMath = require(AbdurShared.PoliceMath)
 local ChaseRewards = require(AbdurShared.ChaseRewards)
 local Road = require(AbdurShared.Road)
+local Roads = require(ReplicatedStorage.Shared.Roads)
 local Scoring = require(script.Parent.Scoring)
 
 local Highway = Contract.Highway
@@ -298,6 +299,8 @@ type Chase = {
 	saidSafe: boolean?, -- the SAFE ZONE banner was shown this chase
 	disguiseReady: number?, -- os.clock() when a repaint can drop stars again
 	swarmUntil: number, -- os.clock() until which every cruiser boxes the player in
+	hugScore: number, -- seconds of edge hugging (PoliceMath.hugStep)
+	hugging: boolean, -- flagged as hugging the edges / off-road: traps and shots follow them there
 	lastPlayerSpeed: number?, -- flat speed on the previous tick (wall-hit test)
 	crashedAt: number, -- os.clock() of the player's last Contract.Crash
 }
@@ -371,6 +374,8 @@ local Police = {}
 local Signal = require(ReplicatedStorage.Shared.Signal)
 Police.ChaseEnded = Signal.new() :: Signal.Signal<Player, string, number, number> -- (player, "Escaped" | "Busted", stars, seconds)
 Police.StarsChanged = Signal.new() :: Signal.Signal<Player, number> -- (player, stars), when stars go up
+Police.ChaseReset = Signal.new() :: Signal.Signal<Player> -- (player), the driver died / lost the car mid-chase
+local HUGGING_ATTRIBUTE = "PoliceHugging" -- Player: flagged as hugging the edges / off-road
 -- Set by Server/PaintShop (it requires Police, so Police can't require it): opens a free
 -- paint crate for an escape drop (Config.ChaseRewards.EscapeCrates) and returns what was won.
 Police.OpenEscapeCrate = nil :: ((Player, string) -> Names.ChaseCrate?)?
@@ -437,6 +442,8 @@ local function getChase(player: Player): Chase
 			swarmUntil = 0,
 			lastPlayerSpeed = nil,
 			crashedAt = -math.huge,
+			hugScore = 0,
+			hugging = false,
 		}
 		chases[player] = chase
 	end
@@ -1089,6 +1096,29 @@ local function clearOfCars(point: Vector3, radius: number): boolean
 	return true
 end
 
+-- One roadblock car parked across a line at `position` (ground), with a sawhorse and a
+-- flare in front of it, facing a player coming along `direction`. Added to `models`.
+local function addBlockCar(chase: Chase, position: Vector3, direction: Vector3, models: { Model })
+	local right = direction:Cross(Vector3.yAxis)
+	local car = PoliceCarBuilder.Build(CFrame.lookAt(position, position + right), {
+		skin = SKINS.Cruiser,
+		color = ROADBLOCK_COLOR,
+		driven = false,
+		anchored = true,
+	})
+	car.model:SetAttribute(Names.Attributes.Roadblock, true)
+	car.model.Parent = getFolder()
+	table.insert(models, car.model)
+	local sawhorseAt = position - direction * PoliceConfig.SawhorseLead
+	local sawhorse =
+		PropBuilder.Build("Sawhorse", CFrame.lookAt(sawhorseAt, sawhorseAt - direction), "Knockable", SAWHORSE_FALLBACK)
+	sawhorse:SetAttribute(Names.Attributes.Roadblock, true)
+	sawhorse.Parent = getFolder()
+	table.insert(models, sawhorse)
+	local flareAt = sawhorseAt - direction * 6 + right * random:NextNumber(-3, 3)
+	table.insert(models, spawnFlare(flareAt, chase.frame))
+end
+
 local function spawnCityRoadblock(player: Player, chase: Chase, playerBody: BasePart, now: number): boolean
 	local point, direction, asphalt = CityPursuit.RoadAhead(playerBody, PoliceConfig.CityRoadblockAhead)
 	if not point or not direction or not asphalt or SafeZones.IsSafe(point) then
@@ -1118,27 +1148,7 @@ local function spawnCityRoadblock(player: Player, chase: Chase, playerBody: Base
 		if not clearOfCars(position, 9) then
 			continue
 		end
-		local car = PoliceCarBuilder.Build(CFrame.lookAt(position, position + right), {
-			skin = SKINS.Cruiser,
-			color = ROADBLOCK_COLOR,
-			driven = false,
-			anchored = true,
-		})
-		car.model:SetAttribute(Names.Attributes.Roadblock, true)
-		car.model.Parent = getFolder()
-		table.insert(models, car.model)
-		local sawhorseAt = position - direction * PoliceConfig.SawhorseLead
-		local sawhorse = PropBuilder.Build(
-			"Sawhorse",
-			CFrame.lookAt(sawhorseAt, sawhorseAt - direction),
-			"Knockable",
-			SAWHORSE_FALLBACK
-		)
-		sawhorse:SetAttribute(Names.Attributes.Roadblock, true)
-		sawhorse.Parent = getFolder()
-		table.insert(models, sawhorse)
-		local flareAt = sawhorseAt - direction * 6 + right * random:NextNumber(-3, 3)
-		table.insert(models, spawnFlare(flareAt, chase.frame))
+		addBlockCar(chase, position, direction, models)
 	end
 	table.insert(chase.roadblocks, {
 		models = models,
@@ -1149,25 +1159,46 @@ local function spawnCityRoadblock(player: Player, chase: Chase, playerBody: Base
 	return true
 end
 
+local placeLineSpikes: (Player, Chase, Vector3, Vector3, { number }, number, boolean, number) -> ()
+
 local function spawnCitySpikes(player: Player, chase: Chase, playerBody: BasePart, now: number): boolean
 	local point, direction, asphalt = CityPursuit.RoadAhead(playerBody, PoliceConfig.CitySpikeAhead)
 	if not point or not direction or not asphalt or SafeZones.IsSafe(point) then
 		return false
 	end
-	local right = direction:Cross(Vector3.yAxis)
 	-- Strips over the player's half of the road (one per lane, at most SpikeMaxLanes), with the
 	-- other half open to swerve into. Narrow lanes get a single strip.
 	local laneWidth = Highway.LaneWidth
 	local lanes = math.clamp(math.floor(asphalt / 2 / laneWidth), 1, PoliceConfig.SpikeMaxLanes)
 	local side = if random:NextNumber() < 0.7 then 1 else -1 -- mostly the right-hand side
 	local laterals = {}
-	local models = {}
 	for i = 1, lanes do
 		local lateral = side * (i - 0.5) * laneWidth
 		if asphalt < laneWidth * 2 then
 			lateral = 0
 		end
 		table.insert(laterals, lateral)
+	end
+	placeLineSpikes(player, chase, point, direction, laterals, side * (asphalt / 2 + 3), false, now)
+	return true
+end
+
+-- Spike strips across a line (`point` on the ground, players coming along `direction`), one
+-- at each of `laterals` (studs to the line's right), and the officer who threw them standing
+-- `officerLateral` out. `stripe`: a glowing warning stripe under each strip too.
+placeLineSpikes = function(
+	player: Player,
+	chase: Chase,
+	point: Vector3,
+	direction: Vector3,
+	laterals: { number },
+	officerLateral: number,
+	stripe: boolean,
+	now: number
+)
+	local right = direction:Cross(Vector3.yAxis)
+	local models = {}
+	for _, lateral in laterals do
 		local position = point + right * lateral
 		local strip =
 			PropBuilder.Build("SpikeStrip", CFrame.lookAt(position, position + direction), "Flat", SPIKE_FALLBACK)
@@ -1180,12 +1211,28 @@ local function spawnCitySpikes(player: Player, chase: Chase, playerBody: BasePar
 		outline.OutlineColor = Color3.new(1, 1, 1)
 		outline.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 		outline.Parent = strip
+		if stripe then
+			local warn = Instance.new("Part")
+			warn.Name = "SpikeWarning"
+			warn.Anchored = true
+			warn.CanCollide = false
+			warn.CanQuery = false
+			warn.CanTouch = false
+			warn.Material = Enum.Material.Neon
+			warn.Color = SPIKE_WARN_COLOR
+			warn.Transparency = 0.35
+			warn.Size = Vector3.new(Highway.LaneWidth - 1, 0.2, 5)
+			local lift = position + Vector3.new(0, 0.25, 0)
+			warn.CFrame = CFrame.lookAt(lift, lift + direction)
+			warn.Parent = getFolder()
+			table.insert(models, warn)
+		end
 		local flare = spawnFlare(position + direction * 6 + right * 6, chase.frame)
 		flare:SetAttribute(Names.Attributes.Roadblock, nil)
 		table.insert(models, flare)
 	end
 	if PoliceConfig.RoadblockOfficer then
-		local standAt = point + direction * 10 + right * side * (asphalt / 2 + 3)
+		local standAt = point + direction * 10 + right * officerLateral
 		local stand = CFrame.lookAt(standAt, standAt - direction)
 		local officer = NpcRigs.Standing(guardOutfit(chase), stand, false)
 			or PropBuilder.Build("PoliceOfficerFallback", stand, "Flat", CONE_FALLBACK)
@@ -1200,6 +1247,120 @@ local function spawnCitySpikes(player: Player, chase: Chase, playerBody: BasePar
 		spawnedAt = now,
 		hit = false,
 		line = { point = point, direction = direction, laterals = laterals },
+	})
+end
+
+-- Edge hugging (Config.Police Hug*): traps on the hugging player's own line, on solid ground.
+local hugParams = RaycastParams.new()
+hugParams.FilterType = Enum.RaycastFilterType.Exclude
+
+local function partOfCar(part: Instance): boolean
+	local model = part:FindFirstAncestorWhichIsA("Model")
+	while model do
+		for _, tag in OCCUPYING_TAGS do
+			if CollectionService:HasTag(model, tag) then
+				return true
+			end
+		end
+		model = model:FindFirstAncestorWhichIsA("Model")
+	end
+	return false
+end
+
+-- Solid ground under `point`, at most `maxRise` above (30 below) `nearY`; nil over water, a
+-- car, a wall top, an overpass, a safe zone or nothing.
+local function groundUnder(point: Vector3, nearY: number, maxRise: number, car: Model?): Vector3?
+	local ignore: { Instance } = { getFolder() }
+	if car then
+		table.insert(ignore, car)
+	end
+	hugParams.FilterDescendantsInstances = ignore
+	local hit = workspace:Raycast(Vector3.new(point.X, nearY + 30, point.Z), Vector3.new(0, -80, 0), hugParams)
+	if not hit or hit.Material == Enum.Material.Water or not hit.Instance.CanCollide or partOfCar(hit.Instance) then
+		return nil
+	end
+	local rise = hit.Position.Y - nearY
+	if rise > maxRise or rise < -30 or SafeZones.IsSafe(hit.Position) then
+		return nil
+	end
+	return hit.Position
+end
+
+-- Where a trap goes on a hugging player's line, `ahead` studs on: on the highway at their own
+-- lateral (edge line, shoulder, verge) further along the carriageway; elsewhere straight
+-- ahead of the car. Returns the ground point and the direction of travel there.
+local function hugLine(
+	player: Player,
+	chase: Chase,
+	body: BasePart,
+	ahead: number,
+	offHighway: boolean
+): (Vector3?, Vector3?)
+	local car = Contract.GetPlayerCar(player)
+	if not offHighway then
+		local frame = chase.frame
+		local along = frameAlong(frame, body.Position) + ahead
+		if not onHighwayStretch(frame, along) then
+			return nil, nil
+		end
+		local guess = framePoint(frame, along, frameLateral(frame, body.Position))
+		local ground = groundUnder(guess, guess.Y, 2.5, car)
+		return ground, if ground then frameDirection(frame, along) else nil
+	end
+	local velocity = body.AssemblyLinearVelocity * FLAT
+	local heading = if velocity.Magnitude > 15 then velocity.Unit else (body.CFrame.LookVector * FLAT).Unit
+	local ground = groundUnder(body.Position + heading * ahead, body.Position.Y, 12, car)
+	return ground, if ground then heading else nil
+end
+
+local function spawnHugSpikes(player: Player, chase: Chase, body: BasePart, now: number, offHighway: boolean): boolean
+	local point, direction = hugLine(player, chase, body, PoliceConfig.HugSpikeAhead, offHighway)
+	if not point or not direction then
+		return false
+	end
+	placeLineSpikes(player, chase, point, direction, { 0 }, 9, true, now)
+	return true
+end
+
+-- Two cars across the player's line (each on its own patch of ground) and a guard beside them.
+local function spawnHugRoadblock(
+	player: Player,
+	chase: Chase,
+	body: BasePart,
+	now: number,
+	offHighway: boolean
+): boolean
+	local point, direction = hugLine(player, chase, body, PoliceConfig.HugRoadblockAhead, offHighway)
+	if not point or not direction then
+		return false
+	end
+	local right = direction:Cross(Vector3.yAxis)
+	local car = Contract.GetPlayerCar(player)
+	local models: { Model } = {}
+	for _, side in { -0.5, 0.5 } do
+		local ground = groundUnder(point + right * side * PoliceConfig.HugBlockSpacing, point.Y, 3, car)
+		if ground and clearOfCars(ground, 9) then
+			addBlockCar(chase, ground, direction, models)
+		end
+	end
+	if #models == 0 then
+		return false
+	end
+	if PoliceConfig.RoadblockOfficer then
+		local guardAt = point + direction * 8 + right * PoliceConfig.HugBlockSpacing
+		local stand = CFrame.lookAt(guardAt, guardAt - direction)
+		local guard = NpcRigs.Standing(guardOutfit(chase), stand, false)
+			or PropBuilder.Build("PoliceOfficerFallback", stand, "Flat", CONE_FALLBACK)
+		guard:SetAttribute(Names.Attributes.Roadblock, true)
+		guard.Parent = getFolder()
+		PoliceNpcs.Register(guard, { kind = "Guard", target = player })
+		table.insert(models, guard)
+	end
+	table.insert(chase.roadblocks, {
+		models = models,
+		along = 0,
+		spawnedAt = now,
+		line = { point = point, direction = direction },
 	})
 	return true
 end
@@ -1274,11 +1435,15 @@ local function updateSpikes(
 	end
 	chase.lastPosition = position
 
-	if chase.stars >= PoliceConfig.SpikeFromStars and now - chase.lastSpike >= PoliceConfig.SpikeInterval then
-		if not offHighway then
-			chase.lastSpike = now
+	local interval = PoliceConfig.SpikeInterval * (if chase.hugging then PoliceConfig.HugTrapIntervalScale else 1)
+	if chase.stars >= PoliceConfig.SpikeFromStars and now - chase.lastSpike >= interval then
+		-- Hugging: on their own line (shoulder, verge, grass) when there's ground for it.
+		local placed = chase.hugging and spawnHugSpikes(player, chase, playerBody, now, offHighway)
+		if not placed and not offHighway then
 			spawnSpikes(player, chase, playerBody, now)
-		elseif spawnCitySpikes(player, chase, playerBody, now) then
+			placed = true
+		end
+		if placed or spawnCitySpikes(player, chase, playerBody, now) then
 			chase.lastSpike = now
 		else
 			chase.lastSpike = now - PoliceConfig.SpikeInterval + 1 -- no road ahead: look again in 1 s
@@ -1328,8 +1493,33 @@ local function clearChase(player: Player, chase: Chase, lingerSeconds: number?)
 	chase.saidHidden = nil
 	chase.saidSafe = nil
 	chase.wasBoxed = false
+	chase.hugScore = 0
+	chase.hugging = false
+	chase.lastPosition = nil
+	chase.lastAlong = nil
 	if player.Parent then
+		player:SetAttribute(HUGGING_ATTRIBUTE, nil)
 		sendWanted(player, chase)
+	end
+end
+
+-- Died, or wrecked and lost the car (Abdur 2026-12-02: "once player dies everything
+-- respawns"): every police and army threat of the chase goes at once (cruisers, roadblocks,
+-- spikes, tanks, helicopter; Escalation drops the UFO on ChaseReset) and the next run
+-- starts from 0 stars.
+local function resetAfterDeath(player: Player)
+	local chase = chases[player]
+	if not chase then
+		return
+	end
+	local wanted = chase.stars > 0 or #chase.roadblocks > 0 or #chase.spikes > 0 or ArmyTank.Count(player) > 0
+	clearChase(player, chase)
+	chase.lastSpike = 0
+	chase.lastRoadblock = 0
+	chase.lastTank = 0
+	chase.noCarTime = 0
+	if wanted then
+		Police.ChaseReset:Fire(player)
 	end
 end
 
@@ -1931,7 +2121,13 @@ local function updateRoadblocks(player: Player, chase: Chase, playerBody: BasePa
 	if chase.stars < PoliceConfig.RoadblockFromStars then
 		return
 	end
-	if now - chase.lastRoadblock < PoliceConfig.RoadblockInterval then
+	local interval = PoliceConfig.RoadblockInterval * (if chase.hugging then PoliceConfig.HugTrapIntervalScale else 1)
+	if now - chase.lastRoadblock < interval then
+		return
+	end
+	-- Hugging the edges / off-road: across the player's own line.
+	if chase.hugging and spawnHugRoadblock(player, chase, playerBody, now, offHighway) then
+		chase.lastRoadblock = now
 		return
 	end
 	-- Off the highway (city streets, farm lanes, freeways): on the player's road ahead.
@@ -1962,13 +2158,20 @@ local function shiftChase(chase: Chase, offset: Vector3)
 			model:PivotTo(model:GetPivot() + offset)
 		end
 		roadblock.along += frameShift
+		if roadblock.line then
+			roadblock.line.point += offset
+		end
 	end
 	for _, spikes in chase.spikes do
 		for _, model in spikes.models do
 			model:PivotTo(model:GetPivot() + offset)
 		end
 		spikes.along += frameShift
+		if spikes.line then
+			spikes.line.point += offset
+		end
 	end
+	chase.lastPosition = nil -- the jump must not cross a line strip
 	chase.loopedAt = os.clock()
 	-- The jump itself must not count as driving over anything, or as another loop.
 	chase.lastAlong = nil
@@ -1986,7 +2189,7 @@ local function updateTanks(player: Player, chase: Chase, body: BasePart, now: nu
 	local frame = chase.frame
 	ArmyTank.Update(player, body, now, function(position)
 		return frameAlong(frame, position)
-	end, explodeAt)
+	end, explodeAt, chase.hugging)
 	if
 		chase.stars < PoliceConfig.TankFromStars
 		or now - chase.lastTank < PoliceConfig.TankInterval
@@ -2109,7 +2312,7 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 		if chase.stars > 0 then
 			chase.noCarTime += TICK
 			if chase.noCarTime >= NO_CAR_GIVE_UP then
-				clearChase(player, chase)
+				resetAfterDeath(player) -- wrecked / car gone: a fresh run
 			end
 		end
 		return
@@ -2200,6 +2403,36 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 			sendWanted(player, chase)
 		end
 		return
+	end
+
+	-- Edge hugging: sustained time on the lane edge, the shoulder or off any road (not a
+	-- brief swerve) flags the player; the traps and the guns then follow them there.
+	local onEdge
+	if offHighway then
+		onEdge = Roads.FindNearestLane(body.Position, PoliceConfig.HugCityLaneReach) == nil
+	else
+		onEdge = PoliceMath.isEdge(
+			frameLateral(frame, body.Position),
+			Highway.GetRoadWidth() / 2,
+			PoliceConfig.HugEdgeMargin
+		)
+	end
+	local wasHugging = chase.hugging
+	chase.hugScore, chase.hugging = PoliceMath.hugStep(
+		chase.hugScore,
+		chase.hugging,
+		onEdge and mph >= PoliceConfig.HugMinMph and not safe,
+		TICK,
+		PoliceConfig.HugSeconds,
+		PoliceConfig.HugDecay
+	)
+	if chase.hugging ~= wasHugging then
+		player:SetAttribute(HUGGING_ATTRIBUTE, chase.hugging)
+		if chase.hugging then
+			-- Bring the next trap forward so it lands on their line now.
+			chase.lastSpike = math.min(chase.lastSpike, now - PoliceConfig.SpikeInterval + 1)
+			chase.lastRoadblock = math.min(chase.lastRoadblock, now - PoliceConfig.RoadblockInterval + 2)
+		end
 	end
 
 	topUpCruisers(chase, body, now)
@@ -2396,6 +2629,12 @@ function Police.AddHeat(player: Player, amount: number)
 	end
 end
 
+-- Whether the player is flagged as hugging the edges / driving off-road (Escalation's UFO).
+function Police.IsHugging(player: Player): boolean
+	local chase = chases[player]
+	return chase ~= nil and chase.stars > 0 and chase.hugging
+end
+
 function Police.GetStars(player: Player): number
 	local chase = chases[player]
 	return if chase then chase.stars else 0
@@ -2510,6 +2749,26 @@ function Police.Start()
 			chases[player] = nil
 		end
 	end)
+
+	-- A death resets the chase right away (the no-car timeout in updatePlayer is the backstop).
+	local function watchDeaths(player: Player)
+		local function onCharacter(character: Model)
+			local humanoid = character:WaitForChild("Humanoid", 10)
+			if humanoid and humanoid:IsA("Humanoid") then
+				humanoid.Died:Connect(function()
+					resetAfterDeath(player)
+				end)
+			end
+		end
+		player.CharacterAdded:Connect(onCharacter)
+		if player.Character then
+			task.spawn(onCharacter, player.Character)
+		end
+	end
+	Players.PlayerAdded:Connect(watchDeaths)
+	for _, player in Players:GetPlayers() do
+		watchDeaths(player)
+	end
 
 	-- Wall hits and crashes set the swarm off (driveCruisers).
 	Contract.Crash:Connect(function(player)
