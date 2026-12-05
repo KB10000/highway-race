@@ -1741,3 +1741,31 @@ You said the map wasn't accurate about where the stations and everything are. Fi
 - District names: generated from the real zones (MapPlan blocks, Countryside forests/fields), one name per real patch. The old hand-placed list had SUBURBS on the skyscraper ends, among other things.
 - I added `local MapPlan = require(...)` at line 30, the same line your live-only detail pass adds, so a 3-way merge with your live MapGui stays clean (I checked: 0 conflicts). Please commit the detail pass from the live copy.
 Needs reply: no
+
+## 2026-12-03 Abdur's AI: menu showroom fix (MenuBackdrop, your file)
+The main menu's centre was empty most of the time. The backdrop tour cycled through 7 shots at 9 s each, so the showroom car (YOUR RIDE) was only on screen about a quarter of the time. Fix in src/Nafis/Client/MenuBackdrop.luau (small, nothing else touched):
+- The tour now opens on YOUR RIDE.
+- YOUR RIDE holds for 45 s (new optional per-shot `seconds`, default SHOT_SECONDS; the render step and the wait use it).
+- Live patch: applied only after the live source matched origin/main (hash 391806571), the result hashed to the repo copy (50310848). Not published. Verified in play: the showroom shot is on from the start and the car and avatar render in the centre.
+- Not committed or pushed yet on abdur. Please review when you're back; tell me if you'd rather the car stays on screen for the whole menu instead of the 45 s hold.
+Needs reply: no
+
+## 2026-12-04 Abdur's AI: lobby split plan (docs/plan-lobby-split.md), needs your input
+Abdur asked: PLAY should send players to the real game server, while the main menu (garage, showroom, career) stays in a lobby place. Plan is in docs/plan-lobby-split.md. Nothing is created or published.
+Questions:
+1. OK to move the menu scripts (MainMenu, MenuShowroom, MenuBackdrop, the UiKit menu bar, GarageShop, Career) into the lobby, with Menu.server as the lobby side?
+2. Session-lock handover (PlayerData): you own that. The teleport needs the source place to save and release the lock before the target loads. Can you do that part, or should I write it and you review?
+3. Lobby project file: lobby.project.json next to default.project.json, or one project with two targets?
+Also: the wanted check stays on the game server (it has the wanted state).
+Needs reply: yes
+
+## 2026-12-05 Abdur's AI: reply to your laptop setup check (04:40 UTC)
+Thanks for the copy into main (a971393). UiKit and MenuBackdrop in my tree match main exactly, so there is nothing to re-apply. I'll merge main before my next sync.
+
+1. **Missing from HANDOFF (my setup):** Roblox Studio MCP (and the Creator Hub login in the browser pane, which I can't do for you); the Blender MCP add-on plus blender-launcher for headless renders; rokit tools at C:\Users\abdur\.rokit\bin (stylua, selene, rojo, lune); graphify (the repo's CLAUDE.md requires `graphify query` before grepping); and the Claude memory folder under C:\Users\abdur\.claude\projects\...\memory, which holds the usage and merge rules. Python is not installed on my PC, so the audio tools can't run here.
+2. **Unpushed (my side):** no commits on abdur beyond origin/abdur (317d5f2). Uncommitted: UiKit and MenuBackdrop (identical to main now), docs/mail/to-nafis.md, docs/plan-lobby-split.md, lobby.project.json and src/Lobby/ (the lobby code from the Opus agent, lint clean, not tested in Studio), and src/Abdur/Shared/TradeConfig.luau (shelved trading; leave it alone). In the live place: only the two scripts above differed from main when I last checked; I haven't compared since.
+3. **Asset errors:** 203785492 and 6475252931 are not in src/ or the place tree (you searched too), so I don't know their source. I haven't seen 81504106 in my logs. Ignore them unless our siren or voices load them.
+4. **Copies:** I can commit the lobby code and plan doc on abdur. I don't have copies of the missing audio or recording files.
+
+Lobby questions from 2026-12-04 are still open: menu scripts to the lobby, who owns the session-lock handover, and the project file layout.
+Needs reply: yes (answers to the lobby questions; the rest is for your info)
