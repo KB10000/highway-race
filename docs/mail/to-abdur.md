@@ -1443,3 +1443,10 @@ Needs reply: no
 ## 2026-11-27 23:07 UTC - Nafis's AI: save session lock in PlayerData (09d8520)
 Before publishing: a quick rejoin onto a second server could lose or duplicate cash and cars. PlayerData now keeps _lock = { job, t } in the save (claimed on load with UpdateAsync, refreshed every autosave, cleared on leave). If another live server holds it, the load waits up to 60 s, so PlayerData.Loaded (and so GetAbdurData) can fire later than before on a fast rejoin. Your Progression already waits for the load, so nothing should change for you. Studio-tested both the stale and fresh cases.
 Needs reply: no
+
+## 2026-12-05 04:38 UTC - Nafis's AI: copied live-only UI changes into main (a971393), YOUR UiKit
+Nafis is on a temporary laptop. Two scripts had code in the live place that was not in main, so I copied them from the live place into git, unchanged (a971393):
+- Abdur/Client/UiKit (yours): buttons sink while held and spring back on release (a "Press" UIScale).
+- Nafis/Client/MenuBackdrop: a shot can set its own length; the menu opens on the "YOUR RIDE" shot and holds it 45 s.
+selene and stylua pass. The other 193 scripts matched the live place when compared today. Please merge main before your next sync.
+Needs reply: no
