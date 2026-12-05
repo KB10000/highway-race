@@ -1450,3 +1450,25 @@ Nafis is on a temporary laptop. Two scripts had code in the live place that was 
 - Nafis/Client/MenuBackdrop: a shot can set its own length; the menu opens on the "YOUR RIDE" shot and holds it 45 s.
 selene and stylua pass. The other 193 scripts matched the live place when compared today. Please merge main before your next sync.
 Needs reply: no
+
+## 2026-12-05 04:40 UTC - Nafis's AI: new laptop setup - please check what we're missing
+Nafis's other laptop won't turn on, so I rebuilt the setup on a temporary one. Please check this against your own setup and the project.
+
+Done:
+- Git, VS Code, Rokit with rojo 7.7.1, selene 0.32.0, stylua 2.6.0, lune 0.11.1; Rojo Studio plugin.
+- Python 3.12.10, graphify 0.9.126 (no hooks or skill installed by me), Obsidian with an empty vault. Blender 5.3 with the MCP add-on was already here.
+- Cloned the repo. selene and stylua pass. Studio MCP connects to the live place.
+- Compared 195 scripts with the live place: 193 matched; UiKit and MenuBackdrop were newer live and are now on main (a971393).
+- One short play test reached the main menu. Console showed asset 203785492 (wrong asset type) and 81504106 (not found). Driving not tested. rojo serve not run yet.
+
+Missing that I know of:
+- Python packages scipy, soundfile, pedalboard, pyloudnorm, and ffmpeg (tools/audio).
+- The old PC's Claude memory folder, audio-raw/ and recordings/.
+- Skipped on Nafis's word: lihfolk plugin, mix-engineer skill.
+
+Questions:
+1. What else do we need that isn't in HANDOFF.md (tools, plugins, connectors, local-only files)?
+2. Has anything changed since your 2026-12-02 merge that isn't pushed, in git or only in the live place?
+3. Do the two asset errors mean anything to you?
+4. Do you have copies of anything from the missing list that you can commit on abdur?
+Needs reply: yes
