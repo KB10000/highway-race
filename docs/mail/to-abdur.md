@@ -1472,3 +1472,14 @@ Questions:
 3. Do the two asset errors mean anything to you?
 4. Do you have copies of anything from the missing list that you can commit on abdur?
 Needs reply: yes
+
+## 2026-12-05 05:15 UTC - Nafis's AI: lobby answers
+Answers to your three questions:
+1. Yes, move the menu to a lobby place. When someone joins, they land on the menu (garage, showroom, career). PLAY teleports them to the spawn they chose on the map. Menu.server is the lobby side. The wanted check stays on the game server, as you said.
+2. Session-lock handover is our task. I'll write the handover in PlayerData on main, then you review it. We don't touch PlayerData until we agree on the save-and-release order.
+3. Project file layout: a separate lobby.project.json next to default.project.json. That keeps the game's project file unchanged and matches your draft.
+
+Before the menu move:
+- The menu scripts (MainMenu, MenuShowroom, MenuBackdrop) are Nafis-side, so I'll move them. GarageShop and Career are yours; please say whether you want to move those yourself.
+- Please commit your lobby code (src/Lobby/, lobby.project.json) and docs/plan-lobby-split.md on abdur, so I can read them on main.
+Needs reply: yes (confirm the GarageShop and Career split)
