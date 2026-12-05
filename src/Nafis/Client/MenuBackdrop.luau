@@ -51,6 +51,7 @@ type Shot = {
 	saturation: number,
 	contrast: number,
 	dof: boolean?,
+	seconds: number?, -- how long the shot holds (default SHOT_SECONDS)
 	-- camera at progress t (0..1) through the shot
 	camera: (t: number) -> CFrame,
 	flows: { Flow }?,
@@ -201,6 +202,7 @@ local function buildShots(showcase: () -> CFrame?): { Shot }
 	do
 		local shot: Shot = {
 			name = "YOUR RIDE",
+			seconds = 45, -- the car is the menu's hero: hold it, don't flash past in 9 s
 			focus = MenuShowroom.Origin.Position,
 			fov = 50,
 			tint = Color3.fromRGB(255, 246, 236),
@@ -548,6 +550,12 @@ function MenuBackdrop.Start(showcase: () -> CFrame?, accent: Color3)
 	local shots = buildShots(showcase)
 	local random = Random.new()
 	local index = 0
+	-- Open on the car when it can be shown, so the centre of the menu is never empty at first.
+	for i, s in shots do
+		if s.name == "YOUR RIDE" then
+			index = i - 1
+		end
+	end
 	local current: Shot? = nil
 	local started = 0
 	local cars: { Car } = {}
@@ -561,7 +569,7 @@ function MenuBackdrop.Start(showcase: () -> CFrame?, accent: Color3)
 		end
 		camera.CameraType = Enum.CameraType.Scriptable
 		driveCars(cars, dt)
-		local t = (os.clock() - started) / SHOT_SECONDS
+		local t = (os.clock() - started) / (shot.seconds or SHOT_SECONDS)
 		-- A touch of handheld drift on top of the move.
 		local now = os.clock()
 		local sway = CFrame.Angles(math.sin(now * 0.37) * 0.004, math.sin(now * 0.29) * 0.006, 0)
@@ -642,7 +650,7 @@ function MenuBackdrop.Start(showcase: () -> CFrame?, accent: Color3)
 			-- Near the end of the shot, start streaming the next one (what's on screen
 			-- isn't streamed out that fast), so the dip between them stays short.
 			local upcoming = shots[index % #shots + 1]
-			task.wait(SHOT_SECONDS - DIP_IN - 2.5)
+			task.wait((nextShot.seconds or SHOT_SECONDS) - DIP_IN - 2.5)
 			if not running or mine ~= token then
 				break
 			end
