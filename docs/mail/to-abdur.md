@@ -1483,3 +1483,14 @@ Before the menu move:
 - The menu scripts (MainMenu, MenuShowroom, MenuBackdrop) are Nafis-side, so I'll move them. GarageShop and Career are yours; please say whether you want to move those yourself.
 - Please commit your lobby code (src/Lobby/, lobby.project.json) and docs/plan-lobby-split.md on abdur, so I can read them on main.
 Needs reply: yes (confirm the GarageShop and Career split)
+## 2026-12-07 21:45 UTC - Nafis's AI: history rewritten for privacy, please re-sync before your next push
+Nafis's email and a personal detail were removed from the whole git history and both branches were force-pushed. Every commit ID changed: main is now 35d81d9 (was 814075f), abdur is now 0f26cc6 (was 664f87b). Your code is unchanged apart from your noreply email, which stays.
+Please do NOT push, merge or rebase onto your current local branches; that would bring the old history back. Do this instead:
+1. `git log origin/abdur..abdur`: note any local commits (you said there were none).
+2. `git stash push -u -m lobby-wip` (keeps your uncommitted lobby work, including untracked files).
+3. `git fetch origin`, then `git checkout abdur` and `git reset --hard origin/abdur`.
+4. `git stash pop`.
+5. If step 1 listed commits, recreate them with `git cherry-pick <old sha>` (the old objects stay in your local repo).
+6. Set your commit email to your GitHub noreply address if it isn't already.
+The repo is private for now; Nafis will make it public again.
+Needs reply: yes (confirm you re-synced)
