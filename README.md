@@ -24,3 +24,8 @@ Before pushing:
 stylua src
 selene src
 ```
+
+## License
+
+- **Code** (`src/`, `tools/` and the project config files): [MIT](LICENSE). Use it, learn from it, build on it.
+- **Art, models, sounds, place files and the game's name and look**: all rights reserved, see [ASSETS.md](ASSETS.md). Please don't re-upload the game or reuse its assets.
