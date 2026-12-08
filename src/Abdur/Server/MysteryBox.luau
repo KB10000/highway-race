@@ -170,11 +170,24 @@ local function open(player: Player, boxId: any): Names.BoxResult
 
 	local result: Names.BoxResult = { ok = false, message = "Something went wrong" }
 	local ok, err = pcall(function()
+		-- A mystery box key bought with Robux (Nafis's Contract v7) is used before cash.
+		local usedKey = false
+		local function refundOpen()
+			if usedKey then
+				Contract.GrantBoxKeys(player, box.Id, 1)
+			else
+				Contract.AwardCash(player, box.Price)
+			end
+		end
 		if not preview then
-			local spend = contractFn("SpendCash") :: (Player, number) -> boolean
-			if spend(player, box.Price) ~= true then
-				result = { ok = false, message = "Not enough cash", state = state(player) }
-				return
+			local useKey = contractFn("UseBoxKey")
+			usedKey = useKey ~= nil and useKey(player, box.Id) == true
+			if not usedKey then
+				local spend = contractFn("SpendCash") :: (Player, number) -> boolean
+				if spend(player, box.Price) ~= true then
+					result = { ok = false, message = "Not enough cash", state = state(player) }
+					return
+				end
 			end
 		end
 		local cars = carPool()
@@ -182,7 +195,7 @@ local function open(player: Player, boxId: any): Names.BoxResult
 		local id, from = BoxMath.pickCar(boxConfig, cars, rank, random:NextNumber())
 		if not id or not from then
 			if not preview then
-				Contract.AwardCash(player, box.Price) -- nothing to give: money back
+				refundOpen() -- nothing to give: money (or key) back
 			end
 			result = { ok = false, message = "No cars in the box yet", state = state(player) }
 			return
@@ -198,8 +211,8 @@ local function open(player: Player, boxId: any): Names.BoxResult
 			else
 				local grant = contractFn("GrantCar") :: (Player, string, string) -> boolean
 				if grant(player, id, "MysteryBox") ~= true then
-					Contract.AwardCash(player, box.Price) -- grant failed: money back
-					result = { ok = false, message = "Couldn't add the car, cash refunded", state = state(player) }
+					refundOpen() -- grant failed: money (or key) back
+					result = { ok = false, message = "Couldn't add the car, refunded", state = state(player) }
 					return
 				end
 			end
@@ -211,7 +224,8 @@ local function open(player: Player, boxId: any): Names.BoxResult
 		end
 		result = {
 			ok = true,
-			message = if duplicate then `Duplicate: +{refund} cash` else `You got the {win.carName}!`,
+			message = (if duplicate then `Duplicate: +{refund} cash` else `You got the {win.carName}!`)
+				.. (if usedKey then " (key used)" else ""),
 			card = win,
 			reel = reel(box, cars, win),
 			stop = REEL_STOP,

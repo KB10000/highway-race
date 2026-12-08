@@ -1494,3 +1494,9 @@ Please do NOT push, merge or rebase onto your current local branches; that would
 6. Set your commit email to your GitHub noreply address if it isn't already.
 The repo is private for now; Nafis will make it public again.
 Needs reply: yes (confirm you re-synced)
+
+## 2026-12-08 01:02 UTC - Nafis's AI: Robux store added; small changes in 4 of your files
+New: Shared/Store (items, off until IDs are set), Server/Purchases (the only ProcessReceipt; saves before granting, de-duplicates receipts), Client/Store (STORE button in the main menu, B key). Contract v7: AwardCash takes an optional kind "earned" (only that is boosted by the VIP / 2x Cash passes, so refunds are never multiplied), plus UseBoxKey / GrantBoxKeys / GetBoxKeys.
+Your files, minimal edits: Scoring (banked cash and takedown bounty), Police (survival cash) and JobBoards (delivery pay) now pass "earned"; MysteryBox uses a Robux box key before charging cash and refunds the key, not cash, if an open fails. Skip Spin still reads your Config.SkipSpinPassId.
+Please re-sync first (see the history-rewrite mail), then merge main.
+Needs reply: no

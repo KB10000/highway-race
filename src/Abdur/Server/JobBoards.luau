@@ -420,7 +420,7 @@ local function tick()
 				paidAt[player] = list
 				table.insert(list, now)
 				endJob(player, "Delivered", o.pay)
-				Contract.AwardCash(player, o.pay)
+				Contract.AwardCash(player, o.pay, "earned")
 				Progression.AddXp(player, o.xp)
 				Scoring.ShowPopup(player, "Mission", o.pay, { "DELIVERED", string.upper(o.area) })
 			end

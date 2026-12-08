@@ -2525,7 +2525,7 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 		if chase.stars >= PoliceConfig.SurvivalCashFromStars then
 			local cash = math.floor(mark * chase.stars * PoliceConfig.SurvivalCashPerStarSecond)
 			local xp = math.floor(mark * chase.stars * Config.Progress.XpPerSurvivalStarSecond)
-			Contract.AwardCash(player, cash)
+			Contract.AwardCash(player, cash, "earned")
 			eventRemote:FireClient(
 				player,
 				"SurvivalReward",

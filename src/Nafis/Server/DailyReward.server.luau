@@ -12,6 +12,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local PlayerData = require(script.Parent.PlayerData)
+local Store = require(game:GetService("ReplicatedStorage").Nafis.Store)
 
 local BASE_REWARD = 250
 local MAX_STREAK = 7
@@ -27,6 +28,11 @@ local function today(): number
 end
 
 local function onLoaded(player: Player)
+	-- Wait (briefly) for Server/Purchases to check the VIP pass, so VIPs get their double reward.
+	local waited = 0
+	while player.Parent and player:GetAttribute("PassesChecked") ~= true and waited < 10 do
+		waited += task.wait(0.25)
+	end
 	local data = PlayerData.Get(player)
 	if not data then
 		return
@@ -40,6 +46,9 @@ local function onLoaded(player: Player)
 
 	local streak = if data.LastDailyDay == day - 1 then math.min(data.DailyStreak + 1, MAX_STREAK) else 1
 	local amount = BASE_REWARD * streak
+	if player:GetAttribute("PassVIP") == true then
+		amount *= Store.VipDailyMultiplier -- VIP pass (Server/Purchases)
+	end
 	PlayerData.Update(player, function(d)
 		d.LastDailyDay = day
 		d.DailyStreak = streak

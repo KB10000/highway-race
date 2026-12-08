@@ -56,6 +56,11 @@ export type Data = {
 	Tune: { [string]: any }, -- Shared/Tuning.CarTune per car (read through Tuning.Migrate)
 	-- Spawn points the player has explored (Abdur's Shared/SpawnPoints ids -> true; Server/SpawnExplore).
 	Explored: { [string]: boolean },
+	-- Robux store (Server/Purchases): developer-product receipts already granted (PurchaseId ->
+	-- os.time, newest ~200 kept so a retried receipt is never granted twice), and mystery box
+	-- keys bought with Robux (box id -> count; Abdur's MysteryBox uses one instead of cash).
+	Receipts: { [string]: number },
+	BoxKeys: { [string]: number },
 }
 
 local DEFAULT_DATA: Data = {
@@ -83,6 +88,8 @@ local DEFAULT_DATA: Data = {
 	Paint = {},
 	Tune = {},
 	Explored = {},
+	Receipts = {},
+	BoxKeys = {},
 }
 
 type Session = {
@@ -191,10 +198,11 @@ local function lockedByOther(saved: any): boolean
 end
 
 -- `release`: the player is leaving, so the lock is cleared for the next server.
-local function save(player: Player, release: boolean?)
+-- Returns true when the save reached the DataStore.
+local function save(player: Player, release: boolean?): boolean
 	local session = sessions[player]
 	if not session or not session.canSave or not store then
-		return
+		return false
 	end
 	local snapshot: any = deepCopy(session.data)
 	snapshot._lock = if release then nil else { job = JOB_ID, t = os.time() }
@@ -211,9 +219,12 @@ local function save(player: Player, release: boolean?)
 	if refused then
 		warn(`[PlayerData] {player.UserId}'s save is held by another server; this server stops saving it`)
 		session.canSave = false
+		return false
 	elseif ok then
 		session.dirty = false
+		return true
 	end
+	return false
 end
 
 local function load(player: Player)
@@ -296,6 +307,20 @@ end
 
 -- Change the player's data. `mutate` edits the table in place. Returns false
 -- if the data isn't loaded.
+-- Write the player's save right now (Robux purchases: grant, then confirm only once saved).
+-- Returns true if it reached the DataStore; false if it couldn't (no store, held by another
+-- server, or every retry failed).
+function PlayerData.SaveNow(player: Player): boolean
+	return save(player)
+end
+
+-- True when this session can't save (Studio without API access): purchases are then granted
+-- without a stored receipt, which is only acceptable in Studio test purchases.
+function PlayerData.IsUnsavedSession(player: Player): boolean
+	local session = sessions[player]
+	return session ~= nil and (not session.canSave or store == nil)
+end
+
 function PlayerData.Update(player: Player, mutate: (Data) -> ()): boolean
 	local session = sessions[player]
 	if not session then

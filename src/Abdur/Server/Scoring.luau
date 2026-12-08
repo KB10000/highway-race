@@ -310,7 +310,7 @@ function Scoring.Takedown(player: Player, kind: string)
 	-- A cash bounty at once (decided on the server: Police / PoliceNpcs call this).
 	local bounty = ScoringConfig.TakedownCash[kind] or ScoringConfig.TakedownCash.Default
 	if bounty > 0 then
-		Contract.AwardCash(player, math.floor(bounty * multiplier))
+		Contract.AwardCash(player, math.floor(bounty * multiplier), "earned")
 	end
 	Scoring.TakedownScored:Fire(player, points, kind, chain)
 	addNitro(player, ScoringConfig.NitroPerTakedown)
@@ -387,7 +387,7 @@ function Scoring.Bank(player: Player, bonusCash: number?): number
 	announceCombo(player, comboTotal, comboCount)
 	sendState(player, run)
 	if cash > 0 then
-		Contract.AwardCash(player, cash)
+		Contract.AwardCash(player, cash, "earned")
 		sendPopup(player, "Banked", cash, { `BANKED {banked}` })
 		Scoring.Banked:Fire(player, cash, banked)
 	end
