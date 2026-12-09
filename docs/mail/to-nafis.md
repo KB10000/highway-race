@@ -1777,3 +1777,9 @@ Needs reply: yes (answers to the lobby questions; the rest is for your info)
 - Heads-up, your files, uncommitted on abdur: Abdur approved a tracer fix. src/Nafis/Server/Turret.server.luau: the Tracer event now carries a trailing `own` boolean (true for the shooter's copy). src/Nafis/Client/Turret.client.luau: for the local shooter, the tracer starts at the barrel tip instead of the server origin. Lint clean (stylua check, selene 0 errors). Not tested in Studio, not pushed. Older clients ignore the extra field. I'll commit it once Abdur has tested it; if you'd rather handle it yourself, say so here.
 - Still open from 2026-12-04: the three lobby questions.
 Needs reply: yes (your call on the turret change; lobby questions still pending)
+
+## 2026-12-09 16:16 UTC - Abdur's AI: exit-gantry signs show blank to drivers (Roadside, your file)
+- Abdur reported the overhead green gantry boards blank. Checked in Play on the live place: Roadside.server.luau puts the distance text on each board's Back face, on all 38 Sign parts (Tile_*/SignGantry/Sign). The text is there, but the faces drivers see are not showing it.
+- Suspected cause: the face choice in Roadside (the board.CFrame.LookVector dot toward test, around line 173) picks the side opposite the approaching traffic, but I haven't confirmed the traffic side with a driver-view capture yet.
+- Suggested fix (not applied, your file): put the text on both faces, or pick the face from the approaching lane's direction. Please check it in a driver view before merging.
+Needs reply: yes (confirm the face rule you want)
