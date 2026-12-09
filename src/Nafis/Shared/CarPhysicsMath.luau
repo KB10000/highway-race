@@ -164,4 +164,40 @@ function CarPhysicsMath.steerCurve(x: number, deadZone: number, expo: number): n
 	return sign(x) * math.min(magnitude, 1) ^ expo
 end
 
+-- Steering quality 0..1 from the Grip upgrade level (0 = stock, maxLevel = best).
+function CarPhysicsMath.steerQuality(level: number, maxLevel: number): number
+	return math.clamp(level / math.max(maxLevel, 1), 0, 1)
+end
+
+-- One step of the steering rack: the wheel position (-1..1) moves toward the input at
+-- `inRate` full locks per second while turning further in, and at `outRate` while coming
+-- back toward centre. Reversing (left to right) comes back to centre first, never past it
+-- in the same step, so a quick flick goes through straight-ahead instead of jumping.
+function CarPhysicsMath.steerRack(wheel: number, target: number, dt: number, inRate: number, outRate: number): number
+	if wheel ~= 0 and sign(target) ~= sign(wheel) then
+		-- Heading back to (or through) centre: stop at centre this step.
+		local step = outRate * dt
+		if math.abs(wheel) <= step then
+			return 0
+		end
+		return wheel - sign(wheel) * step
+	end
+	local gap = target - wheel
+	local rate = if math.abs(target) > math.abs(wheel) then inRate else outRate
+	local step = rate * dt
+	if math.abs(gap) <= step then
+		return target
+	end
+	return wheel + sign(gap) * step
+end
+
+-- First-order lag (frame-rate independent): `value` eases toward `target` with time
+-- constant `tau` seconds. The car's yaw rate builds and settles like tyres taking a set.
+function CarPhysicsMath.lag(value: number, target: number, dt: number, tau: number): number
+	if tau <= 0 then
+		return target
+	end
+	return target + (value - target) * math.exp(-dt / tau)
+end
+
 return CarPhysicsMath

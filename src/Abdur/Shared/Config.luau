@@ -282,7 +282,7 @@ Config.Audio = {
 -- Robux game pass that lets a player skip the box/crate spin (Client/MysteryBox).
 -- 0 = no pass yet: nobody can skip. Create the pass on the Creator Hub (Monetization >
 -- Passes) and put its id here. Skipping is cosmetic only: the server has already rolled.
-Config.SkipSpinPassId = 0
+Config.SkipSpinPassId = 2113644495
 
 Config.MysteryBox = {
 	Ranks = {

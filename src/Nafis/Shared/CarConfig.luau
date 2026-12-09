@@ -649,7 +649,7 @@ local Upgrades = {
 	-- Effect per level:
 	EngineSpeed = 0.035, -- +3.5% top speed
 	EngineAccel = 0.07, -- +7% acceleration
-	GripSteer = 0.05, -- +5% steering rates
+	GripSteer = 0.03, -- +3% steering rates (Grip also sharpens the steering feel: CarConfig.Steering)
 	GripAccel = 0.06, -- +6% grip force
 	ArmorPerLevel = 0.1, -- -10% damage taken (adds to the car's base Armor, capped at 0.8)
 	NitroPerLevel = 0.12, -- +12% nitro boost and refill
@@ -1173,6 +1173,28 @@ local CarConfig = {
 		MaxHeave = 0.55, -- studs the body may sink / rise
 		RoadBuzz = 0.025, -- studs of fine vibration at top speed
 		SteerDeg = 24, -- front wheel steer angle at full lock (cars with separate wheels)
+	},
+
+	-- Steering feel (Client/CarController, Nafis 2026-12-09). Keyboard steering used to jump
+	-- straight to full lock and the yaw rate jumped with it, so maxed cars (5.0 Stallion,
+	-- Grip 5) were twitchy. Now the wheel turns in and returns at a rack speed, the car's yaw
+	-- builds with a short tyre/chassis lag, and the rack slows at speed. The Grip upgrade sets
+	-- the quality: stock (level 0) = slower rack, softer lag; level 5 = quick, crisp, precise.
+	Steering = {
+		RateScale = 0.82, -- every car's yaw rates (CarConfig vehicles) x this
+		InRate = { Stock = 3.0, Max = 4.6 }, -- full locks per second turning in
+		OutRate = { Stock = 4.0, Max = 6.0 }, -- full locks per second returning / reversing
+		Lag = { Stock = 0.16, Max = 0.08 }, -- seconds: yaw response time constant
+		-- Cornering grip limit: yaw rate can't exceed LatAccel / speed (like tyres running out
+		-- of grip), so steering calms down as speed rises instead of staying at the low-speed
+		-- rate until near top speed. mph per second of sideways acceleration (1 g = 22); game
+		-- cars corner harder than real ones. Tuning-shop grip raises it at half strength.
+		-- Drifts are not limited (they slide on purpose).
+		LatAccel = { Stock = 50, Max = 62 },
+		TuneLatShare = 0.5,
+		HighSpeedRack = 0.65, -- share of the rack speed at top speed (calmer flat out)
+		Expo = 1.2, -- >1: the first part of the wheel's travel steers gently (keyboard + pad)
+		DriftRack = 1.8, -- rack speed x this while drifting, so counter-steer stays quick
 	},
 
 	-- Touch (phones / tablets): thumbstick steering curve.

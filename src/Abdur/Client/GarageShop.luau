@@ -48,7 +48,7 @@ local TIER_COLORS = {
 local TIER_NAMES = { "STARTER", "ENTRY", "PERFORMANCE", "SUPER", "HYPER" }
 local UPGRADES = {
 	{ stat = "Engine", label = "ENGINE", effect = "+3.5% top speed, +7% acceleration per level" },
-	{ stat = "Grip", label = "GRIP", effect = "+5% steering, +6% grip per level" },
+	{ stat = "Grip", label = "GRIP", effect = "Sharper, quicker steering, +6% grip per level" },
 	{ stat = "Armor", label = "ARMOUR", effect = "-10% crash and blast damage per level" },
 	{ stat = "Nitro", label = "NITRO", effect = "+12% boost power and refill per level" },
 }

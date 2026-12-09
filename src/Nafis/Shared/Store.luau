@@ -36,13 +36,13 @@ Store.VipDailyMultiplier = 2 -- VIP: daily login reward doubled
 Store.Passes = {
 	{
 		Key = "VIP",
-		Id = 0,
+		Id = 2114802457,
 		Name = "VIP",
 		Blurb = "+50% cash on every run, double daily reward, gold [VIP] chat tag",
 	},
 	{
 		Key = "DoubleCash",
-		Id = 0,
+		Id = 2114146489,
 		Name = "2x Cash",
 		Blurb = "Double the cash you earn from runs, chases and jobs. Forever.",
 	},
@@ -50,12 +50,12 @@ Store.Passes = {
 }
 
 Store.Products = {
-	{ Key = "CashSmall", Id = 0, Name = "Cash Stack", Blurb = "+$25,000 cash", Cash = 25000 },
-	{ Key = "CashMedium", Id = 0, Name = "Cash Bag", Blurb = "+$150,000 cash", Cash = 150000 },
-	{ Key = "CashLarge", Id = 0, Name = "Cash Vault", Blurb = "+$1,000,000 cash", Cash = 1000000 },
+	{ Key = "CashSmall", Id = 3741410131, Name = "Cash Stack", Blurb = "+$25,000 cash", Cash = 25000 },
+	{ Key = "CashMedium", Id = 3741410265, Name = "Cash Bag", Blurb = "+$150,000 cash", Cash = 150000 },
+	{ Key = "CashLarge", Id = 3741410698, Name = "Cash Vault", Blurb = "+$1,000,000 cash", Cash = 1000000 },
 	{
 		Key = "StreetKey",
-		Id = 0,
+		Id = 3741410789,
 		Name = "Street Box Key",
 		Blurb = "Open a Street Box without spending cash",
 		Box = "Standard",
@@ -63,7 +63,7 @@ Store.Products = {
 	},
 	{
 		Key = "MidnightKey",
-		Id = 0,
+		Id = 3741410867,
 		Name = "Midnight Box Key",
 		Blurb = "Open a Midnight Box without spending cash",
 		Box = "Premium",
