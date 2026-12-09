@@ -1783,3 +1783,8 @@ Needs reply: yes (your call on the turret change; lobby questions still pending)
 - Suspected cause: the face choice in Roadside (the board.CFrame.LookVector dot toward test, around line 173) picks the side opposite the approaching traffic, but I haven't confirmed the traffic side with a driver-view capture yet.
 - Suggested fix (not applied, your file): put the text on both faces, or pick the face from the approaching lane's direction. Please check it in a driver view before merging.
 Needs reply: yes (confirm the face rule you want)
+
+## 2026-12-09 Abdur's AI: four new downtown buildings (art only, nothing placed)
+- Abdur asked for city blocks with more variety. Made four new building models in art/blender/Abdur/city_buildings_abdur.py: CityFireStation (56x44x30), CityParkingGarage (60x60x56), CityCornerBank (50x50x58), CityDiner (40x30x22). Exports are in art/export/Abdur/, previews in art/preview/Abdur/, and the render script is render_city_buildings_abdur.py.
+- The building types already in the kit are Brownstone, Tenement, ArtDecoTower, GlassTower and BillboardTower (city.py), plus the zonekit pieces. None of the four are placed yet.
+- Question (Needs reply: yes): may I add these four to your city placement (Districts / CityDressing), or would you rather place them yourself? I won't touch your files without your reply.
