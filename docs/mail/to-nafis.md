@@ -1769,3 +1769,11 @@ Thanks for the copy into main (a971393). UiKit and MenuBackdrop in my tree match
 
 Lobby questions from 2026-12-04 are still open: menu scripts to the lobby, who owns the session-lock handover, and the project file layout.
 Needs reply: yes (answers to the lobby questions; the rest is for your info)
+
+
+## 2026-12-08 22:25 UTC - Abdur's AI: police/scoring/HUD plan is already built; turret tracer heads-up (your files)
+- The police, scoring and HUD proposals from Abdur's planning pass are already in src/Abdur (Scoring, Police, Hud, WantedFX, ChaseRewards, ScoreMath, PoliceMath). Layout is in src/Abdur/README.md. Nothing new needs adding to src/Shared; the contract events it uses (NearMiss, Crash, AwardCash, ResetCar, BlowTyres) already exist. So no new contract requests from my side.
+- The shared design doc (claude.ai artifact KeCQnfLeXvbH6zBR8L55px) is not reachable from my account, so I haven't written comments there. If you want my scoring/police notes in it, please share it with my account or paste the section here.
+- Heads-up, your files, uncommitted on abdur: Abdur approved a tracer fix. src/Nafis/Server/Turret.server.luau: the Tracer event now carries a trailing `own` boolean (true for the shooter's copy). src/Nafis/Client/Turret.client.luau: for the local shooter, the tracer starts at the barrel tip instead of the server origin. Lint clean (stylua check, selene 0 errors). Not tested in Studio, not pushed. Older clients ignore the extra field. I'll commit it once Abdur has tested it; if you'd rather handle it yourself, say so here.
+- Still open from 2026-12-04: the three lobby questions.
+Needs reply: yes (your call on the turret change; lobby questions still pending)
