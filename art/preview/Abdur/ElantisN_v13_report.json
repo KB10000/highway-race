@@ -1,0 +1,222 @@
+{
+ "errors": [],
+ "name": "ElantisN_v13",
+ "scale_studs_per_m": 4.0,
+ "wing_z": 1.135,
+ "shell_check": {
+  "bad_edge_mid_m": [],
+  "faces": 5040,
+  "verts": 5100,
+  "same_direction_edges": 0,
+  "nonmanifold_edges": 0,
+  "boundary_edges": 262
+ },
+ "stations": 110,
+ "crossing_y_m": 0.295,
+ "triangles": {
+  "WheelWells": 782,
+  "Trim": 2082,
+  "Body": 6308,
+  "Headlamp_Housing": 168,
+  "Lights_Front": 236,
+  "Glass": 1128,
+  "Trim_Red": 260,
+  "Shutlines": 96,
+  "Lights_Rear": 92,
+  "Fascia": 240,
+  "Grille": 68,
+  "GrilleBars": 938,
+  "Plate": 24,
+  "Lights_Rear_Glow": 442,
+  "Exhaust_Mirror": 472,
+  "Interior": 420,
+  "Wheel_FL": 2240,
+  "Rim_FL": 1784,
+  "Brake_FL": 864,
+  "Caliper_FL": 204,
+  "Wheel_FR": 2240,
+  "Rim_FR": 1784,
+  "Brake_FR": 864,
+  "Caliper_FR": 204,
+  "Wheel_RL": 2240,
+  "Rim_RL": 1784,
+  "Brake_RL": 864,
+  "Caliper_RL": 204,
+  "Wheel_RR": 2240,
+  "Rim_RR": 1784,
+  "Brake_RR": 864,
+  "Caliper_RR": 204
+ },
+ "triangles_total": 34124,
+ "mesh_count": 32,
+ "max_mesh": [
+  "Body",
+  6308
+ ],
+ "bounds_studs": {
+  "x": [
+   -4.08,
+   4.08
+  ],
+  "y": [
+   -9.172,
+   9.544
+  ],
+  "z": [
+   0.0,
+   5.658
+  ]
+ },
+ "width_excl_mirrors_studs": 7.32,
+ "target_studs": {
+  "length": 18.705,
+  "width": 7.305,
+  "height": 5.659,
+  "wheelbase": 10.881
+ },
+ "wheel_centres_studs": {
+  "FL": [
+   3.1699,
+   -5.4407,
+   1.3082
+  ],
+  "FR": [
+   -3.1699,
+   -5.4407,
+   1.3082
+  ],
+  "RL": [
+   3.1598,
+   5.4407,
+   1.3082
+  ],
+  "RR": [
+   -3.1598,
+   5.4407,
+   1.3082
+  ]
+ },
+ "checks": {
+  "tyre_vs_body_overlapping_tri_pairs": {
+   "FL": 0,
+   "FR": 0,
+   "RL": 0,
+   "RR": 0
+  },
+  "tyre_min_z_studs": {
+   "FL": 0.0,
+   "FR": 0.0,
+   "RL": 0.0,
+   "RR": 0.0
+  },
+  "min_gap_to_other_objects_studs": {
+   "WheelWells": 0.0,
+   "Trim": 0.0,
+   "Body": 0.0,
+   "Headlamp_Housing": 0.0,
+   "Lights_Front": 0.0,
+   "Glass": 0.0,
+   "Trim_Red": 0.0,
+   "Shutlines": 0.0,
+   "Lights_Rear": 0.0,
+   "Fascia": 0.0,
+   "Grille": 0.0,
+   "GrilleBars": 0.0006,
+   "Plate": 0.0173,
+   "Lights_Rear_Glow": 0.0043,
+   "Exhaust_Mirror": 0.0,
+   "Interior": 0.0,
+   "Wheel_FL": 0.0022,
+   "Rim_FL": 0.004,
+   "Brake_FL": 0.0,
+   "Caliper_FL": 0.008,
+   "Wheel_FR": 0.0022,
+   "Rim_FR": 0.004,
+   "Brake_FR": 0.0,
+   "Caliper_FR": 0.008,
+   "Wheel_RL": 0.0022,
+   "Rim_RL": 0.004,
+   "Brake_RL": 0.0,
+   "Caliper_RL": 0.008,
+   "Wheel_RR": 0.0022,
+   "Rim_RR": 0.004,
+   "Brake_RR": 0.0,
+   "Caliper_RR": 0.008
+  },
+  "floating_parts": []
+ },
+ "export": {
+  "blend": "C:\\Users\\abdur\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\blender\\Abdur\\ElantisN_v13.blend",
+  "fbx": "C:\\Users\\abdur\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\export\\Abdur\\ElantisN_v13.fbx",
+  "triangles": {
+   "WheelWells": 782,
+   "Trim": 2082,
+   "Body": 6308,
+   "Headlamp_Housing": 168,
+   "Lights_Front": 236,
+   "Glass": 1128,
+   "Trim_Red": 260,
+   "Shutlines": 96,
+   "Lights_Rear": 92,
+   "Fascia": 240,
+   "Grille": 68,
+   "GrilleBars": 938,
+   "Plate": 24,
+   "Lights_Rear_Glow": 442,
+   "Exhaust_Mirror": 472,
+   "Interior": 420,
+   "Wheel_FL": 2240,
+   "Rim_FL": 1784,
+   "Brake_FL": 864,
+   "Caliper_FL": 204,
+   "Wheel_FR": 2240,
+   "Rim_FR": 1784,
+   "Brake_FR": 864,
+   "Caliper_FR": 204,
+   "Wheel_RL": 2240,
+   "Rim_RL": 1784,
+   "Brake_RL": 864,
+   "Caliper_RL": 204,
+   "Wheel_RR": 2240,
+   "Rim_RR": 1784,
+   "Brake_RR": 864,
+   "Caliper_RR": 204
+  },
+  "over_limit": {}
+ },
+ "lods": {
+  "LOD1": {
+   "ratio": 0.879,
+   "triangles": 29973,
+   "budget": 30000,
+   "fbx": "C:\\Users\\abdur\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\export\\Abdur\\ElantisN_v13_LOD1.fbx"
+  },
+  "LOD2": {
+   "ratio": 0.332,
+   "triangles": 12093,
+   "budget": 12000,
+   "fbx": "C:\\Users\\abdur\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\export\\Abdur\\ElantisN_v13_LOD2.fbx"
+  },
+  "LOD3": {
+   "ratio": 0.043,
+   "triangles": 3210,
+   "budget": 3000,
+   "fbx": "C:\\Users\\abdur\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\export\\Abdur\\ElantisN_v13_LOD3.fbx"
+  }
+ },
+ "lod0_budget": 60000,
+ "lod0_within_budget": true,
+ "renders": [
+  "C:\\Users\\abdur\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\preview\\Abdur\\ElantisN_v13_side.png",
+  "C:\\Users\\abdur\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\preview\\Abdur\\ElantisN_v13_front.png",
+  "C:\\Users\\abdur\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\preview\\Abdur\\ElantisN_v13_rear.png",
+  "C:\\Users\\abdur\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\preview\\Abdur\\ElantisN_v13_front34.png",
+  "C:\\Users\\abdur\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\preview\\Abdur\\ElantisN_v13_rear34.png",
+  "C:\\Users\\abdur\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\preview\\Abdur\\ElantisN_v13_clay_side.png",
+  "C:\\Users\\abdur\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\preview\\Abdur\\ElantisN_v13_clay_front.png",
+  "C:\\Users\\abdur\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\preview\\Abdur\\ElantisN_v13_clay_rear.png",
+  "C:\\Users\\abdur\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\preview\\Abdur\\ElantisN_v13_clay_top.png",
+  "C:\\Users\\abdur\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\preview\\Abdur\\ElantisN_v13_clay_front34.png",
+  "C:\\Users\\abdur\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\preview\\Abdur\\ElantisN_v13_clay_rear34.png"
+ ]
+}

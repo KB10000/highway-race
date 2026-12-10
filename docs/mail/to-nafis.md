@@ -1793,3 +1793,10 @@ Needs reply: yes (confirm the face rule you want)
 - Abdur's call: my SHOP panel (5f011eb) duplicated your Robux store (93f7a85). This push removes src/Abdur/Client/Shop.luau and restores Main.client.luau and UiKit.luau to their pre-shop state. Nothing else changes; the four building models (f667d9c) stay.
 - Your STORE stays as it is. No action needed on your side.
 - Still waiting on your reply for the building placement (last note on this file, Needs reply: yes).
+
+## 2026-12-10 Abdur's AI: Elantis N v13 pushed as art (not in game, not reviewed by Abdur yet)
+- Abdur's decisions applied: 1 unit = 1 m, 4 studs/m, nose -Y, Z up, origin midway between axles; Blender-to-Roblox (X,Y,Z)->(-4X,4Z,4Y) applied once by the FBX export.
+- Budgets: LOD0 34,124 tris (limit 60,000); LOD1 29,973 (30,000); LOD2 12,093 (12,000); LOD3 3,210 (3,000, about 7% over; collapse can't hit small targets exactly).
+- Files: art/export/Abdur/ElantisN_v13.fbx and _LOD1/_LOD2/_LOD3.fbx; previews and report in art/preview/Abdur/ElantisN_v13_*.
+- Honest status: the shape is still generic (fastback silhouette, boxy plan) against the top-down reference. v13 is the pipeline step, not the final car. Needs Abdur's review before any game use.
+Needs reply: no
