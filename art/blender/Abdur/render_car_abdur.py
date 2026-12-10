@@ -92,3 +92,26 @@ for clay in (False, True):
         paths.append(path)
     sheet(paths, os.path.join(OUT, f"{NAME}_{'clay_' if clay else ''}sheet.png"))
 
+
+# v15 cabin check views (open windows): a look in through the driver's window and the driver's eye view
+set_clay(False)
+for ob in bpy.data.objects:  # glass hidden here: Workbench barely shows its transparency (Roblox sets it per part)
+    if ob.name.startswith("Glass"):
+        ob.hide_render = True
+xw = kit["WINDSCREEN"][0]
+lat_d = 0.36
+eye = Vector((lat_d, kit["y_of"](xw + 1.20), kit["SILL"] + 0.06 + 0.95))
+for name, loc, target, lens in (
+    ("cabin_side", Vector((3.2, kit["y_of"](xw + 0.9), 1.75)), Vector((0.0, kit["y_of"](xw + 0.9), 0.85)), 35),
+    ("cabin_driver", eye, Vector((lat_d * 0.6, kit["y_of"](xw - 0.4), eye.z - 0.25)), 20),
+):
+    data = bpy.data.cameras.new(f"Cam_{name}")
+    data.lens, data.clip_start = lens, 0.02
+    cam = bpy.data.objects.new(f"Cam_{name}", data)
+    bpy.context.collection.objects.link(cam)
+    cam.location = loc
+    cam.rotation_euler = (target - loc).to_track_quat("-Z", "Y").to_euler()
+    scene.camera = cam
+    scene.render.filepath = os.path.join(OUT, f"{NAME}_{name}.png")
+    bpy.ops.render.render(write_still=True)
+    bpy.data.objects.remove(cam, do_unlink=True)

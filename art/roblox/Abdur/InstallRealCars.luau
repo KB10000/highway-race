@@ -58,7 +58,7 @@ local function styleFor(id: string, name: string): Style?
 		Mirrors = { color = PAINT[id], material = Enum.Material.SmoothPlastic },
 		Glass = { color = Color3.fromRGB(25, 35, 45), material = Enum.Material.Glass },
 		-- CarBuilder only styles "Glass" (the front glass it seats the driver from); match it here
-		RearGlass = { color = Color3.fromRGB(25, 35, 45), material = Enum.Material.Glass, transparency = 0.2 },
+		RearGlass = { color = Color3.fromRGB(25, 35, 45), material = Enum.Material.Glass, transparency = 0.5 }, -- v15: windows are open, show the cabin
 		Trim = { color = BLACK, material = Enum.Material.SmoothPlastic },
 		Chrome = { color = Color3.fromRGB(200, 202, 208), material = Enum.Material.Metal },
 		Accents = {

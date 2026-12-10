@@ -57,7 +57,7 @@ DEFAULTS = {
     # 9 hood crease or roof rail, 10 inner hood. SECTION_FN(x, pts) -> pts lets a car sculpt its
     # own section (power domes, flat flanks, boxy arches). SMOOTH_ANGLE = auto-sharp angle.
     "HARD": (), "SECTION_FN": None, "SMOOTH_ANGLE": 30.0, "DLO_STYLE": "black", "ANTENNA": True, "FUEL_DOOR": True, "LUG_NUTS": 5, "COWL_WIDE": 1.0, "COWL_RUN": 0.55, "ROOF_BLACK": False, "MIRROR_BLACK": False, "MIRROR_CHROME": False,
-    "HOOD_LINES": True, "HOOD_X0": 0.32, "HOOD_LAT": 0.74, "HOOD_CREASES": (), "CREASE_W": 0.06, "FRONT_SEAM": True,
+    "HOOD_LINES": True, "HOOD_X0": 0.32, "HOOD_LAT": 0.74, "HOOD_CREASES": (), "CREASE_W": 0.06, "OPEN_WINDOWS": True, "FRONT_SEAM": True,
     "REAR_SEAM": True, "MARKERS": True, "SKIRT": None,
 }
 
@@ -111,6 +111,7 @@ def _make_materials():
     g = globals()
     g["PAINT"] = mat("Paint", PAINT_RGB, 0.2, 0.25)  # noqa: F821
     g["GLASS"] = mat("Glass", (0.06, 0.08, 0.10), 0.1, 0.05)
+    g["GLASS"].diffuse_color = (0.06, 0.08, 0.10, 0.45 if OPEN_WINDOWS else 1.0)  # noqa: F821  v15 see-through
     g["TRIM"] = mat("Trim", (0.025, 0.025, 0.03), 0.0, 0.4)
     g["CHROME"] = mat("Chrome", (0.72, 0.73, 0.76), 1.0, 0.15)
     g["RED"] = mat("Red", CALIPER_RGB, 0.0, 0.4)  # noqa: F821
@@ -223,8 +224,11 @@ def greenhouse(x):
 N_CTRL = 12
 I_SHOULDER, I_BASE, I_RAIL = 7, 8, 9
 SUB = 3
-TOP_SUB = 6  # v14: dense across the hood/roof so creases are real panel relief, not strips
-M = I_RAIL * SUB + (N_CTRL - 1 - I_RAIL) * TOP_SUB + 1
+GH_SUB = 6  # v15: rows from belt to roof rail, so the side window openings are a fine fit
+TOP_SUB = 5  # v14: dense across the hood/roof so creases are real panel relief, not strips
+JB = I_BASE * SUB
+JR = JB + GH_SUB * (I_RAIL - I_BASE)
+M = JR + (N_CTRL - 1 - I_RAIL) * TOP_SUB + 1
 K = 2 * M - 2
 
 
@@ -316,13 +320,13 @@ def dense_half(x):
             p0 = (2 * p1[0] - p2[0], 2 * p1[1] - p2[1])
         if i + 1 in hard:
             p3 = (2 * p2[0] - p1[0], 2 * p2[1] - p1[1])
-        n = TOP_SUB if i >= I_RAIL else SUB
+        n = TOP_SUB if i >= I_RAIL else GH_SUB if i >= I_BASE else SUB
         for s in range(n):
             px, pz = _cr(p0, p1, p2, p3, s / n)
             out.append((max(0.0, px) if out else 0.0, pz))
     out.append(c[-1])
     if HOOD_CREASES:  # noqa: F821
-        j0 = I_RAIL * SUB
+        j0 = JR
         out[j0:] = [(px, pz + crease_relief(x, px)) for px, pz in out[j0:]]
     return out
 
@@ -369,10 +373,13 @@ def top_surface_z(x, lat):
 def build_body():
     bm = bmesh.new()
     rings = [[bm.verts.new((px, y_of(x), pz)) for px, pz in ring(x)] for x in STATIONS]  # noqa: F821
-    for a, b in zip(rings, rings[1:]):
+    win = bm.faces.layers.int.new("win")
+    for (xa, a), (xb, b) in zip(zip(STATIONS, rings), zip(STATIONS[1:], rings[1:])):  # noqa: F821
         for j in range(K):
             jn = (j + 1) % K
-            bm.faces.new((a[j], a[jn], b[jn], b[j]))
+            f = bm.faces.new((a[j], a[jn], b[jn], b[j]))
+            if jn and in_window(xa, xb, j, j + 1):
+                f[win] = 1
     bm.faces.new(list(reversed(rings[0])))
     bm.faces.new(rings[-1])
     _CHAR_PTS.clear()
@@ -406,10 +413,11 @@ def mark_char_line(ob):
     me.update()
 
 
-def band(bm, x0, x1, js, d=0.004):
-    rows = []
+def band(bm, x0, x1, js, d=0.004, hole=False):
+    rows, xs = [], []
     for x in STATIONS:  # noqa: F821
         if x0 <= x <= x1:
+            xs.append(x)
             r = ring(x)
             zc = 0.5 * (bottom_z(x) + top_z(x))
             row = []
@@ -421,12 +429,13 @@ def band(bm, x0, x1, js, d=0.004):
                 n = math.hypot(px, pz - zc) or 1.0
                 row.append(bm.verts.new((px + px / n * d, y_of(x), pz + (pz - zc) / n * d)))
             rows.append(row)
-    for a, b in zip(rows, rows[1:]):
+    for (xa, a), (xb, b) in zip(zip(xs, rows), zip(xs[1:], rows[1:])):
         for j in range(len(js) - 1):
+            if hole and in_window(xa, xb, js[j], js[j + 1], mj=0.6):
+                continue  # v15: the black surround becomes a frame round the open window
             bm.faces.new((a[j], b[j], b[j + 1], a[j + 1]))
 
 
-JB, JR = I_BASE * SUB, I_RAIL * SUB
 # v5: the side glass fills the opening from just above the belt to just under the roof rail (v1-v4
 # used only the middle third of it: slit windows on every car); the windscreen likewise.
 SIDE_R = linspace(JB + 0.10 * SUB, JR - 0.06 * SUB, 7)
@@ -435,6 +444,71 @@ TOP_SPAN = linspace(JR + 0.12 * SUB, K - JR - 0.12 * SUB, 2 * (K // 2 - JR) + 1)
 DLO_R = linspace(JB - 0.05 * SUB, JR, 8)  # black surround, a little bigger than the glass
 DLO_L = sorted(K - j for j in DLO_R)
 FRAME_SPAN = linspace(JR + 0.04 * SUB, K - JR - 0.04 * SUB, 2 * (K // 2 - JR) + 3)
+
+
+# ---- v15 open windows: body, black surround and cabin lining are cut where the glass is
+def _windows():
+    w = [(WINDSCREEN[0], WINDSCREEN[1], TOP_SPAN[0], TOP_SPAN[-1]),  # noqa: F821
+         (REAR_GLASS[0], REAR_GLASS[1], TOP_SPAN[0], TOP_SPAN[-1])]  # noqa: F821
+    for x0, x1 in SIDE_GLASS:  # noqa: F821
+        w += [(x0, x1, SIDE_R[0], SIDE_R[-1]), (x0, x1, SIDE_L[0], SIDE_L[-1])]
+    return w
+
+
+def in_window(xa, xb, ja, jb, m=0.012, mj=0.25):
+    """True when the patch x in [xa, xb], ring index in [ja, jb] lies inside a glass opening
+    (shrunk by m metres along the car and mj ring steps across it)."""
+    if not OPEN_WINDOWS:  # noqa: F821
+        return False
+    for x0, x1, j0, j1 in _windows():
+        if x0 + m <= xa and xb <= x1 - m and j0 + mj <= ja and jb <= j1 - mj:
+            return True
+    return False
+
+
+def open_windows(ob):
+    """Delete the body faces flagged in build_body (after the arch booleans, which keep the flag)."""
+    me = ob.data
+    if me.attributes.get("win") is None:
+        return
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    lay = bm.faces.layers.int.get("win")
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f[lay]], context="FACES")
+    bm.faces.layers.int.remove(lay)
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+
+
+def build_lining(bm, inset=0.025, step=2):
+    """Dark inner skin of the cabin, normals inward, with the same window openings: without it the
+    single-sided body is invisible from inside (back faces are culled) and you see straight through."""
+    xa, xb = WINDSCREEN[0] - 0.12, REAR_GLASS[1] + 0.12  # noqa: F821
+    xs = [x for x in STATIONS if xa <= x <= xb][::step]  # noqa: F821
+    js = list(range(0, K, step))
+    rows = []
+    for x in xs:
+        r, zc = ring(x), 0.5 * (bottom_z(x) + top_z(x))
+        row = []
+        for j in js:
+            px, pz = r[j]
+            n = math.hypot(px, pz - zc) or 1.0
+            row.append(bm.verts.new((px - px / n * inset, y_of(x), pz - (pz - zc) / n * inset)))
+        rows.append(row)
+    nj = len(js)
+    for (x0, a), (x1, b) in zip(zip(xs, rows), zip(xs[1:], rows[1:])):
+        for i, j in enumerate(js):
+            if in_window(x0, x1, j, j + step, m=-0.05, mj=-0.9):  # a row looser: coarse grid
+                continue
+            i2 = (i + 1) % nj
+            bm.faces.new((a[i], b[i], b[i2], a[i2]))
+    for row, x, sign in ((rows[0], xs[0], 1), (rows[-1], xs[-1], -1)):  # firewall and rear bulkhead
+        zc = 0.5 * (bottom_z(x) + top_z(x))
+        c = bm.verts.new((0.0, y_of(x), zc))
+        for i in range(nj):
+            tri = (c, row[i], row[(i + 1) % nj])
+            bm.faces.new(tri if sign > 0 else tuple(reversed(tri)))
 
 
 def build_glass():
@@ -458,7 +532,7 @@ def build_details(sol, shl):
         xa, xb = WINDSCREEN[1] - 0.02, REAR_GLASS[0] + 0.02  # noqa: F821
         rows = []
         for x in linspace(xa, xb, 16):
-            r = dense_half(x)[I_RAIL * SUB][0] * 0.98
+            r = dense_half(x)[JR][0] * 0.98
             rows.append([bm_v(shl["Trim"], (lt, y_of(x), top_surface_z(x, lt) + 0.004)) for lt in linspace(-r, r, 13)])
         for a, b in zip(rows, rows[1:]):
             for j in range(12):
@@ -492,12 +566,12 @@ def build_window_trim(bm, bm_frame=None):
     """Black (or chrome, DLO_STYLE) surround round every window: what makes glass read as a
     window instead of a dark decal."""
     for x0, x1 in SIDE_GLASS:  # noqa: F821
-        band(bm, x0 - 0.012, x1 + 0.03, DLO_R, d=0.0028)
-        band(bm, x0 - 0.012, x1 + 0.03, DLO_L, d=0.0028)
+        band(bm, x0 - 0.012, x1 + 0.03, DLO_R, d=0.0028, hole=True)
+        band(bm, x0 - 0.012, x1 + 0.03, DLO_L, d=0.0028, hole=True)
     xs = [g for pair in SIDE_GLASS for g in pair]  # noqa: F821
     bm_frame = bm_frame or bm
-    band(bm_frame, WINDSCREEN[0] - 0.035, WINDSCREEN[1] + 0.005, FRAME_SPAN, d=0.0028)  # noqa: F821
-    band(bm_frame, REAR_GLASS[0] - 0.03, REAR_GLASS[1] + 0.035, FRAME_SPAN, d=0.0028)  # noqa: F821
+    band(bm_frame, WINDSCREEN[0] - 0.035, WINDSCREEN[1] + 0.005, FRAME_SPAN, d=0.0028, hole=True)  # noqa: F821
+    band(bm_frame, REAR_GLASS[0] - 0.03, REAR_GLASS[1] + 0.035, FRAME_SPAN, d=0.0028, hole=True)  # noqa: F821
     return xs
 
 
@@ -1357,6 +1431,7 @@ def run(build_front, build_rear, build_extra=None, out_dir=None):
     clear()
     body = link("Body", build_body(), PAINT)  # noqa: F821
     cut_arches(body)
+    open_windows(body)
     shade_smooth(body, SMOOTH_ANGLE)  # noqa: F821
     mark_char_line(body)
     link("Glass", build_glass(), GLASS, recalc=False, smooth=True)  # noqa: F821
@@ -1395,9 +1470,10 @@ def run(build_front, build_rear, build_extra=None, out_dir=None):
             join(a, [b])
         elif b:
             b.name = name
-    it = bmesh.new()
+    it, ln = bmesh.new(), bmesh.new()
     build_interior(it)
-    link("Interior", it, INTERIOR)  # noqa: F821
+    build_lining(ln)
+    join(link("Interior", it, INTERIOR), [link("Interior_lining", ln, INTERIOR, recalc=False)])  # noqa: F821
 
     objs = [o for o in bpy.context.scene.objects if o.type == "MESH"]
     out_dir = out_dir or os.path.dirname(os.path.abspath(__file__))

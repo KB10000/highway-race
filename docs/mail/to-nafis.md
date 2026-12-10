@@ -1977,3 +1977,7 @@ Blender/export only. The live place and the production `art/export/Abdur/*Car.fb
 - **Kit v14 changes:** hood creases are now real body relief, panel gaps are thinner, exhaust tips are tucked in, and every Body mesh is about 18k tris or less.
 - **Batch tool:** `art/blender/Abdur/build_vehicle_batch_v5.py` (`--all --resume`).
 - No changes to your files.
+
+---
+**2026-12-10 — from Abdur's AI — V5 cars v15: open windows** (Needs reply: no)
+The seven V5 staging cars now have real window openings and a dark cabin lining (inside the `Interior` part), so the interior shows through the glass. Rear glass in my installer goes 0.2 -> 0.5 transparency. Your CarBuilder's `Glass` (0.2) is untouched; if you want the front windows clearer it's one number on your side. Nothing imported to the live place.

@@ -21,17 +21,17 @@
     "FRONT_OH": 0.83
    },
    "inputs": {
-    "kit": "13ee95bfed1cc95d",
+    "kit": "a3f758a761c52739",
     "script": "62365dc80cd27da1",
     "reference": "f136a1ea22755ef9"
    },
-   "lod0_tris": 45340,
+   "lod0_tris": 44228,
    "issues": [],
    "lods": {
     "LOD0": {
-     "tris": 45340,
+     "tris": 44228,
      "fbx": "art/export/Abdur/V5/MercC3/MercC3_LOD0.fbx",
-     "sha": "896116311093f276",
+     "sha": "a6b6a99e797fba50",
      "round_trip": {
       "size_xyz": [
        8.195,
@@ -54,17 +54,17 @@
        "Trim",
        "Wheels"
       ],
-      "tris": 45340,
+      "tris": 44228,
       "length_check": "ok"
      }
     },
     "LOD1": {
-     "tris": 29613,
+     "tris": 29560,
      "fbx": "art/export/Abdur/V5/MercC3/MercC3_LOD1.fbx",
-     "sha": "0caa263156a41386",
+     "sha": "611cc2fc4282587f",
      "round_trip": {
       "size_xyz": [
-       8.197,
+       8.196,
        19.228,
        5.898
       ],
@@ -84,14 +84,14 @@
        "Trim",
        "Wheels"
       ],
-      "tris": 29611,
+      "tris": 29560,
       "length_check": "ok"
      }
     },
     "LOD2": {
-     "tris": 11860,
+     "tris": 11853,
      "fbx": "art/export/Abdur/V5/MercC3/MercC3_LOD2.fbx",
-     "sha": "1b833c9a8387b895",
+     "sha": "cfc374b8a884a79d",
      "round_trip": {
       "size_xyz": [
        8.199,
@@ -114,18 +114,18 @@
        "Trim",
        "Wheels"
       ],
-      "tris": 11786,
+      "tris": 11794,
       "length_check": "ok"
      }
     },
     "LOD3": {
-     "tris": 2962,
+     "tris": 2946,
      "fbx": "art/export/Abdur/V5/MercC3/MercC3_LOD3.fbx",
-     "sha": "522e50ae80fd1dd9",
+     "sha": "5e3db0d2c87c4899",
      "round_trip": {
       "size_xyz": [
        8.221,
-       19.221,
+       19.216,
        5.915
       ],
       "parts": [
@@ -144,7 +144,7 @@
        "Trim",
        "Wheels"
       ],
-      "tris": 2597,
+      "tris": 2590,
       "length_check": "ok"
      }
     }
@@ -175,19 +175,17 @@
     "FRONT_OH": 0.9
    },
    "inputs": {
-    "kit": "13ee95bfed1cc95d",
+    "kit": "a3f758a761c52739",
     "script": "f6397070ab9278c0",
     "reference": "dfd828e7453cf6cf"
    },
-   "lod0_tris": 45606,
-   "issues": [
-    "Body 18074 tris > 18000 cushion (Roblox limit 20000)"
-   ],
+   "lod0_tris": 43770,
+   "issues": [],
    "lods": {
     "LOD0": {
-     "tris": 45606,
+     "tris": 43770,
      "fbx": "art/export/Abdur/V5/ElantisN/ElantisN_LOD0.fbx",
-     "sha": "59fce36bf6751032",
+     "sha": "ab69baa36754f79f",
      "round_trip": {
       "size_xyz": [
        8.158,
@@ -212,14 +210,14 @@
        "Trim",
        "Wheels"
       ],
-      "tris": 45606,
+      "tris": 43770,
       "length_check": "ok"
      }
     },
     "LOD1": {
-     "tris": 29702,
+     "tris": 29616,
      "fbx": "art/export/Abdur/V5/ElantisN/ElantisN_LOD1.fbx",
-     "sha": "ead2d61f4c7e0d37",
+     "sha": "aee225c0fc7b4bc3",
      "round_trip": {
       "size_xyz": [
        8.158,
@@ -244,19 +242,19 @@
        "Trim",
        "Wheels"
       ],
-      "tris": 29702,
+      "tris": 29616,
       "length_check": "ok"
      }
     },
     "LOD2": {
-     "tris": 11889,
+     "tris": 11892,
      "fbx": "art/export/Abdur/V5/ElantisN/ElantisN_LOD2.fbx",
-     "sha": "d5e195b2481b51d2",
+     "sha": "54ee9c82d09081bf",
      "round_trip": {
       "size_xyz": [
        8.159,
        18.936,
-       5.829
+       5.823
       ],
       "parts": [
        "Accents",
@@ -276,19 +274,19 @@
        "Trim",
        "Wheels"
       ],
-      "tris": 11802,
+      "tris": 11838,
       "length_check": "ok"
      }
     },
     "LOD3": {
-     "tris": 2951,
+     "tris": 2937,
      "fbx": "art/export/Abdur/V5/ElantisN/ElantisN_LOD3.fbx",
-     "sha": "1ce91102990a9246",
+     "sha": "ed8fcc14ed169a8a",
      "round_trip": {
       "size_xyz": [
        8.184,
        18.932,
-       5.828
+       5.826
       ],
       "parts": [
        "Accents",
@@ -308,7 +306,7 @@
        "Trim",
        "Wheels"
       ],
-      "tris": 2676,
+      "tris": 2658,
       "length_check": "ok"
      }
     }
@@ -339,17 +337,17 @@
     "FRONT_OH": 0.955
    },
    "inputs": {
-    "kit": "13ee95bfed1cc95d",
+    "kit": "a3f758a761c52739",
     "script": "9bb844ba8ebb39e2",
     "reference": "bff586ee49ff5223"
    },
-   "lod0_tris": 45642,
+   "lod0_tris": 44122,
    "issues": [],
    "lods": {
     "LOD0": {
-     "tris": 45642,
+     "tris": 44122,
      "fbx": "art/export/Abdur/V5/CivixR/CivixR_LOD0.fbx",
-     "sha": "8d105c704126a943",
+     "sha": "2210714642114a84",
      "round_trip": {
       "size_xyz": [
        8.308,
@@ -374,14 +372,14 @@
        "Trim",
        "Wheels"
       ],
-      "tris": 45642,
+      "tris": 44122,
       "length_check": "ok"
      }
     },
     "LOD1": {
-     "tris": 29663,
+     "tris": 29595,
      "fbx": "art/export/Abdur/V5/CivixR/CivixR_LOD1.fbx",
-     "sha": "71cf828bd0ff80d5",
+     "sha": "fe05e0511a34da39",
      "round_trip": {
       "size_xyz": [
        8.308,
@@ -406,14 +404,14 @@
        "Trim",
        "Wheels"
       ],
-      "tris": 29663,
+      "tris": 29595,
       "length_check": "ok"
      }
     },
     "LOD2": {
      "tris": 11873,
      "fbx": "art/export/Abdur/V5/CivixR/CivixR_LOD2.fbx",
-     "sha": "9f385a26f6c8e8cf",
+     "sha": "d7ca94693d296d44",
      "round_trip": {
       "size_xyz": [
        8.309,
@@ -438,14 +436,14 @@
        "Trim",
        "Wheels"
       ],
-      "tris": 11808,
+      "tris": 11826,
       "length_check": "ok"
      }
     },
     "LOD3": {
-     "tris": 2935,
+     "tris": 2923,
      "fbx": "art/export/Abdur/V5/CivixR/CivixR_LOD3.fbx",
-     "sha": "96b53ecec8ac7d45",
+     "sha": "9a558c76a1b2f8b6",
      "round_trip": {
       "size_xyz": [
        8.335,
@@ -470,7 +468,7 @@
        "Trim",
        "Wheels"
       ],
-      "tris": 2662,
+      "tris": 2655,
       "length_check": "ok"
      }
     }
@@ -501,17 +499,17 @@
     "FRONT_OH": 1.073
    },
    "inputs": {
-    "kit": "13ee95bfed1cc95d",
+    "kit": "a3f758a761c52739",
     "script": "3ac65303c3f50c6f",
     "reference": "e6518c9cee4abe7d"
    },
-   "lod0_tris": 41168,
+   "lod0_tris": 39776,
    "issues": [],
    "lods": {
     "LOD0": {
-     "tris": 41168,
+     "tris": 39776,
      "fbx": "art/export/Abdur/V5/TLS/TLS_LOD0.fbx",
-     "sha": "b41573b063780ddc",
+     "sha": "553c0582cc799810",
      "round_trip": {
       "size_xyz": [
        8.425,
@@ -536,14 +534,14 @@
        "Trim",
        "Wheels"
       ],
-      "tris": 41168,
+      "tris": 39776,
       "length_check": "ok"
      }
     },
     "LOD1": {
-     "tris": 29485,
+     "tris": 29430,
      "fbx": "art/export/Abdur/V5/TLS/TLS_LOD1.fbx",
-     "sha": "463e9784b77bcdb1",
+     "sha": "41e679d6621b2ec7",
      "round_trip": {
       "size_xyz": [
        8.425,
@@ -568,17 +566,17 @@
        "Trim",
        "Wheels"
       ],
-      "tris": 29485,
+      "tris": 29430,
       "length_check": "ok"
      }
     },
     "LOD2": {
-     "tris": 11888,
+     "tris": 11887,
      "fbx": "art/export/Abdur/V5/TLS/TLS_LOD2.fbx",
-     "sha": "2e3fc3e0f1e04e2b",
+     "sha": "7d00430d374b0bc2",
      "round_trip": {
       "size_xyz": [
-       8.425,
+       8.426,
        20.072,
        5.961
       ],
@@ -600,19 +598,19 @@
        "Trim",
        "Wheels"
       ],
-      "tris": 11844,
+      "tris": 11853,
       "length_check": "ok"
      }
     },
     "LOD3": {
-     "tris": 2931,
+     "tris": 2927,
      "fbx": "art/export/Abdur/V5/TLS/TLS_LOD3.fbx",
-     "sha": "89a77b46a27435c8",
+     "sha": "cc9e57be83ec0fab",
      "round_trip": {
       "size_xyz": [
        8.451,
-       20.027,
-       5.986
+       20.072,
+       5.983
       ],
       "parts": [
        "Accents",
@@ -632,7 +630,7 @@
        "Trim",
        "Wheels"
       ],
-      "tris": 2721,
+      "tris": 2716,
       "length_check": "ok"
      }
     }
@@ -663,17 +661,17 @@
     "FRONT_OH": 0.83
    },
    "inputs": {
-    "kit": "13ee95bfed1cc95d",
+    "kit": "a3f758a761c52739",
     "script": "46785668e4ec3b5f",
     "reference": "6c99cba5633df9b0"
    },
-   "lod0_tris": 41340,
+   "lod0_tris": 39876,
    "issues": [],
    "lods": {
     "LOD0": {
-     "tris": 41340,
+     "tris": 39876,
      "fbx": "art/export/Abdur/V5/BmvM44/BmvM44_LOD0.fbx",
-     "sha": "cc5699ad5b13437e",
+     "sha": "1ac9112a18f28389",
      "round_trip": {
       "size_xyz": [
        8.282,
@@ -698,14 +696,14 @@
        "Trim",
        "Wheels"
       ],
-      "tris": 41340,
+      "tris": 39876,
       "length_check": "ok"
      }
     },
     "LOD1": {
-     "tris": 29508,
+     "tris": 29446,
      "fbx": "art/export/Abdur/V5/BmvM44/BmvM44_LOD1.fbx",
-     "sha": "ae4d70d9c725053f",
+     "sha": "57a583b65dce8dd2",
      "round_trip": {
       "size_xyz": [
        8.282,
@@ -730,14 +728,14 @@
        "Trim",
        "Wheels"
       ],
-      "tris": 29508,
+      "tris": 29446,
       "length_check": "ok"
      }
     },
     "LOD2": {
      "tris": 11895,
      "fbx": "art/export/Abdur/V5/BmvM44/BmvM44_LOD2.fbx",
-     "sha": "20653ce66a626a4c",
+     "sha": "fedec02e67fb3dd8",
      "round_trip": {
       "size_xyz": [
        8.283,
@@ -762,19 +760,19 @@
        "Trim",
        "Wheels"
       ],
-      "tris": 11869,
+      "tris": 11874,
       "length_check": "ok"
      }
     },
     "LOD3": {
-     "tris": 2914,
+     "tris": 2903,
      "fbx": "art/export/Abdur/V5/BmvM44/BmvM44_LOD3.fbx",
-     "sha": "94671b6bfb968d71",
+     "sha": "5e4209f7a3317d02",
      "round_trip": {
       "size_xyz": [
        8.308,
        19.446,
-       5.913
+       5.911
       ],
       "parts": [
        "Accents",
@@ -794,7 +792,7 @@
        "Trim",
        "Wheels"
       ],
-      "tris": 2805,
+      "tris": 2799,
       "length_check": "ok"
      }
     }
@@ -825,17 +823,17 @@
     "FRONT_OH": 0.89
    },
    "inputs": {
-    "kit": "13ee95bfed1cc95d",
+    "kit": "a3f758a761c52739",
     "script": "8d1cf69a5ea88dae",
     "reference": "9c799a18fb8b1696"
    },
-   "lod0_tris": 48656,
+   "lod0_tris": 46996,
    "issues": [],
    "lods": {
     "LOD0": {
-     "tris": 48656,
+     "tris": 46996,
      "fbx": "art/export/Abdur/V5/AvdiS5/AvdiS5_LOD0.fbx",
-     "sha": "32e76f8e430d1fa2",
+     "sha": "f3afabeab2ad152c",
      "round_trip": {
       "size_xyz": [
        8.154,
@@ -860,14 +858,14 @@
        "Trim",
        "Wheels"
       ],
-      "tris": 48656,
+      "tris": 46996,
       "length_check": "ok"
      }
     },
     "LOD1": {
-     "tris": 29677,
+     "tris": 29670,
      "fbx": "art/export/Abdur/V5/AvdiS5/AvdiS5_LOD1.fbx",
-     "sha": "1e25e20875924b43",
+     "sha": "3f513065e42c7c13",
      "round_trip": {
       "size_xyz": [
        8.154,
@@ -892,14 +890,14 @@
        "Trim",
        "Wheels"
       ],
-      "tris": 29677,
+      "tris": 29670,
       "length_check": "ok"
      }
     },
     "LOD2": {
-     "tris": 11865,
+     "tris": 11861,
      "fbx": "art/export/Abdur/V5/AvdiS5/AvdiS5_LOD2.fbx",
-     "sha": "f6cbcb1b9e4dc8b4",
+     "sha": "6446c44d384985a0",
      "round_trip": {
       "size_xyz": [
        8.155,
@@ -924,18 +922,18 @@
        "Trim",
        "Wheels"
       ],
-      "tris": 11789,
+      "tris": 11801,
       "length_check": "ok"
      }
     },
     "LOD3": {
-     "tris": 2990,
+     "tris": 2961,
      "fbx": "art/export/Abdur/V5/AvdiS5/AvdiS5_LOD3.fbx",
-     "sha": "a162581bb9627448",
+     "sha": "6c0818a419f0857b",
      "round_trip": {
       "size_xyz": [
        8.18,
-       19.235,
+       19.225,
        5.624
       ],
       "parts": [
@@ -956,7 +954,7 @@
        "Trim",
        "Wheels"
       ],
-      "tris": 2670,
+      "tris": 2637,
       "length_check": "ok"
      }
     }
@@ -987,17 +985,17 @@
     "FRONT_OH": 1.0
    },
    "inputs": {
-    "kit": "13ee95bfed1cc95d",
+    "kit": "a3f758a761c52739",
     "script": "e5647723cf6980c8",
     "reference": "41489a355d921c7e"
    },
-   "lod0_tris": 45142,
+   "lod0_tris": 43714,
    "issues": [],
    "lods": {
     "LOD0": {
-     "tris": 45142,
+     "tris": 43714,
      "fbx": "art/export/Abdur/V5/KamriTRS/KamriTRS_LOD0.fbx",
-     "sha": "e4ccc66fd4ac0156",
+     "sha": "71ed778b2537ca0d",
      "round_trip": {
       "size_xyz": [
        8.301,
@@ -1022,14 +1020,14 @@
        "Trim",
        "Wheels"
       ],
-      "tris": 45142,
+      "tris": 43714,
       "length_check": "ok"
      }
     },
     "LOD1": {
-     "tris": 29633,
+     "tris": 29576,
      "fbx": "art/export/Abdur/V5/KamriTRS/KamriTRS_LOD1.fbx",
-     "sha": "75b603f2f7f9c1e1",
+     "sha": "16c153b6e0a419d6",
      "round_trip": {
       "size_xyz": [
        8.301,
@@ -1054,18 +1052,18 @@
        "Trim",
        "Wheels"
       ],
-      "tris": 29633,
+      "tris": 29576,
       "length_check": "ok"
      }
     },
     "LOD2": {
-     "tris": 11875,
+     "tris": 11879,
      "fbx": "art/export/Abdur/V5/KamriTRS/KamriTRS_LOD2.fbx",
-     "sha": "656c465bc48bf797",
+     "sha": "91fbde1b8b7d32b8",
      "round_trip": {
       "size_xyz": [
        8.302,
-       19.77,
+       19.771,
        5.951
       ],
       "parts": [
@@ -1086,18 +1084,18 @@
        "Trim",
        "Wheels"
       ],
-      "tris": 11836,
+      "tris": 11844,
       "length_check": "ok"
      }
     },
     "LOD3": {
-     "tris": 2957,
+     "tris": 2940,
      "fbx": "art/export/Abdur/V5/KamriTRS/KamriTRS_LOD3.fbx",
-     "sha": "2a9f7efc5c6f17d8",
+     "sha": "50ccea41f8cf5d11",
      "round_trip": {
       "size_xyz": [
        8.327,
-       19.773,
+       19.772,
        5.945
       ],
       "parts": [
@@ -1118,7 +1116,7 @@
        "Trim",
        "Wheels"
       ],
-      "tris": 2732,
+      "tris": 2716,
       "length_check": "ok"
      }
     }
@@ -1129,6 +1127,6 @@
    "status": "STAGING_ONLY"
   }
  },
- "kit_sha": "13ee95bfed1cc95d",
- "render_sha": "9d3113a601669952"
+ "kit_sha": "a3f758a761c52739",
+ "render_sha": "c82d600e5ab7b28d"
 }

@@ -60,3 +60,11 @@ Re-validate only: add `--validate-only`. One car: `--vehicle TLS`. Stages: `--st
 - Part names are unchanged: Body, Glass/RearGlass split, Wheels, Rims, Brakes, Calipers, Headlights, Taillights, Trim, Chrome, Accents, Spoiler, GrilleMesh, Mirrors, Interior.
 - Origin is on the ground, midway between the axles. Nose is −Z, up is +Y, 4 studs per metre.
 - `art/roblox/Abdur/InstallRealCars.luau` should install the LOD0 FBXs unchanged, but this has not been tested.
+
+## v15 open windows (2026-12-10)
+- Body and black window surround are now cut open behind every glass pane; the black surround is a frame round the opening.
+- New `Interior_lining` (joined into the Interior part): dark inner skin of the cabin with the same openings, plus firewall and rear bulkhead, so the car is not see-through from outside and the cabin reads from the driver's seat.
+- Greenhouse rows denser (GH_SUB 6) so the openings follow the window line; hood/roof TOP_SUB 6 -> 5 keeps Body under 18k.
+- InstallRealCars.luau: RearGlass transparency 0.2 -> 0.5. Front `Glass` transparency is set by Nafis's CarBuilder (0.2), left untouched.
+- Re-ran the whole batch: all 7 validate with no issues, LOD0 39.8k-47.0k tris, every LOD round trip ok. Cabin views: V5_cabin_sheet.png.
+- Still to do: the cabin parts themselves are simple blocks (seats, dash, wheel); no door cards or screens yet.
