@@ -37,6 +37,9 @@ SPEC = {
     "MIRROR_X": 2.20,
     "PAINT_RGB": (0.86, 0.87, 0.89),
     "RIM_RGB": (0.20, 0.21, 0.23), "RIM_SPOKES": 5, "RIM_PAIR": (-0.13, 0.13),
+    # v4 sides (2026-12-10)
+    "CHAR_LINE": 0.75, "HANDLE_STYLE": "chrome",
+
     # v2 shape: long rounded nose, haunches over both axles, the TLX's lower-door crease
     "NOSE_R": 0.22, "TAIL_R": 0.15, "FENDER": 0.035, "SCOOP": 0.04, "SCOOP_X": 2.9,
     "SHOULDER_IN": 0.94,

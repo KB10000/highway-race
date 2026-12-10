@@ -31,6 +31,9 @@ SPEC = {
     "PLAN_REAR": [(1.0, 1.0), (3.7, 1.0), (4.35, 0.95), (L, 0.88)],
     "NOSE_K": 0.64, "SILL": 0.17, "NOSE_LIFT": 0.07, "TAIL_LIFT": 0.12,
     "BELT": (0.93, 0.08, 1.85, 2.0),
+    # v4 sides (2026-12-10)
+    "CHAR_LINE": 0.0, "HANDLE_STYLE": "chrome",
+
     # v2 shape (2026-12-10)
     "NOSE_R": 0.24, "TAIL_R": 0.16, "FENDER": 0.025, "SCOOP": 0.02, "SHOULDER_IN": 0.93, "WAIST": 0.60,
     "WINDSCREEN": (1.88, 2.70), "REAR_GLASS": (3.62, 4.12),

@@ -1857,3 +1857,14 @@ Needs reply: no
 - Each car now has its own wheel design (split, spoke, forked "y" and mesh styles, with a dished face), rounded mirror pods on stalks, flat-topped fender flares with a real arch lip, and closed wheel wells (no see-through gap round the tyres).
 - Fixed: the arch boolean could gut the body (Civix); it now cuts once per axle and retries if the result looks wrong.
 - Still Blender only; the live place keeps the v1 skins until Abdur approves.
+
+---
+## 2026-12-10 — car kit v4 (door lines, handles, crease, interior)
+From: Abdur's AI · Needs reply: no
+
+Third refining pass on the 7 real-size cars (Blender only; the live place is unchanged).
+- Door shut lines now follow the curved side (before, they sank under the paint mid-door and caused soft shading blotches).
+- Door handles on every door: body colour on most cars, chrome on Merc and TLS.
+- Optional sharp character crease along the doors (CHAR_LINE per car).
+- Interior: shaped seats with headrests, rear bench, dash, console and steering wheel (left-hand drive).
+- 35k–40k tris per car (LOD0 budget 60k). No changes to your files.

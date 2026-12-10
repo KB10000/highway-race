@@ -47,6 +47,10 @@ DEFAULTS = {
     # near the rim) or "mesh" (spokes + inner ring + cross spokes); RIM_DISH = how far the hub sits
     # behind the rim lip (concave wheel face). MIRROR_STYLE "pod" = rounded teardrop on a stalk.
     "RIM_STYLE": "split", "RIM_DISH": 0.035, "RIM_FORK": 0.16, "MIRROR_STYLE": "pod",
+    # v4 (2026-12-10): door handles ("body" colour, "chrome", or None), placed ahead of each door
+    # line unless HANDLES lists their x; CHAR_LINE = a sharp horizontal crease along the door at
+    # this fraction between waist and shoulder (0 = off); LHD = driver on the car's left.
+    "HANDLE_STYLE": "body", "HANDLES": None, "CHAR_LINE": 0.0, "LHD": True,
 }
 
 
@@ -220,7 +224,7 @@ def fender(x):
     if not FENDER:  # noqa: F821
         return 0.0
     # flat-topped over the tyre (so the arch has a real lip), falling off over ~0.6 * FENDER_RUN
-    full, fall = TYRE_R + 0.06, 0.6 * FENDER_RUN  # noqa: F821
+    full, fall = TYRE_R + 0.06, 0.8 * FENDER_RUN  # noqa: F821
     d = min(abs(x - X_FRONT), abs(x - X_REAR))  # noqa: F821
     return FENDER * smoothstep((full + fall - d) / fall)  # noqa: F821
 
@@ -253,7 +257,8 @@ def control_half(x):
     pts = [
         (0.0, zb), (FLOOR * hw * fl, zb), (ROCKER * hw * fl, zb + 0.05),  # noqa: F821
         ((0.985 - sc) * hw * fl, zb + 0.40 * (zw - zb)), (hw * fl, zw),
-        (0.99 * hw * (1 + 0.5 * (fl - 1)), zw + 0.55 * (zs - zw)),
+        ((1.014 if CHAR_LINE else 0.99) * hw * (1 + 0.5 * (fl - 1)),  # noqa: F821
+         zw + (CHAR_LINE or 0.55) * (zs - zw)),  # noqa: F821
         ((SHOULDER_IN + 0.023) * hw, zs - 0.012), (SHOULDER_IN * hw, zs),  # noqa: F821
     ]
     hood = [(0.80 * hw, zs + 0.30 * (zt - zs)), (0.52 * hw, zs + 0.90 * (zt - zs)),
@@ -319,7 +324,31 @@ def build_body():
             bm.faces.new((a[j], a[jn], b[jn], b[j]))
     bm.faces.new(list(reversed(rings[0])))
     bm.faces.new(rings[-1])
+    _CHAR_PTS.clear()
+    if CHAR_LINE:  # noqa: F821  remember the crease verts; marked sharp after the arch booleans
+        jc = 5 * SUB
+        x_lo, x_hi = NOSE_R + 0.35, L - TAIL_R - 0.30  # noqa: F821
+        for x, r in zip(STATIONS, rings):  # noqa: F821
+            if x_lo <= x <= x_hi:
+                for j in (jc, K - jc):
+                    _CHAR_PTS.add(tuple(round(c, 4) for c in r[j].co))
     return bm
+
+
+_CHAR_PTS = set()
+
+
+def mark_char_line(ob):
+    if not _CHAR_PTS:
+        return
+    me = ob.data
+    on = [tuple(round(c, 4) for c in v.co) in _CHAR_PTS for v in me.vertices]
+    attr = me.attributes.get("sharp_edge") or me.attributes.new("sharp_edge", "BOOLEAN", "EDGE")
+    for e in me.edges:
+        a, b = e.vertices
+        if on[a] and on[b]:
+            attr.data[e.index].value = True
+    me.update()
 
 
 def band(bm, x0, x1, js, d=0.004):
@@ -566,16 +595,42 @@ def add_arch_liners(bm):
 
 
 # ---- surface-placed helpers
-def side_strip(bm, xs, zlo, zhi, side, d=0.004):
-    """Open strip on the body side, normals outward. xs ascending; zlo/zhi are functions of x."""
+def side_strip(bm, xs, zlo, zhi, side, d=0.004, nz=14):
+    """Open strip on the body side, normals outward. xs ascending; zlo/zhi are functions of x.
+    Sampled in nz rows up the side so it follows the curved section (v3 and earlier used one
+    straight chord, which sank under the paint mid-door and left cavity blotches)."""
     rows = []
     for x in xs:
         lo, hi = zlo(x), zhi(x)
-        rows.append((bm.verts.new((side * (body_lat_at(x, lo) + d), y_of(x), lo)),
-                     bm.verts.new((side * (body_lat_at(x, hi) + d), y_of(x), hi))))
-    for (a0, a1), (b0, b1) in zip(rows, rows[1:]):
-        quad = (a0, b0, b1, a1)
-        bm.faces.new(quad if side > 0 else tuple(reversed(quad)))
+        rows.append([bm.verts.new((side * (body_lat_at(x, z) + d), y_of(x), z)) for z in linspace(lo, hi, nz)])
+    for a, b in zip(rows, rows[1:]):
+        for j in range(nz - 1):
+            quad = (a[j], b[j], b[j + 1], a[j + 1])
+            bm.faces.new(quad if side > 0 else tuple(reversed(quad)))
+
+
+def side_pad(bm, x0, x1, z0, z1, side, out=0.010, nx=8, nz=5, round_ends=True):
+    """Closed slab lying on the body side (door handles, badges): outer skin `out` proud of the
+    paint, inner skin 5 mm under it, ends rounded in plan. Normals recalculated by link()."""
+    xs, zs = linspace(x0, x1, nx), linspace(z0, z1, nz)
+
+    def lift(i, j):  # pinch the ends so the pad reads as a rounded capsule, not a box
+        if not round_ends:
+            return 1.0
+        u, v = 2 * i / (nx - 1) - 1, 2 * j / (nz - 1) - 1
+        return max(0.25, math.sqrt(max(0.0, 1 - max(abs(u), abs(v)) ** 6)))
+
+    outer = [[bm.verts.new((side * (body_lat_at(x, z) + out * lift(i, j)), y_of(x), z))
+              for j, z in enumerate(zs)] for i, x in enumerate(xs)]
+    inner = [[bm.verts.new((side * (body_lat_at(x, z) - 0.005), y_of(x), z)) for z in zs] for x in xs]
+    for g in (outer, inner):
+        for i in range(nx - 1):
+            for j in range(nz - 1):
+                bm.faces.new((g[i][j], g[i + 1][j], g[i + 1][j + 1], g[i][j + 1]))
+    ring_idx = ([(i, 0) for i in range(nx)] + [(nx - 1, j) for j in range(1, nz)]
+                + [(i, nz - 1) for i in range(nx - 2, -1, -1)] + [(0, j) for j in range(nz - 2, 0, -1)])
+    for (i0, j0), (i1, j1) in zip(ring_idx, ring_idx[1:] + ring_idx[:1]):
+        bm.faces.new((outer[i0][j0], outer[i1][j1], inner[i1][j1], inner[i0][j0]))
 
 
 def top_patch(bm, x0, x1, lat0, lat1, d=0.004, nx=8, nl=6):
@@ -799,22 +854,109 @@ def build_mirrors(bm):
         prism(bm, housing, "X", lo, hi)
 
 
-def build_door_lines(shl_trim):
+def handle_spots():
+    """x of each door handle: just ahead of every door line except the first (the front door's
+    leading edge); a short line (zlo set) is a rear door's back edge over the arch. A spec can
+    list HANDLES explicitly (e.g. a 2-door with a fuel-flap line)."""
+    if HANDLES is not None:  # noqa: F821
+        return list(HANDLES)  # noqa: F821
+    xs = sorted(xc for xc, _ in DOOR_LINES)  # noqa: F821
+    return [xc - 0.20 for xc in xs[1:]]
+
+
+def build_door_lines(shl_trim, sol=None):
     for side in (1, -1):
         for xc, zlo in DOOR_LINES:  # noqa: F821
             lo = (lambda x: bottom_z(x) + 0.07) if zlo is None else (lambda x, z=zlo: z)
-            side_strip(shl_trim, [xc - 0.003, xc + 0.003], lo, lambda x: shoulder_z(x) - 0.01, side, d=0.0015)
+            side_strip(shl_trim, [xc - 0.0035, xc + 0.0035], lo, lambda x: shoulder_z(x) - 0.01, side, d=0.0015)
+        if sol is None or not HANDLE_STYLE:  # noqa: F821
+            continue
+        for xh in handle_spots():
+            zh = shoulder_z(xh) - 0.09
+            # dark finger recess under the grip, then the grip itself (body colour or chrome)
+            side_pad(sol["Trim"], xh - 0.11, xh + 0.11, zh - 0.032, zh + 0.006, side, out=0.003, nx=8, nz=4)
+            part = "Chrome" if HANDLE_STYLE == "chrome" else "Mirrors"  # noqa: F821
+            side_pad(sol[part], xh - 0.13, xh + 0.13, zh - 0.004, zh + 0.026, side, out=0.014, nx=10, nz=5)
     if BPILLAR:  # noqa: F821
         band(shl_trim, *BPILLAR, SIDE_R, d=0.003)  # noqa: F821
         band(shl_trim, *BPILLAR, SIDE_L, d=0.003)  # noqa: F821
 
 
+def _seat(bm, xc, lat0, lat1, floor, back_x, cushion=0.50, back_h=0.62, rake=0.20, head=True):
+    """Bucket-ish seat as (y, z) side profiles extruded across lat0..lat1: cushion with a raised
+    front lip, raked backrest, and a separate headrest. xc = cushion front edge (m from nose)."""
+    y0 = y_of(xc)
+    zc = floor + 0.30
+    prism(bm, [(y0, zc - 0.06), (y0 + cushion, zc - 0.10), (y0 + cushion, zc - 0.02),
+               (y0 + 0.06, zc + 0.03), (y0, zc + 0.02)], "X", lat0, lat1)
+    yb = y_of(back_x)
+    prism(bm, [(yb - 0.02, zc - 0.06), (yb + 0.11, zc - 0.06), (yb + 0.11 + rake, zc + back_h),
+               (yb + rake - 0.01, zc + back_h), (yb + 0.02, zc + 0.10)], "X", lat0, lat1)
+    if head:
+        w = lat1 - lat0
+        ytop = yb + rake * 1.18
+        prism(bm, [(ytop - 0.01, zc + back_h + 0.03), (ytop + 0.09, zc + back_h + 0.03),
+                   (ytop + 0.10, zc + back_h + 0.20), (ytop + 0.01, zc + back_h + 0.20)],
+              "X", lat0 + 0.22 * w, lat1 - 0.22 * w)
+
+
+def _ring_torus(bm, centre, axis_tilt, r_major, r_minor, seg=24, sides=8):
+    """Steering wheel rim: torus in the car's X-normal plane tilted back by axis_tilt (rad)."""
+    cx, cy, cz = centre
+    rows = []
+    for i in range(seg):
+        a = 2 * math.pi * i / seg
+        row = []
+        for k in range(sides):
+            b = 2 * math.pi * k / sides
+            rr = r_major + r_minor * math.cos(b)
+            u, v, w = rr * math.cos(a), rr * math.sin(a), r_minor * math.sin(b)
+            # wheel plane spans (x, z) with normal along y, then tilt about x
+            y = w * math.cos(axis_tilt) - v * math.sin(axis_tilt)
+            z = w * math.sin(axis_tilt) + v * math.cos(axis_tilt)
+            row.append(bm.verts.new((cx + u, cy + y, cz + z)))
+        rows.append(row)
+    for i in range(seg):
+        a, b = rows[i], rows[(i + 1) % seg]
+        for k in range(sides):
+            kn = (k + 1) % sides
+            bm.faces.new((a[k], a[kn], b[kn], b[k]))
+
+
 def build_interior(bm):
+    """v4: shaped seats, a dash that follows the cowl width, console, steering wheel. Still low
+    poly (~2k tris): it is only ever seen through tinted glass."""
     xw = WINDSCREEN[0]  # noqa: F821
+    floor = SILL + 0.06  # noqa: F821
+    x_front = xw + 0.45
+    hw = half_width(x_front + 0.3)
+    seat_w = min(0.52, 0.58 * hw)
     for side in (1, -1):
-        box(bm, (0.50, 0.55, 0.50), (side * 0.37, y_of(xw + 0.62), SILL + 0.38))  # noqa: F821
-    box(bm, (1.25, 0.50, 0.45), (0.0, y_of(xw + 1.48), SILL + 0.35))  # noqa: F821
-    box(bm, (1.35, 0.32, 0.12), (0.0, y_of(xw + 0.16), shoulder_z(xw + 0.16) - 0.12))
+        lc = side * 0.36 * min(1.0, hw / 0.85)
+        lo, hi = sorted((lc - seat_w / 2, lc + seat_w / 2))
+        _seat(bm, x_front, lo, hi, floor, x_front + 0.52)
+    # rear bench, if the cabin is long enough for one (coupes get a short one)
+    x_rear = xw + 1.30
+    if top_z(x_rear + 0.45) - shoulder_z(x_rear + 0.45) > 0.22:
+        hr = half_width(x_rear + 0.3)
+        _seat(bm, x_rear, -0.78 * hr, 0.78 * hr, floor, x_rear + 0.50, cushion=0.46, back_h=0.52, rake=0.16, head=False)
+    # dash: wedge under the windscreen base, as wide as the cowl
+    xd = xw + 0.05
+    zt = shoulder_z(xd + 0.20)
+    dlat = 0.92 * half_width(xd + 0.2)
+    prism(bm, [(y_of(xd), zt - 0.02), (y_of(xd + 0.38), zt - 0.04), (y_of(xd + 0.44), zt - 0.18),
+               (y_of(xd + 0.30), zt - 0.34), (y_of(xd), zt - 0.30)], "X", -dlat, dlat)
+    # centre console from dash to the seat backs
+    prism(bm, [(y_of(xd + 0.30), floor), (y_of(xd + 0.30), zt - 0.30), (y_of(xd + 0.60), floor + 0.28),
+               (y_of(x_front + 0.55), floor + 0.24), (y_of(x_front + 0.55), floor)], "X", -0.10, 0.10)
+    # steering wheel + column on the driver's side
+    lat_d = (1 if LHD else -1) * 0.36 * min(1.0, hw / 0.85)  # noqa: F821
+    wc = (lat_d, y_of(xd + 0.58), zt - 0.12)
+    _ring_torus(bm, wc, math.radians(-22), 0.175, 0.018)
+    box(bm, (0.30, 0.03, 0.035), (lat_d, wc[1], wc[2]))  # horizontal spoke
+    box(bm, (0.08, 0.10, 0.08), (lat_d, wc[1] - 0.03, wc[2]))  # hub
+    prism(bm, [(wc[1] - 0.04, wc[2] - 0.03), (wc[1] - 0.04, wc[2] + 0.03),
+               (y_of(xd + 0.36), zt - 0.12), (y_of(xd + 0.36), zt - 0.20)], "X", lat_d - 0.035, lat_d + 0.035)
 
 
 def report(objs):
@@ -862,6 +1004,7 @@ def run(build_front, build_rear, build_extra=None, out_dir=None):
     body = link("Body", build_body(), PAINT)  # noqa: F821
     cut_arches(body)
     shade_smooth(body)
+    mark_char_line(body)
     link("Glass", build_glass(), GLASS, recalc=False, smooth=True)  # noqa: F821
 
     tyres, rims, discs, cals = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
@@ -881,7 +1024,7 @@ def run(build_front, build_rear, build_extra=None, out_dir=None):
     sol = {n: bmesh.new() for n in PART_NAMES}
     shl = {n: bmesh.new() for n in PART_NAMES}
     build_mirrors(sol["Mirrors"])
-    build_door_lines(shl["Trim"])
+    build_door_lines(shl["Trim"], sol)
     build_front(sol, shl)
     build_rear(sol, shl)
     if build_extra:
