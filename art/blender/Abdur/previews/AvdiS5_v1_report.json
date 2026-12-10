@@ -1,7 +1,7 @@
 {
  "car": "AvdiS5_v1",
  "status": "NOT FOR IMPORT (awaiting visual and integration approval)",
- "triangles_lod0": 46996,
+ "triangles_lod0": 48808,
  "lod0_budget": 60000,
  "bounds_m": {
   "min": [
@@ -12,7 +12,7 @@
   "max": [
    1.0192,
    2.4759,
-   1.3995
+   1.4
   ]
  },
  "target_studs": {
@@ -57,8 +57,10 @@
   "GrilleMesh",
   "Headlights",
   "Interior",
+  "InteriorTrim",
   "Mirrors",
   "Rims",
+  "Screens",
   "Spoiler",
   "Taillights",
   "Trim",
