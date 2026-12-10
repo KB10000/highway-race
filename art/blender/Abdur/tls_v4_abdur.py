@@ -105,6 +105,7 @@ def build_rear(sol, shl):
     L_ = k["L"]
     hw_t = k["body_lat_at"](L_, 0.88) - 0.012
     W, TL, TR = k["wrap_band"], shl["Taillights"], shl["Trim"]
+    k["rear_valance"](TR, 0.46)  # v12 black lower valance wrapping to the rear arches
     r_out = k["body_lat_at"](L_, 0.45) - 0.02
     T = 0.935
     # v6 TLX Chicane lamps: slim wrap units, a top light line kinking down into a lower bar

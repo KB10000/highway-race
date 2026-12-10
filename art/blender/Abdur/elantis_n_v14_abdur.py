@@ -111,6 +111,7 @@ def build_rear(sol, shl):
     y = k["y_of"]
     hw_t = k["body_lat_at"](L_, 0.87) - 0.012
     W, TL, TR = k["wrap_band"], shl["Taillights"], shl["Trim"]
+    k["rear_valance"](TR, 0.44)  # v12 black lower valance wrapping to the rear arches
     r_out = k["body_lat_at"](L_, 0.45) - 0.02
     T = 0.963
     # v6 CN7 lamps: full-width light bar plus angular H-corner units that wrap the flanks

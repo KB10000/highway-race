@@ -969,7 +969,29 @@ def wrap_band(bm, lat_in, x_back, zlo, zhi, d=0.006, nz=4, n_face=8, n_arc=7, n_
                 bm.faces.new(quad)
 
 
-def face_line(bm, poly, x_station, w=0.006, proud=0.003, mirror=True):
+def rear_valance(bm, z_top, x_back=None, lat_in=0.0, d=0.005):
+    """v12 black lower rear valance / diffuser surround: wraps from the centre of the tail round
+    the corners and forward to just behind the rear wheel arch. z_top is its top edge on the face;
+    it steps down a little along the side. Stays 3 cm above the body's lower edge everywhere."""
+    xa = L - (X_REAR + TYRE_R + 0.10)  # noqa: F821  distance from the tail to the arch's rear edge
+    x_back = min(x_back or xa, xa)
+
+    zb, zt = bottom_z(L), top_z(L)  # noqa: F821
+    zc = zb + TAIL_ZC * (zt - zb)  # noqa: F821
+    fb = zc - TAIL_CAPH * (zc - zb) if TAIL_R > 0 else zb  # noqa: F821  bottom of the rounded tail face
+    rr = max(TAIL_R, 0.05)  # noqa: F821
+
+    def zlo(t):
+        u = t * x_back
+        b = bottom_z(L - u)  # noqa: F821
+        lift = max(0.0, fb - b) * (1 - smoothstep((u - rr) / (rr + 0.08)))  # round the corner
+        return b + lift + 0.05 + 0.02 * (1 - t)
+
+    wrap_band(bm, lat_in, x_back, zlo, lambda t: z_top - 0.05 * t, d=d, nz=4)
+
+
+def face_line(
+bm, poly, x_station, w=0.006, proud=0.003, mirror=True):
     """Thin dark line along a (lat, z) polyline on the nose / tail face: shut lines, bumper seams."""
     for (u0, v0), (u1, v1) in zip(poly, poly[1:]):
         m = math.hypot(u1 - u0, v1 - v0) or 1.0

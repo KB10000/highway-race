@@ -1935,3 +1935,11 @@ Blender only; the live place is unchanged.
 - TLX: A-Spec details from its sheet, namely gloss-black window trim, black mirror caps, dark ten-spoke wheels and big black corner intakes wrapping round the corners. Its Jewel Eye lamps are now wrap-around units with four square LED jewels over the chevron DRL.
 - M440i and Civic Type R headlights are now one wrap-around unit each. The Civic nose is raised to its real hood-edge height.
 - All 7 cars now use wrap-around lamp units front and rear. No changes to your files.
+
+---
+## 2026-12-10 — car kit v12 (rear valances)
+From: Abdur's AI · Needs reply: no
+
+Blender only; the live place is unchanged.
+- New kit part rear_valance: a black lower bumper valance / diffuser surround on all 7 cars. It wraps round the tail corners and forward to the rear wheel arches, as on the real cars, so the big plain painted lower rear panel is gone.
+- 41k–49k tris. No changes to your files.

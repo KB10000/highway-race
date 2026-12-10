@@ -79,6 +79,7 @@ def build_rear(sol, shl):
     y = k["y_of"]
     hw_t = k["body_lat_at"](L_, 0.88) - 0.012
     W, TL, TR = k["wrap_band"], shl["Taillights"], shl["Trim"]
+    k["rear_valance"](TR, 0.43)  # v12 black lower valance wrapping to the rear arches
     r_out = k["body_lat_at"](L_, 0.45) - 0.02
     T = 0.948
     # v6 XV70 TRD lamps: smoked wedge units, red C outline with a black inner bar, wrapping the flank

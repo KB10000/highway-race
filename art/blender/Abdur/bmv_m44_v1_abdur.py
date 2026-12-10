@@ -91,6 +91,7 @@ def build_rear(sol, shl):
     yr = k["y_of"](L_)
     hw_t = k["body_lat_at"](L_, 0.87) - 0.012
     W, TL, TR = k["wrap_band"], shl["Taillights"], shl["Trim"]
+    k["rear_valance"](TR, 0.42)  # v12 black lower valance wrapping to the rear arches
     r_out = k["body_lat_at"](L_, 0.45) - 0.02
     T = 0.930
     # v6 G26 lamps: slim smoked L-units wrapping deep into the flanks, 3D red light blades inside
