@@ -38,6 +38,7 @@ SPEC = {
     "MIRROR_X": 1.68,
     "PAINT_RGB": (0.86, 0.87, 0.89),
     "RIM_RGB": (0.06, 0.06, 0.07), "RIM_SPOKES": 10, "RIM_PAIR": (0.0,), "RIM_STYLE": "spoke",  # v11 A-Spec dark 10-spoke
+    "HOOD_CREASES": ((0.24, 0.42, 0.011),), "SKIRT": "black",  # v13 hood creases, sill trim
     # v4 sides (2026-12-10)
     "CHAR_LINE": 0.75, "HANDLE_STYLE": "chrome",
 

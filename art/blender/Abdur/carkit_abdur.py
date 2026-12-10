@@ -57,6 +57,8 @@ DEFAULTS = {
     # 9 hood crease or roof rail, 10 inner hood. SECTION_FN(x, pts) -> pts lets a car sculpt its
     # own section (power domes, flat flanks, boxy arches). SMOOTH_ANGLE = auto-sharp angle.
     "HARD": (), "SECTION_FN": None, "SMOOTH_ANGLE": 30.0, "DLO_STYLE": "black", "ANTENNA": True, "FUEL_DOOR": True, "LUG_NUTS": 5, "COWL_WIDE": 1.0, "COWL_RUN": 0.55, "ROOF_BLACK": False, "MIRROR_BLACK": False, "MIRROR_CHROME": False,
+    "HOOD_LINES": True, "HOOD_X0": 0.32, "HOOD_LAT": 0.74, "HOOD_CREASES": (), "FRONT_SEAM": True,
+    "REAR_SEAM": True, "MARKERS": True, "SKIRT": None,
 }
 
 
@@ -990,7 +992,96 @@ def rear_valance(bm, z_top, x_back=None, lat_in=0.0, d=0.005):
     wrap_band(bm, lat_in, x_back, zlo, lambda t: z_top - 0.05 * t, d=d, nz=4)
 
 
+# ---- v13 panel detail: shut lines, bumper seams, hood creases, side markers, skirts
+def _flip_up(faces, axis=2, sign=1):
+    for f in faces:
+        f.normal_update()
+        if f.normal[axis] * sign < 0:
+            f.normal_flip()
+
+
+def _dense_path(pts, step=0.04):
+    out = [pts[0]]
+    for (x0, l0), (x1, l1) in zip(pts, pts[1:]):
+        n = max(1, int(math.hypot(x1 - x0, l1 - l0) / step))
+        out += [(x0 + (x1 - x0) * i / n, l0 + (l1 - l0) * i / n) for i in range(1, n + 1)]
+    return out
+
+
+def top_line(bm, pts, w=0.006, d=0.004, h=0.0, mirror=True):
+    """Thin strip draped on the upper surface along a polyline of (x, lat). h > 0 makes it a
+    tent-shaped ridge (a sharp crease) instead of a flat line."""
+    path = _dense_path(pts)
+    for s in ((1, -1) if mirror else (1,)):
+        rows = []
+        for i, (x, lt) in enumerate(path):
+            a, b = path[max(0, i - 1)], path[min(len(path) - 1, i + 1)]
+            dx, dl = b[0] - a[0], b[1] - a[1]
+            n = math.hypot(dx, dl) or 1.0
+            px, pl = -dl / n * w / 2, dx / n * w / 2  # perpendicular in plan
+            row = []
+            for f, lift in ((-1, d), (0, d + h), (1, d)):
+                xx, ll = x + f * px, lt + f * pl
+                row.append(bm.verts.new((s * ll, y_of(xx), top_surface_z(xx, ll) + lift)))
+            rows.append(row)
+        made = []
+        for r0, r1 in zip(rows, rows[1:]):
+            for j in range(2):
+                made.append(bm.faces.new((r0[j], r0[j + 1], r1[j + 1], r1[j])))
+        _flip_up(made)
+
+
+def side_line(bm, x0, z0, x1, z1, side, w=0.007, d=0.0018, n=10):
+    """Thin dark seam on the body side from (x0, z0) to (x1, z1)."""
+    if x1 < x0:
+        x0, z0, x1, z1 = x1, z1, x0, z0
+    if abs(x1 - x0) < 0.02:  # near-vertical: widen in x instead
+        xm = 0.5 * (x0 + x1)
+        side_strip(bm, [xm - w / 2, xm + w / 2], lambda x: min(z0, z1), lambda x: max(z0, z1), side, d=d, nz=n)
+        return
+    zf = lambda x: z0 + (z1 - z0) * (x - x0) / (x1 - x0)  # noqa: E731
+    side_strip(bm, linspace(x0, x1, n), lambda x: zf(x) - w / 2, lambda x: zf(x) + w / 2, side, d=d, nz=2)
+
+
+def build_panel_details(sol, shl):
+    tr, paint = shl["Trim"], shl["Mirrors"]
+    ra = TYRE_R + 0.045  # noqa: F821  arch opening radius
+    fs = (X_FRONT - ra - 0.12, 0.62) if FRONT_SEAM is True else FRONT_SEAM  # noqa: F821
+    rs = (X_REAR + ra + 0.12, 0.575) if REAR_SEAM is True else REAR_SEAM  # noqa: F821
+    mk = ((X_FRONT - ra - 0.07, 0.50), (X_REAR + ra + 0.09, 0.52)) if MARKERS is True else MARKERS  # noqa: F821
+    xw = WINDSCREEN[0]  # noqa: F821
+    if HOOD_LINES:  # noqa: F821  hood shut lines: along the fender tops and across the front
+        x0, x1 = HOOD_X0, xw - 0.05  # noqa: F821
+        pts = [(x, HOOD_LAT * half_width(x)) for x in linspace(x0, x1, 12)]  # noqa: F821
+        top_line(tr, pts, w=0.006)
+        top_line(tr, [(x0, 0.0), (x0, pts[0][1])], w=0.006)
+    for a, b, h in HOOD_CREASES:  # noqa: F821  (lat at hood front, lat at cowl, ridge height)
+        x0, x1 = HOOD_X0 + 0.08, xw - 0.10  # noqa: F821
+        top_line(paint, [(x, (a + (b - a) * (x - x0) / (x1 - x0)) * half_width(x)) for x in linspace(x0, x1, 10)],
+                 w=0.05, d=0.001, h=h)
+    for side in (1, -1):
+        if fs:  # front bumper / fender seam from the arch top forward to the lamp corner
+            xa, za = X_FRONT - 0.55 * ra, WHEEL_Z + 0.83 * ra  # noqa: F821
+            side_line(tr, xa, za, fs[0], fs[1], side)
+        if rs:  # rear bumper / quarter seam from the arch, then along to the tail corner
+            xa, za = X_REAR + 0.55 * ra, WHEEL_Z + 0.83 * ra  # noqa: F821
+            side_line(tr, xa, za, rs[0], rs[1], side)
+            side_line(tr, rs[0], rs[1], L - TAIL_R - 0.02, rs[1], side)  # noqa: F821
+        if mk:  # side marker lamps at the bumper corners
+            xm, zm = mk[0]
+            side_pad(sol["Headlights"], xm - 0.05, xm + 0.05, zm - 0.012, zm + 0.012, side, out=0.006, nx=6, nz=3)
+            xm, zm = mk[1]
+            side_pad(sol["Taillights"], xm - 0.05, xm + 0.05, zm - 0.012, zm + 0.012, side, out=0.006, nx=6, nz=3)
+        if SKIRT:  # noqa: F821  black / chrome sill trim between the arches
+            xs = linspace(X_FRONT + ra + 0.04, X_REAR - ra - 0.04, 12)  # noqa: F821
+            part = shl["Chrome"] if SKIRT == "chrome" else tr  # noqa: F821
+            lo = (lambda x: bottom_z(x) + 0.05) if SKIRT == "chrome" else (lambda x: bottom_z(x) + 0.004)
+            hi = (lambda x: bottom_z(x) + 0.068) if SKIRT == "chrome" else (lambda x: bottom_z(x) + 0.075)
+            side_strip(part, xs, lo, hi, side, d=0.004, nz=4)
+
+
 def face_line(
+
 bm, poly, x_station, w=0.006, proud=0.003, mirror=True):
     """Thin dark line along a (lat, z) polyline on the nose / tail face: shut lines, bumper seams."""
     for (u0, v0), (u1, v1) in zip(poly, poly[1:]):
@@ -1269,6 +1360,7 @@ def run(build_front, build_rear, build_extra=None, out_dir=None):
     build_door_lines(shl["Trim"], sol)
     build_window_trim(shl["Chrome" if DLO_STYLE == "chrome" else "Trim"], shl["Trim"])  # noqa: F821
     build_details(sol, shl)
+    build_panel_details(sol, shl)
     build_front(sol, shl)
     build_rear(sol, shl)
     if build_extra:

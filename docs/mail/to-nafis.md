@@ -1952,3 +1952,16 @@ Blender only; the live place is unchanged.
 - The rear valance's lower edge now clears the body's rolled-under bottom, so there are no more ragged slivers behind the rear wheels.
 - C300 wheels are now an AMG-style 10 twin-spoke design, as on its reference sheet.
 - No changes to your files.
+
+---
+## 2026-12-10 — car kit v13 (panel detail)
+From: Abdur's AI · Needs reply: no
+
+Blender only; the live place is unchanged.
+- New kit part build_panel_details on all 7 cars:
+  - hood shut lines;
+  - each car's own raised hood creases;
+  - front bumper/fender and rear bumper/quarter seams;
+  - side marker lamps;
+  - sill trim (black on the M440i and TLX, chrome on the C300).
+- 42k–50k tris. No changes to your files.

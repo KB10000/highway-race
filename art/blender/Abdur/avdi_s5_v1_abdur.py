@@ -46,6 +46,7 @@ SPEC = {
     "MIRROR_X": 1.58,
     "PAINT_RGB": (0.08, 0.16, 0.42),  # Navarra blue
     "RIM_RGB": (0.50, 0.51, 0.53), "RIM_SPOKES": 5, "RIM_PAIR": (-0.12, 0.12), "RIM_STYLE": "split", "RIM_FORK": 0.20, "MIRROR_CHROME": True,
+    "HOOD_CREASES": ((0.34, 0.50, 0.008),), "SKIRT": None,  # v13 hood creases, sill trim
 }
 kit["configure"](SPEC)
 k = kit

@@ -45,6 +45,7 @@ SPEC = {
     "MIRROR_X": 1.72,
     "PAINT_RGB": (0.72, 0.74, 0.77),  # silver
     "RIM_RGB": (0.58, 0.59, 0.61), "RIM_SPOKES": 10, "RIM_PAIR": (-0.06, 0.06), "RIM_STYLE": "split",  # v12 AMG multi-spoke
+    "HOOD_CREASES": ((0.30, 0.46, 0.010),), "SKIRT": "chrome",  # v13 power-dome creases, chrome sill strip
     "CALIPER_RGB": (0.30, 0.30, 0.32),
 }
 kit["configure"](SPEC)

@@ -47,6 +47,7 @@ SPEC = {
     "MIRROR_X": 1.54,
     "PAINT_RGB": (0.90, 0.90, 0.92),  # Championship White
     "RIM_RGB": (0.045, 0.045, 0.05), "RIM_SPOKES": 10, "RIM_PAIR": (0.0,), "RIM_STYLE": "spoke", "RIM_DISH": 0.05, "MIRROR_BLACK": True,
+    "HOOD_CREASES": ((0.48, 0.58, 0.010),), "SKIRT": None,  # v13 hood creases, sill trim
     "ACCENT_IS_RED": True,
 }
 kit["configure"](SPEC)

@@ -44,6 +44,7 @@ SPEC = {
     "MIRROR_X": 1.64,
     "PAINT_RGB": (0.10, 0.15, 0.30),  # Tanzanite blue
     "RIM_RGB": (0.24, 0.25, 0.27), "RIM_SPOKES": 5, "RIM_PAIR": (-0.13, 0.13), "RIM_STYLE": "split",  # v7 M double-spoke
+    "HOOD_CREASES": ((0.20, 0.40, 0.012),), "SKIRT": "black",  # v13 hood creases, sill trim
     "CALIPER_RGB": (0.10, 0.25, 0.75),
 }
 kit["configure"](SPEC)
