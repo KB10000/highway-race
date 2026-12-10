@@ -1907,3 +1907,12 @@ Blender only; the live place is unchanged.
 - Mirrors are rebuilt on all 7 cars: a black sail base in the window corner, a slim black arm, the housing and a chrome mirror glass on its back. The Civic Type R and Camry TRD get black caps (new MIRROR_BLACK option).
 - The Civic Type R's hood vent is now a raised painted hump with a black, finned, forward-facing mouth (it was a flat black patch).
 - Note: the hump sits in Mirrors_shell, the body-colour part. No changes to your files.
+
+---
+## 2026-12-10 — car kit v9 (Elantra N face, S5 details)
+From: Abdur's AI · Needs reply: no
+
+Blender only; the live place is unchanged.
+- Elantra N front, matched to its reference: the face is now almost all black. A full-width lamp band, a huge jewel grille, black corner blades wrapping onto the flanks and a full-width red lip. Its wing is lowered to match the real car's low wing.
+- S5: silver mirror caps (new MIRROR_CHROME option) and double five-spoke wheels.
+- No changes to your files.

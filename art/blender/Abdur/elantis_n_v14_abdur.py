@@ -86,14 +86,22 @@ def build_front(sol, shl):
                         lambda x: 0.582 + 0.13 * x / 0.40, side)
         k["side_strip"](shl["Headlights"], k["linspace"](0.01, 0.38, 8), lambda x: 0.562 + 0.13 * x / 0.40,
                         lambda x: 0.572 + 0.13 * x / 0.40, side, d=0.007)
-    # huge black lower grille with the parametric jewel pattern, N badge, black corner wings
-    grille = [(-0.46, 0.51), (0.46, 0.51), (0.50, 0.43), (0.42, 0.255), (-0.42, 0.255), (-0.50, 0.43)]
+    # v9 CN7 N face: almost all black. A full-width black band carries the lamps, a huge jewel
+    # grille fills the bumper, black blades fill the corners (a body-colour fang between them),
+    # red lip underneath
+    k["on_face"](sol["Trim"], [(-hw_f, 0.540), (hw_f, 0.540), (hw_f, 0.590), (-hw_f, 0.592)], 0.0, 0.008,
+                 mirror=False)
+    grille = [(-0.56, 0.528), (0.56, 0.528), (0.47, 0.30), (0.38, 0.245), (-0.38, 0.245), (-0.47, 0.30)]
     k["on_face"](sol["GrilleMesh"], grille, 0.0, 0.006, mirror=False)
     k["pattern_in"](sol["GrilleMesh"], grille, 0.0, 0.044, 0.018, 0.016, kind="diamond", centre=(0.0, 0.40))
-    k["on_face"](sol["Chrome"], [(-0.035, 0.525), (0.035, 0.525), (0.035, 0.548), (-0.035, 0.548)], 0.0, 0.012,
+    k["on_face"](sol["Chrome"], [(-0.035, 0.500), (0.035, 0.500), (0.035, 0.520), (-0.035, 0.520)], 0.0, 0.012,
                  mirror=False)
-    k["on_face"](sol["Trim"], [(0.51, 0.52), (0.55, 0.53), (0.55, 0.30), (0.52, 0.42)], 0.0, 0.008)
-    k["on_face"](sol["Accents"], [(-0.53, 0.215), (0.53, 0.215), (0.51, 0.232), (-0.51, 0.232)], 0.0, 0.04,
+    hw_c = k["body_lat_at"](0.0, 0.40) - 0.02
+    k["on_face"](sol["Trim"], [(0.62, 0.528), (hw_c, 0.528), (hw_c, 0.27), (0.53, 0.255)], 0.0, 0.008)
+    for side in (1, -1):  # blades wrap round the corner onto the flanks
+        k["side_strip"](shl["Trim"], k["linspace"](0.01, 0.22, 6), lambda x: 0.27 + 0.10 * x / 0.22,
+                        lambda x: 0.528 - 0.12 * x / 0.22, side, d=0.006)
+    k["on_face"](sol["Accents"], [(-0.62, 0.215), (0.62, 0.215), (0.60, 0.232), (-0.60, 0.232)], 0.0, 0.04,
                  mirror=False)
 
 
@@ -118,7 +126,7 @@ def build_rear(sol, shl):
     k["on_face"](sol["Chrome"], [(-0.155, 0.615), (0.155, 0.615), (0.155, 0.755), (-0.155, 0.755)], L_, 0.008,
                  mirror=False)
     # big N wing on the trunk: airfoil, end plates, two pedestals
-    zw = k["top_surface_z"](L_ - 0.14, 0.0) + 0.16
+    zw = k["top_surface_z"](L_ - 0.14, 0.0) + 0.075  # v9: low wing, as on the real N
     k["prism"](sol["Spoiler"], [(y(L_ - 0.30), zw), (y(L_ - 0.02), zw + 0.03), (y(L_ - 0.02), zw + 0.015),
                                 (y(L_ - 0.28), zw - 0.015)], "X", -0.64, 0.64)
     for side in (1, -1):

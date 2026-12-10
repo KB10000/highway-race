@@ -56,7 +56,7 @@ DEFAULTS = {
     # 5 character line, 6 under-shoulder, 7 shoulder / fender top, 8 hood edge or glass base,
     # 9 hood crease or roof rail, 10 inner hood. SECTION_FN(x, pts) -> pts lets a car sculpt its
     # own section (power domes, flat flanks, boxy arches). SMOOTH_ANGLE = auto-sharp angle.
-    "HARD": (), "SECTION_FN": None, "SMOOTH_ANGLE": 30.0, "DLO_STYLE": "black", "ANTENNA": True, "FUEL_DOOR": True, "LUG_NUTS": 5, "COWL_WIDE": 1.0, "COWL_RUN": 0.55, "ROOF_BLACK": False, "MIRROR_BLACK": False,
+    "HARD": (), "SECTION_FN": None, "SMOOTH_ANGLE": 30.0, "DLO_STYLE": "black", "ANTENNA": True, "FUEL_DOOR": True, "LUG_NUTS": 5, "COWL_WIDE": 1.0, "COWL_RUN": 0.55, "ROOF_BLACK": False, "MIRROR_BLACK": False, "MIRROR_CHROME": False,
 }
 
 
@@ -1044,7 +1044,7 @@ def build_mirrors(bm, sol=None):
         # v8: black sail base filling the front corner of the side glass, a slim black arm, the
         # housing (body colour, or black on cars that have black caps) and a mirror glass on its back
         dark = sol["Trim"] if sol else bm
-        cap = dark if MIRROR_BLACK else bm  # noqa: F821
+        cap = (sol["Chrome"] if sol and MIRROR_CHROME else dark if MIRROR_BLACK else bm)  # noqa: F821
         for side in (1, -1):
             base = body_lat_at(xm, zs + 0.02)
             lo, hi = sorted((side * (base - 0.035), side * (base + 0.012)))

@@ -45,7 +45,7 @@ SPEC = {
     "DOOR_LINES": ((1.48, None), (2.68, None), (3.74, 0.72)),
     "MIRROR_X": 1.58,
     "PAINT_RGB": (0.08, 0.16, 0.42),  # Navarra blue
-    "RIM_RGB": (0.50, 0.51, 0.53), "RIM_SPOKES": 5, "RIM_PAIR": (-0.10, 0.10), "RIM_STYLE": "y", "RIM_FORK": 0.20,
+    "RIM_RGB": (0.50, 0.51, 0.53), "RIM_SPOKES": 5, "RIM_PAIR": (-0.12, 0.12), "RIM_STYLE": "split", "RIM_FORK": 0.20, "MIRROR_CHROME": True,
 }
 kit["configure"](SPEC)
 k = kit
