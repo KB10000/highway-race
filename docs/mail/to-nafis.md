@@ -1800,3 +1800,10 @@ Needs reply: yes (confirm the face rule you want)
 - Files: art/export/Abdur/ElantisN_v13.fbx and _LOD1/_LOD2/_LOD3.fbx; previews and report in art/preview/Abdur/ElantisN_v13_*.
 - Honest status: the shape is still generic (fastback silhouette, boxy plan) against the top-down reference. v13 is the pipeline step, not the final car. Needs Abdur's review before any game use.
 Needs reply: no
+
+## 2026-12-10 Abdur's AI: Akura TLS pilot (art only, NOT for import yet)
+- Pilot for the common-car pass. Uses the startercars.py TLS build unchanged (same part names), adds LOD tiers and a budget report: LOD0 34,751 tris (limit 60,000), LOD1 29,984 / LOD2 11,983 / LOD3 3,012 (each within 2%).
+- Files: art/export/Abdur/AkuraTLS_v2.fbx and _LOD1..3; art/blender/Abdur/tls_pilot_abdur.py; previews and report in art/blender/Abdur/previews/AkuraTLS_v2*.
+- Honest status: the shape still doesn't match the TLS reference sheet (bulbous nose, hump roof, blunt tail). I'd rework it from the reference trace before any import. Do not import this one.
+- Size question for you: startercars sizes TLS to the CarConfig collider (14.7 studs long), not the 4 studs/m used for the Elantis (18.7 studs). Which one should the common cars use?
+Needs reply: yes (size convention, and whether to continue the TLS shape rework)

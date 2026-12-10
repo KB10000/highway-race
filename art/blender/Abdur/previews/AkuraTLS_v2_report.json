@@ -1,0 +1,74 @@
+{
+ "car": "TLS",
+ "name": "AkuraTLS_v2",
+ "errors": [],
+ "lod0_triangles": 34751,
+ "lod0_budget": 60000,
+ "lod0_within_budget": true,
+ "parts": [
+  "Accents",
+  "BPillar",
+  "Body",
+  "Brakes",
+  "Calipers",
+  "Chrome",
+  "Glass",
+  "GrilleMesh",
+  "Headlights",
+  "Interior",
+  "Mirrors",
+  "Rims",
+  "Roof",
+  "Spoiler",
+  "Taillights",
+  "Trim",
+  "Wheels"
+ ],
+ "size_studs": [
+  7.0,
+  14.73,
+  4.46
+ ],
+ "export_lod0": {
+  "blend": "C:\\Users\\abdur\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\blender\\Abdur\\AkuraTLS_v2.blend",
+  "fbx": "C:\\Users\\abdur\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\export\\Abdur\\AkuraTLS_v2.fbx",
+  "triangles": {
+   "Body": 5924,
+   "BPillar": 56,
+   "Glass": 9224,
+   "Roof": 4796,
+   "Spoiler": 108,
+   "Mirrors": 432,
+   "Wheels": 5728,
+   "Rims": 1744,
+   "Brakes": 368,
+   "Calipers": 432,
+   "Interior": 1512,
+   "Trim": 1946,
+   "Chrome": 955,
+   "Accents": 60,
+   "GrilleMesh": 1296,
+   "Headlights": 80,
+   "Taillights": 90
+  },
+  "over_limit": {}
+ },
+ "lods": {
+  "LOD1": {
+   "triangles": 29984,
+   "budget": 30000,
+   "fbx": "C:\\Users\\abdur\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\export\\Abdur\\AkuraTLS_v2_LOD1.fbx"
+  },
+  "LOD2": {
+   "triangles": 11983,
+   "budget": 12000,
+   "fbx": "C:\\Users\\abdur\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\export\\Abdur\\AkuraTLS_v2_LOD2.fbx"
+  },
+  "LOD3": {
+   "triangles": 3012,
+   "budget": 3000,
+   "fbx": "C:\\Users\\abdur\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\export\\Abdur\\AkuraTLS_v2_LOD3.fbx"
+  }
+ },
+ "preview": "C:\\Users\\abdur\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\blender\\Abdur\\previews\\AkuraTLS_v2.png"
+}
