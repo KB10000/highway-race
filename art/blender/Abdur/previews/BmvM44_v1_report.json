@@ -1,0 +1,67 @@
+{
+ "car": "BmvM44_v1",
+ "status": "NOT FOR IMPORT (awaiting visual and integration approval)",
+ "triangles_lod0": 24884,
+ "lod0_budget": 60000,
+ "bounds_m": {
+  "min": [
+   -1.0494,
+   -2.288,
+   0.0
+  ],
+  "max": [
+   1.0494,
+   2.589,
+   1.4435
+  ]
+ },
+ "target_studs": {
+  "length": 19.132,
+  "body_width": 7.408,
+  "height": 5.768,
+  "wheelbase": 11.424,
+  "track_f": 6.328,
+  "track_r": 6.416,
+  "tyre_dia": 2.714,
+  "tyre_w": 1.02
+ },
+ "wheel_centres_roblox_studs": {
+  "FL": [
+   3.164,
+   1.357,
+   -5.712
+  ],
+  "FR": [
+   -3.164,
+   1.357,
+   -5.712
+  ],
+  "RL": [
+   3.208,
+   1.357,
+   5.712
+  ],
+  "RR": [
+   -3.208,
+   1.357,
+   5.712
+  ]
+ },
+ "parts": [
+  "Accents",
+  "Body",
+  "Brakes",
+  "Calipers",
+  "Chrome",
+  "Glass",
+  "GrilleMesh",
+  "Headlights",
+  "Interior",
+  "Mirrors",
+  "Rims",
+  "Spoiler",
+  "Taillights",
+  "Trim",
+  "Wheels"
+ ]
+}

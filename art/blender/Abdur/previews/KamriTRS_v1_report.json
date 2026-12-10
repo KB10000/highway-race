@@ -1,0 +1,67 @@
+{
+ "car": "KamriTRS_v1",
+ "status": "NOT FOR IMPORT (awaiting visual and integration approval)",
+ "triangles_lod0": 26696,
+ "lod0_budget": 60000,
+ "bounds_m": {
+  "min": [
+   -1.0462,
+   -2.4525,
+   0.0
+  ],
+  "max": [
+   1.0462,
+   2.5365,
+   1.4514
+  ]
+ },
+ "target_studs": {
+  "length": 19.54,
+  "body_width": 7.36,
+  "height": 5.78,
+  "wheelbase": 11.3,
+  "track_f": 6.36,
+  "track_r": 6.4,
+  "tyre_dia": 2.682,
+  "tyre_w": 0.94
+ },
+ "wheel_centres_roblox_studs": {
+  "FL": [
+   3.18,
+   1.341,
+   -5.65
+  ],
+  "FR": [
+   -3.18,
+   1.341,
+   -5.65
+  ],
+  "RL": [
+   3.2,
+   1.341,
+   5.65
+  ],
+  "RR": [
+   -3.2,
+   1.341,
+   5.65
+  ]
+ },
+ "parts": [
+  "Accents",
+  "Body",
+  "Brakes",
+  "Calipers",
+  "Chrome",
+  "Glass",
+  "GrilleMesh",
+  "Headlights",
+  "Interior",
+  "Mirrors",
+  "Rims",
+  "Spoiler",
+  "Taillights",
+  "Trim",
+  "Wheels"
+ ]
+}

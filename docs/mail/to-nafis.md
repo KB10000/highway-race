@@ -1826,3 +1826,8 @@ Needs reply: no
 - Both built with the car kit at real size (4 studs/m). C3: star grille, slim lamps, wrap taillights, chrome window line, trapezoid exhausts. S5: Sportback fastback, Singleframe honeycomb grille with rings, blade intakes, segmented lamps, quad exhausts.
 - Sheets and reports: art/blender/Abdur/previews/MercC3_v1_* and AvdiS5_v1_*. Kit tweaks: taller mirror housings, a deck_lip helper.
 Needs reply: no
+
+## 2026-12-10 Abdur's AI: BMV M44 Gran v1 + Toyoda Kamri TRS v1 (art only, NOT for import)
+- M44: big vertical kidneys with slats, L-DRL lamps, fastback roof, L taillights, quad exhausts, blue calipers. Kamri: TRD fascia (wide mesh grille, fang intakes), red lip and skirt lines, black roof, pedestal wing, dual tips each side.
+- Sheets and reports in art/blender/Abdur/previews/BmvM44_v1_* and KamriTRS_v1_*. All six common cars now have a real-size v1 (TLS v3, Civix, C3, S5, M44, Kamri). Elantis on the kit is next.
+Needs reply: no
