@@ -56,7 +56,7 @@ DEFAULTS = {
     # 5 character line, 6 under-shoulder, 7 shoulder / fender top, 8 hood edge or glass base,
     # 9 hood crease or roof rail, 10 inner hood. SECTION_FN(x, pts) -> pts lets a car sculpt its
     # own section (power domes, flat flanks, boxy arches). SMOOTH_ANGLE = auto-sharp angle.
-    "HARD": (), "SECTION_FN": None, "SMOOTH_ANGLE": 30.0, "DLO_STYLE": "black", "ANTENNA": True, "FUEL_DOOR": True, "LUG_NUTS": 5,
+    "HARD": (), "SECTION_FN": None, "SMOOTH_ANGLE": 30.0, "DLO_STYLE": "black", "ANTENNA": True, "FUEL_DOOR": True, "LUG_NUTS": 5, "COWL_WIDE": 1.0, "COWL_RUN": 0.55, "ROOF_BLACK": False,
 }
 
 
@@ -267,7 +267,10 @@ def control_half(x):
          zw + (CHAR_LINE or 0.55) * (zs - zw)),  # noqa: F821
         ((SHOULDER_IN + 0.023) * hw, zs - 0.012), (SHOULDER_IN * hw, zs),  # noqa: F821
     ]
-    hood = [(0.80 * hw, zs + 0.30 * (zt - zs)), (0.52 * hw, zs + 0.90 * (zt - zs)),
+    # v7: the hood crown widens toward the cowl so the A-pillar base sits at the real cowl width
+    # (before, the windscreen pinched in at its base like a vase)
+    a = COWL_WIDE * smoothstep((x - (WINDSCREEN[0] - COWL_RUN)) / COWL_RUN) * (1 - smoothstep((x - REAR_GLASS[0]) / 0.4)) if COWL_WIDE else 0.0  # noqa: F821
+    hood = [(0.80 * hw, zs + (0.30 + 0.25 * a) * (zt - zs)), ((0.52 + (TUMBLE_RAIL - 0.52) * a) * hw, zs + 0.90 * (zt - zs)),  # noqa: F821
             (0.28 * hw, zs + 0.97 * (zt - zs)), (0.0, zt)]
     cabin = [(TUMBLE_BASE * hw, zs + 0.03), (TUMBLE_RAIL * hw, zt - 0.06), (0.38 * hw, zt - 0.012), (0.0, zt)]  # noqa: F821
     for (hx, hz), (cx, cz) in zip(hood, cabin):
@@ -417,9 +420,22 @@ def build_glass():
     return bm
 
 
+def bm_v(bm, co):
+    return bm.verts.new(co)
+
+
 def build_details(sol, shl):
     """v5 small parts every real car has: wipers parked on the cowl, a shark-fin antenna at the back
     of the roof, a high-mounted brake light, and a fuel door over the right rear wheel."""
+    if ROOF_BLACK:  # noqa: F821  v7 contrast roof: gloss-black skin from the windscreen header to the rear glass
+        xa, xb = WINDSCREEN[1] - 0.02, REAR_GLASS[0] + 0.02  # noqa: F821
+        rows = []
+        for x in linspace(xa, xb, 16):
+            r = dense_half(x)[I_RAIL * SUB][0] * 0.98
+            rows.append([bm_v(shl["Trim"], (lt, y_of(x), top_surface_z(x, lt) + 0.004)) for lt in linspace(-r, r, 13)])
+        for a, b in zip(rows, rows[1:]):
+            for j in range(12):
+                shl["Trim"].faces.new((a[j], a[j + 1], b[j + 1], b[j]))
     y = y_of
     xw = WINDSCREEN[0] + 0.035  # noqa: F821
     for lat0, lat1 in ((-0.64, -0.03), (0.02, 0.60)):
@@ -551,7 +567,7 @@ def add_rim_solids(bm, c, s):
         base = 2 * math.pi * i / n + math.pi / 2
         if style == "split":
             for off in RIM_PAIR:  # noqa: F821
-                _blade(bm, s, face, cy, cz, ((r0, base + off * 0.55, 0.020), (r1, base + off, 0.015)))
+                _blade(bm, s, face, cy, cz, ((r0, base + off * 0.45, 0.015), (r1, base + off, 0.011)))  # v7 slimmer: pairs read as two spokes
         elif style == "spoke":
             w = 0.034 if n <= 6 else 0.022
             _blade(bm, s, face, cy, cz, ((r0, base, w), (r1, base, w * 0.70)))

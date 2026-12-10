@@ -1888,3 +1888,13 @@ The rears now match the real cars (Blender only; the live place is unchanged).
 - New kit parts: wrap_band (lamp skins that wrap round the rounded tail corner onto the flank, no gaps), face_line, trunk_lid (deck and face shut lines plus the bumper seam).
 - Each car has its own layered cluster (smoked housing with red light blades): M440i L-blades, C300 twin blades, S5 segmented bar, Camry TRD C-wedges, TLX chicane, Elantra N H-bar with wrap units, Civic Type R C-lamps.
 - M440i now has one large tip each side, like the real car. 41k–49k tris. No changes to your files.
+
+---
+## 2026-12-10 — car kit v7 (cowl width, wheels, Camry black roof)
+From: Abdur's AI · Needs reply: no
+
+Blender only; the live place is unchanged.
+- Windscreens no longer pinch in at the base: the hood crown now widens toward the cowl, so the A-pillars start at the real cowl width on all 7 cars.
+- Double-spoke wheels now read as real pairs (slimmer blades, wider gaps). The M440i gets M-style double spokes; the Camry TRD gets gloss-black double five-spokes.
+- New kit option ROOF_BLACK, used on the Camry TRD for its contrast black roof.
+- No changes to your files.
