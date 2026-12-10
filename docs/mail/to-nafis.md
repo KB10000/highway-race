@@ -1916,3 +1916,13 @@ Blender only; the live place is unchanged.
 - Elantra N front, matched to its reference: the face is now almost all black. A full-width lamp band, a huge jewel grille, black corner blades wrapping onto the flanks and a full-width red lip. Its wing is lowered to match the real car's low wing.
 - S5: silver mirror caps (new MIRROR_CHROME option) and double five-spoke wheels.
 - No changes to your files.
+
+---
+## 2026-12-10 — car kit v10 (wrap-around headlights)
+From: Abdur's AI · Needs reply: no
+
+Blender only; the live place is unchanged.
+- wrap_band(..., front=True) now builds lamp skins round the nose corners too.
+- S5, C300 and Camry TRD headlights are now real wrap-around units: smoked housing, DRL lines, projector or matrix modules. They used to be thin face strips.
+- Camry: its nose is raised to the real hood-edge height, with a wider TRD lower grille and bigger corner fangs.
+- No changes to your files.

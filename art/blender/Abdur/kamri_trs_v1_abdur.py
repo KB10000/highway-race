@@ -24,7 +24,7 @@ SPEC = {
     "L": L, "W": 1.840, "H": 1.445, "WB": 2.825, "FRONT_OH": 1.00,
     "TRACK_F": 1.590, "TRACK_R": 1.600, "TYRE_R": 0.6706 / 2, "TYRE_W": 0.235, "RIM_R": 0.4826 / 2,
     "SIDE_TOP": [  # v5: median-smoothed from the reference trace, wing/bumper spikes removed by hand
-        (0.00, 0.630), (0.06, 0.664), (0.18, 0.797), (0.35, 0.871), (0.60, 0.930), (0.85, 0.974), (1.10, 1.004),
+        (0.00, 0.690), (0.06, 0.715), (0.18, 0.800), (0.35, 0.871), (0.60, 0.930), (0.85, 0.974), (1.10, 1.004),
         (1.35, 1.018), (1.60, 1.122), (1.85, 1.254), (2.10, 1.358), (2.35, 1.417), (2.60, 1.446), (2.85, 1.446),
         (3.10, 1.446), (3.35, 1.432), (3.60, 1.417), (3.85, 1.328), (4.10, 1.240), (4.35, 1.166), (4.63, 1.130),
         (4.79, 1.100), (L, 1.070),
@@ -54,23 +54,21 @@ k = kit
 def build_front(sol, shl):
     y0 = k["y_of"](0.0)
     hw_f = k["body_lat_at"](0.0, 0.590) - 0.01
-    # sharp swept headlights
-    k["on_face"](sol["Trim"], [(0.30, 0.612), (hw_f, 0.610), (hw_f, 0.562), (0.36, 0.556)], 0.0, 0.008)
-    k["lamp_unit"](sol, None, 0.0, lenses=((0.48, 0.580, 0.019), (0.56, 0.581, 0.019)))  # v5 projectors
-    k["on_face"](sol["Headlights"], [(0.32, 0.605), (hw_f - 0.01, 0.603), (hw_f - 0.01, 0.595), (0.32, 0.598)], 0.0,
-                 0.014)
-    for side in (1, -1):
-        k["side_strip"](shl["Trim"], k["linspace"](0.01, 0.40, 8), lambda x: 0.575 + 0.13 * x / 0.40,
-                        lambda x: 0.610 + 0.13 * x / 0.40, side)
-        k["side_strip"](shl["Headlights"], k["linspace"](0.01, 0.38, 8), lambda x: 0.595 + 0.13 * x / 0.40,
-                        lambda x: 0.603 + 0.13 * x / 0.40, side, d=0.007)
+    W, HL, TR = k["wrap_band"], shl["Headlights"], shl["Trim"]
+    # v10 XV70 TRD lamps: sharp smoked units sweeping round into the fenders, the inner end stabbing
+    # down toward the grille, a DRL along the lower edge and a light line on top
+    W(TR, 0.30, 0.44, lambda t: 0.556 + 0.10 * t, lambda t: 0.612 + 0.09 * t, d=0.006, front=True)
+    W(HL, 0.33, 0.42, lambda t: 0.563 + 0.10 * t, lambda t: 0.573 + 0.10 * t, d=0.011, front=True)
+    W(HL, 0.38, 0.30, lambda t: 0.598 + 0.09 * t, lambda t: 0.605 + 0.09 * t, d=0.011, front=True)
+    k["on_face"](sol["Trim"], [(0.30, 0.612), (0.33, 0.556), (0.26, 0.535)], 0.0, 0.008)
+    k["lamp_unit"](sol, None, 0.0, lenses=((0.48, 0.582, 0.017), (0.55, 0.583, 0.017)))  # v5 projectors
     # thin upper slot with the badge, wide lower mesh grille, corner fang intakes
     k["on_face"](sol["Trim"], [(-0.26, 0.605), (0.26, 0.605), (0.22, 0.575), (-0.22, 0.575)], 0.0, 0.006, mirror=False)
     k["cylinder"](sol["Chrome"], 0.035, 0.012, "Y", (0.0, k["end_y"](0.0, 0.0, 0.55) - 0.012, 0.55), segments=28)
-    lower = [(-0.42, 0.505), (0.42, 0.505), (0.35, 0.255), (-0.35, 0.255)]
+    lower = [(-0.47, 0.510), (0.47, 0.510), (0.38, 0.255), (-0.38, 0.255)]  # v10 wider, as on the TRD
     k["on_face"](sol["GrilleMesh"], lower, 0.0, 0.006, mirror=False)
     k["pattern_in"](sol["GrilleMesh"], lower, 0.0, 0.042, 0.016, 0.016, kind="hex")
-    k["on_face"](sol["Trim"], [(0.45, 0.52), (0.54, 0.47), (0.53, 0.28), (0.47, 0.28), (0.43, 0.40)], 0.0, 0.006)
+    k["on_face"](sol["Trim"], [(0.50, 0.53), (0.61, 0.50), (0.60, 0.27), (0.50, 0.265), (0.475, 0.40)], 0.0, 0.006)
     k["on_face"](sol["Accents"], [(-0.52, 0.215), (0.52, 0.215), (0.50, 0.232), (-0.50, 0.232)], 0.0, 0.04,
                  mirror=False)
 

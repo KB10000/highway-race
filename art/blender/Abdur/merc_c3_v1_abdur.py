@@ -54,16 +54,13 @@ k = kit
 def build_front(sol, shl):
     y0 = k["y_of"](0.0)
     hw_f = k["body_lat_at"](0.0, 0.640) - 0.01
-    # slim angular headlights with a DRL eyebrow, wrapping back
-    k["on_face"](sol["Trim"], [(0.40, 0.665), (hw_f, 0.660), (hw_f, 0.612), (0.44, 0.600)], 0.0, 0.008)
+    W, HL, TR = k["wrap_band"], shl["Headlights"], shl["Trim"]
+    # v10 W206 lamps: slim angular smoked units wrapping round into the fenders, a DRL eyebrow along
+    # the top, two projectors, a short lower accent
+    W(TR, 0.40, 0.44, lambda t: 0.600 + 0.11 * t, lambda t: 0.666 + 0.11 * t, d=0.006, front=True)
+    W(HL, 0.42, 0.40, lambda t: 0.650 + 0.11 * t, lambda t: 0.659 + 0.11 * t, d=0.011, front=True)
+    W(HL, 0.47, 0.22, lambda t: 0.606 + 0.11 * t, lambda t: 0.612 + 0.11 * t, d=0.011, front=True)
     k["lamp_unit"](sol, None, 0.0, lenses=((0.52, 0.626, 0.021), (0.60, 0.628, 0.021)))  # v5 projectors
-    k["on_face"](sol["Headlights"], [(0.42, 0.658), (hw_f - 0.01, 0.655), (hw_f - 0.01, 0.648), (0.42, 0.651)], 0.0,
-                 0.014)
-    for side in (1, -1):
-        k["side_strip"](shl["Trim"], k["linspace"](0.01, 0.38, 8), lambda x: 0.635 + 0.11 * x / 0.38,
-                        lambda x: 0.660 + 0.12 * x / 0.38, side)
-        k["side_strip"](shl["Headlights"], k["linspace"](0.01, 0.36, 8), lambda x: 0.648 + 0.11 * x / 0.38,
-                        lambda x: 0.655 + 0.11 * x / 0.38, side, d=0.007)
     # star-pattern grille: dark panel, chrome dots, horizontal chrome bar, big central star
     grille = [(-0.34, 0.660), (0.34, 0.660), (0.39, 0.53), (0.37, 0.40), (0.32, 0.36), (-0.32, 0.36), (-0.37, 0.40),
               (-0.39, 0.53)]

@@ -54,16 +54,13 @@ k = kit
 def build_front(sol, shl):
     y0 = k["y_of"](0.0)
     hw_f = k["body_lat_at"](0.0, 0.570) - 0.01
-    # sharp angular headlights
-    k["on_face"](sol["Trim"], [(0.40, 0.598), (hw_f, 0.595), (hw_f, 0.548), (0.46, 0.538)], 0.0, 0.008)
-    k["lamp_unit"](sol, None, 0.0, lenses=((0.54, 0.570, 0.019), (0.62, 0.570, 0.019)))  # v5 matrix-LED modules
-    k["on_face"](sol["Headlights"], [(0.42, 0.590), (hw_f - 0.01, 0.588), (hw_f - 0.01, 0.580), (0.42, 0.583)], 0.0,
-                 0.014)
-    for side in (1, -1):
-        k["side_strip"](shl["Trim"], k["linspace"](0.01, 0.38, 8), lambda x: 0.562 + 0.045 * x / 0.38,
-                        lambda x: 0.595 + 0.045 * x / 0.38, side)
-        k["side_strip"](shl["Headlights"], k["linspace"](0.01, 0.36, 8), lambda x: 0.580 + 0.045 * x / 0.38,
-                        lambda x: 0.588 + 0.045 * x / 0.38, side, d=0.007)
+    W, HL, TR = k["wrap_band"], shl["Headlights"], shl["Trim"]
+    # v10 B9.5 S5 lamps: big angular smoked units at the top corners wrapping round over the arch,
+    # a stepped LED line along the lower edge, a light guide along the top, matrix modules inside
+    W(TR, 0.43, 0.46, lambda t: 0.522 + 0.07 * t, lambda t: 0.612 + 0.045 * t, d=0.006, front=True)
+    W(HL, 0.45, 0.42, lambda t: 0.530 + 0.07 * t, lambda t: 0.541 + 0.07 * t, d=0.011, front=True)
+    W(HL, 0.50, 0.30, lambda t: 0.596 + 0.045 * t, lambda t: 0.603 + 0.045 * t, d=0.011, front=True)
+    k["lamp_unit"](sol, None, 0.0, lenses=((0.52, 0.580, 0.016), (0.575, 0.580, 0.016), (0.63, 0.581, 0.016)))
     # Singleframe grille: chrome frame, honeycomb insert, four rings
     frame = [(-0.30, 0.675), (0.30, 0.675), (0.41, 0.585), (0.41, 0.36), (0.31, 0.245), (-0.31, 0.245), (-0.41, 0.36),
              (-0.41, 0.585)]

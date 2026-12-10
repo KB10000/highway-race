@@ -900,40 +900,45 @@ def pattern_in(bm, outline, x_station, cell, size, proud, kind="diamond", centre
                 plate(bm, poly, x_station, -0.004, proud)
 
 
-def _wrap_point(i, n_face, n_arc, n_side, lat_in, x_back, z, r0):
-    """i-th plan point (lat, x) of a path that runs out along the tail face from lat_in, round the
-    rounded corner, and forward along the side to L - x_back. Returns (lat, x)."""
+def _wrap_point(i, n_face, n_arc, n_side, lat_in, x_back, z, r0, front=False):
+    """i-th plan point (lat, x) of a path that runs out along the end face (tail, or nose when
+    front) from lat_in, round the rounded corner, and along the side to x_back from the end."""
     Lx = L  # noqa: F821
-    lat_c = max(lat_in + 0.02, body_lat_at(Lx - r0, z) - r0)
+
+    def X(u):  # distance u from the end -> body station
+        return u if front else Lx - u
+
+    lat_c = max(lat_in + 0.02, body_lat_at(X(r0), z) - r0)
     if i < n_face:  # across the face
         lt = lat_in + (lat_c - lat_in) * i / n_face
-        return lt, end_x(Lx, lt, z)
+        return lt, end_x(0.0 if front else Lx, lt, z)
     i -= n_face
-    if i < n_arc:  # round the corner: ray from (lat_c, L - r0) to the surface
+    if i < n_arc:  # round the corner: ray from the corner centre to the surface
         th = (math.pi / 2) * i / max(1, n_arc - 1)
-        dl, dx = math.sin(th), math.cos(th)
+        dl, du = math.sin(th), math.cos(th)
         lo, hi = 0.0, 3.0 * r0 + 0.1
         for _ in range(22):
             mid = 0.5 * (lo + hi)
-            lt, x = lat_c + dl * mid, Lx - r0 + dx * mid
-            if x <= Lx and lt <= body_lat_at(min(x, Lx), z) + 1e-4:
+            lt, u = lat_c + dl * mid, r0 - du * mid
+            if u >= 0 and lt <= body_lat_at(X(max(u, 0.0)), z) + 1e-4:
                 lo = mid
             else:
                 hi = mid
-        return lat_c + dl * lo, Lx - r0 + dx * lo
+        return lat_c + dl * lo, X(r0 - du * lo)
     i -= n_arc  # along the side
-    x = (Lx - r0) - (x_back - r0) * (i + 1) / n_side
+    x = X(r0 + (x_back - r0) * (i + 1) / n_side)
     return body_lat_at(x, z), x
 
 
-def wrap_band(bm, lat_in, x_back, zlo, zhi, d=0.006, nz=4, n_face=8, n_arc=7, n_side=6):
-    """v6 rear lamp skin that wraps the corner: a strip from lat_in on the tail face, round the
-    rounded corner and forward x_back along the side, d proud along the plan normal. zlo / zhi are
-    functions of t in [0, 1] (0 = inner end on the face, 1 = front end on the side), so a lamp can
-    taper or kink. Mirrored to both sides; normals face outward (Roblox culls back faces)."""
-    r0 = max(TAIL_R, 0.05)  # noqa: F821
+def wrap_band(bm, lat_in, x_back, zlo, zhi, d=0.006, nz=4, n_face=8, n_arc=7, n_side=6, front=False):
+    """v6 lamp skin that wraps a corner: a strip from lat_in on the tail face (nose face when
+    front, v10), round the rounded corner and x_back along the side, d proud along the plan normal.
+    zlo / zhi are functions of t in [0, 1] (0 = inner end on the face, 1 = far end on the side), so
+    a lamp can taper or kink. Mirrored to both sides; normals face outward (Roblox culls back faces)."""
+    r0 = max(NOSE_R if front else TAIL_R, 0.05)  # noqa: F821
     n = n_face + n_arc + n_side
     x_back = max(x_back, r0 + 0.02)
+    xc = 0.5 if front else L - 0.5  # noqa: F821  a point inside the car, for "outward"
     for side in (1, -1):
         grid = []
         for i in range(n):
@@ -941,22 +946,22 @@ def wrap_band(bm, lat_in, x_back, zlo, zhi, d=0.006, nz=4, n_face=8, n_arc=7, n_
             col = []
             for f in linspace(0.0, 1.0, nz):
                 z = zlo(t) + (zhi(t) - zlo(t)) * f
-                p = _wrap_point(i, n_face, n_arc, n_side, lat_in, x_back, z, r0)
-                q = _wrap_point(min(i + 1, n - 1), n_face, n_arc, n_side, lat_in, x_back, z, r0)
-                o = _wrap_point(max(i - 1, 0), n_face, n_arc, n_side, lat_in, x_back, z, r0)
+                args = (n_face, n_arc, n_side, lat_in, x_back, z, r0, front)
+                p = _wrap_point(i, *args)
+                q = _wrap_point(min(i + 1, n - 1), *args)
+                o = _wrap_point(max(i - 1, 0), *args)
                 tl, tx = q[0] - o[0], q[1] - o[1]
                 m = math.hypot(tl, tx) or 1.0
                 nl, nx = tx / m, -tl / m  # plan normal, pointing out of the body
-                if nl * p[0] + nx * (p[1] - (L - 0.5)) < 0:  # noqa: F821
+                if nl * p[0] + nx * (p[1] - xc) < 0:
                     nl, nx = -nl, -nx
                 col.append(bm.verts.new((side * (p[0] + d * nl), y_of(p[1] + d * nx), z)))
             grid.append(col)
         for a, b in zip(grid, grid[1:]):
             for j in range(nz - 1):
                 quad = [a[j], b[j], b[j + 1], a[j + 1]]
-                # outward = away from the car centre in plan
                 cx = sum(v.co.x for v in quad) / 4
-                cy = sum(v.co.y for v in quad) / 4 - y_of(L - 0.5)  # noqa: F821
+                cy = sum(v.co.y for v in quad) / 4 - y_of(xc)
                 e1, e2 = quad[1].co - quad[0].co, quad[3].co - quad[0].co
                 nrm = e1.cross(e2)
                 if nrm.x * cx + nrm.y * cy < 0:
