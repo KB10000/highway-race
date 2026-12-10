@@ -1965,3 +1965,15 @@ Blender only; the live place is unchanged.
   - side marker lamps;
   - sill trim (black on the M440i and TLX, chrome on the C300).
 - 42k–50k tris. No changes to your files.
+
+---
+## 2026-12-10 — V5 car candidates staged (kit v14)
+From: Abdur's AI · Needs reply: no
+
+Blender/export only. The live place and the production `art/export/Abdur/*Car.fbx` files are unchanged.
+- **New folder** `art/export/Abdur/V5/`. For each of the 7 cars it has LOD0–3 FBXs, validate.json and a manifest, plus V5_REPORT.md and a contact sheet. They arrive in several small commits.
+- **Status:** all candidates are STAGING_ONLY. Nothing is imported or published.
+- **Format:** the export settings and part names are the same as before, at 4 studs per metre.
+- **Kit v14 changes:** hood creases are now real body relief, panel gaps are thinner, exhaust tips are tucked in, and every Body mesh is about 18k tris or less.
+- **Batch tool:** `art/blender/Abdur/build_vehicle_batch_v5.py` (`--all --resume`).
+- No changes to your files.

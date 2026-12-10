@@ -82,8 +82,8 @@ def build_front(sol, shl):
             k["plate"](sol["Trim"], [(side * lat - 0.005, 0.285), (side * lat + 0.005, 0.285), (side * lat + 0.005, 0.505),
                                      (side * lat - 0.005, 0.505)], 0.0, 0.0, 0.032)
     # black splitter with the red stripe along its lip
-    k["on_face"](sol["Trim"], [(-0.70, 0.205), (0.70, 0.205), (0.66, 0.245), (-0.66, 0.245)], 0.0, 0.05, mirror=False)
-    k["on_face"](sol["Accents"], [(-0.69, 0.196), (0.69, 0.196), (0.69, 0.208), (-0.69, 0.208)], 0.0, 0.058,
+    k["on_face"](sol["Trim"], [(-0.70, 0.205), (0.70, 0.205), (0.66, 0.245), (-0.66, 0.245)], 0.0, 0.014, mirror=False)
+    k["on_face"](sol["Accents"], [(-0.69, 0.196), (0.69, 0.196), (0.69, 0.208), (-0.69, 0.208)], 0.0, 0.020,
                  mirror=False)
 
 
@@ -113,15 +113,15 @@ def build_rear(sol, shl):
         k["plate"](sol["Trim"], [(lat - 0.006, 0.272), (lat + 0.006, 0.272), (lat + 0.006, 0.38), (lat - 0.006, 0.38)],
                    k["L"], 0.0, 0.05)
     for lat, r in ((-0.115, 0.045), (0.0, 0.036), (0.115, 0.045)):
-        k["cylinder"](sol["Chrome"], r, 0.07, "Y", (lat, k["end_y"](k["L"], lat, 0.33) + 0.03, 0.33), segments=28)
-        k["cylinder"](sol["Trim"], r - 0.010, 0.012, "Y", (lat, k["end_y"](k["L"], lat, 0.33) + 0.063, 0.33), segments=28)
+        k["cylinder"](sol["Chrome"], r, 0.07, "Y", (lat, k["end_y"](k["L"], lat, 0.33) - 0.02, 0.33), segments=28)
+        k["cylinder"](sol["Trim"], r - 0.010, 0.012, "Y", (lat, k["end_y"](k["L"], lat, 0.33) + 0.012, 0.33), segments=28)
     # big wing: airfoil, end plates, two stalks rising from the hatch
     y = k["y_of"]
     k["prism"](sol["Spoiler"], [(y(4.28), 1.300), (y(4.56), 1.325), (y(4.57), 1.312), (y(4.30), 1.288)], "X", -0.66,
                0.66)
     for side in (1, -1):
         lo, hi = sorted((side * 0.66, side * 0.672))
-        k["prism"](sol["Spoiler"], [(y(4.26), 1.25), (y(4.60), 1.27), (y(4.60), 1.35), (y(4.32), 1.34)], "X", lo, hi)
+        k["prism"](sol["Spoiler"], [(y(4.26), 1.25), (y(4.58), 1.27), (y(4.58), 1.35), (y(4.32), 1.34)], "X", lo, hi)
         za, zb = k["top_surface_z"](4.20, 0.33), k["top_surface_z"](4.32, 0.33)
         lo, hi = sorted((side * 0.32, side * 0.345))
         k["prism"](sol["Spoiler"], [(y(4.20), za - 0.01), (y(4.32), zb - 0.01), (y(4.44), 1.30), (y(4.36), 1.30)], "X",

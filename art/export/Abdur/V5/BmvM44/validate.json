@@ -1,0 +1,181 @@
+{
+ "vehicle": "BmvM44",
+ "identity": "BMW M440i Gran Coupe G26, 4-door (sheet: 'M44 Gran')",
+ "lod0_tris": 41340,
+ "parts": {
+  "Body": {
+   "tris": 17922,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 177
+  },
+  "Glass": {
+   "tris": 2256,
+   "degenerate_faces": 0,
+   "open_edges": 352,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Wheels": {
+   "tris": 3072,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Rims": {
+   "tris": 2288,
+   "degenerate_faces": 0,
+   "open_edges": 640,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 56
+  },
+  "Brakes": {
+   "tris": 560,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 8
+  },
+  "Calipers": {
+   "tris": 48,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Headlights": {
+   "tris": 588,
+   "degenerate_faces": 0,
+   "open_edges": 92,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Taillights": {
+   "tris": 702,
+   "degenerate_faces": 0,
+   "open_edges": 192,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Trim": {
+   "tris": 8158,
+   "degenerate_faces": 0,
+   "open_edges": 1606,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 6
+  },
+  "Chrome": {
+   "tris": 1876,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 8
+  },
+  "Spoiler": {
+   "tris": 98,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "GrilleMesh": {
+   "tris": 1336,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Accents": {
+   "tris": 300,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Mirrors": {
+   "tris": 1564,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 4
+  },
+  "Interior": {
+   "tris": 572,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 16
+  }
+ },
+ "dimensions": {
+  "body_length": {
+   "model_m": 4.783,
+   "target_m": 4.783,
+   "diff_pct": -0.0
+  },
+  "body_width": {
+   "model_m": 1.8617,
+   "target_m": 1.852,
+   "diff_pct": 0.52
+  },
+  "height": {
+   "model_m": 1.4487,
+   "target_m": 1.442,
+   "diff_pct": 0.46
+  }
+ },
+ "overall_bounds_m": {
+  "min": [
+   -1.0352,
+   -2.288,
+   0.0
+  ],
+  "max": [
+   1.0352,
+   2.5734,
+   1.4789
+  ]
+ },
+ "wheel_envelope_width_m": 1.859,
+ "track_targets_m": [
+  1.582,
+  1.604
+ ],
+ "wheelbase_m": 2.856,
+ "tyre_diameter_m": 0.6786,
+ "landmark_error": "unverified: no matched-pose landmark fit has been run",
+ "open_shells_note": "trim/lamp/badge shells are intentional open single-sided parts wound outward",
+ "issues": []
+}

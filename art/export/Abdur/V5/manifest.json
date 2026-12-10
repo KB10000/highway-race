@@ -1,0 +1,1134 @@
+{
+ "cars": {
+  "MercC3": {
+   "stages": {
+    "build": "done",
+    "validate": "done",
+    "lod": "done",
+    "export": "done"
+   },
+   "identity": "Mercedes-Benz C300 W206 sedan, AMG Line",
+   "spec": {
+    "NAME": "MercC3_v1",
+    "L": 4.751,
+    "W": 1.82,
+    "H": 1.437,
+    "WB": 2.865,
+    "TRACK_F": 1.587,
+    "TRACK_R": 1.605,
+    "TYRE_R": 0.32985,
+    "TYRE_W": 0.225,
+    "FRONT_OH": 0.83
+   },
+   "inputs": {
+    "kit": "13ee95bfed1cc95d",
+    "script": "62365dc80cd27da1",
+    "reference": "f136a1ea22755ef9"
+   },
+   "lod0_tris": 45340,
+   "issues": [],
+   "lods": {
+    "LOD0": {
+     "tris": 45340,
+     "fbx": "art/export/Abdur/V5/MercC3/MercC3_LOD0.fbx",
+     "sha": "896116311093f276",
+     "round_trip": {
+      "size_xyz": [
+       8.195,
+       19.228,
+       5.898
+      ],
+      "parts": [
+       "Body",
+       "Brakes",
+       "Calipers",
+       "Chrome",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "Mirrors",
+       "RearGlass",
+       "Rims",
+       "Taillights",
+       "Trim",
+       "Wheels"
+      ],
+      "tris": 45340,
+      "length_check": "ok"
+     }
+    },
+    "LOD1": {
+     "tris": 29613,
+     "fbx": "art/export/Abdur/V5/MercC3/MercC3_LOD1.fbx",
+     "sha": "0caa263156a41386",
+     "round_trip": {
+      "size_xyz": [
+       8.197,
+       19.228,
+       5.898
+      ],
+      "parts": [
+       "Body",
+       "Brakes",
+       "Calipers",
+       "Chrome",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "Mirrors",
+       "RearGlass",
+       "Rims",
+       "Taillights",
+       "Trim",
+       "Wheels"
+      ],
+      "tris": 29611,
+      "length_check": "ok"
+     }
+    },
+    "LOD2": {
+     "tris": 11860,
+     "fbx": "art/export/Abdur/V5/MercC3/MercC3_LOD2.fbx",
+     "sha": "1b833c9a8387b895",
+     "round_trip": {
+      "size_xyz": [
+       8.199,
+       19.218,
+       5.898
+      ],
+      "parts": [
+       "Body",
+       "Brakes",
+       "Calipers",
+       "Chrome",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "Mirrors",
+       "RearGlass",
+       "Rims",
+       "Taillights",
+       "Trim",
+       "Wheels"
+      ],
+      "tris": 11786,
+      "length_check": "ok"
+     }
+    },
+    "LOD3": {
+     "tris": 2962,
+     "fbx": "art/export/Abdur/V5/MercC3/MercC3_LOD3.fbx",
+     "sha": "522e50ae80fd1dd9",
+     "round_trip": {
+      "size_xyz": [
+       8.221,
+       19.221,
+       5.915
+      ],
+      "parts": [
+       "Body",
+       "Brakes",
+       "Calipers",
+       "Chrome",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "Mirrors",
+       "RearGlass",
+       "Rims",
+       "Taillights",
+       "Trim",
+       "Wheels"
+      ],
+      "tris": 2597,
+      "length_check": "ok"
+     }
+    }
+   },
+   "PASS_EXPORT": true,
+   "PASS_VISUAL": "pending human review",
+   "PASS_STUDIO": false,
+   "status": "STAGING_ONLY"
+  },
+  "ElantisN": {
+   "stages": {
+    "build": "done",
+    "validate": "done",
+    "lod": "done",
+    "export": "done"
+   },
+   "identity": "2024 Hyundai Elantra N (CN7 facelift)",
+   "spec": {
+    "NAME": "ElantisN_v14",
+    "L": 4.676,
+    "W": 1.826,
+    "H": 1.415,
+    "WB": 2.72,
+    "TRACK_F": 1.58,
+    "TRACK_R": 1.59,
+    "TYRE_R": 0.327,
+    "TYRE_W": 0.245,
+    "FRONT_OH": 0.9
+   },
+   "inputs": {
+    "kit": "13ee95bfed1cc95d",
+    "script": "f6397070ab9278c0",
+    "reference": "dfd828e7453cf6cf"
+   },
+   "lod0_tris": 45606,
+   "issues": [
+    "Body 18074 tris > 18000 cushion (Roblox limit 20000)"
+   ],
+   "lods": {
+    "LOD0": {
+     "tris": 45606,
+     "fbx": "art/export/Abdur/V5/ElantisN/ElantisN_LOD0.fbx",
+     "sha": "59fce36bf6751032",
+     "round_trip": {
+      "size_xyz": [
+       8.158,
+       18.936,
+       5.822
+      ],
+      "parts": [
+       "Accents",
+       "Body",
+       "Brakes",
+       "Calipers",
+       "Chrome",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "Mirrors",
+       "RearGlass",
+       "Rims",
+       "Spoiler",
+       "Taillights",
+       "Trim",
+       "Wheels"
+      ],
+      "tris": 45606,
+      "length_check": "ok"
+     }
+    },
+    "LOD1": {
+     "tris": 29702,
+     "fbx": "art/export/Abdur/V5/ElantisN/ElantisN_LOD1.fbx",
+     "sha": "ead2d61f4c7e0d37",
+     "round_trip": {
+      "size_xyz": [
+       8.158,
+       18.936,
+       5.822
+      ],
+      "parts": [
+       "Accents",
+       "Body",
+       "Brakes",
+       "Calipers",
+       "Chrome",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "Mirrors",
+       "RearGlass",
+       "Rims",
+       "Spoiler",
+       "Taillights",
+       "Trim",
+       "Wheels"
+      ],
+      "tris": 29702,
+      "length_check": "ok"
+     }
+    },
+    "LOD2": {
+     "tris": 11889,
+     "fbx": "art/export/Abdur/V5/ElantisN/ElantisN_LOD2.fbx",
+     "sha": "d5e195b2481b51d2",
+     "round_trip": {
+      "size_xyz": [
+       8.159,
+       18.936,
+       5.829
+      ],
+      "parts": [
+       "Accents",
+       "Body",
+       "Brakes",
+       "Calipers",
+       "Chrome",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "Mirrors",
+       "RearGlass",
+       "Rims",
+       "Spoiler",
+       "Taillights",
+       "Trim",
+       "Wheels"
+      ],
+      "tris": 11802,
+      "length_check": "ok"
+     }
+    },
+    "LOD3": {
+     "tris": 2951,
+     "fbx": "art/export/Abdur/V5/ElantisN/ElantisN_LOD3.fbx",
+     "sha": "1ce91102990a9246",
+     "round_trip": {
+      "size_xyz": [
+       8.184,
+       18.932,
+       5.828
+      ],
+      "parts": [
+       "Accents",
+       "Body",
+       "Brakes",
+       "Calipers",
+       "Chrome",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "Mirrors",
+       "RearGlass",
+       "Rims",
+       "Spoiler",
+       "Taillights",
+       "Trim",
+       "Wheels"
+      ],
+      "tris": 2676,
+      "length_check": "ok"
+     }
+    }
+   },
+   "PASS_EXPORT": true,
+   "PASS_VISUAL": "pending human review",
+   "PASS_STUDIO": false,
+   "status": "STAGING_ONLY"
+  },
+  "CivixR": {
+   "stages": {
+    "build": "done",
+    "validate": "done",
+    "lod": "done",
+    "export": "done"
+   },
+   "identity": "Honda Civic Type R FL5, 5-door hatch",
+   "spec": {
+    "NAME": "CivixR_v1",
+    "L": 4.595,
+    "W": 1.89,
+    "H": 1.405,
+    "WB": 2.735,
+    "TRACK_F": 1.62,
+    "TRACK_R": 1.615,
+    "TYRE_R": 0.3208,
+    "TYRE_W": 0.265,
+    "FRONT_OH": 0.955
+   },
+   "inputs": {
+    "kit": "13ee95bfed1cc95d",
+    "script": "9bb844ba8ebb39e2",
+    "reference": "bff586ee49ff5223"
+   },
+   "lod0_tris": 45642,
+   "issues": [],
+   "lods": {
+    "LOD0": {
+     "tris": 45642,
+     "fbx": "art/export/Abdur/V5/CivixR/CivixR_LOD0.fbx",
+     "sha": "8d105c704126a943",
+     "round_trip": {
+      "size_xyz": [
+       8.308,
+       18.708,
+       5.69
+      ],
+      "parts": [
+       "Accents",
+       "Body",
+       "Brakes",
+       "Calipers",
+       "Chrome",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "Mirrors",
+       "RearGlass",
+       "Rims",
+       "Spoiler",
+       "Taillights",
+       "Trim",
+       "Wheels"
+      ],
+      "tris": 45642,
+      "length_check": "ok"
+     }
+    },
+    "LOD1": {
+     "tris": 29663,
+     "fbx": "art/export/Abdur/V5/CivixR/CivixR_LOD1.fbx",
+     "sha": "71cf828bd0ff80d5",
+     "round_trip": {
+      "size_xyz": [
+       8.308,
+       18.708,
+       5.69
+      ],
+      "parts": [
+       "Accents",
+       "Body",
+       "Brakes",
+       "Calipers",
+       "Chrome",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "Mirrors",
+       "RearGlass",
+       "Rims",
+       "Spoiler",
+       "Taillights",
+       "Trim",
+       "Wheels"
+      ],
+      "tris": 29663,
+      "length_check": "ok"
+     }
+    },
+    "LOD2": {
+     "tris": 11873,
+     "fbx": "art/export/Abdur/V5/CivixR/CivixR_LOD2.fbx",
+     "sha": "9f385a26f6c8e8cf",
+     "round_trip": {
+      "size_xyz": [
+       8.309,
+       18.708,
+       5.691
+      ],
+      "parts": [
+       "Accents",
+       "Body",
+       "Brakes",
+       "Calipers",
+       "Chrome",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "Mirrors",
+       "RearGlass",
+       "Rims",
+       "Spoiler",
+       "Taillights",
+       "Trim",
+       "Wheels"
+      ],
+      "tris": 11808,
+      "length_check": "ok"
+     }
+    },
+    "LOD3": {
+     "tris": 2935,
+     "fbx": "art/export/Abdur/V5/CivixR/CivixR_LOD3.fbx",
+     "sha": "96b53ecec8ac7d45",
+     "round_trip": {
+      "size_xyz": [
+       8.335,
+       18.658,
+       5.662
+      ],
+      "parts": [
+       "Accents",
+       "Body",
+       "Brakes",
+       "Calipers",
+       "Chrome",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "Mirrors",
+       "RearGlass",
+       "Rims",
+       "Spoiler",
+       "Taillights",
+       "Trim",
+       "Wheels"
+      ],
+      "tris": 2662,
+      "length_check": "ok"
+     }
+    }
+   },
+   "PASS_EXPORT": true,
+   "PASS_VISUAL": "pending human review",
+   "PASS_STUDIO": false,
+   "status": "STAGING_ONLY"
+  },
+  "TLS": {
+   "stages": {
+    "build": "done",
+    "validate": "done",
+    "lod": "done",
+    "export": "done"
+   },
+   "identity": "2024 Acura TLX A-Spec (facelift)",
+   "spec": {
+    "NAME": "TLS_v4",
+    "L": 4.943,
+    "W": 1.91,
+    "H": 1.4325,
+    "WB": 2.87,
+    "TRACK_F": 1.6255,
+    "TRACK_R": 1.6408,
+    "TYRE_R": 0.34325,
+    "TYRE_W": 0.255,
+    "FRONT_OH": 1.073
+   },
+   "inputs": {
+    "kit": "13ee95bfed1cc95d",
+    "script": "3ac65303c3f50c6f",
+    "reference": "e6518c9cee4abe7d"
+   },
+   "lod0_tris": 41168,
+   "issues": [],
+   "lods": {
+    "LOD0": {
+     "tris": 41168,
+     "fbx": "art/export/Abdur/V5/TLS/TLS_LOD0.fbx",
+     "sha": "b41573b063780ddc",
+     "round_trip": {
+      "size_xyz": [
+       8.425,
+       20.072,
+       5.96
+      ],
+      "parts": [
+       "Accents",
+       "Body",
+       "Brakes",
+       "Calipers",
+       "Chrome",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "Mirrors",
+       "RearGlass",
+       "Rims",
+       "Spoiler",
+       "Taillights",
+       "Trim",
+       "Wheels"
+      ],
+      "tris": 41168,
+      "length_check": "ok"
+     }
+    },
+    "LOD1": {
+     "tris": 29485,
+     "fbx": "art/export/Abdur/V5/TLS/TLS_LOD1.fbx",
+     "sha": "463e9784b77bcdb1",
+     "round_trip": {
+      "size_xyz": [
+       8.425,
+       20.072,
+       5.96
+      ],
+      "parts": [
+       "Accents",
+       "Body",
+       "Brakes",
+       "Calipers",
+       "Chrome",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "Mirrors",
+       "RearGlass",
+       "Rims",
+       "Spoiler",
+       "Taillights",
+       "Trim",
+       "Wheels"
+      ],
+      "tris": 29485,
+      "length_check": "ok"
+     }
+    },
+    "LOD2": {
+     "tris": 11888,
+     "fbx": "art/export/Abdur/V5/TLS/TLS_LOD2.fbx",
+     "sha": "2e3fc3e0f1e04e2b",
+     "round_trip": {
+      "size_xyz": [
+       8.425,
+       20.072,
+       5.961
+      ],
+      "parts": [
+       "Accents",
+       "Body",
+       "Brakes",
+       "Calipers",
+       "Chrome",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "Mirrors",
+       "RearGlass",
+       "Rims",
+       "Spoiler",
+       "Taillights",
+       "Trim",
+       "Wheels"
+      ],
+      "tris": 11844,
+      "length_check": "ok"
+     }
+    },
+    "LOD3": {
+     "tris": 2931,
+     "fbx": "art/export/Abdur/V5/TLS/TLS_LOD3.fbx",
+     "sha": "89a77b46a27435c8",
+     "round_trip": {
+      "size_xyz": [
+       8.451,
+       20.027,
+       5.986
+      ],
+      "parts": [
+       "Accents",
+       "Body",
+       "Brakes",
+       "Calipers",
+       "Chrome",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "Mirrors",
+       "RearGlass",
+       "Rims",
+       "Spoiler",
+       "Taillights",
+       "Trim",
+       "Wheels"
+      ],
+      "tris": 2721,
+      "length_check": "ok"
+     }
+    }
+   },
+   "PASS_EXPORT": true,
+   "PASS_VISUAL": "pending human review",
+   "PASS_STUDIO": false,
+   "status": "STAGING_ONLY"
+  },
+  "BmvM44": {
+   "stages": {
+    "build": "done",
+    "validate": "done",
+    "lod": "done",
+    "export": "done"
+   },
+   "identity": "BMW M440i Gran Coupe G26, 4-door (sheet: 'M44 Gran')",
+   "spec": {
+    "NAME": "BmvM44_v1",
+    "L": 4.783,
+    "W": 1.852,
+    "H": 1.442,
+    "WB": 2.856,
+    "TRACK_F": 1.582,
+    "TRACK_R": 1.604,
+    "TYRE_R": 0.3393,
+    "TYRE_W": 0.255,
+    "FRONT_OH": 0.83
+   },
+   "inputs": {
+    "kit": "13ee95bfed1cc95d",
+    "script": "46785668e4ec3b5f",
+    "reference": "6c99cba5633df9b0"
+   },
+   "lod0_tris": 41340,
+   "issues": [],
+   "lods": {
+    "LOD0": {
+     "tris": 41340,
+     "fbx": "art/export/Abdur/V5/BmvM44/BmvM44_LOD0.fbx",
+     "sha": "cc5699ad5b13437e",
+     "round_trip": {
+      "size_xyz": [
+       8.282,
+       19.446,
+       5.916
+      ],
+      "parts": [
+       "Accents",
+       "Body",
+       "Brakes",
+       "Calipers",
+       "Chrome",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "Mirrors",
+       "RearGlass",
+       "Rims",
+       "Spoiler",
+       "Taillights",
+       "Trim",
+       "Wheels"
+      ],
+      "tris": 41340,
+      "length_check": "ok"
+     }
+    },
+    "LOD1": {
+     "tris": 29508,
+     "fbx": "art/export/Abdur/V5/BmvM44/BmvM44_LOD1.fbx",
+     "sha": "ae4d70d9c725053f",
+     "round_trip": {
+      "size_xyz": [
+       8.282,
+       19.446,
+       5.916
+      ],
+      "parts": [
+       "Accents",
+       "Body",
+       "Brakes",
+       "Calipers",
+       "Chrome",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "Mirrors",
+       "RearGlass",
+       "Rims",
+       "Spoiler",
+       "Taillights",
+       "Trim",
+       "Wheels"
+      ],
+      "tris": 29508,
+      "length_check": "ok"
+     }
+    },
+    "LOD2": {
+     "tris": 11895,
+     "fbx": "art/export/Abdur/V5/BmvM44/BmvM44_LOD2.fbx",
+     "sha": "20653ce66a626a4c",
+     "round_trip": {
+      "size_xyz": [
+       8.283,
+       19.446,
+       5.916
+      ],
+      "parts": [
+       "Accents",
+       "Body",
+       "Brakes",
+       "Calipers",
+       "Chrome",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "Mirrors",
+       "RearGlass",
+       "Rims",
+       "Spoiler",
+       "Taillights",
+       "Trim",
+       "Wheels"
+      ],
+      "tris": 11869,
+      "length_check": "ok"
+     }
+    },
+    "LOD3": {
+     "tris": 2914,
+     "fbx": "art/export/Abdur/V5/BmvM44/BmvM44_LOD3.fbx",
+     "sha": "94671b6bfb968d71",
+     "round_trip": {
+      "size_xyz": [
+       8.308,
+       19.446,
+       5.913
+      ],
+      "parts": [
+       "Accents",
+       "Body",
+       "Brakes",
+       "Calipers",
+       "Chrome",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "Mirrors",
+       "RearGlass",
+       "Rims",
+       "Spoiler",
+       "Taillights",
+       "Trim",
+       "Wheels"
+      ],
+      "tris": 2805,
+      "length_check": "ok"
+     }
+    }
+   },
+   "PASS_EXPORT": true,
+   "PASS_VISUAL": "pending human review",
+   "PASS_STUDIO": false,
+   "status": "STAGING_ONLY"
+  },
+  "AvdiS5": {
+   "stages": {
+    "build": "done",
+    "validate": "done",
+    "lod": "done",
+    "export": "done"
+   },
+   "identity": "Audi S5 Sportback, 5-door fastback",
+   "spec": {
+    "NAME": "AvdiS5_v1",
+    "L": 4.76,
+    "W": 1.843,
+    "H": 1.384,
+    "WB": 2.824,
+    "TRACK_F": 1.592,
+    "TRACK_R": 1.575,
+    "TYRE_R": 0.3335,
+    "TYRE_W": 0.265,
+    "FRONT_OH": 0.89
+   },
+   "inputs": {
+    "kit": "13ee95bfed1cc95d",
+    "script": "8d1cf69a5ea88dae",
+    "reference": "9c799a18fb8b1696"
+   },
+   "lod0_tris": 48656,
+   "issues": [],
+   "lods": {
+    "LOD0": {
+     "tris": 48656,
+     "fbx": "art/export/Abdur/V5/AvdiS5/AvdiS5_LOD0.fbx",
+     "sha": "32e76f8e430d1fa2",
+     "round_trip": {
+      "size_xyz": [
+       8.154,
+       19.235,
+       5.598
+      ],
+      "parts": [
+       "Accents",
+       "Body",
+       "Brakes",
+       "Calipers",
+       "Chrome",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "Mirrors",
+       "RearGlass",
+       "Rims",
+       "Spoiler",
+       "Taillights",
+       "Trim",
+       "Wheels"
+      ],
+      "tris": 48656,
+      "length_check": "ok"
+     }
+    },
+    "LOD1": {
+     "tris": 29677,
+     "fbx": "art/export/Abdur/V5/AvdiS5/AvdiS5_LOD1.fbx",
+     "sha": "1e25e20875924b43",
+     "round_trip": {
+      "size_xyz": [
+       8.154,
+       19.235,
+       5.598
+      ],
+      "parts": [
+       "Accents",
+       "Body",
+       "Brakes",
+       "Calipers",
+       "Chrome",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "Mirrors",
+       "RearGlass",
+       "Rims",
+       "Spoiler",
+       "Taillights",
+       "Trim",
+       "Wheels"
+      ],
+      "tris": 29677,
+      "length_check": "ok"
+     }
+    },
+    "LOD2": {
+     "tris": 11865,
+     "fbx": "art/export/Abdur/V5/AvdiS5/AvdiS5_LOD2.fbx",
+     "sha": "f6cbcb1b9e4dc8b4",
+     "round_trip": {
+      "size_xyz": [
+       8.155,
+       19.235,
+       5.605
+      ],
+      "parts": [
+       "Accents",
+       "Body",
+       "Brakes",
+       "Calipers",
+       "Chrome",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "Mirrors",
+       "RearGlass",
+       "Rims",
+       "Spoiler",
+       "Taillights",
+       "Trim",
+       "Wheels"
+      ],
+      "tris": 11789,
+      "length_check": "ok"
+     }
+    },
+    "LOD3": {
+     "tris": 2990,
+     "fbx": "art/export/Abdur/V5/AvdiS5/AvdiS5_LOD3.fbx",
+     "sha": "a162581bb9627448",
+     "round_trip": {
+      "size_xyz": [
+       8.18,
+       19.235,
+       5.624
+      ],
+      "parts": [
+       "Accents",
+       "Body",
+       "Brakes",
+       "Calipers",
+       "Chrome",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "Mirrors",
+       "RearGlass",
+       "Rims",
+       "Spoiler",
+       "Taillights",
+       "Trim",
+       "Wheels"
+      ],
+      "tris": 2670,
+      "length_check": "ok"
+     }
+    }
+   },
+   "PASS_EXPORT": true,
+   "PASS_VISUAL": "pending human review",
+   "PASS_STUDIO": false,
+   "status": "STAGING_ONLY"
+  },
+  "KamriTRS": {
+   "stages": {
+    "build": "done",
+    "validate": "done",
+    "lod": "done",
+    "export": "done"
+   },
+   "identity": "Toyota Camry TRD (XV70), sheet: 'Kamri TRS'",
+   "spec": {
+    "NAME": "KamriTRS_v1",
+    "L": 4.885,
+    "W": 1.84,
+    "H": 1.445,
+    "WB": 2.825,
+    "TRACK_F": 1.59,
+    "TRACK_R": 1.6,
+    "TYRE_R": 0.3353,
+    "TYRE_W": 0.235,
+    "FRONT_OH": 1.0
+   },
+   "inputs": {
+    "kit": "13ee95bfed1cc95d",
+    "script": "e5647723cf6980c8",
+    "reference": "41489a355d921c7e"
+   },
+   "lod0_tris": 45142,
+   "issues": [],
+   "lods": {
+    "LOD0": {
+     "tris": 45142,
+     "fbx": "art/export/Abdur/V5/KamriTRS/KamriTRS_LOD0.fbx",
+     "sha": "e4ccc66fd4ac0156",
+     "round_trip": {
+      "size_xyz": [
+       8.301,
+       19.77,
+       5.95
+      ],
+      "parts": [
+       "Accents",
+       "Body",
+       "Brakes",
+       "Calipers",
+       "Chrome",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "Mirrors",
+       "RearGlass",
+       "Rims",
+       "Spoiler",
+       "Taillights",
+       "Trim",
+       "Wheels"
+      ],
+      "tris": 45142,
+      "length_check": "ok"
+     }
+    },
+    "LOD1": {
+     "tris": 29633,
+     "fbx": "art/export/Abdur/V5/KamriTRS/KamriTRS_LOD1.fbx",
+     "sha": "75b603f2f7f9c1e1",
+     "round_trip": {
+      "size_xyz": [
+       8.301,
+       19.77,
+       5.95
+      ],
+      "parts": [
+       "Accents",
+       "Body",
+       "Brakes",
+       "Calipers",
+       "Chrome",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "Mirrors",
+       "RearGlass",
+       "Rims",
+       "Spoiler",
+       "Taillights",
+       "Trim",
+       "Wheels"
+      ],
+      "tris": 29633,
+      "length_check": "ok"
+     }
+    },
+    "LOD2": {
+     "tris": 11875,
+     "fbx": "art/export/Abdur/V5/KamriTRS/KamriTRS_LOD2.fbx",
+     "sha": "656c465bc48bf797",
+     "round_trip": {
+      "size_xyz": [
+       8.302,
+       19.77,
+       5.951
+      ],
+      "parts": [
+       "Accents",
+       "Body",
+       "Brakes",
+       "Calipers",
+       "Chrome",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "Mirrors",
+       "RearGlass",
+       "Rims",
+       "Spoiler",
+       "Taillights",
+       "Trim",
+       "Wheels"
+      ],
+      "tris": 11836,
+      "length_check": "ok"
+     }
+    },
+    "LOD3": {
+     "tris": 2957,
+     "fbx": "art/export/Abdur/V5/KamriTRS/KamriTRS_LOD3.fbx",
+     "sha": "2a9f7efc5c6f17d8",
+     "round_trip": {
+      "size_xyz": [
+       8.327,
+       19.773,
+       5.945
+      ],
+      "parts": [
+       "Accents",
+       "Body",
+       "Brakes",
+       "Calipers",
+       "Chrome",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "Mirrors",
+       "RearGlass",
+       "Rims",
+       "Spoiler",
+       "Taillights",
+       "Trim",
+       "Wheels"
+      ],
+      "tris": 2732,
+      "length_check": "ok"
+     }
+    }
+   },
+   "PASS_EXPORT": true,
+   "PASS_VISUAL": "pending human review",
+   "PASS_STUDIO": false,
+   "status": "STAGING_ONLY"
+  }
+ },
+ "kit_sha": "13ee95bfed1cc95d",
+ "render_sha": "9d3113a601669952"
+}

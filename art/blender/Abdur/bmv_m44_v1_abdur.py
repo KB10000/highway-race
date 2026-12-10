@@ -111,9 +111,12 @@ def build_rear(sol, shl):
     k["deck_lip"](sol["Spoiler"], depth=0.08, lat=0.55, rise=0.02)
     k["on_face"](sol["Trim"], [(-0.66, 0.282), (0.66, 0.282), (0.66, 0.40), (-0.66, 0.40)], L_, 0.012, mirror=False)
     for side in (1, -1):
-        for lat in (0.53,):  # M440i: one large round tip each side
-            k["cylinder"](sol["Chrome"], 0.052, 0.07, "Y", (side * lat, k["end_y"](k["L"], side * lat, 0.335) + 0.025, 0.335), segments=28)
-            k["cylinder"](sol["Trim"], 0.042, 0.012, "Y", (side * lat, k["end_y"](k["L"], side * lat, 0.335) + 0.058, 0.335), segments=28)
+        # v14 M440i: one trapezoidal chrome finisher each side (wider at the bottom), dark hollow inside
+        y0 = k["end_y"](k["L"], side * 0.53, 0.335)
+        outer = [(side * 0.455, 0.300), (side * 0.605, 0.300), (side * 0.590, 0.372), (side * 0.470, 0.372)]
+        inner = [(side * 0.468, 0.309), (side * 0.592, 0.309), (side * 0.580, 0.363), (side * 0.480, 0.363)]
+        k["prism"](sol["Chrome"], [(x, z) for x, z in outer], "Y", y0 - 0.01, y0 + 0.045)
+        k["prism"](sol["Trim"], [(x, z) for x, z in inner], "Y", y0 + 0.02, y0 + 0.050)
 
 
 kit["run"](build_front, build_rear)

@@ -1,0 +1,181 @@
+{
+ "vehicle": "AvdiS5",
+ "identity": "Audi S5 Sportback, 5-door fastback",
+ "lod0_tris": 48656,
+ "parts": {
+  "Body": {
+   "tris": 17904,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 162
+  },
+  "Glass": {
+   "tris": 2544,
+   "degenerate_faces": 0,
+   "open_edges": 370,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Wheels": {
+   "tris": 3072,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Rims": {
+   "tris": 2288,
+   "degenerate_faces": 0,
+   "open_edges": 640,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 56
+  },
+  "Brakes": {
+   "tris": 560,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 8
+  },
+  "Calipers": {
+   "tris": 48,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Headlights": {
+   "tris": 1072,
+   "degenerate_faces": 0,
+   "open_edges": 184,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 12
+  },
+  "Taillights": {
+   "tris": 662,
+   "degenerate_faces": 0,
+   "open_edges": 192,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Trim": {
+   "tris": 7364,
+   "degenerate_faces": 0,
+   "open_edges": 1276,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 23
+  },
+  "Chrome": {
+   "tris": 5696,
+   "degenerate_faces": 0,
+   "open_edges": 220,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 44
+  },
+  "Spoiler": {
+   "tris": 98,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "GrilleMesh": {
+   "tris": 5532,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 398
+  },
+  "Accents": {
+   "tris": 320,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Mirrors": {
+   "tris": 924,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Interior": {
+   "tris": 572,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 16
+  }
+ },
+ "dimensions": {
+  "body_length": {
+   "model_m": 4.76,
+   "target_m": 4.76,
+   "diff_pct": -0.0
+  },
+  "body_width": {
+   "model_m": 1.8468,
+   "target_m": 1.843,
+   "diff_pct": 0.21
+  },
+  "height": {
+   "model_m": 1.3804,
+   "target_m": 1.384,
+   "diff_pct": -0.26
+  }
+ },
+ "overall_bounds_m": {
+  "min": [
+   -1.0192,
+   -2.333,
+   0.0
+  ],
+  "max": [
+   1.0192,
+   2.4759,
+   1.3995
+  ]
+ },
+ "wheel_envelope_width_m": 1.857,
+ "track_targets_m": [
+  1.592,
+  1.575
+ ],
+ "wheelbase_m": 2.824,
+ "tyre_diameter_m": 0.667,
+ "landmark_error": "unverified: no matched-pose landmark fit has been run",
+ "open_shells_note": "trim/lamp/badge shells are intentional open single-sided parts wound outward",
+ "issues": []
+}

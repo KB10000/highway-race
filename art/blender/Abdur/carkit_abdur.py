@@ -29,7 +29,7 @@ STUDS = 4.0
 DEFAULTS = {
     "SILL": 0.17, "NOSE_LIFT": 0.07, "TAIL_LIFT": 0.13, "NOSE_K": 0.62, "NOSE_RUN": 1.0,
     "TAIL_ROUND": 0.15, "HOOD_DROP": 0.05, "TUMBLE_BASE": 0.90, "TUMBLE_RAIL": 0.70,
-    "N_ST": 130, "PAINT_RGB": (0.86, 0.87, 0.89), "RIM_RGB": (0.20, 0.21, 0.23), "CALIPER_RGB": (0.78, 0.05, 0.05),
+    "N_ST": 96, "PAINT_RGB": (0.86, 0.87, 0.89), "RIM_RGB": (0.20, 0.21, 0.23), "CALIPER_RGB": (0.78, 0.05, 0.05),
     "RIM_SPOKES": 5, "RIM_PAIR": (-0.13, 0.13), "MIRROR_X": None, "DOOR_LINES": (), "SIDE_GLASS": (),
     "BPILLAR": None, "ACCENT_IS_RED": False,
     # v2 (2026-12-10): rounded ends instead of a flat front / rear wall. Over the first NOSE_R metres
@@ -57,7 +57,7 @@ DEFAULTS = {
     # 9 hood crease or roof rail, 10 inner hood. SECTION_FN(x, pts) -> pts lets a car sculpt its
     # own section (power domes, flat flanks, boxy arches). SMOOTH_ANGLE = auto-sharp angle.
     "HARD": (), "SECTION_FN": None, "SMOOTH_ANGLE": 30.0, "DLO_STYLE": "black", "ANTENNA": True, "FUEL_DOOR": True, "LUG_NUTS": 5, "COWL_WIDE": 1.0, "COWL_RUN": 0.55, "ROOF_BLACK": False, "MIRROR_BLACK": False, "MIRROR_CHROME": False,
-    "HOOD_LINES": True, "HOOD_X0": 0.32, "HOOD_LAT": 0.74, "HOOD_CREASES": (), "FRONT_SEAM": True,
+    "HOOD_LINES": True, "HOOD_X0": 0.32, "HOOD_LAT": 0.74, "HOOD_CREASES": (), "CREASE_W": 0.06, "FRONT_SEAM": True,
     "REAR_SEAM": True, "MARKERS": True, "SKIRT": None,
 }
 
@@ -141,6 +141,10 @@ def shade_smooth(ob, angle_deg=30.0):
 
 
 def link(name, bm, material, recalc=True, smooth=False):
+    loose = [v for v in bm.verts if not v.link_faces]  # v14: no stray verts in shipped meshes
+    if loose:
+        bmesh.ops.delete(bm, geom=loose, context="VERTS")
+    bmesh.ops.dissolve_degenerate(bm, dist=1e-6, edges=bm.edges[:])
     if recalc:
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     me = bpy.data.meshes.new(name)
@@ -219,7 +223,8 @@ def greenhouse(x):
 N_CTRL = 12
 I_SHOULDER, I_BASE, I_RAIL = 7, 8, 9
 SUB = 3
-M = (N_CTRL - 1) * SUB + 1
+TOP_SUB = 6  # v14: dense across the hood/roof so creases are real panel relief, not strips
+M = I_RAIL * SUB + (N_CTRL - 1 - I_RAIL) * TOP_SUB + 1
 K = 2 * M - 2
 
 
@@ -311,11 +316,31 @@ def dense_half(x):
             p0 = (2 * p1[0] - p2[0], 2 * p1[1] - p2[1])
         if i + 1 in hard:
             p3 = (2 * p2[0] - p1[0], 2 * p2[1] - p1[1])
-        for s in range(SUB):
-            px, pz = _cr(p0, p1, p2, p3, s / SUB)
+        n = TOP_SUB if i >= I_RAIL else SUB
+        for s in range(n):
+            px, pz = _cr(p0, p1, p2, p3, s / n)
             out.append((max(0.0, px) if out else 0.0, pz))
     out.append(c[-1])
+    if HOOD_CREASES:  # noqa: F821
+        j0 = I_RAIL * SUB
+        out[j0:] = [(px, pz + crease_relief(x, px)) for px, pz in out[j0:]]
     return out
+
+
+def crease_relief(x, lat):
+    """v14 hood crease as a local displacement of the panel itself: tent profile
+    dz = h * max(0, 1 - |d| / w) ** q around the crease curve, faded in and out along the hood."""
+    x0, x1 = HOOD_X0 + 0.04, WINDSCREEN[0] - 0.04  # noqa: F821
+    if not x0 < x < x1:
+        return 0.0
+    f = smoothstep((x - x0) / 0.18) * smoothstep((x1 - x) / 0.25)
+    t = (x - x0) / (x1 - x0)
+    hw = half_width(x)
+    dz = 0.0
+    for a, b, h in HOOD_CREASES:  # noqa: F821
+        d = abs(lat) - (a + (b - a) * t) * hw
+        dz = max(dz, h * f * max(0.0, 1 - abs(d) / CREASE_W) ** 1.4)  # noqa: F821
+    return dz
 
 
 def ring(x):
@@ -1031,7 +1056,7 @@ def top_line(bm, pts, w=0.006, d=0.004, h=0.0, mirror=True):
         _flip_up(made)
 
 
-def side_line(bm, x0, z0, x1, z1, side, w=0.007, d=0.0018, n=10):
+def side_line(bm, x0, z0, x1, z1, side, w=0.0035, d=0.0015, n=10):
     """Thin dark seam on the body side from (x0, z0) to (x1, z1)."""
     if x1 < x0:
         x0, z0, x1, z1 = x1, z1, x0, z0
@@ -1053,12 +1078,8 @@ def build_panel_details(sol, shl):
     if HOOD_LINES:  # noqa: F821  hood shut lines: along the fender tops and across the front
         x0, x1 = HOOD_X0, xw - 0.05  # noqa: F821
         pts = [(x, HOOD_LAT * half_width(x)) for x in linspace(x0, x1, 12)]  # noqa: F821
-        top_line(tr, pts, w=0.006)
-        top_line(tr, [(x0, 0.0), (x0, pts[0][1])], w=0.006)
-    for a, b, h in HOOD_CREASES:  # noqa: F821  (lat at hood front, lat at cowl, ridge height)
-        x0, x1 = HOOD_X0 + 0.08, xw - 0.10  # noqa: F821
-        top_line(paint, [(x, (a + (b - a) * (x - x0) / (x1 - x0)) * half_width(x)) for x in linspace(x0, x1, 10)],
-                 w=0.05, d=0.001, h=h)
+        top_line(tr, pts, w=0.004, d=0.0025)
+        top_line(tr, [(x0, 0.0), (x0, pts[0][1])], w=0.004, d=0.0025)
     for side in (1, -1):
         if fs:  # front bumper / fender seam from the arch top forward to the lamp corner
             xa, za = X_FRONT - 0.55 * ra, WHEEL_Z + 0.83 * ra  # noqa: F821
@@ -1201,7 +1222,7 @@ def build_door_lines(shl_trim, sol=None):
     for side in (1, -1):
         for xc, zlo in DOOR_LINES:  # noqa: F821
             lo = (lambda x: bottom_z(x) + 0.07) if zlo is None else (lambda x, z=zlo: z)
-            side_strip(shl_trim, [xc - 0.0035, xc + 0.0035], lo, lambda x: shoulder_z(x) - 0.01, side, d=0.0015)
+            side_strip(shl_trim, [xc - 0.002, xc + 0.002], lo, lambda x: shoulder_z(x) - 0.01, side, d=0.0015)
         if sol is None or not HANDLE_STYLE:  # noqa: F821
             continue
         for xh in handle_spots():

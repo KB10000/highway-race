@@ -1,0 +1,163 @@
+{
+ "vehicle": "MercC3",
+ "identity": "Mercedes-Benz C300 W206 sedan, AMG Line",
+ "lod0_tris": 45340,
+ "parts": {
+  "Body": {
+   "tris": 17932,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 161
+  },
+  "Glass": {
+   "tris": 2112,
+   "degenerate_faces": 0,
+   "open_edges": 346,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Wheels": {
+   "tris": 3072,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Rims": {
+   "tris": 2768,
+   "degenerate_faces": 0,
+   "open_edges": 640,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 56
+  },
+  "Brakes": {
+   "tris": 560,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 8
+  },
+  "Calipers": {
+   "tris": 48,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Headlights": {
+   "tris": 920,
+   "degenerate_faces": 0,
+   "open_edges": 184,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 8
+  },
+  "Taillights": {
+   "tris": 646,
+   "degenerate_faces": 0,
+   "open_edges": 192,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Trim": {
+   "tris": 7534,
+   "degenerate_faces": 0,
+   "open_edges": 1510,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 6
+  },
+  "Chrome": {
+   "tris": 7188,
+   "degenerate_faces": 0,
+   "open_edges": 160,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 424
+  },
+  "GrilleMesh": {
+   "tris": 1208,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Mirrors": {
+   "tris": 780,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 4
+  },
+  "Interior": {
+   "tris": 572,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 16
+  }
+ },
+ "dimensions": {
+  "body_length": {
+   "model_m": 4.751,
+   "target_m": 4.751,
+   "diff_pct": 0.0
+  },
+  "body_width": {
+   "model_m": 1.8249,
+   "target_m": 1.82,
+   "diff_pct": 0.27
+  },
+  "height": {
+   "model_m": 1.4322,
+   "target_m": 1.437,
+   "diff_pct": -0.34
+  }
+ },
+ "overall_bounds_m": {
+  "min": [
+   -1.0243,
+   -2.2965,
+   0.0
+  ],
+  "max": [
+   1.0243,
+   2.5105,
+   1.4744
+  ]
+ },
+ "wheel_envelope_width_m": 1.83,
+ "track_targets_m": [
+  1.587,
+  1.605
+ ],
+ "wheelbase_m": 2.865,
+ "tyre_diameter_m": 0.6597,
+ "landmark_error": "unverified: no matched-pose landmark fit has been run",
+ "open_shells_note": "trim/lamp/badge shells are intentional open single-sided parts wound outward",
+ "issues": []
+}

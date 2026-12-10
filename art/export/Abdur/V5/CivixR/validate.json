@@ -1,0 +1,181 @@
+{
+ "vehicle": "CivixR",
+ "identity": "Honda Civic Type R FL5, 5-door hatch",
+ "lod0_tris": 45642,
+ "parts": {
+  "Body": {
+   "tris": 17886,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 168
+  },
+  "Glass": {
+   "tris": 2448,
+   "degenerate_faces": 0,
+   "open_edges": 372,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Wheels": {
+   "tris": 3072,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Rims": {
+   "tris": 2288,
+   "degenerate_faces": 0,
+   "open_edges": 640,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 56
+  },
+  "Brakes": {
+   "tris": 560,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 8
+  },
+  "Calipers": {
+   "tris": 48,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Headlights": {
+   "tris": 864,
+   "degenerate_faces": 0,
+   "open_edges": 92,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 8
+  },
+  "Taillights": {
+   "tris": 670,
+   "degenerate_faces": 0,
+   "open_edges": 192,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Trim": {
+   "tris": 10386,
+   "degenerate_faces": 0,
+   "open_edges": 1620,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 16
+  },
+  "Chrome": {
+   "tris": 988,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 18
+  },
+  "Spoiler": {
+   "tris": 60,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "GrilleMesh": {
+   "tris": 4260,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 290
+  },
+  "Accents": {
+   "tris": 400,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Mirrors": {
+   "tris": 1140,
+   "degenerate_faces": 0,
+   "open_edges": 42,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Interior": {
+   "tris": 572,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 16
+  }
+ },
+ "dimensions": {
+  "body_length": {
+   "model_m": 4.595,
+   "target_m": 4.595,
+   "diff_pct": 0.0
+  },
+  "body_width": {
+   "model_m": 1.8922,
+   "target_m": 1.89,
+   "diff_pct": 0.12
+  },
+  "height": {
+   "model_m": 1.3942,
+   "target_m": 1.405,
+   "diff_pct": -0.77
+  }
+ },
+ "overall_bounds_m": {
+  "min": [
+   -1.0386,
+   -2.3545,
+   0.0
+  ],
+  "max": [
+   1.0386,
+   2.3225,
+   1.4225
+  ]
+ },
+ "wheel_envelope_width_m": 1.885,
+ "track_targets_m": [
+  1.62,
+  1.615
+ ],
+ "wheelbase_m": 2.735,
+ "tyre_diameter_m": 0.6416,
+ "landmark_error": "unverified: no matched-pose landmark fit has been run",
+ "open_shells_note": "trim/lamp/badge shells are intentional open single-sided parts wound outward",
+ "issues": []
+}

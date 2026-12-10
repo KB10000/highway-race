@@ -46,7 +46,7 @@ SPEC = {
     "MIRROR_X": 1.58,
     "PAINT_RGB": (0.08, 0.16, 0.42),  # Navarra blue
     "RIM_RGB": (0.50, 0.51, 0.53), "RIM_SPOKES": 5, "RIM_PAIR": (-0.12, 0.12), "RIM_STYLE": "split", "RIM_FORK": 0.20, "MIRROR_CHROME": True,
-    "HOOD_CREASES": ((0.34, 0.50, 0.008),), "SKIRT": None,  # v13 hood creases, sill trim
+    "HOOD_CREASES": ((0.34, 0.50, 0.006),), "SKIRT": None,  # v13 hood creases, sill trim
 }
 kit["configure"](SPEC)
 k = kit
@@ -114,8 +114,8 @@ def build_rear(sol, shl):
                  mirror=False)
     for side in (1, -1):
         for lat in (0.47, 0.585):
-            k["cylinder"](sol["Chrome"], 0.042, 0.07, "Y", (side * lat, k["end_y"](k["L"], side * lat, 0.335) + 0.025, 0.335), segments=28)
-            k["cylinder"](sol["Trim"], 0.032, 0.012, "Y", (side * lat, k["end_y"](k["L"], side * lat, 0.335) + 0.058, 0.335), segments=28)
+            k["cylinder"](sol["Chrome"], 0.042, 0.07, "Y", (side * lat, k["end_y"](k["L"], side * lat, 0.335) - 0.02, 0.335), segments=28)
+            k["cylinder"](sol["Trim"], 0.032, 0.012, "Y", (side * lat, k["end_y"](k["L"], side * lat, 0.335) + 0.012, 0.335), segments=28)
 
 
 kit["run"](build_front, build_rear)

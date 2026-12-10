@@ -130,8 +130,8 @@ def build_rear(sol, shl):
                    L_, 0.0, 0.045)
     for side in (1, -1):
         y = k["end_y"](L_, side * 0.50, 0.37)
-        k["cylinder"](chrome, 0.050, 0.07, "Y", (side * 0.50, y + 0.020, 0.37), segments=28)
-        k["cylinder"](trim, 0.038, 0.012, "Y", (side * 0.50, y + 0.053, 0.37), segments=28)
+        k["cylinder"](chrome, 0.050, 0.07, "Y", (side * 0.50, y - 0.02, 0.37), segments=28)
+        k["cylinder"](trim, 0.038, 0.012, "Y", (side * 0.50, y + 0.012, 0.37), segments=28)
     k["deck_lip"](sol["Spoiler"], depth=0.10, lat=0.60, rise=0.030)
 
 

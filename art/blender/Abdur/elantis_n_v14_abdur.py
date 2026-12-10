@@ -144,8 +144,8 @@ def build_rear(sol, shl):
     k["on_face"](sol["Accents"], [(-0.64, 0.282), (0.64, 0.282), (0.64, 0.292), (-0.64, 0.292)], L_, 0.016,
                  mirror=False)
     for side in (1, -1):
-        k["cylinder"](sol["Chrome"], 0.056, 0.07, "Y", (side * 0.52, k["end_y"](k["L"], side * 0.52, 0.345) + 0.025, 0.345), segments=32)
-        k["cylinder"](sol["Trim"], 0.045, 0.012, "Y", (side * 0.52, k["end_y"](k["L"], side * 0.52, 0.345) + 0.058, 0.345), segments=32)
+        k["cylinder"](sol["Chrome"], 0.056, 0.07, "Y", (side * 0.52, k["end_y"](k["L"], side * 0.52, 0.345) - 0.02, 0.345), segments=32)
+        k["cylinder"](sol["Trim"], 0.045, 0.012, "Y", (side * 0.52, k["end_y"](k["L"], side * 0.52, 0.345) + 0.012, 0.345), segments=32)
 
 
 def build_extra(sol, shl):

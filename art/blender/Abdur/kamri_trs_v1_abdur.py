@@ -111,8 +111,8 @@ def build_rear(sol, shl):
                  mirror=False)
     for side in (1, -1):
         for lat in (0.46, 0.565):
-            k["cylinder"](sol["Chrome"], 0.042, 0.07, "Y", (side * lat, k["end_y"](k["L"], side * lat, 0.34) + 0.025, 0.34), segments=28)
-            k["cylinder"](sol["Trim"], 0.032, 0.012, "Y", (side * lat, k["end_y"](k["L"], side * lat, 0.34) + 0.058, 0.34), segments=28)
+            k["cylinder"](sol["Chrome"], 0.042, 0.07, "Y", (side * lat, k["end_y"](k["L"], side * lat, 0.34) - 0.02, 0.34), segments=28)
+            k["cylinder"](sol["Trim"], 0.032, 0.012, "Y", (side * lat, k["end_y"](k["L"], side * lat, 0.34) + 0.012, 0.34), segments=28)
 
 
 def build_extra(sol, shl):

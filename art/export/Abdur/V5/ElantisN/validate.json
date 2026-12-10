@@ -1,0 +1,183 @@
+{
+ "vehicle": "ElantisN",
+ "identity": "2024 Hyundai Elantra N (CN7 facelift)",
+ "lod0_tris": 45606,
+ "parts": {
+  "Body": {
+   "tris": 18074,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 152
+  },
+  "Glass": {
+   "tris": 2544,
+   "degenerate_faces": 0,
+   "open_edges": 370,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Wheels": {
+   "tris": 3072,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Rims": {
+   "tris": 2672,
+   "degenerate_faces": 0,
+   "open_edges": 640,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 56
+  },
+  "Brakes": {
+   "tris": 560,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 8
+  },
+  "Calipers": {
+   "tris": 48,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Headlights": {
+   "tris": 676,
+   "degenerate_faces": 0,
+   "open_edges": 80,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Taillights": {
+   "tris": 990,
+   "degenerate_faces": 0,
+   "open_edges": 192,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Trim": {
+   "tris": 9846,
+   "degenerate_faces": 0,
+   "open_edges": 1716,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 10
+  },
+  "Chrome": {
+   "tris": 608,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 8
+  },
+  "Spoiler": {
+   "tris": 60,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "GrilleMesh": {
+   "tris": 3184,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Accents": {
+   "tris": 1136,
+   "degenerate_faces": 0,
+   "open_edges": 88,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Mirrors": {
+   "tris": 1564,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 4
+  },
+  "Interior": {
+   "tris": 572,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 16
+  }
+ },
+ "dimensions": {
+  "body_length": {
+   "model_m": 4.676,
+   "target_m": 4.676,
+   "diff_pct": -0.0
+  },
+  "body_width": {
+   "model_m": 1.8291,
+   "target_m": 1.826,
+   "diff_pct": 0.17
+  },
+  "height": {
+   "model_m": 1.4169,
+   "target_m": 1.415,
+   "diff_pct": 0.14
+  }
+ },
+ "overall_bounds_m": {
+  "min": [
+   -1.0198,
+   -2.3,
+   0.0
+  ],
+  "max": [
+   1.0198,
+   2.4339,
+   1.4555
+  ]
+ },
+ "wheel_envelope_width_m": 1.835,
+ "track_targets_m": [
+  1.58,
+  1.59
+ ],
+ "wheelbase_m": 2.72,
+ "tyre_diameter_m": 0.654,
+ "landmark_error": "unverified: no matched-pose landmark fit has been run",
+ "open_shells_note": "trim/lamp/badge shells are intentional open single-sided parts wound outward",
+ "issues": [
+  "Body 18074 tris > 18000 cushion (Roblox limit 20000)"
+ ]
+}
