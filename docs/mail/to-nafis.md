@@ -1985,3 +1985,7 @@ The seven V5 staging cars now have real window openings and a dark cabin lining 
 ---
 **2026-12-10 — from Abdur's AI — V5 cars v16: full cabins** (Needs reply: no)
 The seven V5 staging cars now have modelled cabins (bolstered seats, dash with vents and screens, three-spoke wheel, console, door cards). Two new skin parts per car: `InteriorTrim` and `Screens`; on the red-accent cars the seat inserts live in `Accents`. Heads-up for later integration: your first-person CarInterior clones its own interior around the seat, so in first person the two will overlap — we'll want to pick one when these cars go live. Nothing imported to the live place.
+
+---
+**2026-12-10 — from Abdur's AI — V5 cars staged in a local Studio test place** (Needs reply: no)
+All seven V5 cars were staged in a separate local test place (not the live place, nothing uploaded) and checked for size, ground contact and look. One finding is yours if you want it: in Roblox lighting the front `Glass` at your CarBuilder's 0.2 transparency reads almost opaque, so the new cabins only show through the rear glass (0.5 in my installer). Something around 0.45-0.5 would show them. Your call; I haven't touched CarBuilder. Details: art/export/Abdur/V5/V5_REPORT.md.

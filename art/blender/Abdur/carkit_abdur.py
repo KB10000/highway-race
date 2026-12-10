@@ -1341,6 +1341,8 @@ def _seat(bm, xc, lat0, lat1, floor, back_x, cushion=0.50, back_h=0.62, rake=0.2
     (ins), a base, and a two-post headrest. xc = cushion front edge (m from nose)."""
     ins = ins or bm
     y0, yb, zc = y_of(xc), y_of(back_x), floor + 0.30
+    # v16.1: keep the backrest and headrest under the roof lining (rear headrests poked through fastback glass)
+    back_h = min(back_h, top_z(back_x + rake + 0.11) - 0.09 - zc)
     w = lat1 - lat0
     bol = min(bol, 0.2 * w)
     cush = [(y0, zc - 0.06), (y0 + cushion, zc - 0.10), (y0 + cushion, zc - 0.02), (y0 + 0.06, zc + 0.03), (y0, zc + 0.02)]
@@ -1365,6 +1367,10 @@ def _seat(bm, xc, lat0, lat1, floor, back_x, cushion=0.50, back_h=0.62, rake=0.2
     if head:
         ytop = yb + rake * 1.18
         hz = zc + back_h + 0.06
+        room = top_z(back_x + rake * 1.18 + 0.06) - 0.08 - 0.20
+        hz = min(hz, room)
+        head = hz > zc + back_h - 0.12
+    if head:
         prism(bm, [(ytop - 0.02, hz), (ytop + 0.08, hz - 0.01), (ytop + 0.11, hz + 0.08), (ytop + 0.08, hz + 0.19),
                    (ytop + 0.00, hz + 0.20), (ytop - 0.04, hz + 0.12)], "X", lat0 + 0.2 * w, lat1 - 0.2 * w)
         for s in (0.34, 0.66):

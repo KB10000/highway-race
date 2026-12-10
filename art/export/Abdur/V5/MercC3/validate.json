@@ -1,7 +1,7 @@
 {
  "vehicle": "MercC3",
  "identity": "Mercedes-Benz C300 W206 sedan, AMG Line",
- "lod0_tris": 46040,
+ "lod0_tris": 45952,
  "parts": {
   "Body": {
    "tris": 17040,
@@ -112,13 +112,13 @@
    "ngons": 4
   },
   "Interior": {
-   "tris": 3200,
+   "tris": 3112,
    "degenerate_faces": 0,
    "open_edges": 142,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
-   "ngons": 70
+   "ngons": 66
   },
   "InteriorTrim": {
    "tris": 392,

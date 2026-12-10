@@ -76,3 +76,21 @@ Re-validate only: add `--validate-only`. One car: `--vehicle TLS`. Stages: `--st
 - Console: climate panel, selector on a metal plate, two cupholders, armrest lid. Door cards on every side door: armrest, insert panel, pull, speaker, window switches on the driver's door, metal top strip. Carpet, rear-view mirror, sun visors.
 - New parts: `InteriorTrim` (satin metal) and `Screens` (gloss black); styles added in InstallRealCars.luau. Red cars (Civix, Kamri, Elantis) put seat/door inserts in `Accents`, so they follow the existing red accent colour.
 - Sizes: Interior ~3.2k tris incl. lining, InteriorTrim ~0.4k, Screens ~0.45k. LOD0 41.6k-48.8k; all 7 validate clean and every LOD round trip ok. Cabin views: V5_cabin_sheet.png.
+
+## Studio staging (2026-12-10)
+Staged all seven LOD0 cars in a separate local test place (V5_StagingTest.rbxlx; the live place was not touched and no asset was uploaded). Each part was built in memory as an EditableMesh MeshPart and styled with the installer's colours (art/roblox/Abdur/StageV5Local.luau with dump_v5_stage_json.py and ServeV5Stage.ps1).
+
+| Car | Parts | W x H x L (studs) | On ground |
+|---|---|---|---|
+| ElantisN | 18 | 8.16 x 5.82 x 18.94 | yes |
+| CivixR | 18 | 8.31 x 5.69 x 18.71 | yes |
+| MercC3 | 16 | 8.19 x 5.90 x 19.23 | yes |
+| TLS | 18 | 8.42 x 5.96 x 20.07 | yes |
+| BmvM44 | 18 | 8.28 x 5.92 x 19.45 | yes |
+| AvdiS5 | 18 | 8.15 x 5.60 x 19.24 | yes |
+| KamriTRS | 18 | 8.30 x 5.95 x 19.77 | yes |
+
+Widths include mirrors; heights include the antenna.
+- Found and fixed in Studio (kit v16.1): rear headrests poked up through the rear glass on fastback roofs. Seat backs and headrests are now clamped under the roof lining.
+- Seen in Studio: rear glass at 0.5 shows the cabin clearly. Front `Glass` at CarBuilder's 0.2 reads almost opaque in Roblox lighting, so the front cabin is hard to see from outside. That value is Nafis's; suggested 0.45-0.5.
+- PASS_STUDIO = true for this staging scope only. Not covered: the FBX 3D-importer path, CarBuilder/hitbox integration, driving, LOD1-3.
