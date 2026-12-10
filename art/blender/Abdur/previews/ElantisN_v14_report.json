@@ -1,16 +1,16 @@
 {
  "car": "ElantisN_v14",
  "status": "NOT FOR IMPORT (awaiting visual and integration approval)",
- "triangles_lod0": 32648,
+ "triangles_lod0": 32962,
  "lod0_budget": 60000,
  "bounds_m": {
   "min": [
-   -1.0123,
+   -1.0223,
    -2.3,
    0.0
   ],
   "max": [
-   1.0123,
+   1.0223,
    2.48,
    1.4154
   ]

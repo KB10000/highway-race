@@ -39,7 +39,7 @@ SPEC = {
     "DOOR_LINES": ((1.70, None), (2.66, None), (3.40, 0.60)),
     "MIRROR_X": 1.78,
     "PAINT_RGB": (0.90, 0.90, 0.92),  # Championship White
-    "RIM_RGB": (0.045, 0.045, 0.05), "RIM_SPOKES": 10, "RIM_PAIR": (0.0,),
+    "RIM_RGB": (0.045, 0.045, 0.05), "RIM_SPOKES": 10, "RIM_PAIR": (0.0,), "RIM_STYLE": "spoke", "RIM_DISH": 0.05,
     "ACCENT_IS_RED": True,
 }
 kit["configure"](SPEC)

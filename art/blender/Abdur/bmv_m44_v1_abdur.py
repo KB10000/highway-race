@@ -37,7 +37,7 @@ SPEC = {
     "DOOR_LINES": ((1.92, None), (3.02, None), (3.55, 0.72)),
     "MIRROR_X": 2.05,
     "PAINT_RGB": (0.10, 0.15, 0.30),  # Tanzanite blue
-    "RIM_RGB": (0.16, 0.17, 0.18), "RIM_SPOKES": 10, "RIM_PAIR": (0.0,),
+    "RIM_RGB": (0.16, 0.17, 0.18), "RIM_SPOKES": 10, "RIM_PAIR": (0.0,), "RIM_STYLE": "mesh",
     "CALIPER_RGB": (0.10, 0.25, 0.75),
 }
 kit["configure"](SPEC)

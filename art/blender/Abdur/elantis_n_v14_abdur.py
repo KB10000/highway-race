@@ -40,7 +40,7 @@ SPEC = {
     "DOOR_LINES": ((1.86, None), (2.92, None), (3.40, 0.65)),
     "MIRROR_X": 1.98,
     "PAINT_RGB": (0.55, 0.56, 0.58),  # Cyber grey
-    "RIM_RGB": (0.04, 0.04, 0.045), "RIM_SPOKES": 10, "RIM_PAIR": (0.0,),
+    "RIM_RGB": (0.04, 0.04, 0.045), "RIM_SPOKES": 6, "RIM_PAIR": (0.0,), "RIM_STYLE": "y", "RIM_FORK": 0.17,
     "ACCENT_IS_RED": True,
 }
 kit["configure"](SPEC)

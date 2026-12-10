@@ -43,6 +43,10 @@ DEFAULTS = {
     # length; SCOOP = concave lower door (character line), SCOOP_X = where it is deepest.
     "WAIST": 0.55, "ROCKER": 0.93, "FLOOR": 0.78, "SHOULDER_IN": 0.945,
     "FENDER": 0.0, "FENDER_RUN": 0.50, "SCOOP": 0.0, "SCOOP_X": None,
+    # v3 (2026-12-10): wheel style "split" (spoke pairs, RIM_PAIR), "spoke", "y" (each spoke forks
+    # near the rim) or "mesh" (spokes + inner ring + cross spokes); RIM_DISH = how far the hub sits
+    # behind the rim lip (concave wheel face). MIRROR_STYLE "pod" = rounded teardrop on a stalk.
+    "RIM_STYLE": "split", "RIM_DISH": 0.035, "RIM_FORK": 0.16, "MIRROR_STYLE": "pod",
 }
 
 
@@ -215,7 +219,10 @@ def fender(x):
     """Extra lower-body width over the axles (0 between them)."""
     if not FENDER:  # noqa: F821
         return 0.0
-    return FENDER * max(_bump(x, X_FRONT, FENDER_RUN), _bump(x, X_REAR, FENDER_RUN))  # noqa: F821
+    # flat-topped over the tyre (so the arch has a real lip), falling off over ~0.6 * FENDER_RUN
+    full, fall = TYRE_R + 0.06, 0.6 * FENDER_RUN  # noqa: F821
+    d = min(abs(x - X_FRONT), abs(x - X_REAR))  # noqa: F821
+    return FENDER * smoothstep((full + fall - d) / fall)  # noqa: F821
 
 
 def scoop(x):
@@ -412,21 +419,62 @@ def rim_face(c, s):
     return c[0] + s * (TYRE_W / 2 - 0.035)  # noqa: F821
 
 
+def _blade(bm, s, face, cy, cz, seg, thick=0.026):
+    """One spoke piece: seg = ((r_a, ang_a, w_a), (r_b, ang_b, w_b)) from inner to outer. The face
+    of the blade dishes: it sits RIM_DISH behind the lip at the hub, flush at the rim."""
+    rmax = RIM_R  # noqa: F821
+    front, back = [], []
+    for (r, a, w), sgn in ((seg[0], -1), (seg[1], -1), (seg[1], 1), (seg[0], 1)):
+        ca, sa = math.cos(a), math.sin(a)
+        y, z = cy + r * ca - sgn * w * sa, cz + r * sa + sgn * w * ca
+        dish = RIM_DISH * (1 - min(1.0, r / rmax)) ** 0.8  # noqa: F821
+        x = face - s * dish
+        front.append(bm.verts.new((x, y, z)))
+        back.append(bm.verts.new((x - s * thick, y, z)))
+    bm.faces.new(front)
+    bm.faces.new(list(reversed(back)))
+    for i in range(4):
+        j = (i + 1) % 4
+        bm.faces.new((front[i], back[i], back[j], front[j]))
+
+
 def add_rim_solids(bm, c, s):
     cx, cy, cz = c
     face = rim_face(c, s)
-    for i in range(RIM_SPOKES):  # noqa: F821
-        base = 2 * math.pi * i / RIM_SPOKES + math.pi / 2  # noqa: F821
-        for off in RIM_PAIR:  # noqa: F821
-            a = base + off
-            ca, sa = math.cos(a), math.sin(a)
-            pa, pb = -sa, ca
-            r0, r1 = 0.070, RIM_R - 0.018  # noqa: F821
-            w0, w1 = (0.022, 0.016) if len(RIM_PAIR) > 1 else (0.030, 0.020)  # noqa: F821
-            poly = [(cy + r0 * ca - w0 * pa, cz + r0 * sa - w0 * pb), (cy + r1 * ca - w1 * pa, cz + r1 * sa - w1 * pb),
-                    (cy + r1 * ca + w1 * pa, cz + r1 * sa + w1 * pb), (cy + r0 * ca + w0 * pa, cz + r0 * sa + w0 * pb)]
-            prism(bm, poly, "X", face - s * 0.030, face)
-    cylinder(bm, 0.078, 0.040, "X", (face - s * 0.015, cy, cz), segments=24)
+    r0, r1 = 0.070, RIM_R - 0.016  # noqa: F821
+    style = RIM_STYLE  # noqa: F821
+    n = RIM_SPOKES  # noqa: F821
+    for i in range(n):
+        base = 2 * math.pi * i / n + math.pi / 2
+        if style == "split":
+            for off in RIM_PAIR:  # noqa: F821
+                _blade(bm, s, face, cy, cz, ((r0, base + off * 0.55, 0.020), (r1, base + off, 0.015)))
+        elif style == "spoke":
+            w = 0.034 if n <= 6 else 0.022
+            _blade(bm, s, face, cy, cz, ((r0, base, w), (r1, base, w * 0.70)))
+        elif style == "y":
+            rm = r0 + 0.48 * (r1 - r0)
+            _blade(bm, s, face, cy, cz, ((r0, base, 0.026), (rm, base, 0.022)))
+            for f in (-RIM_FORK, RIM_FORK):  # noqa: F821
+                _blade(bm, s, face, cy, cz, ((rm - 0.01, base + f * 0.15, 0.016), (r1, base + f, 0.013)))
+        elif style == "mesh":
+            rm = r0 + 0.50 * (r1 - r0)
+            _blade(bm, s, face, cy, cz, ((r0, base, 0.020), (r1, base, 0.014)))
+            half = math.pi / n
+            for f in (-1, 1):  # cross spokes from the ring out to the rim, meeting between main spokes
+                _blade(bm, s, face, cy, cz, ((rm, base + f * 0.05, 0.009), (r1, base + f * half * 0.92, 0.008)))
+            a0, a1 = base, base + 2 * half
+            for k in range(3):  # inner ring, in short straight pieces
+                aa, ab = a0 + (a1 - a0) * k / 3, a0 + (a1 - a0) * (k + 1) / 3
+                ca, sa, cb, sb = math.cos(aa), math.sin(aa), math.cos(ab), math.sin(ab)
+                rr, rw = rm, 0.010
+                v = []
+                for (cc, ss), rad in (((ca, sa), rr - rw), ((cb, sb), rr - rw), ((cb, sb), rr + rw), ((ca, sa), rr + rw)):
+                    v.append((cy + rad * cc, cz + rad * ss))
+                x = face - s * RIM_DISH * (1 - rm / RIM_R) ** 0.8  # noqa: F821
+                prism(bm, v, "X", *sorted((x, x - s * 0.02)))
+    hub_x = face - s * (RIM_DISH + 0.004)  # noqa: F821
+    cylinder(bm, 0.078, 0.040, "X", (hub_x - s * 0.015, cy, cz), segments=24)
 
 
 def add_rim_shells(bm, c, s):
@@ -456,23 +504,46 @@ def add_brake(bm_disc, bm_cal, c, s):
     box(bm_cal, (0.085, 0.11, 0.11), (cx, cy + 0.105, cz + 0.105))
 
 
+def _cut_once(body_obj, name, cy, cz, radius, segments, solver):
+    cut = bmesh.new()
+    cylinder(cut, radius, 2.6, "X", (0.0, cy, cz), segments=segments)
+    me = bpy.data.meshes.new(f"ArchCut_{name}")
+    cut.to_mesh(me)
+    cut.free()
+    tool = bpy.data.objects.new(me.name, me)
+    bpy.context.collection.objects.link(tool)
+    bpy.context.view_layer.objects.active = body_obj
+    mod = body_obj.modifiers.new(f"Arch{name}", "BOOLEAN")
+    mod.operation = "DIFFERENCE"
+    mod.object = tool
+    mod.solver = solver
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    bpy.data.objects.remove(tool, do_unlink=True)
+    bpy.data.meshes.remove(me)
+
+
 def cut_arches(body_obj):
+    """Boolean the wheel openings. The exact solver occasionally returns an empty or gutted mesh on
+    some section shapes; each cut is checked and retried with a nudged cutter, then the float solver."""
+    done = set()
     for name, (cx, cy, cz) in wheel_centres().items():
-        cut = bmesh.new()
-        cylinder(cut, TYRE_R + 0.045, 2.6, "X", (0.0, cy, cz), segments=48)  # noqa: F821
-        me = bpy.data.meshes.new(f"ArchCut_{name}")
-        cut.to_mesh(me)
-        cut.free()
-        tool = bpy.data.objects.new(me.name, me)
-        bpy.context.collection.objects.link(tool)
-        bpy.context.view_layer.objects.active = body_obj
-        mod = body_obj.modifiers.new(f"Arch{name}", "BOOLEAN")
-        mod.operation = "DIFFERENCE"
-        mod.object = tool
-        mod.solver = "EXACT"
-        bpy.ops.object.modifier_apply(modifier=mod.name)
-        bpy.data.objects.remove(tool, do_unlink=True)
-        bpy.data.meshes.remove(me)
+        key = (round(cy, 4), round(cz, 4))
+        if key in done:  # the cutter spans both sides: one cut per axle
+            continue
+        done.add(key)
+        for radius, segs, solver in ((TYRE_R + 0.045, 48, "EXACT"), (TYRE_R + 0.048, 47, "EXACT"),  # noqa: F821
+                                     (TYRE_R + 0.045, 48, "FLOAT")):  # noqa: F821
+            before = body_obj.data.copy()
+            n0 = len(before.polygons)
+            _cut_once(body_obj, name, cy, cz, radius, segs, solver)
+            if len(body_obj.data.polygons) > 0.8 * n0:
+                bpy.data.meshes.remove(before)
+                break
+            print(f"[carkit] arch cut {name} {solver} r={radius:.3f} failed "
+                  f"({n0} -> {len(body_obj.data.polygons)} faces), retrying")
+            bad = body_obj.data
+            body_obj.data = before
+            bpy.data.meshes.remove(bad)
 
 
 def add_arch_liners(bm):
@@ -487,6 +558,11 @@ def add_arch_liners(bm):
         b_row = [bm.verts.new((hi, cy + r * math.cos(t), cz + r * math.sin(t))) for t in angs]
         for i in range(seg):
             bm.faces.new((a_row[i], b_row[i], b_row[i + 1], a_row[i + 1]))
+        # inner wall: stops the eye seeing straight through the gap round the tyre to the far side
+        wall_x = s * (abs(cx) - 0.20)
+        ring_v = [bm.verts.new((wall_x, cy + (r + 0.01) * math.cos(t), cz + (r + 0.01) * math.sin(t)))
+                  for t in angs]  # same arc as the liner; the chord closes it inside the tyre outline
+        bm.faces.new(ring_v if s > 0 else list(reversed(ring_v)))
 
 
 # ---- surface-placed helpers
@@ -674,6 +750,31 @@ def deck_lip(bm, depth=0.10, lat=0.60, rise=0.030):
     bm.faces.new(list(reversed(rows[-1])))
 
 
+def mirror_pod(bm, side, lat0, lat1, yc, zc, ry, rz, rings=9, seg=18):
+    """Rounded mirror housing: a loft of teardrop sections (round toward the nose, flatter at the
+    back where the glass is) from the stalk out to a domed outer end."""
+    loops = []
+    for i in range(rings):
+        t = i / (rings - 1)
+        f = math.sqrt(max(0.0, 1 - max(0.0, (t - 0.45) / 0.55) ** 2))
+        f = max(f, 0.18) * (0.82 + 0.18 * smoothstep(t / 0.35))
+        lat = side * (lat0 + (lat1 - lat0) * t)
+        loop = []
+        for j in range(seg):
+            th = 2 * math.pi * j / seg
+            c, s_ = math.cos(th), math.sin(th)
+            dy = ry * f * (c if c < 0 else 0.45 * c)  # -Y is forward: full round there
+            dz = rz * f * s_ * (1.0 if s_ > 0 else 0.85)
+            loop.append(bm.verts.new((lat, yc + dy, zc + dz)))
+        loops.append(loop)
+    for a, b in zip(loops, loops[1:]):
+        for j in range(seg):
+            k_ = (j + 1) % seg
+            bm.faces.new((a[j], a[k_], b[k_], b[j]))
+    bm.faces.new(list(reversed(loops[0])))
+    bm.faces.new(loops[-1])
+
+
 def build_mirrors(bm):
     xm = MIRROR_X if MIRROR_X is not None else WINDSCREEN[0] + 0.18  # noqa: F821
     zs = shoulder_z(xm)
@@ -681,6 +782,15 @@ def build_mirrors(bm):
     housing = [(y0 - 0.10, z0 - 0.05), (y0 + 0.06, z0 - 0.065), (y0 + 0.10, z0 - 0.01), (y0 + 0.08, z0 + 0.06),
                (y0 - 0.05, z0 + 0.07), (y0 - 0.115, z0 + 0.015)]
     sail = [(y0 - 0.13, zs + 0.005), (y0 + 0.05, zs + 0.005), (y0 - 0.09, zs + 0.085)]
+    if MIRROR_STYLE == "pod":  # noqa: F821
+        for side in (1, -1):
+            base = body_lat_at(xm, zs + 0.02)
+            lo, hi = sorted((side * (base - 0.03), side * (base + 0.03)))
+            prism(bm, [(y0 - 0.13, zs + 0.005), (y0 + 0.03, zs + 0.005), (y0 - 0.07, zs + 0.06)], "X", lo, hi)
+            lo, hi = sorted((side * (base + 0.01), side * (base + 0.07)))
+            prism(bm, [(y0 - 0.06, zs + 0.03), (y0 + 0.0, zs + 0.03), (y0 + 0.01, z0), (y0 - 0.04, z0)], "X", lo, hi)
+            mirror_pod(bm, side, base + 0.05, base + 0.22, y0 - 0.005, z0 + 0.01, 0.095, 0.058)
+        return
     for side in (1, -1):
         base = body_lat_at(xm, zs + 0.02)
         lo, hi = sorted((side * (base - 0.03), side * (base + 0.04)))

@@ -1,16 +1,16 @@
 {
  "car": "KamriTRS_v1",
  "status": "NOT FOR IMPORT (awaiting visual and integration approval)",
- "triangles_lod0": 34073,
+ "triangles_lod0": 33512,
  "lod0_budget": 60000,
  "bounds_m": {
   "min": [
-   -1.0219,
+   -1.0319,
    -2.4525,
    0.0
   ],
   "max": [
-   1.0219,
+   1.0319,
    2.5365,
    1.4514
   ]

@@ -38,7 +38,7 @@ SPEC = {
     "DOOR_LINES": ((1.96, None), (3.06, None), (3.62, 0.68)),
     "MIRROR_X": 2.10,
     "PAINT_RGB": (0.92, 0.92, 0.93),  # wind chill pearl
-    "RIM_RGB": (0.03, 0.03, 0.035), "RIM_SPOKES": 10, "RIM_PAIR": (0.0,),
+    "RIM_RGB": (0.03, 0.03, 0.035), "RIM_SPOKES": 6, "RIM_PAIR": (0.0,), "RIM_STYLE": "spoke", "RIM_DISH": 0.045,
     "ACCENT_IS_RED": True,
 }
 kit["configure"](SPEC)

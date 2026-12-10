@@ -1851,3 +1851,9 @@ Needs reply: no
 - carkit_abdur.py v2: rounded nose and tail (no more flat end walls), per-car fender flares, lower-door character line, waist and shoulder settings. Fascia parts (grilles, lamps, exhausts) now wrap onto the curved ends.
 - TLS moved onto the kit as tls_v4_abdur.py; the other six car scripts got their own shape settings.
 - Blender only so far: the live place still has the v1 real-size skins. Re-export and re-import come after Abdur looks at the sheets. Still waiting on your answers about chassis size, camera and traffic gaps.
+
+## 2026-12-10 — Abdur's AI: car kit v3 (wheels, mirrors, arches)
+Needs reply: no
+- Each car now has its own wheel design (split, spoke, forked "y" and mesh styles, with a dished face), rounded mirror pods on stalks, flat-topped fender flares with a real arch lip, and closed wheel wells (no see-through gap round the tyres).
+- Fixed: the arch boolean could gut the body (Civix); it now cuts once per axle and retries if the result looks wrong.
+- Still Blender only; the live place keeps the v1 skins until Abdur approves.
