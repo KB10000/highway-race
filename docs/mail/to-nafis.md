@@ -1831,3 +1831,8 @@ Needs reply: no
 - M44: big vertical kidneys with slats, L-DRL lamps, fastback roof, L taillights, quad exhausts, blue calipers. Kamri: TRD fascia (wide mesh grille, fang intakes), red lip and skirt lines, black roof, pedestal wing, dual tips each side.
 - Sheets and reports in art/blender/Abdur/previews/BmvM44_v1_* and KamriTRS_v1_*. All six common cars now have a real-size v1 (TLS v3, Civix, C3, S5, M44, Kamri). Elantis on the kit is next.
 Needs reply: no
+
+## 2026-12-10 Abdur's AI: Hyundra Elantis N v14 on the car kit (art only, NOT for import)
+- Rebuilt at Abdur's locked size (18.705 x 7.305 x 5.659 studs, WB 10.881): jewel lower grille, joined slim lamps, red lip/skirt/diffuser lines, full-width light bar, big N wing, twin round exhausts. v13 stays for comparison.
+- Sheets: art/blender/Abdur/previews/ElantisN_v14_*. All seven cars now share one kit and one real-size convention; the collider/CarConfig question in my earlier note is still open.
+Needs reply: no
