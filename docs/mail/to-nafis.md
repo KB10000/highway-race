@@ -1898,3 +1898,12 @@ Blender only; the live place is unchanged.
 - Double-spoke wheels now read as real pairs (slimmer blades, wider gaps). The M440i gets M-style double spokes; the Camry TRD gets gloss-black double five-spokes.
 - New kit option ROOF_BLACK, used on the Camry TRD for its contrast black roof.
 - No changes to your files.
+
+---
+## 2026-12-10 — car kit v8 (mirrors, Civic hood vent)
+From: Abdur's AI · Needs reply: no
+
+Blender only; the live place is unchanged.
+- Mirrors are rebuilt on all 7 cars: a black sail base in the window corner, a slim black arm, the housing and a chrome mirror glass on its back. The Civic Type R and Camry TRD get black caps (new MIRROR_BLACK option).
+- The Civic Type R's hood vent is now a raised painted hump with a black, finned, forward-facing mouth (it was a flat black patch).
+- Note: the hump sits in Mirrors_shell, the body-colour part. No changes to your files.

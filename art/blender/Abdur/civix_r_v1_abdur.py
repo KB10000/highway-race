@@ -10,6 +10,7 @@ slim headlights, C-shaped taillights, triple centre exhaust, red front lip, side
 Render: blender-launcher.exe --background --factory-startup --python art/blender/Abdur/render_car_abdur.py -- civix_r_v1_abdur.py
 """
 
+import math
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -45,7 +46,7 @@ SPEC = {
     "DOOR_LINES": ((1.44, None), (2.69, None), (3.40, 0.60)),
     "MIRROR_X": 1.54,
     "PAINT_RGB": (0.90, 0.90, 0.92),  # Championship White
-    "RIM_RGB": (0.045, 0.045, 0.05), "RIM_SPOKES": 10, "RIM_PAIR": (0.0,), "RIM_STYLE": "spoke", "RIM_DISH": 0.05,
+    "RIM_RGB": (0.045, 0.045, 0.05), "RIM_SPOKES": 10, "RIM_PAIR": (0.0,), "RIM_STYLE": "spoke", "RIM_DISH": 0.05, "MIRROR_BLACK": True,
     "ACCENT_IS_RED": True,
 }
 kit["configure"](SPEC)
@@ -128,8 +129,28 @@ def build_rear(sol, shl):
 
 
 def build_extra(sol, shl):
-    # hood vent and side skirts
-    k["top_patch"](shl["Trim"], 0.50, 0.85, -0.15, 0.15, d=0.006)
+    # v8 FL5 hood vent: a painted hump rising out of the hood, open at the front in a black,
+    # forward-facing mouth with vertical fins
+    y, ts, ss = k["y_of"], k["top_surface_z"], k["smoothstep"]
+    xa, xb, half, hmax = 0.56, 0.90, 0.17, 0.032
+
+    def hump(x, lt):
+        return hmax * (1 - ss((x - xa) / (xb - xa))) * math.cos(0.5 * math.pi * min(1.0, abs(lt) / half)) ** 0.6
+
+    xs, ls = k["linspace"](xa, xb, 10), k["linspace"](-half, half, 13)
+    grid = [[shl["Mirrors"].verts.new((lt, y(x), ts(x, lt) + 0.002 + hump(x, lt))) for lt in ls] for x in xs]
+    for i in range(len(xs) - 1):
+        for j in range(len(ls) - 1):
+            shl["Mirrors"].faces.new((grid[i][j], grid[i][j + 1], grid[i + 1][j + 1], grid[i + 1][j]))
+    mouth = [shl["Trim"].verts.new((lt, y(xa) - 0.001, ts(xa, lt) + 0.002)) for lt in ls]
+    lip = [shl["Trim"].verts.new((lt, y(xa) - 0.001, ts(xa, lt) + 0.002 + hump(xa, lt))) for lt in ls]
+    for j in range(len(ls) - 1):
+        shl["Trim"].faces.new((mouth[j], mouth[j + 1], lip[j + 1], lip[j]))  # faces forward
+    for lt in (-0.09, -0.03, 0.03, 0.09):  # fins in the mouth
+        z0 = ts(xa, lt)
+        k["prism"](sol["Trim"], [(y(xa) - 0.004, z0), (y(xa) + 0.05, z0), (y(xa) + 0.05, z0 + 0.02),
+                                 (y(xa) - 0.004, z0 + hump(xa, lt) - 0.002)], "X", lt - 0.004, lt + 0.004)
+    # side skirts
     for side in (1, -1):
         k["side_strip"](shl["Trim"], k["linspace"](1.35, 3.30, 10), lambda x: k["bottom_z"](x) + 0.005,
                         lambda x: k["bottom_z"](x) + 0.07, side, d=0.006)

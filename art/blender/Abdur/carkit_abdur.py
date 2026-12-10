@@ -56,7 +56,7 @@ DEFAULTS = {
     # 5 character line, 6 under-shoulder, 7 shoulder / fender top, 8 hood edge or glass base,
     # 9 hood crease or roof rail, 10 inner hood. SECTION_FN(x, pts) -> pts lets a car sculpt its
     # own section (power domes, flat flanks, boxy arches). SMOOTH_ANGLE = auto-sharp angle.
-    "HARD": (), "SECTION_FN": None, "SMOOTH_ANGLE": 30.0, "DLO_STYLE": "black", "ANTENNA": True, "FUEL_DOOR": True, "LUG_NUTS": 5, "COWL_WIDE": 1.0, "COWL_RUN": 0.55, "ROOF_BLACK": False,
+    "HARD": (), "SECTION_FN": None, "SMOOTH_ANGLE": 30.0, "DLO_STYLE": "black", "ANTENNA": True, "FUEL_DOOR": True, "LUG_NUTS": 5, "COWL_WIDE": 1.0, "COWL_RUN": 0.55, "ROOF_BLACK": False, "MIRROR_BLACK": False,
 }
 
 
@@ -1033,7 +1033,7 @@ def mirror_pod(bm, side, lat0, lat1, yc, zc, ry, rz, rings=9, seg=18):
     bm.faces.new(loops[-1])
 
 
-def build_mirrors(bm):
+def build_mirrors(bm, sol=None):
     xm = MIRROR_X if MIRROR_X is not None else WINDSCREEN[0] + 0.18  # noqa: F821
     zs = shoulder_z(xm)
     y0, z0 = y_of(xm + 0.02), zs + 0.085
@@ -1041,13 +1041,25 @@ def build_mirrors(bm):
                (y0 - 0.05, z0 + 0.07), (y0 - 0.115, z0 + 0.015)]
     sail = [(y0 - 0.13, zs + 0.005), (y0 + 0.05, zs + 0.005), (y0 - 0.09, zs + 0.085)]
     if MIRROR_STYLE == "pod":  # noqa: F821
+        # v8: black sail base filling the front corner of the side glass, a slim black arm, the
+        # housing (body colour, or black on cars that have black caps) and a mirror glass on its back
+        dark = sol["Trim"] if sol else bm
+        cap = dark if MIRROR_BLACK else bm  # noqa: F821
         for side in (1, -1):
             base = body_lat_at(xm, zs + 0.02)
-            lo, hi = sorted((side * (base - 0.03), side * (base + 0.03)))
-            prism(bm, [(y0 - 0.13, zs + 0.005), (y0 + 0.03, zs + 0.005), (y0 - 0.07, zs + 0.06)], "X", lo, hi)
-            lo, hi = sorted((side * (base + 0.01), side * (base + 0.07)))
-            prism(bm, [(y0 - 0.06, zs + 0.03), (y0 + 0.0, zs + 0.03), (y0 + 0.01, z0), (y0 - 0.04, z0)], "X", lo, hi)
-            mirror_pod(bm, side, base + 0.05, base + 0.22, y0 - 0.005, z0 + 0.01, 0.095, 0.058)
+            lo, hi = sorted((side * (base - 0.035), side * (base + 0.012)))
+            prism(dark, [(y0 - 0.12, zs + 0.004), (y0 + 0.05, zs + 0.004), (y0 + 0.03, zs + 0.03),
+                         (y0 - 0.10, zs + 0.10)], "X", lo, hi)
+            lo, hi = sorted((side * (base + 0.005), side * (base + 0.07)))
+            prism(dark, [(y0 - 0.045, zs + 0.035), (y0 + 0.0, zs + 0.035), (y0 + 0.005, z0 - 0.02),
+                         (y0 - 0.03, z0 - 0.01)], "X", lo, hi)
+            yc, zc = y0 - 0.005, z0 + 0.01
+            mirror_pod(cap, side, base + 0.05, base + 0.22, yc, zc, 0.095, 0.058)
+            if sol:
+                g = [(base + 0.075, zc - 0.036), (base + 0.155, zc - 0.036), (base + 0.172, zc - 0.018),
+                     (base + 0.172, zc + 0.030), (base + 0.150, zc + 0.044), (base + 0.075, zc + 0.044)]
+                g = [(side * u, v) for u, v in g]
+                prism(sol["Chrome"], g if side > 0 else list(reversed(g)), "Y", yc + 0.030, yc + 0.044)
         return
     for side in (1, -1):
         base = body_lat_at(xm, zs + 0.02)
@@ -1226,7 +1238,7 @@ def run(build_front, build_rear, build_extra=None, out_dir=None):
 
     sol = {n: bmesh.new() for n in PART_NAMES}
     shl = {n: bmesh.new() for n in PART_NAMES}
-    build_mirrors(sol["Mirrors"])
+    build_mirrors(sol["Mirrors"], sol)
     build_door_lines(shl["Trim"], sol)
     build_window_trim(shl["Chrome" if DLO_STYLE == "chrome" else "Trim"], shl["Trim"])  # noqa: F821
     build_details(sol, shl)
