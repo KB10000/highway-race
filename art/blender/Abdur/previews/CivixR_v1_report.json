@@ -1,7 +1,7 @@
 {
  "car": "CivixR_v1",
  "status": "NOT FOR IMPORT (awaiting visual and integration approval)",
- "triangles_lod0": 45642,
+ "triangles_lod0": 44122,
  "lod0_budget": 60000,
  "bounds_m": {
   "min": [
