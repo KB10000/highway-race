@@ -1,0 +1,621 @@
+"""Car kit (Abdur, 2026-12-10): the generic half of the TLS v3 build, reusable for every car.
+
+A car script fills a SPEC dict (real dimensions in metres, sculpted side profile, plan, belt, glass
+ranges, wheel style) and writes its own front / rear fascia builders with the helpers here.
+Lessons baked in (memory/car-modelling-lessons.md):
+  * hand-sculpted side profile, Catmull-Rom smoothed (never the auto trace)
+  * sections = lower body + shoulder crease + greenhouse with tumblehome, blended into a creased
+    hood / deck where there is no cabin; fast nose-corner taper in plan
+  * details placed from the body surface (body_lat_at, top_surface_z), never fixed boxes
+  * closed solids get recalculated normals; open shells are wound outward by construction
+  * smooth shading with sharp-by-angle; clay renders are the gate; LODs only after approval
+Blender: 1 unit = 1 m, nose -Y, Z up, origin on the ground midway between the axles.
+Game: 4 studs per metre, real size; part names follow the CarBuilder contract.
+
+Use (from a car script):
+    kit = {"__name__": "carkit", "__file__": KIT}; exec(compile(open(KIT).read(), KIT, "exec"), kit)
+    kit["configure"](SPEC); kit["run"](build_front, build_rear, build_extra)
+"""
+
+import json
+import math
+import os
+
+import bmesh
+import bpy
+from mathutils import Matrix
+
+STUDS = 4.0
+DEFAULTS = {
+    "SILL": 0.17, "NOSE_LIFT": 0.07, "TAIL_LIFT": 0.13, "NOSE_K": 0.62, "NOSE_RUN": 1.0,
+    "TAIL_ROUND": 0.15, "HOOD_DROP": 0.05, "TUMBLE_BASE": 0.90, "TUMBLE_RAIL": 0.70,
+    "N_ST": 130, "PAINT_RGB": (0.86, 0.87, 0.89), "RIM_RGB": (0.20, 0.21, 0.23), "CALIPER_RGB": (0.78, 0.05, 0.05),
+    "RIM_SPOKES": 5, "RIM_PAIR": (-0.13, 0.13), "MIRROR_X": None, "DOOR_LINES": (), "SIDE_GLASS": (),
+    "BPILLAR": None, "ACCENT_IS_RED": False,
+}
+
+
+def configure(spec):
+    g = globals()
+    g.update(DEFAULTS)
+    g.update(spec)
+    g["X_FRONT"] = FRONT_OH  # noqa: F821  (set by the spec)
+    g["X_REAR"] = FRONT_OH + WB  # noqa: F821
+    g["X_MID"] = (g["X_FRONT"] + g["X_REAR"]) / 2
+    g["WHEEL_Z"] = TYRE_R  # noqa: F821
+    g["STATIONS"] = [L * i / (N_ST - 1) for i in range(N_ST)]  # noqa: F821
+    _make_materials()
+
+
+def y_of(x):
+    """Metres from the nose -> Blender Y (nose toward -Y, origin at the axle midpoint)."""
+    return x - X_MID
+
+
+def smoothstep(t):
+    t = max(0.0, min(1.0, t))
+    return t * t * (3 - 2 * t)
+
+
+def linspace(a, b, n):
+    return [a + (b - a) * i / (n - 1) for i in range(n)]
+
+
+# ---- materials
+def mat(name, rgb, metal=0.0, rough=0.5):
+    m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    m.use_nodes = True
+    bsdf = m.node_tree.nodes.get("Principled BSDF")
+    if bsdf:
+        bsdf.inputs["Base Color"].default_value = (*rgb, 1.0)
+        bsdf.inputs["Metallic"].default_value = metal
+        bsdf.inputs["Roughness"].default_value = rough
+    m.diffuse_color = (*rgb, 1.0)
+    return m
+
+
+def _make_materials():
+    g = globals()
+    g["PAINT"] = mat("Paint", PAINT_RGB, 0.2, 0.25)  # noqa: F821
+    g["GLASS"] = mat("Glass", (0.06, 0.08, 0.10), 0.1, 0.05)
+    g["TRIM"] = mat("Trim", (0.025, 0.025, 0.03), 0.0, 0.4)
+    g["CHROME"] = mat("Chrome", (0.72, 0.73, 0.76), 1.0, 0.15)
+    g["RED"] = mat("Red", CALIPER_RGB, 0.0, 0.4)  # noqa: F821
+    g["ACCENT_RED"] = mat("AccentRed", (0.80, 0.04, 0.05), 0.0, 0.35)
+    g["RIM"] = mat("RimFinish", RIM_RGB, 0.6, 0.35)  # noqa: F821
+    g["TYRE"] = mat("Tyre", (0.035, 0.035, 0.04), 0.0, 0.9)
+    g["LAMP"] = mat("Lamp", (0.88, 0.92, 0.97), 0.0, 0.1)
+    g["TAIL"] = mat("Tail", (0.62, 0.03, 0.04), 0.0, 0.15)
+    g["INTERIOR"] = mat("Interior", (0.07, 0.07, 0.08), 0.0, 0.8)
+
+
+def clear():
+    for o in list(bpy.data.objects):
+        bpy.data.objects.remove(o, do_unlink=True)
+    for m in list(bpy.data.meshes):
+        if m.users == 0:
+            bpy.data.meshes.remove(m)
+
+
+def shade_smooth(ob, angle_deg=30.0):
+    me = ob.data
+    me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
+    try:
+        me.set_sharp_from_angle(angle=math.radians(angle_deg))
+    except AttributeError:
+        pass
+    me.update()
+
+
+def link(name, bm, material, recalc=True, smooth=False):
+    if recalc:
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    me = bpy.data.meshes.new(name)
+    bm.normal_update()
+    bm.to_mesh(me)
+    bm.free()
+    me.validate()
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(ob)
+    me.materials.append(material)
+    if smooth:
+        shade_smooth(ob)
+    return ob
+
+
+def join(target, others):
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in others:
+        o.select_set(True)
+    target.select_set(True)
+    bpy.context.view_layer.objects.active = target
+    bpy.ops.object.join()
+    return target
+
+
+# ---- body shape
+def catmull(pts, x):
+    if x <= pts[0][0]:
+        return pts[0][1]
+    if x >= pts[-1][0]:
+        return pts[-1][1]
+    i = 0
+    while i < len(pts) - 2 and pts[i + 1][0] < x:
+        i += 1
+    p0, p1, p2, p3 = pts[max(0, i - 1)], pts[i], pts[i + 1], pts[min(len(pts) - 1, i + 2)]
+    t = (x - p1[0]) / max(1e-9, p2[0] - p1[0])
+    return 0.5 * (
+        2 * p1[1]
+        + (-p0[1] + p2[1]) * t
+        + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t * t
+        + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t**3
+    )
+
+
+def top_z(x):
+    return catmull(SIDE_TOP, x)  # noqa: F821
+
+
+def bottom_z(x):
+    return SILL + NOSE_LIFT * smoothstep((0.40 - x) / 0.35) + TAIL_LIFT * smoothstep((x - (L - 0.45)) / 0.40)  # noqa: F821
+
+
+def half_width(x):
+    if x < NOSE_RUN:  # noqa: F821
+        k = NOSE_K + (1.0 - NOSE_K) * (1 - (1 - x / NOSE_RUN) ** 5)  # noqa: F821
+    else:
+        k = catmull(PLAN_REAR, x)  # noqa: F821
+    t = max(0.0, (x - (L - TAIL_ROUND)) / TAIL_ROUND)  # noqa: F821
+    k *= 1.0 - 0.08 * t * t
+    return 0.5 * W * k  # noqa: F821
+
+
+def belt_z(x):
+    z0, rise, x0, run = BELT  # noqa: F821
+    return z0 + rise * smoothstep((x - x0) / run)
+
+
+def shoulder_z(x):
+    return min(belt_z(x), top_z(x) - HOOD_DROP)  # noqa: F821
+
+
+def greenhouse(x):
+    return smoothstep((top_z(x) - shoulder_z(x) - 0.06) / 0.22)
+
+
+N_CTRL = 12
+I_SHOULDER, I_BASE, I_RAIL = 7, 8, 9
+SUB = 3
+M = (N_CTRL - 1) * SUB + 1
+K = 2 * M - 2
+
+
+def control_half(x):
+    hw, zb, zt, zs, g = half_width(x), bottom_z(x), top_z(x), shoulder_z(x), greenhouse(x)
+    zw = zb + 0.55 * (zs - zb)
+    pts = [
+        (0.0, zb), (0.78 * hw, zb), (0.93 * hw, zb + 0.05), (0.985 * hw, zb + 0.40 * (zw - zb)), (hw, zw),
+        (0.99 * hw, zw + 0.55 * (zs - zw)), (0.968 * hw, zs - 0.012), (0.945 * hw, zs),
+    ]
+    hood = [(0.80 * hw, zs + 0.30 * (zt - zs)), (0.52 * hw, zs + 0.90 * (zt - zs)),
+            (0.28 * hw, zs + 0.97 * (zt - zs)), (0.0, zt)]
+    cabin = [(TUMBLE_BASE * hw, zs + 0.03), (TUMBLE_RAIL * hw, zt - 0.06), (0.38 * hw, zt - 0.012), (0.0, zt)]  # noqa: F821
+    for (hx, hz), (cx, cz) in zip(hood, cabin):
+        pts.append((hx + (cx - hx) * g, hz + (cz - hz) * g))
+    return pts
+
+
+def _cr(p0, p1, p2, p3, t):
+    return tuple(
+        0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t**3)
+        for a, b, c, d in zip(p0, p1, p2, p3)
+    )
+
+
+def dense_half(x):
+    c = control_half(x)
+    ext = [(-c[1][0], c[1][1])] + c + [(-c[-2][0], c[-2][1])]
+    out = []
+    for i in range(len(c) - 1):
+        for s in range(SUB):
+            px, pz = _cr(ext[i], ext[i + 1], ext[i + 2], ext[i + 3], s / SUB)
+            out.append((max(0.0, px) if out else 0.0, pz))
+    out.append(c[-1])
+    return out
+
+
+def ring(x):
+    h = dense_half(x)
+    return h + [(-px, pz) for px, pz in reversed(h[1:-1])]
+
+
+def body_lat_at(x, z):
+    h = dense_half(x)
+    best = 0.0
+    for (x0, z0), (x1, z1) in zip(h, h[1:]):
+        if (z0 - z) * (z1 - z) <= 0 and z0 != z1:
+            best = max(best, x0 + (x1 - x0) * (z - z0) / (z1 - z0))
+    return best
+
+
+def top_surface_z(x, lat):
+    h = dense_half(x)[I_SHOULDER * SUB :]
+    lat = abs(lat)
+    for (x0, z0), (x1, z1) in zip(h, h[1:]):
+        if (x0 - lat) * (x1 - lat) <= 0 and x0 != x1:
+            return z0 + (z1 - z0) * (lat - x0) / (x1 - x0)
+    return top_z(x)
+
+
+def build_body():
+    bm = bmesh.new()
+    rings = [[bm.verts.new((px, y_of(x), pz)) for px, pz in ring(x)] for x in STATIONS]  # noqa: F821
+    for a, b in zip(rings, rings[1:]):
+        for j in range(K):
+            jn = (j + 1) % K
+            bm.faces.new((a[j], a[jn], b[jn], b[j]))
+    bm.faces.new(list(reversed(rings[0])))
+    bm.faces.new(rings[-1])
+    return bm
+
+
+def band(bm, x0, x1, js, d=0.004):
+    rows = []
+    for x in STATIONS:  # noqa: F821
+        if x0 <= x <= x1:
+            r = ring(x)
+            zc = 0.5 * (bottom_z(x) + top_z(x))
+            row = []
+            for j in js:
+                px, pz = r[j]
+                n = math.hypot(px, pz - zc) or 1.0
+                row.append(bm.verts.new((px + px / n * d, y_of(x), pz + (pz - zc) / n * d)))
+            rows.append(row)
+    for a, b in zip(rows, rows[1:]):
+        for j in range(len(js) - 1):
+            bm.faces.new((a[j], b[j], b[j + 1], a[j + 1]))
+
+
+JB, JR = I_BASE * SUB, I_RAIL * SUB
+SIDE_R = list(range(JB + 1, JR))
+SIDE_L = sorted(K - j for j in SIDE_R)
+TOP_SPAN = list(range(JR + 1, K - JR))
+
+
+def build_glass():
+    bm = bmesh.new()
+    band(bm, *WINDSCREEN, TOP_SPAN)  # noqa: F821
+    band(bm, *REAR_GLASS, TOP_SPAN)  # noqa: F821
+    for x0, x1 in SIDE_GLASS:  # noqa: F821
+        band(bm, x0, x1, SIDE_R)
+        band(bm, x0, x1, SIDE_L)
+    return bm
+
+
+# ---- primitives
+def cylinder(bm, radius, depth, axis, centre, segments=32):
+    res = bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=segments,
+                                radius1=radius, radius2=radius, depth=depth)
+    if axis == "X":
+        bmesh.ops.transform(bm, matrix=Matrix.Rotation(math.pi / 2, 4, "Y"), verts=res["verts"])
+    elif axis == "Y":
+        bmesh.ops.transform(bm, matrix=Matrix.Rotation(math.pi / 2, 4, "X"), verts=res["verts"])
+    bmesh.ops.translate(bm, verts=res["verts"], vec=centre)
+
+
+def prism(bm, poly, axis, a0, a1):
+    """Closed extrusion. axis 'Y': poly in (x, z), y a0..a1. 'X': poly in (y, z), x a0..a1."""
+    def p(u, v, a):
+        return (u, a, v) if axis == "Y" else (a, u, v)
+
+    v0 = [bm.verts.new(p(u, v, a0)) for u, v in poly]
+    v1 = [bm.verts.new(p(u, v, a1)) for u, v in poly]
+    bm.faces.new(v0)
+    bm.faces.new(list(reversed(v1)))
+    for i in range(len(poly)):
+        j = (i + 1) % len(poly)
+        bm.faces.new((v0[i], v0[j], v1[j], v1[i]))
+
+
+def box(bm, size, centre):
+    res = bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.scale(bm, verts=res["verts"], vec=size)
+    bmesh.ops.translate(bm, verts=res["verts"], vec=centre)
+
+
+# ---- wheels
+def wheel_centres():
+    return {
+        "FL": (-TRACK_F / 2, y_of(X_FRONT), WHEEL_Z),  # noqa: F821
+        "FR": (TRACK_F / 2, y_of(X_FRONT), WHEEL_Z),  # noqa: F821
+        "RL": (-TRACK_R / 2, y_of(X_REAR), WHEEL_Z),  # noqa: F821
+        "RR": (TRACK_R / 2, y_of(X_REAR), WHEEL_Z),  # noqa: F821
+    }
+
+
+def add_tyre(bm, c):
+    cx, cy, cz = c
+    w = TYRE_W / 2  # noqa: F821
+    side = TYRE_R - RIM_R  # noqa: F821
+    prof = [(RIM_R + 0.003, -w + 0.005), (TYRE_R - 0.55 * side, -w), (TYRE_R - 0.015, -w + 0.008),  # noqa: F821
+            (TYRE_R, -w + 0.035), (TYRE_R, w - 0.035), (TYRE_R - 0.015, w - 0.008),  # noqa: F821
+            (TYRE_R - 0.55 * side, w), (RIM_R + 0.003, w - 0.005)]  # noqa: F821
+    seg = 48
+    rings = []
+    for i in range(seg):
+        a = 2 * math.pi * i / seg
+        rings.append([bm.verts.new((cx + lw, cy + r * math.cos(a), cz + r * math.sin(a))) for r, lw in prof])
+    for i in range(seg):
+        a, b = rings[i], rings[(i + 1) % seg]
+        for j in range(len(prof) - 1):
+            bm.faces.new((a[j], a[j + 1], b[j + 1], b[j]))
+        bm.faces.new((a[-1], a[0], b[0], b[-1]))
+
+
+def rim_face(c, s):
+    return c[0] + s * (TYRE_W / 2 - 0.035)  # noqa: F821
+
+
+def add_rim_solids(bm, c, s):
+    cx, cy, cz = c
+    face = rim_face(c, s)
+    for i in range(RIM_SPOKES):  # noqa: F821
+        base = 2 * math.pi * i / RIM_SPOKES + math.pi / 2  # noqa: F821
+        for off in RIM_PAIR:  # noqa: F821
+            a = base + off
+            ca, sa = math.cos(a), math.sin(a)
+            pa, pb = -sa, ca
+            r0, r1 = 0.070, RIM_R - 0.018  # noqa: F821
+            w0, w1 = (0.022, 0.016) if len(RIM_PAIR) > 1 else (0.030, 0.020)  # noqa: F821
+            poly = [(cy + r0 * ca - w0 * pa, cz + r0 * sa - w0 * pb), (cy + r1 * ca - w1 * pa, cz + r1 * sa - w1 * pb),
+                    (cy + r1 * ca + w1 * pa, cz + r1 * sa + w1 * pb), (cy + r0 * ca + w0 * pa, cz + r0 * sa + w0 * pb)]
+            prism(bm, poly, "X", face - s * 0.030, face)
+    cylinder(bm, 0.078, 0.040, "X", (face - s * 0.015, cy, cz), segments=24)
+
+
+def add_rim_shells(bm, c, s):
+    cx, cy, cz = c
+    face = rim_face(c, s)
+    seg = 40
+    lo, hi = sorted((cx - s * 0.10, face))
+
+    def circle(lat, r):
+        return [bm.verts.new((lat, cy + r * math.cos(2 * math.pi * i / seg), cz + r * math.sin(2 * math.pi * i / seg)))
+                for i in range(seg)]
+
+    a_ring, b_ring = circle(lo, RIM_R - 0.004), circle(hi, RIM_R - 0.004)  # noqa: F821
+    for i in range(seg):
+        n = (i + 1) % seg
+        bm.faces.new((a_ring[i], b_ring[i], b_ring[n], a_ring[n]))
+    inner, outer = circle(face, RIM_R - 0.022), circle(face, RIM_R + 0.006)  # noqa: F821
+    for i in range(seg):
+        n = (i + 1) % seg
+        quad = (inner[i], outer[i], outer[n], inner[n])
+        bm.faces.new(quad if s > 0 else tuple(reversed(quad)))
+
+
+def add_brake(bm_disc, bm_cal, c, s):
+    cx, cy, cz = c
+    cylinder(bm_disc, 0.165, 0.028, "X", (cx - s * 0.02, cy, cz), segments=36)
+    box(bm_cal, (0.085, 0.11, 0.11), (cx, cy + 0.105, cz + 0.105))
+
+
+def cut_arches(body_obj):
+    for name, (cx, cy, cz) in wheel_centres().items():
+        cut = bmesh.new()
+        cylinder(cut, TYRE_R + 0.045, 2.6, "X", (0.0, cy, cz), segments=48)  # noqa: F821
+        me = bpy.data.meshes.new(f"ArchCut_{name}")
+        cut.to_mesh(me)
+        cut.free()
+        tool = bpy.data.objects.new(me.name, me)
+        bpy.context.collection.objects.link(tool)
+        bpy.context.view_layer.objects.active = body_obj
+        mod = body_obj.modifiers.new(f"Arch{name}", "BOOLEAN")
+        mod.operation = "DIFFERENCE"
+        mod.object = tool
+        mod.solver = "EXACT"
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+        bpy.data.objects.remove(tool, do_unlink=True)
+        bpy.data.meshes.remove(me)
+
+
+def add_arch_liners(bm):
+    for name, (cx, cy, cz) in wheel_centres().items():
+        s = 1 if cx > 0 else -1
+        x_car = X_FRONT if name[0] == "F" else X_REAR  # noqa: F821
+        lo, hi = sorted((s * (abs(cx) - 0.22), s * 0.90 * half_width(x_car)))
+        r = TYRE_R + 0.040  # noqa: F821
+        seg = 28
+        angs = [math.radians(-25 + 230 * i / seg) for i in range(seg + 1)]
+        a_row = [bm.verts.new((lo, cy + r * math.cos(t), cz + r * math.sin(t))) for t in angs]
+        b_row = [bm.verts.new((hi, cy + r * math.cos(t), cz + r * math.sin(t))) for t in angs]
+        for i in range(seg):
+            bm.faces.new((a_row[i], b_row[i], b_row[i + 1], a_row[i + 1]))
+
+
+# ---- surface-placed helpers
+def side_strip(bm, xs, zlo, zhi, side, d=0.004):
+    """Open strip on the body side, normals outward. xs ascending; zlo/zhi are functions of x."""
+    rows = []
+    for x in xs:
+        lo, hi = zlo(x), zhi(x)
+        rows.append((bm.verts.new((side * (body_lat_at(x, lo) + d), y_of(x), lo)),
+                     bm.verts.new((side * (body_lat_at(x, hi) + d), y_of(x), hi))))
+    for (a0, a1), (b0, b1) in zip(rows, rows[1:]):
+        quad = (a0, b0, b1, a1)
+        bm.faces.new(quad if side > 0 else tuple(reversed(quad)))
+
+
+def top_patch(bm, x0, x1, lat0, lat1, d=0.004, nx=8, nl=6):
+    """Open patch on the upper surface (hood, roof, deck), normals up."""
+    xs, ls = linspace(x0, x1, nx), linspace(lat0, lat1, nl)
+    grid = [[bm.verts.new((lt, y_of(x), top_surface_z(x, lt) + d)) for lt in ls] for x in xs]
+    for i in range(nx - 1):
+        for j in range(nl - 1):
+            bm.faces.new((grid[i][j], grid[i][j + 1], grid[i + 1][j + 1], grid[i + 1][j]))
+
+
+def on_face(bm, poly_xz, x_station, proud, mirror=True):
+    """Closed prism on the nose (x=0) or tail (x=L) end face, `proud` metres out of it."""
+    y = y_of(x_station)
+    out = -1 if x_station < L / 2 else 1  # noqa: F821
+    for side in ((1, -1) if mirror else (1,)):
+        pts = [(side * u, v) for u, v in poly_xz]
+        prism(bm, pts, "Y", y - out * 0.004, y + out * proud)
+
+
+def pattern_in(bm, outline, x_station, cell, size, proud, kind="diamond", centre=None):
+    """Fill an end-face outline with raised cells: radial diamonds or honeycomb hexagons."""
+    def inside(px, pz):
+        hit = False
+        for (x0, z0), (x1, z1) in zip(outline, outline[1:] + outline[:1]):
+            if (z0 > pz) != (z1 > pz) and px < x0 + (x1 - x0) * (pz - z0) / (z1 - z0):
+                hit = not hit
+        return hit
+
+    xs = [p[0] for p in outline]
+    zs = [p[1] for p in outline]
+    cz = centre[1] if centre else 0.5 * (min(zs) + max(zs))
+    y = y_of(x_station)
+    out = -1 if x_station < L / 2 else 1  # noqa: F821
+    rows = int((max(zs) - min(zs)) / (cell * 0.866)) + 2
+    cols = int((max(xs) - min(xs)) / cell) + 2
+    for iz in range(rows):
+        for ix in range(-cols, cols + 1):
+            px = ix * cell + (cell / 2 if iz % 2 else 0.0)
+            pz = min(zs) + iz * cell * 0.866
+            if centre and math.hypot(px - centre[0], pz - centre[1]) < 0.085:
+                continue
+            if kind == "diamond":
+                ang = math.atan2(pz - cz, px - (centre[0] if centre else 0.0))
+                ca, sa = math.cos(ang), math.sin(ang)
+                poly = [(px + size * ca, pz + size * sa), (px - 0.5 * size * sa, pz + 0.5 * size * ca),
+                        (px - size * ca, pz - size * sa), (px + 0.5 * size * sa, pz - 0.5 * size * ca)]
+            else:
+                poly = [(px + size * math.cos(math.radians(30 + 60 * k)), pz + size * math.sin(math.radians(30 + 60 * k)))
+                        for k in range(6)]
+            if all(inside(u, v) for u, v in poly):
+                prism(bm, poly, "Y", y + out * 0.004, y + out * proud)
+
+
+def build_mirrors(bm):
+    xm = MIRROR_X if MIRROR_X is not None else WINDSCREEN[0] + 0.18  # noqa: F821
+    zs = shoulder_z(xm)
+    y0, z0 = y_of(xm + 0.02), zs + 0.085
+    housing = [(y0 - 0.10, z0 - 0.035), (y0 + 0.06, z0 - 0.05), (y0 + 0.10, z0 - 0.005), (y0 + 0.08, z0 + 0.045),
+               (y0 - 0.05, z0 + 0.055), (y0 - 0.115, z0 + 0.01)]
+    sail = [(y0 - 0.13, zs + 0.005), (y0 + 0.05, zs + 0.005), (y0 - 0.09, zs + 0.085)]
+    for side in (1, -1):
+        base = body_lat_at(xm, zs + 0.02)
+        lo, hi = sorted((side * (base - 0.03), side * (base + 0.04)))
+        prism(bm, sail, "X", lo, hi)
+        lo, hi = sorted((side * (base + 0.02), side * (base + 0.21)))
+        prism(bm, housing, "X", lo, hi)
+
+
+def build_door_lines(shl_trim):
+    for side in (1, -1):
+        for xc, zlo in DOOR_LINES:  # noqa: F821
+            lo = (lambda x: bottom_z(x) + 0.07) if zlo is None else (lambda x, z=zlo: z)
+            side_strip(shl_trim, [xc - 0.003, xc + 0.003], lo, lambda x: shoulder_z(x) - 0.01, side, d=0.0015)
+    if BPILLAR:  # noqa: F821
+        band(shl_trim, *BPILLAR, SIDE_R, d=0.003)  # noqa: F821
+        band(shl_trim, *BPILLAR, SIDE_L, d=0.003)  # noqa: F821
+
+
+def build_interior(bm):
+    xw = WINDSCREEN[0]  # noqa: F821
+    for side in (1, -1):
+        box(bm, (0.50, 0.55, 0.50), (side * 0.37, y_of(xw + 0.62), SILL + 0.38))  # noqa: F821
+    box(bm, (1.25, 0.50, 0.45), (0.0, y_of(xw + 1.48), SILL + 0.35))  # noqa: F821
+    box(bm, (1.35, 0.32, 0.12), (0.0, y_of(xw + 0.16), shoulder_z(xw + 0.16) - 0.12))
+
+
+def report(objs):
+    tris = 0
+    lo, hi = [1e9] * 3, [-1e9] * 3
+    for o in objs:
+        o.data.calc_loop_triangles()
+        tris += len(o.data.loop_triangles)
+        for v in o.data.vertices:
+            for i in range(3):
+                lo[i] = min(lo[i], v.co[i])
+                hi[i] = max(hi[i], v.co[i])
+
+    def roblox(p):  # locked conversion: (X, Y, Z) -> (-4X, 4Z, 4Y)
+        return [round(-STUDS * p[0], 3), round(STUDS * p[2], 3), round(STUDS * p[1], 3)]
+
+    return {
+        "car": NAME,  # noqa: F821
+        "status": "NOT FOR IMPORT (awaiting visual and integration approval)",
+        "triangles_lod0": tris,
+        "lod0_budget": 60000,
+        "bounds_m": {"min": [round(v, 4) for v in lo], "max": [round(v, 4) for v in hi]},
+        "target_studs": {"length": round(STUDS * L, 3), "body_width": round(STUDS * W, 3),  # noqa: F821
+                         "height": round(STUDS * H, 3), "wheelbase": round(STUDS * WB, 3),  # noqa: F821
+                         "track_f": round(STUDS * TRACK_F, 3), "track_r": round(STUDS * TRACK_R, 3),  # noqa: F821
+                         "tyre_dia": round(STUDS * 2 * TYRE_R, 3), "tyre_w": round(STUDS * TYRE_W, 3)},  # noqa: F821
+        "wheel_centres_roblox_studs": {k: roblox(v) for k, v in wheel_centres().items()},
+        "parts": sorted(o.name for o in objs),
+    }
+
+
+PART_NAMES = ("Headlights", "Taillights", "Trim", "Chrome", "Spoiler", "GrilleMesh", "Accents", "Mirrors")
+
+
+def part_materials():
+    return {"Headlights": LAMP, "Taillights": TAIL, "Trim": TRIM, "Chrome": CHROME, "Spoiler": TRIM,  # noqa: F821
+            "GrilleMesh": TRIM, "Accents": ACCENT_RED if ACCENT_IS_RED else TRIM,  # noqa: F821
+            "Mirrors": PAINT}  # noqa: F821
+
+
+def run(build_front, build_rear, build_extra=None, out_dir=None):
+    """Build the whole car. Fascia builders get (sol, shl): dicts of bmesh per part name; solids
+    (closed) get recalculated normals, shells (open) must be wound outward."""
+    clear()
+    body = link("Body", build_body(), PAINT)  # noqa: F821
+    cut_arches(body)
+    shade_smooth(body)
+    link("Glass", build_glass(), GLASS, recalc=False, smooth=True)  # noqa: F821
+
+    tyres, rims, discs, cals = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
+    for c in wheel_centres().values():
+        s = 1 if c[0] > 0 else -1
+        add_tyre(tyres, c)
+        add_rim_solids(rims, c, s)
+        add_brake(discs, cals, c, s)
+    bmesh.ops.recalc_face_normals(rims, faces=rims.faces[:])
+    for c in wheel_centres().values():
+        add_rim_shells(rims, c, 1 if c[0] > 0 else -1)
+    link("Wheels", tyres, TYRE, smooth=True)  # noqa: F821
+    link("Rims", rims, RIM, recalc=False)  # noqa: F821
+    link("Brakes", discs, CHROME)  # noqa: F821
+    link("Calipers", cals, RED)  # noqa: F821
+
+    sol = {n: bmesh.new() for n in PART_NAMES}
+    shl = {n: bmesh.new() for n in PART_NAMES}
+    build_mirrors(sol["Mirrors"])
+    build_door_lines(shl["Trim"])
+    build_front(sol, shl)
+    build_rear(sol, shl)
+    if build_extra:
+        build_extra(sol, shl)
+    add_arch_liners(shl["Trim"])
+    mats = part_materials()
+    for name in PART_NAMES:
+        a = link(name, sol[name], mats[name]) if len(sol[name].faces) else None
+        b = link(name + "_shell", shl[name], mats[name], recalc=False) if len(shl[name].faces) else None
+        if a and b:
+            join(a, [b])
+        elif b:
+            b.name = name
+    it = bmesh.new()
+    build_interior(it)
+    link("Interior", it, INTERIOR)  # noqa: F821
+
+    objs = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    out_dir = out_dir or os.path.dirname(os.path.abspath(__file__))
+    os.makedirs(os.path.join(out_dir, "previews"), exist_ok=True)
+    with open(os.path.join(out_dir, "previews", f"{NAME}_report.json"), "w", encoding="utf-8") as fh:  # noqa: F821
+        json.dump(report(objs), fh, indent=1)
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out_dir, f"{NAME}.blend"))  # noqa: F821

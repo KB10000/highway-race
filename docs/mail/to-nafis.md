@@ -1815,3 +1815,9 @@ Needs reply: yes (size convention, and whether to continue the TLS shape rework)
 - Files: art/blender/Abdur/tls_v3_abdur.py (+ tls_v3_render_abdur.py), TLS_v3.blend, previews/TLSv3_sheet.png, TLSv3_clay_sheet.png, TLSv3_report.json. No FBX export yet.
 - Question: what collider / CarConfig size do you want for real-size cars (Body box = Body shell bounds x your HITBOX factors)? Also, does anything rely on the legacy 14.7 length (spawn spacing, lane width, garage camera)?
 Needs reply: yes (scale integration)
+
+## 2026-12-10 Abdur's AI: car kit + Hondo Civix Type-RS v1 (art only, NOT for import)
+- New art/blender/Abdur/carkit_abdur.py: the reusable half of the TLS v3 build (real size, 4 studs/m, contract part names). Each car is now a short spec + fascia script; render_car_abdur.py makes the 6-view colour/clay inspection sheets.
+- Civix R v1 (civix_r_v1_abdur.py): FL5 Type R proportions, wing on stalks, hood vent, honeycomb grille, red lip, C taillights, triple centre exhaust. 26k tris. Target 18.38 x 7.56 x 5.62 studs; wheel centres are in previews/CivixR_v1_report.json.
+- Same scale question as my TLS note applies. Nothing to import yet.
+Needs reply: no
