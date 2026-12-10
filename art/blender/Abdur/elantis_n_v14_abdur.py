@@ -33,6 +33,8 @@ SPEC = {
     "PLAN_REAR": [(1.0, 1.0), (3.6, 1.0), (4.25, 0.95), (L, 0.88)],
     "NOSE_K": 0.64, "SILL": 0.15, "NOSE_LIFT": 0.07, "TAIL_LIFT": 0.13,
     "BELT": (0.93, 0.08, 1.80, 2.0),
+    # v2 shape (2026-12-10)
+    "NOSE_R": 0.20, "TAIL_R": 0.12, "FENDER": 0.035, "SCOOP": 0.06, "SCOOP_X": 2.6, "SHOULDER_IN": 0.95,
     "WINDSCREEN": (1.82, 2.65), "REAR_GLASS": (3.50, 4.15),
     "SIDE_GLASS": ((2.00, 2.88), (2.96, 3.72)), "BPILLAR": (2.88, 2.96),
     "DOOR_LINES": ((1.86, None), (2.92, None), (3.40, 0.65)),
@@ -101,8 +103,8 @@ def build_rear(sol, shl):
     k["on_face"](sol["Accents"], [(-0.64, 0.282), (0.64, 0.282), (0.64, 0.292), (-0.64, 0.292)], L_, 0.016,
                  mirror=False)
     for side in (1, -1):
-        k["cylinder"](sol["Chrome"], 0.056, 0.07, "Y", (side * 0.52, yr + 0.025, 0.345), segments=32)
-        k["cylinder"](sol["Trim"], 0.045, 0.012, "Y", (side * 0.52, yr + 0.058, 0.345), segments=32)
+        k["cylinder"](sol["Chrome"], 0.056, 0.07, "Y", (side * 0.52, k["end_y"](k["L"], side * 0.52, 0.345) + 0.025, 0.345), segments=32)
+        k["cylinder"](sol["Trim"], 0.045, 0.012, "Y", (side * 0.52, k["end_y"](k["L"], side * 0.52, 0.345) + 0.058, 0.345), segments=32)
 
 
 def build_extra(sol, shl):

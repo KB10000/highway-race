@@ -1,0 +1,125 @@
+"""Akura TLS A-Spec v4 (Abdur, 2026-12-10): TLS v3 moved onto carkit_abdur.py, with the v2 kit shape
+features (rounded nose and tail, fender haunches, lower-door character line). NOT FOR IMPORT yet.
+
+Reference: 2024 Acura TLX A-Spec SH-AWD, art/reference/cars/TLS.webp. Same dimensions as v3:
+length 4.943 m, width 1.910, height 1.4325, wheelbase 2.870, track 1.6255 / 1.6408, tyres 255/40 R19.
+Signature features: frameless Diamond Pentagon grille with a radial pattern, Jewel Eye lamps with the
+Chicane DRL, A-Spec corner intakes, angular wrap taillights, black lip spoiler, two round exhausts,
+Shark Gray split five-spoke wheels.
+
+Render: blender-launcher.exe --background --factory-startup --python art/blender/Abdur/render_car_abdur.py -- tls_v4_abdur.py
+"""
+
+import math
+import os
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+KIT = os.path.join(HERE, "carkit_abdur.py")
+kit = {"__name__": "carkit", "__file__": KIT}
+exec(compile(open(KIT, encoding="utf-8").read(), KIT, "exec"), kit)
+
+L = 4.943
+SPEC = {
+    "NAME": "TLS_v4",
+    "L": L, "W": 1.910, "H": 1.4325, "WB": 2.870, "FRONT_OH": 1.073,
+    "TRACK_F": 1.6255, "TRACK_R": 1.6408, "TYRE_R": 0.6865 / 2, "TYRE_W": 0.255, "RIM_R": 0.4826 / 2,
+    "SIDE_TOP": [
+        (0.00, 0.70), (0.06, 0.76), (0.20, 0.80), (0.50, 0.83), (0.90, 0.86), (1.30, 0.89), (1.65, 0.93),
+        (1.90, 0.98), (2.10, 1.08), (2.40, 1.27), (2.70, 1.38), (3.00, 1.42), (3.30, 1.4325), (3.60, 1.40),
+        (3.85, 1.33), (4.10, 1.20), (4.35, 1.09), (4.60, 1.05), (4.80, 1.03), (L - 0.03, 1.00), (L, 0.97),
+    ],
+    "PLAN_REAR": [(1.0, 1.0), (3.6, 1.0), (4.3, 0.94), (L, 0.88)],
+    "NOSE_K": 0.62, "SILL": 0.17, "NOSE_LIFT": 0.07, "TAIL_LIFT": 0.13,
+    "BELT": (0.97, 0.07, 1.95, 2.0),
+    "WINDSCREEN": (2.02, 2.76), "REAR_GLASS": (3.66, 4.25),
+    "SIDE_GLASS": ((2.20, 2.97), (3.05, 3.82)), "BPILLAR": (2.97, 3.05),
+    "DOOR_LINES": ((2.02, None), (3.00, None), (3.62, 0.60)),
+    "MIRROR_X": 2.20,
+    "PAINT_RGB": (0.86, 0.87, 0.89),
+    "RIM_RGB": (0.20, 0.21, 0.23), "RIM_SPOKES": 5, "RIM_PAIR": (-0.13, 0.13),
+    # v2 shape: long rounded nose, haunches over both axles, the TLX's lower-door crease
+    "NOSE_R": 0.22, "TAIL_R": 0.15, "FENDER": 0.035, "SCOOP": 0.04, "SCOOP_X": 2.9,
+    "SHOULDER_IN": 0.94,
+}
+kit["configure"](SPEC)
+k = kit
+
+
+def build_front(sol, shl):
+    grille, chrome = sol["GrilleMesh"], sol["Chrome"]
+    pent = [(-0.31, 0.640), (0.31, 0.640), (0.37, 0.55), (0.20, 0.30), (-0.20, 0.30), (-0.37, 0.55)]
+    k["on_face"](grille, pent, 0.0, 0.006, mirror=False)
+
+    def inside(px, pz):
+        hit = False
+        for (x0, z0), (x1, z1) in zip(pent, pent[1:] + pent[:1]):
+            if (z0 > pz) != (z1 > pz) and px < x0 + (x1 - x0) * (pz - z0) / (z1 - z0):
+                hit = not hit
+        return hit
+
+    cz0, step = 0.49, 0.052
+    for iz in range(-6, 7):
+        for ix in range(-8, 9):
+            px = ix * step + (step / 2 if iz % 2 else 0.0)
+            pz = cz0 + iz * step * 0.62
+            if math.hypot(px, pz - cz0) < 0.085 or not inside(px, pz):
+                continue
+            ang = math.atan2(pz - cz0, px)  # every diamond points at the badge
+            ca, sa = math.cos(ang), math.sin(ang)
+            dia = [(px + 0.020 * ca, pz + 0.020 * sa), (px - 0.010 * sa, pz + 0.010 * ca),
+                   (px - 0.020 * ca, pz - 0.020 * sa), (px + 0.010 * sa, pz - 0.010 * ca)]
+            if all(inside(u, v) for u, v in dia):
+                k["plate"](grille, dia, 0.0, -0.004, 0.016)
+    k["on_face"](chrome, [(0.0, 0.555), (0.055, 0.535), (0.042, 0.46), (0.0, 0.435), (-0.042, 0.46),
+                          (-0.055, 0.535)], 0.0, 0.020, mirror=False)
+    # Jewel Eye lamps in black housings on the upper corners, wrapping onto the fenders
+    hw_f = k["body_lat_at"](0.0, 0.60) - 0.01
+    k["on_face"](sol["Trim"], [(0.36, 0.640), (hw_f, 0.630), (hw_f, 0.595), (0.44, 0.588)], 0.0, 0.008)
+    drl = [(0.40, 0.598), (0.48, 0.598), (0.51, 0.605), (hw_f - 0.01, 0.605), (hw_f - 0.01, 0.612),
+           (0.505, 0.612), (0.475, 0.605), (0.40, 0.605)]
+    k["on_face"](sol["Headlights"], drl, 0.0, 0.014)
+    for i in range(5):
+        u = 0.39 + i * 0.034
+        k["on_face"](sol["Headlights"], [(u, 0.616), (u + 0.024, 0.616), (u + 0.024, 0.630), (u, 0.630)], 0.0,
+                     0.012)
+    for side in (1, -1):
+        k["side_strip"](shl["Trim"], k["linspace"](0.02, 0.42, 9), lambda x: 0.600 + 0.12 * x / 0.42,
+                        lambda x: 0.634 + 0.13 * x / 0.42, side)
+        k["side_strip"](shl["Headlights"], k["linspace"](0.02, 0.40, 9), lambda x: 0.606 + 0.12 * x / 0.42,
+                        lambda x: 0.614 + 0.12 * x / 0.42, side, d=0.007)
+    # A-Spec corner intakes and the lower lip
+    k["on_face"](sol["Trim"], [(0.38, 0.50), (0.53, 0.52), (0.53, 0.30), (0.46, 0.27), (0.35, 0.35)], 0.0, 0.006)
+    k["on_face"](sol["Accents"], [(-0.52, 0.255), (0.52, 0.255), (0.49, 0.272), (-0.49, 0.272)], 0.0, 0.030,
+                 mirror=False)
+
+
+def build_rear(sol, shl):
+    L_ = k["L"]
+    hw_t = k["body_lat_at"](L_, 0.88) - 0.012
+    k["on_face"](sol["Taillights"], [(0.34, 0.885), (hw_t, 0.900), (hw_t, 0.852), (0.60, 0.846), (0.42, 0.858)],
+                 L_, 0.010)
+    for side in (1, -1):
+        k["side_strip"](shl["Taillights"], k["linspace"](L_ - 0.22, L_ - 0.01, 8),
+                        lambda x: 0.852 + 0.022 * (1 - (x - (L_ - 0.22)) / 0.22),
+                        lambda x: 0.905 - 0.006 * (1 - (x - (L_ - 0.22)) / 0.22), side)
+    r_out = k["body_lat_at"](L_, 0.48) - 0.02
+    k["on_face"](sol["Taillights"], [(0.62, 0.470), (r_out, 0.470), (r_out, 0.495), (0.62, 0.495)], L_, 0.006)
+    trim, chrome = sol["Trim"], sol["Chrome"]
+    k["on_face"](trim, [(-0.175, 0.600), (0.175, 0.600), (0.175, 0.770), (-0.175, 0.770)], L_, 0.004, mirror=False)
+    k["on_face"](chrome, [(-0.155, 0.615), (0.155, 0.615), (0.155, 0.755), (-0.155, 0.755)], L_, 0.008,
+                 mirror=False)
+    k["on_face"](chrome, [(0.0, 0.860), (0.045, 0.845), (0.035, 0.800), (0.0, 0.785), (-0.035, 0.800),
+                          (-0.045, 0.845)], L_, 0.010, mirror=False)
+    # diffuser with four fins, two round exhaust finishers (A-Spec, not Type S quads)
+    k["on_face"](trim, [(-0.62, 0.302), (0.62, 0.302), (0.62, 0.44), (-0.62, 0.44)], L_, 0.012, mirror=False)
+    for lat in (-0.24, -0.08, 0.08, 0.24):
+        k["plate"](trim, [(lat - 0.006, 0.302), (lat + 0.006, 0.302), (lat + 0.006, 0.40), (lat - 0.006, 0.40)],
+                   L_, 0.0, 0.045)
+    for side in (1, -1):
+        y = k["end_y"](L_, side * 0.50, 0.37)
+        k["cylinder"](chrome, 0.050, 0.07, "Y", (side * 0.50, y + 0.020, 0.37), segments=28)
+        k["cylinder"](trim, 0.038, 0.012, "Y", (side * 0.50, y + 0.053, 0.37), segments=28)
+    k["deck_lip"](sol["Spoiler"], depth=0.10, lat=0.60, rise=0.030)
+
+
+kit["run"](build_front, build_rear)

@@ -1,17 +1,17 @@
 {
  "car": "BmvM44_v1",
  "status": "NOT FOR IMPORT (awaiting visual and integration approval)",
- "triangles_lod0": 24884,
+ "triangles_lod0": 32718,
  "lod0_budget": 60000,
  "bounds_m": {
   "min": [
-   -1.0494,
+   -1.0133,
    -2.288,
    0.0
   ],
   "max": [
-   1.0494,
-   2.589,
+   1.0133,
+   2.5883,
    1.4435
   ]
  },

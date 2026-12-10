@@ -32,6 +32,17 @@ DEFAULTS = {
     "N_ST": 130, "PAINT_RGB": (0.86, 0.87, 0.89), "RIM_RGB": (0.20, 0.21, 0.23), "CALIPER_RGB": (0.78, 0.05, 0.05),
     "RIM_SPOKES": 5, "RIM_PAIR": (-0.13, 0.13), "MIRROR_X": None, "DOOR_LINES": (), "SIDE_GLASS": (),
     "BPILLAR": None, "ACCENT_IS_RED": False,
+    # v2 (2026-12-10): rounded ends instead of a flat front / rear wall. Over the first NOSE_R metres
+    # the section grows from NOSE_CAPW x NOSE_CAPH of its size (about a centre NOSE_ZC up the face)
+    # along a quarter circle; same at the tail. 0 = off (the v1 flat end).
+    "NOSE_R": 0.0, "NOSE_CAPW": 0.86, "NOSE_CAPH": 0.80, "NOSE_ZC": 0.42,
+    "TAIL_R": 0.0, "TAIL_CAPW": 0.90, "TAIL_CAPH": 0.82, "TAIL_ZC": 0.50,
+    # v2 per-car section: WAIST = height of the widest point (0 sill .. 1 shoulder); ROCKER / FLOOR =
+    # how far the lower body tucks in; SHOULDER_IN = shoulder edge width (lower = rounder, more
+    # tumblehome); FENDER = extra width over each axle (haunches / flares), FENDER_RUN its half
+    # length; SCOOP = concave lower door (character line), SCOOP_X = where it is deepest.
+    "WAIST": 0.55, "ROCKER": 0.93, "FLOOR": 0.78, "SHOULDER_IN": 0.945,
+    "FENDER": 0.0, "FENDER_RUN": 0.50, "SCOOP": 0.0, "SCOOP_X": None,
 }
 
 
@@ -43,7 +54,13 @@ def configure(spec):
     g["X_REAR"] = FRONT_OH + WB  # noqa: F821
     g["X_MID"] = (g["X_FRONT"] + g["X_REAR"]) / 2
     g["WHEEL_Z"] = TYRE_R  # noqa: F821
-    g["STATIONS"] = [L * i / (N_ST - 1) for i in range(N_ST)]  # noqa: F821
+    st = {round(L * i / (N_ST - 1), 5) for i in range(N_ST)}  # noqa: F821
+    if NOSE_R > 0:  # noqa: F821  extra stations round the nose so the roll-off is smooth
+        st |= {round(NOSE_R * (1 - math.cos(math.pi / 2 * i / 12)), 5) for i in range(13)}  # noqa: F821
+    if TAIL_R > 0:  # noqa: F821
+        st |= {round(L - TAIL_R * (1 - math.cos(math.pi / 2 * i / 12)), 5) for i in range(13)}  # noqa: F821
+    g["STATIONS"] = sorted(st)
+    _END_CACHE.clear()
     _make_materials()
 
 
@@ -167,7 +184,7 @@ def half_width(x):
         k = catmull(PLAN_REAR, x)  # noqa: F821
     t = max(0.0, (x - (L - TAIL_ROUND)) / TAIL_ROUND)  # noqa: F821
     k *= 1.0 - 0.08 * t * t
-    return 0.5 * W * k  # noqa: F821
+    return 0.5 * W * k / (1.0 + FENDER)  # noqa: F821  W is the overall width, flares included
 
 
 def belt_z(x):
@@ -190,18 +207,57 @@ M = (N_CTRL - 1) * SUB + 1
 K = 2 * M - 2
 
 
+def _bump(x, xc, run):
+    return math.exp(-(((x - xc) / run) ** 2))
+
+
+def fender(x):
+    """Extra lower-body width over the axles (0 between them)."""
+    if not FENDER:  # noqa: F821
+        return 0.0
+    return FENDER * max(_bump(x, X_FRONT, FENDER_RUN), _bump(x, X_REAR, FENDER_RUN))  # noqa: F821
+
+
+def scoop(x):
+    """Depth of the concave lower-door character line at x (fraction of half width)."""
+    if not SCOOP:  # noqa: F821
+        return 0.0
+    xc = SCOOP_X if SCOOP_X is not None else X_MID  # noqa: F821
+    run = 0.42 * (X_REAR - X_FRONT)  # noqa: F821
+    return SCOOP * _bump(x, xc, run)  # noqa: F821
+
+
+def end_scale(x):
+    """(width factor, height factor, centre z fraction) of the rounded nose / tail at x."""
+    if NOSE_R > 0 and x < NOSE_R:  # noqa: F821
+        s = math.sqrt(max(0.0, 1 - (1 - x / NOSE_R) ** 2))  # noqa: F821
+        return NOSE_CAPW + (1 - NOSE_CAPW) * s, NOSE_CAPH + (1 - NOSE_CAPH) * s, NOSE_ZC  # noqa: F821
+    if TAIL_R > 0 and x > L - TAIL_R:  # noqa: F821
+        s = math.sqrt(max(0.0, 1 - (1 - (L - x) / TAIL_R) ** 2))  # noqa: F821
+        return TAIL_CAPW + (1 - TAIL_CAPW) * s, TAIL_CAPH + (1 - TAIL_CAPH) * s, TAIL_ZC  # noqa: F821
+    return 1.0, 1.0, 0.5
+
+
 def control_half(x):
     hw, zb, zt, zs, g = half_width(x), bottom_z(x), top_z(x), shoulder_z(x), greenhouse(x)
-    zw = zb + 0.55 * (zs - zb)
+    zw = zb + WAIST * (zs - zb)  # noqa: F821
+    fl = 1.0 + fender(x)  # flares push the lower body out, the shoulder stays put
+    sc = scoop(x)
     pts = [
-        (0.0, zb), (0.78 * hw, zb), (0.93 * hw, zb + 0.05), (0.985 * hw, zb + 0.40 * (zw - zb)), (hw, zw),
-        (0.99 * hw, zw + 0.55 * (zs - zw)), (0.968 * hw, zs - 0.012), (0.945 * hw, zs),
+        (0.0, zb), (FLOOR * hw * fl, zb), (ROCKER * hw * fl, zb + 0.05),  # noqa: F821
+        ((0.985 - sc) * hw * fl, zb + 0.40 * (zw - zb)), (hw * fl, zw),
+        (0.99 * hw * (1 + 0.5 * (fl - 1)), zw + 0.55 * (zs - zw)),
+        ((SHOULDER_IN + 0.023) * hw, zs - 0.012), (SHOULDER_IN * hw, zs),  # noqa: F821
     ]
     hood = [(0.80 * hw, zs + 0.30 * (zt - zs)), (0.52 * hw, zs + 0.90 * (zt - zs)),
             (0.28 * hw, zs + 0.97 * (zt - zs)), (0.0, zt)]
     cabin = [(TUMBLE_BASE * hw, zs + 0.03), (TUMBLE_RAIL * hw, zt - 0.06), (0.38 * hw, zt - 0.012), (0.0, zt)]  # noqa: F821
     for (hx, hz), (cx, cz) in zip(hood, cabin):
         pts.append((hx + (cx - hx) * g, hz + (cz - hz) * g))
+    sw, sh, zcf = end_scale(x)
+    if sw != 1.0 or sh != 1.0:
+        zc = zb + zcf * (zt - zb)
+        pts = [(px * sw, zc + (pz - zc) * sh) for px, pz in pts]
     return pts
 
 
@@ -455,13 +511,118 @@ def top_patch(bm, x0, x1, lat0, lat1, d=0.004, nx=8, nl=6):
             bm.faces.new((grid[i][j], grid[i][j + 1], grid[i + 1][j + 1], grid[i + 1][j]))
 
 
-def on_face(bm, poly_xz, x_station, proud, mirror=True):
-    """Closed prism on the nose (x=0) or tail (x=L) end face, `proud` metres out of it."""
-    y = y_of(x_station)
+_END_CACHE = {}
+
+
+def end_x(x_station, lat, z):
+    """Where the body surface is at (lat, z) seen from the nose (x_station 0) or the tail (L): with
+    rounded ends the surface sits behind the end face toward the corners and edges."""
+    front = x_station < L / 2  # noqa: F821
+    key = (front, round(abs(lat), 4), round(z, 4))
+    if key in _END_CACHE:
+        return _END_CACHE[key]
+    reach = (NOSE_R if front else TAIL_R) + 0.45  # noqa: F821
+
+    def inside(x):
+        return abs(lat) <= body_lat_at(x, z) + 1e-4
+
+    a, b = (0.0, reach) if front else (L - reach, L)  # noqa: F821
+    end = a if front else b
+    if inside(end) or not inside(b if front else a):
+        res = end
+    else:  # bisect between outside (end side) and inside
+        lo, hi = (a, b) if front else (b, a)
+        for _ in range(22):
+            mid = 0.5 * (lo + hi)
+            if inside(mid):
+                hi = mid
+            else:
+                lo = mid
+        res = hi
+    _END_CACHE[key] = res
+    return res
+
+
+def end_y(x_station, lat, z):
+    """Blender Y of the body surface at (lat, z) on the nose (x_station 0) or tail (L)."""
+    return y_of(end_x(x_station, lat, z))
+
+
+def _densify(poly, step=0.03):
+    out = []
+    for (x0, z0), (x1, z1) in zip(poly, poly[1:] + poly[:1]):
+        n = max(1, int(math.hypot(x1 - x0, z1 - z0) / step))
+        out += [(x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n) for i in range(n)]
+    return out
+
+
+def plate(bm, pts, x_station, back, front_d):
+    """Closed prism whose every vertex sits on the end surface: from `back` behind it to `front_d`
+    proud of it. pts in (lat, z)."""
     out = -1 if x_station < L / 2 else 1  # noqa: F821
+    ys = [end_y(x_station, u, v) for u, v in pts]
+    v0 = [bm.verts.new((u, y - out * back, v)) for (u, v), y in zip(pts, ys)]
+    v1 = [bm.verts.new((u, y + out * front_d, v)) for (u, v), y in zip(pts, ys)]
+    bm.faces.new(v0)
+    bm.faces.new(list(reversed(v1)))
+    for i in range(len(pts)):
+        j = (i + 1) % len(pts)
+        bm.faces.new((v0[i], v0[j], v1[j], v1[i]))
+
+
+def _inside_poly(poly, px, pz):
+    hit = False
+    for (x0, z0), (x1, z1) in zip(poly, poly[1:] + poly[:1]):
+        if (z0 > pz) != (z1 > pz) and px < x0 + (x1 - x0) * (pz - z0) / (z1 - z0):
+            hit = not hit
+    return hit
+
+
+def draped_plate(bm, poly, x_station, back, front_d, step=0.03):
+    """Like plate(), but the faces are a fine triangle mesh (constrained Delaunay over the outline
+    plus an interior grid), so a wide part wraps round a curved nose / tail instead of cutting
+    straight across it. Closed and manifold."""
+    from mathutils import Vector
+    from mathutils.geometry import delaunay_2d_cdt
+
+    bnd = _densify(poly, step)
+    us, vs = [p[0] for p in poly], [p[1] for p in poly]
+    grid = []
+    u = min(us) + step / 2
+    while u < max(us):
+        v = min(vs) + step / 2
+        while v < max(vs):
+            if _inside_poly(poly, u, v) and min(math.hypot(u - a, v - b) for a, b in bnd) > step * 0.35:
+                grid.append((u, v))
+            v += step
+        u += step
+    coords = [Vector(p) for p in bnd + grid]
+    vo, eo, fo, *_ = delaunay_2d_cdt(coords, [], [list(range(len(bnd)))], 1, 1e-7)
+    out = -1 if x_station < L / 2 else 1  # noqa: F821
+    pts = [(p.x, p.y) for p in vo]
+    ys = [end_y(x_station, a, b) for a, b in pts]
+    fv = [bm.verts.new((a, y + out * front_d, b)) for (a, b), y in zip(pts, ys)]
+    bv = [bm.verts.new((a, y - out * back, b)) for (a, b), y in zip(pts, ys)]
+    count = {}
+    for f in fo:
+        bm.faces.new([fv[i] for i in f])
+        bm.faces.new([bv[i] for i in reversed(f)])
+        for i in range(len(f)):
+            e = (f[i], f[(i + 1) % len(f)])
+            key = tuple(sorted(e))
+            count[key] = (count.get(key, (0, e))[0] + 1, e)
+    for n, (a, b) in count.values():
+        if n == 1:  # outline edge: side wall
+            bm.faces.new((fv[b], fv[a], bv[a], bv[b]))
+
+
+def on_face(bm, poly_xz, x_station, proud, mirror=True):
+    """Closed part on the nose (x=0) or tail (x=L), `proud` metres out of the (curved) surface."""
     for side in ((1, -1) if mirror else (1,)):
         pts = [(side * u, v) for u, v in poly_xz]
-        prism(bm, pts, "Y", y - out * 0.004, y + out * proud)
+        if side < 0:
+            pts.reverse()
+        draped_plate(bm, pts, x_station, 0.004, proud)
 
 
 def pattern_in(bm, outline, x_station, cell, size, proud, kind="diamond", centre=None):
@@ -476,8 +637,6 @@ def pattern_in(bm, outline, x_station, cell, size, proud, kind="diamond", centre
     xs = [p[0] for p in outline]
     zs = [p[1] for p in outline]
     cz = centre[1] if centre else 0.5 * (min(zs) + max(zs))
-    y = y_of(x_station)
-    out = -1 if x_station < L / 2 else 1  # noqa: F821
     rows = int((max(zs) - min(zs)) / (cell * 0.866)) + 2
     cols = int((max(xs) - min(xs)) / cell) + 2
     for iz in range(rows):
@@ -495,7 +654,7 @@ def pattern_in(bm, outline, x_station, cell, size, proud, kind="diamond", centre
                 poly = [(px + size * math.cos(math.radians(30 + 60 * k)), pz + size * math.sin(math.radians(30 + 60 * k)))
                         for k in range(6)]
             if all(inside(u, v) for u, v in poly):
-                prism(bm, poly, "Y", y + out * 0.004, y + out * proud)
+                plate(bm, poly, x_station, -0.004, proud)
 
 
 def deck_lip(bm, depth=0.10, lat=0.60, rise=0.030):

@@ -31,6 +31,8 @@ SPEC = {
     "PLAN_REAR": [(1.0, 1.0), (3.7, 1.0), (4.4, 0.95), (L, 0.88)],
     "NOSE_K": 0.62, "SILL": 0.15, "NOSE_LIFT": 0.07, "TAIL_LIFT": 0.13,
     "BELT": (0.95, 0.07, 1.90, 2.0),
+    # v2 shape (2026-12-10)
+    "NOSE_R": 0.22, "TAIL_R": 0.14, "FENDER": 0.03, "SCOOP": 0.04, "SCOOP_X": 3.2, "WAIST": 0.50,
     "WINDSCREEN": (1.92, 2.74), "REAR_GLASS": (3.66, 4.18),
     "SIDE_GLASS": ((2.10, 3.02), (3.10, 3.90)), "BPILLAR": (3.02, 3.10),
     "DOOR_LINES": ((1.96, None), (3.06, None), (3.62, 0.68)),
@@ -57,7 +59,7 @@ def build_front(sol, shl):
                         lambda x: 0.563 + 0.13 * x / 0.40, side, d=0.007)
     # thin upper slot with the badge, wide lower mesh grille, corner fang intakes
     k["on_face"](sol["Trim"], [(-0.26, 0.565), (0.26, 0.565), (0.22, 0.535), (-0.22, 0.535)], 0.0, 0.006, mirror=False)
-    k["cylinder"](sol["Chrome"], 0.035, 0.012, "Y", (0.0, y0 - 0.012, 0.55), segments=28)
+    k["cylinder"](sol["Chrome"], 0.035, 0.012, "Y", (0.0, k["end_y"](0.0, 0.0, 0.55) - 0.012, 0.55), segments=28)
     lower = [(-0.42, 0.505), (0.42, 0.505), (0.35, 0.255), (-0.35, 0.255)]
     k["on_face"](sol["GrilleMesh"], lower, 0.0, 0.006, mirror=False)
     k["pattern_in"](sol["GrilleMesh"], lower, 0.0, 0.042, 0.016, 0.016, kind="hex")
@@ -79,7 +81,7 @@ def build_rear(sol, shl):
     k["on_face"](sol["Trim"], [(-0.175, 0.60), (0.175, 0.60), (0.175, 0.77), (-0.175, 0.77)], L_, 0.004, mirror=False)
     k["on_face"](sol["Chrome"], [(-0.155, 0.615), (0.155, 0.615), (0.155, 0.755), (-0.155, 0.755)], L_, 0.008,
                  mirror=False)
-    k["cylinder"](sol["Chrome"], 0.035, 0.012, "Y", (0.0, yr + 0.006, 0.82), segments=28)
+    k["cylinder"](sol["Chrome"], 0.035, 0.012, "Y", (0.0, k["end_y"](k["L"], 0.0, 0.82) + 0.006, 0.82), segments=28)
     # pedestal wing on the deck
     zw = k["top_surface_z"](L_ - 0.12, 0.0) + 0.11
     k["prism"](sol["Spoiler"], [(y(L_ - 0.24), zw), (y(L_ - 0.02), zw + 0.02), (y(L_ - 0.02), zw + 0.008),
@@ -95,8 +97,8 @@ def build_rear(sol, shl):
                  mirror=False)
     for side in (1, -1):
         for lat in (0.46, 0.565):
-            k["cylinder"](sol["Chrome"], 0.042, 0.07, "Y", (side * lat, yr + 0.025, 0.34), segments=28)
-            k["cylinder"](sol["Trim"], 0.032, 0.012, "Y", (side * lat, yr + 0.058, 0.34), segments=28)
+            k["cylinder"](sol["Chrome"], 0.042, 0.07, "Y", (side * lat, k["end_y"](k["L"], side * lat, 0.34) + 0.025, 0.34), segments=28)
+            k["cylinder"](sol["Trim"], 0.032, 0.012, "Y", (side * lat, k["end_y"](k["L"], side * lat, 0.34) + 0.058, 0.34), segments=28)
 
 
 def build_extra(sol, shl):

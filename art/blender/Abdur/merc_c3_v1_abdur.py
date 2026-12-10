@@ -31,6 +31,8 @@ SPEC = {
     "PLAN_REAR": [(1.0, 1.0), (3.7, 1.0), (4.35, 0.95), (L, 0.88)],
     "NOSE_K": 0.64, "SILL": 0.17, "NOSE_LIFT": 0.07, "TAIL_LIFT": 0.12,
     "BELT": (0.93, 0.08, 1.85, 2.0),
+    # v2 shape (2026-12-10)
+    "NOSE_R": 0.24, "TAIL_R": 0.16, "FENDER": 0.025, "SCOOP": 0.02, "SHOULDER_IN": 0.93, "WAIST": 0.60,
     "WINDSCREEN": (1.88, 2.70), "REAR_GLASS": (3.62, 4.12),
     "SIDE_GLASS": ((2.05, 2.98), (3.06, 3.85)), "BPILLAR": (2.98, 3.06),
     "DOOR_LINES": ((1.92, None), (3.02, None), (3.72, 0.72)),
@@ -62,7 +64,7 @@ def build_front(sol, shl):
     k["pattern_in"](sol["Chrome"], grille, 0.0, 0.032, 0.008, 0.012, kind="hex", centre=(0.0, 0.475))
     k["on_face"](sol["Chrome"], [(-0.38, 0.468), (0.38, 0.468), (0.38, 0.482), (-0.38, 0.482)], 0.0, 0.016,
                  mirror=False)
-    k["cylinder"](sol["Chrome"], 0.085, 0.02, "Y", (0.0, y0 - 0.02, 0.475), segments=36)
+    k["cylinder"](sol["Chrome"], 0.085, 0.02, "Y", (0.0, k["end_y"](0.0, 0.0, 0.475) - 0.02, 0.475), segments=36)
     for i in range(3):  # the three-pointed star, dark on the chrome disc
         import math
 
@@ -70,7 +72,7 @@ def build_front(sol, shl):
         ca, sa = math.cos(a), math.sin(a)
         poly = [(0.0 - 0.012 * sa, 0.475 + 0.012 * ca), (0.075 * ca, 0.475 + 0.075 * sa), (0.0 + 0.012 * sa,
                                                                                             0.475 - 0.012 * ca)]
-        k["prism"](sol["Trim"], poly, "Y", y0 - 0.029, y0 - 0.034)
+        k["plate"](sol["Trim"], poly, 0.0, -0.029, 0.034)
     # lower intake with chrome trim, corner vents
     k["on_face"](sol["Trim"], [(-0.45, 0.31), (0.45, 0.31), (0.40, 0.245), (-0.40, 0.245)], 0.0, 0.006, mirror=False)
     k["on_face"](sol["Chrome"], [(-0.40, 0.250), (0.40, 0.250), (0.40, 0.258), (-0.40, 0.258)], 0.0, 0.012,
@@ -94,7 +96,7 @@ def build_rear(sol, shl):
     k["on_face"](sol["Trim"], [(-0.175, 0.60), (0.175, 0.60), (0.175, 0.77), (-0.175, 0.77)], L_, 0.004, mirror=False)
     k["on_face"](sol["Chrome"], [(-0.155, 0.615), (0.155, 0.615), (0.155, 0.755), (-0.155, 0.755)], L_, 0.008,
                  mirror=False)
-    k["cylinder"](sol["Chrome"], 0.045, 0.014, "Y", (0.0, yr + 0.006, 0.815), segments=28)
+    k["cylinder"](sol["Chrome"], 0.045, 0.014, "Y", (0.0, k["end_y"](k["L"], 0.0, 0.815) + 0.006, 0.815), segments=28)
     # bumper: black diffuser and two trapezoid chrome exhaust trims
     k["on_face"](sol["Trim"], [(-0.60, 0.282), (0.60, 0.282), (0.60, 0.40), (-0.60, 0.40)], L_, 0.012, mirror=False)
     k["on_face"](sol["Chrome"], [(0.40, 0.315), (0.60, 0.315), (0.585, 0.375), (0.415, 0.375)], L_, 0.020)

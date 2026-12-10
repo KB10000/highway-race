@@ -30,6 +30,8 @@ SPEC = {
     "PLAN_REAR": [(1.0, 1.0), (3.7, 1.0), (4.35, 0.95), (L, 0.88)],
     "NOSE_K": 0.66, "SILL": 0.15, "NOSE_LIFT": 0.08, "TAIL_LIFT": 0.13,
     "BELT": (0.94, 0.07, 1.85, 2.2),
+    # v2 shape (2026-12-10)
+    "NOSE_R": 0.20, "TAIL_R": 0.14, "FENDER": 0.045, "SCOOP": 0.035, "SCOOP_X": 2.3, "SHOULDER_IN": 0.945,
     "WINDSCREEN": (1.88, 2.72), "REAR_GLASS": (3.62, 4.40),
     "SIDE_GLASS": ((2.05, 2.98), (3.06, 3.88)), "BPILLAR": (2.98, 3.06),
     "DOOR_LINES": ((1.92, None), (3.02, None), (3.55, 0.72)),
@@ -65,10 +67,9 @@ def build_front(sol, shl):
     for side in (1, -1):
         for i in range(9):
             u = 0.040 + i * 0.025
-            k["prism"](sol["GrilleMesh"], [(side * u - 0.004, 0.255), (side * u + 0.004, 0.255),
-                                           (side * u + 0.004, 0.572), (side * u - 0.004, 0.572)], "Y", y0 - 0.010,
-                       y0 - 0.026)
-    k["cylinder"](sol["Chrome"], 0.035, 0.012, "Y", (0.0, y0 - 0.006, 0.655), segments=28)  # roundel on the hood edge
+            k["plate"](sol["GrilleMesh"], [(side * u - 0.004, 0.255), (side * u + 0.004, 0.255),
+                                           (side * u + 0.004, 0.572), (side * u - 0.004, 0.572)], 0.0, -0.010, 0.026)
+    k["cylinder"](sol["Chrome"], 0.035, 0.012, "Y", (0.0, k["end_y"](0.0, 0.0, 0.655) - 0.006, 0.655), segments=28)  # roundel on the hood edge
     # big corner intakes and lip
     k["on_face"](sol["Trim"], [(0.40, 0.47), (0.55, 0.49), (0.55, 0.29), (0.42, 0.27), (0.30, 0.30), (0.30, 0.36)],
                  0.0, 0.006)
@@ -89,13 +90,13 @@ def build_rear(sol, shl):
     k["on_face"](sol["Trim"], [(-0.175, 0.60), (0.175, 0.60), (0.175, 0.77), (-0.175, 0.77)], L_, 0.004, mirror=False)
     k["on_face"](sol["Chrome"], [(-0.155, 0.615), (0.155, 0.615), (0.155, 0.755), (-0.155, 0.755)], L_, 0.008,
                  mirror=False)
-    k["cylinder"](sol["Chrome"], 0.04, 0.012, "Y", (0.0, yr + 0.006, 0.82), segments=28)
+    k["cylinder"](sol["Chrome"], 0.04, 0.012, "Y", (0.0, k["end_y"](k["L"], 0.0, 0.82) + 0.006, 0.82), segments=28)
     k["deck_lip"](sol["Spoiler"], depth=0.08, lat=0.55, rise=0.02)
     k["on_face"](sol["Trim"], [(-0.66, 0.282), (0.66, 0.282), (0.66, 0.40), (-0.66, 0.40)], L_, 0.012, mirror=False)
     for side in (1, -1):
         for lat in (0.47, 0.575):
-            k["cylinder"](sol["Chrome"], 0.044, 0.07, "Y", (side * lat, yr + 0.025, 0.335), segments=28)
-            k["cylinder"](sol["Trim"], 0.034, 0.012, "Y", (side * lat, yr + 0.058, 0.335), segments=28)
+            k["cylinder"](sol["Chrome"], 0.044, 0.07, "Y", (side * lat, k["end_y"](k["L"], side * lat, 0.335) + 0.025, 0.335), segments=28)
+            k["cylinder"](sol["Trim"], 0.034, 0.012, "Y", (side * lat, k["end_y"](k["L"], side * lat, 0.335) + 0.058, 0.335), segments=28)
 
 
 kit["run"](build_front, build_rear)

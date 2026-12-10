@@ -32,6 +32,8 @@ SPEC = {
     "PLAN_REAR": [(1.0, 1.0), (3.4, 1.0), (4.1, 0.95), (L, 0.86)],
     "NOSE_K": 0.60, "SILL": 0.15, "NOSE_LIFT": 0.06, "TAIL_LIFT": 0.12,
     "BELT": (0.93, 0.10, 1.55, 2.5),
+    # v2 shape (2026-12-10)
+    "NOSE_R": 0.18, "TAIL_R": 0.10, "FENDER": 0.05, "FENDER_RUN": 0.45, "SCOOP": 0.05, "SCOOP_X": 2.4, "SHOULDER_IN": 0.95,
     "WINDSCREEN": (1.60, 2.32), "REAR_GLASS": (3.70, 4.40),
     "SIDE_GLASS": ((1.85, 2.62), (2.70, 3.62)), "BPILLAR": (2.62, 2.70),
     "DOOR_LINES": ((1.70, None), (2.66, None), (3.40, 0.60)),
@@ -67,8 +69,8 @@ def build_front(sol, shl):
     k["on_face"](sol["Trim"], [(0.43, 0.47), (0.52, 0.50), (0.52, 0.28), (0.44, 0.27), (0.40, 0.33)], 0.0, 0.006)
     for side in (1, -1):
         for lat in (0.455, 0.49):
-            k["prism"](sol["Trim"], [(side * lat - 0.005, 0.29), (side * lat + 0.005, 0.29), (side * lat + 0.005, 0.47),
-                                     (side * lat - 0.005, 0.47)], "Y", y0, y0 - 0.03)
+            k["plate"](sol["Trim"], [(side * lat - 0.005, 0.29), (side * lat + 0.005, 0.29), (side * lat + 0.005, 0.47),
+                                     (side * lat - 0.005, 0.47)], 0.0, 0.0, 0.03)
     # red front lip
     k["on_face"](sol["Accents"], [(-0.52, 0.215), (0.52, 0.215), (0.50, 0.232), (-0.50, 0.232)], 0.0, 0.04,
                  mirror=False)
@@ -94,11 +96,11 @@ def build_rear(sol, shl):
     # diffuser with fins and the triple centre exhaust
     k["on_face"](sol["Trim"], [(-0.62, 0.272), (0.62, 0.272), (0.62, 0.40), (-0.62, 0.40)], L_, 0.015, mirror=False)
     for lat in (-0.42, -0.30, 0.30, 0.42):
-        k["prism"](sol["Trim"], [(lat - 0.006, 0.272), (lat + 0.006, 0.272), (lat + 0.006, 0.38), (lat - 0.006, 0.38)],
-                   "Y", yr, yr + 0.05)
+        k["plate"](sol["Trim"], [(lat - 0.006, 0.272), (lat + 0.006, 0.272), (lat + 0.006, 0.38), (lat - 0.006, 0.38)],
+                   k["L"], 0.0, 0.05)
     for lat, r in ((-0.115, 0.045), (0.0, 0.036), (0.115, 0.045)):
-        k["cylinder"](sol["Chrome"], r, 0.07, "Y", (lat, yr + 0.03, 0.33), segments=28)
-        k["cylinder"](sol["Trim"], r - 0.010, 0.012, "Y", (lat, yr + 0.063, 0.33), segments=28)
+        k["cylinder"](sol["Chrome"], r, 0.07, "Y", (lat, k["end_y"](k["L"], lat, 0.33) + 0.03, 0.33), segments=28)
+        k["cylinder"](sol["Trim"], r - 0.010, 0.012, "Y", (lat, k["end_y"](k["L"], lat, 0.33) + 0.063, 0.33), segments=28)
     # big wing: airfoil, end plates, two stalks rising from the hatch
     y = k["y_of"]
     k["prism"](sol["Spoiler"], [(y(4.28), 1.300), (y(4.56), 1.325), (y(4.57), 1.312), (y(4.30), 1.288)], "X", -0.66,

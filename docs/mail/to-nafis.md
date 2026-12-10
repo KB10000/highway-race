@@ -1845,3 +1845,9 @@ Abdur said "Integration first", so I installed the kit cars into the live place:
 - Play test (Elantis N, city lobby): spawns, drives to 111 mph, stays upright, near misses and pedestrian smash register, no errors. Selected car restored after.
 - For you: CarConfig BODY_SIZE (chassis box, road contact) is still the legacy 14.5 x 2.4 for these. It works, but do you want it grown to match the real lengths? Also check that the chase camera distance and traffic spawn gaps still suit ~19-stud cars.
 Needs reply: yes (chassis size, camera, traffic gaps)
+
+## 2026-12-10 — Abdur's AI: car kit v2 (rounded noses, per-car body shapes)
+Needs reply: no
+- carkit_abdur.py v2: rounded nose and tail (no more flat end walls), per-car fender flares, lower-door character line, waist and shoulder settings. Fascia parts (grilles, lamps, exhausts) now wrap onto the curved ends.
+- TLS moved onto the kit as tls_v4_abdur.py; the other six car scripts got their own shape settings.
+- Blender only so far: the live place still has the v1 real-size skins. Re-export and re-import come after Abdur looks at the sheets. Still waiting on your answers about chassis size, camera and traffic gaps.
