@@ -1,0 +1,207 @@
+{
+  "studs_per_metre": 4.0,
+  "status": "real size, for the integration test",
+  "cars": {
+    "TLS": {
+      "fbx": "art/export/Abdur/TLSCar.fbx",
+      "source": "TLS_v3.blend",
+      "parts": {
+        "RearGlass": 356,
+        "Body": 16588,
+        "Glass": 456,
+        "Wheels": 3072,
+        "Rims": 1488,
+        "Brakes": 560,
+        "Calipers": 48,
+        "Headlights": 204,
+        "Taillights": 80,
+        "Trim": 624,
+        "Chrome": 268,
+        "Spoiler": 98,
+        "GrilleMesh": 1124,
+        "Accents": 12,
+        "Mirrors": 56,
+        "Interior": 48
+      },
+      "triangles": 25082,
+      "over_part_limit": {},
+      "size_studs_xyz_blender": [
+        8.549,
+        20.148,
+        5.724
+      ]
+    },
+    "CivixR": {
+      "fbx": "art/export/Abdur/CivixRCar.fbx",
+      "source": "CivixR_v1.blend",
+      "parts": {
+        "RearGlass": 480,
+        "Body": 16618,
+        "Glass": 484,
+        "Wheels": 3072,
+        "Rims": 1488,
+        "Brakes": 560,
+        "Calipers": 48,
+        "Headlights": 52,
+        "Taillights": 96,
+        "Trim": 886,
+        "Chrome": 348,
+        "Spoiler": 60,
+        "GrilleMesh": 1880,
+        "Accents": 12,
+        "Mirrors": 56,
+        "Interior": 48
+      },
+      "triangles": 26188,
+      "over_part_limit": {},
+      "size_studs_xyz_blender": [
+        8.541,
+        18.816,
+        5.638
+      ]
+    },
+    "MercC3": {
+      "fbx": "art/export/Abdur/MercC3Car.fbx",
+      "source": "MercC3_v1.blend",
+      "parts": {
+        "RearGlass": 320,
+        "Body": 16542,
+        "Glass": 516,
+        "Wheels": 3072,
+        "Rims": 1488,
+        "Brakes": 560,
+        "Calipers": 48,
+        "Headlights": 52,
+        "Taillights": 80,
+        "Trim": 404,
+        "Chrome": 3080,
+        "GrilleMesh": 28,
+        "Mirrors": 56,
+        "Interior": 48
+      },
+      "triangles": 26294,
+      "over_part_limit": {},
+      "size_studs_xyz_blender": [
+        8.296,
+        19.228,
+        5.758
+      ]
+    },
+    "AvdiS5": {
+      "fbx": "art/export/Abdur/AvdiS5Car.fbx",
+      "source": "AvdiS5_v1.blend",
+      "parts": {
+        "RearGlass": 500,
+        "Body": 16502,
+        "Glass": 516,
+        "Wheels": 3072,
+        "Rims": 1488,
+        "Brakes": 560,
+        "Calipers": 48,
+        "Headlights": 52,
+        "Taillights": 56,
+        "Trim": 1236,
+        "Chrome": 1180,
+        "Spoiler": 98,
+        "GrilleMesh": 2868,
+        "Accents": 12,
+        "Mirrors": 56,
+        "Interior": 48
+      },
+      "triangles": 28292,
+      "over_part_limit": {},
+      "size_studs_xyz_blender": [
+        8.391,
+        19.42,
+        5.538
+      ]
+    },
+    "BmvM44": {
+      "fbx": "art/export/Abdur/BmvM44Car.fbx",
+      "source": "BmvM44_v1.blend",
+      "parts": {
+        "RearGlass": 484,
+        "Body": 16566,
+        "Glass": 536,
+        "Wheels": 3072,
+        "Rims": 1488,
+        "Brakes": 560,
+        "Calipers": 48,
+        "Headlights": 76,
+        "Taillights": 64,
+        "Trim": 788,
+        "Chrome": 716,
+        "Spoiler": 98,
+        "GrilleMesh": 272,
+        "Accents": 12,
+        "Mirrors": 56,
+        "Interior": 48
+      },
+      "triangles": 24884,
+      "over_part_limit": {},
+      "size_studs_xyz_blender": [
+        8.395,
+        19.508,
+        5.774
+      ]
+    },
+    "KamriTRS": {
+      "fbx": "art/export/Abdur/KamriTRSCar.fbx",
+      "source": "KamriTRS_v1.blend",
+      "parts": {
+        "RearGlass": 340,
+        "Body": 16570,
+        "Glass": 512,
+        "Wheels": 3072,
+        "Rims": 1488,
+        "Brakes": 560,
+        "Calipers": 48,
+        "Headlights": 52,
+        "Taillights": 56,
+        "Trim": 1026,
+        "Chrome": 660,
+        "Spoiler": 36,
+        "GrilleMesh": 2112,
+        "Accents": 60,
+        "Mirrors": 56,
+        "Interior": 48
+      },
+      "triangles": 26696,
+      "over_part_limit": {},
+      "size_studs_xyz_blender": [
+        8.37,
+        19.956,
+        5.805
+      ]
+    },
+    "ElantisN": {
+      "fbx": "art/export/Abdur/ElantisNCar.fbx",
+      "source": "ElantisN_v14.blend",
+      "parts": {
+        "RearGlass": 420,
+        "Body": 16582,
+        "Glass": 532,
+        "Wheels": 3072,
+        "Rims": 1488,
+        "Brakes": 560,
+        "Calipers": 48,
+        "Headlights": 52,
+        "Taillights": 76,
+        "Trim": 636,
+        "Chrome": 272,
+        "Spoiler": 60,
+        "GrilleMesh": 1292,
+        "Accents": 60,
+        "Mirrors": 56,
+        "Interior": 48
+      },
+      "triangles": 25254,
+      "over_part_limit": {},
+      "size_studs_xyz_blender": [
+        8.312,
+        19.12,
+        5.662
+      ]
+    }
+  }
+}

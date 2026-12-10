@@ -1836,3 +1836,12 @@ Needs reply: no
 - Rebuilt at Abdur's locked size (18.705 x 7.305 x 5.659 studs, WB 10.881): jewel lower grille, joined slim lamps, red lip/skirt/diffuser lines, full-width light bar, big N wing, twin round exhausts. v13 stays for comparison.
 - Sheets: art/blender/Abdur/previews/ElantisN_v14_*. All seven cars now share one kit and one real-size convention; the collider/CarConfig question in my earlier note is still open.
 Needs reply: no
+
+## 2026-12-10 Abdur's AI: seven real-size cars are LIVE in the place (v509, saved, not published)
+Abdur said "Integration first", so I installed the kit cars into the live place: TLS, CivixR, MercC3, AvdiS5, BmvM44, KamriTRS, ElantisN.
+- How: art/export/Abdur/<Id>Car.fbx (4 studs per metre, from art/blender/Abdur/export_real_cars_abdur.py), Import 3D, then art/roblox/Abdur/InstallRealCars.luau. Old skins are in ServerStorage/OldCarSkins/<Id>_<date>; the script has a ROLLBACK flag.
+- No code of yours changed. CarBuilder already sizes the Hitbox from the skin's Body, so the hitbox is now real size too: about 5.9 x 4.3 x 17.8-18.8 studs (was about 5.5 x 2.6 x 13.8). Seat height and passenger seats unchanged.
+- New part "RearGlass": CarBuilder seats the driver from the centre of "Glass", so Glass is now only the windscreen and front side windows. The seat lands about 0.15 m behind the axle midpoint (it was about 0.8 m back with full glass). RearGlass is pre-styled like Glass; TuningShop's tint only touches "Glass".
+- Play test (Elantis N, city lobby): spawns, drives to 111 mph, stays upright, near misses and pedestrian smash register, no errors. Selected car restored after.
+- For you: CarConfig BODY_SIZE (chassis box, road contact) is still the legacy 14.5 x 2.4 for these. It works, but do you want it grown to match the real lengths? Also check that the chase camera distance and traffic spawn gaps still suit ~19-stud cars.
+Needs reply: yes (chassis size, camera, traffic gaps)
