@@ -26,7 +26,7 @@ SPEC = {
     # side profile, hand-sculpted from the sheet: low nose, steep screen from x~1.55, roof apex
     # ~2.6, long sloping liftback to the hatch top (~4.05), steeper hatch glass, short tail panel
     "SIDE_TOP": [  # v5: median-smoothed from the reference trace, wing/bumper spikes removed by hand
-        (0.00, 0.660), (0.06, 0.659), (0.18, 0.733), (0.35, 0.808), (0.60, 0.868), (0.85, 0.898), (1.10, 0.928),
+        (0.00, 0.700), (0.06, 0.718), (0.18, 0.758), (0.35, 0.808), (0.60, 0.868), (0.85, 0.898), (1.10, 0.928),
         (1.35, 0.943), (1.60, 1.093), (1.85, 1.227), (2.10, 1.347), (2.35, 1.377), (2.60, 1.392), (2.85, 1.392),
         (3.10, 1.392), (3.35, 1.362), (3.60, 1.377), (3.85, 1.242), (4.10, 1.167), (4.34, 1.100), (4.50, 1.060),
         (L, 1.000),
@@ -62,11 +62,9 @@ def build_front(sol, shl):
     k["lamp_unit"](sol, housing, 0.0, lenses=((0.50, 0.598, 0.021), (0.585, 0.599, 0.021)),
                    drl=([(0.29, 0.605), (0.40, 0.628), (hw_f - 0.01, 0.625), (hw_f - 0.01, 0.618), (0.40, 0.621),
                          (0.30, 0.599)],))
-    for side in (1, -1):
-        k["side_strip"](shl["Trim"], k["linspace"](0.01, 0.36, 8), lambda x: 0.574 + 0.10 * x / 0.36,
-                        lambda x: 0.630 + 0.09 * x / 0.36, side, d=0.009)
-        k["side_strip"](shl["Headlights"], k["linspace"](0.01, 0.34, 8), lambda x: 0.618 + 0.09 * x / 0.36,
-                        lambda x: 0.625 + 0.09 * x / 0.36, side, d=0.014)
+    W, HL, TR = k["wrap_band"], shl["Headlights"], shl["Trim"]  # v11: one unit round the corner
+    W(TR, 0.40, 0.40, lambda t: 0.574 + 0.10 * t, lambda t: 0.630 + 0.09 * t, d=0.007, front=True)
+    W(HL, 0.40, 0.38, lambda t: 0.618 + 0.09 * t, lambda t: 0.625 + 0.09 * t, d=0.012, front=True)
     # black upper grille band joining the lamps, badge in its centre
     k["on_face"](sol["Trim"], [(-0.29, 0.608), (0.29, 0.608), (0.27, 0.580), (-0.27, 0.580)], 0.0, 0.007, mirror=False)
     k["on_face"](sol["Chrome"], [(-0.032, 0.584), (0.032, 0.584), (0.032, 0.604), (-0.032, 0.604)], 0.0, 0.013,

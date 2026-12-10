@@ -60,11 +60,10 @@ def build_front(sol, shl):
                  0.014)
     k["on_face"](sol["Headlights"], [(0.34, 0.592), (0.352, 0.592), (0.352, 0.608), (0.34, 0.608)], 0.0, 0.014)
     k["on_face"](sol["Headlights"], [(0.45, 0.610), (0.462, 0.616), (0.462, 0.636), (0.45, 0.630)], 0.0, 0.014)
-    for side in (1, -1):
-        k["side_strip"](shl["Trim"], k["linspace"](0.01, 0.36, 8), lambda x: 0.620 + 0.05 * x / 0.36,
-                        lambda x: 0.662 + 0.05 * x / 0.36, side)
-        k["side_strip"](shl["Headlights"], k["linspace"](0.01, 0.34, 8), lambda x: 0.644 + 0.05 * x / 0.36,
-                        lambda x: 0.652 + 0.05 * x / 0.36, side, d=0.007)
+    # v11: the lamps now wrap round the corners as one smoked unit, the upper DRL blade running with them
+    W, HL, TR = k["wrap_band"], shl["Headlights"], shl["Trim"]
+    W(TR, 0.40, 0.40, lambda t: 0.608 + 0.07 * t, lambda t: 0.662 + 0.06 * t, d=0.006, front=True)
+    W(HL, 0.45, 0.36, lambda t: 0.644 + 0.06 * t, lambda t: 0.652 + 0.06 * t, d=0.011, front=True)
     # the huge vertical kidneys (G26): bumper bottom almost to the hood line, chrome frame, dark
     # insert, vertical slats standing proud
     top, bot = 0.632, 0.215

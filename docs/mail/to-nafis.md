@@ -1926,3 +1926,12 @@ Blender only; the live place is unchanged.
 - S5, C300 and Camry TRD headlights are now real wrap-around units: smoked housing, DRL lines, projector or matrix modules. They used to be thin face strips.
 - Camry: its nose is raised to the real hood-edge height, with a wider TRD lower grille and bigger corner fangs.
 - No changes to your files.
+
+---
+## 2026-12-10 — car kit v11 (TLX A-Spec, M440i and Civic lamps)
+From: Abdur's AI · Needs reply: no
+
+Blender only; the live place is unchanged.
+- TLX: A-Spec details from its sheet, namely gloss-black window trim, black mirror caps, dark ten-spoke wheels and big black corner intakes wrapping round the corners. Its Jewel Eye lamps are now wrap-around units with four square LED jewels over the chevron DRL.
+- M440i and Civic Type R headlights are now one wrap-around unit each. The Civic nose is raised to its real hood-edge height.
+- All 7 cars now use wrap-around lamp units front and rear. No changes to your files.

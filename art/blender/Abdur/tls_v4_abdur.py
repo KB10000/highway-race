@@ -37,14 +37,14 @@ SPEC = {
     "DOOR_LINES": ((1.58, None), (2.72, None), (3.62, 0.60)),
     "MIRROR_X": 1.68,
     "PAINT_RGB": (0.86, 0.87, 0.89),
-    "RIM_RGB": (0.20, 0.21, 0.23), "RIM_SPOKES": 5, "RIM_PAIR": (-0.13, 0.13),
+    "RIM_RGB": (0.06, 0.06, 0.07), "RIM_SPOKES": 10, "RIM_PAIR": (0.0,), "RIM_STYLE": "spoke",  # v11 A-Spec dark 10-spoke
     # v4 sides (2026-12-10)
     "CHAR_LINE": 0.75, "HANDLE_STYLE": "chrome",
 
     # v2 shape: long rounded nose, haunches over both axles, the TLX's lower-door crease
     "NOSE_R": 0.22, "TAIL_R": 0.15, "FENDER": 0.035, "SCOOP": 0.04, "SCOOP_X": 2.9,
     # v5 hard surface (2026-12-10): crisp shoulder plus the TLX lower-door crease
-    "HARD": (2, 3, 7), "SMOOTH_ANGLE": 25.0, "ROCKER": 0.96, "FLOOR": 0.84, "NOSE_R": 0.12, "TAIL_R": 0.09, "DLO_STYLE": "chrome", "NOSE_CAPW": 0.92, "NOSE_CAPH": 0.93,
+    "HARD": (2, 3, 7), "SMOOTH_ANGLE": 25.0, "ROCKER": 0.96, "FLOOR": 0.84, "NOSE_R": 0.12, "TAIL_R": 0.09, "DLO_STYLE": "black", "MIRROR_BLACK": True, "NOSE_CAPW": 0.92, "NOSE_CAPH": 0.93,
     "SHOULDER_IN": 0.94,
 }
 kit["configure"](SPEC)
@@ -78,23 +78,25 @@ def build_front(sol, shl):
                 k["plate"](grille, dia, 0.0, -0.004, 0.016)
     k["on_face"](chrome, [(0.0, 0.555), (0.055, 0.535), (0.042, 0.46), (0.0, 0.435), (-0.042, 0.46),
                           (-0.055, 0.535)], 0.0, 0.020, mirror=False)
-    # Jewel Eye lamps in black housings on the upper corners, wrapping onto the fenders
+    # v11 Jewel Eye lamps: smoked units wrapping round into the fenders, four square LED jewels over
+    # the hooked chevron DRL
+    W, HL, TR = k["wrap_band"], shl["Headlights"], shl["Trim"]
     hw_f = k["body_lat_at"](0.0, 0.60) - 0.01
-    k["on_face"](sol["Trim"], [(0.36, 0.640), (hw_f, 0.630), (hw_f, 0.595), (0.44, 0.588)], 0.0, 0.008)
-    drl = [(0.40, 0.598), (0.48, 0.598), (0.51, 0.605), (hw_f - 0.01, 0.605), (hw_f - 0.01, 0.612),
+    W(TR, 0.36, 0.44, lambda t: 0.588 + 0.11 * t, lambda t: 0.642 + 0.11 * t, d=0.006, front=True)
+    W(HL, 0.51, 0.40, lambda t: 0.605 + 0.11 * t, lambda t: 0.612 + 0.11 * t, d=0.011, front=True)
+    drl = [(0.40, 0.598), (0.48, 0.598), (0.51, 0.605), (0.53, 0.605), (0.53, 0.612),
            (0.505, 0.612), (0.475, 0.605), (0.40, 0.605)]
     k["on_face"](sol["Headlights"], drl, 0.0, 0.014)
-    for i in range(5):
-        u = 0.39 + i * 0.034
-        k["on_face"](sol["Headlights"], [(u, 0.616), (u + 0.024, 0.616), (u + 0.024, 0.630), (u, 0.630)], 0.0,
-                     0.012)
+    for i in range(4):
+        u = 0.40 + i * 0.044
+        k["on_face"](sol["Chrome"], [(u - 0.003, 0.614), (u + 0.033, 0.614), (u + 0.033, 0.636), (u - 0.003, 0.636)],
+                     0.0, 0.011)
+        k["on_face"](sol["Headlights"], [(u, 0.617), (u + 0.030, 0.617), (u + 0.030, 0.633), (u, 0.633)], 0.0, 0.014)
+    # A-Spec: big black corner intakes wrapping round the corners, and the lower lip
+    k["on_face"](sol["Trim"], [(0.36, 0.50), (0.60, 0.53), (0.60, 0.29), (0.46, 0.26), (0.33, 0.34)], 0.0, 0.006)
     for side in (1, -1):
-        k["side_strip"](shl["Trim"], k["linspace"](0.02, 0.42, 9), lambda x: 0.600 + 0.12 * x / 0.42,
-                        lambda x: 0.634 + 0.13 * x / 0.42, side)
-        k["side_strip"](shl["Headlights"], k["linspace"](0.02, 0.40, 9), lambda x: 0.606 + 0.12 * x / 0.42,
-                        lambda x: 0.614 + 0.12 * x / 0.42, side, d=0.007)
-    # A-Spec corner intakes and the lower lip
-    k["on_face"](sol["Trim"], [(0.38, 0.50), (0.53, 0.52), (0.53, 0.30), (0.46, 0.27), (0.35, 0.35)], 0.0, 0.006)
+        k["side_strip"](shl["Trim"], k["linspace"](0.01, 0.20, 6), lambda x: 0.29 + 0.08 * x / 0.20,
+                        lambda x: 0.53 - 0.10 * x / 0.20, side, d=0.006)
     k["on_face"](sol["Accents"], [(-0.52, 0.255), (0.52, 0.255), (0.49, 0.272), (-0.49, 0.272)], 0.0, 0.030,
                  mirror=False)
 
