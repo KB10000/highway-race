@@ -22,23 +22,26 @@ SPEC = {
     "NAME": "BmvM44_v1",
     "L": L, "W": 1.852, "H": 1.442, "WB": 2.856, "FRONT_OH": 0.83,
     "TRACK_F": 1.582, "TRACK_R": 1.604, "TYRE_R": 0.6786 / 2, "TYRE_W": 0.255, "RIM_R": 0.4826 / 2,
-    "SIDE_TOP": [
-        (0.00, 0.64), (0.05, 0.71), (0.18, 0.77), (0.45, 0.81), (0.85, 0.85), (1.25, 0.89), (1.60, 0.94),
-        (1.85, 1.01), (2.10, 1.16), (2.40, 1.32), (2.70, 1.41), (3.00, 1.442), (3.30, 1.43), (3.65, 1.36),
-        (3.95, 1.24), (4.20, 1.12), (4.45, 1.05), (4.62, 1.03), (L - 0.03, 1.00), (L, 0.97),
+    "SIDE_TOP": [  # v5: median-smoothed from the reference trace, wing/bumper spikes removed by hand
+        (0.00, 0.709), (0.06, 0.737), (0.18, 0.820), (0.35, 0.890), (0.60, 0.959), (0.85, 0.987), (1.10, 1.015),
+        (1.35, 1.029), (1.60, 1.126), (1.85, 1.265), (2.10, 1.377), (2.35, 1.418), (2.60, 1.446), (2.85, 1.446),
+        (3.10, 1.432), (3.35, 1.418), (3.60, 1.377), (3.85, 1.307), (4.10, 1.224), (4.35, 1.140), (4.53, 1.085),
+        (4.68, 1.085), (L, 1.050),
     ],
     "PLAN_REAR": [(1.0, 1.0), (3.7, 1.0), (4.35, 0.95), (L, 0.88)],
-    "NOSE_K": 0.66, "SILL": 0.15, "NOSE_LIFT": 0.08, "TAIL_LIFT": 0.13,
+    "NOSE_K": 0.80, "SILL": 0.15, "NOSE_LIFT": 0.08, "TAIL_LIFT": 0.13,
     "BELT": (0.94, 0.07, 1.85, 2.2),
     # v4 sides (2026-12-10)
     "CHAR_LINE": 0.72, "HANDLE_STYLE": "body",
 
     # v2 shape (2026-12-10)
     "NOSE_R": 0.20, "TAIL_R": 0.14, "FENDER": 0.045, "SCOOP": 0.035, "SCOOP_X": 2.3, "SHOULDER_IN": 0.945,
-    "WINDSCREEN": (1.88, 2.72), "REAR_GLASS": (3.62, 4.40),
-    "SIDE_GLASS": ((2.05, 2.98), (3.06, 3.88)), "BPILLAR": (2.98, 3.06),
-    "DOOR_LINES": ((1.92, None), (3.02, None), (3.55, 0.72)),
-    "MIRROR_X": 2.05,
+    # v5 hard surface (2026-12-10): razor shoulder crease from headlight to taillight, crisp rocker
+    "HARD": (2, 7), "SMOOTH_ANGLE": 25.0, "ROCKER": 0.96, "FLOOR": 0.84, "NOSE_R": 0.10, "TAIL_R": 0.08, "NOSE_CAPW": 0.92, "NOSE_CAPH": 0.93,
+    "WINDSCREEN": (1.47, 2.24), "REAR_GLASS": (3.48, 4.26),
+    "SIDE_GLASS": ((1.66, 2.66), (2.74, 3.74)), "BPILLAR": (2.66, 2.74),
+    "DOOR_LINES": ((1.54, None), (2.70, None), (3.55, 0.72)),
+    "MIRROR_X": 1.64,
     "PAINT_RGB": (0.10, 0.15, 0.30),  # Tanzanite blue
     "RIM_RGB": (0.16, 0.17, 0.18), "RIM_SPOKES": 10, "RIM_PAIR": (0.0,), "RIM_STYLE": "mesh",
     "CALIPER_RGB": (0.10, 0.25, 0.75),
@@ -49,30 +52,34 @@ k = kit
 
 def build_front(sol, shl):
     y0 = k["y_of"](0.0)
-    hw_f = k["body_lat_at"](0.0, 0.575) - 0.01
-    # slim headlights with an L-shaped DRL, wrapping back
-    k["on_face"](sol["Trim"], [(0.30, 0.590), (hw_f, 0.585), (hw_f, 0.548), (0.32, 0.545)], 0.0, 0.008)
-    k["on_face"](sol["Headlights"], [(0.33, 0.580), (hw_f - 0.01, 0.578), (hw_f - 0.01, 0.570), (0.33, 0.572)], 0.0,
+    hw_f = k["body_lat_at"](0.0, 0.620) - 0.01
+    # v5: lamps sit high, at the hood shut line, as on the real car: slim angular housing whose
+    # inner end dips toward the kidneys, twin L-shaped DRL bars, wrapping back over the fender
+    k["on_face"](sol["Trim"], [(0.29, 0.620), (hw_f, 0.662), (hw_f, 0.620), (0.36, 0.582), (0.30, 0.585)], 0.0, 0.008)
+    k["on_face"](sol["Headlights"], [(0.34, 0.610), (hw_f - 0.02, 0.652), (hw_f - 0.02, 0.644), (0.34, 0.602)], 0.0,
                  0.014)
-    k["on_face"](sol["Headlights"], [(0.33, 0.552), (0.342, 0.552), (0.342, 0.572), (0.33, 0.572)], 0.0, 0.014)
+    k["on_face"](sol["Headlights"], [(0.34, 0.592), (0.352, 0.592), (0.352, 0.608), (0.34, 0.608)], 0.0, 0.014)
+    k["on_face"](sol["Headlights"], [(0.45, 0.610), (0.462, 0.616), (0.462, 0.636), (0.45, 0.630)], 0.0, 0.014)
     for side in (1, -1):
-        k["side_strip"](shl["Trim"], k["linspace"](0.01, 0.38, 8), lambda x: 0.548 + 0.12 * x / 0.38,
-                        lambda x: 0.585 + 0.12 * x / 0.38, side)
-        k["side_strip"](shl["Headlights"], k["linspace"](0.01, 0.36, 8), lambda x: 0.570 + 0.12 * x / 0.38,
-                        lambda x: 0.578 + 0.12 * x / 0.38, side, d=0.007)
-    # the big vertical kidneys: chrome frame, dark insert, vertical slats
-    frame = [(0.012, 0.590), (0.245, 0.590), (0.275, 0.560), (0.275, 0.265), (0.245, 0.235), (0.012, 0.235),
-             (0.004, 0.265), (0.004, 0.560)]
-    inner = [(0.024, 0.578), (0.238, 0.578), (0.262, 0.555), (0.262, 0.270), (0.238, 0.248), (0.024, 0.248),
-             (0.017, 0.270), (0.017, 0.555)]
-    k["on_face"](sol["Chrome"], frame, 0.0, 0.010)
-    k["on_face"](sol["GrilleMesh"], inner, 0.0, 0.014)
+        k["side_strip"](shl["Trim"], k["linspace"](0.01, 0.36, 8), lambda x: 0.620 + 0.05 * x / 0.36,
+                        lambda x: 0.662 + 0.05 * x / 0.36, side)
+        k["side_strip"](shl["Headlights"], k["linspace"](0.01, 0.34, 8), lambda x: 0.644 + 0.05 * x / 0.36,
+                        lambda x: 0.652 + 0.05 * x / 0.36, side, d=0.007)
+    # the huge vertical kidneys (G26): bumper bottom almost to the hood line, chrome frame, dark
+    # insert, vertical slats standing proud
+    top, bot = 0.632, 0.215
+    frame = [(0.014, top), (0.232, top), (0.262, top - 0.03), (0.272, bot + 0.05), (0.248, bot), (0.014, bot),
+             (0.005, bot + 0.04), (0.005, top - 0.03)]
+    inner = [(0.026, top - 0.012), (0.225, top - 0.012), (0.250, top - 0.036), (0.259, bot + 0.054),
+             (0.240, bot + 0.012), (0.026, bot + 0.012), (0.018, bot + 0.044), (0.018, top - 0.036)]
+    k["on_face"](sol["Chrome"], frame, 0.0, 0.012)
+    k["on_face"](sol["GrilleMesh"], inner, 0.0, 0.016)
     for side in (1, -1):
         for i in range(9):
-            u = 0.040 + i * 0.025
-            k["plate"](sol["GrilleMesh"], [(side * u - 0.004, 0.255), (side * u + 0.004, 0.255),
-                                           (side * u + 0.004, 0.572), (side * u - 0.004, 0.572)], 0.0, -0.010, 0.026)
-    k["cylinder"](sol["Chrome"], 0.035, 0.012, "Y", (0.0, k["end_y"](0.0, 0.0, 0.655) - 0.006, 0.655), segments=28)  # roundel on the hood edge
+            u = 0.040 + i * 0.024
+            k["plate"](sol["GrilleMesh"], [(side * u - 0.004, bot + 0.02), (side * u + 0.004, bot + 0.02),
+                                           (side * u + 0.004, top - 0.02), (side * u - 0.004, top - 0.02)], 0.0, -0.010, 0.030)
+    k["cylinder"](sol["Chrome"], 0.036, 0.012, "Y", (0.0, k["end_y"](0.0, 0.0, 0.715) - 0.006, 0.715), segments=28)  # roundel on the hood edge
     # big corner intakes and lip
     k["on_face"](sol["Trim"], [(0.40, 0.47), (0.55, 0.49), (0.55, 0.29), (0.42, 0.27), (0.30, 0.30), (0.30, 0.36)],
                  0.0, 0.006)
@@ -85,8 +92,8 @@ def build_rear(sol, shl):
     yr = k["y_of"](L_)
     hw_t = k["body_lat_at"](L_, 0.87) - 0.012
     # slim L-shaped taillights wrapping the corners
-    k["on_face"](sol["Taillights"], [(0.36, 0.885), (hw_t, 0.895), (hw_t, 0.835), (hw_t - 0.05, 0.835),
-                                     (hw_t - 0.05, 0.865), (0.40, 0.865)], L_, 0.010)
+    k["on_face"](sol["Taillights"], [(0.36, 0.910), (hw_t, 0.930), (hw_t, 0.810), (hw_t - 0.05, 0.810),
+                                     (hw_t - 0.05, 0.870), (0.40, 0.870)], L_, 0.010)
     for side in (1, -1):
         k["side_strip"](shl["Taillights"], k["linspace"](L_ - 0.26, L_ - 0.005, 7), lambda x: 0.855,
                         lambda x: 0.895, side)

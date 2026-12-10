@@ -1,18 +1,18 @@
 {
  "car": "MercC3_v1",
  "status": "NOT FOR IMPORT (awaiting visual and integration approval)",
- "triangles_lod0": 36912,
+ "triangles_lod0": 44426,
  "lod0_budget": 60000,
  "bounds_m": {
   "min": [
-   -1.0229,
+   -1.0125,
    -2.2965,
    0.0
   ],
   "max": [
-   1.0229,
+   1.0125,
    2.5105,
-   1.4395
+   1.4744
   ]
  },
  "target_studs": {

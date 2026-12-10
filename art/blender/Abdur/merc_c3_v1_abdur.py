@@ -23,23 +23,26 @@ SPEC = {
     "NAME": "MercC3_v1",
     "L": L, "W": 1.820, "H": 1.437, "WB": 2.865, "FRONT_OH": 0.83,
     "TRACK_F": 1.587, "TRACK_R": 1.605, "TYRE_R": 0.6597 / 2, "TYRE_W": 0.225, "RIM_R": 0.4572 / 2,
-    "SIDE_TOP": [
-        (0.00, 0.64), (0.05, 0.71), (0.18, 0.77), (0.45, 0.81), (0.85, 0.85), (1.25, 0.89), (1.60, 0.94),
-        (1.85, 1.00), (2.05, 1.13), (2.35, 1.30), (2.65, 1.40), (2.95, 1.437), (3.25, 1.43), (3.55, 1.38),
-        (3.80, 1.28), (4.05, 1.13), (4.25, 1.06), (4.50, 1.03), (4.70, 1.01), (L - 0.03, 0.98), (L, 0.95),
+    "SIDE_TOP": [  # v5: median-smoothed from the reference trace, wing/bumper spikes removed by hand
+        (0.00, 0.715), (0.06, 0.745), (0.18, 0.804), (0.35, 0.849), (0.60, 0.908), (0.85, 0.953), (1.10, 0.968),
+        (1.35, 0.998), (1.60, 1.028), (1.85, 1.177), (2.10, 1.326), (2.35, 1.400), (2.60, 1.430), (2.85, 1.430),
+        (3.10, 1.430), (3.35, 1.415), (3.60, 1.355), (3.85, 1.251), (4.10, 1.117), (4.35, 1.043), (4.50, 1.028),
+        (4.65, 1.000), (L, 0.970),
     ],
     "PLAN_REAR": [(1.0, 1.0), (3.7, 1.0), (4.35, 0.95), (L, 0.88)],
-    "NOSE_K": 0.64, "SILL": 0.17, "NOSE_LIFT": 0.07, "TAIL_LIFT": 0.12,
+    "NOSE_K": 0.76, "SILL": 0.17, "NOSE_LIFT": 0.07, "TAIL_LIFT": 0.12,
     "BELT": (0.93, 0.08, 1.85, 2.0),
     # v4 sides (2026-12-10)
     "CHAR_LINE": 0.0, "HANDLE_STYLE": "chrome",
 
     # v2 shape (2026-12-10)
     "NOSE_R": 0.24, "TAIL_R": 0.16, "FENDER": 0.025, "SCOOP": 0.02, "SHOULDER_IN": 0.93, "WAIST": 0.60,
-    "WINDSCREEN": (1.88, 2.70), "REAR_GLASS": (3.62, 4.12),
-    "SIDE_GLASS": ((2.05, 2.98), (3.06, 3.85)), "BPILLAR": (2.98, 3.06),
-    "DOOR_LINES": ((1.92, None), (3.02, None), (3.72, 0.72)),
-    "MIRROR_X": 2.05,
+    # v5 hard surface (2026-12-10): soft sensual surfaces; only the upper shoulder line is a real edge
+    "HARD": (7,), "SMOOTH_ANGLE": 30.0, "NOSE_CAPW": 0.92, "NOSE_CAPH": 0.93,
+    "WINDSCREEN": (1.55, 2.40), "REAR_GLASS": (3.50, 4.00),
+    "SIDE_GLASS": ((1.74, 2.71), (2.79, 3.76)), "BPILLAR": (2.71, 2.79),
+    "DOOR_LINES": ((1.62, None), (2.75, None), (3.72, 0.72)),
+    "MIRROR_X": 1.72,
     "PAINT_RGB": (0.72, 0.74, 0.77),  # silver
     "RIM_RGB": (0.58, 0.59, 0.61), "RIM_SPOKES": 5, "RIM_PAIR": (-0.09, 0.09), "RIM_STYLE": "split",
     "CALIPER_RGB": (0.30, 0.30, 0.32),
@@ -50,18 +53,19 @@ k = kit
 
 def build_front(sol, shl):
     y0 = k["y_of"](0.0)
-    hw_f = k["body_lat_at"](0.0, 0.575) - 0.01
+    hw_f = k["body_lat_at"](0.0, 0.640) - 0.01
     # slim angular headlights with a DRL eyebrow, wrapping back
-    k["on_face"](sol["Trim"], [(0.40, 0.590), (hw_f, 0.585), (hw_f, 0.560), (0.44, 0.555)], 0.0, 0.008)
-    k["on_face"](sol["Headlights"], [(0.42, 0.583), (hw_f - 0.01, 0.580), (hw_f - 0.01, 0.573), (0.42, 0.576)], 0.0,
+    k["on_face"](sol["Trim"], [(0.40, 0.665), (hw_f, 0.660), (hw_f, 0.612), (0.44, 0.600)], 0.0, 0.008)
+    k["lamp_unit"](sol, None, 0.0, lenses=((0.52, 0.626, 0.021), (0.60, 0.628, 0.021)))  # v5 projectors
+    k["on_face"](sol["Headlights"], [(0.42, 0.658), (hw_f - 0.01, 0.655), (hw_f - 0.01, 0.648), (0.42, 0.651)], 0.0,
                  0.014)
     for side in (1, -1):
-        k["side_strip"](shl["Trim"], k["linspace"](0.01, 0.38, 8), lambda x: 0.560 + 0.11 * x / 0.38,
-                        lambda x: 0.585 + 0.12 * x / 0.38, side)
-        k["side_strip"](shl["Headlights"], k["linspace"](0.01, 0.36, 8), lambda x: 0.573 + 0.11 * x / 0.38,
-                        lambda x: 0.580 + 0.11 * x / 0.38, side, d=0.007)
+        k["side_strip"](shl["Trim"], k["linspace"](0.01, 0.38, 8), lambda x: 0.635 + 0.11 * x / 0.38,
+                        lambda x: 0.660 + 0.12 * x / 0.38, side)
+        k["side_strip"](shl["Headlights"], k["linspace"](0.01, 0.36, 8), lambda x: 0.648 + 0.11 * x / 0.38,
+                        lambda x: 0.655 + 0.11 * x / 0.38, side, d=0.007)
     # star-pattern grille: dark panel, chrome dots, horizontal chrome bar, big central star
-    grille = [(-0.34, 0.585), (0.34, 0.585), (0.39, 0.53), (0.37, 0.40), (0.32, 0.36), (-0.32, 0.36), (-0.37, 0.40),
+    grille = [(-0.34, 0.660), (0.34, 0.660), (0.39, 0.53), (0.37, 0.40), (0.32, 0.36), (-0.32, 0.36), (-0.37, 0.40),
               (-0.39, 0.53)]
     k["on_face"](sol["GrilleMesh"], grille, 0.0, 0.006, mirror=False)
     k["pattern_in"](sol["Chrome"], grille, 0.0, 0.032, 0.008, 0.012, kind="hex", centre=(0.0, 0.475))
@@ -88,13 +92,13 @@ def build_rear(sol, shl):
     yr = k["y_of"](L_)
     hw_t = k["body_lat_at"](L_, 0.87) - 0.012
     # two-piece wrap taillights
-    k["on_face"](sol["Taillights"], [(0.38, 0.885), (hw_t, 0.895), (hw_t, 0.845), (0.55, 0.840), (0.42, 0.860)], L_,
+    k["on_face"](sol["Taillights"], [(0.38, 0.907), (hw_t, 0.927), (hw_t, 0.827), (0.55, 0.817), (0.42, 0.857)], L_,
                  0.010)
     for side in (1, -1):
         k["side_strip"](shl["Taillights"], k["linspace"](L_ - 0.25, L_ - 0.005, 7), lambda x: 0.845,
                         lambda x: 0.895, side)
     r_out = k["body_lat_at"](L_, 0.45) - 0.02
-    k["on_face"](sol["Taillights"], [(0.62, 0.44), (r_out, 0.44), (r_out, 0.46), (0.62, 0.46)], L_, 0.006)
+    k["on_face"](sol["Taillights"], [(0.62, 0.430), (r_out, 0.430), (r_out, 0.470), (0.62, 0.470)], L_, 0.006)
     # trunk lid: plate recess, plate, star badge
     k["on_face"](sol["Trim"], [(-0.175, 0.60), (0.175, 0.60), (0.175, 0.77), (-0.175, 0.77)], L_, 0.004, mirror=False)
     k["on_face"](sol["Chrome"], [(-0.155, 0.615), (0.155, 0.615), (0.155, 0.755), (-0.155, 0.755)], L_, 0.008,

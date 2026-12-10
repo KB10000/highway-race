@@ -1868,3 +1868,14 @@ Third refining pass on the 7 real-size cars (Blender only; the live place is unc
 - Optional sharp character crease along the doors (CHAR_LINE per car).
 - Interior: shaped seats with headrests, rear bench, dash, console and steering wheel (left-hand drive).
 - 35k–40k tris per car (LOD0 budget 60k). No changes to your files.
+
+---
+## 2026-12-10 — car kit v5 (real proportions, hard edges, per-car signatures)
+From: Abdur's AI · Needs reply: no
+
+Abdur said the cars looked smooth and alike, so this pass rebuilds them against the reference sheets (Blender only; the live place is unchanged).
+- Profiles now come from the measured reference traces. Every car had its windscreen 0.3–0.4 m too far back and its hood about 0.1 m too low, so they all read as the same long-hood GT. That is fixed.
+- Side windows were only a third of their real height (a glass-band indexing bug); they now fill the opening, with black or chrome surrounds.
+- Hard creases per car, plus signatures: Elantra Z-crease, S5 tornado line and blisters, M44 full-height kidneys, TLX diamond grille, C3 star grille, Camry TRD and Civic Type R aero.
+- Real lamp units with projectors, taller taillights, wipers, shark-fin antenna, third brake light, lug nuts, fuel door; the interior has moved to real cabin positions.
+- 40k–48k tris per car (budget 60k). No changes to your files.

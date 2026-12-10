@@ -21,27 +21,51 @@ kit = {"__name__": "carkit", "__file__": KIT}
 exec(compile(open(KIT, encoding="utf-8").read(), KIT, "exec"), kit)
 
 L = 4.676
+
+
+def z_crease(x, pts):
+    """Elantra N's signature side: the lower door fold (point 3, a HARD crease) starts low behind
+    the front wheel and climbs rearward until it nearly meets the shoulder line over the rear door,
+    with the flank between them pushed in, so the side reads as a sharp Z of three facets."""
+    ss = kit["smoothstep"]
+    r = ss((x - 1.45) / 2.45) * (1.0 - ss((x - 3.95) / 0.35))
+    if r <= 0.0:
+        return pts
+    pts = list(pts)
+    (x3, z3), (x4, z4), (x5, z5) = pts[3], pts[4], pts[5]
+    nz3 = z3 + r * 0.82 * (z5 - 0.05 - z3)
+    nz4 = nz3 + 0.45 * (z5 - nz3)  # the widest point rides between the two folds
+    dig = 0.030 * r  # concave facet under the rising fold
+    pts[3] = (x3 * (1.0 - dig), nz3)
+    pts[4] = (x4 * (1.0 - 0.4 * dig), max(z4 + r * (nz4 - z4), nz3 + 0.02))
+    return pts
+
+
 SPEC = {
+    "SECTION_FN": z_crease,
     "NAME": "ElantisN_v14",
     "L": L, "W": 1.826, "H": 1.415, "WB": 2.720, "FRONT_OH": 0.90,
     "TRACK_F": 1.580, "TRACK_R": 1.590, "TYRE_R": 0.654 / 2, "TYRE_W": 0.245, "RIM_R": 0.4826 / 2,
-    "SIDE_TOP": [
-        (0.00, 0.62), (0.05, 0.69), (0.18, 0.75), (0.45, 0.79), (0.85, 0.83), (1.25, 0.87), (1.55, 0.92),
-        (1.78, 1.00), (2.05, 1.17), (2.35, 1.31), (2.65, 1.39), (2.95, 1.415), (3.25, 1.40), (3.55, 1.33),
-        (3.85, 1.21), (4.10, 1.11), (4.35, 1.05), (4.52, 1.03), (L - 0.03, 1.00), (L, 0.97),
+    "SIDE_TOP": [  # v5: median-smoothed from the reference trace, wing/bumper spikes removed by hand
+        (0.00, 0.650), (0.06, 0.680), (0.18, 0.725), (0.35, 0.778), (0.60, 0.863), (0.85, 0.919), (1.10, 0.962),
+        (1.35, 1.004), (1.60, 1.146), (1.85, 1.273), (2.10, 1.372), (2.35, 1.414), (2.60, 1.414), (2.85, 1.414),
+        (3.10, 1.400), (3.35, 1.386), (3.60, 1.301), (3.85, 1.216), (4.10, 1.132), (4.35, 1.103), (4.43, 1.095),
+        (4.58, 1.080), (L, 1.040),
     ],
     "PLAN_REAR": [(1.0, 1.0), (3.6, 1.0), (4.25, 0.95), (L, 0.88)],
-    "NOSE_K": 0.64, "SILL": 0.15, "NOSE_LIFT": 0.07, "TAIL_LIFT": 0.13,
+    "NOSE_K": 0.80, "SILL": 0.15, "NOSE_LIFT": 0.07, "TAIL_LIFT": 0.13,
     "BELT": (0.93, 0.08, 1.80, 2.0),
     # v4 sides (2026-12-10)
     "CHAR_LINE": 0.70, "HANDLE_STYLE": "body",
 
     # v2 shape (2026-12-10)
     "NOSE_R": 0.20, "TAIL_R": 0.12, "FENDER": 0.035, "SCOOP": 0.06, "SCOOP_X": 2.6, "SHOULDER_IN": 0.95,
-    "WINDSCREEN": (1.82, 2.65), "REAR_GLASS": (3.50, 4.15),
-    "SIDE_GLASS": ((2.00, 2.88), (2.96, 3.72)), "BPILLAR": (2.88, 2.96),
-    "DOOR_LINES": ((1.86, None), (2.92, None), (3.40, 0.65)),
-    "MIRROR_X": 1.98,
+    # v5 hard surface (2026-12-10): the Elantra Z crease: lower and upper door folds converging (SECTION_FN below)
+    "HARD": (2, 3, 5, 7), "SMOOTH_ANGLE": 22.0, "ROCKER": 0.965, "FLOOR": 0.85, "NOSE_R": 0.09, "TAIL_R": 0.07, "NOSE_CAPW": 0.92, "NOSE_CAPH": 0.93,
+    "WINDSCREEN": (1.27, 2.32), "REAR_GLASS": (3.38, 4.03),
+    "SIDE_GLASS": ((1.46, 2.51), (2.59, 3.64)), "BPILLAR": (2.51, 2.59),
+    "DOOR_LINES": ((1.34, None), (2.55, None), (3.40, 0.65)),
+    "MIRROR_X": 1.44,
     "PAINT_RGB": (0.55, 0.56, 0.58),  # Cyber grey
     "RIM_RGB": (0.04, 0.04, 0.045), "RIM_SPOKES": 6, "RIM_PAIR": (0.0,), "RIM_STYLE": "y", "RIM_FORK": 0.17,
     "ACCENT_IS_RED": True,
@@ -79,10 +103,10 @@ def build_rear(sol, shl):
     y = k["y_of"]
     hw_t = k["body_lat_at"](L_, 0.87) - 0.012
     # full-width light bar and angular corner units
-    k["on_face"](sol["Taillights"], [(-hw_t, 0.862), (hw_t, 0.862), (hw_t, 0.874), (-hw_t, 0.874)], L_, 0.010,
+    k["on_face"](sol["Taillights"], [(-hw_t, 0.856), (hw_t, 0.856), (hw_t, 0.880), (-hw_t, 0.880)], L_, 0.010,
                  mirror=False)
-    k["on_face"](sol["Taillights"], [(0.45, 0.895), (hw_t, 0.905), (hw_t, 0.800), (hw_t - 0.05, 0.800),
-                                     (hw_t - 0.05, 0.858), (0.50, 0.858)], L_, 0.012)
+    k["on_face"](sol["Taillights"], [(0.45, 0.943), (hw_t, 0.963), (hw_t, 0.753), (hw_t - 0.05, 0.753),
+                                     (hw_t - 0.05, 0.868), (0.50, 0.868)], L_, 0.012)
     for side in (1, -1):
         k["side_strip"](shl["Taillights"], k["linspace"](L_ - 0.24, L_ - 0.005, 7), lambda x: 0.858,
                         lambda x: 0.905, side)

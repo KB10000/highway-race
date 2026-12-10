@@ -23,18 +23,19 @@ SPEC = {
     "NAME": "TLS_v4",
     "L": L, "W": 1.910, "H": 1.4325, "WB": 2.870, "FRONT_OH": 1.073,
     "TRACK_F": 1.6255, "TRACK_R": 1.6408, "TYRE_R": 0.6865 / 2, "TYRE_W": 0.255, "RIM_R": 0.4826 / 2,
-    "SIDE_TOP": [
-        (0.00, 0.70), (0.06, 0.76), (0.20, 0.80), (0.50, 0.83), (0.90, 0.86), (1.30, 0.89), (1.65, 0.93),
-        (1.90, 0.98), (2.10, 1.08), (2.40, 1.27), (2.70, 1.38), (3.00, 1.42), (3.30, 1.4325), (3.60, 1.40),
-        (3.85, 1.33), (4.10, 1.20), (4.35, 1.09), (4.60, 1.05), (4.80, 1.03), (L - 0.03, 1.00), (L, 0.97),
+    "SIDE_TOP": [  # v5: median-smoothed from the reference trace, wing/bumper spikes removed by hand
+        (0.00, 0.710), (0.06, 0.735), (0.18, 0.790), (0.35, 0.871), (0.60, 0.932), (0.85, 0.977), (1.10, 0.992),
+        (1.35, 1.007), (1.60, 1.052), (1.85, 1.202), (2.10, 1.322), (2.35, 1.397), (2.60, 1.427), (2.85, 1.442),
+        (3.10, 1.442), (3.35, 1.427), (3.60, 1.367), (3.85, 1.307), (4.10, 1.232), (4.35, 1.127), (4.60, 1.097),
+        (4.69, 1.097), (4.84, 1.070), (L, 1.040),
     ],
     "PLAN_REAR": [(1.0, 1.0), (3.6, 1.0), (4.3, 0.94), (L, 0.88)],
-    "NOSE_K": 0.62, "SILL": 0.17, "NOSE_LIFT": 0.07, "TAIL_LIFT": 0.13,
+    "NOSE_K": 0.80, "SILL": 0.17, "NOSE_LIFT": 0.07, "TAIL_LIFT": 0.13,
     "BELT": (0.97, 0.07, 1.95, 2.0),
-    "WINDSCREEN": (2.02, 2.76), "REAR_GLASS": (3.66, 4.25),
-    "SIDE_GLASS": ((2.20, 2.97), (3.05, 3.82)), "BPILLAR": (2.97, 3.05),
-    "DOOR_LINES": ((2.02, None), (3.00, None), (3.62, 0.60)),
-    "MIRROR_X": 2.20,
+    "WINDSCREEN": (1.51, 2.42), "REAR_GLASS": (3.47, 4.06),
+    "SIDE_GLASS": ((1.70, 2.68), (2.76, 3.73)), "BPILLAR": (2.68, 2.76),
+    "DOOR_LINES": ((1.58, None), (2.72, None), (3.62, 0.60)),
+    "MIRROR_X": 1.68,
     "PAINT_RGB": (0.86, 0.87, 0.89),
     "RIM_RGB": (0.20, 0.21, 0.23), "RIM_SPOKES": 5, "RIM_PAIR": (-0.13, 0.13),
     # v4 sides (2026-12-10)
@@ -42,6 +43,8 @@ SPEC = {
 
     # v2 shape: long rounded nose, haunches over both axles, the TLX's lower-door crease
     "NOSE_R": 0.22, "TAIL_R": 0.15, "FENDER": 0.035, "SCOOP": 0.04, "SCOOP_X": 2.9,
+    # v5 hard surface (2026-12-10): crisp shoulder plus the TLX lower-door crease
+    "HARD": (2, 3, 7), "SMOOTH_ANGLE": 25.0, "ROCKER": 0.96, "FLOOR": 0.84, "NOSE_R": 0.12, "TAIL_R": 0.09, "DLO_STYLE": "chrome", "NOSE_CAPW": 0.92, "NOSE_CAPH": 0.93,
     "SHOULDER_IN": 0.94,
 }
 kit["configure"](SPEC)
@@ -99,14 +102,14 @@ def build_front(sol, shl):
 def build_rear(sol, shl):
     L_ = k["L"]
     hw_t = k["body_lat_at"](L_, 0.88) - 0.012
-    k["on_face"](sol["Taillights"], [(0.34, 0.885), (hw_t, 0.900), (hw_t, 0.852), (0.60, 0.846), (0.42, 0.858)],
+    k["on_face"](sol["Taillights"], [(0.34, 0.905), (hw_t, 0.935), (hw_t, 0.839), (0.60, 0.827), (0.42, 0.851)],
                  L_, 0.010)
     for side in (1, -1):
         k["side_strip"](shl["Taillights"], k["linspace"](L_ - 0.22, L_ - 0.01, 8),
                         lambda x: 0.852 + 0.022 * (1 - (x - (L_ - 0.22)) / 0.22),
                         lambda x: 0.905 - 0.006 * (1 - (x - (L_ - 0.22)) / 0.22), side)
     r_out = k["body_lat_at"](L_, 0.48) - 0.02
-    k["on_face"](sol["Taillights"], [(0.62, 0.470), (r_out, 0.470), (r_out, 0.495), (0.62, 0.495)], L_, 0.006)
+    k["on_face"](sol["Taillights"], [(0.62, 0.457), (r_out, 0.457), (r_out, 0.508), (0.62, 0.508)], L_, 0.006)
     trim, chrome = sol["Trim"], sol["Chrome"]
     k["on_face"](trim, [(-0.175, 0.600), (0.175, 0.600), (0.175, 0.770), (-0.175, 0.770)], L_, 0.004, mirror=False)
     k["on_face"](chrome, [(-0.155, 0.615), (0.155, 0.615), (0.155, 0.755), (-0.155, 0.755)], L_, 0.008,

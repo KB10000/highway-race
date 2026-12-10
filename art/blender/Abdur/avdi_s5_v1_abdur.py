@@ -24,23 +24,26 @@ SPEC = {
     "L": L, "W": 1.843, "H": 1.384, "WB": 2.824, "FRONT_OH": 0.89,
     "TRACK_F": 1.592, "TRACK_R": 1.575, "TYRE_R": 0.667 / 2, "TYRE_W": 0.265, "RIM_R": 0.508 / 2,
     # fastback: roof apex ~2.95, one long slope through the rear glass to a short deck lip
-    "SIDE_TOP": [
-        (0.00, 0.64), (0.05, 0.70), (0.18, 0.75), (0.45, 0.79), (0.85, 0.83), (1.25, 0.87), (1.55, 0.92),
-        (1.78, 1.00), (2.05, 1.17), (2.35, 1.30), (2.65, 1.37), (2.95, 1.384), (3.30, 1.36), (3.65, 1.28),
-        (3.95, 1.17), (4.20, 1.07), (4.45, 1.02), (4.62, 1.00), (L - 0.03, 0.98), (L, 0.95),
+    "SIDE_TOP": [  # v5: median-smoothed from the reference trace, wing/bumper spikes removed by hand
+        (0.00, 0.665), (0.06, 0.695), (0.18, 0.745), (0.35, 0.804), (0.60, 0.881), (0.85, 0.919), (1.10, 0.944),
+        (1.35, 0.957), (1.60, 1.072), (1.85, 1.200), (2.10, 1.314), (2.35, 1.353), (2.60, 1.378), (2.85, 1.378),
+        (3.10, 1.365), (3.35, 1.340), (3.60, 1.289), (3.85, 1.225), (4.10, 1.149), (4.35, 1.059), (4.51, 1.008),
+        (4.66, 0.985), (L, 0.950),
     ],
     "PLAN_REAR": [(1.0, 1.0), (3.6, 1.0), (4.3, 0.95), (L, 0.88)],
-    "NOSE_K": 0.64, "SILL": 0.16, "NOSE_LIFT": 0.08, "TAIL_LIFT": 0.12,
+    "NOSE_K": 0.80, "SILL": 0.16, "NOSE_LIFT": 0.08, "TAIL_LIFT": 0.12,
     "BELT": (0.93, 0.07, 1.80, 2.2),
     # v4 sides (2026-12-10)
     "CHAR_LINE": 0.80, "HANDLE_STYLE": "body",
 
     # v2 shape (2026-12-10)
     "NOSE_R": 0.18, "TAIL_R": 0.14, "FENDER": 0.04, "FENDER_RUN": 0.55, "SCOOP": 0.02, "SHOULDER_IN": 0.955,
-    "WINDSCREEN": (1.83, 2.62), "REAR_GLASS": (3.55, 4.36),
-    "SIDE_GLASS": ((2.00, 2.92), (3.00, 3.78)), "BPILLAR": (2.92, 3.00),
-    "DOOR_LINES": ((1.88, None), (2.96, None), (3.74, 0.72)),
-    "MIRROR_X": 2.00,
+    # v5 hard surface (2026-12-10): knife-edge tornado line at the shoulder, quattro blisters, flat flanks
+    "HARD": (2, 5, 7), "SMOOTH_ANGLE": 24.0, "CHAR_LINE": 0.92, "NOSE_CAPW": 0.92, "NOSE_CAPH": 0.93, "FENDER": 0.055, "ROCKER": 0.965, "FLOOR": 0.85, "NOSE_R": 0.09, "TAIL_R": 0.07, "DLO_STYLE": "chrome",
+    "WINDSCREEN": (1.41, 2.34), "REAR_GLASS": (3.50, 4.31),
+    "SIDE_GLASS": ((1.60, 2.64), (2.72, 3.76)), "BPILLAR": (2.64, 2.72),
+    "DOOR_LINES": ((1.48, None), (2.68, None), (3.74, 0.72)),
+    "MIRROR_X": 1.58,
     "PAINT_RGB": (0.08, 0.16, 0.42),  # Navarra blue
     "RIM_RGB": (0.50, 0.51, 0.53), "RIM_SPOKES": 5, "RIM_PAIR": (-0.10, 0.10), "RIM_STYLE": "y", "RIM_FORK": 0.20,
 }
@@ -50,28 +53,29 @@ k = kit
 
 def build_front(sol, shl):
     y0 = k["y_of"](0.0)
-    hw_f = k["body_lat_at"](0.0, 0.575) - 0.01
+    hw_f = k["body_lat_at"](0.0, 0.570) - 0.01
     # sharp angular headlights
-    k["on_face"](sol["Trim"], [(0.40, 0.588), (hw_f, 0.585), (hw_f, 0.552), (0.46, 0.546)], 0.0, 0.008)
-    k["on_face"](sol["Headlights"], [(0.42, 0.580), (hw_f - 0.01, 0.578), (hw_f - 0.01, 0.570), (0.42, 0.573)], 0.0,
+    k["on_face"](sol["Trim"], [(0.40, 0.598), (hw_f, 0.595), (hw_f, 0.548), (0.46, 0.538)], 0.0, 0.008)
+    k["lamp_unit"](sol, None, 0.0, lenses=((0.54, 0.570, 0.019), (0.62, 0.570, 0.019)))  # v5 matrix-LED modules
+    k["on_face"](sol["Headlights"], [(0.42, 0.590), (hw_f - 0.01, 0.588), (hw_f - 0.01, 0.580), (0.42, 0.583)], 0.0,
                  0.014)
     for side in (1, -1):
-        k["side_strip"](shl["Trim"], k["linspace"](0.01, 0.38, 8), lambda x: 0.552 + 0.12 * x / 0.38,
-                        lambda x: 0.585 + 0.12 * x / 0.38, side)
-        k["side_strip"](shl["Headlights"], k["linspace"](0.01, 0.36, 8), lambda x: 0.570 + 0.12 * x / 0.38,
-                        lambda x: 0.578 + 0.12 * x / 0.38, side, d=0.007)
+        k["side_strip"](shl["Trim"], k["linspace"](0.01, 0.38, 8), lambda x: 0.562 + 0.045 * x / 0.38,
+                        lambda x: 0.595 + 0.045 * x / 0.38, side)
+        k["side_strip"](shl["Headlights"], k["linspace"](0.01, 0.36, 8), lambda x: 0.580 + 0.045 * x / 0.38,
+                        lambda x: 0.588 + 0.045 * x / 0.38, side, d=0.007)
     # Singleframe grille: chrome frame, honeycomb insert, four rings
-    frame = [(-0.31, 0.580), (0.31, 0.580), (0.41, 0.50), (0.41, 0.36), (0.31, 0.245), (-0.31, 0.245), (-0.41, 0.36),
-             (-0.41, 0.50)]
-    grille = [(-0.295, 0.567), (0.295, 0.567), (0.395, 0.495), (0.395, 0.365), (0.30, 0.258), (-0.30, 0.258),
-              (-0.395, 0.365), (-0.395, 0.495)]
+    frame = [(-0.30, 0.675), (0.30, 0.675), (0.41, 0.585), (0.41, 0.36), (0.31, 0.245), (-0.31, 0.245), (-0.41, 0.36),
+             (-0.41, 0.585)]
+    grille = [(-0.285, 0.662), (0.285, 0.662), (0.395, 0.580), (0.395, 0.365), (0.30, 0.258), (-0.30, 0.258),
+              (-0.395, 0.365), (-0.395, 0.580)]
     k["on_face"](sol["Chrome"], frame, 0.0, 0.006, mirror=False)
     k["on_face"](sol["GrilleMesh"], grille, 0.0, 0.010, mirror=False)
     k["pattern_in"](sol["GrilleMesh"], grille, 0.0, 0.040, 0.015, 0.018, kind="hex")
     for i in range(4):
         cx = -0.054 + i * 0.036
-        k["cylinder"](sol["Chrome"], 0.024, 0.01, "Y", (cx, k["end_y"](0.0, cx, 0.535) - 0.022, 0.535), segments=24)
-        k["cylinder"](sol["Trim"], 0.018, 0.01, "Y", (cx, k["end_y"](0.0, cx, 0.535) - 0.026, 0.535), segments=24)
+        k["cylinder"](sol["Chrome"], 0.024, 0.01, "Y", (cx, k["end_y"](0.0, cx, 0.625) - 0.022, 0.625), segments=24)
+        k["cylinder"](sol["Trim"], 0.018, 0.01, "Y", (cx, k["end_y"](0.0, cx, 0.625) - 0.026, 0.625), segments=24)
     # corner intakes with a chrome blade
     k["on_face"](sol["Trim"], [(0.43, 0.47), (0.54, 0.50), (0.54, 0.29), (0.45, 0.29)], 0.0, 0.006)
     k["on_face"](sol["Chrome"], [(0.45, 0.30), (0.47, 0.30), (0.54, 0.46), (0.52, 0.46)], 0.0, 0.014)
@@ -84,7 +88,7 @@ def build_rear(sol, shl):
     yr = k["y_of"](L_)
     hw_t = k["body_lat_at"](L_, 0.87) - 0.012
     # segmented angular taillights wrapping the corners
-    k["on_face"](sol["Taillights"], [(0.40, 0.885), (hw_t, 0.895), (hw_t, 0.850), (0.52, 0.845), (0.44, 0.860)], L_,
+    k["on_face"](sol["Taillights"], [(0.40, 0.905), (hw_t, 0.925), (hw_t, 0.835), (0.52, 0.825), (0.44, 0.855)], L_,
                  0.010)
     for side in (1, -1):
         for i in range(4):  # segment lines

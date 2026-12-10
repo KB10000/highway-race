@@ -23,23 +23,26 @@ SPEC = {
     "NAME": "KamriTRS_v1",
     "L": L, "W": 1.840, "H": 1.445, "WB": 2.825, "FRONT_OH": 1.00,
     "TRACK_F": 1.590, "TRACK_R": 1.600, "TYRE_R": 0.6706 / 2, "TYRE_W": 0.235, "RIM_R": 0.4826 / 2,
-    "SIDE_TOP": [
-        (0.00, 0.62), (0.05, 0.70), (0.18, 0.76), (0.45, 0.80), (0.85, 0.84), (1.25, 0.88), (1.60, 0.93),
-        (1.85, 1.00), (2.10, 1.15), (2.40, 1.32), (2.70, 1.41), (3.00, 1.445), (3.30, 1.44), (3.60, 1.39),
-        (3.85, 1.30), (4.10, 1.15), (4.35, 1.07), (4.60, 1.04), (4.78, 1.02), (L - 0.03, 0.99), (L, 0.96),
+    "SIDE_TOP": [  # v5: median-smoothed from the reference trace, wing/bumper spikes removed by hand
+        (0.00, 0.630), (0.06, 0.664), (0.18, 0.797), (0.35, 0.871), (0.60, 0.930), (0.85, 0.974), (1.10, 1.004),
+        (1.35, 1.018), (1.60, 1.122), (1.85, 1.254), (2.10, 1.358), (2.35, 1.417), (2.60, 1.446), (2.85, 1.446),
+        (3.10, 1.446), (3.35, 1.432), (3.60, 1.417), (3.85, 1.328), (4.10, 1.240), (4.35, 1.166), (4.63, 1.130),
+        (4.79, 1.100), (L, 1.070),
     ],
     "PLAN_REAR": [(1.0, 1.0), (3.7, 1.0), (4.4, 0.95), (L, 0.88)],
-    "NOSE_K": 0.62, "SILL": 0.15, "NOSE_LIFT": 0.07, "TAIL_LIFT": 0.13,
+    "NOSE_K": 0.84, "SILL": 0.15, "NOSE_LIFT": 0.07, "TAIL_LIFT": 0.13,
     "BELT": (0.95, 0.07, 1.90, 2.0),
     # v4 sides (2026-12-10)
     "CHAR_LINE": 0.66, "HANDLE_STYLE": "body",
 
     # v2 shape (2026-12-10)
     "NOSE_R": 0.22, "TAIL_R": 0.14, "FENDER": 0.03, "SCOOP": 0.04, "SCOOP_X": 3.2, "WAIST": 0.50,
-    "WINDSCREEN": (1.92, 2.74), "REAR_GLASS": (3.66, 4.18),
-    "SIDE_GLASS": ((2.10, 3.02), (3.10, 3.90)), "BPILLAR": (3.02, 3.10),
-    "DOOR_LINES": ((1.96, None), (3.06, None), (3.62, 0.68)),
-    "MIRROR_X": 2.10,
+    # v5 hard surface (2026-12-10): TRD: sharp everywhere, flat flanks, square ends
+    "HARD": (2, 3, 5, 7), "SMOOTH_ANGLE": 22.0, "ROCKER": 0.97, "FLOOR": 0.86, "NOSE_R": 0.08, "TAIL_R": 0.06, "NOSE_CAPW": 0.92, "NOSE_CAPH": 0.93,
+    "WINDSCREEN": (1.41, 2.36), "REAR_GLASS": (3.62, 4.14),
+    "SIDE_GLASS": ((1.60, 2.70), (2.78, 3.88)), "BPILLAR": (2.70, 2.78),
+    "DOOR_LINES": ((1.48, None), (2.74, None), (3.62, 0.68)),
+    "MIRROR_X": 1.58,
     "PAINT_RGB": (0.92, 0.92, 0.93),  # wind chill pearl
     "RIM_RGB": (0.03, 0.03, 0.035), "RIM_SPOKES": 6, "RIM_PAIR": (0.0,), "RIM_STYLE": "spoke", "RIM_DISH": 0.045,
     "ACCENT_IS_RED": True,
@@ -50,18 +53,19 @@ k = kit
 
 def build_front(sol, shl):
     y0 = k["y_of"](0.0)
-    hw_f = k["body_lat_at"](0.0, 0.560) - 0.01
+    hw_f = k["body_lat_at"](0.0, 0.590) - 0.01
     # sharp swept headlights
-    k["on_face"](sol["Trim"], [(0.30, 0.572), (hw_f, 0.570), (hw_f, 0.535), (0.36, 0.530)], 0.0, 0.008)
-    k["on_face"](sol["Headlights"], [(0.32, 0.565), (hw_f - 0.01, 0.563), (hw_f - 0.01, 0.555), (0.32, 0.558)], 0.0,
+    k["on_face"](sol["Trim"], [(0.30, 0.612), (hw_f, 0.610), (hw_f, 0.562), (0.36, 0.556)], 0.0, 0.008)
+    k["lamp_unit"](sol, None, 0.0, lenses=((0.48, 0.580, 0.019), (0.56, 0.581, 0.019)))  # v5 projectors
+    k["on_face"](sol["Headlights"], [(0.32, 0.605), (hw_f - 0.01, 0.603), (hw_f - 0.01, 0.595), (0.32, 0.598)], 0.0,
                  0.014)
     for side in (1, -1):
-        k["side_strip"](shl["Trim"], k["linspace"](0.01, 0.40, 8), lambda x: 0.535 + 0.13 * x / 0.40,
-                        lambda x: 0.570 + 0.13 * x / 0.40, side)
-        k["side_strip"](shl["Headlights"], k["linspace"](0.01, 0.38, 8), lambda x: 0.555 + 0.13 * x / 0.40,
-                        lambda x: 0.563 + 0.13 * x / 0.40, side, d=0.007)
+        k["side_strip"](shl["Trim"], k["linspace"](0.01, 0.40, 8), lambda x: 0.575 + 0.13 * x / 0.40,
+                        lambda x: 0.610 + 0.13 * x / 0.40, side)
+        k["side_strip"](shl["Headlights"], k["linspace"](0.01, 0.38, 8), lambda x: 0.595 + 0.13 * x / 0.40,
+                        lambda x: 0.603 + 0.13 * x / 0.40, side, d=0.007)
     # thin upper slot with the badge, wide lower mesh grille, corner fang intakes
-    k["on_face"](sol["Trim"], [(-0.26, 0.565), (0.26, 0.565), (0.22, 0.535), (-0.22, 0.535)], 0.0, 0.006, mirror=False)
+    k["on_face"](sol["Trim"], [(-0.26, 0.605), (0.26, 0.605), (0.22, 0.575), (-0.22, 0.575)], 0.0, 0.006, mirror=False)
     k["cylinder"](sol["Chrome"], 0.035, 0.012, "Y", (0.0, k["end_y"](0.0, 0.0, 0.55) - 0.012, 0.55), segments=28)
     lower = [(-0.42, 0.505), (0.42, 0.505), (0.35, 0.255), (-0.35, 0.255)]
     k["on_face"](sol["GrilleMesh"], lower, 0.0, 0.006, mirror=False)
@@ -76,7 +80,7 @@ def build_rear(sol, shl):
     yr = k["y_of"](L_)
     y = k["y_of"]
     hw_t = k["body_lat_at"](L_, 0.88) - 0.012
-    k["on_face"](sol["Taillights"], [(0.40, 0.900), (hw_t, 0.910), (hw_t, 0.850), (0.55, 0.845), (0.44, 0.870)], L_,
+    k["on_face"](sol["Taillights"], [(0.40, 0.927), (hw_t, 0.948), (hw_t, 0.827), (0.55, 0.817), (0.44, 0.867)], L_,
                  0.010)
     for side in (1, -1):
         k["side_strip"](shl["Taillights"], k["linspace"](L_ - 0.26, L_ - 0.005, 7), lambda x: 0.852,
