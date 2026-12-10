@@ -44,7 +44,7 @@ SPEC = {
     "DOOR_LINES": ((1.62, None), (2.75, None), (3.72, 0.72)),
     "MIRROR_X": 1.72,
     "PAINT_RGB": (0.72, 0.74, 0.77),  # silver
-    "RIM_RGB": (0.58, 0.59, 0.61), "RIM_SPOKES": 5, "RIM_PAIR": (-0.12, 0.12), "RIM_STYLE": "split",
+    "RIM_RGB": (0.58, 0.59, 0.61), "RIM_SPOKES": 10, "RIM_PAIR": (-0.06, 0.06), "RIM_STYLE": "split",  # v12 AMG multi-spoke
     "CALIPER_RGB": (0.30, 0.30, 0.32),
 }
 kit["configure"](SPEC)

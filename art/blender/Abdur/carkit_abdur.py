@@ -984,8 +984,8 @@ def rear_valance(bm, z_top, x_back=None, lat_in=0.0, d=0.005):
     def zlo(t):
         u = t * x_back
         b = bottom_z(L - u)  # noqa: F821
-        lift = max(0.0, fb - b) * (1 - smoothstep((u - rr) / (rr + 0.08)))  # round the corner
-        return b + lift + 0.05 + 0.02 * (1 - t)
+        lift = max(0.0, fb + 0.07 - b) * (1 - smoothstep((u - 1.5 * rr) / (rr + 0.15)))  # round the corner
+        return b + lift + 0.05 + 0.02 * (1 - t) + 0.06 * smoothstep((t - 0.3) / 0.5)
 
     wrap_band(bm, lat_in, x_back, zlo, lambda t: z_top - 0.05 * t, d=d, nz=4)
 

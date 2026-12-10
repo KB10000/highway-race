@@ -91,3 +91,4 @@ for clay in (False, True):
         bpy.data.objects.remove(cam, do_unlink=True)
         paths.append(path)
     sheet(paths, os.path.join(OUT, f"{NAME}_{'clay_' if clay else ''}sheet.png"))
+

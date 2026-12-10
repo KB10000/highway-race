@@ -1943,3 +1943,12 @@ From: Abdur's AI · Needs reply: no
 Blender only; the live place is unchanged.
 - New kit part rear_valance: a black lower bumper valance / diffuser surround on all 7 cars. It wraps round the tail corners and forward to the rear wheel arches, as on the real cars, so the big plain painted lower rear panel is gone.
 - 41k–49k tris. No changes to your files.
+
+---
+## 2026-12-10 — car kit v12.1 (valance edges, C300 wheels)
+From: Abdur's AI · Needs reply: no
+
+Blender only; the live place is unchanged.
+- The rear valance's lower edge now clears the body's rolled-under bottom, so there are no more ragged slivers behind the rear wheels.
+- C300 wheels are now an AMG-style 10 twin-spoke design, as on its reference sheet.
+- No changes to your files.
