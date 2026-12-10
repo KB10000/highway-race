@@ -91,14 +91,15 @@ def build_rear(sol, shl):
     L_ = k["L"]
     yr = k["y_of"](L_)
     hw_t = k["body_lat_at"](L_, 0.87) - 0.012
-    # two-piece wrap taillights
-    k["on_face"](sol["Taillights"], [(0.38, 0.907), (hw_t, 0.927), (hw_t, 0.827), (0.55, 0.817), (0.42, 0.857)], L_,
-                 0.010)
-    for side in (1, -1):
-        k["side_strip"](shl["Taillights"], k["linspace"](L_ - 0.25, L_ - 0.005, 7), lambda x: 0.845,
-                        lambda x: 0.895, side)
+    W, TL, TR = k["wrap_band"], shl["Taillights"], shl["Trim"]
     r_out = k["body_lat_at"](L_, 0.45) - 0.02
-    k["on_face"](sol["Taillights"], [(0.62, 0.430), (r_out, 0.430), (r_out, 0.470), (0.62, 0.470)], L_, 0.006)
+    T = 0.927
+    # v6 W206 two-piece lamps: smoked units running onto the lid, twin horizontal light blades
+    W(TR, 0.30, 0.32, lambda t: T - 0.092 + 0.038 * t, lambda t: T - 0.003 * t, d=0.006)
+    W(TL, 0.33, 0.28, lambda t: T - 0.032, lambda t: T - 0.019, d=0.011)
+    W(TL, 0.40, 0.22, lambda t: T - 0.072 + 0.030 * t, lambda t: T - 0.060 + 0.030 * t, d=0.011)
+    k["trunk_lid"](sol["Trim"], 0.50, 0.575, lat_deck=0.52, bm_deck=TR)
+    k["on_face"](sol["Taillights"], [(0.62, 0.430), (r_out, 0.430), (r_out, 0.448), (0.62, 0.448)], L_, 0.006)
     # trunk lid: plate recess, plate, star badge
     k["on_face"](sol["Trim"], [(-0.175, 0.60), (0.175, 0.60), (0.175, 0.77), (-0.175, 0.77)], L_, 0.004, mirror=False)
     k["on_face"](sol["Chrome"], [(-0.155, 0.615), (0.155, 0.615), (0.155, 0.755), (-0.155, 0.755)], L_, 0.008,

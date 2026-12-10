@@ -884,6 +884,97 @@ def pattern_in(bm, outline, x_station, cell, size, proud, kind="diamond", centre
                 plate(bm, poly, x_station, -0.004, proud)
 
 
+def _wrap_point(i, n_face, n_arc, n_side, lat_in, x_back, z, r0):
+    """i-th plan point (lat, x) of a path that runs out along the tail face from lat_in, round the
+    rounded corner, and forward along the side to L - x_back. Returns (lat, x)."""
+    Lx = L  # noqa: F821
+    lat_c = max(lat_in + 0.02, body_lat_at(Lx - r0, z) - r0)
+    if i < n_face:  # across the face
+        lt = lat_in + (lat_c - lat_in) * i / n_face
+        return lt, end_x(Lx, lt, z)
+    i -= n_face
+    if i < n_arc:  # round the corner: ray from (lat_c, L - r0) to the surface
+        th = (math.pi / 2) * i / max(1, n_arc - 1)
+        dl, dx = math.sin(th), math.cos(th)
+        lo, hi = 0.0, 3.0 * r0 + 0.1
+        for _ in range(22):
+            mid = 0.5 * (lo + hi)
+            lt, x = lat_c + dl * mid, Lx - r0 + dx * mid
+            if x <= Lx and lt <= body_lat_at(min(x, Lx), z) + 1e-4:
+                lo = mid
+            else:
+                hi = mid
+        return lat_c + dl * lo, Lx - r0 + dx * lo
+    i -= n_arc  # along the side
+    x = (Lx - r0) - (x_back - r0) * (i + 1) / n_side
+    return body_lat_at(x, z), x
+
+
+def wrap_band(bm, lat_in, x_back, zlo, zhi, d=0.006, nz=4, n_face=8, n_arc=7, n_side=6):
+    """v6 rear lamp skin that wraps the corner: a strip from lat_in on the tail face, round the
+    rounded corner and forward x_back along the side, d proud along the plan normal. zlo / zhi are
+    functions of t in [0, 1] (0 = inner end on the face, 1 = front end on the side), so a lamp can
+    taper or kink. Mirrored to both sides; normals face outward (Roblox culls back faces)."""
+    r0 = max(TAIL_R, 0.05)  # noqa: F821
+    n = n_face + n_arc + n_side
+    x_back = max(x_back, r0 + 0.02)
+    for side in (1, -1):
+        grid = []
+        for i in range(n):
+            t = i / (n - 1)
+            col = []
+            for f in linspace(0.0, 1.0, nz):
+                z = zlo(t) + (zhi(t) - zlo(t)) * f
+                p = _wrap_point(i, n_face, n_arc, n_side, lat_in, x_back, z, r0)
+                q = _wrap_point(min(i + 1, n - 1), n_face, n_arc, n_side, lat_in, x_back, z, r0)
+                o = _wrap_point(max(i - 1, 0), n_face, n_arc, n_side, lat_in, x_back, z, r0)
+                tl, tx = q[0] - o[0], q[1] - o[1]
+                m = math.hypot(tl, tx) or 1.0
+                nl, nx = tx / m, -tl / m  # plan normal, pointing out of the body
+                if nl * p[0] + nx * (p[1] - (L - 0.5)) < 0:  # noqa: F821
+                    nl, nx = -nl, -nx
+                col.append(bm.verts.new((side * (p[0] + d * nl), y_of(p[1] + d * nx), z)))
+            grid.append(col)
+        for a, b in zip(grid, grid[1:]):
+            for j in range(nz - 1):
+                quad = [a[j], b[j], b[j + 1], a[j + 1]]
+                # outward = away from the car centre in plan
+                cx = sum(v.co.x for v in quad) / 4
+                cy = sum(v.co.y for v in quad) / 4 - y_of(L - 0.5)  # noqa: F821
+                e1, e2 = quad[1].co - quad[0].co, quad[3].co - quad[0].co
+                nrm = e1.cross(e2)
+                if nrm.x * cx + nrm.y * cy < 0:
+                    quad.reverse()
+                bm.faces.new(quad)
+
+
+def face_line(bm, poly, x_station, w=0.006, proud=0.003, mirror=True):
+    """Thin dark line along a (lat, z) polyline on the nose / tail face: shut lines, bumper seams."""
+    for (u0, v0), (u1, v1) in zip(poly, poly[1:]):
+        m = math.hypot(u1 - u0, v1 - v0) or 1.0
+        nu, nv = -(v1 - v0) / m * w / 2, (u1 - u0) / m * w / 2
+        on_face(bm, [(u0 - nu, v0 - nv), (u1 - nu, v1 - nv), (u1 + nu, v1 + nv), (u0 + nu, v0 + nv)],
+                x_station, proud, mirror=mirror)
+
+
+def trunk_lid(bm, lat_face, z_bottom, lat_deck=None, x_front=None, w=0.006, deck=True, bm_deck=None):
+    """v6 trunk / hatch shut lines: across the deck just behind the rear glass, back along the deck
+    to the tail, down the face at lat_face and across under the lid at z_bottom."""
+    lat_deck = lat_deck or lat_face + 0.05
+    x_front = x_front or REAR_GLASS[1] + 0.05  # noqa: F821
+    x_end = L - max(TAIL_R, 0.03) - 0.01  # noqa: F821
+    if deck and x_end - x_front > 0.05:
+        top_patch(bm_deck or bm, x_front, x_front + w, -lat_deck, lat_deck, d=0.003, nx=2, nl=14)
+        for s in (1, -1):
+            lo, hi = sorted((s * (lat_deck - w / 2), s * (lat_deck + w / 2)))
+            top_patch(bm_deck or bm, x_front, x_end, lo, hi, d=0.003, nx=10, nl=2)
+    z_top = top_z(L) * 0.97  # noqa: F821
+    face_line(bm, [(lat_face, z_top), (lat_face, z_bottom), (0.0, z_bottom)], L, w=w)  # noqa: F821
+    out = body_lat_at(L, z_bottom) - 0.015  # noqa: F821
+    if out > lat_face + 0.03:  # bumper top seam out to the corner
+        face_line(bm, [(lat_face, z_bottom), (out, z_bottom)], L, w=w)  # noqa: F821
+
+
 def deck_lip(bm, depth=0.10, lat=0.60, rise=0.030):
     """Lip spoiler on the deck edge, following the deck crown (closed wedge loft)."""
     xa, xb = L - depth, L  # noqa: F821

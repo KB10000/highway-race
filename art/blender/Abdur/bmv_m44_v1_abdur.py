@@ -91,12 +91,18 @@ def build_rear(sol, shl):
     L_ = k["L"]
     yr = k["y_of"](L_)
     hw_t = k["body_lat_at"](L_, 0.87) - 0.012
-    # slim L-shaped taillights wrapping the corners
-    k["on_face"](sol["Taillights"], [(0.36, 0.910), (hw_t, 0.930), (hw_t, 0.810), (hw_t - 0.05, 0.810),
-                                     (hw_t - 0.05, 0.870), (0.40, 0.870)], L_, 0.010)
-    for side in (1, -1):
-        k["side_strip"](shl["Taillights"], k["linspace"](L_ - 0.26, L_ - 0.005, 7), lambda x: 0.855,
-                        lambda x: 0.895, side)
+    W, TL, TR = k["wrap_band"], shl["Taillights"], shl["Trim"]
+    r_out = k["body_lat_at"](L_, 0.45) - 0.02
+    T = 0.930
+    # v6 G26 lamps: slim smoked L-units wrapping deep into the flanks, 3D red light blades inside
+    W(TR, 0.34, 0.36, lambda t: T - 0.100 + 0.045 * t, lambda t: T - 0.004 * t, d=0.006)
+    W(TL, 0.37, 0.32, lambda t: T - 0.030 + 0.004 * t, lambda t: T - 0.016, d=0.011)
+    W(TL, 0.48, 0.24, lambda t: T - 0.074 + 0.032 * t, lambda t: T - 0.061 + 0.032 * t, d=0.011)
+    k["on_face"](sol["Taillights"], [(0.47, T - 0.074), (0.482, T - 0.074), (0.482, T - 0.030), (0.47, T - 0.030)],
+                 L_, 0.013)
+    k["trunk_lid"](sol["Trim"], 0.33, 0.575, bm_deck=TR)
+    k["on_face"](sol["Taillights"], [(r_out - 0.03, 0.40), (r_out - 0.015, 0.40), (r_out - 0.015, 0.50),
+                                     (r_out - 0.03, 0.50)], L_, 0.006)  # vertical bumper reflectors
     k["on_face"](sol["Trim"], [(-0.175, 0.60), (0.175, 0.60), (0.175, 0.77), (-0.175, 0.77)], L_, 0.004, mirror=False)
     k["on_face"](sol["Chrome"], [(-0.155, 0.615), (0.155, 0.615), (0.155, 0.755), (-0.155, 0.755)], L_, 0.008,
                  mirror=False)
@@ -104,9 +110,9 @@ def build_rear(sol, shl):
     k["deck_lip"](sol["Spoiler"], depth=0.08, lat=0.55, rise=0.02)
     k["on_face"](sol["Trim"], [(-0.66, 0.282), (0.66, 0.282), (0.66, 0.40), (-0.66, 0.40)], L_, 0.012, mirror=False)
     for side in (1, -1):
-        for lat in (0.47, 0.575):
-            k["cylinder"](sol["Chrome"], 0.044, 0.07, "Y", (side * lat, k["end_y"](k["L"], side * lat, 0.335) + 0.025, 0.335), segments=28)
-            k["cylinder"](sol["Trim"], 0.034, 0.012, "Y", (side * lat, k["end_y"](k["L"], side * lat, 0.335) + 0.058, 0.335), segments=28)
+        for lat in (0.53,):  # M440i: one large round tip each side
+            k["cylinder"](sol["Chrome"], 0.052, 0.07, "Y", (side * lat, k["end_y"](k["L"], side * lat, 0.335) + 0.025, 0.335), segments=28)
+            k["cylinder"](sol["Trim"], 0.042, 0.012, "Y", (side * lat, k["end_y"](k["L"], side * lat, 0.335) + 0.058, 0.335), segments=28)
 
 
 kit["run"](build_front, build_rear)

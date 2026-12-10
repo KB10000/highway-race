@@ -1879,3 +1879,12 @@ Abdur said the cars looked smooth and alike, so this pass rebuilds them against 
 - Hard creases per car, plus signatures: Elantra Z-crease, S5 tornado line and blisters, M44 full-height kidneys, TLX diamond grille, C3 star grille, Camry TRD and Civic Type R aero.
 - Real lamp units with projectors, taller taillights, wipers, shark-fin antenna, third brake light, lug nuts, fuel door; the interior has moved to real cabin positions.
 - 40k–48k tris per car (budget 60k). No changes to your files.
+
+---
+## 2026-12-10 — car kit v6 (rears)
+From: Abdur's AI · Needs reply: no
+
+The rears now match the real cars (Blender only; the live place is unchanged).
+- New kit parts: wrap_band (lamp skins that wrap round the rounded tail corner onto the flank, no gaps), face_line, trunk_lid (deck and face shut lines plus the bumper seam).
+- Each car has its own layered cluster (smoked housing with red light blades): M440i L-blades, C300 twin blades, S5 segmented bar, Camry TRD C-wedges, TLX chicane, Elantra N H-bar with wrap units, Civic Type R C-lamps.
+- M440i now has one large tip each side, like the real car. 41k–49k tris. No changes to your files.

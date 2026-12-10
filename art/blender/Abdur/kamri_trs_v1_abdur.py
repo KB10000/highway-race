@@ -80,11 +80,18 @@ def build_rear(sol, shl):
     yr = k["y_of"](L_)
     y = k["y_of"]
     hw_t = k["body_lat_at"](L_, 0.88) - 0.012
-    k["on_face"](sol["Taillights"], [(0.40, 0.927), (hw_t, 0.948), (hw_t, 0.827), (0.55, 0.817), (0.44, 0.867)], L_,
-                 0.010)
-    for side in (1, -1):
-        k["side_strip"](shl["Taillights"], k["linspace"](L_ - 0.26, L_ - 0.005, 7), lambda x: 0.852,
-                        lambda x: 0.910, side)
+    W, TL, TR = k["wrap_band"], shl["Taillights"], shl["Trim"]
+    r_out = k["body_lat_at"](L_, 0.45) - 0.02
+    T = 0.948
+    # v6 XV70 TRD lamps: smoked wedge units, red C outline with a black inner bar, wrapping the flank
+    W(TR, 0.34, 0.34, lambda t: T - 0.110 + 0.045 * t, lambda t: T - 0.004 * t, d=0.006)
+    W(TL, 0.40, 0.30, lambda t: T - 0.032, lambda t: T - 0.020, d=0.011)
+    W(TL, 0.43, 0.22, lambda t: T - 0.092 + 0.040 * t, lambda t: T - 0.080 + 0.040 * t, d=0.011)
+    k["on_face"](sol["Taillights"], [(0.40, T - 0.092), (0.414, T - 0.092), (0.414, T - 0.020), (0.40, T - 0.020)],
+                 L_, 0.013)
+    k["trunk_lid"](sol["Trim"], 0.33, 0.575, bm_deck=TR)
+    k["on_face"](sol["Taillights"], [(r_out - 0.10, 0.415), (r_out - 0.01, 0.415), (r_out - 0.01, 0.432),
+                                     (r_out - 0.10, 0.432)], L_, 0.006)
     k["on_face"](sol["Trim"], [(-0.175, 0.60), (0.175, 0.60), (0.175, 0.77), (-0.175, 0.77)], L_, 0.004, mirror=False)
     k["on_face"](sol["Chrome"], [(-0.155, 0.615), (0.155, 0.615), (0.155, 0.755), (-0.155, 0.755)], L_, 0.008,
                  mirror=False)

@@ -91,15 +91,17 @@ def build_rear(sol, shl):
     L_ = k["L"]
     yr = k["y_of"](L_)
     hw_t = k["body_lat_at"](L_, 0.88) - 0.012
-    # C-shaped taillights: upper bar plus an outer leg, wrapping onto the sides
-    k["on_face"](sol["Taillights"], [(0.40, 0.891), (hw_t, 0.921), (hw_t, 0.861), (0.44, 0.847)], L_, 0.010)
-    k["on_face"](sol["Taillights"], [(hw_t - 0.10, 0.899), (hw_t, 0.899), (hw_t, 0.747), (hw_t - 0.06, 0.767)], L_,
-                 0.010)
-    for side in (1, -1):
-        k["side_strip"](shl["Taillights"], k["linspace"](L_ - 0.22, L_ - 0.005, 7), lambda x: 0.830, lambda x: 0.895,
-                        side)
-    r_out = k["body_lat_at"](L_, 0.42) - 0.02
-    k["on_face"](sol["Taillights"], [(0.62, 0.400), (r_out, 0.400), (r_out, 0.440), (0.62, 0.440)], L_, 0.006)
+    W, TL, TR = k["wrap_band"], shl["Taillights"], shl["Trim"]
+    r_out = k["body_lat_at"](L_, 0.45) - 0.02
+    T = 0.921
+    # v6 FL5 lamps: thin wrap units, a red C (top line, outer leg, lower line) set in smoked lens
+    W(TR, 0.36, 0.28, lambda t: T - 0.076 + 0.020 * t, lambda t: T - 0.002 * t, d=0.006)
+    W(TL, 0.38, 0.24, lambda t: T - 0.022, lambda t: T - 0.011, d=0.011)
+    W(TL, 0.48, 0.18, lambda t: T - 0.064 + 0.015 * t, lambda t: T - 0.053 + 0.015 * t, d=0.011)
+    k["on_face"](sol["Taillights"], [(0.38, T - 0.064), (0.392, T - 0.064), (0.392, T - 0.011), (0.38, T - 0.011)],
+                 L_, 0.013)
+    k["trunk_lid"](sol["Trim"], 0.35, 0.575, deck=False)
+    k["on_face"](sol["Taillights"], [(0.62, 0.400), (r_out, 0.400), (r_out, 0.418), (0.62, 0.418)], L_, 0.006)
     # plate recess and plate on the tail panel, hatch badge
     k["on_face"](sol["Trim"], [(-0.175, 0.60), (0.175, 0.60), (0.175, 0.77), (-0.175, 0.77)], L_, 0.004, mirror=False)
     k["on_face"](sol["Chrome"], [(-0.155, 0.615), (0.155, 0.615), (0.155, 0.755), (-0.155, 0.755)], L_, 0.008,

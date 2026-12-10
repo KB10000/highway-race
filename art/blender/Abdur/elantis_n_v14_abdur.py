@@ -102,14 +102,18 @@ def build_rear(sol, shl):
     yr = k["y_of"](L_)
     y = k["y_of"]
     hw_t = k["body_lat_at"](L_, 0.87) - 0.012
-    # full-width light bar and angular corner units
-    k["on_face"](sol["Taillights"], [(-hw_t, 0.856), (hw_t, 0.856), (hw_t, 0.880), (-hw_t, 0.880)], L_, 0.010,
+    W, TL, TR = k["wrap_band"], shl["Taillights"], shl["Trim"]
+    r_out = k["body_lat_at"](L_, 0.45) - 0.02
+    T = 0.963
+    # v6 CN7 lamps: full-width light bar plus angular H-corner units that wrap the flanks
+    k["on_face"](sol["Taillights"], [(-0.46, 0.856), (0.46, 0.856), (0.46, 0.876), (-0.46, 0.876)], L_, 0.012,
                  mirror=False)
-    k["on_face"](sol["Taillights"], [(0.45, 0.943), (hw_t, 0.963), (hw_t, 0.753), (hw_t - 0.05, 0.753),
-                                     (hw_t - 0.05, 0.868), (0.50, 0.868)], L_, 0.012)
-    for side in (1, -1):
-        k["side_strip"](shl["Taillights"], k["linspace"](L_ - 0.24, L_ - 0.005, 7), lambda x: 0.858,
-                        lambda x: 0.905, side)
+    W(TR, 0.45, 0.32, lambda t: T - 0.200 + 0.120 * t, lambda t: T - 0.004 * t, d=0.006)
+    W(TL, 0.46, 0.28, lambda t: 0.856 + 0.010 * t, lambda t: 0.876 + 0.010 * t, d=0.011)
+    W(TL, 0.52, 0.20, lambda t: T - 0.030, lambda t: T - 0.018, d=0.011)
+    k["on_face"](sol["Taillights"], [(0.52, T - 0.190), (0.534, T - 0.190), (0.534, T - 0.018), (0.52, T - 0.018)],
+                 L_, 0.013)
+    k["trunk_lid"](sol["Trim"], 0.44, 0.575, lat_deck=0.48, bm_deck=TR)
     k["on_face"](sol["Trim"], [(-0.175, 0.60), (0.175, 0.60), (0.175, 0.77), (-0.175, 0.77)], L_, 0.004, mirror=False)
     k["on_face"](sol["Chrome"], [(-0.155, 0.615), (0.155, 0.615), (0.155, 0.755), (-0.155, 0.755)], L_, 0.008,
                  mirror=False)

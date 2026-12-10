@@ -87,16 +87,20 @@ def build_rear(sol, shl):
     L_ = k["L"]
     yr = k["y_of"](L_)
     hw_t = k["body_lat_at"](L_, 0.87) - 0.012
-    # segmented angular taillights wrapping the corners
-    k["on_face"](sol["Taillights"], [(0.40, 0.905), (hw_t, 0.925), (hw_t, 0.835), (0.52, 0.825), (0.44, 0.855)], L_,
-                 0.010)
-    for side in (1, -1):
-        for i in range(4):  # segment lines
-            u = 0.50 + i * 0.05
-            k["on_face"](sol["Trim"], [(side * u, 0.848), (side * (u + 0.006), 0.848), (side * (u + 0.006), 0.892),
-                                       (side * u, 0.892)], L_, 0.012, mirror=False)
-        k["side_strip"](shl["Taillights"], k["linspace"](L_ - 0.24, L_ - 0.005, 7), lambda x: 0.850,
-                        lambda x: 0.895, side)
+    W, TL, TR = k["wrap_band"], shl["Taillights"], shl["Trim"]
+    r_out = k["body_lat_at"](L_, 0.45) - 0.02
+    T = 0.925
+    # v6 S5 lamps: thin wrap units, a continuous light guide on top, segmented dynamic bar below
+    W(TR, 0.36, 0.32, lambda t: T - 0.082 + 0.030 * t, lambda t: T - 0.004 * t, d=0.006)
+    W(TL, 0.38, 0.28, lambda t: T - 0.026, lambda t: T - 0.016, d=0.011)
+    W(TL, 0.47, 0.20, lambda t: T - 0.066 + 0.022 * t, lambda t: T - 0.050 + 0.022 * t, d=0.011)
+    for i in range(6):  # dark gaps between the dynamic-indicator segments
+        u = 0.49 + i * 0.035
+        k["on_face"](sol["Trim"], [(u, T - 0.068), (u + 0.006, T - 0.068), (u + 0.006, T - 0.048), (u, T - 0.048)],
+                     L_, 0.014)
+    k["trunk_lid"](sol["Trim"], 0.35, 0.575, deck=False)
+    k["on_face"](sol["Taillights"], [(r_out - 0.03, 0.40), (r_out - 0.015, 0.40), (r_out - 0.015, 0.49),
+                                     (r_out - 0.03, 0.49)], L_, 0.006)
     # liftgate: plate recess, plate, four rings
     k["on_face"](sol["Trim"], [(-0.175, 0.60), (0.175, 0.60), (0.175, 0.77), (-0.175, 0.77)], L_, 0.004, mirror=False)
     k["on_face"](sol["Chrome"], [(-0.155, 0.615), (0.155, 0.615), (0.155, 0.755), (-0.155, 0.755)], L_, 0.008,

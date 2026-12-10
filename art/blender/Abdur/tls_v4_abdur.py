@@ -102,14 +102,17 @@ def build_front(sol, shl):
 def build_rear(sol, shl):
     L_ = k["L"]
     hw_t = k["body_lat_at"](L_, 0.88) - 0.012
-    k["on_face"](sol["Taillights"], [(0.34, 0.905), (hw_t, 0.935), (hw_t, 0.839), (0.60, 0.827), (0.42, 0.851)],
-                 L_, 0.010)
-    for side in (1, -1):
-        k["side_strip"](shl["Taillights"], k["linspace"](L_ - 0.22, L_ - 0.01, 8),
-                        lambda x: 0.852 + 0.022 * (1 - (x - (L_ - 0.22)) / 0.22),
-                        lambda x: 0.905 - 0.006 * (1 - (x - (L_ - 0.22)) / 0.22), side)
-    r_out = k["body_lat_at"](L_, 0.48) - 0.02
-    k["on_face"](sol["Taillights"], [(0.62, 0.457), (r_out, 0.457), (r_out, 0.508), (0.62, 0.508)], L_, 0.006)
+    W, TL, TR = k["wrap_band"], shl["Taillights"], shl["Trim"]
+    r_out = k["body_lat_at"](L_, 0.45) - 0.02
+    T = 0.935
+    # v6 TLX Chicane lamps: slim wrap units, a top light line kinking down into a lower bar
+    W(TR, 0.34, 0.34, lambda t: T - 0.092 + 0.040 * t, lambda t: T - 0.003 * t, d=0.006)
+    W(TL, 0.35, 0.30, lambda t: T - 0.022, lambda t: T - 0.012, d=0.011)
+    W(TL, 0.47, 0.16, lambda t: T - 0.070 + 0.030 * t, lambda t: T - 0.058 + 0.030 * t, d=0.011)
+    k["on_face"](sol["Taillights"], [(0.40, T - 0.022), (0.416, T - 0.022), (0.486, T - 0.060), (0.47, T - 0.060)],
+                 L_, 0.013)
+    k["trunk_lid"](sol["Trim"], 0.33, 0.575, bm_deck=TR)
+    k["on_face"](sol["Taillights"], [(0.62, 0.457), (r_out, 0.457), (r_out, 0.475), (0.62, 0.475)], L_, 0.006)
     trim, chrome = sol["Trim"], sol["Chrome"]
     k["on_face"](trim, [(-0.175, 0.600), (0.175, 0.600), (0.175, 0.770), (-0.175, 0.770)], L_, 0.004, mirror=False)
     k["on_face"](chrome, [(-0.155, 0.615), (0.155, 0.615), (0.155, 0.755), (-0.155, 0.755)], L_, 0.008,
