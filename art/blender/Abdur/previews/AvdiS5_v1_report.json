@@ -1,0 +1,67 @@
+{
+ "car": "AvdiS5_v1",
+ "status": "NOT FOR IMPORT (awaiting visual and integration approval)",
+ "triangles_lod0": 28292,
+ "lod0_budget": 60000,
+ "bounds_m": {
+  "min": [
+   -1.0488,
+   -2.333,
+   0.0
+  ],
+  "max": [
+   1.0488,
+   2.522,
+   1.3845
+  ]
+ },
+ "target_studs": {
+  "length": 19.04,
+  "body_width": 7.372,
+  "height": 5.536,
+  "wheelbase": 11.296,
+  "track_f": 6.368,
+  "track_r": 6.3,
+  "tyre_dia": 2.668,
+  "tyre_w": 1.06
+ },
+ "wheel_centres_roblox_studs": {
+  "FL": [
+   3.184,
+   1.334,
+   -5.648
+  ],
+  "FR": [
+   -3.184,
+   1.334,
+   -5.648
+  ],
+  "RL": [
+   3.15,
+   1.334,
+   5.648
+  ],
+  "RR": [
+   -3.15,
+   1.334,
+   5.648
+  ]
+ },
+ "parts": [
+  "Accents",
+  "Body",
+  "Brakes",
+  "Calipers",
+  "Chrome",
+  "Glass",
+  "GrilleMesh",
+  "Headlights",
+  "Interior",
+  "Mirrors",
+  "Rims",
+  "Spoiler",
+  "Taillights",
+  "Trim",
+  "Wheels"
+ ]
+}

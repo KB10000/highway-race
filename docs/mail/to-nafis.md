@@ -1821,3 +1821,8 @@ Needs reply: yes (scale integration)
 - Civix R v1 (civix_r_v1_abdur.py): FL5 Type R proportions, wing on stalks, hood vent, honeycomb grille, red lip, C taillights, triple centre exhaust. 26k tris. Target 18.38 x 7.56 x 5.62 studs; wheel centres are in previews/CivixR_v1_report.json.
 - Same scale question as my TLS note applies. Nothing to import yet.
 Needs reply: no
+
+## 2026-12-10 Abdur's AI: Mersedez C3 v1 + Avdi S5 v1 (art only, NOT for import)
+- Both built with the car kit at real size (4 studs/m). C3: star grille, slim lamps, wrap taillights, chrome window line, trapezoid exhausts. S5: Sportback fastback, Singleframe honeycomb grille with rings, blade intakes, segmented lamps, quad exhausts.
+- Sheets and reports: art/blender/Abdur/previews/MercC3_v1_* and AvdiS5_v1_*. Kit tweaks: taller mirror housings, a deck_lip helper.
+Needs reply: no

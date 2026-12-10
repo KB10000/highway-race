@@ -1,0 +1,111 @@
+"""Mersedez C3 v1 (Abdur, 2026-12-10), built with carkit_abdur.py. NOT FOR IMPORT yet.
+
+Reference: Mercedes-Benz C300 (W206), art/reference/cars/MercC3.webp.
+Real size, 4 studs per metre: length 4.751 m (19.00 studs), width 1.820 m (7.28), height 1.437 m (5.75),
+wheelbase 2.865 m (11.46), track F/R 1.587 / 1.605 m, front overhang 0.83 m, rear 1.06 m,
+tyres 225/45 R18 (0.660 m dia), multi-spoke silver wheels.
+Signature features: cab-rearward RWD stance (short front overhang, long hood, long rear overhang),
+star-pattern grille with a big central star, slim angular headlights, two-piece wrap taillights,
+chrome window line, trapezoid exhaust trims.
+
+Render: blender-launcher.exe --background --factory-startup --python art/blender/Abdur/render_car_abdur.py -- merc_c3_v1_abdur.py
+"""
+
+import os
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+KIT = os.path.join(HERE, "carkit_abdur.py")
+kit = {"__name__": "carkit", "__file__": KIT}
+exec(compile(open(KIT, encoding="utf-8").read(), KIT, "exec"), kit)
+
+L = 4.751
+SPEC = {
+    "NAME": "MercC3_v1",
+    "L": L, "W": 1.820, "H": 1.437, "WB": 2.865, "FRONT_OH": 0.83,
+    "TRACK_F": 1.587, "TRACK_R": 1.605, "TYRE_R": 0.6597 / 2, "TYRE_W": 0.225, "RIM_R": 0.4572 / 2,
+    "SIDE_TOP": [
+        (0.00, 0.64), (0.05, 0.71), (0.18, 0.77), (0.45, 0.81), (0.85, 0.85), (1.25, 0.89), (1.60, 0.94),
+        (1.85, 1.00), (2.05, 1.13), (2.35, 1.30), (2.65, 1.40), (2.95, 1.437), (3.25, 1.43), (3.55, 1.38),
+        (3.80, 1.28), (4.05, 1.13), (4.25, 1.06), (4.50, 1.03), (4.70, 1.01), (L - 0.03, 0.98), (L, 0.95),
+    ],
+    "PLAN_REAR": [(1.0, 1.0), (3.7, 1.0), (4.35, 0.95), (L, 0.88)],
+    "NOSE_K": 0.64, "SILL": 0.17, "NOSE_LIFT": 0.07, "TAIL_LIFT": 0.12,
+    "BELT": (0.93, 0.08, 1.85, 2.0),
+    "WINDSCREEN": (1.88, 2.70), "REAR_GLASS": (3.62, 4.12),
+    "SIDE_GLASS": ((2.05, 2.98), (3.06, 3.85)), "BPILLAR": (2.98, 3.06),
+    "DOOR_LINES": ((1.92, None), (3.02, None), (3.72, 0.72)),
+    "MIRROR_X": 2.05,
+    "PAINT_RGB": (0.72, 0.74, 0.77),  # silver
+    "RIM_RGB": (0.58, 0.59, 0.61), "RIM_SPOKES": 10, "RIM_PAIR": (0.0,),
+    "CALIPER_RGB": (0.30, 0.30, 0.32),
+}
+kit["configure"](SPEC)
+k = kit
+
+
+def build_front(sol, shl):
+    y0 = k["y_of"](0.0)
+    hw_f = k["body_lat_at"](0.0, 0.575) - 0.01
+    # slim angular headlights with a DRL eyebrow, wrapping back
+    k["on_face"](sol["Trim"], [(0.40, 0.590), (hw_f, 0.585), (hw_f, 0.560), (0.44, 0.555)], 0.0, 0.008)
+    k["on_face"](sol["Headlights"], [(0.42, 0.583), (hw_f - 0.01, 0.580), (hw_f - 0.01, 0.573), (0.42, 0.576)], 0.0,
+                 0.014)
+    for side in (1, -1):
+        k["side_strip"](shl["Trim"], k["linspace"](0.01, 0.38, 8), lambda x: 0.560 + 0.11 * x / 0.38,
+                        lambda x: 0.585 + 0.12 * x / 0.38, side)
+        k["side_strip"](shl["Headlights"], k["linspace"](0.01, 0.36, 8), lambda x: 0.573 + 0.11 * x / 0.38,
+                        lambda x: 0.580 + 0.11 * x / 0.38, side, d=0.007)
+    # star-pattern grille: dark panel, chrome dots, horizontal chrome bar, big central star
+    grille = [(-0.34, 0.585), (0.34, 0.585), (0.39, 0.53), (0.37, 0.40), (0.32, 0.36), (-0.32, 0.36), (-0.37, 0.40),
+              (-0.39, 0.53)]
+    k["on_face"](sol["GrilleMesh"], grille, 0.0, 0.006, mirror=False)
+    k["pattern_in"](sol["Chrome"], grille, 0.0, 0.032, 0.008, 0.012, kind="hex", centre=(0.0, 0.475))
+    k["on_face"](sol["Chrome"], [(-0.38, 0.468), (0.38, 0.468), (0.38, 0.482), (-0.38, 0.482)], 0.0, 0.016,
+                 mirror=False)
+    k["cylinder"](sol["Chrome"], 0.085, 0.02, "Y", (0.0, y0 - 0.02, 0.475), segments=36)
+    for i in range(3):  # the three-pointed star, dark on the chrome disc
+        import math
+
+        a = math.pi / 2 + 2 * math.pi * i / 3
+        ca, sa = math.cos(a), math.sin(a)
+        poly = [(0.0 - 0.012 * sa, 0.475 + 0.012 * ca), (0.075 * ca, 0.475 + 0.075 * sa), (0.0 + 0.012 * sa,
+                                                                                            0.475 - 0.012 * ca)]
+        k["prism"](sol["Trim"], poly, "Y", y0 - 0.029, y0 - 0.034)
+    # lower intake with chrome trim, corner vents
+    k["on_face"](sol["Trim"], [(-0.45, 0.31), (0.45, 0.31), (0.40, 0.245), (-0.40, 0.245)], 0.0, 0.006, mirror=False)
+    k["on_face"](sol["Chrome"], [(-0.40, 0.250), (0.40, 0.250), (0.40, 0.258), (-0.40, 0.258)], 0.0, 0.012,
+                 mirror=False)
+    k["on_face"](sol["Trim"], [(0.47, 0.42), (0.55, 0.45), (0.55, 0.31), (0.47, 0.31)], 0.0, 0.006)
+
+
+def build_rear(sol, shl):
+    L_ = k["L"]
+    yr = k["y_of"](L_)
+    hw_t = k["body_lat_at"](L_, 0.87) - 0.012
+    # two-piece wrap taillights
+    k["on_face"](sol["Taillights"], [(0.38, 0.885), (hw_t, 0.895), (hw_t, 0.845), (0.55, 0.840), (0.42, 0.860)], L_,
+                 0.010)
+    for side in (1, -1):
+        k["side_strip"](shl["Taillights"], k["linspace"](L_ - 0.25, L_ - 0.005, 7), lambda x: 0.845,
+                        lambda x: 0.895, side)
+    r_out = k["body_lat_at"](L_, 0.45) - 0.02
+    k["on_face"](sol["Taillights"], [(0.62, 0.44), (r_out, 0.44), (r_out, 0.46), (0.62, 0.46)], L_, 0.006)
+    # trunk lid: plate recess, plate, star badge
+    k["on_face"](sol["Trim"], [(-0.175, 0.60), (0.175, 0.60), (0.175, 0.77), (-0.175, 0.77)], L_, 0.004, mirror=False)
+    k["on_face"](sol["Chrome"], [(-0.155, 0.615), (0.155, 0.615), (0.155, 0.755), (-0.155, 0.755)], L_, 0.008,
+                 mirror=False)
+    k["cylinder"](sol["Chrome"], 0.045, 0.014, "Y", (0.0, yr + 0.006, 0.815), segments=28)
+    # bumper: black diffuser and two trapezoid chrome exhaust trims
+    k["on_face"](sol["Trim"], [(-0.60, 0.282), (0.60, 0.282), (0.60, 0.40), (-0.60, 0.40)], L_, 0.012, mirror=False)
+    k["on_face"](sol["Chrome"], [(0.40, 0.315), (0.60, 0.315), (0.585, 0.375), (0.415, 0.375)], L_, 0.020)
+    k["on_face"](sol["Trim"], [(0.42, 0.325), (0.58, 0.325), (0.57, 0.365), (0.43, 0.365)], L_, 0.022)
+
+
+def build_extra(sol, shl):
+    # chrome window line along the glass base
+    for side in (1, -1):
+        k["side_strip"](shl["Chrome"], k["linspace"](2.02, 3.86, 14), lambda x: k["shoulder_z"](x) + 0.012,
+                        lambda x: k["shoulder_z"](x) + 0.028, side, d=0.005)
+
+
+kit["run"](build_front, build_rear, build_extra)

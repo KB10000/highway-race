@@ -498,12 +498,29 @@ def pattern_in(bm, outline, x_station, cell, size, proud, kind="diamond", centre
                 prism(bm, poly, "Y", y + out * 0.004, y + out * proud)
 
 
+def deck_lip(bm, depth=0.10, lat=0.60, rise=0.030):
+    """Lip spoiler on the deck edge, following the deck crown (closed wedge loft)."""
+    xa, xb = L - depth, L  # noqa: F821
+    rows = []
+    for lt in linspace(-lat, lat, 17):
+        za, zb_ = top_surface_z(xa, lt), top_surface_z(xb - 0.01, lt)
+        rows.append([bm.verts.new((lt, y_of(xa), za - 0.004)),
+                     bm.verts.new((lt, y_of(xb) + 0.008, zb_ + rise)),
+                     bm.verts.new((lt, y_of(xb) + 0.008, zb_ - 0.006))])
+    for a, b in zip(rows, rows[1:]):
+        for i in range(3):
+            j = (i + 1) % 3
+            bm.faces.new((a[i], a[j], b[j], b[i]))
+    bm.faces.new(rows[0])
+    bm.faces.new(list(reversed(rows[-1])))
+
+
 def build_mirrors(bm):
     xm = MIRROR_X if MIRROR_X is not None else WINDSCREEN[0] + 0.18  # noqa: F821
     zs = shoulder_z(xm)
     y0, z0 = y_of(xm + 0.02), zs + 0.085
-    housing = [(y0 - 0.10, z0 - 0.035), (y0 + 0.06, z0 - 0.05), (y0 + 0.10, z0 - 0.005), (y0 + 0.08, z0 + 0.045),
-               (y0 - 0.05, z0 + 0.055), (y0 - 0.115, z0 + 0.01)]
+    housing = [(y0 - 0.10, z0 - 0.05), (y0 + 0.06, z0 - 0.065), (y0 + 0.10, z0 - 0.01), (y0 + 0.08, z0 + 0.06),
+               (y0 - 0.05, z0 + 0.07), (y0 - 0.115, z0 + 0.015)]
     sail = [(y0 - 0.13, zs + 0.005), (y0 + 0.05, zs + 0.005), (y0 - 0.09, zs + 0.085)]
     for side in (1, -1):
         base = body_lat_at(xm, zs + 0.02)
