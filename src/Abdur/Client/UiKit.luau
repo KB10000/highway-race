@@ -359,7 +359,7 @@ function UiKit.MenuButton(name: string, label: string, keyHint: string, order: n
 		LayoutOrder = order,
 		BackgroundColor3 = UiKit.Colors.Panel,
 		BackgroundTransparency = 0.2,
-		Text = if compact or keyHint == "" then label else `{label} ({keyHint})`,
+		Text = if compact then label else `{label} ({keyHint})`,
 	})
 	-- Same text size on every menu button: TextScaled alone makes short labels ("TOP (L)")
 	-- bigger than long ones (play-test screenshot 2026-11-10).

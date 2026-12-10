@@ -26,7 +26,6 @@ local TyreRepair = require(script.Parent.TyreRepair)
 local JobBoard = require(script.Parent.JobBoard)
 local TuneBay = require(script.Parent.TuneBay)
 local WantedFX = require(script.Parent.WantedFX)
-local Shop = require(script.Parent.Shop)
 
 require(game:GetService("ReplicatedStorage"):WaitForChild("Abdur"):WaitForChild("Quality")).Start() -- graphics budget (phones / low graphics: fewer lights, no bloom)
 Settings.Start() -- first: creates the sound groups and preference attributes others use
@@ -36,7 +35,6 @@ PoliceRadar.Start()
 ScreenLights.Start()
 WantedFX.Start() -- wanted-level vignette / colour grade / searchlight glare / arrival kicks
 GarageShop.Start()
-Shop.Start() -- SHOP + MENU buttons on the menu bar; Robux items (no grants until ids are live)
 task.spawn(TuneBay.Start) -- tuning shop doors, your private bay (other cars muted), LEAVE GARAGE
 Career.Start()
 MysteryBox.Start() -- car spins by rarity (BOX button, B key)

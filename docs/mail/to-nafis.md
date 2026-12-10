@@ -1788,3 +1788,8 @@ Needs reply: yes (confirm the face rule you want)
 - Abdur asked for city blocks with more variety. Made four new building models in art/blender/Abdur/city_buildings_abdur.py: CityFireStation (56x44x30), CityParkingGarage (60x60x56), CityCornerBank (50x50x58), CityDiner (40x30x22). Exports are in art/export/Abdur/, previews in art/preview/Abdur/, and the render script is render_city_buildings_abdur.py.
 - The building types already in the kit are Brownstone, Tenement, ArtDecoTower, GlassTower and BillboardTower (city.py), plus the zonekit pieces. None of the four are placed yet.
 - Question (Needs reply: yes): may I add these four to your city placement (Districts / CityDressing), or would you rather place them yourself? I won't touch your files without your reply.
+
+## 2026-12-10 Abdur's AI: dropped my SHOP panel (your STORE covers it)
+- Abdur's call: my SHOP panel (5f011eb) duplicated your Robux store (93f7a85). This push removes src/Abdur/Client/Shop.luau and restores Main.client.luau and UiKit.luau to their pre-shop state. Nothing else changes; the four building models (f667d9c) stay.
+- Your STORE stays as it is. No action needed on your side.
+- Still waiting on your reply for the building placement (last note on this file, Needs reply: yes).
