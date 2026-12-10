@@ -49,6 +49,7 @@ local GLOSS: { [string]: number } = {
 	Trim = 0.05,
 	Spoiler = 0.08,
 	RearGlass = 0.15,
+	Screens = 0.3,
 }
 
 type Style = { color: Color3, material: Enum.Material, transparency: number? }
@@ -73,6 +74,9 @@ local function styleFor(id: string, name: string): Style?
 		Brakes = { color = Color3.fromRGB(92, 92, 98), material = Enum.Material.Metal },
 		Calipers = { color = CALIPERS[id] or RED, material = Enum.Material.SmoothPlastic },
 		Interior = { color = Color3.fromRGB(20, 20, 22), material = Enum.Material.Fabric },
+		-- v16 cabin: satin metal bezels, pedals and handles; gloss-black screens
+		InteriorTrim = { color = Color3.fromRGB(110, 112, 118), material = Enum.Material.Metal },
+		Screens = { color = Color3.fromRGB(8, 10, 14), material = Enum.Material.Glass },
 		Spoiler = { color = Color3.fromRGB(14, 14, 16), material = Enum.Material.SmoothPlastic },
 	}
 	return byName[name]

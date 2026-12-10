@@ -1,21 +1,21 @@
 {
  "vehicle": "MercC3",
  "identity": "Mercedes-Benz C300 W206 sedan, AMG Line",
- "lod0_tris": 45340,
+ "lod0_tris": 46040,
  "parts": {
   "Body": {
-   "tris": 17932,
+   "tris": 17040,
    "degenerate_faces": 0,
-   "open_edges": 0,
+   "open_edges": 286,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
    "ngons": 161
   },
   "Glass": {
-   "tris": 2112,
+   "tris": 1912,
    "degenerate_faces": 0,
-   "open_edges": 346,
+   "open_edges": 330,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
@@ -76,9 +76,9 @@
    "ngons": 0
   },
   "Trim": {
-   "tris": 7534,
+   "tris": 5854,
    "degenerate_faces": 0,
-   "open_edges": 1510,
+   "open_edges": 1788,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
@@ -112,13 +112,31 @@
    "ngons": 4
   },
   "Interior": {
-   "tris": 572,
+   "tris": 3200,
+   "degenerate_faces": 0,
+   "open_edges": 142,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 70
+  },
+  "InteriorTrim": {
+   "tris": 392,
    "degenerate_faces": 0,
    "open_edges": 0,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
-   "ngons": 16
+   "ngons": 2
+  },
+  "Screens": {
+   "tris": 452,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 12
   }
  },
  "dimensions": {

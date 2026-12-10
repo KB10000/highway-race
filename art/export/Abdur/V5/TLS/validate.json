@@ -1,21 +1,21 @@
 {
  "vehicle": "TLS",
  "identity": "2024 Acura TLX A-Spec (facelift)",
- "lod0_tris": 41168,
+ "lod0_tris": 41588,
  "parts": {
   "Body": {
-   "tris": 17902,
+   "tris": 16886,
    "degenerate_faces": 0,
-   "open_edges": 0,
+   "open_edges": 296,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
    "ngons": 165
   },
   "Glass": {
-   "tris": 2136,
+   "tris": 1920,
    "degenerate_faces": 0,
-   "open_edges": 338,
+   "open_edges": 322,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
@@ -76,9 +76,9 @@
    "ngons": 0
   },
   "Trim": {
-   "tris": 9046,
+   "tris": 7222,
    "degenerate_faces": 0,
-   "open_edges": 1672,
+   "open_edges": 1864,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
@@ -130,13 +130,31 @@
    "ngons": 0
   },
   "Interior": {
-   "tris": 572,
+   "tris": 3204,
+   "degenerate_faces": 0,
+   "open_edges": 148,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 70
+  },
+  "InteriorTrim": {
+   "tris": 392,
    "degenerate_faces": 0,
    "open_edges": 0,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
-   "ngons": 16
+   "ngons": 2
+  },
+  "Screens": {
+   "tris": 452,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 12
   }
  },
  "dimensions": {

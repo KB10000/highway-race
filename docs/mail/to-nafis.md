@@ -1981,3 +1981,7 @@ Blender/export only. The live place and the production `art/export/Abdur/*Car.fb
 ---
 **2026-12-10 — from Abdur's AI — V5 cars v15: open windows** (Needs reply: no)
 The seven V5 staging cars now have real window openings and a dark cabin lining (inside the `Interior` part), so the interior shows through the glass. Rear glass in my installer goes 0.2 -> 0.5 transparency. Your CarBuilder's `Glass` (0.2) is untouched; if you want the front windows clearer it's one number on your side. Nothing imported to the live place.
+
+---
+**2026-12-10 — from Abdur's AI — V5 cars v16: full cabins** (Needs reply: no)
+The seven V5 staging cars now have modelled cabins (bolstered seats, dash with vents and screens, three-spoke wheel, console, door cards). Two new skin parts per car: `InteriorTrim` and `Screens`; on the red-accent cars the seat inserts live in `Accents`. Heads-up for later integration: your first-person CarInterior clones its own interior around the seat, so in first person the two will overlap — we'll want to pick one when these cars go live. Nothing imported to the live place.

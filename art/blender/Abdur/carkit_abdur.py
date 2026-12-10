@@ -121,6 +121,8 @@ def _make_materials():
     g["LAMP"] = mat("Lamp", (0.88, 0.92, 0.97), 0.0, 0.1)
     g["TAIL"] = mat("Tail", (0.62, 0.03, 0.04), 0.0, 0.15)
     g["INTERIOR"] = mat("Interior", (0.07, 0.07, 0.08), 0.0, 0.8)
+    g["INT_TRIM"] = mat("InteriorTrim", (0.42, 0.43, 0.46), 0.8, 0.35)
+    g["SCREEN"] = mat("Screens", (0.01, 0.012, 0.016), 0.0, 0.05)
 
 
 def clear():
@@ -1310,24 +1312,6 @@ def build_door_lines(shl_trim, sol=None):
         band(shl_trim, *BPILLAR, SIDE_L, d=0.003)  # noqa: F821
 
 
-def _seat(bm, xc, lat0, lat1, floor, back_x, cushion=0.50, back_h=0.62, rake=0.20, head=True):
-    """Bucket-ish seat as (y, z) side profiles extruded across lat0..lat1: cushion with a raised
-    front lip, raked backrest, and a separate headrest. xc = cushion front edge (m from nose)."""
-    y0 = y_of(xc)
-    zc = floor + 0.30
-    prism(bm, [(y0, zc - 0.06), (y0 + cushion, zc - 0.10), (y0 + cushion, zc - 0.02),
-               (y0 + 0.06, zc + 0.03), (y0, zc + 0.02)], "X", lat0, lat1)
-    yb = y_of(back_x)
-    prism(bm, [(yb - 0.02, zc - 0.06), (yb + 0.11, zc - 0.06), (yb + 0.11 + rake, zc + back_h),
-               (yb + rake - 0.01, zc + back_h), (yb + 0.02, zc + 0.10)], "X", lat0, lat1)
-    if head:
-        w = lat1 - lat0
-        ytop = yb + rake * 1.18
-        prism(bm, [(ytop - 0.01, zc + back_h + 0.03), (ytop + 0.09, zc + back_h + 0.03),
-                   (ytop + 0.10, zc + back_h + 0.20), (ytop + 0.01, zc + back_h + 0.20)],
-              "X", lat0 + 0.22 * w, lat1 - 0.22 * w)
-
-
 def _ring_torus(bm, centre, axis_tilt, r_major, r_minor, seg=24, sides=8):
     """Steering wheel rim: torus in the car's X-normal plane tilted back by axis_tilt (rad)."""
     cx, cy, cz = centre
@@ -1351,40 +1335,160 @@ def _ring_torus(bm, centre, axis_tilt, r_major, r_minor, seg=24, sides=8):
             bm.faces.new((a[k], a[kn], b[kn], b[k]))
 
 
-def build_interior(bm):
-    """v4: shaped seats, a dash that follows the cowl width, console, steering wheel. Still low
-    poly (~2k tris): it is only ever seen through tinted glass."""
+def _seat(bm, xc, lat0, lat1, floor, back_x, cushion=0.50, back_h=0.62, rake=0.20, head=True, ins=None, bol=0.085):
+    """v16 sports seat as (y, z) side profiles extruded across: a centre cushion and backrest with
+    raised side bolsters (real relief, the bolsters stand 4-6 cm proud), a contrast centre insert
+    (ins), a base, and a two-post headrest. xc = cushion front edge (m from nose)."""
+    ins = ins or bm
+    y0, yb, zc = y_of(xc), y_of(back_x), floor + 0.30
+    w = lat1 - lat0
+    bol = min(bol, 0.2 * w)
+    cush = [(y0, zc - 0.06), (y0 + cushion, zc - 0.10), (y0 + cushion, zc - 0.02), (y0 + 0.06, zc + 0.03), (y0, zc + 0.02)]
+    cbol = [(y0 + 0.02, zc - 0.06), (y0 + cushion, zc - 0.10), (y0 + cushion, zc + 0.03), (y0 + 0.08, zc + 0.08), (y0 + 0.02, zc + 0.06)]
+    back = [(yb - 0.02, zc - 0.06), (yb + 0.11, zc - 0.06), (yb + 0.11 + rake, zc + back_h),
+            (yb + rake - 0.01, zc + back_h), (yb + 0.02, zc + 0.10)]
+    bbol = [(yb - 0.07, zc - 0.04), (yb + 0.11, zc - 0.06), (yb + 0.11 + rake * 0.8, zc + back_h * 0.8),
+            (yb + rake * 0.8 - 0.06, zc + back_h * 0.8), (yb - 0.04, zc + 0.12)]
+    prism(bm, cush, "X", lat0 + bol, lat1 - bol)
+    prism(bm, back, "X", lat0 + bol, lat1 - bol)
+    for a, b in ((lat0, lat0 + bol), (lat1 - bol, lat1)):
+        prism(bm, cbol, "X", a, b)
+        prism(bm, bbol, "X", a, b)
+    # centre insert: a thin panel just proud of the cushion top and the backrest face
+    prism(ins, [(y0 + 0.08, zc + 0.032), (y0 + cushion - 0.06, zc - 0.012), (y0 + cushion - 0.06, zc - 0.002), (y0 + 0.08, zc + 0.042)],
+          "X", lat0 + bol + 0.02, lat1 - bol - 0.02)
+    t0, t1 = 0.12, 0.85
+    prism(ins, [(yb + 0.02 + rake * t0 - 0.012, zc + 0.10 + (back_h - 0.10) * t0), (yb + 0.02 + rake * t1 - 0.012, zc + 0.10 + (back_h - 0.10) * t1),
+                (yb + 0.02 + rake * t1 - 0.002, zc + 0.10 + (back_h - 0.10) * t1), (yb + 0.02 + rake * t0 - 0.002, zc + 0.10 + (back_h - 0.10) * t0)],
+          "X", lat0 + bol + 0.02, lat1 - bol - 0.02)
+    box(bm, (w * 0.7, cushion * 0.7, zc - 0.10 - floor), (0.5 * (lat0 + lat1), y0 + cushion * 0.5, 0.5 * (floor + zc - 0.10)))
+    if head:
+        ytop = yb + rake * 1.18
+        hz = zc + back_h + 0.06
+        prism(bm, [(ytop - 0.02, hz), (ytop + 0.08, hz - 0.01), (ytop + 0.11, hz + 0.08), (ytop + 0.08, hz + 0.19),
+                   (ytop + 0.00, hz + 0.20), (ytop - 0.04, hz + 0.12)], "X", lat0 + 0.2 * w, lat1 - 0.2 * w)
+        for s in (0.34, 0.66):
+            box(bm, (0.012, 0.012, 0.07), (lat0 + s * w, ytop + 0.04, hz - 0.03))
+
+
+def _belt_lat(x):
+    """Inner face of the door at the belt line (window sill), metres off the centreline."""
+    return dense_half(x)[JB][0]
+
+
+def build_interior(bm, tb=None, sb=None, rb=None):
+    """v16 cabin, built to be seen through open windows: bolstered seats with contrast inserts, a
+    layered dash with vents, instrument and centre screens, three-spoke wheel, console with
+    selector and armrest, door cards with armrests and speakers, carpet, pedals, mirror and visors.
+    bm: Interior (dark), tb: InteriorTrim (satin metal), sb: Screens (gloss black), rb: seat inserts."""
+    tb, sb, rb = tb or bm, sb or bm, rb or bm
     xw = WINDSCREEN[0]  # noqa: F821
     floor = SILL + 0.06  # noqa: F821
     x_front = xw + 0.78  # cushion front edge; hip point ~1.0 m behind the windscreen base
     hw = half_width(x_front + 0.3)
-    seat_w = min(0.52, 0.58 * hw)
+    seat_w = min(0.54, 0.60 * hw)
+    lat_s = 0.36 * min(1.0, hw / 0.85)
     for side in (1, -1):
-        lc = side * 0.36 * min(1.0, hw / 0.85)
-        lo, hi = sorted((lc - seat_w / 2, lc + seat_w / 2))
-        _seat(bm, x_front, lo, hi, floor, x_front + 0.52)
+        lo, hi = sorted((side * lat_s - seat_w / 2, side * lat_s + seat_w / 2))
+        _seat(bm, x_front, lo, hi, floor, x_front + 0.52, ins=rb)
     # rear bench, if the cabin is long enough for one (coupes get a short one)
     x_rear = xw + 1.68
     if top_z(x_rear + 0.45) - shoulder_z(x_rear + 0.45) > 0.22:
         hr = half_width(x_rear + 0.3)
-        _seat(bm, x_rear, -0.78 * hr, 0.78 * hr, floor, x_rear + 0.50, cushion=0.46, back_h=0.52, rake=0.16, head=False)
-    # dash: wedge under the windscreen base, as wide as the cowl
+        for side in (1, -1):  # two shaped outer places and a flat centre
+            lo, hi = sorted((side * 0.30 * hr, side * 0.80 * hr))
+            _seat(bm, x_rear, lo, hi, floor, x_rear + 0.50, cushion=0.46, back_h=0.54, rake=0.16, head=True, ins=rb, bol=0.06)
+        _seat(bm, x_rear + 0.01, -0.30 * hr, 0.30 * hr, floor, x_rear + 0.51, cushion=0.45, back_h=0.48, rake=0.16, head=False, ins=bm, bol=0.0)
+    # carpet from the firewall to the rear seat
+    xc0, xc1 = xw - 0.05, x_rear + 0.5
+    box(bm, (1.7 * hw, y_of(xc1) - y_of(xc0), 0.03), (0.0, 0.5 * (y_of(xc0) + y_of(xc1)), floor - 0.015))
+
+    # dash: upper pad wedge under the windscreen base, a lower dash below it, a metal strip between
     xd = xw + 0.12
     zt = shoulder_z(xd + 0.20)
     dlat = 0.92 * half_width(xd + 0.2)
-    prism(bm, [(y_of(xd), zt - 0.02), (y_of(xd + 0.50), zt - 0.04), (y_of(xd + 0.58), zt - 0.18),
-               (y_of(xd + 0.42), zt - 0.34), (y_of(xd), zt - 0.30)], "X", -dlat, dlat)
-    # centre console from dash to the seat backs
-    prism(bm, [(y_of(xd + 0.40), floor), (y_of(xd + 0.40), zt - 0.30), (y_of(xd + 0.75), floor + 0.28),
-               (y_of(x_front + 0.55), floor + 0.24), (y_of(x_front + 0.55), floor)], "X", -0.10, 0.10)
-    # steering wheel + column on the driver's side
-    lat_d = (1 if LHD else -1) * 0.36 * min(1.0, hw / 0.85)  # noqa: F821
+    prism(bm, [(y_of(xd), zt - 0.02), (y_of(xd + 0.50), zt - 0.04), (y_of(xd + 0.60), zt - 0.12),
+               (y_of(xd + 0.58), zt - 0.20), (y_of(xd), zt - 0.20)], "X", -dlat, dlat)
+    prism(bm, [(y_of(xd), zt - 0.20), (y_of(xd + 0.52), zt - 0.21), (y_of(xd + 0.46), zt - 0.34),
+               (y_of(xd + 0.30), zt - 0.46), (y_of(xd), zt - 0.46)], "X", -dlat + 0.02, dlat - 0.02)
+    yf = y_of(xd + 0.585)  # rear face of the upper pad
+    box(tb, (2 * dlat - 0.10, 0.012, 0.018), (0.0, yf + 0.004, zt - 0.205))
+    lat_d = (1 if LHD else -1) * lat_s  # noqa: F821
+    # air vents: satin bezel with a dark louvred centre, two in the middle and one at each end
+    for vx in (-dlat + 0.13, -0.10, 0.10, dlat - 0.13):
+        box(tb, (0.15, 0.014, 0.065), (vx, yf + 0.006, zt - 0.150))
+        box(sb, (0.13, 0.016, 0.047), (vx, yf + 0.008, zt - 0.150))
+        for k in (-1, 0, 1):
+            box(tb, (0.13, 0.018, 0.004), (vx, yf + 0.009, zt - 0.150 + k * 0.014))
+    # instrument display under a hood behind the wheel, and a centre touchscreen on the dash top
+    prism(bm, [(y_of(xd + 0.36), zt - 0.04), (y_of(xd + 0.52), zt - 0.05), (y_of(xd + 0.50), zt + 0.035),
+               (y_of(xd + 0.40), zt + 0.045)], "X", lat_d - 0.20, lat_d + 0.20)
+    prism(sb, [(y_of(xd + 0.505), zt - 0.04), (y_of(xd + 0.515), zt - 0.04), (y_of(xd + 0.505), zt + 0.03), (y_of(xd + 0.495), zt + 0.03)],
+          "X", lat_d - 0.17, lat_d + 0.17)
+    cs = 0.30 * (1 if LHD else -1) * 0.12  # noqa: F821  screen leans a little to the driver
+    ys = y_of(xd + 0.47)
+    prism(tb, [(ys - 0.02, zt - 0.05), (ys + 0.012, zt - 0.05), (ys + 0.02, zt + 0.11), (ys - 0.012, zt + 0.11)], "X", cs - 0.145, cs + 0.145)
+    prism(sb, [(ys + 0.012, zt - 0.04), (ys + 0.018, zt - 0.04), (ys + 0.026, zt + 0.10), (ys + 0.020, zt + 0.10)], "X", cs - 0.135, cs + 0.135)
+    # three-spoke steering wheel, column shroud, stalks
     wc = (lat_d, y_of(xd + 0.76), zt - 0.10)
     _ring_torus(bm, wc, math.radians(-22), 0.175, 0.018)
-    box(bm, (0.30, 0.03, 0.035), (lat_d, wc[1], wc[2]))  # horizontal spoke
-    box(bm, (0.08, 0.10, 0.08), (lat_d, wc[1] - 0.03, wc[2]))  # hub
-    prism(bm, [(wc[1] - 0.04, wc[2] - 0.03), (wc[1] - 0.04, wc[2] + 0.03),
-               (y_of(xd + 0.50), zt - 0.12), (y_of(xd + 0.50), zt - 0.20)], "X", lat_d - 0.035, lat_d + 0.035)
+    ty = math.tan(math.radians(22))
+    for dx, dz, sx, sz in ((-0.09, 0.0, 0.16, 0.03), (0.09, 0.0, 0.16, 0.03), (0.0, -0.09, 0.035, 0.15)):
+        box(bm, (sx, 0.025, sz), (lat_d + dx, wc[1] - dz * ty, wc[2] + dz))
+    box(bm, (0.11, 0.07, 0.09), (lat_d, wc[1] - 0.02, wc[2]))  # airbag hub
+    cylinder(tb, 0.022, 0.012, "Y", (lat_d, wc[1] + 0.018, wc[2]), segments=12)  # badge
+    prism(bm, [(wc[1] - 0.04, wc[2] - 0.05), (wc[1] - 0.04, wc[2] + 0.04), (y_of(xd + 0.50), zt - 0.10),
+               (y_of(xd + 0.50), zt - 0.24)], "X", lat_d - 0.05, lat_d + 0.05)
+    for s in (1, -1):
+        box(bm, (0.12, 0.015, 0.015), (lat_d + s * 0.10, wc[1] - 0.09, wc[2] + 0.02))
+    # pedals
+    for k, (pw, ph) in enumerate(((0.07, 0.09), (0.05, 0.11))):
+        px = lat_d + (1 if LHD else -1) * (0.04 - 0.12 * k)  # noqa: F821
+        box(tb, (pw, 0.02, ph), (px, y_of(xw + 0.05), floor + 0.14))
+
+    # centre console from the dash to behind the front seats, selector, cupholders, armrest
+    xa, xe = xd + 0.40, x_front + 0.55
+    prism(bm, [(y_of(xa), floor), (y_of(xa), zt - 0.30), (y_of(xd + 0.75), floor + 0.30),
+               (y_of(xe), floor + 0.26), (y_of(xe), floor)], "X", -0.11, 0.11)
+    box(sb, (0.16, 0.012, 0.07), (0.0, y_of(xa + 0.05) + 0.02, zt - 0.34))  # climate panel
+    zc_top = floor + 0.29
+    box(tb, (0.12, 0.20, 0.012), (0.0, y_of(xd + 0.85), zc_top))  # selector plate
+    box(bm, (0.035, 0.05, 0.08), (0.0, y_of(xd + 0.85), zc_top + 0.04))  # selector
+    for s in (-0.045, 0.045):
+        cylinder(sb, 0.036, 0.006, "Z", (s, y_of(xd + 1.05), floor + 0.282), segments=14)  # cupholders
+    prism(bm, [(y_of(x_front + 0.05), floor + 0.30), (y_of(xe), floor + 0.28), (y_of(xe), floor + 0.36), (y_of(x_front + 0.08), floor + 0.37)],
+          "X", -0.095, 0.095)  # armrest lid
+
+    # door cards on the inside of each side window's door
+    zfl = floor + 0.04
+    for wi, (x0, x1) in enumerate(SIDE_GLASS):  # noqa: F821
+        xs, xe2 = x0 - 0.04, x1 + 0.02
+        zb = min(dense_half(xs)[JB][1], dense_half(xe2)[JB][1]) - 0.015
+        for side in (1, -1):
+            li = min(_belt_lat(xs), _belt_lat(xe2), _belt_lat(0.5 * (xs + xe2))) - 0.035
+            lo, hi = sorted((side * li, side * (li - 0.03)))
+            prism(bm, [(y_of(xs), zfl), (y_of(xe2), zfl), (y_of(xe2), zb), (y_of(xs), zb)], "X", lo, hi)
+            box(tb, (0.012, y_of(xe2) - y_of(xs) - 0.04, 0.012), (side * (li - 0.035), 0.5 * (y_of(xs) + y_of(xe2)), zb - 0.01))
+            ar0, ar1 = xs + 0.25 * (xe2 - xs), xe2 - 0.05
+            za = floor + 0.40
+            lo2, hi2 = sorted((side * (li - 0.03), side * (li - 0.10)))
+            prism(bm, [(y_of(ar0), za - 0.03), (y_of(ar1), za - 0.05), (y_of(ar1), za + 0.02), (y_of(ar0), za + 0.03)], "X", lo2, hi2)
+            lo3, hi3 = sorted((side * (li - 0.03), side * (li - 0.036)))
+            prism(rb, [(y_of(ar0), za + 0.05), (y_of(ar1 - 0.05), za + 0.04), (y_of(ar1 - 0.05), zb - 0.05), (y_of(ar0), zb - 0.05)],
+                  "X", lo3, hi3)  # insert above the armrest
+            box(tb, (0.025, 0.12, 0.018), (side * (li - 0.06), y_of(xs + 0.12), za + 0.12))  # door pull
+            cylinder(sb, 0.065, 0.012, "X", (side * (li - 0.034), y_of(xs + 0.18), floor + 0.18), segments=16)  # speaker
+            if wi == 0 and side * lat_d > 0:
+                box(sb, (0.05, 0.12, 0.012), (side * (li - 0.08), y_of(ar0 + 0.08), za + 0.035))  # window switches
+
+    # rear-view mirror and sun visors under the header
+    xh = WINDSCREEN[1] + 0.06  # noqa: F821
+    zh = top_z(xh) - 0.06
+    box(bm, (0.24, 0.03, 0.07), (0.0, y_of(xh), zh - 0.05))
+    box(sb, (0.22, 0.004, 0.055), (0.0, y_of(xh) + 0.017, zh - 0.05))
+    box(bm, (0.02, 0.02, 0.05), (0.0, y_of(xh) - 0.01, zh))
+    for s in (1, -1):
+        box(bm, (0.36, 0.16, 0.012), (s * 0.30 * half_width(xh), y_of(xh + 0.08), zh + 0.015))
 
 
 def report(objs):
@@ -1470,10 +1574,21 @@ def run(build_front, build_rear, build_extra=None, out_dir=None):
             join(a, [b])
         elif b:
             b.name = name
-    it, ln = bmesh.new(), bmesh.new()
-    build_interior(it)
+    it, ln, tb, sb, rb = (bmesh.new() for _ in range(5))
+    build_interior(it, tb, sb, rb if ACCENT_IS_RED else it)  # noqa: F821  v16: red cars get red seat and door inserts
     build_lining(ln)
     join(link("Interior", it, INTERIOR), [link("Interior_lining", ln, INTERIOR, recalc=False)])  # noqa: F821
+    link("InteriorTrim", tb, INT_TRIM)  # noqa: F821
+    link("Screens", sb, SCREEN)  # noqa: F821
+    if len(rb.faces):
+        acc = bpy.data.objects.get("Accents")
+        ins = link("SeatInserts", rb, ACCENT_RED)  # noqa: F821
+        if acc:
+            join(acc, [ins])
+        else:
+            ins.name = "Accents"
+    else:
+        rb.free()
 
     objs = [o for o in bpy.context.scene.objects if o.type == "MESH"]
     out_dir = out_dir or os.path.dirname(os.path.abspath(__file__))

@@ -1,21 +1,21 @@
 {
  "vehicle": "AvdiS5",
  "identity": "Audi S5 Sportback, 5-door fastback",
- "lod0_tris": 48656,
+ "lod0_tris": 48808,
  "parts": {
   "Body": {
-   "tris": 17904,
+   "tris": 16660,
    "degenerate_faces": 0,
-   "open_edges": 0,
+   "open_edges": 318,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
    "ngons": 162
   },
   "Glass": {
-   "tris": 2544,
+   "tris": 2280,
    "degenerate_faces": 0,
-   "open_edges": 370,
+   "open_edges": 354,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
@@ -76,18 +76,18 @@
    "ngons": 0
   },
   "Trim": {
-   "tris": 7364,
+   "tris": 5852,
    "degenerate_faces": 0,
-   "open_edges": 1276,
+   "open_edges": 1362,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
    "ngons": 23
   },
   "Chrome": {
-   "tris": 5696,
+   "tris": 5088,
    "degenerate_faces": 0,
-   "open_edges": 220,
+   "open_edges": 388,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
@@ -130,13 +130,31 @@
    "ngons": 0
   },
   "Interior": {
-   "tris": 572,
+   "tris": 3508,
+   "degenerate_faces": 0,
+   "open_edges": 162,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 70
+  },
+  "InteriorTrim": {
+   "tris": 392,
    "degenerate_faces": 0,
    "open_edges": 0,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
-   "ngons": 16
+   "ngons": 2
+  },
+  "Screens": {
+   "tris": 452,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 12
   }
  },
  "dimensions": {
@@ -165,7 +183,7 @@
   "max": [
    1.0192,
    2.4759,
-   1.3995
+   1.4
   ]
  },
  "wheel_envelope_width_m": 1.857,

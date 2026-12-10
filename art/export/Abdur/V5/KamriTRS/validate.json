@@ -1,21 +1,21 @@
 {
  "vehicle": "KamriTRS",
  "identity": "Toyota Camry TRD (XV70), sheet: 'Kamri TRS'",
- "lod0_tris": 45142,
+ "lod0_tris": 45526,
  "parts": {
   "Body": {
-   "tris": 17916,
+   "tris": 16820,
    "degenerate_faces": 0,
-   "open_edges": 0,
+   "open_edges": 316,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
    "ngons": 164
   },
   "Glass": {
-   "tris": 2208,
+   "tris": 2000,
    "degenerate_faces": 0,
-   "open_edges": 356,
+   "open_edges": 340,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
@@ -76,9 +76,9 @@
    "ngons": 0
   },
   "Trim": {
-   "tris": 9928,
+   "tris": 8016,
    "degenerate_faces": 0,
-   "open_edges": 1752,
+   "open_edges": 2020,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
@@ -112,7 +112,7 @@
    "ngons": 234
   },
   "Accents": {
-   "tris": 1144,
+   "tris": 1288,
    "degenerate_faces": 0,
    "open_edges": 88,
    "nonmanifold_edges": 0,
@@ -130,13 +130,31 @@
    "ngons": 0
   },
   "Interior": {
-   "tris": 572,
+   "tris": 3184,
+   "degenerate_faces": 0,
+   "open_edges": 156,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 70
+  },
+  "InteriorTrim": {
+   "tris": 392,
    "degenerate_faces": 0,
    "open_edges": 0,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
-   "ngons": 16
+   "ngons": 2
+  },
+  "Screens": {
+   "tris": 452,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 12
   }
  },
  "dimensions": {

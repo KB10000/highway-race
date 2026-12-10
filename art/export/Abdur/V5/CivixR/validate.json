@@ -1,21 +1,21 @@
 {
  "vehicle": "CivixR",
  "identity": "Honda Civic Type R FL5, 5-door hatch",
- "lod0_tris": 45642,
+ "lod0_tris": 45934,
  "parts": {
   "Body": {
-   "tris": 17886,
+   "tris": 16650,
    "degenerate_faces": 0,
-   "open_edges": 0,
+   "open_edges": 330,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
    "ngons": 168
   },
   "Glass": {
-   "tris": 2448,
+   "tris": 2208,
    "degenerate_faces": 0,
-   "open_edges": 372,
+   "open_edges": 356,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
@@ -76,9 +76,9 @@
    "ngons": 0
   },
   "Trim": {
-   "tris": 10386,
+   "tris": 8298,
    "degenerate_faces": 0,
-   "open_edges": 1620,
+   "open_edges": 1870,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
@@ -112,7 +112,7 @@
    "ngons": 290
   },
   "Accents": {
-   "tris": 400,
+   "tris": 544,
    "degenerate_faces": 0,
    "open_edges": 0,
    "nonmanifold_edges": 0,
@@ -130,13 +130,31 @@
    "ngons": 0
   },
   "Interior": {
-   "tris": 572,
+   "tris": 3440,
+   "degenerate_faces": 0,
+   "open_edges": 168,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 70
+  },
+  "InteriorTrim": {
+   "tris": 392,
    "degenerate_faces": 0,
    "open_edges": 0,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
-   "ngons": 16
+   "ngons": 2
+  },
+  "Screens": {
+   "tris": 452,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 12
   }
  },
  "dimensions": {

@@ -1,21 +1,21 @@
 {
  "vehicle": "BmvM44",
  "identity": "BMW M440i Gran Coupe G26, 4-door (sheet: 'M44 Gran')",
- "lod0_tris": 41340,
+ "lod0_tris": 41688,
  "parts": {
   "Body": {
-   "tris": 17922,
+   "tris": 16802,
    "degenerate_faces": 0,
-   "open_edges": 0,
+   "open_edges": 308,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
    "ngons": 177
   },
   "Glass": {
-   "tris": 2256,
+   "tris": 2032,
    "degenerate_faces": 0,
-   "open_edges": 352,
+   "open_edges": 336,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
@@ -76,9 +76,9 @@
    "ngons": 0
   },
   "Trim": {
-   "tris": 8158,
+   "tris": 6198,
    "degenerate_faces": 0,
-   "open_edges": 1606,
+   "open_edges": 1834,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
@@ -130,13 +130,31 @@
    "ngons": 4
   },
   "Interior": {
-   "tris": 572,
+   "tris": 3380,
+   "degenerate_faces": 0,
+   "open_edges": 160,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 70
+  },
+  "InteriorTrim": {
+   "tris": 392,
    "degenerate_faces": 0,
    "open_edges": 0,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
-   "ngons": 16
+   "ngons": 2
+  },
+  "Screens": {
+   "tris": 452,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 12
   }
  },
  "dimensions": {

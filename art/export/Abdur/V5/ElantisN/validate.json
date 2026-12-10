@@ -1,21 +1,21 @@
 {
  "vehicle": "ElantisN",
  "identity": "2024 Hyundai Elantra N (CN7 facelift)",
- "lod0_tris": 45606,
+ "lod0_tris": 45582,
  "parts": {
   "Body": {
-   "tris": 18074,
+   "tris": 16798,
    "degenerate_faces": 0,
-   "open_edges": 0,
+   "open_edges": 326,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
    "ngons": 152
   },
   "Glass": {
-   "tris": 2544,
+   "tris": 2280,
    "degenerate_faces": 0,
-   "open_edges": 370,
+   "open_edges": 354,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
@@ -76,9 +76,9 @@
    "ngons": 0
   },
   "Trim": {
-   "tris": 9846,
+   "tris": 7694,
    "degenerate_faces": 0,
-   "open_edges": 1716,
+   "open_edges": 1962,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
@@ -112,7 +112,7 @@
    "ngons": 0
   },
   "Accents": {
-   "tris": 1136,
+   "tris": 1280,
    "degenerate_faces": 0,
    "open_edges": 88,
    "nonmanifold_edges": 0,
@@ -130,13 +130,31 @@
    "ngons": 4
   },
   "Interior": {
-   "tris": 572,
+   "tris": 3252,
+   "degenerate_faces": 0,
+   "open_edges": 148,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 70
+  },
+  "InteriorTrim": {
+   "tris": 392,
    "degenerate_faces": 0,
    "open_edges": 0,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
-   "ngons": 16
+   "ngons": 2
+  },
+  "Screens": {
+   "tris": 452,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 12
   }
  },
  "dimensions": {
@@ -177,7 +195,5 @@
  "tyre_diameter_m": 0.654,
  "landmark_error": "unverified: no matched-pose landmark fit has been run",
  "open_shells_note": "trim/lamp/badge shells are intentional open single-sided parts wound outward",
- "issues": [
-  "Body 18074 tris > 18000 cushion (Roblox limit 20000)"
- ]
+ "issues": []
 }

@@ -68,3 +68,11 @@ Re-validate only: add `--validate-only`. One car: `--vehicle TLS`. Stages: `--st
 - InstallRealCars.luau: RearGlass transparency 0.2 -> 0.5. Front `Glass` transparency is set by Nafis's CarBuilder (0.2), left untouched.
 - Re-ran the whole batch: all 7 validate with no issues, LOD0 39.8k-47.0k tris, every LOD round trip ok. Cabin views: V5_cabin_sheet.png.
 - Still to do: the cabin parts themselves are simple blocks (seats, dash, wheel); no door cards or screens yet.
+
+## v16 cabins (2026-12-10)
+- Seats: bolsters stand 4-6 cm proud of the centre, contrast centre insert, base, two-post headrests; rear bench with two shaped outer places and a flat centre.
+- Dash: upper pad + lower dash with a metal strip, four vents (bezel, dark centre, three louvres), instrument screen under a hood, centre touchscreen in a metal frame.
+- Three-spoke wheel with airbag hub and badge, column shroud, stalks, pedals.
+- Console: climate panel, selector on a metal plate, two cupholders, armrest lid. Door cards on every side door: armrest, insert panel, pull, speaker, window switches on the driver's door, metal top strip. Carpet, rear-view mirror, sun visors.
+- New parts: `InteriorTrim` (satin metal) and `Screens` (gloss black); styles added in InstallRealCars.luau. Red cars (Civix, Kamri, Elantis) put seat/door inserts in `Accents`, so they follow the existing red accent colour.
+- Sizes: Interior ~3.2k tris incl. lining, InteriorTrim ~0.4k, Screens ~0.45k. LOD0 41.6k-48.8k; all 7 validate clean and every LOD round trip ok. Cabin views: V5_cabin_sheet.png.

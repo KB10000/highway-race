@@ -21,17 +21,17 @@
     "FRONT_OH": 0.83
    },
    "inputs": {
-    "kit": "a3f758a761c52739",
+    "kit": "a564f04adf198e07",
     "script": "62365dc80cd27da1",
     "reference": "f136a1ea22755ef9"
    },
-   "lod0_tris": 44228,
+   "lod0_tris": 46040,
    "issues": [],
    "lods": {
     "LOD0": {
-     "tris": 44228,
+     "tris": 46040,
      "fbx": "art/export/Abdur/V5/MercC3/MercC3_LOD0.fbx",
-     "sha": "a6b6a99e797fba50",
+     "sha": "e3e6f655d906917f",
      "round_trip": {
       "size_xyz": [
        8.195,
@@ -47,24 +47,26 @@
        "GrilleMesh",
        "Headlights",
        "Interior",
+       "InteriorTrim",
        "Mirrors",
        "RearGlass",
        "Rims",
+       "Screens",
        "Taillights",
        "Trim",
        "Wheels"
       ],
-      "tris": 44228,
+      "tris": 46040,
       "length_check": "ok"
      }
     },
     "LOD1": {
-     "tris": 29560,
+     "tris": 29593,
      "fbx": "art/export/Abdur/V5/MercC3/MercC3_LOD1.fbx",
-     "sha": "611cc2fc4282587f",
+     "sha": "889d5f7b4d4ced44",
      "round_trip": {
       "size_xyz": [
-       8.196,
+       8.197,
        19.228,
        5.898
       ],
@@ -77,21 +79,23 @@
        "GrilleMesh",
        "Headlights",
        "Interior",
+       "InteriorTrim",
        "Mirrors",
        "RearGlass",
        "Rims",
+       "Screens",
        "Taillights",
        "Trim",
        "Wheels"
       ],
-      "tris": 29560,
+      "tris": 29575,
       "length_check": "ok"
      }
     },
     "LOD2": {
-     "tris": 11853,
+     "tris": 11838,
      "fbx": "art/export/Abdur/V5/MercC3/MercC3_LOD2.fbx",
-     "sha": "cfc374b8a884a79d",
+     "sha": "5db3f96436e54263",
      "round_trip": {
       "size_xyz": [
        8.199,
@@ -107,21 +111,23 @@
        "GrilleMesh",
        "Headlights",
        "Interior",
+       "InteriorTrim",
        "Mirrors",
        "RearGlass",
        "Rims",
+       "Screens",
        "Taillights",
        "Trim",
        "Wheels"
       ],
-      "tris": 11794,
+      "tris": 11704,
       "length_check": "ok"
      }
     },
     "LOD3": {
-     "tris": 2946,
+     "tris": 2994,
      "fbx": "art/export/Abdur/V5/MercC3/MercC3_LOD3.fbx",
-     "sha": "5e3db0d2c87c4899",
+     "sha": "3df9a6ede627701a",
      "round_trip": {
       "size_xyz": [
        8.221,
@@ -137,14 +143,16 @@
        "GrilleMesh",
        "Headlights",
        "Interior",
+       "InteriorTrim",
        "Mirrors",
        "RearGlass",
        "Rims",
+       "Screens",
        "Taillights",
        "Trim",
        "Wheels"
       ],
-      "tris": 2590,
+      "tris": 2508,
       "length_check": "ok"
      }
     }
@@ -175,17 +183,17 @@
     "FRONT_OH": 0.9
    },
    "inputs": {
-    "kit": "a3f758a761c52739",
+    "kit": "a564f04adf198e07",
     "script": "f6397070ab9278c0",
     "reference": "dfd828e7453cf6cf"
    },
-   "lod0_tris": 43770,
+   "lod0_tris": 45582,
    "issues": [],
    "lods": {
     "LOD0": {
-     "tris": 43770,
+     "tris": 45582,
      "fbx": "art/export/Abdur/V5/ElantisN/ElantisN_LOD0.fbx",
-     "sha": "ab69baa36754f79f",
+     "sha": "c7e9c869ba8d9b0a",
      "round_trip": {
       "size_xyz": [
        8.158,
@@ -202,22 +210,24 @@
        "GrilleMesh",
        "Headlights",
        "Interior",
+       "InteriorTrim",
        "Mirrors",
        "RearGlass",
        "Rims",
+       "Screens",
        "Spoiler",
        "Taillights",
        "Trim",
        "Wheels"
       ],
-      "tris": 43770,
+      "tris": 45582,
       "length_check": "ok"
      }
     },
     "LOD1": {
-     "tris": 29616,
+     "tris": 29656,
      "fbx": "art/export/Abdur/V5/ElantisN/ElantisN_LOD1.fbx",
-     "sha": "aee225c0fc7b4bc3",
+     "sha": "38e321728fdfecf5",
      "round_trip": {
       "size_xyz": [
        8.158,
@@ -234,27 +244,29 @@
        "GrilleMesh",
        "Headlights",
        "Interior",
+       "InteriorTrim",
        "Mirrors",
        "RearGlass",
        "Rims",
+       "Screens",
        "Spoiler",
        "Taillights",
        "Trim",
        "Wheels"
       ],
-      "tris": 29616,
+      "tris": 29644,
       "length_check": "ok"
      }
     },
     "LOD2": {
-     "tris": 11892,
+     "tris": 11871,
      "fbx": "art/export/Abdur/V5/ElantisN/ElantisN_LOD2.fbx",
-     "sha": "54ee9c82d09081bf",
+     "sha": "20474a48bd539d2e",
      "round_trip": {
       "size_xyz": [
        8.159,
        18.936,
-       5.823
+       5.829
       ],
       "parts": [
        "Accents",
@@ -266,22 +278,24 @@
        "GrilleMesh",
        "Headlights",
        "Interior",
+       "InteriorTrim",
        "Mirrors",
        "RearGlass",
        "Rims",
+       "Screens",
        "Spoiler",
        "Taillights",
        "Trim",
        "Wheels"
       ],
-      "tris": 11838,
+      "tris": 11740,
       "length_check": "ok"
      }
     },
     "LOD3": {
-     "tris": 2937,
+     "tris": 2958,
      "fbx": "art/export/Abdur/V5/ElantisN/ElantisN_LOD3.fbx",
-     "sha": "ed8fcc14ed169a8a",
+     "sha": "49707b84ce542f16",
      "round_trip": {
       "size_xyz": [
        8.184,
@@ -298,15 +312,17 @@
        "GrilleMesh",
        "Headlights",
        "Interior",
+       "InteriorTrim",
        "Mirrors",
        "RearGlass",
        "Rims",
+       "Screens",
        "Spoiler",
        "Taillights",
        "Trim",
        "Wheels"
       ],
-      "tris": 2658,
+      "tris": 2569,
       "length_check": "ok"
      }
     }
@@ -337,17 +353,17 @@
     "FRONT_OH": 0.955
    },
    "inputs": {
-    "kit": "a3f758a761c52739",
+    "kit": "a564f04adf198e07",
     "script": "9bb844ba8ebb39e2",
     "reference": "bff586ee49ff5223"
    },
-   "lod0_tris": 44122,
+   "lod0_tris": 45934,
    "issues": [],
    "lods": {
     "LOD0": {
-     "tris": 44122,
+     "tris": 45934,
      "fbx": "art/export/Abdur/V5/CivixR/CivixR_LOD0.fbx",
-     "sha": "2210714642114a84",
+     "sha": "2a0cffa68510434b",
      "round_trip": {
       "size_xyz": [
        8.308,
@@ -364,22 +380,24 @@
        "GrilleMesh",
        "Headlights",
        "Interior",
+       "InteriorTrim",
        "Mirrors",
        "RearGlass",
        "Rims",
+       "Screens",
        "Spoiler",
        "Taillights",
        "Trim",
        "Wheels"
       ],
-      "tris": 44122,
+      "tris": 45934,
       "length_check": "ok"
      }
     },
     "LOD1": {
-     "tris": 29595,
+     "tris": 29631,
      "fbx": "art/export/Abdur/V5/CivixR/CivixR_LOD1.fbx",
-     "sha": "fe05e0511a34da39",
+     "sha": "06fe98481a528ff1",
      "round_trip": {
       "size_xyz": [
        8.308,
@@ -396,22 +414,24 @@
        "GrilleMesh",
        "Headlights",
        "Interior",
+       "InteriorTrim",
        "Mirrors",
        "RearGlass",
        "Rims",
+       "Screens",
        "Spoiler",
        "Taillights",
        "Trim",
        "Wheels"
       ],
-      "tris": 29595,
+      "tris": 29619,
       "length_check": "ok"
      }
     },
     "LOD2": {
-     "tris": 11873,
+     "tris": 11854,
      "fbx": "art/export/Abdur/V5/CivixR/CivixR_LOD2.fbx",
-     "sha": "d7ca94693d296d44",
+     "sha": "8f1ecd0ae6c45a7b",
      "round_trip": {
       "size_xyz": [
        8.309,
@@ -428,22 +448,24 @@
        "GrilleMesh",
        "Headlights",
        "Interior",
+       "InteriorTrim",
        "Mirrors",
        "RearGlass",
        "Rims",
+       "Screens",
        "Spoiler",
        "Taillights",
        "Trim",
        "Wheels"
       ],
-      "tris": 11826,
+      "tris": 11752,
       "length_check": "ok"
      }
     },
     "LOD3": {
-     "tris": 2923,
+     "tris": 2968,
      "fbx": "art/export/Abdur/V5/CivixR/CivixR_LOD3.fbx",
-     "sha": "9a558c76a1b2f8b6",
+     "sha": "f84dca53f50f8ea9",
      "round_trip": {
       "size_xyz": [
        8.335,
@@ -460,15 +482,17 @@
        "GrilleMesh",
        "Headlights",
        "Interior",
+       "InteriorTrim",
        "Mirrors",
        "RearGlass",
        "Rims",
+       "Screens",
        "Spoiler",
        "Taillights",
        "Trim",
        "Wheels"
       ],
-      "tris": 2655,
+      "tris": 2575,
       "length_check": "ok"
      }
     }
@@ -499,17 +523,17 @@
     "FRONT_OH": 1.073
    },
    "inputs": {
-    "kit": "a3f758a761c52739",
+    "kit": "a564f04adf198e07",
     "script": "3ac65303c3f50c6f",
     "reference": "e6518c9cee4abe7d"
    },
-   "lod0_tris": 39776,
+   "lod0_tris": 41588,
    "issues": [],
    "lods": {
     "LOD0": {
-     "tris": 39776,
+     "tris": 41588,
      "fbx": "art/export/Abdur/V5/TLS/TLS_LOD0.fbx",
-     "sha": "553c0582cc799810",
+     "sha": "0fe70dd57e30fea8",
      "round_trip": {
       "size_xyz": [
        8.425,
@@ -526,22 +550,24 @@
        "GrilleMesh",
        "Headlights",
        "Interior",
+       "InteriorTrim",
        "Mirrors",
        "RearGlass",
        "Rims",
+       "Screens",
        "Spoiler",
        "Taillights",
        "Trim",
        "Wheels"
       ],
-      "tris": 39776,
+      "tris": 41588,
       "length_check": "ok"
      }
     },
     "LOD1": {
-     "tris": 29430,
+     "tris": 29468,
      "fbx": "art/export/Abdur/V5/TLS/TLS_LOD1.fbx",
-     "sha": "41e679d6621b2ec7",
+     "sha": "0a9c1ec51c87cfe2",
      "round_trip": {
       "size_xyz": [
        8.425,
@@ -558,22 +584,24 @@
        "GrilleMesh",
        "Headlights",
        "Interior",
+       "InteriorTrim",
        "Mirrors",
        "RearGlass",
        "Rims",
+       "Screens",
        "Spoiler",
        "Taillights",
        "Trim",
        "Wheels"
       ],
-      "tris": 29430,
+      "tris": 29457,
       "length_check": "ok"
      }
     },
     "LOD2": {
-     "tris": 11887,
+     "tris": 11863,
      "fbx": "art/export/Abdur/V5/TLS/TLS_LOD2.fbx",
-     "sha": "7d00430d374b0bc2",
+     "sha": "26e81c1e13bccc0b",
      "round_trip": {
       "size_xyz": [
        8.426,
@@ -590,22 +618,24 @@
        "GrilleMesh",
        "Headlights",
        "Interior",
+       "InteriorTrim",
        "Mirrors",
        "RearGlass",
        "Rims",
+       "Screens",
        "Spoiler",
        "Taillights",
        "Trim",
        "Wheels"
       ],
-      "tris": 11853,
+      "tris": 11767,
       "length_check": "ok"
      }
     },
     "LOD3": {
-     "tris": 2927,
+     "tris": 2962,
      "fbx": "art/export/Abdur/V5/TLS/TLS_LOD3.fbx",
-     "sha": "cc9e57be83ec0fab",
+     "sha": "14462be93cd6580d",
      "round_trip": {
       "size_xyz": [
        8.451,
@@ -622,15 +652,17 @@
        "GrilleMesh",
        "Headlights",
        "Interior",
+       "InteriorTrim",
        "Mirrors",
        "RearGlass",
        "Rims",
+       "Screens",
        "Spoiler",
        "Taillights",
        "Trim",
        "Wheels"
       ],
-      "tris": 2716,
+      "tris": 2629,
       "length_check": "ok"
      }
     }
@@ -661,17 +693,17 @@
     "FRONT_OH": 0.83
    },
    "inputs": {
-    "kit": "a3f758a761c52739",
+    "kit": "a564f04adf198e07",
     "script": "46785668e4ec3b5f",
     "reference": "6c99cba5633df9b0"
    },
-   "lod0_tris": 39876,
+   "lod0_tris": 41688,
    "issues": [],
    "lods": {
     "LOD0": {
-     "tris": 39876,
+     "tris": 41688,
      "fbx": "art/export/Abdur/V5/BmvM44/BmvM44_LOD0.fbx",
-     "sha": "1ac9112a18f28389",
+     "sha": "dca341a03ab7d71f",
      "round_trip": {
       "size_xyz": [
        8.282,
@@ -688,22 +720,24 @@
        "GrilleMesh",
        "Headlights",
        "Interior",
+       "InteriorTrim",
        "Mirrors",
        "RearGlass",
        "Rims",
+       "Screens",
        "Spoiler",
        "Taillights",
        "Trim",
        "Wheels"
       ],
-      "tris": 39876,
+      "tris": 41688,
       "length_check": "ok"
      }
     },
     "LOD1": {
-     "tris": 29446,
+     "tris": 29485,
      "fbx": "art/export/Abdur/V5/BmvM44/BmvM44_LOD1.fbx",
-     "sha": "57a583b65dce8dd2",
+     "sha": "7635678fc0c5c4c0",
      "round_trip": {
       "size_xyz": [
        8.282,
@@ -720,22 +754,24 @@
        "GrilleMesh",
        "Headlights",
        "Interior",
+       "InteriorTrim",
        "Mirrors",
        "RearGlass",
        "Rims",
+       "Screens",
        "Spoiler",
        "Taillights",
        "Trim",
        "Wheels"
       ],
-      "tris": 29446,
+      "tris": 29474,
       "length_check": "ok"
      }
     },
     "LOD2": {
-     "tris": 11895,
+     "tris": 11867,
      "fbx": "art/export/Abdur/V5/BmvM44/BmvM44_LOD2.fbx",
-     "sha": "fedec02e67fb3dd8",
+     "sha": "a2825091d15fdff6",
      "round_trip": {
       "size_xyz": [
        8.283,
@@ -752,26 +788,28 @@
        "GrilleMesh",
        "Headlights",
        "Interior",
+       "InteriorTrim",
        "Mirrors",
        "RearGlass",
        "Rims",
+       "Screens",
        "Spoiler",
        "Taillights",
        "Trim",
        "Wheels"
       ],
-      "tris": 11874,
+      "tris": 11785,
       "length_check": "ok"
      }
     },
     "LOD3": {
-     "tris": 2903,
+     "tris": 2928,
      "fbx": "art/export/Abdur/V5/BmvM44/BmvM44_LOD3.fbx",
-     "sha": "5e4209f7a3317d02",
+     "sha": "52631711bc599af8",
      "round_trip": {
       "size_xyz": [
        8.308,
-       19.446,
+       19.426,
        5.911
       ],
       "parts": [
@@ -784,15 +822,17 @@
        "GrilleMesh",
        "Headlights",
        "Interior",
+       "InteriorTrim",
        "Mirrors",
        "RearGlass",
        "Rims",
+       "Screens",
        "Spoiler",
        "Taillights",
        "Trim",
        "Wheels"
       ],
-      "tris": 2799,
+      "tris": 2695,
       "length_check": "ok"
      }
     }
@@ -823,22 +863,22 @@
     "FRONT_OH": 0.89
    },
    "inputs": {
-    "kit": "a3f758a761c52739",
+    "kit": "a564f04adf198e07",
     "script": "8d1cf69a5ea88dae",
     "reference": "9c799a18fb8b1696"
    },
-   "lod0_tris": 46996,
+   "lod0_tris": 48808,
    "issues": [],
    "lods": {
     "LOD0": {
-     "tris": 46996,
+     "tris": 48808,
      "fbx": "art/export/Abdur/V5/AvdiS5/AvdiS5_LOD0.fbx",
-     "sha": "f3afabeab2ad152c",
+     "sha": "3ad150c8a17686bc",
      "round_trip": {
       "size_xyz": [
        8.154,
        19.235,
-       5.598
+       5.6
       ],
       "parts": [
        "Accents",
@@ -850,27 +890,29 @@
        "GrilleMesh",
        "Headlights",
        "Interior",
+       "InteriorTrim",
        "Mirrors",
        "RearGlass",
        "Rims",
+       "Screens",
        "Spoiler",
        "Taillights",
        "Trim",
        "Wheels"
       ],
-      "tris": 46996,
+      "tris": 48808,
       "length_check": "ok"
      }
     },
     "LOD1": {
-     "tris": 29670,
+     "tris": 29628,
      "fbx": "art/export/Abdur/V5/AvdiS5/AvdiS5_LOD1.fbx",
-     "sha": "3f513065e42c7c13",
+     "sha": "6dcb7b8046ef5229",
      "round_trip": {
       "size_xyz": [
        8.154,
        19.235,
-       5.598
+       5.6
       ],
       "parts": [
        "Accents",
@@ -882,22 +924,24 @@
        "GrilleMesh",
        "Headlights",
        "Interior",
+       "InteriorTrim",
        "Mirrors",
        "RearGlass",
        "Rims",
+       "Screens",
        "Spoiler",
        "Taillights",
        "Trim",
        "Wheels"
       ],
-      "tris": 29670,
+      "tris": 29611,
       "length_check": "ok"
      }
     },
     "LOD2": {
-     "tris": 11861,
+     "tris": 11847,
      "fbx": "art/export/Abdur/V5/AvdiS5/AvdiS5_LOD2.fbx",
-     "sha": "6446c44d384985a0",
+     "sha": "48ee10b5c6ee64de",
      "round_trip": {
       "size_xyz": [
        8.155,
@@ -914,22 +958,24 @@
        "GrilleMesh",
        "Headlights",
        "Interior",
+       "InteriorTrim",
        "Mirrors",
        "RearGlass",
        "Rims",
+       "Screens",
        "Spoiler",
        "Taillights",
        "Trim",
        "Wheels"
       ],
-      "tris": 11801,
+      "tris": 11714,
       "length_check": "ok"
      }
     },
     "LOD3": {
-     "tris": 2961,
+     "tris": 2942,
      "fbx": "art/export/Abdur/V5/AvdiS5/AvdiS5_LOD3.fbx",
-     "sha": "6c0818a419f0857b",
+     "sha": "6f5ce0d17a96243e",
      "round_trip": {
       "size_xyz": [
        8.18,
@@ -946,15 +992,17 @@
        "GrilleMesh",
        "Headlights",
        "Interior",
+       "InteriorTrim",
        "Mirrors",
        "RearGlass",
        "Rims",
+       "Screens",
        "Spoiler",
        "Taillights",
        "Trim",
        "Wheels"
       ],
-      "tris": 2637,
+      "tris": 2485,
       "length_check": "ok"
      }
     }
@@ -985,17 +1033,17 @@
     "FRONT_OH": 1.0
    },
    "inputs": {
-    "kit": "a3f758a761c52739",
+    "kit": "a564f04adf198e07",
     "script": "e5647723cf6980c8",
     "reference": "41489a355d921c7e"
    },
-   "lod0_tris": 43714,
+   "lod0_tris": 45526,
    "issues": [],
    "lods": {
     "LOD0": {
-     "tris": 43714,
+     "tris": 45526,
      "fbx": "art/export/Abdur/V5/KamriTRS/KamriTRS_LOD0.fbx",
-     "sha": "71ed778b2537ca0d",
+     "sha": "61ad4765aa7b9a6f",
      "round_trip": {
       "size_xyz": [
        8.301,
@@ -1012,22 +1060,24 @@
        "GrilleMesh",
        "Headlights",
        "Interior",
+       "InteriorTrim",
        "Mirrors",
        "RearGlass",
        "Rims",
+       "Screens",
        "Spoiler",
        "Taillights",
        "Trim",
        "Wheels"
       ],
-      "tris": 43714,
+      "tris": 45526,
       "length_check": "ok"
      }
     },
     "LOD1": {
-     "tris": 29576,
+     "tris": 29609,
      "fbx": "art/export/Abdur/V5/KamriTRS/KamriTRS_LOD1.fbx",
-     "sha": "16c153b6e0a419d6",
+     "sha": "66ee69433e6a3ac6",
      "round_trip": {
       "size_xyz": [
        8.301,
@@ -1044,26 +1094,28 @@
        "GrilleMesh",
        "Headlights",
        "Interior",
+       "InteriorTrim",
        "Mirrors",
        "RearGlass",
        "Rims",
+       "Screens",
        "Spoiler",
        "Taillights",
        "Trim",
        "Wheels"
       ],
-      "tris": 29576,
+      "tris": 29597,
       "length_check": "ok"
      }
     },
     "LOD2": {
-     "tris": 11879,
+     "tris": 11857,
      "fbx": "art/export/Abdur/V5/KamriTRS/KamriTRS_LOD2.fbx",
-     "sha": "91fbde1b8b7d32b8",
+     "sha": "88e991d262507a64",
      "round_trip": {
       "size_xyz": [
        8.302,
-       19.771,
+       19.77,
        5.951
       ],
       "parts": [
@@ -1076,26 +1128,28 @@
        "GrilleMesh",
        "Headlights",
        "Interior",
+       "InteriorTrim",
        "Mirrors",
        "RearGlass",
        "Rims",
+       "Screens",
        "Spoiler",
        "Taillights",
        "Trim",
        "Wheels"
       ],
-      "tris": 11844,
+      "tris": 11774,
       "length_check": "ok"
      }
     },
     "LOD3": {
-     "tris": 2940,
+     "tris": 2987,
      "fbx": "art/export/Abdur/V5/KamriTRS/KamriTRS_LOD3.fbx",
-     "sha": "50ccea41f8cf5d11",
+     "sha": "e2d932c524d9cd69",
      "round_trip": {
       "size_xyz": [
        8.327,
-       19.772,
+       19.771,
        5.945
       ],
       "parts": [
@@ -1108,15 +1162,17 @@
        "GrilleMesh",
        "Headlights",
        "Interior",
+       "InteriorTrim",
        "Mirrors",
        "RearGlass",
        "Rims",
+       "Screens",
        "Spoiler",
        "Taillights",
        "Trim",
        "Wheels"
       ],
-      "tris": 2716,
+      "tris": 2652,
       "length_check": "ok"
      }
     }
@@ -1127,6 +1183,6 @@
    "status": "STAGING_ONLY"
   }
  },
- "kit_sha": "a3f758a761c52739",
+ "kit_sha": "a564f04adf198e07",
  "render_sha": "c82d600e5ab7b28d"
 }
