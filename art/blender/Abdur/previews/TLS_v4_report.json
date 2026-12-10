@@ -1,7 +1,7 @@
 {
  "car": "TLS_v4",
  "status": "NOT FOR IMPORT (awaiting visual and integration approval)",
- "triangles_lod0": 39776,
+ "triangles_lod0": 41588,
  "lod0_budget": 60000,
  "bounds_m": {
   "min": [
@@ -57,8 +57,10 @@
   "GrilleMesh",
   "Headlights",
   "Interior",
+  "InteriorTrim",
   "Mirrors",
   "Rims",
+  "Screens",
   "Spoiler",
   "Taillights",
   "Trim",
