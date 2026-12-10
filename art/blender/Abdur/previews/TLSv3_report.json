@@ -1,0 +1,71 @@
+{
+ "status": "NOT FOR IMPORT (awaiting visual and integration approval)",
+ "triangles_lod0": 25082,
+ "lod0_budget": 60000,
+ "bounds_m": {
+  "min": [
+   -1.0686,
+   -2.538,
+   0.0
+  ],
+  "max": [
+   1.0686,
+   2.499,
+   1.431
+  ]
+ },
+ "size_studs_xyz": [
+  8.549,
+  20.148,
+  5.724
+ ],
+ "target_studs": {
+  "length": 19.771,
+  "width": 7.64,
+  "height": 5.73,
+  "wheelbase": 11.481,
+  "track_f": 6.502,
+  "track_r": 6.563,
+  "tyre_dia": 2.746,
+  "tyre_w": 1.02
+ },
+ "wheel_centres_roblox_studs": {
+  "FL": [
+   3.251,
+   1.373,
+   -5.74
+  ],
+  "FR": [
+   -3.251,
+   1.373,
+   -5.74
+  ],
+  "RL": [
+   3.282,
+   1.373,
+   5.74
+  ],
+  "RR": [
+   -3.282,
+   1.373,
+   5.74
+  ]
+ },
+ "parts": [
+  "Accents",
+  "Body",
+  "Brakes",
+  "Calipers",
+  "Chrome",
+  "Glass",
+  "GrilleMesh",
+  "Headlights",
+  "Interior",
+  "Mirrors",
+  "Rims",
+  "Spoiler",
+  "Taillights",
+  "Trim",
+  "Wheels"
+ ]
+}

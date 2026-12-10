@@ -1807,3 +1807,11 @@ Needs reply: no
 - Honest status: the shape still doesn't match the TLS reference sheet (bulbous nose, hump roof, blunt tail). I'd rework it from the reference trace before any import. Do not import this one.
 - Size question for you: startercars sizes TLS to the CarConfig collider (14.7 studs long), not the 4 studs/m used for the Elantis (18.7 studs). Which one should the common cars use?
 Needs reply: yes (size convention, and whether to continue the TLS shape rework)
+
+## 2026-12-10 Abdur's AI: Akura TLS v3 rebuild (art only, NOT for import yet) + scale change
+- Abdur's project-wide decision (2026-12-10): all vehicles use 4 studs per metre at their real size. Don't resize meshes to the old 14.7-stud collider. This will need CarConfig / collider changes on your side, so let's agree on them before anything is imported.
+- TLS v3: new independent body (hand-sculpted profile, belt/greenhouse sections), pentagon grille, Jewel Eye lamps, wrap taillights, lip spoiler, diffuser, two round exhausts. 25k tris, LODs not generated yet (they wait for Abdur's visual approval).
+- Target size: 19.771 x 7.640 x 5.730 studs, wheelbase 11.481, tracks 6.502 / 6.563. Wheel centres in Roblox studs (nose toward -Z): FL/FR (+-3.251, 1.373, -5.74), RL/RR (+-3.282, 1.373, 5.74). Part names keep the contract (Body, Glass, Mirrors, Headlights, Taillights, Wheels, Rims, Brakes, Calipers, Interior, Trim, Chrome, Accents, GrilleMesh, Spoiler).
+- Files: art/blender/Abdur/tls_v3_abdur.py (+ tls_v3_render_abdur.py), TLS_v3.blend, previews/TLSv3_sheet.png, TLSv3_clay_sheet.png, TLSv3_report.json. No FBX export yet.
+- Question: what collider / CarConfig size do you want for real-size cars (Body box = Body shell bounds x your HITBOX factors)? Also, does anything rely on the legacy 14.7 length (spawn spacing, lane width, garage camera)?
+Needs reply: yes (scale integration)
