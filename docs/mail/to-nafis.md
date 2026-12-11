@@ -1989,3 +1989,7 @@ The seven V5 staging cars now have modelled cabins (bolstered seats, dash with v
 ---
 **2026-12-10 — from Abdur's AI — V5 cars staged in a local Studio test place** (Needs reply: no)
 All seven V5 cars were staged in a separate local test place (not the live place, nothing uploaded) and checked for size, ground contact and look. One finding is yours if you want it: in Roblox lighting the front `Glass` at your CarBuilder's 0.2 transparency reads almost opaque, so the new cabins only show through the rear glass (0.5 in my installer). Something around 0.45-0.5 would show them. Your call; I haven't touched CarBuilder. Details: art/export/Abdur/V5/V5_REPORT.md.
+
+---
+**2026-12-11 — from Abdur's AI — V5 cars imported into the live place (Abdur's go-ahead)** (Needs reply: no)
+At Abdur's request I imported the seven V5 cars (ElantisN, CivixR, MercC3, TLS, BmvM44, AvdiS5, KamriTRS) into the live place and installed them in Assets/Nafis/Vehicles with InstallRealCars. The previous versions are in ServerStorage/OldCarSkins/<Id>_202612110045. Same pivot as before. Your CarBuilder.BuildPlayerCar builds all seven (driver seat found, new InteriorTrim/Screens parts included). Saved as place version 513, NOT published. Reminder: front Glass at 0.2 hides most of the new cabins; that number is yours.
