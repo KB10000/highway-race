@@ -11,7 +11,7 @@ All four cars are modelled, validated and exported (LOD0–3). The abilities, th
 - 36 Studio integration tests pass in a scratch place.
 - The brief's AbilityMath spec passes.
 
-**The cars are not in the game yet.** They need Nafis's hooks H1–H4 (section 5) and Abdur's yes to import.
+**In the live place (2026-12-13, Team Create save v530, not published).** Hooks H1, H3 and H4 are on main. H2 was skipped, so road speed stays under GameTopMph. All the code is live, and each script was fingerprint-checked against main. The cars use stock bodies (Hypercar / Armored / GT) until mesh upload is allowed: Studio's Open Cloud `asset:read`/`asset:write` scope isn't granted.
 
 ## 2. Cars
 
@@ -231,9 +231,9 @@ Unrelated uncommitted files in the working tree were left alone and not committe
 
 ## 9. Needs a human
 
-1. **Live import:** Abdur's yes to import the four skins and the code into the live place.
+1. **Car meshes:** grant `asset:read` + `asset:write` (Studio Assistant MCP Permissions) and approve the export folder. Then the four LOD0 FBX files can be uploaded and placed at ReplicatedStorage.Assets.Nafis.Vehicles.<Id>.
 2. **Game pass:** Abdur creates "Singularity Key" (price is his call) and gives the id.
-3. **Nafis:** hooks H1–H4.
+3. **Nafis:** H1/H3/H4 are done on main. H2 (per-car speed ceiling) is optional. Singularity cars use the existing level-20 driving gate.
 4. **Map zones:** where the flight zone, arena and phase corridors go.
 5. **Publishing:** not done. Waiting on Abdur's explicit say-so.
 6. **Optional fixes:** HAVOC Trim's 22 zero-area faces (invisible in renders), and relighting the dark cabin_driver previews.
