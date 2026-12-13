@@ -528,7 +528,10 @@ local function recoverFromWreck(current: Active)
 	current.turn.MaxTorque = current.maxTorque
 	current.speed = 0
 	current.spinUntil = 0
+	preferredMode = "Auto" -- every spawn (and respawn after a wreck) starts in automatic
 	current.gearbox = Transmission.new(preferredMode)
+	current.car:SetAttribute("Transmission", preferredMode)
+	pcall(ContextActionService.SetTitle, ContextActionService, TOGGLE_MODE_ACTION, "AUTO")
 	current.wreckedAt = nil
 	current.wreckDoneSent = false
 	current.lastCrash = os.clock()
@@ -994,6 +997,10 @@ local function startDriving(humanoid: Humanoid, seat: VehicleSeat)
 
 	-- No jumping out of the car onto a busy highway.
 	humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+
+	-- Every car spawn starts in the automatic gearbox (Nafis 2026-12-13), whatever the saved
+	-- default; the toggle key or Settings can still switch to Manual during the drive.
+	preferredMode = "Auto"
 
 	local current: Active = {
 		car = car,

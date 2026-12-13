@@ -78,6 +78,23 @@ settingsRemote.OnServerInvoke = function(player: Player, action: any, incoming: 
 	return nil
 end
 
+-- Everyone starts every session in the automatic gearbox (Nafis 2026-12-13), whatever was
+-- saved last time. Players can still switch to Manual in Settings or with the toggle key;
+-- the next session (and every car spawn, Client/CarController) starts in Auto again.
+local function startInAuto(player: Player)
+	PlayerData.Update(player, function(data)
+		if data.Settings then
+			data.Settings.Transmission = "Auto"
+		end
+	end)
+end
+PlayerData.Loaded:Connect(startInAuto)
+for _, player in Players:GetPlayers() do
+	if PlayerData.Get(player) then
+		startInAuto(player)
+	end
+end
+
 Players.PlayerRemoving:Connect(function(player)
 	lastSet[player] = nil
 end)
