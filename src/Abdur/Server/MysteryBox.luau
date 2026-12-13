@@ -220,8 +220,8 @@ local function open(player: Player, boxId: any): Names.BoxResult
 			else
 				win = ExoticDrops.Grant(player, "MysteryBox")
 				if not win.ok then
-					Contract.AwardCash(player, box.Price)
-					result = { ok = false, message = `{win.message}, cash refunded`, state = state(player) }
+					refundOpen() -- money (or key) back
+					result = { ok = false, message = `{win.message}, refunded`, state = state(player) }
 					return
 				end
 				Progression.SetBoxPity(player, BoxMath.nextPity(boxConfig, pity, rank, box.Id))
@@ -230,7 +230,8 @@ local function open(player: Player, boxId: any): Names.BoxResult
 			announceRemote:FireAllClients(player.DisplayName, rank, exoticCard.carName)
 			result = {
 				ok = true,
-				message = win.message or `You got the {exoticCard.carName}!`,
+				message = (win.message or `You got the {exoticCard.carName}!`)
+					.. (if usedKey then " (key used)" else ""),
 				card = exoticCard,
 				reel = reel(box, carPool(), exoticCard),
 				stop = REEL_STOP,

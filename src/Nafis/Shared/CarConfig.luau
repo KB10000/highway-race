@@ -23,6 +23,9 @@ export type Vehicle = {
 	Blurb: string?, -- one line for the shop card
 	Real: { [string]: any }?, -- stock specs shown in the garage (Hp, Torque, ZeroTo60, TopMph, Drive, EngineName, Induction)
 	Stars: number?, -- 1..7 rating
+	Rarity: string?, -- box rank override (else from Tier); "Singularity" = Project EXOTIC
+	NotForSale: boolean?, -- never in the garage shop unless owned; Buy refused
+	NotInBox: boolean?, -- left out of the mystery box car pool
 }
 
 -- Engine sound character. Every engine is built from the licensed engine loop, layered
@@ -205,6 +208,9 @@ local function makeCar(spec: {
 	Real: RealSpecs,
 	Blurb: string,
 	Armor: number?,
+	Rarity: string?,
+	NotForSale: boolean?,
+	NotInBox: boolean?,
 }): Vehicle
 	local real = spec.Real
 	local tier = math.clamp(spec.Tier, 1, 5)
@@ -228,6 +234,9 @@ local function makeCar(spec: {
 		Tier = spec.Tier,
 		Armor = spec.Armor,
 		Skin = spec.Skin,
+		Rarity = spec.Rarity,
+		NotForSale = spec.NotForSale,
+		NotInBox = spec.NotInBox,
 		Blurb = spec.Blurb,
 		Real = real,
 		Stars = spec.Stars,
@@ -636,6 +645,95 @@ local Vehicles: { [string]: Vehicle } = {
 			Drive = "AWD",
 			EngineName = "6.2L supercharged V8",
 			Induction = "Supercharged",
+		},
+	}),
+	-- Project EXOTIC (Abdur 2026-12-13): the four SINGULARITY cars. Not sold (NotForSale: the
+	-- garage hides them until owned and refuses Buy); won only from the Midnight Box, playtime
+	-- rolls or the Singularity Key pass (Abdur/Server/Exotic/ExoticDrops). Price is only the
+	-- duplicate-refund base. Abilities: Abdur/Server/Exotic/ExoticService.
+	AetherX01 = makeCar({
+		Name = "AETHER X-01",
+		Tier = 5,
+		Price = 2500000,
+		Stars = 7,
+		Engine = "V12",
+		Skin = "Hypercar",
+		Rarity = "Singularity",
+		NotForSale = true,
+		NotInBox = true, -- the box gives them through its SINGULARITY slot, not the car pool
+		Blurb = "SINGULARITY. Wings out, lift on: flies inside flight zones.",
+		Real = {
+			Hp = 1340,
+			Torque = 1100,
+			ZeroTo60 = 2.3,
+			TopMph = 230,
+			Drive = "AWD",
+			EngineName = "Twin-core electric + lift fans",
+			Induction = "NA",
+		},
+	}),
+	HavocX02 = makeCar({
+		Name = "HAVOC X-02",
+		Tier = 5,
+		Price = 2500000,
+		Stars = 6,
+		Engine = "V8TT",
+		Skin = "Armored",
+		Armor = 0.45,
+		Rarity = "Singularity",
+		NotForSale = true,
+		NotInBox = true, -- the box gives them through its SINGULARITY slot, not the car pool
+		Blurb = "SINGULARITY. Turret, lasers and missiles, in the arena only.",
+		Real = {
+			Hp = 1050,
+			Torque = 1250,
+			ZeroTo60 = 3.4,
+			TopMph = 140,
+			Drive = "AWD",
+			EngineName = "5.2L twin-turbo V8",
+			Induction = "TwinTurbo",
+		},
+	}),
+	NullX03 = makeCar({
+		Name = "NULL X-03",
+		Tier = 5,
+		Price = 2500000,
+		Stars = 7,
+		Engine = "V10",
+		Skin = "Hypercar",
+		Rarity = "Singularity",
+		NotForSale = true,
+		NotInBox = true, -- the box gives them through its SINGULARITY slot, not the car pool
+		Blurb = "SINGULARITY. Phase burst: slips through phase gates at speed.",
+		Real = {
+			Hp = 1600,
+			Torque = 1180,
+			ZeroTo60 = 2.1,
+			TopMph = 500,
+			Drive = "AWD",
+			EngineName = "Phase-core hybrid V10",
+			Induction = "QuadTurbo",
+		},
+	}),
+	ChronosX04 = makeCar({
+		Name = "CHRONOS X-04",
+		Tier = 5,
+		Price = 2500000,
+		Stars = 6,
+		Engine = "V12",
+		Skin = "GT",
+		Rarity = "Singularity",
+		NotForSale = true,
+		NotInBox = true, -- the box gives them through its SINGULARITY slot, not the car pool
+		Blurb = "SINGULARITY. Rewinds three seconds of the road it just drove.",
+		Real = {
+			Hp = 1150,
+			Torque = 960,
+			ZeroTo60 = 2.6,
+			TopMph = 205,
+			Drive = "RWD",
+			EngineName = "Chrono-coil 6.5L V12",
+			Induction = "NA",
 		},
 	}),
 }

@@ -629,7 +629,8 @@ local function spawnCar(player: Player)
 			fitDriver(character, car, seat, saved)
 		end
 		reveal()
-		if body and car.Parent then
+		-- (Project EXOTIC: not while the server drives the car; it hands ownership back itself)
+		if body and car.Parent and not car:GetAttribute("ExoticServerDrive") then
 			pcall(body.SetNetworkOwner, body, player)
 		end
 	end)
@@ -978,6 +979,9 @@ doorRemote.OnServerEvent:Connect(function(player: Player, action: any, target: a
 		local root = character:FindFirstChild("HumanoidRootPart")
 		if not root or not root:IsA("BasePart") or (root.Position - seat.Position).Magnitude > ENTER_REACH then
 			return
+		end
+		if car:GetAttribute("ExoticServerDrive") then
+			return -- Project EXOTIC: the server is moving this car right now
 		end
 		body.Anchored = false
 		car:SetAttribute("Parked", nil)

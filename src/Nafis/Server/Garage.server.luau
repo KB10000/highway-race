@@ -62,6 +62,9 @@ local function buildState(player: Player)
 	local cars = {}
 	local U = CarConfig.Upgrades
 	for id, vehicle in CarConfig.Vehicles do
+		if (vehicle :: any).NotForSale and not table.find(data.OwnedCars, id) then
+			continue -- SINGULARITY cars (Abdur, Project EXOTIC): shown only once won
+		end
 		local levels = (data.Upgrades or {})[id] or {}
 		local upgrades, prices = {}, {}
 		for _, stat in U.Stats do
@@ -156,6 +159,9 @@ function handlers.Buy(player: Player, vehicleId: any)
 	local vehicle = typeof(vehicleId) == "string" and CarConfig.Vehicles[vehicleId]
 	if not vehicle then
 		return result(player, false, "Unknown car")
+	end
+	if (vehicle :: any).NotForSale then
+		return result(player, false, `The {vehicle.DisplayName} can only be won`)
 	end
 	local data = PlayerData.Get(player)
 	if not data then

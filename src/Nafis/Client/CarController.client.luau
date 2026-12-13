@@ -1175,6 +1175,12 @@ local function step(dt: number)
 	end
 	local body = current.body
 
+	-- Project EXOTIC (Abdur): while the server flies / phases / rewinds this car it owns the
+	-- physics; hands off until ExoticServerDrive clears.
+	if current.car:GetAttribute("ExoticServerDrive") then
+		return
+	end
+
 	-- Wrecked: physics has the car. Once it settles (or after a while), put it back on
 	-- its wheels right there and hand control back; respawn only if it fell off the map.
 	if current.wreckedAt then
