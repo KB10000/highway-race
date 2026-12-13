@@ -134,6 +134,44 @@ local function laneLateral(lane: number, south: boolean): number
 	return (lane - 0.5) * Highway.LaneWidth - Highway.GetRoadWidth() / 2
 end
 
+-- Accident scenes (Server/Accidents): lanes blocked by wrecks. Traffic brakes for them,
+-- gets out of a blocked lane early and never spawns inside a scene. Refreshed every tick.
+type Block = { along: number, south: boolean, lanes: { number } }
+local BLOCK_HALF = 30 -- studs of road a scene covers either side of its centre
+local BLOCK_LOOK = 420 -- start getting out of a blocked lane this far before it
+local blocks: { Block } = {}
+local function refreshBlocks()
+	local list = {}
+	for _, scene in CollectionService:GetTagged("AccidentScene") do
+		local along = scene:GetAttribute("Along")
+		if scene:GetAttribute("Kind") == "Beltway" and typeof(along) == "number" then
+			local lanes = {}
+			for n in string.gmatch(tostring(scene:GetAttribute("Lanes") or ""), "%d+") do
+				table.insert(lanes, tonumber(n) :: number)
+			end
+			table.insert(list, { along = along, south = scene:GetAttribute("South") == true, lanes = lanes })
+		end
+	end
+	blocks = list
+end
+
+-- Distance ahead (studs) to an accident blocking `lane` (nil = clear for `range`). Counts a
+-- scene the car is already alongside as 0.
+local function blockedAhead(along: number, south: boolean, lane: number, range: number): number?
+	local sign = if south then -1 else 1
+	local best: number? = nil
+	for _, b in blocks do
+		if b.south == south and table.find(b.lanes, lane) then
+			local ahead = Highway.Delta(along, b.along) * sign
+			if ahead > -BLOCK_HALF and ahead < range then
+				local d = math.max(ahead - BLOCK_HALF, 0)
+				best = if best then math.min(best, d) else d
+			end
+		end
+	end
+	return best
+end
+
 local function getPlayerCars(): { PlayerCar }
 	local result = {}
 	for _, car in CollectionService:GetTagged(Contract.Tags.PlayerCar) do
@@ -179,6 +217,11 @@ local function removeTraffic(model: Model)
 end
 
 local function canSpawnAt(lane: number, south: boolean, along: number, playerCars: { PlayerCar }): boolean
+	for _, b in blocks do
+		if b.south == south and math.abs(Highway.Delta(along, b.along)) < BLOCK_HALF + 160 then
+			return false
+		end
+	end
 	for _, car in traffic do
 		if
 			car.lane == lane
@@ -342,6 +385,9 @@ end
 -- Is `lane` clear enough for `car` to move into right now? The side the new lane's
 -- traffic closes in from (behind when speeding up, ahead when slowing) needs more room.
 local function laneIsClear(car: TrafficCar, lane: number, playerCars: { PlayerCar }): boolean
+	if blockedAhead(car.along, car.south, lane, BLOCK_LOOK) then
+		return false -- never move over into a lane an accident blocks
+	end
 	local faster = laneSpeed(lane) > car.speed
 	local sign = if car.south then -1 else 1 -- +: ahead of this car
 	for _, other in traffic do
@@ -440,6 +486,18 @@ local function updateLaneChange(car: TrafficCar, now: number, playerCars: { Play
 	if #sirens > 0 and not car.emergency then
 		yieldToPolice(car, now, sirens, playerCars)
 	end
+	-- An accident ahead in this lane: get out now (either side that's free), no dice roll.
+	if not car.pendingLane and not car.changing and blockedAhead(car.along, car.south, car.lane, BLOCK_LOOK) then
+		for _, step in (if random:NextNumber() < 0.5 then { 1, -1 } else { -1, 1 }) do
+			local target = car.lane + step
+			if target >= 1 and target <= Highway.LaneCount and laneIsClear(car, target, playerCars) then
+				car.pendingLane = target
+				car.changeAt = now + SIGNAL_TIME * 0.5
+				setAttr(car.model, "Signal", step)
+				break
+			end
+		end
+	end
 	if not car.emergency and not car.pendingLane and not car.changing and now >= car.nextThink then
 		car.nextThink = now + random:NextNumber(LANE_THINK_MIN, LANE_THINK_MAX)
 		-- Stuck behind something slow: look for a way round every time.
@@ -480,6 +538,9 @@ local function updateLaneChange(car: TrafficCar, now: number, playerCars: { Play
 	if car.emergency then
 		-- Fast, but never into the back of someone who could not get out of the way.
 		want = laneSpeed(car.lane) * TrafficConfig.EmergencySpeed
+		if car.followCap then
+			want = math.min(want, car.followCap) -- accidents and anything stopped ahead
+		end
 		local sign = if car.south then -1 else 1
 		for _, other in traffic do
 			if other ~= car and other.south == car.south and other.lane == car.lane then
@@ -520,6 +581,7 @@ local function countNear(along: number, heading: number): number
 end
 
 local function populate()
+	refreshBlocks()
 	local playerCars = getPlayerCars()
 
 	-- Remove traffic no player can see, or that fell off the highway.
@@ -606,6 +668,18 @@ local function obstacles(playerCars: { PlayerCar }): { Obstacle }
 			length = playerCar.body.Size.Z,
 		})
 	end
+	for _, b in blocks do
+		for _, lane in b.lanes do
+			table.insert(list, {
+				along = b.along,
+				lateral = laneLateral(lane, b.south),
+				velocity = Vector3.zero,
+				speed = 0,
+				south = b.south,
+				length = BLOCK_HALF * 2,
+			})
+		end
+	end
 	local halfRoad = Highway.GetRoadWidth() + math.abs(Highway.GetSouthboundOffset())
 	for _, model in CollectionService:GetTagged(Contract.Tags.TrafficCar) do
 		local root = model:IsA("Model") and model:GetAttribute("City") and model.PrimaryPart
@@ -652,6 +726,7 @@ local function followCap(car: TrafficCar, heading: Vector3, list: { Obstacle }):
 end
 
 local function drive()
+	refreshBlocks()
 	local playerCars = getPlayerCars()
 	local now = os.clock()
 	local sirens = chasingPolice()
