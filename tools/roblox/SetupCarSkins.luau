@@ -23,7 +23,7 @@ local IDS = {
 	AvdiS5 = Color3.fromRGB(14, 30, 86),
 	BmvM44 = Color3.fromRGB(16, 26, 62),
 	NissonZed = Color3.fromRGB(242, 184, 10),
-	Stallion = Color3.fromRGB(178, 10, 13),
+	Stallion = Color3.fromRGB(15, 108, 210), -- Grabber Blue (Stallion v2 rebuild, 2026-12-12)
 	AvdiRS3 = Color3.fromRGB(36, 115, 41),
 	Suprema = Color3.fromRGB(242, 90, 10),
 	MercC63 = Color3.fromRGB(77, 82, 87),
@@ -106,6 +106,7 @@ local function styleFor(id: string, name: string): Style?
 		Spoiler = { color = Color3.fromRGB(14, 14, 16), material = Enum.Material.SmoothPlastic },
 		-- clear cover over the lamp pockets (tools/blender/detailcars.py, 2026-11-23)
 		Lens = { color = Color3.fromRGB(235, 240, 245), material = Enum.Material.Glass, transparency = 0.75 },
+		Plate = { color = Color3.fromRGB(232, 234, 238), material = Enum.Material.SmoothPlastic }, -- blank plate
 	}
 	return byName[name]
 end
