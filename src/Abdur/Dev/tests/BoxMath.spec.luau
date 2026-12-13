@@ -32,8 +32,11 @@ for _, box in cfg.Boxes do
 	end
 	check(`{box.Id} odds sum to 100`, math.abs(total - 100) < 1e-6, true)
 end
-check("7 ranks", #cfg.Ranks, 7)
-check("Calamity is last", cfg.Ranks[#cfg.Ranks].Id, "Calamity")
+check("8 ranks", #cfg.Ranks, 8)
+check("Singularity is last", cfg.Ranks[#cfg.Ranks].Id, "Singularity")
+check("Calamity is just below it", cfg.Ranks[#cfg.Ranks - 1].Id, "Calamity")
+check("street box never gives Singularity", (standard.Odds.Singularity or 0), 0)
+check("Singularity is the rarest in the midnight box", premium.Odds.Singularity < premium.Odds.Calamity, true)
 check("Calamity is the rarest in the street box", standard.Odds.Calamity < standard.Odds.Mythic, true)
 
 -- Rolling: r near 0 is Common, r near 1 is Calamity, boundaries follow the weights.
@@ -122,7 +125,8 @@ check("common shows 55%", list[1].text, "55%")
 check("epic shows 5.5%", list[4].text, "5.5%")
 check("mythic shows 0.45%", list[6].text, "0.45%")
 check("calamity shows 0.05%", list[7].text, "0.05%")
-check("premium hides 0% common", #BoxMath.oddsList(cfg, premium), 6)
+check("premium hides 0% common", #BoxMath.oddsList(cfg, premium), 7)
+check("singularity shows 0.04%", BoxMath.oddsList(cfg, premium)[7].text, "0.04%")
 
 -- Refunds and announcements.
 check("duplicate refund", BoxMath.duplicateRefund(cfg, 10000), 3000) -- DuplicateRefund 0.3 (2026-11-17)
@@ -169,13 +173,30 @@ do
 	-- The bar agrees with the roll: due exactly when pityDue fires for that rule.
 	for _, rule in cfg.Pity do
 		for done = 0, rule.Spins do
-			local fires = BoxMath.pityDue({ Ranks = cfg.Ranks, Pity = { rule } } :: any, { [rule.Rank] = done }) ~= nil
+			local fires = BoxMath.pityDue(
+				{ Ranks = cfg.Ranks, Pity = { rule } } :: any,
+				{ [rule.Rank] = done },
+				rule.Box
+			) ~= nil
 			check(`pity bar {rule.Rank} {done} due matches roll`, BoxMath.pityProgress(rule.Spins, done).due, fires)
 		end
 	end
 	-- After a pity spin the counter resets, and so does the bar.
 	local reset = BoxMath.nextPity(cfg, { Epic = 39, Legendary = 39 }, "Epic")
 	check("pity bar resets after the guarantee", BoxMath.pityProgress(40, reset.Epic).fill, 0)
+end
+
+-- Box-scoped pity (EXOTIC): the Singularity guarantee counts and pays out on the Midnight Box only.
+do
+	local due = { Epic = 0, Legendary = 0, Singularity = 1999 }
+	check("singularity pity due on midnight", (BoxMath.rollRank(cfg, premium, 0, due)), "Singularity")
+	check("singularity pity ignored on street", (BoxMath.rollRank(cfg, standard, 0, due)), "Common")
+	local afterStreet = BoxMath.nextPity(cfg, { Epic = 0, Legendary = 0, Singularity = 10 }, "Common", "Standard")
+	check("street spin does not move the singularity counter", afterStreet.Singularity, 10)
+	local afterMidnight = BoxMath.nextPity(cfg, { Epic = 0, Legendary = 0, Singularity = 10 }, "Rare", "Premium")
+	check("midnight spin counts toward singularity", afterMidnight.Singularity, 11)
+	local afterWin = BoxMath.nextPity(cfg, { Epic = 3, Legendary = 3, Singularity = 10 }, "Singularity", "Premium")
+	check("singularity win resets every counter", afterWin.Singularity + afterWin.Epic + afterWin.Legendary, 0)
 end
 
 print(`{passes} passed, {failures} failed`)

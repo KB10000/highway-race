@@ -36,7 +36,7 @@ local EFFECTS = {
 	Supernova = true,
 }
 local ranks = {}
-for index, rank in Config.MysteryBox.Ranks do
+for index, rank in Config.ItemRanks do -- nitro variants stop at Calamity (SINGULARITY = EXOTIC cars only)
 	ranks[rank.Id] = index
 end
 

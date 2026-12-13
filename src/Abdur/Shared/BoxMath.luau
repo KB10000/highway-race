@@ -6,7 +6,7 @@ local BoxMath = {}
 
 export type Rank = { Id: string, Name: string, Color: { number } }
 export type Box = { Id: string, Name: string, Price: number, Odds: { [string]: number } }
-export type PityRule = { Rank: string, Spins: number }
+export type PityRule = { Rank: string, Spins: number, Box: string? } -- Box: only that box counts and pays it out
 export type BoxConfig = {
 	Ranks: { Rank },
 	Boxes: { Box },
@@ -50,9 +50,12 @@ local function weightFrom(config: BoxConfig, box: Box, fromIndex: number): numbe
 end
 
 -- The pity rule this spin triggers (the highest one due), or nil.
-function BoxMath.pityDue(config: BoxConfig, pity: Pity): PityRule?
+function BoxMath.pityDue(config: BoxConfig, pity: Pity, boxId: string?): PityRule?
 	local due: PityRule? = nil
 	for _, rule in config.Pity do
+		if rule.Box and rule.Box ~= boxId then
+			continue
+		end
 		if (pity[rule.Rank] or 0) >= rule.Spins - 1 then
 			if not due or BoxMath.rankIndex(config, rule.Rank) > BoxMath.rankIndex(config, due.Rank) then
 				due = rule
@@ -65,7 +68,7 @@ end
 -- Rolls a rank with `r` in [0, 1). A due pity rule limits the roll to that rank and above
 -- (same relative odds). Returns the rank id and whether pity forced it.
 function BoxMath.rollRank(config: BoxConfig, box: Box, r: number, pity: Pity?): (string, boolean)
-	local due = if pity then BoxMath.pityDue(config, pity) else nil
+	local due = if pity then BoxMath.pityDue(config, pity, box.Id) else nil
 	local fromIndex = if due then BoxMath.rankIndex(config, due.Rank) else 1
 	local total = weightFrom(config, box, fromIndex)
 	if total <= 0 then
@@ -87,11 +90,13 @@ function BoxMath.rollRank(config: BoxConfig, box: Box, r: number, pity: Pity?): 
 end
 
 -- Pity counters after a spin that gave `rankId` (new table).
-function BoxMath.nextPity(config: BoxConfig, pity: Pity, rankId: string): Pity
+function BoxMath.nextPity(config: BoxConfig, pity: Pity, rankId: string, boxId: string?): Pity
 	local result: Pity = {}
 	local got = BoxMath.rankIndex(config, rankId)
 	for _, rule in config.Pity do
-		if got >= BoxMath.rankIndex(config, rule.Rank) then
+		if rule.Box and rule.Box ~= boxId then
+			result[rule.Rank] = pity[rule.Rank] or 0 -- another box: this counter stands still
+		elseif got >= BoxMath.rankIndex(config, rule.Rank) then
 			result[rule.Rank] = 0
 		else
 			result[rule.Rank] = (pity[rule.Rank] or 0) + 1

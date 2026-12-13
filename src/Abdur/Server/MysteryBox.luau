@@ -21,6 +21,9 @@ local BoxMath = require(AbdurShared.BoxMath)
 local Config = require(AbdurShared.Config)
 local Names = require(AbdurShared.Names)
 local Progression = require(script.Parent.Progression)
+local ExoticDrops = require(script.Parent.Exotic.ExoticDrops)
+local ExoticConfig = require(AbdurShared.ExoticConfig)
+local ExoticMath = require(AbdurShared.ExoticMath)
 
 local boxConfig: BoxMath.BoxConfig = Config.MysteryBox :: any
 
@@ -76,6 +79,18 @@ local function carPool(): { BoxMath.Car }
 	return cars
 end
 
+-- The box as it rolls right now: the SINGULARITY slot is only live once the EXOTIC cars exist
+-- (ExoticDrops.Available); until then its weight is 0 and the shown odds leave it out.
+local function liveBox(box: BoxMath.Box): BoxMath.Box
+	if (box.Odds[ExoticConfig.Rank] or 0) > 0 and not ExoticDrops.Available() then
+		local copy = table.clone(box)
+		copy.Odds = table.clone(box.Odds)
+		copy.Odds[ExoticConfig.Rank] = 0
+		return copy
+	end
+	return box
+end
+
 local function carName(id: string): string
 	local vehicle = CarConfig.Vehicles[id]
 	return if vehicle then vehicle.DisplayName else id
@@ -100,14 +115,17 @@ local function state(player: Player): Names.BoxState
 	local boxes = {}
 	for _, box in boxConfig.Boxes do
 		local odds = {}
-		for _, entry in BoxMath.oddsList(boxConfig, box) do
+		for _, entry in BoxMath.oddsList(boxConfig, liveBox(box)) do
 			table.insert(odds, { rank = entry.rank.Id, text = entry.text })
 		end
 		table.insert(boxes, { id = box.Id, name = box.Name, price = box.Price, odds = odds })
 	end
 	local rules = {}
 	for _, rule in boxConfig.Pity do
-		table.insert(rules, { rank = rule.Rank, spins = rule.Spins })
+		-- the SINGULARITY guarantee bar only shows once the EXOTIC cars are in the game
+		if rule.Rank ~= ExoticConfig.Rank or ExoticDrops.Available() then
+			table.insert(rules, { rank = rule.Rank, spins = rule.Spins })
+		end
 	end
 	return {
 		open = isLive(),
@@ -149,10 +167,11 @@ local function open(player: Player, boxId: any): Names.BoxResult
 	if typeof(boxId) ~= "string" then
 		return { ok = false, message = "Pick a box" }
 	end
-	local box = BoxMath.findBox(boxConfig, boxId)
-	if not box then
+	local found = BoxMath.findBox(boxConfig, boxId)
+	if not found then
 		return { ok = false, message = "Unknown box" }
 	end
+	local box = liveBox(found)
 	local preview = isPreview()
 	if not isLive() and not preview then
 		return { ok = false, message = "Mystery boxes open soon", state = state(player) }
@@ -179,6 +198,37 @@ local function open(player: Player, boxId: any): Names.BoxResult
 		end
 		local cars = carPool()
 		local rank, forced = BoxMath.rollRank(boxConfig, box, random:NextNumber(), pity)
+		if rank == ExoticConfig.Rank then
+			-- SINGULARITY: a random EXOTIC car the player does not own (ExoticDrops)
+			local win: any
+			if preview then
+				local id = ExoticMath.pickExotic(ExoticConfig.Ids, {}, random:NextNumber()) :: string
+				win = { ok = true, carId = id, carName = ExoticConfig.DisplayNames[id], duplicate = false, cash = 0 }
+			else
+				win = ExoticDrops.Grant(player, "MysteryBox")
+				if not win.ok then
+					Contract.AwardCash(player, box.Price)
+					result = { ok = false, message = `{win.message}, cash refunded`, state = state(player) }
+					return
+				end
+				Progression.SetBoxPity(player, BoxMath.nextPity(boxConfig, pity, rank, box.Id))
+			end
+			local exoticCard = { carId = win.carId or "", carName = win.carName or "SINGULARITY", rank = rank }
+			announceRemote:FireAllClients(player.DisplayName, rank, exoticCard.carName)
+			result = {
+				ok = true,
+				message = win.message or `You got the {exoticCard.carName}!`,
+				card = exoticCard,
+				reel = reel(box, carPool(), exoticCard),
+				stop = REEL_STOP,
+				forced = forced,
+				duplicate = win.duplicate,
+				refund = win.cash,
+				preview = preview,
+				state = state(player),
+			}
+			return
+		end
 		local id, from = BoxMath.pickCar(boxConfig, cars, rank, random:NextNumber())
 		if not id or not from then
 			if not preview then
@@ -204,7 +254,7 @@ local function open(player: Player, boxId: any): Names.BoxResult
 				end
 			end
 			-- Pity counts the rank actually rolled (a fallback car doesn't cheat the counter).
-			Progression.SetBoxPity(player, BoxMath.nextPity(boxConfig, pity, rank))
+			Progression.SetBoxPity(player, BoxMath.nextPity(boxConfig, pity, rank, box.Id))
 		end
 		if BoxMath.isAnnounced(boxConfig, from) then
 			announceRemote:FireAllClients(player.DisplayName, from, win.carName)

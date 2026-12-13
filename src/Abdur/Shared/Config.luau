@@ -293,6 +293,10 @@ Config.MysteryBox = {
 		{ Id = "Legendary", Name = "Legendary", Color = { 255, 190, 40 } },
 		{ Id = "Mythic", Name = "Mythic", Color = { 255, 60, 130 } },
 		{ Id = "Calamity", Name = "CALAMITY", Color = { 210, 20, 40 } },
+		-- Project EXOTIC (Abdur 2026-12-13): the four special cars, above Calamity. Only from the
+		-- Midnight Box, playtime rolls or the Singularity Key pass; each win is a random one of the
+		-- four the player does not own yet (Shared/ExoticMath). Shift = the colour the client cycles to.
+		{ Id = "Singularity", Name = "SINGULARITY", Color = { 150, 90, 255 }, Shift = { 80, 230, 255 } },
 	},
 	Boxes = {
 		{
@@ -308,7 +312,16 @@ Config.MysteryBox = {
 			-- 2026-11-17 balance (Dev/EconomySim): was Uncommon 45 / Rare 32 / Epic 15 / Legendary 6
 			-- / Mythic 1.8 / Calamity 0.2, which made this 6x dearer box a WORSE way to a Legendary
 			-- than the Street Box ($1.87M vs $0.99M per Legendary+). Now ~$0.94M and $30M per Calamity.
-			Odds = { Common = 0, Uncommon = 38, Rare = 30, Epic = 16, Legendary = 12, Mythic = 3.5, Calamity = 0.5 },
+			Odds = {
+				Common = 0,
+				Uncommon = 37.96,
+				Rare = 30,
+				Epic = 16,
+				Legendary = 12,
+				Mythic = 3.5,
+				Calamity = 0.5,
+				Singularity = 0.04, -- 1 in 2,500 Midnight spins
+			},
 		},
 	},
 	-- Pity: after this many spins in a row without a rank at or above Rank, the next spin is
@@ -316,6 +329,8 @@ Config.MysteryBox = {
 	Pity = {
 		{ Rank = "Epic", Spins = 40 },
 		{ Rank = "Legendary", Spins = 200 },
+		-- Box-scoped: only Midnight Box spins count, and only the Midnight Box can pay it out.
+		{ Rank = "Singularity", Spins = 2000, Box = "Premium" },
 	},
 	-- A car you already own pays back this fraction of its price. 2026-11-17 balance: 0.4 ->
 	-- 0.3 alongside the tier 3-5 car price rise (CarConfig), so a Street Box spin with a full
@@ -326,6 +341,14 @@ Config.MysteryBox = {
 	TierRarity = { "Common", "Uncommon", "Rare", "Epic", "Legendary" },
 	CalamityPrice = 5000000, -- direct buy for a Calamity car (besides the box)
 }
+
+-- Ranks for paints and nitro crates: everything up to Calamity (SINGULARITY is cars only).
+Config.ItemRanks = {}
+for _, rank in Config.MysteryBox.Ranks do
+	if rank.Id ~= "Singularity" then
+		table.insert(Config.ItemRanks, rank)
+	end
+end
 
 -- Rare paints (Server/PaintShop, Client/PaintFX): won from paint crates, owned per player,
 -- put on any of your cars. Finish = how the paint catches light; Effect = an animated
@@ -979,7 +1002,7 @@ Config.BoostColors = {
 -- Nitro canisters (Server/NitroShop, same rules as the paint crates: Shared/BoxMath). They drop
 -- the BoostColors with Crate = true. In-game cash only.
 Config.NitroCrates = {
-	Ranks = Config.MysteryBox.Ranks,
+	Ranks = Config.ItemRanks,
 	Boxes = {
 		{
 			Id = "NitroCan",
@@ -1013,7 +1036,7 @@ Config.NitroDrops = {
 
 -- Paint crates (same rules as the mystery box: Shared/BoxMath). In-game cash only.
 Config.PaintCrates = {
-	Ranks = Config.MysteryBox.Ranks,
+	Ranks = Config.ItemRanks,
 	Boxes = {
 		{
 			Id = "SprayCrate",

@@ -133,7 +133,7 @@ local function dramaFor(rank: string): Drama
 		drama.titleScale = 3.4
 		drama.beamSpeed = 95
 	end
-	if rank == "Calamity" then
+	if rank == "Calamity" or rank == "Singularity" then -- SINGULARITY (EXOTIC) gets the full Calamity show and more below
 		drama.spinTime = 7.6
 		drama.creep = 1.8
 		drama.flash = "blackout"
@@ -144,6 +144,14 @@ local function dramaFor(rank: string): Drama
 		drama.charge = 1
 		drama.titleScale = 4
 		drama.beamSpeed = 120
+	end
+	if rank == "Singularity" then
+		drama.spinTime = 8.4
+		drama.creep = 2.2
+		drama.rings = 7
+		drama.confetti = 220
+		drama.titleScale = 4.6
+		drama.beamSpeed = 150
 	end
 	return drama
 end
