@@ -86,7 +86,7 @@ Every win gives a random car the player does not own yet, with equal chance (25%
 The code lives in four places:
 - `src/Abdur/Server/Exotic/ExoticService.luau`: one 30 Hz fixed-step loop, at most 3 catch-up steps per frame.
 - `Adapters.luau`: chassis, damage, zones and collision groups.
-- `src/Abdur/Server/Exotic.server.luau`: the entry point. Setting the workspace attribute `ExoticDisabled` turns the whole system off.
+- `src/Abdur/Server/ExoticMain.server.luau`: the entry point. Setting the workspace attribute `ExoticDisabled` turns the whole system off.
 - `src/Abdur/Client/Exotic.client.luau`: input and HUD only.
 
 The rules are pure functions in `src/Abdur/Shared/ExoticMath.luau`. Tuning is in `ExoticConfig.luau`, using the brief's numbers.

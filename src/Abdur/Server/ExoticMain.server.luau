@@ -1,4 +1,4 @@
--- Project EXOTIC entry (Abdur 2026-12-13): SINGULARITY drops (playtime, Singularity Key pass) and
+-- Project EXOTIC entry (Abdur 2026-12-13; named ExoticMain so it never shadows the Exotic folder): SINGULARITY drops (playtime, Singularity Key pass) and
 -- the four abilities. Kept out of Main.server so it can be switched off on its own: set the
 -- workspace attribute ExoticDisabled = true before the game starts.
 if workspace:GetAttribute("ExoticDisabled") == true then
