@@ -1,0 +1,81 @@
+{
+ "car": "HavocX02",
+ "status": "NOT FOR IMPORT (awaiting visual and integration approval)",
+ "triangles_lod0": 41352,
+ "lod0_budget": 60000,
+ "bounds_m": {
+  "min": [
+   -1.1092,
+   -2.61,
+   -0.09
+  ],
+  "max": [
+   1.1092,
+   2.7,
+   1.4559
+  ]
+ },
+ "target_studs": {
+  "length": 20.8,
+  "body_width": 8.72,
+  "height": 6.68,
+  "wheelbase": 12.08,
+  "track_f": 7.2,
+  "track_r": 7.28,
+  "tyre_dia": 3.172,
+  "tyre_w": 1.14
+ },
+ "wheel_centres_roblox_studs": {
+  "FL": [
+   3.6,
+   1.586,
+   -6.04
+  ],
+  "FR": [
+   -3.6,
+   1.586,
+   -6.04
+  ],
+  "RL": [
+   3.64,
+   1.586,
+   6.04
+  ],
+  "RR": [
+   -3.64,
+   1.586,
+   6.04
+  ]
+ },
+ "parts": [
+  "Accents",
+  "ArmorPlates",
+  "Body",
+  "Brakes",
+  "CabinGlow",
+  "CabinTrim",
+  "Calipers",
+  "Chrome",
+  "FutureGlow",
+  "Glass",
+  "GrilleMesh",
+  "Headlights",
+  "HeatStrip",
+  "HeatVents",
+  "Interior",
+  "InteriorTrim",
+  "LaserHousings",
+  "LaserLenses",
+  "MissileCapsules",
+  "MissileLidL",
+  "MissileLidR",
+  "Rims",
+  "Screens",
+  "Taillights",
+  "Trim",
+  "TurretPitch",
+  "TurretRings",
+  "TurretYaw",
+  "Wheels"
+ ]
+}

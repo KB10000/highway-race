@@ -1,0 +1,356 @@
+{
+ "vehicle": "HavocX02",
+ "brief": "HAVOC",
+ "lod0_tris": 41352,
+ "parts": {
+  "Body": {
+   "tris": 17964,
+   "degenerate_faces": 0,
+   "open_edges": 224,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 209
+  },
+  "Glass": {
+   "tris": 1376,
+   "degenerate_faces": 0,
+   "open_edges": 240,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Wheels": {
+   "tris": 3072,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Rims": {
+   "tris": 2160,
+   "degenerate_faces": 0,
+   "open_edges": 640,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 64
+  },
+  "Brakes": {
+   "tris": 560,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 8
+  },
+  "Calipers": {
+   "tris": 48,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "ArmorPlates": {
+   "tris": 1300,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "HeatVents": {
+   "tris": 84,
+   "degenerate_faces": 0,
+   "open_edges": 96,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "HeatStrip": {
+   "tris": 18,
+   "degenerate_faces": 0,
+   "open_edges": 20,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "TurretYaw": {
+   "tris": 68,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 2
+  },
+  "TurretPitch": {
+   "tris": 44,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 2
+  },
+  "TurretRings": {
+   "tris": 540,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 2
+  },
+  "LaserHousings": {
+   "tris": 40,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 4
+  },
+  "LaserLenses": {
+   "tris": 120,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 4
+  },
+  "MissileLidL": {
+   "tris": 40,
+   "degenerate_faces": 0,
+   "open_edges": 18,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "MissileLidR": {
+   "tris": 40,
+   "degenerate_faces": 0,
+   "open_edges": 18,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "MissileCapsules": {
+   "tris": 264,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 12
+  },
+  "FutureGlow": {
+   "tris": 980,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "CabinGlow": {
+   "tris": 84,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "CabinTrim": {
+   "tris": 180,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 10
+  },
+  "Headlights": {
+   "tris": 276,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Taillights": {
+   "tris": 246,
+   "degenerate_faces": 0,
+   "open_edges": 100,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Trim": {
+   "tris": 4064,
+   "degenerate_faces": 22,
+   "open_edges": 1398,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 16
+  },
+  "Chrome": {
+   "tris": 40,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 4
+  },
+  "GrilleMesh": {
+   "tris": 724,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Accents": {
+   "tris": 3924,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 1
+  },
+  "Interior": {
+   "tris": 2420,
+   "degenerate_faces": 0,
+   "open_edges": 110,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 34
+  },
+  "InteriorTrim": {
+   "tris": 344,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 2
+  },
+  "Screens": {
+   "tris": 332,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 8
+  }
+ },
+ "dimensions": {
+  "length": {
+   "model_m": 5.2,
+   "target_m": 5.2,
+   "diff_pct": 0.0
+  },
+  "width": {
+   "model_m": 2.1755,
+   "target_m": 2.18,
+   "diff_pct": -0.2
+  },
+  "height": {
+   "model_m": 1.66,
+   "target_m": 1.67,
+   "diff_pct": -0.6
+  }
+ },
+ "wheelbase_m": 3.02,
+ "wheel_envelope_m": 2.105,
+ "deployed_envelopes_m": {
+  "TurretYaw": {
+   "min": [
+    -0.28,
+    0.03,
+    1.438
+   ],
+   "max": [
+    0.28,
+    0.59,
+    1.61
+   ]
+  },
+  "TurretPitch": {
+   "min": [
+    -0.14,
+    -0.11,
+    1.48
+   ],
+   "max": [
+    0.14,
+    0.51,
+    1.66
+   ]
+  },
+  "TurretRings": {
+   "min": [
+    -0.062,
+    -0.135,
+    1.508
+   ],
+   "max": [
+    0.062,
+    -0.014,
+    1.632
+   ]
+  },
+  "MissileLidL": {
+   "min": [
+    0.54,
+    1.41,
+    0.993
+   ],
+   "max": [
+    0.673,
+    1.81,
+    1.278
+   ]
+  },
+  "MissileLidR": {
+   "min": [
+    -0.673,
+    1.41,
+    0.993
+   ],
+   "max": [
+    -0.54,
+    1.81,
+    1.278
+   ]
+  }
+ },
+ "issues": [
+  "Trim: degenerate 22 loose 0"
+ ],
+ "notes": [
+  "height includes everything at rest (HAVOC: stowed turret); width = Body shell, mirrors excluded",
+  "trim / lamp / badge shells are open single-sided parts wound outward (kit convention)"
+ ]
+}

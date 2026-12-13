@@ -1,0 +1,81 @@
+{
+ "car": "AetherX01",
+ "status": "NOT FOR IMPORT (awaiting visual and integration approval)",
+ "triangles_lod0": 39202,
+ "lod0_budget": 60000,
+ "bounds_m": {
+  "min": [
+   -1.132,
+   -2.41,
+   -0.3704
+  ],
+  "max": [
+   1.132,
+   2.55,
+   1.1635
+  ]
+ },
+ "target_studs": {
+  "length": 19.4,
+  "body_width": 8.08,
+  "height": 4.64,
+  "wheelbase": 11.44,
+  "track_f": 6.76,
+  "track_r": 6.8,
+  "tyre_dia": 2.764,
+  "tyre_w": 0.98
+ },
+ "wheel_centres_roblox_studs": {
+  "FL": [
+   3.38,
+   1.382,
+   -5.72
+  ],
+  "FR": [
+   -3.38,
+   1.382,
+   -5.72
+  ],
+  "RL": [
+   3.4,
+   1.382,
+   5.72
+  ],
+  "RR": [
+   -3.4,
+   1.382,
+   5.72
+  ]
+ },
+ "parts": [
+  "Accents",
+  "Body",
+  "Brakes",
+  "CabinGlow",
+  "CabinTrim",
+  "Calipers",
+  "Chrome",
+  "FutureGlow",
+  "Glass",
+  "GrilleMesh",
+  "Headlights",
+  "Interior",
+  "InteriorTrim",
+  "LiftGlow",
+  "LiftPods",
+  "Rims",
+  "Screens",
+  "Spoiler",
+  "Taillights",
+  "ThrusterCores",
+  "Thrusters",
+  "Trim",
+  "Wheels",
+  "WingCoverL",
+  "WingCoverR",
+  "WingL",
+  "WingR",
+  "WingTipL",
+  "WingTipR"
+ ]
+}

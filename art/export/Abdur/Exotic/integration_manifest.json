@@ -1,0 +1,51 @@
+{
+ "project": "EXOTIC v1 (Abdur's brief art/reference/Abdur/Exotic_Production/START_HERE.md)",
+ "audited": "2026-12-13, branch abdur, read-only audit of Nafis's files (none edited)",
+ "vehicle_registration": {
+  "catalog": "src/Nafis/Shared/CarConfig.luau (ReplicatedStorage.Nafis.CarConfig) Vehicles[id]; Nafis's file. EXOTIC ids are NOT added there (hook H1).",
+  "ids": {"AETHER": "AetherX01", "HAVOC": "HavocX02", "NULL": "NullX03", "CHRONOS": "ChronosX04"},
+  "spawn": "src/Nafis/Server/PlayerCars.server.luau spawnCar(): CarBuilder.BuildPlayerCar(cframe, vehicle.Size, color, CarConfig.SkinFor(id), passengers); sets VehicleId, OwnerUserId, SpawnedAt, Upg*; tag PlayerCar; model name PlayerCar_<userId>; parent workspace cars folder",
+  "spawn_generation": "no generation counter exists; SpecialVehicleService keys sessions by the car Instance + its own server-created session id (HttpService GUID-free counter) and treats a new model as a new spawn"
+ },
+ "chassis": {
+  "builder": "src/Nafis/Shared/CarBuilder.luau BuildPlayerCar: invisible PrimaryPart box 'Chassis' (CarChassis group, touches road only, zero friction) + skin MeshParts welded massless, CanCollide false, CarSkin group + one 'Hitbox' box (0.8 W x 0.85 H x 0.95 L of the skin part named 'Body'). VehicleSeat 'DriverSeat' 1.4 studs left of centre, Z from the centre of the skin part 'Glass' + 0.6. Attachments 'Center', 'DriveFrame'. Movers: LinearVelocity 'Drive' (Plane, MaxForce 100000) and AngularVelocity 'Turn' (MaxTorque 1e7).",
+  "controller": "src/Nafis/Client/CarController.client.luau (client) writes Drive.PlaneVelocity / Turn.AngularVelocity; the driver's client owns physics (PlayerCars SetNetworkOwner(body, player) at lines ~629, ~924).",
+  "adapter": "src/Abdur/Server/Exotic/ChassisAdapter.luau: snapshot {Drive.Enabled, Turn.Enabled, network owner, auto-ownership, part collision groups}; take server ownership SetNetworkOwner(nil) for flight/phase/rewind commit; restore everything on exit (idempotent)."
+ },
+ "speed": {
+  "game_cap": "CarConfig.SpeedLimit {KneeMph 140, Slope 0.5, CeilingMph 230} applied in CarController via CarConfig.GameTopMph: no player car exceeds 230 mph in game (highest listed real TopMph 261 is shown as ~200 in game).",
+  "consequence": "AETHER road 230 / HAVOC 140 / CHRONOS 205 fit under GameTopMph only after the knee (they display ~185/140/172). NULL road 500 mph cannot be reached through Nafis's controller (hook H2). NULL phase burst is driven server-side by our PhaseController, so its cap is our own corridor cap, not GameTopMph."
+ },
+ "damage": {
+  "owner": "src/Nafis/Server/CarDamage.server.luau: car attribute Damage 0..1, Wrecked; ServerStorage.NafisAddDamage BindableEvent Fire(player, amount 0..1) applies armour + visuals",
+  "adapter": "src/Abdur/Server/Exotic/DamageAdapter.luau: HP -> fraction = hp / targetVehicleHP (EXOTIC hp from VehicleConfig, other cars 100). Fires NafisAddDamage; never sets Damage directly.",
+  "hp_scale": "the game has no HP; the brief's 100 HP nominal maps to Damage 1.0 = wreck"
+ },
+ "zones": {
+  "safe": "src/Nafis/Shared/SafeZones.luau IsSafe(position) (spawn stretch + registered boxes)",
+  "adapter": "src/Abdur/Server/Exotic/ZoneAdapter.luau: IsSafe via SafeZones; Arena / FlightArea / PhaseCorridor / Speedway are workspace parts tagged ExoticArena / ExoticFlightZone / ExoticPhaseCorridor (none exist in the live map; the test place authors them). Fail closed: no tagged zone = ability denied.",
+  "phaseable": "parts tagged ExoticPhaseable (none in live map) are the only things a phased NULL passes; everything else stays solid"
+ },
+ "collision_groups": {
+  "existing": "src/Shared/CollisionGroups.luau: CarChassis, CarSkin, CarSolid, Barrier (+ Abdur's legacy AbdurPhase in Server/Abilities)",
+  "new": "ExoticPhase (vehicle parts while phased) and ExoticPhaseable (tagged obstacles) registered once at start: ExoticPhase collides with Default (road/terrain) and Barrier, not with ExoticPhaseable or CarSkin/CarSolid traffic; never changed per car at runtime"
+ },
+ "existing_abilities": {
+  "file": "src/Abdur/Server/Abilities.luau + src/Abdur/Client/Abilities.luau (Calamity cars, attribute Perk = Teleport|Flight|Laser|Phase|Terrorizer; F / gamepad Y / touch)",
+  "note": "client-authoritative legacy design (client moves its own car). Left untouched. EXOTIC uses its own server-authoritative service and does not set Perk, so the two never both run on one car."
+ },
+ "remotes": {
+  "pattern": "src/Abdur/Shared/Remotes/*.model.json (RemoteEvent, attribute Owner=Abdur) -> ReplicatedStorage.Abdur.Remotes",
+  "new": ["Abdur_ExoticAction (client->server: action string, bounded numbers, sequence)", "Abdur_ExoticState (server->client: public state only)"]
+ },
+ "input": "existing ability key is F (Client/Abilities, ContextActionService). EXOTIC binds Q primary, E mode, R fire, Space/LeftControl climb/descent only while seated in a registered EXOTIC car (ContextActionService, same as the rest of the project).",
+ "entitlement": "src/Nafis/Server/PlayerData.luau OwnedCars (Nafis). EntitlementAdapter: owned if OwnedCars contains the id (read through the PlayerData module) OR MarketplaceService:UserOwnsGamePassAsync(passId) with passId placeholder 0 = disabled; fail closed on errors; Studio-only flag ExoticStudioGrant.",
+ "streaming": "cars are PersistentPerPlayer for the driver (PlayerCars). Server-side queries only; no RequestStreamAroundAsync used as a safety proof.",
+ "attachments_roblox": "per car art/export/Abdur/Exotic/<Id>/attachments.json: semantic names WingL/R, LiftFL/FR/RL/RR, ThrusterL/R, LaserL/R, TurretYaw, TurretPitch, RayMuzzle, MissileL/R, PhaseCore, ChronoCore, relative to the skin bounding-box bottom centre (CarBuilder places skins by it). (x,y,z)_Blender -> (-4x, 4z, 4y)_Roblox, applied once, in the exporter.",
+ "hooks_needed_in_nafis_code": {
+  "H1": "CarConfig.Vehicles entries for AetherX01/HavocX02/NullX03/ChronosX04 (Size from the hitbox, Seats=2, Price=0 + not buyable) so PlayerCars can spawn them",
+  "H2": "CarController: per-car speed ceiling override (attribute ExoticTopMph) so NULL can exceed CarConfig.SpeedLimit.CeilingMph on the authored speedway only",
+  "H3": "CarController: skip writing Drive/Turn while car attribute ExoticServerDrive is true (server owns the car during flight/phase/rewind; today the server simply takes network ownership, which already stops the client's writes reaching physics)",
+  "H4": "PlayerCars: do not re-SetNetworkOwner(body, player) while ExoticServerDrive is true"
+ }
+}

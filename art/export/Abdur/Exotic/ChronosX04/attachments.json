@@ -1,0 +1,290 @@
+{
+ "car": "ChronosX04",
+ "frame": "Roblox studs from the skin bounding-box bottom centre; nose -Z, up +Y, right +X",
+ "attachments": {
+  "ChronoCore": {
+   "pos": [
+    -0.0,
+    2.28,
+    9.336
+   ],
+   "dir": [
+    0,
+    0,
+    1
+   ],
+   "follows": null
+  },
+  "ChronoCoilL": {
+   "pos": [
+    -3.668,
+    1.709,
+    2.985
+   ],
+   "dir": [
+    -1,
+    0,
+    0
+   ],
+   "follows": null
+  },
+  "ChronoCoilR": {
+   "pos": [
+    3.668,
+    1.709,
+    2.985
+   ],
+   "dir": [
+    1,
+    0,
+    0
+   ],
+   "follows": null
+  }
+ },
+ "modules": {
+  "ChronoCore": {
+   "pivot_m": [
+    0.0,
+    2.375,
+    0.57
+   ],
+   "rest_euler_deg": [
+    0,
+    0,
+    0
+   ],
+   "deploy_euler_deg": [
+    0.0,
+    360.0,
+    0.0
+   ],
+   "deploy_offset_m": [
+    0,
+    0,
+    0
+   ],
+   "anim_s": 0.6,
+   "limits": {
+    "spin": "client-only, cosmetic"
+   },
+   "pivot": [
+    -0.0,
+    2.28,
+    9.236
+   ]
+  },
+  "ChronoCoilL": {
+   "pivot_m": [
+    0.9171487123106141,
+    0.8122000000000003,
+    0.4272965242165242
+   ],
+   "rest_euler_deg": [
+    0,
+    0,
+    0
+   ],
+   "deploy_euler_deg": [
+    0,
+    0,
+    0
+   ],
+   "deploy_offset_m": [
+    0,
+    0,
+    0
+   ],
+   "anim_s": 0.8,
+   "limits": {
+    "glow": "client-only"
+   },
+   "pivot": [
+    -3.669,
+    1.709,
+    2.985
+   ]
+  },
+  "ChronoCoilR": {
+   "pivot_m": [
+    -0.9171487123106141,
+    0.8122000000000003,
+    0.4272965242165242
+   ],
+   "rest_euler_deg": [
+    0,
+    0,
+    0
+   ],
+   "deploy_euler_deg": [
+    0,
+    0,
+    0
+   ],
+   "deploy_offset_m": [
+    0,
+    0,
+    0
+   ],
+   "anim_s": 0.8,
+   "limits": {
+    "glow": "client-only"
+   },
+   "pivot": [
+    3.669,
+    1.709,
+    2.985
+   ]
+  }
+ },
+ "wheels": {
+  "frontR": [
+   3.3,
+   1.364,
+   -5.704
+  ],
+  "frontL": [
+   -3.3,
+   1.364,
+   -5.704
+  ],
+  "rearR": [
+   3.38,
+   1.364,
+   5.176
+  ],
+  "rearL": [
+   -3.38,
+   1.364,
+   5.176
+  ]
+ },
+ "driverSeat": [
+  -1.44,
+  1.96,
+  1.38
+ ],
+ "partCentres": {
+  "Body": [
+   -0.0,
+   2.792,
+   -0.004
+  ],
+  "Glass": [
+   -0.0,
+   3.8,
+   1.176
+  ],
+  "Wheels": [
+   -0.0,
+   1.364,
+   -0.264
+  ],
+  "Rims": [
+   -0.0,
+   1.364,
+   -0.264
+  ],
+  "Brakes": [
+   -0.0,
+   1.364,
+   -0.264
+  ],
+  "Calipers": [
+   -0.0,
+   1.784,
+   0.156
+  ],
+  "ChronoRecess": [
+   -0.0,
+   2.28,
+   9.076
+  ],
+  "ChronoBezel": [
+   -0.0,
+   2.28,
+   9.352
+  ],
+  "ChronoCore": [
+   -0.0,
+   2.28,
+   9.243
+  ],
+  "ChronoCoilL": [
+   -3.673,
+   1.709,
+   2.985
+  ],
+  "ChronoCoilR": [
+   3.673,
+   1.709,
+   2.985
+  ],
+  "RearLampRings": [
+   -0.0,
+   2.04,
+   9.338
+  ],
+  "FutureGlow": [
+   -0.0,
+   1.594,
+   -1.266
+  ],
+  "CabinGlow": [
+   -0.78,
+   2.616,
+   -0.278
+  ],
+  "CabinTrim": [
+   -0.0,
+   2.229,
+   0.638
+  ],
+  "Headlights": [
+   -0.0,
+   2.257,
+   -8.07
+  ],
+  "Taillights": [
+   -0.0,
+   4.723,
+   3.558
+  ],
+  "Trim": [
+   -0.0,
+   2.727,
+   0.008
+  ],
+  "Chrome": [
+   -0.0,
+   3.003,
+   -0.021
+  ],
+  "Spoiler": [
+   -0.0,
+   2.396,
+   9.192
+  ],
+  "GrilleMesh": [
+   -0.0,
+   1.64,
+   -9.024
+  ],
+  "Interior": [
+   -0.0,
+   2.768,
+   1.274
+  ],
+  "InteriorTrim": [
+   -0.0,
+   2.105,
+   0.569
+  ],
+  "Screens": [
+   -0.0,
+   2.846,
+   0.182
+  ]
+ },
+ "euler_note": "module euler degrees are Blender XYZ about the pivot; Roblox axis map X->-X, Y->Z, Z->Y"
+}

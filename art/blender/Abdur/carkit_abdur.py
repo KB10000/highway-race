@@ -59,6 +59,9 @@ DEFAULTS = {
     "HARD": (), "SECTION_FN": None, "SMOOTH_ANGLE": 30.0, "DLO_STYLE": "black", "ANTENNA": True, "FUEL_DOOR": True, "LUG_NUTS": 5, "COWL_WIDE": 1.0, "COWL_RUN": 0.55, "ROOF_BLACK": False, "MIRROR_BLACK": False, "MIRROR_CHROME": False,
     "HOOD_LINES": True, "HOOD_X0": 0.32, "HOOD_LAT": 0.74, "HOOD_CREASES": (), "CREASE_W": 0.06, "OPEN_WINDOWS": True, "FRONT_SEAM": True,
     "REAR_SEAM": True, "MARKERS": True, "SKIRT": None,
+    # v16.2 (2026-12-13, EXOTIC): REAR_SEATS False = two-seat cabin; TYRE_W_REAR = wider rear tyres
+    # (staggered set, rear wheel centres keep TYRE_R); None = same as the front.
+    "REAR_SEATS": True, "TYRE_W_REAR": None,
 }
 
 
@@ -618,9 +621,14 @@ def wheel_centres():
     }
 
 
+def tyre_w(cy):
+    """v16.2: tyre width for the axle at Blender y cy (rear is +y)."""
+    return TYRE_W_REAR if (TYRE_W_REAR and cy > 0) else TYRE_W  # noqa: F821
+
+
 def add_tyre(bm, c):
     cx, cy, cz = c
-    w = TYRE_W / 2  # noqa: F821
+    w = tyre_w(cy) / 2
     side = TYRE_R - RIM_R  # noqa: F821
     prof = [(RIM_R + 0.003, -w + 0.005), (TYRE_R - 0.55 * side, -w), (TYRE_R - 0.015, -w + 0.008),  # noqa: F821
             (TYRE_R, -w + 0.035), (TYRE_R, w - 0.035), (TYRE_R - 0.015, w - 0.008),  # noqa: F821
@@ -638,7 +646,7 @@ def add_tyre(bm, c):
 
 
 def rim_face(c, s):
-    return c[0] + s * (TYRE_W / 2 - 0.035)  # noqa: F821
+    return c[0] + s * (tyre_w(c[1]) / 2 - 0.035)
 
 
 def _blade(bm, s, face, cy, cz, seg, thick=0.026):
@@ -1399,7 +1407,7 @@ def build_interior(bm, tb=None, sb=None, rb=None):
         _seat(bm, x_front, lo, hi, floor, x_front + 0.52, ins=rb)
     # rear bench, if the cabin is long enough for one (coupes get a short one)
     x_rear = xw + 1.68
-    if top_z(x_rear + 0.45) - shoulder_z(x_rear + 0.45) > 0.22:
+    if REAR_SEATS and top_z(x_rear + 0.45) - shoulder_z(x_rear + 0.45) > 0.22:  # noqa: F821
         hr = half_width(x_rear + 0.3)
         for side in (1, -1):  # two shaped outer places and a flat centre
             lo, hi = sorted((side * 0.30 * hr, side * 0.80 * hr))

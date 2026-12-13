@@ -1,0 +1,76 @@
+{
+ "car": "ChronosX04",
+ "status": "NOT FOR IMPORT (awaiting visual and integration approval)",
+ "triangles_lod0": 42514,
+ "lod0_budget": 60000,
+ "bounds_m": {
+  "min": [
+   -0.99,
+   -2.282,
+   -0.2067
+  ],
+  "max": [
+   0.99,
+   2.414,
+   1.2699
+  ]
+ },
+ "target_studs": {
+  "length": 18.68,
+  "body_width": 7.92,
+  "height": 5.08,
+  "wheelbase": 10.88,
+  "track_f": 6.6,
+  "track_r": 6.76,
+  "tyre_dia": 2.728,
+  "tyre_w": 0.98
+ },
+ "wheel_centres_roblox_studs": {
+  "FL": [
+   3.3,
+   1.364,
+   -5.44
+  ],
+  "FR": [
+   -3.3,
+   1.364,
+   -5.44
+  ],
+  "RL": [
+   3.38,
+   1.364,
+   5.44
+  ],
+  "RR": [
+   -3.38,
+   1.364,
+   5.44
+  ]
+ },
+ "parts": [
+  "Body",
+  "Brakes",
+  "CabinGlow",
+  "CabinTrim",
+  "Calipers",
+  "Chrome",
+  "ChronoBezel",
+  "ChronoCoilL",
+  "ChronoCoilR",
+  "ChronoCore",
+  "ChronoRecess",
+  "FutureGlow",
+  "Glass",
+  "GrilleMesh",
+  "Headlights",
+  "Interior",
+  "InteriorTrim",
+  "RearLampRings",
+  "Rims",
+  "Screens",
+  "Spoiler",
+  "Taillights",
+  "Trim",
+  "Wheels"
+ ]
+}

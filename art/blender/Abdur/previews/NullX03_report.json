@@ -1,0 +1,74 @@
+{
+ "car": "NullX03",
+ "status": "NOT FOR IMPORT (awaiting visual and integration approval)",
+ "triangles_lod0": 36094,
+ "lod0_budget": 60000,
+ "bounds_m": {
+  "min": [
+   -1.02,
+   -2.565,
+   -0.1482
+  ],
+  "max": [
+   1.02,
+   2.615,
+   1.044
+  ]
+ },
+ "target_studs": {
+  "length": 20.2,
+  "body_width": 8.16,
+  "height": 4.16,
+  "wheelbase": 11.88,
+  "track_f": 6.8,
+  "track_r": 6.8,
+  "tyre_dia": 2.784,
+  "tyre_w": 1.02
+ },
+ "wheel_centres_roblox_studs": {
+  "FL": [
+   3.4,
+   1.392,
+   -5.94
+  ],
+  "FR": [
+   -3.4,
+   1.392,
+   -5.94
+  ],
+  "RL": [
+   3.4,
+   1.392,
+   5.94
+  ],
+  "RR": [
+   -3.4,
+   1.392,
+   5.94
+  ]
+ },
+ "parts": [
+  "Body",
+  "Brakes",
+  "CabinGlow",
+  "Calipers",
+  "Chrome",
+  "CoreGlass",
+  "CoreHousing",
+  "Fins",
+  "FutureGlow",
+  "Glass",
+  "GrilleMesh",
+  "Headlights",
+  "Interior",
+  "InteriorTrim",
+  "PhaseCore",
+  "PhaseRings",
+  "Rims",
+  "Screens",
+  "Splitters",
+  "Taillights",
+  "Trim",
+  "Wheels"
+ ]
+}

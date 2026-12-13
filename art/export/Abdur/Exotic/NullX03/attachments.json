@@ -1,0 +1,221 @@
+{
+ "car": "NullX03",
+ "frame": "Roblox studs from the skin bounding-box bottom centre; nose -Z, up +Y, right +X",
+ "attachments": {
+  "PhaseCore": {
+   "pos": [
+    -0.0,
+    1.72,
+    7.818
+   ],
+   "dir": [
+    0,
+    0,
+    1
+   ],
+   "follows": null
+  },
+  "PhaseRing32": {
+   "pos": [
+    -0.0,
+    1.6,
+    -3.696
+   ],
+   "dir": [
+    0,
+    1,
+    0
+   ],
+   "follows": null
+  },
+  "PhaseRing69": {
+   "pos": [
+    -0.0,
+    1.6,
+    3.778
+   ],
+   "dir": [
+    0,
+    1,
+    0
+   ],
+   "follows": null
+  }
+ },
+ "modules": {
+  "PhaseCore": {
+   "pivot_m": [
+    0.0,
+    1.9794999999999994,
+    0.43
+   ],
+   "rest_euler_deg": [
+    0,
+    0,
+    0
+   ],
+   "deploy_euler_deg": [
+    0,
+    0,
+    0
+   ],
+   "deploy_offset_m": [
+    0,
+    0,
+    0
+   ],
+   "anim_s": 0.65,
+   "limits": {
+    "pulse_hz": [
+     0.5,
+     2.0
+    ]
+   },
+   "pivot": [
+    -0.0,
+    1.72,
+    7.818
+   ]
+  }
+ },
+ "wheels": {
+  "frontR": [
+   3.4,
+   1.392,
+   -6.04
+  ],
+  "frontL": [
+   -3.4,
+   1.392,
+   -6.04
+  ],
+  "rearR": [
+   3.4,
+   1.392,
+   5.84
+  ],
+  "rearL": [
+   -3.4,
+   1.392,
+   5.84
+  ]
+ },
+ "driverSeat": [
+  -1.308,
+  1.78,
+  1.268
+ ],
+ "partCentres": {
+  "Body": [
+   -0.0,
+   2.242,
+   -0.06
+  ],
+  "Glass": [
+   -0.0,
+   3.03,
+   1.428
+  ],
+  "Wheels": [
+   -0.0,
+   1.392,
+   -0.1
+  ],
+  "Rims": [
+   -0.0,
+   1.392,
+   -0.1
+  ],
+  "Brakes": [
+   -0.0,
+   1.392,
+   -0.1
+  ],
+  "Calipers": [
+   -0.0,
+   1.812,
+   0.32
+  ],
+  "PhaseCore": [
+   -0.0,
+   1.72,
+   7.818
+  ],
+  "CoreHousing": [
+   -0.0,
+   1.88,
+   7.818
+  ],
+  "CoreGlass": [
+   -0.0,
+   2.281,
+   7.818
+  ],
+  "Fins": [
+   -0.0,
+   3.176,
+   7.048
+  ],
+  "PhaseRings": [
+   -0.0,
+   1.343,
+   0.041
+  ],
+  "Splitters": [
+   -0.0,
+   0.656,
+   0.0
+  ],
+  "FutureGlow": [
+   -0.0,
+   1.206,
+   -0.06
+  ],
+  "CabinGlow": [
+   -0.773,
+   2.069,
+   -1.594
+  ],
+  "Headlights": [
+   -0.0,
+   1.124,
+   -9.544
+  ],
+  "Taillights": [
+   -0.0,
+   2.514,
+   6.696
+  ],
+  "Trim": [
+   -0.0,
+   2.308,
+   -0.046
+  ],
+  "Chrome": [
+   -0.0,
+   2.372,
+   -2.204
+  ],
+  "GrilleMesh": [
+   -0.0,
+   0.74,
+   -10.009
+  ],
+  "Interior": [
+   -0.0,
+   2.076,
+   1.322
+  ],
+  "InteriorTrim": [
+   -0.0,
+   1.808,
+   0.42
+  ],
+  "Screens": [
+   -0.0,
+   2.07,
+   0.07
+  ]
+ },
+ "euler_note": "module euler degrees are Blender XYZ about the pivot; Roblox axis map X->-X, Y->Z, Z->Y"
+}

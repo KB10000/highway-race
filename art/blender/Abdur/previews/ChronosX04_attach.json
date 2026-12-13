@@ -1,0 +1,152 @@
+{
+ "car": "ChronosX04",
+ "attachments": {
+  "ChronoCore": {
+   "pos_m": [
+    0.0,
+    2.4,
+    0.57
+   ],
+   "dir": [
+    0,
+    1,
+    0
+   ],
+   "follows": null
+  },
+  "ChronoCoilL": {
+   "pos_m": [
+    0.9171,
+    0.8122,
+    0.4273
+   ],
+   "dir": [
+    1,
+    0,
+    0
+   ],
+   "follows": null
+  },
+  "ChronoCoilR": {
+   "pos_m": [
+    -0.9171,
+    0.8122,
+    0.4273
+   ],
+   "dir": [
+    -1,
+    0,
+    0
+   ],
+   "follows": null
+  }
+ },
+ "modules": {
+  "ChronoCore": {
+   "pivot_m": [
+    0.0,
+    2.375,
+    0.57
+   ],
+   "rest_euler_deg": [
+    0,
+    0,
+    0
+   ],
+   "deploy_euler_deg": [
+    0.0,
+    360.0,
+    0.0
+   ],
+   "deploy_offset_m": [
+    0,
+    0,
+    0
+   ],
+   "anim_s": 0.6,
+   "limits": {
+    "spin": "client-only, cosmetic"
+   }
+  },
+  "ChronoCoilL": {
+   "pivot_m": [
+    0.9171487123106141,
+    0.8122000000000003,
+    0.4272965242165242
+   ],
+   "rest_euler_deg": [
+    0,
+    0,
+    0
+   ],
+   "deploy_euler_deg": [
+    0,
+    0,
+    0
+   ],
+   "deploy_offset_m": [
+    0,
+    0,
+    0
+   ],
+   "anim_s": 0.8,
+   "limits": {
+    "glow": "client-only"
+   }
+  },
+  "ChronoCoilR": {
+   "pivot_m": [
+    -0.9171487123106141,
+    0.8122000000000003,
+    0.4272965242165242
+   ],
+   "rest_euler_deg": [
+    0,
+    0,
+    0
+   ],
+   "deploy_euler_deg": [
+    0,
+    0,
+    0
+   ],
+   "deploy_offset_m": [
+    0,
+    0,
+    0
+   ],
+   "anim_s": 0.8,
+   "limits": {
+    "glow": "client-only"
+   }
+  }
+ },
+ "wheel_centres_m": {
+  "frontR": [
+   -0.825,
+   -1.36,
+   0.341
+  ],
+  "frontL": [
+   0.825,
+   -1.36,
+   0.341
+  ],
+  "rearR": [
+   -0.845,
+   1.36,
+   0.341
+  ],
+  "rearL": [
+   0.845,
+   1.36,
+   0.341
+  ]
+ },
+ "seat_driver_m": [
+  0.36,
+  0.411,
+  0.49
+ ],
+ "notes": "Blender metres, origin ground midway between axles"
+}

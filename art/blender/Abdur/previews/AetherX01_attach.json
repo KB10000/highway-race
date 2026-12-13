@@ -1,0 +1,331 @@
+{
+ "car": "AetherX01",
+ "attachments": {
+  "WingL": {
+   "pos_m": [
+    0.79,
+    0.6655,
+    0.61
+   ],
+   "dir": [
+    1,
+    0,
+    0
+   ],
+   "follows": null
+  },
+  "WingTipL": {
+   "pos_m": [
+    1.9,
+    1.1455,
+    0.7645
+   ],
+   "dir": [
+    0,
+    -1,
+    0
+   ],
+   "follows": "WingL"
+  },
+  "WingR": {
+   "pos_m": [
+    -0.79,
+    0.6655,
+    0.61
+   ],
+   "dir": [
+    -1,
+    0,
+    0
+   ],
+   "follows": null
+  },
+  "WingTipR": {
+   "pos_m": [
+    -1.9,
+    1.1455,
+    0.7645
+   ],
+   "dir": [
+    0,
+    -1,
+    0
+   ],
+   "follows": "WingR"
+  },
+  "ThrusterL": {
+   "pos_m": [
+    0.43,
+    2.49,
+    0.48
+   ],
+   "dir": [
+    0,
+    1,
+    0
+   ],
+   "follows": null
+  },
+  "ThrusterR": {
+   "pos_m": [
+    -0.43,
+    2.49,
+    0.48
+   ],
+   "dir": [
+    0,
+    1,
+    0
+   ],
+   "follows": null
+  },
+  "LiftFL": {
+   "pos_m": [
+    0.5,
+    -1.1775,
+    0.085
+   ],
+   "dir": [
+    0,
+    0,
+    -1
+   ],
+   "follows": null
+  },
+  "LiftFR": {
+   "pos_m": [
+    -0.5,
+    -1.1775,
+    0.085
+   ],
+   "dir": [
+    0,
+    0,
+    -1
+   ],
+   "follows": null
+  },
+  "LiftRL": {
+   "pos_m": [
+    0.5,
+    1.296,
+    0.085
+   ],
+   "dir": [
+    0,
+    0,
+    -1
+   ],
+   "follows": null
+  },
+  "LiftRR": {
+   "pos_m": [
+    -0.5,
+    1.296,
+    0.085
+   ],
+   "dir": [
+    0,
+    0,
+    -1
+   ],
+   "follows": null
+  }
+ },
+ "modules": {
+  "WingL": {
+   "pivot_m": [
+    0.79,
+    0.6655000000000002,
+    0.61
+   ],
+   "rest_euler_deg": [
+    0.0,
+    0.0,
+    90.0
+   ],
+   "deploy_euler_deg": [
+    0.0,
+    -8.0,
+    0.0
+   ],
+   "deploy_offset_m": [
+    0,
+    0,
+    0
+   ],
+   "anim_s": 0.8,
+   "limits": {
+    "deploy_s": 0.8,
+    "cover_first_s": 0.25,
+    "span_m": 3.8,
+    "dihedral_deg": 8
+   }
+  },
+  "WingTipL": {
+   "pivot_m": [
+    0.79,
+    0.6655000000000002,
+    0.61
+   ],
+   "rest_euler_deg": [
+    0.0,
+    0.0,
+    90.0
+   ],
+   "deploy_euler_deg": [
+    0.0,
+    -8.0,
+    0.0
+   ],
+   "deploy_offset_m": [
+    0,
+    0,
+    0
+   ],
+   "anim_s": 0.8,
+   "limits": {
+    "deploy_s": 0.8,
+    "cover_first_s": 0.25,
+    "span_m": 3.8,
+    "dihedral_deg": 8
+   },
+   "follows": "WingL"
+  },
+  "WingCoverL": {
+   "pivot_m": [
+    0.61,
+    0.6855000000000002,
+    1.0018185865653055
+   ],
+   "rest_euler_deg": [
+    0,
+    0,
+    0
+   ],
+   "deploy_euler_deg": [
+    0,
+    0,
+    0
+   ],
+   "deploy_offset_m": [
+    0.0,
+    0.16,
+    0.012
+   ],
+   "anim_s": 0.25,
+   "limits": {}
+  },
+  "WingR": {
+   "pivot_m": [
+    -0.79,
+    0.6655000000000002,
+    0.61
+   ],
+   "rest_euler_deg": [
+    0.0,
+    0.0,
+    -90.0
+   ],
+   "deploy_euler_deg": [
+    0.0,
+    8.0,
+    0.0
+   ],
+   "deploy_offset_m": [
+    0,
+    0,
+    0
+   ],
+   "anim_s": 0.8,
+   "limits": {
+    "deploy_s": 0.8,
+    "cover_first_s": 0.25,
+    "span_m": 3.8,
+    "dihedral_deg": 8
+   }
+  },
+  "WingTipR": {
+   "pivot_m": [
+    -0.79,
+    0.6655000000000002,
+    0.61
+   ],
+   "rest_euler_deg": [
+    0.0,
+    0.0,
+    -90.0
+   ],
+   "deploy_euler_deg": [
+    0.0,
+    8.0,
+    0.0
+   ],
+   "deploy_offset_m": [
+    0,
+    0,
+    0
+   ],
+   "anim_s": 0.8,
+   "limits": {
+    "deploy_s": 0.8,
+    "cover_first_s": 0.25,
+    "span_m": 3.8,
+    "dihedral_deg": 8
+   },
+   "follows": "WingR"
+  },
+  "WingCoverR": {
+   "pivot_m": [
+    -0.61,
+    0.6855000000000002,
+    1.0018185865653055
+   ],
+   "rest_euler_deg": [
+    0,
+    0,
+    0
+   ],
+   "deploy_euler_deg": [
+    0,
+    0,
+    0
+   ],
+   "deploy_offset_m": [
+    0.0,
+    0.16,
+    0.012
+   ],
+   "anim_s": 0.25,
+   "limits": {}
+  }
+ },
+ "wheel_centres_m": {
+  "frontR": [
+   -0.845,
+   -1.43,
+   0.3455
+  ],
+  "frontL": [
+   0.845,
+   -1.43,
+   0.3455
+  ],
+  "rearR": [
+   -0.85,
+   1.43,
+   0.3455
+  ],
+  "rearL": [
+   0.85,
+   1.43,
+   0.3455
+  ]
+ },
+ "seat_driver_m": [
+  0.36,
+  0.254,
+  0.47
+ ],
+ "notes": "Blender metres, origin ground midway between axles"
+}

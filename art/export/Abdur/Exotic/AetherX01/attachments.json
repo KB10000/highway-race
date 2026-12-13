@@ -1,0 +1,509 @@
+{
+ "car": "AetherX01",
+ "frame": "Roblox studs from the skin bounding-box bottom centre; nose -Z, up +Y, right +X",
+ "attachments": {
+  "WingL": {
+   "pos": [
+    -3.16,
+    2.44,
+    2.382
+   ],
+   "dir": [
+    -1,
+    0,
+    0
+   ],
+   "follows": null
+  },
+  "WingTipL": {
+   "pos": [
+    -7.6,
+    3.058,
+    4.302
+   ],
+   "dir": [
+    0,
+    0,
+    -1
+   ],
+   "follows": "WingL"
+  },
+  "WingR": {
+   "pos": [
+    3.16,
+    2.44,
+    2.382
+   ],
+   "dir": [
+    1,
+    0,
+    0
+   ],
+   "follows": null
+  },
+  "WingTipR": {
+   "pos": [
+    7.6,
+    3.058,
+    4.302
+   ],
+   "dir": [
+    0,
+    0,
+    -1
+   ],
+   "follows": "WingR"
+  },
+  "ThrusterL": {
+   "pos": [
+    -1.72,
+    1.92,
+    9.68
+   ],
+   "dir": [
+    0,
+    0,
+    1
+   ],
+   "follows": null
+  },
+  "ThrusterR": {
+   "pos": [
+    1.72,
+    1.92,
+    9.68
+   ],
+   "dir": [
+    0,
+    0,
+    1
+   ],
+   "follows": null
+  },
+  "LiftFL": {
+   "pos": [
+    -2.0,
+    0.34,
+    -4.99
+   ],
+   "dir": [
+    0,
+    -1,
+    0
+   ],
+   "follows": null
+  },
+  "LiftFR": {
+   "pos": [
+    2.0,
+    0.34,
+    -4.99
+   ],
+   "dir": [
+    0,
+    -1,
+    0
+   ],
+   "follows": null
+  },
+  "LiftRL": {
+   "pos": [
+    -2.0,
+    0.34,
+    4.904
+   ],
+   "dir": [
+    0,
+    -1,
+    0
+   ],
+   "follows": null
+  },
+  "LiftRR": {
+   "pos": [
+    2.0,
+    0.34,
+    4.904
+   ],
+   "dir": [
+    0,
+    -1,
+    0
+   ],
+   "follows": null
+  }
+ },
+ "modules": {
+  "WingL": {
+   "pivot_m": [
+    0.79,
+    0.6655000000000002,
+    0.61
+   ],
+   "rest_euler_deg": [
+    0.0,
+    0.0,
+    90.0
+   ],
+   "deploy_euler_deg": [
+    0.0,
+    -8.0,
+    0.0
+   ],
+   "deploy_offset_m": [
+    0,
+    0,
+    0
+   ],
+   "anim_s": 0.8,
+   "limits": {
+    "deploy_s": 0.8,
+    "cover_first_s": 0.25,
+    "span_m": 3.8,
+    "dihedral_deg": 8
+   },
+   "pivot": [
+    -3.16,
+    2.44,
+    2.382
+   ]
+  },
+  "WingTipL": {
+   "pivot_m": [
+    0.79,
+    0.6655000000000002,
+    0.61
+   ],
+   "rest_euler_deg": [
+    0.0,
+    0.0,
+    90.0
+   ],
+   "deploy_euler_deg": [
+    0.0,
+    -8.0,
+    0.0
+   ],
+   "deploy_offset_m": [
+    0,
+    0,
+    0
+   ],
+   "anim_s": 0.8,
+   "limits": {
+    "deploy_s": 0.8,
+    "cover_first_s": 0.25,
+    "span_m": 3.8,
+    "dihedral_deg": 8
+   },
+   "follows": "WingL",
+   "pivot": [
+    -3.16,
+    2.44,
+    2.382
+   ]
+  },
+  "WingCoverL": {
+   "pivot_m": [
+    0.61,
+    0.6855000000000002,
+    1.0018185865653055
+   ],
+   "rest_euler_deg": [
+    0,
+    0,
+    0
+   ],
+   "deploy_euler_deg": [
+    0,
+    0,
+    0
+   ],
+   "deploy_offset_m": [
+    0.0,
+    0.16,
+    0.012
+   ],
+   "anim_s": 0.25,
+   "limits": {},
+   "pivot": [
+    -2.44,
+    4.007,
+    2.462
+   ]
+  },
+  "WingR": {
+   "pivot_m": [
+    -0.79,
+    0.6655000000000002,
+    0.61
+   ],
+   "rest_euler_deg": [
+    0.0,
+    0.0,
+    -90.0
+   ],
+   "deploy_euler_deg": [
+    0.0,
+    8.0,
+    0.0
+   ],
+   "deploy_offset_m": [
+    0,
+    0,
+    0
+   ],
+   "anim_s": 0.8,
+   "limits": {
+    "deploy_s": 0.8,
+    "cover_first_s": 0.25,
+    "span_m": 3.8,
+    "dihedral_deg": 8
+   },
+   "pivot": [
+    3.16,
+    2.44,
+    2.382
+   ]
+  },
+  "WingTipR": {
+   "pivot_m": [
+    -0.79,
+    0.6655000000000002,
+    0.61
+   ],
+   "rest_euler_deg": [
+    0.0,
+    0.0,
+    -90.0
+   ],
+   "deploy_euler_deg": [
+    0.0,
+    8.0,
+    0.0
+   ],
+   "deploy_offset_m": [
+    0,
+    0,
+    0
+   ],
+   "anim_s": 0.8,
+   "limits": {
+    "deploy_s": 0.8,
+    "cover_first_s": 0.25,
+    "span_m": 3.8,
+    "dihedral_deg": 8
+   },
+   "follows": "WingR",
+   "pivot": [
+    3.16,
+    2.44,
+    2.382
+   ]
+  },
+  "WingCoverR": {
+   "pivot_m": [
+    -0.61,
+    0.6855000000000002,
+    1.0018185865653055
+   ],
+   "rest_euler_deg": [
+    0,
+    0,
+    0
+   ],
+   "deploy_euler_deg": [
+    0,
+    0,
+    0
+   ],
+   "deploy_offset_m": [
+    0.0,
+    0.16,
+    0.012
+   ],
+   "anim_s": 0.25,
+   "limits": {},
+   "pivot": [
+    2.44,
+    4.007,
+    2.462
+   ]
+  }
+ },
+ "wheels": {
+  "frontR": [
+   3.38,
+   1.382,
+   -6.0
+  ],
+  "frontL": [
+   -3.38,
+   1.382,
+   -6.0
+  ],
+  "rearR": [
+   3.4,
+   1.382,
+   5.44
+  ],
+  "rearL": [
+   -3.4,
+   1.382,
+   5.44
+  ]
+ },
+ "driverSeat": [
+  -1.44,
+  1.88,
+  0.736
+ ],
+ "partCentres": {
+  "Body": [
+   -0.0,
+   2.532,
+   -0.14
+  ],
+  "Glass": [
+   -0.0,
+   3.448,
+   0.881
+  ],
+  "Wheels": [
+   -0.0,
+   1.382,
+   -0.28
+  ],
+  "Rims": [
+   -0.0,
+   1.382,
+   -0.28
+  ],
+  "Brakes": [
+   -0.0,
+   1.382,
+   -0.28
+  ],
+  "Calipers": [
+   -0.0,
+   1.802,
+   0.14
+  ],
+  "WingL": [
+   -1.8,
+   2.458,
+   4.602
+  ],
+  "WingTipL": [
+   -1.24,
+   2.44,
+   6.87
+  ],
+  "WingCoverL": [
+   -2.44,
+   3.438,
+   3.742
+  ],
+  "WingR": [
+   1.8,
+   2.458,
+   4.602
+  ],
+  "WingTipR": [
+   1.24,
+   2.44,
+   6.87
+  ],
+  "WingCoverR": [
+   2.44,
+   3.438,
+   3.742
+  ],
+  "Thrusters": [
+   -0.0,
+   1.92,
+   9.202
+  ],
+  "ThrusterCores": [
+   -0.0,
+   1.92,
+   9.608
+  ],
+  "LiftPods": [
+   -0.0,
+   0.42,
+   -0.043
+  ],
+  "LiftGlow": [
+   -0.0,
+   0.388,
+   -0.043
+  ],
+  "FutureGlow": [
+   -0.0,
+   1.251,
+   -2.028
+  ],
+  "CabinGlow": [
+   -0.78,
+   2.435,
+   -1.09
+  ],
+  "CabinTrim": [
+   -1.44,
+   1.888,
+   -0.146
+  ],
+  "Headlights": [
+   -0.0,
+   1.376,
+   -9.068
+  ],
+  "Taillights": [
+   -0.0,
+   3.13,
+   6.255
+  ],
+  "Trim": [
+   -0.0,
+   2.607,
+   -0.13
+  ],
+  "Chrome": [
+   -0.0,
+   2.718,
+   -2.738
+  ],
+  "Spoiler": [
+   -0.0,
+   2.078,
+   9.336
+  ],
+  "GrilleMesh": [
+   -0.0,
+   0.94,
+   -9.86
+  ],
+  "Accents": [
+   -0.0,
+   1.07,
+   0.0
+  ],
+  "Interior": [
+   -0.0,
+   2.499,
+   0.779
+  ],
+  "InteriorTrim": [
+   -0.0,
+   1.908,
+   -0.048
+  ],
+  "Screens": [
+   -0.0,
+   2.477,
+   -0.464
+  ]
+ },
+ "euler_note": "module euler degrees are Blender XYZ about the pivot; Roblox axis map X->-X, Y->Z, Z->Y"
+}

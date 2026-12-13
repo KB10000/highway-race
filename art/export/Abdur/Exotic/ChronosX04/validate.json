@@ -1,0 +1,285 @@
+{
+ "vehicle": "ChronosX04",
+ "brief": "CHRONOS",
+ "lod0_tris": 42514,
+ "parts": {
+  "Body": {
+   "tris": 18094,
+   "degenerate_faces": 0,
+   "open_edges": 234,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 214
+  },
+  "Glass": {
+   "tris": 1352,
+   "degenerate_faces": 0,
+   "open_edges": 250,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Wheels": {
+   "tris": 3072,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Rims": {
+   "tris": 2288,
+   "degenerate_faces": 0,
+   "open_edges": 640,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 56
+  },
+  "Brakes": {
+   "tris": 560,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 8
+  },
+  "Calipers": {
+   "tris": 48,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "ChronoRecess": {
+   "tris": 156,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 2
+  },
+  "ChronoBezel": {
+   "tris": 384,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "ChronoCore": {
+   "tris": 428,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 2
+  },
+  "ChronoCoilL": {
+   "tris": 168,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "ChronoCoilR": {
+   "tris": 168,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "RearLampRings": {
+   "tris": 480,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "FutureGlow": {
+   "tris": 1220,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "CabinGlow": {
+   "tris": 168,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "CabinTrim": {
+   "tris": 348,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 2
+  },
+  "Headlights": {
+   "tris": 424,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 8
+  },
+  "Taillights": {
+   "tris": 6,
+   "degenerate_faces": 0,
+   "open_edges": 8,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Trim": {
+   "tris": 3652,
+   "degenerate_faces": 0,
+   "open_edges": 818,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 4
+  },
+  "Chrome": {
+   "tris": 5188,
+   "degenerate_faces": 0,
+   "open_edges": 352,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 16
+  },
+  "Spoiler": {
+   "tris": 98,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "GrilleMesh": {
+   "tris": 1036,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Interior": {
+   "tris": 2500,
+   "degenerate_faces": 0,
+   "open_edges": 116,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 30
+  },
+  "InteriorTrim": {
+   "tris": 344,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 2
+  },
+  "Screens": {
+   "tris": 332,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 8
+  }
+ },
+ "dimensions": {
+  "length": {
+   "model_m": 4.67,
+   "target_m": 4.67,
+   "diff_pct": 0.0
+  },
+  "width": {
+   "model_m": 1.98,
+   "target_m": 1.98,
+   "diff_pct": 0.0
+  },
+  "height": {
+   "model_m": 1.2699,
+   "target_m": 1.27,
+   "diff_pct": -0.0
+  }
+ },
+ "wheelbase_m": 2.72,
+ "wheel_envelope_m": 1.975,
+ "deployed_envelopes_m": {
+  "ChronoCore": {
+   "min": [
+    -0.207,
+    2.368,
+    0.363
+   ],
+   "max": [
+    0.207,
+    2.386,
+    0.777
+   ]
+  },
+  "ChronoCoilL": {
+   "min": [
+    0.9,
+    0.682,
+    0.316
+   ],
+   "max": [
+    0.936,
+    0.942,
+    0.539
+   ]
+  },
+  "ChronoCoilR": {
+   "min": [
+    -0.936,
+    0.682,
+    0.316
+   ],
+   "max": [
+    -0.9,
+    0.942,
+    0.539
+   ]
+  }
+ },
+ "issues": [],
+ "notes": [
+  "height includes everything at rest (HAVOC: stowed turret); width = Body shell, mirrors excluded",
+  "trim / lamp / badge shells are open single-sided parts wound outward (kit convention)"
+ ]
+}

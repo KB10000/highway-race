@@ -1,0 +1,436 @@
+{
+ "car": "HavocX02",
+ "frame": "Roblox studs from the skin bounding-box bottom centre; nose -Z, up +Y, right +X",
+ "attachments": {
+  "TurretYaw": {
+   "pos": [
+    -0.0,
+    5.8,
+    1.06
+   ],
+   "dir": [
+    0,
+    1,
+    0
+   ],
+   "follows": null
+  },
+  "TurretPitch": {
+   "pos": [
+    -0.0,
+    6.28,
+    1.06
+   ],
+   "dir": [
+    -1,
+    0,
+    0
+   ],
+   "follows": "TurretYaw"
+  },
+  "RayMuzzle": {
+   "pos": [
+    -0.0,
+    6.28,
+    -0.74
+   ],
+   "dir": [
+    0,
+    0,
+    -1
+   ],
+   "follows": "TurretPitch"
+  },
+  "LaserL": {
+   "pos": [
+    -2.2,
+    2.88,
+    -10.5
+   ],
+   "dir": [
+    0,
+    0,
+    -1
+   ],
+   "follows": null
+  },
+  "LaserR": {
+   "pos": [
+    2.2,
+    2.88,
+    -10.5
+   ],
+   "dir": [
+    0,
+    0,
+    -1
+   ],
+   "follows": null
+  },
+  "MissileL": {
+   "pos": [
+    -2.76,
+    4.014,
+    5.62
+   ],
+   "dir": [
+    0,
+    0.98,
+    -0.2
+   ],
+   "follows": null
+  },
+  "MissileR": {
+   "pos": [
+    2.76,
+    4.014,
+    5.62
+   ],
+   "dir": [
+    0,
+    0.98,
+    -0.2
+   ],
+   "follows": null
+  }
+ },
+ "modules": {
+  "TurretYaw": {
+   "pivot_m": [
+    0.0,
+    0.31000000000000005,
+    1.45
+   ],
+   "rest_euler_deg": [
+    0,
+    0,
+    0
+   ],
+   "deploy_euler_deg": [
+    0,
+    0,
+    0
+   ],
+   "deploy_offset_m": [
+    0,
+    0,
+    0
+   ],
+   "anim_s": 0.8,
+   "limits": {
+    "yaw_deg": [
+     -170,
+     170
+    ],
+    "slew_deg_s": 180
+   },
+   "pivot": [
+    -0.0,
+    5.8,
+    1.06
+   ]
+  },
+  "TurretPitch": {
+   "pivot_m": [
+    0.0,
+    0.31000000000000005,
+    1.5699999999999998
+   ],
+   "rest_euler_deg": [
+    0,
+    0,
+    0
+   ],
+   "deploy_euler_deg": [
+    0,
+    0,
+    0
+   ],
+   "deploy_offset_m": [
+    0,
+    0,
+    0
+   ],
+   "anim_s": 0.8,
+   "limits": {
+    "pitch_deg": [
+     -4,
+     32
+    ],
+    "slew_deg_s": 90
+   },
+   "pivot": [
+    -0.0,
+    6.28,
+    1.06
+   ]
+  },
+  "TurretRings": {
+   "pivot_m": [
+    0.0,
+    0.31000000000000005,
+    1.5699999999999998
+   ],
+   "rest_euler_deg": [
+    0,
+    0,
+    0
+   ],
+   "deploy_euler_deg": [
+    0,
+    0,
+    0
+   ],
+   "deploy_offset_m": [
+    0,
+    0,
+    0
+   ],
+   "anim_s": 0.8,
+   "limits": {},
+   "follows": "TurretPitch",
+   "pivot": [
+    -0.0,
+    6.28,
+    1.06
+   ]
+  },
+  "MissileLidL": {
+   "pivot_m": [
+    0.5399999999999999,
+    1.6099999999999999,
+    1.0003694111387937
+   ],
+   "rest_euler_deg": [
+    0,
+    0,
+    0
+   ],
+   "deploy_euler_deg": [
+    0.0,
+    -70.0,
+    0.0
+   ],
+   "deploy_offset_m": [
+    0,
+    0,
+    0
+   ],
+   "anim_s": 0.35,
+   "limits": {
+    "open_deg": 70
+   },
+   "pivot": [
+    -2.16,
+    4.001,
+    6.26
+   ]
+  },
+  "MissileLidR": {
+   "pivot_m": [
+    -0.5399999999999999,
+    1.6099999999999999,
+    1.0003694111387937
+   ],
+   "rest_euler_deg": [
+    0,
+    0,
+    0
+   ],
+   "deploy_euler_deg": [
+    0.0,
+    70.0,
+    0.0
+   ],
+   "deploy_offset_m": [
+    0,
+    0,
+    0
+   ],
+   "anim_s": 0.35,
+   "limits": {
+    "open_deg": 70
+   },
+   "pivot": [
+    2.16,
+    4.001,
+    6.26
+   ]
+  }
+ },
+ "wheels": {
+  "frontR": [
+   3.6,
+   1.586,
+   -6.22
+  ],
+  "frontL": [
+   -3.6,
+   1.586,
+   -6.22
+  ],
+  "rearR": [
+   3.64,
+   1.586,
+   5.86
+  ],
+  "rearL": [
+   -3.64,
+   1.586,
+   5.86
+  ]
+ },
+ "driverSeat": [
+  -1.44,
+  2.32,
+  0.836
+ ],
+ "partCentres": {
+  "Body": [
+   -0.0,
+   3.333,
+   0.02
+  ],
+  "Glass": [
+   -0.0,
+   4.808,
+   0.896
+  ],
+  "Wheels": [
+   -0.0,
+   1.586,
+   -0.18
+  ],
+  "Rims": [
+   -0.0,
+   1.586,
+   -0.18
+  ],
+  "Brakes": [
+   -0.0,
+   1.586,
+   -0.18
+  ],
+  "Calipers": [
+   -0.0,
+   2.006,
+   0.24
+  ],
+  "ArmorPlates": [
+   -0.0,
+   2.461,
+   -0.767
+  ],
+  "HeatVents": [
+   -0.0,
+   3.974,
+   5.872
+  ],
+  "HeatStrip": [
+   -0.0,
+   3.988,
+   6.378
+  ],
+  "TurretYaw": [
+   -0.0,
+   6.095,
+   1.06
+  ],
+  "TurretPitch": [
+   -0.0,
+   6.28,
+   0.62
+  ],
+  "TurretRings": [
+   -0.0,
+   6.28,
+   -0.478
+  ],
+  "LaserHousings": [
+   -0.0,
+   2.88,
+   -10.3
+  ],
+  "LaserLenses": [
+   -0.0,
+   2.88,
+   -10.468
+  ],
+  "MissileLidL": [
+   -2.76,
+   3.935,
+   6.26
+  ],
+  "MissileLidR": [
+   2.76,
+   3.935,
+   6.26
+  ],
+  "MissileCapsules": [
+   -0.0,
+   3.794,
+   6.26
+  ],
+  "FutureGlow": [
+   -0.0,
+   2.017,
+   -2.088
+  ],
+  "CabinGlow": [
+   -0.78,
+   3.466,
+   -0.832
+  ],
+  "CabinTrim": [
+   -0.0,
+   3.298,
+   0.688
+  ],
+  "Headlights": [
+   -0.0,
+   2.49,
+   -10.361
+  ],
+  "Taillights": [
+   -0.0,
+   4.022,
+   6.566
+  ],
+  "Trim": [
+   -0.0,
+   3.324,
+   0.028
+  ],
+  "Chrome": [
+   -0.0,
+   4.154,
+   -2.636
+  ],
+  "GrilleMesh": [
+   -0.0,
+   2.36,
+   -10.384
+  ],
+  "Accents": [
+   -0.0,
+   1.844,
+   0.0
+  ],
+  "Interior": [
+   -0.0,
+   3.307,
+   0.786
+  ],
+  "InteriorTrim": [
+   -0.0,
+   2.811,
+   -0.124
+  ],
+  "Screens": [
+   -0.0,
+   3.492,
+   -0.362
+  ]
+ },
+ "euler_note": "module euler degrees are Blender XYZ about the pivot; Roblox axis map X->-X, Y->Z, Z->Y"
+}

@@ -1,0 +1,103 @@
+{
+ "car": "NullX03",
+ "attachments": {
+  "PhaseCore": {
+   "pos_m": [
+    0.0,
+    1.9795,
+    0.43
+   ],
+   "dir": [
+    0,
+    1,
+    0
+   ],
+   "follows": null
+  },
+  "PhaseRing32": {
+   "pos_m": [
+    0.0,
+    -0.899,
+    0.4
+   ],
+   "dir": [
+    0,
+    0,
+    1
+   ],
+   "follows": null
+  },
+  "PhaseRing69": {
+   "pos_m": [
+    0.0,
+    0.9695,
+    0.4
+   ],
+   "dir": [
+    0,
+    0,
+    1
+   ],
+   "follows": null
+  }
+ },
+ "modules": {
+  "PhaseCore": {
+   "pivot_m": [
+    0.0,
+    1.9794999999999994,
+    0.43
+   ],
+   "rest_euler_deg": [
+    0,
+    0,
+    0
+   ],
+   "deploy_euler_deg": [
+    0,
+    0,
+    0
+   ],
+   "deploy_offset_m": [
+    0,
+    0,
+    0
+   ],
+   "anim_s": 0.65,
+   "limits": {
+    "pulse_hz": [
+     0.5,
+     2.0
+    ]
+   }
+  }
+ },
+ "wheel_centres_m": {
+  "frontR": [
+   -0.85,
+   -1.485,
+   0.3479
+  ],
+  "frontL": [
+   0.85,
+   -1.485,
+   0.3479
+  ],
+  "rearR": [
+   -0.85,
+   1.485,
+   0.3479
+  ],
+  "rearL": [
+   0.85,
+   1.485,
+   0.3479
+  ]
+ },
+ "seat_driver_m": [
+  0.327,
+  0.342,
+  0.445
+ ],
+ "notes": "Blender metres, origin ground midway between axles"
+}

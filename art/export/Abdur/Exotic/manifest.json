@@ -1,0 +1,842 @@
+{
+ "cars": {
+  "AetherX01": {
+   "stages": {
+    "build": "done",
+    "validate": "done",
+    "lod": "done",
+    "export": "done"
+   },
+   "spec": {
+    "NAME": "AetherX01",
+    "L": 4.85,
+    "W": 2.02,
+    "H": 1.16,
+    "WB": 2.86,
+    "TRACK_F": 1.69,
+    "TRACK_R": 1.7,
+    "TYRE_R": 0.34550000000000003,
+    "TYRE_W": 0.245,
+    "FRONT_OH": 0.96,
+    "TYRE_W_REAR": 0.305,
+    "split_y": 0.7625000000000002
+   },
+   "inputs": {
+    "carkit_abdur.py": "9431c6cc8484f6a8",
+    "exotic_kit_abdur.py": "7e762dd7838a97cd",
+    "render_car_abdur.py": "c82d600e5ab7b28d",
+    "build_exotic_batch.py": "28d8713ea7e81de3",
+    "script": "3c8af6d88feb1f1d"
+   },
+   "lod0_tris": 39202,
+   "issues": [],
+   "lods": {
+    "LOD0": {
+     "tris": 39202,
+     "fbx": "art/export/Abdur/Exotic/AetherX01/AetherX01_LOD0.fbx",
+     "sha": "41152f5e59023298",
+     "round_trip": {
+      "size_xyz": [
+       8.046,
+       19.84,
+       4.654
+      ],
+      "parts": [
+       "Accents",
+       "Body",
+       "Brakes",
+       "CabinGlow",
+       "CabinTrim",
+       "Calipers",
+       "Chrome",
+       "FutureGlow",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "InteriorTrim",
+       "LiftGlow",
+       "LiftPods",
+       "RearGlass",
+       "Rims",
+       "Screens",
+       "Spoiler",
+       "Taillights",
+       "ThrusterCores",
+       "Thrusters",
+       "Trim",
+       "Wheels",
+       "WingCoverL",
+       "WingCoverR",
+       "WingL",
+       "WingR",
+       "WingTipL",
+       "WingTipR"
+      ],
+      "tris": 39202,
+      "length_check": "MISMATCH"
+     }
+    },
+    "LOD1": {
+     "tris": 29322,
+     "fbx": "art/export/Abdur/Exotic/AetherX01/AetherX01_LOD1.fbx",
+     "sha": "f6d85653f627ffbe",
+     "round_trip": {
+      "size_xyz": [
+       8.045,
+       19.84,
+       4.654
+      ],
+      "parts": [
+       "Accents",
+       "Body",
+       "Brakes",
+       "CabinGlow",
+       "CabinTrim",
+       "Calipers",
+       "Chrome",
+       "FutureGlow",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "InteriorTrim",
+       "LiftGlow",
+       "LiftPods",
+       "RearGlass",
+       "Rims",
+       "Screens",
+       "Spoiler",
+       "Taillights",
+       "ThrusterCores",
+       "Thrusters",
+       "Trim",
+       "Wheels",
+       "WingCoverL",
+       "WingCoverR",
+       "WingL",
+       "WingR",
+       "WingTipL",
+       "WingTipR"
+      ],
+      "tris": 29314,
+      "length_check": "MISMATCH"
+     }
+    },
+    "LOD2": {
+     "tris": 11837,
+     "fbx": "art/export/Abdur/Exotic/AetherX01/AetherX01_LOD2.fbx",
+     "sha": "aa31b630f8c6ddf2",
+     "round_trip": {
+      "size_xyz": [
+       8.047,
+       19.84,
+       4.651
+      ],
+      "parts": [
+       "Accents",
+       "Body",
+       "Brakes",
+       "CabinGlow",
+       "CabinTrim",
+       "Calipers",
+       "Chrome",
+       "FutureGlow",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "InteriorTrim",
+       "LiftGlow",
+       "LiftPods",
+       "RearGlass",
+       "Rims",
+       "Screens",
+       "Spoiler",
+       "Taillights",
+       "ThrusterCores",
+       "Thrusters",
+       "Trim",
+       "Wheels",
+       "WingCoverL",
+       "WingCoverR",
+       "WingL",
+       "WingR",
+       "WingTipL",
+       "WingTipR"
+      ],
+      "tris": 11772,
+      "length_check": "MISMATCH"
+     }
+    },
+    "LOD3": {
+     "tris": 2938,
+     "fbx": "art/export/Abdur/Exotic/AetherX01/AetherX01_LOD3.fbx",
+     "sha": "901878e1d2706f5b",
+     "round_trip": {
+      "size_xyz": [
+       8.06,
+       19.865,
+       4.633
+      ],
+      "parts": [
+       "Accents",
+       "Body",
+       "Brakes",
+       "CabinGlow",
+       "CabinTrim",
+       "Calipers",
+       "Chrome",
+       "FutureGlow",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "InteriorTrim",
+       "LiftGlow",
+       "LiftPods",
+       "RearGlass",
+       "Rims",
+       "Screens",
+       "Spoiler",
+       "Taillights",
+       "ThrusterCores",
+       "Thrusters",
+       "Trim",
+       "Wheels",
+       "WingCoverL",
+       "WingCoverR",
+       "WingL",
+       "WingR",
+       "WingTipL",
+       "WingTipR"
+      ],
+      "tris": 2722,
+      "length_check": "MISMATCH"
+     }
+    }
+   },
+   "PASS_EXPORT": false,
+   "PASS_VISUAL": "pending human review",
+   "PASS_STUDIO": false,
+   "status": "STAGING_ONLY"
+  },
+  "HavocX02": {
+   "stages": {
+    "build": "done",
+    "validate": "done",
+    "lod": "done",
+    "export": "done"
+   },
+   "spec": {
+    "NAME": "HavocX02",
+    "L": 5.2,
+    "W": 2.18,
+    "H": 1.67,
+    "WB": 3.02,
+    "TRACK_F": 1.8,
+    "TRACK_R": 1.82,
+    "TYRE_R": 0.39649999999999996,
+    "TYRE_W": 0.285,
+    "FRONT_OH": 1.04,
+    "TYRE_W_REAR": 0.285,
+    "split_y": 0.6739999999999999
+   },
+   "inputs": {
+    "carkit_abdur.py": "9431c6cc8484f6a8",
+    "exotic_kit_abdur.py": "7e762dd7838a97cd",
+    "render_car_abdur.py": "c82d600e5ab7b28d",
+    "build_exotic_batch.py": "28d8713ea7e81de3",
+    "script": "3132580d98af5b31"
+   },
+   "lod0_tris": 41352,
+   "issues": [
+    "Trim: degenerate 22 loose 0"
+   ],
+   "lods": {
+    "LOD0": {
+     "tris": 41352,
+     "fbx": "art/export/Abdur/Exotic/HavocX02/HavocX02_LOD0.fbx",
+     "sha": "582a93a943b49d04",
+     "round_trip": {
+      "size_xyz": [
+       8.873,
+       21.24,
+       6.64
+      ],
+      "parts": [
+       "Accents",
+       "ArmorPlates",
+       "Body",
+       "Brakes",
+       "CabinGlow",
+       "CabinTrim",
+       "Calipers",
+       "Chrome",
+       "FutureGlow",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "HeatStrip",
+       "HeatVents",
+       "Interior",
+       "InteriorTrim",
+       "LaserHousings",
+       "LaserLenses",
+       "MissileCapsules",
+       "MissileLidL",
+       "MissileLidR",
+       "RearGlass",
+       "Rims",
+       "Screens",
+       "Taillights",
+       "Trim",
+       "TurretPitch",
+       "TurretRings",
+       "TurretYaw",
+       "Wheels"
+      ],
+      "tris": 41352,
+      "length_check": "MISMATCH"
+     }
+    },
+    "LOD1": {
+     "tris": 29329,
+     "fbx": "art/export/Abdur/Exotic/HavocX02/HavocX02_LOD1.fbx",
+     "sha": "56fcf16776522238",
+     "round_trip": {
+      "size_xyz": [
+       8.873,
+       21.24,
+       6.64
+      ],
+      "parts": [
+       "Accents",
+       "ArmorPlates",
+       "Body",
+       "Brakes",
+       "CabinGlow",
+       "CabinTrim",
+       "Calipers",
+       "Chrome",
+       "FutureGlow",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "HeatStrip",
+       "HeatVents",
+       "Interior",
+       "InteriorTrim",
+       "LaserHousings",
+       "LaserLenses",
+       "MissileCapsules",
+       "MissileLidL",
+       "MissileLidR",
+       "RearGlass",
+       "Rims",
+       "Screens",
+       "Taillights",
+       "Trim",
+       "TurretPitch",
+       "TurretRings",
+       "TurretYaw",
+       "Wheels"
+      ],
+      "tris": 29319,
+      "length_check": "MISMATCH"
+     }
+    },
+    "LOD2": {
+     "tris": 11780,
+     "fbx": "art/export/Abdur/Exotic/HavocX02/HavocX02_LOD2.fbx",
+     "sha": "b9aec0b4c04b3c92",
+     "round_trip": {
+      "size_xyz": [
+       8.886,
+       21.24,
+       6.635
+      ],
+      "parts": [
+       "Accents",
+       "ArmorPlates",
+       "Body",
+       "Brakes",
+       "CabinGlow",
+       "CabinTrim",
+       "Calipers",
+       "Chrome",
+       "FutureGlow",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "HeatStrip",
+       "HeatVents",
+       "Interior",
+       "InteriorTrim",
+       "LaserHousings",
+       "LaserLenses",
+       "MissileCapsules",
+       "MissileLidL",
+       "MissileLidR",
+       "RearGlass",
+       "Rims",
+       "Screens",
+       "Taillights",
+       "Trim",
+       "TurretPitch",
+       "TurretRings",
+       "TurretYaw",
+       "Wheels"
+      ],
+      "tris": 11697,
+      "length_check": "MISMATCH"
+     }
+    },
+    "LOD3": {
+     "tris": 2927,
+     "fbx": "art/export/Abdur/Exotic/HavocX02/HavocX02_LOD3.fbx",
+     "sha": "76ad2d3685de2c9f",
+     "round_trip": {
+      "size_xyz": [
+       8.896,
+       21.24,
+       6.569
+      ],
+      "parts": [
+       "Accents",
+       "ArmorPlates",
+       "Body",
+       "Brakes",
+       "CabinGlow",
+       "CabinTrim",
+       "Calipers",
+       "Chrome",
+       "FutureGlow",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "HeatStrip",
+       "HeatVents",
+       "Interior",
+       "InteriorTrim",
+       "LaserHousings",
+       "LaserLenses",
+       "MissileCapsules",
+       "MissileLidL",
+       "MissileLidR",
+       "RearGlass",
+       "Rims",
+       "Screens",
+       "Taillights",
+       "Trim",
+       "TurretPitch",
+       "TurretRings",
+       "TurretYaw",
+       "Wheels"
+      ],
+      "tris": 2737,
+      "length_check": "MISMATCH"
+     }
+    }
+   },
+   "PASS_EXPORT": false,
+   "PASS_VISUAL": "pending human review",
+   "PASS_STUDIO": false,
+   "status": "STAGING_ONLY"
+  },
+  "NullX03": {
+   "stages": {
+    "build": "done",
+    "validate": "done",
+    "lod": "done",
+    "export": "done"
+   },
+   "spec": {
+    "NAME": "NullX03",
+    "L": 5.05,
+    "W": 2.04,
+    "H": 1.04,
+    "WB": 2.97,
+    "TRACK_F": 1.7,
+    "TRACK_R": 1.7,
+    "TYRE_R": 0.34795,
+    "TYRE_W": 0.255,
+    "FRONT_OH": 1.03,
+    "TYRE_W_REAR": 0.325,
+    "split_y": 0.8180000000000001
+   },
+   "inputs": {
+    "carkit_abdur.py": "9431c6cc8484f6a8",
+    "exotic_kit_abdur.py": "7e762dd7838a97cd",
+    "render_car_abdur.py": "c82d600e5ab7b28d",
+    "build_exotic_batch.py": "28d8713ea7e81de3",
+    "script": "646d7b6c40217262"
+   },
+   "lod0_tris": 36094,
+   "issues": [],
+   "lods": {
+    "LOD0": {
+     "tris": 36094,
+     "fbx": "art/export/Abdur/Exotic/NullX03/NullX03_LOD0.fbx",
+     "sha": "4500b63159fce768",
+     "round_trip": {
+      "size_xyz": [
+       8.16,
+       20.72,
+       4.176
+      ],
+      "parts": [
+       "Body",
+       "Brakes",
+       "CabinGlow",
+       "Calipers",
+       "Chrome",
+       "CoreGlass",
+       "CoreHousing",
+       "Fins",
+       "FutureGlow",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "InteriorTrim",
+       "PhaseCore",
+       "PhaseRings",
+       "RearGlass",
+       "Rims",
+       "Screens",
+       "Splitters",
+       "Taillights",
+       "Trim",
+       "Wheels"
+      ],
+      "tris": 36094,
+      "length_check": "MISMATCH"
+     }
+    },
+    "LOD1": {
+     "tris": 29248,
+     "fbx": "art/export/Abdur/Exotic/NullX03/NullX03_LOD1.fbx",
+     "sha": "372f102992362301",
+     "round_trip": {
+      "size_xyz": [
+       8.16,
+       20.72,
+       4.176
+      ],
+      "parts": [
+       "Body",
+       "Brakes",
+       "CabinGlow",
+       "Calipers",
+       "Chrome",
+       "CoreGlass",
+       "CoreHousing",
+       "Fins",
+       "FutureGlow",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "InteriorTrim",
+       "PhaseCore",
+       "PhaseRings",
+       "RearGlass",
+       "Rims",
+       "Screens",
+       "Splitters",
+       "Taillights",
+       "Trim",
+       "Wheels"
+      ],
+      "tris": 29241,
+      "length_check": "MISMATCH"
+     }
+    },
+    "LOD2": {
+     "tris": 11838,
+     "fbx": "art/export/Abdur/Exotic/NullX03/NullX03_LOD2.fbx",
+     "sha": "26eb8f8f67314bf3",
+     "round_trip": {
+      "size_xyz": [
+       8.162,
+       20.612,
+       4.175
+      ],
+      "parts": [
+       "Body",
+       "Brakes",
+       "CabinGlow",
+       "Calipers",
+       "Chrome",
+       "CoreGlass",
+       "CoreHousing",
+       "Fins",
+       "FutureGlow",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "InteriorTrim",
+       "PhaseCore",
+       "PhaseRings",
+       "RearGlass",
+       "Rims",
+       "Screens",
+       "Splitters",
+       "Taillights",
+       "Trim",
+       "Wheels"
+      ],
+      "tris": 11767,
+      "length_check": "MISMATCH"
+     }
+    },
+    "LOD3": {
+     "tris": 2934,
+     "fbx": "art/export/Abdur/Exotic/NullX03/NullX03_LOD3.fbx",
+     "sha": "1fdbdfe3ec59f707",
+     "round_trip": {
+      "size_xyz": [
+       8.182,
+       20.644,
+       4.188
+      ],
+      "parts": [
+       "Body",
+       "Brakes",
+       "CabinGlow",
+       "Calipers",
+       "Chrome",
+       "CoreGlass",
+       "CoreHousing",
+       "Fins",
+       "FutureGlow",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "InteriorTrim",
+       "PhaseCore",
+       "PhaseRings",
+       "RearGlass",
+       "Rims",
+       "Screens",
+       "Splitters",
+       "Taillights",
+       "Trim",
+       "Wheels"
+      ],
+      "tris": 2732,
+      "length_check": "MISMATCH"
+     }
+    }
+   },
+   "PASS_EXPORT": false,
+   "PASS_VISUAL": "pending human review",
+   "PASS_STUDIO": false,
+   "status": "STAGING_ONLY"
+  },
+  "ChronosX04": {
+   "stages": {
+    "build": "done",
+    "validate": "done",
+    "lod": "done",
+    "export": "done"
+   },
+   "spec": {
+    "NAME": "ChronosX04",
+    "L": 4.67,
+    "W": 1.98,
+    "H": 1.27,
+    "WB": 2.72,
+    "TRACK_F": 1.65,
+    "TRACK_R": 1.69,
+    "TYRE_R": 0.34104999999999996,
+    "TYRE_W": 0.245,
+    "FRONT_OH": 0.91,
+    "TYRE_W_REAR": 0.285,
+    "split_y": 0.9056000000000002
+   },
+   "inputs": {
+    "carkit_abdur.py": "9431c6cc8484f6a8",
+    "exotic_kit_abdur.py": "7e762dd7838a97cd",
+    "render_car_abdur.py": "c82d600e5ab7b28d",
+    "build_exotic_batch.py": "28d8713ea7e81de3",
+    "script": "e1bf7289964cd6fb"
+   },
+   "lod0_tris": 42514,
+   "issues": [],
+   "lods": {
+    "LOD0": {
+     "tris": 42514,
+     "fbx": "art/export/Abdur/Exotic/ChronosX04/ChronosX04_LOD0.fbx",
+     "sha": "bc319e52eafaa529",
+     "round_trip": {
+      "size_xyz": [
+       7.92,
+       18.784,
+       5.08
+      ],
+      "parts": [
+       "Body",
+       "Brakes",
+       "CabinGlow",
+       "CabinTrim",
+       "Calipers",
+       "Chrome",
+       "ChronoBezel",
+       "ChronoCoilL",
+       "ChronoCoilR",
+       "ChronoCore",
+       "ChronoRecess",
+       "FutureGlow",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "InteriorTrim",
+       "RearGlass",
+       "RearLampRings",
+       "Rims",
+       "Screens",
+       "Spoiler",
+       "Taillights",
+       "Trim",
+       "Wheels"
+      ],
+      "tris": 42514,
+      "length_check": "ok"
+     }
+    },
+    "LOD1": {
+     "tris": 29327,
+     "fbx": "art/export/Abdur/Exotic/ChronosX04/ChronosX04_LOD1.fbx",
+     "sha": "f94cdfcae31bc574",
+     "round_trip": {
+      "size_xyz": [
+       7.92,
+       18.784,
+       5.08
+      ],
+      "parts": [
+       "Body",
+       "Brakes",
+       "CabinGlow",
+       "CabinTrim",
+       "Calipers",
+       "Chrome",
+       "ChronoBezel",
+       "ChronoCoilL",
+       "ChronoCoilR",
+       "ChronoCore",
+       "ChronoRecess",
+       "FutureGlow",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "InteriorTrim",
+       "RearGlass",
+       "RearLampRings",
+       "Rims",
+       "Screens",
+       "Spoiler",
+       "Taillights",
+       "Trim",
+       "Wheels"
+      ],
+      "tris": 29317,
+      "length_check": "ok"
+     }
+    },
+    "LOD2": {
+     "tris": 11756,
+     "fbx": "art/export/Abdur/Exotic/ChronosX04/ChronosX04_LOD2.fbx",
+     "sha": "4e19a82d984977ee",
+     "round_trip": {
+      "size_xyz": [
+       7.92,
+       18.784,
+       5.08
+      ],
+      "parts": [
+       "Body",
+       "Brakes",
+       "CabinGlow",
+       "CabinTrim",
+       "Calipers",
+       "Chrome",
+       "ChronoBezel",
+       "ChronoCoilL",
+       "ChronoCoilR",
+       "ChronoCore",
+       "ChronoRecess",
+       "FutureGlow",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "InteriorTrim",
+       "RearGlass",
+       "RearLampRings",
+       "Rims",
+       "Screens",
+       "Spoiler",
+       "Taillights",
+       "Trim",
+       "Wheels"
+      ],
+      "tris": 11685,
+      "length_check": "ok"
+     }
+    },
+    "LOD3": {
+     "tris": 2924,
+     "fbx": "art/export/Abdur/Exotic/ChronosX04/ChronosX04_LOD3.fbx",
+     "sha": "e377a48ac6a953f5",
+     "round_trip": {
+      "size_xyz": [
+       7.922,
+       18.784,
+       5.109
+      ],
+      "parts": [
+       "Body",
+       "Brakes",
+       "CabinGlow",
+       "CabinTrim",
+       "Calipers",
+       "Chrome",
+       "ChronoBezel",
+       "ChronoCoilL",
+       "ChronoCoilR",
+       "ChronoCore",
+       "ChronoRecess",
+       "FutureGlow",
+       "Glass",
+       "GrilleMesh",
+       "Headlights",
+       "Interior",
+       "InteriorTrim",
+       "RearGlass",
+       "RearLampRings",
+       "Rims",
+       "Screens",
+       "Spoiler",
+       "Taillights",
+       "Trim",
+       "Wheels"
+      ],
+      "tris": 2673,
+      "length_check": "ok"
+     }
+    }
+   },
+   "PASS_EXPORT": true,
+   "PASS_VISUAL": "pending human review",
+   "PASS_STUDIO": false,
+   "status": "STAGING_ONLY"
+  }
+ }
+}

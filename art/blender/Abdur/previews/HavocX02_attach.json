@@ -1,0 +1,263 @@
+{
+ "car": "HavocX02",
+ "attachments": {
+  "TurretYaw": {
+   "pos_m": [
+    0.0,
+    0.31,
+    1.45
+   ],
+   "dir": [
+    0,
+    0,
+    1
+   ],
+   "follows": null
+  },
+  "TurretPitch": {
+   "pos_m": [
+    0.0,
+    0.31,
+    1.57
+   ],
+   "dir": [
+    1,
+    0,
+    0
+   ],
+   "follows": "TurretYaw"
+  },
+  "RayMuzzle": {
+   "pos_m": [
+    0.0,
+    -0.14,
+    1.57
+   ],
+   "dir": [
+    0,
+    -1,
+    0
+   ],
+   "follows": "TurretPitch"
+  },
+  "LaserL": {
+   "pos_m": [
+    0.55,
+    -2.5799,
+    0.72
+   ],
+   "dir": [
+    0,
+    -1,
+    0
+   ],
+   "follows": null
+  },
+  "LaserR": {
+   "pos_m": [
+    -0.55,
+    -2.5799,
+    0.72
+   ],
+   "dir": [
+    0,
+    -1,
+    0
+   ],
+   "follows": null
+  },
+  "MissileL": {
+   "pos_m": [
+    0.69,
+    1.45,
+    1.0034
+   ],
+   "dir": [
+    0,
+    -0.2,
+    0.98
+   ],
+   "follows": null
+  },
+  "MissileR": {
+   "pos_m": [
+    -0.69,
+    1.45,
+    1.0034
+   ],
+   "dir": [
+    0,
+    -0.2,
+    0.98
+   ],
+   "follows": null
+  }
+ },
+ "modules": {
+  "TurretYaw": {
+   "pivot_m": [
+    0.0,
+    0.31000000000000005,
+    1.45
+   ],
+   "rest_euler_deg": [
+    0,
+    0,
+    0
+   ],
+   "deploy_euler_deg": [
+    0,
+    0,
+    0
+   ],
+   "deploy_offset_m": [
+    0,
+    0,
+    0
+   ],
+   "anim_s": 0.8,
+   "limits": {
+    "yaw_deg": [
+     -170,
+     170
+    ],
+    "slew_deg_s": 180
+   }
+  },
+  "TurretPitch": {
+   "pivot_m": [
+    0.0,
+    0.31000000000000005,
+    1.5699999999999998
+   ],
+   "rest_euler_deg": [
+    0,
+    0,
+    0
+   ],
+   "deploy_euler_deg": [
+    0,
+    0,
+    0
+   ],
+   "deploy_offset_m": [
+    0,
+    0,
+    0
+   ],
+   "anim_s": 0.8,
+   "limits": {
+    "pitch_deg": [
+     -4,
+     32
+    ],
+    "slew_deg_s": 90
+   }
+  },
+  "TurretRings": {
+   "pivot_m": [
+    0.0,
+    0.31000000000000005,
+    1.5699999999999998
+   ],
+   "rest_euler_deg": [
+    0,
+    0,
+    0
+   ],
+   "deploy_euler_deg": [
+    0,
+    0,
+    0
+   ],
+   "deploy_offset_m": [
+    0,
+    0,
+    0
+   ],
+   "anim_s": 0.8,
+   "limits": {},
+   "follows": "TurretPitch"
+  },
+  "MissileLidL": {
+   "pivot_m": [
+    0.5399999999999999,
+    1.6099999999999999,
+    1.0003694111387937
+   ],
+   "rest_euler_deg": [
+    0,
+    0,
+    0
+   ],
+   "deploy_euler_deg": [
+    0.0,
+    -70.0,
+    0.0
+   ],
+   "deploy_offset_m": [
+    0,
+    0,
+    0
+   ],
+   "anim_s": 0.35,
+   "limits": {
+    "open_deg": 70
+   }
+  },
+  "MissileLidR": {
+   "pivot_m": [
+    -0.5399999999999999,
+    1.6099999999999999,
+    1.0003694111387937
+   ],
+   "rest_euler_deg": [
+    0,
+    0,
+    0
+   ],
+   "deploy_euler_deg": [
+    0.0,
+    70.0,
+    0.0
+   ],
+   "deploy_offset_m": [
+    0,
+    0,
+    0
+   ],
+   "anim_s": 0.35,
+   "limits": {
+    "open_deg": 70
+   }
+  }
+ },
+ "wheel_centres_m": {
+  "frontR": [
+   -0.9,
+   -1.51,
+   0.3965
+  ],
+  "frontL": [
+   0.9,
+   -1.51,
+   0.3965
+  ],
+  "rearR": [
+   -0.91,
+   1.51,
+   0.3965
+  ],
+  "rearL": [
+   0.91,
+   1.51,
+   0.3965
+  ]
+ },
+ "seat_driver_m": [
+  0.36,
+  0.254,
+  0.58
+ ],
+ "notes": "Blender metres, origin ground midway between axles"
+}
