@@ -223,7 +223,9 @@ RunService:BindToRenderStep("NafisCarBodyMotion", Enum.RenderPriority.Camera.Val
 
 	-- Separate wheels: roll with the road, front pair steers.
 	local seat = car:FindFirstChildWhichIsA("VehicleSeat", true)
-	local steer = if seat then seat.SteerFloat else 0
+	-- CarController's smoothed steering (SteerInput) when this is our car; else the raw seat.
+	local steerInput = car:GetAttribute("SteerInput")
+	local steer = if typeof(steerInput) == "number" then steerInput elseif seat then seat.SteerFloat else 0
 	current.spin = (current.spin + forward / 1.2 * dt) % (math.pi * 2)
 	for _, joint in current.joints do
 		if joint.wheel then

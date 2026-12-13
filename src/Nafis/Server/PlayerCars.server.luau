@@ -511,7 +511,11 @@ local function spawnCar(player: Player)
 			gunner.Transparency = 1
 			gunner.CanCollide = false
 			gunner.Massless = true
-			gunner.CFrame = body.CFrame * CFrame.new(0, 0.2, size.Z * 0.18)
+			-- Up top in the gun holder, just behind the roof gun (Nafis 2026-11-27); a rider gets
+			-- in with the "Man the gun" prompt (Client/CarDoor -> "Gun"), so it starts disabled.
+			gunner.CFrame = body.CFrame * CFrame.new(0, size.Y / 2 + 0.3, size.Z * 0.08 + 1.6)
+			gunner.CanTouch = false
+			gunner.Disabled = true
 			gunner.Parent = car
 			local weld = Instance.new("WeldConstraint")
 			weld.Part0 = body
@@ -854,12 +858,68 @@ doorRemote.OnServerEvent:Connect(function(player: Player, action: any, target: a
 		ride(player, target :: Model)
 		return
 	end
+	if action == "Gun" then
+		-- Man the armoured SUV's roof gun: the owner's friends only (docs/turret-security).
+		-- While someone is up there only they can fire; the driver fires when it's empty.
+		local now = os.clock()
+		if now - (lastDoor[player] or 0) < 0.5 or not isPlayerCar(target) then
+			return
+		end
+		lastDoor[player] = now
+		local car = target :: Model
+		local gunner = car:FindFirstChild("GunnerSeat")
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local body = car.PrimaryPart
+		local owner = Players:GetPlayerByUserId(tonumber(car:GetAttribute(Contract.Attributes.OwnerUserId)) or 0)
+		if not gunner or not gunner:IsA("Seat") or gunner.Occupant or not humanoid or humanoid.SeatPart then
+			return
+		end
+		if not owner or owner == player or not body or not root or humanoid.Health <= 0 then
+			return
+		end
+		if ((root :: BasePart).Position - body.Position).Magnitude > ENTER_REACH + 4 then
+			return
+		end
+		local ok, isFriend = pcall(function()
+			return player:IsFriendsWith(owner.UserId)
+		end)
+		if not (ok and isFriend) then
+			return
+		end
+		gunner.Disabled = false
+		for _ = 1, 10 do
+			if gunner.Occupant == humanoid then
+				break
+			end
+			(character :: Model):PivotTo(gunner.CFrame + Vector3.new(0, 3, 0))
+			gunner:Sit(humanoid)
+			task.wait(0.2)
+		end
+		if gunner.Occupant ~= humanoid then
+			gunner.Disabled = true
+			return
+		end
+		local conn
+		conn = gunner:GetPropertyChangedSignal("Occupant"):Connect(function()
+			if gunner.Occupant ~= humanoid then
+				conn:Disconnect()
+				gunner.Disabled = true
+			end
+		end)
+		return
+	end
 	if action == "Exit" then
 		-- Riding in someone else's car: just get out (any speed under the exit limit).
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local seatPart = humanoid and humanoid.SeatPart
-		if seatPart and seatPart:IsA("Seat") and seatPart.Name == "PassengerSeat" then
+		if
+			seatPart
+			and seatPart:IsA("Seat")
+			and (seatPart.Name == "PassengerSeat" or seatPart.Name == "GunnerSeat")
+		then
 			local car = seatPart.Parent :: Model
 			local speed = tonumber(car:GetAttribute(Contract.Attributes.Speed)) or 0
 			if Contract.Units.StudsPerSecondToMph(speed) <= EXIT_MAX_MPH then

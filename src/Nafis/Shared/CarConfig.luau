@@ -649,7 +649,7 @@ local Upgrades = {
 	-- Effect per level:
 	EngineSpeed = 0.035, -- +3.5% top speed
 	EngineAccel = 0.07, -- +7% acceleration
-	GripSteer = 0.05, -- +5% steering rates
+	GripSteer = 0.045, -- +4.5% steering rates (Grip also sharpens the steering feel: CarConfig.Steering)
 	GripAccel = 0.06, -- +6% grip force
 	ArmorPerLevel = 0.1, -- -10% damage taken (adds to the car's base Armor, capped at 0.8)
 	NitroPerLevel = 0.12, -- +12% nitro boost and refill
@@ -679,12 +679,12 @@ local SEATS: { [string]: number } = {
 	CivixR = 4, -- Honda Civic Type R FL5, 2+2 (Honda lists 4)
 	MercC3 = 5, -- Mercedes C300 W206, 2+3
 	AvdiS5 = 4, -- Audi S5 coupe B8.5, 2+2
-	BmvM44 = 5, -- BMW M440i Gran Coupe, 2+3
+	BmvM44 = 4, -- BMW M440i Gran Coupe, 2+2 (Nafis)
 	KamriTRS = 5, -- Toyota Camry TRD, 2+3
 	NissonZed = 2, -- Nissan Z, 2
-	Stallion = 4, -- Mustang GT coupe, 2+2
+	Stallion = 2, -- Mustang GT coupe, 2 (Nafis)
 	BmvM3 = 5, -- BMW M3 Competition sedan, 2+3
-	Suprema = 4, -- Supra Mk4 A80, 2+2 (the A80 has small rear seats; the A90 is the 2-seater)
+	Suprema = 2, -- Supra Mk4 A80, 2 (Nafis)
 	MercC63 = 5, -- C63 AMG sedan W204, 2+3
 	AvdiRS3 = 5, -- Audi RS3 sedan, 2+3
 	Porshe991 = 4, -- Porsche 911 Carrera S 991, 2+2
@@ -695,7 +695,7 @@ local SEATS: { [string]: number } = {
 	Ferrara812 = 2, -- 812 Superfast, 2
 	McLaronP1 = 2, -- McLaren P1, 2
 	Chyron = 2, -- Bugatti Chiron, 2
-	Bastion = 7, -- armoured SUV (Suburban-based, captain chairs): driver + gunner + 5
+	Bastion = 7, -- armoured SUV (Nafis): 2 front, 4 rear (2 rows of 2), 1 roof gunner
 }
 for id, vehicle in Vehicles do
 	(vehicle :: any).Seats = SEATS[id] or 4
@@ -1173,6 +1173,56 @@ local CarConfig = {
 		MaxHeave = 0.55, -- studs the body may sink / rise
 		RoadBuzz = 0.025, -- studs of fine vibration at top speed
 		SteerDeg = 24, -- front wheel steer angle at full lock (cars with separate wheels)
+	},
+
+	-- Steering feel (Client/CarController, Nafis 2026-12-09). Keyboard steering used to jump
+	-- straight to full lock and the yaw rate jumped with it, so maxed cars (5.0 Stallion,
+	-- Grip 5) were twitchy. Now the wheel turns in and returns at a rack speed, the car's yaw
+	-- builds with a short tyre/chassis lag, and the rack slows at speed. The Grip upgrade sets
+	-- the quality: stock (level 0) = slower rack, softer lag; level 5 = quick, crisp, precise.
+	Steering = {
+		-- Loosened 2026-12-13 (play test: "too stiff and slow, even with upgrades"): leans back toward
+		-- the original instant steering while keeping the smoothing and the Grip-level scaling.
+		RateScale = 0.92, -- every car's yaw rates (CarConfig vehicles) x this
+		InRate = { Stock = 5.0, Max = 7.5 }, -- full locks per second turning in
+		OutRate = { Stock = 6.5, Max = 9.0 }, -- full locks per second returning / reversing
+		Lag = { Stock = 0.10, Max = 0.05 }, -- seconds: yaw response time constant
+		-- Cornering grip limit: yaw rate can't exceed LatAccel / speed (like tyres running out
+		-- of grip), so steering calms down as speed rises instead of staying at the low-speed
+		-- rate until near top speed. mph per second of sideways acceleration (1 g = 22); game
+		-- cars corner harder than real ones. Tuning-shop grip raises it at 3/4 strength.
+		-- Drifts are not limited (they slide on purpose).
+		LatAccel = { Stock = 85, Max = 105 },
+		TuneLatShare = 0.75,
+		HighSpeedRack = 0.80, -- share of the rack speed at top speed (calmer flat out)
+		Expo = 1.1, -- >1: the first part of the wheel's travel steers gently (keyboard + pad)
+		DriftRack = 1.8, -- rack speed x this while drifting, so counter-steer stays quick
+	},
+
+	-- Highway accidents (Server/Accidents, Client/AccidentWarning; Nafis 2026-12-13). Now and
+	-- then, ahead of a player on the beltway or a local freeway, an accident: two burning wrecks
+	-- across one or two lanes, people screaming beside them or already out on the shoulder, one
+	-- police car and an ambulance on standby. Pre-existing scenes give a CAR ACCIDENT warning as
+	-- you close in; a live crash (two traffic cars crashing just ahead) comes with no warning.
+	Accidents = {
+		CheckEvery = 20, -- seconds between rolls for each player
+		Chance = 0.10, -- per roll: about one accident every 3-4 minutes of highway driving
+		PlayerCooldown = 150, -- seconds after a player's accident before another for them
+		LiveShare = 0.35, -- share of accidents that happen live in front of the player
+		MinPlayerMph = 30, -- the player must be driving at least this fast
+		AheadMin = 1000, -- studs ahead a pre-existing scene is placed (out of view)
+		AheadMax = 1500,
+		LiveAheadMin = 200, -- studs ahead of the two traffic cars that crash live
+		LiveAheadMax = 480,
+		WarnFrom = 1100, -- studs ahead the CAR ACCIDENT warning shows
+		WarnUntil = 70, -- ... and stops (you're there)
+		Lifetime = 300, -- seconds before a scene clears (once nobody is near)
+		ClearRange = 1800, -- a scene with no player this close clears early
+		MaxScenes = 4, -- at once, server-wide
+		ResponderDelay = 20, -- live crash: seconds before police and ambulance are on scene
+		ExitMargin = 450, -- no scenes this close (along) to a beltway exit or on-ramp
+		FireSound = "rbxassetid://111280053910468", -- fire burning loop
+		Screams = { "rbxassetid://9125652432", "rbxassetid://9119446673" }, -- Pro Sound Effects
 	},
 
 	-- Touch (phones / tablets): thumbstick steering curve.

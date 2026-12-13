@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local PlayerData = require(script.Parent.PlayerData)
+local Store = require(ReplicatedStorage.Nafis.Store)
 
 local pendingCash: { [Player]: number } = {}
 
@@ -35,7 +36,22 @@ local function addCash(player: Player, amount: number)
 	end)
 end
 
-Contract.Implement("AwardCash", function(player: Player, amount: number)
+-- Earned-cash multiplier from the VIP / 2x Cash passes (attributes set by Server/Purchases).
+local function earnedMultiplier(player: Player): number
+	local m = 1
+	if player:GetAttribute("PassDoubleCash") == true then
+		m += Store.DoubleCashBonus
+	end
+	if player:GetAttribute("PassVIP") == true then
+		m += Store.VipCashBonus
+	end
+	return m
+end
+
+Contract.Implement("AwardCash", function(player: Player, amount: number, kind: string?)
+	if kind == "earned" then
+		amount = math.floor(amount * earnedMultiplier(player))
+	end
 	if PlayerData.Get(player) then
 		addCash(player, amount)
 	else
@@ -71,6 +87,28 @@ Contract.Implement("GrantCar", function(player: Player, vehicleId: string, _sour
 	end
 	return PlayerData.Update(player, function(d)
 		table.insert(d.OwnedCars, vehicleId)
+	end)
+end)
+
+-- v7: mystery box keys bought with Robux.
+Contract.Implement("GetBoxKeys", function(player: Player, boxId: string): number
+	local data = PlayerData.Get(player)
+	return if data then data.BoxKeys[boxId] or 0 else 0
+end)
+
+Contract.Implement("UseBoxKey", function(player: Player, boxId: string): boolean
+	local data = PlayerData.Get(player)
+	if not data or (data.BoxKeys[boxId] or 0) < 1 then
+		return false
+	end
+	return PlayerData.Update(player, function(d)
+		d.BoxKeys[boxId] -= 1
+	end)
+end)
+
+Contract.Implement("GrantBoxKeys", function(player: Player, boxId: string, count: number)
+	PlayerData.Update(player, function(d)
+		d.BoxKeys[boxId] = (d.BoxKeys[boxId] or 0) + count
 	end)
 end)
 

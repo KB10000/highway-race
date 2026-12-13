@@ -264,6 +264,21 @@ function UiKit.Button(props: { [string]: any }): TextButton
 	shade.Parent = button
 	local glint = UiKit.Shine(button, 8)
 	button.MouseEnter:Connect(glint)
+	-- Press feedback: the button sinks a touch while held and springs back on release, so
+	-- every UiKit button answers a click with motion (not just a colour change).
+	local press = Instance.new("UIScale")
+	press.Name = "Press"
+	press.Parent = button
+	local pressIn = TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local pressOut = TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	button.MouseButton1Down:Connect(function()
+		TweenService:Create(press, pressIn, { Scale = 0.94 }):Play()
+	end)
+	local function release()
+		TweenService:Create(press, pressOut, { Scale = 1 }):Play()
+	end
+	button.MouseButton1Up:Connect(release)
+	button.MouseLeave:Connect(release)
 	local padding = Instance.new("UIPadding")
 	padding.PaddingTop = UDim.new(0, 6)
 	padding.PaddingBottom = UDim.new(0, 6)

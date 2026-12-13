@@ -357,6 +357,11 @@ local function buildUi(state: any)
 	settings.MouseButton1Click:Connect(function()
 		openPanel("Settings")
 	end)
+	-- Robux store (Client/Store).
+	local storeButton = menuButton("STORE", "VIP · Cash · Keys", 884, 64, false) -- clears the shot title below
+	storeButton.MouseButton1Click:Connect(function()
+		openPanel("Store")
+	end)
 
 	-- Top bar: player chip and cash.
 	local chip = box(root, 700, 60, 420, 70, 0.35)

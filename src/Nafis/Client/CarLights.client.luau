@@ -236,7 +236,8 @@ local function untrack(model: Instance)
 	cars[model :: Model] = nil
 end
 
-for _, tag in { Contract.Tags.TrafficCar, Contract.Tags.PlayerCar } do
+-- AccidentVehicle: the parked ambulance at accident scenes (Server/Accidents) flashes its bar too.
+for _, tag in { Contract.Tags.TrafficCar, Contract.Tags.PlayerCar, "AccidentVehicle" } do
 	for _, model in CollectionService:GetTagged(tag) do
 		task.spawn(track, model)
 	end

@@ -16,6 +16,16 @@ local Keybinds = require(ReplicatedStorage.Shared.Keybinds)
 local STORE_NAME = "PlayerData_v1"
 local AUTOSAVE_INTERVAL = 60
 local RETRIES = 3
+-- Session lock (2026-11-27, top finding of the LihFolk vault study: a quick rejoin onto a
+-- second server could load the save before the first server's last write, then both servers
+-- save and cash / cars are lost or duplicated). The save carries _lock = { job, t }: the
+-- server holding it refreshes t on every autosave and clears it when the player leaves. A
+-- server that finds someone else's lock fresher than LOCK_TTL waits for it (LOCK_WAIT_TRIES x
+-- LOCK_WAIT seconds), then takes over a stale lock; it never overwrites a newer holder's save.
+local LOCK_TTL = AUTOSAVE_INTERVAL * 2 + 30 -- a live holder refreshes well inside this
+local LOCK_WAIT = 6
+local LOCK_WAIT_TRIES = 10
+local JOB_ID = if game.JobId ~= "" then game.JobId else "studio"
 
 export type Data = {
 	Version: number,
@@ -46,6 +56,11 @@ export type Data = {
 	Tune: { [string]: any }, -- Shared/Tuning.CarTune per car (read through Tuning.Migrate)
 	-- Spawn points the player has explored (Abdur's Shared/SpawnPoints ids -> true; Server/SpawnExplore).
 	Explored: { [string]: boolean },
+	-- Robux store (Server/Purchases): developer-product receipts already granted (PurchaseId ->
+	-- os.time, newest ~200 kept so a retried receipt is never granted twice), and mystery box
+	-- keys bought with Robux (box id -> count; Abdur's MysteryBox uses one instead of cash).
+	Receipts: { [string]: number },
+	BoxKeys: { [string]: number },
 }
 
 local DEFAULT_DATA: Data = {
@@ -73,6 +88,8 @@ local DEFAULT_DATA: Data = {
 	Paint = {},
 	Tune = {},
 	Explored = {},
+	Receipts = {},
+	BoxKeys = {},
 }
 
 type Session = {
@@ -175,20 +192,39 @@ local function withRetries<T>(label: string, fn: () -> T): (boolean, T | string)
 	return false, lastError
 end
 
-local function save(player: Player)
+local function lockedByOther(saved: any): boolean
+	local lock = type(saved) == "table" and saved._lock
+	return type(lock) == "table" and lock.job ~= JOB_ID and type(lock.t) == "number" and os.time() - lock.t < LOCK_TTL
+end
+
+-- `release`: the player is leaving, so the lock is cleared for the next server.
+-- Returns true when the save reached the DataStore.
+local function save(player: Player, release: boolean?): boolean
 	local session = sessions[player]
 	if not session or not session.canSave or not store then
-		return
+		return false
 	end
-	local snapshot = deepCopy(session.data)
+	local snapshot: any = deepCopy(session.data)
+	snapshot._lock = if release then nil else { job = JOB_ID, t = os.time() }
+	local refused = false
 	local ok = withRetries(`save {player.UserId}`, function()
-		return store:UpdateAsync(keyFor(player), function()
+		return store:UpdateAsync(keyFor(player), function(old)
+			if lockedByOther(old) then
+				refused = true
+				return nil -- another server took over this save: never overwrite it
+			end
 			return snapshot
 		end)
 	end)
-	if ok then
+	if refused then
+		warn(`[PlayerData] {player.UserId}'s save is held by another server; this server stops saving it`)
+		session.canSave = false
+		return false
+	elseif ok then
 		session.dirty = false
+		return true
 	end
+	return false
 end
 
 local function load(player: Player)
@@ -196,9 +232,34 @@ local function load(player: Player)
 	local canSave = false
 
 	if store then
-		local ok, result = withRetries(`load {player.UserId}`, function()
-			return store:GetAsync(keyFor(player))
-		end)
+		-- Claim the session lock while reading (UpdateAsync), waiting out another server's
+		-- fresh lock; a lock older than LOCK_TTL is a crashed server's and is taken over.
+		local ok, result
+		for _ = 1, LOCK_WAIT_TRIES do
+			local busy = false
+			ok, result = withRetries(`load {player.UserId}`, function()
+				return store:UpdateAsync(keyFor(player), function(old)
+					if lockedByOther(old) then
+						busy = true
+						return nil
+					end
+					local claimed = if type(old) == "table" then old else {}
+					claimed._lock = { job = JOB_ID, t = os.time() }
+					return claimed
+				end)
+			end)
+			if not ok or not busy then
+				break
+			end
+			if not player.Parent then
+				return
+			end
+			task.wait(LOCK_WAIT)
+			ok = false
+		end
+		if ok and type(result) == "table" then
+			result._lock = nil -- the lock lives in the store, not in the session's data
+		end
 		if ok then
 			data = reconcile(result)
 			canSave = true
@@ -235,7 +296,7 @@ function PlayerData.WaitForData(player: Player): Data?
 	return PlayerData.Get(player)
 end
 
--- Test account (Server/TestPerks): this session's data is never written back, so test-only
+-- Test account (for a test-only perks script): this session's data is never written back, so test-only
 -- perks (cars, cash) don't stick to the player's real save.
 function PlayerData.MarkTestSession(player: Player)
 	local session = sessions[player]
@@ -246,6 +307,20 @@ end
 
 -- Change the player's data. `mutate` edits the table in place. Returns false
 -- if the data isn't loaded.
+-- Write the player's save right now (Robux purchases: grant, then confirm only once saved).
+-- Returns true if it reached the DataStore; false if it couldn't (no store, held by another
+-- server, or every retry failed).
+function PlayerData.SaveNow(player: Player): boolean
+	return save(player)
+end
+
+-- True when this session can't save (Studio without API access): purchases are then granted
+-- without a stored receipt, which is only acceptable in Studio test purchases.
+function PlayerData.IsUnsavedSession(player: Player): boolean
+	local session = sessions[player]
+	return session ~= nil and (not session.canSave or store == nil)
+end
+
 function PlayerData.Update(player: Player, mutate: (Data) -> ()): boolean
 	local session = sessions[player]
 	if not session then
@@ -267,7 +342,7 @@ end
 -- into the data before the final snapshot is taken.
 Players.PlayerRemoving:Connect(function(player)
 	task.defer(function()
-		save(player)
+		save(player, true)
 		sessions[player] = nil
 	end)
 end)
@@ -277,7 +352,7 @@ game:BindToClose(function()
 	for player in sessions do
 		pending += 1
 		task.spawn(function()
-			save(player)
+			save(player, true)
 			pending -= 1
 		end)
 	end
@@ -291,7 +366,8 @@ task.spawn(function()
 	while true do
 		task.wait(AUTOSAVE_INTERVAL)
 		for player, session in sessions do
-			if session.dirty then
+			-- Saved every interval even when unchanged, so the session lock stays fresh.
+			if session.dirty or session.canSave then
 				task.spawn(save, player)
 			end
 		end

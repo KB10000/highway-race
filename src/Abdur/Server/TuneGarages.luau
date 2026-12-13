@@ -26,6 +26,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
+local Config = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Config"))
 local CarConfig = require(ReplicatedStorage:WaitForChild("Nafis"):WaitForChild("CarConfig"))
 local MapPlan = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("MapPlan"))
 local SafeZones = require(ReplicatedStorage:WaitForChild("Nafis"):WaitForChild("SafeZones"))
@@ -312,7 +313,7 @@ local function payday(player: Player)
 	end
 	local minutes = (os.clock() - (lastBankAt[player] or os.clock())) / 60
 	local bonusPct = math.clamp(minutes * RIDE_BONUS_PER_MIN, 0, RIDE_BONUS_MAX)
-	local base = math.floor(score / 9) -- Config ScorePerCash
+	local base = math.floor(score / Config.Scoring.ScorePerCash)
 	scoringModule.Bank(player, math.floor(base * bonusPct))
 end
 

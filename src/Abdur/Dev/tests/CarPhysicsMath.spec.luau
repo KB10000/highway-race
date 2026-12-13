@@ -137,6 +137,43 @@ local hopV = M.stepHopSpeed(0.16, 0.12, 196.2)
 check("hop reaches step + clearance", near(hopV * hopV / (2 * 196.2), 0.28, 1e-9))
 check("no negative hop", M.stepHopSpeed(-1, 0, 196.2) == 0)
 
+-- Steering rack and yaw lag (CarConfig.Steering).
+check("quality stock", M.steerQuality(0, 5) == 0)
+check("quality max", M.steerQuality(5, 5) == 1)
+check("quality clamps", M.steerQuality(9, 5) == 1)
+local wheel = 0
+for _ = 1, 6 do
+	wheel = M.steerRack(wheel, 1, 1 / 60, 3, 4)
+end
+check("rack turns in at the in rate", near(wheel, 6 * 3 / 60))
+for _ = 1, 60 do
+	wheel = M.steerRack(wheel, 1, 1 / 60, 3, 4)
+end
+check("rack reaches full lock and stops", wheel == 1)
+local crossed = 1
+local hitCentre = false
+for _ = 1, 60 do
+	crossed = M.steerRack(crossed, -1, 1 / 60, 3, 4)
+	hitCentre = hitCentre or crossed == 0
+end
+check("reversing passes through centre", hitCentre and crossed == -1)
+check("centring uses the out rate", near(M.steerRack(0.5, 0, 0.1, 3, 4), 0.1))
+check("centring never overshoots", M.steerRack(0.05, 0, 0.1, 3, 4) == 0)
+check("partial input holds", M.steerRack(0.4, 0.4, 1 / 60, 3, 4) == 0.4)
+check("easing back out of a turn uses the out rate", near(M.steerRack(1, 0.5, 0.05, 3, 4), 0.8))
+local lagged = 0
+for _ = 1, 6 do
+	lagged = M.lag(lagged, 1, 1 / 60, 0.1)
+end
+check("lag reaches 63% after one time constant", near(lagged, 1 - math.exp(-1), 1e-9))
+local slowFrames = M.lag(0, 1, 0.1, 0.1)
+local fastFrames = 0
+for _ = 1, 10 do
+	fastFrames = M.lag(fastFrames, 1, 0.01, 0.1)
+end
+check("lag is frame-rate independent", near(slowFrames, fastFrames, 1e-9))
+check("zero lag snaps", M.lag(0, 1, 1 / 60, 0) == 1)
+
 print(`{passes} passed, {failures} failed`)
 if failures > 0 then
 	error("CarPhysicsMath tests failed")

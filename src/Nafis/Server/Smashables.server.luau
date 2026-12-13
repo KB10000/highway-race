@@ -188,13 +188,63 @@ smashRemote.OnServerEvent:Connect(function(player: Player, prop: any)
 	Contract.PropSmashed:Fire(player, prop)
 end)
 
--- Jumps: the client reports a landing after air time (Client/CarController); checked
--- loosely here, then passed on as Contract.CarJumped for scoring.
+-- Jumps: the client reports a landing after air time (Client/CarController). The server no longer
+-- trusts the claim (LihFolk digest: it paid t^1.5 points for any number up to 6 s): it watches
+-- every player car ~10 times a second with a short downward raycast, records each real stretch
+-- in the air, and pays at most what it saw (plus a little for replication lag).
 local jumpRemote = Instance.new("RemoteEvent")
 jumpRemote.Name = "Nafis_Jump" -- client -> server: (airTime: number, distance: number)
 jumpRemote.Parent = remotes
 local lastJump: { [Player]: number } = {}
 local MIN_AIR, MAX_AIR = 0.6, 6
+local AIR_SAMPLE = 0.1 -- seconds between server ground checks
+local AIR_CLEARANCE = 3 -- studs of daylight under the chassis that counts as airborne
+local AIR_SLACK = 0.3 -- seconds of airtime credit for replication lag
+local REPORT_WINDOW = 1.2 -- a report must arrive this soon after the server saw the landing
+
+type AirTrack = { start: number?, from: Vector3?, done: { duration: number, distance: number, at: number }? }
+local air: { [Player]: AirTrack } = {}
+local groundParams = RaycastParams.new()
+groundParams.FilterType = Enum.RaycastFilterType.Exclude
+
+local sampleClock = 0
+game:GetService("RunService").Heartbeat:Connect(function(dt)
+	sampleClock += dt
+	if sampleClock < AIR_SAMPLE then
+		return
+	end
+	sampleClock = 0
+	local now = os.clock()
+	for _, player in Players:GetPlayers() do
+		local car = Contract.GetPlayerCar(player)
+		local body = car and car.PrimaryPart
+		local track = air[player]
+		if not track then
+			track = {}
+			air[player] = track
+		end
+		if body and car then
+			groundParams.FilterDescendantsInstances = { car, player.Character :: any }
+			local reach = body.Size.Y / 2 + AIR_CLEARANCE
+			local hit = workspace:Raycast(body.Position, Vector3.new(0, -reach, 0), groundParams)
+			if hit == nil then
+				if not track.start then
+					track.start, track.from = now, body.Position
+				end
+			elseif track.start then
+				local flat = body.Position - (track.from :: Vector3)
+				track.done = {
+					duration = now - track.start,
+					distance = Vector3.new(flat.X, 0, flat.Z).Magnitude,
+					at = now,
+				}
+				track.start, track.from = nil, nil
+			end
+		else
+			track.start, track.from = nil, nil
+		end
+	end
+end)
 
 jumpRemote.OnServerEvent:Connect(function(player: Player, airTime: any, distance: any)
 	if typeof(airTime) ~= "number" or typeof(distance) ~= "number" or airTime ~= airTime or distance ~= distance then
@@ -212,13 +262,30 @@ jumpRemote.OnServerEvent:Connect(function(player: Player, airTime: any, distance
 	if not car or car:GetAttribute(Contract.Attributes.Wrecked) then
 		return
 	end
-	lastJump[player] = now
-	-- Distance can't beat the car's top-ish speed over that time.
-	distance = math.min(distance, airTime * 400)
-	Contract.CarJumped:Fire(player, airTime, distance)
+	-- The client sees its landing a moment before the server does: wait briefly for it.
+	local track = air[player]
+	local deadline = now + 0.8
+	while track and not track.done and track.start and os.clock() < deadline do
+		task.wait(AIR_SAMPLE)
+	end
+	local seen = track and track.done
+	if not seen or os.clock() - seen.at > REPORT_WINDOW then
+		return -- the server never saw this car in the air
+	end
+	if track then
+		track.done = nil -- one payout per real jump
+	end
+	local creditTime = math.min(airTime, seen.duration + AIR_SLACK)
+	if creditTime < MIN_AIR then
+		return
+	end
+	lastJump[player] = os.clock()
+	local creditDistance = math.min(distance, seen.distance + 10)
+	Contract.CarJumped:Fire(player, creditTime, creditDistance)
 end)
 
 Players.PlayerRemoving:Connect(function(player)
 	lastSmash[player] = nil
 	lastJump[player] = nil
+	air[player] = nil
 end)

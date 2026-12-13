@@ -233,7 +233,8 @@ local function update()
 	local seat = car:FindFirstChildOfClass("VehicleSeat")
 
 	-- Steering wheel: right steer = clockwise for the driver.
-	local steer = if seat then seat.SteerFloat else 0
+	local steerInput = car:GetAttribute("SteerInput") -- CarController's smoothed steering
+	local steer = if typeof(steerInput) == "number" then steerInput elseif seat then seat.SteerFloat else 0
 	spin(current, "SteeringWheel", current.wheelPivot, steer * MAX_WHEEL_TURN)
 
 	-- Needles sweep clockwise (as the driver sees them) from lower-left.

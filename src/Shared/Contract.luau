@@ -16,7 +16,7 @@ local Highway = require(script.Parent.Highway)
 
 local Contract = {}
 
-Contract.Version = 6
+Contract.Version = 7
 Contract.Units = Units
 Contract.Highway = Highway
 
@@ -54,7 +54,7 @@ Contract.CarJumped = Signal.new() :: Signal.Signal<Player, number, number> -- (p
 -- Functions implemented by their owner with Contract.Implement and called by
 -- the other side. Calling one before it is implemented warns and does nothing.
 export type Implementations = {
-	AwardCash: (player: Player, amount: number) -> (), -- Nafis (saves)
+	AwardCash: (player: Player, amount: number, kind: string?) -> (), -- Nafis (saves)
 	ResetCar: (player: Player) -> (), -- Nafis (car); Abdur calls it on Busted
 	SlowCar: (player: Player, speedKeep: number) -> (), -- Nafis (car); Abdur calls it for spike strips
 	IsWanted: (player: Player) -> boolean, -- Abdur (police); Nafis's garage asks before swapping cars
@@ -70,6 +70,10 @@ export type Implementations = {
 	SpendCash: (player: Player, amount: number) -> boolean, -- Nafis (saves)
 	OwnsCar: (player: Player, vehicleId: string) -> boolean, -- Nafis (saves)
 	GrantCar: (player: Player, vehicleId: string, source: string) -> boolean, -- Nafis (saves)
+	-- v7: Robux store
+	UseBoxKey: (player: Player, boxId: string) -> boolean, -- Nafis (saves)
+	GrantBoxKeys: (player: Player, boxId: string, count: number) -> (), -- Nafis (saves)
+	GetBoxKeys: (player: Player, boxId: string) -> number, -- Nafis (saves)
 }
 
 local implementations: { [string]: (...any) -> ...any } = {}
@@ -98,12 +102,15 @@ local function call(name: string, ...: any)
 	return fn(...)
 end
 
-function Contract.AwardCash(player: Player, amount: number)
+-- `kind`: pass "earned" for cash the player earned by playing (runs, chases, takedowns, jobs);
+-- only that is boosted by the VIP / 2x Cash passes. Refunds, rewards and anything else: leave
+-- it out, so a refund is never multiplied.
+function Contract.AwardCash(player: Player, amount: number, kind: string?)
 	if typeof(amount) ~= "number" or amount ~= amount or amount <= 0 or amount == math.huge then
 		warn(`Contract.AwardCash ignored invalid amount {amount}`)
 		return
 	end
-	call("AwardCash", player, math.floor(amount))
+	call("AwardCash", player, math.floor(amount), if kind == "earned" then "earned" else nil)
 end
 
 function Contract.ResetCar(player: Player)
@@ -210,6 +217,30 @@ function Contract.GrantCar(player: Player, vehicleId: string, source: string): b
 		return false
 	end
 	return call("GrantCar", player, vehicleId, tostring(source)) == true
+end
+
+-- v7: mystery box keys bought with Robux (Server/Purchases). UseBoxKey takes one key for
+-- `boxId` if the player has one (true) - Abdur's MysteryBox tries it before charging cash.
+-- GrantBoxKeys gives keys back (a failed open refunds the key, not cash).
+function Contract.UseBoxKey(player: Player, boxId: string): boolean
+	if typeof(boxId) ~= "string" then
+		return false
+	end
+	return call("UseBoxKey", player, boxId) == true
+end
+
+function Contract.GrantBoxKeys(player: Player, boxId: string, count: number)
+	if typeof(boxId) ~= "string" or typeof(count) ~= "number" or count < 1 or count ~= count then
+		return
+	end
+	call("GrantBoxKeys", player, boxId, math.floor(count))
+end
+
+function Contract.GetBoxKeys(player: Player, boxId: string): number
+	if typeof(boxId) ~= "string" then
+		return 0
+	end
+	return tonumber(call("GetBoxKeys", player, boxId)) or 0
 end
 
 -- Whether police are chasing the player (1+ stars). Server-only. Until police

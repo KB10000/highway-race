@@ -226,7 +226,7 @@ function CarBuilder.BuildPlayerCar(
 	weldVisual(seat, body)
 
 	-- Passenger seats, relative to the driver's seat: front passenger mirrored across the
-	-- centre line, then a rear row (2 seats, or 3 for a 5-seater) behind it, rows further back
+	-- centre line, then a rear row (2 seats, or 3 for a 5-seater) behind it, more rows of two
 	-- for bigger vehicles.
 	local extra = math.clamp(passengers or 0, 0, 7)
 	local layout: { Vector3 } = {}
@@ -238,7 +238,9 @@ function CarBuilder.BuildPlayerCar(
 	-- Rows spaced from the car's length: a long SUV gets roomier rows than a short 2+2 coupe.
 	local rowGap = math.clamp(size.Z * 0.15, 2.2, 3.2)
 	while left > 0 do
-		local inRow = if left >= 3 and row == 1 and extra ~= 3 then math.min(left, 3) else math.min(left, 2)
+		-- A 3-across bench only for 5-seaters (2+3); bigger vehicles (the armoured SUV: 2 front,
+		-- 4 rear) get rows of two.
+		local inRow = if row == 1 and extra == 4 then 3 else math.min(left, 2)
 		local xs = if inRow == 3
 			then { 0, DRIVER_OFFSET_X, 2 * DRIVER_OFFSET_X }
 			elseif inRow == 2 then { 0.3, 2 * DRIVER_OFFSET_X - 0.3 }

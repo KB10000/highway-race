@@ -444,7 +444,17 @@ local PVP_DAMAGE_PER_MPH = 1 / 230 -- 115 mph closing = half a car's health (bef
 local PVP_MAX_DAMAGE = 0.65
 local PVP_SHOVE = 0.45 -- share of the closing speed each car is knocked back with
 local PVP_MARGIN = 1.2 -- studs of slack on the box test (cars bounce apart within a frame)
-local MAX_PLAUSIBLE_SPEED = 420 -- studs/s; anything faster is a teleport, not driving
+-- studs/s; anything faster is a teleport, not driving. From the fastest car in the roster with
+-- room for tuning and nitro (+22 %): a flat 420 threw out real crashes by tuned hypercars
+-- (the Chyron does ~417 stock). Teleports (respawn, loop) are thousands of studs/s.
+local MAX_PLAUSIBLE_SPEED = (function(): number
+	local CarConfigForCap = require(game:GetService("ReplicatedStorage").Nafis.CarConfig)
+	local topMph = 0
+	for _, vehicle in CarConfigForCap.Vehicles do
+		topMph = math.max(topMph, tonumber((vehicle :: any).MaxSpeedMph) or 0)
+	end
+	return math.max(420, Contract.Units.MphToStudsPerSecond(topMph) * 1.8)
+end)()
 local HISTORY = 0.4 -- seconds of positions kept per car
 
 local pvpRemote = Instance.new("RemoteEvent")

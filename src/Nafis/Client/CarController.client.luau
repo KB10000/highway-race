@@ -67,6 +67,8 @@ local TOGGLE_MODE_ACTION = "NafisToggleTransmission"
 local player = Players.LocalPlayer
 local crashRemote = ReplicatedStorage.Nafis:WaitForChild("Remotes"):WaitForChild("Nafis_Crash") :: RemoteEvent
 
+local STEERING = CarConfig.Steering
+
 -- A vehicle's handling, converted to studs/s once when the player gets in.
 type Stats = {
 	maxSpeed: number,
@@ -80,6 +82,11 @@ type Stats = {
 	steerRateHigh: number,
 	straightenRate: number,
 	gripAccel: number,
+	-- Steering feel from the Grip level (CarConfig.Steering): rack speeds and yaw lag.
+	steerInRate: number,
+	steerOutRate: number,
+	steerLag: number,
+	latAccel: number, -- studs/s^2: cornering grip limit (yaw rate <= latAccel / speed)
 }
 
 -- The car's handling with its Engine / Grip upgrades (UpgEngine / UpgGrip attributes).
@@ -98,6 +105,12 @@ local function makeStats(car: Model): Stats
 	engineSpeed *= tune("TuneSpeed")
 	engineAccel *= tune("TuneAccel")
 	gripSteer *= tune("TuneGrip")
+	gripSteer *= STEERING.RateScale
+	-- Stock steering is slower and softer; each Grip level makes it quicker and crisper.
+	local quality = CarPhysicsMath.steerQuality(levels.Grip, U.MaxLevel)
+	local function feel(range: { Stock: number, Max: number }): number
+		return range.Stock + (range.Max - range.Stock) * quality
+	end
 	return {
 		maxSpeed = Units.MphToStudsPerSecond(CarConfig.GameTopMph(vehicle.MaxSpeedMph * engineSpeed)),
 		topMph = vehicle.MaxSpeedMph * engineSpeed,
@@ -110,6 +123,12 @@ local function makeStats(car: Model): Stats
 		steerRateHigh = vehicle.SteerRateHigh * gripSteer,
 		straightenRate = vehicle.StraightenRate,
 		gripAccel = vehicle.GripAccel * (1 + levels.Grip * U.GripAccel),
+		steerInRate = feel(STEERING.InRate),
+		steerOutRate = feel(STEERING.OutRate),
+		steerLag = feel(STEERING.Lag),
+		latAccel = Units.MphToStudsPerSecond(
+			feel(STEERING.LatAccel) * (1 + (tune("TuneGrip") - 1) * STEERING.TuneLatShare)
+		),
 	}
 end
 
@@ -266,6 +285,8 @@ type Active = {
 	deflectUntil: number,
 	deflectRate: number,
 	driftEndedAt: number, -- os.clock() the last drift ended (softer grip just after)
+	steerWheel: number, -- -1..1, where the steering rack is (follows the input at rack speed)
+	yawSmooth: number, -- rad/s, the yaw rate after the tyre/chassis lag
 }
 
 local active: Active? = nil
@@ -507,7 +528,10 @@ local function recoverFromWreck(current: Active)
 	current.turn.MaxTorque = current.maxTorque
 	current.speed = 0
 	current.spinUntil = 0
+	preferredMode = "Auto" -- every spawn (and respawn after a wreck) starts in automatic
 	current.gearbox = Transmission.new(preferredMode)
+	current.car:SetAttribute("Transmission", preferredMode)
+	pcall(ContextActionService.SetTitle, ContextActionService, TOGGLE_MODE_ACTION, "AUTO")
 	current.wreckedAt = nil
 	current.wreckDoneSent = false
 	current.lastCrash = os.clock()
@@ -974,6 +998,10 @@ local function startDriving(humanoid: Humanoid, seat: VehicleSeat)
 	-- No jumping out of the car onto a busy highway.
 	humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
 
+	-- Every car spawn starts in the automatic gearbox (Nafis 2026-12-13), whatever the saved
+	-- default; the toggle key or Settings can still switch to Manual during the drive.
+	preferredMode = "Auto"
+
 	local current: Active = {
 		car = car,
 		body = body,
@@ -1001,6 +1029,8 @@ local function startDriving(humanoid: Humanoid, seat: VehicleSeat)
 		deflectUntil = 0,
 		deflectRate = 0,
 		driftEndedAt = -math.huge,
+		steerWheel = 0,
+		yawSmooth = 0,
 	}
 	table.insert(
 		current.connections,
@@ -1317,6 +1347,23 @@ local function step(dt: number)
 	end
 	local pulling = if dev then dev.hand else handbrake
 	local isDrifting = (drifting or pulling) and speed > DRIFT_MIN_SPEED
+	-- Steering rack (CarConfig.Steering): the wheel follows the input at rack speed instead
+	-- of jumping to full lock, slower at speed, quicker while drifting so counter-steer bites.
+	do
+		local rack = 1 - (1 - STEERING.HighSpeedRack) * math.clamp(math.abs(speed) / stats.maxSpeed, 0, 1)
+		if isDrifting or driftActive then
+			rack *= STEERING.DriftRack
+		end
+		current.steerWheel =
+			CarPhysicsMath.steerRack(current.steerWheel, steer, dt, stats.steerInRate * rack, stats.steerOutRate * rack)
+		steer = if onTouch
+			then current.steerWheel -- the touch curve already shaped the input
+			else CarPhysicsMath.steerCurve(current.steerWheel, 0, STEERING.Expo)
+		local shown = math.floor(steer * 100 + 0.5) / 100
+		if current.car:GetAttribute("SteerInput") ~= shown then
+			current.car:SetAttribute("SteerInput", shown) -- front wheels + steering wheel follow this
+		end
+	end
 	local actualLateral = body.CFrame:VectorToObjectSpace(body.AssemblyLinearVelocity).X
 	-- Surface grip: rain makes everything slippery; grass/dirt more so.
 	local rain = Lighting:GetAttribute("Rain")
@@ -1459,7 +1506,9 @@ local function step(dt: number)
 		steerRate *= 1 - (1 - TOUCH.HighSpeedSteer) * speedRatio -- calmer flat out on a phone
 	end
 	local direction = if speed >= 0 then 1 else -1
-	local yawRate = -steer * steerRate * direction
+	-- Grip-limited rate for normal driving (drifts below use the full steerRate).
+	local gripRate = if absSpeed > 1 then math.min(steerRate, stats.latAccel * grip / absSpeed) else steerRate
+	local yawRate = -steer * gripRate * direction
 	if isDrifting or easingOut then
 		-- The path carves round with the slide (a held drift keeps turning; counter-steer
 		-- opens the line), a little tighter than normal (much tighter on the handbrake);
@@ -1489,8 +1538,16 @@ local function step(dt: number)
 				local bend = roadDir:Cross(Highway.DirectionAt(along + 1)).Y -- radians per stud
 				roadYaw = bend * body.AssemblyLinearVelocity:Dot(roadDir)
 			end
-			yawRate = math.clamp(cross * stats.straightenRate + roadYaw, -steerRate, steerRate)
+			yawRate = math.clamp(cross * stats.straightenRate + roadYaw, -gripRate, gripRate)
 		end
+	end
+	-- The car's yaw builds and settles with a short lag (tyres taking a set) instead of
+	-- snapping to the steering's rate. Drifts keep their own direct response.
+	if isDrifting or easingOut then
+		current.yawSmooth = yawRate
+	else
+		current.yawSmooth = CarPhysicsMath.lag(current.yawSmooth, yawRate, dt, stats.steerLag)
+		yawRate = current.yawSmooth
 	end
 	if blownAge then
 		-- Flat tyres: constant pull plus a wobble, worse the faster you go.
