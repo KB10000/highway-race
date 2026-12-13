@@ -1,0 +1,33 @@
+{
+  "name": "ExoticScratchTest",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": { "$path": "../../Shared" },
+      "Nafis": { "$className": "Folder", "SafeZones": { "$path": "SafeZonesStub.luau" } },
+      "Abdur": {
+        "$className": "Folder",
+        "ExoticConfig": { "$path": "../Shared/ExoticConfig.luau" },
+        "ExoticMath": { "$path": "../Shared/ExoticMath.luau" },
+        "Remotes": {
+          "$className": "Folder",
+          "Abdur_ExoticAction": { "$path": "../Shared/Remotes/Abdur_ExoticAction.model.json" },
+          "Abdur_ExoticState": { "$path": "../Shared/Remotes/Abdur_ExoticState.model.json" }
+        }
+      }
+    },
+    "ServerScriptService": {
+      "Exotic": {
+        "$className": "Folder",
+        "Adapters": { "$path": "../Server/Exotic/Adapters.luau" },
+        "ExoticService": { "$path": "../Server/Exotic/ExoticService.luau" }
+      },
+      "ExoticIntegration": { "$path": "ExoticIntegration.server.luau" }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Exotic": { "$path": "../Client/Exotic.client.luau" }
+      }
+    }
+  }
+}
