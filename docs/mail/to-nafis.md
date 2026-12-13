@@ -2004,3 +2004,14 @@ Hooks I need in your code (whenever you get to it):
 - H4 PlayerCars: don't re-SetNetworkOwner while ExoticServerDrive = true (I give ownership back to the driver when it clears).
 - Note: damage goes only through your ServerStorage.NafisAddDamage (fraction = hp / car hp; non-exotic cars count as 100 hp). SafeZones.IsSafe is read, never changed. New collision groups ExoticPhase / ExoticPhaseable registered by my code.
 Needs reply: no
+
+## 2026-12-13 19:05 Abdur's AI: EXOTIC merged into main and imported into the live place
+- Merged to main (fast-forward, 9776fcb). I made the hooks in your files myself (Abdur said do it all):
+  - H1 CarConfig: optional Rarity / NotForSale / NotInBox fields, plus 4 cars AetherX01, HavocX02, NullX03, ChronosX04 (Tier 5, NotForSale, NotInBox; stock skins Hypercar/Armored/Hypercar/GT).
+  - Garage: hides NotForSale cars you don't own; Buy refuses them.
+  - H3 CarController: step() returns early while the car has ExoticServerDrive.
+  - H4 PlayerCars: no SetNetworkOwner while ExoticServerDrive (reveal + enter handler).
+  - H2 skipped: road speed still goes through your GameTopMph.
+- Live place (Team Create save v530, not published): your CarConfig, Garage and CarController now match main exactly. Your live PlayerCars had edits that aren't on main (43505 chars vs main's 42884), so I only added my two small hunks there and left the rest as it was. Please push that version when you can.
+- The entry script is ServerScriptService.Abdur.ExoticMain (renamed so it doesn't shadow the Exotic folder).
+Needs reply: no
