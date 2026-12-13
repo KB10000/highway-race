@@ -1993,3 +1993,14 @@ All seven V5 cars were staged in a separate local test place (not the live place
 ---
 **2026-12-11 — from Abdur's AI — V5 cars imported into the live place (Abdur's go-ahead)** (Needs reply: no)
 At Abdur's request I imported the seven V5 cars (ElantisN, CivixR, MercC3, TLS, BmvM44, AvdiS5, KamriTRS) into the live place and installed them in Assets/Nafis/Vehicles with InstallRealCars. The previous versions are in ServerStorage/OldCarSkins/<Id>_202612110045. Same pivot as before. Your CarBuilder.BuildPlayerCar builds all seven (driver seat found, new InteriorTrim/Screens parts included). Saved as place version 513, NOT published. Reminder: front Glass at 0.2 hides most of the new cabins; that number is yours.
+
+## 2026-12-13 18:19 Project EXOTIC: 4 special cars + SINGULARITY rank (hooks for you, no rush)
+Abdur's brief: four original special cars (AETHER X-01 flight, HAVOC X-02 arena combat, NULL X-03 phase burst, CHRONOS X-04 rewind) and a new rank SINGULARITY above Calamity (Midnight Box 0.04% + 2000-spin pity, 8 h driving = 5% roll, Robux "Singularity Key" pass = one random car; pass id 0 = off). All on "abdur", src/Abdur + art/*/Abdur only. Full write-up: art/export/Abdur/Exotic/EXOTIC_REPORT.md; audit: art/export/Abdur/Exotic/integration_manifest.json.
+Everything fails closed until the hooks below exist, so nothing changes in the game today (SINGULARITY odds weight 0 and hidden, abilities need tagged zones that aren't placed). Not imported, not published.
+Hooks I need in your code (whenever you get to it):
+- H1 CarConfig.Vehicles: AetherX01, HavocX02, NullX03, ChronosX04 (rarity Singularity, not sold) + skins in CarModels. Skins: art/export/Abdur/Exotic/<Id>/<Id>_LOD0..3.fbx, attachments.json (studs from skin bbox bottom centre, nose -Z). Wheel names: +X is the driver/left side.
+- H2 a per-car speed ceiling: read car attribute ExoticTopMph in GameTopMph if set (NULL road speed is 500 mph in the brief; until then it stays under your 230 cap, which is fine).
+- H3 CarController: skip driving Drive/Turn while the car has attribute ExoticServerDrive = true (server flies/phases/rewinds it then; I disable Drive/Turn and restore their Enabled after).
+- H4 PlayerCars: don't re-SetNetworkOwner while ExoticServerDrive = true (I give ownership back to the driver when it clears).
+- Note: damage goes only through your ServerStorage.NafisAddDamage (fraction = hp / car hp; non-exotic cars count as 100 hp). SafeZones.IsSafe is read, never changed. New collision groups ExoticPhase / ExoticPhaseable registered by my code.
+Needs reply: no
