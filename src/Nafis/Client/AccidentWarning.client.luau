@@ -29,7 +29,9 @@ UiKit.HideInMenu(gui)
 local banner = Instance.new("Frame")
 banner.Name = "Banner"
 banner.AnchorPoint = Vector2.new(0.5, 0)
-banner.Position = UDim2.new(0.5, 0, 0, 122)
+-- Below the wanted stars and the police radio line (play test 2026-12-13: it covered the stars).
+local BANNER_Y = 212
+banner.Position = UDim2.new(0.5, 0, 0, BANNER_Y)
 banner.Size = UDim2.fromOffset(340, 64)
 banner.BackgroundColor3 = YELLOW
 banner.Visible = false
@@ -183,9 +185,9 @@ local function show(ahead: number)
 	if not showing then
 		showing = true
 		banner.Visible = true
-		banner.Position = UDim2.new(0.5, 0, 0, 96)
+		banner.Position = UDim2.new(0.5, 0, 0, BANNER_Y - 26)
 		TweenService
-			:Create(banner, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Position = UDim2.new(0.5, 0, 0, 122) })
+			:Create(banner, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Position = UDim2.new(0.5, 0, 0, BANNER_Y) })
 			:Play()
 		pulse:Play()
 		ding:Play()
