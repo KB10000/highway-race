@@ -1085,7 +1085,9 @@ local function settleDriverOutside(player: Player, character: Model, humanoid: H
 		if car and parkedBody and car:GetAttribute("Parked") and not car:GetAttribute(Contract.Attributes.Wrecked) then
 			parkedBody.Anchored = false
 			car:SetAttribute("Parked", nil)
-			pcall(parkedBody.SetNetworkOwner, parkedBody, player)
+			if not car:GetAttribute("ExoticServerDrive") then -- H4: the server drives exotics then
+				pcall(parkedBody.SetNetworkOwner, parkedBody, player)
+			end
 		end
 		return -- driving normally
 	end
