@@ -33,6 +33,8 @@ type State = {
 	fov: number,
 	roll: number, -- degrees
 	pullback: number, -- studs
+	lengthDistance: number, -- extra camera distance for long cars (studs)
+	lengthHeight: number, -- extra camera height for long cars (studs)
 	heading: CFrame, -- smoothed yaw, outside views only
 	dip: number, -- smoothed brake load (CarController's BrakeLoad): the nose dips under braking
 	boost: number, -- 0..1, smoothed: nitro burning
@@ -198,8 +200,8 @@ local function update(dt: number)
 			+ Vector3.new(0, view.LookHeight - BRAKE_DIP * current.dip, 0)
 		local offset = Vector3.new(
 			0,
-			view.Height - BRAKE_DIP * 0.3 * current.dip + C.NitroLift * boost,
-			view.Distance + current.pullback + C.NitroPullback * boost
+			view.Height + current.lengthHeight - BRAKE_DIP * 0.3 * current.dip + C.NitroLift * boost,
+			view.Distance + current.lengthDistance + current.pullback + C.NitroPullback * boost
 		)
 		-- Free look orbits the camera round the car (yaw), and up / down (pitch).
 		local orbit = current.heading * CFrame.Angles(0, lookYaw, 0) * CFrame.Angles(-lookPitch, 0, 0)
@@ -280,6 +282,10 @@ local function startCamera(humanoid: Humanoid, seat: VehicleSeat)
 	end
 
 	local vehicle = CarConfig.GetVehicle(car:GetAttribute("VehicleId"))
+	-- Real-size cars are longer: pull the outside views back to match (CarConfig.Camera.Length*).
+	local hitbox = car:FindFirstChild("Hitbox")
+	local length = if hitbox and hitbox:IsA("BasePart") then hitbox.Size.Z else body.Size.Z
+	local over = math.max(length - (C.LengthRef or length), 0)
 	state = {
 		car = car,
 		body = body,
@@ -292,6 +298,8 @@ local function startCamera(humanoid: Humanoid, seat: VehicleSeat)
 		boost = 0,
 		roll = 0,
 		pullback = 0,
+		lengthDistance = over * (C.LengthDistance or 0),
+		lengthHeight = over * (C.LengthHeight or 0),
 		dip = 0,
 		heading = CFrame.lookAt(Vector3.zero, flatForwardOf(body.CFrame)),
 	}

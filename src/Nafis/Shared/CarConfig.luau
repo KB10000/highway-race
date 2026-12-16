@@ -1180,8 +1180,8 @@ local CarConfig = {
 		ApproachExtra = 14, -- on top of PerPlayer (26 -> 40 cars in the window)
 		ApproachOncomingShare = 0.5, -- boosted spawns: share on the oncoming carriageway (normal 0.4)
 		ApproachGlobalMax = 200, -- boost stops spawning here, under GlobalMax, leaving room for city traffic
-		MinGap = 70, -- studs between cars in the same lane
-		PlayerClearance = 90, -- never spawn this close to a player car
+		MinGap = 76, -- studs between cars in the same lane (was 70; real-size cars are ~5 studs longer)
+		PlayerClearance = 96, -- never spawn this close to a player car (was 90; real-size cars)
 		Colors = {
 			Color3.fromRGB(120, 120, 125),
 			Color3.fromRGB(200, 200, 205),
@@ -1383,6 +1383,11 @@ local CarConfig = {
 
 		Chase = { Distance = 20, Height = 6.5, LookAhead = 30, LookHeight = 2, Swing = 4 }, -- loose, swings through turns
 		Outside = { Distance = 15, Height = 5, LookAhead = 25, LookHeight = 2.5, Swing = 14 }, -- tight, locked behind
+		-- Longer cars sit further back in the outside views (2026-12-16: Abdur's real-size cars are
+		-- ~19 studs long, the views were set up for ~14). Length from the car's Hitbox.
+		LengthRef = 14, -- studs: cars this long or shorter use the numbers above as they are
+		LengthDistance = 0.7, -- extra studs of camera distance per stud of length over LengthRef
+		LengthHeight = 0.15, -- extra studs of camera height per stud over LengthRef
 
 		BaseFov = 70,
 		SpeedFov = 24, -- extra FOV at top speed (the "warp")

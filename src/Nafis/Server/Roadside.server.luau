@@ -168,11 +168,9 @@ for _, gantry in if map then map:GetDescendants() else {} do
 	local along = Highway.GetDistanceAlong(position)
 	local south = Highway.GetLateralOffset(position) < Highway.GetSouthboundOffset() / 2
 	local top, bottom = signText(along, if south then -1 else 1)
-	-- Only the face drivers approach (LookVector is the Front face's direction); the
-	-- other carriageway sees the plain back of the board.
-	local toward = -Highway.DirectionAt(along) * (if south then -1 else 1)
-	local front = if board.CFrame.LookVector:Dot(toward) > 0 then Enum.NormalId.Front else Enum.NormalId.Back
-	for _, side in { front } do
+	-- Text on both faces (2026-12-16: Abdur saw the boards blank from the driver's side; the
+	-- single-face pick chose the far side on some boards). Either way you drive under it, it reads.
+	for _, side in { Enum.NormalId.Front, Enum.NormalId.Back } do
 		local gui = Instance.new("SurfaceGui")
 		gui.Name = "DistanceText"
 		gui.Face = side

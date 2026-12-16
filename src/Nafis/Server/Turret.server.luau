@@ -1,7 +1,8 @@
 --!strict
 -- Bastion roof gun, server side (overnight plan B10-B13). Remote Nafis_Turret (RemoteEvent):
 --   client -> server  ("Fire", aimPoint: Vector3)   one shot towards a world point
---   server -> clients ("Tracer", from, to, hit: boolean)   for the tracer / impact visuals
+--   server -> clients ("Tracer", from, to, hit: boolean, shooterUserId: number)   tracer / impact visuals
+--     (the shooter draws their own tracer from their gun as they see it now: no lag gap)
 --   server -> shooter ("Marker", kill: boolean)   your shot damaged (or destroyed) a target
 -- Who may shoot: the player in the car's GunnerSeat, or the driver while the gunner seat is
 -- empty (solo play). The server owns everything else: fire rate + heat, the ray (from the
@@ -167,12 +168,12 @@ remote.OnServerEvent:Connect(function(player: Player, action: any, aim: any)
 	if npcShot and npcShot:IsA("BindableFunction") and not SafeZones.IsSafe(to) then
 		local officerAt = npcShot:Invoke(player, origin, to)
 		if typeof(officerAt) == "Vector3" then
-			remote:FireAllClients("Tracer", origin, officerAt, true)
+			remote:FireAllClients("Tracer", origin, officerAt, true, player.UserId)
 			remote:FireClient(player, "Marker", true)
 			return
 		end
 	end
-	remote:FireAllClients("Tracer", origin, to, result ~= nil)
+	remote:FireAllClients("Tracer", origin, to, result ~= nil, player.UserId)
 	if result then
 		local target, kind = targetOf(result.Instance)
 		if target and kind then

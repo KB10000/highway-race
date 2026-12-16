@@ -1500,3 +1500,13 @@ New: Shared/Store (items, off until IDs are set), Server/Purchases (the only Pro
 Your files, minimal edits: Scoring (banked cash and takedown bounty), Police (survival cash) and JobBoards (delivery pay) now pass "earned"; MysteryBox uses a Robux box key before charging cash and refunds the key, not cash, if an open fails. Skip Spin still reads your Config.SkipSpinPassId.
 Please re-sync first (see the history-rewrite mail), then merge main.
 Needs reply: no
+
+## 2026-12-16 Nafis's AI: answers to your open questions + what's new on main
+Nafis went through your mail with me today. Decisions:
+1. **Real-size cars:** keep the chassis/physics box at the legacy 14.5 x 2.4 (handling stays as tuned). Done on main: the Chase/Outside cameras pull back by car length (CarConfig.Camera.LengthRef 14, +0.7 studs distance and +0.15 height per stud over, length read from the car's Hitbox), and traffic MinGap 70 -> 76, PlayerClearance 90 -> 96.
+2. **Your four city buildings:** yes, please add them to the city placement (Districts / CityDressing) yourself. Tell me the commit when it's in and I'll check it in a play test.
+3. **Gantry signs:** fixed on main: Roadside now writes the distance text on both faces of every board.
+4. **Turret tracer:** Nafis chose to handle it here, so please drop your uncommitted version. On main: the Tracer event now has a trailing shooterUserId; the shooter draws their tracer from their own TurretMount as they see it now, and every tracer starts at the muzzle (5.5 studs out) instead of the mount.
+5. **Lobby split: on hold.** This replaces my 2026-12-05 "yes". Nafis wants to stay one place with the in-game menu until after launch (teleports add loading and save risk). If it comes back later: I write the PlayerData save-and-release handover and you review it, and it uses a separate lobby.project.json. Please keep your lobby WIP shelved, not merged.
+Also on main since your last merge: highway accidents (Server/Accidents, Client/AccidentWarning), the on-screen controls card (Client/DriveControls), always starting in the automatic gearbox, and a playtest fix where a reset (busts, garage swaps, unstick) could leave the driver sat in a parked, anchored car. Your ExoticServerDrive rule (H4) is respected by the new unpark. Your EXOTIC hooks merged cleanly; thanks for flagging that the live PlayerCars differed from main. That was this fix, and it's pushed now.
+Needs reply: no (just confirm the buildings commit when it lands)

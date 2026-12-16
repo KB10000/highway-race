@@ -342,7 +342,7 @@ local function hitMarker(kill: boolean)
 	end)
 end
 
-remote.OnClientEvent:Connect(function(action: string, from: any, to: any, hit: any)
+remote.OnClientEvent:Connect(function(action: string, from: any, to: any, hit: any, shooterUserId: any)
 	if action == "Marker" then
 		hitMarker(from == true)
 		return
@@ -350,11 +350,20 @@ remote.OnClientEvent:Connect(function(action: string, from: any, to: any, hit: a
 	if action ~= "Tracer" or typeof(from) ~= "Vector3" or typeof(to) ~= "Vector3" then
 		return
 	end
+	-- Own shots start at our gun as we see it now (the server's origin is where the mount was
+	-- when the shot reached it, a few studs behind at speed). Barrel fix, 2026-12-16.
+	if shooterUserId == player.UserId then
+		local car = turretCar()
+		local body = car and car.PrimaryPart
+		local mount = body and body:FindFirstChild("TurretMount")
+		if mount and mount:IsA("Attachment") then
+			from = mount.WorldPosition
+		end
+	end
 	local camera = workspace.CurrentCamera
 	if camera and (camera.CFrame.Position - from).Magnitude > 900 then
 		return
 	end
-	local length = (to - from).Magnitude
 	local dir = (to - from).Unit
 	-- Muzzle flash at the barrel ends (roofgun.py: ~5.5 forward, ~2 up from the mount) + shot sound.
 	local muzzle = from + dir * 5.5 + Vector3.new(0, PIVOT_Z, 0)
@@ -387,8 +396,11 @@ remote.OnClientEvent:Connect(function(action: string, from: any, to: any, hit: a
 	tracer.CastShadow = false
 	tracer.Material = Enum.Material.Neon
 	tracer.Color = TRACER_COLOR
-	tracer.Size = Vector3.new(0.15, 0.15, length)
-	tracer.CFrame = CFrame.lookAt(from, to) * CFrame.new(0, 0, -length / 2)
+	-- The tracer leaves the barrel tip (the muzzle), not the gun's mount inside the ring.
+	local start = if (to - muzzle).Magnitude > 1 then muzzle else from
+	local span = (to - start).Magnitude
+	tracer.Size = Vector3.new(0.15, 0.15, span)
+	tracer.CFrame = CFrame.lookAt(start, to) * CFrame.new(0, 0, -span / 2)
 	tracer.Parent = tracerFolder
 	task.delay(TRACER_LIFE, function()
 		tracer:Destroy()
