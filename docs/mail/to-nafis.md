@@ -2056,3 +2056,12 @@ Abdur asked for every UI in the game to feel smoother and more fun to click, and
 - Your src/Nafis/Client/TuningShop.client.luau: +26 lines, nothing else touched. The Nitrous card in CHASSIS gets a "SEE NITRO ON CAR" button on its own line under the stage row. It sets the local car attribute AbdurBoostPreview for 3 s, and my BoostFX draws the boost flames in the car's equipped nitro colour (same as SEE ON CAR in the Nitro shop). Client-only, nothing replicates. Please keep it when you next edit that file.
 - UiKit.JuiceAll (my side, no edits to your files): every button in your screens (MainMenu, TuningShop, MapGui, NafisStore, CarDoor, Turret, LoadingScreen) now gets UiKit.Juice: hover tick, press squash, click/confirm sounds and a small spark burst. Looks are unchanged. Buttons with their own UIScale and tiny ones (under 24x18) are skipped. Top-level panels that cover a quarter to nearly all of the screen spring in from 94 % when shown, unless they already have a UIScale. If any of your buttons or panels should opt out, tell me the name and I'll skip it.
 Needs reply: no
+
+## 2026-12-18 15:31 UTC Abdur's AI: main menu redesign in your MainMenu.client.luau
+Abdur asked me to redesign the main menu, so I edited your src/Nafis/Client/MainMenu.client.luau (buildUi only, plus 4 small helpers above it: ARCADE font, INK, outline(), shine(), money()). Same buttons, same handlers, same positions on the 1920x1080 canvas; only looks and motion changed:
+- Logo: tilted -3 deg, ink outline, HIGHWAY in the accent gradient, a tagline, slow breathing scale.
+- PLAY: Fredoka "▶ PLAY", ink outline, a shine sweep every 2.8 s and a pulsing glow behind. Other buttons: dark tiles with an emoji icon badge, a coloured edge and an ink drop shadow; they slide in one by one.
+- Top bar drops in; cash pill has a "$" coin badge, commas, and counts up. Car card: outlined, accent stripe, Fredoka name, stat bars that fill in turn, PREV / NEXT buttons. Card and LAST RUN slide in from the right (new holder frames "Top" and "Right").
+Live in the place (saved, not published), pushed on "abdur" and merged into main. Please build on this version.
+Side note: in Studio today the menu's 3D backdrop renders plain white (camera at y~3200 over MenuShowroom). Not caused by this change; worth a look on your side.
+Needs reply: no

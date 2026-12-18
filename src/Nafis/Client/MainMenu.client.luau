@@ -187,6 +187,56 @@ local function gradient(parent: Instance, a: Color3, b: Color3)
 	g.Parent = parent
 end
 
+-- Arcade look (shared with Abdur's UI kit): Fredoka, ink outlines, a shine on PLAY.
+local ARCADE = Font.new("rbxasset://fonts/families/FredokaOne.json")
+local INK = Color3.fromRGB(20, 14, 32)
+
+-- Text labels get their letters outlined, unless `border` asks for the box edge (badges).
+local function outline(parent: GuiObject, color: Color3, thickness: number, border: boolean?)
+	local s = Instance.new("UIStroke")
+	s.Color = color
+	s.Thickness = thickness
+	s.ApplyStrokeMode = if parent:IsA("TextLabel") and not border
+		then Enum.ApplyStrokeMode.Contextual
+		else Enum.ApplyStrokeMode.Border
+	s.Parent = parent
+end
+
+-- A bright band sweeps across `button` every few seconds (until the menu closes).
+local function shine(button: GuiObject)
+	local sheen = Instance.new("Frame")
+	sheen.Name = "Shine"
+	sheen.Size = UDim2.fromScale(1, 1)
+	sheen.BackgroundColor3 = Color3.new(1, 1, 1)
+	sheen.BorderSizePixel = 0
+	sheen.Parent = button
+	corner(sheen, UDim.new(0, 18))
+	local band = Instance.new("UIGradient")
+	band.Rotation = 20
+	band.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.42, 1),
+		NumberSequenceKeypoint.new(0.5, 0.55),
+		NumberSequenceKeypoint.new(0.58, 1),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	band.Offset = Vector2.new(-1, 0)
+	band.Parent = sheen
+	task.spawn(function()
+		while sheen.Parent do
+			band.Offset = Vector2.new(-1, 0)
+			TweenService:Create(band, TweenInfo.new(0.9, Enum.EasingStyle.Quad), { Offset = Vector2.new(1, 0) }):Play()
+			task.wait(2.8)
+		end
+	end)
+end
+
+local function money(n: number): string
+	local whole = tostring(math.floor(n))
+	local grouped = whole:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	return "$" .. grouped:gsub("^,", "")
+end
+
 local closeMenu: (spawnId: string?) -> ()
 local teardown: () -> ()
 
@@ -270,47 +320,144 @@ local function buildUi(state: any)
 	ratio.AspectRatio = CANVAS.X / CANVAS.Y
 	ratio.Parent = root
 
+	-- Arcade redesign (Abdur 2026-12-18, "redesign the menu"): chunky outlined buttons with
+	-- icon badges, a shining PLAY with a pulsing glow, outlined glass cards, a counting cash
+	-- pill, and an entrance where every piece slides or drops into place. Same buttons and
+	-- behaviour as before; only the looks and motion changed.
+
 	-- Left column: logo and buttons.
 	local side = Instance.new("Frame")
 	side.Name = "Side"
 	side.BackgroundTransparency = 1
 	side.Size = UDim2.fromScale(1, 1)
 	side.Parent = root
-	-- Game name "Untitled Highway" (Abdur 2026-11-16).
-	local logo = label(side, "UNTITLED", 70, 210, 520, 90, Enum.FontWeight.Heavy, WHITE)
+	-- Game name "Untitled Highway" (Abdur 2026-11-16): tilted, ink-outlined, breathing.
+	local logoHolder = Instance.new("Frame")
+	logoHolder.Name = "Logo"
+	logoHolder.BackgroundTransparency = 1
+	logoHolder.Position = px(60, 150)
+	logoHolder.Size = px(600, 250)
+	logoHolder.Rotation = -3
+	logoHolder.Parent = side
+	local logoBreath = Instance.new("UIScale")
+	logoBreath.Parent = logoHolder
+	TweenService:Create(
+		logoBreath,
+		TweenInfo.new(2.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+		{ Scale = 1.03 }
+	):Play()
+	local logo = label(logoHolder, "UNTITLED", 10, 0, 580, 100, Enum.FontWeight.Heavy, WHITE)
 	logo.FontFace = font(Enum.FontWeight.Heavy, true)
-	local highway = label(side, "HIGHWAY", 70, 290, 520, 90, Enum.FontWeight.Heavy, accentA)
+	logo.Position = UDim2.fromScale(0.02, 0)
+	logo.Size = UDim2.fromScale(0.96, 0.4)
+	outline(logo, INK, 4)
+	local highway = label(logoHolder, "HIGHWAY", 10, 0, 580, 100, Enum.FontWeight.Heavy, WHITE)
 	highway.FontFace = font(Enum.FontWeight.Heavy, true)
+	highway.Position = UDim2.fromScale(0.02, 0.36)
+	highway.Size = UDim2.fromScale(0.96, 0.44)
+	gradient(highway, accentA, accentB)
+	outline(highway, INK, 4)
+	local tagline =
+		label(logoHolder, "STREET RACES  ·  POLICE CHASES  ·  NO LIMITS", 0, 0, 0, 0, Enum.FontWeight.Bold, WHITE)
+	tagline.Position = UDim2.fromScale(0.03, 0.82)
+	tagline.Size = UDim2.fromScale(0.9, 0.12)
+	tagline.TextTransparency = 0.15
+	outline(tagline, INK, 2)
 
-	local function menuButton(t: string, hint: string?, y: number, h: number, primary: boolean): TextButton
+	-- Buttons arrive one after another; each remembers where it belongs.
+	local arrivals: { { item: GuiObject, home: UDim2 } } = {}
+	local function arrive(item: GuiObject)
+		table.insert(arrivals, { item = item, home = item.Position })
+	end
+
+	local function menuButton(
+		t: string,
+		hint: string?,
+		y: number,
+		h: number,
+		primary: boolean,
+		icon: string?,
+		badge: Color3?
+	): TextButton
+		-- A hard ink shadow under each button gives it weight (a sibling, so it stays put
+		-- while the button squashes on press).
+		local shadow = Instance.new("Frame")
+		shadow.Name = "Shadow"
+		shadow.Position = px(70, y + 7)
+		shadow.Size = px(560, h)
+		shadow.BackgroundColor3 = INK
+		shadow.BackgroundTransparency = 0.35
+		shadow.BorderSizePixel = 0
+		shadow.Parent = side
+		corner(shadow, UDim.new(0, 18))
 		local b = Instance.new("TextButton")
 		b.Position = px(70, y)
 		b.Size = px(560, h)
 		b.BackgroundColor3 = if primary then WHITE else PANEL
-		b.BackgroundTransparency = if primary then 0 else 0.6
-		b.AutoButtonColor = true
+		b.BackgroundTransparency = if primary then 0 else 0.2
+		b.AutoButtonColor = false
 		b.Text = ""
 		b.Parent = side
-		corner(b, UDim.new(0, 16))
+		corner(b, UDim.new(0, 18))
+		outline(b, if primary then INK else Color3.fromRGB(70, 64, 100), if primary then 4 else 2.5)
 		if primary then
 			gradient(b, accentA, accentB)
+			shine(b)
 		else
-			local stroke = Instance.new("UIStroke")
-			stroke.Color = WHITE
-			stroke.Transparency = 0.85
-			stroke.Thickness = 2
-			stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-			stroke.Parent = b
+			local edge = Instance.new("Frame")
+			edge.Name = "Edge"
+			edge.Position = UDim2.fromScale(0, 0.18)
+			edge.Size = UDim2.new(0, 5, 0.64, 0)
+			edge.BackgroundColor3 = badge or accentB
+			edge.BorderSizePixel = 0
+			edge.Parent = b
+			corner(edge, UDim.new(0, 3))
 		end
-		local text = label(b, t, 0, 0, 0, 0, Enum.FontWeight.ExtraBold, WHITE)
-		text.Position = UDim2.fromScale(0.06, 0.24)
-		text.Size = UDim2.fromScale(0.6, 0.52)
+		local textLeft = 0.06
+		if icon then
+			local square = Instance.new("Frame")
+			square.Name = "Badge"
+			square.AnchorPoint = Vector2.new(0, 0.5)
+			square.Position = UDim2.fromScale(0.04, 0.5)
+			square.Size = UDim2.fromScale(0.68, 0.68)
+			square.SizeConstraint = Enum.SizeConstraint.RelativeYY
+			square.BackgroundColor3 = badge or accentB
+			square.Parent = b
+			corner(square, UDim.new(0, 12))
+			outline(square, INK, 2.5)
+			local glyph = Instance.new("TextLabel")
+			glyph.BackgroundTransparency = 1
+			glyph.Size = UDim2.fromScale(1, 1)
+			glyph.Text = icon
+			glyph.TextScaled = true
+			glyph.Parent = square
+			local pad = Instance.new("UIPadding")
+			pad.PaddingTop = UDim.new(0.16, 0)
+			pad.PaddingBottom = UDim.new(0.16, 0)
+			pad.PaddingLeft = UDim.new(0.16, 0)
+			pad.PaddingRight = UDim.new(0.16, 0)
+			pad.Parent = glyph
+			textLeft = 0.2
+		end
+		local text = label(b, t, 0, 0, 0, 0, Enum.FontWeight.ExtraBold, if primary then INK else WHITE)
+		text.FontFace = ARCADE
+		text.Position = UDim2.fromScale(textLeft, if primary then 0.2 else 0.22)
+		text.Size = UDim2.fromScale(0.6, if primary then 0.6 else 0.56)
+		if primary then
+			text.TextColor3 = WHITE
+			outline(text, INK, 4)
+		end
 		if hint then
 			local small = label(b, hint, 0, 0, 0, 0, Enum.FontWeight.SemiBold, WHITE, Enum.TextXAlignment.Right)
-			small.Position = UDim2.fromScale(0.5, 0.38)
-			small.Size = UDim2.fromScale(0.44, 0.24)
-			small.TextTransparency = 0.3
+			small.Position = UDim2.fromScale(0.5, 0.36)
+			small.Size = UDim2.fromScale(0.45, 0.28)
+			small.TextTransparency = 0.35
 		end
+		-- The shadow follows the button in and out of the entrance slide.
+		b:GetPropertyChangedSignal("Position"):Connect(function()
+			shadow.Position = b.Position + px(0, 7)
+		end)
+		arrive(b)
 		return b
 	end
 
@@ -322,7 +469,26 @@ local function buildUi(state: any)
 			hasCar = hasCar or car.Owned
 		end
 	end
-	local play = menuButton(if hasCar or not state then "PLAY" else "BUY YOUR FIRST CAR", nil, 420, 118, true)
+	-- PLAY glows: a soft halo behind it breathes in the accent colour.
+	local halo = Instance.new("Frame")
+	halo.Name = "PlayGlow"
+	halo.AnchorPoint = Vector2.new(0.5, 0.5)
+	halo.Position = px(350, 420 + 59)
+	halo.Size = px(600, 150)
+	halo.BackgroundColor3 = accentB
+	halo.BackgroundTransparency = 0.75
+	halo.BorderSizePixel = 0
+	halo.Parent = side
+	corner(halo, UDim.new(0, 30))
+	TweenService:Create(
+		halo,
+		TweenInfo.new(1.1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+		{ BackgroundTransparency = 0.93, Size = px(630, 172) }
+	):Play()
+	local play = menuButton(if hasCar or not state then "▶  PLAY" else "BUY YOUR FIRST CAR", nil, 420, 118, true)
+	play:GetPropertyChangedSignal("Position"):Connect(function()
+		halo.Position = play.Position + px(280, 59)
+	end)
 	play.MouseButton1Click:Connect(function()
 		if state and not hasCar then
 			openPanel("Garage")
@@ -338,7 +504,7 @@ local function buildUi(state: any)
 			closeMenu(spawnId)
 		end
 	end)
-	local garage = menuButton("GARAGE", "Upgrades · Paint", 560, 86, false)
+	local garage = menuButton("GARAGE", "Upgrades · Paint", 568, 84, false, "🔧", Color3.fromRGB(64, 200, 255))
 	garage.MouseButton1Click:Connect(function()
 		openPanel("Garage")
 	end)
@@ -349,41 +515,73 @@ local function buildUi(state: any)
 			owned += if car.Owned then 1 else 0
 		end
 	end
-	local cars = menuButton("CAREER", `{owned}/{total} cars`, 668, 86, false)
+	local cars = menuButton("CAREER", `{owned}/{total} cars`, 672, 84, false, "🏆", Color3.fromRGB(255, 200, 40))
 	cars.MouseButton1Click:Connect(function()
 		openPanel("Career")
 	end)
-	local settings = menuButton("SETTINGS", nil, 776, 86, false)
+	local settings = menuButton("SETTINGS", nil, 776, 84, false, "⚙️", Color3.fromRGB(150, 140, 190))
 	settings.MouseButton1Click:Connect(function()
 		openPanel("Settings")
 	end)
 	-- Robux store (Client/Store).
-	local storeButton = menuButton("STORE", "VIP · Cash · Keys", 884, 64, false) -- clears the shot title below
+	local storeButton = menuButton("STORE", "VIP · Cash · Keys", 880, 70, false, "🛒", Color3.fromRGB(95, 224, 138)) -- clears the shot title below
 	storeButton.MouseButton1Click:Connect(function()
 		openPanel("Store")
 	end)
 
-	-- Top bar: player chip and cash.
-	local chip = box(root, 700, 60, 420, 70, 0.35)
+	-- Top bar: player chip and cash, dropping in from above.
+	local top = Instance.new("Frame")
+	top.Name = "Top"
+	top.BackgroundTransparency = 1
+	top.Size = UDim2.fromScale(1, 1)
+	top.Parent = root
+	local chip = box(top, 700, 56, 420, 74, 0.8)
 	corner(chip, UDim.new(0.5, 0))
+	outline(chip, INK, 3)
 	local avatar = Instance.new("ImageLabel")
-	avatar.Position = UDim2.fromScale(0.03, 0.13)
-	avatar.Size = UDim2.fromScale(0.124, 0.74)
+	avatar.Position = UDim2.fromScale(0.025, 0.12)
+	avatar.Size = UDim2.fromScale(0.76, 0.76)
+	avatar.SizeConstraint = Enum.SizeConstraint.RelativeYY
 	avatar.BackgroundColor3 = accentB
 	avatar.Image = `rbxthumb://type=AvatarHeadShot&id={player.UserId}&w=150&h=150`
 	avatar.Parent = chip
 	corner(avatar, UDim.new(0.5, 0))
+	outline(avatar, WHITE, 2)
 	local chipText = label(chip, player.DisplayName, 0, 0, 0, 0, Enum.FontWeight.Bold, WHITE)
-	chipText.Position = UDim2.fromScale(0.2, 0.3)
-	chipText.Size = UDim2.fromScale(0.75, 0.4)
+	chipText.FontFace = ARCADE
+	chipText.Position = UDim2.fromScale(0.2, 0.26)
+	chipText.Size = UDim2.fromScale(0.75, 0.48)
 	if state then
-		local cash = box(root, 1530, 60, 320, 70, 0.45)
+		local cash = box(top, 1500, 56, 350, 74, 0.8)
 		corner(cash, UDim.new(0.5, 0))
-		local cashText = label(cash, `$ {state.Cash}`, 0, 0, 0, 0, Enum.FontWeight.Heavy, WHITE)
-		cashText.Position = UDim2.fromScale(0.1, 0.22)
-		cashText.Size = UDim2.fromScale(0.8, 0.56)
+		outline(cash, INK, 3)
+		local coin = Instance.new("TextLabel")
+		coin.Position = UDim2.fromScale(0.025, 0.12)
+		coin.Size = UDim2.fromScale(0.76, 0.76)
+		coin.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		coin.BackgroundColor3 = Color3.fromRGB(95, 224, 138)
+		coin.FontFace = ARCADE
+		coin.Text = "$"
+		coin.TextColor3 = INK
+		coin.TextScaled = true
+		coin.Parent = cash
+		corner(coin, UDim.new(0.5, 0))
+		outline(coin, INK, 2.5, true)
+		local cashText = label(cash, "$0", 0, 0, 0, 0, Enum.FontWeight.Heavy, WHITE)
+		cashText.FontFace = ARCADE
+		cashText.Position = UDim2.fromScale(0.22, 0.2)
+		cashText.Size = UDim2.fromScale(0.72, 0.6)
 		cashText.TextXAlignment = Enum.TextXAlignment.Center
 		cashText.TextColor3 = Color3.fromRGB(95, 224, 138)
+		outline(cashText, INK, 2)
+		-- Counts up from zero as the menu opens.
+		local counter = Instance.new("NumberValue")
+		counter.Changed:Connect(function(v)
+			cashText.Text = money(v)
+		end)
+		counter.Parent = cashText
+		TweenService:Create(counter, TweenInfo.new(1.1, Enum.EasingStyle.Quart), { Value = tonumber(state.Cash) or 0 })
+			:Play()
 	end
 
 	-- Right card: the selected car.
@@ -398,66 +596,97 @@ local function buildUi(state: any)
 			end
 		end
 	end
+	local cardHolder = Instance.new("Frame")
+	cardHolder.Name = "Right"
+	cardHolder.BackgroundTransparency = 1
+	cardHolder.Size = UDim2.fromScale(1, 1)
+	cardHolder.Parent = root
 	if selected then
-		local card = box(root, 1470, 200, 380, 470, 0.5)
+		local card = box(cardHolder, 1470, 190, 380, 480, 0.8)
 		corner(card, UDim.new(0, 22))
+		outline(card, INK, 3)
+		local stripe = Instance.new("Frame")
+		stripe.Size = UDim2.new(1, 0, 0, 8)
+		stripe.BackgroundColor3 = WHITE
+		stripe.BorderSizePixel = 0
+		stripe.Parent = card
+		corner(stripe, UDim.new(0, 4))
+		gradient(stripe, accentA, accentB)
 		local function cardLabel(t: string, y: number, h: number, weight: Enum.FontWeight, color: Color3): TextLabel
 			local l = label(card, t, 0, 0, 0, 0, weight, color)
-			l.Position = UDim2.fromScale(0.08, y / 470)
-			l.Size = UDim2.fromScale(0.84, h / 470)
+			l.Position = UDim2.fromScale(0.08, y / 480)
+			l.Size = UDim2.fromScale(0.84, h / 480)
 			return l
 		end
 		local tier = Instance.new("TextLabel")
-		tier.Position = UDim2.fromScale(0.08, 30 / 470)
-		tier.Size = UDim2.fromScale(0.5, 30 / 470)
+		tier.Position = UDim2.fromScale(0.08, 30 / 480)
+		tier.Size = UDim2.fromScale(0.62, 30 / 480)
 		tier.BackgroundColor3 = accentB
 		tier.FontFace = font(Enum.FontWeight.ExtraBold)
 		local stars = tonumber((selected :: any).Stars) or 0
 		tier.Text = `TIER {selected.Tier} · {TIER_NAMES[selected.Tier] or ""}`
 			.. (if stars > 0 then `  ·  {string.rep("★", stars)}{string.rep("☆", 7 - stars)}` else "")
-		tier.TextColor3 = Color3.fromRGB(26, 16, 32)
+		tier.TextColor3 = INK
 		tier.TextScaled = true
 		tier.Parent = card
 		corner(tier, UDim.new(0, 8))
-		cardLabel(selected.DisplayName, 74, 48, Enum.FontWeight.Heavy, WHITE)
-		cardLabel(`{selected.Engine} · straight-piped`, 124, 24, Enum.FontWeight.Medium, WHITE).TextTransparency = 0.2
+		outline(tier, INK, 2, true)
+		local name = cardLabel(selected.DisplayName, 74, 50, Enum.FontWeight.Heavy, WHITE)
+		name.FontFace = ARCADE
+		outline(name, INK, 3)
+		cardLabel(`{selected.Engine} · straight-piped`, 126, 24, Enum.FontWeight.Medium, WHITE).TextTransparency = 0.25
 		local stats = {
-			{ `Top speed  ·  {selected.MaxSpeedMph} mph`, selected.MaxSpeedMph / maxSpeed },
-			{ "Acceleration", selected.AccelMph / maxAccel },
-			{ "Handling", selected.Handling / 100 },
-			{ "Armor", selected.Armor / 80 },
+			{ "TOP SPEED", `{selected.MaxSpeedMph} mph`, selected.MaxSpeedMph / maxSpeed },
+			{ "ACCELERATION", nil, selected.AccelMph / maxAccel },
+			{ "HANDLING", nil, selected.Handling / 100 },
+			{ "ARMOR", nil, selected.Armor / 80 },
 		}
 		for i, stat in stats do
 			local y = 170 + (i - 1) * 56
-			cardLabel(stat[1] :: string, y, 22, Enum.FontWeight.Bold, WHITE)
+			cardLabel(stat[1] :: string, y, 22, Enum.FontWeight.ExtraBold, WHITE).TextTransparency = 0.1
+			if stat[2] then
+				local value = cardLabel(stat[2] :: string, y, 22, Enum.FontWeight.ExtraBold, accentB)
+				value.TextXAlignment = Enum.TextXAlignment.Right
+			end
 			local track = Instance.new("Frame")
-			track.Position = UDim2.fromScale(0.08, (y + 28) / 470)
-			track.Size = UDim2.fromScale(0.84, 10 / 470)
-			track.BackgroundColor3 = WHITE
-			track.BackgroundTransparency = 0.85
+			track.Position = UDim2.fromScale(0.08, (y + 27) / 480)
+			track.Size = UDim2.fromScale(0.84, 14 / 480)
+			track.BackgroundColor3 = Color3.fromRGB(6, 6, 14)
 			track.BorderSizePixel = 0
 			track.Parent = card
 			corner(track, UDim.new(0.5, 0))
+			outline(track, INK, 1.5)
 			local fill = Instance.new("Frame")
-			fill.Size = UDim2.fromScale(math.clamp(stat[2] :: number, 0.04, 1), 1)
+			fill.Size = UDim2.fromScale(0, 1)
 			fill.BackgroundColor3 = WHITE
 			fill.BorderSizePixel = 0
 			fill.Parent = track
 			corner(fill, UDim.new(0.5, 0))
 			gradient(fill, accentA, accentB)
+			-- Bars fill one after another once the card has slid in.
+			TweenService:Create(
+				fill,
+				TweenInfo.new(0.7, Enum.EasingStyle.Quart, Enum.EasingDirection.Out, 0, false, 0.45 + i * 0.08),
+				{ Size = UDim2.fromScale(math.clamp(stat[3] :: number, 0.04, 1), 1) }
+			):Play()
 		end
 		for i, step in { -1, 1 } do
 			local arrow = Instance.new("TextButton")
-			arrow.Position = UDim2.fromScale(0.08 + (i - 1) * 0.44, 396 / 470)
-			arrow.Size = UDim2.fromScale(0.4, 58 / 470)
-			arrow.BackgroundColor3 = WHITE
-			arrow.BackgroundTransparency = 0.9
-			arrow.FontFace = font(Enum.FontWeight.Heavy)
-			arrow.Text = if step < 0 then "‹" else "›"
+			arrow.Position = UDim2.fromScale(0.08 + (i - 1) * 0.44, 404 / 480)
+			arrow.Size = UDim2.fromScale(0.4, 56 / 480)
+			arrow.BackgroundColor3 = Color3.fromRGB(40, 36, 64)
+			arrow.AutoButtonColor = false
+			arrow.FontFace = ARCADE
+			arrow.Text = if step < 0 then "‹  PREV" else "NEXT  ›"
 			arrow.TextColor3 = WHITE
 			arrow.TextScaled = true
 			arrow.Parent = card
 			corner(arrow, UDim.new(0, 12))
+			outline(arrow, INK, 2.5)
+			local pad = Instance.new("UIPadding")
+			pad.PaddingTop = UDim.new(0.22, 0)
+			pad.PaddingBottom = UDim.new(0.22, 0)
+			pad.Parent = arrow
 			arrow.MouseButton1Click:Connect(function()
 				cycleCar(state, step)
 			end)
@@ -465,13 +694,15 @@ local function buildUi(state: any)
 	end
 
 	-- Last run (Abdur's run summary sets the LocalPlayer attribute "LastRun").
-	local lastRun = box(root, 1470, 690, 380, 92, 0.45)
+	local lastRun = box(cardHolder, 1470, 694, 380, 92, 0.8)
 	corner(lastRun, UDim.new(0, 18))
+	outline(lastRun, INK, 3)
 	local lastTitle = label(lastRun, "LAST RUN", 0, 0, 0, 0, Enum.FontWeight.ExtraBold, accentB)
+	lastTitle.FontFace = ARCADE
 	lastTitle.Position = UDim2.fromScale(0.08, 0.14)
-	lastTitle.Size = UDim2.fromScale(0.84, 0.26)
+	lastTitle.Size = UDim2.fromScale(0.84, 0.28)
 	local lastText = label(lastRun, "", 0, 0, 0, 0, Enum.FontWeight.SemiBold, WHITE)
-	lastText.Position = UDim2.fromScale(0.08, 0.48)
+	lastText.Position = UDim2.fromScale(0.08, 0.5)
 	lastText.Size = UDim2.fromScale(0.84, 0.32)
 	local function showLastRun()
 		local value = player:GetAttribute("LastRun")
@@ -485,10 +716,13 @@ local function buildUi(state: any)
 	end)
 
 	-- Bottom: time of day and orbit hint.
-	local time = box(root, 700, 920, 380, 64, 0.35)
+	local time = box(top, 700, 920, 420, 64, 0.8)
 	corner(time, UDim.new(0.5, 0))
+	outline(time, INK, 3)
 	local rain = if Lighting:GetAttribute("Rain") then " · RAIN" else ""
-	local timeText = label(time, `{theme.name}{rain}`, 0, 0, 0, 0, Enum.FontWeight.Bold, WHITE)
+	local sky = if theme == THEMES.Night then "🌙" elseif theme == THEMES.Day then "☀️" else "🌇"
+	local timeText = label(time, `{sky}  {theme.name}{rain}`, 0, 0, 0, 0, Enum.FontWeight.Bold, WHITE)
+	timeText.FontFace = ARCADE
 	timeText.Position = UDim2.fromScale(0.07, 0.22)
 	timeText.Size = UDim2.fromScale(0.86, 0.56)
 	timeText.TextXAlignment = Enum.TextXAlignment.Center
@@ -505,9 +739,24 @@ local function buildUi(state: any)
 	).TextTransparency =
 		0.3
 
-	-- Slide the column in from the left.
+	-- Entrance: the logo column slides in from the left, buttons follow one by one, the top
+	-- bar drops from above and the car card slides in from the right.
+	local QUINT = TweenInfo.new(0.6, Enum.EasingStyle.Quint)
 	side.Position = UDim2.fromScale(-0.4, 0)
-	TweenService:Create(side, TweenInfo.new(0.6, Enum.EasingStyle.Quint), { Position = UDim2.fromScale(0, 0) }):Play()
+	TweenService:Create(side, QUINT, { Position = UDim2.fromScale(0, 0) }):Play()
+	for i, entry in arrivals do
+		entry.item.Position = entry.home - UDim2.fromScale(0.25, 0)
+		TweenService:Create(
+			entry.item,
+			TweenInfo.new(0.55, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, 0.1 + i * 0.06),
+			{ Position = entry.home }
+		):Play()
+	end
+	top.Position = UDim2.fromScale(0, -0.15)
+	TweenService:Create(top, QUINT, { Position = UDim2.fromScale(0, 0) }):Play()
+	cardHolder.Position = UDim2.fromScale(0.3, 0)
+	TweenService:Create(cardHolder, TweenInfo.new(0.7, Enum.EasingStyle.Quint), { Position = UDim2.fromScale(0, 0) })
+		:Play()
 	screen.Parent = player:WaitForChild("PlayerGui")
 	gui = screen
 end
