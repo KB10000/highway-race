@@ -20,6 +20,7 @@ local Contract = require(ReplicatedStorage.Shared.Contract)
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local BoxMath = require(AbdurShared.BoxMath)
 local Config = require(AbdurShared.Config)
+local WheelMath = require(AbdurShared.WheelMath)
 local Names = require(AbdurShared.Names)
 local Progression = require(script.Parent.Progression)
 local Police = require(script.Parent.Police)
@@ -400,6 +401,29 @@ function PaintShop.Start()
 		busy[player] = nil
 		lastOpen[player] = nil
 	end)
+end
+
+-- Daily wheel prize (Server/DailyWheel): a random paint the player doesn't own yet, from
+-- the normal crate pool (not the Royal Vault exclusives), mostly Common / Uncommon. Returns
+-- its name, or nil if the save hasn't loaded or they own every one.
+function PaintShop.GrantRandom(player: Player): string?
+	local saved = load(player)
+	if not saved then
+		return nil
+	end
+	local items = {}
+	for _, paint in Config.Paints do
+		if paint.Crate == nil then
+			table.insert(items, { Id = paint.Id, Rarity = paint.Rank })
+		end
+	end
+	local id = WheelMath.pickItem(items, saved.owned, random:NextNumber(), random:NextNumber())
+	if not id then
+		return nil
+	end
+	saved.owned[id] = true
+	store(player, saved)
+	return paintsById[id].Name
 end
 
 return PaintShop
