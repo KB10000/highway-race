@@ -506,7 +506,6 @@ end
 -- Reward reveal: once the wheel lands, a card drops over the panel with turning rays, a
 -- medallion in the prize colour with the prize's icon, the prize itself in big letters and
 -- a COLLECT button. The player sees exactly what they rolled before the wheel comes back.
-local ICONS = { Cash = "💵", Spin = "🎡", Paint = "🎨", Nitro = "🔥", Key = "🔑" }
 local REVEAL_IN = TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 local reveal = make("Frame", {
 	Name = "Reveal",
@@ -560,19 +559,172 @@ make("UIGradient", {
 	Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 140, 170)),
 }, medal)
 local medalPop = make("UIScale", { Scale = 0 }, medal)
-local icon = make("TextLabel", {
-	Size = UDim2.fromScale(1, 1),
+-- Prize icons are drawn from plain shapes (no emoji): white ink with a dark outline, kept
+-- inside the medallion's inner circle so nothing crosses its ring.
+local GLYPH_INK = Color3.new(1, 1, 1)
+local GLYPH_EDGE = Color3.fromRGB(20, 16, 36)
+local glyph = make("Frame", {
+	Name = "Glyph",
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.fromScale(0.62, 0.62),
 	BackgroundTransparency = 1,
-	Text = "",
-	TextScaled = true,
 	ZIndex = 34,
 }, medal)
-make("UIPadding", {
-	PaddingTop = UDim.new(0.18, 0),
-	PaddingBottom = UDim.new(0.18, 0),
-	PaddingLeft = UDim.new(0.18, 0),
-	PaddingRight = UDim.new(0.18, 0),
-}, icon)
+
+local function part(x: number, y: number, w: number, h: number, props: { [string]: any }?): Frame
+	local node = make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(x, y),
+		Size = UDim2.fromScale(w, h),
+		BackgroundColor3 = GLYPH_INK,
+		ZIndex = 35,
+	}, glyph)
+	for key, value in props or {} do
+		(node :: any)[key] = value
+	end
+	return node
+end
+
+local function edge(node: GuiObject, thickness: number?)
+	make("UIStroke", { Color = GLYPH_EDGE, Thickness = thickness or 3 }, node)
+end
+
+local function ring(x: number, y: number, d: number, thickness: number): Frame
+	local node = part(x, y, d, d, { BackgroundTransparency = 1 })
+	round(node, 0.5)
+	make("UIStroke", { Color = GLYPH_INK, Thickness = thickness }, node)
+	return node
+end
+
+local function drawGlyph(kind: string, tint: Color3)
+	glyph:ClearAllChildren()
+	if kind == "Cash" then
+		local bill = part(0.5, 0.5, 0.96, 0.6)
+		round(bill, 0, 6)
+		edge(bill)
+		local inner = part(0.5, 0.5, 0.82, 0.44, { BackgroundTransparency = 1 })
+		round(inner, 0, 4)
+		make("UIStroke", { Color = tint, Thickness = 2 }, inner)
+		local coin = part(0.5, 0.5, 0.36, 0.36, { BackgroundColor3 = tint })
+		round(coin, 0.5)
+		make("TextLabel", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			FontFace = UiKit.ArcadeFont,
+			Text = "$",
+			TextColor3 = GLYPH_INK,
+			TextScaled = true,
+			ZIndex = 36,
+		}, coin)
+	elseif kind == "Spin" then
+		-- A small wheel: rim, four spokes, hub and a pointer above it.
+		local rim = ring(0.5, 0.6, 0.7, 6)
+		rim.ZIndex = 36
+		for k = 0, 1 do
+			part(0.5, 0.6, 0.07, 0.64, { Rotation = 45 + k * 90 })
+		end
+		local hubDot = part(0.5, 0.6, 0.2, 0.2, { BackgroundColor3 = tint, ZIndex = 37 })
+		round(hubDot, 0.5)
+		make("UIStroke", { Color = GLYPH_INK, Thickness = 3 }, hubDot)
+		local tip = part(0.5, 0.1, 0.14, 0.14, { Rotation = 45, ZIndex = 37 })
+		edge(tip, 2)
+	elseif kind == "Paint" then
+		-- Spray can: body with a colour band, shoulder, cap and nozzle, and a puff of paint.
+		local body = part(0.36, 0.63, 0.4, 0.6)
+		round(body, 0, 6)
+		edge(body)
+		local band = part(0.36, 0.63, 0.4, 0.18, { ZIndex = 36 })
+		make("UIGradient", {
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 70, 90)),
+				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 200, 50)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(80, 220, 120)),
+			}),
+		}, band)
+		local shoulder = part(0.36, 0.31, 0.3, 0.08)
+		round(shoulder, 0, 4)
+		local cap = part(0.36, 0.2, 0.2, 0.14)
+		round(cap, 0, 3)
+		edge(cap, 2)
+		part(0.51, 0.17, 0.1, 0.06)
+		for _, spot in
+			{
+				{ 0.7, 0.17, 0.09, Color3.fromRGB(255, 70, 90) },
+				{ 0.84, 0.09, 0.08, Color3.fromRGB(255, 200, 50) },
+				{ 0.86, 0.26, 0.08, Color3.fromRGB(80, 220, 120) },
+				{ 0.95, 0.17, 0.06, GLYPH_INK },
+			}
+		do
+			local dot = part(spot[1], spot[2], spot[3], spot[3], { BackgroundColor3 = spot[4] })
+			round(dot, 0.5)
+			edge(dot, 1.5)
+		end
+	elseif kind == "Nitro" then
+		-- Nitro bottle: body with a stripe, neck and valve, and a bolt on the stripe.
+		local body = part(0.5, 0.62, 0.42, 0.64)
+		round(body, 0.5)
+		edge(body)
+		part(0.5, 0.62, 0.42, 0.2, { BackgroundColor3 = tint, ZIndex = 36 })
+		local neck = part(0.5, 0.25, 0.16, 0.12)
+		round(neck, 0, 3)
+		local valve = part(0.5, 0.14, 0.3, 0.08)
+		round(valve, 0, 3)
+		edge(valve, 2)
+		make("TextLabel", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.62),
+			Size = UDim2.fromScale(0.4, 0.2),
+			BackgroundTransparency = 1,
+			FontFace = UiKit.ArcadeFont,
+			Text = "N2O",
+			TextColor3 = GLYPH_INK,
+			TextScaled = true,
+			ZIndex = 37,
+		}, glyph)
+	elseif kind == "Key" then
+		-- Key lying diagonally: round bow with a hole, shaft and two teeth.
+		local key = make("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(0.9, 0.9),
+			Rotation = -45,
+			BackgroundTransparency = 1,
+			ZIndex = 35,
+		}, glyph)
+		local function keyPart(x: number, y: number, w: number, h: number): Frame
+			return make("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(x, y),
+				Size = UDim2.fromScale(w, h),
+				BackgroundColor3 = GLYPH_INK,
+				ZIndex = 35,
+			}, key)
+		end
+		local bow = keyPart(0.24, 0.5, 0.44, 0.44)
+		bow.ZIndex = 36
+		round(bow, 0.5)
+		edge(bow)
+		local hole = keyPart(0.24, 0.5, 0.16, 0.16)
+		hole.BackgroundColor3 = tint
+		hole.ZIndex = 37
+		round(hole, 0.5)
+		local shaft = keyPart(0.71, 0.5, 0.54, 0.13)
+		edge(shaft)
+		keyPart(0.82, 0.62, 0.08, 0.14)
+		keyPart(0.93, 0.63, 0.08, 0.16)
+	else
+		make("TextLabel", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			FontFace = UiKit.ArcadeFont,
+			Text = "★",
+			TextColor3 = GLYPH_INK,
+			TextScaled = true,
+			ZIndex = 35,
+		}, glyph)
+	end
+end
 local revealTitle = make("TextLabel", {
 	AnchorPoint = Vector2.new(0.5, 0),
 	Position = UDim2.fromScale(0.5, 0.04),
@@ -615,7 +767,7 @@ local raysTurning: Tween? = nil
 local function showReveal(slice: { [string]: any }, text: string)
 	medal.BackgroundColor3 = rgb(slice.color)
 	medalRing.Color = rgb(slice.color):Lerp(Color3.new(1, 1, 1), 0.55)
-	icon.Text = ICONS[slice.kind] or "⭐"
+	drawGlyph(slice.kind, rgb(slice.color))
 	prize.Text = text
 	prize.TextColor3 = rgb(slice.color):Lerp(Color3.new(1, 1, 1), 0.35)
 	for _, ray in rays:GetChildren() do
