@@ -193,6 +193,7 @@ function GarageShop.Start()
 		Position = UDim2.fromOffset(18, 10),
 		Size = UDim2.new(0.4, 0, 0, 34),
 		FontFace = UiKit.BoldFont,
+		Name = "Title",
 		Text = "GARAGE",
 		Parent = panel,
 	})
@@ -773,12 +774,13 @@ function GarageShop.Start()
 		chip.Size = UDim2.new(0, if #name > 1 then 52 else 28, 1, 0)
 		chip.BackgroundColor3 = COLORS.Row
 		chip.BorderSizePixel = 0
-		chip.Font = Enum.Font.GothamBold
-		chip.TextSize = 12
+		chip.FontFace = UiKit.ArcadeFont
+		chip.TextSize = 13
 		chip.TextColor3 = COLORS.Text
 		chip.Text = if #name > 1 then name else `T{name}`
 		chip.Parent = filterRow
 		UiKit.Corner(chip, 6)
+		UiKit.Juice(chip)
 		chip.Activated:Connect(function()
 			filter = name
 			render()

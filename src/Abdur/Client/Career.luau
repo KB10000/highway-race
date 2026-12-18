@@ -126,6 +126,7 @@ function Career.Start()
 		Position = UDim2.fromOffset(90, 12),
 		Size = UDim2.new(1, -150, 0, 30),
 		FontFace = UiKit.BoldFont,
+		Name = "Title",
 		Text = "CAREER",
 		Parent = panel,
 	})
