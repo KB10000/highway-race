@@ -401,25 +401,37 @@ function MysteryBox.Start()
 	oddsTitle.Parent = oddsPanel
 	local oddsRows = frame({
 		Position = UDim2.fromOffset(14, 40),
-		Size = UDim2.new(1, -28, 1, -110),
+		Size = UDim2.new(1, -28, 1, -206),
 		BackgroundTransparency = 1,
 	})
 	oddsRows.Parent = oddsPanel
 	local oddsLayout = Instance.new("UIListLayout")
-	oddsLayout.Padding = UDim.new(0, 4)
+	oddsLayout.Padding = UDim.new(0, 2)
 	oddsLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	oddsLayout.Parent = oddsRows
 	-- Pity bars: one per pity rank ("Epic+ 9/15 ... 6 more to guarantee"), filling with each
 	-- spin and emptying when that rank (or better) comes out. Same spot on every crate tab.
+	-- Play-test 2026-12-18 (Abdur): the bars were too small to read, so they get the bottom
+	-- 150 px of the odds panel with a heading, big counts and thick bars.
+	local PITY_HEIGHT = 150
+	local pityTitle = UiKit.Text({
+		Name = "PityTitle",
+		Position = UDim2.new(0, 14, 1, -(PITY_HEIGHT + 10)),
+		Size = UDim2.new(1, -28, 0, 20),
+		Text = "GUARANTEED DROPS",
+		TextColor3 = Colors.Muted,
+		FontFace = UiKit.ArcadeFont,
+	})
+	pityTitle.Parent = oddsPanel
 	local pityBars = frame({
 		Name = "PityBars",
-		Position = UDim2.new(0, 14, 1, -66),
-		Size = UDim2.new(1, -28, 0, 60),
+		Position = UDim2.new(0, 14, 1, -(PITY_HEIGHT - 16)),
+		Size = UDim2.new(1, -28, 0, PITY_HEIGHT - 26),
 		BackgroundTransparency = 1,
 	})
 	pityBars.Parent = oddsPanel
 	local pityLayout = Instance.new("UIListLayout")
-	pityLayout.Padding = UDim.new(0, 4)
+	pityLayout.Padding = UDim.new(0, 6)
 	pityLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	pityLayout.Parent = pityBars
 
@@ -839,37 +851,37 @@ function MysteryBox.Start()
 		})
 		local label = UiKit.Text({
 			Name = "Count",
-			Size = UDim2.new(0.45, 0, 1, -11),
+			Size = UDim2.new(0.5, 0, 1, -19),
 			Text = "",
 			TextColor3 = color,
-			FontFace = UiKit.BoldFont,
+			FontFace = UiKit.ArcadeFont,
 		})
 		local labelLimit = Instance.new("UITextSizeConstraint")
-		labelLimit.MaxTextSize = 15
+		labelLimit.MaxTextSize = 19
 		labelLimit.Parent = label
 		label.Parent = row
 		local left = UiKit.Text({
 			Name = "Left",
 			AnchorPoint = Vector2.new(1, 0),
 			Position = UDim2.fromScale(1, 0),
-			Size = UDim2.new(0.55, 0, 1, -11),
+			Size = UDim2.new(0.5, 0, 1, -19),
 			Text = "",
 			TextColor3 = Colors.Muted,
 			TextXAlignment = Enum.TextXAlignment.Right,
 		})
 		local leftLimit = Instance.new("UITextSizeConstraint")
-		leftLimit.MaxTextSize = 14
+		leftLimit.MaxTextSize = 16
 		leftLimit.Parent = left
 		left.Parent = row
 		local track = frame({
 			Name = "Track",
 			AnchorPoint = Vector2.new(0, 1),
 			Position = UDim2.fromScale(0, 1),
-			Size = UDim2.new(1, 0, 0, 8),
+			Size = UDim2.new(1, 0, 0, 14),
 			BackgroundColor3 = Color3.fromRGB(12, 12, 16),
 		})
-		UiKit.Corner(track, 4)
-		local glow = stroke(track, color, 1.5)
+		UiKit.Corner(track, 7)
+		local glow = stroke(track, color, 2)
 		glow.Transparency = 0.7
 		track.Parent = row
 		local fill = frame({
@@ -877,7 +889,16 @@ function MysteryBox.Start()
 			Size = UDim2.fromScale(0, 1),
 			BackgroundColor3 = color,
 		})
-		UiKit.Corner(fill, 4)
+		UiKit.Corner(fill, 7)
+		-- Top-lit fill so the bar reads as a glowing tube.
+		local sheen = Instance.new("UIGradient")
+		sheen.Rotation = 90
+		sheen.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(235, 235, 235)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 150, 150)),
+		})
+		sheen.Parent = fill
 		fill.Parent = track
 		row.Parent = pityBars
 		return { row = row, fill = fill, label = label, left = left, glow = glow }
@@ -891,7 +912,8 @@ function MysteryBox.Start()
 			table.clear(pityRows)
 			pityMode = mode
 		end
-		local rowHeight = math.floor((60 - 4 * math.max(#rules - 1, 0)) / math.max(#rules, 1))
+		local rowHeight =
+			math.min(44, math.floor(((PITY_HEIGHT - 26) - 6 * math.max(#rules - 1, 0)) / math.max(#rules, 1)))
 		local wanted: { [string]: boolean } = {}
 		for order, rule in rules do
 			wanted[rule.rank] = true
@@ -944,7 +966,7 @@ function MysteryBox.Start()
 				for order, entry in box.odds do
 					local row = frame({
 						LayoutOrder = order,
-						Size = UDim2.new(1, 0, 0, 26),
+						Size = UDim2.new(1, 0, 0, 24),
 						BackgroundTransparency = 1,
 					})
 					local dot = frame({
