@@ -12,6 +12,9 @@ local UiKit = {}
 -- a title or a monospace line.
 UiKit.Font = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.SemiBold)
 UiKit.BoldFont = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
+-- Arcade face for buttons and panel titles (Roblox built-in Fredoka One). One constant, so
+-- the whole kit can swap to another face in one line. See docs/ui-arcade-rules.md.
+UiKit.ArcadeFont = Font.new("rbxasset://fonts/families/FredokaOne.json")
 
 -- Touch-first device (phone / tablet without a keyboard): layouts switch to compact spots
 -- that keep clear of the thumbstick (bottom-left) and Nafis's touch buttons (bottom-right).
@@ -19,15 +22,21 @@ function UiKit.IsCompact(): boolean
 	return UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 end
 
+-- Arcade palette (Figma "Highway Race – Arcade UI", docs/ui-arcade-rules.md): deep night
+-- purple panels, ink outlines, and bright yellow / pink / cyan / lime accents.
 UiKit.Colors = {
-	Panel = Color3.fromRGB(16, 16, 20),
-	Row = Color3.fromRGB(30, 30, 36),
-	RowHighlight = Color3.fromRGB(44, 40, 18),
+	Panel = Color3.fromRGB(20, 17, 40),
+	Row = Color3.fromRGB(36, 32, 66),
+	RowHighlight = Color3.fromRGB(70, 56, 12),
 	Text = Color3.fromRGB(255, 255, 255),
-	Muted = Color3.fromRGB(170, 170, 180),
+	Muted = Color3.fromRGB(169, 163, 201),
 	Accent = Color3.fromRGB(255, 214, 10),
-	Good = Color3.fromRGB(40, 170, 90),
-	Bad = Color3.fromRGB(255, 70, 70),
+	Good = Color3.fromRGB(46, 184, 84),
+	Bad = Color3.fromRGB(255, 69, 69),
+	Ink = Color3.fromRGB(10, 8, 20),
+	Pink = Color3.fromRGB(255, 61, 139),
+	Cyan = Color3.fromRGB(46, 230, 255),
+	Lime = Color3.fromRGB(124, 255, 79),
 }
 
 -- 1234567 -> "1,234,567"
@@ -96,9 +105,10 @@ function UiKit.Glass(panel: GuiObject, radius: number)
 	local edge = Instance.new("UIStroke")
 	edge.Name = "Edge"
 	edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	edge.Color = Color3.new(1, 1, 1)
-	edge.Transparency = 0.82
-	edge.Thickness = 1
+	-- Arcade chip edge: a solid ink outline, so HUD pieces read against a bright sky too.
+	edge.Color = UiKit.Colors.Ink
+	edge.Transparency = 0.15
+	edge.Thickness = 2
 	edge.Parent = panel
 end
 
@@ -183,19 +193,23 @@ function UiKit.Polish(panel: GuiObject, radius: number?)
 	if not rim then
 		local made = Instance.new("UIStroke")
 		made.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-		made.Thickness = 1.5
-		made.Color = Color3.fromRGB(120, 120, 140)
+		made.Thickness = 3
+		made.Color = Color3.fromRGB(255, 255, 255)
 		made.Parent = panel
 		rim = made
 	end
 	local rimStroke = rim :: UIStroke
+	-- Arcade cabinet rim: a thick edge that glows yellow along the top, runs through
+	-- pink and fades to ink at the bottom.
+	rimStroke.Thickness = math.max(rimStroke.Thickness, 3)
 	if not rimStroke:FindFirstChildOfClass("UIGradient") then
+		rimStroke.Color = Color3.fromRGB(255, 255, 255)
 		local glow = Instance.new("UIGradient")
 		glow.Rotation = 90
 		glow.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 236, 160)),
-			ColorSequenceKeypoint.new(0.35, Color3.fromRGB(200, 200, 215)),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(70, 70, 86)),
+			ColorSequenceKeypoint.new(0, UiKit.Colors.Accent),
+			ColorSequenceKeypoint.new(0.4, UiKit.Colors.Pink),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(40, 30, 70)),
 		})
 		glow.Parent = rimStroke
 	end
@@ -246,39 +260,216 @@ function UiKit.Text(props: { [string]: any }): TextLabel
 	return label
 end
 
+-- Button juice, shared by every UiKit button (docs/ui-arcade-rules.md, rules 5-8):
+--   press   -> squash to 92 % in 70 ms and the bottom lip sinks (face "pushed in"), soft tick
+--   release -> springs back with a small overshoot (Back out, 260 ms)
+--   hover   -> lifts to 104 % with a light outline (mouse only; touch has no hover)
+-- One UIScale per button and tweens only on input: nothing runs per frame.
+local SQUASH_IN = TweenInfo.new(0.07, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local SPRING_OUT = TweenInfo.new(0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+local HOVER = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local LIP_DOWN = Vector2.new(0, 0.12)
+
+-- The click tick: Roblox's built-in ping (already used by the HUD), pitched up and quiet,
+-- with a little random pitch so repeats don't grate. Routed through the Effects sound group
+-- so the Settings volume sliders apply.
+local clickSound: Sound? = nil
+local function playClick()
+	local sound = clickSound
+	if not sound then
+		local made = Instance.new("Sound")
+		made.Name = "UiClick"
+		made.SoundId = "rbxasset://sounds/electronicpingshort.wav"
+		made.Volume = 0.12
+		local audio = game:GetService("SoundService"):FindFirstChild("HighwayAudio")
+		local effects = audio and audio:FindFirstChild("Effects", true)
+		if effects and effects:IsA("SoundGroup") then
+			made.SoundGroup = effects
+		end
+		made.Parent = game:GetService("SoundService")
+		clickSound = made
+		sound = made
+	end
+	local s = sound :: Sound
+	s.PlaybackSpeed = 1.6 + (math.random() - 0.5) * 0.1
+	s.TimePosition = 0
+	s:Play()
+end
+
+-- A light rumble when a gamepad presses a button (where the pad supports it).
+local function rumble()
+	local HapticService = game:GetService("HapticService")
+	local pad = Enum.UserInputType.Gamepad1
+	if
+		not HapticService:IsVibrationSupported(pad)
+		or not HapticService:IsMotorSupported(pad, Enum.VibrationMotor.Small)
+	then
+		return
+	end
+	HapticService:SetMotor(pad, Enum.VibrationMotor.Small, 0.35)
+	task.delay(0.06, function()
+		HapticService:SetMotor(pad, Enum.VibrationMotor.Small, 0)
+	end)
+end
+
+-- The button being held, so a release anywhere on screen (finger slid off, mouse let go
+-- outside) still springs it back. One global listener for every button.
+local heldRelease: (() -> ())? = nil
+UserInputService.InputEnded:Connect(function(input)
+	local t = input.UserInputType
+	if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+		local release = heldRelease
+		if release then
+			heldRelease = nil
+			release()
+		end
+	end
+end)
+
+local function mouseHover(): boolean
+	local last = UserInputService:GetLastInputType()
+	return last == Enum.UserInputType.MouseMovement or last == Enum.UserInputType.MouseButton1
+end
+
+-- Adds the press / hover / sound feel to any GuiButton (UiKit.Button calls it; screens with
+-- their own ImageButtons or TextButtons can call it too). `lip` is the bevel gradient that
+-- sinks while pressed, if the button has one.
+function UiKit.Juice(button: GuiButton, lip: UIGradient?)
+	if button:GetAttribute("AbdurJuice") then
+		return
+	end
+	button:SetAttribute("AbdurJuice", true)
+	-- lihfolk-ignore: findfirstchild-chain (type cast, nil-checked below)
+	local scale = button:FindFirstChild("Press") :: UIScale?
+	if not scale then
+		local made = Instance.new("UIScale")
+		made.Name = "Press"
+		made.Parent = button
+		scale = made
+	end
+	local press = scale :: UIScale
+	-- lihfolk-ignore: findfirstchild-chain (type cast, nil-checked where used)
+	local outline = button:FindFirstChild("Outline") :: UIStroke?
+	local outlineColor = outline and outline.Color
+	local hovering = false
+	local held = false
+	-- Big buttons (list rows, cards) move less, so they don't overlap their neighbours.
+	local function big(): boolean
+		local size = button.AbsoluteSize
+		return size.X > 280 or size.Y > 90
+	end
+	local function hoverScale(): number
+		return if big() then 1.015 else 1.04
+	end
+	local function squash(): number
+		return if big() then 0.97 else 0.92
+	end
+	local function restScale(): number
+		return if hovering then hoverScale() else 1
+	end
+	local function setLip(down: boolean)
+		if lip then
+			lip.Offset = if down then LIP_DOWN else Vector2.zero
+		end
+	end
+	local function release()
+		if not held then
+			return
+		end
+		held = false
+		setLip(false)
+		TweenService:Create(press, SPRING_OUT, { Scale = restScale() }):Play()
+	end
+	button.MouseButton1Down:Connect(function()
+		if not button.Active or not button.Visible then
+			return
+		end
+		held = true
+		heldRelease = release
+		setLip(true)
+		TweenService:Create(press, SQUASH_IN, { Scale = squash() }):Play()
+		playClick()
+	end)
+	button.MouseButton1Up:Connect(release)
+	button.MouseEnter:Connect(function()
+		if not mouseHover() or not button.Active then
+			return
+		end
+		hovering = true
+		if outline then
+			outline.Color = Color3.new(1, 1, 1)
+		end
+		if not held then
+			TweenService:Create(press, HOVER, { Scale = hoverScale() }):Play()
+		end
+	end)
+	button.MouseLeave:Connect(function()
+		hovering = false
+		if outline and outlineColor then
+			outline.Color = outlineColor
+		end
+		if held then
+			release()
+		else
+			TweenService:Create(press, HOVER, { Scale = 1 }):Play()
+		end
+	end)
+	button.Activated:Connect(function(input: InputObject?)
+		local kind = input and input.UserInputType
+		if kind and kind.Name:sub(1, 7) == "Gamepad" then
+			playClick()
+			rumble()
+		end
+	end)
+	-- A button hidden mid-press (its panel closed) comes back at rest next time.
+	button:GetPropertyChangedSignal("Visible"):Connect(function()
+		if not button.Visible then
+			held = false
+			hovering = false
+			setLip(false)
+			press.Scale = 1
+		end
+	end)
+end
+
+-- Chunky arcade button: Fredoka label, 2.5 px ink outline, top-lit face with a darker
+-- bottom lip baked into the gradient (works with any BackgroundColor3 the caller sets), the
+-- hover glint, and UiKit.Juice for the press feel.
 function UiKit.Button(props: { [string]: any }): TextButton
 	local button = Instance.new("TextButton")
-	button.AutoButtonColor = true
-	button.FontFace = UiKit.BoldFont
+	button.AutoButtonColor = false -- UiKit.Juice gives the feedback; no grey flash
+	button.FontFace = UiKit.ArcadeFont
 	button.TextColor3 = UiKit.Colors.Text
 	button.TextScaled = true
+	button.TextStrokeColor3 = UiKit.Colors.Ink
+	button.TextStrokeTransparency = 0.6
 	for key, value in props do
 		(button :: any)[key] = value
 	end
-	UiKit.Corner(button, 8)
-	-- Bevel: lit from above. Multiplies whatever BackgroundColor3 the caller sets.
+	UiKit.Corner(button, 10)
+	-- Bevel + lip: lit from above, then a hard step to a darker band along the bottom that
+	-- reads as the button's thickness. Multiplies whatever BackgroundColor3 is set.
 	local shade = Instance.new("UIGradient")
 	shade.Name = "Shade"
 	shade.Rotation = 90
-	shade.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(185, 185, 198))
+	shade.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+		ColorSequenceKeypoint.new(0.45, Color3.fromRGB(232, 232, 240)),
+		ColorSequenceKeypoint.new(0.8, Color3.fromRGB(200, 200, 214)),
+		ColorSequenceKeypoint.new(0.81, Color3.fromRGB(128, 124, 150)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(110, 106, 132)),
+	})
 	shade.Parent = button
-	local glint = UiKit.Shine(button, 8)
+	local outline = Instance.new("UIStroke")
+	outline.Name = "Outline"
+	outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	outline.Color = UiKit.Colors.Ink
+	outline.Thickness = 2.5
+	outline.Transparency = 0.1
+	outline.Parent = button
+	local glint = UiKit.Shine(button, 10)
 	button.MouseEnter:Connect(glint)
-	-- Press feedback: the button sinks a touch while held and springs back on release, so
-	-- every UiKit button answers a click with motion (not just a colour change).
-	local press = Instance.new("UIScale")
-	press.Name = "Press"
-	press.Parent = button
-	local pressIn = TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	local pressOut = TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-	button.MouseButton1Down:Connect(function()
-		TweenService:Create(press, pressIn, { Scale = 0.94 }):Play()
-	end)
-	local function release()
-		TweenService:Create(press, pressOut, { Scale = 1 }):Play()
-	end
-	button.MouseButton1Up:Connect(release)
-	button.MouseLeave:Connect(release)
+	UiKit.Juice(button, shade)
 	local padding = Instance.new("UIPadding")
 	padding.PaddingTop = UDim.new(0, 6)
 	padding.PaddingBottom = UDim.new(0, 6)
@@ -287,6 +478,75 @@ function UiKit.Button(props: { [string]: any }): TextButton
 	padding.Parent = button
 	return button
 end
+
+-- Arcade skin for buttons a screen built by hand (its own TextButtons / ImageButtons):
+-- the press / hover / sound feel, the arcade face on labelled buttons, and an ink outline
+-- where the button has no stroke of its own. Invisible click-catchers (no fill, no text,
+-- e.g. the "tap to skip" layer) are left alone.
+local function skinButton(button: GuiButton)
+	if button:GetAttribute("AbdurJuice") then
+		return
+	end
+	if button.BackgroundTransparency >= 0.95 then
+		local labelled = button:IsA("TextButton") and button.Text ~= ""
+		if not labelled and not button:IsA("ImageButton") then
+			return
+		end
+	end
+	if button:IsA("TextButton") and button.Text ~= "" then
+		button.FontFace = UiKit.ArcadeFont
+	end
+	if button.BackgroundTransparency < 0.95 and not button:FindFirstChildOfClass("UIStroke") then
+		local outline = Instance.new("UIStroke")
+		outline.Name = "Outline"
+		outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		outline.Color = UiKit.Colors.Ink
+		outline.Thickness = 2
+		outline.Transparency = 0.2
+		outline.Parent = button
+	end
+	button.AutoButtonColor = false
+	local shade = button:FindFirstChildOfClass("UIGradient")
+	UiKit.Juice(button, if shade and shade.Rotation == 90 then shade else nil)
+end
+
+-- Skins every button in `gui`, now and as the screen adds more (cards, rows). Watches only
+-- for new descendants, so it costs nothing while the screen just sits there.
+function UiKit.Arcadify(gui: Instance)
+	if gui:GetAttribute("AbdurArcade") then
+		return
+	end
+	gui:SetAttribute("AbdurArcade", true)
+	local function consider(node: Instance)
+		if node:IsA("GuiButton") then
+			-- Next frame: the screen sets text / colours / strokes right after creating it.
+			task.defer(skinButton, node)
+		end
+	end
+	for _, node in gui:GetDescendants() do
+		consider(node)
+	end
+	gui.DescendantAdded:Connect(consider)
+end
+
+-- Every one of Abdur's ScreenGuis ("Abdur..." and the EXOTIC HUD) gets the skin. Nafis's
+-- screens are his: they are left as they are.
+task.spawn(function()
+	local player = Players.LocalPlayer
+	if not player then
+		return
+	end
+	local playerGui = player:WaitForChild("PlayerGui")
+	local function maybe(child: Instance)
+		if child:IsA("ScreenGui") and (child.Name:sub(1, 5) == "Abdur" or child.Name == "ExoticHud") then
+			UiKit.Arcadify(child)
+		end
+	end
+	for _, child in playerGui:GetChildren() do
+		maybe(child)
+	end
+	playerGui.ChildAdded:Connect(maybe)
+end)
 
 -- Shared menu bar: one ScreenGui "AbdurMenu" for every menu button, so they never stack
 -- into other controls. Desktop: a vertical column on the right edge (from 34% height).
@@ -374,7 +634,7 @@ function UiKit.MenuButton(name: string, label: string, keyHint: string, order: n
 		LayoutOrder = order,
 		BackgroundColor3 = UiKit.Colors.Panel,
 		BackgroundTransparency = 0.2,
-		Text = if compact then label else `{label} ({keyHint})`,
+		Text = if compact or keyHint == "" then label else `{label} ({keyHint})`,
 	})
 	-- Same text size on every menu button: TextScaled alone makes short labels ("TOP (L)")
 	-- bigger than long ones (play-test screenshot 2026-11-10).
@@ -447,6 +707,7 @@ local function refreshBusy()
 	end
 end
 local tuningWatched = false
+local PANEL_POP = TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 function UiKit.ExclusivePanel(panel: GuiObject)
 	table.insert(exclusivePanels, panel)
 	UiKit.Polish(panel, 14)
@@ -462,6 +723,16 @@ function UiKit.ExclusivePanel(panel: GuiObject)
 		end)
 		player:GetAttributeChangedSignal("CarShowcase"):Connect(refreshBusy)
 	end
+	-- Pop open: 92 % -> 100 % with a small spring (skipped if the panel already scales
+	-- itself with its own UIScale).
+	local pop: UIScale? = nil
+	if not panel:FindFirstChildOfClass("UIScale") then
+		local made = Instance.new("UIScale")
+		made.Name = "Pop"
+		made.Parent = panel
+		pop = made
+	end
+	local titled = false
 	panel:GetPropertyChangedSignal("Visible"):Connect(function()
 		if panel.Visible then
 			if player:GetAttribute("InTuning") then
@@ -473,9 +744,30 @@ function UiKit.ExclusivePanel(panel: GuiObject)
 					other.Visible = false
 				end
 			end
+			if not titled then
+				titled = true
+				UiKit.ArcadeTitles(panel)
+			end
+			if pop then
+				pop.Scale = 0.92
+				TweenService:Create(pop, PANEL_POP, { Scale = 1 }):Play()
+			end
 		end
 		refreshBusy()
 	end)
+end
+
+-- Panel titles (TextLabels named "Title") get the arcade face, in brand yellow when they
+-- were plain white. Runs once, the first time the panel opens (after it is built).
+function UiKit.ArcadeTitles(root: Instance)
+	for _, node in root:GetDescendants() do
+		if node:IsA("TextLabel") and node.Name == "Title" then
+			node.FontFace = UiKit.ArcadeFont
+			if node.TextColor3 == UiKit.Colors.Text then
+				node.TextColor3 = UiKit.Colors.Accent
+			end
+		end
+	end
 end
 
 -- Closes whichever big panel is open (before something else takes the screen, e.g. the coach).
