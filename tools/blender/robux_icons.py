@@ -65,7 +65,28 @@ def mat(name, color, metal=0.0, rough=0.4, emit=None, strength=0.0):
     return m
 
 
+# Every object is tagged with the prop it belongs to. Parts of one prop may touch or overlap
+# (a bag and its neck); different props must not (play-test 2026-12-18: the money bag sank
+# into the cash). separate() pushes props apart until their boxes are clear.
+GROUP = ["main"]
+COUNTER = [0]
+
+
+class group:
+    def __init__(self, name=None):
+        COUNTER[0] += 1
+        self.name = name or f"prop{COUNTER[0]}"
+
+    def __enter__(self):
+        self.prev = GROUP[0]
+        GROUP[0] = self.name
+
+    def __exit__(self, *exc):
+        GROUP[0] = self.prev
+
+
 def give(obj, material):
+    obj["prop"] = GROUP[0]
     obj.data.materials.clear()
     obj.data.materials.append(material)
     return obj
@@ -125,6 +146,7 @@ def text(body, loc, size, material, rot=(math.radians(90), 0, 0), extrude=0.12, 
     o.data.align_x = "CENTER"
     o.data.align_y = "CENTER"
     o.data.materials.append(material)
+    o["prop"] = GROUP[0]
     return o
 
 
@@ -192,11 +214,21 @@ def backdrop(inner, outer):
         r.location = (0, 5.9, 0)
         r.rotation_euler = (math.radians(90), a, 0)
         give(r, ray)
+        del r["prop"]  # background, not a prop
 
 
 def rig(distance=6.2, height=0.9, lens=50):
     scene = bpy.context.scene
-    bpy.ops.object.camera_add(location=(0, -distance, height))
+    # Frame every prop: centre the camera on their box and back off until it fills ~75 %.
+    bpy.context.view_layer.update()
+    props = [o for o in bpy.data.objects if o.get("prop") is not None]
+    cx, cz = 0.0, 0.0
+    if props:
+        lo, hi = world_box(props)
+        cx, cz = (lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2
+        half = max(hi[0] - lo[0], hi[2] - lo[2]) / 2 / 0.75
+        distance = max(half / (18 / lens), 3.0) + max(0.0, -lo[1])
+    bpy.ops.object.camera_add(location=(cx, -distance, cz + height))
     cam = bpy.context.object
     cam.data.lens = lens
     direction = (0, distance, -height)
@@ -225,21 +257,98 @@ def rig(distance=6.2, height=0.9, lens=50):
 def bill(loc, rot_z=0.0, tilt=0.0):
     green = mat("Bill", CASH, rough=0.55)
     band = mat("Band", (0.95, 0.95, 0.88), rough=0.5)
-    b = cube("Bill", loc, (2.4, 1.1, 0.18), green, rot=(tilt, 0, rot_z), bevel=0.03)
-    # Paper band round the stack, and a "$" seal on the front face.
-    c = cube("Band", loc, (0.42, 1.14, 0.2), band, rot=(tilt, 0, rot_z), bevel=0.01)
+    with group() if GROUP[0] == "main" else _same():
+        b = cube("Bill", loc, (2.4, 1.1, 0.18), green, rot=(tilt, 0, rot_z), bevel=0.03)
+        # Paper band round the bill, a hair thicker than it so it reads as wrapped.
+        c = cube("Band", loc, (0.42, 1.14, 0.186), band, rot=(tilt, 0, rot_z), bevel=0.01)
     return b, c
+
+
+class _same:
+    def __enter__(self):
+        pass
+
+    def __exit__(self, *exc):
+        pass
 
 
 def stack(loc, layers, rot_z=0.0):
     x, y, z = loc
-    for i in range(layers):
-        bill((x, y, z + i * 0.19), rot_z + (0.04 if i % 2 else -0.03))
+    with group():
+        for i in range(layers):
+            bill((x, y, z + i * 0.2), rot_z + (0.04 if i % 2 else -0.03))
 
 
 def coin(loc, radius=0.45, rot=(math.radians(90), 0, 0)):
     gold = mat("Coin", GOLD, metal=1, rough=0.22)
-    return cyl("Coin", loc, radius, 0.12, gold, rot=rot, bevel=0.02)
+    with group():
+        return cyl("Coin", loc, radius, 0.12, gold, rot=rot, bevel=0.02)
+
+
+def world_box(objs):
+    lo = [1e9, 1e9, 1e9]
+    hi = [-1e9, -1e9, -1e9]
+    for o in objs:
+        for corner in o.bound_box:
+            w = o.matrix_world @ __import__("mathutils").Vector(corner)
+            for k in range(3):
+                lo[k] = min(lo[k], w[k])
+                hi[k] = max(hi[k], w[k])
+    return lo, hi
+
+
+def boxes_overlap(a, b, gap=0.05):
+    return all(a[0][k] < b[1][k] + gap and b[0][k] < a[1][k] + gap for k in range(3))
+
+
+def separate(log):
+    # Props in creation order; "main" stays put, each later prop is pushed straight away
+    # from the props before it until its box clears all of them with a small gap.
+    order = []
+    groups = {}
+    for o in bpy.data.objects:
+        name = o.get("prop")
+        if name is None:
+            continue
+        if name not in groups:
+            groups[name] = []
+            order.append(name)
+        groups[name].append(o)
+    if "main" in order:
+        order.remove("main")
+        order.insert(0, "main")
+    placed = []
+    for name in order:
+        objs = groups[name]
+        moved = 0
+        for _ in range(200):
+            bpy.context.view_layer.update()
+            box = world_box(objs)
+            hits = [p for p in placed if boxes_overlap(box, world_box(groups[p]))]
+            if not hits:
+                break
+            other = world_box(groups[hits[0]])
+            centre = [(box[0][k] + box[1][k]) / 2 for k in range(3)]
+            ocentre = [(other[0][k] + other[1][k]) / 2 for k in range(3)]
+            d = [centre[k] - ocentre[k] for k in range(3)]
+            # Slide sideways so props stay on the same "floor"; straight down/up only when a
+            # prop sits directly above or below another.
+            if abs(d[0]) > 0.25:
+                d = [d[0], 0.0, 0.0]
+            else:
+                d = [0.0, 0.0, d[2]]
+            length = math.sqrt(sum(v * v for v in d)) or 1.0
+            if length < 1e-6:
+                d = [1.0, 0.0, 0.0]
+                length = 1.0
+            for o in objs:
+                o.location.x += d[0] / length * 0.04
+                o.location.y += d[1] / length * 0.04
+                o.location.z += d[2] / length * 0.04
+            moved += 1
+        if moved:
+            log.append(f"{name}: pushed {moved * 0.04:.2f} clear of overlap")
+        placed.append(name)
 
 
 def key(loc, body, glow=None, scale=1.0):
@@ -254,7 +363,11 @@ def key(loc, body, glow=None, scale=1.0):
     sphere("Cap", (x + 1.3 * s, y, z), 0.15 * s, m)
 
 
+LOG = []
+
+
 def tilt_all(angle_z, angle_x=0.0):
+    separate(LOG)
     # Rotate every prop (not the backdrop, camera or lights) round the origin.
     bpy.ops.object.empty_add(location=(0, 0, 0))
     pivot = bpy.context.object
@@ -285,9 +398,9 @@ def icon_cash_medium():
     torus("Tie", (0, 0, 0.62), 0.46, 0.09, mat("Rope", GOLD, metal=1, rough=0.3))
     sphere("Top", (0, 0, 1.08), 0.55, sack, scale=(1, 1, 0.45))
     text("$", (0, -1.2, -0.45), 1.5, mat("Dollar", (0.1, 0.55, 0.18), rough=0.4), extrude=0.08)
-    bill((1.0, -0.7, -1.0), 0.5)
-    coin((-1.25, -0.8, -1.25), 0.38, rot=(0, 0, 0))
-    coin((-1.0, -0.5, -0.9), 0.38, rot=(math.radians(70), 0, math.radians(30)))
+    stack((2.05, -0.4, -1.55), 2, 1.45)
+    coin((-1.65, -0.7, -1.58), 0.38, rot=(0, 0, 0))
+    coin((-1.62, -0.75, -1.14), 0.36, rot=(math.radians(80), 0, math.radians(25)))
     tilt_all(math.radians(-10), math.radians(8))
     rig(distance=6.9, lens=48)
 
@@ -325,7 +438,7 @@ def icon_midnight_key():
     import random
     rnd = random.Random(7)
     for _ in range(26):
-        sphere("Star", (rnd.uniform(-3.2, 3.2), 4.5, rnd.uniform(-3.2, 3.2)), rnd.uniform(0.02, 0.06), star)
+        del sphere("Star", (rnd.uniform(-3.2, 3.2), 4.5, rnd.uniform(-3.2, 3.2)), rnd.uniform(0.02, 0.06), star)["prop"]
     key((0, 0, 0), (0.85, 0.1, 0.6), glow=(1.0, 0.1, 0.65), scale=1.1)
     tilt_all(math.radians(-25), math.radians(-30))
     rig()
@@ -353,8 +466,8 @@ def icon_vip():
 
 def icon_double_cash():
     backdrop((0.5, 1.0, 0.5), (0.02, 0.25, 0.08))
-    stack((0, 0.6, -1.25), 4, 0.25)
-    text("2x", (0, -0.6, 0.1), 2.4, mat("TwoX", GOLD, metal=1, rough=0.2), extrude=0.3, bevel=0.06)
+    stack((0, -0.6, -1.95), 3, 0.12)
+    text("2x", (0, -0.6, 0.15), 2.4, mat("TwoX", GOLD, metal=1, rough=0.2), extrude=0.3, bevel=0.06)
     tilt_all(math.radians(-8), math.radians(4))
     rig()
 
@@ -389,8 +502,12 @@ ICONS = {
 for name, build in ICONS.items():
     if ONLY and name not in ONLY:
         continue
+    LOG.append(f"[{name}]")
     scene = reset()
     build()
     scene.render.filepath = f"{OUT}/{name}.png"
     bpy.ops.render.render(write_still=True)
     print("rendered", scene.render.filepath)
+
+with open(f"{OUT}/_overlaps.txt", "w") as report:
+    report.write("\n".join(LOG) or "no overlaps")
