@@ -21,6 +21,30 @@ CASH_LIGHT = (0.62, 0.95, 0.6)
 INK = (0.03, 0.03, 0.05)
 
 
+GLOW_NOTE = []
+
+
+def glow(scene):
+    # Subtle glimmer: a soft bloom on the brightest highlights only (Blender 5 compositor).
+    try:
+        tree = bpy.data.node_groups.new("Comp", "CompositorNodeTree")
+        tree.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+        scene.compositing_node_group = tree
+        layers = tree.nodes.new("CompositorNodeRLayers")
+        glare = tree.nodes.new("CompositorNodeGlare")
+        out = tree.nodes.new("NodeGroupOutput")
+        for name, value in (("Type", "Bloom"), ("Threshold", 1.6), ("Strength", 0.22), ("Size", 0.4)):
+            if name in glare.inputs:
+                try:
+                    glare.inputs[name].default_value = value
+                except Exception as err:  # noqa: BLE001
+                    GLOW_NOTE.append(f"glare {name}: {err}")
+        tree.links.new(layers.outputs["Image"], glare.inputs["Image"])
+        tree.links.new(glare.outputs["Image"], out.inputs[0])
+    except Exception as err:  # noqa: BLE001
+        GLOW_NOTE.append(f"glow off: {err}")
+
+
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
@@ -43,6 +67,7 @@ def reset():
     for attr, value in (("taa_render_samples", 64), ("use_gtao", True), ("use_bloom", True)):
         if hasattr(eevee, attr):
             setattr(eevee, attr, value)
+    glow(scene)
     world = bpy.data.worlds.new("World")
     scene.world = world
     world.use_nodes = True
@@ -217,17 +242,18 @@ def backdrop(inner, outer):
         del r["prop"]  # background, not a prop
 
 
-def rig(distance=6.2, height=0.9, lens=50):
+def rig(distance=6.2, height=0.9, lens=50, frame=None, fill=0.75, glints=2):
     scene = bpy.context.scene
-    # Frame every prop: centre the camera on their box and back off until it fills ~75 %.
+    # Frame the props (or only the groups in `frame`): centre the camera on their box and
+    # back off until it fills `fill` of the picture.
     bpy.context.view_layer.update()
-    props = [o for o in bpy.data.objects if o.get("prop") is not None]
+    props = [o for o in bpy.data.objects if o.get("prop") is not None and (frame is None or o["prop"] in frame)]
     cx, cz = 0.0, 0.0
     if props:
         lo, hi = world_box(props)
         cx, cz = (lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2
-        half = max(hi[0] - lo[0], hi[2] - lo[2]) / 2 / 0.75
-        distance = max(half / (18 / lens), 3.0) + max(0.0, -lo[1])
+        half = max(hi[0] - lo[0], hi[2] - lo[2]) / 2 / fill
+        distance = max(half / (18 / lens), 2.2 - lo[1], 3.0)
     bpy.ops.object.camera_add(location=(cx, -distance, cz + height))
     cam = bpy.context.object
     cam.data.lens = lens
@@ -249,6 +275,17 @@ def rig(distance=6.2, height=0.9, lens=50):
     rim.data.energy = 380
     rim.data.size = 3
     rim.rotation_euler = (math.radians(-45), 0, 0)
+    # Subtle glints just in front of everything, at the top right, left and lower right.
+    every = [o for o in bpy.data.objects if o.get("prop") is not None]
+    if every and glints:
+        lo, hi = world_box(props or every)
+        front = world_box(every)[0][1] - 0.4
+        w, h = hi[0] - lo[0], hi[2] - lo[2]
+        size = max(w, h) * 0.07
+        # Open sky above the props, kept well inside the frame (icons are cropped to a circle).
+        spots = [(hi[0] - 0.2 * w, hi[2] + 0.02 * h), (lo[0] + 0.18 * w, hi[2] - 0.1 * h), (lo[0] + 0.5 * w, hi[2] + 0.12 * h)]
+        for k, (gx, gz) in enumerate(spots[:glints]):
+            sparkle((gx, front, gz), size * (1.0 if k == 0 else 0.7))
 
 
 # Props -----------------------------------------------------------------------------------
@@ -276,13 +313,64 @@ def stack(loc, layers, rot_z=0.0):
     x, y, z = loc
     with group():
         for i in range(layers):
-            bill((x, y, z + i * 0.2), rot_z + (0.04 if i % 2 else -0.03))
+            bill((x, y, z + 0.093 + i * 0.187), rot_z + (0.04 if i % 2 else -0.03))
 
 
 def coin(loc, radius=0.45, rot=(math.radians(90), 0, 0)):
-    gold = mat("Coin", GOLD, metal=1, rough=0.22)
+    gold = mat("Coin", GOLD, metal=1, rough=0.16)
     with group():
         return cyl("Coin", loc, radius, 0.12, gold, rot=rot, bevel=0.02)
+
+
+def coin_stack(loc, count, radius=0.36):
+    # Flat coins resting on each other, nudged a little so the pile looks hand-stacked.
+    gold = mat("Coin", GOLD, metal=1, rough=0.16)
+    x, y, z = loc
+    with group():
+        for i in range(count):
+            jx = 0.035 * math.sin(i * 2.3)
+            jy = 0.035 * math.cos(i * 1.7)
+            cyl("Coin", (x + jx, y + jy, z + 0.06 + i * 0.121), radius, 0.12, gold, bevel=0.015)
+
+
+def gold_bar(loc, material, s=1.0):
+    # Trapezoid ingot: the top face is narrower than the base.
+    o = cube("Ingot", loc, (0.9 * s, 0.44 * s, 0.3 * s), material, bevel=0.025)
+    for v in o.data.vertices:
+        if v.co.z > 0:
+            v.co.x *= 0.78
+            v.co.y *= 0.7
+    o.data.update()
+    return o
+
+
+def gold_pyramid(loc, s=1.0):
+    # 3 + 2 + 1 ingots, each resting on the two below (one prop).
+    material = mat("GoldBar", GOLD, metal=1, rough=0.12)
+    x, y, z = loc
+    with group():
+        for i in range(3):
+            gold_bar((x + (i - 1) * 0.92 * s, y, z + 0.15 * s), material, s)
+        for i in range(2):
+            gold_bar((x + (i - 0.5) * 0.92 * s, y, z + 0.45 * s), material, s)
+        gold_bar((x, y, z + 0.75 * s), material, s)
+
+
+def note(loc, rot, material, length=1.3, width=0.6):
+    return cube("Note", loc, (length, width, 0.07), material, rot=rot, bevel=0.012)
+
+
+def sparkle(loc, size):
+    # A four-point glint (two crossed slivers and a dot), glowing white. Decoration in front
+    # of the props, never touching them.
+    m = mat("Glint", (1, 1, 1), emit=(1, 0.97, 0.85), strength=7)
+    parts = [
+        cube("GlintA", loc, (size, 0.01, size * 0.1), m, bevel=0),
+        cube("GlintB", loc, (size * 0.1, 0.01, size), m, bevel=0),
+        sphere("GlintDot", loc, size * 0.09, m),
+    ]
+    for o in parts:
+        del o["prop"]
 
 
 def world_box(objs):
@@ -317,6 +405,8 @@ def separate(log):
     if "main" in order:
         order.remove("main")
         order.insert(0, "main")
+    behind = [n for n in order if n.startswith("behind")]
+    order = [n for n in order if not n.startswith("behind")]
     placed = []
     for name in order:
         objs = groups[name]
@@ -349,6 +439,17 @@ def separate(log):
         if moved:
             log.append(f"{name}: pushed {moved * 0.04:.2f} clear of overlap")
         placed.append(name)
+    # Background props (cash bursting out behind the 2x) only ever move straight back, until
+    # every part is behind everything in front.
+    for name in behind:
+        objs = groups[name]
+        bpy.context.view_layer.update()
+        front = max(world_box(groups[p])[1][1] for p in placed) if placed else -1e9
+        gap = world_box(objs)[0][1] - front
+        if gap < 0.05:
+            for o in objs:
+                o.location.y += 0.05 - gap
+            log.append(f"{name}: moved back {0.05 - gap:.2f} behind the front props")
 
 
 def key(loc, body, glow=None, scale=1.0):
@@ -391,37 +492,85 @@ def icon_cash_small():
 
 
 def icon_cash_medium():
+    # A big, heavy money bag: squat body, gathered top, rope tie with a knot and loose ends,
+    # a stitched leather patch with a $. Coins stacked on the left, a pile of cash on the right.
     backdrop((0.55, 1.0, 0.45), (0.05, 0.3, 0.06))
-    sack = mat("Sack", (0.7, 0.47, 0.25), rough=0.8)
-    sphere("Bag", (0, 0, -0.45), 1.25, sack, scale=(1, 0.95, 0.95))
-    cyl("Neck", (0, 0, 0.75), 0.42, 0.5, sack)
-    torus("Tie", (0, 0, 0.62), 0.46, 0.09, mat("Rope", GOLD, metal=1, rough=0.3))
-    sphere("Top", (0, 0, 1.08), 0.55, sack, scale=(1, 1, 0.45))
-    text("$", (0, -1.2, -0.45), 1.5, mat("Dollar", (0.1, 0.55, 0.18), rough=0.4), extrude=0.08)
-    stack((2.05, -0.4, -1.55), 2, 1.45)
-    coin((-1.65, -0.7, -1.58), 0.38, rot=(0, 0, 0))
-    coin((-1.62, -0.75, -1.14), 0.36, rot=(math.radians(80), 0, math.radians(25)))
+    sack = mat("Sack", (0.5, 0.28, 0.1), rough=0.68)
+    sack_dark = mat("SackDark", (0.36, 0.2, 0.08), rough=0.6)
+    rope = mat("Rope", GOLD, metal=1, rough=0.25)
+    floor = -1.67
+    sphere("Bag", (0, 0, -0.35), 1.5, sack, scale=(1.05, 0.95, 0.88))
+    cyl("Neck", (0, 0, 1.0), 0.5, 0.55, sack)
+    sphere("Top", (0, 0, 1.36), 0.62, sack, scale=(1, 1, 0.42))
+    for k in range(7):
+        a = k * math.tau / 7
+        sphere(f"Fold{k}", (math.cos(a) * 0.52, math.sin(a) * 0.52, 1.42), 0.17, sack, scale=(1, 1, 1.3))
+    torus("Tie", (0, 0, 0.95), 0.55, 0.1, rope)
+    sphere("Knot", (0.36, -0.42, 0.93), 0.16, rope)
+    cyl("RopeEndA", (0.47, -0.5, 0.62), 0.055, 0.6, rope, rot=(math.radians(10), math.radians(18), 0))
+    cyl("RopeEndB", (0.28, -0.52, 0.64), 0.055, 0.55, rope, rot=(math.radians(10), math.radians(-14), 0))
+    cyl("Patch", (0, -1.38, -0.3), 0.66, 0.09, sack_dark, rot=(math.radians(90), 0, 0), bevel=0.02)
+    torus("Stitch", (0, -1.43, -0.3), 0.56, 0.022, mat("Thread", (0.95, 0.85, 0.6), rough=0.6),
+          rot=(math.radians(90), 0, 0))
+    text("$", (0, -1.47, -0.33), 1.0, mat("Dollar", (0.12, 0.62, 0.2), rough=0.3), extrude=0.06)
+    coin_stack((-2.45, -0.2, floor), 10)
+    coin_stack((-2.0, -1.25, floor), 7)
+    coin_stack((-2.95, -1.35, floor), 4)
+    # Cash: stacks of different heights packed beside the bag, one laid across the top.
+    with group():
+        for x, y, n in ((2.2, 0.1, 7), (3.4, 0.1, 5), (2.2, -1.35, 4), (3.4, -1.35, 6)):
+            for i in range(n):
+                bill((x, y, floor + 0.093 + i * 0.187), math.pi / 2 + (0.03 if i % 2 else -0.02))
+        for i in range(2):
+            bill((2.8, 0.1, floor + 0.093 + (7 + i) * 0.187), 0.05 * (1 if i else -1))
     tilt_all(math.radians(-10), math.radians(8))
-    rig(distance=6.9, lens=48)
+    rig(distance=6.9, lens=48, fill=0.86, height=2.2)
 
 
 def icon_cash_large():
+    # A big, sharp-edged vault with a detailed door, a pyramid of gold bars and plenty of cash.
     backdrop((1.0, 0.86, 0.35), (0.3, 0.16, 0.02))
-    steel = mat("Steel", (0.62, 0.66, 0.72), metal=1, rough=0.28)
-    dark = mat("SteelDark", (0.25, 0.27, 0.3), metal=1, rough=0.35)
-    cube("Body", (0, 0.5, 0), (2.9, 1.0, 2.9), dark, bevel=0.12)
-    cyl("Door", (0, -0.05, 0), 1.2, 0.3, steel, rot=(math.radians(90), 0, 0), bevel=0.04)
-    cyl("Hub", (0, -0.28, 0), 0.32, 0.25, mat("HubGold", GOLD, metal=1, rough=0.2),
-        rot=(math.radians(90), 0, 0), bevel=0.03)
-    for k in range(4):
-        a = k * math.pi / 4
-        cyl(f"Spoke{k}", (0, -0.3, 0), 0.07, 1.6, steel, rot=(0, a, 0))
+    steel = mat("Steel", (0.66, 0.7, 0.76), metal=1, rough=0.2)
+    plate = mat("Plate", (0.45, 0.48, 0.53), metal=1, rough=0.3)
+    dark = mat("SteelDark", (0.2, 0.22, 0.25), metal=1, rough=0.32)
+    brass = mat("Brass", GOLD, metal=1, rough=0.14)
+    floor = -1.85
+    cube("Body", (0, 0.65, 0), (3.4, 1.3, 3.4), dark, bevel=0.035)
+    for x in (-1.35, 1.35):
+        for z in (0.95,):
+            pass
+    for x in (-1.35, 1.35):
+        cube(f"Foot{x}", (x, 0.65, -1.775), (0.4, 1.0, 0.15), dark, bevel=0.02)
+    cube("Face", (0, -0.03, 0), (3.0, 0.06, 3.0), plate, bevel=0.012)
+    torus("DoorRing", (0, -0.1, 0.05), 1.24, 0.09, steel, rot=(math.radians(90), 0, 0))
+    cyl("Door", (0, -0.18, 0.05), 1.12, 0.24, steel, rot=(math.radians(90), 0, 0), bevel=0.025)
+    for k in range(12):
+        a = k * math.tau / 12
+        sphere(f"Rivet{k}", (math.cos(a) * 0.95, -0.3, 0.05 + math.sin(a) * 0.95), 0.065, brass)
+    cyl("Hub", (0, -0.38, 0.05), 0.3, 0.2, brass, rot=(math.radians(90), 0, 0), bevel=0.03)
     for k in range(3):
-        cube(f"Bar{k}", (-0.95 + k * 0.95, -1.0, -1.45), (0.85, 0.45, 0.32),
-             mat("GoldBar", GOLD, metal=1, rough=0.18), bevel=0.05)
-    stack((1.4, -1.2, -1.2), 2, 0.4)
+        a = k * math.pi / 3
+        cyl(f"Spoke{k}", (0, -0.42, 0.05), 0.055, 1.5, steel, rot=(0, a, 0))
+        for sgn in (-1, 1):
+            sphere(f"Knob{k}{sgn}", (math.sin(a) * 0.75 * sgn, -0.42, 0.05 + math.cos(a) * 0.75 * sgn), 0.1, brass)
+    for z in (-0.65, 0.75):
+        cyl(f"Hinge{z}", (-1.27, -0.12, z), 0.12, 0.42, steel, bevel=0.02)
+    cyl("Dial", (1.18, -0.1, 1.18), 0.24, 0.08, steel, rot=(math.radians(90), 0, 0), bevel=0.015)
+    cyl("DialKnob", (1.18, -0.17, 1.18), 0.08, 0.06, brass, rot=(math.radians(90), 0, 0))
+    for k in range(8):
+        a = k * math.tau / 8
+        cube(f"Tick{k}", (1.18 + math.cos(a) * 0.19, -0.145, 1.18 + math.sin(a) * 0.19), (0.03, 0.01, 0.06), brass,
+             rot=(0, -a + math.pi / 2, 0), bevel=0)
+    gold_pyramid((-2.0, -1.5, floor), 1.3)
+    with group():
+        for x, y, n in ((1.75, -1.3, 6), (2.95, -1.3, 4), (1.75, 0.0, 8), (2.95, 0.0, 7)):
+            for i in range(n):
+                bill((x, y, floor + 0.093 + i * 0.187), math.pi / 2 + (0.03 if i % 2 else -0.02))
+    stack((0.2, -2.6, floor), 3, 0.18)
+    coin_stack((-3.3, -0.35, floor), 9)
+    coin_stack((-1.0, -2.75, floor), 5)
     tilt_all(math.radians(-16), math.radians(10))
-    rig(distance=7.2, lens=44)
+    rig(distance=7.2, lens=44, fill=0.88, height=2.0)
 
 
 def icon_street_key():
@@ -461,15 +610,28 @@ def icon_vip():
     sphere("Ruby", (0, -1.27, -0.5), 0.2, ruby, scale=(1, 0.5, 1))
     text("VIP", (0, -1.25, -1.4), 0.85, mat("VipText", (1, 1, 1), rough=0.3), extrude=0.15)
     tilt_all(0, math.radians(6))
-    rig(height=1.4)
+    rig(height=1.4, fill=0.6)
 
 
 def icon_double_cash():
-    backdrop((0.5, 1.0, 0.5), (0.02, 0.25, 0.08))
-    stack((0, -0.6, -1.95), 3, 0.12)
-    text("2x", (0, -0.6, 0.15), 2.4, mat("TwoX", GOLD, metal=1, rough=0.2), extrude=0.3, bevel=0.06)
-    tilt_all(math.radians(-8), math.radians(4))
-    rig()
+    # A sharp gold 2x with a dark outline, and bills bursting out from behind it.
+    backdrop((0.55, 1.0, 0.5), (0.0, 0.2, 0.05))
+    gold = mat("TwoX", GOLD, metal=1, rough=0.1)
+    two = text("2x", (0, -0.6, 0.0), 3.1, gold, extrude=0.32, bevel=0.025)
+    edge = text("2x", (0, -0.25, 0.0), 3.1, mat("TwoXInk", INK, rough=0.5), extrude=0.12, bevel=0.0)
+    edge.data.offset = 0.09
+    two.data.bevel_resolution = 2
+    green = mat("Note", CASH, rough=0.45)
+    light = mat("NoteLight", (0.2, 0.6, 0.27), rough=0.45)
+    with group("behind_burst"):
+        for ring, (radius, depth, count, turn) in enumerate(((2.35, 0.9, 10, 0.0), (3.25, 1.5, 12, 0.26))):
+            for k in range(count):
+                a = turn + k * math.tau / count
+                x, z = math.cos(a) * radius, math.sin(a) * radius
+                spin = math.radians(25 if k % 2 else -25)
+                note((x, depth, z), (spin, -a, 0), green if (k + ring) % 2 else light)
+    tilt_all(math.radians(-6), math.radians(4))
+    rig(frame={"main"}, fill=0.62)
 
 
 def icon_skip_spin():
@@ -504,10 +666,15 @@ for name, build in ICONS.items():
         continue
     LOG.append(f"[{name}]")
     scene = reset()
+    if name == "DoubleCash":
+        try:
+            scene.view_settings.look = "High Contrast"
+        except TypeError:
+            pass
     build()
     scene.render.filepath = f"{OUT}/{name}.png"
     bpy.ops.render.render(write_still=True)
     print("rendered", scene.render.filepath)
 
 with open(f"{OUT}/_overlaps.txt", "w") as report:
-    report.write("\n".join(LOG) or "no overlaps")
+    report.write("\n".join(LOG + GLOW_NOTE) or "no overlaps")
