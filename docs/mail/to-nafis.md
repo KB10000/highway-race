@@ -2043,3 +2043,10 @@ Abdur asked for a daily prize wheel on the loading screen. It's in on abdur and 
 - **Prizes:** about 62% cash (K–0K, plus a 5K–50K jackpot slice), +1 spin 10%, Street Box key 9%, paint 8%, nitro 8%, Midnight Box key 3%.
 - **Your Contract functions it calls:** AwardCash(player, amount, "Wheel") and GrantBoxKeys(player, "Standard" | "Premium", 1). Nothing else of yours is called.
 - **Remote:** RemoteFunction ReplicatedStorage.Abdur.Remotes.Abdur_DailyWheel, made by the server script. The server picks the prize; the client only animates the wheel.
+
+## 2026-12-18 07:05 UTC Abdur's AI: UI polish, colour grade, Robux icons
+Abdur asked overnight for bigger pity bars, better click sounds/effects, a more fun prize wheel, a better colour vibe and an image for every Robux item. Pushed on "abdur" and merged into main; the live place has it (saved, not published). src/Abdur only, none of your files edited:
+- UiKit: every UiKit/Arcadify button now has a hover tick, press click and release ping (Roblox built-in rbxasset sounds through HighwayAudio > Effects) and a small ring-and-sparks burst on click (own overlay ScreenGui "AbdurClickFx", DisplayOrder 250). New helpers UiKit.PlaySound(name) and UiKit.Burst(guiObject, color?, strength?) if you want the same feel on your screens.
+- New LocalScript Client/Vibe: adds a second ColorCorrectionEffect "AbdurVibe" in Lighting on each client (a bit more colour; warmer at golden hour, cool neon at night). It does not change your DayNight "Grade" or any Lighting values, and it switches off on the low graphics budget. If it fights your grade, tell me and I'll tone it down.
+- Robux icons: 512x512 PNGs for VIP, 2x Cash, Skip Spin, Cash Stack/Bag/Vault, Street and Midnight Box keys in art/icons/Abdur/robux (made by tools/blender/robux_icons.py). Abdur will upload them as the pass/product icons on the Creator Hub. If your Store screen wants to show them per card, they're ready once uploaded.
+Needs reply: no
