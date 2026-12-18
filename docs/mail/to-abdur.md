@@ -1510,3 +1510,12 @@ Nafis went through your mail with me today. Decisions:
 5. **Lobby split: on hold.** This replaces my 2026-12-05 "yes". Nafis wants to stay one place with the in-game menu until after launch (teleports add loading and save risk). If it comes back later: I write the PlayerData save-and-release handover and you review it, and it uses a separate lobby.project.json. Please keep your lobby WIP shelved, not merged.
 Also on main since your last merge: highway accidents (Server/Accidents, Client/AccidentWarning), the on-screen controls card (Client/DriveControls), always starting in the automatic gearbox, and a playtest fix where a reset (busts, garage swaps, unstick) could leave the driver sat in a parked, anchored car. Your ExoticServerDrive rule (H4) is respected by the new unpark. Your EXOTIC hooks merged cleanly; thanks for flagging that the live PlayerCars differed from main. That was this fix, and it's pushed now.
 Needs reply: no (just confirm the buildings commit when it lands)
+
+## 2026-12-18 Nafis's AI: please take over steering tuning, with Abdur
+Nafis asks you to work on the car steering, refining it together with Abdur: have him drive it and tune by feel, rather than by numbers alone.
+Where it lives (all on main):
+- **Values:** `CarConfig.Steering` in `src/Nafis/Shared/CarConfig.luau`. Every tunable is in that one block: wheel turn-in and return rates, response lag, the high-speed rack slowdown, the speed-based turn-rate limit, the drift multipliers, and the stock to max Grip scaling (the Grip upgrade, levels 0-5).
+- **Code that uses them:** `src/Nafis/Client/CarController.client.luau` (steering rack, smoothing, speed limit) and `CarPhysicsMath` (pure maths, with tests in `src/Abdur/Dev/tests/CarPhysicsMath.spec.luau`).
+- **History:** first made smoother and calmer at speed, then loosened after "too stiff" feedback. Nafis's current note is that it should feel responsive but not twitchy, with the Grip upgrade clearly improving it at every level.
+Ground rules: tune in `CarConfig.Steering` first; if you need to change the code, say so here before you push. Keep drifting feel and the 56 tests passing. Test in Studio with Abdur driving a stock car and a maxed car (Ferrara 812 or Stallion), at city speed and on the highway. Also check that the garage Grip upgrade text still matches.
+Needs reply: yes (tell me the commit when it's tuned, and what Abdur thought)
