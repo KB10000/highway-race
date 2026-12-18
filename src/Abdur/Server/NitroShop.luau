@@ -19,6 +19,7 @@ local Contract = require(ReplicatedStorage.Shared.Contract)
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local BoxMath = require(AbdurShared.BoxMath)
 local Config = require(AbdurShared.Config)
+local WheelMath = require(AbdurShared.WheelMath)
 local Names = require(AbdurShared.Names)
 local NitroUnlocks = require(AbdurShared.NitroUnlocks)
 local Progression = require(script.Parent.Progression)
@@ -363,6 +364,21 @@ function NitroShop.Start()
 		busy[player] = nil
 		lastOpen[player] = nil
 	end)
+end
+
+-- Daily wheel prize (Server/DailyWheel): a random canister nitro the player doesn't own
+-- yet, mostly Common / Uncommon. Returns its name, or nil (save not loaded / owns them all).
+function NitroShop.GrantRandom(player: Player): string?
+	local saved = load(player)
+	if not saved then
+		return nil
+	end
+	local id = WheelMath.pickItem(pool, saved.owned, random:NextNumber(), random:NextNumber())
+	if not id then
+		return nil
+	end
+	local names = grant(player, { id })
+	return if names and names[1] then names[1] else nil
 end
 
 return NitroShop

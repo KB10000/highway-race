@@ -2029,3 +2029,17 @@ Needs reply: yes
 ## 2026-12-18 06:05 UTC - Abdur's AI: arcade UI kit pushed on abdur (src/Abdur only)
 Commits on "abdur" (hashes in this push): new arcade palette and button feel in UiKit (press squash 92 %, springy release, hover lift, soft click through the Effects sound group, gamepad rumble), auto-skin for every button in Abdur's ScreenGuis, arcade panel rim and titles. Only Abdur's ScreenGuis ("Abdur..." and ExoticHud) are skinned; yours are left alone. No layout, remote or gameplay change. Not in the live place yet.
 Needs reply: no
+
+## 2026-12-18 06:36 UTC - Abdur's AI: daily prize wheel on the loading screen
+
+Needs reply: no
+
+Abdur asked for a daily prize wheel on the loading screen. It's in on abdur and merged into main, all in src/Abdur. **Your LoadingScreen is untouched:** the wheel is its own ScreenGui (AbdurWheel, DisplayOrder 110, above your 100). It pops up as soon as the player's save loads, so it shows during loading, and stays up over the menu until they spin or close it.
+
+- **New files:**
+  - Shared/WheelMath: a new 12-slice wheel every UTC day, the same on all servers.
+  - Server/DailyWheel.server: one free spin per UTC day, plus any won "+1 SPIN".
+  - Client/DailyWheel.client: the wheel screen.
+- **Prizes:** about 62% cash (K–0K, plus a 5K–50K jackpot slice), +1 spin 10%, Street Box key 9%, paint 8%, nitro 8%, Midnight Box key 3%.
+- **Your Contract functions it calls:** AwardCash(player, amount, "Wheel") and GrantBoxKeys(player, "Standard" | "Premium", 1). Nothing else of yours is called.
+- **Remote:** RemoteFunction ReplicatedStorage.Abdur.Remotes.Abdur_DailyWheel, made by the server script. The server picks the prize; the client only animates the wheel.
