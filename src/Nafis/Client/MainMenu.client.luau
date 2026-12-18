@@ -231,6 +231,93 @@ local function shine(button: GuiObject)
 	end)
 end
 
+-- Our own flat icons, drawn from shapes (no emoji): each is a set of pieces placed in
+-- scale coordinates inside `parent`, so they stay crisp at any size.
+local function piece(
+	parent: GuiObject,
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	color: Color3,
+	round: number?,
+	rotation: number?
+): Frame
+	local f = Instance.new("Frame")
+	f.AnchorPoint = Vector2.new(0.5, 0.5)
+	f.Position = UDim2.fromScale(x, y)
+	f.Size = UDim2.fromScale(w, h)
+	f.Rotation = rotation or 0
+	f.BackgroundColor3 = color
+	f.BorderSizePixel = 0
+	f.Parent = parent
+	if round then
+		corner(f, UDim.new(round, 0))
+	end
+	return f
+end
+
+local function drawIcon(kind: string, parent: GuiObject, ink: Color3, cutout: Color3)
+	if kind == "wrench" then
+		-- Open-end wrench: a round head with a jaw notch, and a handle running down-right.
+		piece(parent, 0.6, 0.6, 0.2, 0.66, ink, 0.5, -45)
+		piece(parent, 0.33, 0.33, 0.46, 0.46, ink, 0.5)
+		piece(parent, 0.24, 0.24, 0.2, 0.2, cutout, 0.15, 45)
+	elseif kind == "trophy" then
+		-- Cup with two handles, stem and base.
+		for _, x in { 0.2, 0.8 } do
+			piece(parent, x, 0.36, 0.24, 0.24, ink, 0.5)
+			piece(parent, x, 0.36, 0.11, 0.11, cutout, 0.5)
+		end
+		piece(parent, 0.5, 0.38, 0.52, 0.42, ink, 0.4)
+		piece(parent, 0.5, 0.2, 0.6, 0.08, ink, 0.4)
+		piece(parent, 0.5, 0.64, 0.12, 0.16, ink)
+		piece(parent, 0.5, 0.8, 0.46, 0.11, ink, 0.3)
+		piece(parent, 0.42, 0.34, 0.07, 0.18, cutout, 0.5) -- shine slot on the cup
+	elseif kind == "gear" then
+		for k = 0, 7 do
+			local a = k * math.pi / 4
+			piece(parent, 0.5 + math.cos(a) * 0.34, 0.5 + math.sin(a) * 0.34, 0.17, 0.17, ink, 0.2, math.deg(a))
+		end
+		piece(parent, 0.5, 0.5, 0.66, 0.66, ink, 0.5)
+		piece(parent, 0.5, 0.5, 0.24, 0.24, cutout, 0.5)
+	elseif kind == "cart" then
+		piece(parent, 0.13, 0.24, 0.16, 0.08, ink, 0.4)
+		piece(parent, 0.22, 0.34, 0.08, 0.26, ink, 0.4, -18)
+		piece(parent, 0.56, 0.46, 0.6, 0.32, ink, 0.2)
+		for _, x in { 0.42, 0.56, 0.7 } do
+			piece(parent, x, 0.46, 0.04, 0.2, cutout) -- basket slats
+		end
+		piece(parent, 0.38, 0.76, 0.15, 0.15, ink, 0.5)
+		piece(parent, 0.72, 0.76, 0.15, 0.15, ink, 0.5)
+	elseif kind == "sun" then
+		for k = 0, 7 do
+			local a = k * math.pi / 4
+			piece(parent, 0.5 + math.cos(a) * 0.38, 0.5 + math.sin(a) * 0.38, 0.08, 0.2, ink, 0.5, math.deg(a) + 90)
+		end
+		piece(parent, 0.5, 0.5, 0.46, 0.46, ink, 0.5)
+	elseif kind == "moon" then
+		-- A moon phase: the disc is lit on its right side only.
+		local disc = piece(parent, 0.5, 0.5, 0.72, 0.72, ink, 0.5)
+		local phase = Instance.new("UIGradient")
+		phase.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.82),
+			NumberSequenceKeypoint.new(0.44, 0.82),
+			NumberSequenceKeypoint.new(0.46, 0),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		phase.Rotation = 20
+		phase.Parent = disc
+	else -- sunset: a half sun sitting on the horizon
+		local clip = piece(parent, 0.5, 0.36, 1, 0.56, Color3.new(), nil)
+		clip.BackgroundTransparency = 1
+		clip.ClipsDescendants = true
+		piece(clip, 0.5, 1, 0.64, 1.14, ink, 0.5)
+		piece(parent, 0.5, 0.72, 0.96, 0.08, ink, 0.5)
+		piece(parent, 0.5, 0.86, 0.6, 0.07, ink, 0.5)
+	end
+end
+
 local function money(n: number): string
 	local whole = tostring(math.floor(n))
 	local grouped = whole:reverse():gsub("(%d%d%d)", "%1,"):reverse()
@@ -425,18 +512,14 @@ local function buildUi(state: any)
 			square.Parent = b
 			corner(square, UDim.new(0, 12))
 			outline(square, INK, 2.5)
-			local glyph = Instance.new("TextLabel")
+			local glyph = Instance.new("Frame")
+			glyph.Name = "Icon"
+			glyph.AnchorPoint = Vector2.new(0.5, 0.5)
+			glyph.Position = UDim2.fromScale(0.5, 0.5)
+			glyph.Size = UDim2.fromScale(0.64, 0.64)
 			glyph.BackgroundTransparency = 1
-			glyph.Size = UDim2.fromScale(1, 1)
-			glyph.Text = icon
-			glyph.TextScaled = true
 			glyph.Parent = square
-			local pad = Instance.new("UIPadding")
-			pad.PaddingTop = UDim.new(0.16, 0)
-			pad.PaddingBottom = UDim.new(0.16, 0)
-			pad.PaddingLeft = UDim.new(0.16, 0)
-			pad.PaddingRight = UDim.new(0.16, 0)
-			pad.Parent = glyph
+			drawIcon(icon, glyph, INK, badge or accentB)
 			textLeft = 0.2
 		end
 		local text = label(b, t, 0, 0, 0, 0, Enum.FontWeight.ExtraBold, if primary then INK else WHITE)
@@ -504,7 +587,7 @@ local function buildUi(state: any)
 			closeMenu(spawnId)
 		end
 	end)
-	local garage = menuButton("GARAGE", "Upgrades · Paint", 568, 84, false, "🔧", Color3.fromRGB(64, 200, 255))
+	local garage = menuButton("GARAGE", "Upgrades · Paint", 568, 84, false, "wrench", Color3.fromRGB(64, 200, 255))
 	garage.MouseButton1Click:Connect(function()
 		openPanel("Garage")
 	end)
@@ -515,16 +598,16 @@ local function buildUi(state: any)
 			owned += if car.Owned then 1 else 0
 		end
 	end
-	local cars = menuButton("CAREER", `{owned}/{total} cars`, 672, 84, false, "🏆", Color3.fromRGB(255, 200, 40))
+	local cars = menuButton("CAREER", `{owned}/{total} cars`, 672, 84, false, "trophy", Color3.fromRGB(255, 200, 40))
 	cars.MouseButton1Click:Connect(function()
 		openPanel("Career")
 	end)
-	local settings = menuButton("SETTINGS", nil, 776, 84, false, "⚙️", Color3.fromRGB(150, 140, 190))
+	local settings = menuButton("SETTINGS", nil, 776, 84, false, "gear", Color3.fromRGB(150, 140, 190))
 	settings.MouseButton1Click:Connect(function()
 		openPanel("Settings")
 	end)
 	-- Robux store (Client/Store).
-	local storeButton = menuButton("STORE", "VIP · Cash · Keys", 880, 70, false, "🛒", Color3.fromRGB(95, 224, 138)) -- clears the shot title below
+	local storeButton = menuButton("STORE", "VIP · Cash · Keys", 880, 70, false, "cart", Color3.fromRGB(95, 224, 138)) -- clears the shot title below
 	storeButton.MouseButton1Click:Connect(function()
 		openPanel("Store")
 	end)
@@ -720,11 +803,24 @@ local function buildUi(state: any)
 	corner(time, UDim.new(0.5, 0))
 	outline(time, INK, 3)
 	local rain = if Lighting:GetAttribute("Rain") then " · RAIN" else ""
-	local sky = if theme == THEMES.Night then "🌙" elseif theme == THEMES.Day then "☀️" else "🌇"
-	local timeText = label(time, `{sky}  {theme.name}{rain}`, 0, 0, 0, 0, Enum.FontWeight.Bold, WHITE)
+	local sky = Instance.new("Frame")
+	sky.Name = "SkyIcon"
+	sky.AnchorPoint = Vector2.new(0, 0.5)
+	sky.Position = UDim2.fromScale(0.05, 0.5)
+	sky.Size = UDim2.fromScale(0.56, 0.56)
+	sky.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	sky.BackgroundTransparency = 1
+	sky.Parent = time
+	drawIcon(
+		if theme == THEMES.Night then "moon" elseif theme == THEMES.Day then "sun" else "sunset",
+		sky,
+		Color3.fromRGB(255, 200, 60),
+		INK
+	)
+	local timeText = label(time, `{theme.name}{rain}`, 0, 0, 0, 0, Enum.FontWeight.Bold, WHITE)
 	timeText.FontFace = ARCADE
-	timeText.Position = UDim2.fromScale(0.07, 0.22)
-	timeText.Size = UDim2.fromScale(0.86, 0.56)
+	timeText.Position = UDim2.fromScale(0.16, 0.22)
+	timeText.Size = UDim2.fromScale(0.78, 0.56)
 	timeText.TextXAlignment = Enum.TextXAlignment.Center
 	label(
 		root,
