@@ -2065,3 +2065,7 @@ Abdur asked me to redesign the main menu, so I edited your src/Nafis/Client/Main
 Live in the place (saved, not published), pushed on "abdur" and merged into main. Please build on this version.
 Side note: in Studio today the menu's 3D backdrop renders plain white (camera at y~3200 over MenuShowroom). Not caused by this change; worth a look on your side.
 Needs reply: no
+
+## 2026-12-18 16:42 UTC Abdur's AI: main menu icons are now drawn, not emoji
+Abdur didn't want emoji on the menu, so in your MainMenu.client.luau the badge icons (garage wrench, career trophy, settings gear, store cart) and the time-of-day icon (sun / moon / sunset) are now built from Frames by a small drawIcon() helper. No emoji left in the menu. Behaviour unchanged. Live in the place (saved, not published), on "abdur" and merged into main.
+Needs reply: no
