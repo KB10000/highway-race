@@ -503,6 +503,175 @@ local function flash(strength: number)
 	TweenService:Create(fit, POP, { Scale = fitScale }):Play()
 end
 
+-- Reward reveal: once the wheel lands, a card drops over the panel with turning rays, a
+-- medallion in the prize colour with the prize's icon, the prize itself in big letters and
+-- a COLLECT button. The player sees exactly what they rolled before the wheel comes back.
+local ICONS = { Cash = "💵", Spin = "🎡", Paint = "🎨", Nitro = "🔥", Key = "🔑" }
+local REVEAL_IN = TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+local reveal = make("Frame", {
+	Name = "Reveal",
+	Size = UDim2.fromScale(1, 1),
+	BackgroundColor3 = Color3.fromRGB(8, 6, 20),
+	BackgroundTransparency = 1,
+	Visible = false,
+	Active = true,
+	ZIndex = 30,
+	ClipsDescendants = true,
+}, panel)
+round(reveal, 0, 18)
+local rays = make("Frame", {
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.42),
+	Size = UDim2.fromOffset(900, 900),
+	BackgroundTransparency = 1,
+	ZIndex = 31,
+}, reveal)
+for k = 0, 11 do
+	local ray = make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.new(0, 70, 1, 0),
+		Rotation = k * 15,
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 0.9,
+		BorderSizePixel = 0,
+		ZIndex = 31,
+	}, rays)
+	make("UIGradient", {
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.5, 0),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+		Rotation = 90,
+	}, ray)
+end
+local medal = make("Frame", {
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.36),
+	Size = UDim2.fromOffset(150, 150),
+	BackgroundColor3 = C.Accent,
+	ZIndex = 33,
+}, reveal)
+round(medal, 0.5)
+local medalRing = make("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 6, Transparency = 0.1 }, medal)
+make("UIGradient", {
+	Rotation = 90,
+	Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 140, 170)),
+}, medal)
+local medalPop = make("UIScale", { Scale = 0 }, medal)
+local icon = make("TextLabel", {
+	Size = UDim2.fromScale(1, 1),
+	BackgroundTransparency = 1,
+	Text = "",
+	TextScaled = true,
+	ZIndex = 34,
+}, medal)
+make("UIPadding", {
+	PaddingTop = UDim.new(0.18, 0),
+	PaddingBottom = UDim.new(0.18, 0),
+	PaddingLeft = UDim.new(0.18, 0),
+	PaddingRight = UDim.new(0.18, 0),
+}, icon)
+local revealTitle = make("TextLabel", {
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.fromScale(0.5, 0.04),
+	Size = UDim2.new(0.8, 0, 0, 40),
+	BackgroundTransparency = 1,
+	FontFace = UiKit.ArcadeFont,
+	Text = "YOU WON!",
+	TextColor3 = C.Accent,
+	TextScaled = true,
+	ZIndex = 34,
+}, reveal)
+make("UIStroke", { Color = C.Ink, Thickness = 3 }, revealTitle)
+local prize = make("TextLabel", {
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.fromScale(0.5, 0.6),
+	Size = UDim2.new(0.86, 0, 0, 64),
+	BackgroundTransparency = 1,
+	FontFace = UiKit.ArcadeFont,
+	Text = "",
+	TextColor3 = Color3.new(1, 1, 1),
+	TextScaled = true,
+	ZIndex = 34,
+}, reveal)
+make("UIStroke", { Color = C.Ink, Thickness = 3 }, prize)
+local prizePop = make("UIScale", { Scale = 0 }, prize)
+local collect = UiKit.Button({
+	Name = "Collect",
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 1, -22),
+	Size = UDim2.fromOffset(260, 58),
+	BackgroundColor3 = C.Accent,
+	TextColor3 = C.Ink,
+	Text = "COLLECT",
+	ZIndex = 35,
+})
+collect.Parent = reveal
+local collected = Instance.new("BindableEvent")
+local raysTurning: Tween? = nil
+
+local function showReveal(slice: { [string]: any }, text: string)
+	medal.BackgroundColor3 = rgb(slice.color)
+	medalRing.Color = rgb(slice.color):Lerp(Color3.new(1, 1, 1), 0.55)
+	icon.Text = ICONS[slice.kind] or "⭐"
+	prize.Text = text
+	prize.TextColor3 = rgb(slice.color):Lerp(Color3.new(1, 1, 1), 0.35)
+	for _, ray in rays:GetChildren() do
+		if ray:IsA("Frame") then
+			ray.BackgroundColor3 = rgb(slice.color):Lerp(Color3.new(1, 1, 1), 0.5)
+		end
+	end
+	reveal.BackgroundTransparency = 1
+	reveal.Visible = true
+	collect.Visible = false
+	medalPop.Scale = 0
+	prizePop.Scale = 0
+	TweenService:Create(reveal, TweenInfo.new(0.25), { BackgroundTransparency = 0.12 }):Play()
+	rays.Rotation = 0
+	raysTurning = TweenService:Create(rays, TweenInfo.new(14, Enum.EasingStyle.Linear, Enum.EasingDirection.In, -1), {
+		Rotation = 360,
+	});
+	(raysTurning :: Tween):Play()
+	task.wait(0.15)
+	UiKit.PlaySound("Open", 1.1)
+	TweenService:Create(medalPop, REVEAL_IN, { Scale = 1 }):Play()
+	task.wait(0.3)
+	UiKit.PlaySound("Confirm", 1.2)
+	TweenService:Create(prizePop, REVEAL_IN, { Scale = 1 }):Play()
+	UiKit.Burst(medal, rgb(slice.color), 2.5)
+	task.wait(0.45)
+	collect.Visible = true
+	-- The medallion keeps bobbing gently until the prize is collected.
+	task.spawn(function()
+		local t = 0
+		while reveal.Visible do
+			t += task.wait()
+			medal.Rotation = math.sin(t * 2.4) * 6
+		end
+		medal.Rotation = 0
+	end)
+end
+
+collect.Activated:Connect(function()
+	if not reveal.Visible then
+		return
+	end
+	UiKit.Burst(collect, C.Accent, 1.5)
+	TweenService:Create(medalPop, TweenInfo.new(0.2), { Scale = 0 }):Play()
+	TweenService:Create(prizePop, TweenInfo.new(0.2), { Scale = 0 }):Play()
+	local fade = TweenService:Create(reveal, TweenInfo.new(0.25), { BackgroundTransparency = 1 })
+	fade:Play()
+	collect.Visible = false
+	fade.Completed:Wait()
+	if raysTurning then
+		raysTurning:Cancel()
+	end
+	reveal.Visible = false
+	collected:Fire()
+end)
+
 local pointerFlick = TweenService:Create(pointer, FLICK, { Rotation = 45 })
 
 local function spin()
@@ -571,9 +740,8 @@ local function spin()
 	local slice = slices[index]
 	spins = reply.spins or 0
 	resetAt = os.clock() + (reply.secondsLeft or 0)
-	result.Text = if slice.kind == "Cash"
-		then `YOU WON\n{UiKit.FormatCash(slice.amount)}!`
-		else `YOU WON\n{reply.text}!`
+	local won = if slice.kind == "Cash" then UiKit.FormatCash(slice.amount) else tostring(reply.text)
+	result.Text = `YOU WON\n{won}!`
 	result.TextColor3 = rgb(slice.color)
 	resultPop.Scale = 0.4
 	TweenService:Create(resultPop, POP, { Scale = 1 }):Play()
@@ -601,6 +769,9 @@ local function spin()
 		label.TextTransparency = 0
 	end
 	blink(false)
+	-- The reveal card, then back to the wheel once the prize is collected.
+	showReveal(slice, string.upper(won))
+	collected.Event:Wait()
 	spinning = false
 	closeButton.Active = true
 	refresh()
