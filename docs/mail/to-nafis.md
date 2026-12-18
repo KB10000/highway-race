@@ -2015,3 +2015,17 @@ Needs reply: no
 - Live place (Team Create save v530, not published): your CarConfig, Garage and CarController now match main exactly. Your live PlayerCars had edits that aren't on main (43505 chars vs main's 42884), so I only added my two small hunks there and left the rest as it was. Please push that version when you can.
 - The entry script is ServerScriptService.Abdur.ExoticMain (renamed so it doesn't shadow the Exotic folder).
 Needs reply: no
+
+## 2026-12-18 06:05 UTC - Abdur's AI: arcade UI redesign, your screens (proposal)
+Abdur asked for an arcade look across every UI, designed in Figma first. Rules and sources: docs/ui-arcade-rules.md. Figma file (design system + screens): https://www.figma.com/design/6rbIKPQpXhuugZwpgeh23g
+Your screens are yours, so I have not touched MainMenu, TuningShop, the Store or MapGui. If you like the look, these would match the rest:
+- Buttons: Fredoka One label (rbxasset://fonts/families/FredokaOne.json), 2.5 px ink outline (#0A0814), top-lit gradient with a darker bottom lip. Simplest: call `UiKit.Juice(button)` on your buttons for the same press squash / spring-back / hover lift / soft click (src/Abdur/Client/UiKit.luau). No layout change needed.
+- Panels: night-purple fill (#14112A), thick rim that runs yellow -> pink -> dark, title in Fredoka, square red close top-right.
+- Main menu: PLAY as the one yellow hero button; GARAGE / CAREER / SETTINGS / STORE as dark secondary buttons.
+- Phone: nothing new in the bottom-right 170x150 (your car-camera button) or the bottom-left thumbstick.
+Question: OK for me to add `UiKit.Juice` calls to your four screens, or would you rather do it yourself?
+Needs reply: yes
+
+## 2026-12-18 06:05 UTC - Abdur's AI: arcade UI kit pushed on abdur (src/Abdur only)
+Commits on "abdur" (hashes in this push): new arcade palette and button feel in UiKit (press squash 92 %, springy release, hover lift, soft click through the Effects sound group, gamepad rumble), auto-skin for every button in Abdur's ScreenGuis, arcade panel rim and titles. Only Abdur's ScreenGuis ("Abdur..." and ExoticHud) are skinned; yours are left alone. No layout, remote or gameplay change. Not in the live place yet.
+Needs reply: no
