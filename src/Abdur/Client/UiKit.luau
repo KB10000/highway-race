@@ -270,30 +270,147 @@ local SPRING_OUT = TweenInfo.new(0.26, Enum.EasingStyle.Back, Enum.EasingDirecti
 local HOVER = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local LIP_DOWN = Vector2.new(0, 0.12)
 
--- The click tick: Roblox's built-in ping (already used by the HUD), pitched up and quiet,
--- with a little random pitch so repeats don't grate. Routed through the Effects sound group
--- so the Settings volume sliders apply.
-local clickSound: Sound? = nil
-local function playClick()
-	local sound = clickSound
-	if not sound then
+-- UI sound kit (play-test 2026-12-18: "amazing sound effects when clicking"). One family of
+-- Roblox's own built-in sounds (rbxasset://sounds, shipped with every client, nothing to
+-- upload or licence): a soft tick on hover, a crisp click on press, a bright ping on
+-- release. Each keeps one reused Sound with a little pitch jitter so repeats don't grate,
+-- routed through the Effects sound group so the Settings volume sliders apply.
+type Cue = { id: string, volume: number, pitch: number, jitter: number }
+UiKit.Sounds = {
+	Hover = { id = "rbxasset://sounds/switch.wav", volume = 0.05, pitch = 1.9, jitter = 0.08 },
+	Press = { id = "rbxasset://sounds/clickfast.wav", volume = 0.22, pitch = 1.05, jitter = 0.06 },
+	Confirm = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.1, pitch = 1.7, jitter = 0.05 },
+	Open = { id = "rbxasset://sounds/swoosh.wav", volume = 0.12, pitch = 1.35, jitter = 0.05 },
+	Tick = { id = "rbxasset://sounds/clickfast.wav", volume = 0.16, pitch = 1.4, jitter = 0.04 },
+	Win = { id = "rbxasset://sounds/victory.wav", volume = 0.3, pitch = 1.05, jitter = 0 },
+	Flash = { id = "rbxasset://sounds/flashbulb.wav", volume = 0.18, pitch = 1.2, jitter = 0.05 },
+} :: { [string]: Cue }
+
+local cueSounds: { [string]: Sound } = {}
+local lastPlayed: { [string]: number } = {}
+-- Plays a UiKit.Sounds cue by name. `pitch` multiplies the cue's pitch (a rising ladder for
+-- ticks); `volume` multiplies its volume. Repeats of one cue are held 30 ms apart.
+function UiKit.PlaySound(name: string, pitch: number?, volume: number?)
+	local cue = UiKit.Sounds[name]
+	if not cue then
+		return
+	end
+	local now = os.clock()
+	if now - (lastPlayed[name] or 0) < 0.03 then
+		return
+	end
+	lastPlayed[name] = now
+	local sound = cueSounds[name]
+	if not sound or not sound.Parent then
 		local made = Instance.new("Sound")
-		made.Name = "UiClick"
-		made.SoundId = "rbxasset://sounds/electronicpingshort.wav"
-		made.Volume = 0.12
+		made.Name = `Ui{name}`
+		made.SoundId = cue.id
 		local audio = game:GetService("SoundService"):FindFirstChild("HighwayAudio")
 		local effects = audio and audio:FindFirstChild("Effects", true)
 		if effects and effects:IsA("SoundGroup") then
 			made.SoundGroup = effects
 		end
 		made.Parent = game:GetService("SoundService")
-		clickSound = made
+		cueSounds[name] = made
 		sound = made
 	end
 	local s = sound :: Sound
-	s.PlaybackSpeed = 1.6 + (math.random() - 0.5) * 0.1
+	s.Volume = cue.volume * (volume or 1)
+	s.PlaybackSpeed = cue.pitch * (pitch or 1) + (math.random() - 0.5) * cue.jitter
 	s.TimePosition = 0
 	s:Play()
+end
+
+local function playClick()
+	UiKit.PlaySound("Press")
+end
+
+-- Click burst: a ring and a few sparks fly out of the button's centre on every click. Drawn
+-- in one top-most overlay ScreenGui so no panel clips it; each burst cleans itself up.
+local fxGui: ScreenGui? = nil
+local function overlay(): ScreenGui?
+	local gui = fxGui
+	if gui and gui.Parent then
+		return gui
+	end
+	local player = Players.LocalPlayer
+	local playerGui = player and player:FindFirstChildOfClass("PlayerGui")
+	if not playerGui then
+		return nil
+	end
+	local made = Instance.new("ScreenGui")
+	made.Name = "AbdurClickFx"
+	made.IgnoreGuiInset = true
+	made.ResetOnSpawn = false
+	made.DisplayOrder = 250
+	made.Parent = playerGui
+	fxGui = made
+	return made
+end
+
+local BURST_OUT = TweenInfo.new(0.38, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+function UiKit.Burst(target: GuiObject, color: Color3?, strength: number?)
+	local gui = overlay()
+	if not gui then
+		return
+	end
+	local power = strength or 1
+	local tint = color or UiKit.Colors.Accent
+	local size = target.AbsoluteSize
+	local centre = target.AbsolutePosition + size / 2
+	local host = target:FindFirstAncestorOfClass("ScreenGui")
+	if host and not host.IgnoreGuiInset then
+		centre += game:GetService("GuiService"):GetGuiInset()
+	end
+	local reach = math.clamp(math.min(size.X, size.Y), 30, 90)
+	-- Ring
+	local ring = Instance.new("Frame")
+	ring.AnchorPoint = Vector2.new(0.5, 0.5)
+	ring.Position = UDim2.fromOffset(centre.X, centre.Y)
+	ring.Size = UDim2.fromOffset(reach * 0.5, reach * 0.5)
+	ring.BackgroundTransparency = 1
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(1, 0)
+	round.Parent = ring
+	local edge = Instance.new("UIStroke")
+	edge.Color = tint
+	edge.Thickness = 4
+	edge.Parent = ring
+	ring.Parent = gui
+	local grow = reach * (1.5 + 0.5 * power)
+	TweenService:Create(ring, BURST_OUT, { Size = UDim2.fromOffset(grow, grow) }):Play()
+	TweenService:Create(edge, BURST_OUT, { Transparency = 1, Thickness = 0.5 }):Play()
+	-- Sparks
+	local count = math.floor(6 * power + 0.5)
+	local turn = math.random() * math.pi * 2
+	for k = 1, count do
+		local angle = turn + (k / count) * math.pi * 2
+		local dir = Vector2.new(math.cos(angle), math.sin(angle))
+		local spark = Instance.new("Frame")
+		spark.AnchorPoint = Vector2.new(0.5, 0.5)
+		spark.BorderSizePixel = 0
+		spark.BackgroundColor3 = if k % 2 == 0 then Color3.new(1, 1, 1) else tint
+		spark.Size = UDim2.fromOffset(10, 4)
+		spark.Rotation = math.deg(angle)
+		local start = centre + dir * reach * 0.3
+		spark.Position = UDim2.fromOffset(start.X, start.Y)
+		local pill = Instance.new("UICorner")
+		pill.CornerRadius = UDim.new(1, 0)
+		pill.Parent = spark
+		spark.Parent = gui
+		local finish = centre + dir * reach * (1.1 + 0.4 * power) * (0.85 + math.random() * 0.3)
+		TweenService:Create(spark, BURST_OUT, {
+			Position = UDim2.fromOffset(finish.X, finish.Y),
+			Size = UDim2.fromOffset(3, 3),
+			BackgroundTransparency = 1,
+		}):Play()
+		task.delay(0.42, function()
+			spark:Destroy()
+		end)
+	end
+	task.delay(0.42, function()
+		ring:Destroy()
+	end)
 end
 
 -- A light rumble when a gamepad presses a button (where the pad supports it).
@@ -396,6 +513,7 @@ function UiKit.Juice(button: GuiButton, lip: UIGradient?)
 			return
 		end
 		hovering = true
+		UiKit.PlaySound("Hover")
 		if outline then
 			outline.Color = Color3.new(1, 1, 1)
 		end
@@ -420,6 +538,17 @@ function UiKit.Juice(button: GuiButton, lip: UIGradient?)
 			playClick()
 			rumble()
 		end
+		UiKit.PlaySound("Confirm")
+		-- Big rows get a softer burst so a list doesn't fill with sparks.
+		-- Sparks take the button's own face colour when it is bright, else the gold accent.
+		local face = button.BackgroundColor3
+		local _, _, bright = face:ToHSV()
+		local tint: Color3? = if button.BackgroundTransparency < 0.5 and bright > 0.55 then face else nil
+		local custom = button:GetAttribute("BurstColor")
+		if typeof(custom) == "Color3" then
+			tint = custom
+		end
+		UiKit.Burst(button, tint, if big() then 0.5 else 1)
 	end)
 	-- A button hidden mid-press (its panel closed) comes back at rest next time.
 	button:GetPropertyChangedSignal("Visible"):Connect(function()
@@ -752,6 +881,7 @@ function UiKit.ExclusivePanel(panel: GuiObject)
 				pop.Scale = 0.92
 				TweenService:Create(pop, PANEL_POP, { Scale = 1 }):Play()
 			end
+			UiKit.PlaySound("Open")
 		end
 		refreshBusy()
 	end)

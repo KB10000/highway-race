@@ -31,7 +31,14 @@ local SLICES = WheelMath.SLICES
 local STEP = 360 / SLICES
 local DISC = 330 -- wheel diameter (design px)
 local PANEL = Vector2.new(760, 420)
-local SPIN_INFO = TweenInfo.new(5.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+local SPIN_INFO = TweenInfo.new(5.4, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+-- Play-test 2026-12-18 ("make the wheel spin more fun to watch"): a wind-up before the
+-- spin, a pointer that flicks on every peg, ticks that climb in pitch as it slows, an
+-- overshoot that rocks back onto the prize, then confetti and a flash.
+local WIND_UP = TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local SETTLE = TweenInfo.new(0.55, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+local FLICK = TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+local OVERSHOOT = 3.5 -- degrees past the landing spot before rocking back
 local POP = TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 
 local function rgb(t: { number }): Color3
@@ -445,6 +452,59 @@ local function blink(on: boolean)
 	end
 end
 
+-- Chasing lights while spinning: a band of three lit bulbs runs round the rim.
+local function chase(step: number)
+	for i, bulb in bulbs do
+		local lit = (i + step) % 6 < 3
+		bulb.BackgroundColor3 = if lit then C.Accent else Color3.fromRGB(70, 60, 30)
+	end
+end
+
+-- Confetti over the whole panel: ribbons fall and spin out, in the prize colour and gold.
+local CONFETTI_COLORS = { C.Accent, C.Pink, Color3.new(1, 1, 1), Color3.fromRGB(64, 224, 255) }
+local function confetti(color: Color3, amount: number)
+	for k = 1, amount do
+		local piece = make("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(math.random(), 0, 0, -10),
+			Size = UDim2.fromOffset(math.random(6, 11), math.random(10, 16)),
+			Rotation = math.random(0, 360),
+			BackgroundColor3 = if k % 3 == 0 then color else CONFETTI_COLORS[math.random(#CONFETTI_COLORS)],
+			ZIndex = 20,
+		}, panel)
+		local time = 1.2 + math.random() * 0.9
+		TweenService:Create(piece, TweenInfo.new(time, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+			Position = UDim2.new(piece.Position.X.Scale + (math.random() - 0.5) * 0.25, 0, 1, 30),
+			Rotation = piece.Rotation + math.random(-540, 540),
+			BackgroundTransparency = 0.3,
+		}):Play()
+		task.delay(time + 0.05, function()
+			piece:Destroy()
+		end)
+	end
+end
+
+-- A white flash over the wheel that fades out, and a little bump of the whole panel.
+local function flash(strength: number)
+	local glow = make("Frame", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 1 - 0.55 * strength,
+		ZIndex = 8,
+	}, holder)
+	round(glow, 0.5)
+	TweenService:Create(glow, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		BackgroundTransparency = 1,
+	}):Play()
+	task.delay(0.55, function()
+		glow:Destroy()
+	end)
+	fit.Scale = fitScale * (1 + 0.035 * strength)
+	TweenService:Create(fit, POP, { Scale = fitScale }):Play()
+end
+
+local pointerFlick = TweenService:Create(pointer, FLICK, { Rotation = 45 })
+
 local function spin()
 	if spinning or spins <= 0 then
 		return
@@ -473,22 +533,35 @@ local function spin()
 	local target = base + ((-centre + jitter - base) % 360)
 	local value = Instance.new("NumberValue")
 	value.Value = rotation
-	local lastSlice = -1
+	local start = rotation
+	local lastSlice = math.floor((-rotation % 360) / STEP)
 	local lights = 0
 	value.Changed:Connect(function(v)
 		disc.Rotation = v
-		-- Tick each time a slice edge passes the pointer.
+		-- Tick each time a peg passes the pointer: the pointer flicks back and springs, and
+		-- the tick climbs in pitch as the wheel slows (most of the turn is done).
 		local under = math.floor((-v % 360) / STEP)
 		if under ~= lastSlice then
 			lastSlice = under
-			sound(0.08, 2.1 + math.random() * 0.1)
+			local done = math.clamp((v - start) / math.max(target - start, 1), 0, 1)
+			UiKit.PlaySound("Tick", 0.9 + done * 0.55)
+			pointer.Rotation = 45 - 22
+			pointerFlick:Play()
 			lights += 1
-			blink(lights % 2 == 0)
+			chase(lights)
 		end
 	end)
-	local tween = TweenService:Create(value, SPIN_INFO, { Value = target })
+	-- Wind-up: the wheel pulls back a few degrees before it lets go.
+	UiKit.PlaySound("Open", 0.8)
+	TweenService:Create(value, WIND_UP, { Value = rotation + 9 }):Play()
+	task.wait(WIND_UP.Time)
+	-- The long spin, overshooting the prize slightly, then rocking back onto it.
+	local tween = TweenService:Create(value, SPIN_INFO, { Value = target - OVERSHOOT })
 	tween:Play()
 	tween.Completed:Wait()
+	local settle = TweenService:Create(value, SETTLE, { Value = target })
+	settle:Play()
+	settle.Completed:Wait()
 	value:Destroy()
 	rotation = target % 360
 	disc.Rotation = rotation
@@ -504,18 +577,30 @@ local function spin()
 	result.TextColor3 = rgb(slice.color)
 	resultPop.Scale = 0.4
 	TweenService:Create(resultPop, POP, { Scale = 1 }):Play()
+	-- Big prizes (jackpot cash, Midnight Box key, an extra spin) get the full show.
+	local big = slice.weight <= 3 or slice.kind == "Spin"
 	sound(0.45, 1.2)
 	task.delay(0.12, sound, 0.45, 1.5)
 	task.delay(0.24, sound, 0.45, 1.8)
-	local label = labels[index]
-	if label then
-		for _ = 1, 3 do
-			label.TextTransparency = 0.7
-			task.wait(0.12)
-			label.TextTransparency = 0
-			task.wait(0.12)
-		end
+	UiKit.PlaySound("Flash")
+	if big then
+		UiKit.PlaySound("Win")
 	end
+	flash(if big then 1 else 0.6)
+	confetti(rgb(slice.color), if big then 90 else 45)
+	UiKit.Burst(result, rgb(slice.color), if big then 3 else 2)
+	local label = labels[index]
+	for k = 1, if big then 10 else 6 do
+		if label then
+			label.TextTransparency = if k % 2 == 1 then 0.7 else 0
+		end
+		blink(k % 2 == 0)
+		task.wait(0.12)
+	end
+	if label then
+		label.TextTransparency = 0
+	end
+	blink(false)
 	spinning = false
 	closeButton.Active = true
 	refresh()
