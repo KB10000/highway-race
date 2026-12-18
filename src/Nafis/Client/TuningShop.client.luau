@@ -865,6 +865,25 @@ local function renderExhaust()
 end
 
 -- Staged parts of the given groups ("Engine", "Induction", "Transmission", "Chassis", "Extras").
+-- SEE ON CAR for nitrous (Abdur 2026-12-18): fires the car's own boost flames for 3 s,
+-- in its equipped nitro colour. Local only: Abdur's BoostFX draws any PlayerCar with the
+-- AbdurBoostPreview attribute, and a client-set attribute never replicates.
+local nitroPeek = 0
+local function previewNitro()
+	local target = car
+	if not target then
+		return
+	end
+	nitroPeek += 1
+	local mine = nitroPeek
+	target:SetAttribute("AbdurBoostPreview", target:GetAttribute("AbdurBoostColor") or "Stock")
+	task.delay(3, function()
+		if nitroPeek == mine then
+			target:SetAttribute("AbdurBoostPreview", nil)
+		end
+	end)
+end
+
 local function renderGroups(groups: { string })
 	label(content, "Each part has 4 stages. Every stage adds power or grip and costs a bit more.", 13, C.Muted)
 	local group = ""
@@ -909,6 +928,11 @@ local function renderGroups(groups: { string })
 			button(row, "STOCK", C.Stock, 70).Activated:Connect(function()
 				call("StockStage", slot.Id)
 			end)
+		end
+		if slot.Id == "Nitrous" then
+			-- Own line: the stage row is already full on the 380 px panel.
+			local peek = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 32), Parent = c })
+			button(peek, "SEE NITRO ON CAR", Color3.fromRGB(64, 200, 255), 170).Activated:Connect(previewNitro)
 		end
 	end
 end
