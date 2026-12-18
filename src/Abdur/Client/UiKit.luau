@@ -658,8 +658,90 @@ function UiKit.Arcadify(gui: Instance)
 	gui.DescendantAdded:Connect(consider)
 end
 
--- Every one of Abdur's ScreenGuis ("Abdur..." and the EXOTIC HUD) gets the skin. Nafis's
--- screens are his: they are left as they are.
+-- Feel without the skin, for every other screen in the game (main menu, tuning shop, store,
+-- map...): each button gets the press squash, hover tick, click sounds and sparks of
+-- UiKit.Juice, and big panels spring open instead of blinking in. Looks stay as their
+-- owner made them. Buttons that already carry their own UIScale (scripted animation) and
+-- tiny ones (slider knobs) are left alone.
+local SCREEN_POP = TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+
+local function canJuice(button: GuiButton): boolean
+	for _, child in button:GetChildren() do
+		if child:IsA("UIScale") and child.Name ~= "Press" then
+			return false
+		end
+	end
+	local size = button.AbsoluteSize
+	return size.X >= 24 and size.Y >= 18
+end
+
+-- A big panel (a quarter of the screen or more, not full screen) springs from 94 % with a
+-- soft whoosh whenever it is shown or its screen is switched on.
+local function popPanel(panel: GuiObject)
+	if not panel.Visible then
+		return
+	end
+	local camera = workspace.CurrentCamera
+	local view = if camera then camera.ViewportSize else Vector2.new(1280, 720)
+	local size = panel.AbsoluteSize
+	local wide, tall = size.X / view.X, size.Y / view.Y
+	if wide < 0.25 or tall < 0.25 or (wide > 0.95 and tall > 0.95) then
+		return
+	end
+	local scale = panel:FindFirstChildOfClass("UIScale")
+	if scale and scale.Name ~= "AbdurPop" then
+		return -- the screen scales this panel itself
+	end
+	if not scale then
+		local made = Instance.new("UIScale")
+		made.Name = "AbdurPop"
+		made.Parent = panel
+		scale = made
+	end
+	local pop = scale :: UIScale
+	pop.Scale = 0.94
+	TweenService:Create(pop, SCREEN_POP, { Scale = 1 }):Play()
+	UiKit.PlaySound("Open", 1.15, 0.07)
+end
+
+function UiKit.JuiceAll(gui: ScreenGui)
+	if gui:GetAttribute("AbdurJuiceAll") then
+		return
+	end
+	gui:SetAttribute("AbdurJuiceAll", true)
+	local function consider(node: Instance)
+		if node:IsA("GuiButton") then
+			-- Next frame, once the screen has sized and decorated it.
+			task.defer(function()
+				if node.Parent and canJuice(node) then
+					UiKit.Juice(node)
+				end
+			end)
+		elseif node:IsA("GuiObject") and node.Parent == gui then
+			node:GetPropertyChangedSignal("Visible"):Connect(function()
+				if gui.Enabled then
+					task.defer(popPanel, node)
+				end
+			end)
+		end
+	end
+	for _, node in gui:GetDescendants() do
+		consider(node)
+	end
+	gui.DescendantAdded:Connect(consider)
+	gui:GetPropertyChangedSignal("Enabled"):Connect(function()
+		if gui.Enabled then
+			for _, child in gui:GetChildren() do
+				if child:IsA("GuiObject") then
+					task.defer(popPanel, child)
+				end
+			end
+		end
+	end)
+end
+
+-- Every one of Abdur's ScreenGuis ("Abdur..." and the EXOTIC HUD) gets the full skin; every
+-- other screen gets the feel only (UiKit.JuiceAll), so it looks as its owner made it.
 task.spawn(function()
 	local player = Players.LocalPlayer
 	if not player then
@@ -669,6 +751,8 @@ task.spawn(function()
 	local function maybe(child: Instance)
 		if child:IsA("ScreenGui") and (child.Name:sub(1, 5) == "Abdur" or child.Name == "ExoticHud") then
 			UiKit.Arcadify(child)
+		elseif child:IsA("ScreenGui") then
+			UiKit.JuiceAll(child)
 		end
 	end
 	for _, child in playerGui:GetChildren() do

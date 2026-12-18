@@ -178,6 +178,77 @@ function Career.Start()
 		})
 	end
 
+	-- Tappable rows: hover lifts the row and lights its edge, a click squashes it, ticks and
+	-- sparks, and opens a detail line under it (how far along, what's left, what it pays).
+	-- Rows also spring in one after another each time the panel opens.
+	local DETAIL_HEIGHT = 22
+	local ROW_HOVER = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local ROW_SPRING = TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	type Tappable = { frame: Frame, detail: TextLabel, open: boolean, base: number, describe: () -> string }
+	local tappables: { Tappable } = {}
+	local function makeTappable(frame: Frame, baseHeight: number, accent: Color3): Tappable
+		local pop = Instance.new("UIScale")
+		pop.Name = "Pop"
+		pop.Parent = frame
+		local edge = Instance.new("UIStroke")
+		edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		edge.Color = accent
+		edge.Thickness = 2
+		edge.Transparency = 1
+		edge.Parent = frame
+		local detail = UiKit.Text({
+			Name = "Detail",
+			Position = UDim2.fromOffset(12, baseHeight - 2),
+			Size = UDim2.new(1, -24, 0, DETAIL_HEIGHT - 4),
+			TextColor3 = accent,
+			Text = "",
+			Visible = false,
+			Parent = frame,
+		})
+		local tap = Instance.new("TextButton")
+		tap.Name = "Tap"
+		tap.Size = UDim2.fromScale(1, 1)
+		tap.BackgroundTransparency = 1
+		tap.Text = ""
+		tap.ZIndex = 5
+		tap.Parent = frame
+		local row: Tappable = {
+			frame = frame,
+			detail = detail,
+			open = false,
+			base = baseHeight,
+			describe = function()
+				return ""
+			end,
+		}
+		tap.MouseEnter:Connect(function()
+			UiKit.PlaySound("Hover")
+			TweenService:Create(pop, ROW_HOVER, { Scale = 1.015 }):Play()
+			TweenService:Create(edge, ROW_HOVER, { Transparency = 0.2 }):Play()
+		end)
+		tap.MouseLeave:Connect(function()
+			TweenService:Create(pop, ROW_HOVER, { Scale = 1 }):Play()
+			TweenService:Create(edge, ROW_HOVER, { Transparency = 1 }):Play()
+		end)
+		tap.MouseButton1Down:Connect(function()
+			TweenService:Create(pop, ROW_HOVER, { Scale = 0.97 }):Play()
+			UiKit.PlaySound("Press")
+		end)
+		tap.Activated:Connect(function()
+			row.open = not row.open
+			detail.Text = row.describe()
+			detail.Visible = row.open
+			TweenService:Create(frame, ROW_SPRING, {
+				Size = UDim2.new(1, -8, 0, row.base + (if row.open then DETAIL_HEIGHT else 0)),
+			}):Play()
+			TweenService:Create(pop, ROW_SPRING, { Scale = 1 }):Play()
+			UiKit.PlaySound("Confirm", if row.open then 1.1 else 0.9)
+			UiKit.Burst(frame, accent, 0.6)
+		end)
+		table.insert(tappables, row)
+		return row
+	end
+
 	local saveNote = UiKit.Text({
 		LayoutOrder = nextOrder(),
 		Size = UDim2.new(1, -8, 0, 18),
@@ -188,7 +259,8 @@ function Career.Start()
 	})
 
 	local missionsHeading = heading("DAILY MISSIONS")
-	local missionRows: { { frame: Frame, text: TextLabel, reward: TextLabel, fill: Frame, count: TextLabel } } = {}
+	local missionRows: { { frame: Frame, text: TextLabel, reward: TextLabel, fill: Frame, count: TextLabel, tap: Tappable } } =
+		{}
 	for _ = 1, 3 do
 		local frame = Instance.new("Frame")
 		frame.LayoutOrder = nextOrder()
@@ -221,14 +293,25 @@ function Career.Start()
 			Text = "",
 			Parent = frame,
 		})
-		table.insert(missionRows, { frame = frame, text = text, reward = reward, fill = fill, count = count })
+		local tap = makeTappable(frame, MISSION_HEIGHT, Colors.Good)
+		table.insert(
+			missionRows,
+			{ frame = frame, text = text, reward = reward, fill = fill, count = count, tap = tap }
+		)
 	end
 
 	local achievementsHeading = heading("ACHIEVEMENTS")
 	-- One small card per achievement: star + name, reward on the right, and while it's
 	-- locked a progress bar with "12 / 25" (from the server's progress / goal).
-	type AchievementRow =
-		{ frame: Frame, name: TextLabel, reward: TextLabel, fill: Frame, bar: Frame, count: TextLabel }
+	type AchievementRow = {
+		frame: Frame,
+		name: TextLabel,
+		reward: TextLabel,
+		fill: Frame,
+		bar: Frame,
+		count: TextLabel,
+		tap: Tappable,
+	}
 	local achievementRows: { AchievementRow } = {}
 	local function newAchievementRow(layoutOrder: number): AchievementRow
 		local frame = Instance.new("Frame")
@@ -249,17 +332,18 @@ function Career.Start()
 			TextXAlignment = Enum.TextXAlignment.Right,
 			Parent = frame,
 		})
-		local fill = bar(frame, UDim2.new(0, 10, 1, -11), UDim2.new(0.62, -10, 0, 5), Colors.Accent)
+		local fill = bar(frame, UDim2.fromOffset(10, 29), UDim2.new(0.62, -10, 0, 5), Colors.Accent)
 		local track = fill.Parent :: Frame
 		local count = UiKit.Text({
 			AnchorPoint = Vector2.new(1, 1),
-			Position = UDim2.new(1, -10, 1, -3),
+			Position = UDim2.new(1, -10, 0, 37),
 			Size = UDim2.new(0.36, -10, 0, 14),
 			TextColor3 = Colors.Muted,
 			TextXAlignment = Enum.TextXAlignment.Right,
 			Parent = frame,
 		})
-		return { frame = frame, name = name, reward = reward, fill = fill, bar = track, count = count }
+		local tap = makeTappable(frame, 40, Colors.Accent)
+		return { frame = frame, name = name, reward = reward, fill = fill, bar = track, count = count, tap = tap }
 	end
 	local recordsHeading = heading("RECORDS")
 	local recordRows: { [string]: TextLabel } = {}
@@ -295,6 +379,45 @@ function Career.Start()
 		end
 	end
 
+	local recordValues: { [string]: number } = {}
+	local function recordFormat(key: string): (number) -> string
+		return function(value: number): string
+			return if key == "CashBanked"
+				then UiKit.FormatCash(math.floor(value))
+				elseif key == "BestAir" then string.format("%.1f", value)
+				elseif key == "ChaseTime" then PoliceMath.formatClock(value)
+				else UiKit.FormatNumber(math.floor(value))
+		end
+	end
+	-- Each open: rows spring in top to bottom, records count up from zero.
+	panel:GetPropertyChangedSignal("Visible"):Connect(function()
+		if not panel.Visible then
+			return
+		end
+		local shown = 0
+		for _, row in tappables do
+			if row.frame.Visible then
+				local pop = row.frame:FindFirstChild("Pop") :: UIScale?
+				if pop then
+					shown += 1
+					pop.Scale = 0.86
+					TweenService:Create(
+						pop,
+						TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, shown * 0.035),
+						{ Scale = 1 }
+					):Play()
+				end
+			end
+		end
+		for key, row in recordRows do
+			local value = recordValues[key]
+			if value then
+				UiKit.CountTo(row, 0, recordFormat(key), 0)
+				UiKit.CountTo(row, value, recordFormat(key), 0.9)
+			end
+		end
+	end)
+
 	local lastLevel = 0
 	local function apply(state: Names.ProgressState)
 		local animate = panel.Visible
@@ -322,6 +445,18 @@ function Career.Start()
 				setFill(row.fill, mission.Progress / math.max(mission.Goal, 1), animate)
 				row.count.Text = `{UiKit.FormatNumber(mission.Progress)} / {UiKit.FormatNumber(mission.Goal)}`
 				row.frame.BackgroundColor3 = if mission.Done then Colors.RowHighlight else Colors.Row
+				local m = mission
+				row.tap.describe = function()
+					local pays = `{UiKit.FormatCash(m.Cash)} + {m.Xp} XP`
+					if m.Done then
+						return `Done! Paid {pays}.`
+					end
+					local pct = math.floor(m.Progress / math.max(m.Goal, 1) * 100)
+					return `{pct}% done · {UiKit.FormatNumber(math.max(m.Goal - m.Progress, 0))} to go · pays {pays}`
+				end
+				if row.tap.open then
+					row.tap.detail.Text = row.tap.describe()
+				end
 			end
 		end
 
@@ -354,17 +489,33 @@ function Career.Start()
 					else UiKit.FormatNumber(progress)
 				row.count.Text = `{shown} / {UiKit.FormatNumber(goal)}`
 			end
+			local a = achievement
+			row.tap.describe = function()
+				if a.unlocked then
+					return `Unlocked! You earned {UiKit.FormatCash(a.cash)}.`
+				end
+				local g = a.goal
+				if typeof(g) == "number" and g > 0 then
+					local have = a.progress or 0
+					local pct = math.floor(have / g * 100)
+					return `{pct}% there · unlocks {UiKit.FormatCash(a.cash)}`
+				end
+				return `Locked · unlocks {UiKit.FormatCash(a.cash)}`
+			end
+			if row.tap.open then
+				row.tap.detail.Text = row.tap.describe()
+			end
 		end
 		achievementsHeading.LayoutOrder = 500
 		achievementsHeading.Text = `ACHIEVEMENTS  ·  {unlockedCount} / {#state.achievements}`
 
 		for key, row in recordRows do
-			local value = state.records[key] or 0
-			row.Text = if key == "CashBanked"
-				then UiKit.FormatCash(value)
-				elseif key == "BestAir" then string.format("%.1f", value)
-				elseif key == "ChaseTime" then PoliceMath.formatClock(value)
-				else UiKit.FormatNumber(value)
+			recordValues[key] = state.records[key] or 0
+			if not panel.Visible then
+				UiKit.CountTo(row, recordValues[key], recordFormat(key))
+			else
+				UiKit.CountTo(row, recordValues[key], recordFormat(key), 0.45)
+			end
 		end
 	end
 
