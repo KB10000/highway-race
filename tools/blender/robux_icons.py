@@ -45,6 +45,30 @@ def glow(scene):
         GLOW_NOTE.append(f"glow off: {err}")
 
 
+def studio_world(world):
+    # A studio environment for reflections: dark below the horizon, a soft grey band, and a
+    # bright softbox overhead. Metals and gloss mirror it, which is what makes them read shiny.
+    nodes = world.node_tree.nodes
+    links = world.node_tree.links
+    bg = nodes["Background"]
+    coord = nodes.new("ShaderNodeTexCoord")
+    split = nodes.new("ShaderNodeSeparateXYZ")
+    ramp = nodes.new("ShaderNodeValToRGB")
+    links.new(coord.outputs["Generated"], split.inputs[0])
+    links.new(split.outputs["Z"], ramp.inputs["Fac"])
+    stops = ramp.color_ramp.elements
+    stops[0].position = 0.3
+    stops[0].color = (0.32, 0.3, 0.28, 1)
+    stops[1].position = 0.9
+    stops[1].color = (3.0, 2.95, 2.8, 1)
+    mid = stops.new(0.5)
+    mid.color = (0.9, 0.88, 0.85, 1)
+    dip = stops.new(0.62)
+    dip.color = (0.45, 0.45, 0.48, 1)
+    links.new(ramp.outputs["Color"], bg.inputs["Color"])
+    bg.inputs["Strength"].default_value = 0.75
+
+
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
@@ -71,8 +95,7 @@ def reset():
     world = bpy.data.worlds.new("World")
     scene.world = world
     world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs[0].default_value = (0.55, 0.55, 0.6, 1)
-    world.node_tree.nodes["Background"].inputs[1].default_value = 0.55
+    studio_world(world)
     return scene
 
 
@@ -213,7 +236,7 @@ def backdrop(inner, outer):
     clear = rn.new("ShaderNodeBsdfTransparent")
     glow = rn.new("ShaderNodeEmission")
     glow.inputs["Color"].default_value = (1, 1, 1, 1)
-    glow.inputs["Strength"].default_value = 0.045
+    glow.inputs["Strength"].default_value = 0.022
     rl.new(clear.outputs[0], add.inputs[0])
     rl.new(glow.outputs[0], add.inputs[1])
     rl.new(add.outputs[0], rout.inputs["Surface"])
@@ -275,17 +298,18 @@ def rig(distance=6.2, height=0.9, lens=50, frame=None, fill=0.75, glints=2):
     rim.data.energy = 380
     rim.data.size = 3
     rim.rotation_euler = (math.radians(-45), 0, 0)
-    # Subtle glints just in front of everything, at the top right, left and lower right.
-    every = [o for o in bpy.data.objects if o.get("prop") is not None]
-    if every and glints:
-        lo, hi = world_box(props or every)
-        front = world_box(every)[0][1] - 0.4
-        w, h = hi[0] - lo[0], hi[2] - lo[2]
-        size = max(w, h) * 0.07
-        # Open sky above the props, kept well inside the frame (icons are cropped to a circle).
-        spots = [(hi[0] - 0.2 * w, hi[2] + 0.02 * h), (lo[0] + 0.18 * w, hi[2] - 0.1 * h), (lo[0] + 0.5 * w, hi[2] + 0.12 * h)]
-        for k, (gx, gz) in enumerate(spots[:glints]):
-            sparkle((gx, front, gz), size * (1.0 if k == 0 else 0.7))
+    # A long thin softbox overhead-front: draws a crisp highlight streak along metal edges.
+    bpy.ops.object.light_add(type="AREA", location=(0, -3.5, 5.0))
+    strip = bpy.context.object
+    strip.data.shape = "RECTANGLE"
+    strip.data.size = 7
+    strip.data.size_y = 0.5
+    strip.data.energy = 260
+    strip.rotation_euler = (math.radians(35), 0, 0)
+    intersections(LOG)
+    if glints:
+        lo, hi = world_box(props or [o for o in bpy.data.objects if o.get("prop") is not None])
+        place_twinkles(cam, glints, max(hi[0] - lo[0], hi[2] - lo[2]) * 0.06)
 
 
 # Props -----------------------------------------------------------------------------------
@@ -317,9 +341,23 @@ def stack(loc, layers, rot_z=0.0):
 
 
 def coin(loc, radius=0.45, rot=(math.radians(90), 0, 0)):
-    gold = mat("Coin", GOLD, metal=1, rough=0.16)
+    # A standing coin: body, raised rim and an embossed $ on its face. Built flat at the
+    # origin, then the whole coin is moved and turned as one piece.
+    from mathutils import Euler, Matrix
+
+    gold = mat("Coin", GOLD, metal=1, rough=0.14)
     with group():
-        return cyl("Coin", loc, radius, 0.12, gold, rot=rot, bevel=0.02)
+        parts = [
+            cyl("Coin", (0, 0, 0), radius, 0.12, gold, bevel=0.02),
+            torus("CoinRim", (0, 0, 0.055), radius * 0.86, 0.025, gold),
+            text("$", (0, 0, 0.06), radius * 1.05, mat("CoinMark", (1.0, 0.72, 0.2), metal=1, rough=0.1),
+                 rot=(0, 0, 0), extrude=0.02, bevel=0.008),
+        ]
+        move = Matrix.Translation(loc) @ Euler(rot).to_matrix().to_4x4()
+        bpy.context.view_layer.update()
+        for o in parts:
+            o.matrix_world = move @ o.matrix_world
+        return parts[0]
 
 
 def coin_stack(loc, count, radius=0.36):
@@ -331,6 +369,12 @@ def coin_stack(loc, count, radius=0.36):
             jx = 0.035 * math.sin(i * 2.3)
             jy = 0.035 * math.cos(i * 1.7)
             cyl("Coin", (x + jx, y + jy, z + 0.06 + i * 0.121), radius, 0.12, gold, bevel=0.015)
+        top = z + 0.12 + (count - 1) * 0.121
+        jx = 0.035 * math.sin((count - 1) * 2.3)
+        jy = 0.035 * math.cos((count - 1) * 1.7)
+        torus("CoinRim", (x + jx, y + jy, top - 0.005), radius * 0.86, 0.022, gold)
+        text("$", (x + jx, y + jy, top), radius * 1.05, mat("CoinMark", (1.0, 0.72, 0.2), metal=1, rough=0.1),
+             rot=(0, 0, 0), extrude=0.015, bevel=0.006)
 
 
 def gold_bar(loc, material, s=1.0):
@@ -360,17 +404,153 @@ def note(loc, rot, material, length=1.3, width=0.6):
     return cube("Note", loc, (length, width, 0.07), material, rot=rot, bevel=0.012)
 
 
-def sparkle(loc, size):
-    # A four-point glint (two crossed slivers and a dot), glowing white. Decoration in front
-    # of the props, never touching them.
-    m = mat("Glint", (1, 1, 1), emit=(1, 0.97, 0.85), strength=7)
-    parts = [
-        cube("GlintA", loc, (size, 0.01, size * 0.1), m, bevel=0),
-        cube("GlintB", loc, (size * 0.1, 0.01, size), m, bevel=0),
-        sphere("GlintDot", loc, size * 0.09, m),
-    ]
-    for o in parts:
-        del o["prop"]
+def star_mesh(name, size, material):
+    # A four-point twinkle with pinched sides (long vertical arms), flat, facing the camera.
+    import bmesh
+
+    mesh = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    centre = bm.verts.new((0, 0, 0))
+    ring = []
+    for k in range(8):
+        a = k * math.pi / 4
+        if k % 2 == 0:
+            r = size * (1.0 if k in (2, 6) else 0.62)
+        else:
+            r = size * 0.11
+        ring.append(bm.verts.new((math.cos(a) * r, 0, math.sin(a) * r)))
+    for k in range(8):
+        bm.faces.new((centre, ring[k], ring[(k + 1) % 8]))
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.data.materials.append(material)
+    return obj
+
+
+def soft_glow(name, radius, color, strength):
+    # A round glow that fades to nothing at its edge (emission through a radial alpha ramp).
+    m = bpy.data.materials.new(name + "Mat")
+    m.use_nodes = True
+    n = m.node_tree.nodes
+    ln = m.node_tree.links
+    n.clear()
+    out = n.new("ShaderNodeOutputMaterial")
+    mix = n.new("ShaderNodeMixShader")
+    clear = n.new("ShaderNodeBsdfTransparent")
+    emit = n.new("ShaderNodeEmission")
+    emit.inputs["Color"].default_value = (*color, 1)
+    emit.inputs["Strength"].default_value = strength
+    grad = n.new("ShaderNodeTexGradient")
+    grad.gradient_type = "SPHERICAL"
+    coord = n.new("ShaderNodeTexCoord")
+    ramp = n.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].color = (0, 0, 0, 1)
+    ramp.color_ramp.elements[1].color = (1, 1, 1, 1)
+    ln.new(coord.outputs["Object"], grad.inputs["Vector"])
+    ln.new(grad.outputs["Fac"], ramp.inputs["Fac"])
+    ln.new(ramp.outputs["Color"], mix.inputs["Fac"])
+    ln.new(clear.outputs[0], mix.inputs[1])
+    ln.new(emit.outputs[0], mix.inputs[2])
+    ln.new(mix.outputs[0], out.inputs["Surface"])
+    for attr, value in (("surface_render_method", "BLENDED"), ("blend_method", "BLEND")):
+        if hasattr(m, attr):
+            try:
+                setattr(m, attr, value)
+            except TypeError:
+                pass
+    bpy.ops.mesh.primitive_circle_add(vertices=48, radius=radius, fill_type="NGON", rotation=(math.radians(90), 0, 0))
+    o = bpy.context.object
+    o.name = name
+    o.data.materials.append(m)
+    # The gradient's object coords run 0..1 over one unit, so scale the mesh to that.
+    return o
+
+
+def twinkle(point, toward_cam, size):
+    # Glimmer: a small star with a faint halo, just in front of a highlight on a prop.
+    star_mat = mat("Twinkle", (1, 1, 1), emit=(1, 0.96, 0.82), strength=9)
+    pos = point + toward_cam * 0.06
+    star = star_mesh("Twinkle", size, star_mat)
+    star.location = pos
+    halo = soft_glow("TwinkleHalo", 1.0, (1, 0.95, 0.8), 1.4)
+    halo.scale = (size * 0.55, size * 0.55, size * 0.55)
+    halo.location = pos + toward_cam * 0.01
+    star.rotation_euler = (0, math.radians(8), 0)
+
+
+def is_shiny(o):
+    if o.type not in ("MESH", "FONT") or o.get("prop") is None or not o.data.materials:
+        return False
+    m = o.data.materials[0]
+    p = m.node_tree.nodes.get("Principled BSDF") if m.use_nodes else None
+    return p is not None and p.inputs["Metallic"].default_value > 0.5
+
+
+def place_twinkles(cam, count, size):
+    # Look at each shiny prop from the camera and put a star on its top-front edge, where the
+    # overhead softbox makes the brightest highlight. One star per prop, the biggest first.
+    from mathutils import Vector
+
+    bpy.context.view_layer.update()
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    eye = cam.matrix_world.translation
+    best = {}
+    for o in bpy.data.objects:
+        if not is_shiny(o):
+            continue
+        ev = o.evaluated_get(depsgraph)
+        mesh = ev.to_mesh()
+        mw = o.matrix_world
+        pts = [mw @ v.co for v in mesh.vertices]
+        ev.to_mesh_clear()
+        if not pts:
+            continue
+        area = (max(p.x for p in pts) - min(p.x for p in pts)) * (max(p.z for p in pts) - min(p.z for p in pts))
+        top = max(pts, key=lambda p: p.z - 0.35 * p.y + 0.15 * p.x)
+        key = o["prop"]
+        if key not in best or area > best[key][0]:
+            best[key] = (area, top, o)
+    picks = sorted(best.values(), key=lambda b: -b[0])[:count]
+    for k, (_, top, o) in enumerate(picks):
+        ray = (top - eye).normalized()
+        hit, where, _n, _i, obj, _m = bpy.context.scene.ray_cast(depsgraph, eye, ray)
+        if not hit or obj.get("prop") is None:
+            continue
+        toward = (eye - where).normalized()
+        twinkle(where, toward, size * (1.0 if k == 0 else 0.72))
+
+
+def intersections(log):
+    # Real mesh-against-mesh test between different props (boxes can't see a ring a key
+    # passes through). Any hit is written to the log, and the icon must be fixed.
+    from mathutils.bvhtree import BVHTree
+
+    bpy.context.view_layer.update()
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    trees = []
+    for o in bpy.data.objects:
+        if o.get("prop") is None or o.type not in ("MESH", "FONT"):
+            continue
+        ev = o.evaluated_get(depsgraph)
+        mesh = ev.to_mesh()
+        mw = o.matrix_world
+        verts = [mw @ v.co for v in mesh.vertices]
+        polys = [tuple(p.vertices) for p in mesh.polygons]
+        ev.to_mesh_clear()
+        if verts and polys:
+            trees.append((o["prop"], o.name, BVHTree.FromPolygons(verts, polys), world_box([o])))
+    hits = 0
+    for i in range(len(trees)):
+        for j in range(i + 1, len(trees)):
+            a, b = trees[i], trees[j]
+            if a[0] == b[0] or not boxes_overlap(a[3], b[3], 0.0):
+                continue
+            if a[2].overlap(b[2]):
+                hits += 1
+                log.append(f"INTERSECT {a[0]}:{a[1]} x {b[0]}:{b[1]}")
+    log.append(f"mesh check: {hits} intersections")
 
 
 def world_box(objs):
@@ -462,6 +642,9 @@ def key(loc, body, glow=None, scale=1.0):
     cube("Tooth1", (x + 0.9 * s, y, z - 0.28 * s), (0.18 * s, 0.22 * s, 0.4 * s), m)
     cube("Tooth2", (x + 1.2 * s, y, z - 0.22 * s), (0.18 * s, 0.22 * s, 0.3 * s), m)
     sphere("Cap", (x + 1.3 * s, y, z), 0.15 * s, m)
+    # Collar where the shaft meets the bow, and a second ring halfway: machined detail.
+    torus("Collar", (x - 0.5 * s, y, z), 0.17 * s, 0.06 * s, m, rot=(0, math.radians(90), 0))
+    torus("Ridge", (x + 0.25 * s, y, z), 0.15 * s, 0.035 * s, m, rot=(0, math.radians(90), 0))
 
 
 LOG = []
@@ -486,9 +669,10 @@ def tilt_all(angle_z, angle_x=0.0):
 def icon_cash_small():
     backdrop((0.45, 1.0, 0.55), (0.02, 0.28, 0.1))
     stack((0, 0, -0.6), 4, 0.15)
-    coin((1.25, -0.6, -0.25), 0.42, rot=(math.radians(80), math.radians(20), 0))
+    coin_stack((1.85, -0.2, -0.6), 5, 0.34)
+    coin((-1.85, -0.7, -0.14), 0.42, rot=(math.radians(80), 0, math.radians(-18)))
     tilt_all(math.radians(-18), math.radians(12))
-    rig()
+    rig(fill=0.9)
 
 
 def icon_cash_medium():
@@ -608,6 +792,11 @@ def icon_vip():
         sphere(f"Gem{k}", (x, y, 0.8), 0.16, mat("Pearl", (1, 0.95, 0.9), rough=0.15))
     ruby = mat("Ruby", (0.9, 0.05, 0.2), rough=0.1)
     sphere("Ruby", (0, -1.27, -0.5), 0.2, ruby, scale=(1, 0.5, 1))
+    sapphire = mat("Sapphire", (0.1, 0.3, 0.95), rough=0.08)
+    for a in (-38, 38):
+        r = math.radians(a)
+        sphere(f"Jewel{a}", (math.sin(r) * 1.27, -math.cos(r) * 1.27, -0.5), 0.13, sapphire, scale=(1, 0.5, 1))
+        bpy.context.object.rotation_euler = (0, 0, r)
     text("VIP", (0, -1.25, -1.4), 0.85, mat("VipText", (1, 1, 1), rough=0.3), extrude=0.15)
     tilt_all(0, math.radians(6))
     rig(height=1.4, fill=0.6)
@@ -636,19 +825,22 @@ def icon_double_cash():
 
 def icon_skip_spin():
     backdrop((0.35, 0.9, 1.0), (0.02, 0.12, 0.35))
-    m = mat("Arrow", (1, 1, 1), rough=0.3, emit=(0.6, 0.95, 1), strength=0.4)
-    for k, x in enumerate((-0.85, 0.35)):
-        bpy.ops.mesh.primitive_cone_add(vertices=3, radius1=0.95, depth=0.45, location=(x, 0, 0.1))
-        tri = bpy.context.object
-        tri.rotation_euler = (math.radians(90), math.radians(210), 0)
-        smooth(give(tri, m), 0.06)
-    cube("Bar", (1.25, 0, 0.1), (0.28, 0.45, 1.7), m, bevel=0.06)
-    # A little prize wheel behind the arrows.
-    ring = mat("Ring", GOLD, metal=1, rough=0.25)
-    torus("Wheel", (0.1, 1.3, 0.1), 1.85, 0.1, ring, rot=(math.radians(90), 0, 0))
-    tilt_all(math.radians(-12), math.radians(6))
-    rig()
-
+    gold = mat("Rim", GOLD, metal=1, rough=0.14)
+    enamel = mat("Enamel", (0.08, 0.42, 0.95), metal=0.2, rough=0.2)
+    white = mat("Symbol", (1, 1, 1), rough=0.25, emit=(0.75, 0.95, 1), strength=0.25)
+    face = 0.15  # the disc's front face sits at y = -face
+    cyl("Disc", (0, 0, 0), 1.7, face * 2, enamel, rot=(math.radians(90), 0, 0), verts=96, bevel=0.03)
+    torus("RimOuter", (0, 0, 0), 1.74, 0.15, gold, rot=(math.radians(90), 0, 0))
+    torus("RimInner", (0, -face, 0), 1.42, 0.035, gold, rot=(math.radians(90), 0, 0))
+    # Two arrows and a bar, raised 0.02 off the face; the whole symbol fits inside radius 1.25.
+    depth = 0.12
+    y = -face - 0.02 - depth / 2
+    for x in (-0.66, 0.14):
+        tri = cyl("Arrow", (x, y, 0), 0.6, depth, white, rot=(math.radians(90), math.radians(90), 0), verts=3, bevel=0.03)
+        tri.scale = (1, 1, 1)
+    cube("Bar", (0.92, y, 0), (0.2, depth, 1.04), white, bevel=0.04)
+    tilt_all(math.radians(-14), math.radians(8))
+    rig(fill=0.78)
 
 ICONS = {
     "CashSmall": icon_cash_small,
