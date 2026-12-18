@@ -559,172 +559,259 @@ make("UIGradient", {
 	Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 140, 170)),
 }, medal)
 local medalPop = make("UIScale", { Scale = 0 }, medal)
--- Prize icons are drawn from plain shapes (no emoji): white ink with a dark outline, kept
--- inside the medallion's inner circle so nothing crosses its ring.
-local GLYPH_INK = Color3.new(1, 1, 1)
-local GLYPH_EDGE = Color3.fromRGB(20, 16, 36)
+-- Prize icons are drawn from shapes, not emoji. Each one sits centred in the medallion and
+-- has depth: a soft drop shadow, a top-lit gradient (cylinders get a side-lit one), a dark
+-- outline, a gloss band across the top and a twinkle that pulses on its brightest spot.
+local GLYPH_EDGE = Color3.fromRGB(28, 18, 40)
+local GOLD = { Color3.fromRGB(255, 236, 140), Color3.fromRGB(224, 150, 34) }
+local CHROME = { Color3.fromRGB(250, 252, 255), Color3.fromRGB(140, 152, 178) }
+local MINT = { Color3.fromRGB(186, 246, 178), Color3.fromRGB(58, 156, 84) }
+local WHEEL_FACE = { Color3.fromRGB(255, 96, 120), Color3.fromRGB(150, 24, 70) }
+local TWINKLE = TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
 local glyph = make("Frame", {
 	Name = "Glyph",
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.fromScale(0.5, 0.5),
-	Size = UDim2.fromScale(0.62, 0.62),
+	Size = UDim2.fromScale(0.66, 0.66),
 	BackgroundTransparency = 1,
 	ZIndex = 34,
 }, medal)
 
-local function part(x: number, y: number, w: number, h: number, props: { [string]: any }?): Frame
+type Look = {
+	colors: { Color3 }?,
+	side: boolean?, -- side-lit, for cylinders
+	corner: UDim?,
+	rotation: number?,
+	gloss: boolean?,
+	shadow: boolean?,
+	stroke: number?,
+	z: number?,
+	parent: GuiObject?,
+}
+
+local function solid(x: number, y: number, w: number, h: number, look: Look): Frame
+	local parent = look.parent or glyph
+	local z = look.z or 36
+	if look.shadow ~= false then
+		local drop = make("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(x + 0.025, y + 0.035),
+			Size = UDim2.fromScale(w, h),
+			Rotation = look.rotation or 0,
+			BackgroundColor3 = GLYPH_EDGE,
+			BackgroundTransparency = 0.55,
+			ZIndex = z - 1,
+		}, parent)
+		if look.corner then
+			make("UICorner", { CornerRadius = look.corner }, drop)
+		end
+	end
 	local node = make("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(x, y),
 		Size = UDim2.fromScale(w, h),
-		BackgroundColor3 = GLYPH_INK,
-		ZIndex = 35,
-	}, glyph)
-	for key, value in props or {} do
-		(node :: any)[key] = value
+		Rotation = look.rotation or 0,
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		ZIndex = z,
+	}, parent)
+	if look.corner then
+		make("UICorner", { CornerRadius = look.corner }, node)
+	end
+	local colors = look.colors or GOLD
+	make("UIGradient", {
+		Rotation = if look.side then 0 else 90,
+		Color = if look.side
+			then ColorSequence.new({
+				ColorSequenceKeypoint.new(0, colors[2]),
+				ColorSequenceKeypoint.new(0.35, colors[1]),
+				ColorSequenceKeypoint.new(1, colors[2]),
+			})
+			else ColorSequence.new(colors[1], colors[2]),
+	}, node)
+	if (look.stroke or 2.5) > 0 then
+		make("UIStroke", { Color = GLYPH_EDGE, Thickness = look.stroke or 2.5 }, node)
+	end
+	if look.gloss then
+		local gloss = make("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.fromScale(0.5, 0.08),
+			Size = UDim2.fromScale(0.8, 0.3),
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			BackgroundTransparency = 0.45,
+			ZIndex = z + 1,
+		}, node)
+		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, gloss)
+		make("UIGradient", {
+			Rotation = 90,
+			Transparency = NumberSequence.new(0, 1),
+		}, gloss)
 	end
 	return node
 end
 
-local function edge(node: GuiObject, thickness: number?)
-	make("UIStroke", { Color = GLYPH_EDGE, Thickness = thickness or 3 }, node)
+local function twinkle(x: number, y: number, size: number)
+	local star = make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(x, y),
+		Size = UDim2.fromScale(size * 1.25, size * 1.25),
+		BackgroundTransparency = 1,
+		ZIndex = 40,
+	}, glyph)
+	local fade = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.5, 0),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	for k = 0, 1 do
+		local ray = make("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = if k == 0 then UDim2.fromScale(0.16, 1) else UDim2.fromScale(1, 0.16),
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			ZIndex = 40,
+		}, star)
+		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, ray)
+		make("UIGradient", { Rotation = if k == 0 then 90 else 0, Transparency = fade }, ray)
+	end
+	local core = make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.26, 0.26),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		ZIndex = 41,
+	}, star)
+	make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, core)
+	local pulse = make("UIScale", { Scale = 0.55 }, star)
+	TweenService:Create(pulse, TWINKLE, { Scale = 1.05 }):Play()
 end
 
-local function ring(x: number, y: number, d: number, thickness: number): Frame
-	local node = part(x, y, d, d, { BackgroundTransparency = 1 })
-	round(node, 0.5)
-	make("UIStroke", { Color = GLYPH_INK, Thickness = thickness }, node)
-	return node
+local function glyphText(parent: GuiObject, text: string, color: Color3, z: number)
+	make("TextLabel", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		FontFace = UiKit.ArcadeFont,
+		Text = text,
+		TextColor3 = color,
+		TextScaled = true,
+		ZIndex = z,
+	}, parent)
 end
+
+local ROUND = UDim.new(0.5, 0)
 
 local function drawGlyph(kind: string, tint: Color3)
 	glyph:ClearAllChildren()
+	local tintColors = { tint:Lerp(Color3.new(1, 1, 1), 0.45), tint:Lerp(Color3.new(0, 0, 0), 0.35) }
 	if kind == "Cash" then
-		local bill = part(0.5, 0.5, 0.96, 0.6)
-		round(bill, 0, 6)
-		edge(bill)
-		local inner = part(0.5, 0.5, 0.82, 0.44, { BackgroundTransparency = 1 })
-		round(inner, 0, 4)
-		make("UIStroke", { Color = tint, Thickness = 2 }, inner)
-		local coin = part(0.5, 0.5, 0.36, 0.36, { BackgroundColor3 = tint })
-		round(coin, 0.5)
-		make("TextLabel", {
-			Size = UDim2.fromScale(1, 1),
+		-- Two banknotes, the back one fanned out, with a gold $ coin on the front one.
+		solid(0.5, 0.45, 0.88, 0.5, { colors = MINT, corner = UDim.new(0.1, 0), rotation = -9, z = 35 })
+		local bill = solid(0.5, 0.55, 0.88, 0.5, { colors = MINT, corner = UDim.new(0.1, 0), gloss = true, z = 37 })
+		local frame = make("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(0.86, 0.74),
 			BackgroundTransparency = 1,
-			FontFace = UiKit.ArcadeFont,
-			Text = "$",
-			TextColor3 = GLYPH_INK,
-			TextScaled = true,
-			ZIndex = 36,
-		}, coin)
+			ZIndex = 38,
+		}, bill)
+		make("UICorner", { CornerRadius = UDim.new(0.12, 0) }, frame)
+		make("UIStroke", { Color = Color3.fromRGB(40, 120, 60), Thickness = 2 }, frame)
+		local coin = solid(0.5, 0.55, 0.32, 0.32, { corner = ROUND, z = 39, shadow = false })
+		glyphText(coin, "$", Color3.fromRGB(120, 70, 10), 40)
+		twinkle(0.63, 0.41, 0.26)
 	elseif kind == "Spin" then
-		-- A small wheel: rim, four spokes, hub and a pointer above it.
-		local rim = ring(0.5, 0.6, 0.7, 6)
-		rim.ZIndex = 36
-		for k = 0, 1 do
-			part(0.5, 0.6, 0.07, 0.64, { Rotation = 45 + k * 90 })
+		-- A little prize wheel: gold rim with bulbs, coloured face, spokes and a gold hub.
+		solid(0.5, 0.5, 0.92, 0.92, { corner = ROUND, z = 35, stroke = 3 })
+		local face = solid(0.5, 0.5, 0.72, 0.72, { colors = WHEEL_FACE, corner = ROUND, z = 37, shadow = false })
+		for k = 0, 3 do
+			local spoke = make("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.fromScale(0.06, 0.94),
+				Rotation = k * 45,
+				BackgroundColor3 = Color3.new(1, 1, 1),
+				BackgroundTransparency = if k % 2 == 0 then 0.15 else 0.5,
+				ZIndex = 38,
+			}, face)
+			make("UICorner", { CornerRadius = ROUND }, spoke)
 		end
-		local hubDot = part(0.5, 0.6, 0.2, 0.2, { BackgroundColor3 = tint, ZIndex = 37 })
-		round(hubDot, 0.5)
-		make("UIStroke", { Color = GLYPH_INK, Thickness = 3 }, hubDot)
-		local tip = part(0.5, 0.1, 0.14, 0.14, { Rotation = 45, ZIndex = 37 })
-		edge(tip, 2)
+		for k = 0, 7 do
+			local angle = math.rad(k * 45 + 22.5)
+			local bulb = make("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5 + 0.41 * math.sin(angle), 0.5 - 0.41 * math.cos(angle)),
+				Size = UDim2.fromScale(0.07, 0.07),
+				BackgroundColor3 = if k % 2 == 0 then Color3.new(1, 1, 1) else Color3.fromRGB(255, 120, 90),
+				ZIndex = 37,
+			}, glyph)
+			make("UICorner", { CornerRadius = ROUND }, bulb)
+		end
+		solid(0.5, 0.5, 0.22, 0.22, { corner = ROUND, z = 39, gloss = true })
+		twinkle(0.3, 0.26, 0.26)
 	elseif kind == "Paint" then
-		-- Spray can: body with a colour band, shoulder, cap and nozzle, and a puff of paint.
-		local body = part(0.36, 0.63, 0.4, 0.6)
-		round(body, 0, 6)
-		edge(body)
-		local band = part(0.36, 0.63, 0.4, 0.18, { ZIndex = 36 })
+		-- Spray can: chrome body with a rainbow label, a cap in the paint colour and a nozzle.
+		local body = solid(0.5, 0.6, 0.46, 0.6, { colors = CHROME, side = true, corner = UDim.new(0.14, 0), z = 36 })
+		local band = make("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.56),
+			Size = UDim2.fromScale(1, 0.38),
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			ZIndex = 37,
+		}, body)
 		make("UIGradient", {
 			Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 70, 90)),
-				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 200, 50)),
-				ColorSequenceKeypoint.new(1, Color3.fromRGB(80, 220, 120)),
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 70, 100)),
+				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 205, 60)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(70, 210, 255)),
 			}),
 		}, band)
-		local shoulder = part(0.36, 0.31, 0.3, 0.08)
-		round(shoulder, 0, 4)
-		local cap = part(0.36, 0.2, 0.2, 0.14)
-		round(cap, 0, 3)
-		edge(cap, 2)
-		part(0.51, 0.17, 0.1, 0.06)
-		for _, spot in
-			{
-				{ 0.7, 0.17, 0.09, Color3.fromRGB(255, 70, 90) },
-				{ 0.84, 0.09, 0.08, Color3.fromRGB(255, 200, 50) },
-				{ 0.86, 0.26, 0.08, Color3.fromRGB(80, 220, 120) },
-				{ 0.95, 0.17, 0.06, GLYPH_INK },
-			}
-		do
-			local dot = part(spot[1], spot[2], spot[3], spot[3], { BackgroundColor3 = spot[4] })
-			round(dot, 0.5)
-			edge(dot, 1.5)
-		end
+		solid(0.5, 0.27, 0.36, 0.08, { colors = CHROME, corner = UDim.new(0.4, 0), z = 36, shadow = false })
+		solid(0.5, 0.17, 0.28, 0.14, {
+			colors = { Color3.fromRGB(255, 120, 140), Color3.fromRGB(200, 30, 70) },
+			corner = UDim.new(0.25, 0),
+			gloss = true,
+			z = 37,
+		})
+		solid(0.5, 0.07, 0.1, 0.07, { colors = CHROME, corner = UDim.new(0.3, 0), z = 36, stroke = 2 })
+		twinkle(0.36, 0.44, 0.24)
 	elseif kind == "Nitro" then
-		-- Nitro bottle: body with a stripe, neck and valve, and a bolt on the stripe.
-		local body = part(0.5, 0.62, 0.42, 0.64)
-		round(body, 0.5)
-		edge(body)
-		part(0.5, 0.62, 0.42, 0.2, { BackgroundColor3 = tint, ZIndex = 36 })
-		local neck = part(0.5, 0.25, 0.16, 0.12)
-		round(neck, 0, 3)
-		local valve = part(0.5, 0.14, 0.3, 0.08)
-		round(valve, 0, 3)
-		edge(valve, 2)
-		make("TextLabel", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.62),
-			Size = UDim2.fromScale(0.4, 0.2),
-			BackgroundTransparency = 1,
-			FontFace = UiKit.ArcadeFont,
-			Text = "N2O",
-			TextColor3 = GLYPH_INK,
-			TextScaled = true,
-			ZIndex = 37,
-		}, glyph)
+		-- Nitro bottle: side-lit tank in the prize colour, chrome neck and valve, N2O label.
+		local tank = solid(0.5, 0.6, 0.44, 0.64, { colors = tintColors, side = true, corner = ROUND, z = 36 })
+		local tag = solid(0.5, 0.5, 1, 0.3, { colors = CHROME, z = 37, shadow = false, stroke = 0, parent = tank })
+		glyphText(tag, "N2O", GLYPH_EDGE, 38)
+		solid(0.5, 0.22, 0.16, 0.1, { colors = CHROME, side = true, z = 35, shadow = false, stroke = 2 })
+		solid(0.5, 0.13, 0.36, 0.08, { colors = CHROME, corner = UDim.new(0.4, 0), gloss = true, z = 37 })
+		twinkle(0.38, 0.4, 0.24)
 	elseif kind == "Key" then
-		-- Key lying diagonally: round bow with a hole, shaft and two teeth.
+		-- Gold key on a diagonal: round bow with a hole, shaft and two teeth, centred as a whole.
 		local key = make("Frame", {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromScale(0.9, 0.9),
+			Size = UDim2.fromScale(0.96, 0.96),
 			Rotation = -45,
 			BackgroundTransparency = 1,
 			ZIndex = 35,
 		}, glyph)
-		local function keyPart(x: number, y: number, w: number, h: number): Frame
-			return make("Frame", {
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(x, y),
-				Size = UDim2.fromScale(w, h),
-				BackgroundColor3 = GLYPH_INK,
-				ZIndex = 35,
-			}, key)
-		end
-		local bow = keyPart(0.24, 0.5, 0.44, 0.44)
-		bow.ZIndex = 36
-		round(bow, 0.5)
-		edge(bow)
-		local hole = keyPart(0.24, 0.5, 0.16, 0.16)
-		hole.BackgroundColor3 = tint
-		hole.ZIndex = 37
-		round(hole, 0.5)
-		local shaft = keyPart(0.71, 0.5, 0.54, 0.13)
-		edge(shaft)
-		keyPart(0.82, 0.62, 0.08, 0.14)
-		keyPart(0.93, 0.63, 0.08, 0.16)
+		solid(0.68, 0.5, 0.58, 0.13, { corner = UDim.new(0.3, 0), z = 36, parent = key })
+		solid(0.82, 0.62, 0.08, 0.14, { z = 36, parent = key, shadow = false })
+		solid(0.93, 0.63, 0.08, 0.16, { z = 36, parent = key, shadow = false })
+		local bow = solid(0.24, 0.5, 0.44, 0.44, { corner = ROUND, gloss = true, z = 38, parent = key })
+		local hole = make("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(0.36, 0.36),
+			BackgroundColor3 = tint,
+			ZIndex = 40,
+		}, bow)
+		make("UICorner", { CornerRadius = ROUND }, hole)
+		make("UIStroke", { Color = GLYPH_EDGE, Thickness = 2.5 }, hole)
+		twinkle(0.28, 0.6, 0.24)
 	else
-		make("TextLabel", {
-			Size = UDim2.fromScale(1, 1),
-			BackgroundTransparency = 1,
-			FontFace = UiKit.ArcadeFont,
-			Text = "★",
-			TextColor3 = GLYPH_INK,
-			TextScaled = true,
-			ZIndex = 35,
-		}, glyph)
+		local star = solid(0.5, 0.5, 0.7, 0.7, { corner = ROUND, gloss = true })
+		glyphText(star, "★", Color3.fromRGB(120, 70, 10), 38)
+		twinkle(0.68, 0.3, 0.24)
 	end
 end
+
 local revealTitle = make("TextLabel", {
 	AnchorPoint = Vector2.new(0.5, 0),
 	Position = UDim2.fromScale(0.5, 0.04),
