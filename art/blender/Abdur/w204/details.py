@@ -29,6 +29,7 @@ def lathe(c,ax,prof,seg=24,cap0=False,cap1=False,bm=None):
     """prof: (radius, distance along ax)."""
     x,y,z=basis(ax); c=Vector(c)
     return loft([[c+z*h+(x*math.cos(2*pi*i/seg)+y*math.sin(2*pi*i/seg))*r for i in range(seg)] for r,h in prof],cap0,cap1,bm=bm)
+RINGS=[]
 def star(c,ax,r,w,h,part,ring=None,up=None):
     """Three long points like the classic star, but with three short points between them: close in spirit, not a copy."""
     x,y,z=basis(ax); c=Vector(c); bm=BM(); top=bm.verts.new(c+z*h); P=[]
@@ -40,7 +41,7 @@ def star(c,ax,r,w,h,part,ring=None,up=None):
         if f.normal.dot(z)<0: f.normal_flip()
     add_bm(part,bm,False,5)
     if ring:
-        r0,r1,d=ring; add_bm(part,lathe(c,ax,[(r0,-.002),(r0,d*.7),((r0+r1)/2,d),(r1,d*.7),(r1,-.002)],28),False,50)
+        r0,r1,d=ring; RINGS.append((tuple(c),tuple(z),r0,r1,d)); add_bm(part,lathe(c,ax,[(r0,-.002),(r0,d*.7),((r0+r1)/2,d),(r1,d*.7),(r1,-.002)],28),False,50)
 def tess(d): return d
 V=[];F=[]
 for n in ("fender","door_F","door_R","quarter","hood","roof","trunk","bumper_F","lip","bumper_R","windshield","rearglass","glass_F","glass_R","lamp_F","lamp_R","lamp_B"):

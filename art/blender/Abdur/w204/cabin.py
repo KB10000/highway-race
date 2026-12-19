@@ -197,3 +197,5 @@ h=SKIN.ray_cast(Vector((0,-.20,.9)),Vector((0,0,1)))[0]; zr=(h.z if h else 1.38)
 rbox((0,-.190,zr-.085),(.230,.028,.062),.008); rbox((0,-.1745,zr-.085),(.212,.004,.048),0,"Screens"); rbox((0,-.190,zr-.042),(.018,.018,.036),0)
 for s in (1,-1): 
     zz=min((SKIN.ray_cast(Vector((s*x,y,.9)),Vector((0,0,1)))[0] or Vector((0,0,1.4))).z for x in (.20,.54) for y in (-.19,-.05)); rbox((s*.37,-.12,zz-.032),(.34,.145,.012),.004)
+
+import json; json.dump(RINGS,open(W+"/rings.json","w"))   # final.py rebuilds these per detail level
