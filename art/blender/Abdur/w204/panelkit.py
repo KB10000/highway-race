@@ -1,0 +1,295 @@
+"""Measured-panel builder: every body panel is its own trimmed surface patch.
+A chart maps (u,v) to a ray; a scan holds the distance along it and which part is there."""
+import bpy, bmesh, math, json
+import numpy as np
+from mathutils import Vector
+from mathutils.geometry import delaunay_2d_cdt
+R=3.0
+def _a(x): return np.asarray(x,float)
+def c_side(u,v): a=v/.7; z=0*a; return np.stack([.2+z,u+z,.7+z],-1), np.stack([np.cos(a),z,np.sin(a)],-1)
+def c_top(u,v): z=0*u; return np.stack([u,v,z],-1), np.stack([z,z,z+1],-1)
+def c_front(u,v): a=u/.9; z=0*a; return np.stack([z,z-1.35,v+z],-1), np.stack([np.sin(a),-np.cos(a),z],-1)
+def c_rear(u,v): a=u/.9; z=0*a; return np.stack([z,z+1.65,v+z],-1), np.stack([np.sin(a),np.cos(a),z],-1)
+def c_trunk(u,v): a=v/.6; z=0*a; return np.stack([u+z,z+1.70,z+.62],-1), np.stack([z,np.cos(a),np.sin(a)],-1)
+CH={"side":c_side,"top":c_top,"front":c_front,"rear":c_rear,"trunk":c_trunk}
+class Scan:
+    def __init__(s,W,name,names):
+        z=np.load(f"{W}/scan_{name}.npz"); s.name=name; s.u=z["u"]; s.v=z["v"]; s.L=z["L"]; T=z["T"].astype(float)
+        s.r=(R-T) if name!="top" else (3.0-T)   # radius from the chart axis
+        if name in("front","rear"): s.L=np.where(s.r<.3,-1,s.L)
+        s.h=s.u[1]-s.u[0]; s.names=names; s.fn=CH[name]
+    def mask(s,*keys):
+        m=np.zeros(s.L.shape,bool)
+        for i,n in enumerate(s.names):
+            if any(n==k or (k.endswith("*") and n.startswith(k[:-1])) for k in keys): m|=s.L==i
+        return m
+    def pos(s,u,v,r): o,d=s.fn(_a(u),_a(v)); return o+d*_a(r)[...,None]
+def shift(a,dj,di,fill):
+    b=np.full_like(a,fill); J,I=a.shape
+    b[max(dj,0):J+min(dj,0),max(di,0):I+min(di,0)]=a[max(-dj,0):J+min(-dj,0),max(-di,0):I+min(-di,0)]; return b
+def dil(m,n=1):
+    for _ in range(n):
+        m=m|shift(m,1,0,False)|shift(m,-1,0,False)|shift(m,0,1,False)|shift(m,0,-1,False)
+    return m
+def ero(m,n=1,edge=True):
+    # edge=True: the border of the scan (centreline) does not eat the mask
+    for _ in range(n):
+        m=m&shift(m,1,0,edge)&shift(m,-1,0,edge)&shift(m,0,1,edge)&shift(m,0,-1,edge)
+    return m
+def comps(m):
+    lab=np.zeros(m.shape,int); k=0; J,I=m.shape
+    for j0,i0 in zip(*np.where(m)):
+        if lab[j0,i0]: continue
+        k+=1; st=[(j0,i0)]; lab[j0,i0]=k
+        while st:
+            j,i=st.pop()
+            for a,b in ((j+1,i),(j-1,i),(j,i+1),(j,i-1)):
+                if 0<=a<J and 0<=b<I and m[a,b] and not lab[a,b]: lab[a,b]=k; st.append((a,b))
+    return lab,k
+def clean(m,close=2,minc=400,minh=150):
+    jj,ii=np.where(m); g=close+3; a,b,c,d=max(jj.min()-g,0),jj.max()+g+1,max(ii.min()-g,0),ii.max()+g+1
+    if (b-a)*(d-c)<.9*m.size: o=np.zeros_like(m); o[a:b,c:d]=clean(m[a:b,c:d],close,minc,minh); return o
+    m=ero(dil(m,close),close); m=dil(ero(m,1),1)
+    lab,k=comps(m); n=np.bincount(lab.ravel())
+    for i in range(1,k+1):
+        if n[i]<minc: m[lab==i]=False
+    lab,k=comps(~m); n=np.bincount(lab.ravel())
+    for i in range(1,k+1):
+        if n[i]<minh: m[lab==i]=True
+    return m
+def inpaint(r,bad,it=600):
+    r=r.copy(); r[bad]=np.nan
+    # fill outward from good pixels, then relax
+    todo=bad.copy()
+    for _ in range(400):
+        if not todo.any(): break
+        st=np.stack([shift(r,*d,np.nan) for d in ((1,0),(-1,0),(0,1),(0,-1))]); ok=~np.isnan(st); c=ok.sum(0)
+        new=todo&(c>0); r[new]=(np.where(ok,st,0).sum(0)[new]/c[new]); todo&=~new
+    for _ in range(it):
+        a=.25*(shift(r,1,0,np.nan)+shift(r,-1,0,np.nan)+shift(r,0,1,np.nan)+shift(r,0,-1,np.nan)); ok=bad&~np.isnan(a); r[ok]=a[ok]
+    return r
+def extrap(r,ext,k=4):
+    """Continue the surface straight past the panel edge, using the slope just inside it."""
+    r=r.copy(); D=[(a,b) for a in (-1,0,1) for b in (-1,0,1) if a or b]
+    for _ in range(200):
+        nan=np.isnan(r)&ext
+        if not nan.any(): break
+        num=np.zeros(r.shape); den=np.zeros(r.shape)
+        for a,b in D:
+            p=shift(r,a,b,np.nan); q=shift(r,a*(k+1),b*(k+1),np.nan); e=p+np.clip((p-q)/k,-.002,.002); w=1./math.hypot(a,b); ok=~np.isnan(e); num[ok]+=w*e[ok]; den[ok]+=w
+        new=nan&(den>0)
+        if not new.any(): break
+        r[new]=num[new]/den[new]
+    return r
+def fair(r,valid,it=160,tau=.00035):
+    """Remove scan facets but keep real creases: relax only where the surface is already nearly straight."""
+    r=r.copy(); r[~valid]=np.nan
+    for _ in range(it):
+        for d in ((1,0),(0,1),(1,1),(1,-1)):
+            c=.5*(shift(r,*d,np.nan)+shift(r,-d[0],-d[1],np.nan))-r
+            w=np.exp(-(c/tau)**2); w=np.where(np.isnan(c),0,w); r=r+.35*w*np.nan_to_num(c)
+    return r
+def loops(m):
+    """Boundary loops of a pixel mask as corner-lattice polygons (outer CCW, holes CW)."""
+    J,I=m.shape; M=np.zeros((J+2,I+2),bool); M[1:-1,1:-1]=m; nxt={}
+    for j,i in zip(*np.where(M)):
+        if not M[j-1,i]: nxt.setdefault((i,j),[]).append((i+1,j))
+        if not M[j,i+1]: nxt.setdefault((i+1,j),[]).append((i+1,j+1))
+        if not M[j+1,i]: nxt.setdefault((i+1,j+1),[]).append((i,j+1))
+        if not M[j,i-1]: nxt.setdefault((i,j+1),[]).append((i,j))
+    out=[]
+    while nxt:
+        s=next(iter(nxt)); p=s; L=[]
+        while True:
+            L.append(p); q=nxt[p].pop(); 
+            if not nxt[p]: del nxt[p]
+            p=q
+            if p==s: break
+        out.append(np.array(L,float)-1.5)   # pixel-centre coords
+    return out
+def dp(P,tol):
+    def rec(a,b):
+        if b<=a+1: return []
+        A,B=P[a],P[b]; d=B-A; n=np.hypot(*d)
+        q=P[a+1:b]-A; e=np.abs(q[:,0]*d[1]-q[:,1]*d[0])/n if n>1e-9 else np.hypot(*q.T)
+        k=int(e.argmax())
+        if e[k]<=tol: return []
+        k+=a+1; return rec(a,k)+[k]+rec(k,b)
+    return [0]+rec(0,len(P)-1)+[len(P)-1]
+def smooth_loop(P,fixed,tol=1.15,keepx0=None,maxseg=26):
+    """Pixel staircase -> clean outline: mid-edge points, light smoothing away from corners, simplify."""
+    n=len(P); Q=.5*(P+np.roll(P,-1,0))
+    k=7; a=np.roll(Q,k,0)-Q; b=np.roll(Q,-k,0)-Q
+    ang=np.degrees(np.arccos(np.clip((a*b).sum(1)/(np.hypot(*a.T)*np.hypot(*b.T)+1e-9),-1,1)))
+    corner=np.zeros(n,bool)
+    for i in np.argsort(ang):
+        if ang[i]<138 and not corner[np.arange(i-9,i+10)%n].any(): corner[i]=True
+    on0=(Q[:,0]<=0) if keepx0 else np.zeros(n,bool)
+    S=Q.copy()
+    for _ in range(14):
+        m=.25*np.roll(S,1,0)+.5*S+.25*np.roll(S,-1,0); mv=~(corner|on0); S[mv]=m[mv]
+    S[on0,0]=0
+    st=int(np.argmax(corner)) if corner.any() else int(S[:,0].argmin()); S=np.roll(S,-st,0); corner=np.roll(corner,-st); S=np.vstack([S,S[:1]])
+    cs=list(np.where(corner)[0]) or [0]; 
+    if cs[0]!=0: cs=[0]+cs
+    cs.append(n); idx=[]
+    for a,b in zip(cs[:-1],cs[1:]): idx+= [a+i for i in dp(S[a:b+1],tol*.5)][:-1]
+    G=S[idx]; out=[]
+    for p,q in zip(G,np.roll(G,-1,0)):
+        m=max(1,int(math.ceil(np.hypot(*(q-p))/maxseg))); out+= [p+(q-p)*t/m for t in range(m)]
+    G=np.array(out); keep=np.hypot(*(np.roll(G,-1,0)-G).T)>.6; return G[keep]
+def inset(P,d,keepx0):
+    a=P-np.roll(P,1,0); b=np.roll(P,-1,0)-P; a/=np.hypot(*a.T)[:,None]; b/=np.hypot(*b.T)[:,None]
+    na=np.c_[-a[:,1],a[:,0]]; nb=np.c_[-b[:,1],b[:,0]]; m=na+nb; l=(m*na).sum(1); m=m/np.clip(l,.5,None)[:,None]
+    Q=P+m*d
+    if keepx0: z=P[:,0]<=1e-6; Q[z,0]=0
+    return Q
+def bil(A,x,y):
+    J,I=A.shape; x=np.clip(x,0,I-1.001); y=np.clip(y,0,J-1.001); i=x.astype(int); j=y.astype(int); fx=x-i; fy=y-j
+    return A[j,i]*(1-fx)*(1-fy)+A[j,i+1]*fx*(1-fy)+A[j+1,i]*(1-fx)*fy+A[j+1,i+1]*fx*fy
+class Patch:
+    """One panel: its trimmed outline in chart pixels, plus a fair height field that runs past the edge."""
+    def __init__(s,sc,mask,fill=None,gap=.0012,tol=1.15,tau=.00035,it=160,margin=8,sym=False,minh=150,maxseg=40,minc=400,close=2,edge=3,open=1,nsig=.035,ek=8,steep=0):
+        s.sc=sc; m=clean(mask,close,minc,minh)
+        if open>1: m=m&dil(ero(m,open),open+1); m=clean(m,0,minc,minh)
+        if steep:   # trim the turned-in fringe of the scan; the clean fold replaces it
+            gy,gx=np.gradient(inpaint(np.where(mask,sc.r,np.nan),~mask&dil(m,3),0)); g=np.hypot(gx,gy)/sc.h; g=np.where(np.isnan(g),9,g)
+            near=m&~ero(m,12)
+            if sc.name=="front": near&=sc.v[:,None]<.46
+            if sc.name=="side":
+                U,Vv=np.meshgrid(sc.u,sc.v); q=sc.pos(U,Vv,np.nan_to_num(sc.r)); near&=np.hypot(np.abs(q[...,1])-1.38,q[...,2]-.317)<.43
+            m=clean(m&~(near&(g>steep)),2,minc,minh)
+        s.m=m; s.sym=sym
+        good=mask&ero(m,edge) if fill is None else mask&ero(m,edge)&~fill
+        jj,ii=np.where(m); s.box=(max(jj.min()-margin,0),min(jj.max()+margin+1,m.shape[0]),max(ii.min()-margin,0),min(ii.max()+margin+1,m.shape[1]))
+        a,b,c,d=s.box; M=m[a:b,c:d]; G=good[a:b,c:d]; ext=dil(M,margin)
+        r=np.where(G,sc.r[a:b,c:d],np.nan)
+        if sym and c==0: r[:,:3]=r[:,3:4]
+        inn=ero(M,edge)&~G
+        if inn.any(): q=inpaint(r,inn,500); r[inn]=q[inn]
+        r=extrap(r,ext,ek); r=fair(r,ext&~np.isnan(r),it,tau); s.r=inpaint(r,np.isnan(r),0); s.M=M
+        s.L=[]
+        for P in loops(M):
+            if len(P)<24: continue
+            kx=sym and c==0
+            Q=smooth_loop(P,None,tol,kx,maxseg); s.L.append(inset(Q,gap/sc.h,kx))
+        s.nf=s.nfield(ext,nsig)
+        s.L=[s.refine(l) for l in s.L]
+    def refine(s,l,tol=.0022):
+        """Split outline edges wherever the real surface leaves the straight line between two points."""
+        out=[]
+        def rec(p,q,d):
+            n=max(2,int(np.hypot(*(q-p))/2)); t=np.linspace(0,1,n+1)[1:-1]
+            if d>6 or not len(t): return []
+            X=p+(q-p)*t[:,None]; z=bil(s.r,X[:,0],X[:,1]); a,b=bil(s.r,np.array([p[0],q[0]]),np.array([p[1],q[1]]))
+            e=np.abs(z-(a+(b-a)*t)); k=int(e.argmax())
+            if e[k]<tol or np.hypot(*(q-p))<5: return []
+            return rec(p,X[k],d+1)+[X[k]]+rec(X[k],q,d+1)
+        for p,q in zip(l,np.roll(l,-1,0)): out+=[p]+rec(p,q,0)
+        return np.array(out)
+    def nfield(s,ext,sig):
+        """Surface normal per pixel, then an edge-aware blur: flats go smooth, real creases stay crisp."""
+        J,I=s.r.shape; a,_,c,_=s.box; yy,xx=np.mgrid[0:J,0:I]; U=s.sc.u[0]+(xx+c)*s.sc.h; V=s.sc.v[0]+(yy+a)*s.sc.h
+        p=s.sc.pos(U,V,np.nan_to_num(s.r)); n=np.cross(np.gradient(p,axis=1),np.gradient(p,axis=0)); n/=np.linalg.norm(n,axis=2)[...,None]+1e-12
+        _,d=s.sc.fn(U,V); n*=np.where((n*d).sum(2)<0,-1,1)[...,None]; ok=ext&~np.isnan(s.r); n[~ok]=0
+        for st in (1,1,2,2,3,3,4,2,1):
+            acc=n.copy(); w=ok.astype(float)
+            for dj,di in ((st,0),(-st,0),(0,st),(0,-st),(st,st),(-st,-st),(st,-st),(-st,st)):
+                q=np.stack([shift(n[...,k],dj,di,0.) for k in range(3)],-1)
+                if s.sym and c==0 and di>0:   # mirror across the centreline
+                    q[:,:di]=n[:,di:0:-1]*[-1,1,1]
+                g=np.exp(-np.maximum(0,1-(q*n).sum(2))/sig)*(np.abs(q).sum(2)>0); acc+=q*g[...,None]; w+=g
+            n=acc/(np.linalg.norm(acc,axis=2)[...,None]+1e-12)
+        return n
+    def world(s,P):
+        x,y=P[:,0],P[:,1]; a,_,c,_=s.box; return s.sc.pos(s.sc.u[0]+(x+c)*s.sc.h,s.sc.v[0]+(y+a)*s.sc.h,bil(s.r,x,y))
+    def normal(s,P,e=1.6):
+        n=np.stack([bil(s.nf[...,k],P[:,0],P[:,1]) for k in range(3)],-1)
+        if s.sym: n[P[:,0]+s.box[2]<=1e-6,0]=0
+        return n/(np.linalg.norm(n,axis=1)[:,None]+1e-12)
+    def inside(s,V,F):
+        C=V[np.array(F)].mean(1); c=np.zeros(len(F),bool)
+        for l in s.L:
+            for (x0,y0),(x1,y1) in zip(l,np.roll(l,-1,0)):
+                if y0==y1: continue
+                t=((y0>C[:,1])!=(y1>C[:,1])); c^=t&(C[:,0]<(x1-x0)*(C[:,1]-y0)/(y1-y0)+x0)
+        return [f for f,k in zip(F,c) if k]
+    def tri(s,err=.0012,maxt=4000,grid=None):
+        pts=np.vstack(s.L); ed=[]; o=0
+        for l in s.L: k=len(l); ed+=[(o+i,o+(i+1)%k) for i in range(k)]; o+=k
+        J,I=s.M.shape; extra=np.zeros((0,2)); inner=ero(s.M,3,edge=False)
+        if grid:
+            g=grid/s.sc.h; yy,xx=np.mgrid[g/2:J:g,g/2:I:g]; q=np.c_[xx.ravel(),yy.ravel()]; q=q[inner[q[:,1].astype(int),q[:,0].astype(int)]]; extra=q
+        yy,xx=np.mgrid[0:J:2,0:I:2]; J2,I2=yy.shape; rs=s.r[::2,::2]; ins=inner[::2,::2]
+        cosk=np.ones((J,I)) 
+        for rnd in range(14):
+            A=np.vstack([pts,extra]); V,E,Fc,ov,_,_=delaunay_2d_cdt([Vector(p) for p in A],ed,[],3,1e-5)
+            V=np.array([tuple(v) for v in V]); F=[f for f in Fc if len(f)==3]; F=s.inside(V,F)
+            z=bil(s.r,V[:,0],V[:,1]); Z=np.full((J2,I2),np.nan); tid=np.full((J2,I2),-1)
+            for k,(a,b,c) in enumerate(F):
+                p,q,w=V[a],V[b],V[c]; x0=max(int(min(p[0],q[0],w[0])/2),0); x1=min(int(max(p[0],q[0],w[0])/2)+2,I2); y0=max(int(min(p[1],q[1],w[1])/2),0); y1=min(int(max(p[1],q[1],w[1])/2)+2,J2)
+                if x1<=x0 or y1<=y0: continue
+                X=xx[y0:y1,x0:x1]; Y=yy[y0:y1,x0:x1]; D=(q[0]-p[0])*(w[1]-p[1])-(w[0]-p[0])*(q[1]-p[1])
+                if abs(D)<1e-9: continue
+                l1=((X-p[0])*(w[1]-p[1])-(w[0]-p[0])*(Y-p[1]))/D; l2=((q[0]-p[0])*(Y-p[1])-(X-p[0])*(q[1]-p[1]))/D; l0=1-l1-l2
+                t=(l0>=-1e-6)&(l1>=-1e-6)&(l2>=-1e-6); zz=l0*z[a]+l1*z[b]+l2*z[c]
+                Z[y0:y1,x0:x1][t]=zz[t]; tid[y0:y1,x0:x1][t]=k
+            e=np.where(ins,np.abs(Z-rs),0); e=np.nan_to_num(e)
+            if e.max()<err or len(F)>=maxt: break
+            o_=np.argsort(-e.ravel()); seen=set(); new=[]; cap=min(400,max(1,(maxt-len(F))//2))
+            for k in o_[:60000]:
+                j,i=divmod(int(k),I2)
+                if e[j,i]<err: break
+                t=tid[j,i]
+                if t in seen: continue
+                seen.add(t); new.append((2*i,2*j))
+                if len(new)>=cap: break
+            if not new: break
+            extra=np.vstack([extra,new])
+        s.V=V; s.F=F; s.emax=float(e.max()); return V,F
+class Mesh:
+    """Triangle soup with authored normals, per part name."""
+    def __init__(s): s.v=[];s.n=[];s.f=[]
+    def add(s,v,n,f,mirror=True):
+        b=len(s.v); s.v+=[tuple(x) for x in v]; s.f+=[tuple(i+b for i in t) for t in f]; s.n+=[tuple(x) for x in n]
+        if mirror:
+            b=len(s.v); s.v+=[(-x,y,z) for x,y,z in v]; o=0
+            for t in f:
+                k=len(t); s.f.append(tuple(i+b for i in reversed(t))); s.n+=[(-x,y,z) for x,y,z in reversed([tuple(q) for q in n[o:o+k]])]; o+=k
+    def obj(s,name,mat):
+        me=bpy.data.meshes.new(name); me.from_pydata(s.v,[],s.f); me.polygons.foreach_set("use_smooth",[True]*len(me.polygons)); me.update()
+        if s.n: me.normals_split_custom_set(s.n)
+        o=bpy.data.objects.new(name,me); bpy.context.scene.collection.objects.link(o); me.materials.append(mat); return o
+    def ntri(s): return sum(len(f)-2 for f in s.f)
+def smooth_n(n,fix):
+    """Average the fold direction along the outline, but not across real corners."""
+    for _ in range(16):
+        a=np.roll(n,1,0); b=np.roll(n,-1,0); wa=((a*n).sum(1)>-.2)[:,None]; wb=((b*n).sum(1)>-.2)[:,None]
+        n=n+.5*wa*(a-n)*.5+.5*wb*(b-n)*.5; n/=np.linalg.norm(n,axis=1)[:,None]+1e-12
+    return n
+def emit(M,p,err,maxt,flange=.012,grid=None,flange_skip=None,lift=0.):
+    """Surface + a folded return edge all round (so shut gaps have depth and nothing is paper thin)."""
+    V,F=p.tri(err,maxt,grid); P=p.world(V); N=p.normal(V); P=P+N*lift
+    G=[]
+    for a,b,c in F:
+        n=np.cross(P[b]-P[a],P[c]-P[a]); G.append((a,b,c) if (n*(N[a]+N[b]+N[c])).sum()>0 else (a,c,b))
+    T=np.array(G); C=V[T].mean(1)[:,None]; A=V[T]; D=C-A; ln=np.hypot(D[...,0],D[...,1])[...,None]
+    q=(A+D*np.minimum(1,np.minimum(3.5,.6*ln)/(ln+1e-9))).reshape(-1,2); M.add(P,p.normal(q,1.2),G)
+    if flange:
+        for l in p.L:
+            A=p.world(l); n=p.normal(l); n=smooth_n(n,p.sym and l[:,0]<=1e-6); A=A+n*lift; k=len(l); B=A-n*flange
+            w=np.roll(A,-1,0)-A; w/=np.linalg.norm(w,axis=1)[:,None]+1e-12; side=np.cross(w,n)
+            inn=p.world(inset(l,1.5,p.sym))-A+n*lift
+            if (inn*side).sum()>0: side=-side
+            v=[];nn=[];f=[]
+            for i in range(k):
+                j=(i+1)%k
+                if p.sym and l[i,0]<=1e-6 and l[j,0]<=1e-6: continue
+                b=len(v); v+=[A[i],A[j],B[j],B[i]]; nn+=[side[i]]*6; f+=[(b,b+3,b+2),(b,b+2,b+1)]
+            v=np.array(v)
+            if not len(v): continue
+            # outward = away from the panel interior
+            a0=np.cross(v[f[0][1]]-v[f[0][0]],v[f[0][2]]-v[f[0][0]])
+            if (a0*nn[0]).sum()<0: f=[(a,c,b) for a,b,c in f]
+            M.add(v,nn,f)
+    return P,N

@@ -1,0 +1,24 @@
+import sys,traceback,os,json
+a=sys.argv[sys.argv.index("--")+1:]; W,LODN=a[0],int(a[1]); R=open(W+"/repo.txt").read().strip(); log=open(f"{W}/final{LODN}.log","w")
+try:
+    import bpy
+    KP=R+"/art/blender/Abdur/build_vehicle_batch_v5.py"; b={"__name__":"batch","__file__":KP}; exec(compile(open(KP,encoding="utf-8").read(),KP,"exec"),b)
+    out=R+"/art/export/Abdur/V5/MercC3_W204"; os.makedirs(out,exist_ok=True); ID="MercC3_W204"
+    b["CARS"][ID]=("w204","Mercedes-Benz C-Class W204 sedan, AMG body kit",.76)
+    spec=dict(NAME="c3",L=4.596,W=1.770,H=1.447,WB=2.760,TRACK_F=1.499,TRACK_R=1.499,TYRE_R=.3175)
+    bpy.ops.wm.open_mainfile(filepath=W+"/c3.blend")
+    for o in list(bpy.data.objects):
+        if o.type!="MESH": bpy.data.objects.remove(o,do_unlink=True)
+    I=bpy.data.objects["Interior"]; bpy.ops.object.select_all(action="DESELECT"); bpy.data.objects["Lining"].select_set(True); I.select_set(True); bpy.context.view_layer.objects.active=I; bpy.ops.object.join()
+    import bmesh
+    from mathutils import Vector
+    for o in bpy.data.objects:   # weld the open seams of each part, drop slivers
+        bm=bmesh.new(); bm.from_mesh(o.data); bad=[f for f in bm.faces if f.calc_area()<2e-10]; bmesh.ops.delete(bm,geom=bad,context="FACES")
+        loose=[v for v in bm.verts if not v.link_faces]; bmesh.ops.delete(bm,geom=loose,context="VERTS"); bm.to_mesh(o.data); bm.free()
+    if LODN==0:
+        r=b["stage_validate"](ID,spec,out); log.write(json.dumps({k:r[k] for k in("lod0_tris","dimensions","issues")})+"\n")
+        bpy.ops.wm.save_as_mainfile(filepath=W+"/merc_c3_v2_w204_abdur.blend")
+    b["prepare_export_copy"](ID); t=b["decimate_to"](b["LOD_MAX"][LODN]) if LODN else b["decimate_to"](b["LOD0_MAX"])
+    p=f"{out}/{ID}_LOD{LODN}.fbx"; b["write_fbx"](p); rt=b["round_trip"](p,spec["L"]*4); log.write(f"LOD{LODN} tris {t} {os.path.getsize(p)//1024}KB {rt}\n")
+except Exception: log.write(traceback.format_exc())
+log.write("done"); log.close()

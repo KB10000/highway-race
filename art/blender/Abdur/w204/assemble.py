@@ -1,0 +1,39 @@
+import sys,time,traceback,pickle,glob,os
+A=sys.argv[sys.argv.index("--")+1:]; W=A[0]; VIEWS=A[1].split(",") if len(A)>1 else ["side","top","front","rear","f34","r34"]
+exec(open(W+"/panelkit.py").read()); exec(open(W+"/panels.py").read())
+A_KIT=open(W+"/repo.txt").read().strip()+"/art/blender/Abdur/carkit_abdur.py"; log=open(W+"/asm.log","w"); T0_=time.time()
+def say(*a): log.write(" ".join(str(x) for x in a)+"\n"); log.flush()
+try:
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    def mat(n,c,m=0,r=.4,a=1):
+        x=bpy.data.materials.new(n); x.use_nodes=True; b=x.node_tree.nodes["Principled BSDF"]; b.inputs["Base Color"].default_value=(*c,1); b.inputs["Metallic"].default_value=m; b.inputs["Roughness"].default_value=r; x.diffuse_color=(*c,a); x.metallic=m; x.roughness=r; return x
+    MT=dict(Body=mat("Paint",(.60,.62,.65),.2,.3),Mirrors=mat("Paint2",(.60,.62,.65),.2,.3),Glass=mat("Glass",(.05,.07,.09),.1,.05,.45),Trim=mat("Trim",(.025,.025,.03)),Chrome=mat("Chrome",(.75,.76,.78),.6,.2),GrilleMesh=mat("GrilleMesh",(.04,.04,.045)),
+        Headlights=mat("Lamp",(.9,.93,.97)),Taillights=mat("Tail",(.55,.02,.03)),Wheels=mat("Tyre",(.03,.03,.034),0,.9),Rims=mat("Rim",(.55,.56,.58),.5,.35),Brakes=mat("Brakes",(.36,.36,.38),.5,.4),Calipers=mat("Cal",(.3,.3,.32)),
+        Interior=mat("Interior",(.07,.07,.08),0,.8),InteriorTrim=mat("IntTrim",(.42,.43,.46),.5,.35),Screens=mat("Screens",(.01,.012,.016),0,.1))
+    MT["Lining"]=MT["Interior"]; ms={k:Mesh() for k in MT}; PD={}
+    for n in PANELS:
+        if n=="strip": PD[n]=pickle.load(open(f"{W}/cache/{n}.pkl","rb")); continue
+        d=PD[n]=pickle.load(open(f"{W}/cache/{n}.pkl","rb")); m=ms[d["part"]]; b=len(m.v); m.v+=d["v"]; m.n+=d["n"]; m.f+=[tuple(i+b for i in t) for t in d["f"]]
+    if os.path.exists(W+"/details.py"): exec(open(W+"/details.py").read())
+    tot=0
+    for k,m in ms.items():
+        if m.f: m.obj(k,MT[k]); tot+=m.ntri(); say(f"{k:12}{m.ntri()}")
+    say("TOTAL",tot)
+    bpy.ops.wm.save_as_mainfile(filepath=W+"/c3.blend")
+    s=bpy.context.scene; s.render.engine="BLENDER_WORKBENCH"; sh=s.display.shading; sh.color_type="MATERIAL"; sh.light="STUDIO"; sh.show_cavity=True; sh.cavity_type="BOTH"; sh.show_specular_highlight=True
+    s.display.render_aa="8"; s.view_settings.view_transform="Standard"; s.world=bpy.data.worlds.new("w"); sh.background_type="VIEWPORT"; sh.background_color=(.30,.33,.37)
+    cam=bpy.data.objects.new("c",bpy.data.cameras.new("c")); s.collection.objects.link(cam); s.camera=cam
+    VW=dict(side=((1,0,0),(0,.12,.72),5.,.5),top=((0,0,1),(0,.12,.72),5.,.5),front=((0,-1,0),(0,0,.72),2.5,.65),rear=((0,1,0),(0,0,.72),2.5,.65),f34=((.75,-1,.35),(0,.1,.7),4.6,.5),r34=((.75,1,.35),(0,.15,.7),4.6,.5),
+      zq=((1,.25,.1),(.8,1.75,.6),.5,.6),zhc=((.3,-1,.3),(.48,-1.95,.74),.4,.6),
+      zlip=((.45,-1,.12),(.45,-2.0,.28),.8,.5),cab2=((.75,-.45,.75),(0,.3,.7),2.3,.6),
+      zf=((.45,-1,.12),(.35,-1.9,.55),1.7,.62),zr=((.45,1,.2),(.35,2.0,.7),1.7,.62),zs=((1,-.15,.12),(.8,0,.85),2.4,.5),zarch=((1,-.1,.05),(.8,1.3,.5),1.6,.6),zlamp=((.5,-1,.1),(.6,-1.9,.68),.7,.6),ztail=((.8,1,.15),(.65,2.1,.78),.8,.6),zgrille=((0,-1,.1),(0,-2,.62),1.1,.5),cab=((0,1,.42),(0,-.4,.8),1.6,.6),drv=((-.35,1,.35),(.3,-.35,.85),1.2,.6))
+    for n in VIEWS:
+        d,c,sc,asp=VW[n]; d=Vector(d).normalized(); c=Vector(c); s.render.resolution_x=1400; s.render.resolution_y=int(1400*asp)
+        cam.location=c+d*12; cam.rotation_euler=(-d).to_track_quat("-Z","Y").to_euler()
+        if n=="top": cam.rotation_euler=(0,0,math.pi/2)
+        hid=[o for o in bpy.data.objects if n in("cab","drv","cab2") and o.name in("Glass","Body","Trim","Lining","Mirrors")]
+        for o in hid: o.hide_render=True
+        cam.data.type="ORTHO"; cam.data.ortho_scale=sc; s.render.filepath=f"{W}/v_{n}.png"; bpy.ops.render.render(write_still=True)
+        for o in hid: o.hide_render=False
+    say("done",f"{time.time()-T0_:.0f}s")
+except Exception: say(traceback.format_exc())

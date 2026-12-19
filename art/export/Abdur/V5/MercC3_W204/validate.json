@@ -1,0 +1,181 @@
+{
+ "vehicle": "MercC3_W204",
+ "identity": "Mercedes-Benz C-Class W204 sedan, AMG body kit",
+ "lod0_tris": 52450,
+ "parts": {
+  "Body": {
+   "tris": 16026,
+   "degenerate_faces": 0,
+   "open_edges": 7694,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 8
+  },
+  "Mirrors": {
+   "tris": 552,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 4
+  },
+  "Glass": {
+   "tris": 1718,
+   "degenerate_faces": 0,
+   "open_edges": 1710,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Trim": {
+   "tris": 4906,
+   "degenerate_faces": 0,
+   "open_edges": 5952,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 33
+  },
+  "Chrome": {
+   "tris": 4576,
+   "degenerate_faces": 0,
+   "open_edges": 684,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 18
+  },
+  "GrilleMesh": {
+   "tris": 1332,
+   "degenerate_faces": 0,
+   "open_edges": 224,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Headlights": {
+   "tris": 708,
+   "degenerate_faces": 0,
+   "open_edges": 112,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 6
+  },
+  "Taillights": {
+   "tris": 226,
+   "degenerate_faces": 0,
+   "open_edges": 250,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Wheels": {
+   "tris": 6720,
+   "degenerate_faces": 0,
+   "open_edges": 320,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Rims": {
+   "tris": 6372,
+   "degenerate_faces": 0,
+   "open_edges": 420,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 84
+  },
+  "Brakes": {
+   "tris": 1288,
+   "degenerate_faces": 0,
+   "open_edges": 144,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 4
+  },
+  "Calipers": {
+   "tris": 264,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 8
+  },
+  "Interior": {
+   "tris": 5220,
+   "degenerate_faces": 0,
+   "open_edges": 358,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 45
+  },
+  "InteriorTrim": {
+   "tris": 1844,
+   "degenerate_faces": 0,
+   "open_edges": 252,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 6
+  },
+  "Screens": {
+   "tris": 698,
+   "degenerate_faces": 0,
+   "open_edges": 128,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 7
+  }
+ },
+ "dimensions": {
+  "body_length": {
+   "model_m": 4.5922,
+   "target_m": 4.596,
+   "diff_pct": -0.08
+  },
+  "body_width": {
+   "model_m": 1.7835,
+   "target_m": 1.77,
+   "diff_pct": 0.76
+  },
+  "height": {
+   "model_m": 1.4473,
+   "target_m": 1.447,
+   "diff_pct": 0.02
+  }
+ },
+ "overall_bounds_m": {
+  "min": [
+   -1.03,
+   -2.1772,
+   0.0
+  ],
+  "max": [
+   1.03,
+   2.415,
+   1.4473
+  ]
+ },
+ "wheel_envelope_width_m": 1.722,
+ "track_targets_m": [
+  1.499,
+  1.499
+ ],
+ "wheelbase_m": 2.76,
+ "tyre_diameter_m": 0.635,
+ "landmark_error": "unverified: no matched-pose landmark fit has been run",
+ "open_shells_note": "trim/lamp/badge shells are intentional open single-sided parts wound outward",
+ "issues": []
+}

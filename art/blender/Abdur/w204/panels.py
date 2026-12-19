@@ -1,0 +1,23 @@
+# every outside panel: name -> (part, chart, mask function, options)
+hand=lambda s:s.mask("lajsnaFL|paint","lajsnaRL|paint")
+def hi(s): return s.v[:,None]>.2
+PANELS=dict(
+ fender=("Body","side",lambda s:s.mask("fender_L|paint"),dict(edge=2,steep=1.6)),
+ door_F=("Body","side",lambda s:s.mask("door_FL|paint","door_FL|chrome","lajsnaFL|paint"),dict(fill=lambda s:dil(hand(s),36))),
+ door_R=("Body","side",lambda s:s.mask("door_RL_sedan|paint","door_RL_sedan|chrome","lajsnaRL|paint"),dict(fill=lambda s:dil(hand(s),36))),
+ quarter=("Body","side",lambda s:s.mask("body_sedan|paint"),dict(maxt=3500,steep=1.6,open=4)),
+ hood=("Body","top",lambda s:s.mask("hood|paint"),dict(sym=True,it=200,tau=.0005,nsig=.05,edge=1,ek=5,err=.0016)),
+ roof=("Body","top",lambda s:s.mask("roof_sedan|*"),dict(sym=True,fill=lambda s:dil(s.mask("roof_sedan|black"),4))),
+ trunk=("Body","trunk",lambda s:s.mask("trunk_sedan|*"),dict(sym=True,fill=lambda s:dil(s.mask("trunk_sedan|chrome"),9))),
+ bumper_F=("Body","front",lambda s:s.mask("bumper_F_amg|paint"),dict(sym=True,maxt=4400,err=.0015,close=4,it=200,tau=.0005,nsig=.05,edge=1,steep=2.0,ek=5)),
+ bumper_R=("Body","rear",lambda s:s.mask("bumper_RAMG|paint"),dict(sym=True,maxt=4400,err=.0018,nsig=.05,edge=2,steep=2.5)),
+ windshield=("Glass","top",lambda s:s.mask("windshield|*"),dict(sym=True,minh=6000,err=.002)),
+ rearglass=("Glass","top",lambda s:s.mask("rearglass_sedan|*"),dict(sym=True,err=.002)),
+ glass_F=("Glass","side",lambda s:s.mask("doorglass_FL|*"),dict(err=.002)),
+ glass_R=("Glass","side",lambda s:s.mask("doorglass_RL_sedan|*"),dict(err=.002)),
+ frames=("Trim","side",lambda s:s.mask("door_FL|black","door_RL_sedan|black","lajsnaFL|black","lajsnaRL|black","body_sedan|chrome")&hi(s),dict(err=.002,close=1,minc=150,gap=.0004,edge=1)),
+ lamp_F=("Headlights","front",lambda s:s.mask("headlightglass_halogen_L|*","headlight_L|*"),dict(err=.0015,it=400,tau=.0012,nsig=.2)),
+ lamp_R=("Taillights","rear",lambda s:s.mask("taillight_euro_L|*"),dict(err=.0015,it=500,tau=.004,nsig=.3)),
+ strip=("Chrome","trunk",lambda s:s.mask("trunk_sedan|chrome"),dict(sym=True,err=.0015,minc=60,edge=1,flange=.006)),
+)
+GROUPS=[["quarter","lamp_F"],["hood","door_F","bumper_F","windshield"],["door_R","trunk","fender","glass_F","rearglass"],["roof","bumper_R","frames","glass_R","lamp_R"]]
