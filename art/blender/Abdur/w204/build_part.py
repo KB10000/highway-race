@@ -1,7 +1,8 @@
 import sys,time,traceback,pickle
 A=sys.argv[sys.argv.index("--")+1:]; W,G=A[0],A[1]; NAMES=A[2].split(","); ERR=float(A[3]) if len(A)>3 else .0022; TAG=A[4] if len(A)>4 else ""
-exec(open(W+"/panelkit.py").read()); exec(open(W+"/panels.py").read())
 log=open(f"{W}/bp{G}.log","w"); t0=time.time()
+try: exec(open(W+"/panelkit.py").read()); exec(open(W+"/panels.py").read())
+except Exception: log.write("Error "+traceback.format_exc()); log.close(); raise
 try:
     names=json.load(open(W+"/labels.json")); S={}
     for n in NAMES:

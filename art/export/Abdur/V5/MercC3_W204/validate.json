@@ -1,12 +1,12 @@
 {
  "vehicle": "MercC3_W204",
  "identity": "Mercedes-Benz C-Class W204 sedan, AMG body kit",
- "lod0_tris": 52450,
+ "lod0_tris": 51178,
  "parts": {
   "Body": {
-   "tris": 16026,
+   "tris": 14944,
    "degenerate_faces": 0,
-   "open_edges": 7694,
+   "open_edges": 7652,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
@@ -22,27 +22,27 @@
    "ngons": 4
   },
   "Glass": {
-   "tris": 1718,
+   "tris": 1742,
    "degenerate_faces": 0,
-   "open_edges": 1710,
+   "open_edges": 1730,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
    "ngons": 0
   },
   "Trim": {
-   "tris": 4906,
+   "tris": 4828,
    "degenerate_faces": 0,
-   "open_edges": 5952,
+   "open_edges": 6122,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
    "ngons": 33
   },
   "Chrome": {
-   "tris": 4576,
+   "tris": 4668,
    "degenerate_faces": 0,
-   "open_edges": 684,
+   "open_edges": 844,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
@@ -67,9 +67,9 @@
    "ngons": 6
   },
   "Taillights": {
-   "tris": 226,
+   "tris": 240,
    "degenerate_faces": 0,
-   "open_edges": 250,
+   "open_edges": 400,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
@@ -112,9 +112,9 @@
    "ngons": 8
   },
   "Interior": {
-   "tris": 5220,
+   "tris": 4978,
    "degenerate_faces": 0,
-   "open_edges": 358,
+   "open_edges": 344,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
@@ -141,14 +141,14 @@
  },
  "dimensions": {
   "body_length": {
-   "model_m": 4.5922,
+   "model_m": 4.592,
    "target_m": 4.596,
-   "diff_pct": -0.08
+   "diff_pct": -0.09
   },
   "body_width": {
-   "model_m": 1.7835,
+   "model_m": 1.7841,
    "target_m": 1.77,
-   "diff_pct": 0.76
+   "diff_pct": 0.8
   },
   "height": {
    "model_m": 1.4473,
@@ -159,7 +159,7 @@
  "overall_bounds_m": {
   "min": [
    -1.03,
-   -2.1772,
+   -2.1769,
    0.0
   ],
   "max": [

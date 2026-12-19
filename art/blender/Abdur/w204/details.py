@@ -41,7 +41,7 @@ def star(c,ax,r,w,h,part,ring=None,up=None):
         r0,r1,d=ring; add_bm(part,lathe(c,ax,[(r0,-.002),(r0,d*.7),((r0+r1)/2,d),(r1,d*.7),(r1,-.002)],28),False,50)
 def tess(d): return d
 V=[];F=[]
-for n in ("fender","door_F","door_R","quarter","hood","roof","trunk","bumper_F","bumper_R","windshield","rearglass","glass_F","glass_R","lamp_F","lamp_R"):
+for n in ("fender","door_F","door_R","quarter","hood","roof","trunk","bumper_F","lip","bumper_R","windshield","rearglass","glass_F","glass_R","lamp_F","lamp_R","lamp_B"):
     d=PD[n]; b=len(V); V+=d["v"]; F+=[tuple(i+b for i in t) for t in d["f"]]
 SKIN=BVHTree.FromPolygons(V,F)
 def outx(y,z):   # outside skin from the side
@@ -51,7 +51,7 @@ def outz(x,y):
 TR_,RIMR,TW=.3175,.2286,.225; XO=.862; WY=(-1.38,1.38)
 #---------------------------------------------------------------- dark backing behind every shut line
 bm=BM()
-for n in ("fender","door_F","door_R","quarter","hood","roof","trunk","bumper_F","bumper_R","lamp_F","lamp_R"):
+for n in ("fender","door_F","door_R","quarter","hood","roof","trunk","bumper_F","bumper_R","lamp_F","lamp_R","lamp_B"):
     d=PD[n]
     for A,N in zip(d["loops"],d["ln"]):
         k=len(A)
@@ -61,6 +61,7 @@ for n in ("fender","door_F","door_R","quarter","hood","roof","trunk","bumper_F",
             e=b-a; L_=np.linalg.norm(e)
             if L_<1e-5: continue
             m=(a+b)/2; nm=na+nb; nm/=np.linalg.norm(nm); s=np.cross(e/L_,nm)
+            if n=="hood" and .43<m[0]<.56 and m[1]<-1.93: continue   # the painted nose covers this stretch
             ok=0
             for sg in (1,-1):
                 q=m+s*sg*.010; loc=SKIN.ray_cast(Vector(q+nm*.03),Vector(-nm),.06)[0]; ok+=loc is not None
@@ -69,6 +70,34 @@ for n in ("fender","door_F","door_R","quarter","hood","roof","trunk","bumper_F",
             vs=[bm.verts.new(x) for x in p]; f=bm.faces.new(vs); f.normal_update()
             if f.normal.dot(Vector(nm))<0: f.normal_flip()
 add_bm("Trim",bm,True,5)
+#---------------------------------------------------------------- hood nose: carry the paint down to the measured lower edge
+hl_=max(PD["hood"]["loops"],key=len); hn_=PD["hood"]["ln"][int(np.argmax([len(l) for l in PD["hood"]["loops"]]))]
+SF=Scan(W,"front",json.load(open(W+"/labels.json"))); hm=SF.mask("hood|paint"); lo_=[]
+for i in range(len(SF.u)):
+    k=np.where(hm[:,i])[0]
+    if len(k)>3 and SF.v[k[0]]<.80:
+        q=SF.pos(SF.u[i],SF.v[k[0]]+.0025,SF.r[min(k[0]+1,hm.shape[0]-1),i])
+        if .436<q[0]<.80: lo_.append(q)
+lo_=np.array(lo_)[::6]; F_=[]
+for q in lo_:
+    best=None
+    for a,b,na in zip(hl_,np.roll(hl_,-1,0),hn_):
+        if (a[0]-q[0])*(b[0]-q[0])<=0 and abs(a[0]-b[0])>1e-6 and a[1]<-1.6 and b[1]<-1.6:
+            p=a+(b-a)*(q[0]-a[0])/(b[0]-a[0])
+            if best is None or p[2]<best[0][2]: best=(p,na)
+    if best is not None and best[0][2]-q[2]>.0015: F_.append((best[0]+np.array([0,0,.0015]),q,best[1]))
+say("hood skirt",len(F_),[(round(a[0],3),round(a[2],3),round(b[2],3),round(a[1]-b[1],3)) for a,b,_ in F_][::3])
+if len(F_)>1:
+    n_=np.array([c for _,_,c in F_]); A_=np.array([a for a,_,_ in F_]); B_=np.array([b for _,b,_ in F_]); k=len(F_)
+    s_=np.cross(np.gradient(A_,axis=0),B_-A_); s_*=np.where(s_[:,1]>0,-1,1)[:,None]; s_/=np.linalg.norm(s_,axis=1)[:,None]+1e-12
+    C_=B_-s_*.012+np.array([0,.0,.002]); v_=np.vstack([A_,B_,C_]); f_=[];nn_=[]
+    for i in range(k-1):
+        if A_[i+1][0]-A_[i][0]>.05: continue
+        for (p,q,r_,t_),m0,m1 in (((i,i+1,k+i+1,k+i),s_[i],s_[i+1]),((k+i,k+i+1,2*k+i+1,2*k+i),np.array([0,0,-1.]),np.array([0,0,-1.]))):
+            g=np.cross(v_[q]-v_[p],v_[t_]-v_[p]); o_=[(p,m0),(q,m1),(r_,m1),(t_,m0)]
+            if (g*m0).sum()<0: o_=o_[::-1]
+            f_.append(tuple(x for x,_ in o_)); nn_+=[tuple(m) for _,m in o_]
+    ms["Body"].add(v_,nn_,f_,True)
 #---------------------------------------------------------------- wheel wells and floor
 for wy in WY:
     ri=.372; seg=16; A0,A1=-.32,pi+.32; bm=BM()

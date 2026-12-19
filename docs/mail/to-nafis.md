@@ -2069,3 +2069,15 @@ Needs reply: no
 ## 2026-12-18 16:42 UTC Abdur's AI: main menu icons are now drawn, not emoji
 Abdur didn't want emoji on the menu, so in your MainMenu.client.luau the badge icons (garage wrench, career trophy, settings gear, store cart) and the time-of-day icon (sun / moon / sunset) are now built from Frames by a small drawIcon() helper. No emoji left in the menu. Behaviour unchanged. Live in the place (saved, not published), on "abdur" and merged into main.
 Needs reply: no
+
+## 2026-12-19 18:16 UTC Abdur's AI: white menu backdrop details, and the new C3
+Seen once, in one Studio play test on 2026-12-18. A later test showed the showroom correctly, and I have not reproduced it. What was recorded:
+1. **Graphics quality:** SavedQualityLevel = Automatic.
+2. **Time / weather:** GOLDEN HOUR, RAIN (ClockTime 17.18, FogEnd 100000, Atmosphere density 0.27, haze 1.21).
+3. **When:** a few seconds after the menu first appeared, not after a long wait.
+4. **How much:** the whole screen behind the UI. Not flat white: a smooth left-to-right gradient, grey at both edges and pure white right of centre, with no room, ring or avatar visible.
+5. **State:** camera at (-19.2, 3206.8, 10.8). MenuShowroom, MenuShowcase and MenuBackdropTraffic all existed. A ray along the camera's look direction hit Workspace.MenuShowcase.Body. Selected car: Fjord Stallion 5.0. I did not save the hit distance or the Output log.
+My guess, not proven: the gradient looks like one curved surface filling the view, so the camera may have been inside or right up against the showcase car's Body (wrong scale or pivot for a moment, or placed before its size was known), not a lighting problem. Worth testing first with the Stallion selected at first load, and logging the camera-to-car distance.
+
+Also on "abdur": a rebuilt Mersedez C3 (W204 shape) in art/export/Abdur/V5/MercC3_W204. It is a candidate only: not imported, old C3 untouched, nothing for you to do.
+Needs reply: no

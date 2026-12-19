@@ -68,6 +68,12 @@ def inpaint(r,bad,it=600):
     for _ in range(it):
         a=.25*(shift(r,1,0,np.nan)+shift(r,-1,0,np.nan)+shift(r,0,1,np.nan)+shift(r,0,-1,np.nan)); ok=bad&~np.isnan(a); r[ok]=a[ok]
     return r
+def med(a,k=1):
+    """Median over a (2k+1) square, ignoring gaps: removes stray scan points, keeps creases."""
+    st=[shift(a,j,i,np.nan) for j in range(-k,k+1) for i in range(-k,k+1)]
+    with np.errstate(all="ignore"):
+        import warnings; warnings.simplefilter("ignore"); m=np.nanmedian(np.stack(st),0)
+    return np.where(np.isnan(a),a,m)
 def extrap(r,ext,k=4):
     """Continue the surface straight past the panel edge, using the slope just inside it."""
     r=r.copy(); D=[(a,b) for a in (-1,0,1) for b in (-1,0,1) if a or b]
@@ -167,7 +173,7 @@ class Patch:
         if sym and c==0: r[:,:3]=r[:,3:4]
         inn=ero(M,edge)&~G
         if inn.any(): q=inpaint(r,inn,500); r[inn]=q[inn]
-        r=extrap(r,ext,ek); r=fair(r,ext&~np.isnan(r),it,tau); s.r=inpaint(r,np.isnan(r),0); s.M=M
+        r=med(med(r)); r=extrap(r,ext,ek); r=fair(r,ext&~np.isnan(r),it,tau); s.r=inpaint(r,np.isnan(r),0); s.M=M
         s.L=[]
         for P in loops(M):
             if len(P)<24: continue
@@ -192,13 +198,18 @@ class Patch:
         J,I=s.r.shape; a,_,c,_=s.box; yy,xx=np.mgrid[0:J,0:I]; U=s.sc.u[0]+(xx+c)*s.sc.h; V=s.sc.v[0]+(yy+a)*s.sc.h
         p=s.sc.pos(U,V,np.nan_to_num(s.r)); n=np.cross(np.gradient(p,axis=1),np.gradient(p,axis=0)); n/=np.linalg.norm(n,axis=2)[...,None]+1e-12
         _,d=s.sc.fn(U,V); n*=np.where((n*d).sum(2)<0,-1,1)[...,None]; ok=ext&~np.isnan(s.r); n[~ok]=0
-        for st in (1,1,2,2,3,3,4,2,1):
+        def nb(dj,di):
+            q=np.stack([shift(n[...,k],dj,di,0.) for k in range(3)],-1)
+            if s.sym and c==0 and di>0: q[:,:di]=n[:,di:0:-1]*[-1,1,1]   # mirror across the centreline
+            return q
+        n=np.stack([np.nan_to_num(med(np.where(ok,n[...,k],np.nan),2)) for k in range(3)],-1); n/=np.linalg.norm(n,axis=2)[...,None]+1e-12
+        # neighbours count only in opposite pairs, so a steady curve is never biased, not even next to an edge
+        for st in (1,2,3,1,2,4,6,9,13,18,12,8,5,3,2,1,1):
             acc=n.copy(); w=ok.astype(float)
-            for dj,di in ((st,0),(-st,0),(0,st),(0,-st),(st,st),(-st,-st),(st,-st),(-st,st)):
-                q=np.stack([shift(n[...,k],dj,di,0.) for k in range(3)],-1)
-                if s.sym and c==0 and di>0:   # mirror across the centreline
-                    q[:,:di]=n[:,di:0:-1]*[-1,1,1]
-                g=np.exp(-np.maximum(0,1-(q*n).sum(2))/sig)*(np.abs(q).sum(2)>0); acc+=q*g[...,None]; w+=g
+            for dj,di in ((st,0),(0,st),(st,st),(st,-st)):
+                q=nb(dj,di); p_=nb(-dj,-di); ok2=(np.abs(q).sum(2)>0)&(np.abs(p_).sum(2)>0)
+                d1=np.maximum(0,1-(q*n).sum(2)); d2=np.maximum(0,1-(p_*n).sum(2)); g=np.exp(-(d1+d2)/sig)*ok2
+                acc+=(q+p_)*g[...,None]; w+=2*g
             n=acc/(np.linalg.norm(acc,axis=2)[...,None]+1e-12)
         return n
     def world(s,P):
@@ -222,6 +233,9 @@ class Patch:
             g=grid/s.sc.h; yy,xx=np.mgrid[g/2:J:g,g/2:I:g]; q=np.c_[xx.ravel(),yy.ravel()]; q=q[inner[q[:,1].astype(int),q[:,0].astype(int)]]; extra=q
         yy,xx=np.mgrid[0:J:2,0:I:2]; J2,I2=yy.shape; rs=s.r[::2,::2]; ins=inner[::2,::2]
         cosk=np.ones((J,I)) 
+        nn=s.nf; bend=np.zeros((J,I))   # ask for a closer fit along creases, so their highlights run straight
+        for d in ((4,0),(0,4)): bend=np.maximum(bend,1-(shift(nn[...,0],*d,0)*nn[...,0]+shift(nn[...,1],*d,0)*nn[...,1]+shift(nn[...,2],*d,0)*nn[...,2]))
+        wt=np.where(dil(bend>.05,2),2.2,1.)[::2,::2]
         for rnd in range(14):
             A=np.vstack([pts,extra]); V,E,Fc,ov,_,_=delaunay_2d_cdt([Vector(p) for p in A],ed,[],3,1e-5)
             V=np.array([tuple(v) for v in V]); F=[f for f in Fc if len(f)==3]; F=s.inside(V,F)
@@ -234,7 +248,7 @@ class Patch:
                 l1=((X-p[0])*(w[1]-p[1])-(w[0]-p[0])*(Y-p[1]))/D; l2=((q[0]-p[0])*(Y-p[1])-(X-p[0])*(q[1]-p[1]))/D; l0=1-l1-l2
                 t=(l0>=-1e-6)&(l1>=-1e-6)&(l2>=-1e-6); zz=l0*z[a]+l1*z[b]+l2*z[c]
                 Z[y0:y1,x0:x1][t]=zz[t]; tid[y0:y1,x0:x1][t]=k
-            e=np.where(ins,np.abs(Z-rs),0); e=np.nan_to_num(e)
+            e=np.where(ins,np.abs(Z-rs)*wt,0); e=np.nan_to_num(e)
             if e.max()<err or len(F)>=maxt: break
             o_=np.argsort(-e.ravel()); seen=set(); new=[]; cap=min(400,max(1,(maxt-len(F))//2))
             for k in o_[:60000]:
@@ -274,22 +288,23 @@ def emit(M,p,err,maxt,flange=.012,grid=None,flange_skip=None,lift=0.):
     for a,b,c in F:
         n=np.cross(P[b]-P[a],P[c]-P[a]); G.append((a,b,c) if (n*(N[a]+N[b]+N[c])).sum()>0 else (a,c,b))
     T=np.array(G); C=V[T].mean(1)[:,None]; A=V[T]; D=C-A; ln=np.hypot(D[...,0],D[...,1])[...,None]
-    q=(A+D*np.minimum(1,np.minimum(3.5,.6*ln)/(ln+1e-9))).reshape(-1,2); M.add(P,p.normal(q,1.2),G)
+    q=(A+D*np.minimum(1,np.minimum(3.5,.6*ln)/(ln+1e-9))).reshape(-1,2); nq=p.normal(q,1.2); nv=p.normal(V)[T.reshape(-1)]; M.add(P,np.where(((nq*nv).sum(1)>.975)[:,None],nv,nq),G)   # one shared direction per corner, split only at real creases
     if flange:
         for l in p.L:
             A=p.world(l); n=p.normal(l); n=smooth_n(n,p.sym and l[:,0]<=1e-6); A=A+n*lift; k=len(l); B=A-n*flange
             w=np.roll(A,-1,0)-A; w/=np.linalg.norm(w,axis=1)[:,None]+1e-12; side=np.cross(w,n)
             inn=p.world(inset(l,1.5,p.sym))-A+n*lift
             if (inn*side).sum()>0: side=-side
+            vn=lambda p_,q_: (lambda m: m/np.linalg.norm(m))(side[p_]+side[q_]) if (side[p_]*side[q_]).sum()>.8 else side[p_]   # smooth along the fold, sharp at corners
             v=[];nn=[];f=[]
             for i in range(k):
                 j=(i+1)%k
                 if p.sym and l[i,0]<=1e-6 and l[j,0]<=1e-6: continue
-                b=len(v); v+=[A[i],A[j],B[j],B[i]]; nn+=[side[i]]*6; f+=[(b,b+3,b+2),(b,b+2,b+1)]
+                b=len(v); v+=[A[i],A[j],B[j],B[i]]; ni,nj=vn(i,i-1),vn(i,j); nn+=[ni,ni,nj,ni,nj,nj]; f+=[(b,b+3,b+2),(b,b+2,b+1)]
             v=np.array(v)
             if not len(v): continue
             # outward = away from the panel interior
             a0=np.cross(v[f[0][1]]-v[f[0][0]],v[f[0][2]]-v[f[0][0]])
-            if (a0*nn[0]).sum()<0: f=[(a,c,b) for a,b,c in f]
+            if (a0*nn[0]).sum()<0: f=[(a,c,b) for a,b,c in f]; nn=[nn[q] for e in range(0,len(nn),3) for q in (e,e+2,e+1)]
             M.add(v,nn,f)
     return P,N
