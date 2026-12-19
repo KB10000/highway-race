@@ -155,7 +155,7 @@ def bil(A,x,y):
     return A[j,i]*(1-fx)*(1-fy)+A[j,i+1]*fx*(1-fy)+A[j+1,i]*(1-fx)*fy+A[j+1,i+1]*fx*fy
 class Patch:
     """One panel: its trimmed outline in chart pixels, plus a fair height field that runs past the edge."""
-    def __init__(s,sc,mask,fill=None,gap=.0012,tol=1.15,tau=.00035,it=160,margin=8,sym=False,minh=150,maxseg=40,minc=400,close=2,edge=3,open=1,nsig=.035,ek=8,steep=0):
+    def __init__(s,sc,mask,fill=None,gap=.0012,tol=1.15,tau=.00035,it=160,margin=8,sym=False,minh=150,maxseg=40,minc=400,close=2,edge=3,open=1,nsig=.035,ek=8,steep=0,ridge=None,soft=0):
         s.sc=sc; m=clean(mask,close,minc,minh)
         if open>1: m=m&dil(ero(m,open),open+1); m=clean(m,0,minc,minh)
         if steep:   # trim the turned-in fringe of the scan; the clean fold replaces it
@@ -165,7 +165,7 @@ class Patch:
             if sc.name=="side":
                 U,Vv=np.meshgrid(sc.u,sc.v); q=sc.pos(U,Vv,np.nan_to_num(sc.r)); near&=np.hypot(np.abs(q[...,1])-1.38,q[...,2]-.317)<.43
             m=clean(m&~(near&(g>steep)),2,minc,minh)
-        s.m=m; s.sym=sym
+        s.m=m; s.sym=sym; s.ridge=ridge; s.soft=soft
         good=mask&ero(m,edge) if fill is None else mask&ero(m,edge)&~fill
         jj,ii=np.where(m); s.box=(max(jj.min()-margin,0),min(jj.max()+margin+1,m.shape[0]),max(ii.min()-margin,0),min(ii.max()+margin+1,m.shape[1]))
         a,b,c,d=s.box; M=m[a:b,c:d]; G=good[a:b,c:d]; ext=dil(M,margin)
@@ -211,6 +211,10 @@ class Patch:
                 d1=np.maximum(0,1-(q*n).sum(2)); d2=np.maximum(0,1-(p_*n).sum(2)); g=np.exp(-(d1+d2)/sig)*ok2
                 acc+=(q+p_)*g[...,None]; w+=2*g
             n=acc/(np.linalg.norm(acc,axis=2)[...,None]+1e-12)
+        for st in (1,2,3)[:s.soft]:   # give panel creases a small pressed radius
+            acc=n*2
+            for d in ((st,0),(-st,0),(0,st),(0,-st)): q=nb(*d); acc+=np.where((np.abs(q).sum(2)>0)[...,None],q,n)
+            n=acc/(np.linalg.norm(acc,axis=2)[...,None]+1e-12)
         return n
     def world(s,P):
         x,y=P[:,0],P[:,1]; a,_,c,_=s.box; return s.sc.pos(s.sc.u[0]+(x+c)*s.sc.h,s.sc.v[0]+(y+a)*s.sc.h,bil(s.r,x,y))
@@ -225,12 +229,26 @@ class Patch:
                 if y0==y1: continue
                 t=((y0>C[:,1])!=(y1>C[:,1])); c^=t&(C[:,0]<(x1-x0)*(C[:,1]-y0)/(y1-y0)+x0)
         return [f for f,k in zip(F,c) if k]
+    def crease(s,lines,k=5,win=5,step=9,rows=(-5,0,5)):
+        """Points laid in neat rows along a measured crease (chart coords), so triangles follow it instead of sawing across."""
+        a,_,c0,_=s.box; J,I=s.r.shape; h=s.sc.h; c=np.abs(shift(s.r,k,0,np.nan)-2*s.r+shift(s.r,-k,0,np.nan)); c=np.nan_to_num(c); out=[]; inn=ero(s.M,3,edge=False)
+        for L in lines:
+            L=np.array(L); x0,x1=(L[0,0]-s.sc.u[0])/h-c0,(L[-1,0]-s.sc.u[0])/h-c0; xs=np.arange(max(x0,0),min(x1,I-1)).astype(int); y=[]
+            for i in xs:
+                j=int(round((np.interp(s.sc.u[0]+(i+c0)*h,L[:,0],L[:,1])-s.sc.v[0])/h-a)); lo=max(j-win,0); q=c[lo:j+win+1,i]; y.append(float((q*np.arange(lo,lo+len(q))).sum()/q.sum()) if q.sum()>0 else j)
+            y=np.array(y); w=15; y=np.convolve(np.pad(y,w,mode="edge"),np.ones(2*w+1)/(2*w+1),"valid")
+            for n in range(0,len(xs),step):
+                for d in rows:
+                    p=(float(xs[n]),float(y[n]+d)); 
+                    if 0<=int(p[1])<J and inn[int(p[1]),int(p[0])]: out.append(p)
+        return np.array(out).reshape(-1,2)
     def tri(s,err=.0012,maxt=4000,grid=None):
         pts=np.vstack(s.L); ed=[]; o=0
         for l in s.L: k=len(l); ed+=[(o+i,o+(i+1)%k) for i in range(k)]; o+=k
         J,I=s.M.shape; extra=np.zeros((0,2)); inner=ero(s.M,3,edge=False)
         if grid:
             g=grid/s.sc.h; yy,xx=np.mgrid[g/2:J:g,g/2:I:g]; q=np.c_[xx.ravel(),yy.ravel()]; q=q[inner[q[:,1].astype(int),q[:,0].astype(int)]]; extra=q
+        if s.ridge: extra=np.vstack([extra,s.crease(s.ridge)])
         yy,xx=np.mgrid[0:J:2,0:I:2]; J2,I2=yy.shape; rs=s.r[::2,::2]; ins=inner[::2,::2]
         cosk=np.ones((J,I)) 
         nn=s.nf; bend=np.zeros((J,I))   # ask for a closer fit along creases, so their highlights run straight
@@ -288,7 +306,7 @@ def emit(M,p,err,maxt,flange=.012,grid=None,flange_skip=None,lift=0.):
     for a,b,c in F:
         n=np.cross(P[b]-P[a],P[c]-P[a]); G.append((a,b,c) if (n*(N[a]+N[b]+N[c])).sum()>0 else (a,c,b))
     T=np.array(G); C=V[T].mean(1)[:,None]; A=V[T]; D=C-A; ln=np.hypot(D[...,0],D[...,1])[...,None]
-    q=(A+D*np.minimum(1,np.minimum(3.5,.6*ln)/(ln+1e-9))).reshape(-1,2); nq=p.normal(q,1.2); nv=p.normal(V)[T.reshape(-1)]; M.add(P,np.where(((nq*nv).sum(1)>.975)[:,None],nv,nq),G)   # one shared direction per corner, split only at real creases
+    q=(A+D*np.minimum(1,np.minimum(3.5,.6*ln)/(ln+1e-9))).reshape(-1,2); nq=p.normal(q,1.2); nv=p.normal(V)[T.reshape(-1)]; M.add(P,np.where(((nq*nv).sum(1)>(.90 if p.soft else .975))[:,None],nv,nq),G)   # one shared direction per corner, split only at real creases
     if flange:
         for l in p.L:
             A=p.world(l); n=p.normal(l); n=smooth_n(n,p.sym and l[:,0]<=1e-6); A=A+n*lift; k=len(l); B=A-n*flange

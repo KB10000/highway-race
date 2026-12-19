@@ -30,12 +30,16 @@ def lathe(c,ax,prof,seg=24,cap0=False,cap1=False,bm=None):
     x,y,z=basis(ax); c=Vector(c)
     return loft([[c+z*h+(x*math.cos(2*pi*i/seg)+y*math.sin(2*pi*i/seg))*r for i in range(seg)] for r,h in prof],cap0,cap1,bm=bm)
 def star(c,ax,r,w,h,part,ring=None,up=None):
-    """Three-point star with a raised spine on each arm, plus an optional ring."""
-    x,y,z=basis(ax); c=Vector(c); bm=BM(); top=bm.verts.new(c+z*h); P=[]
-    for i in range(3):
-        a=pi/2+2*pi*i/3; P.append(bm.verts.new(c+(x*math.cos(a)+y*math.sin(a))*r)); a+=pi/3; P.append(bm.verts.new(c+(x*math.cos(a)+y*math.sin(a))*w))
-    for i in range(6): bm.faces.new((top,P[i],P[(i+1)%6]))
-    if sum(f.calc_area()*0+ (f.normal_update() or f.normal.dot(z)) for f in bm.faces)<0: bmesh.ops.reverse_faces(bm,faces=bm.faces[:])
+    """Our own badge: a sharp M whose centre point plunges to the rim, plus an optional ring. (Name kept for the callers.)"""
+    x,y,z=basis(ax); c=Vector(c); bm=BM()
+    O=[(-.80,-.46),(-.46,-.46),(-.46,.10),(0,-.84),(.46,.10),(.46,-.46),(.80,-.46),(.66,.64),(.40,.64),(0,-.22),(-.40,.64),(-.66,.64)]
+    top=[bm.verts.new(c+(x*a+y*b)*r+z*h) for a,b in O]; bot=[bm.verts.new(c+(x*a+y*b)*r) for a,b in O]
+    for f in ((0,1,2,10,11),(2,3,9,10),(3,4,8,9),(4,5,6,7,8)):
+        q=bm.faces.new([top[i] for i in f]); q.normal_update()
+        if q.normal.dot(z)<0: q.normal_flip()
+    for i in range(12):
+        j=(i+1)%12; q=bm.faces.new((bot[i],bot[j],top[j],top[i])); q.normal_update(); e=Vector(top[j].co)-Vector(top[i].co)
+        if q.normal.dot(e.cross(z))<0: q.normal_flip()
     add_bm(part,bm,False,5)
     if ring:
         r0,r1,d=ring; add_bm(part,lathe(c,ax,[(r0,-.002),(r0,d*.7),((r0+r1)/2,d),(r1,d*.7),(r1,-.002)],28),False,50)
@@ -276,3 +280,51 @@ for x in np.linspace(-hx,hx,17):
     a=abs(x); z=float(np.polyval(zc,a)); y=max(float(np.polyval(yc_,a)),rear_y(a,z))+.001; h=.0085 if a<hx-.001 else .006
     R.append([(x,y-.010,z-h),(x,y+.004,z-h),(x,y+.007,z-.4*h),(x,y+.007,z+.4*h),(x,y+.004,z+h),(x,y-.010,z+h)])
 add_bm("Chrome",loft(R),False,30)
+#---------------------------------------------------------------- wipers, fin, plate text, boot badge, turn lamps
+GY=lambda x:float(np.interp(abs(x),[0,.125,.245,.365,.485,.605,.725],[-.905,-.900,-.890,-.873,-.850,-.818,-.780]))   # measured lower edge of the windshield
+def onglass(x,y,dz): return outz(x,y)+dz
+for x0,x1,xp in ((.62,.07,.60),(-.03,-.56,-.01)):
+    R=[]
+    for t in np.linspace(0,1,9):
+        x=x0+(x1-x0)*t; y=GY(x)+.050; R.append([(x,y-.006,onglass(x,y-.006,.0035)),(x,y+.006,onglass(x,y+.006,.0035)),(x,y+.004,onglass(x,y+.004,.013)),(x,y-.004,onglass(x,y-.004,.013))])
+    add_bm("Trim",loft(R),False,40)
+    xm=(x0+x1)/2; R=[]
+    for t in np.linspace(0,1,6):
+        x=xp+(xm-xp)*t; y=GY(xp)+.016+(GY(xm)+.050-GY(xp)-.016)*t; w=.010-.005*t; z0=.0155+.006*math.sin(pi*t)
+        R.append([(x,y-w,onglass(x,y-w,z0)),(x,y+w,onglass(x,y+w,z0)),(x,y+w*.6,onglass(x,y+w*.6,z0+.008)),(x,y-w*.6,onglass(x,y-w*.6,z0+.008))])
+    add_bm("Trim",loft(R),False,40)
+R=[]
+for y,h,w in ((1.000,.004,.004),(1.035,.020,.014),(1.075,.042,.019),(1.110,.056,.017),(1.130,.052,.011),(1.140,.030,.006)):
+    zb_=(outz(.001,y) or 1.4)-.003; R.append([(-w,y,zb_),(w,y,zb_),(w*.45,y,zb_+h*.33),(0,y,zb_+h*.47),(-w*.45,y,zb_+h*.33)])
+add_bm("Body",loft(R),False,50)
+FONT=dict(M="10001 11011 10101 10101 10001 10001 10001",R="11110 10001 10001 11110 10100 10010 10001",Z="11111 00001 00010 00100 01000 10000 11111",C="01111 10000 10000 10000 10000 10000 01111",H="10001 10001 10001 11111 10001 10001 10001",Y="10001 10001 01010 00100 00100 00100 00100")
+FONT.update({"3":"11110 00001 00001 01110 00001 00001 11110","7":"11111 00001 00010 00100 00100 00100 00100"," ":"00000 "*7})
+def text(part,s,x0,z0,px,py,yf,lift):
+    """Flat block letters read from behind the car (they run from +x to -x). Runs of pixels never overlap."""
+    bm=BM(); n=len(s)*6-1; ox=x0+n*px/2
+    for c_,ch in enumerate(s):
+        rows=FONT[ch].split() if ch!=" " else ["00000"]*7; used=set()
+        for r in range(7):
+            i=0
+            while i<5:
+                if rows[r][i]=="1" and (r,i) not in used:
+                    j=i
+                    while j+1<5 and rows[r][j+1]=="1" and (r,j+1) not in used: j+=1
+                    r2=r
+                    if i==j:      # single pixels grow into tall strokes
+                        while r2+1<7 and rows[r2+1][i]=="1" and (i==0 or rows[r2+1][i-1]=="0") and (i==4 or rows[r2+1][i+1]=="0"): r2+=1
+                    used|={(a,b) for a in range(r,r2+1) for b in range(i,j+1)}
+                    xa,xb=ox-(c_*6+i)*px,ox-(c_*6+j+1)*px; za,zb=z0+(3.5-r)*py,z0+(3.5-r2-1)*py
+                    f=bm.faces.new([bm.verts.new((x,yf(x,z)+lift,z)) for x,z in ((xa,za),(xb,za),(xb,zb),(xa,zb))]); f.normal_update()
+                    if f.normal.y<0: f.normal_flip()
+                    i=j+1
+                else: i+=1
+    add_bm(part,bm,False,5)
+text("Trim","MRZ 737",0,zp,.0092,.0098,lambda x,z:yp+.004,.003)
+text("Chrome","C3",-.43,.955,.0078,.0066,rear_y,.0035)
+for (cx,cz,r) in ((.750,.668,.026),):
+    pts_=[LB.ray_cast(Vector((cx+math.cos(a)*r*1.05,-3,cz+math.sin(a)*r*1.05)),Vector((0,1,0)))[0] for a in np.linspace(0,2*pi,12,False)]
+    if all(pts_):
+        C=Vector((cx,max(p.y for p in pts_)+.005,cz)); say("turn lamp",[round(v,3) for v in C])
+        add_bm("Chrome",lathe(C,(.35,-1,0),[(r,-.020),(r,-.002),(r*.92,0),(r*.80,-.004),(r*.40,-.014),(r*.22,-.006)],18,False,True),True,40)
+    else: say("turn lamp: no cover there")

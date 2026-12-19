@@ -1,16 +1,16 @@
 {
  "vehicle": "MercC3_W204",
  "identity": "Mercedes-Benz C-Class W204 sedan, AMG body kit",
- "lod0_tris": 51178,
+ "lod0_tris": 52700,
  "parts": {
   "Body": {
-   "tris": 14944,
+   "tris": 15672,
    "degenerate_faces": 0,
    "open_edges": 7652,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
-   "ngons": 8
+   "ngons": 10
   },
   "Mirrors": {
    "tris": 552,
@@ -22,31 +22,31 @@
    "ngons": 4
   },
   "Glass": {
-   "tris": 1742,
+   "tris": 1638,
    "degenerate_faces": 0,
-   "open_edges": 1730,
+   "open_edges": 1550,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
    "ngons": 0
   },
   "Trim": {
-   "tris": 4828,
+   "tris": 5122,
    "degenerate_faces": 0,
-   "open_edges": 6122,
+   "open_edges": 6262,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
    "ngons": 33
   },
   "Chrome": {
-   "tris": 4668,
+   "tris": 5272,
    "degenerate_faces": 0,
-   "open_edges": 844,
+   "open_edges": 954,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
-   "ngons": 18
+   "ngons": 34
   },
   "GrilleMesh": {
    "tris": 1332,
