@@ -53,6 +53,13 @@ def outz(x,y):
     h=SKIN.ray_cast(Vector((x,y,3)),Vector((0,0,-1)))[0]; return h.z if h else None
 TR_,RIMR,TW=.3175,.2286,.225; XO=.862; WY=(-1.38,1.38)
 #---------------------------------------------------------------- dark backing behind every shut line
+LA_=max(PD["lamp_F"]["loops"],key=len); LN_=PD["lamp_F"]["ln"][int(np.argmax([len(l) for l in PD["lamp_F"]["loops"]]))]; LC_=LA_.mean(0)
+def keepout(q):   # nothing behind the headlamp seal may show inside the lamp: push it back to just outside the rim
+    q=np.array(q,float); B=np.roll(LA_,-1,0)-LA_; t=np.clip(((q-LA_)*B).sum(1)/((B*B).sum(1)+1e-12),0,1); n=LN_+(np.roll(LN_,-1,0)-LN_)*t[:,None]; n/=np.linalg.norm(n,axis=1)[:,None]
+    e=q-(LA_+B*t[:,None]); e-=n*(e*n).sum(1)[:,None]; D=np.linalg.norm(e,axis=1); i=int(D.argmin())
+    if D[i]>.04 or abs(((q-LA_[i])*n[i]).sum())>.06: return q
+    s=np.cross(B[i],n[i]); s/=np.linalg.norm(s)+1e-12; s*=np.sign(((LC_-LA_[i])*s).sum()); w=float((e[i]*s).sum())
+    return q-s*(w+.0012) if w>-.0012 else q
 bm=BM()
 for n in ("fender","door_F","door_R","quarter","hood","roof","trunk","bumper_F","bumper_R","lamp_F","lamp_R","lamp_B"):
     d=PD[n]
@@ -76,6 +83,8 @@ for n in ("fender","door_F","door_R","quarter","hood","roof","trunk","bumper_F",
                     if h is not None and float(np.dot(np.array(h)-q,nm))<.004: low=0
                 if low: break
             if not low: continue
+            p=[keepout(q) for q in p]
+            if np.linalg.norm(p[0]-p[3])+np.linalg.norm(p[1]-p[2])<.003: continue
             vs=[bm.verts.new(x) for x in p]; f=bm.faces.new(vs); f.normal_update()
             if f.normal.dot(Vector(nm))<0: f.normal_flip()
 bmesh.ops.remove_doubles(bm,verts=bm.verts[:],dist=2e-5); add_bm("Trim",bm,True,40)
@@ -354,12 +363,13 @@ for i in range(k-1):
     j=i+1; f=bm.faces.new((t0[i],t0[j],t1[j],t1[i])); f.normal_update()
     if f.normal.dot(Vector(cf)-f.calc_center_median())<0: f.normal_flip()
 add_bm("Trim",bm,True,40)
-lm=PANELS["lip"][2](S_); R=[]; ul=np.linspace(0,.80,15); zl=[];rl_=[]
+lm=PANELS["lip"][2](S_); R=[]; ul=np.r_[np.linspace(0,.80,15),np.linspace(.825,.955,6)]; zl=[];rl_=[]
 for u in ul:
     i=int(round((u-S_.u[0])/S_.h)); jj=np.where(lm[:,i])[0]; zl.append(float(S_.v[jj.min()]) if len(jj) else np.nan); rl_.append(float(np.median(S_.r[jj.min():jj.min()+6,i])) if len(jj) else np.nan)
 say("lip edge",[round(a,3) for a in zl],[round(a,3) for a in rl_])
 ok_=~np.isnan(zl); zl=np.interp(ul,ul[ok_],np.array(zl)[ok_]); rl_=np.interp(ul,ul[ok_],np.array(rl_)[ok_])
-for u,z,r in zip(ul,zl,rl_): R.append([tuple(S_.pos(np.array(u),np.array(z+dz),np.array(r+d))) for dz,d in ((-.0015,-.050),(-.0015,.0015),(-.0050,.0055),(-.0095,.0040),(-.0110,-.050))])
+tp_=lambda u:float(np.clip((.975-u)/.12,.15,1))   # fades out into the arch
+for u,z,r in zip(ul,zl,rl_): R.append([tuple(S_.pos(np.array(u),np.array(z+dz*(tp_(u) if dz<-.002 else 1)),np.array(r+(d*tp_(u) if d>0 else d)))) for dz,d in ((-.0015,-.050),(-.0015,.0015),(-.0050,.0055),(-.0095,.0040),(-.0110,-.050))])
 add_bm("Trim",loft(R,False,True),True,30)
 # black seal along the top of the painted lip: gives the intake one clean lower edge
 us2=np.linspace(0,.490,10); rt=[]
