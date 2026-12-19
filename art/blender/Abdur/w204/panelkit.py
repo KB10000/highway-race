@@ -113,6 +113,12 @@ def loops(m):
             if p==s: break
         out.append(np.array(L,float)-1.5)   # pixel-centre coords
     return out
+def spl(rows,n):
+    """Smooth curve through rows of numbers (Catmull-Rom), n samples."""
+    P=np.array(rows,float); P=np.vstack([2*P[0]-P[1],P,2*P[-1]-P[-2]]); out=[]
+    for t in np.linspace(0,len(rows)-1,n):
+        i=min(int(t),len(rows)-2); f=t-i; a,b,c,d=P[i:i+4]; out.append(.5*(2*b+(c-a)*f+(2*a-5*b+4*c-d)*f*f+(3*b-a-3*c+d)*f**3))
+    return [tuple(x) for x in out]
 def dp(P,tol):
     def rec(a,b):
         if b<=a+1: return []
@@ -155,7 +161,7 @@ def bil(A,x,y):
     return A[j,i]*(1-fx)*(1-fy)+A[j,i+1]*fx*(1-fy)+A[j+1,i]*(1-fx)*fy+A[j+1,i+1]*fx*fy
 class Patch:
     """One panel: its trimmed outline in chart pixels, plus a fair height field that runs past the edge."""
-    def __init__(s,sc,mask,fill=None,gap=.0012,tol=1.15,tau=.00035,it=160,margin=8,sym=False,minh=150,maxseg=40,minc=400,close=2,edge=3,open=1,nsig=.035,ek=8,steep=0,ridge=None,soft=0):
+    def __init__(s,sc,mask,fill=None,gap=.0012,tol=1.15,tau=.00035,it=160,margin=8,sym=False,minh=150,maxseg=40,minc=400,close=2,edge=3,open=1,nsig=.035,ek=8,steep=0,ridge=None,soft=0,flat=0):
         s.sc=sc; m=clean(mask,close,minc,minh)
         if open>1: m=m&dil(ero(m,open),open+1); m=clean(m,0,minc,minh)
         if steep:   # trim the turned-in fringe of the scan; the clean fold replaces it
@@ -172,8 +178,12 @@ class Patch:
         r=np.where(G,sc.r[a:b,c:d],np.nan)
         if sym and c==0: r[:,:3]=r[:,3:4]
         inn=ero(M,edge)&~G
-        if inn.any(): q=inpaint(r,inn,500); r[inn]=q[inn]
-        r=med(med(r)); r=extrap(r,ext,ek); r=fair(r,ext&~np.isnan(r),it,tau); s.r=inpaint(r,np.isnan(r),0); s.M=M
+        pad=min(80,r.shape[1]-1) if sym and c==0 else 0   # work on the mirrored centreline, so no seam is left down the middle
+        ex=lambda A:np.concatenate([A[:,pad:0:-1],A],1)
+        if inn.any(): q=inpaint(ex(r),ex(inn),500)[:,pad:]; r[inn]=q[inn]
+        if flat:   # the middle strip had a badge on it: rebuild it as a smooth arc from the clean metal either side
+            n=int(flat/sc.h); s0=med((r[:,n:n+1]-r[:,n-0:n+1])+np.nan_to_num((r[:,n+12:n+13]-r[:,n:n+1])/12),2)[:,0]; x=np.arange(n)[None,:]; r[:,:n]=r[:,n:n+1]-(s0/(2*n))[:,None]*(n*n-x*x)
+        r=med(med(ex(r)))[:,pad:]; r=extrap(r,ext,ek); r=fair(ex(r),ex(ext&~np.isnan(r)),it,tau)[:,pad:]; s.r=inpaint(r,np.isnan(r),0); s.M=M
         s.L=[]
         for P in loops(M):
             if len(P)<24: continue
@@ -198,6 +208,7 @@ class Patch:
         J,I=s.r.shape; a,_,c,_=s.box; yy,xx=np.mgrid[0:J,0:I]; U=s.sc.u[0]+(xx+c)*s.sc.h; V=s.sc.v[0]+(yy+a)*s.sc.h
         p=s.sc.pos(U,V,np.nan_to_num(s.r)); n=np.cross(np.gradient(p,axis=1),np.gradient(p,axis=0)); n/=np.linalg.norm(n,axis=2)[...,None]+1e-12
         _,d=s.sc.fn(U,V); n*=np.where((n*d).sum(2)<0,-1,1)[...,None]; ok=ext&~np.isnan(s.r); n[~ok]=0
+        if s.sym and c==0: n[:,0,0]=0   # the centreline faces straight ahead
         def nb(dj,di):
             q=np.stack([shift(n[...,k],dj,di,0.) for k in range(3)],-1)
             if s.sym and c==0 and di>0: q[:,:di]=n[:,di:0:-1]*[-1,1,1]   # mirror across the centreline
@@ -237,18 +248,26 @@ class Patch:
             for i in xs:
                 j=int(round((np.interp(s.sc.u[0]+(i+c0)*h,L[:,0],L[:,1])-s.sc.v[0])/h-a)); lo=max(j-win,0); q=c[lo:j+win+1,i]; y.append(float((q*np.arange(lo,lo+len(q))).sum()/q.sum()) if q.sum()>0 else j)
             y=np.array(y); w=15; y=np.convolve(np.pad(y,w,mode="edge"),np.ones(2*w+1)/(2*w+1),"valid")
+            if s.sym and c0==0 and L[0,0]==0:   # give the centreline the same rows of points
+                for d in rows:
+                    v=float(y[w])+d
+                    for q,l in enumerate(s.L):
+                        for e in range(len(l)):
+                            a_,b_=l[e],l[(e+1)%len(l)]
+                            if a_[0]<=1e-6 and b_[0]<=1e-6 and min(a_[1],b_[1])+1<v<max(a_[1],b_[1])-1: s.L[q]=np.insert(l,e+1,[0.,v],0); break
             for n in range(0,len(xs),step):
                 for d in rows:
                     p=(float(xs[n]),float(y[n]+d)); 
                     if 0<=int(p[1])<J and inn[int(p[1]),int(p[0])]: out.append(p)
         return np.array(out).reshape(-1,2)
     def tri(s,err=.0012,maxt=4000,grid=None):
+        cr=s.crease(s.ridge) if s.ridge else None
         pts=np.vstack(s.L); ed=[]; o=0
         for l in s.L: k=len(l); ed+=[(o+i,o+(i+1)%k) for i in range(k)]; o+=k
         J,I=s.M.shape; extra=np.zeros((0,2)); inner=ero(s.M,3,edge=False)
         if grid:
             g=grid/s.sc.h; yy,xx=np.mgrid[g/2:J:g,g/2:I:g]; q=np.c_[xx.ravel(),yy.ravel()]; q=q[inner[q[:,1].astype(int),q[:,0].astype(int)]]; extra=q
-        if s.ridge: extra=np.vstack([extra,s.crease(s.ridge)])
+        if s.ridge: extra=np.vstack([extra,cr])
         yy,xx=np.mgrid[0:J:2,0:I:2]; J2,I2=yy.shape; rs=s.r[::2,::2]; ins=inner[::2,::2]
         cosk=np.ones((J,I)) 
         nn=s.nf; bend=np.zeros((J,I))   # ask for a closer fit along creases, so their highlights run straight

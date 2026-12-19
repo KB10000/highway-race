@@ -1,19 +1,19 @@
 {
  "vehicle": "MercC3_W204",
  "identity": "Mercedes-Benz C-Class W204 sedan, AMG body kit",
- "lod0_tris": 52700,
+ "lod0_tris": 56384,
  "parts": {
   "Body": {
-   "tris": 15672,
+   "tris": 15812,
    "degenerate_faces": 0,
-   "open_edges": 7652,
+   "open_edges": 7740,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
    "ngons": 10
   },
   "Mirrors": {
-   "tris": 552,
+   "tris": 1672,
    "degenerate_faces": 0,
    "open_edges": 0,
    "nonmanifold_edges": 0,
@@ -22,7 +22,7 @@
    "ngons": 4
   },
   "Glass": {
-   "tris": 1638,
+   "tris": 1658,
    "degenerate_faces": 0,
    "open_edges": 1550,
    "nonmanifold_edges": 0,
@@ -31,22 +31,22 @@
    "ngons": 0
   },
   "Trim": {
-   "tris": 5122,
+   "tris": 5846,
    "degenerate_faces": 0,
-   "open_edges": 6262,
+   "open_edges": 6190,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
-   "ngons": 33
+   "ngons": 37
   },
   "Chrome": {
-   "tris": 5272,
+   "tris": 5096,
    "degenerate_faces": 0,
    "open_edges": 954,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
-   "ngons": 34
+   "ngons": 30
   },
   "GrilleMesh": {
    "tris": 1332,
@@ -76,18 +76,18 @@
    "ngons": 0
   },
   "Wheels": {
-   "tris": 6720,
+   "tris": 8064,
    "degenerate_faces": 0,
-   "open_edges": 320,
+   "open_edges": 384,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
    "ngons": 0
   },
   "Rims": {
-   "tris": 6372,
+   "tris": 6884,
    "degenerate_faces": 0,
-   "open_edges": 420,
+   "open_edges": 484,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
@@ -141,9 +141,9 @@
  },
  "dimensions": {
   "body_length": {
-   "model_m": 4.592,
+   "model_m": 4.5887,
    "target_m": 4.596,
-   "diff_pct": -0.09
+   "diff_pct": -0.16
   },
   "body_width": {
    "model_m": 1.7841,
@@ -151,21 +151,21 @@
    "diff_pct": 0.8
   },
   "height": {
-   "model_m": 1.4473,
+   "model_m": 1.4472,
    "target_m": 1.447,
-   "diff_pct": 0.02
+   "diff_pct": 0.01
   }
  },
  "overall_bounds_m": {
   "min": [
    -1.03,
-   -2.1769,
+   -2.1738,
    0.0
   ],
   "max": [
    1.03,
-   2.415,
-   1.4473
+   2.4149,
+   1.4472
   ]
  },
  "wheel_envelope_width_m": 1.722,

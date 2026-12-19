@@ -73,7 +73,7 @@ for n in ("fender","door_F","door_R","quarter","hood","roof","trunk","bumper_F",
             g=.0125; p=[a+s*.011-na*g,b+s*.011-nb*g,b-s*.011-nb*g,a-s*.011-na*g]
             vs=[bm.verts.new(x) for x in p]; f=bm.faces.new(vs); f.normal_update()
             if f.normal.dot(Vector(nm))<0: f.normal_flip()
-add_bm("Trim",bm,True,5)
+bmesh.ops.remove_doubles(bm,verts=bm.verts[:],dist=2e-5); add_bm("Trim",bm,True,40)
 #---------------------------------------------------------------- hood nose: carry the paint down to the measured lower edge
 hl_=max(PD["hood"]["loops"],key=len); hn_=PD["hood"]["ln"][int(np.argmax([len(l) for l in PD["hood"]["loops"]]))]
 SF=Scan(W,"front",json.load(open(W+"/labels.json"))); hm=SF.mask("hood|paint"); lo_=[]
@@ -104,7 +104,7 @@ if len(F_)>1:
     ms["Body"].add(v_,nn_,f_,True)
 #---------------------------------------------------------------- wheel wells and floor
 for wy in WY:
-    ri=.372; seg=16; A0,A1=-.32,pi+.32; bm=BM()
+    ri=.372; seg=28; A0,A1=-.32,pi+.32; bm=BM()
     arc=[(wy+ri*math.cos(A0+(A1-A0)*i/seg),TR_+ri*math.sin(A0+(A1-A0)*i/seg)) for i in range(seg+1)]
     def lim(y,z):
         x=outx(y,max(z,.24)+.02); return min((x or .86)-.016,.868)
@@ -163,7 +163,7 @@ t0=[bm.verts.new(p) for p in A-N*.001]; t1=[bm.verts.new(p) for p in A-N*DEP]
 for i in range(k):
     j=(i+1)%k; f=bm.faces.new((t0[i],t0[j],t1[j],t1[i])); f.normal_update()
     if f.normal.dot(Vector(ctr)-f.calc_center_median())<0: f.normal_flip()
-add_bm("Chrome",bm,True,25)
+add_bm("Chrome",bm,True,50)
 for (cx,cz,r) in ((.531,.614,.050),(.655,.640,.058)):
     h=LB.ray_cast(Vector((cx,-3,cz)),Vector((0,1,0)))[0]; ax=Vector((.10,-1,0)).normalized()
     # sit the bezel just behind the cover, checked all round its rim
@@ -205,10 +205,19 @@ def rrect(x,y0,y1,z0,z1,r,seg=4):
         for i in range(seg+1): a=a0+pi/2*i/seg; P.append((x,cy+r*math.cos(a),cz+r*math.sin(a)))
     return P
 sec=[(.812,-.470,-.385,.952,1.066,.030),(.830,-.505,-.376,.944,1.082,.036),(.875,-.540,-.368,.938,1.096,.046),(.930,-.552,-.365,.938,1.100,.050),(.985,-.535,-.362,.945,1.092,.048),(1.015,-.500,-.362,.958,1.076,.040),(1.030,-.455,-.370,.980,1.052,.028)]
-bm=loft([rrect(*s) for s in sec]); lo=BM()
+bm=loft([rrect(*s,6) for s in spl(sec,15)]); lo=BM()
 add_bm("Mirrors",bm,True,38)
-add_bm("Trim",loft([rrect(x,y0+.012,y1-.004,z0-.010,z0+.030,.014) for x,y0,y1,z0,z1,r in sec[1:-1]]),True,40)
-add_bm("Chrome",loft([rrect(x,-.366,y,a,b,.02) for x,y,a,b in ((.834,-.3585,.966,1.066),(.900,-.3560,.960,1.080),(.960,-.3545,.962,1.080),(1.008,-.3560,.976,1.060))]),True,40)
+add_bm("Trim",loft([rrect(x,y0+.012,y1-.004,z0-.010,z0+.030,.014) for x,y0,y1,z0,z1,r in spl(sec,15)[2:-2]]),True,40)
+H_=spl(sec,41); H_=[h for h in H_ if .842<=h[0]<=1.012]; R=[]
+for i,(x,y0,y1,z0,z1,r) in enumerate(H_[::3]+[H_[-1]]):
+    t=(x-.842)/.170; k=.72+.28*max(0.,1-abs(2*t-1)**5)**.5; m=(z0+z1)/2; h=((z1-z0)/2-r*.72)*k; R.append([(x,y1-.003,m-h),(x,y1-.003,m+h),(x,y1+.003,m+h-.003),(x,y1+.003,m-h+.003)])   # glass stays inside the flat back of the housing
+add_bm("Chrome",loft(R),True,40)
+# black corner plate that the mirror stands on, following the measured window frame
+q_=np.vstack([l for n in ("frames","glass_F") for l in PD[n]["loops"]]); q_=q_[(q_[:,1]<-.30)&(q_[:,2]>.90)]
+fx=np.linalg.lstsq(np.c_[np.ones(len(q_)),q_[:,1],q_[:,2],q_[:,2]**2],q_[:,0],rcond=None)[0]; sx=lambda y,z: float(fx@[1,y,z,z*z])
+E_=[]
+for a,b in (((-.424,1.108),(-.476,.914)),((-.476,.914),(-.716,.903)),((-.716,.903),(-.424,1.108))): E_+=[(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t) for t in np.linspace(0,1,6)[:-1]]
+add_bm("Trim",loft([[(sx(y,z)+o,y+(-.53-y)*k,z+(.98-z)*k) for y,z in E_] for o,k in ((-.010,0),(.004,0),(.0065,.03))]),True,40)
 ax_=outx(-.47,.955) or .80
 add_bm("Trim",loft([[(x,-.50+q*.5,zz-h),(x,-.43+q,zz-h),(x,-.43+q,zz+h),(x,-.50+q*.5,zz+h)] for x,zz,h,q in ((ax_-.012,.930,.016,.0),(.80,.938,.015,0),(.850,.950,.013,0))]),True,30)
 #---------------------------------------------------------------- door handles
@@ -219,12 +228,15 @@ for y0,y1,z0,z1 in ((.050,.262,.866,.872),(.986,1.198,.923,.929)):
         h=.0125 if 0<t<1 else .009; th=.010
         R.append([(x+lift+th*a,y,z+h*b) for a,b in ((-.9,-.8),(.3,-1),(1,-.45),(1,.45),(.3,1),(-.9,.8))])
     add_bm("Body",loft(R),True,45)
-    yc,zc=(y0+y1)/2,(z0+z1)/2; bm=BM(); P=[]
-    for i in range(18):
-        a=2*pi*i/18; y=yc+.062*math.cos(a); z=zc+.021*math.sin(a); P.append(bm.verts.new((outx(y,z)+.0012,y,z)))
-    cc=bm.verts.new((outx(yc,zc)+.0012,yc,zc))
-    for i in range(18): f=bm.faces.new((cc,P[i],P[(i+1)%18])); f.normal_update(); f.normal_flip() if f.normal.x<0 else None
-    add_bm("Trim",bm,True,40)
+    yc,zc=(y0+y1)/2,(z0+z1)/2; v_=[(outx(yc,zc)+.0012,yc,zc)]; n_=[Vector((1,0,0))]
+    for rr,tl in ((.55,.45),(1.,.75)):
+        for i in range(20):
+            a=2*pi*i/20; y=yc+.062*rr*math.cos(a); z=zc+.021*rr*math.sin(a); v_.append((outx(y,z)+.0012,y,z)); n_.append(Vector((1,-tl*math.cos(a)*.6,-tl*math.sin(a))).normalized())
+    f_=[(0,1+i,1+(i+1)%20) for i in range(20)]+[(1+i,21+i,21+(i+1)%20,1+(i+1)%20) for i in range(20)]   # painted scoop: shaded hollow behind the grip
+    g_=[]
+    for t in f_:
+        a,b,c_=[Vector(v_[i]) for i in t[:3]]; g_.append(t if (b-a).cross(c_-a).x>0 else t[::-1])
+    ms["Body"].add(v_,[tuple(n_[i]) for t in g_ for i in t],g_,True)
 #---------------------------------------------------------------- chrome belt strip under the side glass
 fl=max(PD["frames"]["loops"],key=lambda l:np.ptp(l[:,1])); 
 def belt(y):
@@ -245,8 +257,8 @@ for wy in WY:
     sw=TR_-RIMR; pr=[(RIMR+.004,xi+.012),(RIMR+.4*sw,xi+.001),(RIMR+.72*sw,xi+.003),(TR_-.010,xi+.012),(TR_,xi+.032)]
     for g in (.075,.1125,.150): pr+=[(TR_,xi+g-.004),(TR_-.006,xi+g-.003),(TR_-.006,xi+g+.003),(TR_,xi+g+.004)]
     pr+=[(TR_,XO-.032),(TR_-.010,XO-.012),(RIMR+.72*sw,XO-.003),(RIMR+.4*sw,XO-.001),(RIMR+.004,XO-.012)]
-    add_bm("Wheels",lathe(c,X,pr,40),True,35)
-    add_bm("Rims",lathe(c,X,[(RIMR-.002,xi+.013),(RIMR+.005,xi+.010),(RIMR+.005,xi+.018),(RIMR-.016,xi+.035),(RIMR-.022,XO-.050),(RIMR-.012,XO-.022),(RIMR+.003,XO-.0085),(RIMR+.007,XO-.0095),(RIMR+.007,XO-.015)],40),True,45)
+    add_bm("Wheels",lathe(c,X,pr,48),True,35)
+    add_bm("Rims",lathe(c,X,[(RIMR-.002,xi+.013),(RIMR+.005,xi+.010),(RIMR+.005,xi+.018),(RIMR-.016,xi+.035),(RIMR-.022,XO-.050),(RIMR-.012,XO-.022),(RIMR+.003,XO-.0085),(RIMR+.007,XO-.0095),(RIMR+.007,XO-.015)],48),True,45)
     # inner side of the barrel is seen through the spokes: single surface facing the axle
     hub=XO-.040; lipx=XO-.020
     for i in range(5):
