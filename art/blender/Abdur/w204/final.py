@@ -27,7 +27,12 @@ try:
     if LODN==0:
         r=b["stage_validate"](ID,spec,out); log.write(json.dumps({k:r[k] for k in("lod0_tris","dimensions","issues")})+"\n")
         bpy.ops.wm.save_as_mainfile(filepath=W+"/merc_c3_v2_w204_abdur.blend")
-    b["prepare_export_copy"](ID); extra=len(RG)*SEG*4; t=b["decimate_to"](b["LOD_MAX"][LODN]-extra) if LODN else b["decimate_to"](b["LOD0_MAX"])
+    def full_lod0():   # LOD0 ships untrimmed: even a 2% trim tears the hand-set shading normals
+        n=0
+        for o in bpy.context.scene.objects: o.data.calc_loop_triangles(); n+=len(o.data.loop_triangles)
+        assert n<=b["LOD0_MAX"],n
+        return n
+    b["prepare_export_copy"](ID); extra=len(RG)*SEG*4; t=b["decimate_to"](b["LOD_MAX"][LODN]-extra) if LODN else full_lod0()
     if LODN:
         import math
         o=bpy.data.objects["Chrome"]; bm=bmesh.new(); bm.from_mesh(o.data)

@@ -2081,3 +2081,9 @@ My guess, not proven: the gradient looks like one curved surface filling the vie
 
 Also on "abdur": a rebuilt Mersedez C3 (W204 shape) in art/export/Abdur/V5/MercC3_W204. It is a candidate only: not imported, old C3 untouched, nothing for you to do.
 Needs reply: no
+
+## 2026-12-19 15:30 New Mersedez C3 is in the place (saved as v568, not published)
+Replaced ReplicatedStorage.Assets.Nafis.Vehicles.MercC3 with the rebuilt W204 C3: same 16 part names and pivot, real size at 4 studs per metre. CarConfig is unchanged. Tested in Studio: garage preview, spawn, seating, drive and brake, with no errors from the car.
+Rollback: the old model is ServerStorage.OldCarSkins.MercC3_202612191518; move it back and rename it MercC3.
+Tip if you export cars: Blender's Decimate modifier damages custom shading normals even on a 2% trim, which shows as small dark specks. Export LOD0 untrimmed when it fits the budget.
+Needs reply: no
