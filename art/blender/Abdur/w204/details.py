@@ -91,13 +91,15 @@ for q in lo_:
     if best is not None and best[0][2]-q[2]>.0015: F_.append((best[0]+np.array([0,0,.0015]),q,best[1]))
 say("hood skirt",len(F_),[(round(a[0],3),round(a[2],3),round(b[2],3),round(a[1]-b[1],3)) for a,b,_ in F_][::3])
 if len(F_)>1:
+    bl=lambda a,b:(lambda m:m/np.linalg.norm(m))(a*.7+b*.3)
+    F_=[(F_[0][0]+np.array([-.013,0,0]),F_[0][1]+np.array([-.013,0,-.004]),F_[0][2])]+F_
     n_=np.array([c for _,_,c in F_]); A_=np.array([a for a,_,_ in F_]); B_=np.array([b for _,b,_ in F_]); k=len(F_)
     s_=np.cross(np.gradient(A_,axis=0),B_-A_); s_*=np.where(s_[:,1]>0,-1,1)[:,None]; s_/=np.linalg.norm(s_,axis=1)[:,None]+1e-12
     C_=B_-s_*.012+np.array([0,.0,.002]); v_=np.vstack([A_,B_,C_]); f_=[];nn_=[]
     for i in range(k-1):
         if A_[i+1][0]-A_[i][0]>.05: continue
         for (p,q,r_,t_),m0,m1 in (((i,i+1,k+i+1,k+i),s_[i],s_[i+1]),((k+i,k+i+1,2*k+i+1,2*k+i),np.array([0,0,-1.]),np.array([0,0,-1.]))):
-            g=np.cross(v_[q]-v_[p],v_[t_]-v_[p]); o_=[(p,m0),(q,m1),(r_,m1),(t_,m0)]
+            g=np.cross(v_[q]-v_[p],v_[t_]-v_[p]); o_=[(p,n_[i] if p<k else m0),(q,n_[i+1] if p<k else m1),(r_,bl(n_[i+1],m1) if p<k else m1),(t_,bl(n_[i],m0) if p<k else m0)]
             if (g*m0).sum()<0: o_=o_[::-1]
             f_.append(tuple(x for x,_ in o_)); nn_+=[tuple(m) for _,m in o_]
     ms["Body"].add(v_,nn_,f_,True)
@@ -308,28 +310,22 @@ R=[]
 for y,h,w in ((1.000,.004,.004),(1.035,.020,.014),(1.075,.042,.019),(1.110,.056,.017),(1.130,.052,.011),(1.140,.030,.006)):
     zb_=(outz(.001,y) or 1.4)-.003; R.append([(-w,y,zb_),(w,y,zb_),(w*.45,y,zb_+h*.33),(0,y,zb_+h*.47),(-w*.45,y,zb_+h*.33)])
 add_bm("Body",loft(R),False,50)
-FONT=dict(M="10001 11011 10101 10101 10001 10001 10001",R="11110 10001 10001 11110 10100 10010 10001",Z="11111 00001 00010 00100 01000 10000 11111",C="01111 10000 10000 10000 10000 10000 01111",H="10001 10001 10001 11111 10001 10001 10001",Y="10001 10001 01010 00100 00100 00100 00100")
-FONT.update({"3":"11110 00001 00001 01110 00001 00001 11110","7":"11111 00001 00010 00100 00100 00100 00100"," ":"00000 "*7})
+GLY=dict(M=[[(.1,0),(.1,1)],[(.14,.93),(.5,.40),(.86,.93)],[(.9,1),(.9,0)]],Z=[[(.04,.925),(.90,.925),(.10,.075),(.96,.075)]],
+ R=[[(.1,0),(.1,.925),(.60,.925),(.80,.86),(.89,.72),(.80,.57),(.60,.50),(.19,.50)],[(.50,.50),(.88,0)]],
+ C=[[(.90,.76),(.78,.89),(.55,.93),(.30,.88),(.13,.70),(.10,.50),(.13,.30),(.30,.12),(.55,.07),(.78,.11),(.90,.24)]])
+GLY.update({"3":[[(.10,.80),(.25,.91),(.50,.93),(.75,.88),(.86,.73),(.74,.57),(.42,.52)],[(.42,.52),(.76,.47),(.90,.28),(.77,.12),(.50,.07),(.24,.09),(.08,.22)]],"7":[[(.04,.925),(.90,.925),(.60,.50),(.38,0)]]," ":[]})
 def text(part,s,x0,z0,px,py,yf,lift):
-    """Flat block letters read from behind the car (they run from +x to -x). Runs of pixels never overlap."""
-    bm=BM(); n=len(s)*6-1; ox=x0+n*px/2
+    """Stroked letters read from behind the car (they run from +x to -x), with mitred corners."""
+    bm=BM(); n=len(s)*6-1; ox=x0+n*px/2; w=px*.56
     for c_,ch in enumerate(s):
-        rows=FONT[ch].split() if ch!=" " else ["00000"]*7; used=set()
-        for r in range(7):
-            i=0
-            while i<5:
-                if rows[r][i]=="1" and (r,i) not in used:
-                    j=i
-                    while j+1<5 and rows[r][j+1]=="1" and (r,j+1) not in used: j+=1
-                    r2=r
-                    if i==j:      # single pixels grow into tall strokes
-                        while r2+1<7 and rows[r2+1][i]=="1" and (i==0 or rows[r2+1][i-1]=="0") and (i==4 or rows[r2+1][i+1]=="0"): r2+=1
-                    used|={(a,b) for a in range(r,r2+1) for b in range(i,j+1)}
-                    xa,xb=ox-(c_*6+i)*px,ox-(c_*6+j+1)*px; za,zb=z0+(3.5-r)*py,z0+(3.5-r2-1)*py
-                    f=bm.faces.new([bm.verts.new((x,yf(x,z)+lift,z)) for x,z in ((xa,za),(xb,za),(xb,zb),(xa,zb))]); f.normal_update()
-                    if f.normal.y<0: f.normal_flip()
-                    i=j+1
-                else: i+=1
+        for L in GLY[ch]:
+            P=[np.array([(c_*6+a*5)*px,(b-.5)*7*py]) for a,b in L]; D=[(q-p)/np.linalg.norm(q-p) for p,q in zip(P,P[1:])]; row=[]
+            for i,p in enumerate(P):
+                a=D[max(i-1,0)]; b=D[min(i,len(D)-1)]; na,nb=np.array([-a[1],a[0]]),np.array([-b[1],b[0]]); m=na+nb; m=m/max((m*na).sum(),.55)
+                row.append([bm.verts.new((ox-q[0],yf(ox-q[0],z0+q[1])+lift,z0+q[1])) for q in (p+m*w,p-m*w)])
+            for u,v in zip(row,row[1:]):
+                f=bm.faces.new((u[0],u[1],v[1],v[0])); f.normal_update()
+                if f.normal.y<0: f.normal_flip()
     add_bm(part,bm,False,5)
 text("Trim","MRZ 737",0,zp,.0092,.0098,lambda x,z:yp+.004,.003)
 text("Chrome","C3",-.43,.955,.0078,.0066,rear_y,.0035)
