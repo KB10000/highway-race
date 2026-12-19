@@ -19,9 +19,9 @@ try:
     bpy.ops.mesh.primitive_plane_add(size=60); f=bpy.context.object; fm=bpy.data.materials.new("f"); fm.use_nodes=True; i=fm.node_tree.nodes["Principled BSDF"].inputs; i["Base Color"].default_value=(.13,.135,.14,1); i["Roughness"].default_value=.55; f.data.materials.append(fm)
     for loc,sz,en in (((0,0,5),(3,6),420),((6,-4,3),(2,5),300),((-6,-3,3),(2,5),160),((4,6,3),(3,4),260)):
         l=bpy.data.lights.new("a","AREA"); l.shape="RECTANGLE"; l.size,l.size_y=sz; l.energy=en; o=bpy.data.objects.new("a",l); o.location=loc; o.rotation_euler=(Vector((0,0,.6))-Vector(loc)).to_track_quat("-Z","Y").to_euler(); s.collection.objects.link(o)
-    VW=dict(front=((4.4,-6.0,1.55),(0.05,-.15,.62),50),rear=((4.6,6.2,1.9),(0,.2,.62),50),side=((9.5,.12,1.1),(0,.12,.68),58),nose=((1.1,-6.2,1.0),(.05,-1.2,.60),62),cabin=((.02,.62,1.23),(.16,-.9,.80),19),tail=((2.2,5.6,1.3),(.1,1.4,.68),60))
+    VW=dict(front=((4.4,-6.0,1.55),(0.05,-.15,.62),50),rear=((4.6,6.2,1.9),(0,.2,.62),50),side=((9.5,.12,1.1),(0,.12,.68),58),nose=((1.1,-6.2,1.0),(.05,-1.2,.60),62),cabin=((.02,.62,1.23),(.16,-.9,.80),19),seats=((.0,-.62,1.22),(.02,.9,.62),18),tail=((2.2,5.6,1.3),(.1,1.4,.68),60))
     cam=bpy.data.objects.new("c",bpy.data.cameras.new("c")); s.collection.objects.link(cam); s.camera=cam; l,t,fl=VW[V]; cam.location=l; cam.rotation_euler=(Vector(t)-Vector(l)).to_track_quat("-Z","Y").to_euler(); cam.data.lens=fl; cam.data.clip_start=.02
-    if V=="cabin":
+    if V in("cabin","seats"):
         l=bpy.data.lights.new("p","POINT"); l.energy=14; l.shadow_soft_size=.3; o=bpy.data.objects.new("p",l); o.location=(0,.2,1.28); s.collection.objects.link(o)
     s.render.filepath=f"{W}/be_{V}.png"; bpy.ops.render.render(write_still=True)
 except Exception: log.write(traceback.format_exc())

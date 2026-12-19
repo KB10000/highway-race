@@ -10,51 +10,62 @@ def rbox(c,s,r=.008,part="Interior",ang=32,rot=None):
     if r: bmesh.ops.bevel(bm,geom=bm.edges[:],offset=min(r,min(s)*.45),segments=1,affect="EDGES",profile=.5)
     if rot: bmesh.ops.transform(bm,matrix=Matrix.Rotation(rot,4,"X"),verts=bm.verts[:])
     bmesh.ops.translate(bm,vec=Vector(c),verts=bm.verts[:]); add_bm(part,bm,False,ang)
-def seat(cx,hw,y0,prof_f,prof_b,ztop,bol,xs):
-    """prof_f: front/top line from the cushion nose up the backrest; prof_b: back line down again."""
-    rings=[]
-    for t in xs:
-        a=abs(t); edge=max(0,(a-.86)/.14); b=bol*max(0,min(1,(a-.48)/.22))*(1-.75*edge); ring=[]
-        for k,(y,z,ny,nz) in enumerate(prof_f):
-            w=1-.55*max(0,z-(ztop-.22))/.22*.45
-            ring.append((cx+hw*t*w,y0+y+ny*(b-.020*edge),z+nz*(b-.020*edge)))
-        for y,z in prof_b:
-            w=1-.55*max(0,z-(ztop-.22))/.22*.45; ring.append((cx+hw*t*w,y0+y-.012*edge,z))
-        rings.append(ring)
-    add_bm("Interior",loft(rings),False,48)
-FR=[(-.245,.36,-1,0),(-.255,.45,-1,0),(-.235,.505,-.6,.8),(-.15,.527,0,1),(.02,.520,0,1),(.17,.500,0,1),(.245,.515,-.6,.7),(.285,.60,-1,.1),(.318,.72,-1,0),(.352,.85,-1,0),(.388,.97,-1,0),(.415,1.045,-.8,0)]
-BK=[(.455,1.065),(.505,1.035),(.485,.86),(.452,.66),(.415,.48),(.36,.37),(.05,.345)]
-XT=(-1,-.93,-.80,-.64,-.50,-.22,.22,.50,.64,.80,.93,1)
-def headrest(cx,y,z,w=.125,h=.085,d=.045):
+UF=(-1,-.97,-.88,-.74,-.62,-.565,-.51,-.26,0,.26,.51,.565,.62,.74,.88,.97,1); UB=(.94,.5,-.5,-.94)
+def pillow(cx,hw,rows,bol):
+    """Upholstered panel. rows: (y,z, ny,nz, width, front depth, back depth, bolster, pleat). Seams sit at the edge of the centre insert."""
     R=[]
-    for t in (-1,-.86,-.4,.4,.86,1):
-        e=1 if abs(t)<.5 else (.90 if abs(t)<.9 else .62)
-        R.append([(cx+w*t,y+d*math.cos(a)*(e if e<.7 else 1)+.10*h*math.sin(a),z+h*e*math.sin(a)) for a in np.linspace(0,2*pi,12,False)])
-    add_bm("Interior",loft(R),False,60)
+    for y,z,ny,nz,wk,tf,tb,bk,pl in rows:
+        r=[]
+        for u in UF:
+            a=abs(u); d=tf*max(0,1-a**7)**.5
+            if .60<a<.99: d+=bol*bk*math.sin(pi*(a-.60)/.40)**.8*(1 if a<.80 else .9)
+            if abs(a-.565)<.01: d-=.007
+            if a<.52: d+=pl
+            r.append((cx+hw*wk*u,y+ny*d,z+nz*d))
+        for u in UB: d=-tb*(1-abs(u)**5)**.5; r.append((cx+hw*wk*u,y+ny*d,z+nz*d))
+        R.append(r)
+    add_bm("Interior",loft(R),False,62)
+def lerp(t,xs,ys_): return float(np.interp(t,xs,ys_))
+def backrest(cx,hw,p0,p1,bol,deep=1.,pleats=3):
+    T=Vector((0,p1[0]-p0[0],p1[1]-p0[1])); L_=T.length; T/=L_; ny,nz=-T.z,T.y; S=[0,.03,.10]+[.10+.62*(i+1)/(2*pleats) for i in range(2*pleats)]+[.80,.88,.94,.98,1.]; rows=[]
+    for i,s in enumerate(S):
+        wk=lerp(s,[0,.12,.45,.70,.86,.95,1],[.90,.98,1,.95,.86,.74,.60]); cap=lerp(s,[0,.03,.10,.86,.94,.98,1],[.45,.80,1,1,.82,.55,.20]); pl=(-.009 if 3<=i<3+2*pleats and (i-3)%2==0 else .002) if .08<s<.75 else 0
+        rows.append((p0[0]+T.y*L_*s,p0[1]+T.z*L_*s,ny,nz,wk,(.062+.012*math.exp(-((s-.30)/.16)**2))*cap*deep,.050*cap*deep,lerp(s,[0,.1,.6,.85,1],[.6,1,.95,.35,0]),pl))
+    pillow(cx,hw,rows,bol)
+def cushion(cx,hw,y0,y1,z0,z1,bol,top=.072,bot=.080,pleats=2):
+    S=[0,.02,.07,.14]+[.14+.70*(i+1)/(2*pleats) for i in range(2*pleats)]+[.93,1.]; rows=[]
+    for i,s in enumerate(S):
+        cap=lerp(s,[0,.02,.07,.14,.93,1],[.25,.62,.90,1,.95,.5]); pl=(-.009 if 4<=i<4+2*pleats and (i-4)%2==0 else .002) if .12<s<.88 else 0
+        rows.append((y0+(y1-y0)*s,z0+(z1-z0)*s,0,1,lerp(s,[0,.07,.3,1],[.90,.97,1,.97]),top*cap,bot*cap,lerp(s,[0,.2,.8,1],[.3,1,1,.6]),pl))
+    pillow(cx,hw,rows,bol)
+def headrest(cx,y,z,w=.125,h=.080,d=.046):
+    R=[]
+    for t in (-1,-.92,-.6,0,.6,.92,1):
+        e=max(.40,(1-abs(t)**5)**.45); R.append([(cx+w*t,y+d*e*math.copysign(abs(math.cos(a))**.75,math.cos(a))+.12*h*math.sin(a),z+h*(.55+.45*e)*math.copysign(abs(math.sin(a))**.75,math.sin(a))) for a in np.linspace(0,2*pi,12,False)])
+    add_bm("Interior",loft(R),False,62)
 for s in (1,-1):
-    seat(s*XS,.252,0,FR,BK,1.065,.042,XT); headrest(s*XS,.470,1.150)
-    for q in (-.05,.05): add_bm("InteriorTrim",lathe((s*XS+q,.462,1.04),(0,.06,1),[(.006,0),(.006,.05)],6))
-    for q in (-.17,.17): rbox((s*XS+q,.06,.322),(.03,.44,.03),0,"Trim")
-# rear bench: one moulded piece with three places
-RF=[(.655,.36,-1,0),(.650,.46,-1,0),(.675,.500,-.6,.8),(.78,.512,0,1),(.95,.492,0,1),(1.06,.495,0,1),(1.10,.55,-.8,.4),(1.145,.70,-1,0),(1.20,.86,-1,0),(1.245,.965,-.8,.3)]
-RB=[(1.30,.975),(1.335,.955),(1.28,.70),(1.24,.36)]
-rings=[]
-for t in np.linspace(-1,1,19):
-    x=.572*t; a=abs(x); e=max(0,(a-.52)/.052); b=.026*(max(0,1-abs(a-.19)/.05)+max(0,min(1,(a-.46)/.05))*(1-e))
-    rings.append([(x,y+ny*(b-.02*e),z+nz*(b-.02*e)) for y,z,ny,nz in RF]+[(x,y,z) for y,z in RB])
-add_bm("Interior",loft(rings),False,48)
-for x in (-.36,0,.36): headrest(x,1.285,1.040 if x else 1.020,.115,.065,.040)
+    cushion(s*XS,.250,-.255,.238,.452,.436,.036); backrest(s*XS,.245,(.322,.470),(.474,1.078),.044); headrest(s*XS,.478,1.172)
+    for q in (-.05,.05): add_bm("InteriorTrim",lathe((s*XS+q,.474,1.050),(0,.06,1),[(.006,0),(.006,.048)],8))
+    for q in (-.17,.17): rbox((s*XS+q,.06,.325),(.03,.44,.03),0,"Trim")
+    rbox((s*(XS+.262),-.010,.395),(.014,.380,.060),.004,"Trim"); rbox((s*(XS+.271),-.080,.405),(.006,.070,.018),.002,"InteriorTrim")   # side trim, seat switch
+    rbox((s*(XS-.270),.215,.480),(.014,.030,.090),.003,"Trim")   # belt buckle
+# rear bench: two shaped places and a narrow middle
+for x,w in ((.375,.195),(-.375,.195),(0,.172)):
+    cushion(x,w,.655,1.085,.440,.425,.016,.070,.070,1); backrest(x,w,(1.170,.490),(1.285,.985),.018,.85,1)
+for x in (-.375,0,.375): headrest(x,1.300,1.072 if x else 1.056,.112,.058,.036)
+rbox((0,.935,.330),(1.14,.480,.060),.004)   # bench base and the panel behind the seat backs
+add_bm("Interior",loft([[(x,1.186,.300),(x,1.326,.944),(x,1.338,.944),(x,1.198,.300)] for x in (-.572,.572)]),False,20)
 R=[]
 for x in np.linspace(-.60,.60,7):
     ye=1.64-.10*(x/.6)**2; R.append([(x,1.30,.950),(x,1.30,.965),(x,ye,.965),(x,ye,.950)])
 add_bm("Interior",loft(R),False,30)
 # floor, firewall
-rbox((0,.10,.285),(1.50,1.90,.02),0); 
-for y0,y1,xw in ((-.985,-.80,.60),): rbox((0,(y0+y1)/2-.0,.60),(1.16,.02,.62),0)
+rbox((0,.075,.285),(1.50,1.96,.02),0); 
 # dash pad + lower dash, lofted across the car
 def dash(x):
     a=abs(x)/.70; k=.045*a*a; zt=-.030*a*a
-    return [(-.90+k,.880+zt),(-.80+k,.962+zt),(-.66+k,.990+zt),(-.555+k,.985+zt),(-.505+k,.962+zt),(-.488+k,.915+zt),(-.492+k,.838),(-.478+k,.826),(-.478+k,.800),(-.496+k,.790),(-.470+k,.700),(-.520+k,.600),(-.66,.570),(-.90+k,.570)]
+    D=[(-.90+k,.880+zt),(-.80+k,.962+zt),(-.66+k,.990+zt),(-.555+k,.985+zt),(-.505+k,.962+zt),(-.488+k,.915+zt),(-.492+k,.838),(-.478+k,.826),(-.478+k,.800),(-.496+k,.790),(-.470+k,.700),(-.520+k,.600),(-.66,.570),(-.90+k,.570)]
+    return [(y-(.036 if .17<x<.58 and 3<=i<=6 else 0),z) for i,(y,z) in enumerate(D)]   # recess for the instruments
 xd=[.70,.685,.60,.45,.30,.15,0,-.15,-.30,-.45,-.60,-.685,-.70]
 add_bm("Interior",loft([[(x,y+(.012 if abs(x)>.69 else 0),z-(.010 if abs(x)>.69 else 0)) for y,z in dash(x)] for x in xd]),False,38)
 def dy(x,i): return dash(x)[i][0]
@@ -69,8 +80,8 @@ for s in (1,-1): vent(s*.610,.872,.105,.058,dy(.61,6)+.002)
 # instrument hood with three dials
 wx=XS-.028
 R=[]
-for t in np.linspace(-1,1,11):
-    x=wx+.190*t; h=.058*math.sqrt(max(0,1-(t*.97)**2)); R.append([(x,-.640,.955),(x,-.640,.968+h*.8),(x,-.500,.966+h),(x,-.482,.960+h*.93),(x,-.494,.950+h*.85),(x,-.560,.940)])
+for t in (-1,-.97,-.9,-.75,-.5,-.25,0,.25,.5,.75,.9,.97,1):
+    x=wx+.190*t; h=.058*math.sqrt(max(0,1-(t*.97)**2)); e=max(.12,(1-abs(t)**5)**.5); R.append([(x,-.585+(y+.585)*e,z) for x,y,z in ((x,-.640,.955),(x,-.640,.968+h*.8),(x,-.500,.966+h),(x,-.482,.960+h*.93),(x,-.494,.950+h*.85),(x,-.560,.940))])
 add_bm("Interior",loft(R),False,50)
 bm=BM(); P=[]
 for i in range(24):
@@ -112,7 +123,8 @@ for i in range(36):
 bm=loft(R+[R[0]],False,False); bmesh.ops.remove_doubles(bm,verts=bm.verts[:],dist=1e-6); bmesh.ops.recalc_face_normals(bm,faces=bm.faces[:]); add_bm("Interior",bm,False,70)
 def P_(x,y,n): return tuple(C+ux*x+uy*y+N_*n)
 hubp=[(-.078,.040),(-.060,.058),(.060,.058),(.078,.040),(.070,-.025),(.032,-.070),(-.032,-.070),(-.070,-.025)]
-add_bm("Interior",loft([[P_(x*k,y*k,n) for x,y in hubp] for k,n in ((.90,-.040),(1,-.030),(1,-.006),(.88,.006))]),False,35)
+hp=spl(hubp+[hubp[0]],25)[:-1]
+add_bm("Interior",loft([[P_(x*k,y*k,n) for x,y in hp] for k,n in ((.90,-.040),(1,-.030),(1,-.010),(.96,-.001),(.86,.005))]),False,50)
 for s in (1,-1): add_bm("InteriorTrim",loft([[P_(s*x,y,n) for y,n in ((h0,-.018),(h1,-.018),(h1,-.004),(h0,-.004))] for x,h0,h1 in ((.070,-.018,.040),(.168,.000,.030))]),False,30)
 add_bm("InteriorTrim",loft([[P_(x,y,n) for x,n in ((-w,-.018),(w,-.018),(w,-.004),(-w,-.004))] for y,w in ((-.064,.026),(-.168,.034))]),False,30)
 star(C+N_*.0075+uy*.004,N_,.020,.003,.003,"Chrome",(.021,.0245,.004))
@@ -135,6 +147,39 @@ for s in (1,-1):
         add_bm("Interior",loft(R),False,35)
         y=ym+.02; x=inner(y)-.060; rbox((s*(x-.010),y,.735),(.018,.085,.016),.004,"InteriorTrim")
         y=ym-.02; x=inner(y)-.061; add_bm("Screens",lathe((s*x,y,.42),(-s,0,0),[(.062,-.004),(.062,.004),(.052,.006)],18,False,True),False,40)
+#------------------------------------------------ second pass: footwells, belts, switches, dial marks
+rbox((0,-.880,.60),(1.16,.012,.60),0)
+add_bm("Interior",loft([[(x,-.640,.297),(x,-.640,.300),(x,-.868,.500),(x,-.874,.500)] for x in (-.700,.700)]),False,20)   # sloping toe board
+for s in (1,-1):
+    rbox((s*.712,-.760,.545),(.016,.290,.480),.004)   # kick panels close the footwell sides
+    rbox((s*.752,-.611,.590),(.096,.010,.560),0)   # closes the slot between kick panel and door card
+    rbox((s*XS,-.450,.2995),(.400,.330,.006),.002,"Trim"); rbox((s*XS,.500,.2995),(.400,.240,.006),.002,"Trim")   # mats
+    # centre pillar cover, belt and its guide
+    cx_=inner(.370)-.040; u0,u1=(outx(.370,1.02) or .75)-.048,(outx(.370,1.25) or .62)-.048; px=lambda z:float(np.interp(z,[.31,.82,.93,1.02,1.25,1.30],[cx_,cx_,(cx_+u0)/2+.004,u0,u1,u1-.02])); R=[]; zz=[.31,.55,.82,.88,.93,1.02,1.13,1.25]
+    for z in zz: x=px(z); R.append([(s*x,.334,z),(s*x,.406,z),(s*(x+.012),.406,z),(s*(x+.012),.334,z)])
+    add_bm("Interior",loft(R),False,30); R=[]
+    for z in zz[1:-1]: x=px(z)-.004; R.append([(s*x,.347,z),(s*x,.393,z),(s*(x-.002),.393,z),(s*(x-.002),.347,z)])
+    add_bm("Trim",loft(R),False,30); x=px(zz[-2])-.010; rbox((s*x,.370,zz[-2]),(.014,.062,.030),.004,"Interior")
+    # window switches and lower door pockets
+    for k in range(2 if s>0 else 1): y=-.30+.055*k; x=inner(y)-.094; rbox((s*x,y,.6805),(.026,.040,.005),.001,"Screens")
+    for y0,y1 in ((-.36,.27),(.47,.80)):
+        R=[]
+        for y in np.linspace(y0,y1,5):
+            x=inner(y)-.0655; k=.034*min(1,4*(y-y0)/(y1-y0)+.2,4*(y1-y)/(y1-y0)+.2); R.append([(s*x,y,.335),(s*(x-k*.8),y,.340),(s*(x-k),y,.440),(s*(x-k+.006),y,.446),(s*x,y,.446)])
+        add_bm("Interior",loft(R),False,40)
+rbox((wx+.145,-.735,.395),(.055,.016,.150),.003,"Trim",30,-.70)   # foot rest
+rbox((0,.4425,.440),(.120,.005,.060),.001,"Screens")   # rear air outlet
+for k in (-1,0,1): rbox((0,.4460,.440+k*.015),(.112,.002,.003),0,"InteriorTrim")
+for z in (.700,): 
+    for q in np.linspace(-.092,.092,7): rbox((q,stackz(z)+.002,z),(.019,.006,.011),0,"Screens",30,.29)
+for q,r,n in ((-.112,.044,9),(0,.056,13),(.112,.044,9)):   # dial marks
+    bm=BM(); A_=Vector((0,1,.15)).normalized(); X_=Vector((1,0,0)); Y_=A_.cross(X_).normalized(); Y_=Y_ if Y_.z>0 else -Y_; C_=Vector((wx+q,-.479,.931))+A_*.0035
+    for i in range(n):
+        a=math.radians(225-270*i/(n-1)); e=-X_*math.cos(a)+Y_*math.sin(a); g=A_.cross(e).normalized(); w=.0013 if i%2 else .0020; f=bm.faces.new([bm.verts.new(C_+e*rr+g*ww) for rr,ww in ((r*.72,-w),(r*.72,w),(r*.84,w),(r*.84,-w))]); f.normal_update()
+        if f.normal.dot(A_)<0: f.normal_flip()
+    add_bm("InteriorTrim",bm,False,5)
+for s in (1,-1):   # wheel buttons
+    for k in (0,1): add_bm("Screens",loft([[P_(s*x,y+.016*k-.004,n) for y,n in ((.001,-.0035),(.013,-.0035),(.013,-.0005),(.001,-.0005))] for x in (.088,.122)]),False,20)
 # headlining and inner pillars: the roof and upper side seen from inside
 def lining(n,keep,off=.013):
     d=PD[n]; v=np.array(d["v"]); nn=np.array(d["n"]); o=0; half=len(d["f"]); F_=[];acc=np.zeros_like(v); cnt=0

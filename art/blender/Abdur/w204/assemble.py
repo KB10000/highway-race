@@ -27,13 +27,14 @@ try:
       zq=((1,.25,.1),(.8,1.75,.6),.5,.6),zhc=((.3,-1,.3),(.48,-1.95,.74),.4,.6),
       zbad=((0,-1,.1),(0,-2,.64),.34,.6),ztr=((.25,1,.45),(.35,2.2,.95),1.0,.6),zcr=((.2,-1,.25),(.25,-2.1,.52),.8,.6),zcow=((.15,-1,.6),(.1,-.9,.95),1.6,.5),zst=((0,1,.5),(.36,-.4,.9),.5,.6),
       zmk=((0,1,.15),(0,2.3,.93),.36,.6),zmir=((.5,-1,.2),(.9,-.45,1.0),.6,.6),zmr2=((.4,1,.1),(.9,-.45,1.0),.6,.6),zfw=((1,-.2,.1),(.85,-1.38,.4),1.1,.6),zsill=((1,0,.25),(.85,0,.3),1.9,.35),zroof=((.5,-.6,1),(.3,.2,1.4),2.0,.6),zcor=((1,-.9,.15),(.8,-1.8,.45),1.0,.6),zrc=((1,.9,.15),(.8,1.95,.5),1.1,.6),zex=((.3,1,.05),(.4,2.3,.4),1.2,.5),zbp=((1,-.3,.3),(.75,.25,1.1),1.3,.6),
+      cst=((-.9,-1,.6),(-.35,.15,.75),1.2,.8),cft=((-.2,1,.5),(.38,-.65,.6),1.0,.7),cdr=((-1,.1,.25),(.7,.0,.7),1.7,.6),cbk=((0,-1,.8),(0,1.0,.75),1.5,.7),
       zlip=((.45,-1,.12),(.45,-2.0,.28),.8,.5),cab2=((.75,-.45,.75),(0,.3,.7),2.3,.6),
       zf=((.45,-1,.12),(.35,-1.9,.55),1.7,.62),zr=((.45,1,.2),(.35,2.0,.7),1.7,.62),zs=((1,-.15,.12),(.8,0,.85),2.4,.5),zarch=((1,-.1,.05),(.8,1.3,.5),1.6,.6),zlamp=((.5,-1,.1),(.6,-1.9,.68),.7,.6),ztail=((.8,1,.15),(.65,2.1,.78),.8,.6),zgrille=((0,-1,.1),(0,-2,.62),1.1,.5),cab=((0,1,.42),(0,-.4,.8),1.6,.6),drv=((-.35,1,.35),(.3,-.35,.85),1.2,.6))
     for n in VIEWS:
         d,c,sc,asp=VW[n]; d=Vector(d).normalized(); c=Vector(c); s.render.resolution_x=1400; s.render.resolution_y=int(1400*asp)
         cam.location=c+d*12; cam.rotation_euler=(-d).to_track_quat("-Z","Y").to_euler()
         if n=="top": cam.rotation_euler=(0,0,math.pi/2)
-        hid=[o for o in bpy.data.objects if n in("cab","drv","cab2") and o.name in("Glass","Body","Trim","Lining","Mirrors")]
+        hid=[o for o in bpy.data.objects if n in("cab","drv","cab2","cst","cft","cdr","cbk") and o.name in("Glass","Body","Trim","Lining","Mirrors")]
         for o in hid: o.hide_render=True
         cam.data.type="ORTHO"; cam.data.ortho_scale=sc; s.render.filepath=f"{W}/v_{n}.png"; bpy.ops.render.render(write_still=True)
         for o in hid: o.hide_render=False

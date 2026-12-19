@@ -30,16 +30,14 @@ def lathe(c,ax,prof,seg=24,cap0=False,cap1=False,bm=None):
     x,y,z=basis(ax); c=Vector(c)
     return loft([[c+z*h+(x*math.cos(2*pi*i/seg)+y*math.sin(2*pi*i/seg))*r for i in range(seg)] for r,h in prof],cap0,cap1,bm=bm)
 def star(c,ax,r,w,h,part,ring=None,up=None):
-    """Our own badge: a sharp M whose centre point plunges to the rim, plus an optional ring. (Name kept for the callers.)"""
-    x,y,z=basis(ax); c=Vector(c); bm=BM()
-    O=[(-.80,-.46),(-.46,-.46),(-.46,.10),(0,-.84),(.46,.10),(.46,-.46),(.80,-.46),(.66,.64),(.40,.64),(0,-.22),(-.40,.64),(-.66,.64)]
-    top=[bm.verts.new(c+(x*a+y*b)*r+z*h) for a,b in O]; bot=[bm.verts.new(c+(x*a+y*b)*r) for a,b in O]
-    for f in ((0,1,2,10,11),(2,3,9,10),(3,4,8,9),(4,5,6,7,8)):
-        q=bm.faces.new([top[i] for i in f]); q.normal_update()
-        if q.normal.dot(z)<0: q.normal_flip()
+    """Three long points like the classic star, but with three short points between them: close in spirit, not a copy."""
+    x,y,z=basis(ax); c=Vector(c); bm=BM(); top=bm.verts.new(c+z*h); P=[]
     for i in range(12):
-        j=(i+1)%12; q=bm.faces.new((bot[i],bot[j],top[j],top[i])); q.normal_update(); e=Vector(top[j].co)-Vector(top[i].co)
-        if q.normal.dot(e.cross(z))<0: q.normal_flip()
+        a=pi/2+pi*i/6; q=r*.97 if i%4==0 else r*.27 if i%4==2 else r*.155
+        P.append(bm.verts.new(c+(x*math.cos(a)+y*math.sin(a))*q+z*(h*.10)))
+    for i in range(12):
+        f=bm.faces.new((top,P[i],P[(i+1)%12])); f.normal_update()
+        if f.normal.dot(z)<0: f.normal_flip()
     add_bm(part,bm,False,5)
     if ring:
         r0,r1,d=ring; add_bm(part,lathe(c,ax,[(r0,-.002),(r0,d*.7),((r0+r1)/2,d),(r1,d*.7),(r1,-.002)],28),False,50)
@@ -205,9 +203,9 @@ def rrect(x,y0,y1,z0,z1,r,seg=4):
         for i in range(seg+1): a=a0+pi/2*i/seg; P.append((x,cy+r*math.cos(a),cz+r*math.sin(a)))
     return P
 sec=[(.812,-.470,-.385,.952,1.066,.030),(.830,-.505,-.376,.944,1.082,.036),(.875,-.540,-.368,.938,1.096,.046),(.930,-.552,-.365,.938,1.100,.050),(.985,-.535,-.362,.945,1.092,.048),(1.015,-.500,-.362,.958,1.076,.040),(1.030,-.455,-.370,.980,1.052,.028)]
-bm=loft([rrect(*s,6) for s in spl(sec,15)]); lo=BM()
+bm=loft([rrect(*s,5) for s in spl(sec,12)]); lo=BM()
 add_bm("Mirrors",bm,True,38)
-add_bm("Trim",loft([rrect(x,y0+.012,y1-.004,z0-.010,z0+.030,.014) for x,y0,y1,z0,z1,r in spl(sec,15)[2:-2]]),True,40)
+add_bm("Trim",loft([rrect(x,y0+.012,y1-.004,z0-.010,z0+.030,.014) for x,y0,y1,z0,z1,r in spl(sec,12)[1:-1]]),True,40)
 H_=spl(sec,41); H_=[h for h in H_ if .842<=h[0]<=1.012]; R=[]
 for i,(x,y0,y1,z0,z1,r) in enumerate(H_[::3]+[H_[-1]]):
     t=(x-.842)/.170; k=.72+.28*max(0.,1-abs(2*t-1)**5)**.5; m=(z0+z1)/2; h=((z1-z0)/2-r*.72)*k; R.append([(x,y1-.003,m-h),(x,y1-.003,m+h),(x,y1+.003,m+h-.003),(x,y1+.003,m-h+.003)])   # glass stays inside the flat back of the housing
@@ -257,8 +255,8 @@ for wy in WY:
     sw=TR_-RIMR; pr=[(RIMR+.004,xi+.012),(RIMR+.4*sw,xi+.001),(RIMR+.72*sw,xi+.003),(TR_-.010,xi+.012),(TR_,xi+.032)]
     for g in (.075,.1125,.150): pr+=[(TR_,xi+g-.004),(TR_-.006,xi+g-.003),(TR_-.006,xi+g+.003),(TR_,xi+g+.004)]
     pr+=[(TR_,XO-.032),(TR_-.010,XO-.012),(RIMR+.72*sw,XO-.003),(RIMR+.4*sw,XO-.001),(RIMR+.004,XO-.012)]
-    add_bm("Wheels",lathe(c,X,pr,48),True,35)
-    add_bm("Rims",lathe(c,X,[(RIMR-.002,xi+.013),(RIMR+.005,xi+.010),(RIMR+.005,xi+.018),(RIMR-.016,xi+.035),(RIMR-.022,XO-.050),(RIMR-.012,XO-.022),(RIMR+.003,XO-.0085),(RIMR+.007,XO-.0095),(RIMR+.007,XO-.015)],48),True,45)
+    add_bm("Wheels",lathe(c,X,pr,40),True,35)
+    add_bm("Rims",lathe(c,X,[(RIMR-.002,xi+.013),(RIMR+.005,xi+.010),(RIMR+.005,xi+.018),(RIMR-.016,xi+.035),(RIMR-.022,XO-.050),(RIMR-.012,XO-.022),(RIMR+.003,XO-.0085),(RIMR+.007,XO-.0095),(RIMR+.007,XO-.015)],40),True,45)
     # inner side of the barrel is seen through the spokes: single surface facing the axle
     hub=XO-.040; lipx=XO-.020
     for i in range(5):
