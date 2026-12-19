@@ -2,7 +2,7 @@ import sys,traceback,os,json
 a=sys.argv[sys.argv.index("--")+1:]; W,LODN=a[0],int(a[1]); R=open(W+"/repo.txt").read().strip(); log=open(f"{W}/final{LODN}.log","w")
 try:
     import bpy
-    KP=R+"/art/blender/Abdur/build_vehicle_batch_v5.py"; b={"__name__":"batch","__file__":KP}; exec(compile(open(KP,encoding="utf-8").read(),KP,"exec"),b)
+    KP=R+"/art/blender/Abdur/build_vehicle_batch_v5.py"; b={"__name__":"batch","__file__":KP}; src=open(KP,encoding="utf-8").read().rstrip(); assert src.endswith("\nmain()"); exec(compile(src[:-6],KP,"exec"),b)   # functions only: never start the whole batch
     out=R+"/art/export/Abdur/V5/MercC3_W204"; os.makedirs(out,exist_ok=True); ID="MercC3_W204"
     b["CARS"][ID]=("w204","Mercedes-Benz C-Class W204 sedan, AMG body kit",.76)
     spec=dict(NAME="c3",L=4.596,W=1.770,H=1.447,WB=2.760,TRACK_F=1.499,TRACK_R=1.499,TYRE_R=.3175)

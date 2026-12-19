@@ -196,7 +196,7 @@ def bil(A,x,y):
     return A[j,i]*(1-fx)*(1-fy)+A[j,i+1]*fx*(1-fy)+A[j+1,i]*(1-fx)*fy+A[j+1,i+1]*fx*fy
 class Patch:
     """One panel: its trimmed outline in chart pixels, plus a fair height field that runs past the edge."""
-    def __init__(s,sc,mask,fill=None,gap=.0012,tol=1.15,tau=.00035,it=160,margin=8,sym=False,minh=150,maxseg=40,minc=400,close=2,edge=3,open=1,nsig=.035,ek=8,steep=0,ridge=None,soft=0,flat=0,line=0):
+    def __init__(s,sc,mask,fill=None,gap=.0012,tol=1.15,tau=.00035,it=160,margin=8,sym=False,minh=150,maxseg=40,minc=400,close=2,edge=3,open=1,nsig=.035,ek=8,steep=0,ridge=None,soft=0,flat=0,line=0,field=None,fieldn=None):
         s.sc=sc; m=clean(mask,close,minc,minh)
         if open>1: m=m&dil(ero(m,open),open+1); m=clean(m,0,minc,minh)
         if steep:   # trim the turned-in fringe of the scan; the clean fold replaces it
@@ -218,7 +218,8 @@ class Patch:
         if inn.any(): q=inpaint(ex(r),ex(inn),500)[:,pad:]; r[inn]=q[inn]
         if flat:   # the middle strip had a badge on it: rebuild it as a smooth arc from the clean metal either side
             n=int(flat/sc.h); s0=med((r[:,n:n+1]-r[:,n-0:n+1])+np.nan_to_num((r[:,n+12:n+13]-r[:,n:n+1])/12),2)[:,0]; x=np.arange(n)[None,:]; r[:,:n]=r[:,n:n+1]-(s0/(2*n))[:,None]*(n*n-x*x)
-        r=med(med(ex(r)))[:,pad:]; r=extrap(r,ext,ek); r=fair(ex(r),ex(ext&~np.isnan(r)),it,tau)[:,pad:]; s.r=inpaint(r,np.isnan(r),0); s.M=M
+        r=med(med(ex(r)))[:,pad:]; r=extrap(r,ext,ek); r=fair(ex(r),ex(ext&~np.isnan(r)),it,tau)[:,pad:]; s.r=inpaint(r,np.isnan(r),0); s.M=M; s.smooth=field is not None
+        if s.smooth: f=field[a:b,c:d]; s.r=np.where(np.isnan(f),s.r,f); f=fieldn[a:b,c:d]; s.rn=np.where(np.isnan(f),s.r,f)
         s.L=[]
         for P in loops(M):
             if len(P)<24: continue
@@ -241,7 +242,7 @@ class Patch:
     def nfield(s,ext,sig):
         """Surface normal per pixel, then an edge-aware blur: flats go smooth, real creases stay crisp."""
         J,I=s.r.shape; a,_,c,_=s.box; yy,xx=np.mgrid[0:J,0:I]; U=s.sc.u[0]+(xx+c)*s.sc.h; V=s.sc.v[0]+(yy+a)*s.sc.h
-        p=s.sc.pos(U,V,np.nan_to_num(s.r)); n=np.cross(np.gradient(p,axis=1),np.gradient(p,axis=0)); n/=np.linalg.norm(n,axis=2)[...,None]+1e-12
+        p=s.sc.pos(U,V,np.nan_to_num(s.rn if s.smooth else s.r)); n=np.cross(np.gradient(p,axis=1),np.gradient(p,axis=0)); n/=np.linalg.norm(n,axis=2)[...,None]+1e-12
         _,d=s.sc.fn(U,V); n*=np.where((n*d).sum(2)<0,-1,1)[...,None]; ok=ext&~np.isnan(s.r); n[~ok]=0
         if s.sym and c==0: n[:,0,0]=0   # the centreline faces straight ahead
         def nb(dj,di):
@@ -250,11 +251,11 @@ class Patch:
             return q
         n=np.stack([np.nan_to_num(med(np.where(ok,n[...,k],np.nan),2)) for k in range(3)],-1); n/=np.linalg.norm(n,axis=2)[...,None]+1e-12
         # neighbours count only in opposite pairs, so a steady curve is never biased, not even next to an edge
-        for st in (1,2,3,1,2,4,6,9,13,18,12,8,5,3,2,1,1):
+        for st in ((1,2,3,2,1) if s.smooth else (1,2,3,1,2,4,6,9,13,18,12,8,5,3,2,1,1)):
             acc=n.copy(); w=ok.astype(float)
             for dj,di in ((st,0),(0,st),(st,st),(st,-st)):
                 q=nb(dj,di); p_=nb(-dj,-di); ok2=(np.abs(q).sum(2)>0)&(np.abs(p_).sum(2)>0)
-                d1=np.maximum(0,1-(q*n).sum(2)); d2=np.maximum(0,1-(p_*n).sum(2)); g=np.exp(-(d1+d2)/sig)*ok2
+                d1=np.maximum(0,1-(q*n).sum(2)); d2=np.maximum(0,1-(p_*n).sum(2)); g=np.exp(-(d1+d2)/(.5 if s.smooth else sig))*ok2
                 acc+=(q+p_)*g[...,None]; w+=2*g
             n=acc/(np.linalg.norm(acc,axis=2)[...,None]+1e-12)
         for st in (1,2,3)[:s.soft]:   # give panel creases a small pressed radius
@@ -296,6 +297,7 @@ class Patch:
                     if 0<=int(p[1])<J and inn[int(p[1]),int(p[0])]: out.append(p)
         return np.array(out).reshape(-1,2)
     def tri(s,err=.0012,maxt=4000,grid=None):
+        s.nerr=.11; nf2=s.nf[::2,::2]
         cr=s.crease(s.ridge) if s.ridge else None
         pts=np.vstack(s.L); ed=[]; o=0
         for l in s.L: k=len(l); ed+=[(o+i,o+(i+1)%k) for i in range(k)]; o+=k
@@ -311,7 +313,7 @@ class Patch:
         for rnd in range(14):
             A=np.vstack([pts,extra]); V,E,Fc,ov,_,_=delaunay_2d_cdt([Vector(p) for p in A],ed,[],3,1e-5)
             V=np.array([tuple(v) for v in V]); F=[f for f in Fc if len(f)==3]; F=s.inside(V,F)
-            z=bil(s.r,V[:,0],V[:,1]); Z=np.full((J2,I2),np.nan); tid=np.full((J2,I2),-1)
+            z=bil(s.r,V[:,0],V[:,1]); Z=np.full((J2,I2),np.nan); nv_=s.normal(V) if s.smooth else None; AE=np.zeros((J2,I2)); tid=np.full((J2,I2),-1)
             for k,(a,b,c) in enumerate(F):
                 p,q,w=V[a],V[b],V[c]; x0=max(int(min(p[0],q[0],w[0])/2),0); x1=min(int(max(p[0],q[0],w[0])/2)+2,I2); y0=max(int(min(p[1],q[1],w[1])/2),0); y1=min(int(max(p[1],q[1],w[1])/2)+2,J2)
                 if x1<=x0 or y1<=y0: continue
@@ -319,8 +321,11 @@ class Patch:
                 if abs(D)<1e-9: continue
                 l1=((X-p[0])*(w[1]-p[1])-(w[0]-p[0])*(Y-p[1]))/D; l2=((q[0]-p[0])*(Y-p[1])-(X-p[0])*(q[1]-p[1]))/D; l0=1-l1-l2
                 t=(l0>=-1e-6)&(l1>=-1e-6)&(l2>=-1e-6); zz=l0*z[a]+l1*z[b]+l2*z[c]
-                Z[y0:y1,x0:x1][t]=zz[t]; tid[y0:y1,x0:x1][t]=k
-            e=np.where(ins,np.abs(Z-rs)*wt,0); e=np.nan_to_num(e)
+                Z[y0:y1,x0:x1][t]=zz[t]
+                if s.smooth:
+                    nn_=l0[...,None]*nv_[a]+l1[...,None]*nv_[b]+l2[...,None]*nv_[c]; nn_/=np.linalg.norm(nn_,axis=2)[...,None]+1e-12; AE[y0:y1,x0:x1][t]=np.linalg.norm(nn_-nf2[y0:y1,x0:x1],axis=2)[t]
+                tid[y0:y1,x0:x1][t]=k
+            e=np.where(ins,np.maximum(np.abs(Z-rs)*(1 if s.smooth else wt),AE/s.nerr*err),0); e=np.nan_to_num(e)
             if e.max()<err or len(F)>=maxt: break
             o_=np.argsort(-e.ravel()); seen=set(); new=[]; cap=min(400,max(1,(maxt-len(F))//2))
             for k in o_[:60000]:
@@ -360,7 +365,7 @@ def emit(M,p,err,maxt,flange=.012,grid=None,flange_skip=None,lift=0.):
     for a,b,c in F:
         n=np.cross(P[b]-P[a],P[c]-P[a]); G.append((a,b,c) if (n*(N[a]+N[b]+N[c])).sum()>0 else (a,c,b))
     T=np.array(G); C=V[T].mean(1)[:,None]; A=V[T]; D=C-A; ln=np.hypot(D[...,0],D[...,1])[...,None]
-    q=(A+D*np.minimum(1,np.minimum(3.5,.6*ln)/(ln+1e-9))).reshape(-1,2); nq=p.normal(q,1.2); nv=p.normal(V)[T.reshape(-1)]; M.add(P,np.where(((nq*nv).sum(1)>(.90 if p.soft else .975))[:,None],nv,nq),G)   # one shared direction per corner, split only at real creases
+    q=(A+D*np.minimum(1,np.minimum(3.5,.6*ln)/(ln+1e-9))).reshape(-1,2); nq=p.normal(q,1.2); nv=p.normal(V)[T.reshape(-1)]; M.add(P,nv if p.smooth else np.where(((nq*nv).sum(1)>(.90 if p.soft else .975))[:,None],nv,nq),G)   # one shared direction per corner, split only at real creases
     if flange:
         for l in p.L:
             A=p.world(l); n=p.normal(l); n=smooth_n(n,p.sym and l[:,0]<=1e-6); A=A+n*lift; k=len(l); B=A-n*flange

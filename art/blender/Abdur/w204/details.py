@@ -93,15 +93,10 @@ for i in range(len(SF.u)):
     k=np.where(hm[:,i])[0]
     if len(k)>3 and SF.v[k[0]]<.80:
         q=SF.pos(SF.u[i],SF.v[k[0]]+.0025,SF.r[min(k[0]+1,hm.shape[0]-1),i])
-        if .436<q[0]<.80: lo_.append(q)
-lo_=np.array(lo_)[::6]; F_=[]
-for q in lo_:
-    best=None
-    for a,b,na in zip(hl_,np.roll(hl_,-1,0),hn_):
-        if (a[0]-q[0])*(b[0]-q[0])<=0 and abs(a[0]-b[0])>1e-6 and a[1]<-1.6 and b[1]<-1.6:
-            p=a+(b-a)*(q[0]-a[0])/(b[0]-a[0])
-            if best is None or p[2]<best[0][2]: best=(p,na)
-    if best is not None and best[0][2]-q[2]>.0015: F_.append((best[0]+np.array([0,0,.0015]),q,best[1]))
+        if .436<q[0]<.765: lo_.append(q)
+F_=[]; q_=np.array(lo_); cy_,cz_=np.polyfit(q_[:,0],q_[:,1],3),np.polyfit(q_[:,0],q_[:,2],3)
+for a,na in sorted(((a,na) for a,na in zip(hl_,hn_) if .430<a[0]<.765 and a[1]<-1.6),key=lambda t:t[0][0]):   # starts exactly on the hood's own edge, so no seam shows
+    b=np.array([a[0],float(np.polyval(cy_,a[0])),float(np.polyval(cz_,a[0]))]); F_.append((a,b if a[2]-b[2]>.0015 else a-np.array([0,0,.0015]),na))
 say("hood skirt",len(F_),[(round(a[0],3),round(a[2],3),round(b[2],3),round(a[1]-b[1],3)) for a,b,_ in F_][::3])
 if len(F_)>1:
     bl=lambda a,b:(lambda m:m/np.linalg.norm(m))(a*.7+b*.3)
@@ -338,7 +333,7 @@ def strip_on(T,S,part,U,zf,hw,lift,sink=.002,ang=30,mir=True,fit=0):
 TL=BVHTree.FromPolygons([tuple(p) for p in PD["lamp_R"]["v"]],PD["lamp_R"]["f"][:PD["lamp_R"]["nsurf"]])
 for off,ua,ub in ((.050,.47,.93),(.080,.45,.93),(-.047,.52,.86)):
     zf=lambda u:.782+.03*(u-.6)+off; G=[u for u in np.linspace(ua-.1,ub+.1,120) if chart_hit(TL,SR,u,zf(u)-.006) is not None and chart_hit(TL,SR,u,zf(u)+.006) is not None]
-    if G: say("tail rib",off,strip_on(TL,SR,"Trim",np.linspace(min(G)+.004,max(G)-.004,9),zf,.0026,.0022))
+    if G: say("tail rib",off,strip_on(TL,SR,"Trim",np.linspace(min(G)+.004,max(G)-.004,9),zf,.0026,.0032,.004,30,True,4))
 BT=BVHTree.FromPolygons([tuple(p) for p in PD["bumper_R"]["v"]],PD["bumper_R"]["f"][:PD["bumper_R"]["nsurf"]])
 say("reflector",strip_on(BT,SR,"Trim",np.linspace(.520,.715,6),lambda u:.418,.0135,.0030,.010,30,True,2),strip_on(BT,SR,"Taillights",np.linspace(.527,.708,6),lambda u:.418,.0090,.0052,.004,30,True,2))
 for s_,x0,x1,z0,z1 in ((0,-.243,.243,zp+.054,zp+.061),(1,-.243,.243,zp-.061,zp-.054),(2,.235,.243,zp-.054,zp+.054),(3,-.243,-.235,zp-.054,zp+.054)):   # black plate frame stands proud of the plate
