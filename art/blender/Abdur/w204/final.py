@@ -1,5 +1,5 @@
 import sys,traceback,os,json
-a=sys.argv[sys.argv.index("--")+1:]; W,LODN=a[0],int(a[1]); R=open(W+"/repo.txt").read().strip(); log=open(f"{W}/final{LODN}.log","w")
+a=sys.argv[sys.argv.index("--")+1:]; W,LODN=a[0],int(a[1]); SPLIT=len(a)>2; R=open(W+"/repo.txt").read().strip(); log=open(f"{W}/final{LODN}{"s" if SPLIT else ""}.log","w")
 try:
     import bpy
     KP=R+"/art/blender/Abdur/build_vehicle_batch_v5.py"; b={"__name__":"batch","__file__":KP}; src=open(KP,encoding="utf-8").read().rstrip(); assert src.endswith("\nmain()"); exec(compile(src[:-6],KP,"exec"),b)   # functions only: never start the whole batch
@@ -43,6 +43,8 @@ try:
                     k=(i+1)%SEG; f=bm.faces.new((rr[j][i],rr[j+1][i],rr[j+1][k],rr[j][k])); f.smooth=False; f.normal_update()
                     if f.normal.dot(z)<0: f.normal_flip()
         bmesh.ops.triangulate(bm,faces=[f for f in bm.faces if len(f.verts)>3]); bm.to_mesh(o.data); bm.free(); t+=extra
-    p=f"{out}/{ID}_LOD{LODN}.fbx"; b["write_fbx"](p); rt=b["round_trip"](p,spec["L"]*4); log.write(f"LOD{LODN} tris {t} {os.path.getsize(p)//1024}KB {rt}\n")
+    if SPLIT:   # per-corner wheels, so they can steer and roll in game
+        S={}; exec(open(W+"/splitw.py",encoding="utf-8").read(),S); S["split_wheels"](log)
+    p=f"{out}/{ID}_LOD{LODN}{"_split" if SPLIT else ""}.fbx"; b["write_fbx"](p); rt=b["round_trip"](p,spec["L"]*4); log.write(f"LOD{LODN} tris {t} {os.path.getsize(p)//1024}KB {rt}\n")
 except Exception: log.write(traceback.format_exc())
 log.write("done"); log.close()

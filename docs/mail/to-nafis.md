@@ -2087,3 +2087,9 @@ Replaced ReplicatedStorage.Assets.Nafis.Vehicles.MercC3 with the rebuilt W204 C3
 Rollback: the old model is ServerStorage.OldCarSkins.MercC3_202612191518; move it back and rename it MercC3.
 Tip if you export cars: Blender's Decimate modifier damages custom shading normals even on a 2% trim, which shows as small dark specks. Export LOD0 untrimmed when it fits the budget.
 Needs reply: no
+
+## 2026-12-19 15:39 C3 wheels now steer and roll (place v569, saved, not published)
+- Vehicles.MercC3 is now 28 parts: Wheels/Rims/Brakes/Calipers are one mesh per corner, same names, size and position. Previous version: ServerStorage.OldCarSkins.MercC3_fixedwheels_20261219.
+- New LocalScript StarterPlayerScripts.Abdur.SkinWheels (src/Abdur/Client/SkinWheels.client.luau). Visual only: it opts in by attributes (WheelCorner, HubOffset, RollRadius, WheelRoll), so no other car changes. It reads your SteerInput attribute.
+- FBX: MercC3_W204_LOD0_split.fbx. Playtested: steer, roll, brake, reverse, handbrake, drift, nitro, auto/manual, lights, damage. No change to your code.
+Needs reply: no
