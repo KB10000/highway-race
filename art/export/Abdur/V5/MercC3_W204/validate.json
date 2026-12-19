@@ -1,7 +1,7 @@
 {
  "vehicle": "MercC3_W204",
  "identity": "Mercedes-Benz C-Class W204 sedan, AMG body kit",
- "lod0_tris": 58656,
+ "lod0_tris": 59266,
  "parts": {
   "Body": {
    "tris": 15780,
@@ -31,13 +31,13 @@
    "ngons": 0
   },
   "Trim": {
-   "tris": 6446,
+   "tris": 7420,
    "degenerate_faces": 0,
    "open_edges": 6136,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
-   "ngons": 37
+   "ngons": 41
   },
   "Chrome": {
    "tris": 4970,
@@ -112,18 +112,18 @@
    "ngons": 8
   },
   "Interior": {
-   "tris": 8682,
+   "tris": 7822,
    "degenerate_faces": 0,
-   "open_edges": 344,
+   "open_edges": 368,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
-   "ngons": 67
+   "ngons": 65
   },
   "InteriorTrim": {
-   "tris": 2046,
+   "tris": 2542,
    "degenerate_faces": 0,
-   "open_edges": 392,
+   "open_edges": 720,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
