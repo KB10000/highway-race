@@ -150,6 +150,41 @@ def smooth_loop(P,fixed,tol=1.15,keepx0=None,maxseg=26):
     for p,q in zip(G,np.roll(G,-1,0)):
         m=max(1,int(math.ceil(np.hypot(*(q-p))/maxseg))); out+= [p+(q-p)*t/m for t in range(m)]
     G=np.array(out); keep=np.hypot(*(np.roll(G,-1,0)-G).T)>.6; return G[keep]
+def fair_loop(P,keepx0,lam=1500.,tol=.35,maxseg=26,k=15,deg=140):
+    """Wobbly pixel outline -> one flowing line: corners stay put, everything between is the smoothest curve through the points."""
+    n=len(P); Q=.5*(P+np.roll(P,-1,0)); on0=(Q[:,0]<=0) if keepx0 else np.zeros(n,bool); S=Q.copy()
+    for _ in range(10): S=np.where(on0[:,None],S,.25*np.roll(S,1,0)+.5*S+.25*np.roll(S,-1,0))
+    k=min(k,n//8); a=np.roll(S,k,0)-S; b=np.roll(S,-k,0)-S
+    ang=np.degrees(np.arccos(np.clip((a*b).sum(1)/(np.hypot(*a.T)*np.hypot(*b.T)+1e-9),-1,1))); corner=np.zeros(n,bool)
+    corner|=on0&~(np.roll(on0,1)&np.roll(on0,-1))
+    for i in np.argsort(ang):
+        if ang[i]<deg and not on0[i] and not corner[np.arange(i-k,i+k+1)%n].any(): corner[i]=True
+    st=int(np.argmax(corner)) if corner.any() else 0; Q=np.roll(Q,-st,0); corner=np.roll(corner,-st); on0=np.roll(on0,-st); Q[on0,0]=0
+    def wh(X,per=False,e0=False,e1=False):
+        """Smoothest curve near X; ends stay put, except on the centreline where it continues into its mirror image."""
+        h=80; m0=len(X)
+        if m0<5: return X
+        a0=min(h,m0-1) if e0 else 0; a1=min(h,m0-1) if e1 else 0; Y=np.vstack([X[a0:0:-1]*[-1,1],X,X[-2:-2-a1:-1]*[-1,1]]); m=len(Y); A=np.zeros((m,m)); i=np.arange(m if per else m-2)
+        for p,cp in enumerate((1,-2,1)):
+            for q,cq in enumerate((1,-2,1)): np.add.at(A,((i+p)%m,(i+q)%m),lam*cp*cq)
+        w=np.ones(m)
+        if not per:
+            if not e0: w[0]=1e9
+            if not e1: w[-1]=1e9
+        A[np.arange(m),np.arange(m)]+=w; Z=np.linalg.solve(A,w[:,None]*Y)[a0:a0+m0]
+        if e0: Z[0,0]=0
+        if e1: Z[-1,0]=0
+        return Z
+    if not corner.any(): Q=wh(Q,True); cs=[0,n]
+    else: cs=list(np.where(corner)[0])+[n]
+    Q=np.vstack([Q,Q[:1]]); idx=[]
+    for a,b in zip(cs[:-1],cs[1:]):
+        if corner.any() and not on0[a:b].all(): Q[a:b+1]=wh(Q[a:b+1],False,bool(on0[a]),bool(on0[b%n])); Q[0 if b==n else b]=Q[b]; Q[n]=Q[0]
+        idx+=[a+i for i in dp(Q[a:b+1],tol)][:-1]
+    G=Q[idx]; out=[]
+    for p,q in zip(G,np.roll(G,-1,0)):
+        m=max(1,int(math.ceil(np.hypot(*(q-p))/maxseg))); out+=[p+(q-p)*t/m for t in range(m)]
+    G=np.array(out); return G[np.hypot(*(np.roll(G,-1,0)-G).T)>.6]
 def inset(P,d,keepx0):
     a=P-np.roll(P,1,0); b=np.roll(P,-1,0)-P; a/=np.hypot(*a.T)[:,None]; b/=np.hypot(*b.T)[:,None]
     na=np.c_[-a[:,1],a[:,0]]; nb=np.c_[-b[:,1],b[:,0]]; m=na+nb; l=(m*na).sum(1); m=m/np.clip(l,.5,None)[:,None]
@@ -161,11 +196,11 @@ def bil(A,x,y):
     return A[j,i]*(1-fx)*(1-fy)+A[j,i+1]*fx*(1-fy)+A[j+1,i]*(1-fx)*fy+A[j+1,i+1]*fx*fy
 class Patch:
     """One panel: its trimmed outline in chart pixels, plus a fair height field that runs past the edge."""
-    def __init__(s,sc,mask,fill=None,gap=.0012,tol=1.15,tau=.00035,it=160,margin=8,sym=False,minh=150,maxseg=40,minc=400,close=2,edge=3,open=1,nsig=.035,ek=8,steep=0,ridge=None,soft=0,flat=0):
+    def __init__(s,sc,mask,fill=None,gap=.0012,tol=1.15,tau=.00035,it=160,margin=8,sym=False,minh=150,maxseg=40,minc=400,close=2,edge=3,open=1,nsig=.035,ek=8,steep=0,ridge=None,soft=0,flat=0,line=0):
         s.sc=sc; m=clean(mask,close,minc,minh)
         if open>1: m=m&dil(ero(m,open),open+1); m=clean(m,0,minc,minh)
         if steep:   # trim the turned-in fringe of the scan; the clean fold replaces it
-            gy,gx=np.gradient(inpaint(np.where(mask,sc.r,np.nan),~mask&dil(m,3),0)); g=np.hypot(gx,gy)/sc.h; g=np.where(np.isnan(g),9,g)
+            mg=mask if fill is None else mask&~fill; gy,gx=np.gradient(inpaint(np.where(mg,sc.r,np.nan),~mg&dil(m,3),0)); g=np.hypot(gx,gy)/sc.h; g=np.where(np.isnan(g),9,g)
             near=m&~ero(m,12)
             if sc.name=="front": near&=sc.v[:,None]<.46
             if sc.name=="side":
@@ -188,7 +223,7 @@ class Patch:
         for P in loops(M):
             if len(P)<24: continue
             kx=sym and c==0
-            Q=smooth_loop(P,None,tol,kx,maxseg); s.L.append(inset(Q,gap/sc.h,kx))
+            Q=fair_loop(P,kx,line,maxseg=maxseg) if line else smooth_loop(P,None,tol,kx,maxseg); s.L.append(inset(Q,gap/sc.h,kx))
         s.nf=s.nfield(ext,nsig)
         s.L=[s.refine(l) for l in s.L]
     def refine(s,l,tol=.0022):

@@ -69,10 +69,23 @@ for n in ("fender","door_F","door_R","quarter","hood","roof","trunk","bumper_F",
             for sg in (1,-1):
                 q=m+s*sg*.010; loc=SKIN.ray_cast(Vector(q+nm*.03),Vector(-nm),.06)[0]; ok+=loc is not None
             if ok<2: continue
-            g=.0125; p=[a+s*.011-na*g,b+s*.011-nb*g,b-s*.011-nb*g,a-s*.011-na*g]
+            for g in (.0125,.019,.027,.036):   # sink it further wherever it would show through a neighbouring panel
+                p=[a+s*.011-na*g,b+s*.011-nb*g,b-s*.011-nb*g,a-s*.011-na*g]; low=1
+                for q in p:
+                    h=SKIN.ray_cast(Vector(q+nm*.06),Vector(-nm),.12)[0]
+                    if h is not None and float(np.dot(np.array(h)-q,nm))<.004: low=0
+                if low: break
+            if not low: continue
             vs=[bm.verts.new(x) for x in p]; f=bm.faces.new(vs); f.normal_update()
             if f.normal.dot(Vector(nm))<0: f.normal_flip()
 bmesh.ops.remove_doubles(bm,verts=bm.verts[:],dist=2e-5); add_bm("Trim",bm,True,40)
+bm=BM()   # rubber seal round every lamp: one even dark line instead of patchy folded edges
+for n in ("lamp_F","lamp_R"):
+    A=max(PD[n]["loops"],key=len); N=PD[n]["ln"][int(np.argmax([len(l) for l in PD[n]["loops"]]))]; hw_,dp_=(.0050,.0030) if n=="lamp_F" else (.0036,.0085); k=len(A); T_=np.roll(A,-1,0)-np.roll(A,1,0); T_/=np.linalg.norm(T_,axis=1)[:,None]; S1=np.cross(T_,N); v0=[bm.verts.new(p) for p in A+S1*hw_-N*dp_]; v1=[bm.verts.new(p) for p in A-S1*hw_-N*dp_]
+    for i in range(k):
+        j=(i+1)%k; f=bm.faces.new((v0[i],v0[j],v1[j],v1[i])); f.normal_update()
+        if f.normal.dot(Vector(N[i]))<0: f.normal_flip()
+add_bm("Trim",bm,True,40)
 #---------------------------------------------------------------- hood nose: carry the paint down to the measured lower edge
 hl_=max(PD["hood"]["loops"],key=len); hn_=PD["hood"]["ln"][int(np.argmax([len(l) for l in PD["hood"]["loops"]]))]
 SF=Scan(W,"front",json.load(open(W+"/labels.json"))); hm=SF.mask("hood|paint"); lo_=[]
@@ -137,10 +150,10 @@ def sheet(R):
     for i in range(k-1):
         a,b,c_,d=R[0][i],R[0][i+1],R[1][i+1],R[1][i]; m=np.cross(b-a,d-a); m/=np.linalg.norm(m)+1e-9; o=(a+c_)/2-np.array([0,-1.35,(a[2]+c_[2])/2]); t=(i,i+1,k+i+1,k+i)
         if (m*o).sum()<0: m=-m; t=t[::-1]
-        f.append(t); n+=[tuple(m)]*4
-    return v,n,f
+        f.append(t); n.append(m)
+    vn=[n[0]]+[(a+b)/np.linalg.norm(a+b) for a,b in zip(n,n[1:])]+[n[-1]]; return v,[tuple(vn[q%k]) for t in f for q in t],f   # shaded smoothly along the sheet
 us=list(np.linspace(0,.80,15)); rs=[(rad(u,.43,.50) or .70)-.085 for u in us]
-fsheet("GrilleMesh",us,rs,.150,.455,0); u2=list(np.linspace(0,.46,10)); fsheet("GrilleMesh",u2,[r+.002 for r in np.interp(u2,us,rs)],.16,.40,8)
+rs=[r-.020 for r in rs]; fsheet("GrilleMesh",us,rs,.150,.455,0); us_f,rs_f=us,[r+.020 for r in rs]
 open(W+"/bars.py").read() and exec(open(W+"/bars.py").read())
 # fog lamp in the middle of the outer intake
 hole=min(PD["bumper_F"]["loops"],key=lambda l:np.ptp(l[:,2])); fc=hole.mean(0)
@@ -183,8 +196,6 @@ add_bm("InteriorTrim",loft([[(-.235,yy,zp-.054),(.235,yy,zp-.054),(.235,yy,zp+.0
 add_bm("Trim",loft([[(-.215,yy,zp-.030),(.215,yy,zp-.030),(.215,yy,zp+.030),(-.215,yy,zp+.030)] for yy in (yp+.003,yp+.005)])) if False else None
 def oval(a,b,y,c,seg=20): return [(c[0]+a*math.cos(2*pi*i/seg),y,c[1]+b*math.sin(2*pi*i/seg)) for i in range(seg)]
 ec=(.569,.317); 
-add_bm("Chrome",loft([oval(.052,.029,2.12,ec),oval(.058,.034,2.17,ec),oval(.059,.035,2.318,ec),oval(.056,.032,2.321,ec),oval(.053,.029,2.315,ec),oval(.052,.028,2.22,ec)],True,False),True,40)
-add_bm("Trim",loft([oval(.0525,.0285,2.215,ec),oval(.052,.028,2.222,ec)]),True)
 # rear valance backing
 SR=Scan(W,"rear",json.load(open(W+"/labels.json"))); rb=SR.mask("bumper_RAMG|paint"); us=list(np.linspace(0,.74,13)); rr=[]
 for u in us:
@@ -256,7 +267,7 @@ def xr(p,s=1): return p
 for wy in WY:
     c=(0,wy,TR_); X=(1,0,0); xi=XO-TW
     sw=TR_-RIMR; pr=[(RIMR+.004,xi+.012),(RIMR+.4*sw,xi+.001),(RIMR+.72*sw,xi+.003),(TR_-.010,xi+.012),(TR_,xi+.032)]
-    for g in (.075,.1125,.150): pr+=[(TR_,xi+g-.004),(TR_-.006,xi+g-.003),(TR_-.006,xi+g+.003),(TR_,xi+g+.004)]
+    for g in (.090,.135): pr+=[(TR_,xi+g-.004),(TR_-.006,xi+g-.003),(TR_-.006,xi+g+.003),(TR_,xi+g+.004)]
     pr+=[(TR_,XO-.032),(TR_-.010,XO-.012),(RIMR+.72*sw,XO-.003),(RIMR+.4*sw,XO-.001),(RIMR+.004,XO-.012)]
     add_bm("Wheels",lathe(c,X,pr,40),True,35)
     add_bm("Rims",lathe(c,X,[(RIMR-.002,xi+.013),(RIMR+.005,xi+.010),(RIMR+.005,xi+.018),(RIMR-.016,xi+.035),(RIMR-.022,XO-.050),(RIMR-.012,XO-.022),(RIMR+.003,XO-.0085),(RIMR+.007,XO-.0095),(RIMR+.007,XO-.015)],40),True,45)
@@ -278,12 +289,100 @@ for wy in WY:
     star((hub+.0062,wy,TR_),X,.026,.004,.003,"Chrome"); 
     v0=len(ms["Chrome"].v)
     star((-hub-.0062,wy,TR_),(-1,0,0),.026,.004,.003,"Chrome")
-    add_bm("Brakes",lathe(c,X,[(.075,hub-.083),(.163,hub-.083),(.163,hub-.058),(.075,hub-.058),(.070,hub-.045)],36,False,True),True,30)
+    add_bm("Brakes",lathe(c,X,[(.075,hub-.083),(.163,hub-.083),(.163,hub-.058),(.075,hub-.058),(.070,hub-.045)],26,False,True),True,30)
     sg=1 if wy<0 else -1; bm=BM(); R=[]
     for i in range(7):
         a=(0 if sg>0 else pi)+sg*(-.10+.95*i/6); cu,su=math.cos(a),math.sin(a)
         R.append([(x,wy+r*cu,TR_+r*su) for r,x in ((.108,hub-.0565),(.185,hub-.0565),(.185,hub-.047),(.172,hub-.041),(.118,hub-.041))])
     add_bm("Calipers",loft(R),True,35)
+#---------------------------------------------------------------- depth pass: exhaust, diffuser, lamps, grille, intakes
+def sq(a,b,y,c,e=2.7,seg=28):
+    P=[]
+    for i in range(seg):
+        t=2*pi*i/seg; cu,su=math.cos(t),math.sin(t); P.append((c[0]+a*math.copysign(abs(cu)**(2/e),cu),y,c[1]+b*math.copysign(abs(su)**(2/e),su)))
+    return P
+ea,eb,ee=.0570,.0325,3.8
+def tip(part,rows,ang): add_bm(part,loft([sq(ea-a_,eb-a_,y,ec,ee,26) for a_,y in rows],False,False),True,ang)
+tip("Chrome",((.006,2.1720),(.0004,2.2220),(0,2.3330)),50)            # outer wall
+tip("Chrome",((0,2.3330),(.0012,2.3385)),50); tip("Chrome",((.0012,2.3385),(.0060,2.3385)),50)   # hard-edged lip: chamfer, then a flat face
+tip("Chrome",((.0060,2.3385),(.0078,2.3170),(.0086,2.2340)),50)     # bore
+add_bm("Trim",loft([sq(ea-.0088,eb-.0088,y,ec,ee,26) for y in (2.2345,2.2435)],False,True),True)
+xs_=np.linspace(ec[0]-.070,ec[0]+.070,9); fy_=np.polyfit(xs_,[rear_y(x,ec[1]+.060) for x in xs_],2); say("exhaust frame y",[round(float(np.polyval(fy_,x)),3) for x in xs_[::4]])
+add_bm("Trim",loft([[(x,float(np.polyval(fy_,x))+dy_,z) for x,_,z in sq(ea+g,eb+g,0,ec,ee,26)] for g,dy_ in ((.0165,-.045),(.0165,.003),(.0140,.0065),(.0016,.0065),(.0012,-.040))],False,False),True,24)   # black frame, slanted with the bumper
+add_bm("Chrome",loft([[(ec[0]+x,y,z) for x,y in ((-.0022,2.2450),(-.0022,2.3020),(.0022,2.3020),(.0022,2.2450))] for z in (ec[1]-.0236,ec[1]+.0236)]),True,20)   # splits the tip into twin pipes
+# diffuser: solid black panel with fins, tucked under the painted bumper
+ud=list(np.linspace(0,.53,10)); DR=[]; edge=[]
+for u in ud:
+    i=int(round((u-SR.u[0])/SR.h)); jj=np.where(rb[:,i])[0]; z0=float(SR.v[jj.min()]); rl=float(np.median(SR.r[jj.min()+3:jj.min()+12,i])); edge.append((z0,rl))
+zs_=np.polyval(np.polyfit(ud,[a for a,_ in edge],3),ud); rs_=np.polyval(np.polyfit(ud,[b for _,b in edge],3),ud)
+def rp(u,z,r): return tuple(SR.pos(np.array(u),np.array(z),np.array(r)))
+for u,z0,rl in zip(ud,zs_,rs_): DR.append([rp(u,z,r) for z,r in ((z0+.016,rl-.050),(z0+.010,rl-.018),(z0-.020,rl-.022),(z0-.070,rl-.055),(.200,rl-.115),(.200,rl-.150))])
+add_bm("Trim",loft([[(-x,y,z) for x,y,z in r] for r in DR[:0:-1]]+DR),False,30)
+for u in (.085,.215,.345,.465):
+    z0=float(np.interp(u,ud,zs_)); rl=float(np.interp(u,ud,rs_)); R=[]
+    for z,ri,ro in ((z0-.004,rl-.050,rl-.012),(z0-.045,rl-.060,rl-.014),(.196,rl-.140,rl-.040)): R.append([rp(u-.0035,z,ri),rp(u-.0025,z,ro),rp(u+.0025,z,ro),rp(u+.0035,z,ri)])
+    add_bm("Trim",loft(R),True,30)
+say("diffuser edge",[round(float(a),3) for a in zs_],[round(float(a),3) for a in rs_])
+def chart_hit(T,S,u,z):
+    o,d=S.fn(np.array(u),np.array(z)); h=T.ray_cast(Vector(o+d*3),Vector(-d),3)[0]; return None if h is None else float(np.dot(np.array(h)-o,d))
+def strip_on(T,S,part,U,zf,hw,lift,sink=.002,ang=30,mir=True,fit=0):
+    """A raised blade that follows a measured surface."""
+    R=[]; U=list(U)
+    if fit: c_=np.polyfit(U,[max(chart_hit(T,S,u,zf(u)+q) for q in (-hw,0,hw)) for u in U],fit)
+    for u in U:
+        z=zf(u); r=[chart_hit(T,S,u,z+q) for q in (-hw,hw)]
+        if None in r: continue
+        k=hw*.72; m=float(np.polyval(c_,u)) if fit else sum(r)/2; R.append([tuple(S.pos(np.array(u),np.array(zz),np.array(rr_))) for zz,rr_ in ((z-hw,r[0]-sink),(z-k,m+lift),(z+k,m+lift),(z+hw,r[1]-sink))])
+    if len(R)>1: add_bm(part,loft(R),mir,ang)
+    return len(R)
+TL=BVHTree.FromPolygons([tuple(p) for p in PD["lamp_R"]["v"]],PD["lamp_R"]["f"][:PD["lamp_R"]["nsurf"]])
+for off,ua,ub in ((.050,.47,.93),(.080,.45,.93),(-.047,.52,.86)):
+    zf=lambda u:.782+.03*(u-.6)+off; G=[u for u in np.linspace(ua-.1,ub+.1,120) if chart_hit(TL,SR,u,zf(u)-.006) is not None and chart_hit(TL,SR,u,zf(u)+.006) is not None]
+    if G: say("tail rib",off,strip_on(TL,SR,"Trim",np.linspace(min(G)+.004,max(G)-.004,9),zf,.0026,.0022))
+BT=BVHTree.FromPolygons([tuple(p) for p in PD["bumper_R"]["v"]],PD["bumper_R"]["f"][:PD["bumper_R"]["nsurf"]])
+say("reflector",strip_on(BT,SR,"Trim",np.linspace(.520,.715,6),lambda u:.418,.0135,.0030,.010,30,True,2),strip_on(BT,SR,"Taillights",np.linspace(.527,.708,6),lambda u:.418,.0090,.0052,.004,30,True,2))
+for s_,x0,x1,z0,z1 in ((0,-.243,.243,zp+.054,zp+.061),(1,-.243,.243,zp-.061,zp-.054),(2,.235,.243,zp-.054,zp+.054),(3,-.243,-.235,zp-.054,zp+.054)):   # black plate frame stands proud of the plate
+    add_bm("Trim",loft([[(x0,y,z0),(x1,y,z0),(x1,y,z1),(x0,y,z1)] for y in (yp-.008,yp+.0085)]),False,30)
+# front: ribs behind the bars, deep blades in the intakes, splitter, light signature
+def blade(part,U,zf,rf,h,d0,d1,mir_mid=True):
+    R=[[tuple(S_.pos(np.array(u),np.array(zf(u)+z),np.array(rf(u)+d))) for z,d in ((-h,d0),(-h*.8,d1-.003),(0,d1),(h*.8,d1-.003),(h,d0))] for u in U]; add_bm(part,loft(R,not mir_mid,True),True,30)
+def rib(part,u,z0,z1,r0,r1,w): add_bm(part,loft([[tuple(S_.pos(np.array(u+q),np.array(z),np.array(r))) for q,r in ((-w,r0),(-w*.8,r1),(w*.8,r1),(w,r0))] for z in (z0,z1)]),True,20)
+for u in np.arange(.108,.50,.0285): rib("GrilleMesh",u,.512+.07*u,.688,rmid(u)-.078,rmid(u)-.034,.0016)
+ri_=lambda u:float(np.interp(u,us_f,rs_f))
+for z in (.253,.280,.307): blade("GrilleMesh",np.linspace(0,.455,9),lambda u:z,ri_,.0062,-.018,.026)
+for u in np.arange(.035,.45,.0545): rib("GrilleMesh",u,.232,.326,ri_(u)-.018,ri_(u)+.012,.0022)
+for z,u0 in ((.283,.668),(.313,.632),(.343,.606)): blade("Trim",np.linspace(u0,.728,4),lambda u:z,ri_,.0050,-.018,.030,False)
+io=max(range(len(PD["bumper_F"]["loops"])),key=lambda i:len(PD["bumper_F"]["loops"][i])); OL,ON=PD["bumper_F"]["loops"][io],PD["bumper_F"]["ln"][io]; ka=int(np.argmin(np.linalg.norm(OL-[.581,-1.981,.238],axis=1))); kb=int(np.argmin(np.linalg.norm(OL-[.803,-1.898,.255],axis=1)))
+nx=len(OL); p1=[(ka+i)%nx for i in range((kb-ka)%nx+1)]; p2=[(ka-i)%nx for i in range((ka-kb)%nx+1)]; pf=min((p1,p2),key=len); A_f,N_f=OL[pf],ON[pf]; cf=A_f.mean(0); bm=BM(); k=len(A_f); say("fog edge",k,A_f[:,2].max().round(3))   # the fog intake is open along the lip, so its edge is a stretch of the outer outline
+di_=cf-A_f; di_-=N_f*(di_*N_f).sum(1)[:,None]; di_/=np.linalg.norm(di_,axis=1)[:,None]; t0=[bm.verts.new(p) for p in A_f-N_f*.0005+di_*.0015]; t1=[bm.verts.new(p) for p in A_f-N_f*.075+(cf-A_f)*.06]   # walls of the fog intake
+for i in range(k-1):
+    j=i+1; f=bm.faces.new((t0[i],t0[j],t1[j],t1[i])); f.normal_update()
+    if f.normal.dot(Vector(cf)-f.calc_center_median())<0: f.normal_flip()
+add_bm("Trim",bm,True,40)
+lm=PANELS["lip"][2](S_); R=[]; ul=np.linspace(0,.80,15); zl=[];rl_=[]
+for u in ul:
+    i=int(round((u-S_.u[0])/S_.h)); jj=np.where(lm[:,i])[0]; zl.append(float(S_.v[jj.min()]) if len(jj) else np.nan); rl_.append(float(np.median(S_.r[jj.min():jj.min()+6,i])) if len(jj) else np.nan)
+say("lip edge",[round(a,3) for a in zl],[round(a,3) for a in rl_])
+ok_=~np.isnan(zl); zl=np.interp(ul,ul[ok_],np.array(zl)[ok_]); rl_=np.interp(ul,ul[ok_],np.array(rl_)[ok_])
+for u,z,r in zip(ul,zl,rl_): R.append([tuple(S_.pos(np.array(u),np.array(z+dz),np.array(r+d))) for dz,d in ((-.0015,-.050),(-.0015,.0015),(-.0050,.0055),(-.0095,.0040),(-.0110,-.050))])
+add_bm("Trim",loft(R,False,True),True,30)
+# black seal along the top of the painted lip: gives the intake one clean lower edge
+us2=np.linspace(0,.490,10); rt=[]
+for u in us2:
+    i=int(round((u-S_.u[0])/S_.h)); jj=np.where(lm[:,i])[0]; rt.append(float(np.max(S_.r[jj.max()-8:jj.max()-1,i])))
+ct=np.polyfit(us2,rt,3); say("lip top r",[round(x,3) for x in rt])
+R=[[tuple(S_.pos(np.array(u),np.array(float(lipline(u))+dz),np.array(float(np.polyval(ct,u))+d))) for dz,d in ((-.001,-.050),(-.001,.0005),(.002,.0030),(.0105,.0010),(.0185,-.050))] for u in us2]
+add_bm("Trim",loft(R,False,True),True,30)
+I_=[i for i in range(len(A)) if ((ctr-A[i])/np.linalg.norm(ctr-A[i]))[2]<-.30 and .50<A[i][0]<.80]; I_=sorted(I_,key=lambda i:A[i][0])
+I_=[i for i in I_ if A[i][0]<.735]
+if len(I_)>3:
+    B_=[]
+    for i in I_:
+        d_=ctr-A[i]; d_=d_-N[i]*(d_@N[i]); d_/=np.linalg.norm(d_); B_.append(A[i]-N[i]*.016+d_*.020)
+    B_=np.array(B_); cy_,cz_=np.polyfit(B_[:,0],B_[:,1],2),np.polyfit(B_[:,0],B_[:,2],2); R=[]
+    for x in np.linspace(B_[:,0].min(),B_[:,0].max(),10):
+        y,z=float(np.polyval(cy_,x)),float(np.polyval(cz_,x)); R.append([(x,y+.006,z+.0035),(x,y-.001,z+.0028),(x,y-.001,z-.0028),(x,y+.006,z-.0035)])
+    add_bm("Headlights",loft(R),True,40)
 exec(open(W+"/cabin.py").read())
 add_bm("Trim",loft([[(-.60,1.76,z),(.60,1.76,z),(.50,2.16,z+.115),(-.50,2.16,z+.115)] for z in (.215,.235)]))
 # chrome bar above the plate: one clean blade fitted to the measured strip

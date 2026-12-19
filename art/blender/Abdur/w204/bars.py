@@ -14,6 +14,6 @@ rmid=pts(U[2:],[.793,.787,.784,.782,.782,.783,.785,.789,.793,.799],3)
 gbar(np.linspace(.070,.470,12),lambda u:.6255,lambda u:.6655-.008*(u/.47)**3,rmid)
 rtop=pts([0.,.04,.08,.12,.16,.2,.24,.28,.32,.36,.40,.44,.48,.52],[.767,.765,.758,.756,.754,.754,.755,.757,.760,.764,.769,.775,.784,.792],4)
 gbar(np.linspace(0,.515,15),lambda u:.6935,lambda u:.755-.045*u,rtop,nose=.010)
-ug=list(np.linspace(0,.535,15)); fsheet("GrilleMesh",ug,[rmid(max(u,.05))-.060 for u in ug],.505,.752,0)
+ug=list(np.linspace(0,.535,15)); fsheet("GrilleMesh",ug,[rmid(max(u,.05))-.080 for u in ug],.505,.752,0)
 for k in range(7):     # thin vertical mesh ribs between the bars
     pass

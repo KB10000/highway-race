@@ -1,12 +1,12 @@
 {
  "vehicle": "MercC3_W204",
  "identity": "Mercedes-Benz C-Class W204 sedan, AMG body kit",
- "lod0_tris": 59266,
+ "lod0_tris": 58712,
  "parts": {
   "Body": {
-   "tris": 15780,
+   "tris": 14292,
    "degenerate_faces": 0,
-   "open_edges": 7744,
+   "open_edges": 7608,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
@@ -31,34 +31,34 @@
    "ngons": 0
   },
   "Trim": {
-   "tris": 7420,
+   "tris": 9660,
    "degenerate_faces": 0,
-   "open_edges": 6136,
+   "open_edges": 6680,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
-   "ngons": 41
+   "ngons": 57
   },
   "Chrome": {
-   "tris": 4970,
+   "tris": 5210,
    "degenerate_faces": 0,
-   "open_edges": 972,
+   "open_edges": 1384,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
-   "ngons": 16
+   "ngons": 14
   },
   "GrilleMesh": {
-   "tris": 1332,
+   "tris": 1138,
    "degenerate_faces": 0,
-   "open_edges": 224,
+   "open_edges": 150,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
-   "ngons": 0
+   "ngons": 6
   },
   "Headlights": {
-   "tris": 708,
+   "tris": 860,
    "degenerate_faces": 0,
    "open_edges": 112,
    "nonmanifold_edges": 0,
@@ -67,16 +67,16 @@
    "ngons": 6
   },
   "Taillights": {
-   "tris": 240,
+   "tris": 346,
    "degenerate_faces": 0,
-   "open_edges": 400,
+   "open_edges": 430,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
    "ngons": 0
   },
   "Wheels": {
-   "tris": 6720,
+   "tris": 5440,
    "degenerate_faces": 0,
    "open_edges": 320,
    "nonmanifold_edges": 0,
@@ -94,9 +94,9 @@
    "ngons": 84
   },
   "Brakes": {
-   "tris": 1288,
+   "tris": 928,
    "degenerate_faces": 0,
-   "open_edges": 144,
+   "open_edges": 104,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
@@ -112,9 +112,9 @@
    "ngons": 8
   },
   "Interior": {
-   "tris": 7822,
+   "tris": 7852,
    "degenerate_faces": 0,
-   "open_edges": 368,
+   "open_edges": 374,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
@@ -141,9 +141,9 @@
  },
  "dimensions": {
   "body_length": {
-   "model_m": 4.5887,
+   "model_m": 4.5797,
    "target_m": 4.596,
-   "diff_pct": -0.16
+   "diff_pct": -0.35
   },
   "body_width": {
    "model_m": 1.7841,
@@ -164,7 +164,7 @@
   ],
   "max": [
    1.03,
-   2.4149,
+   2.4059,
    1.4472
   ]
  },

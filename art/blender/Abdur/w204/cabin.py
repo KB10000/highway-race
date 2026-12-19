@@ -165,7 +165,6 @@ add_bm("Trim",loft([[(x,-.640,.297),(x,-.640,.300),(x,-.868,.500),(x,-.874,.500)
 for s in (1,-1):
     rbox((s*.712,-.760,.545),(.016,.290,.480),.004)   # kick panels close the footwell sides
     rbox((s*.752,-.611,.590),(.096,.010,.560),0)   # closes the slot between kick panel and door card
-    rbox((s*XS,-.450,.2995),(.400,.330,.006),.002,"Trim"); rbox((s*XS,.500,.2995),(.400,.240,.006),.002,"Trim")   # mats
     # centre pillar cover, belt and its guide
     cx_=inner(.370)-.040; u0,u1=(outx(.370,1.02) or .75)-.048,(outx(.370,1.25) or .62)-.048; px=lambda z:float(np.interp(z,[.31,.82,.93,1.02,1.25,1.30],[cx_,cx_,(cx_+u0)/2+.004,u0,u1,u1-.02])); R=[]; zz=[.31,.55,.82,.88,.93,1.02,1.13,1.25]
     for z in zz: x=px(z); R.append([(s*x,.334,z),(s*x,.406,z),(s*(x+.012),.406,z),(s*(x+.012),.334,z)])
