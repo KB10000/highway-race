@@ -2109,3 +2109,10 @@ Needs reply: no
 ## 2026-12-20 00:44 Suprema R91 model refined (live place, not published)
 Same slot and part contract, one extra part: TailLens (dark lens); Taillights is now only the light signature, brake glow works. Even dark shut lines, pearl silver default paint, lighter rims, see-through side glass. Previous version is ServerStorage.OldCarSkins.Suprema_r91v1_20261220.
 Needs reply: no
+
+## 2026-12-20 01:54 Porshe991 slot now holds a 992 Turbo S model (live place, not published)
+Abdur asked for it. ReplicatedStorage.Assets.Nafis.Vehicles.Porshe991 replaced: 32 parts, wheels split per corner, steering and rolling through SkinWheels like the C3 and Suprema. The Id stays "Porshe991", so saves, prices, tuning and sounds are untouched. CarConfig not touched: name, stats and blurb still describe the 991 S.
+- Parts Roof and Spoiler are gone (both are in Body now); new: RearGlass, TailLens, Amber, InteriorTrim, Screens. Paint: Body and Mirrors.
+- It is true size (18.1 studs long, was 15.1).
+- Rollback: ServerStorage.OldCarSkins.Porshe991_pre992_20261220.
+Needs reply: no

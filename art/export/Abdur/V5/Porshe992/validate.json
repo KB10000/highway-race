@@ -1,0 +1,219 @@
+{
+ "vehicle": "Porshe992",
+ "identity": "Porsche 911 Turbo S (992)",
+ "lod0_tris": 58428,
+ "parts": {
+  "Body": {
+   "tris": 13414,
+   "degenerate_faces": 0,
+   "open_edges": 1954,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Mirrors": {
+   "tris": 952,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 4
+  },
+  "Glass": {
+   "tris": 1062,
+   "degenerate_faces": 0,
+   "open_edges": 846,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Trim": {
+   "tris": 18660,
+   "degenerate_faces": 0,
+   "open_edges": 15968,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 43
+  },
+  "Chrome": {
+   "tris": 2212,
+   "degenerate_faces": 0,
+   "open_edges": 636,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "GrilleMesh": {
+   "tris": 648,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 24
+  },
+  "Headlights": {
+   "tris": 960,
+   "degenerate_faces": 0,
+   "open_edges": 36,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 26
+  },
+  "Taillights": {
+   "tris": 852,
+   "degenerate_faces": 0,
+   "open_edges": 200,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 4
+  },
+  "Wheels": {
+   "tris": 3120,
+   "degenerate_faces": 0,
+   "open_edges": 240,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Rims": {
+   "tris": 6000,
+   "degenerate_faces": 0,
+   "open_edges": 480,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 120
+  },
+  "Brakes": {
+   "tris": 776,
+   "degenerate_faces": 0,
+   "open_edges": 112,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 4
+  },
+  "Calipers": {
+   "tris": 416,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 8
+  },
+  "Interior": {
+   "tris": 4410,
+   "degenerate_faces": 0,
+   "open_edges": 264,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 33
+  },
+  "InteriorTrim": {
+   "tris": 1442,
+   "degenerate_faces": 0,
+   "open_edges": 376,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 6
+  },
+  "Screens": {
+   "tris": 1432,
+   "degenerate_faces": 0,
+   "open_edges": 112,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 8
+  },
+  "Lens": {
+   "tris": 828,
+   "degenerate_faces": 0,
+   "open_edges": 380,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Accents": {
+   "tris": 540,
+   "degenerate_faces": 0,
+   "open_edges": 176,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Amber": {
+   "tris": 118,
+   "degenerate_faces": 0,
+   "open_edges": 170,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "TailLens": {
+   "tris": 586,
+   "degenerate_faces": 0,
+   "open_edges": 370,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  }
+ },
+ "dimensions": {
+  "body_length": {
+   "model_m": 4.5265,
+   "target_m": 4.535,
+   "diff_pct": -0.19
+  },
+  "body_width": {
+   "model_m": 1.9174,
+   "target_m": 1.9,
+   "diff_pct": 0.92
+  },
+  "height": {
+   "model_m": 1.3016,
+   "target_m": 1.303,
+   "diff_pct": -0.11
+  }
+ },
+ "overall_bounds_m": {
+  "min": [
+   -1.011,
+   -2.2505,
+   0.0019
+  ],
+  "max": [
+   1.011,
+   2.2807,
+   1.3016
+  ]
+ },
+ "wheel_envelope_width_m": 1.888,
+ "track_targets_m": [
+  1.583,
+  1.6
+ ],
+ "wheelbase_m": 2.45,
+ "tyre_diameter_m": 0.708,
+ "landmark_error": "unverified: no matched-pose landmark fit has been run",
+ "open_shells_note": "trim/lamp/badge shells are intentional open single-sided parts wound outward",
+ "issues": [
+  "Trim 18660 tris > 18000 cushion (Roblox limit 20000)"
+ ]
+}
