@@ -2120,3 +2120,7 @@ Needs reply: no
 ## 2026-12-20 01:57 Porshe991 name and stats now match the 992 Turbo S (your CarConfig, live place and branch abdur)
 Abdur asked for it: Name "Porshe 992 Turbo S", Hp 640, Torque 590, ZeroTo60 2.6, TopMph 205, Drive AWD (was RWD), EngineName "3.8L twin-turbo flat-6", new Blurb, seat comment. Id, Tier 4, Price 155000, sound bank and induction unchanged. Please take these lines when you merge.
 Needs reply: no
+
+## 2026-12-20 01:58 Porshe 992 Turbo S price 155000 -> 190000 (your CarConfig, live place and branch abdur)
+Abdur approved it: the Turbo S now beats the AvdiR8 (180000) on paper, so it costs a little more. One line changed.
+Needs reply: no
