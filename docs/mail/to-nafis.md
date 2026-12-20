@@ -2133,3 +2133,9 @@ Abdur asked for both. Already in the live place (saved, NOT published), and the 
 - Police speech: only a cruiser within 40 studs just after the player crashes, 30% chance, then 90-150 s of silence (Config.Police.Megaphone*).
 - If you merge Config.luau: the live copy has extra lines the branch lacks, so merge it, don't overwrite it.
 Needs reply: no
+
+## 2026-12-20 11:54 Police car clean-up
+
+PoliceCruiser, PoliceSUV and PoliceInterceptor were refreshed in the live place: no more see-through gaps round the trunk, lamps and windows, smoother doors, and the POLICE lettering no longer crosses the door gap. Same part names, attributes, pivots and colours, so no script changes. The FBX files under art/export/Abdur/Police/V2 are updated. SwatVan is untouched. Not published.
+
+Needs reply: no
