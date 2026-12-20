@@ -46,7 +46,7 @@ local function blackVan(): Model
 	local model: Model
 	if template and template:IsA("Model") then
 		model = template:Clone()
-		for _, name in { "LightLeft", "LightRight", "Livery", "PushBar" } do
+		for _, name in { "LightLeft", "LightRight", "Livery", "PushBar", "Bar" } do
 			local p = model:FindFirstChild(name)
 			if p then
 				p:Destroy()
@@ -64,7 +64,9 @@ local function blackVan(): Model
 			glass.Color = Color3.fromRGB(8, 8, 10)
 			glass.Reflectance = 0.15
 		end
-		model:ScaleTo(1.35)
+		-- The 2026-12-20 truck is already full size; the old van was 15.8 studs long.
+		local _, vanSize = model:GetBoundingBox()
+		model:ScaleTo(21.5 / vanSize.Z)
 	else
 		-- No mesh in this place: a plain black box van.
 		model = Instance.new("Model")
@@ -96,6 +98,17 @@ local function blackVan(): Model
 		blinker.Material = Enum.Material.Neon
 		blinker.Color = Color3.fromRGB(255, 150, 20)
 		blinker.CFrame = model:GetPivot() * CFrame.new(side * size.X * 0.42, size.Y * 0.32, size.Z * 0.5 + 0.05)
+		-- On the truck's own back panel, just above its tail lights.
+		local tail = model:FindFirstChild("Taillights")
+		if tail and tail:IsA("BasePart") then
+			local at = model:GetPivot():PointToObjectSpace(tail.Position)
+			blinker.CFrame = model:GetPivot()
+				* CFrame.new(
+					side * (tail.Size.X / 2 - 0.35),
+					at.Y + tail.Size.Y / 2 + 0.35,
+					at.Z + tail.Size.Z / 2 - 0.1
+				)
+		end
 		blinker.Parent = model
 	end
 	local tag = Instance.new("BillboardGui")

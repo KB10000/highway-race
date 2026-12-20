@@ -2124,3 +2124,12 @@ Needs reply: no
 ## 2026-12-20 01:58 Porshe 992 Turbo S price 155000 -> 190000 (your CarConfig, live place and branch abdur)
 Abdur approved it: the Turbo S now beats the AvdiR8 (180000) on paper, so it costs a little more. One line changed.
 Needs reply: no
+
+## 2026-12-20 10:51 New police vehicles + a clean top of the screen
+Abdur asked for both. Already in the live place (saved, NOT published), and the sources are in this push on "abdur".
+- Vehicles: new PoliceCruiser, PoliceSUV and SwatVan in Assets.Abdur.Vehicles, with small POLICE / SWAT side lettering; PoliceInterceptor is now an unmarked dark version of the cruiser. FBX in art/export/Abdur/Police/V2. The old skins are in ServerStorage.OldPoliceSkins (*_old_20261220). Config has the new car sizes and spacing.
+- One of YOUR files changed: src/Nafis/Client/AccidentWarning.client.luau. Abdur found the big yellow CAR ACCIDENT banner annoying, so it is now a small "CRASH 520 FT" chip above the minimap, with no ding. The scene detection is unchanged. Please keep it when you merge.
+- Top of the screen, in order: wanted stars, then one slim alert band under them, then score and combo (hidden while a band shows). Server alerts (SWAT, city-wide, army, invasion) go first; smaller messages wait. Star-up banners and the dispatch radio are gone. Please don't put new UI in the top centre; the LocalPlayer attribute "HudAlert" is true while a band is up.
+- Police speech: only a cruiser within 40 studs just after the player crashes, 30% chance, then 90-150 s of silence (Config.Police.Megaphone*).
+- If you merge Config.luau: the live copy has extra lines the branch lacks, so merge it, don't overwrite it.
+Needs reply: no

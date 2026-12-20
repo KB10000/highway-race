@@ -17,7 +17,6 @@ local TweenService = game:GetService("TweenService")
 
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Names = require(AbdurShared.Names)
-local Config = require(AbdurShared.Config)
 local UiKit = require(script.Parent.UiKit)
 
 -- Recorded voice clips (Nafis, Shared/PoliceVoices), keyed by the exact line text.
@@ -69,13 +68,6 @@ end
 local Megaphone = {}
 
 local SUBTITLE_TIME = 3.2
-local AGENCY_COLORS = {
-	County = Color3.fromRGB(120, 180, 255),
-	Sheriff = Color3.fromRGB(230, 190, 110),
-	State = Color3.fromRGB(255, 120, 120),
-	Swat = Color3.fromRGB(150, 160, 190),
-	Army = Color3.fromRGB(170, 200, 110),
-}
 
 local subtitle: TextLabel? = nil
 local subtitleToken = 0
@@ -240,13 +232,7 @@ function Megaphone.Start()
 			return
 		end
 		if typeof(speaker) == "Instance" and speaker:IsA("Model") and speaker.Parent then
-			local agency = speaker:GetAttribute(Names.Attributes.Agency)
-			local agencyName = "Police"
-			local agencyDef = typeof(agency) == "string" and Config.Police.Agencies[agency]
-			if agencyDef then
-				agencyName = agencyDef.Name
-			end
-			showSubtitle(`POLICE ({agencyName})`, AGENCY_COLORS[agency] or Color3.fromRGB(150, 190, 255), line)
+			-- Voice and a bubble over the car only; no subtitle bar on screen (Abdur 2026-12-20).
 			local body = speaker.PrimaryPart
 			if body then
 				pcall(TextChatService.DisplayBubble, TextChatService, body, line)

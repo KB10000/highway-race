@@ -156,7 +156,8 @@ local function pickLine(kind: string, direction: string?): string
 end
 
 local function megaphone(player: Player, speaker: Model?, kind: string, direction: string?)
-	if player.Parent then
+	-- speaker = nil is the dispatch radio: off since 2026-12-20 (Config.Police.DispatchRadio).
+	if player.Parent and (speaker or PoliceConfig.DispatchRadio) then
 		megaphoneRemote:FireClient(player, speaker, pickLine(kind, direction), kind)
 	end
 end
@@ -861,18 +862,6 @@ local function spawnCruiser(chase: Chase, playerBody: BasePart, slot: number, in
 		want = body.AssemblyLinearVelocity * FLAT,
 		hardStop = false,
 	})
-	local speaker = model
-	task.delay(random:NextNumber(0.5, 2), function()
-		local player = nil
-		for p, c in chases do
-			if c == chase then
-				player = p
-			end
-		end
-		if player and speaker.Parent then
-			megaphone(player, speaker, if #chase.cruisers <= 1 then "Start" else "Tail")
-		end
-	end)
 end
 
 -- A burning road flare lying on the road at `position` (visual only: no collision).
@@ -923,8 +912,12 @@ local function spawnRoadblock(player: Player, chase: Chase, along: number, now: 
 		if lane == gapLane then
 			continue
 		end
-		local position = frameLaneCenter(frame, lane, along)
-		-- A parked car sideways across the lane is ~15 long across the road, ~7 along it.
+		-- A parked car sideways is longer (CarLength) than the lane is wide: the car beside the
+		-- gap moves off it, and every second car parks one row back so none overlap.
+		local fromGap = lane - gapLane
+		local row = if math.abs(fromGap) % 2 == 0 then CAR_SIZE.X + 2 else 0
+		local aside = if math.abs(fromGap) == 1 then math.sign(fromGap) * (CAR_SIZE.Z - Highway.LaneWidth) / 2 else 0
+		local position = frameLaneCenter(frame, lane, along + row) + frameRight(frame, along + row) * aside
 		if not isClear(position, CAR_SIZE.X / 2) then
 			continue -- traffic is there right now; leave this lane's car out
 		end
@@ -1079,7 +1072,7 @@ end
 -- 2026-11-26 (Abdur: police and "every star level" never came): the rebuilt map is mostly
 -- city, farm lanes and freeways, where the highway lane model has no roadblocks or spikes.
 -- Off the highway they go on the player's own road ahead (CityPursuit.RoadAhead).
-local CITY_BLOCK_SPACING = 16 -- studs between roadblock cars across the road
+local CITY_BLOCK_SPACING = 22 -- studs between roadblock cars across the road
 
 -- Whether `point` is clear of cars (traffic, players, police) within `radius` studs.
 local function clearOfCars(point: Vector3, radius: number): boolean
@@ -1868,15 +1861,9 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 				-- Attack from the side with more road.
 				cruiser.pitSide = if playerLateral > 0 then -1 else 1
 				cruiser.modeUntil = now + PoliceConfig.PitTime
-				if random:NextNumber() < 0.6 then
-					megaphone(player, cruiser.model, "Pit")
-				end
 			elseif leader and chase.stars >= PoliceConfig.BumpFromStars then
 				cruiser.mode = "Bump"
 				cruiser.modeUntil = now + PoliceConfig.BumpTime
-				if random:NextNumber() < 0.5 then
-					megaphone(player, cruiser.model, "Bump")
-				end
 			end
 		elseif cruiser.mode ~= "Tail" and (now > cruiser.modeUntil or swarm) then
 			local interval = if cruiser.mode == "Pit" then agency.PitInterval else agency.BumpInterval
@@ -2442,11 +2429,9 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 	updateTanks(player, chase, body, now, offHighway)
 	Helicopter.Update(player, chase.stars, body, chase.unseen > 0.5)
 
-	-- Megaphone: the nearest cruiser within earshot repeats an order now and then.
-	if now >= chase.nextMegaphone then
-		local range = PoliceConfig.MegaphoneInterval
-		chase.nextMegaphone = now + random:NextNumber(range[1], range[2])
-		local closest, closestDistance = nil, 160
+	-- Megaphone: after you crash, a cruiser right beside you sometimes shouts one order.
+	if now >= chase.nextMegaphone and now - chase.crashedAt <= PoliceConfig.MegaphoneAfterCrash then
+		local closest, closestDistance = nil, PoliceConfig.MegaphoneRange
 		for _, cruiser in chase.cruisers do
 			local d = (cruiser.body.Position - body.Position).Magnitude
 			if d < closestDistance then
@@ -2454,7 +2439,13 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 			end
 		end
 		if closest then
-			megaphone(player, closest.model, "Tail")
+			if random:NextNumber() < PoliceConfig.MegaphoneChance then
+				local range = PoliceConfig.MegaphoneInterval
+				chase.nextMegaphone = now + random:NextNumber(range[1], range[2])
+				megaphone(player, closest.model, "Tail")
+			else
+				chase.nextMegaphone = now + PoliceConfig.MegaphoneRetry
+			end
 		end
 	end
 

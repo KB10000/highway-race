@@ -1170,14 +1170,14 @@ Config.Police = {
 
 	-- Cruiser driving.
 	-- Collision box (studs). Plain numbers so this file stays pure for Lune tests.
-	CarWidth = 7,
+	CarWidth = 8,
 	CarHeight = 2.6,
-	CarLength = 15,
+	CarLength = 20,
 	FollowDistance = 30, -- studs behind the player while tailing
-	FollowSpacing = 16, -- extra studs between tailing cruisers
+	FollowSpacing = 22, -- extra studs between tailing cruisers
 	RamLead = 4, -- ramming cruisers aim this far past the player's centre
 	RamPredictTime = 0.35, -- seconds of the player's sideways motion ramming cruisers aim ahead of
-	BoxInDistance = 16, -- studs behind a stopped player (inside BustDistance, even one lane over)
+	BoxInDistance = 21, -- studs behind a stopped player (inside BustDistance, even one lane over)
 	BoxInReverseSpeed = 45, -- studs/s a cruiser ahead of a stopped player may drive back towards them
 	CatchUpGain = 1.5, -- extra studs/s per stud of along-road error
 	MaxCatchUp = 60, -- studs/s above the player's speed while catching up
@@ -1209,7 +1209,7 @@ Config.Police = {
 	LookAheadMax = 70,
 	-- Spacing: cruisers within SeparationRadius push apart (sideways and along the road), so
 	-- they hold a loose formation instead of stacking into each other.
-	SeparationRadius = 22,
+	SeparationRadius = 27,
 	SeparationLateral = 7, -- studs of sideways target shift at full overlap
 	SeparationSpeed = 35, -- studs/s of along-road speed change at full overlap
 	FollowCheck = 70, -- studs ahead a cruiser looks for another cruiser in its path ...
@@ -1221,9 +1221,9 @@ Config.Police = {
 		{ -30, 0 },
 		{ -14, -1 },
 		{ -14, 1 },
-		{ -48, -0.5 },
-		{ -48, 0.5 },
-		{ -64, 0 },
+		{ -52, -0.5 },
+		{ -52, 0.5 },
+		{ -74, 0 },
 	},
 	-- Swarm (Abdur 2026-11-25: "when the player drifts out, spins, slows or hits a wall,
 	-- nearby police immediately swarm and box the car in"). Any of these, from
@@ -1275,7 +1275,7 @@ Config.Police = {
 
 	-- Bust: under BustMph with a cruiser within BustDistance (centre to centre) for BustTime.
 	BustMph = 10,
-	BustDistance = 22,
+	BustDistance = 27, -- the same bumper gap as before with the 20-stud police cars (2026-12-20)
 	BustTime = 3,
 	BustRecoverRate = 2, -- bust timer drains this many times faster than it fills
 	BustLinger = 2.5, -- seconds the cruisers stay (stopped) after a bust before they despawn
@@ -1315,7 +1315,7 @@ Config.Police = {
 	HugSpikeAhead = 280, -- studs ahead on the player's line
 	HugRoadblockAhead = 340,
 	HugTrapIntervalScale = 0.6, -- spike and roadblock intervals while flagged
-	HugBlockSpacing = 16, -- studs between the two roadblock cars across the player's line
+	HugBlockSpacing = 22, -- studs between the two roadblock cars across the player's line
 	HugTankFireScale = 0.6, -- tank fire interval while flagged
 	-- Heavy police (more than 3 stars: "Tough" cruisers). Hard to wreck by ramming and only
 	-- wreck from a close blast; a wreck often burns out instead of exploding.
@@ -1409,7 +1409,7 @@ Config.Police = {
 			DodgeLookAhead = 80,
 			CatchUpGain = 2.0,
 			MaxCatchUp = 80,
-			HalfWidth = 3.4,
+			HalfWidth = 4.3,
 			Whiteline = false,
 			BumpInterval = 3,
 			PitInterval = 4,
@@ -1457,7 +1457,14 @@ Config.Police = {
 	PitFromStars = 3, -- takedown attempts (push into the rear corner to spin the car)
 	BumpTime = 3, -- seconds a bump attempt lasts before backing off
 	PitTime = 3.5, -- seconds a PIT attempt lasts
-	MegaphoneInterval = { 7, 13 }, -- seconds between random megaphone lines
+	-- Police rarely speak (Abdur 2026-12-20): only a cruiser right next to you just after you
+	-- crash, and even then only now and then.
+	MegaphoneAfterCrash = 6, -- seconds after a crash a cruiser may speak
+	MegaphoneRange = 40, -- studs: how close it must be
+	MegaphoneChance = 0.3, -- chance per crash that it says something
+	MegaphoneRetry = 15, -- seconds before the next chance when it stayed quiet
+	MegaphoneInterval = { 90, 150 }, -- seconds of silence after a line
+	DispatchRadio = false, -- dispatch call-outs (text + voice) during a chase
 	-- Dispatch radio reacting to the chase (drift, big combo, smoking car, U-turn, hiding).
 	DispatchCooldown = 6, -- seconds between these lines
 	DispatchDriftPoints = 700, -- a drift scoring this much gets a call-out (about a 2 s drift)

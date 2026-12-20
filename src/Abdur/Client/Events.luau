@@ -11,6 +11,7 @@
 --   Hidden / Disguised / SurvivalReward   small banners from the escape + reward systems
 -- Banners respect the "Screen flashes" setting only for the flashing, never the text.
 
+local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -26,22 +27,6 @@ local Settings = require(script.Parent.Settings)
 local UiKit = require(script.Parent.UiKit)
 local WantedFX = require(script.Parent.WantedFX)
 
--- Star-up banners for the levels the server has no event for (4 = SWAT, 6 = city-wide
--- alert, 7 = army come from Server/Escalation). Each also plays a dispatch radio line.
-local STAR_UP: { [number]: { sub: string, radio: string? } } = {
-	[1] = { sub = "A cruiser has your plate." },
-	[2] = { sub = "Backup is on the way.", radio = "[DISPATCH] Unit 12, assist. Suspect is not stopping." },
-	[3] = {
-		sub = "Roadblocks and spike strips ahead.",
-		radio = "[DISPATCH] Set up roadblocks ahead of the suspect.",
-	},
-	[5] = {
-		sub = "Every patrol in the area is closing in.",
-		radio = "[DISPATCH] Air unit is up. All patrols, converge.",
-	},
-}
-local STAR_GOLD = Color3.fromRGB(255, 214, 10)
-local STAR_RED = Color3.fromRGB(255, 70, 70)
 local TANK_BANNER_GAP = 20 -- seconds: later tanks in the same chase only kick the camera
 
 local RADIO_GLITCH = {
@@ -132,7 +117,6 @@ function Events.Start()
 	radioPad.PaddingBottom = UDim.new(0, 3)
 	radioPad.Parent = radio
 	radio.Parent = gui
-	title.RichText = true -- star-up banners colour lit / unlit stars
 
 	-- Coloured rules along the top and bottom of the banner (fade at the ends like it).
 	local rules: { Frame } = {}
@@ -157,140 +141,119 @@ function Events.Start()
 	flash.Parent = gui
 	gui.Parent = player:WaitForChild("PlayerGui")
 	-- Banners sit inside the top area; anchor them relative to the screen top.
-	banner.Position = UDim2.new(0.5, 0, 0, 150)
-	title.Position = UDim2.new(0.5, 0, 0, 105)
-	subtitle.Position = UDim2.new(0.5, 0, 0, 168)
-	radio.Position = UDim2.new(0.5, 0, 0, 205)
+	-- Right under the wanted stars (Client/Hud's top row), slim, so the stars always stay
+	-- readable; Hud hides the score, combo and popups while player attribute "HudAlert" is on.
+	local compact = UiKit.IsCompact()
+	local bandHeight = if compact then 60 else 78
+	banner.AnchorPoint = Vector2.new(0.5, 0)
+	title.Size = UDim2.new(0.9, 0, 0, if compact then 32 else 44)
+	subtitle.Size = UDim2.new(0.8, 0, 0, if compact then 17 else 21)
+	local function placeBand(): number
+		local inset = GuiService:GetGuiInset().Y
+		local hud = gui.Parent and gui.Parent:FindFirstChild("AbdurHud")
+		local score = hud and hud:FindFirstChild("Score")
+		local wanted = score and score:FindFirstChild("Wanted")
+		local top = 10
+		if wanted and wanted:IsA("GuiObject") then -- kept clear even before the stars show
+			top = wanted.AbsolutePosition.Y + wanted.AbsoluteSize.Y + inset + 4
+		end
+		if score and score:IsA("GuiObject") then
+			radio.Position = UDim2.new(0.5, 0, 0, score.AbsolutePosition.Y + score.AbsoluteSize.Y + inset + 4)
+		end
+		banner.Position = UDim2.new(0.5, 0, 0, top)
+		title.Position = UDim2.new(0.5, 0, 0, top + 5)
+		return top + 5 + title.Size.Y.Offset + 3
+	end
+	placeBand()
 
+	-- Server alerts (SWAT, city-wide, army, invasion) come first: a smaller message that
+	-- arrives while one is up waits for it to finish.
+	local serverUntil = 0
 	local token = 0
-	local function show(text: string, sub: string, color: Color3, seconds: number, flashColor: Color3?)
+	local fading: { Tween } = {} -- a new message stops the last one's fade-out
+	local function show(
+		text: string,
+		sub: string,
+		color: Color3,
+		seconds: number,
+		flashColor: Color3?,
+		server: boolean?
+	)
+		local clock = os.clock()
+		if server then
+			serverUntil = clock + seconds
+		elseif clock < serverUntil then
+			task.delay(serverUntil - clock + 0.6, function()
+				show(text, sub, color, seconds, flashColor)
+			end)
+			return
+		end
 		token += 1
 		local mine = token
+		for _, tween in fading do
+			tween:Cancel()
+		end
+		table.clear(fading)
+		local subtitleY = placeBand()
+		player:SetAttribute("HudAlert", true)
 		title.Text = text
 		title.TextColor3 = color
 		titleStroke.Color = Color3.new(0, 0, 0)
 		subtitle.Text = sub
 		banner.BackgroundColor3 = color:Lerp(Color3.new(0, 0, 0), 0.75)
-		titleScale.Scale = 2.4
-		title.Rotation = -4
+		titleScale.Scale = 1.15 -- a small punch; a bigger one covered the stars
 		title.TextTransparency = 0
 		titleStroke.Transparency = 0
 		subtitle.TextTransparency = 1
 		banner.BackgroundTransparency = 0
 		-- The band opens from a line, the title slams in and settles, the subtitle slides up.
 		banner.Size = UDim2.fromScale(1, 0)
-		TweenService:Create(banner, TweenInfo.new(0.22, Enum.EasingStyle.Quart), { Size = UDim2.new(1, 0, 0, 110) })
+		TweenService
+			:Create(banner, TweenInfo.new(0.22, Enum.EasingStyle.Quart), { Size = UDim2.new(1, 0, 0, bandHeight) })
 			:Play()
 		for _, rule in rules do
 			rule.BackgroundColor3 = color
 			rule.BackgroundTransparency = 0
 		end
 		TweenService:Create(titleScale, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = 1 }):Play()
-		TweenService:Create(title, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Rotation = 0 }):Play()
-		subtitle.Position = UDim2.new(0.5, 0, 0, 188)
+		subtitle.Position = UDim2.new(0.5, 0, 0, subtitleY + 10)
 		TweenService
 			:Create(subtitle, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 0.15), {
-				Position = UDim2.new(0.5, 0, 0, 168),
+				Position = UDim2.new(0.5, 0, 0, subtitleY),
 				TextTransparency = 0,
 			})
 			:Play()
 		if flashColor and player:GetAttribute(Names.Attributes.ScreenLights) ~= false then
 			flash.BackgroundColor3 = flashColor
-			flash.BackgroundTransparency = 0.45
+			flash.BackgroundTransparency = 0.75
 			TweenService:Create(flash, TweenInfo.new(0.8), { BackgroundTransparency = 1 }):Play()
 		end
 		task.delay(seconds, function()
 			if mine ~= token then
 				return
 			end
-			local info = TweenInfo.new(0.5)
-			TweenService:Create(title, info, { TextTransparency = 1 }):Play()
-			TweenService:Create(titleStroke, info, { Transparency = 1 }):Play()
-			TweenService:Create(subtitle, info, { TextTransparency = 1 }):Play()
-			TweenService:Create(banner, info, { BackgroundTransparency = 1 }):Play()
+			local function fadeOut(object: Instance, goal: { [string]: any })
+				local tween = TweenService:Create(object, TweenInfo.new(0.5), goal)
+				table.insert(fading, tween)
+				tween:Play()
+			end
+			fadeOut(title, { TextTransparency = 1 })
+			fadeOut(titleStroke, { Transparency = 1 })
+			fadeOut(subtitle, { TextTransparency = 1 })
+			fadeOut(banner, { BackgroundTransparency = 1 })
 			for _, rule in rules do
-				TweenService:Create(rule, info, { BackgroundTransparency = 1 }):Play()
+				fadeOut(rule, { BackgroundTransparency = 1 })
+			end
+			task.wait(0.5)
+			if mine == token then
+				player:SetAttribute("HudAlert", nil)
 			end
 		end)
 	end
 
-	-- Dispatch radio subtitle under the banner: a burst of static, then the line types out.
+	-- The invasion's glitching radio line, under the score rows (star-ups have no banner and no
+	-- radio line since 2026-12-20: the stars themselves pop in at the top).
 	local invasionOn = false
-	local radioToken = 0
-	local function radioLine(line: string, seconds: number)
-		if invasionOn then
-			return -- the glitching invasion radio owns the line
-		end
-		radioToken += 1
-		local mine = radioToken
-		radio.Visible = true
-		task.spawn(function()
-			for _, static in { "~ ~ kssshk ~ ~", "", "~ kshh ~" } do
-				if mine ~= radioToken then
-					return
-				end
-				radio.Text = static
-				task.wait(0.07)
-			end
-			for n = 1, #line, 2 do
-				if mine ~= radioToken then
-					return
-				end
-				radio.Text = string.sub(line, 1, n)
-				task.wait(0.025)
-			end
-			radio.Text = line
-			task.wait(seconds)
-			if mine == radioToken and not invasionOn then
-				radio.Visible = false
-			end
-		end)
-	end
-
-	-- Star-up banner: the stars light one by one (gold, red from 6).
-	local function starText(lit: number, max: number): string
-		local parts = {}
-		for i = 1, max do
-			local color = if i > lit then "#3a3a44" elseif i > 5 then `#{STAR_RED:ToHex()}` else `#{STAR_GOLD:ToHex()}`
-			table.insert(parts, `<font color="{color}">★</font>`)
-		end
-		return table.concat(parts, " ")
-	end
-	local lastStars = 0
-	local wantedRemote = AbdurShared:WaitForChild("Remotes"):WaitForChild(Names.Remotes.WantedState) :: RemoteEvent
-	wantedRemote.OnClientEvent:Connect(function(state: Names.WantedState)
-		local stars = if typeof(state) == "table" and typeof(state.stars) == "number" then state.stars else 0
-		local previous = lastStars
-		lastStars = stars
-		local spec = STAR_UP[stars]
-		if stars <= previous or not spec then
-			return
-		end
-		local max = Config.Police.MaxStars
-		show(
-			starText(previous, max),
-			`WANTED LEVEL {stars}  ·  {spec.sub}`,
-			STAR_GOLD,
-			1.9,
-			if stars >= 3 then Color3.fromRGB(255, 60, 60) else nil
-		)
-		local mine = token
-		task.spawn(function()
-			for lit = previous + 1, stars do
-				task.wait(0.09)
-				if mine ~= token then
-					return
-				end
-				title.Text = starText(lit, max)
-				titleScale.Scale = 1.15
-				TweenService:Create(titleScale, TweenInfo.new(0.12), { Scale = 1 }):Play()
-			end
-		end)
-		if spec.radio then
-			radioLine(spec.radio, 2)
-		end
-	end)
-
 	local function sound(id: string, volume: number, seconds: number, pitch: number?)
 		if id == "" then
 			return
@@ -312,7 +275,6 @@ function Events.Start()
 	local tint: ColorCorrectionEffect? = nil
 	local function setInvasion(on: boolean)
 		invasionOn = on
-		radioToken += 1 -- stop any dispatch line still typing
 		if on and not tint then
 			local effect = Instance.new("ColorCorrectionEffect")
 			effect.Name = "AbdurInvasionSky"
@@ -365,10 +327,10 @@ function Events.Start()
 				"They're bringing the vans. Don't get boxed in.",
 				Color3.fromRGB(80, 160, 255),
 				3,
-				Color3.fromRGB(40, 90, 255)
+				Color3.fromRGB(40, 90, 255),
+				true
 			)
 			WantedFX.Kick(0.6)
-			radioLine("[DISPATCH] SWAT is rolling. Box the suspect in.", 2.5)
 		elseif kind == "CityAlert" then
 			local who = if typeof(data) == "string" then data else "A driver"
 			show(
@@ -376,23 +338,23 @@ function Events.Start()
 				`{who} is at 6 stars. Every unit is out.`,
 				Color3.fromRGB(255, 60, 60),
 				4,
-				Color3.fromRGB(255, 30, 30)
+				Color3.fromRGB(255, 30, 30),
+				true
 			)
 			sound(Config.Audio.SirenSoundId, 0.5, 6)
 			if who == player.DisplayName then
 				WantedFX.Kick(0.7) -- it's you they're all after
 			end
-			radioLine("[DISPATCH] All units, all channels: city-wide pursuit.", 2.5)
 		elseif kind == "Army" then
 			show(
 				"THE ARMY IS COMING",
 				"Survive long enough and something else will notice...",
 				Color3.fromRGB(150, 200, 90),
 				3.5,
-				Color3.fromRGB(120, 170, 60)
+				Color3.fromRGB(120, 170, 60),
+				true
 			)
 			WantedFX.Kick(0.85)
-			radioLine("[ARMY] Command has the pursuit. Clear the highway.", 2.5)
 		elseif kind == "Tank" then
 			-- Server/Police: a tank just rolled out ahead of you.
 			local now = os.clock()
@@ -405,7 +367,6 @@ function Events.Start()
 					2.2,
 					Color3.fromRGB(255, 160, 60)
 				)
-				radioLine("[ARMY] Armor in position. Weapons free.", 2)
 				WantedFX.Kick(0.5)
 			else
 				WantedFX.Kick(0.25)
@@ -418,7 +379,8 @@ function Events.Start()
 				`They came for {who}. Look up.`,
 				Color3.fromRGB(190, 110, 255),
 				5,
-				Color3.fromRGB(140, 40, 255)
+				Color3.fromRGB(140, 40, 255),
+				true
 			)
 			sound(Config.Audio.UfoSoundId, 0.6, 5)
 			setInvasion(true)

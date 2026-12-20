@@ -1,16 +1,17 @@
 -- CAR ACCIDENT warning (Server/Accidents, CarConfig.Accidents; Nafis 2026-12-13).
 -- While you drive towards an accident scene that has its Warn attribute on (pre-existing
--- crashes, and live crashes once police and the ambulance are there), a yellow caution
--- banner shows with how far ahead it is. Live crashes happening in front of you get no warning.
+-- crashes, and live crashes once police and the ambulance are there), a small chip above the
+-- minimap shows how far ahead it is (Abdur 2026-12-20: the big yellow banner over the road was
+-- in the way). Live crashes happening in front of you get no warning.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
 
 local Contract = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Contract"))
 local CarConfig = require(ReplicatedStorage:WaitForChild("Nafis"):WaitForChild("CarConfig"))
 local UiKit = require(script.Parent.Parent:WaitForChild("Abdur"):WaitForChild("UiKit"))
+local HudDock = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("HudDock"))
 
 local Highway = Contract.Highway
 local CFG = CarConfig.Accidents
@@ -21,32 +22,54 @@ local INK = Color3.fromRGB(20, 18, 10)
 local gui = Instance.new("ScreenGui")
 gui.Name = "AccidentWarning"
 gui.ResetOnSpawn = false
-gui.IgnoreGuiInset = true
-gui.DisplayOrder = 6
+gui.DisplayOrder = 3 -- with the minimap
 gui:SetAttribute("Owner", "Nafis")
 UiKit.HideInMenu(gui)
 
 local banner = Instance.new("Frame")
 banner.Name = "Banner"
-banner.AnchorPoint = Vector2.new(0.5, 0)
-banner.Position = UDim2.new(0.5, 0, 0, 122)
-banner.Size = UDim2.fromOffset(340, 64)
-banner.BackgroundColor3 = YELLOW
+banner.BackgroundColor3 = HudDock.Colors.Glass
+banner.BackgroundTransparency = 0.12
+banner.BorderSizePixel = 0
 banner.Visible = false
 banner.Parent = gui
-UiKit.Corner(banner, 10)
+UiKit.Corner(banner, 7)
 local stroke = Instance.new("UIStroke")
-stroke.Color = INK
-stroke.Thickness = 3
+stroke.Color = YELLOW
+stroke.Transparency = 0.35
+stroke.Thickness = 1.5
 stroke.Parent = banner
+
+-- Just above the minimap; on touch (map at the top) under the map, or under the trap chips on
+-- a portrait phone.
+local function place()
+	local size = gui.AbsoluteSize
+	if size.X < 100 or size.Y < 100 then
+		return
+	end
+	local dock = HudDock.Layout(size.X, size.Y, UiKit.IsCompact())
+	local y = dock.map.y - 38
+	if UiKit.IsCompact() then
+		y = dock.map.y + dock.map.h + 8
+		if dock.chips.y >= y then
+			y = dock.chips.y + dock.maxChips * (dock.chips.h + dock.chipGap)
+		end
+	end
+	banner.Position = UDim2.fromOffset(dock.map.x, y)
+	banner.Size = UDim2.fromOffset(150, 28)
+end
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
 
 -- The caution sign: a yellow triangle with a black edge and "!" (drawn, so it looks the same
 -- on every device).
 local caution = Instance.new("Frame")
 caution.Name = "Caution"
 caution.BackgroundTransparency = 1
-caution.Position = UDim2.fromOffset(12, 7)
+caution.Position = UDim2.fromOffset(6, 4)
 caution.Size = UDim2.fromOffset(52, 50)
+local cautionScale = Instance.new("UIScale")
+cautionScale.Scale = 0.4
+cautionScale.Parent = caution
 caution.Parent = banner
 local function edge(x0: number, y0: number, x1: number, y1: number, thick: number, color: Color3, z: number)
 	local line = Instance.new("Frame")
@@ -91,32 +114,28 @@ bang.Parent = caution
 local title = Instance.new("TextLabel")
 title.Name = "Title"
 title.BackgroundTransparency = 1
-title.Position = UDim2.fromOffset(74, 6)
-title.Size = UDim2.new(1, -86, 0, 32)
+title.Position = UDim2.fromOffset(34, 0)
+title.Size = UDim2.new(0, 60, 1, 0)
 title.FontFace = UiKit.BoldFont
-title.Text = "CAR ACCIDENT"
-title.TextColor3 = INK
-title.TextScaled = true
+title.Text = "CRASH"
+title.TextColor3 = HudDock.Colors.Text
+title.TextSize = 14
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.Parent = banner
 local detail = Instance.new("TextLabel")
 detail.Name = "Detail"
 detail.BackgroundTransparency = 1
-detail.Position = UDim2.fromOffset(75, 38)
-detail.Size = UDim2.new(1, -86, 0, 18)
+detail.Position = UDim2.new(1, -70, 0, 0)
+detail.Size = UDim2.new(0, 60, 1, 0)
 detail.FontFace = UiKit.Font
 detail.Text = ""
-detail.TextColor3 = INK
-detail.TextScaled = true
-detail.TextXAlignment = Enum.TextXAlignment.Left
+detail.TextColor3 = YELLOW
+detail.TextSize = 14
+detail.TextXAlignment = Enum.TextXAlignment.Right
 detail.Parent = banner
 
 gui.Parent = player:WaitForChild("PlayerGui")
-
-local ding = Instance.new("Sound")
-ding.SoundId = "rbxasset://sounds/electronicpingshort.wav"
-ding.Volume = 0.5
-ding.Parent = gui
+place()
 
 -- ---------- which scene is ahead of me ----------
 local function myCar(): Model?
@@ -171,31 +190,16 @@ local function aheadOf(scene: Instance, body: BasePart): number?
 end
 
 local showing = false
-local pulse = TweenService:Create(
-	stroke,
-	TweenInfo.new(0.45, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
-	{ Thickness = 6 }
-)
-
 local function show(ahead: number)
 	local feet = math.max(math.floor(ahead * 0.92 / 10 + 0.5) * 10, 10)
-	detail.Text = `AHEAD · {feet} FT · SLOW DOWN`
-	if not showing then
-		showing = true
-		banner.Visible = true
-		banner.Position = UDim2.new(0.5, 0, 0, 96)
-		TweenService
-			:Create(banner, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Position = UDim2.new(0.5, 0, 0, 122) })
-			:Play()
-		pulse:Play()
-		ding:Play()
-	end
+	detail.Text = `{feet} FT`
+	showing = true
+	banner.Visible = true
 end
 
 local function hide()
 	if showing then
 		showing = false
-		pulse:Cancel()
 		banner.Visible = false
 	end
 end

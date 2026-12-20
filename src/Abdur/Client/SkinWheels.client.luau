@@ -11,7 +11,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
-local TAG = Contract.Tags.PlayerCar
+local Names = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Names"))
+-- Police skins carry the same wheel attributes (2026-12-20), so their wheels turn too.
+local TAGS = { Contract.Tags.PlayerCar, Names.Tags.PoliceCar }
 local LOCK = math.rad(24) -- full steering lock
 local TURN_RATE = 9 -- smoothing for other players' cars, per second
 
@@ -108,10 +110,12 @@ local function attach(car: Instance)
 	end
 end
 
-CollectionService:GetInstanceAddedSignal(TAG):Connect(attach)
-CollectionService:GetInstanceRemovedSignal(TAG):Connect(release)
-for _, car in CollectionService:GetTagged(TAG) do
-	attach(car)
+for _, tag in TAGS do
+	CollectionService:GetInstanceAddedSignal(tag):Connect(attach)
+	CollectionService:GetInstanceRemovedSignal(tag):Connect(release)
+	for _, car in CollectionService:GetTagged(tag) do
+		attach(car)
+	end
 end
 
 RunService:BindToRenderStep("AbdurSkinWheels", Enum.RenderPriority.Camera.Value - 2, function(dt)

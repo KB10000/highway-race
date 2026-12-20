@@ -399,12 +399,20 @@ function Hud.Start()
 		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(applyWidth)
 	end
 
+	-- From the top (Abdur 2026-12-20): wanted stars, then alerts (Client/Events puts them right
+	-- under the stars and sets player attribute "HudAlert"), then score + combo in RunRows.
+	local runRows = Instance.new("Frame")
+	runRows.Name = "RunRows"
+	runRows.Size = UDim2.fromScale(1, 1)
+	runRows.BackgroundTransparency = 1
+	runRows.Parent = scorePanel
+
 	local scoreValue = label({
 		Name = "Value",
 		Size = UDim2.fromScale(1, 0.33),
 		Text = "0",
 	})
-	scoreValue.Parent = scorePanel
+	scoreValue.Parent = runRows
 	-- Score punch: a little bump each time the run score goes up.
 	local scorePunch = Instance.new("UIScale")
 	scorePunch.Parent = scoreValue
@@ -416,7 +424,7 @@ function Hud.Start()
 	comboFrame.Size = UDim2.fromScale(1, 0.32)
 	comboFrame.BackgroundTransparency = 1
 	comboFrame.Visible = false
-	comboFrame.Parent = scorePanel
+	comboFrame.Parent = runRows
 
 	local comboText = label({
 		Name = "Text",
@@ -443,10 +451,10 @@ function Hud.Start()
 	timerFill.Parent = timerBack
 	corner(timerFill, 4)
 
-	-- Wanted stars + evade / bust bar (under the combo)
+	-- Wanted stars + evade / bust bar (top row, above everything)
 	local wantedFrame = Instance.new("Frame")
 	wantedFrame.Name = "Wanted"
-	wantedFrame.Position = UDim2.fromScale(0, 0.68)
+	wantedFrame.Position = UDim2.fromScale(0, 0)
 	wantedFrame.Size = UDim2.fromScale(1, 0.32)
 	wantedFrame.BackgroundTransparency = 1
 	wantedFrame.Visible = false
@@ -477,7 +485,7 @@ function Hud.Start()
 		-- Two lines (agency, then EASY/NORMAL/HARD + heat bonus). Wider than the space right of
 		-- the stars (it hangs out past the panel into empty sky): at 0.2 wide "SHERIFF'S
 		-- OFFICE" wrapped onto three tiny lines (screenshot 2026-11-11).
-		Position = UDim2.fromScale(0.79, -0.12),
+		Position = UDim2.fromScale(0.82, -0.12),
 		Size = UDim2.fromScale(0.38, 1.0),
 		Text = "",
 		TextColor3 = COLORS.Text,
@@ -496,7 +504,7 @@ function Hud.Start()
 	local safePill = label({
 		Name = "SafeZone",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.fromScale(0.5, 1.04),
+		Position = UDim2.fromScale(0.5, 0.7),
 		Size = UDim2.fromScale(0.42, 0.2),
 		Text = "SAFE ZONE",
 		TextColor3 = Color3.fromRGB(255, 255, 255),
@@ -506,7 +514,7 @@ function Hud.Start()
 		Visible = player:GetAttribute(Names.Attributes.InSafeZone) == true,
 	})
 	corner(safePill, 8)
-	safePill.Parent = scorePanel
+	safePill.Parent = runRows
 	UiKit.DropShadow(safePill, 8, 2)
 	player:GetAttributeChangedSignal(Names.Attributes.InSafeZone):Connect(function()
 		safePill.Visible = player:GetAttribute(Names.Attributes.InSafeZone) == true
@@ -669,6 +677,16 @@ function Hud.Start()
 	popupLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	popupLayout.Padding = UDim.new(0, 4)
 	popupLayout.Parent = popupArea
+
+	local function arrangeTop()
+		runRows.Position = UDim2.fromScale(0, if wantedFrame.Visible then 0.34 else 0)
+		local alert = player:GetAttribute("HudAlert") == true
+		runRows.Visible = not alert
+		popupArea.Visible = not alert
+	end
+	arrangeTop()
+	wantedFrame:GetPropertyChangedSignal("Visible"):Connect(arrangeTop)
+	player:GetAttributeChangedSignal("HudAlert"):Connect(arrangeTop)
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 

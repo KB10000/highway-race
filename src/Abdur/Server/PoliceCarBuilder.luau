@@ -254,7 +254,32 @@ end
 -- Fits the interior (and, for driven cars, an officer) into the cabin of a skinned car.
 -- `road` is the car's road point (facing its front). Does nothing until the models are
 -- imported (Assets/Abdur/Vehicles/PoliceInterior and PoliceOfficer).
-local function fitInterior(model: Model, chassis: BasePart, road: CFrame, withOfficer: boolean, outfit: string?)
+local function fitInterior(
+	model: Model,
+	chassis: BasePart,
+	road: CFrame,
+	withOfficer: boolean,
+	outfit: string?,
+	template: Model
+)
+	-- The 2026-12-20 skins model their own cabin (attribute OwnCabin): only seat the driver,
+	-- feet at DriverSeat (studs from the skin's bottom centre). No DriverSeat = closed cab.
+	if template:GetAttribute("OwnCabin") then
+		local seat = template:GetAttribute("DriverSeat")
+		if typeof(seat) ~= "Vector3" then
+			return
+		end
+		local window = model:FindFirstChild("Glass")
+		if window and window:IsA("BasePart") then
+			window.Transparency = 0.45
+		end
+		local driver = if withOfficer then NpcRigs.Driver(outfit or "County") else nil
+		if driver then
+			attachVisual(model, chassis, driver, 1, road * CFrame.new(seat))
+			driver:Destroy()
+		end
+		return
+	end
 	local interior = PoliceCarBuilder.FindSkin("PoliceInterior")
 	local glass = model:FindFirstChild("Glass")
 	if not interior or not glass or not glass:IsA("BasePart") then
@@ -299,6 +324,9 @@ function PoliceCarBuilder.ApplyLivery(model: Model, agencyName: string, unit: nu
 	local doors = model:FindFirstChild("Doors")
 	if not doors or not doors:IsA("BasePart") then
 		return -- unmarked (interceptor) or not imported yet
+	end
+	if model:FindFirstChild("Livery") then
+		return -- the skin has its own POLICE / SWAT lettering on the doors
 	end
 	for _, face in { Enum.NormalId.Left, Enum.NormalId.Right } do
 		local gui = Instance.new("SurfaceGui")
@@ -386,7 +414,7 @@ function PoliceCarBuilder.Build(cframe: CFrame, options: Options): PoliceCar
 		-- Cabin interior for every skinned car; an officer at the wheel of chasing cars
 		-- (parked roadblock cars stand empty).
 		if PoliceConfig.Interiors then
-			fitInterior(model, chassis, cframe, options.driven, options.outfit)
+			fitInterior(model, chassis, cframe, options.driven, options.outfit, template)
 		end
 	else
 		chassis.CollisionGroup = CollisionGroups.Solid

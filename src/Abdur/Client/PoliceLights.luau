@@ -81,6 +81,12 @@ function PoliceLights.Start()
 			task.wait(FLASH_INTERVAL)
 			phase = not phase
 			for _, car in CollectionService:GetTagged(Names.Tags.PoliceCar) do
+				-- Grille and visor lights (StealthLeft / StealthRight) flash against the roof bar.
+				local lowLeft, lowRight = car:FindFirstChild("StealthLeft"), car:FindFirstChild("StealthRight")
+				if lowLeft and lowLeft:IsA("BasePart") and lowRight and lowRight:IsA("BasePart") then
+					lowLeft.Color = if phase then BLUE else RED
+					lowRight.Color = if phase then RED else BLUE
+				end
 				local left = car:FindFirstChild("LightLeft")
 				local right = car:FindFirstChild("LightRight")
 				if left and left:IsA("BasePart") and right and right:IsA("BasePart") then
