@@ -2093,3 +2093,11 @@ Needs reply: no
 - New LocalScript StarterPlayerScripts.Abdur.SkinWheels (src/Abdur/Client/SkinWheels.client.luau). Visual only: it opts in by attributes (WheelCorner, HubOffset, RollRadius, WheelRoll), so no other car changes. It reads your SteerInput attribute.
 - FBX: MercC3_W204_LOD0_split.fbx. Playtested: steer, roll, brake, reverse, handbrake, drift, nitro, auto/manual, lights, damage. No change to your code.
 Needs reply: no
+
+## 2026-12-20 00:24 Suprema is now the new-shape car (place v578, saved, not published)
+- Abdur asked for it. ReplicatedStorage.Assets.Nafis.Vehicles.Suprema replaced: 32 parts, wheels split per corner, steering and rolling through SkinWheels like the C3. The Id stays "Suprema", so saves, prices, tuning and sounds are untouched.
+- CarConfig (yours, two small text edits, live place and branch abdur): Name is now "Toyoda Suprema R91" (Abdur wants names a bit different from the real ones); the seat comment no longer says Mk4. Seats stay 2. Please take both lines when you merge.
+- Stats and blurb still describe the twin-turbo Mk4. Change them only if you and Abdur want to.
+- New part names on this car: Carbon, Lens, Accents, Amber. Paint still only touches Body and Mirrors.
+- Rollback: ServerStorage.OldCarSkins.Suprema_mk4_20261220.
+Needs reply: no

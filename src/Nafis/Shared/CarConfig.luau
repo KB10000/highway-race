@@ -428,7 +428,7 @@ local Vehicles: { [string]: Vehicle } = {
 		},
 	}),
 	Suprema = makeCar({
-		Name = "Toyoda Suprema Mk4",
+		Name = "Toyoda Suprema R91",
 		Tier = 3,
 		Price = 52000, -- was 40000 (2026-11-17 economy pass, see Abdur/Dev/EconomySim)
 		Stars = 4,
@@ -782,7 +782,7 @@ local SEATS: { [string]: number } = {
 	NissonZed = 2, -- Nissan Z, 2
 	Stallion = 2, -- Mustang GT coupe, 2 (Nafis)
 	BmvM3 = 5, -- BMW M3 Competition sedan, 2+3
-	Suprema = 2, -- Supra Mk4 A80, 2 (Nafis)
+	Suprema = 2, -- 2-seater
 	MercC63 = 5, -- C63 AMG sedan W204, 2+3
 	AvdiRS3 = 5, -- Audi RS3 sedan, 2+3
 	Porshe991 = 4, -- Porsche 911 Carrera S 991, 2+2

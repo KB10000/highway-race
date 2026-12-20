@@ -1,0 +1,220 @@
+{
+ "vehicle": "Suprema_A91",
+ "identity": "Toyota GR Supra A91-CF (A90)",
+ "lod0_tris": 59856,
+ "parts": {
+  "Body": {
+   "tris": 18186,
+   "degenerate_faces": 0,
+   "open_edges": 8406,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 6
+  },
+  "Mirrors": {
+   "tris": 952,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 4
+  },
+  "Glass": {
+   "tris": 950,
+   "degenerate_faces": 0,
+   "open_edges": 686,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Trim": {
+   "tris": 11720,
+   "degenerate_faces": 0,
+   "open_edges": 8620,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 126
+  },
+  "Chrome": {
+   "tris": 3736,
+   "degenerate_faces": 0,
+   "open_edges": 964,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 20
+  },
+  "GrilleMesh": {
+   "tris": 1196,
+   "degenerate_faces": 0,
+   "open_edges": 2272,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Headlights": {
+   "tris": 704,
+   "degenerate_faces": 0,
+   "open_edges": 96,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 12
+  },
+  "Taillights": {
+   "tris": 792,
+   "degenerate_faces": 0,
+   "open_edges": 568,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Wheels": {
+   "tris": 2808,
+   "degenerate_faces": 0,
+   "open_edges": 216,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Rims": {
+   "tris": 6360,
+   "degenerate_faces": 0,
+   "open_edges": 672,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 84
+  },
+  "Brakes": {
+   "tris": 928,
+   "degenerate_faces": 0,
+   "open_edges": 104,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 4
+  },
+  "Calipers": {
+   "tris": 416,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 8
+  },
+  "Interior": {
+   "tris": 4976,
+   "degenerate_faces": 0,
+   "open_edges": 278,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 33
+  },
+  "InteriorTrim": {
+   "tris": 1586,
+   "degenerate_faces": 0,
+   "open_edges": 328,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 6
+  },
+  "Screens": {
+   "tris": 966,
+   "degenerate_faces": 0,
+   "open_edges": 92,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 5
+  },
+  "Lens": {
+   "tris": 588,
+   "degenerate_faces": 0,
+   "open_edges": 340,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Accents": {
+   "tris": 532,
+   "degenerate_faces": 0,
+   "open_edges": 160,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Amber": {
+   "tris": 86,
+   "degenerate_faces": 0,
+   "open_edges": 150,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Carbon": {
+   "tris": 2374,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 14
+  }
+ },
+ "dimensions": {
+  "body_length": {
+   "model_m": 4.3333,
+   "target_m": 4.379,
+   "diff_pct": -1.04
+  },
+  "body_width": {
+   "model_m": 1.8685,
+   "target_m": 1.854,
+   "diff_pct": 0.78
+  },
+  "height": {
+   "model_m": 1.2891,
+   "target_m": 1.292,
+   "diff_pct": -0.23
+  }
+ },
+ "overall_bounds_m": {
+  "min": [
+   -1.023,
+   -2.2151,
+   0.0006
+  ],
+  "max": [
+   1.023,
+   2.1559,
+   1.2891
+  ]
+ },
+ "wheel_envelope_width_m": 1.904,
+ "track_targets_m": [
+  1.594,
+  1.589
+ ],
+ "wheelbase_m": 2.47,
+ "tyre_diameter_m": 0.66,
+ "landmark_error": "unverified: no matched-pose landmark fit has been run",
+ "open_shells_note": "trim/lamp/badge shells are intentional open single-sided parts wound outward",
+ "issues": [
+  "body_length off by -1.04%",
+  "Body 18186 tris > 18000 cushion (Roblox limit 20000)"
+ ]
+}
