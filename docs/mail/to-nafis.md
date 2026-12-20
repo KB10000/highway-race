@@ -2101,3 +2101,7 @@ Needs reply: no
 - New part names on this car: Carbon, Lens, Accents, Amber. Paint still only touches Body and Mirrors.
 - Rollback: ServerStorage.OldCarSkins.Suprema_mk4_20261220.
 Needs reply: no
+
+## 2026-12-20 00:33 Suprema stats now match the new car (your CarConfig, live place and branch abdur)
+Abdur asked for it: Hp 382, Torque 368, ZeroTo60 3.9, EngineName "3.0L turbo I6", Induction "Turbo", new Blurb. TopMph kept at 177 (the real car is limited to 155) so owners do not lose speed. Price and sound bank unchanged. Its factory kit is now SingleTurbo; fitted induction stages carry over, but players on the old factory twin turbo now get single-turbo numbers.
+Needs reply: no

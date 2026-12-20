@@ -23,7 +23,7 @@ pipe), so players control how loud the car is.
 | 2 | 2025 Nissan Z Performance | Nisson Zed | 3.0TT V6 | 400 | 350 | RWD | 4.3 | 155 | 53,000 | 24,000 | 4 |
 | 3 | 2025 Ford Mustang GT 5.0 | Fjord Stallion 5.0 | 5.0 NA V8 | 480 | 415 | RWD | 4.3 | 155 | 44,000 | 32,000 | 4 |
 | 3 | 2025 BMW M3 Competition | BMV M3 Comp | 3.0TT I6 | 503 | 479 | RWD | 3.8 | 180 | 84,000 | 45,000 | 5 |
-| 3 | 1997 Toyota Supra Mk4 Turbo | Toyoda Suprema Mk4 | 3.0TT I6 (2JZ) | 320 | 315 | RWD | 4.6 | 177 | ~120,000 mkt | 40,000 | 4 |
+| 3 | 2021 Toyota GR Supra A91-CF | Toyoda Suprema R91 | 3.0T I6 (B58) | 382 | 368 | RWD | 3.9 | 177 (real car limited to 155) | 64,000 | 52,000 | 4 |
 | 3 | 2015 Mercedes-AMG C63 (W204) | Mersedez C63 AMV | 6.2 NA V8 (M156) | 451 | 443 | RWD | 4.2 | 155 | ~35,000 mkt | 42,000 | 4 |
 | 3 | 2025 Audi RS3 | Avdi RS3 | 2.5T I5 | 394 | 369 | AWD | 3.6 | 180 | 63,400 | 38,000 | 5 |
 | 4 | 2025 Porsche 911 Carrera S (992.2) | Porshe 991 S | 3.0TT flat-6 | 473 | 390 | RWD | 3.1 | 191 | 148,395 | 110,000 | 6 |
