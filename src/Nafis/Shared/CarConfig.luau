@@ -483,20 +483,20 @@ local Vehicles: { [string]: Vehicle } = {
 	}),
 	-- Tier 4
 	Porshe991 = makeCar({
-		Name = "Porshe 991 S",
+		Name = "Porshe 992 Turbo S",
 		Tier = 4,
 		Price = 155000, -- was 110000 (2026-11-17 economy pass, see Abdur/Dev/EconomySim)
 		Stars = 6,
 		Engine = "V6TT",
 		Skin = "Coupe",
-		Blurb = "Rear-engined twin-turbo flat-six. Surgical.",
+		Blurb = "640 hp twin-turbo flat-six, all four wheels clawing.",
 		Real = {
-			Hp = 473,
-			Torque = 390,
-			ZeroTo60 = 3.1,
-			TopMph = 191,
-			Drive = "RWD",
-			EngineName = "3.0L twin-turbo flat-6",
+			Hp = 640,
+			Torque = 590,
+			ZeroTo60 = 2.6,
+			TopMph = 205,
+			Drive = "AWD",
+			EngineName = "3.8L twin-turbo flat-6",
 			Induction = "TwinTurbo",
 		},
 	}),
@@ -785,7 +785,7 @@ local SEATS: { [string]: number } = {
 	Suprema = 2, -- 2-seater
 	MercC63 = 5, -- C63 AMG sedan W204, 2+3
 	AvdiRS3 = 5, -- Audi RS3 sedan, 2+3
-	Porshe991 = 4, -- Porsche 911 Carrera S 991, 2+2
+	Porshe991 = 4, -- 992 Turbo S, 2+2
 	CorvettZR1 = 2, -- Corvette Z06 C8, 2
 	NissonGTX = 4, -- Nissan GT-R R35, 2+2
 	AvdiR8 = 2, -- Audi R8 V10, 2
