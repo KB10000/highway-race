@@ -46,9 +46,10 @@ def dens(A): B=np.roll(A,-1,0); return np.vstack([A+(B-A)*t for t in (0,.2,.4,.6
 DL_={q:np.vstack([dens(A) for A in PD[q]["loops"]]) for q in ("door","door_L","door_T")}
 bm=BM()
 for n in SKN:
-    if n in("windshield","hatch","wborder","glass_D","glass_Q","hborder","pillar"): continue
+    if n in("windshield","hatch","wborder","glass_D","glass_Q","hborder","pillar","lamp_F","lamp_R"): continue
     d=PD[n]
     for A,N in zip(d["loops"],d["ln"]):
+        if len(A)>24: q_=4 if len(A)>70 else 2; A,N=A[::q_],N[::q_]
         k=len(A)
         for i in range(k):
             a,b=A[i],A[(i+1)%k]; na,nb=N[i],N[(i+1)%k]
@@ -71,6 +72,7 @@ for n in SKN:
             f=bm.faces.new([bm.verts.new(x) for x in p]); f.normal_update()
             if f.normal.dot(Vector(nm))<0: f.normal_flip()
 bmesh.ops.remove_doubles(bm,verts=bm.verts[:],dist=2e-5); add_bm("Trim",bm,True,40)
+exec(open(W+"/foldback.py").read())
 bm=BM()   # dark rubber seal between the side glass and its frame
 for n in ("pillar",):
     for A,N in zip(PD[n]["loops"],PD[n]["ln"]):
@@ -101,7 +103,7 @@ for wy in WY:
     pr=[(RIMR+.003,xi+.012),(RIMR+.4*sw,xi+.001),(RIMR+.72*sw,xi+.003),(TR_-.010,xi+.012),(TR_,xi+.034)]
     for g in (.142,): pr+=[(TR_,xi+g-.005),(TR_-.006,xi+g-.004),(TR_-.006,xi+g+.004),(TR_,xi+g+.005)]
     pr+=[(TR_,XO-.034),(TR_-.010,XO-.012),(RIMR+.72*sw,XO-.003),(RIMR+.45*sw,XO),(RIMR+.003,XO-.010)]
-    add_bm("Wheels",lathe(c,X,pr,27),True,35)
+    add_bm("Wheels",lathe(c,X,pr,30),True,35)
     add_bm("Rims",lathe(c,X,[(RIMR-.003,xi+.013),(RIMR+.005,xi+.010),(RIMR+.005,xi+.018),(RIMR-.016,xi+.035),(RIMR-.024,XO-.060),(RIMR-.020,XO-.030),(RIMR-.010,XO-.018),(RIMR+.002,XO-.0075),(RIMR+.006,XO-.0085),(RIMR+.006,XO-.015)],34),True,45)
     hub=XO-.046; lipx=XO-.0135; ex=Vector((1,0,0))
     for i in range(10):
@@ -117,7 +119,7 @@ for wy in WY:
         add_bm("Rims",lathe(q,X,[(.0170,-.026),(.0170,.004),(.0125,.004),(.0115,-.004)],8,False,False),True,35)
         add_bm("Chrome",lathe(q,X,[(.0095,-.010),(.0095,.0005),(.0060,.003)],6,False,True),True,20)
     add_bm("Rims",lathe(c,X,[(.085,hub-.034),(.083,hub-.016),(.0255,hub-.003),(.0250,hub+.0090),(.0225,hub+.0105)],20,False,True),True,35)
-    rx=hub-.096; add_bm("Brakes",lathe(c,X,[(.088,rx),(.190,rx),(.190,rx+.028),(.098,rx+.028),(.092,rx+.044)],26,False,True),True,30)
+    rx=hub-.096; add_bm("Brakes",lathe(c,X,[(.088,rx),(.190,rx),(.190,rx+.028),(.098,rx+.028),(.092,rx+.044)],24,False,True),True,30)
     for i in range(12):
         a=2*pi*i/12
         for r,da in ((.126,0),(.158,.22)):
@@ -252,10 +254,11 @@ def lampshoulder():
     if sum(f.normal.z for f in bm.faces)<0: bmesh.ops.reverse_faces(bm,faces=bm.faces[:])
     k_=np.argsort(-LR_[:,0])[:6]; say("lamp outer",[tuple(np.round(LR_[q],3)) for q in k_])
     say("lamp shoulder pts",int(use.sum()),"gap mm",np.round(d[use][::6]*1000,1).tolist())
-    add_bm("Taillights",bm,True,60)
+    add_bm("TailLens",bm,True,60)
 lampshoulder()
+exec(open(W+"/tailsig.py").read())
 #---------------------------------------------------------------- fender tip over the tail lamp, up to the boot-lid seam
-bm=BM(); tp=[bm.verts.new(p) for p in ((.715,1.887,.807),(.675,1.911,.825),(.654,1.919,.836),(.643,1.920,.842),(.607,1.918,.852),(.5895,1.936,.8455),(.5800,1.9475,.8215),(.625,1.936,.8185),(.675,1.9175,.8135))]
+bm=BM(); tp=[bm.verts.new(p) for p in ((.706,1.892,.8120),(.675,1.911,.825),(.654,1.919,.836),(.643,1.920,.842),(.607,1.918,.852),(.5895,1.936,.8455),(.5800,1.9475,.8215),(.625,1.936,.8185),(.672,1.916,.8170))]
 for q in ((0,1,8),(1,2,7,8),(2,3,7),(3,4,5,7),(5,6,7)): bm.faces.new([tp[k] for k in q])
 bmesh.ops.recalc_face_normals(bm,faces=bm.faces[:]); bm.normal_update()
 if sum(f.normal.z+f.normal.y for f in bm.faces)<0: bmesh.ops.reverse_faces(bm,faces=bm.faces[:])

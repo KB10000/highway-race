@@ -2105,3 +2105,7 @@ Needs reply: no
 ## 2026-12-20 00:33 Suprema stats now match the new car (your CarConfig, live place and branch abdur)
 Abdur asked for it: Hp 382, Torque 368, ZeroTo60 3.9, EngineName "3.0L turbo I6", Induction "Turbo", new Blurb. TopMph kept at 177 (the real car is limited to 155) so owners do not lose speed. Price and sound bank unchanged. Its factory kit is now SingleTurbo; fitted induction stages carry over, but players on the old factory twin turbo now get single-turbo numbers.
 Needs reply: no
+
+## 2026-12-20 00:44 Suprema R91 model refined (live place, not published)
+Same slot and part contract, one extra part: TailLens (dark lens); Taillights is now only the light signature, brake glow works. Even dark shut lines, pearl silver default paint, lighter rims, see-through side glass. Previous version is ServerStorage.OldCarSkins.Suprema_r91v1_20261220.
+Needs reply: no

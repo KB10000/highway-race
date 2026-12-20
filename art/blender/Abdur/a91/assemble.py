@@ -8,12 +8,13 @@ try:
     def mat(n,c,m=0,r=.4,a=1):
         x=bpy.data.materials.new(n); x.use_nodes=True; b=x.node_tree.nodes["Principled BSDF"]; b.inputs["Base Color"].default_value=(*c,1); b.inputs["Metallic"].default_value=m; b.inputs["Roughness"].default_value=r; x.diffuse_color=(*c,a); x.metallic=m; x.roughness=r; return x
     MT=dict(Body=mat("Paint",(.60,.62,.65),.2,.3),Mirrors=mat("Paint2",(.60,.62,.65),.2,.3),Glass=mat("Glass",(.05,.07,.09),.1,.05,.45),Trim=mat("Trim",(.025,.025,.03)),Chrome=mat("Chrome",(.75,.76,.78),.6,.2),GrilleMesh=mat("GrilleMesh",(.04,.04,.045)),
-        Headlights=mat("Lamp",(.9,.93,.97)),Taillights=mat("Tail",(.55,.02,.03)),Wheels=mat("Tyre",(.03,.03,.034),0,.9),Rims=mat("Rim",(.07,.07,.075),.3,.45),Brakes=mat("Brakes",(.36,.36,.38),.5,.4),Calipers=mat("Cal",(.62,.03,.04),.1,.35),
+        Headlights=mat("Lamp",(.9,.93,.97)),Taillights=mat("Tail",(.55,.02,.03)),Wheels=mat("Tyre",(.03,.03,.034),0,.9),Rims=mat("Rim",(.16,.165,.175),.3,.45),Brakes=mat("Brakes",(.36,.36,.38),.5,.4),Calipers=mat("Cal",(.62,.03,.04),.1,.35),
         Interior=mat("Interior",(.07,.07,.08),0,.8),InteriorTrim=mat("IntTrim",(.42,.43,.46),.5,.35),Screens=mat("Screens",(.01,.012,.016),0,.1))
-    MT["LampCover"]=mat("LampCover",(.75,.80,.85),.1,.05,.22); MT["Accent"]=mat("Accent",(.55,.03,.04),0,.6); MT["Amber"]=mat("Amber",(.95,.42,.03),0,.2); MT["Carbon"]=mat("Carbon",(.045,.045,.05),.2,.25); MT["Lining"]=MT["Interior"]; ms={k:Mesh() for k in MT}; PD={}
+    MT["LampCover"]=mat("LampCover",(.75,.80,.85),.1,.05,.22); MT["Accent"]=mat("Accent",(.55,.03,.04),0,.6); MT["Amber"]=mat("Amber",(.95,.42,.03),0,.2); MT["Carbon"]=mat("Carbon",(.045,.045,.05),.2,.25); MT["TailLens"]=mat("TailLens",(.16,.008,.014),.1,.08); MT["Lining"]=MT["Interior"]; ms={k:Mesh() for k in MT}; PD={}
+    exec(open(W+"/edges.py").read())
     for n in PANELS:
         if n=="strip": PD[n]=pickle.load(open(f"{W}/cache/{n}.pkl","rb")); continue
-        d=PD[n]=pickle.load(open(f"{W}/cache/{n}.pkl","rb")); m=ms[d["part"]]; b=len(m.v); m.v+=d["v"]; m.n+=d["n"]; m.f+=[tuple(i+b for i in t) for t in d["f"]]
+        d=PD[n]=pickle.load(open(f"{W}/cache/{n}.pkl","rb")); m=ms[d["part"]]; addpanel(n,d,m)
     if os.path.exists(W+"/details.py"): exec(open(W+"/details.py").read())
     tot=0
     for k,m in ms.items():

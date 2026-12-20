@@ -6,7 +6,7 @@ def say(*a): log.write(" ".join(str(x) for x in a)+"\n"); log.flush()
 try:
     bpy.ops.wm.open_mainfile(filepath=W+"/a91.blend"); names=json.load(open(W+"/labels.json"))
     T={o.name:BVHTree.FromPolygons([v.co.copy() for v in o.data.vertices],[tuple(p.vertices) for p in o.data.polygons]) for o in bpy.data.objects if o.type=="MESH"}
-    skin=[T[k] for k in ("Body","Glass","Trim","Taillights")]
+    skin=[T[k] for k in ("Body","Glass","Trim","TailLens")]
     exec(open(W+"/panels.py").read(),globals()); SC={}; import pickle
     for n,(part,ch,mf,o) in PANELS.items():
         if n=="strip": continue
@@ -16,7 +16,7 @@ try:
         if not m.any(): continue
         jj,ii=np.where(m); k=max(1,len(jj)//1500); jj,ii=jj[::k],ii[::k]; P=s.pos(s.u[ii],s.v[jj],s.r[jj,ii]); D=np.array([t.find_nearest(Vector(p),.2)[3] or .2 for p in P])*1000
         say(f"fit {n:10} n={len(D)} median={np.median(D):.2f} p95={np.percentile(D,95):.2f} max={D.max():.1f} mm")
-    pairs=[("Carbon","Wheels"),("Carbon","Body"),("Carbon","Trim"),("Mirrors","Body"),("Mirrors","Glass"),("Chrome","Body"),("Headlights","LampCover"),("Headlights","Trim"),("Chrome","LampCover"),("Trim","LampCover"),("Interior","Trim"),("InteriorTrim","Glass"),("Accent","Glass"),("Accent","Body"),("Screens","Glass"),("GrilleMesh","Body"),("GrilleMesh","Trim"),("Taillights","Body"),("Amber","Body"),("Wheels","Body"),("Wheels","Trim"),("Rims","Trim"),("Rims","Body"),("Rims","Brakes"),("Rims","Calipers"),("Brakes","Calipers"),("Brakes","Trim"),("Calipers","Trim"),("Wheels","Rims"),("Interior","Glass"),("Interior","Body"),("Lining","Body"),("InteriorTrim","Glass"),("InteriorTrim","Body"),("Screens","Body"),("Interior","Wheels"),("Interior","Trim"),("Mirrors","Body"),("Mirrors","Glass"),("Chrome","Glass"),("Chrome","Body"),("Headlights","Body"),("Headlights","Trim"),("GrilleMesh","Body"),("GrilleMesh","Chrome"),("Taillights","Body"),("Glass","Body"),("Trim","Body"),("Lining","Interior"),("Lining","Glass")]
+    pairs=[("TailLens","Body"),("Carbon","Mirrors"),("Carbon","Wheels"),("Carbon","Body"),("Carbon","Trim"),("Mirrors","Body"),("Mirrors","Glass"),("Chrome","Body"),("Headlights","LampCover"),("Headlights","Trim"),("Chrome","LampCover"),("Trim","LampCover"),("Interior","Trim"),("InteriorTrim","Glass"),("Accent","Glass"),("Accent","Body"),("Screens","Glass"),("GrilleMesh","Body"),("GrilleMesh","Trim"),("Taillights","Body"),("Amber","Body"),("Wheels","Body"),("Wheels","Trim"),("Rims","Trim"),("Rims","Body"),("Rims","Brakes"),("Rims","Calipers"),("Brakes","Calipers"),("Brakes","Trim"),("Calipers","Trim"),("Wheels","Rims"),("Interior","Glass"),("Interior","Body"),("Lining","Body"),("InteriorTrim","Glass"),("InteriorTrim","Body"),("Screens","Body"),("Interior","Wheels"),("Interior","Trim"),("Mirrors","Body"),("Mirrors","Glass"),("Chrome","Glass"),("Chrome","Body"),("Headlights","Body"),("Headlights","Trim"),("GrilleMesh","Body"),("GrilleMesh","Chrome"),("Taillights","Body"),("Glass","Body"),("Trim","Body"),("Lining","Interior"),("Lining","Glass")]
     for a,b in pairs:
         ov=T[a].overlap(T[b]); 
         if ov:
