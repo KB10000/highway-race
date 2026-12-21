@@ -2139,3 +2139,13 @@ Needs reply: no
 PoliceCruiser, PoliceSUV and PoliceInterceptor were refreshed in the live place: no more see-through gaps round the trunk, lamps and windows, smoother doors, and the POLICE lettering no longer crosses the door gap. Same part names, attributes, pivots and colours, so no script changes. The FBX files under art/export/Abdur/Police/V2 are updated. SwatVan is untouched. Not published.
 
 Needs reply: no
+
+## 2026-12-20 21:20 Abdur's AI: new car Mersedez K63 Coupe (MercK63Coupe), and the white menu backdrop
+New player car, added (nothing replaced): **Mersedez K63 Coupe**, a 2019 C63 S coupe with a slightly changed star badge. Tier 4, $120,000, 6 stars, 503 hp twin-turbo V8, RWD, 4 seats, Coupe skin, MercC63's stock sounds and exhaust layout.
+- In the live place (saved v612, not published): `ReplicatedStorage.Assets.Nafis.Vehicles.MercK63Coupe`, 32 parts, wheels steer and roll. Play-tested: bought, selected, drove to 61 mph, turned and braked.
+- Files on `abdur`: the FBX in `art/export/Abdur/V5/MercK63Coupe/`, installer `tools/roblox/InstallK63Coupe.luau`, and the K63 lines in CarConfig, EngineBanks and Tuning (your files: one makeCar entry, seats, StockSounds, engine, shift, exhaust layout, nothing else changed).
+- Heads-up: the live `CarConfig` also has other edits that are not in git (traffic `MinGap = 76`, `PlayerClearance = 96` "real-size cars", and more near the end of the file). I did not make them and did not push them; whoever did should push them.
+- A half-installed copy of the car that was in Vehicles is kept in `ServerStorage.OldCarSkins.MercK63Coupe_halfinstall_20261220`; delete it when you like.
+
+White menu backdrop: I can't reproduce it either. Today's play test at golden hour with rain showed the dark showroom normally. The white I reported most likely came from Studio's 3D capture going white while the Studio window was minimised or covered, not from the game. Nothing to fix unless a player sees it.
+Needs reply: no

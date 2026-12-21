@@ -445,6 +445,24 @@ local Vehicles: { [string]: Vehicle } = {
 			Induction = "Turbo",
 		},
 	}),
+	MercK63Coupe = makeCar({
+		Name = "Mersedez K63 Coupe",
+		Tier = 4,
+		Price = 120000,
+		Stars = 6,
+		Engine = "V8TT",
+		Skin = "Coupe",
+		Blurb = "503 hp, a twin-turbo V8 and rear-wheel drive in a four-seat coupe.",
+		Real = {
+			Hp = 503,
+			Torque = 516,
+			ZeroTo60 = 3.8,
+			TopMph = 180,
+			Drive = "RWD",
+			EngineName = "4.0L twin-turbo V8",
+			Induction = "TwinTurbo",
+		},
+	}),
 	MercC63 = makeCar({
 		Name = "Mersedez C63 AMV",
 		Tier = 3,
@@ -783,6 +801,7 @@ local SEATS: { [string]: number } = {
 	Stallion = 2, -- Mustang GT coupe, 2 (Nafis)
 	BmvM3 = 5, -- BMW M3 Competition sedan, 2+3
 	Suprema = 2, -- 2-seater
+	MercK63Coupe = 4, -- K63 S coupe, 2+2
 	MercC63 = 5, -- C63 AMG sedan W204, 2+3
 	AvdiRS3 = 5, -- Audi RS3 sedan, 2+3
 	Porshe991 = 4, -- 992 Turbo S, 2+2
@@ -900,6 +919,14 @@ local CarConfig = {
 			Idle = "rbxassetid://118215574149471",
 			Cruise = "rbxassetid://98422446160035",
 			Start = "rbxassetid://71203873698581",
+		},
+		MercK63Coupe = {
+			IdleRpm = 700,
+			RedlineRpm = 7200,
+			StockPops = 0.35,
+			Idle = "rbxassetid://123747834364694",
+			Cruise = "rbxassetid://94411490626014",
+			Start = "rbxassetid://125940760305831",
 		},
 		MercC63 = {
 			IdleRpm = 700,

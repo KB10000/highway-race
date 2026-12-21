@@ -1,0 +1,217 @@
+{
+ "vehicle": "MercK63Coupe",
+ "identity": "Mersedez K63 Coupe",
+ "lod0_tris": 59603,
+ "parts": {
+  "Body": {
+   "tris": 6774,
+   "degenerate_faces": 0,
+   "open_edges": 1286,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 4
+  },
+  "Mirrors": {
+   "tris": 1432,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 4
+  },
+  "Glass": {
+   "tris": 1068,
+   "degenerate_faces": 0,
+   "open_edges": 960,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Trim": {
+   "tris": 16015,
+   "degenerate_faces": 0,
+   "open_edges": 10113,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 37
+  },
+  "Chrome": {
+   "tris": 6868,
+   "degenerate_faces": 0,
+   "open_edges": 814,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 48
+  },
+  "GrilleMesh": {
+   "tris": 60,
+   "degenerate_faces": 0,
+   "open_edges": 64,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Headlights": {
+   "tris": 1508,
+   "degenerate_faces": 0,
+   "open_edges": 56,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 18
+  },
+  "Taillights": {
+   "tris": 1636,
+   "degenerate_faces": 0,
+   "open_edges": 56,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 2
+  },
+  "TailLens": {
+   "tris": 226,
+   "degenerate_faces": 0,
+   "open_edges": 270,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Lens": {
+   "tris": 346,
+   "degenerate_faces": 0,
+   "open_edges": 290,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  },
+  "Wheels": {
+   "tris": 3312,
+   "degenerate_faces": 0,
+   "open_edges": 384,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 8
+  },
+  "Rims": {
+   "tris": 5856,
+   "degenerate_faces": 0,
+   "open_edges": 928,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 8
+  },
+  "Brakes": {
+   "tris": 1696,
+   "degenerate_faces": 0,
+   "open_edges": 344,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 20
+  },
+  "Calipers": {
+   "tris": 1264,
+   "degenerate_faces": 0,
+   "open_edges": 120,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 20
+  },
+  "Amber": {
+   "tris": 456,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 4
+  },
+  "Interior": {
+   "tris": 7462,
+   "degenerate_faces": 0,
+   "open_edges": 144,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 65
+  },
+  "InteriorTrim": {
+   "tris": 2530,
+   "degenerate_faces": 0,
+   "open_edges": 720,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 6
+  },
+  "Screens": {
+   "tris": 1006,
+   "degenerate_faces": 0,
+   "open_edges": 128,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 7
+  },
+  "Accents": {
+   "tris": 88,
+   "degenerate_faces": 0,
+   "open_edges": 0,
+   "nonmanifold_edges": 0,
+   "loose_verts": 0,
+   "finite": true,
+   "ngons": 0
+  }
+ },
+ "dimensions": {
+  "body_length": {
+   "model_m": 4.7429,
+   "target_m": 4.74,
+   "diff_pct": 0.06
+  },
+  "body_width": {
+   "model_m": 1.8835,
+   "target_m": 1.877,
+   "diff_pct": 0.35
+  },
+  "height": {
+   "model_m": 1.4253,
+   "target_m": 1.43,
+   "diff_pct": -0.33
+  }
+ },
+ "overall_bounds_m": {
+  "min": [
+   -0.988,
+   -2.2664,
+   0.0
+  ],
+  "max": [
+   0.988,
+   2.4765,
+   1.4253
+  ]
+ },
+ "wheel_envelope_width_m": 1.844,
+ "track_targets_m": [
+  1.572,
+  1.572
+ ],
+ "wheelbase_m": 2.84,
+ "tyre_diameter_m": 0.698,
+ "landmark_error": "unverified: no matched-pose landmark fit has been run",
+ "open_shells_note": "trim/lamp/badge shells are intentional open single-sided parts wound outward",
+ "issues": []
+}
