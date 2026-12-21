@@ -215,7 +215,7 @@ function TuneShops.Build(tier: number, cf: CFrame, bay: boolean): Info
 
 	-- Walls: sides and back full, the front with the door openings.
 	local wallColour = ({
-		rgb(146, 88, 58),
+		rgb(128, 76, 52),
 		rgb(196, 196, 192),
 		rgb(52, 55, 62),
 		rgb(214, 216, 220),
@@ -319,7 +319,7 @@ function TuneShops.Build(tier: number, cf: CFrame, bay: boolean): Info
 				roof,
 				Vector3.new(L + 2, rh, W / 2 + 1.5),
 				at(s * (W / 4 + 0.25), H + rh / 2, 0) * CFrame.Angles(0, -s * math.pi / 2, 0),
-				rgb(156, 84, 52),
+				rgb(116, 70, 50),
 				M.CorrodedMetal
 			)
 			w.CastShadow = true
@@ -476,8 +476,8 @@ function TuneShops.Build(tier: number, cf: CFrame, bay: boolean): Info
 		end
 		sign(
 			trim,
-			Vector3.new(16, 3.4, 0.5),
-			at(0, 13.6, -L / 2 - 0.3),
+			Vector3.new(16, 3, 0.5),
+			at(0, 14.45, -L / 2 - 0.3),
 			"DRIVE-IN",
 			rgb(122, 74, 44),
 			rgb(240, 214, 160),
@@ -513,6 +513,50 @@ function TuneShops.Build(tier: number, cf: CFrame, bay: boolean): Info
 		end
 		local bulb = box(lighting, Vector3.new(1.4, 1, 1.4), at(0, H - 1, 4), ceiling, M.Neon)
 		lamp(bulb, 34, 1.6, ceiling)
+		-- Detail pass (2026-12-20): corrugation ribs, a timber door frame, two gooseneck lamps,
+		-- a ridge cap and fascia boards. Everything sits face to face, nothing overlaps.
+		local rib, wood = rgb(100, 58, 40), rgb(96, 70, 46)
+		for z = -L / 2 + 2, L / 2 - 2, 2 do
+			for _, s in { -1, 1 } do
+				box(trim, Vector3.new(0.2, H - 5, 0.4), at(s * (W / 2 + 0.1), 5 + (H - 5) / 2, z), rib, M.CorrodedMetal)
+			end
+		end
+		for x = -W / 2 + 2, W / 2 - 2, 2 do
+			box(trim, Vector3.new(0.4, H - 5, 0.2), at(x, 5 + (H - 5) / 2, L / 2 + 0.1), rib, M.CorrodedMetal)
+		end
+		for _, x in { 11, 13, 15, 17 } do
+			for _, s in { -1, 1 } do
+				box(trim, Vector3.new(0.4, H - 5, 0.2), at(s * x, 5 + (H - 5) / 2, -L / 2 - 0.1), rib, M.CorrodedMetal)
+			end
+		end
+		local door = doors[1]
+		for _, s in { -1, 1 } do
+			box(
+				trim,
+				Vector3.new(1, door.h + 0.1, 0.5),
+				at(s * (door.w / 2 + 0.5), (door.h + 0.1) / 2 + 0.1, -L / 2 - 0.6),
+				wood,
+				M.WoodPlanks
+			)
+		end
+		box(trim, Vector3.new(door.w + 2, 0.7, 0.5), at(0, door.h + 0.55, -L / 2 - 0.6), wood, M.WoodPlanks)
+		for _, s in { -1, 1 } do
+			local x = s * 13.6
+			box(trim, Vector3.new(0.3, 0.3, 1.6), at(x, 14.8, -L / 2 - 0.8), rgb(34, 38, 34), M.Metal)
+			box(trim, Vector3.new(1.4, 0.5, 1), at(x, 14.4, -L / 2 - 1.9), rgb(46, 74, 54), M.Metal)
+			local glow = box(lighting, Vector3.new(1, 0.1, 0.6), at(x, 14.1, -L / 2 - 1.9), rgb(255, 214, 150), M.Neon)
+			local downlight = Instance.new("SpotLight")
+			downlight.Face = Enum.NormalId.Bottom
+			downlight.Angle = 90
+			downlight.Range = 20
+			downlight.Brightness = 2
+			downlight.Color = rgb(255, 214, 150)
+			downlight.Parent = glow
+		end
+		box(roof, Vector3.new(1.6, 0.5, L + 2.4), at(0, H + 7.25, 0), rgb(84, 52, 38), M.Metal)
+		for _, s in { -1, 1 } do
+			box(trim, Vector3.new(0.4, 0.8, L + 2), at(s * (W / 2 + 1.2), H + 0.2, 0), wood, M.WoodPlanks)
+		end
 	elseif tier == 2 then
 		band(H - 3.4, 2.4, rgb(204, 32, 38), M.SmoothPlastic)
 		band(1.2, 2.4, rgb(30, 74, 186), M.SmoothPlastic)
@@ -532,7 +576,7 @@ function TuneShops.Build(tier: number, cf: CFrame, bay: boolean): Info
 			trim,
 			Vector3.new(22, 2.6, 0.4),
 			at(0, H - 0.8, -L / 2 - 0.4),
-			"STREET TUNE",
+			"TYRES  ·  WHEELS  ·  TUNING",
 			rgb(250, 250, 250),
 			rgb(204, 32, 38),
 			M.SmoothPlastic,
@@ -581,6 +625,79 @@ function TuneShops.Build(tier: number, cf: CFrame, bay: boolean): Info
 			local strip = box(lighting, Vector3.new(W * 0.55, 0.3, 1), at(0, H - 0.4, z), ceiling, M.Neon)
 			lamp(strip, 32, 1.4, ceiling)
 		end
+		-- Detail pass (2026-12-20): a stepped parapet carrying a lit sign box, striped awnings
+		-- over the bays, framed side windows, an OPEN plaque and corner downpipes.
+		local red, white, steel = rgb(204, 32, 38), rgb(244, 244, 240), rgb(120, 124, 130)
+		local py = H + 1.6 -- top of the roof cap
+		local pz = (L + 1) / 2 - 0.4
+		for _, s in { -1, 1 } do
+			box(walls, Vector3.new(W + 1, 3, 0.8), at(0, py + 1.5, s * pz), white, M.Concrete)
+			box(walls, Vector3.new(0.8, 3, L - 0.6), at(s * ((W + 1) / 2 - 0.4), py + 1.5, 0), white, M.Concrete)
+			box(
+				trim,
+				Vector3.new((W + 1) / 2 - 13, 0.4, 0.8),
+				at(s * ((W + 1) / 4 + 6.5), py + 3.2, -pz),
+				red,
+				M.SmoothPlastic
+			)
+		end
+		box(walls, Vector3.new(26, 4, 0.8), at(0, py + 5, -pz), white, M.Concrete)
+		box(trim, Vector3.new(26.4, 0.4, 1), at(0, py + 7.2, -pz), red, M.SmoothPlastic)
+		sign(
+			trim,
+			Vector3.new(23, 3, 0.4),
+			at(0, py + 5, -pz - 0.6),
+			"STREET TUNE",
+			white,
+			red,
+			M.SmoothPlastic,
+			Enum.Font.GothamBlack,
+			true
+		)
+		for _, d in doors do
+			local n = 6
+			local sw = (d.w + 2) / n
+			for i = 0, n - 1 do
+				local pivot = at(d.x - (d.w + 2) / 2 + sw * (i + 0.5), 14.6, -L / 2 - 0.4)
+					* CFrame.Angles(math.rad(-22), 0, 0)
+				local c = if i % 2 == 0 then red else white
+				box(trim, Vector3.new(sw, 0.2, 4), pivot * CFrame.new(0, -0.1, -2), c, M.Fabric)
+				local lip = (pivot * CFrame.new(0, -0.2, -4)).Position
+				box(
+					trim,
+					Vector3.new(sw, 0.9, 0.1),
+					CFrame.new(lip) * cf.Rotation * CFrame.new(0, -0.47, -0.06),
+					c,
+					M.Fabric
+				)
+			end
+		end
+		for _, s in { -1, 1 } do
+			for _, z in { -12, 0, 12 } do
+				local x = s * (W / 2 + 0.1)
+				local g = box(glass, Vector3.new(0.2, 3, 8), at(x, 9.5, z), rgb(44, 62, 80), M.Glass)
+				g.Transparency, g.Reflectance = 0.15, 0.25
+				local fx = s * (W / 2 + 0.15)
+				for _, y in { 7.8, 11.2 } do
+					box(trim, Vector3.new(0.3, 0.4, 8.8), at(fx, y, z), steel, M.Metal)
+				end
+				for _, dz in { -4.2, 4.2 } do
+					box(trim, Vector3.new(0.3, 3, 0.4), at(fx, 9.5, z + dz), steel, M.Metal)
+				end
+			end
+			cyl(trim, H + 0.7, 0.5, upright(s * (W / 2 + 0.6), (H + 0.7) / 2 + 0.1, -L / 2 - 0.6), steel, M.Metal)
+		end
+		sign(
+			trim,
+			Vector3.new(3.6, 1.4, 0.3),
+			at(0, 8, -L / 2 - 0.15),
+			"OPEN",
+			rgb(20, 22, 26),
+			rgb(255, 70, 60),
+			M.SmoothPlastic,
+			Enum.Font.GothamBlack,
+			true
+		)
 	elseif tier == 3 then
 		local orange = rgb(255, 128, 24)
 		band(H - 0.6, 1.2, orange, M.Metal)
@@ -659,6 +776,60 @@ function TuneShops.Build(tier: number, cf: CFrame, bay: boolean): Info
 		for _, z in { -L / 4, L / 4 } do
 			local strip = box(lighting, Vector3.new(W * 0.6, 0.3, 1), at(0, H - 0.4, z), ceiling, M.Neon)
 			lamp(strip, 36, 1.4, ceiling)
+		end
+		-- Detail pass (2026-12-20): cladding seams round the sides and front, a framed office
+		-- window, a neon blade sign, legs under the roof sign and two rooftop AC units.
+		local seam = rgb(36, 38, 44)
+		for i = 1, 6 do
+			for _, s in { -1, 1 } do
+				box(
+					trim,
+					Vector3.new(0.3, H - 2.2, 0.3),
+					at(s * (W / 2 + 0.15), 1 + (H - 2.2) / 2, -L / 2 + i * L / 7),
+					seam,
+					M.SmoothPlastic
+				)
+			end
+		end
+		for _, s in { -1, 1 } do
+			box(
+				trim,
+				Vector3.new(0.3, H - 2.2, 0.3),
+				at(s * 30, 1 + (H - 2.2) / 2, -L / 2 - 0.15),
+				seam,
+				M.SmoothPlastic
+			)
+		end
+		local win = box(glass, Vector3.new(7.2, 8, 0.3), at(0, 7, -L / 2 - 0.15), rgb(30, 40, 52), M.Glass)
+		win.Transparency, win.Reflectance = 0.1, 0.3
+		local open = text(win, Enum.NormalId.Front, "OPEN", orange, Enum.Font.GothamBlack, true)
+		open.Size, open.Position = UDim2.fromScale(0.7, 0.2), UDim2.fromScale(0.15, 0.12)
+		CollectionService:AddTag(win, "NeonSign")
+		for _, y in { 2.7, 11.3 } do
+			box(trim, Vector3.new(8.4, 0.6, 0.4), at(0, y, -L / 2 - 0.2), orange, M.Metal)
+		end
+		for _, s in { -1, 1 } do
+			box(trim, Vector3.new(0.6, 8, 0.4), at(s * 3.9, 7, -L / 2 - 0.2), orange, M.Metal)
+		end
+		local bz = -L / 2 - 1.9
+		local blade = box(trim, Vector3.new(0.6, 10, 3.2), at(-29, 12, bz), rgb(20, 22, 26), M.SmoothPlastic)
+		for _, face in { Enum.NormalId.Left, Enum.NormalId.Right } do
+			text(blade, face, "T\nU\nN\nE", rgb(60, 220, 255), Enum.Font.GothamBlack, true)
+		end
+		CollectionService:AddTag(blade, "NeonSign")
+		box(trim, Vector3.new(0.6, 10, 0.2), at(-29, 12, bz - 1.7), rgb(60, 220, 255), M.Neon)
+		for _, y in { 6.9, 17.1 } do
+			box(trim, Vector3.new(0.6, 0.2, 3.4), at(-29, y, bz - 0.1), orange, M.Neon)
+		end
+		for _, y in { 8, 16 } do
+			box(trim, Vector3.new(0.3, 0.3, 0.3), at(-29, y, -L / 2 - 0.15), rgb(60, 62, 68), M.Metal)
+		end
+		for _, s in { -1, 1 } do
+			box(trim, Vector3.new(0.6, 3, 0.6), at(s * 9, H + 2.5, -L / 2 + 1.7), rgb(60, 62, 68), M.Metal)
+		end
+		for _, p in { { -18, 12 }, { 16, 14 } } do
+			box(roof, Vector3.new(6, 2.4, 5), at(p[1], H + 2.2, p[2]), rgb(170, 172, 176), M.Metal)
+			cyl(roof, 0.3, 3.4, upright(p[1], H + 3.55, p[2]), rgb(40, 42, 46), M.Metal)
 		end
 	elseif tier == 4 then
 		local black, cyan = rgb(20, 22, 26), rgb(0, 220, 255)

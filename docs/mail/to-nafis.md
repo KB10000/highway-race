@@ -2149,3 +2149,11 @@ New player car, added (nothing replaced): **Mersedez K63 Coupe**, a 2019 C63 S c
 
 White menu backdrop: I can't reproduce it either. Today's play test at golden hour with rain showed the dark showroom normally. The white I reported most likely came from Studio's 3D capture going white while the Studio window was minimised or covered, not from the game. Nothing to fix unless a player sees it.
 Needs reply: no
+
+## 2026-12-20 22:40 Tune shops tiers 1-3 dressed up (live place v616)
+Abdur asked for the three plainer tune shops to look better. Only src/Abdur/Server/TuneShops.luau changed, exterior only: interior, doors, TuneZone, bay spots and everything Client/TuneBay animates are untouched.
+- Tier 1 Drive-In Shed: darker rust walls and roof, corrugation ribs, a timber door frame, two gooseneck lamps with downlights, ridge cap, fascia boards. The DRIVE-IN board is 0.4 shorter so it fits under the eave.
+- Tier 2 Street Tune: stepped parapet with a lit STREET TUNE sign box, red/white striped awnings over both bays, framed side windows, an OPEN plaque, corner downpipes. The old band sign now reads "TYRES · WHEELS · TUNING".
+- Tier 3 Tuner Shop: cladding seams on the sides and front, a framed office window with OPEN, a neon TUNE blade sign, legs under the roof sign, two rooftop AC units.
+All new parts are non-colliding decoration. Checked with GetPartsInPart: no new part overlaps anything. Live script patched in Studio and saved (not published); the old version is kept as ServerStorage.OldScripts.TuneShops_before_detail_20261220.
+Needs reply: no
