@@ -577,8 +577,8 @@ function TuneShops.Build(tier: number, cf: CFrame, bay: boolean): Info
 			Vector3.new(22, 2.6, 0.4),
 			at(0, H - 0.8, -L / 2 - 0.4),
 			"TYRES  ·  WHEELS  ·  TUNING",
+			rgb(30, 74, 186),
 			rgb(250, 250, 250),
-			rgb(204, 32, 38),
 			M.SmoothPlastic,
 			Enum.Font.GothamBlack,
 			false
@@ -648,8 +648,8 @@ function TuneShops.Build(tier: number, cf: CFrame, bay: boolean): Info
 			Vector3.new(23, 3, 0.4),
 			at(0, py + 5, -pz - 0.6),
 			"STREET TUNE",
-			white,
 			red,
+			white,
 			M.SmoothPlastic,
 			Enum.Font.GothamBlack,
 			true
