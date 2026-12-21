@@ -2157,3 +2157,10 @@ Abdur asked for the three plainer tune shops to look better. Only src/Abdur/Serv
 - Tier 3 Tuner Shop: cladding seams on the sides and front, a framed office window with OPEN, a neon TUNE blade sign, legs under the roof sign, two rooftop AC units.
 All new parts are non-colliding decoration. Checked with GetPartsInPart: no new part overlaps anything. Live script patched in Studio and saved (not published); the old version is kept as ServerStorage.OldScripts.TuneShops_before_detail_20261220.
 Needs reply: no
+
+## 2026-12-20 23:20 Mersedez K63 Coupe finished (live place v618)
+- Replaced ReplicatedStorage.Assets.Nafis.Vehicles.MercK63Coupe with the finished model (same part names, attributes, pivot). Old one kept in ServerStorage.OldCarSkins.MercK63Coupe_before_finish_20261220.
+- Fixes from the review: body-colour arch lips, thinner quarter/rear-bumper and fender/front-bumper seams, door handle recesses, darker surround behind the exhaust tips, smoother shading on bonnet, wings and rear bumper.
+- 59,813 tris, no overlaps, wheels clear at full steering. Test drive OK: 0-176 km/h in 8 s, wheels roll and steer. Braking feels very strong (100 to 4 km/h in 0.75 s); that is the shared CarController, not this car, so I left it.
+- Not published.
+Needs reply: no

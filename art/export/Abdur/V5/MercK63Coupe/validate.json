@@ -1,16 +1,16 @@
 {
  "vehicle": "MercK63Coupe",
  "identity": "Mersedez K63 Coupe",
- "lod0_tris": 59603,
+ "lod0_tris": 59813,
  "parts": {
   "Body": {
-   "tris": 6774,
+   "tris": 8746,
    "degenerate_faces": 0,
-   "open_edges": 1286,
+   "open_edges": 3738,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
-   "ngons": 4
+   "ngons": 12
   },
   "Mirrors": {
    "tris": 1432,
@@ -31,9 +31,9 @@
    "ngons": 0
   },
   "Trim": {
-   "tris": 16015,
+   "tris": 15097,
    "degenerate_faces": 0,
-   "open_edges": 10113,
+   "open_edges": 7853,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
@@ -94,27 +94,27 @@
    "ngons": 0
   },
   "Wheels": {
-   "tris": 3312,
+   "tris": 2960,
    "degenerate_faces": 0,
-   "open_edges": 384,
+   "open_edges": 352,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
    "ngons": 8
   },
   "Rims": {
-   "tris": 5856,
+   "tris": 5492,
    "degenerate_faces": 0,
-   "open_edges": 928,
+   "open_edges": 876,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
    "ngons": 8
   },
   "Brakes": {
-   "tris": 1696,
+   "tris": 1568,
    "degenerate_faces": 0,
-   "open_edges": 344,
+   "open_edges": 312,
    "nonmanifold_edges": 0,
    "loose_verts": 0,
    "finite": true,
@@ -182,9 +182,9 @@
    "diff_pct": 0.06
   },
   "body_width": {
-   "model_m": 1.8835,
+   "model_m": 1.9008,
    "target_m": 1.877,
-   "diff_pct": 0.35
+   "diff_pct": 1.27
   },
   "height": {
    "model_m": 1.4253,
@@ -213,5 +213,7 @@
  "tyre_diameter_m": 0.698,
  "landmark_error": "unverified: no matched-pose landmark fit has been run",
  "open_shells_note": "trim/lamp/badge shells are intentional open single-sided parts wound outward",
- "issues": []
+ "issues": [
+  "body_width off by 1.27%"
+ ]
 }
