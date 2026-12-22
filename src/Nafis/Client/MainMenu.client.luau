@@ -122,7 +122,13 @@ local CANVAS = Vector2.new(1920, 1080)
 local WHITE = Color3.new(1, 1, 1)
 local PANEL = Color3.fromRGB(10, 10, 20)
 local MONTSERRAT = "rbxasset://fonts/families/Montserrat.json"
-local TIER_NAMES = { "STARTER", "ENTRY", "PERFORMANCE", "SUPER", "HYPER" } -- new roster tiers 1..5
+-- The rarity of each tier, from the one list the boxes and the garage use.
+local TIER_NAMES: { string } = {}
+for tier, rank in
+	require(game:GetService("ReplicatedStorage"):WaitForChild("Abdur"):WaitForChild("Config")).MysteryBox.TierRarity
+do
+	TIER_NAMES[tier] = string.upper(rank)
+end
 
 local function px(x: number, y: number): UDim2
 	return UDim2.fromScale(x / CANVAS.X, y / CANVAS.Y)

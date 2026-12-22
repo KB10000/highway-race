@@ -979,39 +979,109 @@ local function step(player: Player, session: Session, mission: Mission, now: num
 end
 
 ------------------------------------------------------------------------------------------------
--- Boards in the world: existing garage, hideout and fuel-station parts get the tag and a prompt
+-- Boards in the world: real boards standing on the sidewalk near garages and hideouts and on the
+-- fuel stations' forecourts (Abdur 2026-12-22: the prompt used to hang on the tune shop's wall)
 
-local function addBoard(model: Instance, ideal: Vector3)
-	local best: BasePart?, bestAt, bestD = nil, ideal, math.huge
-	for _, p in model:GetDescendants() do
-		if
-			p:IsA("BasePart")
-			and p.Transparency < 0.9
-			and p.Size.Y >= 3
-			and not p:FindFirstAncestor("FuelPump") -- pumps blow up
-		then
-			local half = p.Size / 2
-			local q = p.CFrame:PointToObjectSpace(ideal)
-			local near = p.CFrame
-				* Vector3.new(
-					math.clamp(q.X, -half.X, half.X),
-					math.clamp(q.Y, -half.Y, half.Y),
-					math.clamp(q.Z, -half.Z, half.Z)
-				)
-			local d = (near - ideal).Magnitude
-			if d < bestD then
-				best, bestAt, bestD = p, near, d
-			end
+local function boardPart(parent: Instance, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material): Part
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.Size = size
+	p.CFrame = cf
+	p.Color = color
+	p.Material = material
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.CastShadow = false
+	p.CanTouch = false
+	p.CanQuery = false
+	p.CanCollide = false
+	p.Parent = parent
+	return p
+end
+
+local function boardText(gui: Instance, text: string, y: number, h: number, color: Color3)
+	local t = Instance.new("TextLabel")
+	t.BackgroundTransparency = 1
+	t.Position = UDim2.fromScale(0.04, y)
+	t.Size = UDim2.fromScale(0.92, h)
+	t.Font = Enum.Font.GothamBlack
+	t.TextScaled = true
+	t.Text = text
+	t.TextColor3 = color
+	t.Parent = gui
+end
+
+-- One quest board: `cf` on the ground, LookVector out to the reader. Two posts, a dark panel with
+-- a neon rim, three pinned mission cards.
+local function buildQuestBoard(parent: Instance, cf: CFrame, index: number)
+	local steel, dark = Color3.fromRGB(38, 40, 48), Color3.fromRGB(20, 22, 32)
+	local hot, gold = Color3.fromRGB(255, 92, 40), Color3.fromRGB(255, 206, 60)
+	local M = Enum.Material
+	local model = Instance.new("Model")
+	model.Name = `QuestBoard{index}`
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	for _, s in { -1, 1 } do
+		boardPart(model, Vector3.new(0.6, 9.6, 0.6), cf * CFrame.new(s * 4.6, 4.8, 0), steel, M.Metal).CanCollide = true
+		boardPart(model, Vector3.new(0.16, 5.4, 0.16), cf * CFrame.new(s * 4.15, 6.3, -0.36), hot, M.Neon)
+	end
+	local panel = boardPart(model, Vector3.new(8.5, 5.6, 0.5), cf * CFrame.new(0, 6.3, 0), dark, M.SmoothPlastic)
+	panel.Name = "Panel"
+	panel.CanCollide = true
+	panel.CanQuery = true
+	boardPart(model, Vector3.new(8.46, 0.16, 0.16), cf * CFrame.new(0, 9.08, -0.36), hot, M.Neon)
+	boardPart(model, Vector3.new(8.46, 0.16, 0.16), cf * CFrame.new(0, 3.52, -0.36), hot, M.Neon)
+	boardPart(model, Vector3.new(10, 0.35, 1.8), cf * CFrame.new(0, 9.8, -0.1), steel, M.Metal)
+	local cards = { { "CASH RUN", gold }, { "GETAWAY", Color3.fromRGB(110, 210, 255) }, { "WILDCARD", hot } }
+	for i, card in cards do
+		local paper = boardPart(
+			model,
+			Vector3.new(2.3, 2.3, 0.08),
+			cf * CFrame.new((i - 2) * -2.55, 5, -0.31) * CFrame.Angles(0, 0, math.rad((i - 2) * 3)),
+			Color3.fromRGB(238, 232, 214),
+			M.SmoothPlastic
+		)
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = Enum.NormalId.Front
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 50
+		gui.LightInfluence = 0.4
+		gui.MaxDistance = 90
+		local bar = Instance.new("Frame")
+		bar.BorderSizePixel = 0
+		bar.BackgroundColor3 = card[2] :: Color3
+		bar.Size = UDim2.fromScale(1, 0.34)
+		bar.Parent = gui
+		boardText(gui, card[1] :: string, 0.05, 0.24, Color3.fromRGB(20, 22, 32))
+		for line = 0, 2 do
+			local rule = Instance.new("Frame")
+			rule.BorderSizePixel = 0
+			rule.BackgroundColor3 = Color3.fromRGB(150, 145, 130)
+			rule.Position = UDim2.fromScale(0.1, 0.46 + line * 0.15)
+			rule.Size = UDim2.fromScale(if line == 2 then 0.45 else 0.8, 0.06)
+			rule.Parent = gui
 		end
+		gui.Parent = paper
 	end
-	if not best or bestD > 60 then
-		return
+	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = face
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 40
+		gui.LightInfluence = 0
+		gui.Brightness = 1.3
+		if face == Enum.NormalId.Front then
+			boardText(gui, "QUEST BOARD", 0.05, 0.27, gold)
+		else
+			boardText(gui, "QUESTS", 0.3, 0.4, gold)
+		end
+		gui.Parent = panel
 	end
-	CollectionService:AddTag(best, BOARD_TAG)
-	local spot = Instance.new("Attachment")
-	spot.Name = "QuestBoardSpot"
-	spot.Parent = best
-	spot.WorldPosition = bestAt
+	local light = Instance.new("SurfaceLight")
+	light.Face = Enum.NormalId.Front
+	light.Color = Color3.fromRGB(255, 190, 120)
+	light.Brightness = 1.2
+	light.Range = 12
+	light.Parent = panel
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "OpenQuestBoard"
 	prompt.ActionText = "Open"
@@ -1021,10 +1091,97 @@ local function addBoard(model: Instance, ideal: Vector3)
 	prompt.HoldDuration = 0.25
 	prompt.MaxActivationDistance = QuestConfig.Board.PromptRange
 	prompt.RequiresLineOfSight = false
-	prompt.Parent = spot
 	prompt.Triggered:Connect(function(player)
 		sendBoard(player, true)
 	end)
+	prompt.Parent = panel
+	model.PrimaryPart = panel
+	CollectionService:AddTag(panel, BOARD_TAG)
+	model.Parent = parent
+end
+
+local BOARD_BOX = Vector3.new(11, 8, 3)
+-- Is there open, level ground for a board at (x, z)? Returns its height.
+local function boardGround(x: number, z: number, look: Vector3): number?
+	local rp = RaycastParams.new()
+	rp.FilterType = Enum.RaycastFilterType.Exclude
+	rp.FilterDescendantsInstances = CollectionService:GetTagged(Contract.Tags.TrafficCar)
+	local hit = workspace:Raycast(Vector3.new(x, 60, z), Vector3.new(0, -80, 0), rp)
+	if not hit or hit.Position.Y > 2.5 or hit.Position.Y < -1 then
+		return nil
+	end
+	local y = hit.Position.Y
+	local at = Vector3.new(x, y + 5.2, z)
+	for _, p in workspace:GetPartBoundsInBox(CFrame.lookAt(at, at + look), BOARD_BOX) do
+		if p.Transparency < 1 or p.CanCollide then
+			return nil
+		end
+	end
+	return y
+end
+
+-- On the sidewalk of the nearest street, a little way along from `at` (a door or driveway), facing
+-- the street. Nil when nothing fits.
+local function sidewalkSpot(at: Vector3, taken: { Vector3 }): CFrame?
+	local plan = MapPlan.Get()
+	local px, pa = at.X, -at.Z
+	local options = {}
+	for i, road in plan.roads do
+		if road.kind == "street" or road.kind == "city" then
+			for k = 1, #road.line - 1 do
+				local p, q = road.line[k], road.line[k + 1]
+				local d = MapPlan.SegDist({ px, pa }, p, q)
+				if d < 320 then
+					table.insert(options, { d = d, road = i, p = p, q = q })
+				end
+			end
+		end
+	end
+	table.sort(options, function(a, b)
+		return a.d < b.d
+	end)
+	for n = 1, math.min(#options, 6) do
+		local o = options[n]
+		local dx, da = o.q[1] - o.p[1], o.q[2] - o.p[2]
+		local len = math.sqrt(dx * dx + da * da)
+		if len < 1 then
+			continue
+		end
+		dx, da = dx / len, da / len
+		local mid = (px - o.p[1]) * dx + (pa - o.p[2]) * da
+		for _, off in { 46, -46, 58, -58, 72, -72, 90, -90, 115, -115, 145, -145 } do
+			local s = mid + off
+			if s < 60 or s > len - 60 then
+				continue
+			end
+			local cx, ca = o.p[1] + dx * s, o.p[2] + da * s
+			-- the place's side of the street first
+			local side = if (px - cx) * -da + (pa - ca) * dx >= 0 then 1 else -1
+			for _, w in { side, -side } do
+				local x, a = cx - da * 38 * w, ca + dx * 38 * w
+				local look = Vector3.new(da * w, 0, dx * w)
+				local clear = MapPlan.RoadClearance(x, a, 60, o.road) > 12
+				for _, t in taken do
+					clear = clear and (t - Vector3.new(x, t.Y, -a)).Magnitude > 60
+				end
+				for _, folderName in { "Hideouts", "TuneGarages", "JobBoards" } do
+					local folder = ReplicatedStorage:FindFirstChild(folderName)
+					for _, m in if folder then folder:GetChildren() else {} do
+						local spot = m:GetAttribute("Position")
+						if typeof(spot) == "Vector3" then
+							clear = clear and (spot - Vector3.new(x, spot.Y, -a)).Magnitude > 34
+						end
+					end
+				end
+				local y = if clear then boardGround(x, -a, look) else nil
+				if y then
+					local pos = Vector3.new(x, y, -a)
+					return CFrame.lookAt(pos, pos + look)
+				end
+			end
+		end
+	end
+	return nil
 end
 
 local function placeBoards()
@@ -1035,43 +1192,51 @@ local function placeBoards()
 	for _, name in { "Hideouts", "TuneGarages" } do
 		ReplicatedStorage:WaitForChild(name, 180)
 	end
+	if not abdur:GetAttribute("StreetsReady") then
+		abdur:GetAttributeChangedSignal("StreetsReady"):Wait()
+	end
 	task.wait(5) -- the last district models
-	for _, m in abdur:GetDescendants() do
-		if m:IsA("Model") and m:GetAttribute("Hideout") then
-			local marker = ReplicatedStorage.Hideouts:FindFirstChild(m:GetAttribute("Hideout"))
-			local at = marker and marker:GetAttribute("Position")
+	local folder = Instance.new("Folder")
+	folder.Name = "QuestBoards"
+	folder:SetAttribute("Owner", "Abdur")
+	folder.Parent = abdur
+	local taken: { Vector3 } = {}
+	local count = 0
+	local function stand(cf: CFrame?)
+		if cf then
+			count += 1
+			table.insert(taken, cf.Position)
+			buildQuestBoard(folder, cf, count)
+		end
+	end
+	for _, name in { "TuneGarages", "Hideouts" } do
+		for _, marker in ReplicatedStorage[name]:GetChildren() do
+			local at = marker:GetAttribute("Position")
 			if typeof(at) == "Vector3" then
-				addBoard(m, at + Vector3.new(0, 5, 0))
+				stand(sidewalkSpot(at, taken))
 			end
 		end
 	end
-	for _, marker in ReplicatedStorage.TuneGarages:GetChildren() do
-		local at = marker:GetAttribute("Position")
-		if typeof(at) == "Vector3" then
-			-- The shop's own model: whatever solid thing stands closest to its door.
-			local hits = workspace:GetPartBoundsInRadius(at, 40)
-			local model: Instance? = nil
-			for _, p in hits do
-				local shop = p.Parent
-				while shop and shop ~= abdur and not string.find(shop.Name, "^TuneGarage_") do
-					shop = shop.Parent
-				end
-				if shop and shop ~= abdur then
-					model = shop
-					break
-				end
-			end
-			if model then
-				addBoard(model, at + Vector3.new(0, 5, 0))
-			end
-		end
-	end
+	-- Fuel stations: at the edge of the forecourt, facing the middle.
 	local nafis = workspace:FindFirstChild("Nafis")
 	local stations = nafis and nafis:FindFirstChild("FuelStations")
 	for _, holder in if stations then stations:GetChildren() else {} do
 		local station = holder:FindFirstChild("Station")
 		if station and station:IsA("Model") then
-			addBoard(station, station:GetPivot().Position + Vector3.new(0, 5, 0))
+			local middle = station:GetPivot().Position
+			local found: CFrame? = nil
+			for _, reach in { 36, 42, 48, 30, 54 } do
+				for step = 0, 15 do
+					local angle = step / 16 * math.pi * 2 + math.pi / 2
+					local x, z = middle.X + math.cos(angle) * reach * 0.6, middle.Z + math.sin(angle) * reach
+					local look = Vector3.new(0, 0, if z > middle.Z then -1 else 1)
+					local y = if not found then boardGround(x, z, look) else nil
+					if y and math.abs(y - middle.Y) < 1.2 and MapPlan.BeltDepth(x, -z) > 40 then
+						found = CFrame.lookAt(Vector3.new(x, y, z), Vector3.new(x, y, z) + look)
+					end
+				end
+			end
+			stand(found)
 		end
 	end
 	print(`[Quests] {#CollectionService:GetTagged(BOARD_TAG)} quest boards`)

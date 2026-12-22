@@ -62,14 +62,13 @@ for _, rank in Config.MysteryBox.Ranks do
 end
 local gates = cfg.CarLevelGates
 check("common (starting) cars are open", ProgressMath.carLevelNeed(gates, ranks, "Common"), nil)
-check("uncommon needs level 5", ProgressMath.carLevelNeed(gates, ranks, "Uncommon"), 5)
-check("rare needs level 10", ProgressMath.carLevelNeed(gates, ranks, "Rare"), 10)
-check("epic needs level 15", ProgressMath.carLevelNeed(gates, ranks, "Epic"), 15)
-check("legendary needs level 20", ProgressMath.carLevelNeed(gates, ranks, "Legendary"), 20)
-check("mythic follows legendary", ProgressMath.carLevelNeed(gates, ranks, "Mythic"), 20)
-check("calamity follows legendary", ProgressMath.carLevelNeed(gates, ranks, "Calamity"), 20)
+check("rare needs level 5", ProgressMath.carLevelNeed(gates, ranks, "Rare"), 5)
+check("epic needs level 10", ProgressMath.carLevelNeed(gates, ranks, "Epic"), 10)
+check("legendary needs level 15", ProgressMath.carLevelNeed(gates, ranks, "Legendary"), 15)
+check("mythic needs level 20", ProgressMath.carLevelNeed(gates, ranks, "Mythic"), 20)
+check("calamity follows mythic", ProgressMath.carLevelNeed(gates, ranks, "Calamity"), 20)
 check("unknown rarity is open", ProgressMath.carLevelNeed(gates, ranks, "Nope"), nil)
-check("legacy alias is the hyper gate", cfg.EliteDriveLevel, gates.Legendary)
+check("legacy alias is the hyper gate", cfg.EliteDriveLevel, gates.Mythic)
 
 -- Daily missions
 local a = ProgressMath.missionsForDay(cfg, 20400, 123456)

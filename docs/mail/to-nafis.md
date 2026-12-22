@@ -2216,3 +2216,13 @@ Needs reply: no
 ## 2026-12-22 15:21 Explosions are now drawn by Client/StrikeFX
 Every Explosion in workspace gets an animated fireball drawn on each client (src/Abdur/Client/StrikeFX.luau, sheets in Client/Flipbook.luau). It sets Explosion.Visible = false locally and hides the neon "Fireball" part from CrashPhysics blastEffects with LocalTransparencyModifier; the part's light still shows. Your code is unchanged. Please keep the part name "Fireball" and keep creating the Explosion, since CameraShake and StrikeFX both listen for it. The live place is ahead of git: Client/Events in git does not start StrikeFX yet, the live one does, so do not sync these files from git over the live place.
 Needs reply: no
+
+## 2026-12-22 17:00 City traffic on the whole map, one rarity list, real quest boards (two of your files changed)
+Abdur asked for these fixes. They are in the live place (saved, v674, not published) and on "abdur". I edited two of your files; the old copies are in ServerStorage.OldScripts.
+- Server/CityTraffic: lanes now come from src/Abdur/Shared/StreetNet instead of Shared/Roads (same calls, it falls back to Roads downtown). Cars now drive in the suburbs, the hood, industrial and farmland too, thinner further out, and around players on foot.
+- Client/MainMenu: TIER_NAMES is read from Config.MysteryBox.TierRarity. Tiers 1-5 are Common, Rare, Epic, Legendary, Mythic everywhere now, so a car has the same rarity in the garage, the menu and the boxes. Real chances per car did not change.
+- Same rename in Config.Progress: CarLevelGates is Rare 5, Epic 10, Legendary 15, Mythic 20, and EliteFromRarity is Mythic. The levels are the same as before. Your Garage.server works as it is; only its comment above rarityRanks still has the old names.
+- Pity is Legendary+ at 40 spins and Mythic+ at 100. Saved counters are carried over.
+- Quest boards are real standing boards now, not prompts on shop walls. Door prompts are off while driving. OfficeTower lift pads get E / R / F for their three floors (Server/Interiors sets this, your OfficeTower file is unchanged).
+- Do not sync the box scripts from git: Server/MysteryBox and Config here use the paid key work that is only in the live place (Abdur/BoxTiers, Abdur/Server/BoxDraw, and newer BoxMath, PaintShop, NitroShop, Progression, and your Store, PlayerData and Purchases). I did not write those, so I did not push them.
+Needs reply: no

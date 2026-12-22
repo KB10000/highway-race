@@ -36,17 +36,17 @@ check("8 ranks", #cfg.Ranks, 8)
 check("Singularity is last", cfg.Ranks[#cfg.Ranks].Id, "Singularity")
 check("Calamity is just below it", cfg.Ranks[#cfg.Ranks - 1].Id, "Calamity")
 check("street box never gives Singularity", (standard.Odds.Singularity or 0), 0)
-check("Singularity is the rarest in the midnight box", premium.Odds.Singularity < premium.Odds.Calamity, true)
-check("Calamity is the rarest in the street box", standard.Odds.Calamity < standard.Odds.Mythic, true)
+check("Singularity is the rarest in the midnight box", premium.Odds.Singularity < premium.Odds.Mythic, true)
+check("Mythic is the rarest in the street box", standard.Odds.Mythic < standard.Odds.Legendary, true)
 
--- Rolling: r near 0 is Common, r near 1 is Calamity, boundaries follow the weights.
+-- Rolling: r near 0 is Common, r near 1 is Mythic, boundaries follow the weights.
 local noPity = {}
 check("r=0 common", (BoxMath.rollRank(cfg, standard, 0, noPity)), "Common")
 check("r=0.5499 common", (BoxMath.rollRank(cfg, standard, 0.5499, noPity)), "Common")
-check("r=0.5501 uncommon", (BoxMath.rollRank(cfg, standard, 0.5501, noPity)), "Uncommon")
-check("r=0.9999 calamity", (BoxMath.rollRank(cfg, standard, 0.9999, noPity)), "Calamity")
-check("r=1 clamps to calamity", (BoxMath.rollRank(cfg, standard, 1, noPity)), "Calamity")
-check("premium never common", (BoxMath.rollRank(cfg, premium, 0, noPity)), "Uncommon")
+check("r=0.5501 rare", (BoxMath.rollRank(cfg, standard, 0.5501, noPity)), "Rare")
+check("r=0.9999 mythic", (BoxMath.rollRank(cfg, standard, 0.9999, noPity)), "Mythic")
+check("r=1 clamps to mythic", (BoxMath.rollRank(cfg, standard, 1, noPity)), "Mythic")
+check("premium never common", (BoxMath.rollRank(cfg, premium, 0, noPity)), "Rare")
 local _, forced = BoxMath.rollRank(cfg, standard, 0.1, noPity)
 check("not forced without pity", forced, false)
 
@@ -62,44 +62,44 @@ for rankId, weight in standard.Odds do
 	check(`grid share {rankId}`, math.abs(share - weight) < 0.01, true)
 end
 
--- Pity: the 40th spin without Epic+ is at least Epic; the 100th at least Legendary.
-local epicDue = { Epic = 39, Legendary = 39 }
-local rank, isForced = BoxMath.rollRank(cfg, standard, 0, epicDue)
-check("epic pity forces epic", rank, "Epic")
-check("epic pity flagged", isForced, true)
-check("epic pity can still roll higher", (BoxMath.rollRank(cfg, standard, 0.9999, epicDue)), "Calamity")
-check("pity not due at 38", (BoxMath.rollRank(cfg, standard, 0, { Epic = 38, Legendary = 38 })), "Common")
+-- Pity: the 40th spin without Legendary+ is at least Legendary; the 100th at least Mythic.
+local legendaryDue = { Legendary = 39, Mythic = 39 }
+local rank, isForced = BoxMath.rollRank(cfg, standard, 0, legendaryDue)
+check("legendary pity forces legendary", rank, "Legendary")
+check("legendary pity flagged", isForced, true)
+check("legendary pity can still roll higher", (BoxMath.rollRank(cfg, standard, 0.9999, legendaryDue)), "Mythic")
+check("pity not due at 38", (BoxMath.rollRank(cfg, standard, 0, { Legendary = 38, Mythic = 38 })), "Common")
 check(
-	"legendary pity wins over epic",
-	(BoxMath.rollRank(cfg, standard, 0, { Epic = 39, Legendary = 99 })),
-	"Legendary"
+	"mythic pity wins over legendary",
+	(BoxMath.rollRank(cfg, standard, 0, { Legendary = 39, Mythic = 99 })),
+	"Mythic"
 )
 
 -- Counters: reset at or above the rule's rank, otherwise count up.
-local after = BoxMath.nextPity(cfg, { Epic = 5, Legendary = 5 }, "Common")
-check("common counts epic up", after.Epic, 6)
+local after = BoxMath.nextPity(cfg, { Legendary = 5, Mythic = 5 }, "Common")
 check("common counts legendary up", after.Legendary, 6)
-after = BoxMath.nextPity(cfg, { Epic = 5, Legendary = 5 }, "Epic")
-check("epic resets epic", after.Epic, 0)
-check("epic counts legendary up", after.Legendary, 6)
-after = BoxMath.nextPity(cfg, { Epic = 5, Legendary = 5 }, "Mythic")
-check("mythic resets both", after.Epic + after.Legendary, 0)
+check("common counts mythic up", after.Mythic, 6)
+after = BoxMath.nextPity(cfg, { Legendary = 5, Mythic = 5 }, "Legendary")
+check("legendary resets legendary", after.Legendary, 0)
+check("legendary counts mythic up", after.Mythic, 6)
+after = BoxMath.nextPity(cfg, { Legendary = 5, Mythic = 5 }, "Mythic")
+check("top resets both", after.Legendary + after.Mythic, 0)
 after = BoxMath.nextPity(cfg, {}, "Common")
-check("empty pity starts at 1", after.Epic, 1)
+check("empty pity starts at 1", after.Legendary, 1)
 
--- Simulated: a guaranteed Epic+ within 40 spins even on worst-case rolls.
+-- Simulated: a guaranteed Legendary+ within 40 spins even on worst-case rolls.
 local pity = {}
-local gotEpic = false
+local gotLegendary = false
 for spin = 1, 40 do
 	local result = BoxMath.rollRank(cfg, standard, 0, pity)
 	pity = BoxMath.nextPity(cfg, pity, result)
-	if BoxMath.rankIndex(cfg, result) >= BoxMath.rankIndex(cfg, "Epic") then
-		gotEpic = true
-		check("epic arrives on spin 40", spin, 40)
+	if BoxMath.rankIndex(cfg, result) >= BoxMath.rankIndex(cfg, "Legendary") then
+		gotLegendary = true
+		check("legendary arrives on spin 40", spin, 40)
 		break
 	end
 end
-check("worst luck still gets epic", gotEpic, true)
+check("worst luck still gets legendary", gotLegendary, true)
 
 -- Picking a car.
 local cars = {
@@ -120,13 +120,12 @@ check("no cars", (BoxMath.pickCar(cfg, {}, "Common", 0)), nil)
 
 -- Display odds.
 local list = BoxMath.oddsList(cfg, standard)
-check("street box lists 7 ranks", #list, 7)
+check("street box lists 5 ranks", #list, 5)
 check("common shows 55%", list[1].text, "55%")
-check("epic shows 5.5%", list[4].text, "5.5%")
-check("mythic shows 0.45%", list[6].text, "0.45%")
-check("calamity shows 0.05%", list[7].text, "0.05%")
-check("premium hides 0% common", #BoxMath.oddsList(cfg, premium), 7)
-check("singularity shows 0.04%", BoxMath.oddsList(cfg, premium)[7].text, "0.04%")
+check("legendary shows 5.5%", list[4].text, "5.5%")
+check("mythic shows 2.5%", list[5].text, "2.5%")
+check("premium hides 0% common", #BoxMath.oddsList(cfg, premium), 5)
+check("singularity shows 0.04%", BoxMath.oddsList(cfg, premium)[5].text, "0.04%")
 
 -- Refunds and announcements.
 check("duplicate refund", BoxMath.duplicateRefund(cfg, 10000), 3000) -- DuplicateRefund 0.3 (2026-11-17)
@@ -182,21 +181,21 @@ do
 		end
 	end
 	-- After a pity spin the counter resets, and so does the bar.
-	local reset = BoxMath.nextPity(cfg, { Epic = 39, Legendary = 39 }, "Epic")
-	check("pity bar resets after the guarantee", BoxMath.pityProgress(40, reset.Epic).fill, 0)
+	local reset = BoxMath.nextPity(cfg, { Legendary = 39, Mythic = 39 }, "Legendary")
+	check("pity bar resets after the guarantee", BoxMath.pityProgress(40, reset.Legendary).fill, 0)
 end
 
 -- Box-scoped pity (EXOTIC): the Singularity guarantee counts and pays out on the Midnight Box only.
 do
-	local due = { Epic = 0, Legendary = 0, Singularity = 1999 }
+	local due = { Legendary = 0, Mythic = 0, Singularity = 1999 }
 	check("singularity pity due on midnight", (BoxMath.rollRank(cfg, premium, 0, due)), "Singularity")
 	check("singularity pity ignored on street", (BoxMath.rollRank(cfg, standard, 0, due)), "Common")
-	local afterStreet = BoxMath.nextPity(cfg, { Epic = 0, Legendary = 0, Singularity = 10 }, "Common", "Standard")
+	local afterStreet = BoxMath.nextPity(cfg, { Legendary = 0, Mythic = 0, Singularity = 10 }, "Common", "Standard")
 	check("street spin does not move the singularity counter", afterStreet.Singularity, 10)
-	local afterMidnight = BoxMath.nextPity(cfg, { Epic = 0, Legendary = 0, Singularity = 10 }, "Rare", "Premium")
+	local afterMidnight = BoxMath.nextPity(cfg, { Legendary = 0, Mythic = 0, Singularity = 10 }, "Rare", "Premium")
 	check("midnight spin counts toward singularity", afterMidnight.Singularity, 11)
-	local afterWin = BoxMath.nextPity(cfg, { Epic = 3, Legendary = 3, Singularity = 10 }, "Singularity", "Premium")
-	check("singularity win resets every counter", afterWin.Singularity + afterWin.Epic + afterWin.Legendary, 0)
+	local afterWin = BoxMath.nextPity(cfg, { Legendary = 3, Mythic = 3, Singularity = 10 }, "Singularity", "Premium")
+	check("singularity win resets every counter", afterWin.Singularity + afterWin.Legendary + afterWin.Mythic, 0)
 end
 
 print(`{passes} passed, {failures} failed`)

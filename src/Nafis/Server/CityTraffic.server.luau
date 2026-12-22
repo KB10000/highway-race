@@ -8,7 +8,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
-local Roads = require(ReplicatedStorage.Shared.Roads)
+-- The whole map's lanes, not only downtown's (Abdur 2026-12-22): Abdur/Shared/StreetNet has the
+-- same calls as Shared/Roads and falls back to it for the city grid.
+local Roads = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("StreetNet"))
 local CityLayout = require(ReplicatedStorage.Shared.CityLayout)
 local CarBuilder = require(ReplicatedStorage.Nafis.CarBuilder)
 local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
@@ -20,8 +22,10 @@ local Units = Contract.Units
 local TrafficConfig = CarConfig.Traffic
 local NearMissConfig = CarConfig.NearMiss
 
-local PER_PLAYER = 28
-local SPAWN_MIN, SPAWN_MAX = 180, 520 -- studs from the player
+local PER_PLAYER = 28 -- downtown; StreetNet.CarShare thins it out towards the farmland
+local SPAWN_MIN, SPAWN_MAX = 200, 560 -- studs from the player
+local LEAD = 1.6 -- seconds: a fast driver's cars appear around where they are heading
+local LEAD_MAX = 320
 local DESPAWN = 700
 local STEP = TrafficInterp.STEP -- fixed: clients (TrafficSmoothing) expect even pose spacing
 local MAX_SPAWNS_PER_TICK = 4 -- spread clones over populate ticks (no hitch frames)
@@ -33,7 +37,16 @@ local CAB_SHARE = 0.35 -- of sedans and hatchbacks
 local ON_RAMP_CHANCE = 0.35 -- frontage cars that take an on-ramp when they pass one
 local HIGHWAY_RUN = 400 -- after merging, a city car drives this far up the highway, then leaves
 
-Roads.Init()
+-- Built once Abdur's streets stand (Server/StreetBuilder); no city cars until then.
+local lanesReady = false
+task.spawn(function()
+	local abdur = workspace:WaitForChild("Abdur", 120)
+	if abdur then
+		abdur:WaitForChild("Streets", 180)
+	end
+	Roads.Init()
+	lanesReady = true
+end)
 
 type Car = {
 	model: Model,
@@ -78,7 +91,7 @@ end
 
 local function inCity(position: Vector3): boolean
 	local _, along = CityLayout.ToLocal(position)
-	return along > CityLayout.Start - 300 and along < CityLayout.End + 300
+	return (along > CityLayout.Start - 300 and along < CityLayout.End + 300) or Roads.CarShare(position) > 0
 end
 
 local function pickType()
@@ -343,15 +356,37 @@ local function playerCars(): { { player: Player, model: Model, body: BasePart } 
 	return result
 end
 
+-- Everyone cars drive around for: a player's car, or the player themself on foot.
+type Viewer = { position: Vector3, velocity: Vector3 }
+local function viewers(): { Viewer }
+	local result: { Viewer } = {}
+	local driving: { [Player]: boolean } = {}
+	for _, pc in playerCars() do
+		local character = pc.player.Character
+		local root = character and character.PrimaryPart
+		if not root or (root.Position - pc.body.Position).Magnitude < 60 then
+			driving[pc.player] = true
+			table.insert(result, { position = pc.body.Position, velocity = pc.body.AssemblyLinearVelocity })
+		end
+	end
+	for _, player in game:GetService("Players"):GetPlayers() do
+		local root = not driving[player] and player.Character and player.Character.PrimaryPart
+		if root then
+			table.insert(result, { position = root.Position, velocity = Vector3.zero })
+		end
+	end
+	return result
+end
+
 local function populate()
-	local players = playerCars()
+	local players = viewers()
 	local spawned = 0
 	-- Despawn far cars.
 	for i = #cars, 1, -1 do
 		local position = cars[i].root.Position
 		local near = false
 		for _, pc in players do
-			if (pc.body.Position - position).Magnitude < DESPAWN then
+			if (pc.position - position).Magnitude < DESPAWN then
 				near = true
 				break
 			end
@@ -362,29 +397,43 @@ local function populate()
 	end
 	-- Spawn around players in the city, on street lanes out of sight range.
 	for _, pc in players do
-		if not inCity(pc.body.Position) then
+		local share = Roads.CarShare(pc.position)
+		if share <= 0 and not inCity(pc.position) then
 			continue
+		end
+		local wanted = math.floor(PER_PLAYER * math.max(share, 0.4) + 0.5)
+		local lead = pc.velocity * Vector3.new(1, 0, 1) * LEAD
+		if lead.Magnitude > LEAD_MAX then
+			lead = lead.Unit * LEAD_MAX
 		end
 		local count = 0
 		for _, car in cars do
-			if (car.root.Position - pc.body.Position).Magnitude < DESPAWN then
+			if (car.root.Position - pc.position).Magnitude < DESPAWN then
 				count += 1
 			end
 		end
 		local attempts = 0
 		while
-			count < PER_PLAYER
-			and attempts < 10
+			count < wanted
+			and attempts < 24
 			and spawned < MAX_SPAWNS_PER_TICK
 			and #CollectionService:GetTagged(Contract.Tags.TrafficCar) < TrafficConfig.GlobalMax
 		do
 			attempts += 1
 			local angle = random:NextNumber(0, math.pi * 2)
 			local radius = random:NextNumber(SPAWN_MIN, SPAWN_MAX)
-			local probe = pc.body.Position + Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius)
-			local lane, d = Roads.FindNearestLane(probe, 20)
+			local probe = pc.position + lead + Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius)
+			local lane, d = Roads.FindNearestLane(Vector3.new(probe.X, 1, probe.Z), 20)
 			if lane and lane.kind == "Street" and lane.length > 40 then
+				-- never in anyone's face
 				local clear = true
+				local spot = Roads.GetPointAt(lane, d)
+				for _, other in players do
+					if (other.position - spot).Magnitude < SPAWN_MIN * 0.9 then
+						clear = false
+						break
+					end
+				end
 				for _, other in byLane[lane.id] or {} do
 					if math.abs(other.d - d) < 30 then
 						clear = false
@@ -410,6 +459,20 @@ local function step(dt: number)
 			if lane then
 				playersOnLane[lane.id] = playersOnLane[lane.id] or {}
 				table.insert(playersOnLane[lane.id], d)
+			end
+		end
+	end
+	-- and people on foot in the road: cars stop for them too
+	for _, player in game:GetService("Players"):GetPlayers() do
+		local root = player.Character and player.Character.PrimaryPart
+		if root and not root:FindFirstChildWhichIsA("Weld") then
+			local humanoid = (player.Character :: Model):FindFirstChildOfClass("Humanoid")
+			if humanoid and not humanoid.SeatPart and inCity(root.Position) then
+				local lane, d = Roads.FindNearestLane(root.Position, 7)
+				if lane then
+					playersOnLane[lane.id] = playersOnLane[lane.id] or {}
+					table.insert(playersOnLane[lane.id], d)
+				end
 			end
 		end
 	end
@@ -547,6 +610,9 @@ end)
 
 local acc, populateAcc, missAcc = 0, 0, 0
 RunService.Heartbeat:Connect(function(dt)
+	if not lanesReady then
+		return
+	end
 	acc += dt
 	populateAcc += dt
 	missAcc += dt

@@ -96,12 +96,12 @@ Config.Progress = {
 	-- Car tiers by player level (2026-11-23, Abdur). A car needs the level of the highest gate
 	-- at or below its rarity (ProgressMath.carLevelNeed). Common cars (the starting cars) are
 	-- always open. Mythic and Calamity follow Legendary (level 20).
-	--   Uncommon (starter upgrades) L5 | Rare (mid) L10 | Epic (super) L15 | Legendary (hyper) L20
-	CarLevelGates = { Uncommon = 5, Rare = 10, Epic = 15, Legendary = 20 },
+	--   Rare (entry) L5 | Epic (performance) L10 | Legendary (super) L15 | Mythic (hyper) L20
+	CarLevelGates = { Rare = 5, Epic = 10, Legendary = 15, Mythic = 20 },
 	-- Legacy aliases read by Nafis's Garage.server (levelNeeded) until it switches to CarLevelGates:
 	-- they keep the server's check at the hyper gate (L20) for Legendary and above.
 	EliteDriveLevel = 20,
-	EliteFromRarity = "Legendary",
+	EliteFromRarity = "Mythic",
 	XpPerSurvivalStarSecond = 1, -- XP for surviving high wanted levels (Police SurvivalCash*)
 	-- XP from play
 	XpPerBankedScore = 0.1, -- banked run score x this
@@ -278,7 +278,7 @@ Config.Audio = {
 }
 
 -- Mystery box: spin for a random car by rarity (rules in Shared/BoxMath, Lune-tested).
--- Odds are weights out of 100 and are shown on the box screen. In-game cash only.
+-- Odds are weights out of 100 and are shown on the box screen. Cash and separately keyed tiers.
 -- Robux game pass that lets a player skip the box/crate spin (Client/MysteryBox).
 -- 0 = no pass yet: nobody can skip. Create the pass on the Creator Hub (Monetization >
 -- Passes) and put its id here. Skipping is cosmetic only: the server has already rolled.
@@ -293,8 +293,8 @@ Config.MysteryBox = {
 		{ Id = "Legendary", Name = "Legendary", Color = { 255, 190, 40 } },
 		{ Id = "Mythic", Name = "Mythic", Color = { 255, 60, 130 } },
 		{ Id = "Calamity", Name = "CALAMITY", Color = { 210, 20, 40 } },
-		-- Project EXOTIC (Abdur 2026-12-13): the four special cars, above Calamity. Only from the
-		-- Midnight Box, playtime rolls or the Singularity Key pass; each win is a random one of the
+		-- Project EXOTIC (Abdur 2026-12-13): the four special cars, above Calamity. Available through eligible
+		-- boxes, playtime rolls or the Singularity Key pass; each win is a random one of the
 		-- four the player does not own yet (Shared/ExoticMath). Shift = the colour the client cycles to.
 		{ Id = "Singularity", Name = "SINGULARITY", Color = { 150, 90, 255 }, Shift = { 80, 230, 255 } },
 	},
@@ -303,7 +303,7 @@ Config.MysteryBox = {
 			Id = "Standard",
 			Name = "Street Box",
 			Price = 25000,
-			Odds = { Common = 55, Uncommon = 25, Rare = 12, Epic = 5.5, Legendary = 2, Mythic = 0.45, Calamity = 0.05 },
+			Odds = { Common = 55, Rare = 25, Epic = 12, Legendary = 5.5, Mythic = 2.5 },
 		},
 		{
 			Id = "Premium",
@@ -313,22 +313,23 @@ Config.MysteryBox = {
 			-- / Mythic 1.8 / Calamity 0.2, which made this 6x dearer box a WORSE way to a Legendary
 			-- than the Street Box ($1.87M vs $0.99M per Legendary+). Now ~$0.94M and $30M per Calamity.
 			Odds = {
-				Common = 0,
-				Uncommon = 37.96,
-				Rare = 30,
-				Epic = 16,
-				Legendary = 12,
-				Mythic = 3.5,
-				Calamity = 0.5,
+				Rare = 37.96,
+				Epic = 30,
+				Legendary = 16,
+				Mythic = 16,
 				Singularity = 0.04, -- 1 in 2,500 Midnight spins
 			},
 		},
+		-- Price zero denotes a paid key, never a free roll.
+		{ Id = "ApexBox", Name = "Apex Box", Price = 450000, Odds = { Epic = 26, Legendary = 34, Mythic = 39.8, Singularity = 0.2 } },
+		{ Id = "CrownBox", Name = "Crown Box", Price = 0, Odds = { Mythic = 98, Singularity = 2 } },
+		{ Id = "ZenithBox", Name = "Zenith Box", Price = 0, Odds = { Mythic = 90, Singularity = 10 } },
 	},
 	-- Pity: after this many spins in a row without a rank at or above Rank, the next spin is
 	-- at least that rank. Counters are per player and saved.
 	Pity = {
-		{ Rank = "Epic", Spins = 40 },
-		{ Rank = "Legendary", Spins = 100 },
+		{ Rank = "Legendary", Spins = 40 },
+		{ Rank = "Mythic", Spins = 100 },
 		-- Box-scoped: only Midnight Box spins count, and only the Midnight Box can pay it out.
 		{ Rank = "Singularity", Spins = 2000, Box = "Premium" },
 	},
@@ -337,8 +338,11 @@ Config.MysteryBox = {
 	-- garage still pays back ~55% of its price, not ~72% (near-free Calamity hunting).
 	DuplicateRefund = 0.3,
 	AnnounceFrom = "Legendary", -- server-wide message for this rank and above
-	-- Until CarConfig has Rarity per car, the tier (1-5) stands in for it.
-	TierRarity = { "Common", "Uncommon", "Rare", "Epic", "Legendary" },
+	-- A car's rarity is its garage class: starter, entry, performance, super, hyper. The garage, the
+	-- menu and the boxes all read this one list, so a car can never show two different rarities
+	-- (Abdur 2026-12-22: a super car was purple "Epic" in the box and gold in the garage).
+	-- Every car keeps the chance it had before; only the names and colours moved.
+	TierRarity = { "Common", "Rare", "Epic", "Legendary", "Mythic" },
 	CalamityPrice = 5000000, -- direct buy for a Calamity car (besides the box)
 }
 
@@ -423,6 +427,14 @@ Config.Paints = {
 		Finish = "Chrome",
 		Effect = "Rainbow",
 	},
+
+	-- Prism collection, available with cash from the Prism Crate.
+	{ Id = "LunarQuartz", Name = "Lunar Quartz", Rank = "Epic", Color = { 222, 210, 251 }, Finish = "Pearl", Crate = "PrismCrate" },
+	{ Id = "RoseCopper", Name = "Rose Copper", Rank = "Epic", Color = { 216, 98, 64 }, Finish = "Metallic", Crate = "PrismCrate" },
+	{ Id = "AmberPrism", Name = "Solar Amber", Rank = "Legendary", Color = { 253, 173, 32 }, Finish = "Candy", Crate = "PrismCrate", Effect = "Chameleon", Color2 = { 255, 47, 20 } },
+	{ Id = "DeepAurora", Name = "Deep Aurora", Rank = "Legendary", Color = { 10, 194, 180 }, Finish = "Pearl", Crate = "PrismCrate", Effect = "Chameleon", Color2 = { 47, 30, 191 } },
+	{ Id = "Sundown", Name = "Afterglow", Rank = "Mythic", Color = { 115, 19, 199 }, Finish = "Pearl", Crate = "PrismCrate", Effect = "Chameleon", Color2 = { 254, 88, 43 } },
+	{ Id = "NeonTide", Name = "Tidal Shift", Rank = "Calamity", Color = { 38, 248, 234 }, Finish = "Chrome", Crate = "PrismCrate", Effect = "Chameleon", Color2 = { 238, 25, 166 } },
 
 	-- ROYAL VAULT exclusives (Crate = "VaultCrate"): only ever drop from the Royal Vault,
 	-- never sold, never from other crates. The vault drops nothing else.
@@ -1000,7 +1012,7 @@ Config.BoostColors = {
 }
 
 -- Nitro canisters (Server/NitroShop, same rules as the paint crates: Shared/BoxMath). They drop
--- the BoostColors with Crate = true. In-game cash only.
+-- the BoostColors with Crate = true. Cash and separately keyed tiers.
 Config.NitroCrates = {
 	Ranks = Config.ItemRanks,
 	Boxes = {
@@ -1016,6 +1028,10 @@ Config.NitroCrates = {
 			Price = 120000,
 			Odds = { Common = 0, Uncommon = 30, Rare = 33, Epic = 20, Legendary = 11, Mythic = 4.8, Calamity = 1.2 },
 		},
+		-- Price zero denotes a paid key, never a free roll.
+		{ Id = "PulseCan", Name = "Pulse Canister", Price = 380000, Odds = { Rare = 21, Epic = 34, Legendary = 29, Mythic = 12, Calamity = 4 } },
+		{ Id = "CrownCan", Name = "Crown Canister", Price = 0, Odds = { Legendary = 72, Mythic = 23, Calamity = 5 } },
+		{ Id = "ZenithCan", Name = "Zenith Canister", Price = 0, Odds = { Legendary = 38, Mythic = 44, Calamity = 18 } },
 	},
 	Pity = {
 		{ Rank = "Epic", Spins = 20 },
@@ -1034,7 +1050,7 @@ Config.NitroDrops = {
 	Weights = { Common = 40, Uncommon = 30, Rare = 18, Epic = 9, Legendary = 3, Mythic = 0.8, Calamity = 0.2 },
 }
 
--- Paint crates (same rules as the mystery box: Shared/BoxMath). In-game cash only.
+-- Paint crates (same rules as the mystery box: Shared/BoxMath). Cash and separately keyed tiers.
 Config.PaintCrates = {
 	Ranks = Config.ItemRanks,
 	Boxes = {
@@ -1071,6 +1087,10 @@ Config.PaintCrates = {
 			-- ($100M, out of reach) to ~40 ($60M): the very long chase, not an impossible one.
 			Odds = { Common = 0, Uncommon = 0, Rare = 40, Epic = 32, Legendary = 18, Mythic = 7.5, Calamity = 2.5 },
 		},
+		-- Price zero denotes a paid key, never a free roll.
+		{ Id = "PrismCrate", Name = "Prism Crate", Price = 2250000, Odds = { Epic = 35, Legendary = 38, Mythic = 21, Calamity = 6 } },
+		{ Id = "CrownCrate", Name = "Crown Crate", Price = 0, Odds = { Legendary = 72, Mythic = 23, Calamity = 5 } },
+		{ Id = "ZenithCrate", Name = "Zenith Crate", Price = 0, Odds = { Legendary = 38, Mythic = 44, Calamity = 18 } },
 	},
 	Pity = {
 		{ Rank = "Epic", Spins = 25 },

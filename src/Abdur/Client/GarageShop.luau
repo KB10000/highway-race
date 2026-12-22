@@ -38,14 +38,6 @@ local COLORS = {
 	Bad = Color3.fromRGB(255, 80, 80),
 	BarBack = Color3.fromRGB(10, 10, 14),
 }
-local TIER_COLORS = {
-	Color3.fromRGB(150, 160, 170),
-	Color3.fromRGB(80, 170, 255),
-	Color3.fromRGB(190, 110, 255),
-	Color3.fromRGB(255, 170, 40),
-	Color3.fromRGB(255, 70, 70),
-}
-local TIER_NAMES = { "STARTER", "ENTRY", "PERFORMANCE", "SUPER", "HYPER" }
 local UPGRADES = {
 	{ stat = "Engine", label = "ENGINE", effect = "+3.5% top speed, +7% acceleration per level" },
 	{ stat = "Grip", label = "GRIP", effect = "Sharper, quicker steering, +6% grip per level" },
@@ -70,6 +62,24 @@ for _, rank in Config.MysteryBox.Ranks do
 end
 local function rankColor(rank: string?): Color3
 	return if rank and RANK_COLORS[rank] then RANK_COLORS[rank] else Color3.fromRGB(255, 214, 10)
+end
+
+-- The rarity a car shows: the very same one the boxes use.
+local ExoticConfig = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("ExoticConfig"))
+local function shownRank(car: any): (string, Color3)
+	local id = car.Rarity
+	if table.find(ExoticConfig.Ids, car.Id) then
+		id = ExoticConfig.Rank
+	elseif typeof(id) ~= "string" then
+		local tiers = Config.MysteryBox.TierRarity
+		id = tiers[math.clamp(car.Tier or 1, 1, #tiers)]
+	end
+	for _, rank in Config.MysteryBox.Ranks do
+		if rank.Id == id then
+			return string.upper(rank.Name), rankColor(id)
+		end
+	end
+	return string.upper(id), rankColor(id)
 end
 
 -- Level lock (play-test 2026-11-15: "you need at least level 10 to drive legendary and
@@ -776,7 +786,7 @@ function GarageShop.Start()
 		chip.BorderSizePixel = 0
 		chip.FontFace = UiKit.ArcadeFont
 		chip.TextSize = 13
-		chip.TextColor3 = COLORS.Text
+		chip.TextColor3 = if #name > 1 then COLORS.Text else rankColor(Config.MysteryBox.TierRarity[tonumber(name) or 1])
 		chip.Text = if #name > 1 then name else `T{name}`
 		chip.Parent = filterRow
 		UiKit.Corner(chip, 6)
@@ -812,7 +822,7 @@ function GarageShop.Start()
 					Name = "Tier",
 					Position = UDim2.fromOffset(0, 0),
 					Size = UDim2.new(0, 5, 1, 0),
-					BackgroundColor3 = TIER_COLORS[math.clamp(car.Tier or 1, 1, 5)],
+					BackgroundColor3 = select(2, shownRank(car)),
 					Parent = card,
 				})
 				UiKit.Corner(tier, 3)
@@ -838,7 +848,7 @@ function GarageShop.Start()
 				entry = { card = card, tag = tag }
 				cards[car.Id] = entry
 			end
-			local tierName = TIER_NAMES[math.clamp(car.Tier or 1, 1, 5)]
+			local tierName = shownRank(car)
 			entry.tag.Text = if car.Selected
 				then `{tierName}  ·  DRIVING`
 				elseif car.Owned then `{tierName}  ·  OWNED`
@@ -871,14 +881,14 @@ function GarageShop.Start()
 			tryFor = car.Id
 		end
 		showPreview(car)
-		local tierIndex = math.clamp(car.Tier or 1, 1, 5)
+		local rankText, rankTint = shownRank(car)
 		-- Stars out of 7 and the real car's stock specs (Garage.Get: Stars, Real).
 		local stars = tonumber((car :: any).Stars) or 0
 		local starText = if stars > 0 then `  ·  {string.rep("★", stars)}{string.rep("☆", 7 - stars)}` else ""
 		local real = (car :: any).Real
 		local engineText = if real and real.EngineName then real.EngineName else (car.Engine or "")
-		carSub.Text = `{TIER_NAMES[tierIndex]}  ·  {engineText}{starText}`
-		carSub.TextColor3 = TIER_COLORS[tierIndex]
+		carSub.Text = `{rankText}  ·  {engineText}{starText}`
+		carSub.TextColor3 = rankTint
 		local specs = if real
 			then `{real.Hp} hp  ·  {real.Torque} lb-ft  ·  0-60 {real.ZeroTo60}s  ·  {real.TopMph} mph  ·  {real.Drive}`
 			else nil

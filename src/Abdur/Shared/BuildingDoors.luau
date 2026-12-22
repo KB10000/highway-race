@@ -45,6 +45,7 @@ BuildingDoors.Rooms = {
 	Warehouse = { theme = "Warehouse", label = "Warehouse" },
 	Workshop = { theme = "Construction", label = "Workshop" },
 	Garage = { theme = "Garage", label = "Garage" },
+	AutoShop = { theme = "Garage", label = "Auto shop" },
 	Chapel = { theme = "Chapel", label = "Chapel" },
 	Motel = { theme = "MotelRoom", label = "Motel" },
 	Home = { theme = "Home", label = "Home" },
@@ -78,7 +79,7 @@ BuildingDoors.Kinds = {
 	IndustrialHangar = "Warehouse",
 	IndustrialFactory = "Workshop",
 	IndustrialSawtooth = "Workshop",
-	IndustrialAuto = "Garage",
+	IndustrialAuto = "AutoShop",
 	IndustrialOffice = "Offices",
 	IndustrialTanks = false,
 	IndustrialScrap = false,
@@ -115,11 +116,85 @@ BuildingDoors.Kinds = {
 	RuralSilo = false,
 	-- the city's saved buildings
 	Apartments = "ApartmentLobby",
-	Shop = SHOPS,
+	Shop = "Offices", -- (no sign on them: an office, not a surprise diner)
 } :: { [string]: string | { string } | false }
 
 BuildingDoors.NotBuildings =
 	{ HoodCourt = true, GhettoLot = true, HoodGarden = true, TowerPlaza = true, DowntownPlaza = true }
+
+-- What the sign over the door says decides the room and the prompt (Abdur 2026-12-22: "make every
+-- single interactable thing accurate"): a barber's door used to open a gym. { theme, label }.
+BuildingDoors.Signs = {
+	BAKERY = { "Diner", "Bakery" },
+	CAFE = { "Diner", "Cafe" },
+	["COFFEE"] = { "Diner", "Cafe" },
+	DONUTS = { "Diner", "Donut shop" },
+	PIZZA = { "Diner", "Pizza place" },
+	RAMEN = { "Diner", "Ramen bar" },
+	NOODLES = { "Diner", "Noodle bar" },
+	TACOS = { "Diner", "Taco shop" },
+	KEBAB = { "Diner", "Kebab shop" },
+	CHICKEN = { "Diner", "Chicken shop" },
+	SUSHI = { "Restaurant", "Sushi bar" },
+	["ICE CREAM"] = { "Diner", "Ice cream shop" },
+	DINER = { "Diner", "Diner" },
+	EAT = { "Diner", "Diner" },
+	["BURGERS 24H"] = { "Diner", "Burger diner" },
+	["STARLITE DINER"] = { "Diner", "Starlite Diner" },
+	DELI = { "CornerStore", "Deli" },
+	BODEGA = { "CornerStore", "Bodega" },
+	["24/7"] = { "CornerStore", "24/7 store" },
+	GROCERY = { "CornerStore", "Grocery" },
+	["MINI MART"] = { "CornerStore", "Mini mart" },
+	PRODUCE = { "CornerStore", "Produce store" },
+	PHARMACY = { "CornerStore", "Pharmacy" },
+	PHONES = { "CornerStore", "Phone shop" },
+	VAPE = { "CornerStore", "Vape shop" },
+	FLOWERS = { "Flowers", "Flower shop" },
+	HARDWARE = { "Garage", "Hardware store" },
+	RECORDS = { "Records", "Record shop" },
+	VINYL = { "Records", "Record shop" },
+	BOOKS = { "Library", "Book shop" },
+	GAS = { "CornerStore", "Gas station shop" },
+	BARBER = { "Salon", "Barber" },
+	NAILS = { "Salon", "Nail salon" },
+	TATTOO = { "Salon", "Tattoo studio" },
+	LAUNDRY = { "Laundry", "Laundry" },
+	ARCADE = { "Arcade", "Arcade" },
+	GYM = { "Gym", "Gym" },
+	CLUB = { "Club", "Night club" },
+	LOUNGE = { "Club", "Lounge" },
+	KARAOKE = { "Club", "Karaoke bar" },
+	JAZZ = { "Club", "Jazz club" },
+	BAR = { "Bar", "Bar" },
+	TAVERN = { "Bar", "Tavern" },
+	["SPORTS BAR"] = { "Bar", "Sports bar" },
+	["THE PIT"] = { "Bar", "The Pit bar" },
+	CINEMA = { "Cinema", "Cinema" },
+	BANK = { "Offices", "Bank" },
+	HOTEL = { "Lobby", "Hotel lobby" },
+	["AUTO BODY"] = { "Garage", "Auto body shop" },
+	["QUICK LUBE"] = { "Garage", "Quick lube shop" },
+	["SPEED SHOP"] = { "Garage", "Speed shop" },
+	["TYRES & EXHAUSTS"] = { "Garage", "Tyre shop" },
+} :: { [string]: { string } }
+for sign, room in BuildingDoors.Signs do
+	BuildingDoors.Rooms[`Sign_{sign}`] = {
+		theme = room[1],
+		label = room[2],
+		floors = if sign == "HOTEL" then BuildingDoors.Rooms.Hotel.floors else nil,
+	}
+end
+
+-- The room for a building with these signs on it (adverts and graffiti aren't in Signs).
+function BuildingDoors.RoomForSigns(texts: { string }): string?
+	for _, text in texts do
+		if BuildingDoors.Signs[text] then
+			return `Sign_{text}`
+		end
+	end
+	return nil
+end
 
 -- Room id for a building of `kind` (nil: no door). `seed` picks among a kind's rooms.
 function BuildingDoors.RoomFor(kind: string, seed: number?): string?
@@ -264,6 +339,83 @@ BuildingDoors.Themes = {
 		room = { 50, 36 },
 		floor = { 90, 60, 40 },
 		tint = { PoolTable = { 30, 110, 60 } },
+	},
+	Salon = {
+		name = "Salon",
+		label = "Salon",
+		light = COOL,
+		brightness = 1.6,
+		mood = "shop",
+		cluster = { { "Armchair", 0, 0, 0 } },
+		cell = { 9, 10 },
+		maxClusters = 4,
+		wall = { "ReceptionDesk", "Painting", "Wardrobe", "Painting", "Plant", "Sofa" },
+		wallGap = 3,
+		once = { "ReceptionDesk", "Sofa" },
+		room = { 40, 32 },
+		floor = { 60, 62, 68 },
+		tint = { Armchair = { 190, 40, 50 } },
+	},
+	Laundry = {
+		name = "Laundry",
+		label = "Laundry",
+		light = COOL,
+		brightness = 1.7,
+		mood = "shop",
+		cluster = { { "Sofa", 0, 0, 0 } },
+		cell = { 14, 10 },
+		maxClusters = 2,
+		wall = { "Copier", "Copier", "Copier", "Copier", "VendingMachine" },
+		wallGap = 0.6,
+		room = { 44, 32 },
+		floor = { 205, 215, 220 },
+		tint = { Copier = { 240, 244, 248 } },
+	},
+	Flowers = {
+		name = "Flowers",
+		label = "Flower shop",
+		light = WARM,
+		brightness = 1.6,
+		mood = "shop",
+		cluster = { { "Planter", 0, 0, 0 }, { "Plant", 4, 0, 0 } },
+		cell = { 11, 8 },
+		maxClusters = 6,
+		wall = { "ReceptionDesk", "Plant", "Planter", "Plant", "IndoorTree" },
+		wallGap = 1.5,
+		once = { "ReceptionDesk" },
+		room = { 40, 32 },
+		floor = { 150, 120, 95 },
+	},
+	Records = {
+		name = "Records",
+		label = "Record shop",
+		light = WARM,
+		brightness = 1.4,
+		mood = "shop",
+		cluster = { { "Bookshelf", 0, -1, 0 }, { "Bookshelf", 0, 1, PI } },
+		cell = { 11, 9 },
+		maxClusters = 4,
+		wall = { "ReceptionDesk", "Painting", "DJBooth", "Bookshelf", "Painting", "Bookshelf" },
+		wallGap = 2,
+		once = { "ReceptionDesk", "DJBooth" },
+		room = { 44, 34 },
+		floor = { 100, 70, 50 },
+	},
+	Cinema = {
+		name = "Cinema",
+		label = "Cinema",
+		light = { 255, 190, 140 },
+		brightness = 0.9,
+		mood = "lobby",
+		cluster = { { "Sofa", -5, 0, PI }, { "Sofa", 5, 0, PI } },
+		cell = { 22, 7 },
+		wall = { "ReceptionDesk", "Painting", "VendingMachine", "Painting", "Plant" },
+		wallGap = 4,
+		once = { "ReceptionDesk" },
+		room = { 56, 52 },
+		floor = { 95, 25, 35 },
+		walls = { 70, 30, 40 },
+		tint = { Sofa = { 160, 25, 40 } },
 	},
 	Warehouse = {
 		name = "Warehouse",

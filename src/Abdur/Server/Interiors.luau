@@ -359,6 +359,14 @@ end
 -- Adds a lit door to room `room` (a BuildingDoors room id) on `parent` at `cf`: door centre at
 -- ground level, LookVector out to the street.
 function Interiors.AddDoor(parent: Instance, cf: CFrame, room: string, label: string?): BasePart?
+	-- a shop sign on the building says what is behind the door
+	local texts = {}
+	for _, d in parent:GetDescendants() do
+		if d:IsA("TextLabel") and d.Text ~= "" then
+			table.insert(texts, d.Text)
+		end
+	end
+	room = BuildingDoors.RoomForSigns(texts) or room
 	local spec = BuildingDoors.Rooms[room]
 	if not spec then
 		return nil
@@ -489,7 +497,37 @@ function Interiors.DoorCityBuildings(): number
 	return added
 end
 
+-- Office tower lifts (Nafis/Server/OfficeTower): the three floors of a pad share one spot and one
+-- key, and Roblox shows only one prompt per key, so two floors could never be picked. Give each
+-- its own key and row.
+local LIFT_KEYS = {
+	{ Enum.KeyCode.E, Enum.KeyCode.ButtonX },
+	{ Enum.KeyCode.R, Enum.KeyCode.ButtonY },
+	{ Enum.KeyCode.F, Enum.KeyCode.ButtonB },
+}
+local function sortLifts()
+	local tower = workspace:WaitForChild("OfficeTower", 120)
+	if not tower then
+		return
+	end
+	task.wait(1)
+	for _, pad in tower:GetChildren() do
+		if string.find(pad.Name, "^ElevatorPad_") then
+			local row = 0
+			for _, pp in pad:GetChildren() do
+				if pp:IsA("ProximityPrompt") and row < #LIFT_KEYS then
+					row += 1
+					pp.KeyboardKeyCode, pp.GamepadKeyCode = LIFT_KEYS[row][1], LIFT_KEYS[row][2]
+					pp.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
+					pp.UIOffset = Vector2.new(0, (row - 2) * 84)
+				end
+			end
+		end
+	end
+end
+
 function Interiors.Start()
+	task.spawn(sortLifts)
 	folder = Instance.new("Folder")
 	folder.Name = "Interiors"
 	folder:SetAttribute("Owner", "Abdur")

@@ -10,7 +10,6 @@
 -- box reports "opening soon"; in Studio it runs as a free preview (grants nothing) so the
 -- spin screen can be tested.
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -18,12 +17,12 @@ local Contract = require(ReplicatedStorage.Shared.Contract)
 local CarConfig = require(ReplicatedStorage:WaitForChild("Nafis"):WaitForChild("CarConfig"))
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local BoxMath = require(AbdurShared.BoxMath)
+local BoxDraw = require(script.Parent.BoxDraw)
 local Config = require(AbdurShared.Config)
 local Names = require(AbdurShared.Names)
 local Progression = require(script.Parent.Progression)
 local ExoticDrops = require(script.Parent.Exotic.ExoticDrops)
 local ExoticConfig = require(AbdurShared.ExoticConfig)
-local ExoticMath = require(AbdurShared.ExoticMath)
 
 local boxConfig: BoxMath.BoxConfig = Config.MysteryBox :: any
 
@@ -31,16 +30,11 @@ local remotes = AbdurShared:WaitForChild("Remotes")
 local boxRemote = remotes:WaitForChild(Names.Remotes.MysteryBox) :: RemoteFunction
 local announceRemote = remotes:WaitForChild(Names.Remotes.BoxAnnounce) :: RemoteEvent
 
-local OPEN_COOLDOWN = 1.5 -- seconds between opens per player
-local REEL_LENGTH = 34 -- cards on the spin strip
-local REEL_STOP = 29 -- the win sits here (the strip keeps going a little past it)
 -- Until CarConfig has Rarity per car, the tier stands in for it.
 local TIER_RARITY: { string } = Config.MysteryBox.TierRarity
 
 local MysteryBox = {}
 
-local busy: { [Player]: boolean } = {}
-local lastOpen: { [Player]: number } = {}
 local random = Random.new()
 
 local function contractFn(name: string): ((...any) -> ...any)?
@@ -65,249 +59,215 @@ local function rarityOf(vehicle: any): string
 	return TIER_RARITY[tier]
 end
 
--- Every car the box can give (sorted by id so the pick is stable across servers).
-local function carPool(): { BoxMath.Car }
-	local cars: { BoxMath.Car } = {}
-	for id, vehicle in CarConfig.Vehicles do
-		if (vehicle :: any).NotInBox ~= true then
-			table.insert(cars, { Id = id, Rarity = rarityOf(vehicle) })
-		end
+-- Saved pity counters. Before 2026-12-22 the super and hyper cars were called Epic and Legendary;
+-- a save with those names keeps its progress under the new ones.
+local function pityOf(player: Player): BoxMath.Pity?
+	local pity = Progression.GetBoxPity(player)
+	if pity and pity.Epic and not pity.Mythic then
+		pity.Mythic = pity.Legendary or 0
+		pity.Legendary = pity.Epic
+		pity.Epic = nil
 	end
-	table.sort(cars, function(a, b)
-		return a.Id < b.Id
-	end)
-	return cars
+	return pity
 end
 
--- The box as it rolls right now: the SINGULARITY slot is only live once the EXOTIC cars exist
--- (ExoticDrops.Available); until then its weight is 0 and the shown odds leave it out.
-local function liveBox(box: BoxMath.Box): BoxMath.Box
-	if (box.Odds[ExoticConfig.Rank] or 0) > 0 and not ExoticDrops.Available() then
-		local copy = table.clone(box)
-		copy.Odds = table.clone(box.Odds)
-		copy.Odds[ExoticConfig.Rank] = 0
-		return copy
-	end
-	return box
-end
-
+local ALL_EXOTICS = "__ExoticCash"
 local function carName(id: string): string
+	if id == ALL_EXOTICS then
+		return tostring(ExoticConfig.Drops.DuplicateCash) .. " cash"
+	end
 	local vehicle = CarConfig.Vehicles[id]
-	return if vehicle then vehicle.DisplayName else id
+	return ExoticConfig.DisplayNames[id] or (if vehicle then vehicle.DisplayName else id)
 end
 
 local function card(id: string, rank: string): Names.BoxCard
 	return { carId = id, carName = carName(id), rank = rank }
 end
 
-local function cashOf(player: Player): number?
-	local getCash = contractFn("GetCash")
-	if getCash then
-		local ok, cash = pcall(getCash, player)
-		if ok and typeof(cash) == "number" then
-			return cash
+-- Special cars intentionally bypass the normal tier fallback. When all four
+-- are already owned, only the original cash cases retain the duplicate payout.
+local function poolFor(player: Player): ({ BoxMath.Car }, { [string]: boolean }, boolean)
+	local pool: { BoxMath.Car } = {}
+	local owned: { [string]: boolean } = {}
+	for id, vehicle in CarConfig.Vehicles do
+		if (vehicle :: any).NotInBox ~= true and not table.find(ExoticConfig.Ids, id) then
+			table.insert(pool, { Id = id, Rarity = rarityOf(vehicle) })
+			owned[id] = Contract.OwnsCar(player, id)
 		end
 	end
-	return nil
+	local exoticLive = ExoticDrops.Available()
+	if exoticLive then
+		local available = false
+		for _, id in ExoticConfig.Ids do
+			if not Contract.OwnsCar(player, id) then
+				table.insert(pool, { Id = id, Rarity = ExoticConfig.Rank })
+				available = true
+			end
+		end
+		if not available then
+			table.insert(pool, { Id = ALL_EXOTICS, Rarity = ExoticConfig.Rank })
+		end
+	end
+	table.sort(pool, function(a, b)
+		return a.Id < b.Id
+	end)
+	return pool, owned, exoticLive
 end
 
-local function state(player: Player): Names.BoxState
-	local boxes = {}
-	for _, box in boxConfig.Boxes do
-		local odds = {}
-		for _, entry in BoxMath.oddsList(boxConfig, liveBox(box)) do
-			table.insert(odds, { rank = entry.rank.Id, text = entry.text })
+local function ticketTable(
+	box: BoxMath.Box,
+	pool: { BoxMath.Car },
+	owned: { [string]: boolean },
+	pity: BoxMath.Pity,
+	exoticLive: boolean
+): BoxMath.Draw
+	if BoxDraw.paid(box) then
+		local eligible = {}
+		for _, item in pool do
+			if item.Id ~= ALL_EXOTICS then
+				table.insert(eligible, item)
+			end
 		end
-		table.insert(boxes, { id = box.Id, name = box.Name, price = box.Price, odds = odds })
+		return BoxMath.drawTable(boxConfig, box, eligible, owned, pity, true, ExoticConfig.Rank)
 	end
+	if not exoticLive then
+		-- Do not consume or force an unavailable class of prize.
+		pity = table.clone(pity)
+		pity[ExoticConfig.Rank] = nil
+	end
+	return BoxMath.drawTable(boxConfig, box, pool, owned, pity, false, ExoticConfig.Rank)
+end
+
+local function state(player: Player, alreadyAllowed: boolean?): any
+	local restricted = not alreadyAllowed and BoxDraw.restricted(player)
+	local loaded = pityOf(player)
+	local pity = loaded or {}
+	local boxes = {}
 	local rules = {}
-	for _, rule in boxConfig.Pity do
-		-- the SINGULARITY guarantee bar only shows once the EXOTIC cars are in the game
-		if rule.Rank ~= ExoticConfig.Rank or ExoticDrops.Available() then
-			table.insert(rules, { rank = rule.Rank, spins = rule.Spins })
+	if not restricted then
+		local pool, owned, exoticLive = poolFor(player)
+		local function outcome(id: string): string
+			local label = carName(id)
+			if owned[id] then
+				local refund = BoxMath.duplicateRefund(boxConfig, CarConfig.Vehicles[id].Price)
+				return label .. " (+" .. refund .. " cash)"
+			end
+			return label
+		end
+		for _, box in boxConfig.Boxes do
+			local draw = ticketTable(box, pool, owned, pity, exoticLive)
+			table.insert(boxes, BoxDraw.describe(player, box, draw, outcome, loaded ~= nil))
+		end
+		for _, rule in boxConfig.Pity do
+			if rule.Rank ~= ExoticConfig.Rank or exoticLive then
+				table.insert(rules, { rank = rule.Rank, spins = rule.Spins, box = rule.Box })
+			end
 		end
 	end
 	return {
-		open = isLive(),
-		preview = isPreview(),
-		cash = cashOf(player),
+		open = not restricted and isLive() and loaded ~= nil,
+		preview = not restricted and isPreview(),
+		restricted = restricted,
+		cash = Contract.GetCash(player),
 		boxes = boxes,
-		pity = Progression.GetBoxPity(player) or {},
+		pity = pity,
 		pityRules = rules,
 	}
 end
 
--- Filler cards for the spin strip: the box's normal odds (no pity), any car of that rank.
-local function reel(box: BoxMath.Box, cars: { BoxMath.Car }, win: Names.BoxCard): { Names.BoxCard }
-	local strip: { Names.BoxCard } = {}
-	for index = 1, REEL_LENGTH do
-		if index == REEL_STOP then
-			table.insert(strip, win)
-		else
-			local rank = BoxMath.rollRank(boxConfig, box, random:NextNumber())
-			local id, from = BoxMath.pickCar(boxConfig, cars, rank, random:NextNumber())
-			if id and from then
-				table.insert(strip, card(id, from))
-			else
-				table.insert(strip, win)
-			end
-		end
-	end
-	-- A near miss right after the win sells the stop: the next card is one rank better.
-	local better = math.min(BoxMath.rankIndex(boxConfig, win.rank) + 1, #boxConfig.Ranks)
-	local teaseRank = boxConfig.Ranks[better].Id
-	local teaseId, teaseFrom = BoxMath.pickCar(boxConfig, cars, teaseRank, random:NextNumber())
-	if teaseId and teaseFrom and REEL_STOP + 1 <= REEL_LENGTH then
-		strip[REEL_STOP + 1] = card(teaseId, teaseFrom)
-	end
-	return strip
-end
-
-local function open(player: Player, boxId: any): Names.BoxResult
-	if typeof(boxId) ~= "string" then
+local function open(player: Player, boxId: any): any
+	local box = if typeof(boxId) == "string" then BoxMath.findBox(boxConfig, boxId) else nil
+	if not box then
 		return { ok = false, message = "Pick a box" }
 	end
-	local found = BoxMath.findBox(boxConfig, boxId)
-	if not found then
-		return { ok = false, message = "Unknown box" }
-	end
-	local box = liveBox(found)
 	local preview = isPreview()
 	if not isLive() and not preview then
-		return { ok = false, message = "Mystery boxes open soon", state = state(player) }
+		return { ok = false, message = "Cases are unavailable." }
 	end
-	local now = os.clock()
-	if busy[player] or now - (lastOpen[player] or -math.huge) < OPEN_COOLDOWN then
-		return { ok = false, message = "Wait a moment" }
-	end
-	local pity = Progression.GetBoxPity(player)
-	if not pity then
-		return { ok = false, message = "Still loading, try again" }
-	end
-	busy[player] = true
-	lastOpen[player] = now
-
-	local result: Names.BoxResult = { ok = false, message = "Something went wrong" }
-	local ok, err = pcall(function()
-		-- A mystery box key bought with Robux (Nafis's Contract v7) is used before cash.
-		local usedKey = false
-		local function refundOpen()
-			if usedKey then
-				Contract.GrantBoxKeys(player, box.Id, 1)
-			else
-				Contract.AwardCash(player, box.Price)
-			end
+	return BoxDraw.run(player, function()
+		local pity = pityOf(player)
+		if not pity then
+			return { ok = false, message = "Still loading, try again" }
 		end
+		local pool, owned, exoticLive = poolFor(player)
+		local draw = ticketTable(box, pool, owned, pity, exoticLive)
+		local choice = BoxMath.sample(draw, random)
+		if not choice then
+			return { ok = false, message = "All available rewards collected.", state = state(player, true) }
+		end
+		local id, rank = choice.id, choice.rank
+		local paid = BoxDraw.paid(box)
+		local hasKey = not preview and Contract.GetBoxKeys(player, box.Id) > 0
+		local duplicate = owned[id] == true or id == ALL_EXOTICS
+		if paid and (preview or duplicate or not BoxDraw.canRedeem(player, boxConfig, box, choice)) then
+			return { ok = false, message = "This case requires its own purchased key.", state = state(player, true) }
+		end
+		local spend = not preview and not hasKey
+		if spend and (paid or not Contract.SpendCash(player, box.Price)) then
+			return { ok = false, message = "Not enough cash", state = state(player, true) }
+		end
+		local win = card(id, rank)
+		local refund = 0
 		if not preview then
-			local useKey = contractFn("UseBoxKey")
-			usedKey = useKey ~= nil and useKey(player, box.Id) == true
-			if not usedKey then
-				local spend = contractFn("SpendCash") :: (Player, number) -> boolean
-				if spend(player, box.Price) ~= true then
-					result = { ok = false, message = "Not enough cash", state = state(player) }
-					return
-				end
-			end
-		end
-		local cars = carPool()
-		local rank, forced = BoxMath.rollRank(boxConfig, box, random:NextNumber(), pity)
-		if rank == ExoticConfig.Rank then
-			-- SINGULARITY: a random EXOTIC car the player does not own (ExoticDrops)
-			local win: any
-			if preview then
-				local id = ExoticMath.pickExotic(ExoticConfig.Ids, {}, random:NextNumber()) :: string
-				win = { ok = true, carId = id, carName = ExoticConfig.DisplayNames[id], duplicate = false, cash = 0 }
-			else
-				win = ExoticDrops.Grant(player, "MysteryBox")
-				if not win.ok then
-					refundOpen() -- money (or key) back
-					result = { ok = false, message = `{win.message}, refunded`, state = state(player) }
-					return
-				end
-				Progression.SetBoxPity(player, BoxMath.nextPity(boxConfig, pity, rank, box.Id))
-			end
-			local exoticCard = { carId = win.carId or "", carName = win.carName or "SINGULARITY", rank = rank }
-			announceRemote:FireAllClients(player.DisplayName, rank, exoticCard.carName)
-			result = {
-				ok = true,
-				message = (win.message or `You got the {exoticCard.carName}!`)
-					.. (if usedKey then " (key used)" else ""),
-				card = exoticCard,
-				reel = reel(box, carPool(), exoticCard),
-				stop = REEL_STOP,
-				forced = forced,
-				duplicate = win.duplicate,
-				refund = win.cash,
-				preview = preview,
-				state = state(player),
-			}
-			return
-		end
-		local id, from = BoxMath.pickCar(boxConfig, cars, rank, random:NextNumber())
-		if not id or not from then
-			if not preview then
-				refundOpen() -- nothing to give: money (or key) back
-			end
-			result = { ok = false, message = "No cars in the box yet", state = state(player) }
-			return
-		end
-		local win = card(id, from)
-		local duplicate, refund = false, 0
-		if not preview then
-			local owns = contractFn("OwnsCar")
-			duplicate = owns ~= nil and owns(player, id) == true
-			if duplicate then
+			local granted = true
+			if rank == ExoticConfig.Rank then
+				local result = ExoticDrops.Grant(player, "MysteryBox", id)
+				granted = result.ok
+				duplicate = result.duplicate
+				refund = result.cash
+			elseif duplicate then
 				refund = BoxMath.duplicateRefund(boxConfig, CarConfig.Vehicles[id].Price)
 				Contract.AwardCash(player, refund)
 			else
-				local grant = contractFn("GrantCar") :: (Player, string, string) -> boolean
-				if grant(player, id, "MysteryBox") ~= true then
-					refundOpen() -- grant failed: money (or key) back
-					result = { ok = false, message = "Couldn't add the car, refunded", state = state(player) }
-					return
-				end
+				granted = Contract.GrantCar(player, id, "MysteryBox")
 			end
-			-- Pity counts the rank actually rolled (a fallback car doesn't cheat the counter).
-			Progression.SetBoxPity(player, BoxMath.nextPity(boxConfig, pity, rank, box.Id))
+			if not granted then
+				if spend then
+					Contract.AwardCash(player, box.Price)
+				end
+				return { ok = false, message = "Could not grant this car. Nothing was charged.", state = state(
+					player,
+					true
+				) }
+			end
+			if not paid then
+				Progression.SetBoxPity(player, BoxMath.nextPity(boxConfig, pity, rank, box.Id))
+			end
+			if hasKey then
+				-- The garage and key count share the same PlayerData snapshot.
+				-- No yield occurs between validation, GrantCar and the debit.
+				assert(BoxDraw.commit(player, box.Id), "Box key state changed during grant")
+			end
 		end
-		if BoxMath.isAnnounced(boxConfig, from) then
-			announceRemote:FireAllClients(player.DisplayName, from, win.carName)
+		if not preview and BoxMath.isAnnounced(boxConfig, rank) then
+			announceRemote:FireAllClients(player.DisplayName, rank, win.carName)
 		end
-		result = {
+		return {
 			ok = true,
-			message = (if duplicate then `Duplicate: +{refund} cash` else `You got the {win.carName}!`)
-				.. (if usedKey then " (key used)" else ""),
+			message = (if duplicate then "Duplicate: +" .. refund .. " cash" else "You got the " .. win.carName .. "!")
+				.. (if hasKey then " (key used)" else ""),
 			card = win,
-			reel = reel(box, cars, win),
-			stop = REEL_STOP,
-			forced = forced,
+			reel = BoxDraw.reel(draw, win, card),
+			stop = 29,
+			forced = draw.forced,
 			duplicate = duplicate,
 			refund = refund,
 			preview = preview,
-			state = state(player),
+			state = state(player, true),
 		}
 	end)
-	busy[player] = nil
-	if not ok then
-		warn(`[MysteryBox] open failed for {player.Name}: {err}`)
-		return { ok = false, message = "Something went wrong" }
-	end
-	return result
 end
 
 function MysteryBox.Start()
 	boxRemote.OnServerInvoke = function(player: Player, action: any, boxId: any): any
 		if action == "Get" then
 			return state(player)
-		elseif action == "Open" then
+		end
+		if action == "Open" then
 			return open(player, boxId)
 		end
 		return nil
 	end
-	Players.PlayerRemoving:Connect(function(player)
-		busy[player] = nil
-		lastOpen[player] = nil
-	end)
 end
 
 return MysteryBox

@@ -27,6 +27,9 @@ local Contract = require(ReplicatedStorage.Shared.Contract)
 local CityTraffic = require(ReplicatedStorage.Shared.CityTraffic)
 local Highway = require(ReplicatedStorage.Shared.Highway)
 local Names = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Names"))
+local Townsfolk = require(game:GetService("ReplicatedStorage"):WaitForChild("Abdur"):WaitForChild("Townsfolk"))
+-- Sidewalks of every street outside the old downtown grid (Abdur 2026-12-22: life all over the map).
+local StreetNet = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("StreetNet"))
 local Quality = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Quality"))
 local UiKit = require(script.Parent.UiKit)
 local CityAudio = require(script.Parent.CityAudio)
@@ -101,7 +104,8 @@ local SHOUTS = {
 	"My coffee!",
 }
 
-type Corner = { side: string, k: number, j: number, sx: number, sy: number }
+-- side "E" / "W": a corner of the downtown grid; "N": one of StreetNet's
+type Corner = { side: string, k: number, j: number, sx: number, sy: number, cross: boolean? }
 type Ped = {
 	model: Model,
 	humanoid: Humanoid,
@@ -130,6 +134,9 @@ local random = Random.new()
 local folder: Folder
 
 local function cornerPosition(c: Corner): Vector3
+	if c.side == "N" then
+		return StreetNet.CornerPosition(c)
+	end
 	local x = CityLayout.AvenueX(c.side :: any, c.k)
 	local along = CityLayout.StreetAlong(c.j)
 	local p = CityLayout.Point(x + c.sx * R, along + c.sy * R)
@@ -144,6 +151,12 @@ end
 -- Crossing the avenue (sx flips) walks across the highway axis: "EW"; crossing the cross
 -- street (sy flips) walks along it: "NS".
 local function crossing(a: Corner, b: Corner): (string?, string?)
+	if b.side == "N" then
+		if b.cross then
+			return "N", "N"
+		end
+		return nil, nil
+	end
 	if a.side ~= b.side or a.k ~= b.k or a.j ~= b.j then
 		return nil, nil
 	end
@@ -156,7 +169,18 @@ local function crossing(a: Corner, b: Corner): (string?, string?)
 	return nil, nil
 end
 
+-- May someone step off the kerb towards corner `to` now?
+local function canWalk(id: string, axis: string, to: Corner): boolean
+	if id == "N" then
+		return StreetNet.CanCross(to)
+	end
+	return CityTraffic.CanWalk(id, axis :: any)
+end
+
 local function neighbours(c: Corner): { Corner }
+	if c.side == "N" then
+		return StreetNet.Neighbours(c)
+	end
 	local list = {
 		{ side = c.side, k = c.k, j = c.j + c.sy, sx = c.sx, sy = -c.sy }, -- down the avenue
 		{ side = c.side, k = c.k + c.sx * (if c.side == "E" then 1 else -1), j = c.j, sx = -c.sx, sy = c.sy }, -- down the street
@@ -176,8 +200,15 @@ end
 
 local function nearestCorner(position: Vector3): Corner?
 	local lateral, along = CityLayout.ToLocal(position) -- city coordinates (Nafis 2026-11-15: the city can move)
-	if along < CityLayout.Start - 200 or along > CityLayout.End + 200 then
-		return nil
+	-- outside the downtown grid: the nearest street with sidewalks
+	local half = CityLayout.AvenueX("E", CityLayout.Avenues - 1)
+	if
+		along < CityLayout.Start - 60
+		or along > CityLayout.End + 60
+		or lateral > half + 60
+		or lateral < CityLayout.AvenueX("W", CityLayout.Avenues - 1) - 60
+	then
+		return StreetNet.NearestCorner(position)
 	end
 	local side = if lateral > 0 then "E" else "W"
 	local bestK, bestDx = 0, math.huge
@@ -213,14 +244,16 @@ local function crowdSize(): number
 	local base = if UiKit.IsCompact() then MAX_PEDS_TOUCH else MAX_PEDS_DESKTOP
 	local t = Lighting.ClockTime
 	local factor = if t >= 1 and t < 5.5 then 0.45 elseif t >= 22 or t < 1 then 0.75 else 1
-	return math.floor(base * factor * Quality.Get().crowd)
+	local camera = workspace.CurrentCamera
+	local place = if camera then StreetNet.PeopleShare(camera.Focus.Position) else 1
+	return math.floor(base * factor * place * Quality.Get().crowd)
 end
 
 -- Starts the next leg: sidewalk legs walk straight away; crossings wait for WALK.
 local function startLeg(ped: Ped)
 	local id, axis = crossing(ped.from, ped.to)
 	if id and axis then
-		if CityTraffic.CanWalk(id, axis) then
+		if canWalk(id, axis, ped.to) then
 			ped.state = "crossing"
 			ped.humanoid.WalkSpeed = ped.baseSpeed * CROSS_SPEED_BOOST
 			ped.walk:Play(0.2)
@@ -248,7 +281,15 @@ local function chooseNext(ped: Ped)
 	local options = neighbours(ped.to)
 	local filtered = {}
 	for _, n in options do
-		if not (n.k == ped.from.k and n.j == ped.from.j and n.sx == ped.from.sx and n.sy == ped.from.sy) then
+		if
+			not (
+				n.side == ped.from.side
+				and n.k == ped.from.k
+				and n.j == ped.from.j
+				and n.sx == ped.from.sx
+				and n.sy == ped.from.sy
+			)
+		then
 			table.insert(filtered, n)
 		end
 	end
@@ -301,8 +342,17 @@ local function spawnPed(near: Vector3, door: Attachment?)
 	end
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	model:SetAttribute("Owner", Names.Owner)
+	Townsfolk.Style(model, Quality.Get().low, nil)
 	local a, b = cornerPosition(start), cornerPosition(target)
-	local spot = a:Lerp(b, random:NextNumber(0, 0.9)) + Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)
+	-- somewhere along the way, but near enough to be seen (the outer blocks are 400 long)
+	local share = random:NextNumber(0, 0.9)
+	for _ = 1, 4 do
+		if (a:Lerp(b, share) - near).Magnitude < DESPAWN_RADIUS * 0.75 then
+			break
+		end
+		share = random:NextNumber(0, 0.9)
+	end
+	local spot = a:Lerp(b, share) + Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)
 	if door then
 		-- Step out of the doorway and head for the corner.
 		CityAudio.DoorUsed(door)
@@ -834,7 +884,7 @@ function CityLife.Start()
 			elseif ped.state == "waiting" then
 				-- Step off the kerb on a steady WALK only.
 				local id, axis = crossing(ped.from, ped.to)
-				if id and axis and CityTraffic.CanWalk(id, axis) then
+				if id and axis and canWalk(id, axis, ped.to) then
 					startLeg(ped)
 				end
 			end
