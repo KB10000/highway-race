@@ -40,6 +40,11 @@ Names.Remotes = {
 	-- ("Cancel"). Server -> client: ("Offers", boardArea, offers), ("Started", job), ("Ended",
 	-- reason, pay), ("Note", text).
 	Jobs = "Abdur_Jobs",
+	-- Quest Board (Server/Quests/QuestServer, Client/Quests/QuestClient). Client -> server:
+	-- ("Board"), ("Accept", cardId), ("Load", missionId, holding), ("Abandon", missionId).
+	QuestRequest = "QuestRequest",
+	QuestUpdate = "QuestUpdate", -- server -> client: ("Board", state, open), ("Mission", view?), ("Note", text, tone)
+	QuestComplete = "QuestComplete", -- server -> client: (summary) a mission ended
 }
 
 -- Mystery box (Server/MysteryBox, Client/MysteryBox).

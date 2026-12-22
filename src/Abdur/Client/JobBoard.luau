@@ -38,7 +38,7 @@ local van: Model? = nil
 local vanFor: Vector3? = nil
 local vanGrounded = false
 
-local function blackVan(): Model
+local function blackVan(label: string?, paint: Color3?): Model
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
 	local abdur = assets and assets:FindFirstChild("Abdur")
 	local vehicles = abdur and abdur:FindFirstChild("Vehicles")
@@ -55,7 +55,7 @@ local function blackVan(): Model
 		for _, name in { "Body", "Doors" } do
 			local p = model:FindFirstChild(name)
 			if p and p:IsA("BasePart") then
-				p.Color = Color3.fromRGB(14, 14, 16)
+				p.Color = paint or Color3.fromRGB(14, 14, 16)
 				p.Material = Enum.Material.SmoothPlastic
 			end
 		end
@@ -74,7 +74,7 @@ local function blackVan(): Model
 		body.Name = "Body"
 		body.Size = Vector3.new(8, 8, 20)
 		body.CFrame = CFrame.new(0, 5, 0)
-		body.Color = Color3.fromRGB(14, 14, 16)
+		body.Color = paint or Color3.fromRGB(14, 14, 16)
 		body.Parent = model
 		model.PrimaryPart = body
 		model.WorldPivot = CFrame.new(0, 0, 0)
@@ -120,7 +120,7 @@ local function blackVan(): Model
 	tag.LightInfluence = 0
 	local text = UiKit.Text({
 		Size = UDim2.fromScale(1, 1),
-		Text = "DROP-OFF",
+		Text = label or "DROP-OFF",
 		TextXAlignment = Enum.TextXAlignment.Center,
 		FontFace = UiKit.BoldFont,
 		TextColor3 = Color3.new(1, 1, 1),
@@ -131,6 +131,9 @@ local function blackVan(): Model
 	tag.Parent = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart")
 	return model
 end
+
+-- The same van for other missions (Client/Quests/QuestClient); its pivot is on the ground.
+JobBoard.BuildVan = blackVan
 
 local function placeVan(target: Vector3, dir: Vector3)
 	local m = van :: Model
@@ -153,7 +156,8 @@ end
 
 local function updateVan(now: number)
 	local target = player:GetAttribute("AbdurJobTarget")
-	if typeof(target) ~= "Vector3" then
+	-- A Cash Run uses the same GPS attribute but builds its own scene.
+	if typeof(target) ~= "Vector3" or player:GetAttribute("AbdurQuest") then
 		if van then
 			local old = van
 			van, vanFor = nil, nil

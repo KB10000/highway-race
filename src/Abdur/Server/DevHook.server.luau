@@ -15,6 +15,8 @@
 --   ServerStorage.AbdurDevHook:Invoke("Witnessed", player)     (a crash / walker hit while wanted)
 --   ServerStorage.AbdurDevHook:Invoke("PoliceConfig", player, "SightDistance", 0) --> old value
 --     (changes the server's Config.Police for this play session only; put it back after)
+--   ServerStorage.AbdurDevHook:Invoke("Quest", player, "Dry", true)  (missions pay and save nothing)
+--     also "State", "Expire", "Streak" n, "Accept" scenarioId (Server/Quests/QuestServer.Dev)
 -- Example (command bar, during Play): local p = game.Players:GetPlayers()[1]
 --   game.ServerStorage.AbdurDevHook:Invoke("SetStars", p, 5)
 
@@ -30,6 +32,7 @@ local Police = require(script.Parent:WaitForChild("Police"))
 local Scoring = require(script.Parent:WaitForChild("Scoring"))
 local Escalation = require(script.Parent:WaitForChild("Escalation"))
 local Progression = require(script.Parent:WaitForChild("Progression"))
+local QuestServer = require(script.Parent:WaitForChild("Quests"):WaitForChild("QuestServer"))
 -- Nafis's save (Cash lives in PlayerData; Server/Economy mirrors it into leaderstats).
 local PlayerData = require(script.Parent.Parent:WaitForChild("Nafis"):WaitForChild("PlayerData"))
 
@@ -104,6 +107,9 @@ local commands: { [string]: (Player, ...any) -> any } = {
 			policeConfig[key] = value
 		end
 		return old
+	end,
+	Quest = function(player, what, ...)
+		return QuestServer.Dev(player, what, ...)
 	end,
 	-- Max stars and skip the wait: the alien saucer arrives on the next tick.
 	Ufo = function(player)

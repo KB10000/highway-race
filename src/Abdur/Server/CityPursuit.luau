@@ -209,6 +209,27 @@ function CityPursuit.SpawnPoint(playerBody: BasePart): (Vector3?, Vector3?)
 	return nil, nil
 end
 
+-- A road spot `min`..`max` studs from the player that they can't see (something big in between),
+-- for the police answering a mission pickup. Nil if this try found none (Police tries again).
+function CityPursuit.HiddenSpawn(playerBody: BasePart, min: number, max: number): (Vector3?, Vector3?)
+	local position = playerBody.Position
+	local params = sightParams()
+	for _ = 1, 3 do
+		local point, facing = PursuitGraph.SpawnPoint(position, min, max)
+		local ground = point and groundAt(point, position.Y)
+		if ground and facing and math.abs(ground.Y - position.Y) < 40 then
+			local away = ((ground - position) * Vector3.new(1, 0, 1)).Magnitude
+			local eye = position + Vector3.new(0, 3, 0)
+			local hit = workspace:Raycast(eye, ground + Vector3.new(0, 4, 0) - eye, params)
+			local size = if hit then hit.Instance.Size else Vector3.zero
+			if away >= min and away <= max and math.max(size.X, size.Y, size.Z) >= 14 then
+				return ground, facing
+			end
+		end
+	end
+	return nil, nil
+end
+
 -- The road `distance` studs ahead of the player, following their street the way they are
 -- heading (straightest way on at junctions): ground point, flat direction of travel there and
 -- the asphalt width. Nil when the player is off the roads, the road ends, or it's a ramp.

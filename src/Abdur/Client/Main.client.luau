@@ -24,6 +24,7 @@ local Tutorial = require(script.Parent.Tutorial)
 local Unstick = require(script.Parent.Unstick)
 local TyreRepair = require(script.Parent.TyreRepair)
 local JobBoard = require(script.Parent.JobBoard)
+local QuestClient = require(script.Parent.Quests.QuestClient)
 local TuneBay = require(script.Parent.TuneBay)
 local WantedFX = require(script.Parent.WantedFX)
 
@@ -46,6 +47,7 @@ Rewards.Start()
 Unstick.Start() -- "Stuck? Press R" when the car is wedged or tipped over
 TyreRepair.Start() -- "REPAIR TYRES" prompt after a spike strip
 task.spawn(JobBoard.Start) -- hood job boards: offers panel, JOB timer, the black van
+task.spawn(QuestClient.Start) -- Quest Board: board panel, mission tracker, seller / van scenes, summary
 task.spawn(RunCard.Start) -- end-of-run results card
 HowToPlay.Start()
 task.spawn(Tutorial.Init) -- live coach; starts on Nafis's menu "TutorialRequested"

@@ -293,7 +293,7 @@ local function startJob(player: Player, offerIndex: any)
 	if not offer or os.clock() - p.at > OFFER_TTL or jobs[player] then
 		return
 	end
-	if Police.GetStars(player) > 0 then
+	if Police.GetStars(player) > 0 or player:GetAttribute("AbdurQuest") then
 		note(player, "Lose the cops first")
 		return
 	end
@@ -329,7 +329,16 @@ local function recentPaid(player: Player): number
 	return #list
 end
 
+-- The road graph (nil until the map is built); Server/Quests/QuestServer plans its runs on it.
+function JobBoards.Graph(): MapRoute.Graph?
+	return graph
+end
+
 local function openBoard(player: Player, index: number)
+	if player:GetAttribute("AbdurQuest") then
+		note(player, "Finish your mission first")
+		return
+	end
 	if jobs[player] then
 		note(player, `You're already on a run to {jobs[player].offer.area}`)
 		return

@@ -25,6 +25,7 @@ local TyreRepair = require(script.Parent.TyreRepair)
 local MapRebuild = require(script.Parent.MapRebuild)
 local Interiors = require(script.Parent.Interiors)
 local JobBoards = require(script.Parent.JobBoards)
+local QuestServer = require(script.Parent.Quests.QuestServer)
 
 MapRebuild.Start() -- Abdur's map: freeways, streets, city doors, outskirts (Shared/MapPlan)
 Interiors.Start() -- door prompts -> shared furnished rooms
@@ -47,6 +48,7 @@ TyreRepair.Start() -- pay to repair blown tyres from spike strips (Contract.Spen
 DistrictBuilder.Start() -- fills MapPlan's blocks: downtown towers, industry, hoods, ghettos, suburbs, farms, fields
 TuneGarages.Start() -- GarageTier / GarageName while a car is in a tuning garage (built by DistrictBuilder)
 JobBoards.Start() -- hood job boards: package runs to a black van (Shared/Jobs; after Progression)
+QuestServer.Start() -- Quest Board: Cash Runs (Shared/Quests; after JobBoards, uses its road graph)
 -- Map dots (Abdur 2026-11-26: "show other players on the map as dots"): every player's position
 -- once a second as player attribute "AbdurMapPos", so Nafis/Client/MapGui can draw players whose
 -- character isn't streamed in on your client. Frozen while in a private tuning bay (off the map).

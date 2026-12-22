@@ -259,6 +259,19 @@ type SpikeStrip = {
 	line: RoadLine?,
 }
 
+-- Missions (Config: Shared/Quests/QuestConfig.Ease): what makes the chase easier to shake.
+export type Ease = {
+	escape: number, -- the escape timer runs this many times faster out of sight
+	arrive: number, -- ... but not before a cop has seen the player, or this many seconds in
+	drain: number, -- seconds of progress lost per second in sight (normally all of it at once)
+	sight: number, -- factor on how far cruisers see
+	speed: number, -- factor on their top speed
+	lose: number, -- studs behind at which a cruiser gives up
+	cruisers: number, -- at most this many
+	airStars: number, -- the helicopter acts as if you had at most this many stars
+	maxStars: number, -- the stars can't climb past this
+}
+
 type Chase = {
 	heat: number,
 	stars: number,
@@ -304,6 +317,11 @@ type Chase = {
 	hugging: boolean, -- flagged as hugging the edges / off-road: traps and shots follow them there
 	lastPlayerSpeed: number?, -- flat speed on the previous tick (wall-hit test)
 	crashedAt: number, -- os.clock() of the player's last Contract.Crash
+	-- Missions (Server/Quests/QuestServer):
+	floor: number?, -- the chase can't end or fall under this many stars (a tracker)
+	ring: { min: number, max: number, untilAt: number }?, -- new cruisers come from out of sight here
+	ease: Ease?, -- a mission chase: easier to shake
+	metCops: boolean?, -- seen by a cop since the ease was set
 }
 
 -- Dispatch radio line about the chase (kind = MEGAPHONE_LINES key), at most one per
@@ -534,7 +552,7 @@ local function policeCanSee(
 		return true
 	end
 	-- Reckless drivers get reported: cruisers spot them from further away.
-	local sight = PoliceConfig.SightDistance
+	local sight = PoliceConfig.SightDistance * (if chase.ease then chase.ease.sight else 1)
 	if os.clock() < chase.recklessUntil then
 		sight *= PoliceConfig.RecklessSightFactor
 	end
@@ -775,7 +793,13 @@ local function spawnCruiser(chase: Chase, playerBody: BasePart, slot: number, in
 	local facing = frameDirection(frame, along)
 	-- Nafis 2026-11-10: player in the city -> spawn on a nearby street instead.
 	if CityPursuit.PlayerOffHighway(playerBody) then
-		local cityPosition, cityFacing = CityPursuit.SpawnPoint(playerBody)
+		local ring = chase.ring
+		local cityPosition, cityFacing
+		if ring and os.clock() < ring.untilAt then
+			cityPosition, cityFacing = CityPursuit.HiddenSpawn(playerBody, ring.min, ring.max)
+		else
+			cityPosition, cityFacing = CityPursuit.SpawnPoint(playerBody)
+		end
 		position = cityPosition
 		facing = cityFacing or facing
 	end
@@ -1490,6 +1514,7 @@ local function clearChase(player: Player, chase: Chase, lingerSeconds: number?)
 	chase.hugging = false
 	chase.lastPosition = nil
 	chase.lastAlong = nil
+	chase.ring = nil
 	if player.Parent then
 		player:SetAttribute(HUGGING_ATTRIBUTE, nil)
 		sendWanted(player, chase)
@@ -1571,6 +1596,17 @@ local function busted(player: Player, chase: Chase)
 end
 
 local function escaped(player: Player, chase: Chase)
+	local floor = chase.floor
+	if floor and floor > 0 then
+		-- A tracker is on: the stars fall to its floor and the timer waits just short of the end.
+		if chase.stars > floor then
+			chase.stars = floor
+			chase.heat = PoliceConfig.StarHeat[floor]
+		end
+		chase.unseen = PoliceMath.escapeTime(PoliceConfig, chase.stars) * 0.9
+		sendWanted(player, chase)
+		return
+	end
 	local stars = chase.stars
 	local cash = Scoring.Bank(player, ChaseRewards.escapeCash(RewardConfig, stars))
 	clearChase(player, chase)
@@ -1607,6 +1643,9 @@ local function topUpCruisers(chase: Chase, playerBody: BasePart, now: number)
 		return
 	end
 	local wanted = PoliceMath.cruiserCount(PoliceConfig, chase.stars)
+	if chase.ease then
+		wanted = math.min(wanted, chase.ease.cruisers)
+	end
 	local usedSlots: { [number]: boolean } = {}
 	local hasInterceptor = false
 	for _, cruiser in chase.cruisers do
@@ -1767,7 +1806,7 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 				continue
 			end
 		end
-		if distance > PoliceConfig.LoseDistance or fellOff then
+		if distance > (if chase.ease then chase.ease.lose else PoliceConfig.LoseDistance) or fellOff then
 			CityPursuit.Forget(cruiser.model) -- drop its city route
 			FadeOut.Model(cruiser.model)
 			table.remove(chase.cruisers, i)
@@ -1998,6 +2037,9 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 			playerSpeed,
 			playerAlong - along
 		)
+		if chase.ease then
+			maxSpeed *= chase.ease.speed
+		end
 		-- Boxing in a stopped player, a cruiser may turn back towards them (drives the wrong
 		-- way for a moment, like real police blocking a car).
 		local minSpeed = if boxIn then -PoliceConfig.BoxInReverseSpeed else 0
@@ -2427,7 +2469,8 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 	updateRoadblocks(player, chase, body, now, offHighway)
 	updateSpikes(player, chase, body, previousAlong, now, offHighway)
 	updateTanks(player, chase, body, now, offHighway)
-	Helicopter.Update(player, chase.stars, body, chase.unseen > 0.5)
+	local airStars = if chase.ease then math.min(chase.stars, chase.ease.airStars) else chase.stars
+	Helicopter.Update(player, airStars, body, chase.unseen > 0.5)
 
 	-- Megaphone: after you crash, a cruiser right beside you sometimes shouts one order.
 	if now >= chase.nextMegaphone and now - chase.crashedAt <= PoliceConfig.MegaphoneAfterCrash then
@@ -2484,11 +2527,17 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 		-- In a drive-in hideout (Server/Hideouts) you're hiding at any speed, and faster.
 		local inHideout = Hideouts.Contains(body.Position)
 		local hiding = inHideout or mph < PoliceConfig.HideMaxMph and isUnderCover(car, body)
-		chase.unseen += TICK * (if inHideout
+		local rate = if inHideout
 			then PoliceConfig.HideoutEscapeRate
 			elseif hiding then PoliceConfig.HideEscapeRate
 			elseif now < chase.recklessUntil then PoliceConfig.RecklessEscapeRate
-			else 1)
+			else 1
+		local ease = chase.ease
+		if ease then
+			local begun = chase.metCops or now - chase.startedAt > ease.arrive
+			rate *= if begun then ease.escape else 0
+		end
+		chase.unseen += TICK * rate
 		if hiding and not chase.saidHidden then
 			chase.saidHidden = true
 			eventRemote:FireClient(player, "Hidden")
@@ -2497,7 +2546,9 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 			chase.saidLost = dispatch(player, chase, "LostVisual")
 		end
 	else
-		chase.unseen = 0
+		-- (A mission chase keeps some of the progress when a cop catches a glimpse.)
+		chase.metCops = true
+		chase.unseen = if chase.ease then math.max(chase.unseen - TICK * chase.ease.drain, 0) else 0
 		chase.saidLost = false
 	end
 	if chase.unseen >= PoliceMath.escapeTime(PoliceConfig, chase.stars) then
@@ -2575,6 +2626,10 @@ function Police.AddHeat(player: Player, amount: number)
 		return
 	end
 	chase.heat += amount
+	local cap = chase.ease and chase.stars > 0 and PoliceConfig.StarHeat[chase.ease.maxStars + 1]
+	if cap then
+		chase.heat = math.min(chase.heat, math.max(cap - 1, PoliceConfig.StarHeat[chase.stars]))
+	end
 	chase.lastHeatGain = now
 	if chase.stars > 0 then
 		chase.recklessUntil = now + PoliceConfig.RecklessWindow
@@ -2653,6 +2708,61 @@ function Police.SetStars(player: Player, stars: number): number
 		end
 	end
 	return Police.GetStars(player)
+end
+
+-- Missions: while `stars` is set the player can't get rid of the last `stars` stars (nil = off).
+function Police.SetFloor(player: Player, stars: number?)
+	local chase = if stars then getChase(player) else chases[player]
+	if chase then
+		chase.floor = stars
+	end
+end
+
+-- Missions: cruisers sent in the next `seconds` start `min`..`max` studs away, out of sight.
+function Police.SetSpawnRing(player: Player, min: number, max: number, seconds: number)
+	getChase(player).ring = { min = min, max = max, untilAt = os.clock() + seconds }
+end
+
+-- Missions: how much easier this player's chases are (nil = normal). Stays through escapes.
+function Police.SetEase(player: Player, ease: Ease?)
+	local chase = if ease then getChase(player) else chases[player]
+	if chase then
+		chase.ease = ease
+		chase.metCops = nil
+	end
+end
+
+-- Missions: no heat at all for `seconds`, whatever the player does (0 = over).
+function Police.SetCalm(player: Player, seconds: number)
+	local chase = if seconds > 0 then getChase(player) else chases[player]
+	if chase then
+		chase.calmUntil = os.clock() + seconds
+	end
+end
+
+-- Missions: is any police car (anyone's) within `range` of the player's car? With `needSight`
+-- it also needs a clear line to it.
+function Police.CopNear(player: Player, range: number, needSight: boolean): boolean
+	local car, body = getPlayerBody(player)
+	if not car or not body then
+		return false
+	end
+	local near = {}
+	for _, model in CollectionService:GetTagged(Names.Tags.PoliceCar) do
+		local primary = model:IsA("Model") and model.PrimaryPart
+		if
+			primary
+			and model:IsDescendantOf(workspace)
+			and not model:GetAttribute(Contract.Attributes.Wrecked)
+			and (primary.Position - body.Position).Magnitude <= range
+		then
+			if not needSight then
+				return true
+			end
+			table.insert(near, { model = model, body = primary })
+		end
+	end
+	return #near > 0 and policeCanSee(player, { cruisers = near, recklessUntil = 0 } :: any, car, body, true)
 end
 
 -- Ends a chase with no result (no bank, no bust). For dev tools and edge cases.
