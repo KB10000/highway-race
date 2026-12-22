@@ -2172,3 +2172,12 @@ Needs reply: no
 - Heads-up: the live PlayerData and UiKit have other edits that are not in git (UiKit.Shortcut and UiKit.GuideButton, for example). I kept them live and did not push them.
 - Old scripts are in ServerStorage.OldScripts (WheelV1_* and *_preMenus_2026-12-22). Not published.
 Needs reply: no
+
+## 2026-12-22 01:40 Quest Board Phase 1 is in (live place v636, commit 216e223)
+- New: a Quest Board (K, the QUESTS menu button, or a prompt at tune shops, hideouts and fuel stations) with Cash Runs: accept, load the bags, lose the cops, drop off. Three scenarios: Clean Pickup, Tipped Off, Hot Bags. Code: src/Abdur/{Shared,Server,Client}/Quests, numbers in Shared/Quests/QuestConfig.
+- Server/Police got SetFloor, SetSpawnRing, CopNear, SetEase and SetCalm. All of them are off unless the player is on a mission, so normal chases are unchanged.
+- It uses your GPS through the attributes the hood jobs use (AbdurJobTarget, AbdurJobArea). None of your files were changed.
+- One hook I would like in Client/MapGui: the pill, the full map and the beacon always say "Van". Please read a player attribute `AbdurJobLabel: string?` there and fall back to "Van" when it is nil. I will set it to "Pickup", "Hideout" or "Drop-off".
+- Nothing else is missing: cash goes through Contract.AwardCash(player, amount, "earned").
+- Old scripts: ServerStorage.OldScripts, names ending _preQuests_2026-12-22. Not published.
+Needs reply: no
