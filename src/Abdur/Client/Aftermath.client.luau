@@ -10,6 +10,7 @@ local GuiService = game:GetService("GuiService")
 local Contract = require(RS.Shared.Contract)
 local Names = require(RS.Abdur.Names)
 local Quality = require(RS.Abdur.Quality)
+local UiKit = require(script.Parent:WaitForChild("UiKit"))
 local player = Players.LocalPlayer
 local pg = player:WaitForChild("PlayerGui")
 local red = Color3.fromRGB(255, 75, 63)
@@ -149,6 +150,11 @@ local function fitStage()
 end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitStage)
 fitStage()
+-- Busted (Abdur 2026-12-22: "even when captured by police"): the same throw-back with no blast,
+-- the bar says BUSTED and pulses in siren colours. Server/Police holds the car for BustScene.
+local PoliceConfig = (require(RS.Abdur.Config) :: any).Police
+local CollectionService = game:GetService("CollectionService")
+local WASTED_RED, SIREN_BLUE, SIREN_RED = title.TextColor3, Color3.fromRGB(64, 132, 255), Color3.fromRGB(255, 58, 64)
 local BOOM = "rbxassetid://165969964"
 local CRUNCH = "rbxassetid://127531372579097" -- CarConfig's CrashHeavy
 local THUD = "rbxasset://sounds/collide.wav"
@@ -192,6 +198,7 @@ local function deathText(driving, below)
 end
 -- Cache only inert render geometry for the occupied seat. The server can destroy
 -- the actual vehicle before even the first replicated Died callback reaches us.
+local lastGround -- where there was last a floor under you: a fall is filmed from there
 local shell, sourceCar, rootFrame, lastCar, lastOnFoot, lastCamera, lastFov
 local speed = 0
 local function clearShell()
@@ -392,8 +399,11 @@ local function finish()
 	end
 	player:SetAttribute("DeathCameraActive", nil)
 end
-local function start(character)
+local function start(character, bust)
 	local cam = workspace.CurrentCamera
+	if active and active.bust and not bust then
+		finish()
+	end -- killed while being arrested
 	if active or not cam or player.Character ~= character or player:GetAttribute("InMenu") then
 		return
 	end
@@ -401,6 +411,10 @@ local function start(character)
 	local driving = rootFrame and lastCar and (now - lastCar) < 0.65
 	local cf = if driving then rootFrame else lastOnFoot or character:GetPivot()
 	local focus = cf.Position + Vector3.new(0, 1.45, 0)
+	local dropped = lastGround and focus.Y < lastGround.Y - 30
+	if dropped then
+		focus = lastGround + Vector3.new(0, 1.45, 0)
+	end
 	local startView = lastCamera or cam.CFrame
 	local from = startView.Position - focus
 	local flat = Vector3.new(from.X, 0, from.Z)
@@ -421,13 +435,20 @@ local function start(character)
 		back = back,
 		focus = focus,
 		driving = driving,
-		below = cf.Y < workspace.FallenPartsDestroyHeight + 30,
+		below = dropped or cf.Y < workspace.FallenPartsDestroyHeight + 30,
 		reduced = reduced,
 		fov = lastFov or cam.FieldOfView,
 		view = startView,
 		speed = speed,
 		duration = math.clamp(Players.RespawnTime, 1, 6),
+		bust = bust,
 	}
+	a.cut = a.duration
+	if bust then
+		a.cut, a.duration = PoliceConfig.BustScene, PoliceConfig.BustScene + 2
+	end -- black until the respawn's own fade takes over
+	title.Text = if bust then "BUSTED" else "WASTED"
+	title.TextColor3 = if bust then SIREN_BLUE else WASTED_RED
 	active = a
 	task.delay(a.duration + 0.3, function()
 		if active == a then
@@ -435,30 +456,42 @@ local function start(character)
 		end
 	end)
 	player:SetAttribute("DeathCameraActive", true)
-	if driving and shell then
+	if driving and shell and not bust then
 		shell:PivotTo(cf)
 		shell.Parent = scene
 		a.wreck, a.rest = shell, cf
 		shell = nil
 	end
 	-- Every death goes up, in a car or on foot. Not a fall into nothing: no ground to burn.
-	if not a.below then
+	if not a.below and not bust then
 		a.light = fire(scene, focus + (if driving then cf.LookVector * 3 else Vector3.zero), reduced)
 	end
-	sound(BOOM, 1.1, 0.92)
-	if driving then
+	if not bust then
+		sound(BOOM, 1.1, 0.92)
+	end
+	if driving and not bust then
 		sound(CRUNCH, 0.8, 0.85)
 	end
-	clearShell()
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { scene, character }
+	local skip = { scene, character }
+	if bust then
+		-- The car is still there, with cruisers parked all round it.
+		if sourceCar then
+			table.insert(skip, sourceCar)
+		end
+		for _, cruiser in CollectionService:GetTagged(Names.Tags.PoliceCar) do
+			table.insert(skip, cruiser.Parent)
+		end
+	end
+	params.FilterDescendantsInstances = skip
 	params.RespectCanCollide = true
 	a.params = params
+	clearShell()
 	cause.Text, cause.TextTransparency = "", 1
 	a.said, a.named = false, false
 	bar.Visible = false
-	flash.BackgroundTransparency = if reduced then 1 else 0.15
+	flash.BackgroundTransparency = if reduced or bust then 1 else 0.15
 	wash.BackgroundTransparency = 1
 	gui.Enabled = true
 end
@@ -503,7 +536,7 @@ local function draw(a)
 	a.reach = if a.reach then a.reach:Lerp(offset, if q < 1 then 1 else 0.12) else offset
 	local goal = CFrame.lookAt(a.focus + a.reach, a.focus + Vector3.yAxis * 1.5)
 	cam.CameraType = Enum.CameraType.Scriptable
-	local shake = if a.reduced then 0 else 1.5 * math.exp(-t * 4.2)
+	local shake = if a.reduced then 0 else (if a.bust then 0.35 else 1.5) * math.exp(-t * 4.2)
 	cam.CFrame = a.view:Lerp(goal, smooth(t / (HOLD + 0.12)))
 		* CFrame.new(math.noise(t * 26, 1) * shake, math.noise(t * 26, 7) * shake, 0)
 		* CFrame.Angles(0, 0, math.rad(math.noise(t * 20, 3) * shake * 3))
@@ -522,18 +555,22 @@ local function draw(a)
 		sound(THUD, 0.6, 0.6)
 	end
 	local reveal = smooth((t - 0.45) / 0.6)
-	a.grade.Saturation = -0.85 * reveal
+	a.grade.Saturation = -(if a.bust then 0.5 else 0.85) * reveal
 	a.grade.Contrast = 0.12 * reveal
 	a.grade.Brightness = 0.07 * reveal
-	a.grade.TintColor = Color3.new(1, 1, 1):Lerp(Color3.fromRGB(255, 214, 196), reveal)
+	a.grade.TintColor = Color3.new(1, 1, 1)
+		:Lerp(if a.bust then Color3.fromRGB(206, 220, 255) else Color3.fromRGB(255, 214, 196), reveal)
+	if a.bust and not a.reduced then
+		title.TextColor3 = SIREN_BLUE:Lerp(SIREN_RED, smooth(0.5 + 1.4 * math.sin(t * 7.5)))
+	end
 	if a.light then
 		a.light.Brightness = if a.reduced then 1.4 else 2.2 + 22 * math.exp(-t * 4) + 0.3 * math.sin(17 * t)
 	end
-	if not a.reduced then
+	if not a.reduced and not a.bust then
 		flash.BackgroundTransparency = 0.15 + 0.85 * math.min(1, t / 0.28)
 	end
 	vignette.BackgroundTransparency = 1 - 0.6 * reveal
-	wash.BackgroundTransparency = 1 - smooth((t - a.duration + 0.45) / 0.4)
+	wash.BackgroundTransparency = 1 - smooth((t - a.cut + 0.45) / 0.4)
 	if t >= TITLE_AT and not a.said then
 		a.said = true
 		bar.Visible = true
@@ -553,15 +590,18 @@ local function draw(a)
 	end
 	if t >= CAUSE_AT and not a.named then
 		a.named = true
-		local why = deathText(a.driving, a.below)
-		cause.Text = if a.driving and a.speed > 2 then why .. "  ·  " .. a.speed .. " MPH" else why
+		local why = if a.bust then "CAUGHT BY THE COPS" .. a.bust else deathText(a.driving, a.below)
+		cause.Text = if a.bust
+			then why
+			elseif a.driving and a.speed > 2 then why .. "  ·  " .. a.speed .. " MPH"
+			else why
 		TweenService:Create(cause, TweenInfo.new(0.35), { TextTransparency = 0 }):Play()
 	end
 end
 local function watch(character)
 	finish()
 	clearShell()
-	lastOnFoot, lastCamera = nil, nil
+	lastOnFoot, lastCamera, lastGround = nil, nil, nil
 	local humanoid = character:WaitForChild("Humanoid", 10)
 	if humanoid and player.Character == character then
 		humanoid.Died:Once(function()
@@ -570,10 +610,28 @@ local function watch(character)
 	end
 end
 player.CharacterAdded:Connect(watch)
+RS.Abdur:WaitForChild("Remotes"):WaitForChild(Names.Remotes.ChaseResult).OnClientEvent:Connect(function(result)
+	if typeof(result) ~= "table" or result.result ~= "Busted" or not player.Character then
+		return
+	end
+	local taken = tonumber(result.taken) or 0
+	start(player.Character, if taken > 0 then "  ·  THEY TOOK $" .. UiKit.FormatNumber(taken) else "")
+end)
+player:GetAttributeChangedSignal("SpawnFade"):Connect(function()
+	if active and active.bust then
+		finish()
+	end
+end)
 if player.Character then
 	task.spawn(watch, player.Character)
 end
 local nextSample = 0
+local groundParams = RaycastParams.new()
+groundParams.FilterType = Enum.RaycastFilterType.Exclude
+groundParams.RespectCanCollide = true
+local function dropping(at)
+	return lastGround and at.Y < lastGround.Y - 30
+end
 RunService:BindToRenderStep("AbdurAftermath", Enum.RenderPriority.Last.Value - 1, function()
 	if active then
 		local ok, err = pcall(draw, active)
@@ -611,6 +669,13 @@ RunService:BindToRenderStep("AbdurAftermath", Enum.RenderPriority.Last.Value - 1
 	elseif lastCar and now - lastCar > 0.65 then
 		clearShell()
 	end
-	lastCamera = cam.CFrame
+	local at = if body and rootFrame then rootFrame.Position else lastOnFoot.Position
+	groundParams.FilterDescendantsInstances = if car then { character, car } else { character }
+	if workspace:Raycast(at, Vector3.new(0, -14, 0), groundParams) then
+		lastGround = at
+	end
+	if not dropping(at) then
+		lastCamera = cam.CFrame
+	end
 	lastFov = cam.FieldOfView
 end)

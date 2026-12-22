@@ -1,7 +1,7 @@
 --!strict
 -- Loading screen (ReplicatedFirst, runs before anything else): replaces Roblox's default one.
 -- A night-city scene (skyline layers drifting by, lit windows, a road with lane dashes and
--- speed lines) with a car silhouette cruising through it, the UNTITLED / HIGHWAY logo, a real
+-- speed lines) with a sports coupe cruising through it, the UNTITLED / HIGHWAY logo, a real
 -- progress bar and rotating tips. Progress has three phases:
 --   1. the game itself (game.Loaded),
 --   2. the game's models and sounds (ContentProvider.PreloadAsync in chunks, time-capped),
@@ -31,19 +31,22 @@ local MONTSERRAT = "rbxasset://fonts/families/Montserrat.json"
 local CANVAS = Vector2.new(1920, 1080)
 local COMPACT = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 local TIPS = {
-	"Cut close past traffic for NEAR MISS points.",
-	"Hold Shift through a bend to drift.",
-	"Space pulls the handbrake for tight turns.",
-	"Hold N for nitro. Near misses and drifts refill it.",
-	"Smash lamp posts and hit the yellow ramps on the shoulder.",
-	"Lose the cops by getting out of sight. The tunnel helps.",
-	"Hit a fuel pump. Then keep driving.",
-	"The beltway loops all the way round the city. Exits take you downtown.",
-	"Fuel stations are safe zones: the cops can't touch you there.",
+	"Skim past traffic without touching it. Every NEAR MISS builds your combo.",
+	"Hold Shift through a bend to drift. Longer slides pay more.",
+	"Tap Space for the handbrake and swing the back end round.",
+	"Hold N for nitro. Near misses and drifts fill the tank back up.",
+	"Yellow ramps on the shoulder mean air time. Smash the lamp posts on the way.",
+	"Break the cops' line of sight to lose them. Tunnels work best.",
+	"Stop next to a cruiser and you're BUSTED. Keep moving.",
+	"Black smoke means your car is nearly finished. Big wrecks will blow it up.",
+	"Find a Quest Board on the sidewalk and take a Cash Run.",
+	"Take the beltway to circle the city, then any exit to drop downtown.",
+	"Cops can't touch you at a fuel station. Catch your breath there.",
 }
 if COMPACT then
-	TIPS[2] = "Hold DRIFT through a bend to slide."
-	TIPS[4] = "Hold NITRO for a boost. Near misses and drifts refill it."
+	TIPS[2] = "Hold DRIFT through a bend to slide. Longer slides pay more."
+	TIPS[3] = "Tap the handbrake to swing the back end round."
+	TIPS[4] = "Hold NITRO to boost. Near misses and drifts fill the tank back up."
 end
 
 local function px(x: number, y: number): UDim2
@@ -155,7 +158,7 @@ skyline(Color3.fromRGB(16, 14, 28), 0.42, 0.06, 0.2, 0.014, 60)
 -- The road: asphalt band, an edge line and lane dashes that rush by.
 local road = frame(back, Color3.fromRGB(12, 12, 20), UDim2.fromScale(0, 0.78), UDim2.fromScale(1, 0.22))
 frame(road, ACCENT_A, UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.012), 0.3)
-local dashes = frame(road, WHITE, UDim2.fromScale(0, 0.42), UDim2.fromScale(2, 0.03), 1)
+local dashes = frame(road, WHITE, UDim2.fromScale(0, 0.24), UDim2.fromScale(2, 0.026), 1) -- above the text
 for i = 0, 15 do
 	frame(dashes, WHITE, UDim2.fromScale(i / 16, 0), UDim2.fromScale(1 / 40, 1), 0.35)
 end
@@ -167,7 +170,7 @@ for _ = 1, 22 do
 	local f = frame(
 		back,
 		if random:NextNumber() < 0.3 then ACCENT_B else WHITE,
-		UDim2.fromScale(random:NextNumber(0, 1.2), random:NextNumber(0.5, 0.95)),
+		UDim2.fromScale(random:NextNumber(0, 1.2), random:NextNumber(0.5, 0.76)),
 		UDim2.fromScale(random:NextNumber(0.05, 0.2), 0.003),
 		0
 	)
@@ -189,102 +192,313 @@ local ratio = Instance.new("UIAspectRatioConstraint")
 ratio.AspectRatio = CANVAS.X / CANVAS.Y
 ratio.Parent = canvas
 
--- Logo (matches Client/MainMenu: Montserrat Heavy italic, HIGHWAY in the accent gradient).
-local logoTop = label(canvas, "UNTITLED", px(460, 150), px(1000, 150), Enum.FontWeight.Heavy)
-logoTop.FontFace = font(Enum.FontWeight.Heavy, true)
-local logoBottom = label(canvas, "HIGHWAY", px(460, 285), px(1000, 150), Enum.FontWeight.Heavy)
-logoBottom.FontFace = font(Enum.FontWeight.Heavy, true)
-local logoGradient = Instance.new("UIGradient")
-logoGradient.Color = ColorSequence.new(ACCENT_A, ACCENT_B)
-logoGradient.Parent = logoBottom
-local logoStroke = Instance.new("UIStroke")
-logoStroke.Color = Color3.fromRGB(60, 20, 30)
-logoStroke.Thickness = 2
-logoStroke.Transparency = 0.4
-logoStroke.Parent = logoBottom
-
--- Car silhouette, driving right (the world scrolls left). Dark body with a neon outline.
-local car = frame(canvas, WHITE, px(780, 670), px(360, 130), 1)
-local CAR = Color3.fromRGB(14, 12, 22)
-local function carPart(x: number, y: number, w: number, h: number, radius: number, z: number): Frame
-	local f = frame(car, CAR, UDim2.fromScale(x, y), UDim2.fromScale(w, h))
-	f.ZIndex = z
-	corner(f, UDim.new(radius, 0))
+-- Logo (matches Client/MainMenu: Montserrat Heavy italic, HIGHWAY in the accent gradient). Each
+-- line is stacked: dark copies behind for depth, the face, then a glint that sweeps across.
+type LogoLine = { holder: Frame, glint: UIGradient, face: UIGradient }
+local function logoLine(text: string, y: number, side: Color3, top: ColorSequence, turn: number, edge: Color3): LogoLine
+	local holder = frame(canvas, WHITE, px(460, y), px(1000, 150), 1)
+	local function layer(dx: number, dy: number, color: Color3, z: number): TextLabel
+		local l = label(holder, text, UDim2.fromScale(dx / 1000, dy / 150), UDim2.fromScale(1, 1), Enum.FontWeight.Heavy)
+		l.FontFace = font(Enum.FontWeight.Heavy, true)
+		l.TextColor3 = color
+		l.ZIndex = z
+		return l
+	end
+	layer(12, 16, Color3.new(0, 0, 0), 1).TextTransparency = 0.6 -- soft drop shadow
+	for depth = 5, 1, -1 do
+		layer(depth * 1.5, depth * 2, side:Lerp(Color3.new(0, 0, 0), depth * 0.09), 2)
+	end
+	local face = layer(0, 0, WHITE, 3)
+	local paint = Instance.new("UIGradient")
+	paint.Color = top
+	paint.Rotation = turn
+	paint.Parent = face
 	local stroke = Instance.new("UIStroke")
-	stroke.Color = ACCENT_A
-	stroke.Thickness = 2
-	stroke.Transparency = 0.15
-	stroke.Parent = f
+	stroke.Color = edge
+	stroke.Thickness = 1.5
+	stroke.Transparency = 0.35
+	stroke.Parent = face
+	local shine = layer(0, 0, WHITE, 4)
+	local glint = Instance.new("UIGradient")
+	glint.Rotation = 20
+	glint.Offset = Vector2.new(-1, 0)
+	glint.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.44, 1),
+		NumberSequenceKeypoint.new(0.5, 0.1),
+		NumberSequenceKeypoint.new(0.56, 1),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	glint.Parent = shine
+	return { holder = holder, glint = glint, face = paint }
+end
+local logoTop = logoLine(
+	"UNTITLED",
+	140,
+	Color3.fromRGB(96, 70, 132),
+	ColorSequence.new(WHITE, Color3.fromRGB(206, 196, 232)),
+	90,
+	Color3.fromRGB(70, 50, 100)
+)
+local logoBottom = logoLine(
+	"HIGHWAY",
+	275,
+	Color3.fromRGB(150, 34, 26),
+	ColorSequence.new(ACCENT_A, ACCENT_B),
+	0,
+	Color3.fromRGB(255, 214, 150)
+)
+-- The two lines drive in from either side.
+for _, entry in { { logoTop, -90 }, { logoBottom, 90 } } do
+	local holder = (entry[1] :: LogoLine).holder
+	local rest = holder.Position
+	holder.Position = rest + UDim2.fromScale((entry[2] :: number) / CANVAS.X, 0)
+	TweenService:Create(holder, TweenInfo.new(0.7, Enum.EasingStyle.Quint), { Position = rest }):Play()
+end
+-- Tagline between two fading rules.
+local tagline =
+	label(canvas, "STREET RACES  ·  POLICE CHASES  ·  NO LIMITS", px(610, 442), px(700, 30), Enum.FontWeight.Bold)
+tagline.TextColor3 = Color3.fromRGB(232, 222, 244)
+tagline.TextTransparency = 0.1
+minText(tagline, 10)
+for _, side in { -1, 1 } do
+	local rule = frame(canvas, ACCENT_B, px(if side < 0 then 440 else 1330, 455), px(150, 3))
+	local fade = Instance.new("UIGradient")
+	fade.Transparency = if side < 0 then NumberSequence.new(1, 0.1) else NumberSequence.new(0.1, 1)
+	fade.Parent = rule
+end
+
+-- The car, side on and driving right (the world scrolls left). Drawn from its outline, no images:
+-- thin upright strips fill the shape and Path2D lines draw the seams. Units: 460 x 130.
+local CAR_W, CAR_H = 460, 130
+local CAR_X, CAR_Y = 730, 748
+local car = frame(canvas, WHITE, px(CAR_X, CAR_Y), px(CAR_W, CAR_H), 1)
+local function at(x: number, y: number): UDim2
+	return UDim2.fromScale(x / CAR_W, y / CAR_H)
+end
+type Point = { number }
+-- Smooth height of a line of points at x (cubic between neighbours).
+local function curve(points: { Point }, x: number): number
+	if x <= points[1][1] then
+		return points[1][2]
+	end
+	for n = 1, #points - 1 do
+		local a, b = points[n], points[n + 1]
+		if x <= b[1] then
+			local before, after = points[n - 1] or a, points[n + 2] or b
+			local w = b[1] - a[1]
+			local t = (x - a[1]) / w
+			local ma = (b[2] - before[2]) / math.max(b[1] - before[1], 1) * w
+			local mb = (after[2] - a[2]) / math.max(after[1] - a[1], 1) * w
+			local t2, t3 = t * t, t * t * t
+			return (2 * t3 - 3 * t2 + 1) * a[2] + (t3 - 2 * t2 + t) * ma + (3 * t2 - 2 * t3) * b[2] + (t3 - t2) * mb
+		end
+	end
+	return points[#points][2]
+end
+local TOP: { Point } = {
+	{ 3, 66 }, { 7, 50 }, { 16, 43 }, { 62, 40 }, { 104, 26 }, { 150, 9 }, { 198, 2 }, { 238, 5 },
+	{ 280, 21 }, { 318, 39 }, { 372, 45 }, { 420, 54 }, { 446, 66 }, { 457, 80 },
+}
+local BOTTOM: { Point } = { { 3, 88 }, { 14, 102 }, { 40, 107 }, { 420, 107 }, { 446, 104 }, { 457, 94 } }
+local BELT: { Point } = { { 100, 38 }, { 200, 40 }, { 322, 43 } }
+local PAINT_LIGHT, PAINT_DARK = Color3.fromRGB(122, 74, 128), Color3.fromRGB(22, 15, 32)
+local function strip(x: number, w: number, y0: number, y1: number, color: Color3, z: number, alpha: number?): Frame
+	local f = frame(car, color, at(x, y0), at(w, math.max(y1 - y0, 0)), alpha)
+	f.ZIndex = z
 	return f
 end
-carPart(0.27, 0.12, 0.42, 0.42, 0.45, 2) -- cabin
-local body = carPart(0, 0.4, 1, 0.34, 0.35, 3)
-frame(body, Color3.fromRGB(120, 200, 255), UDim2.fromScale(0.36, -0.62), UDim2.fromScale(0.13, 0.42), 0.55).ZIndex = 3
-frame(body, Color3.fromRGB(120, 200, 255), UDim2.fromScale(0.52, -0.62), UDim2.fromScale(0.13, 0.42), 0.55).ZIndex = 3
-local tail = frame(body, Color3.fromRGB(255, 40, 60), UDim2.fromScale(-0.01, 0.2), UDim2.fromScale(0.04, 0.32))
-tail.ZIndex = 4
-corner(tail, UDim.new(0.4, 0))
-local head = frame(body, Color3.fromRGB(255, 244, 210), UDim2.fromScale(0.96, 0.18), UDim2.fromScale(0.04, 0.28))
-head.ZIndex = 4
-corner(head, UDim.new(0.4, 0))
--- Headlight beam.
-local beam = frame(car, Color3.fromRGB(255, 240, 200), UDim2.fromScale(1, 0.38), UDim2.fromScale(0.9, 0.34), 0)
-local beamFade = Instance.new("UIGradient")
-beamFade.Transparency = NumberSequence.new(0.55, 1)
-beamFade.Parent = beam
--- Wheels with a spinning spoke.
-local spokes: { Frame } = {}
-for _, x in { 0.13, 0.71 } do
-	local wheel = frame(car, Color3.fromRGB(8, 8, 12), UDim2.fromScale(x, 0.55), UDim2.fromScale(0.16, 0.44))
-	wheel.ZIndex = 5
-	corner(wheel, UDim.new(0.5, 0))
-	local square = Instance.new("UIAspectRatioConstraint")
-	square.Parent = wheel
-	local rim = Instance.new("UIStroke")
-	rim.Color = Color3.fromRGB(190, 190, 205)
-	rim.Thickness = 2
-	rim.Parent = wheel
-	local spoke = frame(wheel, Color3.fromRGB(190, 190, 205), UDim2.fromScale(0.1, 0.45), UDim2.fromScale(0.8, 0.1))
-	spoke.ZIndex = 6
-	table.insert(spokes, spoke)
+local function line(points: { Point }, color: Color3, thickness: number, z: number, alpha: number?): Path2D
+	local path = Instance.new("Path2D")
+	local list = {}
+	for _, p in points do
+		table.insert(list, Path2DControlPoint.new(at(p[1], p[2])))
+	end
+	path.Color3 = color:Lerp(PAINT_DARK, alpha or 0) -- Path2D.Transparency is locked to Roblox's own scripts
+	path.Thickness = thickness
+	path.ZIndex = z
+	path.Parent = car
+	path:SetControlPoints(list)
+	return path
+end
+local function disc(x: number, y: number, r: number, color: Color3, z: number, alpha: number?): Frame
+	local f = frame(car, color, at(x - r, y - r), at(r * 2, r * 2), alpha)
+	f.ZIndex = z
+	corner(f, UDim.new(0.5, 0))
+	return f
+end
+
+-- Glow and shadow on the road under it.
+for _, pool in { { ACCENT_A, -40, 540, 113, 124, 0.45 }, { Color3.new(0, 0, 0), 6, 448, 117, 128, 0.1 } } :: { { any } } do
+	local f = frame(car, pool[1], at(pool[2], pool[4]), at(pool[3], pool[5] - pool[4]))
+	local soft = Instance.new("UIGradient")
+	soft.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.22, pool[6]),
+		NumberSequenceKeypoint.new(0.78, pool[6]),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	soft.Parent = f
+end
+
+-- Body: strips under the roofline, lit from above. `gloss` is the light that runs over it.
+type Gloss = { f: Frame, x: number }
+local gloss: { Gloss } = {}
+local STEP = 5
+for x = 3, 452, STEP do
+	local top, low = curve(TOP, x + STEP / 2), curve(BOTTOM, x + STEP / 2)
+	local shell = strip(x, STEP + 1.5, top, low, WHITE, 2)
+	local shading = Instance.new("UIGradient")
+	shading.Rotation = 90
+	shading.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, PAINT_LIGHT),
+		ColorSequenceKeypoint.new(0.4, PAINT_DARK:Lerp(PAINT_LIGHT, 0.45)),
+		ColorSequenceKeypoint.new(0.62, PAINT_DARK),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(44, 22, 34)), -- the road's glow on the sills
+	})
+	shading.Parent = shell
+	table.insert(gloss, { f = strip(x, STEP + 1.5, top + 1, top + 9, Color3.fromRGB(255, 214, 180), 5, 1), x = x })
+end
+-- Windows: door glass and rear quarter, a B pillar, the driver.
+for x = 112, 306, 4 do
+	if x < 196 or x > 203 then
+		local top, low = curve(TOP, x + 2) + 6, curve(BELT, x + 2)
+		if low - top > 1.5 then
+			local glass = strip(x, 5, top, low, WHITE, 3)
+			local tint = Instance.new("UIGradient")
+			tint.Rotation = 90
+			local flare = math.max(0, 1 - math.abs(x - 262) / 16) + math.max(0, 0.7 - math.abs(x - 158) / 14)
+			tint.Color = ColorSequence.new(
+				Color3.fromRGB(116, 150, 196):Lerp(WHITE, flare * 0.45),
+				Color3.fromRGB(38, 44, 78)
+			)
+			tint.Parent = glass
+		end
+	end
+end
+-- Window frame: covers the stepped edge of the glass.
+local frameTop = {}
+for x = 108, 312, 6 do
+	table.insert(frameTop, { x, math.min(curve(TOP, x) + 6, curve(BELT, x)) })
+end
+line(frameTop, Color3.fromRGB(12, 9, 18), 4, 4)
+line({ { 108, 38 }, { 200, 40 }, { 314, 43 } }, Color3.fromRGB(12, 9, 18), 3, 4)
+disc(226, 24, 8, Color3.fromRGB(14, 12, 22), 4) -- the driver
+strip(216, 18, 31, 40, Color3.fromRGB(14, 12, 22), 4)
+
+-- Outline in the accent colour, brighter along the roof, then the seams.
+local roof, sill = {}, {}
+for x = 3, 457, 9 do
+	table.insert(roof, { x, curve(TOP, x) })
+end
+table.insert(roof, { 457, 80 })
+table.insert(sill, { 3, 66 })
+for x = 3, 457, 14 do
+	table.insert(sill, { x, curve(BOTTOM, x) })
+end
+table.insert(sill, { 457, 94 })
+table.insert(sill, { 457, 80 })
+line(sill, ACCENT_A, 2, 6, 0.35)
+line(roof, ACCENT_B, 2.5, 6, 0.05)
+local seam = Color3.fromRGB(6, 4, 12)
+line({ { 200, 41 }, { 197, 62 }, { 198, 84 }, { 206, 98 } }, seam, 2, 5) -- door
+line({ { 206, 98 }, { 306, 98 } }, seam, 2, 5)
+line({ { 306, 98 }, { 314, 78 }, { 312, 44 } }, seam, 2, 5)
+line({ { 22, 60 }, { 120, 57 }, { 230, 58 }, { 340, 60 }, { 428, 66 } }, Color3.fromRGB(150, 104, 150), 1.5, 5, 0.25) -- shoulder
+line({ { 150, 92 }, { 200, 88 }, { 312, 90 } }, Color3.fromRGB(120, 60, 70), 1.5, 5, 0.35) -- lower crease
+line({ { 322, 43 }, { 372, 49 }, { 414, 58 } }, seam, 1.5, 5, 0.2) -- bonnet
+line({ { 210, 65 }, { 226, 65 } }, Color3.fromRGB(196, 178, 210), 2.5, 5, 0.1) -- handle
+line({ { 330, 72 }, { 330, 84 } }, ACCENT_A, 2, 5, 0.2) -- side vent
+line({ { 335, 72 }, { 335, 84 } }, ACCENT_A, 2, 5, 0.4)
+local mirror = strip(292, 15, 34, 42, Color3.fromRGB(40, 28, 50), 7)
+corner(mirror, UDim.new(0.45, 0))
+-- Tail light and exhaust. A glow is a few faint discs, so it has no hard edge.
+local function halo(x: number, y: number, r: number, color: Color3)
+	for ring = 1, 5 do
+		disc(x, y, r * ring / 5, color, 6, 0.93)
+	end
+end
+halo(8, 60, 20, Color3.fromRGB(255, 40, 60))
+line({ { 6, 58 }, { 32, 56 } }, Color3.fromRGB(255, 48, 66), 4.5, 7)
+line({ { 8, 58 }, { 26, 56.5 } }, Color3.fromRGB(255, 190, 190), 1.5, 8, 0.2)
+corner(strip(-3, 14, 98, 103, Color3.fromRGB(150, 146, 164), 3), UDim.new(0.4, 0))
+local flame = strip(-26, 24, 97, 104, WHITE, 2, 0)
+corner(flame, UDim.new(0.5, 0))
+local flameFade = Instance.new("UIGradient")
+flameFade.Color = ColorSequence.new(ACCENT_A, Color3.fromRGB(255, 236, 190))
+flameFade.Transparency = NumberSequence.new(1, 0.1)
+flameFade.Parent = flame
+-- Headlight and its beam: a cone that widens and fades.
+line({ { 420, 63 }, { 438, 67 }, { 450, 74 } }, Color3.fromRGB(255, 246, 220), 4.5, 7)
+halo(446, 71, 18, Color3.fromRGB(255, 240, 200))
+for n = 0, 35 do
+	local t = n / 35
+	local spread = 5 + t * 24
+	strip(455 + n * 8, 8, 73 + t * 14 - spread, 73 + t * 14 + spread, Color3.fromRGB(255, 240, 200), 1, 0.72 + 0.28 * t)
+end
+
+-- Wheels: arch, tyre, brake disc and caliper, a five-spoke rim that turns.
+local rims: { Frame } = {}
+for _, x in { 92, 366 } do
+	disc(x, 98, 32, Color3.fromRGB(7, 5, 12), 6)
+	disc(x, 98, 27, Color3.fromRGB(20, 19, 26), 7)
+	disc(x, 98, 20, Color3.fromRGB(62, 60, 74), 8)
+	disc(x, 98, 13, Color3.fromRGB(98, 96, 110), 8)
+	corner(strip(x + 7, 8, 88, 104, ACCENT_A, 9), UDim.new(0.4, 0))
+	local rim = frame(car, WHITE, at(x - 20, 78), at(40, 40), 1)
+	rim.ZIndex = 10
+	corner(rim, UDim.new(0.5, 0))
+	local edge = Instance.new("UIStroke")
+	edge.Color = Color3.fromRGB(214, 212, 226)
+	edge.Thickness = 2
+	edge.Parent = rim
+	for spoke = 0, 4 do
+		-- Each arm turns about the hub: a full-width holder with half of it drawn.
+		local arm = frame(rim, WHITE, UDim2.fromScale(0, 0.44), UDim2.fromScale(1, 0.12), 1)
+		arm.Rotation = spoke * 72
+		arm.ZIndex = 10
+		frame(arm, Color3.fromRGB(206, 204, 220), UDim2.fromScale(0.5, 0), UDim2.fromScale(0.5, 1)).ZIndex = 10
+	end
+	disc(x, 98, 4, Color3.fromRGB(255, 176, 61), 11)
+	table.insert(rims, rim)
 end
 
 -- Progress bar with a glowing head, the phase and the percentage.
-local track = frame(canvas, WHITE, px(560, 880), px(800, 10), 0.85)
+local track = frame(canvas, WHITE, px(560, 958), px(800, 12), 0.85)
 corner(track, UDim.new(1, 0))
 local fill = frame(track, WHITE, UDim2.new(), UDim2.fromScale(0, 1))
 corner(fill, UDim.new(1, 0))
 local fillGradient = Instance.new("UIGradient")
 fillGradient.Color = ColorSequence.new(ACCENT_A, ACCENT_B)
 fillGradient.Parent = fill
-local status = label(canvas, "Starting the engine", px(560, 840), px(560, 30), Enum.FontWeight.SemiBold)
+local status = label(canvas, "Turning the key", px(560, 916), px(560, 32), Enum.FontWeight.SemiBold)
 status.TextXAlignment = Enum.TextXAlignment.Left
 status.TextTransparency = 0.2
 minText(status, 11)
-local percent = label(canvas, "0%", px(1160, 836), px(200, 36), Enum.FontWeight.ExtraBold)
+local percent = label(canvas, "0%", px(1160, 912), px(200, 38), Enum.FontWeight.ExtraBold)
 percent.TextXAlignment = Enum.TextXAlignment.Right
 minText(percent, 12)
 
 -- Tip line: a TIP chip and the text.
-local chip = label(canvas, "TIP", px(560, 920), px(70, 32), Enum.FontWeight.ExtraBold)
+local chip = label(canvas, "TIP", px(560, 988), px(70, 32), Enum.FontWeight.ExtraBold)
 chip.BackgroundColor3 = ACCENT_A
 chip.BackgroundTransparency = 0
 chip.TextColor3 = Color3.fromRGB(26, 16, 32)
 corner(chip, UDim.new(0, 6))
 minText(chip, 10)
-local tip = label(canvas, TIPS[math.random(1, #TIPS)], px(645, 920), px(715, 32), Enum.FontWeight.Medium)
+local tip = label(canvas, TIPS[math.random(1, #TIPS)], px(645, 988), px(860, 32), Enum.FontWeight.Medium)
 tip.TextXAlignment = Enum.TextXAlignment.Left
 tip.TextTransparency = 0.15
 minText(tip, 11)
 
 -- SKIP (shows once the essentials are in).
 local skip = Instance.new("TextButton")
-skip.Position = px(1600, 960)
-skip.Size = px(250, 70)
+skip.Position = px(1560, 950)
+skip.Size = px(300, 70)
 skip.BackgroundColor3 = WHITE
 skip.BackgroundTransparency = 0.88
 skip.FontFace = font(Enum.FontWeight.ExtraBold)
-skip.Text = "SKIP  ›"
+skip.Text = "SKIP TO MENU  ›"
 skip.TextColor3 = WHITE
 skip.TextScaled = true
 skip.Visible = false
@@ -298,6 +512,8 @@ skipStroke.Parent = skip
 local skipPad = Instance.new("UIPadding")
 skipPad.PaddingTop = UDim.new(0.22, 0)
 skipPad.PaddingBottom = UDim.new(0.22, 0)
+skipPad.PaddingLeft = UDim.new(0.08, 0)
+skipPad.PaddingRight = UDim.new(0.08, 0)
 skipPad.Parent = skip
 minText(skip, 12)
 
@@ -312,7 +528,7 @@ local animation = RunService.RenderStepped:Connect(function(dt)
 		local x = -((scroll * layer.speed) % 1)
 		layer.holder.Position = UDim2.fromScale(x, layer.holder.Position.Y.Scale)
 	end
-	dashes.Position = UDim2.fromScale(-((scroll * 0.9) % 0.125), 0.42)
+	dashes.Position = UDim2.fromScale(-((scroll * 0.9) % 0.125), 0.24)
 	for _, streak in streaks do
 		local p = streak.f.Position
 		local x = p.X.Scale - streak.speed * dt
@@ -322,12 +538,23 @@ local animation = RunService.RenderStepped:Connect(function(dt)
 		streak.f.Position = UDim2.fromScale(x, p.Y.Scale)
 	end
 	-- Car: gentle bob and sway, spinning wheels, breathing glow.
-	car.Position = px(780 + math.sin(scroll * 0.7) * 30, 670 + math.sin(scroll * 9) * 1.5)
-	for _, spoke in spokes do
-		spoke.Rotation = (scroll * 900) % 360
+	car.Position = px(CAR_X + math.sin(scroll * 0.7) * 30, CAR_Y + math.sin(scroll * 9) * 1.2)
+	for _, rim in rims do
+		rim.Rotation = (scroll * 620) % 360
 	end
+	-- Street lamps pass overhead: a light runs back along the roof every couple of seconds.
+	local lamp = 560 - ((scroll % 1.9) / 1.1) * 660
+	for _, g in gloss do
+		g.f.BackgroundTransparency = 1 - 0.75 * math.max(0, 1 - math.abs(g.x - lamp) / 60)
+	end
+	flame.Size = at(16 + 24 * math.abs(math.noise(scroll * 11, 3)), 7)
+	flame.Position = at(-2 - flame.Size.X.Scale * CAR_W, 97)
 	glowFade.Offset = Vector2.new(0, math.sin(scroll * 0.5) * 0.04)
-	logoGradient.Offset = Vector2.new(math.sin(scroll * 0.8) * 0.15, 0)
+	logoBottom.face.Offset = Vector2.new(math.sin(scroll * 0.8) * 0.15, 0)
+	-- One glint every four seconds, HIGHWAY just after UNTITLED.
+	local sweep = scroll % 4
+	logoTop.glint.Offset = Vector2.new(-0.8 + math.clamp((sweep - 1) / 0.9, 0, 1) * 1.6, 0)
+	logoBottom.glint.Offset = Vector2.new(-0.8 + math.clamp((sweep - 1.35) / 0.9, 0, 1) * 1.6, 0)
 end)
 
 -- Windows twinkle now and then.
@@ -383,11 +610,11 @@ local function allowSkip()
 end
 
 -- 1. The game.
-setProgress(0.02, "Starting the engine")
+setProgress(0.02, "Turning the key")
 if not game:IsLoaded() then
 	game.Loaded:Wait()
 end
-setProgress(0.12, "Loading cars & sounds")
+setProgress(0.12, "Rolling the cars out of the garage")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 -- 2. Models and sounds.
@@ -467,7 +694,7 @@ for i = 1, #list, CHUNK do
 	end
 	setProgress(0.12 + 0.58 * done / math.max(#list, 1))
 end
-setProgress(0.7, "Building the city")
+setProgress(0.7, "Switching on the city lights")
 allowSkip()
 
 -- 3. The world: the server's map build, then stream in where the menu opens.
@@ -479,7 +706,7 @@ while not skipped and abdur and not abdur:GetAttribute("MapReady") and os.clock(
 	task.wait(0.2)
 end
 if not skipped and workspace.StreamingEnabled then
-	setProgress(0.9, "Streaming the world")
+	setProgress(0.9, "Clearing the road ahead")
 	local spots: { Vector3 } = {}
 	local abdurShared = ReplicatedStorage:FindFirstChild("Abdur")
 	local planModule = abdurShared and abdurShared:FindFirstChild("MapPlan")
@@ -515,7 +742,7 @@ if not skipped and workspace.StreamingEnabled then
 		setProgress(0.9 + 0.08 * n / #spots)
 	end
 end
-setProgress(1, "Ready")
+setProgress(1, "Green light. Go!")
 skip.Visible = false
 task.wait(0.35)
 
@@ -526,6 +753,8 @@ TweenService:Create(back, fade, { BackgroundTransparency = 1 }):Play()
 for _, d in back:GetDescendants() do
 	if d:IsA("TextLabel") or d:IsA("TextButton") then
 		TweenService:Create(d, fade, { TextTransparency = 1, BackgroundTransparency = 1 }):Play()
+	elseif d:IsA("Path2D") then
+		TweenService:Create(d, fade, { Thickness = 0 }):Play()
 	elseif d:IsA("UIStroke") then
 		TweenService:Create(d, fade, { Transparency = 1 }):Play()
 	elseif d:IsA("Frame") then

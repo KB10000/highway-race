@@ -1023,7 +1023,17 @@ wreckDoneRemote.OnServerEvent:Connect(function(player: Player, outcome: any)
 	if outcome == "Recovered" then
 		car:SetAttribute(Contract.Attributes.Wrecked, nil)
 	else
-		Contract.ResetCar(player)
+		-- Fell off the map: a death like any other (Abdur 2026-12-22), so the death scene plays
+		-- and CharacterAdded spawns the new car. DeathBy / DeathByAt name it for Client/Aftermath.
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid and humanoid.Health > 0 then
+			player:SetAttribute("DeathBy", "FALL")
+			player:SetAttribute("DeathByAt", workspace:GetServerTimeNow())
+			humanoid.Health = 0
+		else
+			Contract.ResetCar(player)
+		end
 	end
 end)
 

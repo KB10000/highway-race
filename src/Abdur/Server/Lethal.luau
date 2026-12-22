@@ -10,6 +10,7 @@
 -- weapon kill names its weapon; any other death names the latest hazard noted in the last
 -- NOTE_WINDOW seconds (a weapon hit, a spike strip, a crash).
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -17,6 +18,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local SafeZones = require(ReplicatedStorage:WaitForChild("Nafis"):WaitForChild("SafeZones"))
 local Names = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Names"))
+local Config = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Config")) :: any
 
 local Lethal = {}
 
@@ -111,6 +113,36 @@ local function watchCharacter(player: Player, character: Model)
 			blast.Parent = workspace
 		end
 	end)
+end
+
+-- Totalled (Abdur 2026-12-22): a car already at 100% damage (black smoke) blows up on its next
+-- hard wreck. Bumps and scrapes never do it, and nor does the wreck that fills the damage.
+local function watchCar(car: Instance)
+	if not car:IsA("Model") then
+		return
+	end
+	local fullAt: number? = nil
+	car:GetAttributeChangedSignal("Damage"):Connect(function()
+		fullAt = if damageOf(car) >= 0.999 then fullAt or os.clock() else nil
+	end)
+	car:GetAttributeChangedSignal(Contract.Attributes.Wrecked):Connect(function()
+		if not Config.Police.TotalledDies or not car:GetAttribute(Contract.Attributes.Wrecked) then
+			return
+		end
+		local owner = Contract.GetCarOwner(car)
+		local body = car.PrimaryPart
+		if not fullAt or os.clock() - fullAt < 1.5 or not owner or not body or SafeZones.IsSafe(body.Position) then
+			return
+		end
+		task.wait(0.25) -- let the hit be seen
+		if car.Parent and body.Parent and Contract.GetPlayerCar(owner) == car then
+			destroy(owner, car, body, "CRASH")
+		end
+	end)
+end
+CollectionService:GetInstanceAddedSignal(Contract.Tags.PlayerCar):Connect(watchCar)
+for _, car in CollectionService:GetTagged(Contract.Tags.PlayerCar) do
+	watchCar(car)
 end
 
 Contract.Crash:Connect(function(player)

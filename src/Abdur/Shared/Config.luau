@@ -1298,7 +1298,9 @@ Config.Police = {
 	BustDistance = 27, -- the same bumper gap as before with the 20-stud police cars (2026-12-20)
 	BustTime = 3,
 	BustRecoverRate = 2, -- bust timer drains this many times faster than it fills
-	BustLinger = 2.5, -- seconds the cruisers stay (stopped) after a bust before they despawn
+	BustScene = 4.2, -- seconds the arrest camera holds on the car before the respawn
+	TotalledDies = true, -- a hard wreck in a car already at 100% damage blows it up (Server/Lethal)
+	BustLinger = 4.4, -- seconds the cruisers stay (stopped) after a bust before they despawn
 
 	-- Roadblocks (from RoadblockFromStars).
 	RoadblockInterval = 18, -- seconds between roadblocks

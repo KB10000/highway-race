@@ -125,8 +125,9 @@ function PoliceRadar.Start()
 		return me:GetAttribute("InMenu") == true
 			or me:GetAttribute("AbdurPanelOpen") == true
 			or me:GetAttribute("InTuning") == true
+			or me:GetAttribute("OnFoot") == true
 	end
-	for _, name in { "InMenu", "AbdurPanelOpen", "InTuning" } do
+	for _, name in { "InMenu", "AbdurPanelOpen", "InTuning", "OnFoot" } do
 		Players.LocalPlayer:GetAttributeChangedSignal(name):Connect(function()
 			gui.Enabled = wanted and not busy()
 		end)

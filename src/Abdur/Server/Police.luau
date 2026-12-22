@@ -1600,7 +1600,22 @@ local function busted(player: Player, chase: Chase)
 	}
 	resultRemote:FireClient(player, payload)
 	Police.ChaseEnded:Fire(player, payload.result, stars, payload.seconds)
-	Contract.ResetCar(player)
+	-- The arrest scene (Client/Aftermath) pulls the camera back from the held car, then the respawn.
+	local car = Contract.GetPlayerCar(player)
+	local body = car and car.PrimaryPart
+	if not car or not body then
+		Contract.ResetCar(player)
+		return
+	end
+	body.AssemblyLinearVelocity = Vector3.zero
+	body.AssemblyAngularVelocity = Vector3.zero
+	body.Anchored = true
+	task.delay(PoliceConfig.BustScene, function()
+		-- Died, changed car or went to the menu meanwhile: that already respawned them.
+		if player.Parent and Contract.GetPlayerCar(player) == car then
+			Contract.ResetCar(player)
+		end
+	end)
 end
 
 local function escaped(player: Player, chase: Chase)

@@ -1103,6 +1103,37 @@ function UiKit.HideInMenu(gui: ScreenGui)
 	player:GetAttributeChangedSignal("InMenu"):Connect(apply)
 end
 
+-- LocalPlayer "OnFoot" is true whenever you are not in a driver's seat: the speedometer,
+-- score, radar, ability pill and accident warning only show while you drive (Abdur 2026-12-22).
+-- "Fitting" (the server re-seating the driver) counts as driving, so nothing blinks.
+local function watchDriving(player: Player)
+	local function follow(character: Model)
+		local humanoid = character:WaitForChild("Humanoid", 20)
+		if not humanoid or not humanoid:IsA("Humanoid") then
+			return
+		end
+		local function apply()
+			if player.Character ~= character then
+				return
+			end
+			local seat = humanoid.SeatPart
+			local driving = (seat ~= nil and seat:IsA("VehicleSeat")) or character:GetAttribute("Fitting") == true
+			player:SetAttribute("OnFoot", if driving then nil else true)
+		end
+		humanoid:GetPropertyChangedSignal("SeatPart"):Connect(apply)
+		character:GetAttributeChangedSignal("Fitting"):Connect(apply)
+		apply()
+	end
+	player:SetAttribute("OnFoot", true)
+	player.CharacterAdded:Connect(follow)
+	if player.Character then
+		task.spawn(follow, player.Character)
+	end
+end
+if Players.LocalPlayer then
+	watchDriving(Players.LocalPlayer)
+end
+
 -- One big panel at a time (Garage, Career, Settings, How to play): when a registered
 -- panel becomes visible, the others close. Play-test screenshot 2026-11-11: Career opened
 -- on top of the Garage and both stayed up.

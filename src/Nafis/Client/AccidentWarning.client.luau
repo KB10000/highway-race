@@ -209,7 +209,7 @@ while true do
 	local car = myCar()
 	local body = car and car.PrimaryPart
 	local best: number? = nil
-	if body then
+	if body and player:GetAttribute("OnFoot") ~= true then
 		for _, scene in CollectionService:GetTagged("AccidentScene") do
 			if scene:GetAttribute("Warn") then
 				local ahead = aheadOf(scene, body)

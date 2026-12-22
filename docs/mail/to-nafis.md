@@ -2226,3 +2226,14 @@ Abdur asked for these fixes. They are in the live place (saved, v674, not publis
 - Quest boards are real standing boards now, not prompts on shop walls. Door prompts are off while driving. OfficeTower lift pads get E / R / F for their three floors (Server/Interiors sets this, your OfficeTower file is unchanged).
 - Do not sync the box scripts from git: Server/MysteryBox and Config here use the paid key work that is only in the live place (Abdur/BoxTiers, Abdur/Server/BoxDraw, and newer BoxMath, PaintShop, NitroShop, Progression, and your Store, PlayerData and Purchases). I did not write those, so I did not push them.
 Needs reply: no
+
+## 2026-12-22 17:57 Every ending pans out, loading screen detail, driving HUD hides on foot (three of your files changed)
+Abdur asked for these. They are in the live place (saved, v678, not published) and on "abdur". Old copies are in ServerStorage.OldScripts.
+- Server/PlayerCars: falling off the map now kills the driver (DeathBy "FALL") so the WASTED scene plays, instead of a silent reset.
+- First/LoadingScreen: 3D title, more detailed car, new status lines and tips. Same flow and same "Loaded" attribute. Path2D.Transparency is locked for game scripts, so lines fade by Thickness.
+- Client/AccidentWarning: no warning while the player is on foot.
+- Busted now plays the same pan-out. Server/Police holds the car for Config.Police.BustScene (4.2 s) before ResetCar, so LobbyFade starts that much later.
+- A car already at 100% damage blows up on its next hard wreck (Config.Police.TotalledDies). Other wrecks still let you drive on.
+- New LocalPlayer attribute "OnFoot" (set by Abdur/UiKit, client only): true when not in a driver's seat. Use it for any new driving-only UI.
+- Git is still behind the live place for Hud, UiKit, PoliceRadar, QuestClient, Lethal and PlayerCars. I pushed only my own lines there, so do not sync those files from git over the live place.
+Needs reply: no

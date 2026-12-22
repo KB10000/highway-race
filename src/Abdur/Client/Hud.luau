@@ -681,12 +681,13 @@ function Hud.Start()
 	local function arrangeTop()
 		runRows.Position = UDim2.fromScale(0, if wantedFrame.Visible then 0.34 else 0)
 		local alert = player:GetAttribute("HudAlert") == true
-		runRows.Visible = not alert
+		runRows.Visible = not alert and player:GetAttribute("OnFoot") ~= true
 		popupArea.Visible = not alert
 	end
 	arrangeTop()
 	wantedFrame:GetPropertyChangedSignal("Visible"):Connect(arrangeTop)
 	player:GetAttributeChangedSignal("HudAlert"):Connect(arrangeTop)
+	player:GetAttributeChangedSignal("OnFoot"):Connect(arrangeTop)
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 
@@ -1156,7 +1157,7 @@ function Hud.Start()
 			car = Contract.GetPlayerCar(player)
 		end
 
-		if car then
+		if car and player:GetAttribute("OnFoot") ~= true then
 			local speed = car:GetAttribute(Contract.Attributes.Speed)
 			local mph = Units.StudsPerSecondToMph(if typeof(speed) == "number" then speed else 0)
 			-- Eased readout: no flicker between two numbers, still quick to follow.

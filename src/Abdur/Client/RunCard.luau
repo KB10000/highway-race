@@ -16,7 +16,8 @@ local UiKit = require(script.Parent.UiKit)
 
 local Colors = UiKit.Colors
 local AUTO_CLOSE = 6
-local BUSTED_DELAY = 2.7 -- let the BUSTED card (Hud) play first
+-- let the arrest scene (Client/Aftermath) and the fade-in play first
+local BUSTED_DELAY = (require(AbdurShared:WaitForChild("Config")) :: any).Police.BustScene + 1.8
 
 local ROWS = {
 	{

@@ -32,7 +32,8 @@ local player = Players.LocalPlayer
 local Colors = UiKit.Colors
 local STUDS_TO_KM = 0.25 / 1000 -- 4 studs = 1 metre
 local IDLE_ANIM = "rbxassetid://507766388" -- Roblox stock R15 idle
-local BUSTED_DELAY = 2.7 -- the BUSTED card plays first
+-- the arrest scene (Client/Aftermath) and the fade-in play first
+local BUSTED_DELAY = (require(AbdurShared:WaitForChild("Config")) :: any).Police.BustScene + 1.8
 
 type Place = { at: Vector3, dir: Vector3, side: Vector3 }
 type View = { [string]: any }

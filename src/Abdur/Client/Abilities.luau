@@ -156,7 +156,7 @@ function Abilities.Start()
 
 	RunService.RenderStepped:Connect(function()
 		local model, body = car()
-		local carPerk = model and model:GetAttribute("Perk")
+		local carPerk = model and player:GetAttribute("OnFoot") ~= true and model:GetAttribute("Perk")
 		bind(if typeof(carPerk) == "string" then carPerk else nil)
 		if not perk then
 			return
