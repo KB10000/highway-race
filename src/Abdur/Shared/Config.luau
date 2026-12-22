@@ -328,7 +328,7 @@ Config.MysteryBox = {
 	-- at least that rank. Counters are per player and saved.
 	Pity = {
 		{ Rank = "Epic", Spins = 40 },
-		{ Rank = "Legendary", Spins = 200 },
+		{ Rank = "Legendary", Spins = 100 },
 		-- Box-scoped: only Midnight Box spins count, and only the Midnight Box can pay it out.
 		{ Rank = "Singularity", Spins = 2000, Box = "Premium" },
 	},

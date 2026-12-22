@@ -2199,3 +2199,8 @@ Needs reply: no
 - The death scene now ends in a black bar with WASTED and the cause. Explosion, zoom-out and RespawnTime 5 are the same.
 - None of your files were changed. Old scripts: ServerStorage.OldScripts, names ending _preArcade_2026-12-22. Not published.
 Needs reply: no
+
+## 2026-12-22 14:04 Mystery box pity: Legendary+ now 100 spins
+- Config.MysteryBox.Pity Legendary went from 200 to 100 (Abdur's call). Saved counters carry over. Epic+ (40), Singularity (2000), nitro and paint crates are unchanged.
+- In the live place and in git. Not published.
+Needs reply: no

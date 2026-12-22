@@ -62,7 +62,7 @@ for rankId, weight in standard.Odds do
 	check(`grid share {rankId}`, math.abs(share - weight) < 0.01, true)
 end
 
--- Pity: the 40th spin without Epic+ is at least Epic; the 200th at least Legendary.
+-- Pity: the 40th spin without Epic+ is at least Epic; the 100th at least Legendary.
 local epicDue = { Epic = 39, Legendary = 39 }
 local rank, isForced = BoxMath.rollRank(cfg, standard, 0, epicDue)
 check("epic pity forces epic", rank, "Epic")
@@ -71,7 +71,7 @@ check("epic pity can still roll higher", (BoxMath.rollRank(cfg, standard, 0.9999
 check("pity not due at 38", (BoxMath.rollRank(cfg, standard, 0, { Epic = 38, Legendary = 38 })), "Common")
 check(
 	"legendary pity wins over epic",
-	(BoxMath.rollRank(cfg, standard, 0, { Epic = 39, Legendary = 199 })),
+	(BoxMath.rollRank(cfg, standard, 0, { Epic = 39, Legendary = 99 })),
 	"Legendary"
 )
 
