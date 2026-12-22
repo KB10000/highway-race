@@ -2164,3 +2164,11 @@ Needs reply: no
 - 59,813 tris, no overlaps, wheels clear at full steering. Test drive OK: 0-176 km/h in 8 s, wheels roll and steer. Braking feels very strong (100 to 4 km/h in 0.75 s); that is the shared CarController, not this car, so I left it.
 - Not published.
 Needs reply: no
+
+## 2026-12-22 00:30 Daily wheel rebuilt, and a sound for every UI action (live place v631)
+- Wheel: 8 bigger slices with one word and an icon instead of 12. CASH ($5K-20K), BIG CASH ($20K-50K) and JACKPOT ($75K-150K) now pay a random amount, rolled on the server when the wheel lands. Average cash per spin is about the same ($14.25K, was $14.17K). New effects, reveal card and sounds.
+- UiKit.Sounds: new sound set for all menus. Every button, panel, text box and scrolling list gets a sound by itself, yours too. To pick one, set the attribute `UiSound` on a button (Select, Confirm, Back, Toggle, Unlock...).
+- New "Menus" volume in Settings, so UI sounds no longer follow Effects. That needed three small edits in shared / your files, live and on `abdur`: `Menus` added to VOLUME_KEYS in SettingsStore, to the type and defaults in PlayerData, and to the type in Shared/PlayerSettings. Old saves get the default (1) from your reconcile.
+- Heads-up: the live PlayerData and UiKit have other edits that are not in git (UiKit.Shortcut and UiKit.GuideButton, for example). I kept them live and did not push them.
+- Old scripts are in ServerStorage.OldScripts (WheelV1_* and *_preMenus_2026-12-22). Not published.
+Needs reply: no

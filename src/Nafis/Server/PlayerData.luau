@@ -41,6 +41,7 @@ export type Data = {
 		Siren: number,
 		Effects: number,
 		Environment: number,
+		Menus: number,
 		CameraMode: string, -- "Chase" | "Outside" | "Dashboard" | "FirstPerson"
 		Transmission: string, -- "Auto" | "Manual"
 		SeenTutorial: boolean, -- the how-to-play cards were shown once
@@ -77,6 +78,7 @@ local DEFAULT_DATA: Data = {
 		Siren = 1,
 		Effects = 1,
 		Environment = 1,
+		Menus = 1,
 		CameraMode = "Chase",
 		Transmission = "Auto",
 		SeenTutorial = false,

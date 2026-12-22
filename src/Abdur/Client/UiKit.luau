@@ -270,24 +270,71 @@ local SPRING_OUT = TweenInfo.new(0.26, Enum.EasingStyle.Back, Enum.EasingDirecti
 local HOVER = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local LIP_DOWN = Vector2.new(0, 0.12)
 
--- UI sound kit (play-test 2026-12-18: "amazing sound effects when clicking"). One family of
--- Roblox's own built-in sounds (rbxasset://sounds, shipped with every client, nothing to
--- upload or licence): a soft tick on hover, a crisp click on press, a bright ping on
--- release. Each keeps one reused Sound with a little pitch jitter so repeats don't grate,
--- routed through the Effects sound group so the Settings volume sliders apply.
-type Cue = { id: string, volume: number, pitch: number, jitter: number }
+-- UI sound kit (rebuilt 2026-12-22: "every single action must have a sound"). One matched
+-- family for the whole game: Google's Material Design sound set (CC BY 4.0, credited in
+-- docs/ui-arcade-rules.md) from the Creator Store, plus two whooshes from Roblox's own UI
+-- pack. `backup` is a sound built into the client, used if the store copy ever goes away.
+-- Each cue keeps one reused Sound with a little pitch jitter so repeats don't grate, routed
+-- through the "Menus" sound group, which has its own volume row in Settings.
+type Cue = { id: string, volume: number, pitch: number, jitter: number, backup: string? }
+local PING = "rbxasset://sounds/electronicpingshort.wav"
+local CLICK = "rbxasset://sounds/clickfast.wav"
+local SWOOSH = "rbxasset://sounds/swoosh.wav"
 UiKit.Sounds = {
-	Hover = { id = "rbxasset://sounds/switch.wav", volume = 0.05, pitch = 1.9, jitter = 0.08 },
-	Press = { id = "rbxasset://sounds/clickfast.wav", volume = 0.22, pitch = 1.05, jitter = 0.06 },
-	Confirm = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.1, pitch = 1.7, jitter = 0.05 },
-	Open = { id = "rbxasset://sounds/swoosh.wav", volume = 0.12, pitch = 1.35, jitter = 0.05 },
-	Tick = { id = "rbxasset://sounds/clickfast.wav", volume = 0.16, pitch = 1.4, jitter = 0.04 },
-	Win = { id = "rbxasset://sounds/victory.wav", volume = 0.3, pitch = 1.05, jitter = 0 },
-	Flash = { id = "rbxasset://sounds/flashbulb.wav", volume = 0.18, pitch = 1.2, jitter = 0.05 },
+	Hover = { id = "rbxassetid://8970347647", volume = 0.12, pitch = 1.25, jitter = 0.06, backup = CLICK },
+	Press = { id = "rbxassetid://3623733749", volume = 0.4, pitch = 1, jitter = 0.05, backup = CLICK },
+	Select = { id = "rbxassetid://8997089404", volume = 0.3, pitch = 1, jitter = 0.03, backup = PING },
+	Confirm = { id = "rbxassetid://3623740277", volume = 0.34, pitch = 1, jitter = 0.02, backup = PING },
+	Back = { id = "rbxassetid://108038441910574", volume = 0.32, pitch = 1, jitter = 0.03, backup = CLICK },
+	Toggle = { id = "rbxassetid://88258639627967", volume = 0.3, pitch = 1.1, jitter = 0.02, backup = CLICK },
+	Denied = { id = "rbxassetid://127829361473403", volume = 0.35, pitch = 1, jitter = 0.02, backup = CLICK },
+	Open = { id = "rbxassetid://86797626996300", volume = 0.3, pitch = 1.05, jitter = 0.03, backup = SWOOSH },
+	Close = { id = "rbxassetid://92044948572397", volume = 0.26, pitch = 1.1, jitter = 0.03, backup = SWOOSH },
+	Type = { id = "rbxassetid://122966251252708", volume = 0.2, pitch = 1.3, jitter = 0.16, backup = CLICK },
+	Scroll = { id = "rbxassetid://114030580225727", volume = 0.09, pitch = 1.6, jitter = 0.1, backup = CLICK },
+	Tick = { id = "rbxassetid://123087446204451", volume = 0.4, pitch = 1, jitter = 0.03, backup = CLICK },
+	Coin = { id = "rbxassetid://8997089404", volume = 0.22, pitch = 1.5, jitter = 0.04, backup = PING },
+	Unlock = { id = "rbxassetid://114190135436459", volume = 0.45, pitch = 1, jitter = 0.02, backup = PING },
+	WindUp = { id = "rbxassetid://15675024286", volume = 0.4, pitch = 0.9, jitter = 0.03, backup = SWOOSH },
+	Whoosh = { id = "rbxassetid://15675028888", volume = 0.45, pitch = 1, jitter = 0.03, backup = SWOOSH },
+	Flash = { id = "rbxassetid://117728785646872", volume = 0.4, pitch = 1, jitter = 0, backup = PING },
+	Reveal = { id = "rbxassetid://136042426699722", volume = 0.4, pitch = 1, jitter = 0, backup = PING },
+	WinSmall = { id = "rbxassetid://85218505327576", volume = 0.45, pitch = 1, jitter = 0, backup = PING },
+	Win = { id = "rbxassetid://105521712034820", volume = 0.55, pitch = 1, jitter = 0, backup = PING },
 } :: { [string]: Cue }
 
 local cueSounds: { [string]: Sound } = {}
 local lastPlayed: { [string]: number } = {}
+-- Makes a cue's Sound (once). Falls back to the built-in sound if it can't be fetched.
+function UiKit.LoadSound(name: string, key: string?): Sound
+	local cue = UiKit.Sounds[name]
+	local made = Instance.new("Sound")
+	made.Name = `Ui{name}`
+	made.SoundId = cue.id
+	local SoundService = game:GetService("SoundService")
+	local audio = SoundService:FindFirstChild("HighwayAudio")
+	local menus = audio and audio:FindFirstChild("Menus")
+	if menus and menus:IsA("SoundGroup") then
+		made.SoundGroup = menus
+	end
+	made.Parent = SoundService
+	cueSounds[key or name] = made
+	local backup = cue.backup
+	if backup then
+		task.delay(15, function()
+			if made.Parent and not made.IsLoaded then
+				made.SoundId = backup
+			end
+		end)
+	end
+	return made
+end
+
+-- Cues that repeat fast (wheel ticks, coins) take turns on several Sounds, so each one rings
+-- out instead of being cut off by the next.
+local VOICES: { [string]: number } = { Tick = 4, Coin = 4, Type = 2, Hover = 2 }
+local voiceTurn: { [string]: number } = {}
+
 -- Plays a UiKit.Sounds cue by name. `pitch` multiplies the cue's pitch (a rising ladder for
 -- ticks); `volume` multiplies its volume. Repeats of one cue are held 30 ms apart.
 function UiKit.PlaySound(name: string, pitch: number?, volume: number?)
@@ -300,19 +347,16 @@ function UiKit.PlaySound(name: string, pitch: number?, volume: number?)
 		return
 	end
 	lastPlayed[name] = now
-	local sound = cueSounds[name]
+	local key = name
+	local voices = VOICES[name]
+	if voices then
+		local turn = (voiceTurn[name] or 0) % voices + 1
+		voiceTurn[name] = turn
+		key = if turn == 1 then name else name .. turn
+	end
+	local sound = cueSounds[key]
 	if not sound or not sound.Parent then
-		local made = Instance.new("Sound")
-		made.Name = `Ui{name}`
-		made.SoundId = cue.id
-		local audio = game:GetService("SoundService"):FindFirstChild("HighwayAudio")
-		local effects = audio and audio:FindFirstChild("Effects", true)
-		if effects and effects:IsA("SoundGroup") then
-			made.SoundGroup = effects
-		end
-		made.Parent = game:GetService("SoundService")
-		cueSounds[name] = made
-		sound = made
+		sound = UiKit.LoadSound(name, key)
 	end
 	local s = sound :: Sound
 	s.Volume = cue.volume * (volume or 1)
@@ -323,6 +367,121 @@ end
 
 local function playClick()
 	UiKit.PlaySound("Press")
+end
+
+-- Fetch every cue up front, so the first click is as quick as the rest.
+task.spawn(function()
+	task.wait(1) -- let Settings build the Menus sound group first
+	for name in UiKit.Sounds do
+		if not cueSounds[name] then
+			UiKit.LoadSound(name)
+		end
+	end
+end)
+
+-- Which sound a button makes when it is used. A button can name one itself (attribute
+-- "UiSound"); otherwise its words decide: leaving, switching and big decisions each have
+-- their own sound, and everything else gets the light "Select".
+local BACK_WORDS = { "close", "back", "cancel", "later", "exit", "skip", "no thanks", "leave" }
+local GO_WORDS = { "buy", "claim", "collect", "equip", "play", "start", "drive", "upgrade", "unlock" }
+for _, word in { "redeem", "open", "confirm", "accept", "apply", "install", "race", "yes" } do
+	table.insert(GO_WORDS, word)
+end
+local function hasWord(text: string, words: { string }): boolean
+	for _, word in words do
+		if text:find("%f[%a]" .. word .. "%f[%A]") then
+			return true
+		end
+	end
+	return false
+end
+local function buttonSound(button: GuiButton): string
+	local own = button:GetAttribute("UiSound")
+	if typeof(own) == "string" and UiKit.Sounds[own] then
+		return own
+	end
+	local text = if button:IsA("TextButton") then button.Text:lower() else ""
+	if text == "on" or text == "off" or text:find("%f[%a]on$") or text:find("%f[%a]off$") then
+		return "Toggle"
+	end
+	if text == "x" or text == "×" or text == "<" or hasWord(text, BACK_WORDS) then
+		return "Back"
+	end
+	local name = button.Name:lower()
+	if name:find("close", 1, true) or name:find("cancel", 1, true) or name:find("back", 1, true) == 1 then
+		return "Back"
+	end
+	return if hasWord(text, GO_WORDS) then "Confirm" else "Select"
+end
+
+-- Sound with no squash or sparks, for buttons that animate themselves or are tiny.
+-- Full-screen "tap anywhere" layers stay silent: they are not something you press.
+function UiKit.SoundOnly(button: GuiButton)
+	if button:GetAttribute("AbdurJuice") or button:GetAttribute("AbdurSound") then
+		return
+	end
+	button:SetAttribute("AbdurSound", true)
+	local cue = "Select"
+	local function loud(): boolean
+		local camera = workspace.CurrentCamera
+		local view = if camera then camera.ViewportSize else Vector2.new(1280, 720)
+		local size = button.AbsoluteSize
+		return size.X * size.Y < view.X * view.Y * 0.4
+	end
+	button.MouseButton1Down:Connect(function()
+		if button.Active and loud() then
+			cue = buttonSound(button)
+			playClick()
+		end
+	end)
+	button.Activated:Connect(function()
+		if loud() then
+			UiKit.PlaySound(cue)
+		end
+	end)
+end
+
+-- Text boxes click as you type, and lists tick softly as you scroll them.
+local lastScrollInput = 0
+UserInputService.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseWheel or input.UserInputType == Enum.UserInputType.Touch then
+		lastScrollInput = os.clock()
+	end
+end)
+local function soundInput(node: Instance)
+	if node:GetAttribute("AbdurSound") then
+		return
+	end
+	if node:IsA("TextBox") then
+		node:SetAttribute("AbdurSound", true)
+		local length = #node.Text
+		node.Focused:Connect(function()
+			length = #node.Text
+			UiKit.PlaySound("Select", 1.15)
+		end)
+		node.FocusLost:Connect(function(entered)
+			UiKit.PlaySound(if entered then "Confirm" else "Back")
+		end)
+		node:GetPropertyChangedSignal("Text"):Connect(function()
+			if node:IsFocused() then
+				UiKit.PlaySound("Type", if #node.Text < length then 0.8 else 1)
+			end
+			length = #node.Text
+		end)
+	elseif node:IsA("ScrollingFrame") then
+		node:SetAttribute("AbdurSound", true)
+		local last = node.CanvasPosition
+		node:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+			local moved = (node.CanvasPosition - last).Magnitude
+			if moved < 44 then
+				return
+			end
+			last = node.CanvasPosition
+			if os.clock() - lastScrollInput < 0.6 then
+				UiKit.PlaySound("Scroll")
+			end
+		end)
+	end
 end
 
 -- Click burst: a ring and a few sparks fly out of the button's centre on every click. Drawn
@@ -497,10 +656,16 @@ function UiKit.Juice(button: GuiButton, lip: UIGradient?)
 		setLip(false)
 		TweenService:Create(press, SPRING_OUT, { Scale = restScale() }):Play()
 	end
+	local cue = "Select"
 	button.MouseButton1Down:Connect(function()
-		if not button.Active or not button.Visible then
+		if not button.Visible then
 			return
 		end
+		if not button.Active then
+			UiKit.PlaySound("Denied")
+			return
+		end
+		cue = buttonSound(button) -- before the click changes the label
 		held = true
 		heldRelease = release
 		setLip(true)
@@ -535,10 +700,11 @@ function UiKit.Juice(button: GuiButton, lip: UIGradient?)
 	button.Activated:Connect(function(input: InputObject?)
 		local kind = input and input.UserInputType
 		if kind and kind.Name:sub(1, 7) == "Gamepad" then
+			cue = buttonSound(button)
 			playClick()
 			rumble()
 		end
-		UiKit.PlaySound("Confirm")
+		UiKit.PlaySound(cue)
 		-- Big rows get a softer burst so a list doesn't fill with sparks.
 		-- Sparks take the button's own face colour when it is bright, else the gold accent.
 		local face = button.BackgroundColor3
@@ -549,6 +715,9 @@ function UiKit.Juice(button: GuiButton, lip: UIGradient?)
 			tint = custom
 		end
 		UiKit.Burst(button, tint, if big() then 0.5 else 1)
+	end)
+	button.SelectionGained:Connect(function() -- gamepad / keyboard focus
+		UiKit.PlaySound("Hover")
 	end)
 	-- A button hidden mid-press (its panel closed) comes back at rest next time.
 	button:GetPropertyChangedSignal("Visible"):Connect(function()
@@ -619,6 +788,7 @@ local function skinButton(button: GuiButton)
 	if button.BackgroundTransparency >= 0.95 then
 		local labelled = button:IsA("TextButton") and button.Text ~= ""
 		if not labelled and not button:IsA("ImageButton") then
+			UiKit.SoundOnly(button)
 			return
 		end
 	end
@@ -650,6 +820,8 @@ function UiKit.Arcadify(gui: Instance)
 		if node:IsA("GuiButton") then
 			-- Next frame: the screen sets text / colours / strokes right after creating it.
 			task.defer(skinButton, node)
+		else
+			soundInput(node)
 		end
 	end
 	for _, node in gui:GetDescendants() do
@@ -677,17 +849,18 @@ end
 
 -- A big panel (a quarter of the screen or more, not full screen) springs from 94 % with a
 -- soft whoosh whenever it is shown or its screen is switched on.
-local function popPanel(panel: GuiObject)
-	if not panel.Visible then
-		return
-	end
+local function isBigPanel(panel: GuiObject): boolean
 	local camera = workspace.CurrentCamera
 	local view = if camera then camera.ViewportSize else Vector2.new(1280, 720)
 	local size = panel.AbsoluteSize
 	local wide, tall = size.X / view.X, size.Y / view.Y
-	if wide < 0.25 or tall < 0.25 or (wide > 0.95 and tall > 0.95) then
+	return wide >= 0.25 and tall >= 0.25 and not (wide > 0.95 and tall > 0.95)
+end
+local function popPanel(panel: GuiObject)
+	if not panel.Visible or not isBigPanel(panel) then
 		return
 	end
+	UiKit.PlaySound("Open", 1, 0.8)
 	local scale = panel:FindFirstChildOfClass("UIScale")
 	if scale and scale.Name ~= "AbdurPop" then
 		return -- the screen scales this panel itself
@@ -701,7 +874,6 @@ local function popPanel(panel: GuiObject)
 	local pop = scale :: UIScale
 	pop.Scale = 0.94
 	TweenService:Create(pop, SCREEN_POP, { Scale = 1 }):Play()
-	UiKit.PlaySound("Open", 1.15, 0.07)
 end
 
 function UiKit.JuiceAll(gui: ScreenGui)
@@ -710,16 +882,22 @@ function UiKit.JuiceAll(gui: ScreenGui)
 	end
 	gui:SetAttribute("AbdurJuiceAll", true)
 	local function consider(node: Instance)
+		soundInput(node)
 		if node:IsA("GuiButton") then
 			-- Next frame, once the screen has sized and decorated it.
 			task.defer(function()
 				if node.Parent and canJuice(node) then
 					UiKit.Juice(node)
+				elseif node.Parent then
+					UiKit.SoundOnly(node)
 				end
 			end)
 		elseif node:IsA("GuiObject") and node.Parent == gui then
 			node:GetPropertyChangedSignal("Visible"):Connect(function()
 				if gui.Enabled then
+					if not node.Visible and isBigPanel(node) then
+						UiKit.PlaySound("Close", 1, 0.8)
+					end
 					task.defer(popPanel, node)
 				end
 			end)
@@ -966,6 +1144,12 @@ function UiKit.ExclusivePanel(panel: GuiObject)
 				TweenService:Create(pop, PANEL_POP, { Scale = 1 }):Play()
 			end
 			UiKit.PlaySound("Open")
+		else
+			task.defer(function()
+				if player:GetAttribute("AbdurPanelOpen") ~= true and not player:GetAttribute("InTuning") then
+					UiKit.PlaySound("Close")
+				end
+			end)
 		end
 		refreshBusy()
 	end)

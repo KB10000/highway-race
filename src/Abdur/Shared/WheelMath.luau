@@ -1,36 +1,66 @@
 --!strict
--- Daily prize wheel maths (pure, no services): which 12 prizes are on today's wheel and
--- where, and which slice a spin lands on. The layout comes from the UTC day number, so every
--- server and every player sees the same wheel, and it changes at 00:00 UTC.
--- Most of the wheel is cash (about 62 % of spins), then a box key, a paint, a nitro and an
--- extra spin. Server/DailyWheel grants the prize; Client/DailyWheel draws the wheel.
+-- Daily prize wheel maths (pure, no services): which 8 prizes are on today's wheel and
+-- where, which slice a spin lands on and how much cash a cash slice pays. The layout comes
+-- from the UTC day number, so every server and every player sees the same wheel, and it
+-- changes at 00:00 UTC.
+-- Cash slices (CASH, BIG CASH, JACKPOT) don't show an amount: Server/DailyWheel rolls a
+-- random one in the slice's range when the wheel lands on it (2026-12-22). 62 % of spins are
+-- cash and the average payout per spin is about $14K, the same as the old 12-slice wheel.
 
 local WheelMath = {}
 
 export type Slice = {
 	kind: string, -- "Cash" | "Spin" | "Paint" | "Nitro" | "Key"
-	amount: number, -- cash amount; 1 for the others
+	icon: string, -- the picture Client/DailyWheel draws on it
+	min: number?, -- Cash: smallest, largest and step of the random amount
+	max: number?,
+	step: number?,
 	box: string?, -- Key: the mystery box id ("Standard" = Street Box, "Premium" = Midnight Box)
-	label: string, -- short text on the wheel
+	label: string, -- one word on the wheel
 	weight: number, -- chance weight (all slices add up to 100)
 	color: { number }, -- RGB
 }
 
-WheelMath.SLICES = 12
+local SLICES: { Slice } = {
+	{
+		kind = "Cash",
+		icon = "Cash",
+		min = 5000,
+		max = 20000,
+		step = 500,
+		label = "CASH",
+		weight = 40,
+		color = { 46, 200, 96 },
+	},
+	{
+		kind = "Cash",
+		icon = "CashBig",
+		min = 20000,
+		max = 50000,
+		step = 1000,
+		label = "BIG CASH",
+		weight = 20,
+		color = { 255, 176, 20 },
+	},
+	{
+		kind = "Cash",
+		icon = "Jackpot",
+		min = 75000,
+		max = 150000,
+		step = 5000,
+		label = "JACKPOT",
+		weight = 2,
+		color = { 255, 45, 125 },
+	},
+	{ kind = "Spin", icon = "Spin", label = "+1 SPIN", weight = 10, color = { 255, 104, 40 } },
+	{ kind = "Paint", icon = "Paint", label = "PAINT", weight = 8, color = { 24, 190, 235 } },
+	{ kind = "Nitro", icon = "Nitro", label = "NITRO", weight = 8, color = { 40, 110, 255 } },
+	{ kind = "Key", icon = "Key", box = "Standard", label = "STREET", weight = 9, color = { 140, 70, 255 } },
+	{ kind = "Key", icon = "Key", box = "Premium", label = "MIDNIGHT", weight = 3, color = { 52, 40, 120 } },
+}
+
+WheelMath.SLICES = #SLICES
 WheelMath.DAY = 86400
-
--- Cash prizes the day draws from: small ones are likelier, a jackpot slice every day.
-local CASH = { 5000, 7500, 10000, 12500, 15000, 20000, 25000, 35000, 50000 }
-local JACKPOT = { 75000, 100000, 150000 }
-local CASH_WEIGHT = 10 -- each of the 6 cash slices
-local JACKPOT_WEIGHT = 2
-
-local GOLD = { 255, 214, 10 }
-local PINK = { 255, 61, 139 }
-local CYAN = { 46, 230, 255 }
-local LIME = { 124, 255, 79 }
-local PURPLE = { 120, 70, 255 }
-local NIGHT = { 40, 34, 84 }
 
 function WheelMath.day(now: number): number
 	return math.floor(now / WheelMath.DAY)
@@ -39,14 +69,6 @@ end
 -- Seconds until the next wheel (00:00 UTC).
 function WheelMath.secondsLeft(now: number): number
 	return (WheelMath.day(now) + 1) * WheelMath.DAY - now
-end
-
-local function money(n: number): string
-	if n >= 1000 then
-		local k = n / 1000
-		return if k == math.floor(k) then `${k}K` else string.format("$%.1fK", k)
-	end
-	return `${n}`
 end
 
 -- Seeded integers in [lo, hi] (xorshift32, warmed up so neighbouring days differ): the same
@@ -70,56 +92,32 @@ local function seeded(seed: number): (number, number) -> number
 	end
 end
 
--- Today's 12 slices, in wheel order (slice 1 starts at 12 o'clock, going clockwise).
+-- Today's 8 slices, in wheel order (slice 1 starts at 12 o'clock, going clockwise): the same
+-- prizes every day, dealt to new places (Fisher-Yates).
 function WheelMath.layout(day: number): { Slice }
 	local nextInt = seeded(day * 7919 + 13)
-	local slices: { Slice } = {}
-	-- Six cash slices drawn from the pool (no repeats), plus the jackpot.
-	local pool = table.clone(CASH)
-	for _ = 1, 6 do
-		local amount = table.remove(pool, nextInt(1, #pool)) :: number
-		table.insert(slices, {
-			kind = "Cash",
-			amount = amount,
-			label = money(amount),
-			weight = CASH_WEIGHT,
-			color = GOLD,
-		})
-	end
-	local jackpot = JACKPOT[nextInt(1, #JACKPOT)]
-	table.insert(slices, {
-		kind = "Cash",
-		amount = jackpot,
-		label = money(jackpot),
-		weight = JACKPOT_WEIGHT,
-		color = PINK,
-	})
-	table.insert(slices, { kind = "Spin", amount = 1, label = "+1 SPIN", weight = 10, color = LIME })
-	table.insert(slices, { kind = "Paint", amount = 1, label = "PAINT", weight = 8, color = CYAN })
-	table.insert(slices, { kind = "Nitro", amount = 1, label = "NITRO", weight = 8, color = CYAN })
-	table.insert(slices, {
-		kind = "Key",
-		amount = 1,
-		box = "Standard",
-		label = "STREET BOX",
-		weight = 9,
-		color = PURPLE,
-	})
-	table.insert(slices, {
-		kind = "Key",
-		amount = 1,
-		box = "Premium",
-		label = "MIDNIGHT BOX",
-		weight = 3,
-		color = NIGHT,
-	})
-	-- Shuffle (Fisher-Yates). The client shades every other slice darker, so two cash
-	-- slices side by side still read as two.
+	local slices = table.clone(SLICES)
 	for i = #slices, 2, -1 do
 		local j = nextInt(1, i)
 		slices[i], slices[j] = slices[j], slices[i]
 	end
 	return slices
+end
+
+-- The cash a cash slice pays: `r` is a random number in [0, 1).
+function WheelMath.rollCash(slice: Slice, r: number): number
+	local low, high, step = slice.min or 0, slice.max or 0, slice.step or 1
+	local steps = math.floor((high - low) / step)
+	return low + math.min(math.floor(r * (steps + 1)), steps) * step
+end
+
+-- The most cash today's wheel can pay (shown as the top prize).
+function WheelMath.topCash(slices: { Slice }): number
+	local top = 0
+	for _, slice in slices do
+		top = math.max(top, slice.max or 0)
+	end
+	return top
 end
 
 -- The slice a spin lands on: `r` is a random number in [0, 1).

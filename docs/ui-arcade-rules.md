@@ -39,8 +39,11 @@ Short research pass, 2026-12-18. Feeds the Figma file "Highway Race – Arcade U
 6. **Motion**: press in 60–80 ms (Quad out); release springs back in ~250 ms (Back out,
    small overshoot); hover 120 ms. Panels open by scaling 0.9 → 1 with Back out in 200 ms.
    No motion longer than 300 ms on anything you click often.
-7. **Sound**: a short soft tick on press (Roblox's built-in ping, high pitch, low volume),
-   random ±5 % pitch so repeats don't grate. Only Roblox-provided or licensed sounds.
+7. **Sound**: every action has one, all from `UiKit.Sounds` (one matched family, own "Menus"
+   volume in Settings). Buttons pick theirs by their words (Select, Confirm, Back, Toggle);
+   set the attribute `UiSound` to choose another. Disabled buttons play Denied, panels Open /
+   Close, text boxes Type, lists Scroll. Small random pitch so repeats don't grate. Only
+   Roblox-provided or licensed sounds.
 8. **Haptics**: light pulse on gamepads where supported; nothing on phones yet (Roblox
    haptics on touch are not reliable across devices).
 9. **Phone safe zones**: nothing in the bottom-left thumbstick area or the bottom-right
@@ -87,3 +90,9 @@ Bold/SemiBold** for body, **Builder Mono** for numbers that tick (speed, cash).
 9. Dribbble, "Disney principles of animation in UI interactions": https://dribbble.com/stories/2020/07/27/disney-principles-of-animation-ui-interactions
 10. Game Developer, "Instant game feel – springs explained": https://gamedeveloper.com/game-platforms/instant-game-feel---springs-explained
 11. Game Developer, "6 mistakes that'll drain the juice out of your game": https://gamedeveloper.com/design/6-mistakes-that-ll-drain-the-juice-out-of-your-game
+
+## Sound credits
+
+UI sounds: "Material Design sound resources" by Google, licensed under CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/), used from the Roblox Creator Store with pitch and
+volume changes. The two whooshes are from Roblox's own UI sound pack.

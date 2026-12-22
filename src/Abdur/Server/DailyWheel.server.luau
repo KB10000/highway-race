@@ -51,10 +51,12 @@ local function spinsOf(saved: Saved): number
 	return (if saved.freeUsed then 0 else 1) + saved.extra
 end
 
-local function grant(player: Player, slice: WheelMath.Slice, saved: Saved): string
+-- Gives the prize. Returns its text and, for cash, the amount rolled.
+local function grant(player: Player, slice: WheelMath.Slice, saved: Saved): (string, number?)
 	if slice.kind == "Cash" then
-		Contract.AwardCash(player, slice.amount, "Wheel")
-		return `${slice.amount} cash`
+		local amount = WheelMath.rollCash(slice, random:NextNumber())
+		Contract.AwardCash(player, amount, "Wheel")
+		return `${amount} cash`, amount
 	elseif slice.kind == "Spin" then
 		saved.extra += 1
 		return "One more spin"
@@ -111,12 +113,13 @@ local function spin(player: Player): { [string]: any }
 		end
 		local slices = WheelMath.layout(saved.day)
 		local index = WheelMath.pick(slices, random:NextNumber())
-		local text = grant(player, slices[index], saved)
+		local text, amount = grant(player, slices[index], saved)
 		Progression.SetSaved(player, SAVE_KEY, saved :: any)
 		result = {
 			ok = true,
 			index = index,
 			text = text,
+			amount = amount,
 			spins = spinsOf(saved),
 			secondsLeft = WheelMath.secondsLeft(os.time()),
 		}
