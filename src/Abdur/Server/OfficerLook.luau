@@ -1,6 +1,6 @@
 --!strict
 -- What the police / SWAT / army people look like (dressed onto NpcRigs' plain R15 rigs):
--- ten different people (skin, hair, facial hair, build) shared out so a group never repeats
+-- ten different people (skin, hair, build; no beards: they looked stuck on) shared out so a group never repeats
 -- until everyone has been used, plus each agency's hat, uniform gear and gun. All plain
 -- welded parts, no catalog assets.
 --   OfficerLook.Next(outfit)                    - the next person for that agency
@@ -14,7 +14,6 @@ export type Look = {
 	skin: Color3,
 	hair: Color3,
 	style: string, -- "Short" | "Fade" | "Bun" | "Ponytail" | "Long"
-	face: string?, -- "Moustache" | "Beard" | "Goatee"
 	shades: boolean?,
 	build: string, -- NpcRigs' body shapes: "Slim" | "Regular" | "Broad"
 }
@@ -25,16 +24,16 @@ local INK, STEEL = Color3.fromRGB(24, 26, 32), Color3.fromRGB(62, 66, 76)
 local SILVER, GOLD = Color3.fromRGB(214, 222, 234), Color3.fromRGB(240, 186, 62)
 
 local LOOKS: { Look } = {
-	{ skin = Color3.fromRGB(241, 200, 165), hair = BROWN, style = "Short", face = "Moustache", build = "Broad" },
+	{ skin = Color3.fromRGB(241, 200, 165), hair = BROWN, style = "Short", build = "Broad" },
 	{ skin = Color3.fromRGB(246, 212, 182), hair = BLONDE, style = "Bun", build = "Slim" },
-	{ skin = Color3.fromRGB(112, 72, 48), hair = BLACK, style = "Fade", face = "Goatee", build = "Regular" },
+	{ skin = Color3.fromRGB(112, 72, 48), hair = BLACK, style = "Fade", build = "Regular" },
 	{ skin = Color3.fromRGB(220, 170, 128), hair = BLACK, style = "Short", shades = true, build = "Regular" },
 	{ skin = Color3.fromRGB(176, 120, 82), hair = BLACK, style = "Ponytail", build = "Slim" },
-	{ skin = Color3.fromRGB(250, 214, 188), hair = GINGER, style = "Short", face = "Beard", build = "Broad" },
+	{ skin = Color3.fromRGB(250, 214, 188), hair = GINGER, style = "Short", build = "Broad" },
 	{ skin = Color3.fromRGB(230, 182, 142), hair = BROWN, style = "Long", build = "Slim" },
-	{ skin = Color3.fromRGB(236, 192, 158), hair = GREY, style = "Fade", face = "Moustache", shades = true, build = "Broad" },
+	{ skin = Color3.fromRGB(236, 192, 158), hair = GREY, style = "Fade", shades = true, build = "Broad" },
 	{ skin = Color3.fromRGB(132, 86, 58), hair = BLACK, style = "Bun", build = "Slim" },
-	{ skin = Color3.fromRGB(205, 152, 110), hair = BROWN, style = "Fade", face = "Beard", build = "Regular" },
+	{ skin = Color3.fromRGB(205, 152, 110), hair = BROWN, style = "Fade", build = "Regular" },
 }
 
 local TURN = CFrame.Angles(0, 0, math.pi / 2) -- stands a cylinder (axis X) upright
@@ -148,19 +147,6 @@ local function hairAndFace(head: BasePart, look: Look, covered: boolean, masked:
 		on("HairTail", Vector3.new(0.42, 0.95, 0.36), 0, -0.2, 0.7, nil, "Ball")
 	elseif look.style == "Long" then
 		on("HairLength", Vector3.new(1, 0.72, 0.22), 0, -0.2, 0.46)
-	end
-	if look.face == "Moustache" or look.face == "Beard" then
-		for _, side in { -1, 1 } do
-			on("Moustache", Vector3.new(0.2, 0.07, 0.06), side * 0.09, -0.1, -0.5, side * 0.22)
-		end
-	end
-	if look.face == "Beard" then
-		on("Beard", Vector3.new(0.7, 0.2, 0.14), 0, -0.4, -0.42)
-		for _, side in { -1, 1 } do
-			on("BeardSide", Vector3.new(0.08, 0.5, 0.42), side * 0.45, -0.2, -0.14)
-		end
-	elseif look.face == "Goatee" then
-		on("Goatee", Vector3.new(0.26, 0.17, 0.08), 0, -0.36, -0.48)
 	end
 	if look.shades then
 		for _, side in { -1, 1 } do
