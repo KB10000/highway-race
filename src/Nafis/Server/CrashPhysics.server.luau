@@ -33,6 +33,7 @@ local ARMORED_WRECK_MPH = 110
 local TOUGH_WRECK_MPH = 70
 local TOUGH_BLAST_FALLOFF = 0.6
 local PUSH = 0.62 -- share of the relative impact velocity passed into the wreck
+local HEAVY_LENGTH, HEAVY_PUSH = 20, 0.3 -- trucks and buses (longer than this, studs) are shoved less
 local WRECK_PHYSICS = PhysicalProperties.new(0.8, 0.4, 0.15, 1, 1) -- skids on a good way, barely bounces
 
 local random = Random.new()
@@ -392,7 +393,8 @@ Contract.Implement("WreckCar", function(model: Model, impact: Vector3)
 	local mph = Units.StudsPerSecondToMph(relative.Magnitude)
 	-- Thrown along with the hit, lifted and rolled when it was very fast.
 	local lift = if mph > 90 then math.min((mph - 90) * 0.18, 26) else 0
-	primary.AssemblyLinearVelocity = base + relative * PUSH + Vector3.new(0, lift, 0)
+	local push = if model:GetExtentsSize().Z > HEAVY_LENGTH then HEAVY_PUSH else PUSH
+	primary.AssemblyLinearVelocity = base + relative * push + Vector3.new(0, lift, 0)
 	local spin = math.min(relative.Magnitude * 0.045, 7)
 	local roll = if mph > 110 then math.min((mph - 110) * 0.07, 9) else random:NextNumber(-0.4, 0.4)
 	local localSpin = Vector3.new(

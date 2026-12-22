@@ -665,7 +665,7 @@ local function bounce(current: Active, hit: BasePart, otherVelocity: Vector3, no
 	local other = carModelOf(hit)
 	local share = 0 -- walls, barriers and cars hit too softly don't move
 	if other and mph >= movesAt(other) + 3 then
-		share = if other:GetExtentsSize().Z > 25 then 0.35 else 1 -- trucks weigh about three cars
+		share = if other:GetExtentsSize().Z > 20 then 0.35 else 1 -- trucks weigh about three cars
 		if not CollectionService:HasTag(other, Contract.Tags.PlayerCar) then
 			passThrough(current, other)
 		end
@@ -695,6 +695,7 @@ local function deflect(current: Active, normal: Vector3, closingMph: number)
 	flat = flat.Unit
 	current.speed *= CarPhysicsMath.glanceKeep(closingMph, CRASH.GlanceLossPerMph, CRASH.GlanceMinKeep)
 	local rate = CarPhysicsMath.deflectYaw(flat.X, flat.Z, normal.X, normal.Z, CRASH.DeflectGain, CRASH.DeflectMaxRate)
+		* math.clamp((math.abs(current.speed) - 8) / 30, 0, 1) -- a car that has all but stopped doesn't turn by itself
 	if rate ~= 0 then
 		current.deflectRate = if current.speed >= 0 then rate else -rate
 		current.deflectUntil = os.clock() + CRASH.DeflectTime

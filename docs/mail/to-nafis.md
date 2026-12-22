@@ -2249,3 +2249,8 @@ Needs reply: no
 - Wanted stars: 5 in the row. Stars 6-7 open after 60 s at 5 stars (Config.Police.LateStarsAfter). The row shows only while police, a helicopter, a tank or the UFO are on you. WantedState has two new fields: threat and lateStars.
 - Git is behind the live place for CarCamera, CarController, PlayerCars, Escalation and Hud too. I pushed only my own lines, so do not sync those files from git over the live place.
 Needs reply: no
+
+## 2026-12-22 18:51 Crash feel: trucks are heavy
+- CrashPhysics shoves models longer than 20 studs less (HEAVY_PUSH), and CarController treats them as about three cars, so hitting a truck nearly stops you.
+- CarController: a car that has all but stopped against something no longer turns by itself.
+Needs reply: no
