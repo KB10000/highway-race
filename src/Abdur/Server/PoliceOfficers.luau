@@ -2,7 +2,8 @@
 -- Officers on foot (play-test 2026-11-15): once the police have you boxed in and you
 -- keep slipping out, the next time they surround you an officer jumps out of a parked
 -- cruiser and opens fire on your car. Shots are tracers + sparks (no gore); hits slow
--- the car a little and enough of them shoot the tyres out (Contract.BlowTyres). The
+-- the car a little, and about one officer in three gets the tyres (Contract.BlowTyres;
+-- pistols have stormtrooper aim: Config.Police.Pistol*, OfficerTyreChance). The
 -- officer gets back in when you're far away or after a while, and the cruiser drives on.
 -- Police.luau decides when (PoliceMath-free rules here are simple and tunable in
 -- Config.Police: Officer*). The officer is a living NPC (Server/PoliceNpcs): it turns,
@@ -29,8 +30,9 @@ export type Officer = {
 	cruiser: Model,
 	deployedAt: number,
 	nextShot: number,
+	shots: number,
 	hits: number,
-	tyresShot: boolean,
+	tyreShot: number?, -- the shot that gets the tyres (nil: not this officer, or done)
 }
 
 local PoliceOfficers = {}
@@ -65,8 +67,11 @@ function PoliceOfficers.Deploy(cruiser: Model, target: Vector3, parent: Instance
 		cruiser = cruiser,
 		deployedAt = now,
 		nextShot = now + PoliceConfig.OfficerFirstShotDelay,
+		shots = 0,
 		hits = 0,
-		tyresShot = false,
+		tyreShot = if random:NextNumber() < PoliceConfig.OfficerTyreChance
+			then random:NextInteger(PoliceConfig.OfficerTyreShot[1], PoliceConfig.OfficerTyreShot[2])
+			else nil,
 	}
 end
 
@@ -93,21 +98,25 @@ function PoliceOfficers.Update(officer: Officer, player: Player, playerBody: Bas
 	officer.nextShot = now + random:NextNumber(interval[1], interval[2])
 	-- Harder to hit a fast car further away.
 	local mph = Units.StudsPerSecondToMph(playerBody.AssemblyLinearVelocity.Magnitude)
-	local chance = math.clamp(
-		PoliceConfig.OfficerHitChance - mph / 220 - distance / 400,
-		PoliceConfig.OfficerMinHitChance,
-		PoliceConfig.OfficerHitChance
-	)
-	local hit = random:NextNumber() < chance
+	local rifle = NpcRigs.HasRifle(officer.model)
+	local best = if rifle then PoliceConfig.OfficerHitChance else PoliceConfig.PistolHitChance
+	local worst = if rifle then PoliceConfig.OfficerMinHitChance else PoliceConfig.PistolMinHitChance
+	local chance = math.clamp(best - mph / 220 - distance / 400, worst, best)
+	officer.shots += 1
+	local tyreShot = officer.tyreShot
+	local tyres = tyreShot ~= nil and officer.shots >= tyreShot and mph < PoliceConfig.OfficerTyreMaxMph
+	local hit = tyres or random:NextNumber() < chance
 	local _, height = officer.model:GetBoundingBox()
+	NpcRigs.Recoil(officer.model)
 	local muzzle = NpcRigs.Muzzle(officer.model) or origin + Vector3.new(0, height.Y * 0.3, 0)
 	local aim = playerBody.Position
+	local wide = if rifle then 6 else PoliceConfig.PistolMissSpread
 	local endPoint = if hit
 		then aim + Vector3.new(random:NextNumber(-1.5, 1.5), random:NextNumber(-0.5, 0.8), random:NextNumber(-1.5, 1.5))
 		else aim + (aim - muzzle).Unit * random:NextNumber(4, 12) + Vector3.new(
-			random:NextNumber(-6, 6),
-			random:NextNumber(-1, 3),
-			random:NextNumber(-6, 6)
+			random:NextNumber(-wide, wide),
+			random:NextNumber(-1, wide / 2),
+			random:NextNumber(-wide, wide)
 		)
 	local parent = officer.model.Parent :: Instance
 	PoliceNpcs.Tracer(muzzle, endPoint, parent)
@@ -118,8 +127,8 @@ function PoliceOfficers.Update(officer: Officer, player: Player, playerBody: Bas
 		player:SetAttribute("AbdurOfficerHits", (tonumber(player:GetAttribute("AbdurOfficerHits")) or 0) + 1)
 		Contract.SlowCar(player, PoliceConfig.OfficerHitSpeedKeep)
 		Lethal.Hurt(player, PoliceConfig.OfficerHitDamage, "POLICE") -- enough hits destroy the car
-		if not officer.tyresShot and officer.hits >= PoliceConfig.OfficerHitsToBlowTyres then
-			officer.tyresShot = true
+		if tyres then
+			officer.tyreShot = nil
 			Contract.BlowTyres(player)
 		end
 	end

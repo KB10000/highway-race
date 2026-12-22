@@ -1,7 +1,7 @@
 --!strict
--- Daily prize wheel (Abdur 2026-12-18, rebuilt 2026-12-22). Pops up over the loading screen
--- (DisplayOrder above its 100) as soon as the save is in, so there is something to do while
--- the city loads, and stays up over the menu until the player spins or closes it. A "SPIN"
+-- Daily prize wheel (Abdur 2026-12-18, rebuilt 2026-12-22). Pops up once the player
+-- has loaded in: past the loading screen and the menu, spawned in the city, standing still
+-- (never over the loading screen; Abdur 2026-12-22). It stays until they spin or close it. A "SPIN"
 -- menu button brings it back while a spin is left. The server (Server/DailyWheel) picks the
 -- prize and rolls the cash; this only draws today's wheel (Shared/WheelMath) and spins it to
 -- the slice it is told.
@@ -120,7 +120,7 @@ local gui = make("ScreenGui", {
 	Name = "AbdurWheel",
 	IgnoreGuiInset = true,
 	ResetOnSpawn = false,
-	DisplayOrder = 110, -- over the loading screen (100)
+	DisplayOrder = 110, -- over the HUD and its panels
 	Enabled = false,
 	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 })
@@ -1518,9 +1518,42 @@ menuButton.Activated:Connect(open)
 
 gui.Parent = player:WaitForChild("PlayerGui")
 refresh()
-if spins > 0 then
-	open()
+-- In the city and free to look at a wheel: no loading screen, menu, spawn fade, other panel or
+-- death camera, and not driving.
+local function loadedIn(): boolean
+	for _, attr in { "InMenu", "InTuning", "AbdurPanelOpen", "DeathCameraActive" } do
+		if player:GetAttribute(attr) then
+			return false
+		end
+	end
+	local screens = player:WaitForChild("PlayerGui")
+	if not player:GetAttribute("Loaded") or screens:FindFirstChild("LoadingScreen") then
+		return false
+	end
+	local fade = screens:FindFirstChild("LobbyFade") -- Nafis's black over each spawn
+	local black = fade and fade:FindFirstChildWhichIsA("Frame")
+	if black and black.BackgroundTransparency < 0.95 then
+		return false
+	end
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	return root ~= nil and root:IsA("BasePart") and root.AssemblyLinearVelocity.Magnitude < 8
 end
+
+-- Today's pop-up, once: after a calm second and a half in the city.
+task.spawn(function()
+	local calm = 0
+	while calm < 1.5 do
+		local waited = task.wait(0.25)
+		calm = if loadedIn() then calm + waited else 0
+		if gui.Enabled then
+			return -- already opened from the menu button
+		end
+	end
+	if spins > 0 then
+		open()
+	end
+end)
 
 -- Countdown and the 00:00 UTC rollover; only ticks while the wheel is on screen or a new
 -- day is due.

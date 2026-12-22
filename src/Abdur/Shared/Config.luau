@@ -1567,7 +1567,13 @@ Config.Police = {
 	OfficerHitChance = 0.55, -- standing still, point blank
 	OfficerMinHitChance = 0.08,
 	OfficerHitSpeedKeep = 0.94, -- each hit (Contract.SlowCar)
-	OfficerHitsToBlowTyres = 4, -- per officer, once
+	OfficerTyreChance = 0.5, -- chance that an officer shoots your tyres out (rolled once each)
+	OfficerTyreShot = { 4, 9 }, -- which of their shots does it (they fire about 15)
+	OfficerTyreMaxMph = 60, -- never on a car faster than this: they wait for a slower moment
+	-- Pistols (county, sheriff, state; SWAT and army carry rifles): stormtrooper aim.
+	PistolHitChance = 0.15, -- standing still, point blank
+	PistolMinHitChance = 0.03,
+	PistolMissSpread = 11, -- studs a miss goes wide (rifles: 6)
 	OfficerGiveUpDistance = 220, -- gets back in when you are this far away
 	OfficerMaxTime = 12, -- seconds out of the car at most
 	OfficerCooldown = 6, -- seconds before that cruiser can deploy again

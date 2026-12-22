@@ -2204,3 +2204,7 @@ Needs reply: no
 - Config.MysteryBox.Pity Legendary went from 200 to 100 (Abdur's call). Saved counters carry over. Epic+ (40), Singularity (2000), nitro and paint crates are unchanged.
 - In the live place and in git. Not published.
 Needs reply: no
+
+## 2026-12-22 14:48 Police officers: varied looks, animations, pistol aim; daily wheel timing
+On "abdur", src/Abdur only. Officers now come in ten looks per force with uniforms (Server/OfficerLook), they move, aim two-handed and recoil. Pistols mostly miss; each officer who gets out has a 50% chance to call Contract.BlowTyres. The daily wheel now waits until the player is in the city: it reads your "Loaded" and "InMenu" attributes and the black Frame in your LobbyFade gui, so please tell me if you rename those.
+Needs reply: no

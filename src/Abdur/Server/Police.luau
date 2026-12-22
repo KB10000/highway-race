@@ -1560,20 +1560,28 @@ local function busted(player: Player, chase: Chase)
 	local stars = chase.stars
 	local lost = Scoring.LoseRun(player)
 	local taken = takeBustCash(player, stars)
-	-- The arrest: an officer steps up to the driver's door while the BUSTED card shows.
+	-- The arrest: an officer steps up to the driver's door, gun raised, while the BUSTED card
+	-- shows. They wear the uniform of the nearest cruiser's agency and are alive like the rest
+	-- (Server/PoliceNpcs).
 	local _, playerBody = getPlayerBody(player)
-	if playerBody and PropBuilder.FindProp("PoliceOfficerStanding") then
+	if playerBody then
 		local at = playerBody.Position - playerBody.CFrame.RightVector * 6.5
 		local ground = Vector3.new(at.X, playerBody.Position.Y - PoliceCarBuilder.Size.Y / 2, at.Z)
-		local officer = PropBuilder.Build(
-			"PoliceOfficerStanding",
-			CFrame.lookAt(ground, Vector3.new(playerBody.Position.X, ground.Y, playerBody.Position.Z)),
-			"Flat",
-			CONE_FALLBACK
-		)
+		local stand = CFrame.lookAt(ground, Vector3.new(playerBody.Position.X, ground.Y, playerBody.Position.Z))
+		local outfit, nearest = guardOutfit(chase), math.huge
+		for _, cruiser in chase.cruisers do
+			local distance = (cruiser.body.Position - playerBody.Position).Magnitude
+			if distance < nearest then
+				outfit, nearest = cruiser.agency, distance
+			end
+		end
+		local officer = NpcRigs.Standing(outfit, stand, true)
+			or PropBuilder.Build("PoliceOfficerFallback", stand, "Flat", CONE_FALLBACK)
+		officer.Name = "ArrestingOfficer"
 		officer.Parent = getFolder()
+		PoliceNpcs.Register(officer, { kind = "Officer", target = player })
 		task.delay(PoliceConfig.BustLinger, function()
-			officer:Destroy()
+			PoliceNpcs.Discard(officer)
 		end)
 	end
 	clearChase(player, chase, PoliceConfig.BustLinger)

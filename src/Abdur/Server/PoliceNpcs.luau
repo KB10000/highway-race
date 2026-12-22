@@ -1,7 +1,8 @@
 --!strict
 -- Police on foot as living NPCs (Abdur's list item 3, 2026-11-24): roadblock and spike
 -- strip guards and officers out of their cars are normal Roblox characters (NpcRigs) that
---   * play the stock R15 idle / run / fall animations,
+--   * play the stock R15 animations: breathing, glancing round, pointing, walking, running,
+--   * keep shifting their feet and never stand frozen (fidget), and kick with each shot,
 --   * turn to face the player, raise their gun and (guards) open fire in range,
 --   * dive aside or run when a car speeds at them (not always in time),
 --   * are knocked flying as a ragdoll when hit: by a player's car, the Prism laser
@@ -34,8 +35,14 @@ local Units = Contract.Units
 local ANIMATIONS = {
 	Idle = "rbxassetid://507766388",
 	Run = "rbxassetid://507767714",
+	Walk = "rbxassetid://507777826",
+	Look = "rbxassetid://507766666", -- glances around, shifts weight
+	Point = "rbxassetid://507770453", -- "you, stop!"
 	Fall = "rbxassetid://507767968",
 }
+local GESTURES = { Look = true, Point = true } -- played once, over the idle
+local STEP_SPEED = 3.2 -- studs a second, shifting position
+local STEP_RANGE = 1.6 -- studs from their post (they never wander into the props around them)
 local RAGDOLL_GROUP = "PoliceRagdoll"
 local TRACER_COLOR = Color3.fromRGB(255, 220, 120)
 local TURN_RATE = 7 -- radians a second
@@ -75,6 +82,10 @@ type Npc = {
 	aiming: boolean,
 	nextShot: number,
 	nextReact: number,
+	home: Vector3, -- the post they shift around
+	stepTo: Vector3?, -- walking there now (from `from`, since `stepAt`)
+	stepAt: number,
+	nextFidget: number,
 }
 
 local PoliceNpcs = {}
@@ -117,6 +128,9 @@ local function play(npc: Npc, name: string?)
 	local track = name and npc.tracks[name]
 	if track then
 		track:Play(0.2)
+		if name == "Walk" then
+			track:AdjustSpeed(0.7)
+		end
 	end
 end
 
@@ -124,6 +138,14 @@ local function setAim(npc: Npc, aiming: boolean)
 	if npc.aiming ~= aiming then
 		npc.aiming = aiming
 		NpcRigs.Aim(npc.model, aiming)
+		if aiming then
+			for name in GESTURES do
+				local track = npc.tracks[name]
+				if track then
+					track:Stop(0.1)
+				end
+			end
+		end
 	end
 end
 
@@ -242,8 +264,11 @@ function PoliceNpcs.Register(model: Model, options: Options): boolean
 			return (animator :: Animator):LoadAnimation(animation(name))
 		end)
 		if ok and track then
-			track.Looped = name ~= "Fall"
-			track.Priority = if name == "Idle" then Enum.AnimationPriority.Idle else Enum.AnimationPriority.Movement
+			track.Looped = name ~= "Fall" and not GESTURES[name]
+			track.Priority = if name == "Idle"
+				then Enum.AnimationPriority.Idle
+				elseif GESTURES[name] then Enum.AnimationPriority.Action
+				else Enum.AnimationPriority.Movement
 			tracks[name] = track
 		end
 	end
@@ -267,9 +292,13 @@ function PoliceNpcs.Register(model: Model, options: Options): boolean
 		modeAt = os.clock(),
 		from = pivot.Position,
 		to = pivot.Position,
-		aiming = false,
+		aiming = model:FindFirstChild("AimHold", true) ~= nil, -- NpcRigs.Standing may have raised it
 		nextShot = os.clock() + random:NextNumber(1, 2),
 		nextReact = 0,
+		home = groundBelow(feet, model) or feet,
+		stepTo = nil,
+		stepAt = 0,
+		nextFidget = os.clock() + random:NextNumber(0.3, 2.5), -- a group never moves in step
 	}
 	npcs[model] = npc
 	count += 1
@@ -348,6 +377,7 @@ function PoliceNpcs.Kill(model: Model, impulse: Vector3, killer: Player?)
 	for _, track in npc.tracks do
 		track:Stop(0)
 	end
+	NpcRigs.Aim(model, false) -- arms off the gun, or they stay stiff on the ground
 	-- Joints become loose ball sockets; the limbs collide with the road. Description-built
 	-- rigs pose with AnimationConstraints and already carry the ball sockets: switch the
 	-- animated joints off (the Root stays, keeping the hip on the root part). Classic
@@ -380,7 +410,7 @@ function PoliceNpcs.Kill(model: Model, impulse: Vector3, killer: Player?)
 		if part:IsA("BasePart") then
 			part.Anchored = false
 			part.CollisionGroup = RAGDOLL_GROUP
-			if part ~= npc.root and not part:FindFirstChildOfClass("WeldConstraint") then
+			if part ~= npc.root and not part:FindFirstChildOfClass("Weld") then
 				part.CanCollide = true
 			end
 		end
@@ -583,20 +613,22 @@ local function guardShoot(npc: Npc, info: CarInfo, now: number)
 	local interval = PoliceConfig.NpcGuardShotInterval
 	npc.nextShot = now + random:NextNumber(interval[1], interval[2])
 	local mph = Units.StudsPerSecondToMph(info.velocity.Magnitude)
-	local chance = math.clamp(
-		PoliceConfig.NpcGuardHitChance - mph / 220 - distance / 400,
-		PoliceConfig.OfficerMinHitChance,
-		PoliceConfig.NpcGuardHitChance
-	)
+	-- Pistols have stormtrooper aim (Config.Police.Pistol*); SWAT and army rifles don't.
+	local rifle = NpcRigs.HasRifle(npc.model)
+	local best = if rifle then PoliceConfig.NpcGuardHitChance else PoliceConfig.PistolHitChance
+	local worst = if rifle then PoliceConfig.OfficerMinHitChance else PoliceConfig.PistolMinHitChance
+	local wide = if rifle then 6 else PoliceConfig.PistolMissSpread
+	local chance = math.clamp(best - mph / 220 - distance / 400, worst, best)
 	local hit = random:NextNumber() < chance
+	NpcRigs.Recoil(npc.model)
 	local muzzle = NpcRigs.Muzzle(npc.model) or npc.root.Position + Vector3.new(0, 1.2, 0)
 	local aim = info.body.Position
 	local endPoint = if hit
 		then aim + Vector3.new(random:NextNumber(-1.5, 1.5), random:NextNumber(-0.5, 0.8), random:NextNumber(-1.5, 1.5))
 		else aim + (aim - muzzle).Unit * random:NextNumber(4, 12) + Vector3.new(
-			random:NextNumber(-6, 6),
-			random:NextNumber(-1, 3),
-			random:NextNumber(-6, 6)
+			random:NextNumber(-wide, wide),
+			random:NextNumber(-1, wide / 2),
+			random:NextNumber(-wide, wide)
 		)
 	local parent = npc.model.Parent or workspace
 	PoliceNpcs.Tracer(muzzle, endPoint, parent)
@@ -611,9 +643,45 @@ end
 local function setMode(npc: Npc, mode: Mode, now: number)
 	npc.mode = mode
 	npc.modeAt = now
+	npc.stepTo = nil
 	if mode == "Guard" then
 		-- Back on their feet after a dive or a run: stand on the road where they ended up.
 		npc.ground = groundBelow(npc.ground, npc.model) or npc.ground
+		npc.home = npc.ground
+	end
+end
+
+-- Something small every few seconds: a couple of steps around their post, a glance about,
+-- or pointing at the driver. With the gun up they only shift their feet.
+local function fidget(npc: Npc, now: number, watching: boolean)
+	if npc.stepTo or now < npc.nextFidget then
+		return
+	end
+	npc.nextFidget = now + random:NextNumber(1.8, 4.5)
+	if npc.aiming or random:NextNumber() < 0.45 then
+		local angle = random:NextNumber(0, 2 * math.pi)
+		local spot = npc.home + Vector3.new(math.cos(angle), 0, math.sin(angle)) * random:NextNumber(0.7, 1) * STEP_RANGE
+		local way = flat(spot - npc.ground)
+		if way.Magnitude < 0.6 then
+			return
+		end
+		for _, other in npcs do
+			if other ~= npc and flat((other.stepTo or other.ground) - spot).Magnitude < 3.2 then
+				return -- somebody is standing there
+			end
+		end
+		groundParams.FilterDescendantsInstances = { npc.model }
+		if workspace:Raycast(npc.root.Position, way + way.Unit * 1.2, groundParams) then
+			return -- a car or a wall is in the way
+		end
+		npc.from = npc.ground
+		npc.stepTo = groundBelow(spot, npc.model) or spot
+		npc.stepAt = now
+	else
+		local track = npc.tracks[if watching and random:NextNumber() < 0.6 then "Point" else "Look"]
+		if track then
+			track:Play(0.25)
+		end
 	end
 end
 
@@ -656,14 +724,24 @@ local function face(npc: Npc, cars: { CarInfo }, dt: number, now: number)
 		npc.yaw += turn
 		local wanted = wantedCheck(info.player)
 		setAim(npc, wanted or npc.kind == "Officer")
+		fidget(npc, now, true)
 		if npc.kind == "Guard" and math.abs(delta) < 0.35 then
 			guardShoot(npc, info, now)
 		end
-		if math.abs(turn) < 1e-4 and (npc.root.Position - npc.lastSet).Magnitude < 0.01 then
+		if not npc.stepTo and math.abs(turn) < 1e-4 and (npc.root.Position - npc.lastSet).Magnitude < 0.01 then
 			return -- already facing it: no need to move the root this frame
 		end
 	else
 		setAim(npc, npc.kind == "Officer")
+		fidget(npc, now, false)
+	end
+	local spot = npc.stepTo
+	if spot then
+		local alpha = math.min((now - npc.stepAt) * STEP_SPEED / math.max((spot - npc.from).Magnitude, 0.1), 1)
+		npc.ground = npc.from:Lerp(spot, alpha)
+		if alpha >= 1 then
+			npc.stepTo = nil
+		end
 	end
 	place(npc, npc.ground, npc.standHeight)
 end
@@ -676,6 +754,8 @@ local function step(npc: Npc, cars: { CarInfo }, dt: number, now: number, thinkN
 		npc.ground += moved
 		npc.from += moved
 		npc.to += moved
+		npc.home += moved
+		npc.stepTo = npc.stepTo and npc.stepTo + moved
 	end
 	local hitBy = runOverBy(npc, cars, dt)
 	if hitBy then
@@ -685,14 +765,14 @@ local function step(npc: Npc, cars: { CarInfo }, dt: number, now: number, thinkN
 	end
 	local elapsed = now - npc.modeAt
 	if thinkNow then
-		NpcRigs.Aim(npc.model, npc.aiming) -- keeps the arm right if the humanoid rebuilt its joints
+		NpcRigs.Aim(npc.model, npc.aiming) -- keeps the arms right if the humanoid rebuilt its joints
 	end
 	if npc.mode == "Guard" then
 		if thinkNow then
 			think(npc, cars, now)
 		end
 		if npc.mode == "Guard" then
-			play(npc, "Idle")
+			play(npc, if npc.stepTo then "Walk" else "Idle")
 			face(npc, cars, dt, now)
 		end
 	elseif npc.mode == "Stunned" then
