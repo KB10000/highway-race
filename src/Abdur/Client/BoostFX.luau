@@ -10,8 +10,7 @@
 --   only) to show a variant on your own car while you look at it, boosting or not.
 --   On your own screen while you boost: streaks of light rushing out from the centre in
 --   your colour and a small camera hum (Nafis's controller does the FOV kick).
--- Particle budget per boosting car: two flame emitters (90/s, ~0.25 s) + one effect emitter
--- (at most 40/s). The screen part respects the "Screen flashes + police lights" setting.
+-- The two outlets share a particle budget. Detailed ribbons are local and distance-limited.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -24,7 +23,7 @@ local Config = require(AbdurShared:WaitForChild("Config"))
 local Names = require(AbdurShared:WaitForChild("Names"))
 local NitroSpecials = require(script.Parent:WaitForChild("NitroSpecials"))
 
-local LINES = 26
+local LINES = 34
 local SHAKE = 0.06
 local PREVIEW_ATTRIBUTE = "AbdurBoostPreview"
 
@@ -49,6 +48,19 @@ type Extra = {
 	world: boolean, -- false: the particles ride with the car
 }
 local EXTRAS: { [string]: Extra } = {
+	Flame = {
+		texture = SPARKLES,
+		rate = 24,
+		life = { 0.25, 0.5 },
+		speed = { 9, 17 },
+		size = { 0.34, 0 },
+		spread = 16,
+		accel = Vector3.new(0, 4, 0),
+		light = 1,
+		transparency = 0,
+		color = "both",
+		world = true,
+	},
 	Fire = {
 		texture = EMBERS,
 		rate = 28,
@@ -92,10 +104,11 @@ local EXTRAS: { [string]: Extra } = {
 	},
 	Toxic = {
 		texture = SMOKE,
-		rate = 12,
-		life = { 0.8, 1.2 },
-		speed = { 2, 4 },
-		size = { 1, 3 },
+		rate = 22,
+		life = { 0.7, 1.2 },
+		speed = { 3, 7 },
+		size = { 0.9, 3.4 },
+		rotSpeed = 70,
 		spread = 30,
 		accel = Vector3.new(0, 4, 0),
 		light = 0.35,
@@ -228,6 +241,8 @@ type CarFX = {
 	car: Model,
 	flameCore: ParticleEmitter,
 	flameEdge: ParticleEmitter,
+	core2: ParticleEmitter,
+	edge2: ParticleEmitter,
 	extra: ParticleEmitter,
 	trails: { Trail },
 	light: PointLight,
@@ -239,7 +254,7 @@ type CarFX = {
 }
 
 -- Showpiece effects (Client/NitroSpecials) only on cars this close to the camera.
-local SPECIAL_RANGE = 450
+local SPECIAL_RANGE = 235
 local SETTLE = 0.7
 
 local BoostFX = {}
@@ -282,16 +297,31 @@ local function makeFX(car: Model): CarFX?
 	if not body then
 		return nil
 	end
-	local _, size = car:GetBoundingBox()
+	local pivot, size = car:GetBoundingBox()
+	local centre = body.CFrame:PointToObjectSpace(pivot.Position)
 	local halfLength = math.max(size.X, size.Z) / 2
 	local halfWidth = math.min(size.X, size.Z) / 2
 	-- Rear centre (front = -Z in the car's space) and both rear corners.
 	local rear = Instance.new("Attachment")
 	rear.Name = "AbdurBoostRear"
-	rear.Position = Vector3.new(0, -size.Y * 0.15, halfLength)
+	rear.Position = Vector3.new(0, centre.Y - size.Y * 0.276, centre.Z + halfLength - 0.12)
 	rear.Orientation = Vector3.new(0, 0, 0)
 	rear.Parent = body
-	local function emitter(sizeStart: number, speed: number, life: number, light: number): ParticleEmitter
+	local function outlet(side: number): Attachment
+		local a = Instance.new("Attachment")
+		a.Name = "NitroOutlet"
+		a.Position = rear.Position + Vector3.new(side * math.clamp(halfWidth * 0.61, 1.15, 2.45), 0, 0)
+		a.Parent = body
+		return a
+	end
+	local left, right = outlet(-1), outlet(1)
+	local function emitter(
+		port: Attachment,
+		sizeStart: number,
+		speed: number,
+		life: number,
+		light: number
+	): ParticleEmitter
 		local e = Instance.new("ParticleEmitter")
 		e.Texture = "rbxasset://textures/particles/fire_main.dds"
 		e.EmissionDirection = Enum.NormalId.Back
@@ -302,10 +332,10 @@ local function makeFX(car: Model): CarFX?
 		e.Lifetime = NumberRange.new(life * 0.7, life)
 		e.Speed = NumberRange.new(speed * 0.8, speed)
 		e.SpreadAngle = Vector2.new(8, 8)
-		e.Rate = 90
+		e.Rate = 44
 		e.LockedToPart = true
 		e.Enabled = false
-		e.Parent = rear
+		e.Parent = port
 		return e
 	end
 	local extra = Instance.new("ParticleEmitter")
@@ -317,27 +347,44 @@ local function makeFX(car: Model): CarFX?
 	local trails = {}
 	for _, side in { -1, 1 } do
 		local a0 = Instance.new("Attachment")
-		a0.Position = Vector3.new(side * halfWidth * 0.8, 0.1, halfLength - 0.3)
+		a0.Position = Vector3.new(side * halfWidth * 0.8, rear.Position.Y + 0.81, rear.Position.Z - 0.33)
 		a0.Parent = body
 		local a1 = Instance.new("Attachment")
-		a1.Position = Vector3.new(side * halfWidth * 0.8, -0.5, halfLength - 0.3)
+		a1.Position = Vector3.new(side * halfWidth * 0.8, rear.Position.Y + 0.54, rear.Position.Z - 0.33)
 		a1.Parent = body
 		local trail = Instance.new("Trail")
 		trail.Attachment0 = a0
 		trail.Attachment1 = a1
-		trail.Lifetime = 0.45
+		trail.Lifetime = 0.204
+		trail.MaxLength = 26
+		trail.MinLength = 0.08
+		trail.WidthScale = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.86),
+			NumberSequenceKeypoint.new(0.12, 1),
+			NumberSequenceKeypoint.new(0.7, 0.29),
+			NumberSequenceKeypoint.new(1, 0.01),
+		})
 		trail.LightEmission = 1
 		trail.FaceCamera = true
-		trail.Transparency = NumberSequence.new(0.2, 1)
+		trail.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.27),
+			NumberSequenceKeypoint.new(0.22, 0.41),
+			NumberSequenceKeypoint.new(0.76, 0.87),
+			NumberSequenceKeypoint.new(1, 1),
+		})
 		trail.Enabled = false
 		trail.Parent = body
 		table.insert(trails, trail)
 	end
 	local light = Instance.new("PointLight")
-	light.Range = 16
+	light.Range = 10
 	light.Brightness = 3
 	light.Enabled = false
-	light.Parent = rear
+	local wash = Instance.new("Attachment")
+	wash.Name = "NitroRoadLight"
+	wash.Position = rear.Position + Vector3.new(0, 0.36, 2.7)
+	wash.Parent = body
+	light.Parent = wash
 	return {
 		car = car,
 		ctx = {
@@ -350,8 +397,10 @@ local function makeFX(car: Model): CarFX?
 		},
 		special = nil,
 		offAt = -math.huge,
-		flameCore = emitter(1.1, 18, 0.18, 1),
-		flameEdge = emitter(2.2, 14, 0.28, 0.8),
+		flameCore = emitter(left, 1.24, 21, 0.16, 1),
+		flameEdge = emitter(left, 1.85, 14, 0.225, 0.74),
+		core2 = emitter(right, 1.24, 21, 0.16, 1),
+		edge2 = emitter(right, 1.85, 14, 0.225, 0.74),
 		extra = extra,
 		trails = trails,
 		light = light,
@@ -368,7 +417,15 @@ local function setEffect(fx: CarFX, effect: string)
 		fx.special.destroy()
 		fx.special = nil
 	end
-	fx.flameEdge.Texture = if effect == "Toxic" then SMOKE else "rbxasset://textures/particles/fire_main.dds"
+	fx.flameEdge.Texture = if effect == "Toxic" or effect == "Ice" then SMOKE else "rbxasset://textures/particles/fire_main.dds"
+	fx.edge2.Texture = fx.flameEdge.Texture
+	fx.core2.LightEmission = fx.flameCore.LightEmission
+	for _, em in { fx.flameCore, fx.flameEdge, fx.core2, fx.edge2, fx.extra } do
+		em:Clear()
+	end
+	for _, trail in fx.trails do
+		trail:Clear()
+	end
 	local extra = EXTRAS[effect]
 	if not extra then
 		fx.extra.Rate = 0
@@ -407,6 +464,8 @@ local function setFX(fx: CarFX, on: boolean, t: number, dt: number)
 	end
 	fx.flameCore.Color = ColorSequence.new(core)
 	fx.flameEdge.Color = ColorSequence.new(edge)
+	fx.core2.Color = fx.flameCore.Color
+	fx.edge2.Color = fx.flameEdge.Color
 	local extra = EXTRAS[effect]
 	if extra then
 		fx.extra.Color = if extra.color == "core"
@@ -415,13 +474,20 @@ local function setFX(fx: CarFX, on: boolean, t: number, dt: number)
 			else ColorSequence.new(core, edge)
 	end
 	-- Lightning flickers the glow and the trails like an arc.
-	local flicker = effect == "Lightning" and on
+	local flicker = effect == "Lightning"
+		and on
+		and Players.LocalPlayer:GetAttribute(Names.Attributes.ScreenLights) ~= false
+	local ribbon = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, core:Lerp(edge, 0.42)),
+		ColorSequenceKeypoint.new(0.34, edge),
+		ColorSequenceKeypoint.new(1, edge:Lerp(core, 0.23)),
+	})
 	for _, trail in fx.trails do
-		trail.Color = ColorSequence.new(edge, core)
+		trail.Color = ribbon
 		trail.Enabled = on and (not flicker or math.random() > 0.35)
 	end
 	fx.light.Color = edge
-	fx.light.Brightness = if flicker then 1 + math.random() * 5 else 3
+	fx.light.Brightness = if flicker then 1.28 + math.sin(t * 21) * 0.46 else 1.28 + 0.14 * math.sin(t * 8)
 	if fx.on ~= on then
 		fx.on = on
 		if not on then
@@ -429,6 +495,12 @@ local function setFX(fx: CarFX, on: boolean, t: number, dt: number)
 		end
 		fx.flameCore.Enabled = on
 		fx.flameEdge.Enabled = on
+		fx.core2.Enabled = on
+		fx.edge2.Enabled = on
+		if on then
+			fx.core2:Emit(5)
+			fx.flameCore:Emit(5)
+		end
 		fx.light.Enabled = on
 	end
 	fx.extra.Enabled = on and extra ~= nil
@@ -476,6 +548,14 @@ function BoostFX.Start()
 		frame.AnchorPoint = Vector2.new(0.5, 0.5)
 		frame.BorderSizePixel = 0
 		frame.BackgroundTransparency = 1
+		local taper = Instance.new("UIGradient")
+		taper.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.75, 0.18),
+			NumberSequenceKeypoint.new(0.96, 0),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		taper.Parent = frame
 		frame.Parent = holder
 		table.insert(streaks, {
 			frame = frame,
@@ -554,7 +634,7 @@ function BoostFX.Start()
 		end
 		wasOn = on
 		flashLeft = math.max(flashLeft - dt, 0)
-		flash.BackgroundTransparency = 1 - (flashLeft / 0.22) * 0.35
+		flash.BackgroundTransparency = 1 - (flashLeft / 0.22) * 0.16
 		holder.Visible = strength > 0.02
 		if not holder.Visible or not car then
 			return
@@ -564,29 +644,33 @@ function BoostFX.Start()
 			band.frame.BackgroundColor3 = edge:Lerp(Color3.new(0, 0, 0), 0.35)
 			-- Solid-ish at the screen edge, clear by the inner side of the band.
 			band.gradient.Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 1 - 0.55 * strength),
-				NumberSequenceKeypoint.new(0.45, 1 - 0.18 * strength),
+				NumberSequenceKeypoint.new(0, 1 - 0.44 * strength),
+				NumberSequenceKeypoint.new(0.45, 1 - 0.125 * strength),
 				NumberSequenceKeypoint.new(1, 1),
 			})
 		end
 		local size = holder.AbsoluteSize
-		local radius = math.max(size.X, size.Y) * 0.75
+
 		for i, streak in streaks do
 			streak.progress += dt * streak.speed * (0.6 + strength)
 			if streak.progress > 1 then
 				streak.progress -= 1
 				streak.angle = random:NextNumber(0, math.pi * 2)
 			end
-			local distance = radius * (0.25 + streak.progress * 0.75)
-			local length = 30 + streak.progress * 140 * strength
+			local radius = math.min(
+				size.X / math.max(0.001, math.abs(math.cos(streak.angle))),
+				size.Y / math.max(0.001, math.abs(math.sin(streak.angle)))
+			) * 0.5
+			local distance = radius * (0.59 + streak.progress * 0.62)
+			local length = radius * (0.085 + streak.progress * 0.36 * strength)
 			streak.frame.Position = UDim2.fromOffset(
 				size.X / 2 + math.cos(streak.angle) * distance,
 				size.Y / 2 + math.sin(streak.angle) * distance
 			)
-			streak.frame.Size = UDim2.fromOffset(length, 2)
+			streak.frame.Size = UDim2.fromOffset(length, if i % 4 == 1 then 3 else 1.6)
 			streak.frame.Rotation = math.deg(streak.angle)
 			streak.frame.BackgroundColor3 = if i % 3 == 0 then core else edge
-			streak.frame.BackgroundTransparency = 1 - strength * 0.55 * math.sin(streak.progress * math.pi)
+			streak.frame.BackgroundTransparency = 1 - strength * 0.78 * math.sin(streak.progress * math.pi)
 		end
 		local camera = workspace.CurrentCamera
 		if camera then

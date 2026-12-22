@@ -1,17 +1,8 @@
 --!strict
--- The showpiece nitro effects (Client/BoostFX builds one per boosting car whose variant has
--- one of these Effects). Everything here is local to this client: pooled neon parts in a
--- client-only folder, trails and emitters on the car body. Each special is built once per
--- car and only moved / shown / hidden after that, so a boost never creates parts per frame.
---   Storm      forked lightning bolts cracking out behind the car, arcs between the corners
---   BlackHole  a black sphere behind the car with a spinning accretion ring, a shimmering
---              event horizon and particles sucked inward
---   Phoenix    two flapping flame wings off the rear corners
---   Comet      a long glowing tail with a bright head
---   Warp       shimmering shock rings punching out behind the car (hyperdrive)
---   Spirit     ghost afterimages of the car (its biggest body parts) trailing behind it
---   Supernova  pulsing star bursts: an expanding flash ball and a ring of sparks
--- Budget: at most ~20 parts and 2 emitters per special.
+-- Highway Race. Local, car-relative ribbons for the nitro gallery and driving.
+-- All render objects are allocated on selection, never during the animation loop.
+local Flipbook = require(script.Parent:WaitForChild("Flipbook"))
+local Quality = require(game:GetService("ReplicatedStorage"):WaitForChild("Abdur").Quality)
 
 local NitroSpecials = {}
 
@@ -27,9 +18,6 @@ export type Special = {
 	update: (on: boolean, dt: number, t: number, core: Color3, edge: Color3) -> (),
 	destroy: () -> (),
 }
-
-local SPARKLES = "rbxasset://textures/particles/sparkles_main.dds"
-local FIRE = "rbxasset://textures/particles/fire_main.dds"
 
 local folder: Folder? = nil
 local function fxFolder(): Folder
@@ -58,433 +46,18 @@ local function neon(shape: Enum.PartType, size: Vector3): Part
 	return p
 end
 
-local function emitter(parent: Instance, props: { [string]: any }): ParticleEmitter
-	local e = Instance.new("ParticleEmitter")
-	e.LightInfluence = 0
-	e.Enabled = false
-	for key, value in props do
-		(e :: any)[key] = value
-	end
-	e.Parent = parent
-	return e
-end
-
-local function attachment(body: BasePart, position: Vector3): Attachment
-	local a = Instance.new("Attachment")
-	a.Position = position
-	a.Parent = body
-	return a
-end
-
--- The rear point in world space, and the car's backward direction.
-local function rearOf(ctx: Context): (Vector3, CFrame)
-	local cf = ctx.body.CFrame
-	return ctx.rear.WorldPosition, cf
-end
-
-----------------------------------------------------------------------------------------
--- Storm: bolts of 6 segments (core + glow layer each), a new strike every 0.06-0.16 s.
-local function storm(ctx: Context): Special
-	local SEGMENTS = 6
-	local cores, glows = {}, {}
-	for i = 1, SEGMENTS do
-		cores[i] = neon(Enum.PartType.Block, Vector3.new(0.14, 0.14, 1))
-		glows[i] = neon(Enum.PartType.Block, Vector3.new(0.5, 0.5, 1))
-	end
-	local flash = Instance.new("PointLight")
-	flash.Range = 22
-	flash.Brightness = 0
-	flash.Shadows = false
-	flash.Parent = ctx.rear
-	local random = Random.new()
-	local nextStrike, hideAt = 0, 0
-
-	local function strike(core: Color3, edge: Color3)
-		local origin, cf = rearOf(ctx)
-		local back = cf.LookVector * -1
-		local right, up = cf.RightVector, cf.UpVector
-		local points = { origin }
-		local arc = random:NextNumber() < 0.3
-		if arc then
-			-- Side-to-side arc across the rear bumper.
-			local w = ctx.halfWidth
-			local from = origin - right * w
-			points = { from }
-			for i = 1, SEGMENTS do
-				local p = from + right * (2 * w * i / SEGMENTS)
-				if i < SEGMENTS then
-					p += up * random:NextNumber(-0.7, 0.9) + back * random:NextNumber(0, 1.2)
-				end
-				table.insert(points, p)
-			end
-		else
-			local length = random:NextNumber(9, 16)
-			local drift = right * random:NextNumber(-3, 3) + up * random:NextNumber(-0.5, 2.5)
-			for i = 1, SEGMENTS do
-				local f = i / SEGMENTS
-				local jitter = right * random:NextNumber(-1.4, 1.4) + up * random:NextNumber(-0.9, 0.9)
-				table.insert(points, origin + back * length * f + drift * f + jitter * (1 - f * 0.4))
-			end
-		end
-		for i = 1, SEGMENTS do
-			local a, b = points[i], points[i + 1]
-			local length = (b - a).Magnitude
-			local place = CFrame.lookAt((a + b) / 2, b)
-			cores[i].Size = Vector3.new(0.14, 0.14, length + 0.1)
-			cores[i].CFrame = place
-			cores[i].Color = core
-			cores[i].Transparency = 0
-			glows[i].Size = Vector3.new(0.55, 0.55, length + 0.2)
-			glows[i].CFrame = place
-			glows[i].Color = edge
-			glows[i].Transparency = 0.55
-		end
-		flash.Color = edge
-		flash.Brightness = 6
-	end
-	local function hide()
-		for i = 1, SEGMENTS do
-			cores[i].Transparency = 1
-			glows[i].Transparency = 1
-		end
-		flash.Brightness = 0
-	end
-
-	return {
-		update = function(on, _dt, t, core, edge)
-			if not on then
-				hide()
-				return
-			end
-			if t >= hideAt then
-				hide()
-			end
-			if t >= nextStrike then
-				strike(core, edge)
-				hideAt = t + random:NextNumber(0.05, 0.09)
-				nextStrike = t + random:NextNumber(0.06, 0.16)
-			end
-		end,
-		destroy = function()
-			for i = 1, SEGMENTS do
-				cores[i]:Destroy()
-				glows[i]:Destroy()
-			end
-			flash:Destroy()
-		end,
-	}
-end
-
-----------------------------------------------------------------------------------------
--- Black hole: sphere + horizon shimmer + lensing halo + 14-bead accretion ring + infall.
-local function blackHole(ctx: Context): Special
-	local BEADS = 14
-	local hole = neon(Enum.PartType.Ball, Vector3.one)
-	hole.Material = Enum.Material.SmoothPlastic
-	hole.Color = Color3.new(0, 0, 0)
-	hole.Reflectance = 0
-	local horizon = neon(Enum.PartType.Ball, Vector3.one)
-	horizon.Material = Enum.Material.ForceField
-	local halo = neon(Enum.PartType.Ball, Vector3.one)
-	halo.Material = Enum.Material.ForceField
-	local beads = {}
-	for i = 1, BEADS do
-		beads[i] = neon(Enum.PartType.Ball, Vector3.one * 0.45)
-	end
-	-- Infall: particles start on a sphere round the hole and fall in.
-	local shell = neon(Enum.PartType.Ball, Vector3.one * 12)
-	shell.Material = Enum.Material.SmoothPlastic
-	local infall = emitter(shell, {
-		Texture = SPARKLES,
-		Shape = Enum.ParticleEmitterShape.Sphere,
-		ShapeInOut = Enum.ParticleEmitterShapeInOut.Inward,
-		ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface,
-		Rate = 34,
-		Lifetime = NumberRange.new(0.55, 0.7),
-		Speed = NumberRange.new(8, 10),
-		Size = NumberSequence.new(0.35, 0.05),
-		Transparency = NumberSequence.new(0.1, 0.9),
-		LightEmission = 1,
-	})
-	local grow = 0
-
-	local function place(scale: number, t: number, core: Color3, edge: Color3)
-		local _, cf = rearOf(ctx)
-		-- Hovering above and just behind the tail: the chase camera looks down over the car, so
-		-- a hole at car height behind it hid the car, and one low on the road sat under the
-		-- speedometer (play-tests 2026-11-26). Up here it frames the car from above.
-		local centre = ctx.rear.WorldPosition + cf.LookVector * -3.5 + cf.UpVector * (ctx.height + 2.4)
-		local radius = 1.35 * scale
-		hole.Size = Vector3.one * radius * 2
-		hole.CFrame = CFrame.new(centre)
-		hole.Transparency = if scale > 0.02 then 0 else 1
-		horizon.Size = Vector3.one * radius * 2.35
-		horizon.CFrame = CFrame.new(centre)
-		horizon.Color = edge
-		horizon.Transparency = if scale > 0.02 then 0.15 else 1
-		halo.Size = Vector3.one * radius * 3.4
-		halo.CFrame = CFrame.new(centre)
-		halo.Color = core
-		halo.Transparency = if scale > 0.02 then 0.82 else 1
-		shell.CFrame = CFrame.new(centre)
-		shell.Size = Vector3.one * 12 * math.max(scale, 0.1)
-		-- Accretion ring, tilted, spinning fast, colour from hot core to cooler edge.
-		local tilt = cf.Rotation * CFrame.Angles(math.rad(70), 0, math.rad(18))
-		for i, bead in beads do
-			local angle = t * 4.2 + i * (2 * math.pi / BEADS)
-			local ring = radius * 2.1
-			bead.CFrame = CFrame.new(centre) * tilt * CFrame.new(math.cos(angle) * ring, 0, math.sin(angle) * ring)
-			bead.Color = core:Lerp(edge, (math.sin(angle) + 1) / 2)
-			bead.Size = Vector3.one * 0.5 * math.max(scale, 0.01)
-			bead.Transparency = if scale > 0.02 then 0 else 1
-		end
-	end
-
-	return {
-		update = function(on, dt, t, core, edge)
-			grow = math.clamp(grow + (if on then dt * 3.5 else -dt * 5), 0, 1)
-			infall.Enabled = on
-			infall.Color = ColorSequence.new(edge, core)
-			if grow <= 0 then
-				place(0, t, core, edge)
-				return
-			end
-			-- Ease out on the way in: it "opens" rather than scaling linearly.
-			place(1 - (1 - grow) ^ 3, t, core, edge)
-		end,
-		destroy = function()
-			hole:Destroy()
-			horizon:Destroy()
-			halo:Destroy()
-			shell:Destroy()
-			for _, bead in beads do
-				bead:Destroy()
-			end
-		end,
-	}
-end
-
-----------------------------------------------------------------------------------------
--- Phoenix: two trails from the rear corners out to flapping wing tips.
-local function phoenix(ctx: Context): Special
-	local trails = {}
-	for _, side in { -1, 1 } do
-		local root = attachment(ctx.body, Vector3.new(side * ctx.halfWidth * 0.7, 0.2, ctx.halfLength - 0.8))
-		local tip = attachment(ctx.body, Vector3.new(side * (ctx.halfWidth + 3.2), 1.4, ctx.halfLength + 0.8))
-		local trail = Instance.new("Trail")
-		trail.Attachment0 = root
-		trail.Attachment1 = tip
-		trail.Lifetime = 0.55
-		trail.LightEmission = 1
-		trail.LightInfluence = 0
-		trail.FaceCamera = false
-		trail.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.05),
-			NumberSequenceKeypoint.new(0.6, 0.5),
-			NumberSequenceKeypoint.new(1, 1),
-		})
-		trail.WidthScale = NumberSequence.new(1, 0.3)
-		trail.Enabled = false
-		trail.Parent = ctx.body
-		-- Fire streaming off the wing tip: the wing shows even while parked (a trail only draws
-		-- when it moves; play-test 2026-11-26).
-		local fire = emitter(tip, {
-			Texture = FIRE,
-			EmissionDirection = Enum.NormalId.Back,
-			Rate = 45,
-			Lifetime = NumberRange.new(0.3, 0.45),
-			Speed = NumberRange.new(2, 4),
-			SpreadAngle = Vector2.new(20, 20),
-			Acceleration = Vector3.new(0, 4, 0),
-			Size = NumberSequence.new(1.4, 0),
-			Transparency = NumberSequence.new(0.1, 1),
-			LightEmission = 1,
-		})
-		table.insert(trails, { trail = trail, root = root, tip = tip, side = side, fire = fire })
-	end
-	return {
-		update = function(on, _dt, t, core, edge)
-			for _, wing in trails do
-				wing.trail.Enabled = on
-				wing.trail.Color = ColorSequence.new(edge, core:Lerp(edge, 0.5))
-				wing.fire.Enabled = on
-				wing.fire.Color = ColorSequence.new(core, edge)
-				-- Flap: the tip rises and falls, sweeping slightly back on the down stroke.
-				local flap = math.sin(t * 7)
-				wing.tip.Position = Vector3.new(
-					wing.side * (ctx.halfWidth + 3.2 + flap * 0.6),
-					1.2 + flap * 1.3,
-					ctx.halfLength + 0.8 - flap * 0.6
-				)
-			end
-		end,
-		destroy = function()
-			for _, wing in trails do
-				wing.trail:Destroy()
-				wing.root:Destroy()
-				wing.tip:Destroy()
-			end
-		end,
-	}
-end
-
-----------------------------------------------------------------------------------------
--- Comet: one long tapering tail + a bright head glow.
-local function comet(ctx: Context): Special
-	local top = attachment(ctx.body, Vector3.new(0, 0.9, ctx.halfLength))
-	local bottom = attachment(ctx.body, Vector3.new(0, -0.7, ctx.halfLength))
-	local tail = Instance.new("Trail")
-	tail.Attachment0 = top
-	tail.Attachment1 = bottom
-	tail.Lifetime = 1.3
-	tail.LightEmission = 1
-	tail.LightInfluence = 0
-	tail.FaceCamera = true
-	tail.MinLength = 0.2
-	tail.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0),
-		NumberSequenceKeypoint.new(0.35, 0.35),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	tail.WidthScale = NumberSequence.new(1.3, 0)
-	tail.Enabled = false
-	tail.Parent = ctx.body
-	local head = neon(Enum.PartType.Ball, Vector3.one * 1.8)
-	return {
-		update = function(on, _dt, t, core, edge)
-			tail.Enabled = on
-			tail.Color = ColorSequence.new(core, edge)
-			head.Transparency = if on then 0.25 + 0.1 * math.sin(t * 20) else 1
-			head.Color = core
-			if on then
-				head.CFrame = CFrame.new(ctx.rear.WorldPosition + ctx.body.CFrame.LookVector * -0.8)
-			end
-		end,
-		destroy = function()
-			tail:Destroy()
-			top:Destroy()
-			bottom:Destroy()
-			head:Destroy()
-		end,
-	}
-end
-
-----------------------------------------------------------------------------------------
--- Warp: 5 pooled rings of light punched out behind the car every 0.13 s; each swells and
--- fades as it falls behind (left where it was dropped). A ring is two glowing Beams curved
--- into half circles between the same two points (a force-field disc read too faint,
--- play-test 2026-11-26). Plus streaks of light shooting back.
-local function warp(ctx: Context): Special
-	local RINGS = 5
-	type Ring = {
-		anchor: Part,
-		left: Attachment,
-		right: Attachment,
-		beams: { Beam },
-		born: number,
-		at: CFrame,
-	}
-	local rings: { Ring } = {}
-	for i = 1, RINGS do
-		local anchor = neon(Enum.PartType.Block, Vector3.one * 0.2)
-		local left = Instance.new("Attachment")
-		local right = Instance.new("Attachment")
-		-- Both ends' Axis points up the ring, so the curves bow up (top half) or down.
-		for _, a in { left, right } do
-			a.Axis = Vector3.yAxis
-			a.SecondaryAxis = Vector3.zAxis
-			a.Parent = anchor
-		end
-		local beams = {}
-		for _ = 1, 2 do
-			local beam = Instance.new("Beam")
-			beam.Attachment0 = left
-			beam.Attachment1 = right
-			beam.Segments = 16
-			beam.FaceCamera = true
-			beam.LightEmission = 1
-			beam.LightInfluence = 0
-			beam.Brightness = 3
-			beam.Enabled = false
-			beam.Parent = anchor
-			table.insert(beams, beam)
-		end
-		rings[i] =
-			{ anchor = anchor, left = left, right = right, beams = beams, born = -math.huge, at = CFrame.identity }
-	end
-	local streaks = emitter(ctx.rear, {
-		Texture = SPARKLES,
-		EmissionDirection = Enum.NormalId.Back,
-		Orientation = Enum.ParticleOrientation.VelocityParallel,
-		Rate = 30,
-		Lifetime = NumberRange.new(0.2, 0.3),
-		Speed = NumberRange.new(40, 55),
-		SpreadAngle = Vector2.new(14, 14),
-		Size = NumberSequence.new(0.25, 0),
-		Squash = NumberSequence.new(-2.5),
-		LightEmission = 1,
-	})
-	local LIFE = 0.6
-	local nextRing, index = 0, 0
-	return {
-		update = function(on, _dt, t, core, edge)
-			streaks.Enabled = on
-			streaks.Color = ColorSequence.new(core)
-			if on and t >= nextRing then
-				nextRing = t + 0.13
-				index = index % RINGS + 1
-				local ring = rings[index]
-				ring.born = t
-				-- The ring stands across the road, in the car's sideways/up plane.
-				ring.at = ctx.body.CFrame.Rotation + ctx.rear.WorldPosition + ctx.body.CFrame.LookVector * -1.5
-			end
-			for _, ring in rings do
-				local f = (t - ring.born) / LIFE
-				local live = f < 1
-				for _, beam in ring.beams do
-					beam.Enabled = live
-				end
-				if live then
-					local r = 1.4 + 4.5 * f
-					-- A cubic Bezier half circle: control points 4/3 r off each end.
-					local k = r * 4 / 3
-					-- Lifted with its radius so the lower half stays above the road as it grows.
-					ring.anchor.CFrame = ring.at + ring.at.UpVector * (r * 0.8)
-					ring.left.Position = Vector3.new(-r, 0, 0)
-					ring.right.Position = Vector3.new(r, 0, 0)
-					local colour = ColorSequence.new(edge:Lerp(core, f * 0.5))
-					local fade = NumberSequence.new(0.05 + 0.95 * f)
-					local width = 0.45 * (1 - f * 0.6)
-					for side, beam in ring.beams do
-						local sign = if side == 1 then 1 else -1
-						beam.CurveSize0 = k * sign
-						beam.CurveSize1 = -k * sign
-						beam.Color = colour
-						beam.Transparency = fade
-						beam.Width0 = width
-						beam.Width1 = width
-					end
-				end
-			end
-		end,
-		destroy = function()
-			for _, ring in rings do
-				ring.anchor:Destroy()
-			end
-			streaks:Destroy()
-		end,
-	}
-end
-
-----------------------------------------------------------------------------------------
--- Spirit: 3 ghost copies of the car, dropped every 0.12 s and fading out behind it. Each ghost
--- is the car's 8 biggest visible body parts as shimmering ForceField copies (meshes kept), so
--- it has the car's shape without cloning the whole model (≤24 parts).
 local function spirit(ctx: Context): Special
-	local GHOSTS, PIECES = 3, 8
+	local GHOSTS, PIECES = 2, 6
 	local candidates: { BasePart } = {}
 	for _, d in ctx.car:GetDescendants() do
-		if d:IsA("BasePart") and d.Transparency < 0.5 and d.Size.Magnitude > 1 then
+		if
+			d:IsA("BasePart")
+			and d.Archivable
+			and not d:IsA("Seat")
+			and not d:IsA("VehicleSeat")
+			and d.Transparency < 0.5
+			and d.Size.Magnitude > 1
+		then
 			table.insert(candidates, d)
 		end
 	end
@@ -501,7 +74,10 @@ local function spirit(ctx: Context): Special
 		copy.CanQuery = false
 		copy.CanTouch = false
 		copy.CastShadow = false
-		copy.Material = Enum.Material.ForceField
+		copy.Material = Enum.Material.Neon
+		if copy:IsA("MeshPart") then
+			copy.TextureID = ""
+		end
 		copy.Transparency = 1
 		table.insert(templates, copy)
 		table.insert(offsets, ctx.body.CFrame:ToObjectSpace(candidates[i].CFrame))
@@ -520,7 +96,7 @@ local function spirit(ctx: Context): Special
 	return {
 		update = function(on, _dt, t, _core, edge)
 			if on and t >= nextDrop then
-				nextDrop = t + 0.12
+				nextDrop = t + 0.16
 				index = index % GHOSTS + 1
 				local ghost = ghosts[index]
 				ghost.born = t
@@ -530,7 +106,7 @@ local function spirit(ctx: Context): Special
 			end
 			for _, ghost in ghosts do
 				local age = t - ghost.born
-				local alpha = if age < 0.4 then 0.15 + age / 0.4 * 0.85 else 1
+				local alpha = if age < 0.4 then 0.75 + age / 0.4 * 0.25 else 1
 				for _, piece in ghost.pieces do
 					piece.Color = edge
 					piece.Transparency = alpha
@@ -548,75 +124,476 @@ local function spirit(ctx: Context): Special
 end
 
 ----------------------------------------------------------------------------------------
--- Supernova: every 0.55 s a flash ball swells and fades and a ring of sparks bursts out.
-local function supernova(ctx: Context): Special
-	local ball = neon(Enum.PartType.Ball, Vector3.one)
-	local shell = neon(Enum.PartType.Ball, Vector3.one)
-	shell.Material = Enum.Material.ForceField
-	local sparks = emitter(ctx.rear, {
-		Texture = SPARKLES,
-		SpreadAngle = Vector2.new(180, 180),
-		Rate = 0,
-		Lifetime = NumberRange.new(0.35, 0.6),
-		Speed = NumberRange.new(16, 26),
-		Drag = 4,
-		Size = NumberSequence.new(0.5, 0),
-		LightEmission = 1,
-	})
-	local light = Instance.new("PointLight")
-	light.Range = 26
-	light.Shadows = false
-	light.Brightness = 0
-	light.Parent = ctx.rear
-	local born = -math.huge
-	return {
-		update = function(on, _dt, t, core, edge)
-			if on and t - born > 0.55 then
-				born = t
-				sparks.Color = ColorSequence.new(core, edge)
-				sparks:Emit(22)
-			end
-			local age = t - born
-			local f = math.clamp(age / 0.35, 0, 1)
-			local centre = ctx.rear.WorldPosition + ctx.body.CFrame.LookVector * -4 - ctx.body.CFrame.UpVector * 0.3
-			ball.CFrame = CFrame.new(centre)
-			ball.Size = Vector3.one * (1 + 4.5 * f)
-			ball.Color = core
-			ball.Transparency = if age < 0.35 then 0.2 + 0.8 * f else 1
-			shell.CFrame = CFrame.new(centre)
-			shell.Size = Vector3.one * (2 + 9 * f)
-			shell.Color = edge
-			shell.Transparency = if age < 0.35 then 0.3 + 0.7 * f else 1
-			light.Color = edge
-			light.Brightness = if age < 0.35 then 7 * (1 - f) else 0
-		end,
-		destroy = function()
-			ball:Destroy()
-			shell:Destroy()
-			sparks:Destroy()
-			light:Destroy()
-		end,
-	}
+
+local V = Vector3.new
+local X, Y, Z = Vector3.xAxis, Vector3.yAxis, Vector3.zAxis
+local sin, cos, pi = math.sin, math.cos, math.pi
+local veil = NumberSequence.new({
+	NumberSequenceKeypoint.new(0, 0.73),
+	NumberSequenceKeypoint.new(0.4, 0.61),
+	NumberSequenceKeypoint.new(1, 0.86),
+})
+local solid = NumberSequence.new(0.085)
+local accents = {
+	Flame = 10,
+	Fire = 10,
+	Lightning = 16,
+	Storm = 22,
+	Ice = 20,
+	Toxic = 12,
+	Plasma = 6,
+	Phoenix = 16,
+	Comet = 7,
+	Galaxy = 9,
+	Spirit = 6,
+	Rainbow = 7,
+	Void = 9,
+	BlackHole = 10,
+	Warp = 10,
+	Supernova = 16,
+}
+local beads = { Toxic = 6, Comet = 2, Galaxy = 9, BlackHole = 2, Void = 1, Supernova = 2 }
+
+-- Repeatable 0-1 noise, so a bolt keeps its shape until the next strike.
+local function rnd(n: number): number
+	local s = sin(n * 12.9898) * 43758.5453
+	return s - math.floor(s)
 end
 
-local BUILDERS: { [string]: (Context) -> Special } = {
-	Storm = storm,
-	BlackHole = blackHole,
-	Phoenix = phoenix,
-	Comet = comet,
-	Warp = warp,
-	Spirit = spirit,
-	Supernova = supernova,
-}
+type Stroke = { a: Attachment, b: Attachment, ink: Beam, aura: Beam }
+local function brush(body: BasePart): Stroke
+	local function anchor(): Attachment
+		local a = Instance.new("Attachment")
+		a.Name = "NitroSpline"
+		a.Parent = body
+		return a
+	end
+	local a, b = anchor(), anchor()
+	local function ribbon(glow: boolean): Beam
+		local beam = Instance.new("Beam")
+		beam.Name = if glow then "Bloom" else "HotEdge"
+		beam.Attachment0 = a
+		beam.Attachment1 = b
+		beam.LightEmission = if glow then 0.94 else 0.46
+		beam.LightInfluence = 0
+		beam.Transparency = if glow then veil else solid
+		beam.FaceCamera = true
+		beam.Enabled = false
+		beam.Segments = 12
+		beam.Parent = a
+		return beam
+	end
+	return { a = a, b = b, ink = ribbon(false), aura = ribbon(true) }
+end
 
--- True when `effect` has a showpiece here.
 function NitroSpecials.Has(effect: string): boolean
-	return BUILDERS[effect] ~= nil
+	return (accents :: { [string]: number })[effect] ~= nil
 end
 
 function NitroSpecials.Build(effect: string, ctx: Context): Special?
-	local builder = BUILDERS[effect]
-	return if builder then builder(ctx) else nil
+	local count = (accents :: { [string]: number })[effect]
+	if not count then
+		return nil
+	end
+	local lines: { Stroke } = {}
+	local dots: { Part } = {}
+	local ghost = if effect == "Spirit" then spirit(ctx) else nil
+	local base = ctx.rear.Position
+	local width = math.clamp(ctx.halfWidth * 0.61, 1.15, 2.45)
+	for i = 1, count do
+		lines[i] = brush(ctx.body)
+	end
+	for i = 1, (beads :: { [string]: number })[effect] or 0 do
+		local dot = neon(Enum.PartType.Ball, Vector3.one)
+		dot.Name = "Nitro" .. effect
+		dots[i] = dot
+	end
+	local k = 0
+	local visible = false
+	local phase = 0
+	local core, edge = Color3.new(1, 1, 1), Color3.new(0, 1, 1)
+	local function arc(p: Vector3, q: Vector3, u: Vector3, v: Vector3, a: number, b: number, c: Color3?, d: Color3?)
+		k += 1
+		local line = lines[k]
+		line.a.Position = base + p
+		line.b.Position = base + q
+		if u.Magnitude > 0.001 then
+			line.a.Axis = u.Unit
+		end
+		if v.Magnitude > 0.001 then
+			line.b.Axis = v.Unit
+		end
+		local hue = c or core
+		local tip = d or edge
+		local ink, glow = line.ink, line.aura
+		ink.CurveSize0 = u.Magnitude
+		ink.CurveSize1 = v.Magnitude
+		ink.Width0 = a
+		ink.Width1 = b
+		ink.Color = ColorSequence.new(hue, tip)
+		glow.CurveSize0 = ink.CurveSize0
+		glow.CurveSize1 = ink.CurveSize1
+		glow.Width0 = 3.1 * a
+		glow.Width1 = 3.1 * b
+		glow.Color = ColorSequence.new(tip)
+	end
+	local function hoop(p: Vector3, r: Vector3, h: Vector3, w: number, tint: Color3?)
+		local u = h * (4 / 3)
+		arc(p - r, p + r, u, -u, w, w * 0.48, tint, edge)
+		arc(p + r, p - r, -u, u, w * 0.48, w, tint, edge)
+	end
+	local function orb(i: number, p: Vector3, r: number, c: Color3, alpha: number)
+		local dot = dots[i]
+		dot.CFrame = ctx.body.CFrame * CFrame.new(base + p)
+		dot.Size = Vector3.one * r
+		dot.Transparency = alpha
+		dot.Color = c
+	end
+	-- A jagged bolt of n strokes that narrows to a point. Returns a joint to fork from.
+	local function bolt(p: Vector3, way: Vector3, n: number, seed: number, wild: number, w: number): Vector3
+		local last, fork = p, p
+		for j = 1, n do
+			local f = j / n
+			local kick = V(rnd(seed + j * 3.1) - 0.5, rnd(seed + j * 5.7) - 0.32, rnd(seed + j * 7.3) - 0.5)
+			local q = p + way * f + kick * (wild * (0.4 + 0.6 * f))
+			arc(last, q, Vector3.zero, Vector3.zero, w * (1.1 - f + 1 / n), w * (1.1 - f), core, edge)
+			last = q
+			if j == math.ceil(n / 2) then
+				fork = q
+			end
+		end
+		return fork
+	end
+	local function enabled(on: boolean)
+		if on == visible then
+			return
+		end
+		visible = on
+		for _, line in lines do
+			line.ink.Enabled = on
+			line.aura.Enabled = on
+		end
+		if not on then
+			for _, dot in dots do
+				dot.Transparency = 1
+			end
+		end
+	end
+	local function render(t: number)
+		k = 0
+		local pulse = sin(t * 9)
+		if effect == "Flame" then
+			-- A breathing jet: hot needle, two tongues winding round it, bright pulses shot down it.
+			for s = -1, 1, 2 do
+				local p = X * (s * width)
+				local reach = 5.7 + 0.75 * sin(t * 11 + s) + 0.4 * sin(t * 23)
+				arc(p, p + Z * reach + Y * (0.2 * sin(t * 7 + s)), Z * 2, Z * 2, 0.5, 0.01, core, edge)
+				for j = 1, 2 do
+					local a = (t * 9 + j * pi) * s
+					local side = V(cos(a), sin(a), 0)
+					arc(
+						p + side * 0.16,
+						p + Z * (4.4 + 0.9 * sin(t * 6 + j)) + side * 0.62 + Y * 0.3,
+						side * 1.5 + Z * 1.6,
+						V(-sin(a), cos(a), 0) * 1.7 + Z * 1.9,
+						0.27,
+						0.01,
+						edge,
+						edge
+					)
+				end
+				for j = 1, 2 do
+					local f = (t * 2.3 + j / 2) % 1
+					local w = 0.36 * (1 - f) * math.min(f * 8, 1)
+					local z = 0.5 + f * 4.4
+					arc(p + Z * z, p + Z * (z + 1), Vector3.zero, Vector3.zero, w + 0.01, 0.01, core, edge)
+				end
+			end
+		elseif effect == "Fire" then
+			-- Counter-rotating tongues terminate in a needle point at each outlet.
+			local n = 5
+			for s = -1, 1, 2 do
+				local p = X * (s * width)
+				for j = 1, n do
+					local a = 2 * pi * j / n + t * 8
+					local reach = 6.9 + 2.2 * sin(a * 2.1 + t * 7)
+					local side = V(cos(a), sin(a), 0)
+					local h = 1.22
+					arc(
+						p + side * 0.11,
+						p + Z * reach + side * h + Y * h * 0.83,
+						side * h * 1.52 + Z * 1.6,
+						side * h * 1.8 + Z * 2.1,
+						if j == 1 then 0.55 else 0.25,
+						0.009,
+						if j % 2 == 0 then edge else core,
+						edge
+					)
+				end
+			end
+		elseif effect == "Phoenix" then
+			-- Stagger primary feathers from the wing tip down to each root.
+			for s = -1, 1, 2 do
+				local beat = sin(t * 4.4)
+				for j = 0, 7 do
+					local u = j / 7
+					local p = V(s * (width * 0.7 + u * 0.48), u * 0.18, u * 1.15)
+					local q = V(
+						s * (width + 5.35 - u * 4.22),
+						(0.84 + u * 0.16) + (2.3 + 1.12 * beat) * (1 - u) - 1.6 * u,
+						1.86 + u * 7.4
+					)
+					arc(
+						p,
+						q,
+						V(s * (3.65 - u * 2), 2.15 + beat * 0.75, 0.73),
+						V(s * 0.56, 0.96 + beat * 0.48, 2.15 + 1.8 * u),
+						0.48 - 0.24 * u,
+						0.024,
+						core:Lerp(edge, u * 0.65),
+						edge
+					)
+				end
+			end
+		elseif effect == "Lightning" or effect == "Storm" then
+			local storm = effect == "Storm"
+			local strike = math.floor(t * 10)
+			for s = -1, 1, 2 do
+				local seed = strike * 17.3 + s * 4.1
+				local p = V(s * width, 0, 0)
+				local way = V(s * 1.1, 0.5, if storm then 10.5 else 7.6)
+				local fork = bolt(p, way, 6, seed, if storm then 2.7 else 2.1, 0.13)
+				bolt(fork, V(s * 2.1, 1, 2.3), 2, seed + 40, 1.1, 0.065)
+				if storm then
+					bolt(fork, V(s * -1.5, 1.5, 3), 2, seed + 80, 1.2, 0.06)
+				end
+			end
+			if storm then
+				-- One arc jumps between the two outlets.
+				bolt(X * -width, X * width * 2, 2, strike * 9.7, 1.3, 0.08)
+			end
+		elseif effect == "Rainbow" then
+			for j = -3, 3 do
+				local tint = Color3.fromHSV((t * 0.19 + j / 7) % 1, 0.9, 1)
+				local x = j * 0.63
+				arc(
+					V(x, 0, 0),
+					V(x * 1.82, 0.4 + sin(t * 4 + j * 0.63) * 0.72, 12.4 - math.abs(j) * 0.7),
+					V(x * 0.45, 1.36, 4),
+					V(x * 0.62, -1.6, 3),
+					0.49,
+					0.085,
+					tint:Lerp(core, 0.15),
+					tint
+				)
+			end
+		elseif effect == "Ice" then
+			-- Pointed crystals flung back, each two strokes that meet at its widest part. They glint.
+			for j = 1, 10 do
+				local f = (j / 10 + t * 0.89) % 1
+				local a = j * 2.62
+				local p = V(cos(a) * (width + f * 2), 0.65 + sin(a) * (0.95 + f * 0.84), 0.35 + f * 8.7)
+				local dir = V(cos(a) * 0.51, 0.22 + sin(a) * 0.62, 1.9).Unit
+				local grow = sin(f * pi)
+				local long = (0.75 + 0.6 * rnd(j)) * grow + 0.05
+				local w = (0.2 + 0.13 * rnd(j * 3)) * grow * (0.72 + 0.28 * sin(t * 13 + j * 2)) + 0.004
+				arc(p, p + dir * long, Vector3.zero, Vector3.zero, 0.004, w, edge, core)
+				arc(p + dir * long, p + dir * (long * 1.55), Vector3.zero, Vector3.zero, w, 0.004, core, edge)
+			end
+		elseif effect == "Toxic" then
+			-- Bubbles boil out of the fumes, wobble, swell and pop; small drops spit out below them.
+			for i = 1, 6 do
+				local f = (i * 0.37 + t * 0.62) % 1
+				local a = i * 2.4 + math.floor(i * 0.37 + t * 0.62) * 1.9
+				local p = V(cos(a) * (width + 0.5) + 0.22 * sin(t * 5 + i), 0.1 + 2.3 * f + 0.3 * sin(a), 0.9 + 5.6 * f)
+				local pop = math.max(0, (f - 0.88) / 0.12)
+				local r = (0.16 + 0.44 * f) * (1 + 0.7 * pop)
+				local squash = 1 + 0.13 * sin(t * 9 + i * 2)
+				hoop(p, X * r * squash, Y * r / squash, 0.075 * (1 - pop) + 0.002, core)
+				local g = (i / 6 + t * 1.3) % 1
+				local b = i * 1.83
+				orb(
+					i,
+					V(cos(b) * (width + g), 0.35 + 1.5 * g - 1.9 * g * g, 0.6 + 5 * g),
+					0.21 * (1 - g) + 0.03,
+					edge,
+					0.1 + 0.6 * g
+				)
+			end
+		elseif effect == "Plasma" or effect == "Spirit" then
+			local wisps = effect == "Spirit"
+			for i = 1, 6 do
+				local a = t * 4 + i * pi / 3
+				local x, z = cos(a), sin(a)
+				local q = V(x * 3.4, 0.65 + z * 1.67, 10 + sin(a * 2) * 2)
+				local p = V((if i % 2 == 0 then 1 else -1) * width * 0.93, 0, 0)
+				arc(
+					p,
+					q,
+					V(-z * 4, 1.6 + x * 1.5, 2),
+					V(z * 4.7, -x * 3.7, 3),
+					if wisps then 0.19 else 0.32,
+					0.018,
+					if i % 2 == 0 then core else edge,
+					edge
+				)
+			end
+		elseif effect == "Comet" then
+			local p = V(0, 0.48 + 0.23 * pulse, 2.8)
+			orb(1, p, 1.54, core, 0.025)
+			orb(2, p, 2.37, edge, 0.64)
+			for i = 1, 7 do
+				local a = t * 2 + i * pi * 2 / 7
+				local v = V(cos(a), sin(a), 0)
+				arc(
+					p + 0.57 * v,
+					p + V(0.9 * sin(a), 0.76 * cos(a), 14.3 + 3 * cos(a * 3)),
+					v * 1.95 + Z * 4,
+					Z * 5 + v,
+					if i == 1 then 1.2 else 0.21,
+					0.02,
+					core,
+					edge
+				)
+			end
+		elseif effect == "Galaxy" then
+			for j = 1, 9 do
+				local a = t * 1.8 + j * 2 * pi / 9
+				local v = V(cos(a) * 3.6, sin(a) * 1.57, 0)
+				local tangent = V(-sin(a) * 4.86, cos(a) * 2.55, 0)
+				local tint = Color3.fromHSV((t * 0.043 + j / 17 + 0.55) % 1, 0.74, 1)
+				local p = Y * 0.56 + Z * (6.2 + 2 * cos(a)) + v
+				arc(X * (0.43 * v.X), p, tangent + Z * 2, tangent + Z * 2.5, 0.24, 0.031, tint, edge)
+				orb(j, p, 0.14 + 0.13 * (1 + sin(a * 3)), core:Lerp(tint, 0.48), 0.08)
+			end
+		elseif effect == "Void" then
+			-- A dark core cut by three slanting blades, trailed by six torn ribbons.
+			local p = V(0, 0.64, 3.2)
+			orb(1, p, 1.65, Color3.fromRGB(5, 1, 9), 0)
+			dots[1].Material = Enum.Material.SmoothPlastic
+			for j = -1, 1 do
+				local q = p + X * (j * 0.89) + Z * 1.15
+				arc(q + V(-1.38, -1.64, 0.14), q + V(1.38, 1.64, 0.36), X * 0.75, Y * 1.5, 0.034, 0.205, edge, edge)
+			end
+			for j = 1, 6 do
+				local a = 2 * pi * j / 6 + 0.31 * sin(t * 3)
+				local v = V(cos(a), sin(a) * 0.53, 0)
+				arc(
+					p + v * 0.9,
+					p + v * 3.6 + Z * (6 + 1.75 * cos(a * 3 + t * 4)),
+					v * 4 + Z,
+					v * -2.6 + Z * 3,
+					0.47,
+					0.016,
+					edge,
+					core:Lerp(edge, 0.52)
+				)
+			end
+		elseif effect == "BlackHole" then
+			local p = V(0, 0.99, 4.38)
+			local r = 1.59
+			orb(1, p, r * 2, Color3.fromRGB(2, 1, 4), 0)
+			dots[1].Material = Enum.Material.SmoothPlastic
+			orb(2, p, r * 2.12, edge, 0.955)
+			local lean = sin(t * 1.36) * 0.34
+			local x = V(cos(lean), sin(lean), 0)
+			local y = V(-sin(lean), cos(lean), 0)
+			hoop(p, x * r * 1.12, y * r * 1.12, 0.135, core)
+			hoop(p, x * 4.2, y * 0.59 + Z * 2.66, 0.194, core)
+			for i = 1, 6 do
+				local a = t * 2 + 2 * pi * i / 6
+				local v = x * cos(a) + (y * 0.36 + Z * 0.86) * sin(a)
+				local d = x * (-sin(a)) + (y * 0.36 + Z * 0.86) * cos(a)
+				arc(p + v * 1.82, p + v * 4.24, d * 2, d * 3, 0.21, 0.017, core, edge)
+			end
+		elseif effect == "Warp" then
+			for j = 1, 5 do
+				local f = (t * 1.12 + j * 0.2) % 1
+				local radius = 1.06 + f * 4.3
+				hoop(
+					V(0, 0.45 + f * 0.65, f * 12 + 0.34),
+					X * radius,
+					Y * radius * 0.63,
+					0.22 * (1 - f) + 0.012,
+					core:Lerp(edge, f)
+				)
+			end
+		elseif effect == "Supernova" then
+			local p = V(0, 0.84, 3.6)
+			local r = 1.25 + 0.33 * pulse
+			orb(1, p, 1.14 * r, core, 0)
+			orb(2, p, 1.85 * r, edge, 0.64)
+			hoop(p, V(3.69, 0.22, 0), V(0, 0.84, 2.4), 0.095, core)
+			for i = 1, 14 do
+				local a = t * 0.85 + i * pi / 7
+				local v = V(cos(a), sin(a) * 0.79, 0.4 + 0.69 * cos(a * 3))
+				arc(
+					p,
+					p + v * ((if i % 2 == 0 then 5 else 3) + 0.54 * sin(a * 4 + t * 6)),
+					v + Z * 1.2,
+					v * 2,
+					0.31,
+					0.01,
+					core,
+					edge
+				)
+			end
+		end
+	end
+	-- Electric nitros also crackle: a small burst of arcs now and then, from the drawn sheet.
+	local crackle: ((Color3?) -> ())? = nil
+	local crackleSpot: Attachment? = nil
+	local nextCrackle = 0
+	if (effect == "Lightning" or effect == "Storm") and not Quality.Get().low then
+		local spot = Instance.new("Attachment")
+		spot.Name = "NitroCrackle"
+		spot.Position = base + V(0, 0.7, 1.4)
+		spot.Parent = ctx.body
+		crackleSpot = spot
+		crackle = Flipbook.Rig("Plasma", spot, { size = if effect == "Storm" then 6.5 else 5, time = 0.45, front = 0.5 })
+	end
+	local timer = 0
+	return {
+		update = function(on, dt, t, c, d)
+			if ghost then
+				ghost.update(on, dt, t, c, d)
+			end
+			if not on then
+				enabled(false)
+				phase = 0
+				nextCrackle = 0
+				return
+			end
+			phase += dt
+			if crackle and phase >= nextCrackle then
+				nextCrackle = phase + 0.55 + 0.5 * rnd(phase)
+				crackle(d)
+			end
+			timer += dt
+			if visible and timer < 1 / 35 then
+				return
+			end
+			timer = 0
+			core, edge = c, d
+			render(phase)
+			enabled(true)
+		end,
+		destroy = function()
+			if ghost then
+				ghost.destroy()
+			end
+			for _, line in lines do
+				line.a:Destroy()
+				line.b:Destroy()
+			end
+			for _, dot in dots do
+				dot:Destroy()
+			end
+			if crackleSpot then
+				crackleSpot:Destroy()
+			end
+		end,
+	}
 end
 
 return NitroSpecials

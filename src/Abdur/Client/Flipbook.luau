@@ -136,6 +136,19 @@ function Flipbook.Loop(name: string, spot: Attachment, o: Options): () -> ()
 	end
 end
 
+-- One emitter kept on `spot`; call the returned function to play the sheet once.
+function Flipbook.Rig(name: string, spot: Attachment, o: Options): (color: Color3?) -> ()
+	local sheet = SHEETS[name]
+	local emitter = build(name, spot)
+	dress(emitter, sheet, o)
+	return function(color)
+		if color then
+			emitter.Color = ColorSequence.new(color)
+		end
+		emitter:Emit(1)
+	end
+end
+
 -- Lift for a sheet that stands on the ground, for callers that place their own attachment.
 function Flipbook.Rise(name: string, size: number): Vector3
 	return Vector3.yAxis * ((SHEETS[name].rise or 0) * size)
