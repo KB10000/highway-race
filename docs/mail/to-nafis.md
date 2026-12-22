@@ -2191,3 +2191,11 @@ Needs reply: no
 - The live Hud and UiKit hide themselves while the player attribute DeathCameraActive is set. That part is not in git yet.
 - None of your files were changed. Old scripts: ServerStorage.OldScripts, names ending _preSigns_2026-12-22. Not published.
 Needs reply: no
+
+## 2026-12-22 13:11 Road-sign look dropped, arcade racer look instead (live place v645)
+- This replaces the look in my last note. Client/SignKit is gone, Client/ArcadeKit is the new shared kit. Rules: docs/ui-arcade-rules.md.
+- Client/UiKit again, so your menus that use it change too: ArcadeFont is Montserrat heavy italic, UiKit.Polish has a thin edge with a light running round it, UiKit.Button is sharper. No function signatures changed.
+- UiKit.Shortcut (the side menu and top buttons) is a dark slab with a colour strip. Still live only, not in git.
+- The death scene now ends in a black bar with WASTED and the cause. Explosion, zoom-out and RespawnTime 5 are the same.
+- None of your files were changed. Old scripts: ServerStorage.OldScripts, names ending _preArcade_2026-12-22. Not published.
+Needs reply: no

@@ -58,19 +58,20 @@ Short research pass, 2026-12-18. Feeds the Figma file "Highway Race – Arcade U
     ordinary buttons only get the small juice. Don't shake the whole screen for a click.
 13. **No lag**: one UIScale per button, tweens only on press/hover, no per-frame loops.
 
-## The road-sign look (2026-12-22, replaces the yellow-to-pink rim and Fredoka titles)
+## The arcade racer look (2026-12-22)
 
-Abdur asked for something bold and unlike other games. Everything is a thing from the street,
-drawn from frames by `src/Abdur/Client/SignKit.luau`: road signs, caution tape, paper flyers,
-price stickers, till receipts, rubber stamps.
+Abdur's call: arcade, alive, good to use, never childish. (A cartoon road-sign look was tried
+the same day and dropped.) Built from `src/Abdur/Client/ArcadeKit.luau`.
 
-- Lettering: **Luckiest Guy** for titles, buttons and signs, Fredoka for small text. Never
-  dark lettering with a dark edge.
-- Thick ink outlines (3 px and up), one loud flat colour per thing, hard bands, no soft glows.
-- Tilt things 1 to 5 degrees and let them land with `SignKit.Slam`. Never tilt body text rows.
-- Colour carries meaning: blue = go here, orange = warning, green = done or safe, red = trouble,
-  yellow = money and labels.
-- Panels wear a caution-tape rim (`UiKit.Polish`), menu shortcuts have one colour each.
+- **Shapes**: near-black slabs, corners 4 to 10 px, ends cut on a slant (`ArcadeKit.Slant`). No
+  tilted panels, no cream paper, no fat cartoon outlines.
+- **Colour**: one hot colour per thing on a dark base: a strip, an edge, a block. Cyan = go here,
+  orange = warning, lime = done or safe, red = trouble, yellow = money and the main button.
+- **Type**: Montserrat heavy italic for titles and buttons, Sarpanch for money, Roboto Condensed
+  italic for shortcuts and clocks, Builder Sans for reading, Press Start 2P for tiny captions only.
+- **Alive**: something always moves, slowly: the light round a panel's edge, stripes on card
+  headers, a blinking caption. Run loops through `ArcadeKit.WhileShown` so closed panels cost
+  nothing. New orders flash and slide in, totals count up, results get a rank.
 
 ## Palette and type
 

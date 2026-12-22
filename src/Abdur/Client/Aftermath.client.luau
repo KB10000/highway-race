@@ -1,6 +1,6 @@
 -- The death scene (Abdur 2026-12-22, "like GTA 5"): BOOM on the frame you die, the camera
--- is thrown back in one quick zoom-out, colour drains, then caution tape slaps across the
--- screen and a road sign says how you died. Local only; Server/Lethal names the cause and
+-- is thrown back in one quick zoom-out, colour drains, then a black bar opens across the
+-- screen with WASTED in red and, a beat later, how you died. Local only; Server/Lethal names the cause and
 -- shows the blast to everyone else. Respawn waits for it (Players.RespawnTime = 5).
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -63,113 +63,89 @@ element(
 		}),
 	}
 )
-local SignKit = require(script.Parent:WaitForChild("SignKit"))
 local TweenService = game:GetService("TweenService")
 local flash = rect("Flash", 0, 0, 1, 1, Color3.fromRGB(255, 240, 205), 8)
 local wash = rect("Cut", 0, 0, 1, 1, black, 9)
--- The verdict: two tapes crossed behind the lettering, a warning sign under it.
-local stage = element(
+-- The verdict: a black bar across the middle, WASTED in red, the reason under it.
+local bar = element(
 	"Frame",
 	gui,
 	{
-		Name = "Verdict",
+		Name = "Bar",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(1000, 420),
-		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 0),
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 0.12,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
 		ZIndex = 4,
 	}
 )
-local fit = element("UIScale", stage, { Scale = 1 })
-local tapeA = SignKit.Tape(
-	{ Name = "TapeA", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.36), Rotation = -5, ZIndex = 1, Parent = stage },
-	3400,
-	46
+element(
+	"UIGradient",
+	bar,
+	{
+		Rotation = 90,
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.09, 0),
+			NumberSequenceKeypoint.new(0.91, 0),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+	}
 )
-local tapeB = SignKit.Tape(
-	{ Name = "TapeB", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.36), Rotation = 4, ZIndex = 1, Parent = stage },
-	3400,
-	46
-)
--- Roblox stops text at 100 px (scaled text even after a UIScale), so: fixed size, scaled up.
+-- Roblox stops text at 100 px, so the lettering is a fixed size and scaled up.
 local big = element(
 	"Frame",
-	stage,
+	bar,
 	{
 		Name = "Big",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.35),
-		Size = UDim2.fromOffset(620, 110),
+		Position = UDim2.fromScale(0.5, 0.44),
+		Size = UDim2.fromOffset(700, 110),
 		BackgroundTransparency = 1,
-		ZIndex = 3,
+		ZIndex = 5,
 	}
 )
-element("UIScale", big, { Scale = 1.65 })
-local title = SignKit.Label(
+local bigScale = element("UIScale", big, { Scale = 1 })
+local title = element(
+	"TextLabel",
+	big,
 	{
 		Name = "Title",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromScale(1, 1),
-		TextScaled = false,
+		BackgroundTransparency = 1,
+		FontFace = Font.new("rbxasset://fonts/families/DenkOne.json"),
+		Text = "WASTED",
 		TextSize = 100,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		TextColor3 = SignKit.Red,
-		Rotation = -3,
-		Parent = big,
-	},
-	8
-)
-local sign = SignKit.Sign(
-	{
-		Name = "Cause",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.74),
-		Size = UDim2.fromOffset(560, 96),
-		BackgroundColor3 = SignKit.Yellow,
-		Rotation = 1.5,
-		ZIndex = 4,
-		Parent = stage,
-	},
-	16
-)
-sign.Line.UIStroke.Color = SignKit.Ink
-local small = SignKit.Label({
-	Name = "By",
-	Position = UDim2.new(0, 20, 0, 14),
-	Size = UDim2.new(1, -40, 0, 20),
-	Text = "DEATH BY",
-	TextColor3 = SignKit.Ink,
-	TextXAlignment = Enum.TextXAlignment.Center,
-	ZIndex = 5,
-	Parent = sign,
-})
-local cause = SignKit.Label({
-	Name = "Why",
-	Position = UDim2.new(0, 20, 0, 38),
-	Size = UDim2.new(1, -40, 0, 42),
-	Text = "",
-	TextColor3 = SignKit.Ink,
-	TextXAlignment = Enum.TextXAlignment.Center,
-	ZIndex = 5,
-	Parent = sign,
-})
-local detail = SignKit.Label(
-	{
-		Name = "Detail",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0.89, 0),
-		Size = UDim2.fromOffset(560, 24),
-		Text = "",
-		TextXAlignment = Enum.TextXAlignment.Center,
+		TextColor3 = Color3.fromRGB(214, 32, 38),
 		ZIndex = 5,
-		Parent = stage,
-	},
-	3
+	}
 )
+local titleEdge =
+	element("UIStroke", title, { Color = Color3.new(0, 0, 0), Thickness = 3, LineJoinMode = Enum.LineJoinMode.Round })
+local cause = element(
+	"TextLabel",
+	bar,
+	{
+		Name = "Why",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.76),
+		Size = UDim2.new(0.9, 0, 0, 30),
+		BackgroundTransparency = 1,
+		FontFace = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold),
+		Text = "",
+		TextSize = 22,
+		TextColor3 = white,
+		ZIndex = 5,
+	}
+)
+local unit = 1
 local function fitStage()
-	local s = gui.AbsoluteSize
-	fit.Scale = math.clamp(math.min(s.X / 1040, s.Y / 520), 0.3, 1.35)
+	unit = math.clamp(math.min(gui.AbsoluteSize.X / 1100, gui.AbsoluteSize.Y / 620), 0.5, 1.4)
+	cause.TextSize = math.max(15, math.round(24 * unit))
+	cause.Size = UDim2.new(0.9, 0, 0, 30 * unit)
 end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitStage)
 fitStage()
@@ -479,11 +455,9 @@ local function start(character)
 	params.FilterDescendantsInstances = { scene, character }
 	params.RespectCanCollide = true
 	a.params = params
-	title.Text = if driving then "WRECKED" else "FLATLINED"
-	cause.Text, detail.Text = "", ""
+	cause.Text, cause.TextTransparency = "", 1
 	a.said, a.named = false, false
-	stage.Visible = false
-	sign.Visible, detail.Visible = false, false
+	bar.Visible = false
 	flash.BackgroundTransparency = if reduced then 1 else 0.15
 	wash.BackgroundTransparency = 1
 	gui.Enabled = true
@@ -492,8 +466,8 @@ local function smooth(x)
 	x = math.clamp(x, 0, 1)
 	return x * x * (3 - 2 * x)
 end
--- Seconds after the bang: hold on it, throw the camera back, tape and title, the reason.
-local HOLD, THROW, TITLE_AT, CAUSE_AT = 0.1, 0.62, 1.05, 1.75
+-- Seconds after the bang: hold on it, throw the camera back, the bar and WASTED, the reason.
+local HOLD, THROW, TITLE_AT, CAUSE_AT = 0.1, 0.62, 1.05, 1.8
 local function draw(a)
 	local t = os.clock() - a.start
 	if
@@ -562,21 +536,26 @@ local function draw(a)
 	wash.BackgroundTransparency = 1 - smooth((t - a.duration + 0.45) / 0.4)
 	if t >= TITLE_AT and not a.said then
 		a.said = true
-		stage.Visible = true
-		local slide = TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-		tapeA.Position, tapeB.Position = UDim2.new(0.5, -2600, 0.36, 0), UDim2.new(0.5, 2600, 0.36, 0)
-		TweenService:Create(tapeA, slide, { Position = UDim2.fromScale(0.5, 0.36) }):Play()
-		TweenService:Create(tapeB, slide, { Position = UDim2.fromScale(0.5, 0.36) }):Play()
-		SignKit.Slam(title, if a.reduced then 1.05 else 2.4, 0.28)
-		sound(THUD, 1, 0.5)
+		bar.Visible = true
+		bar.Size = UDim2.new(1, 0, 0, 0)
+		TweenService:Create(
+			bar,
+			TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+			{ Size = UDim2.new(1, 0, 0, 230 * unit) }
+		):Play()
+		bigScale.Scale = (if a.reduced then 1.5 else 2.1) * unit
+		title.TextTransparency, titleEdge.Transparency = 1, 1
+		local settle = TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+		TweenService:Create(bigScale, settle, { Scale = 1.45 * unit }):Play()
+		TweenService:Create(title, settle, { TextTransparency = 0 }):Play()
+		TweenService:Create(titleEdge, settle, { Transparency = 0 }):Play()
+		sound(THUD, 1, 0.42)
 	end
 	if t >= CAUSE_AT and not a.named then
 		a.named = true
-		cause.Text = deathText(a.driving, a.below)
-		detail.Text = if a.driving and a.speed > 2 then "AT " .. a.speed .. " MPH" else ""
-		sign.Visible, detail.Visible = true, true
-		SignKit.Slam(sign, if a.reduced then 1.05 else 1.7, 0.24)
-		sound(THUD, 0.7, 0.85)
+		local why = deathText(a.driving, a.below)
+		cause.Text = if a.driving and a.speed > 2 then why .. "  ·  " .. a.speed .. " MPH" else why
+		TweenService:Create(cause, TweenInfo.new(0.35), { TextTransparency = 0 }):Play()
 	end
 end
 local function watch(character)

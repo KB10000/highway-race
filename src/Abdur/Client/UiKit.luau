@@ -14,8 +14,8 @@ UiKit.Font = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWei
 UiKit.BoldFont = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
 -- Arcade face for buttons and panel titles (Roblox built-in Fredoka One). One constant, so
 -- the whole kit can swap to another face in one line. See docs/ui-arcade-rules.md.
--- 2026-12-22: Luckiest Guy (was Fredoka One), the fat road-sign lettering of Client/SignKit.
-UiKit.ArcadeFont = Font.new("rbxasset://fonts/families/LuckiestGuy.json")
+-- 2026-12-22: Montserrat heavy italic (was Fredoka One), the lettering of Client/ArcadeKit.
+UiKit.ArcadeFont = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Heavy, Enum.FontStyle.Italic)
 
 -- Touch-first device (phone / tablet without a keyboard): layouts switch to compact spots
 -- that keep clear of the thumbstick (bottom-left) and Nafis's touch buttons (bottom-right).
@@ -200,20 +200,34 @@ function UiKit.Polish(panel: GuiObject, radius: number?)
 		rim = made
 	end
 	local rimStroke = rim :: UIStroke
-	-- Caution-tape rim: hard yellow and ink bands all the way round (2026-12-22).
-	rimStroke.Thickness = math.max(rimStroke.Thickness, 6)
+	-- Running light: a hot yellow-pink spot that travels round a dim violet edge while the
+	-- panel is open (2026-12-22).
+	rimStroke.Thickness = math.max(rimStroke.Thickness, 3)
 	if not rimStroke:FindFirstChildOfClass("UIGradient") then
 		rimStroke.Color = Color3.fromRGB(255, 255, 255)
 		local glow = Instance.new("UIGradient")
-		glow.Rotation = 35
-		local tape = {}
-		for i = 0, 8 do
-			local color = if i % 2 == 0 then UiKit.Colors.Accent else UiKit.Colors.Ink
-			table.insert(tape, ColorSequenceKeypoint.new(if i == 0 then 0 else i / 9 + 0.001, color))
-			table.insert(tape, ColorSequenceKeypoint.new((i + 1) / 9, color))
-		end
-		glow.Color = ColorSequence.new(tape)
+		glow.Rotation = 0
+		glow.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, UiKit.Colors.Accent),
+			ColorSequenceKeypoint.new(0.22, UiKit.Colors.Pink),
+			ColorSequenceKeypoint.new(0.55, Color3.fromRGB(78, 66, 140)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(46, 40, 88)),
+		})
 		glow.Parent = rimStroke
+		local run = TweenService:Create(
+			glow,
+			TweenInfo.new(7, Enum.EasingStyle.Linear, Enum.EasingDirection.In, -1),
+			{ Rotation = 360 }
+		)
+		local function sync()
+			if panel.Visible then
+				run:Play()
+			else
+				run:Pause()
+			end
+		end
+		panel:GetPropertyChangedSignal("Visible"):Connect(sync)
+		sync()
 	end
 	UiKit.Shine(panel, r, true)
 end
@@ -746,7 +760,7 @@ function UiKit.Button(props: { [string]: any }): TextButton
 	for key, value in props do
 		(button :: any)[key] = value
 	end
-	UiKit.Corner(button, 10)
+	UiKit.Corner(button, 6)
 	-- Dark lettering on yellow with a dark edge smudges, so it goes without.
 	local function edge()
 		local c = button.TextColor3
@@ -765,19 +779,20 @@ function UiKit.Button(props: { [string]: any }): TextButton
 	shade.Rotation = 90
 	shade.Color = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-		ColorSequenceKeypoint.new(0.45, Color3.fromRGB(232, 232, 240)),
-		ColorSequenceKeypoint.new(0.8, Color3.fromRGB(200, 200, 214)),
-		ColorSequenceKeypoint.new(0.81, Color3.fromRGB(128, 124, 150)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(110, 106, 132)),
+		ColorSequenceKeypoint.new(0.46, Color3.fromRGB(238, 238, 246)),
+		ColorSequenceKeypoint.new(0.47, Color3.fromRGB(206, 206, 222)),
+		ColorSequenceKeypoint.new(0.86, Color3.fromRGB(188, 188, 208)),
+		ColorSequenceKeypoint.new(0.87, Color3.fromRGB(112, 108, 136)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(100, 96, 124)),
 	})
 	shade.Parent = button
 	local outline = Instance.new("UIStroke")
 	outline.Name = "Outline"
 	outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	outline.Color = UiKit.Colors.Ink
-	outline.Thickness = 3.5
+	outline.Thickness = 2
 	outline.Parent = button
-	local glint = UiKit.Shine(button, 10)
+	local glint = UiKit.Shine(button, 6)
 	button.MouseEnter:Connect(glint)
 	UiKit.Juice(button, shade)
 	local padding = Instance.new("UIPadding")
