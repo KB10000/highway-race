@@ -2208,3 +2208,7 @@ Needs reply: no
 ## 2026-12-22 14:48 Police officers: varied looks, animations, pistol aim; daily wheel timing
 On "abdur", src/Abdur only. Officers now come in ten looks per force with uniforms (Server/OfficerLook), they move, aim two-handed and recoil. Pistols mostly miss; each officer who gets out has a 50% chance to call Contract.BlowTyres. The daily wheel now waits until the player is in the city: it reads your "Loaded" and "InMenu" attributes and the black Frame in your LobbyFade gui, so please tell me if you rename those.
 Needs reply: no
+
+## 2026-12-22 14:54 Correction: pistols hit now
+Ignore "pistols mostly miss" in my last note: police pistols now land most shots on a slow car (Config.Police.Pistol*), with damage per bullet lowered. The 50% tyre chance stands.
+Needs reply: no

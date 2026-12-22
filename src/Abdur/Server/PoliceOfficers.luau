@@ -2,8 +2,8 @@
 -- Officers on foot (play-test 2026-11-15): once the police have you boxed in and you
 -- keep slipping out, the next time they surround you an officer jumps out of a parked
 -- cruiser and opens fire on your car. Shots are tracers + sparks (no gore); hits slow
--- the car a little, and about one officer in three gets the tyres (Contract.BlowTyres;
--- pistols have stormtrooper aim: Config.Police.Pistol*, OfficerTyreChance). The
+-- the car a little, and about half the officers get the tyres (Contract.BlowTyres;
+-- Config.Police.Pistol*, OfficerTyreChance). The
 -- officer gets back in when you're far away or after a while, and the cruiser drives on.
 -- Police.luau decides when (PoliceMath-free rules here are simple and tunable in
 -- Config.Police: Officer*). The officer is a living NPC (Server/PoliceNpcs): it turns,
@@ -126,7 +126,7 @@ function PoliceOfficers.Update(officer: Officer, player: Player, playerBody: Bas
 		-- Running count on the player (tests; a HUD "shots" warning can read it later).
 		player:SetAttribute("AbdurOfficerHits", (tonumber(player:GetAttribute("AbdurOfficerHits")) or 0) + 1)
 		Contract.SlowCar(player, PoliceConfig.OfficerHitSpeedKeep)
-		Lethal.Hurt(player, PoliceConfig.OfficerHitDamage, "POLICE") -- enough hits destroy the car
+		Lethal.Hurt(player, if rifle then PoliceConfig.OfficerHitDamage else PoliceConfig.PistolHitDamage, "POLICE") -- enough hits destroy the car
 		if tyres then
 			officer.tyreShot = nil
 			Contract.BlowTyres(player)

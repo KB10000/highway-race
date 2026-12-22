@@ -1520,7 +1520,7 @@ Config.Police = {
 	-- the car's armour reduces it). Never inside safe zones.
 	ShellDirectDamage = 1.5, -- inside half the blast radius: dead unless heavily armoured
 	ShellSplashDamage = 0.4,
-	OfficerHitDamage = 0.08, -- per bullet (about a dozen hits on a fresh car)
+	OfficerHitDamage = 0.065, -- per rifle bullet (about 15 hits on a fresh car)
 	HelicopterHeight = 110,
 
 	-- Officers on foot (Server/PoliceOfficers): when the police have you boxed in, an
@@ -1564,16 +1564,17 @@ Config.Police = {
 	OfficerFirstShotDelay = 0.9, -- seconds: getting out and aiming
 	OfficerShotInterval = { 0.55, 0.9 },
 	OfficerRange = 160,
-	OfficerHitChance = 0.55, -- standing still, point blank
-	OfficerMinHitChance = 0.08,
+	OfficerHitChance = 0.7, -- rifles, standing still, point blank
+	OfficerMinHitChance = 0.25,
 	OfficerHitSpeedKeep = 0.94, -- each hit (Contract.SlowCar)
 	OfficerTyreChance = 0.5, -- chance that an officer shoots your tyres out (rolled once each)
 	OfficerTyreShot = { 4, 9 }, -- which of their shots does it (they fire about 15)
 	OfficerTyreMaxMph = 60, -- never on a car faster than this: they wait for a slower moment
-	-- Pistols (county, sheriff, state; SWAT and army carry rifles): stormtrooper aim.
-	PistolHitChance = 0.15, -- standing still, point blank
-	PistolMinHitChance = 0.03,
-	PistolMissSpread = 11, -- studs a miss goes wide (rifles: 6)
+	-- Pistols (county, sheriff, state; SWAT and army carry rifles): most shots land.
+	PistolHitChance = 0.7, -- standing still, point blank (falls with speed and range)
+	PistolMinHitChance = 0.25,
+	PistolMissSpread = 5, -- studs a miss goes wide (rifles: 6)
+	PistolHitDamage = 0.06, -- a little under a rifle's: they hit more often
 	OfficerGiveUpDistance = 220, -- gets back in when you are this far away
 	OfficerMaxTime = 12, -- seconds out of the car at most
 	OfficerCooldown = 6, -- seconds before that cruiser can deploy again
@@ -1591,8 +1592,8 @@ Config.Police = {
 	NpcReactTime = 1.1, -- seconds before impact they react
 	NpcGuardRange = 130, -- roadblock / spike guards open fire inside this
 	NpcGuardShotInterval = { 0.9, 1.6 },
-	NpcGuardHitChance = 0.35, -- standing still, point blank (falls with speed and range)
-	NpcGuardHitDamage = 0.05,
+	NpcGuardHitChance = 0.7, -- rifles, standing still, point blank (falls with speed and range)
+	NpcGuardHitDamage = 0.028, -- a roadblock has several guns: more hits, less each
 	NpcBlastKillRadius = 1.1, -- x the blast radius: officers inside are blown away
 	HeatPerOfficer = 120, -- heat for knocking an officer down (a pedestrian is 60)
 	HeatPerCopTakedown = 150, -- heat for wrecking a cop car: fighting the police raises stars fast

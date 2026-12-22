@@ -613,7 +613,7 @@ local function guardShoot(npc: Npc, info: CarInfo, now: number)
 	local interval = PoliceConfig.NpcGuardShotInterval
 	npc.nextShot = now + random:NextNumber(interval[1], interval[2])
 	local mph = Units.StudsPerSecondToMph(info.velocity.Magnitude)
-	-- Pistols have stormtrooper aim (Config.Police.Pistol*); SWAT and army rifles don't.
+	-- Pistols and rifles have their own aim (Config.Police.Pistol*, NpcGuard*).
 	local rifle = NpcRigs.HasRifle(npc.model)
 	local best = if rifle then PoliceConfig.NpcGuardHitChance else PoliceConfig.PistolHitChance
 	local worst = if rifle then PoliceConfig.OfficerMinHitChance else PoliceConfig.PistolMinHitChance
