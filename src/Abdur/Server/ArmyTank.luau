@@ -12,7 +12,6 @@ local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local CollisionGroups = require(ReplicatedStorage.Shared.CollisionGroups)
@@ -25,6 +24,7 @@ local PoliceCarBuilder = require(script.Parent.PoliceCarBuilder)
 local FadeOut = require(script.Parent.FadeOut)
 
 local PoliceConfig = Config.Police
+local eventRemote = AbdurShared:WaitForChild("Remotes"):WaitForChild(Names.Remotes.Event) :: RemoteEvent
 local random = Random.new()
 
 local ArmyTank = {}
@@ -277,28 +277,24 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 end)
 
--- Red circle on the road where a missile will land (Abdur 2026-11-25: "a red circle that
--- gets smaller when the bomb is about to land"): one glowing red disc that starts
--- ShellRingStart x the blast size and shrinks to the real blast circle at impact, blinking
--- faster as it closes. A red Highlight outline keeps it readable through traffic. Tagged
--- Names.Tags.MissileTarget with ImpactAt (server time) for the HUD's missile chip.
-local CIRCLE_RED = Color3.fromRGB(255, 34, 28)
-
-local function targetCircle(at: Vector3, impactAt: number, flight: number): Model
+-- The server owns the deadline and the exact strike position. StrikeFX draws
+-- the shrinking warning locally. A subtle static footprint remains if effects
+-- have not loaded. The existing tag and pivot still drive the radar.
+local function targetCircle(at: Vector3, impactAt: number, normal: Vector3): Model
 	local model = Instance.new("Model")
 	model.Name = "MissileTarget"
 	model:SetAttribute("Owner", Names.Owner)
 	model:SetAttribute("ImpactAt", impactAt)
+	model:SetAttribute("StrikeNormal", normal)
 	local diameter = PoliceConfig.ShellBlastRadius * 2
-	local final = Vector3.new(0.12, diameter, diameter)
 	local disc = Instance.new("Part")
 	disc.Name = "Circle"
 	disc.Shape = Enum.PartType.Cylinder
-	disc.Size = Vector3.new(0.12, diameter * PoliceConfig.ShellRingStart, diameter * PoliceConfig.ShellRingStart)
-	disc.CFrame = CFrame.new(at + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, 0, math.rad(90))
-	disc.Color = CIRCLE_RED
+	disc.Size = Vector3.new(0.1, diameter, diameter)
+	disc.CFrame = CFrame.new(at + normal * 0.13) * CFrame.fromRotationBetweenVectors(Vector3.xAxis, normal)
+	disc.Color = Color3.fromRGB(255, 40, 20)
 	disc.Material = Enum.Material.Neon
-	disc.Transparency = 0.35
+	disc.Transparency = 0.79
 	disc.Anchored = true
 	disc.CanCollide = false
 	disc.CanQuery = false
@@ -306,29 +302,14 @@ local function targetCircle(at: Vector3, impactAt: number, flight: number): Mode
 	disc.CastShadow = false
 	disc.Parent = model
 	model.PrimaryPart = disc
-	TweenService:Create(disc, TweenInfo.new(flight, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-		Size = final,
-	}):Play()
+	-- Faint through-traffic silhouette without the old solid red strobe.
 	local glow = Instance.new("Highlight")
-	glow.FillColor = CIRCLE_RED
-	glow.FillTransparency = 0.6
-	glow.OutlineColor = CIRCLE_RED
-	glow.OutlineTransparency = 0
+	glow.FillColor = disc.Color
+	glow.FillTransparency = 0.92
+	glow.OutlineColor = disc.Color
+	glow.OutlineTransparency = 0.25
 	glow.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 	glow.Parent = model
-	-- Blinks faster as impact nears.
-	task.spawn(function()
-		while model.Parent do
-			local left = impactAt - workspace:GetServerTimeNow()
-			if left <= 0 or not model:IsDescendantOf(workspace) then
-				break
-			end
-			local bright = disc.Transparency > 0.3
-			disc.Transparency = if bright then 0.15 else 0.45
-			glow.FillTransparency = if bright then 0.4 else 0.75
-			task.wait(math.clamp(left * 0.25, 0.06, 0.2))
-		end
-	end)
 	CollectionService:AddTag(model, Names.Tags.MissileTarget)
 	return model
 end
@@ -376,6 +357,7 @@ local function launchMissile(from: Vector3, to: Vector3, flight: number, parent:
 		return from:Lerp(to, t) + Vector3.new(0, math.sin(t * math.pi) * PoliceConfig.ShellArcHeight, 0)
 	end
 	missile.CFrame = CFrame.lookAt(from, point(0.02))
+	missile:AddTag("AbdurTankMissile") -- StrikeFX draws the launch flash and smoke
 	missile.Parent = parent
 	local started = os.clock()
 	local connection: RBXScriptConnection
@@ -401,10 +383,15 @@ local function fire(player: Player, tank: Tank, body: BasePart, explode: (Vector
 	-- Land on the road surface under the aim point when there is one.
 	groundParams.FilterDescendantsInstances = { tank.model.Parent :: Instance }
 	local hit = workspace:Raycast(target + Vector3.new(0, 30, 0), Vector3.new(0, -80, 0), groundParams)
+	local normal = Vector3.yAxis
 	if hit and not isCar(hit.Instance) then
 		target = hit.Position
+		if hit.Normal.Y > 0.55 then
+			normal = hit.Normal
+		end
 	end
-	local marker = targetCircle(target, workspace:GetServerTimeNow() + flight, flight)
+	local marker = targetCircle(target, workspace:GetServerTimeNow() + flight, normal)
+	marker:SetAttribute("TargetUserId", player.UserId)
 	marker.Parent = tank.model.Parent -- not the tank: it drives on, the circle stays put
 	launchMissile(tank.barrelTip.Position, target, flight, tank.model.Parent :: Instance)
 
@@ -426,6 +413,7 @@ local function fire(player: Player, tank: Tank, body: BasePart, explode: (Vector
 		if not tank.model.Parent or tank.cleared then
 			return
 		end
+		eventRemote:FireAllClients("MissileImpact", target)
 		explode(target, PoliceConfig.ShellBlastRadius, PoliceConfig.ShellBlastPower, nil)
 		-- Hit: a big slow-down and real damage. Dead centre destroys the car outright
 		-- (unless it's armoured up); the edge of the blast hurts.

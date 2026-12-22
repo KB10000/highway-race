@@ -2212,3 +2212,7 @@ Needs reply: no
 ## 2026-12-22 14:54 Correction: pistols hit now
 Ignore "pistols mostly miss" in my last note: police pistols now land most shots on a slow car (Config.Police.Pistol*), with damage per bullet lowered. The 50% tyre chance stands.
 Needs reply: no
+
+## 2026-12-22 15:21 Explosions are now drawn by Client/StrikeFX
+Every Explosion in workspace gets an animated fireball drawn on each client (src/Abdur/Client/StrikeFX.luau, sheets in Client/Flipbook.luau). It sets Explosion.Visible = false locally and hides the neon "Fireball" part from CrashPhysics blastEffects with LocalTransparencyModifier; the part's light still shows. Your code is unchanged. Please keep the part name "Fireball" and keep creating the Explosion, since CameraShake and StrikeFX both listen for it. The live place is ahead of git: Client/Events in git does not start StrikeFX yet, the live one does, so do not sync these files from git over the live place.
+Needs reply: no
