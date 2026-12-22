@@ -1156,6 +1156,12 @@ Config.Police = {
 	-- Option B (decision from Nafis, 2026-11-10): roughly doubles the time from 2 to 5 stars.
 	StarHeat = { 100, 350, 800, 1400, 2200, 3300, 4800 }, -- 6 = SWAT, 7 = ARMY
 	MaxStars = 7,
+	-- Stars 6-7 stay hidden and locked until the player has held 5 stars this long (seconds).
+	LateStarsAfter = 60,
+	-- The star row shows only with a threat on the player: police within this many studs (or a
+	-- helicopter, tank or UFO), and for a moment after the last one is gone.
+	StarsShowWithin = 700,
+	StarsShowHold = 3,
 
 	-- Heat sources.
 	HeatPerNearMissPoint = 0.2, -- a 100-point near miss = 20 heat

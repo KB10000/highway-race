@@ -322,6 +322,8 @@ type Chase = {
 	ring: { min: number, max: number, untilAt: number }?, -- new cruisers come from out of sight here
 	ease: Ease?, -- a mission chase: easier to shake
 	metCops: boolean?, -- seen by a cop since the ease was set
+	fiveSince: number?, -- os.clock() since the player has 5+ stars (stars 6-7 open LateStarsAfter later)
+	threatUntil: number?, -- the star row shows until then (sendWanted)
 }
 
 -- Dispatch radio line about the chase (kind = MEGAPHONE_LINES key), at most one per
@@ -502,7 +504,14 @@ local function leadAgency(chase: Chase): string?
 	return if best then PoliceConfig.Agencies[best].Name else nil
 end
 
+-- Stars 6-7 open once 5 stars were held for a while (Abdur 2026-12-22).
+local function lateStarsOpen(chase: Chase): boolean
+	local since = chase.fiveSince
+	return chase.stars > 5 or since ~= nil and os.clock() - since >= PoliceConfig.LateStarsAfter
+end
+
 local function sendWanted(player: Player, chase: Chase)
+	local lateStars = lateStarsOpen(chase)
 	-- Player attribute AbdurWanted (stars) for other systems: Nafis's menu keeps you from
 	-- leaving to the main menu while you're wanted.
 	if player:GetAttribute("AbdurWanted") ~= chase.stars then
@@ -510,11 +519,15 @@ local function sendWanted(player: Player, chase: Chase)
 	end
 	local payload: Names.WantedState = {
 		stars = chase.stars,
-		nextStarProgress = PoliceMath.progressToNextStar(PoliceConfig, chase.heat),
+		nextStarProgress = if chase.stars == 5 and not lateStars
+			then 1 -- full: the next star isn't open yet
+			else PoliceMath.progressToNextStar(PoliceConfig, chase.heat),
 		escapeProgress = math.clamp(chase.unseen / PoliceMath.escapeTime(PoliceConfig, chase.stars), 0, 1),
 		bustProgress = math.clamp(chase.bust / PoliceConfig.BustTime, 0, 1),
 		agency = leadAgency(chase),
 		seconds = if chase.stars > 0 then os.clock() - chase.startedAt else nil,
+		threat = chase.stars > 0 and os.clock() < (chase.threatUntil or 0),
+		lateStars = lateStars,
 	}
 	wantedRemote:FireClient(player, payload)
 end
@@ -1515,6 +1528,8 @@ local function clearChase(player: Player, chase: Chase, lingerSeconds: number?)
 	chase.lastPosition = nil
 	chase.lastAlong = nil
 	chase.ring = nil
+	chase.fiveSince = nil
+	chase.threatUntil = nil
 	if player.Parent then
 		player:SetAttribute(HUGGING_ATTRIBUTE, nil)
 		sendWanted(player, chase)
@@ -2494,6 +2509,15 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 	updateTanks(player, chase, body, now, offHighway)
 	local airStars = if chase.ease then math.min(chase.stars, chase.ease.airStars) else chase.stars
 	Helicopter.Update(player, airStars, body, chase.unseen > 0.5)
+	chase.fiveSince = if chase.stars >= 5 then chase.fiveSince or now else nil
+	if
+		nearest <= PoliceConfig.StarsShowWithin
+		or Helicopter.Sees(player, body.Position, PoliceConfig.StarsShowWithin)
+		or ArmyTank.Count(player) > 0
+		or player:GetAttribute("AbdurUfo") == true
+	then
+		chase.threatUntil = now + PoliceConfig.StarsShowHold
+	end
 
 	-- Megaphone: after you crash, a cruiser right beside you sometimes shouts one order.
 	if now >= chase.nextMegaphone and now - chase.crashedAt <= PoliceConfig.MegaphoneAfterCrash then
@@ -2653,6 +2677,10 @@ function Police.AddHeat(player: Player, amount: number)
 	if cap then
 		chase.heat = math.min(chase.heat, math.max(cap - 1, PoliceConfig.StarHeat[chase.stars]))
 	end
+	if not lateStarsOpen(chase) then
+		-- Up to halfway to star 6 until it opens.
+		chase.heat = math.min(chase.heat, (PoliceConfig.StarHeat[5] + PoliceConfig.StarHeat[6]) / 2)
+	end
 	chase.lastHeatGain = now
 	if chase.stars > 0 then
 		chase.recklessUntil = now + PoliceConfig.RecklessWindow
@@ -2724,6 +2752,9 @@ end
 -- Raises the player straight to `stars` (never lowers it). For Studio testing.
 function Police.SetStars(player: Player, stars: number): number
 	local target = math.clamp(math.floor(stars), 0, PoliceConfig.MaxStars)
+	if target > 5 then
+		getChase(player).fiveSince = -math.huge
+	end
 	if target > 0 then
 		local needed = PoliceConfig.StarHeat[target] - Police.GetHeat(player)
 		if needed > 0 then

@@ -162,6 +162,7 @@ local function endInvasion(player: Player)
 		return
 	end
 	invasions[player] = nil
+	player:SetAttribute("AbdurUfo", nil)
 	if invasion.beam then
 		invasion.beam:Destroy()
 	end
@@ -211,6 +212,7 @@ local function startInvasion(player: Player, body: BasePart)
 	}
 	place(invasion, hoverSpot(body) + Vector3.new(0, 400, 0))
 	invasions[player] = invasion
+	player:SetAttribute("AbdurUfo", true) -- a threat: the wanted stars stay up (Server/Police)
 	eventRemote:FireAllClients("Invasion", player.DisplayName)
 end
 

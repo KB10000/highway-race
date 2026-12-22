@@ -24,6 +24,9 @@ local Settings = require(script.Parent.Settings)
 local Tutorial = require(script.Parent.Tutorial)
 local Unstick = require(script.Parent.Unstick)
 local TyreRepair = require(script.Parent.TyreRepair)
+local CarRepair = require(script.Parent.CarRepair)
+local CarDents = require(script.Parent.CarDents)
+local CameraGuard = require(script.Parent.CameraGuard)
 local JobBoard = require(script.Parent.JobBoard)
 local QuestClient = require(script.Parent.Quests.QuestClient)
 local TuneBay = require(script.Parent.TuneBay)
@@ -47,6 +50,9 @@ Events.Start() -- SWAT / city alert / army / alien invasion banners, purple sky,
 Rewards.Start()
 Unstick.Start() -- "Stuck? Press R" when the car is wedged or tipped over
 TyreRepair.Start() -- "REPAIR TYRES" prompt after a spike strip
+task.spawn(CarRepair.Start) -- REPAIR CAR while your damaged car is in a tune shop
+CarDents.Start() -- bends the bodywork where cars were hit (needs the Mesh / Image APIs setting)
+CameraGuard.Start() -- the walking camera never ends up inside vehicles or walls
 task.spawn(JobBoard.Start) -- hood job boards: offers panel, JOB timer, the black van
 task.spawn(QuestClient.Start) -- Quest Board: board panel, mission tracker, seller / van scenes, summary
 task.spawn(RunCard.Start) -- end-of-run results card

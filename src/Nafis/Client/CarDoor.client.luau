@@ -228,28 +228,15 @@ end
 
 -- Call your car (Abdur 2026-11-27: "when players are out in the world, they can spawn their car
 -- again"): on foot, away from your car, C or the CALL CAR button brings a fresh one beside you
--- (Server/PlayerCars "Summon"). A damaged or wrecked car costs CarConfig.RecallCost.
-local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
+-- (Server/PlayerCars "Summon"). It is free, and it comes back as damaged as it was: tune shops repair it
+-- (Abdur 2026-12-22).
 local SUMMON_KEY = Enum.KeyCode.C
 local SUMMON_NEAR = 30 -- studs: closer than this, just walk over and get in
 local summonCooldownUntil = 0
 
-local function money(n: number): string
-	local s = tostring(math.floor(n))
-	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
-	return "$" .. out:gsub("^,", "")
-end
-
-local function recallCost(): number
+local function isDamaged(): boolean
 	local car = Contract.GetPlayerCar(player)
-	if not car then
-		return 0
-	end
-	return CarConfig.RecallCost(
-		car:GetAttribute("VehicleId"),
-		tonumber(car:GetAttribute("Damage")) or 0,
-		car:GetAttribute(Contract.Attributes.Wrecked) == true
-	)
+	return car ~= nil and (tonumber(car:GetAttribute("Damage")) or 0) >= 0.02
 end
 
 local function canSummon(): boolean
@@ -335,9 +322,7 @@ player:GetAttributeChangedSignal("SummonFailed"):Connect(function()
 		return
 	end
 	summonCooldownUntil = 0 -- nothing happened: try again right away
-	summonNote = if string.sub(why, 1, 4) == "cash"
-		then `Need {money(recallCost())} to repair it`
-		else "No room here: step onto open road"
+	summonNote = "No room here: step onto open road"
 	summonNoteUntil = os.clock() + 3
 end)
 
@@ -347,7 +332,7 @@ local function updateSummon()
 	if not show then
 		return
 	end
-	local cost = recallCost()
+	local damaged = isDamaged()
 	local key = if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then "" else "  [C]"
 	local wait = summonCooldownUntil - os.clock()
 	summonButton.Text = if wait > 0 then `CALLING…` else `CALL CAR{key}`
@@ -355,8 +340,8 @@ local function updateSummon()
 		summonSub.Text = summonNote
 		summonSub.TextColor3 = Color3.fromRGB(255, 120, 110)
 	else
-		summonSub.Text = if cost > 0 then `Damaged · repair {money(cost)}` else "Free · car is undamaged"
-		summonSub.TextColor3 = if cost > 0 then Color3.fromRGB(255, 196, 90) else Color3.fromRGB(190, 196, 206)
+		summonSub.Text = if damaged then "Damaged · tune shops repair it" else "Free"
+		summonSub.TextColor3 = if damaged then Color3.fromRGB(255, 196, 90) else Color3.fromRGB(190, 196, 206)
 	end
 end
 

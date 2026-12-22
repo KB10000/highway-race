@@ -102,6 +102,8 @@ export type WantedState = {
 	bustProgress: number, -- 0..1 towards being busted
 	agency: string?, -- display name of the most senior agency chasing ("State Police"), or nil
 	seconds: number?, -- how long the current chase has lasted (from the first star), when wanted
+	threat: boolean, -- police (or a helicopter, tank, UFO) on the player: the star row shows
+	lateStars: boolean, -- stars 6-7 are open (5 stars held for a while)
 }
 
 -- Numbers from one chase (from the first star), shown on the result card.

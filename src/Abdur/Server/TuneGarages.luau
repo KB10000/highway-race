@@ -61,6 +61,7 @@ local FARM = { x = 470, a = 12588 }
 local SIZES = TuneShops.Sizes
 
 local garages: { Garage } = {}
+local standingIn: { [Player]: Garage } = {} -- car in a shop's TuneZone (even one it can't be tuned at)
 local markers: Folder? = nil
 
 local function rgb(r: number, g: number, b: number): Color3
@@ -497,8 +498,13 @@ function TuneGarages.Start()
 					end
 				end
 			end
+			standingIn = inZone
 			for _, player in Players:GetPlayers() do
 				local garage = inZone[player]
+				local at = visits[player] ~= nil or garage ~= nil
+				if (player:GetAttribute("AtTuneShop") == true) ~= at then
+					player:SetAttribute("AtTuneShop", at or nil) -- Client/CarRepair: REPAIR CAR button
+				end
 				local car = Contract.GetPlayerCar(player)
 				if garage and car and os.clock() >= (cooldownUntil[player] or 0) then
 					local why = refused(player, car, garage)
@@ -512,6 +518,12 @@ function TuneGarages.Start()
 			end
 		end
 	end)
+end
+
+-- Is the player's car in a tune shop (its private bay, or a shop's drive-in zone)? Every shop
+-- repairs every car, whatever tier it tunes (Server/CarRepair).
+function TuneGarages.AtShop(player: Player): boolean
+	return visits[player] ~= nil or standingIn[player] ~= nil
 end
 
 -- Studio / tests: the player's current bay model, if any.

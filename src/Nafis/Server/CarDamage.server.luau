@@ -5,7 +5,10 @@
 --   * the mirrors snap off and tumble onto the road (from 0.35),
 --   * the lights break and go dark (from 0.6; Client/NightLights skips "LightsBroken" cars),
 --   * the engine smokes from under the hood: light grey from 0.45, thick black from 0.8.
--- A new car (respawn, garage) is a fresh model, so it starts undamaged.
+-- Hits also leave dents (car attribute "Dents", Shared/CrashMath; Client/CarDents bends the panels).
+-- Damage stays with the car (Abdur 2026-12-22): a fresh model of the same car (called back,
+-- busted, swapped in the garage, next session) comes back just as damaged. Only dying in it or
+-- paying for a repair at a tune shop (Server/CarRepair -> ServerStorage.NafisRepairCar) fixes it.
 
 local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
@@ -15,8 +18,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
 
-local CRASH_DAMAGE = 0.12
-local WRECK_DAMAGE = 0.4
+local CrashMath = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("CrashMath"))
+local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
+
+local CRASH_DAMAGE = 0.12 -- when the speed of the hit isn't known (else CrashMath.Damage)
+local WRECK_DAMAGE = 0.3 -- on top of the hit itself
+local DENT_MIN_MPH = 12
 local MIRRORS_AT = 0.35
 local SMOKE_AT = 0.45
 local HEAVY_SMOKE_AT = 0.8
@@ -25,7 +32,15 @@ local SCUFF = Color3.fromRGB(45, 42, 40) -- paint is blended towards this
 
 local PAINTED = { Body = true, Roof = true, Trim = true }
 
-type CarState = { paint: { [BasePart]: Color3 }, glass: { [BasePart]: Color3 }, smoke: ParticleEmitter? }
+type Glass = { color: Color3, transparency: number, reflectance: number }
+type CarState = {
+	paint: { [BasePart]: Color3 }, -- the undamaged colour
+	shown: { [BasePart]: Color3 }, -- the scuffed colour we last put on
+	glass: { [BasePart]: Glass },
+	mirrors: { { copy: BasePart, offset: CFrame } }, -- snapped off
+	lights: { [BasePart]: { color: Color3, material: Enum.Material } }, -- broken
+	smoke: ParticleEmitter?,
+}
 local states: { [Model]: CarState } = {}
 
 local function playerCar(player: Player): Model?
@@ -53,14 +68,14 @@ local function stateFor(car: Model): CarState
 	if state then
 		return state
 	end
-	state = { paint = {}, glass = {}, smoke = nil }
+	state = { paint = {}, shown = {}, glass = {}, mirrors = {}, lights = {}, smoke = nil }
 	for name in PAINTED do
 		for _, part in skinParts(car, name) do
 			state.paint[part] = part.Color
 		end
 	end
 	for _, part in skinParts(car, "Glass") do
-		state.glass[part] = part.Color
+		state.glass[part] = { color = part.Color, transparency = part.Transparency, reflectance = part.Reflectance }
 	end
 	states[car] = state
 	car.Destroying:Connect(function()
@@ -99,18 +114,26 @@ local function engineSmoke(car: Model, state: CarState): ParticleEmitter?
 	return smoke
 end
 
-local function apply(car: Model, damage: number)
+-- `quiet`: a car that comes back already damaged (its mirrors are simply gone).
+local function apply(car: Model, damage: number, quiet: boolean?)
 	local state = stateFor(car)
 	-- Scuffed paint: up to 45% of the way to dark grey.
 	for part, original in state.paint do
 		if part.Parent then
+			-- Repainted since the last hit: that is the car's colour now.
+			local last = state.shown[part]
+			if last and part.Color ~= last then
+				original = part.Color
+				state.paint[part] = original
+			end
 			part.Color = original:Lerp(SCUFF, 0.45 * damage)
+			state.shown[part] = part.Color
 		end
 	end
 	-- Cracked glass: milky and less see-through.
 	for part, original in state.glass do
 		if part.Parent then
-			part.Color = original:Lerp(Color3.fromRGB(210, 215, 220), math.clamp(damage * 1.2, 0, 0.8))
+			part.Color = original.color:Lerp(Color3.fromRGB(210, 215, 220), math.clamp(damage * 1.2, 0, 0.8))
 			part.Transparency = 0.2 + 0.4 * math.clamp(damage * 1.5, 0, 1)
 			part.Reflectance = 0.15 * (1 - damage)
 		end
@@ -118,6 +141,20 @@ local function apply(car: Model, damage: number)
 	-- Mirrors snap off and fall.
 	if damage >= MIRRORS_AT then
 		for _, mirror in skinParts(car, "Mirrors") do
+			local body = car.PrimaryPart
+			if body then
+				local copy = mirror:Clone()
+				for _, child in copy:GetDescendants() do
+					if child:IsA("JointInstance") or child:IsA("WeldConstraint") then
+						child:Destroy()
+					end
+				end
+				table.insert(state.mirrors, { copy = copy, offset = body.CFrame:ToObjectSpace(mirror.CFrame) })
+			end
+			if quiet then
+				mirror:Destroy()
+				continue
+			end
 			for _, joint in mirror:GetJoints() do
 				joint:Destroy()
 			end
@@ -134,6 +171,7 @@ local function apply(car: Model, damage: number)
 		car:SetAttribute("LightsBroken", true)
 		for _, name in { "Headlights", "Taillights" } do
 			for _, part in skinParts(car, name) do
+				state.lights[part] = { color = part.Color, material = part.Material }
 				part.Material = Enum.Material.SmoothPlastic
 				part.Color = part.Color:Lerp(Color3.new(0, 0, 0), 0.75)
 			end
@@ -149,6 +187,119 @@ local function apply(car: Model, damage: number)
 		end
 	end
 end
+
+-- What each player's cars have been through: saved with the player (PlayerData "CarWear"), by car.
+type Wear = { damage: number, dents: string? }
+local forgotten: { [Model]: boolean } = {} -- the driver died in it: nothing more is remembered
+local saving: { [Player]: boolean } = {}
+
+local function wearOf(player: Player): { [string]: Wear }?
+	local data: any = PlayerData.Get(player)
+	if not data then
+		return nil
+	end
+	if type(data.CarWear) ~= "table" then
+		data.CarWear = {}
+	end
+	return data.CarWear
+end
+
+local function markSave(player: Player)
+	if saving[player] then
+		return
+	end
+	saving[player] = true
+	task.delay(15, function()
+		saving[player] = nil
+		if player.Parent then
+			PlayerData.Update(player, function() end)
+		end
+	end)
+end
+
+local function remember(car: Model)
+	local owner = Contract.GetCarOwner(car)
+	local id = car:GetAttribute("VehicleId")
+	local wear = owner and wearOf(owner)
+	if not owner or not wear or typeof(id) ~= "string" or forgotten[car] or car:GetAttribute("WearReady") ~= true then
+		return
+	end
+	local damage = tonumber(car:GetAttribute("Damage")) or 0
+	local dents = car:GetAttribute("Dents")
+	wear[id] = if damage > 0.005 or dents
+		then { damage = math.floor(damage * 1000 + 0.5) / 1000, dents = dents }
+		else nil
+	markSave(owner)
+end
+
+local function dent(car: Model, point: any, into: any, mph: number)
+	local body = car.PrimaryPart
+	if not body or typeof(point) ~= "Vector3" or typeof(into) ~= "Vector3" or mph < DENT_MIN_MPH then
+		return
+	end
+	-- From the client: keep it on the car, and drop anything that isn't a number.
+	if point ~= point or into ~= into or (into * Vector3.new(1, 0, 1)).Magnitude < 0.1 or into.Magnitude > 10 then
+		return
+	end
+	local n = (into * Vector3.new(1, 0, 1)).Unit
+	local dents = CrashMath.Decode(car:GetAttribute("Dents"))
+	CrashMath.AddDent(dents, {
+		x = math.clamp(point.X, -6, 6),
+		y = math.clamp(point.Y, -4, 6),
+		z = math.clamp(point.Z, -14, 14),
+		nx = n.X,
+		nz = n.Z,
+		depth = CrashMath.DentDepth(mph) * CarConfig.DamageTaken(car:GetAttribute("VehicleId"), CarConfig.ReadUpgrades(car).Armor),
+	})
+	car:SetAttribute("Dents", CrashMath.Encode(dents))
+end
+
+-- Good as new: paint, glass, mirrors, lights, smoke, dents (paid for in Server/CarRepair).
+local function repairCar(car: Model): boolean
+	local body = car.PrimaryPart
+	if not body then
+		return false
+	end
+	local state = stateFor(car)
+	for part, original in state.paint do
+		if part.Parent and (state.shown[part] == nil or part.Color == state.shown[part]) then
+			part.Color = original
+		end
+	end
+	table.clear(state.shown)
+	for part, original in state.glass do
+		if part.Parent then
+			part.Color, part.Transparency, part.Reflectance = original.color, original.transparency, original.reflectance
+		end
+	end
+	for _, mirror in state.mirrors do
+		mirror.copy.CFrame = body.CFrame * mirror.offset
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = body
+		weld.Part1 = mirror.copy
+		weld.Parent = mirror.copy
+		mirror.copy.Parent = car
+	end
+	table.clear(state.mirrors)
+	for part, original in state.lights do
+		if part.Parent then
+			part.Color, part.Material = original.color, original.material
+		end
+	end
+	table.clear(state.lights)
+	car:SetAttribute("LightsBroken", nil)
+	if state.smoke then
+		state.smoke.Rate = 0
+	end
+	car:SetAttribute("Dents", nil)
+	car:SetAttribute("Damage", 0)
+	return true
+end
+
+local repairFunction = Instance.new("BindableFunction")
+repairFunction.Name = "NafisRepairCar"
+repairFunction.OnInvoke = repairCar
+repairFunction.Parent = game:GetService("ServerStorage")
 
 local SPAWN_GRACE = 3 -- seconds after a (re)spawn with no damage (cruisers lingering after a bust)
 
@@ -177,10 +328,15 @@ local function isOtherPlayersCar(hit: Instance?, own: Model): boolean
 	return false
 end
 
-Contract.Crash:Connect(function(player: Player, hit: Instance?)
+-- `impact` (Server/PlayerCars) = { mph, point, into }: how hard, and where on the car.
+Contract.Crash:Connect(function(player: Player, hit: Instance?, impact: any)
 	local car = playerCar(player)
 	if car and not isOtherPlayersCar(hit, car) then
-		addDamage(car, CRASH_DAMAGE)
+		local mph = if impact then impact.mph else nil
+		addDamage(car, if mph then CrashMath.Damage(mph) else CRASH_DAMAGE)
+		if mph then
+			dent(car, impact.point, impact.into, mph)
+		end
 	end
 end)
 
@@ -188,10 +344,13 @@ end)
 -- through here so the armour and visuals apply: Fire(player, amount).
 local weaponDamage = Instance.new("BindableEvent")
 weaponDamage.Name = "NafisAddDamage"
-weaponDamage.Event:Connect(function(player: Player, amount: number)
+weaponDamage.Event:Connect(function(player: Player, amount: number, point: any, into: any, mph: any)
 	local car = playerCar(player)
 	if car and typeof(amount) == "number" and amount > 0 then
 		addDamage(car, amount)
+		if typeof(mph) == "number" then
+			dent(car, point, into, mph) -- another player's car (Server/CrashPhysics)
+		end
 	end
 end)
 weaponDamage.Parent = game:GetService("ServerStorage")
@@ -221,9 +380,77 @@ local function watch(car: Instance)
 			addDamage(car, WRECK_DAMAGE)
 		end
 	end)
+	car:GetAttributeChangedSignal("Damage"):Connect(function()
+		remember(car)
+	end)
+	car:GetAttributeChangedSignal("Dents"):Connect(function()
+		remember(car)
+	end)
+	-- Back in a car that was damaged before: it still is.
+	task.defer(function()
+		local owner = Contract.GetCarOwner(car)
+		local wear = owner and wearOf(owner)
+		local id = car:GetAttribute("VehicleId")
+		local old = wear and typeof(id) == "string" and wear[id]
+		if type(old) == "table" and car.Parent then
+			local damage = math.clamp(tonumber(old.damage) or 0, 0, 1)
+			car:SetAttribute("Dents", if type(old.dents) == "string" then old.dents else nil)
+			car:SetAttribute("Damage", damage)
+			apply(car, damage, true)
+		end
+		car:SetAttribute("WearReady", true)
+	end)
 	car.Destroying:Connect(function()
 		watched[car] = nil
+		forgotten[car] = nil
 	end)
+end
+
+-- Dying in the car is the one free way to a clean one.
+local DIED_WITH_CAR = 3 -- seconds since they last sat in it
+local lastSeated: { [Player]: { car: Model, at: number } } = {}
+task.spawn(function()
+	while true do
+		task.wait(0.25)
+		for _, player in Players:GetPlayers() do
+			local car = playerCar(player)
+			local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+			local seat = humanoid and humanoid.Health > 0 and humanoid.SeatPart
+			if car and seat and seat:IsDescendantOf(car) then
+				lastSeated[player] = { car = car, at = os.clock() }
+			end
+		end
+	end
+end)
+local function watchDeaths(player: Player)
+	local function onCharacter(character: Model)
+		local humanoid = character:WaitForChild("Humanoid", 10)
+		if humanoid and humanoid:IsA("Humanoid") then
+			humanoid.Died:Connect(function()
+				local seated = lastSeated[player]
+				if not seated or os.clock() - seated.at > DIED_WITH_CAR then
+					return -- died on foot: the car stays as it was
+				end
+				local id = seated.car:GetAttribute("VehicleId")
+				local wear = wearOf(player)
+				if wear and typeof(id) == "string" then
+					if seated.car.Parent then
+						forgotten[seated.car] = true
+					end
+					wear[id] = nil
+					markSave(player)
+				end
+			end)
+		end
+	end
+	player.CharacterAdded:Connect(onCharacter)
+	if player.Character then
+		task.spawn(onCharacter, player.Character)
+	end
+end
+Players.PlayerAdded:Connect(watchDeaths)
+for _, player in Players:GetPlayers() do
+	task.spawn(watchDeaths, player)
 end
 for _, car in CollectionService:GetTagged(Contract.Tags.PlayerCar) do
 	watch(car)
@@ -235,4 +462,6 @@ Players.PlayerRemoving:Connect(function(player)
 	if car then
 		states[car] = nil
 	end
+	lastSeated[player] = nil
+	saving[player] = nil
 end)

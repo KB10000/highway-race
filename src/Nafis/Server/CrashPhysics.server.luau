@@ -32,8 +32,8 @@ local ARMORED_WRECK_MPH = 110
 -- wrecks them close to its centre (falloff from 1 at the centre); further out they're shoved.
 local TOUGH_WRECK_MPH = 70
 local TOUGH_BLAST_FALLOFF = 0.6
-local PUSH = 0.55 -- share of the relative impact velocity passed into the wreck
-local WRECK_PHYSICS = PhysicalProperties.new(0.8, 0.9, 0.15, 1, 1) -- skids, barely bounces
+local PUSH = 0.62 -- share of the relative impact velocity passed into the wreck
+local WRECK_PHYSICS = PhysicalProperties.new(0.8, 0.4, 0.15, 1, 1) -- skids on a good way, barely bounces
 
 local random = Random.new()
 
@@ -489,7 +489,13 @@ local function velocityBefore(samples: { Sample }, now: number): Vector3
 	return velocity
 end
 
--- Flat oriented-box overlap of two cars' chassis (plus a little slack), and level enough.
+-- What a car is hit on: its collision box (longer than the chassis on some cars).
+local function boxOf(car: Model, body: BasePart): BasePart
+	local hitbox = car:FindFirstChild("Hitbox")
+	return if hitbox and hitbox:IsA("BasePart") then hitbox else body
+end
+
+-- Flat oriented-box overlap of two cars' collision boxes (plus a little slack), and level enough.
 local function touching(a: BasePart, b: BasePart): boolean
 	local offset = b.Position - a.Position
 	if math.abs(offset.Y) > (a.Size.Y + b.Size.Y) / 2 + 2 then
@@ -567,10 +573,24 @@ local function isDummy(car: Model): boolean
 	return RunService:IsStudio() and car:GetAttribute("DevPvpDummy") == true
 end
 
-local function hurt(player: Player?, car: Model, damage: number)
+local function hurt(player: Player?, car: Model, damage: number, contact: Vector3, push: Vector3, mph: number)
 	local addDamage = ServerStorage:FindFirstChild("NafisAddDamage")
 	if player and addDamage and addDamage:IsA("BindableEvent") then
-		addDamage:Fire(player, damage)
+		-- Where on this car it was hit, for the dent (Server/CarDamage).
+		local body = car.PrimaryPart
+		local size = car:GetExtentsSize()
+		local point, into = nil, nil
+		if body then
+			into = body.CFrame:VectorToObjectSpace(push)
+			local at = body.CFrame:PointToObjectSpace(contact)
+			if math.abs(into.X) * size.Z > math.abs(into.Z) * size.X then
+				at = Vector3.new(-math.sign(into.X) * size.X / 2, 1, at.Z)
+			else
+				at = Vector3.new(at.X, 1, -math.sign(into.Z) * size.Z / 2)
+			end
+			point = at
+		end
+		addDamage:Fire(player, damage, point, into, mph)
 	elseif not player then
 		car:SetAttribute("Damage", math.clamp((tonumber(car:GetAttribute("Damage")) or 0) + damage, 0, 1))
 	end
@@ -606,8 +626,8 @@ local function pvpCrash(carA: Model, bodyA: BasePart, carB: Model, bodyB: BasePa
 	pairCooldown[key] = now + PVP_COOLDOWN
 
 	local damage = math.min(mph * PVP_DAMAGE_PER_MPH, PVP_MAX_DAMAGE)
-	hurt(playerA, carA, damage)
-	hurt(playerB, carB, damage)
+	hurt(playerA, carA, damage, contact, -normal, mph)
+	hurt(playerB, carB, damage, contact, normal, mph)
 
 	sparksAt(contact + Vector3.new(0, 1.5, 0), mph)
 	if mph > 30 then
@@ -663,7 +683,7 @@ RunService.Heartbeat:Connect(function()
 		for j = i + 1, #cars do
 			local carB = cars[j]
 			local bodyB = carB.PrimaryPart :: BasePart
-			if (bodyA.Position - bodyB.Position).Magnitude < 40 and touching(bodyA, bodyB) then
+			if (bodyA.Position - bodyB.Position).Magnitude < 40 and touching(boxOf(carA, bodyA), boxOf(carB, bodyB)) then
 				pvpCrash(carA, bodyA, carB, bodyB, now)
 			end
 		end
@@ -691,7 +711,13 @@ Contract.Crash:Connect(function(player: Player, hit: BasePart)
 		return
 	end
 	local velocity = body.AssemblyLinearVelocity
-	local relative = (velocity - modelVelocity(target, primary)).Magnitude
+	-- The player's car has already bounced by the time this arrives: go by how fast it came in.
+	local before = velocityBefore(history[car] or {}, os.clock())
+	local other = modelVelocity(target, primary)
+	if (before - other).Magnitude > (velocity - other).Magnitude then
+		velocity = before
+	end
+	local relative = (velocity - other).Magnitude
 	local needed = if target:GetAttribute("Armored")
 		then ARMORED_WRECK_MPH
 		elseif target:GetAttribute("Tough") then TOUGH_WRECK_MPH

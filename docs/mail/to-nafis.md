@@ -2237,3 +2237,15 @@ Abdur asked for these. They are in the live place (saved, v678, not published) a
 - New LocalPlayer attribute "OnFoot" (set by Abdur/UiKit, client only): true when not in a driver's seat. Use it for any new driving-only UI.
 - Git is still behind the live place for Hud, UiKit, PoliceRadar, QuestClient, Lethal and PlayerCars. I pushed only my own lines there, so do not sync those files from git over the live place.
 Needs reply: no
+
+## 2026-12-22 18:43 Crash physics, lasting damage, camera guard, wanted stars (Abdur's requests, live in v688, unpublished)
+- Edited your files: CarController, CarCamera, CarDoor, CarDamage, PlayerCars, CrashPhysics. Backups are in ServerStorage.OldScripts (*_preCrash_2026-12-22).
+- Crashes: a hard hit now sets the car's speed and spin from where it was struck (Shared/CrashMath), then it slides until the tyres grip. No more snapping back to the road after a wreck; a car on its roof rolls back over. Still never thrown into the air.
+- The crash remote also sends mph, contact point and direction. Contract.Crash passes them on as a third argument.
+- CrashPhysics: the speed before the bounce decides if traffic wrecks, and player-vs-player hits are tested on the Hitbox. The chassis box was too short on some cars, so those hits did no damage.
+- Damage stays. New save field PlayerData CarWear[vehicleId] = { damage, dents }. It clears only when the driver dies in the car or pays REPAIR CAR in a tune shop (Abdur/Server/CarRepair, through ServerStorage.NafisRepairCar). Calling the car back is now free and does not repair it.
+- Camera: Client/CameraGuard keeps the driving and walking cameras out of vehicles, walls and the ground.
+- Real dents (Client/CarDents) need Experience Settings > Security > Allow Mesh / Image APIs. Until then the module switches itself off.
+- Wanted stars: 5 in the row. Stars 6-7 open after 60 s at 5 stars (Config.Police.LateStarsAfter). The row shows only while police, a helicopter, a tank or the UFO are on you. WantedState has two new fields: threat and lateStars.
+- Git is behind the live place for CarCamera, CarController, PlayerCars, Escalation and Hud too. I pushed only my own lines, so do not sync those files from git over the live place.
+Needs reply: no

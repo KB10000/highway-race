@@ -39,6 +39,7 @@ local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
 local CarSounds = require(script.Parent.CarSounds)
 local Transmission = require(ReplicatedStorage.Nafis.Transmission)
 local CarPhysicsMath = require(ReplicatedStorage.Nafis.CarPhysicsMath)
+local CrashMath = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("CrashMath"))
 local Keybinds = require(ReplicatedStorage.Shared.Keybinds)
 
 CarSounds.Start()
@@ -133,12 +134,19 @@ local function makeStats(car: Model): Stats
 end
 
 local BARRIER_CRASH_SPEED = Units.MphToStudsPerSecond(CarConfig.Crash.BarrierLateralMph)
-local WRECK_PHYSICS = PhysicalProperties.new(0.8, 0.9, 0.15, 1, 1) -- a wreck skids and barely bounces
--- After a wreck the player keeps their car (Nafis 2026-11-10): once it settles it's set
--- back on its wheels where it lies and control returns, so they can drive off (or escape)
--- themselves. Only a car that fell off the map is respawned.
+local WRECK_PHYSICS = PhysicalProperties.new(0.8, 0.3, 0.15, 1, 1) -- a wreck skids a long way and barely bounces
+-- After a wreck the player keeps their car (Nafis 2026-11-10): once it settles control returns
+-- right where it lies, facing the way it stopped (Abdur 2026-12-22: "it doesn't need to go
+-- stiff and fix itself"). A car on its roof rolls back over by itself first. Only a car that
+-- fell off the map is respawned.
 local WRECK_SETTLE_TIME = 0.9 -- seconds before a wreck that has stopped is recovered
-local WRECK_MAX_TIME = 4 -- recover after this even if still sliding
+local WRECK_MAX_TIME = 5 -- recover after this even if still sliding
+local TUMBLE_MPH = 170 -- hits harder than this can roll the car
+-- Sliding after a hit (see slideStep): the car's momentum carries it and the tyres only scrub.
+local SLIDE_MIN_TIME = 0.35
+local SLIDE_MAX_TIME = 3.5
+local SLIDE_TORQUE = 700 -- x car mass: about 15 rad/s^2 of yaw
+local SLIDE_NO_ASSIST = 2.5 -- seconds after a slide before the lane assist may straighten the car
 local FELL_OFF_DEPTH = 40 -- this far below the road surface counts as fallen off
 local random = Random.new()
 -- Drift (hold Shift / L2 / DRIFT button): grip drops so the car slides sideways
@@ -278,8 +286,6 @@ type Active = {
 	-- Spike strips: tyres burst at this time; pull = constant steering pull.
 	blownAt: number?,
 	pull: number,
-	spinUntil: number,
-	spinRate: number,
 	sparks: { ParticleEmitter },
 	-- Glancing hits: steer the nose back along the obstacle for a moment.
 	deflectUntil: number,
@@ -287,6 +293,13 @@ type Active = {
 	driftEndedAt: number, -- os.clock() the last drift ended (softer grip just after)
 	steerWheel: number, -- -1..1, where the steering rack is (follows the input at rack speed)
 	yawSmooth: number, -- rad/s, the yaw rate after the tyre/chassis lag
+	-- Crash slide (Abdur 2026-12-22): set while the car is sliding / spinning after a hit.
+	slideAt: number?,
+	slideSpin: number, -- rad/s
+	slideEndedAt: number,
+	before: Vector3, -- velocity last frame, before any bounce
+	tumbling: boolean, -- a huge wreck rolling on free physics
+	rightingAt: number?, -- rolling back onto its wheels since
 }
 
 local active: Active? = nil
@@ -452,90 +465,107 @@ end
 -- Velocity of whatever was hit (server-moved city cars are anchored: use their Speed).
 local function velocityOf(hit: BasePart): Vector3
 	local model = carModelOf(hit)
-	if model and hit.Anchored then
+	local root = hit.AssemblyRootPart or hit -- the part that is anchored is often not the one we touched
+	if model and root.Anchored then
 		local speed = model:GetAttribute(Contract.Attributes.Speed)
 		return model:GetPivot().LookVector * (if typeof(speed) == "number" then speed else 0)
 	end
-	return if hit.Anchored then Vector3.zero else hit.AssemblyLinearVelocity
+	return if root.Anchored then Vector3.zero else hit.AssemblyLinearVelocity
 end
 
--- Hand the car to the physics engine: it's thrown by the impact, spins, and at
--- very high speed lifts and rolls. Control comes back by resetting once it settles.
-local function wreck(current: Active, otherVelocity: Vector3, impactMph: number)
+-- Let go of the grip: from here the car's own momentum and spin carry it (slideStep).
+local function loosen(current: Active, spin: number)
+	if not current.slideAt then
+		current.slideAt = os.clock()
+	end
+	current.slideSpin = math.clamp(spin, -CrashMath.MaxSpin, CrashMath.MaxSpin)
+	current.deflectUntil = 0
+	-- Turning only by its own weight: at full steering torque the spinning car would lever
+	-- itself off a wall and lose all its speed to it.
+	local body = current.body
+	current.turn.MaxTorque = math.min(body.AssemblyMass * SLIDE_TORQUE, current.maxTorque)
+	current.drive.MaxForce = 0
+	local real = body.AssemblyAngularVelocity
+	body.AssemblyAngularVelocity = Vector3.new(real.X, current.slideSpin, real.Z)
+	driftActive, driftSlip = false, 0
+end
+
+-- A wreck: no control until the car has come to rest. It slides and spins off its momentum;
+-- a huge hit goes to free physics and can roll. `velocity` is the car's velocity after the hit
+-- (left out by callers that only know how hard it was).
+local function wreck(current: Active, otherVelocity: Vector3, impactMph: number, velocity: Vector3?, spin: number?)
 	if current.wreckedAt then
 		return
 	end
 	local body = current.body
 	current.wreckedAt = os.clock()
+	current.rightingAt = nil
+	-- Crashes never throw the car into the air (Nafis 2026-11-15).
+	body.AssemblyLinearVelocity = velocity or otherVelocity + (body.AssemblyLinearVelocity - otherVelocity) * 0.45
+	local twist = spin
+		or (if random:NextNumber() < 0.5 then -1 else 1)
+			* math.min(Units.MphToStudsPerSecond(impactMph) * 0.03, 5)
+			* random:NextNumber(0.6, 1)
+	loosen(current, twist)
 	current.drive.MaxForce = 0
-	current.turn.MaxTorque = 0
-	body.CustomPhysicalProperties = WRECK_PHYSICS
-	local velocity = body.AssemblyLinearVelocity
-	local relative = velocity - otherVelocity
-	local lift = 0 -- crashes never throw the car into the air (Nafis 2026-11-15)
-	body.AssemblyLinearVelocity = otherVelocity + relative * 0.45 + Vector3.new(0, lift, 0)
-	local spin = math.min(Units.MphToStudsPerSecond(impactMph) * 0.04, 6.5)
-	local roll = if impactMph > 170 then math.min((impactMph - 170) * 0.05, 5) else random:NextNumber(-0.2, 0.2)
-	body.AssemblyAngularVelocity = body.CFrame:VectorToWorldSpace(
-		Vector3.new(
-			random:NextNumber(-0.3, 0.3) * (if impactMph > 170 then 1.5 else 0.3),
-			random:NextNumber(-1, 1) * spin,
-			(if random:NextNumber() < 0.5 then -1 else 1) * roll
-		)
-	)
+	-- With hardly any speed left there is nothing to roll with: it spins out where it is.
+	current.tumbling = impactMph > TUMBLE_MPH and body.AssemblyLinearVelocity.Magnitude > 60
+	if current.tumbling then
+		current.turn.MaxTorque = 0
+		body.CustomPhysicalProperties = WRECK_PHYSICS
+		local roll = math.min((impactMph - TUMBLE_MPH) * 0.05, 5) * (if random:NextNumber() < 0.5 then -1 else 1)
+		body.AssemblyAngularVelocity = body.CFrame:VectorToWorldSpace(Vector3.new(random:NextNumber(-0.4, 0.4), twist, roll))
+	end
 	current.car:SetAttribute("Wrecked", true)
 	CarSounds.Crash(impactMph)
 end
 
--- The wreck has come to rest: set it back on its wheels where it lies, facing the
--- nearest road direction, and give control back (standing still, in 1st).
+-- The wreck has come to rest on its wheels: control comes back where it is, as it is.
 local function recoverFromWreck(current: Active)
 	local body = current.body
-	local look = body.CFrame.LookVector
-	local flat = Vector3.new(look.X, 0, look.Z)
-	if flat.Magnitude < 0.2 then
-		local up = body.CFrame.UpVector -- nose straight up or down: use the roof direction
-		flat = Vector3.new(up.X, 0, up.Z)
-	end
-	if flat.Magnitude < 1e-3 then
-		flat = (Highway.DirectionAt(Highway.GetDistanceAlong(body.Position)))
-	end
-	flat = flat.Unit
-	local roadDir, roadRight = roadAxes(body.Position)
-	local heading, best = roadDir, -math.huge
-	for _, axis in { roadDir, -roadDir, roadRight, -roadRight } do
-		if flat:Dot(axis) > best then
-			heading, best = axis, flat:Dot(axis)
-		end
-	end
-	-- Find the ground under the car (ignoring the car itself) and sit it just above it.
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { current.car, player.Character }
-	local position = body.Position
-	local hit = workspace:Raycast(position + Vector3.new(0, 12, 0), Vector3.new(0, -40, 0), params)
-	local groundY = if hit then hit.Position.Y else position.Y - body.Size.Y / 2
-	local target = Vector3.new(position.X, groundY + body.Size.Y / 2 + 0.6, position.Z)
-	local offset = body.CFrame:ToObjectSpace(current.car:GetPivot())
-	current.car:PivotTo(CFrame.lookAt(target, target + heading) * offset)
-	for _, part in current.car:GetDescendants() do
-		if part:IsA("BasePart") then
-			part.AssemblyLinearVelocity = Vector3.zero
-			part.AssemblyAngularVelocity = Vector3.zero
-		end
-	end
 	body.CustomPhysicalProperties = current.physics
 	current.turn.MaxTorque = current.maxTorque
-	current.speed = 0
-	current.spinUntil = 0
-	preferredMode = "Auto" -- every spawn (and respawn after a wreck) starts in automatic
-	current.gearbox = Transmission.new(preferredMode)
-	current.car:SetAttribute("Transmission", preferredMode)
-	pcall(ContextActionService.SetTitle, ContextActionService, TOGGLE_MODE_ACTION, "AUTO")
+	local look = body.CFrame.LookVector
+	current.speed = body.AssemblyLinearVelocity:Dot(look)
+	current.slideAt = nil
+	current.slideEndedAt = os.clock()
+	current.tumbling = false
+	current.rightingAt = nil
 	current.wreckedAt = nil
 	current.wreckDoneSent = false
 	current.lastCrash = os.clock()
 	current.car:SetAttribute("Wrecked", nil)
+end
+
+-- Rolls a car that stopped on its side or roof back onto its wheels, keeping its heading.
+-- True once it stands.
+local function standUp(current: Active): boolean
+	local body = current.body
+	local up = body.CFrame.UpVector
+	if up.Y > 0.9995 then -- level: the turn control holds whatever lean is left
+		return true
+	end
+	local now = os.clock()
+	local since = current.rightingAt or now
+	current.rightingAt = since
+	if now - since > 2.5 then
+		-- Wedged against something: set it down on its wheels here.
+		local look = body.CFrame.LookVector
+		local flat = Vector3.new(look.X, 0, look.Z)
+		flat = if flat.Magnitude > 0.1 then flat.Unit else Vector3.new(up.X, 0, up.Z).Unit
+		local at = body.Position + Vector3.new(0, body.Size.Y, 0)
+		current.car:PivotTo(CFrame.lookAt(at, at + flat) * body.CFrame:ToObjectSpace(current.car:GetPivot()))
+		body.AssemblyLinearVelocity = Vector3.zero
+		body.AssemblyAngularVelocity = Vector3.zero
+		return true
+	end
+	local axis = up:Cross(Vector3.yAxis)
+	axis = if axis.Magnitude > 0.05 then axis.Unit else body.CFrame.LookVector
+	local angle = math.acos(math.clamp(up.Y, -1, 1))
+	body.CustomPhysicalProperties = current.physics
+	current.turn.MaxTorque = current.maxTorque
+	current.turn.AngularVelocity = axis * math.clamp(angle * 3.5, 0.6, 4)
+	return false
 end
 
 -- Where the car touches `hit` and which way the hit pushes it (flat, world space). Uses
@@ -555,6 +585,103 @@ local function contactOf(body: BasePart, hit: BasePart): (Vector3, Vector3)
 	end
 	local normal = if away.Magnitude > 1e-3 then away.Unit else -body.CFrame.LookVector
 	return point, normal
+end
+
+-- Our own bodywork nearest to what was hit, in the car body's space. A wall is met corner first;
+-- another car is met where its own box is closest.
+local function struckAt(current: Active, hit: BasePart, normal: Vector3): Vector3
+	local body = current.body
+	local hitbox = current.car:FindFirstChild("Hitbox")
+	local size = if hitbox and hitbox:IsA("BasePart") then hitbox.Size else body.Size
+	local centre = if hitbox and hitbox:IsA("BasePart")
+		then body.CFrame:PointToObjectSpace(hitbox.Position)
+		else Vector3.zero
+	local half = size / 2
+	local n = body.CFrame:VectorToObjectSpace(normal)
+	local y = centre.Y - size.Y * 0.25 -- bumper height
+	if carModelOf(hit) then
+		-- The middle of the stretch where the two boxes meet, along and across our car.
+		local there = body.CFrame:ToObjectSpace(hit.CFrame)
+		local far = hit.Size / 2
+		local wide = math.abs(there.RightVector.X) * far.X + math.abs(there.LookVector.X) * far.Z
+		local long = math.abs(there.RightVector.Z) * far.X + math.abs(there.LookVector.Z) * far.Z
+		local function middle(at: number, reach: number, own: number): number
+			local low, high = math.max(at - reach, -own), math.min(at + reach, own)
+			return math.clamp((low + high) / 2, -own, own)
+		end
+		local x = middle(there.X - centre.X, wide, half.X)
+		local z = middle(there.Z - centre.Z, long, half.Z)
+		-- Onto the side that was hit (the boxes overlap a little by the time it is noticed).
+		if math.abs(n.X) * half.Z > math.abs(n.Z) * half.X then
+			x = -math.sign(n.X) * half.X
+		else
+			z = -math.sign(n.Z) * half.Z
+		end
+		return Vector3.new(centre.X + x, y, centre.Z + z)
+	end
+	return Vector3.new(
+		centre.X - half.X * math.clamp(n.X * 5, -1, 1),
+		y,
+		centre.Z - half.Z * math.clamp(n.Z * 5, -1, 1)
+	)
+end
+
+-- How hard a car has to be hit before the server knocks it away (Server/CrashPhysics). Below
+-- that it stays put, like a wall.
+local function movesAt(model: Model): number
+	return if model:GetAttribute("Armored") then 110 elseif model:GetAttribute("Tough") then 70 else 30
+end
+
+-- The server needs a moment to send the other car flying. Until then it stands in our way like a
+-- wall, so our own car ignores it: both carry on from the hit at once.
+local PASS_TIME = 2.5
+local function passThrough(current: Active, model: Model)
+	local parts = {}
+	local reach = model:GetExtentsSize().Z / 2 + 10 -- clear of each other
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") and part.CanCollide then
+			part.CanCollide = false
+			table.insert(parts, part)
+		end
+	end
+	task.spawn(function()
+		local since = os.clock()
+		repeat
+			task.wait(0.1)
+			local apart = not model.Parent
+				or not current.body.Parent
+				or (model:GetPivot().Position - current.body.Position).Magnitude > reach
+		until apart and os.clock() - since > 0.3 or os.clock() - since > PASS_TIME
+		for _, part in parts do
+			part.CanCollide = true
+		end
+	end)
+end
+
+-- The hit itself: what it does to the car's velocity and spin (Shared/CrashMath.Impulse), from
+-- the speed the car had before the bounce, the weight of what it met and where it was struck.
+local function bounce(current: Active, hit: BasePart, otherVelocity: Vector3, normal: Vector3, at: Vector3, mph: number): (Vector3, number)
+	local body = current.body
+	local other = carModelOf(hit)
+	local share = 0 -- walls, barriers and cars hit too softly don't move
+	if other and mph >= movesAt(other) + 3 then
+		share = if other:GetExtentsSize().Z > 25 then 0.35 else 1 -- trucks weigh about three cars
+		if not CollectionService:HasTag(other, Contract.Tags.PlayerCar) then
+			passThrough(current, other)
+		end
+	end
+	local arm = body.CFrame:VectorToWorldSpace(at)
+	local v = current.before
+	local hitbox = current.car:FindFirstChild("Hitbox")
+	local size = if hitbox and hitbox:IsA("BasePart") then hitbox.Size else body.Size
+	local inertia = (size.X * size.X + size.Z * size.Z) / 12
+	local dvx, dvz, dSpin = CrashMath.Impulse(
+		v.X, v.Z, otherVelocity.X, otherVelocity.Z, normal.X, normal.Z, arm.X, arm.Z, share, inertia
+	)
+	local after = Vector3.new(v.X + dvx, math.min(body.AssemblyLinearVelocity.Y, 4), v.Z + dvz)
+	-- Nothing is ever hit perfectly square.
+	local spin = body.AssemblyAngularVelocity.Y * 0.5 + dSpin + random:NextNumber(-0.35, 0.35)
+	return after, spin
 end
 
 -- Glancing contact: keep most of the speed and turn the nose back along the obstacle for
@@ -604,8 +731,10 @@ local function crash(current: Active, hit: BasePart, _keep: number, impactMph: n
 	-- counts (closing speed along the contact normal). Glancing hits cost a little speed and
 	-- nudge the car off; hard hits cost speed in proportion and twitch the car; only a big
 	-- head-on hit (WreckMph, ~110) is a full physics wreck.
-	local rel = current.body.AssemblyLinearVelocity - otherVelocity
+	local rel = current.before - otherVelocity
 	local mph = impactMph or Units.StudsPerSecondToMph(math.max(0, -rel:Dot(normal)))
+	local at = struckAt(current, hit, normal)
+	local into = current.body.CFrame:VectorToObjectSpace(normal)
 	local wrecked = mph >= CarConfig.Crash.WreckMph
 	local police = carModelOf(hit)
 	local policeMode = police and CollectionService:HasTag(police, "PoliceCar") and police:GetAttribute("Mode")
@@ -613,7 +742,7 @@ local function crash(current: Active, hit: BasePart, _keep: number, impactMph: n
 		-- A rear-bumper tap: knocks some speed off, no spin.
 		current.speed *= 0.75
 		CarSounds.Crash()
-		crashRemote:FireServer(hit, false)
+		crashRemote:FireServer(hit, false, math.min(mph, 30), at, into)
 		return
 	elseif not wrecked and policeMode == "Pit" and police then
 		-- PIT manoeuvre: the push on the rear corner swings the tail out and spins the car.
@@ -621,14 +750,13 @@ local function crash(current: Active, hit: BasePart, _keep: number, impactMph: n
 		local carMph = Units.StudsPerSecondToMph(math.abs(current.speed))
 		if carMph > 110 and random:NextNumber() < 0.4 then
 			wreck(current, otherVelocity, carMph * 0.7)
-			crashRemote:FireServer(hit, true)
+			crashRemote:FireServer(hit, true, carMph * 0.7, at, into)
 			return
 		end
 		local side = current.body.CFrame:PointToObjectSpace(police:GetPivot().Position).X
-		current.spinUntil = os.clock() + math.clamp(carMph / 90, 0.8, 1.6)
-		current.spinRate = (if side > 0 then -1 else 1) * math.clamp(carMph / 30, 2.5, 5)
+		loosen(current, (if side > 0 then -1 else 1) * math.clamp(carMph / 26, 2.5, 5))
 		CarSounds.Crash()
-		crashRemote:FireServer(hit, false)
+		crashRemote:FireServer(hit, false, math.min(mph, 40), at, into)
 		return
 	end
 	if not wrecked then
@@ -642,23 +770,19 @@ local function crash(current: Active, hit: BasePart, _keep: number, impactMph: n
 			scrapeSparks(current.body, hit)
 		else
 			-- Hard hit: the push at the contact point twists the car (front-corner hit swings
-			-- the nose away, rear-corner hit swings the tail away).
-			local p = current.body.CFrame:PointToObjectSpace(contact)
-			local n = current.body.CFrame:VectorToObjectSpace(normal)
-			local kick = CarPhysicsMath.yawKick(p.X, p.Z, n.X, n.Z)
-			if kick == 0 then
-				kick = if random:NextNumber() < 0.5 then -1 else 1
-			end
-			current.speed *= math.clamp(1 - closingMph / 110, 0.15, 0.75)
-			current.spinUntil = os.clock() + math.clamp(closingMph / 90, 0.3, 1)
-			current.spinRate = kick * math.clamp(closingMph / 25, 1, 3.5)
+			-- the nose away, rear-corner hit swings the tail away), and its momentum carries it on.
+			local after, spin = bounce(current, hit, otherVelocity, normal, at, mph)
+			current.body.AssemblyLinearVelocity = after
+			current.speed = after:Dot(current.body.CFrame.LookVector)
+			loosen(current, spin)
 			CarSounds.Crash(closingMph)
 		end
-		crashRemote:FireServer(hit, false)
+		crashRemote:FireServer(hit, false, closingMph, at, into)
 		return
 	end
-	wreck(current, otherVelocity, mph)
-	crashRemote:FireServer(hit, true)
+	local after, spin = bounce(current, hit, otherVelocity, normal, at, mph)
+	wreck(current, otherVelocity, mph, after, spin)
+	crashRemote:FireServer(hit, true, mph, at, into)
 end
 
 -- Wheel repair (the TyresBlown attribute is cleared on the server): undo the blow-out.
@@ -721,8 +845,7 @@ local function blowTyres(current: Active)
 		wreck(current, Vector3.zero, mph * 0.9) -- flips at this speed
 		crashRemote:FireServer(body, true)
 	elseif mph > 85 then
-		current.spinUntil = now + math.clamp((mph - 85) / 40, 0.6, 1.6)
-		current.spinRate = (if current.pull > 0 then -1 else 1) * math.clamp(mph / 40, 2.2, 4.5)
+		loosen(current, (if current.pull > 0 then -1 else 1) * math.clamp(mph / 36, 2.2, 4.5))
 	end
 end
 
@@ -946,7 +1069,11 @@ local function sweepAhead(current: Active, speed: number, lateral: number, dt: n
 		return speed, lateral
 	end
 	-- A real hit (not a graze) gets the usual crash / barrier handling first.
-	if closing > moving * SWEEP.HeadOn and not current.wreckedAt then
+	if
+		closing > moving * SWEEP.HeadOn
+		and not current.wreckedAt
+		and (not current.slideAt or os.clock() - current.lastCrash >= CarConfig.Crash.Cooldown)
+	then
 		if os.clock() - current.lastCrash >= CarConfig.Crash.Cooldown then
 			local model = carModelOf(hit)
 			if model or CollectionService:HasTag(hit, "Barrier") then
@@ -956,8 +1083,8 @@ local function sweepAhead(current: Active, speed: number, lateral: number, dt: n
 				crash(current, hit, CarConfig.Crash.SpeedKeep, Units.StudsPerSecondToMph(closing) * 1.4)
 			end
 		end
-		if current.wreckedAt then
-			return current.speed, lateral
+		if current.wreckedAt or current.slideAt then
+			return current.speed, lateral -- the hit has already set where the car goes from here
 		end
 		speed = math.clamp(speed, -math.abs(current.speed), math.abs(current.speed))
 		want = forward * speed + right * lateral
@@ -1023,14 +1150,18 @@ local function startDriving(humanoid: Humanoid, seat: VehicleSeat)
 		maxTorque = turn.MaxTorque,
 		blownAt = nil,
 		pull = 0,
-		spinUntil = 0,
-		spinRate = 0,
 		sparks = {},
 		deflectUntil = 0,
 		deflectRate = 0,
 		driftEndedAt = -math.huge,
 		steerWheel = 0,
 		yawSmooth = 0,
+		slideAt = nil,
+		slideSpin = 0,
+		slideEndedAt = -math.huge,
+		before = body.AssemblyLinearVelocity,
+		tumbling = false,
+		rightingAt = nil,
 	}
 	table.insert(
 		current.connections,
@@ -1168,6 +1299,88 @@ local function stepUp(current: Active, throttle: number, dt: number)
 	end
 end
 
+-- One frame of sliding. The drive lets go completely: the car keeps the momentum the hit left it
+-- with while it spins, its tyres roll freely forwards and scrub sideways, and brakes and
+-- steering only help a little. Returns true while it lasts.
+local slideParams = RaycastParams.new()
+slideParams.FilterType = Enum.RaycastFilterType.Exclude
+local function slideStep(current: Active, dt: number): boolean
+	local started = current.slideAt
+	if not started then
+		return false
+	end
+	local now = os.clock()
+	local body = current.body
+	local look, right = body.CFrame.LookVector, body.CFrame.RightVector
+	local forward = Vector3.new(look.X, 0, look.Z)
+	local side = Vector3.new(right.X, 0, right.Z)
+	if forward.Magnitude < 0.1 or side.Magnitude < 0.1 then
+		return true
+	end
+	forward, side = forward.Unit, side.Unit
+	slideParams.FilterDescendantsInstances = { current.car, player.Character :: Instance }
+	local ground = workspace:Raycast(body.Position, Vector3.new(0, -(body.Size.Y / 2 + 3), 0), slideParams)
+	local grip = tonumber(current.car:GetAttribute("Grip")) or 1
+	if not ground then
+		grip = 0 -- in the air nothing scrubs
+	elseif LOOSE_MATERIALS[ground.Material] then
+		grip *= 0.8
+	end
+	local dev = devDrive()
+	local wrecked = current.wreckedAt ~= nil
+	local throttle = if dev then dev.throttle else current.seat.ThrottleFloat
+	local steer = if dev then dev.steer else current.seat.SteerFloat
+	local velocity = body.AssemblyLinearVelocity
+	-- Contacts turn the car too: follow the real spin, not only our own.
+	local spin = current.slideSpin
+	local real = body.AssemblyAngularVelocity.Y
+	if math.abs(real - spin) > 1 then
+		spin += (real - spin) * 0.5
+	end
+	local f, s, w = CrashMath.SlideStep(velocity:Dot(forward), velocity:Dot(side), spin, dt, {
+		grip = grip,
+		brake = if wrecked then 0.35 elseif handbrake or throttle < -0.1 then 1 else 0,
+		steer = if wrecked then 0 else steer,
+	})
+	f, s = sweepAhead(current, f, s, dt)
+	if not current.slideAt or (current.wreckedAt ~= nil) ~= wrecked or current.lastCrash > now then
+		return current.slideAt ~= nil -- hit something else: that hit set the new speed and spin
+	end
+	current.slideSpin = w
+	current.speed = f
+	current.drive.MaxForce = 0
+	local flat = forward * f + side * s
+	body.AssemblyLinearVelocity = Vector3.new(flat.X, body.AssemblyLinearVelocity.Y, flat.Z)
+	current.turn.AngularVelocity = Vector3.new(0, w, 0)
+	current.yawSmooth = w
+
+	local car = current.car
+	local pace = flat.Magnitude
+	local skidding = ground ~= nil and pace > 10 and (math.abs(s) > 6 or math.abs(w) > 0.8 or wrecked)
+	if car:GetAttribute("Skidding") ~= skidding then
+		car:SetAttribute("Skidding", skidding)
+	end
+	local angle = if pace > 3 then math.floor(math.deg(math.atan2(math.abs(s), math.abs(f)))) else 0
+	if car:GetAttribute("DriftAngle") ~= angle then
+		car:SetAttribute("DriftAngle", angle)
+	end
+	if wrecked then
+		return true -- the wreck branch of step decides when it is over
+	end
+	-- The tyres bite again once the car runs nearly straight, or it has all but stopped.
+	local settled = math.abs(w) < 0.7 and math.abs(s) < math.max(8, math.abs(f) * 0.12)
+	if now - started > SLIDE_MIN_TIME and (settled or pace < 5) and f > -current.stats.maxReverse
+		or now - started > SLIDE_MAX_TIME
+	then
+		current.slideAt = nil
+		current.slideEndedAt = now
+		current.turn.MaxTorque = current.maxTorque
+		current.driftEndedAt = now -- grip comes back softly, as after a drift
+		return false
+	end
+	return true
+end
+
 local function step(dt: number)
 	local current = active
 	if not current or not current.body.Parent then
@@ -1186,12 +1399,17 @@ local function step(dt: number)
 	if current.wreckedAt then
 		local age = os.clock() - current.wreckedAt
 		local settled = age > WRECK_SETTLE_TIME and body.AssemblyLinearVelocity.Magnitude < 8
-		if not current.wreckDoneSent and (settled or age > WRECK_MAX_TIME) then
-			current.wreckDoneSent = true
+		if not current.tumbling then
+			slideStep(current, dt)
+		end
+		current.before = body.AssemblyLinearVelocity
+		if current.rightingAt or (not current.wreckDoneSent and (settled or age > WRECK_MAX_TIME)) then
 			local roadY = Highway.Origin.Y + Highway.GetElevation(Highway.GetDistanceAlong(body.Position))
 			if body.Position.Y < math.min(roadY, Highway.Origin.Y) - FELL_OFF_DEPTH then
+				current.wreckDoneSent = true
+				current.rightingAt = nil
 				wreckDoneRemote:FireServer("Reset")
-			else
+			elseif standUp(current) then
 				recoverFromWreck(current)
 				wreckDoneRemote:FireServer("Recovered")
 			end
@@ -1207,6 +1425,14 @@ local function step(dt: number)
 		return
 	end
 	flatForward = flatForward.Unit
+
+	-- Knocked loose by a hit: momentum has the car until the tyres bite again.
+	if slideStep(current, dt) then
+		current.before = body.AssemblyLinearVelocity
+		current.car:SetAttribute("Gear", "N")
+		return
+	end
+	current.before = body.AssemblyLinearVelocity
 
 	-- Collisions slow the real car; never let the target speed run far ahead of it.
 	local actual = body.AssemblyLinearVelocity:Dot(flatForward)
@@ -1320,9 +1546,6 @@ local function step(dt: number)
 		if speed > cap then
 			speed = math.max(cap, speed - stats.brake * 0.35 * dt)
 		end
-	end
-	if now < current.spinUntil then
-		speed = math.max(speed - stats.brake * 0.6 * dt, 0) -- sliding sideways scrubs speed
 	end
 	current.speed = speed
 
@@ -1457,7 +1680,6 @@ local function step(dt: number)
 		and (
 			(isDrifting and math.abs(lateral) > 4)
 			or math.abs(lateral) > 14
-			or now < current.spinUntil
 			or (throttle < -0.5 and speed > Units.MphToStudsPerSecond(40))
 			or burnout
 		)
@@ -1493,8 +1715,8 @@ local function step(dt: number)
 	end
 	-- Never drive into or through anything solid ahead (continuous collision, sweepAhead).
 	speed, lateral = sweepAhead(current, speed, lateral, dt)
-	if current.wreckedAt then
-		return -- the sweep found a head-on wreck: physics has the car now
+	if current.wreckedAt or current.slideAt then
+		return -- the sweep found a real hit: the car's momentum has it now
 	end
 	current.speed = speed
 	-- Flying: the car keeps its arc (barely any drive force), so it can't accelerate or
@@ -1522,7 +1744,12 @@ local function step(dt: number)
 		local share = CarPhysicsMath.driftPathShare(driftSlip, DRIFT_MAX_SLIP, steer, DRIFT)
 		local pathRate = if pulling then DRIFT.HandbrakePathRate else DRIFT.PathRate
 		yawRate = share * steerRate * pathRate + slipRate
-	elseif math.abs(steer) < 0.05 and speed > 0 and onGridRoad(body.Position) then
+	elseif
+		math.abs(steer) < 0.05
+		and speed > 0
+		and now - current.slideEndedAt > SLIDE_NO_ASSIST
+		and onGridRoad(body.Position)
+	then
 		-- Arcade assist: with no steering input, straighten up along the nearest road axis
 		-- (either way along the highway, or across it on city cross streets) so a lane
 		-- change ends driving straight instead of drifting into a barrier.
@@ -1562,11 +1789,7 @@ local function step(dt: number)
 			sparks.Rate = math.clamp(absSpeed * 1.6, 0, 140)
 		end
 	end
-	if now < current.spinUntil then
-		yawRate = current.spinRate -- spinning out (spikes or a PIT)
-		current.drive.MaxForce = body.AssemblyMass * stats.gripAccel * 0.15 -- little grip
-	end
-	if now < current.deflectUntil and not (now < current.spinUntil) then
+	if now < current.deflectUntil then
 		yawRate += current.deflectRate -- glancing hit: nose back along the obstacle
 	end
 	local pitchRoll = Vector3.zero
@@ -1663,6 +1886,7 @@ blastRemote.OnClientEvent:Connect(function(shove: Vector3)
 	else
 		current.body.AssemblyLinearVelocity += shove
 		current.speed *= 0.8
+		loosen(current, random:NextNumber(-1.2, 1.2))
 		current.lastCrash = os.clock()
 	end
 end)
@@ -1693,9 +1917,8 @@ local function onPvpCrash(shove: Vector3, spin: number, mph: number)
 	if not reacted then
 		current.speed *= math.clamp(1 - mph / 140, 0.3, 0.9)
 	end
-	if math.abs(spin) > 0.6 and now >= current.spinUntil then
-		current.spinUntil = now + math.clamp(mph / 100, 0.3, 1.2)
-		current.spinRate = spin
+	if math.abs(spin) > 0.6 and not current.slideAt then
+		loosen(current, spin)
 	end
 	current.lastCrash = now
 end

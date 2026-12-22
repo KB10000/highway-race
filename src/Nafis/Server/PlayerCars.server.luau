@@ -831,19 +831,8 @@ doorRemote.OnServerEvent:Connect(function(player: Player, action: any, target: a
 			player:SetAttribute("SummonFailed", `room:{os.clock()}`) -- Client/CarDoor: "no room here"
 			return
 		end
-		-- A damaged (or wrecked) car costs to call back (CarConfig.RecallCost).
-		local old = cars[player]
-		local cost = if old
-			then CarConfig.RecallCost(
-				old:GetAttribute("VehicleId"),
-				tonumber(old:GetAttribute("Damage")) or 0,
-				old:GetAttribute(Contract.Attributes.Wrecked) == true
-			)
-			else 0
-		if cost > 0 and not Contract.SpendCash(player, cost) then
-			player:SetAttribute("SummonFailed", `cash:{os.clock()}`) -- Client/CarDoor: "need $X"
-			return
-		end
+		-- Free: the car comes back as damaged as it was (Abdur 2026-12-22). Fixing it is paid
+		-- for at a tune shop (Abdur/Server/CarRepair, same CarConfig.RecallCost prices).
 		player:SetAttribute("SummonFailed", nil)
 		lastSummon[player] = now
 		summonAt[player] = spot
@@ -1037,8 +1026,9 @@ wreckDoneRemote.OnServerEvent:Connect(function(player: Player, outcome: any)
 	end
 end)
 
+-- mph / point / into: how hard and where on the car (its own space), for the damage and dents.
 -- lihfolk-ignore: remote-unvalidated-args (wrecked is checked against its 3 allowed values on the first line)
-crashRemote.OnServerEvent:Connect(function(player: Player, hit: any, wrecked: any)
+crashRemote.OnServerEvent:Connect(function(player: Player, hit: any, wrecked: any, mph: any, point: any, into: any)
 	if wrecked ~= true and wrecked ~= false and wrecked ~= "scrape" then
 		return
 	end
@@ -1071,7 +1061,11 @@ crashRemote.OnServerEvent:Connect(function(player: Player, hit: any, wrecked: an
 		return
 	end
 	lastCrash[player] = now
-	Contract.Crash:Fire(player, hit)
+	local impact = nil
+	if typeof(mph) == "number" and mph == mph then
+		impact = { mph = math.clamp(mph, 10, 250), point = point, into = into } -- CarDamage checks the vectors
+	end
+	(Contract.Crash :: any):Fire(player, hit, impact)
 end)
 
 -- Safety net for a driver who ends up out of their seat by any way other than the

@@ -22,6 +22,7 @@ local DistrictBuilder = require(script.Parent.DistrictBuilder)
 local TuneGarages = require(script.Parent.TuneGarages)
 local Unstick = require(script.Parent.Unstick)
 local TyreRepair = require(script.Parent.TyreRepair)
+local CarRepair = require(script.Parent.CarRepair)
 local MapRebuild = require(script.Parent.MapRebuild)
 local Interiors = require(script.Parent.Interiors)
 local JobBoards = require(script.Parent.JobBoards)
@@ -47,6 +48,7 @@ Unstick.Start() -- "Stuck? Press R": puts a wedged car back on the nearest lane 
 TyreRepair.Start() -- pay to repair blown tyres from spike strips (Contract.SpendCash)
 DistrictBuilder.Start() -- fills MapPlan's blocks: downtown towers, industry, hoods, ghettos, suburbs, farms, fields
 TuneGarages.Start() -- GarageTier / GarageName while a car is in a tuning garage (built by DistrictBuilder)
+CarRepair.Start() -- REPAIR CAR at the tune shops: the only paid way to undo crash damage
 JobBoards.Start() -- hood job boards: package runs to a black van (Shared/Jobs; after Progression)
 QuestServer.Start() -- Quest Board: Cash Runs (Shared/Quests; after JobBoards, uses its road graph)
 -- Map dots (Abdur 2026-11-26: "show other players on the map as dots"): every player's position

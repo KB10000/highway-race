@@ -14,6 +14,7 @@ local UserInputService = game:GetService("UserInputService")
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Units = Contract.Units
 local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
+local CameraGuard = require(script.Parent.Parent:WaitForChild("Abdur"):WaitForChild("CameraGuard"))
 
 local C = CarConfig.Camera
 local player = Players.LocalPlayer
@@ -206,6 +207,13 @@ local function update(dt: number)
 		local position = body.Position + orbit:VectorToWorldSpace(offset)
 		-- Looking around: aim at the car itself instead of the road ahead.
 		focus = focus:Lerp(body.Position + Vector3.new(0, view.LookHeight, 0), looking)
+		-- Never inside a truck, a wall or the ground (Abdur 2026-12-22): Client/CameraGuard.
+		local ignore: { Instance } = { current.car }
+		if player.Character then
+			table.insert(ignore, player.Character)
+		end
+		local roof = body.Position + Vector3.new(0, view.LookHeight + 1, 0)
+		position = CameraGuard.Clear(roof, position, ignore, body.Size.Z * 0.75, dt)
 		cframe = CFrame.lookAt(position, focus)
 	else
 		local size = body.Size
@@ -250,6 +258,7 @@ function stopCamera()
 		return
 	end
 	state = nil
+	CameraGuard.Reset()
 	lookYaw, lookPitch = 0, 0
 	if lookDragging then
 		lookDragging = false

@@ -461,11 +461,16 @@ function Hud.Start()
 	wantedFrame.Parent = scorePanel
 
 	local starLabels: { TextLabel } = {}
-	for i = 1, Config.Police.MaxStars do -- 7: stars 6-7 are SWAT and the army
+	-- Five stars; 6-7 (SWAT, the army) join the row once 5 have been held for a while.
+	local function starPlace(i: number, count: number): UDim2
+		return UDim2.fromScale(0.5 + (i - (count + 1) / 2) * 0.085, 0.34)
+	end
+	for i = 1, Config.Police.MaxStars do
 		local star = label({
 			Name = `Star{i}`,
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5 + (i - (Config.Police.MaxStars + 1) / 2) * 0.085, 0.34),
+			Position = starPlace(i, 5),
+			Visible = i <= 5,
 			Size = UDim2.fromScale(0.085, 0.68),
 			Text = "★",
 			TextColor3 = STAR_OFF,
@@ -478,6 +483,7 @@ function Hud.Start()
 		starLabels[i] = star
 	end
 	local shownStars = 0
+	local starsInRow = 5
 
 	-- Who's chasing: the most senior agency on the player, right of the stars.
 	local agencyLabel = label({
@@ -869,8 +875,32 @@ function Hud.Start()
 	end)
 
 	wantedRemote.OnClientEvent:Connect(function(state: Names.WantedState)
-		-- Visible while wanted, and before that as soon as any heat has built up.
-		wantedFrame.Visible = state.stars > 0 or state.nextStarProgress > 0
+		-- Only while wanted with police (or a helicopter, tank, UFO) on you (Abdur 2026-12-22).
+		wantedFrame.Visible = state.threat
+		local inRow = if state.lateStars then #starLabels else 5
+		if inRow ~= starsInRow then
+			-- The row makes room and the two late stars pop in.
+			for i, star in starLabels do
+				local new = i > 5 and inRow > 5
+				star.Visible = i <= inRow
+				if new or not wantedFrame.Visible then
+					star.Position = starPlace(i, inRow)
+				else
+					TweenService:Create(star, TweenInfo.new(0.3, Enum.EasingStyle.Quad), { Position = starPlace(i, inRow) })
+						:Play()
+				end
+				local pop = star:FindFirstChild("Pop") :: UIScale?
+				if new and pop then
+					pop.Scale = 0
+					TweenService:Create(
+						pop,
+						TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, 0.15 + (i - 6) * 0.12),
+						{ Scale = 1 }
+					):Play()
+				end
+			end
+			starsInRow = inRow
+		end
 		for i, star in starLabels do
 			-- Stars 6-7 (SWAT, army) light up red (and flash red/blue per frame below).
 			local lit = i <= state.stars
