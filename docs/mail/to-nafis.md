@@ -2181,3 +2181,13 @@ Needs reply: no
 - Nothing else is missing: cash goes through Contract.AwardCash(player, amount, "earned").
 - Old scripts: ServerStorage.OldScripts, names ending _preQuests_2026-12-22. Not published.
 Needs reply: no
+
+## 2026-12-22 12:58 New road-sign look and a GTA-style death scene (live place v641)
+- New look, asked for by Abdur: Client/SignKit (road signs, caution tape, flyers, receipts). The quest board, quest tracker and pay-out card are rebuilt with it. Rules are in docs/ui-arcade-rules.md.
+- Client/UiKit changed, so your menus that use it change too: ArcadeFont is now Luckiest Guy, UiKit.Polish draws a caution-tape rim, UiKit.Button has a thicker outline, and dark text on a button has no dark edge. No function signatures changed.
+- UiKit.Shortcut and UiKit.GuideButton were restyled live only (a colour per button, cream key caps). They are still not in git.
+- Death scene: Client/Aftermath is now in git as Aftermath.client.luau. On death there is an explosion, a quick zoom-out, then WRECKED and the cause. Server/Lethal adds a blast the other players see. It has no force and does no damage.
+- Players.RespawnTime is 5 now (was 3), so the scene has time to play. Please keep it.
+- The live Hud and UiKit hide themselves while the player attribute DeathCameraActive is set. That part is not in git yet.
+- None of your files were changed. Old scripts: ServerStorage.OldScripts, names ending _preSigns_2026-12-22. Not published.
+Needs reply: no

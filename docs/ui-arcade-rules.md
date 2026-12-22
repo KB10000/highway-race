@@ -58,6 +58,20 @@ Short research pass, 2026-12-18. Feeds the Figma file "Highway Race – Arcade U
     ordinary buttons only get the small juice. Don't shake the whole screen for a click.
 13. **No lag**: one UIScale per button, tweens only on press/hover, no per-frame loops.
 
+## The road-sign look (2026-12-22, replaces the yellow-to-pink rim and Fredoka titles)
+
+Abdur asked for something bold and unlike other games. Everything is a thing from the street,
+drawn from frames by `src/Abdur/Client/SignKit.luau`: road signs, caution tape, paper flyers,
+price stickers, till receipts, rubber stamps.
+
+- Lettering: **Luckiest Guy** for titles, buttons and signs, Fredoka for small text. Never
+  dark lettering with a dark edge.
+- Thick ink outlines (3 px and up), one loud flat colour per thing, hard bands, no soft glows.
+- Tilt things 1 to 5 degrees and let them land with `SignKit.Slam`. Never tilt body text rows.
+- Colour carries meaning: blue = go here, orange = warning, green = done or safe, red = trouble,
+  yellow = money and labels.
+- Panels wear a caution-tape rim (`UiKit.Polish`), menu shortcuts have one colour each.
+
 ## Palette and type
 
 | Token | Hex | Use |

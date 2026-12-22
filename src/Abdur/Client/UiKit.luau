@@ -14,7 +14,8 @@ UiKit.Font = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWei
 UiKit.BoldFont = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
 -- Arcade face for buttons and panel titles (Roblox built-in Fredoka One). One constant, so
 -- the whole kit can swap to another face in one line. See docs/ui-arcade-rules.md.
-UiKit.ArcadeFont = Font.new("rbxasset://fonts/families/FredokaOne.json")
+-- 2026-12-22: Luckiest Guy (was Fredoka One), the fat road-sign lettering of Client/SignKit.
+UiKit.ArcadeFont = Font.new("rbxasset://fonts/families/LuckiestGuy.json")
 
 -- Touch-first device (phone / tablet without a keyboard): layouts switch to compact spots
 -- that keep clear of the thumbstick (bottom-left) and Nafis's touch buttons (bottom-right).
@@ -199,18 +200,19 @@ function UiKit.Polish(panel: GuiObject, radius: number?)
 		rim = made
 	end
 	local rimStroke = rim :: UIStroke
-	-- Arcade cabinet rim: a thick edge that glows yellow along the top, runs through
-	-- pink and fades to ink at the bottom.
-	rimStroke.Thickness = math.max(rimStroke.Thickness, 3)
+	-- Caution-tape rim: hard yellow and ink bands all the way round (2026-12-22).
+	rimStroke.Thickness = math.max(rimStroke.Thickness, 6)
 	if not rimStroke:FindFirstChildOfClass("UIGradient") then
 		rimStroke.Color = Color3.fromRGB(255, 255, 255)
 		local glow = Instance.new("UIGradient")
-		glow.Rotation = 90
-		glow.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, UiKit.Colors.Accent),
-			ColorSequenceKeypoint.new(0.4, UiKit.Colors.Pink),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(40, 30, 70)),
-		})
+		glow.Rotation = 35
+		local tape = {}
+		for i = 0, 8 do
+			local color = if i % 2 == 0 then UiKit.Colors.Accent else UiKit.Colors.Ink
+			table.insert(tape, ColorSequenceKeypoint.new(if i == 0 then 0 else i / 9 + 0.001, color))
+			table.insert(tape, ColorSequenceKeypoint.new((i + 1) / 9, color))
+		end
+		glow.Color = ColorSequence.new(tape)
 		glow.Parent = rimStroke
 	end
 	UiKit.Shine(panel, r, true)
@@ -745,6 +747,17 @@ function UiKit.Button(props: { [string]: any }): TextButton
 		(button :: any)[key] = value
 	end
 	UiKit.Corner(button, 10)
+	-- Dark lettering on yellow with a dark edge smudges, so it goes without.
+	local function edge()
+		local c = button.TextColor3
+		if c.R + c.G + c.B < 0.9 then
+			button.TextStrokeTransparency = 1
+		elseif button.TextStrokeTransparency == 1 and props.TextStrokeTransparency == nil then
+			button.TextStrokeTransparency = 0.6
+		end
+	end
+	button:GetPropertyChangedSignal("TextColor3"):Connect(edge)
+	edge()
 	-- Bevel + lip: lit from above, then a hard step to a darker band along the bottom that
 	-- reads as the button's thickness. Multiplies whatever BackgroundColor3 is set.
 	local shade = Instance.new("UIGradient")
@@ -762,8 +775,7 @@ function UiKit.Button(props: { [string]: any }): TextButton
 	outline.Name = "Outline"
 	outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	outline.Color = UiKit.Colors.Ink
-	outline.Thickness = 2.5
-	outline.Transparency = 0.1
+	outline.Thickness = 3.5
 	outline.Parent = button
 	local glint = UiKit.Shine(button, 10)
 	button.MouseEnter:Connect(glint)

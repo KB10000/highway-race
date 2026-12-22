@@ -5,7 +5,8 @@
 --   * The tracker beside the minimap: objective, arrow, distance, bags at risk, timers.
 --   * The scene, local to this player: the seller by the van, the drop-off van, the zone.
 --   * The summary card at the end.
--- Icons are drawn from frames. Style: UiKit (docs/ui-arcade-rules.md).
+-- Style: Client/SignKit (2026-12-22). The board is flyers stuck to a strip of road, the
+-- tracker is a highway sign with plates, the summary is a till receipt with a rubber stamp.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,6 +23,7 @@ local QuestConfig = require(AbdurShared:WaitForChild("Quests"):WaitForChild("Que
 local Scenarios = require(AbdurShared.Quests:WaitForChild("Scenarios"))
 local Client = script.Parent.Parent
 local JobBoard = require(Client.JobBoard)
+local SignKit = require(Client:WaitForChild("SignKit"))
 local UiKit = require(Client.UiKit)
 
 local QuestClient = {}
@@ -92,7 +94,10 @@ local function drawIcon(kind: string, size: number): Frame
 		Size = UDim2.fromOffset(size, size),
 		BackgroundColor3 = ICON_COLOR[kind] or Colors.Row,
 	})
-	UiKit.Corner(tile, math.floor(size * 0.24))
+	SignKit.Corner(tile, 0.5)
+	if ICON_COLOR[kind] then
+		SignKit.Outline(tile, math.max(3, size / 18))
+	end
 	local white = Color3.new(1, 1, 1)
 	if kind == "Moon" then
 		shape(tile, 0.47, 0.5, 0.56, 0.56, Color3.fromRGB(255, 236, 160), 0.5)
@@ -324,49 +329,89 @@ function QuestClient.Start()
 	local panel = frame({
 		Name = "QuestBoard",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(0.96, 0.94),
-		BackgroundColor3 = Colors.Panel,
-		BackgroundTransparency = 0.03,
+		Position = UDim2.fromScale(0.5, 0.52),
+		Size = UDim2.fromScale(0.95, 0.92),
+		BackgroundColor3 = SignKit.Asphalt,
 		Visible = false,
 		Parent = boardGui,
 	})
 	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(1120, 470)
+	limit.MaxSize = Vector2.new(1150, 580)
 	limit.Parent = panel
-	UiKit.Corner(panel, 14)
+	UiKit.Corner(panel, 18)
+	-- Lane paint behind the flyers.
+	for i = 0, 1 do
+		frame({
+			Position = UDim2.new(0, 6, 0.56, i * 14),
+			Size = UDim2.new(1, -12, 0, 7),
+			BackgroundColor3 = SignKit.Yellow,
+			BackgroundTransparency = 0.25,
+			ZIndex = 1,
+			Parent = panel,
+		})
+	end
 	local body = frame({
 		Name = "Body",
-		Position = UDim2.fromOffset(16, if compact then 8 else 14),
-		Size = UDim2.new(1, -32, 1, if compact then -16 else -28),
+		Position = UDim2.fromOffset(16, 0),
+		Size = UDim2.new(1, -32, 1, if compact then -8 else -12),
 		BackgroundTransparency = 1,
 		ZIndex = 5,
 		Parent = panel,
 	})
-	UiKit.Text({
-		Name = "Title",
-		Size = UDim2.new(0.5, 0, 0, if compact then 26 else 34),
-		Text = "QUEST BOARD",
+	-- The overhead sign, hung over the top edge.
+	local gantry = SignKit.Sign({
+		Name = "Gantry",
+		Position = UDim2.fromOffset(0, if compact then -4 else -14),
+		Size = UDim2.fromOffset(if compact then 176 else 330, if compact then 46 else 82),
+		BackgroundColor3 = SignKit.Green,
+		Rotation = -1.5,
 		Parent = body,
-	})
-	local statusText = UiKit.Text({
-		Name = "Status",
-		Position = UDim2.fromOffset(0, if compact then 27 else 37),
-		Size = UDim2.new(1, -60, 0, if compact then 15 else 18),
+	}, 12)
+	SignKit.Label({
+		Name = "Heading",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.52),
+		Size = UDim2.new(1, -30, 0.62, 0),
+		Text = "QUEST BOARD",
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Parent = gantry,
+	}, if compact then 2 else 3)
+	local headX = if compact then 188 else 352
+	local streakPlate = SignKit.Sign({
+		Name = "Streak",
+		Position = UDim2.fromOffset(headX, if compact then 7 else 16),
+		Size = UDim2.fromOffset(if compact then 96 else 142, if compact then 30 else 44),
+		BackgroundColor3 = SignKit.Orange,
+		Rotation = 2,
+		Parent = body,
+	}, 9)
+	local streakText = SignKit.Label({
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.54),
+		Size = UDim2.new(1, -18, 0.56, 0),
 		Text = "",
-		TextColor3 = Colors.Muted,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Parent = streakPlate,
+	}, 2)
+	local statusX = headX + (if compact then 106 else 160)
+	local statusText = SignKit.Label({
+		Name = "Status",
+		Position = UDim2.fromOffset(statusX, if compact then 14 else 28),
+		Size = UDim2.new(1, -statusX - 60, 0, if compact then 16 else 21),
+		FontFace = SignKit.Round,
+		Text = "",
 		Parent = body,
 	})
 	local close = UiKit.Button({
 		Name = "Close",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.fromScale(1, 0),
-		Size = UDim2.fromOffset(44, 44),
-		BackgroundColor3 = Colors.Bad,
+		Position = UDim2.new(1, 0, 0, if compact then 3 else 14),
+		Size = UDim2.fromOffset(if compact then 44 else 50, if compact then 42 else 48),
+		BackgroundColor3 = SignKit.Red,
 		Text = "X",
 		Parent = body,
 	})
-	local top = if compact then 48 else 66
+	local top = if compact then 48 else 78
 	local list = Instance.new("ScrollingFrame")
 	list.Name = "Cards"
 	list.Position = UDim2.fromOffset(0, top)
@@ -376,17 +421,18 @@ function QuestClient.Start()
 	list.ScrollingDirection = Enum.ScrollingDirection.X
 	list.AutomaticCanvasSize = Enum.AutomaticSize.X
 	list.CanvasSize = UDim2.new()
-	list.ScrollBarThickness = 5
+	list.ScrollBarThickness = 6
+	list.ScrollBarImageColor3 = SignKit.Yellow
 	list.Parent = body
 	local row = Instance.new("UIListLayout")
 	row.FillDirection = Enum.FillDirection.Horizontal
-	row.Padding = UDim.new(0, 10)
+	row.HorizontalAlignment = if compact then Enum.HorizontalAlignment.Left else Enum.HorizontalAlignment.Center
+	row.Padding = UDim.new(0, 14)
 	row.SortOrder = Enum.SortOrder.LayoutOrder
 	row.Parent = list
-
 	local listPad = Instance.new("UIPadding")
-	listPad.PaddingLeft, listPad.PaddingTop = UDim.new(0, 3), UDim.new(0, 3)
-	listPad.PaddingBottom, listPad.PaddingRight = UDim.new(0, 10), UDim.new(0, 3)
+	listPad.PaddingLeft, listPad.PaddingTop = UDim.new(0, 5), UDim.new(0, 6)
+	listPad.PaddingBottom, listPad.PaddingRight = UDim.new(0, 12), UDim.new(0, 5)
 	listPad.Parent = list
 
 	close.Activated:Connect(function()
@@ -394,88 +440,197 @@ function QuestClient.Start()
 	end)
 	UiKit.ExclusivePanel(panel)
 
-	-- Five cards made once and refilled (pooled).
+	-- Five flyers made once and refilled (pooled). Each sits in a fixed slot, so tilting or
+	-- popping one never moves the others.
 	type CardUi = {
 		root: Frame,
+		art: Frame,
 		icon: Frame?,
+		wild: Frame,
+		tag: Frame,
+		lamps: { Frame },
 		set: { [string]: TextLabel },
 		button: TextButton,
 		id: string,
 		state: string,
 	}
 	local cardUis: { CardUi } = {}
-	local cardW = if compact then 196 else 208
+	local artH = if compact then 62 else 132
+	local TILT = { -1.3, 0.9, -0.7, 1.2, -1 }
 	for i = 1, QuestConfig.Board.Cards do
-		local root = frame({
-			Name = `Card{i}`,
+		local slot = frame({
+			Name = `Slot{i}`,
 			LayoutOrder = i,
-			Size = UDim2.new(0, cardW, 1, 0),
-			BackgroundColor3 = Colors.Row,
+			Size = UDim2.new(0, if compact then 196 else 207, 1, 0),
+			BackgroundTransparency = 1,
 			Parent = list,
 		})
+		local root = frame({
+			Name = `Card{i}`,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = SignKit.Cream,
+			-- (A scrolling list can't clip tilted frames, and phones scroll it.)
+			Rotation = if compact then 0 else TILT[i],
+			Parent = slot,
+		})
 		UiKit.Corner(root, 12)
-		local stroke = Instance.new("UIStroke")
-		stroke.Color = Colors.Ink
-		stroke.Thickness = 2
-		stroke.Parent = root
+		SignKit.Outline(root, 4)
+		local art = frame({
+			Name = "Art",
+			Size = UDim2.new(1, 0, 0, artH),
+			BackgroundColor3 = SignKit.Blue,
+			Parent = root,
+		})
+		UiKit.Corner(art, 12)
+		SignKit.Bands(art, 0.16, 12)
+		frame({
+			Name = "Rule",
+			Position = UDim2.new(0, 0, 0, artH - 5),
+			Size = UDim2.new(1, 0, 0, 5),
+			BackgroundColor3 = SignKit.Ink,
+			ZIndex = 3,
+			Parent = root,
+		})
 		local set: { [string]: TextLabel } = {}
-		local icon = if compact then 38 else 56
-		-- name, y, height, colour, bold; the first two sit beside the icon
-		local rows = if compact
-			then { { 6, 20 }, { 27, 14 }, { 50, 14 }, { 66, 14 }, { 82, 14 }, { 98, 14 }, { 114, 16 }, { 131, 22 } }
-			else {
-				{ 14, 24 },
-				{ 40, 18 },
-				{ 80, 16 },
-				{ 102, 17 },
-				{ 121, 17 },
-				{ 146, 17 },
-				{ 172, 22 },
-				{ 200, 30 },
-			}
-		for k, name in { "title", "scenario", "giver", "from", "to", "meta", "risk", "pay" } do
-			local x = if k <= 2 then icon + 18 else 10
-			set[name] = UiKit.Text({
+		local function text(name: string, x: number, y: number, h: number, props: { [string]: any }?, ink: number?)
+			local all: { [string]: any } = {
 				Name = name,
-				Position = UDim2.fromOffset(x, rows[k][1]),
-				Size = UDim2.new(1, -x - 8, 0, rows[k][2]),
+				Position = UDim2.fromOffset(x, y),
+				Size = UDim2.new(1, -x - 10, 0, h),
+				FontFace = SignKit.Round,
+				TextColor3 = SignKit.Ink,
 				Text = "",
+				ZIndex = 4,
 				Parent = root,
-			})
+			}
+			for key, value in props or {} do
+				all[key] = value
+			end
+			set[name] = SignKit.Label(all, ink)
 		end
-		set.title.FontFace = UiKit.ArcadeFont
-		set.scenario.TextColor3 = Colors.Cyan
-		set.scenario.FontFace = UiKit.BoldFont
-		set.giver.TextColor3 = Colors.Muted
-		set.meta.TextColor3 = Colors.Muted
-		set.risk.TextColor3 = Colors.Bad
-		set.risk.RichText = true
-		set.pay.TextColor3 = Colors.Lime
-		set.pay.FontFace = UiKit.ArcadeFont
-		if not compact then
-			set.hint = UiKit.Text({
-				Name = "hint",
-				Position = UDim2.fromOffset(10, 236),
-				Size = UDim2.new(1, -20, 1, -300),
-				Text = "",
+		local white = Color3.new(1, 1, 1)
+		if compact then
+			text("scenario", 62, 17, 26, { FontFace = SignKit.Fat, TextColor3 = white }, 2)
+			text("from", 28, 67, 15)
+			text("to", 28, 84, 15)
+			text("meta", 10, 102, 14, { TextTransparency = 0.3 })
+		else
+			text("scenario", 8, 8, 29, {
+				FontFace = SignKit.Fat,
+				TextColor3 = white,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				Size = UDim2.new(1, -16, 0, 29),
+			}, 3)
+			text("title", 12, artH + 8, 22, { FontFace = SignKit.Fat })
+			text("giver", 12, artH + 32, 16, { TextTransparency = 0.35 })
+			text("from", 30, artH + 56, 17)
+			text("to", 30, artH + 77, 17)
+			text("meta", 12, artH + 100, 16, { TextTransparency = 0.3 })
+			text("hint", 12, artH + 200, 46, {
+				Size = UDim2.new(1, -24, 1, -(artH + 200) - 64),
 				TextScaled = false,
-				TextSize = 14,
+				TextSize = 15,
 				TextWrapped = true,
 				TextYAlignment = Enum.TextYAlignment.Top,
-				TextColor3 = Colors.Muted,
-				Parent = root,
+				TextTransparency = 0.15,
 			})
 		end
+		-- Route: a dot for the pickup, a dot for the drop-off.
+		local fromY, toY = set.from.Position.Y.Offset, set.to.Position.Y.Offset
+		for k, y in { fromY, toY } do
+			local dot = frame({
+				Name = "Dot",
+				Position = UDim2.fromOffset(if compact then 10 else 12, y + 2),
+				Size = UDim2.fromOffset(11, 11),
+				BackgroundColor3 = if k == 1 then SignKit.Blue else SignKit.Green,
+				ZIndex = 4,
+				Parent = root,
+			})
+			SignKit.Corner(dot, 0.5)
+			SignKit.Outline(dot, 2)
+		end
+		-- Risk: five siren lamps.
+		local lamps = {}
+		for k = 1, 5 do
+			local lamp = frame({
+				Name = "Lamp",
+				Position = UDim2.fromOffset(
+					(if compact then 10 else 12) + (k - 1) * (if compact then 17 else 24),
+					if compact then 121 else artH + 124
+				),
+				Size = UDim2.fromOffset(if compact then 13 else 18, if compact then 11 else 16),
+				ZIndex = 4,
+				Parent = root,
+			})
+			SignKit.Corner(lamp, 0.45)
+			SignKit.Outline(lamp, 2)
+			lamps[k] = lamp
+		end
+		-- The price, on a sticker slapped across the flyer.
+		local tag = frame({
+			Name = "Price",
+			Position = UDim2.fromOffset(if compact then 5 else -4, if compact then 138 else artH + 152),
+			Size = UDim2.new(1, if compact then -10 else 8, 0, if compact then 30 else 40),
+			BackgroundColor3 = SignKit.Yellow,
+			Rotation = if compact then 0 else -2.5,
+			ZIndex = 5,
+			Parent = root,
+		})
+		UiKit.Corner(tag, 7)
+		SignKit.Outline(tag, 3)
+		text("pay", 0, 0, 0, {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.54),
+			Size = UDim2.new(1, -16, 0.66, 0),
+			FontFace = SignKit.Fat,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			Parent = tag,
+		})
+		local wild = frame({
+			Name = "Wild",
+			AnchorPoint = Vector2.new(1, 0),
+			Position = if compact then UDim2.new(1, 0, 0, 0) else UDim2.new(1, 10, 0, artH - 34),
+			Size = UDim2.fromOffset(if compact then 70 else 102, if compact then 17 else 26),
+			BackgroundColor3 = SignKit.Pink,
+			Rotation = if compact then 0 else -7,
+			Visible = false,
+			ZIndex = 6,
+			Parent = root,
+		})
+		UiKit.Corner(wild, 5)
+		SignKit.Outline(wild, 3)
+		SignKit.Label({
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.55),
+			Size = UDim2.new(1, -10, 0.7, 0),
+			Text = "WILDCARD",
+			TextXAlignment = Enum.TextXAlignment.Center,
+			Parent = wild,
+		})
 		local button = UiKit.Button({
 			Name = "Take",
 			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.new(0.5, 0, 1, -8),
-			Size = UDim2.new(1, -16, 0, 44),
+			Position = UDim2.new(0.5, 0, 1, if compact then -7 else -10),
+			Size = UDim2.new(1, -20, 0, if compact then 44 else 50),
 			BackgroundColor3 = Colors.Accent,
 			Text = "",
+			ZIndex = 5,
 			Parent = root,
 		})
-		local ui: CardUi = { root = root, icon = nil, set = set, button = button, id = "", state = "" }
+		local ui: CardUi = {
+			root = root,
+			art = art,
+			icon = nil,
+			wild = wild,
+			tag = tag,
+			lamps = lamps,
+			set = set,
+			button = button,
+			id = "",
+			state = "",
+		}
 		cardUis[i] = ui
 		button.Activated:Connect(function()
 			if ui.state == "Open" then
@@ -485,14 +640,29 @@ function QuestClient.Start()
 			end
 		end)
 	end
+	-- Opening the board slaps the flyers on, left to right.
+	panel:GetPropertyChangedSignal("Visible"):Connect(function()
+		if panel.Visible then
+			for i, ui in cardUis do
+				task.delay((i - 1) * 0.045, SignKit.Slam, ui.root, 1.18, 0.26)
+			end
+		end
+	end)
 
+	local ART: { [string]: Color3 } = {
+		Moon = SignKit.Violet,
+		Siren = SignKit.Red,
+		Signal = SignKit.Orange,
+		Race = SignKit.Teal,
+		Delivery = SignKit.Blue,
+	}
 	local STATE: { [string]: { any } } = {
 		Open = { "ACCEPT", Colors.Good, "Confirm" },
 		Active = { "ABANDON", Colors.Bad, "Back" },
-		Done = { "DONE", Colors.Row, "Denied" },
-		Failed = { "FAILED", Colors.Row, "Denied" },
-		Abandoned = { "DROPPED", Colors.Row, "Denied" },
-		Soon = { "COMING SOON", Colors.Row, "Denied" },
+		Done = { "DONE", SignKit.Asphalt, "Denied" },
+		Failed = { "FAILED", SignKit.Asphalt, "Denied" },
+		Abandoned = { "DROPPED", SignKit.Asphalt, "Denied" },
+		Soon = { "SOON", SignKit.Asphalt, "Denied" },
 	}
 	local function fillBoard()
 		for i, ui in cardUis do
@@ -506,40 +676,64 @@ function QuestClient.Start()
 			if ui.icon then
 				ui.icon:Destroy()
 			end
-			local icon = drawIcon(if scenario then scenario.icon else card.kind, if compact then 38 else 56)
-			icon.Position = UDim2.fromOffset(10, if compact then 6 else 12)
+			local kind = if scenario then scenario.icon else card.kind
+			local icon = drawIcon(kind, if compact then 44 else 84)
+			if compact then
+				icon.Position = UDim2.fromOffset(9, 7)
+			else
+				icon.AnchorPoint = Vector2.new(0.5, 0)
+				icon.Position = UDim2.new(0.5, 0, 0, 41)
+				icon.Rotation = -6
+			end
+			icon.ZIndex = 4
 			icon.Parent = ui.root
 			ui.icon = icon
+			ui.art.BackgroundColor3 = ART[kind] or SignKit.Blue
+			ui.wild.Visible = card.kind == "Wildcard"
+			ui.tag.Visible = scenario ~= nil
 			local set = ui.set
-			set.title.Text = card.title
+			for k, lamp in ui.lamps do
+				lamp.Visible = scenario ~= nil
+				lamp.BackgroundColor3 = if k <= (card.risk or 0) then SignKit.Red else Color3.fromRGB(214, 200, 170)
+			end
+			for _, dot in ui.root:GetChildren() do
+				if dot.Name == "Dot" then
+					(dot :: Frame).Visible = scenario ~= nil
+				end
+			end
+			if set.title then
+				set.title.Text = card.title
+				set.giver.Text = if scenario then `from {card.giver}` else ""
+				local hintY = if scenario then artH + 200 else artH + 40
+				set.hint.Position = UDim2.fromOffset(12, hintY)
+				set.hint.Size = UDim2.new(1, -24, 1, -hintY - 64)
+				set.hint.Text = if scenario
+					then scenario.hint
+					elseif card.kind == "Race" then "Beat a rival through the checkpoints. Coming in an update."
+					else "Timed runs across town. Coming in an update."
+			end
 			if scenario then
 				set.scenario.Text = scenario.name
-				set.giver.Text = `{if card.kind == "Wildcard" then "WILDCARD  ·  " else ""}from {card.giver}`
-				set.from.Text = `Pickup: {card.from}`
-				set.to.Text = `Drop-off: {card.to}`
+				set.from.Text = card.from
+				set.to.Text = card.to
 				set.meta.Text = `{distance(card.length)}  ·  {clock(card.time)} limit`
-				set.risk.Text = string.rep("★", card.risk)
-					.. `<font color="#4A4470">{string.rep("★", 5 - card.risk)}</font>`
 				set.pay.Text = `{UiKit.FormatCash(card.low)} - {UiKit.FormatCash(card.high)}`
 			else
 				set.scenario.Text = if card.kind == "Race" then "STREET RACE" else "GETAWAY"
-				for _, name in { "giver", "from", "to", "meta", "risk", "pay" } do
+				for _, name in { "from", "to", "meta", "pay" } do
 					set[name].Text = ""
 				end
 			end
-			if set.hint then
-				set.hint.Text = if scenario
-					then scenario.hint
-					elseif card.kind == "Race" then "Beat a rival through the checkpoints. Opens in a later update."
-					else "Timed runs across town. Opens in a later update."
-			end
-			local look = STATE[card.state] or { `LEVEL {card.level}`, Colors.Row, "Denied" }
+			local look = STATE[card.state] or { `LEVEL {card.level}`, SignKit.Asphalt, "Denied" }
 			ui.button.Text = look[1]
 			ui.button.BackgroundColor3 = look[2]
 			buttonSound(ui.button, look[3])
 			local on = card.state == "Open" or card.state == "Active"
-			ui.button.TextTransparency = if on then 0 else 0.45
-			ui.root.BackgroundTransparency = if on then 0 else 0.45
+			ui.button.TextTransparency = if on then 0 else 0.35
+			ui.root.BackgroundColor3 = if on then SignKit.Cream else Color3.fromRGB(196, 188, 178)
+			if not on then
+				ui.art.BackgroundColor3 = ui.art.BackgroundColor3:Lerp(Color3.fromRGB(110, 106, 120), 0.6)
+			end
 		end
 	end
 	local function fillStatus()
@@ -551,7 +745,8 @@ function QuestClient.Start()
 			end
 		end
 		local wait = board.cooldown - since
-		statusText.Text = `Streak {board.streak}  ·  {next}  ·  `
+		streakText.Text = `STREAK {board.streak}`
+		statusText.Text = `{next}  ·  `
 			.. (if wait > 0 then `next mission in {clock(wait)}` else `new board in {clock(board.refreshIn - since)}`)
 	end
 	local function openBoard()
@@ -594,59 +789,99 @@ function QuestClient.Start()
 	---------------------------------------------------------------------------- Tracker
 	local hud = screen("AbdurQuestHud", 5)
 	UiKit.HideWhenBusy(hud)
+	-- A highway sign that changes colour with the job, and two plates on top of it like exit
+	-- numbers: what you carry and the clock.
+	local signH = if compact then 48 else 82
+	local plateH = if compact then 21 else 32
 	local track = frame({
 		Name = "Tracker",
-		Size = if compact then UDim2.fromOffset(216, 56) else UDim2.fromOffset(300, 78),
-		BackgroundColor3 = Colors.Panel,
-		BackgroundTransparency = 0.18,
+		Size = if compact then UDim2.fromOffset(222, 72) else UDim2.fromOffset(330, 120),
+		BackgroundTransparency = 1,
 		Visible = false,
 		Parent = hud,
 	})
-	UiKit.Corner(track, 12)
-	local edge = Instance.new("UIStroke")
-	edge.Color = Colors.Ink
-	edge.Thickness = 2
-	edge.Parent = track
-	local dial = if compact then 40 else 54
+	local function plate(name: string, x: number, w: number, color: Color3): (Frame, TextLabel)
+		local p = frame({
+			Name = name,
+			Position = UDim2.new(x, 6, 0, 3),
+			Size = UDim2.new(w, -10, 0, plateH + 8),
+			BackgroundColor3 = color,
+			Parent = track,
+		})
+		UiKit.Corner(p, 7)
+		SignKit.Outline(p, 3)
+		local label = SignKit.Label({
+			Position = UDim2.fromOffset(8, if compact then 3 else 6),
+			Size = UDim2.new(1, -16, 0, plateH - (if compact then 5 else 10)),
+			Text = "",
+			TextColor3 = SignKit.Ink,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			Parent = p,
+		})
+		return p, label
+	end
+	local _, cargo = plate("Bags", 0, 0.55, SignKit.Yellow)
+	local clockPlate, clockText = plate("Clock", 0.55, 0.45, SignKit.Cream)
+	local sign = SignKit.Sign({
+		Name = "Sign",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		Size = UDim2.new(1, 0, 0, signH),
+		BackgroundColor3 = SignKit.Green,
+		ZIndex = 3,
+		Parent = track,
+	}, 12)
+	local dial = if compact then 34 else 56
 	local arrow = frame({
 		Name = "Arrow",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0, dial / 2 + 8, 0.5, 0),
+		Position = UDim2.new(0, dial / 2 + 12, 0.5, 0),
 		Size = UDim2.fromOffset(dial, dial),
 		BackgroundTransparency = 1,
-		Parent = track,
+		Parent = sign,
 	})
-	local blades = {
-		shape(arrow, 0.34, 0.5, 0.2, 0.72, Colors.Cyan, 0.5),
-		shape(arrow, 0.66, 0.5, 0.2, 0.72, Colors.Cyan, 0.5),
-	}
-	blades[1].Rotation, blades[2].Rotation = 32, -32
-	local textX = dial + 18
-	local function line(y: number, h: number): TextLabel
-		return UiKit.Text({
-			Position = UDim2.new(0, textX, y, 0),
-			Size = UDim2.new(1, -textX - 10, h, 0),
-			Text = "",
-			Parent = track,
-		})
+	local white = Color3.new(1, 1, 1)
+	for layer = 1, 2 do
+		local grow = if layer == 1 then 0.14 else 0
+		local color = if layer == 1 then SignKit.Ink else white
+		for side = -1, 1, 2 do
+			local blade = shape(arrow, 0.5 + side * 0.17, 0.36, 0.22 + grow, 0.6 + grow, color, 0.4)
+			blade.Rotation = -side * 42
+			blade.ZIndex = layer
+		end
+		shape(arrow, 0.5, 0.62, 0.2 + grow, 0.62 + grow, color, 0.4).ZIndex = layer
 	end
-	local goal = line(0.08, 0.34)
-	goal.FontFace = UiKit.ArcadeFont
-	local where = line(0.42, 0.24)
-	local cargo = line(0.67, 0.24)
-	cargo.TextColor3 = Colors.Accent
+	local textX = dial + 24
+	local goal = SignKit.Label({
+		Name = "Goal",
+		Position = UDim2.new(0, textX, 0.14, 0),
+		Size = UDim2.new(1, -textX - 14, 0.4, 0),
+		Text = "",
+		Parent = sign,
+	}, if compact then 2 else 3)
+	local where = SignKit.Label({
+		Name = "Where",
+		Position = UDim2.new(0, textX, 0.58, 0),
+		Size = UDim2.new(1, -textX - 14, 0.26, 0),
+		FontFace = SignKit.Round,
+		Text = "",
+		Parent = sign,
+	})
 	local barBack = frame({
 		Name = "Bar",
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 10, 1, -2),
-		Size = UDim2.new(1, -20, 0, 4),
-		BackgroundColor3 = Colors.Ink,
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, if compact then 5 else 7),
+		Size = UDim2.new(1, -24, 0, if compact then 10 else 14),
+		BackgroundColor3 = SignKit.Ink,
 		Visible = false,
-		Parent = track,
+		ZIndex = 5,
+		Parent = sign,
 	})
-	UiKit.Corner(barBack, 2)
-	local bar = frame({ Size = UDim2.fromScale(0, 1), BackgroundColor3 = Colors.Lime, Parent = barBack })
-	UiKit.Corner(bar, 2)
+	UiKit.Corner(barBack, 7)
+	SignKit.Outline(barBack, 3)
+	local bar = frame({ Size = UDim2.fromScale(0, 1), BackgroundColor3 = SignKit.Yellow, Parent = barBack })
+	UiKit.Corner(bar, 7)
+	local shownGoal = ""
 
 	local function place()
 		local size = hud.AbsoluteSize
@@ -730,24 +965,29 @@ function QuestClient.Start()
 
 	local function goalText(v: View): (string, Color3)
 		if v.phase == "Accepted" then
-			return `MEET {string.upper(QuestConfig.Givers[v.giver].name)}`, Colors.Cyan
+			return `MEET {string.upper(QuestConfig.Givers[v.giver].name)}`, SignKit.Blue
 		elseif v.phase == "Pickup" then
-			return if v.scenario == "Tipped" then "COPS COMING: HOLD OR GO" else "LOADING BAGS...", Colors.Accent
+			return if v.scenario == "Tipped" then "COPS COMING: HOLD OR GO" else "LOADING BAGS", SignKit.Orange
 		elseif v.phase == "Chase" then
 			return if v.tracker then "JAM IT IN A HIDEOUT" else "LOSE THE COPS",
-				if v.tracker then Colors.Pink else Colors.Bad
+				if v.tracker then SignKit.Pink else SignKit.Red
 		elseif v.phase == "Dropoff" then
-			return "STOP: HANDING OVER", Colors.Lime
+			return "STOP: HANDING OVER", SignKit.Green
 		end
 		return if v.watched then "COP WATCHING: WAIT" else "GO TO THE DROP-OFF",
-			if v.watched then Colors.Bad else Colors.Lime
+			if v.watched then SignKit.Red else SignKit.Green
 	end
 
 	local function drawTracker(v: View)
 		local now = workspace:GetServerTimeNow()
 		local text, color = goalText(v)
-		goal.Text, goal.TextColor3 = text, color
-		blades[1].BackgroundColor3, blades[2].BackgroundColor3 = color, color
+		if text ~= shownGoal then
+			-- A new order: the sign swaps colour and jumps once, so you notice it at 100 mph.
+			shownGoal = text
+			goal.Text = text
+			sign.BackgroundColor3 = color
+			SignKit.Slam(sign, 1.14, 0.3)
+		end
 		local camera = workspace.CurrentCamera
 		local root = player.Character and player.Character.PrimaryPart
 		arrow.Visible = v.target ~= nil
@@ -762,25 +1002,31 @@ function QuestClient.Start()
 		else
 			where.Text = "Drop-off hidden until you're clean"
 		end
-		local time = if v.ends then clock(v.ends - now) else ""
+		cargo.Text = if v.phase == "Accepted"
+			then "LOAD AT THE VAN"
+			else `{v.bags} BAG{if v.bags == 1 then "" else "S"}  {UiKit.FormatCash(v.atRisk)}`
+		local quiet = v.quietEnds and v.quietEnds > now
+		local tick, back = "", SignKit.Cream
 		if v.phase == "Accepted" then
-			cargo.Text = `Stop beside the van, hold to load`
-		else
-			local quiet = v.quietEnds and v.quietEnds > now
-			cargo.Text = `BAGS: {v.bags} - {UiKit.FormatCash(v.atRisk)}{if quiet then "" else " at risk"}`
-				.. (
-					if v.late
-						then "  ·  LATE"
-						elseif quiet then `  ·  cops off {clock(v.quietEnds - now)}`
-						elseif v.bonusEnds and v.bonusEnds > now then `  ·  bonus {clock(v.bonusEnds - now)}`
-						elseif time ~= "" then `  ·  {time}`
-						else ""
-				)
+			tick = if v.ends then clock(v.ends - now) else ""
+		elseif v.late then
+			tick, back = "LATE: 25%", SignKit.Red
+		elseif quiet then
+			tick, back = `COPS OFF {clock(v.quietEnds - now)}`, Color3.fromRGB(120, 232, 130)
+		elseif v.bonusEnds and v.bonusEnds > now then
+			tick = `BONUS {clock(v.bonusEnds - now)}`
+		elseif v.ends then
+			tick = clock(v.ends - now)
+			if v.ends - now < 30 then
+				back = SignKit.Orange
+			end
 		end
+		clockPlate.Visible = tick ~= ""
+		clockText.Text = tick
+		clockPlate.BackgroundColor3 = back
 		local progress = math.max(v.loading or 0, v.handing or 0, v.jamming or 0)
 		barBack.Visible = progress > 0
 		bar.Size = UDim2.fromScale(progress, 1)
-		bar.BackgroundColor3 = color
 	end
 
 	---------------------------------------------------------------------------- Summary
@@ -792,82 +1038,204 @@ function QuestClient.Start()
 			ending:Destroy()
 		end
 		local lines = s.rows or {}
-		local h = if compact then 19 else 24
-		local height = 100 + #lines * h + (if s.ok then h + 14 else 28) + 34 + 44
+		local w = if compact then 300 else 380
+		local h = if compact then 21 else 27
+		local height = 108 + #lines * h + (if s.ok then 58 else 40) + 42 + 66
 		local card = frame({
 			Name = "Summary",
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromOffset(if compact then 310 else 370, height),
-			BackgroundColor3 = Colors.Panel,
-			BackgroundTransparency = 0.05,
+			Position = UDim2.fromScale(0.5, 0.48),
+			Size = UDim2.fromOffset(w, height),
+			BackgroundTransparency = 1,
 			Parent = endGui,
 		})
 		ending = card
-		UiKit.Corner(card, 14)
-		UiKit.Polish(card, 14)
 		local fit = Instance.new("UIScale")
-		fit.Scale = math.min(1, (endGui.AbsoluteSize.Y - 12) / height)
+		fit.Scale = math.min(1, (endGui.AbsoluteSize.Y - 40) / height)
 		fit.Parent = card
+		-- Receipt paper: ink behind, cream in front, a torn bottom edge.
+		local teeth = math.floor(w / 19)
+		for layer = 1, 2 do
+			local ink = layer == 1
+			local color = if ink then SignKit.Ink else SignKit.Cream
+			local grow = if ink then 5 else 0
+			frame({
+				Position = UDim2.fromOffset(-grow, -grow),
+				Size = UDim2.new(1, grow * 2, 1, grow),
+				BackgroundColor3 = color,
+				ZIndex = layer,
+				Parent = card,
+			})
+			for i = 0, teeth - 1 do
+				frame({
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.new((i + 0.5) / teeth, 0, 1, if ink then 4 else -1),
+					Size = UDim2.fromOffset(w / teeth * 0.71 + grow, w / teeth * 0.71 + grow),
+					Rotation = 45,
+					BackgroundColor3 = color,
+					ZIndex = layer,
+					Parent = card,
+				})
+			end
+		end
 		local content = frame({ Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 5, Parent = card })
 		local function text(y: number, height2: number, value: string, color: Color3?, right: boolean?): TextLabel
-			return UiKit.Text({
-				Position = UDim2.fromOffset(16, y),
-				Size = UDim2.new(1, -32, 0, height2),
+			return SignKit.Label({
+				Position = UDim2.fromOffset(20, y),
+				Size = UDim2.new(1, -40, 0, height2),
+				FontFace = SignKit.Round,
 				Text = value,
-				TextColor3 = color or Colors.Text,
+				TextColor3 = color or SignKit.Ink,
 				TextXAlignment = if right then Enum.TextXAlignment.Right else Enum.TextXAlignment.Left,
 				Parent = content,
 			})
 		end
-		local title =
-			text(12, 30, if s.ok then "DELIVERED" else "MISSION FAILED", if s.ok then Colors.Lime else Colors.Bad)
-		title.FontFace = UiKit.ArcadeFont
-		text(44, 18, `{s.title}  ·  {QuestConfig.Givers[s.giver].name}`, Colors.Muted)
-		local y = 68
+		local stampColor = if s.ok then SignKit.Green else SignKit.Red
+		local stamp = frame({
+			Name = "Stamp",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0.5, 0, 0, 42),
+			Size = UDim2.new(1, -56, 0, 56),
+			BackgroundTransparency = 1,
+			Rotation = -4,
+			Visible = false,
+			ZIndex = 8,
+			Parent = content,
+		})
+		UiKit.Corner(stamp, 8)
+		SignKit.Outline(stamp, 5, stampColor)
+		SignKit.Label({
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.55),
+			Size = UDim2.new(1, -20, 0.76, 0),
+			Text = if s.ok then "DELIVERED" elseif s.reason == "Busted" then "BUSTED" else "JOB LOST",
+			TextColor3 = stampColor,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			Parent = stamp,
+		})
+		local under =
+			text(80, 18, `{s.title}  ·  {QuestConfig.Givers[s.giver].name}`, SignKit.Ink:Lerp(SignKit.Cream, 0.4))
+		under.TextXAlignment = Enum.TextXAlignment.Center
+		local still = player:GetAttribute(Names.Attributes.ScreenLights) == false
+		local y = 108
+		-- Printed line by line, then the total, then the stamp comes down.
+		local at = 0.15
+		local function show(objects: { GuiObject }, cue: string?)
+			for _, o in objects do
+				o.Visible = false
+			end
+			task.delay(at, function()
+				if card.Parent then
+					for _, o in objects do
+						o.Visible = true
+					end
+					if cue then
+						UiKit.PlaySound(cue)
+					end
+				end
+			end)
+		end
 		if s.ok then
 			for _, r in lines do
-				text(y, h - 4, r.label, Colors.Text)
-				text(
-					y,
-					h - 4,
-					`{if r.amount < 0 then "-" else "+"}{UiKit.FormatCash(math.abs(r.amount))}`,
-					if r.amount < 0 then Colors.Bad else Colors.Lime,
-					true
-				)
+				local amount = `{if r.amount < 0 then "-" else "+"}{UiKit.FormatCash(math.abs(r.amount))}`
+				show({
+					text(y, h - 5, r.label),
+					text(y, h - 5, amount, if r.amount < 0 then SignKit.Red else SignKit.Green, true),
+				}, "Select")
+				at += 0.13
 				y += h
 			end
-			local label = text(y + 4, h + 4, "TOTAL", Colors.Accent)
-			label.FontFace = UiKit.ArcadeFont
-			local total = text(y + 4, h + 4, "$0", Colors.Accent, true)
-			total.FontFace = UiKit.ArcadeFont
-			UiKit.CountTo(total, s.total, UiKit.FormatCash)
-			y += h + 14
+			local strip = frame({
+				Name = "Total",
+				Position = UDim2.fromOffset(-8, y + 6),
+				Size = UDim2.new(1, 16, 0, 44),
+				BackgroundColor3 = SignKit.Yellow,
+				Rotation = -1.5,
+				Parent = content,
+			})
+			SignKit.Outline(strip, 4)
+			for k = 1, 2 do
+				local label = SignKit.Label({
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.fromScale(0.5, 0.55),
+					Size = UDim2.new(1, -40, 0, 30),
+					Text = if k == 1 then "TOTAL" else "$0",
+					TextColor3 = SignKit.Ink,
+					TextXAlignment = if k == 1 then Enum.TextXAlignment.Left else Enum.TextXAlignment.Right,
+					Parent = strip,
+				})
+				if k == 2 then
+					task.delay(at, function()
+						if card.Parent then
+							UiKit.CountTo(label, s.total, UiKit.FormatCash)
+						end
+					end)
+				end
+			end
+			show({ strip })
+			at += 0.45
+			y += 58
 		else
-			text(y, 20, s.text, Colors.Text)
-			y += 28
+			text(y, 22, s.text).TextXAlignment = Enum.TextXAlignment.Center
+			y += 40
 		end
+		local grey = SignKit.Ink:Lerp(SignKit.Cream, 0.35)
 		text(
 			y,
-			15,
+			16,
 			`Time {clock(s.seconds)}  ·  Top {s.topMph} mph  ·  {s.nearMisses} near miss{if s.nearMisses == 1
 				then ""
 				else "es"}`,
-			Colors.Muted
-		)
-		text(
-			y + 17,
-			15,
-			`Wanted peak {s.wanted}  ·  Streak {s.streak}{if s.xp then `  ·  +{s.xp} XP` else ""}`,
-			Colors.Muted
-		)
+			grey
+		).TextXAlignment =
+			Enum.TextXAlignment.Center
+		text(y + 19, 16, `Wanted peak {s.wanted}  ·  Streak {s.streak}{if s.xp then `  ·  +{s.xp} XP` else ""}`, grey).TextXAlignment =
+			Enum.TextXAlignment.Center
+		task.delay(at, function()
+			if not card.Parent then
+				return
+			end
+			stamp.Visible = true
+			SignKit.Slam(stamp, if still then 1.05 else 2.2, 0.22)
+			if s.ok and not still then
+				-- Loose bills off the stack.
+				for i = 1, 14 do
+					local bill = frame({
+						AnchorPoint = Vector2.new(0.5, 0.5),
+						Position = UDim2.fromScale(0.5, 0.3),
+						Size = UDim2.fromOffset(34, 18),
+						BackgroundColor3 = Color3.fromRGB(92, 204, 108),
+						ZIndex = 7,
+						Parent = card,
+					})
+					SignKit.Outline(bill, 2)
+					local mark = shape(bill, 0.5, 0.5, 0.28, 0.56, SignKit.Cream, 0.5)
+					mark.ZIndex = 8
+					local angle = math.rad(180 + i / 15 * 180)
+					local reach = 0.75 + (i % 4) * 0.16
+					local up = UDim2.fromScale(0.5 + math.cos(angle) * reach, 0.3 + math.sin(angle) * reach * 0.62)
+					TweenService:Create(bill, TweenInfo.new(0.4, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+						Position = up,
+						Rotation = i * 47,
+					}):Play()
+					task.delay(0.36, function()
+						TweenService:Create(bill, TweenInfo.new(1, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+							Position = up + UDim2.fromScale(0, 1.7),
+							Rotation = i * 47 + 220,
+						}):Play()
+						task.wait(1)
+						bill:Destroy()
+					end)
+				end
+			end
+		end)
 		local ok = UiKit.Button({
 			Name = "Ok",
 			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.new(0.5, 0, 1, -8),
-			Size = UDim2.fromOffset(150, 44),
-			BackgroundColor3 = if s.ok then Colors.Good else Colors.Row,
-			Text = "OK",
+			Position = UDim2.new(0.5, 0, 1, -12),
+			Size = UDim2.fromOffset(170, 48),
+			BackgroundColor3 = if s.ok then SignKit.Green else SignKit.Red,
+			Text = if s.ok then "NICE" else "OK",
 			Parent = content,
 		})
 		local function shut()

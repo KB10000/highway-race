@@ -98,6 +98,18 @@ local function watchCharacter(player: Player, character: Model)
 		if note and os.clock() - note.at <= NOTE_WINDOW then
 			Lethal.MarkDeath(player, note.cause)
 		end
+		-- Every death goes up in a blast the other players see too (Abdur 2026-12-22). Looks
+		-- only: no shove and no damage, so a reset can't be used as a bomb.
+		local root = character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") and root.Position.Y > workspace.FallenPartsDestroyHeight + 30 then
+			local blast = Instance.new("Explosion")
+			blast.BlastPressure = 0
+			blast.DestroyJointRadiusPercent = 0
+			blast.ExplosionType = Enum.ExplosionType.NoCraters
+			blast.BlastRadius = 14
+			blast.Position = root.Position
+			blast.Parent = workspace
+		end
 	end)
 end
 
