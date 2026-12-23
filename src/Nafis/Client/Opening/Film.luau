@@ -170,7 +170,7 @@ function Film.Run(ctx: any): any
 	end)
 	-- The beast.
 	film:Shot(10, function(u, _t, w)
-		return { eye = Z(w, 21 - 3 * u, -7.5 + 3 * u, 1.5), look = Z(w, 0, 0, 2.3), fov = 40, shake = 0.3, blur = 0.35, focus = 17 }
+		return { eye = Z(w, 21 - 3 * u, -7.5 + 3 * u, 1.5), look = Z(w, 0, 0, 2.3), fov = 40, shake = 0.3, light = 0.6, blur = 0.35, focus = 17 }
 	end)
 	film:Shot(11.5, function(u, _t, w)
 		return { eye = Z(w, 8.6 - u, -6.9, 1.1), look = Z(w, 4.4, -3.2, 1.45), fov = 38, shake = 0.35, blur = 0.45, focus = 5.5 }
@@ -341,7 +341,7 @@ function Film.Run(ctx: any): any
 		score:Hit("whoosh_fast", 1, 0.95)
 	end)
 	film:Cue(31.38, function() -- lamps on every wall: close the lens down
-		ctx.expose(-0.55)
+		ctx.expose(-0.3)
 	end)
 	film:Cue(31.7, function()
 		ctx.echo(true)
@@ -382,6 +382,9 @@ function Film.Run(ctx: any): any
 		local f = shotNow.fn(uNow, tNow, wNow)
 		if calm then
 			f.roll = 0
+		end
+		if shotNow.options.inside then
+			f.light = f.light or 0.07 -- a lamp in a small cabin turns it white
 		end
 		if not (shotNow.options.inside or shotNow.options.dash) and tNow > 7 then
 			f.rim = f.rim or 1.2
