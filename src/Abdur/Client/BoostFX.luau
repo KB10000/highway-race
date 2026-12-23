@@ -22,6 +22,7 @@ local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Config = require(AbdurShared:WaitForChild("Config"))
 local Names = require(AbdurShared:WaitForChild("Names"))
 local NitroSpecials = require(script.Parent:WaitForChild("NitroSpecials"))
+local Jetstream = require(script.Parent:WaitForChild("Jetstream"))
 
 local LINES = 34
 local SHAKE = 0.06
@@ -250,12 +251,13 @@ type CarFX = {
 	effect: string?,
 	ctx: NitroSpecials.Context,
 	special: NitroSpecials.Special?,
+	stream: Jetstream.Jetstream,
 	offAt: number, -- when the boost stopped (specials fade out for SETTLE seconds)
 }
 
 -- Showpiece effects (Client/NitroSpecials) only on cars this close to the camera.
 local SPECIAL_RANGE = 235
-local SETTLE = 0.7
+local SETTLE = 1.6
 
 local BoostFX = {}
 
@@ -385,16 +387,18 @@ local function makeFX(car: Model): CarFX?
 	wash.Position = rear.Position + Vector3.new(0, 0.36, 2.7)
 	wash.Parent = body
 	light.Parent = wash
+	local ctx = {
+		car = car,
+		body = body,
+		rear = rear,
+		halfLength = halfLength,
+		halfWidth = halfWidth,
+		height = size.Y,
+	}
 	return {
 		car = car,
-		ctx = {
-			car = car,
-			body = body,
-			rear = rear,
-			halfLength = halfLength,
-			halfWidth = halfWidth,
-			height = size.Y,
-		},
+		ctx = ctx,
+		stream = Jetstream.Build(ctx),
 		special = nil,
 		offAt = -math.huge,
 		flameCore = emitter(left, 1.24, 21, 0.16, 1),
@@ -462,6 +466,8 @@ local function setFX(fx: CarFX, on: boolean, t: number, dt: number)
 	if fx.special then
 		fx.special.update(on and near, dt, t, core, edge)
 	end
+	local mph = Contract.Units.StudsPerSecondToMph(fx.ctx.body.AssemblyLinearVelocity.Magnitude)
+	fx.stream.update(on and near, mph, edge, dt)
 	fx.flameCore.Color = ColorSequence.new(core)
 	fx.flameEdge.Color = ColorSequence.new(edge)
 	fx.core2.Color = fx.flameCore.Color
@@ -601,25 +607,27 @@ function BoostFX.Start()
 	local strength = 0
 	RunService.RenderStepped:Connect(function(dt)
 		local t = os.clock()
+		local own = Contract.GetPlayerCar(player)
 		for _, car in CollectionService:GetTagged(Contract.Tags.PlayerCar) do
 			if not car:IsA("Model") then
 				continue
 			end
 			local boosting = car:GetAttribute("AbdurBoosting") == true or car:GetAttribute(PREVIEW_ATTRIBUTE) ~= nil
 			local fx = effects[car]
-			if boosting and not fx then
+			-- (Your own car's is made before the first boost: the jetstream has to warm up.)
+			if (boosting or car == own) and not fx then
 				fx = makeFX(car)
 				if fx then
 					effects[car] = fx
 				end
 			end
-			-- Idle cars: nothing to recolour every frame (a showpiece gets SETTLE s to fade out).
-			if fx and (boosting or fx.on or (fx.special and t - fx.offAt < SETTLE)) then
+			-- Idle cars: nothing to recolour every frame (the jetstream and a showpiece get SETTLE s to fade out).
+			if fx and (boosting or fx.on or t - fx.offAt < SETTLE) then
 				setFX(fx, boosting, t, dt)
 			end
 		end
 
-		local car = Contract.GetPlayerCar(player)
+		local car = own
 		local body = car and car.PrimaryPart
 		local on = car ~= nil
 			and (car:GetAttribute("NitroActive") == true or car:GetAttribute("AbdurBoosting") == true)

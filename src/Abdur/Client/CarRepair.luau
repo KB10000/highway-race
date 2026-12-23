@@ -31,7 +31,7 @@ function CarRepair.Start()
 		Name = "RepairCar",
 		Text = "",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -164),
+		Position = UDim2.new(0.5, 0, 1, -200),
 		Size = UDim2.fromOffset(260, 52),
 		BackgroundColor3 = UiKit.Colors.Good,
 		Visible = false,

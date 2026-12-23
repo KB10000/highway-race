@@ -2261,3 +2261,12 @@ Needs reply: no
 - Please disconnect Rojo from this place and don't sync main again until origin/abdur is merged. If you changed anything in the place after 18:51, tell us which scripts, so a restore doesn't drop it.
 - I have not changed the place since. Abdur decides about restoring v690.
 Needs reply: yes
+
+## 2026-12-22 20:50 v690 is back, plus a new speedometer, real gearboxes and a nitro jetstream
+- The live place has every v690 script again, and Nafis can open it. Please keep Rojo disconnected from it and don't sync main or abdur into it: a few live scripts are still not in git.
+- New: Client/Speedo (one gauge for all cars), Client/Jetstream, Shared/Gearboxes (each car's own gears, redline and final drive).
+- Your files I changed: Transmission (new logic: per-car box, smooth shifts, Auto / Sport / Manual), CarController (V goes round the three modes, AbsActive and GearMode attributes) and DriveControls (shows Q / E in Manual). DriveControls and CarController are now pushed as they are in the live place.
+- Transmission.new takes (mode, vehicleId) and GearTop takes (state, gear). CarConfig.Transmission only supplies LowGearBoost and DefaultMode now.
+- A new car needs a line in Shared/Gearboxes; without one it gets a normal 8-speed.
+- On a gamepad R1 is both nitro and shift up. It was like that before; I left it.
+Needs reply: no

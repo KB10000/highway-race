@@ -16,6 +16,7 @@ local Config = require(AbdurShared.Config)
 local ScoreMath = require(AbdurShared.ScoreMath)
 local PoliceMath = require(AbdurShared.PoliceMath)
 local Settings = require(script.Parent.Settings)
+local Speedo = require(script.Parent.Speedo)
 local UiKit = require(script.Parent.UiKit)
 
 local Units = Contract.Units
@@ -23,7 +24,7 @@ local Units = Contract.Units
 local COLORS = {
 	Text = Color3.fromRGB(255, 255, 255),
 	Stroke = Color3.fromRGB(0, 0, 0),
-	Panel = Color3.fromRGB(12, 12, 16),
+	Panel = Color3.fromRGB(12, 20, 34),
 	Accent = Color3.fromRGB(255, 214, 10),
 	Combo = Color3.fromRGB(255, 140, 26),
 	Bad = Color3.fromRGB(255, 64, 64),
@@ -73,6 +74,18 @@ local POPUP_LIFETIME = 1.2
 local CAR_LOOKUP_INTERVAL = 0.5
 
 local Hud = {}
+
+-- Leave the glass readable over headlights without outlining every gauge in black.
+local function clusterGlass(frame: Frame, radius: number)
+	UiKit.Glass(frame, radius)
+	frame.BackgroundTransparency = 0.14
+	local edge = frame:FindFirstChild("Edge")
+	if edge and edge:IsA("UIStroke") then
+		edge.Color = Color3.fromRGB(190, 213, 255)
+		edge.Thickness = 1
+		edge.Transparency = 0.64
+	end
+end
 
 local function formatNumber(n: number): string
 	local s = tostring(math.floor(math.abs(n)))
@@ -185,137 +198,20 @@ function Hud.Start()
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui:SetAttribute("Owner", Names.Owner)
 
-	-- Speedometer (bottom-centre). Kept away from the bottom-right corner, where Nafis's
-	-- CarCamera puts its touch button, and the bottom-left thumbstick on phones.
-	local speedPanel = Instance.new("Frame")
-	speedPanel.Name = "Speedometer"
-	speedPanel.AnchorPoint = Vector2.new(0.5, 1)
-	speedPanel.Position = UDim2.new(0.5, 0, 1, -16)
-	speedPanel.Size = UDim2.fromScale(0.18, 0.12)
-	speedPanel.BackgroundColor3 = COLORS.Panel
-	speedPanel.BackgroundTransparency = 0.3
-	speedPanel.Visible = false
-	speedPanel.Parent = gui
-	UiKit.Glass(speedPanel, 12)
-	sizeLimit(speedPanel, Vector2.new(130, 64), Vector2.new(260, 128))
-	UiKit.DropShadow(speedPanel, 12)
+	-- Speedometer (bottom-centre, Client/Speedo). Kept away from the bottom-right corner, where
+	-- Nafis's CarCamera puts its touch button, and the bottom-left thumbstick on phones.
+	local speedo = Speedo.new(gui)
+	local speedPanel = speedo.frame
 
-	local speedValue = label({
-		Name = "Value",
-		Size = UDim2.fromScale(0.68, 0.8), -- leaves room for the damage bar
-		Position = UDim2.fromScale(0.04, 0.05),
-		Text = "0",
-		TextXAlignment = Enum.TextXAlignment.Right,
-	})
-	speedValue.Parent = speedPanel
-
-	local speedUnit = label({
-		Name = "Unit",
-		Size = UDim2.fromScale(0.24, 0.4),
-		Position = UDim2.fromScale(0.74, 0.5),
-		Text = "MPH",
-		TextColor3 = COLORS.Accent,
-		TextXAlignment = Enum.TextXAlignment.Left,
-	})
-	speedUnit.Parent = speedPanel
-
-	-- Gearbox strip on top of the speedometer: gear, AUTO/MANUAL, RPM bar. Shown only once
-	-- the car has a "Gear" attribute (set locally by Nafis's car controller).
-	local gearStrip = Instance.new("Frame")
-	gearStrip.Name = "Gearbox"
-	gearStrip.AnchorPoint = Vector2.new(0, 1)
-	gearStrip.Position = UDim2.fromOffset(0, -6)
-	gearStrip.Size = UDim2.fromScale(1, 0.5)
-	gearStrip.BackgroundColor3 = COLORS.Panel
-	gearStrip.BackgroundTransparency = 0.3
-	gearStrip.Visible = false
-	gearStrip.Parent = speedPanel
-	UiKit.Glass(gearStrip, 10)
-	UiKit.DropShadow(gearStrip, 10, 2)
-
-	local gearValue = label({
-		Name = "Gear",
-		Position = UDim2.fromScale(0.04, 0.05),
-		Size = UDim2.fromScale(0.2, 0.9),
-		Text = "N",
-		TextColor3 = COLORS.Accent,
-	})
-	gearValue.Parent = gearStrip
-
-	local transmissionLabel = label({
-		Name = "Transmission",
-		Position = UDim2.fromScale(0.27, 0.08),
-		Size = UDim2.fromScale(0.68, 0.36),
-		Text = "AUTO",
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextTransparency = 0.25,
-	})
-	transmissionLabel.Parent = gearStrip
-
-	local rpmBack = Instance.new("Frame")
-	rpmBack.Name = "Rpm"
-	rpmBack.Position = UDim2.fromScale(0.27, 0.56)
-	rpmBack.Size = UDim2.fromScale(0.68, 0.28)
-	rpmBack.BackgroundColor3 = Color3.fromRGB(40, 40, 46)
-	rpmBack.BorderSizePixel = 0
-	rpmBack.Parent = gearStrip
-	corner(rpmBack, 4)
-
-	local rpmFill = Instance.new("Frame")
-	rpmFill.Name = "Fill"
-	rpmFill.Size = UDim2.fromScale(0, 1)
-	rpmFill.BackgroundColor3 = COLORS.Good
-	rpmFill.BorderSizePixel = 0
-	rpmFill.Parent = rpmBack
-	corner(rpmFill, 4)
-
-	-- Nitro gauge: a cyan line along the TOP of the speedometer, from Nafis's "Nitro"
-	-- attribute (0..1, contract v5 N4). Shown once the car has nitro; glows when full.
-	local nitroBack = Instance.new("Frame")
-	nitroBack.Name = "Nitro"
-	nitroBack.Position = UDim2.fromScale(0.06, 0.06)
-	nitroBack.Size = UDim2.fromScale(0.88, 0.07)
-	nitroBack.BackgroundColor3 = Color3.fromRGB(40, 40, 46)
-	nitroBack.BorderSizePixel = 0
-	nitroBack.Visible = false
-	nitroBack.Parent = speedPanel
-	corner(nitroBack, 3)
-	local nitroFill = Instance.new("Frame")
-	nitroFill.Name = "Fill"
-	nitroFill.Size = UDim2.fromScale(0, 1)
-	nitroFill.BackgroundColor3 = NITRO_COLOR
-	nitroFill.BorderSizePixel = 0
-	nitroFill.Parent = nitroBack
-	corner(nitroFill, 3)
-
-	-- Damage bar: a thin line along the bottom of the speedometer, from Nafis's "Damage"
-	-- attribute (0..1). Hidden on an undamaged car; yellow, then orange, then red.
-	local damageBack = Instance.new("Frame")
-	damageBack.Name = "Damage"
-	damageBack.Position = UDim2.fromScale(0.06, 0.86)
-	damageBack.Size = UDim2.fromScale(0.88, 0.07)
-	damageBack.BackgroundColor3 = Color3.fromRGB(40, 40, 46)
-	damageBack.BorderSizePixel = 0
-	damageBack.Visible = false
-	damageBack.Parent = speedPanel
-	corner(damageBack, 3)
-	local damageFill = Instance.new("Frame")
-	damageFill.Name = "Fill"
-	damageFill.Size = UDim2.fromScale(0, 1)
-	damageFill.BorderSizePixel = 0
-	damageFill.Parent = damageBack
-	corner(damageFill, 3)
-
-	-- SLIPSTREAM tag, right of the speedometer (top half), while Nafis's slingshot is charged
-	-- (car attribute "Slipstream", set locally by his car controller). Pulses while on.
+	-- SLIPSTREAM tag, above the speedometer, while Nafis's slingshot is charged (car attribute
+	-- "Slipstream", set locally by his car controller). Pulses while on.
 	local slipTag = label({
 		Name = "Slipstream",
-		AnchorPoint = Vector2.new(0, 0),
-		Position = UDim2.new(1, 8, 0, 0),
-		Size = UDim2.fromScale(0.75, 0.4),
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 0, -4),
+		Size = UDim2.new(1, 0, 0, 22),
 		Text = "SLIPSTREAM",
 		TextColor3 = NITRO_COLOR,
-		TextXAlignment = Enum.TextXAlignment.Left,
 		Visible = false,
 	})
 	slipTag.FontFace = UiKit.BoldFont
@@ -326,14 +222,12 @@ function Hud.Start()
 	-- flashes green on a gain. Mirrored in Dev/tests/HudLayout.spec.luau.
 	local cashPill = Instance.new("Frame")
 	cashPill.Name = "Cash"
-	cashPill.AnchorPoint = Vector2.new(0, 1)
-	cashPill.Position = UDim2.new(1, 8, 1, 0)
-	cashPill.Size = UDim2.fromScale(0.75, 0.42)
+	cashPill.Size = UDim2.fromScale(0.44, 0.33)
 	cashPill.BackgroundColor3 = COLORS.Panel
 	cashPill.BackgroundTransparency = 0.3
 	cashPill.Visible = false
 	cashPill.Parent = speedPanel
-	UiKit.Glass(cashPill, 8)
+	clusterGlass(cashPill, 8)
 	UiKit.DropShadow(cashPill, 8, 2)
 	local cashValue = label({
 		Name = "Value",
@@ -392,7 +286,10 @@ function Hud.Start()
 		local camera = workspace.CurrentCamera
 		local narrow = camera ~= nil and camera.ViewportSize.X < 500
 		scoreLimit.MinSize = if narrow then Vector2.new(160, 90) else Vector2.new(200, 90)
-		speedPanel.Position = if narrow then UDim2.new(0.5, 0, 1, -300) else UDim2.new(0.5, 0, 1, -16)
+		speedPanel.Position = if narrow then UDim2.new(0.5, 24, 1, -306) else UDim2.new(0.5, 0, 1, -16)
+		-- The cash pill has no room beside the gauge on a narrow screen: under it.
+		cashPill.AnchorPoint = if narrow then Vector2.new(0.5, 0) else Vector2.new(0, 1)
+		cashPill.Position = if narrow then UDim2.new(0.5, 0, 1, 4) else UDim2.new(1, 8, 1, 0)
 	end
 	applyWidth()
 	if workspace.CurrentCamera then
@@ -412,7 +309,11 @@ function Hud.Start()
 		Size = UDim2.fromScale(1, 0.33),
 		Text = "0",
 	})
+	scoreValue.TextTransparency = 0.05
 	scoreValue.Parent = runRows
+	local scoreFontSize = Instance.new("UITextSizeConstraint")
+	scoreFontSize.MaxTextSize = 33
+	scoreFontSize.Parent = scoreValue
 	-- Score punch: a little bump each time the run score goes up.
 	local scorePunch = Instance.new("UIScale")
 	scorePunch.Parent = scoreValue
@@ -672,8 +573,19 @@ function Hud.Start()
 		popupArea.Position = UDim2.new(0.5, 0, 0, top + 2 + subtitleHeight + 4)
 		popupArea.Size = UDim2.new(if compact then 0.24 else 0.42, 0, 0, MAX_POPUPS * (itemHeight + 4))
 		popupArea:SetAttribute("ItemHeight", itemHeight)
+		-- During a chase the centre belongs to the next hazard. Keep scoring on
+		-- the left below the coach, above the map and clear of the wanted stars.
+		local chase = (tonumber(player:GetAttribute("AbdurWanted")) or 0) > 0
+		if not compact and chase then
+			popupArea.AnchorPoint = Vector2.new(0, 0)
+			popupArea.Position = UDim2.fromOffset(14, 116)
+			popupArea.Size = UDim2.new(0.25, 0, 0, MAX_POPUPS * (itemHeight + 4))
+		else
+			popupArea.AnchorPoint = Vector2.new(0.5, 0)
+		end
 	end
 	placePopups()
+	player:GetAttributeChangedSignal("AbdurWanted"):Connect(placePopups)
 	scorePanel:GetPropertyChangedSignal("AbsoluteSize"):Connect(placePopups)
 	scorePanel:GetPropertyChangedSignal("AbsolutePosition"):Connect(placePopups)
 
@@ -960,6 +872,7 @@ function Hud.Start()
 
 	local resultToken = 0
 	chaseResultRemote.OnClientEvent:Connect(function(result: Names.ChaseResult)
+		if player:GetAttribute("DeathCameraActive") then return end
 		resultToken += 1
 		local token = resultToken
 		local duration = if typeof(result.seconds) == "number" then `  ·  {math.floor(result.seconds)} s` else ""
@@ -1085,93 +998,34 @@ function Hud.Start()
 		end)
 	end)
 
-	-- DEATH BY <cause> (Abdur 2026-11-25): when the driver dies, the result card names what
-	-- did it (Server/Lethal sets Player attributes DeathBy / DeathByAt) and stays up until
-	-- the respawn, then DEATH_CARD_AFTER seconds more; LobbyFade holds its station title
-	-- for it through RESULT_CARD_UNTIL like a BUSTED card.
-	local DEATH_CARD_AFTER = 1.2
-	local function showDeath()
-		task.wait(0.3) -- a death named in the server's Died handler lands just after
-		local cause = player:GetAttribute(Names.Attributes.DeathBy)
-		local at = player:GetAttribute(Names.Attributes.DeathByAt)
-		if typeof(cause) ~= "string" or typeof(at) ~= "number" or workspace:GetServerTimeNow() - at > 4 then
-			return -- nothing named it (a menu reset, a respawn button)
-		end
-		resultToken += 1
-		local token = resultToken
-		resultTitle.Text = `DEATH BY {cause}`
-		resultTitle.TextColor3 = COLORS.Bad
-		resultDetail.Text = "WRECKED  ·  RESPAWNING"
-		resultStats.Text = ""
-		resultBreakdown.Text = ""
-		resultBand.BackgroundColor3 = COLORS.Bad
-		resultEdge.Color = COLORS.Bad
-		resultEdge.Transparency = 0.3
-		resultCard.Visible = true
-		player:SetAttribute(RESULT_CARD_UNTIL, os.clock() + 8)
-		resultPop.Scale = 0.6
-		TweenService:Create(resultPop, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-			Scale = 1,
-		}):Play()
-		resultStamp.Scale = 2.2
-		resultTitle.Rotation = -10
-		resultTitle.TextTransparency = 1
-		local stampInfo = TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, 0.12)
-		TweenService:Create(resultStamp, stampInfo, { Scale = 1 }):Play()
-		TweenService:Create(resultTitle, stampInfo, { Rotation = -3, TextTransparency = 0 }):Play()
-		if player:GetAttribute(Names.Attributes.ScreenLights) ~= false then
-			flash.BackgroundColor3 = COLORS.Bad
-			flash.BackgroundTransparency = 0.45
-			TweenService:Create(flash, TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-				BackgroundTransparency = 1,
-			}):Play()
-		end
-		-- Hold until the new character arrives (or 10 s), then a moment more.
-		local started = os.clock()
-		local character = player.Character
-		while resultToken == token and player.Character == character and os.clock() - started < 10 do
-			task.wait(0.1)
-		end
-		if resultToken ~= token then
-			return
-		end
-		player:SetAttribute(RESULT_CARD_UNTIL, os.clock() + DEATH_CARD_AFTER + RESULT_CARD_OUT)
-		task.wait(DEATH_CARD_AFTER)
-		if resultToken ~= token then
-			return
-		end
-		local out = TweenService:Create(
-			resultPop,
-			TweenInfo.new(RESULT_CARD_OUT, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
-			{ Scale = 0.8 }
-		)
-		out:Play()
-		out.Completed:Wait()
-		if resultToken == token then
+	-- The local Aftermath controller owns the entire death transition.
+	player:GetAttributeChangedSignal("DeathCameraActive"):Connect(function()
+		if player:GetAttribute("DeathCameraActive") then
+			resultToken += 1
 			resultCard.Visible = false
 			player:SetAttribute(RESULT_CARD_UNTIL, nil)
 		end
-	end
-	local function watchDeath(character: Model)
-		local humanoid = character:WaitForChild("Humanoid", 10)
-		if humanoid and humanoid:IsA("Humanoid") then
-			humanoid.Died:Connect(function()
-				task.spawn(showDeath)
-			end)
-		end
-	end
-	player.CharacterAdded:Connect(watchDeath)
-	if player.Character then
-		task.spawn(watchDeath, player.Character)
-	end
+	end)
 
 	-- Per-frame: speed and combo timer
 	local car: Model? = nil
 	local lastLookup = -math.huge
 
+	local airMeter = Instance.new("TextLabel")
+	airMeter.Name = "AirMeter"
+	airMeter.Size = UDim2.new(1,0,0,30)
+	-- The SLIPSTREAM tag uses the first 26 pixels above the speedometer.
+	airMeter.Position = UDim2.fromOffset(0,-60)
+	airMeter.BackgroundColor3 = Color3.fromRGB(13,23,37)
+	airMeter.BackgroundTransparency = 0.08
+	airMeter.Font = Enum.Font.GothamBold
+	airMeter.TextColor3 = Color3.fromRGB(255,221,117)
+	airMeter.TextSize = 15
+	airMeter.Visible = false
+	airMeter.Parent = speedPanel
+	corner(airMeter,8)
+	local lastAir = 0
 	local shownMph = 0
-	local shownNitro = 0
-	local shownDamage = 0
 	RunService.RenderStepped:Connect(function(dt)
 		local now = os.clock()
 		-- Stars 6-7 flash red / blue like a light bar (static when screen flashes are off).
@@ -1188,25 +1042,26 @@ function Hud.Start()
 		end
 
 		if car and player:GetAttribute("OnFoot") ~= true then
-			local speed = car:GetAttribute(Contract.Attributes.Speed)
-			local mph = Units.StudsPerSecondToMph(if typeof(speed) == "number" then speed else 0)
+			-- Straight from your own car: the Speed attribute comes back from the server and trails
+			-- the revs by a few mph.
+			local body = car.PrimaryPart
+			local velocity = if body then body.AssemblyLinearVelocity else Vector3.zero
+			local mph = Units.StudsPerSecondToMph(Vector3.new(velocity.X, 0, velocity.Z).Magnitude)
 			-- Eased readout: no flicker between two numbers, still quick to follow.
 			shownMph += (mph - shownMph) * math.min(dt * 12, 1)
 			if math.abs(mph - shownMph) < 0.5 then
 				shownMph = mph
 			end
-			speedValue.Text = tostring(math.floor(shownMph + 0.5))
+			speedo.update(car, shownMph, now, dt)
 			speedPanel.Visible = true
-
-			local nitro = car:GetAttribute(Names.ReadAttributes.Nitro)
-			nitroBack.Visible = typeof(nitro) == "number"
-			if typeof(nitro) == "number" then
-				shownNitro += (math.clamp(nitro, 0, 1) - shownNitro) * math.min(dt * 10, 1)
-				nitroFill.Size = UDim2.fromScale(shownNitro, 1)
-				-- Full tank glows (white pulse) so "ready" reads at a glance.
-				nitroFill.BackgroundColor3 = if nitro >= 0.999
-					then NITRO_COLOR:Lerp(COLORS.Text, 0.5 + 0.5 * math.sin(now * 6))
-					else NITRO_COLOR
+			local seconds = tonumber(car:GetAttribute("AirTime")) or 0
+			if seconds ~= lastAir then
+				lastAir = seconds
+				airMeter.Visible = seconds >= 0.2
+				if airMeter.Visible then
+					local base = math.floor(Config.Scoring.AirPointsPerSecond * math.min(6,seconds)^1.5 / 10 + 0.5) * 10
+					airMeter.Text = if seconds < .6 then string.format("AIRTIME    %.1f s",seconds) else string.format("AIR    %.1f s    /    %d BASE PTS",seconds,base)
+				end
 			end
 
 			-- (Nafis's flag holds 1.5 s after the wake; don't show it on a car that just crashed.)
@@ -1216,37 +1071,6 @@ function Hud.Start()
 				slipTag.TextTransparency = 0.15 + 0.25 * (0.5 + 0.5 * math.sin(now * 12))
 			end
 
-			local damage = tonumber(car:GetAttribute(Names.ReadAttributes.Damage)) or 0
-			damageBack.Visible = damage >= 0.02
-			if damageBack.Visible then
-				shownDamage += (math.clamp(damage, 0, 1) - shownDamage) * math.min(dt * 8, 1)
-				damageFill.Size = UDim2.fromScale(shownDamage, 1)
-				damageFill.BackgroundColor3 = if damage >= 0.6
-					then COLORS.Bad
-					elseif damage >= 0.3 then COLORS.Combo
-					else COLORS.Accent
-			end
-
-			local gear = car:GetAttribute("Gear")
-			if typeof(gear) == "string" then
-				gearStrip.Visible = true
-				gearValue.Text = gear
-				local transmission = car:GetAttribute("Transmission")
-				transmissionLabel.Text = if transmission == "Manual" then "MANUAL" else "AUTO"
-				local fraction = car:GetAttribute("RpmFraction")
-				fraction = if typeof(fraction) == "number" then math.clamp(fraction, 0, 1) else 0
-				rpmFill.Size = UDim2.fromScale(fraction, 1)
-				rpmFill.BackgroundColor3 = if fraction >= 0.9
-					then COLORS.Bad
-					elseif fraction >= 0.75 then COLORS.Combo
-					else COLORS.Good
-				-- Brief flash of the gear number right after a shift.
-				local shiftedAt = car:GetAttribute("ShiftedAt")
-				local justShifted = typeof(shiftedAt) == "number" and now - shiftedAt < 0.25
-				gearValue.TextColor3 = if justShifted then COLORS.Text else COLORS.Accent
-			else
-				gearStrip.Visible = false
-			end
 		else
 			speedPanel.Visible = false
 		end

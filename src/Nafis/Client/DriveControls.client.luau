@@ -1,9 +1,4 @@
--- Driving controls card (Nafis 2026-12-13): while you drive, the main keys sit on the right of
--- the screen, faint but readable, just left of the menu buttons. It follows rebinds
--- (Shared/Keybinds, LocalPlayer "Keybind<Action>" attributes), shows gear keys only with the
--- manual gearbox, switches to controller buttons when you use a gamepad, and stays off on
--- touch screens (they have their own on-screen buttons). F1 hides / shows it.
-
+-- Top-right driving reference. Toggle it with F1 or the Controls button.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -13,24 +8,36 @@ local UiKit = require(script.Parent.Parent:WaitForChild("Abdur"):WaitForChild("U
 
 local player = Players.LocalPlayer
 local TOGGLE_KEY = Enum.KeyCode.F1
-local OPACITY = 0.38 -- the whole card's transparency: light, but easy to read
+local compact = UiKit.IsCompact()
+local openButton = if compact then nil else UiKit.GuideButton("ControlsButton", "CONTROLS", "F1", 1)
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "DriveControls"
 gui.ResetOnSpawn = false
 gui.DisplayOrder = 3
 gui:SetAttribute("Owner", "Nafis")
-UiKit.HideInMenu(gui)
+UiKit.HideWhenBusy(gui)
 
-local card = Instance.new("CanvasGroup")
+local card = Instance.new("Frame")
 card.Name = "Card"
 card.AnchorPoint = Vector2.new(1, 0)
-card.Position = UDim2.new(1, -136, 0.34, -20) -- left of the menu column (UiKit menu: 112 + margins)
-card.Size = UDim2.fromOffset(196, 0)
+card.Position = UDim2.new(1, -14, 0, 54)
+card.Size = UDim2.fromOffset(296, 0)
 card.AutomaticSize = Enum.AutomaticSize.Y
-card.BackgroundColor3 = UiKit.Colors.Panel
-card.BackgroundTransparency = 0.35
-card.GroupTransparency = OPACITY
+card.BackgroundColor3 = Color3.fromRGB(12, 20, 34)
+card.BackgroundTransparency = 0.07
+card.BorderSizePixel = 0
+local rim = Instance.new("UIStroke")
+rim.Color = Color3.fromRGB(206, 220, 245)
+rim.Transparency = 0.67
+rim.Parent = card
+local factor = Instance.new("UIScale")
+factor.Parent = card
+local function fit()
+	local view = gui.AbsoluteSize
+	factor.Scale = math.clamp(math.min((view.X * 0.34 - 18) / 296, (view.Y - 70) / 302), 0.63, 1)
+end
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 card.Visible = false
 card.Parent = gui
 UiKit.Corner(card, 10)
@@ -49,7 +56,7 @@ heading.LayoutOrder = 0
 heading.BackgroundTransparency = 1
 heading.Size = UDim2.new(1, 0, 0, 16)
 heading.FontFace = UiKit.BoldFont
-heading.Text = "CONTROLS"
+heading.Text = "DRIVING   /   KEY GUIDE"
 heading.TextColor3 = UiKit.Colors.Accent
 heading.TextSize = 14
 heading.TextXAlignment = Enum.TextXAlignment.Left
@@ -63,12 +70,15 @@ local function row(order: number, key: string, action: string)
 	frame.Size = UDim2.new(1, 0, 0, 22)
 	frame.Parent = card
 	local chip = Instance.new("TextLabel")
-	chip.BackgroundColor3 = UiKit.Colors.Row
+	chip.BackgroundColor3 = Color3.fromRGB(41, 55, 78)
 	chip.Size = UDim2.fromOffset(78, 22)
 	chip.FontFace = UiKit.BoldFont
 	chip.Text = key
 	chip.TextColor3 = UiKit.Colors.Text
-	chip.TextSize = 13
+	chip.TextScaled = true
+	local cap = Instance.new("UITextSizeConstraint")
+	cap.MaxTextSize = 13
+	cap.Parent = chip
 	chip.Parent = frame
 	UiKit.Corner(chip, 6)
 	local label = Instance.new("TextLabel")
@@ -92,7 +102,7 @@ local function keyName(action: Keybinds.Action): string
 end
 
 local function manual(): boolean
-	return player:GetAttribute("PreferredTransmission") == "Manual"
+	return (player:GetAttribute("GearMode") or player:GetAttribute("PreferredTransmission")) == "Manual"
 end
 
 local usingPad = false
@@ -122,10 +132,12 @@ local function rebuild()
 			row(7, `{keyName("ShiftUp")} / {keyName("ShiftDown")}`, "Gear up / down")
 		end
 		row(8, "C", "Camera")
+		row(9, keyName("Engine"), "Engine on / off")
+		row(10, "M", "Open map")
 	end
 end
 
-local hiddenByPlayer = false
+local expanded = false
 local function driving(): boolean
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -133,32 +145,38 @@ local function driving(): boolean
 	return seat ~= nil and seat:IsA("VehicleSeat")
 end
 
-local function touchOnly(): boolean
-	return UserInputService.TouchEnabled
-		and not UserInputService.KeyboardEnabled
-		and not UserInputService.GamepadEnabled
+local function preferred()
+	return UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
 end
 
 local function refresh()
-	card.Visible = driving() and not hiddenByPlayer and not touchOnly()
+	local ready = gui.Enabled and driving() and not compact
+	if not ready then
+		expanded = false
+	end
+	card.Visible = ready and expanded
+	if openButton then
+		openButton.Visible = ready
+		openButton.TextColor3 = if card.Visible then UiKit.Colors.Accent else UiKit.Colors.Text
+	end
+	player:SetAttribute("ControlsOpen", if card.Visible then true else nil)
 end
 
-UserInputService.LastInputTypeChanged:Connect(function(kind)
-	local isPad = kind.Name:sub(1, 7) == "Gamepad"
-	local keys = kind == Enum.UserInputType.Keyboard or kind == Enum.UserInputType.MouseButton1
-	if (isPad and not usingPad) or (keys and usingPad) then
-		usingPad = isPad
-		rebuild()
-	end
+local function toggle()
+	expanded = not expanded
+	refresh()
+end
+if openButton then openButton.Activated:Connect(toggle) end
+gui:GetPropertyChangedSignal("Enabled"):Connect(refresh)
+UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+	usingPad = preferred()
+	rebuild()
 end)
 UserInputService.InputBegan:Connect(function(input, processed)
-	if not processed and input.KeyCode == TOGGLE_KEY then
-		hiddenByPlayer = not hiddenByPlayer
-		refresh()
-	end
+	if not processed and input.KeyCode == TOGGLE_KEY then toggle() end
 end)
 player.AttributeChanged:Connect(function(name)
-	if name == "PreferredTransmission" or name:sub(1, 7) == "Keybind" then
+	if name == "PreferredTransmission" or name == "GearMode" or name:sub(1, 7) == "Keybind" then
 		rebuild()
 	end
 end)
@@ -175,7 +193,8 @@ if player.Character then
 	task.spawn(watch, player.Character)
 end
 
-usingPad = UserInputService:GetLastInputType().Name:sub(1, 7) == "Gamepad"
+usingPad = preferred()
 rebuild()
 gui.Parent = player:WaitForChild("PlayerGui")
+fit()
 refresh()

@@ -212,6 +212,8 @@ local smashRemote = ReplicatedStorage.Nafis.Remotes:WaitForChild("Nafis_Smash") 
 local jumpRemote = ReplicatedStorage.Nafis.Remotes:WaitForChild("Nafis_Jump") :: RemoteEvent
 local airStart: number? = nil -- os.clock() when the car left the ground
 local airFrom: Vector3? = nil
+local lastLip = -math.huge
+local airLanding = 0
 local groundParams = RaycastParams.new()
 groundParams.FilterType = Enum.RaycastFilterType.Exclude
 local driftActive = false -- the drift model below is running this frame
@@ -330,15 +332,25 @@ local function bindShiftKeys(enabled: boolean)
 	ContextActionService:SetPosition(SHIFT_DOWN_ACTION, UDim2.new(1, -95, 1, -150))
 end
 
+-- The toggle key goes round Auto > Sport > Manual (Abdur 2026-12-22).
+local NEXT_MODE: { [Transmission.Mode]: Transmission.Mode } = { Auto = "Sport", Sport = "Manual", Manual = "Auto" }
+local MODE_TITLE: { [Transmission.Mode]: string } = { Auto = "AUTO", Sport = "SPORT", Manual = "MAN" }
+
+-- Speedometer, touch button and the driving key card (GearMode) follow the mode.
+local function showMode(car: Model, mode: Transmission.Mode)
+	car:SetAttribute("Transmission", mode)
+	Players.LocalPlayer:SetAttribute("GearMode", mode)
+	ContextActionService:SetTitle(TOGGLE_MODE_ACTION, MODE_TITLE[mode])
+end
+
 local function onToggleMode(_, inputState: Enum.UserInputState)
 	local current = active
 	if inputState ~= Enum.UserInputState.Begin or not current then
 		return Enum.ContextActionResult.Pass
 	end
-	preferredMode = if preferredMode == "Auto" then "Manual" else "Auto"
+	preferredMode = NEXT_MODE[preferredMode]
 	current.gearbox.mode = preferredMode
-	current.car:SetAttribute("Transmission", preferredMode)
-	ContextActionService:SetTitle(TOGGLE_MODE_ACTION, if preferredMode == "Auto" then "AUTO" else "MAN")
+	showMode(current.car, preferredMode)
 	bindShiftKeys(true) -- Q / E in Auto too: Q = neutral, E = back into drive
 	return Enum.ContextActionResult.Sink
 end
@@ -371,7 +383,7 @@ local function bindMovementActions()
 		keyFor("ToggleMode", Enum.KeyCode.V),
 		Enum.KeyCode.ButtonX
 	) -- M is the map
-	ContextActionService:SetTitle(TOGGLE_MODE_ACTION, if preferredMode == "Auto" then "AUTO" else "MAN")
+	ContextActionService:SetTitle(TOGGLE_MODE_ACTION, MODE_TITLE[preferredMode])
 	ContextActionService:SetPosition(TOGGLE_MODE_ACTION, UDim2.new(1, -170, 1, -220))
 	bindShiftKeys(true) -- Q / E in Auto too: Q = neutral, E = back into drive
 	ContextActionService:BindAction(DRIFT_ACTION, function(_, inputState)
@@ -410,6 +422,7 @@ local function bindMovementActions()
 end
 
 local function stopDriving()
+	airStart, airFrom, lastLip, airLanding = nil, nil, -math.huge, 0
 	local current = active
 	if not current then
 		return
@@ -1138,7 +1151,7 @@ local function startDriving(humanoid: Humanoid, seat: VehicleSeat)
 		turn = turn,
 		humanoid = humanoid,
 		stats = makeStats(car),
-		gearbox = Transmission.new(preferredMode),
+		gearbox = Transmission.new(preferredMode, car:GetAttribute("VehicleId")),
 		speed = 0,
 		lastCrash = 0,
 		lastScrape = 0,
@@ -1200,7 +1213,7 @@ local function startDriving(humanoid: Humanoid, seat: VehicleSeat)
 	)
 	active = current
 
-	car:SetAttribute("Transmission", preferredMode)
+	showMode(car, preferredMode)
 	bindMovementActions()
 end
 
@@ -1497,6 +1510,7 @@ local function step(dt: number)
 		throttle = if speed > 0.5 then math.min(throttle, 0) else 0
 	end
 	local now = os.clock()
+	local absWorking = false
 	local pull, gearTop = Transmission.Update(current.gearbox, stats.maxSpeed, speed, math.max(throttle, 0), now)
 	if throttle > 0.05 then
 		if speed < 0 then
@@ -1517,6 +1531,7 @@ local function step(dt: number)
 			local bite = if speed < 15 then 1.8 else 1
 			local abs = 1
 			if current.brakeHeld > ABS_AFTER and speed > 30 and -throttle > 0.8 then
+				absWorking = true
 				abs = 1 - ABS_DEPTH * (0.5 + 0.5 * math.sin(now * math.pi * 2 * ABS_HZ))
 			end
 			local force = stats.brake * bite * atSpeed * abs * current.brakeLevel * -throttle
@@ -1538,6 +1553,9 @@ local function step(dt: number)
 		if current.car:GetAttribute("BrakeLoad") then
 			current.car:SetAttribute("BrakeLoad", if current.brakeLevel > 0 then current.brakeLevel else nil)
 		end
+	end
+	if (current.car:GetAttribute("AbsActive") == true) ~= absWorking then
+		current.car:SetAttribute("AbsActive", absWorking or nil) -- the ABS light on the speedometer
 	end
 	speed = math.clamp(speed, -stats.maxReverse, stats.maxSpeed)
 	-- Blown tyres: top speed falls from ~55% to ~30% over 8 s, bleeding off gradually.
@@ -1570,6 +1588,16 @@ local function step(dt: number)
 	-- steering (full lock = DRIFT_MAX_SLIP, counter-steer brings it back), easing at
 	-- DRIFT_SLIP_RATE. Heading = path + slip, so the slide is steady and controllable.
 	local steer = if dev then dev.steer else current.seat.SteerFloat
+	-- As with throttle, the seat can miss a held key when it is first attached.
+	-- Never override real seat input, a text field, the menu, or a Studio test.
+	if not dev and steer == 0 and (current.car:GetAttribute("VehicleId") == "MercK63Coupe" or current.car:GetAttribute("VehicleId") == "AvdiRS3")
+		and UserInputService:GetLastInputType() == Enum.UserInputType.Keyboard
+		and not UserInputService:GetFocusedTextBox() and not game:GetService("GuiService").MenuIsOpen
+		and not Players.LocalPlayer:GetAttribute("InTuning") and not Players.LocalPlayer:GetAttribute("InMenu") then
+		local right = UserInputService:IsKeyDown(Enum.KeyCode.D) or UserInputService:IsKeyDown(Enum.KeyCode.Right)
+		local left = UserInputService:IsKeyDown(Enum.KeyCode.A) or UserInputService:IsKeyDown(Enum.KeyCode.Left)
+		steer = (if right then 1 else 0) - (if left then 1 else 0)
+	end
 	local onTouch = not dev and UserInputService:GetLastInputType() == Enum.UserInputType.Touch
 	if onTouch then
 		-- Phone thumbstick: dead zone + gentle centre, full lock still at the edge.
@@ -1599,7 +1627,26 @@ local function step(dt: number)
 	local rain = Lighting:GetAttribute("Rain")
 	local grip = 1 - (1 - WET_GRIP) * (if typeof(rain) == "number" then math.clamp(rain, 0, 1) else 0)
 	groundParams.FilterDescendantsInstances = { current.car, player.Character :: Instance }
-	local ground = workspace:Raycast(body.Position, Vector3.new(0, -8, 0), groundParams)
+	-- Match the server's underbody threshold. A long floor ray hid most short jumps.
+	local clearance = body.Size.Y / 2 + 3
+	local ground = workspace:Raycast(body.Position, Vector3.new(0, -clearance, 0), groundParams)
+	if ground and ground.Instance.Name == "JumpRamp" and ground.Instance:IsA("WedgePart")
+		and not current.wreckedAt and now - lastLip > 1.15 then
+		local ramp = ground.Instance
+		local here = ramp.CFrame:PointToObjectSpace(body.Position)
+		local v = body.AssemblyLinearVelocity
+		local along = v:Dot(-ramp.CFrame.LookVector)
+		-- Guide the last axle off the lip at speed. Preserve the horizontal arc,
+		-- and never stack a second impulse on a stronger natural launch.
+		if along > 52 and here.Z > ramp.Size.Z / 2 - math.max(6.5, along * dt + 2.5)
+			and math.abs(here.X) < ramp.Size.X * 0.5 then
+			lastLip = now
+			local launch = math.clamp(24 + along * 0.31, 0, 99)
+			if v.Y < launch then
+				body:ApplyImpulse(Vector3.yAxis * ((launch-v.Y)*body.AssemblyMass))
+			end
+		end
+	end
 	if ground and LOOSE_MATERIALS[ground.Material] then
 		grip *= LOOSE_GRIP
 	end
@@ -1618,7 +1665,8 @@ local function step(dt: number)
 	elseif airStart then
 		current.car:SetAttribute("AirTime", 0)
 		local airTime = now - airStart
-		if airTime > 0.6 and airFrom and not current.wreckedAt then
+		if airTime >= 0.6 then airLanding = now end
+		if airTime >= 0.6 and airFrom and not current.wreckedAt then
 			local flat = body.Position - airFrom
 			jumpRemote:FireServer(airTime, Vector3.new(flat.X, 0, flat.Z).Magnitude)
 		end
@@ -1711,7 +1759,7 @@ local function step(dt: number)
 	if current.car:GetAttribute("Braking") ~= braking then
 		current.car:SetAttribute("Braking", braking)
 	end
-	if ground and not current.wreckedAt then
+	if ground and not current.wreckedAt and now-airLanding>.18 and ground.Instance.Name~="JumpRamp" and ground.Instance.Name~="Approach" then
 		stepUp(current, throttle, dt) -- climb kerbs and road edges instead of stopping dead
 	end
 	-- Never drive into or through anything solid ahead (continuous collision, sweepAhead).
@@ -1797,10 +1845,21 @@ local function step(dt: number)
 	if flying then
 		yawRate *= AIR.Steer
 		-- Level out gently in the air so the car lands on its wheels (no flips).
-		local tilt = body.CFrame.UpVector:Cross(Vector3.yAxis)
+		-- Pitch tracks the arc. W/S trims the nose, A/D banks modestly and
+		-- all inputs fade down on descent to allow a stable touchdown.
+		local rise = body.AssemblyLinearVelocity.Y
+		local authority = math.clamp((rise + 48) / 55, 0, 1)
+		local pitch = (math.clamp(rise / 450, -0.055, 0.14) + throttle * 0.065) * authority
+		local bank = steer * 0.13 * authority
+		local heading = body.CFrame.LookVector * Vector3.new(1,0,1)
+		local target = Vector3.yAxis
+		if heading.Magnitude > 0.01 then
+			target = (target - heading.Unit*pitch + heading.Unit:Cross(Vector3.yAxis)*bank).Unit
+		end
+		local tilt = body.CFrame.UpVector:Cross(target)
 		local angle = math.asin(math.clamp(tilt.Magnitude, 0, 1))
 		if angle > 1e-3 then
-			local rate = math.min(angle * AIR.LevelRate, AIR.MaxLevelRate)
+			local rate = math.min(angle * (AIR.LevelRate + 2), AIR.MaxLevelRate)
 			pitchRoll = tilt.Unit * rate
 			pitchRoll = Vector3.new(pitchRoll.X, 0, pitchRoll.Z)
 		end
@@ -1848,8 +1907,7 @@ player:GetAttributeChangedSignal("PreferredTransmission"):Connect(function()
 	preferredMode = mode
 	if current then
 		current.gearbox.mode = mode
-		current.car:SetAttribute("Transmission", mode)
-		ContextActionService:SetTitle(TOGGLE_MODE_ACTION, if mode == "Auto" then "AUTO" else "MAN")
+		showMode(current.car, mode)
 		bindShiftKeys(true)
 	end
 end)
@@ -1957,3 +2015,5 @@ task.spawn(function()
 		end
 	end
 end)
+
+

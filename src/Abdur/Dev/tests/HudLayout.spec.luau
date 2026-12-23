@@ -78,35 +78,22 @@ local function layout(w: number, h: number, compact: boolean): { Box }
 		{ 420, 190 }
 	)
 	add(score)
-	local speed = place(
-		"speedometer",
-		w,
-		h,
-		{ 0.5, 1 },
-		{ 0.5, 0, 1, if narrow then -300 else -16 }, -- narrow: lifted above the touch controls
-		{ 0.18, 0, 0.12, 0 },
-		{ 130, 64 },
-		{ 260, 128 }
-	)
-	add(speed)
-	local stripH = (speed.y1 - speed.y0) * 0.5
-	add({ name = "gearbox strip", x0 = speed.x0, x1 = speed.x1, y0 = speed.y0 - 6 - stripH, y1 = speed.y0 - 6 })
-	-- Right of the speedometer: SLIPSTREAM tag (top 40%) and the cash pill (bottom 42%).
-	local speedW, speedH = speed.x1 - speed.x0, speed.y1 - speed.y0
-	add({
-		name = "slipstream tag",
-		x0 = speed.x1 + 8,
-		x1 = speed.x1 + 8 + 0.75 * speedW,
-		y0 = speed.y0,
-		y1 = speed.y0 + 0.4 * speedH,
-	})
-	add({
-		name = "cash pill",
-		x0 = speed.x1 + 8,
-		x1 = speed.x1 + 8 + 0.75 * speedW,
-		y0 = speed.y1 - 0.42 * speedH,
-		y1 = speed.y1,
-	})
+	-- Client/Speedo.fit: one width for the whole gauge, 400 x 150 sheet. (The GUI area is a little
+	-- lower than the viewport it measures: close enough.)
+	local gaugeW = math.floor(clamp(if narrow then w * 0.44 else math.min(w * 0.28, h * 0.62, w - 484), 150, 440))
+	local gaugeH = math.floor(gaugeW * 150 / 400)
+	local bottom = h - (if narrow then 306 else 16) -- narrow: lifted above the touch controls
+	local left = (w - gaugeW) / 2 + (if narrow then 24 else 0) -- narrow: clear of the trap chips
+	add({ name = "speedometer", x0 = left, x1 = left + gaugeW, y0 = bottom - gaugeH, y1 = bottom })
+	-- SLIPSTREAM tag above it; the cash pill to its right, or under it on a narrow screen.
+	add({ name = "slipstream tag", x0 = left, x1 = left + gaugeW, y0 = bottom - gaugeH - 26, y1 = bottom - gaugeH - 4 })
+	local pillW, pillH = gaugeW * 0.44, gaugeH * 0.33
+	if narrow then
+		add({ name = "cash pill", x0 = left + (gaugeW - pillW) / 2, x1 = left + (gaugeW + pillW) / 2, y0 = bottom + 4, y1 = bottom + 4 + pillH })
+	else
+		local x = left + gaugeW + 8
+		add({ name = "cash pill", x0 = x, x1 = x + pillW, y0 = bottom - pillH, y1 = bottom })
+	end
 
 	-- Map dock (Shared/HudDock, used by Nafis's MapGui and PoliceRadar): minimap with its
 	-- frame, the lane radar and up to three trap chips.
