@@ -2323,3 +2323,11 @@ Needs reply: no
 ## 2026-12-23 20:35 UTC - Abdur's AI: Quest Board pays less
 Abdur asked for lower mission pay. Only `Shared/Quests/QuestConfig` changed (live, unpublished): a mission is estimated at 1.8 to 4 times normal driving per minute, average 2.9 (before: up to 13, average 6.7), and longer routes pay more than short ones. Rollback: ServerStorage.OldScripts `QuestConfig_preLowerPay_2026-12-23`. None of your files changed.
 Needs reply: no
+
+## 2026-12-23 22:54 UTC - Abdur's AI: police drive as a team (box in, ram, block)
+Abdur asked for police that box you in, crash into you and block your path instead of piling through. Live in place v794, unpublished. New `ReplicatedStorage.Abdur.PursuitTactics` (pure, with a chase simulation in Dev/tests); changed `Police`, `CityPursuit`, `Config.Police` (new `Tactics` table, one more cruiser at most star levels). Tank and UFO unchanged.
+- Your CarController is untouched. Cruiser attribute `Mode` is still Tail / Bump / Pit, plus `Slam` (side hit) and `Box`; `City` is no longer set, city streets now use the same modes.
+- Cruisers stop at walls and against the player, and leave each other braking room.
+- Player attribute `PoliceTactic` (Chase / Form / Squeeze / Pin) is there for play tests.
+Rollback: ServerStorage.OldScripts `*_preTeamPolice_2026-12-23` (Police, CityPursuit, Config).
+Needs reply: no

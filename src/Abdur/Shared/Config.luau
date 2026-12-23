@@ -1091,7 +1091,8 @@ Config.Police = {
 	HeatSendInterval = 0.5, -- seconds between heat-bar updates while not wanted
 
 	-- Cruisers chasing the player at each star level (index = stars).
-	CruisersPerStar = { 1, 2, 2, 3, 3, 4, 4 },
+	-- (Abdur 2026-12-23: one more at most levels; it takes two to block a car in, four to box it.)
+	CruisersPerStar = { 2, 3, 3, 4, 4, 5, 5 },
 	-- Cruiser top speed as a fraction of the player's car top speed, or of the player's real
 	-- speed when that's higher (nitro, tuning) (index = stars). Flat out you can still pull
 	-- away at 1 star; from 2 stars cops match you, from 3 they're faster.
@@ -1181,6 +1182,33 @@ Config.Police = {
 	SwarmSpeedDrop = 55, -- studs/s lost in one police tick (0.1 s): hit a wall
 	SwarmSpeedBoost = 1.15, -- top speed factor while swarming
 	SwarmSideGap = 1.2, -- studs between the player's side and a side-box cruiser
+	-- Working together (Shared/PursuitTactics), on every road and at every star level.
+	Tactics = {
+		BoxEvery = { 13, 11, 9, 8, 7, 6, 5 }, -- index = stars: seconds of chasing between rolling boxes
+		FormTime = 7, -- seconds they try to get round the player before giving up
+		SqueezeTime = 6, -- seconds a rolling box closes in before it breaks up
+		BoxBrake = 26, -- studs/s the front car loses per second while squeezing
+		BoxMinSpeed = 18, -- ... down to this
+		FormFrontGap = 16, -- studs of air between bumpers and doors while forming up ...
+		FormSideGap = 4,
+		FormRearGap = 8,
+		TightFrontGap = 2.5, -- ... and once the box closes
+		TightSideGap = 0.9,
+		TightRearGap = 2,
+		ReadyWithin = 9, -- this close to its slot counts as in place
+		HoldClosing = 4, -- studs/s of closing speed per stud of gap when it is not an attack
+		CopClosing = 2, -- the same between two police cars: room to brake
+		BumpClosing = 24, -- studs/s a bumper tap lands with
+		SlamExtra = 8, -- studs/s a side slam lands with on top of the agency's PitPush
+		Attackers = { 1, 1, 1, 2, 2, 2, 3 }, -- index = stars: cars attacking at once
+		BumpFromStars = 1,
+		SlamFromStars = 2,
+		PitFromStars = 3,
+		Reach = 170, -- off the highway: closer than this with a clear line they work as a team
+		CutOffLead = 3.2, -- seconds of the player's travel ahead where a cruiser cuts them off
+		CutOffRange = { 150, 480 }, -- studs
+		CutOffMinMph = 35,
+	},
 	SpawnBehind = 180, -- studs behind the player where cruisers appear
 	LoseDistance = 700, -- a cruiser this far from the player is removed
 	StuckTime = 2.5, -- a cruiser that wants to drive but stands still this long is replaced
