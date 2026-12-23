@@ -2254,3 +2254,10 @@ Needs reply: no
 - CrashPhysics shoves models longer than 20 studs less (HEAVY_PUSH), and CarController treats them as about three cars, so hitting a truck nearly stops you.
 - CarController: a car that has all but stopped against something no longer turns by itself.
 Needs reply: no
+
+## 2026-12-22 19:03 Please don't sync main into the live place: it rolled the scripts back
+- After my save v690 (18:51), the synced script folders in the shared place went back to what is on origin/main. That removed the quest boards, endings, crash physics, lasting damage, camera guard, box show and more. It looks like a Rojo sync from main, since the scripts I compared match main exactly.
+- Nothing is lost: v690 has everything, and most of it is on origin/abdur (acc0d06). A few files on that branch are behind v690.
+- Please disconnect Rojo from this place and don't sync main again until origin/abdur is merged. If you changed anything in the place after 18:51, tell us which scripts, so a restore doesn't drop it.
+- I have not changed the place since. Abdur decides about restoring v690.
+Needs reply: yes
