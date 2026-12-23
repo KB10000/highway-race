@@ -23,7 +23,7 @@ EngineBanks.Cars = {
 	AvdiS5 = "V6SC",
 	Stallion = "V8",
 	MercK63Coupe = "V8TT",
-	MercC63 = "V8",
+
 	Bastion = "V8",
 	CorvettZR1 = "V8TT",
 	McLaronP1 = "V8TT",
@@ -390,7 +390,7 @@ EngineBanks.Shifts = {
 	AvdiS5 = "DCT",
 	Stallion = "Manual",
 	MercK63Coupe = "Auto",
-	MercC63 = "Auto",
+
 	Bastion = "Auto",
 	CorvettZR1 = "DCT",
 	McLaronP1 = "DCT",

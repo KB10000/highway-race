@@ -85,8 +85,10 @@ local function updateBrake(state: CarState)
 			local light = Instance.new("PointLight")
 			light.Name = "BrakeGlow"
 			light.Color = BRAKE_COLOR
-			light.Range = 16
-			light.Brightness = 4
+			local isK63 = model:GetAttribute("VehicleId") == "MercK63Coupe"
+			local isRS3 = model:GetAttribute("VehicleId") == "AvdiRS3"
+			light.Range = if isK63 then 8 elseif isRS3 then 6.35 else 16
+			light.Brightness = if isK63 or isRS3 then 1 else 4
 			light.Shadows = false
 			light.Parent = part
 			table.insert(state.brakeLights, light)
@@ -324,3 +326,4 @@ RunService.Heartbeat:Connect(function()
 		end
 	end
 end)
+

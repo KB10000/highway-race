@@ -467,6 +467,21 @@ local function buildScene(
 	return model
 end
 
+-- Jump ramps (workspace.Nafis.JumpRamps) sit on the shoulders: never put a scene on one
+-- (play test 2026-12-13 had the ambulance parked half inside a ramp).
+local RAMP_CLEARANCE = 90
+local rampParams = OverlapParams.new()
+rampParams.FilterType = Enum.RaycastFilterType.Include
+local function nearJumpRamp(position: Vector3): boolean
+	local nafis = workspace:FindFirstChild("Nafis")
+	local ramps = nafis and nafis:FindFirstChild("JumpRamps")
+	if not ramps then
+		return false
+	end
+	rampParams.FilterDescendantsInstances = { ramps }
+	return #workspace:GetPartBoundsInRadius(position, RAMP_CLEARANCE, rampParams) > 0
+end
+
 local function register(model: Model)
 	local now = os.clock()
 	scenes[model] = {
@@ -546,6 +561,9 @@ local function beltwayScene(
 	local facing = if south then -Highway.DirectionAt(along) else Highway.DirectionAt(along)
 	local centre = Highway.Point(along, mid)
 	local surface = ground(centre) or centre
+	if not wrecks and nearJumpRamp(surface) then
+		return nil -- a live crash stays where it happened; a placed scene moves on
+	end
 	local frame = CFrame.lookAt(surface, surface + facing)
 	-- lateral offsets relative to frame (+ = traffic's right)
 	local rightSign = if south then -1 else 1
@@ -664,7 +682,7 @@ local function freewayScene(driver: Driver): Model?
 	end
 	local right = forward:Cross(Vector3.yAxis).Unit
 	local probe = ground(point + right * 14 + Vector3.new(0, driver.body.Position.Y, 0))
-	if not probe then
+	if not probe or nearJumpRamp(probe) then
 		return nil
 	end
 	local frame = CFrame.lookAt(probe, probe + forward)

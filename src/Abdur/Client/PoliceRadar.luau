@@ -125,9 +125,10 @@ function PoliceRadar.Start()
 		return me:GetAttribute("InMenu") == true
 			or me:GetAttribute("AbdurPanelOpen") == true
 			or me:GetAttribute("InTuning") == true
+			or me:GetAttribute("DeathCameraActive") == true
 			or me:GetAttribute("OnFoot") == true
 	end
-	for _, name in { "InMenu", "AbdurPanelOpen", "InTuning", "OnFoot" } do
+	for _, name in { "InMenu", "AbdurPanelOpen", "InTuning", "DeathCameraActive", "OnFoot" } do
 		Players.LocalPlayer:GetAttributeChangedSignal(name):Connect(function()
 			gui.Enabled = wanted and not busy()
 		end)
@@ -266,7 +267,7 @@ function PoliceRadar.Start()
 		chip.arrow.Size = UDim2.fromOffset(h * 0.6, h * 0.6)
 		local label = chip.label
 		if label then
-			label.TextSize = 13
+			label.TextSize = 11
 			label.Position = UDim2.fromOffset(14 + iconSize, h / 2)
 			label.Size = UDim2.fromOffset(box.w - (14 + iconSize) - 48 - h * 0.75, h)
 		end
@@ -288,7 +289,7 @@ function PoliceRadar.Start()
 		chip.distance.TextColor3 = color
 		local label = chip.label
 		if label then
-			label.Text = if kind == "Spikes" then "SPIKES" elseif kind == "Missile" then "MISSILE" else "ROADBLOCK"
+			label.Text = if kind=="Laser" then "LASER" elseif kind == "Spikes" then "SPIKES" elseif kind == "Missile" then "MISSILE" else "ROADBLOCK"
 		end
 	end
 
@@ -344,13 +345,79 @@ function PoliceRadar.Start()
 		end
 	end
 
+	-- A single urgent warning above the road, with other hazards queued at the map.
+	local ribbon = Instance.new("Frame")
+	ribbon.Name = "PriorityWarning"
+	ribbon.Visible = false
+	ribbon.AnchorPoint = Vector2.new(.5,0)
+	ribbon.BackgroundColor3 = Color3.fromRGB(12,17,27)
+	ribbon.BackgroundTransparency = .05
+	ribbon.Size = UDim2.fromOffset(320,58)
+	ribbon.BorderSizePixel = 0
+	ribbon.ZIndex = 6
+	ribbon.Parent = gui
+	UiKit.Corner(ribbon,10)
+	local outline = Instance.new("UIStroke")
+	outline.Parent = ribbon
+	outline.Thickness = 1.4
+	local scale = Instance.new("UIScale")
+	scale.Parent = ribbon
+	local badge = text(ribbon,{Name="Icon",Text="!",TextSize=25,Size=UDim2.fromOffset(34,34),Position=UDim2.fromOffset(11,12),ZIndex=8})
+	badge.BackgroundTransparency = 0
+	badge.TextColor3 = Color3.fromRGB(18,24,31)
+	badge.TextStrokeTransparency = 1
+	UiKit.Corner(badge,18)
+	local main = text(ribbon,{Name="Title",Size=UDim2.fromOffset(184,24),Position=UDim2.fromOffset(56,7),TextSize=17,TextXAlignment=Enum.TextXAlignment.Left,ZIndex=7})
+	local hint = text(ribbon,{Name="Action",Size=UDim2.fromOffset(241,17),Position=UDim2.fromOffset(56,31),TextSize=13,TextXAlignment=Enum.TextXAlignment.Left,ZIndex=7})
+	local value = text(ribbon,{Name="Range",Size=UDim2.fromOffset(73,25),Position=UDim2.fromOffset(233,6),TextSize=18,TextXAlignment=Enum.TextXAlignment.Right,ZIndex=7})
+	local gauge = Instance.new("Frame")
+	gauge.Name="Proximity"
+	gauge.BorderSizePixel=0
+	gauge.Position=UDim2.fromOffset(12,54)
+	gauge.ZIndex=7
+	gauge.Parent=ribbon
+	local function updateAlert(trap: Trap?, velocity: Vector3)
+		ribbon.Visible = trap ~= nil
+		if not trap then return end
+		local isLaser = trap.kind=="Laser"
+		local spikes = trap.kind=="Spikes"
+		local eta = trap.eta
+		local color=if isLaser then Color3.fromRGB(116,236,255) elseif spikes then Color3.fromRGB(255,205,73) else Color3.fromRGB(255,108,85)
+		local urgent = if eta then 1-eta/(if isLaser then .9 else 1.3) else 1-trap.distance/math.max(WARNING_RANGE,velocity.Magnitude*1.6)
+		local intensity=math.clamp(urgent,.03,1)
+		local h=gui.AbsoluteSize.Y
+		scale.Scale=math.clamp(math.min(gui.AbsoluteSize.X/415,h/655),.66,1)
+		local top=math.clamp(h*.2,90,190)-50
+		local extra=if player:GetAttribute("HudAlert") then 39 else 0
+		ribbon.Position=UDim2.new(.5,0,0,math.max(68,top+34+extra))
+		badge.BackgroundColor3=color
+		value.TextColor3=color
+		gauge.BackgroundColor3=color
+		outline.Color=color
+		outline.Transparency=.57-.48*intensity
+		gauge.Size=UDim2.fromOffset(296*intensity,3)
+		main.Text=if isLaser then "UFO LASER" elseif eta then "MISSILE INBOUND" elseif spikes then "SPIKES AHEAD" else "ROADBLOCK AHEAD"
+		value.Text=if eta then string.format("%.1f s",eta) else string.format("%d m",math.ceil(trap.distance*STUDS_TO_METRES))
+		hint.Text=if eta then "Move outside the marked circle" elseif spikes then "Avoid the marked strip" else "Look for a gap in the barrier"
+	end
+	local laserTag="AbdurLaserTarget"
+	local function hasTarget(): boolean
+		for _,tag in {laserTag, Names.Tags.MissileTarget} do
+			for _,target in CollectionService:GetTagged(tag) do
+				if target:GetAttribute("TargetUserId")==player.UserId then return true end
+			end
+		end
+		return false
+	end
 	local elapsed = 0
 	RunService.RenderStepped:Connect(function(dt)
 		elapsed += dt
-		if not gui.Enabled or elapsed < UPDATE_INTERVAL then
-			return
-		end
+		if elapsed < UPDATE_INTERVAL then return end
 		elapsed = 0
+		local showing = not busy() and (wanted or hasTarget())
+		if gui.Enabled~=showing then gui.Enabled=showing end
+		if not showing then ribbon.Visible=false return end
+		frame.Visible=wanted
 
 		local car = Contract.GetPlayerCar(player)
 		local body = car and car.PrimaryPart
@@ -361,6 +428,7 @@ function PoliceRadar.Start()
 				mark.Visible = false
 			end
 			hideChips()
+			ribbon.Visible=false
 			return
 		end
 
@@ -414,18 +482,22 @@ function PoliceRadar.Start()
 				end
 				local pivot = (model :: Model):GetPivot().Position
 				local relative = along(pivot) - playerAlong
-				if relative < -RANGE_BEHIND or relative > RANGE_AHEAD then
-					continue
+				if kind=="Spikes" or kind=="Roadblock" or kind=="Sawhorse" then
+					-- In city streets and when driving against traffic, use the actual
+					-- travel vector. Reject parallel roads and elevated crossings.
+					local flat = Vector3.new(1,0,1)
+					local v = body.AssemblyLinearVelocity*flat
+					local dir = if v.Magnitude>12 then v.Unit else (body.CFrame.LookVector*flat)
+					local delta=pivot-body.Position
+					local forward=delta:Dot(dir)
+					local across=math.abs(delta:Dot(dir:Cross(Vector3.yAxis)))
+					local reach=math.clamp(v.Magnitude*1.6,WARNING_RANGE,RANGE_AHEAD)
+					local height=math.abs(delta.Y)
+					if forward>0 and forward<reach and across<math.min(40,23+forward*.05) and height<math.max(10,forward*.065) then
+						table.insert(traps,{kind=if kind=="Spikes" then "Spikes" else "Roadblock",distance=forward,at=pivot})
+					end
 				end
-				if
-					(kind == "Spikes" or kind == "Roadblock" or kind == "Sawhorse")
-					and relative > 0
-					and relative < WARNING_RANGE
-					and math.abs(lateral(pivot)) < Highway.GetRoadWidth()
-				then
-					local trapKind = if kind == "Spikes" then "Spikes" else "Roadblock"
-					table.insert(traps, { kind = trapKind, distance = relative, at = pivot })
-				end
+				if relative < -RANGE_BEHIND or relative > RANGE_AHEAD or math.abs(lateral(pivot)) > Highway.GetRoadWidth() then continue end
 				used += 1
 				local mark = getMark(used)
 				local size = MARK_SIZES[kind]
@@ -446,16 +518,18 @@ function PoliceRadar.Start()
 		-- Incoming missiles: soonest first, ahead of every trap.
 		local serverNow = workspace:GetServerTimeNow()
 		local missiles: { Trap } = {}
-		for _, target in CollectionService:GetTagged(Names.Tags.MissileTarget) do
-			local impactAt = target:GetAttribute("ImpactAt")
-			if not target:IsA("Model") or typeof(impactAt) ~= "number" then
-				continue
-			end
-			local eta = impactAt - serverNow
-			local at = target:GetPivot().Position
-			local gap = ((at - body.Position) * Vector3.new(1, 0, 1)).Magnitude
-			if eta > -0.1 and gap < MISSILE_RANGE then
-				table.insert(missiles, { kind = "Missile", distance = gap, at = at, eta = math.max(eta, 0) })
+		for _,tag in {Names.Tags.MissileTarget,laserTag} do
+			for _,target in CollectionService:GetTagged(tag) do
+				local stamp=target:GetAttribute("ImpactAt")
+				if not target:IsA("PVInstance") or typeof(stamp)~="number" then continue end
+				local pos=target:GetPivot().Position
+				local eta=stamp-serverNow
+				local delta=pos-body.Position
+				local projected=delta-body.AssemblyLinearVelocity*math.max(0,eta)
+				local mine=target:GetAttribute("TargetUserId")==player.UserId
+				if eta>0 and delta.Magnitude<MISSILE_RANGE and (mine or projected.Magnitude<38) then
+					table.insert(missiles,{kind=if tag==laserTag then "Laser" else "Missile",distance=delta.Magnitude,at=pos,eta=eta})
+				end
 			end
 		end
 		table.sort(missiles, function(a, b)
@@ -483,12 +557,13 @@ function PoliceRadar.Start()
 				table.insert(warnings, trap)
 			end
 		end
+		updateAlert(warnings[1],body.AssemblyLinearVelocity)
 		local camera = workspace.CurrentCamera
 		local look = if camera then camera.CFrame.LookVector else body.CFrame.LookVector
 		local yaw = math.atan2(look.X, -look.Z)
 		local now = os.clock()
 		for i, chip in chips do
-			local trap = warnings[i]
+			local trap = warnings[i+1]
 			if not trap then
 				chip.frame.Visible = false
 				continue
@@ -507,7 +582,7 @@ function PoliceRadar.Start()
 			chip.arrow.Rotation = math.deg(math.atan2(offset.X, -offset.Z) - yaw)
 			-- Blink: the chip glows in the trap's colour, faster as it gets close (a missile
 			-- always blinks fast).
-			local rate = if eta then (if eta < 0.6 then 7 else 5) elseif trap.distance < 120 then 4 else 2
+			local rate = if player:GetAttribute(Names.Attributes.ScreenLights)==false then 0 elseif eta or trap.distance < 120 then 1.8 else 1
 
 			local pulse = 0.5 + 0.5 * math.sin(now * rate * 2 * math.pi)
 			chip.frame.BackgroundColor3 = HudDock.Colors.Glass:Lerp(color, 0.45 * pulse)

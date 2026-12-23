@@ -216,7 +216,7 @@ local function startInvasion(player: Player, body: BasePart)
 	eventRemote:FireAllClients("Invasion", player.DisplayName)
 end
 
--- Laser strikes on the road ahead of the player: a green ring warns where it lands,
+-- Laser strikes on the road ahead of the player: a cyan ring warns where it lands,
 -- then a beam from the saucer and a blast. Swerve out of the ring.
 local laserParams = RaycastParams.new()
 laserParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -247,29 +247,25 @@ local function laserStrike(invasion: Invasion)
 	local ring = neon(
 		"LaserTarget",
 		Enum.PartType.Cylinder,
-		Vector3.new(0.2, size, size),
-		Color3.fromRGB(80, 255, 120),
+		Vector3.new(0.1, size, size),
+		Color3.fromRGB(30, 207, 255),
 		folder()
 	)
-	ring.Transparency = 0.6
-	ring.CFrame = CFrame.new(target + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, 0, math.rad(90))
-	TweenService:Create(ring, TweenInfo.new(AlienConfig.LaserTelegraph), { Transparency = 0.1 }):Play()
+	local normal = if hit and hit.Normal.Y > 0.55 then hit.Normal else Vector3.yAxis
+	ring.CastShadow = false
+	ring.Transparency = 0.82
+	ring.CFrame = CFrame.new(target + normal * 0.13) * CFrame.fromRotationBetweenVectors(Vector3.xAxis, normal)
+	ring:SetAttribute("StrikeNormal", normal)
+	ring:SetAttribute("TargetUserId", player.UserId)
+	ring:SetAttribute("ImpactAt", workspace:GetServerTimeNow() + AlienConfig.LaserTelegraph)
+	ring:AddTag("AbdurLaserTarget")
 
 	task.delay(AlienConfig.LaserTelegraph, function()
 		ring:Destroy()
 		if not invasion.ufo.Parent or invasions[player] ~= invasion then -- reset (died, chase over)
 			return
 		end
-		local top = invasion.ufo:GetPivot().Position
-		local length = math.max((top - target).Magnitude, 1)
-		local shot =
-			neon("Laser", Enum.PartType.Block, Vector3.new(2.2, 2.2, length), Color3.fromRGB(120, 255, 140), folder())
-		shot.CFrame = CFrame.lookAt((top + target) / 2, target)
-		TweenService:Create(shot, TweenInfo.new(0.3), { Transparency = 1, Size = Vector3.new(0.4, 0.4, length) }):Play()
-		task.delay(0.35, function()
-			shot:Destroy()
-		end)
-		flash(target)
+		eventRemote:FireAllClients("LaserStrike", { origin = invasion.ufo:GetPivot().Position, target = target })
 		Contract.Explode(target, AlienConfig.LaserRadius, 50000, nil)
 		local nowCar = Contract.GetPlayerCar(player)
 		local nowBody = nowCar and nowCar.PrimaryPart
@@ -375,9 +371,14 @@ local function updateInvasion(invasion: Invasion, now: number)
 			local length = math.max((top - bottom).Magnitude, 1)
 			local beam = invasion.beam
 				or neon("TractorBeam", Enum.PartType.Cylinder, Vector3.one, Color3.fromRGB(120, 255, 160), folder())
-			beam.Transparency = 0.55
+			beam.Transparency = 0.88
+			beam.CastShadow = false
 			beam.Size = Vector3.new(length, 16, 16)
 			beam.CFrame = CFrame.lookAt((top + bottom) / 2, bottom) * CFrame.Angles(0, math.rad(90), 0)
+			if not invasion.beam then
+				beam.Color = Color3.fromRGB(53, 192, 255)
+				beam:AddTag("AbdurTractorBeam")
+			end
 			invasion.beam = beam
 			Contract.SlowCar(player, AlienConfig.BeamSpeedKeep)
 		end

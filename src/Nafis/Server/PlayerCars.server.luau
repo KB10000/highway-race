@@ -1081,6 +1081,18 @@ local function settleDriverOutside(player: Player, character: Model, humanoid: H
 	local car = cars[player]
 	local seat = car and car:FindFirstChildOfClass("VehicleSeat")
 	if humanoid.SeatPart and humanoid.SeatPart == seat then
+		-- Back in their own driver seat: a car parked by this safety net must drive again.
+		-- (Play test 2026-12-13: on a reset the old car's seat change was settled after the
+		-- new car was already theirs, which parked the new car with the driver sat in it,
+		-- frozen at 0 mph. Busts, garage swaps and unstick all reset this way.)
+		local parkedBody = car and car.PrimaryPart
+		if car and parkedBody and car:GetAttribute("Parked") and not car:GetAttribute(Contract.Attributes.Wrecked) then
+			parkedBody.Anchored = false
+			car:SetAttribute("Parked", nil)
+			if not car:GetAttribute("ExoticServerDrive") then -- H4: the server drives exotics then
+				pcall(parkedBody.SetNetworkOwner, parkedBody, player)
+			end
+		end
 		return -- driving normally
 	end
 	if not humanoid.SeatPart then

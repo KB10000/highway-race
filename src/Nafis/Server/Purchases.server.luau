@@ -15,8 +15,6 @@ local RunService = game:GetService("RunService")
 local PlayerData = require(script.Parent.PlayerData)
 local Store = require(ReplicatedStorage.Nafis.Store)
 
-local MAX_RECEIPTS = 200 -- newest receipts kept for de-duplication
-
 local remotes = ReplicatedStorage.Nafis:WaitForChild("Remotes")
 local function remote(className: string, name: string): Instance
 	local existing = remotes:FindFirstChild(name)
@@ -70,65 +68,67 @@ end)
 
 -- ---------------------------------------------------------------------------------------------
 -- Developer products
-local function trimReceipts(receipts: { [string]: number })
-	local list = {}
-	for id, t in receipts do
-		table.insert(list, { id = id, t = t })
-	end
-	if #list <= MAX_RECEIPTS then
-		return
-	end
-	table.sort(list, function(a, b)
-		return a.t > b.t
-	end)
-	for i = MAX_RECEIPTS + 1, #list do
-		receipts[list[i].id] = nil
-	end
-end
-
+-- A receipt buys a stored key, never a client-requested roll. Keep purchase IDs even
+-- after a key is spent. Retrying an old receipt must not recreate a key.
 MarketplaceService.ProcessReceipt = function(receipt: any): Enum.ProductPurchaseDecision
+	local retry = Enum.ProductPurchaseDecision.NotProcessedYet
+	local granted = Enum.ProductPurchaseDecision.PurchaseGranted
+	if
+		type(receipt.PurchaseId) ~= "string"
+		or receipt.PurchaseId == ""
+		or type(receipt.PlayerId) ~= "number"
+		or type(receipt.ProductId) ~= "number"
+		or receipt.ProductId <= 0
+	then
+		return retry
+	end
 	local player = Players:GetPlayerByUserId(receipt.PlayerId)
 	if not player then
-		return Enum.ProductPurchaseDecision.NotProcessedYet -- granted next time they join
+		return retry
 	end
 	local data = PlayerData.WaitForData(player)
-	if not data then
-		return Enum.ProductPurchaseDecision.NotProcessedYet
+	if not data or not player.Parent then
+		return retry
 	end
-	local purchaseId = tostring(receipt.PurchaseId)
-	if data.Receipts[purchaseId] then
-		return Enum.ProductPurchaseDecision.PurchaseGranted -- already granted and saved
+	local purchaseId = receipt.PurchaseId
+	if PlayerData.ReceiptSaved(player, purchaseId) then
+		return granted
+	end
+	local testOnly = RunService:IsStudio() and PlayerData.IsUnsavedSession(player)
+	if not testOnly and PlayerData.IsUnsavedSession(player) then
+		return retry
 	end
 	local product = Store.ProductById(receipt.ProductId)
-	if not product then
-		warn(`[Purchases] unknown product {receipt.ProductId} bought by {player.Name}`)
-		return Enum.ProductPurchaseDecision.NotProcessedYet
+	if not product or (not product.Cash and not (product.Box and product.Keys)) then
+		warn(`[Purchases] Unmapped product {receipt.ProductId} for {player.Name}`)
+		return retry
+	end
+	if not data.Receipts[purchaseId] then
+		-- No yield between the duplicate check and updating both sides of the grant.
+		local applied = PlayerData.Update(player, function(d)
+			if product.Cash then
+				d.Cash += product.Cash
+			end
+			if product.Box and product.Keys then
+				d.BoxKeys[product.Box] = (d.BoxKeys[product.Box] or 0) + product.Keys
+			end
+			d.Receipts[purchaseId] = os.time()
+		end)
+		if not applied then
+			return retry
+		end
 	end
 
-	PlayerData.Update(player, function(d)
-		if product.Cash then
-			d.Cash += product.Cash
-		end
-		if product.Box and product.Keys then
-			d.BoxKeys[product.Box] = (d.BoxKeys[product.Box] or 0) + product.Keys
-		end
-		d.Receipts[purchaseId] = os.time()
-		trimReceipts(d.Receipts)
-	end)
-
-	if PlayerData.SaveNow(player) then
-		storeChanged:FireClient(player, product.Key)
-		return Enum.ProductPurchaseDecision.PurchaseGranted
+	-- An in-memory retry must save again. Only a confirmed snapshot or an explicitly
+	-- unsaved Studio session may satisfy this receipt.
+	if not testOnly and not PlayerData.SaveNow(player) then
+		warn(`[Purchases] Save pending for receipt {purchaseId} from {player.Name}`)
+		return retry
 	end
-	if RunService:IsStudio() and PlayerData.IsUnsavedSession(player) then
-		-- Studio test purchase with no DataStore access: nothing can be saved; grant for testing.
+	if player.Parent then
 		storeChanged:FireClient(player, product.Key)
-		return Enum.ProductPurchaseDecision.PurchaseGranted
 	end
-	-- The grant stays in this session (with its receipt id, so a retry won't double it), but
-	-- Roblox is told to retry until a save confirms it.
-	warn(`[Purchases] couldn't save {player.Name}'s purchase {purchaseId}; Roblox will retry`)
-	return Enum.ProductPurchaseDecision.NotProcessedYet
+	return granted
 end
 
 -- ---------------------------------------------------------------------------------------------
@@ -150,7 +150,8 @@ storeRemote.OnServerInvoke = function(player: Player, action: any): any
 	end
 	local products = {}
 	for _, product in Store.Products do
-		if product.Id ~= 0 then
+		-- Boxes handles eligibility, exact odds and prompts for all random keys.
+		if product.Id ~= 0 and not product.Box then
 			table.insert(products, { key = product.Key, id = product.Id })
 		end
 	end

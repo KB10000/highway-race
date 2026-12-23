@@ -202,7 +202,7 @@ local AIR_CLEARANCE = 3 -- studs of daylight under the chassis that counts as ai
 local AIR_SLACK = 0.3 -- seconds of airtime credit for replication lag
 local REPORT_WINDOW = 1.2 -- a report must arrive this soon after the server saw the landing
 
-type AirTrack = { start: number?, from: Vector3?, done: { duration: number, distance: number, at: number }? }
+type AirTrack = { car: Model?, start: number?, from: Vector3?, done: { duration: number, distance: number, at: number }? }
 local air: { [Player]: AirTrack } = {}
 local groundParams = RaycastParams.new()
 groundParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -223,12 +223,16 @@ game:GetService("RunService").Heartbeat:Connect(function(dt)
 			track = {}
 			air[player] = track
 		end
-		if body and car then
+		if track.car ~= car then
+			track.car, track.start, track.from, track.done = car, nil, nil, nil
+		end
+		if body and car and not car:GetAttribute(Contract.Attributes.Wrecked) then
 			groundParams.FilterDescendantsInstances = { car, player.Character :: any }
 			local reach = body.Size.Y / 2 + AIR_CLEARANCE
 			local hit = workspace:Raycast(body.Position, Vector3.new(0, -reach, 0), groundParams)
 			if hit == nil then
 				if not track.start then
+					track.done = nil
 					track.start, track.from = now, body.Position
 				end
 			elseif track.start then
@@ -268,7 +272,8 @@ jumpRemote.OnServerEvent:Connect(function(player: Player, airTime: any, distance
 	while track and not track.done and track.start and os.clock() < deadline do
 		task.wait(AIR_SAMPLE)
 	end
-	local seen = track and track.done
+	if car ~= Contract.GetPlayerCar(player) or car:GetAttribute(Contract.Attributes.Wrecked) then return end
+	local seen = track and track.car == car and track.done
 	if not seen or os.clock() - seen.at > REPORT_WINDOW then
 		return -- the server never saw this car in the air
 	end

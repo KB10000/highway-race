@@ -168,29 +168,37 @@ for _, gantry in if map then map:GetDescendants() else {} do
 	local along = Highway.GetDistanceAlong(position)
 	local south = Highway.GetLateralOffset(position) < Highway.GetSouthboundOffset() / 2
 	local top, bottom = signText(along, if south then -1 else 1)
-	-- Only the face drivers approach (LookVector is the Front face's direction); the
-	-- other carriageway sees the plain back of the board.
-	local toward = -Highway.DirectionAt(along) * (if south then -1 else 1)
-	local front = if board.CFrame.LookVector:Dot(toward) > 0 then Enum.NormalId.Front else Enum.NormalId.Back
-	for _, side in { front } do
+	-- Text on both faces (2026-12-16: Abdur saw the boards blank from the driver's side; the
+	-- single-face pick chose the far side on some boards). Either way you drive under it, it reads.
+	for _, side in { Enum.NormalId.Front, Enum.NormalId.Back } do
 		local gui = Instance.new("SurfaceGui")
 		gui.Name = "DistanceText"
 		gui.Face = side
 		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-		gui.PixelsPerStud = 16
-		gui.LightInfluence = 0.5
-		gui.MaxDistance = 1500
-		for i, text in { top, bottom } do
+		gui.PixelsPerStud = 24
+		gui.LightInfluence = 0.3
+		gui.MaxDistance = 1250
+		-- One 52-stud mesh contains TWO separate 24-stud signs, with open air
+		-- between them. Keep each label completely inside its own board.
+		local function line(copy: string, x: number, y: number, h: number, color: Color3)
 			local label = Instance.new("TextLabel")
 			label.BackgroundTransparency = 1
-			label.Position = UDim2.fromScale(0.04, if i == 1 then 0.08 else 0.52)
-			label.Size = UDim2.fromScale(0.92, 0.4)
+			label.Position = UDim2.fromScale(x, y)
+			label.Size = UDim2.fromScale(0.405, h)
 			label.FontFace = Font.new("rbxasset://fonts/families/Arimo.json", Enum.FontWeight.Bold)
-			label.Text = text
-			label.TextColor3 = Color3.fromRGB(245, 245, 240)
+			label.Text = copy
+			label.TextColor3 = color
 			label.TextScaled = true
 			label.Parent = gui
 		end
+		local white = Color3.fromRGB(247,250,244)
+		local yellow = Color3.fromRGB(255,224,125)
+		line(top, 0.028, 0.085, 0.385, white)
+		line(bottom, 0.028, 0.545, 0.32, white)
+		local tunnel = top == "HUDSON TUNNEL"
+		local city = top=="MANHATTAN" or top=="DOWNTOWN"
+		line(if tunnel then "SAFETY" elseif city then "CITY ROUTE" else "UPSTATE", 0.567, 0.085, 0.358, yellow)
+		line(if tunnel then "LIGHTS ON" elseif city then "ALL LANES" else "KEEP RIGHT", 0.567, 0.545, 0.32, white)
 		gui.Parent = board
 	end
 	gantries += 1

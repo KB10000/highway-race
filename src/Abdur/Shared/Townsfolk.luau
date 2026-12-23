@@ -1,8 +1,8 @@
 --!strict
 -- The look of the city's "townsfolk" (pedestrians who are not your friends): free catalog
 -- items made by Roblox (creator 1, price 0), checked with the catalog API and
--- MarketplaceService:GetProductInfo on 2026-11-19. Pure data + a pure picker so Lune can
--- test it; Nafis's Server/PedestrianTemplates turns a Look into a HumanoidDescription
+-- MarketplaceService:GetProductInfo on 2026-11-19. The pure picker runs under Lune for
+-- testing. Nafis's Server/PedestrianTemplates turns a Look into a HumanoidDescription
 -- and a rig with Players:CreateHumanoidModelFromDescription.
 
 export type Rng = {
@@ -177,10 +177,21 @@ local function maybe(rng: Rng, chance: number, list: { number }): number?
 	return nil
 end
 
--- One random townsperson. Hats replace the hair less often than they sit on it.
+-- Pair outerwear with matching denim and shoes. Avoid piling a full hairstyle
+-- or a second hat on top of caps, braids and hairstyles with a built-in beanie.
+local bottoms: { [number]: { number } } = {
+	[607785314] = { 398633812, 382537569 },
+	[398633584] = { 398633812, 398635338 },
+	[144076358] = { 382538503, 382537569 },
+	[382538059] = { 382537950, 382537806, 144076760 },
+	[398635081] = { 398634487, 398633812 },
+	[4047886060] = { 382538503, 398635338 },
+	[4047884046] = { 382537569, 398635338 },
+	[144076436] = { 398634487, 382537569 },
+}
 function Townsfolk.Pick(rng: Rng): Look
 	local chance = Townsfolk.Chance
-	return {
+	local look: Look = {
 		skin = pick(rng, Townsfolk.SkinTones),
 		torso = pick(rng, Townsfolk.ClothColours),
 		legs = pick(rng, Townsfolk.ClothColours),
@@ -198,6 +209,14 @@ function Townsfolk.Pick(rng: Rng): Look
 		proportion = rng:NextNumber(0, 1),
 		bodyType = rng:NextNumber(0, 0.4),
 	}
+	if look.hat then
+		look.hair = nil
+	end
+	local matches = look.shirt and bottoms[look.shirt]
+	if matches and look.pants then
+		look.pants = pick(rng, matches)
+	end
+	return look
 end
 
 -- The same look minus catalog items, for when an asset fails to load.
@@ -218,6 +237,151 @@ function Townsfolk.AllIds(): { number }
 		table.move(list, 1, #list, #ids + 1, ids)
 	end
 	return ids
+end
+
+-- The following details exist only on local clones of generated residents.
+-- Never dress a player's friends. Each accessory follows its actual R15 part,
+-- with no update loop, extra animation tracks, shadows or collision geometry.
+function Townsfolk.Style(model: Model, low: boolean, seat: string?)
+	if model:GetAttribute("Townsfolk") ~= true or model:GetAttribute("StreetLook") then
+		return
+	end
+	local torso = model:FindFirstChild("UpperTorso")
+	if not torso or not torso:IsA("BasePart") then
+		return
+	end
+	local index = tonumber(model.Name:match("_(%d+)$")) or 1
+	local profiles = { "Courier", "Sling", "Scarf", "Sport" }
+	local look = profiles[(index - 1) % #profiles + 1]
+	if seat == "Bouncer" then
+		look = "Security"
+	elseif seat == "Seat" and look == "Courier" then
+		look = "Sling"
+	end
+	model:SetAttribute("StreetLook", look)
+	local ink = Color3.fromRGB(28, 32, 44)
+	local white = Color3.fromRGB(231, 239, 243)
+	local palette = {
+		Color3.fromRGB(243, 128, 55),
+		Color3.fromRGB(69, 154, 166),
+		Color3.fromRGB(181, 53, 71),
+		Color3.fromRGB(224, 174, 65),
+		Color3.fromRGB(104, 121, 210),
+		Color3.fromRGB(78, 145, 109),
+	}
+	local tint = palette[(index + math.floor(index / 4)) % #palette + 1]
+	local function trim(part: BasePart, name: string, size: Vector3, pose: CFrame, color: Color3)
+		local a = Instance.new("Part")
+		a.Name = name
+		a.Size = size
+		a.Color = color
+		a.Material = Enum.Material.SmoothPlastic
+		a.Anchored = false
+		a.Massless = true
+		a.CanCollide, a.CanQuery, a.CanTouch, a.CastShadow = false, false, false, false
+		a.CFrame = part.CFrame * pose
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0, weld.Part1 = part, a
+		weld.Parent = a
+		a.Parent = model
+		return a
+	end
+	-- Keep a recognizable silhouette even when catalog accessories fail.
+	local head = model:FindFirstChild("Head")
+	local hair = false
+	for _, item in model:GetChildren() do
+		if
+			item:IsA("Accessory")
+			and (
+				item.AccessoryType == Enum.AccessoryType.Hat
+				or item.AccessoryType == Enum.AccessoryType.Hair
+				or item:FindFirstChild("HairAttachment", true)
+				or item:FindFirstChild("HatAttachment", true)
+			)
+		then
+			hair = true
+			break
+		end
+	end
+	if head and head:IsA("BasePart") and not hair then
+		local h = head.Size
+		trim(head, "Knit", h * Vector3.new(1.06, 0.65, 1.06), CFrame.new(0, h.Y * 0.34, 0), tint).Shape =
+			Enum.PartType.Ball
+		trim(
+			head,
+			"KnitFold",
+			h * Vector3.new(0.17, 1.055, 1.055),
+			CFrame.new(0, h.Y * 0.286, 0) * CFrame.Angles(0, 0, math.pi / 2),
+			tint:Lerp(ink, 0.3)
+		).Shape =
+			Enum.PartType.Cylinder
+	end
+	local s = torso.Size
+	local function detail(
+		name: string,
+		x: number,
+		y: number,
+		z: number,
+		w: number,
+		h: number,
+		d: number,
+		color: Color3,
+		degrees: number?
+	)
+		trim(
+			torso,
+			name,
+			s * Vector3.new(w, h, d),
+			CFrame.new(s.X * x, s.Y * y, s.Z * z) * CFrame.Angles(0, 0, math.rad(degrees or 0)),
+			color
+		)
+	end
+	if look == "Courier" then
+		detail("Pack", 0, 0.02, 0.64, 0.67, 0.91, 0.36, ink)
+		detail("CargoPocket", 0, -0.1, 0.85, 0.55, 0.42, 0.15, tint)
+		for _, sign in { -1, 1 } do
+			detail("Strap", 0.297 * sign, 0.03, -0.49, 0.075, 0.9, 0.1, ink, -sign * 4)
+			if not low then
+				detail("Reflector", 0.304 * sign, 0.16, -0.55, 0.071, 0.099, 0.035, tint, -sign * 4)
+			end
+		end
+		if not low then
+			detail("Zip", 0, 0.045, 0.93, 0.52, 0.04, 0.03, white)
+		end
+	elseif look == "Sling" then
+		detail("Crossbody", 0, 0.05, -0.5, 0.076, 1.12, 0.09, ink, -40)
+		detail("Pouch", -0.11, -0.1, -0.611, 0.49, 0.3, 0.21, ink, 11)
+		detail("Zip", -0.11, -0.06, -0.72, 0.413, 0.034, 0.03, tint, 11)
+		if not low then
+			detail("Pull", 0.047, -0.05, -0.75, 0.025, 0.102, 0.02, white)
+		end
+	elseif look == "Scarf" then
+		detail("Scarf", 0, 0.407, 0, 0.76, 0.206, 1.134, tint)
+		detail("Drape", -0.19, 0.085, -0.563, 0.206, 0.65, 0.16, tint, -9)
+		if not low then
+			detail("Hem", -0.216, -0.15, -0.65, 0.207, 0.056, 0.02, white, -9)
+		end
+	else
+		local upper = model:FindFirstChild("RightUpperArm")
+		if upper and upper:IsA("BasePart") then
+			local band = if look == "Security" then Color3.fromRGB(243, 210, 56) else tint
+			trim(
+				upper,
+				"Band",
+				upper.Size * Vector3.new(1.06, 0.24, 1.06),
+				CFrame.new(0, -upper.Size.Y * 0.1, 0),
+				band
+			)
+		end
+		local arm = model:FindFirstChild("LeftLowerArm")
+		if arm and arm:IsA("BasePart") then
+			local y = -arm.Size.Y * 0.29
+			trim(arm, "Watch", arm.Size * Vector3.new(1.05, 0.195, 1.05), CFrame.new(0, y, 0), ink)
+			if not low then
+				trim(arm, "Dial", Vector3.new(0.06, 0.24, 0.238), CFrame.new(-arm.Size.X * 0.53, y, 0), white)
+			end
+		end
+	end
 end
 
 return Townsfolk

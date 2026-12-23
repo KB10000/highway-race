@@ -219,7 +219,15 @@ local function spot(parent: Instance, name: string): SpotLight
 end
 
 local function buildRig(car: Model, body: BasePart, head: BasePart, isMine: boolean): Rig
+	-- The K63 white-lamp mesh also contains rear lighting. Its centre is behind the axle midpoint.
+	local isK63 = car:GetAttribute("VehicleId") == "MercK63Coupe"
+	local lens = if isK63 then car:FindFirstChild("Lens") else nil
 	local local_ = body.CFrame:PointToObjectSpace(head.Position)
+	if isK63 then
+		local_ = if lens and lens:IsA("BasePart")
+			then body.CFrame:PointToObjectSpace(lens.Position)
+			else Vector3.new(0, local_.Y, -8.09)
+	end
 	local forward = if local_.Z <= 0 then -1 else 1
 	local lampPos = Vector3.new(0, local_.Y, local_.Z)
 
@@ -270,8 +278,9 @@ local function buildRig(car: Model, body: BasePart, head: BasePart, isMine: bool
 		local glow = Instance.new("PointLight")
 		glow.Name = "NightTail"
 		glow.Color = TAIL_COLOR
-		glow.Range = 9
-		glow.Brightness = 1.6
+		local isRS3 = car:GetAttribute("VehicleId") == "AvdiRS3"
+		glow.Range = if isK63 then 6 elseif isRS3 then 5.4 else 9
+		glow.Brightness = if isK63 then 0.48 elseif isRS3 then 0.46 else 1.6
 		glow.Shadows = false
 		glow.Enabled = false
 		glow.Parent = tailPart
@@ -483,3 +492,4 @@ while true do
 	updateSigns(night, camPos)
 	task.wait(UPDATE)
 end
+

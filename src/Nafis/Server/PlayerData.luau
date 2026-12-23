@@ -58,7 +58,7 @@ export type Data = {
 	-- Spawn points the player has explored (Abdur's Shared/SpawnPoints ids -> true; Server/SpawnExplore).
 	Explored: { [string]: boolean },
 	-- Robux store (Server/Purchases): developer-product receipts already granted (PurchaseId ->
-	-- os.time, newest ~200 kept so a retried receipt is never granted twice), and mystery box
+	-- os.time, retained so a late retry cannot issue another grant), and mystery box
 	-- keys bought with Robux (box id -> count; Abdur's MysteryBox uses one instead of cash).
 	Receipts: { [string]: number },
 	BoxKeys: { [string]: number },
@@ -98,6 +98,11 @@ type Session = {
 	data: Data,
 	canSave: boolean,
 	dirty: boolean,
+	revision: number,
+	writing: boolean,
+	closing: boolean,
+	closed: boolean,
+	confirmedReceipts: { [string]: number },
 }
 
 local PlayerData = {}
@@ -128,6 +133,49 @@ end
 
 -- Fill in any fields added since the save was written (one level into tables
 -- like Settings too, so new settings get their defaults in old saves).
+-- Retire the C63 sedan without charging existing owners for the coupe.
+local function migrateCoupe(data: any)
+	local old, new = "MercC63", "MercK63Coupe"
+	local cars = data.OwnedCars
+	if type(cars) == "table" then
+		local has = table.find(cars, new) ~= nil
+		for i = #cars, 1, -1 do
+			if cars[i] == old then
+				if has then table.remove(cars, i) else
+					cars[i] = new
+					has = true
+				end
+			end
+		end
+	end
+	if data.SelectedCar == old then data.SelectedCar = new end
+	local function transfer(map: any)
+		if type(map) ~= "table" or map[old] == nil then return end
+		if map[new] == nil then
+			map[new] = map[old]
+		elseif type(map[new]) == "table" and type(map[old]) == "table" then
+			local function merge(dst: any, src: any, levels: boolean)
+				for k, value in src do
+					if dst[k] == nil then
+						dst[k] = value
+					elseif levels and type(value) == "number" and type(dst[k]) == "number" then
+						dst[k] = math.max(dst[k], value)
+					elseif type(value) == "table" and type(dst[k]) == "table" then
+						merge(dst[k], value, k == "Stages")
+					end
+				end
+			end
+			merge(map[new], map[old], map == data.Upgrades)
+		end
+		map[old] = nil
+	end
+	transfer(data.Paint)
+	transfer(data.Upgrades)
+	transfer(data.Tune)
+	local paints = type(data.Abdur) == "table" and data.Abdur.Paints
+	if type(paints) == "table" then transfer(paints.equipped) end
+end
+
 local function reconcile(saved: any): Data
 	local data = if type(saved) == "table" then saved else {}
 	-- Version 1 -> 2 (2026-11-12): the whole car roster was replaced. Refund every old car
@@ -168,6 +216,7 @@ local function reconcile(saved: any): Data
 			end
 		end
 	end
+	migrateCoupe(data)
 	return data
 end
 
@@ -199,19 +248,15 @@ local function lockedByOther(saved: any): boolean
 	return type(lock) == "table" and lock.job ~= JOB_ID and type(lock.t) == "number" and os.time() - lock.t < LOCK_TTL
 end
 
--- `release`: the player is leaving, so the lock is cleared for the next server.
--- Returns true when the save reached the DataStore.
-local function save(player: Player, release: boolean?): boolean
-	local session = sessions[player]
-	if not session or not session.canSave or not store then
-		return false
-	end
+local function writeSnapshot(player: Player, session: Session, release: boolean?): boolean
+	local revision = session.revision
 	local snapshot: any = deepCopy(session.data)
 	snapshot._lock = if release then nil else { job = JOB_ID, t = os.time() }
 	local refused = false
 	local ok = withRetries(`save {player.UserId}`, function()
 		return store:UpdateAsync(keyFor(player), function(old)
-			if lockedByOther(old) then
+			-- A stale server must not overwrite a newer holder, even after it released the lock.
+			if type(old) ~= "table" or type(old._lock) ~= "table" or old._lock.job ~= JOB_ID then
 				refused = true
 				return nil -- another server took over this save: never overwrite it
 			end
@@ -223,10 +268,39 @@ local function save(player: Player, release: boolean?): boolean
 		session.canSave = false
 		return false
 	elseif ok then
-		session.dirty = false
+		session.confirmedReceipts = snapshot.Receipts
+		session.dirty = session.revision ~= revision
 		return true
 	end
 	return false
+end
+
+-- Serialize snapshots per player. An old autosave cannot overtake a receipt, key redemption
+-- or final release. Take the snapshot only after the preceding write has finished.
+local function save(player: Player, release: boolean?): boolean
+	local session = sessions[player]
+	if not session or not session.canSave or not store then
+		return false
+	end
+	if release then
+		session.closing = true
+	end
+	while session.writing do
+		task.wait()
+	end
+	if sessions[player] ~= session or not session.canSave or session.closed or (session.closing and not release) then
+		return false
+	end
+	session.writing = true
+	local ok, written = pcall(writeSnapshot, player, session, release)
+	session.writing = false
+	if release then
+		session.closed = true
+	end
+	if not ok then
+		warn(`[PlayerData] failed to write snapshot for {player.UserId}: {written}`)
+	end
+	return ok and written == true
 end
 
 local function load(player: Player)
@@ -279,7 +353,16 @@ local function load(player: Player)
 	if not player.Parent then
 		return -- left while loading
 	end
-	sessions[player] = { data = data, canSave = canSave, dirty = false }
+	sessions[player] = {
+		data = data,
+		canSave = canSave,
+		dirty = false,
+		revision = 0,
+		writing = false,
+		closing = false,
+		closed = false,
+		confirmedReceipts = table.clone(data.Receipts),
+	}
 	PlayerData.Loaded:Fire(player, data)
 end
 
@@ -307,8 +390,12 @@ function PlayerData.MarkTestSession(player: Player)
 	end
 end
 
--- Change the player's data. `mutate` edits the table in place. Returns false
--- if the data isn't loaded.
+-- Receipt IDs in the mutable data may still be waiting on a failed or in-flight save.
+function PlayerData.ReceiptSaved(player: Player, purchaseId: string): boolean
+	local session = sessions[player]
+	return session ~= nil and session.confirmedReceipts[purchaseId] ~= nil
+end
+
 -- Write the player's save right now (Robux purchases: grant, then confirm only once saved).
 -- Returns true if it reached the DataStore; false if it couldn't (no store, held by another
 -- server, or every retry failed).
@@ -325,13 +412,31 @@ end
 
 function PlayerData.Update(player: Player, mutate: (Data) -> ()): boolean
 	local session = sessions[player]
-	if not session then
+	if not session or session.closing then
 		return false
 	end
 	mutate(session.data)
+	session.revision += 1
 	session.dirty = true
 	PlayerData.Changed:Fire(player, session.data)
 	return true
+end
+
+-- Call immediately after staging the reward, without a yield since checking the key.
+-- A false second return leaves both mutations paired in memory for autosave. Do not refund
+-- or reroll an applied debit just because the DataStore is temporarily unavailable.
+function PlayerData.CommitBoxKey(player: Player, boxId: string): (boolean, boolean)
+	local session = sessions[player]
+	if not session or session.closing or (session.data.BoxKeys[boxId] or 0) < 1 then
+		return false, false
+	end
+	local applied = PlayerData.Update(player, function(data)
+		data.BoxKeys[boxId] -= 1
+	end)
+	if not applied then
+		return false, false
+	end
+	return true, save(player)
 end
 
 Players.PlayerAdded:Connect(load)

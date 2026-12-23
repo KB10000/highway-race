@@ -463,24 +463,6 @@ local Vehicles: { [string]: Vehicle } = {
 			Induction = "TwinTurbo",
 		},
 	}),
-	MercC63 = makeCar({
-		Name = "Mersedez C63 AMV",
-		Tier = 3,
-		Price = 55000, -- was 42000 (2026-11-17 economy pass, see Abdur/Dev/EconomySim)
-		Stars = 4,
-		Engine = "V8",
-		Skin = "SportSedan",
-		Blurb = "Hand-built 6.2 NA V8 (M156). Thunder on every downshift.",
-		Real = {
-			Hp = 451,
-			Torque = 443,
-			ZeroTo60 = 4.2,
-			TopMph = 155,
-			Drive = "RWD",
-			EngineName = "6.2L NA V8 (M156)",
-			Induction = "NA",
-		},
-	}),
 	AvdiRS3 = makeCar({
 		Name = "Avdi RS3",
 		Tier = 3,
@@ -802,7 +784,7 @@ local SEATS: { [string]: number } = {
 	BmvM3 = 5, -- BMW M3 Competition sedan, 2+3
 	Suprema = 2, -- 2-seater
 	MercK63Coupe = 4, -- K63 S coupe, 2+2
-	MercC63 = 5, -- C63 AMG sedan W204, 2+3
+
 	AvdiRS3 = 5, -- Audi RS3 sedan, 2+3
 	Porshe991 = 4, -- 992 Turbo S, 2+2
 	CorvettZR1 = 2, -- Corvette Z06 C8, 2
@@ -921,14 +903,6 @@ local CarConfig = {
 			Start = "rbxassetid://71203873698581",
 		},
 		MercK63Coupe = {
-			IdleRpm = 700,
-			RedlineRpm = 7200,
-			StockPops = 0.35,
-			Idle = "rbxassetid://123747834364694",
-			Cruise = "rbxassetid://94411490626014",
-			Start = "rbxassetid://125940760305831",
-		},
-		MercC63 = {
 			IdleRpm = 700,
 			RedlineRpm = 7200,
 			StockPops = 0.35,
@@ -1207,8 +1181,8 @@ local CarConfig = {
 		ApproachExtra = 14, -- on top of PerPlayer (26 -> 40 cars in the window)
 		ApproachOncomingShare = 0.5, -- boosted spawns: share on the oncoming carriageway (normal 0.4)
 		ApproachGlobalMax = 200, -- boost stops spawning here, under GlobalMax, leaving room for city traffic
-		MinGap = 70, -- studs between cars in the same lane
-		PlayerClearance = 90, -- never spawn this close to a player car
+		MinGap = 76, -- studs between cars in the same lane (was 70; real-size cars are ~5 studs longer)
+		PlayerClearance = 96, -- never spawn this close to a player car (was 90; real-size cars)
 		Colors = {
 			Color3.fromRGB(120, 120, 125),
 			Color3.fromRGB(200, 200, 205),
@@ -1410,6 +1384,11 @@ local CarConfig = {
 
 		Chase = { Distance = 20, Height = 6.5, LookAhead = 30, LookHeight = 2, Swing = 4 }, -- loose, swings through turns
 		Outside = { Distance = 15, Height = 5, LookAhead = 25, LookHeight = 2.5, Swing = 14 }, -- tight, locked behind
+		-- Longer cars sit further back in the outside views (2026-12-16: Abdur's real-size cars are
+		-- ~19 studs long, the views were set up for ~14). Length from the car's Hitbox.
+		LengthRef = 14, -- studs: cars this long or shorter use the numbers above as they are
+		LengthDistance = 0.7, -- extra studs of camera distance per stud of length over LengthRef
+		LengthHeight = 0.15, -- extra studs of camera height per stud over LengthRef
 
 		BaseFov = 70,
 		SpeedFov = 24, -- extra FOV at top speed (the "warp")

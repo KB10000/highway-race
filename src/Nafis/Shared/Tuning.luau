@@ -294,7 +294,7 @@ local LAYOUTS: { [string]: { [string]: number } } = {
 	BmvM3 = { Downpipe = 2, SecondaryCat = 2, MidPipe = 1, Resonator = 1, Muffler = 2 },
 	Suprema = { Downpipe = 1, SecondaryCat = 1, MidPipe = 1, Resonator = 1, Muffler = 1 },
 	MercK63Coupe = { Downpipe = 2, SecondaryCat = 2, MidPipe = 1, Resonator = 2, Muffler = 2 },
-	MercC63 = { Downpipe = 2, SecondaryCat = 2, MidPipe = 1, Resonator = 2, Muffler = 2 },
+
 	AvdiRS3 = { Downpipe = 1, SecondaryCat = 1, MidPipe = 1, Resonator = 1, Muffler = 2 },
 	Porshe991 = { Downpipe = 2, SecondaryCat = 2, Muffler = 2 },
 	CorvettZR1 = { Headers = 2, PrimaryCat = 2, Muffler = 1 },

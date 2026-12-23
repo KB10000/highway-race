@@ -6,7 +6,7 @@
 --
 -- Death causes (Abdur 2026-11-25: "DEATH BY <cause>" before respawning): every death sets
 -- Player attributes DeathBy ("MISSILE", "POLICE", "UFO LASER", "SPIKES", "CRASH" ...) and
--- DeathByAt (server time) just before the driver dies, for Client/Hud's death card. A
+-- DeathByAt (server time) just before the driver dies, for the local Aftermath camera. A
 -- weapon kill names its weapon; any other death names the latest hazard noted in the last
 -- NOTE_WINDOW seconds (a weapon hit, a spike strip, a crash).
 
@@ -31,7 +31,7 @@ local function damageOf(car: Model): number
 	return tonumber(car:GetAttribute("Damage")) or 0
 end
 
--- Names what is about to kill `player` (read by Client/Hud's DEATH BY card).
+-- Names what is about to kill `player` (read by the driver's Aftermath camera).
 function Lethal.MarkDeath(player: Player, cause: string)
 	player:SetAttribute(Names.Attributes.DeathBy, cause)
 	player:SetAttribute(Names.Attributes.DeathByAt, workspace:GetServerTimeNow())
@@ -87,11 +87,16 @@ end
 
 -- Any other death (wrecked and blown up, fell off, reset): name the latest noted hazard.
 local function watchCharacter(player: Player, character: Model)
+	-- A short respawn must not carry over an old spike or weapon hit.
+	notes[player] = nil
+	player:SetAttribute(Names.Attributes.DeathByAt, nil)
+	player:SetAttribute(Names.Attributes.DeathBy, nil)
 	local humanoid = character:WaitForChild("Humanoid", 10)
 	if not humanoid or not humanoid:IsA("Humanoid") then
 		return
 	end
 	humanoid.Died:Connect(function()
+		if player.Character ~= character then return end
 		local at = player:GetAttribute(Names.Attributes.DeathByAt)
 		if typeof(at) == "number" and workspace:GetServerTimeNow() - at < 1 then
 			return -- already named (weapon kill, abduction)

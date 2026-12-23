@@ -25,6 +25,8 @@ export type Product = {
 	Keys: number?, -- how many keys for that box
 }
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local BoxTiers = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("BoxTiers"))
 local Store = {}
 
 -- Perks. Cash multipliers apply only to cash EARNED by playing (Contract.AwardCash with
@@ -70,6 +72,40 @@ Store.Products = {
 		Keys = 1,
 	},
 }
+
+-- The boxes panel shows the individual odds and checks eligibility before offering a key.
+-- A receipt only adds the key. Opening it is a separate, server-authorized action.
+local tierKeys = { "CrownBox", "ZenithBox", "CrownCrate", "ZenithCrate", "CrownCan", "ZenithCan" }
+local function usableId(raw: any): number
+	if typeof(raw) == "number" and raw > 0 and raw < 2 ^ 53 and raw % 1 == 0 then
+		return raw
+	end
+	return 0
+end
+
+local uses: { [number]: number } = {}
+for _, product in Store.Products do
+	uses[product.Id] = (uses[product.Id] or 0) + 1
+end
+for _, id in tierKeys do
+	local productId = usableId(BoxTiers.Products[id])
+	uses[productId] = (uses[productId] or 0) + 1
+end
+for _, id in tierKeys do
+	local productId = usableId(BoxTiers.Products[id])
+	if productId > 0 and uses[productId] ~= 1 then
+		warn(`[Store] Duplicate product ID for {id}. This key is disabled.`)
+		productId = 0
+	end
+	table.insert(Store.Products :: { Product }, {
+		Key = id,
+		Id = productId,
+		Name = id .. " Key",
+		Blurb = "One Legendary or higher key. See Boxes for the complete reward odds.",
+		Box = id,
+		Keys = 1,
+	})
+end
 
 function Store.ProductById(id: number): Product?
 	for _, product in Store.Products :: { Product } do

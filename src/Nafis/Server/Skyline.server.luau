@@ -157,14 +157,21 @@ for _, d in DISTRICTS do
 					part.CanTouch = false
 				end
 			end
-			-- Invisible collider round the base so cars can't drive into the facade.
+			-- Protect the full height, including the roof, with one hull per tower.
 			local collider = Instance.new("Part")
 			collider.Name = "Collider"
 			collider.Anchored = true
 			collider.Transparency = 1
 			collider.CastShadow = false
-			collider.Size = Vector3.new(size.X, 400, size.Z)
-			collider.CFrame = tower:GetBoundingBox() * CFrame.new(0, -size.Y / 2 + 200, 0)
+			local centre, bounds = tower:GetBoundingBox()
+			if template.Name == "Drum" then
+				collider.Shape = Enum.PartType.Cylinder
+				collider.Size = Vector3.new(bounds.Y, bounds.X, bounds.Z)
+				collider.CFrame = centre * CFrame.Angles(0, 0, math.pi/2)
+			else
+				collider.Size = bounds
+				collider.CFrame = centre
+			end
 			collider.Parent = tower
 			tower.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 			tower:SetAttribute("Owner", "Nafis")

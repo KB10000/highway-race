@@ -168,27 +168,63 @@ local ADS = {
 	},
 }
 
-local screens: { { label: TextLabel, sub: TextLabel, frame: Frame, offset: number } } = {}
+type Screen = { gui: SurfaceGui, label: TextLabel, sub: TextLabel, frame: Frame, offset: number, ticker: boolean }
+local screens: { [BasePart]: Screen } = {}
+local AD_SECONDS = 12
+local fade = TweenInfo.new(1.2, Enum.EasingStyle.Sine)
 
-local function setupScreen(part: BasePart, offset: number, fixedFace: Enum.NormalId?)
-	local face = fixedFace or Enum.NormalId.Front
-	-- Pick the face pointing most away from the building's centre (the visible side).
-	local model = part:FindFirstAncestorOfClass("Model")
-	if model and not fixedFace then
-		local centre = model:GetPivot().Position
-		local best = -math.huge
-		for _, normal in Enum.NormalId:GetEnumItems() do
-			local world = part.CFrame:VectorToWorldSpace(Vector3.FromNormalId(normal))
-			-- Horizontal only: the pivot is at street level, so the height difference would
-			-- otherwise pick the screen's top face.
-			local outward = (part.Position - centre) * Vector3.new(1, 0, 1)
-			local score = if outward.Magnitude > 0.01 then world:Dot(outward.Unit) else 0
-			if score > best then
-				best, face = score, normal
-			end
+-- A tower, or both sides of a roadside board, cycle together. Using position keeps
+-- the schedule stable when the same structure streams back into view.
+local function phase(position: Vector3): number
+	return (math.round(position.X) * 31 + math.round(position.Z) * 17) % 131
+end
+
+local function updateScreen(screen: Screen, now: number, initial: boolean)
+	local slot = math.floor((now + screen.offset * 2.7) / AD_SECONDS)
+	local ad = ADS[(slot + screen.offset) % #ADS + 1]
+	local title = if screen.ticker then ad.line else ad.brand
+	if not initial and screen.label.Text == title then
+		return
+	end
+	screen.label.Text = title
+	screen.sub.Text = ad.line
+	if initial then
+		-- Finish the first frame before the GUI is visible. Never fade from default white.
+		screen.frame.BackgroundColor3 = ad.bg
+		screen.label.TextColor3 = ad.fg
+		screen.sub.TextColor3 = ad.fg
+	else
+		TweenService:Create(screen.frame, fade, { BackgroundColor3 = ad.bg }):Play()
+		TweenService:Create(screen.label, fade, { TextColor3 = ad.fg }):Play()
+		if screen.sub.Visible then
+			TweenService:Create(screen.sub, fade, { TextColor3 = ad.fg }):Play()
+		end
+	end
+end
+
+local function setupScreen(part: BasePart, offset: number, outward: Vector3)
+	local previous = screens[part]
+	if previous and previous.gui.Parent == part then
+		return
+	end
+	local old = part:FindFirstChild("CityAd")
+	if old and old:IsA("SurfaceGui") then
+		old:Destroy()
+	end
+	-- Use the broad, outward side even if the mesh was rotated on import.
+	local face = Enum.NormalId.Front
+	local best = -math.huge
+	local size = part.Size
+	for _, normal in Enum.NormalId:GetEnumItems() do
+		local axis = Vector3.FromNormalId(normal)
+		local world = part.CFrame:VectorToWorldSpace(axis)
+		local score = world:Dot(outward) / math.abs(size:Dot(axis))
+		if score > best then
+			best, face = score, normal
 		end
 	end
 	local gui = Instance.new("SurfaceGui")
+	gui.Name = "CityAd"
 	gui.Face = face
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = 12
@@ -215,39 +251,42 @@ local function setupScreen(part: BasePart, offset: number, fixedFace: Enum.Norma
 	sub.FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium)
 	sub.TextScaled = true
 	sub.Parent = frame
+	local ticker = part.Name == "Ticker"
+	if ticker or part.Name == "ScreenFront" then
+		-- On the main display, the ticker directly below carries the slogan.
+		sub.Visible = false
+		label.Size = UDim2.fromScale(0.90, 0.75)
+		label.Position = UDim2.fromScale(0.05, 0.125)
+	end
+	local screen = { gui = gui, label = label, sub = sub, frame = frame, offset = offset, ticker = ticker }
+	updateScreen(screen, workspace:GetServerTimeNow(), true)
+	screens[part] = screen
 	gui.Parent = part
-	table.insert(screens, { label = label, sub = sub, frame = frame, offset = offset })
 end
 
--- Each screen keeps an ad AD_SECONDS and switches on its own clock (offset by its index), so
--- the screens around you never all change at once; the switch is a slow fade, not a jump.
--- (2026-11-24: every screen flipping together every 7 s read as a wall of flashes.)
-local AD_SECONDS = 12
-local FADE_SECONDS = 1.2
 local function showAds()
-	local now = os.clock()
-	for _, screen in screens do
-		if not screen.frame.Parent or not screen.frame.Parent.Parent then
-			continue
-		end
-		local slot = math.floor((now + screen.offset * 2.7) / AD_SECONDS)
-		local ad = ADS[(slot + screen.offset) % #ADS + 1]
-		if screen.label.Text ~= ad.brand then
-			screen.label.Text = ad.brand
-			screen.sub.Text = ad.line
-			local fade = TweenInfo.new(FADE_SECONDS, Enum.EasingStyle.Sine)
-			TweenService:Create(screen.frame, fade, { BackgroundColor3 = ad.bg }):Play()
-			TweenService:Create(screen.label, fade, { TextColor3 = ad.fg }):Play()
-			TweenService:Create(screen.sub, fade, { TextColor3 = ad.fg }):Play()
+	local now = workspace:GetServerTimeNow()
+	for part, screen in screens do
+		if not part:IsDescendantOf(workspace) or screen.gui.Parent ~= part then
+			screens[part] = nil
+			screen.gui:Destroy()
+		else
+			updateScreen(screen, now, false)
 		end
 	end
 end
 
-local screenCount = 0
+-- ScreenFrames is one backing mesh spanning several panels. Rendering an ad
+-- across its bounding box covers the real displays and fights them at distance.
+local panels = { ScreenFront = true, ScreenLeft = true, ScreenRight = true, Ticker = true }
 local function setupBuilding(part: Instance)
-	if part:IsA("BasePart") and (part.Name:sub(1, 6) == "Screen" or part.Name == "Ticker") then
-		screenCount += 1
-		setupScreen(part, screenCount)
+	if not part:IsA("BasePart") or not panels[part.Name] then
+		return
+	end
+	local tower = part:FindFirstAncestorOfClass("Model")
+	if tower then
+		local centre = tower:GetPivot().Position
+		setupScreen(part, phase(centre), (part.Position - centre) * Vector3.new(1, 0, 1))
 	end
 end
 
@@ -264,14 +303,38 @@ watch("TrafficLight", setupLight)
 watch("HighwaySign", setupExitSign)
 watch("RouteShield", setupShield)
 watch("StreetSign", setupStreetSign)
--- Roadside billboards: one ad face looking at the approaching traffic (the part's Front).
-watch("Billboard", function(model)
-	local face = model:FindFirstChild("ScreenFace", true)
-	if face and face:IsA("BasePart") then
-		screenCount += 1
-		setupScreen(face, screenCount, Enum.NormalId.Front)
+-- The front sheet and thick back plate are separate. Use their actual positions
+-- to pick the two exposed surfaces instead of assuming mesh Front faces traffic.
+local pending: { [Instance]: RBXScriptConnection } = {}
+local function stopWaiting(model: Instance)
+	local connection = pending[model]
+	if connection then
+		connection:Disconnect()
+		pending[model] = nil
 	end
-end)
+end
+
+local function setupBoard(model: Instance)
+	local front = model:FindFirstChild("ScreenFace", true)
+	-- The city uses Frame. The open highway model calls the same plate Back.
+	local back = model:FindFirstChild("Back", true) or model:FindFirstChild("Frame", true)
+	if front and front:IsA("BasePart") and back and back:IsA("BasePart") then
+		local offset = phase(front.Position)
+		local outward = front.Position - back.Position
+		setupScreen(front, offset, outward)
+		setupScreen(back, offset, -outward)
+	end
+	-- Child meshes can stream out independently while the tagged model remains.
+	if not pending[model] then
+		pending[model] = model.DescendantAdded:Connect(function(child)
+			if child:IsA("BasePart") and (child.Name == "ScreenFace" or child.Name == "Back" or child.Name == "Frame") then
+				setupBoard(model)
+			end
+		end)
+	end
+end
+CollectionService:GetInstanceRemovedSignal("Billboard"):Connect(stopWaiting)
+watch("Billboard", setupBoard)
 
 -- Screens live inside BillboardTower models (Workspace.Nafis.City.Buildings).
 task.spawn(function()

@@ -34,6 +34,8 @@ type State = {
 	fov: number,
 	roll: number, -- degrees
 	pullback: number, -- studs
+	lengthDistance: number, -- extra camera distance for long cars (studs)
+	lengthHeight: number, -- extra camera height for long cars (studs)
 	heading: CFrame, -- smoothed yaw, outside views only
 	dip: number, -- smoothed brake load (CarController's BrakeLoad): the nose dips under braking
 	boost: number, -- 0..1, smoothed: nitro burning
@@ -103,6 +105,14 @@ local function currentMode(): string
 end
 
 local stopCamera: () -> ()
+
+local function cabinGlass(car: Model, inside: boolean)
+	if car:GetAttribute("VehicleId") ~= "MercK63Coupe" and car:GetAttribute("VehicleId") ~= "AvdiRS3" then return end
+	local glass = car:FindFirstChild("Glass")
+	if glass and glass:IsA("BasePart") then
+		glass.LocalTransparencyModifier = if inside then 0.86 else 0
+	end
+end
 
 local function update(dt: number)
 	local current = state
@@ -199,8 +209,8 @@ local function update(dt: number)
 			+ Vector3.new(0, view.LookHeight - BRAKE_DIP * current.dip, 0)
 		local offset = Vector3.new(
 			0,
-			view.Height - BRAKE_DIP * 0.3 * current.dip + C.NitroLift * boost,
-			view.Distance + current.pullback + C.NitroPullback * boost
+			view.Height + current.lengthHeight - BRAKE_DIP * 0.3 * current.dip + C.NitroLift * boost,
+			view.Distance + current.lengthDistance + current.pullback + C.NitroPullback * boost
 		)
 		-- Free look orbits the camera round the car (yaw), and up / down (pitch).
 		local orbit = current.heading * CFrame.Angles(0, lookYaw, 0) * CFrame.Angles(-lookPitch, 0, 0)
@@ -218,7 +228,15 @@ local function update(dt: number)
 	else
 		local size = body.Size
 		local eye: Vector3
-		if mode == "Dashboard" then
+		if current.car:GetAttribute("VehicleId") == "AvdiRS3" then
+			-- The generic eye position is behind the Avdi's integral head restraint.
+			local mount = if mode == "Dashboard" then Vector3.new(0, 2.55, -3.45) else Vector3.new(-1.376,2.37,.80)
+			eye = body.CFrame:PointToWorldSpace(mount)
+		elseif current.car:GetAttribute("VehicleId") == "MercK63Coupe" then
+			-- The detailed K63 interior sits above the generic collision chassis.
+			local mount = if mode == "Dashboard" then Vector3.new(0, 3.7, -3.6) else Vector3.new(-1.48, 3.34, 1.0)
+			eye = body.CFrame:PointToWorldSpace(mount)
+		elseif mode == "Dashboard" then
 			eye = (body.CFrame * CFrame.new(0, size.Y / 2 + 0.9, -size.Z / 2 + 2.5)).Position
 		else
 			-- First person: at the driver's eyes (the head scales with the driver).
@@ -230,12 +248,18 @@ local function update(dt: number)
 		local load = tonumber(current.car:GetAttribute("BrakeLoad")) or 0
 		current.dip = lerp(current.dip, load, smoothing(6, dt))
 		local pitch = math.rad(-C.InteriorPitchDegrees * accelRatio - 1.5 * current.dip)
+		if mode == "FirstPerson" and current.car:GetAttribute("VehicleId") == "MercK63Coupe" then
+			pitch -= math.rad(5)
+		elseif mode == "FirstPerson" and current.car:GetAttribute("VehicleId") == "AvdiRS3" then
+			pitch -= math.rad(11.55)
+		end
 		cframe = CFrame.lookAt(Vector3.zero, forward) + eye
 		-- Free look: turn the head (left / right, up / down).
 		cframe *= CFrame.Angles(0, lookYaw, 0) * CFrame.Angles(pitch + lookPitch, 0, 0)
 		setCharacterHidden(true, mode == "FirstPerson")
 	end
 
+	cabinGlass(current.car, mode == "Dashboard" or mode == "FirstPerson")
 	camera.CFrame = cframe * CFrame.new(shake) * CFrame.Angles(0, 0, math.rad(current.roll))
 end
 
@@ -257,8 +281,9 @@ function stopCamera()
 	if not current then
 		return
 	end
-	state = nil
+	cabinGlass(current.car, false)
 	CameraGuard.Reset()
+	state = nil
 	lookYaw, lookPitch = 0, 0
 	if lookDragging then
 		lookDragging = false
@@ -289,6 +314,10 @@ local function startCamera(humanoid: Humanoid, seat: VehicleSeat)
 	end
 
 	local vehicle = CarConfig.GetVehicle(car:GetAttribute("VehicleId"))
+	-- Real-size cars are longer: pull the outside views back to match (CarConfig.Camera.Length*).
+	local hitbox = car:FindFirstChild("Hitbox")
+	local length = if hitbox and hitbox:IsA("BasePart") then hitbox.Size.Z else body.Size.Z
+	local over = math.max(length - (C.LengthRef or length), 0)
 	state = {
 		car = car,
 		body = body,
@@ -301,6 +330,8 @@ local function startCamera(humanoid: Humanoid, seat: VehicleSeat)
 		boost = 0,
 		roll = 0,
 		pullback = 0,
+		lengthDistance = over * (C.LengthDistance or 0),
+		lengthHeight = over * (C.LengthHeight or 0),
 		dip = 0,
 		heading = CFrame.lookAt(Vector3.zero, flatForwardOf(body.CFrame)),
 	}
@@ -400,3 +431,6 @@ player.CharacterAdded:Connect(onCharacterAdded)
 if player.Character then
 	task.spawn(onCharacterAdded, player.Character)
 end
+
+
+

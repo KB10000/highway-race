@@ -433,7 +433,7 @@ function Scoring.Start()
 		addNitro(player, if pump then ScoringConfig.NitroPerTakedown else ScoringConfig.NitroPerSmash)
 		Scoring.SmashScored:Fire(player)
 	end)
-	Contract.CarJumped:Connect(function(player: Player, airTime: number, _distance: number)
+	Contract.CarJumped:Connect(function(player: Player, airTime: number, distance: number)
 		if not player.Parent or typeof(airTime) ~= "number" or airTime ~= airTime then
 			return
 		end
@@ -444,7 +444,7 @@ function Scoring.Start()
 		end
 		local run = getRun(player)
 		local shown
-		points, shown = heated(player, points, { string.format("%.1f s", seconds) })
+		points, shown = heated(player, points, { string.format("%.1f s", seconds), string.format("%d m traveled", math.round(distance * 0.28)) })
 		local cashedTotal, cashedCount = ScoreMath.addBonus(ScoringConfig, run, os.clock(), points)
 		tally(player, "Air", points)
 		announceCombo(player, cashedTotal, cashedCount)

@@ -56,7 +56,9 @@ local function take(state: State, part: Instance?)
 	if not part or not part:IsA("MeshPart") or state.joints[part] then
 		return
 	end
-	local corner = part:GetAttribute("WheelCorner")
+	-- The original Avdi export has independent hubs with the older RS3Corner name.
+	local rs3 = part:GetAttribute("RS3Corner")
+	local corner = part:GetAttribute("WheelCorner") or rs3
 	local offset = part:GetAttribute("HubOffset")
 	local radius = part:GetAttribute("RollRadius")
 	if typeof(corner) ~= "string" or typeof(offset) ~= "Vector3" or typeof(radius) ~= "number" then
@@ -83,7 +85,7 @@ local function take(state: State, part: Instance?)
 		weld = weld,
 		fixed = fixed,
 		front = string.sub(corner, 1, 1) == "F",
-		roll = part:GetAttribute("WheelRoll") ~= false,
+		roll = part:GetAttribute("WheelRoll") ~= false and not (rs3 and part.Name == "Calipers"),
 		hub = CFrame.new(hub),
 		rest = CFrame.new(-offset) * base.Rotation,
 	}
@@ -155,3 +157,4 @@ RunService:BindToRenderStep("AbdurSkinWheels", Enum.RenderPriority.Camera.Value 
 		end
 	end
 end)
+

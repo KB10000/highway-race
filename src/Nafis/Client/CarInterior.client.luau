@@ -81,6 +81,10 @@ end
 
 local function setup(car: Model, seat: VehicleSeat, humanoid: Humanoid)
 	teardown()
+	-- The K63 and RS3 already include a fitted dashboard, console, seats and steering wheel.
+	if car:GetAttribute("VehicleId") == "MercK63Coupe" or car:GetAttribute("VehicleId") == "AvdiRS3" then
+		return
+	end
 	local template = findTemplate()
 	local body = car.PrimaryPart
 	local character = humanoid.Parent :: Model
@@ -302,3 +306,4 @@ if player.Character then
 end
 
 RunService.RenderStepped:Connect(update)
+

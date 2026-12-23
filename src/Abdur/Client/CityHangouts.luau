@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 local TextChatService = game:GetService("TextChatService")
 
 local UiKit = require(script.Parent.UiKit)
+local Townsfolk = require(game:GetService("ReplicatedStorage"):WaitForChild("Abdur"):WaitForChild("Townsfolk"))
 local Quality = require(game:GetService("ReplicatedStorage"):WaitForChild("Abdur"):WaitForChild("Quality"))
 
 local CityHangouts = {}
@@ -124,6 +125,7 @@ local function seat(spot: Attachment, kind: string, budget: number): boolean
 			end
 		end
 	end
+	Townsfolk.Style(model, Quality.Get().low, spot.Name)
 	sitters[spot] = { model = model, spot = spot, kind = kind, nextLine = os.clock() + random:NextNumber(2, 8) }
 	return true
 end

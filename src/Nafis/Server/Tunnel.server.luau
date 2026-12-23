@@ -39,12 +39,14 @@ if not (segmentTemplate and portalTemplate) then
 end
 
 local root = workspace:WaitForChild("Nafis")
-local folder = Instance.new("Folder")
+-- Stream the paired shell and collision together so a fast approach never
+-- exposes the grass under the hill or lets a car cross an unloaded wall.
+local folder = Instance.new("Model")
+folder.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 folder.Name = "Tunnel"
 folder:SetAttribute("Owner", "Nafis")
 folder:SetAttribute("Start", START)
 folder:SetAttribute("End", FINISH)
-folder.Parent = root
 
 -- FBX imports arrive grey: finish them by part name.
 local LOOKS: { [string]: { color: Color3, material: Enum.Material } } = {
@@ -265,3 +267,5 @@ for _, side in { -1, 1 } do
 	end
 	terrain:FillWedge(wedge * CFrame.Angles(0, -math.pi / 2, 0), Vector3.new(length - 8, 35, 36), Enum.Material.Grass)
 end
+
+folder.Parent = root

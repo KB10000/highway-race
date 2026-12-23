@@ -609,10 +609,7 @@ function QuestClient.Start()
 			local w = if compact then 22 else 24
 			local lamp = frame({
 				Name = "Lamp",
-				Position = UDim2.fromOffset(
-					(if compact then 10 else 62) + (k - 1) * w,
-					if compact then 119 else artH + 122
-				),
+				Position = UDim2.fromOffset((if compact then 10 else 62) + (k - 1) * w, if compact then 119 else artH + 122),
 				Size = UDim2.fromOffset(w, if compact then 9 else 14),
 				ZIndex = 4,
 				Parent = root,
@@ -1146,11 +1143,7 @@ function QuestClient.Start()
 		local steps, late = 0, false
 		for _, r in lines do
 			local got, of = string.match(r.label, "(%d+) of (%d+)")
-			if
-				(got and got == of)
-				or string.find(r.label, "Time", 1, true)
-				or string.find(r.label, "Clean", 1, true)
-			then
+			if (got and got == of) or string.find(r.label, "Time", 1, true) or string.find(r.label, "Clean", 1, true) then
 				steps += 1
 			end
 			late = late or r.amount < 0
@@ -1277,12 +1270,15 @@ function QuestClient.Start()
 		text(
 			y,
 			16,
-			`Time {clock(s.seconds)}   Top {s.topMph} mph   {s.nearMisses} near miss{if s.nearMisses == 1
-				then ""
-				else "es"}`,
+			`Time {clock(s.seconds)}   Top {s.topMph} mph   {s.nearMisses} near miss{if s.nearMisses == 1 then "" else "es"}`,
 			grey
 		)
-		text(y + 19, 16, `Wanted peak {s.wanted}   Streak {s.streak}{if s.xp then `   +{s.xp} XP` else ""}`, grey)
+		text(
+			y + 19,
+			16,
+			`Wanted peak {s.wanted}   Streak {s.streak}{if s.xp then `   +{s.xp} XP` else ""}`,
+			grey
+		)
 		task.delay(at, function()
 			if not card.Parent then
 				return
