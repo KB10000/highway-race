@@ -73,6 +73,21 @@ function M:Set(name: string, on: boolean)
 	for _, s in self.Spots[name] or {} do
 		s.Enabled = on
 	end
+	self:Lens()
+end
+
+function M:Lens()
+	local data = self.Rig.Lens
+	local p = data and self.Car:FindFirstChild(data.Part)
+	if not p or not p:IsA("BasePart") then
+		return
+	end
+	self.LensRest = self.LensRest or p.Transparency
+	local lit = false
+	for _, name in data.By do
+		lit = lit or self.Lit[name] == true
+	end
+	p.Transparency = if lit then data.Lit else self.LensRest
 end
 
 function M:Destroy()

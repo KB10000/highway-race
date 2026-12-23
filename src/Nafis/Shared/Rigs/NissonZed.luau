@@ -90,6 +90,8 @@ return {
 		Left = { Parts = { "Indicator_L", "MirrorSignal_L" }, Colour = rgb(255, 120, 10) },
 		Right = { Parts = { "Indicator_R", "MirrorSignal_R" }, Colour = rgb(255, 120, 10) },
 	},
+	-- Smoked lens over the tail lamps: clearer while they are lit.
+	Lens = { Part = "TailLens", Lit = 0.68, By = { "Running", "Brake" } },
 	-- Light thrown on the road (mirrored left / right). The tail ones sit behind the bumper and aim
 	-- away from it, so the number plate and exhaust tips stay their own colour.
 	Beams = {
@@ -115,14 +117,18 @@ return {
 		NeedleSweepDeg = 270, -- the needles are modelled at full scale
 		Strips = { "Ambient_Dash", "AmbientDoor_L", "AmbientDoor_R" },
 		NitroButton = "NitroButton",
-		-- Soft light at night: name, position, range, strength ("Ambient" ones take the player's colour).
+		-- Soft light at night, only while you look from inside (it would shine through the body
+		-- outside): position, range, strength. "Ambient" ones take the player's colour.
 		Glow = {
-			{ At = Vector3.new(-1.43, 3.5, -1.0), Range = 2.6, Brightness = 0.5, Colour = rgb(170, 200, 255) },
-			{ At = Vector3.new(0, 3.2, -0.5), Range = 2.6, Brightness = 0.45, Colour = rgb(170, 200, 255) },
-			{ At = Vector3.new(-1.5, 1.7, -2.4), Range = 2, Brightness = 0.5, Ambient = true },
-			{ At = Vector3.new(1.5, 1.7, -2.4), Range = 2, Brightness = 0.5, Ambient = true },
-			{ At = Vector3.new(-2.3, 3, 0.5), Range = 1.8, Brightness = 0.45, Ambient = true },
-			{ At = Vector3.new(2.3, 3, 0.5), Range = 1.8, Brightness = 0.45, Ambient = true },
+			{ At = Vector3.new(-1.43, 3.3, 0.3), Range = 6, Brightness = 1.3, Colour = rgb(190, 205, 235) },
+			{ At = Vector3.new(0.3, 3.3, 0.3), Range = 6, Brightness = 1.1, Colour = rgb(190, 205, 235) },
+			{ At = Vector3.new(1.7, 3.2, 0.3), Range = 5, Brightness = 0.8, Colour = rgb(190, 205, 235) },
+			{ At = Vector3.new(-1.5, 1.8, -1.8), Range = 5, Brightness = 1.6, Ambient = true },
+			{ At = Vector3.new(1.5, 1.8, -1.8), Range = 5, Brightness = 1.6, Ambient = true },
+			{ At = Vector3.new(-2.2, 3, 0.6), Range = 4, Brightness = 1.1, Ambient = true },
+			{ At = Vector3.new(2.2, 3, 0.6), Range = 4, Brightness = 1.1, Ambient = true },
 		},
+		Inside = { Min = Vector3.new(-3, 1.5, -3), Max = Vector3.new(3, 6, 4) }, -- the cabin
+		NightDim = { MirrorGlass_L = 0.25, MirrorGlass_R = 0.25 }, -- mirrors go dark with the street
 	},
 }

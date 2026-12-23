@@ -50,7 +50,7 @@ function M.Next()
 end
 
 function M.new(car: Model, rig: any, holder: BasePart)
-	local self = setmetatable({ Car = car, Rig = rig, Lights = {}, Night = 0, T = 0 }, M) :: any
+	local self = setmetatable({ Car = car, Rig = rig, Holder = holder, Lights = {}, Dim = {}, Night = 0, T = 0 }, M) :: any
 	for _, g in rig.Cockpit.Glow do
 		local a = Instance.new("Attachment")
 		a.Name, a.Position, a.Parent = "RigGlow", g.At, holder
@@ -58,6 +58,13 @@ function M.new(car: Model, rig: any, holder: BasePart)
 		l.Range, l.Shadows, l.Enabled, l.Color = g.Range, false, false, g.Colour or Color3.new(1, 1, 1)
 		l.Parent = a
 		table.insert(self.Lights, { light = l, data = g, at = a })
+	end
+	for name, dim in rig.Cockpit.NightDim or {} do
+		local p = car:FindFirstChild(name)
+		local skin = p and p:FindFirstChildOfClass("SurfaceAppearance")
+		if skin then
+			table.insert(self.Dim, { skin = skin, rest = skin.Color, dim = dim })
+		end
 	end
 	local button = car:FindFirstChild(rig.Cockpit.NitroButton)
 	if button and button:IsA("BasePart") then
@@ -67,6 +74,17 @@ function M.new(car: Model, rig: any, holder: BasePart)
 		self.Button = l
 	end
 	return self
+end
+
+-- Is the camera in the cabin?
+function M:Inside(): boolean
+	local box = self.Rig.Cockpit.Inside
+	local camera = workspace.CurrentCamera
+	if not box or not camera then
+		return true
+	end
+	local p = self.Holder.CFrame:PointToObjectSpace(camera.CFrame.Position)
+	return p.X > box.Min.X and p.X < box.Max.X and p.Y > box.Min.Y and p.Y < box.Max.Y and p.Z > box.Min.Z and p.Z < box.Max.Z
 end
 
 function M:Update(dt: number, isNight: boolean, active: boolean, amount: number)
@@ -81,9 +99,14 @@ function M:Update(dt: number, isNight: boolean, active: boolean, amount: number)
 			p.Color = if level > 0 then Color3.new(colour.R * level, colour.G * level, colour.B * level) else Color3.fromRGB(20, 20, 22)
 		end
 	end
+	for _, d in self.Dim do
+		local k = 1 + (d.dim - 1) * self.Night
+		d.skin.Color = Color3.new(d.rest.R * k, d.rest.G * k, d.rest.B * k)
+	end
+	local inside = self:Inside()
 	for _, g in self.Lights do
 		local strength = if g.data.Ambient then level else 1
-		g.light.Enabled = self.Night > 0.03 and strength > 0
+		g.light.Enabled = inside and self.Night > 0.03 and strength > 0
 		g.light.Brightness = g.data.Brightness * self.Night * strength
 		if g.data.Ambient then
 			g.light.Color = colour
@@ -97,6 +120,9 @@ end
 function M:Destroy()
 	for _, g in self.Lights do
 		g.at:Destroy()
+	end
+	for _, d in self.Dim do
+		d.skin.Color = d.rest
 	end
 	if self.Button then
 		self.Button:Destroy()
