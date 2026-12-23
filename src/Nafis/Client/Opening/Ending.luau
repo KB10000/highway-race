@@ -125,23 +125,23 @@ function Ending.Hide(ctx: any, result: any)
 		return { eye = world:At(s + 24, x - 11, 2).Position, look = world:At(s, x, 2.6).Position, fov = 44, shake = 0.2 }
 	end)
 	film:Shot(3.3, function(u) -- every mirror, holding their breath
-		return { eye = ctx.cabin(0.1 - 0.2 * u, 4.15, -1.25), look = ctx.cabin(-1.4, 3.7, 0.7), fov = 48 - 3 * u, shake = 0.03, amb = 4 }
+		return { eye = ctx.cabin(0.1 - 0.2 * u, 4.15, -1.25), look = ctx.cabin(-1.4, 3.7, 0.7), fov = 48 - 3 * u, shake = 0.03, amb = 2.1 }
 	end, { inside = true, face = true })
 	film:Shot(7.4, function(u) -- nothing. A parked car on an empty street
 		return { eye = P(46 - 5 * u, -17, 2.2), look = P(0, 0, 3), fov = 36 - 3 * u, shake = 0.08, rim = 0.7, light = 0.3 }
 	end)
 	film:Shot(11.8, function(u) -- breathe out
-		return { eye = ctx.cabin(-0.35 - 0.1 * u, 4.1, -1.15), look = ctx.cabin(-1.42, 3.72, 0.7), fov = 44 - 4 * u, shake = 0.03, amb = 4 }
+		return { eye = ctx.cabin(-0.35 - 0.1 * u, 4.1, -1.15), look = ctx.cabin(-1.42, 3.72, 0.7), fov = 44 - 4 * u, shake = 0.03, amb = 2.1 }
 	end, { inside = true, face = true })
 	film:Shot(14.6, function(u) -- far down the road, a light that was not there before
 		return { eye = P(-19 - 2 * u, -5.5, 3.1), look = P(60, 6, 9 + 3 * u), fov = 44 - 5 * u, shake = 0.06, rim = 0.5, light = 0.25 }
 	end)
 	film:Shot(18.7, function(u) -- it went by. It went by...
-		return { eye = ctx.cabin(-0.42 - 0.1 * u, 3.92, -0.5), look = ctx.cabin(-1.42, 3.92, 0.65), fov = 50 - 7 * u, shake = 0.02, amb = 3 }
+		return { eye = ctx.cabin(-0.42 - 0.1 * u, 3.92, -0.5), look = ctx.cabin(-1.42, 3.92, 0.65), fov = 50 - 7 * u, shake = 0.02, amb = 1.9 }
 	end, { inside = true, face = true })
 	film:Shot(20.4, function(u, t) -- white, from inside: they have been seen
-		ctx.flood(0.5 * math.clamp((t - 20.4) / 0.12, 0, 1))
-		return { eye = ctx.cabin(-0.3 - 0.1 * u, 4.15, -1.3), look = ctx.cabin(-1.42, 3.8, 0.7), fov = 54 - 6 * u, shake = 0.35, light = 0.5, amb = 3 }
+		ctx.flood(0.22 * math.clamp((t - 20.4) / 0.12, 0, 1))
+		return { eye = ctx.cabin(-0.3 - 0.1 * u, 4.15, -1.3), look = ctx.cabin(-1.42, 3.8, 0.7), fov = 54 - 6 * u, shake = 0.35, light = 0.5, amb = 1.9 }
 	end, { inside = true, face = true })
 	film:Shot(21.5, function(u)
 		return { eye = P(17 - 3 * u, -10, 1.3), look = P(0, 0, 3.6 + 9 * u), fov = 48 + 12 * u, shake = 0.45, rim = 0.8, light = 0.3 }
@@ -321,7 +321,7 @@ function Ending.Capture(ctx: any, result: any)
 	local t = 0
 	ctx.lens.source = function(dt: number)
 		t += dt
-		follow = follow:Lerp(body.Position, math.min(dt * 7, 1))
+		follow = follow:Lerp(body.Position, math.min(dt * 24, 1))
 		local k = 1 - (1 - math.clamp(t / 0.9, 0, 1)) ^ 3
 		local goal = CFrame.lookAt(follow + world:At(where.s, 0, 0):VectorToWorldSpace(Vector3.new(side * 13, 4.2 - t * 0.4, -13 + t * 4)), follow)
 		local cf = start:Lerp(goal, k)
@@ -407,7 +407,7 @@ function Ending.Capture(ctx: any, result: any)
 			for _, reach in { 1, 0.72 } do
 				if room(side * 14 * sx * reach) then
 					table.insert(lows, function(u: number): Vector3
-						return P((31 - 4 * u) * ahead * reach, side * 14 * sx * reach, if result.still then 7.5 else 1.6) -- (they come past it on that side: over their roofs)
+						return P((31 - 4 * u) * ahead * reach, side * 14 * sx * reach, if result.still then 11 else 1.6) -- (they come past it on that side: over their roofs)
 					end)
 				end
 			end
@@ -452,11 +452,11 @@ function Ending.Capture(ctx: any, result: any)
 	end)
 	-- The driver. Left, right, behind: no way out.
 	film:Shot(3.1, function(u)
-		return { eye = ctx.cabin(0.05 - 0.25 * u, 4.15, -1.25), look = ctx.cabin(-1.42, 3.68, 0.65), fov = 48 - 5 * u, shake = 0.08, amb = 3.6, tint = 0.85 }
+		return { eye = ctx.cabin(0.05 - 0.25 * u, 4.15, -1.25), look = ctx.cabin(-1.42, 3.68, 0.65), fov = 48 - 5 * u, shake = 0.08, amb = 2.2, tint = 0.85 }
 	end, { inside = true, face = true })
 	if ctx.driver then -- the hands come off the wheel, the head goes down, red and blue
 		film:Shot(6, function(u)
-			return { eye = ctx.cabin(0.75 - 0.2 * u, 3.95, -0.75), look = ctx.cabin(-1.35, 3.45, 0.35), fov = 46 - 4 * u, shake = 0.04, amb = 3.2, tint = 1 }
+			return { eye = ctx.cabin(0.75 - 0.2 * u, 3.95, -0.75), look = ctx.cabin(-1.35, 3.45, 0.35), fov = 46 - 4 * u, shake = 0.04, amb = 2, tint = 1 }
 		end, { inside = true, face = true })
 	else
 		film:Shot(6, function(u)
@@ -520,7 +520,7 @@ function Ending.Capture(ctx: any, result: any)
 	ctx.lens.source = function()
 		local f = if shotNow then shotNow.fn(uNow, tNow, tNow) else nil
 		if f then
-			ctx.key(f.sun or 17, f.amb or 1.7)
+			ctx.key(f.sun or 17, f.amb or 2.5)
 			ctx.tint(f.tint or 0)
 		end
 		return f

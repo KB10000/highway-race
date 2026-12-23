@@ -180,10 +180,10 @@ function Film.Run(ctx: any): any
 	-- The beast.
 	film:Shot(10, function(u, _t, w)
 		-- Over the bonnet and up to the glass: who is driving this thing.
-		return { eye = cabin(0.1 - 0.9 * u, 5.15 - 0.25 * u, -8.2 + 3.7 * u), look = cabin(-1.35, 3.62, 0.6), fov = 34 - 3 * u, shake = 0.14, amb = 3 }
+		return { eye = cabin(0.1 - 0.9 * u, 5.15 - 0.25 * u, -8.2 + 3.7 * u), look = cabin(-1.35, 3.62, 0.6), fov = 34 - 3 * u, shake = 0.14, amb = 2.2 }
 	end, { face = true, glass = true })
 	film:Shot(11.45, function(u) -- the hand, the gear
-		return { eye = cabin(1.25 - 0.1 * u, 3.7, 0.35), look = cabin(-0.3, 2.8, -0.1), fov = 56, shake = 0.06, amb = 4 }
+		return { eye = cabin(1.25 - 0.1 * u, 3.7, 0.35), look = cabin(-0.3, 2.8, -0.1), fov = 56, shake = 0.06, amb = 2.4 }
 	end, { inside = true, face = true })
 	film:Shot(12, function() -- the foot
 		return { eye = cabin(-1.62, 2.5, -1.25), look = cabin(-1.13, 1.55, -2.45), fov = 66, shake = 0.05, amb = 14 }
@@ -209,11 +209,11 @@ function Film.Run(ctx: any): any
 	end)
 	-- Their light finds the driver's face; the mirror; the road again.
 	film:Shot(17.85, function(u)
-		return { eye = cabin(-0.15 - 0.15 * u, 4.12, -1.25), look = cabin(-1.42, 3.78, 0.7), fov = 42 - 5 * u, shake = 0.05, amb = 4, tint = 0.9 }
+		return { eye = cabin(-0.15 - 0.15 * u, 4.12, -1.25), look = cabin(-1.42, 3.78, 0.7), fov = 42 - 5 * u, shake = 0.05, amb = 2.4, tint = 0.9 }
 	end, { inside = true, face = true })
 	-- Over the shoulder: the gap, and the hands closing on the wheel.
 	film:Shot(19.1, function(u)
-		return { eye = cabin(0.1 - 0.1 * u, 4.4, 2.2 - 0.3 * u), look = cabin(-0.75, 3.7, -4), fov = 60 - 8 * u, shake = 0.07, amb = 3.6 }
+		return { eye = cabin(0.1 - 0.1 * u, 4.4, 2.2 - 0.3 * u), look = cabin(-0.75, 3.7, -4), fov = 60 - 8 * u, shake = 0.07, amb = 2.6 }
 	end, { inside = true, face = true })
 	-- Time stops. One long move: from the tail light, along the flank, past the mirror and the steel.
 	local function still(_u: number, t: number, w: number): any
@@ -227,7 +227,7 @@ function Film.Run(ctx: any): any
 	film:Shot(20.1, still)
 	-- Inside the second that will not pass: the eyes, steel either side of them.
 	film:Shot(21.35, function(u)
-		return { eye = cabin(-0.45 - 0.12 * u, 4.02, -0.42 + 0.1 * u), look = cabin(-1.42, 3.78, 0.6), fov = 44 - 7 * u, shake = 0.015, amb = 4.4, light = 0 }
+		return { eye = cabin(-0.45 - 0.12 * u, 4.02, -0.42 + 0.1 * u), look = cabin(-1.42, 3.78, 0.6), fov = 44 - 7 * u, shake = 0.015, amb = 2.6, light = 0 }
 	end, { inside = true, face = true })
 	film:Shot(22.75, still)
 	-- The drop.
@@ -235,7 +235,7 @@ function Film.Run(ctx: any): any
 		return { eye = Z(w, 25 + 10 * u, 3 - 5 * u, 1.7), look = Z(w, 0, 0, 2.6), fov = 48 + 10 * u, shake = 0.55 }
 	end)
 	film:Shot(25, function(u) -- through. One breath, and back to work
-		return { eye = cabin(-0.35 + 0.15 * u, 4.15, -1.2), look = cabin(-1.42, 3.72, 0.6), fov = 46, shake = 0.12, amb = 4, tint = 0.5 }
+		return { eye = cabin(-0.35 + 0.15 * u, 4.15, -1.2), look = cabin(-1.42, 3.72, 0.6), fov = 46, shake = 0.12, amb = 2.4, tint = 0.5 }
 	end, { inside = true, face = true })
 	film:Shot(25.9, function(_u, t, w) -- from the bridge, long lens, then under our feet
 		local past = math.clamp((t - 26.45) / 0.5, 0, 1)
@@ -268,6 +268,9 @@ function Film.Run(ctx: any): any
 	end, { inside = true })
 	film:Shot(35.4, function(u)
 		return { eye = cabin(-1.3, 4.0 - 0.08 * u, 0.42 - 0.12 * u), look = cabin(-0.98, 3.28, -0.3), fov = 50 - 7 * u, shake = 0.02, amb = 5.5 }
+	end, { inside = true, face = true })
+	film:Shot(36.08, function(u) -- pressed: and the seat comes up to meet them
+		return { eye = cabin(0.15 - 0.1 * u, 4.1, -1.3), look = cabin(-1.3, 3.6, 0.6), fov = 50 + 6 * u, shake = 0.1 + 0.3 * u, amb = 2.6, tint = 0.4 }
 	end, { inside = true, face = true })
 	-- One move, no cuts, all the way into the player's hands.
 	film:Shot(36.5, function(u, _t, w)
@@ -332,8 +335,9 @@ function Film.Run(ctx: any): any
 	film:Cue(9.9, function()
 		ctx.mood({ focus = 0.35, relief = 0.25, fear = 0 }) -- sure of it
 	end)
-	film:Cue(11.9, function()
+	film:Cue(11.97, function()
 		if ctx.driver then
+			ctx.expose(1.5) -- black shoes on a black floor
 			ctx.driver.foot = 0
 		end
 	end)
@@ -342,7 +346,8 @@ function Film.Run(ctx: any): any
 			ctx.driver.foot = 1.5
 		end
 	end)
-	film:Cue(12.5, function()
+	film:Cue(12.43, function()
+		ctx.expose(0.55)
 		if ctx.driver then
 			ctx.driver.foot = nil
 		end
@@ -371,7 +376,7 @@ function Film.Run(ctx: any): any
 	film:Cue(35.45, function()
 		ctx.act("press")
 	end)
-	film:Cue(36.05, function()
+	film:Cue(35.88, function()
 		ctx.act("nitro")
 	end)
 	film:Cue(18.9, function()
