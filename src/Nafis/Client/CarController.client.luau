@@ -1460,7 +1460,9 @@ local function step(dt: number)
 	local stats = current.stats
 	local dev = devDrive()
 	-- Nitro: ask the server to burn the tank; boost while it has some left.
-	local wantNitro = (if dev then dev.nitro else nitroHeld) and not current.wreckedAt
+	-- CockpitNitro: the N2O button on a detailed car's steering wheel (Client/CarRig).
+	local wantNitro = (if dev then dev.nitro else nitroHeld or Players.LocalPlayer:GetAttribute("CockpitNitro") == true)
+		and not current.wreckedAt
 	if wantNitro ~= nitroSent then
 		nitroSent = wantNitro
 		nitroRemote:FireServer(wantNitro)

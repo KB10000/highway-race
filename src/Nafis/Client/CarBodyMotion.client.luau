@@ -18,6 +18,7 @@ local RunService = game:GetService("RunService")
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
 local CarPhysicsMath = require(ReplicatedStorage.Nafis.CarPhysicsMath)
+local Rigs = require(ReplicatedStorage.Nafis:WaitForChild("Rigs"))
 
 local B = CarConfig.BodyMotion
 local player = Players.LocalPlayer
@@ -55,7 +56,8 @@ local function myCar(): Model?
 			and car:GetAttribute(Contract.Attributes.OwnerUserId) == player.UserId
 			and car.PrimaryPart
 		then
-			return car
+			-- Detailed cars move their own body and wheels (Client/CarRig).
+			return if Rigs.Get(car) then nil else car
 		end
 	end
 	return nil

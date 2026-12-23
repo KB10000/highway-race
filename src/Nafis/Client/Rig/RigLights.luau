@@ -1,0 +1,85 @@
+--!strict
+-- Every lamp of a rigged car, each on its own (data: rig.Lamps / rig.Beams). Neon hides behind a
+-- texture, so a lit lamp puts its SurfaceAppearance aside and an unlit one gets it back.
+local M = {}
+M.__index = M
+
+local BLINK = 0.36 -- seconds on, then off
+
+function M.blink(t: number): boolean
+	return t % (BLINK * 2) < BLINK
+end
+
+function M.new(car: Model, rig: any)
+	return setmetatable({ Car = car, Rig = rig, Lit = {}, Looks = {}, Spots = {}, Holder = nil }, M) :: any
+end
+
+-- `holder` is the body's carrier part (its CFrame is the layout origin). Only near cars get beams.
+function M:Beams(holder: BasePart?, shadows: boolean)
+	if holder == self.Holder then
+		return
+	end
+	for _, list in self.Spots do
+		for _, s in list do
+			if s.Parent then
+				s.Parent:Destroy()
+			end
+		end
+	end
+	self.Spots, self.Holder = {}, holder
+	if not holder then
+		return
+	end
+	for name, b in self.Rig.Beams do
+		self.Spots[name] = {}
+		for _, side in { -1, 1 } do
+			local at = Vector3.new(b.At.X * side, b.At.Y, b.At.Z)
+			local a = Instance.new("Attachment")
+			a.Name = "Rig" .. name
+			a.CFrame = CFrame.lookAt(at, at + b.Dir)
+			a.Parent = holder
+			local s = Instance.new("SpotLight")
+			s.Face = Enum.NormalId.Front
+			s.Range, s.Angle, s.Brightness, s.Color = b.Range, b.Angle, b.Brightness, b.Colour
+			s.Shadows = shadows and b.Shadows == true
+			s.Enabled = self.Lit[name] == true
+			s.Parent = a
+			table.insert(self.Spots[name], s)
+		end
+	end
+end
+
+function M:Set(name: string, on: boolean)
+	local lamp = self.Rig.Lamps[name]
+	if not lamp or self.Lit[name] == on then
+		return
+	end
+	self.Lit[name] = on
+	for _, partName in lamp.Parts do
+		local p = self.Car:FindFirstChild(partName)
+		if p and p:IsA("BasePart") then
+			local look = self.Looks[p]
+			if not look then
+				look = { Skin = p:FindFirstChildOfClass("SurfaceAppearance"), Colour = p.Color, Material = p.Material }
+				self.Looks[p] = look
+			end
+			if look.Skin then
+				look.Skin.Parent = if on then nil else p
+			end
+			p.Material = if on then Enum.Material.Neon else look.Material
+			p.Color = if on then lamp.Colour else look.Colour
+		end
+	end
+	for _, s in self.Spots[name] or {} do
+		s.Enabled = on
+	end
+end
+
+function M:Destroy()
+	for name in self.Rig.Lamps do
+		self:Set(name, false)
+	end
+	self:Beams(nil, false)
+end
+
+return M

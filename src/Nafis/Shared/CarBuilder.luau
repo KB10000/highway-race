@@ -84,6 +84,8 @@ local function attachSkin(model: Model, body: BasePart, cframe: CFrame, template
 	-- The hitbox: one tight invisible box around the main body shell (not mirrors,
 	-- wheels or spoilers), slightly inside it, so players can thread tiny gaps.
 	local shell = skin:FindFirstChild("Body")
+	-- Detailed cars (Shared/Rigs) come with finished glass.
+	local detailed = shell ~= nil and shell:GetAttribute("CarRig") ~= nil
 	local hitCFrame, hitSize
 	if shell and shell:IsA("BasePart") then
 		hitCFrame, hitSize = shell.CFrame, shell.Size
@@ -113,7 +115,7 @@ local function attachSkin(model: Model, body: BasePart, cframe: CFrame, template
 		part.CollisionGroup = CollisionGroups.Skin
 		if PAINTED_PARTS[part.Name] then
 			part.Color = color
-		elseif part.Name == "Glass" then
+		elseif part.Name == "Glass" and not detailed then
 			part.Transparency = 0.2
 			part.Reflectance = 0.15
 		elseif LIGHT_PARTS[part.Name] then

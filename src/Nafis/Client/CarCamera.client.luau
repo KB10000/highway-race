@@ -12,6 +12,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
+local Rigs = require(ReplicatedStorage.Nafis:WaitForChild("Rigs"))
 local Units = Contract.Units
 local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
 local CameraGuard = require(script.Parent.Parent:WaitForChild("Abdur"):WaitForChild("CameraGuard"))
@@ -107,6 +108,15 @@ end
 local stopCamera: () -> ()
 
 local function cabinGlass(car: Model, inside: boolean)
+	if Rigs.Get(car) then
+		for _, name in { "Glass", "GlassDoor_L", "GlassDoor_R", "GlassRear" } do
+			local pane = car:FindFirstChild(name)
+			if pane and pane:IsA("BasePart") then
+				pane.LocalTransparencyModifier = if inside then 0.8 else 0
+			end
+		end
+		return
+	end
 	if car:GetAttribute("VehicleId") ~= "MercK63Coupe" and car:GetAttribute("VehicleId") ~= "AvdiRS3" then return end
 	local glass = car:FindFirstChild("Glass")
 	if glass and glass:IsA("BasePart") then
@@ -228,7 +238,13 @@ local function update(dt: number)
 	else
 		local size = body.Size
 		local eye: Vector3
-		if current.car:GetAttribute("VehicleId") == "AvdiRS3" then
+		local rig = Rigs.Get(current.car)
+		local shell = rig and current.car:FindFirstChild(rig.Anchor.Part)
+		if rig and shell and shell:IsA("BasePart") then
+			-- Detailed cars name their own eye points, measured from the car itself.
+			local mount = if mode == "Dashboard" then rig.Cockpit.Dash else rig.Cockpit.Eye
+			eye = shell.CFrame:PointToWorldSpace(mount - rig.Anchor.At)
+		elseif current.car:GetAttribute("VehicleId") == "AvdiRS3" then
 			-- The generic eye position is behind the Avdi's integral head restraint.
 			local mount = if mode == "Dashboard" then Vector3.new(0, 2.55, -3.45) else Vector3.new(-1.376,2.37,.80)
 			eye = body.CFrame:PointToWorldSpace(mount)
@@ -248,7 +264,9 @@ local function update(dt: number)
 		local load = tonumber(current.car:GetAttribute("BrakeLoad")) or 0
 		current.dip = lerp(current.dip, load, smoothing(6, dt))
 		local pitch = math.rad(-C.InteriorPitchDegrees * accelRatio - 1.5 * current.dip)
-		if mode == "FirstPerson" and current.car:GetAttribute("VehicleId") == "MercK63Coupe" then
+		if mode == "FirstPerson" and rig then
+			pitch += math.rad(rig.Cockpit.EyePitch)
+		elseif mode == "FirstPerson" and current.car:GetAttribute("VehicleId") == "MercK63Coupe" then
 			pitch -= math.rad(5)
 		elseif mode == "FirstPerson" and current.car:GetAttribute("VehicleId") == "AvdiRS3" then
 			pitch -= math.rad(11.55)
