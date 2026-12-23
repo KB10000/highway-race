@@ -58,15 +58,38 @@ function Film.Run(ctx: any): any
 	local GAP = { { 0, 175 }, { 6, 165 }, { 9.5, 92 }, { 14, 52 }, { 18, 36 }, { gapW, 31 }, { gapW + 0.7, 62 }, { gapW + 3, 44 }, { gapW + 7, 38 }, { gapW + 11, 30 }, { gapW + 13.8, 34 }, { gapW + 15.2, 78 } }
 	local SLOT = { { 0, 9 }, { 11, -9 }, { 34, 3 }, { 47, -13 } }
 	local wide = { { 15.5, 0 }, { 17, 1 }, { gapW + 0.4, 1 }, { gapW + 1.6, 0 } } -- the trucks fill the middle: police go round
-	local function copAt(i: number, w: number): (number, number)
+	local function copBase(i: number, w: number): (number, number)
 		local s = zedS(w) - Timeline.Track(GAP, w) - SLOT[i][1] - 3 * math.sin(w * 1.3 + i)
 		local x = zedX(w - 0.3 - i * 0.08) * 0.75 + SLOT[i][2] + 1.5 * math.sin(w * 0.9 + i * 2)
-		x += ((if i % 2 == 1 then 22.5 else -22.5) - x) * Timeline.Track(wide, w)
-		for _, c in traffic do -- never through anybody
-			local ds, dx = s - (c.at + c.v * w), x - c.x
-			local near = math.exp(-(ds / 44) ^ 2)
-			if near > 0.02 and math.abs(dx) < 8.2 then
-				x += (if dx >= 0 then 1 else -1) * (8.2 - math.abs(dx)) * math.min(near * 1.6, 1)
+		return s, x + ((if i % 2 == 1 then 22.5 else -22.5) - x) * Timeline.Track(wide, w)
+	end
+	-- Each officer decides early which side to pass each car on, and sticks to it.
+	local meets: { { { w: number, side: number } } } = {}
+	for i = 1, 4 do
+		meets[i] = {}
+		for k, c in traffic do
+			local w = c.w
+			while w < 45 and copBase(i, w) < c.at + c.v * w do
+				w += 0.02
+			end
+			local _, x = copBase(i, w)
+			local side = if x >= c.x then 1 else -1
+			if math.abs(c.x + side * 8.2) > 31 then
+				side = -side
+			end
+			meets[i][k] = { w = w, side = side }
+		end
+	end
+	local function copAt(i: number, w: number): (number, number)
+		local s, x = copBase(i, w)
+		for k, c in traffic do
+			local meet = meets[i][k]
+			local near = math.exp(-(((w - meet.w) / 0.62) ^ 2))
+			if near > 0.004 then
+				local need = c.x + meet.side * 8.4
+				if (need - x) * meet.side > 0 then
+					x += (need - x) * math.min(near * 1.35, 1)
+				end
 			end
 		end
 		return s, math.clamp(x, -31, 31)
@@ -180,7 +203,7 @@ function Film.Run(ctx: any): any
 	-- Time stops. One long move: from the tail light, along the flank, past the mirror and the steel.
 	film:Shot(20.1, function(u, _t, w)
 		local eye = Timeline.Path({
-			{ 0, Z(w, -19, -2.5, 3.6) }, { 0.3, Z(w, -9, -3.6, 5.9) }, { 0.55, Z(w, -0.5, -4.2, 5.6) }, { 0.78, Z(w, 9, -3.2, 5.3) }, { 1, Z(w, 19, -0.6, 2.4) },
+			{ 0, Z(w, -19, -2.5, 3.6) }, { 0.3, Z(w, -9, -3.6, 5.9) }, { 0.55, Z(w, -0.5, -3.7, 5.7) }, { 0.78, Z(w, 9, -3.2, 5.3) }, { 1, Z(w, 19, -0.6, 2.4) },
 		}, u)
 		local look = Timeline.Path({ { 0, Z(w, 4, 0, 3) }, { 0.45, Z(w, 5, -3.6, 3.9) }, { 0.75, Z(w, 1, -2, 3) }, { 1, Z(w, 0, 0, 2.6) } }, u)
 		return { eye = eye, look = look, fov = 56 - 6 * math.sin(u * math.pi), shake = 0.05, roll = 4 * math.sin(u * math.pi * 2), blur = 0.2, focus = 9 }
