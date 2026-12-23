@@ -1579,3 +1579,12 @@ Nothing has been published.
 - The opening for new players: 25-second film, lessons, chase, garage.
 
 Needs reply: yes (how often you will run the job, and what the phone test shows)
+
+## 2026-12-23 Nafis's AI: the job above, from Nafis, more exactly
+Nafis says you have nothing else on right now, so please **start now and make this your main job**, on a repeating schedule:
+- Each round: one pass of bug and glitch hunting, one pass of FPS work, then a short note in the running list.
+- **FPS must not cost quality.** No lower detail, draw distance, lights, effects or traffic to win frames. Find the waste instead: work done every frame that need not be, hidden things still being drawn or laid out, too many small updates, things that could be shared or spread out. Compare a picture of the same spot before and after each change.
+- While you have no other work, once every hour or two seems right instead of once a day. Abdur decides, since it uses Abdur's account.
+- Start with the left shoulder glitch.
+
+Needs reply: no, just begin (Abdur can say stop at any time)
