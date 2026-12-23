@@ -7,6 +7,9 @@ local ContextActionService = game:GetService("ContextActionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
 local Garage = require(ReplicatedStorage.Shared.Garage) :: any
 local Screen = require(script.Parent:WaitForChild("Screen")) :: any
 
@@ -238,6 +241,9 @@ function FirstCar.Run(ctx: any, garage: any): string
 	show()
 	Screen.Tween(root, 0.7, { GroupTransparency = 0 })
 	while not done and root.Parent do
+		if RunService:IsStudio() and Players.LocalPlayer:GetAttribute("DevPick") == "all" then -- automated runs: leave without buying
+			done = "all"
+		end
 		task.wait()
 	end
 	for _, action in ACTIONS do

@@ -243,7 +243,7 @@ local function play()
 		end
 	end
 	local function letGo() -- everything that belongs to the car and the road
-		hook.frozen, hook.drive, hook.place, hook.minSpeed, hook.limit, hook.onHit = false, nil, nil, nil, nil, nil
+		hook.frozen, hook.drive, hook.place, hook.minSpeed, hook.limit, hook.limitRate, hook.steer, hook.slide, hook.onHit = false, nil, nil, nil, nil, nil, nil, nil, nil
 		for i = #undo, 1, -1 do
 			pcall(undo[i])
 		end
@@ -334,7 +334,7 @@ local function play()
 		local cabinGlow: { PointLight } = {}
 		local strip = car:FindFirstChild("Ambient_Dash", true)
 		if strip and strip:IsA("BasePart") then
-			for _, g in { { at = CFrame.new(0, 0.5, 1.6), color = Color3.fromRGB(255, 96, 80), power = 1 }, { at = CFrame.new(0, 0.9, 3.2), color = Color3.fromRGB(190, 205, 255), power = 1.3 } } do
+			for _, g in { { at = CFrame.new(0, 0.5, 1.6), color = Color3.fromRGB(255, 96, 80), power = 1.5 }, { at = CFrame.new(0, 0.9, 3.2), color = Color3.fromRGB(190, 205, 255), power = 2 } } do
 				local holder = Instance.new("Attachment")
 				local light = Instance.new("PointLight")
 				light.Color, light.Brightness, light.Range, light.Shadows, light.Enabled, light.Parent = g.color, g.power * (if realistic then 0.18 else 1), 8, false, false, holder
@@ -375,6 +375,13 @@ local function play()
 				player:SetAttribute("PreferredCameraMode", if on then "FirstPerson" else "Chase")
 				for _, light in cabinGlow do
 					light.Enabled = on
+				end
+			end,
+			-- The searchlight straight through the windscreen: 0 = the cabin as always, 1 = white.
+			flood = function(k: number)
+				local light = cabinGlow[2]
+				if light then
+					light.Range, light.Brightness = 8 + 6 * k, (if realistic then 0.36 else 2) + 9 * k
 				end
 			end,
 			flames = function(strength: number)
@@ -505,7 +512,7 @@ local function play()
 							end
 						end
 					end
-					headsNow += ((if world.film then 0 else 1) - headsNow) * 0.45
+					headsNow += ((ctx.lamps or (if world.film then 0 else 1)) - headsNow) * 0.45
 					for _, d in heads do
 						d.Brightness = if (d.Parent :: Instance).Name == "RigLow" then 1.5 * headsNow else 0
 					end
@@ -515,7 +522,7 @@ local function play()
 						c.beam = c.model:FindFirstChild("NightBeam", true)
 					end
 					if c.beam then
-						c.beam.Brightness = if c.police then ctx.beam elseif c.s < where.s + 12 then 0.15 elseif c.kind == "BoxTruck" then 0.45 else 1.3 -- one we just passed shines straight at our bumper
+						c.beam.Brightness = if c.police then ctx.beam elseif c.s < where.s + 12 then 0.15 elseif world.film then 0.4 elseif c.kind == "BoxTruck" then 0.45 else 1.3 -- one we just passed shines straight at our bumper
 					end
 				end
 				task.wait(0.15)

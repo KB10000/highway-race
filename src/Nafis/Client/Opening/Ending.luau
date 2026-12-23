@@ -74,11 +74,11 @@ local function smoke(parent: BasePart, at: Vector3, size: number): ParticleEmitt
 end
 
 -- However it ended: what they say, and how the car stands.
-local HOW: { [string]: { line: string, voice: string, yaw: number, smoke: number } } = {
-	wreck = { line = "Suspect vehicle is disabled. Roll an ambulance.", voice = "2", yaw = 118, smoke = 3.4 },
-	boxed = { line = "Dispatch, suspect in custody.", voice = "2", yaw = 24, smoke = 1.2 },
-	spikes = { line = "He's stopped at the plaza. Suspect in custody.", voice = "3", yaw = 9, smoke = 1.8 },
-	lost = { line = "Dispatch, suspect in custody.", voice = "4", yaw = 0, smoke = 0.7 },
+local HOW: { [string]: { title: string, line: string, voice: string, yaw: number, smoke: number } } = {
+	wreck = { title = "YOU WRECKED IT.", line = "Suspect vehicle is disabled. Roll an ambulance.", voice = "2", yaw = 118, smoke = 3.4 },
+	boxed = { title = "BOXED IN.", line = "Dispatch, suspect in custody.", voice = "2", yaw = 24, smoke = 1.2 },
+	spikes = { title = "SPIKE STRIP.", line = "He's stopped at the plaza. Suspect in custody.", voice = "3", yaw = 9, smoke = 1.8 },
+	lost = { title = "CAUGHT FROM ABOVE.", line = "Dispatch, suspect in custody.", voice = "4", yaw = 0, smoke = 0.7 },
 }
 
 -- He lost them. Lights off by the kerb while they scream past; silence; and then the sky finds him.
@@ -138,8 +138,12 @@ function Ending.Hide(ctx: any, result: any)
 	film:Shot(18.7, function(u) -- it went by. It went by...
 		return { eye = ctx.cabin(0.2, 4.2, 2.1 - 0.35 * u), look = ctx.cabin(-0.9, 4.1, -6), fov = 54 - 8 * u, shake = 0.02, light = 0.05 }
 	end, { inside = true })
-	film:Shot(20.4, function(u)
-		return { eye = P(15 - 2 * u, -9, 1.4), look = P(0, 0, 4 + 5 * u), fov = 46 + 8 * u, shake = 0.3 }
+	film:Shot(20.4, function(u, t) -- white, from inside: they have been seen
+		ctx.flood(math.clamp((t - 20.4) / 0.12, 0, 1))
+		return { eye = ctx.cabin(-0.9 + 0.1 * u, 4.35, 2.2 - 0.2 * u), look = ctx.cabin(-1.1, 4.6, -6), fov = 60 - 6 * u, shake = 0.35, light = 1.6 }
+	end, { inside = true })
+	film:Shot(21.5, function(u)
+		return { eye = P(17 - 3 * u, -10, 1.3), look = P(0, 0, 3.6 + 9 * u), fov = 48 + 12 * u, shake = 0.45, rim = 1.6, light = 0.7 }
 	end)
 	local relief: any = nil
 	film:Cue(3.1, function()
@@ -179,11 +183,18 @@ function Ending.Hide(ctx: any, result: any)
 		score:Loop("heart", 0.9, 0.2)
 		score:Loop("heli", 0.16, 0.9)
 	end)
+	film:Cue(19.6, function() -- even the rotor goes quiet: this is the breath they let out
+		score:Loop("heli", 0.03, 0.5)
+		score:Loop("heart", 0.25, 0.5)
+	end)
 	film:Cue(20.4, function()
 		score:Loop("heart", 0, 0.1)
+		score:Hit("whoosh_big", 1, 0.8)
+		ctx.flash(0.85)
 		score:Hit("impact", 1.2)
 		score:Loop("heli", 0.8, 0.1)
-		ctx.lens:Kick(0.6)
+		ctx.lens:Kick(1.5)
+		ctx.expose(0.85)
 		ctx.look(0.1, { Saturation = -0.1, Contrast = 0.12, TintColor = Color3.new(1, 1, 1) })
 		ctx.say("Air One. There he is.", "4")
 	end, true)
@@ -198,7 +209,12 @@ function Ending.Hide(ctx: any, result: any)
 	end)
 	-- Where its light falls: searching far ahead, over the car without seeing it, away, and back.
 	local HUNT = { { 14.2, 620, -20 }, { 15.2, 460, 26 }, { 16.2, 300, -16 }, { 17.1, 120, 20 }, { 17.9, 20, 17 }, { 18.7, -90, -26 }, { 20.1, -70, 22 }, { 20.4, 0, 0 }, { 30, 0, 0 } }
-	film:Play(22.6, function(t: number, _w: number, shot: any, u: number)
+	film:Cue(21.5, function()
+		ctx.flood(0)
+		ctx.expose(0.55, 0.9)
+		score:Loop("heli", 1, 0.2)
+	end, true)
+	film:Play(23.9, function(t: number, _w: number, shot: any, u: number)
 		now = t
 		local s, x = at(t)
 		where.s, where.x = s, x
@@ -219,7 +235,7 @@ function Ending.Hide(ctx: any, result: any)
 			local come = math.clamp((t - 14.2) / 6.2, 0, 1)
 			come = come * come * (3 - 2 * come)
 			local aim = world:At(endS + ds, kerb + dx, 0).Position
-			heli:Power(if t < 14.2 then 0 elseif t < 20.4 then 3 else 1.8)
+			heli:Power(if t < 14.2 then 0 elseif t < 20.4 then 3 else 4.5)
 			-- Not on the picture at all until it starts to search.
 			heli:Fly(world:At(endS + 900 - 960 * come, 70 - 54 * come, if t < 14.2 then 900 else 190 - 120 * come).Position, if t < 14.2 then aim + Vector3.new(0, -400, 0) else aim, world:Dir(endS) * -1)
 		end
@@ -425,6 +441,17 @@ function Ending.Capture(ctx: any, result: any)
 		score:Muffle(0.55, 4)
 		ctx.duck(0.35)
 	end)
+	-- In plain words what ended it; "THEY TOOK YOUR CAR." follows on black.
+	local why: any = nil
+	film:Cue(6.3, function()
+		why = screen:Say(how.title, 0.8)
+	end)
+	film:Cue(9.8, function()
+		if why then
+			why(0.8)
+			why = nil
+		end
+	end, true)
 	film:Cue(10, function()
 		ctx.say(how.line, how.voice)
 		ctx.duck(0.15)
@@ -467,6 +494,9 @@ function Ending.Capture(ctx: any, result: any)
 			shotNow, uNow, tNow = shot, u, now
 		end
 	end)
+	if why then
+		why(0)
+	end
 	-- HARD CUT.
 	screen.black.BackgroundTransparency = 0
 	screen:Bars(false, 0)

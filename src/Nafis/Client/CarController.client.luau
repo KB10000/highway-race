@@ -1672,7 +1672,7 @@ local function step(dt: number)
 	end
 	speed = math.clamp(speed, -stats.maxReverse, stats.maxSpeed)
 	if DriveHook.limit and speed > DriveHook.limit then
-		speed = math.max(DriveHook.limit, speed - stats.brake * 0.25 * dt)
+		speed = math.max(DriveHook.limit, speed - stats.brake * (DriveHook.limitRate or 0.25) * dt)
 	end
 	-- Blown tyres: top speed falls from ~55% to ~30% over 8 s, bleeding off gradually.
 	local blownAge = if current.blownAt then now - current.blownAt else nil
@@ -1721,6 +1721,9 @@ local function step(dt: number)
 	end
 	local pulling = if dev then dev.hand else handbrake
 	local isDrifting = (drifting or pulling) and speed > DRIFT_MIN_SPEED
+	if DriveHook.steer and not current.wreckedAt then
+		steer = DriveHook.steer(steer)
+	end
 	-- Steering rack (CarConfig.Steering): the wheel follows the input at rack speed instead
 	-- of jumping to full lock, slower at speed, quicker while drifting so counter-steer bites.
 	do
@@ -1881,6 +1884,9 @@ local function step(dt: number)
 		stepUp(current, throttle, dt) -- climb kerbs and road edges instead of stopping dead
 	end
 	-- Never drive into or through anything solid ahead (continuous collision, sweepAhead).
+	if DriveHook.slide and not current.wreckedAt then
+		lateral = DriveHook.slide(lateral, dt)
+	end
 	speed, lateral = sweepAhead(current, speed, lateral, dt)
 	if current.wreckedAt or current.slideAt then
 		return -- the sweep found a real hit: the car's momentum has it now

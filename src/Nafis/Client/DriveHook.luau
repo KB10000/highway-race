@@ -14,6 +14,13 @@ local DriveHook = {
 	minSpeed = nil :: number?,
 	-- The car can't hold more than this (studs/s): burst tyres, a dying engine. Steering stays theirs.
 	limit = nil :: number?,
+	-- How hard `limit` brakes, as a share of the car's own brakes (nil = a gentle quarter).
+	limitRate = nil :: number?,
+	-- A hand on the wheel (tutorials): gets the driver's steering (-1..1, right = +), returns what is used.
+	steer = nil :: ((number) -> number)?,
+	-- And a pull sideways, as lane keeping does it: gets the sideways speed (studs/s, right = +) and dt,
+	-- returns what is used. Crash checks still come after it.
+	slide = nil :: ((number, number) -> number)?,
 	-- Hard contact, before the car reacts: "ignore" = no reaction, "wreck" = always a full wreck.
 	onHit = nil :: ((number) -> string?)?,
 }

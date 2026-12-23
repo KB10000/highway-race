@@ -44,6 +44,17 @@ local function onLoaded(player: Player)
 		return -- already claimed today
 	end
 
+	-- The very first visit is day 1 without a present: they have their starting cash and the opening
+	-- ahead of them, and a "WELCOME BACK" card on top of a first car made no sense. Day 2 pays as ever.
+	if data.LastDailyDay == 0 and data.TotalEarned == 0 and #data.OwnedCars == 0 then
+		PlayerData.Update(player, function(d)
+			d.LastDailyDay = day
+			d.DailyStreak = 1
+		end)
+		player:SetAttribute("DailyStreak", 1)
+		return
+	end
+
 	local streak = if data.LastDailyDay == day - 1 then math.min(data.DailyStreak + 1, MAX_STREAK) else 1
 	local amount = BASE_REWARD * streak
 	if player:GetAttribute("PassVIP") == true then

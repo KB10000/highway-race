@@ -127,7 +127,11 @@ function StarterGarage.Build(at: CFrame): any
 				if d:IsA("BasePart") then
 					d.Anchored, d.CanCollide, d.CanTouch, d.CanQuery = true, false, false, false
 					if PAINTED[d.Name] then
-						d.Color = CarConfig.Paints[CarConfig.StarterPaint[id]]
+						-- Pure colours burn out under the garage tubes: a strong one stands there a shade
+						-- deeper, so it looks like the same paint as in the menu.
+						local paint = CarConfig.Paints[CarConfig.StarterPaint[id]]
+						local _, strong = paint:ToHSV()
+						d.Color = if strong > 0.6 then paint:Lerp(Color3.fromRGB(34, 26, 28), 0.34) else paint
 						d.Reflectance = 0.1 -- wax
 					end
 				elseif d:IsA("Light") then

@@ -169,7 +169,7 @@ function Film.Run(ctx: any): any
 		local past = math.clamp((t - 5.5) / 0.32, 0, 1)
 		local behind = P(math.max(s, flyS - 420), 2.2, 2.6)
 		local after = P(s, zedX(w), 2.2)
-		return { eye = P(flyS, -0.7, 0.55), look = behind:Lerp(after, past), fov = 44 - 6 * math.clamp((t - 3.9) / 1.6, 0, 1) + 16 * past, shake = 0.06, roll = 3 * past }
+		return { eye = P(flyS, -0.7, 0.55), light = 1.5, look = behind:Lerp(after, past), fov = 44 - 6 * math.clamp((t - 3.9) / 1.6, 0, 1) + 16 * past, shake = 0.06, roll = 3 * past }
 	end)
 	-- Up and over the whole pursuit.
 	film:Shot(7, function(u, _t, w)
@@ -286,6 +286,7 @@ function Film.Run(ctx: any): any
 		ctx.say("Dispatch, we've got a vehicle approaching at excessive speed.", "2")
 	end)
 	film:Cue(3.9, function()
+		ctx.lamps = 1 -- it comes at us out of the dark: headlights first
 		score:Loop("city", 0.12, 0.2)
 		score:Loop("wind", 0.4, 0.2)
 	end)
@@ -293,6 +294,7 @@ function Film.Run(ctx: any): any
 		score:Hit("whoosh_fast", 1.3, 1.05)
 	end)
 	film:Cue(5.5, function()
+		ctx.lamps = nil
 		lens:Kick(2.1)
 		ctx.flames(1)
 		ctx.burst(P(flyS + 5, 2, 0.6), world:Dir(flyS))
@@ -392,7 +394,7 @@ function Film.Run(ctx: any): any
 			f.roll = 0
 		end
 		if shotNow.options.inside then
-			f.light = f.light or 0.13 -- a lamp in a small cabin turns it white
+			f.light = f.light or 0.2 -- a lamp in a small cabin turns it white
 		end
 		if not (shotNow.options.inside or shotNow.options.dash) and tNow > 7 then
 			f.light = f.light or 0.5

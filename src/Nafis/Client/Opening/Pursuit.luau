@@ -301,7 +301,7 @@ function Pursuit.Run(ctx: any): any
 		for _, cop in ctx.cops do
 			near = near or math.abs(where.s - cop.s) < 34
 		end
-		if onward < 26 * STUDS and near and t > 4 then
+		if onward < 26 * STUDS and near and t > 22 then -- (not in the first half minute: see onHit)
 			boxed += dt
 			if boxed > 0.5 and boxed - dt <= 0.5 then
 				screen:Call("BOXED IN", RED)
