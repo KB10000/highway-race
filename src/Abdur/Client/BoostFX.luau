@@ -1,16 +1,13 @@
 --!strict
 -- Nitro boost effects in your nitro variant (Config.BoostColors, Server/NitroShop).
 --   On every boosting car (car attribute AbdurBoosting, set by the server so everyone sees
---   it; the variant is the car attribute AbdurBoostColor, also set by the server): a
---   two-tone flame cone out of the back, light trails off the rear corners, a coloured glow
---   and the variant's own effect particles (embers, sparks, frost, toxic smoke, star dust
---   ...). Rainbow cycles colours, Plasma and Galaxy blend to a second colour, Lightning
---   flickers, Void burns black.
+--   it; the variant is the car attribute AbdurBoostColor, also set by the server): the
+--   variant's look (Client/NitroSpecials: exhausts, wheels, bodywork, streams off the tail),
+--   a pool of light on the road and the pale air of Client/Jetstream.
 --   Preview: the NITRO screen sets the LOCAL car attribute AbdurBoostPreview (this client
 --   only) to show a variant on your own car while you look at it, boosting or not.
 --   On your own screen while you boost: streaks of light rushing out from the centre in
 --   your colour and a small camera hum (Nafis's controller does the FOV kick).
--- The two outlets share a particle budget. Detailed ribbons are local and distance-limited.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -28,234 +25,18 @@ local LINES = 34
 local SHAKE = 0.06
 local PREVIEW_ATTRIBUTE = "AbdurBoostPreview"
 
-local SPARKLES = "rbxasset://textures/particles/sparkles_main.dds"
-local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
-local EMBERS = "rbxasset://textures/particles/fire_sparks_main.dds"
-
--- The effect emitter per Effect. Color: which colours it takes ("core", "edge", "both").
-type Extra = {
-	texture: string,
-	rate: number,
-	life: { number },
-	speed: { number },
-	size: { number },
-	spread: number,
-	accel: Vector3?,
-	drag: number?,
-	rotSpeed: number?,
-	light: number,
-	transparency: number,
-	color: string,
-	world: boolean, -- false: the particles ride with the car
-}
-local EXTRAS: { [string]: Extra } = {
-	Flame = {
-		texture = SPARKLES,
-		rate = 24,
-		life = { 0.25, 0.5 },
-		speed = { 9, 17 },
-		size = { 0.34, 0 },
-		spread = 16,
-		accel = Vector3.new(0, 4, 0),
-		light = 1,
-		transparency = 0,
-		color = "both",
-		world = true,
-	},
-	Fire = {
-		texture = EMBERS,
-		rate = 28,
-		life = { 0.45, 0.8 },
-		speed = { 6, 12 },
-		size = { 0.35, 0 },
-		spread = 25,
-		accel = Vector3.new(0, 7, 0),
-		light = 1,
-		transparency = 0,
-		color = "both",
-		world = true,
-	},
-	Lightning = {
-		texture = SPARKLES,
-		rate = 40,
-		life = { 0.06, 0.14 },
-		speed = { 22, 34 },
-		size = { 0.9, 0.2 },
-		spread = 40,
-		rotSpeed = 600,
-		light = 1,
-		transparency = 0,
-		color = "core",
-		world = false,
-	},
-	Ice = {
-		texture = SPARKLES,
-		rate = 22,
-		life = { 0.6, 1 },
-		speed = { 3, 6 },
-		size = { 0.4, 0.1 },
-		spread = 45,
-		accel = Vector3.new(0, -10, 0),
-		drag = 2,
-		rotSpeed = 90,
-		light = 0.6,
-		transparency = 0,
-		color = "both",
-		world = true,
-	},
-	Toxic = {
-		texture = SMOKE,
-		rate = 22,
-		life = { 0.7, 1.2 },
-		speed = { 3, 7 },
-		size = { 0.9, 3.4 },
-		rotSpeed = 70,
-		spread = 30,
-		accel = Vector3.new(0, 4, 0),
-		light = 0.35,
-		transparency = 0.45,
-		color = "edge",
-		world = true,
-	},
-	Plasma = {
-		texture = SPARKLES,
-		rate = 16,
-		life = { 0.2, 0.35 },
-		speed = { 10, 16 },
-		size = { 0.6, 0 },
-		spread = 20,
-		light = 1,
-		transparency = 0,
-		color = "both",
-		world = false,
-	},
-	Galaxy = {
-		texture = SPARKLES,
-		rate = 30,
-		life = { 1, 1.6 },
-		speed = { 1, 3 },
-		size = { 0.3, 0 },
-		spread = 70,
-		drag = 3,
-		rotSpeed = 45,
-		light = 1,
-		transparency = 0,
-		color = "both",
-		world = true,
-	},
-	Rainbow = {
-		texture = SPARKLES,
-		rate = 18,
-		life = { 0.5, 0.8 },
-		speed = { 4, 8 },
-		size = { 0.4, 0 },
-		spread = 40,
-		drag = 1,
-		light = 1,
-		transparency = 0,
-		color = "both",
-		world = true,
-	},
-	-- Showpiece effects (Client/NitroSpecials) get a matching emitter on top.
-	Storm = {
-		texture = SPARKLES,
-		rate = 30,
-		life = { 0.06, 0.12 },
-		speed = { 26, 38 },
-		size = { 0.7, 0.1 },
-		spread = 50,
-		rotSpeed = 600,
-		light = 1,
-		transparency = 0,
-		color = "core",
-		world = false,
-	},
-	Phoenix = {
-		texture = EMBERS,
-		rate = 34,
-		life = { 0.5, 0.9 },
-		speed = { 5, 10 },
-		size = { 0.45, 0 },
-		spread = 35,
-		accel = Vector3.new(0, 9, 0),
-		light = 1,
-		transparency = 0,
-		color = "both",
-		world = true,
-	},
-	Comet = {
-		texture = SPARKLES,
-		rate = 24,
-		life = { 0.8, 1.3 },
-		speed = { 1, 3 },
-		size = { 0.35, 0 },
-		spread = 60,
-		drag = 2,
-		light = 1,
-		transparency = 0,
-		color = "core",
-		world = true,
-	},
-	Spirit = {
-		texture = SMOKE,
-		rate = 10,
-		life = { 0.9, 1.4 },
-		speed = { 1, 3 },
-		size = { 1.5, 3.5 },
-		spread = 40,
-		accel = Vector3.new(0, 3, 0),
-		rotSpeed = 60,
-		light = 0.8,
-		transparency = 0.55,
-		color = "edge",
-		world = true,
-	},
-	Supernova = {
-		texture = SPARKLES,
-		rate = 14,
-		life = { 0.4, 0.7 },
-		speed = { 6, 12 },
-		size = { 0.5, 0 },
-		spread = 70,
-		drag = 2,
-		light = 1,
-		transparency = 0,
-		color = "both",
-		world = true,
-	},
-	Void = {
-		texture = SMOKE,
-		rate = 14,
-		life = { 0.7, 1.1 },
-		speed = { 2, 5 },
-		size = { 1.2, 3.2 },
-		spread = 30,
-		accel = Vector3.new(0, 2, 0),
-		light = 0,
-		transparency = 0.3,
-		color = "core",
-		world = true,
-	},
-}
-
 type CarFX = {
 	car: Model,
-	flameCore: ParticleEmitter,
-	flameEdge: ParticleEmitter,
-	core2: ParticleEmitter,
-	edge2: ParticleEmitter,
-	extra: ParticleEmitter,
-	trails: { Trail },
 	light: PointLight,
 	on: boolean,
-	effect: string?,
+	variantId: string?,
 	ctx: NitroSpecials.Context,
 	special: NitroSpecials.Special?,
 	stream: Jetstream.Jetstream,
-	offAt: number, -- when the boost stopped (specials fade out for SETTLE seconds)
+	offAt: number, -- when the boost stopped (looks fade out for SETTLE seconds)
 }
 
--- Showpiece effects (Client/NitroSpecials) only on cars this close to the camera.
+-- Looks (Client/NitroSpecials) are drawn only on cars this close to the camera.
 local SPECIAL_RANGE = 235
 local SETTLE = 1.6
 
@@ -277,21 +58,17 @@ local function variantOf(car: Model): any
 		or boostById.Stock
 end
 
--- Core and edge colours at time t (animated effects move them), and the effect name.
-local function colorsFor(car: Model, t: number): (Color3, Color3, string)
+-- Core and edge colours at time t (some variants move them).
+local function colorsFor(car: Model, t: number): (Color3, Color3)
 	local boost = variantOf(car)
-	local effect = boost.Effect or "Flame"
 	local core, edge = rgb(boost.Core), rgb(boost.Edge)
-	if effect == "Rainbow" then
+	if boost.Id == "Rainbow" then
 		local hue = t * 0.6 % 1
-		return Color3.fromHSV(hue, 0.25, 1), Color3.fromHSV(hue, 0.95, 1), effect
-	elseif boost.Color2 and (effect == "Plasma" or effect == "Galaxy") then
-		-- Plasma throbs fast between its colours, Galaxy drifts slowly.
-		local speed = if effect == "Plasma" then 5 else 0.8
-		local blend = 0.5 + 0.5 * math.sin(t * speed)
-		return core, edge:Lerp(rgb(boost.Color2), blend), effect
+		return Color3.fromHSV(hue, 0.25, 1), Color3.fromHSV(hue, 0.95, 1)
+	elseif boost.Color2 then
+		return core, edge:Lerp(rgb(boost.Color2), 0.5 + 0.5 * math.sin(t * 2.4))
 	end
-	return core, edge, effect
+	return core, edge
 end
 
 local function makeFX(car: Model): CarFX?
@@ -303,84 +80,15 @@ local function makeFX(car: Model): CarFX?
 	local centre = body.CFrame:PointToObjectSpace(pivot.Position)
 	local halfLength = math.max(size.X, size.Z) / 2
 	local halfWidth = math.min(size.X, size.Z) / 2
-	-- Rear centre (front = -Z in the car's space) and both rear corners.
+	-- Rear centre at exhaust height (front = -Z in the car's space).
 	local rear = Instance.new("Attachment")
 	rear.Name = "AbdurBoostRear"
 	rear.Position = Vector3.new(0, centre.Y - size.Y * 0.276, centre.Z + halfLength - 0.12)
 	rear.Orientation = Vector3.new(0, 0, 0)
 	rear.Parent = body
-	local function outlet(side: number): Attachment
-		local a = Instance.new("Attachment")
-		a.Name = "NitroOutlet"
-		a.Position = rear.Position + Vector3.new(side * math.clamp(halfWidth * 0.61, 1.15, 2.45), 0, 0)
-		a.Parent = body
-		return a
-	end
-	local left, right = outlet(-1), outlet(1)
-	local function emitter(
-		port: Attachment,
-		sizeStart: number,
-		speed: number,
-		life: number,
-		light: number
-	): ParticleEmitter
-		local e = Instance.new("ParticleEmitter")
-		e.Texture = "rbxasset://textures/particles/fire_main.dds"
-		e.EmissionDirection = Enum.NormalId.Back
-		e.LightEmission = light
-		e.LightInfluence = 0
-		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, sizeStart), NumberSequenceKeypoint.new(1, 0) })
-		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.05), NumberSequenceKeypoint.new(1, 1) })
-		e.Lifetime = NumberRange.new(life * 0.7, life)
-		e.Speed = NumberRange.new(speed * 0.8, speed)
-		e.SpreadAngle = Vector2.new(8, 8)
-		e.Rate = 44
-		e.LockedToPart = true
-		e.Enabled = false
-		e.Parent = port
-		return e
-	end
-	local extra = Instance.new("ParticleEmitter")
-	extra.Name = "AbdurBoostEffect"
-	extra.EmissionDirection = Enum.NormalId.Back
-	extra.LightInfluence = 0
-	extra.Enabled = false
-	extra.Parent = rear
-	local trails = {}
-	for _, side in { -1, 1 } do
-		local a0 = Instance.new("Attachment")
-		a0.Position = Vector3.new(side * halfWidth * 0.8, rear.Position.Y + 0.81, rear.Position.Z - 0.33)
-		a0.Parent = body
-		local a1 = Instance.new("Attachment")
-		a1.Position = Vector3.new(side * halfWidth * 0.8, rear.Position.Y + 0.54, rear.Position.Z - 0.33)
-		a1.Parent = body
-		local trail = Instance.new("Trail")
-		trail.Attachment0 = a0
-		trail.Attachment1 = a1
-		trail.Lifetime = 0.204
-		trail.MaxLength = 26
-		trail.MinLength = 0.08
-		trail.WidthScale = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.86),
-			NumberSequenceKeypoint.new(0.12, 1),
-			NumberSequenceKeypoint.new(0.7, 0.29),
-			NumberSequenceKeypoint.new(1, 0.01),
-		})
-		trail.LightEmission = 1
-		trail.FaceCamera = true
-		trail.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.27),
-			NumberSequenceKeypoint.new(0.22, 0.41),
-			NumberSequenceKeypoint.new(0.76, 0.87),
-			NumberSequenceKeypoint.new(1, 1),
-		})
-		trail.Enabled = false
-		trail.Parent = body
-		table.insert(trails, trail)
-	end
 	local light = Instance.new("PointLight")
-	light.Range = 10
-	light.Brightness = 3
+	light.Range = 14
+	light.Brightness = 1.6
 	light.Enabled = false
 	local wash = Instance.new("Attachment")
 	wash.Name = "NitroRoadLight"
@@ -401,115 +109,42 @@ local function makeFX(car: Model): CarFX?
 		stream = Jetstream.Build(ctx),
 		special = nil,
 		offAt = -math.huge,
-		flameCore = emitter(left, 1.24, 21, 0.16, 1),
-		flameEdge = emitter(left, 1.85, 14, 0.225, 0.74),
-		core2 = emitter(right, 1.24, 21, 0.16, 1),
-		edge2 = emitter(right, 1.85, 14, 0.225, 0.74),
-		extra = extra,
-		trails = trails,
 		light = light,
 		on = false,
-		effect = nil,
+		variantId = nil,
 	}
 end
 
--- Sets the effect emitter up for a new effect (only when the effect changes).
-local function setEffect(fx: CarFX, effect: string)
-	fx.effect = effect
-	fx.flameCore.LightEmission = if effect == "Void" or effect == "BlackHole" then 0 else 1 -- a black core reads dark
-	if fx.special then
-		fx.special.destroy()
-		fx.special = nil
-	end
-	fx.flameEdge.Texture = if effect == "Toxic" or effect == "Ice" then SMOKE else "rbxasset://textures/particles/fire_main.dds"
-	fx.edge2.Texture = fx.flameEdge.Texture
-	fx.core2.LightEmission = fx.flameCore.LightEmission
-	for _, em in { fx.flameCore, fx.flameEdge, fx.core2, fx.edge2, fx.extra } do
-		em:Clear()
-	end
-	for _, trail in fx.trails do
-		trail:Clear()
-	end
-	local extra = EXTRAS[effect]
-	if not extra then
-		fx.extra.Rate = 0
-		fx.extra.Enabled = false
-		return
-	end
-	local e = fx.extra
-	e.Texture = extra.texture
-	e.Rate = extra.rate
-	e.Lifetime = NumberRange.new(extra.life[1], extra.life[2])
-	e.Speed = NumberRange.new(extra.speed[1], extra.speed[2])
-	e.Size = NumberSequence.new(extra.size[1], extra.size[2])
-	e.SpreadAngle = Vector2.new(extra.spread, extra.spread)
-	e.Acceleration = extra.accel or Vector3.zero
-	e.Drag = extra.drag or 0
-	e.RotSpeed = if extra.rotSpeed then NumberRange.new(-extra.rotSpeed, extra.rotSpeed) else NumberRange.new(0)
-	e.Rotation = NumberRange.new(0, 360)
-	e.LightEmission = extra.light
-	e.Transparency = NumberSequence.new(extra.transparency, 1)
-	e.LockedToPart = not extra.world
-end
-
 local function setFX(fx: CarFX, on: boolean, t: number, dt: number)
-	local core, edge, effect = colorsFor(fx.car, t)
-	if fx.effect ~= effect then
-		setEffect(fx, effect)
+	local variant = variantOf(fx.car)
+	local core, edge = colorsFor(fx.car, t)
+	if fx.variantId ~= variant.Id then
+		fx.variantId = variant.Id
+		if fx.special then
+			fx.special.destroy()
+			fx.special = nil
+		end
 	end
-	-- The showpiece, built the first time this car boosts near us with that effect.
+	-- The look, built the first time this car boosts near us with that variant.
 	local camera = workspace.CurrentCamera
 	local near = camera ~= nil and (fx.ctx.body.Position - camera.CFrame.Position).Magnitude < SPECIAL_RANGE
-	if on and near and not fx.special and NitroSpecials.Has(effect) then
-		fx.special = NitroSpecials.Build(effect, fx.ctx)
+	if on and near and not fx.special then
+		fx.special = NitroSpecials.Build(variant, fx.ctx)
 	end
 	if fx.special then
-		fx.special.update(on and near, dt, t, core, edge)
+		fx.special.update(on and near, dt, t)
 	end
 	local mph = Contract.Units.StudsPerSecondToMph(fx.ctx.body.AssemblyLinearVelocity.Magnitude)
 	fx.stream.update(on and near, mph, edge, dt)
-	fx.flameCore.Color = ColorSequence.new(core)
-	fx.flameEdge.Color = ColorSequence.new(edge)
-	fx.core2.Color = fx.flameCore.Color
-	fx.edge2.Color = fx.flameEdge.Color
-	local extra = EXTRAS[effect]
-	if extra then
-		fx.extra.Color = if extra.color == "core"
-			then ColorSequence.new(core)
-			elseif extra.color == "edge" then ColorSequence.new(edge)
-			else ColorSequence.new(core, edge)
-	end
-	-- Lightning flickers the glow and the trails like an arc.
-	local flicker = effect == "Lightning"
-		and on
-		and Players.LocalPlayer:GetAttribute(Names.Attributes.ScreenLights) ~= false
-	local ribbon = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, core:Lerp(edge, 0.42)),
-		ColorSequenceKeypoint.new(0.34, edge),
-		ColorSequenceKeypoint.new(1, edge:Lerp(core, 0.23)),
-	})
-	for _, trail in fx.trails do
-		trail.Color = ribbon
-		trail.Enabled = on and (not flicker or math.random() > 0.35)
-	end
-	fx.light.Color = edge
-	fx.light.Brightness = if flicker then 1.28 + math.sin(t * 21) * 0.46 else 1.28 + 0.14 * math.sin(t * 8)
+	fx.light.Color = edge:Lerp(core, 0.15)
+	fx.light.Brightness = 1.6 + 0.2 * math.sin(t * 8)
 	if fx.on ~= on then
 		fx.on = on
 		if not on then
 			fx.offAt = t
 		end
-		fx.flameCore.Enabled = on
-		fx.flameEdge.Enabled = on
-		fx.core2.Enabled = on
-		fx.edge2.Enabled = on
-		if on then
-			fx.core2:Emit(5)
-			fx.flameCore:Emit(5)
-		end
 		fx.light.Enabled = on
 	end
-	fx.extra.Enabled = on and extra ~= nil
 end
 
 function BoostFX.Start()
@@ -608,6 +243,9 @@ function BoostFX.Start()
 	RunService.RenderStepped:Connect(function(dt)
 		local t = os.clock()
 		local own = Contract.GetPlayerCar(player)
+		if own and own.PrimaryPart then
+			NitroSpecials.Warm(own.PrimaryPart)
+		end
 		for _, car in CollectionService:GetTagged(Contract.Tags.PlayerCar) do
 			if not car:IsA("Model") then
 				continue
