@@ -155,7 +155,8 @@ function handlers.Get(player: Player)
 	return buildState(player)
 end
 
-function handlers.Buy(player: Player, vehicleId: any)
+-- `from` = "Opening": bought off the floor of the opening's garage, in the colour it stands there in.
+function handlers.Buy(player: Player, vehicleId: any, from: any)
 	local vehicle = typeof(vehicleId) == "string" and CarConfig.Vehicles[vehicleId]
 	if not vehicle then
 		return result(player, false, "Unknown car")
@@ -179,6 +180,10 @@ function handlers.Buy(player: Player, vehicleId: any)
 	end
 	PlayerData.Update(player, function(d)
 		d.Cash -= vehicle.Price
+		if from == "Opening" and #d.OwnedCars == 0 and CarConfig.StarterPaint[vehicleId] then
+			d.Paint = d.Paint or {}
+			d.Paint[vehicleId] = d.Paint[vehicleId] or CarConfig.StarterPaint[vehicleId]
+		end
 		table.insert(d.OwnedCars, vehicleId)
 	end)
 	return result(player, true, `Bought the {vehicle.DisplayName}`)

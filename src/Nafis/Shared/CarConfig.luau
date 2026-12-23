@@ -1086,6 +1086,9 @@ local CarConfig = {
 		Sawhorse = false, -- Abdur's roadblock props wreck through CrashPhysics instead
 	},
 	PaintPrice = PAINT_PRICE,
+	-- The cars in the opening's garage and the colour each stands there in (index into Paints). A first
+	-- car bought there keeps it, free (Server/Garage, Client/Opening/StarterGarage).
+	StarterPaint = { ElantisN = 2, CivixR = 1, TLS = 6, MercC3 = 9 } :: { [string]: number },
 	-- Engines for AI cars, by traffic skin / police kind (quieter, see CarSounds).
 	TrafficEngines = { Sedan = "I4", Hatchback = "I4", SUV = "V6", BoxTruck = "V8" },
 	-- Police, by the cruiser's "Agency" attribute (Abdur's): County runs old V8s,

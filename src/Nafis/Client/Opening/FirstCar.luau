@@ -42,6 +42,10 @@ local function words(parent: Instance, props: { [string]: any }, weight: Enum.Fo
 	return make("TextLabel", parent, props)
 end
 
+local function buy(id: string): any -- the garage's own purchase, told where it was made
+	return (ReplicatedStorage:WaitForChild("Nafis"):WaitForChild("Remotes"):WaitForChild("Nafis_Garage") :: RemoteFunction):InvokeServer("Buy", id, "Opening")
+end
+
 function FirstCar.Run(ctx: any, garage: any): string
 	local screen, score = ctx.screen, ctx.score
 	local ok, state = pcall(Garage.Get)
@@ -163,7 +167,7 @@ function FirstCar.Run(ctx: any, garage: any): string
 		local fresh = not info.Owned
 		local fine, answer = true, nil :: any
 		if fresh then
-			fine, answer = pcall(Garage.Buy, info.Id)
+			fine, answer = pcall(buy, info.Id)
 			if fine and answer and answer.State then
 				state = answer.State
 				cash.Text = `YOU HAVE {money(state.Cash)}`
