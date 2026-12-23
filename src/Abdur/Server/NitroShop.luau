@@ -2,7 +2,7 @@
 -- Nitro variants (Config.BoostColors): colours and effects for the boost flame, owned per
 -- player and saved in the Abdur slot under "Boost" ({ owned, equipped, pity }; Stock is
 -- always owned). Everything is decided here, never on the client:
---   * shop: cheap variants bought with cash (BoostBuy)
+--   * shop: every variant, bought with cash at its rank's price (BoostBuy, Config.NitroPrices)
 --   * nitro canisters: rolled like the paint crates (Shared/BoxMath odds + pity), NitroOpen
 --   * levels: reaching Level unlocks it (also on join, for levels reached before)
 --   * escapes: escaping at Escape stars or more unlocks it once
@@ -39,6 +39,7 @@ for _, variant in Config.BoostColors do
 	byId[variant.Id] = variant
 end
 local pool = NitroUnlocks.cratePool(variants)
+local wheelPool = NitroUnlocks.cratePool(variants, 1) -- the daily wheel never gives tier 2 or 3
 
 type Saved = { owned: { [string]: boolean }, equipped: string, pity: { [string]: number } }
 
@@ -60,6 +61,10 @@ local function isPreview(): boolean
 	return not isLive() and RunService:IsStudio()
 end
 
+local function tell(player: Player, text: string)
+	eventRemote:FireClient(player, "Unlock", text)
+end
+
 -- Nil until the save has loaded (a grant before that would be overwritten by the load).
 local function load(player: Player): Saved?
 	local raw = Progression.GetSaved(player, SAVE_KEY)
@@ -68,8 +73,33 @@ local function load(player: Player): Saved?
 	end
 	local owned = if typeof(raw.owned) == "table" then raw.owned else {}
 	owned.Stock = true
-	local equipped = if typeof(raw.equipped) == "string" and byId[raw.equipped] then raw.equipped else "Stock"
-	return { owned = owned, equipped = equipped, pity = if typeof(raw.pity) == "table" then raw.pity else {} }
+	-- Looks taken out of the game: their replacement, or cash (Config.NitroRetired).
+	local equipped, cash, swapped = NitroUnlocks.migrate(
+		owned,
+		if typeof(raw.equipped) == "string" then raw.equipped else "Stock",
+		Config.NitroRetired,
+		Config.NitroRefunds
+	)
+	if not byId[equipped] then
+		equipped = "Stock"
+	end
+	local saved = { owned = owned, equipped = equipped, pity = if typeof(raw.pity) == "table" then raw.pity else {} }
+	if next(swapped) then
+		Progression.SetSaved(player, SAVE_KEY, saved :: any) -- before the cash: it can only pay once
+		if cash > 0 then
+			Contract.AwardCash(player, cash)
+		end
+		local names = {}
+		for _, to in swapped do
+			if not table.find(names, byId[to].Name) then
+				table.insert(names, byId[to].Name)
+			end
+		end
+		table.sort(names)
+		local extra = if cash > 0 then ` +${cash} cash` else ""
+		tell(player, `New nitro: your old ones are now {table.concat(names, " + ")}{extra}`)
+	end
+	return saved
 end
 
 local function store(player: Player, saved: Saved)
@@ -147,10 +177,6 @@ local function grant(player: Player, ids: { string }): { string }?
 		store(player, saved)
 	end
 	return names
-end
-
-local function tell(player: Player, text: string)
-	eventRemote:FireClient(player, "Unlock", text)
 end
 
 -- Level unlocks (on level up, and on join for levels reached before this existed).
@@ -299,13 +325,13 @@ function NitroShop.Start()
 end
 
 -- Daily wheel prize (Server/DailyWheel): a random canister nitro the player doesn't own
--- yet, mostly Common / Uncommon. Returns its name, or nil (save not loaded / owns them all).
+-- yet, tier 1 only and mostly Common / Uncommon. Returns its name, or nil (save not loaded / owns them all).
 function NitroShop.GrantRandom(player: Player): string?
 	local saved = load(player)
 	if not saved then
 		return nil
 	end
-	local id = WheelMath.pickItem(pool, saved.owned, random:NextNumber(), random:NextNumber())
+	local id = WheelMath.pickItem(wheelPool, saved.owned, random:NextNumber(), random:NextNumber())
 	if not id then
 		return nil
 	end

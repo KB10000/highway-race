@@ -42,6 +42,7 @@ local function chestTimes(tier: number): (number, number)
 	return 0.75 + tier * 0.12, 0.55 + tier * 0.13
 end
 local PREVIEW_ATTRIBUTE = "AbdurBoostPreview" -- local car attribute read by Client/BoostFX
+local PLUME = "rbxassetid://72098184491178" -- our own exhaust flame, drawn left to right
 
 local boostById: { [string]: any } = {}
 for _, boost in Config.BoostColors do
@@ -274,34 +275,44 @@ local function carGlyph(card: Frame, color: Color3)
 	end
 end
 
--- ViewportFrames do not render live particles. A pair of tapered, nested
--- jets and short streaks match the variant palette on the nitro reward.
+-- ViewportFrames draw no particles or beams, so the reward car wears our drawn flame: two
+-- see-through sheets crossed at each exhaust, tinted like the nitro.
 local function showroomJets(model: Model, variant: any)
 	local box, size = model:GetBoundingBox()
 	local width, length = math.min(size.X, size.Z), math.max(size.X, size.Z)
 	local edge = Color3.fromRGB(variant.Edge[1], variant.Edge[2], variant.Edge[3])
 	local core = Color3.fromRGB(variant.Core[1], variant.Core[2], variant.Core[3])
 	for _, sign in { -1, 1 } do
-		local origin = box * CFrame.new(sign * width * 0.27, -size.Y * 0.23, length * 0.46)
-		local function plume(z: number, rise: number, span: number, diameter: number, tint: Color3, fade: number)
-			local jet = Instance.new("Part")
-			jet.Name = "DisplayJet"
-			jet.Shape = Enum.PartType.Ball
-			jet.Anchored = true
-			jet.CanCollide = false
-			jet.CastShadow = false
-			jet.Material = Enum.Material.Neon
-			jet.Color = tint
-			jet.Transparency = fade
-			jet.Size = Vector3.new(diameter, diameter, span * length)
-			jet.CFrame = origin * CFrame.new(0, rise, z * length)
-			jet.Parent = model
+		local origin = box * CFrame.new(sign * width * 0.27, -size.Y * 0.23, length * 0.48)
+		local function plume(long: number, tall: number, tint: Color3)
+			for _, upright in { true, false } do
+				local sheet = Instance.new("Part")
+				sheet.Name = "DisplayJet"
+				sheet.Anchored = true
+				sheet.CanCollide = false
+				sheet.CastShadow = false
+				sheet.Transparency = 1
+				sheet.Size = Vector3.new(long, tall, 0.05)
+				-- The sheet's X runs out of the back of the car.
+				sheet.CFrame = origin
+					* CFrame.new(0, 0, long / 2)
+					* CFrame.Angles(0, -math.pi / 2, 0)
+					* CFrame.Angles(if upright then 0 else math.pi / 2, 0, 0)
+				for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+					local flame = Instance.new("Texture")
+					flame.Texture = PLUME
+					flame.Color3 = tint
+					flame.Face = face
+					-- The drawing starts at the exhaust on both faces (Front is seen mirrored).
+					flame.StudsPerTileU = if face == Enum.NormalId.Front then -long else long
+					flame.StudsPerTileV = tall
+					flame.Parent = sheet
+				end
+				sheet.Parent = model
+			end
 		end
-		plume(0.175, 0, 0.36, width * 0.115, edge, 0.21)
-		plume(0.12, 0, 0.26, width * 0.068, core, 0)
-		plume(0.075, 0, 0.17, width * 0.035, Colors.Text, 0)
-		plume(0.32, width * 0.065, 0.095, width * 0.013, core, 0)
-		plume(0.23, -width * 0.073, 0.135, width * 0.016, edge, 0)
+		plume(length * 0.62, width * 0.34, edge)
+		plume(length * 0.34, width * 0.16, core)
 	end
 end
 
@@ -592,6 +603,58 @@ function MysteryBox.Start()
 	minePad.PaddingBottom = UDim.new(0, if compact then 10 else 14)
 	minePad.PaddingLeft = UDim.new(0, if compact then 10 else 14)
 	minePad.Parent = minePanel
+
+	-- NITRO: the three tiers (Config.NitroTiers), above the cards.
+	local TIER_HEIGHT = if compact then 38 else 48
+	local nitroTiers = frame({
+		Name = "NitroTiers",
+		Position = UDim2.fromOffset(18, 72),
+		Size = UDim2.new(1, -36, 0, TIER_HEIGHT),
+		BackgroundTransparency = 1,
+		Visible = false,
+	})
+	nitroTiers.Parent = panel
+	local nitroTier = 1
+	local drawBoost: () -> ()
+	local tierButtons: { TextButton } = {}
+	for tier, info in Config.NitroTiers do
+		local count = #Config.NitroTiers
+		local button = UiKit.Button({
+			Name = `Tier{tier}`,
+			Position = UDim2.new((tier - 1) / count, if tier == 1 then 0 else 6, 0, 0),
+			Size = UDim2.new(1 / count, if tier == 1 or tier == count then -6 else -12, 1, 0),
+			Text = "",
+		})
+		local title = UiKit.Text({
+			Name = "Title",
+			Position = UDim2.new(0, 14, 0.5, -11),
+			Size = UDim2.new(0.3, 0, 0, 20),
+			Text = info.Name,
+			FontFace = UiKit.ArcadeFont,
+		})
+		title.Parent = button
+		local words = {}
+		for _, rank in info.Ranks do
+			table.insert(words, string.upper(rankInfo[rank].name))
+		end
+		local line = UiKit.Text({
+			Name = "Ranks",
+			Position = UDim2.new(0.34, 0, 0.5, -8),
+			Size = UDim2.new(0.66, -14, 0, 14),
+			Text = table.concat(words, "  ·  "),
+			TextXAlignment = Enum.TextXAlignment.Right,
+		})
+		line.Parent = button
+		button.Activated:Connect(function()
+			if nitroTier ~= tier then
+				nitroTier = tier
+				minePanel.CanvasPosition = Vector2.zero
+				drawBoost()
+			end
+		end)
+		button.Parent = nitroTiers
+		tierButtons[tier] = button
+	end
 
 	-- Spin overlay ----------------------------------------------------------------------
 	local overlay = frame({
@@ -1636,7 +1699,8 @@ function MysteryBox.Start()
 		end)
 	end)
 
-	local function drawBoost()
+	local confirmId: string? = nil -- a dear one asks once more before it takes your cash
+	drawBoost = function()
 		for _, child in minePanel:GetChildren() do
 			if child:IsA("GuiObject") then
 				child:Destroy()
@@ -1646,11 +1710,26 @@ function MysteryBox.Start()
 			return
 		end
 		cashLabel.Text = if state.cash then UiKit.FormatCash(state.cash) else ""
+		for tier, button in tierButtons do
+			local on = tier == nitroTier
+			button.BackgroundColor3 = if on then Colors.Accent else Colors.Row
+			for _, label in button:GetChildren() do
+				if label:IsA("TextLabel") then
+					label.TextColor3 = if on
+						then Color3.new(0, 0, 0)
+						elseif label.Name == "Title" then Colors.Text
+						else Colors.Muted
+				end
+			end
+		end
 		local ownedCount = 0
-		for order, boost in Config.BoostColors do
+		for order, boost in Config.BoostColors :: { any } do
 			local owned = state.owned[boost.Id] == true or boost.Price == 0
 			if owned then
 				ownedCount += 1
+			end
+			if boost.Tier ~= nitroTier then
+				continue
 			end
 			local equipped = state.equipped == boost.Id
 			local picked = previewId == boost.Id
@@ -1660,110 +1739,119 @@ function MysteryBox.Start()
 				BackgroundColor3 = if picked then Colors.Row else Colors.Panel,
 				Text = "",
 			})
-			if picked then
-				stroke(tile, Colors.Accent, 2)
+			if picked or equipped then
+				stroke(tile, if picked then Colors.Accent else Colors.Good, 2)
 			end
-			-- A flame-shaped swatch: edge colour outside, core colour inside.
-			local edgeColor = Color3.fromRGB(boost.Edge[1], boost.Edge[2], boost.Edge[3])
-			local outer = frame({
-				AnchorPoint = Vector2.new(0.5, 0),
-				Position = UDim2.new(0.5, 0, 0, 6),
-				Size = UDim2.fromOffset(46, 46),
-				BackgroundColor3 = edgeColor,
-				BackgroundTransparency = if owned then 0 else 0.55,
+			-- The nitro's own flame, in its colours.
+			local art = frame({
+				Position = UDim2.fromOffset(8, 8),
+				Size = UDim2.new(1, -16, 0, if compact then 36 else 50),
+				BackgroundColor3 = Colors.Ink,
+				ClipsDescendants = true,
 			})
-			UiKit.Corner(outer, 23)
-			stroke(outer, if equipped then Colors.Accent else rankColor(boost.Rank), if equipped then 4 else 2)
-			local inner = frame({
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(0.5, 0.55),
-				Size = UDim2.fromScale(0.45, 0.45),
-				BackgroundColor3 = Color3.fromRGB(boost.Core[1], boost.Core[2], boost.Core[3]),
-				BackgroundTransparency = if owned then 0 else 0.55,
-			})
-			UiKit.Corner(inner, 12)
-			inner.Parent = outer
-			if boost.Effect == "Rainbow" or boost.Color2 then
+			UiKit.Corner(art, 8)
+			local rank = rankColor(boost.Rank)
+			stroke(art, rank, 1.5)
+			local function flame(color: { number }, wide: number, tall: number): ImageLabel
+				local image = Instance.new("ImageLabel")
+				image.BackgroundTransparency = 1
+				image.AnchorPoint = Vector2.new(0, 0.5)
+				image.Position = UDim2.new(0, 6, 0.5, 0)
+				image.Size = UDim2.new(wide, -12, tall, 0)
+				image.Image = PLUME
+				image.ImageColor3 = Color3.fromRGB(color[1], color[2], color[3])
+				image.Parent = art
+				return image
+			end
+			local outer = flame(boost.Edge, 1, 1.5)
+			if boost.Id == "Rainbow" or boost.Color2 then
+				outer.ImageColor3 = Color3.new(1, 1, 1)
 				local gradient = Instance.new("UIGradient")
-				gradient.Color = if boost.Effect == "Rainbow"
+				gradient.Color = if boost.Id == "Rainbow"
 					then ColorSequence.new({
-						ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 0, 0)),
-						ColorSequenceKeypoint.new(0.33, Color3.fromRGB(0, 255, 0)),
-						ColorSequenceKeypoint.new(0.66, Color3.fromRGB(0, 120, 255)),
+						ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 40, 40)),
+						ColorSequenceKeypoint.new(0.3, Color3.fromRGB(255, 220, 0)),
+						ColorSequenceKeypoint.new(0.55, Color3.fromRGB(0, 255, 90)),
+						ColorSequenceKeypoint.new(0.8, Color3.fromRGB(0, 140, 255)),
 						ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 0, 200)),
 					})
 					else ColorSequence.new(
-						Color3.new(1, 1, 1),
+						Color3.fromRGB(boost.Edge[1], boost.Edge[2], boost.Edge[3]),
 						Color3.fromRGB(boost.Color2[1], boost.Color2[2], boost.Color2[3])
 					)
-				gradient.Rotation = 45
 				gradient.Parent = outer
 			end
-			if not owned then
-				local lock = UiKit.Text({
-					Size = UDim2.fromScale(1, 1),
-					Text = "LOCKED",
-					TextColor3 = Color3.new(1, 1, 1),
-					FontFace = UiKit.BoldFont,
-					TextXAlignment = Enum.TextXAlignment.Center,
-				})
-				local lockLimit = Instance.new("UITextSizeConstraint")
-				lockLimit.MaxTextSize = 11
-				lockLimit.Parent = lock
-				lock.Parent = outer
-			end
-			outer.Parent = tile
+			flame(boost.Core, 0.55, 0.7)
+			art.Parent = tile
+			local top = if compact then 48 else 66
 			local name = UiKit.Text({
-				Position = UDim2.new(0, 4, 1, -58),
-				Size = UDim2.new(1, -8, 0, 18),
+				Position = UDim2.fromOffset(12, top),
+				Size = UDim2.new(1, -24, 0, if compact then 16 else 20),
 				Text = boost.Name,
-				TextXAlignment = Enum.TextXAlignment.Center,
+				FontFace = UiKit.BoldFont,
 			})
 			name.Parent = tile
+			local look = UiKit.Text({
+				Position = UDim2.fromOffset(12, top + (if compact then 18 else 23)),
+				Size = UDim2.new(1, -24, 0, if compact then 22 else 28),
+				Text = boost.Look,
+				TextColor3 = Colors.Muted,
+				TextWrapped = true,
+				TextYAlignment = Enum.TextYAlignment.Top,
+			})
+			limitText(look, 13)
+			look.Parent = tile
 			local rankText = UiKit.Text({
-				Position = UDim2.new(0, 4, 1, -40),
-				Size = UDim2.new(1, -8, 0, 14),
-				Text = string.upper(rankInfo[boost.Rank] and rankInfo[boost.Rank].name or boost.Rank)
-					.. ` · {string.upper(boost.Effect or "Flame")}`,
-				TextColor3 = rankColor(boost.Rank),
-				TextXAlignment = Enum.TextXAlignment.Center,
+				Position = UDim2.new(0, 12, 1, -42),
+				Size = UDim2.new(0.5, -16, 0, 14),
+				Text = if boost.Price == 0 then "STANDARD" else string.upper(rankInfo[boost.Rank].name),
+				TextColor3 = if boost.Price == 0 then Colors.Muted else rank,
 			})
 			rankText.Parent = tile
-			local how = NitroUnlocks.howToGet(boost)
 			local priceText = UiKit.Text({
-				Position = UDim2.new(0, 4, 1, -22),
-				Size = UDim2.new(1, -8, 0, 16),
+				Position = UDim2.new(0.5, 0, 1, -44),
+				Size = UDim2.new(0.5, -12, 0, 18),
 				Text = if equipped
 					then "EQUIPPED"
 					elseif owned then "OWNED"
-					elseif boost.Price then UiKit.FormatCash(boost.Price)
-					else how[1] or "",
-				TextColor3 = if equipped then Colors.Accent elseif owned then Colors.Good else Colors.Muted,
-				TextXAlignment = Enum.TextXAlignment.Center,
+					else UiKit.FormatCash(boost.Price),
+				TextColor3 = if equipped then Colors.Accent elseif owned then Colors.Good else Colors.Text,
+				FontFace = UiKit.BoldFont,
+				TextXAlignment = Enum.TextXAlignment.Right,
 			})
 			priceText.Parent = tile
 			tile.Activated:Connect(function()
+				local price = UiKit.FormatCash(boost.Price)
 				if previewId ~= boost.Id then
 					-- First tap: preview it and say how to get it.
+					confirmId = nil
 					setPreview(boost.Id)
 					drawBoost()
-					local ways = table.clone(how)
-					if boost.Price and boost.Price > 0 and not owned then
-						table.insert(ways, 1, `Buy for {UiKit.FormatCash(boost.Price)}`)
-					end
+					local ways = NitroUnlocks.howToGet(boost)
 					status.Text = if equipped
 						then `{boost.Name}: on your car`
 						elseif owned then `{boost.Name}: tap again to equip`
-						elseif boost.Price and boost.Price > 0 then `{boost.Name}: tap again to buy ({table.concat(
+						elseif #ways > 0 then `{boost.Name}: tap again to buy for {price}. Also: {table.concat(
 							ways,
 							" / "
-						)})`
-						else `{boost.Name}: ` .. table.concat(ways, " / ")
+						)}`
+						else `{boost.Name}: tap again to buy for {price}. Only sold here.`
 					return
 				end
-				if equipped or (not owned and not (boost.Price and boost.Price > 0)) then
+				if equipped then
 					return
 				end
+				if not owned then
+					if state.cash and state.cash < boost.Price then
+						status.Text = `{boost.Name}: you need {UiKit.FormatCash(boost.Price - state.cash)} more`
+						return
+					elseif boost.Tier > 1 and confirmId ~= boost.Id then
+						confirmId = boost.Id
+						status.Text = `Buy {boost.Name} for {price}? Tap it once more.`
+						return
+					end
+				end
+				confirmId = nil
 				task.spawn(function()
 					local ok, result = pcall(function()
 						return paintRemote:InvokeServer(if owned then "BoostEquip" else "BoostBuy", boost.Id)
@@ -1782,12 +1870,10 @@ function MysteryBox.Start()
 		if previewId then
 			return -- keep the picked variant's text
 		end
-		if state.preview then
-			status.Text =
-				`{ownedCount}/{#Config.BoostColors} owned. Studio: the shop is free here. Tap one to preview it.`
-		else
-			status.Text = `{ownedCount}/{#Config.BoostColors} owned. Tap one to preview it, again to equip or buy.`
-		end
+		local info = Config.NitroTiers[nitroTier]
+		status.Text = if state.preview
+			then `{info.Line}. {ownedCount}/{#Config.BoostColors} owned. Studio: the shop is free here.`
+			else `{info.Line}. {ownedCount}/{#Config.BoostColors} owned. Tap one to see it on your car.`
 	end
 
 	local refreshId = 0
@@ -1933,10 +2019,14 @@ function MysteryBox.Start()
 		boxList.Visible = newMode ~= "Mine" and newMode ~= "Boost"
 		oddsPanel.Visible = newMode ~= "Mine" and newMode ~= "Boost"
 		minePanel.Visible = newMode == "Mine" or newMode == "Boost"
+		nitroTiers.Visible = newMode == "Boost"
+		local top = if newMode == "Boost" then 72 + TIER_HEIGHT + 12 else 72
+		minePanel.Position = UDim2.fromOffset(18, top)
+		minePanel.Size = UDim2.new(1, -36, 1, -(top + 60))
 		previewButton.Visible = newMode == "Boost"
 		status.Size = UDim2.new(1, if newMode == "Boost" then -200 else -36, 0, 28) -- clear of SEE ON CAR
 		mineGrid.CellSize = if newMode == "Boost"
-			then UDim2.fromOffset(if compact then 100 else 126, if compact then 122 else 134)
+			then UDim2.fromOffset(if compact then 160 else 230, if compact then 128 else 170)
 			else UDim2.fromOffset(if compact then 96 else 126, if compact then 96 else 120)
 		setPreview(nil)
 		status.Text = ""

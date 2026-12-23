@@ -77,6 +77,19 @@ local commands: { [string]: (Player, ...any) -> any } = {
 	SetXp = function(player, xp)
 		return Progression.DevSetXp(player, tonumber(xp) or 0)
 	end,
+	-- Abdur 2026-12-23: from here on this session is never written to the save, so a test can
+	-- spend cash and buy things on a real account.
+	TestSession = function(player)
+		PlayerData.MarkTestSession(player)
+		return true
+	end,
+	Saved = function(player, key)
+		return Progression.GetSaved(player, key)
+	end,
+	SetSaved = function(player, key, value)
+		Progression.SetSaved(player, key, value)
+		return true
+	end,
 	OwnAllPaints = function(player)
 		local config = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Config")) :: any
 		local paints = Progression.GetSaved(player, "Paints")

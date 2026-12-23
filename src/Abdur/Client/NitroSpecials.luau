@@ -34,15 +34,16 @@ export type Special = {
 }
 
 -- Our own drawings (white, so any colour works; Rainbow is painted).
+-- A beam or trail runs its picture from top to bottom, so these are drawn standing up.
 local TEX = {
-	Flow = "rbxassetid://94980687088446", -- silk strands
-	Flame = "rbxassetid://80391596212532",
-	Bolt = "rbxassetid://135836501709158",
-	Burn = "rbxassetid://78771305010815", -- glowing cracks
-	Frost = "rbxassetid://130248496321856",
-	Streak = "rbxassetid://97998781061086", -- soft line of light
-	Rainbow = "rbxassetid://85727587834784",
-	Mist = "rbxassetid://134831839292083",
+	Flow = "rbxassetid://119103055985841", -- silk strands
+	Flame = "rbxassetid://124940500594323",
+	Bolt = "rbxassetid://135371626234326",
+	Burn = "rbxassetid://140432289414532", -- glowing cracks
+	Frost = "rbxassetid://89967983248998",
+	Streak = "rbxassetid://108951697737982", -- soft line of light
+	Rainbow = "rbxassetid://100665217751816",
+	Mist = "rbxassetid://83055532547229",
 }
 local LICK = "rbxassetid://70934082929623" -- 4x4 flame sheet
 local GLINT = "rbxassetid://108792676689115"
@@ -144,7 +145,7 @@ local function ribbon(_rig: Rig, a: Attachment, b: Attachment, r: Ribbon): Beam
 	beam.TextureMode = Enum.TextureMode.Wrap
 	beam.TextureLength = r.length or 10
 	beam.TextureSpeed = r.speed or 1.6
-	beam.LightEmission = r.glow or 1
+	beam.LightEmission = r.glow or 0.7
 	beam.Brightness = r.bright or 1.4
 	beam.LightInfluence = 0
 	beam.FaceCamera = not r.flat
@@ -342,8 +343,8 @@ end
 ----------------------------------------------------------------------------------------
 -- Layers
 
-local JET: Points = { { 0, 1 }, { 0.25, 0.9 }, { 0.6, 0.45 }, { 1, 0 } }
-local STREAM: Points = { { 0, 0 }, { 0.1, 0.9 }, { 0.45, 0.6 }, { 1, 0 } }
+local JET: Points = { { 0, 0 }, { 0.1, 1 }, { 0.25, 0.9 }, { 0.6, 0.38 }, { 1, 0 } }
+local STREAM: Points = { { 0, 0 }, { 0.08, 0.75 }, { 0.5, 0.65 }, { 1, 0 } }
 
 -- Flame out of both exhausts: rolling fire outside, a white-hot needle inside.
 type Jet = { core: Color3, edge: Color3, length: number?, width: number?, shocks: boolean? }
@@ -354,31 +355,33 @@ local function jet(rig: Rig, o: Jet): Layer
 		local a, b = spot(rig, p), spot(rig, p + Z * long)
 		local outer = ribbon(rig, a, b, {
 			texture = TEX.Flame,
-			color = fades(o.core:Lerp(o.edge, 0.55), o.edge, dim(o.edge, 0.3)),
-			w0 = 1.1 * wide,
-			w1 = 1.9 * wide,
-			speed = 3.2 + i * 0.3,
-			length = 6,
-			bright = 2,
+			color = fades(o.core:Lerp(o.edge, 0.8), o.edge, dim(o.edge, 0.45)),
+			w0 = 1.5 * wide,
+			w1 = 2.7 * wide,
+			speed = 2.2 + i * 0.2,
+			length = long * 1.2,
+			bright = 1.1,
+			glow = 0.55,
 			front = 0.3,
 		})
 		local needle = ribbon(rig, a, b, {
 			texture = TEX.Streak,
 			color = fades(o.core, o.edge),
-			w0 = 0.95 * wide,
-			w1 = 0.2,
+			w0 = 1.35 * wide,
+			w1 = 0.5 * wide,
 			speed = 3,
-			bright = 2,
+			bright = 1.3,
 			front = 0.5,
 		})
 		local puff = spray(rig, a, {
 			texture = LICK,
 			sheet = true,
-			color = fades(o.core, o.edge, dim(o.edge, 0.4)),
+			color = fades(o.core:Lerp(o.edge, 0.6), o.edge, dim(o.edge, 0.5)),
 			rate = 0,
+			bright = 0.9,
 			life = { 0.14, 0.24 },
 			size = { { 0, 0.9 * wide }, { 0.4, 1.5 * wide }, { 1, 0.5 * wide } },
-			see = { { 0, 0.8 }, { 0.5, 0.5 }, { 1, 0 } },
+			see = { { 0, 0.5 }, { 0.5, 0.32 }, { 1, 0 } },
 			speed = { 14, 24 },
 			spread = 7,
 			turn = 120,
@@ -389,8 +392,9 @@ local function jet(rig: Rig, o: Jet): Layer
 	-- Turbo jets show bright knots down the flame.
 	local core: Points = if o.shocks
 		then {
-			{ 0, 1 },
-			{ 0.1, 0.35 },
+			{ 0, 0 },
+			{ 0.05, 1 },
+			{ 0.11, 0.35 },
 			{ 0.2, 1 },
 			{ 0.31, 0.25 },
 			{ 0.42, 0.9 },
@@ -400,7 +404,7 @@ local function jet(rig: Rig, o: Jet): Layer
 			{ 0.86, 0.35 },
 			{ 1, 0 },
 		}
-		else { { 0, 1 }, { 0.4, 0.75 }, { 1, 0 } }
+		else { { 0, 0 }, { 0.08, 1 }, { 0.4, 0.75 }, { 1, 0 } }
 	return {
 		update = function(f)
 			for i, flame in flames do
@@ -409,7 +413,7 @@ local function jet(rig: Rig, o: Jet): Layer
 				flame.b.Position = flame.home + V(f.bend * 0.12, 0.12 * sin(f.t * 9 + i), reach)
 				flame.outer.Enabled = f.k > 0.02
 				flame.needle.Enabled = f.k > 0.02
-				flame.outer.Transparency = visible(JET, f.k * 0.85)
+				flame.outer.Transparency = visible(JET, f.k)
 				flame.needle.Transparency = visible(core, f.k)
 				run(flame.puff, if rig.low then 14 else 30, f)
 			end
@@ -502,7 +506,21 @@ type Tracks = {
 }
 local function tracks(rig: Rig, o: Tracks): Layer
 	local strips = {}
-	local lift = 0.09
+	local lift = 0.2
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { rig.body.Parent :: Instance }
+	-- The road under this spot, seen from the car (it squats, and roads slope).
+	local function onRoad(at: Attachment)
+		local p = at.Position
+		local hit = workspace:Raycast(
+			rig.body.CFrame * V(p.X, rig.ground + 1.5, p.Z),
+			rig.body.CFrame.UpVector * -4,
+			params
+		)
+		local y = if hit then rig.body.CFrame:PointToObjectSpace(hit.Position).Y else rig.ground
+		at.Position = V(p.X, y + lift, p.Z)
+	end
 	local function strip(centre: Vector3, width: number, back: number)
 		local a0, a1 = spot(rig, centre - X * (width / 2)), spot(rig, centre + X * (width / 2))
 		local trail = Instance.new("Trail")
@@ -511,33 +529,36 @@ local function tracks(rig: Rig, o: Tracks): Layer
 		trail.Attachment1 = a1
 		trail.Texture = o.texture
 		trail.TextureMode = Enum.TextureMode.Wrap
-		trail.TextureLength = o.tile or 9
+		trail.TextureLength = o.tile or width * 3.4
 		trail.Color = o.color
 		trail.Lifetime = (o.life or 1.1) * (if rig.low then 0.6 else 1)
 		trail.MinLength = 0.4
 		trail.MaxLength = 170
 		trail.LightEmission = o.glow or 1
 		trail.LightInfluence = 0
-		trail.Brightness = o.bright or 1.8
+		trail.Brightness = o.bright or 2.6
 		trail.FaceCamera = false
 		trail.Transparency = visible({ { 0, 0.95 }, { 0.5, 0.75 }, { 1, 0 } }, 1)
 		trail.Enabled = false
 		trail.Parent = a0
 		local from, to = spot(rig, centre), spot(rig, centre + Z * back)
+		-- A beam that does not face the camera is as wide as its spots' Y: sideways lies flat.
+		from.CFrame = CFrame.fromMatrix(from.Position, Z, X)
+		to.CFrame = CFrame.fromMatrix(to.Position, Z, X)
 		local still = ribbon(rig, from, to, {
 			texture = o.texture,
 			color = o.color,
 			w0 = width,
 			w1 = width,
 			speed = 0.35,
-			length = o.tile or 9,
+			length = o.tile or width * 3.4,
 			glow = o.glow,
-			bright = o.bright or 1.8,
+			bright = o.bright or 2.6,
 			flat = true,
 			segments = 2,
 			curve = 0,
 		})
-		table.insert(strips, { trail = trail, still = still })
+		table.insert(strips, { trail = trail, still = still, driven = { a0, a1 }, parked = { from, to } })
 	end
 	if o.middle then
 		strip(V(0, rig.ground + lift, rig.tail - 1.5), rig.half * 1.7, 15)
@@ -554,6 +575,11 @@ local function tracks(rig: Rig, o: Tracks): Layer
 			for _, s in strips do
 				s.trail.Enabled = f.on and f.moving > 0.25
 				local parked = f.k * (1 - f.moving)
+				if f.on or parked > 0.03 then
+					for _, at in if s.trail.Enabled then s.driven else s.parked do
+						onRoad(at)
+					end
+				end
 				s.still.Enabled = parked > 0.03
 				if parked > 0.03 then
 					s.still.Transparency = visible({ { 0, 0.95 }, { 0.5, 0.7 }, { 1, 0 } }, parked)
@@ -672,13 +698,14 @@ local function rims(rig: Rig, o: Rims): Layer
 			local a, b = spot(rig, w.position), spot(rig, w.position)
 			local arc = ribbon(rig, a, b, {
 				texture = if o.bolt then TEX.Bolt else TEX.Streak,
-				color = fades(o.edge, o.core),
-				w0 = (o.width or 0.5) * (if o.bolt then 2 else 0.5),
-				w1 = (o.width or 0.5) * (if o.bolt then 2 else 1),
+				color = fades(o.edge, o.core:Lerp(o.edge, 0.45)),
+				w0 = (o.width or 0.5) * (if o.bolt then 2 else 0.6),
+				w1 = (o.width or 0.5) * 2,
 				speed = 1.5,
 				length = 5,
-				bright = 2.4,
-				segments = 14,
+				bright = 2,
+				segments = 18,
+				flat = not o.bolt, -- in the plane of the wheel, like a spinning disc of light
 				front = 0.25,
 			})
 			pair[j] = { a = a, b = b, arc = arc }
@@ -691,7 +718,7 @@ local function rims(rig: Rig, o: Rims): Layer
 			local bodyFrame = rig.body.CFrame
 			for _, item in list do
 				local w = item.wheel
-				local r = w.radius * (o.size or 0.98)
+				local r = w.radius * (o.size or 0.98) * (if o.bolt then 1 else 0.86) -- inside the tyre's edge
 				local centre, axle = w.position, X * w.side
 				if w.part then
 					centre = bodyFrame:PointToObjectSpace(w.part.Position)
@@ -706,11 +733,8 @@ local function rims(rig: Rig, o: Rims): Layer
 				for j, s in item.pair do
 					local from = spin + (j - 1) * pi
 					local function put(at: Attachment, angle: number)
-						at.CFrame = CFrame.fromMatrix(
-							centre + (ahead * cos(angle) + Y * sin(angle)) * r,
-							Y * cos(angle) - ahead * sin(angle),
-							axle
-						)
+						local out = ahead * cos(angle) + Y * sin(angle)
+						at.CFrame = CFrame.fromMatrix(centre + out * r, Y * cos(angle) - ahead * sin(angle), out)
 					end
 					put(s.a, from)
 					put(s.b, from + sweep)
@@ -718,7 +742,7 @@ local function rims(rig: Rig, o: Rims): Layer
 					s.arc.CurveSize0 = curve
 					s.arc.CurveSize1 = curve
 					s.arc.Enabled = f.k > 0.02
-					s.arc.Transparency = visible({ { 0, 0 }, { 0.5, 0.55 }, { 0.92, 1 }, { 1, 0 } }, f.k)
+					s.arc.Transparency = visible({ { 0, 0 }, { 0.5, 0.6 }, { 0.8, 1 }, { 1, 0 } }, f.k)
 				end
 			end
 		end,
@@ -798,7 +822,8 @@ local function echoes(rig: Rig, o: Echoes): Layer
 					continue
 				end
 				ghost.live = true
-				local clear = 1 - o.see * (1 - age) * math.min(age * 12, 1)
+				-- Parked, the copies pile up behind the car, so each one is fainter there.
+				local clear = 1 - o.see * (0.6 + 0.4 * f.moving) * (1 - age) * math.min(age * 12, 1)
 				local tint = o.color(i, age, f.t)
 				local long = 1 + (o.stretch or 0) * age
 				local slide = (o.drift or 16) * age * o.life * (1 - f.moving) + 0.12
@@ -820,7 +845,9 @@ local function echoes(rig: Rig, o: Echoes): Layer
 end
 
 -- A thin glowing shell over the bodywork: bright on the edges, clear where you look straight at it.
-type Skin = { a: Color3, b: Color3, see: number?, speed: number?, beat: boolean? }
+-- `coat` = the bodywork itself turns this colour underneath (light only adds: without it gold
+-- light on blue paint comes out white).
+type Skin = { a: Color3, b: Color3, see: number?, speed: number?, beat: boolean?, coat: Color3?, solid: number? }
 local function skin(rig: Rig, o: Skin): Layer
 	local source = rig.shell
 	if not source or not source.Archivable then
@@ -832,18 +859,37 @@ local function skin(rig: Rig, o: Skin): Layer
 	copy.Material = Enum.Material.ForceField
 	copy.Reflectance = 0
 	copy.Transparency = 1
-	copy.Size = source.Size * 1.012
+	copy.Size = source.Size * 1.014
 	if copy:IsA("MeshPart") then
-		copy.TextureID = ""
+		copy.TextureID = TEX.Burn -- ForceField needs a picture to glow all over, not only on the rim
 	end
 	rideAlong(rig, copy, rig.body.CFrame:ToObjectSpace(source.CFrame))
+	local coat: BasePart? = nil
+	if o.coat then
+		local paint = source:Clone()
+		paint:ClearAllChildren()
+		paint.Name = "NitroCoat"
+		paint.Material = Enum.Material.SmoothPlastic
+		paint.Reflectance = 0.12
+		paint.Color = o.coat
+		paint.Transparency = 1
+		paint.Size = source.Size * 1.006
+		if paint:IsA("MeshPart") then
+			paint.TextureID = ""
+		end
+		rideAlong(rig, paint, rig.body.CFrame:ToObjectSpace(source.CFrame))
+		coat = paint
+	end
 	local see, speed = o.see or 0.95, o.speed or 2.2
 	return {
 		update = function(f)
 			local wave = 0.5 + 0.5 * sin(f.t * speed)
 			copy.Color = o.a:Lerp(o.b, wave)
 			local beat = if o.beat then 0.7 + 0.3 * math.max(0, sin(f.t * 7)) ^ 3 else 0.86 + 0.14 * wave
-			copy.Transparency = 1 - see * f.k * beat
+			copy.Transparency = 1 - (if coat then 1.1 else 1.5) * see * f.k * beat
+			if coat then
+				coat.Transparency = 1 - (o.solid or 0.85) * f.k
+			end
 		end,
 	}
 end
@@ -880,16 +926,17 @@ local function arcs(rig: Rig, o: Arcs): Layer
 			life = 1,
 			beam = ribbon(rig, a, b, {
 				texture = TEX.Bolt,
-				color = fades(o.core, o.edge),
+				color = fades(o.core:Lerp(o.edge, 0.4), o.edge),
 				w0 = wide,
 				w1 = wide,
 				speed = 0,
-				length = 9,
-				bright = 3,
+				length = 1,
+				bright = 1.9,
 				segments = 10,
 				front = 0.2,
 			}),
 		}
+		list[i].beam.TextureMode = Enum.TextureMode.Stretch -- one whole bolt from end to end
 	end
 	local calm = Players.LocalPlayer:GetAttribute(Names.Attributes.ScreenLights) == false
 	local BOLT: Points = { { 0, 0 }, { 0.12, 1 }, { 0.88, 1 }, { 1, 0 } }
@@ -907,20 +954,21 @@ local function arcs(rig: Rig, o: Arcs): Layer
 						local back = rig.tail + random:NextNumber(2, o.reach or 9)
 						q = V(random:NextNumber(-1.4, 1.4) * rig.half, rig.ground + 0.15, back)
 					else
-						local s, l = random:NextNumber(-1, 1), random:NextNumber(0.02, 0.8)
+						local s, l = random:NextNumber(-1, 1), random:NextNumber(0.02, 0.6)
 						p = onBody(rig, s, l)
 						local across = math.clamp(s + random:NextNumber(-0.7, 0.7), -1, 1)
-						q = onBody(rig, across, l + random:NextNumber(0.16, 0.34))
+						q = onBody(rig, across, l + random:NextNumber(0.28, 0.55))
 					end
 					arc.a.Position = p
 					arc.b.Position = q
 					local out = V(p.X, math.max(p.Y - rig.belt, 0.2), 0).Unit
-					arc.a.Axis = ((q - p).Unit + out * 0.7).Unit
-					arc.b.Axis = ((q - p).Unit - out * 0.7).Unit
-					local curve = (q - p).Magnitude * 0.33
+					arc.a.Axis = ((q - p).Unit + out * 0.35).Unit
+					arc.b.Axis = ((q - p).Unit - out * 0.35).Unit
+					local span = (q - p).Magnitude
+					arc.beam.Width0, arc.beam.Width1 = span * 0.24 * wide, span * 0.24 * wide
+					local curve = span * 0.33
 					arc.beam.CurveSize0 = curve
 					arc.beam.CurveSize1 = curve
-					arc.beam:SetTextureOffset(random:NextNumber())
 				end
 				arc.beam.Enabled = f.k > 0.05
 				arc.beam.Transparency = visible(BOLT, f.k * math.min(1, arc.left / arc.life * 1.6))
@@ -958,7 +1006,7 @@ local function sides(rig: Rig, o: Sides): Layer
 					w1 = (o.width or 1) * 1.5,
 					speed = (o.speed or 2.6) + 0.3 * i,
 					length = 13,
-					bright = 1.7,
+					bright = 1.2,
 				}),
 			})
 		end
@@ -1279,7 +1327,7 @@ local LOOKS: { [string]: Look } = {
 	GoldRush = function(r, c, e, d) -- molten gold skin, gold dust, gold light behind
 		return {
 			jet(r, { core = c, edge = e, length = 6 }),
-			skin(r, { a = e, b = c, speed = 1.8 }),
+			skin(r, { a = e, b = dim(e, 0.45), speed = 1.8, coat = rgb255(205, 135, 20), solid = 0.96 }),
 			dust(r, { kind = "Glint", color = fades(c, e), rate = 46, size = 1.35, life = 1.2, rise = -2 }),
 			streams(r, {
 				texture = TEX.Flow,
@@ -1294,7 +1342,7 @@ local LOOKS: { [string]: Look } = {
 	AbsoluteZero = function(r, c, e) -- the car freezes over
 		return {
 			jet(r, { core = c, edge = e, length = 6, shocks = true }),
-			skin(r, { a = c, b = e, speed = 1.2 }),
+			skin(r, { a = rgb255(150, 215, 255), b = e, speed = 1.2, see = 0.6, coat = rgb255(150, 200, 235), solid = 0.92 }),
 			tracks(r, {
 				texture = TEX.Frost,
 				color = fades(c, c, e),
@@ -1315,42 +1363,42 @@ local LOOKS: { [string]: Look } = {
 			echoes(r, { color = between(c, e), count = 3, every = 0.13, life = 0.42, see = 0.26, rise = 1.2 }),
 			tracks(r, { texture = TEX.Burn, color = fades(c, deep, e), life = 1.6, width = 1.9 }),
 			tyres(r, { kind = "Fire", color = fades(c, deep, e), size = 1.35 }),
-			skin(r, { a = deep, b = c, speed = 6, see = 0.8 }),
+			skin(r, { a = deep, b = c, speed = 6, see = 0.7, coat = rgb255(24, 6, 6), solid = 0.92 }),
 		}
 	end,
 	-- Tier 3 -------------------------------------------------------------------------------
 	Rainbow = function(r) -- a rainbow road under the car, copies in every colour
 		return {
-			jet(r, { core = WHITE, edge = rgb255(255, 90, 200), length = 5 }),
+			jet(r, { core = rgb255(120, 220, 255), edge = rgb255(255, 70, 190), length = 6 }),
 			tracks(r, {
 				texture = TEX.Rainbow,
 				color = fades(WHITE),
 				life = 1.3,
 				middle = true,
 				tile = 24,
-				bright = 1.3,
-				glow = 0.8,
+				bright = 1.4,
+				glow = 0.5,
 			}),
 			echoes(r, {
 				color = function(i, age, t)
-					return Color3.fromHSV((t * 0.35 + i * 0.17 + age * 0.25) % 1, 0.85, 1)
+					return Color3.fromHSV((t * 0.35 + i * 0.3 + age * 0.25) % 1, 0.85, 0.9)
 				end,
-				count = 4,
-				every = 0.12,
+				count = 3,
+				every = 0.14,
 				life = 0.46,
-				see = 0.24,
+				see = 0.11,
 			}),
-			skin(r, { a = rgb255(255, 80, 200), b = rgb255(60, 220, 255), speed = 3, see = 0.8 }),
+			skin(r, { a = rgb255(255, 80, 200), b = rgb255(60, 220, 255), speed = 3, see = 0.6, coat = rgb255(60, 40, 110) }),
 		}
 	end,
 	Galaxy = function(r, c, e, d) -- starlit skin, star dust, nebula behind
 		return {
 			jet(r, { core = c, edge = d, length = 5 }),
-			skin(r, { a = e, b = d, speed = 1.1 }),
+			skin(r, { a = e, b = d, speed = 1.1, coat = rgb255(18, 8, 48) }),
 			dust(r, { kind = "Glint", color = fades(WHITE, c, d), rate = 60, size = 1.3, life = 1.6 }),
 			streams(r, {
 				texture = TEX.Mist,
-				colors = { fades(d, e, NIGHT), fades(rgb255(80, 160, 255), e, NIGHT) },
+				colors = { fades(dim(d, 0.25), e, NIGHT), fades(rgb255(50, 110, 230), e, NIGHT) },
 				count = 4,
 				length = 23,
 				w0 = 1.8,
@@ -1358,7 +1406,7 @@ local LOOKS: { [string]: Look } = {
 				sway = 1.1,
 				speed = 0.7,
 				tile = 22,
-				bright = 1.9,
+				bright = 1.4,
 			}),
 			streams(r, {
 				texture = TEX.Flow,
@@ -1386,13 +1434,13 @@ local LOOKS: { [string]: Look } = {
 			tyres(r, { kind = "Fire", color = fire, all = true, size = 1.4 }),
 			tracks(r, { texture = TEX.Flame, color = fire, life = 1.7, width = 2, all = true }),
 			dust(r, { kind = "Embers", color = fades(c, e), rate = 46, size = 0.65, rise = 10, life = 1.2 }),
-			skin(r, { a = e, b = c, speed = 5, see = 0.75 }),
+			skin(r, { a = e, b = rgb255(255, 170, 30), speed = 5, see = 0.7, coat = rgb255(150, 30, 0), solid = 0.92 }),
 		}
 	end,
 	Hyperdrive = function(r, c, e) -- light speed: stretched copies, streaks down both flanks
 		return {
 			jet(r, { core = c, edge = e, length = 12, width = 1.2, shocks = true }),
-			echoes(r, { color = between(c, e), count = 3, every = 0.14, life = 0.4, see = 0.22, stretch = 1.3 }),
+			echoes(r, { color = between(e, dim(e, 0.35)), count = 3, every = 0.16, life = 0.42, see = 0.17, stretch = 1.3 }),
 			sides(r, {
 				color = fades(c, e),
 				texture = TEX.Streak,
@@ -1402,7 +1450,6 @@ local LOOKS: { [string]: Look } = {
 				speed = 3,
 				see = 1,
 			}),
-			rings(r, { core = c, edge = e, count = 4, length = 20, wide = 0.9 }),
 			rims(r, { core = c, edge = e }),
 		}
 	end,
@@ -1423,7 +1470,7 @@ local LOOKS: { [string]: Look } = {
 				tile = 20,
 				glow = 0.6,
 			}),
-			skin(r, { a = e, b = dim(e, 0.5), speed = 11, see = 0.85 }),
+			skin(r, { a = e, b = dim(e, 0.5), speed = 11, see = 0.7, coat = rgb255(20, 14, 40) }),
 		}
 	end,
 	Void = function(r, _c, e) -- the car's shadow comes loose: black copies with a red edge
@@ -1437,7 +1484,7 @@ local LOOKS: { [string]: Look } = {
 				see = 0.6,
 				material = SHADOW,
 			}),
-			skin(r, { a = e, b = rgb255(110, 0, 12), speed = 4, beat = true }),
+			skin(r, { a = e, b = rgb255(110, 0, 12), speed = 4, beat = true, see = 0.7, coat = rgb255(6, 2, 4), solid = 0.96 }),
 			tracks(r, {
 				texture = TEX.Burn,
 				color = fades(rgb255(255, 130, 110), e, rgb255(60, 0, 8)),
@@ -1461,21 +1508,22 @@ local LOOKS: { [string]: Look } = {
 	Supernova = function(r, c, e) -- white-gold: beating skin, solar wind, golden road
 		local flare = rgb255(255, 90, 20)
 		return {
-			jet(r, { core = WHITE, edge = e, length = 12, width = 1.9 }),
-			skin(r, { a = WHITE, b = e, beat = true, see = 1 }),
+			jet(r, { core = c, edge = e, length = 12, width = 1.7 }),
+			skin(r, { a = e, b = flare, beat = true, see = 0.8, coat = rgb255(255, 190, 70), solid = 0.92 }),
 			streams(r, {
 				texture = TEX.Flow,
-				colors = { fades(WHITE, c, e), fades(c, e, flare) },
-				count = 6,
+				colors = { fades(c:Lerp(e, 0.5), e, flare), fades(e, flare, dim(flare, 0.5)) },
+				count = 5,
 				length = 26,
 				w0 = 1.3,
 				w1 = 4.6,
 				sway = 1.3,
 				fan = 1.5,
 				lift = 0.8,
-				bright = 2,
+				bright = 1.1,
+				see = 0.75,
 			}),
-			echoes(r, { color = between(WHITE, e), count = 3, every = 0.15, life = 0.4, see = 0.24 }),
+			echoes(r, { color = between(e, flare), count = 3, every = 0.17, life = 0.45, see = 0.16 }),
 			tracks(r, {
 				texture = TEX.Flow,
 				color = fades(WHITE, e, flare),
@@ -1490,8 +1538,8 @@ local LOOKS: { [string]: Look } = {
 	EventHorizon = function(r, c, e) -- every wheel becomes a burning accretion disc
 		return {
 			jet(r, { core = c, edge = e, length = 9, width = 1.4 }),
-			rims(r, { core = c, edge = e, size = 1.1, width = 1 }),
-			rims(r, { core = WHITE, edge = c, size = 0.72, width = 0.55 }),
+			rims(r, { core = c, edge = e, size = 1.04, width = 0.7 }),
+			rims(r, { core = WHITE, edge = c, size = 0.72, width = 0.35 }),
 			echoes(r, {
 				color = plain(rgb255(6, 3, 8)),
 				count = 3,
@@ -1501,27 +1549,27 @@ local LOOKS: { [string]: Look } = {
 				material = SHADOW,
 				stretch = 0.6,
 			}),
-			skin(r, { a = e, b = c, speed = 2.6 }),
+			skin(r, { a = e, b = c, speed = 2.6, see = 0.6, coat = rgb255(8, 6, 10), solid = 0.96 }),
 			dust(r, { kind = "Embers", color = fades(e, c), rate = 60, size = 0.6, life = 0.8, inward = true }),
 			sides(r, { color = fades(c, e, rgb255(160, 30, 0)), count = 3, width = 1.2, past = 15 }),
 		}
 	end,
 	Singularity = function(r, c, e, d) -- the top of the list: space itself bends round the car
 		return {
-			jet(r, { core = WHITE, edge = e, length = 13, width = 1.6, shocks = true }),
-			skin(r, { a = e, b = d, speed = 3, see = 1 }),
+			jet(r, { core = d, edge = e, length = 13, width = 1.5, shocks = true }),
+			skin(r, { a = e, b = d, speed = 3, see = 0.8, coat = rgb255(8, 4, 26), solid = 0.96 }),
 			echoes(r, {
 				color = function(i, age, t)
 					return e:Lerp(d, 0.5 + 0.5 * sin(t * 3 + i * 1.6 + age * 2))
 				end,
-				count = 5,
-				every = 0.11,
+				count = 4,
+				every = 0.15,
 				life = 0.55,
-				see = 0.26,
-				stretch = 0.9,
+				see = 0.13,
+				stretch = 0.7,
 			}),
-			rims(r, { core = WHITE, edge = d, size = 1.1, width = 0.9 }),
-			rims(r, { core = d, edge = e, size = 0.74, width = 0.5 }),
+			rims(r, { core = WHITE, edge = d, size = 1.02, width = 0.7 }),
+			rims(r, { core = d, edge = e, size = 0.66, width = 0.45 }),
 			tracks(r, {
 				texture = TEX.Burn,
 				color = fades(WHITE, d, e, NIGHT),
@@ -1532,15 +1580,16 @@ local LOOKS: { [string]: Look } = {
 			}),
 			streams(r, {
 				texture = TEX.Flow,
-				colors = { fades(WHITE, d, e), fades(c:Lerp(WHITE, 0.8), e, d) },
-				count = 6,
+				colors = { fades(d, e, dim(e, 0.4)), fades(e, d, dim(d, 0.5)) },
+				count = 5,
 				length = 27,
 				w0 = 1.1,
 				w1 = 4.4,
 				sway = 1.4,
 				fan = 1.35,
 				lift = 0.7,
-				bright = 2,
+				bright = 1,
+				see = 0.6,
 			}),
 			arcs(r, { core = WHITE, edge = d, count = 6, size = 1.2, ground = true, reach = 12 }),
 			dust(r, { kind = "Glint", color = fades(d, e), rate = 60, size = 1.2, life = 0.9, inward = true }),
