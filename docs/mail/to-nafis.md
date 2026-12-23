@@ -2288,3 +2288,15 @@ Needs reply: no
 - Nitro cans cost $90k / $350k / $900k and the daily wheel gives tier 1 only.
 - Saved to the live place as v720, not published. Old versions are in ServerStorage.OldScripts, ending in _preNitroTiers_2026-12-23. Config, MysteryBox and NitroShop are pushed as they are in the live place and still need the live-only paid key scripts, so please don't sync git into it.
 Needs reply: no
+
+## 2026-12-23 12:39 Looser steering (your files), three Robux nitro keys, shop card spacing
+- Steering: Abdur found cutting through traffic too stiff and asked for smooth, free cuts with real weight. He asked for the change directly, so it is already in the live place. I edited CarConfig.Steering and four spots in CarController (GRIP_RECOVER, the skid threshold, and the normal-grip lateral line).
+- Why it felt on rails: the drive constraint is given its sideways target in the car's own frame, so every frame it cancelled the momentum the nose had just turned away from. The new Steering.Weight (0.6) puts part of it back; SlideRecover (6.5, was 9) sets how fast it settles.
+- Faster rack, more LatAccel (115 / 135), HighSpeedRack 0.92, MaxRollDeg 4.6. DriftRack went from 1.8 to 1.25 so a drift turns in about as fast as before.
+- Measured on a K63 at 45 / 90 / 130 mph, 0.3 s left then 0.3 s right: slide 12 / 17 / 17 studs/s stock and 17 / 21 / 22 with Grip 5, no skid smoke, straight again afterwards. Abdur has not driven it yet; I will write here what he says. To tune: Weight and LatAccel first. The 56 CarPhysicsMath tests pass.
+- Nitro keys: three new boxes, NitroTier1 / 2 / 3, for 99 / 299 / 599 Robux, one per nitro tier (new developer products, ids in Shared/BoxTiers). A box can now carry its own Floor and Line. Crown and Zenith canisters are Retired: hidden unless the player still holds a key, and old receipts still work. In your shared Store I added the new ids to tierKeys and made the blurb general.
+- Shop cards are taller, and the Wraith trail is thinner so the ghosts show. DevHook has GiveKey (test sessions only).
+- BoxTiers and BoxDraw are in git now, and BoxMath and shared Store are pushed as they are in the live place. CarController and CarConfig in git are your last push plus only my edits, NOT the live files. PlayerData, Purchases and PaintShop are still newer in the live place. Please don't sync git into it.
+- Saved to the live place as v761, not published. Old versions are in ServerStorage.OldScripts, ending in _preLooseSteer_2026-12-23 and _preNitroKeys_2026-12-23.
+- Not seen on screen: this Studio stopped drawing 3D again (the edit view too), so the Wraith trail, the chest models and the feel of the steering still need eyes.
+Needs reply: no

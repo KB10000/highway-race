@@ -91,6 +91,17 @@ local commands: { [string]: (Player, ...any) -> any } = {
 		Progression.SetSaved(player, key, value)
 		return true
 	end,
+	-- Abdur 2026-12-23: a paid box key without paying, in a TestSession only (never saved).
+	GiveKey = function(player, boxId)
+		if not PlayerData.IsUnsavedSession(player) then
+			return "run TestSession first"
+		end
+		PlayerData.Update(player, function(data)
+			data.BoxKeys[boxId] = (data.BoxKeys[boxId] or 0) + 1
+		end)
+		local data = PlayerData.Get(player)
+		return data and data.BoxKeys[boxId]
+	end,
 	-- What the daily wheel does on its NITRO slice: the name won, or nil.
 	WheelNitro = function(player)
 		return NitroShop.GrantRandom(player)

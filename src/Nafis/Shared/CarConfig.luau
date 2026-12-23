@@ -1290,7 +1290,7 @@ local CarConfig = {
 		PitchPerAccel = 2.2 / 60, -- degrees of nose-up per stud/s^2 of acceleration (- = dive)
 		MaxPitchDeg = 2.6,
 		RollPerAccel = 3 / 70, -- degrees of roll per stud/s^2 of cornering
-		MaxRollDeg = 3.5,
+		MaxRollDeg = 4.6, -- 3.5 until 2026-12-23: more lean, so a hard cut shows its weight
 		Stiffness = 140, -- spring (higher = quicker)
 		Damping = 0.42, -- 1 = no overshoot; lower = more bounce
 		LandingKick = 0.022, -- studs/s of heave per stud/s falling speed at touchdown
@@ -1308,20 +1308,30 @@ local CarConfig = {
 	Steering = {
 		-- Loosened 2026-12-13 (play test: "too stiff and slow, even with upgrades"): leans back toward
 		-- the original instant steering while keeping the smoothing and the Grip-level scaling.
+		-- Loosened again 2026-12-23 (Abdur, cutting through traffic: "too stiff"): A / D bites about a
+		-- third sooner and turns harder at speed, and the tyres let the body slide a little behind
+		-- the nose (SlideRecover), which is where the weight comes from.
 		RateScale = 0.92, -- every car's yaw rates (CarConfig vehicles) x this
-		InRate = { Stock = 5.0, Max = 7.5 }, -- full locks per second turning in
-		OutRate = { Stock = 6.5, Max = 9.0 }, -- full locks per second returning / reversing
-		Lag = { Stock = 0.10, Max = 0.05 }, -- seconds: yaw response time constant
+		InRate = { Stock = 8.0, Max = 10.0 }, -- full locks per second turning in
+		OutRate = { Stock = 8.0, Max = 10.5 }, -- full locks per second returning / reversing
+		Lag = { Stock = 0.08, Max = 0.05 }, -- seconds: yaw response time constant
 		-- Cornering grip limit: yaw rate can't exceed LatAccel / speed (like tyres running out
 		-- of grip), so steering calms down as speed rises instead of staying at the low-speed
 		-- rate until near top speed. mph per second of sideways acceleration (1 g = 22); game
 		-- cars corner harder than real ones. Tuning-shop grip raises it at 3/4 strength.
 		-- Drifts are not limited (they slide on purpose).
-		LatAccel = { Stock = 85, Max = 105 },
+		LatAccel = { Stock = 115, Max = 135 },
 		TuneLatShare = 0.75,
-		HighSpeedRack = 0.80, -- share of the rack speed at top speed (calmer flat out)
+		HighSpeedRack = 0.92, -- share of the rack speed at top speed (calmer flat out)
 		Expo = 1.1, -- >1: the first part of the wheel's travel steers gently (keyboard + pad)
-		DriftRack = 1.8, -- rack speed x this while drifting, so counter-steer stays quick
+		-- Weight: how fast sideways slide dies away with normal grip, per second (was 9). Lower =
+		-- the car carries its momentum through a cut; much under 5 feels like ice.
+		SlideRecover = 6.5,
+		-- Share of the car's sideways momentum it keeps while the nose turns (0 = on rails, as it
+		-- was: the drive cancelled all of it every frame; 1 = heavy and loose).
+		Weight = 0.6,
+		SkidFrom = 24, -- studs/s of sideways slide before the tyres smoke (a normal cut is ~20)
+		DriftRack = 1.25, -- 1.8 until the rack above got faster (2026-12-23): same drift feel -- rack speed x this while drifting, so counter-steer stays quick
 	},
 
 	-- Highway accidents (Server/Accidents, Client/AccidentWarning; Nafis 2026-12-13). Now and

@@ -5,7 +5,15 @@
 local BoxMath = {}
 
 export type Rank = { Id: string, Name: string, Color: { number } }
-export type Box = { Id: string, Name: string, Price: number, Odds: { [string]: number } }
+export type Box = {
+	Id: string,
+	Name: string,
+	Price: number,
+	Odds: { [string]: number },
+	Floor: string?, -- paid boxes: the lowest rank a key may give (Legendary unless set)
+	Line: string?, -- paid boxes: what a key guarantees, in words
+	Retired: boolean?, -- no longer sold: only shown to players who still hold a key
+}
 export type PityRule = { Rank: string, Spins: number, Box: string? } -- Box: only that box counts and pays it out
 export type BoxConfig = {
 	Ranks: { Rank },
@@ -168,6 +176,137 @@ end
 -- Whether a result is big enough to announce to the whole server.
 function BoxMath.isAnnounced(config: BoxConfig, rankId: string): boolean
 	return BoxMath.rankIndex(config, rankId) >= BoxMath.rankIndex(config, config.AnnounceFrom)
+end
+
+-- A single, exact ticket table for odds disclosure, paid rolls, and their reel.
+-- One ticket is 0.000001%. Splitting cumulative endpoints resolves fractional
+-- remainders deterministically. The displayed item percentages sum to 100%.
+local TOTAL_TICKETS = 100000000
+
+export type Entry = { id: string, rank: string, weight: number, percent: number, text: string }
+export type Draw = { entries: { Entry }, odds: { { rank: string, text: string } }, forced: boolean }
+
+local function percentText(tickets: number): string
+	local s = string.format("%.6f", tickets / 1000000)
+	return (s:gsub("0+$", ""):gsub("%.$", "")) .. "%"
+end
+
+function BoxMath.drawTable(
+	config: BoxConfig,
+	box: Box,
+	pool: { Car },
+	owned: { [string]: boolean },
+	pity: Pity,
+	paid: boolean,
+	exoticRank: string?
+): Draw
+	local due = if paid then nil else BoxMath.pityDue(config, pity, box.Id)
+	local from = if paid
+		then BoxMath.rankIndex(config, box.Floor or "Legendary")
+		elseif due then BoxMath.rankIndex(config, due.Rank)
+		else 1
+	local draw: Draw = { entries = {}, odds = {}, forced = due ~= nil }
+	if from <= 0 then
+		return draw
+	end
+	local byRank: { [number]: { string } } = {}
+	local weights: { [number]: number } = {}
+	local seen: { [string]: boolean } = {}
+	for _, item in pool do
+		local index = BoxMath.rankIndex(config, item.Rarity)
+		if index < from or seen[item.Id] then
+			continue
+		end
+		if (paid or item.Rarity == exoticRank) and owned[item.Id] then
+			continue
+		end
+		if not byRank[index] then
+			byRank[index] = {}
+		end
+		table.insert(byRank[index], item.Id)
+		seen[item.Id] = true
+	end
+	local total = 0
+	for index, rank in config.Ranks do
+		local weight = box.Odds[rank.Id] or 0
+		if index < from or weight <= 0 or weight ~= weight or weight == math.huge then
+			continue
+		end
+		local target = index
+		if not byRank[index] then
+			-- Cash boxes retain the legacy nearest-rank rule, now represented in
+			-- the advertised distribution. Premium boxes never use fallback ranks.
+			if paid or rank.Id == exoticRank then
+				continue
+			end
+			target = 0
+			for j = index - 1, from, -1 do
+				if byRank[j] and config.Ranks[j].Id ~= exoticRank then
+					target = j
+					break
+				end
+			end
+			if target == 0 then
+				for j = index + 1, #config.Ranks do
+					if byRank[j] and config.Ranks[j].Id ~= exoticRank then
+						target = j
+						break
+					end
+				end
+			end
+			if target == 0 then
+				continue
+			end
+		end
+		weights[target] = (weights[target] or 0) + weight
+		total += weight
+	end
+	if total <= 0 then
+		return draw
+	end
+	local cumulative, tickets = 0, 0
+	for index, rank in config.Ranks do
+		local weight = weights[index]
+		if not weight then
+			continue
+		end
+		local group = byRank[index]
+		local before = tickets
+		cumulative += weight
+		local last = math.round(TOTAL_TICKETS * cumulative / total)
+		for j, id in group do
+			local boundary = before + math.round((last - before) * j / #group)
+			local amount = boundary - tickets
+			tickets = boundary
+			if amount > 0 then
+				table.insert(
+					draw.entries,
+					{ id = id, rank = rank.Id, weight = amount, percent = amount / 1000000, text = percentText(amount) }
+				)
+			end
+		end
+		if last > before then
+			table.insert(draw.odds, { rank = rank.Id, text = percentText(last - before) })
+		end
+	end
+	assert(tickets == TOTAL_TICKETS)
+	return draw
+end
+
+function BoxMath.choose(draw: Draw, r: number): Entry?
+	local ticket = math.clamp(math.floor(r * TOTAL_TICKETS), 0, TOTAL_TICKETS - 1)
+	for _, entry in draw.entries do
+		if ticket < entry.weight then
+			return entry
+		end
+		ticket -= entry.weight
+	end
+	return nil
+end
+
+function BoxMath.sample(draw: Draw, random: Random): Entry?
+	-- Use the midpoint of each ticket to avoid any floating-point ambiguity.
+	return BoxMath.choose(draw, (random:NextInteger(1, TOTAL_TICKETS) - 0.5) / TOTAL_TICKETS)
 end
 
 return BoxMath

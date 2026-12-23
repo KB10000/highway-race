@@ -1190,6 +1190,7 @@ function MysteryBox.Start()
 		robuxTab.BackgroundColor3 = if premium then gold else Colors.Row
 		cashTab.TextColor3 = if premium then Colors.Text else ink
 		robuxTab.TextColor3 = if premium then ink else gold
+		robuxTab.Text = if mode == "NitroCrates" then "ROBUX   /   TIER KEYS" else "ROBUX   /   LEGENDARY+"
 		local box = entryFor(state, selected)
 		local available = box ~= nil and state.restricted ~= true
 		feature.Visible = premium and available
@@ -1205,7 +1206,7 @@ function MysteryBox.Start()
 			feature.BackgroundColor3 = Colors.Row:Lerp(accent, 0.12)
 			trim.Color = accent
 			head.TextColor3 = accent:Lerp(Color3.new(1, 1, 1), 0.27)
-			head.Text = if box.soldOut then "COLLECTION COMPLETE" else "LEGENDARY OR HIGHER"
+			head.Text = if box.soldOut then "COLLECTION COMPLETE" else string.upper(box.line or "Legendary or higher")
 			explanation.Text = if box.soldOut
 				then "No eligible unowned items remain. A saved key stays in your inventory."
 				else "One key unlocks one random item you do not own. The odds above reflect your collection. Higher tiers have better starting odds for rarer items."
@@ -1268,10 +1269,20 @@ function MysteryBox.Start()
 	local promptId = 0
 	-- Both paid tiers draw from the same collection. Spend an existing key
 	-- before buying another, even if the last eligible reward is still available.
-	local function heldKey(data: any): string?
-		for _, item in (data and data.boxes or {}) do
-			if tiers.Products[item.id] and (item.keys or 0) > 0 then
-				return item.name
+	-- A key the player already holds that could give the same items as box `id`: use it first.
+	local function heldKey(data: any, id: string): string?
+		local wanted = {}
+		local target = entryFor(data, id)
+		for _, item in (target and target.items or {}) do
+			wanted[item.id] = true
+		end
+		for _, box in (data and data.boxes or {}) do
+			if tiers.Products[box.id] and (box.keys or 0) > 0 then
+				for _, item in box.items do
+					if box.id == id or wanted[item.id] then
+						return box.name
+					end
+				end
 			end
 		end
 		return nil
@@ -1320,7 +1331,7 @@ function MysteryBox.Start()
 		title.Text = string.upper(box.name) .. "    /    INDIVIDUAL ODDS"
 		title.TextColor3 = CrateModel.Accent(id):Lerp(Colors.Text, 0.24)
 		note.Text = if paid
-			then "Guaranteed Legendary or higher. One key opens one random unowned item. Odds update when your collection changes."
+			then "Guaranteed " .. (box.line or "Legendary or higher") .. ". One key opens one random unowned item. Odds update when your collection changes."
 			else "One random reward. These odds include current guarantees. Cash amounts in brackets are refunds for duplicates."
 		for _, v in list:GetChildren() do
 			if v:IsA("GuiObject") then
@@ -1362,9 +1373,9 @@ function MysteryBox.Start()
 			else "OPEN   " .. UiKit.FormatCash(box.price)
 		if stamp.buy then
 			confirm.Visible = false
-			local held = heldKey(state)
+			local held = heldKey(state, id)
 			if held then
-				note.Text = "Use your " .. held .. " key first. Both tiers share this collection."
+				note.Text = "Use your " .. held .. " key first. It can give the same rewards."
 				return
 			end
 			if not stamp.product or stamp.product <= 0 then
@@ -1386,7 +1397,7 @@ function MysteryBox.Start()
 					or math.abs(sum - 100) > 0.00001
 					or not state.open
 				then
-					note.Text = "Guaranteed Legendary or higher. This product is currently unavailable."
+					note.Text = "This key is currently unavailable."
 					return
 				end
 				confirm.Text = "BUY ONE KEY    " .. tostring(product.PriceInRobux) .. " ROBUX"
@@ -1818,14 +1829,14 @@ function MysteryBox.Start()
 			limitText(look, 13)
 			look.Parent = tile
 			local rankText = UiKit.Text({
-				Position = UDim2.new(0, 12, 1, -42),
+				Position = UDim2.new(0, 12, 1, if compact then -42 else -38),
 				Size = UDim2.new(0.5, -16, 0, 14),
 				Text = if boost.Price == 0 then "STANDARD" else string.upper(rankInfo[boost.Rank].name),
 				TextColor3 = if boost.Price == 0 then Colors.Muted else rank,
 			})
 			rankText.Parent = tile
 			local priceText = UiKit.Text({
-				Position = UDim2.new(0.5, 0, 1, -44),
+				Position = UDim2.new(0.5, 0, 1, if compact then -44 else -40),
 				Size = UDim2.new(0.5, -12, 0, 18),
 				Text = if equipped then "EQUIPPED" elseif owned then "OWNED" else UiKit.FormatCash(boost.Price),
 				TextColor3 = if equipped then Colors.Accent elseif owned then Colors.Good else Colors.Text,
@@ -1994,7 +2005,7 @@ function MysteryBox.Start()
 			return
 		end
 		if stamp.buy then
-			if heldKey(data) then
+			if heldKey(data, stamp.id) then
 				status.Text = "Use the key you already have before purchasing another."
 				return
 			end
@@ -2039,7 +2050,7 @@ function MysteryBox.Start()
 		previewButton.Visible = newMode == "Boost"
 		status.Size = UDim2.new(1, if newMode == "Boost" then -200 else -36, 0, 28) -- clear of SEE ON CAR
 		mineGrid.CellSize = if newMode == "Boost"
-			then UDim2.fromOffset(if compact then 174 else 230, if compact then 118 else 178)
+			then UDim2.fromOffset(if compact then 174 else 230, if compact then 118 else 192)
 			else UDim2.fromOffset(if compact then 96 else 126, if compact then 96 else 120)
 		setPreview(nil)
 		status.Text = ""

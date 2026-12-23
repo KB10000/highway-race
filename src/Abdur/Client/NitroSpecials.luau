@@ -1267,15 +1267,16 @@ local LOOKS: { [string]: Look } = {
 	Wraith = function(r, c, e) -- Abdur's favourite: the same copies, one more of them, and a haze
 		return {
 			cone(r, c, e),
-			echoes(r, { color = plain(e), count = 3, every = 0.16, life = 0.46, see = 0.27, pieces = 6 }),
+			echoes(r, { color = plain(e), count = 3, every = 0.16, life = 0.42, see = 0.17, pieces = 6 }),
+			-- Thin wisps only: wide bright ones flooded the road and hid the copies at speed.
 			streams(r, {
 				texture = TEX.Flow,
 				colors = { fades(c, e) },
 				count = 3,
-				length = 15,
-				w0 = 0.8,
-				w1 = 3,
-				see = 0.75,
+				length = 11,
+				w0 = 0.5,
+				w1 = 1.1,
+				see = 0.4,
 			}),
 			skin(r, { a = e, b = c, see = 0.5 }),
 		}
