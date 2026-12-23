@@ -124,29 +124,53 @@ function Ending.Hide(ctx: any, result: any)
 		local s, x = at(t)
 		return { eye = world:At(s + 24, x - 11, 2).Position, look = world:At(s, x, 2.6).Position, fov = 44, shake = 0.2 }
 	end)
-	film:Shot(3.3, function(u) -- from the back seat: the street, the mirror, holding your breath
-		return { eye = ctx.cabin(0.25, 4.25, 2.3 - 0.3 * u), look = ctx.cabin(-1.1, 3.9, -6), fov = 58, shake = 0.03 }
-	end, { inside = true })
+	film:Shot(3.3, function(u) -- every mirror, holding their breath
+		return { eye = ctx.cabin(0.1 - 0.2 * u, 4.15, -1.25), look = ctx.cabin(-1.4, 3.7, 0.7), fov = 48 - 3 * u, shake = 0.03, amb = 4 }
+	end, { inside = true, face = true })
 	film:Shot(7.4, function(u) -- nothing. A parked car on an empty street
 		return { eye = P(46 - 5 * u, -17, 2.2), look = P(0, 0, 3), fov = 36 - 3 * u, shake = 0.08, rim = 0.7, light = 0.3 }
 	end)
 	film:Shot(11.8, function(u) -- breathe out
-		return { eye = ctx.cabin(1.15 - 0.2 * u, 4.3, 1.9), look = ctx.cabin(-1.3, 3.75, -2.6), fov = 50 - 4 * u, shake = 0.03, light = 0.16 }
-	end, { inside = true })
+		return { eye = ctx.cabin(-0.35 - 0.1 * u, 4.1, -1.15), look = ctx.cabin(-1.42, 3.72, 0.7), fov = 44 - 4 * u, shake = 0.03, amb = 4 }
+	end, { inside = true, face = true })
 	film:Shot(14.6, function(u) -- far down the road, a light that was not there before
 		return { eye = P(-19 - 2 * u, -5.5, 3.1), look = P(60, 6, 9 + 3 * u), fov = 44 - 5 * u, shake = 0.06, rim = 0.5, light = 0.25 }
 	end)
 	film:Shot(18.7, function(u) -- it went by. It went by...
-		return { eye = ctx.cabin(0.2, 4.2, 2.1 - 0.35 * u), look = ctx.cabin(-0.9, 4.1, -6), fov = 54 - 8 * u, shake = 0.02, light = 0.05 }
-	end, { inside = true })
+		return { eye = ctx.cabin(-0.42 - 0.1 * u, 3.92, -0.5), look = ctx.cabin(-1.42, 3.92, 0.65), fov = 50 - 7 * u, shake = 0.02, amb = 3 }
+	end, { inside = true, face = true })
 	film:Shot(20.4, function(u, t) -- white, from inside: they have been seen
-		ctx.flood(math.clamp((t - 20.4) / 0.12, 0, 1))
-		return { eye = ctx.cabin(-0.9 + 0.1 * u, 4.35, 2.2 - 0.2 * u), look = ctx.cabin(-1.1, 4.6, -6), fov = 60 - 6 * u, shake = 0.35, light = 1.6 }
-	end, { inside = true })
+		ctx.flood(0.5 * math.clamp((t - 20.4) / 0.12, 0, 1))
+		return { eye = ctx.cabin(-0.3 - 0.1 * u, 4.15, -1.3), look = ctx.cabin(-1.42, 3.8, 0.7), fov = 54 - 6 * u, shake = 0.35, light = 0.5, amb = 3 }
+	end, { inside = true, face = true })
 	film:Shot(21.5, function(u)
 		return { eye = P(17 - 3 * u, -10, 1.3), look = P(0, 0, 3.6 + 9 * u), fov = 48 + 12 * u, shake = 0.45, rim = 0.8, light = 0.3 }
 	end)
 	local relief: any = nil
+	-- What it does to them.
+	film:Cue(0, function()
+		ctx.mood({ fear = 0.6, focus = 1, relief = 0 })
+	end)
+	film:Cue(3.5, function()
+		ctx.act("mirrors")
+	end)
+	film:Cue(9.4, function()
+		ctx.mood({ fear = 0, focus = 0, relief = 0.7 })
+	end)
+	film:Cue(11.9, function()
+		ctx.act("exhale")
+		ctx.mood({ fear = 0, focus = 0, relief = 1 })
+	end)
+	film:Cue(14.5, function() -- they hear it before we see it
+		ctx.mood({ fear = 0.5, focus = 0.5, relief = 0 })
+	end)
+	film:Cue(18.6, function()
+		ctx.mood({ fear = 0.85, focus = 0.4 })
+	end)
+	film:Cue(20.45, function()
+		ctx.act("shield")
+		ctx.mood({ fear = 1 })
+	end)
 	film:Cue(3.1, function()
 		score:Intensity(0, 1.2)
 		score:Loop("heart", 0.7, 0.6)
@@ -202,7 +226,12 @@ function Ending.Hide(ctx: any, result: any)
 	local inside = false
 	local shotNow: any, uNow, tNow = nil, 0, 0
 	ctx.lens.source = function()
-		return if shotNow then shotNow.fn(uNow, tNow, tNow) else nil
+		local f = if shotNow then shotNow.fn(uNow, tNow, tNow) else nil
+		if f then
+			ctx.key(f.sun or 13, f.amb or 1.5)
+			ctx.tint(f.tint or 0)
+		end
+		return f
 	end
 	screen.skip.Visible = true
 	ctx.onSkip(function()
@@ -237,6 +266,9 @@ function Ending.Hide(ctx: any, result: any)
 			come = come * come * (3 - 2 * come)
 			local aim = world:At(endS + ds, kerb + dx, 0).Position
 			heli:Power(if t < 14.2 then 0 elseif t < 20.4 then 3.4 else 3)
+			if ctx.driver then -- up through the windscreen, after the sound of it
+				ctx.driver:Look(if t > 16.4 and t < 20.4 then ctx.cabin(-1.42 + 5 * math.sin(t * 0.9), 11, -11) else nil)
+			end
 			-- Not on the picture at all until it starts to search.
 			heli:Fly(world:At(endS + 900 - 960 * come, 70 - 54 * come, if t < 14.2 then 900 else 190 - 120 * come).Position, if t < 14.2 then aim + Vector3.new(0, -400, 0) else aim, world:Dir(endS) * -1)
 		end
@@ -245,6 +277,7 @@ function Ending.Hide(ctx: any, result: any)
 				inside = shot.options.inside == true
 				ctx.inside(inside)
 			end
+			ctx.face(shot.options.face == true)
 			shotNow, uNow, tNow = shot, u, t
 		end
 	end)
@@ -254,6 +287,8 @@ function Ending.Hide(ctx: any, result: any)
 	score:Stop("garage", 0.4)
 	where.s, where.x = endS, kerb
 	ctx.inside(false)
+	ctx.face(false)
+	ctx.tint(0)
 	now = STOP
 	world.film = false
 	result.still = true
@@ -293,6 +328,7 @@ function Ending.Capture(ctx: any, result: any)
 		return { eye = cf.Position, look = cf.Position + cf.LookVector * 40, fov = fov + (46 - fov) * k, shake = 0.35 }
 	end
 	if not result.still then
+		ctx.act(if result.how == "spikes" then "fight" elseif result.how == "wreck" then "brace" else "search", side)
 		task.wait(1.9)
 	end
 
@@ -414,18 +450,35 @@ function Ending.Capture(ctx: any, result: any)
 	film:Shot(0, function(u)
 		return { rim = 0.8, light = 0.2, eye = low(u), look = P(-2, 0, 3), fov = 50, shake = 0.22 }
 	end)
-	-- The dash. The needle gives up.
+	-- The driver. Left, right, behind: no way out.
 	film:Shot(3.1, function(u)
-		return { eye = ctx.cabin(-1.5, 3.87, -0.7 + 0.06 * u), look = ctx.cabin(-1.5, 3.52, -1.5), fov = 46 - 4 * u, shake = 0.05 }
-	end, { inside = true })
-	-- Police light crawling over the bodywork.
-	film:Shot(6, function(u)
-		return { rim = 0.5, light = 0.12, eye = flank(u), look = P(3 - 4 * u, 0, 2.7), fov = 38, shake = 0.1, blur = 0.4, focus = 9 }
-	end)
+		return { eye = ctx.cabin(0.05 - 0.25 * u, 4.15, -1.25), look = ctx.cabin(-1.42, 3.68, 0.65), fov = 48 - 5 * u, shake = 0.08, amb = 3.6, tint = 0.85 }
+	end, { inside = true, face = true })
+	if ctx.driver then -- the hands come off the wheel, the head goes down, red and blue
+		film:Shot(6, function(u)
+			return { eye = ctx.cabin(0.75 - 0.2 * u, 3.95, -0.75), look = ctx.cabin(-1.35, 3.45, 0.35), fov = 46 - 4 * u, shake = 0.04, amb = 3.2, tint = 1 }
+		end, { inside = true, face = true })
+	else
+		film:Shot(6, function(u)
+			return { rim = 0.5, light = 0.12, eye = flank(u), look = P(3 - 4 * u, 0, 2.7), fov = 38, shake = 0.1, blur = 0.4, focus = 9 }
+		end)
+	end
 	-- Up, back, and away: how many of them it took.
 	film:Shot(8.4, function(u)
 		local k = u * u * (3 - 2 * u)
 		return { eye = crane(u), look = P(4 + 8 * k, 0, 3 - 2 * k), fov = 50, shake = 0.16 }
+	end)
+	film:Cue(2.95, function()
+		ctx.mood({ fear = 1, focus = 0.3, relief = 0 })
+		ctx.act("search", side)
+	end)
+	film:Cue(5.5, function()
+		ctx.mood({ fear = 0.4, focus = 0, defeat = 0.55 })
+		ctx.act("letgo")
+	end)
+	film:Cue(6.7, function()
+		ctx.mood({ fear = 0, defeat = 1 })
+		ctx.act("forehead")
 	end)
 	film:Cue(2.9, function()
 		ctx.duck(0.8)
@@ -465,7 +518,12 @@ function Ending.Capture(ctx: any, result: any)
 	local inside = false
 	local shotNow: any, uNow, tNow = nil, 0, 0
 	ctx.lens.source = function()
-		return if shotNow then shotNow.fn(uNow, tNow, tNow) else nil
+		local f = if shotNow then shotNow.fn(uNow, tNow, tNow) else nil
+		if f then
+			ctx.key(f.sun or 17, f.amb or 1.7)
+			ctx.tint(f.tint or 0)
+		end
+		return f
 	end
 	ctx.lens:Kick(0.6)
 	screen.skip.Visible = true
@@ -493,6 +551,7 @@ function Ending.Capture(ctx: any, result: any)
 				inside = shot.options.inside == true
 				ctx.inside(inside)
 			end
+			ctx.face(shot.options.face == true)
 			shotNow, uNow, tNow = shot, u, now
 		end
 	end)
@@ -506,6 +565,8 @@ function Ending.Capture(ctx: any, result: any)
 	score:Silence(0)
 	ctx.duck(0, true)
 	ctx.inside(false)
+	ctx.face(false)
+	ctx.tint(0)
 	steam:Destroy()
 	breath:Destroy()
 	if fire then

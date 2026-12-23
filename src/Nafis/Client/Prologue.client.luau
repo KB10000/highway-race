@@ -19,12 +19,14 @@ local Contract = require(ReplicatedStorage.Shared.Contract)
 local Rigs = require(ReplicatedStorage.Nafis:WaitForChild("Rigs"))
 local hook = require(script.Parent:WaitForChild("DriveHook")) :: any
 local CarSounds = require(script.Parent:WaitForChild("CarSounds"))
+local RigDriver = require(script.Parent:WaitForChild("Rig"):WaitForChild("RigDriver")) :: any
 local RigExhaust = require(script.Parent:WaitForChild("Rig"):WaitForChild("RigExhaust")) :: any
 local Cinema, Opening = script.Parent:WaitForChild("Cinema"), script.Parent:WaitForChild("Opening")
 local Lens = require(Cinema:WaitForChild("Lens")) :: any
 local Score = require(Cinema:WaitForChild("Score")) :: any
 local World = require(Opening:WaitForChild("World")) :: any
 local Screen = require(Opening:WaitForChild("Screen")) :: any
+local DriverMind = require(Opening:WaitForChild("DriverMind")) :: any
 local Film = require(Opening:WaitForChild("Film")) :: any
 local Lessons = require(Opening:WaitForChild("Lessons")) :: any
 local Pursuit = require(Opening:WaitForChild("Pursuit")) :: any
@@ -343,6 +345,20 @@ local function play()
 			end
 		end
 
+		-- The lead: the player's own avatar, acting (Rig/RigDriver). Without one the seated avatar stays.
+		local driver: any = nil
+		local cast, why = pcall(function()
+			driver = RigDriver.new(car, rig, player.Character :: Model)
+		end)
+		if not cast then
+			warn(`[Prologue] driver: {why}`)
+		end
+		if driver then
+			table.insert(undo, function()
+				driver:Destroy()
+			end)
+		end
+
 		local cops: { any } = {}
 		local gapNow, gapWant, boxing = 46, 46, false
 		local where = { s = 0, x = 0 }
@@ -350,6 +366,7 @@ local function play()
 		ctx = {
 			paintName = if typeof(dev) == "string" and PAINTS[dev] then dev else HERO,
 			beam = 0.16, glow = 0.8, flash1 = 1.7,
+			driver = driver,
 			world = world, car = car, body = body, screen = screen, score = score, lens = lens, hook = hook, cops = cops, where = where,
 			height = body.Size.Y / 2 + 0.05, studs = STUDS, lanes = World.LANES, half = World.HALF_WIDTH, accent = Screen.ACCENT, calm = calm,
 			alive = function()
@@ -403,6 +420,40 @@ local function play()
 					light.Range, light.Brightness = 8 + 6 * k, (if realistic then 0.36 else 2) + 9 * k
 				end
 			end,
+			-- The driver's acting. All of these do nothing when there is no actor.
+			act = function(name: string, side: number?, strength: number?)
+				if driver then
+					driver:Do(name, side, strength)
+				end
+			end,
+			mood = function(mood: { [string]: number })
+				if driver then
+					for name, value in mood do
+						driver.mood[name] = value
+					end
+				end
+			end,
+			-- A close-up of the driver: moonlight reaches the face, and from outside the glass is clear.
+			face = function(on: boolean, glass: boolean?)
+				if driver then
+					driver.clear = on and glass == true
+					for _, name in rig.Driver.Shell do
+						local p = car:FindFirstChild(name)
+						if p and p:IsA("BasePart") and p.CastShadow == on then
+							p.CastShadow = not on
+						end
+					end
+				end
+			end,
+			-- Police light on a face: lamps lag behind a moving car, the colour of the moonlight does not.
+			tint = function(k: number)
+				local now = Color3.fromRGB(110, 125, 170)
+				if k > 0 then
+					local red = math.floor(os.clock() * (if flashing then 5.2 else 1.6)) % 2 == 0
+					now = now:Lerp(if red then Color3.fromRGB(255, 20, 30) else Color3.fromRGB(20, 60, 255), k)
+				end
+				NIGHT[Lighting].ColorShift_Top, Lighting.ColorShift_Top = now, now
+			end,
 			flames = function(strength: number)
 				if pipes then
 					RigExhaust.Fire(pipes, strength)
@@ -443,6 +494,7 @@ local function play()
 			end,
 			box = function(on: boolean)
 				boxing = on
+				ctx.trapped = on
 			end,
 			addCop = function(behind: number): any
 				local side = if #cops % 2 == 0 then 1 else -1
@@ -664,6 +716,10 @@ local function play()
 		screen.skip.Text = "SKIP TUTORIAL  ›"
 		screen.skip.Visible = true
 		ctx.inside(false)
+		if driver then
+			driver.pace = 1
+			table.insert(undo, DriverMind.Start(ctx))
+		end
 		Lessons.Run(ctx)
 		screen.skip.Visible = false
 		if skipped then

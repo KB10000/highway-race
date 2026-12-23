@@ -101,6 +101,25 @@ return {
 		Reverse = { At = Vector3.new(1.9, 2.8, 9.4), Dir = Vector3.new(0, -0.3, 1), Range = 18, Angle = 90, Brightness = 1.4, Colour = rgb(255, 255, 250) },
 	},
 
+	-- The driver as an actor (Client/Rig/RigDriver), measured from the seat, wheel and pedals.
+	Driver = {
+		Glass = { "Glass", "GlassDoor_L", "GlassDoor_R" },
+		Shell = { "Body", "Roof", "Cabin", "Trim", "Door_L", "Door_R", "DoorTrim_L", "DoorTrim_R", "Hatch", "HatchInner", "Mirror_L", "Mirror_R", "Dash" }, -- throws no shadow on the face in a close-up
+		Hip = Vector3.new(-1.42, 2.02, 0.72), -- between the hips, sitting on the cushion
+		HeadY = 3.86, -- middle of the head
+		HalfWidth = 1.3, -- door trim to console
+		RoofY = 4.88,
+		BackZ = 1.95, -- the backrest behind the shoulders
+		Recline = 6,
+		Wheel = { Radius = 0.77, Grip = -8 },
+		Shifter = Vector3.new(0, 2.78, -0.12),
+		Nitro = Vector3.new(-1.02, 3.27, -0.31),
+		Lap = Vector3.new(-1.42, 2.5, 0.1),
+		Throttle = Vector3.new(-1.1, 1.62, -2.1),
+		Brake = Vector3.new(-1.45, 1.78, -2.14),
+		Rest = Vector3.new(-2.05, 1.45, -1.9),
+	},
+
 	-- Straight-line driving (Rigs/SimDrive), from the car's own spec sheet and gearbox. Mph per second.
 	Drive = { Turbo = true, Grip = 24, Punch = 1.9, EngineBrake = 2, Brake = 55 },
 
