@@ -13,8 +13,8 @@ local function smoke(parent: BasePart, at: Vector3, size: number): ParticleEmitt
 	local p = Instance.new("ParticleEmitter")
 	p.Texture, p.Rate, p.Lifetime, p.Speed = "rbxasset://textures/particles/smoke_main.dds", 14, NumberRange.new(1.6, 3.2), NumberRange.new(1, 3)
 	p.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.4), NumberSequenceKeypoint.new(1, size * 2.4) })
-	p.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.75), NumberSequenceKeypoint.new(0.3, 0.6), NumberSequenceKeypoint.new(1, 1) })
-	p.Color, p.LightInfluence, p.Acceleration = ColorSequence.new(Color3.fromRGB(150, 150, 160)), 1, Vector3.new(0.6, 2.2, 0)
+	p.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.92), NumberSequenceKeypoint.new(0.3, 0.84), NumberSequenceKeypoint.new(1, 1) })
+	p.Color, p.LightInfluence, p.Acceleration = ColorSequence.new(Color3.fromRGB(84, 86, 96)), 0.7, Vector3.new(0.6, 2.2, 0)
 	p.Rotation, p.RotSpeed, p.EmissionDirection, p.Parent = NumberRange.new(0, 360), NumberRange.new(-20, 20), Enum.NormalId.Top, a
 	return p
 end
@@ -25,6 +25,7 @@ function Ending.Capture(ctx: any, result: any)
 		return "ignore"
 	end
 	ctx.hud(false)
+	ctx.beam, ctx.glow = 0.1, 0
 	screen:Clock(nil)
 	screen:Bars(true, 0.9)
 	score:Intensity(0, 1.6)
@@ -234,11 +235,11 @@ function Ending.Garage(ctx: any, ready: () -> boolean)
 		local k = math.clamp((t - 1) / 10.5, 0, 1)
 		k = k * k * (3 - 2 * k)
 		local eye = at * Timeline.Path({
-			{ 0, Vector3.new(-half + 9, 4.2, 23) }, { 0.45, Vector3.new(-13, 4.8, 21) }, { 0.8, Vector3.new(10, 5.6, 22) }, { 1, Vector3.new(0, 6.6, 27.5) },
+			{ 0, Vector3.new(-half + 9, 4.2, 25) }, { 0.45, Vector3.new(-13, 4.8, 21) }, { 0.8, Vector3.new(10, 5.6, 22) }, { 1, Vector3.new(0, 6.2, 29) },
 		}, k)
 		local look = at * Timeline.Path({ { 0, Vector3.new(-half + 24, 2.6, -4) }, { 0.45, Vector3.new(-2, 2.8, -4) }, { 0.8, Vector3.new(16, 3, -4) }, { 1, Vector3.new(0, 3.4, -4) } }, k)
 		garage:Door(1 - (1 - math.clamp(t / 3.1, 0, 1)) ^ 2)
-		return { eye = eye, look = look, fov = 58, shake = 0.1 }
+		return { eye = eye, look = look, fov = 58 + 10 * k, shake = 0.1, light = 0.35 }
 	end
 	score:Hit("door", 1)
 	screen:Black(false, 2.6)

@@ -89,7 +89,7 @@ local function play()
 	grade.Name, grade.Saturation, grade.Contrast, grade.TintColor, grade.Parent = "PrologueGrade", 0.04, 0.1, Color3.fromRGB(240, 246, 255), Lighting
 	local NIGHT: { [Instance]: { [string]: any } } = {
 		[Lighting] = {
-			ClockTime = 22.6, Brightness = 1.3, ExposureCompensation = 0.3, Ambient = Color3.fromRGB(52, 57, 74), OutdoorAmbient = Color3.fromRGB(66, 74, 100),
+			ClockTime = 22.6, Brightness = 1.3, ExposureCompensation = 0.2, Ambient = Color3.fromRGB(60, 66, 86), OutdoorAmbient = Color3.fromRGB(74, 82, 110),
 		},
 	}
 	for _, e in Lighting:GetChildren() do
@@ -205,6 +205,7 @@ local function play()
 		local where = { s = 0, x = 0 }
 		local ctx: any
 		ctx = {
+			beam = 0.5, glow = 1.5,
 			world = world, car = car, body = body, origin = origin, screen = screen, score = score, lens = lens, hook = hook, cops = cops, where = where,
 			height = body.Size.Y / 2 + 0.05, studs = STUDS, lanes = World.LANES, half = World.HALF_WIDTH, accent = Screen.ACCENT, calm = calm,
 			alive = function()
@@ -286,6 +287,31 @@ local function play()
 			end,
 		}
 
+		-- Their headlights stay lamps, not floodlights: half a dozen of them sit right behind us.
+		local dim = task.spawn(function()
+			while true do
+				for _, c in world.cars do
+					for _, d in c.model:GetDescendants() do
+						if d:IsA("SpotLight") and d.Name == "NightBeam" then
+							d.Brightness = if c.police then ctx.beam else 1.3
+						end
+					end
+				end
+				task.wait(0.4)
+			end
+		end)
+		table.insert(undo, function()
+			task.cancel(dim)
+		end)
+
+		-- What a chase looks like from the front: their red and blue on the road and walls beside us.
+		local wash = Instance.new("Part")
+		wash.Size, wash.Transparency, wash.Anchored = Vector3.one * 0.2, 1, true
+		wash.CanCollide, wash.CanTouch, wash.CanQuery, wash.CastShadow = false, false, false, false
+		local washLight = Instance.new("PointLight")
+		washLight.Range, washLight.Brightness, washLight.Shadows, washLight.Parent = 54, 0, false, wash
+		wash.Parent = world.folder
+
 		-- Traffic and police move here while somebody is driving.
 		local beat = RunService.PreRender:Connect(function(dt)
 			if not world.film then
@@ -321,6 +347,14 @@ local function play()
 					end
 				end
 			end
+			local near = math.huge
+			for _, cop in cops do
+				near = math.min(near, math.abs(where.s - cop.s))
+			end
+			local beatTime = world.time * (if flashing then 2.6 else 0.8)
+			washLight.Brightness = if world.film then 0 else ctx.glow * math.clamp((95 - near) / 60, 0, 1) * (0.35 + 0.65 * math.abs(math.sin(beatTime * math.pi)))
+			washLight.Color = if math.floor(beatTime) % 2 == 0 then Color3.fromRGB(255, 36, 40) else Color3.fromRGB(44, 84, 255)
+			wash.CFrame = world:At(where.s - 17, where.x + (if math.floor(beatTime) % 2 == 0 then -7 else 7), 4)
 			world:Step(dt, where.s)
 		end)
 		table.insert(undo, function()

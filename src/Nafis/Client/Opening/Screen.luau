@@ -215,7 +215,8 @@ function Screen:Lesson(big: string?, sub: string?, key: string?)
 		tween(self.lesson, 0.3, { GroupTransparency = 0, Position = UDim2.fromScale(0.5, 0.97) })
 	else
 		self.shade.Visible = false
-		tween(self.lesson, 0.12, { GroupTransparency = 1 })
+		self.lesson.Visible = false
+		self.lesson.GroupTransparency = 1
 	end
 end
 

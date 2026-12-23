@@ -167,7 +167,7 @@ function World:Segment(seed: number): Model
 		part(m, Vector3.new(14, 0.5, 0.5), CFrame.new(side * (HALF - 5), 30, z), Color3.fromRGB(60, 62, 68), Enum.Material.Metal)
 		local head = part(m, Vector3.new(4.5, 0.35, 1.6), CFrame.new(side * (HALF - 11), 29.7, z), Color3.fromRGB(255, 214, 160), Enum.Material.Neon)
 		local light = Instance.new("SpotLight")
-		light.Face, light.Range, light.Angle, light.Brightness = Enum.NormalId.Bottom, 60, 140, 3.4
+		light.Face, light.Range, light.Angle, light.Brightness = Enum.NormalId.Bottom, 60, 140, 2.6
 		light.Color, light.Shadows, light.Parent = Color3.fromRGB(255, 214, 170), false, head
 		-- The city beyond the wall: a street of blocks, taller ones behind.
 		for k = 0, 1 do
@@ -279,7 +279,7 @@ function World:Build(kind: string): Car?
 				d.Anchored = false
 				if d.Name == "LightLeft" or d.Name == "LightRight" then
 					local glow = Instance.new("PointLight")
-					glow.Name, glow.Brightness, glow.Range, glow.Shadows = "Glow", 2.2, 22, false
+					glow.Name, glow.Brightness, glow.Range, glow.Shadows = "Glow", 1.2, 22, false
 					glow.Parent = d
 				end
 			end
@@ -509,13 +509,13 @@ function World:Helicopter(): any
 	local lamp = part(model, Vector3.new(1, 1, 1), model:GetPivot(), Color3.new(1, 1, 1), Enum.Material.Neon)
 	lamp.Transparency = 1
 	local light = Instance.new("SpotLight")
-	light.Range, light.Angle, light.Brightness, light.Shadows, light.Color, light.Face = 60, 34, 12, false, Color3.fromRGB(226, 238, 255), Enum.NormalId.Front
+	light.Range, light.Angle, light.Brightness, light.Shadows, light.Color, light.Face = 60, 34, 4.5, false, Color3.fromRGB(226, 238, 255), Enum.NormalId.Front
 	light.Parent = lamp
 	-- The pool of light on the road is its own lamp: a real beam does not reach that far.
 	local pool = part(model, Vector3.new(1, 1, 1), model:GetPivot(), Color3.new(1, 1, 1), Enum.Material.Neon)
 	pool.Transparency = 1
 	local wash = Instance.new("SpotLight")
-	wash.Range, wash.Angle, wash.Brightness, wash.Shadows, wash.Color, wash.Face = 52, 62, 7, false, Color3.fromRGB(226, 238, 255), Enum.NormalId.Bottom
+	wash.Range, wash.Angle, wash.Brightness, wash.Shadows, wash.Color, wash.Face = 52, 62, 2.6, false, Color3.fromRGB(226, 238, 255), Enum.NormalId.Bottom
 	wash.Parent = pool
 	local a, b = Instance.new("Attachment"), Instance.new("Attachment")
 	a.Parent, b.Parent = lamp, pool

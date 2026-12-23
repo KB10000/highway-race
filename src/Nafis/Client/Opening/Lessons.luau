@@ -108,6 +108,7 @@ function Lessons.Run(ctx: any)
 	local ribbon = Instance.new("Part")
 	ribbon.Anchored, ribbon.CanCollide, ribbon.CanTouch, ribbon.CanQuery, ribbon.CastShadow = true, false, false, false, false
 	ribbon.Material, ribbon.Color, ribbon.Transparency, ribbon.Parent = Enum.Material.Neon, GREEN, 1, world.folder
+	ribbon.Name = "Way"
 	local arrows = {}
 	for i = 1, 6 do
 		local a = ribbon:Clone()
@@ -175,6 +176,7 @@ function Lessons.Run(ctx: any)
 			return { eye = cf.Position, look = cf.Position + cf.LookVector * 50, fov = startFov + ((if first then 72 else 58) - startFov) * k, shake = 0.08, light = 1.1 }
 		end
 		screen:Lesson(big, sub, want.label)
+		ribbon:SetAttribute("GapX", gapX)
 		local shown = 0
 		while live() and not (shown > 0.3 and (want.down() or tested())) do
 			local dt = task.wait()
@@ -264,6 +266,11 @@ function Lessons.Run(ctx: any)
 			if not live() then
 				return
 			end
+			if tries >= 3 then -- nobody is held here: they have seen it, the chase goes on
+				screen:Call("KEEP MOVING", nil)
+				ctx.wait(0.8)
+				return
+			end
 			-- Rewind: the picture runs backwards for a moment and the same second comes again.
 			score:Hit("rewind", 1)
 			score:Muffle(0.6, 0.1)
@@ -339,7 +346,7 @@ function Lessons.Run(ctx: any)
 
 	------------------------------------------------------------------ 3. THREAD IT: two gaps, staggered
 	lesson(function(s, x)
-		local gap = if x < 0 then 7 else -7
+		local gap = if x < 0 then -7 else 7 -- on their side of the road: one lane over at most
 		local a, b = world:Add("Sedan", s + 480, gap - 11.5, 48), world:Add("SUV", s + 476, gap + 11.5, 48)
 		local c, d = world:Add("Hatchback", s + 640, -gap - 12, 48), world:Add("Sedan", s + 644, -gap + 12, 48)
 		return {
@@ -364,12 +371,12 @@ function Lessons.Run(ctx: any)
 	lesson(function(s, x)
 		local lane = nearest(x)
 		local dir = if lane > 0 then -1 else 1
-		local one = world:Add("BoxTruck", s + 480, lane + dir * 14, 50)
-		local two = world:Add("SUV", s + 620, lane + dir * 14, 50)
+		local one = world:Add("BoxTruck", s + 480, lane + dir * 12.6, 50)
+		local two = world:Add("SUV", s + 640, lane + dir * 12.4, 50)
 		local best, chain = math.huge, 0
 		local counted: { [any]: boolean } = {}
 		return {
-			v = one.v, lane = lane, good = "CHAIN x2", limit = 11,
+			v = one.v, lane = lane, good = "CHAINED", limit = 11,
 			at = function() return one.s end,
 			show = function()
 				mark(one, GREEN)
@@ -381,7 +388,7 @@ function Lessons.Run(ctx: any)
 					if not counted[c] and where.s > c.s + 4 then
 						counted[c] = true
 						best = math.abs(where.x - c.x) - ctx.half[c.kind] - 3
-						if best < 5.5 then
+						if best < 6.2 then
 							chain += 1
 							screen:Call("CLOSE CALL" .. (if chain > 1 then "  x2" else "  +100"), nil)
 							score:Hit("whoosh_fast", 1, 1.1)
@@ -444,7 +451,7 @@ function Lessons.Run(ctx: any)
 	------------------------------------------------------------------ 6. WAIT FOR IT
 	lesson(function(s, x)
 		local lane = nearest(x)
-		local open = if lane > 0 then 2 else 3
+		local open = if lane > 0 then 3 else 2 -- the lane beside or under them
 		local row = {}
 		for i, at in LANES do
 			row[i] = world:Add(if i % 2 == 0 then "SUV" else "BoxTruck", s + 540 + (i % 2) * 4, at, 60)

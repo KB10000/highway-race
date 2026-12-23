@@ -72,7 +72,7 @@ function StarterGarage.Build(at: CFrame): any
 		end
 		local tube = part(m, Vector3.new(12, 0.35, 0.7), at * CFrame.new(x, high - 2.2, 1), Color3.fromRGB(34, 36, 40), Enum.Material.SmoothPlastic)
 		local light = Instance.new("SpotLight")
-		light.Face, light.Range, light.Angle, light.Brightness, light.Shadows, light.Enabled = Enum.NormalId.Bottom, 40, 105, 4.5, true, false
+		light.Face, light.Range, light.Angle, light.Brightness, light.Shadows, light.Enabled = Enum.NormalId.Bottom, 46, 120, 1.7, true, false
 		light.Color, light.Parent = Color3.fromRGB(255, 238, 214), tube
 		rows[i] = { tube = tube, light = light, x = x }
 	end
