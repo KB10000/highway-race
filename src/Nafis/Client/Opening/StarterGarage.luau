@@ -6,6 +6,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGarage = {}
 
 local CARS = { "ElantisN", "CivixR", "TLS", "MercC3" }
+local PAINT = { Color3.fromRGB(52, 104, 176), Color3.fromRGB(168, 34, 34), Color3.fromRGB(98, 104, 114), Color3.fromRGB(30, 32, 38) }
+local PAINTED = { Body = true, Roof = true, Mirrors = true } -- as CarBuilder paints them
 StarterGarage.Count = #CARS
 local GAP = 19
 
@@ -61,6 +63,9 @@ function StarterGarage.Build(at: CFrame): any
 			for _, d in car:GetDescendants() do
 				if d:IsA("BasePart") then
 					d.Anchored, d.CanCollide, d.CanTouch, d.CanQuery = true, false, false, false
+					if PAINTED[d.Name] then
+						d.Color = PAINT[i]
+					end
 				elseif d:IsA("Light") then
 					d.Enabled = false
 				end

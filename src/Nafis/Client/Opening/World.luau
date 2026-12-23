@@ -179,7 +179,7 @@ function World:Build(kind: string): Car?
 				d.Anchored = false
 				if d.Name == "LightLeft" or d.Name == "LightRight" then
 					local glow = Instance.new("PointLight")
-					glow.Name, glow.Brightness, glow.Range, glow.Shadows = "Glow", 1.2, 22, false
+					glow.Name, glow.Brightness, glow.Range, glow.Shadows = "Glow", 0.8, 22, false
 					glow.Parent = d
 				end
 			end
@@ -325,13 +325,13 @@ function World:Helicopter(): any
 	local lamp = part(model, Vector3.new(1, 1, 1), model:GetPivot(), Color3.new(1, 1, 1), Enum.Material.Neon)
 	lamp.Transparency = 1
 	local light = Instance.new("SpotLight")
-	light.Range, light.Angle, light.Brightness, light.Shadows, light.Color, light.Face = 60, 34, 4.5, false, Color3.fromRGB(226, 238, 255), Enum.NormalId.Front
+	light.Range, light.Angle, light.Brightness, light.Shadows, light.Color, light.Face = 60, 34, 2.4, false, Color3.fromRGB(226, 238, 255), Enum.NormalId.Front
 	light.Parent = lamp
 	-- The pool of light on the road is its own lamp: a real beam does not reach that far.
 	local pool = part(model, Vector3.new(1, 1, 1), model:GetPivot(), Color3.new(1, 1, 1), Enum.Material.Neon)
 	pool.Transparency = 1
 	local wash = Instance.new("SpotLight")
-	wash.Range, wash.Angle, wash.Brightness, wash.Shadows, wash.Color, wash.Face = 52, 62, 2.6, false, Color3.fromRGB(226, 238, 255), Enum.NormalId.Bottom
+	wash.Range, wash.Angle, wash.Brightness, wash.Shadows, wash.Color, wash.Face = 52, 62, 1.3, false, Color3.fromRGB(226, 238, 255), Enum.NormalId.Bottom
 	wash.Parent = pool
 	local a, b = Instance.new("Attachment"), Instance.new("Attachment")
 	a.Parent, b.Parent = lamp, pool

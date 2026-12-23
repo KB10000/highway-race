@@ -198,7 +198,7 @@ function Ending.Capture(ctx: any, result: any)
 
 	-- Everybody arrives: each slides in from down the road to a place in the ring.
 	local ring = {
-		{ 21, 8, 205 }, { 17, -13, 150 }, { -21, 10, 24 }, { -19, -11, -28 }, { 3, 22, 95 }, { -34, 0, 6 }, { -47, 17, -16 }, { -52, -15, 18 },
+		{ 25, 3, 196 }, { 16, 15, 218 }, { -21, 10, 24 }, { -19, -11, -28 }, { 2, 23, 95 }, { -35, 0, 6 }, { -47, 17, -16 }, { -52, -15, 18 }, -- x: away from the camera's side
 	}
 	while #ctx.cops < #ring do
 		if not ctx.addCop(200) then
@@ -209,7 +209,7 @@ function Ending.Capture(ctx: any, result: any)
 	for i, cop in ctx.cops do
 		local place = ring[i]
 		if place then
-			arrive[i] = { from = if result.still then 190 + i * 26 else -170 - i * 26, fromX = math.clamp(x + place[2] * 1.3, -wide, wide), s = place[1], x = math.clamp(x + place[2], -wide, wide), yaw = math.rad(place[3]), at = 0.1 + i * 0.32 }
+			arrive[i] = { from = if result.still then 190 + i * 26 else -170 - i * 26, fromX = math.clamp(x + side * place[2] * 1.3, -wide, wide), s = place[1], x = math.clamp(x + side * place[2], -wide, wide), yaw = math.rad(place[3]) * side, at = 0.1 + i * 0.32 }
 			cop.model:SetAttribute("Braking", true)
 		else
 			world:Set(cop, s - 700, 0, 0)
@@ -224,7 +224,7 @@ function Ending.Capture(ctx: any, result: any)
 	end
 	-- Low, wide: the car, and the headlights sliding in around it.
 	film:Shot(0, function(u)
-		return { eye = P(26 - 3 * u, side * -15, 1.5), look = P(-4, 0, 3), fov = 52, shake = 0.22 }
+		return { eye = P(31 - 4 * u, side * -14, 1.6), look = P(-2, 0, 3), fov = 50, shake = 0.22 }
 	end)
 	-- The dash. The needle gives up.
 	film:Shot(3.1, function(u)
@@ -336,7 +336,7 @@ function Ending.Title(ctx: any)
 		local low, high = world:At(s - 74, x + 20, 58).Position, world:At(s - 210, x + 34, 150).Position
 		local from = world:At(s + 6, x, 0).Position
 		local flat = (city - high) * Vector3.new(1, 0, 1)
-		local to = if flat.Magnitude > 900 then city else high + world:Dir(s) * 900 + Vector3.new(0, 40, 0)
+		local to = if flat.Magnitude > 900 and flat.Magnitude < 5200 then city else high + world:Dir(s) * 900 + Vector3.new(0, 40, 0)
 		local t = 0
 		ctx.lens.source = function(dt: number)
 			t += dt
@@ -353,7 +353,7 @@ function Ending.Title(ctx: any)
 	if seen then
 		task.delay(1.2, function()
 			if not skipped then
-				Screen.Tween(screen.black, 2.6, { BackgroundTransparency = 0.42 }, Enum.EasingStyle.Sine)
+				Screen.Tween(screen.black, 2.6, { BackgroundTransparency = 0.62 }, Enum.EasingStyle.Sine)
 			end
 		end)
 	end

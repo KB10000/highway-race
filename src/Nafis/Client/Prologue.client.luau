@@ -36,33 +36,28 @@ local STUDS = Contract.Units.MphToStudsPerSecond(1)
 -- Screens that may show while driving; everything else waits until the prologue is over.
 local KEEP = { Opening = true, DriveControls = true, TouchGui = true, RigMirror = true, ContextActionGui = true }
 
--- The server never says which car the loaner is (it must not count as one of theirs); fill it in here.
-local function name(car: Instance)
-	local id = car:GetAttribute("LoanerId")
-	if id and not car:GetAttribute("VehicleId") then
-		car:SetAttribute("VehicleId", id)
+-- The loaner comes tagged "LoanerCar" and without a VehicleId: the server's scoring, police and
+-- records must not take it for a player's car. For its own driver's client it is one.
+-- For everyone else it isn't there: somebody else's prologue runs on this same road, in a world of
+-- its own.
+local function loanerCar(car: Instance)
+	local owner = car:GetAttribute(Contract.Attributes.OwnerUserId)
+	if owner == player.UserId then
+		car:SetAttribute("VehicleId", car:GetAttribute("LoanerId"))
+		CollectionService:AddTag(car, Contract.Tags.PlayerCar)
+		return
+	end
+	Alone.Ghost(car)
+	local driver = Players:GetPlayerByUserId(owner or 0)
+	local character = driver and driver.Character
+	if character then
+		Alone.Ghost(character) -- goes with that character: they respawn when it is over
 	end
 end
-for _, car in CollectionService:GetTagged(Contract.Tags.PlayerCar) do
-	name(car)
+for _, car in CollectionService:GetTagged("LoanerCar") do
+	loanerCar(car)
 end
-CollectionService:GetInstanceAddedSignal(Contract.Tags.PlayerCar):Connect(name)
-
--- Somebody else's prologue runs on this same road, in a world of its own: their loaner isn't here.
-local function notHere(car: Instance)
-	if car:GetAttribute("Loaner") and car:GetAttribute(Contract.Attributes.OwnerUserId) ~= player.UserId then
-		Alone.Ghost(car)
-		local owner = Players:GetPlayerByUserId(car:GetAttribute(Contract.Attributes.OwnerUserId) or 0)
-		local character = owner and owner.Character
-		if character then
-			Alone.Ghost(character) -- goes with that character: they respawn when it is over
-		end
-	end
-end
-for _, car in CollectionService:GetTagged(Contract.Tags.PlayerCar) do
-	notHere(car)
-end
-CollectionService:GetInstanceAddedSignal(Contract.Tags.PlayerCar):Connect(notHere)
+CollectionService:GetInstanceAddedSignal("LoanerCar"):Connect(loanerCar)
 
 local route: any = nil
 remote.OnClientEvent:Connect(function(what: string, payload: any)
@@ -103,6 +98,16 @@ local function play()
 		end
 	end)
 	screen.skip.Visible = false
+	if RunService:IsStudio() then
+		player:GetAttributeChangedSignal("DevSkip"):Connect(function() -- tests: the skip button
+			if screen.skip.Visible then
+				skipped = true
+				if skipNow then
+					skipNow()
+				end
+			end
+		end)
+	end
 	local score = Score.new()
 	local lens = Lens.new("PrologueLens")
 	local calm = Lens.Calm()
@@ -113,7 +118,7 @@ local function play()
 	grade.Name, grade.Saturation, grade.Contrast, grade.TintColor, grade.Parent = "PrologueGrade", 0.04, 0.1, Color3.fromRGB(240, 246, 255), Lighting
 	local NIGHT: { [Instance]: { [string]: any } } = {
 		[Lighting] = {
-			ClockTime = 22.6, Brightness = 1.3, ExposureCompensation = 0.2, Ambient = Color3.fromRGB(60, 66, 86), OutdoorAmbient = Color3.fromRGB(74, 82, 110),
+			ClockTime = 22.6, Brightness = 1.3, ExposureCompensation = 0.55, Ambient = Color3.fromRGB(66, 73, 96), OutdoorAmbient = Color3.fromRGB(82, 92, 122),
 		},
 	}
 	for _, e in Lighting:GetChildren() do
@@ -459,6 +464,15 @@ local function play()
 		end
 
 		---------------------------------------------------------------- 3. the hunt, 4. caught
+		local from = RunService:IsStudio() and player:GetAttribute("DevFrom") -- tests: start the hunt here
+		if typeof(from) == "number" then
+			world.hint = from
+			hook.place = { cf = world:At(from, 0, ctx.height), speed = 180 }
+			for i, cop in cops do
+				cop.s = from - 60 - i * 14
+			end
+			task.wait(0.3)
+		end
 		local result = Pursuit.Run(ctx)
 		if not ctx.alive() then
 			error("the car went away")

@@ -577,7 +577,9 @@ local function spawnCar(player: Player)
 	end
 	car:SetAttribute("SpawnedAt", os.clock()) -- Server/CarDamage: no damage for the first moments
 	car:SetAttribute("Owner", "Nafis")
-	CollectionService:AddTag(car, Contract.Tags.PlayerCar)
+	-- The prologue's loaner is nobody's car as far as the server goes: no scoring, police, quests,
+	-- records or run summary ever finds it. Its own client tags it a PlayerCar (Client/Prologue).
+	CollectionService:AddTag(car, if loaner then "LoanerCar" else Contract.Tags.PlayerCar)
 	-- Streaming (LihFolk "Vehicles and StreamingEnabled"): other players get the car whole or not
 	-- at all (Atomic), and the driver's own car is persistent for them, so it never streams out
 	-- from under them and is on their client before they are seated. Plain Atomic without the

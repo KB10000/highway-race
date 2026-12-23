@@ -63,6 +63,9 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 	local step = elapsed
 	elapsed = 0
+	for _, car in CollectionService:GetTagged("LoanerCar") do
+		setNitro(car, 1) -- the prologue's car never runs dry
+	end
 	for _, car in CollectionService:GetTagged(Contract.Tags.PlayerCar) do
 		local player = car:IsA("Model") and Contract.GetCarOwner(car)
 		if not player then

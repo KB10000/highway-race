@@ -111,3 +111,6 @@ Players.PlayerRemoving:Connect(function(player)
 	release(player)
 	lastCall[player] = nil
 end)
+
+-- Worked out while nobody is waiting for it (it reads the finished map).
+task.delay(25, PrologueRoute.Get)
