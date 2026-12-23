@@ -2,7 +2,9 @@
 -- Working mirrors for the car you sit in (data: rig.Mirrors). Each glass is a small screen showing
 -- copies of what is really behind you: the nearest cars, plus the biggest pieces of the street.
 -- The copies live in a world flipped left to right (x -> -x), so the picture is a true mirror image.
--- Cheap on purpose: few copies, no shadows, drawn 15 times a second, only in the inside views.
+-- Cheap on purpose: only a glass that is on screen and turned towards us is drawn at all, with few
+-- copies; the street is plain boxes standing in for the real pieces (measured 2026-12-23: copying the
+-- real ones into three mirrors cost up to 24 ms a frame in the tunnel).
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -11,8 +13,8 @@ local UserInputService = game:GetService("UserInputService")
 local M = {}
 M.__index = M
 
-local CARS, CAR_RANGE = 5, 220
-local STREET, STREET_RANGE = 28, 260
+local CARS, SIDE_CARS, CAR_RANGE = 4, 2, 220
+local STREET, SIDE_STREET, STREET_RANGE = 22, 10, 260
 local STREET_EVERY = 0.6
 
 -- The same place in the flipped world.
@@ -72,21 +74,45 @@ function M.new(car: Model, rig: any, holder: BasePart)
 		cam.FieldOfView, cam.Parent = data.Fov, view
 		view.CurrentCamera, view.Parent = cam, gui
 		glass.Parent = holder
-		table.insert(self.Views, { data = data, glass = glass, gui = gui, view = view, cam = cam, cars = {}, street = {} })
+		table.insert(self.Views, { data = data, glass = glass, gui = gui, view = view, cam = cam, cars = {}, street = {}, on = nil })
 	end
 	return self
 end
 
+local function empty(v: any)
+	for _, copy in v.cars do
+		copy.model:Destroy()
+	end
+	for _, copy in v.street do
+		copy:Destroy()
+	end
+	v.cars, v.street = {}, {}
+end
+
 function M:Clear()
 	for _, v in self.Views do
-		for _, copy in v.cars do
-			copy.model:Destroy()
-		end
-		for _, copy in v.street do
-			copy:Destroy()
-		end
-		v.cars, v.street = {}, {}
+		empty(v)
 	end
+end
+
+-- Can this glass be seen right now? On screen, and its face towards the eye.
+local function seen(v: any): boolean
+	local camera = workspace.CurrentCamera
+	if not camera or not v.glass.Parent then
+		return false
+	end
+	local at, eye = v.glass.CFrame, camera.CFrame
+	if at.LookVector:Dot(eye.Position - at.Position) <= 0 then
+		return false
+	end
+	local reach = v.glass.Size.X / 2
+	for _, side in { 0, -reach, reach } do
+		local _, on = camera:WorldToViewportPoint((at * CFrame.new(side, 0, 0)).Position)
+		if on then
+			return true
+		end
+	end
+	return false
 end
 
 function M:Cars(origin: CFrame)
@@ -105,8 +131,11 @@ function M:Cars(origin: CFrame)
 		return a.d < b.d
 	end)
 	for _, v in self.Views do
+		if not v.on then
+			continue
+		end
 		local keep, made = {}, 0
-		for i = 1, math.min(#near, CARS) do
+		for i = 1, math.min(#near, if v.data.Main then CARS else SIDE_CARS) do
 			local model = near[i].model
 			local copy = v.cars[model]
 			if not copy and made < 1 then -- one new copy a frame: no hitch
@@ -149,7 +178,10 @@ function M:Street(origin: CFrame)
 	local parts = workspace:GetPartBoundsInBox(origin * CFrame.new(0, 20, STREET_RANGE / 2), Vector3.new(150, 70, STREET_RANGE), params)
 	local list = {}
 	for _, p in parts do
-		if p.Transparency < 0.6 and not p:IsA("Terrain") then
+		-- Foliage has no box shape worth showing, and a box we are inside of (a tunnel) hides the road.
+		local q = p.CFrame:PointToObjectSpace(origin.Position)
+		local around = math.abs(q.X) < p.Size.X / 2 and math.abs(q.Y) < p.Size.Y / 2 + 1 and math.abs(q.Z) < p.Size.Z / 2
+		if p.Transparency < 0.6 and not p:IsA("Terrain") and p.Material ~= Enum.Material.Grass and p.Material ~= Enum.Material.LeafyGrass and not (around and p.Size.Y > 4) then
 			local s = p.Size
 			table.insert(list, { p = p, a = math.max(s.X * s.Y, s.Y * s.Z, s.X * s.Z) })
 		end
@@ -158,18 +190,18 @@ function M:Street(origin: CFrame)
 		return a.a > b.a
 	end)
 	for _, v in self.Views do
-		local keep, count = {}, if v.data.Main then STREET else STREET // 2
+		if not v.on then
+			continue
+		end
+		local keep, count = {}, if v.data.Main then STREET else SIDE_STREET
 		for i = 1, math.min(#list, count) do
 			local p = list[i].p
 			local copy = v.street[p]
-			if not copy and p.Archivable then
-				copy = p:Clone()
-				for _, child in copy:GetChildren() do
-					if not child:IsA("SpecialMesh") then
-						child:Destroy()
-					end
-				end
-				copy.Anchored, copy.CFrame, copy.Parent = true, M.flip(p.CFrame), v.view
+			if not copy then
+				copy = Instance.new("Part")
+				copy.Size, copy.Color, copy.CastShadow, copy.Anchored = p.Size, p.Color, false, true
+				copy.Material = if p.Material == Enum.Material.Neon then Enum.Material.Neon else Enum.Material.SmoothPlastic
+				copy.CFrame, copy.Parent = M.flip(p.CFrame), v.view
 			end
 			keep[p] = copy
 		end
@@ -185,7 +217,16 @@ end
 function M:Update(inside: boolean, night: number)
 	local on = inside and Players.LocalPlayer:GetAttribute("MirrorsOff") ~= true
 	for _, v in self.Views do
-		v.view.Visible = on
+		local was = v.on
+		v.on = on and seen(v)
+		if was ~= v.on then
+			v.view.Visible = v.on
+			if v.on then
+				self.NextStreet = 0
+			else
+				empty(v)
+			end
+		end
 	end
 	if not on then
 		if self.Was then
@@ -209,6 +250,9 @@ function M:Update(inside: boolean, night: number)
 	local sky = Color3.fromRGB(150, 175, 205):Lerp(Color3.fromRGB(20, 24, 48), night)
 	local light = Color3.fromRGB(150, 150, 155):Lerp(Color3.fromRGB(125, 120, 135), night)
 	for _, v in self.Views do
+		if not v.on then
+			continue
+		end
 		v.view.BackgroundColor3, v.view.Ambient = sky, light
 		v.view.LightColor = Color3.fromRGB(230, 225, 215):Lerp(Color3.fromRGB(120, 116, 130), night)
 		v.view.LightDirection = -Lighting:GetSunDirection() * Vector3.new(-1, 1, 1)

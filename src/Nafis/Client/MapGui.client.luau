@@ -1934,7 +1934,7 @@ RunService.Heartbeat:Connect(function(dt)
 		or player:GetAttribute("InTuning")
 		or player:GetAttribute("AbdurPanelOpen") -- a big panel is up (Abdur's UiKit)
 	miniHolder.Visible = not full.Visible and focus ~= nil and not hidden
-	if not focus then
+	if not focus or (hidden and not full.Visible) then -- nothing on screen: nothing to work out
 		return
 	end
 	local me = flat(focus)

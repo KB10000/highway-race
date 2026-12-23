@@ -143,6 +143,7 @@ local function play()
 	local reverb = SoundService.AmbientReverb
 	local duck, hudOn = 1, false
 	local hidden: { [LayerCollector]: boolean } = {}
+	local tick10, hudWas = 0, nil :: boolean?
 	local view = player:GetAttribute("PreferredCameraMode")
 	player:SetAttribute("DeathCameraActive", true) -- side menus, map and pop-ups stand down
 	RunService:BindToRenderStep("PrologueStage", Enum.RenderPriority.Last.Value + 4, function(dt)
@@ -152,7 +153,8 @@ local function play()
 			end
 		end
 		Lighting:SetAttribute("IsNight", true)
-		for _, g in player.PlayerGui:GetChildren() do
+		tick10 = (tick10 + 1) % 6
+		for _, g in if tick10 == 0 or hudOn ~= hudWas then player.PlayerGui:GetChildren() else {} do
 			if g:IsA("LayerCollector") then
 				local show = KEEP[g.Name] == true or (g.Name == "AbdurHud" and hudOn)
 				if not show and g.Enabled then
@@ -162,6 +164,7 @@ local function play()
 				end
 			end
 		end
+		hudWas = hudOn
 		if master and master:IsA("SoundGroup") then
 			master.Volume += (loudness * duck - master.Volume) * math.min(dt * 9, 1)
 		end
