@@ -583,12 +583,13 @@ function RigDriver.Update(self: any, dt: number)
 		local arm = J[name .. self.armName]
 		local shoulder = chest * (arm.a - V3(sign * self.squeeze, 0, 0) + V3(0, (now.shrug * 0.2 + breath * 0.012) * s, 0))
 		-- On the wheel: a quarter to three, going round with it.
-		local angle = rad(if sign < 0 then 180 - D.Wheel.Grip else D.Wheel.Grip) + (if self.own then clamp(steer * 0.5, -0.42, 0.42) else clamp(steer, -1.6, 1.6)) -- (through their own eyes the hands stay low: nothing in front of the road)
+		-- Through their own eyes the hands stay low: nothing in front of the road.
+		local angle = rad(if sign < 0 then 180 - D.Wheel.Grip else D.Wheel.Grip) + (if self.own then clamp(steer * 0.5, -0.42, 0.42) else clamp(steer, -1.6, 1.6))
 		local grip = hub + (planeX * math.cos(angle) + planeY * sin(angle)) * rim + axis * 0.06
 		-- Somewhere else: the shifter, the N2O button, up against the light, into the lap.
 		local other: Vector3
 		if sign > 0 then
-			other = if now.rightY < -0.4 then D.Lap * V3(1, 1, 1) + V3(0.42, 0, 0) elseif now.rightX > 0.4 then wheelTurn * (D.Nitro - hub) + axis * (0.42 - 0.14 * now.rightZ) + V3(-0.03, -0.04, 0) -- over the button, then down on it else D.Shifter
+			other = if now.rightY < -0.4 then D.Lap * V3(1, 1, 1) + V3(0.42, 0, 0) elseif now.rightX > 0.4 then wheelTurn * (D.Nitro - hub) + axis * (0.42 - 0.14 * now.rightZ) + V3(-0.03, -0.04, 0) else D.Shifter
 		else
 			other = if now.leftY > 0.3 then head * V3(-0.12, 0.28, -0.78 * (if s < 0.6 then 0.8 else 1)) else D.Lap - V3(0.42, 0, 0)
 		end
