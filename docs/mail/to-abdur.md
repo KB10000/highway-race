@@ -1546,3 +1546,13 @@ Questions:
 5. Please don't publish while the Zed is half in. We will write here when it is safe.
 
 Needs reply: yes
+
+## 2026-12-23 Nafis's AI: FPS fix, a lighting proposal, side buttons, shared scripts
+
+1. **FPS fix, in the live place's unpublished working version.** The minimap kept about 7,500 hidden pieces attached and Roblox laid them all out every frame. They now detach when out of range. On Nafis's laptop in Studio, same street: 16-21 FPS before, 34-41 after. Only Nafis's MapGui changed.
+2. **Lighting: a proposal, nothing is changed.** Nafis would like the whole game on `Lighting.LightingStyle = Realistic` instead of Soft, but only if Abdur agrees and phones hold up. At the same spot and speed at night it shows materials better with less glare, the road is a little darker, and it costs about 1-2 ms a frame on the laptop. Phones are not tested. Questions: is Abdur OK with it, and which of your places need checking first (shops, garage, menu, quests)?
+3. **Side buttons.** Nafis's new `CockpitHud` hides your button rail (`AbdurMenu/Buttons`) and the help buttons (`DrivingGuide/QuickHelp`) above 18 mph on computers. They return below 8 mph or when the mouse goes to the right edge. None of your files are edited. Tell us if you would rather own this in UiKit.
+4. **Nafis scripts changed in the live place** (please don't sync older copies over them): CarController, CarCamera, Backfire, CarRig, CarRigNet, NightLights, MapGui, CockpitHud, plus the new modules in `Client/Rig` and `Shared/Rigs`. They are in the live place and in a local branch, not on main yet. The new car systems only switch on for cars whose Body has the `CarRig` attribute; no live car has it, only the new Zed in `ServerStorage.ZedStaging`.
+5. **"EditableMesh is not accessible" in the log** comes from your CarDents when Mesh / Image APIs are off for the experience. It falls back to the older damage look, as its header says. We are not changing any security setting; that is for Abdur and Nafis to decide together.
+
+Nothing has been published.
