@@ -1,7 +1,8 @@
 --!strict
 -- What a driver switches on in a detailed car (Client/CarRig) and other players should see:
 -- indicators and the hatch. Client -> server only asks; the server checks it is the driver's own
--- car and sets the attribute, which replicates to everyone.
+-- car, that they are in its driver's seat and that the value is one of the allowed ones, then sets
+-- the attribute, which replicates to everyone.
 --   Nafis_CarRig ("Signal", -1 left | 0 off | 1 right | 2 hazards)   ("Hatch", open: boolean)
 
 local Players = game:GetService("Players")
@@ -19,6 +20,13 @@ remote.Parent = ReplicatedStorage.Nafis:WaitForChild("Remotes")
 
 local last: { [Player]: number } = {}
 
+-- In the driver's seat of this very car, alive.
+local function driving(player: Player, car: Model): boolean
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	local seat = humanoid and humanoid.SeatPart
+	return humanoid ~= nil and humanoid.Health > 0 and seat ~= nil and seat:IsA("VehicleSeat") and seat:IsDescendantOf(car)
+end
+
 remote.OnServerEvent:Connect(function(player: Player, what: any, value: any)
 	local now = os.clock()
 	if now - (last[player] or 0) < COOLDOWN then
@@ -26,7 +34,7 @@ remote.OnServerEvent:Connect(function(player: Player, what: any, value: any)
 	end
 	last[player] = now
 	local car = Contract.GetPlayerCar(player)
-	if not car or not Rigs.Get(car) then
+	if not car or not Rigs.Get(car) or not driving(player, car) then
 		return
 	end
 	if what == "Signal" and (value == -1 or value == 0 or value == 1 or value == 2) then
