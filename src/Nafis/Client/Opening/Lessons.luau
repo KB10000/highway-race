@@ -349,7 +349,7 @@ function Lessons.Run(ctx: any)
 	lesson(function(s, x)
 		local gap = if x < 0 then -7 else 7 -- on their side of the road: one lane over at most
 		local a, b = world:Add("Sedan", s + 480, gap - 11.5, 48), world:Add("SUV", s + 476, gap + 11.5, 48)
-		local c, d = world:Add("Hatchback", s + 640, -gap - 12, 48), world:Add("Sedan", s + 644, -gap + 12, 48)
+		local c, d = world:Add("Hatchback", s + 770, -gap - 12, 48), world:Add("Sedan", s + 774, -gap + 12, 48)
 		return {
 			v = a.v, lane = nearest(x), good = "THREADED", limit = 11,
 			at = function() return a.s end,
