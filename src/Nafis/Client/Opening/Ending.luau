@@ -127,11 +127,21 @@ function Ending.Hide(ctx: any, result: any)
 		return { eye = ctx.cabin(0.25, 4.25, 2.3 - 0.3 * u), look = ctx.cabin(-1.1, 3.9, -6), fov = 58, shake = 0.03 }
 	end, { inside = true })
 	film:Shot(7.4, function(u) -- nothing. A parked car on an empty street
-		return { eye = P(46 - 3 * u, -17, 2.2), look = P(0, 0, 3), fov = 34, shake = 0.08 }
+		return { eye = P(46 - 5 * u, -17, 2.2), look = P(0, 0, 3), fov = 36 - 3 * u, shake = 0.08, rim = 0.7, light = 0.3 }
 	end)
-	film:Shot(10.6, function(u)
+	film:Shot(11.8, function(u) -- breathe out
+		return { eye = ctx.cabin(1.15 - 0.2 * u, 4.3, 1.9), look = ctx.cabin(-1.3, 3.75, -2.6), fov = 50 - 4 * u, shake = 0.03, light = 0.16 }
+	end, { inside = true })
+	film:Shot(14.6, function(u) -- far down the road, a light that was not there before
+		return { eye = P(-19 - 2 * u, -5.5, 3.1), look = P(60, 6, 9 + 3 * u), fov = 44 - 5 * u, shake = 0.06, rim = 0.5, light = 0.25 }
+	end)
+	film:Shot(18.7, function(u) -- it went by. It went by...
+		return { eye = ctx.cabin(0.2, 4.2, 2.1 - 0.35 * u), look = ctx.cabin(-0.9, 4.1, -6), fov = 54 - 8 * u, shake = 0.02, light = 0.05 }
+	end, { inside = true })
+	film:Shot(20.4, function(u)
 		return { eye = P(15 - 2 * u, -9, 1.4), look = P(0, 0, 4 + 5 * u), fov = 46 + 8 * u, shake = 0.3 }
 	end)
+	local relief: any = nil
 	film:Cue(3.1, function()
 		score:Intensity(0, 1.2)
 		score:Loop("heart", 0.7, 0.6)
@@ -141,11 +151,40 @@ function Ending.Hide(ctx: any, result: any)
 		score:Loop("heart", 0.35, 1.5)
 		ctx.say("Negative. He's gone.", "3")
 	end)
-	film:Cue(10.6, function()
+	film:Cue(9.3, function() -- for one moment it is over, and they won
+		score:Loop("heart", 0, 1.2)
+		score:Play("garage", 0.3, 1.4)
+		ctx.look(1.6, { Saturation = 0.08, Contrast = 0.06, TintColor = Color3.fromRGB(255, 238, 218) })
+		relief = screen:Say("YOU LOST THEM.", 0.8)
+	end)
+	film:Cue(12.2, function()
+		if relief then
+			relief(1.2)
+			relief = nil
+		end
+	end, true)
+	film:Cue(12.6, function() -- felt before it is heard
+		score:Loop("heli", 0.07, 2.4)
+	end)
+	film:Cue(14.4, function()
+		score:Stop("garage", 1.2)
+		score:Loop("heart", 0.4, 2)
+		score:Loop("heli", 0.3, 3.4)
+		ctx.look(2.2, { Saturation = -0.3, Contrast = 0.16, TintColor = Color3.fromRGB(214, 226, 255) })
+	end, true)
+	film:Cue(17.5, function()
+		score:Loop("heli", 0.6, 0.5)
+	end)
+	film:Cue(18.7, function()
+		score:Loop("heart", 0.9, 0.2)
+		score:Loop("heli", 0.16, 0.9)
+	end)
+	film:Cue(20.4, function()
 		score:Loop("heart", 0, 0.1)
 		score:Hit("impact", 1.2)
 		score:Loop("heli", 0.8, 0.1)
 		ctx.lens:Kick(0.6)
+		ctx.look(0.1, { Saturation = -0.1, Contrast = 0.12, TintColor = Color3.new(1, 1, 1) })
 		ctx.say("Air One. There he is.", "4")
 	end, true)
 	local inside = false
@@ -157,7 +196,9 @@ function Ending.Hide(ctx: any, result: any)
 	ctx.onSkip(function()
 		film:Skip()
 	end)
-	film:Play(12.6, function(t: number, _w: number, shot: any, u: number)
+	-- Where its light falls: searching far ahead, over the car without seeing it, away, and back.
+	local HUNT = { { 14.2, 620, -20 }, { 15.2, 460, 26 }, { 16.2, 300, -16 }, { 17.1, 120, 20 }, { 17.9, 20, 17 }, { 18.7, -90, -26 }, { 20.1, -70, 22 }, { 20.4, 0, 0 }, { 30, 0, 0 } }
+	film:Play(22.6, function(t: number, _w: number, shot: any, u: number)
 		now = t
 		local s, x = at(t)
 		where.s, where.x = s, x
@@ -166,10 +207,21 @@ function Ending.Hide(ctx: any, result: any)
 			world:Set(cop, endS - 330 - i * 34 + 215 * math.max(t - 3.4, 0), if i % 2 == 0 then -9 else 1, 215)
 		end
 		if heli then
-			local k = math.clamp((t - 9.2) / 1.6, 0, 1)
-			k = k * k * (3 - 2 * k)
-			local aim = world:At(endS - 160 * (1 - k), kerb * k, 0).Position
-			heli:Fly(world:At(endS - 420 + 360 * k, 40 - 24 * k, 150 - 80 * k).Position, if t < 10.6 then aim + Vector3.new(0, -400, 0) else aim, world:Dir(endS))
+			local ds, dx = 620, -20
+			for i = 1, #HUNT - 1 do
+				local p, q = HUNT[i], HUNT[i + 1]
+				if t >= p[1] and t < q[1] then
+					local k = (t - p[1]) / (q[1] - p[1])
+					k = k * k * (3 - 2 * k)
+					ds, dx = p[2] + (q[2] - p[2]) * k, p[3] + (q[3] - p[3]) * k
+				end
+			end
+			local come = math.clamp((t - 14.2) / 6.2, 0, 1)
+			come = come * come * (3 - 2 * come)
+			local aim = world:At(endS + ds, kerb + dx, 0).Position
+			heli:Power(if t < 14.2 then 0 elseif t < 20.4 then 3 else 1.8)
+			-- Not on the picture at all until it starts to search.
+			heli:Fly(world:At(endS + 900 - 960 * come, 70 - 54 * come, if t < 14.2 then 900 else 190 - 120 * come).Position, if t < 14.2 then aim + Vector3.new(0, -400, 0) else aim, world:Dir(endS) * -1)
 		end
 		if shot then
 			if (shot.options.inside == true) ~= inside then
@@ -179,6 +231,10 @@ function Ending.Hide(ctx: any, result: any)
 			shotNow, uNow, tNow = shot, u, t
 		end
 	end)
+	if relief then -- skipped while it was up
+		relief(0.2)
+	end
+	score:Stop("garage", 0.4)
 	where.s, where.x = endS, kerb
 	ctx.inside(false)
 	now = STOP
@@ -278,7 +334,15 @@ function Ending.Capture(ctx: any, result: any)
 	local heli = result.heli or world:Helicopter()
 	score:Loop("heli", 0.6, 0.8)
 
+	if heli and result.still then
+		heli:Power(1.3)
+	end
+
 	local film = Timeline.new()
+	-- Stopped against the wall there is only one side to stand on: never film from behind it.
+	local function room(dx: number): boolean
+		return math.abs(x + dx) < wide - 0.5
+	end
 	local P = function(ds: number, dx: number, y: number): Vector3
 		return world:At(s + ds, x + dx, y).Position
 	end
@@ -287,20 +351,26 @@ function Ending.Capture(ctx: any, result: any)
 	for _, sx in { -1, 1 } do
 		for _, ahead in if result.still then { -1, 1 } else { 1, -1 } do
 			for _, reach in { 1, 0.72 } do
-				table.insert(lows, function(u: number): Vector3
-					return P((31 - 4 * u) * ahead * reach, side * 14 * sx * reach, 1.6)
-				end)
+				if room(side * 14 * sx * reach) then
+					table.insert(lows, function(u: number): Vector3
+						return P((31 - 4 * u) * ahead * reach, side * 14 * sx * reach, 1.6)
+					end)
+				end
 			end
 		end
-		table.insert(sides, function(u: number): Vector3
-			return P(11 - 5 * u, side * 8.4 * sx, 2.6 + 0.5 * u)
-		end)
+		if room(side * 8.4 * sx) or sx == 1 then
+			table.insert(sides, function(u: number): Vector3
+				return P(11 - 5 * u, side * 8.4 * sx, 2.6 + 0.5 * u)
+			end)
+		end
 	end
 	for _, sx in { -1, 1 } do -- tight streets: close in, beside the car
 		for _, ahead in { 1, -1 } do
-			table.insert(lows, function(u: number): Vector3
-				return P((13 - 3 * u) * ahead, side * 9.5 * sx, 1.7)
-			end)
+			if room(side * 9.5 * sx) or sx == 1 then
+				table.insert(lows, function(u: number): Vector3
+					return P((13 - 3 * u) * ahead, side * 9.5 * sx, 1.7)
+				end)
+			end
 		end
 	end
 	local parked: { Vector3 } = {}
@@ -496,6 +566,9 @@ function Ending.Garage(ctx: any, ready: () -> boolean)
 	end
 	if ctx.expose then
 		ctx.expose(0.12)
+	end
+	if ctx.look then
+		ctx.look(0.1, { Saturation = -0.12, Contrast = 0.06, TintColor = Color3.fromRGB(240, 246, 255) })
 	end
 	local garage = StarterGarage.Build(CFrame.new(41600, 340, 0))
 	score:Play("garage", 0.85, 3)

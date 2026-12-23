@@ -63,8 +63,60 @@ function Skyline.Build(world: any, from: number, to: number, plain: boolean?): a
 			part(m, Vector3.new(6, 6, 6), base * CFrame.new(0, high + 54, 0), Color3.fromRGB(255, 40, 30), Enum.Material.Neon)
 		end
 	end
+	-- The real exits cross every 6000 studs (first at 15000): keep their ramps clear.
+	local function exitNear(s: number, room: number): boolean
+		local along = -world:At(s, 0, 0).Position.Z
+		return math.abs((along - 15000 + 3000) % 6000 - 3000) < room
+	end
+	local function box(s: number, x: number, size: Vector3, y: number, color: Color3, lit: boolean?)
+		part(m, size, world:At(s, x, 0) * CFrame.new(0, y, 0), color, if lit then Enum.Material.Neon else Enum.Material.SmoothPlastic)
+	end
+	-- What lies between the road and the towers, and over on the far side: a service road under its
+	-- lamps, yards and shops with their signs on, and a town going up the hill in the dark.
+	local TARMAC, STEEL, SODIUM = Color3.fromRGB(19, 20, 24), Color3.fromRGB(46, 49, 56), Color3.fromRGB(255, 178, 96)
+	local step = if SMALL then 260 else 150
+	for _, side in { 1, -1 } do
+		local edge = if side > 0 then 78 else -146 -- the other carriageway is on that side
+		for at = from + 40, (if plain then to else to + 700), step do
+			if not exitNear(at, 760) then
+				box(at + step / 2, edge, Vector3.new(24, 0.3, step), 0.45, TARMAC)
+				local post = edge - side * 15
+				box(at, post, Vector3.new(0.7, 26, 0.7), 13, STEEL)
+				box(at, post + side * 4, Vector3.new(8, 0.5, 1.4), 26, SODIUM, true)
+				local wide, deep, high = rng:NextNumber(46, 92), rng:NextNumber(60, step * 0.7), rng:NextNumber(16, 34)
+				local x = edge + side * (rng:NextNumber(34, 60) + wide / 2)
+				local shell = Color3.fromRGB(66, 71, 88):Lerp(Color3.fromRGB(98, 84, 76), rng:NextNumber())
+				box(at + step / 2, x, Vector3.new(wide, high, deep), high / 2, shell)
+				local face = x - side * (wide / 2 + 0.3)
+				local glass = (if rng:NextNumber() < 0.65 then WARM else COOL):Lerp(Color3.new(), 0.4)
+				local bays = if SMALL then 2 else rng:NextInteger(3, 5)
+				for bay = 1, bays do -- shop windows; now and then one is dark
+					if rng:NextNumber() < 0.8 then
+						box(at + step / 2 + ((bay - 0.5) / bays - 0.5) * deep * 0.86, face, Vector3.new(0.5, 4.2, deep * 0.62 / bays), 3.6, glass, true)
+					end
+				end
+				if rng:NextNumber() < 0.55 then
+					box(at + step / 2, face, Vector3.new(0.6, 1.5, deep * 0.26), high - 3, CROWNS[rng:NextInteger(1, #CROWNS)], true)
+				end
+				if rng:NextNumber() < 0.4 then -- a second, taller block behind it
+					box(at + step / 2, x + side * (wide / 2 + 60), Vector3.new(70, high * 2.2, deep), high * 1.1, shell:Lerp(Color3.new(), 0.3))
+					box(at + step / 2, x + side * (wide / 2 + 24.7), Vector3.new(0.5, 2.6, deep * 0.6), high * 1.8, WARM:Lerp(Color3.new(), 0.3), true)
+				end
+			end
+		end
+		task.wait()
+	end
+	for _ = 1, math.floor((to - from) / (if SMALL then 90 else 34)) do -- the town on the far side
+		local far = rng:NextNumber(330, 1150)
+		local size = rng:NextNumber(1.6, 3.4) * (0.7 + far / 900)
+		box(rng:NextNumber(from, to + 900), -far, Vector3.new(size, size * 0.7, size), 5 + (far - 330) * 0.085 + rng:NextNumber(-3, 9), if rng:NextNumber() < 0.75 then SODIUM else WHITE, true)
+	end
+
 	local s = if plain then from + 60 else from + 980
 	while s < (if plain then to - 60 else to + 2600) do
+		if exitNear(s, 260) then
+			s += 520
+		end
 		tower(s, rng:NextNumber(520, 700), rng:NextNumber(70, 120), rng:NextNumber(70, 130), rng:NextNumber(110, 240))
 		tower(s + rng:NextNumber(40, 160), rng:NextNumber(860, 1150), rng:NextNumber(90, 140), rng:NextNumber(90, 150), rng:NextNumber(260, 520))
 		if rng:NextNumber() < 0.72 then

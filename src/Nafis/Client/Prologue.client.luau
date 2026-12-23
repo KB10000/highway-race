@@ -36,11 +36,12 @@ local player = Players.LocalPlayer
 local remote = ReplicatedStorage.Nafis:WaitForChild("Remotes"):WaitForChild("Nafis_Prologue") :: RemoteEvent
 local STUDS = Contract.Units.MphToStudsPerSecond(1)
 -- Screens that may show while driving; everything else waits until the prologue is over.
--- What the tutorial's Zed wears. Nafis picks the hero colour; until then it stays as it was.
+-- What the tutorial's Zed wears. Nafis chose the hero colour on 2026-12-23: metallic golden yellow,
+-- black roof (the rig's own), satin black wheels, red calipers. The others stay for DevPaint.
 local HERO = "yellow"
 local DARK_RIMS, RED_CALIPERS = Color3.fromRGB(38, 39, 43), Color3.fromRGB(255, 40, 30)
 local PAINTS: { [string]: { gain: number?, body: Color3, rims: Color3?, calipers: Color3? } } = {
-	yellow = { body = Color3.fromRGB(209, 168, 59) },
+	yellow = { gain = 1.25, body = Color3.fromRGB(206, 160, 48), rims = DARK_RIMS, calipers = RED_CALIPERS },
 	blue = { gain = 2.4, body = Color3.fromRGB(58, 78, 122), rims = DARK_RIMS, calipers = RED_CALIPERS },
 	red = { gain = 2, body = Color3.fromRGB(128, 30, 34), rims = DARK_RIMS, calipers = RED_CALIPERS },
 	grey = { gain = 1.9, body = Color3.fromRGB(108, 112, 117), rims = DARK_RIMS, calipers = RED_CALIPERS },
@@ -299,13 +300,26 @@ local function play()
 			end)
 		end
 
+		-- What the light strips would throw on the trim: black leather needs something to shine in.
+		local cabinGlow: { PointLight } = {}
+		local strip = car:FindFirstChild("Ambient_Dash", true)
+		if strip and strip:IsA("BasePart") then
+			for _, g in { { at = CFrame.new(0, 0.5, 1.6), color = Color3.fromRGB(255, 96, 80), power = 1 }, { at = CFrame.new(0, 0.9, 3.2), color = Color3.fromRGB(190, 205, 255), power = 1.3 } } do
+				local holder = Instance.new("Attachment")
+				local light = Instance.new("PointLight")
+				light.Color, light.Brightness, light.Range, light.Shadows, light.Enabled, light.Parent = g.color, g.power, 8, false, false, holder
+				holder.CFrame, holder.Parent = g.at, strip
+				table.insert(cabinGlow, light)
+			end
+		end
+
 		local cops: { any } = {}
 		local gapNow, gapWant, boxing = 46, 46, false
 		local where = { s = 0, x = 0 }
 		local ctx: any
 		ctx = {
 			paintName = if typeof(dev) == "string" and PAINTS[dev] then dev else HERO,
-			beam = 0.22, glow = 1.5, flash1 = 2.6,
+			beam = 0.16, glow = 0.8, flash1 = 1.7,
 			world = world, car = car, body = body, screen = screen, score = score, lens = lens, hook = hook, cops = cops, where = where,
 			height = body.Size.Y / 2 + 0.05, studs = STUDS, lanes = World.LANES, half = World.HALF_WIDTH, accent = Screen.ACCENT, calm = calm,
 			alive = function()
@@ -329,6 +343,9 @@ local function play()
 			end,
 			inside = function(on: boolean)
 				player:SetAttribute("PreferredCameraMode", if on then "FirstPerson" else "Chase")
+				for _, light in cabinGlow do
+					light.Enabled = on
+				end
 			end,
 			flames = function(strength: number)
 				if pipes then
@@ -451,10 +468,10 @@ local function play()
 						c.beam = c.model:FindFirstChild("NightBeam", true)
 					end
 					if c.beam then
-						c.beam.Brightness = if c.police then ctx.beam elseif c.kind == "BoxTruck" then 0.45 else 1.3
+						c.beam.Brightness = if c.police then ctx.beam elseif c.s < where.s + 12 then 0.15 elseif c.kind == "BoxTruck" then 0.45 else 1.3 -- one we just passed shines straight at our bumper
 					end
 				end
-				task.wait(0.4)
+				task.wait(0.15)
 			end
 		end)
 		table.insert(undo, function()
@@ -517,10 +534,17 @@ local function play()
 			local phase = math.floor(os.clock() * (if flashing then 5.2 else 1.6))
 			if phase ~= flashPhase then
 				flashPhase = phase
+				local crowd = 0 -- their lights add up: the closer the pack, the less from each
+				for _, cop in cops do
+					if math.abs(where.s - cop.s) < 48 then
+						crowd += 1
+					end
+				end
+				local level = ctx.flash1 / math.max(crowd, 1) ^ 0.8
 				for i, cop in cops do
 					local one = (phase + i) % 2 == 0
 					if cop.flash and cop.flash[1] and cop.flash[2] then
-						cop.flash[1].Brightness, cop.flash[2].Brightness = if one then ctx.flash1 else 0, if one then 0 else ctx.flash1
+						cop.flash[1].Brightness, cop.flash[2].Brightness = if one then level else 0, if one then 0 else level
 					end
 				end
 			end
@@ -624,6 +648,9 @@ local function play()
 			screen = screen, score = score, lens = lens, calm = calm,
 			expose = function(value: number)
 				exposeWant, exposeRate = value, 50
+			end,
+			look = function(seconds: number, goal: any)
+				Screen.Tween(grade, seconds, goal, Enum.EasingStyle.Sine)
 			end,
 			alive = function()
 				return false

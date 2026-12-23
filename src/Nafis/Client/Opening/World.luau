@@ -389,10 +389,14 @@ function World:Helicopter(): any
 	wash.Parent = pool
 	local a, b = Instance.new("Attachment"), Instance.new("Attachment")
 	a.Parent, b.Parent = lamp, pool
-	local beam = Instance.new("Beam")
-	beam.Attachment0, beam.Attachment1, beam.Width0, beam.Width1, beam.FaceCamera, beam.LightEmission = a, b, 1.4, 34, true, 1
-	beam.Color, beam.Transparency = ColorSequence.new(Color3.fromRGB(206, 224, 255)), NumberSequence.new(0.8, 0.96)
-	beam.Parent = lamp
+	local beams: { Beam } = {}
+	for i, wide in { 1, 0.78, 0.55, 0.32 } do -- one inside the other: bright in the middle, soft at the edge
+		local beam = Instance.new("Beam")
+		beam.Attachment0, beam.Attachment1, beam.Width0, beam.Width1, beam.FaceCamera, beam.LightEmission = a, b, 1.4 * wide, 34 * wide, true, 1
+		beam.Color, beam.Transparency, beam.ZOffset = ColorSequence.new(Color3.fromRGB(206, 224, 255)), NumberSequence.new(0.95, 0.99), i * 0.05
+		beam.Parent = lamp
+		beams[i] = beam
+	end
 	model.Parent = self.folder
 	local base = model:GetPivot()
 	local rotorAt = if rotor and rotor:IsA("BasePart") then base:ToObjectSpace(rotor.CFrame) else nil
@@ -408,6 +412,14 @@ function World:Helicopter(): any
 			lamp.CFrame = CFrame.lookAt(pose * Vector3.new(0, -3, -4), aim)
 			pool.CFrame = CFrame.new(aim + Vector3.new(0, 40, 0))
 			b.Position = Vector3.new(0, -39, 0)
+		end,
+		-- How hard its lamp shines: 1 as in the chase, more when it is hunting.
+		Power = function(_: any, k: number)
+			wash.Brightness, light.Brightness = 1.7 * k, 5 * k
+			for _, beam in beams do
+				beam.Enabled = k > 0
+				beam.Transparency = NumberSequence.new(1 - math.min(0.055 * k, 0.4), 1 - math.min(0.012 * k * k, 0.2))
+			end
 		end,
 		Remove = function()
 			model:Destroy()

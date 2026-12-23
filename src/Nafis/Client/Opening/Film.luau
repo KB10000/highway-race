@@ -384,7 +384,7 @@ function Film.Run(ctx: any): any
 			f.roll = 0
 		end
 		if shotNow.options.inside then
-			f.light = f.light or 0.07 -- a lamp in a small cabin turns it white
+			f.light = f.light or 0.13 -- a lamp in a small cabin turns it white
 		end
 		if not (shotNow.options.inside or shotNow.options.dash) and tNow > 7 then
 			f.rim = f.rim or 1.2

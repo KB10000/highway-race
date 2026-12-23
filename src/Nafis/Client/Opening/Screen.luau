@@ -86,9 +86,10 @@ function Screen.new(onSkip: () -> ())
 	self.flash = flash
 
 	local skip = Instance.new("TextButton")
-	skip.AnchorPoint, skip.Position, skip.Size = Vector2.new(1, 0), UDim2.new(1, -18, 0.03, 0), UDim2.fromScale(0.09, 0.05)
+	skip.AnchorPoint, skip.Position, skip.Size = Vector2.new(1, 0), UDim2.new(1, -18, 0.03, 0), UDim2.fromScale(0.15, 0.028)
 	skip.BackgroundTransparency, skip.Text, skip.TextScaled, skip.ZIndex = 1, "SKIP  ›", true, 21
 	skip.FontFace, skip.TextColor3, skip.TextTransparency = Font.new(FAMILY, Enum.FontWeight.Bold), WHITE, 0.45
+	skip.TextXAlignment = Enum.TextXAlignment.Right
 	skip.Parent = gui
 	skip.Activated:Connect(onSkip)
 	self.skip = skip
