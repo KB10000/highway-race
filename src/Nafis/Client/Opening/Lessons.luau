@@ -231,10 +231,11 @@ function Lessons.Run(ctx: any)
 			world:Clear(true)
 			local plan = set(where.s, where.x)
 			local result: boolean? = nil
+			local came = os.clock()
 			while live() and not hit and result == nil do -- close in
 				local closing = math.max(speed() - plan.v, 20)
-				if plan.at() - where.s < 64 + closing * 0.34 then
-					break
+				if plan.at() - where.s < 64 + closing * 0.34 or (os.clock() - came > 5.5 and plan.at() - where.s < 420) then
+					break -- there, or hanging back: the lesson comes to them
 				end
 				task.wait()
 			end
