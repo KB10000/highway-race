@@ -79,6 +79,7 @@ end
 function HudDock.TrapColor(kind: string): Color3
 	return if kind == "Spikes"
 		then HudDock.Colors.Spikes
+		elseif kind == "Laser" then rgb(116,236,255)
 		elseif kind == "Missile" then HudDock.Colors.Missile
 		else HudDock.Colors.Roadblock
 end
@@ -113,7 +114,7 @@ function HudDock.TrapIcon(kind: string, size: number): Frame
 		teeth.TextColor3 = Color3.fromRGB(30, 24, 8)
 		teeth.ZIndex = icon.ZIndex + 1
 		teeth.Parent = icon
-	elseif kind == "Missile" then
+	elseif kind == "Missile" or kind=="Laser" then
 		-- A plain red circle, like the one on the road (a dark centre so it reads as a ring).
 		local hole = Instance.new("Frame")
 		hole.Name = "Hole"

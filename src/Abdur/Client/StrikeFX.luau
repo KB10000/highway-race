@@ -343,9 +343,10 @@ local function onWorkspaceChild(child: Instance)
 	if child:IsA("Explosion") then
 		child.Visible = false
 		local point, radius = child.Position, child.BlastRadius
+		local size = child:GetAttribute("BlastSize") -- a vehicle: as big as it is (Shared/BlastMath)
 		task.wait() -- the strike event for the same blast may arrive just after it
 		if near(point) and not alreadyStruck(point) then
-			blast(point, math.clamp(radius * 2, 18, 34))
+			blast(point, if typeof(size) == "number" then math.clamp(size, 8, 60) else math.clamp(radius * 2, 18, 34))
 		end
 	elseif child.Name == "Fireball" and child:IsA("BasePart") then
 		child.LocalTransparencyModifier = 1 -- its light stays

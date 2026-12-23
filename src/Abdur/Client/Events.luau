@@ -42,12 +42,19 @@ function Events.Start()
 	local player = Players.LocalPlayer
 	local remote = AbdurShared:WaitForChild("Remotes"):WaitForChild(Names.Remotes.Event) :: RemoteEvent
 
+	require(script.Parent:WaitForChild("StrikeFX")).Start(remote)
+
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "AbdurEvents"
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
 	gui.DisplayOrder = 60
 	gui:SetAttribute("Owner", Names.Owner)
+	local function syncDeathCamera()
+		gui.Enabled = player:GetAttribute("DeathCameraActive") ~= true
+	end
+	player:GetAttributeChangedSignal("DeathCameraActive"):Connect(syncDeathCamera)
+	syncDeathCamera()
 
 	local banner = Instance.new("Frame")
 	banner.AnchorPoint = Vector2.new(0.5, 0.5)

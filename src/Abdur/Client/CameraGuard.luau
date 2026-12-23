@@ -101,7 +101,9 @@ function CameraGuard.Clear(anchor: Vector3, wanted: Vector3, ignore: { Instance 
 	if distance > length - 0.05 then
 		distance = length
 	end
-	return anchor + way.Unit * math.min(distance, room)
+	-- Boxed in on every side (a crash heap): rather look through a wreck than from inside our
+	-- own cabin (seen 2026-12-23), so it never comes closer than this.
+	return anchor + way.Unit * math.max(math.min(distance, room), math.min(least * 0.7, length))
 end
 
 function CameraGuard.Start()

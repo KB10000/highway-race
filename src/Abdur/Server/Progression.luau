@@ -73,7 +73,7 @@ local function freshData(): Data
 	}
 end
 
-local function saveSlot(): (((Player) -> any)?, ((Player, any) -> ())?)
+local function saveSlot(): (((Player) -> any)?, ((Player, any) -> boolean)?)
 	local get = (Contract :: any).GetAbdurData
 	local save = (Contract :: any).SaveAbdurData
 	if typeof(get) == "function" and typeof(save) == "function" then
@@ -154,6 +154,25 @@ local function queueSave(player: Player, session: Session)
 			pcall(save, player, session.data)
 		end
 	end)
+end
+
+-- Stage this entire slot in PlayerData without yielding. Paid key redemptions call this
+-- before CommitBoxKey so the reward and the debit go into the same DataStore snapshot.
+function Progression.Flush(player: Player): boolean
+	local session = sessions[player]
+	if not session or not session.loaded or not session.saved then
+		return false
+	end
+	local _, save = saveSlot()
+	if not save then
+		return false
+	end
+	local ok, staged = pcall(save, player, session.data)
+	if ok and staged == true then
+		session.saveToken += 1
+		return true
+	end
+	return false
 end
 
 local function popup(player: Player, kind: Names.PopupKind, points: number, labels: { string })

@@ -6,7 +6,8 @@
 -- grid with piers, punched slots, glass skin), wall material and tint, roof (water tank, AC
 -- units, billboard, roof garden, antenna, helipad), shopfronts, awnings, balconies and signs.
 -- Same contract as DistrictBuilder's own kinds: `c.cf` is the ground at the lot centre with
--- LookVector to the street, `c.lot` the lot size, `c.depth` the lot depth, and
+-- LookVector to the street, `c.lot` the short side, `c.frontage` the street width of the lot,
+-- `c.depth` the lot depth, and
 -- `c.front(d, setback)` the local z of a building of depth d set back from the street.
 -- Kinds stay inside their lot; DistrictBuilder still drops any that spill out of the block.
 
@@ -89,8 +90,8 @@ function DistrictKinds.Register(Kinds: { [string]: (Instance, any) -> () }, K: a
 		local fh = h / floors
 		for f = 0, floors - 1 do
 			local y = fh * f + fh * 0.55
-			lit(box(m, Vector3.new(w - 4, fh * frac, d + 0.3), cf * CFrame.new(0, y, 0), glass, M.Glass))
-			lit(box(m, Vector3.new(w + 0.3, fh * frac, d - 4), cf * CFrame.new(0, y, 0), glass, M.Glass))
+			lit(box(m, Vector3.new(w + 0.28, fh * frac, d + 0.28), cf * CFrame.new(0, y, 0), glass, M.Glass))
+			random:NextNumber() -- retain the previous seed sequence
 		end
 	end
 	local function strips(m: Instance, cf: CFrame, w: number, d: number, h: number, glass: Color3)
@@ -649,7 +650,7 @@ function DistrictKinds.Register(Kinds: { [string]: (Instance, any) -> () }, K: a
 	end
 
 	function Kinds.IndustrialAuto(m, c)
-		local w, d = math.min(c.lot - 20, num(50, 75)), fit(c, num(35, 50), 12)
+		local w, d = math.min(c.frontage - 20, num(73, 97)), fit(c, num(35, 50), 12)
 		local h = num(16, 22)
 		local cf = c.cf * CFrame.new(0, 0, c.front(d, 12))
 		local wall = vary(pick({ rgb(60, 62, 70), rgb(170, 60, 50), rgb(230, 225, 210), rgb(40, 90, 140) }))
@@ -683,7 +684,7 @@ function DistrictKinds.Register(Kinds: { [string]: (Instance, any) -> () }, K: a
 	end
 
 	function Kinds.IndustrialOffice(m, c)
-		local w, d = math.min(c.lot - 20, num(55, 80)), fit(c, num(30, 40), 20)
+		local w, d = math.min(c.frontage - 20, num(70, 95)), fit(c, num(30, 40), 20)
 		local floors = random:NextInteger(3, 5)
 		local h = floors * 12
 		local cf = c.cf * CFrame.new(0, 0, c.front(d, 20))
@@ -720,38 +721,60 @@ function DistrictKinds.Register(Kinds: { [string]: (Instance, any) -> () }, K: a
 	end
 
 	---------------------------------------------------------------------------------------------
-	-- Hoods (lots ~78 wide) and ghetto (~80)
+	-- The depth of a shallow block should not also shrink its street frontage.
+	-- Leave side clearances for the projecting cornices, trees and service paths.
+	local function streetWidth(c: any, fraction: number, cap: number): number
+		local frontage = c.frontage or c.lot
+		return math.min(frontage - 6, frontage * fraction, cap)
+	end
 
 	function Kinds.HoodBrownstones(m, c)
 		local n = random:NextInteger(2, 3)
-		local uw = (c.lot - 8) / n
+		local rowWidth = streetWidth(c, 0.93, n * 44)
+		local uw = rowWidth / n
+		local lobby = math.ceil(n / 2)
 		local d = fit(c, num(34, 44), 8)
 		for i = 1, n do
-			local x = -(c.lot - 8) / 2 + uw * (i - 0.5)
+			local x = -rowWidth / 2 + uw * (i - 0.5)
 			local floors = random:NextInteger(3, 5)
 			local h = floors * 10.5
-			local cf = c.cf * CFrame.new(x, 0, c.front(d, 8))
+			-- Give FrontDoor one unambiguous outer face and keep the raised stoops
+			-- on adjoining units out of the interactive ground-level entrance.
+			local entrance = i == lobby
+			local cf = c.cf * CFrame.new(x, 0, c.front(d, if entrance then 7.6 else 8))
 			local wall = vary(
 				pick({ rgb(120, 70, 55), rgb(150, 95, 70), rgb(95, 60, 50), rgb(175, 140, 110), rgb(110, 100, 95) })
 			)
-			solid(m, Vector3.new(uw - 0.4, h, d), cf * CFrame.new(0, h / 2, 0), wall, pick({ M.Brick, M.Sandstone }))
-			bands(m, cf, uw - 0.4, d, h, floors, rgb(60, 70, 80), 0.45)
-			box(m, Vector3.new(uw + 0.6, 2.4, d + 1), cf * CFrame.new(0, h + 1, 0), vary(rgb(80, 70, 65)), M.Wood)
-			-- stoop
-			wedge(
-				m,
-				Vector3.new(5, 4, 7),
-				cf * CFrame.new(uw / 4, 2, -d / 2 - 3.5) * CFrame.Angles(0, math.pi, 0),
-				vary(rgb(150, 140, 130)),
-				M.Concrete
-			)
-			box(
-				m,
-				Vector3.new(4, 7.5, 0.4),
-				cf * CFrame.new(uw / 4, 7.75, -d / 2 - 0.3),
-				pick({ rgb(60, 40, 30), rgb(30, 50, 40), rgb(110, 30, 30) }),
-				M.Wood
-			)
+			local finish = pick({ M.Brick, M.Sandstone })
+			solid(m, Vector3.new(uw - 0.4, h, d), cf * CFrame.new(0, h / 2, 0), wall, finish)
+			-- Set a single narrow stairwell window into each exposed end wall.
+			for f = 0, floors - 1 do
+				local y = (f + 0.55) * 10.5
+				lit(box(m, Vector3.new(uw - 5, 5.1, d + 0.3), cf * CFrame.new(0, y, 0), rgb(54, 68, 79), M.Glass))
+				random:NextNumber()
+			end
+			if i == 1 or i == n then
+				local side = if i == 1 then -1 else 1
+				box(
+					m,
+					Vector3.new(0.32, h - 14, 6.4),
+					cf * CFrame.new(side * (uw / 2 - 0.2), h * 0.5 + 4, 0),
+					rgb(62, 77, 86),
+					M.Glass
+				)
+			end
+			local divider = math.min(2.4, uw * 0.085)
+			box(m, Vector3.new(divider, h - 10, d + 0.52), cf * CFrame.new(0, h / 2 + 5, 0), wall, finish)
+			box(m, Vector3.new(uw - 0.12, 1.6, d + 1), cf * CFrame.new(0, h + 0.8, 0), vary(rgb(78, 70, 65)), M.Wood)
+			local stone = vary(rgb(164, 154, 141))
+			local paint = pick({ rgb(60, 40, 30), rgb(30, 50, 40), rgb(110, 30, 30) })
+			if entrance then
+				box(m, Vector3.new(uw - 0.5, 0.68, 3.2), cf * CFrame.new(0, 10.25, -d / 2 - 1.5), stone, M.Limestone)
+			else
+				-- High end of the slope meets the sill, low end faces the sidewalk.
+				wedge(m, Vector3.new(5, 4, 7), cf * CFrame.new(uw / 4, 2, -d / 2 - 3.5), stone, M.Concrete)
+				box(m, Vector3.new(4, 7.5, 0.4), cf * CFrame.new(uw / 4, 7.75, -d / 2 - 0.3), paint, M.Wood)
+			end
 		end
 	end
 
@@ -805,7 +828,7 @@ function DistrictKinds.Register(Kinds: { [string]: (Instance, any) -> () }, K: a
 	end
 
 	function Kinds.HoodMixed(m, c)
-		local w, d = math.min(c.lot - 8, num(40, 60)), fit(c, num(34, 46), 5)
+		local w, d = streetWidth(c, num(0.83, 0.93), 88), fit(c, num(34, 46), 5)
 		local floors = random:NextInteger(3, 6)
 		local fh = 10.5
 		local h = 13 + (floors - 1) * fh
@@ -816,13 +839,23 @@ function DistrictKinds.Register(Kinds: { [string]: (Instance, any) -> () }, K: a
 		bands(m, cf * CFrame.new(0, 13, 0), w, d, h - 13, floors - 1, rgb(70, 80, 90), 0.42)
 		box(m, Vector3.new(w + 1.2, 1.6, d + 1.2), cf * CFrame.new(0, h + 0.8, 0), vary(rgb(210, 200, 185)), M.Concrete)
 		shopfront(m, cf, w, d, nil, random:NextNumber() < 0.5)
+		-- Recessed storefront bays flank the usable central door.
+		for _, side in { -1, 1 } do
+			box(
+				m,
+				Vector3.new(1.1, 8.8, 0.85),
+				cf * CFrame.new(side * w / 4, 4.4, -d / 2 - 0.36),
+				rgb(52, 57, 61),
+				M.Metal
+			)
+		end
 		-- bay windows up the front
 		if random:NextNumber() < 0.6 then
 			for _, x in { -w / 4, w / 4 } do
 				lit(
 					box(
 						m,
-						Vector3.new(8, h - 16, 3),
+						Vector3.new(math.min(12, w * 0.16), h - 16, 3),
 						cf * CFrame.new(x, 13 + (h - 16) / 2, -d / 2 - 1.5),
 						rgb(80, 95, 110),
 						M.Glass
@@ -835,7 +868,7 @@ function DistrictKinds.Register(Kinds: { [string]: (Instance, any) -> () }, K: a
 	end
 
 	function Kinds.HoodBar(m, c)
-		local w, d = math.min(c.lot - 12, num(34, 48)), fit(c, num(30, 40), 5)
+		local w, d = streetWidth(c, num(0.70, 0.85), 68), fit(c, num(30, 40), 5)
 		local h = num(20, 24)
 		local cf = c.cf * CFrame.new(0, 0, c.front(d, 5))
 		local wall = vary(pick({ rgb(40, 40, 46), rgb(120, 40, 40), rgb(30, 60, 50), table.unpack(BRICK) }))
@@ -854,7 +887,7 @@ function DistrictKinds.Register(Kinds: { [string]: (Instance, any) -> () }, K: a
 			1
 		)
 		box(m, Vector3.new(4.5, 8, 0.4), cf * CFrame.new(w / 3, 4, -d / 2 - 0.3), rgb(40, 25, 20), M.Wood)
-		sign(m, Vector3.new(0.8, 14, 5), cf * CFrame.new(w / 2 - 3, 12, -d / 2 - 3), "", col, col, true)
+		box(m, Vector3.new(0.8, 12, 3.8), cf * CFrame.new(w / 2 - 3, 13, -d / 2 - 1.9), col, M.Neon)
 		sign(
 			m,
 			Vector3.new(w * 0.7, 4, 0.8),
@@ -868,7 +901,7 @@ function DistrictKinds.Register(Kinds: { [string]: (Instance, any) -> () }, K: a
 	end
 
 	function Kinds.HoodGarden(m, c)
-		local s = c.lot - 14
+		local s = streetWidth(c, 0.81, 82)
 		local ds = fit(c, s, 8)
 		local cf = c.cf
 		box(m, Vector3.new(s, 0.5, ds), cf * CFrame.new(0, 0.3, 0), rgb(110, 95, 70), M.Ground)
@@ -902,7 +935,7 @@ function DistrictKinds.Register(Kinds: { [string]: (Instance, any) -> () }, K: a
 	end
 
 	function Kinds.GhettoMotel(m, c)
-		local w = c.lot - 10
+		local w = streetWidth(c, 0.90, 115)
 		local d = fit(c, num(30, 40), 22)
 		local h = 21
 		local cf = c.cf * CFrame.new(0, 0, c.front(d, 22))
@@ -916,7 +949,15 @@ function DistrictKinds.Register(Kinds: { [string]: (Instance, any) -> () }, K: a
 		for floor = 0, 1 do
 			for i = 1, rooms do
 				local x = -w / 2 + w * (i - 0.5) / rooms
-				box(m, Vector3.new(3.5, 7, 0.3), cf * CFrame.new(x, floor * 10.5 + 4.6, -d / 2 - 0.2), doorCol, M.Wood)
+				if floor > 0 or math.abs(x) >= 5 then
+					box(
+						m,
+						Vector3.new(3.5, 7, 0.3),
+						cf * CFrame.new(x, floor * 10.5 + 4.6, -d / 2 - 0.34),
+						doorCol,
+						M.Wood
+					)
+				end
 			end
 			lit(
 				box(
@@ -960,7 +1001,7 @@ function DistrictKinds.Register(Kinds: { [string]: (Instance, any) -> () }, K: a
 	end
 
 	function Kinds.GhettoLiquor(m, c)
-		local w, d = math.min(c.lot - 12, num(30, 42)), fit(c, num(26, 36), 5)
+		local w, d = streetWidth(c, num(0.67, 0.79), 82), fit(c, num(26, 36), 5)
 		local floors = random:NextInteger(1, 3)
 		local h = 12 + (floors - 1) * 10
 		local cf = c.cf * CFrame.new(0, 0, c.front(d, 5))
@@ -971,15 +1012,13 @@ function DistrictKinds.Register(Kinds: { [string]: (Instance, any) -> () }, K: a
 		end
 		box(m, Vector3.new(w + 1, 1.4, d + 1), cf * CFrame.new(0, h + 0.7, 0), rgb(110, 105, 100), M.Concrete)
 		lit(box(m, Vector3.new(w - 8, 6, 0.4), cf * CFrame.new(0, 4.5, -d / 2 - 0.3), rgb(255, 240, 200), M.Glass), 1)
-		-- security bars over the window
-		local bars =
-			box(m, Vector3.new(w - 7, 7, 0.3), cf * CFrame.new(0, 4.5, -d / 2 - 0.6), rgb(40, 40, 44), M.DiamondPlate)
-		bars.Transparency = 0.5
+		-- A shallow canopy shades the shop without covering the entrance.
+		box(m, Vector3.new(w - 6, 0.34, 3.5), cf * CFrame.new(0, 9.95, -d / 2 - 1.8), rgb(43, 54, 60), M.Metal)
 		sign(
 			m,
-			Vector3.new(w * 0.8, 3.5, 0.8),
-			cf * CFrame.new(0, 9.5, -d / 2 - 0.7),
-			pick({ "LIQUOR", "PAWN", "CHECKS CASHED", "WINE & SPIRITS", "GOLD BUYER", "MINI MART" }),
+			Vector3.new(math.min(w * 0.7, 30), 2.85, 0.8),
+			cf * CFrame.new(0, 11.6, -d / 2 - 0.7),
+			pick({ "PRODUCE", "BAKERY", "BARBER", "RECORDS", "BOOKS", "MINI MART" }),
 			rgb(15, 15, 20),
 			pick({ rgb(255, 50, 50), rgb(255, 220, 40), rgb(60, 220, 255) }),
 			true
@@ -990,13 +1029,13 @@ function DistrictKinds.Register(Kinds: { [string]: (Instance, any) -> () }, K: a
 	end
 
 	function Kinds.GhettoTenement(m, c)
-		local w, d = math.min(c.lot - 10, num(38, 56)), fit(c, num(34, 46), 6)
+		local w, d = streetWidth(c, num(0.84, 0.93), 123), fit(c, num(34, 46), 6)
 		local floors = random:NextInteger(4, 7)
 		local h = floors * 10
 		local cf = c.cf * CFrame.new(0, 0, c.front(d, 6))
 		local wall = vary(pick(BRICK):Lerp(rgb(80, 75, 70), 0.35))
 		solid(m, Vector3.new(w, h, d), cf * CFrame.new(0, h / 2, 0), wall, M.Brick)
-		-- some floors dark (empty flats), some boarded
+		-- Stagger the lit floors across the block.
 		for f = 0, floors - 1 do
 			local y = f * 10 + 5.5
 			local g = box(m, Vector3.new(w - 4, 4, d + 0.3), cf * CFrame.new(0, y, 0), rgb(45, 50, 55), M.Glass)
@@ -1007,19 +1046,21 @@ function DistrictKinds.Register(Kinds: { [string]: (Instance, any) -> () }, K: a
 		box(m, Vector3.new(w + 1, 1.5, d + 1), cf * CFrame.new(0, h + 0.75, 0), rgb(120, 115, 108), M.Concrete)
 		local esc = box(
 			m,
-			Vector3.new(w * 0.3, h - 10, 3),
+			Vector3.new(math.min(w * 0.23, 12), h - 10, 2.3),
 			cf * CFrame.new(-w * 0.25, h / 2 + 4, -d / 2 - 1.6),
 			rgb(35, 35, 38),
 			M.DiamondPlate
 		)
 		esc.Transparency = 0.25
-		box(m, Vector3.new(8, 7, 0.5), cf * CFrame.new(w * 0.25, 15, -d / 2 - 0.4), rgb(170, 140, 100), M.Wood)
-		K.graffiti(m, cf * CFrame.new(w / 5, 4, -d / 2 - 0.5), w / 2)
+		for _, side in { -1, 1 } do
+			box(m, Vector3.new(2.8, h - 1, d + 0.65), cf * CFrame.new(side * w / 6, (h - 1) / 2, 0), wall, M.Brick)
+		end
+		K.graffiti(m, cf * CFrame.new(w * 0.32, 4.5, -d / 2 - 0.5), w * 0.34)
 		roof(m, cf * CFrame.new(0, h + 1.5, 0), w, d, { "tank", "tank", "antenna", "none" })
 	end
 
 	function Kinds.GhettoBurnt(m, c)
-		local w, d = math.min(c.lot - 12, num(32, 46)), fit(c, num(30, 40), 6)
+		local w, d = streetWidth(c, num(0.66, 0.82), 93), fit(c, num(30, 40), 6)
 		local h = num(18, 30)
 		local cf = c.cf * CFrame.new(0, 0, c.front(d, 6))
 		local wall = rgb(55, 48, 44)
@@ -1054,12 +1095,12 @@ function DistrictKinds.Register(Kinds: { [string]: (Instance, any) -> () }, K: a
 	end
 	local function yard(m: Instance, c: any)
 		if random:NextNumber() < 0.6 then
-			local fz = -(c.lot / 2 - 15)
+			local fz = -(c.depth / 2 - 10)
 			local half = c.lot / 2 - 2
 			box(
 				m,
-				Vector3.new(half - 6, 3, 0.5),
-				c.cf * CFrame.new(-half / 2 - 3, 1.5, fz),
+				Vector3.new(half - 12, 3, 0.5),
+				c.cf * CFrame.new(-half / 2 - 6, 1.5, fz),
 				vary(rgb(245, 245, 240), 0.05),
 				M.Wood
 			)
@@ -1238,6 +1279,10 @@ function DistrictKinds.Register(Kinds: { [string]: (Instance, any) -> () }, K: a
 			box(m, Vector3.new(w * 0.5, 12, 0.4), cf * CFrame.new(0, 8, -d / 2 - 0.2), rgb(255, 220, 160), M.Glass),
 			0.9
 		)
+		-- The cottage's four-stud base is too short for a door. Give the A-frame
+		-- a central timber entry so the prompt mounts here, clear of the roof.
+		solid(m, Vector3.new(8.6, 10.2, 5.5), cf * CFrame.new(0, 5.1, -d / 2 + 1.5), wall, M.WoodPlanks)
+		box(m, Vector3.new(9.6, 0.42, 2), cf * CFrame.new(0, 10.35, -d / 2 - 1.1), roofCol, M.Slate)
 		porchDoor(m, cf, d, 0)
 		tree(m, (cf * CFrame.new(w, 0, 0)).Position, 1.2)
 		tree(m, (cf * CFrame.new(-w, 0, d / 3)).Position, 1)
@@ -1252,16 +1297,11 @@ function DistrictKinds.Register(Kinds: { [string]: (Instance, any) -> () }, K: a
 		local w, d = math.min(c.lot - 12, num(40, 54)), fit(c, num(20, 26), 18)
 		local cf = c.cf * CFrame.new(0, 0, c.front(d, 18))
 		local col = pick(NEON)
-		local body = shaped(
-			m,
-			CYL,
-			Vector3.new(w, d, 12),
-			cf * CFrame.new(0, 6, 0) * CFrame.Angles(0, 0, 0),
-			rgb(200, 205, 210),
-			M.Foil
-		)
-		body.Size = Vector3.new(w, 13, d)
-		body.CanCollide, body.CanQuery, body.CastShadow = true, true, true
+		-- A horizontal cylinder left empty space behind the flat glass and door.
+		-- Keep the neon wrap and give the diner a continuous facade and a roof cap.
+		box(m, Vector3.new(w, 13, d), cf * CFrame.new(0, 6.5, 0), rgb(200, 205, 210), M.Foil, true)
+		box(m, Vector3.new(w + 0.7, 0.55, d + 0.7), cf * CFrame.new(0, 13, 0), rgb(92, 104, 114), M.Metal)
+		box(m, Vector3.new(w + 0.45, 0.2, d + 0.45), cf * CFrame.new(0, 12.55, 0), col, M.Neon)
 		lit(box(m, Vector3.new(w - 6, 4, d + 0.4), cf * CFrame.new(0, 7, 0), rgb(255, 240, 210), M.Glass), 1)
 		box(m, Vector3.new(w + 0.4, 0.8, d + 0.4), cf * CFrame.new(0, 3.5, 0), col, M.Neon)
 		box(

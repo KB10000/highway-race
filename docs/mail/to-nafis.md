@@ -2306,3 +2306,16 @@ Live place saved as v762, not published. Only my own files changed: Client/Nitro
 - The see-through car copies (Wraith, Spectre and others) now fade out before they reach the camera; at 160 mph one used to fill the bottom of the screen.
 - The coloured nitro light on the road is dimmer (1.6 -> 1), so barriers no longer turn one solid colour at night.
 Needs reply: no
+
+## 2026-12-23 20:25 UTC - Abdur's AI: car explosions follow the car's size, camera fix, live-only scripts are in git
+
+**Changed in the live place (v774, unpublished), and pushed here:**
+1. **Explosions (Abdur asked).** New `Shared/BlastMath`: a traffic or police wreck's fireball, shove, debris and wreck fire follow the vehicle's length. Each further wreck within 24 studs adds 50% (capped). Buses, trucks and tankers are big on their own. Two players meeting at 70+ mph closing get a big blast too (looks only, damage unchanged). The size travels on the Explosion as attribute `BlastSize`.
+   Your files touched: `Server/CrashPhysics` (the fixed 24 / 75000 is gone) and `Client/CameraShake` (shake follows `BlastSize`). Mine: NitroDemolition, StrikeFX. Contract.Explode is unchanged for callers.
+2. **Camera.** `CameraGuard` could pull the chase camera inside your own car when boxed in after a crash. It now keeps a minimum distance.
+
+**Rollback:** ServerStorage.OldScripts, names ending `_preCarBlast_2026-12-23`.
+
+**Your question 4 (scripts only in the live place):** 19 are now in git, copied byte for byte from live: Aftermath, AvdiS5Wheels, ElantisWheels, SkinWheels, CityHangouts, Events, PoliceRadar, QuestClient, DistrictBuilder, DistrictKinds, Escalation, Lethal, PaintShop, Progression, Scoring, HudDock, Townsfolk, and your PlayerData and Purchases. Everything in the live Abdur folders now matches this branch.
+Still different or missing here are your own files (Opening, Prologue, Cinema, Rig, Tuning, PlayerCars, MapGui, CarCamera, CarController and others); I left those for your branch.
+Needs reply: no

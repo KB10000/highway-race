@@ -19,6 +19,7 @@ local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local BoxMath = require(AbdurShared.BoxMath)
+local BoxDraw = require(script.Parent.BoxDraw)
 local Config = require(AbdurShared.Config)
 local WheelMath = require(AbdurShared.WheelMath)
 local Names = require(AbdurShared.Names)
@@ -35,9 +36,6 @@ local announceRemote = remotes:WaitForChild(Names.Remotes.BoxAnnounce) :: Remote
 local SAVE_KEY = "Paints"
 local PAINTED_PARTS = { Body = true, Roof = true, Mirrors = true }
 local APPLY_DELAY = 0.6 -- after Nafis's own paint goes on at spawn
-local REEL_LENGTH = 34
-local REEL_STOP = 29
-local OPEN_COOLDOWN = 1.5
 
 -- Finish -> how the paint catches the light.
 local FINISHES: { [string]: { material: Enum.Material, reflectance: number } } = {
@@ -80,7 +78,6 @@ end
 
 local random = Random.new()
 local busy: { [Player]: boolean } = {}
-local lastOpen: { [Player]: number } = {}
 
 local function contractFn(name: string): ((...any) -> ...any)?
 	local fn = (Contract :: any)[name]
@@ -150,15 +147,25 @@ local function card(paintId: string, rank: string): Names.BoxCard
 	return { carId = paintId, carName = paint and paint.Name or paintId, rank = rank, color = paint and paint.Color }
 end
 
-local function state(player: Player): { [string]: any }
-	local saved = load(player) or { owned = {}, equipped = {}, pity = {} }
+local function state(player: Player, alreadyAllowed: boolean?): { [string]: any }
+	local restricted = not alreadyAllowed and BoxDraw.restricted(player)
+	local original = load(player)
+	local saved = original or { owned = {}, equipped = {}, pity = {} }
 	local crates = {}
-	for _, crate in crateConfig.Boxes do
-		local odds = {}
-		for _, entry in BoxMath.oddsList(crateConfig, crate) do
-			table.insert(odds, { rank = entry.rank.Id, text = entry.text })
+	if not restricted then
+		for _, crate in crateConfig.Boxes do
+			local paid = BoxDraw.paid(crate)
+			local draw = BoxMath.drawTable(crateConfig, crate, pools[crate.Id], saved.owned, saved.pity, paid)
+			local function outcome(id: string): string
+				local label = paintsById[id].Name
+				if saved.owned[id] then
+					local refund = math.floor(crate.Price * crateConfig.DuplicateRefund + 0.5)
+					return label .. " (+" .. refund .. " cash)"
+				end
+				return label
+			end
+			table.insert(crates, BoxDraw.describe(player, crate, draw, outcome, original ~= nil))
 		end
-		table.insert(crates, { id = crate.Id, name = crate.Name, price = crate.Price, odds = odds })
 	end
 	local rules = {}
 	for _, rule in crateConfig.Pity do
@@ -171,8 +178,9 @@ local function state(player: Player): { [string]: any }
 		okCash, cash = pcall(cashFn, player)
 	end
 	return {
-		open = isLive(),
-		preview = isPreview(),
+		open = not restricted and isLive() and original ~= nil,
+		restricted = restricted,
+		preview = not restricted and isPreview(),
 		cash = if okCash and typeof(cash) == "number" then cash else nil,
 		boxes = crates,
 		pity = saved.pity,
@@ -183,30 +191,9 @@ local function state(player: Player): { [string]: any }
 	}
 end
 
-local function reel(crate: BoxMath.Box, win: Names.BoxCard): { Names.BoxCard }
-	local strip: { Names.BoxCard } = {}
-	for index = 1, REEL_LENGTH do
-		if index == REEL_STOP then
-			table.insert(strip, win)
-		else
-			local rank = BoxMath.rollRank(crateConfig, crate, random:NextNumber())
-			local id, from = BoxMath.pickCar(crateConfig, pools[crate.Id], rank, random:NextNumber())
-			table.insert(strip, if id and from then card(id, from) else win)
-		end
-	end
-	local better = math.min(BoxMath.rankIndex(crateConfig, win.rank) + 1, #crateConfig.Ranks)
-	local teaseId, teaseFrom =
-		BoxMath.pickCar(crateConfig, pools[crate.Id], crateConfig.Ranks[better].Id, random:NextNumber())
-	if teaseId and teaseFrom then
-		strip[REEL_STOP + 1] = card(teaseId, teaseFrom)
-	end
-	return strip
-end
-
 type Roll = { win: Names.BoxCard, duplicate: boolean, refund: number, forced: boolean? }
 
--- Rolls one paint from `crate` (pity counted), gives it (or the duplicate refund) and saves.
--- Nil when the pool was empty. Shared by bought crates and free escape crates.
+-- Free police escape reward only. Purchased draws use the exact disclosed ticket table.
 local function rollAndGrant(player: Player, crate: BoxMath.Box, saved: Saved, preview: boolean): Roll?
 	local rank, forced = BoxMath.rollRank(crateConfig, crate, random:NextNumber(), saved.pity)
 	local id, from = BoxMath.pickCar(crateConfig, pools[crate.Id], rank, random:NextNumber())
@@ -236,7 +223,7 @@ end
 local function openEscapeCrate(player: Player, crateId: string): Names.ChaseCrate?
 	local crate = BoxMath.findBox(crateConfig, crateId)
 	local saved = load(player)
-	if not crate or not saved or busy[player] then
+	if not crate or BoxDraw.paid(crate) or not saved or busy[player] then
 		return nil
 	end
 	busy[player] = true
@@ -261,58 +248,23 @@ end
 local function open(player: Player, crateId: any): { [string]: any }
 	local crate = if typeof(crateId) == "string" then BoxMath.findBox(crateConfig, crateId) else nil
 	if not crate then
-		return { ok = false, message = "Pick a crate" }
+		return { ok = false, message = "Pick a case" }
 	end
-	local preview = isPreview()
-	if not isLive() and not preview then
-		return { ok = false, message = "Paint crates open soon", state = state(player) }
+	if not isLive() and not isPreview() then
+		return { ok = false, message = "Cases are unavailable." }
 	end
-	local now = os.clock()
-	if busy[player] or now - (lastOpen[player] or -math.huge) < OPEN_COOLDOWN then
-		return { ok = false, message = "Wait a moment" }
-	end
-	local saved = load(player)
-	if not saved then
-		return { ok = false, message = "Still loading, try again" }
-	end
-	busy[player] = true
-	lastOpen[player] = now
-	local result: { [string]: any } = { ok = false, message = "Something went wrong" }
-	local ok, err = pcall(function()
-		if not preview then
-			local spend = contractFn("SpendCash") :: (Player, number) -> boolean
-			if spend(player, crate.Price) ~= true then
-				result = { ok = false, message = "Not enough cash", state = state(player) }
-				return
-			end
+	return BoxDraw.run(player, function()
+		local saved = load(player)
+		if not saved then
+			return { ok = false, message = "Still loading, try again" }
 		end
-		local roll = rollAndGrant(player, crate, saved, preview)
-		if not roll then
-			if not preview then
-				Contract.AwardCash(player, crate.Price) -- nothing to give: money back
-			end
-			result = { ok = false, message = "Crate was empty", state = state(player) }
-			return
-		end
-		local win, duplicate, refund, forced = roll.win, roll.duplicate, roll.refund, roll.forced
-		result = {
-			ok = true,
-			message = if duplicate then `Duplicate: +{refund} cash` else `New paint: {win.carName}!`,
-			card = win,
-			reel = reel(crate, win),
-			stop = REEL_STOP,
-			forced = forced,
-			duplicate = duplicate,
-			refund = refund,
-			preview = preview,
-			state = state(player),
-		}
+		local draw =
+			BoxMath.drawTable(crateConfig, crate, pools[crate.Id], saved.owned, saved.pity, BoxDraw.paid(crate))
+		local result =
+			BoxDraw.cosmetic(player, crateConfig, crate, draw, saved, SAVE_KEY, isPreview(), card, announceRemote)
+		result.state = state(player, true)
+		return result
 	end)
-	busy[player] = nil
-	if not ok then
-		warn(`[PaintShop] open failed for {player.Name}: {err}`)
-	end
-	return result
 end
 
 local function equip(player: Player, vehicleId: any, paintId: any): { [string]: any }
@@ -399,7 +351,6 @@ function PaintShop.Start()
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		busy[player] = nil
-		lastOpen[player] = nil
 	end)
 end
 

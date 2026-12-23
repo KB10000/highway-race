@@ -29,7 +29,6 @@ local PropKit = require(script.Parent.PropKit)
 local DistrictBuilder = {}
 
 local SEED = 20261117
-local STREET = 26 -- street width
 local M = Enum.Material
 
 local random = Random.new(SEED)
@@ -92,8 +91,8 @@ local function wedge(parent: Instance, size: Vector3, cf: CFrame, color: Color3,
 	p.CFrame = cf
 	p.Color = color
 	p.Material = mat
-	p.CanCollide = false
-	p.CanQuery = false
+	p.CanCollide = true
+	p.CanQuery = true
 	p.CanTouch = false
 	p.Parent = parent
 	partCount[currentZone] = (partCount[currentZone] or 0) + 1
@@ -156,8 +155,9 @@ local function windows(
 		local fh = h / floors
 		for f = 0, floors - 1 do
 			local y = base + fh * f + fh * 0.55
-			lit(box(parent, Vector3.new(w - 4, fh * 0.42, d + 0.3), cf * CFrame.new(0, y, 0), glass, M.Glass))
-			lit(box(parent, Vector3.new(w + 0.3, fh * 0.42, d - 4), cf * CFrame.new(0, y, 0), glass, M.Glass))
+			-- A single pane wraps the four sides of a floor. Piers remain in front.
+			lit(box(parent, Vector3.new(w + 0.28, fh * 0.42, d + 0.28), cf * CFrame.new(0, y, 0), glass, M.Glass))
+			random:NextNumber() -- keep the next lot independent of this detail
 		end
 	else
 		lit(box(parent, Vector3.new(w - 5, h - 6, d + 0.3), cf * CFrame.new(0, base + h / 2, 0), glass, M.Glass), 0.8)
@@ -241,16 +241,37 @@ local function lamp(parent: Instance, cf: CFrame)
 	table.insert(lampHeads, head)
 end
 
-local function chainLink(parent: Instance, cf: CFrame, length: number, height: number)
-	local p = box(
-		parent,
-		Vector3.new(length, height, 0.3),
-		cf * CFrame.new(0, height / 2, 0),
-		rgb(150, 155, 160),
-		M.DiamondPlate
-	)
-	p.Transparency = 0.45
-	box(parent, Vector3.new(length, 0.4, 0.5), cf * CFrame.new(0, height, 0), rgb(120, 125, 130), M.Metal)
+-- A real opening keeps the court, yard and building entrance reachable.
+local function chainLink(parent: Instance, cf: CFrame, length: number, height: number, closed: boolean?)
+	local function panel(width: number, x: number)
+		local origin = cf * CFrame.new(x, 0, 0)
+		local mesh = box(
+			parent,
+			Vector3.new(width, height, 0.35),
+			origin * CFrame.new(0, height / 2, 0),
+			rgb(150, 155, 160),
+			M.DiamondPlate,
+			true
+		)
+		mesh.Transparency = 0.45
+		mesh.CastShadow = false
+		box(parent, Vector3.new(width, 0.4, 0.5), origin * CFrame.new(0, height, 0), rgb(120, 125, 130), M.Metal)
+	end
+	if closed then
+		panel(length, 0)
+		return
+	end
+	local gap = math.min(14, length * 0.55)
+	for _, side in { -1, 1 } do
+		panel((length - gap) / 2, side * (length + gap) / 4)
+		box(
+			parent,
+			Vector3.new(0.46, height + 0.5, 0.5),
+			cf * CFrame.new(side * (gap + 0.45) / 2, height / 2, 0),
+			rgb(79, 87, 93),
+			M.Metal
+		)
+	end
 end
 
 local function graffiti(parent: Instance, cf: CFrame, width: number)
@@ -279,7 +300,7 @@ end
 -- Kinds. `cf` = ground at the lot centre, LookVector toward the street; `lot` = lot size.
 -- front(d, setback) = local z of a building of depth d whose front sits `setback` from the street.
 
-type Ctx = { cf: CFrame, lot: number, depth: number, front: (number, number) -> number }
+type Ctx = { cf: CFrame, lot: number, depth: number, frontage: number, front: (number, number) -> number }
 
 local BRICK = { rgb(140, 70, 55), rgb(120, 60, 48), rgb(160, 90, 65), rgb(110, 75, 60), rgb(150, 110, 85) }
 local GLASS = { rgb(90, 130, 160), rgb(70, 110, 130), rgb(120, 150, 170), rgb(140, 120, 90), rgb(80, 95, 110) }
@@ -374,8 +395,8 @@ end
 
 local function plaza(m: Instance, c: Ctx, size: number)
 	local cf = c.cf
-	box(m, Vector3.new(size, 1, size), cf * CFrame.new(0, 0.5, 0), rgb(205, 200, 190), M.Pavement)
-	shaped(
+	box(m, Vector3.new(size, 1, size), cf * CFrame.new(0, 0.5, 0), rgb(205, 200, 190), M.Pavement, true)
+	local basin = shaped(
 		m,
 		Enum.PartType.Cylinder,
 		Vector3.new(2, 28, 28),
@@ -383,6 +404,7 @@ local function plaza(m: Instance, c: Ctx, size: number)
 		rgb(180, 180, 185),
 		M.Marble
 	)
+	basin.CanCollide, basin.CanQuery = true, true
 	shaped(
 		m,
 		Enum.PartType.Cylinder,
@@ -391,7 +413,7 @@ local function plaza(m: Instance, c: Ctx, size: number)
 		rgb(80, 170, 220),
 		M.Glass
 	)
-	box(m, Vector3.new(2, 10, 2), cf * CFrame.new(0, 7, 0), rgb(180, 180, 185), M.Marble)
+	box(m, Vector3.new(2, 10, 2), cf * CFrame.new(0, 7, 0), rgb(180, 180, 185), M.Marble, true)
 	for _, k in { { 1, 1 }, { -1, 1 }, { 1, -1 }, { -1, -1 } } do
 		tree(m, (cf * CFrame.new(k[1] * size * 0.35, 1, k[2] * size * 0.35)).Position)
 		box(
@@ -449,13 +471,14 @@ end
 Kinds.DowntownTower = Kinds.Tower
 
 function Kinds.IndustrialWarehouse(m, c)
-	local w, d, h = random:NextNumber(80, 110), random:NextNumber(60, 85), random:NextNumber(26, 36)
+	local w = math.min(c.frontage - 10, random:NextNumber(94, 118))
+	local d, h = math.min(c.depth - 18, random:NextNumber(65, 97)), random:NextNumber(26, 36)
 	local cf = c.cf * CFrame.new(0, 0, c.front(d, 14))
 	local wall = pick({ rgb(150, 155, 160), rgb(90, 110, 130), rgb(170, 160, 140), rgb(120, 125, 120) })
 	box(m, Vector3.new(w, h, d), cf * CFrame.new(0, h / 2, 0), wall, M.CorrodedMetal, true)
 	box(m, Vector3.new(w + 1, 2, d + 1), cf * CFrame.new(0, h + 1, 0), wall:Lerp(Color3.new(0, 0, 0), 0.3), M.Metal)
 	for i = -1, 1 do
-		box(m, Vector3.new(16, 18, 0.5), cf * CFrame.new(i * w * 0.3, 9, -d / 2 - 0.3), rgb(70, 72, 76), M.Metal)
+		box(m, Vector3.new(16, 18, 0.24), cf * CFrame.new(i * w * 0.3, 9, -d / 2 - 0.14), rgb(70, 72, 76), M.Metal)
 	end
 	lit(box(m, Vector3.new(w - 10, 3, 0.4), cf * CFrame.new(0, h - 5, -d / 2 - 0.3), rgb(150, 170, 180), M.Glass), 0.5)
 	sign(
@@ -479,7 +502,8 @@ function Kinds.IndustrialWarehouse(m, c)
 end
 
 function Kinds.IndustrialFactory(m, c)
-	local w, d, h = random:NextNumber(70, 95), random:NextNumber(55, 75), random:NextNumber(30, 44)
+	local w = math.min(c.frontage - 12, random:NextNumber(86, 105))
+	local d, h = math.min(c.depth - 18, random:NextNumber(58, 86)), random:NextNumber(30, 44)
 	local cf = c.cf * CFrame.new(0, 0, c.front(d, 14))
 	building(m, cf, w, d, h, 3, rgb(155, 85, 65), M.Brick, rgb(110, 125, 120), rgb(90, 90, 90))
 	for i = 1, random:NextInteger(1, 3) do
@@ -510,36 +534,37 @@ function Kinds.IndustrialDepot(m, c)
 				cf * CFrame.new(random:NextNumber(-4, 4), 4.25 + s * 8.6, row * 18),
 				pick(colors),
 				M.CorrodedMetal,
-				s == 0
+				true
 			)
 		end
 	end
-	box(m, Vector3.new(2, 40, 2), cf * CFrame.new(-28, 20, -30), rgb(230, 180, 30), M.Metal)
-	box(m, Vector3.new(2, 40, 2), cf * CFrame.new(-28, 20, 30), rgb(230, 180, 30), M.Metal)
-	box(m, Vector3.new(3, 3, 62), cf * CFrame.new(-28, 41, 0), rgb(230, 180, 30), M.Metal)
+	box(m, Vector3.new(2, 40, 2), cf * CFrame.new(-28, 20, -30), rgb(230, 180, 30), M.Metal, true)
+	box(m, Vector3.new(2, 40, 2), cf * CFrame.new(-28, 20, 30), rgb(230, 180, 30), M.Metal, true)
+	box(m, Vector3.new(3, 3, 62), cf * CFrame.new(-28, 41, 0), rgb(230, 180, 30), M.Metal, true)
 end
 
-local function walkUp(m: Instance, c: Ctx, ghetto: boolean)
-	local w, d = random:NextNumber(30, 44), random:NextNumber(34, 46)
+function Kinds.HoodWalkUp(m, c)
+	local w = math.min(c.frontage - 6, c.frontage * random:NextNumber(0.81, 0.91), 86)
+	local d = math.min(c.depth - 10, random:NextNumber(40, 52))
 	local floors = random:NextInteger(3, 5)
 	local h = floors * 11
 	local cf = c.cf * CFrame.new(0, 0, c.front(d, 6))
 	local wall = pick(BRICK)
-	if ghetto then
-		wall = wall:Lerp(rgb(90, 85, 80), 0.4)
-	end
 	building(m, cf, w, d, h, floors, wall, M.Brick, rgb(70, 80, 90), rgb(200, 190, 175))
 	box(m, Vector3.new(8, 1.5, 5), cf * CFrame.new(0, 0.75, -d / 2 - 2.5), rgb(170, 165, 160), M.Concrete)
-	box(m, Vector3.new(5, 8, 0.4), cf * CFrame.new(0, 4.5, -d / 2 - 0.3), rgb(60, 40, 30), M.Wood)
+	-- The interactive door is added by Interiors. Masonry piers split up the glazing.
+	for _, side in { -1, 1 } do
+		box(m, Vector3.new(1.6, h, 0.74), cf * CFrame.new(side * w * 0.17, h / 2, -d / 2), wall, M.Brick)
+	end
 	local esc = box(
 		m,
-		Vector3.new(w * 0.35, h - 10, 3),
-		cf * CFrame.new(w * 0.22, h / 2 + 4, -d / 2 - 1.6),
+		Vector3.new(math.min(w * 0.20, 13), h - 10, 3),
+		cf * CFrame.new(w * 0.31, h / 2 + 4, -d / 2 - 1.65),
 		rgb(35, 35, 38),
 		M.DiamondPlate
 	)
 	esc.Transparency = 0.25
-	if random:NextNumber() < (if ghetto then 0.2 else 0.4) then
+	if random:NextNumber() < 0.4 then
 		-- Mural on a side wall: a base colour and two shapes.
 		local side = pick({ -1, 1 })
 		local wcf = cf * CFrame.new(side * (w / 2 + 0.2), h * 0.45, 0) * CFrame.Angles(0, side * math.pi / 2, 0)
@@ -560,17 +585,14 @@ local function walkUp(m: Instance, c: Ctx, ghetto: boolean)
 			M.SmoothPlastic
 		)
 	end
-	if ghetto or random:NextNumber() < 0.25 then
+	if random:NextNumber() < 0.25 then
 		graffiti(m, cf * CFrame.new(random:NextNumber(-w / 4, -2), 6, -d / 2 - 0.5), w / 2)
 	end
 end
 
-function Kinds.HoodWalkUp(m, c)
-	walkUp(m, c, false)
-end
-
 function Kinds.HoodCornerStore(m, c)
-	local w, d, h = random:NextNumber(30, 40), random:NextNumber(28, 36), random:NextNumber(14, 22)
+	local w = math.min(c.frontage - 8, c.frontage * random:NextNumber(0.74, 0.86), 72)
+	local d, h = math.min(c.depth - 9, random:NextNumber(32, 42)), random:NextNumber(14, 22)
 	local cf = c.cf * CFrame.new(0, 0, c.front(d, 5))
 	building(m, cf, w, d, h, if h > 18 then 2 else 1, pick(BRICK), M.Brick, rgb(70, 80, 90), rgb(190, 185, 175))
 	lit(box(m, Vector3.new(w - 8, 7, 0.4), cf * CFrame.new(0, 4.5, -d / 2 - 0.3), rgb(255, 235, 190), M.Glass), 1)
@@ -614,14 +636,15 @@ function Kinds.HoodCourt(m, c)
 		box(m, Vector3.new(2, 0.3, 2), cf * CFrame.new(0, 10.2, s * (L / 2 - 3.4)), rgb(230, 90, 30), M.Metal)
 	end
 	chainLink(m, cf * CFrame.new(0, 0, -L / 2 - 2), W + 4, 12)
-	chainLink(m, cf * CFrame.new(0, 0, L / 2 + 2), W + 4, 12)
-	chainLink(m, cf * CFrame.new(-W / 2 - 2, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), L + 4, 12)
-	chainLink(m, cf * CFrame.new(W / 2 + 2, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), L + 4, 12)
+	chainLink(m, cf * CFrame.new(0, 0, L / 2 + 2), W + 4, 12, true)
+	chainLink(m, cf * CFrame.new(-W / 2 - 2, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), L + 4, 12, true)
+	chainLink(m, cf * CFrame.new(W / 2 + 2, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), L + 4, 12, true)
 	lamp(m, cf * CFrame.new(W / 2 + 4, 0, 0) * CFrame.Angles(0, -math.pi / 2, 0))
 end
 
 function Kinds.GhettoProjects(m, c)
-	local w, d = random:NextNumber(55, 70), random:NextNumber(26, 32)
+	local w = math.min(c.frontage - 8, c.frontage * random:NextNumber(0.8, 0.91), 122)
+	local d = math.min(c.depth - 14, random:NextNumber(34, 44))
 	local floors = random:NextInteger(7, 11)
 	local h = floors * 10
 	local cf = c.cf * CFrame.new(0, 0, c.front(d, 10))
@@ -637,14 +660,15 @@ function Kinds.GhettoProjects(m, c)
 		rgb(55, 60, 65),
 		rgb(160, 155, 145)
 	)
-	box(m, Vector3.new(12, 10, 4), cf * CFrame.new(0, 5, -d / 2 - 2), rgb(130, 130, 125), M.Concrete)
+	box(m, Vector3.new(12, 10, 5.1), cf * CFrame.new(0, 5, -d / 2 - 1.45), rgb(130, 130, 125), M.Concrete, true)
 	graffiti(m, cf * CFrame.new(-w / 4, 5, -d / 2 - 0.5), w / 2)
 	graffiti(m, cf * CFrame.new(w / 3, 4, -d / 2 - 0.5), w / 3)
 	chainLink(m, cf * CFrame.new(0, 0, -d / 2 - 10), w, 8)
 end
 
 function Kinds.GhettoBoarded(m, c)
-	local w, d, h = random:NextNumber(28, 40), random:NextNumber(26, 36), random:NextNumber(12, 22)
+	local w = math.min(c.frontage - 8, c.frontage * random:NextNumber(0.7, 0.82), 95)
+	local d, h = math.min(c.depth - 9, random:NextNumber(30, 40)), random:NextNumber(12, 22)
 	local cf = c.cf * CFrame.new(0, 0, c.front(d, 5))
 	local wall = pick(BRICK):Lerp(rgb(80, 75, 70), 0.45)
 	box(m, Vector3.new(w, h, d), cf * CFrame.new(0, h / 2, 0), wall, M.Brick, true)
@@ -742,7 +766,7 @@ local function house(m: Instance, c: Ctx, duplex: boolean)
 		)
 		-- Driveway from the garage to the kerb.
 		local garageFront = c.front(d, 20) - d * 0.3
-		local kerb = -(c.lot / 2 - STREET / 2)
+		local kerb = -c.depth / 2
 		box(
 			m,
 			Vector3.new(11, 0.3, garageFront - kerb),
@@ -752,9 +776,9 @@ local function house(m: Instance, c: Ctx, duplex: boolean)
 		)
 	end
 	-- Yard: picket fence along the front with a gap for the path, a tree or two.
-	local fz = -(c.lot / 2 - 15)
+	local fz = -(c.depth / 2 - 10)
 	local half = c.lot / 2 - 2
-	box(m, Vector3.new(half - 6, 3, 0.5), c.cf * CFrame.new(-half / 2 - 3, 1.5, fz), rgb(245, 245, 240), M.Wood)
+	box(m, Vector3.new(half - 11, 3, 0.5), c.cf * CFrame.new(-half / 2 - 5.5, 1.5, fz), rgb(245, 245, 240), M.Wood)
 	box(
 		m,
 		Vector3.new(0.5, 3, c.lot - 18),
@@ -818,7 +842,7 @@ function Kinds.SuburbMall(m, c)
 	local w, d, h = s * 0.8, s * 0.45, 30
 	local mcf = cf * CFrame.new(0, 0, s * 0.22)
 	building(m, mcf, w, d, h, 2, rgb(225, 220, 210), M.Plaster, rgb(110, 150, 180), rgb(200, 90, 60))
-	lit(box(m, Vector3.new(30, 20, 30), mcf * CFrame.new(0, 10, -d / 2), rgb(140, 190, 220), M.Glass), 1)
+	lit(box(m, Vector3.new(30, 20, 30), mcf * CFrame.new(0, 10, -d / 2), rgb(140, 190, 220), M.Glass, true), 1)
 	sign(
 		m,
 		Vector3.new(60, 8, 1.5),
@@ -894,8 +918,8 @@ local function fields(m: Instance, c: Ctx)
 	local crop = pick(crops)
 	box(
 		m,
-		Vector3.new(c.lot - 10, 0.3, c.lot * 0.9),
-		c.cf * CFrame.new(0, 0.35, c.lot * 0.55),
+		Vector3.new(c.lot - 10, 0.16, c.depth * 0.44),
+		c.cf * CFrame.new(0, -0.04, c.depth * 0.225),
 		crop,
 		if crop == crops[3] then M.Ground else M.Grass
 	)
@@ -1073,7 +1097,6 @@ local LOTS: { [string]: { width: number, kinds: { [string]: number } } } = {
 			HoodBar = 1,
 			HoodChurch = 0.5,
 			HoodGarden = 0.7,
-			GhettoTenement = 1,
 		},
 	},
 	Ghetto = {
@@ -1082,12 +1105,10 @@ local LOTS: { [string]: { width: number, kinds: { [string]: number } } } = {
 			GhettoProjects = 2,
 			GhettoBoarded = 2,
 			GhettoLot = 1,
-			HoodWalkUp = 1,
 			GhettoMotel = 1,
 			GhettoLiquor = 2,
 			GhettoTenement = 3,
 			GhettoBurnt = 1,
-			HoodCornerStore = 1,
 		},
 	},
 	Suburb = {
@@ -1130,19 +1151,45 @@ local FRONTAGE: { [string]: number } = {
 	SuburbDiner = 0.5,
 }
 
+-- The same land-use rule applies to primary picks, corners and fallbacks.
+local FALLBACK: { [string]: string } =
+	{ Hood = "HoodWalkUp", Ghetto = "GhettoTenement", Suburb = "SuburbHouse", Industrial = "IndustrialWarehouse" }
+local HOOD_ROW = { HoodWalkUp = 4, HoodBrownstones = 4, HoodMixed = 1 }
+local HOOD_END = { HoodGarden = 1, HoodCourt = 1, HoodChurch = 1, HoodWalkUp = 2, HoodBrownstones = 2 }
+local HOOD_SHOPS = { HoodCornerStore = 4, HoodMixed = 4, HoodBar = 1 }
+local EAST_SHOPS = { GhettoLiquor = 2, GhettoMotel = 1, GhettoTenement = 3, GhettoProjects = 1 }
+local EAST_END = { GhettoTenement = 4, GhettoProjects = 2, GhettoLot = 1, GhettoMotel = 2 }
+local EAST_ROW = { GhettoProjects = 3, GhettoTenement = 5, GhettoBoarded = 1, GhettoBurnt = 0.5 }
+local SUBURB_GARDEN = { SuburbCottage = 2, SuburbRanch = 3, SuburbHouse = 3, SuburbColonial = 2, SuburbBungalow = 2 }
+local SUBURB_FAMILY = { SuburbDuplex = 3, SuburbTownhouses = 2, SuburbHouse = 2, SuburbModern = 3, SuburbColonial = 1 }
+local WORKSHOPS = { IndustrialWarehouse = 3, IndustrialAuto = 2, IndustrialFactory = 1, IndustrialOffice = 1 }
+local FREIGHT =
+	{ IndustrialCold = 3, IndustrialDepot = 2, IndustrialHangar = 1, IndustrialWarehouse = 4, IndustrialAuto = 1 }
+local MIDRISE = { DowntownPrewar = 3, DowntownMidrise = 4, DowntownOffice = 2, DowntownHotel = 1, DowntownLShape = 2 }
+local orderedKeys: { [any]: { string } } = {}
+
 -- Weighted random kind (keys sorted so every server draws the same), never `avoid`.
 local function choose(weights: { [string]: number }, avoid: string?): string
-	local keys = {}
-	local total = 0
-	for k, wgt in weights do
-		if k ~= avoid then
+	local keys = orderedKeys[weights]
+	if not keys then
+		keys = {}
+		for k in weights do
 			table.insert(keys, k)
-			total += wgt
+		end
+		table.sort(keys)
+		orderedKeys[weights] = keys
+	end
+	local total = 0
+	for _, k in keys do
+		if k ~= avoid then
+			total += weights[k]
 		end
 	end
-	table.sort(keys)
 	local r = random:NextNumber(0, total)
 	for _, k in keys do
+		if k == avoid then
+			continue
+		end
 		r -= weights[k]
 		if r <= 0 then
 			return k
@@ -1186,7 +1233,7 @@ end
 -- A door on the street face of the lot's building (Abdur 2026-11-20: ~90% of buildings
 -- enterable). Shared/BuildingDoors picks the room by kind and finds the face from the lot's
 -- solid blocks (the only parts that collide), measured in the lot frame.
-local function addDoor(lotModel: Model, kind: string, cf: CFrame)
+local function addDoor(lotModel: Model, kind: string, cf: CFrame, depth: number)
 	local seed = math.floor(math.abs(cf.X) * 7 + math.abs(cf.Z) * 13)
 	local room = BuildingDoors.RoomFor(kind, seed)
 	if not room then
@@ -1194,7 +1241,8 @@ local function addDoor(lotModel: Model, kind: string, cf: CFrame)
 	end
 	local boxes = {}
 	for _, p in lotModel:GetDescendants() do
-		if p:IsA("BasePart") and p.CanCollide then
+		-- A tree trunk can have a building-sized mesh bounding box. Never mount a door on it.
+		if p:IsA("BasePart") and p.CanCollide and p.Name ~= "Trunk" then
 			local r = cf:ToObjectSpace(p.CFrame)
 			local hx, hy, hz = BuildingDoors.HalfExtents(
 				{ p.Size.X, p.Size.Y, p.Size.Z },
@@ -1207,6 +1255,19 @@ local function addDoor(lotModel: Model, kind: string, cf: CFrame)
 	end
 	local x, z = BuildingDoors.FrontDoor(boxes)
 	if x and z and Interiors.AddDoor(lotModel, cf * CFrame.new(x, 0, z), room) then
+		-- Match the actual entry, including homes with offset bays.
+		if currentZone == "Suburb" and kind ~= "SuburbGas" and kind ~= "SuburbMall" and kind ~= "SuburbDiner" then
+			local walk = z + depth * 0.5
+			if walk > 5 then
+				box(
+					lotModel,
+					Vector3.new(5, 0.11, walk - 0.55),
+					cf * CFrame.new(x, 0.116, z - walk * 0.5 - 0.275),
+					rgb(173, 170, 157),
+					M.Concrete
+				)
+			end
+		end
 		doors += 1
 		partCount[currentZone] = (partCount[currentZone] or 0) + 3
 	end
@@ -1220,18 +1281,21 @@ local function buildLot(
 	cf: CFrame,
 	lot: number,
 	depth: number,
-	bounds: { number }?
+	bounds: { number }?,
+	frontage: number?
 ): boolean
 	local lotModel = Instance.new("Model")
 	lotModel.Name = kind
 	local ctx: Ctx = {
 		cf = cf,
 		lot = lot,
+		frontage = frontage or lot,
 		depth = depth,
 		front = function(d: number, setback: number): number
 			return -(depth / 2 - setback - d / 2)
 		end,
 	}
+	local beforeWindows, beforeLamps, beforeParts = #windowsLit, #lampHeads, partCount[currentZone] or 0
 	local kit = kitTemplate(kind)
 	if kit then
 		local clone = kit:Clone()
@@ -1243,11 +1307,19 @@ local function buildLot(
 			build(lotModel, ctx)
 		end
 	end
-	if bounds and not fits(lotModel, bounds) then
+	if not lotModel:FindFirstChildWhichIsA("BasePart", true) or (bounds and not fits(lotModel, bounds)) then
+		-- Rejected lots must not remain in the night update lists.
+		for i = #windowsLit, beforeWindows + 1, -1 do
+			table.remove(windowsLit)
+		end
+		for i = #lampHeads, beforeLamps + 1, -1 do
+			table.remove(lampHeads)
+		end
+		partCount[currentZone] = beforeParts
 		lotModel:Destroy()
 		return false
 	end
-	addDoor(lotModel, kind, cf)
+	addDoor(lotModel, kind, cf, depth)
 	lotModel.Parent = parent
 	return true
 end
@@ -1340,6 +1412,16 @@ function DistrictBuilder.Start()
 			if garageTier and TuneGarages.Build(KIT, model, b, garageTier) then
 				buildings += 1
 				model.Name = `TuneGarage_{garageTier}`
+				-- The tuning shed's gables are separate from its walls.
+				-- Seal the roof for airborne cars without closing the drive-in bay.
+				if garageTier == 1 then
+					for _, part in model:GetDescendants() do
+						if part:IsA("WedgePart") and (part.Parent.Name == "Walls" or part.Parent.Name == "Roof") then
+							part.CanCollide = true
+							part.CanQuery = true
+						end
+					end
+				end
 			elseif hideKind and Hideouts.Build(KIT, model, b, hideKind, bi) then
 				hideouts += 1
 				buildings += 1
@@ -1364,7 +1446,9 @@ function DistrictBuilder.Start()
 						then { 0, if ca > 15000 then 1 else -1 }
 						else { if cx > 6000 then 1 else -1, 0 }
 					-- a random kind first, then slimmer ones until one fits the block
-					local tries = { choose(DOWNTOWN), choose(DOWNTOWN), "TowerSlim", "DowntownMidrise" }
+					local edge = math.abs(cx - 6000) > 1430 or math.abs(ca - 15000) > 4940
+					local tries =
+						{ choose(if edge then MIDRISE else DOWNTOWN), choose(DOWNTOWN), "TowerSlim", "DowntownMidrise" }
 					local kept = false
 					for _, kind in tries do
 						if
@@ -1417,43 +1501,116 @@ function DistrictBuilder.Start()
 					buildings += 1
 				end
 			else
-				local spec = LOTS[b.zone] or LOTS.Suburb
+				local spec = LOTS[b.zone]
+				if not spec then
+					warn("No lot palette for " .. b.zone)
+					model.Parent = zoneFolder(b.zone)
+					continue
+				end
 				local alongX = w >= d
 				local length = if alongX then w else d
-				local depth = (if alongX then d else w) / 2
-				local n = math.max(1, math.floor(length / spec.width))
+				local breadth = if alongX then d else w
+				local urban = b.zone == "Hood" or b.zone == "Ghetto"
+				local residential = urban or b.zone == "Suburb"
+				local total = math.max(1, math.floor(length / spec.width))
+				-- Rotate one home from each long row onto the end streets. These
+				-- lots enclose a yard and leave both shorter streets with entrances.
+				local wrap = residential and total >= 3 and breadth >= 280
+				local depth = if wrap then math.min(98, breadth * 0.315) else breadth / 2
+				local n = if wrap then total - 1 else total
 				local lotW = length / n
 				local last: string? = nil
+				local style = math.floor(cx / 800) + math.floor(ca / 800)
+				local function fill(
+					x: number,
+					a: number,
+					fx: number,
+					fa: number,
+					width: number,
+					corner: boolean,
+					endLot: boolean
+				)
+					local palette = spec.kinds
+					if b.zone == "Hood" then
+						if corner then
+							palette = HOOD_SHOPS
+						elseif endLot then
+							palette = HOOD_END
+						elseif style % 2 == 0 then
+							palette = HOOD_ROW
+						end
+					elseif b.zone == "Ghetto" then
+						if corner then
+							palette = EAST_SHOPS
+						elseif endLot then
+							palette = EAST_END
+						else
+							palette = EAST_ROW
+						end
+					elseif b.zone == "Suburb" and not corner then
+						palette = if style % 2 == 0 then SUBURB_GARDEN else SUBURB_FAMILY
+					elseif b.zone == "Industrial" then
+						palette = if depth < 100 then WORKSHOPS elseif style % 2 == 0 then FREIGHT else spec.kinds
+					end
+					local kind = choose(palette, last)
+					if b.zone == "Suburb" and corner and bi % 3 == 0 then
+						kind = "SuburbShop"
+					end
+					local facing = at(x, a, fx, fa)
+					local hx = if fx == 0 then width / 2 else depth / 2
+					local ha = if fa == 0 then width / 2 else depth / 2
+					-- Validate against this lot, not just the entire block.
+					local lotBounds = { x - hx, a - ha, x + hx, a + ha }
+					local ok = buildLot(model, kind, facing, math.min(width, depth), depth, lotBounds, width)
+					if not ok then
+						kind = FALLBACK[b.zone]
+						ok = buildLot(model, kind, facing, math.min(width, depth), depth, lotBounds, width)
+					end
+					if ok then
+						last = kind
+						if kind ~= "HoodCourt" and kind ~= "GhettoLot" and kind ~= "HoodGarden" then
+							buildings += 1
+						end
+					else
+						tree(model, Vector3.new(x, 1.1, -a), 1)
+					end
+				end
 				for row = -1, 1, 2 do
 					for k = 0, n - 1 do
 						local t = -length / 2 + lotW * (k + 0.5)
-						local x, a, fx, fa
+						local outer = row * (breadth - depth) / 2
+						-- One opposing pair of retail corners, with residential midblocks.
+						local corner = k == (if (row == 1) == (bi % 2 == 0) then 0 else n - 1)
 						if alongX then
-							x, a, fx, fa = cx + t, ca + row * depth / 2, 0, row
+							fill(cx + t, ca + outer, 0, row, lotW, corner, false)
 						else
-							x, a, fx, fa = cx + row * depth / 2, ca + t, row, 0
-						end
-						local kind = choose(spec.kinds, last)
-						if b.zone == "Suburb" and (k == 0 or k == n - 1) and (bi + k) % 5 == 0 then
-							kind = "SuburbShop" -- corner shops on the main streets
-						end
-						last = kind
-						local ok = buildLot(model, kind, at(x, a, fx, fa), math.min(lotW, depth), depth, bounds)
-						if not ok then
-							-- too big for this lot: one plain fallback, else a tree
-							local fallback = if b.zone == "Industrial"
-								then "IndustrialWarehouse"
-								elseif b.zone == "Suburb" then "SuburbHouse"
-								else "HoodCornerStore"
-							kind = fallback
-							ok = buildLot(model, kind, at(x, a, fx, fa), math.min(lotW, depth), depth, bounds)
-						end
-						if ok and kind ~= "HoodCourt" and kind ~= "GhettoLot" and kind ~= "HoodGarden" then
-							buildings += 1 -- (courts and empty lots aren't buildings)
-						elseif not ok then
-							tree(model, Vector3.new(x, 1.1, -a), 1)
+							fill(cx + outer, ca + t, row, 0, lotW, corner, false)
 						end
 					end
+					if wrap then
+						local edge = row * (length - depth) / 2
+						if alongX then
+							fill(cx + edge, ca, row, 0, breadth - depth * 2, false, true)
+						else
+							fill(cx, ca + edge, 0, row, breadth - depth * 2, false, true)
+						end
+					end
+				end
+				if wrap then
+					local gx, gz = w - depth * 2 - 6, d - depth * 2 - 6
+					local court = CFrame.new(cx, 1.105, -ca)
+					if urban then
+						box(model, Vector3.new(gx, 0.08, gz), court, rgb(100, 133, 83), M.Grass)
+						box(
+							model,
+							Vector3.new(gx + 0.2, 0.08, 7),
+							court * CFrame.new(0, 0.07, 0),
+							rgb(177, 167, 143),
+							M.Pavement
+						)
+					end
+					tree(model, Vector3.new(cx - gx * 0.26, 1.12, -ca + gz * 0.24), 1.16)
+					tree(model, Vector3.new(cx + gx * 0.26, 1.12, -ca - gz * 0.24), 1.03)
 				end
 			end
 			model.Parent = zoneFolder(b.zone)
@@ -1515,8 +1672,8 @@ function DistrictBuilder.Start()
 			local model = Instance.new("Model")
 			model.Name = "Farm"
 			model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-			box(model, Vector3.new(170, 0.6, 170), CFrame.new(farm.x, 0.5, -farm.a), rgb(120, 140, 80), M.Grass)
-			buildLot(
+			box(model, Vector3.new(166, 0.8, 166), CFrame.new(farm.x, 0.6, -farm.a), rgb(120, 140, 80), M.Grass)
+			local placed = buildLot(
 				model,
 				farm.kind,
 				at(farm.x, farm.a, farm.face[1], farm.face[2]),
@@ -1524,7 +1681,9 @@ function DistrictBuilder.Start()
 				170,
 				{ farm.x - 90, farm.a - 90, farm.x + 90, farm.a + 90 }
 			)
-			buildings += 1
+			if placed then
+				buildings += 1
+			end
 			model.Parent = ruralFolder
 			if fi % 10 == 0 then
 				task.wait()
@@ -1546,11 +1705,12 @@ function DistrictBuilder.Start()
 			model.Name = "Field"
 			model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 			box(model, Vector3.new(w, 0.5, d), CFrame.new(cx, 0.45, -ca), colour, mat)
-			for k = -1, 1 do
+			do
+				-- One wide planting band gives each field two tones at highway speed.
 				box(
 					model,
-					Vector3.new(w - 20, 0.2, 6),
-					CFrame.new(cx, 0.75, -(ca + k * d / 4)),
+					Vector3.new(w - 18, 0.10, d * 0.4),
+					CFrame.new(cx, 0.72, -(ca + d * 0.20)),
 					colour:Lerp(rgb(60, 50, 30), 0.25),
 					mat
 				)
