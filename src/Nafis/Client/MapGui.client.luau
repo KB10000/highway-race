@@ -352,7 +352,9 @@ end
 -- Draws every shape onto `canvas` (sized to the ground rectangle at `scale`). Returns the
 -- frames with their world centres and half extents (studs), for the minimap's culling.
 type Item = { frame: Frame, at: Vector2, half: number }
-local function drawWorld(canvas: Frame, scale: number, forMini: boolean): { Item }
+-- `paced`: called with each piece as it is made, and spread over many frames (it is thousands of
+-- pieces: in one go the picture stood still for a third of a second).
+local function drawWorld(canvas: Frame, scale: number, forMini: boolean, paced: ((Item) -> ())?): { Item }
 	for _, c in canvas:GetChildren() do
 		if c:IsA("GuiObject") then
 			c:Destroy()
@@ -370,6 +372,7 @@ local function drawWorld(canvas: Frame, scale: number, forMini: boolean): { Item
 		})
 	end
 	local out: { Item } = {}
+	local began = os.clock()
 	for _, s in shapes do
 		if forMini and s.fullOnly then
 			continue
@@ -382,13 +385,21 @@ local function drawWorld(canvas: Frame, scale: number, forMini: boolean): { Item
 			BackgroundColor3 = if forMini and s.z <= 6 then miniGround(s.color) else s.color,
 			BorderSizePixel = 0,
 			ZIndex = 1 + s.z,
-			Parent = canvas,
+			Parent = if paced then nil else canvas, -- the minimap puts in only what it shows
 		})
 		if s.round then
 			make("UICorner", { CornerRadius = UDim.new(1, 0), Parent = f })
 		end
 		local half = if s.round then math.max(s.w, s.d) / 2 else math.sqrt(s.w * s.w + s.d * s.d) / 2
-		table.insert(out, { frame = f, at = Vector2.new(s.cx, s.cz), half = half })
+		local item = { frame = f, at = Vector2.new(s.cx, s.cz), half = half }
+		table.insert(out, item)
+		if paced then
+			paced(item)
+			if os.clock() - began > 0.0015 then
+				task.wait()
+				began = os.clock()
+			end
+		end
 	end
 	return out
 end
@@ -1082,7 +1093,6 @@ end)
 ------------------------------------------------------------------------------------------------
 -- State
 
-local miniFrames: { Item } = {}
 local buckets: { [string]: { Item } } = {}
 local shownBuckets: { [string]: boolean } = {}
 local fullBuilt = false
@@ -1264,15 +1274,16 @@ local function showMini(item: Item, on: boolean)
 end
 
 local function buildMini()
-	miniFrames = drawWorld(miniWorld, MINI_BASE, true)
 	table.clear(buckets)
 	table.clear(shownBuckets)
-	for _, item in miniFrames do
-		local key = bucketKey(item.at.X, item.at.Y)
-		buckets[key] = buckets[key] or {}
-		table.insert(buckets[key], item)
-		showMini(item, false)
-	end
+	task.spawn(function()
+		drawWorld(miniWorld, MINI_BASE, true, function(item)
+			local key = bucketKey(item.at.X, item.at.Y)
+			buckets[key] = buckets[key] or {}
+			table.insert(buckets[key], item)
+			item.frame.Visible = false
+		end)
+	end)
 end
 
 -- Minimap culling: only pieces in buckets near the player are considered; a piece shows when

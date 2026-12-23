@@ -209,7 +209,7 @@ function World:Build(kind: string): Car?
 			if d:IsA("BasePart") and d ~= root then
 				d.CanCollide, d.CanTouch, d.CanQuery, d.Massless = false, false, false, true
 				if d.Name == "Body" or d.Name == "DoorSkins" then -- black on black is no car at all at night
-					d.Color, d.Reflectance = if d.Name == "DoorSkins" then Color3.fromRGB(196, 200, 210) else Color3.fromRGB(26, 28, 36), 0.06
+					d.Color, d.Reflectance = if d.Name == "DoorSkins" then Color3.fromRGB(104, 107, 114) else Color3.fromRGB(26, 28, 36), 0.06
 				end
 				local weld = Instance.new("WeldConstraint")
 				weld.Part0, weld.Part1, weld.Parent = root, d, d
@@ -385,13 +385,13 @@ function World:Helicopter(): any
 	local pool = part(model, Vector3.new(1, 1, 1), model:GetPivot(), Color3.new(1, 1, 1), Enum.Material.Neon)
 	pool.Transparency = 1
 	local wash = Instance.new("SpotLight")
-	wash.Range, wash.Angle, wash.Brightness, wash.Shadows, wash.Color, wash.Face = 56, 58, 3.4, false, Color3.fromRGB(226, 238, 255), Enum.NormalId.Bottom
+	wash.Range, wash.Angle, wash.Brightness, wash.Shadows, wash.Color, wash.Face = 56, 58, 1.7, false, Color3.fromRGB(226, 238, 255), Enum.NormalId.Bottom
 	wash.Parent = pool
 	local a, b = Instance.new("Attachment"), Instance.new("Attachment")
 	a.Parent, b.Parent = lamp, pool
 	local beam = Instance.new("Beam")
 	beam.Attachment0, beam.Attachment1, beam.Width0, beam.Width1, beam.FaceCamera, beam.LightEmission = a, b, 1.4, 34, true, 1
-	beam.Color, beam.Transparency = ColorSequence.new(Color3.fromRGB(206, 224, 255)), NumberSequence.new(0.62, 0.93)
+	beam.Color, beam.Transparency = ColorSequence.new(Color3.fromRGB(206, 224, 255)), NumberSequence.new(0.8, 0.96)
 	beam.Parent = lamp
 	model.Parent = self.folder
 	local base = model:GetPivot()

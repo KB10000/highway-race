@@ -186,7 +186,7 @@ function Ending.Capture(ctx: any, result: any)
 		return "ignore"
 	end
 	ctx.hud(false)
-	ctx.beam, ctx.glow = 0.1, 0
+	ctx.beam, ctx.glow, ctx.flash1 = 0.1, 0, 0.75 -- eight cars on one spot
 	ctx.expose(0.1)
 	screen:Clock(nil)
 	screen:Bars(true, 0.9)
@@ -410,6 +410,7 @@ function Ending.Title(ctx: any)
 	local where, world = ctx.where, ctx.world
 	local seen = world ~= nil and ctx.alive()
 	if seen then
+		ctx.clouds(true)
 		local s, x = where.s, where.x
 		local city = Vector3.new(6000, 420, -15000)
 		local beltway = s < world.marks.exit

@@ -268,6 +268,9 @@ function Film.Run(ctx: any): any
 		score:Play("opening", 1, 0)
 		screen:Bars(true, 2.6)
 	end)
+	film:Cue(0.06, function() -- in the dark: effects load their first time here, not at the flyby
+		ctx.warm()
+	end)
 	film:Cue(0.5, function()
 		screen:Black(false, 2.4)
 	end)

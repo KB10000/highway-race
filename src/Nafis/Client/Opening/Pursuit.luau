@@ -67,6 +67,7 @@ function Pursuit.Run(ctx: any): any
 		task.wait(1.5)
 		return { how = forced, seconds = 1, miles = 0, points = 0, heli = nil }
 	end
+	ctx.clouds(false) -- a sixth of the frame, and nobody driving looks up
 	while ctx.alive() and not over do
 		local dt = task.wait()
 		local t = os.clock() - began

@@ -2,7 +2,11 @@
 -- The city as the film sees it: a lit skyline standing along the inside of the beltway, streams of
 -- far-off traffic, and reflector posts whipping past the lens. On this client only, gone before the
 -- chase leaves the beltway. Neon boxes that never move are drawn together, so it costs very little.
+local UserInputService = game:GetService("UserInputService")
+
 local Skyline = {}
+
+local SMALL = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled -- phones: half the windows
 
 local WARM, COOL, WHITE = Color3.fromRGB(255, 196, 120), Color3.fromRGB(150, 196, 255), Color3.fromRGB(255, 236, 208)
 local CROWNS = { Color3.fromRGB(255, 92, 48), Color3.fromRGB(64, 150, 255), Color3.fromRGB(196, 90, 255), Color3.fromRGB(80, 226, 220) }
@@ -29,7 +33,7 @@ function Skyline.Build(world: any, from: number, to: number): any
 		local near = -math.sign(x) -- the side that looks at the road
 		local floors = math.max(math.floor(high / 17), 3)
 		local tint = if rng:NextNumber() < 0.62 then WARM else COOL
-		for _ = 1, math.floor(10 + high / 17) do
+		for _ = 1, math.floor((8 + high / 24) * (if SMALL then 0.5 else 1)) do
 			local y = rng:NextInteger(1, floors) * 17 - 4
 			local color = (if rng:NextNumber() < 0.15 then WHITE else tint):Lerp(Color3.new(), rng:NextNumber(0.05, 0.5))
 			if rng:NextNumber() < 0.55 then
@@ -59,7 +63,7 @@ function Skyline.Build(world: any, from: number, to: number): any
 	end
 
 	-- Reflectors on the barriers: nothing says speed like something close going by.
-	for at = from + 60, to, 34 do
+	for at = from + 60, to, if SMALL then 110 else 62 do
 		for _, side in { -1, 1 } do
 			part(m, Vector3.new(0.25, 0.7, 0.25), world:At(at, side * 37.6, 3.4), if side > 0 then Color3.fromRGB(255, 118, 16) else Color3.fromRGB(255, 72, 48), Enum.Material.Neon)
 		end

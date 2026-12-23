@@ -13,6 +13,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
+local UserInputService = game:GetService("UserInputService")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Rigs = require(ReplicatedStorage.Nafis:WaitForChild("Rigs"))
@@ -140,6 +141,12 @@ local function play()
 		elseif e:IsA("ColorCorrectionEffect") and e ~= grade then
 			NIGHT[e] = { Enabled = false } -- one grade at a time
 		end
+	end
+	-- The cloud layer is the dearest thing in the picture: phones never draw it here, the chase drops it.
+	local small = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	local sky = workspace.Terrain:FindFirstChildOfClass("Clouds")
+	if sky then
+		NIGHT[sky] = { Enabled = sky.Enabled and not small }
 	end
 	local day: { [Instance]: { [string]: any } } = {}
 	for thing, look in NIGHT do
@@ -297,7 +304,7 @@ local function play()
 		local ctx: any
 		ctx = {
 			paintName = if typeof(dev) == "string" and PAINTS[dev] then dev else HERO,
-			beam = 0.5, glow = 1.5,
+			beam = 0.5, glow = 1.5, flash1 = 2.6,
 			world = world, car = car, body = body, screen = screen, score = score, lens = lens, hook = hook, cops = cops, where = where,
 			height = body.Size.Y / 2 + 0.05, studs = STUDS, lanes = World.LANES, half = World.HALF_WIDTH, accent = Screen.ACCENT, calm = calm,
 			alive = function()
@@ -389,6 +396,17 @@ local function play()
 						p.Enabled = on
 					end
 				end
+			end,
+			clouds = function(on: boolean)
+				if sky then
+					NIGHT[sky].Enabled = on and not small and day[sky].Enabled
+				end
+			end,
+			warm = function()
+				if pipes then
+					RigExhaust.Fire(pipes, 0.6)
+				end
+				ctx.burst(workspace.CurrentCamera.CFrame * Vector3.new(0, 0, -20), Vector3.zAxis)
 			end,
 			-- Grit and sparks off the road, once: what a car this fast drags along with it.
 			burst = function(at: Vector3, dir: Vector3)
@@ -501,7 +519,7 @@ local function play()
 				for i, cop in cops do
 					local one = (phase + i) % 2 == 0
 					if cop.flash and cop.flash[1] and cop.flash[2] then
-						cop.flash[1].Brightness, cop.flash[2].Brightness = if one then 3 else 0, if one then 0 else 3
+						cop.flash[1].Brightness, cop.flash[2].Brightness = if one then ctx.flash1 else 0, if one then 0 else ctx.flash1
 					end
 				end
 			end

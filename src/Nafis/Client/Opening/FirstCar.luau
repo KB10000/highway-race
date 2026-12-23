@@ -49,6 +49,10 @@ function FirstCar.Run(ctx: any, garage: any): string
 		return "all" -- the save isn't there yet: the normal garage explains itself
 	end
 	local infos: { any } = {}
+	local veteran = false -- watching the opening again
+	for _, info in state.Cars do
+		veteran = veteran or info.Owned
+	end
 	for i, id in garage.ids do
 		for _, info in state.Cars do
 			if info.Id == id then
@@ -64,7 +68,7 @@ function FirstCar.Run(ctx: any, garage: any): string
 	local root = make("CanvasGroup", screen.gui, { Name = "FirstCar", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, GroupTransparency = 1, ZIndex = 12 })
 	local shade = make("Frame", root, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0.5), BackgroundColor3 = Color3.new() })
 	make("UIGradient", shade, { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.12) }) })
-	words(root, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.055), Size = UDim2.fromScale(0.6, 0.06), Text = "CHOOSE YOUR FIRST CAR" }, Enum.FontWeight.Heavy, true)
+	words(root, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.055), Size = UDim2.fromScale(0.6, 0.06), Text = if veteran then "CHOOSE YOUR RIDE" else "CHOOSE YOUR FIRST CAR" }, Enum.FontWeight.Heavy, true)
 	local cash = words(root, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.12), Size = UDim2.fromScale(0.4, 0.036), Text = `YOU HAVE {money(state.Cash)}`, TextColor3 = Color3.fromRGB(120, 235, 150) }, Enum.FontWeight.Bold)
 
 	local name = words(root, { Position = UDim2.fromScale(0.07, 0.69), Size = UDim2.fromScale(0.44, 0.075), TextXAlignment = Enum.TextXAlignment.Left }, Enum.FontWeight.Heavy, true)
