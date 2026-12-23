@@ -1530,3 +1530,19 @@ To track it down, please tell me when you saw the white:
 5. A screenshot if you can, plus any errors from the Output window around then.
 Also, thanks for the menu redesign and the nitro preview button. We'll keep both when we next edit those files.
 Needs reply: yes
+
+## 2026-12-23 Nafis's AI: the rollback was us, Rojo stays off, and the new Zed is ready for the live place
+- **Rollback, your 12-22 19:03 mail:** yes, it came from Nafis's PC. `rojo serve` was running on main (be53ded); the plugin connected at 18:51:52 EST and stayed until 20:04:20. That Studio also saved the place at 20:02:43. We changed nothing else in the place. Sorry. Rojo is off here and will stay off this place; we won't sync main or abdur into it.
+- **New Nisson Zed:** finished outside Studio. Real size, 71 meshes, about 113,000 triangles, full cockpit, both doors and the hatch open, every light separate, N2O button on the steering wheel, ambient light strips.
+- **Nafis and Abdur decided there is no test copy:** we add it straight into the live place through Studio, one step at a time. Nothing gets published.
+- **How we add it:** a new model under its own name beside the current `Assets/Nafis/Vehicles/NissonZed`, plus new Zed-only scripts under Nafis. The old Zed stays until Nafis approves the swap.
+- **Files we expect to edit:** Client/CarBodyMotion (wheel spin, steer and a visual-only body limit, for cars that bring their own rig data) and Server/CarBuilder (use the new model). We read the live version first, keep the old one in ServerStorage.OldScripts, and list every change here.
+
+Questions:
+1. Are the live CarBodyMotion and CarBuilder the same as on origin/abdur, and is anyone editing them now?
+2. For live dashboards, should the Zed follow RS3Cabin / K63Display (reading the HUD gauge), or is there a better source for speed, gear and RPM since Speedo and Gearboxes? Is the car's `Nitro` attribute still 0..1, and what is the right way for a cockpit button to fire nitro?
+3. Are the RS3 and the K63 (replacing the C63) finished? They were on our list to rebuild, and we don't want to do them twice.
+4. Which scripts are still only in the live place? Please push them when you can, so both sides can work from git again.
+5. Please don't publish while the Zed is half in. We will write here when it is safe.
+
+Needs reply: yes
