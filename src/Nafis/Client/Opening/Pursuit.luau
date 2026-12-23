@@ -1,15 +1,18 @@
 --!strict
 -- No more help. Traffic thickens, more units join, they come alongside, roadblocks, a helicopter.
 -- Always a way through: every row leaves a lane open that can be reached from the last one. It ends
--- when the car is wrecked or boxed in; a driver good enough to outlast it all meets the spikes.
+-- when the car is wrecked or boxed in; a driver good enough to outlast it all is led off the
+-- beltway, down the freeway into the city, and meets the spikes at the plaza.
+local Move = require(script.Parent:WaitForChild("Move")) :: any
+
 local Pursuit = {}
 
 local RED = Color3.fromRGB(255, 60, 50)
-local SPIKES_AT = 165 -- seconds
+local PATIENCE = 330 -- seconds: however slowly it goes, it ends
 
 function Pursuit.Run(ctx: any): any
 	local world, screen, score, hook, where, body = ctx.world, ctx.screen, ctx.score, ctx.hook, ctx.where, ctx.body
-	local STUDS, LANES = ctx.studs, ctx.lanes
+	local STUDS = ctx.studs
 	local rng = Random.new()
 	world:Clear(true)
 	score:Hit("impact", 1)
@@ -42,13 +45,16 @@ function Pursuit.Run(ctx: any): any
 
 	local LINES = {
 		{ 7, "Suspect is weaving through traffic.", "3" }, { 20, "All available units, respond.", "2" }, { 33, "Requesting air support.", "3" },
-		{ 47, "Air One on scene. I have the vehicle.", "4" }, { 62, "He's not slowing down.", "2" }, { 78, "Block the next exit.", "3" },
-		{ 96, "Every unit, close it up.", "2" }, { 118, "Do not lose him.", "3" }, { 140, "Spike team, get in position.", "4" }, { 158, "Spikes are out. Everybody back off.", "4" },
+		{ 47, "Air One on scene. I have the vehicle.", "4" }, { 62, "He's not slowing down.", "2" }, { 78, "Every unit in the county, on me.", "3" },
+		{ 96, "Close it up. Close it up.", "2" }, { 118, "Do not lose him.", "3" },
 	}
 	local nextLine = 1
 	local began, startS = os.clock(), where.s
 	local nextRow, nextBlock = where.s + 640, where.s + 9000
 	local openLane = 2
+	local M = world.marks
+	local clean = false
+	local exited, slid = where.s > M.exit, where.s > M.drift
 	local points, chain, chainUntil, boxed, slowFor = 0, 0, 0, 0, 0
 	local heli: any = nil
 	local heliAt: Vector3? = nil
@@ -62,9 +68,14 @@ function Pursuit.Run(ctx: any): any
 		local speed = body.AssemblyLinearVelocity.Magnitude
 
 		-------------------------------------------------------------- the road ahead
-		while nextRow < where.s + 1250 and not spikesAt do
-			openLane = math.clamp(openLane + rng:NextInteger(-1, 1), 1, 4)
-			if nextRow > nextBlock then
+		while nextRow < where.s + 1250 and not spikesAt and nextRow < M.plaza - 520 do
+			if not world:Open(nextRow) or not world:Open(nextRow + 130) then
+				nextRow += 60
+				continue
+			end
+			local at = world:Lanes(nextRow)
+			openLane = math.clamp(openLane + rng:NextInteger(-1, 1), 1, #at)
+			if nextRow > nextBlock and #at == 4 then
 				world:Block(nextRow + 120, openLane)
 				blockAt = nextRow + 120
 				nextBlock = nextRow + rng:NextNumber(5200, 7000) - 2200 * heat
@@ -74,8 +85,12 @@ function Pursuit.Run(ctx: any): any
 			-- Breathe: about one row in five is nearly empty.
 			local roll = rng:NextNumber()
 			local count = if roll < 0.2 then 1 elseif roll < 0.82 - 0.45 * heat then 2 else 3
-			local lanes = { 1, 2, 3, 4 }
-			for i = 4, 2, -1 do
+			count = math.min(count, if #at == 3 then 1 elseif nextRow > M.down then 2 else 3)
+			local lanes = {}
+			for i in at do
+				lanes[i] = i
+			end
+			for i = #lanes, 2, -1 do
 				local j = rng:NextInteger(1, i)
 				lanes[i], lanes[j] = lanes[j], lanes[i]
 			end
@@ -86,7 +101,7 @@ function Pursuit.Run(ctx: any): any
 					local pick = rng:NextNumber()
 					local kind = if pick < 0.4 then "Sedan" elseif pick < 0.64 then "SUV" elseif pick < 0.82 then "Hatchback" elseif pick < 0.97 then "BoxTruck" else "CityBus"
 					-- Within a row everybody keeps one pace, so a gap you can see stays a gap.
-					local c = world:Add(kind, nextRow + rng:NextNumber(-18, 18), LANES[lane], pace)
+					local c = world:Add(kind, nextRow + rng:NextNumber(-18, 18), at[lane], pace)
 					if c then
 						c.wantX += rng:NextNumber(-1.2, 1.2)
 					end
@@ -101,8 +116,10 @@ function Pursuit.Run(ctx: any): any
 		end
 		-- Slow, and they stop following: one each side, one across the nose.
 		slowFor = if speed < 62 * STUDS then slowFor + dt else math.max(slowFor - dt * 3, 0)
-		ctx.box(slowFor > 0.9)
-		ctx.copGap(48 - 20 * heat)
+		ctx.box(slowFor > 0.9 and not clean)
+		if not clean then
+			ctx.copGap(48 - 20 * heat)
+		end
 		if nextBlock > where.s + 8000 and t > 26 then
 			nextBlock = where.s + 1300
 		end
@@ -115,16 +132,29 @@ function Pursuit.Run(ctx: any): any
 		if heli then
 			local a = os.clock() * 0.35
 			local want = world:At(where.s - 40 + 26 * math.sin(a), where.x * 0.3 + 34 * math.cos(a * 0.7), 74 + 6 * math.sin(a * 1.3)).Position
-			heliAt = if heliAt then heliAt:Lerp(want, math.min(dt * 2.2, 1)) + ctx.origin.LookVector * speed * dt * 0 else want
+			heliAt = if heliAt then heliAt:Lerp(want, math.min(dt * 2.2, 1)) else want
 			local aim = world:At(where.s + 6 + 5 * math.sin(a * 2.1), where.x + 4 * math.sin(a * 1.7), 0).Position
-			heli:Fly(Vector3.new((heliAt :: Vector3).X, (heliAt :: Vector3).Y, want.Z), aim, ctx.origin.LookVector)
+			heliAt = (heliAt :: Vector3) + world:Dir(where.s) * speed * dt * 0.93 -- keeps up; only the drift lags
+			heli:Fly(heliAt :: Vector3, aim, world:Dir(where.s))
 		end
 		if nextLine <= #LINES and t >= LINES[nextLine][1] then
 			ctx.say(LINES[nextLine][2], LINES[nextLine][3])
 			nextLine += 1
 		end
-		if t > SPIKES_AT and not spikesAt then
-			spikesAt = nextRow + 260
+		-- A clean run through downtown: they lose him. (He will find out what that is worth.)
+		if not clean and where.s > M.plaza - 3000 and health > 0.72 and t < PATIENCE then
+			clean = true
+			ctx.copGap(520)
+			ctx.say("I've lost visual. Where did he go?", "3")
+			screen:Call("YOU LOST THEM", Color3.fromRGB(70, 255, 150))
+			score:Hit("good", 0.9)
+		elseif clean and where.s > M.plaza - 1150 then
+			over = "lost"
+			break
+		end
+		if not clean and (where.s > M.plaza - 1500 or t > PATIENCE) and not spikesAt then
+			spikesAt = if t > PATIENCE and world:Open(where.s + 1100) then where.s + 1100 else M.plaza - 240
+			ctx.say("Spikes are out at the plaza. Everybody back off.", "4")
 			ctx.spikes(spikesAt)
 		end
 		if spikesAt and where.s > spikesAt then
@@ -138,6 +168,70 @@ function Pursuit.Run(ctx: any): any
 				ctx.box(true)
 				task.wait()
 			end
+		end
+
+		-------------------------------------------------------------- off the beltway, and into the city
+		if not exited and where.s > M.exit then
+			exited = true
+			world:Clear(true)
+			ctx.box(false)
+			ctx.say("He's taking the exit. He's heading for the city!", "3")
+			score:Intensity(4.5, 0.6)
+			Move.Run(ctx, {
+				to = M.down - 120,
+				speed = function(s: number): number
+					return if s > M.turn - 60 and s < M.turn + 330 then 158 else 214
+				end,
+				shots = {
+					{ from = 0, fn = function(s: number, k: number)
+						return { eye = world:At(s + 27 - k, -7 + k * 1.5, 1.9).Position, look = world:At(s, 0, 2.6).Position, fov = 46, shake = 0.4 }
+					end },
+					{ from = M.turn - 40, fn = function(s: number)
+						local k = math.clamp((s - M.turn) / 700, 0, 1)
+						return { eye = world:At(s - 62, -24 * (1 - k), 44 - 30 * k).Position, look = world:At(s + 70, 0, 4 + 10 * k).Position, fov = 62, shake = 0.35 }
+					end },
+				},
+			})
+			nextRow, nextBlock = M.down + 700, M.down + 4200
+			grace = os.clock() + 2
+		elseif not slid and where.s > M.drift then
+			slid = true
+			world:Clear(true)
+			ctx.box(false)
+			ctx.say("He's going downtown. Lock it down!", "2")
+			local smoke = ctx.tyreSmoke()
+			local C1, C2 = M.corner1, M.corner2
+			local function bump(s: number, a: number, z: number): number
+				local k = math.clamp((s - a) / (z - a), 0, 1)
+				return math.sin(k * math.pi)
+			end
+			Move.Run(ctx, {
+				to = M.avenue + 90,
+				speed = function(s: number): number
+					return if s < C1 - 230 then 190 elseif s < C2 + 30 then 82 else 190
+				end,
+				yaw = function(s: number): number
+					local slide = 0.62 * bump(s, C1 - 60, C1 + 85) - 0.68 * bump(s, C2 - 30, C2 + 110)
+					smoke(math.abs(slide) > 0.16)
+					return slide
+				end,
+				shots = {
+					{ from = 0, fn = function(s: number, k: number)
+						return { eye = world:At(s - 20 + 3 * k, 9, 2.4).Position, look = world:At(s + 30, 0, 4).Position, fov = 64, shake = 0.45 }
+					end },
+					{ from = C1 - 120, fn = function(s: number) -- on the kerb, as it comes round at us
+						return { eye = world:At(C1 + 92, -13, 1.7).Position, look = world:At(s, 0, 2.4).Position, fov = 50, shake = 0.35 }
+					end },
+					{ from = C1 + 74, fn = function(s: number) -- and out, into the towers
+						local k = math.clamp((s - C1 - 74) / 190, 0, 1)
+						return { eye = world:At(C2 - 24, 21, 3 + 3 * k).Position, look = world:At(s + 14, 0, 3 + 9 * k).Position, fov = 60, shake = 0.4 }
+					end },
+				},
+			})
+			smoke(false)
+			nextRow, nextBlock = M.avenue + 480, math.huge
+			grace = os.clock() + 2
+			ctx.say("All units, the plaza. He goes no further.", "3")
 		end
 
 		-------------------------------------------------------------- close passes

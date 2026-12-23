@@ -1,7 +1,6 @@
 --!strict
--- The opening's own road, on this client only: a four-lane night highway through a city, traffic
--- and police. Road pieces are recycled ahead of the car, so it never ends and never grows.
--- Places are (s, x): s studs along the road from the start, x studs right of the centre line.
+-- The opening's traffic and police, on this client only, on the game's real roads.
+-- Places are (s, x): s studs along the route from the start, x studs right of the centre line.
 -- `scale` slows everything here for slow motion; 0 stops it.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,8 +13,6 @@ local World = {}
 World.__index = World
 
 World.LANES = { -21, -7, 7, 21 }
-local SEGMENT, SEGMENTS, BEHIND = 256, 12, 2
-local HALF = 38 -- road centre to barrier
 local COLORS = {
 	Color3.fromRGB(120, 120, 125), Color3.fromRGB(138, 140, 148), Color3.fromRGB(28, 28, 32),
 	Color3.fromRGB(112, 30, 30), Color3.fromRGB(34, 54, 104), Color3.fromRGB(150, 142, 120),
@@ -43,192 +40,95 @@ local function part(parent: Instance, size: Vector3, cf: CFrame, color: Color3, 
 	return p
 end
 
-function World.new(origin: CFrame)
+-- `route`: { points = { Vector3 } every `step` studs, marks } from Server/PrologueRoute.
+function World.new(route: any)
 	local folder = Instance.new("Folder")
 	folder.Name = "OpeningWorld"
 	folder.Parent = workspace
-	local self = setmetatable({
-		origin = origin, folder = folder, segments = {}, cars = {} :: { Car }, pool = {} :: { Car }, scale = 1, first = -BEHIND, time = 0,
-	}, World) :: any
-	for i = 0, SEGMENTS - 1 do
-		local model = self:Segment(i)
-		model.Parent = folder
-		table.insert(self.segments, { model = model, index = i - BEHIND })
-		self:Put(self.segments[#self.segments])
-		task.wait()
+	local points: { Vector3 } = route.points
+	local dirs = table.create(#points, Vector3.zAxis)
+	for i in points do
+		local a, z = points[math.max(i - 1, 1)], points[math.min(i + 1, #points)]
+		dirs[i] = (z - a).Unit
 	end
-	self:Skyline()
+	local self = setmetatable({
+		folder = folder, cars = {} :: { Car }, pool = {} :: { Car }, scale = 1, time = 0,
+		points = points, dirs = dirs, step = route.step, marks = route.marks, hint = 0,
+	}, World) :: any
+	-- The road's edge where the real barrier has a gap (exits, junctions): solid, right beside us only.
+	self.rails = {}
+	for _, side in { -1, 1 } do
+		local rail = part(folder, Vector3.new(1.5, 12, 150), CFrame.new(0, -500, 0), Color3.new(), Enum.Material.SmoothPlastic)
+		rail.Transparency, rail.CanCollide, rail.CanTouch, rail.CollisionGroup = 1, true, true, CollisionGroups.Barrier
+		CollectionService:AddTag(rail, "Barrier")
+		self.rails[side] = rail
+	end
 	return self
 end
 
+local function place(self: any, s: number): (Vector3, Vector3)
+	local n = #self.points
+	local f = s / self.step + 1
+	local i = math.clamp(math.floor(f), 1, n - 1)
+	local k = f - i
+	if k < 0 or k > 1 then -- before the start or past the end: straight on
+		local e = if k < 0 then 1 else n
+		return self.points[e] + self.dirs[e] * (s - (e - 1) * self.step), self.dirs[e]
+	end
+	return self.points[i]:Lerp(self.points[i + 1], k), self.dirs[i]:Lerp(self.dirs[i + 1], k).Unit
+end
+
 function World:At(s: number, x: number, y: number?): CFrame
-	return self.origin * CFrame.new(x, y or 0, -s)
+	local p, d = place(self, s)
+	return CFrame.lookAt(p, p + d) * CFrame.new(x, y or 0, 0)
 end
 
+-- Direction of travel.
+function World:Dir(s: number): Vector3
+	local _, d = place(self, s)
+	return d
+end
+
+-- (s, x) of a position on the road, looked for near the last one asked about (`hint`).
 function World:Where(position: Vector3): (number, number)
-	local p = self.origin:PointToObjectSpace(position)
-	return -p.Z, p.X
+	local best, bestD = 1, math.huge
+	local mid = math.floor(self.hint / self.step) + 1
+	for i = math.max(mid - 30, 1), math.min(mid + 60, #self.points) do
+		local d = self.points[i] - position
+		local flat = d.X * d.X + d.Z * d.Z
+		if flat < bestD then
+			best, bestD = i, flat
+		end
+	end
+	local rel = position - self.points[best]
+	local dir = self.dirs[best]
+	local s = (best - 1) * self.step + rel:Dot(dir)
+	self.hint = s
+	return s, rel:Dot(dir:Cross(Vector3.yAxis).Unit)
 end
 
--- A copy of one of the game's own models (Assets/Nafis/<folder>/<name>), made cheap: nothing
--- collides, nothing casts. nil when it isn't there.
-local function kit(parent: Instance, folder: string, name: string, at: CFrame, keep: { [string]: boolean }?): Model?
-	local assets = ReplicatedStorage:FindFirstChild("Assets")
-	local mine = assets and assets:FindFirstChild("Nafis")
-	local shelf = mine and mine:FindFirstChild(folder)
-	local source = shelf and shelf:FindFirstChild(name)
-	if not source or not source:IsA("Model") then
-		return nil
+-- How far from the centre a car may drive here, and the lanes.
+function World:Half(s: number): number
+	local m = self.marks
+	if s < m.exit then
+		return 31
+	elseif s < m.down then
+		return 8
+	elseif s < m.drift then
+		return 21
+	elseif s < m.avenue then
+		return 9
 	end
-	local m = source:Clone()
-	for _, d in m:GetDescendants() do
-		if d:IsA("BasePart") then
-			if keep and not keep[d.Name] then
-				d:Destroy()
-			else
-				d.Anchored, d.CanCollide, d.CanTouch, d.CanQuery, d.CastShadow = true, false, false, false, false
-			end
-		end
-	end
-	m:PivotTo(at)
-	m.Parent = parent
-	return m
+	return 15
 end
-
-local WARM, COOL = Color3.fromRGB(255, 214, 158), Color3.fromRGB(190, 214, 255)
--- name, half depth towards the road, the parts worth keeping
-local NEAR = { { "Tenement", 34 }, { "BillboardTower", 33 }, { "ArtDecoTower", 38 }, { "GlassTower", 40 }, { "Tenement", 34 }, { "GlassTower", 40 } }
-local TALL = { { "OfficeTower", 47 }, { "HeroTower", 52 }, { "ArtDecoTower", 38 }, { "GlassTower", 40 } }
-local PARTS: { [string]: { [string]: boolean } } = {
-	OfficeTower = { Frame = true, Glass = true, Slabs = true, CeilingLights = true },
-	HeroTower = { Piers = true, Podium = true, Setbacks = true, Spire = true, Windows = true },
-}
-local STREET = -40 -- the city's ground, below the raised highway
-
-local function building(m: Model, rng: Random, name: string, at: CFrame)
-	local tower = kit(m, "City", name, at, PARTS[name])
-	if not tower then
-		return
-	end
-	local tint = if rng:NextNumber() < 0.72 then WARM else COOL
-	for _, d in tower:GetDescendants() do
-		if d:IsA("BasePart") then
-			if d.Name == "Windows" or d.Name == "CeilingLights" then
-				d.Material, d.Color, d.Transparency = Enum.Material.Neon, tint:Lerp(Color3.new(), rng:NextNumber(0.5, 0.8)), 0
-			elseif d.Name:sub(1, 6) == "Screen" and d.Name ~= "ScreenFrames" or d.Name == "Ticker" then
-				d.Material, d.Color = Enum.Material.Neon, Color3.fromHSV(rng:NextNumber(), 0.5, 0.3)
-			elseif d.Name == "Glass" then
-				d.Material, d.Color, d.Transparency, d.Reflectance = Enum.Material.SmoothPlastic, Color3.fromRGB(34, 46, 66), 0, 0.12
-			end
-		end
-	end
-	if name == "GlassTower" then
-		for _ = 1, 16 do -- offices still at work
-			local face = rng:NextInteger(0, 3)
-			local long = rng:NextNumber(6, 30)
-			part(m, Vector3.new(long, 3.2, 0.4), at * CFrame.Angles(0, face * math.pi / 2, 0) * CFrame.new(rng:NextNumber(-1, 1) * (30 - long / 2), rng:NextInteger(3, 24) * 10 + 4, 32.7), tint:Lerp(Color3.new(), rng:NextNumber(0.3, 0.65)), Enum.Material.Neon)
-		end
-	end
+local FREEWAY, AVENUE = { -20, -7, 7, 20 }, { -14, 0, 14 }
+function World:Lanes(s: number): { number }
+	return if s < self.marks.down then World.LANES elseif s < self.marks.avenue then FREEWAY else AVENUE
 end
-
--- One 256-stud piece, its start at the model's pivot.
-function World:Segment(seed: number): Model
-	local rng = Random.new(41 + seed)
-	local m = Instance.new("Model")
-	local mid = -SEGMENT / 2
-	local hd = kit(m, "HighwayHD", "HwDeck", CFrame.new(0, -1, mid))
-	local deck = part(m, Vector3.new(HALF * 2 + 4, 3, SEGMENT), CFrame.new(0, if hd then -1.56 else -1.5, mid), Color3.fromRGB(40, 41, 46), Enum.Material.Asphalt)
-	deck.CanCollide, deck.CanQuery = true, true
-	CollectionService:AddTag(deck, "Road")
-	if not hd then
-		for _, x in { -28.6, 28.6 } do
-			part(m, Vector3.new(0.7, 0.08, SEGMENT), CFrame.new(x, 0.03, mid), Color3.fromRGB(235, 235, 235), Enum.Material.SmoothPlastic)
-		end
-		for _, x in { -14, 0, 14 } do
-			for k = 0, 5 do
-				part(m, Vector3.new(0.6, 0.08, 15), CFrame.new(x, 0.03, -(k + 0.5) * SEGMENT / 6), Color3.fromRGB(235, 235, 235), Enum.Material.SmoothPlastic)
-			end
-		end
-	end
-	part(m, Vector3.new(1900, 1, SEGMENT), CFrame.new(0, STREET - 0.5, mid), Color3.fromRGB(30, 32, 40), Enum.Material.Asphalt)
-	part(m, Vector3.new(HALF * 2 + 8, 5, SEGMENT), CFrame.new(0, -5.6, mid), Color3.fromRGB(70, 72, 78), Enum.Material.Concrete) -- the viaduct
-	for _, side in { -1, 1 } do
-		local solid = kit(m, "HighwayHD", "HwBarrier", CFrame.new(side * HALF, 0, mid))
-		local wall = part(m, Vector3.new(2, 4, SEGMENT), CFrame.new(side * HALF, 2, mid), Color3.fromRGB(120, 121, 126), Enum.Material.Concrete)
-		wall.CanCollide, wall.CanTouch, wall.CollisionGroup = true, true, CollisionGroups.Barrier
-		wall.Transparency = if solid then 1 else 0
-		CollectionService:AddTag(wall, "Barrier")
-		for k = 0, 7 do
-			part(m, Vector3.new(0.12, 0.3, 0.7), CFrame.new(side * (HALF - 1.05), 2.6, -(k + 0.5) * 32), Color3.fromRGB(230, 110, 40), Enum.Material.Neon)
-		end
-		-- Lamp: pole, arm, warm head.
-		local z = if side < 0 then -64 else -192
-		part(m, Vector3.new(0.7, 30, 0.7), CFrame.new(side * (HALF + 1.5), 15, z), Color3.fromRGB(60, 62, 68), Enum.Material.Metal)
-		part(m, Vector3.new(14, 0.5, 0.5), CFrame.new(side * (HALF - 5), 30, z), Color3.fromRGB(60, 62, 68), Enum.Material.Metal)
-		local head = part(m, Vector3.new(4.5, 0.35, 1.6), CFrame.new(side * (HALF - 11), 29.7, z), Color3.fromRGB(255, 214, 160), Enum.Material.Neon)
-		local light = Instance.new("SpotLight")
-		light.Face, light.Range, light.Angle, light.Brightness = Enum.NormalId.Bottom, 60, 140, 2.6
-		light.Color, light.Shadows, light.Parent = Color3.fromRGB(255, 214, 170), false, head
-		-- The city beyond the wall: a street of blocks, taller ones behind.
-		for k = 0, 1 do
-			local pick = NEAR[rng:NextInteger(1, #NEAR)]
-			building(m, rng, pick[1], CFrame.new(side * (rng:NextNumber(64, 84) + pick[2]), STREET, -(k + 0.5) * SEGMENT / 2) * CFrame.Angles(0, -side * math.pi / 2, 0))
-		end
-		local pick = TALL[rng:NextInteger(1, #TALL)]
-		building(m, rng, pick[1], CFrame.new(side * (rng:NextNumber(200, 330) + pick[2]), STREET, rng:NextNumber(-200, -56)) * CFrame.Angles(0, -side * math.pi / 2, 0))
-		for k = 0, 3 do -- street lamps down below
-			part(m, Vector3.new(2.2, 0.8, 2.2), CFrame.new(side * 56, STREET + 24, -(k + 0.5) * 64), Color3.fromRGB(255, 190, 110), Enum.Material.Neon)
-		end
-	end
-	-- A sign bridge every fourth piece.
-	if seed % 4 == 2 then
-		local bridge = Instance.new("Model") -- on its own, so a film can leave one out
-		bridge.Name, bridge.WorldPivot, bridge.Parent = "Signs", CFrame.new(), m
-		for _, x in { -HALF - 1, HALF + 1 } do
-			part(bridge, Vector3.new(1.4, 26, 1.4), CFrame.new(x, 13, -30), Color3.fromRGB(90, 92, 98), Enum.Material.Metal)
-		end
-		part(bridge, Vector3.new(HALF * 2 + 4, 1.6, 1.6), CFrame.new(0, 26, -30), Color3.fromRGB(90, 92, 98), Enum.Material.Metal)
-		local names = { "DOWNTOWN", "HARBOR TUNNEL", "AIRPORT" }
-		for i, x in { -17, 17 } do
-			local sign = part(bridge, Vector3.new(24, 9, 0.4), CFrame.new(x, 24.4, -28.8), Color3.fromRGB(12, 92, 58), Enum.Material.SmoothPlastic)
-			local gui = Instance.new("SurfaceGui")
-			gui.Face, gui.SizingMode, gui.PixelsPerStud, gui.LightInfluence, gui.Brightness = Enum.NormalId.Back, Enum.SurfaceGuiSizingMode.PixelsPerStud, 20, 0, 0.9
-			gui.Parent = sign
-			local text = Instance.new("TextLabel")
-			text.Size, text.BackgroundTransparency, text.TextScaled = UDim2.fromScale(1, 1), 1, true
-			text.FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Bold)
-			text.TextColor3, text.Text = Color3.new(1, 1, 1), names[(seed // 4 + i) % #names + 1] .. "\n" .. (if i == 1 then "↑      ↑" else "EXIT ONLY  ↗")
-			text.Parent = gui
-		end
-	end
-	local signs = m:FindFirstChild("Signs")
-	if signs and signs:IsA("Model") then
-		signs.WorldPivot = CFrame.new()
-	end
-	m.WorldPivot = CFrame.new()
-	return m
-end
-
-function World:Put(segment: any)
-	segment.model:PivotTo(self:At(segment.index * SEGMENT, 0))
-	local signs = segment.signs or segment.model:FindFirstChild("Signs")
-	if signs then
-		segment.signs = signs
-		signs:PivotTo(self:At(segment.index * SEGMENT, 0))
-		signs.Parent = if segment.index == self.bare then nil else segment.model
-	end
-end
-
--- Keeps road under and ahead of `s`; at most one piece moves a frame.
-function World:Road(s: number)
-	local first = math.floor(s / SEGMENT) - BEHIND
-	for _, segment in self.segments do
-		if segment.index < first then
-			segment.index += SEGMENTS
-			self:Put(segment)
-			return
-		end
-	end
+-- Room for traffic here? Not on the ramp or through the slide.
+function World:Open(s: number): boolean
+	local m = self.marks
+	return s < m.exit - 350 or s > m.down + 420 and s < m.drift - 420 or s > m.avenue + 380 and s < m.plaza - 520
 end
 
 local function rooted(model: Model, road: CFrame): (BasePart, CFrame, BasePart?, CFrame?)
@@ -374,8 +274,11 @@ end
 
 function World:Step(dt: number, playerS: number)
 	dt *= self.scale
-	self:Road(playerS)
-	self:Far(playerS)
+	local m = self.marks
+	local edge = if playerS < m.exit then 38.4 elseif playerS < m.turn then 60 elseif playerS < m.down then 30.5 elseif playerS < m.drift + 200 then 30.4 elseif playerS < m.avenue then 60 else 27
+	for side, rail in self.rails do
+		rail.CFrame = self:At(playerS + 40, side * edge, 5)
+	end
 	if dt <= 0 or self.film then
 		return -- in a film the timeline places everything
 	end
@@ -401,93 +304,6 @@ function World:Step(dt: number, playerS: number)
 			self:Remove(car)
 		end
 	end
-end
-
--- A second city far behind the first: tall, hazy, barely moving, so the road goes somewhere.
-function World:Skyline()
-	local rng = Random.new(77)
-	local m = Instance.new("Model")
-	for k = 0, 33 do
-		local side = if k % 2 == 0 then -1 else 1
-		local near = (k // 2) / 16 -- 0 straight ahead .. 1 far out to the side
-		local w, h = rng:NextNumber(90, 190), rng:NextNumber(260, 620) * (1.15 - 0.45 * near)
-		local at = CFrame.new(side * (70 + near * 1500 + rng:NextNumber(0, 60)), h / 2 - 60, -2100 - rng:NextNumber(0, 500) + near * 700)
-		part(m, Vector3.new(w, h, 60), at, Color3.fromRGB(26, 32, 50), Enum.Material.SmoothPlastic)
-		for _ = 1, 9 do
-			local lit = if rng:NextNumber() < 0.75 then Color3.fromRGB(255, 206, 140) else Color3.fromRGB(140, 190, 255)
-			part(m, Vector3.new(rng:NextNumber(0.1, 0.8) * w, 2.6, 0.5), at * CFrame.new(rng:NextNumber(-0.1, 0.1) * w, rng:NextNumber(-0.3, 0.47) * h, 30.4), lit:Lerp(Color3.new(), rng:NextNumber(0.3, 0.65)), Enum.Material.Neon)
-		end
-		if h > 480 then
-			part(m, Vector3.new(4, 4, 4), at * CFrame.new(0, h / 2 + 4, 0), Color3.fromRGB(255, 40, 30), Enum.Material.Neon)
-		end
-	end
-	m.WorldPivot = CFrame.new()
-	m.Parent = self.folder
-	self.skyline, self.skylineAt = m, -1e9
-end
-
-function World:Far(s: number)
-	if math.abs(s - self.skylineAt) > 40 then
-		self.skylineAt = s
-		self.skyline:PivotTo(self:At(s, 0))
-	end
-end
-
--- A tunnel over the road from s0 to s1: walls, a lit ceiling, a mouth at each end.
-function World:Tunnel(s0: number, s1: number): Model
-	local m = Instance.new("Model")
-	local long, mid = s1 - s0, (s0 + s1) / 2
-	local tile, dark = Color3.fromRGB(150, 146, 128), Color3.fromRGB(52, 54, 60)
-	local real = false
-	for k = 0, math.ceil(long / 100) - 1 do
-		local bore = kit(m, "Tunnel", "TunnelSegment", self:At(s0 + 50 + k * 100, 0))
-		real = real or bore ~= nil
-		local lights = bore and bore:FindFirstChild("Lights", true)
-		if lights and lights:IsA("BasePart") then
-			lights.Material, lights.Color = Enum.Material.Neon, Color3.fromRGB(255, 220, 160)
-		end
-	end
-	for _, side in { -1, 1 } do
-		if not real then
-			part(m, Vector3.new(3, 19, long), self:At(mid, side * (HALF - 3), 9.5), tile, Enum.Material.SmoothPlastic).Reflectance = 0.06
-		end
-		part(m, Vector3.new(320, 90, long), self:At(mid, side * (HALF + 170), 40), Color3.fromRGB(26, 28, 34), Enum.Material.Concrete)
-	end
-	if not real then
-		part(m, Vector3.new(HALF * 2, 3, long), self:At(mid, 0, 20.5), dark, Enum.Material.Concrete)
-	end
-	part(m, Vector3.new(HALF * 2 + 24, 58, long), self:At(mid, 0, 57), Color3.fromRGB(26, 28, 34), Enum.Material.Concrete)
-	for s = s0 + 16, s1 - 8, 32 do
-		for _, x in { -15, 15 } do
-			local lamp = part(m, Vector3.new(2, 0.3, 13), self:At(s, x, if real then 24 else 18.8), Color3.fromRGB(255, 226, 176), Enum.Material.Neon)
-			lamp.Transparency = if real then 1 else 0
-			if (s - s0) % 64 < 32 then
-				local light = Instance.new("SurfaceLight")
-				light.Face, light.Range, light.Angle, light.Brightness = Enum.NormalId.Bottom, 34, 150, 0.55
-				light.Color, light.Shadows, light.Parent = Color3.fromRGB(255, 214, 160), false, lamp
-			end
-		end
-	end
-	for _, s in { s0, s1 } do
-		part(m, Vector3.new(HALF * 2 + 24, 6, 3), self:At(s, 0, 27), Color3.fromRGB(96, 98, 104), Enum.Material.Concrete)
-		part(m, Vector3.new(HALF * 2 - 6, 0.5, 0.4), self:At(s, 0, 24.6) * CFrame.new(0, 0, if s == s0 then 1.8 else -1.8), Color3.fromRGB(255, 120, 40), Enum.Material.Neon)
-	end
-	m.Parent = self.folder
-	return m
-end
-
--- A road crossing overhead.
-function World:Overpass(s: number): Model
-	local m = Instance.new("Model")
-	part(m, Vector3.new(420, 5, 46), self:At(s, 0, 27), Color3.fromRGB(74, 76, 82), Enum.Material.Concrete)
-	for _, z in { -23, 23 } do
-		part(m, Vector3.new(420, 4, 1.4), self:At(s, 0, 31) * CFrame.new(0, 0, z), Color3.fromRGB(100, 102, 108), Enum.Material.Concrete)
-	end
-	for _, x in { -HALF - 6, HALF + 6 } do
-		part(m, Vector3.new(6, 25, 30), self:At(s, x, 12.5), Color3.fromRGB(84, 86, 92), Enum.Material.Concrete)
-	end
-	m.Parent = self.folder
-	return m
 end
 
 -- Air support: the police helicopter with a searchlight that follows `aim`.
@@ -548,7 +364,7 @@ end
 -- Parked police across the road with one lane left open; returns the cars.
 function World:Block(s: number, openLane: number): { Car }
 	local list = {}
-	for lane, x in World.LANES do
+	for lane, x in self:Lanes(s) do
 		if lane ~= openLane then
 			local car = self:Add("Police", s + (lane % 2) * 7, x, 0, "block")
 			if car then

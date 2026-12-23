@@ -22,7 +22,6 @@ function Film.Run(ctx: any): any
 		return film:Story(t)
 	end
 	local nitroW = W(NITRO_T)
-	world.bare = 28 -- no sign bridge behind the first words
 
 	---------------------------------------------------------------- where everything is
 	local function zedS(w: number): number
@@ -43,7 +42,7 @@ function Film.Run(ctx: any): any
 	end
 	-- Traffic: { story time we pass it, x, kind, mph }.
 	local PASS = {
-		{ 8.5, 7, "Sedan", 58 }, { 9.7, 21, "SUV", 56 }, { 11.3, 7, "Hatchback", 60 }, { 12.95, -7.6, "SUV", 57 }, { 14.1, -7, "Sedan", 60 }, { 14.9, 21, "BoxTruck", 54 },
+		{ 8.5, 7, "Sedan", 58 }, { 9.7, 21, "SUV", 56 }, { 11.3, 7, "Hatchback", 60 }, { 12.95, -7.6, "SUV", 57 }, { 14.1, -7, "Sedan", 60 }, { 14.9, -21, "BoxTruck", 54 },
 		{ gapW, -8.35, "BoxTruck", 60 }, { gapW, 8.35, "BoxTruck", 60 },
 		{ gapW + 1.6, 7, "Sedan", 57 }, { gapW + 1.9, -21, "SUV", 55 }, { gapW + 3.3, -7, "Hatchback", 58 }, { gapW + 3.6, 21, "Sedan", 56 },
 		{ gapW + 5.2, 7, "SUV", 58 }, { gapW + 6.1, -21, "Sedan", 55 }, { gapW + 8.3, 14.5, "Sedan", 58 }, { gapW + 9, -15, "SUV", 57 },
@@ -100,9 +99,7 @@ function Film.Run(ctx: any): any
 	end
 
 	---------------------------------------------------------------- the set
-	local tunnel = world:Tunnel(zedS(W(31.25)), zedS(W(33.5)))
 	local bridge = zedS(W(26.75))
-	local overpass = world:Overpass(bridge)
 	local cops = ctx.cops
 	while #cops < 4 do
 		local c = world:Add("Police", -400, 0, 0)
@@ -132,7 +129,7 @@ function Film.Run(ctx: any): any
 		local rpm, gear = revs(now)
 		return {
 			cf = world:At(zedS(w), zedX(w), ctx.height) * CFrame.Angles(0, turn(zedX, w, v), 0),
-			velocity = ctx.origin.LookVector * v * math.max(film:Speed(now), 0.02),
+			velocity = world:Dir(zedS(w)) * v * math.max(film:Speed(now), 0.02),
 			rpm = rpm, gear = gear, throttle = 1,
 		}
 	end
@@ -218,7 +215,7 @@ function Film.Run(ctx: any): any
 	end)
 	film:Shot(25.9, function(_u, t, w) -- from the bridge, long lens, then under our feet
 		local past = math.clamp((t - 26.45) / 0.5, 0, 1)
-		return { eye = P(bridge - 27, 3, 33), look = P(math.min(zedS(w), bridge - 33), zedX(w), 2), fov = 24 + 34 * past, shake = 0.2 }
+		return { eye = P(bridge - 27, 3, 30), look = P(math.min(zedS(w), bridge - 33), zedX(w), 2), fov = 24 + 34 * past, shake = 0.2 }
 	end)
 	local wallS = zedS(W(27.75))
 	film:Shot(27, function(_u, _t, w) -- bolted to the barrier
@@ -333,10 +330,10 @@ function Film.Run(ctx: any): any
 	film:Cue(29.95, function()
 		score:Hit("whoosh_fast", 1, 0.95)
 	end)
-	film:Cue(31.2, function()
+	film:Cue(31.7, function()
 		ctx.echo(true)
 	end)
-	film:Cue(33.5, function()
+	film:Cue(37.9, function()
 		ctx.echo(false)
 	end, true)
 	film:Cue(33.6, function()
@@ -441,10 +438,6 @@ function Film.Run(ctx: any): any
 		end
 	end
 	frame = { eye = P(s - 21, x, 7.5), look = P(s + 30, x, 3), fov = 72, shake = 0.08, light = 1.1 }
-	task.delay(6, function()
-		tunnel:Destroy()
-		overpass:Destroy()
-	end)
 	return { skipped = not played, film = film }
 end
 

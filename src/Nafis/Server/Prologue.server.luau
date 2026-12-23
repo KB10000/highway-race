@@ -1,7 +1,7 @@
 --!strict
--- The opening for new players (Client/Prologue): a police chase that teaches cutting up, on a
--- stretch of road of their own far from the map. Everything they see there (road, traffic, police)
--- lives on their own client; the server only hands out the loaner car and a free stretch, and takes
+-- The opening for new players (Client/Prologue): a police chase that teaches cutting up, on the
+-- real beltway and into the city. The traffic and police in it live on their own client, and
+-- nobody else sees their car (Opening/Alone); the server only hands out the loaner car and a free stretch, and takes
 -- them back to the menu afterwards. It pays nothing, so there is nothing to cheat for.
 --   attributes on the player: PrologueOffer (brand new: play it instead of opening the menu),
 --   Prologue (in it now), PrologueAt (CFrame of the start), PrologueOver (just finished).
@@ -10,9 +10,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local PlayerData = require(script.Parent.PlayerData)
+local PrologueRoute = require(script.Parent.PrologueRoute)
 
-local ORIGIN = Vector3.new(40000, 600, 0) -- far outside the map and the beltway
-local SPACING = 1600 -- studs between two players' stretches
+local SPACING = 60 -- studs between two players starting at the same time
 local MAX_SECONDS = 20 * 60
 
 local remote = Instance.new("RemoteEvent")
@@ -43,7 +43,17 @@ local function start(player: Player)
 		slot += 1
 	end
 	slots[slot], slotOf[player] = player, slot
-	player:SetAttribute("PrologueAt", CFrame.new(ORIGIN + Vector3.new(slot * SPACING, 0, 0)))
+	local at = PrologueRoute.Start - slot * SPACING
+	player:SetAttribute("PrologueAt", Contract.Highway.FrameAt(at, 0) * CFrame.new(0, 3, 0))
+	task.spawn(function()
+		remote:FireClient(player, "Route", PrologueRoute.Get())
+	end)
+	pcall(function()
+		player:RequestStreamAroundAsync(Contract.Highway.Point(PrologueRoute.Start + 300, 0), 4)
+	end)
+	if slotOf[player] ~= slot then
+		return
+	end
 	player:SetAttribute("PrologueOffer", nil)
 	player:SetAttribute("PrologueOver", nil)
 	player:SetAttribute("Prologue", true)

@@ -3,6 +3,7 @@
 -- a hard cut to nothing; the title; and the garage where it really begins.
 local Cinema = script.Parent.Parent:WaitForChild("Cinema")
 local Timeline = require(Cinema:WaitForChild("Timeline")) :: any
+local Screen = require(script.Parent:WaitForChild("Screen")) :: any
 local StarterGarage = require(script.Parent:WaitForChild("StarterGarage")) :: any
 
 local Ending = {}
@@ -19,7 +20,120 @@ local function smoke(parent: BasePart, at: Vector3, size: number): ParticleEmitt
 	return p
 end
 
+-- However it ended: what they say, and how the car stands.
+local HOW: { [string]: { line: string, voice: string, yaw: number, smoke: number } } = {
+	wreck = { line = "Suspect vehicle is disabled. Roll an ambulance.", voice = "2", yaw = 118, smoke = 3.4 },
+	boxed = { line = "Dispatch, suspect in custody.", voice = "2", yaw = 24, smoke = 1.2 },
+	spikes = { line = "He's stopped at the plaza. Suspect in custody.", voice = "3", yaw = 9, smoke = 1.8 },
+	lost = { line = "Dispatch, suspect in custody.", voice = "4", yaw = 0, smoke = 0.7 },
+}
+
+-- He lost them. Lights off by the kerb while they scream past; silence; and then the sky finds him.
+-- Leaves the car standing where Capture carries on.
+function Ending.Hide(ctx: any, result: any)
+	local world, screen, score, hook, where, car, body = ctx.world, ctx.screen, ctx.score, ctx.hook, ctx.where, ctx.car, ctx.body
+	hook.minSpeed, hook.limit, hook.onHit = nil, nil, function()
+		return "ignore"
+	end
+	ctx.hud(false)
+	ctx.glow = 0
+	screen:Clock(nil)
+	screen:Bars(true, 0.8)
+	score:Intensity(1, 1.5)
+	world:Clear(true)
+	world.film = true
+	local s0, x0 = where.s, where.x
+	local v0 = math.clamp(body.AssemblyLinearVelocity.Magnitude, 90, 230)
+	local STOP = 3.4
+	local kerb = world:Half(s0) + 1.5
+	local now = 0
+	local function at(t: number): (number, number, number)
+		local k = math.clamp(t / STOP, 0, 1)
+		return s0 + v0 * STOP * (k - k * k / 2), x0 + (kerb - x0) * k * k * (3 - 2 * k), v0 * (1 - k)
+	end
+	local endS = at(STOP)
+	hook.drive = function(_dt: number)
+		local s, x, v = at(now)
+		return { cf = world:At(s, x, ctx.height), velocity = world:Dir(s) * v, rpm = math.max(0.14, 0.5 * v / v0), gear = if v > 90 then 3 else 1, throttle = 0 }
+	end
+	hook.frozen = false
+	local heli = result.heli
+	if heli then
+		heli:Fly(world:At(endS - 900, 60, 190).Position, world:At(endS - 900, 0, 0).Position, world:Dir(s0))
+	end
+	local P = function(ds: number, dx: number, y: number): Vector3
+		return world:At(endS + ds, kerb + dx, y).Position
+	end
+	local film = Timeline.new()
+	film:Shot(0, function(_u, t)
+		local s, x = at(t)
+		return { eye = world:At(s + 24, x - 11, 2).Position, look = world:At(s, x, 2.6).Position, fov = 44, shake = 0.2 }
+	end)
+	film:Shot(3.3, function(u) -- from the back seat: the street, the mirror, holding your breath
+		return { eye = ctx.cabin(0.25, 4.25, 2.3 - 0.3 * u), look = ctx.cabin(-1.1, 3.9, -6), fov = 58, shake = 0.03 }
+	end, { inside = true })
+	film:Shot(7.4, function(u) -- nothing. A parked car on an empty street
+		return { eye = P(46 - 3 * u, -17, 2.2), look = P(0, 0, 3), fov = 34, shake = 0.08 }
+	end)
+	film:Shot(10.6, function(u)
+		return { eye = P(15 - 2 * u, -9, 1.4), look = P(0, 0, 4 + 5 * u), fov = 46 + 8 * u, shake = 0.3 }
+	end)
+	film:Cue(3.1, function()
+		score:Intensity(0, 1.2)
+		score:Loop("heart", 0.7, 0.6)
+		car:SetAttribute("EngineOff", true)
+	end, true)
+	film:Cue(7.5, function()
+		score:Loop("heart", 0.35, 1.5)
+		ctx.say("Negative. He's gone.", "3")
+	end)
+	film:Cue(10.6, function()
+		score:Loop("heart", 0, 0.1)
+		score:Hit("impact", 1.2)
+		score:Loop("heli", 0.8, 0.1)
+		ctx.lens:Kick(0.6)
+		ctx.say("Air One. There he is.", "4")
+	end, true)
+	local inside = false
+	local shotNow: any, uNow, tNow = nil, 0, 0
+	ctx.lens.source = function()
+		return if shotNow then shotNow.fn(uNow, tNow, tNow) else nil
+	end
+	screen.skip.Visible = true
+	ctx.onSkip(function()
+		film:Skip()
+	end)
+	film:Play(12.6, function(t: number, _w: number, shot: any, u: number)
+		now = t
+		local s, x = at(t)
+		where.s, where.x = s, x
+		body.CFrame = world:At(s, x, ctx.height)
+		for i, cop in ctx.cops do -- past, flat out, and gone
+			world:Set(cop, endS - 330 - i * 34 + 215 * math.max(t - 3.4, 0), if i % 2 == 0 then -9 else 1, 215)
+		end
+		if heli then
+			local k = math.clamp((t - 9.2) / 1.6, 0, 1)
+			k = k * k * (3 - 2 * k)
+			local aim = world:At(endS - 160 * (1 - k), kerb * k, 0).Position
+			heli:Fly(world:At(endS - 420 + 360 * k, 40 - 24 * k, 150 - 80 * k).Position, if t < 10.6 then aim + Vector3.new(0, -400, 0) else aim, world:Dir(endS))
+		end
+		if shot then
+			if (shot.options.inside == true) ~= inside then
+				inside = shot.options.inside == true
+				ctx.inside(inside)
+			end
+			shotNow, uNow, tNow = shot, u, t
+		end
+	end)
+	where.s, where.x = endS, kerb
+	ctx.inside(false)
+	now = STOP
+	world.film = false
+	result.still = true
+end
+
 function Ending.Capture(ctx: any, result: any)
+	local how = HOW[result.how] or HOW.boxed
 	local world, screen, score, hook, where, car, body = ctx.world, ctx.screen, ctx.score, ctx.hook, ctx.where, ctx.car, ctx.body
 	hook.minSpeed, hook.onHit = nil, function()
 		return "ignore"
@@ -45,25 +159,42 @@ function Ending.Capture(ctx: any, result: any)
 		t += dt
 		follow = follow:Lerp(body.Position, math.min(dt * 7, 1))
 		local k = 1 - (1 - math.clamp(t / 0.9, 0, 1)) ^ 3
-		local goal = CFrame.lookAt(follow + ctx.origin:VectorToWorldSpace(Vector3.new(side * 17, 4.2 - t * 0.4, -13 + t * 4)), follow)
+		local goal = CFrame.lookAt(follow + world:At(where.s, 0, 0):VectorToWorldSpace(Vector3.new(side * 13, 4.2 - t * 0.4, -13 + t * 4)), follow)
 		local cf = start:Lerp(goal, k)
 		return { eye = cf.Position, look = cf.Position + cf.LookVector * 40, fov = fov + (46 - fov) * k, shake = 0.35 }
 	end
-	task.wait(1.9)
+	if not result.still then
+		task.wait(1.9)
+	end
 
 	------------------------------------------------------------------ at rest: placed, so it is always composed
-	local s, x = where.s, math.clamp(where.x, -16, 16)
+	local s, x = where.s, math.clamp(where.x, -math.min(16, world:Half(where.s) - 6), math.min(16, world:Half(where.s) - 6))
+	local wide = world:Half(s) + 2
 	world:Clear(true)
 	world.scale, world.film = 1, true
-	local yaw = math.rad(side * 24)
+	if result.still then
+		x = where.x
+	end
+	local yaw = math.rad(side * how.yaw)
 	hook.limit, hook.place = nil, nil
 	local rpm, thrown = 0.16, 0
 	hook.drive = function(_dt: number)
 		return { cf = world:At(s, x, ctx.height) * CFrame.Angles(0, yaw, 0), velocity = Vector3.zero, rpm = math.max(rpm, 0), gear = 1, throttle = thrown }
 	end
 	hook.frozen = false
-	local steam = smoke(body, Vector3.new(0, 1.4, -6.5), if result.how == "wreck" then 3.4 else 1.6)
+	local steam = smoke(body, Vector3.new(0, 1.4, -6.5), how.smoke)
 	local breath = smoke(body, Vector3.new(1.5, 0.3, 8.6), 0.9)
+
+	local fire: Instance? = nil
+	if result.how == "wreck" then
+		local a = Instance.new("Attachment")
+		a.Position, a.Parent = Vector3.new(0.6, 1.2, -6), body
+		local flames = Instance.new("Fire")
+		flames.Size, flames.Heat, flames.Color, flames.SecondaryColor, flames.Parent = 5, 7, Color3.fromRGB(255, 140, 50), Color3.fromRGB(120, 40, 20), a
+		local glow = Instance.new("PointLight")
+		glow.Color, glow.Range, glow.Brightness, glow.Shadows, glow.Parent = Color3.fromRGB(255, 130, 50), 24, 1.4, false, a
+		fire = a
+	end
 
 	-- Everybody arrives: each slides in from down the road to a place in the ring.
 	local ring = {
@@ -78,7 +209,7 @@ function Ending.Capture(ctx: any, result: any)
 	for i, cop in ctx.cops do
 		local place = ring[i]
 		if place then
-			arrive[i] = { from = -170 - i * 26, fromX = math.clamp(x + place[2] * 1.3, -28, 28), s = place[1], x = math.clamp(x + place[2], -31, 31), yaw = math.rad(place[3]), at = 0.1 + i * 0.32 }
+			arrive[i] = { from = if result.still then 190 + i * 26 else -170 - i * 26, fromX = math.clamp(x + place[2] * 1.3, -wide, wide), s = place[1], x = math.clamp(x + place[2], -wide, wide), yaw = math.rad(place[3]), at = 0.1 + i * 0.32 }
 			cop.model:SetAttribute("Braking", true)
 		else
 			world:Set(cop, s - 700, 0, 0)
@@ -106,7 +237,7 @@ function Ending.Capture(ctx: any, result: any)
 	-- Up, back, and away: how many of them it took.
 	film:Shot(8.4, function(u)
 		local k = u * u * (3 - 2 * u)
-		return { eye = P(-20 - 62 * k, side * (6 + 26 * k), 4 + 66 * k), look = P(4 + 8 * k, 0, 3 - 2 * k), fov = 50, shake = 0.16 }
+		return { eye = P(-20 - 62 * k, side * (6 + (if wide < 20 then 10 else 26) * k), 4 + 66 * k), look = P(4 + 8 * k, 0, 3 - 2 * k), fov = 50, shake = 0.16 }
 	end)
 	film:Cue(2.9, function()
 		ctx.duck(0.8)
@@ -125,7 +256,7 @@ function Ending.Capture(ctx: any, result: any)
 		ctx.duck(0.35)
 	end)
 	film:Cue(10, function()
-		ctx.say("Dispatch, suspect in custody.", "2")
+		ctx.say(how.line, how.voice)
 		ctx.duck(0.15)
 		score:Loop("heli", 0.25, 2.5)
 	end)
@@ -151,12 +282,12 @@ function Ending.Capture(ctx: any, result: any)
 			local a = arrive[i]
 			if a then
 				local k = 1 - (1 - math.clamp((now + 0.9 - a.at) / 2.1, 0, 1)) ^ 2.6
-				world:Set(cop, s + a.from + (a.s - a.from) * k, a.fromX + (a.x - a.fromX) * k, 0, a.yaw * k ^ 3)
+				world:Set(cop, s + a.from + (a.s - a.from) * k, a.fromX + (a.x - a.fromX) * k, 0, (if result.still then math.pi * (1 - k) else 0) + a.yaw * k ^ 3)
 			end
 		end
 		if heli then
 			local spin = now * 0.22
-			heli:Fly(P(-16 + 34 * math.sin(spin), 34 * math.cos(spin), 58), P(4 * math.sin(now * 0.9), 5 * math.cos(now * 0.7), 0), ctx.origin.LookVector:Lerp(ctx.origin.RightVector, 0.5))
+			heli:Fly(P(-16 + 34 * math.sin(spin), 34 * math.cos(spin), 58), P(4 * math.sin(now * 0.9), 5 * math.cos(now * 0.7), 0), world:Dir(s))
 		end
 		if shot then
 			if (shot.options.inside == true) ~= inside then
@@ -175,6 +306,9 @@ function Ending.Capture(ctx: any, result: any)
 	ctx.inside(false)
 	steam:Destroy()
 	breath:Destroy()
+	if fire then
+		fire:Destroy()
+	end
 end
 
 function Ending.Title(ctx: any)
@@ -192,12 +326,41 @@ function Ending.Title(ctx: any)
 	end
 	wait(2) -- nothing at all
 	score:Wake()
+	-- Behind the letters, once they have landed: the place they were caught, from high above, and the
+	-- camera lifting slowly off the blue lights to the city that will still be there tomorrow.
+	local where, world = ctx.where, ctx.world
+	local seen = world ~= nil and ctx.alive()
+	if seen then
+		local s, x = where.s, where.x
+		local city = Vector3.new(6000, 420, -15000)
+		local low, high = world:At(s - 74, x + 20, 58).Position, world:At(s - 210, x + 34, 150).Position
+		local from = world:At(s + 6, x, 0).Position
+		local flat = (city - high) * Vector3.new(1, 0, 1)
+		local to = if flat.Magnitude > 900 then city else high + world:Dir(s) * 900 + Vector3.new(0, 40, 0)
+		local t = 0
+		ctx.lens.source = function(dt: number)
+			t += dt
+			local k = math.clamp((t - 0.6) / 9.5, 0, 1)
+			k = k * k * (3 - 2 * k)
+			local eye = low:Lerp(high, k)
+			local a, z = (from - eye).Unit, (to - eye).Unit
+			return { eye = eye, look = eye + a:Lerp(z, k).Unit * 100, fov = 58 - 6 * k, shake = 0.12, light = 0 }
+		end
+	end
 	local away = screen:Reveal("UNTITLED HIGHWAY", "DON'T GET CAUGHT.", ctx.calm, function()
 		score:Play("title", 1.2, 0) -- its first sample is the hit
 	end)
+	if seen then
+		task.delay(1.2, function()
+			if not skipped then
+				Screen.Tween(screen.black, 2.6, { BackgroundTransparency = 0.42 }, Enum.EasingStyle.Sine)
+			end
+		end)
+	end
 	wait(1.6)
 	screen.skip.Visible = true
 	wait(7.2) -- the theme, its answer on the tagline, and the tail
+	Screen.Tween(screen.black, 1.6, { BackgroundTransparency = 0 }, Enum.EasingStyle.Sine)
 	away(1.8)
 	score:Stop("title", 5)
 	wait(2.2)
@@ -216,7 +379,7 @@ function Ending.Garage(ctx: any, ready: () -> boolean)
 			t += task.wait()
 		end
 	end
-	local garage = StarterGarage.Build(ctx.origin * CFrame.new(0, -260, 0))
+	local garage = StarterGarage.Build(CFrame.new(41600, 340, 0))
 	score:Play("garage", 0.85, 3)
 	local first = screen:Say("THEY TOOK YOUR CAR.")
 	wait(2.5)

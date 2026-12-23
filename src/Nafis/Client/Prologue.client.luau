@@ -27,6 +27,7 @@ local Screen = require(Opening:WaitForChild("Screen")) :: any
 local Film = require(Opening:WaitForChild("Film")) :: any
 local Lessons = require(Opening:WaitForChild("Lessons")) :: any
 local Pursuit = require(Opening:WaitForChild("Pursuit")) :: any
+local Alone = require(Opening:WaitForChild("Alone")) :: any
 local Ending = require(Opening:WaitForChild("Ending")) :: any
 
 local player = Players.LocalPlayer
@@ -46,6 +47,29 @@ for _, car in CollectionService:GetTagged(Contract.Tags.PlayerCar) do
 	name(car)
 end
 CollectionService:GetInstanceAddedSignal(Contract.Tags.PlayerCar):Connect(name)
+
+-- Somebody else's prologue runs on this same road, in a world of its own: their loaner isn't here.
+local function notHere(car: Instance)
+	if car:GetAttribute("Loaner") and car:GetAttribute(Contract.Attributes.OwnerUserId) ~= player.UserId then
+		Alone.Ghost(car)
+		local owner = Players:GetPlayerByUserId(car:GetAttribute(Contract.Attributes.OwnerUserId) or 0)
+		local character = owner and owner.Character
+		if character then
+			Alone.Ghost(character) -- goes with that character: they respawn when it is over
+		end
+	end
+end
+for _, car in CollectionService:GetTagged(Contract.Tags.PlayerCar) do
+	notHere(car)
+end
+CollectionService:GetInstanceAddedSignal(Contract.Tags.PlayerCar):Connect(notHere)
+
+local route: any = nil
+remote.OnClientEvent:Connect(function(what: string, payload: any)
+	if what == "Route" then
+		route = payload
+	end
+end)
 
 local running = false
 
@@ -168,6 +192,7 @@ local function play()
 
 	local world: any = nil
 	local finished = false -- the server has been told
+	local told = false -- the title has been shown
 	local function home(): boolean
 		return player:GetAttribute("InMenu") == true and player:GetAttribute("Prologue") == nil and player.PlayerGui:FindFirstChild("MainMenu") ~= nil
 			or player:GetAttribute("InMenu") == true and player:GetAttribute("Prologue") == nil and finished
@@ -183,8 +208,13 @@ local function play()
 	local ok, problem = pcall(function()
 		remote:FireServer("Start")
 		local car, body = loaner(25)
-		local origin = player:GetAttribute("PrologueAt") :: CFrame
-		world = World.new(origin)
+		local asked = os.clock()
+		while not route and os.clock() - asked < 12 do
+			task.wait(0.05)
+		end
+		assert(route, "the road never came")
+		world = World.new(route)
+		table.insert(undo, Alone.Start(car, world.folder))
 		table.insert(undo, function()
 			world:Destroy()
 		end)
@@ -206,7 +236,7 @@ local function play()
 		local ctx: any
 		ctx = {
 			beam = 0.5, glow = 1.5,
-			world = world, car = car, body = body, origin = origin, screen = screen, score = score, lens = lens, hook = hook, cops = cops, where = where,
+			world = world, car = car, body = body, screen = screen, score = score, lens = lens, hook = hook, cops = cops, where = where,
 			height = body.Size.Y / 2 + 0.05, studs = STUDS, lanes = World.LANES, half = World.HALF_WIDTH, accent = Screen.ACCENT, calm = calm,
 			alive = function()
 				return alive and body.Parent ~= nil
@@ -267,23 +297,42 @@ local function play()
 			end,
 			addCop = function(behind: number): any
 				local side = if #cops % 2 == 0 then 1 else -1
-				local cop = world:Add("Police", where.s - behind, math.clamp(where.x + side * 9, -26, 26), 112)
+				local cop = world:Add("Police", where.s - behind, math.clamp(where.x + side * 9, -world:Half(where.s - behind), world:Half(where.s - behind)), 112)
 				if cop then
 					table.insert(cops, cop)
 				end
 				return cop
 			end,
+			-- Two rear tyres letting go; call it with true / false.
+			tyreSmoke = function(): (boolean) -> ()
+				local list = {}
+				for _, x in { -3.2, 3.2 } do
+					local a = Instance.new("Attachment")
+					a.Position, a.Parent = Vector3.new(x, -body.Size.Y / 2, 5.4), body
+					local p = Instance.new("ParticleEmitter")
+					p.Texture, p.Rate, p.Lifetime, p.Speed, p.Enabled = "rbxasset://textures/particles/smoke_main.dds", 46, NumberRange.new(0.7, 1.5), NumberRange.new(2, 6), false
+					p.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.6), NumberSequenceKeypoint.new(1, 9) })
+					p.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 1) })
+					p.Color, p.LightInfluence, p.Parent = ColorSequence.new(Color3.fromRGB(150, 152, 160)), 0.8, a
+					table.insert(list, p)
+				end
+				return function(on: boolean)
+					for _, p in list do
+						p.Enabled = on
+					end
+				end
+			end,
 			spikes = function(s: number)
 				local strip = Instance.new("Part")
 				strip.Anchored, strip.CanCollide, strip.CanTouch, strip.CanQuery = true, false, false, false
-				strip.Size, strip.CFrame = Vector3.new(74, 0.25, 2.2), world:At(s, 0, 0.13)
+				strip.Size, strip.CFrame = Vector3.new(world:Half(s) * 2 + 12, 0.25, 2.2), world:At(s, 0, 0.13)
 				strip.Color, strip.Material, strip.Parent = Color3.fromRGB(28, 28, 30), Enum.Material.DiamondPlate, world.folder
 				for i = -9, 9 do
 					local flare = strip:Clone()
-					flare.Size, flare.CFrame = Vector3.new(0.4, 0.4, 1.6), world:At(s - 6, i * 4, 0.3)
+					flare.Size, flare.CFrame = Vector3.new(0.4, 0.4, 1.6), world:At(s - 6, i * (world:Half(s) + 5) / 9, 0.3)
 					flare.Color, flare.Material, flare.Parent = Color3.fromRGB(255, 70, 40), Enum.Material.Neon, world.folder
 				end
-				world:Block(s + 230, 0)
+				world:Block(s + 210, 0)
 			end,
 		}
 
@@ -316,6 +365,13 @@ local function play()
 		local beat = RunService.PreRender:Connect(function(dt)
 			if not world.film then
 				where.s, where.x = world:Where(body.Position)
+				if RunService:IsStudio() then -- for test drivers (DevDrive)
+					local f = world.folder
+					f:SetAttribute("S", where.s)
+					f:SetAttribute("X", where.x)
+					f:SetAttribute("Dir", world:Dir(where.s))
+					f:SetAttribute("Lanes", table.concat(world:Lanes(where.s), ","))
+				end
 				gapNow += (gapWant - gapNow) * math.min(dt * 1.1, 1)
 				local speed = body.AssemblyLinearVelocity.Magnitude
 				car:SetAttribute("Speed", speed) -- on this client only: the server keeps no record of the loaner
@@ -340,7 +396,8 @@ local function play()
 						end
 						local gap = where.s - cop.s
 						cop.wantV = math.clamp(speed + (gap - want) * 1.7, 0, 175 * STUDS)
-						cop.wantX = math.clamp(x, -31, 31)
+						local half = world:Half(cop.s)
+						cop.wantX = math.clamp(x, -half, half)
 						if gap < 20 and gap > -10 and math.abs(cop.x - where.x) < 7.4 and not (boxing and i <= 3) then
 							cop.s, cop.v = where.s - 20, math.min(cop.v, speed) -- never through our bumper
 						end
@@ -407,29 +464,54 @@ local function play()
 			error("the car went away")
 		end
 		screen.skip.Text = "SKIP  ›"
+		if result.how == "lost" then
+			Ending.Hide(ctx, result)
+		end
 		Ending.Capture(ctx, result)
 		player:SetAttribute("PrologueSeconds", math.floor(result.seconds))
 
 		---------------------------------------------------------------- 5. black, the title, the garage
-		alive = false
-		lens.source = function() -- black: nobody sees the menu load behind it
-			return { eye = origin.Position + Vector3.new(0, 900, 0), look = origin.Position + Vector3.new(0, 1900, 1), fov = 50, shake = 0 }
-		end
-		goHome()
-		ctx.origin = origin
 		Ending.Title(ctx)
-		local garage = Ending.Garage(ctx, home)
+		told = true
+	end)
+	if not ok then
+		warn(`[Prologue] {problem}`)
+	end
+	-- Whatever happened out there, a reset or a fault included, it ends the same way: the title,
+	-- what was lost, and the garage.
+	alive = false
+	screen.black.BackgroundTransparency = 0
+	screen:Lesson(nil)
+	screen:Clock(nil)
+	screen:Dash(false)
+	screen:Bars(false, 0)
+	lens.source = function() -- black: nobody sees the menu load behind it
+		return { eye = Vector3.new(41600, 1400, 0), look = Vector3.new(41600, 2400, 1), fov = 50, shake = 0 }
+	end
+	goHome()
+	local ended, fault = pcall(function()
+		local after = {
+			screen = screen, score = score, lens = lens, calm = calm,
+			alive = function()
+				return false
+			end,
+			onSkip = function(fn: () -> ())
+				skipped, skipNow = false, fn
+			end,
+		}
+		if not told then
+			score:Silence(0)
+			Ending.Title(after)
+		end
+		local garage = Ending.Garage(after, home)
 		-- Through black into the real garage: their first car.
 		screen:Black(true, 0.9)
 		task.wait(1)
 		garage:Destroy()
 	end)
-	alive = false
-	if not ok then
-		warn(`[Prologue] {problem}`)
-		screen.black.BackgroundTransparency = 0
+	if not ended then
+		warn(`[Prologue] {fault}`)
 	end
-	goHome()
 	local began = os.clock()
 	while not home() and os.clock() - began < 12 do
 		task.wait(0.1)
@@ -438,7 +520,7 @@ local function play()
 	restore()
 	score:Stop("garage", 4)
 	task.wait(0.4)
-	if ok and player:GetAttribute("InMenu") then
+	if player:GetAttribute("InMenu") then
 		player:SetAttribute("OpenPanel", "Garage")
 		task.delay(0.1, function()
 			player:SetAttribute("OpenPanel", nil)

@@ -282,7 +282,7 @@ function Lessons.Run(ctx: any)
 			local held = workspace.CurrentCamera.CFrame
 			ctx.lens.source = function(dt: number)
 				t += dt
-				local cf = held - world.origin.LookVector * (t * 150)
+				local cf = held - world:Dir(where.s) * (t * 150)
 				return { eye = cf.Position, look = cf.Position + cf.LookVector * 50, fov = 74 + 10 * t, shake = 0.3 }
 			end
 			task.wait(0.45)
