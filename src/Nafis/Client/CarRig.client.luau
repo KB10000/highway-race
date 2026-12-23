@@ -401,6 +401,15 @@ local function cockpit(state: State, dt: number, seated: boolean)
 	end
 
 	local panel = state.cockpit
+	-- The dash reads the same eased speed as the on-screen speedometer (Abdur/Client/Hud), so the
+	-- two never disagree.
+	local body = car.PrimaryPart
+	local velocity = if body then body.AssemblyLinearVelocity else Vector3.zero
+	local real = Contract.Units.StudsPerSecondToMph(Vector3.new(velocity.X, 0, velocity.Z).Magnitude)
+	panel.mph = (panel.mph or real) + (real - (panel.mph or real)) * math.min(dt * 12, 1)
+	if math.abs(real - panel.mph) < 0.5 then
+		panel.mph = real
+	end
 	panel.mirrors:Update(panel.cabin:Inside(), panel.cabin.Night)
 	panel.t += dt
 	if panel.t < COCKPIT_RATE then
@@ -415,7 +424,7 @@ local function cockpit(state: State, dt: number, seated: boolean)
 	local signal = tonumber(car:GetAttribute("RigSignal")) or 0
 	local blink = RigLights.blink(os.clock())
 	local damage = math.clamp((tonumber(car:GetAttribute("Damage")) or 0), 0, 1)
-	local mph = Contract.Units.StudsPerSecondToMph(math.abs(state.forward))
+	local mph = panel.mph
 	panel.screens[1]:Update({
 		Mph = mph, Rpm = rpm, Redline = C.Redline, Gear = gear, Nitro = nitro, Boost = state.boost,
 		Left = blink and (signal == -1 or signal == 2), Right = blink and (signal == 1 or signal == 2),

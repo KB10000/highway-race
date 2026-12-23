@@ -2,7 +2,7 @@
 -- Working mirrors for the car you sit in (data: rig.Mirrors). Each glass is a small screen showing
 -- copies of what is really behind you: the nearest cars, plus the biggest pieces of the street.
 -- The copies live in a world flipped left to right (x -> -x), so the picture is a true mirror image.
--- Cheap on purpose: few copies, no shadows, drawn 20 times a second, only in the inside views.
+-- Cheap on purpose: few copies, no shadows, drawn 15 times a second, only in the inside views.
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -11,8 +11,8 @@ local UserInputService = game:GetService("UserInputService")
 local M = {}
 M.__index = M
 
-local CARS, CAR_RANGE = 7, 260
-local STREET, STREET_RANGE = 70, 280
+local CARS, CAR_RANGE = 5, 220
+local STREET, STREET_RANGE = 28, 260
 local STREET_EVERY = 0.6
 
 -- The same place in the flipped world.
@@ -24,14 +24,15 @@ end
 local function plain(source: Instance): Model?
 	local out = Instance.new("Model")
 	for _, p in source:GetDescendants() do
-		if p:IsA("BasePart") and p.Transparency < 0.9 and p.Size.Magnitude > 0.8 then
+		if p:IsA("BasePart") and p.Transparency < 0.9 and p.Size.Magnitude > 2 then
 			local archivable = p.Archivable
 			p.Archivable = true
 			local copy = p:Clone()
 			p.Archivable = archivable
 			if copy then
+				copy.CastShadow = false
 				for _, child in copy:GetChildren() do
-					if not child:IsA("SurfaceAppearance") and not child:IsA("SpecialMesh") then
+					if not child:IsA("SpecialMesh") then
 						child:Destroy()
 					end
 				end
@@ -46,7 +47,7 @@ end
 function M.new(car: Model, rig: any, holder: BasePart)
 	local self = setmetatable({ Car = car, Holder = holder, Views = {}, Next = 0, NextStreet = 0 }, M) :: any
 	local small = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
-	self.Step = if small then 1 / 12 else 1 / 20
+	self.Step = if small then 1 / 10 else 1 / 15
 	for _, data in rig.Mirrors or {} do
 		if small and not data.Main then
 			continue
@@ -164,7 +165,7 @@ function M:Street(origin: CFrame)
 			if not copy and p.Archivable then
 				copy = p:Clone()
 				for _, child in copy:GetChildren() do
-					if not child:IsA("SpecialMesh") and not child:IsA("SurfaceAppearance") then
+					if not child:IsA("SpecialMesh") then
 						child:Destroy()
 					end
 				end

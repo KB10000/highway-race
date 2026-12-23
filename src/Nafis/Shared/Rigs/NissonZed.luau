@@ -134,7 +134,7 @@ return {
 		-- Soft light at night, only while you look from inside (it would shine through the body
 		-- outside): position, range, strength. "Ambient" ones take the player's colour.
 		Glow = {
-			{ At = Vector3.new(-1.43, 3.3, 0.3), Range = 6, Brightness = 1.3, Colour = rgb(190, 205, 235) },
+			{ At = Vector3.new(-1.43, 4.5, 1.1), Range = 6, Brightness = 1.3, Colour = rgb(190, 205, 235) },
 			{ At = Vector3.new(0.3, 3.3, 0.3), Range = 6, Brightness = 1.1, Colour = rgb(190, 205, 235) },
 			{ At = Vector3.new(1.7, 3.2, 0.3), Range = 5, Brightness = 0.8, Colour = rgb(190, 205, 235) },
 			{ At = Vector3.new(-1.5, 1.8, -1.8), Range = 5, Brightness = 1.6, Ambient = true },

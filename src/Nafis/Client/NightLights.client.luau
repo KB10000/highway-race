@@ -234,6 +234,10 @@ local function buildRig(car: Model, body: BasePart, head: BasePart, isMine: bool
 	local lowAttachment = attachmentAt(body, "NightHead", lampPos, forward, LOW_BEAM.pitch)
 	local low = spot(lowAttachment, "NightBeam")
 	low.Range, low.Angle, low.Brightness = LOW_BEAM.range, LOW_BEAM.angle, LOW_BEAM.brightness
+	-- Realistic lighting shows beams at full strength: other cars' headlights whited out your bumper.
+	if not isMine and Lighting.LightingStyle == Enum.LightingStyle.Realistic then
+		low.Brightness *= 0.4
+	end
 
 	-- Visible cone: a camera-facing ribbon from the lamps to the road ahead.
 	local roadY = -body.Size.Y / 2

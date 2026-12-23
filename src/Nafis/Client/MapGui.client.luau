@@ -1250,6 +1250,19 @@ local function bucketKey(x: number, z: number): string
 	return `{math.floor(x / BUCKET)},{math.floor(z / BUCKET)}`
 end
 
+-- A hidden piece still costs layout time every frame the map moves (7,500 of them were 16 ms a
+-- frame, profiled 2026-12-23), so out-of-range pieces leave the tree and come back when needed.
+local function showMini(item: Item, on: boolean)
+	local frame = item.frame
+	if frame.Visible ~= on then
+		frame.Visible = on
+	end
+	local parent = if on then miniWorld else nil
+	if frame.Parent ~= parent then
+		frame.Parent = parent
+	end
+end
+
 local function buildMini()
 	miniFrames = drawWorld(miniWorld, MINI_BASE, true)
 	table.clear(buckets)
@@ -1258,7 +1271,7 @@ local function buildMini()
 		local key = bucketKey(item.at.X, item.at.Y)
 		buckets[key] = buckets[key] or {}
 		table.insert(buckets[key], item)
-		item.frame.Visible = false
+		showMini(item, false)
 	end
 end
 
@@ -1278,7 +1291,7 @@ local function cullMini(at: Vector2, studsToPx: number)
 	for key in shownBuckets do
 		if not want[key] then
 			for _, item in buckets[key] or {} do
-				item.frame.Visible = false
+				showMini(item, false)
 			end
 			shownBuckets[key] = nil
 		end
@@ -1288,7 +1301,7 @@ local function cullMini(at: Vector2, studsToPx: number)
 		for _, item in buckets[key] or {} do
 			local d = (item.at - at).Magnitude * studsToPx
 			local h = item.half * studsToPx
-			item.frame.Visible = d - h < radius and d + h < radius + OVERHANG
+			showMini(item, d - h < radius and d + h < radius + OVERHANG)
 		end
 	end
 end
@@ -1893,6 +1906,7 @@ end
 
 local nextTry, nextCull, nextSpots = 0, 0, 0
 local miniZoom = 1
+local miniDrawn = { x = 1e9, y = 1e9, turn = 1e9, zoom = 0 } -- what the minimap last showed
 
 RunService.Heartbeat:Connect(function(dt)
 	local now = os.clock()
@@ -1940,11 +1954,20 @@ RunService.Heartbeat:Connect(function(dt)
 	local speed = if body then body.AssemblyLinearVelocity.Magnitude else 0
 	local target = math.clamp(1.15 - speed / 260, 0.5, 1.15)
 	miniZoom += (target - miniZoom) * math.min(dt * 2, 1)
-	miniScale.Scale = miniZoom
 	local s = MINI_BASE * miniZoom
 	local rel = (me - Vector2.new(B.x0, B.z0)) * s
-	miniWorld.Position = UDim2.fromOffset(-rel.X, -rel.Y)
-	miniRot.Rotation = -math.deg(yaw)
+	-- Every write lays the whole map out again: only when it would move by something you can see.
+	local turn = math.deg(yaw)
+	if
+		math.abs(rel.X - miniDrawn.x) + math.abs(rel.Y - miniDrawn.y) > 0.25
+		or math.abs(turn - miniDrawn.turn) > 0.3
+		or math.abs(miniZoom - miniDrawn.zoom) > 0.002
+	then
+		miniDrawn.x, miniDrawn.y, miniDrawn.turn, miniDrawn.zoom = rel.X, rel.Y, turn, miniZoom
+		miniScale.Scale = miniZoom
+		miniWorld.Position = UDim2.fromOffset(-rel.X, -rel.Y)
+		miniRot.Rotation = -turn
+	end
 	miniYou.Rotation = math.deg(carYaw - yaw)
 	local half = MINI_SIZE / 2
 	local northAngle = -yaw -- screen direction of world north
