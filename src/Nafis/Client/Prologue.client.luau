@@ -370,7 +370,8 @@ local function play()
 			world = world, car = car, body = body, screen = screen, score = score, lens = lens, hook = hook, cops = cops, where = where,
 			height = body.Size.Y / 2 + 0.05, studs = STUDS, lanes = World.LANES, half = World.HALF_WIDTH, accent = Screen.ACCENT, calm = calm,
 			alive = function()
-				return alive and body.Parent ~= nil
+				-- (the server can also call it off: then they are back in the menu)
+				return alive and body.Parent ~= nil and player:GetAttribute("InMenu") ~= true
 			end,
 			skipped = function()
 				return skipped
@@ -717,7 +718,7 @@ local function play()
 		screen.skip.Visible = true
 		ctx.inside(false)
 		if driver then
-			driver.pace = 1
+			driver.pace, driver.calm = 1, 0
 			table.insert(undo, DriverMind.Start(ctx))
 		end
 		Lessons.Run(ctx)

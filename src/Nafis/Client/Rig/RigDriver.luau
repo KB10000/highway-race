@@ -6,6 +6,8 @@
 --    local driver = RigDriver.new(car, rig, character)   -- nil if the car or the avatar can't
 --    driver:Do("mirror")          a glance, a flinch, a gear change ... (Clips, below)
 --    driver.mood.fear = 1         slower things, 0..1: fear, focus, relief, defeat
+--    driver.nerve = 1             who they are, 0..1: 1 = losing it, out loud, with perfect hands
+--    driver.calm = 1              holding it together for this one moment
 --    driver:Look(Vector3 | nil)   keep looking at this place in the world
 --    driver:Destroy()
 -- A car can have one if its rig (Shared/Rigs) has a `Driver` table.
@@ -84,6 +86,24 @@ local Clips: { [string]: { length: number, at: (number, number, number, any) -> 
 	exhale = { length = 2.6, at = function(t)
 		local up, out = bump(t, 0, 0.55, 0.1, 0.5), bump(t, 0.7, 0.7, 0.6, 0.6)
 		return { shrug = 0.45 * up - 0.4 * out, lean = 2.5 * up + 2 * out, pitch = 3 * up - 6 * out, jaw = 0.3 * out, shut = 0.75 * out, smile = 0.25 * out }
+	end },
+	-- Out loud: a yell, a string of words nobody will translate, a laugh that has nothing funny in it.
+	yell = { length = 1.25, at = function(t, _side, k)
+		local a = bump(t, 0.04, 0.1, 0.55, 0.4)
+		return { jaw = (0.85 + 0.15 * sin(t * 23)) * a * k, pitch = 7 * a * k, lean = -4 * a, brow = 0.9 * a, wide = 0.9 * a, stretch = 0.5 * a, shrug = 0.5 * a, roll = 2.5 * sin(t * 17) * a }
+	end },
+	curse = { length = 1.5, at = function(t, _side, k)
+		local a = bump(t, 0, 0.12, 0.95, 0.35)
+		return { jaw = a * k * (0.3 + 0.3 * sin(t * 21) * sin(t * 8.3)), yaw = 7 * sin(t * 13) * a * k, wide = 0.7 * a, frown = 0.3 * a, stretch = 0.4 * a * (0.5 + 0.5 * sin(t * 15)), pitch = 2 * sin(t * 9) * a }
+	end },
+	laugh = { length = 1.7, at = function(t, _side, k)
+		local a = bump(t, 0.05, 0.16, 0.95, 0.5)
+		return { jaw = a * k * (0.55 + 0.25 * sin(t * 24)), smile = a, brow = 0.7 * a, wide = 0.6 * a, pitch = (5 + 2.4 * sin(t * 24)) * a * k, shrug = (0.25 + 0.2 * sin(t * 24)) * a, lean = 4 * a, roll = 4 * sin(t * 3.1) * a }
+	end },
+	-- And then it is simply put away: one breath, jaw shut, eyes on the road.
+	compose = { length = 0.9, at = function(t)
+		local a = bump(t, 0, 0.18, 0.3, 0.4)
+		return { shut = 0.9 * bump(t, 0.02, 0.06, 0.08, 0.1), press = a, shrug = -0.35 * a, pitch = -3 * a, frown = 0.6 * a, lean = -2 * a }
 	end },
 	-- An arm up against the light.
 	shield = { length = 2.9, at = function(t)
@@ -470,7 +490,15 @@ function RigDriver.Update(self: any, dt: number)
 	end
 	dt = math.max(dt, 1e-4)
 	self.t += dt
-	local t, mood = self.t, self.mood
+	local t = self.t
+	-- The nerve sits under every mood: it is let out, or held down (calm), but it does not go away.
+	self.held = (self.held or 0) + ((self.calm or 0) - (self.held or 0)) * math.min(dt * 7, 1)
+	local nerve = (self.nerve or 0) * (1 - 0.85 * self.held)
+	local mood = {
+		fear = math.max(self.mood.fear, 0.6 * nerve) * (1 - 0.5 * self.held), focus = math.max(self.mood.focus, 0.35 * nerve, self.held),
+		relief = self.mood.relief, defeat = self.mood.defeat,
+	}
+	nerve *= 1 - 0.9 * mood.defeat
 
 	---------------------------------------------------------------- what the car does to a body
 	local velocity = body.CFrame:VectorToObjectSpace(body.AssemblyLinearVelocity)
@@ -513,6 +541,21 @@ function RigDriver.Update(self: any, dt: number)
 	want.frown, want.press = 0.45 * mood.focus + 0.2 * mood.fear, 0.3 * mood.focus
 	want.wide, want.brow, want.jaw = 0.75 * mood.fear, 0.5 * mood.fear, 0.18 * mood.fear + 0.1 * mood.relief
 	want.sad, want.smile = 0.8 * mood.defeat, 0.3 * mood.relief + 0.12 * (1 - math.max(mood.fear, mood.focus, mood.defeat))
+	if nerve > 0.02 then
+		-- Eyes everywhere: mirror, road, the lane beside, road. The head only half follows.
+		self.dartAt = (self.dartAt or 0) - dt
+		if self.dartAt < 0 then
+			local spots = { { 0, 0 }, { 0.75, 0.4 }, { -0.7, 0 }, { 0, -0.25 }, { 0.45, 0 }, { 0, 0 } }
+			self.dart = spots[math.random(#spots)]
+			self.dartAt = (if self.dart[1] == 0 then 0.35 else 0.16) + math.random() * 0.45
+		end
+		want.eyeX, want.eyeY = self.dart[1] * nerve, self.dart[2] * nerve
+		want.yaw += self.dart[1] * 9 * nerve
+		-- Panting through the teeth.
+		want.jaw += nerve * (0.16 + 0.16 * sin(t * 6.4))
+		want.stretch += 0.3 * nerve
+		want.brow += 0.3 * nerve * (0.5 + 0.5 * math.noise(t * 0.9, 5.5))
+	end
 	if self.looking then
 		local to = self.frame.CFrame:PointToObjectSpace(self.looking) - V3(D.Hip.X, D.HeadY, D.Hip.Z)
 		local yaw, up = math.deg(math.atan2(to.X, -to.Z)), math.deg(math.atan2(to.Y, math.sqrt(to.X * to.X + to.Z * to.Z)))
@@ -542,7 +585,7 @@ function RigDriver.Update(self: any, dt: number)
 	if self.blinkAt < 0.13 then
 		want.shut = 1
 		if self.blinkAt < 0 then
-			self.blinkAt = 0.6 + math.random() * 3.6 * (1 - 0.6 * mood.fear + 0.7 * mood.focus)
+			self.blinkAt = 0.6 + math.random() * 3.6 * (1 - 0.6 * mood.fear + 0.7 * mood.focus) * (1 - 0.45 * nerve)
 		end
 	end
 	for name, speed in SPEED do
@@ -550,9 +593,11 @@ function RigDriver.Update(self: any, dt: number)
 	end
 
 	---------------------------------------------------------------- the pose, in the car's own layout
-	local breath = sin(t * (1.5 + 2.2 * mood.fear + 0.6 * mood.focus)) * (0.5 + 0.7 * mood.fear + 0.3 * mood.relief)
+	-- (the phase is added up, so a change of pace never jumps)
+	self.breathing = (self.breathing or 0) + dt * (1.5 + 2.2 * mood.fear + 0.4 * mood.focus + 2.6 * nerve) * (1 - 0.8 * self.held)
+	local breath = sin(self.breathing) * (0.5 + 0.7 * mood.fear + 0.3 * mood.relief + 0.8 * nerve)
 	local alive = math.noise(t * 0.45, 3.1) * 1.6
-	local buzz = math.noise(t * 11, 7.7) * clamp(forward / 260, 0, 1)
+	local buzz = math.noise(t * 11, 7.7) * (clamp(forward / 260, 0, 1) + 1.1 * nerve)
 	local s = self.scale
 	local hip = D.Hip + V3(-self.sway * 0.006, now.sink * -0.1, 0)
 	local lean = rad(D.Recline + now.lean + self.push + breath * 0.5)
@@ -567,7 +612,7 @@ function RigDriver.Update(self: any, dt: number)
 	local neckAt = chest * J.Head.a
 	-- The head holds itself level while the body is thrown about.
 	local head = CF(neckAt)
-		* CFrame.Angles(0, rad(-now.yaw - alive), 0)
+		* CFrame.Angles(0, rad(-now.yaw - alive - 1.6 * nerve * math.noise(t * 7, 2.2)), 0)
 		* CFrame.Angles(rad(now.pitch + self.push * -0.35 + buzz * 0.5 + breath * 0.3), 0, 0)
 		* CFrame.Angles(0, 0, rad(-now.roll - self.sway * 0.3))
 		* CF(-J.Head.b)

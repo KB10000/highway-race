@@ -6,9 +6,19 @@ local DriverMind = {}
 
 function DriverMind.Start(ctx: any): () -> ()
 	local driver, world, car, body, where = ctx.driver, ctx.world, ctx.car, ctx.body, ctx.where
-	local mirrorAt, sideAt, nearAt, fightAt, searchAt = 1.5, 0, 0, 0, 0
 	local t, scare = 0, 0
+	local mirrorAt, sideAt, nearAt, fightAt, searchAt = 1.5, 0, 0, 0, 0
 	local nitro = false
+	local loudAt, steadyAt = 2.5, 0 -- when the next outburst may come, and when it is put away again
+	driver.nerve = 1
+	-- Losing it, and driving perfectly: something loud, and a moment later nothing at all.
+	local function loud(name: string, strength: number?)
+		if t > loudAt then
+			loudAt = t + 3.4 + math.random() * 3.6
+			steadyAt = t + 1.35
+			driver:Do(name, nil, strength)
+		end
+	end
 	local damage = tonumber(car:GetAttribute("Damage")) or 0
 	local before: { [any]: number } = {}
 	local beat = game:GetService("RunService").Heartbeat:Connect(function(dt)
@@ -35,6 +45,9 @@ function DriverMind.Start(ctx: any): () -> ()
 		elseif nearest < 110 and t > mirrorAt and not driver:Playing() then
 			mirrorAt = t + (if nearest < 45 then 2.6 else 4.5) + math.random() * 3
 			driver:Do("mirror")
+			if nearest < 60 then
+				task.delay(0.8, loud, if math.random() < 0.6 then "curse" else "yell")
+			end
 		end
 		-- Traffic: what is ahead tightens them up, what just went past too close makes them jump.
 		local tight = 0
@@ -49,6 +62,7 @@ function DriverMind.Start(ctx: any): () -> ()
 					nearAt = t + 1.1
 					scare = math.min(scare + 0.35, 1)
 					driver:Do("flinch", if dx > 0 then 1 else -1, math.clamp((10.6 - math.abs(dx)) / 3, 0.35, 1))
+					task.delay(0.35, loud, if math.random() < 0.55 then "laugh" else "yell")
 				end
 				before[c] = ds
 			end
@@ -63,6 +77,8 @@ function DriverMind.Start(ctx: any): () -> ()
 		if hurt > damage + 0.01 then
 			scare = 1
 			driver:Do("brace")
+			loudAt = math.min(loudAt, t + 0.4)
+			task.delay(0.6, loud, "yell")
 		end
 		damage = hurt
 		local v = body.CFrame:VectorToObjectSpace(body.AssemblyLinearVelocity)
@@ -81,6 +97,12 @@ function DriverMind.Start(ctx: any): () -> ()
 			scare = 1
 			driver:Do("search", if where.x > 0 then -1 else 1)
 		end
+		if steadyAt > 0 and t > steadyAt then
+			steadyAt = 0
+			driver:Do("compose")
+		end
+		-- The tighter it gets, the quieter they are.
+		driver.calm = math.clamp((tight - 0.45) * 2.4, 0, 0.9)
 		local mood = driver.mood
 		local ease = math.min(dt * 2.5, 1)
 		mood.focus += (math.clamp(0.35 + tight * 0.8, 0, 1) - mood.focus) * ease

@@ -81,6 +81,9 @@ function Pursuit.Run(ctx: any): any
 		local dt = task.wait()
 		local t = os.clock() - began
 		local heat = math.clamp(t / 110, 0, 1)
+		if t > PATIENCE + 75 or math.abs((body.Position - world:At(where.s, where.x, 0).Position).Y) > 60 then
+			break -- whatever went wrong, the story goes on
+		end
 		local speed = body.AssemblyLinearVelocity.Magnitude
 		local onward = body.AssemblyLinearVelocity:Dot(world:Dir(where.s)) -- backing up is not getting away
 
@@ -301,7 +304,9 @@ function Pursuit.Run(ctx: any): any
 		for _, cop in ctx.cops do
 			near = near or math.abs(where.s - cop.s) < 34
 		end
-		if onward < 26 * STUDS and near and t > 22 then -- (not in the first half minute: see onHit)
+		-- Not in the first half minute (see onHit), unless they simply will not drive on: backing away
+		-- faster than the police follow used to end off the start of the road, falling, for ever.
+		if onward < 26 * STUDS and (near and t > 22 or slowFor > 7) then
 			boxed += dt
 			if boxed > 0.5 and boxed - dt <= 0.5 then
 				screen:Call("BOXED IN", RED)
@@ -313,6 +318,9 @@ function Pursuit.Run(ctx: any): any
 		else
 			boxed = math.max(boxed - dt * 2, 0)
 		end
+	end
+	if not over and ctx.alive() then
+		over = "boxed"
 	end
 	return { how = over or "left", seconds = os.clock() - began, miles = (where.s - startS) * 0.28 / 1609, points = points, heli = heli }
 end

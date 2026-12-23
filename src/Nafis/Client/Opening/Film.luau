@@ -333,7 +333,11 @@ function Film.Run(ctx: any): any
 	end
 	-- The driver's part.
 	film:Cue(9.9, function()
-		ctx.mood({ focus = 0.35, relief = 0.25, fear = 0 }) -- sure of it
+		ctx.mood({ focus = 0.3, relief = 0, fear = 0.5 }) -- coming apart, and not one finger wrong
+		if ctx.driver then
+			ctx.driver.nerve = 1
+		end
+		ctx.act("curse")
 	end)
 	film:Cue(11.97, function()
 		if ctx.driver then
@@ -356,7 +360,14 @@ function Film.Run(ctx: any): any
 		ctx.act("mirror")
 		ctx.mood({ focus = 0.8, relief = 0, fear = 0.25 })
 	end)
-	film:Cue(19.1, function()
+	film:Cue(18.45, function()
+		ctx.act("yell")
+	end)
+	film:Cue(19.15, function() -- and then the gap, and all of it goes quiet
+		ctx.act("compose")
+		if ctx.driver then
+			ctx.driver.calm = 1
+		end
 		ctx.mood({ focus = 1, fear = 0.35 })
 	end)
 	film:Cue(21.4, function()
@@ -367,8 +378,11 @@ function Film.Run(ctx: any): any
 		ctx.mood({ focus = 1, fear = 0.7 })
 	end)
 	film:Cue(24.9, function()
-		ctx.mood({ focus = 0.2, fear = 0, relief = 1 })
-		ctx.act("exhale")
+		ctx.mood({ focus = 0.2, fear = 0.3, relief = 0.8 })
+		if ctx.driver then
+			ctx.driver.calm = 0
+		end
+		ctx.act("laugh")
 	end)
 	film:Cue(26, function()
 		ctx.mood({ focus = 0.7, relief = 0.1 })

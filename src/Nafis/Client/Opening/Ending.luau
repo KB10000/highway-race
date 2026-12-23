@@ -153,12 +153,19 @@ function Ending.Hide(ctx: any, result: any)
 	end)
 	film:Cue(3.5, function()
 		ctx.act("mirrors")
+		if ctx.driver then
+			ctx.driver.nerve, ctx.driver.calm = 1, 0
+		end
 	end)
 	film:Cue(9.4, function()
 		ctx.mood({ fear = 0, focus = 0, relief = 0.7 })
 	end)
 	film:Cue(11.9, function()
 		ctx.act("exhale")
+		if ctx.driver then
+			ctx.driver.nerve = 0.35
+		end
+		task.delay(1.35, ctx.act, "laugh", nil, 0.55) -- they got away with it. They actually got away with it
 		ctx.mood({ fear = 0, focus = 0, relief = 1 })
 	end)
 	film:Cue(14.5, function() -- they hear it before we see it
@@ -166,9 +173,16 @@ function Ending.Hide(ctx: any, result: any)
 	end)
 	film:Cue(18.6, function()
 		ctx.mood({ fear = 0.85, focus = 0.4 })
+		if ctx.driver then -- not a breath
+			ctx.driver.nerve, ctx.driver.calm = 1, 1
+		end
 	end)
 	film:Cue(20.45, function()
 		ctx.act("shield")
+		ctx.act("yell")
+		if ctx.driver then
+			ctx.driver.calm = 0
+		end
 		ctx.mood({ fear = 1 })
 	end)
 	film:Cue(3.1, function()
@@ -470,7 +484,11 @@ function Ending.Capture(ctx: any, result: any)
 	end)
 	film:Cue(2.95, function()
 		ctx.mood({ fear = 1, focus = 0.3, relief = 0 })
+		if ctx.driver then
+			ctx.driver.nerve, ctx.driver.calm = 1, 0
+		end
 		ctx.act("search", side)
+		task.delay(1.5, ctx.act, "curse")
 	end)
 	film:Cue(5.5, function()
 		ctx.mood({ fear = 0.4, focus = 0, defeat = 0.55 })
