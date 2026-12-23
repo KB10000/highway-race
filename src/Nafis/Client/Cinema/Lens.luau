@@ -17,11 +17,22 @@ end
 function Lens.new(name: string)
 	local dof = Instance.new("DepthOfFieldEffect")
 	dof.Name, dof.Enabled, dof.FarIntensity, dof.NearIntensity, dof.InFocusRadius, dof.Parent = "CinemaFocus", false, 0, 0, 12, Lighting
-	local self = setmetatable({ name = name, dof = dof, frame = nil, kick = 0, source = nil }, Lens) :: any
+	local self = setmetatable({ name = name, dof = dof, frame = nil, kick = 0, source = nil, fill = nil }, Lens) :: any
+	-- A soft lamp beside the camera, as on any film set: shape for whatever is close, never a source you notice.
+	local stand = Instance.new("Part")
+	stand.Name, stand.Size, stand.Transparency, stand.Anchored = "CinemaFill", Vector3.one * 0.2, 1, true
+	stand.CanCollide, stand.CanTouch, stand.CanQuery, stand.CastShadow = false, false, false, false
+	local lamp = Instance.new("SpotLight")
+	lamp.Face, lamp.Range, lamp.Angle, lamp.Brightness, lamp.Shadows = Enum.NormalId.Front, 46, 80, 0, false
+	lamp.Color, lamp.Parent = Color3.fromRGB(214, 226, 255), stand
+	stand.Parent = workspace
+	self.stand, self.lamp = stand, lamp
 	RunService:BindToRenderStep(name, Enum.RenderPriority.Last.Value + 5, function(dt)
 		local source = self.source
 		if source then
 			self:Look(source(dt), dt)
+		else
+			self.lamp.Brightness = 0
 		end
 	end)
 	return self
@@ -52,6 +63,8 @@ function Lens:Look(f: any, dt: number)
 		math.rad(f.roll or 0) + math.noise(t * 0.7, 17) * shake * 0.02
 	)
 	camera.CameraType, camera.CFrame, camera.FieldOfView = Enum.CameraType.Scriptable, cf, f.fov or 50
+	self.stand.CFrame = cf * CFrame.new(-2.5, 2, 0)
+	self.lamp.Brightness = f.light or 0.28
 	local blur = f.blur or 0
 	self.dof.Enabled = blur > 0
 	if blur > 0 then
@@ -63,6 +76,7 @@ end
 function Lens:Release()
 	RunService:UnbindFromRenderStep(self.name)
 	self.dof:Destroy()
+	self.stand:Destroy()
 	self.source = nil
 end
 

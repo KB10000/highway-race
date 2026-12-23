@@ -17,7 +17,7 @@ World.LANES = { -21, -7, 7, 21 }
 local SEGMENT, SEGMENTS, BEHIND = 256, 12, 2
 local HALF = 38 -- road centre to barrier
 local COLORS = {
-	Color3.fromRGB(120, 120, 125), Color3.fromRGB(205, 205, 210), Color3.fromRGB(28, 28, 32),
+	Color3.fromRGB(120, 120, 125), Color3.fromRGB(138, 140, 148), Color3.fromRGB(28, 28, 32),
 	Color3.fromRGB(112, 30, 30), Color3.fromRGB(34, 54, 104), Color3.fromRGB(150, 142, 120),
 }
 local SIZES = {
@@ -70,28 +70,96 @@ function World:Where(position: Vector3): (number, number)
 	return -p.Z, p.X
 end
 
+-- A copy of one of the game's own models (Assets/Nafis/<folder>/<name>), made cheap: nothing
+-- collides, nothing casts. nil when it isn't there.
+local function kit(parent: Instance, folder: string, name: string, at: CFrame, keep: { [string]: boolean }?): Model?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local mine = assets and assets:FindFirstChild("Nafis")
+	local shelf = mine and mine:FindFirstChild(folder)
+	local source = shelf and shelf:FindFirstChild(name)
+	if not source or not source:IsA("Model") then
+		return nil
+	end
+	local m = source:Clone()
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then
+			if keep and not keep[d.Name] then
+				d:Destroy()
+			else
+				d.Anchored, d.CanCollide, d.CanTouch, d.CanQuery, d.CastShadow = true, false, false, false, false
+			end
+		end
+	end
+	m:PivotTo(at)
+	m.Parent = parent
+	return m
+end
+
+local WARM, COOL = Color3.fromRGB(255, 214, 158), Color3.fromRGB(190, 214, 255)
+-- name, half depth towards the road, the parts worth keeping
+local NEAR = { { "Tenement", 34 }, { "BillboardTower", 33 }, { "ArtDecoTower", 38 }, { "GlassTower", 40 }, { "Tenement", 34 }, { "GlassTower", 40 } }
+local TALL = { { "OfficeTower", 47 }, { "HeroTower", 52 }, { "ArtDecoTower", 38 }, { "GlassTower", 40 } }
+local PARTS: { [string]: { [string]: boolean } } = {
+	OfficeTower = { Frame = true, Glass = true, Slabs = true, CeilingLights = true },
+	HeroTower = { Piers = true, Podium = true, Setbacks = true, Spire = true, Windows = true },
+}
+local STREET = -40 -- the city's ground, below the raised highway
+
+local function building(m: Model, rng: Random, name: string, at: CFrame)
+	local tower = kit(m, "City", name, at, PARTS[name])
+	if not tower then
+		return
+	end
+	local tint = if rng:NextNumber() < 0.72 then WARM else COOL
+	for _, d in tower:GetDescendants() do
+		if d:IsA("BasePart") then
+			if d.Name == "Windows" or d.Name == "CeilingLights" then
+				d.Material, d.Color, d.Transparency = Enum.Material.Neon, tint:Lerp(Color3.new(), rng:NextNumber(0.5, 0.8)), 0
+			elseif d.Name:sub(1, 6) == "Screen" and d.Name ~= "ScreenFrames" or d.Name == "Ticker" then
+				d.Material, d.Color = Enum.Material.Neon, Color3.fromHSV(rng:NextNumber(), 0.5, 0.3)
+			elseif d.Name == "Glass" then
+				d.Material, d.Color, d.Transparency, d.Reflectance = Enum.Material.SmoothPlastic, Color3.fromRGB(34, 46, 66), 0, 0.12
+			end
+		end
+	end
+	if name == "GlassTower" then
+		for _ = 1, 16 do -- offices still at work
+			local face = rng:NextInteger(0, 3)
+			local long = rng:NextNumber(6, 30)
+			part(m, Vector3.new(long, 3.2, 0.4), at * CFrame.Angles(0, face * math.pi / 2, 0) * CFrame.new(rng:NextNumber(-1, 1) * (30 - long / 2), rng:NextInteger(3, 24) * 10 + 4, 32.7), tint:Lerp(Color3.new(), rng:NextNumber(0.3, 0.65)), Enum.Material.Neon)
+		end
+	end
+end
+
 -- One 256-stud piece, its start at the model's pivot.
 function World:Segment(seed: number): Model
 	local rng = Random.new(41 + seed)
 	local m = Instance.new("Model")
 	local mid = -SEGMENT / 2
-	local deck = part(m, Vector3.new(HALF * 2 + 4, 3, SEGMENT), CFrame.new(0, -1.5, mid), Color3.fromRGB(40, 41, 46), Enum.Material.Asphalt)
-	deck.CanCollide, deck.CanQuery, deck.Reflectance = true, true, 0.04
+	local hd = kit(m, "HighwayHD", "HwDeck", CFrame.new(0, -1, mid))
+	local deck = part(m, Vector3.new(HALF * 2 + 4, 3, SEGMENT), CFrame.new(0, if hd then -1.56 else -1.5, mid), Color3.fromRGB(40, 41, 46), Enum.Material.Asphalt)
+	deck.CanCollide, deck.CanQuery = true, true
 	CollectionService:AddTag(deck, "Road")
-	for _, x in { -28.6, 28.6 } do
-		part(m, Vector3.new(0.7, 0.08, SEGMENT), CFrame.new(x, 0.03, mid), Color3.fromRGB(235, 235, 235), Enum.Material.SmoothPlastic)
-	end
-	for _, x in { -14, 0, 14 } do
-		for k = 0, 5 do
-			part(m, Vector3.new(0.6, 0.08, 15), CFrame.new(x, 0.03, -(k + 0.5) * SEGMENT / 6), Color3.fromRGB(235, 235, 235), Enum.Material.SmoothPlastic)
+	if not hd then
+		for _, x in { -28.6, 28.6 } do
+			part(m, Vector3.new(0.7, 0.08, SEGMENT), CFrame.new(x, 0.03, mid), Color3.fromRGB(235, 235, 235), Enum.Material.SmoothPlastic)
+		end
+		for _, x in { -14, 0, 14 } do
+			for k = 0, 5 do
+				part(m, Vector3.new(0.6, 0.08, 15), CFrame.new(x, 0.03, -(k + 0.5) * SEGMENT / 6), Color3.fromRGB(235, 235, 235), Enum.Material.SmoothPlastic)
+			end
 		end
 	end
+	part(m, Vector3.new(1900, 1, SEGMENT), CFrame.new(0, STREET - 0.5, mid), Color3.fromRGB(30, 32, 40), Enum.Material.Asphalt)
+	part(m, Vector3.new(HALF * 2 + 8, 5, SEGMENT), CFrame.new(0, -5.6, mid), Color3.fromRGB(70, 72, 78), Enum.Material.Concrete) -- the viaduct
 	for _, side in { -1, 1 } do
+		local solid = kit(m, "HighwayHD", "HwBarrier", CFrame.new(side * HALF, 0, mid))
 		local wall = part(m, Vector3.new(2, 4, SEGMENT), CFrame.new(side * HALF, 2, mid), Color3.fromRGB(120, 121, 126), Enum.Material.Concrete)
 		wall.CanCollide, wall.CanTouch, wall.CollisionGroup = true, true, CollisionGroups.Barrier
+		wall.Transparency = if solid then 1 else 0
 		CollectionService:AddTag(wall, "Barrier")
 		for k = 0, 7 do
-			part(m, Vector3.new(0.12, 0.35, 0.8), CFrame.new(side * (HALF - 1.05), 2.6, -(k + 0.5) * 32), Color3.fromRGB(255, 120, 40), Enum.Material.Neon)
+			part(m, Vector3.new(0.12, 0.3, 0.7), CFrame.new(side * (HALF - 1.05), 2.6, -(k + 0.5) * 32), Color3.fromRGB(230, 110, 40), Enum.Material.Neon)
 		end
 		-- Lamp: pole, arm, warm head.
 		local z = if side < 0 then -64 else -192
@@ -99,30 +167,30 @@ function World:Segment(seed: number): Model
 		part(m, Vector3.new(14, 0.5, 0.5), CFrame.new(side * (HALF - 5), 30, z), Color3.fromRGB(60, 62, 68), Enum.Material.Metal)
 		local head = part(m, Vector3.new(4.5, 0.35, 1.6), CFrame.new(side * (HALF - 11), 29.7, z), Color3.fromRGB(255, 214, 160), Enum.Material.Neon)
 		local light = Instance.new("SpotLight")
-		light.Face, light.Range, light.Angle, light.Brightness = Enum.NormalId.Bottom, 60, 130, 3.2
-		light.Color, light.Shadows, light.Parent = Color3.fromRGB(255, 200, 140), false, head
-		-- The city beyond the wall.
-		for k = 1, 3 do
-			local w, h = rng:NextNumber(46, 84), rng:NextNumber(70, 260)
-			local at = CFrame.new(side * (rng:NextNumber(95, 230) + w / 2), h / 2 - 40, -(k - 0.5) * SEGMENT / 3)
-			part(m, Vector3.new(w, h, w * 0.8), at, Color3.fromRGB(20, 23, 34):Lerp(Color3.fromRGB(44, 44, 58), rng:NextNumber()), Enum.Material.SmoothPlastic)
-			local warm = if rng:NextNumber() < 0.7 then Color3.fromRGB(255, 204, 128) else Color3.fromRGB(150, 196, 255)
-			for _ = 1, 5 do
-				-- Lit floors on the face that looks at the road.
-				local long = rng:NextNumber(0.2, 0.75) * w * 0.8
-				part(m, Vector3.new(0.3, 1.5, long), at * CFrame.new(-side * (w / 2 + 0.1), rng:NextNumber(-0.15, 0.46) * h, rng:NextNumber(-0.1, 0.1) * w), warm:Lerp(Color3.new(), rng:NextNumber(0.35, 0.7)), Enum.Material.Neon)
-			end
+		light.Face, light.Range, light.Angle, light.Brightness = Enum.NormalId.Bottom, 60, 140, 3.4
+		light.Color, light.Shadows, light.Parent = Color3.fromRGB(255, 214, 170), false, head
+		-- The city beyond the wall: a street of blocks, taller ones behind.
+		for k = 0, 1 do
+			local pick = NEAR[rng:NextInteger(1, #NEAR)]
+			building(m, rng, pick[1], CFrame.new(side * (rng:NextNumber(64, 84) + pick[2]), STREET, -(k + 0.5) * SEGMENT / 2) * CFrame.Angles(0, -side * math.pi / 2, 0))
+		end
+		local pick = TALL[rng:NextInteger(1, #TALL)]
+		building(m, rng, pick[1], CFrame.new(side * (rng:NextNumber(200, 330) + pick[2]), STREET, rng:NextNumber(-200, -56)) * CFrame.Angles(0, -side * math.pi / 2, 0))
+		for k = 0, 3 do -- street lamps down below
+			part(m, Vector3.new(2.2, 0.8, 2.2), CFrame.new(side * 56, STREET + 24, -(k + 0.5) * 64), Color3.fromRGB(255, 190, 110), Enum.Material.Neon)
 		end
 	end
 	-- A sign bridge every fourth piece.
 	if seed % 4 == 2 then
+		local bridge = Instance.new("Model") -- on its own, so a film can leave one out
+		bridge.Name, bridge.WorldPivot, bridge.Parent = "Signs", CFrame.new(), m
 		for _, x in { -HALF - 1, HALF + 1 } do
-			part(m, Vector3.new(1.4, 26, 1.4), CFrame.new(x, 13, -30), Color3.fromRGB(90, 92, 98), Enum.Material.Metal)
+			part(bridge, Vector3.new(1.4, 26, 1.4), CFrame.new(x, 13, -30), Color3.fromRGB(90, 92, 98), Enum.Material.Metal)
 		end
-		part(m, Vector3.new(HALF * 2 + 4, 1.6, 1.6), CFrame.new(0, 26, -30), Color3.fromRGB(90, 92, 98), Enum.Material.Metal)
+		part(bridge, Vector3.new(HALF * 2 + 4, 1.6, 1.6), CFrame.new(0, 26, -30), Color3.fromRGB(90, 92, 98), Enum.Material.Metal)
 		local names = { "DOWNTOWN", "HARBOR TUNNEL", "AIRPORT" }
 		for i, x in { -17, 17 } do
-			local sign = part(m, Vector3.new(24, 9, 0.4), CFrame.new(x, 24.4, -28.8), Color3.fromRGB(12, 92, 58), Enum.Material.SmoothPlastic)
+			local sign = part(bridge, Vector3.new(24, 9, 0.4), CFrame.new(x, 24.4, -28.8), Color3.fromRGB(12, 92, 58), Enum.Material.SmoothPlastic)
 			local gui = Instance.new("SurfaceGui")
 			gui.Face, gui.SizingMode, gui.PixelsPerStud, gui.LightInfluence, gui.Brightness = Enum.NormalId.Back, Enum.SurfaceGuiSizingMode.PixelsPerStud, 20, 0, 0.9
 			gui.Parent = sign
@@ -133,12 +201,22 @@ function World:Segment(seed: number): Model
 			text.Parent = gui
 		end
 	end
+	local signs = m:FindFirstChild("Signs")
+	if signs and signs:IsA("Model") then
+		signs.WorldPivot = CFrame.new()
+	end
 	m.WorldPivot = CFrame.new()
 	return m
 end
 
 function World:Put(segment: any)
 	segment.model:PivotTo(self:At(segment.index * SEGMENT, 0))
+	local signs = segment.signs or segment.model:FindFirstChild("Signs")
+	if signs then
+		segment.signs = signs
+		signs:PivotTo(self:At(segment.index * SEGMENT, 0))
+		signs.Parent = if segment.index == self.bare then nil else segment.model
+	end
 end
 
 -- Keeps road under and ahead of `s`; at most one piece moves a frame.
@@ -334,7 +412,7 @@ function World:Skyline()
 		local near = (k // 2) / 16 -- 0 straight ahead .. 1 far out to the side
 		local w, h = rng:NextNumber(90, 190), rng:NextNumber(260, 620) * (1.15 - 0.45 * near)
 		local at = CFrame.new(side * (70 + near * 1500 + rng:NextNumber(0, 60)), h / 2 - 60, -2100 - rng:NextNumber(0, 500) + near * 700)
-		part(m, Vector3.new(w, h, 60), at, Color3.fromRGB(17, 21, 38), Enum.Material.SmoothPlastic)
+		part(m, Vector3.new(w, h, 60), at, Color3.fromRGB(26, 32, 50), Enum.Material.SmoothPlastic)
 		for _ = 1, 9 do
 			local lit = if rng:NextNumber() < 0.75 then Color3.fromRGB(255, 206, 140) else Color3.fromRGB(140, 190, 255)
 			part(m, Vector3.new(rng:NextNumber(0.1, 0.8) * w, 2.6, 0.5), at * CFrame.new(rng:NextNumber(-0.1, 0.1) * w, rng:NextNumber(-0.3, 0.47) * h, 30.4), lit:Lerp(Color3.new(), rng:NextNumber(0.3, 0.65)), Enum.Material.Neon)
@@ -360,26 +438,39 @@ function World:Tunnel(s0: number, s1: number): Model
 	local m = Instance.new("Model")
 	local long, mid = s1 - s0, (s0 + s1) / 2
 	local tile, dark = Color3.fromRGB(150, 146, 128), Color3.fromRGB(52, 54, 60)
-	for _, side in { -1, 1 } do
-		part(m, Vector3.new(3, 19, long), self:At(mid, side * (HALF - 3), 9.5), tile, Enum.Material.SmoothPlastic).Reflectance = 0.06
-		part(m, Vector3.new(0.4, 3, long), self:At(mid, side * (HALF - 4.7), 3.2), Color3.fromRGB(190, 150, 60), Enum.Material.SmoothPlastic)
-		part(m, Vector3.new(320, 90, long), self:At(mid, side * (HALF + 159), 40), Color3.fromRGB(26, 28, 34), Enum.Material.Concrete)
+	local real = false
+	for k = 0, math.ceil(long / 100) - 1 do
+		local bore = kit(m, "Tunnel", "TunnelSegment", self:At(s0 + 50 + k * 100, 0))
+		real = real or bore ~= nil
+		local lights = bore and bore:FindFirstChild("Lights", true)
+		if lights and lights:IsA("BasePart") then
+			lights.Material, lights.Color = Enum.Material.Neon, Color3.fromRGB(255, 220, 160)
+		end
 	end
-	part(m, Vector3.new(HALF * 2, 3, long), self:At(mid, 0, 20.5), dark, Enum.Material.Concrete)
-	part(m, Vector3.new(HALF * 2, 64, long), self:At(mid, 0, 54), Color3.fromRGB(26, 28, 34), Enum.Material.Concrete)
+	for _, side in { -1, 1 } do
+		if not real then
+			part(m, Vector3.new(3, 19, long), self:At(mid, side * (HALF - 3), 9.5), tile, Enum.Material.SmoothPlastic).Reflectance = 0.06
+		end
+		part(m, Vector3.new(320, 90, long), self:At(mid, side * (HALF + 170), 40), Color3.fromRGB(26, 28, 34), Enum.Material.Concrete)
+	end
+	if not real then
+		part(m, Vector3.new(HALF * 2, 3, long), self:At(mid, 0, 20.5), dark, Enum.Material.Concrete)
+	end
+	part(m, Vector3.new(HALF * 2 + 24, 58, long), self:At(mid, 0, 57), Color3.fromRGB(26, 28, 34), Enum.Material.Concrete)
 	for s = s0 + 16, s1 - 8, 32 do
 		for _, x in { -15, 15 } do
-			local lamp = part(m, Vector3.new(2, 0.3, 13), self:At(s, x, 18.8), Color3.fromRGB(255, 226, 176), Enum.Material.Neon)
+			local lamp = part(m, Vector3.new(2, 0.3, 13), self:At(s, x, if real then 24 else 18.8), Color3.fromRGB(255, 226, 176), Enum.Material.Neon)
+			lamp.Transparency = if real then 1 else 0
 			if (s - s0) % 64 < 32 then
 				local light = Instance.new("SurfaceLight")
-				light.Face, light.Range, light.Angle, light.Brightness = Enum.NormalId.Bottom, 34, 150, 1.5
+				light.Face, light.Range, light.Angle, light.Brightness = Enum.NormalId.Bottom, 34, 150, 0.55
 				light.Color, light.Shadows, light.Parent = Color3.fromRGB(255, 214, 160), false, lamp
 			end
 		end
 	end
 	for _, s in { s0, s1 } do
-		part(m, Vector3.new(HALF * 2 + 8, 5, 3), self:At(s, 0, 21), Color3.fromRGB(96, 98, 104), Enum.Material.Concrete)
-		part(m, Vector3.new(HALF * 2 - 6, 0.5, 0.4), self:At(s, 0, 18.4) * CFrame.new(0, 0, if s == s0 then 1.8 else -1.8), Color3.fromRGB(255, 120, 40), Enum.Material.Neon)
+		part(m, Vector3.new(HALF * 2 + 24, 6, 3), self:At(s, 0, 27), Color3.fromRGB(96, 98, 104), Enum.Material.Concrete)
+		part(m, Vector3.new(HALF * 2 - 6, 0.5, 0.4), self:At(s, 0, 24.6) * CFrame.new(0, 0, if s == s0 then 1.8 else -1.8), Color3.fromRGB(255, 120, 40), Enum.Material.Neon)
 	end
 	m.Parent = self.folder
 	return m

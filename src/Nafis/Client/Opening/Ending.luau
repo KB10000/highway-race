@@ -57,7 +57,7 @@ function Ending.Capture(ctx: any, result: any)
 	local yaw = math.rad(side * 24)
 	hook.limit, hook.place = nil, nil
 	local rpm, thrown = 0.16, 0
-	hook.drive = function(dt: number)
+	hook.drive = function(_dt: number)
 		return { cf = world:At(s, x, ctx.height) * CFrame.Angles(0, yaw, 0), velocity = Vector3.zero, rpm = math.max(rpm, 0), gear = 1, throttle = thrown }
 	end
 	hook.frozen = false
@@ -132,9 +132,9 @@ function Ending.Capture(ctx: any, result: any)
 		ctx.say("Pursuit terminated.", "2")
 	end)
 	local inside = false
-	local frame: any = nil
+	local shotNow: any, uNow, tNow = nil, 0, 0
 	ctx.lens.source = function()
-		return frame
+		return if shotNow then shotNow.fn(uNow, tNow, tNow) else nil
 	end
 	ctx.lens:Kick(0.6)
 	screen.skip.Visible = true
@@ -162,7 +162,7 @@ function Ending.Capture(ctx: any, result: any)
 				inside = shot.options.inside == true
 				ctx.inside(inside)
 			end
-			frame = shot.fn(u, now, now)
+			shotNow, uNow, tNow = shot, u, now
 		end
 	end)
 	-- HARD CUT.

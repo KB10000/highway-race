@@ -569,6 +569,12 @@ local function spawnCar(player: Player)
 	end
 	car:SetAttribute(Contract.Attributes.OwnerUserId, player.UserId)
 	car:SetAttribute(Contract.Attributes.Speed, 0)
+	if loaner then
+		-- What it is, is told to its own client only (LoanerId -> VehicleId in Client/Prologue):
+		-- the achievements for driving better cars are for cars people bought.
+		car:SetAttribute("LoanerId", vehicleId)
+		car:SetAttribute("VehicleId", nil)
+	end
 	car:SetAttribute("SpawnedAt", os.clock()) -- Server/CarDamage: no damage for the first moments
 	car:SetAttribute("Owner", "Nafis")
 	CollectionService:AddTag(car, Contract.Tags.PlayerCar)
@@ -1210,7 +1216,9 @@ RunService.Heartbeat:Connect(function(dt)
 		local speed = if heading.Magnitude > 0.2
 			then math.abs(Vector3.new(velocity.X, 0, velocity.Z):Dot(heading.Unit))
 			else 0 -- nose straight up/down: tumbling, not driving
-		car:SetAttribute(Contract.Attributes.Speed, speed)
+		if not car:GetAttribute("Loaner") then -- the opening's car earns no missions, miles or records
+			car:SetAttribute(Contract.Attributes.Speed, speed)
+		end
 
 		local along = Highway.GetDistanceAlong(body.Position)
 		-- (The beltway is a closed loop now: no wrap teleport, so no CarTeleported.)

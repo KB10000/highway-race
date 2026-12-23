@@ -39,11 +39,11 @@ function Screen.new(onSkip: () -> ())
 
 	-- Freeze frame: a soft dark lift from the bottom so white type always reads.
 	local shade = Instance.new("Frame")
-	shade.Size, shade.Position, shade.BackgroundColor3 = UDim2.fromScale(1, 0.62), UDim2.fromScale(0, 0.38), Color3.new()
+	shade.Size, shade.Position, shade.BackgroundColor3 = UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), Color3.new()
 	shade.BorderSizePixel, shade.BackgroundTransparency, shade.Visible, shade.Parent = 0, 0, false, gui
 	local fade = Instance.new("UIGradient")
 	fade.Rotation = 90
-	fade.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.12) })
+	fade.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(0.34, 1), NumberSequenceKeypoint.new(0.72, 1), NumberSequenceKeypoint.new(1, 0.45) })
 	fade.Parent = shade
 	self.shade = shade
 
@@ -59,13 +59,13 @@ function Screen.new(onSkip: () -> ())
 
 	-- Lesson: small heading, the move in big type, the key to press.
 	local lesson = Instance.new("CanvasGroup")
-	lesson.AnchorPoint, lesson.Position, lesson.Size = Vector2.new(0.5, 1), UDim2.fromScale(0.5, 0.86), UDim2.fromScale(0.8, 0.3)
+	lesson.AnchorPoint, lesson.Position, lesson.Size = Vector2.new(0.5, 1), UDim2.fromScale(0.5, 0.97), UDim2.fromScale(0.8, 0.86)
 	lesson.BackgroundTransparency, lesson.GroupTransparency, lesson.ZIndex, lesson.Visible, lesson.Parent = 1, 1, 6, false, gui
 	self.lesson = lesson
-	self.big = text(lesson, { Size = UDim2.fromScale(1, 0.42), Position = UDim2.fromScale(0, 0) }, Enum.FontWeight.Heavy, true)
-	self.sub = text(lesson, { Size = UDim2.fromScale(1, 0.16), Position = UDim2.fromScale(0, 0.44), TextColor3 = Color3.fromRGB(214, 218, 228) }, Enum.FontWeight.Medium)
+	self.big = text(lesson, { Size = UDim2.fromScale(1, 0.15), Position = UDim2.fromScale(0, 0) }, Enum.FontWeight.Heavy, true)
+	self.sub = text(lesson, { Size = UDim2.fromScale(1, 0.05), Position = UDim2.fromScale(0, 0.155), TextColor3 = Color3.fromRGB(214, 218, 228) }, Enum.FontWeight.Medium)
 	local key = Instance.new("Frame")
-	key.AnchorPoint, key.Position, key.Size = Vector2.new(0.5, 0), UDim2.fromScale(0.5, 0.67), UDim2.fromScale(0.3, 0.3)
+	key.AnchorPoint, key.Position, key.Size = Vector2.new(0.5, 0), UDim2.fromScale(0.5, 0.885), UDim2.fromScale(0.2, 0.095)
 	key.BackgroundColor3, key.AutomaticSize, key.Parent = Screen.ACCENT, Enum.AutomaticSize.None, lesson
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius, corner.Parent = UDim.new(0.22, 0), key
@@ -211,8 +211,8 @@ function Screen:Lesson(big: string?, sub: string?, key: string?)
 	if big then
 		self.big.Text, self.sub.Text, self.key.Text = big, sub or "", key or ""
 		self.shade.Visible, self.lesson.Visible = true, true
-		self.lesson.Position = UDim2.fromScale(0.5, 0.885)
-		tween(self.lesson, 0.3, { GroupTransparency = 0, Position = UDim2.fromScale(0.5, 0.86) })
+		self.lesson.Position = UDim2.fromScale(0.5, 0.955)
+		tween(self.lesson, 0.3, { GroupTransparency = 0, Position = UDim2.fromScale(0.5, 0.97) })
 	else
 		self.shade.Visible = false
 		tween(self.lesson, 0.12, { GroupTransparency = 1 })

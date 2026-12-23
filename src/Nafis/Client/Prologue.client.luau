@@ -7,6 +7,7 @@
 --   Starts by itself for brand new players (attribute PrologueOffer). Watch it again: set
 --   LocalPlayer "PlayPrologue" = true in the menu.
 --   Options, LocalPlayer attributes: ReduceMotion, ReduceFlashing, SubtitlesOff.
+local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -33,6 +34,18 @@ local remote = ReplicatedStorage.Nafis:WaitForChild("Remotes"):WaitForChild("Naf
 local STUDS = Contract.Units.MphToStudsPerSecond(1)
 -- Screens that may show while driving; everything else waits until the prologue is over.
 local KEEP = { Opening = true, DriveControls = true, TouchGui = true, RigMirror = true, ContextActionGui = true }
+
+-- The server never says which car the loaner is (it must not count as one of theirs); fill it in here.
+local function name(car: Instance)
+	local id = car:GetAttribute("LoanerId")
+	if id and not car:GetAttribute("VehicleId") then
+		car:SetAttribute("VehicleId", id)
+	end
+end
+for _, car in CollectionService:GetTagged(Contract.Tags.PlayerCar) do
+	name(car)
+end
+CollectionService:GetInstanceAddedSignal(Contract.Tags.PlayerCar):Connect(name)
 
 local running = false
 
@@ -73,8 +86,28 @@ local function play()
 
 	---------------------------------------------------------------- the picture around the picture
 	local grade = Instance.new("ColorCorrectionEffect")
-	grade.Name, grade.Saturation, grade.Contrast, grade.TintColor, grade.Parent = "PrologueGrade", 0.12, 0.12, Color3.fromRGB(238, 242, 255), Lighting
-	local night = { ClockTime = Lighting.ClockTime, Brightness = Lighting.Brightness, ExposureCompensation = Lighting.ExposureCompensation }
+	grade.Name, grade.Saturation, grade.Contrast, grade.TintColor, grade.Parent = "PrologueGrade", 0.04, 0.1, Color3.fromRGB(240, 246, 255), Lighting
+	local NIGHT: { [Instance]: { [string]: any } } = {
+		[Lighting] = {
+			ClockTime = 22.6, Brightness = 1.3, ExposureCompensation = 0.3, Ambient = Color3.fromRGB(52, 57, 74), OutdoorAmbient = Color3.fromRGB(66, 74, 100),
+		},
+	}
+	for _, e in Lighting:GetChildren() do
+		if e:IsA("Atmosphere") then
+			NIGHT[e] = { Color = Color3.fromRGB(58, 72, 108), Decay = Color3.fromRGB(24, 28, 48), Density = 0.3, Haze = 1.3, Glare = 0 }
+		elseif e:IsA("BloomEffect") then
+			NIGHT[e] = { Intensity = 0.55, Size = 22, Threshold = 1.7 }
+		elseif e:IsA("ColorCorrectionEffect") and e ~= grade then
+			NIGHT[e] = { Enabled = false } -- one grade at a time
+		end
+	end
+	local day: { [Instance]: { [string]: any } } = {}
+	for thing, look in NIGHT do
+		day[thing] = {}
+		for key in look do
+			day[thing][key] = (thing :: any)[key]
+		end
+	end
 	local wasNight = Lighting:GetAttribute("IsNight")
 	local master = SoundService:FindFirstChild("HighwayAudio")
 	local loudness = if master and master:IsA("SoundGroup") then master.Volume else 1
@@ -84,7 +117,11 @@ local function play()
 	local view = player:GetAttribute("PreferredCameraMode")
 	player:SetAttribute("DeathCameraActive", true) -- side menus, map and pop-ups stand down
 	RunService:BindToRenderStep("PrologueStage", Enum.RenderPriority.Last.Value + 4, function(dt)
-		Lighting.ClockTime, Lighting.Brightness, Lighting.ExposureCompensation = 22.6, 1.5, 0.4
+		for thing, look in NIGHT do
+			for key, value in look do
+				(thing :: any)[key] = value
+			end
+		end
 		Lighting:SetAttribute("IsNight", true)
 		for _, g in player.PlayerGui:GetChildren() do
 			if g:IsA("LayerCollector") then
@@ -102,8 +139,10 @@ local function play()
 	end)
 	local function restore()
 		RunService:UnbindFromRenderStep("PrologueStage")
-		for key, value in night do
-			(Lighting :: any)[key] = value
+		for thing, look in day do
+			for key, value in look do
+				(thing :: any)[key] = value
+			end
 		end
 		Lighting:SetAttribute("IsNight", wasNight)
 		SoundService.AmbientReverb = reverb
@@ -253,6 +292,7 @@ local function play()
 				where.s, where.x = world:Where(body.Position)
 				gapNow += (gapWant - gapNow) * math.min(dt * 1.1, 1)
 				local speed = body.AssemblyLinearVelocity.Magnitude
+				car:SetAttribute("Speed", speed) -- on this client only: the server keeps no record of the loaner
 				if world.scale > 0 then
 					for i, cop in cops do
 						local row, side = (i - 1) // 2, if i % 2 == 1 then 1 else -1

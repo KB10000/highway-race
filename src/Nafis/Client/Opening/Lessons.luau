@@ -3,6 +3,7 @@
 -- and the one input to use, and runs on the instant it is given. Already doing it right? Then it
 -- never stops. A mistake rewinds a couple of seconds, not the lesson before it.
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -51,6 +52,11 @@ local function car(): VehicleSeat?
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local seat = humanoid and humanoid.SeatPart
 	return if seat and seat:IsA("VehicleSeat") then seat else nil
+end
+
+-- Studio tests answer a lesson with the player attribute DevLesson (like DevDrive in CarController).
+local function tested(): boolean
+	return RunService:IsStudio() and Players.LocalPlayer:GetAttribute("DevLesson") == true
 end
 
 -- What to press, on whatever they are holding, and how to tell that they did.
@@ -154,7 +160,7 @@ function Lessons.Run(ctx: any)
 			score:Muffle(0.85, 0.2)
 			score:Loop("heart", 0.5, 0.2)
 			ctx.duck(0.14)
-			ctx.look(0.3, { Saturation = -0.62, Contrast = 0.2 })
+			ctx.look(0.3, { Saturation = -0.5, Contrast = 0.04, Brightness = 0.03 })
 		end
 		ctx.hud(false)
 		local eye = if first then world:At(s - 21, x, 7.5).Position else world:At(s - 20, x * 0.7 - 3, 15).Position
@@ -166,11 +172,11 @@ function Lessons.Run(ctx: any)
 			local k = 1 - (1 - math.clamp(t / 0.6, 0, 1)) ^ 4
 			local cf = start:Lerp(goal, k) * CFrame.new(math.sin(t * 0.45) * 0.6 * k, 0, 0)
 			path(s, x, gapS, gapX, t)
-			return { eye = cf.Position, look = cf.Position + cf.LookVector * 50, fov = startFov + ((if first then 72 else 58) - startFov) * k, shake = 0.08 }
+			return { eye = cf.Position, look = cf.Position + cf.LookVector * 50, fov = startFov + ((if first then 72 else 58) - startFov) * k, shake = 0.08, light = 1.1 }
 		end
 		screen:Lesson(big, sub, want.label)
 		local shown = 0
-		while live() and not (shown > 0.3 and want.down()) do
+		while live() and not (shown > 0.3 and (want.down() or tested())) do
 			local dt = task.wait()
 			shown += dt
 			screen.keyScale.Scale = 1 + 0.045 * math.sin(shown * 6)
@@ -185,7 +191,7 @@ function Lessons.Run(ctx: any)
 		score:Muffle(0, 0.15)
 		score:Loop("heart", 0, 0.1)
 		ctx.duck(1)
-		ctx.look(0.25, { Saturation = 0.12, Contrast = 0.12 })
+		ctx.look(0.25, { Saturation = 0.04, Contrast = 0.1, Brightness = 0 })
 		-- Down behind the car while it is already moving again: the chase camera takes over in flight.
 		local back, backFov, lead = camera.CFrame, camera.FieldOfView, 0
 		local s0, x0 = s, x
@@ -402,7 +408,7 @@ function Lessons.Run(ctx: any)
 			ctx.duck(0.14)
 			ctx.hud(false)
 			ctx.inside(true)
-			ctx.look(0.2, { Saturation = -0.5, Contrast = 0.2 })
+			ctx.look(0.2, { Saturation = -0.4, Contrast = 0.05, Brightness = 0.03 })
 			local t = 0
 			ctx.lens.source = function(dt: number)
 				t += dt

@@ -22,6 +22,7 @@ function Film.Run(ctx: any): any
 		return film:Story(t)
 	end
 	local nitroW = W(NITRO_T)
+	world.bare = 28 -- no sign bridge behind the first words
 
 	---------------------------------------------------------------- where everything is
 	local function zedS(w: number): number
@@ -149,7 +150,7 @@ function Film.Run(ctx: any): any
 	local flyS = zedS(5.5)
 	-- The city. High, slow, a lit road running into it.
 	film:Shot(0, function(u, t)
-		return { eye = P(560 + t * 16, -150 + t * 9, 118 - t * 5), look = P(1700, 40, 46), fov = 46 - 4 * u, shake = 0.25 }
+		return { eye = P(380 + t * 24, -30 + t * 5, 176 - t * 11), look = P(1500 + t * 30, 6, 28 - t * 4), fov = 50 - 4 * u, shake = 0.25 }
 	end)
 	-- Inches off the asphalt.
 	film:Shot(3.9, function(_u, t, w)
@@ -217,7 +218,7 @@ function Film.Run(ctx: any): any
 	end)
 	film:Shot(25.9, function(_u, t, w) -- from the bridge, long lens, then under our feet
 		local past = math.clamp((t - 26.45) / 0.5, 0, 1)
-		return { eye = P(bridge - 25, 3, 34), look = P(zedS(w), zedX(w), 2), fov = 24 + 34 * past, shake = 0.2 }
+		return { eye = P(bridge - 27, 3, 33), look = P(math.min(zedS(w), bridge - 33), zedX(w), 2), fov = 24 + 34 * past, shake = 0.2 }
 	end)
 	local wallS = zedS(W(27.75))
 	film:Shot(27, function(_u, _t, w) -- bolted to the barrier
@@ -239,7 +240,7 @@ function Film.Run(ctx: any): any
 	end)
 	film:Shot(33.5, function(_u, _t, w) -- a police dashboard
 		local s, x = copAt(1, w)
-		return { eye = P(s + 1.6, x, 4.5), look = P(zedS(w), zedX(w), 2), fov = 52, shake = 0.55 }
+		return { eye = P(s + 6.5, x, 5.3), look = P(zedS(w), zedX(w), 2.4), fov = 46, shake = 0.55 }
 	end, { dash = true })
 	film:Shot(34.4, function(u) -- blue light all through the cabin
 		return { eye = cabin(0.95 - 0.25 * u, 4.45, 2.5), look = cabin(-1.2, 3.7, -2.4), fov = 64, shake = 0.07 }
@@ -253,7 +254,7 @@ function Film.Run(ctx: any): any
 			{ 0, Z(w, -12.5, 3.2, 1.7) }, { 0.22, Z(w, -27, 4.5, 2.6) }, { 0.5, Z(w, -21, -9, 4.4) }, { 0.78, Z(w, -21, -3, 6.6) }, { 1, Z(w, -21, 0, 7.5) },
 		}, u)
 		local look = Timeline.Path({ { 0, Z(w, 10, 0, 2.4) }, { 0.5, Z(w, 20, 1, 2.6) }, { 1, Z(w, 30, 0, 3) } }, u)
-		return { eye = eye, look = look, fov = Timeline.Track({ { 0, 70 }, { 0.2, 92 }, { 1, 72 } }, u), shake = 0.45 * (1 - u) + 0.08 }
+		return { eye = eye, look = look, fov = Timeline.Track({ { 0, 70 }, { 0.2, 92 }, { 1, 72 } }, u), shake = 0.45 * (1 - u) + 0.08, light = 0.3 + 0.8 * u }
 	end)
 
 	---------------------------------------------------------------- cues
@@ -264,8 +265,10 @@ function Film.Run(ctx: any): any
 		score:Play("opening", 1, 0)
 		screen:Bars(true, 2.6)
 	end)
+	film:Cue(0.5, function()
+		screen:Black(false, 2.4)
+	end)
 	film:Cue(1.5, function()
-		screen:Black(false, 1.9)
 		ctx.say("Dispatch, we've got a vehicle approaching at excessive speed.", "2")
 	end)
 	film:Cue(3.9, function()
@@ -308,7 +311,7 @@ function Film.Run(ctx: any): any
 	end)
 	film:Cue(23.9, function()
 		ctx.duck(1)
-		ctx.look(0.1, { Saturation = 0.12, Contrast = 0.12 })
+		ctx.look(0.1, { Saturation = 0.04, Contrast = 0.1 })
 	end)
 	film:Cue(24, function()
 		score:Hit("impact", 1.1)
@@ -354,18 +357,27 @@ function Film.Run(ctx: any): any
 		screen:Bars(false, 1.7)
 		score:Loop("wind", 0.1, 1.5)
 		ctx.duck(0.2)
-		ctx.look(1.6, { Saturation = -0.6, Contrast = 0.2 })
+		ctx.look(1.6, { Saturation = -0.5, Contrast = 0.04, Brightness = 0.03 })
 	end)
 
 	---------------------------------------------------------------- run it
 	local inside, dash = false, false
-	local frame: any = nil
+	local frame: any = nil -- set: a still. Otherwise the running shot, worked out last in the frame.
+	local shotNow: any, uNow, tNow, wNow = nil, 0, 0, 0
 	lens.source = function()
-		return frame
+		if frame or not shotNow then
+			return frame
+		end
+		local f = shotNow.fn(uNow, tNow, wNow)
+		if calm then
+			f.roll = 0
+		end
+		return f
 	end
 	local played = film:Play(LENGTH, function(t, w, shot, u, _dt)
 		now = t
 		ctx.where.s, ctx.where.x = zedS(w), zedX(w)
+		ctx.body.CFrame = world:At(zedS(w), zedX(w), ctx.height) * CFrame.Angles(0, turn(zedX, w, zedV(w)), 0)
 		for _, c in traffic do
 			local s = c.at + c.v * w
 			local near = s > zedS(w) - 330 and s < zedS(w) + 1150
@@ -395,10 +407,7 @@ function Film.Run(ctx: any): any
 				dash = shot.options.dash == true
 				screen:Dash(dash)
 			end
-			frame = shot.fn(u, t, w)
-			if calm then
-				frame.roll = 0
-			end
+			shotNow, uNow, tNow, wNow = shot, u, t, w
 		end
 	end)
 
@@ -425,13 +434,13 @@ function Film.Run(ctx: any): any
 		score:Loop("city", 0, 0.3)
 		ctx.echo(false)
 		ctx.duck(0.2)
-		ctx.look(0.1, { Saturation = -0.6, Contrast = 0.2 })
+		ctx.look(0.1, { Saturation = -0.5, Contrast = 0.04, Brightness = 0.03 })
 		for i, c in cops do
 			local cs, cx = copAt(i, w)
 			world:Set(c, cs, cx, zedV(w))
 		end
 	end
-	frame = { eye = P(s - 21, x, 7.5), look = P(s + 30, x, 3), fov = 72, shake = 0.08 }
+	frame = { eye = P(s - 21, x, 7.5), look = P(s + 30, x, 3), fov = 72, shake = 0.08, light = 1.1 }
 	task.delay(6, function()
 		tunnel:Destroy()
 		overpass:Destroy()

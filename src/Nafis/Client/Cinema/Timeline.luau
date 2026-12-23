@@ -112,8 +112,8 @@ function Timeline:Play(length: number, onFrame: (number, number, Shot?, number, 
 	end
 	local began = os.clock()
 	local thread = coroutine.running()
-	local connection: RBXScriptConnection
-	connection = RunService.PreRender:Connect(function(dt)
+	-- First in the frame: what moves is placed before any rig or camera looks at it.
+	RunService:BindToRenderStep("CinemaTimeline", Enum.RenderPriority.First.Value, function(dt)
 		local t = math.min(os.clock() - began, length)
 		self.t = t
 		for _, cue in self.cues do
@@ -126,7 +126,7 @@ function Timeline:Play(length: number, onFrame: (number, number, Shot?, number, 
 		local u = if shot then math.clamp((t - shot.at) / math.max(math.min(stop, length) - shot.at, 1e-3), 0, 1) else 0
 		onFrame(t, self:Story(t), shot, u, dt)
 		if self.skipped or t >= length then
-			connection:Disconnect()
+			RunService:UnbindFromRenderStep("CinemaTimeline")
 			self.playing = false
 			if self.skipped then
 				for _, cue in self.cues do
