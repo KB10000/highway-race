@@ -26,7 +26,7 @@ local Quality = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Qu
 local Colors = UiKit.Colors
 local TOGGLE_KEY = Enum.KeyCode.P
 local VOLUME_STEP = 0.1
-local ROW_HEIGHT = 44
+local ROW_HEIGHT = 56
 local SAVE_DELAY = 0.8 -- seconds after the last change before saving
 local LOAD_TRIES = 30 -- PlayerSettings.Get() returns nil while the save loads; retry each second
 
@@ -181,7 +181,7 @@ function Settings.Start()
 	panel.Name = "Settings"
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
-	panel.Size = UDim2.fromScale(0.5, 0.78)
+	panel.Size = UDim2.fromScale(0.54, 0.86)
 	panel.BackgroundColor3 = Colors.Panel
 	panel.BackgroundTransparency = 0.08
 	panel.Visible = false
@@ -190,13 +190,13 @@ function Settings.Start()
 	UiKit.Corner(panel, 14)
 	local limit = Instance.new("UISizeConstraint")
 	limit.MinSize = Vector2.new(300, 300)
-	limit.MaxSize = Vector2.new(560, 600)
+	limit.MaxSize = Vector2.new(680, 740)
 	limit.Parent = panel
 
 	UiKit.Text({
 		Name = "Title",
-		Position = UDim2.fromOffset(16, 10),
-		Size = UDim2.new(1, -80, 0, 34),
+		Position = UDim2.fromOffset(24, 22),
+		Size = UDim2.new(1, -110, 0, 36),
 		Font = Enum.Font.GothamBlack,
 		Text = "SETTINGS",
 		Parent = panel,
@@ -204,8 +204,8 @@ function Settings.Start()
 	local close = UiKit.Button({
 		Name = "Close",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -10, 0, 8),
-		Size = UDim2.fromOffset(40, 36),
+		Position = UDim2.new(1, -24, 0, 20),
+		Size = UDim2.fromOffset(44, 42),
 		BackgroundColor3 = Colors.Row,
 		Text = "X",
 	})
@@ -213,8 +213,8 @@ function Settings.Start()
 
 	local list = Instance.new("ScrollingFrame")
 	list.Name = "Options"
-	list.Position = UDim2.fromOffset(12, 54)
-	list.Size = UDim2.new(1, -24, 1, -66)
+	list.Position = UDim2.fromOffset(24, 76)
+	list.Size = UDim2.new(1, -40, 1, -96)
 	list.BackgroundTransparency = 1
 	list.BorderSizePixel = 0
 	list.ScrollBarThickness = 6
@@ -222,7 +222,7 @@ function Settings.Start()
 	list.CanvasSize = UDim2.new()
 	list.Parent = panel
 	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 6)
+	layout.Padding = UDim.new(0, 10)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = list
 
@@ -243,7 +243,10 @@ function Settings.Start()
 		order += 1
 		UiKit.Text({
 			LayoutOrder = order,
-			Size = UDim2.new(1, -8, 0, 26),
+			Size = UDim2.new(1, -8, 0, 38), -- the extra height sets sections apart
+			TextScaled = false,
+			TextSize = 20,
+			TextYAlignment = Enum.TextYAlignment.Bottom,
 			TextColor3 = Colors.Accent,
 			Font = Enum.Font.GothamBlack,
 			Text = textValue,
@@ -255,14 +258,14 @@ function Settings.Start()
 	local function volumeRow(labelText: string, key: string)
 		local frame = row()
 		UiKit.Text({
-			Position = UDim2.new(0, 10, 0.2, 0),
-			Size = UDim2.new(0.3, -10, 0.6, 0),
+			Position = UDim2.new(0, 16, 0.31, 0),
+			Size = UDim2.new(0.28, -20, 0.38, 0),
 			Text = labelText,
 			Parent = frame,
 		})
 		local back = Instance.new("Frame")
-		back.Position = UDim2.fromScale(0.3, 0.35)
-		back.Size = UDim2.fromScale(0.38, 0.3)
+		back.Position = UDim2.fromScale(0.28, 0.39)
+		back.Size = UDim2.new(0.6, -118, 0.22, 0)
 		back.BackgroundColor3 = Colors.Panel
 		back.Parent = frame
 		UiKit.Corner(back, 4)
@@ -272,8 +275,9 @@ function Settings.Start()
 		fill.Parent = back
 		UiKit.Corner(fill, 4)
 		local valueLabel = UiKit.Text({
-			Position = UDim2.fromScale(0.69, 0.2),
-			Size = UDim2.fromScale(0.11, 0.6),
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -120, 0.31, 0),
+			Size = UDim2.new(0.11, 0, 0.38, 0),
 			TextXAlignment = Enum.TextXAlignment.Center,
 			Parent = frame,
 		})
@@ -285,8 +289,8 @@ function Settings.Start()
 		for i, step in { -VOLUME_STEP, VOLUME_STEP } do
 			local b = UiKit.Button({
 				AnchorPoint = Vector2.new(1, 0.5),
-				Position = UDim2.new(1, if i == 1 then -52 else -6, 0.5, 0),
-				Size = UDim2.fromOffset(42, ROW_HEIGHT - 10),
+				Position = UDim2.new(1, if i == 1 then -64 else -10, 0.5, 0),
+				Size = UDim2.fromOffset(44, ROW_HEIGHT - 16),
 				BackgroundColor3 = Colors.Panel,
 				Text = if step < 0 then "-" else "+",
 			})
@@ -307,15 +311,15 @@ function Settings.Start()
 	local function choiceRow(labelText: string, key: string, options: { string })
 		local frame = row()
 		UiKit.Text({
-			Position = UDim2.new(0, 10, 0.2, 0),
-			Size = UDim2.new(0.5, -10, 0.6, 0),
+			Position = UDim2.new(0, 16, 0.31, 0),
+			Size = UDim2.new(0.54, -16, 0.38, 0),
 			Text = labelText,
 			Parent = frame,
 		})
 		local b = UiKit.Button({
 			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -6, 0.5, 0),
-			Size = UDim2.new(0.42, 0, 0, ROW_HEIGHT - 10),
+			Position = UDim2.new(1, -10, 0.5, 0),
+			Size = UDim2.new(0.42, 0, 0, ROW_HEIGHT - 16),
 			BackgroundColor3 = Colors.Panel,
 			Text = valuesByKey[key],
 		})
@@ -335,15 +339,15 @@ function Settings.Start()
 	local function sessionToggleRow(labelText: string, attribute: string)
 		local frame = row()
 		UiKit.Text({
-			Position = UDim2.new(0, 10, 0.2, 0),
-			Size = UDim2.new(0.5, -10, 0.6, 0),
+			Position = UDim2.new(0, 16, 0.31, 0),
+			Size = UDim2.new(0.54, -16, 0.38, 0),
 			Text = labelText,
 			Parent = frame,
 		})
 		local b = UiKit.Button({
 			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -6, 0.5, 0),
-			Size = UDim2.new(0.42, 0, 0, ROW_HEIGHT - 10),
+			Position = UDim2.new(1, -10, 0.5, 0),
+			Size = UDim2.new(0.42, 0, 0, ROW_HEIGHT - 16),
 			BackgroundColor3 = Colors.Panel,
 			Text = "",
 		})
@@ -363,7 +367,7 @@ function Settings.Start()
 	volumeRow("Engine", "Engine")
 	volumeRow("Siren", "Siren")
 	volumeRow("Effects", "Effects")
-	volumeRow("Environment (weather, city)", "Environment")
+	volumeRow("Weather + city", "Environment")
 	volumeRow("Menus", "Menus")
 	heading("DEFAULTS")
 	choiceRow("Camera view", "CameraMode", CAMERA_MODES)
@@ -372,15 +376,15 @@ function Settings.Start()
 	local function graphicsRow()
 		local frame = row()
 		UiKit.Text({
-			Position = UDim2.new(0, 10, 0.2, 0),
-			Size = UDim2.new(0.5, -10, 0.6, 0),
+			Position = UDim2.new(0, 16, 0.31, 0),
+			Size = UDim2.new(0.54, -16, 0.38, 0),
 			Text = "Graphics",
 			Parent = frame,
 		})
 		local b = UiKit.Button({
 			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -6, 0.5, 0),
-			Size = UDim2.new(0.42, 0, 0, ROW_HEIGHT - 10),
+			Position = UDim2.new(1, -10, 0.5, 0),
+			Size = UDim2.new(0.42, 0, 0, ROW_HEIGHT - 16),
 			BackgroundColor3 = Colors.Panel,
 			Text = "",
 		})
@@ -422,15 +426,15 @@ function Settings.Start()
 	local function keybindRow(action: Keybinds.Action)
 		local frame = row()
 		UiKit.Text({
-			Position = UDim2.new(0, 10, 0.2, 0),
-			Size = UDim2.new(0.5, -10, 0.6, 0),
+			Position = UDim2.new(0, 16, 0.31, 0),
+			Size = UDim2.new(0.54, -16, 0.38, 0),
 			Text = Keybinds.Labels[action],
 			Parent = frame,
 		})
 		local b = UiKit.Button({
 			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -6, 0.5, 0),
-			Size = UDim2.new(0.42, 0, 0, ROW_HEIGHT - 10),
+			Position = UDim2.new(1, -10, 0.5, 0),
+			Size = UDim2.new(0.42, 0, 0, ROW_HEIGHT - 16),
 			BackgroundColor3 = Colors.Panel,
 			Text = values.Keybinds[action],
 		})
@@ -456,7 +460,7 @@ function Settings.Start()
 		local b = UiKit.Button({
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.new(1, -12, 0, ROW_HEIGHT - 10),
+			Size = UDim2.new(1, -20, 0, ROW_HEIGHT - 16),
 			BackgroundColor3 = Colors.Panel,
 			Text = "Reset keybinds to default",
 		})

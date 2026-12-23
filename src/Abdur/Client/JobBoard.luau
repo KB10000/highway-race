@@ -217,7 +217,7 @@ function JobBoard.Start()
 	panel.Visible = false
 	panel.Parent = gui
 	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(460, math.huge)
+	limit.MaxSize = Vector2.new(540, math.huge)
 	limit.Parent = panel
 	UiKit.Corner(panel, 14)
 	UiKit.Polish(panel, 14)
@@ -230,18 +230,18 @@ function JobBoard.Start()
 	content.ZIndex = 5
 	content.Parent = panel
 	local pad = Instance.new("UIPadding")
-	pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 14), UDim.new(0, 14)
-	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 14), UDim.new(0, 14)
+	pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 20), UDim.new(0, 20)
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 20), UDim.new(0, 20)
 	pad.Parent = content
 	local list = Instance.new("UIListLayout")
-	list.Padding = UDim.new(0, 8)
+	list.Padding = UDim.new(0, 10)
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.Parent = content
 
 	local title = UiKit.Text({
 		Name = "Title",
 		LayoutOrder = 1,
-		Size = UDim2.new(1, -40, 0, 30),
+		Size = UDim2.new(1, -52, 0, 32),
 		FontFace = UiKit.BoldFont,
 		Text = "JOB BOARD",
 		TextColor3 = UiKit.Colors.Accent,
@@ -258,8 +258,8 @@ function JobBoard.Start()
 	local close = UiKit.Button({
 		Name = "Close",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, 40, 0, -1), -- right of the title, in the panel's corner
-		Size = UDim2.fromOffset(32, 32),
+		Position = UDim2.new(1, 52, 0, -3), -- right of the title, in the panel's corner
+		Size = UDim2.fromOffset(42, 38),
 		BackgroundColor3 = UiKit.Colors.Row,
 		Text = "X",
 		Parent = title,
@@ -278,9 +278,9 @@ function JobBoard.Start()
 		table.clear(rows)
 		title.Text = "JOB BOARD"
 		sub.Text = `{area}  ·  take a package to the black van, stop next to it to hand it over`
-		local rowH = if compact then 54 else 62
-		-- padding 14 + title 30 + 8 + sub 18 + rows (8 + rowH each) + padding 14
-		panel.Size = UDim2.new(0.9, 0, 0, 84 + #offers * (rowH + 8))
+		local rowH = if compact then 54 else 70
+		-- padding 20 + title 32 + 10 + sub 18 + rows (10 + rowH each) + padding 20
+		panel.Size = UDim2.new(0.9, 0, 0, 100 + #offers * (rowH + 10))
 		for i, o in offers do
 			local row = UiKit.Button({
 				Name = `Offer{i}`,

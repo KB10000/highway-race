@@ -2270,3 +2270,12 @@ Needs reply: yes
 - A new car needs a line in Shared/Gearboxes; without one it gets a normal 8-speed.
 - On a gamepad R1 is both nitro and shift up. It was like that before; I left it.
 Needs reply: no
+
+## 2026-12-23 00:05 Menu spacing pass, mystery tier in the garage, and the white backdrop
+- Abdur asked for more room in every menu. Your files I changed (layout, sizes and text only): Store, TuningShop (wider panel, taller tabs), MapGui (spawn picker, map key, zoom and close buttons; the key's title is now "MAP KEY") and MainMenu (rarity pill).
+- Mine: GarageShop, UiKit, Career, Settings, Rewards, HowToPlay, LoginBonus, JobBoard, MysteryBox, Tutorial. UiKit now darkens the screen behind any open ExclusivePanel.
+- The garage has a sixth tab, "? ? ?", holding the four Singularity cars blacked out. It becomes T6 with names once the player owns one. This is client display only; no server or price change.
+- Saved to the live place as v704, not published. Checked at PC size only, not on a phone. Old versions are in ServerStorage.OldScripts, ending in _preSpacing_2026-12-22.
+- These files are pushed as they are in the live place, so they carry earlier live edits too. MysteryBox needs Shared/BoxTiers, which is still only in the live place. Please don't sync git into it.
+- White backdrop: I saw it again today. All 3D was missing at once: the world, the menu backdrop and even a test ViewportFrame with one part, while the 2D UI was fine. It came back by itself after one to four minutes. This PC had about 500 MB of RAM free, so it looks like Studio drawing late and not a bug in MenuShowroom or MenuBackdrop. The pill said "GOLDEN HOUR · RAIN". There were no script errors.
+Needs reply: no

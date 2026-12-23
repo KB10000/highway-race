@@ -23,6 +23,13 @@ local Names = require(AbdurShared:WaitForChild("Names"))
 local UiKit = require(script.Parent.UiKit)
 
 local Colors = UiKit.Colors
+local Scoring = require(AbdurShared.Config).Scoring
+local Keybinds = require(ReplicatedStorage.Shared.Keybinds)
+local function bound(action: Keybinds.Action): string
+	local value = Players.LocalPlayer:GetAttribute(`Keybind{action}`)
+	local key = if Keybinds.IsValidKeyName(value) then value :: string else Keybinds.Defaults[action]
+	return if key == "LeftShift" or key == "RightShift" then "Shift" else key
+end
 local CHARS_PER_SECOND = 45
 local SUCCESS_PAUSE = 1.6 -- seconds the "nice!" line stays before the next step
 
@@ -89,19 +96,19 @@ local function buildSteps(fireServer: (string) -> ()): { Step }
 	return {
 		{
 			id = "Drive",
-			say = "Hey, I'm Rico! Hold W to put your foot down. Let's hit 50 mph!",
-			sayTouch = "Hey, I'm Rico! Hold the gas pedal. Let's hit 50 mph!",
+			say = `I'm Rico. Hold W to reach {Scoring.MinMph} mph. That's when close passes count.`,
+			sayTouch = `I'm Rico. Hold the gas pedal to reach {Scoring.MinMph} mph.`,
 			success = "That's it! Feel that speed.",
 			timeout = 25,
 			watch = {
 				check = function()
-					return mph() >= 50
+					return mph() >= Scoring.MinMph
 				end,
 			},
 		},
 		{
 			id = "NearMiss",
-			say = "Now weave past a car as close as you dare. Closer = more points!",
+			say = `At {Scoring.MinMph} mph or faster, pass close to another car without hitting it.`,
 			nudge = "Get right up beside one... closer!",
 			nudgeAfter = 15,
 			success = "NEAR MISS! The closer and faster, the bigger the score.",
@@ -110,7 +117,7 @@ local function buildSteps(fireServer: (string) -> ()): { Step }
 		},
 		{
 			id = "Drift",
-			say = "Hold SHIFT and steer to slide sideways. That's a DRIFT!",
+			say = `Hold {bound("Drift")} and steer above {Scoring.DriftMinMph} mph to start a drift.`,
 			sayTouch = "Hold the DRIFT button and steer to slide sideways!",
 			nudge = "Hold drift a bit longer and steer harder.",
 			nudgeAfter = 12,
@@ -119,13 +126,13 @@ local function buildSteps(fireServer: (string) -> ()): { Step }
 			watch = {
 				popups = { Drift = true },
 				check = function()
-					return carAttribute("Skidding") == true and mph() > 30
+					return carAttribute("Skidding") == true and mph() > Scoring.DriftMinMph
 				end,
 			},
 		},
 		{
 			id = "Nitro",
-			say = "Hold N for NITRO! Risky moves refill the blue bar.",
+			say = `Hold {bound("Nitro")} for nitro. Risky moves refill the blue bar.`,
 			sayTouch = "Hold the NITRO button for a boost!",
 			success = "WHOOSH! Near misses and drifts refill it.",
 			timeout = 20,
@@ -146,7 +153,7 @@ local function buildSteps(fireServer: (string) -> ()): { Step }
 		},
 		{
 			id = "Combo",
-			say = "Chain moves within 3 seconds to build a COMBO. Watch the multiplier!",
+			say = `Chain moves within {Scoring.ComboWindow} seconds to build a combo. Watch the multiplier!`,
 			nudge = "Keep the moves coming, no gaps!",
 			nudgeAfter = 15,
 			success = "COMBO! Don't crash, or you lose it.",
@@ -209,7 +216,7 @@ function Tutorial.Init()
 	-- Phones: a quarter of the width, no portrait (text only), above the radar and left of
 	-- the megaphone subtitle. Desktop: 350 px with the portrait.
 	panel.Size = if compact then UDim2.new(0.25, -16, 0, 56) else UDim2.fromOffset(350, 96)
-	panel.BackgroundColor3 = Colors.Panel
+	panel.BackgroundColor3 = Color3.fromRGB(12, 20, 34)
 	panel.BackgroundTransparency = 0.12
 	panel.Parent = gui
 	UiKit.Corner(panel, 12)
@@ -239,7 +246,7 @@ function Tutorial.Init()
 
 	local nameLabel = UiKit.Text({
 		Position = UDim2.fromOffset(portraitSize + 12, 4),
-		Size = UDim2.new(1, -(portraitSize + 80), 0, if compact then 14 else 18),
+		Size = UDim2.new(1, -(portraitSize + 98), 0, if compact then 14 else 18),
 		FontFace = UiKit.BoldFont,
 		TextColor3 = Colors.Accent,
 		Text = "RICO  ·  YOUR COACH",
@@ -247,7 +254,7 @@ function Tutorial.Init()
 	})
 	local speech = UiKit.Text({
 		Position = UDim2.fromOffset(portraitSize + 12, if compact then 18 else 24),
-		Size = UDim2.new(1, -(portraitSize + 20), 1, if compact then -22 else -30),
+		Size = UDim2.new(1, -(portraitSize + 98), 1, if compact then -22 else -30), -- clear of SKIP
 		TextWrapped = true,
 		TextYAlignment = Enum.TextYAlignment.Top,
 		Text = "",
@@ -256,8 +263,8 @@ function Tutorial.Init()
 	local skip = UiKit.Button({
 		Name = "Skip",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -4, 0, 4),
-		Size = UDim2.fromOffset(if compact then 48 else 60, if compact then 18 else 22),
+		Position = UDim2.new(1, -8, 0, 8),
+		Size = UDim2.fromOffset(if compact then 56 else 72, if compact then 24 else 30),
 		BackgroundColor3 = Colors.Row,
 		Text = "SKIP",
 	})
@@ -270,7 +277,16 @@ function Tutorial.Init()
 	progress.BackgroundColor3 = Colors.Accent
 	progress.BorderSizePixel = 0
 	progress.Parent = panel
-	local _ = nameLabel
+	local function visibility()
+		panel.Visible = not player:GetAttribute("DeathCameraActive")
+			and not player:GetAttribute("InMenu")
+			and not player:GetAttribute("InTuning")
+			and not player:GetAttribute("AbdurPanelOpen")
+	end
+	for _, attr in { "DeathCameraActive", "InMenu", "InTuning", "AbdurPanelOpen" } do
+		player:GetAttributeChangedSignal(attr):Connect(visibility)
+	end
+	visibility()
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 
@@ -362,6 +378,7 @@ function Tutorial.Init()
 	end
 
 	local function runStep(step: Step, index: number, total: number): boolean
+		nameLabel.Text = if compact then `RICO {index}/{total}` else string.format("RICO    /    LESSON %02d OF %02d", index, total)
 		local started = os.clock()
 		local text = if compact and step.sayTouch then step.sayTouch else step.say
 		TweenService:Create(progress, TweenInfo.new(0.3), {

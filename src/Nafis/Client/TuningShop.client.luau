@@ -180,7 +180,7 @@ local panel = make("Frame", {
 	BackgroundTransparency = 0.05,
 	BorderSizePixel = 0,
 	Position = UDim2.fromOffset(16, 60),
-	Size = UDim2.new(0, 380, 1, -120),
+	Size = UDim2.new(0, 430, 1, -120),
 	Parent = gui,
 })
 make("UICorner", { CornerRadius = UDim.new(0, 10), Parent = panel })
@@ -194,17 +194,17 @@ local function fitPanel()
 	panel.Position = if small then UDim2.fromOffset(8, 40) else UDim2.fromOffset(16, 60)
 	panel.Size = if small
 		then UDim2.new(0, math.min(380, math.floor(viewport.X * 0.5)), 1, -48)
-		else UDim2.new(0, 380, 1, -120)
+		else UDim2.new(0, 430, 1, -120)
 end
 fitPanel()
 if workspace.CurrentCamera then
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fitPanel)
 end
 make("UIPadding", {
-	PaddingLeft = UDim.new(0, 14),
-	PaddingRight = UDim.new(0, 14),
-	PaddingTop = UDim.new(0, 12),
-	PaddingBottom = UDim.new(0, 12),
+	PaddingLeft = UDim.new(0, 18),
+	PaddingRight = UDim.new(0, 18),
+	PaddingTop = UDim.new(0, 16),
+	PaddingBottom = UDim.new(0, 16),
 	Parent = panel,
 })
 local title = make("TextLabel", {
@@ -233,27 +233,27 @@ closeButton.Position = UDim2.new(1, -80, 0, 0)
 
 local tabsRow = make("Frame", {
 	BackgroundTransparency = 1,
-	Position = UDim2.fromOffset(0, 52),
-	Size = UDim2.new(1, 0, 0, 62),
+	Position = UDim2.fromOffset(0, 58),
+	Size = UDim2.new(1, 0, 0, 80),
 	Parent = panel,
 })
 make("UIGridLayout", {
-	CellSize = UDim2.new(0.25, -5, 0, 28),
-	CellPadding = UDim2.fromOffset(6, 6),
+	CellSize = UDim2.new(0.25, -6, 0, 36),
+	CellPadding = UDim2.fromOffset(8, 8),
 	SortOrder = Enum.SortOrder.LayoutOrder,
 	Parent = tabsRow,
 })
 local content = make("ScrollingFrame", {
 	BackgroundTransparency = 1,
 	BorderSizePixel = 0,
-	Position = UDim2.fromOffset(0, 124),
-	Size = UDim2.new(1, 0, 1, -124),
+	Position = UDim2.fromOffset(0, 154),
+	Size = UDim2.new(1, 0, 1, -154),
 	CanvasSize = UDim2.new(),
 	AutomaticCanvasSize = Enum.AutomaticSize.Y,
 	ScrollBarThickness = 4,
 	Parent = panel,
 })
-vlist(content, 8)
+vlist(content, 10)
 
 local toast = make("TextLabel", {
 	BackgroundColor3 = C.Panel,
@@ -1525,7 +1525,7 @@ local TABS = { "EXHAUST", "ENGINE", "DRIVETRAIN", "CHASSIS", "LOOKS", "DYNO", "S
 local tabButtons: { [string]: TextButton } = {}
 for _, name in TABS do
 	local b = button(tabsRow, name, C.RowHot, 78)
-	b.TextSize = 11
+	b.TextSize = if UiKit.IsCompact() then 10 else 12
 	b.LayoutOrder = table.find(TABS, name) or 0
 	b.Activated:Connect(function()
 		clearPreview(true)

@@ -416,7 +416,7 @@ function MysteryBox.Start()
 		Name = "Panel",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = if compact then UDim2.fromScale(0.94, 0.88) else UDim2.fromOffset(920, 600),
+		Size = if compact then UDim2.fromScale(0.94, 0.88) else UDim2.fromOffset(1040, 660),
 		BackgroundColor3 = Colors.Panel,
 		BackgroundTransparency = 0.04,
 		Visible = false,
@@ -424,7 +424,7 @@ function MysteryBox.Start()
 	UiKit.Corner(panel, 14)
 	stroke(panel, Color3.fromRGB(60, 60, 72), 1.5)
 	local sizeLimit = Instance.new("UISizeConstraint")
-	sizeLimit.MaxSize = Vector2.new(920, 600)
+	sizeLimit.MaxSize = Vector2.new(1040, 660)
 	sizeLimit.Parent = panel
 	-- Scale the desktop canvas as a unit. The odds table and the streaks
 	-- have fixed-height rows and used to overlap in a shorter Studio viewport.
@@ -434,7 +434,7 @@ function MysteryBox.Start()
 		fit.Parent = panel
 		local function resize()
 			local space = gui.AbsoluteSize
-			fit.Scale = math.clamp(math.min((space.X - 32) / 920, (space.Y - 32) / 600), 0.1, 1)
+			fit.Scale = math.clamp(math.min((space.X - 32) / 1040, (space.Y - 32) / 660), 0.1, 1)
 		end
 		gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
 		resize()
@@ -443,14 +443,14 @@ function MysteryBox.Start()
 	UiKit.ExclusivePanel(panel)
 
 	local tabRow = frame({
-		Position = UDim2.fromOffset(14, 12),
-		Size = UDim2.new(1, -230, 0, 34),
+		Position = UDim2.fromOffset(18, 16),
+		Size = UDim2.new(1, -258, 0, 40),
 		BackgroundTransparency = 1,
 	})
 	tabRow.Parent = panel
 	local tabLayout = Instance.new("UIListLayout")
 	tabLayout.FillDirection = Enum.FillDirection.Horizontal
-	tabLayout.Padding = UDim.new(0, 6)
+	tabLayout.Padding = UDim.new(0, 10)
 	tabLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	tabLayout.Parent = tabRow
 	local tabButtons: { [string]: TextButton } = {}
@@ -466,7 +466,7 @@ function MysteryBox.Start()
 		local tabButton = UiKit.Button({
 			Name = tab[1],
 			LayoutOrder = order,
-			Size = UDim2.new(1 / 5, -5, 1, 0),
+			Size = UDim2.new(1 / 5, -8, 1, 0),
 			BackgroundColor3 = Colors.Row,
 			Text = tab[2],
 		})
@@ -478,7 +478,7 @@ function MysteryBox.Start()
 	end
 	local cashLabel = UiKit.Text({
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -64, 0, 16),
+		Position = UDim2.new(1, -78, 0, 24),
 		Size = UDim2.fromOffset(146, 24),
 		Text = "",
 		TextColor3 = Colors.Accent,
@@ -487,8 +487,8 @@ function MysteryBox.Start()
 	cashLabel.Parent = panel
 	local close = UiKit.Button({
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -12, 0, 12),
-		Size = UDim2.fromOffset(40, 32),
+		Position = UDim2.new(1, -18, 0, 16),
+		Size = UDim2.fromOffset(46, 40),
 		BackgroundColor3 = Colors.Row,
 		Text = "X",
 	})
@@ -496,19 +496,19 @@ function MysteryBox.Start()
 
 	local boxList = frame({
 		Name = "Cases",
-		Position = UDim2.fromOffset(18, 105),
-		Size = UDim2.new(0.48, -24, 1, -157),
+		Position = UDim2.fromOffset(18, 126),
+		Size = UDim2.new(0.48, -26, 1, -180),
 		BackgroundTransparency = 1,
 	})
 	boxList.Parent = panel
 	local boxLayout = Instance.new("UIListLayout")
-	boxLayout.Padding = UDim.new(0, 9)
+	boxLayout.Padding = UDim.new(0, 12)
 	boxLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	boxLayout.Parent = boxList
 
 	local oddsPanel = frame({
-		Position = UDim2.new(0.48, 6, 0, 58),
-		Size = UDim2.new(0.52, -24, 1, -110),
+		Position = UDim2.new(0.48, 8, 0, 72),
+		Size = UDim2.new(0.52, -26, 1, -126),
 		BackgroundColor3 = Colors.Row,
 	})
 	UiKit.Corner(oddsPanel, 10)
@@ -516,8 +516,8 @@ function MysteryBox.Start()
 	stroke(oddsPanel, Colors.Muted, 1).Transparency = 0.76
 	oddsPanel.Parent = panel
 	local oddsTitle = UiKit.Text({
-		Position = UDim2.fromOffset(14, 10),
-		Size = UDim2.new(1, -28, 0, 22),
+		Position = UDim2.fromOffset(16, 15),
+		Size = UDim2.new(1, -32, 0, 22),
 		Text = "ODDS",
 		TextColor3 = Colors.Text,
 		FontFace = UiKit.BoldFont,
@@ -525,13 +525,13 @@ function MysteryBox.Start()
 	limitText(oddsTitle, 18)
 	oddsTitle.Parent = oddsPanel
 	local oddsRows = frame({
-		Position = UDim2.fromOffset(14, 40),
-		Size = UDim2.new(1, -28, 1, -206),
+		Position = UDim2.fromOffset(16, 54),
+		Size = UDim2.new(1, -32, 1, -226),
 		BackgroundTransparency = 1,
 	})
 	oddsRows.Parent = oddsPanel
 	local oddsLayout = Instance.new("UIListLayout")
-	oddsLayout.Padding = UDim.new(0, 2)
+	oddsLayout.Padding = UDim.new(0, 4)
 	oddsLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	oddsLayout.Parent = oddsRows
 	-- Pity bars: one per pity rank ("Epic+ 9/15 ... 6 more to guarantee"), filling with each
@@ -561,8 +561,8 @@ function MysteryBox.Start()
 	pityLayout.Parent = pityBars
 
 	local status = UiKit.Text({
-		Position = UDim2.new(0, 18, 1, -44),
-		Size = UDim2.new(1, -36, 0, 28),
+		Position = UDim2.new(0, 18, 1, -43),
+		Size = UDim2.new(1, -36, 0, 26),
 		Text = "",
 		TextColor3 = Colors.Muted,
 		TextXAlignment = Enum.TextXAlignment.Center,
@@ -572,8 +572,8 @@ function MysteryBox.Start()
 
 	-- My paints: every paint you own; tap one to put it on the car you're driving.
 	local minePanel = Instance.new("ScrollingFrame")
-	minePanel.Position = UDim2.fromOffset(18, 58)
-	minePanel.Size = UDim2.new(1, -36, 1, -110)
+	minePanel.Position = UDim2.fromOffset(18, 72)
+	minePanel.Size = UDim2.new(1, -36, 1, -132)
 	minePanel.BackgroundColor3 = Colors.Row
 	minePanel.BorderSizePixel = 0
 	minePanel.ScrollBarThickness = 5
@@ -583,13 +583,14 @@ function MysteryBox.Start()
 	UiKit.Corner(minePanel, 10)
 	minePanel.Parent = panel
 	local mineGrid = Instance.new("UIGridLayout")
-	mineGrid.CellSize = UDim2.fromOffset(if compact then 96 else 118, if compact then 96 else 112)
-	mineGrid.CellPadding = UDim2.fromOffset(10, 10)
+	mineGrid.CellSize = UDim2.fromOffset(if compact then 96 else 126, if compact then 96 else 120)
+	mineGrid.CellPadding = if compact then UDim2.fromOffset(10, 10) else UDim2.fromOffset(14, 14)
 	mineGrid.SortOrder = Enum.SortOrder.LayoutOrder
 	mineGrid.Parent = minePanel
 	local minePad = Instance.new("UIPadding")
-	minePad.PaddingTop = UDim.new(0, 10)
-	minePad.PaddingLeft = UDim.new(0, 10)
+	minePad.PaddingTop = UDim.new(0, if compact then 10 else 14)
+	minePad.PaddingBottom = UDim.new(0, if compact then 10 else 14)
+	minePad.PaddingLeft = UDim.new(0, if compact then 10 else 14)
 	minePad.Parent = minePanel
 
 	-- Spin overlay ----------------------------------------------------------------------
@@ -1047,8 +1048,8 @@ function MysteryBox.Start()
 		local button = UiKit.Button({
 			Name = name,
 			Text = title,
-			Position = UDim2.new(x, 3, 0, 0),
-			Size = UDim2.new(0.5, -6, 1, 0),
+			Position = UDim2.new(x, 5, 0, 0),
+			Size = UDim2.new(0.5, -10, 1, 0),
 			BackgroundColor3 = Colors.Row,
 			TextColor3 = Colors.Text,
 		})
@@ -1058,8 +1059,8 @@ function MysteryBox.Start()
 	end
 	local tierBar = frame({
 		Name = "Tiers",
-		Position = UDim2.fromOffset(15, 58),
-		Size = UDim2.new(0.48, -18, 0, 36),
+		Position = UDim2.fromOffset(13, 72),
+		Size = UDim2.new(0.48, -16, 0, 42),
 		BackgroundTransparency = 1,
 	})
 	tierBar.Parent = panel
@@ -1068,8 +1069,8 @@ function MysteryBox.Start()
 	local info = UiKit.Button({
 		Name = "Details",
 		Text = "ITEM ODDS",
-		Position = UDim2.new(0.69, 0, 0, 8),
-		Size = UDim2.new(0.31, -12, 0, 26),
+		Position = UDim2.new(0.69, 0, 0, 10),
+		Size = UDim2.new(0.31, -14, 0, 32),
 		BackgroundColor3 = Color3.fromRGB(63, 64, 100),
 	})
 	limitText(info, 13)
@@ -1336,7 +1337,7 @@ function MysteryBox.Start()
 				for order, entry in box.odds do
 					local row = frame({
 						LayoutOrder = order,
-						Size = UDim2.new(1, 0, 1 / math.max(1, #box.odds), -2),
+						Size = UDim2.new(1, 0, 1 / math.max(1, #box.odds), -4),
 						BackgroundColor3 = rankColor(entry.rank),
 						BackgroundTransparency = 0.91,
 					})
@@ -1402,7 +1403,7 @@ function MysteryBox.Start()
 				local b = UiKit.Button({
 					Name = box.id,
 					LayoutOrder = order,
-					Size = UDim2.new(1, 0, 1 / #displayed, -9 * (#displayed - 1) / #displayed),
+					Size = UDim2.new(1, 0, 1 / #displayed, -12 * (#displayed - 1) / #displayed),
 					BackgroundColor3 = Colors.Row,
 					Text = "",
 				})
@@ -1596,13 +1597,14 @@ function MysteryBox.Start()
 	local previewButton = UiKit.Button({
 		Name = "SeeOnCar",
 		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -18, 1, -12),
-		Size = UDim2.fromOffset(if compact then 110 else 140, 30),
+		Position = UDim2.new(1, -18, 1, -10),
+		Size = UDim2.fromOffset(if compact then 110 else 160, if compact then 34 else 40),
 		BackgroundColor3 = Colors.Accent,
 		TextColor3 = Color3.new(0, 0, 0),
 		Text = "SEE ON CAR",
 		Visible = false,
 	})
+	limitText(previewButton, 18)
 	previewButton.Parent = panel
 	local peeking = false
 	-- The preview ends when this screen goes away (closed, or another panel opened).
@@ -1934,8 +1936,8 @@ function MysteryBox.Start()
 		previewButton.Visible = newMode == "Boost"
 		status.Size = UDim2.new(1, if newMode == "Boost" then -200 else -36, 0, 28) -- clear of SEE ON CAR
 		mineGrid.CellSize = if newMode == "Boost"
-			then UDim2.fromOffset(if compact then 100 else 118, if compact then 122 else 124)
-			else UDim2.fromOffset(if compact then 96 else 118, if compact then 96 else 112)
+			then UDim2.fromOffset(if compact then 100 else 126, if compact then 122 else 134)
+			else UDim2.fromOffset(if compact then 96 else 126, if compact then 96 else 120)
 		setPreview(nil)
 		status.Text = ""
 		for name, button in tabButtons do

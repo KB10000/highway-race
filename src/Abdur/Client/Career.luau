@@ -16,7 +16,9 @@ local PoliceMath = require(AbdurShared:WaitForChild("PoliceMath"))
 
 local Colors = UiKit.Colors
 local TOGGLE_KEY = Enum.KeyCode.J
-local MISSION_HEIGHT = 58
+local MISSION_HEIGHT = 72
+local ACHIEVEMENT_HEIGHT = 56
+local INSET = 16 -- space inside every row, left and right
 
 local RECORD_LABELS = {
 	{ key = "Escapes", label = "Escapes" },
@@ -86,7 +88,7 @@ function Career.Start()
 	panel.Name = "Career"
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
-	panel.Size = UDim2.fromScale(0.52, 0.8)
+	panel.Size = UDim2.fromScale(0.56, 0.86)
 	panel.BackgroundColor3 = Colors.Panel
 	panel.BackgroundTransparency = 0.06
 	panel.Visible = false
@@ -95,12 +97,12 @@ function Career.Start()
 	UiKit.Corner(panel, 14)
 	local limit = Instance.new("UISizeConstraint")
 	limit.MinSize = Vector2.new(300, 300)
-	limit.MaxSize = Vector2.new(600, 640)
+	limit.MaxSize = Vector2.new(700, 740)
 	limit.Parent = panel
 
 	-- Header: level badge, XP bar, save notice.
 	local badge = Instance.new("Frame")
-	badge.Position = UDim2.fromOffset(14, 12)
+	badge.Position = UDim2.fromOffset(24, 22)
 	badge.Size = UDim2.fromOffset(64, 64)
 	badge.BackgroundColor3 = Colors.Accent
 	badge.Parent = panel
@@ -123,34 +125,34 @@ function Career.Start()
 		Parent = badge,
 	})
 	UiKit.Text({
-		Position = UDim2.fromOffset(90, 12),
-		Size = UDim2.new(1, -150, 0, 30),
+		Position = UDim2.fromOffset(106, 20),
+		Size = UDim2.new(1, -190, 0, 30),
 		FontFace = UiKit.BoldFont,
 		Name = "Title",
 		Text = "CAREER",
 		Parent = panel,
 	})
 	local xpLabel = UiKit.Text({
-		Position = UDim2.fromOffset(90, 44),
-		Size = UDim2.new(1, -110, 0, 16),
+		Position = UDim2.fromOffset(106, 54),
+		Size = UDim2.new(1, -190, 0, 16),
 		TextColor3 = Colors.Muted,
 		Text = "",
 		Parent = panel,
 	})
-	local xpFill = bar(panel, UDim2.fromOffset(90, 64), UDim2.new(1, -110, 0, 10), Colors.Accent)
+	local xpFill = bar(panel, UDim2.fromOffset(106, 78), UDim2.new(1, -130, 0, 10), Colors.Accent)
 	local close = UiKit.Button({
 		Name = "Close",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -10, 0, 8),
-		Size = UDim2.fromOffset(40, 36),
+		Position = UDim2.new(1, -24, 0, 20),
+		Size = UDim2.fromOffset(44, 42),
 		BackgroundColor3 = Colors.Row,
 		Text = "X",
 	})
 	close.Parent = panel
 
 	local list = Instance.new("ScrollingFrame")
-	list.Position = UDim2.fromOffset(12, 88)
-	list.Size = UDim2.new(1, -24, 1, -98)
+	list.Position = UDim2.fromOffset(20, 108)
+	list.Size = UDim2.new(1, -36, 1, -128)
 	list.BackgroundTransparency = 1
 	list.BorderSizePixel = 0
 	list.ScrollBarThickness = 6
@@ -158,9 +160,14 @@ function Career.Start()
 	list.CanvasSize = UDim2.new()
 	list.Parent = panel
 	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 6)
+	layout.Padding = UDim.new(0, 10)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = list
+	-- Room for a row's outline and hover lift, so the scroll edge never cuts them.
+	local listPad = Instance.new("UIPadding")
+	listPad.PaddingLeft, listPad.PaddingRight = UDim.new(0, 4), UDim.new(0, 8)
+	listPad.PaddingTop, listPad.PaddingBottom = UDim.new(0, 4), UDim.new(0, 8)
+	listPad.Parent = list
 
 	local order = 0
 	local function nextOrder(): number
@@ -170,7 +177,10 @@ function Career.Start()
 	local function heading(text: string): TextLabel
 		return UiKit.Text({
 			LayoutOrder = nextOrder(),
-			Size = UDim2.new(1, -8, 0, 26),
+			Size = UDim2.new(1, -8, 0, 36), -- the extra height sets sections apart
+			TextScaled = false,
+			TextSize = 20,
+			TextYAlignment = Enum.TextYAlignment.Bottom,
 			TextColor3 = Colors.Accent,
 			FontFace = UiKit.BoldFont,
 			Text = text,
@@ -181,7 +191,7 @@ function Career.Start()
 	-- Tappable rows: hover lifts the row and lights its edge, a click squashes it, ticks and
 	-- sparks, and opens a detail line under it (how far along, what's left, what it pays).
 	-- Rows also spring in one after another each time the panel opens.
-	local DETAIL_HEIGHT = 22
+	local DETAIL_HEIGHT = 28
 	local ROW_HOVER = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	local ROW_SPRING = TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 	type Tappable = { frame: Frame, detail: TextLabel, open: boolean, base: number, describe: () -> string }
@@ -198,8 +208,8 @@ function Career.Start()
 		edge.Parent = frame
 		local detail = UiKit.Text({
 			Name = "Detail",
-			Position = UDim2.fromOffset(12, baseHeight - 2),
-			Size = UDim2.new(1, -24, 0, DETAIL_HEIGHT - 4),
+			Position = UDim2.fromOffset(INSET, baseHeight - 4),
+			Size = UDim2.new(1, -INSET * 2, 0, DETAIL_HEIGHT - 10),
 			TextColor3 = accent,
 			Text = "",
 			Visible = false,
@@ -269,25 +279,25 @@ function Career.Start()
 		frame.Parent = list
 		UiKit.Corner(frame, 8)
 		local text = UiKit.Text({
-			Position = UDim2.fromOffset(12, 6),
-			Size = UDim2.new(0.68, -12, 0, 24),
+			Position = UDim2.fromOffset(INSET, 12),
+			Size = UDim2.new(0.64, -INSET, 0, 22),
 			Text = "",
 			Parent = frame,
 		})
 		local reward = UiKit.Text({
 			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -12, 0, 6),
-			Size = UDim2.new(0.3, 0, 0, 22),
+			Position = UDim2.new(1, -INSET, 0, 13),
+			Size = UDim2.new(0.32, 0, 0, 20),
 			TextColor3 = Colors.Good,
 			TextXAlignment = Enum.TextXAlignment.Right,
 			Text = "",
 			Parent = frame,
 		})
-		local fill = bar(frame, UDim2.fromOffset(12, 38), UDim2.new(0.72, -12, 0, 10), Colors.Good)
+		local fill = bar(frame, UDim2.fromOffset(INSET, 48), UDim2.new(0.74, -INSET, 0, 10), Colors.Good)
 		local count = UiKit.Text({
 			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -12, 0, 33),
-			Size = UDim2.new(0.26, 0, 0, 18),
+			Position = UDim2.new(1, -INSET, 0, 45),
+			Size = UDim2.new(0.2, 0, 0, 16),
 			TextColor3 = Colors.Muted,
 			TextXAlignment = Enum.TextXAlignment.Right,
 			Text = "",
@@ -316,33 +326,33 @@ function Career.Start()
 	local function newAchievementRow(layoutOrder: number): AchievementRow
 		local frame = Instance.new("Frame")
 		frame.LayoutOrder = layoutOrder
-		frame.Size = UDim2.new(1, -8, 0, 40)
+		frame.Size = UDim2.new(1, -8, 0, ACHIEVEMENT_HEIGHT)
 		frame.BackgroundColor3 = Colors.Row
 		frame.Parent = list
 		UiKit.Corner(frame, 8)
 		local name = UiKit.Text({
-			Position = UDim2.fromOffset(10, 4),
-			Size = UDim2.new(0.62, -10, 0, 20),
+			Position = UDim2.fromOffset(INSET, 9),
+			Size = UDim2.new(0.62, -INSET, 0, 20),
 			Parent = frame,
 		})
 		local reward = UiKit.Text({
 			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -10, 0, 4),
-			Size = UDim2.new(0.36, -10, 0, 20),
+			Position = UDim2.new(1, -INSET, 0, 9),
+			Size = UDim2.new(0.34, -INSET, 0, 20),
 			TextXAlignment = Enum.TextXAlignment.Right,
 			Parent = frame,
 		})
-		local fill = bar(frame, UDim2.fromOffset(10, 29), UDim2.new(0.62, -10, 0, 5), Colors.Accent)
+		local fill = bar(frame, UDim2.fromOffset(INSET, 39), UDim2.new(0.62, -INSET, 0, 6), Colors.Accent)
 		local track = fill.Parent :: Frame
 		local count = UiKit.Text({
 			AnchorPoint = Vector2.new(1, 1),
-			Position = UDim2.new(1, -10, 0, 37),
-			Size = UDim2.new(0.36, -10, 0, 14),
+			Position = UDim2.new(1, -INSET, 0, 49),
+			Size = UDim2.new(0.34, -INSET, 0, 15),
 			TextColor3 = Colors.Muted,
 			TextXAlignment = Enum.TextXAlignment.Right,
 			Parent = frame,
 		})
-		local tap = makeTappable(frame, 40, Colors.Accent)
+		local tap = makeTappable(frame, ACHIEVEMENT_HEIGHT, Colors.Accent)
 		return { frame = frame, name = name, reward = reward, fill = fill, bar = track, count = count, tap = tap }
 	end
 	local recordsHeading = heading("RECORDS")
@@ -350,20 +360,20 @@ function Career.Start()
 	for _, entry in RECORD_LABELS do
 		local frame = Instance.new("Frame")
 		frame.LayoutOrder = nextOrder()
-		frame.Size = UDim2.new(1, -8, 0, 26)
+		frame.Size = UDim2.new(1, -8, 0, 32)
 		frame.BackgroundTransparency = 1
 		frame.Parent = list
 		UiKit.Text({
-			Position = UDim2.fromOffset(12, 3),
-			Size = UDim2.new(0.6, -12, 1, -6),
+			Position = UDim2.fromOffset(INSET, 6),
+			Size = UDim2.new(0.6, -INSET, 1, -12),
 			TextColor3 = Colors.Muted,
 			Text = entry.label,
 			Parent = frame,
 		})
 		recordRows[entry.key] = UiKit.Text({
 			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -12, 0, 3),
-			Size = UDim2.new(0.38, 0, 1, -6),
+			Position = UDim2.new(1, -INSET, 0, 6),
+			Size = UDim2.new(0.36, 0, 1, -12),
 			TextXAlignment = Enum.TextXAlignment.Right,
 			Text = "0",
 			Parent = frame,
@@ -481,6 +491,10 @@ function Career.Start()
 			local showBar = not unlocked and typeof(goal) == "number" and goal > 0
 			row.bar.Visible = showBar
 			row.count.Visible = showBar
+			-- With no bar under them, the name and the cash sit in the middle of the row.
+			local top = if showBar then 9 else (ACHIEVEMENT_HEIGHT - 20) / 2
+			row.name.Position = UDim2.fromOffset(INSET, top)
+			row.reward.Position = UDim2.new(1, -INSET, 0, top)
 			if showBar and goal then
 				setFill(row.fill, progress / goal, animate)
 				-- Whole numbers, except decimals for air time.

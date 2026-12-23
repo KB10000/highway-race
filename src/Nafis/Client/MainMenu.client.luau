@@ -709,7 +709,7 @@ local function buildUi(state: any)
 		end
 		local tier = Instance.new("TextLabel")
 		tier.Position = UDim2.fromScale(0.08, 30 / 480)
-		tier.Size = UDim2.fromScale(0.62, 30 / 480)
+		tier.Size = UDim2.fromScale(0.84, 34 / 480)
 		tier.BackgroundColor3 = accentB
 		tier.FontFace = font(Enum.FontWeight.ExtraBold)
 		local stars = tonumber((selected :: any).Stars) or 0
@@ -717,6 +717,11 @@ local function buildUi(state: any)
 			.. (if stars > 0 then `  ·  {string.rep("★", stars)}{string.rep("☆", 7 - stars)}` else "")
 		tier.TextColor3 = INK
 		tier.TextScaled = true
+		-- Air round the words, so they never touch the pill's edge.
+		local tierPad = Instance.new("UIPadding")
+		tierPad.PaddingLeft, tierPad.PaddingRight = UDim.new(0.06, 0), UDim.new(0.06, 0)
+		tierPad.PaddingTop, tierPad.PaddingBottom = UDim.new(0.12, 0), UDim.new(0.12, 0)
+		tierPad.Parent = tier
 		tier.Parent = card
 		corner(tier, UDim.new(0, 8))
 		outline(tier, INK, 2, true)

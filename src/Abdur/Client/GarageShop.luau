@@ -22,7 +22,7 @@ local UiKit = require(script.Parent.UiKit)
 
 local TOGGLE_KEY = Enum.KeyCode.G
 local TOAST_SECONDS = 2.5
-local CARD_HEIGHT = 62
+local CARD_HEIGHT = 72
 
 local COLORS = {
 	Panel = Color3.fromRGB(14, 14, 18),
@@ -48,7 +48,6 @@ local UPGRADES = {
 -- Live 3D preview of the picked car (Nafis's Blender models at
 -- ReplicatedStorage/Assets/Nafis/Vehicles/<Skin or Id>), in the player's paint.
 local PAINTED_PARTS = { Body = true, Roof = true, Mirrors = true } -- same as Nafis's CarBuilder
-local PREVIEW_HEIGHT = 230 -- pinned showroom (compact: 140)
 local PREVIEW_SPIN = 0.35 -- radians per second
 
 local vehicleTemplate = UiKit.VehicleTemplate
@@ -144,10 +143,23 @@ local function button(props: { [string]: any }): TextButton
 	return b
 end
 
+local EXOTIC_COLOR = rankColor(ExoticConfig.Rank)
+local EXOTIC_TAB = "6" -- filter name of the mystery tier's tab
+local MYSTERY = "mystery:" -- pickedId prefix of a mystery card (then the car id)
+local function isExotic(id: string): boolean
+	return table.find(ExoticConfig.Ids, id) ~= nil
+end
+
 local function statBar(parent: Instance, order: number, label: string): (Frame, TextLabel)
 	local row =
 		frame({ LayoutOrder = order, Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1, Parent = parent })
-	text({ Size = UDim2.fromScale(0.3, 1), TextColor3 = COLORS.Muted, Text = label, Parent = row })
+	text({
+		Position = UDim2.fromScale(0, 0.08),
+		Size = UDim2.fromScale(0.29, 0.84),
+		TextColor3 = COLORS.Muted,
+		Text = label,
+		Parent = row,
+	})
 	local back = frame({
 		Position = UDim2.fromScale(0.3, 0.3),
 		Size = UDim2.fromScale(0.42, 0.4),
@@ -162,6 +174,8 @@ local function statBar(parent: Instance, order: number, label: string): (Frame, 
 		Size = UDim2.fromScale(0.27, 1),
 		TextXAlignment = Enum.TextXAlignment.Right,
 		RichText = true, -- room for a compare delta vs the car you drive
+		TextScaled = false,
+		TextSize = if UiKit.IsCompact() then 13 else 17,
 		Text = "",
 		Parent = row,
 	})
@@ -185,7 +199,7 @@ function GarageShop.Start()
 		Name = "Garage",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(if compact then 0.94 else 0.78, if compact then 0.9 else 0.82),
+		Size = UDim2.fromScale(if compact then 0.96 else 0.8, if compact then 0.94 else 0.86),
 		BackgroundColor3 = COLORS.Panel,
 		BackgroundTransparency = 0.04,
 		Visible = false,
@@ -195,65 +209,85 @@ function GarageShop.Start()
 	UiKit.ExclusivePanel(panel) -- one big panel at a time
 	local limit = Instance.new("UISizeConstraint")
 	limit.MinSize = Vector2.new(560, 300)
-	limit.MaxSize = Vector2.new(980, 660)
+	limit.MaxSize = Vector2.new(1160, 740)
 	limit.Parent = panel
+
+	-- One spacing scale for the whole screen: `margin` round the edge, `gap` between panes.
+	local margin = if compact then 12 else 24
+	local gap = if compact then 8 else 16
+	local headerHeight = if compact then 34 else 44
+	local chipHeight = if compact then 30 else 36
+	local filterTop = margin + headerHeight + gap
+	local bodyTop = filterTop + chipHeight + gap
+	local actionHeight = if compact then 42 else 54
+	local LEFT = 0.36 -- share of the width the car list takes
 
 	-- Top bar
 	text({
-		Position = UDim2.fromOffset(18, 10),
-		Size = UDim2.new(0.4, 0, 0, 34),
+		Position = UDim2.fromOffset(margin, margin),
+		Size = UDim2.new(0.3, 0, 0, headerHeight),
 		FontFace = UiKit.BoldFont,
 		Name = "Title",
 		Text = "GARAGE",
 		Parent = panel,
 	})
-	local cashPill = frame({
+	-- Buttons, cash and close sit in one row, so a hidden button never leaves a hole.
+	local topRow = frame({
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -62, 0, 10),
-		Size = UDim2.fromOffset(170, 34),
-		BackgroundColor3 = COLORS.Pane,
+		Position = UDim2.new(1, -margin, 0, margin),
+		Size = UDim2.new(0.68, 0, 0, headerHeight),
+		BackgroundTransparency = 1,
 		Parent = panel,
 	})
-	UiKit.Corner(cashPill, 17)
+	local topLayout = Instance.new("UIListLayout")
+	topLayout.FillDirection = Enum.FillDirection.Horizontal
+	topLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+	topLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	topLayout.Padding = UDim.new(0, if compact then 8 else 12)
+	topLayout.Parent = topRow
+	local cashPill = frame({
+		LayoutOrder = 3,
+		Size = UDim2.new(0, if compact then 150 else 204, 1, 0),
+		BackgroundColor3 = COLORS.Pane,
+		Parent = topRow,
+	})
+	UiKit.Corner(cashPill, 22)
 	local cashLabel = text({
-		Size = UDim2.new(1, -24, 1, -8),
-		Position = UDim2.fromOffset(12, 4),
+		Size = UDim2.new(1, -32, 0.56, 0),
+		Position = UDim2.new(0, 16, 0.22, 0),
 		FontFace = UiKit.BoldFont,
 		TextColor3 = COLORS.Buy,
-		TextXAlignment = Enum.TextXAlignment.Right,
+		TextXAlignment = Enum.TextXAlignment.Center,
 		Text = "$0",
 		Parent = cashPill,
 	})
 	local close = button({
 		Name = "Close",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -12, 0, 8),
-		Size = UDim2.fromOffset(40, 38),
+		LayoutOrder = 4,
+		Size = UDim2.new(0, if compact then 40 else 48, 1, 0),
 		BackgroundColor3 = COLORS.Row,
 		Text = "X",
 	})
-	close.Parent = panel
+	close.Parent = topRow
 	-- TUNE shows only while the car is in a tuning garage (updateTune below); opening it hands over to
 	-- the tuning shop, which checks the garage's tier and that the car is stopped.
 	local tuneButton = button({
 		Name = "TuneButton",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -262, 0, 8),
-		Size = UDim2.fromOffset(96, 38),
+		LayoutOrder = 2,
+		Size = UDim2.new(0, if compact then 84 else 112, 1, 0),
 		BackgroundColor3 = COLORS.Buy,
 		Text = "TUNE",
 	})
-	tuneButton.Parent = panel
+	tuneButton.Parent = topRow
 	-- NITRO: your nitro variants (preview, equip, buy) on the BOX screen's NITRO tab.
 	local nitroButton = button({
 		Name = "NitroButton",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -364, 0, 8),
-		Size = UDim2.fromOffset(96, 38),
+		LayoutOrder = 1,
+		Size = UDim2.new(0, if compact then 84 else 112, 1, 0),
 		BackgroundColor3 = COLORS.Drive,
 		Text = "NITRO",
 	})
-	nitroButton.Parent = panel
+	nitroButton.Parent = topRow
 	nitroButton.Activated:Connect(function()
 		local localPlayer = Players.LocalPlayer
 		localPlayer:SetAttribute("OpenPanel", "Nitro")
@@ -265,8 +299,8 @@ function GarageShop.Start()
 	end)
 	local toast = text({
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -8),
-		Size = UDim2.new(0.6, 0, 0, 26),
+		Position = UDim2.new((1 + LEFT) / 2, 0, 1, -(margin + actionHeight + 8)),
+		Size = UDim2.new(0.5, 0, 0, 30),
 		BackgroundColor3 = COLORS.Pane,
 		BackgroundTransparency = 0.1,
 		TextXAlignment = Enum.TextXAlignment.Center,
@@ -281,16 +315,28 @@ function GarageShop.Start()
 	-- Filter chips above the list: ALL, OWNED, or one tier.
 	local filterRow = Instance.new("Frame")
 	filterRow.BackgroundTransparency = 1
-	filterRow.Position = UDim2.fromOffset(12, 54)
-	filterRow.Size = UDim2.new(0.36, -18, 0, 28)
+	filterRow.Position = UDim2.fromOffset(margin, filterTop)
+	filterRow.Size = UDim2.new(1, -margin * 2, 0, chipHeight)
 	filterRow.Parent = panel
 	local filterLayout = Instance.new("UIListLayout")
 	filterLayout.FillDirection = Enum.FillDirection.Horizontal
-	filterLayout.Padding = UDim.new(0, 4)
+	filterLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	filterLayout.Padding = UDim.new(0, if compact then 6 else 10)
 	filterLayout.Parent = filterRow
+	-- How much of the collection you have, at the far end of the tabs.
+	local ownedCount = text({
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -margin, 0, filterTop + (chipHeight - 18) / 2),
+		Size = UDim2.fromOffset(150, 18),
+		TextColor3 = COLORS.Muted,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		Text = "",
+		Visible = not compact,
+		Parent = panel,
+	})
 	local listPane = Instance.new("ScrollingFrame")
-	listPane.Position = UDim2.fromOffset(12, 88)
-	listPane.Size = UDim2.new(0.36, -18, 1, -100)
+	listPane.Position = UDim2.fromOffset(margin, bodyTop)
+	listPane.Size = UDim2.new(LEFT, -margin - gap / 2, 1, -(bodyTop + margin))
 	listPane.BackgroundColor3 = COLORS.Pane
 	listPane.BorderSizePixel = 0
 	listPane.ScrollBarThickness = 5
@@ -299,49 +345,68 @@ function GarageShop.Start()
 	listPane.Parent = panel
 	UiKit.Corner(listPane, 10)
 	local listLayout = Instance.new("UIListLayout")
-	listLayout.Padding = UDim.new(0, 6)
+	listLayout.Padding = UDim.new(0, if compact then 8 else 10)
 	listLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	listLayout.Parent = listPane
 	local listPad = Instance.new("UIPadding")
-	listPad.PaddingTop = UDim.new(0, 6)
-	listPad.PaddingLeft = UDim.new(0, 6)
-	listPad.PaddingRight = UDim.new(0, 10)
+	local listInset = if compact then 8 else 12
+	listPad.PaddingTop = UDim.new(0, listInset)
+	listPad.PaddingBottom = UDim.new(0, listInset)
+	listPad.PaddingLeft = UDim.new(0, listInset)
+	listPad.PaddingRight = UDim.new(0, listInset + 6)
 	listPad.Parent = listPane
 
 	-- Right: details
 	-- The showroom stays pinned above the details, so a paint tried on lower down is seen.
-	local showroomHeight = if compact then 140 else PREVIEW_HEIGHT
+	-- PC: showroom, details, then the big action button, top to bottom. Phone: the showroom and
+	-- the button on the left, the details beside them, so nothing is squeezed into a strip.
+	local right = frame({
+		Position = UDim2.new(LEFT, gap / 2, 0, bodyTop),
+		Size = UDim2.new(1 - LEFT, -margin - gap / 2, 1, -(bodyTop + margin)),
+		BackgroundTransparency = 1,
+		Parent = panel,
+	})
+	local SHOWROOM = 0.52 -- share of the free height (PC) or width (phone) the showroom gets
 	local detail = Instance.new("ScrollingFrame")
-	detail.Position = UDim2.new(0.36, 0, 0, 54 + showroomHeight + 6)
-	detail.Size = UDim2.new(0.64, -12, 1, -(66 + showroomHeight + 6))
+	if compact then
+		detail.Position = UDim2.new(0.5, gap / 2, 0, 0)
+		detail.Size = UDim2.new(0.5, -gap / 2, 1, 0)
+	else
+		local taken = actionHeight + gap * 2
+		detail.Position = UDim2.new(0, 0, SHOWROOM, -taken * SHOWROOM + gap)
+		detail.Size = UDim2.new(1, 0, 1 - SHOWROOM, -taken * (1 - SHOWROOM))
+	end
 	detail.BackgroundColor3 = COLORS.Pane
 	detail.BorderSizePixel = 0
 	detail.ScrollBarThickness = 5
 	detail.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	detail.CanvasSize = UDim2.new()
-	detail.Parent = panel
+	detail.Parent = right
 	UiKit.Corner(detail, 10)
 	local detailLayout = Instance.new("UIListLayout")
-	detailLayout.Padding = UDim.new(0, 6)
+	detailLayout.Padding = UDim.new(0, if compact then 6 else 10)
 	detailLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	detailLayout.Parent = detail
 	local detailPad = Instance.new("UIPadding")
-	detailPad.PaddingTop = UDim.new(0, 10)
-	detailPad.PaddingLeft = UDim.new(0, 14)
-	detailPad.PaddingRight = UDim.new(0, 16)
-	detailPad.PaddingBottom = UDim.new(0, 40)
+	local detailInset = if compact then 10 else 18
+	detailPad.PaddingTop = UDim.new(0, detailInset - 2)
+	detailPad.PaddingLeft = UDim.new(0, detailInset)
+	detailPad.PaddingRight = UDim.new(0, detailInset + 6)
+	detailPad.PaddingBottom = UDim.new(0, detailInset)
 	detailPad.Parent = detail
 
 	-- 3D preview, slowly orbiting while the garage is open.
 	local preview = Instance.new("ViewportFrame")
 	preview.Name = "Preview"
-	preview.Position = UDim2.new(0.36, 0, 0, 54)
-	preview.Size = UDim2.new(0.64, -12, 0, showroomHeight)
-	preview.BackgroundColor3 = Color3.fromRGB(30, 32, 42)
+	preview.Size = if compact
+		then UDim2.new(0.5, -gap / 2, 1, -(actionHeight + gap))
+		else UDim2.new(1, 0, SHOWROOM, -(actionHeight + gap * 2) * SHOWROOM)
+	local SHOWROOM_COLOR = Color3.fromRGB(30, 32, 42)
+	preview.BackgroundColor3 = SHOWROOM_COLOR
 	preview.Ambient = Color3.fromRGB(150, 150, 165)
 	preview.LightColor = Color3.fromRGB(255, 248, 235)
 	preview.LightDirection = Vector3.new(-1, -1.4, -0.6)
-	preview.Parent = panel
+	preview.Parent = right
 	UiKit.Corner(preview, 10)
 	local previewGlow = Instance.new("UIGradient")
 	previewGlow.Rotation = 90
@@ -361,6 +426,24 @@ function GarageShop.Start()
 		Visible = false,
 		Parent = preview,
 	})
+	-- The mystery tier: a big question mark over a blacked-out car.
+	local mysteryMark = text({
+		Name = "MysteryMark",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(if compact then 0.5 else 0.71, 0.52), -- over the car
+		Size = UDim2.fromScale(0.4, 0.5),
+		FontFace = UiKit.ArcadeFont,
+		TextColor3 = COLORS.Text,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Text = "?",
+		Visible = false,
+		ZIndex = 3,
+		Parent = preview,
+	})
+	local markEdge = Instance.new("UIStroke")
+	markEdge.Color = UiKit.Colors.Ink
+	markEdge.Thickness = 4
+	markEdge.Parent = mysteryMark
 	local previewModel: Model? = nil
 	local previewKey = ""
 	local previewRadius = 20
@@ -389,11 +472,10 @@ function GarageShop.Start()
 	turntableRing.Transparency = 0.6
 	turntableRing.Parent = preview
 	local previewHint = text({
-		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -10, 1, -6),
-		Size = UDim2.new(0.5, 0, 0, 16),
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 18, 1, -12), -- under the name, clear of the turntable
+		Size = UDim2.new(0.6, 0, 0, 15),
 		TextColor3 = COLORS.Muted,
-		TextXAlignment = Enum.TextXAlignment.Right,
 		Text = if compact then "drag to turn" else "drag to turn · scroll to zoom",
 		Parent = preview,
 	})
@@ -440,22 +522,33 @@ function GarageShop.Start()
 		end
 	end)
 
+	-- Name and rank sit on the showroom, which leaves the details for the numbers.
+	local nameInset = if compact then 10 else 18
 	local carName = text({
-		LayoutOrder = 1,
-		Size = UDim2.new(1, 0, 0, 34),
+		Position = UDim2.fromOffset(nameInset, nameInset - 4),
+		Size = UDim2.new(1, -nameInset * 2, 0, if compact then 22 else 32),
 		FontFace = UiKit.BoldFont,
 		Text = "",
-		Parent = detail,
+		ZIndex = 4,
+		Parent = preview,
 	})
-	local carSub =
-		text({ LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 20), TextColor3 = COLORS.Muted, Text = "", Parent = detail })
+	local carSub = text({
+		Position = UDim2.fromOffset(nameInset, nameInset + (if compact then 20 else 34)),
+		Size = UDim2.new(1, -nameInset * 2, 0, if compact then 14 else 19),
+		TextColor3 = COLORS.Muted,
+		Text = "",
+		ZIndex = 4,
+		Parent = preview,
+	})
 	local carBlurb = text({
-		LayoutOrder = 3,
-		Size = UDim2.new(1, 0, 0, 54),
+		LayoutOrder = 8, -- after the stat bars, which are what you compare first
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		TextColor3 = COLORS.Muted,
 		TextWrapped = true,
 		TextScaled = false,
-		TextSize = 15,
+		TextSize = if compact then 13 else 15,
+		LineHeight = 1.2,
 		TextYAlignment = Enum.TextYAlignment.Top,
 		Text = "",
 		Parent = detail,
@@ -465,11 +558,16 @@ function GarageShop.Start()
 	local handlingFill, handlingValue = statBar(detail, 6, "HANDLING")
 	local armorFill, armorValue = statBar(detail, 7, "ARMOUR")
 
-	local actionRow =
-		frame({ LayoutOrder = 8, Size = UDim2.new(1, 0, 0, 48), BackgroundTransparency = 1, Parent = detail })
+	-- Pinned under the panes: BUY / DRIVE is always in view, however far the details scroll.
+	local actionRow = frame({
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		Size = UDim2.new(if compact then 0.5 else 1, if compact then -gap / 2 else 0, 0, actionHeight),
+		BackgroundTransparency = 1,
+		Parent = right,
+	})
 	local actionButton = button({
-		Size = UDim2.new(1, 0, 1, -6),
-		Position = UDim2.fromOffset(0, 3),
+		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = COLORS.Buy,
 		FontFace = UiKit.BoldFont,
 		Text = "",
@@ -489,21 +587,21 @@ function GarageShop.Start()
 	for i, upgrade in UPGRADES do
 		local row = frame({
 			LayoutOrder = 9 + i,
-			Size = UDim2.new(1, 0, 0, 52),
+			Size = UDim2.new(1, 0, 0, if compact then 54 else 64),
 			BackgroundColor3 = COLORS.Row,
 			Parent = detail,
 		})
 		UiKit.Corner(row, 8)
 		text({
-			Position = UDim2.fromOffset(10, 6),
-			Size = UDim2.new(0.28, 0, 0, 22),
+			Position = UDim2.fromOffset(if compact then 8 else 14, if compact then 7 else 10),
+			Size = UDim2.new(0.25, 0, 0, if compact then 18 else 22),
 			FontFace = UiKit.BoldFont,
 			Text = upgrade.label,
 			Parent = row,
 		})
 		local effect = text({
-			Position = UDim2.fromOffset(10, 30),
-			Size = UDim2.new(0.6, 0, 0, 16),
+			Position = UDim2.fromOffset(if compact then 8 else 14, if compact then 31 else 38),
+			Size = UDim2.new(0.6, 0, 0, if compact then 13 else 16),
 			TextColor3 = COLORS.Muted,
 			Text = upgrade.effect,
 			Parent = row,
@@ -511,8 +609,8 @@ function GarageShop.Start()
 		local pips = {}
 		for p = 1, 5 do
 			local pip = frame({
-				Position = UDim2.new(0.3, (p - 1) * 20, 0, 10),
-				Size = UDim2.fromOffset(16, 12),
+				Position = UDim2.new(0.31, (p - 1) * (if compact then 11 else 24), 0, if compact then 11 else 15),
+				Size = UDim2.fromOffset(if compact then 8 else 18, 12),
 				BackgroundColor3 = COLORS.BarBack,
 				Parent = row,
 			})
@@ -521,8 +619,8 @@ function GarageShop.Start()
 		end
 		local buy = button({
 			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -8, 0.5, 0),
-			Size = UDim2.new(0.3, 0, 0, 36),
+			Position = UDim2.new(1, if compact then -8 else -14, 0.5, 0),
+			Size = UDim2.new(0.27, 0, 0, if compact then 36 else 42),
 			BackgroundColor3 = COLORS.Buy,
 			Text = "",
 		})
@@ -542,7 +640,7 @@ function GarageShop.Start()
 		frame({ LayoutOrder = 21, Size = UDim2.new(1, 0, 0, 44), BackgroundTransparency = 1, Parent = detail })
 	local paintGrid = Instance.new("UIGridLayout")
 	paintGrid.CellSize = UDim2.fromOffset(38, 38)
-	paintGrid.CellPadding = UDim2.fromOffset(6, 6)
+	paintGrid.CellPadding = UDim2.fromOffset(10, 10)
 	paintGrid.SortOrder = Enum.SortOrder.LayoutOrder
 	paintGrid.Parent = paintRow
 	local paintButtons: { TextButton } = {}
@@ -565,7 +663,7 @@ function GarageShop.Start()
 	local shownCash = 0
 	local cards: { [string]: { card: TextButton, tag: TextLabel } } = {}
 	local render: () -> ()
-	local filter = "ALL" -- "ALL" | "OWNED" | "1".."5"
+	local filter = "ALL" -- "ALL" | "OWNED" | "1".."5" | EXOTIC_TAB
 	local CONFIRM_PRICE = 50000 -- buying a car at or above this needs a second tap
 	local confirmId: string? = nil
 	local filterChips: { [string]: TextButton } = {}
@@ -672,20 +770,28 @@ function GarageShop.Start()
 	end
 
 	-- Swap the showroom car when the picked car changes; repaint it when the paint does.
-	local function showPreview(car: Garage.CarInfo)
-		if car.Id == previewKey then
-			paintPreview(car)
+	-- With no `car` it shows the mystery car `id` instead, blacked out while `dark`.
+	local function showPreview(car: Garage.CarInfo?, id: string, dark: boolean)
+		mysteryMark.Visible = dark
+		turntableRing.Color = if car then COLORS.Accent else EXOTIC_COLOR
+		-- Backlit in the tier's colour, so a blacked-out car reads as a shape.
+		preview.BackgroundColor3 = if dark then EXOTIC_COLOR:Lerp(COLORS.Panel, 0.35) else SHOWROOM_COLOR
+		local key = if dark then MYSTERY .. id else id
+		if key == previewKey then
+			if car then
+				paintPreview(car)
+			end
 			return
 		end
-		previewKey = car.Id
+		previewKey = key
 		if previewModel then
 			previewModel:Destroy()
 			previewModel = nil
 		end
 		table.clear(paintedParts)
 		table.clear(factoryColors)
-		local template = vehicleTemplate(car.Id)
-		previewNote.Visible = template == nil
+		local template = vehicleTemplate(id)
+		previewNote.Visible = template == nil and not dark
 		turntable.Transparency = if template then 0 else 1
 		turntableRing.Transparency = if template then 0.6 else 1
 		if not template then
@@ -697,11 +803,25 @@ function GarageShop.Start()
 				d.Anchored = true
 				if d.Transparency >= 0.99 then
 					d:Destroy() -- hitboxes / physics boxes would spoil the framing
+				elseif dark then
+					d.Color = Color3.fromRGB(4, 3, 8)
+					d.Material = Enum.Material.SmoothPlastic
+					d.Reflectance = 0
+					d.Transparency = 0
+					if d:IsA("MeshPart") then
+						d.TextureID = ""
+					end
 				elseif PAINTED_PARTS[d.Name] then
 					table.insert(paintedParts, d)
 					factoryColors[d] = d.Color
 				end
-			elseif d:IsA("Script") or d:IsA("LocalScript") or d:IsA("Sound") then
+			elseif
+				d:IsA("Script")
+				or d:IsA("LocalScript")
+				or d:IsA("Sound")
+				-- Nothing may give the mystery car away.
+				or (dark and (d:IsA("SurfaceAppearance") or d:IsA("Decal") or d:IsA("SurfaceGui")))
+			then
 				d:Destroy()
 			end
 		end
@@ -709,7 +829,7 @@ function GarageShop.Start()
 		previewCentre = box.Position
 		-- Fit the whole car (its bounding sphere) in the view, with a little room.
 		local sphere = size.Magnitude / 2
-		previewRadius = sphere / math.sin(math.rad(previewCamera.FieldOfView / 2)) * 0.82
+		previewRadius = sphere / math.sin(math.rad(previewCamera.FieldOfView / 2)) * (if compact then 0.82 else 0.7)
 		-- Turntable under the wheels.
 		local floorY = box.Position.Y - size.Y / 2
 		local diameter = math.max(size.X, size.Z) * 1.05
@@ -721,7 +841,9 @@ function GarageShop.Start()
 		previewCentre -= Vector3.new(0, size.Y * 0.2, 0) -- aim a little low so the turntable fits too
 		model.Parent = preview
 		previewModel = model
-		paintPreview(car)
+		if car then
+			paintPreview(car)
+		end
 	end
 
 	-- Top-speed records per car (Nafis Server/TopSpeedBoard, remote Nafis_TopSpeed), cached 30 s.
@@ -779,17 +901,26 @@ function GarageShop.Start()
 		):Play()
 	end
 
-	for _, name in { "ALL", "OWNED", "1", "2", "3", "4", "5" } do
+	local CHIPS = { "ALL", "OWNED", "1", "2", "3", "4", "5", EXOTIC_TAB }
+	local function chipColor(name: string): Color3
+		if #name > 1 then
+			return COLORS.Text
+		end
+		return if name == EXOTIC_TAB then EXOTIC_COLOR else rankColor(Config.MysteryBox.TierRarity[tonumber(name) or 1])
+	end
+	for i, name in CHIPS do
 		local chip = Instance.new("TextButton")
-		chip.Size = UDim2.new(0, if #name > 1 then 52 else 28, 1, 0)
+		chip.LayoutOrder = i
+		local width = if name == "OWNED" then 96 elseif name == "ALL" then 72 else 58
+		chip.Size = UDim2.new(0, if compact then math.floor(width * 0.78) else width, 1, 0)
 		chip.BackgroundColor3 = COLORS.Row
 		chip.BorderSizePixel = 0
 		chip.FontFace = UiKit.ArcadeFont
-		chip.TextSize = 13
-		chip.TextColor3 = if #name > 1 then COLORS.Text else rankColor(Config.MysteryBox.TierRarity[tonumber(name) or 1])
+		chip.TextSize = if compact then 13 else 16
+		chip.TextColor3 = chipColor(name)
 		chip.Text = if #name > 1 then name else `T{name}`
 		chip.Parent = filterRow
-		UiKit.Corner(chip, 6)
+		UiKit.Corner(chip, 8)
 		UiKit.Juice(chip)
 		chip.Activated:Connect(function()
 			filter = name
@@ -803,9 +934,28 @@ function GarageShop.Start()
 		if not current then
 			return
 		end
-		if not findCar(pickedId) then
+		-- A mystery card whose car you have since won becomes that car.
+		local mysteryId = if pickedId and pickedId:sub(1, #MYSTERY) == MYSTERY then pickedId:sub(#MYSTERY + 1) else nil
+		if mysteryId and findCar(mysteryId) then
+			pickedId = mysteryId
+			mysteryId = nil
+		end
+		if not mysteryId and not findCar(pickedId) then
 			pickedId = current.Selected
 		end
+		local owned, exoticsOwned = 0, 0
+		for _, car in current.Cars do
+			if car.Owned then
+				owned += 1
+				if isExotic(car.Id) then
+					exoticsOwned += 1
+				end
+			end
+		end
+		-- The last tier stays a mystery until you win your first car from it.
+		local revealed = exoticsOwned > 0
+		ownedCount.Text = `{owned} / {#current.Cars} OWNED`
+		filterChips[EXOTIC_TAB].Text = if revealed then "T6" else "? ? ?"
 
 		-- Car cards
 		for i, car in current.Cars do
@@ -820,22 +970,23 @@ function GarageShop.Start()
 				card.Parent = listPane
 				local tier = frame({
 					Name = "Tier",
-					Position = UDim2.fromOffset(0, 0),
-					Size = UDim2.new(0, 5, 1, 0),
+					AnchorPoint = Vector2.new(0, 0.5),
+					Position = UDim2.fromScale(0, 0.5),
+					Size = UDim2.new(0, 5, 0.86, 0),
 					BackgroundColor3 = select(2, shownRank(car)),
 					Parent = card,
 				})
 				UiKit.Corner(tier, 3)
 				text({
-					Position = UDim2.fromOffset(14, 6),
-					Size = UDim2.new(1, -20, 0, 24),
+					Position = UDim2.fromOffset(18, 6),
+					Size = UDim2.new(1, -26, 0, 24),
 					FontFace = UiKit.BoldFont,
 					Text = car.DisplayName,
 					Parent = card,
 				})
 				local tag = text({
-					Position = UDim2.fromOffset(14, 34),
-					Size = UDim2.new(1, -20, 0, 18),
+					Position = UDim2.fromOffset(18, 35),
+					Size = UDim2.new(1, -26, 0, 17),
 					TextColor3 = COLORS.Muted,
 					Text = "",
 					Parent = card,
@@ -860,13 +1011,94 @@ function GarageShop.Start()
 				else COLORS.Muted
 			entry.card.BackgroundColor3 = if car.Id == pickedId then COLORS.RowPicked else COLORS.Row
 			-- Grouped by tier (cheapest first inside a tier); hidden when filtered out.
-			entry.card.LayoutOrder = (car.Tier or 1) * 100 + i
-			entry.card.Visible = filter == "ALL"
-				or (filter == "OWNED" and car.Owned)
-				or (filter == tostring(car.Tier or 1))
+			local tab = if isExotic(car.Id) then EXOTIC_TAB else tostring(car.Tier or 1)
+			entry.card.LayoutOrder = (tonumber(tab) or 1) * 100 + i
+			entry.card.Visible = filter == "ALL" or (filter == "OWNED" and car.Owned) or filter == tab
+		end
+		-- Mystery tier: a card for each car you have not won yet. Names only show once the tier
+		-- is revealed.
+		for i, id in ExoticConfig.Ids do
+			local key = MYSTERY .. id
+			local entry = cards[key]
+			if not entry then
+				local card = button({
+					LayoutOrder = 650 + i,
+					Size = UDim2.new(1, 0, 0, CARD_HEIGHT),
+					BackgroundColor3 = COLORS.Row,
+					Text = "",
+				})
+				card.Parent = listPane
+				local bar = frame({
+					Name = "Tier",
+					AnchorPoint = Vector2.new(0, 0.5),
+					Position = UDim2.fromScale(0, 0.5),
+					Size = UDim2.new(0, 5, 0.86, 0),
+					BackgroundColor3 = EXOTIC_COLOR,
+					Parent = card,
+				})
+				UiKit.Corner(bar, 3)
+				text({
+					Name = "CarName",
+					Position = UDim2.fromOffset(18, 6),
+					Size = UDim2.new(1, -26, 0, 24),
+					FontFace = UiKit.BoldFont,
+					Text = "",
+					Parent = card,
+				})
+				local tag = text({
+					Position = UDim2.fromOffset(18, 35),
+					Size = UDim2.new(1, -26, 0, 17),
+					TextColor3 = EXOTIC_COLOR:Lerp(COLORS.Text, 0.35),
+					Text = "",
+					Parent = card,
+				})
+				card.Activated:Connect(function()
+					pickedId = key
+					render()
+				end)
+				entry = { card = card, tag = tag }
+				cards[key] = entry
+			end
+			local nameLabel = entry.card:FindFirstChild("CarName") :: TextLabel
+			nameLabel.Text = if revealed then ExoticConfig.DisplayNames[id] or id else "? ? ?"
+			entry.tag.Text = if revealed
+				then `{string.upper(ExoticConfig.Rank)}  ·  NOT WON YET`
+				else "MYSTERY TIER  ·  LOCKED"
+			entry.card.BackgroundColor3 = if key == pickedId then COLORS.RowPicked else COLORS.Row
+			entry.card.Visible = findCar(id) == nil and (filter == "ALL" or filter == EXOTIC_TAB)
 		end
 		for name, chip in filterChips do
 			chip.BackgroundColor3 = if name == filter then COLORS.Accent else COLORS.Row
+			chip.TextColor3 = if name == filter then UiKit.Colors.Ink else chipColor(name)
+		end
+
+		-- A mystery car: its shape, no numbers, and where to look for it.
+		if mysteryId then
+			tryPaint = nil
+			carName.Text = if revealed then ExoticConfig.DisplayNames[mysteryId] or mysteryId else "? ? ?"
+			carSub.Text = if revealed then `{string.upper(ExoticConfig.Rank)}  ·  NOT WON YET` else "MYSTERY TIER"
+			carSub.TextColor3 = if revealed then EXOTIC_COLOR:Lerp(COLORS.Text, 0.35) else COLORS.Text
+			showPreview(nil, mysteryId, not revealed)
+			carBlurb.Text = if revealed
+				then "Never sold. Win it from a Midnight Box, or from the rolls you earn by driving."
+				else "Never sold. Win one from the Midnight Box and this tier opens up."
+			carBlurb.Visible = true
+			for _, fill in { speedFill, accelFill, handlingFill, armorFill } do
+				setBar(fill, 0)
+			end
+			for _, value in { speedValue, accelValue, handlingValue, armorValue } do
+				value.Text = "? ? ?"
+			end
+			actionButton.Text = "LOOK IN THE BOXES"
+			actionButton.BackgroundColor3 = EXOTIC_COLOR
+			upgradesHeading.Visible = false
+			for _, row in upgradeRows do
+				row.row.Visible = false
+			end
+			paintHeading.Visible = false
+			paintRow.Visible = false
+			paintApply.Visible = false
+			return
 		end
 
 		-- Details of the picked car
@@ -880,7 +1112,7 @@ function GarageShop.Start()
 			tryPaint = nil -- a tried-on colour belongs to the car it was tried on
 			tryFor = car.Id
 		end
-		showPreview(car)
+		showPreview(car, car.Id, false)
 		local rankText, rankTint = shownRank(car)
 		-- Stars out of 7 and the real car's stock specs (Garage.Get: Stars, Real).
 		local stars = tonumber((car :: any).Stars) or 0
@@ -913,7 +1145,7 @@ function GarageShop.Start()
 				return ""
 			end
 			local color = if d > 0 then "#5BE37D" else "#FF6B6B"
-			return ` <font size="11" color="{color}">{if d > 0 then "+" else ""}{d}</font>`
+			return ` <font size="13" color="{color}">{if d > 0 then "+" else ""}{d}</font>`
 		end
 		setBar(speedFill, car.MaxSpeedMph / maxSpeed)
 		speedValue.Text = `{math.floor(car.MaxSpeedMph)} mph{delta(car.MaxSpeedMph, driving and driving.MaxSpeedMph)}`
@@ -1045,8 +1277,9 @@ function GarageShop.Start()
 				elseif isCurrent then COLORS.Text
 				else Color3.fromRGB(80, 82, 96)
 		end
-		local rows = math.ceil((#paints + 1) / math.max(math.floor((detail.AbsoluteSize.X - 30) / 44), 1))
-		paintRow.Size = UDim2.new(1, 0, 0, rows * 44)
+		local rows =
+			math.ceil((#paints + 1) / math.max(math.floor((detail.AbsoluteSize.X - detailInset * 2 - 6 + 10) / 48), 1))
+		paintRow.Size = UDim2.new(1, 0, 0, rows * 48)
 	end
 
 	paintApply.Activated:Connect(function()
@@ -1072,6 +1305,16 @@ function GarageShop.Start()
 	end)
 
 	actionButton.Activated:Connect(function()
+		if pickedId and pickedId:sub(1, #MYSTERY) == MYSTERY then
+			local localPlayer = Players.LocalPlayer
+			localPlayer:SetAttribute("OpenPanel", "MysteryBox")
+			task.delay(0.1, function()
+				if localPlayer:GetAttribute("OpenPanel") == "MysteryBox" then
+					localPlayer:SetAttribute("OpenPanel", nil)
+				end
+			end)
+			return
+		end
 		local current = state
 		local car = findCar(pickedId)
 		if not current or not car or busy or car.Selected then
@@ -1181,7 +1424,9 @@ function GarageShop.Start()
 		local flat = math.cos(previewPitch) * distance
 		local eye = previewCentre
 			+ Vector3.new(math.sin(previewYaw) * flat, math.sin(previewPitch) * distance, math.cos(previewYaw) * flat)
-		previewCamera.CFrame = CFrame.lookAt(eye, previewCentre)
+		-- PC: the car stands right of centre, clear of its name and rank on the left.
+		local aside = if compact then CFrame.identity else CFrame.new(-0.42 * distance, 0, 0)
+		previewCamera.CFrame = CFrame.lookAt(eye, previewCentre) * aside
 	end)
 	UiKit.OnOpenPanel("Garage", function()
 		setOpen(true)
@@ -1192,6 +1437,13 @@ function GarageShop.Start()
 			local id = player:GetAttribute("DevGaragePick")
 			if type(id) == "string" then
 				pickedId = id
+				render()
+			end
+		end)
+		player:GetAttributeChangedSignal("DevGarageFilter"):Connect(function()
+			local name = player:GetAttribute("DevGarageFilter")
+			if type(name) == "string" and filterChips[name] then
+				filter = name
 				render()
 			end
 		end)

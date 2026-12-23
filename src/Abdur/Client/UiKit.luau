@@ -966,12 +966,8 @@ task.spawn(function()
 	playerGui.ChildAdded:Connect(maybe)
 end)
 
--- Shared menu bar: one ScreenGui "AbdurMenu" for every menu button, so they never stack
--- into other controls. Desktop: a vertical column on the right edge (from 34% height).
--- Compact (touch): a single MENU button in the top-right corner (the player list is hidden
--- there on phones) that drops the buttons down as a list; picking one closes it again.
--- Short phones put Nafis's touch buttons as high as ~70 px from the top, so a permanent
--- grid there would cover them.
+-- The driving HUD has a shallow shortcut rail at the right and a pair of
+-- help buttons at the top. Buttons retain their original names and callbacks.
 local menuFrame: Frame? = nil
 local menuToggle: TextButton? = nil
 
@@ -981,17 +977,7 @@ local function getMenu(): Frame
 	end
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "AbdurMenu"
-	-- The side buttons stay off while Nafis's main menu is up and while tuning (the tuning
-	-- screen is its own full mode; its CLOSE gets you back).
-	do
-		local player = Players.LocalPlayer
-		local function apply()
-			gui.Enabled = player:GetAttribute("InMenu") ~= true and player:GetAttribute("InTuning") ~= true
-		end
-		apply()
-		player:GetAttributeChangedSignal("InMenu"):Connect(apply)
-		player:GetAttributeChangedSignal("InTuning"):Connect(apply)
-	end
+	UiKit.HideWhenBusy(gui)
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 4
 	gui:SetAttribute("Owner", "Abdur")
@@ -1025,14 +1011,39 @@ local function getMenu(): Frame
 		frame.AutomaticSize = Enum.AutomaticSize.Y -- grows with however many buttons there are
 		frame.Visible = false
 		grid.CellSize = UDim2.fromOffset(132, 36)
-		grid.CellPadding = UDim2.fromOffset(0, 6)
+		grid.CellPadding = UDim2.fromOffset(0, 8)
 		grid.FillDirectionMaxCells = 1
 	else
-		frame.AnchorPoint = Vector2.new(1, 0)
-		frame.Position = UDim2.new(1, -12, 0.34, -20)
-		frame.Size = UDim2.fromOffset(112, 0)
-		frame.AutomaticSize = Enum.AutomaticSize.Y -- was 4 slots; 6+ buttons spilled past it
-		grid.CellSize = UDim2.fromOffset(112, 40)
+		frame.AnchorPoint = Vector2.new(1, 0.5)
+		frame.Position = UDim2.new(1, -14, 0.52, 0)
+		frame.Size = UDim2.fromOffset(155, 0)
+		frame.AutomaticSize = Enum.AutomaticSize.Y
+		frame.BackgroundColor3 = Color3.fromRGB(10, 16, 27)
+		frame.BackgroundTransparency = 0.14
+		frame.BorderSizePixel = 0
+		UiKit.Corner(frame, 11)
+		local pad = Instance.new("UIPadding")
+		pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 10), UDim.new(0, 10)
+		pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 10), UDim.new(0, 10)
+		pad.Parent = frame
+		local rim = Instance.new("UIStroke")
+		rim.Color = Color3.fromRGB(201, 220, 252)
+		rim.Transparency = 0.68
+		rim.Parent = frame
+		local factor = Instance.new("UIScale")
+		factor.Parent = frame
+		local function resize()
+			local view = gui.AbsoluteSize
+			factor.Scale = math.clamp((view.Y - 100) / 345, 0.66, 1)
+		end
+		gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
+		local player = Players.LocalPlayer
+		local function fold()
+			frame.Visible = not player:GetAttribute("ControlsOpen")
+		end
+		player:GetAttributeChangedSignal("ControlsOpen"):Connect(fold)
+		fold()
+		grid.CellSize = UDim2.fromOffset(135, 36)
 		grid.CellPadding = UDim2.fromOffset(0, 8)
 		grid.FillDirectionMaxCells = 1
 	end
@@ -1043,22 +1054,150 @@ local function getMenu(): Frame
 	return frame
 end
 
+-- A single keycap on a flat shortcut, reused in the top row and side rail.
+-- Dark slab, one hot colour each: a strip down the edge and the key. Hover fills it.
+local SHORTCUT_COLORS: { [string]: Color3 } = {
+	GARAGE = Color3.fromRGB(40, 220, 255),
+	CAREER = Color3.fromRGB(255, 140, 26),
+	DRIVERS = Color3.fromRGB(150, 92, 255),
+	SETTINGS = Color3.fromRGB(170, 176, 208),
+	BOX = Color3.fromRGB(255, 45, 130),
+	REPAIR = Color3.fromRGB(255, 58, 66),
+	QUEST = Color3.fromRGB(112, 245, 90),
+	SPIN = Color3.fromRGB(255, 214, 10),
+}
+local SHORTCUT_FONT =
+	Font.new("rbxasset://fonts/families/RobotoCondensed.json", Enum.FontWeight.Heavy, Enum.FontStyle.Italic)
+function UiKit.Shortcut(name: string, label: string, key: string): TextButton
+	local hot = Color3.fromRGB(40, 220, 255)
+	for word, color in SHORTCUT_COLORS do
+		if string.find(string.upper(label), word, 1, true) then
+			hot = color
+		end
+	end
+	local idle = Color3.fromRGB(16, 14, 34)
+	local b = Instance.new("TextButton")
+	b.Name = name
+	b.Text = label
+	b.TextSize = 16
+	b.TextWrapped = false
+	b.BackgroundColor3 = idle
+	b.BackgroundTransparency = 0.08
+	b.TextColor3 = UiKit.Colors.Text
+	b.BorderSizePixel = 0
+	b.AutoButtonColor = false
+	b.FontFace = SHORTCUT_FONT
+	b.TextXAlignment = if key == "" then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
+	UiKit.Corner(b, 4)
+	local left = 14
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, left), UDim.new(0, if key == "" then 10 else 36)
+	pad.Parent = b
+	local strip = Instance.new("Frame")
+	strip.Name = "Strip"
+	strip.BorderSizePixel = 0
+	strip.BackgroundColor3 = hot
+	strip.Position = UDim2.fromOffset(-left, 0)
+	strip.Size = UDim2.new(0, 5, 1, 0)
+	strip.Parent = b
+	UiKit.Corner(strip, 3)
+	local cap: TextLabel? = nil
+	if key ~= "" then
+		local made = UiKit.Text({
+			Name = "Key",
+			Text = key,
+			TextScaled = false,
+			TextSize = 14,
+			FontFace = SHORTCUT_FONT,
+			TextColor3 = hot,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, 29, 0.5, 0),
+			Size = UDim2.fromOffset(24, 22),
+			BackgroundColor3 = UiKit.Colors.Ink,
+			BackgroundTransparency = 0.2,
+			BorderSizePixel = 0,
+			Parent = b,
+		})
+		UiKit.Corner(made, 3)
+		local rim = Instance.new("UIStroke")
+		rim.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		rim.Color = hot
+		rim.Transparency = 0.35
+		rim.Thickness = 1.5
+		rim.Parent = made
+		cap = made
+	end
+	local edge = Instance.new("UIStroke")
+	edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	edge.Color = Color3.fromRGB(62, 56, 112)
+	edge.Thickness = 1.5
+	edge.Parent = b
+	local quick = TweenInfo.new(0.1)
+	local function light(on: boolean)
+		TweenService:Create(b, quick, { BackgroundColor3 = if on then hot else idle }):Play()
+		b.TextColor3 = if on then UiKit.Colors.Ink else UiKit.Colors.Text
+		edge.Color = if on then hot else Color3.fromRGB(62, 56, 112)
+		if cap then
+			cap.BackgroundTransparency = if on then 0 else 0.2
+		end
+	end
+	b.MouseEnter:Connect(function()
+		light(true)
+	end)
+	b.MouseLeave:Connect(function()
+		light(false)
+	end)
+	b.Activated:Connect(function()
+		light(false)
+	end)
+	UiKit.Juice(b)
+	return b
+end
+
+local guide: Frame? = nil
+function UiKit.GuideButton(name: string, title: string, key: string, slot: number): TextButton
+	if not guide then
+		local gui = Instance.new("ScreenGui")
+		gui.Name = "DrivingGuide"
+		gui.ResetOnSpawn = false
+		gui.DisplayOrder = 4
+		UiKit.HideWhenBusy(gui)
+		local bar = Instance.new("Frame")
+		bar.Name = "QuickHelp"
+		bar.AnchorPoint = Vector2.new(1, 0)
+		bar.Position = UDim2.new(1, -14, 0, 10)
+		bar.Size = UDim2.fromOffset(302, 36)
+		bar.BackgroundTransparency = 1
+		bar.Parent = gui
+		local factor = Instance.new("UIScale")
+		factor.Parent = bar
+		local function resize()
+			factor.Scale = math.clamp((gui.AbsoluteSize.X * 0.34 - 18) / 302, 0.68, 1)
+		end
+		gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
+		gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+		resize()
+		guide = bar
+	end
+	local button = UiKit.Shortcut(name, title, key)
+	button.Size = UDim2.fromOffset(if slot == 1 then 130 else 158, 36)
+	button.Position = UDim2.fromOffset(if slot == 1 then 0 else 144, 0)
+	button.Parent = guide
+	return button
+end
+
 -- Adds a button to the shared menu bar. `order` sets its slot (1 = first).
 -- Compact layouts drop the key hint, e.g. "GARAGE (G)" -> "GARAGE".
 function UiKit.MenuButton(name: string, label: string, keyHint: string, order: number): TextButton
 	local compact = UiKit.IsCompact()
-	local button = UiKit.Button({
-		Name = name,
-		LayoutOrder = order,
-		BackgroundColor3 = UiKit.Colors.Panel,
-		BackgroundTransparency = 0.2,
-		Text = if compact or keyHint == "" then label else `{label} ({keyHint})`,
-	})
-	-- Same text size on every menu button: TextScaled alone makes short labels ("TOP (L)")
-	-- bigger than long ones (play-test screenshot 2026-11-10).
-	local textLimit = Instance.new("UITextSizeConstraint")
-	textLimit.MaxTextSize = 15
-	textLimit.Parent = button
+	local caption = if name == "TopButton"
+		then "TOP DRIVERS"
+		elseif label == "BOX" then "BOXES"
+		elseif name == "WheelButton" then "DAILY SPIN"
+		else label
+	local button = UiKit.Shortcut(name, caption, if compact or keyHint == "-" then "" else keyHint)
+	button.LayoutOrder = order
 	local menu = getMenu()
 	button.Parent = menu
 	if compact and menuToggle then
@@ -1097,8 +1236,9 @@ end
 function UiKit.HideInMenu(gui: ScreenGui)
 	local player = Players.LocalPlayer
 	local function apply()
-		gui.Enabled = player:GetAttribute("InMenu") ~= true
+		gui.Enabled = player:GetAttribute("InMenu") ~= true and player:GetAttribute("DeathCameraActive") ~= true
 	end
+	player:GetAttributeChangedSignal("DeathCameraActive"):Connect(apply)
 	apply()
 	player:GetAttributeChangedSignal("InMenu"):Connect(apply)
 end
@@ -1141,13 +1281,49 @@ end
 -- (UiKit.HideWhenBusy), so nothing draws over or under the panel. None opens over Nafis's
 -- tuning screen (LocalPlayer "InTuning"), and starting tuning closes them.
 local exclusivePanels: { GuiObject } = {}
+-- A soft dark layer between the open panel and whatever is behind it (main menu, HUD), so the
+-- two never read as one crowded screen. It takes no clicks.
+local scrim: Frame? = nil
+local function setScrim(over: GuiObject?)
+	local on = over ~= nil
+	local shade = scrim
+	if not shade then
+		if not on then
+			return
+		end
+		local gui = Instance.new("ScreenGui")
+		gui.Name = "AbdurScrim"
+		gui.ResetOnSpawn = false
+		gui.IgnoreGuiInset = true
+		shade = Instance.new("Frame")
+		shade.Name = "Shade"
+		shade.Size = UDim2.fromScale(1, 1)
+		shade.BackgroundColor3 = Color3.fromRGB(4, 3, 10)
+		shade.BackgroundTransparency = 1
+		shade.BorderSizePixel = 0
+		shade.Parent = gui
+		gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+		scrim = shade
+	end
+	-- Just under the panel's own screen, whichever layer that is on.
+	local screen = over and over:FindFirstAncestorOfClass("ScreenGui")
+	local layer = (shade :: Frame).Parent :: ScreenGui
+	if screen then
+		layer.DisplayOrder = screen.DisplayOrder - 1
+	end
+	TweenService:Create(shade :: Frame, TweenInfo.new(0.18), { BackgroundTransparency = if on then 0.28 else 1 }):Play()
+end
+
 local function refreshBusy()
 	local open = false
+	local top: GuiObject? = nil
 	for _, panel in exclusivePanels do
 		if panel.Visible then
 			open = true
+			top = panel
 		end
 	end
+	setScrim(top)
 	local player = Players.LocalPlayer
 	-- A car showcase (the NITRO preview's side view) keeps the screen clear too.
 	open = open or player:GetAttribute("CarShowcase") == true
@@ -1172,6 +1348,11 @@ function UiKit.ExclusivePanel(panel: GuiObject)
 		end)
 		player:GetAttributeChangedSignal("CarShowcase"):Connect(refreshBusy)
 	end
+	player:GetAttributeChangedSignal("DeathCameraActive"):Connect(function()
+		if player:GetAttribute("DeathCameraActive") then
+			panel.Visible = false
+		end
+	end)
 	-- Pop open: 92 % -> 100 % with a small spring (skipped if the panel already scales
 	-- itself with its own UIScale).
 	local pop: UIScale? = nil
@@ -1184,7 +1365,7 @@ function UiKit.ExclusivePanel(panel: GuiObject)
 	local titled = false
 	panel:GetPropertyChangedSignal("Visible"):Connect(function()
 		if panel.Visible then
-			if player:GetAttribute("InTuning") then
+			if player:GetAttribute("InTuning") or player:GetAttribute("DeathCameraActive") then
 				panel.Visible = false -- finish tuning first
 				return
 			end
@@ -1241,7 +1422,9 @@ function UiKit.HideWhenBusy(gui: ScreenGui)
 		gui.Enabled = player:GetAttribute("InMenu") ~= true
 			and player:GetAttribute("AbdurPanelOpen") ~= true
 			and player:GetAttribute("InTuning") ~= true
+			and player:GetAttribute("DeathCameraActive") ~= true
 	end
+	player:GetAttributeChangedSignal("DeathCameraActive"):Connect(apply)
 	apply()
 	player:GetAttributeChangedSignal("InMenu"):Connect(apply)
 	player:GetAttributeChangedSignal("AbdurPanelOpen"):Connect(apply)

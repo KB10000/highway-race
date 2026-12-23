@@ -24,7 +24,7 @@ local Colors = UiKit.Colors
 local TOGGLE_KEY = Enum.KeyCode.L
 local CARD_SECONDS = 5
 local MAX_STREAK = 7
-local ROW_HEIGHT = 40
+local ROW_HEIGHT = 50
 
 local Rewards = {}
 
@@ -87,13 +87,13 @@ local function buildTopPanel(gui: ScreenGui): (Frame, ScrollingFrame, TextLabel,
 	UiKit.Corner(panel, 14)
 	local limit = Instance.new("UISizeConstraint")
 	limit.MinSize = Vector2.new(280, 300)
-	limit.MaxSize = Vector2.new(520, 560)
+	limit.MaxSize = Vector2.new(640, 680)
 	limit.Parent = panel
 
 	UiKit.Text({
 		Name = "Title",
-		Position = UDim2.fromOffset(16, 10),
-		Size = UDim2.new(1, -80, 0, 34),
+		Position = UDim2.fromOffset(24, 24),
+		Size = UDim2.new(1, -300, 0, 32),
 		Font = Enum.Font.GothamBlack,
 		Text = "TOP EARNERS",
 		Parent = panel,
@@ -102,8 +102,8 @@ local function buildTopPanel(gui: ScreenGui): (Frame, ScrollingFrame, TextLabel,
 	local close = UiKit.Button({
 		Name = "Close",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -10, 0, 8),
-		Size = UDim2.fromOffset(40, 36),
+		Position = UDim2.new(1, -24, 0, 20),
+		Size = UDim2.fromOffset(44, 42),
 		BackgroundColor3 = Colors.Row,
 		Text = "X",
 	})
@@ -111,8 +111,8 @@ local function buildTopPanel(gui: ScreenGui): (Frame, ScrollingFrame, TextLabel,
 
 	local list = Instance.new("ScrollingFrame")
 	list.Name = "Entries"
-	list.Position = UDim2.fromOffset(12, 54)
-	list.Size = UDim2.new(1, -24, 1, -96)
+	list.Position = UDim2.fromOffset(24, 78)
+	list.Size = UDim2.new(1, -40, 1, -136)
 	list.BackgroundTransparency = 1
 	list.BorderSizePixel = 0
 	list.ScrollBarThickness = 6
@@ -120,15 +120,15 @@ local function buildTopPanel(gui: ScreenGui): (Frame, ScrollingFrame, TextLabel,
 	list.CanvasSize = UDim2.new()
 	list.Parent = panel
 	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 6)
+	layout.Padding = UDim.new(0, 10)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = list
 
 	local footer = UiKit.Text({
 		Name = "Footer",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -10),
-		Size = UDim2.new(1, -24, 0, 22),
+		Position = UDim2.new(0.5, 0, 1, -20),
+		Size = UDim2.new(1, -48, 0, 18),
 		TextColor3 = Colors.Muted,
 		Font = Enum.Font.Gotham,
 		TextXAlignment = Enum.TextXAlignment.Center,
@@ -186,8 +186,8 @@ function Rewards.Start()
 	local modeButton = UiKit.Button({
 		Name = "BoardMode",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -60, 0, 10),
-		Size = UDim2.fromOffset(170, 32),
+		Position = UDim2.new(1, -80, 0, 20),
+		Size = UDim2.fromOffset(184, 42),
 		BackgroundColor3 = Colors.Row,
 		Text = "LONGEST ESCAPES",
 	})
@@ -221,8 +221,8 @@ function Rewards.Start()
 			UiKit.Corner(row, 8)
 			UiKit.Text({
 				Name = "Rank",
-				Position = UDim2.new(0, 10, 0.15, 0),
-				Size = UDim2.new(0, 40, 0.7, 0),
+				Position = UDim2.new(0, 16, 0.26, 0),
+				Size = UDim2.new(0, 44, 0.48, 0),
 				Font = Enum.Font.GothamBlack,
 				TextColor3 = if entry.Rank <= 3 then Colors.Accent else Colors.Muted,
 				Text = `#{entry.Rank}`,
@@ -230,16 +230,16 @@ function Rewards.Start()
 			})
 			UiKit.Text({
 				Name = "Name",
-				Position = UDim2.new(0, 56, 0.15, 0),
-				Size = UDim2.new(0.6, -56, 0.7, 0),
+				Position = UDim2.new(0, 72, 0.26, 0),
+				Size = UDim2.new(0.6, -72, 0.48, 0),
 				Text = entry.Name,
 				Parent = row,
 			})
 			UiKit.Text({
 				Name = "Total",
 				AnchorPoint = Vector2.new(1, 0),
-				Position = UDim2.new(1, -10, 0.15, 0),
-				Size = UDim2.new(0.4, -10, 0.7, 0),
+				Position = UDim2.new(1, -16, 0.26, 0),
+				Size = UDim2.new(0.4, -16, 0.48, 0),
 				TextColor3 = if boardMode == "Escapes" then Colors.Accent else Colors.Good,
 				TextXAlignment = Enum.TextXAlignment.Right,
 				Text = if boardMode == "Escapes"

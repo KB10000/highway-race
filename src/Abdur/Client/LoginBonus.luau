@@ -67,7 +67,7 @@ function LoginBonus.Show(amount: number, streak: number)
 	local panel = frame({
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(if compact then 360 else 620, if compact then 300 else 330),
+		Size = UDim2.fromOffset(if compact then 400 else 720, if compact then 310 else 390),
 		BackgroundColor3 = Colors.Panel,
 	})
 	UiKit.Corner(panel, 18)
@@ -81,7 +81,7 @@ function LoginBonus.Show(amount: number, streak: number)
 	panel.Parent = dim
 
 	local title = UiKit.Text({
-		Position = UDim2.fromOffset(0, 14),
+		Position = UDim2.fromOffset(0, if compact then 16 else 26),
 		Size = UDim2.new(1, 0, 0, 40),
 		Text = "WELCOME BACK!",
 		FontFace = UiKit.BoldFont,
@@ -90,7 +90,7 @@ function LoginBonus.Show(amount: number, streak: number)
 	})
 	title.Parent = panel
 	local sub = UiKit.Text({
-		Position = UDim2.fromOffset(0, 56),
+		Position = UDim2.fromOffset(0, if compact then 60 else 76),
 		Size = UDim2.new(1, 0, 0, 22),
 		Text = `Day {streak} login streak · come back tomorrow for day {math.min(streak + 1, DAYS)}`,
 		TextColor3 = Colors.Muted,
@@ -99,15 +99,15 @@ function LoginBonus.Show(amount: number, streak: number)
 	sub.Parent = panel
 
 	local row = frame({
-		Position = UDim2.fromOffset(16, 92),
-		Size = UDim2.new(1, -32, 0, if compact then 96 else 120),
+		Position = UDim2.fromOffset(if compact then 16 else 28, if compact then 98 else 126),
+		Size = UDim2.new(1, if compact then -32 else -56, 0, if compact then 96 else 120),
 		BackgroundTransparency = 1,
 	})
 	row.Parent = panel
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	layout.Padding = UDim.new(0, 6)
+	layout.Padding = UDim.new(0, if compact then 6 else 12)
 	layout.Parent = row
 	local todayTile: Frame? = nil
 	for day = 1, DAYS do
@@ -115,7 +115,7 @@ function LoginBonus.Show(amount: number, streak: number)
 		local today = day == streak
 		local tile = frame({
 			LayoutOrder = day,
-			Size = UDim2.new(1 / DAYS, -6, 1, 0),
+			Size = UDim2.new(1 / DAYS, if compact then -6 else -11, 1, 0),
 			BackgroundColor3 = if today
 				then Color3.fromRGB(70, 55, 10)
 				elseif done then Colors.Row
@@ -159,7 +159,7 @@ function LoginBonus.Show(amount: number, streak: number)
 
 	local claim = UiKit.Button({
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -18),
+		Position = UDim2.new(0.5, 0, 1, if compact then -20 else -32),
 		Size = UDim2.fromOffset(240, 52),
 		BackgroundColor3 = GOLD,
 		TextColor3 = Color3.new(0, 0, 0),

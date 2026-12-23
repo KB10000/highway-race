@@ -650,7 +650,7 @@ local gui = make("ScreenGui", {
 -- (cullMini) so few frames draw, and on devices where the group can't clip the overhang
 -- stays small. A slim dark bezel frames it; while wanted a thin red / blue ring glows on it
 -- (Abdur 2026-11-24: "a subtle pulsing glow or thin coloured ring, not a thick red donut").
-local BEZEL = 7 -- frame width outside the map circle (logical px)
+local BEZEL = 5 -- frame width outside the map circle (logical px)
 local OVERHANG = 24 -- how far a culled piece may reach past the rim (logical px)
 local miniHolder = make("Frame", {
 	Name = "Minimap",
@@ -678,8 +678,8 @@ local function disc(name: string, size: number, color: Color3, transparency: num
 end
 local miniShadow = disc("Shadow", MINI_SIZE + BEZEL * 2 + 4, Color3.new(0, 0, 0), 0.6, 1)
 miniShadow.Position = UDim2.new(0.5, 0, 0.5, 3)
-local miniBezel = disc("Bezel", MINI_SIZE + BEZEL * 2, C.Panel, 0.05, 2)
-make("UIStroke", { Color = Color3.new(1, 1, 1), Transparency = 0.8, Thickness = 1, Parent = miniBezel })
+local miniBezel = disc("Bezel", MINI_SIZE + BEZEL * 2, Color3.fromRGB(12, 19, 31), 0.02, 2)
+make("UIStroke", { Color = Color3.fromRGB(202, 222, 248), Transparency = 0.48, Thickness = 1.4, Parent = miniBezel })
 make("UIGradient", {
 	Rotation = 90,
 	Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(150, 150, 165)),
@@ -807,7 +807,7 @@ local fullOverlay = make(
 local legend = make("Frame", {
 	AnchorPoint = Vector2.new(0, 0),
 	Position = UDim2.fromOffset(20, 20),
-	Size = UDim2.fromOffset(220, 0),
+	Size = UDim2.fromOffset(250, 0),
 	AutomaticSize = Enum.AutomaticSize.Y,
 	BackgroundColor3 = C.Panel,
 	BackgroundTransparency = 0.12,
@@ -857,7 +857,7 @@ local function legendRow(order: number, color: Color3, glyph: string, text: stri
 		BackgroundTransparency = 1,
 		Font = Enum.Font.GothamMedium,
 		Text = text,
-		TextSize = 13,
+		TextSize = 16,
 		TextColor3 = C.Text,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		ZIndex = 402,
@@ -903,15 +903,15 @@ make("TextLabel", {
 local zoomBox = make("Frame", {
 	AnchorPoint = Vector2.new(1, 1),
 	Position = UDim2.new(1, -20, 1, -20),
-	Size = UDim2.fromOffset(44, 140),
+	Size = UDim2.fromOffset(48, 168),
 	BackgroundTransparency = 1,
 	ZIndex = 400,
 	Parent = full,
 })
-make("UIListLayout", { Padding = UDim.new(0, 6), Parent = zoomBox })
+make("UIListLayout", { Padding = UDim.new(0, 12), Parent = zoomBox })
 local function mapButton(text: string): TextButton
 	local b = make("TextButton", {
-		Size = UDim2.fromOffset(44, 40),
+		Size = UDim2.fromOffset(48, 48),
 		BackgroundColor3 = C.Panel,
 		BackgroundTransparency = 0.1,
 		Font = Enum.Font.GothamBlack,
@@ -928,7 +928,7 @@ local zoomIn, zoomOut, centreButton = mapButton("+"), mapButton("−"), mapButto
 local closeButton = make("TextButton", {
 	AnchorPoint = Vector2.new(1, 0),
 	Position = UDim2.new(1, -20, 0, 20),
-	Size = UDim2.fromOffset(110, 36),
+	Size = UDim2.fromOffset(128, 44),
 	BackgroundColor3 = C.Panel,
 	BackgroundTransparency = 0.1,
 	Font = Enum.Font.GothamBold,
@@ -942,13 +942,13 @@ make("UICorner", { CornerRadius = UDim.new(0, 8), Parent = closeButton })
 
 local function setLegendOpen(open: boolean)
 	legendOpen = open
-	legendTitle.Text = if open then "UNTITLED HIGHWAY  ▾" else "MAP KEY  ▸"
+	legendTitle.Text = if open then "MAP KEY   -" else "MAP KEY   +"
 	for _, child in legend:GetChildren() do
 		if child:IsA("GuiObject") and child ~= legendTitle then
 			child.Visible = open
 		end
 	end
-	legend.Size = UDim2.fromOffset(if open then 220 else 150, 0)
+	legend.Size = UDim2.fromOffset(if open then 250 else 150, 0)
 end
 setLegendOpen(legendOpen)
 legendTitle.Activated:Connect(function()
@@ -968,7 +968,7 @@ local ROW_COLOR = Color3.fromRGB(34, 38, 48)
 local pickPanel = make("Frame", {
 	Name = "SpawnPicker",
 	Position = UDim2.fromOffset(20, 20),
-	Size = UDim2.fromOffset(300, 0),
+	Size = UDim2.fromOffset(380, 0),
 	AutomaticSize = Enum.AutomaticSize.Y,
 	BackgroundColor3 = C.Panel,
 	BackgroundTransparency = 0.06,
@@ -979,20 +979,20 @@ local pickPanel = make("Frame", {
 make("UICorner", { CornerRadius = UDim.new(0, 12), Parent = pickPanel })
 make("UIStroke", { Color = PICK_COLOR, Transparency = 0.5, Thickness = 1.5, Parent = pickPanel })
 make("UIPadding", {
-	PaddingTop = UDim.new(0, 14),
-	PaddingBottom = UDim.new(0, 14),
-	PaddingLeft = UDim.new(0, 14),
-	PaddingRight = UDim.new(0, 14),
+	PaddingTop = UDim.new(0, 20),
+	PaddingBottom = UDim.new(0, 20),
+	PaddingLeft = UDim.new(0, 20),
+	PaddingRight = UDim.new(0, 20),
 	Parent = pickPanel,
 })
-make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = pickPanel })
+make("UIListLayout", { Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder, Parent = pickPanel })
 local pickScale = make("UIScale", { Parent = pickPanel })
 make("TextLabel", {
 	Size = UDim2.new(1, 0, 0, 24),
 	BackgroundTransparency = 1,
 	Font = Enum.Font.GothamBlack,
 	Text = "CHOOSE WHERE TO SPAWN",
-	TextSize = 19,
+	TextSize = 23,
 	TextColor3 = C.Text,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	ZIndex = 401,
@@ -1005,7 +1005,7 @@ make("TextLabel", {
 	BackgroundTransparency = 1,
 	Font = Enum.Font.GothamMedium,
 	Text = "Drive near a spawn point to unlock it. Pick one here or on the map.",
-	TextSize = 13,
+	TextSize = 16,
 	TextWrapped = true,
 	TextColor3 = C.Muted,
 	TextXAlignment = Enum.TextXAlignment.Left,
@@ -1025,14 +1025,14 @@ local pickList = make("ScrollingFrame", {
 	LayoutOrder = 3,
 	Parent = pickPanel,
 })
-make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, Parent = pickList })
+make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = pickList })
 local function panelButton(text: string, color: Color3, height: number, order: number): TextButton
 	local b = make("TextButton", {
 		Size = UDim2.new(1, 0, 0, height),
 		BackgroundColor3 = color,
 		Font = Enum.Font.GothamBlack,
 		Text = text,
-		TextSize = 15,
+		TextSize = 18,
 		TextColor3 = Color3.new(1, 1, 1),
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 401,
@@ -1042,9 +1042,9 @@ local function panelButton(text: string, color: Color3, height: number, order: n
 	make("UICorner", { CornerRadius = UDim.new(0, 8), Parent = b })
 	return b
 end
-local spawnButton = panelButton("SPAWN", PICK_COLOR, 46, 4)
+local spawnButton = panelButton("SPAWN", PICK_COLOR, 54, 4)
 spawnButton.Name = "SpawnButton"
-local backButton = panelButton("BACK", ROW_COLOR, 34, 5)
+local backButton = panelButton("BACK", ROW_COLOR, 46, 5)
 backButton.Name = "BackButton"
 
 -- Short toast in the middle of the screen (new spawn unlocked, locked spawn tapped).
@@ -1369,7 +1369,7 @@ local function placePanels()
 	pickScale.Scale = s
 	legend.Position = UDim2.fromOffset(20, top)
 	pickPanel.Position = UDim2.fromOffset(20, top)
-	pickList.Size = UDim2.new(1, 0, 0, math.clamp((v.Y - top) / s - 250, 90, 330))
+	pickList.Size = UDim2.new(1, 0, 0, math.clamp((v.Y - top) / s - 300, 90, 440))
 end
 full:GetPropertyChangedSignal("AbsoluteSize"):Connect(placePanels)
 
@@ -1442,7 +1442,7 @@ local function buildPickRows()
 	for i, p in SpawnPoints.List() do
 		local open = unlocked[p.id] == true
 		local row = make("TextButton", {
-			Size = UDim2.new(1, -6, 0, 36),
+			Size = UDim2.new(1, -12, 0, 46), -- clear of the scroll bar
 			BackgroundColor3 = ROW_COLOR,
 			AutoButtonColor = open,
 			Text = "",
@@ -1453,15 +1453,15 @@ local function buildPickRows()
 		row.Name = `Row_{p.id}`
 		row:SetAttribute("SpawnId", p.id)
 		make("UICorner", { CornerRadius = UDim.new(0, 8), Parent = row })
-		local dot = blip(row, if open then OPEN_COLOR else LOCKED_COLOR, if open then "S" else "", 18, 403)
-		dot.Position = UDim2.new(0, 17, 0.5, 0)
+		local dot = blip(row, if open then OPEN_COLOR else LOCKED_COLOR, if open then "S" else "", 22, 403)
+		dot.Position = UDim2.new(0, 22, 0.5, 0)
 		make("TextLabel", {
-			Position = UDim2.fromOffset(34, 0),
-			Size = UDim2.new(1, -40, 1, 0),
+			Position = UDim2.fromOffset(44, 0),
+			Size = UDim2.new(1, -184, 1, 0),
 			BackgroundTransparency = 1,
 			Font = Enum.Font.GothamBold,
 			Text = p.name,
-			TextSize = 14,
+			TextSize = 17,
 			TextColor3 = if open then C.Text else C.Muted,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
@@ -1470,12 +1470,12 @@ local function buildPickRows()
 		})
 		make("TextLabel", {
 			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -10, 0, 0),
-			Size = UDim2.new(0, 120, 1, 0),
+			Position = UDim2.new(1, -14, 0, 0),
+			Size = UDim2.new(0, 130, 1, 0),
 			BackgroundTransparency = 1,
 			Font = Enum.Font.GothamMedium,
 			Text = if open then "OPEN" else "explore to unlock",
-			TextSize = 11,
+			TextSize = 14,
 			TextColor3 = if open then PICK_COLOR else C.Muted,
 			TextXAlignment = Enum.TextXAlignment.Right,
 			ZIndex = 403,
@@ -1916,6 +1916,7 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 	local focus = focusPosition() or (if picking then Vector3.zero else nil)
 	local hidden = player:GetAttribute("InMenu")
+		or player:GetAttribute("DeathCameraActive")
 		or player:GetAttribute("InTuning")
 		or player:GetAttribute("AbdurPanelOpen") -- a big panel is up (Abdur's UiKit)
 	miniHolder.Visible = not full.Visible and focus ~= nil and not hidden

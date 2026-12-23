@@ -1,6 +1,6 @@
 --!strict
 -- Robux store screen (Shared/Store, Server/Purchases). Opens from the main menu's STORE button
--- (LocalPlayer "OpenPanel" = "Store") or the B key. Prices are read live from Roblox; items
+-- (LocalPlayer "OpenPanel" = "Store") or B when the box menu is absent. Prices are read live from Roblox; items
 -- whose Id is still 0 aren't shown. Also adds the gold [VIP] chat tag for VIP pass owners.
 
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -61,19 +61,20 @@ UiKit.Corner(panel, 16)
 UiKit.ExclusivePanel(panel)
 local limit = Instance.new("UISizeConstraint")
 limit.MinSize = Vector2.new(520, 300)
-limit.MaxSize = Vector2.new(940, 660)
+limit.MaxSize = Vector2.new(1040, 660)
 limit.Parent = panel
 
 UiKit.Text({
-	Position = UDim2.fromOffset(20, 12),
-	Size = UDim2.new(0.5, 0, 0, 34),
+	Name = "Title", -- UiKit gives titles the arcade face
+	Position = UDim2.fromOffset(24, 22),
+	Size = UDim2.new(0.5, 0, 0, 36),
 	FontFace = UiKit.BoldFont,
 	Text = "STORE",
 	Parent = panel,
 })
 local keysLabel = UiKit.Text({
 	AnchorPoint = Vector2.new(1, 0),
-	Position = UDim2.new(1, -64, 0, 18),
+	Position = UDim2.new(1, -84, 0, 29),
 	Size = UDim2.new(0.45, 0, 0, 24),
 	TextXAlignment = Enum.TextXAlignment.Right,
 	TextColor3 = COLORS.Muted,
@@ -82,8 +83,8 @@ local keysLabel = UiKit.Text({
 })
 local close = UiKit.Button({
 	AnchorPoint = Vector2.new(1, 0),
-	Position = UDim2.new(1, -14, 0, 12),
-	Size = UDim2.fromOffset(38, 38),
+	Position = UDim2.new(1, -24, 0, 20),
+	Size = UDim2.fromOffset(44, 42),
 	BackgroundColor3 = COLORS.Row,
 	Text = "X",
 	Parent = panel,
@@ -93,8 +94,8 @@ close.Activated:Connect(function()
 end)
 
 local list = Instance.new("ScrollingFrame")
-list.Position = UDim2.fromOffset(16, 62)
-list.Size = UDim2.new(1, -32, 1, -78)
+list.Position = UDim2.fromOffset(24, 80)
+list.Size = UDim2.new(1, -40, 1, -100)
 list.BackgroundTransparency = 1
 list.BorderSizePixel = 0
 list.ScrollBarThickness = 6
@@ -102,8 +103,8 @@ list.AutomaticCanvasSize = Enum.AutomaticSize.Y
 list.CanvasSize = UDim2.new()
 list.Parent = panel
 local grid = Instance.new("UIGridLayout")
-grid.CellSize = UDim2.new(if compact then 0.5 else 1 / 3, -10, 0, 150)
-grid.CellPadding = UDim2.fromOffset(10, 10)
+grid.CellSize = UDim2.new(if compact then 0.5 else 1 / 3, -16, 0, if compact then 158 else 190)
+grid.CellPadding = UDim2.fromOffset(16, 16)
 grid.SortOrder = Enum.SortOrder.LayoutOrder
 grid.Parent = list
 
@@ -135,25 +136,27 @@ local function card(order: number, name: string, blurb: string, highlight: boole
 	c.Parent = list
 	UiKit.Corner(c, 12)
 	UiKit.Text({
-		Position = UDim2.fromOffset(14, 10),
-		Size = UDim2.new(1, -28, 0, 28),
+		Position = UDim2.fromOffset(18, if compact then 12 else 18),
+		Size = UDim2.new(1, -36, 0, if compact then 24 else 28),
 		FontFace = UiKit.BoldFont,
 		Text = name,
 		Parent = c,
 	})
 	UiKit.Text({
-		Position = UDim2.fromOffset(14, 42),
-		Size = UDim2.new(1, -28, 0, 48),
+		Position = UDim2.fromOffset(18, if compact then 44 else 56),
+		Size = UDim2.new(1, -36, 0, if compact then 46 else 56),
 		TextColor3 = COLORS.Muted,
 		TextWrapped = true,
+		TextScaled = false, -- one size on every card
+		TextSize = if compact then 14 else 17,
 		TextYAlignment = Enum.TextYAlignment.Top,
 		Text = blurb,
 		Parent = c,
 	})
 	local buy = UiKit.Button({
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -10),
-		Size = UDim2.new(1, -28, 0, 38),
+		Position = UDim2.new(0.5, 0, 1, if compact then -12 else -18),
+		Size = UDim2.new(1, -36, 0, 44),
 		BackgroundColor3 = COLORS.Good,
 		Text = "...",
 		Parent = c,
@@ -223,9 +226,9 @@ local function refresh()
 			end)
 		end
 	end
-	-- Developer products
+	-- Key purchases are offered in Boxes with the correct per-player odds and policy checks.
 	for _, product in Store.Products do
-		if product.Id ~= 0 then
+		if product.Id ~= 0 and not product.Box then
 			order += 1
 			shown += 1
 			local _, buy = card(order, product.Name, product.Blurb, false)
@@ -250,6 +253,11 @@ end
 UiKit.OnOpenPanel("Store", open)
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed or input.KeyCode ~= TOGGLE_KEY then
+		return
+	end
+	-- The driving HUD advertises BOX (B). Leave Store on its menu button when both UIs run.
+	local boxes = player.PlayerGui:FindFirstChild("AbdurMysteryBox")
+	if boxes and boxes:IsA("ScreenGui") and boxes.Enabled and boxes:FindFirstChild("Panel") then
 		return
 	end
 	if panel.Visible then
