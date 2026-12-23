@@ -28,7 +28,7 @@ World.HALF_WIDTH = { Sedan = 2.9, Hatchback = 2.8, SUV = 3, BoxTruck = 3.8, City
 World.HALF_LENGTH = { Sedan = 7, Hatchback = 6.5, SUV = 7.8, BoxTruck = 11, CityBus = 15 }
 
 export type Car = {
-	kind: string, police: boolean, model: Model, root: BasePart, rootAt: CFrame, box: BasePart?, boxAt: CFrame?,
+	kind: string, police: boolean, parked: boolean?, wall: BasePart?, model: Model, root: BasePart, rootAt: CFrame, box: BasePart?, boxAt: CFrame?,
 	s: number, x: number, v: number, wantX: number, wantV: number, sway: number, live: boolean, passed: boolean, tag: string?,
 }
 
@@ -57,6 +57,7 @@ function World.new(origin: CFrame)
 		self:Put(self.segments[#self.segments])
 		task.wait()
 	end
+	self:Skyline()
 	return self
 end
 
@@ -121,7 +122,7 @@ function World:Segment(seed: number): Model
 		part(m, Vector3.new(HALF * 2 + 4, 1.6, 1.6), CFrame.new(0, 26, -30), Color3.fromRGB(90, 92, 98), Enum.Material.Metal)
 		local names = { "DOWNTOWN", "HARBOR TUNNEL", "AIRPORT" }
 		for i, x in { -17, 17 } do
-			local sign = part(m, Vector3.new(24, 9, 0.4), CFrame.new(x, 23, -28.8), Color3.fromRGB(12, 92, 58), Enum.Material.SmoothPlastic)
+			local sign = part(m, Vector3.new(24, 9, 0.4), CFrame.new(x, 24.4, -28.8), Color3.fromRGB(12, 92, 58), Enum.Material.SmoothPlastic)
 			local gui = Instance.new("SurfaceGui")
 			gui.Face, gui.SizingMode, gui.PixelsPerStud, gui.LightInfluence, gui.Brightness = Enum.NormalId.Back, Enum.SurfaceGuiSizingMode.PixelsPerStud, 20, 0, 0.9
 			gui.Parent = sign
@@ -259,6 +260,11 @@ function World:Remove(car: Car)
 	if i then
 		table.remove(self.cars, i)
 	end
+	if car.wall then
+		car.wall:Destroy()
+		car.wall = nil
+	end
+	car.parked = nil
 	car.live, car.s, car.v = false, -4000 - 60 * #self.pool, 0
 	car.model:SetAttribute("Speed", 0)
 	self:Pose(car)
@@ -273,8 +279,14 @@ function World:Clear(keepPolice: boolean?)
 	end
 end
 
-function World:Pose(car: Car)
-	local yaw = math.clamp((car.x - car.wantX) * 0.02, -0.12, 0.12)
+-- Puts a car exactly here (films: places are worked out from the clock, nothing is simulated).
+function World:Set(car: Car, s: number, x: number, v: number, yaw: number?)
+	car.s, car.x, car.wantX, car.v, car.wantV = s, x, x, v, v
+	self:Pose(car, yaw or 0)
+end
+
+function World:Pose(car: Car, turn: number?)
+	local yaw = turn or math.clamp((car.x - car.wantX) * 0.02, -0.12, 0.12)
 	local pose = self:At(car.s, car.x) * CFrame.Angles(0, yaw, 0)
 	car.root.CFrame = pose * car.rootAt
 	if car.box and car.boxAt then
@@ -285,12 +297,19 @@ end
 function World:Step(dt: number, playerS: number)
 	dt *= self.scale
 	self:Road(playerS)
-	if dt <= 0 then
-		return
+	self:Far(playerS)
+	if dt <= 0 or self.film then
+		return -- in a film the timeline places everything
 	end
 	self.time += dt
 	for i = #self.cars, 1, -1 do
 		local car = self.cars[i]
+		if car.parked then
+			if car.s < playerS - 260 then
+				self:Remove(car)
+			end
+			continue
+		end
 		local before = car.v
 		car.v += math.clamp(car.wantV - car.v, -70 * dt, 55 * dt)
 		if math.abs(before - car.v) > 0.05 then
@@ -304,6 +323,158 @@ function World:Step(dt: number, playerS: number)
 			self:Remove(car)
 		end
 	end
+end
+
+-- A second city far behind the first: tall, hazy, barely moving, so the road goes somewhere.
+function World:Skyline()
+	local rng = Random.new(77)
+	local m = Instance.new("Model")
+	for k = 0, 33 do
+		local side = if k % 2 == 0 then -1 else 1
+		local near = (k // 2) / 16 -- 0 straight ahead .. 1 far out to the side
+		local w, h = rng:NextNumber(90, 190), rng:NextNumber(260, 620) * (1.15 - 0.45 * near)
+		local at = CFrame.new(side * (70 + near * 1500 + rng:NextNumber(0, 60)), h / 2 - 60, -2100 - rng:NextNumber(0, 500) + near * 700)
+		part(m, Vector3.new(w, h, 60), at, Color3.fromRGB(17, 21, 38), Enum.Material.SmoothPlastic)
+		for _ = 1, 9 do
+			local lit = if rng:NextNumber() < 0.75 then Color3.fromRGB(255, 206, 140) else Color3.fromRGB(140, 190, 255)
+			part(m, Vector3.new(rng:NextNumber(0.1, 0.8) * w, 2.6, 0.5), at * CFrame.new(rng:NextNumber(-0.1, 0.1) * w, rng:NextNumber(-0.3, 0.47) * h, 30.4), lit:Lerp(Color3.new(), rng:NextNumber(0.3, 0.65)), Enum.Material.Neon)
+		end
+		if h > 480 then
+			part(m, Vector3.new(4, 4, 4), at * CFrame.new(0, h / 2 + 4, 0), Color3.fromRGB(255, 40, 30), Enum.Material.Neon)
+		end
+	end
+	m.WorldPivot = CFrame.new()
+	m.Parent = self.folder
+	self.skyline, self.skylineAt = m, -1e9
+end
+
+function World:Far(s: number)
+	if math.abs(s - self.skylineAt) > 40 then
+		self.skylineAt = s
+		self.skyline:PivotTo(self:At(s, 0))
+	end
+end
+
+-- A tunnel over the road from s0 to s1: walls, a lit ceiling, a mouth at each end.
+function World:Tunnel(s0: number, s1: number): Model
+	local m = Instance.new("Model")
+	local long, mid = s1 - s0, (s0 + s1) / 2
+	local tile, dark = Color3.fromRGB(150, 146, 128), Color3.fromRGB(52, 54, 60)
+	for _, side in { -1, 1 } do
+		part(m, Vector3.new(3, 19, long), self:At(mid, side * (HALF - 3), 9.5), tile, Enum.Material.SmoothPlastic).Reflectance = 0.06
+		part(m, Vector3.new(0.4, 3, long), self:At(mid, side * (HALF - 4.7), 3.2), Color3.fromRGB(190, 150, 60), Enum.Material.SmoothPlastic)
+		part(m, Vector3.new(320, 90, long), self:At(mid, side * (HALF + 159), 40), Color3.fromRGB(26, 28, 34), Enum.Material.Concrete)
+	end
+	part(m, Vector3.new(HALF * 2, 3, long), self:At(mid, 0, 20.5), dark, Enum.Material.Concrete)
+	part(m, Vector3.new(HALF * 2, 64, long), self:At(mid, 0, 54), Color3.fromRGB(26, 28, 34), Enum.Material.Concrete)
+	for s = s0 + 16, s1 - 8, 32 do
+		for _, x in { -15, 15 } do
+			local lamp = part(m, Vector3.new(2, 0.3, 13), self:At(s, x, 18.8), Color3.fromRGB(255, 226, 176), Enum.Material.Neon)
+			if (s - s0) % 64 < 32 then
+				local light = Instance.new("SurfaceLight")
+				light.Face, light.Range, light.Angle, light.Brightness = Enum.NormalId.Bottom, 34, 150, 1.5
+				light.Color, light.Shadows, light.Parent = Color3.fromRGB(255, 214, 160), false, lamp
+			end
+		end
+	end
+	for _, s in { s0, s1 } do
+		part(m, Vector3.new(HALF * 2 + 8, 5, 3), self:At(s, 0, 21), Color3.fromRGB(96, 98, 104), Enum.Material.Concrete)
+		part(m, Vector3.new(HALF * 2 - 6, 0.5, 0.4), self:At(s, 0, 18.4) * CFrame.new(0, 0, if s == s0 then 1.8 else -1.8), Color3.fromRGB(255, 120, 40), Enum.Material.Neon)
+	end
+	m.Parent = self.folder
+	return m
+end
+
+-- A road crossing overhead.
+function World:Overpass(s: number): Model
+	local m = Instance.new("Model")
+	part(m, Vector3.new(420, 5, 46), self:At(s, 0, 27), Color3.fromRGB(74, 76, 82), Enum.Material.Concrete)
+	for _, z in { -23, 23 } do
+		part(m, Vector3.new(420, 4, 1.4), self:At(s, 0, 31) * CFrame.new(0, 0, z), Color3.fromRGB(100, 102, 108), Enum.Material.Concrete)
+	end
+	for _, x in { -HALF - 6, HALF + 6 } do
+		part(m, Vector3.new(6, 25, 30), self:At(s, x, 12.5), Color3.fromRGB(84, 86, 92), Enum.Material.Concrete)
+	end
+	m.Parent = self.folder
+	return m
+end
+
+-- Air support: the police helicopter with a searchlight that follows `aim`.
+function World:Helicopter(): any
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local skin = assets and assets:FindFirstChild("Abdur")
+	skin = skin and skin:FindFirstChild("Vehicles")
+	skin = skin and skin:FindFirstChild("PoliceHelicopter")
+	if not skin or not skin:IsA("Model") then
+		return nil
+	end
+	local model = skin:Clone()
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored, d.CanCollide, d.CanTouch, d.CanQuery = true, false, false, false
+		end
+	end
+	local rotor = model:FindFirstChild("Rotor")
+	local lamp = part(model, Vector3.new(1, 1, 1), model:GetPivot(), Color3.new(1, 1, 1), Enum.Material.Neon)
+	lamp.Transparency = 1
+	local light = Instance.new("SpotLight")
+	light.Range, light.Angle, light.Brightness, light.Shadows, light.Color, light.Face = 60, 34, 12, false, Color3.fromRGB(226, 238, 255), Enum.NormalId.Front
+	light.Parent = lamp
+	-- The pool of light on the road is its own lamp: a real beam does not reach that far.
+	local pool = part(model, Vector3.new(1, 1, 1), model:GetPivot(), Color3.new(1, 1, 1), Enum.Material.Neon)
+	pool.Transparency = 1
+	local wash = Instance.new("SpotLight")
+	wash.Range, wash.Angle, wash.Brightness, wash.Shadows, wash.Color, wash.Face = 52, 62, 7, false, Color3.fromRGB(226, 238, 255), Enum.NormalId.Bottom
+	wash.Parent = pool
+	local a, b = Instance.new("Attachment"), Instance.new("Attachment")
+	a.Parent, b.Parent = lamp, pool
+	local beam = Instance.new("Beam")
+	beam.Attachment0, beam.Attachment1, beam.Width0, beam.Width1, beam.FaceCamera, beam.LightEmission = a, b, 1, 26, true, 1
+	beam.Color, beam.Transparency = ColorSequence.new(Color3.fromRGB(206, 224, 255)), NumberSequence.new(0.86, 0.97)
+	beam.Parent = lamp
+	model.Parent = self.folder
+	local base = model:GetPivot()
+	local rotorAt = if rotor and rotor:IsA("BasePart") then base:ToObjectSpace(rotor.CFrame) else nil
+	return {
+		model = model,
+		Fly = function(_: any, at: Vector3, aim: Vector3, heading: Vector3)
+			local flat = Vector3.new(heading.X, 0, heading.Z)
+			local pose = CFrame.lookAt(at, at + flat.Unit) * CFrame.Angles(math.rad(-9), 0, 0)
+			model:PivotTo(pose)
+			if rotorAt and rotor then
+				(rotor :: BasePart).CFrame = pose * rotorAt * CFrame.Angles(0, os.clock() * 34, 0)
+			end
+			lamp.CFrame = CFrame.lookAt(pose * Vector3.new(0, -3, -4), aim)
+			pool.CFrame = CFrame.new(aim + Vector3.new(0, 40, 0))
+			b.Position = Vector3.new(0, -39, 0)
+		end,
+		Remove = function()
+			model:Destroy()
+		end,
+	}
+end
+
+-- Parked police across the road with one lane left open; returns the cars.
+function World:Block(s: number, openLane: number): { Car }
+	local list = {}
+	for lane, x in World.LANES do
+		if lane ~= openLane then
+			local car = self:Add("Police", s + (lane % 2) * 7, x, 0, "block")
+			if car then
+				self:Set(car, car.s, x, 0, math.rad(if lane < openLane then 62 else -62))
+				car.parked = true
+				if car.box == nil then
+					-- Chasing police are ghosts to our bumper; a roadblock is not.
+					local box = part(car.model, Vector3.new(6.4, 3.4, 15), car.root.CFrame, Color3.new(), Enum.Material.SmoothPlastic)
+					box.Name, box.Transparency, box.CanCollide, box.CanTouch = "Hitbox", 1, true, true
+					box.CollisionGroup = CollisionGroups.Skin
+					car.wall = box
+				end
+				table.insert(list, car)
+			end
+		end
+	end
+	return list
 end
 
 function World:Destroy()

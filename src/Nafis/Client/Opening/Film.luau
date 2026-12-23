@@ -1,0 +1,419 @@
+--!strict
+-- The opening film: forty seconds of a chase already lost and still being won. Everything on the
+-- road is a function of story time `w`, so every take is the same and every cut lands on the score:
+--    0  dark, a city, wind          5.5  the flyby        10  the beast, piece by piece
+--   17  two trucks and a gap        20   time stops       24  the drop
+--   36  nitro, and one unbroken move into the player's own camera at 40.3, where time stands still.
+-- Film.Run(ctx) returns when the picture is standing still behind the car, ready for the first key.
+local Cinema = script.Parent.Parent:WaitForChild("Cinema")
+local Timeline = require(Cinema:WaitForChild("Timeline")) :: any
+
+local Film = {}
+
+local V = 195 -- studs/s, about 122 mph
+local NITRO_T, LENGTH = 36.25, 40.4
+local SPEED = { { 0, 1 }, { 19.9, 1 }, { 20.25, 0.075 }, { 23.75, 0.075 }, { 24, 1 }, { 38.9, 1 }, { 40.35, 0 } }
+
+function Film.Run(ctx: any): any
+	local world, car, screen, score, lens = ctx.world, ctx.car, ctx.screen, ctx.score, ctx.lens
+	local film = Timeline.new(SPEED)
+	ctx.filmReady(film) -- so the skip button can reach it
+	local W = function(t: number): number
+		return film:Story(t)
+	end
+	local nitroW = W(NITRO_T)
+
+	---------------------------------------------------------------- where everything is
+	local function zedS(w: number): number
+		local n = math.max(w - nitroW, 0)
+		return V * w + 11 * n * n
+	end
+	local function zedV(w: number): number
+		return V + 22 * math.max(w - nitroW, 0)
+	end
+	local gapW = W(21.95)
+	local LINE = {
+		{ 0, 4 }, { 6.4, 4 }, { 7.6, -7 }, { 12.1, -7 }, { 13.3, 7 }, { 15.2, 7 }, { 16.6, 0 }, { gapW + 0.35, 0 }, { gapW + 1.1, -7 },
+		{ gapW + 2, -7 }, { gapW + 2.8, 7 }, { gapW + 3.8, 7 }, { gapW + 4.6, -7 }, { gapW + 6.6, -7 }, { gapW + 7.6, 0 }, { gapW + 9.2, 0 },
+		{ gapW + 10.2, 7 }, { gapW + 11.4, 7 }, { gapW + 12.4, -7 }, { 60, -7 },
+	}
+	local function zedX(w: number): number
+		return Timeline.Track(LINE, w)
+	end
+	-- Traffic: { story time we pass it, x, kind, mph }.
+	local PASS = {
+		{ 8.5, 7, "Sedan", 58 }, { 9.7, 21, "SUV", 56 }, { 11.3, 7, "Hatchback", 60 }, { 12.95, -7.6, "SUV", 57 }, { 14.1, -7, "Sedan", 60 }, { 14.9, 21, "BoxTruck", 54 },
+		{ gapW, -8.35, "BoxTruck", 60 }, { gapW, 8.35, "BoxTruck", 60 },
+		{ gapW + 1.6, 7, "Sedan", 57 }, { gapW + 1.9, -21, "SUV", 55 }, { gapW + 3.3, -7, "Hatchback", 58 }, { gapW + 3.6, 21, "Sedan", 56 },
+		{ gapW + 5.2, 7, "SUV", 58 }, { gapW + 6.1, -21, "Sedan", 55 }, { gapW + 8.3, 14.5, "Sedan", 58 }, { gapW + 9, -15, "SUV", 57 },
+		{ gapW + 10.9, -7, "Sedan", 58 }, { gapW + 11.7, 21, "CityBus", 50 }, { gapW + 13.2, 7, "SUV", 56 }, { gapW + 14.1, -21, "Sedan", 55 },
+		{ gapW + 17.6, 7, "Sedan", 56 }, { gapW + 18.6, -21, "SUV", 55 },
+	}
+	local traffic = {}
+	for _, p in PASS do
+		local v = p[4] * ctx.studs
+		traffic[#traffic + 1] = { w = p[1], x = p[2], kind = p[3], v = v, at = zedS(p[1]) - v * p[1], car = nil :: any }
+	end
+	-- Police: how far behind the leader is, and a place in the pack for each.
+	local GAP = { { 0, 175 }, { 6, 165 }, { 9.5, 92 }, { 14, 52 }, { 18, 36 }, { gapW, 31 }, { gapW + 0.7, 62 }, { gapW + 3, 44 }, { gapW + 7, 38 }, { gapW + 11, 30 }, { gapW + 13.8, 34 }, { gapW + 15.2, 78 } }
+	local SLOT = { { 0, 9 }, { 11, -9 }, { 34, 3 }, { 47, -13 } }
+	local wide = { { 15.5, 0 }, { 17, 1 }, { gapW + 0.4, 1 }, { gapW + 1.6, 0 } } -- the trucks fill the middle: police go round
+	local function copAt(i: number, w: number): (number, number)
+		local s = zedS(w) - Timeline.Track(GAP, w) - SLOT[i][1] - 3 * math.sin(w * 1.3 + i)
+		local x = zedX(w - 0.3 - i * 0.08) * 0.75 + SLOT[i][2] + 1.5 * math.sin(w * 0.9 + i * 2)
+		x += ((if i % 2 == 1 then 22.5 else -22.5) - x) * Timeline.Track(wide, w)
+		for _, c in traffic do -- never through anybody
+			local ds, dx = s - (c.at + c.v * w), x - c.x
+			local near = math.exp(-(ds / 44) ^ 2)
+			if near > 0.02 and math.abs(dx) < 8.2 then
+				x += (if dx >= 0 then 1 else -1) * (8.2 - math.abs(dx)) * math.min(near * 1.6, 1)
+			end
+		end
+		return s, math.clamp(x, -31, 31)
+	end
+	local function turn(f: (number) -> number, w: number, v: number): number
+		return -math.atan2(f(w + 0.05) - f(w - 0.05), v * 0.1)
+	end
+
+	---------------------------------------------------------------- the set
+	local tunnel = world:Tunnel(zedS(W(31.25)), zedS(W(33.5)))
+	local bridge = zedS(W(26.75))
+	local overpass = world:Overpass(bridge)
+	local cops = ctx.cops
+	while #cops < 4 do
+		local c = world:Add("Police", -400, 0, 0)
+		if not c then
+			break
+		end
+		table.insert(cops, c)
+	end
+	world.film = true
+
+	---------------------------------------------------------------- the car: revs that shift on the beat
+	local SHIFTS = { 10, 11.5, 13, 16, 24.5, 26, 29.25, 34.4, 37.6 }
+	local function revs(t: number): (number, number)
+		local last, gear = 4.5, 3
+		for _, at in SHIFTS do
+			if t >= at then
+				last, gear = at, gear + 1
+			end
+		end
+		gear = 3 + (gear - 3) % 4
+		return math.min(0.66 + (t - last) * 0.125, 0.985), gear
+	end
+	local now = 0
+	ctx.hook.drive = function(_dt: number)
+		local w = W(now)
+		local v = zedV(w)
+		local rpm, gear = revs(now)
+		return {
+			cf = world:At(zedS(w), zedX(w), ctx.height) * CFrame.Angles(0, turn(zedX, w, v), 0),
+			velocity = ctx.origin.LookVector * v * math.max(film:Speed(now), 0.02),
+			rpm = rpm, gear = gear, throttle = 1,
+		}
+	end
+	ctx.hook.frozen = false
+
+	local P = function(s: number, x: number, y: number): Vector3
+		return world:At(s, x, y).Position
+	end
+	local Z = function(w: number, ahead: number, x: number, y: number): Vector3 -- a place beside the Zed
+		return P(zedS(w) + ahead, zedX(w) + x, y)
+	end
+	local cabin = ctx.cabin -- a place inside the car, from the model's own layout
+
+	---------------------------------------------------------------- shots
+	local flyS = zedS(5.5)
+	-- The city. High, slow, a lit road running into it.
+	film:Shot(0, function(u, t)
+		return { eye = P(560 + t * 16, -150 + t * 9, 118 - t * 5), look = P(1700, 40, 46), fov = 46 - 4 * u, shake = 0.25 }
+	end)
+	-- Inches off the asphalt.
+	film:Shot(3.9, function(_u, t, w)
+		local s = zedS(w)
+		local past = math.clamp((t - 5.5) / 0.32, 0, 1)
+		local behind = P(math.max(s, flyS - 420), 2.2, 2.6)
+		local after = P(s, zedX(w), 2.2)
+		return { eye = P(flyS, -0.7, 0.55), look = behind:Lerp(after, past), fov = 44 - 6 * math.clamp((t - 3.9) / 1.6, 0, 1) + 16 * past, shake = 0.06, roll = 3 * past }
+	end)
+	-- Up and over the whole pursuit.
+	film:Shot(7, function(u, _t, w)
+		local eye = Timeline.Path({ { 0, Z(w, -110, 74, 70) }, { 0.5, Z(w, -78, 22, 52) }, { 1, Z(w, -52, -34, 30) } }, u)
+		return { eye = eye, look = Z(w, 40 + 60 * u, 0, 2), fov = 58, shake = 0.35, roll = -5 * (1 - u) }
+	end)
+	-- The beast.
+	film:Shot(10, function(u, _t, w)
+		return { eye = Z(w, 21 - 3 * u, -7.5 + 3 * u, 1.5), look = Z(w, 0, 0, 2.3), fov = 40, shake = 0.3, blur = 0.35, focus = 17 }
+	end)
+	film:Shot(11.5, function(u, _t, w)
+		return { eye = Z(w, 8.6 - u, -6.9, 1.1), look = Z(w, 4.4, -3.2, 1.45), fov = 38, shake = 0.35, blur = 0.45, focus = 5.5 }
+	end)
+	film:Shot(12.25, function(u)
+		return { eye = cabin(-1.5, 3.86 - 0.05 * u, -0.72 + 0.05 * u), look = cabin(-1.5, 3.52, -1.5), fov = 42, shake = 0.03 }
+	end, { inside = true })
+	film:Shot(13, function(u, _t, w)
+		return { eye = Z(w, -15 + u, 4.6, 1.3), look = Z(w, -7, 0.6, 1.6), fov = 46, shake = 0.35, blur = 0.35, focus = 9 }
+	end)
+	film:Shot(14, function(u)
+		return { eye = cabin(1.2 - 0.3 * u, 4.15, 1.5), look = cabin(-1.55, 3.45, -0.7), fov = 52, shake = 0.05 }
+	end, { inside = true })
+	film:Shot(14.75, function(u, _t, w)
+		return { eye = Z(w, 1.5, -5.4, 4.6 - 0.4 * u), look = Z(w, 40, 14, 1.5), fov = 66, shake = 0.35 }
+	end)
+	film:Shot(15.75, function(u)
+		return { eye = cabin(-0.75, 4.42, 0.85 - 0.1 * u), look = cabin(-0.05, 4.56, -0.4), fov = 38 - 5 * u, shake = 0.03 }
+	end, { inside = true })
+	-- The gap.
+	film:Shot(17, function(u, _t, w)
+		return { eye = Z(w, -30, -1, 9.5 - 3 * u), look = Z(w, 230, 0, 5), fov = 30 - 8 * u, shake = 0.3 }
+	end)
+	film:Shot(18.25, function(_u, _t, w)
+		local s, x = copAt(1, w)
+		return { eye = P(s + 15, x - 4.5, 1.3), look = P(s, x, 2.7), fov = 44, shake = 0.4 }
+	end)
+	film:Shot(18.9, function(u)
+		return { eye = cabin(-1.46, 4.3, 1.5), look = cabin(-1.0 + 0.1 * u, 4.0, -8), fov = 58 - 8 * u, shake = 0.06 }
+	end, { inside = true })
+	film:Shot(19.5, function(_u, _t, w)
+		return { eye = Z(w, 11, 0, 0.9), look = Z(w, 90, 0, 4), fov = 62, shake = 0.35 }
+	end)
+	-- Time stops. One long move: from the tail light, along the flank, past the mirror and the steel.
+	film:Shot(20.1, function(u, _t, w)
+		local eye = Timeline.Path({
+			{ 0, Z(w, -19, -2.5, 3.6) }, { 0.3, Z(w, -9, -3.6, 5.9) }, { 0.55, Z(w, -0.5, -4.2, 5.6) }, { 0.78, Z(w, 9, -3.2, 5.3) }, { 1, Z(w, 19, -0.6, 2.4) },
+		}, u)
+		local look = Timeline.Path({ { 0, Z(w, 4, 0, 3) }, { 0.45, Z(w, 5, -3.6, 3.9) }, { 0.75, Z(w, 1, -2, 3) }, { 1, Z(w, 0, 0, 2.6) } }, u)
+		return { eye = eye, look = look, fov = 56 - 6 * math.sin(u * math.pi), shake = 0.05, roll = 4 * math.sin(u * math.pi * 2), blur = 0.2, focus = 9 }
+	end)
+	-- The drop.
+	film:Shot(24, function(u, _t, w)
+		return { eye = Z(w, 25 + 10 * u, 3 - 5 * u, 1.7), look = Z(w, 0, 0, 2.6), fov = 48 + 10 * u, shake = 0.55 }
+	end)
+	film:Shot(25, function(u, _t, w)
+		return { eye = Z(w, -15.5 - 2 * u, -3.4, 1.4), look = Z(w, 26, 1, 2.6), fov = 76, shake = 0.5, roll = -3 }
+	end)
+	film:Shot(25.9, function(_u, t, w) -- from the bridge, long lens, then under our feet
+		local past = math.clamp((t - 26.45) / 0.5, 0, 1)
+		return { eye = P(bridge - 25, 3, 34), look = P(zedS(w), zedX(w), 2), fov = 24 + 34 * past, shake = 0.2 }
+	end)
+	local wallS = zedS(W(27.75))
+	film:Shot(27, function(_u, _t, w) -- bolted to the barrier
+		return { eye = P(wallS, 35.8, 2.7), look = P(zedS(w), zedX(w), 2.2), fov = 50, shake = 0.1 }
+	end)
+	film:Shot(28.25, function(u, _t, w) -- on the exhaust, looking at them
+		return { eye = Z(w, -8.2, 3.9, 1.35), look = Z(w, -42, -1 - 2 * u, 2.6), fov = 70, shake = 0.4 }
+	end)
+	film:Shot(29.25, function(_u, t, w) -- under the sign bridge
+		local past = math.clamp((t - 30.0) / 0.3, 0, 1)
+		return { eye = P(5150 - 6, -3, 19.5), look = P(zedS(w), zedX(w), 2):Lerp(P(zedS(w), zedX(w), 1), past), fov = 46 + 14 * past, shake = 0.15 }
+	end)
+	film:Shot(30.5, function(u, _t, w) -- falling out of the sky into the tunnel
+		local eye = Timeline.Path({ { 0, Z(w, -70, 26, 104) }, { 0.6, Z(w, -44, 9, 44) }, { 1, Z(w, -27, 2, 9) } }, u)
+		return { eye = eye, look = Z(w, 30 + 30 * u, 0, 3), fov = 62 + 8 * u, shake = 0.4, roll = 7 * (1 - u) }
+	end)
+	film:Shot(31.4, function(u, _t, w) -- door to door through the tunnel
+		return { eye = Z(w, 6 - 13 * u, 17 - 3 * u, 3), look = Z(w, 1 - 4 * u, 0, 2.5), fov = 50, shake = 0.3 }
+	end)
+	film:Shot(33.5, function(_u, _t, w) -- a police dashboard
+		local s, x = copAt(1, w)
+		return { eye = P(s + 1.6, x, 4.5), look = P(zedS(w), zedX(w), 2), fov = 52, shake = 0.55 }
+	end, { dash = true })
+	film:Shot(34.4, function(u) -- blue light all through the cabin
+		return { eye = cabin(0.95 - 0.25 * u, 4.45, 2.5), look = cabin(-1.2, 3.7, -2.4), fov = 64, shake = 0.07 }
+	end, { inside = true })
+	film:Shot(35.4, function(u)
+		return { eye = cabin(-1.12, 3.62 - 0.05 * u, 0.42 - 0.12 * u), look = cabin(-1.0, 3.31, -0.3), fov = 34 - 6 * u, shake = 0.02 }
+	end, { inside = true })
+	-- One move, no cuts, all the way into the player's hands.
+	film:Shot(36.5, function(u, _t, w)
+		local eye = Timeline.Path({
+			{ 0, Z(w, -12.5, 3.2, 1.7) }, { 0.22, Z(w, -27, 4.5, 2.6) }, { 0.5, Z(w, -21, -9, 4.4) }, { 0.78, Z(w, -21, -3, 6.6) }, { 1, Z(w, -21, 0, 7.5) },
+		}, u)
+		local look = Timeline.Path({ { 0, Z(w, 10, 0, 2.4) }, { 0.5, Z(w, 20, 1, 2.6) }, { 1, Z(w, 30, 0, 3) } }, u)
+		return { eye = eye, look = look, fov = Timeline.Track({ { 0, 70 }, { 0.2, 92 }, { 1, 72 } }, u), shake = 0.45 * (1 - u) + 0.08 }
+	end)
+
+	---------------------------------------------------------------- cues
+	local calm = ctx.calm
+	score:Loop("city", 0.4, 2)
+	score:Loop("wind", 0.16, 2)
+	film:Cue(0, function()
+		score:Play("opening", 1, 0)
+		screen:Bars(true, 2.6)
+	end)
+	film:Cue(1.5, function()
+		screen:Black(false, 1.9)
+		ctx.say("Dispatch, we've got a vehicle approaching at excessive speed.", "2")
+	end)
+	film:Cue(3.9, function()
+		score:Loop("city", 0.12, 0.2)
+		score:Loop("wind", 0.4, 0.2)
+	end)
+	film:Cue(5.38, function()
+		score:Hit("whoosh_fast", 1.3, 1.05)
+	end)
+	film:Cue(5.5, function()
+		lens:Kick(1.1)
+		ctx.flames(1)
+	end)
+	for _, at in { 6.32, 6.42, 6.6 } do
+		film:Cue(at, function()
+			score:Hit("whoosh_fast", 0.7, 0.85)
+			lens:Kick(0.35)
+		end)
+	end
+	film:Cue(7.4, function()
+		ctx.say("Yellow Zed, northbound. All available units, respond.", "3")
+	end)
+	for _, at in SHIFTS do
+		film:Cue(at + 0.02, function()
+			ctx.flames(0.9)
+		end)
+	end
+	for _, at in { 7, 10, 24, 27, 30.5, 36.5 } do
+		film:Cue(at - 0.12, function()
+			score:Hit("whoosh_soft", 0.6)
+		end)
+	end
+	film:Cue(17.3, function()
+		ctx.say("He's not slowing down.", "2")
+	end)
+	film:Cue(20, function()
+		ctx.duck(0.12)
+		score:Loop("wind", 0.08, 0.2)
+		ctx.look(0.35, { Saturation = -0.35, Contrast = 0.2 })
+	end)
+	film:Cue(23.9, function()
+		ctx.duck(1)
+		ctx.look(0.1, { Saturation = 0.12, Contrast = 0.12 })
+	end)
+	film:Cue(24, function()
+		score:Hit("impact", 1.1)
+		score:Loop("wind", 0.45, 0.1)
+		lens:Kick(1.2)
+		ctx.flash(0.35)
+		ctx.flames(1)
+	end)
+	film:Cue(26.72, function()
+		score:Hit("whoosh_big", 0.8, 1.2)
+	end)
+	film:Cue(27.68, function()
+		score:Hit("whoosh_fast", 1.2)
+		lens:Kick(0.8)
+	end)
+	film:Cue(28.3, function()
+		ctx.say("Suspect is weaving through traffic.", "3")
+	end)
+	film:Cue(29.95, function()
+		score:Hit("whoosh_fast", 1, 0.95)
+	end)
+	film:Cue(31.2, function()
+		ctx.echo(true)
+	end)
+	film:Cue(33.5, function()
+		ctx.echo(false)
+	end, true)
+	film:Cue(33.6, function()
+		ctx.say("We're losing visual!", "2")
+	end)
+	film:Cue(NITRO_T, function()
+		car:SetAttribute("NitroActive", true)
+		score:Hit("resume", 1.1, 0.8)
+	end)
+	film:Cue(36.5, function()
+		lens:Kick(0.9)
+		score:Hit("impact", 0.7, 1.2)
+	end)
+	film:Cue(38.7, function()
+		car:SetAttribute("NitroActive", false)
+	end, true)
+	film:Cue(38.6, function()
+		screen:Bars(false, 1.7)
+		score:Loop("wind", 0.1, 1.5)
+		ctx.duck(0.2)
+		ctx.look(1.6, { Saturation = -0.6, Contrast = 0.2 })
+	end)
+
+	---------------------------------------------------------------- run it
+	local inside, dash = false, false
+	local frame: any = nil
+	lens.source = function()
+		return frame
+	end
+	local played = film:Play(LENGTH, function(t, w, shot, u, _dt)
+		now = t
+		ctx.where.s, ctx.where.x = zedS(w), zedX(w)
+		for _, c in traffic do
+			local s = c.at + c.v * w
+			local near = s > zedS(w) - 330 and s < zedS(w) + 1150
+			if near and not c.car then
+				c.car = world:Add(c.kind, s, c.x, 0)
+			elseif not near and c.car then
+				world:Remove(c.car)
+				c.car = nil
+			end
+			if c.car then
+				world:Set(c.car, s, c.x + 0.25 * math.sin(w * 0.8 + c.w), c.v, 0)
+			end
+		end
+		for i, c in cops do
+			local s, x = copAt(i, w)
+			world:Set(c, s, x, zedV(w), turn(function(k)
+				local _, cx = copAt(i, k)
+				return cx
+			end, w, V))
+		end
+		if shot then
+			if (shot.options.inside == true) ~= inside then
+				inside = shot.options.inside == true
+				ctx.inside(inside)
+			end
+			if (shot.options.dash == true) ~= dash then
+				dash = shot.options.dash == true
+				screen:Dash(dash)
+			end
+			frame = shot.fn(u, t, w)
+			if calm then
+				frame.roll = 0
+			end
+		end
+	end)
+
+	---------------------------------------------------------------- hand over exactly where it stands
+	ctx.inside(false)
+	screen:Dash(false)
+	now = LENGTH
+	local w = W(LENGTH)
+	for _, c in traffic do
+		if c.car then
+			world:Remove(c.car)
+		end
+	end
+	world.film = false
+	local s, x = zedS(w), zedX(w)
+	ctx.hook.frozen = true
+	ctx.hook.place = { cf = world:At(s, x, ctx.height), speed = zedV(w) * 0.8 }
+	ctx.hook.drive = nil
+	ctx.where.s, ctx.where.x = s, x
+	if not played then
+		screen.black.BackgroundTransparency = 1
+		screen:Bars(false, 0.2)
+		score:Stop("opening", 0.4)
+		score:Loop("city", 0, 0.3)
+		ctx.echo(false)
+		ctx.duck(0.2)
+		ctx.look(0.1, { Saturation = -0.6, Contrast = 0.2 })
+		for i, c in cops do
+			local cs, cx = copAt(i, w)
+			world:Set(c, cs, cx, zedV(w))
+		end
+	end
+	frame = { eye = P(s - 21, x, 7.5), look = P(s + 30, x, 3), fov = 72, shake = 0.08 }
+	task.delay(6, function()
+		tunnel:Destroy()
+		overpass:Destroy()
+	end)
+	return { skipped = not played, film = film }
+end
+
+return Film

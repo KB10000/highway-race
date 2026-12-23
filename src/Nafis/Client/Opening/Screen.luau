@@ -31,6 +31,7 @@ end
 Screen.Tween = tween
 
 function Screen.new(onSkip: () -> ())
+	-- Subtitles can be turned off with the player attribute "SubtitlesOff".
 	local gui = Instance.new("ScreenGui")
 	gui.Name, gui.IgnoreGuiInset, gui.ResetOnSpawn, gui.DisplayOrder = "Opening", true, false, 70
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
@@ -76,20 +77,6 @@ function Screen.new(onSkip: () -> ())
 	self.call = text(gui, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.15), Size = UDim2.fromScale(0.6, 0.07), TextTransparency = 1, ZIndex = 7 }, Enum.FontWeight.Heavy, true)
 	self.clock = text(gui, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.035), Size = UDim2.fromScale(0.3, 0.05), TextTransparency = 1, ZIndex = 7 }, Enum.FontWeight.Heavy, true)
 
-	-- Title: one hard line of type, an accent bar under it.
-	local title = Instance.new("CanvasGroup")
-	title.AnchorPoint, title.Position, title.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.42), UDim2.fromScale(0.86, 0.26)
-	title.BackgroundTransparency, title.GroupTransparency, title.ZIndex, title.Visible, title.Parent = 1, 1, 8, false, gui
-	self.title = title
-	self.titleText = text(title, { Size = UDim2.fromScale(1, 0.7) }, Enum.FontWeight.Heavy, true)
-	self.titleSub = text(title, { Size = UDim2.fromScale(1, 0.15), Position = UDim2.fromScale(0, 0.82), TextColor3 = Color3.fromRGB(220, 224, 234) }, Enum.FontWeight.Bold)
-	local line = Instance.new("Frame")
-	line.AnchorPoint, line.Position, line.Size = Vector2.new(0.5, 0), UDim2.fromScale(0.5, 0.745), UDim2.fromScale(0, 0.022)
-	line.BackgroundColor3, line.BorderSizePixel, line.Parent = Screen.ACCENT, 0, title
-	self.line = line
-	self.titleScale = Instance.new("UIScale")
-	self.titleScale.Parent = title
-
 	local black = Instance.new("Frame")
 	black.Size, black.BackgroundColor3, black.BorderSizePixel, black.ZIndex, black.Parent = UDim2.fromScale(1, 1), Color3.new(), 0, 20, gui
 	self.black = black
@@ -122,21 +109,85 @@ function Screen:Flash(strength: number)
 	tween(self.flash, 0.35, { BackgroundTransparency = 1 })
 end
 
-function Screen:Title(main: string, sub: string, hold: number)
-	self.titleText.Text, self.titleSub.Text = main, sub
-	self.title.Visible, self.title.GroupTransparency, self.titleScale.Scale = true, 0, 1.35
-	self.line.Size = UDim2.fromScale(0, 0.022)
-	tween(self.titleScale, 0.28, { Scale = 1 }, Enum.EasingStyle.Exponential)
-	tween(self.line, 0.6, { Size = UDim2.fromScale(0.34, 0.022) })
-	task.delay(hold, function()
-		tween(self.title, 0.35, { GroupTransparency = 1 }, Enum.EasingStyle.Sine)
+-- The title, in the dark: letters land one after another out of a blur of size and colour, the
+-- accent line cuts under them, police light washes across, the tagline follows.
+function Screen:Reveal(main: string, tag: string, calm: boolean, landed: () -> ())
+	local group = Instance.new("Frame")
+	group.Name, group.AnchorPoint, group.Position, group.Size = "Reveal", Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.46), UDim2.fromScale(0.84, 0.17)
+	group.BackgroundTransparency, group.ZIndex, group.Parent = 1, 30, self.gui
+	local scale = Instance.new("UIScale")
+	scale.Scale, scale.Parent = if calm then 1 else 1.28, group
+	-- Red and blue breathe behind the type.
+	local washes = {}
+	for k, color in { Color3.fromRGB(255, 34, 34), Color3.fromRGB(40, 90, 255) } do
+		local wash = Instance.new("Frame")
+		wash.AnchorPoint, wash.Position, wash.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(if k == 1 then 0.24 else 0.76, 0.5), UDim2.fromScale(0.62, 3.4)
+		wash.BackgroundColor3, wash.BackgroundTransparency, wash.BorderSizePixel, wash.ZIndex, wash.Parent = color, 1, 0, 29, group
+		local g = Instance.new("UIGradient")
+		g.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.2), NumberSequenceKeypoint.new(1, 1) })
+		g.Parent = wash
+		washes[k] = wash
+	end
+	local ghost = text(group, { Size = UDim2.fromScale(1, 1), Text = main, ZIndex = 30, TextTransparency = 1, TextColor3 = Color3.fromRGB(70, 110, 255), Position = UDim2.fromScale(0.004, 0.02) }, Enum.FontWeight.Heavy, true)
+	local face = text(group, { Size = UDim2.fromScale(1, 1), Text = main, ZIndex = 31, TextTransparency = 1 }, Enum.FontWeight.Heavy, true)
+	local shine = Instance.new("UIGradient")
+	shine.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, WHITE), ColorSequenceKeypoint.new(0.42, WHITE), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 190, 160)),
+		ColorSequenceKeypoint.new(0.58, WHITE), ColorSequenceKeypoint.new(1, WHITE),
+	})
+	shine.Rotation, shine.Offset, shine.Parent = 18, Vector2.new(-1, 0), face
+	local line = Instance.new("Frame")
+	line.AnchorPoint, line.Position, line.Size = Vector2.new(0.5, 0), UDim2.fromScale(0.5, 1.06), UDim2.fromScale(0, 0.035)
+	line.BackgroundColor3, line.BorderSizePixel, line.ZIndex, line.Parent = Screen.ACCENT, 0, 31, group
+	local under = text(group, { Size = UDim2.fromScale(0.6, 0.25), Position = UDim2.fromScale(0.2, 1.26), Text = tag, ZIndex = 31, TextTransparency = 1, TextColor3 = Color3.fromRGB(226, 230, 240) }, Enum.FontWeight.Bold)
+	-- The slam.
+	face.TextTransparency, ghost.TextTransparency = 0, 0.45
+	tween(scale, 0.34, { Scale = 1 }, Enum.EasingStyle.Exponential)
+	tween(ghost, 0.7, { TextTransparency = 1, Position = UDim2.fromScale(0, 0) })
+	landed()
+	tween(line, 0.7, { Size = UDim2.fromScale(0.46, 0.035) }, Enum.EasingStyle.Quint)
+	for k, wash in washes do
+		TweenService:Create(wash, TweenInfo.new(0.95, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, 3, true, k * 0.45 - 0.45), { BackgroundTransparency = if calm then 0.93 else 0.86 }):Play()
+	end
+	task.delay(0.9, function()
+		tween(shine, 1.6, { Offset = Vector2.new(1, 0) }, Enum.EasingStyle.Sine)
 	end)
+	task.delay(1.15, function()
+		tween(under, 0.6, { TextTransparency = 0 }, Enum.EasingStyle.Sine)
+	end)
+	-- Alive while it holds: a slow push in.
+	task.delay(0.36, function()
+		TweenService:Create(scale, TweenInfo.new(6, Enum.EasingStyle.Linear), { Scale = if calm then 1 else 1.045 }):Play()
+	end)
+	return function(seconds: number)
+		for _, d in group:GetDescendants() do
+			if d:IsA("TextLabel") then
+				tween(d, seconds, { TextTransparency = 1 }, Enum.EasingStyle.Sine)
+			elseif d:IsA("Frame") then
+				tween(d, seconds, { BackgroundTransparency = 1 }, Enum.EasingStyle.Sine)
+			end
+		end
+		task.delay(seconds + 0.1, group.Destroy, group)
+	end
+end
+
+-- One quiet sentence in the middle of the dark (or of the picture).
+function Screen:Say(line: string, y: number?): (number) -> ()
+	local l = text(self.gui, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, y or 0.47), Size = UDim2.fromScale(0.7, 0.075), Text = line, ZIndex = 32, TextTransparency = 1 }, Enum.FontWeight.Heavy, true)
+	tween(l, 0.9, { TextTransparency = 0 }, Enum.EasingStyle.Sine)
+	return function(seconds: number)
+		tween(l, seconds, { TextTransparency = 1 }, Enum.EasingStyle.Sine)
+		task.delay(seconds + 0.1, l.Destroy, l)
+	end
 end
 
 function Screen:Radio(line: string, seconds: number?)
-	self.radio.Text = line
+	if Players.LocalPlayer:GetAttribute("SubtitlesOff") == true then
+		return
+	end
+	self.radio.Text = "“" .. line .. "”"
 	tween(self.radio, 0.2, { TextTransparency = 0.05 })
-	local mine = line
+	local mine = self.radio.Text
 	task.delay(seconds or 3, function()
 		if self.radio.Parent and self.radio.Text == mine then
 			tween(self.radio, 0.4, { TextTransparency = 1 })
@@ -164,6 +215,35 @@ function Screen:Lesson(big: string?, sub: string?, key: string?)
 	else
 		self.shade.Visible = false
 		tween(self.lesson, 0.12, { GroupTransparency = 1 })
+	end
+end
+
+-- A police dashboard camera: a thin frame, a clock, a red dot.
+function Screen:Dash(on: boolean)
+	if on and not self.dashFrame then
+		local f = Instance.new("Frame")
+		f.Size, f.Position, f.BackgroundTransparency, f.ZIndex, f.Parent = UDim2.fromScale(0.94, 0.7), UDim2.fromScale(0.03, 0.15), 1, 6, self.gui
+		local dot = Instance.new("Frame")
+		dot.Size, dot.SizeConstraint, dot.Position = UDim2.fromScale(0.024, 0.024), Enum.SizeConstraint.RelativeYY, UDim2.fromScale(0, 0.018)
+		dot.BackgroundColor3, dot.ZIndex, dot.Parent = Color3.fromRGB(255, 50, 40), 6, f
+		local round = Instance.new("UICorner")
+		round.CornerRadius, round.Parent = UDim.new(1, 0), dot
+		text(f, { Size = UDim2.fromScale(0.4, 0.05), Position = UDim2.fromScale(0.022, 0.004), Text = "UNIT 12   22:47:03", TextXAlignment = Enum.TextXAlignment.Left, TextTransparency = 0.15, ZIndex = 6 }, Enum.FontWeight.Medium)
+		self.dashFrame = f
+	elseif not on and self.dashFrame then
+		self.dashFrame:Destroy()
+		self.dashFrame = nil
+	end
+end
+
+-- Tape running backwards: a few pale lines racing up the picture.
+function Screen:Rewind(calm: boolean)
+	for i = 1, if calm then 2 else 7 do
+		local l = Instance.new("Frame")
+		l.Size, l.Position = UDim2.fromScale(1, 0.004 + 0.012 * math.random()), UDim2.fromScale(0, 0.3 + 0.7 * i / 7)
+		l.BackgroundColor3, l.BackgroundTransparency, l.BorderSizePixel, l.ZIndex, l.Parent = WHITE, 0.72, 0, 6, self.gui
+		tween(l, 0.45, { Position = l.Position - UDim2.fromScale(0, 0.6), BackgroundTransparency = 1 }, Enum.EasingStyle.Linear)
+		task.delay(0.5, l.Destroy, l)
 	end
 end
 

@@ -1671,6 +1671,9 @@ local function step(dt: number)
 		current.car:SetAttribute("AbsActive", absWorking or nil) -- the ABS light on the speedometer
 	end
 	speed = math.clamp(speed, -stats.maxReverse, stats.maxSpeed)
+	if DriveHook.limit and speed > DriveHook.limit then
+		speed = math.max(DriveHook.limit, speed - stats.brake * 0.25 * dt)
+	end
 	-- Blown tyres: top speed falls from ~55% to ~30% over 8 s, bleeding off gradually.
 	local blownAge = if current.blownAt then now - current.blownAt else nil
 	if blownAge then

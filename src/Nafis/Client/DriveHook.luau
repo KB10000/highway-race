@@ -12,6 +12,8 @@ local DriveHook = {
 	place = nil :: { cf: CFrame, speed: number }?,
 	-- Foot off the gas below this speed (studs/s): the car keeps itself rolling. Brakes still work.
 	minSpeed = nil :: number?,
+	-- The car can't hold more than this (studs/s): burst tyres, a dying engine. Steering stays theirs.
+	limit = nil :: number?,
 	-- Hard contact, before the car reacts: "ignore" = no reaction, "wreck" = always a full wreck.
 	onHit = nil :: ((number) -> string?)?,
 }
