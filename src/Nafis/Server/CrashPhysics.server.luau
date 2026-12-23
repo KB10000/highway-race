@@ -22,6 +22,7 @@ local TweenService = game:GetService("TweenService")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Units = Contract.Units
+local BlastMath = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("BlastMath")) -- blast = car size
 
 local WRECK_LIFETIME = 14 -- seconds a wreck stays before it's removed
 local WRECK_MIN_MPH = 30 -- relative impact speed that wrecks the other car
@@ -106,8 +107,6 @@ end
 local IGNITE_MPH = 70 -- traffic wrecked harder than this always catches fire
 local FUSE_MIN, FUSE_MAX = 2.2, 4 -- seconds from catching fire to exploding
 local CHAIN_FUSE_MIN, CHAIN_FUSE_MAX = 0.5, 1.4 -- cars set alight by a blast go faster
-local CAR_BLAST_RADIUS = 24
-local CAR_BLAST_POWER = 75000
 local CHAR_COLOR = Color3.fromRGB(38, 34, 32)
 local DEBRIS_LIFETIME = 8
 local MAX_DEBRIS = 120
@@ -173,7 +172,8 @@ ignite = function(model: Model, fuse: number, source: Player?)
 	if primary then
 		local fire = Instance.new("Fire")
 		fire.Name = "WreckFire"
-		fire.Size = 6
+		local extents = model:GetExtentsSize()
+		fire.Size = math.clamp(math.max(extents.X, extents.Z) * 0.4, 4, 14)
 		fire.Heat = 12
 		fire.Parent = primary
 	end
@@ -181,7 +181,8 @@ ignite = function(model: Model, fuse: number, source: Player?)
 		if model:IsDescendantOf(workspace) and not model:GetAttribute("Exploded") then
 			local part = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
 			if part then
-				Contract.Explode(part.Position, CAR_BLAST_RADIUS, CAR_BLAST_POWER, sourceOf(model))
+				local radius, power = BlastMath.Force(BlastMath.Of(model))
+				Contract.Explode(part.Position, radius, power, sourceOf(model))
 			end
 		end
 	end)
@@ -192,13 +193,15 @@ sourceOf = function(model: Model): Player?
 	return if typeof(userId) == "number" then Players:GetPlayerByUserId(userId) else nil
 end
 
-local function blastEffects(position: Vector3, radius: number)
+-- `size` = how big it is drawn (a vehicle's own blast); nil = by its radius.
+local function blastEffects(position: Vector3, radius: number, size: number?)
 	local explosion = Instance.new("Explosion")
 	explosion.Position = position
 	explosion.BlastRadius = radius * 0.6
 	explosion.BlastPressure = 0 -- the shove below is ours
 	explosion.DestroyJointRadiusPercent = 0
 	explosion.ExplosionType = Enum.ExplosionType.NoCraters
+	explosion:SetAttribute(BlastMath.Attribute, size)
 	explosion.Parent = workspace
 
 	-- A fireball that swells and fades, with a bright flash.
@@ -239,7 +242,7 @@ local function carAt(position: Vector3): Model?
 	return nil
 end
 
-local function blowUp(model: Model, source: Player?)
+local function blowUp(model: Model, source: Player?, size: number)
 	model:SetAttribute("Exploded", true)
 	local primary = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
 	if not primary then
@@ -271,18 +274,19 @@ local function blowUp(model: Model, source: Player?)
 	end
 	local fire = primary:FindFirstChild("WreckFire") :: Fire?
 	if fire then
-		fire.Size = 10
+		fire.Size = math.clamp(size * 0.7, 6, 20)
 		fire.Heat = 20
 	end
-	spawnDebris(primary.Position, Vector3.zero, bodyColor(model), 14)
+	spawnDebris(primary.Position, Vector3.zero, bodyColor(model), math.clamp(math.round(size * 1.1), 8, 36))
 	Contract.CarExploded:Fire(model, source)
 end
 
 Contract.Implement("Explode", function(position: Vector3, radius: number, power: number, source: Player?)
-	blastEffects(position, radius)
 	local own = carAt(position)
-	if own then
-		blowUp(own, source or sourceOf(own))
+	local size = if own then BlastMath.Of(own, radius) else nil
+	blastEffects(position, radius, size)
+	if own and size then
+		blowUp(own, source or sourceOf(own), size)
 	end
 	local maxShove = power / 1000
 	local seen: { [Model]: boolean } = {}
@@ -636,6 +640,18 @@ local function pvpCrash(carA: Model, bodyA: BasePart, carB: Model, bodyB: BasePa
 		local average = (velocityA + velocityB) / 2
 		spawnDebris(contact, average, bodyColor(carA), math.floor(mph / 18))
 		spawnDebris(contact, average, bodyColor(carB), math.floor(mph / 18))
+	end
+	-- Two players meeting hard go up in a big one (looks only: the damage is above).
+	local size = BlastMath.Players(mph)
+	if size then
+		local explosion = Instance.new("Explosion")
+		explosion.Position = contact
+		explosion.BlastRadius = 0
+		explosion.BlastPressure = 0
+		explosion.DestroyJointRadiusPercent = 0
+		explosion.ExplosionType = Enum.ExplosionType.NoCraters
+		explosion:SetAttribute(BlastMath.Attribute, size)
+		explosion.Parent = workspace
 	end
 
 	-- Each car is knocked away from the other and twisted by where it was struck.

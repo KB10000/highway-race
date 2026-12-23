@@ -34,8 +34,11 @@ workspace.DescendantAdded:Connect(function(instance)
 		return
 	end
 	local distance = (camera.CFrame.Position - instance.Position).Magnitude
+	-- A small car going up is a bump, a truck or a pile-up a jolt (Shared/BlastMath).
+	local size = instance:GetAttribute("BlastSize")
+	local strength = if typeof(size) == "number" then math.clamp(size / 28, 0.35, 1.2) else 1
 	if distance < EXPLOSION_RANGE then
-		addTrauma(0.9 * (1 - distance / EXPLOSION_RANGE) + 0.1)
+		addTrauma((0.9 * (1 - distance / EXPLOSION_RANGE) + 0.1) * strength)
 	end
 end)
 
