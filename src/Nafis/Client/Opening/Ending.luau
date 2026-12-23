@@ -27,8 +27,10 @@ local function spoiled(ctx: any, eyeAt: (number) -> Vector3, lookAt: Vector3, ca
 	for i = 0, 6 do
 		local eye = eyeAt(i / 6)
 		for _, at in cars do -- a police car parked on the lens
-			if (at - eye).Magnitude < 12 then
-				bad += 2
+			local along = lookAt - eye
+			local k = math.clamp((at - eye):Dot(along) / along:Dot(along), 0, 1)
+			if (at - eye).Magnitude < 12 or k < 0.75 and (eye + along * k - at).Magnitude < 7 then
+				bad += 2 -- or between it and the car
 			end
 		end
 		local hit = workspace:Raycast(lookAt, eye - lookAt, params)
@@ -87,7 +89,7 @@ function Ending.Hide(ctx: any, result: any)
 		return "ignore"
 	end
 	ctx.hud(false)
-	ctx.glow = 0
+	ctx.glow, ctx.beam = 0, 0.08
 	screen:Clock(nil)
 	screen:Bars(true, 0.8)
 	score:Intensity(1, 1.5)
@@ -192,7 +194,7 @@ function Ending.Capture(ctx: any, result: any)
 	end
 	ctx.hud(false)
 	ctx.beam, ctx.glow, ctx.flash1 = 0.1, 0, 0.75 -- eight cars on one spot
-	ctx.expose(0.1)
+	ctx.expose(-0.2)
 	screen:Clock(nil)
 	screen:Bars(true, 0.9)
 	score:Intensity(0, 1.6)
@@ -312,7 +314,7 @@ function Ending.Capture(ctx: any, result: any)
 		for _, wideOut in { 1, 0.4, 0 } do
 			table.insert(cranes, function(u: number): Vector3
 				local k = u * u * (3 - 2 * u)
-				return P((20 + 62 * k) * back, side * (6 + (if wide < 20 then 10 else 26) * k) * wideOut, 4 + 66 * k)
+				return P((13 + 69 * k) * back, side * (6 + (if wide < 20 then 10 else 26) * k) * wideOut, 8.5 + 61.5 * k)
 			end)
 		end
 	end
@@ -322,7 +324,7 @@ function Ending.Capture(ctx: any, result: any)
 	local low, flank, crane = clearest(ctx, lows, centre, parked), clearest(ctx, sides, centre, parked), clearest(ctx, cranes, centre, {})
 	-- Low, wide: the car, and the headlights sliding in around it.
 	film:Shot(0, function(u)
-		return { rim = 1.4, eye = low(u), look = P(-2, 0, 3), fov = 50, shake = 0.22 }
+		return { rim = 0.8, light = 0.2, eye = low(u), look = P(-2, 0, 3), fov = 50, shake = 0.22 }
 	end)
 	-- The dash. The needle gives up.
 	film:Shot(3.1, function(u)
@@ -330,7 +332,7 @@ function Ending.Capture(ctx: any, result: any)
 	end, { inside = true })
 	-- Police light crawling over the bodywork.
 	film:Shot(6, function(u)
-		return { rim = 1.6, eye = flank(u), look = P(3 - 4 * u, 0, 2.7), fov = 38, shake = 0.1, blur = 0.4, focus = 9 }
+		return { rim = 0.5, light = 0.12, eye = flank(u), look = P(3 - 4 * u, 0, 2.7), fov = 38, shake = 0.1, blur = 0.4, focus = 9 }
 	end)
 	-- Up, back, and away: how many of them it took.
 	film:Shot(8.4, function(u)
@@ -493,7 +495,7 @@ function Ending.Garage(ctx: any, ready: () -> boolean)
 		end
 	end
 	if ctx.expose then
-		ctx.expose(-0.15)
+		ctx.expose(0.12)
 	end
 	local garage = StarterGarage.Build(CFrame.new(41600, 340, 0))
 	score:Play("garage", 0.85, 3)
@@ -518,12 +520,12 @@ function Ending.Garage(ctx: any, ready: () -> boolean)
 		}, k)
 		local look = at * Timeline.Path({ { 0, Vector3.new(-half + 24, 2.6, -4) }, { 0.45, Vector3.new(-2, 2.8, -4) }, { 0.8, Vector3.new(16, 3, -4) }, { 1, Vector3.new(0, 3.4, -4) } }, k)
 		garage:Door(1 - (1 - math.clamp(t / 3.1, 0, 1)) ^ 2)
-		return { eye = eye, look = look, fov = 58 + 10 * k, shake = 0.1, light = 0.35 }
+		return { eye = eye, look = look, fov = 58 + 10 * k, shake = 0.1, light = 0.5 + 0.9 * math.clamp(1 - (t - 2) / 3, 0, 1) }
 	end
 	score:Hit("door", 1)
 	screen:Black(false, 2.6)
 	screen:Bars(true, 0)
-	wait(3.3)
+	wait(1.9)
 	for i = 1, StarterGarage.Count do
 		lit = i
 		garage:Light(i, true)

@@ -29,10 +29,10 @@ local function near(): boolean
 	return SMALL or ok and level > 0 and level <= 4
 end
 
-function Skyline.Build(world: any, from: number, to: number): any
+function Skyline.Build(world: any, from: number, to: number, plain: boolean?): any
 	local m = Instance.new("Model")
 	m.Name = "FilmSkyline"
-	local rng = Random.new(77)
+	local rng = Random.new(77 + from)
 
 	-- Towers in three rows, the tallest at the back; `side` 1 is the inside of the loop.
 	local shrink = if near() then 0.6 else 1
@@ -63,8 +63,8 @@ function Skyline.Build(world: any, from: number, to: number): any
 			part(m, Vector3.new(6, 6, 6), base * CFrame.new(0, high + 54, 0), Color3.fromRGB(255, 40, 30), Enum.Material.Neon)
 		end
 	end
-	local s = from + 980
-	while s < to + 2600 do
+	local s = if plain then from + 60 else from + 980
+	while s < (if plain then to - 60 else to + 2600) do
 		tower(s, rng:NextNumber(520, 700), rng:NextNumber(70, 120), rng:NextNumber(70, 130), rng:NextNumber(110, 240))
 		tower(s + rng:NextNumber(40, 160), rng:NextNumber(860, 1150), rng:NextNumber(90, 140), rng:NextNumber(90, 150), rng:NextNumber(260, 520))
 		if rng:NextNumber() < 0.72 then
@@ -83,7 +83,7 @@ function Skyline.Build(world: any, from: number, to: number): any
 
 	-- Two rivers of light on the city's own roads: white towards us, red away.
 	local moving: { BasePart }, lanes = {}, {}
-	for i = 1, 44 do
+	for i = 1, if plain then 0 else 44 do
 		local away = i % 2 == 0
 		local p = part(m, Vector3.new(3.4, 1.2, 7), CFrame.new(0, -500, 0), if away then Color3.fromRGB(255, 46, 34) else Color3.fromRGB(255, 240, 214), Enum.Material.Neon)
 		moving[i] = p
@@ -106,6 +106,45 @@ function Skyline.Build(world: any, from: number, to: number): any
 			m:Destroy()
 		end,
 	}
+end
+
+-- For the chase: carries the skyline on beside the road, a stretch at a time, as far as `stop`.
+-- `film`: the set the opening was shot on, dropped once it is behind us. Returns the undo.
+local LENGTH = 3000
+function Skyline.Follow(world: any, where: () -> number, film: any, stop: number): () -> ()
+	local sets: { [number]: any } = {}
+	local alive = true
+	task.spawn(function()
+		while alive do
+			local s = where()
+			local first, last = math.max((s - 900) // LENGTH, 3), (s + 3600) // LENGTH
+			for k = first, last do
+				if not sets[k] and (k + 1) * LENGTH < stop and alive then
+					sets[k] = Skyline.Build(world, k * LENGTH, (k + 1) * LENGTH, true)
+				end
+			end
+			for k, set in sets do
+				if k < first or s > stop then
+					set:Destroy()
+					sets[k] = nil
+				end
+			end
+			if film and s > 9600 then
+				film:Destroy()
+				film = nil
+			end
+			if s > stop then
+				break
+			end
+			task.wait(0.5)
+		end
+	end)
+	return function()
+		alive = false
+		for _, set in sets do
+			set:Destroy()
+		end
+	end
 end
 
 return Skyline

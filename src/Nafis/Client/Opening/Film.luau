@@ -196,7 +196,7 @@ function Film.Run(ctx: any): any
 	end)
 	film:Shot(18.25, function(_u, _t, w)
 		local s, x = copAt(1, w)
-		return { eye = P(s + 15, x - 4.5, 1.3), look = P(s, x, 2.7), fov = 44, shake = 0.4 }
+		return { eye = P(s + 15, x - 4.5, 1.3), look = P(s, x, 2.7), fov = 44, shake = 0.4, light = 1.3 }
 	end)
 	film:Shot(18.9, function(u)
 		return { eye = cabin(-1.46, 4.3, 1.5), look = cabin(-1.0 + 0.1 * u, 4.0, -8), fov = 58 - 8 * u, shake = 0.06 }
@@ -436,6 +436,10 @@ function Film.Run(ctx: any): any
 		end
 	end
 	world.film = false
+	ctx.undo(Skyline.Follow(world, function(): number
+		return ctx.where.s
+	end, skyline, world.marks.exit))
+	ctx.skyline = nil
 	local s, x = zedS(w), zedX(w)
 	ctx.hook.frozen = true
 	ctx.hook.place = { cf = world:At(s, x, ctx.height), speed = zedV(w) * 0.8 }

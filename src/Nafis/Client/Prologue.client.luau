@@ -305,7 +305,7 @@ local function play()
 		local ctx: any
 		ctx = {
 			paintName = if typeof(dev) == "string" and PAINTS[dev] then dev else HERO,
-			beam = 0.5, glow = 1.5, flash1 = 2.6,
+			beam = 0.22, glow = 1.5, flash1 = 2.6,
 			world = world, car = car, body = body, screen = screen, score = score, lens = lens, hook = hook, cops = cops, where = where,
 			height = body.Size.Y / 2 + 0.05, studs = STUDS, lanes = World.LANES, half = World.HALF_WIDTH, accent = Screen.ACCENT, calm = calm,
 			alive = function()
@@ -451,7 +451,7 @@ local function play()
 						c.beam = c.model:FindFirstChild("NightBeam", true)
 					end
 					if c.beam then
-						c.beam.Brightness = if c.police then ctx.beam else 1.3
+						c.beam.Brightness = if c.police then ctx.beam elseif c.kind == "BoxTruck" then 0.45 else 1.3
 					end
 				end
 				task.wait(0.4)

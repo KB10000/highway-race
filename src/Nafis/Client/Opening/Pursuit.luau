@@ -27,10 +27,15 @@ function Pursuit.Run(ctx: any): any
 
 	local over: string? = nil
 	local health, grace = 1, os.clock() + 2.5
+	local player = game:GetService("Players").LocalPlayer
+	local testing = game:GetService("RunService"):IsStudio() -- tests: DevHealth to start with, DevSafe = no damage
+	if testing and typeof(player:GetAttribute("DevHealth")) == "number" then
+		health = player:GetAttribute("DevHealth")
+	end
 	hook.onHit = function(mph: number): string?
 		if over then
 			return nil
-		elseif os.clock() < grace then
+		elseif os.clock() < grace or testing and player:GetAttribute("DevSafe") then
 			return "ignore"
 		end
 		ctx.lens:Kick(0.9)
@@ -62,7 +67,7 @@ function Pursuit.Run(ctx: any): any
 	local spikesAt: number? = nil
 	local blockAt = -1e6
 	local calmFrom = 38 -- seconds; now and then the music lets the engine have the road
-	local forced = game:GetService("RunService"):IsStudio() and game:GetService("Players").LocalPlayer:GetAttribute("DevEnd") -- tests: this ending, now
+	local forced = testing and player:GetAttribute("DevEnd") -- tests: this ending, now
 	if typeof(forced) == "string" then
 		task.wait(1.5)
 		return { how = forced, seconds = 1, miles = 0, points = 0, heli = nil }
@@ -198,10 +203,6 @@ function Pursuit.Run(ctx: any): any
 				end,
 				shots = {
 					{ from = 0, fn = function(s: number, k: number)
-						if ctx.skyline then -- the real city takes over from here
-							ctx.skyline:Destroy()
-							ctx.skyline = nil
-						end
 						return { eye = world:At(s + 27 - k, -7 + k * 1.5, 1.9).Position, look = world:At(s, 0, 2.6).Position, fov = 46, shake = 0.4 }
 					end },
 					{ from = M.turn - 40, fn = function(s: number)
@@ -217,6 +218,7 @@ function Pursuit.Run(ctx: any): any
 			world:Clear(true)
 			ctx.box(false)
 			ctx.say("He's going downtown. Lock it down!", "2")
+			ctx.copGap(120) -- the corner is ours: they come through after us
 			local smoke = ctx.tyreSmoke()
 			local C1, C2 = M.corner1, M.corner2
 			local function bump(s: number, a: number, z: number): number

@@ -146,12 +146,10 @@ function Screen:Reveal(_main: string, tag: string, calm: boolean, landed: () -> 
 	})
 	shine.Rotation, shine.Offset, shine.Parent = 18, Vector2.new(-1, 0), face
 	-- The road under the word.
-	local road = Instance.new("CanvasGroup")
+	local road = Instance.new("Frame")
+	road.ClipsDescendants = true
 	road.AnchorPoint, road.Position, road.Size = Vector2.new(0.5, 0), UDim2.fromScale(0.5, 0.79), UDim2.fromScale(0, 0.034)
 	road.BackgroundTransparency, road.ZIndex, road.Parent = 1, 31, group
-	local ends = Instance.new("UIGradient")
-	ends.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.16, 0), NumberSequenceKeypoint.new(0.84, 0), NumberSequenceKeypoint.new(1, 1) })
-	ends.Parent = road
 	local dashes, STEP = {}, 0.16
 	for i = 0, 7 do
 		local d = Instance.new("Frame")
@@ -161,14 +159,21 @@ function Screen:Reveal(_main: string, tag: string, calm: boolean, landed: () -> 
 	local under = text(group, { Size = UDim2.fromScale(0.7, 0.125), Position = UDim2.fromScale(0.15, 0.93), Text = tag, ZIndex = 31, TextTransparency = 1, TextColor3 = Color3.fromRGB(226, 230, 240) }, Enum.FontWeight.Bold)
 
 	local RESOLVE = 3.68 -- seconds into the music: the theme comes home
-	local t = 0
+	local t, gone = 0, 0 -- gone: 0 to 1 as the title leaves
+	local leaving: number? = nil
 	local drive = RunService.PreRender:Connect(function(dt)
 		t += dt
+		if leaving then
+			gone = math.min(gone + dt / leaving, 1)
+		end
 		-- Full speed, then the brakes; how far the markings have run by now.
 		local left = math.max(RESOLVE - t, 0)
 		local run = if calm then 0 else 0.62 * left ^ 2.1
 		for i, d in dashes do
-			d.Position = UDim2.fromScale((i - 0.5 + (run / STEP) % 1) * STEP, 0)
+			local at = (i - 0.5 + (run / STEP) % 1) * STEP
+			d.Position = UDim2.fromScale(at, 0)
+			local edge = math.clamp(math.min(at + 0.0525, 1 - at - 0.0525) / 0.16, 0, 1) -- thins out towards both ends
+			d.BackgroundTransparency = 1 - edge * (1 - gone)
 		end
 	end)
 	group.Destroying:Connect(function()
@@ -201,7 +206,7 @@ function Screen:Reveal(_main: string, tag: string, calm: boolean, landed: () -> 
 		TweenService:Create(scale, TweenInfo.new(10, Enum.EasingStyle.Linear), { Scale = fit * (if calm then 1 else 1.05) }):Play()
 	end)
 	return function(seconds: number)
-		tween(road, seconds, { GroupTransparency = 1 }, Enum.EasingStyle.Sine)
+		leaving = seconds * 0.8
 		for _, d in group:GetDescendants() do
 			if d:IsA("TextLabel") then
 				tween(d, seconds, { TextTransparency = 1 }, Enum.EasingStyle.Sine)
