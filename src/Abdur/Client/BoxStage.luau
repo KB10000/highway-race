@@ -636,6 +636,7 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 	local prizeHeart = 2 -- half the car's height
 	local lastEye = Vector3.new(0, 4, 25)
 	local turned = CFrame.new() -- the car's turn this frame
+	local tailOn = false -- a nitro: keep the exhausts in view instead of turning all the way
 	local shell: Highlight? = nil
 	local function enter(name: string)
 		phase, since = name, clock
@@ -830,7 +831,9 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 
 		local model = prize
 		if model then
-			turned = CFrame.Angles(0, 0.75 + clock * 0.38 + (1 - math.exp(-age * 1.8)) * 2, 0)
+			turned = if tailOn
+				then CFrame.Angles(0, -0.75 + 0.35 * math.sin(age * 0.6) - 1.6 * math.exp(-age * 1.8), 0)
+				else CFrame.Angles(0, 0.75 + clock * 0.38 + (1 - math.exp(-age * 1.8)) * 2, 0)
 			model:PivotTo(floor * turned * prizeRest)
 			-- One glint at a time, on a point that faces the viewer.
 			if clock > nextGlint and age > 0.6 and #shinePoints > 0 then
@@ -899,7 +902,8 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 			wave(i * 0.12, 13 + 12 * power + i * 3, if i % 2 == 0 then -0.5 else 2.6)
 		end
 	end
-	function stage.Prize(model: Model?, tint: Color3, strength: number)
+	function stage.Prize(model: Model?, tint: Color3, strength: number, showTail: boolean?)
+		tailOn = showTail == true
 		color, power = tint, math.clamp(strength, 0, 1)
 		recolour()
 		chest.Parent = nil

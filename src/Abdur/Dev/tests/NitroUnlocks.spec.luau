@@ -17,30 +17,19 @@ local function check(name: string, actual: any, expected: any)
 	end
 end
 
-local EFFECTS = {
-	Flame = true,
-	Fire = true,
-	Lightning = true,
-	Ice = true,
-	Toxic = true,
-	Plasma = true,
-	Galaxy = true,
-	Rainbow = true,
-	Void = true,
-	Storm = true,
-	BlackHole = true,
-	Phoenix = true,
-	Comet = true,
-	Warp = true,
-	Spirit = true,
-	Supernova = true,
-}
 local ranks = {}
-for index, rank in Config.ItemRanks do -- nitro variants stop at Calamity (SINGULARITY = EXOTIC cars only)
+for index, rank in Config.MysteryBox.Ranks do
 	ranks[rank.Id] = index
 end
+local tierOf = {} -- rank -> nitro tier
+for tier, info in Config.NitroTiers do
+	for _, rank in info.Ranks do
+		check(`{rank} is in one tier`, tierOf[rank], nil)
+		tierOf[rank] = tier
+	end
+end
 
--- Every variant: unique id, a real rank and effect, colours, and a way to get it.
+-- Every variant: unique id, a real rank and tier, colours, a rank price, and a way to get it.
 local seen = {}
 local perRank = {}
 local crateRanks = {}
@@ -48,7 +37,13 @@ for _, variant in Config.BoostColors do
 	check(`{variant.Id} id is unique`, seen[variant.Id], nil)
 	seen[variant.Id] = true
 	check(`{variant.Id} rank is real`, ranks[variant.Rank] ~= nil, true)
-	check(`{variant.Id} effect is real`, EFFECTS[variant.Effect] == true, true)
+	check(`{variant.Id} tier follows its rank`, variant.Tier, tierOf[variant.Rank])
+	check(
+		`{variant.Id} price follows its rank`,
+		variant.Price,
+		if variant.Id == "Stock" then 0 else Config.NitroPrices[variant.Rank]
+	)
+	check(`{variant.Id} says what it looks like`, typeof(variant.Look) == "string" and #variant.Look > 0, true)
 	check(`{variant.Id} has core + edge`, #variant.Core == 3 and #variant.Edge == 3, true)
 	check(`{variant.Id} is obtainable`, NitroUnlocks.obtainable(variant), true)
 	check(`{variant.Id} has a how-to line`, #NitroUnlocks.howToGet(variant) > 0 or variant.Price ~= nil, true)
@@ -56,16 +51,54 @@ for _, variant in Config.BoostColors do
 	if variant.Crate then
 		crateRanks[variant.Rank] = true
 	end
-	if variant.Price and variant.Price > 0 then
-		-- The shop is for the cheap ones.
-		check(`{variant.Id} shop variant is Epic or below`, ranks[variant.Rank] <= ranks.Epic, true)
-	end
 end
 check("Stock exists and is free", seen.Stock and Config.BoostColors[1].Price == 0, true)
 for rankId in ranks do
 	check(`at least one {rankId} variant`, (perRank[rankId] or 0) > 0, true)
 end
-check("at least 40 variants", #Config.BoostColors >= 40, true)
+
+-- Prices rise with every rank, so a higher tier always costs more.
+for index = 2, #Config.MysteryBox.Ranks do
+	local low, high = Config.MysteryBox.Ranks[index - 1].Id, Config.MysteryBox.Ranks[index].Id
+	check(`{high} costs more than {low}`, Config.NitroPrices[high] > Config.NitroPrices[low], true)
+	check(`{high} is not in a lower tier than {low}`, tierOf[high] >= tierOf[low], true)
+end
+
+-- Looks taken out of the game: gone from the list, and each has a replacement at least as good.
+for id, rule in Config.NitroRetired do
+	check(`{id} is out of the list`, seen[id], nil)
+	check(`{id} has a real replacement`, seen[rule.To], true)
+	check(`{id} has a refund`, (Config.NitroRefunds[rule.Rank] or 0) > 0, true)
+	for _, variant in Config.BoostColors do
+		if variant.Id == rule.To then
+			check(`{id} is not swapped down`, ranks[variant.Rank] >= ranks[rule.Rank], true)
+		end
+	end
+end
+do
+	local function migrate(owned, equipped)
+		return NitroUnlocks.migrate(owned, equipped, Config.NitroRetired, Config.NitroRefunds)
+	end
+	local owned: { [string]: boolean } = { Stock = true, Lime = true, Nebula = true }
+	local equipped, cash, swapped = migrate(owned, "Nebula")
+	check("equipped old look becomes its replacement", equipped, "Galaxy")
+	check("a plain swap pays nothing", cash, 0)
+	check("Lime became Toxic", owned.Toxic == true and owned.Lime == nil, true)
+	check("both swaps are reported", swapped.Lime == "Toxic" and swapped.Nebula == "Galaxy", true)
+	local again, more, none = migrate(owned, equipped)
+	check("a second run changes nothing", again == "Galaxy" and more == 0 and next(none) == nil, true)
+	-- Two old looks share AbsoluteZero, which this player has already: both are paid.
+	local rich: { [string]: boolean } = { Stock = true, AbsoluteZero = true, Glacier = true, IcePhoenix = true }
+	local _, paid = migrate(rich, "Stock")
+	check("already owned: both refunds", paid, Config.NitroRefunds.Epic + Config.NitroRefunds.Legendary)
+	check("an old look equipped but not owned falls back", (migrate({ Stock = true }, "Abyss")), "Stock")
+	check("a current look stays equipped", (migrate({ Stock = true, Wraith = true }, "Wraith")), "Wraith")
+end
+
+-- The daily wheel's pool is tier 1 only.
+for _, item in NitroUnlocks.cratePool(Config.BoostColors, 1) do
+	check(`{item.Id} may be on the wheel`, tierOf[item.Rarity], 1)
+end
 
 -- Every rank a canister can roll has a variant of that rank in the pool.
 for _, crate in Config.NitroCrates.Boxes do

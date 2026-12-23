@@ -32,6 +32,7 @@ local Police = require(script.Parent:WaitForChild("Police"))
 local Scoring = require(script.Parent:WaitForChild("Scoring"))
 local Escalation = require(script.Parent:WaitForChild("Escalation"))
 local Progression = require(script.Parent:WaitForChild("Progression"))
+local NitroShop = require(script.Parent:WaitForChild("NitroShop"))
 local QuestServer = require(script.Parent:WaitForChild("Quests"):WaitForChild("QuestServer"))
 -- Nafis's save (Cash lives in PlayerData; Server/Economy mirrors it into leaderstats).
 local PlayerData = require(script.Parent.Parent:WaitForChild("Nafis"):WaitForChild("PlayerData"))
@@ -76,6 +77,23 @@ local commands: { [string]: (Player, ...any) -> any } = {
 	end,
 	SetXp = function(player, xp)
 		return Progression.DevSetXp(player, tonumber(xp) or 0)
+	end,
+	-- Abdur 2026-12-23: from here on this session is never written to the save, so a test can
+	-- spend cash and buy things on a real account.
+	TestSession = function(player)
+		PlayerData.MarkTestSession(player)
+		return true
+	end,
+	Saved = function(player, key)
+		return Progression.GetSaved(player, key)
+	end,
+	SetSaved = function(player, key, value)
+		Progression.SetSaved(player, key, value)
+		return true
+	end,
+	-- What the daily wheel does on its NITRO slice: the name won, or nil.
+	WheelNitro = function(player)
+		return NitroShop.GrantRandom(player)
 	end,
 	OwnAllPaints = function(player)
 		local config = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Config")) :: any

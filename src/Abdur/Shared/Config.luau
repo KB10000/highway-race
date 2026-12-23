@@ -564,24 +564,35 @@ Config.Paints = {
 	},
 }
 
--- Nitro boost variants (Server/NitroShop, Client/BoostFX): one equipped at a time, shown to
--- everyone while you boost (flame, light trail, glow, the effect's own particles) and on
--- your own screen. Core = inside of the flame, Edge = outside and trail, Color2 = the second
--- colour some effects blend to.
--- Effect (Client/BoostFX): Flame (plain), Fire (embers + smoke), Lightning (sparks, flicker),
--- Ice (frost flakes), Toxic (bubbling smoke), Plasma (pulsing two-tone), Galaxy (star dust,
--- two-tone drift), Rainbow (hue cycle), Void (black core, dark smoke).
--- Showpieces (Client/NitroSpecials): Storm (forked lightning bolts), BlackHole (black sphere,
--- spinning accretion ring, infalling sparks), Phoenix (flapping flame wings), Comet (long
--- glowing tail), Warp (hyperdrive shock rings), Spirit (ghost afterimages), Supernova (star
--- bursts).
--- How to get one (every variant has at least one, Shared/NitroUnlocks; Lune-tested):
---   Price  = buy it in the NITRO tab (cheap ones only)
+-- Nitro looks (Server/NitroShop, Client/BoostFX): one equipped at a time, shown to everyone
+-- while you boost. 2026-12-23 (Abdur): nitro is a high-end system in three tiers, like the
+-- cars, and every look belongs to the car (exhaust, wheels, bodywork, air off the tail).
+-- Client/NitroSpecials draws them: LOOKS[Id] there says how each one is put together.
+-- Look = the line on its card. Core = inside of the flame, Edge = outside, Color2 = a second
+-- colour some looks blend to.
+-- How to get one (Shared/NitroUnlocks; Lune-tested):
+--   every one can be bought in the NITRO tab at its rank's NitroPrices
 --   Crate  = true: drops from the nitro canisters (Config.NitroCrates)
---   Level  = unlocked on reaching that player level
---   Escape = unlocked by escaping the police at that many stars or more
+--   Level  = unlocked on reaching that player level (tier 1 only)
+--   Escape = unlocked by escaping the police at that many stars or more (tier 1 only)
 --   Drop   = true: a rare drop on a 4+ star escape (Config.NitroDrops)
--- Ids are saved: never rename one (Inferno ... Void are from the first version).
+-- Ids are saved: never rename one. To take one out, add it to NitroRetired below.
+Config.NitroTiers = {
+	{ Name = "TIER 1", Line = "Street nitro", Ranks = { "Common", "Uncommon", "Rare" } },
+	{ Name = "TIER 2", Line = "The car itself changes", Ranks = { "Epic", "Legendary" } },
+	{ Name = "TIER 3", Line = "Nothing on the road looks like it", Ranks = { "Mythic", "Calamity", "Singularity" } },
+}
+-- A good player earns about $67k an hour, an expert about $260k.
+Config.NitroPrices = {
+	Common = 60000,
+	Uncommon = 120000,
+	Rare = 250000,
+	Epic = 600000,
+	Legendary = 1400000,
+	Mythic = 3000000,
+	Calamity = 6000000,
+	Singularity = 15000000,
+}
 Config.BoostColors = {
 	-- Common
 	{
@@ -589,7 +600,7 @@ Config.BoostColors = {
 		Name = "Stock Blue",
 		Rank = "Common",
 		Price = 0,
-		Effect = "Flame",
+		Look = "A short clean blue flame",
 		Core = { 210, 235, 255 },
 		Edge = { 40, 120, 255 },
 	},
@@ -597,39 +608,17 @@ Config.BoostColors = {
 		Id = "Crimson",
 		Name = "Crimson",
 		Rank = "Common",
-		Price = 3000,
 		Crate = true,
-		Effect = "Flame",
+		Look = "Long streaks from your tail lights",
 		Core = { 255, 210, 200 },
 		Edge = { 230, 20, 30 },
-	},
-	{
-		Id = "Lime",
-		Name = "Lime",
-		Rank = "Common",
-		Price = 3000,
-		Crate = true,
-		Effect = "Flame",
-		Core = { 240, 255, 200 },
-		Edge = { 140, 230, 20 },
-	},
-	{
-		Id = "Sunbeam",
-		Name = "Sunbeam",
-		Rank = "Common",
-		Price = 3000,
-		Crate = true,
-		Effect = "Flame",
-		Core = { 255, 255, 220 },
-		Edge = { 255, 220, 40 },
 	},
 	{
 		Id = "Skyline",
 		Name = "Skyline Cyan",
 		Rank = "Common",
-		Price = 3000,
 		Crate = true,
-		Effect = "Flame",
+		Look = "Turbo jets and glowing rims",
 		Core = { 225, 255, 255 },
 		Edge = { 20, 210, 255 },
 	},
@@ -637,30 +626,18 @@ Config.BoostColors = {
 		Id = "Inferno",
 		Name = "Inferno",
 		Rank = "Common",
-		Price = 5000,
 		Crate = true,
-		Effect = "Fire",
+		Look = "Big rolling exhaust fire",
 		Core = { 255, 240, 160 },
 		Edge = { 255, 90, 10 },
 	},
 	-- Uncommon
 	{
-		Id = "Bubblegum",
-		Name = "Bubblegum",
-		Rank = "Uncommon",
-		Price = 10000,
-		Crate = true,
-		Effect = "Flame",
-		Core = { 255, 230, 245 },
-		Edge = { 255, 110, 200 },
-	},
-	{
 		Id = "Toxic",
 		Name = "Toxic",
 		Rank = "Uncommon",
-		Price = 12000,
 		Crate = true,
-		Effect = "Toxic",
+		Look = "Slime on the road, fumes off the tyres",
 		Core = { 230, 255, 180 },
 		Edge = { 90, 255, 30 },
 	},
@@ -670,7 +647,7 @@ Config.BoostColors = {
 		Rank = "Uncommon",
 		Level = 5,
 		Crate = true,
-		Effect = "Flame",
+		Look = "Silk air down both sides",
 		Core = { 220, 255, 240 },
 		Edge = { 40, 230, 170 },
 	},
@@ -681,28 +658,17 @@ Config.BoostColors = {
 		Escape = 3,
 		Crate = true,
 		Drop = true,
-		Effect = "Fire",
+		Look = "Red-hot cracked tyre tracks",
 		Core = { 255, 200, 120 },
 		Edge = { 200, 60, 10 },
 	},
 	-- Rare
 	{
-		Id = "Amethyst",
-		Name = "Amethyst",
-		Rank = "Rare",
-		Price = 25000,
-		Crate = true,
-		Effect = "Flame",
-		Core = { 240, 210, 255 },
-		Edge = { 150, 50, 255 },
-	},
-	{
 		Id = "Bloodline",
 		Name = "Bloodline",
 		Rank = "Rare",
-		Price = 30000,
 		Escape = 5,
-		Effect = "Fire",
+		Look = "Burning rear tyres",
 		Core = { 255, 200, 200 },
 		Edge = { 220, 0, 20 },
 	},
@@ -712,7 +678,7 @@ Config.BoostColors = {
 		Rank = "Rare",
 		Level = 10,
 		Crate = true,
-		Effect = "Lightning",
+		Look = "Sparks round the wheels and body",
 		Core = { 255, 255, 230 },
 		Edge = { 255, 230, 60 },
 	},
@@ -722,7 +688,7 @@ Config.BoostColors = {
 		Rank = "Rare",
 		Crate = true,
 		Drop = true,
-		Effect = "Ice",
+		Look = "Frozen tracks and cold mist",
 		Core = { 235, 250, 255 },
 		Edge = { 90, 180, 255 },
 	},
@@ -730,9 +696,8 @@ Config.BoostColors = {
 		Id = "Spectre",
 		Name = "Spectre",
 		Rank = "Rare",
-		Price = 40000,
 		Crate = true,
-		Effect = "Spirit",
+		Look = "Pale ghosts of your car",
 		Core = { 230, 245, 255 },
 		Edge = { 150, 200, 255 },
 	},
@@ -741,62 +706,29 @@ Config.BoostColors = {
 		Id = "Plasma",
 		Name = "Plasma Pink",
 		Rank = "Epic",
-		Price = 60000,
-		Escape = 6,
-		Effect = "Plasma",
+		Crate = true,
+		Look = "Two-colour energy over the car",
 		Core = { 255, 230, 250 },
 		Edge = { 255, 40, 180 },
 		Color2 = { 120, 60, 255 },
 	},
 	{
-		Id = "Glacier",
-		Name = "Glacier",
-		Rank = "Epic",
-		Price = 75000,
-		Crate = true,
-		Effect = "Ice",
-		Core = { 255, 255, 255 },
-		Edge = { 140, 230, 255 },
-	},
-	{
 		Id = "Thunder",
 		Name = "Thunderstrike",
 		Rank = "Epic",
-		Escape = 4,
 		Crate = true,
-		Effect = "Lightning",
+		Look = "Lightning crawling over the body",
 		Core = { 245, 235, 255 },
 		Edge = { 160, 90, 255 },
-	},
-	{
-		Id = "Biohazard",
-		Name = "Biohazard",
-		Rank = "Epic",
-		Crate = true,
-		Drop = true,
-		Effect = "Toxic",
-		Core = { 255, 255, 160 },
-		Edge = { 200, 255, 0 },
 	},
 	{
 		Id = "Wildfire",
 		Name = "Wildfire",
 		Rank = "Epic",
-		Level = 20,
 		Crate = true,
-		Effect = "Fire",
+		Look = "All four tyres and the road on fire",
 		Core = { 255, 250, 200 },
 		Edge = { 255, 120, 0 },
-	},
-	{
-		Id = "IonStorm",
-		Name = "Ion Storm",
-		Rank = "Epic",
-		Level = 25,
-		Crate = true,
-		Effect = "Storm",
-		Core = { 240, 255, 255 },
-		Edge = { 60, 160, 255 },
 	},
 	{
 		Id = "Wraith",
@@ -804,48 +736,27 @@ Config.BoostColors = {
 		Rank = "Epic",
 		Crate = true,
 		Drop = true,
-		Effect = "Spirit",
+		Look = "Green ghosts torn out of the car",
 		Core = { 210, 255, 220 },
 		Edge = { 40, 255, 140 },
-	},
-	{
-		Id = "Comet",
-		Name = "Comet",
-		Rank = "Epic",
-		Price = 90000,
-		Crate = true,
-		Effect = "Comet",
-		Core = { 255, 255, 255 },
-		Edge = { 110, 190, 255 },
 	},
 	-- Legendary
 	{
 		Id = "GoldRush",
 		Name = "Gold Rush",
 		Rank = "Legendary",
-		Level = 30,
 		Crate = true,
-		Effect = "Plasma",
+		Look = "The whole car turns to gold",
 		Core = { 255, 250, 210 },
 		Edge = { 255, 190, 30 },
 		Color2 = { 255, 120, 0 },
-	},
-	{
-		Id = "Stormcaller",
-		Name = "Stormcaller",
-		Rank = "Legendary",
-		Crate = true,
-		Drop = true,
-		Effect = "Lightning",
-		Core = { 230, 255, 255 },
-		Edge = { 0, 200, 255 },
 	},
 	{
 		Id = "Hellfire",
 		Name = "Hellfire",
 		Rank = "Legendary",
 		Crate = true,
-		Effect = "Fire",
+		Look = "Black car, burning ghosts and tyres",
 		Core = { 255, 120, 40 },
 		Edge = { 120, 0, 0 },
 	},
@@ -853,58 +764,27 @@ Config.BoostColors = {
 		Id = "AbsoluteZero",
 		Name = "Absolute Zero",
 		Rank = "Legendary",
-		Level = 40,
 		Crate = true,
-		Effect = "Ice",
+		Look = "The car freezes over",
 		Core = { 255, 255, 255 },
 		Edge = { 60, 120, 255 },
-	},
-	{
-		Id = "Thunderbolt",
-		Name = "Thunderbolt",
-		Rank = "Legendary",
-		Crate = true,
-		Drop = true,
-		Effect = "Storm",
-		Core = { 255, 255, 255 },
-		Edge = { 255, 220, 40 },
 	},
 	{
 		Id = "Overdrive",
 		Name = "Overdrive",
 		Rank = "Legendary",
-		Level = 35,
 		Crate = true,
-		Effect = "Warp",
+		Look = "Red shock rings and glowing wheels",
 		Core = { 255, 230, 220 },
 		Edge = { 255, 50, 40 },
-	},
-	{
-		Id = "IcePhoenix",
-		Name = "Ice Phoenix",
-		Rank = "Legendary",
-		Crate = true,
-		Effect = "Phoenix",
-		Core = { 240, 255, 255 },
-		Edge = { 60, 200, 255 },
-	},
-	{
-		Id = "StardustComet",
-		Name = "Stardust Comet",
-		Rank = "Legendary",
-		Crate = true,
-		Effect = "Comet",
-		Core = { 255, 240, 255 },
-		Edge = { 200, 120, 255 },
 	},
 	-- Mythic
 	{
 		Id = "Rainbow",
 		Name = "Rainbow Road",
 		Rank = "Mythic",
-		Level = 50,
 		Crate = true,
-		Effect = "Rainbow",
+		Look = "A rainbow road and ghosts in every colour",
 		Core = { 255, 255, 255 },
 		Edge = { 255, 0, 0 },
 	},
@@ -913,29 +793,17 @@ Config.BoostColors = {
 		Name = "Galaxy",
 		Rank = "Mythic",
 		Crate = true,
-		Drop = true,
-		Effect = "Galaxy",
+		Look = "Starlit body, a nebula behind you",
 		Core = { 230, 210, 255 },
 		Edge = { 90, 40, 220 },
 		Color2 = { 255, 80, 200 },
-	},
-	{
-		Id = "Nebula",
-		Name = "Nebula",
-		Rank = "Mythic",
-		Crate = true,
-		Effect = "Galaxy",
-		Core = { 210, 255, 250 },
-		Edge = { 0, 180, 200 },
-		Color2 = { 255, 100, 160 },
 	},
 	{
 		Id = "Tempest",
 		Name = "Tempest",
 		Rank = "Mythic",
 		Crate = true,
-		Drop = true,
-		Effect = "Storm",
+		Look = "A thunderstorm dragged behind the car",
 		Core = { 250, 235, 255 },
 		Edge = { 170, 60, 255 },
 	},
@@ -943,9 +811,8 @@ Config.BoostColors = {
 		Id = "Phoenix",
 		Name = "Phoenix",
 		Rank = "Mythic",
-		Level = 45,
 		Crate = true,
-		Effect = "Phoenix",
+		Look = "Burning ghosts rise off the car",
 		Core = { 255, 240, 160 },
 		Edge = { 255, 90, 0 },
 	},
@@ -954,61 +821,85 @@ Config.BoostColors = {
 		Name = "Hyperdrive",
 		Rank = "Mythic",
 		Crate = true,
-		Effect = "Warp",
+		Look = "Light speed: the car stretches out",
 		Core = { 230, 255, 255 },
 		Edge = { 0, 230, 255 },
 	},
-	-- CALAMITY
+	-- Calamity
 	{
 		Id = "Void",
 		Name = "Void Burn",
 		Rank = "Calamity",
-		Escape = 7,
 		Crate = true,
-		Effect = "Void",
+		Look = "Your shadow comes loose, edged in red",
 		Core = { 10, 0, 6 },
 		Edge = { 255, 20, 40 },
-	},
-	{
-		Id = "Singularity",
-		Name = "Singularity",
-		Rank = "Calamity",
-		Level = 60,
-		Crate = true,
-		Effect = "Void",
-		Core = { 6, 0, 14 },
-		Edge = { 170, 60, 255 },
-		Color2 = { 255, 255, 255 },
 	},
 	{
 		Id = "EventHorizon",
 		Name = "Event Horizon",
 		Rank = "Calamity",
 		Crate = true,
-		Drop = true,
-		Effect = "BlackHole",
+		Look = "Every wheel is a burning black hole",
 		Core = { 255, 230, 160 },
 		Edge = { 255, 110, 20 },
-	},
-	{
-		Id = "Abyss",
-		Name = "Abyss",
-		Rank = "Calamity",
-		Level = 55,
-		Crate = true,
-		Effect = "BlackHole",
-		Core = { 220, 180, 255 },
-		Edge = { 120, 0, 255 },
 	},
 	{
 		Id = "Supernova",
 		Name = "Supernova",
 		Rank = "Calamity",
 		Crate = true,
-		Effect = "Supernova",
+		Look = "A beating star with solar wind",
 		Core = { 255, 255, 240 },
 		Edge = { 255, 200, 60 },
 	},
+	-- Singularity
+	{
+		Id = "Singularity",
+		Name = "Singularity",
+		Rank = "Singularity",
+		Look = "Space itself bends round the car",
+		Core = { 235, 245, 255 },
+		Edge = { 130, 60, 255 },
+		Color2 = { 60, 230, 255 },
+	},
+}
+-- Price and Tier of every nitro follow from its rank (Stock Blue is free, on every car).
+for _, variant in Config.BoostColors :: { any } do
+	for tier, info in Config.NitroTiers do
+		if table.find(info.Ranks, variant.Rank) then
+			variant.Tier = tier
+		end
+	end
+	variant.Price = variant.Price or Config.NitroPrices[variant.Rank]
+end
+
+-- Looks taken out on 2026-12-23. Whoever owned one gets the nitro in To, or, if they have
+-- that already, cash: NitroRefunds of its old Rank (Server/NitroShop, once).
+Config.NitroRetired = {
+	Lime = { To = "Toxic", Rank = "Common" },
+	Sunbeam = { To = "Inferno", Rank = "Common" },
+	Bubblegum = { To = "Seafoam", Rank = "Uncommon" },
+	Amethyst = { To = "Spectre", Rank = "Rare" },
+	Glacier = { To = "AbsoluteZero", Rank = "Epic" },
+	Biohazard = { To = "Wraith", Rank = "Epic" },
+	IonStorm = { To = "Thunder", Rank = "Epic" },
+	Comet = { To = "Plasma", Rank = "Epic" },
+	Stormcaller = { To = "Overdrive", Rank = "Legendary" },
+	Thunderbolt = { To = "GoldRush", Rank = "Legendary" },
+	IcePhoenix = { To = "AbsoluteZero", Rank = "Legendary" },
+	StardustComet = { To = "Hellfire", Rank = "Legendary" },
+	Nebula = { To = "Galaxy", Rank = "Mythic" },
+	Abyss = { To = "EventHorizon", Rank = "Calamity" },
+}
+Config.NitroRefunds = {
+	Common = 5000,
+	Uncommon = 15000,
+	Rare = 40000,
+	Epic = 100000,
+	Legendary = 350000,
+	Mythic = 1000000,
+	Calamity = 2000000,
 }
 
 -- Nitro canisters (Server/NitroShop, same rules as the paint crates: Shared/BoxMath). They drop
@@ -1019,17 +910,17 @@ Config.NitroCrates = {
 		{
 			Id = "NitroCan",
 			Name = "Nitro Canister",
-			Price = 15000,
+			Price = 90000,
 			Odds = { Common = 48, Uncommon = 28, Rare = 14, Epic = 6.5, Legendary = 2.8, Mythic = 0.6, Calamity = 0.1 },
 		},
 		{
 			Id = "OverdriveCan",
 			Name = "Overdrive Canister",
-			Price = 120000,
+			Price = 350000,
 			Odds = { Common = 0, Uncommon = 30, Rare = 33, Epic = 20, Legendary = 11, Mythic = 4.8, Calamity = 1.2 },
 		},
 		-- Price zero denotes a paid key, never a free roll.
-		{ Id = "PulseCan", Name = "Pulse Canister", Price = 380000, Odds = { Rare = 21, Epic = 34, Legendary = 29, Mythic = 12, Calamity = 4 } },
+		{ Id = "PulseCan", Name = "Pulse Canister", Price = 900000, Odds = { Rare = 21, Epic = 34, Legendary = 29, Mythic = 12, Calamity = 4 } },
 		{ Id = "CrownCan", Name = "Crown Canister", Price = 0, Odds = { Legendary = 72, Mythic = 23, Calamity = 5 } },
 		{ Id = "ZenithCan", Name = "Zenith Canister", Price = 0, Odds = { Legendary = 38, Mythic = 44, Calamity = 18 } },
 	},
@@ -1581,10 +1472,9 @@ Config.Police = {
 	-- here mirror them for TradeConfig (Lune-tested that they agree).
 	EscapeUnlocks = {
 		[3] = { Boost = "Smolder" },
-		[4] = { Boost = "Thunder" },
 		[5] = { Boost = "Bloodline" },
-		[6] = { Paint = "Galaxy", Boost = "Plasma" },
-		[7] = { Paint = "Prismatic", Boost = "Void" },
+		[6] = { Paint = "Galaxy" },
+		[7] = { Paint = "Prismatic" },
 	},
 	OfficersAfterBoxEscapes = 2, -- (from 2 stars)
 	OfficerMax = 2, -- officers out at once

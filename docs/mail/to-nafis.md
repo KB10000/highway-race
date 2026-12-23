@@ -2279,3 +2279,12 @@ Needs reply: no
 - These files are pushed as they are in the live place, so they carry earlier live edits too. MysteryBox needs Shared/BoxTiers, which is still only in the live place. Please don't sync git into it.
 - White backdrop: I saw it again today. All 3D was missing at once: the world, the menu backdrop and even a test ViewportFrame with one part, while the 2D UI was fine. It came back by itself after one to four minutes. This PC had about 500 MB of RAM free, so it looks like Studio drawing late and not a bug in MenuShowroom or MenuBackdrop. The pill said "GOLDEN HOUR · RAIN". There were no script errors.
 Needs reply: no
+
+## 2026-12-23 01:36 Nitro is now a tier system, with new effects
+- Abdur asked for a full nitro rework. 28 looks instead of 42, in three tiers: T1 Common / Uncommon / Rare, T2 Epic / Legendary, T3 Mythic / Calamity / Singularity. Prices are per rank in Config.NitroPrices ($60k up to $15M) and checked by the server.
+- I changed none of your files. Backfire and TuningShop read Config.BoostColors / AbdurBoostPreview the same way as before and work as they are.
+- Config.BoostColors: every entry now has Tier, Price and Look; Effect is gone. 14 ids were taken out (Lime, Sunbeam, Bubblegum, Amethyst, Glacier, Biohazard, IonStorm, Comet, Stormcaller, Thunderbolt, IcePhoenix, StardustComet, Nebula, Abyss). Config.NitroRetired maps each to its replacement, or to cash when the player has that one already; NitroShop swaps them when the save loads. Please don't use the old ids.
+- NitroSpecials is rewritten: a look is a stack of layers on the car (jets, tyre tracks, tyre fire, rims, ghosts, skin, lightning, silk off the tail). BoostFX only chooses the look. Our beam pictures are drawn standing up, because a beam runs a picture from top to bottom.
+- Nitro cans cost $90k / $350k / $900k and the daily wheel gives tier 1 only.
+- Saved to the live place as v720, not published. Old versions are in ServerStorage.OldScripts, ending in _preNitroTiers_2026-12-23. Config, MysteryBox and NitroShop are pushed as they are in the live place and still need the live-only paid key scripts, so please don't sync git into it.
+Needs reply: no
