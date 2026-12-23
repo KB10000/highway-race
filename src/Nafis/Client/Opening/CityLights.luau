@@ -5,17 +5,20 @@
 local CityLights = {}
 
 local REACH = 620 -- studs from the car
+local MOST = 1100 -- panes at once
 local WARM, COOL = Color3.fromRGB(255, 208, 146), Color3.fromRGB(186, 212, 255)
 -- rows of lights, share of the height used (stone towers step in higher up), pane size, floor height
-local GLASS = { rows = 13, top = 0.94, width = { 8, 30 }, height = 3, floor = 10 }
-local STONE = { rows = 11, top = 0.5, width = { 3, 3 }, height = 4.4, floor = 9 }
-local HOUSE = { rows = 4, top = 0.86, width = { 3, 3 }, height = 4, floor = 10 }
+local GLASS = { rows = 20, top = 0.94, width = { 8, 30 }, height = 3, floor = 10 }
+local STONE = { rows = 17, top = 0.5, width = { 3, 3 }, height = 4.4, floor = 9 }
+local TOWER = { rows = 16, top = 0.94, width = { 3, 3 }, height = 4.4, floor = 9 }
+local HOUSE = { rows = 7, top = 0.86, width = { 3, 3 }, height = 4, floor = 10 }
 
 function CityLights.Start(folder: Instance, where: () -> Vector3): () -> ()
 	local done: { [Instance]: boolean } = {}
+	local panes: { BasePart } = {} -- oldest first; the ones far behind are used again
 	local alive = true
 	local params = OverlapParams.new()
-	params.MaxParts = 1200
+	params.MaxParts = 3500
 	local function light(part: BasePart, kind: any)
 		local size = part.Size
 		local rng = Random.new(math.floor(part.Position.X * 7 + part.Position.Z * 13))
@@ -35,11 +38,12 @@ function CityLights.Start(folder: Instance, where: () -> Vector3): () -> ()
 			local long = rng:NextNumber(kind.width[1], kind.width[2])
 			local rooms = if kind.width[1] == kind.width[2] then rng:NextInteger(1, 3) else 1
 			local at = rng:NextNumber(-0.42, 0.42) * (wide - long)
-			local color = tint:Lerp(Color3.new(), rng:NextNumber(0.25, 0.68))
+			local color = tint:Lerp(Color3.new(), rng:NextNumber(0.1, 0.55))
 			for k = 0, rooms - 1 do
 				local side = at + k * 6
 				if math.abs(side) + long / 2 < wide / 2 - 1 then
-					local pane = Instance.new("Part")
+					local pane = if #panes >= MOST then table.remove(panes, 1) :: BasePart else Instance.new("Part")
+					table.insert(panes, pane)
 					pane.Anchored, pane.CanCollide, pane.CanTouch, pane.CanQuery, pane.CastShadow = true, false, false, false, false
 					pane.Material, pane.Color = Enum.Material.Neon, color
 					pane.Size = if alongX then Vector3.new(0.3, kind.height, long) else Vector3.new(long, kind.height, 0.3)
@@ -61,6 +65,7 @@ function CityLights.Start(folder: Instance, where: () -> Vector3): () -> ()
 				end
 				local model = part.Parent
 				local kind = if part.Name == "Glass" and model and model.Name:find("GlassTower") then GLASS
+					elseif part.Name == "Part" and part.Size.X > 20 and part.Size.Z > 20 and part.Transparency < 0.5 then (if part.Material == Enum.Material.Glass then GLASS elseif part.Size.Y > 110 then TOWER else HOUSE)
 					elseif part.Name == "Body" and part.Size.Y > 140 then STONE
 					elseif part.Name == "Body" and part.Size.X > 18 and part.Size.Z > 18 then HOUSE
 					else nil

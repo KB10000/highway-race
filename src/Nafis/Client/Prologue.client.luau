@@ -351,10 +351,11 @@ local function play()
 		local dim = task.spawn(function()
 			while true do
 				for _, c in world.cars do
-					for _, d in c.model:GetDescendants() do
-						if d:IsA("SpotLight") and d.Name == "NightBeam" then
-							d.Brightness = if c.police then ctx.beam else 1.3
-						end
+					if not c.beam then -- NightLights adds it the first time the car comes near
+						c.beam = c.model:FindFirstChild("NightBeam", true)
+					end
+					if c.beam then
+						c.beam.Brightness = if c.police then ctx.beam else 1.3
 					end
 				end
 				task.wait(0.4)

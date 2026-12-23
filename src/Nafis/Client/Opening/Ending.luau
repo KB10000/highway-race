@@ -204,7 +204,7 @@ function Ending.Capture(ctx: any, result: any)
 		{ 25, 3, 196 }, { 16, 15, 218 }, { -21, 10, 24 }, { -19, -11, -28 }, { 2, 23, 95 }, { -35, 0, 6 }, { -47, 17, -16 }, { -52, -15, 18 }, -- x: away from the camera's side
 	}
 	if wide < 26 then -- a freeway or a street: nose to nose and nose to tail, nobody through a wall
-		ring = { { 27, 4, 192 }, { 25, -9, 164 }, { -23, 9, 14 }, { -25, -5, -10 }, { 45, -2, 180 }, { -42, 6, 5 }, { -45, -8, -4 }, { -63, 0, 3 } }
+		ring = { { 29, 1, 186 }, { 25, 12, 208 }, { -23, 9, 14 }, { -25, -5, -10 }, { 45, -2, 180 }, { -42, 6, 5 }, { -45, -8, -4 }, { -63, 0, 3 } }
 	end
 	while #ctx.cops < #ring do
 		if not ctx.addCop(200) then

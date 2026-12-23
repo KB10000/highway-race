@@ -26,7 +26,7 @@ World.HALF_LENGTH = { Sedan = 7, Hatchback = 6.5, SUV = 7.8, BoxTruck = 11, City
 
 export type Car = {
 	kind: string, police: boolean, parked: boolean?, wall: BasePart?, model: Model, root: BasePart, rootAt: CFrame, box: BasePart?, boxAt: CFrame?,
-	s: number, x: number, v: number, wantX: number, wantV: number, sway: number, live: boolean, passed: boolean, tag: string?,
+	s: number, x: number, v: number, wantX: number, wantV: number, sway: number, live: boolean, passed: boolean, tag: string?, beam: any,
 }
 
 local random = Random.new()
