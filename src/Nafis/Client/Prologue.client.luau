@@ -123,7 +123,7 @@ local function play()
 	}
 	for _, e in Lighting:GetChildren() do
 		if e:IsA("Atmosphere") then
-			NIGHT[e] = { Color = Color3.fromRGB(58, 72, 108), Decay = Color3.fromRGB(24, 28, 48), Density = 0.3, Haze = 1.3, Glare = 0 }
+			NIGHT[e] = { Color = Color3.fromRGB(58, 72, 108), Decay = Color3.fromRGB(24, 28, 48), Density = 0.22, Haze = 0.8, Glare = 0 }
 		elseif e:IsA("BloomEffect") then
 			NIGHT[e] = { Intensity = 0.55, Size = 22, Threshold = 1.7 }
 		elseif e:IsA("ColorCorrectionEffect") and e ~= grade then
@@ -287,6 +287,9 @@ local function play()
 			end,
 			echo = function(on: boolean)
 				SoundService.AmbientReverb = if on then Enum.ReverbType.StoneCorridor else reverb
+			end,
+			expose = function(value: number)
+				NIGHT[Lighting].ExposureCompensation = value
 			end,
 			hud = function(on: boolean)
 				hudOn = on

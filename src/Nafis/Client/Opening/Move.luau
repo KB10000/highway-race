@@ -23,6 +23,7 @@ function Move.Run(ctx: any, spec: any)
 	end
 	hook.frozen = false
 	ctx.hud(false)
+	ctx.screen:Clock(nil)
 	ctx.screen:Bars(true, 0.35)
 	RunService:BindToRenderStep("PrologueMove", Enum.RenderPriority.First.Value, function(dt)
 		t += dt

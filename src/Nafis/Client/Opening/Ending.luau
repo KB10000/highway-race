@@ -140,6 +140,7 @@ function Ending.Capture(ctx: any, result: any)
 	end
 	ctx.hud(false)
 	ctx.beam, ctx.glow = 0.1, 0
+	ctx.expose(0.1)
 	screen:Clock(nil)
 	screen:Bars(true, 0.9)
 	score:Intensity(0, 1.6)
@@ -174,6 +175,8 @@ function Ending.Capture(ctx: any, result: any)
 	world.scale, world.film = 1, true
 	if result.still then
 		x = where.x
+	elseif wide < 26 then
+		x = math.clamp(x, -4, 4)
 	end
 	local yaw = math.rad(side * how.yaw)
 	hook.limit, hook.place = nil, nil
@@ -200,6 +203,9 @@ function Ending.Capture(ctx: any, result: any)
 	local ring = {
 		{ 25, 3, 196 }, { 16, 15, 218 }, { -21, 10, 24 }, { -19, -11, -28 }, { 2, 23, 95 }, { -35, 0, 6 }, { -47, 17, -16 }, { -52, -15, 18 }, -- x: away from the camera's side
 	}
+	if wide < 26 then -- a freeway or a street: nose to nose and nose to tail, nobody through a wall
+		ring = { { 27, 4, 192 }, { 25, -9, 164 }, { -23, 9, 14 }, { -25, -5, -10 }, { 45, -2, 180 }, { -42, 6, 5 }, { -45, -8, -4 }, { -63, 0, 3 } }
+	end
 	while #ctx.cops < #ring do
 		if not ctx.addCop(200) then
 			break
@@ -228,7 +234,7 @@ function Ending.Capture(ctx: any, result: any)
 	end)
 	-- The dash. The needle gives up.
 	film:Shot(3.1, function(u)
-		return { eye = ctx.cabin(-1.35, 4.0, 0.15 - 0.2 * u), look = ctx.cabin(-1.45, 3.55, -1.5), fov = 46 - 5 * u, shake = 0.05 }
+		return { eye = ctx.cabin(-1.5, 3.87, -0.7 + 0.06 * u), look = ctx.cabin(-1.5, 3.52, -1.5), fov = 46 - 4 * u, shake = 0.05 }
 	end, { inside = true })
 	-- Police light crawling over the bodywork.
 	film:Shot(6, function(u)
