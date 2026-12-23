@@ -288,6 +288,9 @@ local function play()
 			echo = function(on: boolean)
 				SoundService.AmbientReverb = if on then Enum.ReverbType.StoneCorridor else reverb
 			end,
+			undo = function(fn: () -> ())
+				table.insert(undo, fn)
+			end,
 			expose = function(value: number)
 				NIGHT[Lighting].ExposureCompensation = value
 			end,

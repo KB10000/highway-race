@@ -3,6 +3,7 @@
 -- Always a way through: every row leaves a lane open that can be reached from the last one. It ends
 -- when the car is wrecked or boxed in; a driver good enough to outlast it all is led off the
 -- beltway, down the freeway into the city, and meets the spikes at the plaza.
+local CityLights = require(script.Parent:WaitForChild("CityLights")) :: any
 local Move = require(script.Parent:WaitForChild("Move")) :: any
 
 local Pursuit = {}
@@ -53,7 +54,7 @@ function Pursuit.Run(ctx: any): any
 	local nextRow, nextBlock = where.s + 640, where.s + 9000
 	local openLane = 2
 	local M = world.marks
-	local clean = false
+	local clean, lit = false, false
 	local exited, slid = where.s > M.exit, where.s > M.drift
 	local points, chain, chainUntil, boxed, slowFor = 0, 0, 0, 0, 0
 	local heli: any = nil
@@ -94,12 +95,12 @@ function Pursuit.Run(ctx: any): any
 				local j = rng:NextInteger(1, i)
 				lanes[i], lanes[j] = lanes[j], lanes[i]
 			end
-			local pace = rng:NextNumber(52, 64)
+			local pace = if #at == 3 then 54 else rng:NextNumber(52, 64)
 			for _, lane in lanes do
 				if lane ~= openLane and count > 0 then
 					count -= 1
 					local pick = rng:NextNumber()
-					local kind = if pick < 0.4 then "Sedan" elseif pick < 0.64 then "SUV" elseif pick < 0.82 then "Hatchback" elseif pick < 0.97 then "BoxTruck" else "CityBus"
+					local kind = if pick < 0.4 then "Sedan" elseif pick < 0.64 then "SUV" elseif pick < 0.82 then "Hatchback" elseif #at == 3 then "Sedan" elseif pick < 0.97 then "BoxTruck" else "CityBus"
 					-- Within a row everybody keeps one pace, so a gap you can see stays a gap.
 					local c = world:Add(kind, nextRow + rng:NextNumber(-18, 18), at[lane], pace)
 					if c then
@@ -170,6 +171,13 @@ function Pursuit.Run(ctx: any): any
 			end
 		end
 
+		if not lit and where.s > M.drift - 2600 then
+			lit = true
+			ctx.undo(CityLights.Start(world.folder, function(): Vector3
+				return world:At(where.s + 260, where.x, 0).Position
+			end))
+		end
+
 		-------------------------------------------------------------- off the beltway, and into the city
 		if not exited and where.s > M.exit then
 			exited = true
@@ -220,7 +228,7 @@ function Pursuit.Run(ctx: any): any
 						return { eye = world:At(s - 20 + 3 * k, 9, 2.4).Position, look = world:At(s + 30, 0, 4).Position, fov = 64, shake = 0.45 }
 					end },
 					{ from = C1 - 120, fn = function(s: number) -- on the kerb, as it comes round at us
-						return { eye = world:At(C1 + 92, -13, 1.7).Position, look = world:At(s, 0, 2.4).Position, fov = 50, shake = 0.35 }
+						return { eye = (world:At(C1, -17, 2.3) * CFrame.new(0, 0, -88)).Position, look = world:At(s, 0, 2.4).Position, fov = 50, shake = 0.35 }
 					end },
 					{ from = C1 + 74, fn = function(s: number) -- and out, into the towers
 						local k = math.clamp((s - C1 - 74) / 190, 0, 1)

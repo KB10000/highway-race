@@ -292,7 +292,16 @@ function World:Step(dt: number, playerS: number)
 			continue
 		end
 		local before = car.v
-		car.v += math.clamp(car.wantV - car.v, -70 * dt, 55 * dt)
+		local want = car.wantV
+		if not car.police then -- nobody drives into the car in front
+			for _, c in self.cars do
+				local gap = c.s - car.s
+				if gap > 0 and gap < 44 and math.abs(c.x - car.x) < 6.5 and not c.police then
+					want = math.min(want, c.v * (if gap < 26 then 0.9 else 1))
+				end
+			end
+		end
+		car.v += math.clamp(want - car.v, -70 * dt, 55 * dt)
 		if math.abs(before - car.v) > 0.05 then
 			car.model:SetAttribute("Speed", car.v)
 			car.model:SetAttribute("Braking", car.v < before - 0.2 or nil)
