@@ -207,6 +207,7 @@ function Lessons.Run(ctx: any)
 		clear()
 	end
 
+	local learned = 0
 	local hit = false
 	hook.onHit = function()
 		hit = true
@@ -247,6 +248,8 @@ function Lessons.Run(ctx: any)
 				end
 				if result then
 					score:Hit("good", 0.8)
+					learned += 1
+					score:Intensity(1.5 + 0.4 * learned, 1.2) -- every skill adds to the band
 					screen:Call(plan.good, GREEN)
 					ctx.wait(1)
 					return
@@ -300,9 +303,12 @@ function Lessons.Run(ctx: any)
 	------------------------------------------------------------------ 1. FLOOR IT (the film stops on it)
 	freeze(where.s + 110, where.x, "FLOOR IT", "They're right behind you.", "gas", true)
 	score:Stop("opening", 0.3)
-	score:Play("pursuit_low", 0.9, 0.05)
-	score:Play("pursuit_high", 0, 0.05)
-	score:Play("pursuit_tension", 0, 0.05)
+	score:Intensity(3, 0.05) -- the crescendo lands on the beat, then settles
+	task.delay(4, function()
+		if live() then
+			score:Intensity(1.5, 2.5)
+		end
+	end)
 	score:Hit("impact", 0.6, 1.1)
 	ctx.copGap(46)
 	ctx.wait(2.8)
@@ -386,7 +392,7 @@ function Lessons.Run(ctx: any)
 		world:Clear(true)
 		ctx.copGap(24)
 		ctx.say("Box him in. Move in. Move in!", "3")
-		score:Play("pursuit_tension", 0.6, 1)
+		score:Intensity(4, 1)
 		ctx.wait(2.2)
 		if live() then
 			-- Show where it is in the car: a glance at the glowing button on the wheel.
@@ -421,7 +427,7 @@ function Lessons.Run(ctx: any)
 				end
 			end
 			ctx.copGap(84)
-			score:Play("pursuit_tension", 0, 1.5)
+			score:Intensity(2.5, 1.5)
 			score:Hit("good", 0.8)
 			screen:Call("GONE", GREEN)
 			ctx.say("We're losing him!", "2")
@@ -470,7 +476,7 @@ function Lessons.Run(ctx: any)
 	ctx.hud(true)
 	score:Muffle(0, 0.2)
 	score:Loop("heart", 0, 0.1)
-	score:Play("pursuit_low", 0.9, 0.2)
+	score:Intensity(1, 0.4) -- a breath before the hunt
 end
 
 return Lessons

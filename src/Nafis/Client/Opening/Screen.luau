@@ -147,17 +147,18 @@ function Screen:Reveal(main: string, tag: string, calm: boolean, landed: () -> (
 	landed()
 	tween(line, 0.7, { Size = UDim2.fromScale(0.46, 0.035) }, Enum.EasingStyle.Quint)
 	for k, wash in washes do
-		TweenService:Create(wash, TweenInfo.new(0.95, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, 3, true, k * 0.45 - 0.45), { BackgroundTransparency = if calm then 0.93 else 0.86 }):Play()
+		TweenService:Create(wash, TweenInfo.new(0.95, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, 5, true, k * 0.45 - 0.45), { BackgroundTransparency = if calm then 0.93 else 0.86 }):Play()
 	end
 	task.delay(0.9, function()
 		tween(shine, 1.6, { Offset = Vector2.new(1, 0) }, Enum.EasingStyle.Sine)
 	end)
-	task.delay(1.15, function()
-		tween(under, 0.6, { TextTransparency = 0 }, Enum.EasingStyle.Sine)
+	-- The tagline lands with the note that finally resolves the theme (3.71 s into the music).
+	task.delay(3.68, function()
+		tween(under, 0.35, { TextTransparency = 0 }, Enum.EasingStyle.Sine)
 	end)
 	-- Alive while it holds: a slow push in.
 	task.delay(0.36, function()
-		TweenService:Create(scale, TweenInfo.new(6, Enum.EasingStyle.Linear), { Scale = if calm then 1 else 1.045 }):Play()
+		TweenService:Create(scale, TweenInfo.new(10, Enum.EasingStyle.Linear), { Scale = if calm then 1 else 1.045 }):Play()
 	end)
 	return function(seconds: number)
 		for _, d in group:GetDescendants() do

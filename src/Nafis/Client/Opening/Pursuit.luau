@@ -53,6 +53,8 @@ function Pursuit.Run(ctx: any): any
 	local heli: any = nil
 	local heliAt: Vector3? = nil
 	local spikesAt: number? = nil
+	local blockAt = -1e6
+	local calmFrom = 38 -- seconds; now and then the music lets the engine have the road
 	while ctx.alive() and not over do
 		local dt = task.wait()
 		local t = os.clock() - began
@@ -64,6 +66,7 @@ function Pursuit.Run(ctx: any): any
 			openLane = math.clamp(openLane + rng:NextInteger(-1, 1), 1, 4)
 			if nextRow > nextBlock then
 				world:Block(nextRow + 120, openLane)
+				blockAt = nextRow + 120
 				nextBlock = nextRow + rng:NextNumber(5200, 7000) - 2200 * heat
 				nextRow += 420
 				continue
@@ -154,11 +157,24 @@ function Pursuit.Run(ctx: any): any
 		screen:Clock(string.format("%d:%02d", t // 60, math.floor(t % 60)))
 
 		-------------------------------------------------------------- music follows the fear
-		local fear = math.max(heat, math.min(boxed / 1.2, 1), if health < 0.4 then 0.8 else 0)
 		if math.floor(t * 2) ~= math.floor((t - dt) * 2) then
-			score:Play("pursuit_low", 0.9 - 0.75 * fear, 0.6)
-			score:Play("pursuit_high", 0.15 + 0.85 * fear, 0.6)
-			score:Play("pursuit_tension", if boxed > 0.2 or health < 0.4 then 0.8 else 0, 0.6)
+			local closest = math.huge
+			for _, cop in ctx.cops do
+				closest = math.min(closest, math.abs(where.s - cop.s))
+			end
+			local level = 2 + 2 * heat
+			level += if closest < 30 then 0.7 else 0
+			level += if blockAt - where.s > -20 and blockAt - where.s < 950 then 0.8 else 0
+			level += if health < 0.4 then 0.6 else 0
+			local pressed = boxed > 0.2 or spikesAt ~= nil or t > 140
+			if pressed then
+				level = 5
+			elseif t > calmFrom and t < calmFrom + 6 and level < 4.4 then
+				level = 1
+			elseif t > calmFrom + 6 then
+				calmFrom = t + rng:NextNumber(30, 42)
+			end
+			score:Intensity(level, if pressed then 0.5 else 1.4)
 		end
 
 		-------------------------------------------------------------- boxed in

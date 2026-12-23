@@ -27,10 +27,9 @@ function Ending.Capture(ctx: any, result: any)
 	ctx.hud(false)
 	screen:Clock(nil)
 	screen:Bars(true, 0.9)
-	score:Play("pursuit_high", 0, 1.4)
-	score:Play("pursuit_low", 0.25, 1.4)
-	score:Play("pursuit_tension", 0.9, 0.8)
-	score:Muffle(0.55, 1.6)
+	score:Intensity(0, 1.6)
+	score:Play("capture", 1, 0.9) -- the theme, losing
+	score:Muffle(0.25, 1.6)
 	ctx.look(1.2, { Saturation = -0.4, Contrast = 0.2 })
 	ctx.duck(0.55)
 
@@ -121,9 +120,7 @@ function Ending.Capture(ctx: any, result: any)
 		car:SetAttribute("EngineOff", true)
 	end, true)
 	film:Cue(6.2, function()
-		score:Muffle(0.9, 3.5)
-		score:Play("pursuit_low", 0, 3)
-		score:Play("pursuit_tension", 0.45, 3)
+		score:Muffle(0.55, 4)
 		ctx.duck(0.35)
 	end)
 	film:Cue(10, function()
@@ -192,26 +189,17 @@ function Ending.Title(ctx: any)
 			t += task.wait()
 		end
 	end
-	wait(1.8) -- nothing at all
+	wait(2) -- nothing at all
 	score:Wake()
 	local away = screen:Reveal("UNTITLED HIGHWAY", "DON'T GET CAUGHT.", ctx.calm, function()
-		score:Hit("title", 1.6)
-	end)
-	task.delay(1.1, function()
-		if not skipped then
-			score:Hit("tag", 0.6)
-		end
-	end)
-	task.delay(2.6, function()
-		if not skipped then -- far away, something still running
-			score:Hit("whoosh_big", 0.35, 0.55)
-		end
+		score:Play("title", 1.2, 0) -- its first sample is the hit
 	end)
 	wait(1.6)
 	screen.skip.Visible = true
-	wait(4.4)
-	away(1.5)
-	wait(1.9)
+	wait(7.2) -- the theme, its answer on the tagline, and the tail
+	away(1.8)
+	score:Stop("title", 5)
+	wait(2.2)
 end
 
 -- The journey. Built and shown locally while the server takes the player back to the menu behind it.

@@ -320,9 +320,7 @@ local function play()
 		screen.skip.Visible = false
 		if skipped then
 			score:Stop("opening", 0.3)
-			score:Play("pursuit_low", 0.9, 0.3)
-			score:Play("pursuit_high", 0, 0.1)
-			score:Play("pursuit_tension", 0, 0.1)
+			score:Intensity(2, 0.3)
 		end
 		ctx.onSkip(function() end)
 		if not ctx.alive() then

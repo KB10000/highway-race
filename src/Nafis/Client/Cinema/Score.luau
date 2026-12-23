@@ -1,7 +1,7 @@
 --!strict
 -- Music, effects and police radio for a film. Tracks are uploaded files (Score.Tracks); effects are
 -- windows of one sheet. Anything missing or still loading is simply silent: a scene never waits on
--- it for more than a few seconds. Our own compositions (tools/audio/prologue_score.py).
+-- it for more than a few seconds. Our own compositions (tools/audio/prologue_score2.py).
 local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
 local SoundService = game:GetService("SoundService")
@@ -11,8 +11,13 @@ local Score = {}
 Score.__index = Score
 
 Score.Tracks = { -- asset ids; "" = not uploaded yet
-	opening = "", pursuit_low = "", pursuit_high = "", pursuit_tension = "", garage = "", sfx = "",
+	opening = "", pursuit1 = "", pursuit2 = "", pursuit3 = "", pursuit4 = "", pursuit5 = "", capture = "", title = "", garage = "", sfx = "",
 }
+-- The pursuit is five recordings of the same sixteen bars, always running together. This is how
+-- loud each one is at intensity 1 to 5 (pulse, drums, strings, brass, everyone).
+local LAYERS = { { 1, 0, 0, 0, 0 }, { 0.9, 0.9, 0, 0, 0 }, { 0.8, 1, 1.05, 0, 0 }, { 0.65, 1, 1, 1.15, 0 }, { 0.5, 1, 0.9, 1.1, 1.35 } }
+local LOOPED = { pursuit1 = true, pursuit2 = true, pursuit3 = true, pursuit4 = true, pursuit5 = true, garage = true }
+local MUSIC = 0.8
 local SHEET: { [string]: { number } } = {
 	whoosh_fast = { 0.000, 0.800 }, whoosh_big = { 1.050, 2.550 }, whoosh_soft = { 2.800, 3.800 }, title = { 4.050, 13.250 },
 	impact = { 13.500, 19.300 }, tag = { 19.550, 25.750 }, freeze = { 26.000, 28.050 }, resume = { 28.300, 29.520 },
@@ -25,7 +30,7 @@ function Score.new()
 	local group = Instance.new("SoundGroup")
 	group.Name, group.Volume, group.Parent = "CinemaScore", 1, SoundService
 	local music = Instance.new("SoundGroup")
-	music.Name, music.Volume, music.Parent = "Music", 0.8, group
+	music.Name, music.Volume, music.Parent = "Music", MUSIC, group
 	local eq = Instance.new("EqualizerSoundEffect") -- under water: freezes, slow motion, capture
 	eq.LowGain, eq.MidGain, eq.HighGain, eq.Parent = 0, 0, 0, music
 	local self = setmetatable({ group = group, music = music, eq = eq, sounds = {}, loops = {}, voice = nil, alive = true }, Score) :: any
@@ -33,7 +38,7 @@ function Score.new()
 		if id ~= "" and name ~= "sfx" then
 			local s = Instance.new("Sound")
 			s.Name, s.SoundId, s.Volume, s.SoundGroup, s.Parent = name, id, 0, music, group
-			s.Looped = name ~= "opening"
+			s.Looped = LOOPED[name] == true
 			self.sounds[name] = s
 		end
 	end
@@ -88,6 +93,36 @@ function Score:Stop(name: string, seconds: number)
 	end
 end
 
+-- How hard the chase is pressing, 0 (off) to 5, in between allowed. The layers never restart.
+function Score:Intensity(level: number, seconds: number)
+	local lead = self.sounds.pursuit1
+	if not lead then
+		return
+	end
+	if level <= 0 then
+		for i = 1, 5 do
+			self:Stop("pursuit" .. i, seconds)
+		end
+		return
+	end
+	level = math.clamp(level, 1, 5)
+	local low = math.floor(level)
+	local mix = level - low
+	for i = 1, 5 do
+		local s = self.sounds["pursuit" .. i]
+		if s then
+			if not s.IsPlaying then
+				s.TimePosition = if i > 1 and lead.IsPlaying then lead.TimePosition else 0
+				s:Play()
+			elseif i > 1 and s.Volume < 0.02 and math.abs(s.TimePosition - lead.TimePosition) > 0.03 then
+				s.TimePosition = lead.TimePosition -- corrected only while nobody can hear it
+			end
+			local a, b = LAYERS[low][i], LAYERS[math.min(low + 1, 5)][i]
+			fade(s, seconds, { Volume = a + (b - a) * mix })
+		end
+	end
+end
+
 -- 0 = clear, 1 = heard through a wall.
 function Score:Muffle(amount: number, seconds: number)
 	fade(self.eq, seconds, { HighGain = -60 * amount, MidGain = -22 * amount, LowGain = 2 * amount })
@@ -130,6 +165,7 @@ function Score:Radio(line: string, voice: string?, volume: number?)
 	self:Hit("radio_on", 0.5)
 	self:Loop("radio_bed", 0.09, 0.05)
 	local seconds = 1.1 + #line * 0.058
+	fade(self.music, 0.25, { Volume = MUSIC * 0.45 }) -- the band makes room for the voice
 	task.spawn(function()
 		pcall(function()
 			if not self.voice then
@@ -160,6 +196,7 @@ function Score:Radio(line: string, voice: string?, volume: number?)
 	task.delay(seconds, function()
 		if self.alive then
 			self:Loop("radio_bed", 0, 0.08)
+			fade(self.music, 0.9, { Volume = MUSIC })
 			self:Hit("radio_off", 0.45)
 		end
 	end)
