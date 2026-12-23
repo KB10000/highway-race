@@ -71,13 +71,13 @@ for streak, want in { [0] = 0, [2] = 0, [3] = 0.1, [4] = 0.1, [5] = 0.25, [9] = 
 end
 check(M.payout(Pay, base, 0, result({ streak = 2 })) == 3300, "the third in a row pays +10%")
 
--- Tuning: a typical run is worth 8-12 min of grinding at tier 1, 15-20 at tiers 4-5.
+-- Tuning (Abdur 2026-12-23, lowered): a typical run is worth about 8 min of grinding at tier 1, 6 at 4-5.
 local function minutes(tier: number, risk: number, length: number): number
 	local b = M.base(Pay, tier, risk, length, 1)
 	local total = M.payout(Pay, b, 0, result({ timeLeft = 0.5, unspotted = true, nearMisses = 8, damage = 0.15 }))
 	return total / Pay.GrindPerMinute[tier]
 end
-for _, case in { { 1, 3, 8, 12 }, { 4, 3, 13.5, 20 }, { 5, 3, 15, 20 } } do
+for _, case in { { 1, 3, 7, 9 }, { 4, 3, 5, 7 }, { 5, 3, 5, 7 } } do
 	local m = minutes(case[1], case[2], 6000)
 	check(m >= case[3] and m <= case[4], string.format("tier %d risk %d = %.1f min", case[1], case[2], m))
 end
@@ -85,6 +85,22 @@ for tier = 2, 5 do
 	check(M.base(Pay, tier, 3, 6000, 1) > M.base(Pay, tier - 1, 3, 6000, 1), "higher tiers pay more")
 end
 check(M.base(Pay, 99, 9, 1e9, 1) < 20000, "nothing runs away at the top")
+-- Per minute, against normal driving: worth doing, never the only thing worth doing. Times are
+-- estimates of a very good run: `length` is by road, plus the drive to the pickup, faster cars,
+-- and 45 s of stops and losing the cops.
+for _, scenario in Scenarios.List do
+	for _, risk in scenario.risks do
+		for tier = 1, 5 do
+			for _, length in { 3000, 6000, 9000, 12000 } do
+				local spent = ((2600 + length) / (80 + 15 * tier) + 45) / 60
+				local rate = minutes(tier, risk, length) * scenario.pay / spent
+				local label =
+					string.format("%s tier %d risk %d %d studs = %.1fx", scenario.id, tier, risk, length, rate)
+				check(rate > 1.6 and rate < 5, label)
+			end
+		end
+	end
+end
 
 -- States.
 check(M.canMove("Accepted", "Pickup") and M.canMove("Pickup", "Accepted"), "loading can be cancelled")

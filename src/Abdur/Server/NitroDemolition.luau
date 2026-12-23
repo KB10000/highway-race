@@ -18,6 +18,7 @@ local RunService = game:GetService("RunService")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
+local BlastMath = require(AbdurShared:WaitForChild("BlastMath"))
 local Names = require(AbdurShared.Names)
 local Scoring = require(script.Parent.Scoring)
 
@@ -55,9 +56,10 @@ local function targetOf(part: BasePart): Model?
 	return nil
 end
 
-local function boom(position: Vector3)
+local function boom(target: Model)
 	local explosion = Instance.new("Explosion")
-	explosion.Position = position
+	explosion.Position = target:GetPivot().Position
+	explosion:SetAttribute(BlastMath.Attribute, BlastMath.Of(target)) -- as big as what blew up
 	explosion.BlastRadius = 0 -- visual only: the wreck physics does the throwing
 	explosion.BlastPressure = 0
 	explosion.DestroyJointRadiusPercent = 0
@@ -90,7 +92,7 @@ function NitroDemolition.Demolish(player: Player, body: BasePart, target: Model)
 			part.CanTouch = false
 		end
 	end
-	pcall(boom, target:GetPivot().Position) -- a visual must never block the score
+	pcall(boom, target) -- a visual must never block the score
 	if CollectionService:HasTag(target, Contract.Tags.TrafficCar) then
 		Scoring.Demolished(player)
 	end

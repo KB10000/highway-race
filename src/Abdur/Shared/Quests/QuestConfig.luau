@@ -78,15 +78,17 @@ QuestConfig.Time = {
 
 QuestConfig.Pay = {
 	-- Near-miss grinding, cash per minute, in a car of tier 1..5 (EconomySim casual rate is
-	-- 270), and the minutes of it a whole mission should be worth.
+	-- 270), and the minutes of it a whole mission should be worth. Abdur 2026-12-23: lowered so a
+	-- mission earns about 2 to 3.5 times normal driving per minute (it was up to 12 times). Faster
+	-- cars finish sooner, so they get fewer minutes but still more cash.
 	GrindPerMinute = { 270, 350, 450, 570, 700 },
-	GrindMinutes = { 10, 12, 14, 17, 18 },
+	GrindMinutes = { 7.5, 6.8, 6.2, 5.8, 5.5 },
 	BaseShare = 0.75, -- the base is this share of that target; bonuses make up the rest
 	Risk = { 0.8, 0.9, 1, 1.15, 1.3 }, -- by risk stars
 	-- Distance factor: DistBase + length / DistScale, clamped.
-	DistBase = 0.75,
-	DistScale = 24000,
-	DistMin = 0.85,
+	DistBase = 0.55,
+	DistScale = 12000,
+	DistMin = 0.7,
 	DistMax = 1.25,
 	TimeBonus = 0.25, -- of the base, scaled by the time left
 	CleanBonus = 0.1, -- never spotted again after getting clean
