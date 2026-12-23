@@ -75,7 +75,7 @@ Store.Products = {
 
 -- The boxes panel shows the individual odds and checks eligibility before offering a key.
 -- A receipt only adds the key. Opening it is a separate, server-authorized action.
-local tierKeys = { "CrownBox", "ZenithBox", "CrownCrate", "ZenithCrate", "CrownCan", "ZenithCan" }
+local tierKeys = { "CrownBox", "ZenithBox", "CrownCrate", "ZenithCrate", "CrownCan", "ZenithCan", "NitroTier1", "NitroTier2", "NitroTier3" }
 local function usableId(raw: any): number
 	if typeof(raw) == "number" and raw > 0 and raw < 2 ^ 53 and raw % 1 == 0 then
 		return raw
@@ -101,7 +101,7 @@ for _, id in tierKeys do
 		Key = id,
 		Id = productId,
 		Name = id .. " Key",
-		Blurb = "One Legendary or higher key. See Boxes for the complete reward odds.",
+		Blurb = "One key. See Boxes for the complete reward odds.",
 		Box = id,
 		Keys = 1,
 	})

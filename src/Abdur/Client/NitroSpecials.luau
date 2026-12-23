@@ -513,11 +513,8 @@ local function tracks(rig: Rig, o: Tracks): Layer
 	-- The road under this spot, seen from the car (it squats, and roads slope).
 	local function onRoad(at: Attachment)
 		local p = at.Position
-		local hit = workspace:Raycast(
-			rig.body.CFrame * V(p.X, rig.ground + 1.5, p.Z),
-			rig.body.CFrame.UpVector * -4,
-			params
-		)
+		local hit =
+			workspace:Raycast(rig.body.CFrame * V(p.X, rig.ground + 1.5, p.Z), rig.body.CFrame.UpVector * -4, params)
 		local y = if hit then rig.body.CFrame:PointToObjectSpace(hit.Position).Y else rig.ground
 		at.Position = V(p.X, y + lift, p.Z)
 	end
@@ -823,11 +820,14 @@ local function echoes(rig: Rig, o: Echoes): Layer
 				end
 				ghost.live = true
 				-- Parked, the copies pile up behind the car, so each one is fainter there.
-				local clear = 1 - o.see * (0.6 + 0.4 * f.moving) * (1 - age) * math.min(age * 12, 1)
 				local tint = o.color(i, age, f.t)
 				local long = 1 + (o.stretch or 0) * age
 				local slide = (o.drift or 16) * age * o.life * (1 - f.moving) + 0.12
 				local at = ghost.from * CFrame.new(0, (o.rise or 0) * age, slide)
+				-- At speed the copies stream past the camera: gone before one can fill the screen.
+				local gap = (workspace.CurrentCamera.CFrame.Position - at.Position).Magnitude
+				local near = math.clamp((gap - 14) / 10, 0, 1)
+				local clear = 1 - o.see * near * (0.6 + 0.4 * f.moving) * (1 - age) * math.min(age * 12, 1)
 				for _, piece in ghost.pieces do
 					local part = piece.part
 					part.Color = tint
@@ -1060,9 +1060,7 @@ local function dust(rig: Rig, o: Dust): Layer
 	})
 	e.Shape = Enum.ParticleEmitterShape.Box
 	e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
-	e.ShapeInOut = if o.inward
-		then Enum.ParticleEmitterShapeInOut.Inward
-		else Enum.ParticleEmitterShapeInOut.Outward
+	e.ShapeInOut = if o.inward then Enum.ParticleEmitterShapeInOut.Inward else Enum.ParticleEmitterShapeInOut.Outward
 	local rate = o.rate * (if rig.low then 0.4 else 1)
 	return {
 		update = function(f)
@@ -1265,22 +1263,23 @@ local LOOKS: { [string]: Look } = {
 	Spectre = function(r, c, e) -- the Wraith's quiet little brother: two pale copies
 		return {
 			cone(r, c, e),
-			echoes(r, { color = plain(e), count = 2, every = 0.17, life = 0.34, see = 0.2 }),
+			echoes(r, { color = plain(e), count = 3, every = 0.07, life = 0.2, see = 0.2 }),
 		}
 	end,
 	-- Tier 2 -------------------------------------------------------------------------------
 	Wraith = function(r, c, e) -- Abdur's favourite: the same copies, one more of them, and a haze
 		return {
 			cone(r, c, e),
-			echoes(r, { color = plain(e), count = 3, every = 0.16, life = 0.46, see = 0.27, pieces = 6 }),
+			echoes(r, { color = plain(e), count = 4, every = 0.06, life = 0.24, see = 0.2, pieces = 6 }),
+			-- Thin wisps only: wide bright ones flooded the road and hid the copies at speed.
 			streams(r, {
 				texture = TEX.Flow,
 				colors = { fades(c, e) },
 				count = 3,
-				length = 15,
-				w0 = 0.8,
-				w1 = 3,
-				see = 0.75,
+				length = 11,
+				w0 = 0.5,
+				w1 = 1.1,
+				see = 0.4,
 			}),
 			skin(r, { a = e, b = c, see = 0.5 }),
 		}
@@ -1342,7 +1341,10 @@ local LOOKS: { [string]: Look } = {
 	AbsoluteZero = function(r, c, e) -- the car freezes over
 		return {
 			jet(r, { core = c, edge = e, length = 6, shocks = true }),
-			skin(r, { a = rgb255(150, 215, 255), b = e, speed = 1.2, see = 0.6, coat = rgb255(150, 200, 235), solid = 0.92 }),
+			skin(
+				r,
+				{ a = rgb255(150, 215, 255), b = e, speed = 1.2, see = 0.6, coat = rgb255(150, 200, 235), solid = 0.92 }
+			),
 			tracks(r, {
 				texture = TEX.Frost,
 				color = fades(c, c, e),
@@ -1388,7 +1390,10 @@ local LOOKS: { [string]: Look } = {
 				life = 0.46,
 				see = 0.11,
 			}),
-			skin(r, { a = rgb255(255, 80, 200), b = rgb255(60, 220, 255), speed = 3, see = 0.6, coat = rgb255(60, 40, 110) }),
+			skin(
+				r,
+				{ a = rgb255(255, 80, 200), b = rgb255(60, 220, 255), speed = 3, see = 0.6, coat = rgb255(60, 40, 110) }
+			),
 		}
 	end,
 	Galaxy = function(r, c, e, d) -- starlit skin, star dust, nebula behind
@@ -1425,10 +1430,10 @@ local LOOKS: { [string]: Look } = {
 			jet(r, { core = c, edge = e, length = 9, width = 1.7 }),
 			echoes(r, {
 				color = between(c, rgb255(255, 50, 0)),
-				count = 4,
-				every = 0.12,
+				count = 3,
+				every = 0.16,
 				life = 0.5,
-				see = 0.28,
+				see = 0.15,
 				rise = 2.6,
 			}),
 			tyres(r, { kind = "Fire", color = fire, all = true, size = 1.4 }),
@@ -1440,7 +1445,10 @@ local LOOKS: { [string]: Look } = {
 	Hyperdrive = function(r, c, e) -- light speed: stretched copies, streaks down both flanks
 		return {
 			jet(r, { core = c, edge = e, length = 12, width = 1.2, shocks = true }),
-			echoes(r, { color = between(e, dim(e, 0.35)), count = 3, every = 0.16, life = 0.42, see = 0.17, stretch = 1.3 }),
+			echoes(
+				r,
+				{ color = between(e, dim(e, 0.35)), count = 3, every = 0.16, life = 0.42, see = 0.17, stretch = 1.3 }
+			),
 			sides(r, {
 				color = fades(c, e),
 				texture = TEX.Streak,
@@ -1484,7 +1492,15 @@ local LOOKS: { [string]: Look } = {
 				see = 0.6,
 				material = SHADOW,
 			}),
-			skin(r, { a = e, b = rgb255(110, 0, 12), speed = 4, beat = true, see = 0.7, coat = rgb255(6, 2, 4), solid = 0.96 }),
+			skin(r, {
+				a = e,
+				b = rgb255(110, 0, 12),
+				speed = 4,
+				beat = true,
+				see = 0.7,
+				coat = rgb255(6, 2, 4),
+				solid = 0.96,
+			}),
 			tracks(r, {
 				texture = TEX.Burn,
 				color = fades(rgb255(255, 130, 110), e, rgb255(60, 0, 8)),

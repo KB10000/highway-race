@@ -51,6 +51,7 @@ function BoxDraw.describe(
 		id = box.Id,
 		name = box.Name,
 		price = box.Price,
+		line = box.Line,
 		odds = draw.odds,
 		items = items,
 		keys = Contract.GetBoxKeys(player, box.Id),
@@ -97,7 +98,7 @@ end
 
 -- Defensive floor repeated at the debit boundary even if the config is edited.
 function BoxDraw.canRedeem(player: Player, config: BoxMath.BoxConfig, box: BoxMath.Box, choice: BoxMath.Entry): boolean
-	local floor = BoxMath.rankIndex(config, "Legendary")
+	local floor = BoxMath.rankIndex(config, box.Floor or "Legendary")
 	return BoxTiers.Products[box.Id] ~= nil
 		and floor > 0
 		and BoxMath.rankIndex(config, choice.rank) >= floor

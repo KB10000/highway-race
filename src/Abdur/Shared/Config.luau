@@ -921,8 +921,34 @@ Config.NitroCrates = {
 		},
 		-- Price zero denotes a paid key, never a free roll.
 		{ Id = "PulseCan", Name = "Pulse Canister", Price = 900000, Odds = { Rare = 21, Epic = 34, Legendary = 29, Mythic = 12, Calamity = 4 } },
-		{ Id = "CrownCan", Name = "Crown Canister", Price = 0, Odds = { Legendary = 72, Mythic = 23, Calamity = 5 } },
-		{ Id = "ZenithCan", Name = "Zenith Canister", Price = 0, Odds = { Legendary = 38, Mythic = 44, Calamity = 18 } },
+		{ Id = "CrownCan", Name = "Crown Canister", Price = 0, Odds = { Legendary = 72, Mythic = 23, Calamity = 5 }, Retired = true },
+		{ Id = "ZenithCan", Name = "Zenith Canister", Price = 0, Odds = { Legendary = 38, Mythic = 44, Calamity = 18 }, Retired = true },
+		-- One Robux key per nitro tier (Abdur 2026-12-23): 99 / 299 / 599 (Shared/BoxTiers). Each key
+		-- gives a random nitro of that tier the player does not own yet.
+		{
+			Id = "NitroTier1",
+			Name = "Tier 1 Chest",
+			Price = 0,
+			Floor = "Common",
+			Line = "Common, Uncommon or Rare",
+			Odds = { Common = 40, Uncommon = 35, Rare = 25 },
+		},
+		{
+			Id = "NitroTier2",
+			Name = "Tier 2 Chest",
+			Price = 0,
+			Floor = "Epic",
+			Line = "Epic or Legendary",
+			Odds = { Epic = 65, Legendary = 35 },
+		},
+		{
+			Id = "NitroTier3",
+			Name = "Tier 3 Chest",
+			Price = 0,
+			Floor = "Mythic",
+			Line = "Mythic or Calamity",
+			Odds = { Mythic = 75, Calamity = 25 },
+		},
 	},
 	Pity = {
 		{ Rank = "Epic", Spins = 20 },

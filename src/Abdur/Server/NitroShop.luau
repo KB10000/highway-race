@@ -130,6 +130,9 @@ local function state(player: Player, alreadyAllowed: boolean?): { [string]: any 
 	local crates = {}
 	if not restricted then
 		for _, crate in crateConfig.Boxes do
+			if crate.Retired and Contract.GetBoxKeys(player, crate.Id) < 1 then
+				continue
+			end
 			local paid = BoxDraw.paid(crate)
 			local draw = BoxMath.drawTable(crateConfig, crate, pool, saved.owned, saved.pity, paid)
 			local function outcome(id: string): string

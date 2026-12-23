@@ -88,7 +88,7 @@ local function makeFX(car: Model): CarFX?
 	rear.Parent = body
 	local light = Instance.new("PointLight")
 	light.Range = 14
-	light.Brightness = 1.6
+	light.Brightness = 1
 	light.Enabled = false
 	local wash = Instance.new("Attachment")
 	wash.Name = "NitroRoadLight"
@@ -137,7 +137,7 @@ local function setFX(fx: CarFX, on: boolean, t: number, dt: number)
 	local mph = Contract.Units.StudsPerSecondToMph(fx.ctx.body.AssemblyLinearVelocity.Magnitude)
 	fx.stream.update(on and near, mph, edge, dt)
 	fx.light.Color = edge:Lerp(core, 0.15)
-	fx.light.Brightness = 1.6 + 0.2 * math.sin(t * 8)
+	fx.light.Brightness = 1 + 0.15 * math.sin(t * 8) -- 1.6 painted whole barriers one colour at night
 	if fx.on ~= on then
 		fx.on = on
 		if not on then

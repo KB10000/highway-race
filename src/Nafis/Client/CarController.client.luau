@@ -190,7 +190,7 @@ local random = Random.new()
 local DRIFT_ACTION = "NafisDrift"
 local DRIFT = CarConfig.Drift
 local DRIFT_MAX_SLIP = math.rad(DRIFT.MaxSlipDeg) -- slip angle at full steering lock
-local GRIP_RECOVER = 9 -- per-second decay of sideways slide with normal grip
+local GRIP_RECOVER = STEERING.SlideRecover -- per-second decay of sideways slide with normal grip
 local DRIFT_MIN_SPEED = Units.MphToStudsPerSecond(DRIFT.MinMph)
 local AIR = CarConfig.Air
 local TOUCH = CarConfig.Touch
@@ -1830,7 +1830,9 @@ local function step(dt: number)
 		-- Just after a drift the tyres bite back in gently (no snap).
 		local after = math.clamp((now - current.driftEndedAt) / DRIFT.AfterTime, 0, 1)
 		local recover = GRIP_RECOVER * (DRIFT.AfterGrip + (1 - DRIFT.AfterGrip) * after)
-		lateral = actualLateral * math.exp(-recover * grip * grip * dt)
+		-- The nose turns first and the body's momentum follows (left turn = slides right, +).
+		local carried = if ground then speed * current.yawSmooth * STEERING.Weight * dt else 0
+		lateral = (actualLateral + carried) * math.exp(-recover * grip * grip * dt)
 	end
 	local easingOut = driftActive and not isDrifting
 	-- Tyres sliding (drift, sideways slip, spin-out, hard braking at speed): Client/SkidMarks
@@ -1844,7 +1846,7 @@ local function step(dt: number)
 	local skidding = ground ~= nil
 		and (
 			(isDrifting and math.abs(lateral) > 4)
-			or math.abs(lateral) > 14
+			or math.abs(lateral) > STEERING.SkidFrom
 			or (throttle < -0.5 and speed > Units.MphToStudsPerSecond(40))
 			or burnout
 		)

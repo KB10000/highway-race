@@ -5,7 +5,15 @@
 local BoxMath = {}
 
 export type Rank = { Id: string, Name: string, Color: { number } }
-export type Box = { Id: string, Name: string, Price: number, Odds: { [string]: number } }
+export type Box = {
+	Id: string,
+	Name: string,
+	Price: number,
+	Odds: { [string]: number },
+	Floor: string?, -- paid boxes: the lowest rank a key may give (Legendary unless set)
+	Line: string?, -- paid boxes: what a key guarantees, in words
+	Retired: boolean?, -- no longer sold: only shown to players who still hold a key
+}
 export type PityRule = { Rank: string, Spins: number, Box: string? } -- Box: only that box counts and pays it out
 export type BoxConfig = {
 	Ranks: { Rank },
@@ -194,7 +202,7 @@ function BoxMath.drawTable(
 ): Draw
 	local due = if paid then nil else BoxMath.pityDue(config, pity, box.Id)
 	local from = if paid
-		then BoxMath.rankIndex(config, "Legendary")
+		then BoxMath.rankIndex(config, box.Floor or "Legendary")
 		elseif due then BoxMath.rankIndex(config, due.Rank)
 		else 1
 	local draw: Draw = { entries = {}, odds = {}, forced = due ~= nil }
