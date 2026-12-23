@@ -4,6 +4,7 @@
 -- it for more than a few seconds. Our own compositions (tools/audio/prologue_score2.py).
 local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
@@ -25,6 +26,19 @@ local SHEET: { [string]: { number } } = {
 	radio_bed = { 34.900, 38.550 }, radio_off = { 38.800, 39.020 }, heli = { 39.270, 42.920 }, wind = { 43.170, 48.820 },
 	city = { 49.070, 56.720 }, door = { 56.970, 63.570 }, switch = { 63.820, 67.520 }, die = { 67.770, 71.070 },
 }
+
+-- Studio only: every cue with its wall-clock time, so a recording made before the tracks are
+-- uploaded can be scored afterwards (tools/audio/score_video.py).
+local function note(...: any)
+	if RunService:IsStudio() then
+		local log = Players.LocalPlayer:GetAttribute("ScoreLog") or ""
+		local parts = { DateTime.now().UnixTimestampMillis, ... }
+		for i, v in parts do
+			parts[i] = tostring(v)
+		end
+		Players.LocalPlayer:SetAttribute("ScoreLog", log .. table.concat(parts, ",") .. ";")
+	end
+end
 
 function Score.new()
 	local group = Instance.new("SoundGroup")
@@ -71,6 +85,7 @@ local function fade(i: Instance, seconds: number, goal: { [string]: any })
 end
 
 function Score:Play(name: string, volume: number, seconds: number?)
+	note("play", name, volume, seconds or 0.05)
 	local s = self.sounds[name]
 	if s then
 		if not s.IsPlaying then
@@ -82,6 +97,7 @@ function Score:Play(name: string, volume: number, seconds: number?)
 end
 
 function Score:Stop(name: string, seconds: number)
+	note("stop", name, seconds)
 	local s = self.sounds[name]
 	if s then
 		fade(s, seconds, { Volume = 0 })
@@ -95,6 +111,7 @@ end
 
 -- How hard the chase is pressing, 0 (off) to 5, in between allowed. The layers never restart.
 function Score:Intensity(level: number, seconds: number)
+	note("intensity", level, seconds)
 	local lead = self.sounds.pursuit1
 	if not lead then
 		return
@@ -125,10 +142,12 @@ end
 
 -- 0 = clear, 1 = heard through a wall.
 function Score:Muffle(amount: number, seconds: number)
+	note("muffle", amount, seconds)
 	fade(self.eq, seconds, { HighGain = -60 * amount, MidGain = -22 * amount, LowGain = 2 * amount })
 end
 
 function Score:Hit(name: string, volume: number?, speed: number?)
+	note("hit", name, volume or 1, speed or 1)
 	local region = SHEET[name]
 	if Score.Tracks.sfx == "" or not region then
 		return
@@ -143,6 +162,7 @@ end
 
 -- A looping effect, by name; volume 0 fades it out. `parent` = a part to hear it from a place.
 function Score:Loop(name: string, volume: number, seconds: number?, parent: Instance?)
+	note("loop", name, volume, seconds or 0.4)
 	local s = self.loops[name]
 	if not s and volume > 0 and Score.Tracks.sfx ~= "" then
 		local region = SHEET[name]
@@ -204,10 +224,12 @@ function Score:Radio(line: string, voice: string?, volume: number?)
 end
 
 function Score:Silence(seconds: number)
+	note("silence", seconds)
 	fade(self.group, seconds, { Volume = 0 })
 end
 
 function Score:Wake()
+	note("wake")
 	for _, s in self.sounds do
 		s:Stop()
 		s.Volume = 0

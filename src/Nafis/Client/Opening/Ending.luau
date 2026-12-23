@@ -57,7 +57,8 @@ function Ending.Hide(ctx: any, result: any)
 		return { cf = world:At(s, x, ctx.height), velocity = world:Dir(s) * v, rpm = math.max(0.14, 0.5 * v / v0), gear = if v > 90 then 3 else 1, throttle = 0 }
 	end
 	hook.frozen = false
-	local heli = result.heli
+	local heli = result.heli or world:Helicopter()
+	result.heli = heli
 	if heli then
 		heli:Fly(world:At(endS - 900, 60, 190).Position, world:At(endS - 900, 0, 0).Position, world:Dir(s0))
 	end
@@ -230,7 +231,7 @@ function Ending.Capture(ctx: any, result: any)
 	end
 	-- Low, wide: the car, and the headlights sliding in around it.
 	film:Shot(0, function(u)
-		return { eye = P(31 - 4 * u, side * -14, 1.6), look = P(-2, 0, 3), fov = 50, shake = 0.22 }
+		return { eye = P((31 - 4 * u) * (if result.still then -1 else 1), side * -14, 1.6), look = P(-2, 0, 3), fov = 50, shake = 0.22 }
 	end)
 	-- The dash. The needle gives up.
 	film:Shot(3.1, function(u)
