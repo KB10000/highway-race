@@ -131,7 +131,7 @@ local function play()
 	grade.Name, grade.Saturation, grade.Contrast, grade.TintColor, grade.Parent = "PrologueGrade", 0.04, 0.1, Color3.fromRGB(240, 246, 255), Lighting
 	local NIGHT: { [Instance]: { [string]: any } } = {
 		[Lighting] = {
-			ClockTime = 22.6, Brightness = 1.3, ExposureCompensation = 0.55, Ambient = Color3.fromRGB(66, 73, 96), OutdoorAmbient = Color3.fromRGB(82, 92, 122), EnvironmentSpecularScale = 1,
+			ClockTime = 22.6, Brightness = 1.3, ExposureCompensation = 0.55, Ambient = Color3.fromRGB(66, 73, 96), OutdoorAmbient = Color3.fromRGB(82, 92, 122), ColorShift_Top = Color3.fromRGB(110, 125, 170), EnvironmentSpecularScale = 1,
 		},
 	}
 	for _, e in Lighting:GetChildren() do
@@ -145,6 +145,11 @@ local function play()
 	end
 	-- The cloud layer is the dearest thing in the picture: phones never draw it here, the chase drops it.
 	local small = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	-- Soft lighting works a moving lamp out only every half second or so: at 120 mph the car drives
+	-- into its own old headlight and the whole picture pulses. Realistic does not (and makes the paint
+	-- metal), but a running game may not switch the style, only Studio can. Under Soft the loaner's
+	-- headlights are therefore held down (below, `heads`).
+	local realistic = Lighting.LightingStyle == Enum.LightingStyle.Realistic
 	local sky = workspace.Terrain:FindFirstChildOfClass("Clouds")
 	if sky then
 		NIGHT[sky] = { Enabled = sky.Enabled and not small }
@@ -191,7 +196,32 @@ local function play()
 			master.Volume += (loudness * duck - master.Volume) * math.min(dt * 9, 1)
 		end
 	end)
+	-- The server's own clock keeps arriving (Server/DayNight), and between our render step and the
+	-- picture a frame of its daylight used to get through: in the daytime the whole film strobed.
+	-- So whatever it writes is put back the moment it lands.
+	local guards: { RBXScriptConnection } = {}
+	local function same(a: any, b: any): boolean
+		if typeof(a) == "number" then
+			return math.abs(a - b) < 1e-3
+		elseif typeof(a) == "Color3" then
+			return math.abs(a.R - b.R) + math.abs(a.G - b.G) + math.abs(a.B - b.B) < 4e-3
+		end
+		return a == b
+	end
+	for thing, look in NIGHT do
+		for key in look do
+			table.insert(guards, thing:GetPropertyChangedSignal(key):Connect(function()
+				if not same((thing :: any)[key], look[key]) then
+					(thing :: any)[key] = look[key]
+				end
+			end))
+		end
+	end
 	local function restore()
+		for _, guard in guards do
+			guard:Disconnect()
+		end
+		table.clear(guards)
 		RunService:UnbindFromRenderStep("PrologueStage")
 		for thing, look in day do
 			for key, value in look do
@@ -273,7 +303,7 @@ local function play()
 				return
 			end
 			bodywork.Color = look.body
-			lens.gain = look.gain or 1 -- a dark car is lit harder, as on any set
+			lens.gain = (look.gain or 1) * (if realistic then 1.9 else 1) -- a dark car is lit harder, as on any set; metal needs more to show
 			local k = rig.Paint.Tone
 			for _, p in car:GetDescendants() do
 				local skin = p:IsA("SurfaceAppearance") and p or nil
@@ -307,7 +337,7 @@ local function play()
 			for _, g in { { at = CFrame.new(0, 0.5, 1.6), color = Color3.fromRGB(255, 96, 80), power = 1 }, { at = CFrame.new(0, 0.9, 3.2), color = Color3.fromRGB(190, 205, 255), power = 1.3 } } do
 				local holder = Instance.new("Attachment")
 				local light = Instance.new("PointLight")
-				light.Color, light.Brightness, light.Range, light.Shadows, light.Enabled, light.Parent = g.color, g.power, 8, false, false, holder
+				light.Color, light.Brightness, light.Range, light.Shadows, light.Enabled, light.Parent = g.color, g.power * (if realistic then 0.18 else 1), 8, false, false, holder
 				holder.CFrame, holder.Parent = g.at, strip
 				table.insert(cabinGlow, light)
 			end
@@ -461,8 +491,25 @@ local function play()
 		}
 
 		-- Their headlights stay lamps, not floodlights: half a dozen of them sit right behind us.
+		local heads: { SpotLight } = {}
+		local headsNow = 1
 		local dim = task.spawn(function()
 			while true do
+				if not realistic then
+					-- Off while the film looks at the car from close by, one soft beam while driving.
+					if #heads == 0 or not heads[1].Parent then
+						table.clear(heads)
+						for _, d in car:GetDescendants() do
+							if d:IsA("SpotLight") and d.Parent and (d.Parent.Name == "RigLow" or d.Parent.Name == "RigHigh") then
+								table.insert(heads, d)
+							end
+						end
+					end
+					headsNow += ((if world.film then 0 else 1) - headsNow) * 0.45
+					for _, d in heads do
+						d.Brightness = if (d.Parent :: Instance).Name == "RigLow" then 1.5 * headsNow else 0
+					end
+				end
 				for _, c in world.cars do
 					if not c.beam then -- NightLights adds it the first time the car comes near
 						c.beam = c.model:FindFirstChild("NightBeam", true)
