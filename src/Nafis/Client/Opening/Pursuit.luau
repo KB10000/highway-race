@@ -78,6 +78,7 @@ function Pursuit.Run(ctx: any): any
 		local t = os.clock() - began
 		local heat = math.clamp(t / 110, 0, 1)
 		local speed = body.AssemblyLinearVelocity.Magnitude
+		local onward = body.AssemblyLinearVelocity:Dot(world:Dir(where.s)) -- backing up is not getting away
 
 		-------------------------------------------------------------- the road ahead
 		while nextRow < where.s + 1250 and not spikesAt and nextRow < M.plaza - 520 do
@@ -127,7 +128,7 @@ function Pursuit.Run(ctx: any): any
 			ctx.addCop(170)
 		end
 		-- Slow, and they stop following: one each side, one across the nose.
-		slowFor = if speed < 62 * STUDS then slowFor + dt else math.max(slowFor - dt * 3, 0)
+		slowFor = if onward < 62 * STUDS then slowFor + dt else math.max(slowFor - dt * 3, 0)
 		ctx.box(slowFor > 0.9 and not clean)
 		if not clean then
 			ctx.copGap(48 - 20 * heat)
@@ -296,7 +297,7 @@ function Pursuit.Run(ctx: any): any
 		for _, cop in ctx.cops do
 			near = near or math.abs(where.s - cop.s) < 34
 		end
-		if speed < 26 * STUDS and near and t > 4 then
+		if onward < 26 * STUDS and near and t > 4 then
 			boxed += dt
 			if boxed > 0.5 and boxed - dt <= 0.5 then
 				screen:Call("BOXED IN", RED)
