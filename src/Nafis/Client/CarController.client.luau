@@ -39,6 +39,9 @@ local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
 local CarSounds = require(script.Parent.CarSounds)
 local Transmission = require(ReplicatedStorage.Nafis.Transmission)
 local CarPhysicsMath = require(ReplicatedStorage.Nafis.CarPhysicsMath)
+local Rigs = require(ReplicatedStorage.Nafis:WaitForChild("Rigs"))
+local SimDrive = require(ReplicatedStorage.Nafis.Rigs:WaitForChild("SimDrive"))
+local Gearboxes = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Gearboxes"))
 local CrashMath = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("CrashMath"))
 local Keybinds = require(ReplicatedStorage.Shared.Keybinds)
 
@@ -89,6 +92,37 @@ type Stats = {
 	steerLag: number,
 	latAccel: number, -- studs/s^2: cornering grip limit (yaw rate <= latAccel / speed)
 }
+
+-- Detailed cars (rig.Drive): engine, coasting and brakes from their own spec sheet and gearbox.
+-- Everything else about them, steering included, is the same as every other car.
+type Sim = { car: any, data: any, accel: number, top: number, idle: number }
+local function makeSim(car: Model, stats: Stats): Sim?
+	local rig = Rigs.Get(car)
+	local data = rig and rig.Drive
+	if not data then
+		return nil
+	end
+	local id = car:GetAttribute("VehicleId")
+	local real = CarConfig.GetVehicle(id).Real
+	local box = Gearboxes.Get(id)
+	local gears = {}
+	for i = 1, #box.Ratios do
+		gears[i] = Units.MphToStudsPerSecond(Gearboxes.TopMph(box, i))
+	end
+	local mph = Units.MphToStudsPerSecond(1)
+	local shift = if box.Kind == "Manual" then 0.14 else 0.05
+	-- Engine upgrades and tunes shorten the 0-60 they are fitted to.
+	local tuned = stats.accel / Units.MphToStudsPerSecond(CarConfig.GetVehicle(id).AccelMph)
+	local idle = box.Idle / box.Redline
+	gears[#gears] = math.max(gears[#gears], stats.maxSpeed * 1.04) -- Transmission stretches the last gear too
+	return {
+		car = SimDrive.fit(gears, stats.maxSpeed, real.ZeroTo60 / tuned, 60 * mph, data.Turbo, idle, shift, data.Grip * tuned * mph, data.Punch),
+		data = data,
+		accel = stats.accel,
+		top = stats.maxSpeed,
+		idle = idle,
+	}
+end
 
 -- The car's handling with its Engine / Grip upgrades (UpgEngine / UpgGrip attributes).
 local function makeStats(car: Model): Stats
@@ -277,6 +311,7 @@ type Active = {
 	speed: number,
 	lastCrash: number,
 	lastScrape: number,
+	sim: any, -- detailed cars only (makeSim)
 	brakeLevel: number, -- 0..1, the brake force ramping in (smooth braking)
 	brakeHeld: number, -- seconds the brake has been held (ABS pulse after a while)
 	connections: { RBXScriptConnection },
@@ -1151,6 +1186,7 @@ local function startDriving(humanoid: Humanoid, seat: VehicleSeat)
 		turn = turn,
 		humanoid = humanoid,
 		stats = makeStats(car),
+		sim = makeSim(car, makeStats(car)),
 		gearbox = Transmission.new(preferredMode, car:GetAttribute("VehicleId")),
 		speed = 0,
 		lastCrash = 0,
@@ -1200,6 +1236,7 @@ local function startDriving(humanoid: Humanoid, seat: VehicleSeat)
 			current.connections,
 			car:GetAttributeChangedSignal(attr):Connect(function()
 				current.stats = makeStats(car)
+				current.sim = makeSim(car, current.stats)
 			end)
 		)
 	end
@@ -1518,7 +1555,20 @@ local function step(dt: number)
 		if speed < 0 then
 			speed = math.min(speed + stats.brake * dt, 0)
 		elseif speed < gearTop then
-			speed = math.min(speed + stats.accel * pull * (1 - 0.35 * speed / stats.maxSpeed) * throttle * dt, gearTop)
+			local gain = stats.accel * pull * (1 - 0.35 * speed / stats.maxSpeed) * throttle
+			local sim = current.sim
+			if sim and gearTop > 0 then
+				-- Nitro and slipstream: a stronger engine and thinner air (stats carry their boost).
+				local boost = stats.accel / sim.accel
+				local box = current.gearbox
+				local cut = 1
+				if now < box.shiftUntil then
+					cut = 1 - 0.9 * math.sin(math.pi * math.clamp((now - box.shiftedAt) / math.max(box.shiftUntil - box.shiftedAt, 0.01), 0, 1))
+				end
+				local force = math.min(SimDrive.pull(sim.car, speed, gearTop, sim.idle, throttle) * boost, sim.car.grip * math.min(boost, 1.4))
+				gain = force * cut - SimDrive.resist(sim.car, speed * sim.top / stats.maxSpeed)
+			end
+			speed = math.clamp(speed + gain * dt, 0, gearTop)
 		else
 			-- On the rev limiter in this gear: hold speed (shift up to go faster).
 			speed = math.max(speed - stats.coast * 0.5 * dt, gearTop * 0.99)
@@ -1536,7 +1586,11 @@ local function step(dt: number)
 				absWorking = true
 				abs = 1 - ABS_DEPTH * (0.5 + 0.5 * math.sin(now * math.pi * 2 * ABS_HZ))
 			end
-			local force = stats.brake * bite * atSpeed * abs * current.brakeLevel * -throttle
+			local strength = stats.brake
+			if current.sim then
+				strength = Units.MphToStudsPerSecond(current.sim.data.Brake) * stats.brake / Units.MphToStudsPerSecond(CarConfig.GetVehicle(current.car:GetAttribute("VehicleId")).BrakeMph)
+			end
+			local force = strength * bite * atSpeed * abs * current.brakeLevel * -throttle
 			speed = math.max(speed - force * dt, 0)
 			current.car:SetAttribute("BrakeLoad", current.brakeLevel * atSpeed)
 		else
@@ -1545,7 +1599,13 @@ local function step(dt: number)
 	elseif speed > 0 then
 		-- Engine braking: lifting off high in the revs slows the car a little more.
 		local revs = Transmission.RpmFraction(current.gearbox)
-		speed = math.max(speed - stats.coast * (1 + ENGINE_BRAKE * revs) * dt, 0)
+		if current.sim then
+			local top = if gearTop > 0 then gearTop else stats.maxSpeed
+			local engine = if gearTop > 0 then Units.MphToStudsPerSecond(current.sim.data.EngineBrake) else 0
+			speed = math.max(speed - SimDrive.coast(current.sim.car, speed, top, engine) * dt, 0)
+		else
+			speed = math.max(speed - stats.coast * (1 + ENGINE_BRAKE * revs) * dt, 0)
+		end
 	else
 		speed = math.min(speed + stats.coast * dt, 0)
 	end

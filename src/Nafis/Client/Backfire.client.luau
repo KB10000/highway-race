@@ -17,6 +17,8 @@ local CarSounds = require(script.Parent:WaitForChild("CarSounds"))
 local NoiseEvents = require(ReplicatedStorage.Shared.NoiseEvents)
 local Tuning = require(ReplicatedStorage.Nafis.Tuning)
 local Units = Contract.Units
+local Rigs = require(ReplicatedStorage.Nafis:WaitForChild("Rigs"))
+local RigExhaust = require(script.Parent:WaitForChild("Rig"):WaitForChild("RigExhaust")) :: any
 
 local player = Players.LocalPlayer
 
@@ -62,11 +64,13 @@ local function nitroColors(car: Model): (ColorSequence, Color3)
 end
 local lastVariant: any = nil
 
-type Rig = { car: Model, tips: { Attachment }, emitters: { ParticleEmitter }, lights: { PointLight } }
+type Rig = { pipes: any?, car: Model, tips: { Attachment }, emitters: { ParticleEmitter }, lights: { PointLight } }
 
 local rig: Rig? = nil
 local lastThrottle = 0
 local lastBurst = 0
+local lastShift: any = nil
+local lastCrack = 0
 
 local function ownCar(): Model?
 	for _, car in CollectionService:GetTagged(Contract.Tags.PlayerCar) do
@@ -85,7 +89,7 @@ end
 local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
 local function flamesAllowed(car: Model): boolean
 	local engine = CarConfig.GetVehicle(car:GetAttribute("VehicleId")).Engine
-	return engine == "V10" or engine == "V12"
+	return engine == "V10" or engine == "V12" or Rigs.Get(car) ~= nil
 end
 
 -- Chance of a flame burst on lift-off: the car's factory crackle, raised by the tuned pops.
@@ -107,11 +111,24 @@ local function buildRig(car: Model): Rig
 	local rear = extents.Z / 2 - 0.1
 	local y = TIP_HEIGHT - body.Size.Y / 2 - 0.05
 	local xs = if isBigEngine(car) then { -1.6, 1.6 } else { 1.4 }
-	local built: Rig = { car = car, tips = {}, emitters = {}, lights = {} }
+	-- Detailed cars name their pipes (rig.Exhaust) and have their own flames (Rig/RigExhaust).
+	local detail = Rigs.Get(car)
+	local anchor = detail and detail.Exhaust and car:FindFirstChild(detail.Anchor.Part)
+	local spots: { Vector3 } = {}
 	for _, x in xs do
+		table.insert(spots, Vector3.new(x, y, rear))
+	end
+	if detail and anchor and anchor:IsA("BasePart") then
+		spots = {}
+		for _, at in detail.Exhaust.Tips do
+			table.insert(spots, body.CFrame:PointToObjectSpace(anchor.CFrame:PointToWorldSpace(at - detail.Anchor.At)))
+		end
+	end
+	local built: Rig = { car = car, tips = {}, emitters = {}, lights = {} }
+	for _, spot in spots do
 		local tip = Instance.new("Attachment")
 		tip.Name = "ExhaustTip"
-		tip.Position = Vector3.new(x, y, rear)
+		tip.Position = spot
 		tip.Parent = body
 
 		local flame = Instance.new("ParticleEmitter")
@@ -147,6 +164,9 @@ local function buildRig(car: Model): Rig
 		table.insert(built.emitters, flame)
 		table.insert(built.lights, light)
 	end
+	if detail then
+		built.pipes = RigExhaust.new(car, detail)
+	end
 	return built
 end
 
@@ -155,11 +175,18 @@ local function destroyRig()
 		for _, tip in rig.tips do
 			tip:Destroy()
 		end
+		if rig.pipes then
+			RigExhaust.Destroy(rig.pipes)
+		end
 		rig = nil
 	end
 end
 
 local function pop(current: Rig, strength: number)
+	if current.pipes then
+		RigExhaust.Fire(current.pipes, strength)
+		return
+	end
 	for i, emitter in current.emitters do
 		if emitter.Parent then
 			emitter:Emit(math.floor(4 + 6 * strength))
@@ -239,6 +266,16 @@ game:GetService("RunService").Heartbeat:Connect(function()
 		end
 	end
 	lastThrottle = throttle
+	-- Detailed cars crack on a hard upshift: the ignition cut lights what is left in the pipes.
+	local shifted = car:GetAttribute("ShiftedAt")
+	if current.pipes and shifted ~= lastShift then
+		if lastShift ~= nil and throttle > 0.6 and (tonumber(car:GetAttribute("RpmFraction")) or 0) > 0.6 and now - lastCrack > 0.5 then
+			lastCrack = now
+			RigExhaust.Fire(current.pipes, 0.7)
+			CarSounds.FlameShot(current.tips[1])
+		end
+	end
+	lastShift = shifted
 end)
 
 -- Flame kits: rigs for other players' cars too (built on their first flame).
@@ -274,6 +311,10 @@ local function kitFlame(current: Rig, car: Model, strength: number)
 	local size = math.clamp(tonumber(car:GetAttribute("FlameSize")) or 0.5, 0, 1)
 	local color = kitColors[car:GetAttribute("FlameColor") :: any] or kitColors.Classic
 	local nitro = car:GetAttribute("NitroActive") == true
+	if current.pipes then
+		RigExhaust.Fire(current.pipes, strength, if car:GetAttribute("FlameColor") ~= nil then color else nil, size - 0.5, length - 0.4)
+		return
+	end
 	local s = 0.5 + 1.6 * size
 	for i, emitter in current.emitters do
 		if emitter.Parent then

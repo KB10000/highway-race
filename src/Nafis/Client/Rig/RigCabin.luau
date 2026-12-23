@@ -50,7 +50,7 @@ function M.Next()
 end
 
 function M.new(car: Model, rig: any, holder: BasePart)
-	local self = setmetatable({ Car = car, Rig = rig, Holder = holder, Lights = {}, Dim = {}, Night = 0, T = 0 }, M) :: any
+	local self = setmetatable({ Car = car, Rig = rig, Lights = {}, Dim = {}, Night = 0, T = 0 }, M) :: any
 	for _, g in rig.Cockpit.Glow do
 		local a = Instance.new("Attachment")
 		a.Name, a.Position, a.Parent = "RigGlow", g.At, holder
@@ -76,15 +76,11 @@ function M.new(car: Model, rig: any, holder: BasePart)
 	return self
 end
 
--- Is the camera in the cabin?
+-- Is the player looking from inside? (The view chosen in CarCamera: where the camera stands is
+-- a frame behind the car, metres off at speed.)
 function M:Inside(): boolean
-	local box = self.Rig.Cockpit.Inside
-	local camera = workspace.CurrentCamera
-	if not box or not camera then
-		return true
-	end
-	local p = self.Holder.CFrame:PointToObjectSpace(camera.CFrame.Position)
-	return p.X > box.Min.X and p.X < box.Max.X and p.Y > box.Min.Y and p.Y < box.Max.Y and p.Z > box.Min.Z and p.Z < box.Max.Z
+	local view = Players.LocalPlayer:GetAttribute("CarView")
+	return view == "FirstPerson" or view == "Dashboard"
 end
 
 function M:Update(dt: number, isNight: boolean, active: boolean, amount: number)

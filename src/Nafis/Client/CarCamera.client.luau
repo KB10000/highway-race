@@ -40,6 +40,8 @@ type State = {
 	heading: CFrame, -- smoothed yaw, outside views only
 	dip: number, -- smoothed brake load (CarController's BrakeLoad): the nose dips under braking
 	boost: number, -- 0..1, smoothed: nitro burning
+	cockpitFov: number?, -- detailed cars: the first-person view's own field of view
+	bend: number?, -- ... and how far it has turned into the bend (radians)
 }
 
 local BRAKE_DIP = 2.2 -- studs the chase view's focus drops at full brake load
@@ -59,6 +61,15 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	if input.UserInputType == Enum.UserInputType.MouseButton2 and not processed and state then
 		lookDragging = true
 		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCurrentPosition
+	end
+end)
+-- Mouse wheel in a detailed car's first person: field of view (LocalPlayer "CockpitFov").
+UserInputService.InputChanged:Connect(function(input, processed)
+	local rig = state and Rigs.Get(state.car)
+	if input.UserInputType == Enum.UserInputType.MouseWheel and not processed and rig and C.Modes[modeIndex] == "FirstPerson" then
+		local V = rig.Cockpit.View
+		local now = tonumber(player:GetAttribute("CockpitFov")) or V.Fov
+		player:SetAttribute("CockpitFov", math.clamp(now - input.Position.Z * 2, V.Min, V.Max))
 	end
 end)
 UserInputService.InputEnded:Connect(function(input)
@@ -113,6 +124,12 @@ local function cabinGlass(car: Model, inside: boolean)
 			local pane = car:FindFirstChild(name)
 			if pane and pane:IsA("BasePart") then
 				pane.LocalTransparencyModifier = if inside then 0.8 else 0
+				-- Roblox's Glass hides every see-through thing behind it (mirrors, smoke, flames),
+				-- so from inside the windows are plain clear panes.
+				local material = if inside then Enum.Material.SmoothPlastic else Enum.Material.Glass
+				if pane.Material ~= material then
+					pane.Material = material
+				end
 			end
 		end
 		return
@@ -175,20 +192,41 @@ local function update(dt: number)
 		+ C.AccelFov * math.max(accelRatio, 0)
 		- C.BrakeFov * math.max(-accelRatio, 0)
 	current.fov = lerp(current.fov, targetFov, smoothing(4, dt))
-	camera.FieldOfView = current.fov
+	-- Detailed cars, first person: a steady view (rig.Cockpit.View), wide as the player likes it.
+	local rigView = Rigs.Get(current.car)
+	local view1p = if rigView and currentMode() == "FirstPerson" then rigView.Cockpit.View else nil
+	if view1p then
+		local wanted = math.clamp(tonumber(player:GetAttribute("CockpitFov")) or view1p.Fov, view1p.Min, view1p.Max)
+			+ view1p.SpeedFov * speedRatio
+			+ view1p.NitroFov * boost
+			+ view1p.AccelFov * math.max(accelRatio, 0)
+			- view1p.BrakeFov * math.max(-accelRatio, 0)
+		current.cockpitFov = lerp(current.cockpitFov or wanted, wanted, smoothing(6, dt))
+		camera.FieldOfView = current.cockpitFov :: number
+	else
+		current.cockpitFov = nil
+		camera.FieldOfView = current.fov
+	end
 
 	-- Lean into turns, more at speed.
 	local yawRate = body.AssemblyAngularVelocity.Y
+	if view1p then
+		local most = math.rad(view1p.BendMaxDeg)
+		current.bend = lerp(current.bend or 0, math.clamp(yawRate * view1p.IntoBend, -most, most), smoothing(4, dt))
+	end
 	local targetRoll = math.clamp(-yawRate * C.RollPerYaw, -C.MaxRollDegrees, C.MaxRollDegrees)
 		* (0.35 + 0.65 * speedRatio)
 	current.roll = lerp(current.roll, targetRoll, smoothing(6, dt))
 
 	-- Speed shake, growing with the square of speed.
 	local t = os.clock()
-	local shakeAmount = C.ShakeAtTopSpeed * speedRatio * speedRatio + C.NitroShake * boost
+	local shakeAmount = (C.ShakeAtTopSpeed * speedRatio * speedRatio + C.NitroShake * boost) * (if view1p then view1p.Shake else 1)
 	local shake = Vector3.new(math.noise(t * 9, 0.37) * shakeAmount, math.noise(t * 11, 7.13) * shakeAmount, 0)
 
 	local mode = currentMode()
+	if player:GetAttribute("CarView") ~= mode then
+		player:SetAttribute("CarView", mode) -- the HUD makes room in first person (CockpitHud)
+	end
 	local cframe: CFrame
 	if mode == "Chase" or mode == "Outside" then
 		local view = if mode == "Chase" then C.Chase else C.Outside
@@ -273,12 +311,12 @@ local function update(dt: number)
 		end
 		cframe = CFrame.lookAt(Vector3.zero, forward) + eye
 		-- Free look: turn the head (left / right, up / down).
-		cframe *= CFrame.Angles(0, lookYaw, 0) * CFrame.Angles(pitch + lookPitch, 0, 0)
+		cframe *= CFrame.Angles(0, lookYaw + (if view1p then current.bend or 0 else 0), 0) * CFrame.Angles(pitch + lookPitch, 0, 0)
 		setCharacterHidden(true, mode == "FirstPerson")
 	end
 
 	cabinGlass(current.car, mode == "Dashboard" or mode == "FirstPerson")
-	camera.CFrame = cframe * CFrame.new(shake) * CFrame.Angles(0, 0, math.rad(current.roll))
+	camera.CFrame = cframe * CFrame.new(shake) * CFrame.Angles(0, 0, math.rad(current.roll * (if view1p then view1p.Roll else 1)))
 end
 
 local function onToggle(_actionName: string, inputState: Enum.UserInputState)

@@ -25,6 +25,7 @@ local RigLights = require(Parts:WaitForChild("RigLights")) :: any
 local RigCluster = require(Parts:WaitForChild("RigCluster")) :: any
 local RigScreen = require(Parts:WaitForChild("RigScreen")) :: any
 local RigCabin = require(Parts:WaitForChild("RigCabin")) :: any
+local RigMirrors = require(Parts:WaitForChild("RigMirrors")) :: any
 
 local B = CarConfig.BodyMotion
 local player = Players.LocalPlayer
@@ -123,6 +124,7 @@ local function remove(car: Model)
 	end
 	if state.cockpit then
 		state.cockpit.cabin:Destroy()
+		state.cockpit.mirrors:Destroy()
 		for _, screen in state.cockpit.screens do
 			screen.Gui:Destroy()
 		end
@@ -343,6 +345,7 @@ local function cockpit(state: State, dt: number, seated: boolean)
 	if not seated then
 		if state.cockpit then
 			state.cockpit.cabin:Destroy()
+			state.cockpit.mirrors:Destroy()
 			for _, screen in state.cockpit.screens do
 				screen.Gui:Destroy()
 			end
@@ -357,6 +360,7 @@ local function cockpit(state: State, dt: number, seated: boolean)
 		end
 		state.cockpit = {
 			cabin = RigCabin.new(car, rig, state.carriers.Frame.part),
+			mirrors = RigMirrors.new(car, rig, state.carriers.Frame.part),
 			screens = {
 				RigCluster.new(cluster, (Enum.NormalId :: any)[C.ClusterFace]),
 				RigScreen.new(screen, (Enum.NormalId :: any)[C.ScreenFace]),
@@ -397,6 +401,7 @@ local function cockpit(state: State, dt: number, seated: boolean)
 	end
 
 	local panel = state.cockpit
+	panel.mirrors:Update(panel.cabin:Inside(), panel.cabin.Night)
 	panel.t += dt
 	if panel.t < COCKPIT_RATE then
 		return

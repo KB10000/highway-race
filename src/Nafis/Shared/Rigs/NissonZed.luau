@@ -101,9 +101,23 @@ return {
 		Reverse = { At = Vector3.new(1.9, 2.8, 9.4), Dir = Vector3.new(0, -0.3, 1), Range = 18, Angle = 90, Brightness = 1.4, Colour = rgb(255, 255, 250) },
 	},
 
+	-- Straight-line driving (Rigs/SimDrive), from the car's own spec sheet and gearbox. Mph per second.
+	Drive = { Turbo = true, Grip = 24, Punch = 1.5, EngineBrake = 2, Brake = 55 },
+
+	-- Glass of each mirror: place, the way it faces, size, and where it looks (back along the car).
+	Mirrors = {
+		{ Main = true, At = Vector3.new(-0.048, 4.562, -0.396), Normal = Vector3.new(-0.32, -0.06, 0.94), Size = Vector2.new(0.87, 0.215), Look = Vector3.new(0, -0.03, 1), Fov = 24, Round = 0.35 },
+		{ At = Vector3.new(-3.57, 3.88, -0.39), Normal = Vector3.new(0.375, 0, 0.927), Size = Vector2.new(0.6, 0.48), Look = Vector3.new(-0.2, -0.07, 1), Fov = 34, Round = 0.25 },
+		{ At = Vector3.new(3.57, 3.88, -0.39), Normal = Vector3.new(-0.375, 0, 0.927), Size = Vector2.new(0.6, 0.48), Look = Vector3.new(0.2, -0.07, 1), Fov = 34, Round = 0.25 },
+	},
+	Exhaust = { Tips = { Vector3.new(-1.7, 1.3, 8.5), Vector3.new(1.7, 1.3, 8.5) }, Radius = 0.24 },
+
 	Cockpit = {
 		Eye = Vector3.new(-1.46, 4.28, 1.35), -- first person: the driver's eyes
 		EyePitch = -6,
+		-- First person: steady and clear. The view barely zooms with speed, leans or shakes, and
+		-- turns a little into the bend. The mouse wheel changes Fov between Min and Max.
+		View = { Fov = 66, Min = 50, Max = 85, SpeedFov = 5, NitroFov = 4, AccelFov = 1.5, BrakeFov = 1.5, Roll = 0.2, Shake = 0.2, IntoBend = 0.13, BendMaxDeg = 9 },
 		Dash = Vector3.new(0, 4.35, 0.3), -- the dashboard view
 		Cluster = "ClusterDisplay",
 		ClusterFace = "Back",
@@ -128,7 +142,6 @@ return {
 			{ At = Vector3.new(-2.2, 3, 0.6), Range = 4, Brightness = 1.1, Ambient = true },
 			{ At = Vector3.new(2.2, 3, 0.6), Range = 4, Brightness = 1.1, Ambient = true },
 		},
-		Inside = { Min = Vector3.new(-3, 1.5, -3), Max = Vector3.new(3, 6, 4) }, -- the cabin
 		NightDim = { MirrorGlass_L = 0.25, MirrorGlass_R = 0.25 }, -- mirrors go dark with the street
 	},
 }
