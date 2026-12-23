@@ -55,7 +55,7 @@ function Timeline.Path(keys: { { any } }, t: number): Vector3
 end
 
 function Timeline.new(speed: { { number } }?)
-	local self = setmetatable({ shots = {} :: { Shot }, cues = {} :: { Cue }, speed = speed or { { 0, 1 } }, story = { 0 }, t = 0, skipped = false, playing = false }, Timeline) :: any
+	local self = setmetatable({ shots = {} :: { Shot }, cues = {} :: { Cue }, cuts = {} :: { { number } }, speed = speed or { { 0, 1 } }, story = { 0 }, t = 0, skipped = false, playing = false }, Timeline) :: any
 	return self
 end
 
@@ -69,6 +69,15 @@ end
 -- `always`: also runs when the film is skipped past it (things later scenes need).
 function Timeline:Cue(at: number, fn: () -> (), always: boolean?)
 	table.insert(self.cues, { at = at, fn = fn, done = false, always = always == true })
+end
+
+-- Leaves out everything from `from` to `to`: the film steps over it in one frame, and cues inside do
+-- not run (unless `always`). For a shorter version of the same film; cut its music at the same places.
+function Timeline:Cut(from: number, to: number)
+	table.insert(self.cuts, { from, to })
+	table.sort(self.cuts, function(a, b)
+		return a[1] < b[1]
+	end)
 end
 
 function Timeline:Speed(t: number): number
@@ -126,7 +135,19 @@ function Timeline:Play(length: number, onFrame: (number, number, Shot?, number, 
 				began = os.clock() - hold
 			end
 		end
-		local t = math.min(os.clock() - began, length)
+		local t = os.clock() - began
+		for _, cut in self.cuts do
+			if t >= cut[1] and t < cut[2] then
+				began -= cut[2] - cut[1]
+				t += cut[2] - cut[1]
+				for _, cue in self.cues do
+					if not cue.always and cue.at >= cut[1] and cue.at < cut[2] then
+						cue.done = true
+					end
+				end
+			end
+		end
+		t = math.min(t, length)
 		self.t = t
 		for _, cue in self.cues do
 			if not cue.done and cue.at <= t then

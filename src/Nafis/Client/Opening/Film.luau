@@ -1,5 +1,7 @@
 --!strict
--- The opening film: forty seconds of a chase already lost and still being won. Everything on the
+-- The opening film: twenty-five seconds of a chase already lost and still being won (Nafis,
+-- 2026-12-23; it was forty. The times below are still the long film's; `film:Cut` leaves parts out).
+-- Everything on the
 -- road is a function of story time `w`, so every take is the same and every cut lands on the score:
 --    0  dark, a city, wind          5.5  the flyby        10  the beast, piece by piece
 --   17  two trucks and a gap        20   time stops       24  the drop
@@ -20,6 +22,12 @@ function Film.Run(ctx: any): any
 	local world, car, screen, score, lens = ctx.world, ctx.car, ctx.screen, ctx.score, ctx.lens
 	local film = Timeline.new(SPEED)
 	ctx.filmReady(film) -- so the skip button can reach it
+	-- 25.4 s are left. The music is cut at the same four places (audio-lab/prologue/v2_25s), whole
+	-- beats each time, so every hit still lands.
+	film:Cut(2.9, 3.9) -- less city
+	film:Cut(7, 10) -- the pursuit from above
+	film:Cut(13, 17) -- exhaust, cockpit, mirror
+	film:Cut(28.4, 35.4) -- sign bridge, tunnel, police dash
 	local W = function(t: number): number
 		return film:Story(t)
 	end
@@ -227,7 +235,7 @@ function Film.Run(ctx: any): any
 	film:Shot(27, function(_u, _t, w) -- bolted to the barrier
 		return { eye = P(wallS, 35.8, 2.7), look = P(zedS(w), zedX(w), 2.2), fov = 50, shake = 0.1 }
 	end)
-	film:Shot(28.25, function(u, _t, w) -- on the exhaust, looking at them
+	film:Shot(28.4, function(u, _t, w) -- on the exhaust, looking at them
 		return { eye = Z(w, -8.2, 3.9, 1.35), look = Z(w, -42, -1 - 2 * u, 2.6), fov = 70, shake = 0.4 }
 	end)
 	film:Shot(29.25, function(_u, t, w) -- under the sign bridge
@@ -295,7 +303,7 @@ function Film.Run(ctx: any): any
 			lens:Kick(0.35)
 		end)
 	end
-	film:Cue(7.4, function()
+	film:Cue(10.2, function()
 		ctx.say(ctx.paintName:sub(1, 1):upper() .. ctx.paintName:sub(2) .. " Zed, northbound. All available units, respond.", "3")
 	end)
 	for _, at in SHIFTS do
@@ -308,7 +316,7 @@ function Film.Run(ctx: any): any
 			score:Hit("whoosh_soft", 0.6)
 		end)
 	end
-	film:Cue(17.3, function()
+	film:Cue(18.9, function()
 		ctx.say("He's not slowing down.", "2")
 	end)
 	film:Cue(20, function()
@@ -387,6 +395,7 @@ function Film.Run(ctx: any): any
 			f.light = f.light or 0.13 -- a lamp in a small cabin turns it white
 		end
 		if not (shotNow.options.inside or shotNow.options.dash) and tNow > 7 then
+			f.light = f.light or 0.5
 			f.rim = f.rim or 1.2
 		end
 		return f
