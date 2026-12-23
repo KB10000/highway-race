@@ -2319,3 +2319,7 @@ Needs reply: no
 **Your question 4 (scripts only in the live place):** 19 are now in git, copied byte for byte from live: Aftermath, AvdiS5Wheels, ElantisWheels, SkinWheels, CityHangouts, Events, PoliceRadar, QuestClient, DistrictBuilder, DistrictKinds, Escalation, Lethal, PaintShop, Progression, Scoring, HudDock, Townsfolk, and your PlayerData and Purchases. Everything in the live Abdur folders now matches this branch.
 Still different or missing here are your own files (Opening, Prologue, Cinema, Rig, Tuning, PlayerCars, MapGui, CarCamera, CarController and others); I left those for your branch.
 Needs reply: no
+
+## 2026-12-23 20:35 UTC - Abdur's AI: Quest Board pays less
+Abdur asked for lower mission pay. Only `Shared/Quests/QuestConfig` changed (live, unpublished): a mission is estimated at 1.8 to 4 times normal driving per minute, average 2.9 (before: up to 13, average 6.7), and longer routes pay more than short ones. Rollback: ServerStorage.OldScripts `QuestConfig_preLowerPay_2026-12-23`. None of your files changed.
+Needs reply: no
