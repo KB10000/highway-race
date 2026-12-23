@@ -17,7 +17,7 @@ end
 function Lens.new(name: string)
 	local dof = Instance.new("DepthOfFieldEffect")
 	dof.Name, dof.Enabled, dof.FarIntensity, dof.NearIntensity, dof.InFocusRadius, dof.Parent = "CinemaFocus", false, 0, 0, 12, Lighting
-	local self = setmetatable({ name = name, dof = dof, frame = nil, kick = 0, source = nil, fill = nil }, Lens) :: any
+	local self = setmetatable({ name = name, dof = dof, frame = nil, gain = 1, kick = 0, source = nil, fill = nil }, Lens) :: any
 	-- A soft lamp beside the camera, as on any film set: shape for whatever is close, never a source you notice.
 	local stand = Instance.new("Part")
 	stand.Name, stand.Size, stand.Transparency, stand.Anchored = "CinemaFill", Vector3.one * 0.2, 1, true
@@ -69,8 +69,8 @@ function Lens:Look(f: any, dt: number)
 	)
 	camera.CameraType, camera.CFrame, camera.FieldOfView = Enum.CameraType.Scriptable, cf, f.fov or 50
 	self.stand.CFrame = cf * CFrame.new(-2.5, 2, 0)
-	self.lamp.Brightness = f.light or 0.28
-	self.rim.Brightness = f.rim or 0
+	self.lamp.Brightness = (f.light or 0.28) * self.gain
+	self.rim.Brightness = (f.rim or 0) * self.gain
 	if f.rim then
 		local away = (f.look - f.eye) * Vector3.new(1, 0, 1)
 		local at = f.look + (if away.Magnitude > 0.1 then away.Unit else Vector3.zAxis) * 9 + Vector3.new(0, 9, 0)

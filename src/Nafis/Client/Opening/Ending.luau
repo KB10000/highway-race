@@ -12,7 +12,7 @@ local Ending = {}
 
 -- How much of a camera move is spoiled by something standing between it and the car (0 = clean).
 -- The place is wherever the player was caught, so every move is checked before it is chosen.
-local function spoiled(ctx: any, eyeAt: (number) -> Vector3, lookAt: Vector3): number
+local function spoiled(ctx: any, eyeAt: (number) -> Vector3, lookAt: Vector3, cars: { Vector3 }): number
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	local skip: { Instance } = { ctx.car, ctx.world.folder }
@@ -26,6 +26,11 @@ local function spoiled(ctx: any, eyeAt: (number) -> Vector3, lookAt: Vector3): n
 	local bad = 0
 	for i = 0, 6 do
 		local eye = eyeAt(i / 6)
+		for _, at in cars do -- a police car parked on the lens
+			if (at - eye).Magnitude < 12 then
+				bad += 2
+			end
+		end
 		local hit = workspace:Raycast(lookAt, eye - lookAt, params)
 		if hit and hit.Instance.Transparency < 0.9 then
 			bad += 1
@@ -41,10 +46,10 @@ local function spoiled(ctx: any, eyeAt: (number) -> Vector3, lookAt: Vector3): n
 end
 
 -- The first clean one of several versions of a move, or the least bad.
-local function clearest(ctx: any, versions: { (number) -> Vector3 }, lookAt: Vector3): (number) -> Vector3
+local function clearest(ctx: any, versions: { (number) -> Vector3 }, lookAt: Vector3, cars: { Vector3 }): (number) -> Vector3
 	local best, least = versions[1], math.huge
 	for _, version in versions do
-		local bad = spoiled(ctx, version, lookAt)
+		local bad = spoiled(ctx, version, lookAt, cars)
 		if bad == 0 then
 			return version
 		elseif bad < least then
@@ -289,6 +294,20 @@ function Ending.Capture(ctx: any, result: any)
 			return P(11 - 5 * u, side * 8.4 * sx, 2.6 + 0.5 * u)
 		end)
 	end
+	for _, sx in { -1, 1 } do -- tight streets: close in, beside the car
+		for _, ahead in { 1, -1 } do
+			table.insert(lows, function(u: number): Vector3
+				return P((13 - 3 * u) * ahead, side * 9.5 * sx, 1.7)
+			end)
+		end
+	end
+	local parked: { Vector3 } = {}
+	for i in ctx.cops do
+		local a = arrive[i]
+		if a then
+			table.insert(parked, world:At(s + a.s, a.x, 2).Position)
+		end
+	end
 	for _, back in { -1, 1 } do
 		for _, wideOut in { 1, 0.4, 0 } do
 			table.insert(cranes, function(u: number): Vector3
@@ -300,7 +319,7 @@ function Ending.Capture(ctx: any, result: any)
 	table.insert(cranes, function(u: number): Vector3 -- nowhere to go but straight up
 		return P(-20 - 10 * u, side * 5, 6 + 56 * u * u)
 	end)
-	local low, flank, crane = clearest(ctx, lows, centre), clearest(ctx, sides, centre), clearest(ctx, cranes, centre)
+	local low, flank, crane = clearest(ctx, lows, centre, parked), clearest(ctx, sides, centre, parked), clearest(ctx, cranes, centre, {})
 	-- Low, wide: the car, and the headlights sliding in around it.
 	film:Shot(0, function(u)
 		return { rim = 1.4, eye = low(u), look = P(-2, 0, 3), fov = 50, shake = 0.22 }

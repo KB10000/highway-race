@@ -20,17 +20,29 @@ end
 
 -- `world`: the scene (World.At). `from`..`to`: the stretch of road it stands along, in studs.
 -- Returns { Stream(t), Destroy() }.
+-- Low graphics settings stop drawing about a thousand studs away: there the back rows stand nearer
+-- and smaller, which looks the same from the road.
+local function near(): boolean
+	local ok, level = pcall(function()
+		return (UserSettings():GetService("UserGameSettings") :: any).SavedQualityLevel.Value
+	end)
+	return SMALL or ok and level > 0 and level <= 4
+end
+
 function Skyline.Build(world: any, from: number, to: number): any
 	local m = Instance.new("Model")
 	m.Name = "FilmSkyline"
 	local rng = Random.new(77)
 
 	-- Towers in three rows, the tallest at the back; `side` 1 is the inside of the loop.
+	local shrink = if near() then 0.6 else 1
 	local function tower(s: number, x: number, wide: number, deep: number, high: number)
+		local k = if x > 760 then shrink else 1
+		x, wide, deep, high = x * k, wide * k, deep * k, high * k
 		local base = world:At(s, x, 0)
 		local shell = Color3.fromRGB(17, 21, 34):Lerp(Color3.fromRGB(28, 32, 48), rng:NextNumber())
 		part(m, Vector3.new(wide, high, deep), base * CFrame.new(0, high / 2 - 6, 0), shell, Enum.Material.SmoothPlastic)
-		local near = -math.sign(x) -- the side that looks at the road
+		local facing = -math.sign(x) -- the side that looks at the road
 		local floors = math.max(math.floor(high / 17), 3)
 		local tint = if rng:NextNumber() < 0.62 then WARM else COOL
 		for _ = 1, math.floor((8 + high / 24) * (if SMALL then 0.5 else 1)) do
@@ -38,13 +50,13 @@ function Skyline.Build(world: any, from: number, to: number): any
 			local color = (if rng:NextNumber() < 0.15 then WHITE else tint):Lerp(Color3.new(), rng:NextNumber(0.05, 0.5))
 			if rng:NextNumber() < 0.55 then
 				local long = rng:NextNumber(0.07, 0.34) * deep
-				part(m, Vector3.new(0.6, 3.2, long), base * CFrame.new(near * (wide / 2 + 0.3), y, rng:NextNumber(-0.5, 0.5) * (deep - long - 6)), color, Enum.Material.Neon)
+				part(m, Vector3.new(0.6, 3.2, long), base * CFrame.new(facing * (wide / 2 + 0.3), y, rng:NextNumber(-0.5, 0.5) * (deep - long - 6)), color, Enum.Material.Neon)
 			else -- facing back down the road, where the camera comes from
 				local long = rng:NextNumber(0.07, 0.34) * wide
 				part(m, Vector3.new(long, 3.2, 0.6), base * CFrame.new(rng:NextNumber(-0.5, 0.5) * (wide - long - 6), y, deep / 2 + 0.3), color, Enum.Material.Neon)
 			end
 		end
-		if high > 420 then
+		if high > 420 * k then
 			local crown = CROWNS[rng:NextInteger(1, #CROWNS)]
 			part(m, Vector3.new(wide + 1.5, 3, deep + 1.5), base * CFrame.new(0, high - 14, 0), crown, Enum.Material.Neon)
 			part(m, Vector3.new(3, 60, 3), base * CFrame.new(0, high + 22, 0), shell, Enum.Material.SmoothPlastic)

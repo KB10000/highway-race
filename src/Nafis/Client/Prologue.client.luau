@@ -39,12 +39,12 @@ local STUDS = Contract.Units.MphToStudsPerSecond(1)
 -- What the tutorial's Zed wears. Nafis picks the hero colour; until then it stays as it was.
 local HERO = "yellow"
 local DARK_RIMS, RED_CALIPERS = Color3.fromRGB(38, 39, 43), Color3.fromRGB(255, 40, 30)
-local PAINTS: { [string]: { body: Color3, rims: Color3?, calipers: Color3? } } = {
+local PAINTS: { [string]: { gain: number?, body: Color3, rims: Color3?, calipers: Color3? } } = {
 	yellow = { body = Color3.fromRGB(209, 168, 59) },
-	blue = { body = Color3.fromRGB(46, 60, 90), rims = DARK_RIMS, calipers = RED_CALIPERS },
-	red = { body = Color3.fromRGB(98, 24, 28), rims = DARK_RIMS, calipers = RED_CALIPERS },
-	grey = { body = Color3.fromRGB(88, 92, 96), rims = DARK_RIMS, calipers = RED_CALIPERS },
-	silver = { body = Color3.fromRGB(126, 130, 138), rims = DARK_RIMS, calipers = RED_CALIPERS },
+	blue = { gain = 2.4, body = Color3.fromRGB(58, 78, 122), rims = DARK_RIMS, calipers = RED_CALIPERS },
+	red = { gain = 2, body = Color3.fromRGB(128, 30, 34), rims = DARK_RIMS, calipers = RED_CALIPERS },
+	grey = { gain = 1.9, body = Color3.fromRGB(108, 112, 117), rims = DARK_RIMS, calipers = RED_CALIPERS },
+	silver = { gain = 1.3, body = Color3.fromRGB(136, 140, 148), rims = DARK_RIMS, calipers = RED_CALIPERS },
 }
 local KEEP = { Opening = true, DriveControls = true, TouchGui = true, RigMirror = true, ContextActionGui = true }
 
@@ -272,6 +272,7 @@ local function play()
 				return
 			end
 			bodywork.Color = look.body
+			lens.gain = look.gain or 1 -- a dark car is lit harder, as on any set
 			local k = rig.Paint.Tone
 			for _, p in car:GetDescendants() do
 				local skin = p:IsA("SurfaceAppearance") and p or nil
