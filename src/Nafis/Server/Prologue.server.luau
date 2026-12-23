@@ -1,0 +1,103 @@
+--!strict
+-- The opening for new players (Client/Prologue): a police chase that teaches cutting up, on a
+-- stretch of road of their own far from the map. Everything they see there (road, traffic, police)
+-- lives on their own client; the server only hands out the loaner car and a free stretch, and takes
+-- them back to the menu afterwards. It pays nothing, so there is nothing to cheat for.
+--   attributes on the player: PrologueOffer (brand new: play it instead of opening the menu),
+--   Prologue (in it now), PrologueAt (CFrame of the start), PrologueOver (just finished).
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Contract = require(ReplicatedStorage.Shared.Contract)
+local PlayerData = require(script.Parent.PlayerData)
+
+local ORIGIN = Vector3.new(40000, 600, 0) -- far outside the map and the beltway
+local SPACING = 1600 -- studs between two players' stretches
+local MAX_SECONDS = 20 * 60
+
+local remote = Instance.new("RemoteEvent")
+remote.Name = "Nafis_Prologue" -- client -> server: "Start" | "Done"
+remote.Parent = ReplicatedStorage.Nafis:WaitForChild("Remotes")
+
+local slots: { [number]: Player } = {}
+local slotOf: { [Player]: number } = {}
+local lastCall: { [Player]: number } = {}
+
+local function release(player: Player)
+	local slot = slotOf[player]
+	if slot then
+		slots[slot] = nil
+		slotOf[player] = nil
+	end
+	player:SetAttribute("Prologue", nil)
+	player:SetAttribute("PrologueAt", nil)
+end
+
+local function start(player: Player)
+	-- From the menu only (that is also where a new player starts), never out of a chase.
+	if slotOf[player] or not player:GetAttribute("InMenu") or Contract.IsWanted(player) or not PlayerData.Get(player) then
+		return
+	end
+	local slot = 1
+	while slots[slot] do
+		slot += 1
+	end
+	slots[slot], slotOf[player] = player, slot
+	player:SetAttribute("PrologueAt", CFrame.new(ORIGIN + Vector3.new(slot * SPACING, 0, 0)))
+	player:SetAttribute("PrologueOffer", nil)
+	player:SetAttribute("PrologueOver", nil)
+	player:SetAttribute("Prologue", true)
+	player:SetAttribute("InMenu", nil) -- Server/PlayerCars now spawns the loaner at PrologueAt
+	task.delay(MAX_SECONDS, function()
+		if slotOf[player] == slot and slots[slot] == player and player.Parent then
+			release(player)
+			player:SetAttribute("InMenu", true)
+			player:LoadCharacter()
+		end
+	end)
+end
+
+local function done(player: Player)
+	if not slotOf[player] then
+		return
+	end
+	release(player)
+	PlayerData.Update(player, function(data)
+		data.Settings.SeenTutorial = true
+	end)
+	player:SetAttribute("PrologueOver", true) -- the menu opens on the garage: they need a first car
+	player:SetAttribute("InMenu", true)
+	player:LoadCharacter() -- the loaner goes with the old character
+end
+
+remote.OnServerEvent:Connect(function(player: Player, action: any)
+	local now = os.clock()
+	if lastCall[player] and now - lastCall[player] < 1 then
+		return
+	end
+	lastCall[player] = now
+	if action == "Start" then
+		start(player)
+	elseif action == "Done" then
+		done(player)
+	end
+end)
+
+local function offer(player: Player)
+	local data = PlayerData.WaitForData(player)
+	if data and #data.OwnedCars == 0 and not data.Settings.SeenTutorial then
+		player:SetAttribute("PrologueOffer", true)
+	end
+	if player.Parent then
+		player:SetAttribute("PrologueChecked", true)
+	end
+end
+Players.PlayerAdded:Connect(offer)
+for _, player in Players:GetPlayers() do
+	task.spawn(offer, player)
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	release(player)
+	lastCall[player] = nil
+end)

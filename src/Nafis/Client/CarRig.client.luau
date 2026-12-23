@@ -25,6 +25,7 @@ local RigLights = require(Parts:WaitForChild("RigLights")) :: any
 local RigCluster = require(Parts:WaitForChild("RigCluster")) :: any
 local RigScreen = require(Parts:WaitForChild("RigScreen")) :: any
 local RigCabin = require(Parts:WaitForChild("RigCabin")) :: any
+local DriveHook = require(script.Parent:WaitForChild("DriveHook"))
 local RigMirrors = require(Parts:WaitForChild("RigMirrors")) :: any
 
 local B = CarConfig.BodyMotion
@@ -449,6 +450,9 @@ local function cockpit(state: State, dt: number, seated: boolean)
 end
 
 RunService:BindToRenderStep("NafisCarRig", Enum.RenderPriority.Camera.Value - 1, function(dt)
+	if DriveHook.frozen then
+		return -- a freeze frame: wheels, springs and dials hold too
+	end
 	if dt <= 0 then
 		return
 	end

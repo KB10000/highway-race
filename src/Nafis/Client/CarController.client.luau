@@ -41,6 +41,7 @@ local Transmission = require(ReplicatedStorage.Nafis.Transmission)
 local CarPhysicsMath = require(ReplicatedStorage.Nafis.CarPhysicsMath)
 local Rigs = require(ReplicatedStorage.Nafis:WaitForChild("Rigs"))
 local SimDrive = require(ReplicatedStorage.Nafis.Rigs:WaitForChild("SimDrive"))
+local DriveHook = require(script.Parent:WaitForChild("DriveHook"))
 local Gearboxes = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Gearboxes"))
 local CrashMath = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("CrashMath"))
 local Keybinds = require(ReplicatedStorage.Shared.Keybinds)
@@ -312,6 +313,7 @@ type Active = {
 	lastCrash: number,
 	lastScrape: number,
 	sim: any, -- detailed cars only (makeSim)
+	held: Vector3?, -- velocity kept while a scene has the car frozen (DriveHook)
 	brakeLevel: number, -- 0..1, the brake force ramping in (smooth braking)
 	brakeHeld: number, -- seconds the brake has been held (ABS pulse after a while)
 	connections: { RBXScriptConnection },
@@ -785,6 +787,12 @@ local function crash(current: Active, hit: BasePart, _keep: number, impactMph: n
 	local at = struckAt(current, hit, normal)
 	local into = current.body.CFrame:VectorToObjectSpace(normal)
 	local wrecked = mph >= CarConfig.Crash.WreckMph
+	local answer = DriveHook.onHit and DriveHook.onHit(mph)
+	if answer == "ignore" then
+		return
+	elseif answer == "wreck" then
+		wrecked = true
+	end
 	local police = carModelOf(hit)
 	local policeMode = police and CollectionService:HasTag(police, "PoliceCar") and police:GetAttribute("Mode")
 	if not wrecked and policeMode == "Bump" then
@@ -1445,6 +1453,46 @@ local function step(dt: number)
 		return
 	end
 
+	-- A scripted scene has the car (Client/DriveHook).
+	local place = DriveHook.place
+	if place then
+		DriveHook.place = nil
+		current.wreckedAt, current.slideAt, current.rightingAt, current.wreckDoneSent = nil, nil, nil, false
+		current.turn.MaxTorque = current.maxTorque
+		body.Anchored = false
+		body.CFrame = place.cf
+		body.AssemblyAngularVelocity = Vector3.zero
+		body.AssemblyLinearVelocity = place.cf.LookVector * place.speed
+		current.before = body.AssemblyLinearVelocity
+		current.speed, current.held = place.speed, nil
+	end
+	if DriveHook.frozen then
+		if not current.held then
+			current.held = body.AssemblyLinearVelocity
+			body.Anchored = true
+		end
+		return
+	elseif current.held then
+		body.Anchored = false
+		body.AssemblyLinearVelocity = current.held
+		current.before, current.held = current.held, nil
+	end
+	local scripted = DriveHook.drive
+	if scripted then
+		local pose = scripted(dt)
+		body.CFrame = pose.cf
+		body.AssemblyLinearVelocity, body.AssemblyAngularVelocity = pose.velocity, Vector3.zero
+		current.before, current.speed = pose.velocity, pose.velocity.Magnitude
+		current.gearbox.gear, current.gearbox.rpm = pose.gear, pose.rpm * current.gearbox.box.Redline
+		if current.car:GetAttribute("Gear") ~= tostring(pose.gear) then
+			current.car:SetAttribute("Gear", tostring(pose.gear))
+			current.car:SetAttribute("ShiftedAt", os.clock())
+		end
+		current.car:SetAttribute("RpmFraction", pose.rpm)
+		current.car:SetAttribute("Throttle", pose.throttle)
+		return
+	end
+
 	-- Wrecked: physics has the car. Once it settles (or after a while), put it back on
 	-- its wheels right there and hand control back; respawn only if it fell off the map.
 	if current.wreckedAt then
@@ -1538,6 +1586,9 @@ local function step(dt: number)
 		if not UserInputService:GetFocusedTextBox() then
 			throttle = (if forward then 1 else 0) - (if back then 1 else 0)
 		end
+	end
+	if DriveHook.minSpeed and math.abs(throttle) < 0.05 and speed < DriveHook.minSpeed then
+		throttle = 1
 	end
 	-- Tuning shop screen open (Client/TuningShop): the car holds still.
 	if Players.LocalPlayer:GetAttribute("InTuning") then

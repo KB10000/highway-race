@@ -221,7 +221,7 @@ local function remember(car: Model)
 	local owner = Contract.GetCarOwner(car)
 	local id = car:GetAttribute("VehicleId")
 	local wear = owner and wearOf(owner)
-	if not owner or not wear or typeof(id) ~= "string" or forgotten[car] or car:GetAttribute("WearReady") ~= true then
+	if not owner or not wear or typeof(id) ~= "string" or car:GetAttribute("Loaner") or forgotten[car] or car:GetAttribute("WearReady") ~= true then
 		return
 	end
 	local damage = tonumber(car:GetAttribute("Damage")) or 0
@@ -391,7 +391,7 @@ local function watch(car: Instance)
 		local owner = Contract.GetCarOwner(car)
 		local wear = owner and wearOf(owner)
 		local id = car:GetAttribute("VehicleId")
-		local old = wear and typeof(id) == "string" and wear[id]
+		local old = wear and not car:GetAttribute("Loaner") and typeof(id) == "string" and wear[id]
 		if type(old) == "table" and car.Parent then
 			local damage = math.clamp(tonumber(old.damage) or 0, 0, 1)
 			car:SetAttribute("Dents", if type(old.dents) == "string" then old.dents else nil)

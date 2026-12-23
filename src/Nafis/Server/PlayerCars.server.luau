@@ -219,6 +219,11 @@ end
 local summonAt: { [Player]: CFrame } = {}
 
 local function pickSpawn(player: Player): CFrame
+	-- The opening (Server/Prologue) has its own stretch of road.
+	local private = player:GetAttribute("PrologueAt")
+	if typeof(private) == "CFrame" then
+		return private
+	end
 	local summoned = summonAt[player]
 	if summoned then
 		summonAt[player] = nil
@@ -456,7 +461,9 @@ local function spawnCar(player: Player)
 	local ownsSelected = data ~= nil
 		and CarConfig.Vehicles[data.SelectedCar] ~= nil
 		and table.find(data.OwnedCars, data.SelectedCar) ~= nil
-	if not ownsSelected then
+	-- The opening lends its own car (Server/Prologue): nothing they own, nothing saved about it.
+	local loaner = player:GetAttribute("Prologue") == true
+	if not ownsSelected and not loaner then
 		local firstOwned = data and data.OwnedCars[1]
 		if data and firstOwned and CarConfig.Vehicles[firstOwned] then
 			data.SelectedCar = firstOwned
@@ -466,7 +473,7 @@ local function spawnCar(player: Player)
 		end
 	end
 	player:SetAttribute("NeedsCar", nil)
-	local vehicleId = if data then data.SelectedCar else CarConfig.DefaultVehicle
+	local vehicleId = if loaner then "NissonZed" elseif data then data.SelectedCar else CarConfig.DefaultVehicle
 	local vehicle = CarConfig.GetVehicle(vehicleId)
 
 	local colors = CarConfig.PlayerColors
@@ -474,17 +481,29 @@ local function spawnCar(player: Player)
 	local color = if paint and CarConfig.Paints[paint]
 		then CarConfig.Paints[paint]
 		else colors[(player.UserId % #colors) + 1]
-	player:SetAttribute("SpawnFade", os.clock()) -- Client/LobbyFade: black, then fade in
+	if loaner then
+		color = Color3.fromRGB(209, 168, 59)
+	else
+		player:SetAttribute("SpawnFade", os.clock()) -- Client/LobbyFade: black, then fade in
+	end
 	-- Passenger seats: the real car's seating minus the driver (the Bastion's gunner seat counts).
 	local passengers =
 		math.max((tonumber((vehicle :: any).Seats) or 4) - 1 - (if vehicleId == "Bastion" then 1 else 0), 0)
+	-- The opening's own look (Assets/Nafis/Vehicles/NissonZed_Prologue) while the game's Zed stays as it is.
+	local skinId = CarConfig.SkinFor(vehicleId)
+	if loaner and CarBuilder.FindSkin({ "Vehicles", "NissonZed_Prologue" }) then
+		skinId = "NissonZed_Prologue"
+	end
 	local car =
-		CarBuilder.BuildPlayerCar(pickSpawn(player), vehicle.Size, color, CarConfig.SkinFor(vehicleId), passengers)
+		CarBuilder.BuildPlayerCar(pickSpawn(player), vehicle.Size, color, skinId, passengers)
 	car.Name = `PlayerCar_{player.UserId}`
 	car:SetAttribute("VehicleId", vehicleId)
+	if loaner then
+		car:SetAttribute("Loaner", true) -- no saved damage, no records
+	end
 	-- Garage upgrades: read by the client controller (Engine, Grip), CarDamage (Armor)
 	-- and nitro (Nitro).
-	local levels = data and data.Upgrades and data.Upgrades[vehicleId]
+	local levels = not loaner and data and data.Upgrades and data.Upgrades[vehicleId]
 	for _, stat in CarConfig.Upgrades.Stats do
 		car:SetAttribute(`Upg{stat}`, levels and levels[stat] or 0)
 	end
@@ -492,7 +511,7 @@ local function spawnCar(player: Player)
 	Tuning.ApplyToCar(
 		car,
 		vehicleId,
-		Tuning.Migrate(vehicleId, data and (data :: any).Tune and (data :: any).Tune[vehicleId])
+		Tuning.Migrate(vehicleId, not loaner and data and (data :: any).Tune and (data :: any).Tune[vehicleId] or nil)
 	)
 	-- Bastion (armoured SUV): a roof "TurretMount" attachment and a "GunnerSeat" behind the
 	-- driver for the roof gun (turret control / damage come later; SafeZones decides where it

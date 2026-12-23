@@ -980,6 +980,13 @@ task.spawn(function()
 end)
 
 local function refresh()
+	-- Brand new: the opening plays first (Client/Prologue), the menu comes after it.
+	if player:GetAttribute("PrologueOffer") or player:GetAttribute("Prologue") then
+		if gui then
+			teardown()
+		end
+		return
+	end
 	if not player:GetAttribute("InMenu") and gui then
 		teardown()
 	elseif player:GetAttribute("InMenu") and player:GetAttribute("Loaded") and not gui then
@@ -988,6 +995,8 @@ local function refresh()
 end
 player:GetAttributeChangedSignal("InMenu"):Connect(refresh)
 player:GetAttributeChangedSignal("Loaded"):Connect(refresh)
+player:GetAttributeChangedSignal("PrologueOffer"):Connect(refresh)
+player:GetAttributeChangedSignal("Prologue"):Connect(refresh)
 player.CharacterAdded:Connect(function(character)
 	character:WaitForChild("HumanoidRootPart", 10)
 	if player:GetAttribute("InMenu") and gui then
