@@ -820,11 +820,14 @@ local function echoes(rig: Rig, o: Echoes): Layer
 				end
 				ghost.live = true
 				-- Parked, the copies pile up behind the car, so each one is fainter there.
-				local clear = 1 - o.see * (0.6 + 0.4 * f.moving) * (1 - age) * math.min(age * 12, 1)
 				local tint = o.color(i, age, f.t)
 				local long = 1 + (o.stretch or 0) * age
 				local slide = (o.drift or 16) * age * o.life * (1 - f.moving) + 0.12
 				local at = ghost.from * CFrame.new(0, (o.rise or 0) * age, slide)
+				-- At speed the copies stream past the camera: gone before one can fill the screen.
+				local gap = (workspace.CurrentCamera.CFrame.Position - at.Position).Magnitude
+				local near = math.clamp((gap - 14) / 10, 0, 1)
+				local clear = 1 - o.see * near * (0.6 + 0.4 * f.moving) * (1 - age) * math.min(age * 12, 1)
 				for _, piece in ghost.pieces do
 					local part = piece.part
 					part.Color = tint
@@ -1260,14 +1263,14 @@ local LOOKS: { [string]: Look } = {
 	Spectre = function(r, c, e) -- the Wraith's quiet little brother: two pale copies
 		return {
 			cone(r, c, e),
-			echoes(r, { color = plain(e), count = 2, every = 0.17, life = 0.34, see = 0.2 }),
+			echoes(r, { color = plain(e), count = 3, every = 0.07, life = 0.2, see = 0.2 }),
 		}
 	end,
 	-- Tier 2 -------------------------------------------------------------------------------
 	Wraith = function(r, c, e) -- Abdur's favourite: the same copies, one more of them, and a haze
 		return {
 			cone(r, c, e),
-			echoes(r, { color = plain(e), count = 3, every = 0.16, life = 0.42, see = 0.17, pieces = 6 }),
+			echoes(r, { color = plain(e), count = 4, every = 0.06, life = 0.24, see = 0.2, pieces = 6 }),
 			-- Thin wisps only: wide bright ones flooded the road and hid the copies at speed.
 			streams(r, {
 				texture = TEX.Flow,

@@ -2300,3 +2300,9 @@ Needs reply: no
 - Saved to the live place as v761, not published. Old versions are in ServerStorage.OldScripts, ending in _preLooseSteer_2026-12-23 and _preNitroKeys_2026-12-23.
 - Not seen on screen: this Studio stopped drawing 3D again (the edit view too), so the Wraith trail, the chest models and the feel of the steering still need eyes.
 Needs reply: no
+
+## 2026-12-23 13:26 Nitro looks checked at speed, two small fixes
+Live place saved as v762, not published. Only my own files changed: Client/NitroSpecials and Client/BoostFX.
+- The see-through car copies (Wraith, Spectre and others) now fade out before they reach the camera; at 160 mph one used to fill the bottom of the screen.
+- The coloured nitro light on the road is dimmer (1.6 -> 1), so barriers no longer turn one solid colour at night.
+Needs reply: no
