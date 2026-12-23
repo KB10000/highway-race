@@ -135,6 +135,9 @@ function M:Street(origin: CFrame)
 	local params = OverlapParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	local skip: { Instance } = { self.Car }
+	if Players.LocalPlayer.Character then
+		table.insert(skip, Players.LocalPlayer.Character)
+	end
 	for _, tag in { "TrafficCar", "PlayerCar", "PoliceCar" } do
 		for _, model in CollectionService:GetTagged(tag) do
 			table.insert(skip, model)
@@ -202,11 +205,11 @@ function M:Update(inside: boolean, night: number)
 		self:Street(origin)
 	end
 	self:Cars(origin)
-	local sky = Color3.fromRGB(150, 175, 205):Lerp(Color3.fromRGB(10, 12, 26), night)
-	local light = Color3.fromRGB(150, 150, 155):Lerp(Color3.fromRGB(62, 60, 72), night)
+	local sky = Color3.fromRGB(150, 175, 205):Lerp(Color3.fromRGB(20, 24, 48), night)
+	local light = Color3.fromRGB(150, 150, 155):Lerp(Color3.fromRGB(125, 120, 135), night)
 	for _, v in self.Views do
 		v.view.BackgroundColor3, v.view.Ambient = sky, light
-		v.view.LightColor = Color3.fromRGB(230, 225, 215):Lerp(Color3.fromRGB(70, 68, 80), night)
+		v.view.LightColor = Color3.fromRGB(230, 225, 215):Lerp(Color3.fromRGB(120, 116, 130), night)
 		v.view.LightDirection = -Lighting:GetSunDirection() * Vector3.new(-1, 1, 1)
 		v.cam.CFrame = M.flip(origin * CFrame.lookAt(v.data.At, v.data.At + v.data.Look))
 	end

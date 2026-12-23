@@ -102,7 +102,7 @@ return {
 	},
 
 	-- Straight-line driving (Rigs/SimDrive), from the car's own spec sheet and gearbox. Mph per second.
-	Drive = { Turbo = true, Grip = 24, Punch = 1.5, EngineBrake = 2, Brake = 55 },
+	Drive = { Turbo = true, Grip = 24, Punch = 1.9, EngineBrake = 2, Brake = 55 },
 
 	-- Glass of each mirror: place, the way it faces, size, and where it looks (back along the car).
 	Mirrors = {
@@ -110,7 +110,7 @@ return {
 		{ At = Vector3.new(-3.57, 3.88, -0.39), Normal = Vector3.new(0.375, 0, 0.927), Size = Vector2.new(0.6, 0.48), Look = Vector3.new(-0.2, -0.07, 1), Fov = 34, Round = 0.25 },
 		{ At = Vector3.new(3.57, 3.88, -0.39), Normal = Vector3.new(-0.375, 0, 0.927), Size = Vector2.new(0.6, 0.48), Look = Vector3.new(0.2, -0.07, 1), Fov = 34, Round = 0.25 },
 	},
-	Exhaust = { Tips = { Vector3.new(-1.7, 1.3, 8.5), Vector3.new(1.7, 1.3, 8.5) }, Radius = 0.24 },
+	Exhaust = { Tips = { Vector3.new(-1.5, 1.36, 8.45), Vector3.new(1.5, 1.36, 8.45) }, Radius = 0.24 },
 
 	Cockpit = {
 		Eye = Vector3.new(-1.46, 4.28, 1.35), -- first person: the driver's eyes

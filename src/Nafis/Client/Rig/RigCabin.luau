@@ -1,6 +1,7 @@
 --!strict
 -- Ambient strips, night glow and the nitro button of the car you sit in (data: rig.Cockpit).
 -- Player's choice: LocalPlayer attributes AmbientOn (bool), AmbientColour (Color3), AmbientLevel (0..1).
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 
 local M = {}
@@ -100,10 +101,12 @@ function M:Update(dt: number, isNight: boolean, active: boolean, amount: number)
 		d.skin.Color = Color3.new(d.rest.R * k, d.rest.G * k, d.rest.B * k)
 	end
 	local inside = self:Inside()
+	-- Realistic lighting shows every light at full strength; Soft swallows most of it.
+	local soft = if Lighting.LightingStyle == Enum.LightingStyle.Realistic then 0.28 else 1
 	for _, g in self.Lights do
 		local strength = if g.data.Ambient then level else 1
 		g.light.Enabled = inside and self.Night > 0.03 and strength > 0
-		g.light.Brightness = g.data.Brightness * self.Night * strength
+		g.light.Brightness = g.data.Brightness * self.Night * strength * soft
 		if g.data.Ambient then
 			g.light.Color = colour
 		end
