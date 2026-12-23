@@ -6,7 +6,53 @@ local Timeline = require(Cinema:WaitForChild("Timeline")) :: any
 local Screen = require(script.Parent:WaitForChild("Screen")) :: any
 local StarterGarage = require(script.Parent:WaitForChild("StarterGarage")) :: any
 
+local Skyline = require(script.Parent:WaitForChild("Skyline")) :: any
+
 local Ending = {}
+
+-- How much of a camera move is spoiled by something standing between it and the car (0 = clean).
+-- The place is wherever the player was caught, so every move is checked before it is chosen.
+local function spoiled(ctx: any, eyeAt: (number) -> Vector3, lookAt: Vector3): number
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local skip: { Instance } = { ctx.car, ctx.world.folder }
+	local character = game:GetService("Players").LocalPlayer.Character
+	if character then
+		table.insert(skip, character)
+	end
+	params.FilterDescendantsInstances = skip
+	local near = OverlapParams.new()
+	near.FilterType, near.FilterDescendantsInstances, near.MaxParts = Enum.RaycastFilterType.Exclude, skip, 6
+	local bad = 0
+	for i = 0, 6 do
+		local eye = eyeAt(i / 6)
+		local hit = workspace:Raycast(lookAt, eye - lookAt, params)
+		if hit and hit.Instance.Transparency < 0.9 then
+			bad += 1
+		end
+		for _, p in workspace:GetPartBoundsInRadius(eye, 1.6, near) do
+			if p.Transparency < 0.9 then
+				bad += 2
+				break
+			end
+		end
+	end
+	return bad
+end
+
+-- The first clean one of several versions of a move, or the least bad.
+local function clearest(ctx: any, versions: { (number) -> Vector3 }, lookAt: Vector3): (number) -> Vector3
+	local best, least = versions[1], math.huge
+	for _, version in versions do
+		local bad = spoiled(ctx, version, lookAt)
+		if bad == 0 then
+			return version
+		elseif bad < least then
+			best, least = version, bad
+		end
+	end
+	return best
+end
 
 local function smoke(parent: BasePart, at: Vector3, size: number): ParticleEmitter
 	local a = Instance.new("Attachment")
@@ -229,9 +275,35 @@ function Ending.Capture(ctx: any, result: any)
 	local P = function(ds: number, dx: number, y: number): Vector3
 		return world:At(s + ds, x + dx, y).Position
 	end
+	local centre = P(0, 0, 3.4)
+	local lows, sides, cranes = {}, {}, {}
+	for _, sx in { -1, 1 } do
+		for _, ahead in if result.still then { -1, 1 } else { 1, -1 } do
+			for _, reach in { 1, 0.72 } do
+				table.insert(lows, function(u: number): Vector3
+					return P((31 - 4 * u) * ahead * reach, side * 14 * sx * reach, 1.6)
+				end)
+			end
+		end
+		table.insert(sides, function(u: number): Vector3
+			return P(11 - 5 * u, side * 8.4 * sx, 2.6 + 0.5 * u)
+		end)
+	end
+	for _, back in { -1, 1 } do
+		for _, wideOut in { 1, 0.4, 0 } do
+			table.insert(cranes, function(u: number): Vector3
+				local k = u * u * (3 - 2 * u)
+				return P((20 + 62 * k) * back, side * (6 + (if wide < 20 then 10 else 26) * k) * wideOut, 4 + 66 * k)
+			end)
+		end
+	end
+	table.insert(cranes, function(u: number): Vector3 -- nowhere to go but straight up
+		return P(-20 - 10 * u, side * 5, 6 + 56 * u * u)
+	end)
+	local low, flank, crane = clearest(ctx, lows, centre), clearest(ctx, sides, centre), clearest(ctx, cranes, centre)
 	-- Low, wide: the car, and the headlights sliding in around it.
 	film:Shot(0, function(u)
-		return { eye = P((31 - 4 * u) * (if result.still then -1 else 1), side * -14, 1.6), look = P(-2, 0, 3), fov = 50, shake = 0.22 }
+		return { rim = 1.4, eye = low(u), look = P(-2, 0, 3), fov = 50, shake = 0.22 }
 	end)
 	-- The dash. The needle gives up.
 	film:Shot(3.1, function(u)
@@ -239,12 +311,12 @@ function Ending.Capture(ctx: any, result: any)
 	end, { inside = true })
 	-- Police light crawling over the bodywork.
 	film:Shot(6, function(u)
-		return { eye = P(11 - 5 * u, side * -8.4, 2.6 + 0.5 * u), look = P(3 - 4 * u, 0, 2.7), fov = 38, shake = 0.1, blur = 0.4, focus = 9 }
+		return { rim = 1.6, eye = flank(u), look = P(3 - 4 * u, 0, 2.7), fov = 38, shake = 0.1, blur = 0.4, focus = 9 }
 	end)
 	-- Up, back, and away: how many of them it took.
 	film:Shot(8.4, function(u)
 		local k = u * u * (3 - 2 * u)
-		return { eye = P(-20 - 62 * k, side * (6 + (if wide < 20 then 10 else 26) * k), 4 + 66 * k), look = P(4 + 8 * k, 0, 3 - 2 * k), fov = 50, shake = 0.16 }
+		return { eye = crane(u), look = P(4 + 8 * k, 0, 3 - 2 * k), fov = 50, shake = 0.16 }
 	end)
 	film:Cue(2.9, function()
 		ctx.duck(0.8)
@@ -340,13 +412,27 @@ function Ending.Title(ctx: any)
 	if seen then
 		local s, x = where.s, where.x
 		local city = Vector3.new(6000, 420, -15000)
+		local beltway = s < world.marks.exit
+		if beltway then -- caught out here, the skyline stands beside the road
+			if ctx.skyline then
+				ctx.skyline:Destroy()
+			end
+			ctx.skyline = Skyline.Build(world, s - 700, s + 2200)
+			ctx.expose(0.5)
+		end
 		local low, high = world:At(s - 74, x + 20, 58).Position, world:At(s - 210, x + 34, 150).Position
 		local from = world:At(s + 6, x, 0).Position
 		local flat = (city - high) * Vector3.new(1, 0, 1)
 		local to = if flat.Magnitude > 900 and flat.Magnitude < 5200 then city else high + world:Dir(s) * 900 + Vector3.new(0, 40, 0)
+		if beltway then
+			to = world:At(s + 1100, 620, 250).Position
+		end
 		local t = 0
 		ctx.lens.source = function(dt: number)
 			t += dt
+			if beltway then
+				ctx.skyline:Stream(t)
+			end
 			local k = math.clamp((t - 0.6) / 9.5, 0, 1)
 			k = k * k * (3 - 2 * k)
 			local eye = low:Lerp(high, k)
@@ -360,7 +446,7 @@ function Ending.Title(ctx: any)
 	if seen then
 		task.delay(1.2, function()
 			if not skipped then
-				Screen.Tween(screen.black, 2.6, { BackgroundTransparency = 0.62 }, Enum.EasingStyle.Sine)
+				Screen.Tween(screen.black, 2.6, { BackgroundTransparency = 0.45 }, Enum.EasingStyle.Sine)
 			end
 		end)
 	end
@@ -385,6 +471,9 @@ function Ending.Garage(ctx: any, ready: () -> boolean)
 		while t < seconds and not skipped do
 			t += task.wait()
 		end
+	end
+	if ctx.expose then
+		ctx.expose(-0.15)
 	end
 	local garage = StarterGarage.Build(CFrame.new(41600, 340, 0))
 	score:Play("garage", 0.85, 3)
@@ -430,7 +519,7 @@ function Ending.Garage(ctx: any, ready: () -> boolean)
 	for i = lit + 1, StarterGarage.Count do
 		garage:Light(i, true)
 	end
-	wait(5)
+	wait(2.4)
 	screen.skip.Visible = false
 	screen:Bars(false, 1.1)
 	local began = os.clock()

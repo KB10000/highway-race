@@ -30,7 +30,7 @@ function StarterGarage.Build(at: CFrame): any
 	for _, side in { -1, 1 } do
 		part(m, Vector3.new(1, high, deep), at * CFrame.new(side * wide / 2, high / 2, 0), concrete, Enum.Material.Brick)
 	end
-	part(m, Vector3.new(wide, 1.2, 0.3), at * CFrame.new(0, 7, -deep / 2 + 0.7), Color3.fromRGB(255, 90, 46), Enum.Material.SmoothPlastic)
+	part(m, Vector3.new(wide, 1.2, 0.3), at * CFrame.new(0, 7, -deep / 2 + 0.7), Color3.fromRGB(120, 44, 24), Enum.Material.SmoothPlastic)
 	-- Benches, tool chests and tyres along the back wall.
 	for i = 0, 7 do
 		local x = -wide / 2 + 9 + i * (wide - 18) / 7
@@ -51,12 +51,13 @@ function StarterGarage.Build(at: CFrame): any
 	local dawn = part(m, Vector3.new(wide * 2, high * 2, 1), at * CFrame.new(0, high / 2, deep / 2 + 30), Color3.fromRGB(86, 104, 150), Enum.Material.Neon)
 	dawn.Transparency = 0.35
 
-	local rows = {}
+	local rows: { any } = {}
 	local folder = ReplicatedStorage:FindFirstChild("Assets")
 	folder = folder and folder:FindFirstChild("Nafis")
 	folder = folder and folder:FindFirstChild("Vehicles")
 	for i, id in CARS do
 		local x = (i - (#CARS + 1) / 2) * GAP
+		local lamps: { BasePart } = {}
 		local skin = folder and folder:FindFirstChild(id)
 		if skin and skin:IsA("Model") then
 			local car = skin:Clone()
@@ -74,22 +75,62 @@ function StarterGarage.Build(at: CFrame): any
 			local floor = at * CFrame.new(x, 0, -2) * CFrame.Angles(0, math.rad(180 + 24), 0)
 			car:PivotTo(floor * (box * CFrame.new(0, -size.Y / 2, 0)):Inverse() * car:GetPivot())
 			car.Parent = m
+			-- Its own headlights, for the moment somebody picks it.
+			for _, sx in { -0.36, 0.36 } do
+				local lamp = part(m, Vector3.new(0.2, 0.2, 0.2), floor * CFrame.new(size.X * sx, size.Y * 0.42, -size.Z / 2 - 0.3), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic)
+				lamp.Transparency = 1
+				local beam = Instance.new("SpotLight")
+				beam.Face, beam.Range, beam.Angle, beam.Brightness, beam.Shadows, beam.Enabled, beam.Parent = Enum.NormalId.Front, 40, 60, 2.2, false, false, lamp
+				table.insert(lamps, lamp)
+			end
 		end
 		local tube = part(m, Vector3.new(12, 0.35, 0.7), at * CFrame.new(x, high - 2.2, 1), Color3.fromRGB(34, 36, 40), Enum.Material.SmoothPlastic)
 		local light = Instance.new("SpotLight")
-		light.Face, light.Range, light.Angle, light.Brightness, light.Shadows, light.Enabled = Enum.NormalId.Bottom, 46, 120, 1.7, true, false
+		light.Face, light.Range, light.Angle, light.Brightness, light.Shadows, light.Enabled = Enum.NormalId.Bottom, 46, 110, 3, true, false
 		light.Color, light.Parent = Color3.fromRGB(255, 238, 214), tube
-		rows[i] = { tube = tube, light = light, x = x }
+		-- A strip along the wall behind each car: its outline reads against the dark.
+		local strip = part(m, Vector3.new(GAP - 5, 0.3, 0.3), at * CFrame.new(x, 11, -deep / 2 + 0.8), Color3.fromRGB(34, 36, 40), Enum.Material.SmoothPlastic)
+		local glow = Instance.new("SurfaceLight")
+		glow.Face, glow.Range, glow.Angle, glow.Brightness, glow.Shadows, glow.Enabled = Enum.NormalId.Back, 24, 140, 0.8, false, false
+		glow.Color, glow.Parent = Color3.fromRGB(255, 176, 130), strip
+		-- And a soft key from the camera's side, so the paint has a shape.
+		local stand = part(m, Vector3.new(6, 0.2, 0.2), at * CFrame.lookAt(Vector3.new(x + 10, 12, 20), Vector3.new(x, 2, -2)), Color3.new(), Enum.Material.SmoothPlastic)
+		stand.Transparency = 1
+		local key = Instance.new("SpotLight")
+		key.Face, key.Range, key.Angle, key.Brightness, key.Shadows, key.Enabled = Enum.NormalId.Front, 44, 46, 2, false, false
+		key.Color, key.Parent = Color3.fromRGB(214, 226, 255), stand
+		rows[i] = { tube = tube, light = light, x = x, strip = strip, glow = glow, key = key, lamps = lamps }
 	end
 	m.Parent = workspace
 	return {
-		at = at, model = m, spacing = GAP, wide = wide, deep = deep,
+		at = at, model = m, spacing = GAP, wide = wide, deep = deep, ids = CARS,
 		Light = function(_: any, i: number, on: boolean)
 			local row = rows[i]
 			if row then
-				row.light.Enabled = on
+				row.light.Enabled, row.glow.Enabled, row.key.Enabled = on, on, on
+				row.strip.Material = if on then Enum.Material.Neon else Enum.Material.SmoothPlastic
+				row.strip.Color = if on then Color3.fromRGB(255, 150, 96) else Color3.fromRGB(34, 36, 40)
 				row.tube.Material = if on then Enum.Material.Neon else Enum.Material.SmoothPlastic
 				row.tube.Color = if on then Color3.fromRGB(255, 244, 226) else Color3.fromRGB(34, 36, 40)
+			end
+		end,
+		X = function(_: any, i: number): number
+			return rows[i].x
+		end,
+		-- The one being looked at stands in full light, the others wait.
+		Focus = function(_: any, i: number)
+			for k, row in rows do
+				row.light.Brightness = if k == i then 3.4 else 0.7
+				row.key.Brightness = if k == i then 1.5 else 0.1
+				row.glow.Brightness = if k == i then 1 else 0.3
+			end
+		end,
+		Wake = function(_: any, i: number)
+			for _, lamp in rows[i].lamps do
+				local beam = lamp:FindFirstChildOfClass("SpotLight")
+				if beam then
+					beam.Enabled = true
+				end
 			end
 		end,
 		Door = function(_: any, open: number)

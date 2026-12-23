@@ -62,6 +62,11 @@ function Pursuit.Run(ctx: any): any
 	local spikesAt: number? = nil
 	local blockAt = -1e6
 	local calmFrom = 38 -- seconds; now and then the music lets the engine have the road
+	local forced = game:GetService("RunService"):IsStudio() and game:GetService("Players").LocalPlayer:GetAttribute("DevEnd") -- tests: this ending, now
+	if typeof(forced) == "string" then
+		task.wait(1.5)
+		return { how = forced, seconds = 1, miles = 0, points = 0, heli = nil }
+	end
 	while ctx.alive() and not over do
 		local dt = task.wait()
 		local t = os.clock() - began
@@ -192,6 +197,10 @@ function Pursuit.Run(ctx: any): any
 				end,
 				shots = {
 					{ from = 0, fn = function(s: number, k: number)
+						if ctx.skyline then -- the real city takes over from here
+							ctx.skyline:Destroy()
+							ctx.skyline = nil
+						end
 						return { eye = world:At(s + 27 - k, -7 + k * 1.5, 1.9).Position, look = world:At(s, 0, 2.6).Position, fov = 46, shake = 0.4 }
 					end },
 					{ from = M.turn - 40, fn = function(s: number)
@@ -228,7 +237,7 @@ function Pursuit.Run(ctx: any): any
 						return { eye = world:At(s - 20 + 3 * k, 9, 2.4).Position, look = world:At(s + 30, 0, 4).Position, fov = 64, shake = 0.45 }
 					end },
 					{ from = C1 - 120, fn = function(s: number) -- on the kerb, as it comes round at us
-						return { eye = (world:At(C1, -17, 2.3) * CFrame.new(0, 0, -88)).Position, look = world:At(s, 0, 2.4).Position, fov = 50, shake = 0.35 }
+						return { eye = (world:At(C1 - 20, 6, 1.7) * CFrame.new(0, 0, -52)).Position, look = world:At(s, 0, 2.4).Position, fov = 54, shake = 0.4 }
 					end },
 					{ from = C1 + 74, fn = function(s: number) -- and out, into the towers
 						local k = math.clamp((s - C1 - 74) / 190, 0, 1)

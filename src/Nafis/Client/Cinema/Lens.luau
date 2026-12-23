@@ -27,12 +27,17 @@ function Lens.new(name: string)
 	lamp.Color, lamp.Parent = Color3.fromRGB(214, 226, 255), stand
 	stand.Parent = workspace
 	self.stand, self.lamp = stand, lamp
+	-- And one behind the subject, high: draws its outline and puts a highlight on the paint (f.rim).
+	local back = stand:Clone()
+	back.Name, back.Parent = "CinemaRim", workspace
+	self.back, self.rim = back, back:FindFirstChildOfClass("SpotLight") :: SpotLight
+	self.rim.Range, self.rim.Angle, self.rim.Color = 34, 100, Color3.fromRGB(190, 212, 255)
 	RunService:BindToRenderStep(name, Enum.RenderPriority.Last.Value + 5, function(dt)
 		local source = self.source
 		if source then
 			self:Look(source(dt), dt)
 		else
-			self.lamp.Brightness = 0
+			self.lamp.Brightness, self.rim.Brightness = 0, 0
 		end
 	end)
 	return self
@@ -65,6 +70,12 @@ function Lens:Look(f: any, dt: number)
 	camera.CameraType, camera.CFrame, camera.FieldOfView = Enum.CameraType.Scriptable, cf, f.fov or 50
 	self.stand.CFrame = cf * CFrame.new(-2.5, 2, 0)
 	self.lamp.Brightness = f.light or 0.28
+	self.rim.Brightness = f.rim or 0
+	if f.rim then
+		local away = (f.look - f.eye) * Vector3.new(1, 0, 1)
+		local at = f.look + (if away.Magnitude > 0.1 then away.Unit else Vector3.zAxis) * 9 + Vector3.new(0, 9, 0)
+		self.back.CFrame = CFrame.lookAt(at, f.look)
+	end
 	local blur = f.blur or 0
 	self.dof.Enabled = blur > 0
 	if blur > 0 then
@@ -77,6 +88,7 @@ function Lens:Release()
 	RunService:UnbindFromRenderStep(self.name)
 	self.dof:Destroy()
 	self.stand:Destroy()
+	self.back:Destroy()
 	self.source = nil
 end
 

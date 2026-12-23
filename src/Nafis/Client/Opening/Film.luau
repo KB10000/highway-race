@@ -8,6 +8,8 @@
 local Cinema = script.Parent.Parent:WaitForChild("Cinema")
 local Timeline = require(Cinema:WaitForChild("Timeline")) :: any
 
+local Skyline = require(script.Parent:WaitForChild("Skyline")) :: any
+
 local Film = {}
 
 local V = 195 -- studs/s, about 122 mph
@@ -43,12 +45,14 @@ function Film.Run(ctx: any): any
 	-- Traffic: { story time we pass it, x, kind, mph }.
 	local PASS = {
 		{ 8.5, 7, "Sedan", 58 }, { 9.7, 21, "SUV", 56 }, { 11.3, 7, "Hatchback", 60 }, { 12.95, -7.6, "SUV", 57 }, { 14.1, -7, "Sedan", 60 }, { 14.9, -21, "BoxTruck", 54 },
-		{ gapW, -8.8, "BoxTruck", 60 }, { gapW, 8.8, "BoxTruck", 60 },
+		{ gapW, -9.1, "BoxTruck", 60 }, { gapW, 9.1, "BoxTruck", 60 },
 		{ gapW + 1.6, 7, "Sedan", 57 }, { gapW + 1.9, -21, "SUV", 55 }, { gapW + 3.3, -7, "Hatchback", 58 }, { gapW + 3.6, 21, "Sedan", 56 },
 		{ gapW + 5.2, 7, "SUV", 58 }, { gapW + 6.1, -21, "Sedan", 55 }, { gapW + 8.3, 14.5, "Sedan", 58 }, { gapW + 9, -15, "SUV", 57 },
 		{ gapW + 10.9, -7, "Sedan", 58 }, { gapW + 11.7, 21, "CityBus", 50 }, { gapW + 13.2, 7, "SUV", 56 }, { gapW + 14.1, -21, "Sedan", 55 },
 		{ gapW + 17.6, 7, "Sedan", 56 }, { gapW + 18.6, -21, "SUV", 55 },
 	}
+	local skyline = Skyline.Build(world, 0, 6400)
+	ctx.skyline = skyline
 	local traffic = {}
 	for _, p in PASS do
 		local v = p[4] * ctx.studs
@@ -147,7 +151,9 @@ function Film.Run(ctx: any): any
 	local flyS = zedS(5.5)
 	-- The city. High, slow, a lit road running into it.
 	film:Shot(0, function(u, t)
-		return { eye = P(380 + t * 24, -30 + t * 5, 176 - t * 11), look = P(1500 + t * 30, 6, 28 - t * 4), fov = 50 - 4 * u, shake = 0.25 }
+		skyline:Stream(t)
+		local k = u * u * (3 - 2 * u)
+		return { eye = P(250 + 190 * k, -96 + 62 * k, 210 - 128 * k), look = P(1500, 420 - 200 * k, 150 - 96 * k), fov = 62 - 8 * k, shake = 0.2, light = 0 }
 	end)
 	-- Inches off the asphalt.
 	film:Shot(3.9, function(_u, t, w)
@@ -276,8 +282,9 @@ function Film.Run(ctx: any): any
 		score:Hit("whoosh_fast", 1.3, 1.05)
 	end)
 	film:Cue(5.5, function()
-		lens:Kick(1.1)
+		lens:Kick(2.1)
 		ctx.flames(1)
+		ctx.burst(P(flyS + 5, 2, 0.6), world:Dir(flyS))
 	end)
 	for _, at in { 6.32, 6.42, 6.6 } do
 		film:Cue(at, function()
@@ -286,7 +293,7 @@ function Film.Run(ctx: any): any
 		end)
 	end
 	film:Cue(7.4, function()
-		ctx.say("Yellow Zed, northbound. All available units, respond.", "3")
+		ctx.say(ctx.paintName:sub(1, 1):upper() .. ctx.paintName:sub(2) .. " Zed, northbound. All available units, respond.", "3")
 	end)
 	for _, at in SHIFTS do
 		film:Cue(at + 0.02, function()
@@ -330,11 +337,15 @@ function Film.Run(ctx: any): any
 	film:Cue(29.95, function()
 		score:Hit("whoosh_fast", 1, 0.95)
 	end)
+	film:Cue(31.38, function() -- lamps on every wall: close the lens down
+		ctx.expose(-0.55)
+	end)
 	film:Cue(31.7, function()
 		ctx.echo(true)
 	end)
 	film:Cue(37.9, function()
 		ctx.echo(false)
+		ctx.expose(0.55, 0.8)
 	end, true)
 	film:Cue(33.6, function()
 		ctx.say("We're losing visual!", "2")
@@ -368,6 +379,9 @@ function Film.Run(ctx: any): any
 		local f = shotNow.fn(uNow, tNow, wNow)
 		if calm then
 			f.roll = 0
+		end
+		if not (shotNow.options.inside or shotNow.options.dash) and tNow > 7 then
+			f.rim = f.rim or 1.2
 		end
 		return f
 	end

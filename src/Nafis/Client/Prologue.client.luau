@@ -29,11 +29,22 @@ local Lessons = require(Opening:WaitForChild("Lessons")) :: any
 local Pursuit = require(Opening:WaitForChild("Pursuit")) :: any
 local Alone = require(Opening:WaitForChild("Alone")) :: any
 local Ending = require(Opening:WaitForChild("Ending")) :: any
+local FirstCar = require(Opening:WaitForChild("FirstCar")) :: any
 
 local player = Players.LocalPlayer
 local remote = ReplicatedStorage.Nafis:WaitForChild("Remotes"):WaitForChild("Nafis_Prologue") :: RemoteEvent
 local STUDS = Contract.Units.MphToStudsPerSecond(1)
 -- Screens that may show while driving; everything else waits until the prologue is over.
+-- What the tutorial's Zed wears. Nafis picks the hero colour; until then it stays as it was.
+local HERO = "yellow"
+local DARK_RIMS, RED_CALIPERS = Color3.fromRGB(38, 39, 43), Color3.fromRGB(255, 40, 30)
+local PAINTS: { [string]: { body: Color3, rims: Color3?, calipers: Color3? } } = {
+	yellow = { body = Color3.fromRGB(209, 168, 59) },
+	blue = { body = Color3.fromRGB(46, 60, 90), rims = DARK_RIMS, calipers = RED_CALIPERS },
+	red = { body = Color3.fromRGB(98, 24, 28), rims = DARK_RIMS, calipers = RED_CALIPERS },
+	grey = { body = Color3.fromRGB(88, 92, 96), rims = DARK_RIMS, calipers = RED_CALIPERS },
+	silver = { body = Color3.fromRGB(126, 130, 138), rims = DARK_RIMS, calipers = RED_CALIPERS },
+}
 local KEEP = { Opening = true, DriveControls = true, TouchGui = true, RigMirror = true, ContextActionGui = true }
 
 -- The loaner comes tagged "LoanerCar" and without a VehicleId: the server's scoring, police and
@@ -118,14 +129,14 @@ local function play()
 	grade.Name, grade.Saturation, grade.Contrast, grade.TintColor, grade.Parent = "PrologueGrade", 0.04, 0.1, Color3.fromRGB(240, 246, 255), Lighting
 	local NIGHT: { [Instance]: { [string]: any } } = {
 		[Lighting] = {
-			ClockTime = 22.6, Brightness = 1.3, ExposureCompensation = 0.55, Ambient = Color3.fromRGB(66, 73, 96), OutdoorAmbient = Color3.fromRGB(82, 92, 122),
+			ClockTime = 22.6, Brightness = 1.3, ExposureCompensation = 0.55, Ambient = Color3.fromRGB(66, 73, 96), OutdoorAmbient = Color3.fromRGB(82, 92, 122), EnvironmentSpecularScale = 1,
 		},
 	}
 	for _, e in Lighting:GetChildren() do
 		if e:IsA("Atmosphere") then
 			NIGHT[e] = { Color = Color3.fromRGB(58, 72, 108), Decay = Color3.fromRGB(24, 28, 48), Density = 0.22, Haze = 0.8, Glare = 0 }
 		elseif e:IsA("BloomEffect") then
-			NIGHT[e] = { Intensity = 0.55, Size = 22, Threshold = 1.7 }
+			NIGHT[e] = { Intensity = 0.5, Size = 22, Threshold = 2 }
 		elseif e:IsA("ColorCorrectionEffect") and e ~= grade then
 			NIGHT[e] = { Enabled = false } -- one grade at a time
 		end
@@ -143,10 +154,13 @@ local function play()
 	local reverb = SoundService.AmbientReverb
 	local duck, hudOn = 1, false
 	local hidden: { [LayerCollector]: boolean } = {}
+	local exposeWant, exposeRate = 0.55, 50
 	local tick10, hudWas = 0, nil :: boolean?
 	local view = player:GetAttribute("PreferredCameraMode")
 	player:SetAttribute("DeathCameraActive", true) -- side menus, map and pop-ups stand down
 	RunService:BindToRenderStep("PrologueStage", Enum.RenderPriority.Last.Value + 4, function(dt)
+		local exposure = NIGHT[Lighting].ExposureCompensation
+		NIGHT[Lighting].ExposureCompensation = exposure + math.clamp(exposeWant - exposure, -dt * exposeRate, dt * exposeRate)
 		for thing, look in NIGHT do
 			for key, value in look do
 				(thing :: any)[key] = value
@@ -213,7 +227,12 @@ local function play()
 		end
 	end
 
+	local only = RunService:IsStudio() and player:GetAttribute("DevOnly") -- tests: "title" or "garage"
 	local ok, problem = pcall(function()
+		if only then
+			told = only == "garage"
+			return
+		end
 		remote:FireServer("Start")
 		local car, body = loaner(25)
 		local asked = os.clock()
@@ -238,11 +257,46 @@ local function play()
 			end)
 		end
 
+		-- The loaner's paint, on this client only (HERO; tests: the attribute DevPaint).
+		local function dress(name: string)
+			local look = PAINTS[name]
+			local bodywork = car:FindFirstChild("Body")
+			if not rig or not look or not bodywork or not bodywork:IsA("BasePart") then
+				return
+			end
+			bodywork.Color = look.body
+			local k = rig.Paint.Tone
+			for _, p in car:GetDescendants() do
+				local skin = p:IsA("SurfaceAppearance") and p or nil
+				local part = skin and skin.Parent
+				if skin and part then
+					if table.find(rig.Paint.To, part.Name) then
+						skin.Color = Color3.new(look.body.R ^ k, look.body.G ^ k, look.body.B ^ k)
+					elseif part.Name:find("^Rim_") and look.rims then
+						skin.Color = look.rims
+					elseif part.Name:find("^Caliper_") and look.calipers then
+						skin.Color = look.calipers
+					end
+				end
+			end
+		end
+		local dev = RunService:IsStudio() and player:GetAttribute("DevPaint")
+		dress(if typeof(dev) == "string" then dev else HERO)
+		if RunService:IsStudio() then
+			local watch = player:GetAttributeChangedSignal("DevPaint"):Connect(function()
+				dress(tostring(player:GetAttribute("DevPaint")))
+			end)
+			table.insert(undo, function()
+				watch:Disconnect()
+			end)
+		end
+
 		local cops: { any } = {}
 		local gapNow, gapWant, boxing = 46, 46, false
 		local where = { s = 0, x = 0 }
 		local ctx: any
 		ctx = {
+			paintName = if typeof(dev) == "string" and PAINTS[dev] then dev else HERO,
 			beam = 0.5, glow = 1.5,
 			world = world, car = car, body = body, screen = screen, score = score, lens = lens, hook = hook, cops = cops, where = where,
 			height = body.Size.Y / 2 + 0.05, studs = STUDS, lanes = World.LANES, half = World.HALF_WIDTH, accent = Screen.ACCENT, calm = calm,
@@ -294,8 +348,8 @@ local function play()
 			undo = function(fn: () -> ())
 				table.insert(undo, fn)
 			end,
-			expose = function(value: number)
-				NIGHT[Lighting].ExposureCompensation = value
+			expose = function(value: number, seconds: number?)
+				exposeWant, exposeRate = value, 1 / math.max(seconds or 0.02, 0.02)
 			end,
 			hud = function(on: boolean)
 				hudOn = on
@@ -335,6 +389,26 @@ local function play()
 						p.Enabled = on
 					end
 				end
+			end,
+			-- Grit and sparks off the road, once: what a car this fast drags along with it.
+			burst = function(at: Vector3, dir: Vector3)
+				local spot = Instance.new("Part")
+				spot.Size, spot.Transparency, spot.Anchored = Vector3.one * 0.2, 1, true
+				spot.CanCollide, spot.CanTouch, spot.CanQuery = false, false, false
+				spot.CFrame, spot.Parent = CFrame.lookAt(at, at + dir), world.folder
+				local dust = Instance.new("ParticleEmitter")
+				dust.Texture, dust.Enabled, dust.Lifetime, dust.Speed = "rbxasset://textures/particles/smoke_main.dds", false, NumberRange.new(0.5, 1.1), NumberRange.new(14, 46)
+				dust.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.8), NumberSequenceKeypoint.new(1, 7) })
+				dust.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.62), NumberSequenceKeypoint.new(1, 1) })
+				dust.Color, dust.LightInfluence, dust.Drag, dust.SpreadAngle, dust.EmissionDirection = ColorSequence.new(Color3.fromRGB(120, 122, 134)), 0.8, 2.5, Vector2.new(24, 24), Enum.NormalId.Front
+				dust.Parent = spot
+				local sparks = Instance.new("ParticleEmitter")
+				sparks.Texture, sparks.Enabled, sparks.Lifetime, sparks.Speed = "rbxasset://textures/particles/sparkles_main.dds", false, NumberRange.new(0.15, 0.5), NumberRange.new(50, 130)
+				sparks.Size, sparks.LightEmission, sparks.SpreadAngle, sparks.EmissionDirection = NumberSequence.new(0.22, 0), 1, Vector2.new(16, 12), Enum.NormalId.Front
+				sparks.Color, sparks.Acceleration, sparks.Parent = ColorSequence.new(Color3.fromRGB(255, 190, 110)), Vector3.new(0, -60, 0), spot
+				dust:Emit(16)
+				sparks:Emit(26)
+				task.delay(1.6, spot.Destroy, spot)
 			end,
 			spikes = function(s: number)
 				local strip = Instance.new("Part")
@@ -376,6 +450,7 @@ local function play()
 		washLight.Range, washLight.Brightness, washLight.Shadows, washLight.Parent = 54, 0, false, wash
 		wash.Parent = world.folder
 
+		local flashPhase = 0
 		-- Traffic and police move here while somebody is driving.
 		local beat = RunService.PreRender:Connect(function(dt)
 			if not world.film then
@@ -416,6 +491,17 @@ local function play()
 						if gap < 20 and gap > -10 and math.abs(cop.x - where.x) < 7.4 and not (boxing and i <= 3) then
 							cop.s, cop.v = where.s - 20, math.min(cop.v, speed) -- never through our bumper
 						end
+					end
+				end
+			end
+			-- Red, then blue: both at once is only pink.
+			local phase = math.floor(os.clock() * (if flashing then 5.2 else 1.6))
+			if phase ~= flashPhase then
+				flashPhase = phase
+				for i, cop in cops do
+					local one = (phase + i) % 2 == 0
+					if cop.flash and cop.flash[1] and cop.flash[2] then
+						cop.flash[1].Brightness, cop.flash[2].Brightness = if one then 3 else 0, if one then 0 else 3
 					end
 				end
 			end
@@ -513,9 +599,13 @@ local function play()
 		return { eye = Vector3.new(41600, 1400, 0), look = Vector3.new(41600, 2400, 1), fov = 50, shake = 0 }
 	end
 	goHome()
+	local choice = "all"
 	local ended, fault = pcall(function()
 		local after = {
 			screen = screen, score = score, lens = lens, calm = calm,
+			expose = function(value: number)
+				exposeWant, exposeRate = value, 50
+			end,
 			alive = function()
 				return false
 			end,
@@ -528,7 +618,14 @@ local function play()
 			Ending.Title(after)
 		end
 		local garage = Ending.Garage(after, home)
-		-- Through black into the real garage: their first car.
+		-- Their first car, chosen here. "all": the full garage opens instead.
+		local fine, answer = pcall(FirstCar.Run, after, garage)
+		if fine then
+			choice = answer
+		else
+			warn(`[Prologue] {answer}`)
+		end
+		-- Through black into the menu.
 		screen:Black(true, 0.9)
 		task.wait(1)
 		garage:Destroy()
@@ -544,7 +641,7 @@ local function play()
 	restore()
 	score:Stop("garage", 4)
 	task.wait(0.4)
-	if player:GetAttribute("InMenu") then
+	if player:GetAttribute("InMenu") and choice == "all" then
 		player:SetAttribute("OpenPanel", "Garage")
 		task.delay(0.1, function()
 			player:SetAttribute("OpenPanel", nil)

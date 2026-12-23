@@ -2,6 +2,7 @@
 -- Everything the opening draws over the picture: film bars, black, the title, the freeze-frame
 -- lesson, one quiet line of radio, the run's clock and the ending card. Built to be nearly empty.
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Screen = {}
@@ -109,62 +110,98 @@ function Screen:Flash(strength: number)
 	tween(self.flash, 0.35, { BackgroundTransparency = 1 })
 end
 
--- The title, in the dark: letters land one after another out of a blur of size and colour, the
--- accent line cuts under them, police light washes across, the tagline follows.
-function Screen:Reveal(main: string, tag: string, calm: boolean, landed: () -> ())
+-- The title. HIGHWAY lands like something heavy, UNTITLED rides on its shoulder, and under them the
+-- lane markings of a road fly past at full speed, brake, and stand still with the note that resolves
+-- the theme: caught. Then the tagline. Red and blue breathe behind it all.
+function Screen:Reveal(_main: string, tag: string, calm: boolean, landed: () -> ())
 	local group = Instance.new("Frame")
-	group.Name, group.AnchorPoint, group.Position, group.Size = "Reveal", Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.46), UDim2.fromScale(0.84, 0.17)
+	group.Name, group.AnchorPoint, group.Position, group.Size = "Reveal", Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.45), UDim2.fromScale(0.66, 0.34)
 	group.BackgroundTransparency, group.ZIndex, group.Parent = 1, 30, self.gui
 	local scale = Instance.new("UIScale")
-	scale.Scale, scale.Parent = if calm then 1 else 1.28, group
-	-- Red and blue breathe behind the type.
+	scale.Scale, scale.Parent = if calm then 1 else 1.34, group
 	local washes = {}
 	for k, color in { Color3.fromRGB(255, 34, 34), Color3.fromRGB(40, 90, 255) } do
 		local wash = Instance.new("Frame")
-		wash.AnchorPoint, wash.Position, wash.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(if k == 1 then 0.24 else 0.76, 0.5), UDim2.fromScale(0.62, 3.4)
+		wash.AnchorPoint, wash.Position, wash.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(if k == 1 then 0.18 else 0.82, 0.5), UDim2.fromScale(0.8, 2.6)
 		wash.BackgroundColor3, wash.BackgroundTransparency, wash.BorderSizePixel, wash.ZIndex, wash.Parent = color, 1, 0, 29, group
 		local g = Instance.new("UIGradient")
 		g.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.2), NumberSequenceKeypoint.new(1, 1) })
 		g.Parent = wash
 		washes[k] = wash
 	end
-	local ghost = text(group, { Size = UDim2.fromScale(1, 1), Text = main, ZIndex = 30, TextTransparency = 1, TextColor3 = Color3.fromRGB(70, 110, 255), Position = UDim2.fromScale(0.004, 0.02) }, Enum.FontWeight.Heavy, true)
-	local face = text(group, { Size = UDim2.fromScale(1, 1), Text = main, ZIndex = 31, TextTransparency = 1 }, Enum.FontWeight.Heavy, true)
+	local over = text(group, { Size = UDim2.fromScale(0.42, 0.15), Position = UDim2.fromScale(0.075, 0), Text = "U N T I T L E D", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 31, TextTransparency = 1 }, Enum.FontWeight.Bold, true)
+	local ghosts = {}
+	for k, color in { Color3.fromRGB(70, 110, 255), Color3.fromRGB(255, 60, 50) } do
+		ghosts[k] = text(group, { Size = UDim2.fromScale(1, 0.62), Text = "HIGHWAY", ZIndex = 30, TextTransparency = 1, TextColor3 = color, Position = UDim2.fromScale(if k == 1 then 0.012 else -0.012, 0.14) }, Enum.FontWeight.Heavy, true)
+	end
+	local face = text(group, { Size = UDim2.fromScale(1, 0.62), Position = UDim2.fromScale(0, 0.14), Text = "HIGHWAY", ZIndex = 31, TextTransparency = 1 }, Enum.FontWeight.Heavy, true)
 	local shine = Instance.new("UIGradient")
 	shine.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, WHITE), ColorSequenceKeypoint.new(0.42, WHITE), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 190, 160)),
+		ColorSequenceKeypoint.new(0, WHITE), ColorSequenceKeypoint.new(0.42, WHITE), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 176, 140)),
 		ColorSequenceKeypoint.new(0.58, WHITE), ColorSequenceKeypoint.new(1, WHITE),
 	})
 	shine.Rotation, shine.Offset, shine.Parent = 18, Vector2.new(-1, 0), face
-	local line = Instance.new("Frame")
-	line.AnchorPoint, line.Position, line.Size = Vector2.new(0.5, 0), UDim2.fromScale(0.5, 1.06), UDim2.fromScale(0, 0.035)
-	line.BackgroundColor3, line.BorderSizePixel, line.ZIndex, line.Parent = Screen.ACCENT, 0, 31, group
-	local under = text(group, { Size = UDim2.fromScale(0.6, 0.25), Position = UDim2.fromScale(0.2, 1.26), Text = tag, ZIndex = 31, TextTransparency = 1, TextColor3 = Color3.fromRGB(226, 230, 240) }, Enum.FontWeight.Bold)
+	-- The road under the word.
+	local road = Instance.new("CanvasGroup")
+	road.AnchorPoint, road.Position, road.Size = Vector2.new(0.5, 0), UDim2.fromScale(0.5, 0.79), UDim2.fromScale(0, 0.034)
+	road.BackgroundTransparency, road.ZIndex, road.Parent = 1, 31, group
+	local ends = Instance.new("UIGradient")
+	ends.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.16, 0), NumberSequenceKeypoint.new(0.84, 0), NumberSequenceKeypoint.new(1, 1) })
+	ends.Parent = road
+	local dashes, STEP = {}, 0.16
+	for i = 0, 7 do
+		local d = Instance.new("Frame")
+		d.Size, d.Position, d.BackgroundColor3, d.BorderSizePixel, d.Parent = UDim2.fromScale(0.105, 1), UDim2.fromScale((i - 0.5) * STEP, 0), Screen.ACCENT, 0, road
+		dashes[i] = d
+	end
+	local under = text(group, { Size = UDim2.fromScale(0.7, 0.115), Position = UDim2.fromScale(0.15, 0.9), Text = tag, ZIndex = 31, TextTransparency = 1, TextColor3 = Color3.fromRGB(226, 230, 240) }, Enum.FontWeight.Bold)
+
+	local RESOLVE = 3.68 -- seconds into the music: the theme comes home
+	local t = 0
+	local drive = RunService.PreRender:Connect(function(dt)
+		t += dt
+		-- Full speed, then the brakes; how far the markings have run by now.
+		local left = math.max(RESOLVE - t, 0)
+		local run = if calm then 0 else 0.62 * left ^ 2.1
+		for i, d in dashes do
+			d.Position = UDim2.fromScale((i - 0.5 + (run / STEP) % 1) * STEP, 0)
+		end
+	end)
+	group.Destroying:Connect(function()
+		drive:Disconnect()
+	end)
 	-- The slam.
-	face.TextTransparency, ghost.TextTransparency = 0, 0.45
-	tween(scale, 0.34, { Scale = 1 }, Enum.EasingStyle.Exponential)
-	tween(ghost, 0.7, { TextTransparency = 1, Position = UDim2.fromScale(0, 0) })
+	face.TextTransparency = 0
+	tween(scale, 0.3, { Scale = 1 }, Enum.EasingStyle.Exponential)
+	for _, ghost in ghosts do
+		ghost.TextTransparency = 0.4
+		tween(ghost, 0.8, { TextTransparency = 1, Position = UDim2.fromScale(0, 0.14) })
+	end
 	landed()
-	tween(line, 0.7, { Size = UDim2.fromScale(0.46, 0.035) }, Enum.EasingStyle.Quint)
+	task.delay(0.22, function()
+		over.Position = UDim2.fromScale(0.02, 0)
+		tween(over, 0.7, { TextTransparency = 0.08, Position = UDim2.fromScale(0.075, 0) })
+		tween(road, 0.8, { Size = UDim2.fromScale(0.9, 0.034) }, Enum.EasingStyle.Quint)
+	end)
 	for k, wash in washes do
-		TweenService:Create(wash, TweenInfo.new(0.95, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, 5, true, k * 0.45 - 0.45), { BackgroundTransparency = if calm then 0.93 else 0.86 }):Play()
+		TweenService:Create(wash, TweenInfo.new(0.95, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, 5, true, k * 0.45 - 0.45), { BackgroundTransparency = if calm then 0.93 else 0.84 }):Play()
 	end
 	task.delay(0.9, function()
 		tween(shine, 1.6, { Offset = Vector2.new(1, 0) }, Enum.EasingStyle.Sine)
 	end)
-	-- The tagline lands with the note that finally resolves the theme (3.71 s into the music).
-	task.delay(3.68, function()
+	task.delay(RESOLVE, function()
 		tween(under, 0.35, { TextTransparency = 0 }, Enum.EasingStyle.Sine)
 	end)
 	-- Alive while it holds: a slow push in.
 	task.delay(0.36, function()
-		TweenService:Create(scale, TweenInfo.new(10, Enum.EasingStyle.Linear), { Scale = if calm then 1 else 1.045 }):Play()
+		TweenService:Create(scale, TweenInfo.new(10, Enum.EasingStyle.Linear), { Scale = if calm then 1 else 1.05 }):Play()
 	end)
 	return function(seconds: number)
+		tween(road, seconds, { GroupTransparency = 1 }, Enum.EasingStyle.Sine)
 		for _, d in group:GetDescendants() do
 			if d:IsA("TextLabel") then
 				tween(d, seconds, { TextTransparency = 1 }, Enum.EasingStyle.Sine)
-			elseif d:IsA("Frame") then
+			elseif d:IsA("Frame") and d.Parent == group then
 				tween(d, seconds, { BackgroundTransparency = 1 }, Enum.EasingStyle.Sine)
 			end
 		end

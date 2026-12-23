@@ -26,7 +26,7 @@ World.HALF_LENGTH = { Sedan = 7, Hatchback = 6.5, SUV = 7.8, BoxTruck = 11, City
 
 export type Car = {
 	kind: string, police: boolean, parked: boolean?, wall: BasePart?, model: Model, root: BasePart, rootAt: CFrame, box: BasePart?, boxAt: CFrame?,
-	s: number, x: number, v: number, wantX: number, wantV: number, sway: number, live: boolean, passed: boolean, tag: string?, beam: any,
+	s: number, x: number, v: number, wantX: number, wantV: number, flash: any, sway: number, live: boolean, passed: boolean, tag: string?, beam: any,
 }
 
 local random = Random.new()
@@ -38,6 +38,40 @@ local function part(parent: Instance, size: Vector3, cf: CFrame, color: Color3, 
 	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
 	p.Parent = parent
 	return p
+end
+
+-- The two trucks of the film are seen from an arm's length away: running lights, reflective tape,
+-- rails, mud flaps and a rear step, all inside the width the plain truck already has.
+local function dressTruck(model: Model, road: CFrame)
+	local body = model.PrimaryPart
+	local box, size = model:GetBoundingBox()
+	if not body then
+		return
+	end
+	local mid = road * CFrame.new(0, 0, road:PointToObjectSpace(box.Position).Z)
+	local function add(w: number, h: number, d: number, x: number, y: number, z: number, color: Color3, material: Enum.Material)
+		local p = part(model, Vector3.new(w, h, d), mid * CFrame.new(x, y, z), color, material)
+		p.Name, p.Massless, p.Anchored = "Dress", true, false
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0, weld.Part1, weld.Parent = body, p, p
+	end
+	local AMBER, RED, STEEL, DARK = Color3.fromRGB(255, 112, 14), Color3.fromRGB(255, 40, 30), Color3.fromRGB(92, 95, 102), Color3.fromRGB(18, 18, 20)
+	local half, long, top = size.X / 2 - 0.55, size.Z, size.Y
+	for _, side in { -1, 1 } do
+		for k = 0, 4 do
+			add(0.1, 0.24, 0.5, side * half, top * 0.94, -long * 0.08 + k * long * 0.135, AMBER, Enum.Material.Neon)
+			add(0.1, 0.28, long * 0.062, side * half, top * 0.29, -long * 0.08 + k * long * 0.135, if k % 2 == 0 then RED else Color3.fromRGB(168, 170, 176), Enum.Material.SmoothPlastic)
+		end
+		add(0.16, 0.22, long * 0.6, side * half, top * 0.325, long * 0.17, STEEL, Enum.Material.Metal)
+		add(0.16, 0.22, long * 0.6, side * half, top * 0.97, long * 0.17, STEEL, Enum.Material.Metal)
+		add(1.7, 1.5, 0.12, side * (half - 1), 1.15, long * 0.41, DARK, Enum.Material.Rubber)
+		add(0.5, 0.5, 0.12, side * (half - 0.4), top * 0.24, long / 2 + 0.02, RED, Enum.Material.Neon)
+		add(0.2, top * 0.6, 0.16, side * (half - 0.25), top * 0.63, long / 2 + 0.02, STEEL, Enum.Material.Metal)
+	end
+	for k = -1, 1 do
+		add(0.6, 0.2, 0.12, k * 1.1, top * 0.965, long / 2 + 0.02, RED, Enum.Material.Neon)
+	end
+	add(half * 2 - 1, 0.3, 0.7, 0, 1.5, long / 2 + 0.2, STEEL, Enum.Material.DiamondPlate)
 end
 
 -- `route`: { points = { Vector3 } every `step` studs, marks } from Server/PrologueRoute.
@@ -174,12 +208,15 @@ function World:Build(kind: string): Car?
 		for _, d in model:GetDescendants() do
 			if d:IsA("BasePart") and d ~= root then
 				d.CanCollide, d.CanTouch, d.CanQuery, d.Massless = false, false, false, true
+				if d.Name == "Body" or d.Name == "DoorSkins" then -- black on black is no car at all at night
+					d.Color, d.Reflectance = if d.Name == "DoorSkins" then Color3.fromRGB(196, 200, 210) else Color3.fromRGB(26, 28, 36), 0.06
+				end
 				local weld = Instance.new("WeldConstraint")
 				weld.Part0, weld.Part1, weld.Parent = root, d, d
 				d.Anchored = false
 				if d.Name == "LightLeft" or d.Name == "LightRight" then
 					local glow = Instance.new("PointLight")
-					glow.Name, glow.Brightness, glow.Range, glow.Shadows = "Glow", 0.8, 22, false
+					glow.Name, glow.Brightness, glow.Range, glow.Shadows = "Glow", 1.8, 30, false
 					glow.Parent = d
 				end
 			end
@@ -187,6 +224,14 @@ function World:Build(kind: string): Car?
 		model.PrimaryPart = root
 	else
 		model = CarBuilder.BuildTrafficCar(road, SIZES[kind], COLORS[random:NextInteger(1, #COLORS)], kind)
+		if kind == "BoxTruck" then
+			dressTruck(model, road)
+		end
+	end
+	local flash: any = nil
+	if police then
+		local a, b = model:FindFirstChild("LightLeft", true), model:FindFirstChild("LightRight", true)
+		flash = { a and a:FindFirstChild("Glow"), b and b:FindFirstChild("Glow") }
 	end
 	local root, rootAt, box, boxAt = rooted(model, road)
 	model:SetAttribute("Speed", 0)
@@ -194,7 +239,7 @@ function World:Build(kind: string): Car?
 	CollectionService:AddTag(model, if police then "PoliceCar" else "TrafficCar")
 	return {
 		kind = kind, police = police, model = model, root = root, rootAt = rootAt, box = box, boxAt = boxAt,
-		s = -4000, x = 0, v = 0, wantX = 0, wantV = 0, sway = random:NextNumber(0, 6), live = false, passed = false,
+		flash = flash, s = -4000, x = 0, v = 0, wantX = 0, wantV = 0, sway = random:NextNumber(0, 6), live = false, passed = false,
 	}
 end
 
@@ -334,19 +379,19 @@ function World:Helicopter(): any
 	local lamp = part(model, Vector3.new(1, 1, 1), model:GetPivot(), Color3.new(1, 1, 1), Enum.Material.Neon)
 	lamp.Transparency = 1
 	local light = Instance.new("SpotLight")
-	light.Range, light.Angle, light.Brightness, light.Shadows, light.Color, light.Face = 60, 34, 2.4, false, Color3.fromRGB(226, 238, 255), Enum.NormalId.Front
+	light.Range, light.Angle, light.Brightness, light.Shadows, light.Color, light.Face = 60, 34, 5, false, Color3.fromRGB(226, 238, 255), Enum.NormalId.Front
 	light.Parent = lamp
 	-- The pool of light on the road is its own lamp: a real beam does not reach that far.
 	local pool = part(model, Vector3.new(1, 1, 1), model:GetPivot(), Color3.new(1, 1, 1), Enum.Material.Neon)
 	pool.Transparency = 1
 	local wash = Instance.new("SpotLight")
-	wash.Range, wash.Angle, wash.Brightness, wash.Shadows, wash.Color, wash.Face = 52, 62, 1.3, false, Color3.fromRGB(226, 238, 255), Enum.NormalId.Bottom
+	wash.Range, wash.Angle, wash.Brightness, wash.Shadows, wash.Color, wash.Face = 56, 58, 3.4, false, Color3.fromRGB(226, 238, 255), Enum.NormalId.Bottom
 	wash.Parent = pool
 	local a, b = Instance.new("Attachment"), Instance.new("Attachment")
 	a.Parent, b.Parent = lamp, pool
 	local beam = Instance.new("Beam")
-	beam.Attachment0, beam.Attachment1, beam.Width0, beam.Width1, beam.FaceCamera, beam.LightEmission = a, b, 1, 26, true, 1
-	beam.Color, beam.Transparency = ColorSequence.new(Color3.fromRGB(206, 224, 255)), NumberSequence.new(0.86, 0.97)
+	beam.Attachment0, beam.Attachment1, beam.Width0, beam.Width1, beam.FaceCamera, beam.LightEmission = a, b, 1.4, 34, true, 1
+	beam.Color, beam.Transparency = ColorSequence.new(Color3.fromRGB(206, 224, 255)), NumberSequence.new(0.62, 0.93)
 	beam.Parent = lamp
 	model.Parent = self.folder
 	local base = model:GetPivot()

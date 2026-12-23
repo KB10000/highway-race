@@ -7,6 +7,7 @@
 --   film:Cue(5.5, function() ... end)
 --   film:Play(length, onFrame) yields until the end or film:Skip()
 -- `w` is story time: real time bent by the speed track. Put moving things at places made from `w`.
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local Timeline = {}
@@ -114,6 +115,17 @@ function Timeline:Play(length: number, onFrame: (number, number, Shot?, number, 
 	local thread = coroutine.running()
 	-- First in the frame: what moves is placed before any rig or camera looks at it.
 	RunService:BindToRenderStep("CinemaTimeline", Enum.RenderPriority.First.Value, function(dt)
+		-- Studio only, for looking at one frame: jump to DevAt, stand still at DevHold (seconds).
+		if RunService:IsStudio() then
+			local jump, hold = Players.LocalPlayer:GetAttribute("DevAt"), Players.LocalPlayer:GetAttribute("DevHold")
+			if typeof(jump) == "number" then
+				Players.LocalPlayer:SetAttribute("DevAt", nil)
+				began = os.clock() - jump
+			end
+			if typeof(hold) == "number" and os.clock() - began > hold then
+				began = os.clock() - hold
+			end
+		end
 		local t = math.min(os.clock() - began, length)
 		self.t = t
 		for _, cue in self.cues do
