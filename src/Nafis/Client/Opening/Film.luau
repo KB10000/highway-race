@@ -43,7 +43,7 @@ function Film.Run(ctx: any): any
 	-- Traffic: { story time we pass it, x, kind, mph }.
 	local PASS = {
 		{ 8.5, 7, "Sedan", 58 }, { 9.7, 21, "SUV", 56 }, { 11.3, 7, "Hatchback", 60 }, { 12.95, -7.6, "SUV", 57 }, { 14.1, -7, "Sedan", 60 }, { 14.9, -21, "BoxTruck", 54 },
-		{ gapW, -8.35, "BoxTruck", 60 }, { gapW, 8.35, "BoxTruck", 60 },
+		{ gapW, -8.8, "BoxTruck", 60 }, { gapW, 8.8, "BoxTruck", 60 },
 		{ gapW + 1.6, 7, "Sedan", 57 }, { gapW + 1.9, -21, "SUV", 55 }, { gapW + 3.3, -7, "Hatchback", 58 }, { gapW + 3.6, 21, "Sedan", 56 },
 		{ gapW + 5.2, 7, "SUV", 58 }, { gapW + 6.1, -21, "Sedan", 55 }, { gapW + 8.3, 14.5, "Sedan", 58 }, { gapW + 9, -15, "SUV", 57 },
 		{ gapW + 10.9, -7, "Sedan", 58 }, { gapW + 11.7, 21, "CityBus", 50 }, { gapW + 13.2, 7, "SUV", 56 }, { gapW + 14.1, -21, "Sedan", 55 },
@@ -385,7 +385,7 @@ function Film.Run(ctx: any): any
 				c.car = nil
 			end
 			if c.car then
-				world:Set(c.car, s, c.x + 0.25 * math.sin(w * 0.8 + c.w), c.v, 0)
+				world:Set(c.car, s, c.x + (if c.w == gapW then 0 else 0.25 * math.sin(w * 0.8 + c.w)), c.v, 0)
 			end
 		end
 		for i, c in cops do
@@ -423,6 +423,7 @@ function Film.Run(ctx: any): any
 	ctx.hook.frozen = true
 	ctx.hook.place = { cf = world:At(s, x, ctx.height), speed = zedV(w) * 0.8 }
 	ctx.hook.drive = nil
+	ctx.body.CFrame = world:At(s, x, ctx.height) -- there in this same frame, also after a skip
 	ctx.where.s, ctx.where.x = s, x
 	if not played then
 		screen.black.BackgroundTransparency = 1
