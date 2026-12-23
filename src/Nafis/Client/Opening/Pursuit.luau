@@ -26,7 +26,8 @@ function Pursuit.Run(ctx: any): any
 	end)
 
 	local over: string? = nil
-	local health, grace = 1, os.clock() + 2.5
+	local opened = os.clock()
+	local health, grace = 1, opened + 2.5
 	local player = game:GetService("Players").LocalPlayer
 	local testing = game:GetService("RunService"):IsStudio() -- tests: DevHealth to start with, DevSafe = no damage
 	if testing and typeof(player:GetAttribute("DevHealth")) == "number" then
@@ -39,9 +40,12 @@ function Pursuit.Run(ctx: any): any
 			return "ignore"
 		end
 		ctx.lens:Kick(0.9)
-		health -= 0.1 + mph / 170
-		grace = os.clock() + 0.9
-		if mph >= 56 or health <= 0 then
+		-- The first half minute forgives: one bad crash there hurts, it does not end the only chase a
+		-- new player gets after a few seconds.
+		local early = os.clock() - opened < 25
+		health -= if early then math.min(0.1 + mph / 170, 0.3) else 0.1 + mph / 170
+		grace = os.clock() + (if early then 1.6 else 0.9)
+		if (mph >= 56 and not early) or health <= 0 then
 			over = "wreck"
 			return "wreck"
 		end
