@@ -1,0 +1,29 @@
+{
+  "name": "Highway Race - Nafis only",
+  "servePlaceIds": [
+    120610172010087
+  ],
+  "globIgnorePaths": [
+    "**/Install*.luau"
+  ],
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Nafis": {
+        "$path": "src/Nafis/Shared"
+      }
+    },
+    "ServerScriptService": {
+      "Nafis": {
+        "$path": "src/Nafis/Server"
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Nafis": {
+          "$path": "src/Nafis/Client"
+        }
+      }
+    }
+  }
+}

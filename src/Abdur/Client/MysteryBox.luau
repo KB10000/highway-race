@@ -275,45 +275,60 @@ local function carGlyph(card: Frame, color: Color3)
 	end
 end
 
--- ViewportFrames draw no particles or beams, so the reward car wears our drawn flame: two
--- see-through sheets crossed at each exhaust, tinted like the nitro.
+-- The won nitro burns on the reveal car: a wide flame and a hot core out of each exhaust.
+local FLAME = "rbxassetid://124940500594323" -- drawn standing up: beams run a picture top to bottom
+local CORE = "rbxassetid://108951697737982"
 local function showroomJets(model: Model, variant: any)
 	local box, size = model:GetBoundingBox()
 	local width, length = math.min(size.X, size.Z), math.max(size.X, size.Z)
 	local edge = Color3.fromRGB(variant.Edge[1], variant.Edge[2], variant.Edge[3])
 	local core = Color3.fromRGB(variant.Core[1], variant.Core[2], variant.Core[3])
-	for _, sign in { -1, 1 } do
-		local origin = box * CFrame.new(sign * width * 0.27, -size.Y * 0.23, length * 0.48)
-		local function plume(long: number, tall: number, tint: Color3)
-			for _, upright in { true, false } do
-				local sheet = Instance.new("Part")
-				sheet.Name = "DisplayJet"
-				sheet.Anchored = true
-				sheet.CanCollide = false
-				sheet.CastShadow = false
-				sheet.Transparency = 1
-				sheet.Size = Vector3.new(long, tall, 0.05)
-				-- The sheet's X runs out of the back of the car.
-				sheet.CFrame = origin
-					* CFrame.new(0, 0, long / 2)
-					* CFrame.Angles(0, -math.pi / 2, 0)
-					* CFrame.Angles(if upright then 0 else math.pi / 2, 0, 0)
-				for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
-					local flame = Instance.new("Texture")
-					flame.Texture = PLUME
-					flame.Color3 = tint
-					flame.Face = face
-					-- The drawing starts at the exhaust on both faces (Front is seen mirrored).
-					flame.StudsPerTileU = if face == Enum.NormalId.Front then -long else long
-					flame.StudsPerTileV = tall
-					flame.Parent = sheet
-				end
-				sheet.Parent = model
-			end
-		end
-		plume(length * 0.62, width * 0.34, edge)
-		plume(length * 0.34, width * 0.16, core)
+	local tail = if variant.Color2
+		then Color3.fromRGB(variant.Color2[1], variant.Color2[2], variant.Color2[3])
+		else edge
+	-- Part of the model, so it turns with the car.
+	local holder = Instance.new("Part")
+	holder.Name = "DisplayJet"
+	holder.Anchored = true
+	holder.CanCollide = false
+	holder.CanQuery = false
+	holder.CastShadow = false
+	holder.Transparency = 1
+	holder.Size = Vector3.one * 0.2
+	holder.CFrame = box * CFrame.new(0, -size.Y * 0.27, length * 0.48)
+	local function flame(side: number, texture: string, long: number, wide: number, narrow: number, tint: ColorSequence)
+		local from, to = Instance.new("Attachment"), Instance.new("Attachment")
+		from.CFrame = CFrame.fromMatrix(Vector3.new(side * width * 0.27, 0, 0), Vector3.zAxis, Vector3.yAxis)
+		to.CFrame = from.CFrame + Vector3.zAxis * long
+		from.Parent = holder
+		to.Parent = holder
+		local beam = Instance.new("Beam")
+		beam.Attachment0 = from
+		beam.Attachment1 = to
+		beam.Texture = texture
+		beam.TextureMode = Enum.TextureMode.Wrap
+		beam.TextureLength = long * 1.2
+		beam.TextureSpeed = 2.4
+		beam.Color = tint
+		beam.Width0 = wide
+		beam.Width1 = narrow
+		beam.FaceCamera = true
+		beam.LightEmission = 0.7
+		beam.LightInfluence = 0
+		beam.Brightness = 1.6
+		beam.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.6),
+			NumberSequenceKeypoint.new(0.08, 0),
+			NumberSequenceKeypoint.new(0.5, 0.3),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		beam.Parent = holder
 	end
+	for _, side in { -1, 1 } do
+		flame(side, FLAME, length * 0.6, width * 0.2, width * 0.36, ColorSequence.new(edge, tail))
+		flame(side, CORE, length * 0.42, width * 0.17, width * 0.06, ColorSequence.new(core, edge))
+	end
+	holder.Parent = model
 end
 
 -- One car card for the spin strip.
@@ -1811,10 +1826,7 @@ function MysteryBox.Start()
 			local priceText = UiKit.Text({
 				Position = UDim2.new(0.5, 0, 1, -44),
 				Size = UDim2.new(0.5, -12, 0, 18),
-				Text = if equipped
-					then "EQUIPPED"
-					elseif owned then "OWNED"
-					else UiKit.FormatCash(boost.Price),
+				Text = if equipped then "EQUIPPED" elseif owned then "OWNED" else UiKit.FormatCash(boost.Price),
 				TextColor3 = if equipped then Colors.Accent elseif owned then Colors.Good else Colors.Text,
 				FontFace = UiKit.BoldFont,
 				TextXAlignment = Enum.TextXAlignment.Right,
@@ -1870,10 +1882,10 @@ function MysteryBox.Start()
 		if previewId then
 			return -- keep the picked variant's text
 		end
-		local info = Config.NitroTiers[nitroTier]
+		local tierInfo = Config.NitroTiers[nitroTier]
 		status.Text = if state.preview
-			then `{info.Line}. {ownedCount}/{#Config.BoostColors} owned. Studio: the shop is free here.`
-			else `{info.Line}. {ownedCount}/{#Config.BoostColors} owned. Tap one to see it on your car.`
+			then `{tierInfo.Line}. {ownedCount}/{#Config.BoostColors} owned. Studio: the shop is free here.`
+			else `{tierInfo.Line}. {ownedCount}/{#Config.BoostColors} owned. Tap one to see it on your car.`
 	end
 
 	local refreshId = 0
@@ -2026,7 +2038,7 @@ function MysteryBox.Start()
 		previewButton.Visible = newMode == "Boost"
 		status.Size = UDim2.new(1, if newMode == "Boost" then -200 else -36, 0, 28) -- clear of SEE ON CAR
 		mineGrid.CellSize = if newMode == "Boost"
-			then UDim2.fromOffset(if compact then 160 else 230, if compact then 128 else 170)
+			then UDim2.fromOffset(if compact then 160 else 230, if compact then 128 else 178)
 			else UDim2.fromOffset(if compact then 96 else 126, if compact then 96 else 120)
 		setPreview(nil)
 		status.Text = ""
@@ -2169,10 +2181,6 @@ function MysteryBox.Start()
 				local active = Contract.GetPlayerCar(player)
 				local id = active and active:GetAttribute("VehicleId")
 				showCar(if typeof(id) == "string" then id else "ElantisN", Color3.fromRGB(26, 26, 32))
-				local variant = boostById[win.carId]
-				if spinModel and variant then
-					showroomJets(spinModel, variant)
-				end
 			elseif win.color then
 				-- A paint: show it on the car you drive (or a showroom car if you are not in one).
 				local carId = if state and state.vehicleId then state.vehicleId else "ElantisN"
@@ -2233,7 +2241,11 @@ function MysteryBox.Start()
 		if not stage then
 			openStage(selected, win.rank) -- the roll was cut short before (or while) the stage stood
 		end
-		stage.Prize(spinModel, color, math.clamp((tier - 1) / 7, 0, 1))
+		stage.Prize(spinModel, color, math.clamp((tier - 1) / 7, 0, 1), nitroWin)
+		local nitro = nitroWin and boostById[win.carId]
+		if spinModel and nitro then
+			showroomJets(spinModel, nitro) -- after the stage has measured the car
+		end
 		revealScale.Scale = drama.titleScale
 		TweenService:Create(revealScale, TweenInfo.new(0.45, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 		revealCardScale.Scale = 0.4
