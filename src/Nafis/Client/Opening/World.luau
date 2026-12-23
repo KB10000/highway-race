@@ -390,10 +390,10 @@ function World:Helicopter(): any
 	local a, b = Instance.new("Attachment"), Instance.new("Attachment")
 	a.Parent, b.Parent = lamp, pool
 	local beams: { Beam } = {}
-	for i, wide in { 1, 0.78, 0.55, 0.32 } do -- one inside the other: bright in the middle, soft at the edge
+	for i, wide in { 1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1 } do -- one inside the other: bright in the middle, soft at the edge
 		local beam = Instance.new("Beam")
 		beam.Attachment0, beam.Attachment1, beam.Width0, beam.Width1, beam.FaceCamera, beam.LightEmission = a, b, 1.4 * wide, 34 * wide, true, 1
-		beam.Color, beam.Transparency, beam.ZOffset = ColorSequence.new(Color3.fromRGB(206, 224, 255)), NumberSequence.new(0.95, 0.99), i * 0.05
+		beam.Color, beam.Transparency, beam.ZOffset = ColorSequence.new(Color3.fromRGB(206, 224, 255)), NumberSequence.new(0.98, 0.996), i * 0.05
 		beam.Parent = lamp
 		beams[i] = beam
 	end
@@ -418,7 +418,7 @@ function World:Helicopter(): any
 			wash.Brightness, light.Brightness = 1.7 * k, 5 * k
 			for _, beam in beams do
 				beam.Enabled = k > 0
-				beam.Transparency = NumberSequence.new(1 - math.min(0.055 * k, 0.4), 1 - math.min(0.012 * k * k, 0.2))
+				beam.Transparency = NumberSequence.new(1 - math.min(0.022 * k, 0.09), 1 - math.min(0.005 * k * k, 0.035))
 			end
 		end,
 		Remove = function()

@@ -371,10 +371,29 @@ local function play()
 				local anchor = if rig then rig.Anchor.At else Vector3.zero
 				return shell.CFrame:PointToWorldSpace(Vector3.new(x, y, z) - anchor)
 			end,
-			inside = function(on: boolean)
+			-- The key light is the moon: it does not travel with the car, so it cannot lag behind it the way
+			-- every lamp does under Soft lighting. `sun` its strength (1.3 = the plain night), `amb` how
+			-- far the shadows open, `hour` where it stands (21..27).
+			key = function(sun: number, amb: number, hour: number?)
+				local night = NIGHT[Lighting]
+				local try = RunService:IsStudio() and player:GetAttribute("DevKey") -- tests: "sun,amb,hour"
+				if typeof(try) == "string" then
+					local n = string.split(try, ",")
+					sun, amb, hour = tonumber(n[1]) or sun, tonumber(n[2]) or amb, tonumber(n[3]) or hour
+				end
+				local base, out = Color3.fromRGB(66, 73, 96), Color3.fromRGB(82, 92, 122)
+				night.Brightness = sun
+				night.Ambient = Color3.new(math.min(base.R * amb, 1), math.min(base.G * amb, 1), math.min(base.B * amb, 1))
+				night.OutdoorAmbient = Color3.new(math.min(out.R * amb, 1), math.min(out.G * amb, 1), math.min(out.B * amb, 1))
+				night.ClockTime = (hour or 4.2) % 24 -- low over the road ahead: long shadows, a line of light along the car
+				for name in { Brightness = true, Ambient = true, OutdoorAmbient = true, ClockTime = true } do
+					(Lighting :: any)[name] = night[name]
+				end
+			end,
+			inside = function(on: boolean, moving: boolean?)
 				player:SetAttribute("PreferredCameraMode", if on then "FirstPerson" else "Chase")
 				for _, light in cabinGlow do
-					light.Enabled = on
+					light.Enabled = on and not moving
 				end
 			end,
 			-- The searchlight straight through the windscreen: 0 = the cabin as always, 1 = white.

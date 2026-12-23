@@ -91,6 +91,7 @@ function Ending.Hide(ctx: any, result: any)
 	ctx.hud(false)
 	ctx.glow, ctx.beam = 0, 0.08
 	screen:Clock(nil)
+	ctx.key(13, 1.5)
 	screen:Bars(true, 0.8)
 	score:Intensity(1, 1.5)
 	world:Clear(true)
@@ -143,7 +144,7 @@ function Ending.Hide(ctx: any, result: any)
 		return { eye = ctx.cabin(-0.9 + 0.1 * u, 4.35, 2.2 - 0.2 * u), look = ctx.cabin(-1.1, 4.6, -6), fov = 60 - 6 * u, shake = 0.35, light = 1.6 }
 	end, { inside = true })
 	film:Shot(21.5, function(u)
-		return { eye = P(17 - 3 * u, -10, 1.3), look = P(0, 0, 3.6 + 9 * u), fov = 48 + 12 * u, shake = 0.45, rim = 1.6, light = 0.7 }
+		return { eye = P(17 - 3 * u, -10, 1.3), look = P(0, 0, 3.6 + 9 * u), fov = 48 + 12 * u, shake = 0.45, rim = 0.8, light = 0.3 }
 	end)
 	local relief: any = nil
 	film:Cue(3.1, function()
@@ -194,7 +195,7 @@ function Ending.Hide(ctx: any, result: any)
 		score:Hit("impact", 1.2)
 		score:Loop("heli", 0.8, 0.1)
 		ctx.lens:Kick(1.5)
-		ctx.expose(0.85)
+		ctx.expose(0.6)
 		ctx.look(0.1, { Saturation = -0.1, Contrast = 0.12, TintColor = Color3.new(1, 1, 1) })
 		ctx.say("Air One. There he is.", "4")
 	end, true)
@@ -235,7 +236,7 @@ function Ending.Hide(ctx: any, result: any)
 			local come = math.clamp((t - 14.2) / 6.2, 0, 1)
 			come = come * come * (3 - 2 * come)
 			local aim = world:At(endS + ds, kerb + dx, 0).Position
-			heli:Power(if t < 14.2 then 0 elseif t < 20.4 then 3 else 4.5)
+			heli:Power(if t < 14.2 then 0 elseif t < 20.4 then 3.4 else 3)
 			-- Not on the picture at all until it starts to search.
 			heli:Fly(world:At(endS + 900 - 960 * come, 70 - 54 * come, if t < 14.2 then 900 else 190 - 120 * come).Position, if t < 14.2 then aim + Vector3.new(0, -400, 0) else aim, world:Dir(endS) * -1)
 		end
@@ -267,6 +268,7 @@ function Ending.Capture(ctx: any, result: any)
 	ctx.hud(false)
 	ctx.beam, ctx.glow, ctx.flash1 = 0.1, 0, 0.75 -- eight cars on one spot
 	ctx.expose(-0.2)
+	ctx.key(17, 1.7)
 	screen:Clock(nil)
 	screen:Bars(true, 0.9)
 	score:Intensity(0, 1.6)
@@ -369,7 +371,7 @@ function Ending.Capture(ctx: any, result: any)
 			for _, reach in { 1, 0.72 } do
 				if room(side * 14 * sx * reach) then
 					table.insert(lows, function(u: number): Vector3
-						return P((31 - 4 * u) * ahead * reach, side * 14 * sx * reach, 1.6)
+						return P((31 - 4 * u) * ahead * reach, side * 14 * sx * reach, if result.still then 7.5 else 1.6) -- (they come past it on that side: over their roofs)
 					end)
 				end
 			end

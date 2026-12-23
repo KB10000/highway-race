@@ -13,6 +13,7 @@ local Lessons = {}
 
 local GREEN, RED = Color3.fromRGB(70, 255, 150), Color3.fromRGB(255, 60, 50)
 local CRUISE = 98 -- mph the car holds by itself here
+local LOST = 9 -- seconds to reach a lesson; spun round, wedged or parked, they are set back on the road
 local PATIENCE = 30 -- seconds a frozen lesson waits for the key; then the chase goes on without it
 
 -- Studio only: how every attempt ended, for the automated runs (player attribute LessonLog).
@@ -278,14 +279,19 @@ function Lessons.Run(ctx: any)
 			local plan = set(where.s, where.x)
 			local result: boolean? = nil
 			local came = os.clock()
+			local lost = false
 			while live() and not hit and result == nil do -- close in
 				local closing = math.max(speed() - plan.v, 20)
 				if plan.at() - where.s < 110 + closing * 0.7 or (os.clock() - came > 5.5 and plan.at() - where.s < 420) then
 					break -- there, or hanging back: the lesson comes to them
+				elseif os.clock() - came > LOST then
+					lost = true
+					note(plan.good, tries, "lost", string.format("gap%.0f v%.0f x%.1f", plan.at() - where.s, speed(), where.x))
+					break
 				end
 				task.wait()
 			end
-			if live() and not hit then
+			if live() and not hit and not lost then
 				if tries == 1 and plan.knows and plan.knows() then
 					-- They have seen it already: a beat of slow motion, no lecture.
 					world.scale = 1

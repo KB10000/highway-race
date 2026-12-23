@@ -16,6 +16,7 @@ local Film = {}
 
 local V = 195 -- studs/s, about 122 mph
 local NITRO_T, LENGTH = 36.25, 40.4
+local DRIVE_SUN, DRIVE_AMB = 15, 1.6 -- moon and shadows once the player drives
 local SPEED = { { 0, 1 }, { 19.9, 1 }, { 20.25, 0.075 }, { 23.75, 0.075 }, { 24, 1 }, { 38.9, 1 }, { 40.35, 0 } }
 
 function Film.Run(ctx: any): any
@@ -257,7 +258,7 @@ function Film.Run(ctx: any): any
 		return { eye = cabin(0.95 - 0.25 * u, 4.45, 2.5), look = cabin(-1.2, 3.7, -2.4), fov = 64, shake = 0.07 }
 	end, { inside = true })
 	film:Shot(35.4, function(u)
-		return { eye = cabin(-1.12, 3.62 - 0.05 * u, 0.42 - 0.12 * u), look = cabin(-1.0, 3.31, -0.3), fov = 34 - 6 * u, shake = 0.02 }
+		return { eye = cabin(-1.12, 3.62 - 0.05 * u, 0.42 - 0.12 * u), look = cabin(-1.0, 3.31, -0.3), fov = 34 - 6 * u, shake = 0.02, amb = 5.5 }
 	end, { inside = true })
 	-- One move, no cuts, all the way into the player's hands.
 	film:Shot(36.5, function(u, _t, w)
@@ -396,6 +397,24 @@ function Film.Run(ctx: any): any
 		if shotNow.options.inside then
 			f.light = f.light or 0.2 -- a lamp in a small cabin turns it white
 		end
+		if tNow <= 3.85 then
+			ctx.key(24, 1.9)
+		elseif tNow < 36.5 then
+			-- Close to the car, moonlight does the work; the lamps only help while time stands still.
+			local still = film:Speed(tNow) < 0.5
+			if shotNow.options.inside then
+				ctx.key(14, f.amb or 3.3)
+				f.light = if still then f.light else 0
+			else
+				ctx.key(f.sun or 25, f.amb or 2, f.hour)
+				if not still then
+					f.light, f.rim = 0, 0
+				end
+			end
+		else -- and settles to what the chase is driven in
+			local k = math.clamp((tNow - 36.5) / 3, 0, 1)
+			ctx.key(25 + (DRIVE_SUN - 25) * k, 2 + (DRIVE_AMB - 2) * k)
+		end
 		if not (shotNow.options.inside or shotNow.options.dash) and tNow > 7 then
 			f.light = f.light or 0.5
 			f.rim = f.rim or 1.2
@@ -429,7 +448,7 @@ function Film.Run(ctx: any): any
 		if shot then
 			if (shot.options.inside == true) ~= inside then
 				inside = shot.options.inside == true
-				ctx.inside(inside)
+				ctx.inside(inside, film:Speed(t) > 0.5)
 			end
 			if (shot.options.dash == true) ~= dash then
 				dash = shot.options.dash == true
@@ -440,6 +459,7 @@ function Film.Run(ctx: any): any
 	end)
 
 	---------------------------------------------------------------- hand over exactly where it stands
+	ctx.key(DRIVE_SUN, DRIVE_AMB)
 	ctx.inside(false)
 	screen:Dash(false)
 	now = LENGTH
