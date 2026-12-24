@@ -93,6 +93,12 @@ function Screen.new(onSkip: () -> ())
 	skip.Parent = gui
 	skip.Activated:Connect(onSkip)
 	self.skip = skip
+	-- Whose voice the driver has: small, under the skip button.
+	local voice = skip:Clone()
+	voice.Name, voice.Text, voice.Visible = "Voice", "", false
+	voice.Position, voice.Size, voice.TextTransparency = UDim2.new(1, -18, 0.066, 0), UDim2.fromScale(0.15, 0.02), 0.55
+	voice.Parent = gui
+	self.voice = voice
 	return self
 end
 

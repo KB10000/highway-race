@@ -460,6 +460,9 @@ function RigDriver.Do(self: any, name: string, side: number?, strength: number?)
 	end
 	-- Nobody does it exactly the same way twice.
 	table.insert(self.clips, { name = name, t = 0, pace = 0.92 + math.random() * 0.18, side = side or 1, k = (strength or 1) * (0.9 + math.random() * 0.2) })
+	if self.heard then -- the voice (Cinema/Voice)
+		task.spawn(self.heard, name, strength or 1, self.nerve or 0)
+	end
 end
 
 function RigDriver.Stop(self: any, name: string?)

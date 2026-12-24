@@ -437,6 +437,34 @@ EngineBanks.Shared = {
 -- (tools/audio/sheet.luau joins the starred takes; regions in audio-raw/exhaust/<car>_regions.txt).
 -- A car with a CarBanks entry whose Sheet is set uses it instead of its family bank.
 -- v3 packs (ElantisN, TLS) use the usual On / Off rpm points; v4 packs use Layers instead.
+-- A pack that is still being tried: heard only on a car with the attribute SndTrial (Studio).
+EngineBanks.Trial = {
+	NissonZed = { -- v5, 2026-12-24 (audio-lab/zed_v5): Rpm is the note measured in each loop x 20
+		IdleRpm = 700,
+		RedlineRpm = 7000,
+		Sheet = "",
+		Idle = { 0.100, 4.498 },
+		On = {
+			{ Rpm = 1278, Region = { 4.848, 9.286 } },
+			{ Rpm = 2191, Region = { 9.636, 14.043 } },
+			{ Rpm = 3327, Region = { 14.393, 18.786 } },
+			{ Rpm = 4623, Region = { 19.136, 23.529 } },
+			{ Rpm = 5393, Region = { 23.879, 28.272 } },
+			{ Rpm = 6314, Region = { 28.622, 33.023 } },
+		},
+		Off = {
+			{ Rpm = 1873, Region = { 33.373, 37.755 } },
+			{ Rpm = 2393, Region = { 38.105, 42.517 } },
+			{ Rpm = 4108, Region = { 42.867, 47.270 } },
+			{ Rpm = 4617, Region = { 47.620, 52.027 } },
+		},
+		Start = { 52.327, 55.527 },
+		Pops = { 55.777, 57.153 },
+		Backfire = { 57.403, 58.153 },
+		Blip = { 58.403, 59.253 },
+	},
+} :: { [string]: any }
+
 EngineBanks.CarBanks = {
 	BmvM44 = {
 		IdleRpm = 650,

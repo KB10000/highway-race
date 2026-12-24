@@ -26,6 +26,7 @@ local RigExhaust = require(script.Parent:WaitForChild("Rig"):WaitForChild("RigEx
 local Cinema, Opening = script.Parent:WaitForChild("Cinema"), script.Parent:WaitForChild("Opening")
 local Lens = require(Cinema:WaitForChild("Lens")) :: any
 local Score = require(Cinema:WaitForChild("Score")) :: any
+local Voice = require(Cinema:WaitForChild("Voice")) :: any
 local World = require(Opening:WaitForChild("World")) :: any
 local Screen = require(Opening:WaitForChild("Screen")) :: any
 local SideTab = require(Opening:WaitForChild("SideTab")) :: any
@@ -136,6 +137,15 @@ local function play()
 		end)
 	end
 	local score = Score.new()
+	local voice = Voice.new(score.group, player)
+	local function voiceWords()
+		screen.voice.Text = `DRIVER VOICE: {tostring(player:GetAttribute("DriverVoice")):upper()}`
+	end
+	voiceWords()
+	local voiceChanged = player:GetAttributeChangedSignal("DriverVoice"):Connect(voiceWords)
+	screen.voice.Activated:Connect(function()
+		Voice.Next(player)
+	end)
 	local lens = Lens.new("PrologueLens")
 	local calm = Lens.Calm()
 	local flashing = not calm and player:GetAttribute("ReduceFlashing") ~= true
@@ -387,6 +397,9 @@ local function play()
 			warn(`[Prologue] driver: {why}`)
 		end
 		if driver then
+			driver.heard = function(name: string, strength: number, nerve: number)
+				voice:Heard(name, strength, nerve)
+			end
 			table.insert(undo, function()
 				driver:Destroy()
 			end)
@@ -723,6 +736,8 @@ local function play()
 			wash.CFrame = world:At(where.s - 17, where.x + (if math.floor(beatTime) % 2 == 0 then -7 else 7), 4)
 			world:Step(dt, where.s)
 			crew:Step(dt)
+			voice.scene = world.film == true
+			voice:Place((workspace.CurrentCamera.CFrame.Position - ctx.cabin(-1, 3.5, 0)).Magnitude)
 		end)
 		table.insert(undo, function()
 			beat:Disconnect()
@@ -734,6 +749,7 @@ local function play()
 		task.delay(2.5, function()
 			if alive then
 				screen.skip.Visible = true
+				screen.voice.Visible = driver ~= nil
 			end
 		end)
 		local watching: any = true
@@ -812,6 +828,7 @@ local function play()
 	-- what was lost, and the garage.
 	alive = false
 	screen.black.BackgroundTransparency = 0
+	screen.voice.Visible = false
 	screen:Lesson(nil)
 	screen:Clock(nil)
 	screen:Dash(false)
@@ -887,6 +904,7 @@ local function play()
 	screen:Bars(false, 0)
 	screen:Black(false, 1.1)
 	task.wait(1.2)
+	voiceChanged:Disconnect()
 	screen:Destroy()
 	task.delay(3, function()
 		score:Destroy()

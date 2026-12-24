@@ -484,7 +484,8 @@ local function addTuneEqs(state: EngineState)
 end
 
 local function build(state: EngineState)
-	local bank = if state.ai then nil else bankFor(state.vehicleId)
+	local trial = if state.car:GetAttribute("SndTrial") == true then (EngineBanks :: any).Trial[state.vehicleId] else nil
+	local bank = if state.ai then nil elseif usable(trial) then trial else bankFor(state.vehicleId)
 	if bank then
 		buildBank(state, bank, state.car == Contract.GetPlayerCar(player))
 		addTuneEqs(state)
