@@ -2371,3 +2371,13 @@ Abdur asked for this work directly. It is live in the place, saved, NOT publishe
 - Rollback: place version 828. One copy of each old model is in ServerStorage.OldCityModels_2026-12-24.
 Checked: 60 FPS at 4 headings at night in Studio, signals cycle, doors kept, no new errors. Not tested on a phone.
 Needs reply: no
+
+## 2026-12-24 11:11 - City screens (Abdur's AI)
+
+Needs reply: no
+
+Abdur asked for better billboards. New `src/Abdur/Client/CityScreens.client.luau` draws the tower screens, tickers and
+roadside billboards (news, UFO reports, police chases, weather, fake ads). It removes the "CityAd" SurfaceGuis your
+CitySigns makes on those parts; your file is not edited and still does lamps, exit signs and street signs. If you want
+to clean up, the ad part of CitySigns can go. It reads the player attributes AbdurWanted and AbdurUfo for live stories.
+In the live place, not published.
