@@ -858,6 +858,7 @@ local function updateBank(
 	local t = math.clamp((rpm - idleRpm) / math.max(redline - idleRpm, 1), 0, 1)
 	local idleShare = if layered then 1 - math.clamp(t / 0.15, 0, 1) else 0
 	local cruising = math.clamp(1 - math.abs(onLoad - 0.35) / 0.35, 0, 1)
+	local climb = math.clamp(tonumber(car:GetAttribute("SndClimb")) or 0, 0, 0.4)
 	for _, layer in state.layers do
 		local kind = layer.kind
 		local sound = layer.sound
@@ -872,7 +873,8 @@ local function updateBank(
 				elseif mode == "off" then math.sqrt(1 - onLoad) * 0.85
 				elseif mode == "cruise" then cruising * 0.8
 				else 1
-			sound.PlaybackSpeed = spec.Speed[1] + (spec.Speed[2] - spec.Speed[1]) * t
+			-- (SndClimb: how much further the note climbs by redline, for a pack recorded too low)
+			sound.PlaybackSpeed = (spec.Speed[1] + (spec.Speed[2] - spec.Speed[1]) * t) * (1 + climb * t)
 			sound.Volume = layer.volume
 				* 0.75
 				* curveAt(spec.Gain, t)
