@@ -27,6 +27,7 @@ local PoliceNpcs = require(script.Parent.PoliceNpcs)
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Config = require(AbdurShared.Config)
 local Names = require(AbdurShared.Names)
+local ShoulderRules = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("ShoulderRules"))
 local PoliceMath = require(AbdurShared.PoliceMath)
 local PursuitTactics = require(AbdurShared.PursuitTactics)
 local CarBoxes = require(AbdurShared.CarBoxes)
@@ -327,6 +328,7 @@ type Chase = {
 	cutOff: Vector3?, -- a point on the road ahead where cruisers cut the player off
 	cutOffAt: number,
 	hugScore: number, -- seconds of edge hugging (PoliceMath.hugStep)
+	shoulderClock: number, -- seconds on the left shoulder while not wanted (ShoulderRules)
 	hugging: boolean, -- flagged as hugging the edges / off-road: traps and shots follow them there
 	lastPlayerSpeed: number?, -- flat speed on the previous tick (wall-hit test)
 	crashedAt: number, -- os.clock() of the player's last Contract.Crash
@@ -483,6 +485,7 @@ local function getChase(player: Player): Chase
 			crashedAt = -math.huge,
 			hugScore = 0,
 			hugging = false,
+			shoulderClock = 0,
 		}
 		chases[player] = chase
 	end
@@ -1692,13 +1695,14 @@ local function escaped(player: Player, chase: Chase)
 		return
 	end
 	local stars = chase.stars
-	local cash = Scoring.Bank(player, ChaseRewards.escapeCash(RewardConfig, stars))
+	local seconds = os.clock() - chase.startedAt
+	local cash = Scoring.Bank(player, ChaseRewards.escapeCash(RewardConfig, stars, seconds))
 	clearChase(player, chase)
 	-- Sometimes a free paint crate on a high-star escape.
 	local crate: Names.ChaseCrate? = nil
 	local crateId = ChaseRewards.escapeCrate(RewardConfig, stars, random:NextNumber())
 	local openCrate = Police.OpenEscapeCrate
-	if crateId and openCrate then
+	if crateId and openCrate and seconds >= ChaseRewards.FullPaySeconds then
 		local ok, won = pcall(openCrate, player, crateId)
 		if ok then
 			crate = won
@@ -1710,10 +1714,10 @@ local function escaped(player: Player, chase: Chase)
 		result = "Escaped",
 		stars = stars,
 		cash = cash,
-		xp = ChaseRewards.escapeXp(RewardConfig, stars),
+		xp = ChaseRewards.escapeXp(RewardConfig, stars, seconds),
 		crate = crate,
 		lost = 0,
-		seconds = os.clock() - chase.startedAt,
+		seconds = seconds,
 		stats = chase.stats,
 		breakdown = Scoring.TakeBreakdown(player),
 	}
@@ -2734,6 +2738,15 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 		Police.AddHeat(player, PoliceConfig.HeatPerSecondSpeeding * TICK)
 	end
 	if chase.stars == 0 then
+		-- Riding the left shoulder past the traffic gets noticed (Shared/ShoulderRules).
+		local riding = mph > ShoulderRules.MinMph and ShoulderRules.IsOn(body.Position)
+		chase.shoulderClock = ShoulderRules.Step(chase.shoulderClock, riding, TICK)
+		if riding and chase.shoulderClock >= ShoulderRules.Grace then
+			Police.AddHeat(player, ShoulderRules.HeatPerSecond * TICK)
+			if chase.stars > 0 then
+				return -- (the first star: the chase takes over from the next tick)
+			end
+		end
 		-- Not wanted: heat slowly cools, and the HUD heat bar is kept up to date.
 		chase.heat = PoliceMath.coolHeat(PoliceConfig, chase.heat, 0, now - chase.lastHeatGain, TICK)
 		if chase.heat ~= chase.sentHeat and now - chase.lastHeatSent >= PoliceConfig.HeatSendInterval then

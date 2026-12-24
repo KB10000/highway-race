@@ -28,14 +28,27 @@ local function byStars(list: { number }, stars: number): number
 	return list[math.min(index, #list)]
 end
 
--- Cash on top of the banked run score for escaping at `stars`.
-function ChaseRewards.escapeCash(cfg: Config, stars: number): number
-	return byStars(cfg.EscapeCash, stars)
+-- A chase this long (seconds) pays in full, a shorter one its share: ducking into a safe zone
+-- with a fresh star ended a chase in 3 s and paid like a real escape (2026-12-24).
+ChaseRewards.FullPaySeconds = 25
+
+-- Share of the escape rewards (0..1) for a chase of `seconds` (nil = a full one).
+function ChaseRewards.lengthShare(seconds: number?): number
+	if not seconds or seconds ~= seconds then
+		return 1
+	end
+	local share = math.clamp(seconds / ChaseRewards.FullPaySeconds, 0, 1)
+	return share * share
 end
 
--- XP for escaping at `stars`.
-function ChaseRewards.escapeXp(cfg: Config, stars: number): number
-	return byStars(cfg.EscapeXp, stars)
+-- Cash on top of the banked run score for escaping at `stars` after `seconds`.
+function ChaseRewards.escapeCash(cfg: Config, stars: number, seconds: number?): number
+	return math.floor(byStars(cfg.EscapeCash, stars) * ChaseRewards.lengthShare(seconds))
+end
+
+-- XP for escaping at `stars` after `seconds`.
+function ChaseRewards.escapeXp(cfg: Config, stars: number, seconds: number?): number
+	return math.floor(byStars(cfg.EscapeXp, stars) * ChaseRewards.lengthShare(seconds))
 end
 
 -- The crate entry for `stars`: the highest EscapeCrates level at or below it, or nil.

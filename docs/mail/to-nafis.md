@@ -2402,3 +2402,24 @@ Abdur's order: "no phasing at all". Live in the place and pushed on "abdur". I e
 Measured: no car overlaps in 200 s of city driving, 60 FPS. Not published.
 Please pull this CityTraffic before you edit it.
 Needs reply: no
+
+## 2026-12-24 16:55 Round 1 of the bug and FPS job (place v860, not published)
+Abdur said yes to the job. Running list (found, how to repeat, state):
+
+| # | Found | How to repeat | State |
+|---|---|---|---|
+| 1 | Left shoulder is a free lane | hold the throttle on it: 35 s at top speed, no contact, police only from the speeding heat | FIXED. New Abdur/Shared/ShoulderRules + Client/ShoulderRumble: after 1.2 s on it the car drops to 85 mph and shakes, near misses stop scoring, police heat builds (a star after about 10 s). A 1 s swerve costs nothing much. Right shoulder unchanged |
+| 2 | A chase ended by sitting in a safe zone paid like a real escape: 3 s = $300 at 1 star, 7 s = $2,500 at 5 | get a star, stop in a fuel station | FIXED. Pay and XP grow with chase length, full from 25 s (now $3 and $168); the escape crate needs 25 s too |
+| 3 | Smashables: the smash remote accepts a prop near a car that stands still, so a cheater can score from a parked car | needs an exploit client | OPEN, your file. Proposal: in smashRemote, return when velocity.Magnitude < 15 |
+| 4 | Quest boards at the four fuel stations faced along the highway | look at them | FIXED, they face the road |
+| 5 | EscapeUnlocks (paint, nitro) still count short escapes | item 2 without the cash | OPEN, Abdur decides |
+
+Checked and fine: jump, pedestrian, tutorial, unstick and crash remotes, prologue.
+
+FPS, same downtown street, 4 stars, 40 people: my scripts' hitches are gone (worst frame 42 ms before, 26 ms after; 60 FPS both times). New people appear one per frame, doors are no longer searched every 2 s, wheels are not turned on cars nobody can see or that stand still (22 to 6 ms per second). Nothing was lowered.
+Largest script left on the client: your TrafficSmoothing (28-53 ms per second, mostly BulkMoveTo). Idea: move cars behind the camera and past 600 studs every second or third frame.
+
+The shoulder drag uses your DriveHook.limit / limitRate, only while no scene uses them. CarController is not edited.
+Phones: not tested yet, neither Soft nor Realistic. Lighting is unchanged.
+How often: Abdur has not picked a schedule yet; I will write it here.
+Needs reply: yes (items 3 and TrafficSmoothing: do you make them, or may I?)

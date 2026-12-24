@@ -16,6 +16,8 @@ local Names = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Name
 local TAGS = { Contract.Tags.PlayerCar, Names.Tags.PoliceCar }
 local LOCK = math.rad(24) -- full steering lock
 local TURN_RATE = 9 -- smoothing for other players' cars, per second
+local FAR = 600 -- studs: a wheel is smaller than a pixel or two past this
+local NEAR = 60 -- always turned this close (mirrors, shadows, a quick look back)
 
 type Joint = { weld: Weld, fixed: WeldConstraint, front: boolean, roll: boolean, hub: CFrame, rest: CFrame }
 type State = {
@@ -26,6 +28,8 @@ type State = {
 	spin: number,
 	yaw: number,
 	added: RBXScriptConnection?,
+	shownSpin: number?, -- what the wheels were last set to
+	shownYaw: number?,
 }
 
 local active: { [Model]: State } = {}
@@ -79,6 +83,7 @@ local function take(state: State, part: Instance?)
 	weld.Parent = part
 	fixed.Enabled = false
 	state.body = body
+	state.shownSpin = nil -- a wheel that just streamed in has to be set
 	state.radius = radius
 	state.wheelbase = math.max(state.wheelbase, math.abs(hub.Z) * 2)
 	state.joints[part] = {
@@ -121,6 +126,8 @@ for _, tag in TAGS do
 end
 
 RunService:BindToRenderStep("AbdurSkinWheels", Enum.RenderPriority.Camera.Value - 2, function(dt)
+	local camera = workspace.CurrentCamera
+	local eye, look = camera.CFrame.Position, camera.CFrame.LookVector
 	for car, state in active do
 		local body = state.body
 		if not body or not body.Parent or next(state.joints) == nil then
@@ -138,6 +145,20 @@ RunService:BindToRenderStep("AbdurSkinWheels", Enum.RenderPriority.Camera.Value 
 			state.yaw += (target - state.yaw) * math.min(dt * TURN_RATE, 1)
 		end
 		state.spin = (state.spin - speed * dt / state.radius) % (math.pi * 2)
+		-- Nobody sees these turn: behind the camera, far off, or standing still as they are.
+		local offset = body.Position - eye
+		local distance = offset.Magnitude
+		if distance > FAR or (distance > NEAR and offset:Dot(look) < 0) then
+			continue
+		end
+		if
+			state.shownSpin
+			and math.abs(state.spin - state.shownSpin) < 0.002
+			and math.abs(state.yaw - (state.shownYaw or 0)) < 0.002
+		then
+			continue
+		end
+		state.shownSpin, state.shownYaw = state.spin, state.yaw
 		local steer = CFrame.Angles(0, state.yaw, 0)
 		local roll = CFrame.Angles(state.spin, 0, 0)
 		for part, joint in state.joints do

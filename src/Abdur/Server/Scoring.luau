@@ -22,6 +22,7 @@ local PoliceMath = require(AbdurShared.PoliceMath)
 
 local Highway = Contract.Highway
 local Road = require(AbdurShared.Road)
+local ShoulderRules = require(AbdurShared:WaitForChild("ShoulderRules"))
 local Units = Contract.Units
 local ScoringConfig = Config.Scoring
 
@@ -187,10 +188,16 @@ local function sampleWake(player: Player, body: BasePart, mph: number, now: numb
 	end
 end
 
+-- Seconds each player has been riding the left shoulder (Shared/ShoulderRules).
+local shoulderClock: { [Player]: number } = {}
+
 local function onNearMiss(player: Player, trafficCar: Model, distance: number)
 	local playerCar = Contract.GetPlayerCar(player)
 	if not playerCar or not trafficCar.Parent then
 		return
+	end
+	if (shoulderClock[player] or 0) >= ShoulderRules.Grace then
+		return -- no points for passing everybody on the shoulder
 	end
 
 	local speed = playerCar:GetAttribute(Contract.Attributes.Speed)
@@ -253,6 +260,11 @@ local function sampleDrifts(now: number)
 			local slip = ScoreMath.slipAngle(localVelocity.X, -localVelocity.Z)
 			ended, points = ScoreMath.stepDrift(ScoringConfig, drift, DRIFT_STEP, now, mph, slip)
 			sampleWake(player, body, mph, now)
+			shoulderClock[player] = ShoulderRules.Step(
+				shoulderClock[player] or 0,
+				mph > ShoulderRules.MinMph and ShoulderRules.IsOn(body.Position),
+				DRIFT_STEP
+			)
 		end
 		local run = getRun(player)
 		if ended and points > 0 then
@@ -477,6 +489,7 @@ function Scoring.Start()
 	Players.PlayerRemoving:Connect(function(player)
 		runs[player] = nil
 		breakdowns[player] = nil
+		shoulderClock[player] = nil
 		drifts[player] = nil
 		lastWake[player] = nil
 		takedownChains[player] = nil

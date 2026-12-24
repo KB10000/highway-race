@@ -1074,6 +1074,33 @@ local function updateFlyers(dt: number)
 	end
 end
 
+-- Every doorway in the city that is streamed in, kept as they come and go (searching the whole
+-- city folder every 2 s was a visible hitch).
+local allDoors: { [Attachment]: boolean } = {}
+local doorsFrom: Instance? = nil
+
+local function watchDoors()
+	local abdur = workspace:FindFirstChild("Abdur")
+	local cityLife = abdur and abdur:FindFirstChild("CityLife")
+	if not cityLife or cityLife == doorsFrom then
+		return
+	end
+	doorsFrom = cityLife
+	table.clear(allDoors)
+	local function add(d: Instance)
+		if d:IsA("Attachment") and d.Name == "Door" then
+			allDoors[d] = true
+		end
+	end
+	cityLife.DescendantAdded:Connect(add)
+	cityLife.DescendantRemoving:Connect(function(d)
+		allDoors[d :: any] = nil
+	end)
+	for _, d in cityLife:GetDescendants() do
+		add(d)
+	end
+end
+
 function CityLife.Start()
 	NoiseEvents.Connect(function(noise)
 		if #peds > 0 then
@@ -1146,13 +1173,10 @@ function CityLife.Start()
 		if now - doorsAt > 2 then
 			doorsAt = now
 			table.clear(doors)
-			local abdur = workspace:FindFirstChild("Abdur")
-			local cityLife = abdur and abdur:FindFirstChild("CityLife")
-			if cityLife then
-				for _, d in cityLife:GetDescendants() do
-					if d:IsA("Attachment") and d.Name == "Door" and (d.WorldPosition - focus).Magnitude < 160 then
-						table.insert(doors, d)
-					end
+			watchDoors()
+			for d in allDoors do
+				if (d.WorldPosition - focus).Magnitude < 160 then
+					table.insert(doors, d)
 				end
 			end
 		end
@@ -1177,14 +1201,23 @@ function CityLife.Start()
 				end
 			end
 		end
+		-- One new person in a frame at most: three at once made the picture hitch.
 		local wanted = crowdSize()
-		local attempts = 0
-		while #peds < wanted and attempts < 3 do
-			attempts += 1
-			local door = if #doors > 0 and random:NextNumber() < DOOR_EXIT_SHARE
-				then doors[random:NextInteger(1, #doors)]
-				else nil
-			spawnPed(focus, door)
+		if #peds < wanted then
+			task.spawn(function()
+				for i = 1, 3 do
+					if i > 1 then
+						task.wait(0.07)
+					end
+					if #peds >= wanted then
+						return
+					end
+					local door = if #doors > 0 and random:NextNumber() < DOOR_EXIT_SHARE
+						then doors[random:NextInteger(1, #doors)]
+						else nil
+					spawnPed(focus, door)
+				end
+			end)
 		end
 		-- Meetings: two walkers (on sidewalks, not crossings) close together may chat.
 		for i, a in peds do

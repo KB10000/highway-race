@@ -440,7 +440,7 @@ function Progression.Start()
 		if result == "Escaped" then
 			record(player, "Escapes", 1)
 			record(player, "EscapeStars", stars)
-			gain(player, ChaseRewards.escapeXp(Config.ChaseRewards :: any, stars))
+			gain(player, ChaseRewards.escapeXp(Config.ChaseRewards :: any, stars, seconds))
 		end
 		-- Longest chase, escaped or busted (survival milestones also count mid-chase).
 		if typeof(seconds) == "number" and seconds == seconds then

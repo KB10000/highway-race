@@ -1257,21 +1257,27 @@ local function placeBoards()
 			end
 		end
 	end
-	-- Fuel stations: at the edge of the forecourt, facing the middle.
+	-- Fuel stations: at the edge of the forecourt nearest the highway, facing the highway.
 	local nafis = workspace:FindFirstChild("Nafis")
 	local stations = nafis and nafis:FindFirstChild("FuelStations")
 	for _, holder in if stations then stations:GetChildren() else {} do
 		local station = holder:FindFirstChild("Station")
 		if station and station:IsA("Model") then
 			local middle = station:GetPivot().Position
-			local found: CFrame? = nil
+			local found: CFrame?, nearest = nil, math.huge
 			for _, reach in { 36, 42, 48, 30, 54 } do
 				for step = 0, 15 do
 					local angle = step / 16 * math.pi * 2 + math.pi / 2
 					local x, z = middle.X + math.cos(angle) * reach * 0.6, middle.Z + math.sin(angle) * reach
-					local look = Vector3.new(0, 0, if z > middle.Z then -1 else 1)
-					local y = if not found then boardGround(x, z, look) else nil
+					local along, lateral = Contract.Highway.Locate(Vector3.new(x, middle.Y, z))
+					local across = (Contract.Highway.Point(along, 0) - Vector3.new(x, 0, z)) * Vector3.new(1, 0, 1)
+					if math.abs(lateral) >= nearest - 1 or across.Magnitude < 1 then
+						continue
+					end
+					local look = across.Unit
+					local y = boardGround(x, z, look)
 					if y and math.abs(y - middle.Y) < 1.2 and MapPlan.BeltDepth(x, -z) > 40 then
+						nearest = math.abs(lateral)
 						found = CFrame.lookAt(Vector3.new(x, y, z), Vector3.new(x, y, z) + look)
 					end
 				end
