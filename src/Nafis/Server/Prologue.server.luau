@@ -167,6 +167,10 @@ local function offer(player: Player)
 		end
 		task.spawn(onboard, player)
 	elseif new then
+		local asked = os.clock() -- they are still telling us who drives
+		while player.Parent and player:GetAttribute("AskDriver") ~= false and os.clock() - asked < 180 do
+			task.wait(0.1)
+		end
 		if not Travel.Tutorial and Travel.Go(player, "out") then
 			return
 		end

@@ -13,7 +13,7 @@ local Keybinds = require(ReplicatedStorage.Shared.Keybinds)
 local MIN_INTERVAL = 0.5 -- seconds between saves per player
 local VOLUME_KEYS = { "Master", "Engine", "Siren", "Effects", "Environment", "Menus" }
 local CAMERA_MODES = { "Chase", "Outside", "Dashboard", "FirstPerson" }
-local DRIVER_VOICES = { "Male", "Female", "Off" } -- the opening's driver (Client/Cinema/Voice)
+local DRIVER_VOICES = { "Male", "Female", "Other" } -- the opening's driver (Client/Cinema/Voice)
 local TRANSMISSIONS = { "Auto", "Manual" }
 
 local remotes = ReplicatedStorage.Nafis:WaitForChild("Remotes")
@@ -48,6 +48,8 @@ local function apply(player: Player, incoming: any)
 		end
 		if table.find(DRIVER_VOICES, incoming.DriverVoice) then
 			settings.DriverVoice = incoming.DriverVoice
+			player:SetAttribute("DriverVoice", incoming.DriverVoice)
+			player:SetAttribute("AskDriver", false)
 		end
 		if typeof(incoming.SeenTutorial) == "boolean" then
 			settings.SeenTutorial = incoming.SeenTutorial
@@ -93,9 +95,27 @@ local function startInAuto(player: Player)
 	end)
 end
 PlayerData.Loaded:Connect(startInAuto)
+
+-- Who is behind the wheel in the opening: a new player is asked before anything else
+-- (ReplicatedFirst/DriverChoice), once; everybody else if they ever watch it again.
+local function driver(player: Player)
+	local data = PlayerData.Get(player)
+	if not data then
+		return
+	end
+	local kind = (data.Settings :: any).DriverVoice
+	if table.find(DRIVER_VOICES, kind) then
+		player:SetAttribute("DriverVoice", kind)
+		player:SetAttribute("AskDriver", false)
+	else
+		player:SetAttribute("AskDriver", #data.OwnedCars == 0 and not data.Settings.SeenTutorial)
+	end
+end
+PlayerData.Loaded:Connect(driver)
 for _, player in Players:GetPlayers() do
 	if PlayerData.Get(player) then
 		startInAuto(player)
+		driver(player)
 	end
 end
 

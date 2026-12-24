@@ -22,6 +22,40 @@ local UserInputService = game:GetService("UserInputService")
 local player = Players.LocalPlayer
 ReplicatedFirst:RemoveDefaultLoadingScreen()
 
+-- Before anything else a new player says who is driving (DriverChoice; the server knows who is new:
+-- AskDriver, Server/SettingsStore). Black until that is known, a few seconds at most; everything
+-- below goes on loading behind it, and the menu waits for the answer.
+local DriverChoice = require(script.Parent:WaitForChild("DriverChoice")) :: any
+local answered = false
+task.spawn(function()
+	local cover = Instance.new("ScreenGui")
+	cover.Name, cover.IgnoreGuiInset, cover.DisplayOrder, cover.ResetOnSpawn = "FirstBlack", true, 999, false
+	local black = Instance.new("Frame")
+	black.Size, black.BackgroundColor3, black.BorderSizePixel, black.Parent = UDim2.fromScale(1, 1), Color3.fromRGB(8, 8, 14), 0, cover
+	cover.Parent = player:WaitForChild("PlayerGui")
+	local began = os.clock()
+	while player:GetAttribute("AskDriver") == nil and os.clock() - began < 4 do
+		task.wait()
+	end
+	if player:GetAttribute("AskDriver") == nil then -- a slow save: the loading screen, and the question when it is known
+		cover:Destroy()
+		while player:GetAttribute("AskDriver") == nil and os.clock() - began < 40 do
+			task.wait(0.1)
+		end
+	end
+	if player:GetAttribute("AskDriver") then
+		task.delay(0.2, cover.Destroy, cover)
+		DriverChoice.Ask()
+	else
+		local out = TweenService:Create(black, TweenInfo.new(0.3), { BackgroundTransparency = 1 })
+		out.Completed:Connect(function()
+			cover:Destroy()
+		end)
+		out:Play()
+	end
+	answered = true
+end)
+
 local SKY_TOP = Color3.fromRGB(34, 18, 52)
 local SKY_BOTTOM = Color3.fromRGB(8, 8, 16)
 local ACCENT_A = Color3.fromRGB(255, 90, 46) -- the menu's PLAY gradient
@@ -746,6 +780,9 @@ setProgress(1, "Green light. Go!")
 skip.Visible = false
 task.wait(0.35)
 
+while not answered do
+	task.wait()
+end
 -- Hand over to the menu: everything fades out together.
 player:SetAttribute("Loaded", true)
 local fade = TweenInfo.new(0.7, Enum.EasingStyle.Sine)

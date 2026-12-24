@@ -141,15 +141,6 @@ local function play()
 	voice.duck = function(seconds: number)
 		score:Room(seconds)
 	end
-	local function voiceWords()
-		screen.voice.Text = `DRIVER VOICE: {tostring(player:GetAttribute("DriverVoice")):upper()}  ›`
-		screen.voice.TextTransparency = if player:GetAttribute("DriverVoicePicked") then 0.55 else 0.15 -- plain to see until it was chosen
-	end
-	voiceWords()
-	local voiceChanged = player:GetAttributeChangedSignal("DriverVoice"):Connect(voiceWords)
-	screen.voice.Activated:Connect(function()
-		Voice.Next(player)
-	end)
 	local lens = Lens.new("PrologueLens")
 	local calm = Lens.Calm()
 	local flashing = not calm and player:GetAttribute("ReduceFlashing") ~= true
@@ -753,7 +744,6 @@ local function play()
 		---------------------------------------------------------------- 1. the film
 		skipNow = nil
 		skipped = false
-		screen.voice.Visible = driver ~= nil
 		task.delay(2.5, function()
 			if alive then
 				screen.skip.Visible = true
@@ -836,7 +826,6 @@ local function play()
 	-- what was lost, and the garage.
 	alive = false
 	screen.black.BackgroundTransparency = 0
-	screen.voice.Visible = false
 	screen:Lesson(nil)
 	screen:Clock(nil)
 	screen:Dash(false)
@@ -912,7 +901,6 @@ local function play()
 	screen:Bars(false, 0)
 	screen:Black(false, 1.1)
 	task.wait(1.2)
-	voiceChanged:Disconnect()
 	screen:Destroy()
 	task.delay(3, function()
 		score:Destroy()
@@ -926,7 +914,15 @@ local function consider()
 	end
 	if player:GetAttribute("PrologueOffer") or player:GetAttribute("PlayPrologue") then
 		player:SetAttribute("PlayPrologue", nil)
-		task.spawn(play)
+		running = true
+		task.spawn(function()
+			local choice = game:GetService("ReplicatedFirst"):FindFirstChild("DriverChoice", true)
+			if choice then -- (somebody from before the question existed)
+				(require(choice) :: any).Ask()
+			end
+			running = false
+			play()
+		end)
 	end
 end
 -- Back from the opening's own server, wanting to see every car: their menu opens on the garage.

@@ -24,6 +24,11 @@
           "$path": "src/Nafis/Client"
         }
       }
+    },
+    "ReplicatedFirst": {
+      "Nafis": {
+        "$path": "src/Nafis/First"
+      }
     }
   }
 }

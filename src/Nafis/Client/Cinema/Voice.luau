@@ -1,15 +1,13 @@
 --!strict
 -- The driver's voice: breaths, grunts and a few words under their breath, a man's or a woman's.
 -- It speaks because the acting asked for it (RigDriver.heard), so sound and body always agree, and it
--- keeps quiet more often than not. Whose voice it is, is the player's own choice and nobody else's
--- (DriverVoice: "Male", "Female", "Off"; asked once while the film opens, saved, changeable any time).
+-- keeps quiet more often than not. Whose voice it is follows from who they said is driving
+-- (DriverVoice: "Male", "Female", "Other"; ReplicatedFirst/DriverChoice, asked once).
 -- Our own recordings, made with ElevenLabs (audio-lab/driver_voice).
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Voice = {}
 Voice.__index = Voice
 
-Voice.Kinds = { "Male", "Female", "Off" }
 Voice.Sheets = { -- "" = not uploaded yet: silent
 	Male = {
 		Id = "rbxassetid://96449849545542",
@@ -96,39 +94,7 @@ function Voice.new(group: Instance, player: Player)
 	local self = setmetatable({
 		group = own, eq = eq, player = player, now = nil, rank = 0, untilT = 0, nextT = 0, nextWord = 0, said = {}, last = {}, scene = false,
 	}, Voice) :: any
-	if not table.find(Voice.Kinds, player:GetAttribute("DriverVoice")) then
-		-- Until they choose: either one, by nothing but the account number.
-		player:SetAttribute("DriverVoice", Voice.Kinds[player.UserId % 2 + 1])
-		task.spawn(function()
-			local ok, saved = pcall(function()
-				return (require(ReplicatedStorage.Shared.PlayerSettings) :: any).Get()
-			end)
-			if ok and saved and table.find(Voice.Kinds, saved.DriverVoice) and player:GetAttribute("DriverVoicePicked") ~= true then
-				player:SetAttribute("DriverVoicePicked", true)
-				player:SetAttribute("DriverVoice", saved.DriverVoice)
-			end
-		end)
-	end
 	return self
-end
-
-function Voice.Next(player: Player): string
-	local at = table.find(Voice.Kinds, player:GetAttribute("DriverVoice")) or 1
-	local kind = Voice.Kinds[at % #Voice.Kinds + 1]
-	Voice.Choose(player, kind)
-	return kind
-end
-
-function Voice.Choose(player: Player, kind: string)
-	player:SetAttribute("DriverVoicePicked", true)
-	player:SetAttribute("DriverVoice", kind)
-	task.delay(0.8, function() -- the last of several quick presses is the one that is saved
-		if player:GetAttribute("DriverVoice") == kind then
-			pcall(function()
-				(require(ReplicatedStorage.Shared.PlayerSettings) :: any).Set({ DriverVoice = kind })
-			end)
-		end
-	end)
 end
 
 -- A piece of acting has begun.
@@ -146,7 +112,7 @@ function Voice:Heard(clip: string, strength: number, nerve: number)
 end
 
 function Voice:Say(name: string): boolean
-	local sheet = Voice.Sheets[self.player:GetAttribute("DriverVoice")]
+	local sheet = Voice.Sheets[self.player:GetAttribute("DriverVoice")] or Voice.Sheets.Male
 	local takes = sheet and sheet.At[name]
 	local now, rank = os.clock(), NOW[name] or 1
 	if not takes or (now < self.untilT and rank <= self.rank) or (now < self.nextT and rank < 2 and not self.scene) then
