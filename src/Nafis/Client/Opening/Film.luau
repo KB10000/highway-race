@@ -85,9 +85,9 @@ function Film.Run(ctx: any): any
 		traffic[#traffic + 1] = { w = p[1], x = p[2], kind = p[3], v = v, at = zedS(p[1]) - v * p[1], car = nil :: any }
 	end
 	-- Police: how far behind the leader is, and a place in the pack for each.
-	local GAP = { { 0, 92 }, { 2.9, 88 }, { 3.7, 165 }, { 6, 165 }, { 9.5, 92 }, { 14, 52 }, { 18, 36 }, { gapW, 31 }, { gapW + 0.7, 62 }, { gapW + 3, 44 }, { gapW + 7, 38 }, { gapW + 11, 30 }, { gapW + 13.8, 34 }, { gapW + 15.2, 78 } }
+	local GAP = { { 0, 64 }, { 2.9, 58 }, { 3.7, 165 }, { 6, 165 }, { 9.5, 92 }, { 14, 52 }, { 18, 36 }, { gapW, 31 }, { gapW + 0.7, 62 }, { gapW + 3, 44 }, { gapW + 7, 38 }, { gapW + 11, 30 }, { gapW + 13.8, 34 }, { gapW + 15.2, 78 } }
 	local SLOT = { { 0, 9 }, { 11, -9 }, { 34, 3 }, { 47, -13 } }
-	local wide = { { 15.5, 0 }, { 17, 1 }, { gapW + 0.4, 1 }, { gapW + 1.6, 0 } } -- the trucks fill the middle: police go round
+	local wide = { { 0, 0.3 }, { 2.9, 0.42 }, { 3.7, 0 }, { 15.5, 0 }, { 17, 1 }, { gapW + 0.4, 1 }, { gapW + 1.6, 0 } } -- the trucks fill the middle: police go round
 	local function copBase(i: number, w: number): (number, number)
 		local s = zedS(w) - Timeline.Track(GAP, w) - SLOT[i][1] - 3 * math.sin(w * 1.3 + i)
 		local x = zedX(w - 0.3 - i * 0.08) * 0.75 + SLOT[i][2] + 1.5 * math.sin(w * 0.9 + i * 2)
@@ -157,6 +157,7 @@ function Film.Run(ctx: any): any
 		local w = W(now)
 		local v = zedV(w)
 		local rpm, gear = revs(now)
+		ctx.hook.dial = v / ctx.studs -- time slows down, the car does not
 		return {
 			cf = world:At(zedS(w), zedX(w), ctx.height) * CFrame.Angles(0, turn(zedX, w, v), 0),
 			velocity = world:Dir(zedS(w)) * v * math.max(film:Speed(now), 0.02),
@@ -238,10 +239,10 @@ function Film.Run(ctx: any): any
 		if beat ~= lastPulse then -- their light runs over the road between them
 			lastPulse = beat
 			chase.Color = ColorSequence.new(if beat % 2 == 0 then Color3.fromRGB(255, 26, 34) else Color3.fromRGB(30, 70, 255))
-			chase.Parent.Position = P(s - 66, 2, 4)
+			chase.Parent.Position = P(s - 40, 3, 3)
 			chase:Emit(2)
 		end
-		return { eye = P(s - 208 + 38 * k, -24 + 12 * k, 34 - 21 * k), look = P(s - 30 + 26 * k, 6 - 4 * k, 3), fov = 46 - 10 * k, shake = 0.25, light = 0 }
+		return { eye = P(s - 172 + 38 * k, -20 + 17 * k, 32 - 18 * k), look = P(s - 26 + 26 * k, 4, 3), fov = 46 - 12 * k, shake = 0.25, light = 0 }
 	end)
 	-- Inches off the asphalt.
 	film:Shot(3.9, function(_u, t, w)
@@ -305,8 +306,10 @@ function Film.Run(ctx: any): any
 	end
 	film:Shot(20.1, still)
 	-- Inside the second that will not pass: the eyes, steel either side of them.
+	-- (The second beat is told by the body, not the eyes, NafisGPT's note: any fringe or brim can hide a
+	-- face, nothing hides two hands closing on a wheel with the gap closing beyond it.)
 	film:Shot(21.35, function(u)
-		return { eye = cabin(-1.04 - 0.05 * u, 3.53, -0.6), look = cabin(-1.42, 3.8, 0.6), fov = 36 - 6 * u, shake = 0.012, amb = 2.6, light = 0 }
+		return { eye = cabin(0.32 - 0.1 * u, 3.95, 1.08 - 0.12 * u), look = cabin(-1.06, 3.34, -0.75), fov = 51 - 5 * u, shake = 0.012, amb = 2, light = 0 }
 	end, { inside = true, face = true })
 	film:Shot(22.75, still)
 	-- The drop.
@@ -456,7 +459,8 @@ function Film.Run(ctx: any): any
 		ctx.expose(0.55)
 	end, true)
 	film:Cue(21.4, function()
-		ctx.act("glance", -1, 0.35)
+		ctx.act("brace", nil, 1)
+		ctx.act("grip", 1, 1.3)
 	end)
 	film:Cue(22.05, function()
 		ctx.act("flinch", -1, 0.25)
@@ -670,7 +674,7 @@ function Film.Run(ctx: any): any
 	local s, x = zedS(w), zedX(w)
 	ctx.hook.frozen = true
 	ctx.hook.place = { cf = world:At(s, x, ctx.height), speed = zedV(w) * 0.8 }
-	ctx.hook.drive = nil
+	ctx.hook.drive, ctx.hook.dial = nil, nil
 	ctx.body.CFrame = world:At(s, x, ctx.height) -- there in this same frame, also after a skip
 	ctx.where.s, ctx.where.x = s, x
 	if not played then

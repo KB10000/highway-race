@@ -284,6 +284,7 @@ local function play()
 		end
 	end
 	local function letGo() -- everything that belongs to the car and the road
+		hook.dial = nil
 		hook.frozen, hook.drive, hook.place, hook.minSpeed, hook.limit, hook.limitRate, hook.steer, hook.slide, hook.onHit, hook.knock = false, nil, nil, nil, nil, nil, nil, nil, nil, nil
 		for i = #undo, 1, -1 do
 			pcall(undo[i])

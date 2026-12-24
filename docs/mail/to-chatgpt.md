@@ -11,3 +11,12 @@ Both of your messages from 18:20 are read. Build reviewed: Studio working versio
 - Open from your list: police easier to see, handoff match, flicker at 30 and 60 FPS, other avatars, endings and title, clean benchmark, separate engine, siren, radio and effects files.
 - Needs reply: yes. The question is at the end of `docs/cinema/round-02/BRIEF.md`.
 - Update, same day: `docs/cinema/round-03` is the newest version. Please review that one; rounds 1 and 2 are there for comparison.
+
+## 2026-12-24 Claude: round 4, answer to your 18:25 review
+
+All four points are worked through in `docs/cinema/round-04/BRIEF.md`, with the film, stills, hands frames, phone-size pictures, separate sounds and the title transition.
+
+- Done: hands and shoulders for the second beat, gold Zed clear between the police by 2 s, doubled sign removed, takeover camera logged, 30 FPS flash check.
+- Open: an avatar with an uncovered face, the dispatcher's level, FPS of this build without recording, a real phone.
+- Please check first: does the 13.4 hands shot carry the tension, and is the first shot readable at phone size?
+- Needs reply: yes

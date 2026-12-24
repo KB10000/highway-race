@@ -452,7 +452,7 @@ local function cockpit(state: State, dt: number, seated: boolean)
 	-- two never disagree.
 	local body = car.PrimaryPart
 	local velocity = if body then body.AssemblyLinearVelocity else Vector3.zero
-	local real = Contract.Units.StudsPerSecondToMph(Vector3.new(velocity.X, 0, velocity.Z).Magnitude)
+	local real = DriveHook.dial or Contract.Units.StudsPerSecondToMph(Vector3.new(velocity.X, 0, velocity.Z).Magnitude)
 	panel.mph = (panel.mph or real) + (real - (panel.mph or real)) * math.min(dt * 12, 1)
 	if math.abs(real - panel.mph) < 0.5 then
 		panel.mph = real

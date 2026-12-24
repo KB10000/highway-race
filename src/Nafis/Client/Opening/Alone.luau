@@ -100,6 +100,35 @@ function Alone.Start(mine: Model, folder: Instance): () -> ()
 			end))
 		end
 	end
+	-- Two sets of roadside billboards were built over the years, and here and there one stands in front
+	-- of the other: keep one.
+	local city = root and root:FindFirstChild("City")
+	local first, second = city and city:FindFirstChild("Billboards"), root and root:FindFirstChild("Roadside")
+	if first and second then
+		local function crowded(c: Instance)
+			if c.Name ~= "RoadsideBillboard" or not c:IsA("Model") then
+				return
+			end
+			for _, other in first:GetChildren() do
+				if other:IsA("Model") and (other:GetPivot().Position - c:GetPivot().Position).Magnitude < 70 then
+					return take(c)
+				end
+			end
+		end
+		for _, c in second:GetChildren() do
+			crowded(c)
+		end
+		listen(second.ChildAdded:Connect(function(c)
+			task.defer(crowded, c)
+		end))
+		listen(first.ChildAdded:Connect(function()
+			task.defer(function()
+				for _, c in second:GetChildren() do
+					crowded(c)
+				end
+			end)
+		end))
+	end
 	-- The quest boards: a lit sign with a job on it has no place in a chase. (Streamed in and out, so
 	-- by name wherever they turn up; they come back with everything else.)
 	local boards = workspace:FindFirstChild("QuestBoards", true)

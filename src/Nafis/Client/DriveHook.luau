@@ -8,6 +8,8 @@ local DriveHook = {
 	frozen = false,
 	-- Puts the car on this pose every step (cutscenes).
 	drive = nil :: ((number) -> Pose)?,
+	-- What the speedometer in the car shows (mph) while a scene plays with time; nil = the real speed.
+	dial = nil :: number?,
 	-- One shot: set the car down here at this speed (studs/s), wrecks and slides cleared.
 	place = nil :: { cf: CFrame, speed: number }?,
 	-- Foot off the gas below this speed (studs/s): the car keeps itself rolling. Brakes still work.
