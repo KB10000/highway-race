@@ -205,32 +205,11 @@ local function bind(car: Model)
 	end
 end
 
--- In the driver's view the default speedometer sits directly over the wheel.
-local moved: GuiObject? = nil
-local saved = UDim2.new()
-local function restoreHUD()
-	if moved and moved.Parent then moved.Position = saved end
-	moved = nil
-end
-local function alignHUD(view: Vector2)
-	if view.X < 1150 or view.Y < 670 then restoreHUD() return end
-	local hud = player.PlayerGui:FindFirstChild("AbdurHud")
-	local gauge = hud and hud:FindFirstChild("Speedometer")
-	if not gauge or not gauge:IsA("GuiObject") then restoreHUD() return end
-	if moved ~= gauge then
-		restoreHUD()
-		moved, saved = gauge, gauge.Position
-	end
-	local pos = UDim2.new(1, -math.round((1-gauge.AnchorPoint.X)*gauge.AbsoluteSize.X)-24, saved.Y.Scale, saved.Y.Offset)
-	if gauge.Position ~= pos then gauge.Position = pos end
-end
-
 local seatConnection: RBXScriptConnection? = nil
 local active: Part? = nil
 local clearMirror: (() -> ())? = nil
 local function clear()
 	if clearMirror then clearMirror() clearMirror = nil end
-	restoreHUD()
 	for _, joint in joints do release(joint) end
 	table.clear(joints)
 	if active then
@@ -253,7 +232,6 @@ local function seatChanged(h: Humanoid)
 	local nextRead, nextBind = 0, 0
 	local lastAngle: number? = nil
 	local function hide()
-		restoreHUD()
 		if gui.Enabled then
 			disconnectMirror()
 			gui.Enabled = false
@@ -302,7 +280,6 @@ local function seatChanged(h: Humanoid)
 		end
 		position(screens.CFrame * offset)
 		if not gui.Enabled or now >= nextRead then
-			alignHUD(camera.ViewportSize)
 			update()
 			nextRead = now + 0.05
 			if not gui.Enabled then

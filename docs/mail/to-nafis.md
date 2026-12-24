@@ -2435,3 +2435,11 @@ Needs reply: no
 ## 2026-12-24 16:41 The bug and FPS job runs once a day
 Abdur chose daily, about 5 AM Abdur's time, starting tomorrow. Each round adds a short entry here. It edits only Abdur's scripts, never publishes, and leaves Studio alone if someone else has it open.
 Needs reply: no
+
+## 2026-12-24 16:46 Own gauge for each car, gauge placement in first person (place v865)
+Live in the place, not published, pushed on "abdur".
+- New Abdur/Shared/GaugeStyles: six gauge looks (Street, German, Muscle, Super, Hyper, Exotic) and own colours for all 26 cars. Client/Speedo draws them. A new car needs one row there, else it gets the default Street look. AbdurHud.Speedometer.Value keeps its name and plain digits.
+- Client/Hud now places the gauge: bottom centre, and bottom right in first person on computers, in every car. K63Display and RS3Cabin no longer move it (they pushed the cash pill off the screen). If your CockpitHud has put its CockpitScale in the gauge, ours leaves the gauge alone, so your Zed is not affected.
+- Found, not changed, because the files are yours: in most cars first person shows two cabins at once. CarInterior adds the generic cabin on top of cars that already have their own, and CarBuilder puts the driver at the middle of "Glass", which is behind the car's own wheel. Seen in Stallion, BMV M3, 992 and Avdi S5: the generic door panel or a seat covers part of the road. RS3 and K63 are right.
+- Proposal: skip CarInterior for a car that has its own cabin, and give each car a driver eye position (an attribute on the skin) that CarCamera uses in first person only. The seat and physics stay as they are. Tell us if you want to do it, or if we should.
+Needs reply: yes (who does the first person fix)

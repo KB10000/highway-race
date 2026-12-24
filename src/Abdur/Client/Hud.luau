@@ -8,6 +8,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
@@ -297,6 +298,23 @@ function Hud.Start()
 	applyWidth()
 	if workspace.CurrentCamera then
 		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(applyWidth)
+	end
+
+	-- Driver's view, every car: the gauge would cover the steering wheel, so it moves to the bottom
+	-- right with the cash pill still on screen. Not on touch screens: their buttons are there.
+	-- (Nafis's CockpitHud places it itself in cars with a CarRig; its CockpitScale marks that.)
+	local function placeGauge()
+		local camera = workspace.CurrentCamera
+		if not camera or camera.ViewportSize.X < 500 or speedPanel:FindFirstChild("CockpitScale") then
+			return
+		end
+		local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+		local spot = if player:GetAttribute("CarView") == "FirstPerson" and not touch
+			then UDim2.new(1, -math.ceil(speedPanel.AbsoluteSize.X * 0.94) - 24, 1, -16)
+			else UDim2.new(0.5, 0, 1, -16)
+		if speedPanel.Position ~= spot then
+			speedPanel.Position = spot
+		end
 	end
 
 	-- From the top (Abdur 2026-12-20): wanted stars, then alerts (Client/Events puts them right
@@ -1101,6 +1119,7 @@ function Hud.Start()
 				shownMph = mph
 			end
 			speedo.update(car, shownMph, now, dt)
+			placeGauge()
 			speedPanel.Visible = true
 			local seconds = tonumber(car:GetAttribute("AirTime")) or 0
 			if seconds ~= lastAir then
