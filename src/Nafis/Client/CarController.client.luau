@@ -229,6 +229,7 @@ local SLIPSTREAM_ACCEL = 0.15
 local updateSlipstream: (any, number) -> boolean
 local nitroHeld = false
 local nitroSent = false
+local nitroDry = false -- ran empty: let go of the key before it burns again (no stuttering on the last drops)
 local nitroRemote = ReplicatedStorage.Nafis.Remotes:WaitForChild("Nafis_Nitro") :: RemoteEvent
 -- Grip by surface and weather: lower grip = slides recover slower, steering bites less.
 local WET_GRIP = 0.72 -- grip in full rain (Lighting attribute "Rain" = 1)
@@ -1600,11 +1601,18 @@ local function step(dt: number)
 	-- CockpitNitro: the N2O button on a detailed car's steering wheel (Client/CarRig).
 	local wantNitro = (if dev then dev.nitro else nitroHeld or Players.LocalPlayer:GetAttribute("CockpitNitro") == true)
 		and not current.wreckedAt
+	local tank = tonumber(current.car:GetAttribute("Nitro")) or 0
+	if not wantNitro then
+		nitroDry = false
+	elseif tank <= 0.01 then
+		nitroDry = true
+		Players.LocalPlayer:SetAttribute("CockpitNitro", nil) -- the button on the wheel pops out
+	end
+	wantNitro = wantNitro and not nitroDry
 	if wantNitro ~= nitroSent then
 		nitroSent = wantNitro
 		nitroRemote:FireServer(wantNitro)
 	end
-	local tank = tonumber(current.car:GetAttribute("Nitro")) or 0
 	local boosting = wantNitro and tank > 0.01
 	if current.car:GetAttribute("NitroActive") ~= boosting then
 		current.car:SetAttribute("NitroActive", boosting)

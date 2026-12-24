@@ -526,6 +526,7 @@ function Lessons.Run(ctx: any)
 				if not seated then
 					workspace.CurrentCamera.CFrame = CFrame.lookAt(world:At(where.s - 21, where.x, 7.5).Position, world:At(where.s + 30, where.x, 3).Position)
 				end
+				ctx.fillNitro() -- (they may have spent it all on the way here)
 				freeze(where.s + 150, where.x, "HIT THE NITRO", "Leave them behind.", "nitro")
 			end
 			local burned, waited = 0, 0

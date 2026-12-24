@@ -125,4 +125,33 @@ function SideTab.Open(gui: Instance, onPress: () -> ()): () -> ()
 	end
 end
 
+-- How much nitro is left: a thin blue line in the corner. show(0..1) every frame; second result closes it.
+function SideTab.Tank(gui: Instance): ((number) -> (), () -> ())
+	local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	local holder = Instance.new("CanvasGroup")
+	holder.Name, holder.BackgroundTransparency, holder.GroupTransparency = "NitroTank", 1, 0.08
+	-- (a phone has its pedals in the bottom corners)
+	holder.AnchorPoint = if touch then Vector2.new(0.5, 1) else Vector2.new(1, 1)
+	holder.Position = if touch then UDim2.new(0.5, 0, 1, -14) else UDim2.new(1, -26, 1, -26)
+	holder.Size = UDim2.fromOffset(196, 28)
+	local label = text(holder, "NITRO", UDim2.fromOffset(0, 0), UDim2.new(1, 0, 0, 14), Enum.FontWeight.Bold, 12, WHITE, 0.1, Enum.TextXAlignment.Right)
+	local back = Instance.new("Frame")
+	back.Position, back.Size, back.BackgroundColor3, back.BackgroundTransparency, back.BorderSizePixel, back.Parent = UDim2.fromOffset(0, 19), UDim2.new(1, 0, 0, 7), Color3.fromRGB(8, 10, 16), 0.45, 0, holder
+	local bar = Instance.new("Frame")
+	bar.AnchorPoint, bar.Position, bar.Size, bar.BorderSizePixel, bar.Parent = Vector2.new(1, 0), UDim2.fromScale(1, 0), UDim2.fromScale(1, 1), 0, back
+	for _, f in { back, bar } do
+		local c = Instance.new("UICorner")
+		c.CornerRadius, c.Parent = UDim.new(1, 0), f
+	end
+	holder.Parent = gui
+	local BLUE, LOW = Color3.fromRGB(64, 150, 255), Color3.fromRGB(150, 160, 178)
+	return function(tank: number)
+		bar.Size = UDim2.fromScale(math.clamp(tank, 0, 1), 1)
+		bar.BackgroundColor3 = if tank < 0.12 then LOW else BLUE
+		label.TextTransparency = if tank < 0.12 then 0.5 else 0.1
+	end, function()
+		holder:Destroy()
+	end
+end
+
 return SideTab

@@ -409,6 +409,8 @@ local function play()
 
 		local cops: { any } = {}
 		local gapNow, gapWant = 46, 46
+		local tank = 1
+		local showTank: ((number) -> ())? = nil
 		local where = { s = 0, x = 0 }
 		local ctx: any
 		local borrowed, chosen = false, if typeof(view) == "string" and view ~= "" then view else "Chase"
@@ -571,6 +573,9 @@ local function play()
 			end,
 			say = function(line: string, voice: string?)
 				screen:Radio(line, score:Radio(line, voice) + 1)
+			end,
+			fillNitro = function()
+				tank = 1
 			end,
 			copDistance = function(): number
 				return gapNow
@@ -742,6 +747,15 @@ local function play()
 			world:Step(dt, where.s)
 			crew:Step(dt)
 			rushOn = not world.film
+			-- The tank: empty in four and a half seconds, like every car's (Server/Nitro), and slowly full again
+			-- in half a minute. Slow motion slows it too.
+			if not world.film then
+				tank = math.clamp(tank + (if car:GetAttribute("NitroActive") == true then -0.22 else 0.033) * dt * world.scale, 0, 1)
+				car:SetAttribute("Nitro", tank) -- on this client only: nobody else sees the loaner's tank
+				if showTank then
+					showTank(tank)
+				end
+			end
 			Ram.Step(ctx, dt)
 			voice.scene = world.film == true
 			voice:Place((workspace.CurrentCamera.CFrame.Position - ctx.cabin(-1, 3.5, 0)).Magnitude)
@@ -776,7 +790,10 @@ local function play()
 		ctx.driving = true
 		voice.hush = false -- (also after a skipped film)
 		local closeTab = SideTab.Open(screen.gui, ctx.nextView)
+		local show, closeTank = SideTab.Tank(screen.gui)
+		showTank = show
 		table.insert(undo, closeTab)
+		table.insert(undo, closeTank)
 		player:SetAttribute("PreferredCameraMode", "")
 		player:SetAttribute("PreferredCameraMode", chosen)
 
@@ -813,6 +830,8 @@ local function play()
 		local result = Pursuit.Run(ctx)
 		result.cockpit = ctx.cockpit()
 		closeTab()
+		showTank = nil
+		closeTank()
 		ctx.driving = false
 		if not ctx.alive() then
 			error("the car went away")
