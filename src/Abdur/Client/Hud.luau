@@ -40,6 +40,9 @@ local SIREN_BLUE = Color3.fromRGB(70, 130, 255)
 local RESULT_CARD_UNTIL = "ResultCardUntil"
 local RESULT_CARD_TIME = 3
 local RESULT_CARD_OUT = 0.2
+local STRIP_TIME = 2 -- the small ESCAPED strip during a mission
+local STRIP_HEIGHT = 40
+local STRIP_GAP = 6
 local BAR_TWEEN = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
 -- Police tiers shown under the agency name (by display name from WantedState.agency).
@@ -556,6 +559,35 @@ function Hud.Start()
 	})
 	resultBreakdown.Parent = resultCard
 
+	-- On a mission the job goes on: ESCAPED is a thin strip under the score for a moment, not a
+	-- card over the road (Abdur 2026-12-24).
+	local resultLimit = resultCard:FindFirstChildWhichIsA("UISizeConstraint") :: UISizeConstraint
+	local fullMin, fullMax = resultLimit.MinSize, resultLimit.MaxSize
+	local stripShown = false
+	local function layoutResult(strip: boolean)
+		stripShown = strip
+		resultStats.Visible = not strip
+		resultBreakdown.Visible = not strip
+		if strip then
+			resultLimit.MinSize, resultLimit.MaxSize = Vector2.zero, Vector2.new(math.huge, math.huge)
+			resultCard.AnchorPoint = Vector2.new(0.5, 0)
+			resultCard.Position =
+				UDim2.new(0.5, 0, 0, scorePanel.AbsolutePosition.Y + scorePanel.AbsoluteSize.Y + STRIP_GAP)
+			resultCard.Size = UDim2.fromOffset(340, STRIP_HEIGHT)
+			resultTitle.Position, resultTitle.Size = UDim2.fromScale(0.04, 0.24), UDim2.fromScale(0.36, 0.6)
+			resultDetail.Position, resultDetail.Size = UDim2.fromScale(0.43, 0.3), UDim2.fromScale(0.53, 0.48)
+			resultBand.Size = UDim2.new(1, 0, 0, 3)
+		else
+			resultLimit.MinSize, resultLimit.MaxSize = fullMin, fullMax
+			resultCard.AnchorPoint = Vector2.new(0.5, 0.5)
+			resultCard.Position = UDim2.fromScale(0.5, 0.5)
+			resultCard.Size = UDim2.fromScale(0.5, 0.33)
+			resultTitle.Position, resultTitle.Size = UDim2.fromScale(0.05, 0.05), UDim2.fromScale(0.9, 0.38)
+			resultDetail.Position, resultDetail.Size = UDim2.fromScale(0.05, 0.44), UDim2.fromScale(0.9, 0.18)
+			resultBand.Size = UDim2.new(1, 0, 0, 6)
+		end
+	end
+
 	-- Popups: a small stack high up, under the score panel and the megaphone subtitle row
 	-- (Megaphone.placeSubtitle), newest on top. Nafis's play-test 2026-11-10 17:12: lower
 	-- down they covered the road ahead. Checked by Dev/tests/HudLayout.spec.luau.
@@ -570,6 +602,9 @@ function Hud.Start()
 		local itemHeight = if compact then 24 else 34
 		-- Same measure as Megaphone.placeSubtitle, so the two stay stacked.
 		local top = scorePanel.AbsolutePosition.Y + scorePanel.AbsoluteSize.Y
+		if stripShown and resultCard.Visible then
+			top += STRIP_GAP + STRIP_HEIGHT
+		end
 		popupArea.Position = UDim2.new(0.5, 0, 0, top + 2 + subtitleHeight + 4)
 		popupArea.Size = UDim2.new(if compact then 0.24 else 0.42, 0, 0, MAX_POPUPS * (itemHeight + 4))
 		popupArea:SetAttribute("ItemHeight", itemHeight)
@@ -586,6 +621,7 @@ function Hud.Start()
 	end
 	placePopups()
 	player:GetAttributeChangedSignal("AbdurWanted"):Connect(placePopups)
+	resultCard:GetPropertyChangedSignal("Visible"):Connect(placePopups)
 	scorePanel:GetPropertyChangedSignal("AbsoluteSize"):Connect(placePopups)
 	scorePanel:GetPropertyChangedSignal("AbsolutePosition"):Connect(placePopups)
 
@@ -951,6 +987,18 @@ function Hud.Start()
 		end
 		resultBreakdown.Text = table.concat(pieces, "  ·  ")
 
+		local strip = result.result == "Escaped"
+			and (player:GetAttribute("AbdurQuest") ~= nil or player:GetAttribute("AbdurJobEnds") ~= nil)
+		if strip then
+			resultDetail.Text = if typeof(crate) == "table"
+				then `{string.upper(crate.rank)} PAINT  ·  +${formatNumber(result.cash)}`
+				else `+${formatNumber(result.cash)}` .. (if typeof(result.xp) == "number" and result.xp > 0
+					then `  ·  +{formatNumber(result.xp)} XP`
+					else "")
+		end
+		layoutResult(strip)
+		local showFor = if strip then STRIP_TIME else RESULT_CARD_TIME
+
 		-- Finish card: the card pops in, the title stamps down (BUSTED lands crooked, like
 		-- a rubber stamp; ESCAPED lands straight) and the screen flashes the result colour.
 		local busted = result.result == "Busted"
@@ -959,7 +1007,7 @@ function Hud.Start()
 		resultEdge.Color = tone
 		resultEdge.Transparency = 0.3
 		resultCard.Visible = true
-		player:SetAttribute(RESULT_CARD_UNTIL, os.clock() + RESULT_CARD_TIME + RESULT_CARD_OUT)
+		player:SetAttribute(RESULT_CARD_UNTIL, os.clock() + showFor + RESULT_CARD_OUT)
 		resultPop.Scale = 0.6
 		TweenService:Create(resultPop, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 			Scale = 1,
@@ -973,14 +1021,14 @@ function Hud.Start()
 			Rotation = if busted then -4 else 0,
 			TextTransparency = 0,
 		}):Play()
-		if player:GetAttribute(Names.Attributes.ScreenLights) ~= false then
+		if not strip and player:GetAttribute(Names.Attributes.ScreenLights) ~= false then
 			flash.BackgroundColor3 = tone
 			flash.BackgroundTransparency = 0.55
 			TweenService:Create(flash, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 				BackgroundTransparency = 1,
 			}):Play()
 		end
-		task.delay(RESULT_CARD_TIME, function()
+		task.delay(showFor, function()
 			if resultToken ~= token then
 				return
 			end
