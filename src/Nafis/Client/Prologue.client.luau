@@ -140,9 +140,9 @@ local function play()
 	local voice = Voice.new(score.group, player)
 	local thinking = 0 -- until when a thought is being heard: the car and the band step back
 	voice.duck = function(seconds: number, words: boolean)
-		score:Room(seconds, if words then 0.25 else 0.6)
+		score:Room(seconds, if words then 0.35 else 0.75)
 		if words then
-			thinking = os.clock() + seconds - 0.35
+			thinking = os.clock() + seconds - 0.15
 		end
 	end
 	local lens = Lens.new("PrologueLens")
@@ -230,7 +230,9 @@ local function play()
 		end
 		hudWas = hudOn
 		if master and master:IsA("SoundGroup") then
-			master.Volume += (loudness * duck * (if os.clock() < thinking then 0.22 else 1) - master.Volume) * math.min(dt * 9, 1)
+			-- (down in a quarter of a second, back up over a whole one: the ear must not notice)
+			local rate = if thinking == 0 or os.clock() > thinking + 1.6 then 9 elseif os.clock() < thinking then 11 else 2.6
+			master.Volume += (loudness * duck * (if os.clock() < thinking then 0.32 else 1) - master.Volume) * math.min(dt * rate, 1)
 		end
 	end)
 	-- The server's own clock keeps arriving (Server/DayNight), and between our render step and the

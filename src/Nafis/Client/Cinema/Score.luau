@@ -226,12 +226,12 @@ end
 
 -- Room for a voice: the music steps back while it speaks.
 function Score:Room(seconds: number, left: number?)
-	fade(self.music, 0.12, { Volume = MUSIC * (left or 0.5) })
+	fade(self.music, 0.28, { Volume = MUSIC * (left or 0.5) })
 	local mine = {}
 	self.room = mine
 	task.delay(seconds, function()
 		if self.alive and self.room == mine then
-			fade(self.music, 0.5, { Volume = MUSIC })
+			fade(self.music, 1.1, { Volume = MUSIC })
 		end
 	end)
 end
