@@ -311,6 +311,27 @@ function Ending.Hide(ctx: any, result: any)
 	result.still = true
 end
 
+-- A police car stopping: hard on the brakes down its lane, across to its place, nose where it is going,
+-- and the last few lengths on the handbrake if it has to end up across the road.
+-- Returns how far from the player along the road, x, heading, speed.
+local function driveIn(a: any, t: number): (number, number, number, number)
+	local k = math.clamp(t / a.time, 0, 1)
+	local function at(q: number): (number, number)
+		local p = 1 - (1 - q) * (1 - q) -- steady braking
+		local across = math.clamp((p - 0.25) / 0.7, 0, 1)
+		return a.from + (a.s - a.from) * p, a.fromX + (a.x - a.fromX) * across * across * (3 - 2 * across)
+	end
+	local ds, x = at(k)
+	local s0, x0 = at(math.max(k - 0.02, 0))
+	local s1, x1 = at(math.min(k + 0.02, 1))
+	local way = if a.ahead then -1 else 1
+	local heading = if k < 0.97 then math.atan2(-(x1 - x0) * way, math.max((s1 - s0) * way, 1e-3)) else 0
+	local slide = math.clamp((k - 0.52) / 0.44, 0, 1)
+	slide = slide * slide * (3 - 2 * slide)
+	local speed = if k >= 1 then 0 else 2 * math.abs(a.s - a.from) / a.time * (1 - k)
+	return ds, x, (if a.ahead then math.pi else 0) + heading * (1 - slide) + a.yaw * slide, speed
+end
+
 function Ending.Capture(ctx: any, result: any)
 	local how = HOW[result.how] or HOW.boxed
 	local world, screen, score, hook, where, car, body = ctx.world, ctx.screen, ctx.score, ctx.hook, ctx.where, ctx.car, ctx.body
@@ -388,10 +409,10 @@ function Ending.Capture(ctx: any, result: any)
 
 	-- Everybody arrives: each slides in from down the road to a place in the ring.
 	local ring = {
-		{ 25, 3, 196 }, { 16, 15, 218 }, { -21, 10, 24 }, { -19, -11, -28 }, { 2, 23, 95 }, { -35, 0, 6 }, { -47, 17, -16 }, { -52, -15, 18 }, -- x: away from the camera's side
+		{ 27, 0, 191 }, { 17, 18, 216 }, { -21, 10, 20 }, { -20, -12, -24 }, { -2, 26, 82 }, { -46, -1, 5 }, { -50, 19, -14 }, { -57, -17, 14 }, -- x: away from the camera's side
 	}
 	if wide < 26 then -- a freeway or a street: nose to nose and nose to tail, nobody through a wall
-		ring = { { 29, 1, 186 }, { 25, 12, 208 }, { -23, 9, 14 }, { -25, -5, -10 }, { 45, -2, 180 }, { -42, 6, 5 }, { -45, -8, -4 }, { -63, 0, 3 } }
+		ring = { { 27, 0, 186 }, { 26, 12.5, 200 }, { -24, 8, 8 }, { -26, -6, -7 }, { 52, 3, 180 }, { -50, 8.5, 4 }, { -52, -6, -4 }, { -76, 1, 3 } }
 	end
 	while #ctx.cops < #ring do
 		if not ctx.addCop(200) then
@@ -402,7 +423,15 @@ function Ending.Capture(ctx: any, result: any)
 	for i, cop in ctx.cops do
 		local place = ring[i]
 		if place then
-			arrive[i] = { from = if result.still then 190 + i * 26 else -170 - i * 26, fromX = math.clamp(x + side * place[2] * 1.3, -wide, wide), s = place[1], x = math.clamp(x + side * place[2], -wide, wide), yaw = math.rad(place[3]) * side, at = 0.1 + i * 0.32 }
+			-- They drive there (never slid into place): whoever ends up in front comes from ahead, the rest
+			-- from behind, each down a lane of its own.
+			local ahead = place[1] > 10
+			local far = 175 + i * 9
+			arrive[i] = {
+				ahead = ahead, from = if ahead then far else -far, fromX = math.clamp(x + side * (place[2] * 1.12 + (if math.abs(place[3]) == 82 then 3 else 0)), -wide + 3, wide - 3),
+				s = place[1], x = math.clamp(x + side * place[2], -wide, wide), yaw = math.rad(if ahead then place[3] - 180 else place[3]) * side,
+				at = 0.1 + i * 0.3, time = 2.35,
+			}
 			cop.model:SetAttribute("Braking", true)
 		else
 			world:Set(cop, s - 700, 0, 0)
@@ -579,8 +608,12 @@ function Ending.Capture(ctx: any, result: any)
 		for i, cop in ctx.cops do
 			local a = arrive[i]
 			if a then
-				local k = 1 - (1 - math.clamp((now + 0.9 - a.at) / 2.1, 0, 1)) ^ 2.6
-				world:Set(cop, s + a.from + (a.s - a.from) * k, a.fromX + (a.x - a.fromX) * k, 0, (if result.still then math.pi * (1 - k) else 0) + a.yaw * k ^ 3)
+				local ds, cx, turned, speed = driveIn(a, now + 0.9 - a.at)
+				world:Set(cop, s + ds, cx, 0, turned)
+				local shown = cop.model:GetAttribute("Speed") or 0
+				if math.abs(shown - speed) > 3 or speed == 0 and shown ~= 0 then
+					cop.model:SetAttribute("Speed", speed) -- the wheels turn with it
+				end
 			end
 		end
 		if heli then

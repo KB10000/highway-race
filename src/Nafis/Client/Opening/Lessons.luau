@@ -232,13 +232,13 @@ function Lessons.Run(ctx: any)
 		ctx.look(0.25, { Saturation = 0.04, Contrast = 0.1, Brightness = 0 })
 		-- Down behind the car while it is already moving again: the chase camera takes over in flight.
 		local back, backFov, lead = camera.CFrame, camera.FieldOfView, 0
-		local s0, x0 = s, x
+		local ownFrom: Vector3? = nil -- their own camera moves with the car: go along with it, frame by frame
 		ctx.lens.source = function(dt: number)
 			lead += dt
 			local k = math.clamp(lead / 0.4, 0, 1)
 			k = k * k * (3 - 2 * k)
-			local moved = world:At(where.s, where.x).Position - world:At(s0, x0).Position
-			local cf = (back + moved):Lerp(ctx.lens.own, k)
+			ownFrom = ownFrom or ctx.lens.own.Position
+			local cf = (back + (ctx.lens.own.Position - ownFrom :: Vector3)):Lerp(ctx.lens.own, k)
 			if cockpit then -- in the seat all the way: only the look comes back
 				cf = cf.Rotation + ctx.lens.own.Position
 			end

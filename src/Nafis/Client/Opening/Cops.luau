@@ -222,7 +222,8 @@ function Cops.Step(self: any, dt: number)
 		end
 		local copHalf = world:Half(cop.s)
 		goalX = math.clamp(goalX, -copHalf - 1, copHalf + 1)
-		local sideways = if mind.pushing then PUSH + 14 else 26
+		-- A car goes sideways only by rolling: standing still it stays in its lane.
+		local sideways = math.min(if mind.pushing then PUSH + 14 else 26, 0.4 * math.abs(cop.v) + 0.3)
 		local wantX = math.clamp((goalX - cop.x) * 2.1, -sideways, sideways)
 		mind.vx += math.clamp(wantX - mind.vx, -75 * dt, 75 * dt)
 		cop.v += math.clamp(wantV - cop.v, -120 * dt, 70 * dt)
@@ -255,14 +256,14 @@ function Cops.Step(self: any, dt: number)
 		end
 		-- Whatever is still inside goes out the shortest way, at once: nobody is ever seen in two places.
 		if gap < -0.6 and not flying then
-			local out = math.min(-gap - 0.6, 30 * dt)
+			local out = math.min(-gap - 0.6, (4 + 0.25 * math.abs(cop.v)) * dt)
 			cop.x += nx * out
 			cop.s += ny * out
 		end
 		cop.s += cop.v * dt
 		cop.x += mind.vx * dt
 		cop.wantX, cop.wantV = cop.x, cop.v
-		world:Pose(cop, math.clamp(-mind.vx * 0.006, -0.16, 0.16))
+		world:Pose(cop, math.clamp(-math.atan2(mind.vx, math.max(math.abs(cop.v), 30)) * 0.8, -0.32, 0.32))
 		if cop.box then
 			cop.box.AssemblyLinearVelocity = world:Dir(cop.s) * cop.v + right * mind.vx -- (so that rubbing along it is rubbing along a moving car)
 		end

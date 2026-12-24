@@ -270,6 +270,10 @@ local function update(dt: number)
 		if player.Character then
 			table.insert(ignore, player.Character)
 		end
+		local scene = player:GetAttribute("Prologue") and workspace:FindFirstChild("OpeningWorld")
+		if scene then
+			table.insert(ignore, scene) -- a police car right behind us turns to glass instead (Opening/Cops)
+		end
 		local roof = body.Position + Vector3.new(0, view.LookHeight + 1, 0)
 		position = CameraGuard.Clear(roof, position, ignore, body.Size.Z * 0.75, dt)
 		cframe = CFrame.lookAt(position, focus)
