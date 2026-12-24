@@ -846,6 +846,22 @@ local function buildUi(state: any)
 	).TextTransparency =
 		0.3
 
+	-- The opening film and its lessons again, any time (Client/Prologue does the rest).
+	local again = Instance.new("TextButton")
+	again.Name, again.Text, again.AutoButtonColor = "ReplayIntro", "▶  REPLAY INTRO", true
+	again.Position, again.Size = px(1590, 868), px(260, 56)
+	again.BackgroundColor3, again.BackgroundTransparency, again.BorderSizePixel = INK, 0.25, 0
+	again.FontFace, again.TextColor3, again.TextScaled = ARCADE, WHITE, true
+	local inner = Instance.new("UIPadding")
+	inner.PaddingTop, inner.PaddingBottom = UDim.new(0.27, 0), UDim.new(0.27, 0)
+	inner.PaddingLeft, inner.PaddingRight, inner.Parent = UDim.new(0.06, 0), UDim.new(0.06, 0), again
+	corner(again, UDim.new(0.3, 0))
+	outline(again, Color3.fromRGB(70, 66, 100), 2, true)
+	again.Parent = root
+	again.Activated:Connect(function()
+		player:SetAttribute("PlayPrologue", true)
+	end)
+
 	-- Entrance: the logo column slides in from the left, buttons follow one by one, the top
 	-- bar drops from above and the car card slides in from the right.
 	local QUINT = TweenInfo.new(0.6, Enum.EasingStyle.Quint)
