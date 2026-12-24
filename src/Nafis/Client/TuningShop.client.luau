@@ -1,7 +1,8 @@
 --!strict
 -- Tuning shop / 3D garage (Nafis spec 2026-11-12 + task 4, 2026-11-15).
--- Opens from the garage's TUNE button while your car is stopped. The camera orbits the car (drag to
--- turn, scroll to zoom); hotspots on the car (ENGINE, DRIVETRAIN, WHEELS, LOOKS, EXHAUST) jump
+-- Opens from the garage's TUNE button while your car is stopped. The camera (Abdur's TuneCamera:
+-- drag to look round, scroll to zoom, right-drag to slide) stays on the car; hotspots on the car
+-- (ENGINE, DRIVETRAIN, WHEELS, LOOKS, EXHAUST) jump
 -- to their tab. Tabs:
 --   ENGINE       induction kits (supercharger / single turbo / twin turbo, stages 1-4) + engine parts
 --   DRIVETRAIN   gearing (short / long / close-ratio) + clutch, gearbox, final drive, diff
@@ -259,7 +260,7 @@ local toast = make("TextLabel", {
 	BackgroundColor3 = C.Panel,
 	BackgroundTransparency = 0.1,
 	AnchorPoint = Vector2.new(0.5, 1),
-	Position = UDim2.new(0.5, 0, 1, -24),
+	Position = UDim2.new(0.5, 0, 1, -76), -- above TuneCamera's buttons
 	Size = UDim2.new(0.9, 0, 0, 36),
 	Font = FONT_BOLD,
 	TextSize = 15,
@@ -541,7 +542,8 @@ local HOTSPOTS = {
 	{ tab = "LOOKS", label = "LOOKS", x = 0, y = 0.6, z = 0.05 },
 	{ tab = "EXHAUST", label = "EXHAUST", x = 0.3, y = -0.3, z = 0.5 },
 }
-local orbit = { yaw = 0, pitch = 0, zoom = 1, dragging = false }
+local TuneCamera = require(player.PlayerScripts.Abdur:WaitForChild("TuneCamera")) :: any
+local orbit = TuneCamera.new(gui, panel)
 
 local function buildHotspots()
 	if not car or not carId then
@@ -585,7 +587,7 @@ local function buildHotspots()
 				clearPreview(true)
 				tab = spot.tab
 				selected = nil
-				orbit.yaw, orbit.pitch, orbit.zoom = 0, 0, 1
+				orbit:Reset()
 				render()
 			end)
 			table.insert(markers, bb)
@@ -680,7 +682,6 @@ local function setBodySeeThrough(on: boolean)
 	end
 end
 
-local cameraConn: RBXScriptConnection? = nil
 -- Camera view per tab: yaw / pitch in degrees around the car (0 = behind), distance in car
 -- lengths, focus height / position along the car (fractions of its size; + = rear).
 local VIEWS = {
@@ -701,44 +702,13 @@ local function cutsceneProgress(): number
 	return 1 - (1 - p) ^ 3 -- ease out
 end
 local function setCamera(on: boolean)
-	local cam = workspace.CurrentCamera
-	if cameraConn then
-		cameraConn:Disconnect()
-		cameraConn = nil
-	end
 	if not on then
-		cam.CameraType = Enum.CameraType.Custom
+		orbit:Stop()
 		return
 	end
-	cam.CameraType = Enum.CameraType.Scriptable
-	cameraConn = RunService.RenderStepped:Connect(function()
-		if not car or not car.Parent then
-			return
-		end
-		local cf, size = car:GetBoundingBox()
-		local view = VIEWS[tab] or VIEWS.DYNO
-		local sweep = 1 - cutsceneProgress()
-		-- Each tab has its own angle; dragging orbits around it, scrolling zooms.
-		local target = cf * Vector3.new(0, size.Y * view.focusY, size.Z * view.focusZ)
-		local yaw = math.rad(view.yaw) + orbit.yaw + math.rad(200) * sweep
-		local pitch = math.clamp(math.rad(view.pitch) + orbit.pitch + math.rad(28) * sweep, math.rad(-12), math.rad(70))
-		local dist = size.Z * view.dist * orbit.zoom * (1 + 1.6 * sweep)
-		local offset = Vector3.new(math.sin(yaw) * math.cos(pitch), math.sin(pitch), math.cos(yaw) * math.cos(pitch))
-			* dist
-		local eye = target + cf.Rotation * offset
-		local want = CFrame.lookAt(eye, target)
-		-- The panel covers the left of the screen: slide the view sideways so the car sits in
-		-- the middle of the free space to its right instead of half under the panel.
-		local screen = cam.ViewportSize
-		if panel.Visible and screen.X > 0 then
-			local panelRight = panel.AbsolutePosition.X + panel.AbsoluteSize.X
-			local freeCentre = (panelRight + screen.X) / 2
-			local shiftPx = freeCentre - screen.X / 2
-			local halfHeight = math.tan(math.rad(cam.FieldOfView) / 2) * dist
-			local worldPerPx = 2 * halfHeight / screen.Y
-			want *= CFrame.new(-shiftPx * worldPerPx, 0, 0)
-		end
-		cam.CFrame = cam.CFrame:Lerp(want, if sweep > 0 then 0.12 else 0.18)
+	-- Each tab has its own angle; the player's own dragging and zooming goes on top of it.
+	orbit:Start(function()
+		return car, VIEWS[tab] or VIEWS.DYNO, 1 - cutsceneProgress()
 	end)
 end
 
@@ -1531,7 +1501,7 @@ for _, name in TABS do
 		clearPreview(true)
 		tab = name
 		selected = nil
-		orbit.yaw, orbit.pitch, orbit.zoom = 0, 0, 1
+		orbit:Reset()
 		previewSound(fittedExhaust())
 		render()
 	end)
@@ -1545,6 +1515,7 @@ function render()
 	local vehicle = carId and CarConfig.Vehicles[carId]
 	title.Text = if vehicle then string.upper(vehicle.DisplayName) else "TUNING"
 	cashLabel.Text = money(state.Cash)
+	orbit:Info(vehicle, state)
 	for name, b in tabButtons do
 		b.BackgroundColor3 = if name == tab then C.Accent else C.RowHot
 	end
@@ -1649,7 +1620,6 @@ local function open()
 	end
 	isOpen = true
 	tab, selected = "EXHAUST", nil
-	orbit.yaw, orbit.pitch, orbit.zoom = 0, 0, 1
 	player:SetAttribute("InTuning", true)
 	cutsceneStart = os.clock()
 	setCamera(true)
@@ -1691,48 +1661,6 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		open()
 	elseif input.KeyCode == Enum.KeyCode.Escape and isOpen then
 		close()
-	end
-end)
-
--- Orbit: drag (left mouse on the 3D view, or a finger) turns the camera, wheel / pinch zooms.
-UserInputService.InputBegan:Connect(function(input, processed)
-	if not isOpen or processed then
-		return
-	end
-	if
-		input.UserInputType == Enum.UserInputType.MouseButton1
-		or input.UserInputType == Enum.UserInputType.MouseButton2
-		or input.UserInputType == Enum.UserInputType.Touch
-	then
-		orbit.dragging = true
-	end
-end)
-UserInputService.InputEnded:Connect(function(input)
-	if
-		input.UserInputType == Enum.UserInputType.MouseButton1
-		or input.UserInputType == Enum.UserInputType.MouseButton2
-		or input.UserInputType == Enum.UserInputType.Touch
-	then
-		orbit.dragging = false
-	end
-end)
-UserInputService.InputChanged:Connect(function(input, processed)
-	if not isOpen then
-		return
-	end
-	if
-		orbit.dragging
-		and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch)
-	then
-		orbit.yaw -= input.Delta.X * 0.008
-		orbit.pitch += input.Delta.Y * 0.006
-	elseif input.UserInputType == Enum.UserInputType.MouseWheel and not processed then
-		orbit.zoom = math.clamp(orbit.zoom - input.Position.Z * 0.08, 0.55, 1.8)
-	end
-end)
-UserInputService.TouchPinch:Connect(function(_, scale, _, _, processed)
-	if isOpen and not processed then
-		orbit.zoom = math.clamp(orbit.zoom / math.max(scale, 0.01) ^ 0.05, 0.55, 1.8)
 	end
 end)
 

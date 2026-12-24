@@ -128,7 +128,11 @@ local function buildTownsfolk()
 end
 
 local function build(player: Player)
-	local folder = Instance.new("Folder")
+	-- A ScreenGui that survives a respawn: PlayerGui throws a plain Folder away, and the streets
+	-- were empty for the rest of the session (Abdur 2026-12-24).
+	local folder = Instance.new("ScreenGui")
+	folder.ResetOnSpawn = false
+	folder.Enabled = false
 	folder.Name = "NafisPedestrians"
 	for _, id in friendIds(player) do
 		local ok, model = pcall(function()
