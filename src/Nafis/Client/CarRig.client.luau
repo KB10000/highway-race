@@ -367,6 +367,10 @@ local function lamps(state: State, mine: boolean, distance: number)
 		braking = state.accel < -22 and state.forward > 3 -- other players' pedals aren't sent
 	end
 	local signal = tonumber(car:GetAttribute("RigSignal")) or 0
+	local wrecked = car:GetAttribute(Contract.Attributes.Wrecked) == true and car:GetAttribute("LightsBroken") ~= true
+	if wrecked then
+		signal = 2 -- hazards
+	end
 	local blink = RigLights.blink(os.clock())
 	lights:Beams(if distance < BEAM_RANGE or mine then state.carriers.Frame.part else nil, mine)
 	lights:Set("DRL", on)
@@ -376,8 +380,8 @@ local function lamps(state: State, mine: boolean, distance: number)
 	lights:Set("Brake", ok and braking == true)
 	lights:Set("Brake3", ok and braking == true)
 	lights:Set("Reverse", on and state.forward < -1.5)
-	lights:Set("Left", ok and blink and (signal == -1 or signal == 2))
-	lights:Set("Right", ok and blink and (signal == 1 or signal == 2))
+	lights:Set("Left", (ok or wrecked) and blink and (signal == -1 or signal == 2))
+	lights:Set("Right", (ok or wrecked) and blink and (signal == 1 or signal == 2))
 end
 
 local COMPASS = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" }
