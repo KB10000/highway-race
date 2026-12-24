@@ -1490,6 +1490,12 @@ local function step(dt: number)
 		end
 		current.car:SetAttribute("RpmFraction", pose.rpm)
 		current.car:SetAttribute("Throttle", pose.throttle)
+		-- The wheel goes back to the middle: it stayed where the player had left it.
+		local held = tonumber(current.car:GetAttribute("SteerInput")) or 0
+		if held ~= 0 then
+			held *= math.exp(-dt * 6)
+			current.car:SetAttribute("SteerInput", if math.abs(held) < 0.02 then 0 else held)
+		end
 		return
 	end
 
