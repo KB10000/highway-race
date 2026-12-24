@@ -15,7 +15,7 @@ local BAR = 0.115
 
 local function text(parent: Instance, props: { [string]: any }, weight: Enum.FontWeight, italic: boolean?): TextLabel
 	local l = Instance.new("TextLabel")
-	l.BackgroundTransparency, l.TextColor3, l.TextScaled = 1, WHITE, true
+	l.BackgroundTransparency, l.TextColor3, l.TextScaled, l.Text = 1, WHITE, true, ""
 	l.FontFace = Font.new(FAMILY, weight, if italic then Enum.FontStyle.Italic else Enum.FontStyle.Normal)
 	for k, v in props do
 		(l :: any)[k] = v
@@ -61,13 +61,13 @@ function Screen.new(onSkip: () -> ())
 	-- Lesson: small heading, the move in big type, the key to press.
 	local lesson = Instance.new("CanvasGroup")
 	lesson.AnchorPoint, lesson.Position, lesson.Size = Vector2.new(0.5, 1), UDim2.fromScale(0.5, 0.97), UDim2.fromScale(0.8, 0.86)
-	lesson.BackgroundTransparency, lesson.GroupTransparency, lesson.ZIndex, lesson.Visible, lesson.Parent = 1, 1, 6, false, gui
+	lesson.BackgroundTransparency, lesson.GroupTransparency, lesson.ZIndex, lesson.Parent = 1, 1, 6, gui -- (never hidden, only emptied: shown again, a CanvasGroup first flashes what it held before)
 	self.lesson = lesson
 	self.big = text(lesson, { Size = UDim2.fromScale(1, 0.15), Position = UDim2.fromScale(0, 0) }, Enum.FontWeight.Heavy, true)
 	self.sub = text(lesson, { Size = UDim2.fromScale(1, 0.05), Position = UDim2.fromScale(0, 0.155), TextColor3 = Color3.fromRGB(214, 218, 228) }, Enum.FontWeight.Medium)
 	local key = Instance.new("Frame")
 	key.AnchorPoint, key.Position, key.Size = Vector2.new(0.5, 0), UDim2.fromScale(0.5, 0.885), UDim2.fromScale(0.2, 0.095)
-	key.BackgroundColor3, key.AutomaticSize, key.Parent = Screen.ACCENT, Enum.AutomaticSize.None, lesson
+	key.BackgroundColor3, key.AutomaticSize, key.Visible, key.Parent = Screen.ACCENT, Enum.AutomaticSize.None, false, lesson
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius, corner.Parent = UDim.new(0.22, 0), key
 	self.keyScale = Instance.new("UIScale")
@@ -259,12 +259,13 @@ end
 function Screen:Lesson(big: string?, sub: string?, key: string?)
 	if big then
 		self.big.Text, self.sub.Text, self.key.Text = big, sub or "", key or ""
-		self.shade.Visible, self.lesson.Visible = true, true
+		self.shade.Visible, self.key.Parent.Visible = true, true
 		self.lesson.Position = UDim2.fromScale(0.5, 0.955)
 		tween(self.lesson, 0.3, { GroupTransparency = 0, Position = UDim2.fromScale(0.5, 0.97) })
 	else
 		self.shade.Visible = false
-		self.lesson.Visible = false
+		self.big.Text, self.sub.Text, self.key.Text = "", "", ""
+		self.key.Parent.Visible = false
 		self.lesson.GroupTransparency = 1
 	end
 end
