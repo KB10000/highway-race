@@ -10,7 +10,8 @@ local CROWN_AIR = 0.05 -- space left between a crown and what it brushed
 
 type Tree = { crown: BasePart, trunk: BasePart?, model: Model?, gone: boolean }
 
-local counts: { [string]: number } = { shrunk = 0, trees = 0, lamps = 0, bridges = 0, carts = 0, cones = 0, raised = 0 }
+local counts: { [string]: number } =
+	{ shrunk = 0, trees = 0, lamps = 0, bridges = 0, carts = 0, cones = 0, raised = 0, pillars = 0 }
 
 local function visible(part: BasePart): boolean
 	return part.Transparency < 0.95
@@ -137,6 +138,25 @@ if map and stations then
 				break
 			end
 		end
+	end
+end
+
+-- 1b. The highway bridges' inner pillars stood in the side barriers and out onto the shoulder. Each
+-- bridge gets a little longer, so they come down behind the wall.
+local BRIDGE_STRETCH = 1.065
+for _, tile in if map then map:GetChildren() else {} do
+	local bridge = tile:FindFirstChild("Overpass")
+	local body = bridge and bridge:FindFirstChild("Structure")
+	if bridge and body and body:IsA("BasePart") then
+		local middle = body.CFrame
+		for _, part in bridge:GetDescendants() do
+			if part:IsA("BasePart") then
+				part.Size *= Vector3.new(BRIDGE_STRETCH, 1, 1)
+				local off = middle:ToObjectSpace(part.CFrame)
+				part.CFrame = middle * (off + Vector3.new(off.X * (BRIDGE_STRETCH - 1), 0, 0))
+			end
+		end
+		counts.pillars += 1
 	end
 end
 

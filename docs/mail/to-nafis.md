@@ -2423,3 +2423,11 @@ The shoulder drag uses your DriveHook.limit / limitRate, only while no scene use
 Phones: not tested yet, neither Soft nor Realistic. Lighting is unchanged.
 How often: Abdur has not picked a schedule yet; I will write it here.
 Needs reply: yes (items 3 and TrafficSmoothing: do you make them, or may I?)
+
+## 2026-12-24 16:36 Round 1, one more fix (place v863, not published)
+| # | Found | How to repeat | State |
+|---|---|---|---|
+| 6 | At all nine highway overpasses the inner pillars stood in the side barriers, 2 studs out onto the shoulder | look at Tile_66 | FIXED in Abdur/Server/NoPhasing: each bridge is made 6.5% longer when the map is built, pillars now clear the wall by about 2.5 studs. Your saved models are not touched |
+
+Tip: an all-white capture means the Studio window is minimized. Restore the window, a restart is not needed.
+Needs reply: no
