@@ -35,10 +35,18 @@ local FLAME_COLOR = ColorSequence.new({
 	ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 80, 20)),
 })
 local NITRO_COLOR = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(235, 245, 255)),
-	ColorSequenceKeypoint.new(0.4, Color3.fromRGB(110, 160, 255)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(60, 80, 255)),
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(150, 200, 255)),
+	ColorSequenceKeypoint.new(0.4, Color3.fromRGB(40, 120, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(20, 80, 255)),
 })
+-- Nitro is a jet that stays ON the pipe (locked to it: at 160 mph loose particles were left behind on
+-- the road and nobody saw any flame). Everything else puffs and is left behind.
+local LOOSE = { speed = NumberRange.new(8, 16), life = NumberRange.new(0.06, 0.14), size = NumberSequence.new({
+	NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(0.4, 0.9), NumberSequenceKeypoint.new(1, 0.2),
+}) }
+local JET = { speed = NumberRange.new(30, 44), life = NumberRange.new(0.07, 0.13), size = NumberSequence.new({
+	NumberSequenceKeypoint.new(0, 0.75, 0.1), NumberSequenceKeypoint.new(0.3, 1.05, 0.15), NumberSequenceKeypoint.new(1, 0.15),
+}) }
 local lastNitro = false
 
 -- The nitro jet takes the colours of the car's nitro variant (Abdur's Config.BoostColors,
@@ -52,7 +60,7 @@ local function nitroColors(car: Model): (ColorSequence, Color3)
 	local variant = variants[car:GetAttribute("AbdurBoostPreview") :: any]
 		or variants[car:GetAttribute("AbdurBoostColor") :: any]
 	if not variant or variant.Id == "Stock" then
-		return NITRO_COLOR, Color3.fromRGB(140, 180, 255)
+		return NITRO_COLOR, Color3.fromRGB(60, 140, 255)
 	end
 	local core = Color3.fromRGB(variant.Core[1], variant.Core[2], variant.Core[3])
 	local edge = Color3.fromRGB(variant.Edge[1], variant.Edge[2], variant.Edge[3])
@@ -242,7 +250,11 @@ game:GetService("RunService").Heartbeat:Connect(function()
 		lastVariant = variant
 		local jet, glow = nitroColors(car)
 		for i, emitter in current.emitters do
-			emitter.Rate = if nitro then 90 else 0
+			local shape = if nitro then JET else LOOSE
+			emitter.LockedToPart, emitter.Speed, emitter.Lifetime, emitter.Size = nitro, shape.speed, shape.life, shape.size
+			emitter.SpreadAngle = if nitro then Vector2.new(4, 4) else Vector2.new(12, 12)
+			emitter.Brightness = if nitro then 1.4 else 1
+			emitter.Rate = if nitro then 130 else 0
 			emitter.Color = if nitro then jet else FLAME_COLOR
 			current.lights[i].Enabled = nitro
 			current.lights[i].Color = if nitro then glow else Color3.fromRGB(255, 150, 60)

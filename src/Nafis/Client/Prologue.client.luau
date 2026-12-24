@@ -38,6 +38,7 @@ local Pursuit = require(Opening:WaitForChild("Pursuit")) :: any
 local Alone = require(Opening:WaitForChild("Alone")) :: any
 local Cops = require(Opening:WaitForChild("Cops")) :: any
 local Ending = require(Opening:WaitForChild("Ending")) :: any
+local Ram = require(Opening:WaitForChild("Ram")) :: any
 local FirstCar = require(Opening:WaitForChild("FirstCar")) :: any
 
 local player = Players.LocalPlayer
@@ -193,7 +194,7 @@ local function play()
 	local master = SoundService:FindFirstChild("HighwayAudio")
 	local loudness = if master and master:IsA("SoundGroup") then master.Volume else 1
 	local reverb = SoundService.AmbientReverb
-	local duck, hudOn = 1, false
+	local duck, hudOn, rushOn = 1, false, false -- rushOn: somebody is driving, the nitro streaks may show
 	local hidden: { [LayerCollector]: boolean } = {}
 	local exposeWant, exposeRate = 0.55, 50
 	local tick10, hudWas = 0, nil :: boolean?
@@ -220,7 +221,7 @@ local function play()
 		tick10 = (tick10 + 1) % 6
 		for _, g in if tick10 == 0 or hudOn ~= hudWas then player.PlayerGui:GetChildren() else {} do
 			if g:IsA("LayerCollector") then
-				local show = KEEP[g.Name] == true or (g.Name == "AbdurHud" and hudOn)
+				local show = KEEP[g.Name] == true or (g.Name == "AbdurHud" and hudOn) or (g.Name == "AbdurBoostFX" and rushOn)
 				if not show and g.Enabled then
 					hidden[g], g.Enabled = true, false
 				elseif show and hidden[g] then
@@ -740,6 +741,8 @@ local function play()
 			wash.CFrame = world:At(where.s - 17, where.x + (if math.floor(beatTime) % 2 == 0 then -7 else 7), 4)
 			world:Step(dt, where.s)
 			crew:Step(dt)
+			rushOn = not world.film
+			Ram.Step(ctx, dt)
 			voice.scene = world.film == true
 			voice:Place((workspace.CurrentCamera.CFrame.Position - ctx.cabin(-1, 3.5, 0)).Magnitude)
 		end)

@@ -20,6 +20,9 @@ local T = {
 local PUSH = 22 -- studs/s a side slam or PIT comes in with
 local COP = { halfWidth = 3.75, halfLength = 10.3 }
 local REACH = 170
+-- Nearly as fast as the Zed (148 mph), never faster for long: pressure, not magic. One that has fallen
+-- far behind or is coming in for a hit may use a little more.
+local TOP, TOP_MORE = 144, 156
 
 local Cops = {}
 Cops.__index = Cops
@@ -211,7 +214,7 @@ function Cops.Step(self: any, dt: number)
 		if slot and Tactics.parked(slot.x - x, slot.y - y, ps) then
 			wantV = 0
 		end
-		wantV = math.clamp(wantV, if slow then -12 else 0, 176 * studs)
+		wantV = math.clamp(wantV, if slow then -12 else 0, (if y < -95 or slot or mind.mode ~= "Tail" then TOP_MORE else TOP) * studs)
 		-- Round the traffic, or behind it: they do not drive through people either.
 		local goalX = where.x + aimX
 		for _, c in world.cars do
@@ -297,17 +300,18 @@ function Cops.Step(self: any, dt: number)
 	end
 end
 
--- They landed one: what it does to our car, and to whoever watches.
+-- They landed one: what it does to our car, and to whoever watches. It shoves, it never slows us down
+-- (Nafis, 2026-12-24).
 function Cops.Hit(self: any, kind: string, side: number, closing: number, cop: any, right: Vector3)
 	local ctx = self.ctx
 	local body = ctx.body
 	local mph = closing / ctx.studs
 	if kind == "Bump" then
-		ctx.hook.knock = { keep = 0.97, push = right * self.random:NextNumber(-7, 7) + body.CFrame.LookVector * closing * 0.5 }
+		ctx.hook.knock = { keep = 1, push = right * self.random:NextNumber(-5, 5) + body.CFrame.LookVector * closing * 0.35 }
 	elseif kind == "Slam" then
-		ctx.hook.knock = { keep = 0.96, push = right * -side * closing * 0.75 }
+		ctx.hook.knock = { keep = 1, push = right * -side * closing * 0.6 }
 	else
-		ctx.hook.knock = { keep = 0.92, push = right * -side * closing * 0.5, spin = side * 2.6 }
+		ctx.hook.knock = { keep = 1, push = right * -side * closing * 0.7 }
 	end
 	CarSounds.Crash(25 + mph)
 	ctx.lens:Kick(if kind == "Bump" then 0.8 else 1.1)

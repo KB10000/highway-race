@@ -58,7 +58,7 @@ function Pursuit.Run(ctx: any): any
 		if over or testing and player:GetAttribute("DevSafe") then
 			return
 		end
-		health -= (if kind == "Bump" then 0.05 elseif kind == "Slam" then 0.07 else 0.09) * (if os.clock() - opened < 45 then 0.4 else 1)
+		health -= (if kind == "Bump" then 0.012 elseif kind == "Slam" then 0.018 else 0.024) * (if os.clock() - opened < 45 then 0.4 else 1)
 		if ctx.driver then
 			ctx.driver:Do(if kind == "Bump" then "brace" else "flinch", side, 1)
 		end
@@ -69,8 +69,17 @@ function Pursuit.Run(ctx: any): any
 		end
 	end
 	ctx.hunting = true
+	local downed = 0
+	ctx.blasted = function(car: any, by: string)
+		ctx.lens:Kick(if by == "nitro" then 1 else 0.35)
+		score:Hit("impact", if by == "nitro" then 0.75 else 0.45, 1.25)
+		if by == "nitro" or car.police then
+			downed += 1
+			screen:Call(if car.police then "POLICE DOWN" else "BLASTED", if by == "nitro" then Color3.fromRGB(90, 170, 255) else nil)
+		end
+	end
 	ctx.undo(function()
-		ctx.hunting, ctx.struck = false, nil
+		ctx.hunting, ctx.struck, ctx.blasted = false, nil, nil
 	end)
 
 	local LINES = {

@@ -9,6 +9,8 @@ local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local GuiService = game:GetService("GuiService")
+local Lighting = game:GetService("Lighting")
 local UserInputService = game:GetService("UserInputService")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
@@ -40,9 +42,13 @@ type State = {
 	heading: CFrame, -- smoothed yaw, outside views only
 	dip: number, -- smoothed brake load (CarController's BrakeLoad): the nose dips under braking
 	boost: number, -- 0..1, smoothed: nitro burning
+	punch: number?, -- 1 as the nitro kicks in, gone within a second or so
+	boosting: boolean?,
 	cockpitFov: number?, -- detailed cars: the first-person view's own field of view
 	bend: number?, -- ... and how far it has turned into the bend (radians)
 }
+
+local rush: BlurEffect? = nil -- made the first time nitro burns
 
 local BRAKE_DIP = 2.2 -- studs the chase view's focus drops at full brake load
 
@@ -184,14 +190,31 @@ local function update(dt: number)
 		or current.car:GetAttribute("AbdurBoosting") == true
 	current.boost = lerp(current.boost, if boosting then 1 else 0, smoothing(if boosting then 5 else 2.2, dt))
 	local boost = current.boost
+	-- The kick itself: everything at once, then it calms down. (Nobody who asked for less motion gets it.)
+	if boosting and not current.boosting and speed > 40 and not GuiService.ReducedMotionEnabled then
+		current.punch = 1
+	end
+	current.boosting = boosting
+	local punch = math.max((current.punch or 0) - dt / C.NitroPunchTime, 0)
+	current.punch = punch
+	local surge = punch * punch * (3 - 2 * punch)
+	if surge > 0 and not rush then
+		local blur = Instance.new("BlurEffect")
+		blur.Name, blur.Size, blur.Parent = "NitroRush", 0, Lighting
+		rush = blur
+	end
+	if rush then
+		rush.Size = C.NitroBlur * surge * surge
+	end
 
 	-- Field of view: widens with speed, extra kick on throttle, pulls in on brakes.
 	local targetFov = C.BaseFov
 		+ C.NitroFov * boost
+		+ C.NitroPunchFov * surge
 		+ C.SpeedFov * speedRatio ^ 1.4
 		+ C.AccelFov * math.max(accelRatio, 0)
 		- C.BrakeFov * math.max(-accelRatio, 0)
-	current.fov = lerp(current.fov, targetFov, smoothing(4, dt))
+	current.fov = math.min(lerp(current.fov, targetFov, smoothing(if surge > 0 then 11 else 4, dt)), 116)
 	-- Detailed cars, first person: a steady view (rig.Cockpit.View), wide as the player likes it.
 	local rigView = Rigs.Get(current.car)
 	local view1p = if rigView and currentMode() == "FirstPerson" then rigView.Cockpit.View else nil
@@ -199,9 +222,10 @@ local function update(dt: number)
 		local wanted = math.clamp(tonumber(player:GetAttribute("CockpitFov")) or view1p.Fov, view1p.Min, view1p.Max)
 			+ view1p.SpeedFov * speedRatio
 			+ view1p.NitroFov * boost
+			+ C.NitroPunchFov * 0.8 * surge
 			+ view1p.AccelFov * math.max(accelRatio, 0)
 			- view1p.BrakeFov * math.max(-accelRatio, 0)
-		current.cockpitFov = lerp(current.cockpitFov or wanted, wanted, smoothing(6, dt))
+		current.cockpitFov = lerp(current.cockpitFov or wanted, wanted, smoothing(if surge > 0 then 11 else 6, dt))
 		camera.FieldOfView = current.cockpitFov :: number
 	else
 		current.cockpitFov = nil
@@ -220,7 +244,7 @@ local function update(dt: number)
 
 	-- Speed shake, growing with the square of speed.
 	local t = os.clock()
-	local shakeAmount = (C.ShakeAtTopSpeed * speedRatio * speedRatio + C.NitroShake * boost) * (if view1p then view1p.Shake else 1)
+	local shakeAmount = (C.ShakeAtTopSpeed * speedRatio * speedRatio + C.NitroShake * (boost + 1.5 * surge)) * (if view1p then view1p.Shake else 1)
 	local shake = Vector3.new(math.noise(t * 9, 0.37) * shakeAmount, math.noise(t * 11, 7.13) * shakeAmount, 0)
 
 	local mode = currentMode()
@@ -258,7 +282,7 @@ local function update(dt: number)
 		local offset = Vector3.new(
 			0,
 			view.Height + current.lengthHeight - BRAKE_DIP * 0.3 * current.dip + C.NitroLift * boost,
-			view.Distance + current.lengthDistance + current.pullback + C.NitroPullback * boost
+			view.Distance + current.lengthDistance + current.pullback + C.NitroPullback * boost + C.NitroPunchPullback * surge
 		)
 		-- Free look orbits the camera round the car (yaw), and up / down (pitch).
 		local orbit = current.heading * CFrame.Angles(0, lookYaw, 0) * CFrame.Angles(-lookPitch, 0, 0)
@@ -344,6 +368,9 @@ function stopCamera()
 	cabinGlass(current.car, false)
 	CameraGuard.Reset()
 	state = nil
+	if rush then
+		rush.Size = 0
+	end
 	lookYaw, lookPitch = 0, 0
 	if lookDragging then
 		lookDragging = false

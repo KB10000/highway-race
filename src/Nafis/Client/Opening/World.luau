@@ -86,7 +86,7 @@ function World.new(route: any)
 		dirs[i] = (z - a).Unit
 	end
 	local self = setmetatable({
-		folder = folder, cars = {} :: { Car }, pool = {} :: { Car }, scale = 1, time = 0,
+		folder = folder, cars = {} :: { Car }, pool = {} :: { Car }, flying = {} :: { any }, scale = 1, time = 0,
 		points = points, dirs = dirs, step = route.step, marks = route.marks, hint = 0,
 	}, World) :: any
 	-- The road's edge where the real barrier has a gap (exits, junctions): solid, right beside us only.
@@ -300,6 +300,75 @@ function World:Remove(car: Car)
 	table.insert(self.pool, car)
 end
 
+-- Hit so hard that it is nobody's car any more: it burns, flies, tumbles and skids, then it is gone.
+function World:Throw(car: Car, velocity: Vector3)
+	local i = table.find(self.cars, car)
+	if i then
+		table.remove(self.cars, i)
+	end
+	if car.box then
+		car.box.CanCollide, car.box.CanTouch = false, false
+	end
+	local fire = Instance.new("Fire")
+	fire.Size, fire.Heat, fire.Parent = 13, 8, car.root
+	local smoke = Instance.new("Smoke")
+	smoke.Color, smoke.Opacity, smoke.RiseVelocity, smoke.Size, smoke.Parent = Color3.fromRGB(26, 26, 28), 0.35, 7, 3, car.root
+	car.model:SetAttribute("Braking", nil)
+	table.insert(self.flying, {
+		car = car, t = 0, at = car.root.CFrame * car.rootAt:Inverse(), velocity = velocity, looks = { fire, smoke },
+		axis = Vector3.new(random:NextNumber(-1, -0.4), random:NextNumber(-0.7, 0.7), random:NextNumber(-0.8, 0.8)).Unit,
+		spin = math.clamp(velocity.Magnitude * 0.035, 3, 9),
+	})
+end
+
+function World:Fly(dt: number)
+	for i = #self.flying, 1, -1 do
+		local f = self.flying[i]
+		f.t += dt
+		if f.t > 3.4 or self.film then
+			table.remove(self.flying, i)
+			for _, look in f.looks do
+				look:Destroy()
+			end
+			self:Remove(f.car)
+			if f.car.box and not f.car.police then
+				f.car.box.CanCollide, f.car.box.CanTouch = true, true
+			end
+			continue
+		end
+		local velocity = f.velocity - Vector3.new(0, 118 * dt, 0)
+		local from = f.at.Position
+		local to = from + velocity * dt
+		local floor = f.floor or from.Y
+		f.floor = floor
+		if to.Y < floor and velocity.Y < 0 then -- the road: a heavy bounce, then it slides
+			to = Vector3.new(to.X, floor, to.Z)
+			velocity = Vector3.new(velocity.X * 0.72, -velocity.Y * 0.3, velocity.Z * 0.72)
+			f.spin *= 0.55
+			if velocity.Y < 9 then
+				velocity *= Vector3.new(1, 0, 1)
+			end
+		end
+		if to.Y <= floor + 0.05 then
+			velocity *= 1 - math.min(dt * 1.5, 1)
+		end
+		f.velocity = velocity
+		-- Round its own middle, not round its wheels.
+		local middle = f.at * CFrame.new(0, 2.2, 0)
+		local turned = CFrame.fromAxisAngle(f.at.RightVector * f.axis.X + Vector3.yAxis * f.axis.Y + f.at.LookVector * f.axis.Z, f.spin * dt) * middle.Rotation
+		f.at = (CFrame.new(middle.Position + (to - from)) * turned) * CFrame.new(0, -2.2, 0)
+		-- (the middle never sinks into the road, whichever way up the car is)
+		local low = floor + 1.9 - (f.at * Vector3.new(0, 2.2, 0)).Y
+		if low > 0 then
+			f.at += Vector3.new(0, low, 0)
+		end
+		f.car.root.CFrame = f.at * f.car.rootAt
+		if f.car.box and f.car.boxAt then
+			f.car.box.CFrame = f.at * f.car.boxAt
+		end
+	end
+end
+
 function World:Clear(keepPolice: boolean?)
 	for i = #self.cars, 1, -1 do
 		if not (keepPolice and self.cars[i].police) then
@@ -325,6 +394,7 @@ end
 
 function World:Step(dt: number, playerS: number)
 	dt *= self.scale
+	self:Fly(dt)
 	local m = self.marks
 	local edge = if playerS < m.exit then 38.4 elseif playerS < m.turn then 60 elseif playerS < m.down then 30.5 elseif playerS < m.drift + 200 then 30.4 elseif playerS < m.avenue then 60 else 27
 	for side, rail in self.rails do

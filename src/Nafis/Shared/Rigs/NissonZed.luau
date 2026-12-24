@@ -145,7 +145,7 @@ return {
 		EyePitch = -6,
 		-- First person: steady and clear. The view barely zooms with speed, leans or shakes, and
 		-- turns a little into the bend. The mouse wheel changes Fov between Min and Max.
-		View = { Fov = 66, Min = 50, Max = 85, SpeedFov = 5, NitroFov = 4, AccelFov = 1.5, BrakeFov = 1.5, Roll = 0.2, Shake = 0.2, IntoBend = 0.13, BendMaxDeg = 9 },
+		View = { Fov = 66, Min = 50, Max = 85, SpeedFov = 5, NitroFov = 8, AccelFov = 1.5, BrakeFov = 1.5, Roll = 0.2, Shake = 0.2, IntoBend = 0.13, BendMaxDeg = 9 },
 		Dash = Vector3.new(0, 4.35, 0.3), -- the dashboard view
 		Cluster = "ClusterDisplay",
 		ClusterFace = "Back",

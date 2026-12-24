@@ -1418,10 +1418,17 @@ local CarConfig = {
 		-- Nitro (car attribute NitroActive / AbdurBoosting): the chase views pull back and rise a
 		-- little and the FOV widens, so the car shoots forward in the frame and the road rushes
 		-- by. Eases in over ~0.4 s and back out over ~0.8 s. Interior views get the FOV only.
-		NitroFov = 8, -- with the speed widening already up to +24, more made the car tiny (play-test 2026-11-26)
-		NitroPullback = 3.5, -- studs
+		-- (Nafis 2026-12-24: it has to feel really fast, in every view. The first second punches: the car
+		-- leaps away from the camera and the road stretches; then it settles on the smaller numbers, because
+		-- a wide view held for long made the car tiny, play-test 2026-11-26.)
+		NitroFov = 8,
+		NitroPullback = 3, -- studs
+		NitroPunchFov = 17, -- on top, gone again after about a second
+		NitroPunchPullback = 7, -- studs, the same
+		NitroPunchTime = 0.75, -- seconds it takes to calm down
+		NitroBlur = 7, -- a blink of blur as it kicks in
 		NitroLift = 1, -- studs
-		NitroShake = 0.08, -- studs of extra shake at full boost
+		NitroShake = 0.13, -- studs of extra shake at full boost
 	},
 }
 

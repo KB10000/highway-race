@@ -752,10 +752,42 @@ local function deflect(current: Active, normal: Vector3, closingMph: number)
 	end
 end
 
+-- Burning nitro, whatever stands in front is blown out of the way (Server/NitroDemolition; the opening:
+-- Opening/Ram) and this car does not feel it at all (Nafis 2026-12-24). The server needs a moment, so
+-- the contact is taken away here at once.
+local BLAST_SPEED = Units.MphToStudsPerSecond(55) -- as NitroDemolition
+local function blasting(current: Active, model: Model?): boolean
+	if not model or current.wreckedAt or current.car:GetAttribute("NitroActive") ~= true then
+		return false
+	end
+	if CollectionService:HasTag(model, Contract.Tags.PlayerCar) then
+		return false -- other players' cars are never scenery
+	end
+	local body = current.body
+	return body.AssemblyLinearVelocity:Dot(body.CFrame.LookVector) >= BLAST_SPEED
+end
+
 local function crash(current: Active, hit: BasePart, _keep: number, impactMph: number?)
 	current.lastCrash = os.clock()
 	local otherVelocity = velocityOf(hit)
 	local contact, normal = contactOf(current.body, hit)
+	-- The police running into us: a bang and a few sparks, now and then a scratch. It never costs any
+	-- speed (Nafis 2026-12-24). Driving into THEM is our own crash, as with anybody else.
+	local cop = carModelOf(hit)
+	cop = if cop and CollectionService:HasTag(cop, "PoliceCar") then cop else nil
+	if cop then
+		local theirs, ours = otherVelocity:Dot(normal), -current.before:Dot(normal)
+		local spot = current.body.CFrame:PointToObjectSpace(contact)
+		local alongside = math.abs(spot.X) > math.abs(spot.Z) * SIDESWIPE_RATIO
+		if theirs > math.max(ours, 0) or alongside then
+			CarSounds.Crash(math.min(Units.StudsPerSecondToMph(math.abs(theirs + ours)), 60))
+			scrapeSparks(current.body, hit)
+			if random:NextNumber() < 0.2 then
+				crashRemote:FireServer(hit, "scrape")
+			end
+			return
+		end
+	end
 	-- Side-swipe: slipping between cars and touching one that is mostly BESIDE us (not
 	-- ahead / behind) is a scrape, not a crash. Passing a 60 mph car at 200 mph makes the
 	-- total speed difference huge even for a graze, so only the sideways part counts, and
@@ -792,29 +824,6 @@ local function crash(current: Active, hit: BasePart, _keep: number, impactMph: n
 		return
 	elseif answer == "wreck" then
 		wrecked = true
-	end
-	local police = carModelOf(hit)
-	local policeMode = police and CollectionService:HasTag(police, "PoliceCar") and police:GetAttribute("Mode")
-	if not wrecked and policeMode == "Bump" then
-		-- A rear-bumper tap: knocks some speed off, no spin.
-		current.speed *= 0.75
-		CarSounds.Crash()
-		crashRemote:FireServer(hit, false, math.min(mph, 30), at, into)
-		return
-	elseif not wrecked and policeMode == "Pit" and police then
-		-- PIT manoeuvre: the push on the rear corner swings the tail out and spins the car.
-		-- (Above ~110 mph a PIT can roll it.)
-		local carMph = Units.StudsPerSecondToMph(math.abs(current.speed))
-		if carMph > 110 and random:NextNumber() < 0.4 then
-			wreck(current, otherVelocity, carMph * 0.7)
-			crashRemote:FireServer(hit, true, carMph * 0.7, at, into)
-			return
-		end
-		local side = current.body.CFrame:PointToObjectSpace(police:GetPivot().Position).X
-		loosen(current, (if side > 0 then -1 else 1) * math.clamp(carMph / 26, 2.5, 5))
-		CarSounds.Crash()
-		crashRemote:FireServer(hit, false, math.min(mph, 40), at, into)
-		return
 	end
 	if not wrecked then
 		local closingMph = mph
@@ -1010,6 +1019,11 @@ local function onTouched(hit: BasePart)
 		trySmash(current, prop)
 		return
 	end
+	local struck = carModelOf(hit)
+	if blasting(current, struck) then
+		passThrough(current, struck :: Model)
+		return
+	end
 	if os.clock() - current.lastCrash < CarConfig.Crash.Cooldown then
 		return
 	end
@@ -1105,6 +1119,11 @@ local function sweepAhead(current: Active, speed: number, lateral: number, dt: n
 	end
 	local hit = result.Instance
 	local prop = hit:FindFirstAncestorOfClass("Model")
+	local ahead = carModelOf(hit)
+	if blasting(current, ahead) then
+		passThrough(current, ahead :: Model)
+		return speed, lateral
+	end
 	if prop and SMASHABLE[prop.Name] then
 		onTouched(hit) -- lamp posts and signs are smashed through, not stopped at
 		return speed, lateral
