@@ -102,17 +102,19 @@ local function attachSkin(model: Model, chassis: BasePart, cframe: CFrame, templ
 	local bottomCentre = boxCFrame * CFrame.new(0, -boxSize.Y / 2, 0)
 	skin:PivotTo(cframe * bottomCentre:Inverse() * skin:GetPivot())
 
-	-- Nafis 2026-11-10 (override, logged in docs/conflicts.md): tight hitbox like Nafis's
-	-- cars. One invisible box slightly inside the Body shell does the colliding; the
-	-- Blender parts are visual only.
+	-- One invisible box does the colliding, the Blender parts are visual only. It is as wide as the
+	-- Body shell and as long as the whole model, like CarBuilder's (Abdur 2026-12-24: cars sank
+	-- into each other before their slimmer boxes met).
 	local shell = skin:FindFirstChild("Body")
 	local hitCFrame, hitSize = boxCFrame, boxSize
 	if shell and shell:IsA("BasePart") then
-		hitCFrame, hitSize = shell.CFrame, shell.Size
+		local middle = shell.CFrame:PointToObjectSpace(skin:GetBoundingBox().Position).Z
+		hitCFrame = shell.CFrame * CFrame.new(0, 0, middle)
+		hitSize = Vector3.new(shell.Size.X, shell.Size.Y, math.max(shell.Size.Z, boxSize.Z))
 	end
 	local hitbox = Instance.new("Part")
 	hitbox.Name = "Hitbox"
-	hitbox.Size = Vector3.new(hitSize.X * 0.88, hitSize.Y * 0.85, hitSize.Z * 0.95)
+	hitbox.Size = Vector3.new(hitSize.X * 0.97, hitSize.Y * 0.85, hitSize.Z * 0.98)
 	hitbox.CFrame = hitCFrame
 	hitbox.Transparency = 1
 	hitbox.CanCollide = true

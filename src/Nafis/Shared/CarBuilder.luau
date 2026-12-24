@@ -24,9 +24,10 @@ local PAINTED_PARTS = { Body = true, Roof = true, Mirrors = true }
 local SEAT_HEIGHT = 0.9 -- studs from the road to the top of the driver's seat (skinned cars)
 local DRIVER_OFFSET_X = 1.4 -- driver sits this far left of the centre line
 local LIGHT_PARTS = { Headlights = true, Taillights = true }
--- Hitbox = the Body shell scaled by these (tight: you can thread very small gaps).
-local HITBOX_WIDTH = 0.8 -- slimmer for threading gaps (Nafis 2026-11-12); side contact scrapes anyway
-local HITBOX_LENGTH = 0.95
+-- Hitbox = the car you see, scaled by these. Abdur 2026-12-24: it was 0.8 wide, so whatever a car
+-- touched (poles, other cars) stood 0.75 studs inside its door.
+local HITBOX_WIDTH = 0.97 -- of the Body shell (no mirrors)
+local HITBOX_LENGTH = 0.98 -- of the whole model: bumpers and a truck's back stick out of the Body
 local HITBOX_HEIGHT = 0.85
 
 local function makePart(name: string, size: Vector3, cframe: CFrame, color: Color3, parent: Instance): Part
@@ -86,7 +87,9 @@ local function attachSkin(model: Model, body: BasePart, cframe: CFrame, template
 	local shell = skin:FindFirstChild("Body")
 	local hitCFrame, hitSize
 	if shell and shell:IsA("BasePart") then
-		hitCFrame, hitSize = shell.CFrame, shell.Size
+		local middle = shell.CFrame:PointToObjectSpace(skin:GetBoundingBox().Position).Z
+		hitCFrame = shell.CFrame * CFrame.new(0, 0, middle)
+		hitSize = Vector3.new(shell.Size.X, shell.Size.Y, math.max(shell.Size.Z, boxSize.Z))
 	else
 		hitCFrame, hitSize = boxCFrame, boxSize
 	end

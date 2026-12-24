@@ -11,7 +11,7 @@ local CROWN_AIR = 0.05 -- space left between a crown and what it brushed
 type Tree = { crown: BasePart, trunk: BasePart?, model: Model?, gone: boolean }
 
 local counts: { [string]: number } =
-	{ shrunk = 0, trees = 0, lamps = 0, bridges = 0, carts = 0, cones = 0, raised = 0, pillars = 0 }
+	{ shrunk = 0, trees = 0, lamps = 0, bridges = 0, carts = 0, cones = 0, raised = 0, pillars = 0, solid = 0 }
 
 local function visible(part: BasePart): boolean
 	return part.Transparency < 0.95
@@ -398,6 +398,30 @@ if interchanges and freeway then
 			end
 		end
 	end
+end
+
+-- Upright solid things (lamp posts, trunks, walls, piers) meet a car at the body you see. In the
+-- Default group they only met its small chassis box, so a turning car's side went into them.
+local SKIP = { Leaves = true, Lid = true, Girder = true, Fascia = true, Median = true }
+for _, root in { abdur, nafis } do
+	each(root, function(d)
+		if
+			d:IsA("BasePart")
+			and d.Anchored
+			and d.CanCollide
+			and d.CollisionGroup == "Default"
+			and not SKIP[d.Name]
+			and math.min(d.Size.X, d.Size.Z) < 150
+			and not d:HasTag("Road")
+		then
+			local cf, size = d.CFrame, d.Size
+			local x, y, z = math.abs(cf.XVector.Y), math.abs(cf.YVector.Y), math.abs(cf.ZVector.Y)
+			if math.max(x, y, z) > 0.999 and x * size.X + y * size.Y + z * size.Z >= 3.2 then
+				d.CollisionGroup = "Barrier"
+				counts.solid += 1
+			end
+		end
+	end)
 end
 
 local words = {}

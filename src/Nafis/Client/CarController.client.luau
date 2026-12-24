@@ -648,6 +648,9 @@ end
 -- The server needs a moment to send the other car flying. Until then it stands in our way like a
 -- wall, so our own car ignores it: both carry on from the hit at once.
 local PASS_TIME = 2.5
+-- If it has not been thrown by then (pinned at a corner, too far away, refused) it is solid again
+-- and physics pushes us back out, so nobody is left standing inside it.
+local THROW_WAIT = 0.5
 local function passThrough(current: Active, model: Model)
 	local parts = {}
 	local reach = model:GetExtentsSize().Z / 2 + 10 -- clear of each other
@@ -664,7 +667,10 @@ local function passThrough(current: Active, model: Model)
 			local apart = not model.Parent
 				or not current.body.Parent
 				or (model:GetPivot().Position - current.body.Position).Magnitude > reach
-		until apart and os.clock() - since > 0.3 or os.clock() - since > PASS_TIME
+			local root = model.PrimaryPart
+			local standing = root == nil or root.AssemblyLinearVelocity.Magnitude < 6
+			local waited = os.clock() - since
+		until apart and waited > 0.3 or standing and waited > THROW_WAIT or waited > PASS_TIME
 		for _, part in parts do
 			part.CanCollide = true
 		end
@@ -879,7 +885,11 @@ local function trySmash(current: Active, prop: Model)
 	end
 	smashRemote:FireServer(prop)
 	current.speed *= 0.92
-	task.delay(2.5, function()
+	task.spawn(function()
+		task.wait(0.8)
+		if prop:GetAttribute("Smashed") then
+			task.wait(1.7) -- it flew off; otherwise the server left it standing and it is solid again now
+		end
 		smashedLocally[prop] = nil
 		for _, part in parts do
 			part.CanCollide = true

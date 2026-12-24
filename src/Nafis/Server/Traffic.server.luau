@@ -13,6 +13,7 @@ local Units = Contract.Units
 local CarBuilder = require(ReplicatedStorage.Nafis.CarBuilder)
 local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
 local TrafficPaint = require(ReplicatedStorage.Nafis.TrafficPaint)
+local CarBoxes = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("CarBoxes")) -- every car, police included
 
 local TrafficConfig = CarConfig.Traffic
 local NearMissConfig = CarConfig.NearMiss
@@ -66,6 +67,8 @@ type TrafficCar = {
 	pendingLane: number?, -- signalling toward this lane
 	changeAt: number, -- os.clock() when the signalled car starts moving over
 	changing: boolean, -- moving over / settling into the new lane
+	merging: boolean?, -- ... to get out from behind an obstacle
+	lean: number?, -- how far it is turned across the road (0 straight), for others to keep clear
 	yieldUntil: number, -- os.clock() until which this driver is easing off for police
 	emergency: boolean, -- ambulance / fire truck: fast, siren, never yields or wanders
 	halfWidth: number, -- half the visible (skin) width, for near-miss gaps
@@ -136,10 +139,45 @@ end
 
 -- Accident scenes (Server/Accidents): lanes blocked by wrecks. Traffic brakes for them,
 -- gets out of a blocked lane early and never spawns inside a scene. Refreshed every tick.
-type Block = { along: number, south: boolean, lanes: { number } }
+-- Anything standing in a lane counts too: police roadblocks, wrecks, parked cruisers (Abdur
+-- 2026-12-24: traffic could not see them, drove in and piled up).
+type Block = { along: number, south: boolean, lanes: { number }, half: number }
 local BLOCK_HALF = 30 -- studs of road a scene covers either side of its centre
 local BLOCK_LOOK = 420 -- start getting out of a blocked lane this far before it
+local STANDING = 6 -- studs/s: slower than this is an obstacle, not traffic
+local BLOCK_GAP = 10 -- extra studs kept before one, so there is room to steer round it
+local HARD_BRAKE = 75 -- studs/s^2 when something stands closer than planned braking can handle
+local CREEP = 9 -- studs/s while steering out from behind an obstacle
 local blocks: { Block } = {}
+local function addStanding(list: { Block })
+	local halfRoad = Highway.GetRoadWidth() / 2 + 4
+	for _, box in CarBoxes.List() do
+		if box.kind == "Player" or box.velocity.Magnitude > STANDING or traffic[box.model] then
+			continue
+		end
+		local along, lateral = Highway.Locate(box.position)
+		local south = math.abs(lateral - Highway.GetSouthboundOffset()) < math.abs(lateral)
+		local centre = if south then Highway.GetSouthboundOffset() else 0
+		if math.abs(lateral - centre) > halfRoad or math.abs(box.position.Y - Highway.Origin.Y) > 12 then
+			continue
+		end
+		local dir = Highway.DirectionAt(along)
+		local turned = math.abs(box.look:Dot(dir))
+		local across = math.sqrt(math.max(1 - turned * turned, 0))
+		local halfAlong = box.halfLength * turned + box.halfWidth * across
+		local halfAcross = box.halfLength * across + box.halfWidth * turned
+		local lanes = {}
+		for lane = 1, Highway.LaneCount do
+			if math.abs(laneLateral(lane, south) - lateral) < halfAcross + 3 then
+				table.insert(lanes, lane)
+			end
+		end
+		if #lanes > 0 then
+			table.insert(list, { along = along, south = south, lanes = lanes, half = halfAlong + BLOCK_GAP })
+		end
+	end
+end
+
 local function refreshBlocks()
 	local list = {}
 	for _, scene in CollectionService:GetTagged("AccidentScene") do
@@ -149,9 +187,13 @@ local function refreshBlocks()
 			for n in string.gmatch(tostring(scene:GetAttribute("Lanes") or ""), "%d+") do
 				table.insert(lanes, tonumber(n) :: number)
 			end
-			table.insert(list, { along = along, south = scene:GetAttribute("South") == true, lanes = lanes })
+			table.insert(
+				list,
+				{ along = along, south = scene:GetAttribute("South") == true, lanes = lanes, half = BLOCK_HALF }
+			)
 		end
 	end
+	addStanding(list)
 	blocks = list
 end
 
@@ -163,8 +205,8 @@ local function blockedAhead(along: number, south: boolean, lane: number, range: 
 	for _, b in blocks do
 		if b.south == south and table.find(b.lanes, lane) then
 			local ahead = Highway.Delta(along, b.along) * sign
-			if ahead > -BLOCK_HALF and ahead < range then
-				local d = math.max(ahead - BLOCK_HALF, 0)
+			if ahead > -b.half and ahead < range then
+				local d = math.max(ahead - b.half, 0)
 				best = if best then math.min(best, d) else d
 			end
 		end
@@ -384,8 +426,10 @@ end
 
 -- Is `lane` clear enough for `car` to move into right now? The side the new lane's
 -- traffic closes in from (behind when speeding up, ahead when slowing) needs more room.
-local function laneIsClear(car: TrafficCar, lane: number, playerCars: { PlayerCar }): boolean
-	if blockedAhead(car.along, car.south, lane, BLOCK_LOOK) then
+-- `merging`: getting out from behind an obstacle. Smaller gaps will do, and a lane that is blocked
+-- further on is fine on the way to the free one (following stops the car in time).
+local function laneIsClear(car: TrafficCar, lane: number, playerCars: { PlayerCar }, merging: boolean?): boolean
+	if not merging and blockedAhead(car.along, car.south, lane, BLOCK_LOOK) then
 		return false -- never move over into a lane an accident blocks
 	end
 	local faster = laneSpeed(lane) > car.speed
@@ -400,6 +444,11 @@ local function laneIsClear(car: TrafficCar, lane: number, playerCars: { PlayerCa
 		local ahead = Highway.Delta(car.along, other.along) * sign
 		local needAhead = TrafficConfig.MinGap + (if faster then 0 else CHANGE_GAP_EXTRA)
 		local needBehind = TrafficConfig.MinGap + (if faster then CHANGE_GAP_EXTRA else 0)
+		if merging then
+			local bumper = (car.length + other.length) / 2 + 6
+			needAhead = bumper + math.max(car.speed - other.speed, 0)
+			needBehind = bumper + math.max(other.speed - car.speed, 0) * 1.3
+		end
 		if ahead >= 0 and ahead < needAhead or ahead < 0 and -ahead < needBehind then
 			return false
 		end
@@ -488,13 +537,23 @@ local function updateLaneChange(car: TrafficCar, now: number, playerCars: { Play
 	end
 	-- An accident ahead in this lane: get out now (either side that's free), no dice roll.
 	if not car.pendingLane and not car.changing and blockedAhead(car.along, car.south, car.lane, BLOCK_LOOK) then
-		for _, step in (if random:NextNumber() < 0.5 then { 1, -1 } else { -1, 1 }) do
-			local target = car.lane + step
-			if target >= 1 and target <= Highway.LaneCount and laneIsClear(car, target, playerCars) then
-				car.pendingLane = target
-				car.changeAt = now + SIGNAL_TIME * 0.5
+		-- One lane at a time towards the nearest lane that is free all the way.
+		local free: number? = nil
+		for lane = 1, Highway.LaneCount do
+			if
+				not blockedAhead(car.along, car.south, lane, BLOCK_LOOK)
+				and (not free or math.abs(lane - car.lane) < math.abs(free - car.lane))
+			then
+				free = lane
+			end
+		end
+		if free then
+			local step = math.sign(free - car.lane)
+			if laneIsClear(car, car.lane + step, playerCars, true) then
+				car.pendingLane = car.lane + step
+				car.changeAt = now + SIGNAL_TIME * 0.4
+				car.merging = true
 				setAttr(car.model, "Signal", step)
-				break
 			end
 		end
 	end
@@ -520,11 +579,12 @@ local function updateLaneChange(car: TrafficCar, now: number, playerCars: { Play
 	if car.pendingLane and now >= car.changeAt then
 		local target = car.pendingLane
 		car.pendingLane = nil
-		if laneIsClear(car, target, playerCars) then
+		if laneIsClear(car, target, playerCars, car.merging) then
 			car.lane = target
 			car.drift, car.driftTarget = 0, 0
 			car.changing = true
 		else
+			car.merging = nil
 			setAttr(car.model, "Signal", nil) -- gap closed while signalling: stay put
 		end
 	end
@@ -555,7 +615,8 @@ local function updateLaneChange(car: TrafficCar, now: number, playerCars: { Play
 	if car.speed < want then
 		car.speed = math.min(car.speed + ACCEL * DRIVE_INTERVAL, want)
 	elseif car.speed > want then
-		car.speed = math.max(car.speed - (if following then FOLLOW_BRAKE else DECEL) * DRIVE_INTERVAL, want)
+		local brake = if not following then DECEL elseif car.speed > want * 1.15 + 3 then HARD_BRAKE else FOLLOW_BRAKE
+		car.speed = math.max(car.speed - brake * DRIVE_INTERVAL, want)
 	end
 	setAttr(car.model, "Braking", if car.speed > want + 0.5 then true else nil)
 	-- Quantised (0.5 studs/s): only real speed changes replicate.
@@ -564,6 +625,7 @@ local function updateLaneChange(car: TrafficCar, now: number, playerCars: { Play
 	if car.changing then
 		if math.abs(laneLateral(car.lane, car.south) - car.lateral) < 1.2 then
 			car.changing = false
+			car.merging = nil
 			setAttr(car.model, "Signal", nil)
 		end
 	end
@@ -646,6 +708,7 @@ type Obstacle = {
 	south: boolean?,
 	length: number,
 	car: TrafficCar?,
+	standing: boolean?, -- a block: a merging car may creep out from behind it
 }
 local function obstacles(playerCars: { PlayerCar }): { Obstacle }
 	local list: { Obstacle } = {}
@@ -676,7 +739,8 @@ local function obstacles(playerCars: { PlayerCar }): { Obstacle }
 				velocity = Vector3.zero,
 				speed = 0,
 				south = b.south,
-				length = BLOCK_HALF * 2,
+				length = b.half * 2,
+				standing = true,
 			})
 		end
 	end
@@ -699,12 +763,21 @@ local function obstacles(playerCars: { PlayerCar }): { Obstacle }
 	return list
 end
 
+-- Half the road width a car takes up: a long truck turning out of its lane needs far more.
+local function halfAcross(car: TrafficCar): number
+	return car.halfWidth + car.length / 2 * (car.lean or 0)
+end
+
 -- Highest speed this car can drive and still stop behind the nearest thing ahead in its lane.
 local function followCap(car: TrafficCar, heading: Vector3, list: { Obstacle }): number?
 	local sign = if car.south then -1 else 1
 	local best: number? = nil
 	for _, o in list do
-		if o.car == car or math.abs(o.lateral - car.lateral) > SAME_LANE then
+		local reach = SAME_LANE
+		if o.car and (car.changing or o.car.changing) then
+			reach = math.max(reach, halfAcross(car) + halfAcross(o.car) + 0.6)
+		end
+		if o.car == car or math.abs(o.lateral - car.lateral) > reach then
 			continue
 		end
 		if o.south ~= nil and o.south ~= car.south then
@@ -719,6 +792,9 @@ local function followCap(car: TrafficCar, heading: Vector3, list: { Obstacle }):
 		local cap = math.sqrt(leaderSpeed * leaderSpeed + 2 * FOLLOW_BRAKE * math.max(gap, 0))
 		if gap <= 0 then
 			cap = math.min(cap, leaderSpeed * 0.8)
+		end
+		if o.standing and car.merging and car.changing and gap > -FOLLOW_GAP - BLOCK_GAP * 0.6 then
+			cap = math.max(cap, CREEP) -- steering out: keep rolling, or it could never leave
 		end
 		best = if best then math.min(best, cap) else cap
 	end
@@ -781,10 +857,13 @@ local function drive()
 		end
 		car.drift += math.clamp(car.driftTarget - car.drift, -DRIFT_RATE * DRIVE_INTERVAL, DRIFT_RATE * DRIVE_INTERVAL)
 		local sideSign = if car.south then -1 else 1
+		-- (a queued car steers out, it does not slide sideways; a long truck turns less)
+		local sideways =
+			math.min(LANE_CORRECTION_MAX, math.max(car.speed * (if car.length > 18 then 0.45 else 0.7), 0.5))
 		local correction = math.clamp(
 			sideSign * (laneLateral(car.lane, car.south) + car.drift - car.lateral) * LANE_CORRECTION_GAIN,
-			-LANE_CORRECTION_MAX,
-			LANE_CORRECTION_MAX
+			-sideways,
+			sideways
 		)
 		local plane = Vector2.new(car.speed, correction)
 		if not car.lastPlane or (plane - car.lastPlane).Magnitude > PLANE_DEADBAND then
@@ -794,6 +873,7 @@ local function drive()
 		-- Nose into the sideways motion (mostly visible during lane changes).
 		if car.align then
 			local yaw = -math.atan2(correction, math.max(car.speed, 1))
+			car.lean = math.abs(math.sin(yaw))
 			if not car.lastYaw or math.abs(yaw - car.lastYaw) > YAW_DEADBAND then
 				car.lastYaw = yaw
 				car.align.CFrame = car.rotation * CFrame.Angles(0, yaw, 0)

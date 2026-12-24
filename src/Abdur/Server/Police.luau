@@ -2430,6 +2430,20 @@ local function steerCruisers(dt: number)
 	end
 end
 
+-- Is a traffic car on top of, or too close to stop for, a roadblock put at `along` right now?
+local ROADBLOCK_PATIENCE = 4 -- seconds to wait for a break in the traffic before it goes up anyway
+local function trafficArriving(frame: Frame, along: number): boolean
+	for _, box in CarBoxes.List() do
+		if box.kind == "Traffic" and math.abs(frameLateral(frame, box.position)) < Highway.GetRoadWidth() / 2 + 2 then
+			local ahead = Road.Delta(Road.Locate(box.position), frame.sign * along) * frame.sign
+			if ahead > -30 and ahead < 40 + box.speed then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 local function updateRoadblocks(player: Player, chase: Chase, playerBody: BasePart, now: number, offHighway: boolean)
 	local playerAlong = frameAlong(chase.frame, playerBody.Position)
 	for i = #chase.roadblocks, 1, -1 do
@@ -2465,6 +2479,9 @@ local function updateRoadblocks(player: Player, chase: Chase, playerBody: BasePa
 	end
 	local along = playerAlong + PoliceConfig.RoadblockAhead
 	if onHighwayStretch(chase.frame, along) then
+		if now - chase.lastRoadblock < interval + ROADBLOCK_PATIENCE and trafficArriving(chase.frame, along) then
+			return
+		end
 		chase.lastRoadblock = now
 		spawnRoadblock(player, chase, along, now)
 	end

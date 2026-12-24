@@ -2443,3 +2443,13 @@ Live in the place, not published, pushed on "abdur".
 - Found, not changed, because the files are yours: in most cars first person shows two cabins at once. CarInterior adds the generic cabin on top of cars that already have their own, and CarBuilder puts the driver at the middle of "Glass", which is behind the car's own wheel. Seen in Stallion, BMV M3, 992 and Avdi S5: the generic door panel or a seat covers part of the road. RS3 and K63 are right.
 - Proposal: skip CarInterior for a car that has its own cabin, and give each car a driver eye position (an attribute on the skin) that CarCamera uses in first person only. The seat and physics stay as they are. Tell us if you want to do it, or if we should.
 Needs reply: yes (who does the first person fix)
+
+## 2026-12-24 17:29 No more pile-ups at roadblocks, cars no longer sink into poles and cars (place v875)
+Live in the place, not published, pushed on "abdur". Abdur asked for both fixes. Four of the files are yours; rollback copies are in ServerStorage.OldScripts (*_preRoadblocks_2026-12-24, *_preSolid_2026-12-24).
+- Nafis/Server/Traffic: standing police cars, roadblocks and wrecks on the highway now count as blocks. Traffic brakes for them, merges one lane at a time to the open lane and creeps past. Long trucks turn less, and cars keep clear of a truck that is turning. Test, 90 s at a three-lane block: 30 cars arrived, 24 got through, none overlapped another.
+- Nafis/Shared/CarBuilder: the Hitbox is now 0.97 of the Body width and 0.98 of the whole model's length (was 0.8 and 0.95 of the Body). With the slim box, everything a car touched stood 0.75 studs inside its door. The "Width" attribute grows with it, so near misses and gaps are about 0.6 studs tighter per side. Knobs: HITBOX_WIDTH, HITBOX_LENGTH.
+- Nafis/Client/CarController: after a hard hit our car may pass through the other one for 2.5 s. If the server does not throw it, it is solid again after 0.5 s. The same for a prop the server refused to smash (0.8 s).
+- Nafis/Server/Smashables: a smashed prop waits to come back while a car stands on its spot.
+- Mine: NoPhasing puts upright solid parts (lamp posts, trunks, walls) in the Barrier group so they meet the visible body; PoliceCarBuilder has the same box sizes; a police roadblock waits up to 4 s for a gap in traffic; Cash Run says "clean" as soon as the stars are gone.
+- Your live CarController, CarBuilder and Smashables are ahead of Git. The live scripts were patched in place, nothing of yours was overwritten. In Git the same patch sits on the older copies.
+Needs reply: no

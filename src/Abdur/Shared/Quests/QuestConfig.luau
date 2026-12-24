@@ -43,8 +43,7 @@ QuestConfig.Chase = {
 	SpawnMax = 500,
 	SpawnWindow = 8, -- seconds the ring applies (later units come from the normal system)
 	LockRange = 250, -- a cop this close WITH a line of sight keeps the drop-off locked
-	CleanRange = 200, -- "clean" needs no police this close ...
-	CleanSeconds = 2, -- ... for this long at 0 stars
+	CleanSeconds = 0.4, -- at 0 stars this long the player is clean
 	QuietAgain = 25, -- quiet seconds after losing them a second time (the first: see Ease)
 }
 

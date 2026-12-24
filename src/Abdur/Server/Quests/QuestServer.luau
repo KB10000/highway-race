@@ -909,13 +909,10 @@ local function stepRun(player: Player, session: Session, mission: Mission, at: V
 	end
 
 	if mission.phase == "Chase" then
-		if Police.CopNear(player, chaseCfg.CleanRange, false) then
-			mission.cleanFor = 0
-		else
-			mission.cleanFor += TICK
-			if mission.cleanFor >= chaseCfg.CleanSeconds then
-				becomeClean(player, mission, now)
-			end
+		-- The stars are gone, so say it at once. A cop still in sight keeps the drop-off shut.
+		mission.cleanFor += TICK
+		if mission.cleanFor >= chaseCfg.CleanSeconds then
+			becomeClean(player, mission, now)
 		end
 		return
 	end
