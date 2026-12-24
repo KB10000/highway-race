@@ -4,7 +4,9 @@
 -- nobody else sees their car (Opening/Alone); the server only hands out the loaner car and a free stretch, and takes
 -- them back to the menu afterwards. It pays nothing, so there is nothing to cheat for.
 --   attributes on the player: PrologueOffer (brand new: play it instead of opening the menu),
---   Prologue (in it now), PrologueAt (CFrame of the start), PrologueOver (just finished).
+--   Prologue (in it now), PrologueAt (CFrame of the start), PrologueOver (just finished),
+--   Onboarding (a brand new player, until their first real drive is behind them: nothing should
+--   open by itself on their screen while it is set).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -99,9 +101,32 @@ remote.OnServerEvent:Connect(function(player: Player, action: any)
 	end
 end)
 
+-- Their first drive is over after ten minutes at the wheel of their own car, or when they go back to
+-- the menu having driven for a minute.
+local FIRST_DRIVE, SHORT_DRIVE = 600, 60
+local function onboard(player: Player)
+	player:SetAttribute("Onboarding", true)
+	local driven = 0
+	while player.Parent and driven < FIRST_DRIVE do
+		task.wait(1)
+		if player:GetAttribute("InMenu") then
+			if driven >= SHORT_DRIVE then
+				break
+			end
+		elseif not player:GetAttribute("Prologue") then
+			local car = Contract.GetPlayerCar(player) -- (the loaner does not count)
+			if car and car.PrimaryPart and car.PrimaryPart.AssemblyLinearVelocity.Magnitude > 15 then
+				driven += 1
+			end
+		end
+	end
+	player:SetAttribute("Onboarding", nil)
+end
+
 local function offer(player: Player)
 	local data = PlayerData.WaitForData(player)
 	if data and #data.OwnedCars == 0 and not data.Settings.SeenTutorial then
+		task.spawn(onboard, player)
 		player:SetAttribute("PrologueOffer", true)
 	end
 	if player.Parent then
