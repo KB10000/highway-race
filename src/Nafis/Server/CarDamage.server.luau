@@ -17,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
+local Rigs = require(ReplicatedStorage.Nafis.Rigs)
 
 local CrashMath = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("CrashMath"))
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
@@ -134,13 +135,24 @@ local function apply(car: Model, damage: number, quiet: boolean?)
 	for part, original in state.glass do
 		if part.Parent then
 			part.Color = original.color:Lerp(Color3.fromRGB(210, 215, 220), math.clamp(damage * 1.2, 0, 0.8))
-			part.Transparency = 0.2 + 0.4 * math.clamp(damage * 1.5, 0, 1)
-			part.Reflectance = 0.15 * (1 - damage)
+			part.Transparency = original.transparency + 0.4 * math.clamp(damage * 1.5, 0, 1) * (1 - original.transparency)
+			part.Reflectance = original.reflectance * (1 - damage)
 		end
 	end
 	-- Mirrors snap off and fall.
 	if damage >= MIRRORS_AT then
-		for _, mirror in skinParts(car, "Mirrors") do
+		-- A rigged car has a housing, a glass and a lamp on each side: the housing is what flies.
+		local loose, gone = skinParts(car, "Mirrors"), {}
+		local rig = Rigs.Get(car)
+		for _, set in rig and rig.MirrorParts or {} do
+			for i, name in set do
+				for _, part in skinParts(car, name) do
+					table.insert(loose, part)
+					gone[part] = i > 1
+				end
+			end
+		end
+		for _, mirror in loose do
 			local body = car.PrimaryPart
 			if body then
 				local copy = mirror:Clone()
@@ -151,7 +163,7 @@ local function apply(car: Model, damage: number, quiet: boolean?)
 				end
 				table.insert(state.mirrors, { copy = copy, offset = body.CFrame:ToObjectSpace(mirror.CFrame) })
 			end
-			if quiet then
+			if quiet or gone[mirror] then
 				mirror:Destroy()
 				continue
 			end

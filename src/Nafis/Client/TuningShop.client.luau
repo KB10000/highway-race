@@ -22,6 +22,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
+local Rigs = require(ReplicatedStorage.Nafis:WaitForChild("Rigs"))
 local Tuning = require(ReplicatedStorage.Nafis.Tuning)
 
 local player = Players.LocalPlayer
@@ -469,10 +470,10 @@ local function showPreview(groupId: string, option: any)
 		end
 		return
 	end
-	local partName = PREVIEW_PARTS[groupId]
-	if not partName then
+	if not PREVIEW_PARTS[groupId] then
 		return
 	end
+	local names = Rigs.LookParts(car, groupId)
 	-- What CANCEL puts back: the fitted option's colour, else the part's stock colour (not just
 	-- the current colour: at night NightLights has the headlight lens glowing white).
 	local fittedColour: Color3? = nil
@@ -486,7 +487,7 @@ local function showPreview(groupId: string, option: any)
 		end
 	end
 	for _, d in car:GetDescendants() do
-		if d.Name == partName and d:IsA("BasePart") then
+		if d:IsA("BasePart") and table.find(names, d.Name) then
 			local stock = d:GetAttribute("StockColor")
 			local stockColour = if typeof(stock) == "Color3" then stock else d.Color
 			previewColours[d] = fittedColour or stockColour

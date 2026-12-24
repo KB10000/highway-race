@@ -96,7 +96,10 @@ function M:Clear()
 end
 
 -- Can this glass be seen right now? On screen, and its face towards the eye.
-local function seen(v: any): boolean
+local function seen(v: any, car: Model): boolean
+	if v.data.Part and not car:FindFirstChild(v.data.Part) then
+		return false -- knocked off
+	end
 	local camera = workspace.CurrentCamera
 	if not camera or not v.glass.Parent then
 		return false
@@ -218,7 +221,7 @@ function M:Update(inside: boolean, night: number)
 	local on = inside and Players.LocalPlayer:GetAttribute("MirrorsOff") ~= true
 	for _, v in self.Views do
 		local was = v.on
-		v.on = on and seen(v)
+		v.on = on and seen(v, self.Car)
 		if was ~= v.on then
 			v.view.Visible = v.on
 			if v.on then

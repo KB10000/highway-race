@@ -24,4 +24,11 @@ function Rigs.Get(car: Instance?): any?
 	return if typeof(id) == "string" then Rigs.Load(id) else nil
 end
 
+-- The meshes a tuning-shop look colours. Ordinary skins have one mesh per look; a rig lists its own.
+local PLAIN = { Headlights = { "Headlights" }, Rims = { "Rims" }, Tint = { "Glass" }, Interior = { "Interior" } }
+function Rigs.LookParts(car: Instance?, look: string): { string }
+	local rig = Rigs.Get(car)
+	return rig and rig.Looks and rig.Looks[look] or PLAIN[look] or {}
+end
+
 return Rigs

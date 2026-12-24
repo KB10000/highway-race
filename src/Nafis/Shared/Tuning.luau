@@ -20,6 +20,7 @@
 
 local CarConfig = require(script.Parent.CarConfig)
 local EngineBanks = require(script.Parent.EngineBanks)
+local Rigs = require(script.Parent.Rigs)
 
 local Tuning = {}
 
@@ -1122,10 +1123,14 @@ function Tuning.ApplyCosmetics(car: Instance, tune: CarTune)
 			part.Color = color or stock :: Color3
 		end
 	end
-	paint("Headlights", cosmeticColor(tune, "Headlights"))
-	paint("Rims", cosmeticColor(tune, "Rims"))
-	paint("Glass", cosmeticColor(tune, "Tint"))
-	paint("Interior", cosmeticColor(tune, "Interior"))
+	for _, look in { "Headlights", "Rims", "Tint", "Interior" } do
+		for _, name in Rigs.LookParts(car, look) do
+			paint(name, cosmeticColor(tune, look))
+		end
+	end
+	if Rigs.Get(car) then -- a rig lights its own lamps (Client/Rig/RigLights)
+		car:SetAttribute("CosHeadlights", cosmeticColor(tune, "Headlights"))
+	end
 	local glowColor = cosmeticColor(tune, "Underglow")
 	local root = (car :: any).PrimaryPart or car:FindFirstChild("Chassis", true)
 	if root and root:IsA("BasePart") then

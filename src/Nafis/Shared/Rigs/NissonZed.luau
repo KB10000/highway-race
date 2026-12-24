@@ -78,6 +78,15 @@ return {
 	-- Tone > 1 deepens strong colours under Roblox's light and leaves white and black alone.
 	Paint = { From = "Body", To = { "Body", "Hatch", "Door_L", "Door_R" }, Tone = 1.6 },
 	RoofColour = rgb(14, 14, 16), -- unless the car carries a RoofColour attribute
+	-- Tuning shop looks (Shared/Tuning.ApplyCosmetics): which meshes each one colours.
+	Looks = {
+		Headlights = { "DRL", "LowBeam", "HighBeam" },
+		Rims = { "Rim_FL", "Rim_FR", "Rim_RL", "Rim_RR" },
+		Tint = { "Glass", "GlassDoor_L", "GlassDoor_R", "GlassRear" },
+		Interior = { "Seats", "DoorTrim_L", "DoorTrim_R" },
+	},
+	-- What comes off when a mirror is knocked off: the housing flies, the rest goes with it.
+	MirrorParts = { { "Mirror_L", "MirrorGlass_L", "MirrorSignal_L" }, { "Mirror_R", "MirrorGlass_R", "MirrorSignal_R" } },
 
 	Lamps = {
 		DRL = { Parts = { "DRL" }, Colour = rgb(214, 226, 245) },
@@ -126,8 +135,8 @@ return {
 	-- Glass of each mirror: place, the way it faces, size, and where it looks (back along the car).
 	Mirrors = {
 		{ Main = true, At = Vector3.new(-0.048, 4.562, -0.396), Normal = Vector3.new(-0.32, -0.06, 0.94), Size = Vector2.new(0.87, 0.215), Look = Vector3.new(0, -0.03, 1), Fov = 24, Round = 0.35 },
-		{ At = Vector3.new(-3.57, 3.88, -0.39), Normal = Vector3.new(0.375, 0, 0.927), Size = Vector2.new(0.6, 0.48), Look = Vector3.new(-0.2, -0.07, 1), Fov = 34, Round = 0.25 },
-		{ At = Vector3.new(3.57, 3.88, -0.39), Normal = Vector3.new(-0.375, 0, 0.927), Size = Vector2.new(0.6, 0.48), Look = Vector3.new(0.2, -0.07, 1), Fov = 34, Round = 0.25 },
+		{ Part = "MirrorGlass_L", At = Vector3.new(-3.57, 3.88, -0.39), Normal = Vector3.new(0.375, 0, 0.927), Size = Vector2.new(0.6, 0.48), Look = Vector3.new(-0.2, -0.07, 1), Fov = 34, Round = 0.25 },
+		{ Part = "MirrorGlass_R", At = Vector3.new(3.57, 3.88, -0.39), Normal = Vector3.new(-0.375, 0, 0.927), Size = Vector2.new(0.6, 0.48), Look = Vector3.new(0.2, -0.07, 1), Fov = 34, Round = 0.25 },
 	},
 	Exhaust = { Tips = { Vector3.new(-1.5, 1.36, 8.45), Vector3.new(1.5, 1.36, 8.45) }, Radius = 0.24 },
 

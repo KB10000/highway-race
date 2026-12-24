@@ -55,6 +55,9 @@ function M:Set(name: string, on: boolean)
 		return
 	end
 	self.Lit[name] = on
+	-- Headlight colour from the tuning shop.
+	local own = self.Car:GetAttribute("CosHeadlights")
+	local looks = self.Rig.Looks and self.Rig.Looks.Headlights or {}
 	for _, partName in lamp.Parts do
 		local p = self.Car:FindFirstChild(partName)
 		if p and p:IsA("BasePart") then
@@ -67,13 +70,23 @@ function M:Set(name: string, on: boolean)
 				look.Skin.Parent = if on then nil else p
 			end
 			p.Material = if on then Enum.Material.Neon else look.Material
-			p.Color = if on then lamp.Colour else look.Colour
+			p.Color = if on then (if typeof(own) == "Color3" and table.find(looks, partName) then own else lamp.Colour) else look.Colour
 		end
 	end
 	for _, s in self.Spots[name] or {} do
 		s.Enabled = on
 	end
 	self:Lens()
+end
+
+-- The headlight colour changed: light them again in the new one.
+function M:Recolour()
+	for name, on in self.Lit do
+		if on then
+			self.Lit[name] = nil
+			self:Set(name, true)
+		end
+	end
 end
 
 function M:Lens()

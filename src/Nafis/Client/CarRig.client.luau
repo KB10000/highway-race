@@ -92,6 +92,26 @@ local function adopt(state: State, part: Instance)
 	state.members[part] = { weld = weld, fixed = fixed }
 end
 
+-- Tuning-shop looks: the shop colours the part, a textured mesh shows it through its texture's tint.
+local function looks(state: State)
+	for _, look in { "Rims", "Interior" } do
+		for _, name in Rigs.LookParts(state.car, look) do
+			local p = state.car:FindFirstChild(name)
+			local sa = p and p:FindFirstChildOfClass("SurfaceAppearance")
+			local stock = p and p:GetAttribute("StockColor")
+			if sa and typeof(stock) == "Color3" then
+				if (p :: BasePart).Color ~= stock then
+					state.tinted[sa] = state.tinted[sa] or sa.Color
+					sa.Color = (p :: BasePart).Color
+				elseif state.tinted[sa] then
+					sa.Color = state.tinted[sa]
+					state.tinted[sa] = nil
+				end
+			end
+		end
+	end
+end
+
 local function paint(state: State)
 	local rig, car = state.rig, state.car
 	local from = car:FindFirstChild(rig.Paint.From)
@@ -157,7 +177,7 @@ local function build(car: Instance)
 		origin = body.CFrame:ToObjectSpace(anchor.CFrame) * CFrame.new(-rig.Anchor.At),
 		pitch = 0, pitchV = 0, roll = 0, rollV = 0, heave = 0, heaveV = 0, accel = 0, lateral = 0, forward = 0,
 		keep = 1, amount = 1, spin = 0, yaw = 0, fall = 0, airborne = false,
-		doorL = 0, doorR = 0, doorUntil = 0, hatch = 0, t = 0, shift = Vector2.zero, handbrake = 0, throttle = 0, brake = 0, boost = 0,
+		tinted = {}, doorL = 0, doorR = 0, doorUntil = 0, hatch = 0, t = 0, shift = Vector2.zero, handbrake = 0, throttle = 0, brake = 0, boost = 0,
 	}
 	folder.Parent = car
 	carrier(state, "Frame", Vector3.zero)
@@ -198,6 +218,28 @@ local function build(car: Instance)
 	end))
 	table.insert(state.connections, anchor:GetPropertyChangedSignal("Color"):Connect(function()
 		paint(state)
+	end))
+	looks(state)
+	for _, look in { "Rims", "Interior" } do
+		for _, name in Rigs.LookParts(car, look) do
+			local p = car:FindFirstChild(name)
+			if p and p:IsA("BasePart") then
+				table.insert(state.connections, p:GetPropertyChangedSignal("Color"):Connect(function()
+					looks(state)
+				end))
+			end
+		end
+	end
+	table.insert(state.connections, car:GetAttributeChangedSignal("CosHeadlights"):Connect(function()
+		state.lights:Recolour()
+	end))
+	-- A mirror knocked off: let go of it, or it would hang in the air beside the car.
+	table.insert(state.connections, car.ChildRemoved:Connect(function(part)
+		local m = state.members[part]
+		if m then
+			state.members[part] = nil
+			m.weld:Destroy()
+		end
 	end))
 	table.insert(state.connections, car:GetAttributeChangedSignal("RoofColour"):Connect(function()
 		paint(state)
