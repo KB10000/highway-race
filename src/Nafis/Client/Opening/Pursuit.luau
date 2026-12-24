@@ -40,9 +40,9 @@ function Pursuit.Run(ctx: any): any
 			return "ignore"
 		end
 		ctx.lens:Kick(0.9)
-		-- The first half minute forgives: one bad crash there hurts, it does not end the only chase a
+		-- The first three quarters of a minute forgive: one bad crash there hurts, it does not end the only chase a
 		-- new player gets after a few seconds.
-		local early = os.clock() - opened < 25
+		local early = os.clock() - opened < 45
 		health -= if early then math.min(0.1 + mph / 170, 0.3) else 0.1 + mph / 170
 		grace = os.clock() + (if early then 1.6 else 0.9)
 		if (mph >= 56 and not early) or health <= 0 then
@@ -58,7 +58,7 @@ function Pursuit.Run(ctx: any): any
 		if over or testing and player:GetAttribute("DevSafe") then
 			return
 		end
-		health -= (if kind == "Bump" then 0.05 elseif kind == "Slam" then 0.07 else 0.09) * (if os.clock() - opened < 25 then 0.5 else 1)
+		health -= (if kind == "Bump" then 0.05 elseif kind == "Slam" then 0.07 else 0.09) * (if os.clock() - opened < 45 then 0.4 else 1)
 		if ctx.driver then
 			ctx.driver:Do(if kind == "Bump" then "brace" else "flinch", side, 1)
 		end
