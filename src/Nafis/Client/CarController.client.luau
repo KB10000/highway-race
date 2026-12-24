@@ -755,6 +755,18 @@ end
 -- Burning nitro, whatever stands in front is blown out of the way (Server/NitroDemolition; the opening:
 -- Opening/Ram) and this car does not feel it at all (Nafis 2026-12-24). The server needs a moment, so
 -- the contact is taken away here at once.
+-- The burnt-out cars, police and ambulance of an accident scene (Server/Accidents) count as well.
+local function sceneCarOf(part: BasePart): Model?
+	local node: Instance? = part
+	while node and node ~= workspace do
+		local above: Instance? = node.Parent
+		if node:IsA("Model") and above and CollectionService:HasTag(above, "AccidentScene") then
+			return node
+		end
+		node = above
+	end
+	return nil
+end
 local BLAST_SPEED = Units.MphToStudsPerSecond(55) -- as NitroDemolition
 local function blasting(current: Active, model: Model?): boolean
 	if not model or current.wreckedAt or current.car:GetAttribute("NitroActive") ~= true then
@@ -1019,7 +1031,10 @@ local function onTouched(hit: BasePart)
 		trySmash(current, prop)
 		return
 	end
-	local struck = carModelOf(hit)
+	local struck = carModelOf(hit) or sceneCarOf(hit)
+	if not struck and not hit.Anchored and hit.Name == "Debris" then
+		return -- bits of somebody else's crash
+	end
 	if blasting(current, struck) then
 		passThrough(current, struck :: Model)
 		return
@@ -1119,7 +1134,7 @@ local function sweepAhead(current: Active, speed: number, lateral: number, dt: n
 	end
 	local hit = result.Instance
 	local prop = hit:FindFirstAncestorOfClass("Model")
-	local ahead = carModelOf(hit)
+	local ahead = carModelOf(hit) or sceneCarOf(hit)
 	if blasting(current, ahead) then
 		passThrough(current, ahead :: Model)
 		return speed, lateral

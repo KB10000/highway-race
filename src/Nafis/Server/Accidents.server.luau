@@ -24,6 +24,7 @@ local Highway = Contract.Highway
 local Units = Contract.Units
 local CarBuilder = require(ReplicatedStorage.Nafis.CarBuilder)
 local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
+local BlastMath = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("BlastMath"))
 local MapPlan = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("MapPlan"))
 
 local CFG = CarConfig.Accidents
@@ -195,6 +196,7 @@ local function debris(around: CFrame, parent: Instance, count: number)
 	for _ = 1, count do
 		local chunk = Instance.new("Part")
 		chunk.Name = "Debris"
+		chunk.CollisionGroup = "CarChassis" -- Shared/CollisionGroups: only the road. (A solid chunk stopped cars like a wall.)
 		chunk.Size = Vector3.new(random:NextNumber(0.4, 1.6), random:NextNumber(0.1, 0.3), random:NextNumber(0.4, 1.8))
 		chunk.Color = if random:NextNumber() < 0.5 then Color3.fromRGB(30, 30, 32) else Color3.fromRGB(80, 82, 86)
 		chunk.Material = Enum.Material.Metal
@@ -745,6 +747,62 @@ local function cleanup(now: number)
 		end
 	end
 end
+
+-- Nitro goes through these cars too (Nafis 2026-12-24: "any car"). Same rules and numbers as traffic in
+-- Abdur's Server/NitroDemolition, which only knows cars that drive.
+local BLAST_SPEED = Units.MphToStudsPerSecond(55)
+local function blastThrough(body: BasePart, target: Model)
+	local velocity = body.AssemblyLinearVelocity
+	local side = if (target:GetPivot().Position - body.Position):Dot(body.CFrame.RightVector) >= 0 then 1 else -1
+	local size = BlastMath.Of(target)
+	pcall(
+		Contract.WreckCar,
+		target,
+		velocity * 1.1
+			+ body.CFrame.RightVector * side * velocity.Magnitude * 0.35
+			+ Vector3.new(0, velocity.Magnitude * 0.45 + 40, 0)
+	)
+	for _, part in target:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.CollisionGroup, part.CanQuery, part.CanTouch = "CarChassis", false, false
+		end
+	end
+	local explosion = Instance.new("Explosion")
+	explosion.Position, explosion.BlastRadius, explosion.BlastPressure = target:GetPivot().Position, 0, 0
+	explosion.DestroyJointRadiusPercent, explosion.ExplosionType = 0, Enum.ExplosionType.NoCraters
+	explosion:SetAttribute(BlastMath.Attribute, size)
+	explosion.Parent = workspace
+end
+task.spawn(function()
+	while true do
+		task.wait(1 / 30)
+		if next(scenes) == nil then
+			task.wait(0.5)
+			continue
+		end
+		for _, d in drivers() do
+			local car = d.body:FindFirstAncestorOfClass("Model")
+			local speed = d.body.AssemblyLinearVelocity:Dot(d.body.CFrame.LookVector)
+			if not car or car:GetAttribute("AbdurBoosting") ~= true or speed < BLAST_SPEED then
+				continue
+			end
+			local reach = 12 + math.clamp(speed * 0.28, 14, 110)
+			for scene in scenes do
+				if not scene.Parent or (scene:GetPivot().Position - d.body.Position).Magnitude > 260 then
+					continue
+				end
+				for _, target in scene:GetChildren() do
+					if target:IsA("Model") and not target:GetAttribute(Contract.Attributes.Wrecked) and target.Name ~= "Cone" then
+						local at = d.body.CFrame:PointToObjectSpace(target:GetPivot().Position)
+						if at.Z < 6 and at.Z > -reach and math.abs(at.X) < 11 and math.abs(at.Y) < 12 then
+							blastThrough(d.body, target)
+						end
+					end
+				end
+			end
+		end
+	end
+end)
 
 -- Studio / tests: ServerStorage hook to force a scene ahead of a player now.
 local hook = Instance.new("BindableFunction")

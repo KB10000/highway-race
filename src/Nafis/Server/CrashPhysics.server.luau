@@ -134,6 +134,7 @@ spawnDebris = function(position: Vector3, baseVelocity: Vector3, color: Color3, 
 		local glass = random:NextNumber() < 0.35
 		local chunk = Instance.new("Part")
 		chunk.Name = "Debris"
+		chunk.CollisionGroup = "CarChassis" -- Shared/CollisionGroups: only the road. (A solid chunk stopped cars like a wall.)
 		chunk.Size = if glass
 			then Vector3.new(random:NextNumber(0.2, 0.6), 0.05, random:NextNumber(0.2, 0.6))
 			else Vector3.new(random:NextNumber(0.4, 1.6), random:NextNumber(0.1, 0.4), random:NextNumber(0.4, 1.4))
