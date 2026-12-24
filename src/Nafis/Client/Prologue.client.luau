@@ -138,6 +138,9 @@ local function play()
 	end
 	local score = Score.new()
 	local voice = Voice.new(score.group, player)
+	voice.duck = function(seconds: number)
+		score:Room(seconds)
+	end
 	local function voiceWords()
 		screen.voice.Text = `DRIVER VOICE: {tostring(player:GetAttribute("DriverVoice")):upper()}`
 	end

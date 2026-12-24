@@ -223,6 +223,18 @@ function Score:Radio(line: string, voice: string?, volume: number?)
 	return seconds
 end
 
+-- Room for a voice: the music steps back while it speaks.
+function Score:Room(seconds: number)
+	fade(self.music, 0.12, { Volume = MUSIC * 0.5 })
+	local mine = {}
+	self.room = mine
+	task.delay(seconds, function()
+		if self.alive and self.room == mine then
+			fade(self.music, 0.5, { Volume = MUSIC })
+		end
+	end)
+end
+
 function Score:Silence(seconds: number)
 	note("silence", seconds)
 	fade(self.group, seconds, { Volume = 0 })

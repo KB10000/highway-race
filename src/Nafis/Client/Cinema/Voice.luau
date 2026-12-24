@@ -212,6 +212,9 @@ function Voice:Say(name: string): boolean
 	s.Parent = self.group
 	s:Play()
 	self.now = s
+	if self.duck then -- the band makes room
+		self.duck(to - from)
+	end
 	task.delay(to - from + 1.5, s.Destroy, s)
 	return true
 end
@@ -220,7 +223,7 @@ end
 -- a voice behind glass.
 function Voice:Place(studs: number)
 	local far = math.clamp((studs - 4) / 14, 0, 1)
-	self.group.Volume = 1.1 - 0.75 * far
+	self.group.Volume = 1.7 - 1.2 * far
 	self.eq.HighGain, self.eq.LowGain = -16 * far, -2 - 5 * far
 end
 
