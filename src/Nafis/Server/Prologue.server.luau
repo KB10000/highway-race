@@ -10,6 +10,7 @@
 --   Onboarding (a brand new player, until their first real drive is behind them: nothing should
 --   open by itself on their screen while it is set), PrologueServer (they are on the opening's own
 --   server), PrologueGarage (came back wanting to see every car: the menu opens on the garage).
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -44,6 +45,15 @@ local function release(player: Player)
 	player:SetAttribute("PrologueAt", nil)
 end
 
+-- The loaner does not wait around for the next car: it goes when they do.
+local function scrap(player: Player)
+	for _, car in CollectionService:GetTagged("LoanerCar") do
+		if car:GetAttribute(Contract.Attributes.OwnerUserId) == player.UserId then
+			car:Destroy()
+		end
+	end
+end
+
 local function start(player: Player)
 	-- From the menu only (that is also where a new player starts), never out of a chase.
 	if slotOf[player] or not player:GetAttribute("InMenu") or Contract.IsWanted(player) or not PlayerData.Get(player) then
@@ -75,6 +85,7 @@ local function start(player: Player)
 			release(player)
 			player:SetAttribute("InMenu", true)
 			player:LoadCharacter()
+			scrap(player)
 		end
 	end)
 end
@@ -89,7 +100,8 @@ local function done(player: Player)
 	end)
 	player:SetAttribute("PrologueOver", true) -- the menu opens on the garage: they need a first car
 	player:SetAttribute("InMenu", true)
-	player:LoadCharacter() -- the loaner goes with the old character
+	player:LoadCharacter()
+	scrap(player)
 end
 
 -- Back to the main game, for good. The car they chose is already in their save.
