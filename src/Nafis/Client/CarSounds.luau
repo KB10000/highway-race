@@ -126,6 +126,7 @@ type EngineState = {
 	popUntil: number?, -- pop tune: os.clock() until which the overrun map keeps firing
 	popNext: number?, -- pop tune: os.clock() of the next crack
 	popHeat: number?, -- pop tune: 0.5..1.3, how hard the last lift was (rpm when lifting)
+	popRare: number?, -- "Clean": os.clock() before which it stays quiet
 	popLeft: number?, -- "Burst": cracks still to come in this run of 4 to 7
 	cabin: number?, -- 0..1: heard from the driver's seat
 	nextRev: number?, -- os.clock() of the next "rev" noise event (NoiseEvents)
@@ -728,6 +729,30 @@ local function popTune(
 		return
 	end
 	local now = os.clock()
+	if pattern == "Clean" then
+		-- Anti-lag, but only now and then (Nafis, 2026-12-24: "clean, not obnoxious, every once in a
+		-- while"): off a hard lift or a flat-out upshift, two to four deep cracks with a flame each, and then
+		-- nothing for PopEvery seconds.
+		local shifted = state.lastGear ~= nil and gearOf(car, true) ~= state.lastGear and throttle > 0.6 and ratio > 0.4
+		if (liftedNow and ratio > 0.5 or shifted) and now >= (state.popRare or 0) and bank then
+			local every = tonumber(car:GetAttribute("PopEvery")) or 8
+			state.popRare = now + every * (0.8 + math.random() * 0.7)
+			state.popLeft = math.random(2, 4)
+			state.popNext = now + 0.03
+		end
+		if bank and (state.popLeft or 0) > 0 and now >= (state.popNext or 0) then
+			local left = (state.popLeft or 1) - 1
+			state.popLeft = left
+			state.popNext = now + 0.085 + math.random() * 0.06
+			local region = if left == 0 and hasId(bank.Backfire) then bank.Backfire else bank.Pops
+			if hasId(region) then
+				local at = region[1] + math.random() * math.max(region[2] - region[1] - 0.3, 0)
+				playRegion(bank, if left == 0 then region else { at, math.min(at + 0.22, region[2]) }, 0.5 * POP_GAIN * volumeScale, state.body, 0.8 + math.random() * 0.14)
+			end
+			NoiseEvents.Emit({ car = car, position = state.body.Position, kind = "bang", loudness = if left == 0 then 0.75 else 0.5 })
+		end
+		return
+	end
 	local aggr = math.clamp(tonumber(car:GetAttribute("PopAggr")) or 0.6, 0, 1)
 	if liftedNow then
 		state.popUntil = now + (tonumber(car:GetAttribute("PopDuration")) or 1.5)
@@ -980,7 +1005,7 @@ local function updateBank(
 				NoiseEvents.Emit({ car = car, position = state.body.Position, kind = "bang", loudness = 0.9 })
 			end
 			-- Ignition-cut pop on a flat-out DCT upshift (more often when the car crackles).
-			if box == "DCT" and throttle > 0.8 and hasId(shared.CutPop) and math.random() < 0.35 + popChance then
+			if box == "DCT" and throttle > 0.8 and hasId(shared.CutPop) and (popChance > 0 and math.random() < 0.35 + popChance) then
 				playRegion(shared, shared.CutPop, 0.5, state.body, 0.95 + math.random() * 0.1)
 			end
 		elseif gear and lastGear and gear < lastGear and gear >= 1 then
@@ -1124,13 +1149,13 @@ local function updateEngine(state: EngineState, dt: number, camPos: Vector3, min
 			loudness = math.clamp(0.3 + 0.7 * math.sqrt(sndLoud), 0, 1) * math.clamp((ratio - 0.6) / 0.4, 0.3, 1),
 		})
 	end
-	-- Pops on lift-off: only when the car crackles from the factory or the player tuned them in.
+	-- Pops on lift-off: from the factory only a V10 and bigger, everybody else tunes them in.
 	local stockEntry = state.vehicleId and CarConfig.StockSounds[state.vehicleId]
 	local popChance = math.max(
-		if stockEntry then stockEntry.StockPops else 0,
+		if stockEntry and CarConfig.FactoryFire(state.vehicleId) then stockEntry.StockPops else 0,
 		math.clamp(tonumber(car:GetAttribute("SndPops")) or 0, 0, 1),
 		-- A pop tune makes the off-throttle burble layer come up with its aggression too.
-		if typeof(car:GetAttribute("PopPattern")) == "string"
+		if typeof(car:GetAttribute("PopPattern")) == "string" and car:GetAttribute("PopPattern") ~= "Clean"
 			then 0.5 * math.clamp(tonumber(car:GetAttribute("PopAggr")) or 0.6, 0, 1)
 			else 0
 	)

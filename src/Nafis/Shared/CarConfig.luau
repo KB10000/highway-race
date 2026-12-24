@@ -1425,6 +1425,15 @@ local CarConfig = {
 	},
 }
 
+-- Flames and pops from the factory: only a V10 and bigger has them. Every other car gets them in the
+-- tuning shop (exhaust parts, pop tune, flame kit). Nafis, 2026-12-24.
+local FIRE_ENGINES = { V10 = true, V12 = true }
+local FIRE_CARS = { Chyron = true } -- a W16, filed under V8TT
+function CarConfig.FactoryFire(id: any): boolean
+	local vehicle = Vehicles[id]
+	return vehicle ~= nil and (FIRE_ENGINES[(vehicle :: any).Engine] == true or FIRE_CARS[id] == true)
+end
+
 -- Stats for a vehicle id, falling back to the default car for unknown ids.
 function CarConfig.GetVehicle(id: any): Vehicle
 	return Vehicles[id] or Vehicles[CarConfig.DefaultVehicle]

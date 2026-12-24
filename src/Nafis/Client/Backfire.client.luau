@@ -1,7 +1,8 @@
 --!strict
 -- Exhaust flames.
---   Stock: when you snap off the throttle at speed, a V10 / V12 car spits a few quick flame pops
---     (more often with tuned pops). Your own car only.
+--   Stock: when you snap off the throttle at speed, a V10, V12 or W16 car spits a few quick flame
+--     pops (more often with tuned pops). Your own car only. Smaller engines have no flames until the
+--     tuning shop gives them some (CarConfig.FactoryFire).
 --   Flame kit (tuning shop, any car; attributes FlameColor / FlameLength / FlameSize /
 --     FlameTrigger from Shared/Tuning.ApplyToCar): flames fire with that car's pops and bangs
 --     (CarSounds -> Shared/NoiseEvents), standing still in neutral too, and every player sees
@@ -88,8 +89,7 @@ end
 -- Exhaust flames only on V10 and V12 cars (Nafis 2026-11-12). Everyone keeps the nitro jet.
 local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
 local function flamesAllowed(car: Model): boolean
-	local engine = CarConfig.GetVehicle(car:GetAttribute("VehicleId")).Engine
-	return engine == "V10" or engine == "V12" or Rigs.Get(car) ~= nil
+	return CarConfig.FactoryFire(car:GetAttribute("VehicleId"))
 end
 
 -- Chance of a flame burst on lift-off: the car's factory crackle, raised by the tuned pops.
@@ -266,10 +266,10 @@ game:GetService("RunService").Heartbeat:Connect(function()
 		end
 	end
 	lastThrottle = throttle
-	-- Detailed cars crack on a hard upshift: the ignition cut lights what is left in the pipes.
+	-- Detailed big engines crack on a hard upshift: the ignition cut lights what is left in the pipes.
 	local shifted = car:GetAttribute("ShiftedAt")
 	if current.pipes and shifted ~= lastShift then
-		if lastShift ~= nil and throttle > 0.6 and (tonumber(car:GetAttribute("RpmFraction")) or 0) > 0.6 and now - lastCrack > 0.5 then
+		if lastShift ~= nil and flamesAllowed(car) and throttle > 0.6 and (tonumber(car:GetAttribute("RpmFraction")) or 0) > 0.6 and now - lastCrack > 0.5 then
 			lastCrack = now
 			RigExhaust.Fire(current.pipes, 0.7)
 			CarSounds.FlameShot(current.tips[1])

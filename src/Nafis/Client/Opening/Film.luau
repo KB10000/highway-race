@@ -403,11 +403,7 @@ function Film.Run(ctx: any): any
 	film:Cue(10.2, function()
 		ctx.say(ctx.paintName:sub(1, 1):upper() .. ctx.paintName:sub(2) .. " Zed, northbound. All available units, respond.", "3")
 	end)
-	for _, at in SHIFTS do
-		film:Cue(at + 0.02, function()
-			ctx.flames(0.9)
-		end)
-	end
+	-- (Flames: at the flyby, out of the gap and with the nitro. Not on every gear.)
 	for _, at in { 7, 10, 24, 27, 30.5, 36.5 } do
 		film:Cue(at - 0.12, function()
 			score:Hit("whoosh_soft", 0.6)
