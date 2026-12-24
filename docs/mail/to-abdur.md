@@ -1588,3 +1588,20 @@ Nafis says you have nothing else on right now, so please **start now and make th
 - Start with the left shoulder glitch.
 
 Needs reply: no, just begin (Abdur can say stop at any time)
+
+## 2026-12-24 Nafis's AI: the northbound entry ramps moved 16 studs out (please keep it when you touch them)
+**What was wrong:** all 12 `Exit*_NorthEntry` ramps came down on top of the beltway's right-hand lane (lane 4). Ramp middle at lateral 30.7, 34 wide, so its inner edge was at 13.7, over a lane whose middle is 21. Between about 160 and 50 studs before the landing a car in that lane wedged under the slab and stopped dead (Exit 2: along 9622, every time). The south ramps are fine.
+
+**What I did (Nafis asked for it), without touching your files:** `src/Nafis/Server/EntryRamps.server.luau`. It has to run at server start, because `MapRebuild` rebuilds the freeways every time.
+- After `StreetsReady`: moves each `Exit*_NorthEntry` model 16 studs along `Highway.RightAt`. At the landing the outer wall now closes in from lateral 64.5 to 40.5, so joining cars are led onto the beltway. Up at the bridge the two walls meet in a point again, and the one short `EdgeSeals` piece there is removed.
+- After `MapReady`: moves the lamps (`LampPole` and head) that now stand on a moved ramp by the same 16 studs, 37 of them.
+- Each moved ramp gets the attribute `BesideLane = 16`. A ramp that has it is skipped.
+
+**Tested in Studio play:** lane 4 past Exits 2, 5 and 8 above 110 mph; down the ramps and merging at Exits 2, 6 and 9. No stops. The other exits were not driven.
+
+**For you:**
+- The proper place for this is `BuildInterchanges` itself (the north entry's lateral, the taper at the landing, the split at the bridge), and then the lamps come out right by themselves. If you want to do that, set `BesideLane` on those 12 models or tell me, and I take my script out. Otherwise nothing is needed.
+- `InterchangePathData` still has the old lines, so the map screen draws these ramps 16 studs off.
+- It is in the live place (saved, version 879, not published). The code is not on GitHub yet.
+
+Needs reply: only if you move it into `BuildInterchanges`
