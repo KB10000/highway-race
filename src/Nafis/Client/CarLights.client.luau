@@ -14,6 +14,7 @@ local RunService = game:GetService("RunService")
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Quality = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Quality"))
 Quality.Start()
+local Rigs = require(ReplicatedStorage.Nafis:WaitForChild("Rigs"))
 
 local BRAKE_GLOW_RANGE = 180 -- studs from the camera: closer braking cars light the road red
 
@@ -152,6 +153,9 @@ local function updateSignal(state: CarState)
 	end
 	if model:GetAttribute("LightsBroken") then
 		side = 0
+	end
+	if Rigs.Get(model) then
+		side = 0 -- it has lamps of its own (Client/CarRig)
 	end
 	if side == state.side then
 		return

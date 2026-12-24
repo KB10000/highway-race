@@ -369,6 +369,17 @@ function Ending.Capture(ctx: any, result: any)
 			k = 1 -- from the cockpit this is a cut: nobody flies out through the roof
 		end
 		local cf = start:Lerp(goal, k)
+		-- Traffic does not drive through the shot.
+		for i = #world.cars, 1, -1 do
+			local c = world.cars[i]
+			if not c.police then
+				local to = follow - cf.Position
+				local near = cf.Position + to * math.clamp((c.root.Position - cf.Position):Dot(to) / to:Dot(to), 0, 0.7)
+				if (c.root.Position - near).Magnitude < 13 then
+					world:Remove(c)
+				end
+			end
+		end
 		return { eye = cf.Position, look = cf.Position + cf.LookVector * 40, fov = fov + (46 - fov) * k, shake = 0.35 }
 	end
 	if not result.still then
