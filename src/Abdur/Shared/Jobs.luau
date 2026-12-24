@@ -52,12 +52,13 @@ export type Pt = { number }
 export type BlockLike = { zone: string, x0: number, a0: number, x1: number, a1: number }
 type RoadLike = { kind: string, line: { Pt }, closed: boolean? }
 type PlanLike = { roads: { RoadLike }, junctions: { any }, blocks: { BlockLike } }
-export type Spot = { x: number, a: number, dir: Pt, area: string }
+export type Spot = { x: number, a: number, dir: Pt, area: string, side: Pt? } -- side: toward the block
 export type Offer = {
 	area: string,
 	x: number,
 	a: number,
 	dir: Pt, -- van heading (plan space, along the street)
+	side: Pt?, -- toward the block
 	length: number, -- GPS route length, studs
 	straight: number, -- straight-line distance, studs
 	pay: number,
@@ -222,7 +223,13 @@ function Jobs.VanSpot(plan: PlanLike, b: BlockLike, roll: () -> number): Spot?
 		local p, dir = besideStreet(plan, s, Jobs.Config.CurbLane)
 		if p and dir then
 			local cx, ca = (b.x0 + b.x1) / 2, (b.a0 + b.a1) / 2
-			return { x = p[1], a = p[2], dir = dir, area = Jobs.AreaName(b.zone, cx, ca) }
+			return {
+				x = p[1],
+				a = p[2],
+				dir = dir,
+				area = Jobs.AreaName(b.zone, cx, ca),
+				side = { -s.out[1], -s.out[2] },
+			}
 		end
 	end
 	return nil
@@ -299,6 +306,7 @@ function Jobs.Offers(
 						x = spot.x,
 						a = spot.a,
 						dir = spot.dir,
+						side = spot.side,
 						length = route.length,
 						straight = straight,
 						pay = Jobs.Pay(route.length),

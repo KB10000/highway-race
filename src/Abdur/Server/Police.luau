@@ -330,6 +330,7 @@ type Chase = {
 	-- Missions (Server/Quests/QuestServer):
 	floor: number?, -- the chase can't end or fall under this many stars (a tracker)
 	ring: { min: number, max: number, untilAt: number }?, -- new cruisers come from out of sight here
+	spawnSince: number?, -- os.clock() when a missing city cruiser was first looked for
 	ease: Ease?, -- a mission chase: easier to shake
 	metCops: boolean?, -- seen by a cop since the ease was set
 	fiveSince: number?, -- os.clock() since the player has 5+ stars (stars 6-7 open LateStarsAfter later)
@@ -809,6 +810,7 @@ local function findSpawnSpot(frame: Frame, along: number): Vector3?
 	return nil
 end
 
+local SPAWN_HIDDEN_FOR = 6 -- seconds
 local function spawnCruiser(chase: Chase, playerBody: BasePart, slot: number, interceptor: boolean)
 	local frame = chase.frame
 	local playerAlong = frameAlong(frame, playerBody.Position)
@@ -825,7 +827,10 @@ local function spawnCruiser(chase: Chase, playerBody: BasePart, slot: number, in
 		if ring and os.clock() < ring.untilAt then
 			cityPosition, cityFacing = CityPursuit.HiddenSpawn(playerBody, ring.min, ring.max)
 		else
-			cityPosition, cityFacing = CityPursuit.SpawnPoint(playerBody)
+			-- Out of the player's sight; only after a few seconds without such a place, anywhere.
+			local since = chase.spawnSince or os.clock()
+			chase.spawnSince = since
+			cityPosition, cityFacing = CityPursuit.SpawnPoint(playerBody, os.clock() - since < SPAWN_HIDDEN_FOR)
 		end
 		position = cityPosition
 		facing = cityFacing or facing
@@ -833,6 +838,7 @@ local function spawnCruiser(chase: Chase, playerBody: BasePart, slot: number, in
 	if not position then
 		return
 	end
+	chase.spawnSince = nil
 	-- Face the chosen direction, kept flat (city spawn points can sit on a slope).
 	local forward = Vector3.new(facing.X, 0, facing.Z).Unit
 
@@ -1548,6 +1554,7 @@ local function clearChase(player: Player, chase: Chase, lingerSeconds: number?)
 	chase.lastPosition = nil
 	chase.lastAlong = nil
 	chase.ring = nil
+	chase.spawnSince = nil
 	chase.fiveSince = nil
 	chase.threatUntil = nil
 	if player.Parent then
@@ -2590,6 +2597,7 @@ cruiserCrashed = function(player: Player, cruiser: Cruiser): boolean
 	return false
 end
 
+local KEEP_ON_TURN = 260 -- studs: cruisers this close follow the player onto another carriageway
 local function updatePlayer(player: Player, chase: Chase, now: number)
 	local car, body = getPlayerBody(player)
 	if not car or not body then
@@ -2615,8 +2623,9 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 	chase.anchor = if chase.anchor then Road.Unwrap(rawAlong, chase.anchor) else rawAlong
 	anchorAlong = chase.anchor
 
-	-- Changing carriageway (U-turn through a gap, exit and re-entry): the police and traps
-	-- were placed for the other direction, so clear them and send fresh units shortly.
+	-- Changing carriageway (U-turn through a gap, exit and re-entry): the traps were placed for
+	-- the other direction, so they go. Cruisers right with the player drive on after them (Abdur
+	-- 2026-12-24: they all used to vanish at once); those left behind a wall are replaced.
 	-- Only on the highway itself: in the city (streets on both sides of it) CityPursuit
 	-- drives the cruisers, and the frame keeps its last highway value.
 	local offHighway = CityPursuit.PlayerOffHighway(body)
@@ -2625,9 +2634,25 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 		chase.frame = frame
 		chase.lastAlong = nil
 		if chase.stars > 0 then
-			for _, cruiser in chase.cruisers do
+			local left = false
+			for i = #chase.cruisers, 1, -1 do
+				local cruiser = chase.cruisers[i]
 				CityPursuit.Forget(cruiser.model) -- drop its city route
-				FadeOut.Model(cruiser.model, 0.6)
+				cruiser.lagLateral = nil
+				local offset = cruiser.body.Position - body.Position
+				if
+					offset.Magnitude > KEEP_ON_TURN
+					or math.abs(offset.Y) > 9
+					or not CityPursuit.ClearLine(cruiser.body.Position, body.Position)
+				then
+					left = true
+					if cruiser.officer then
+						PoliceOfficers.Remove(cruiser.officer)
+						cruiser.officer = nil
+					end
+					FadeOut.Model(cruiser.model)
+					table.remove(chase.cruisers, i)
+				end
 			end
 			for _, roadblock in chase.roadblocks do
 				destroyRoadblock(roadblock)
@@ -2635,12 +2660,13 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 			for _, spikes in chase.spikes do
 				destroySpikes(spikes)
 			end
-			table.clear(chase.cruisers)
 			table.clear(chase.roadblocks)
 			table.clear(chase.spikes)
-			chase.respawnAt = now + 2
+			chase.respawnAt = math.max(chase.respawnAt, now + 2)
 			ArmyTank.Clear(player)
-			dispatch(player, chase, "UTurn")
+			if left then
+				dispatch(player, chase, "UTurn")
+			end
 		end
 	end
 	-- Highway loop: if the player jumped by the wrap distance since the last tick, move

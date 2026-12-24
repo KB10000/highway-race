@@ -7,13 +7,14 @@
 --   * Police: the normal system (Police.SetStars / SetSpawnRing / SetFloor / CopNear).
 --   * GPS: the player attributes the hood jobs use (AbdurJobTarget / Area / Held), which
 --     Nafis/Client/MapGui already routes to. "AbdurQuest" (mission id) marks them as ours.
---   * The seller, vans and zone are built by each client (Client/Quests); only the bags on the
---     car are real server parts, removed when the mission ends or the player leaves.
+--   * The vans are real and solid for everyone (Quests/QuestVan); each client adds its own seller,
+--     signs and zone (Client/Quests). The bags on the car are server parts too.
 --   * Saved: the streak only (Progression "Quests").
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local CarConfig = require(ReplicatedStorage:WaitForChild("Nafis"):WaitForChild("CarConfig"))
@@ -32,6 +33,7 @@ local JobBoards = require(Abdur.JobBoards)
 local Police = require(Abdur.Police)
 local Progression = require(Abdur.Progression)
 local Scoring = require(Abdur.Scoring)
+local QuestVan = require(script.Parent.QuestVan)
 
 local QuestServer = {}
 
@@ -40,7 +42,7 @@ local SAVE_KEY = "Quests"
 local BOARD_TAG = "QuestBoard"
 local toMph = Contract.Units.StudsPerSecondToMph
 
-type Place = { at: Vector3, dir: Vector3, side: Vector3 } -- ground point, along the kerb, toward the block
+type Place = QuestVan.Place -- ground point, heading along the kerb, toward the block
 type Mission = {
 	id: string,
 	card: QuestMath.Card,
@@ -79,6 +81,7 @@ type Mission = {
 	topMph: number,
 	peak: number,
 	watched: boolean,
+	van: Model?, -- the one parked for this step
 	bagModel: Model?,
 	sentKey: string,
 	noteAt: number,
@@ -261,66 +264,21 @@ local function sendBoard(player: Player, open: boolean)
 end
 
 ------------------------------------------------------------------------------------------------
--- Spots: slide along the kerb until nothing solid stands where the van (and the seller) go
+-- Spots: a clear parking place by the kerb (Quests/QuestVan)
 
-local function skipParams(): { Instance }
-	local skip: { Instance } = {}
-	for _, tag in { Contract.Tags.TrafficCar, Contract.Tags.PlayerCar, Names.Tags.PoliceCar } do
-		for _, car in CollectionService:GetTagged(tag) do
-			table.insert(skip, car)
-		end
-	end
-	for _, p in Players:GetPlayers() do
-		if p.Character then
-			table.insert(skip, p.Character)
-		end
-	end
-	return skip
-end
+local BEIGE, BLACK = Color3.fromRGB(196, 190, 176), Color3.fromRGB(14, 14, 16)
 
-local function groundAt(at: Vector3, skip: { Instance }): number
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = skip
-	params.IgnoreWater = true
-	local hit = workspace:Raycast(Vector3.new(at.X, 120, at.Z), Vector3.new(0, -240, 0), params)
-	return if hit and hit.Position.Y < 12 then hit.Position.Y else 1
-end
-
-local function settle(spot: QuestMath.Spot, withSeller: boolean): Place
+local function settle(spot: QuestMath.Spot): Place
 	local dir = Vector3.new(spot.dir[1], 0, -spot.dir[2]).Unit
 	local side = Vector3.new(spot.side[1], 0, -spot.side[2]).Unit
-	local origin = Vector3.new(spot.x, 0, -spot.a)
-	local skip = skipParams()
-	local overlap = OverlapParams.new()
-	overlap.FilterType = Enum.RaycastFilterType.Exclude
-	overlap.FilterDescendantsInstances = skip
-	overlap.MaxParts = 1
-	local out = QuestConfig.Route.StandLateral - QuestConfig.Route.CurbLateral
-	for _, slide in { 0, 14, -14, 28, -28, 42, -42, 56, -56, 70, -70 } do
-		local p = origin + dir * slide
-		local at = Vector3.new(p.X, groundAt(p, skip), p.Z)
-		local van = CFrame.lookAt(at, at + dir) * CFrame.new(0, 7, 0)
-		local clear = #workspace:GetPartBoundsInBox(van, Vector3.new(11.5, 11, 24), overlap) == 0
-		if clear and withSeller then
-			local stand = at + side * out
-			clear = #workspace:GetPartBoundsInBox(
-				CFrame.new(stand) * CFrame.new(0, 5, 0),
-				Vector3.new(4, 6, 4),
-				overlap
-			) == 0
-		end
-		if clear then
-			return { at = at, dir = dir, side = side }
-		end
-	end
-	return { at = Vector3.new(origin.X, groundAt(origin, skip), origin.Z), dir = dir, side = side }
+	return (QuestVan.Settle(Vector3.new(spot.x, 0, -spot.a), dir, side))
 end
 
 ------------------------------------------------------------------------------------------------
--- Bags on the car: 2 parts each (at most 8), welded to the roof, no physics of their own
+-- Bags on the car: 3 parts each (at most 12), welded to the roof, no physics of their own
 
-local BAG = Vector3.new(1.5, 1.05, 2.3)
+local BAG = Vector3.new(1.35, 1.1, 2.4) -- a duffel: width, height, length
+local ROLL = CFrame.Angles(0, math.rad(90), 0) -- a cylinder lies along its X axis
 local SLOTS =
 	{ Vector3.new(-0.95, 0, 0), Vector3.new(0.95, 0, 0), Vector3.new(-0.95, 0, 2.6), Vector3.new(0.95, 0, 2.6) }
 
@@ -372,22 +330,85 @@ local function showBags(player: Player, mission: Mission)
 		local above = pivot * CFrame.new(slot.X, size.Y + 4, slot.Z)
 		local hit = workspace:Raycast(above.Position, -pivot.UpVector * (size.Y + 8), params)
 		local top = if hit then pivot:PointToObjectSpace(hit.Position).Y else size.Y / 2
-		local bag = plainPart("Bag", BAG, Color3.fromRGB(60, 74, 52), Enum.Material.Fabric)
-		bag.CFrame = pivot * CFrame.new(slot.X, top + BAG.Y / 2 + 0.03, slot.Z)
-		local band = plainPart(
-			"Band",
-			Vector3.new(BAG.X + 0.06, BAG.Y + 0.06, 0.5),
-			Color3.fromRGB(124, 255, 79),
-			Enum.Material.SmoothPlastic
-		)
-		band.CFrame = bag.CFrame
+		local bag = plainPart("Bag", Vector3.new(BAG.Z, BAG.Y, BAG.X), Color3.fromRGB(52, 58, 46), Enum.Material.Fabric)
+		bag.Shape = Enum.PartType.Cylinder
+		bag.CFrame = pivot * CFrame.new(slot.X, top + BAG.Y / 2 + 0.02, slot.Z) * ROLL
 		weld(body, bag)
-		weld(bag, band)
+		for _, x in { -0.6, 0.6 } do
+			local strap = plainPart(
+				"Strap",
+				Vector3.new(0.2, BAG.Y + 0.08, BAG.X + 0.08),
+				Color3.fromRGB(26, 26, 28),
+				Enum.Material.Fabric
+			)
+			strap.Shape = Enum.PartType.Cylinder
+			strap.CFrame = bag.CFrame * CFrame.new(x, 0, 0)
+			weld(bag, strap)
+			strap.Parent = model
+		end
 		bag.Parent = model
-		band.Parent = model
 	end
 	model.Parent = car
 	mission.bagModel = model
+end
+
+-- Handed over: the bags fly from the roof to the van's back doors, one after another.
+local function throwBags(mission: Mission)
+	local strapped = mission.bagModel
+	if not strapped then
+		return
+	end
+	mission.bagModel = nil
+	-- Loose copies fly, never the strapped ones: the driver's machine can still have the weld when
+	-- the bag moves, and then the whole car is dragged along (it went under the map, 2026-12-24).
+	local model = strapped:Clone()
+	strapped:Destroy()
+	local place = mission.drop
+	local doors = place.at - place.dir * 11.5 + Vector3.new(0, 4, 0)
+	for _, d in model:GetDescendants() do
+		if d:IsA("WeldConstraint") then
+			d:Destroy()
+		elseif d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanTouch = false
+			d.CanQuery = false
+		end
+	end
+	model.Parent = workspace
+	local bags = {}
+	for _, d in model:GetChildren() do
+		if d.Name == "Bag" and d:IsA("BasePart") then
+			table.insert(bags, { part = d, from = d.Position })
+		end
+	end
+	for _, d in model:GetChildren() do
+		if d:IsA("BasePart") then
+			-- A strap flies with the bag it is round (the nearest one), in the same arc.
+			local order, from = 1, d.Position
+			local near = math.huge
+			for i, bag in bags do
+				local gap = (d.Position - bag.from).Magnitude
+				if gap < near then
+					near, order, from = gap, i, bag.from
+				end
+			end
+			local offset = d.Position - from
+			local first = TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, order * 0.1)
+			local top = from:Lerp(doors, 0.45) + Vector3.new(0, 5, 0)
+			local up = TweenService:Create(d, first, { Position = top + offset })
+			up.Completed:Once(function()
+				TweenService:Create(d, TweenInfo.new(0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+					Position = doors + offset * 0.4,
+					Size = d.Size * 0.4,
+				}):Play()
+			end)
+			up:Play()
+		end
+	end
+	task.delay(1.2, function()
+		model:Destroy()
+	end)
 end
 
 ------------------------------------------------------------------------------------------------
@@ -438,6 +459,7 @@ local function send(player: Player, mission: Mission, force: boolean?)
 	end
 	local hand = if phase == "Dropoff" then math.clamp(mission.stopped / QuestConfig.Dropoff.StopSeconds, 0, 1) else 0
 	local jam = if mission.tracker then math.clamp(mission.jammed / (scenario.jamSeconds or 5), 0, 1) else 0
+	local wanted = phase == "Accepted" and Police.GetStars(player) > 0
 	local gps = target and Vector3.new(target.X, 0, target.Z)
 	if player:GetAttribute("AbdurJobTarget") ~= gps then
 		player:SetAttribute("AbdurJobArea", area)
@@ -452,6 +474,7 @@ local function send(player: Player, mission: Mission, force: boolean?)
 		tostring(mission.late),
 		tostring(mission.tracker),
 		tostring(mission.watched),
+		tostring(wanted),
 		tostring(gps),
 		mission.chaseMisses,
 	}, "|")
@@ -486,6 +509,7 @@ local function send(player: Player, mission: Mission, force: boolean?)
 		atRisk = atRisk,
 		tracker = mission.tracker,
 		watched = mission.watched,
+		wanted = wanted,
 		loading = load,
 		handing = hand,
 		jamming = jam,
@@ -517,6 +541,8 @@ local function clearMission(player: Player, session: Session)
 	if mission.bagModel then
 		mission.bagModel:Destroy()
 	end
+	QuestVan.Retire(mission.van, player)
+	mission.van = nil
 	Police.SetFloor(player, nil)
 	Police.SetEase(player, nil)
 	if os.clock() < mission.quietUntil then
@@ -588,6 +614,7 @@ local function complete(player: Player, session: Session, mission: Mission)
 	-- Closed before anything is paid: it can't pay twice.
 	mission.phase = "Done"
 	session.used[mission.id] = "Done"
+	throwBags(mission)
 	clearMission(player, session)
 	setStreak(player, session, streak + 1)
 	if not session.dry then
@@ -600,7 +627,12 @@ local function complete(player: Player, session: Session, mission: Mission)
 	payload.total = total
 	payload.xp = xp
 	payload.streak = streak + 1
-	completeRemote:FireClient(player, payload)
+	-- The card waits for the bags to land in the van.
+	task.delay(1.1, function()
+		if player.Parent then
+			completeRemote:FireClient(player, payload)
+		end
+	end)
 end
 
 local function setPhase(mission: Mission, phase: string): boolean
@@ -639,6 +671,11 @@ local function becomeClean(player: Player, mission: Mission, now: number)
 	local quiet = QuestConfig.Chase.QuietAgain
 	if not mission.cleanAt then
 		mission.cleanAt = now
+		-- The buyer parks now, so nobody has seen the van before.
+		if not mission.van then
+			mission.drop = settle(mission.card.drop :: QuestMath.Spot)
+			mission.van = QuestVan.Park(mission.drop, BLACK)
+		end
 		local at = playerPos(player) or mission.pickup.at
 		local graph = JobBoards.Graph()
 		local route = graph and MapRoute.Find(graph, at.X, -at.Z, mission.drop.at.X, -mission.drop.at.Z)
@@ -659,6 +696,8 @@ local function leavePickup(player: Player, mission: Mission, now: number)
 	mission.holding = false
 	mission.pickedAt = now
 	mission.deadline = now + mission.card.time
+	QuestVan.Retire(mission.van, player)
+	mission.van = nil
 	local car = carBody(player)
 	mission.damageFrom = if car then tonumber(car:GetAttribute("Damage")) or 0 else 0
 	local scenario = mission.scenario
@@ -717,8 +756,8 @@ local function accept(player: Player, id: string)
 		card = card,
 		scenario = scenario,
 		phase = "Accepted",
-		pickup = settle(pickup, true),
-		drop = settle(drop, false),
+		pickup = settle(pickup),
+		drop = settle(drop),
 		base = basePay(card, scenario, carTier(player)),
 		bags = 0,
 		holding = false,
@@ -751,6 +790,7 @@ local function accept(player: Player, id: string)
 		noteAt = 0,
 	}
 	session.mission = mission
+	mission.van = QuestVan.Park(mission.pickup, BEIGE)
 	player:SetAttribute("AbdurQuest", id)
 	send(player, mission, true)
 	sendBoard(player, false)

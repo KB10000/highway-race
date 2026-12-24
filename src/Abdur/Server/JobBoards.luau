@@ -37,8 +37,10 @@ local Names = require(AbdurShared.Names)
 local Jobs = require(AbdurShared.Jobs)
 local MapPlan = require(AbdurShared.MapPlan)
 local MapRoute = require(AbdurShared.MapRoute)
+local QuestConfig = require(AbdurShared.Quests.QuestConfig)
 local Police = require(script.Parent.Police)
 local Progression = require(script.Parent.Progression)
+local QuestVan = require(script.Parent.Quests.QuestVan)
 local Scoring = require(script.Parent.Scoring)
 
 local JobBoards = {}
@@ -53,6 +55,8 @@ type Job = {
 	deadline: number, -- os.clock()
 	package: BasePart?,
 	lastNote: number,
+	at: Vector3, -- where the van really parked
+	van: Model?,
 }
 type Pending = { board: number, offers: { Jobs.Offer }, at: number }
 
@@ -216,6 +220,7 @@ local function endJob(player: Player, reason: string, pay: number?)
 	if job.package then
 		job.package:Destroy()
 	end
+	QuestVan.Retire(job.van, player)
 	for _, a in ATTRS do
 		player:SetAttribute(a, nil)
 	end
@@ -294,7 +299,7 @@ local function startJob(player: Player, offerIndex: any)
 		return
 	end
 	if Police.GetStars(player) > 0 or player:GetAttribute("AbdurQuest") then
-		note(player, "Lose the cops first")
+		note(player, if Police.GetStars(player) > 0 then "Lose the cops first" else "Finish your mission first")
 		return
 	end
 	local at = playerPos(player)
@@ -304,10 +309,22 @@ local function startJob(player: Player, offerIndex: any)
 		return
 	end
 	local now = os.clock()
-	local job: Job = { offer = offer, started = now, deadline = now + offer.time, lastNote = 0 }
+	-- A real, solid van with two wheels on the sidewalk (Quests/QuestVan), out of the traffic lane.
+	local spot = Vector3.new(offer.x, 0, -offer.a)
+	local along = Vector3.new(offer.dir[1], 0, -offer.dir[2]).Unit
+	local side = if offer.side then Vector3.new(offer.side[1], 0, -offer.side[2]).Unit else along:Cross(Vector3.yAxis)
+	local place = QuestVan.Settle(spot + side * (QuestConfig.Route.CurbLateral - cfg.CurbLane), along, side)
+	local job: Job = {
+		offer = offer,
+		started = now,
+		deadline = now + offer.time,
+		lastNote = 0,
+		at = place.at,
+		van = QuestVan.Park(place, rgb(14, 14, 16)),
+	}
 	jobs[player] = job
-	player:SetAttribute("AbdurJobTarget", Vector3.new(offer.x, 0, -offer.a))
-	player:SetAttribute("AbdurJobVanDir", Vector3.new(offer.dir[1], 0, -offer.dir[2]))
+	player:SetAttribute("AbdurJobTarget", Vector3.new(place.at.X, 0, place.at.Z))
+	player:SetAttribute("AbdurJobVanDir", place.dir)
 	player:SetAttribute("AbdurJobArea", offer.area)
 	player:SetAttribute("AbdurJobPay", offer.pay)
 	player:SetAttribute("AbdurJobEnds", workspace:GetServerTimeNow() + offer.time)
@@ -394,6 +411,7 @@ local function tick()
 	local now = os.clock()
 	for player, job in jobs do
 		if not player.Parent then
+			QuestVan.Retire(job.van, player)
 			jobs[player] = nil
 			continue
 		end
@@ -408,7 +426,7 @@ local function tick()
 		end
 		local at = playerPos(player)
 		local o = job.offer
-		if at and flatDist(at, o.x, -o.a) <= cfg.DeliverRange then
+		if at and flatDist(at, job.at.X, job.at.Z) <= cfg.DeliverRange then
 			local car = Contract.GetPlayerCar(player)
 			local speed = if car then math.abs(tonumber(car:GetAttribute(Contract.Attributes.Speed)) or 0) else 0
 			local mph = Contract.Units.StudsPerSecondToMph(speed)

@@ -321,9 +321,28 @@ end
 -- A road spot 140..260 studs from the player to spawn a cruiser off the highway, facing
 -- towards the player along its road (nil if none found this try). Further out (to 420) when
 -- the player is far from any road; never off the ground.
-function CityPursuit.SpawnPoint(playerBody: BasePart): (Vector3?, Vector3?)
+-- `outOfSight`: only where the player can't see it (something big in between, or behind them).
+-- Police ask for that first, so units drive up instead of appearing (Abdur 2026-12-24).
+function CityPursuit.SpawnPoint(playerBody: BasePart, outOfSight: boolean?): (Vector3?, Vector3?)
 	local position = playerBody.Position
-	for _, band in { { 140, 260 }, { 220, 420 } } do
+	if outOfSight then
+		local point, facing = CityPursuit.HiddenSpawn(playerBody, 170, 420)
+		if point then
+			return point, facing
+		end
+		local velocity = playerBody.AssemblyLinearVelocity * FLAT
+		local heading = if velocity.Magnitude > 15 then velocity else playerBody.CFrame.LookVector * FLAT
+		point, facing = PursuitGraph.SpawnPoint(position, 190, 400)
+		local ground = point and groundAt(point, position.Y)
+		if ground and facing and heading.Magnitude > 0.1 and math.abs(ground.Y - position.Y) < 40 then
+			local offset = (ground - position) * FLAT
+			if offset.Magnitude > 1 and offset.Unit:Dot(heading.Unit) < -0.35 then
+				return ground, facing
+			end
+		end
+		return nil, nil
+	end
+	for _, band in { { 260, 420 }, { 220, 480 } } do
 		for _ = 1, 3 do
 			local point, facing = PursuitGraph.SpawnPoint(position, band[1], band[2])
 			if point and facing then

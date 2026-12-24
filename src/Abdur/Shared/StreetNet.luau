@@ -43,6 +43,7 @@ type Node = {
 	offset: number,
 	arms: { { seg: number, fin: number } },
 	leave: { any },
+	painted: boolean?, -- crosswalks are painted here (Server/StreetBuilder; the city's own always)
 }
 type Seg = {
 	kind: string,
@@ -116,6 +117,100 @@ local function endKey(x: number, a: number): number
 	return (math.floor(x / END_CELL) + 500) * 4096 + math.floor(a / END_CELL) + 500
 end
 
+-- Is this point on a carriageway (street, farm lane, freeway, ramp)? (Abdur 2026-12-24: people
+-- stay on the sidewalks and crosswalks, "never on highway or roads".)
+local ASPHALT: { [string]: number } =
+	{ street = 27.5, city = 27.5, freeway = 30, lane = 12, ramp = 15, bridge = 28, apron = 28, beltway = 85 }
+local ROAD_CELL = 200
+local roadGrid: { [number]: { { half: number, p: Pt, q: Pt } } }? = nil
+local function roadKey(x: number, a: number): number
+	return math.floor(x / ROAD_CELL) * 100003 + math.floor(a / ROAD_CELL)
+end
+local function buildRoadGrid(): { [number]: { { half: number, p: Pt, q: Pt } } }
+	local new: { [number]: { { half: number, p: Pt, q: Pt } } } = {}
+	for _, road in MapPlan.Get().roads do
+		local half = ASPHALT[road.kind]
+		if not half then
+			continue
+		end
+		for i = 1, #road.line - 1 do
+			local p, q = road.line[i], road.line[i + 1]
+			local entry = { half = half, p = p, q = q }
+			local steps = math.max(1, math.ceil(math.sqrt((p[1] - q[1]) ^ 2 + (p[2] - q[2]) ^ 2) / 100))
+			local seen: { [number]: boolean } = {}
+			for s = 0, steps do
+				local x, a = p[1] + (q[1] - p[1]) * s / steps, p[2] + (q[2] - p[2]) * s / steps
+				for ix = -1, 1 do
+					for ia = -1, 1 do
+						local key = roadKey(x + ix * ROAD_CELL, a + ia * ROAD_CELL)
+						if not seen[key] then
+							seen[key] = true
+							new[key] = new[key] or {}
+							table.insert(new[key], entry)
+						end
+					end
+				end
+			end
+		end
+	end
+	return new
+end
+
+function StreetNet.OnRoad(position: Vector3): boolean
+	local roads = roadGrid or buildRoadGrid()
+	roadGrid = roads
+	local x, a = position.X, -position.Z
+	for _, s in roads[roadKey(x, a)] or {} do
+		local px, pa = s.p[1], s.p[2]
+		local dx, da = s.q[1] - px, s.q[2] - pa
+		local len2 = dx * dx + da * da
+		local t = if len2 > 0 then math.clamp(((x - px) * dx + (a - pa) * da) / len2, 0, 1) else 0
+		if (px + dx * t - x) ^ 2 + (pa + da * t - a) ^ 2 < s.half * s.half then
+			return true
+		end
+	end
+	return false
+end
+
+-- Can someone walk straight from one point to the other without stepping on a road?
+function StreetNet.ClearWalk(from: Vector3, to: Vector3): boolean
+	local steps = math.max(1, math.ceil((to - from).Magnitude / 6))
+	for s = 0, steps do
+		if StreetNet.OnRoad(from:Lerp(to, s / steps)) then
+			return false
+		end
+	end
+	return true
+end
+
+-- Does Server/StreetBuilder paint crosswalks at this junction? Only where straight streets meet
+-- square, with no freeway or ramp apron in it.
+local function painted(roads: { any }, j: any): boolean
+	local list: { any } = {}
+	local street = false
+	for _, r in j.roads do
+		local road = roads[r]
+		if road.kind == "freeway" or road.kind == "apron" or road.kind == "city" then
+			return false
+		elseif road.kind == "street" or road.kind == "lane" then
+			if #road.line ~= 2 then
+				return false
+			end
+			street = street or road.kind == "street"
+			table.insert(list, road)
+		end
+	end
+	for x = 1, #list do
+		for y = x + 1, #list do
+			local sn = MapPlan.SinAt(list[x], list[y], j.x, j.a)
+			if sn > 0.05 and sn < 0.9 then
+				return false
+			end
+		end
+	end
+	return street
+end
+
 -- The graph: pieces of road between junctions. Cheap, no lanes yet.
 local function buildGraph()
 	if graphReady then
@@ -139,7 +234,7 @@ local function buildGraph()
 		if id then
 			local node = cityNodes[id]
 			if not node then
-				node = { x = cx, a = ca, city = id, axis = { 0, 1 }, offset = 0, arms = {}, leave = {} }
+				node = { x = cx, a = ca, city = id, axis = { 0, 1 }, offset = 0, arms = {}, leave = {}, painted = true }
 				cityNodes[id] = node
 			end
 			nodes[i] = node
@@ -151,6 +246,7 @@ local function buildGraph()
 				offset = (j.x * 0.0097 + j.a * 0.0071) % CYCLE,
 				arms = {},
 				leave = {},
+				painted = painted(roads, j),
 			}
 		end
 	end
@@ -241,8 +337,12 @@ local function buildGraph()
 						end
 					end
 				end
+				if node.city then
+					walk = 32 -- the middle of downtown's stripes (Server/MapRebuild)
+				end
 				seg.trim[e] = math.clamp(lanes - off, 0, seg.length * 0.42)
-				seg.walk[e] = math.clamp(walk - off, 0, seg.length * 0.42)
+				-- (below 0: the street stops short of downtown's stripes, walk on past its end)
+				seg.walk[e] = math.clamp(walk - off, if node.city then -20 else 0, seg.length * 0.42)
 			end
 			table.insert(segs, seg)
 			for e = 1, 2 do
@@ -264,6 +364,9 @@ local function buildGraph()
 				for _, s in { -1, 1 } do
 					local c: Corner = { side = "N", k = i, j = e, sx = s, sy = 0 }
 					local p = StreetNet.CornerPosition(c)
+					if StreetNet.OnRoad(p) then
+						continue -- (freeway joins, sharp corners)
+					end
 					local key = endKey(p.X, -p.Z)
 					endGrid[key] = endGrid[key] or {}
 					table.insert(endGrid[key], c)
@@ -638,7 +741,9 @@ end
 function StreetNet.CornerPosition(c: Corner): Vector3
 	local seg = segs[c.k]
 	local d = if c.j == 1 then seg.walk[1] else seg.length - seg.walk[2]
-	local x, a, ux, ua = at(seg.line, seg.cum, d)
+	local on = math.clamp(d, 0, seg.length)
+	local x, a, ux, ua = at(seg.line, seg.cum, on)
+	x, a = x + ux * (d - on), a + ua * (d - on)
 	return Vector3.new(x + ua * WALK_OFF * c.sx, WALK_Y, -(a - ux * WALK_OFF * c.sx))
 end
 
@@ -663,8 +768,14 @@ function StreetNet.NearestCorner(position: Vector3): Corner?
 end
 
 -- Where a walker can go from a corner: along the street, round the corner onto the next one, or
--- over a crosswalk (`cross`).
+-- over a crosswalk (`cross`). Never over asphalt, except on a painted crosswalk.
+local ways: { [string]: { Corner } } = {}
 function StreetNet.Neighbours(c: Corner): { Corner }
+	local key = `{c.k}_{c.j}_{c.sx}`
+	local known = ways[key]
+	if known then
+		return table.clone(known)
+	end
 	local seg = segs[c.k]
 	local here = StreetNet.CornerPosition(c)
 	local list: { Corner } = {}
@@ -675,12 +786,19 @@ function StreetNet.Neighbours(c: Corner): { Corner }
 		for _, s in { -1, 1 } do
 			local same: Corner = { side = "N", k = arm.seg, j = arm.fin, sx = s, sy = 0 }
 			if (arm.seg == c.k and s == c.sx) or (StreetNet.CornerPosition(same) - here).Magnitude < 16 then
-				table.insert(list, { side = "N", k = arm.seg, j = 3 - arm.fin, sx = s, sy = 0 })
-				table.insert(list, { side = "N", k = arm.seg, j = arm.fin, sx = -s, sy = 0, cross = true })
+				local along: Corner = { side = "N", k = arm.seg, j = 3 - arm.fin, sx = s, sy = 0 }
+				if StreetNet.ClearWalk(here, StreetNet.CornerPosition(along)) then
+					table.insert(list, along)
+				end
+				local over: Corner = { side = "N", k = arm.seg, j = arm.fin, sx = -s, sy = 0, cross = true }
+				if seg.nodes[c.j].painted and not StreetNet.OnRoad(StreetNet.CornerPosition(over)) then
+					table.insert(list, over)
+				end
 			end
 		end
 	end
-	return list
+	ways[key] = list
+	return table.clone(list)
 end
 
 -- May a walker step onto this crosswalk now? Only in the first seconds of the red for that arm.

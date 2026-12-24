@@ -352,6 +352,18 @@ function MapRebuild.Start()
 		if not ok then
 			warn("[MapRebuild] StreetBuilder failed:", result)
 		end
+		-- Downtown's crosswalks were painted inside the junction box, so people crossed beside them.
+		-- Stretched, the stripes lie between the kerbs, where CityTraffic and the walkers have them
+		-- (Abdur 2026-12-24). Paint only.
+		local city = nafis and nafis:FindFirstChild("City")
+		local cityStreets = city and city:FindFirstChild("Streets")
+		for _, junction in if cityStreets then cityStreets:GetChildren() else {} do
+			local paint = junction.Name == "Intersection" and junction:FindFirstChild("Markings")
+			if paint and paint:IsA("BasePart") and paint.Size.X < 60 then
+				paint.Size = Vector3.new(72, paint.Size.Y, 72)
+				paint.Position += Vector3.new(0, 0.03, 0)
+			end
+		end
 		abdur:SetAttribute("StreetsReady", true)
 		local okLamps, lamps = pcall(FreewayLamps.Build)
 		print(`[MapRebuild] freeway lights: {lamps}`)

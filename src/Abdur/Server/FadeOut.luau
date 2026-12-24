@@ -10,6 +10,8 @@ local TweenService = game:GetService("TweenService")
 local FadeOut = {}
 
 local DEFAULT_SECONDS = 1.2
+local GLIDE = 0.35 -- a car taken out while driving rolls on this share of its speed ...
+local GLIDE_MAX = 22 -- ... at most this far (studs)
 
 local function fadingFolder(): Folder
 	local folder = workspace:FindFirstChild("FadingPolice")
@@ -32,6 +34,19 @@ function FadeOut.Model(model: Instance?, seconds: number?)
 		CollectionService:RemoveTag(model, tag)
 	end
 	local info = TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	-- Without collisions a loose car drops through the road (Abdur 2026-12-24: it sank 67 studs
+	-- while fading). Hold it at its height and let it roll out instead.
+	local root = if model:IsA("Model") then model.PrimaryPart else nil
+	if root and not root.Anchored then
+		local roll = root.AssemblyLinearVelocity * Vector3.new(1, 0, 1) * duration * GLIDE
+		root.Anchored = true
+		if roll.Magnitude > 1 then
+			roll = roll.Unit * math.min(roll.Magnitude, GLIDE_MAX)
+			TweenService:Create(root, TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				CFrame = root.CFrame + roll,
+			}):Play()
+		end
+	end
 	local parts = if model:IsA("BasePart") then { model :: Instance } else {}
 	for _, item in model:GetDescendants() do
 		table.insert(parts, item)

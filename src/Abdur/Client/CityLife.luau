@@ -4,6 +4,8 @@
 --   * Crossings obey the walk signals (Shared/CityTraffic): walkers wait at the kerb on
 --     DON'T WALK / flashing, step off on a steady WALK, and cross a little brisker.
 --     They never cross mid-block (the sidewalk graph only crosses at crosswalks).
+--   * They keep to the sidewalks: no route, jump or step aside goes over a road, a ramp or a
+--     freeway, only painted crosswalks do (Abdur 2026-12-24).
 --   * Waiting walkers idle or check their phone instead of standing frozen.
 --   * Crowd size by device and time of day (fewer late at night; phones get fewer).
 --   * Pairs that meet may stop to chat (bubble lines).
@@ -125,6 +127,7 @@ type Ped = {
 	startledUntil: number, -- dodging a fast car until this
 	mood: string, -- reaction to loud cars: "hater" | "fan" | "meh"
 	partner: Ped?,
+	roadSince: number?, -- on the asphalt outside a crossing since then
 }
 
 local peds: { Ped } = {}
@@ -192,7 +195,15 @@ local function neighbours(c: Corner): { Corner }
 		-- The frontage avenue's highway-side sidewalk backs onto the barrier: skip it.
 		local towardHighway = (c.side == "E" and n.sx < 0) or (c.side == "W" and n.sx > 0)
 		if valid(n) and not (n.k == 0 and towardHighway) then
-			table.insert(result, n)
+			-- Never over a freeway or a ramp; asphalt only on the crosswalks.
+			local from, to = cornerPosition(c), cornerPosition(n)
+			if
+				if crossing(c, n)
+					then not StreetNet.OnRoad(from) and not StreetNet.OnRoad(to)
+					else StreetNet.ClearWalk(from, to)
+			then
+				table.insert(result, n)
+			end
 		end
 	end
 	return result
@@ -277,6 +288,52 @@ local function startLeg(ped: Ped)
 	end
 end
 
+-- A mission van stands across the walking line (Server/Quests/QuestVan): go round it on the house
+-- side instead of walking into it.
+local VAN_AHEAD = 20 -- studs from the van's middle where people start round it
+local function roundVans(now: number)
+	local vans = CollectionService:GetTagged("QuestVan")
+	if #vans == 0 then
+		return
+	end
+	for _, ped in peds do
+		if ped.state ~= "walking" or ped.partner then
+			continue
+		end
+		local goal = cornerPosition(ped.to)
+		for _, van in vans do
+			if not van:IsA("Model") then
+				continue
+			end
+			local pivot = van:GetPivot()
+			local here, there = pivot:PointToObjectSpace(ped.root.Position), pivot:PointToObjectSpace(goal)
+			-- Coming up to it, close beside its line, and the way on lies past it.
+			if
+				math.abs(here.X) < 6.5
+				and math.abs(here.Z) < VAN_AHEAD
+				and math.abs(here.Z) > 9
+				and here.Z * there.Z < 0
+			then
+				local front = if here.Z > 0 then 1 else -1
+				local first = pivot:PointToWorldSpace(Vector3.new(7.3, 0, front * 12.5))
+				local second = pivot:PointToWorldSpace(Vector3.new(7.3, 0, -front * 13))
+				local speed = math.max(ped.baseSpeed, 1)
+				local toFirst = (first - ped.root.Position).Magnitude / speed
+				ped.state = "startled" -- (left alone by the walk logic until it is past)
+				ped.startledUntil = now + toFirst + 25.5 / speed
+				ped.humanoid.WalkSpeed = ped.baseSpeed
+				ped.humanoid:MoveTo(Vector3.new(first.X, ped.root.Position.Y, first.Z))
+				task.delay(toFirst, function()
+					if ped.model.Parent and ped.state == "startled" then
+						ped.humanoid:MoveTo(Vector3.new(second.X, ped.root.Position.Y, second.Z))
+					end
+				end)
+				break
+			end
+		end
+	end
+end
+
 local function chooseNext(ped: Ped)
 	local options = neighbours(ped.to)
 	local filtered = {}
@@ -294,8 +351,58 @@ local function chooseNext(ped: Ped)
 		end
 	end
 	local choices = if #filtered > 0 then filtered else options
+	if #choices == 0 then
+		ped.from, ped.to = ped.to, ped.from -- nowhere on: back the way they came
+		return
+	end
 	ped.from = ped.to
 	ped.to = choices[random:NextInteger(1, #choices)]
+end
+
+-- A step of `distance` away from something that doesn't land on the road: else to either side,
+-- else stay put.
+local function safeStep(ped: Ped, away: Vector3, distance: number): Vector3
+	local position = ped.root.Position
+	local across = away:Cross(Vector3.yAxis)
+	for _, dir in { away, across, -across, -away } do
+		if StreetNet.ClearWalk(position, position + dir * distance) then
+			return position + dir * distance
+		end
+	end
+	return position
+end
+
+-- Anyone who still ends up on the asphalt outside a crossing hurries back to the sidewalk; if
+-- they can't get off it, they go.
+local OFF_ROAD_SECONDS = 4
+local function keepOffRoad(ped: Ped, now: number): boolean
+	if ped.state == "crossing" or ped.state == "hit" or not StreetNet.OnRoad(ped.root.Position) then
+		ped.roadSince = nil
+		return true
+	end
+	local since = ped.roadSince
+	if since then
+		return now - since < OFF_ROAD_SECONDS
+	end
+	ped.roadSince = now
+	if ped.partner then
+		ped.partner.partner = nil
+		ped.partner = nil
+	end
+	local a, b = cornerPosition(ped.from), cornerPosition(ped.to)
+	local flat = (b - a) * Vector3.new(1, 0, 1)
+	local offset = (ped.root.Position - a) * Vector3.new(1, 0, 1)
+	local share = math.clamp(offset:Dot(flat) / math.max(flat:Dot(flat), 1), 0, 1)
+	if crossing(ped.from, ped.to) then
+		share = math.round(share)
+	end
+	ped.state = "startled"
+	ped.startledUntil = now + OFF_ROAD_SECONDS - 0.5
+	ped.idle:Stop(0.1)
+	ped.walk:Play(0.1)
+	ped.humanoid.WalkSpeed = DODGE_SPEED
+	ped.humanoid:MoveTo(a:Lerp(b, share))
+	return true
 end
 
 -- `door`: come out of this doorway (a "Door" attachment from Server/CityDressing).
@@ -344,6 +451,10 @@ local function spawnPed(near: Vector3, door: Attachment?)
 	model:SetAttribute("Owner", Names.Owner)
 	Townsfolk.Style(model, Quality.Get().low, nil)
 	local a, b = cornerPosition(start), cornerPosition(target)
+	if door and not StreetNet.ClearWalk(door.WorldPosition, b) then
+		model:Destroy() -- that corner is over the street from the door
+		return
+	end
 	-- somewhere along the way, but near enough to be seen (the outer blocks are 400 long)
 	local share = random:NextNumber(0, 0.9)
 	for _ = 1, 4 do
@@ -498,6 +609,15 @@ end
 
 -- Jump aside from a car tearing past, maybe shout, then point after it.
 local function startle(ped: Ped, mover: Mover, now: number)
+	if ped.state == "crossing" then
+		-- Halfway over: run for the far kerb, don't stop or jump about on the road.
+		ped.reactUntil = now + 5
+		ped.humanoid.WalkSpeed = DODGE_SPEED
+		if random:NextNumber() < SHOUT_CHANCE then
+			say(ped, SHOUTS[random:NextInteger(1, #SHOUTS)])
+		end
+		return
+	end
 	local flat = Vector3.new(mover.velocity.X, 0, mover.velocity.Z)
 	local across = flat.Unit:Cross(Vector3.yAxis)
 	local side = (ped.root.Position - mover.position):Dot(across)
@@ -515,7 +635,7 @@ local function startle(ped: Ped, mover: Mover, now: number)
 	ped.walk:Play(0.1)
 	ped.humanoid.WalkSpeed = DODGE_SPEED
 	ped.humanoid.Jump = true
-	ped.humanoid:MoveTo(ped.root.Position + away * DODGE_STEP)
+	ped.humanoid:MoveTo(safeStep(ped, away, DODGE_STEP))
 	if random:NextNumber() < SHOUT_CHANCE then
 		say(ped, SHOUTS[random:NextInteger(1, #SHOUTS)])
 	end
@@ -557,7 +677,13 @@ local function reactToNoise(noise: NoiseEvents.Noise)
 	local boom = noise.kind == "bang" or noise.kind == "limiter"
 	local radius = (NOISE_RADIUS + NOISE_RADIUS_LOUD * noise.loudness) * (if boom then 1.25 else 1)
 	for _, ped in peds do
-		if now >= ped.reactUntil and ped.state ~= "entering" and ped.state ~= "startled" and ped.mood ~= "meh" then
+		if
+			now >= ped.reactUntil
+			and ped.state ~= "entering"
+			and ped.state ~= "startled"
+			and ped.state ~= "crossing" -- (nobody stops on a crosswalk)
+			and ped.mood ~= "meh"
+		then
 			local offset = ped.root.Position - noise.position
 			local flat = Vector3.new(offset.X, 0, offset.Z)
 			local dist = flat.Magnitude
@@ -580,7 +706,7 @@ local function reactToNoise(noise: NoiseEvents.Noise)
 						ped.idle:Stop(0.1)
 						ped.walk:Play(0.1)
 						ped.humanoid.WalkSpeed = DODGE_SPEED
-						ped.humanoid:MoveTo(ped.root.Position + away * DODGE_STEP * 1.5)
+						ped.humanoid:MoveTo(safeStep(ped, away, DODGE_STEP * 1.5))
 						ped.humanoid.Jump = boom
 					elseif ped.state ~= "walking" and ped.state ~= "crossing" then
 						ped.root.CFrame = CFrame.lookAt(ped.root.Position, look)
@@ -866,7 +992,12 @@ function CityLife.Start()
 		local now = os.clock()
 		for i = #peds, 1, -1 do
 			local ped = peds[i]
-			if not ped.model.Parent or not inCity or (ped.root.Position - focus).Magnitude > DESPAWN_RADIUS then
+			if
+				not ped.model.Parent
+				or not inCity
+				or (ped.root.Position - focus).Magnitude > DESPAWN_RADIUS
+				or not keepOffRoad(ped, now)
+			then
 				ped.model:Destroy()
 				table.remove(peds, i)
 			elseif ped.state == "chatting" and now > ped.chattingUntil then
@@ -893,6 +1024,7 @@ function CityLife.Start()
 			return
 		end
 		reactToCars(now)
+		roundVans(now)
 		-- Doors near the camera (cached every 2 s): people come out of them and go into them.
 		if now - doorsAt > 2 then
 			doorsAt = now

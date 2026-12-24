@@ -21,10 +21,15 @@ QuestConfig.Route = {
 	PickupMax = 3200,
 	DropMin = 2600,
 	DropMax = 8000,
-	CurbLateral = 22, -- van: studs from the street's centre line (56 of asphalt: kerb at 28)
-	StandLateral = 31, -- the seller stands on the sidewalk (28..40)
+	-- Van: studs from the street's centre line. Two wheels on the sidewalk (28..40), clear of the
+	-- outer traffic lane (centre 20.5); Abdur 2026-12-24: it stood in that lane at 22.
+	CurbLateral = 31,
+	StandBehind = 15.5, -- the seller stands by the back doors, this far behind the van's middle
 	AvoidRadius = 150, -- keep clear of hideout and garage doors
 }
+
+-- A van nobody needs any more stays until the player is this far off (or this many seconds).
+QuestConfig.Van = { LeaveRange = 230, LeaveAfter = 45 }
 
 QuestConfig.Pickup = {
 	Range = 30, -- studs from the seller's van

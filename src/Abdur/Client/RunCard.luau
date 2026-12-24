@@ -177,6 +177,17 @@ function RunCard.Start()
 		local mine = token
 		title.Text = if summary.ending == "Busted" then "BUSTED · RUN OVER" else "RUN COMPLETE"
 		title.TextColor3 = if summary.ending == "Busted" then Colors.Bad else Colors.Accent
+		-- After a bust the station title card (Nafis's LobbyFade) comes first; the two were printed
+		-- on top of each other (2026-12-24).
+		local fade = player.PlayerGui:FindFirstChild("LobbyFade")
+		local black = fade and fade:FindFirstChildWhichIsA("Frame")
+		local waited = 0
+		while black and black.BackgroundTransparency < 0.7 and waited < 8 do
+			waited += task.wait(0.1)
+		end
+		if token ~= mine then
+			return
+		end
 		gui.Enabled = true
 		for i, row in ROWS do
 			local entry = rows[i]

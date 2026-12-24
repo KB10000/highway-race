@@ -3,7 +3,7 @@
 --   * The offers panel: "Pick a job" on a board shows 2-3 package runs (area, distance, time,
 --     pay). Tap one to take it.
 --   * A JOB button in the shared menu while a run is on: the time left; tap twice to cancel.
---   * The black van, local to you only, parked at the curb where the server put
+--   * The sign over the black van the server parked at the curb (Server/Quests/QuestVan), at
 --     "AbdurJobTarget" (Nafis/Client/MapGui routes there like a waypoint you can't clear).
 --   * Short notes ("Lose the cops first", "DELIVERED +$1,200") in a toast.
 
@@ -32,95 +32,28 @@ local function clock(seconds: number): string
 end
 
 ------------------------------------------------------------------------------------------------
--- The van (local model; the server only knows the point)
+-- The sign over a van (the van itself is the server's: Server/Quests/QuestVan)
 
-local van: Model? = nil
-local vanFor: Vector3? = nil
-local vanGrounded = false
+local sign: BasePart? = nil
+local signFor: Vector3? = nil
 
-local function blackVan(label: string?, paint: Color3?): Model
-	local assets = ReplicatedStorage:FindFirstChild("Assets")
-	local abdur = assets and assets:FindFirstChild("Abdur")
-	local vehicles = abdur and abdur:FindFirstChild("Vehicles")
-	local template = vehicles and vehicles:FindFirstChild("SwatVan")
-	local model: Model
-	if template and template:IsA("Model") then
-		model = template:Clone()
-		for _, name in { "LightLeft", "LightRight", "Livery", "PushBar", "Bar" } do
-			local p = model:FindFirstChild(name)
-			if p then
-				p:Destroy()
-			end
-		end
-		for _, name in { "Body", "Doors" } do
-			local p = model:FindFirstChild(name)
-			if p and p:IsA("BasePart") then
-				p.Color = paint or Color3.fromRGB(14, 14, 16)
-				p.Material = Enum.Material.SmoothPlastic
-			end
-		end
-		local glass = model:FindFirstChild("Glass")
-		if glass and glass:IsA("BasePart") then
-			glass.Color = Color3.fromRGB(8, 8, 10)
-			glass.Reflectance = 0.15
-		end
-		-- The 2026-12-20 truck is already full size; the old van was 15.8 studs long.
-		local _, vanSize = model:GetBoundingBox()
-		model:ScaleTo(21.5 / vanSize.Z)
-	else
-		-- No mesh in this place: a plain black box van.
-		model = Instance.new("Model")
-		local body = Instance.new("Part")
-		body.Name = "Body"
-		body.Size = Vector3.new(8, 8, 20)
-		body.CFrame = CFrame.new(0, 5, 0)
-		body.Color = paint or Color3.fromRGB(14, 14, 16)
-		body.Parent = model
-		model.PrimaryPart = body
-		model.WorldPivot = CFrame.new(0, 0, 0)
-	end
-	model.Name = "JobVan"
-	for _, d in model:GetDescendants() do
-		if d:IsA("BasePart") then
-			d.Anchored = true
-			d.CanCollide = true
-			d.CanTouch = false
-			d.CanQuery = false
-		end
-	end
-	-- Hazard blinkers so it reads as "the one waiting for you".
-	local _, size = model:GetBoundingBox()
-	for _, side in { -1, 1 } do
-		local blinker = Instance.new("Part")
-		blinker.Name = "Blinker"
-		blinker.Anchored, blinker.CanCollide, blinker.CanQuery, blinker.CanTouch = true, false, false, false
-		blinker.Size = Vector3.new(0.6, 0.4, 0.2)
-		blinker.Material = Enum.Material.Neon
-		blinker.Color = Color3.fromRGB(255, 150, 20)
-		blinker.CFrame = model:GetPivot() * CFrame.new(side * size.X * 0.42, size.Y * 0.32, size.Z * 0.5 + 0.05)
-		-- On the truck's own back panel, just above its tail lights.
-		local tail = model:FindFirstChild("Taillights")
-		if tail and tail:IsA("BasePart") then
-			local at = model:GetPivot():PointToObjectSpace(tail.Position)
-			blinker.CFrame = model:GetPivot()
-				* CFrame.new(
-					side * (tail.Size.X / 2 - 0.35),
-					at.Y + tail.Size.Y / 2 + 0.35,
-					at.Z + tail.Size.Z / 2 - 0.1
-				)
-		end
-		blinker.Parent = model
-	end
+function JobBoard.VanSign(at: Vector3, label: string): BasePart
+	local base = Instance.new("Part")
+	base.Name = "VanSign"
+	base.Anchored, base.CanCollide, base.CanTouch, base.CanQuery = true, false, false, false
+	base.Transparency = 1
+	base.Size = Vector3.one
+	base.Position = at + Vector3.new(0, 5, 0)
 	local tag = Instance.new("BillboardGui")
-	tag.Name = "DropOff"
+	tag.Name = "Label"
 	tag.Size = UDim2.fromOffset(150, 34)
-	tag.StudsOffsetWorldSpace = Vector3.new(0, size.Y + 4, 0)
+	tag.StudsOffsetWorldSpace = Vector3.new(0, 10, 0)
 	tag.AlwaysOnTop = true
 	tag.MaxDistance = 600
 	tag.LightInfluence = 0
 	local text = UiKit.Text({
 		Size = UDim2.fromScale(1, 1),
-		Text = label or "DROP-OFF",
+		Text = label,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		FontFace = UiKit.BoldFont,
 		TextColor3 = Color3.new(1, 1, 1),
@@ -128,67 +61,25 @@ local function blackVan(label: string?, paint: Color3?): Model
 		Parent = tag,
 	})
 	text.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
-	tag.Parent = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart")
-	return model
+	tag.Parent = base
+	return base
 end
 
--- The same van for other missions (Client/Quests/QuestClient); its pivot is on the ground.
-JobBoard.BuildVan = blackVan
-
-local function placeVan(target: Vector3, dir: Vector3)
-	local m = van :: Model
-	local flat = Vector3.new(dir.X, 0, dir.Z)
-	if flat.Magnitude < 0.1 then
-		flat = Vector3.new(0, 0, -1)
-	end
-	local y = 1
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { m, player.Character :: Instance }
-	local hit = workspace:Raycast(Vector3.new(target.X, 60, target.Z), Vector3.new(0, -120, 0), params)
-	vanGrounded = hit ~= nil
-	if hit then
-		y = hit.Position.Y
-	end
-	local at = Vector3.new(target.X, y, target.Z)
-	m:PivotTo(CFrame.lookAt(at, at + flat.Unit))
-end
-
-local function updateVan(now: number)
+local function updateVan()
 	local target = player:GetAttribute("AbdurJobTarget")
-	-- A Cash Run uses the same GPS attribute but builds its own scene.
+	-- A Cash Run uses the same GPS attribute but puts up its own signs.
 	if typeof(target) ~= "Vector3" or player:GetAttribute("AbdurQuest") then
-		if van then
-			local old = van
-			van, vanFor = nil, nil
-			task.delay(1.5, function()
-				old:Destroy()
-			end)
+		if sign then
+			sign:Destroy()
+			sign, signFor = nil, nil
 		end
-		return
-	end
-	local dir = player:GetAttribute("AbdurJobVanDir")
-	local dirV = if typeof(dir) == "Vector3" then dir else Vector3.new(0, 0, -1)
-	if vanFor ~= target then
-		if van then
-			van:Destroy()
+	elseif signFor ~= target then
+		if sign then
+			sign:Destroy()
 		end
-		van = blackVan()
-		vanFor = target
-		placeVan(target, dirV);
-		(van :: Model).Parent = workspace
-	elseif not vanGrounded then
-		-- The street wasn't streamed in yet: drop the van on it once you're close.
-		local root = player.Character and player.Character.PrimaryPart
-		if root and (Vector3.new(root.Position.X, 0, root.Position.Z) - target).Magnitude < 700 then
-			placeVan(target, dirV)
-		end
-	end
-	local on = (now * 2) % 1 < 0.5
-	for _, b in (van :: Model):GetChildren() do
-		if b.Name == "Blinker" and b:IsA("BasePart") then
-			b.Transparency = if on then 0 else 0.85
-		end
+		local new = JobBoard.VanSign(target, "DROP-OFF")
+		new.Parent = workspace
+		sign, signFor = new, target
 	end
 end
 
@@ -409,7 +300,7 @@ function JobBoard.Start()
 		else
 			jobButton.Visible = false
 		end
-		local ok, err = pcall(updateVan, now)
+		local ok, err = pcall(updateVan)
 		if not ok then
 			warn(`[JobBoard] {err}`)
 		end

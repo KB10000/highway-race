@@ -3,7 +3,8 @@
 --   * The board: five cards (Cash Runs and the locked Phase 2 ones), streak, refresh timer.
 --     Opens from a Quest Board prompt, the QUESTS menu button / K, or the clipboard on phones.
 --   * The tracker beside the minimap: objective, arrow, distance, bags at risk, timers.
---   * The scene, local to this player: the seller by the van, the drop-off van, the zone.
+--   * The scene, local to this player: the seller by the van, the signs, the zone. The vans are
+--     the server's (Server/Quests/QuestVan).
 --   * The summary card at the end.
 -- Style: Client/ArcadeKit (2026-12-22): a racer's select screen, a slanted tracker with
 -- digital numbers, and a results screen with a rank.
@@ -23,6 +24,7 @@ local QuestConfig = require(AbdurShared:WaitForChild("Quests"):WaitForChild("Que
 local Scenarios = require(AbdurShared.Quests:WaitForChild("Scenarios"))
 local Client = script.Parent.Parent
 local JobBoard = require(Client.JobBoard)
+local Contract = require(ReplicatedStorage.Shared.Contract)
 local ArcadeKit = require(Client:WaitForChild("ArcadeKit"))
 local UiKit = require(Client.UiKit)
 
@@ -35,7 +37,7 @@ local IDLE_ANIM = "rbxassetid://507766388" -- Roblox stock R15 idle
 -- the arrest scene (Client/Aftermath) and the fade-in play first
 local BUSTED_DELAY = (require(AbdurShared:WaitForChild("Config")) :: any).Police.BustScene + 1.8
 
-type Place = { at: Vector3, dir: Vector3, side: Vector3 }
+type Place = { at: Vector3, dir: Vector3, side: Vector3, stand: Vector3? }
 type View = { [string]: any }
 
 local mission: View? = nil
@@ -155,7 +157,7 @@ local function drawIcon(kind: string, size: number): Frame
 end
 
 ------------------------------------------------------------------------------------------------
--- The scene: seller + van at the pickup, van at the drop-off, a zone disc on the road
+-- The scene: seller and sign at the pickup, sign at the drop-off, a zone ring on the road
 
 local scene: Folder? = nil
 local sceneKey = ""
@@ -180,11 +182,11 @@ local function seller(place: Place, giver: number, parent: Instance)
 		model:Destroy()
 		return
 	end
-	local out = QuestConfig.Route.StandLateral - QuestConfig.Route.CurbLateral
-	local spot = place.at + place.side * out
+	-- By the back doors, facing the cars that come up the street.
+	local spot = place.stand or place.at - place.dir * QuestConfig.Route.StandBehind
 	local params = RaycastParams.new()
 	params.FilterDescendantsInstances = { parent, player.Character :: Instance }
-	local hit = workspace:Raycast(spot + Vector3.new(0, 12, 0), Vector3.new(0, -24, 0), params)
+	local hit = workspace:Raycast(spot + Vector3.new(0, 6, 0), Vector3.new(0, -24, 0), params)
 	local y = (if hit then hit.Position.Y else spot.Y) + humanoid.HipHeight + root.Size.Y / 2
 	for _, p in model:GetDescendants() do
 		if p:IsA("BasePart") then
@@ -194,13 +196,15 @@ local function seller(place: Place, giver: number, parent: Instance)
 	root.Anchored = true
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	model.Name = "QuestSeller"
-	model:PivotTo(CFrame.lookAt(Vector3.new(spot.X, y, spot.Z), Vector3.new(spot.X, y, spot.Z) - place.side))
+	local stand = Vector3.new(spot.X, y, spot.Z)
+	model:PivotTo(CFrame.lookAt(stand, stand - place.dir - place.side * 0.8))
 	model.Parent = parent
 	local plate = Instance.new("BillboardGui")
 	plate.Size = UDim2.fromOffset(150, 26)
 	plate.StudsOffsetWorldSpace = Vector3.new(0, 4, 0)
 	plate.MaxDistance = 140
 	plate.LightInfluence = 0
+	plate.AlwaysOnTop = true -- (it was washed out against lit windows and the white van)
 	UiKit.Text({
 		Size = UDim2.fromScale(1, 1),
 		Text = QuestConfig.Givers[giver].name,
@@ -222,23 +226,67 @@ end
 
 -- (The light column over it is Nafis/Client/MapGui's, on the GPS target.)
 local function marker(at: Vector3, radius: number, color: Color3, parent: Instance)
+	-- A clean painted ring (a see-through disc showed its corners).
 	local disc = Instance.new("Part")
 	disc.Name = "Zone"
-	disc.Shape = Enum.PartType.Cylinder
 	disc.Anchored, disc.CanCollide, disc.CanQuery, disc.CanTouch, disc.CastShadow = true, false, false, false, false
-	disc.Size = Vector3.new(0.15, radius * 2, radius * 2)
-	disc.CFrame = CFrame.new(at + Vector3.new(0, 0.12, 0)) * CFrame.Angles(0, 0, math.rad(90))
-	disc.Color = color
-	disc.Material = Enum.Material.Neon
-	disc.Transparency = 0.93
+	disc.Size = Vector3.new(radius * 2, 0.05, radius * 2)
+	disc.CFrame = CFrame.new(at + Vector3.new(0, 0.4, 0))
+	disc.Transparency = 1
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Top
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 14
+	gui.LightInfluence = 0
+	gui.MaxDistance = 700
+	for _, ring in { { 0.96, 9, 0.15 }, { 0.86, 3, 0.55 } } do
+		local circle = frame({
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(ring[1], ring[1]),
+			BackgroundColor3 = color,
+			BackgroundTransparency = if ring[1] > 0.9 then 0.93 else 1,
+			Parent = gui,
+		})
+		round(circle, 0.5)
+		local line = Instance.new("UIStroke")
+		line.Color, line.Thickness, line.Transparency = color, ring[2], ring[3]
+		line.Parent = circle
+	end
+	gui.Parent = disc
 	disc.Parent = parent
 end
 
-local function dropScene()
-	if scene then
-		scene:Destroy()
-	end
+-- `keep`: the seller stays where they are until the player has driven off (they used to blink out
+-- beside the car the moment the last bag was in).
+local function dropScene(keep: boolean?)
+	local old = scene
 	scene, prompt, promptSpot, promptHeld, sceneKey = nil, nil, nil, false, ""
+	if not old then
+		return
+	end
+	local person = old:FindFirstChild("QuestSeller")
+	if not keep or not person or not person:IsA("Model") then
+		old:Destroy()
+		return
+	end
+	for _, child in old:GetChildren() do
+		if child ~= person then
+			child:Destroy()
+		end
+	end
+	task.spawn(function()
+		local at = person:GetPivot().Position
+		for _ = 1, QuestConfig.Van.LeaveAfter do
+			task.wait(1)
+			local car = Contract.GetPlayerCar(player)
+			local root = (car and car.PrimaryPart) or (player.Character and player.Character.PrimaryPart)
+			if not root or (root.Position - at).Magnitude > QuestConfig.Van.LeaveRange then
+				break
+			end
+		end
+		old:Destroy()
+	end)
 end
 
 -- Parked beside the van, the van itself is off screen: the prompt sits over the player's car then.
@@ -256,20 +304,15 @@ local function buildScene(view: View)
 	if key == sceneKey then
 		return
 	end
-	dropScene()
+	dropScene(true)
 	sceneKey = key
 	local folder = Instance.new("Folder")
 	folder.Name = "QuestScene"
 	scene = folder
 	if pickup or view.drop then
 		local place: Place = if pickup then view.pickup else view.drop
-		local van = JobBoard.BuildVan(
-			if pickup then "PICKUP" else "DROP-OFF",
-			if pickup then Color3.fromRGB(196, 190, 176) else nil
-		)
-		van.Name = "QuestVan"
-		van:PivotTo(CFrame.lookAt(place.at, place.at + place.dir))
-		van.Parent = folder
+		local base = JobBoard.VanSign(place.at, if pickup then "PICKUP" else "DROP-OFF")
+		base.Parent = folder
 		marker(
 			place.at,
 			if pickup then QuestConfig.Pickup.Range else QuestConfig.Dropoff.Range,
@@ -278,7 +321,6 @@ local function buildScene(view: View)
 		)
 		if pickup then
 			seller(place, view.giver, folder)
-			local base = van.PrimaryPart or van:FindFirstChildWhichIsA("BasePart", true)
 			local spot = Instance.new("Attachment")
 			spot.Parent = base
 			promptHome = place.at + Vector3.new(0, 5, 0)
@@ -1030,7 +1072,9 @@ function QuestClient.Start()
 	end
 
 	local function goalText(v: View): (string, Color3)
-		if v.phase == "Accepted" then
+		if v.phase == "Accepted" and v.wanted then
+			return "LOSE THE COPS FIRST", ArcadeKit.Red
+		elseif v.phase == "Accepted" then
 			return `MEET {string.upper(QuestConfig.Givers[v.giver].name)}`, ArcadeKit.Cyan
 		elseif v.phase == "Pickup" then
 			return if v.scenario == "Tipped" then "COPS COMING: HOLD OR GO" else "LOADING BAGS", ArcadeKit.Orange
@@ -1327,12 +1371,15 @@ function QuestClient.Start()
 			local fresh = typeof(a) == "table" and (mission == nil or mission.id ~= a.id)
 			mission = if typeof(a) == "table" then a else nil
 			if not mission then
-				dropScene()
+				dropScene(true)
 				track.Visible = false
 				return
 			end
 			buildScene(mission)
 			track.Visible = true
+			if prompt then
+				prompt.Enabled = not mission.wanted
+			end
 			if prompt and not promptHeld then
 				prompt.HoldDuration = mission.holdSeconds
 			end

@@ -2331,3 +2331,16 @@ Abdur asked for police that box you in, crash into you and block your path inste
 - Player attribute `PoliceTactic` (Chase / Form / Squeeze / Pin) is there for play tests.
 Rollback: ServerStorage.OldScripts `*_preTeamPolice_2026-12-23` (Police, CityPursuit, Config).
 Needs reply: no
+
+## 2026-12-24 06:54 UTC - Abdur's AI: people off the roads, smoother missions
+Abdur asked for no people on roads or freeways (crosswalks only), and for missions without glitches. Live in place v817, unpublished.
+Your files changed, please keep these:
+- `Server/PedestrianTemplates`: the PlayerGui folder is now a disabled ScreenGui with ResetOnSpawn off. The plain folder was deleted on respawn and the streets stayed empty.
+- `Server/Accidents`: no people or officer standing in freeway crash scenes (cars, cones and lights stay).
+- `Client/MapGui`: the target pillar fades when you are close.
+Mine:
+- `StreetNet.OnRoad` / `ClearWalk`: use them before placing anyone on foot. Walkers cross on painted stripes only.
+- `MapRebuild` stretches the 310 downtown `Intersection.Markings` to 72 studs, so the stripes lie between the kerbs as in your CityTraffic.
+- Quest and job vans are real solid server parts (tag `QuestVan`, workspace.Abdur.QuestVans). Cops spawn out of sight and roll to a stop instead of sinking.
+Rollback: ServerStorage.OldScripts `*_prePeopleOffRoads_2026-12-24` and `*_preSmoothMissions_2026-12-24`; also delete Quests/QuestVan.
+Needs reply: no

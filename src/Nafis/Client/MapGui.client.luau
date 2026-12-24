@@ -1241,6 +1241,12 @@ local function updateBeacon()
 		beacon.CFrame = CFrame.new(w.X, y + 150, w.Y)
 		beacon.Parent = workspace
 	end
+	-- It fades as you get there (Abdur 2026-12-24): up close it was a solid pillar over the van.
+	local camera = workspace.CurrentCamera
+	local gap = if camera then (camera.CFrame.Position - beacon.Position) * Vector3.new(1, 0, 1) else Vector3.zero
+	local near = math.clamp((gap.Magnitude - 110) / 340, 0, 1)
+	beacon.Transparency = 1 - 0.5 * near
+	beaconLabel.Enabled = gap.Magnitude > 150
 	beaconText.Text = if waypoint == jobTarget
 		then `▼  VAN  {distanceText(routeLeft)}`
 		else `▼  {distanceText(routeLeft)}`

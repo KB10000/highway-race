@@ -13,6 +13,7 @@ local TextChatService = game:GetService("TextChatService")
 local UiKit = require(script.Parent.UiKit)
 local Townsfolk = require(game:GetService("ReplicatedStorage"):WaitForChild("Abdur"):WaitForChild("Townsfolk"))
 local Quality = require(game:GetService("ReplicatedStorage"):WaitForChild("Abdur"):WaitForChild("Quality"))
+local StreetNet = require(game:GetService("ReplicatedStorage"):WaitForChild("Abdur"):WaitForChild("StreetNet"))
 
 local CityHangouts = {}
 
@@ -184,7 +185,7 @@ function CityHangouts.Start()
 				local distance = (spot.WorldPosition - focus).Magnitude
 				if distance <= radius then
 					local kind = if spot.Name == "Bouncer" then "Bouncer" else spot:GetAttribute("Spot") or "Bench"
-					if spot.Name ~= "Door" and chosen(spot, kind) then
+					if spot.Name ~= "Door" and chosen(spot, kind) and not StreetNet.OnRoad(spot.WorldPosition) then
 						table.insert(candidates, { spot = spot, kind = kind, distance = distance })
 					end
 				end
