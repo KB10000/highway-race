@@ -72,7 +72,7 @@ local Clips: { [string]: { length: number, at: (number, number, number, any) -> 
 		return { right = bump(t, 0, 0.14, 0.24, 0.3), rightX = 1, rightZ = bump(t, 0.14, 0.06, 0.16, 0.1), pitch = -10 * bump(t, 0, 0.1, 0.1, 0.12) + 5 * a, lean = 8 * a * k, wide = 0.7 * a, stretch = 0.35 * a, smile = 0.5 * a, press = 0.5 * bump(t, 0, 0.08, 0.14, 0.1) }
 	end },
 	press = { length = 1.1, at = function(t) -- the hand goes to the button and waits there
-		return { right = bump(t, 0, 0.2, 0.75, 0.15), rightX = 1, rightZ = bump(t, 0.68, 0.07, 0.2, 0.1), press = 0.6, frown = 0.4 }
+		return { right = bump(t, 0, 0.2, 0.75, 0.15), rightX = 1, rightZ = 1.9 * bump(t, 0.5, 0.07, 0.42, 0.1), press = 0.6, frown = 0.4 }
 	end },
 	-- Left, right, behind: is there any way out?
 	search = { length = 2.7, at = function(t, side)
@@ -667,7 +667,7 @@ function RigDriver.Update(self: any, dt: number)
 		-- Somewhere else: the shifter, the N2O button (with the inside edge of the hand, so it stays in sight), up against the light, into the lap.
 		local other: Vector3
 		if sign > 0 then
-			other = if now.rightY < -0.4 then D.Lap * V3(1, 1, 1) + V3(0.42, 0, 0) elseif now.rightX > 0.4 then wheelTurn * (D.Nitro - hub) + axis * (0.4 - 0.14 * now.rightZ) + V3(0.27 - 0.08 * now.rightZ, -0.1, 0) else D.Shifter
+			other = if now.rightY < -0.4 then D.Lap * V3(1, 1, 1) + V3(0.42, 0, 0) elseif now.rightX > 0.4 then wheelTurn * (D.Nitro - hub) + axis * (0.4 - 0.14 * now.rightZ) + V3(0.27 - 0.15 * now.rightZ, -0.1, 0) else D.Shifter
 		else
 			other = if now.leftY > 0.3 then head * V3(-0.12, 0.28, -0.78 * (if s < 0.6 then 0.8 else 1)) else D.Lap - V3(0.42, 0, 0)
 		end

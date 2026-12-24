@@ -476,6 +476,17 @@ function Film.Run(ctx: any): any
 	film:Cue(35.45, function()
 		ctx.act("press")
 	end)
+	film:Cue(36.16, function() -- it lands: the button flares under the hand, and then the engine answers
+		local button = car:FindFirstChild("NitroButton", true)
+		if button and button:IsA("BasePart") then
+			local flare = Instance.new("Highlight")
+			flare.Name, flare.FillColor, flare.OutlineColor = "FilmFlare", Color3.fromRGB(255, 70, 45), Color3.fromRGB(255, 190, 150)
+			flare.FillTransparency, flare.OutlineTransparency, flare.DepthMode = 0.35, 0, Enum.HighlightDepthMode.Occluded
+			flare.Adornee = button
+			flare.Parent = button
+			game:GetService("Debris"):AddItem(flare, 0.4)
+		end
+	end)
 	film:Cue(18.9, function()
 		ctx.say("He's not slowing down.", "2")
 	end)
