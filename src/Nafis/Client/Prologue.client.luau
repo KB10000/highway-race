@@ -572,7 +572,7 @@ local function play()
 				hudOn = on
 			end,
 			say = function(line: string, voice: string?)
-				screen:Radio(line, score:Radio(line, voice) + 1)
+				screen:Radio(line, score:Radio(line, voice) + 0.2)
 			end,
 			fillNitro = function()
 				tank = 1

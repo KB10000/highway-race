@@ -200,6 +200,7 @@ function Film.Run(ctx: any): any
 		mist[i].Color = ColorSequence.new(Color3.fromRGB(96, 112, 150))
 	end
 	local pulse = haze(holder(P(flyS - 420, 0, 10)), 120, 0.35, 0.5, 1)
+	local chase = haze(holder(P(0, 0, 5)), 46, 0.45, 0.42, 1)
 	local grit = {}
 	for i = 1, 16 do
 		local g = Instance.new("Part")
@@ -227,10 +228,20 @@ function Film.Run(ctx: any): any
 		omen:Destroy()
 	end, true)
 	-- The city. High, slow, a lit road running into it.
-	film:Shot(0, function(u, t)
+	-- (Round 1 with NafisGPT: three dark seconds without a subject. Now the chase is in it from the first
+	-- light: one pair of headlamps, and red and blue running after it.)
+	film:Shot(0, function(u, t, w)
 		skyline:Stream(t)
 		local k = u * u * (3 - 2 * u)
-		return { eye = P(250 + 190 * k, -96 + 62 * k, 210 - 128 * k), look = P(1500, 420 - 200 * k, 150 - 96 * k), fov = 62 - 8 * k, shake = 0.2, light = 0 }
+		local s = zedS(w)
+		local beat = math.floor(t * (if ctx.steady then 1.2 else 3.4))
+		if beat ~= lastPulse then -- their light runs over the road between them
+			lastPulse = beat
+			chase.Color = ColorSequence.new(if beat % 2 == 0 then Color3.fromRGB(255, 26, 34) else Color3.fromRGB(30, 70, 255))
+			chase.Parent.Position = P(s - 150, 4, 5)
+			chase:Emit(2)
+		end
+		return { eye = P(s - 262 + 40 * k, -46 + 30 * k, 66 - 36 * k), look = P(s + 60 - 30 * k, 26 - 20 * k, 12 - 8 * k), fov = 56 - 10 * k, shake = 0.25, light = 0 }
 	end)
 	-- Inches off the asphalt.
 	film:Shot(3.9, function(_u, t, w)
@@ -248,17 +259,15 @@ function Film.Run(ctx: any): any
 	end)
 	-- The beast.
 	film:Shot(10, function(u, _t, w)
-		-- Over the bonnet and up to the glass: who is driving this thing.
-		return { eye = cabin(-0.1 - 0.9 * u, 4.95 - 0.25 * u, -8 + 3.9 * u), look = cabin(-1.38, 3.72, 0.6), fov = 32 - 5 * u, shake = 0.12, sun = 18, amb = 3.6, hour = 5 }
-	end, { face = true, glass = true })
+		-- Low off its front corner, backing away in front of it, all of them in the picture behind. (Who is
+		-- driving comes from inside, a moment later: from out here a hat or a mirror hides any face.)
+		return { eye = Z(w, 19 - 3.5 * u, 8.6 - 2.2 * u, 1.35 + 0.5 * u), look = Z(w, -9, -1.5 + 1.5 * u, 2.7), fov = 40 - 5 * u, shake = 0.3, roll = -2.5 * (1 - u), blur = 0.15, focus = 17 }
+	end)
 	film:Shot(11.45, function(u) -- the hand, the gear
 		return { eye = cabin(1.25 - 0.1 * u, 3.7, 0.35), look = cabin(-0.3, 2.8, -0.1), fov = 56, shake = 0.06, amb = 2.4 }
 	end, { inside = true, face = true })
-	film:Shot(12, function() -- the foot
-		return { eye = cabin(-1.62, 2.5, -1.25), look = cabin(-1.13, 1.55, -2.45), fov = 66, shake = 0.05, amb = 14 }
-	end, { inside = true, face = true })
-	film:Shot(12.45, function(u)
-		return { eye = cabin(-1.5, 3.86 - 0.05 * u, -0.72 + 0.05 * u), look = cabin(-1.5, 3.52, -1.5), fov = 42, shake = 0.03 }
+	film:Shot(11.95, function(u) -- what the eyes went to: the mirror is full of them
+		return { eye = cabin(-0.75, 4.42, 0.85 - 0.12 * u), look = cabin(-0.05, 4.56, -0.4), fov = 34 - 6 * u, shake = 0.04 }
 	end, { inside = true })
 	film:Shot(13, function(u, _t, w)
 		return { eye = Z(w, -15 + u, 4.6, 1.3), look = Z(w, -7, 0.6, 1.6), fov = 46, shake = 0.35, blur = 0.35, focus = 9 }
@@ -279,7 +288,7 @@ function Film.Run(ctx: any): any
 	-- Their light finds the driver's face; the mirror; the road again.
 	film:Shot(17.85, function(u)
 		-- (low, through the ring of the wheel: under a fringe or a brim this is where the face is)
-		return { eye = cabin(-0.96 - 0.04 * u, 3.5, -0.62), look = cabin(-1.42, 3.78, 0.72), fov = 62 - 4 * u, shake = 0.03, sun = 18, amb = 3.4, hour = 5, tint = 0.6 }
+		return { eye = cabin(-0.96 - 0.04 * u, 3.5, -0.62), look = cabin(-1.42, 3.78, 0.72), fov = 62 - 5 * u, shake = 0.03, sun = 18, amb = 3.4, hour = 5, tint = 0.6 }
 	end, { inside = true, face = true })
 	-- Over the shoulder: the gap, and the hands closing on the wheel.
 	film:Shot(19.1, function(u)
@@ -305,15 +314,16 @@ function Film.Run(ctx: any): any
 		return { eye = Z(w, 25 + 10 * u, 3 - 5 * u, 1.7), look = Z(w, 0, 0, 2.6), fov = 48 + 10 * u, shake = 0.55 }
 	end)
 	film:Shot(25, function(u) -- through. One breath, and back to work
-		return { eye = cabin(-1.0, 3.5 + 0.03 * u, -0.6), look = cabin(-1.42, 3.76, 0.72), fov = 60 + 3 * u, shake = 0.07, sun = 18, amb = 3.4, hour = 5, tint = 0.35 }
+		-- (from the empty seat, in profile, the road rushing by behind: not the same picture a third time)
+		return { eye = cabin(1.05, 3.86, -0.15 + 0.12 * u), look = cabin(-1.42, 3.82, 0.45), fov = 40 - 2 * u, shake = 0.07, sun = 18, amb = 3.4, hour = 5, tint = 0.35 }
 	end, { inside = true, face = true })
 	film:Shot(25.9, function(_u, t, w) -- from the bridge, long lens, then under our feet
 		local past = math.clamp((t - 26.45) / 0.5, 0, 1)
 		return { eye = P(bridge - 27, 3, 30), look = P(math.min(zedS(w), bridge - 33), zedX(w), 2), fov = 24 + 34 * past, shake = 0.2 }
 	end)
 	local wallS = zedS(W(27.75))
-	film:Shot(27, function(_u, _t, w) -- bolted to the barrier
-		return { eye = P(wallS, 35.8, 2.7), look = P(zedS(w), zedX(w), 2.2), fov = 50, shake = 0.1 }
+	film:Shot(26.7, function(_u, t, w) -- bolted to the barrier (before the road under the bridge is empty)
+		return { eye = P(wallS, 35.8, 2.7), look = P(zedS(w), zedX(w), 2.2), fov = 21 + 31 * math.clamp((t - 27.1) / 0.6, 0, 1) ^ 2, shake = 0.1 }
 	end)
 	film:Shot(28.4, function(u, _t, w) -- on the exhaust, looking at them
 		return { eye = Z(w, -8.2, 3.9, 1.35), look = Z(w, -42, -1 - 2 * u, 2.6), fov = 70, shake = 0.4 }
@@ -338,7 +348,8 @@ function Film.Run(ctx: any): any
 	end, { inside = true })
 	film:Shot(35.4, function(u)
 		-- From the other side of the wheel: the button in the clear, the hand coming in from the right.
-		return { eye = cabin(-1.86 + 0.06 * u, 3.8 - 0.04 * u, 0.3 - 0.1 * u), look = cabin(-1.0, 3.26, -0.33), fov = 44 - 6 * u, shake = 0.02, amb = 5.5 }
+		-- Tight on the button: any arm, thin or square, is only an edge of the frame until it strikes.
+		return { eye = cabin(-1.86 + 0.06 * u, 3.8 - 0.04 * u, 0.3 - 0.1 * u), look = cabin(-1.12, 3.26, -0.49), fov = 23 - 4 * u, shake = 0.02, amb = 5.5 }
 	end, { inside = true, face = true })
 	-- One move, no cuts, all the way into the player's hands.
 	film:Shot(36.5, function(u, _t, w)
@@ -371,8 +382,10 @@ function Film.Run(ctx: any): any
 	film:Cue(1.5, function()
 		ctx.say("Dispatch, we've got a vehicle approaching at excessive speed.", "2")
 	end)
+	film:Cue(0.1, function()
+		ctx.lamps = 1 -- headlights first, from the first picture on
+	end)
 	film:Cue(3.9, function()
-		ctx.lamps = 1 -- it comes at us out of the dark: headlights first
 		score:Loop("city", 0.12, 0.2)
 		score:Loop("wind", 0.4, 0.2)
 	end)
@@ -417,25 +430,10 @@ function Film.Run(ctx: any): any
 		if ctx.driver then
 			ctx.driver.nerve = 0.05
 		end
+	end)
+	film:Cue(10.75, function() -- the eyes go up; the next but one shot is what they see
 		ctx.act("mirror", nil, 0.8)
 	end)
-	film:Cue(11.97, function()
-		if ctx.driver then
-			ctx.expose(1.5) -- black shoes on a black floor
-			ctx.driver.foot = 0
-		end
-	end)
-	film:Cue(12.12, function()
-		if ctx.driver then
-			ctx.driver.foot = 1.5
-		end
-	end)
-	film:Cue(12.43, function()
-		ctx.expose(0.55)
-		if ctx.driver then
-			ctx.driver.foot = nil
-		end
-	end, true)
 	film:Cue(18, function()
 		ctx.act("mirror")
 		ctx.mood({ focus = 0.8, relief = 0, fear = 0.1 })
@@ -451,6 +449,12 @@ function Film.Run(ctx: any): any
 		end
 		ctx.mood({ focus = 1, fear = 0.15 })
 	end)
+	film:Cue(21.35, function()
+		ctx.expose(0.12) -- white steel either side, a lamp's length away: close the lens down
+	end)
+	film:Cue(22.75, function()
+		ctx.expose(0.55)
+	end, true)
 	film:Cue(21.4, function()
 		ctx.act("glance", -1, 0.35)
 	end)

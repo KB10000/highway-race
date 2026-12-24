@@ -100,6 +100,17 @@ function Alone.Start(mine: Model, folder: Instance): () -> ()
 			end))
 		end
 	end
+	-- The quest boards: a lit sign with a job on it has no place in a chase. (Streamed in and out, so
+	-- by name wherever they turn up; they come back with everything else.)
+	local boards = workspace:FindFirstChild("QuestBoards", true)
+	if boards then
+		for _, c in boards:GetChildren() do
+			take(c)
+		end
+		listen(boards.ChildAdded:Connect(function(c)
+			task.defer(take, c)
+		end))
+	end
 	local function other(car: Instance)
 		if car ~= mine then
 			table.insert(undo, Alone.Ghost(car))
