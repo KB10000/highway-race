@@ -410,7 +410,9 @@ function Film.Run(ctx: any): any
 		end)
 	end
 	-- The driver's part.
+	ctx.hush(true) -- not a word before the police are there
 	film:Cue(10.05, function() -- (9.9 would fall in what was cut)
+		ctx.hush(false)
 		ctx.mood({ focus = 0.35, relief = 0.15, fear = 0 }) -- has done this before
 		if ctx.driver then
 			ctx.driver.nerve = 0.05

@@ -19,6 +19,7 @@ Score.Tracks = { -- asset ids; "" = not uploaded yet
 local LAYERS = { { 1, 0, 0, 0, 0 }, { 0.9, 0.9, 0, 0, 0 }, { 0.8, 1, 1.05, 0, 0 }, { 0.65, 1, 1, 1.15, 0 }, { 0.5, 1, 0.9, 1.1, 1.35 } }
 local LOOPED = { pursuit1 = true, pursuit2 = true, pursuit3 = true, pursuit4 = true, pursuit5 = true, garage = true }
 local MUSIC = 0.8
+local LEVEL = 2.8 -- the whole film against the game around it (measured in a recording, 2026-12-24: at 1 the car buried it by 16 dB)
 local SHEET: { [string]: { number } } = {
 	whoosh_fast = { 0.000, 0.800 }, whoosh_big = { 1.050, 2.550 }, whoosh_soft = { 2.800, 3.800 }, title = { 4.050, 13.250 },
 	impact = { 13.500, 19.300 }, tag = { 19.550, 25.750 }, freeze = { 26.000, 28.050 }, resume = { 28.300, 29.520 },
@@ -42,7 +43,7 @@ end
 
 function Score.new()
 	local group = Instance.new("SoundGroup")
-	group.Name, group.Volume, group.Parent = "CinemaScore", 1, SoundService
+	group.Name, group.Volume, group.Parent = "CinemaScore", LEVEL, SoundService
 	local music = Instance.new("SoundGroup")
 	music.Name, music.Volume, music.Parent = "Music", MUSIC, group
 	local eq = Instance.new("EqualizerSoundEffect") -- under water: freezes, slow motion, capture

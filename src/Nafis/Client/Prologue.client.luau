@@ -57,7 +57,7 @@ local PAINTS: { [string]: { gain: number?, body: Color3, rims: Color3?, calipers
 }
 local HERO_VOICE: { [string]: any } = {
 	-- (the v5 recordings are already balanced: only a touch on top)
-	SndLoud = 1, SndRaw = 0.45, SndPops = 0, SndRange = 900, SndBass = 2, SndMid = 1, SndTreble = 1, SndClimb = 0, TuneTurbo = 3,
+	SndLoud = 0.2, SndRaw = 0.2, SndPops = 0, SndRange = 900, SndBass = 2, SndMid = 1, SndTreble = 1, SndClimb = 0, TuneTurbo = 3,
 	-- Anti-lag cracks with a flame, now and then: never on every lift or shift.
 	PopPattern = "Clean", PopEvery = 8, FlameColor = "Classic", FlameLength = 0.45, FlameSize = 0.4, FlameTrigger = "Bangs",
 }
@@ -70,6 +70,7 @@ local KEEP = { Opening = true, DriveControls = true, TouchGui = true, RigMirror 
 local function loanerCar(car: Instance)
 	local owner = car:GetAttribute(Contract.Attributes.OwnerUserId)
 	if owner == player.UserId then
+		car:SetAttribute("SndTrial", true) -- the new recordings (EngineBanks.Trial): before the tag, so its sound is built with them
 		car:SetAttribute("VehicleId", car:GetAttribute("LoanerId"))
 		CollectionService:AddTag(car, Contract.Tags.PlayerCar)
 		return
@@ -377,7 +378,6 @@ local function play()
 		for name, value in HERO_VOICE do
 			car:SetAttribute(name, value)
 		end
-		car:SetAttribute("SndTrial", true) -- the new recordings (EngineBanks.Trial), here only
 
 		-- What the light strips would throw on the trim: black leather needs something to shine in.
 		local cabinGlow: { PointLight } = {}
@@ -775,6 +775,7 @@ local function play()
 		Film.Run(ctx)
 		watching = false
 		ctx.driving = true
+		voice.hush = false -- (also after a skipped film)
 		local closeTab = SideTab.Open(screen.gui, ctx.nextView)
 		table.insert(undo, closeTab)
 		player:SetAttribute("PreferredCameraMode", "")
