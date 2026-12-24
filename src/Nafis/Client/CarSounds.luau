@@ -31,6 +31,7 @@ local CarSounds = {}
 local AI_RANGE = 220 -- AI engines run only this close to the camera
 local AI_VOLUME = 0.45 -- AI engines relative to a player car
 local LOUD_DB = 16 -- dB a fully straight-piped car (SndLoud = 1) adds over stock
+local CABIN_VIEWS: { [any]: boolean } = { FirstPerson = true, Dashboard = true }
 local POP_GAIN = 2.5 -- pops / bangs / pop-tune cracks over the engine (Nafis: "very loud")
 -- Player engines fade over distance like a real loud car: full volume out to this many studs
 -- (more with a loud exhaust), then InverseTapered down to SndRange. Was a flat 15 studs, so a
@@ -125,6 +126,8 @@ type EngineState = {
 	popUntil: number?, -- pop tune: os.clock() until which the overrun map keeps firing
 	popNext: number?, -- pop tune: os.clock() of the next crack
 	popHeat: number?, -- pop tune: 0.5..1.3, how hard the last lift was (rpm when lifting)
+	popLeft: number?, -- "Burst": cracks still to come in this run of 4 to 7
+	cabin: number?, -- 0..1: heard from the driver's seat
 	nextRev: number?, -- os.clock() of the next "rev" noise event (NoiseEvents)
 	engineOff: boolean?, -- last seen EngineOff (nil until first seen)
 	range: number, -- bank mode: RollOffMaxDistance applied to the layers (from SndRange)
@@ -663,7 +666,7 @@ local function stockInduction(
 	local rate = if boostTarget > state.boost then 1.6 + 0.3 * stages else 6
 	state.boost += (boostTarget - state.boost) * math.min(rate * dt, 1)
 	whine.PlaybackSpeed = if sampled then 0.75 + 0.45 * state.boost else 3.2 + 2.2 * state.boost
-	whine.Volume = (if sampled then 0.32 else 0.16) * state.boost * stageGain
+	whine.Volume = (if sampled then 0.32 else 0.16) * state.boost * stageGain * (1 + 0.8 * (state.cabin or 0))
 	local gear = gearOf(car, isMine)
 	local shifted = state.lastGear ~= nil and gear ~= state.lastGear and throttle > 0.5
 	if (lifted or shifted) and state.boost > 0.45 then
@@ -741,6 +744,28 @@ local function popTune(
 		return
 	end
 	if now < (state.popNext or 0) then
+		return
+	end
+	if pattern == "Burst" then
+		-- Runs of four to seven, 40 to 70 ms apart, a breath, and perhaps another (Nafis's reference).
+		local left = state.popLeft or 0
+		if liftedNow or left <= 0 then
+			left = math.random(4, 7)
+		end
+		left -= 1
+		state.popLeft = left
+		local shared, hot = EngineBanks.Shared, state.popHeat or 1
+		local vol = (0.45 + 0.75 * aggr) * (0.65 + math.random() * 0.6) * POP_GAIN * volumeScale * hot
+		if bank and hasId(bank.Pops) then
+			-- One crack out of the recording, a different one each time.
+			local from, long = bank.Pops[1], bank.Pops[2] - bank.Pops[1]
+			local at = from + math.random() * math.max(long - 0.16, 0)
+			playRegion(bank, { at, math.min(at + 0.16, bank.Pops[2]) }, vol, state.body, 0.82 + math.random() * 0.3)
+		elseif hasId(shared.CutPop) then
+			playRegion(shared, shared.CutPop, vol, state.body, 0.8 + math.random() * 0.3)
+		end
+		state.popNext = now + (if left > 0 then 0.04 + math.random() * 0.03 else 0.28 + math.random() * 0.5 / math.max(aggr, 0.2))
+		NoiseEvents.Emit({ car = car, position = state.body.Position, kind = "pop", loudness = math.clamp(0.4 + 0.5 * hot * math.random(), 0.2, 1) })
 		return
 	end
 	local rate = (
@@ -878,7 +903,7 @@ local function updateBank(
 		elseif kind == "intake" then
 			-- Induction roar under heavy throttle, climbing with rpm.
 			sound.PlaybackSpeed = math.clamp(0.75 + 0.6 * rpm / redline, 0.7, 1.4)
-			sound.Volume = layer.volume * 0.4 * onLoad * math.clamp(rpm / redline, 0.3, 1)
+			sound.Volume = layer.volume * 0.4 * onLoad * math.clamp(rpm / redline, 0.3, 1) * (1 + 0.9 * (state.cabin or 0))
 		elseif kind == "tick" then
 			-- Valvetrain tick, only audible around idle.
 			sound.Volume = layer.volume * 0.18 * (1 - math.clamp((rpm - idleRpm) / 1200, 0, 1))
@@ -945,6 +970,12 @@ local function updateBank(
 				else shared.ShiftAuto
 			if hasId(region) then
 				playRegion(shared, region, (if box == "Auto" then 0.25 else 0.45) * volumeScale, state.body, 1)
+			end
+			-- One deep bang on a flat-out upshift (SndShiftBang = how likely, 0..1).
+			local bang = tonumber(car:GetAttribute("SndShiftBang")) or 0
+			if bang > 0 and throttle > 0.7 and ratio > 0.45 and hasId(bank.Backfire) and math.random() < bang then
+				playRegion(bank, bank.Backfire, (0.55 + 0.35 * math.random()) * POP_GAIN * volumeScale, state.body, 0.78 + math.random() * 0.16)
+				NoiseEvents.Emit({ car = car, position = state.body.Position, kind = "bang", loudness = 0.9 })
 			end
 			-- Ignition-cut pop on a flat-out DCT upshift (more often when the car crackles).
 			if box == "DCT" and throttle > 0.8 and hasId(shared.CutPop) and math.random() < 0.35 + popChance then
@@ -1068,10 +1099,16 @@ local function updateEngine(state: EngineState, dt: number, camPos: Vector3, min
 	-- (Nafis 2026-11-26: "the mods did NOTHING", "should be breaking decibels").
 	load *= 10 ^ (LOUD_DB * math.sqrt(sndLoud) / 20)
 	local raw = math.sqrt(sndRaw)
+	-- A car's own voice in dB (SndBass / SndMid / SndTreble), and from the driver's seat the exhaust
+	-- behind the glass: deeper, rounder, with the intake and the turbos in front of it.
+	local cabin = car == mine and CABIN_VIEWS[player:GetAttribute("CarView")] == true and workspace.CurrentCamera ~= nil
+		and (workspace.CurrentCamera.CFrame.Position - state.body.Position).Magnitude < 9
+	state.cabin = (state.cabin or 0) + ((if cabin then 1 else 0) - (state.cabin or 0)) * math.min(dt * 8, 1)
+	local inside = state.cabin :: number
 	for _, eq in state.tuneEqs do
-		eq.LowGain = 7 * raw
-		eq.MidGain = -3 * raw
-		eq.HighGain = 11 * raw
+		eq.LowGain = math.min(7 * raw + (tonumber(car:GetAttribute("SndBass")) or 0) + 1.5 * inside, 10)
+		eq.MidGain = -3 * raw + (tonumber(car:GetAttribute("SndMid")) or 0) - 1.5 * inside
+		eq.HighGain = math.min(11 * raw + (tonumber(car:GetAttribute("SndTreble")) or 0) - 6 * inside, 10)
 	end
 	-- Screaming revs (high rpm on throttle, neutral revs included) are a "rev" noise for the
 	-- people on the street; a loud exhaust carries further and scares more of them.

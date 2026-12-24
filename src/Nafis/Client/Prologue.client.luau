@@ -54,6 +54,11 @@ local PAINTS: { [string]: { gain: number?, body: Color3, rims: Color3?, calipers
 	grey = { gain = 1.9, body = Color3.fromRGB(108, 112, 117), rims = DARK_RIMS, calipers = RED_CALIPERS },
 	silver = { gain = 1.3, body = Color3.fromRGB(136, 140, 148), rims = DARK_RIMS, calipers = RED_CALIPERS },
 }
+local HERO_VOICE: { [string]: any } = {
+	SndLoud = 0.5, SndRaw = 0.18, SndPops = 0.45, SndRange = 900, SndBass = 4, SndMid = 2, SndTreble = 3, SndShiftBang = 0.7, TuneTurbo = 2,
+	PopPattern = "Burst", PopAggr = 0.7, PopDuration = 1.3, PopMinRpm = 0.35, PopMaxRpm = 1,
+	FlameColor = Color3.fromRGB(255, 150, 70), FlameLength = 1, FlameSize = 1, FlameTrigger = "All", -- every pop heard is a flame seen
+}
 local KEEP = { Opening = true, DriveControls = true, TouchGui = true, RigMirror = true, ContextActionGui = true }
 
 -- The loaner comes tagged "LoanerCar" and without a VehicleId: the server's scoring, police and
@@ -350,6 +355,12 @@ local function play()
 			table.insert(undo, function()
 				watch:Disconnect()
 			end)
+		end
+
+		-- Its voice (Nafis, 2026-12-24): a fully built twin-turbo V6. The loaner comes from the server with
+		-- a stock exhaust, which nobody could hear over the music. On this client only.
+		for name, value in HERO_VOICE do
+			car:SetAttribute(name, value)
 		end
 
 		-- What the light strips would throw on the trim: black leather needs something to shine in.
