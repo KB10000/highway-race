@@ -104,7 +104,10 @@ function Cops.Step(self: any, dt: number)
 			end
 		end
 	end
-	local stars = math.clamp(math.floor(1.5 + (ctx.heat or 0) * 5), 1, 7)
+	local stars = math.clamp(math.floor(1.3 + (ctx.heat or 0) * 5), 1, 7)
+	-- A first chase has to be winnable long enough to become one: for the first three quarters of a minute
+	-- they hit less often and a block slows you down without stopping you.
+	local mercy = math.clamp(1 - (now - (self.began or now)) / 45, 0, 1)
 	local slow = ctx.trapped == true
 	local roomRight, roomLeft = half + me.halfWidth - where.x, half + me.halfWidth + where.x
 	local open = if roomRight > roomLeft then 1 else -1
@@ -133,7 +136,8 @@ function Cops.Step(self: any, dt: number)
 	end
 	if hunting and not self.hunted then -- a moment to find out that nobody is helping any more
 		self.hunted = true
-		self.tactic = Tactics.new(now + 7)
+		self.tactic = Tactics.new(now + 12)
+		self.began = now
 		tactic = self.tactic
 		for _, mind in self.minds do
 			mind.nextAttempt = now + self.random:NextNumber(4, 9)
@@ -145,6 +149,10 @@ function Cops.Step(self: any, dt: number)
 		end
 		local was = tactic.phase
 		Tactics.step(T, tactic, now, stars, #team, placed, front, slow, ps)
+		if tactic.phase == "Squeeze" and mercy > 0 and now - tactic.since > 3.4 then
+			self.tactic = Tactics.new(now + 6) -- lets go again
+			tactic = self.tactic
+		end
 		if tactic.phase ~= was and tactic.phase ~= "Chase" then
 			fill()
 		end
@@ -152,7 +160,7 @@ function Cops.Step(self: any, dt: number)
 		self.tactic = Tactics.new(now)
 		tactic = self.tactic
 	end
-	local hold = if tactic.phase == "Squeeze" then Tactics.boxSpeed(T, tactic, now) elseif tactic.phase == "Pin" then math.max(ps * 0.5, 0) else math.huge
+	local hold = if tactic.phase == "Squeeze" then math.max(Tactics.boxSpeed(T, tactic, now), (45 + 50 * mercy) * studs) elseif tactic.phase == "Pin" then math.max(ps * 0.5, 0) else math.huge
 
 	---------------------------------------------------------------- each of them
 	for _, cop in ctx.cops do
@@ -176,7 +184,7 @@ function Cops.Step(self: any, dt: number)
 			end
 		elseif mind.mode ~= "Tail" and (now > mind.untilT or slot or not hunting or mind.touchedAt and now - mind.touchedAt > 0.3) then
 			mind.mode = "Tail"
-			mind.nextAttempt = now + self.random:NextNumber(3.5, 7.5) - 2 * (ctx.heat or 0)
+			mind.nextAttempt = now + self.random:NextNumber(3.5, 7.5) - 2 * (ctx.heat or 0) + 5 * mercy
 		end
 		local aimX, aimY
 		if slot then

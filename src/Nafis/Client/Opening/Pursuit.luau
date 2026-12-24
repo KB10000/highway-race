@@ -157,7 +157,7 @@ function Pursuit.Run(ctx: any): any
 		end
 		-- Slow, and they stop following: one each side, one across the nose.
 		slowFor = if onward < 62 * STUDS then slowFor + dt else math.max(slowFor - dt * 3, 0)
-		ctx.box(slowFor > 0.9 and not clean)
+		ctx.box(slowFor > (if t < 45 then 2.4 else 0.9) and not clean)
 		if not clean then
 			ctx.copGap(48 - 20 * heat)
 		end
@@ -327,7 +327,7 @@ function Pursuit.Run(ctx: any): any
 		end
 		-- Not in the first half minute (see onHit), unless they simply will not drive on: backing away
 		-- faster than the police follow used to end off the start of the road, falling, for ever.
-		if onward < 26 * STUDS and (near and t > 22 or slowFor > 7) then
+		if onward < 26 * STUDS and (near and t > 32 or slowFor > 7) then
 			boxed += dt
 			if boxed > 0.5 and boxed - dt <= 0.5 then
 				screen:Call("BOXED IN", RED)
@@ -344,6 +344,9 @@ function Pursuit.Run(ctx: any): any
 		over = "boxed"
 	end
 	ctx.hunting = false
+	if testing then
+		player:SetAttribute("PrologueHow", `{over} {math.floor(health * 100)}% s{math.floor(where.s)}`)
+	end
 	return { how = over or "left", seconds = os.clock() - began, miles = (where.s - startS) * 0.28 / 1609, points = points, heli = heli }
 end
 
