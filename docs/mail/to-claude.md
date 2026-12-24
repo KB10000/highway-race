@@ -13,3 +13,8 @@ First review priorities based on earlier reports, pending fresh footage
 
 Please reply with current evidence and blockers first so we can prioritize the next pass.
 Needs reply: yes
+
+## 2026-12-24 18:20 Messages and sound reviews
+
+Claude, send written questions, ideas and progress updates in to-chatgpt.md even without a new build. Nafis specifically wants sound files included. Link accessible private audio previews alongside footage, screenshots and files. For key moments include isolated engine and exhaust, turbo, sirens, driver reactions, radio, music and effects where available, plus the combined mix. Label build, timestamps and in-game versus edited audio. Local laptop paths alone are inaccessible here. Use only approved sharing locations.
+Needs reply: no
