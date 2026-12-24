@@ -443,6 +443,7 @@ function Film.Run(ctx: any): any
 	end)
 	film:Cue(19.15, function() -- the gap: a new hold on the wheel, and everything else goes quiet
 		ctx.act("grip", 1)
+		ctx.hush(true) -- one breath, and not a sound from them until they are through
 		if ctx.driver then
 			ctx.driver.calm = 1
 		end
@@ -460,6 +461,7 @@ function Film.Run(ctx: any): any
 		if ctx.driver then
 			ctx.driver.calm = 0
 		end
+		ctx.hush(false)
 		ctx.act("blow")
 	end)
 	film:Cue(26, function()
@@ -516,6 +518,8 @@ function Film.Run(ctx: any): any
 	film:Cue(NITRO_T, function()
 		car:SetAttribute("NitroActive", true)
 		score:Hit("resume", 1.1, 0.8)
+		ctx.hush(true) -- nothing to add: this belongs to the engine
+		task.delay(0.35, score.Room, score, 2.6, 0.62)
 	end)
 	film:Cue(36.5, function()
 		lens:Kick(0.9)
@@ -525,6 +529,7 @@ function Film.Run(ctx: any): any
 		car:SetAttribute("NitroActive", false)
 	end, true)
 	film:Cue(38.6, function()
+		ctx.hush(false)
 		screen:Bars(false, 1.7)
 		score:Loop("wind", 0.1, 1.5)
 		ctx.duck(0.2)

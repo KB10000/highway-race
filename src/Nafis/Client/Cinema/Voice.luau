@@ -1,10 +1,10 @@
 --!strict
 -- The driver's voice: breaths, grunts and a few words under their breath, a man's or a woman's.
 -- It speaks because the acting asked for it (RigDriver.heard), so sound and body always agree, and it
--- keeps quiet more often than not. Roblox does not tell a game who is playing, so the avatar decides
--- to begin with and the player can change it on the screen (DriverVoice: "Male", "Female", "Off").
+-- keeps quiet more often than not. Whose voice it is, is the player's own choice and nobody else's
+-- (DriverVoice: "Male", "Female", "Off"; asked once while the film opens, saved, changeable any time).
 -- Our own recordings, made with ElevenLabs (audio-lab/driver_voice).
-local MarketplaceService = game:GetService("MarketplaceService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Voice = {}
 Voice.__index = Voice
@@ -67,6 +67,7 @@ Voice.Sheets = { -- "" = not uploaded yet: silent
 local SAYS: { [string]: { { any } } } = {
 	mirror = { { "keepup", 0.5, 0, 0.25 }, { "comeon", 0.2, 0.4, 0.8 }, { "shaky", 0.25, 0.5, 1 } },
 	glance = { { "inhale", 0.35, 0.35, 1 } },
+	grip = { { "inhale", 0, 0, 1 } }, -- (only in a scene: the breath before the gap)
 	flinch = { { "whoa", 0.35, 0.3, 1 }, { "gasp", 0.6, 0.3, 1 }, { "inhale", 0.7, 0, 1 } },
 	smirk = { { "heh", 0.8, 0, 1 } },
 	blow = { { "close", 0.4, 0, 1 }, { "phew", 0.8, 0, 1 } },
@@ -95,80 +96,48 @@ function Voice.new(group: Instance, player: Player)
 	local self = setmetatable({
 		group = own, eq = eq, player = player, now = nil, rank = 0, untilT = 0, nextT = 0, nextWord = 0, said = {}, last = {}, scene = false,
 	}, Voice) :: any
-	local kind = player:GetAttribute("DriverVoice")
-	if not table.find(Voice.Kinds, kind) then
-		player:SetAttribute("DriverVoice", "Male")
+	if not table.find(Voice.Kinds, player:GetAttribute("DriverVoice")) then
+		-- Until they choose: either one, by nothing but the account number.
+		player:SetAttribute("DriverVoice", Voice.Kinds[player.UserId % 2 + 1])
 		task.spawn(function()
-			local guess = Voice.Guess(player)
-			if guess and player:GetAttribute("DriverVoicePicked") ~= true then
-				player:SetAttribute("DriverVoice", guess)
+			local ok, saved = pcall(function()
+				return (require(ReplicatedStorage.Shared.PlayerSettings) :: any).Get()
+			end)
+			if ok and saved and table.find(Voice.Kinds, saved.DriverVoice) and player:GetAttribute("DriverVoicePicked") ~= true then
+				player:SetAttribute("DriverVoicePicked", true)
+				player:SetAttribute("DriverVoice", saved.DriverVoice)
 			end
 		end)
 	end
 	return self
 end
 
--- The names of what the avatar wears usually say it ("... Woman - Torso", "Boy's hair").
-function Voice.Guess(player: Player): string?
-	local character = player.Character
-	local human = character and character:FindFirstChildOfClass("Humanoid")
-	local ok, wears = pcall(function()
-		return (human :: Humanoid):GetAppliedDescription()
-	end)
-	if not ok or not wears then
-		return nil
-	end
-	local ids = { wears.Torso, wears.Head, wears.LeftLeg, wears.Face }
-	for _, id in string.split(wears.HairAccessory, ",") do
-		table.insert(ids, tonumber(id) or 0)
-	end
-	local votes, waiting = 0, 0
-	for _, id in ids do
-		if id ~= 0 then
-			waiting += 1
-			task.spawn(function()
-				local found, info = pcall(MarketplaceService.GetProductInfoAsync, MarketplaceService, id, Enum.InfoType.Asset)
-				if found and info and typeof(info.Name) == "string" then
-					votes += Voice.Reads(info.Name)
-				end
-				waiting -= 1
-			end)
-		end
-	end
-	local began = os.clock()
-	while waiting > 0 and os.clock() - began < 6 do
-		task.wait(0.1)
-	end
-	return if votes > 0 then "Female" elseif votes < 0 then "Male" else nil
-end
-
-function Voice.Reads(name: string): number -- 1 a woman's, -1 a man's, 0 doesn't say
-	local text = " " .. name:lower():gsub("[^%a]+", " ") .. " "
-	for _, w in { "woman", "women", "womans", "womens", "girl", "girls", "female", "lady", "ladies", "she", "her", "queen", "princess", "ponytail", "pigtails" } do
-		if text:find(` {w} `, 1, true) then
-			return 1
-		end
-	end
-	for _, w in { "man", "men", "mans", "mens", "boy", "boys", "male", "guy", "dude", "he", "his", "king", "beard" } do
-		if text:find(` {w} `, 1, true) then
-			return -1
-		end
-	end
-	return 0
-end
-
 function Voice.Next(player: Player): string
 	local at = table.find(Voice.Kinds, player:GetAttribute("DriverVoice")) or 1
 	local kind = Voice.Kinds[at % #Voice.Kinds + 1]
+	Voice.Choose(player, kind)
+	return kind
+end
+
+function Voice.Choose(player: Player, kind: string)
 	player:SetAttribute("DriverVoicePicked", true)
 	player:SetAttribute("DriverVoice", kind)
-	return kind
+	task.delay(0.8, function() -- the last of several quick presses is the one that is saved
+		if player:GetAttribute("DriverVoice") == kind then
+			pcall(function()
+				(require(ReplicatedStorage.Shared.PlayerSettings) :: any).Set({ DriverVoice = kind })
+			end)
+		end
+	end)
 end
 
 -- A piece of acting has begun.
 function Voice:Heard(clip: string, strength: number, nerve: number)
+	if self.hush then
+		return
+	end
 	for _, s in SAYS[clip] or {} do
-		if nerve >= s[3] and nerve <= s[4] and math.random() < (if self.scene then 1 else s[2] * (0.5 + 0.5 * math.min(strength, 1))) then
+		if nerve >= s[3] and nerve <= s[4] and math.random() < (if self.scene then 1 else s[2] * 0.7 * (0.5 + 0.5 * math.min(strength, 1))) then
 			if self:Say(s[1]) then
 				return
 			end
@@ -188,15 +157,19 @@ function Voice:Say(name: string): boolean
 		if now - (self.said[name] or -1e9) < 60 and rank < 3 or now < self.nextWord and not self.scene then
 			return false
 		end
-		self.said[name], self.nextWord = now, now + 7
+		self.said[name], self.nextWord = now, now + 11
 	end
+	if #takes == 1 and self.lastName == name then
+		return false -- the very same recording is never heard twice running
+	end
+	self.lastName = name
 	local take = math.random(#takes)
 	if take == self.last[name] then
 		take = take % #takes + 1
 	end
 	self.last[name] = take
 	local from, to = takes[take][1], takes[take][2]
-	self.rank, self.untilT, self.nextT = rank, now + to - from, now + to - from + 1.6
+	self.rank, self.untilT, self.nextT = rank, now + to - from, now + to - from + 2.5 + math.random() * 2
 	if self.player:GetAttribute("VoiceLog") then -- tests
 		self.player:SetAttribute("VoiceLog", `{self.player:GetAttribute("VoiceLog")}{math.floor(now * 10) / 10}:{name};`)
 	end

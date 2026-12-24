@@ -13,6 +13,7 @@ local Keybinds = require(ReplicatedStorage.Shared.Keybinds)
 local MIN_INTERVAL = 0.5 -- seconds between saves per player
 local VOLUME_KEYS = { "Master", "Engine", "Siren", "Effects", "Environment", "Menus" }
 local CAMERA_MODES = { "Chase", "Outside", "Dashboard", "FirstPerson" }
+local DRIVER_VOICES = { "Male", "Female", "Off" } -- the opening's driver (Client/Cinema/Voice)
 local TRANSMISSIONS = { "Auto", "Manual" }
 
 local remotes = ReplicatedStorage.Nafis:WaitForChild("Remotes")
@@ -44,6 +45,9 @@ local function apply(player: Player, incoming: any)
 		end
 		if table.find(TRANSMISSIONS, incoming.Transmission) then
 			settings.Transmission = incoming.Transmission
+		end
+		if table.find(DRIVER_VOICES, incoming.DriverVoice) then
+			settings.DriverVoice = incoming.DriverVoice
 		end
 		if typeof(incoming.SeenTutorial) == "boolean" then
 			settings.SeenTutorial = incoming.SeenTutorial

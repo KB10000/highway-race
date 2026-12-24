@@ -142,7 +142,8 @@ local function play()
 		score:Room(seconds)
 	end
 	local function voiceWords()
-		screen.voice.Text = `DRIVER VOICE: {tostring(player:GetAttribute("DriverVoice")):upper()}`
+		screen.voice.Text = `DRIVER VOICE: {tostring(player:GetAttribute("DriverVoice")):upper()}  ›`
+		screen.voice.TextTransparency = if player:GetAttribute("DriverVoicePicked") then 0.55 else 0.15 -- plain to see until it was chosen
 	end
 	voiceWords()
 	local voiceChanged = player:GetAttributeChangedSignal("DriverVoice"):Connect(voiceWords)
@@ -377,6 +378,7 @@ local function play()
 		for name, value in HERO_VOICE do
 			car:SetAttribute(name, value)
 		end
+		car:SetAttribute("SndTrial", true) -- the new recordings (EngineBanks.Trial), here only
 
 		-- What the light strips would throw on the trim: black leather needs something to shine in.
 		local cabinGlow: { PointLight } = {}
@@ -548,6 +550,9 @@ local function play()
 			end,
 			look = function(seconds: number, goal: any)
 				Screen.Tween(grade, seconds, goal, Enum.EasingStyle.Sine)
+			end,
+			hush = function(on: boolean)
+				voice.hush = on
 			end,
 			duck = function(amount: number, now: boolean?)
 				duck = amount
@@ -749,10 +754,10 @@ local function play()
 		---------------------------------------------------------------- 1. the film
 		skipNow = nil
 		skipped = false
+		screen.voice.Visible = driver ~= nil
 		task.delay(2.5, function()
 			if alive then
 				screen.skip.Visible = true
-				screen.voice.Visible = driver ~= nil
 			end
 		end)
 		local watching: any = true

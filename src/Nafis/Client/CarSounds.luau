@@ -420,9 +420,10 @@ local function buildBank(state: EngineState, bank: { [string]: any }, isMine: bo
 			then shared.ScWhine
 			elseif ind == "Turbo" then shared.Spool
 			else shared.SpoolTwin
-		if hasShared and hasId(region) then
+		local own = state.induction == "Turbo" and hasId(bank.Spool) -- this car's own turbos
+		if own or hasShared and hasId(region) then
 			-- Recorded spool / supercharger whine from the shared sheet.
-			local whine = regionSound(shared, region, 0, state.body, true)
+			local whine = regionSound(if own then bank else shared, if own then bank.Spool else region, 0, state.body, true)
 			state.whine = whine
 			state.whineSampled = true
 			whine:Play()
@@ -667,7 +668,13 @@ local function stockInduction(
 	local boostTarget = throttle * math.clamp((ratio - 0.15) / 0.5, 0, 1)
 	local rate = if boostTarget > state.boost then 1.6 + 0.3 * stages else 6
 	state.boost += (boostTarget - state.boost) * math.min(rate * dt, 1)
-	whine.PlaybackSpeed = if sampled then 0.75 + 0.45 * state.boost else 3.2 + 2.2 * state.boost
+	local bank = state.bank
+	local own = sampled and bank ~= nil and hasId(bank.Spool)
+	-- (its own: the wheel really spins up, further with revs than with boost alone)
+	whine.PlaybackSpeed = if own
+		then 0.5 + 0.55 * state.boost + 0.25 * ratio * state.boost
+		elseif sampled then 0.75 + 0.45 * state.boost
+		else 3.2 + 2.2 * state.boost
 	whine.Volume = (if sampled then 0.32 else 0.16) * state.boost * stageGain * (1 + 0.8 * (state.cabin or 0))
 	local gear = gearOf(car, isMine)
 	local shifted = state.lastGear ~= nil and gear ~= state.lastGear and throttle > 0.5
@@ -677,7 +684,11 @@ local function stockInduction(
 		if sampled and hasId(shared.Bov) then
 			-- Stock: blow-off valve. Tuned turbo (stage 2+): compressor flutter; stage 4 adds wastegate.
 			local region = if stages >= 2 and hasId(shared.Flutter) then shared.Flutter else shared.Bov
-			playRegion(shared, region, 0.45 * strength, state.body, 0.95 + math.random() * 0.1)
+			if own and bank and bank.Bovs then
+				playRegion(bank, bank.Bovs[math.random(#bank.Bovs)], 0.4 * strength, state.body, 0.92 + math.random() * 0.14)
+			else
+				playRegion(shared, region, 0.45 * strength, state.body, 0.95 + math.random() * 0.1)
+			end
 			if stages >= 4 and hasId(shared.Wastegate) then
 				playRegion(shared, shared.Wastegate, 0.35 * strength, state.body, 1)
 			end
@@ -998,6 +1009,9 @@ local function updateBank(
 				else shared.ShiftAuto
 			if hasId(region) then
 				playRegion(shared, region, (if box == "Auto" then 0.25 else 0.45) * volumeScale, state.body, 1)
+			end
+			if bank.Gears then -- its own gearbox: a hard clack and the driveline taking the load
+				playRegion(bank, bank.Gears[math.random(#bank.Gears)], (0.3 + 0.35 * throttle) * volumeScale * (if state.cabin then 1 + 0.4 * state.cabin else 1), state.body, 0.92 + math.random() * 0.14)
 			end
 			-- One deep bang on a flat-out upshift (SndShiftBang = how likely, 0..1).
 			local bang = tonumber(car:GetAttribute("SndShiftBang")) or 0
