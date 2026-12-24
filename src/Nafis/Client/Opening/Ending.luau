@@ -134,13 +134,13 @@ function Ending.Hide(ctx: any, result: any)
 		return { eye = P(46 - 5 * u, -17, 2.2), look = P(0, 0, 3), fov = 36 - 3 * u, shake = 0.08, rim = 0.7, light = 0.3 }
 	end)
 	film:Shot(11.8, function(u) -- breathe out
-		return { eye = ctx.cabin(-0.35 - 0.1 * u, 4.1, -1.15), look = ctx.cabin(-1.42, 3.72, 0.7), fov = 44 - 4 * u, shake = 0.03, amb = 2.1 }
+		return { eye = ctx.cabin(-0.96 - 0.05 * u, 3.5, -0.62), look = ctx.cabin(-1.42, 3.78, 0.72), fov = 62 - 6 * u, shake = 0.02, sun = 12, amb = 2.6, hour = 5 }
 	end, { inside = true, face = true })
 	film:Shot(14.6, function(u) -- far down the road, a light that was not there before
 		return { eye = P(-19 - 2 * u, -5.5, 3.1), look = P(60, 6, 9 + 3 * u), fov = 44 - 5 * u, shake = 0.06, rim = 0.5, light = 0.25 }
 	end)
 	film:Shot(18.7, function(u) -- it went by. It went by...
-		return { eye = ctx.cabin(-0.42 - 0.1 * u, 3.92, -0.5), look = ctx.cabin(-1.42, 3.92, 0.65), fov = 50 - 7 * u, shake = 0.02, amb = 1.9 }
+		return { eye = ctx.cabin(-1.0 - 0.05 * u, 3.48, -0.62), look = ctx.cabin(-1.42, 3.84, 0.72), fov = 60 - 8 * u, shake = 0.02, sun = 11, amb = 2.2, hour = 5 }
 	end, { inside = true, face = true })
 	film:Shot(20.4, function(u, t) -- white, from inside: they have been seen
 		ctx.flood(0.22 * math.clamp((t - 20.4) / 0.12, 0, 1))
@@ -152,12 +152,12 @@ function Ending.Hide(ctx: any, result: any)
 	local relief: any = nil
 	-- What it does to them.
 	film:Cue(0, function()
-		ctx.mood({ fear = 0.6, focus = 1, relief = 0 })
+		ctx.mood({ fear = 0.4, focus = 1, relief = 0 })
 	end)
 	film:Cue(3.5, function()
 		ctx.act("mirrors")
 		if ctx.driver then
-			ctx.driver.nerve, ctx.driver.calm = 1, 0
+			ctx.driver.nerve, ctx.driver.calm = 0.7, 0
 		end
 	end)
 	film:Cue(9.4, function()
@@ -166,27 +166,27 @@ function Ending.Hide(ctx: any, result: any)
 	film:Cue(11.9, function()
 		ctx.act("exhale")
 		if ctx.driver then
-			ctx.driver.nerve = 0.35
+			ctx.driver.nerve = 0.15
 		end
-		task.delay(1.35, ctx.act, "laugh", nil, 0.55) -- they got away with it. They actually got away with it
+		task.delay(1.5, ctx.act, "smirk") -- got away with it
 		ctx.mood({ fear = 0, focus = 0, relief = 1 })
 	end)
 	film:Cue(14.5, function() -- they hear it before we see it
-		ctx.mood({ fear = 0.5, focus = 0.5, relief = 0 })
+		ctx.mood({ fear = 0.3, focus = 0.5, relief = 0 })
 	end)
 	film:Cue(18.6, function()
-		ctx.mood({ fear = 0.85, focus = 0.4 })
+		ctx.mood({ fear = 0.7, focus = 0.4 })
 		if ctx.driver then -- not a breath
-			ctx.driver.nerve, ctx.driver.calm = 1, 1
+			ctx.driver.nerve, ctx.driver.calm = 0.8, 1
 		end
 	end)
 	film:Cue(20.45, function()
 		ctx.act("shield")
-		ctx.act("yell")
 		if ctx.driver then
 			ctx.driver.calm = 0
 		end
-		ctx.mood({ fear = 1 })
+		ctx.mood({ fear = 0.8 })
+		task.delay(1.9, ctx.act, "no") -- not now. Not after all that
 	end)
 	film:Cue(3.1, function()
 		score:Intensity(0, 1.2)
@@ -245,7 +245,7 @@ function Ending.Hide(ctx: any, result: any)
 	ctx.lens.source = function()
 		local f = if shotNow then shotNow.fn(uNow, tNow, tNow) else nil
 		if f then
-			ctx.key(f.sun or 13, f.amb or 1.5)
+			ctx.key(f.sun or 13, f.amb or 1.5, f.hour)
 			ctx.tint(f.tint or 0)
 		end
 		return f
@@ -474,8 +474,11 @@ function Ending.Capture(ctx: any, result: any)
 	film:Shot(3.1, function(u)
 		return { eye = ctx.cabin(0.05 - 0.25 * u, 4.15, -1.25), look = ctx.cabin(-1.42, 3.68, 0.65), fov = 48 - 5 * u, shake = 0.08, amb = 2.2, tint = 0.85 }
 	end, { inside = true, face = true })
-	if ctx.driver then -- the hands come off the wheel, the head goes down, red and blue
-		film:Shot(6, function(u)
+	if ctx.driver then -- looks out at it; then the hands come off the wheel and the head goes down, red and blue
+		film:Shot(5.95, function(u)
+			return { eye = ctx.cabin(-0.96 - 0.04 * u, 3.5, -0.62), look = ctx.cabin(-1.42, 3.78, 0.72), fov = 60 - 5 * u, shake = 0.02, sun = 11, amb = 2.3, hour = 5, tint = 0.8 }
+		end, { inside = true, face = true })
+		film:Shot(7.2, function(u)
 			return { eye = ctx.cabin(0.75 - 0.2 * u, 3.95, -0.75), look = ctx.cabin(-1.35, 3.45, 0.35), fov = 46 - 4 * u, shake = 0.04, amb = 2, tint = 1 }
 		end, { inside = true, face = true })
 	else
@@ -489,20 +492,31 @@ function Ending.Capture(ctx: any, result: any)
 		return { eye = crane(u), look = P(4 + 8 * k, 0, 3 - 2 * k), fov = 50, shake = 0.16 }
 	end)
 	film:Cue(2.95, function()
-		ctx.mood({ fear = 1, focus = 0.3, relief = 0 })
+		ctx.mood({ fear = 0.7, focus = 0.3, relief = 0 })
 		if ctx.driver then
-			ctx.driver.nerve, ctx.driver.calm = 1, 0
+			ctx.driver.nerve, ctx.driver.calm = 0.85, 0
+			ctx.driver:Stop()
 		end
 		ctx.act("search", side)
-		task.delay(1.5, ctx.act, "curse")
 	end)
-	film:Cue(5.5, function()
-		ctx.mood({ fear = 0.4, focus = 0, defeat = 0.55 })
+	film:Cue(4.95, function() -- the engine has just died under them
+		if ctx.driver then
+			ctx.driver:Stop()
+		end
+		ctx.mood({ fear = 0.2, focus = 0.2, defeat = 0.15 })
+		ctx.act("strike")
+	end)
+	film:Cue(6.05, function() -- and out there it is still true
+		ctx.mood({ fear = 0.1, focus = 0, defeat = 0.35 })
+		ctx.act("no")
+	end)
+	film:Cue(7.1, function()
 		ctx.act("letgo")
-	end)
-	film:Cue(6.7, function()
-		ctx.mood({ fear = 0, defeat = 1 })
-		ctx.act("forehead")
+		ctx.act("bow")
+		ctx.mood({ fear = 0, defeat = 0.55 })
+		if ctx.driver then
+			ctx.driver.nerve = 0.2
+		end
 	end)
 	film:Cue(2.9, function()
 		ctx.duck(0.8)
@@ -544,7 +558,7 @@ function Ending.Capture(ctx: any, result: any)
 	ctx.lens.source = function()
 		local f = if shotNow then shotNow.fn(uNow, tNow, tNow) else nil
 		if f then
-			ctx.key(f.sun or 17, f.amb or 2.5)
+			ctx.key(f.sun or 17, f.amb or 2.5, f.hour)
 			ctx.tint(f.tint or 0)
 		end
 		return f

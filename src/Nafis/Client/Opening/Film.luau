@@ -57,7 +57,7 @@ function Film.Run(ctx: any): any
 		{ gapW, -9.1, "BoxTruck", 60 }, { gapW, 9.1, "BoxTruck", 60 },
 		{ gapW + 1.6, 7, "Sedan", 57 }, { gapW + 1.9, -21, "SUV", 55 }, { gapW + 3.3, -7, "Hatchback", 58 }, { gapW + 3.6, 21, "Sedan", 56 },
 		{ gapW + 5.2, 7, "SUV", 58 }, { gapW + 6.1, -21, "Sedan", 55 }, { gapW + 8.3, 14.5, "Sedan", 58 }, { gapW + 9, -15, "SUV", 57 },
-		{ gapW + 10.9, -7, "Sedan", 58 }, { gapW + 11.7, 21, "CityBus", 50 }, { gapW + 13.2, 7, "SUV", 56 }, { gapW + 14.1, -21, "Sedan", 55 },
+		{ gapW + 10.9, -7, "Sedan", 58 }, { gapW + 11.7, 21, "CityBus", 50 }, { gapW + 13.2, 21, "SUV", 56 }, { gapW + 14.1, -21, "Sedan", 55 },
 		{ gapW + 17.6, 7, "Sedan", 56 }, { gapW + 18.6, -21, "SUV", 55 },
 	}
 	local skyline = Skyline.Build(world, 0, 6400)
@@ -175,6 +175,57 @@ function Film.Run(ctx: any): any
 
 	---------------------------------------------------------------- shots
 	local flyS = zedS(5.5)
+	-- Before it arrives: mist lying on the road, their colours pulsing in it far down the lane, and
+	-- grit on the asphalt that starts to jump.
+	local omen = Instance.new("Model")
+	omen.Name, omen.Parent = "FilmOmen", world.folder
+	local function holder(at: Vector3): Part
+		local h = Instance.new("Part")
+		h.Size, h.Transparency, h.Anchored, h.CanCollide, h.CanTouch, h.CanQuery, h.CastShadow = Vector3.new(60, 1, 60), 1, true, false, false, false, false
+		h.Position, h.Parent = at, omen
+		return h
+	end
+	local function haze(h: Part, size: number, alpha: number, life: number, glow: number): ParticleEmitter
+		local e = Instance.new("ParticleEmitter")
+		e.Texture, e.LightEmission, e.LightInfluence = "rbxasset://textures/particles/smoke_main.dds", glow, 0
+		e.Size, e.Lifetime, e.Speed = NumberSequence.new(size, size * 1.4), NumberRange.new(life), NumberRange.new(0)
+		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.25, alpha), NumberSequenceKeypoint.new(0.6, alpha), NumberSequenceKeypoint.new(1, 1) })
+		e.Rotation, e.RotSpeed, e.Rate, e.Enabled, e.Parent = NumberRange.new(0, 360), NumberRange.new(-6, 6), 0, false, h
+		return e
+	end
+	local mist = {}
+	for i = 1, if ctx.short then 3 else 6 do
+		local h = holder(P(flyS - 40 - i * 62, (i % 3 - 1) * 26, 5))
+		mist[i] = haze(h, 40, 0.8, 7, 0.25)
+		mist[i].Color = ColorSequence.new(Color3.fromRGB(96, 112, 150))
+	end
+	local pulse = haze(holder(P(flyS - 420, 0, 10)), 120, 0.35, 0.5, 1)
+	local grit = {}
+	for i = 1, 16 do
+		local g = Instance.new("Part")
+		g.Size = Vector3.one * (0.016 + (i % 5) * 0.007)
+		g.Color, g.Material, g.Anchored, g.CanCollide, g.CanTouch, g.CanQuery, g.CastShadow = Color3.fromRGB(92, 92, 98), Enum.Material.Slate, true, false, false, false, false
+		g.Parent = omen
+		grit[i] = { part = g, s = flyS - 1.3 - (i * 0.77) % 4.6, x = -0.7 + ((i * 1.37) % 4.4 - 2.2), k = 13 + (i * 5.3) % 9 }
+	end
+	local lastPulse = -1
+	local function dread(t: number)
+		local close = math.clamp((t - 3.9) / 1.6, 0, 1)
+		for i, g in grit do
+			local high = math.abs(math.sin(t * g.k + i)) * 0.13 * close ^ 2.4
+			g.part.CFrame = CFrame.new(P(g.s, g.x, 0.01 + high)) * CFrame.Angles(t * g.k * close, i, 0)
+		end
+		local beat = math.floor(t * (if ctx.steady then 1.2 else 3.4))
+		if beat ~= lastPulse and t < 5.35 then
+			lastPulse = beat
+			pulse.Color = ColorSequence.new(if beat % 2 == 0 then Color3.fromRGB(255, 26, 34) else Color3.fromRGB(30, 70, 255))
+			pulse.Parent.Position = P(zedS(W(t)) - 175, 0, 8)
+			pulse:Emit(2)
+		end
+	end
+	film:Cue(6.9, function()
+		omen:Destroy()
+	end, true)
 	-- The city. High, slow, a lit road running into it.
 	film:Shot(0, function(u, t)
 		skyline:Stream(t)
@@ -187,6 +238,7 @@ function Film.Run(ctx: any): any
 		local past = math.clamp((t - 5.5) / 0.32, 0, 1)
 		local behind = P(math.max(s, flyS - 420), 2.2, 2.6)
 		local after = P(s, zedX(w), 2.2)
+		dread(t)
 		return { eye = P(flyS, -0.7, 0.55), light = 1.5, look = behind:Lerp(after, past), fov = 44 - 6 * math.clamp((t - 3.9) / 1.6, 0, 1) + 16 * past, shake = 0.06, roll = 3 * past }
 	end)
 	-- Up and over the whole pursuit.
@@ -197,7 +249,7 @@ function Film.Run(ctx: any): any
 	-- The beast.
 	film:Shot(10, function(u, _t, w)
 		-- Over the bonnet and up to the glass: who is driving this thing.
-		return { eye = cabin(0.1 - 0.9 * u, 5.15 - 0.25 * u, -8.2 + 3.7 * u), look = cabin(-1.35, 3.62, 0.6), fov = 34 - 3 * u, shake = 0.14, amb = 2.2 }
+		return { eye = cabin(-0.1 - 0.9 * u, 4.95 - 0.25 * u, -8 + 3.9 * u), look = cabin(-1.38, 3.72, 0.6), fov = 32 - 5 * u, shake = 0.12, sun = 18, amb = 3.6, hour = 5 }
 	end, { face = true, glass = true })
 	film:Shot(11.45, function(u) -- the hand, the gear
 		return { eye = cabin(1.25 - 0.1 * u, 3.7, 0.35), look = cabin(-0.3, 2.8, -0.1), fov = 56, shake = 0.06, amb = 2.4 }
@@ -226,7 +278,8 @@ function Film.Run(ctx: any): any
 	end)
 	-- Their light finds the driver's face; the mirror; the road again.
 	film:Shot(17.85, function(u)
-		return { eye = cabin(-0.15 - 0.15 * u, 4.12, -1.25), look = cabin(-1.42, 3.78, 0.7), fov = 42 - 5 * u, shake = 0.05, amb = 2.4, tint = 0.9 }
+		-- (low, through the ring of the wheel: under a fringe or a brim this is where the face is)
+		return { eye = cabin(-0.96 - 0.04 * u, 3.5, -0.62), look = cabin(-1.42, 3.78, 0.72), fov = 62 - 4 * u, shake = 0.03, sun = 18, amb = 3.4, hour = 5, tint = 0.6 }
 	end, { inside = true, face = true })
 	-- Over the shoulder: the gap, and the hands closing on the wheel.
 	film:Shot(19.1, function(u)
@@ -244,7 +297,7 @@ function Film.Run(ctx: any): any
 	film:Shot(20.1, still)
 	-- Inside the second that will not pass: the eyes, steel either side of them.
 	film:Shot(21.35, function(u)
-		return { eye = cabin(-0.45 - 0.12 * u, 4.02, -0.42 + 0.1 * u), look = cabin(-1.42, 3.78, 0.6), fov = 44 - 7 * u, shake = 0.015, amb = 2.6, light = 0 }
+		return { eye = cabin(-1.02 - 0.05 * u, 3.52, -0.6), look = cabin(-1.42, 3.8, 0.72), fov = 56 - 9 * u, shake = 0.012, amb = 2.6, light = 0 }
 	end, { inside = true, face = true })
 	film:Shot(22.75, still)
 	-- The drop.
@@ -252,7 +305,7 @@ function Film.Run(ctx: any): any
 		return { eye = Z(w, 25 + 10 * u, 3 - 5 * u, 1.7), look = Z(w, 0, 0, 2.6), fov = 48 + 10 * u, shake = 0.55 }
 	end)
 	film:Shot(25, function(u) -- through. One breath, and back to work
-		return { eye = cabin(-0.35 + 0.15 * u, 4.15, -1.2), look = cabin(-1.42, 3.72, 0.6), fov = 46, shake = 0.12, amb = 2.4, tint = 0.5 }
+		return { eye = cabin(-1.0, 3.5 + 0.03 * u, -0.6), look = cabin(-1.42, 3.76, 0.72), fov = 60 + 3 * u, shake = 0.07, sun = 18, amb = 3.4, hour = 5, tint = 0.35 }
 	end, { inside = true, face = true })
 	film:Shot(25.9, function(_u, t, w) -- from the bridge, long lens, then under our feet
 		local past = math.clamp((t - 26.45) / 0.5, 0, 1)
@@ -284,15 +337,13 @@ function Film.Run(ctx: any): any
 		return { eye = cabin(0.95 - 0.25 * u, 4.45, 2.5), look = cabin(-1.2, 3.7, -2.4), fov = 64, shake = 0.07 }
 	end, { inside = true })
 	film:Shot(35.4, function(u)
-		return { eye = cabin(-1.3, 4.0 - 0.08 * u, 0.42 - 0.12 * u), look = cabin(-0.98, 3.28, -0.3), fov = 50 - 7 * u, shake = 0.02, amb = 5.5 }
-	end, { inside = true, face = true })
-	film:Shot(36.08, function(u) -- pressed: and the seat comes up to meet them
-		return { eye = cabin(0.15 - 0.1 * u, 4.1, -1.3), look = cabin(-1.3, 3.6, 0.6), fov = 50 + 6 * u, shake = 0.1 + 0.3 * u, amb = 2.6, tint = 0.4 }
+		-- From the other side of the wheel: the button in the clear, the hand coming in from the right.
+		return { eye = cabin(-1.86 + 0.06 * u, 3.8 - 0.04 * u, 0.3 - 0.1 * u), look = cabin(-1.0, 3.26, -0.33), fov = 44 - 6 * u, shake = 0.02, amb = 5.5 }
 	end, { inside = true, face = true })
 	-- One move, no cuts, all the way into the player's hands.
 	film:Shot(36.5, function(u, _t, w)
 		local eye = Timeline.Path({
-			{ 0, Z(w, -12.5, 3.2, 1.7) }, { 0.22, Z(w, -27, 4.5, 2.6) }, { 0.5, Z(w, -21, -9, 4.4) }, { 0.78, Z(w, -21, -3, 6.6) }, { 1, Z(w, -21, 0, 7.5) },
+			{ 0, Z(w, -12.5, 2.4, 1.7) }, { 0.22, Z(w, -27, 1.5, 2.6) }, { 0.5, Z(w, -21, -4.5, 4.4) }, { 0.78, Z(w, -21, -2, 6.6) }, { 1, Z(w, -21, 0, 7.5) },
 		}, u)
 		local look = Timeline.Path({ { 0, Z(w, 10, 0, 2.4) }, { 0.5, Z(w, 20, 1, 2.6) }, { 1, Z(w, 30, 0, 3) } }, u)
 		return { eye = eye, look = look, fov = Timeline.Track({ { 0, 70 }, { 0.2, 92 }, { 1, 72 } }, u), shake = 0.45 * (1 - u) + 0.08, light = 0.3 + 0.8 * u }
@@ -310,6 +361,11 @@ function Film.Run(ctx: any): any
 		ctx.warm()
 	end)
 	film:Cue(0.5, function()
+		ctx.air(0.4, 2.2)
+		ctx.look(0, { Saturation = -0.22, Contrast = 0.2 })
+		for _, e in mist do
+			e:Emit(4)
+		end
 		screen:Black(false, 2.4)
 	end)
 	film:Cue(1.5, function()
@@ -320,6 +376,15 @@ function Film.Run(ctx: any): any
 		score:Loop("city", 0.12, 0.2)
 		score:Loop("wind", 0.4, 0.2)
 	end)
+	film:Cue(4.2, function()
+		for _, e in mist do
+			e:Emit(5)
+		end
+	end)
+	film:Cue(5.7, function() -- and it is torn open
+		ctx.air(0.22, 0.8, 5)
+		ctx.look(0.5, { Saturation = 0.04, Contrast = 0.1 })
+	end, true)
 	film:Cue(5.38, function()
 		score:Hit("whoosh_fast", 1.3, 1.05)
 	end)
@@ -350,11 +415,11 @@ function Film.Run(ctx: any): any
 	end
 	-- The driver's part.
 	film:Cue(9.9, function()
-		ctx.mood({ focus = 0.3, relief = 0, fear = 0.5 }) -- coming apart, and not one finger wrong
+		ctx.mood({ focus = 0.35, relief = 0.15, fear = 0 }) -- has done this before
 		if ctx.driver then
-			ctx.driver.nerve = 1
+			ctx.driver.nerve = 0.05
 		end
-		ctx.act("curse")
+		ctx.act("mirror", nil, 0.8)
 	end)
 	film:Cue(11.97, function()
 		if ctx.driver then
@@ -375,40 +440,37 @@ function Film.Run(ctx: any): any
 	end, true)
 	film:Cue(18, function()
 		ctx.act("mirror")
-		ctx.mood({ focus = 0.8, relief = 0, fear = 0.25 })
+		ctx.mood({ focus = 0.8, relief = 0, fear = 0.1 })
+		if ctx.driver then
+			ctx.driver.nerve = 0.2
+		end
 	end)
-	film:Cue(18.45, function()
-		ctx.act("yell")
-	end)
-	film:Cue(19.15, function() -- and then the gap, and all of it goes quiet
-		ctx.act("compose")
+	film:Cue(19.15, function() -- the gap: a new hold on the wheel, and everything else goes quiet
+		ctx.act("grip", 1)
 		if ctx.driver then
 			ctx.driver.calm = 1
 		end
-		ctx.mood({ focus = 1, fear = 0.35 })
+		ctx.mood({ focus = 1, fear = 0.15 })
 	end)
 	film:Cue(21.4, function()
 		ctx.act("glance", -1, 0.35)
 	end)
 	film:Cue(22.05, function()
-		ctx.act("flinch", -1, 0.5)
-		ctx.mood({ focus = 1, fear = 0.7 })
+		ctx.act("flinch", -1, 0.25)
+		ctx.mood({ focus = 1, fear = 0.35 })
 	end)
 	film:Cue(24.9, function()
-		ctx.mood({ focus = 0.2, fear = 0.3, relief = 0.8 })
+		ctx.mood({ focus = 0.3, fear = 0.1, relief = 0.5 })
 		if ctx.driver then
 			ctx.driver.calm = 0
 		end
-		ctx.act("laugh")
+		ctx.act("blow")
 	end)
 	film:Cue(26, function()
 		ctx.mood({ focus = 0.7, relief = 0.1 })
 	end)
 	film:Cue(35.45, function()
 		ctx.act("press")
-	end)
-	film:Cue(35.88, function()
-		ctx.act("nitro")
 	end)
 	film:Cue(18.9, function()
 		ctx.say("He's not slowing down.", "2")
@@ -474,6 +536,7 @@ function Film.Run(ctx: any): any
 	end)
 
 	---------------------------------------------------------------- run it
+	local studio = game:GetService("RunService"):IsStudio()
 	local inside, dash, face = false, false, false
 	local frame: any = nil -- set: a still. Otherwise the running shot, worked out last in the frame.
 	local shotNow: any, uNow, tNow, wNow = nil, 0, 0, 0
@@ -482,6 +545,15 @@ function Film.Run(ctx: any): any
 			return frame
 		end
 		local f = shotNow.fn(uNow, tNow, wNow)
+		local try = studio and game:GetService("Players").LocalPlayer:GetAttribute("DevCam")
+		if typeof(try) == "string" then -- tests: "eye x,y,z, look x,y,z, fov, sun, amb, hour" in the cabin's own measure
+			local n = string.split(try, ",")
+			local v = table.create(#n, 0)
+			for i, text in n do
+				v[i] = tonumber(text) or 0
+			end
+			f = { eye = cabin(v[1], v[2], v[3]), look = cabin(v[4], v[5], v[6]), fov = v[7], shake = 0, sun = v[8], amb = v[9], hour = v[10], light = 0 }
+		end
 		if calm then
 			f.roll = 0
 		end
@@ -493,12 +565,14 @@ function Film.Run(ctx: any): any
 		end
 		ctx.tint(f.tint or 0)
 		if tNow <= 3.85 then
-			ctx.key(24, 1.9)
+			ctx.key(7, 1.5)
+		elseif tNow < 5.4 then
+			ctx.key(9, 1.5)
 		elseif tNow < 36.5 then
 			-- Close to the car, moonlight does the work; the lamps only help while time stands still.
 			local still = film:Speed(tNow) < 0.5
 			if shotNow.options.inside then
-				ctx.key(f.sun or 14, f.amb or 3.3)
+				ctx.key(f.sun or 14, f.amb or 3.3, f.hour)
 				f.light = if still then f.light else 0
 			else
 				ctx.key(f.sun or 25, f.amb or 2, f.hour)

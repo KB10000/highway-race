@@ -81,6 +81,7 @@ function Pursuit.Run(ctx: any): any
 		local dt = task.wait()
 		local t = os.clock() - began
 		local heat = math.clamp(t / 110, 0, 1)
+		ctx.heat = heat
 		if t > PATIENCE + 75 or math.abs((body.Position - world:At(where.s, where.x, 0).Position).Y) > 60 then
 			break -- whatever went wrong, the story goes on
 		end

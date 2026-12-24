@@ -6,7 +6,8 @@
 --    local driver = RigDriver.new(car, rig, character)   -- nil if the car or the avatar can't
 --    driver:Do("mirror")          a glance, a flinch, a gear change ... (Clips, below)
 --    driver.mood.fear = 1         slower things, 0..1: fear, focus, relief, defeat
---    driver.nerve = 1             who they are, 0..1: 1 = losing it, out loud, with perfect hands
+--    driver.nerve = 0.4           how far it has got to them: 0 = has done this a hundred times, 1 = nearly
+--                                 lost it. It shows in breath, eyes and shoulders, never as shouting
 --    driver.calm = 1              holding it together for this one moment
 --    driver.playing = true        somebody is driving (not a scene): the head is out of their way
 --    driver:Look(Vector3 | nil)   keep looking at this place in the world
@@ -26,7 +27,7 @@ type Channels = { [string]: number }
 local SPEED: Channels = {
 	yaw = 13, pitch = 13, roll = 8, eyeX = 34, eyeY = 34, lean = 7, side = 7, twist = 7, shrug = 9, sink = 4,
 	left = 10, right = 12, leftX = 12, leftY = 12, leftZ = 12, rightX = 14, rightY = 14, rightZ = 14,
-	brow = 14, frown = 12, wide = 20, squint = 12, jaw = 14, press = 12, stretch = 14, smile = 7, sad = 5, shut = 40,
+	brow = 14, frown = 12, wide = 20, squint = 12, jaw = 14, press = 12, stretch = 14, smile = 7, sad = 5, shut = 40, gripL = 11, gripR = 11, strike = 34,
 }
 
 local function bump(t: number, from: number, up: number, hold: number, down: number): number -- 0 .. 1 .. 0
@@ -88,23 +89,41 @@ local Clips: { [string]: { length: number, at: (number, number, number, any) -> 
 		local up, out = bump(t, 0, 0.55, 0.1, 0.5), bump(t, 0.7, 0.7, 0.6, 0.6)
 		return { shrug = 0.45 * up - 0.4 * out, lean = 2.5 * up + 2 * out, pitch = 3 * up - 6 * out, jaw = 0.3 * out, shut = 0.75 * out, smile = 0.25 * out }
 	end },
-	-- Out loud: a yell, a string of words nobody will translate, a laugh that has nothing funny in it.
-	yell = { length = 1.25, at = function(t, _side, k)
-		local a = bump(t, 0.04, 0.1, 0.55, 0.4)
-		return { jaw = (0.85 + 0.15 * sin(t * 23)) * a * k, pitch = 7 * a * k, lean = -4 * a, brow = 0.9 * a, wide = 0.9 * a, stretch = 0.5 * a, shrug = 0.5 * a, roll = 2.5 * sin(t * 17) * a }
+	-- Small things, done without thinking: fingers opening and closing on the rim, shoulders set again.
+	grip = { length = 1.15, at = function(t, side, k)
+		local a, b = bump(t, 0, 0.2, 0.12, 0.25), bump(t, 0.42, 0.2, 0.1, 0.3)
+		return { gripL = (if side < 0 then a else b) * k, gripR = (if side < 0 then b else a) * k, shrug = 0.1 * (a + b), press = 0.25 * (a + b) }
 	end },
-	curse = { length = 1.5, at = function(t, _side, k)
-		local a = bump(t, 0, 0.12, 0.95, 0.35)
-		return { jaw = a * k * (0.3 + 0.3 * sin(t * 21) * sin(t * 8.3)), yaw = 7 * sin(t * 13) * a * k, wide = 0.7 * a, frown = 0.3 * a, stretch = 0.4 * a * (0.5 + 0.5 * sin(t * 15)), pitch = 2 * sin(t * 9) * a }
+	settle = { length = 2.1, at = function(t, _side, k)
+		local up, down = bump(t, 0, 0.45, 0.05, 0.4), bump(t, 0.6, 0.45, 0.4, 0.6)
+		return { shrug = (0.3 * up - 0.3 * down) * k, lean = 2.2 * down * k, roll = -4 * bump(t, 0.25, 0.4, 0.15, 0.5) * k, pitch = 1.5 * down }
 	end },
-	laugh = { length = 1.7, at = function(t, _side, k)
-		local a = bump(t, 0.05, 0.16, 0.95, 0.5)
-		return { jaw = a * k * (0.55 + 0.25 * sin(t * 24)), smile = a, brow = 0.7 * a, wide = 0.6 * a, pitch = (5 + 2.4 * sin(t * 24)) * a * k, shrug = (0.25 + 0.2 * sin(t * 24)) * a, lean = 4 * a, roll = 4 * sin(t * 3.1) * a }
+	-- What gets out, and it is not much: a word through the teeth, a breath, half a smile, a small no.
+	mutter = { length = 1.1, at = function(t, _side, k)
+		local a = bump(t, 0.05, 0.12, 0.4, 0.4)
+		return { jaw = a * k * (0.12 + 0.1 * sin(t * 15)), frown = 0.45 * a, pitch = -2.5 * a * k, yaw = 3 * sin(t * 6) * a * k }
 	end },
-	-- And then it is simply put away: one breath, jaw shut, eyes on the road.
+	blow = { length = 1.5, at = function(t, _side, k)
+		local up, out = bump(t, 0, 0.3, 0.02, 0.25), bump(t, 0.34, 0.25, 0.35, 0.5)
+		return { shrug = (0.3 * up - 0.3 * out) * k, jaw = 0.16 * out * k, lean = 1.6 * out * k, pitch = -2 * out * k, shut = 0.35 * bump(t, 0.4, 0.1, 0.12, 0.2) }
+	end },
+	smirk = { length = 1.6, at = function(t, _side, k)
+		local a = bump(t, 0.1, 0.3, 0.6, 0.6)
+		return { smile = 0.45 * a * k, roll = 2.5 * a * k, pitch = 1.5 * a * k, squint = 0.25 * a }
+	end },
+	no = { length = 2.4, at = function(t, _side, k) -- this is not happening
+		local a = bump(t, 0.1, 0.5, 1.1, 0.7)
+		return { yaw = 8 * sin(t * 4.4) * a * k, pitch = -4 * a, brow = 0.55 * a, jaw = 0.1 * a, lean = 2 * a, shrug = -0.15 * a }
+	end },
+	strike = { length = 1.5, at = function(t, _side, k) -- the heel of the hand on the wheel, twice, the second one tired
+		local a, b = bump(t, 0, 0.17, 0.03, 0.06), bump(t, 0.42, 0.16, 0.02, 0.07)
+		local hit, again = bump(t, 0.24, 0.03, 0.02, 0.22), bump(t, 0.66, 0.03, 0.02, 0.3)
+		return { strike = (a + 0.6 * b) * k, lean = (2.5 * a - 5 * hit - 3 * again) * k, pitch = (3 * a - 9 * hit - 6 * again) * k, shut = 0.9 * hit, stretch = 0.4 * (a + hit), press = 0.7 * hit, shrug = 0.35 * a, frown = 0.7 }
+	end },
+	-- The noise is put away: one breath, jaw shut, eyes on the road.
 	compose = { length = 0.9, at = function(t)
 		local a = bump(t, 0, 0.18, 0.3, 0.4)
-		return { shut = 0.9 * bump(t, 0.02, 0.06, 0.08, 0.1), press = a, shrug = -0.35 * a, pitch = -3 * a, frown = 0.6 * a, lean = -2 * a }
+		return { shut = 0.9 * bump(t, 0.02, 0.06, 0.08, 0.1), press = a, shrug = -0.3 * a, pitch = -2 * a, frown = 0.5 * a, lean = -1.5 * a }
 	end },
 	-- An arm up against the light.
 	shield = { length = 2.9, at = function(t)
@@ -114,9 +133,9 @@ local Clips: { [string]: { length: number, at: (number, number, number, any) -> 
 	letgo = { length = 1e9, at = function(t) -- the hands come off the wheel and stay off
 		return { left = bump(t, 0.2, 0.9, 1e9, 1), right = bump(t, 0, 0.8, 1e9, 1), leftY = -1, rightY = -1, rightX = 0 }
 	end },
-	forehead = { length = 1e9, at = function(t) -- down onto the wheel
-		local a = bump(t, 0, 1.1, 1e9, 1)
-		return { lean = -23 * a, pitch = -34 * a, shrug = 0.25 * a, shut = a, sad = a }
+	bow = { length = 1e9, at = function(t) -- a last look at the roof, and then the head goes down and stays there
+		local back, down = bump(t, 0, 0.55, 0.25, 0.8), bump(t, 0.8, 1.5, 1e9, 1)
+		return { pitch = 15 * back - 27 * down, lean = 4 * back - 9 * down, shrug = -0.35 * down, shut = math.max(0.9 * bump(t, 0.35, 0.2, 0.3, 0.2), down), sad = down, jaw = 0.1 * back }
 	end },
 	fight = { length = 1.6, at = function(t) -- the wheel pulls, and they pull back
 		local s = sin(t * 19) * bump(t, 0, 0.1, 0.9, 0.6)
@@ -496,7 +515,7 @@ function RigDriver.Update(self: any, dt: number)
 	self.held = (self.held or 0) + ((self.calm or 0) - (self.held or 0)) * math.min(dt * 7, 1)
 	local nerve = (self.nerve or 0) * (1 - 0.85 * self.held)
 	local mood = {
-		fear = math.max(self.mood.fear, 0.6 * nerve) * (1 - 0.5 * self.held), focus = math.max(self.mood.focus, 0.35 * nerve, self.held),
+		fear = math.max(self.mood.fear, 0.45 * nerve) * (1 - 0.5 * self.held), focus = math.max(self.mood.focus, 0.35 * nerve, self.held),
 		relief = self.mood.relief, defeat = self.mood.defeat,
 	}
 	nerve *= 1 - 0.9 * mood.defeat
@@ -542,20 +561,28 @@ function RigDriver.Update(self: any, dt: number)
 	want.frown, want.press = 0.45 * mood.focus + 0.2 * mood.fear, 0.3 * mood.focus
 	want.wide, want.brow, want.jaw = 0.75 * mood.fear, 0.5 * mood.fear, 0.18 * mood.fear + 0.1 * mood.relief
 	want.sad, want.smile = 0.8 * mood.defeat, 0.3 * mood.relief + 0.12 * (1 - math.max(mood.fear, mood.focus, mood.defeat))
-	if nerve > 0.02 then
-		-- Eyes everywhere: mirror, road, the lane beside, road. The head only half follows.
-		self.dartAt = (self.dartAt or 0) - dt
-		if self.dartAt < 0 then
-			local spots = { { 0, 0 }, { 0.75, 0.4 }, { -0.7, 0 }, { 0, -0.25 }, { 0.45, 0 }, { 0, 0 } }
-			self.dart = spots[math.random(#spots)]
-			self.dartAt = (if self.dart[1] == 0 then 0.35 else 0.16) + math.random() * 0.45
+	-- Eyes: far down the road, and now and then to a mirror. The more pressure, the less they rest.
+	self.dartAt = (self.dartAt or 1) - dt
+	if self.dartAt < 0 then
+		local spots = { { 0, 0 }, { 0.5, 0.3 }, { 0, 0 }, { -0.45, 0 }, { 0.2, 0 }, { 0, -0.2 } }
+		self.dart = spots[math.random(#spots)]
+		self.dartAt = (if self.dart[1] == 0 then 0.7 + 1.5 * (1 - nerve) else 0.22) + math.random() * (0.5 + 0.9 * (1 - nerve))
+	end
+	if self.dart then
+		local k = 0.55 + 0.45 * nerve
+		want.eyeX, want.eyeY = self.dart[1] * k, self.dart[2] * k
+		want.yaw += self.dart[1] * 7 * k
+	end
+	local short = math.max(nerve - 0.55, 0) / 0.45 -- short of breath, only near the end
+	want.jaw += short * (0.09 + 0.07 * sin(self.breathing or 0))
+	want.stretch += 0.12 * short
+	want.brow += 0.25 * nerve
+	self.habitAt = (self.habitAt or 2.5) - dt * (1 + nerve)
+	if self.habitAt < 0 then
+		self.habitAt = 4 + math.random() * 5
+		if #self.clips == 0 and mood.defeat < 0.3 and self.held < 0.5 then
+			self:Do(if math.random() < 0.7 or nerve > 0.6 then "grip" else "settle", if math.random() < 0.5 then -1 else 1)
 		end
-		want.eyeX, want.eyeY = self.dart[1] * nerve, self.dart[2] * nerve
-		want.yaw += self.dart[1] * 9 * nerve
-		-- Panting through the teeth.
-		want.jaw += nerve * (0.16 + 0.16 * sin(t * 6.4))
-		want.stretch += 0.3 * nerve
-		want.brow += 0.3 * nerve * (0.5 + 0.5 * math.noise(t * 0.9, 5.5))
 	end
 	if self.looking then
 		local to = self.frame.CFrame:PointToObjectSpace(self.looking) - V3(D.Hip.X, D.HeadY, D.Hip.Z)
@@ -595,10 +622,10 @@ function RigDriver.Update(self: any, dt: number)
 
 	---------------------------------------------------------------- the pose, in the car's own layout
 	-- (the phase is added up, so a change of pace never jumps)
-	self.breathing = (self.breathing or 0) + dt * (1.5 + 2.2 * mood.fear + 0.4 * mood.focus + 2.6 * nerve) * (1 - 0.8 * self.held)
-	local breath = sin(self.breathing) * (0.5 + 0.7 * mood.fear + 0.3 * mood.relief + 0.8 * nerve)
+	self.breathing = (self.breathing or 0) + dt * (1.5 + 1.2 * mood.fear + 0.3 * mood.focus + 2 * nerve) * (1 - 0.75 * self.held)
+	local breath = sin(self.breathing) * (0.55 + 0.35 * mood.fear + 0.3 * mood.relief + 0.55 * nerve)
 	local alive = math.noise(t * 0.45, 3.1) * 1.6
-	local buzz = math.noise(t * 11, 7.7) * (clamp(forward / 260, 0, 1) + 1.1 * nerve)
+	local buzz = math.noise(t * 11, 7.7) * (clamp(forward / 260, 0, 1) + 0.3 * nerve)
 	local s = self.scale
 	local hip = D.Hip + V3(-self.sway * 0.006, now.sink * -0.1, 0)
 	local lean = rad(D.Recline + now.lean + self.push + breath * 0.5)
@@ -613,7 +640,7 @@ function RigDriver.Update(self: any, dt: number)
 	local neckAt = chest * J.Head.a
 	-- The head holds itself level while the body is thrown about.
 	local head = CF(neckAt)
-		* CFrame.Angles(0, rad(-now.yaw - alive - 1.6 * nerve * math.noise(t * 7, 2.2)), 0)
+		* CFrame.Angles(0, rad(-now.yaw - alive), 0)
 		* CFrame.Angles(rad(now.pitch + self.push * -0.35 + buzz * 0.5 + breath * 0.3), 0, 0)
 		* CFrame.Angles(0, 0, rad(-now.roll - self.sway * 0.3))
 		* CF(-J.Head.b)
@@ -631,11 +658,13 @@ function RigDriver.Update(self: any, dt: number)
 		-- On the wheel: a quarter to three, going round with it.
 		-- Through their own eyes the hands stay low: nothing in front of the road.
 		local angle = rad(if sign < 0 then 180 - D.Wheel.Grip else D.Wheel.Grip) + (if self.own then clamp(steer * 0.5, -0.42, 0.42) else clamp(steer, -1.6, 1.6))
-		local grip = hub + (planeX * math.cos(angle) + planeY * sin(angle)) * rim + axis * 0.06
-		-- Somewhere else: the shifter, the N2O button, up against the light, into the lap.
+		local loose = if sign < 0 then now.gripL else now.gripR
+		angle -= rad(9 * loose) * sign -- slides a little along the rim and takes hold again
+		local grip = hub + (planeX * math.cos(angle) + planeY * sin(angle)) * rim + axis * (0.06 + 0.07 * loose + 0.42 * now.strike)
+		-- Somewhere else: the shifter, the N2O button (with the inside edge of the hand, so it stays in sight), up against the light, into the lap.
 		local other: Vector3
 		if sign > 0 then
-			other = if now.rightY < -0.4 then D.Lap * V3(1, 1, 1) + V3(0.42, 0, 0) elseif now.rightX > 0.4 then wheelTurn * (D.Nitro - hub) + axis * (0.42 - 0.14 * now.rightZ) + V3(-0.03, -0.04, 0) else D.Shifter
+			other = if now.rightY < -0.4 then D.Lap * V3(1, 1, 1) + V3(0.42, 0, 0) elseif now.rightX > 0.4 then wheelTurn * (D.Nitro - hub) + axis * (0.4 - 0.14 * now.rightZ) + V3(0.27 - 0.08 * now.rightZ, -0.1, 0) else D.Shifter
 		else
 			other = if now.leftY > 0.3 then head * V3(-0.12, 0.28, -0.78 * (if s < 0.6 then 0.8 else 1)) else D.Lap - V3(0.42, 0, 0)
 		end
@@ -654,7 +683,7 @@ function RigDriver.Update(self: any, dt: number)
 			local fore = limb(down, -side)
 			pose[name .. "LowerArm"] = CF(elbow) * fore * CF(0, -lower.b.Y, 0)
 			local wrist = pose[name .. "LowerArm"] * V3(0, tip.a.Y, 0)
-			pose[name .. "Hand"] = CF(wrist) * fore * CFrame.Angles(rad(12 * now.shrug + 10 * (1 - k)), 0, 0) * CF(0, -tip.b.Y, 0)
+			pose[name .. "Hand"] = CF(wrist) * fore * CFrame.Angles(rad(12 * now.shrug + 10 * (1 - k) - 16 * loose - 30 * now.strike), 0, 0) * CF(0, -tip.b.Y, 0)
 		else
 			local from = shoulder + chest:VectorToWorldSpace(V3(-arm.b.X * 0.9, 0, 0))
 			pose[name .. " Arm"] = CF(from) * limb((hand - from).Unit, Vector3.yAxis) * CF(0, -arm.b.Y, 0)

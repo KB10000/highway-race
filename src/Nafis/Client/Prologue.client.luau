@@ -8,6 +8,7 @@
 --   LocalPlayer "PlayPrologue" = true in the menu.
 --   Options, LocalPlayer attributes: ReduceMotion, ReduceFlashing, SubtitlesOff.
 local CollectionService = game:GetService("CollectionService")
+local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -177,12 +178,21 @@ local function play()
 	local hidden: { [LayerCollector]: boolean } = {}
 	local exposeWant, exposeRate = 0.55, 50
 	local tick10, hudWas = 0, nil :: boolean?
+	local airWant: { Density: number, Haze: number }, airRate = { Density = 0.22, Haze = 0.8 }, 50
 	local view = player:GetAttribute("PreferredCameraMode")
 	player:SetAttribute("DeathCameraActive", true) -- side menus, map and pop-ups stand down
+	-- On a slow device the map can stream in behind the film; Roblox then puts a "Gameplay Paused" box
+	-- over it. The car is on rails here, there is nothing to pause.
+	GuiService:SetGameplayPausedNotificationEnabled(false)
 	RunService:BindToRenderStep("PrologueStage", Enum.RenderPriority.Last.Value + 4, function(dt)
 		local exposure = NIGHT[Lighting].ExposureCompensation
 		NIGHT[Lighting].ExposureCompensation = exposure + math.clamp(exposeWant - exposure, -dt * exposeRate, dt * exposeRate)
 		for thing, look in NIGHT do
+			if thing:IsA("Atmosphere") then
+				for key, value in airWant do
+					look[key] += (value - look[key]) * math.min(dt * airRate, 1)
+				end
+			end
 			for key, value in look do
 				(thing :: any)[key] = value
 			end
@@ -242,6 +252,7 @@ local function play()
 			master.Volume = loudness
 		end
 		grade:Destroy()
+		GuiService:SetGameplayPausedNotificationEnabled(true)
 		player:SetAttribute("DeathCameraActive", nil)
 		player:SetAttribute("PreferredCameraMode", view)
 		for g in hidden do
@@ -371,7 +382,7 @@ local function play()
 		local ctx: any
 		ctx = {
 			paintName = if typeof(dev) == "string" and PAINTS[dev] then dev else HERO,
-			beam = 0.16, glow = 0.8, flash1 = 1.7,
+			beam = 0.16, glow = 0.8, flash1 = 1.7, steady = not flashing,
 			driver = driver, short = RunService:IsStudio() and player:GetAttribute("DevShort") == true or Skyline.Short(1 / math.max(pace, 1e-3)),
 			world = world, car = car, body = body, screen = screen, score = score, lens = lens, hook = hook, cops = cops, where = where,
 			height = body.Size.Y / 2 + 0.05, studs = STUDS, lanes = World.LANES, half = World.HALF_WIDTH, accent = Screen.ACCENT, calm = calm,
@@ -419,6 +430,10 @@ local function play()
 				for _, light in cabinGlow do
 					light.Enabled = on and not moving
 				end
+			end,
+			-- Mist: how thick the night air is, and how fast it gets there.
+			air = function(density: number, haze: number, rate: number?)
+				airWant, airRate = { Density = density, Haze = haze }, rate or 50
 			end,
 			-- The searchlight straight through the windscreen: 0 = the cabin as always, 1 = white.
 			flood = function(k: number)
