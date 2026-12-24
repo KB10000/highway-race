@@ -20,13 +20,64 @@ end
 
 -- `world`: the scene (World.At). `from`..`to`: the stretch of road it stands along, in studs.
 -- Returns { Stream(t), Destroy() }.
--- Low graphics settings stop drawing about a thousand studs away: there the back rows stand nearer
--- and smaller, which looks the same from the road.
-local function near(): boolean
+-- Low graphics levels stop drawing about a thousand studs away, and a script cannot tell which level
+-- "Automatic" has settled on: so the back rows stand nearer and smaller for everybody, which looks the
+-- same from the road.
+local SHRINK = 0.6
+
+-- Does this device draw far away? Phones, a low graphics setting, or "Automatic" on a machine too
+-- slow to have climbed (`fps`: what it managed just now) do not.
+function Skyline.Short(fps: number): boolean
 	local ok, level = pcall(function()
 		return (UserSettings():GetService("UserGameSettings") :: any).SavedQualityLevel.Value
 	end)
-	return SMALL or ok and level > 0 and level <= 4
+	return SMALL or ok and (level > 0 and level <= 4 or level == 0 and fps < 40)
+end
+
+-- For those devices: the rest of the city as a painted backdrop would have it. A few dozen small
+-- towers that go along with the camera at a distance that is always drawn, so they read as miles
+-- away. `dir`: the way the road runs. Call Move every frame with the camera's place.
+function Skyline.Backdrop(parent: Instance, dir: Vector3): any
+	local m = Instance.new("Model")
+	m.Name = "FilmBackdrop"
+	local rng = Random.new(41)
+	local R = 470
+	local parts: { BasePart }, rest = {}, {}
+	local flat = CFrame.lookAt(Vector3.zero, Vector3.new(dir.X, 0, dir.Z))
+	local function put(size: Vector3, cf: CFrame, color: Color3, material: Enum.Material)
+		table.insert(parts, part(m, size, cf, color, material))
+		table.insert(rest, cf)
+	end
+	for i = 1, 34 do
+		local angle = math.rad(2.5 + 62 * (i / 34) ^ 1.35) -- bunched together where the road runs out
+		local near = i / 34
+		local high = rng:NextNumber(26, 60) * (0.55 + 0.9 * near) * (if rng:NextNumber() < 0.3 then 1.7 else 1)
+		local wide = rng:NextNumber(9, 16) * (0.6 + 0.7 * near)
+		local base = flat * CFrame.Angles(0, -angle, 0) * CFrame.new(0, -14, -R - rng:NextNumber(0, 30))
+		put(Vector3.new(wide, high, wide), base * CFrame.new(0, high / 2, 0), Color3.fromRGB(4, 5, 10), Enum.Material.SmoothPlastic)
+		local tint = if rng:NextNumber() < 0.62 then WARM else COOL
+		for _ = 1, 4 do
+			put(Vector3.new(wide * rng:NextNumber(0.15, 0.4), 0.8, 0.3), base * CFrame.new(rng:NextNumber(-0.28, 0.28) * wide, high * rng:NextNumber(0.3, 0.94), wide / 2 + 0.2), tint:Lerp(Color3.new(), rng:NextNumber(0.1, 0.5)), Enum.Material.Neon)
+		end
+		if high > 58 then
+			put(Vector3.new(wide + 0.4, 0.7, wide + 0.4), base * CFrame.new(0, high - 2.5, 0), CROWNS[rng:NextInteger(1, #CROWNS)], Enum.Material.Neon)
+		end
+	end
+	m.Parent = parent
+	local poses = table.clone(rest)
+	return {
+		Move = function(_: any, eye: Vector3, road: number)
+			-- Stands on the ground far off: its foot stays near the horizon however high the camera is.
+			local at = Vector3.new(eye.X, road + (eye.Y - road) * 0.9, eye.Z)
+			for i, cf in rest do
+				poses[i] = cf + at
+			end
+			workspace:BulkMoveTo(parts, poses, Enum.BulkMoveMode.FireCFrameChanged)
+		end,
+		Destroy = function()
+			m:Destroy()
+		end,
+	}
 end
 
 function Skyline.Build(world: any, from: number, to: number, plain: boolean?): any
@@ -35,9 +86,8 @@ function Skyline.Build(world: any, from: number, to: number, plain: boolean?): a
 	local rng = Random.new(77 + from)
 
 	-- Towers in three rows, the tallest at the back; `side` 1 is the inside of the loop.
-	local shrink = if near() then 0.6 else 1
 	local function tower(s: number, x: number, wide: number, deep: number, high: number)
-		local k = if x > 760 then shrink else 1
+		local k = if x > 760 then SHRINK else 1
 		x, wide, deep, high = x * k, wide * k, deep * k, high * k
 		local base = world:At(s, x, 0)
 		local shell = Color3.fromRGB(17, 21, 34):Lerp(Color3.fromRGB(28, 32, 48), rng:NextNumber())

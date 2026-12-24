@@ -26,6 +26,7 @@ local Lens = require(Cinema:WaitForChild("Lens")) :: any
 local Score = require(Cinema:WaitForChild("Score")) :: any
 local World = require(Opening:WaitForChild("World")) :: any
 local Screen = require(Opening:WaitForChild("Screen")) :: any
+local Skyline = require(Opening:WaitForChild("Skyline")) :: any
 local DriverMind = require(Opening:WaitForChild("DriverMind")) :: any
 local Film = require(Opening:WaitForChild("Film")) :: any
 local Lessons = require(Opening:WaitForChild("Lessons")) :: any
@@ -151,6 +152,11 @@ local function play()
 	-- into its own old headlight and the whole picture pulses. Realistic does not (and makes the paint
 	-- metal), but a running game may not switch the style, only Studio can. Under Soft the loaner's
 	-- headlights are therefore held down (below, `heads`).
+	local pace = 1 / 60 -- seconds a frame takes on this device, measured on the way in
+	local pacing = RunService.RenderStepped:Connect(function(dt)
+		pace += (math.min(dt, 0.2) - pace) * 0.03
+	end)
+	task.delay(8, pacing.Disconnect, pacing)
 	local realistic = Lighting.LightingStyle == Enum.LightingStyle.Realistic
 	local sky = workspace.Terrain:FindFirstChildOfClass("Clouds")
 	if sky then
@@ -366,7 +372,7 @@ local function play()
 		ctx = {
 			paintName = if typeof(dev) == "string" and PAINTS[dev] then dev else HERO,
 			beam = 0.16, glow = 0.8, flash1 = 1.7,
-			driver = driver,
+			driver = driver, short = RunService:IsStudio() and player:GetAttribute("DevShort") == true or Skyline.Short(1 / math.max(pace, 1e-3)),
 			world = world, car = car, body = body, screen = screen, score = score, lens = lens, hook = hook, cops = cops, where = where,
 			height = body.Size.Y / 2 + 0.05, studs = STUDS, lanes = World.LANES, half = World.HALF_WIDTH, accent = Screen.ACCENT, calm = calm,
 			alive = function()

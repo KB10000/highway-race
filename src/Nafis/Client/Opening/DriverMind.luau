@@ -10,7 +10,7 @@ function DriverMind.Start(ctx: any): () -> ()
 	local mirrorAt, sideAt, nearAt, fightAt, searchAt = 1.5, 0, 0, 0, 0
 	local nitro = false
 	local loudAt, steadyAt = 2.5, 0 -- when the next outburst may come, and when it is put away again
-	driver.nerve = 1
+	driver.nerve, driver.playing = 1, true
 	-- Losing it, and driving perfectly: something loud, and a moment later nothing at all.
 	local function loud(name: string, strength: number?)
 		if t > loudAt then

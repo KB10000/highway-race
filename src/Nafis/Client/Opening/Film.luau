@@ -62,6 +62,23 @@ function Film.Run(ctx: any): any
 	}
 	local skyline = Skyline.Build(world, 0, 6400)
 	ctx.skyline = skyline
+	if ctx.short then
+		local backdrop = Skyline.Backdrop(world.folder, world:Dir(0))
+		local link = game:GetService("RunService").PreRender:Connect(function()
+			if ctx.where.s > world.marks.exit then
+				backdrop:Destroy() -- (off the beltway the real city is close)
+				return
+			end
+			local camera = workspace.CurrentCamera
+			if camera then
+				backdrop:Move(camera.CFrame.Position, world:At(ctx.where.s, 0, 0).Position.Y)
+			end
+		end)
+		ctx.undo(function()
+			link:Disconnect()
+			backdrop:Destroy()
+		end)
+	end
 	local traffic = {}
 	for _, p in PASS do
 		local v = p[4] * ctx.studs

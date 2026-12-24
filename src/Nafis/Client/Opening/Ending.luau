@@ -85,6 +85,9 @@ local HOW: { [string]: { title: string, line: string, voice: string, yaw: number
 -- Leaves the car standing where Capture carries on.
 function Ending.Hide(ctx: any, result: any)
 	local world, screen, score, hook, where, car, body = ctx.world, ctx.screen, ctx.score, ctx.hook, ctx.where, ctx.car, ctx.body
+	if ctx.driver then
+		ctx.driver.playing = false
+	end
 	hook.minSpeed, hook.limit, hook.onHit = nil, nil, function()
 		return "ignore"
 	end
@@ -311,6 +314,9 @@ end
 function Ending.Capture(ctx: any, result: any)
 	local how = HOW[result.how] or HOW.boxed
 	local world, screen, score, hook, where, car, body = ctx.world, ctx.screen, ctx.score, ctx.hook, ctx.where, ctx.car, ctx.body
+	if ctx.driver then
+		ctx.driver.playing = false
+	end
 	hook.minSpeed, hook.onHit = nil, function()
 		return "ignore"
 	end

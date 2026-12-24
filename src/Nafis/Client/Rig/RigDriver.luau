@@ -8,6 +8,7 @@
 --    driver.mood.fear = 1         slower things, 0..1: fear, focus, relief, defeat
 --    driver.nerve = 1             who they are, 0..1: 1 = losing it, out loud, with perfect hands
 --    driver.calm = 1              holding it together for this one moment
+--    driver.playing = true        somebody is driving (not a scene): the head is out of their way
 --    driver:Look(Vector3 | nil)   keep looking at this place in the world
 --    driver:Destroy()
 -- A car can have one if its rig (Shared/Rigs) has a `Driver` table.
@@ -701,7 +702,7 @@ function RigDriver.Update(self: any, dt: number)
 	-- Through their own eyes there is no head, but there are arms.
 	local camera = workspace.CurrentCamera
 	self.headAt = self.frame.CFrame * head.Position
-	local own = camera ~= nil and (camera.CFrame.Position - self.headAt).Magnitude < (D.EyeClear or 0.85)
+	local own = camera ~= nil and (camera.CFrame.Position - self.headAt).Magnitude < (if self.playing then 2.4 else D.EyeClear or 0.85) -- (while somebody drives, a head thrown forward must never fill their view)
 	self.own = own
 	for _, p in self.headParts do
 		p.LocalTransparencyModifier = if own or not self.visible then 1 else 0
