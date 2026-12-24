@@ -292,6 +292,8 @@ type Chase = {
 	lastTank: number, -- os.clock() of the last army tank (7 stars)
 	lastHeatGain: number, -- os.clock() of the last AddHeat
 	recklessUntil: number, -- os.clock() until which a wanted player counts as reckless
+	sight: number?, -- studs the police detect the player within now (PoliceMath.policeRange)
+	tailed: number?, -- 0..1: how much that range has grown from a cop on the player's tail
 	startedAt: number, -- os.clock() when the current chase reached 1 star
 	survived: number, -- chase seconds at the last survival check (milestone bonuses)
 	lastHeatSent: number, -- os.clock() of the last heat-bar update while not wanted
@@ -574,16 +576,12 @@ local function policeCanSee(
 	car: Model,
 	playerBody: BasePart,
 	offHighway: boolean
-): boolean
+): (boolean, boolean) -- (seen, hidden but still inside a cruiser's range)
 	local playerPosition = playerBody.Position
-	if Helicopter.Sees(player, playerPosition, PoliceConfig.HelicopterSightDistance) then
-		return true
+	if Helicopter.Sees(player, playerPosition, chase.sight or PoliceConfig.HelicopterSightDistance) then
+		return true, true
 	end
-	-- Reckless drivers get reported: cruisers spot them from further away.
-	local sight = PoliceConfig.SightDistance * (if chase.ease then chase.ease.sight else 1)
-	if os.clock() < chase.recklessUntil then
-		sight *= PoliceConfig.RecklessSightFactor
-	end
+	local sight = chase.sight or PoliceConfig.SightDistance
 	local inRange = {}
 	for _, cruiser in chase.cruisers do
 		if cruiser.model.Parent and (cruiser.body.Position - playerPosition).Magnitude <= sight then
@@ -591,10 +589,10 @@ local function policeCanSee(
 		end
 	end
 	if #inRange == 0 then
-		return false
+		return false, false
 	end
 	if not offHighway then
-		return true
+		return true, true
 	end
 	-- Ignore every car (they don't hide you), characters and our own props.
 	local ignore: { Instance } = { car }
@@ -625,14 +623,36 @@ local function policeCanSee(
 		local eye = cruiser.body.Position + lift
 		local hit = workspace:Raycast(eye, target - eye, sightParams)
 		if not hit then
-			return true
+			return true, true
 		end
 		local size = hit.Instance.Size
 		if math.max(size.X, size.Y, size.Z) < PoliceConfig.SightBlockSize then
-			return true -- a pole, tree or sign doesn't hide a car
+			return true, true -- a pole, tree or sign doesn't hide a car
 		end
 	end
-	return false
+	return false, true
+end
+
+-- The range grows with the stars and while a cop sits on the player's tail; reckless drivers
+-- get reported from further away. The map (Nafis/Client/MapGui) draws it light red round every
+-- unit marked "Hunting" this player, from player attribute "AbdurPoliceRange" (studs).
+local function updateRange(player: Player, chase: Chase, nearest: number, now: number)
+	chase.tailed =
+		PoliceMath.tailStep(PoliceConfig, chase.tailed or 0, nearest <= PoliceConfig.SightTailWithin, TICK)
+	local range = PoliceMath.policeRange(PoliceConfig, chase.stars, chase.tailed :: number, now < chase.recklessUntil)
+	if chase.ease then
+		range *= chase.ease.sight
+	end
+	chase.sight = range
+	local shown = math.round(range / 5) * 5
+	if player:GetAttribute("AbdurPoliceRange") ~= shown then
+		player:SetAttribute("AbdurPoliceRange", shown)
+	end
+	for _, cruiser in chase.cruisers do
+		if cruiser.model:GetAttribute("Hunting") ~= player.UserId then
+			cruiser.model:SetAttribute("Hunting", player.UserId)
+		end
+	end
 end
 
 local function clampLateral(lateral: number): number
@@ -1544,6 +1564,9 @@ local function clearChase(player: Player, chase: Chase, lingerSeconds: number?)
 	chase.unseen = 0
 	chase.bust = 0
 	chase.recklessUntil = 0
+	chase.sight = nil
+	chase.tailed = nil
+	player:SetAttribute("AbdurPoliceRange", nil)
 	chase.noCarTime = 0
 	chase.boxEscapes = 0
 	chase.saidHidden = nil
@@ -2749,6 +2772,7 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 
 	topUpCruisers(chase, body, now)
 	local nearest = driveCruisers(player, chase, car, body, now)
+	updateRange(player, chase, nearest, now)
 	updateRoadblocks(player, chase, body, now, offHighway)
 	updateSpikes(player, chase, body, previousAlong, now, offHighway)
 	updateTanks(player, chase, body, now, offHighway)
@@ -2813,7 +2837,8 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 		return
 	end
 
-	if not policeCanSee(player, chase, car, body, offHighway) then
+	local seenNow, inRange = policeCanSee(player, chase, car, body, offHighway)
+	if not seenNow then
 		-- Hiding: stopped (or crawling) under cover (a garage, a tunnel, a bridge, a car
 		-- park) the escape timer runs HideEscapeRate times faster (play-test 2026-11-16).
 		-- In a drive-in hideout (Server/Hideouts) you're hiding at any speed, and faster.
@@ -2823,6 +2848,7 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 			then PoliceConfig.HideoutEscapeRate
 			elseif hiding then PoliceConfig.HideEscapeRate
 			elseif now < chase.recklessUntil then PoliceConfig.RecklessEscapeRate
+			elseif inRange then PoliceConfig.ZoneEscapeRate
 			else 1
 		local ease = chase.ease
 		if ease then

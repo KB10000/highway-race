@@ -93,6 +93,18 @@ near("min speed ignored when moving forward", PoliceMath.forwardSpeed(cfg, 0, 0,
 near("escape 1 star", PoliceMath.escapeTime(cfg, 1), cfg.EscapeTime)
 near("escape 5 stars", PoliceMath.escapeTime(cfg, 5), cfg.EscapeTime + 4 * cfg.EscapeTimePerStar)
 near("escape 0 stars", PoliceMath.escapeTime(cfg, 0), cfg.EscapeTime)
+for stars = 2, 7 do
+	check(
+		`range grows at {stars} stars`,
+		PoliceMath.policeRange(cfg, stars, 0, false) > PoliceMath.policeRange(cfg, stars - 1, 0, false),
+		true
+	)
+end
+check("being tailed widens the range", PoliceMath.policeRange(cfg, 3, 1, false) > PoliceMath.policeRange(cfg, 3, 0, false), true)
+check("range stays under LoseDistance", PoliceMath.policeRange(cfg, 7, 1, true) < cfg.LoseDistance, true)
+check("bust zone is inside the smallest range", cfg.BustDistance < PoliceMath.policeRange(cfg, 1, 0, false), true)
+near("tail builds up", PoliceMath.tailStep(cfg, 0, true, cfg.SightTailSeconds), 1)
+near("tail fades", PoliceMath.tailStep(cfg, 1, false, cfg.SightTailFade), 0)
 near("first trap clock", PoliceMath.firstTrapClock(100, 18, 3), 85)
 check(
 	"5-star escape outlasts the first spikes and roadblock",

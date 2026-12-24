@@ -298,8 +298,8 @@ function Speedo.new(parent: Instance): Speedo
 		local camera = workspace.CurrentCamera
 		local view = if camera then camera.ViewportSize else Vector2.new(1280, 720)
 		-- (view.X - 484 keeps clear of the touch buttons on small phones; see HudLayout.spec.)
-		local wanted = if view.X < 500 then view.X * 0.44 else math.min(view.X * 0.28, view.Y * 0.62, view.X - 484)
-		local width = math.floor(math.clamp(wanted, 150, 440))
+		local wanted = if view.X < 500 then view.X * 0.44 else math.min(view.X * 0.22, view.Y * 0.48, view.X - 484)
+		local width = math.floor(math.clamp(wanted, 150, 344))
 		frame.Size = UDim2.fromOffset(width, math.floor(width / ASPECT))
 		for _, p in paths do
 			p.path.Thickness = math.max(p.thickness * width / W, 1)

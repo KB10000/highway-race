@@ -417,13 +417,13 @@ function PoliceRadar.Start()
 		local showing = not busy() and (wanted or hasTarget())
 		if gui.Enabled~=showing then gui.Enabled=showing end
 		if not showing then ribbon.Visible=false return end
-		frame.Visible=wanted
 
 		local car = Contract.GetPlayerCar(player)
 		local body = car and car.PrimaryPart
 		local root = workspace:FindFirstChild("Abdur")
 		local police = root and root:FindFirstChild("Police")
 		if not body then
+			frame.Visible = false
 			for _, mark in pool do
 				mark.Visible = false
 			end
@@ -449,6 +449,9 @@ function PoliceRadar.Start()
 
 		local playerAlong = along(body.Position)
 		playerMark.Position = toRadar(0, lateral(body.Position))
+		-- The strip draws the highway only: in the city it was an empty black bar, and the map's
+		-- red zone shows the police there (Abdur 2026-12-24).
+		frame.Visible = wanted and math.abs(lateral(body.Position)) <= Highway.GetRoadWidth()
 
 		local traps: { Trap } = {}
 		local used = 0

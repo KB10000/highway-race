@@ -712,6 +712,23 @@ local miniRot = make("Frame", {
 })
 local miniWorld = make("Frame", { Name = "World", BackgroundTransparency = 1, Parent = miniRot })
 local miniScale = make("UIScale", { Parent = miniWorld })
+-- Police range (Abdur 2026-12-24): a light red zone round every unit hunting you. Leave the red
+-- to get away. One group fades them together, so overlapping circles read as one area: rims
+-- first, fills on top, which leaves a single outline round the whole zone.
+local ZONE_RIM = Color3.fromRGB(255, 84, 84)
+local ZONE_FILL = Color3.fromRGB(255, 140, 140)
+local function zoneGroup(parent: Instance, z: number): any
+	return make("CanvasGroup", {
+		Name = "PoliceRange",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		GroupTransparency = 0.52,
+		Visible = false,
+		ZIndex = z,
+		Parent = parent,
+	})
+end
+local miniZone = zoneGroup(mini, 40)
 local miniBlips = make("Frame", {
 	Name = "Blips",
 	Size = UDim2.fromScale(1, 1),
@@ -800,6 +817,7 @@ local full = make("Frame", {
 })
 local fullWorld = make("Frame", { Name = "World", BackgroundTransparency = 1, ZIndex = 101, Parent = full })
 local fullScale = make("UIScale", { Parent = fullWorld })
+local fullZone = zoneGroup(full, 250)
 local fullOverlay = make(
 	"Frame",
 	{ Name = "Overlay", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 300, Parent = full }
@@ -868,6 +886,7 @@ legendRow(1, Color3.new(1, 1, 1), "", "You")
 legendRow(2, Color3.fromRGB(80, 220, 120), "", "Other players")
 legendRow(3, C.Police1, "", "Police", true)
 legendRow(4, C.Police2, "H", "Police helicopter")
+legendRow(4, ZONE_FILL, "", "Police range: get out of it")
 legendRow(5, C.Waypoint, "", "Waypoint", true)
 do
 	local order = 6
@@ -1680,6 +1699,31 @@ local function withTag(parent: Instance, color: Color3, size: number, z: number)
 	return f
 end
 
+local function zoneDisc(parent: Instance, color: Color3, z: number): () -> Frame
+	return function()
+		local f = make("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			BackgroundColor3 = color,
+			BorderSizePixel = 0,
+			ZIndex = z,
+			Parent = parent,
+		})
+		make("UICorner", { CornerRadius = UDim.new(1, 0), Parent = f })
+		return f
+	end
+end
+local miniZoneRims = pool(miniZone, zoneDisc(miniZone, ZONE_RIM, 1))
+local miniZoneFills = pool(miniZone, zoneDisc(miniZone, ZONE_FILL, 2))
+local fullZoneRims = pool(fullZone, zoneDisc(fullZone, ZONE_RIM, 1))
+local fullZoneFills = pool(fullZone, zoneDisc(fullZone, ZONE_FILL, 2))
+local function placeZone(rims: Pool, fills: Pool, at: Vector2, radius: number)
+	local rim, fill = take(rims), take(fills)
+	local where = UDim2.fromOffset(at.X, at.Y)
+	rim.Position, fill.Position = where, where
+	rim.Size = UDim2.fromOffset(radius * 2, radius * 2)
+	fill.Size = UDim2.fromOffset(radius * 2 - 4, radius * 2 - 4)
+end
+
 local miniPolice = pool(miniBlips, function()
 	return blip(miniBlips, C.Police1, "", 10, 60, true)
 end)
@@ -1899,6 +1943,7 @@ end
 
 local nextTry, nextCull, nextSpots = 0, 0, 0
 local miniZoom = 1
+local shownRange = 0 -- the police range as drawn (eases to the real one)
 
 RunService.Heartbeat:Connect(function(dt)
 	local now = os.clock()
@@ -1945,6 +1990,16 @@ RunService.Heartbeat:Connect(function(dt)
 	-- Minimap zooms out with speed.
 	local speed = if body then body.AssemblyLinearVelocity.Magnitude else 0
 	local target = math.clamp(1.15 - speed / 260, 0.5, 1.15)
+	-- Wanted: zoom in until the police range is about half the map, so its edge is easy to read.
+	local policeRange = tonumber(player:GetAttribute("AbdurPoliceRange")) or 0
+	if policeRange > 0 then
+		target = math.clamp(MINI_SIZE * 0.26 / (policeRange * MINI_BASE), 1.15, 2.8)
+		shownRange = if shownRange > 0
+			then shownRange + (policeRange - shownRange) * math.min(dt * 3, 1)
+			else policeRange
+	else
+		shownRange = 0
+	end
 	miniZoom += (target - miniZoom) * math.min(dt * 2, 1)
 	miniScale.Scale = miniZoom
 	local s = MINI_BASE * miniZoom
@@ -2018,6 +2073,28 @@ RunService.Heartbeat:Connect(function(dt)
 			end
 		end
 	end
+	-- The police range round every unit hunting this player.
+	local zones = 0
+	if shownRange > 0 then
+		for _, kind in { "PoliceCar", "PoliceHelicopter" } do
+			for _, unit in CollectionService:GetTagged(kind) do
+				if unit:IsA("Model") and unit:GetAttribute("Hunting") == player.UserId then
+					zones += 1
+					local at = flat(unit:GetPivot().Position)
+					placeZone(miniZoneRims, miniZoneFills, (miniAt(at)), shownRange * s)
+					if full.Visible then
+						placeZone(fullZoneRims, fullZoneFills, toScreen(at), shownRange * FULL_BASE * zoom)
+					end
+				end
+			end
+		end
+	end
+	miniZone.Visible = zones > 0
+	fullZone.Visible = zones > 0 and full.Visible
+	finish(miniZoneRims)
+	finish(miniZoneFills)
+	finish(fullZoneRims)
+	finish(fullZoneFills)
 	finish(miniPolice)
 	finish(miniHeli)
 	finish(fullPolice)

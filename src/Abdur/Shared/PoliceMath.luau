@@ -49,6 +49,23 @@ function PoliceMath.escapeTime(config: PoliceConfig, stars: number): number
 	return config.EscapeTime + math.max(stars - 1, 0) * config.EscapeTimePerStar
 end
 
+-- How much the range has grown from being tailed (0..1), one step on.
+function PoliceMath.tailStep(config: any, tailed: number, close: boolean, dt: number): number
+	local step = if close then dt / config.SightTailSeconds else -dt / config.SightTailFade
+	return math.clamp(tailed + step, 0, 1)
+end
+
+-- Studs within which the police detect the player (the light red zone on the map).
+function PoliceMath.policeRange(config: any, stars: number, tailed: number, reckless: boolean): number
+	local byStars = config.SightByStars
+	local range = config.SightDistance * byStars[math.clamp(stars, 1, #byStars)]
+	range *= 1 + (config.SightTailed - 1) * tailed
+	if reckless then
+		range *= config.RecklessSightFactor
+	end
+	return math.min(range, config.SightMax)
+end
+
 -- "Last trap" time to store when a trap type unlocks, so the first one comes
 -- FirstTrapDelay seconds later instead of a full interval later.
 function PoliceMath.firstTrapClock(now: number, interval: number, firstDelay: number): number

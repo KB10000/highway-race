@@ -1223,6 +1223,18 @@ Config.Police = {
 	SightEyeHeight = 3.5, -- studs above each car's centre the sight ray runs between
 	SightBlockSize = 14,
 	HelicopterSightDistance = 450,
+	-- How far the police detect a wanted player (Abdur 2026-12-24: a range that grows with the
+	-- stars and while they tail you, drawn light red on the map): SightDistance x SightByStars,
+	-- up to SightTailed times more after SightTailSeconds with a cop within SightTailWithin
+	-- studs (it fades over SightTailFade seconds once you shake them), never over SightMax.
+	-- Behind a building but still inside the range the escape timer runs at ZoneEscapeRate.
+	SightByStars = { 0.85, 1, 1.17, 1.37, 1.57, 1.77, 1.97 },
+	SightTailed = 1.25,
+	SightTailWithin = 120,
+	SightTailSeconds = 30,
+	SightTailFade = 15,
+	SightMax = 650, -- under LoseDistance, so an escape is always possible
+	ZoneEscapeRate = 0.6,
 	EscapeTime = 10, -- at 1 star
 	EscapeTimePerStar = 2, -- extra seconds per star above 1 (5 stars: 18 s)
 	-- Reckless driving makes escaping harder (Nafis 2026-11-24: "too easy to escape ... make
@@ -1233,7 +1245,7 @@ Config.Police = {
 	-- RecklessEscapeRate. A crash or a walker hit while wanted also knocks
 	-- RecklessSetback seconds off the escape timer. Hideouts and safe zones are unaffected.
 	RecklessWindow = 5,
-	RecklessSightFactor = 1.4,
+	RecklessSightFactor = 1.2,
 	RecklessEscapeRate = 0.5,
 	RecklessSetback = 3,
 	FirstTrapDelay = 3, -- seconds after reaching 4 / 5 stars before the first roadblock / spikes

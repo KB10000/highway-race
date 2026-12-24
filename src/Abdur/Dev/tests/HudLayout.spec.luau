@@ -80,7 +80,7 @@ local function layout(w: number, h: number, compact: boolean): { Box }
 	add(score)
 	-- Client/Speedo.fit: one width for the whole gauge, 400 x 150 sheet. (The GUI area is a little
 	-- lower than the viewport it measures: close enough.)
-	local gaugeW = math.floor(clamp(if narrow then w * 0.44 else math.min(w * 0.28, h * 0.62, w - 484), 150, 440))
+	local gaugeW = math.floor(clamp(if narrow then w * 0.44 else math.min(w * 0.22, h * 0.48, w - 484), 150, 344))
 	local gaugeH = math.floor(gaugeW * 150 / 400)
 	local bottom = h - (if narrow then 306 else 16) -- narrow: lifted above the touch controls
 	local left = (w - gaugeW) / 2 + (if narrow then 24 else 0) -- narrow: clear of the trap chips

@@ -34,7 +34,7 @@ local CARDS: { Card } = {
 	},
 	{
 		title = "Lose the police",
-		body = `Break line of sight behind a building or pull ahead of the cruisers. Stay unseen for {Police.EscapeTime} seconds at one star to bank your score. Higher wanted levels take longer.`,
+		body = `The light red zone on your map is how far the police can detect you. It grows with your stars and while they stay on your tail. Get out of it, or break line of sight behind a building. Stay unseen for {Police.EscapeTime} seconds at one star to bank your score. Higher wanted levels take longer.`,
 	},
 	{
 		title = "Keep moving",

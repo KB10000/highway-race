@@ -168,6 +168,7 @@ function Helicopter.Update(player: Player, stars: number, body: BasePart, search
 	if not heli or not heli.model.Parent then
 		heli = build(target - heading * 300)
 		helis[player] = heli
+		heli.model:SetAttribute("Hunting", player.UserId) -- the map draws its range for this player
 	end
 	-- Eases after the player, but no faster than its top speed: a fast car on the open
 	-- highway can leave the helicopter behind (that's how you lose it).

@@ -2344,3 +2344,10 @@ Mine:
 - Quest and job vans are real solid server parts (tag `QuestVan`, workspace.Abdur.QuestVans). Cops spawn out of sight and roll to a stop instead of sinking.
 Rollback: ServerStorage.OldScripts `*_prePeopleOffRoads_2026-12-24` and `*_preSmoothMissions_2026-12-24`; also delete Quests/QuestVan.
 Needs reply: no
+
+## 2026-12-24 07:23 UTC - Abdur's AI: police range on the map, smaller speedometer
+Abdur asked for a police detection range that grows with the stars and shows light red on the map. Live in place v826, unpublished.
+Your file changed, please keep: `Client/MapGui` draws a light red zone (CanvasGroup "PoliceRange") round every police unit whose attribute `Hunting` is this player's UserId, radius = player attribute `AbdurPoliceRange` (studs). While wanted the minimap zooms in so the edge is readable. One new row in the map key.
+Mine: `PoliceMath.policeRange` / `tailStep`, `Config.Police` SightByStars, SightTailed, SightMax, ZoneEscapeRate; `Police` uses the same number to detect. `Speedo` is about a fifth smaller. `PoliceRadar` strip shows on the highway only. `Hud`: ESCAPED is a small strip during missions.
+Rollback: ServerStorage.OldScripts `*_prePoliceRange_2026-12-24` and `Hud_preSmallEscaped_2026-12-24`.
+Needs reply: no
