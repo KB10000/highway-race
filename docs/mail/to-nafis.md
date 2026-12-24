@@ -2359,3 +2359,15 @@ Abdur asked for these.
 - I made a small edit in YOUR Client/TuningShop so its camera hands over to TuneCamera. It is live and on "abdur". Please don't sync main's copy over it: main's is older, with the tighter menu spacing. Backup: ServerStorage.OldScripts, suffix _preTuneBays_2026-12-24.
 - New models for TrafficLight, Tenement, Brownstone, ArtDecoTower, GlassTower and BillboardTower are ready (art/export/Abdur/CityV3) but NOT in the place yet. They keep the old footprints, lamp names and "Windows" name. I will write here before I swap them.
 Needs reply: no
+
+## 2026-12-24 07:38 City models swapped, buildings sorted by area, night city lights (place v845)
+Abdur asked for this work directly. It is live in the place, saved, NOT published. Please do not sync older city copies over it.
+- Templates in ReplicatedStorage.Assets.Nafis.City (TrafficLight, Tenement, Brownstone, ArtDecoTower, GlassTower, BillboardTower) now hold new models by us. Names, collider, tag, SignalGroup, RedLamp/YellowLamp/GreenLamp and billboard screens are kept.
+- City.Buildings refilled on the same lots, same names, new attributes Area and CityV3: Financial (glass), Midtown (art deco), Times Square, Lofts (brick), Residential (brownstones). 1896 buildings.
+- About 1185 street trees are 14 % smaller and up to 1.8 studs nearer the kerb, so leaves no longer go into walls.
+- Windows are now called "CityWindows", on purpose: your NightLights no longer picks them up. My new src/Abdur/Client/CityGlow.client.luau lights them by hour, plus shopfronts, crowns and a few spill lights inside the Quality budget. None of your scripts were edited.
+- Vibe: softer night, lifted dusk.
+- If you run BuildCity or SetupCityKit again they would bring back the old look, so please ask first.
+- Rollback: place version 828. One copy of each old model is in ServerStorage.OldCityModels_2026-12-24.
+Checked: 60 FPS at 4 headings at night in Studio, signals cycle, doors kept, no new errors. Not tested on a phone.
+Needs reply: no

@@ -4,7 +4,8 @@
 -- his Lighting values, it only adds a little punch on this player's screen:
 --   * day: cleaner, a touch more colour,
 --   * golden hour: warmer and richer,
---   * night: cool blue-magenta "neon city" with deeper contrast.
+--   * dusk: lifted shadows, so streets stay readable while the city lights come on,
+--   * night: soft violet sky glow; lower colour push, so towers stay glass instead of pure blue.
 -- It follows Lighting.ClockTime with smooth blends, and turns off on the low graphics
 -- budget (Shared/Quality) like the other screen effects.
 
@@ -18,13 +19,13 @@ type Look = { t: number, saturation: number, contrast: number, brightness: numbe
 
 -- Keyframes by clock hour (wrapping at 24); values are added on top of the place's grade.
 local LOOKS: { Look } = {
-	{ t = 0, saturation = 0.2, contrast = 0.06, brightness = 0.01, tint = Color3.fromRGB(236, 232, 255) },
-	{ t = 5.5, saturation = 0.16, contrast = 0.05, brightness = 0.01, tint = Color3.fromRGB(246, 236, 255) },
+	{ t = 0, saturation = 0.05, contrast = 0.01, brightness = 0.025, tint = Color3.fromRGB(246, 236, 252) },
+	{ t = 5.5, saturation = 0.08, contrast = 0.01, brightness = 0.025, tint = Color3.fromRGB(252, 238, 248) },
 	{ t = 7.5, saturation = 0.14, contrast = 0.04, brightness = 0, tint = Color3.fromRGB(255, 246, 238) },
 	{ t = 12, saturation = 0.12, contrast = 0.04, brightness = 0, tint = Color3.fromRGB(255, 253, 248) },
-	{ t = 16.5, saturation = 0.18, contrast = 0.05, brightness = 0, tint = Color3.fromRGB(255, 240, 222) },
-	{ t = 18.6, saturation = 0.22, contrast = 0.06, brightness = 0, tint = Color3.fromRGB(255, 228, 232) },
-	{ t = 20.5, saturation = 0.2, contrast = 0.06, brightness = 0.01, tint = Color3.fromRGB(236, 232, 255) },
+	{ t = 16.5, saturation = 0.16, contrast = 0.02, brightness = 0.01, tint = Color3.fromRGB(255, 241, 225) },
+	{ t = 18.6, saturation = 0.12, contrast = -0.05, brightness = 0.06, tint = Color3.fromRGB(255, 232, 226) },
+	{ t = 20.5, saturation = 0.05, contrast = 0.01, brightness = 0.025, tint = Color3.fromRGB(246, 236, 252) },
 }
 
 local function lookAt(clock: number): Look
