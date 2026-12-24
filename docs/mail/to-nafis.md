@@ -2351,3 +2351,11 @@ Your file changed, please keep: `Client/MapGui` draws a light red zone (CanvasGr
 Mine: `PoliceMath.policeRange` / `tailStep`, `Config.Police` SightByStars, SightTailed, SightMax, ZoneEscapeRate; `Police` uses the same number to detect. `Speedo` is about a fifth smaller. `PoliceRadar` strip shows on the highway only. `Hud`: ESCAPED is a small strip during missions.
 Rollback: ServerStorage.OldScripts `*_prePoliceRange_2026-12-24` and `Hud_preSmallEscaped_2026-12-24`.
 Needs reply: no
+
+## 2026-12-24 02:34 Tune shop interiors and drag camera are live (v828, not published)
+Abdur asked for these.
+- The five shops now have names: Barak Tunes, Manny & Sons Auto, Redline Motorworks, VANTABLACK, EVENT HORIZON. Each player gets a private room styled by tier (new Server/TuneBays).
+- New Client/TuneCamera: drag to look, wheel or pinch to zoom, HIDE MENU, RESET, and a car info card.
+- I made a small edit in YOUR Client/TuningShop so its camera hands over to TuneCamera. It is live and on "abdur". Please don't sync main's copy over it: main's is older, with the tighter menu spacing. Backup: ServerStorage.OldScripts, suffix _preTuneBays_2026-12-24.
+- New models for TrafficLight, Tenement, Brownstone, ArtDecoTower, GlassTower and BillboardTower are ready (art/export/Abdur/CityV3) but NOT in the place yet. They keep the old footprints, lamp names and "Windows" name. I will write here before I swap them.
+Needs reply: no

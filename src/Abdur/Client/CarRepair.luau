@@ -44,6 +44,13 @@ function CarRepair.Start()
 		local damage = if car then tonumber(car:GetAttribute("Damage")) or 0 else 0
 		local hurt = car ~= nil and (damage >= 0.005 or car:GetAttribute("Dents") ~= nil)
 		button.Visible = busy or (hurt and player:GetAttribute("AtTuneShop") == true)
+		-- in a bay it stays off the car, above LEAVE GARAGE or Client/TuneCamera's buttons
+		local tuning = player:GetAttribute("InTuning") == true
+		local corner = tuning or player:GetAttribute("TuneBay") == true
+		button.AnchorPoint = Vector2.new(if corner then 1 else 0.5, 1)
+		button.Position = if corner
+			then UDim2.new(1, -16, 1, if tuning then -112 else -80)
+			else UDim2.new(0.5, 0, 1, -200)
 		if car and not busy then
 			local cost = CarConfig.RecallCost(car:GetAttribute("VehicleId"), math.max(damage, 0.02))
 			button.Text = `REPAIR CAR  ${commas(cost)}`

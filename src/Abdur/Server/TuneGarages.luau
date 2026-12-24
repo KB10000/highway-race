@@ -3,19 +3,19 @@
 -- tier, fancier for the higher tiers"). Five drive-in shops, one per car tier (CarConfig
 -- Tier 1..5), built by Server/TuneShops from Abdur's tier reference sheet (2026-11-26). A garage
 -- of tier N tunes cars of tier N and below:
---   1 Drive-In Shed       the west hood, between the farmland spawn and downtown (Abdur 2026-11-26:
+--   1 Barak Tunes         the west hood, between the farmland spawn and downtown (Abdur 2026-11-26:
 --                         "closer but not too close to the city ... in a small hood area")
---   2 Street Tune Shop    downtown, south of the city, near the city spawn
---   3 Tuner Shop          downtown, south-west
---   4 Pro Tuning Studio   downtown, north-east
---   5 Elite Aero Lab      downtown, north-west
+--   2 Manny & Sons Auto   downtown, south of the city, near the city spawn
+--   3 Redline Motorworks  downtown, south-west
+--   4 VANTABLACK          downtown, north-east
+--   5 EVENT HORIZON       downtown, north-west
 -- Each takes a MapPlan block (the nearest free one of its zone to its target, never a
 -- hideout or a Skyline supertall), built by DistrictBuilder, the door facing the city. Every
 -- garage is a safe zone and a map blip (ReplicatedStorage.TuneGarages, read by Nafis/Client/MapGui).
 --
 -- Private bays (Abdur 2026-11-26: "when you go into garage you get your own area where you cannot
 -- hear other player cars"): a car that drives into a shop's TuneZone (just inside the door) is
--- moved, with its driver, into a bay of that shop's tier built for that player alone, far above
+-- moved, with its driver, into a bay of that tier (Server/TuneBays) built for that player alone, far above
 -- the map. The car is parked (anchored) there; the server sets the player attributes
 -- "GarageTier" / "GarageName" (Nafis's TuningShop only tunes while they're set, and only cars of
 -- that tier and below) and "TuneBay". Client/TuneBay mutes other cars, animates the bay and sends
@@ -30,6 +30,7 @@ local Config = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Con
 local CarConfig = require(ReplicatedStorage:WaitForChild("Nafis"):WaitForChild("CarConfig"))
 local MapPlan = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("MapPlan"))
 local SafeZones = require(ReplicatedStorage:WaitForChild("Nafis"):WaitForChild("SafeZones"))
+local TuneBays = require(script.Parent.TuneBays)
 local TuneShops = require(script.Parent.TuneShops)
 
 local TuneGarages = {}
@@ -414,8 +415,8 @@ local function enter(player: Player, car: Model, garage: Garage)
 		f.Parent = workspace
 		bayFolder = f
 	end
-	local info = TuneShops.Build(garage.tier, CFrame.new(BAY_BASE + Vector3.new(slot * BAY_SPACING, 0, 0)), true)
-	local bay = info.model
+	local bay, spot =
+		TuneBays.Build(garage.tier, garage.name, CFrame.new(BAY_BASE + Vector3.new(slot * BAY_SPACING, 0, 0)))
 	bay.Name = `Bay_{player.UserId}`
 	bay.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	bay:SetAttribute("Owner", player.UserId)
@@ -442,11 +443,11 @@ local function enter(player: Player, car: Model, garage: Garage)
 	body.AssemblyAngularVelocity = Vector3.zero
 	body.Anchored = true
 	car:SetAttribute(Contract.Attributes.Speed, 0)
-	pcall(player.RequestStreamAroundAsync, player, info.spot.Position, 5)
+	pcall(player.RequestStreamAroundAsync, player, spot.Position, 5)
 	if visits[player] ~= visit or not car.Parent then
 		return
 	end
-	setDown(car, info.spot, visit.lift)
+	setDown(car, spot, visit.lift)
 	player:SetAttribute("GarageTier", garage.tier)
 	player:SetAttribute("GarageName", garage.name)
 	player:SetAttribute("TuneBay", true)

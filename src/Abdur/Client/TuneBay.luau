@@ -6,7 +6,8 @@
 --   * in your bay (LocalPlayer "TuneBay"): other cars are muted (their sounds go to a silent
 --     SoundGroup), and the bay comes alive: tier 2's lift raises the car while you tune, tier 3's
 --     dyno rollers spin and read out horsepower, tier 4/5 telemetry screens show the car's stats,
---     tier 5's turntable turns the car and the laser arch sweeps over it.
+--     tier 5's turntable turns the car and the laser arch sweeps over it. Models with a
+--     "SpinSpeed" (radians a second, tier 5's black hole) turn about their own Z axis.
 --   * a LEAVE GARAGE button (and closing the tuning screen) takes you back out of the door.
 --   * "TuneZoneMsg" (why the shop won't let you in) shows as a banner.
 
@@ -138,6 +139,8 @@ type Live = {
 	parts: { [BasePart]: CFrame }, -- moving props and where they started
 	arch: Model?,
 	archBase: CFrame?,
+	rings: { { model: Model, base: CFrame, speed: number } },
+	turn: number,
 	nextScreen: number,
 }
 local live: Live? = nil
@@ -164,9 +167,15 @@ local function startLive(bay: Model)
 		parts = {},
 		arch = nil,
 		archBase = nil,
+		rings = {},
+		turn = 0.16,
 		nextScreen = 0,
 	}
 	for _, p in bay:GetDescendants() do
+		local speed = p:GetAttribute("SpinSpeed")
+		if p:IsA("Model") and typeof(speed) == "number" then
+			table.insert(l.rings, { model = p, base = p:GetPivot(), speed = speed })
+		end
 		if p:IsA("BasePart") and (p.Name == "LiftArm" or p.Name == "Roller" or p.Name == "Turntable") then
 			l.parts[p] = p.CFrame
 		end
@@ -185,7 +194,9 @@ local function screens(l: Live, car: Model)
 	end
 	local throttle = tonumber(player:GetAttribute("PreviewThrottle")) or 0
 	local rpm = tonumber(player:GetAttribute("PreviewRpm")) or (850 + math.noise(os.clock() * 0.7) * 120)
-	local hp = tonumber(real.Hp) or 200
+	-- the tuned dyno peaks once the menu has read them (Client/TuneCamera), stock until then
+	local hp = tonumber(player:GetAttribute("TunePeakHp")) or tonumber(real.Hp) or 200
+	local torque = tonumber(player:GetAttribute("TunePeakTorque")) or real.Torque or "?"
 	local i = 0
 	for _, p in l.bay:GetDescendants() do
 		if p:IsA("BasePart") and (p.Name == "DynoScreen" or p.Name == "TelemetryScreen") then
@@ -202,7 +213,7 @@ local function screens(l: Live, car: Model)
 					local pages = {
 						`{string.upper(vehicle.DisplayName)}\nTIER {vehicle.Tier or 1}  ·  {real.Drive or "RWD"}`,
 						`TOP {vehicle.MaxSpeedMph} MPH\n0-60 {real.ZeroTo60 or "?"} s`,
-						`{hp} HP  ·  {real.Torque or "?"} LB-FT\n{math.floor(rpm)} RPM LIVE`,
+						`{hp} HP  ·  {torque} LB-FT\n{math.floor(rpm)} RPM LIVE`,
 					}
 					label.Text = pages[(i - 1) % #pages + 1]
 				end
@@ -226,6 +237,9 @@ local function stepLive(dt: number)
 	end
 	local base = l.base :: CFrame
 	local tuning = player:GetAttribute("InTuning") == true
+	for _, ring in l.rings do
+		ring.model:PivotTo(ring.base * CFrame.Angles(0, 0, os.clock() * ring.speed))
+	end
 	local throttle = tonumber(player:GetAttribute("PreviewThrottle")) or 0
 	local carCf = base
 	if l.tier == 2 then
@@ -241,7 +255,9 @@ local function stepLive(dt: number)
 			p.CFrame = start * CFrame.Angles(l.spin, 0, 0)
 		end
 	elseif l.tier == 5 then
-		l.spin += dt * 0.16
+		-- the table turns the car on show and stands still while the player looks round it
+		l.turn += ((if tuning then 0 else 0.16) - l.turn) * (1 - math.exp(-2 * dt))
+		l.spin += dt * l.turn
 		local centre = CFrame.new(l.spot.Position)
 		carCf = centre * CFrame.Angles(0, l.spin, 0) * centre:ToObjectSpace(base)
 		for p, start in l.parts do
@@ -264,7 +280,28 @@ end
 ------------------------------------------------------------------------------------------------
 -- UI: LEAVE GARAGE, and the "can't come in" banner
 
+-- The street's grade is made for daylight; indoors, under warm lamps, it burns the colours out.
+local function buildGrade()
+	local grade: ColorCorrectionEffect? = nil
+	local function refresh()
+		if grade then
+			grade:Destroy()
+			grade = nil
+		end
+		if player:GetAttribute("TuneBay") == true then
+			local g = Instance.new("ColorCorrectionEffect")
+			g.Name = "TuneBayGrade"
+			g.Saturation, g.Contrast, g.Brightness = -0.2, -0.04, -0.02
+			g.Parent = game:GetService("Lighting")
+			grade = g
+		end
+	end
+	player:GetAttributeChangedSignal("TuneBay"):Connect(refresh)
+	refresh()
+end
+
 local function buildUi(remote: RemoteEvent)
+	buildGrade()
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "AbdurTuneBay"
 	gui.ResetOnSpawn = false
@@ -274,8 +311,8 @@ local function buildUi(remote: RemoteEvent)
 	local leave = UiKit.Button({
 		Name = "Leave",
 		Text = "LEAVE GARAGE",
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -28),
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -16, 1, -16), -- under the side menu, clear of the gauge
 		Size = UDim2.fromOffset(220, 52),
 		BackgroundColor3 = Color3.fromRGB(220, 70, 60),
 		Visible = false,
@@ -331,6 +368,8 @@ function TuneBay.Start()
 			end
 		else
 			live = nil
+			player:SetAttribute("TunePeakHp", nil)
+			player:SetAttribute("TunePeakTorque", nil)
 			unmuteAll()
 		end
 	end

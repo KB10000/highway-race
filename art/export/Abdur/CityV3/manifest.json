@@ -1,0 +1,794 @@
+[
+{
+"group": "TrafficLight",
+"part": "Pole",
+"mesh": "TrafficLight__Pole",
+"tris": 534,
+"centre": [
+11.7,
+10.355,
+0.0
+],
+"size": [
+25.6,
+20.71,
+2.2
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "TrafficLight",
+"part": "Housing",
+"mesh": "TrafficLight__Housing",
+"tris": 954,
+"centre": [
+10.6,
+11.8875,
+-1.3634
+],
+"size": [
+24.1,
+15.525,
+2.8668
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "TrafficLight",
+"part": "RedLamp",
+"mesh": "TrafficLight__RedLamp",
+"tris": 210,
+"centre": [
+10.6,
+15.67,
+-1.41
+],
+"size": [
+22.48,
+6.5479,
+0.86
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "TrafficLight",
+"part": "YellowLamp",
+"mesh": "TrafficLight__YellowLamp",
+"tris": 210,
+"centre": [
+10.6,
+14.05,
+-1.41
+],
+"size": [
+22.48,
+6.5479,
+0.86
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "TrafficLight",
+"part": "GreenLamp",
+"mesh": "TrafficLight__GreenLamp",
+"tris": 210,
+"centre": [
+10.6,
+12.43,
+-1.41
+],
+"size": [
+22.48,
+6.5479,
+0.86
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "Tenement",
+"part": "Body",
+"mesh": "Tenement__Body",
+"tris": 202,
+"centre": [
+-0.0,
+48.0,
+0.0
+],
+"size": [
+61.0,
+96.0,
+61.0
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "Tenement",
+"part": "Trim",
+"mesh": "Tenement__Trim",
+"tris": 6864,
+"centre": [
+-0.0,
+54.8,
+0.0
+],
+"size": [
+62.0,
+85.6,
+62.0
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "Tenement",
+"part": "Windows",
+"mesh": "Tenement__Windows",
+"tris": 1280,
+"centre": [
+-0.0,
+54.1,
+0.0
+],
+"size": [
+60.24,
+77.0,
+60.24
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "Tenement",
+"part": "Shopfront",
+"mesh": "Tenement__Shopfront",
+"tris": 96,
+"centre": [
+-0.84,
+4.8,
+-0.84
+],
+"size": [
+58.68,
+8.8,
+58.68
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "Tenement",
+"part": "Details",
+"mesh": "Tenement__Details",
+"tris": 4036,
+"centre": [
+-0.86,
+56.525,
+-2.725
+],
+"size": [
+59.44,
+113.05,
+63.17
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "Brownstone",
+"part": "Body",
+"mesh": "Brownstone__Body",
+"tris": 70,
+"centre": [
+-0.0,
+20.0,
+-0.225
+],
+"size": [
+24.0,
+40.0,
+44.45
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "Brownstone",
+"part": "Stoop",
+"mesh": "Brownstone__Stoop",
+"tris": 116,
+"centre": [
+0.65,
+17.6,
+-27.2
+],
+"size": [
+19.5,
+35.2,
+10.4
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "Brownstone",
+"part": "Trim",
+"mesh": "Brownstone__Trim",
+"tris": 1362,
+"centre": [
+-0.0,
+21.175,
+-1.5
+],
+"size": [
+24.8,
+40.05,
+48.1
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "Brownstone",
+"part": "Windows",
+"mesh": "Brownstone__Windows",
+"tris": 122,
+"centre": [
+0.6564,
+17.7,
+-1.5
+],
+"size": [
+18.3129,
+32.2,
+47.24
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "Brownstone",
+"part": "Details",
+"mesh": "Brownstone__Details",
+"tris": 626,
+"centre": [
+0.685,
+22.7,
+-9.27
+],
+"size": [
+22.37,
+45.4,
+46.54
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "ArtDecoTower",
+"part": "Body",
+"mesh": "ArtDecoTower__Body",
+"tris": 6956,
+"centre": [
+-0.0,
+156.1,
+0.0
+],
+"size": [
+72.0,
+312.2,
+72.0
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "ArtDecoTower",
+"part": "Windows",
+"mesh": "ArtDecoTower__Windows",
+"tris": 1756,
+"centre": [
+-0.0,
+153.5,
+0.0
+],
+"size": [
+70.24,
+301.0,
+70.24
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "ArtDecoTower",
+"part": "Entrance",
+"mesh": "ArtDecoTower__Entrance",
+"tris": 242,
+"centre": [
+-0.0,
+12.0,
+-38.1
+],
+"size": [
+24.0,
+24.0,
+6.2
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "ArtDecoTower",
+"part": "Crown",
+"mesh": "ArtDecoTower__Crown",
+"tris": 640,
+"centre": [
+-0.0,
+334.5,
+0.0
+],
+"size": [
+23.6,
+49.0,
+23.6
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "GlassTower",
+"part": "Glass",
+"mesh": "GlassTower__Glass",
+"tris": 3170,
+"centre": [
+-0.0,
+136.0,
+0.0
+],
+"size": [
+64.04,
+244.0,
+64.04
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "GlassTower",
+"part": "Windows",
+"mesh": "GlassTower__Windows",
+"tris": 606,
+"centre": [
+-0.0,
+129.8,
+0.0
+],
+"size": [
+64.0,
+256.4,
+64.0
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "GlassTower",
+"part": "Mullions",
+"mesh": "GlassTower__Mullions",
+"tris": 816,
+"centre": [
+-0.0,
+135.825,
+0.0
+],
+"size": [
+65.1,
+244.35,
+65.1
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "GlassTower",
+"part": "Podium",
+"mesh": "GlassTower__Podium",
+"tris": 1012,
+"centre": [
+-0.0,
+135.95,
+-5.3
+],
+"size": [
+66.0,
+271.9,
+76.6
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "BillboardTower",
+"part": "Body",
+"mesh": "BillboardTower__Body",
+"tris": 798,
+"centre": [
+-0.0,
+75.05,
+0.0
+],
+"size": [
+62.0,
+150.1,
+62.0
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "BillboardTower",
+"part": "Windows",
+"mesh": "BillboardTower__Windows",
+"tris": 338,
+"centre": [
+-0.0,
+76.5,
+0.0
+],
+"size": [
+60.24,
+137.0,
+60.24
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "ToolChest",
+"part": "ToolChest",
+"mesh": "Props__ToolChest",
+"tris": 644,
+"centre": [
+-0.1838,
+2.3043,
+-0.035
+],
+"size": [
+4.5676,
+4.5885,
+2.27
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "Workbench",
+"part": "Workbench",
+"mesh": "Props__Workbench",
+"tris": 362,
+"centre": [
+-0.0,
+2.49,
+-0.005
+],
+"size": [
+10.0,
+4.98,
+2.81
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "Workbench",
+"part": "WorkbenchGlow",
+"mesh": "Props__WorkbenchGlow",
+"tris": 120,
+"centre": [
+-0.0,
+4.3,
+0.2945
+],
+"size": [
+4.6232,
+1.24,
+0.3014
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "LiftPost",
+"part": "LiftPost",
+"mesh": "Props__LiftPost",
+"tris": 200,
+"centre": [
+-0.3,
+6.5,
+0.0
+],
+"size": [
+2.2,
+13.0,
+2.8
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "LiftPost",
+"part": "LiftPostGlow",
+"mesh": "Props__LiftPostGlow",
+"tris": 24,
+"centre": [
+-0.2,
+8.8,
+0.0
+],
+"size": [
+0.3,
+7.6,
+2.02
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "ShelfRack",
+"part": "ShelfRack",
+"mesh": "Props__ShelfRack",
+"tris": 1064,
+"centre": [
+-0.0,
+4.2499,
+-0.02
+],
+"size": [
+8.0,
+8.4998,
+2.44
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "TyreStack",
+"part": "TyreStack",
+"mesh": "Props__TyreStack",
+"tris": 1936,
+"centre": [
+0.0061,
+1.935,
+0.0062
+],
+"size": [
+2.7755,
+3.86,
+2.7436
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "WheelWall",
+"part": "WheelWall",
+"mesh": "Props__WheelWall",
+"tris": 930,
+"centre": [
+-0.0,
+0.0,
+-0.555
+],
+"size": [
+2.7,
+2.6803,
+1.11
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "EngineStand",
+"part": "EngineStand",
+"mesh": "Props__EngineStand",
+"tris": 1188,
+"centre": [
+-0.0014,
+2.36,
+0.0
+],
+"size": [
+3.3568,
+4.72,
+4.4185
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "SportBike",
+"part": "SportBike",
+"mesh": "Props__SportBike",
+"tris": 1772,
+"centre": [
+-0.0,
+1.775,
+-0.1
+],
+"size": [
+2.52,
+3.55,
+6.7786
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "SportBike",
+"part": "SportBikeGlow",
+"mesh": "Props__SportBikeGlow",
+"tris": 6,
+"centre": [
+-0.0,
+2.835,
+-0.025
+],
+"size": [
+0.76,
+0.57,
+5.07
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "Bonsai",
+"part": "Bonsai",
+"mesh": "Props__Bonsai",
+"tris": 1304,
+"centre": [
+0.104,
+3.6591,
+0.0
+],
+"size": [
+5.5827,
+7.3181,
+2.8
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "Extinguisher",
+"part": "Extinguisher",
+"mesh": "Props__Extinguisher",
+"tris": 240,
+"centre": [
+-0.0,
+1.125,
+0.066
+],
+"size": [
+0.77,
+2.25,
+0.972
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "FloorJack",
+"part": "FloorJack",
+"mesh": "Props__FloorJack",
+"tris": 324,
+"centre": [
+-0.0,
+1.4202,
+0.8494
+],
+"size": [
+1.56,
+2.8404,
+5.5788
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "Stairs",
+"part": "Stairs",
+"mesh": "Props__Stairs",
+"tris": 452,
+"centre": [
+-0.0,
+6.2873,
+5.85
+],
+"size": [
+4.36,
+13.5308,
+12.0898
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "Stool",
+"part": "Stool",
+"mesh": "Props__Stool",
+"tris": 136,
+"centre": [
+-0.0,
+1.361,
+0.0
+],
+"size": [
+1.5,
+2.728,
+1.5
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "BoxCart",
+"part": "BoxCart",
+"mesh": "Props__BoxCart",
+"tris": 344,
+"centre": [
+-0.0,
+1.9288,
+0.1049
+],
+"size": [
+3.0,
+3.8576,
+4.8097
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "OilDrum",
+"part": "OilDrum",
+"mesh": "Props__OilDrum",
+"tris": 496,
+"centre": [
+-0.0,
+1.52,
+0.0
+],
+"size": [
+2.1,
+3.04,
+2.0681
+],
+"flat": 0,
+"coloured": 1
+},
+{
+"group": "Compressor",
+"part": "Compressor",
+"mesh": "Props__Compressor",
+"tris": 370,
+"centre": [
+-0.0,
+1.8625,
+-0.045
+],
+"size": [
+4.2,
+3.725,
+1.99
+],
+"flat": 0,
+"coloured": 1
+}
+]

@@ -7,6 +7,8 @@
 --                         telemetry screens
 --   5 Elite Aero Lab      rounded dark hall, cyan neon bands, huge portal entry, showcase turntable,
 --                         laser aero-scanning arch
+-- Players see the names in TuneShops.Names (Abdur 2026-12-24); the private bays you tune in are
+-- built by Server/TuneBays, one look per tier.
 -- Each is a Model "TierN_ShopName" (PrimaryPart Floor) with folders TuneZone, GarageDoor
 -- (DoorHinge + Panel parts carrying their open / closed poses), Structure (Walls, Roof, Glass,
 -- Trim), Props and Lighting. The same builder makes the street shop (door works, TuneZone inside
@@ -29,11 +31,11 @@ export type Info = {
 }
 
 TuneShops.Names = {
-	"Drive-In Shed",
-	"Street Tune Shop",
-	"Tuner Shop",
-	"Pro Tuning Studio",
-	"Elite Aero Lab",
+	"Barak Tunes",
+	"Manny & Sons Auto",
+	"Redline Motorworks",
+	"VANTABLACK",
+	"EVENT HORIZON",
 }
 local MODEL_NAMES =
 	{ "Tier1_DriveInShed", "Tier2_StreetTuneShop", "Tier3_TunerShop", "Tier4_ProStudio", "Tier5_AeroLab" }
@@ -478,7 +480,7 @@ function TuneShops.Build(tier: number, cf: CFrame, bay: boolean): Info
 			trim,
 			Vector3.new(16, 3, 0.5),
 			at(0, 14.45, -L / 2 - 0.3),
-			"DRIVE-IN",
+			"BARAK TUNES",
 			rgb(122, 74, 44),
 			rgb(240, 214, 160),
 			M.WoodPlanks,
@@ -647,7 +649,7 @@ function TuneShops.Build(tier: number, cf: CFrame, bay: boolean): Info
 			trim,
 			Vector3.new(23, 3, 0.4),
 			at(0, py + 5, -pz - 0.6),
-			"STREET TUNE",
+			"MANNY & SONS AUTO",
 			red,
 			white,
 			M.SmoothPlastic,
@@ -733,7 +735,7 @@ function TuneShops.Build(tier: number, cf: CFrame, bay: boolean): Info
 			trim,
 			Vector3.new(26, 3.6, 0.8),
 			at(0, H + 2.4, -L / 2 + 1),
-			"TUNER SHOP",
+			"REDLINE MOTORWORKS",
 			rgb(20, 22, 26),
 			rgb(60, 220, 255),
 			M.SmoothPlastic,
@@ -870,7 +872,7 @@ function TuneShops.Build(tier: number, cf: CFrame, bay: boolean): Info
 			trim,
 			Vector3.new(d.w, 2.4, 0.3),
 			at(d.x, d.h + 2, -L / 2 - 3.6),
-			"PRO TUNING STUDIO",
+			"VANTABLACK",
 			black,
 			cyan,
 			M.SmoothPlastic,
@@ -944,7 +946,7 @@ function TuneShops.Build(tier: number, cf: CFrame, bay: boolean): Info
 			trim,
 			Vector3.new(d.w - 4, 2.6, 0.3),
 			at(0, d.h + 3.2, -L / 2 - 5.2),
-			"ELITE AERO LAB",
+			"EVENT HORIZON",
 			frame,
 			cyan,
 			M.SmoothPlastic,
