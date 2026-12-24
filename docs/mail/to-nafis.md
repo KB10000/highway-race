@@ -2392,3 +2392,13 @@ street-name signs, SignGantry, ExitSign boards, the tunnel name, the tower ticke
 scripts and the saved map are not edited, so nothing is lost. Each kind has a switch at the top (REMOVE). Please do not
 add new worded signs without asking Abdur. City screens now show a full picture with one small line.
 Live in the place (v851), not published.
+
+## 2026-12-24 15:50 Nothing drives, walks or stands through anything (place v854)
+Abdur's order: "no phasing at all". Live in the place and pushed on "abdur". I edited ONE file of yours, CityTraffic.server.luau (he named NPC cars himself); your old source is in ServerStorage.OldScripts.CityTraffic_preNoPhasing_2026-12-24.
+- New Abdur/Shared/CarBoxes: every car as a flat box, read once a frame. Use it if you need "is a car there".
+- CityTraffic: clearWay() looks along the car's own path (next lane too) for any car: crossing traffic, police, roadblocks, wrecks, players beside the lane. Older car has right of way; cars waiting in a ring for 8 s: one fades out. Spawns check the spot.
+- Police brake for all traffic and other teams, not only their own. Officers on foot and pedestrians keep out of cars; pedestrians also keep out of each other.
+- New Abdur/Server/NoPhasing runs once after the map is built (about 2 s): moves the overpass off FuelStation_1 (36 studs along the highway), sets freeway lamps on top of the walls, clears 218 trees and 45 lamps that stood in something. Your builders and saved models are untouched. If you change where the map puts things, it adapts.
+Measured: no car overlaps in 200 s of city driving, 60 FPS. Not published.
+Please pull this CityTraffic before you edit it.
+Needs reply: no

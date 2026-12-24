@@ -24,6 +24,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Signal = require(ReplicatedStorage.Shared.Signal)
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
+local CarBoxes = require(AbdurShared.CarBoxes)
 local Config = require(AbdurShared.Config)
 local Lethal = require(script.Parent.Lethal)
 local NpcRigs = require(script.Parent.NpcRigs)
@@ -746,6 +747,27 @@ local function face(npc: Npc, cars: { CarInfo }, dt: number, now: number)
 	place(npc, npc.ground, npc.standHeight)
 end
 
+-- Nobody stands in a car: one parking or rolling up to them moves them aside.
+local BODY_RADIUS = 1.2
+local function stepAside(npc: Npc)
+	for _, box in CarBoxes.List() do
+		if math.abs(box.position.Y - npc.root.Position.Y) > 7 then
+			continue
+		end
+		local out = CarBoxes.WayOut(npc.ground, BODY_RADIUS, box)
+		if out then
+			npc.ground += out
+			npc.home += out
+			npc.from += out
+			npc.to += out
+			npc.stepTo = nil
+			if npc.mode == "Guard" or npc.mode == "Stunned" then
+				place(npc, npc.ground, npc.standHeight)
+			end
+		end
+	end
+end
+
 -- Moves one NPC this frame.
 local function step(npc: Npc, cars: { CarInfo }, dt: number, now: number, thinkNow: boolean)
 	-- Moved from outside (the highway loop shifts the whole chase): follow.
@@ -763,6 +785,7 @@ local function step(npc: Npc, cars: { CarInfo }, dt: number, now: number, thinkN
 		PoliceNpcs.Kill(npc.model, fling, hitBy.player)
 		return
 	end
+	stepAside(npc)
 	local elapsed = now - npc.modeAt
 	if thinkNow then
 		NpcRigs.Aim(npc.model, npc.aiming) -- keeps the arms right if the humanoid rebuilt its joints

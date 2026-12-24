@@ -24,6 +24,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TextChatService = game:GetService("TextChatService")
 
+local CarBoxes = require(ReplicatedStorage.Abdur.CarBoxes)
 local CityLayout = require(ReplicatedStorage.Shared.CityLayout)
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local CityTraffic = require(ReplicatedStorage.Shared.CityTraffic)
@@ -128,6 +129,8 @@ type Ped = {
 	mood: string, -- reaction to loud cars: "hater" | "fan" | "meh"
 	partner: Ped?,
 	roadSince: number?, -- on the asphalt outside a crossing since then
+	held: boolean?, -- letting a car pass
+	round: { model: Model, sign: number, at: number, since: number }?, -- the car they walk round, which way
 }
 
 local peds: { Ped } = {}
@@ -921,6 +924,118 @@ local function checkHits()
 	end
 end
 
+-- Nobody walks over, through or into a car (Abdur 2026-12-24): people let a moving car go by, walk
+-- round a standing one, and are nudged aside when one rolls up to them.
+local BODY_RADIUS = 1.4
+local NUDGE_SPEED = 14 -- studs/s, plus the car's own speed
+local HOLD_SECONDS = 0.9 -- a car this close in time is let past
+local BLOCKED_SECONDS = 5 -- trying to get round a car this long: back the way they came
+local PERSONAL_SPACE = 2.6 -- studs between two people (middle to middle)
+local PASS_SPEED = 4 -- studs/s they swerve past each other
+
+-- Nor through each other: two people about to touch swerve to their own right.
+local function keepApart(dt: number)
+	for i, a in peds do
+		local at = a.root.Position
+		for j = i + 1, #peds do
+			local b = peds[j]
+			local offset = at - b.root.Position
+			local flat = Vector3.new(offset.X, 0, offset.Z)
+			local distance = flat.Magnitude
+			if
+				distance >= PERSONAL_SPACE
+				or math.abs(offset.Y) > 4
+				or a.state == "entering"
+				or b.state == "entering"
+			then
+				continue
+			end
+			local away = if distance > 0.05 then flat / distance else Vector3.xAxis
+			local push = away * math.min((PERSONAL_SPACE - distance) / 2, NUDGE_SPEED * dt)
+			local swerve = away:Cross(Vector3.yAxis) * PASS_SPEED * dt
+			a.root.CFrame += push + (if a.state == "walking" or a.state == "crossing" then swerve else Vector3.zero)
+			b.root.CFrame -= push + (if b.state == "walking" or b.state == "crossing" then swerve else Vector3.zero)
+			at = a.root.Position
+		end
+	end
+end
+
+local function keepClearOfCars(dt: number)
+	local boxes = CarBoxes.List()
+	local own = Contract.GetPlayerCar(player)
+	local now = os.clock()
+	for _, ped in peds do
+		local position = ped.root.Position
+		local goal = (cornerPosition(ped.to) - position) * Vector3.new(1, 0, 1)
+		goal = if goal.Magnitude > 0.1 then goal.Unit else Vector3.xAxis
+		local moving = ped.state == "walking" or ped.state == "crossing"
+		local hold = false
+		for _, box in boxes do
+			local dx, dz = position.X - box.position.X, position.Z - box.position.Z
+			if dx * dx + dz * dz > 3600 or math.abs(position.Y - box.position.Y) > 9 then
+				continue
+			end
+			local out, way = CarBoxes.WayOut(position, BODY_RADIUS, box)
+			if out then
+				if box.model == own and box.velocity.Magnitude >= HIT_MIN_SPEED then
+					continue -- (that is a hit: checkHits)
+				end
+				local most = (NUDGE_SPEED + box.velocity.Magnitude) * dt
+				local shift = if out.Magnitude > most then out.Unit * most else out
+				if (moving or ped.state == "entering") and goal:Dot(way) < -0.2 then
+					-- The way on is through the car: along its side, then on.
+					local side = way:Cross(Vector3.yAxis)
+					local round = ped.round
+					if not round or round.model ~= box.model or now - round.at > 0.6 then
+						local bias = goal:Dot(side)
+						if math.abs(bias) < 0.35 then
+							bias = Vector3.new(dx, 0, dz):Dot(side)
+						end
+						round = { model = box.model, sign = if bias < 0 then -1 else 1, at = now, since = now }
+						ped.round = round
+					end
+					local around = round :: any
+					around.at = now
+					shift += side * around.sign * ped.baseSpeed * dt
+					if now - around.since > BLOCKED_SECONDS and ped.state == "walking" then
+						-- No way past (a car right across the pavement): turn round.
+						ped.round = nil
+						ped.from, ped.to = ped.to, ped.from
+						startLeg(ped)
+					end
+				end
+				position += shift
+				ped.root.CFrame += shift
+			elseif moving and box.speed > 4 then
+				local ahead = math.min(box.speed * HOLD_SECONDS, 45)
+				local longer = table.clone(box)
+				longer.position += box.look * (ahead / 2)
+				longer.halfLength += ahead / 2
+				-- About to step into its way (already in it: keep going, out of there).
+				if
+					not CarBoxes.WayOut(position, BODY_RADIUS, longer)
+					and CarBoxes.WayOut(position + goal * 2.5, BODY_RADIUS, longer)
+				then
+					hold = true
+				end
+			end
+		end
+		if hold and not ped.held then
+			ped.held = true
+			ped.humanoid.WalkSpeed = 0
+			ped.walk:Stop(0.2)
+			ped.idle:Play(0.2)
+		elseif ped.held and not hold then
+			ped.held = nil
+			if moving then
+				ped.humanoid.WalkSpeed = ped.baseSpeed * (if ped.state == "crossing" then CROSS_SPEED_BOOST else 1)
+				ped.idle:Stop(0.2)
+				ped.walk:Play(0.2)
+			end
+		end
+	end
+end
+
 local function updateFlyers(dt: number)
 	local now = os.clock()
 	for i = #flyers, 1, -1 do
@@ -973,6 +1088,8 @@ function CityLife.Start()
 	RunService.Heartbeat:Connect(function(dt)
 		if #peds > 0 then
 			checkHits()
+			keepApart(dt)
+			keepClearOfCars(dt)
 		end
 		if #flyers > 0 then
 			updateFlyers(dt)

@@ -16,6 +16,11 @@ local CarBuilder = require(ReplicatedStorage.Nafis.CarBuilder)
 local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
 local TrafficInterp = require(ReplicatedStorage.Nafis.TrafficInterp)
 local TrafficPaint = require(ReplicatedStorage.Nafis.TrafficPaint)
+-- Every car on the map as boxes, police and players too (Abdur 2026-12-24: nothing drives through
+-- anything any more).
+local CarBoxes = require(ReplicatedStorage.Abdur.CarBoxes)
+
+local FadeOut = require(game:GetService("ServerScriptService").Abdur.FadeOut)
 
 local Highway = Contract.Highway
 local Units = Contract.Units
@@ -32,6 +37,10 @@ local MAX_SPAWNS_PER_TICK = 4 -- spread clones over populate ticks (no hitch fra
 local GAP = 12 -- studs bumper to bumper when queued
 local STOP_LINE = 3 -- stop this far before the lane end on red
 local ACCEL, BRAKE = 18, 40 -- studs/s^2
+local PATH_STEP = 3 -- studs between looks along the way ahead
+local PATH_AIR = 3 -- studs kept to anything standing in the way
+local CROSS_SECONDS = 0.7 -- how far ahead a crossing car's way counts as taken
+local KNOT_SECONDS = 8 -- cars waiting on each other in a ring this long: one of them leaves
 local CAB_COLOR = Color3.fromRGB(245, 190, 20) -- yellow cab share
 local CAB_SHARE = 0.35 -- of sedans and hatchbacks
 local ON_RAMP_CHANCE = 0.35 -- frontage cars that take an on-ramp when they pass one
@@ -67,6 +76,9 @@ type Car = {
 	stuckSince: number?, -- os.clock() when a player car started blocking it
 	lastHonk: number?,
 	blockedByPlayer: boolean?,
+	rank: number, -- older cars have right of way over younger ones
+	waitsFor: Model?, -- the car standing in its way
+	waitsSince: number?,
 }
 
 local cars: { Car } = {}
@@ -76,6 +88,8 @@ local passState: { [Player]: { [Model]: number } } = {}
 -- behind a stopped player instead of driving through them.
 local playersOnLane: { [string]: { number } } = {}
 local random = Random.new()
+local spawnedSoFar = 0
+local carOf: { [Model]: Car } = {}
 
 local function folder(): Folder
 	local root = workspace:FindFirstChild("Nafis") :: Folder
@@ -170,7 +184,9 @@ local function spawnCar(lane: Roads.Lane, d: number)
 	end
 	CollectionService:AddTag(model, Contract.Tags.TrafficCar)
 	model.Parent = folder()
+	spawnedSoFar += 1
 	local car: Car = {
+		rank = spawnedSoFar,
 		model = model,
 		root = root,
 		rootOffset = pivot:ToObjectSpace(root.CFrame),
@@ -188,6 +204,7 @@ local function spawnCar(lane: Roads.Lane, d: number)
 		halfWidth = (model:GetAttribute("Width") or kind.Size.X) / 2,
 	}
 	table.insert(cars, car)
+	carOf[model] = car
 	byLane[lane.id] = byLane[lane.id] or {}
 	table.insert(byLane[lane.id], car)
 end
@@ -218,6 +235,7 @@ local function removeCar(index: number, keepModel: boolean?)
 	for _, state in passState do
 		state[car.model] = nil
 	end
+	carOf[car.model] = nil
 	if not keepModel then
 		car.model:Destroy()
 	end
@@ -320,6 +338,79 @@ local function gapAhead(car: Car): number
 		end
 	end
 	return best
+end
+
+-- How far the car can roll before its own box would touch another car: traffic crossing or
+-- turning, police, a roadblock, a wreck, a player beside the lane. gapAhead only knows the cars on
+-- its own lane.
+local function clearWay(car: Car): (number, Model?)
+	local halfLength, halfWidth = car.length / 2, car.halfWidth + 0.4
+	local reach = math.max(12, car.speed * car.speed / (2 * BRAKE)) + PATH_AIR + 6
+	local near: { CarBoxes.Box } = {}
+	for _, box in CarBoxes.List() do
+		local offset = box.position - car.position
+		if box.model == car.model or math.abs(offset.Y) > 7 then
+			continue
+		end
+		if offset.Magnitude > reach + halfLength + box.halfLength + box.speed then
+			continue
+		end
+		if CarBoxes.Overlaps(car.position, car.direction, halfWidth, halfLength, box) then
+			if offset:Dot(car.direction) > 0 then
+				return 0, box.model
+			end
+			continue -- it is behind: drive on out of it
+		end
+		-- A car crossing our way takes the next stretch of its own way too. Between two city cars
+		-- the older one goes first, so they never both wait.
+		local other = carOf[box.model]
+		if box.speed > 3 and math.abs(box.look:Dot(car.direction)) < 0.8 and not (other and other.rank > car.rank) then
+			local ahead = box.speed * CROSS_SECONDS
+			local longer = table.clone(box)
+			longer.position += box.look * (ahead / 2)
+			longer.halfLength += ahead / 2
+			box = longer
+		end
+		table.insert(near, box)
+	end
+	if #near == 0 then
+		return math.huge, nil
+	end
+	local remaining = car.lane.length - car.d
+	for run = PATH_STEP, reach, PATH_STEP do
+		local at, direction
+		if run <= remaining then
+			at, direction = Roads.GetPointAt(car.lane, car.d + run)
+		else
+			local nextLane = car.nextLane
+			if not nextLane then
+				break
+			end
+			local d = run - remaining + (car.lane.joinDistance or 0)
+			at, direction = Roads.GetPointAt(nextLane, math.min(d, nextLane.length))
+		end
+		for _, box in near do
+			if CarBoxes.Overlaps(at, direction, halfWidth, halfLength, box) then
+				return run - PATH_STEP, box.model
+			end
+		end
+	end
+	return math.huge, nil
+end
+
+-- Cars all waiting for each other in a ring would stand there for ever.
+local function inKnot(car: Car, now: number): boolean
+	local other: Car? = car
+	for _ = 1, 8 do
+		if not other or not other.waitsFor or now - (other.waitsSince or now) < KNOT_SECONDS then
+			return false
+		end
+		other = carOf[other.waitsFor]
+		if other == car then
+			return true
+		end
+	end
+	return false
 end
 
 function chooseNext(lane: Roads.Lane): Roads.Lane?
@@ -440,6 +531,12 @@ local function populate()
 						break
 					end
 				end
+				for _, box in CarBoxes.List() do
+					if (box.position - spot).Magnitude < 26 then
+						clear = false -- police, a wreck or a turning car is standing there
+						break
+					end
+				end
 				if clear then
 					spawnCar(lane, math.clamp(d, 10, lane.length - 10))
 					count += 1
@@ -485,6 +582,19 @@ local function step(dt: number)
 		end
 		local target = Units.MphToStudsPerSecond(car.lane.speedMph)
 		local gap = gapAhead(car) - GAP
+		local way, blocker = clearWay(car)
+		gap = math.min(gap, way - PATH_AIR)
+		if blocker and car.speed < 0.5 then
+			if car.waitsFor ~= blocker then
+				car.waitsFor, car.waitsSince = blocker, os.clock()
+			elseif inKnot(car, os.clock()) then
+				removeCar(i, true)
+				FadeOut.Model(car.model, 0.6)
+				continue
+			end
+		else
+			car.waitsFor, car.waitsSince = nil, nil
+		end
 		-- Speed we can still stop from within `gap`: v^2 = 2 a d.
 		local safe = math.sqrt(math.max(gap, 0) * 2 * BRAKE)
 		target = math.min(target, safe)

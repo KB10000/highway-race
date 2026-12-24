@@ -11,7 +11,7 @@ local FadeOut = {}
 
 local DEFAULT_SECONDS = 1.2
 local GLIDE = 0.35 -- a car taken out while driving rolls on this share of its speed ...
-local GLIDE_MAX = 22 -- ... at most this far (studs)
+local GLIDE_MAX = 6 -- ... at most this far (studs): it no longer collides, so not into the next car
 
 local function fadingFolder(): Folder
 	local folder = workspace:FindFirstChild("FadingPolice")

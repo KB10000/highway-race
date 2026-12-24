@@ -29,6 +29,7 @@ local Config = require(AbdurShared.Config)
 local Names = require(AbdurShared.Names)
 local PoliceMath = require(AbdurShared.PoliceMath)
 local PursuitTactics = require(AbdurShared.PursuitTactics)
+local CarBoxes = require(AbdurShared.CarBoxes)
 local ChaseRewards = require(AbdurShared.ChaseRewards)
 local Road = require(AbdurShared.Road)
 local Roads = require(ReplicatedStorage.Shared.Roads)
@@ -1159,14 +1160,9 @@ local CITY_BLOCK_SPACING = 22 -- studs between roadblock cars across the road
 
 -- Whether `point` is clear of cars (traffic, players, police) within `radius` studs.
 local function clearOfCars(point: Vector3, radius: number): boolean
-	for _, tag in OCCUPYING_TAGS do
-		for _, other in CollectionService:GetTagged(tag) do
-			if other:IsA("Model") and other:IsDescendantOf(workspace) then
-				local pivot = other:GetPivot().Position
-				if ((pivot - point) * FLAT).Magnitude < radius then
-					return false
-				end
-			end
+	for _, box in CarBoxes.List() do
+		if math.abs(box.position.Y - point.Y) < 12 and CarBoxes.WayOut(point, radius - 2, box) then
+			return false
 		end
 	end
 	return true
@@ -2352,25 +2348,33 @@ local function limitContact(chase: Chase, cruiser: Cruiser, velocity: Vector3): 
 	return if closing > allowed then velocity + out * (closing - allowed) else velocity
 end
 
--- Police cars leave each other braking room, so forming up never turns into a pile-up.
+-- Police cars leave every other car braking room (Abdur 2026-12-24: they used to look out for their
+-- own team only and drove through traffic to get to the player). Their own team keeps formation
+-- distance; the chased player is limitContact's.
+local TRAFFIC_BRAKING = 110 -- studs/s^2 they can shed coming up to traffic
 local function keepApart(chase: Chase, cruiser: Cruiser, velocity: Vector3): Vector3
 	local body = cruiser.body
 	local look = (body.CFrame.LookVector * FLAT).Unit
 	local right = look:Cross(Vector3.yAxis)
-	for _, other in chase.cruisers do
-		if other == cruiser or not other.body.Parent then
+	local target = chase.target and chase.target.body
+	for _, other in CarBoxes.List() do
+		if other.model == cruiser.model or (target and other.model.PrimaryPart == target) then
 			continue
 		end
-		local offset = other.body.Position - body.Position
+		local offset = other.position - body.Position
 		if offset.Magnitude > 90 or math.abs(offset.Y) > 5 then
 			continue
 		end
-		local heading = other.body.CFrame.LookVector
+		local heading = other.look
 		local yaw = math.atan2(heading:Dot(right), heading:Dot(look))
-		local gap, nx, ny = PursuitTactics.gap(offset:Dot(right), offset:Dot(look), yaw, cruiser.half, other.half)
+		local gap, nx, ny = PursuitTactics.gap(offset:Dot(right), offset:Dot(look), yaw, cruiser.half, other :: any)
 		local towards = right * nx + look * ny
-		local closing = (velocity - other.body.AssemblyLinearVelocity * FLAT):Dot(towards)
-		local allowed = math.max(gap - 1, 0) * TACTICS.CopClosing
+		local closing = (velocity - other.velocity):Dot(towards)
+		local room = math.max(gap - 1, 0)
+		local allowed = if gap < 0
+			then math.max(gap * 4, -12) -- pressed into each other: ease out
+			elseif other.kind == "Police" then room * TACTICS.CopClosing
+			else math.sqrt(2 * TRAFFIC_BRAKING * room)
 		if closing > allowed then
 			velocity -= towards * (closing - allowed)
 		end
