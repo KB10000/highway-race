@@ -185,17 +185,28 @@ function Lessons.Run(ctx: any)
 		local cockpit = ctx.cockpit()
 		local wide = if first then 72 else 58
 		if cockpit then
-			if first then
-				task.wait() -- (one frame of their own view after the film)
-			end
-			start, startFov = ctx.lens.own or start, ctx.lens.ownFov or startFov
-			local to = CFrame.lookAt(start.Position, look + Vector3.new(0, 2, 0))
-			goal, wide = start:Lerp(to, if first then 0 else 0.45), startFov - (if first then 0 else 7)
+			wide = ctx.lens.ownFov - (if first then 0 else 7)
 		end
 		local t = 0
+		local slip: Vector3? = nil -- where the eye was, seen from the seat (it may come from a look at the dash)
 		ctx.lens.source = function(dt: number)
 			t += dt
 			local k = 1 - (1 - math.clamp(t / 0.6, 0, 1)) ^ 4
+			-- `own` is where their camera is this very frame: a place remembered from the last one is already
+			-- eight studs behind a car at this speed.
+			local own = ctx.lens.own
+			if not slip then
+				local off = start.Position - own.Position
+				slip = if off.Magnitude < 1.6 then off else Vector3.zero
+				if not cockpit and off.Magnitude < 14 then
+					start = start.Rotation + own.Position
+				end
+			end
+			if cockpit then
+				local eyes = own.Position + (slip :: Vector3) * (1 - k)
+				local to = if first then own.Rotation else own.Rotation:Lerp(CFrame.lookAt(own.Position, look + Vector3.new(0, 2, 0)).Rotation, 0.45)
+				start, goal = (if first then own.Rotation else start.Rotation) + eyes, to + eyes
+			end
 			local cf = start:Lerp(goal, k) * CFrame.new(math.sin(t * 0.45) * (if cockpit then 0.03 else 0.6) * k, 0, 0)
 			path(s, x, gapS, gapX, t)
 			return { eye = cf.Position, look = cf.Position + cf.LookVector * 50, fov = startFov + (wide - startFov) * k, shake = if cockpit then 0.01 else 0.08, light = if cockpit then 0 else 1.1 }
@@ -501,6 +512,7 @@ function Lessons.Run(ctx: any)
 				t += dt
 				local f = { eye = ctx.cabin(-1.12, 3.66 - 0.04 * t, 0.5 - 0.1 * t), look = ctx.cabin(-1.0, 3.31, -0.3), fov = 36, shake = 0.02 }
 				if seated and from then -- they are already in there: a look down at it, not a cut
+					from = from.Rotation + ctx.lens.own.Position
 					local k = math.clamp(t / 0.35, 0, 1)
 					k = k * k * (3 - 2 * k)
 					local cf = from:Lerp(CFrame.lookAt(f.eye, f.look), k)

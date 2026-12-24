@@ -131,6 +131,14 @@ function Cops.Step(self: any, dt: number)
 			end
 		end
 	end
+	if hunting and not self.hunted then -- a moment to find out that nobody is helping any more
+		self.hunted = true
+		self.tactic = Tactics.new(now + 7)
+		tactic = self.tactic
+		for _, mind in self.minds do
+			mind.nextAttempt = now + self.random:NextNumber(4, 9)
+		end
+	end
 	if hunting then
 		if tactic.phase ~= "Chase" then
 			fill()
