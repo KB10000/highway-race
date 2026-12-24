@@ -17,6 +17,7 @@ local SoundService = game:GetService("SoundService")
 local UserInputService = game:GetService("UserInputService")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
+local CarConfig = require(ReplicatedStorage.Nafis:WaitForChild("CarConfig")) :: any
 local Rigs = require(ReplicatedStorage.Nafis:WaitForChild("Rigs"))
 local hook = require(script.Parent:WaitForChild("DriveHook")) :: any
 local CarSounds = require(script.Parent:WaitForChild("CarSounds"))
@@ -27,12 +28,14 @@ local Lens = require(Cinema:WaitForChild("Lens")) :: any
 local Score = require(Cinema:WaitForChild("Score")) :: any
 local World = require(Opening:WaitForChild("World")) :: any
 local Screen = require(Opening:WaitForChild("Screen")) :: any
+local SideTab = require(Opening:WaitForChild("SideTab")) :: any
 local Skyline = require(Opening:WaitForChild("Skyline")) :: any
 local DriverMind = require(Opening:WaitForChild("DriverMind")) :: any
 local Film = require(Opening:WaitForChild("Film")) :: any
 local Lessons = require(Opening:WaitForChild("Lessons")) :: any
 local Pursuit = require(Opening:WaitForChild("Pursuit")) :: any
 local Alone = require(Opening:WaitForChild("Alone")) :: any
+local Cops = require(Opening:WaitForChild("Cops")) :: any
 local Ending = require(Opening:WaitForChild("Ending")) :: any
 local FirstCar = require(Opening:WaitForChild("FirstCar")) :: any
 
@@ -262,7 +265,7 @@ local function play()
 		end
 	end
 	local function letGo() -- everything that belongs to the car and the road
-		hook.frozen, hook.drive, hook.place, hook.minSpeed, hook.limit, hook.limitRate, hook.steer, hook.slide, hook.onHit = false, nil, nil, nil, nil, nil, nil, nil, nil
+		hook.frozen, hook.drive, hook.place, hook.minSpeed, hook.limit, hook.limitRate, hook.steer, hook.slide, hook.onHit, hook.knock = false, nil, nil, nil, nil, nil, nil, nil, nil, nil
 		for i = #undo, 1, -1 do
 			pcall(undo[i])
 		end
@@ -377,9 +380,12 @@ local function play()
 		end
 
 		local cops: { any } = {}
-		local gapNow, gapWant, boxing = 46, 46, false
+		local gapNow, gapWant = 46, 46
 		local where = { s = 0, x = 0 }
 		local ctx: any
+		local borrowed, chosen = false, if typeof(view) == "string" and view ~= "" then view else "Chase"
+		player:SetAttribute("PreferredCameraMode", "")
+		player:SetAttribute("PreferredCameraMode", "Chase") -- the film is shot from outside unless it says otherwise
 		ctx = {
 			paintName = if typeof(dev) == "string" and PAINTS[dev] then dev else HERO,
 			beam = 0.16, glow = 0.8, flash1 = 1.7, steady = not flashing,
@@ -425,8 +431,18 @@ local function play()
 					(Lighting :: any)[name] = night[name]
 				end
 			end,
+			-- The camera the player drives with is theirs (C changes it, also in here): a scene inside the
+			-- car borrows the cockpit view and gives theirs back.
 			inside = function(on: boolean, moving: boolean?)
-				player:SetAttribute("PreferredCameraMode", if on then "FirstPerson" else "Chase")
+				if on ~= borrowed then
+					if on then
+						local now = player:GetAttribute("CarView")
+						chosen = if ctx.driving and typeof(now) == "string" then now else chosen
+					end
+					borrowed = on
+					player:SetAttribute("PreferredCameraMode", "") -- (so that it always counts as a change)
+					player:SetAttribute("PreferredCameraMode", if on then "FirstPerson" else chosen)
+				end
 				for _, light in cabinGlow do
 					light.Enabled = on and not moving
 				end
@@ -434,6 +450,20 @@ local function play()
 			-- Mist: how thick the night air is, and how fast it gets there.
 			air = function(density: number, haze: number, rate: number?)
 				airWant, airRate = { Density = density, Haze = haze }, rate or 50
+			end,
+			nextView = function()
+				local modes = CarConfig.Camera.Modes
+				local now = player:GetAttribute("CarView")
+				chosen = modes[(table.find(modes, now) or 1) % #modes + 1]
+				if not borrowed then
+					player:SetAttribute("PreferredCameraMode", "")
+					player:SetAttribute("PreferredCameraMode", chosen)
+				end
+			end,
+			-- Do they drive from inside the car? Then nothing may fly the camera in or out through the roof.
+			cockpit = function(): boolean
+				local now = if borrowed then chosen else player:GetAttribute("CarView")
+				return now == "FirstPerson" or now == "Dashboard"
 			end,
 			-- The searchlight straight through the windscreen: 0 = the cabin as always, 1 = white.
 			flood = function(k: number)
@@ -511,11 +541,13 @@ local function play()
 			say = function(line: string, voice: string?)
 				screen:Radio(line, score:Radio(line, voice) + 1)
 			end,
+			copDistance = function(): number
+				return gapNow
+			end,
 			copGap = function(studs: number)
 				gapWant = studs
 			end,
 			box = function(on: boolean)
-				boxing = on
 				ctx.trapped = on
 			end,
 			addCop = function(behind: number): any
@@ -633,6 +665,7 @@ local function play()
 		washLight.Range, washLight.Brightness, washLight.Shadows, washLight.Parent = 54, 0, false, wash
 		wash.Parent = world.folder
 
+		local crew = Cops.new(ctx)
 		local flashPhase = 0
 		-- Traffic and police move here while somebody is driving.
 		local beat = RunService.PreRender:Connect(function(dt)
@@ -648,34 +681,6 @@ local function play()
 				gapNow += (gapWant - gapNow) * math.min(dt * 1.1, 1)
 				local speed = body.AssemblyLinearVelocity.Magnitude
 				car:SetAttribute("Speed", speed) -- on this client only: the server keeps no record of the loaner
-				if world.scale > 0 then
-					for i, cop in cops do
-						local row, side = (i - 1) // 2, if i % 2 == 1 then 1 else -1
-						local want, x
-						if boxing and i <= 3 then
-							want = if i == 3 then -22 else -1 + 3 * i
-							x = where.x + (if i == 3 then 0 else side * 9.6)
-						else
-							want = gapNow + row * 26 + (if side > 0 then 0 else 9)
-							x = where.x + side * (7 + 2 * math.sin(world.time * 0.7 + i))
-						end
-						for _, c in world.cars do -- they drive round people too
-							if not c.police then
-								local ds, dx = cop.s - c.s, x - c.x
-								if math.abs(ds) < 46 and math.abs(dx) < 8.5 then
-									x = c.x + (if dx >= 0 then 8.8 else -8.8)
-								end
-							end
-						end
-						local gap = where.s - cop.s
-						cop.wantV = math.clamp(speed + (gap - want) * 1.7, 0, 175 * STUDS)
-						local half = world:Half(cop.s)
-						cop.wantX = math.clamp(x, -half, half)
-						if gap < 20 and gap > -10 and math.abs(cop.x - where.x) < 7.4 and not (boxing and i <= 3) then
-							cop.s, cop.v = where.s - 20, math.min(cop.v, speed) -- never through our bumper
-						end
-					end
-				end
 			end
 			-- Red, then blue: both at once is only pink.
 			local phase = math.floor(os.clock() * (if flashing then 5.2 else 1.6))
@@ -704,6 +709,7 @@ local function play()
 			washLight.Color = if math.floor(beatTime) % 2 == 0 then Color3.fromRGB(255, 36, 40) else Color3.fromRGB(44, 84, 255)
 			wash.CFrame = world:At(where.s - 17, where.x + (if math.floor(beatTime) % 2 == 0 then -7 else 7), 4)
 			world:Step(dt, where.s)
+			crew:Step(dt)
 		end)
 		table.insert(undo, function()
 			beat:Disconnect()
@@ -732,6 +738,11 @@ local function play()
 		end
 		Film.Run(ctx)
 		watching = false
+		ctx.driving = true
+		local closeTab = SideTab.Open(screen.gui, ctx.nextView)
+		table.insert(undo, closeTab)
+		player:SetAttribute("PreferredCameraMode", "")
+		player:SetAttribute("PreferredCameraMode", chosen)
 
 		---------------------------------------------------------------- 2. lessons, their own skip
 		ctx.onSkip(function() end)
@@ -764,6 +775,9 @@ local function play()
 			task.wait(0.3)
 		end
 		local result = Pursuit.Run(ctx)
+		result.cockpit = ctx.cockpit()
+		closeTab()
+		ctx.driving = false
 		if not ctx.alive() then
 			error("the car went away")
 		end

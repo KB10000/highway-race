@@ -21,6 +21,9 @@ local DriveHook = {
 	-- And a pull sideways, as lane keeping does it: gets the sideways speed (studs/s, right = +) and dt,
 	-- returns what is used. Crash checks still come after it.
 	slide = nil :: ((number, number) -> number)?,
+	-- One shot, from a scene's own cars: keep this share of the speed, take this push (studs/s), lose the
+	-- back end by this much (radians/s; nil = no spin).
+	knock = nil :: { keep: number, push: Vector3, spin: number? }?,
 	-- Hard contact, before the car reacts: "ignore" = no reaction, "wreck" = always a full wreck.
 	onHit = nil :: ((number) -> string?)?,
 }

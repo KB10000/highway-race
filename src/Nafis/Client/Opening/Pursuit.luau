@@ -53,6 +53,26 @@ function Pursuit.Run(ctx: any): any
 		return nil
 	end
 
+	-- What their hits do: less than a wall, and it adds up.
+	ctx.struck = function(kind: string, side: number, _mph: number)
+		if over or testing and player:GetAttribute("DevSafe") then
+			return
+		end
+		health -= (if kind == "Bump" then 0.05 elseif kind == "Slam" then 0.07 else 0.09) * (if os.clock() - opened < 25 then 0.5 else 1)
+		if ctx.driver then
+			ctx.driver:Do(if kind == "Bump" then "brace" else "flinch", side, 1)
+		end
+		if health <= 0 then
+			over = "wreck"
+		elseif health < 0.4 then
+			screen:Call("ONE MORE AND YOU'RE DONE", RED)
+		end
+	end
+	ctx.hunting = true
+	ctx.undo(function()
+		ctx.hunting, ctx.struck = false, nil
+	end)
+
 	local LINES = {
 		{ 7, "Suspect is weaving through traffic.", "3" }, { 20, "All available units, respond.", "2" }, { 33, "Requesting air support.", "3" },
 		{ 47, "Air One on scene. I have the vehicle.", "4" }, { 62, "He's not slowing down.", "2" }, { 78, "Every unit in the county, on me.", "3" },
@@ -323,6 +343,7 @@ function Pursuit.Run(ctx: any): any
 	if not over and ctx.alive() then
 		over = "boxed"
 	end
+	ctx.hunting = false
 	return { how = over or "left", seconds = os.clock() - began, miles = (where.s - startS) * 0.28 / 1609, points = points, heli = heli }
 end
 

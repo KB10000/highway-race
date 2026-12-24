@@ -25,7 +25,7 @@ World.HALF_WIDTH = { Sedan = 2.9, Hatchback = 2.8, SUV = 3, BoxTruck = 3.8, City
 World.HALF_LENGTH = { Sedan = 7, Hatchback = 6.5, SUV = 7.8, BoxTruck = 11, CityBus = 15 }
 
 export type Car = {
-	kind: string, police: boolean, parked: boolean?, wall: BasePart?, model: Model, root: BasePart, rootAt: CFrame, box: BasePart?, boxAt: CFrame?,
+	kind: string, police: boolean, parked: boolean?, model: Model, root: BasePart, rootAt: CFrame, box: BasePart?, boxAt: CFrame?,
 	s: number, x: number, v: number, wantX: number, wantV: number, flash: any, sway: number, live: boolean, passed: boolean, tag: string?, beam: any,
 }
 
@@ -233,6 +233,13 @@ function World:Build(kind: string): Car?
 		local a, b = model:FindFirstChild("LightLeft", true), model:FindFirstChild("LightRight", true)
 		flash = { a and a:FindFirstChild("Glow"), b and b:FindFirstChild("Glow") }
 	end
+	if police then
+		-- As solid as everybody else (it was a ghost to our bumper before).
+		local solid = part(model, Vector3.new(7.5, 3.4, 20.6), road * CFrame.new(0, 2.2, 0), Color3.new(), Enum.Material.SmoothPlastic)
+		solid.Name, solid.Transparency = "Hitbox", 1
+		solid.CustomPhysicalProperties = PhysicalProperties.new(1, 0.05, 0, 100, 1)
+		solid.CollisionGroup, solid.CanQuery = CollisionGroups.Skin, true
+	end
 	local root, rootAt, box, boxAt = rooted(model, road)
 	model:SetAttribute("Speed", 0)
 	model.Parent = self.folder
@@ -283,9 +290,8 @@ function World:Remove(car: Car)
 	if i then
 		table.remove(self.cars, i)
 	end
-	if car.wall then
-		car.wall:Destroy()
-		car.wall = nil
+	if car.police and car.box then
+		car.box.CanCollide, car.box.CanTouch = false, false
 	end
 	car.parked = nil
 	car.live, car.s, car.v = false, -4000 - 60 * #self.pool, 0
@@ -330,6 +336,9 @@ function World:Step(dt: number, playerS: number)
 	self.time += dt
 	for i = #self.cars, 1, -1 do
 		local car = self.cars[i]
+		if car.police and not car.parked then
+			continue -- Opening/Cops drives them
+		end
 		if car.parked then
 			if car.s < playerS - 260 then
 				self:Remove(car)
@@ -436,12 +445,8 @@ function World:Block(s: number, openLane: number): { Car }
 			if car then
 				self:Set(car, car.s, x, 0, math.rad(if lane < openLane then 62 else -62))
 				car.parked = true
-				if car.box == nil then
-					-- Chasing police are ghosts to our bumper; a roadblock is not.
-					local box = part(car.model, Vector3.new(6.4, 3.4, 15), car.root.CFrame, Color3.new(), Enum.Material.SmoothPlastic)
-					box.Name, box.Transparency, box.CanCollide, box.CanTouch = "Hitbox", 1, true, true
-					box.CollisionGroup = CollisionGroups.Skin
-					car.wall = box
+				if car.box then
+					car.box.CanCollide, car.box.CanTouch = true, true
 				end
 				table.insert(list, car)
 			end

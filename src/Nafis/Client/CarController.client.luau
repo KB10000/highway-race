@@ -1493,6 +1493,18 @@ local function step(dt: number)
 		return
 	end
 
+	local knock = DriveHook.knock
+	if knock then
+		DriveHook.knock = nil
+		if not current.wreckedAt then
+			current.speed *= knock.keep
+			body.AssemblyLinearVelocity = body.AssemblyLinearVelocity * knock.keep + knock.push
+			if knock.spin then
+				loosen(current, knock.spin)
+			end
+		end
+	end
+
 	-- Wrecked: physics has the car. Once it settles (or after a while), put it back on
 	-- its wheels right there and hand control back; respawn only if it fell off the map.
 	if current.wreckedAt then

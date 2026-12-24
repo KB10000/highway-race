@@ -1,6 +1,7 @@
 --!strict
 -- The camera a film is shot through: hand-held life, inertia, focus. One owner at a time; Release
--- hands the camera back as it was.
+-- hands the camera back as it was. `lens.own` is where the game's own camera stands this very frame
+-- (chase, cockpit, whatever the player drives with): fly back to that and nothing jumps.
 local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -34,6 +35,10 @@ function Lens.new(name: string)
 	self.rim.Range, self.rim.Angle, self.rim.Color = 34, 100, Color3.fromRGB(190, 212, 255)
 	RunService:BindToRenderStep(name, Enum.RenderPriority.Last.Value + 5, function(dt)
 		local source = self.source
+		local camera = workspace.CurrentCamera
+		if camera then
+			self.own, self.ownFov = camera.CFrame, camera.FieldOfView
+		end
 		if source then
 			self:Look(source(dt), dt)
 		else

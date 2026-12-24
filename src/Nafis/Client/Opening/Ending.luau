@@ -344,6 +344,9 @@ function Ending.Capture(ctx: any, result: any)
 		follow = follow:Lerp(body.Position, math.min(dt * 24, 1))
 		local k = 1 - (1 - math.clamp(t / 0.9, 0, 1)) ^ 3
 		local goal = CFrame.lookAt(follow + world:At(where.s, 0, 0):VectorToWorldSpace(Vector3.new(side * 13, 4.2 - t * 0.4, -13 + t * 4)), follow)
+		if result.cockpit then
+			k = 1 -- from the cockpit this is a cut: nobody flies out through the roof
+		end
 		local cf = start:Lerp(goal, k)
 		return { eye = cf.Position, look = cf.Position + cf.LookVector * 40, fov = fov + (46 - fov) * k, shake = 0.35 }
 	end

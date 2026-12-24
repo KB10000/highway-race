@@ -181,13 +181,24 @@ function Lessons.Run(ctx: any)
 		local eye = if first then world:At(s - 21, x, 7.5).Position else world:At(s - 20, x * 0.7 - 3, 15).Position
 		local look = if first then world:At(s + 30, x, 3).Position else world:At(gapS - 10, (gapX + x) / 2, 1).Position
 		local goal = CFrame.lookAt(eye, look)
+		-- From the cockpit the world stops and they stay in their seat: only the eyes go to the gap.
+		local cockpit = ctx.cockpit()
+		local wide = if first then 72 else 58
+		if cockpit then
+			if first then
+				task.wait() -- (one frame of their own view after the film)
+			end
+			start, startFov = ctx.lens.own or start, ctx.lens.ownFov or startFov
+			local to = CFrame.lookAt(start.Position, look + Vector3.new(0, 2, 0))
+			goal, wide = start:Lerp(to, if first then 0 else 0.45), startFov - (if first then 0 else 7)
+		end
 		local t = 0
 		ctx.lens.source = function(dt: number)
 			t += dt
 			local k = 1 - (1 - math.clamp(t / 0.6, 0, 1)) ^ 4
-			local cf = start:Lerp(goal, k) * CFrame.new(math.sin(t * 0.45) * 0.6 * k, 0, 0)
+			local cf = start:Lerp(goal, k) * CFrame.new(math.sin(t * 0.45) * (if cockpit then 0.03 else 0.6) * k, 0, 0)
 			path(s, x, gapS, gapX, t)
-			return { eye = cf.Position, look = cf.Position + cf.LookVector * 50, fov = startFov + ((if first then 72 else 58) - startFov) * k, shake = 0.08, light = 1.1 }
+			return { eye = cf.Position, look = cf.Position + cf.LookVector * 50, fov = startFov + (wide - startFov) * k, shake = if cockpit then 0.01 else 0.08, light = if cockpit then 0 else 1.1 }
 		end
 		screen:Lesson(big, sub, want.label)
 		ribbon:SetAttribute("GapX", gapX)
@@ -216,10 +227,11 @@ function Lessons.Run(ctx: any)
 			local k = math.clamp(lead / 0.4, 0, 1)
 			k = k * k * (3 - 2 * k)
 			local moved = world:At(where.s, where.x).Position - world:At(s0, x0).Position
-			local cf = back + moved
-			local home = CFrame.lookAt(world:At(where.s - 21, where.x, 7.5).Position, world:At(where.s + 30, where.x, 3).Position)
-			cf = cf:Lerp(home, k)
-			return { eye = cf.Position, look = cf.Position + cf.LookVector * 50, fov = backFov + (74 - backFov) * k, shake = 0.1 }
+			local cf = (back + moved):Lerp(ctx.lens.own, k)
+			if cockpit then -- in the seat all the way: only the look comes back
+				cf = cf.Rotation + ctx.lens.own.Position
+			end
+			return { eye = cf.Position, look = cf.Position + cf.LookVector * 50, fov = backFov + (ctx.lens.ownFov - backFov) * k, shake = if cockpit then 0 else 0.1 * (1 - k), light = if cockpit then 0 else nil }
 		end
 		world.scale = 1
 		hook.frozen = false
@@ -342,11 +354,11 @@ function Lessons.Run(ctx: any)
 			hook.frozen = true
 			local lane = plan.lane or -7
 			local t = 0
-			local held = workspace.CurrentCamera.CFrame
+			local held, seated = workspace.CurrentCamera.CFrame, ctx.cockpit()
 			ctx.lens.source = function(dt: number)
 				t += dt
-				local cf = held - world:Dir(where.s) * (t * 150)
-				return { eye = cf.Position, look = cf.Position + cf.LookVector * 50, fov = 74 + 10 * t, shake = 0.3 }
+				local cf = if seated then ctx.lens.own else held - world:Dir(where.s) * (t * 150)
+				return { eye = cf.Position, look = cf.Position + cf.LookVector * 50, fov = if seated then ctx.lens.ownFov + 30 * t else 74 + 10 * t, shake = if seated then 0.04 else 0.3, light = if seated then 0 else nil }
 			end
 			task.wait(0.45)
 			hook.place = { cf = world:At(fromS - 60, lane, ctx.height), speed = CRUISE * STUDS }
@@ -480,17 +492,28 @@ function Lessons.Run(ctx: any)
 			score:Muffle(0.85, 0.2)
 			ctx.duck(0.14)
 			ctx.hud(false)
+			local seated = ctx.cockpit()
+			local from, fromFov = ctx.lens.own, ctx.lens.ownFov
 			ctx.inside(true)
 			ctx.look(0.2, { Saturation = -0.4, Contrast = 0.05, Brightness = 0.03 })
 			local t = 0
 			ctx.lens.source = function(dt: number)
 				t += dt
-				return { eye = ctx.cabin(-1.12, 3.66 - 0.04 * t, 0.5 - 0.1 * t), look = ctx.cabin(-1.0, 3.31, -0.3), fov = 36, shake = 0.02 }
+				local f = { eye = ctx.cabin(-1.12, 3.66 - 0.04 * t, 0.5 - 0.1 * t), look = ctx.cabin(-1.0, 3.31, -0.3), fov = 36, shake = 0.02 }
+				if seated and from then -- they are already in there: a look down at it, not a cut
+					local k = math.clamp(t / 0.35, 0, 1)
+					k = k * k * (3 - 2 * k)
+					local cf = from:Lerp(CFrame.lookAt(f.eye, f.look), k)
+					f.eye, f.look, f.fov = cf.Position, cf.Position + cf.LookVector * 20, fromFov + (f.fov - fromFov) * k
+				end
+				return f
 			end
 			ctx.wait(1.05)
 			ctx.inside(false)
 			if live() then
-				workspace.CurrentCamera.CFrame = CFrame.lookAt(world:At(where.s - 21, where.x, 7.5).Position, world:At(where.s + 30, where.x, 3).Position)
+				if not seated then
+					workspace.CurrentCamera.CFrame = CFrame.lookAt(world:At(where.s - 21, where.x, 7.5).Position, world:At(where.s + 30, where.x, 3).Position)
+				end
 				freeze(where.s + 150, where.x, "HIT THE NITRO", "Leave them behind.", "nitro")
 			end
 			local burned, waited = 0, 0

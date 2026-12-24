@@ -36,6 +36,7 @@ function Move.Run(ctx: any, spec: any)
 			done = true
 		end
 	end)
+	local cockpit = ctx.cockpit() -- then it is cut to and cut from, not flown
 	local start = workspace.CurrentCamera.CFrame
 	local startFov = workspace.CurrentCamera.FieldOfView
 	ctx.lens.source = function(_dt: number)
@@ -46,7 +47,7 @@ function Move.Run(ctx: any, spec: any)
 			end
 		end
 		local f = shot.fn(s, t)
-		if shot == spec.shots[1] and t < 0.7 then -- flown to, not cut to
+		if shot == spec.shots[1] and t < 0.7 and not cockpit then -- flown to, not cut to
 			local k = t / 0.7
 			k = k * k * (3 - 2 * k)
 			local cf = start:Lerp(CFrame.lookAt(f.eye, f.look), k)
@@ -67,12 +68,15 @@ function Move.Run(ctx: any, spec: any)
 	local fov, k = camera.FieldOfView, 0
 	ctx.screen:Bars(false, 0.5)
 	ctx.hud(true)
+	if cockpit then
+		ctx.lens.source = nil
+		return
+	end
 	ctx.lens.source = function(dt: number)
 		k = math.min(k + dt / 0.55, 1)
 		local e = k * k * (3 - 2 * k)
-		local home = CFrame.lookAt(world:At(where.s - 21, where.x, 7.5).Position, world:At(where.s + 30, where.x, 3).Position)
-		local cf = (world:At(where.s, 0, 0) * offset):Lerp(home, e)
-		return { eye = cf.Position, look = cf.Position + cf.LookVector * 50, fov = fov + (74 - fov) * e, shake = 0.1 }
+		local cf = (world:At(where.s, 0, 0) * offset):Lerp(ctx.lens.own, e)
+		return { eye = cf.Position, look = cf.Position + cf.LookVector * 50, fov = fov + (ctx.lens.ownFov - fov) * e, shake = 0.1 * (1 - e) }
 	end
 	task.wait(0.57)
 	ctx.lens.source = nil
