@@ -1,9 +1,8 @@
 -- Highway accidents (CarConfig.Accidents, Nafis 2026-12-13).
 --
 -- Now and then, ahead of a player driving the beltway or one of the local freeways:
---   * a pre-existing accident: two wrecked cars on fire across one or two lanes, people
---     screaming next to them or already escaped to the shoulder, one police car (with its
---     officer) and an ambulance on standby. Placed far ahead, out of view; Client/AccidentWarning
+--   * a pre-existing accident: two wrecked cars on fire across one or two lanes, (no people on
+--     the road: Abdur 2026-12-24 "never on highway or roads"), one police car and an ambulance on standby. Placed far ahead, out of view; Client/AccidentWarning
 --     shows CAR ACCIDENT with a caution sign as the player closes in.
 --   * a live crash (beltway only): two traffic cars just ahead of the player crash into each
 --     other with no warning (Contract.WreckCar). Once they settle they become a burning scene and
@@ -25,7 +24,6 @@ local Highway = Contract.Highway
 local Units = Contract.Units
 local CarBuilder = require(ReplicatedStorage.Nafis.CarBuilder)
 local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
-local Townsfolk = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Townsfolk"))
 local MapPlan = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("MapPlan"))
 
 local CFG = CarConfig.Accidents
@@ -34,12 +32,10 @@ local TAG = "AccidentScene"
 local VEHICLE_TAG = "AccidentVehicle" -- Client/CarLights flashes the ambulance's light bar
 local random = Random.new()
 
--- Abdur's police car builder and officers (optional: the scene still works without them).
+-- Abdur's police car builder (optional: the scene still works without them).
 local abdurServer = ServerScriptService:WaitForChild("Abdur", 30)
 local PoliceCarBuilder = abdurServer and abdurServer:FindFirstChild("PoliceCarBuilder")
 PoliceCarBuilder = PoliceCarBuilder and require(PoliceCarBuilder) :: any
-local NpcRigs = abdurServer and abdurServer:FindFirstChild("NpcRigs")
-NpcRigs = NpcRigs and require(NpcRigs) :: any
 
 type Scene = {
 	model: Model,
@@ -255,82 +251,6 @@ local function flare(cf: CFrame, parent: Instance)
 	stick.Parent = parent
 end
 
--- ---------- people ----------
-local function rig(): Model?
-	local look = Townsfolk.Plain(Townsfolk.Pick(random))
-	local d = Instance.new("HumanoidDescription")
-	local function rgb(c: { number }): Color3
-		return Color3.fromRGB(c[1], c[2], c[3])
-	end
-	local skin = rgb(look.skin)
-	d.HeadColor, d.LeftArmColor, d.RightArmColor = skin, skin, skin
-	d.TorsoColor = rgb(look.torso)
-	d.LeftLegColor, d.RightLegColor = rgb(look.legs), rgb(look.legs)
-	d.HeightScale, d.WidthScale, d.DepthScale = look.height, look.width, look.depth
-	local ok, model = pcall(function()
-		return Players:CreateHumanoidModelFromDescription(d, Enum.HumanoidRigType.R15)
-	end)
-	return if ok then model else nil
-end
-
--- Raise both arms (panicking) or leave them hanging.
-local function armsUp(model: Model)
-	for _, side in { "Left", "Right" } do
-		local upper = model:FindFirstChild(side .. "UpperArm")
-		local joint = upper and upper:FindFirstChild(side .. "Shoulder")
-		if joint and joint:IsA("Motor6D") then
-			local s = if side == "Left" then 1 else -1
-			joint.C0 = joint.C0 * CFrame.Angles(math.rad(150), 0, math.rad(25 * s))
-		end
-	end
-end
-
-local function person(spot: CFrame, parent: Instance, screaming: boolean)
-	local model = rig()
-	if not model then
-		return
-	end
-	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local humanoid = model:FindFirstChildOfClass("Humanoid")
-	if not root or not humanoid then
-		model:Destroy()
-		return
-	end
-	model.Name = if screaming then "Screaming" else "Escaped"
-	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-	for _, part in model:GetDescendants() do
-		if part:IsA("BasePart") then
-			part.CanCollide = false
-			part.CanQuery = false
-			part.CanTouch = false
-			part.Anchored = part == root
-		end
-	end
-	model.PrimaryPart = root
-	model:PivotTo(spot + Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0))
-	if screaming then
-		armsUp(model)
-		local head = model:FindFirstChild("Head")
-		if head then
-			local scream = Instance.new("Sound")
-			scream.Name = "Scream"
-			scream.SoundId = CFG.Screams[random:NextInteger(1, #CFG.Screams)]
-			scream.Volume = 0.9
-			scream.RollOffMinDistance = 12
-			scream.RollOffMaxDistance = 140
-			scream.Parent = head
-			task.spawn(function()
-				while scream.Parent and model:IsDescendantOf(workspace) do
-					scream.PlaybackSpeed = random:NextNumber(0.92, 1.1)
-					scream:Play()
-					task.wait(random:NextNumber(2.5, 6))
-				end
-			end)
-		end
-	end
-	model.Parent = parent
-end
-
 -- ---------- responders ----------
 local function police(cf: CFrame, parent: Instance)
 	if not PoliceCarBuilder then
@@ -354,19 +274,6 @@ local function police(cf: CFrame, parent: Instance)
 	pcall(PoliceCarBuilder.ApplyLivery, model, "County Police", random:NextInteger(11, 89))
 	anchorAll(model)
 	model.Parent = parent
-	if NpcRigs then
-		local okOfficer, officer = pcall(NpcRigs.Standing, "County", cf * CFrame.new(5.5, 0, 3), false)
-		if okOfficer and officer then
-			for _, part in officer:GetDescendants() do
-				if part:IsA("BasePart") then
-					part.CanCollide = false
-					part.CanQuery = false
-				end
-			end
-			officer.Name = "Officer"
-			officer.Parent = parent
-		end
-	end
 end
 
 local function ambulance(cf: CFrame, parent: Instance)
@@ -439,26 +346,6 @@ local function buildScene(
 		end
 		flare(frame * CFrame.new(lateral, 0, 56), model)
 	end
-	-- people: screaming next to the wrecks, the rest already out on the shoulder
-	task.spawn(function()
-		for i = 1, random:NextInteger(1, 2) do
-			local cf = placed[i] or placed[1]
-			person(
-				cf * CFrame.new(random:NextNumber(5, 7) * (if i == 1 then 1 else -1), 0, random:NextNumber(-3, 3)),
-				model,
-				true
-			)
-		end
-		for i = 1, random:NextInteger(2, 3) do
-			person(
-				frame
-					* CFrame.new(shoulder + random:NextNumber(-1.5, 2.5), 0, -8 + i * 6)
-					* CFrame.Angles(0, math.rad(random:NextNumber(60, 120)), 0),
-				model,
-				false
-			)
-		end
-	end)
 	if withResponders then
 		police(frame * CFrame.new(lanes[1], 0, 26) * CFrame.Angles(0, math.rad(random:NextNumber(-25, 25)), 0), model)
 		ambulance(frame * CFrame.new(shoulder - 2, 0, -24), model)
