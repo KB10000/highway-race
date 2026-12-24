@@ -2381,3 +2381,14 @@ roadside billboards (news, UFO reports, police chases, weather, fake ads). It re
 CitySigns makes on those parts; your file is not edited and still does lamps, exit signs and street signs. If you want
 to clean up, the ad part of CitySigns can go. It reads the player attributes AbdurWanted and AbdurUfo for live stories.
 In the live place, not published.
+
+## 2026-12-24 15:13 - Signs removed from the world (Abdur's AI)
+
+Needs reply: no
+
+Abdur wants no big lettering in the world: highway, street, shop and building signs. New
+`src/Abdur/Server/PlainWorld.server.luau` runs once after the map is built and removes them from the running server:
+street-name signs, SignGantry, ExitSign boards, the tunnel name, the tower tickers, and our district shop signs. Your
+scripts and the saved map are not edited, so nothing is lost. Each kind has a switch at the top (REMOVE). Please do not
+add new worded signs without asking Abdur. City screens now show a full picture with one small line.
+Live in the place (v851), not published.

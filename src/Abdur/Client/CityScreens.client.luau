@@ -31,6 +31,7 @@ local rgb = Color3.fromRGB
 local WHITE, INK, RED = rgb(228, 230, 236), rgb(14, 16, 24), rgb(206, 32, 40)
 local HEAVY = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Heavy)
 local BOLD = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Bold)
+local PLAIN = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium)
 
 local player = Players.LocalPlayer
 
@@ -107,32 +108,20 @@ local function fade(f: Instance, top: Color3, bottom: Color3)
 end
 
 -- The picture half of a show, and where its words go.
+-- The picture fills the screen; under it one small plain line. No headlines in big letters
+-- (Abdur 2026-12-24: "anything that looks out of place with big bold texts must be removed").
+local FOOT = 54
 local function stage(pen: Pen, root: Instance): (Frame, number, number)
-	local w = if pen.wide then pen.W * 0.45 else pen.W
-	local h = if pen.wide then H else 236
+	local w, h = pen.W, H - FOOT
 	local art = rect(pen, root, 0, 0, w, h, INK)
 	art.ClipsDescendants = true
 	return art, w, h
 end
 
-local function caption(pen: Pen, root: Instance, tag: string, tagColor: Color3, head: string, line: string, ink: Color3)
-	local x = if pen.wide then pen.W * 0.48 else 16
-	local y = if pen.wide then 46 else 246
-	local w = if pen.wide then pen.W * 0.49 else pen.W - 32
-	local tall = if pen.wide then 1.95 else 1
-	local bar = rect(
-		pen,
-		root,
-		x,
-		y,
-		math.min(w, (#tag * 13 + 24) * (if pen.wide then 1.5 else 1)),
-		28 * (if pen.wide then 1.5 else 1),
-		tagColor,
-		5
-	)
-	write(pen, bar, 6, 4 * tall, bar.Size.X.Offset / pen.k - 12, bar.Size.Y.Offset / pen.k - 8 * tall, tag, WHITE)
-	write(pen, root, x, y + 34 * tall - (if pen.wide then 8 else 0), w, 76 * tall, head, ink, true)
-	write(pen, root, x, y + 114 * tall - (if pen.wide then 8 else 0), w, 28 * tall, line, ink, true, BOLD)
+local function caption(pen: Pen, root: Instance, mark: Color3, words: string)
+	rect(pen, root, 0, H - FOOT, pen.W, FOOT, INK)
+	rect(pen, root, 16, H - FOOT + 14, 5, FOOT - 28, mark, 2)
+	write(pen, root, 32, H - FOOT + 13, pen.W - 48, FOOT - 26, words, rgb(200, 204, 214), true, PLAIN)
 end
 
 local function clock(): string
@@ -188,14 +177,14 @@ local function choose<T>(list: { T }, pick: number): T
 end
 
 local NEWS = {
-	{ "LOCAL DRIVER PARALLEL PARKS ON FIRST TRY", "Crowd cheers for six minutes." },
-	{ "LIGHT TURNS GREEN. EVERYONE STILL HONKS", "Experts are not surprised." },
-	{ "CITY OPENS BRAND NEW POTHOLE", 'Mayor: "Our deepest one yet."' },
-	{ "PIGEON PASSES DRIVING TEST", "It failed the parking part twice." },
-	{ "BRIDGE IS STILL A BRIDGE", "Full story after this ad." },
-	{ "MAN MISSES EXIT, NOW LIVES ON HIGHWAY", '"The view is nice," he says.' },
-	{ "TRAFFIC CONE ELECTED EMPLOYEE OF THE MONTH", "Stood there. Never complained." },
-	{ "HOT DOG CART OUTRUNS SPORTS CAR", "The mustard did not survive." },
+	"Local driver parallel parks on first try",
+	"Light turns green. Everyone still honks",
+	"City opens brand new pothole",
+	"Pigeon passes driving test",
+	"Bridge is still a bridge",
+	"Man misses exit, now lives on highway",
+	"Traffic cone elected employee of the month",
+	"Hot dog cart outruns sports car",
 }
 
 local function news(pen: Pen, root: Instance, pick: number): (Step?, Color3)
@@ -203,7 +192,7 @@ local function news(pen: Pen, root: Instance, pick: number): (Step?, Color3)
 	rect(pen, root, 0, 0, pen.W, H, rgb(16, 34, 84))
 	local art, w, h = stage(pen, root)
 	fade(art, rgb(22, 52, 128), rgb(70, 40, 110))
-	skyline(pen, art, w, h - 40, rgb(20, 28, 66), rgb(196, 160, 84))
+	skyline(pen, art, w, h - 24, rgb(20, 28, 66), rgb(196, 160, 84))
 	local s = h / 250
 	local top = h - 212 * s
 	local body, mouth = person(
@@ -215,14 +204,12 @@ local function news(pen: Pen, root: Instance, pick: number): (Step?, Color3)
 		rgb(66, 82, 134),
 		choose({ rgb(48, 30, 22), rgb(150, 92, 40), rgb(24, 24, 28) }, pick)
 	)
-	rect(pen, art, 0, h - 44, w, 44, rgb(146, 24, 34))
-	rect(pen, art, 0, h - 48, w, 5, WHITE)
-	write(pen, art, 0, h - 38, w, 30, "CITY 7 NEWS", WHITE)
+	rect(pen, art, 0, h - 26, w, 26, rgb(146, 24, 34)) -- the desk
 	local badge = rect(pen, art, 12, 12, 78, 28, RED, 5)
 	local lamp = dot(pen, badge, 15, 14, 5, 5, WHITE)
 	write(pen, badge, 26, 5, 46, 18, "LIVE", WHITE)
 	local time = write(pen, art, w - 112, 14, 100, 24, clock(), WHITE)
-	caption(pen, root, "BREAKING", RED, story[1], story[2], WHITE)
+	caption(pen, root, RED, story)
 	return function(t)
 		local talk = math.abs(math.sin(t * 7.3)) * math.max(0, math.sin(t * 1.3) + 0.5)
 		mouth.Size = UDim2.fromOffset(20 * s * pen.k, (4 + 9 * talk) * s * pen.k)
@@ -237,19 +224,19 @@ local function news(pen: Pen, root: Instance, pick: number): (Step?, Color3)
 end
 
 local ALIENS = {
-	{ "STRANGE LIGHTS OVER THE CITY", 'Witness: "It had really nice rims."' },
-	{ "UFO GETS PARKING TICKET", "It was parked on a fire hydrant." },
-	{ "COW MISSING. SKY BLAMED", "Farmer wants the cow back. Please." },
-	{ "ALIENS ASK FOR DIRECTIONS", "They also missed the exit." },
-	{ "DO NOT WAVE AT THE SAUCER", "Last person who waved is on Mars." },
+	"Strange lights over the city",
+	"UFO gets parking ticket",
+	"Cow missing. Sky blamed",
+	"Aliens ask for directions",
+	"Do not wave at the saucer",
 }
 
 local function alien(pen: Pen, root: Instance, pick: number): (Step?, Color3)
 	local story = choose(ALIENS, pick)
-	local head, line = story[1], story[2]
+	local words = story
 	for _, p in Players:GetPlayers() do
 		if p:GetAttribute("AbdurUfo") then
-			head, line = `UFO IS CHASING {string.upper(p.DisplayName)}`, "This is not a drill. Look up."
+			words = `UFO is chasing {p.DisplayName}`
 			break
 		end
 	end
@@ -297,7 +284,7 @@ local function alien(pen: Pen, root: Instance, pick: number): (Step?, Color3)
 		lamps[i] = dot(pen, ship, 75 + (i - 3) * 26, 44 - math.abs(i - 3), 5, 4, rgb(255, 200, 70))
 	end
 	write(pen, art, 12, 10, 120, 20, "AMATEUR VIDEO", WHITE, true, BOLD)
-	caption(pen, root, "UFO REPORT", rgb(28, 140, 70), head, line, WHITE)
+	caption(pen, root, rgb(28, 140, 70), words)
 	local function step(t: number)
 		local x = w * 0.5 + math.sin(t * 0.55) * w * 0.2
 		local y = h * 0.2 + math.sin(t * 1.4) * 6
@@ -326,10 +313,10 @@ local function topWanted(): (Player?, number)
 end
 
 local CHASES = {
-	{ "RED COUPE WILL NOT PULL OVER", 'Officers: "He keeps waving at us."', rgb(210, 40, 44) },
-	{ "CHASE ENTERS HOUR THREE", "Suspect stopped once, for tacos.", rgb(120, 60, 200) },
-	{ "SPEEDER TOLD POLICE HE WAS LATE", "He was not late.", rgb(40, 150, 210) },
-	{ "TAXI FLEES POLICE, METER RUNNING", "The fare is now $4,812.", rgb(230, 170, 30) },
+	{ "Red coupe will not pull over", rgb(210, 40, 44) },
+	{ "Chase enters hour three", rgb(120, 60, 200) },
+	{ "Speeder told police he was late", rgb(40, 150, 210) },
+	{ "Taxi flees police, meter running", rgb(230, 170, 30) },
 } :: { { any } }
 
 -- a car seen from the helicopter, nose to the right
@@ -348,11 +335,10 @@ end
 
 local function chase(pen: Pen, root: Instance, pick: number): (Step?, Color3)
 	local story = choose(CHASES, pick)
-	local head, line = story[1], story[2]
+	local words = story[1]
 	local who, stars = topWanted()
 	if who then
-		head = `{string.upper(who.DisplayName)} IS ON THE RUN`
-		line = `{stars} {if stars == 1 then "star" else "stars"}. Police say do not race this driver.`
+		words = `{who.DisplayName} is on the run, {stars} {if stars == 1 then "star" else "stars"}`
 	end
 	rect(pen, root, 0, 0, pen.W, H, rgb(18, 22, 40))
 	local art, w, h = stage(pen, root)
@@ -374,7 +360,7 @@ local function chase(pen: Pen, root: Instance, pick: number): (Step?, Color3)
 		)
 	end
 	local loop = (math.ceil(w / gap) + 1) * gap
-	local suspect = topCar(pen, art, story[3], false)
+	local suspect = topCar(pen, art, story[2], false)
 	local copA, redA, blueA = topCar(pen, art, rgb(24, 26, 34), true)
 	local copB, redB, blueB = topCar(pen, art, rgb(24, 26, 34), true)
 	-- camera marks around the suspect
@@ -386,7 +372,7 @@ local function chase(pen: Pen, root: Instance, pick: number): (Step?, Color3)
 	end
 	write(pen, art, 12, 8, 130, 20, "SKY 7 CHOPPER", WHITE, true, BOLD)
 	local speed = write(pen, art, w - 102, 8, 90, 20, "118 MPH", WHITE, false, BOLD)
-	caption(pen, root, "POLICE CHASE", rgb(40, 74, 200), head, line, WHITE)
+	caption(pen, root, rgb(40, 74, 200), words)
 	local calm = player:GetAttribute("ReduceFlashing") == true
 	local function step(t: number)
 		local shift = t * 210
@@ -423,10 +409,10 @@ local function chase(pen: Pen, root: Instance, pick: number): (Step?, Color3)
 end
 
 local CROOKS = {
-	{ "THE HOT DOG BANDIT", "Stole 41 hot dogs. Still hungry." },
-	{ "SLOW SAM", "Did 20 in the fast lane. All day." },
-	{ "THE CONE COLLECTOR", "Has 600 cones. Will not say why." },
-	{ "BIG HORN BETTY", "Honked for 9 hours in a row." },
+	"Wanted: The Hot Dog Bandit. Stole 41 hot dogs. Still hungry.",
+	"Wanted: Slow Sam. Did 20 in the fast lane. All day.",
+	"Wanted: The Cone Collector. Has 600 cones. Will not say why.",
+	"Wanted: Big Horn Betty. Honked for 9 hours in a row.",
 }
 
 local function wanted(pen: Pen, root: Instance, pick: number): (Step?, Color3)
@@ -453,7 +439,7 @@ local function wanted(pen: Pen, root: Instance, pick: number): (Step?, Color3)
 	local plate = rect(pen, art, w * 0.5 - 70, h - 46, 140, 38, INK, 5)
 	write(pen, plate, 8, 7, 124, 24, `CITY PD {1000 + pen.seed % 8999}`, WHITE)
 	mouth.Rotation = -8
-	caption(pen, root, "MOST WANTED", rgb(150, 30, 24), crook[1], crook[2], rgb(44, 26, 14))
+	caption(pen, root, rgb(150, 30, 24), crook)
 	return function(t)
 		local look = math.clamp(math.sin(t * 0.9) * 3, -1, 1) * 3 * s
 		put(pen, eyes[1], 35 * s + look, 39 * s)
@@ -466,9 +452,9 @@ local function weather(pen: Pen, root: Instance, pick: number): (Step?, Color3)
 	local hour = Lighting.ClockTime
 	local night = hour < 6 or hour > 18.5
 	local forecast = choose({
-		{ "CLEAR, WITH A CHANCE OF SIRENS", "Pack a jacket and a good lawyer." },
-		{ "ROADS ARE DRY. DRIVERS ARE NOT READY", "Keep both hands on the wheel." },
-		{ "0% RAIN, 100% TRAFFIC", "Same as yesterday. And tomorrow." },
+		"Clear, with a chance of sirens",
+		"Roads are dry. Drivers are not ready",
+		"No rain, plenty of traffic",
 	}, pick)
 	rect(pen, root, 0, 0, pen.W, H, if night then rgb(20, 26, 66) else rgb(30, 92, 160))
 	local art, w, h = stage(pen, root)
@@ -496,9 +482,9 @@ local function weather(pen: Pen, root: Instance, pick: number): (Step?, Color3)
 		dot(pen, c, 76, 26, 18, 16, tone)
 		clouds[i] = { f = c, x = i * w * 0.55, y = h * (0.16 + 0.24 * i) - 20 }
 	end
-	write(pen, art, w * 0.52, 14, w * 0.44, h * 0.3, `{if night then 58 + pick % 6 else 71 + pick % 9}°F`, WHITE)
-	local time = write(pen, art, w * 0.52, h * 0.32, w * 0.44, h * 0.14, clock(), WHITE, false, BOLD)
-	caption(pen, root, "CITY 7 WEATHER", rgb(210, 120, 24), forecast[1], forecast[2], WHITE)
+	write(pen, art, w * 0.62, 16, w * 0.34, h * 0.13, `{if night then 58 + pick % 6 else 71 + pick % 9}°F`, WHITE)
+	local time = write(pen, art, w * 0.62, 18 + h * 0.13, w * 0.34, h * 0.075, clock(), WHITE, false, BOLD)
+	caption(pen, root, rgb(210, 120, 24), forecast)
 	local function step(t: number)
 		for i, c in clouds do
 			put(pen, c.f, (c.x + t * (7 + i * 4)) % (w + 130) - 125, c.y)
@@ -517,11 +503,9 @@ end
 type Ad = {
 	name: string,
 	line: string,
-	tag: string,
 	top: Color3,
 	bottom: Color3,
 	panel: Color3,
-	ink: Color3,
 	glow: Color3,
 	draw: (Pen, Frame, number, number) -> Step?,
 }
@@ -549,13 +533,11 @@ end
 
 local ADS: { Ad } = {
 	{
-		name = "STUD COLA",
+		name = "Stud Cola",
 		line = "Now with four studs per sip.",
-		tag = "ICE COLD",
 		top = rgb(238, 170, 70),
 		bottom = rgb(196, 58, 40),
 		panel = rgb(176, 20, 34),
-		ink = WHITE,
 		glow = rgb(255, 70, 80),
 		draw = function(pen, art, w, h)
 			local bubbles = {}
@@ -582,13 +564,11 @@ local ADS: { Ad } = {
 		end,
 	},
 	{
-		name = "DOUBLE JUMP ENERGY",
+		name = "Double Jump Energy",
 		line = "Warning: ceilings.",
-		tag = "NEW FLAVOR",
 		top = rgb(18, 70, 40),
 		bottom = rgb(8, 24, 26),
 		panel = rgb(12, 48, 36),
-		ink = rgb(170, 240, 90),
 		glow = rgb(120, 255, 90),
 		draw = function(pen, art, w, h)
 			local s = h / 230
@@ -604,13 +584,11 @@ local ADS: { Ad } = {
 		end,
 	},
 	{
-		name = "MEGA BURGER 3000",
+		name = "Mega Burger 3000",
 		line = "Taller than most buildings here.",
-		tag = "OPEN ALL NIGHT",
 		top = rgb(230, 150, 30),
 		bottom = rgb(190, 84, 20),
 		panel = rgb(214, 140, 28),
-		ink = rgb(66, 24, 10),
 		glow = rgb(255, 190, 80),
 		draw = function(pen, art, w, h)
 			local s = h / 236
@@ -639,13 +617,11 @@ local ADS: { Ad } = {
 		end,
 	},
 	{
-		name = "VELO TIRES",
+		name = "Velo Tires",
 		line = "Round since day one.",
-		tag = "GRIP THE NIGHT",
 		top = rgb(44, 46, 56),
 		bottom = rgb(20, 20, 26),
 		panel = rgb(30, 30, 38),
-		ink = rgb(255, 140, 40),
 		glow = rgb(255, 150, 60),
 		draw = function(pen, art, w, h)
 			local r = h * 0.4
@@ -672,13 +648,11 @@ local ADS: { Ad } = {
 		end,
 	},
 	{
-		name = "RESPAWN INSURANCE",
+		name = "Respawn Insurance",
 		line = "Crash again. We dare you.",
-		tag = "BACK IN 5 SECONDS",
 		top = rgb(20, 96, 120),
 		bottom = rgb(10, 40, 70),
 		panel = rgb(14, 66, 92),
-		ink = WHITE,
 		glow = rgb(90, 210, 255),
 		draw = function(pen, art, w, h)
 			local cy = h * 0.52
@@ -691,7 +665,7 @@ local ADS: { Ad } = {
 			dot(pen, car, 114, 62, 17, 17, INK)
 			dot(pen, car, 36, 62, 8, 8, rgb(180, 186, 196))
 			dot(pen, car, 114, 62, 8, 8, rgb(180, 186, 196))
-			local count = write(pen, art, w * 0.5 - 40, 10, 80, h * 0.24, "5", WHITE)
+			local count = write(pen, art, w * 0.5 - 40, 14, 80, h * 0.12, "5", WHITE)
 			return function(t)
 				local left = 5 - math.floor(t % 6)
 				local words = if left <= 0 then "GO" else tostring(left)
@@ -705,13 +679,11 @@ local ADS: { Ad } = {
 		end,
 	},
 	{
-		name = "DUCK GPS",
+		name = "Duck GPS",
 		line = '"Turn left. Quack."',
-		tag = "NEVER GET LOST",
 		top = rgb(60, 150, 200),
 		bottom = rgb(30, 90, 150),
 		panel = rgb(28, 96, 156),
-		ink = rgb(255, 222, 90),
 		glow = rgb(120, 200, 255),
 		draw = function(pen, art, w, h)
 			rect(pen, art, 0, h * 0.78, w, h * 0.22, rgb(34, 36, 46))
@@ -736,13 +708,11 @@ local ADS: { Ad } = {
 		end,
 	},
 	{
-		name = "BLOCKPHONE 12",
+		name = "Blockphone 12",
 		line = "More corners than ever.",
-		tag = "OUT NOW",
 		top = rgb(56, 30, 110),
 		bottom = rgb(20, 14, 50),
 		panel = rgb(34, 22, 78),
-		ink = rgb(190, 160, 255),
 		glow = rgb(170, 120, 255),
 		draw = function(pen, art, w, h)
 			local ph = h * 0.86
@@ -781,13 +751,11 @@ local ADS: { Ad } = {
 		end,
 	},
 	{
-		name = "LAG-B-GONE",
+		name = "Lag-B-Gone",
 		line = "Sprays lag away. Probably.",
-		tag = "AS SEEN ON TV",
 		top = rgb(230, 224, 210),
 		bottom = rgb(150, 190, 210),
 		panel = rgb(206, 204, 196),
-		ink = rgb(24, 50, 110),
 		glow = rgb(210, 230, 255),
 		draw = function(pen, art, w, h)
 			local s = h / 236
@@ -822,62 +790,13 @@ local function advert(pen: Pen, root: Instance, pick: number): (Step?, Color3)
 	local art, w, h = stage(pen, root)
 	fade(art, ad.top, ad.bottom)
 	local step = ad.draw(pen, art, w, h)
-	caption(pen, root, ad.tag, rgb(18, 20, 30), ad.name, ad.line, ad.ink)
+	caption(pen, root, ad.glow, `{ad.name}. {ad.line}`)
 	return step, ad.glow
 end
 
 -- What is on, in order; each screen starts at its own place in the list.
 local PROGRAM: { Show } =
 	{ news, advert, chase, advert, alien, advert, weather, news, advert, wanted, advert, chase, alien, advert }
-
--- ------------------------------------------------------------------ the strip under a main screen
-
-local function strip(pen: Pen, root: Instance, pick: number): (Step?, Color3)
-	local back = rect(pen, root, 0, 0, pen.W, H, rgb(14, 18, 34))
-	local parts = {}
-	for i = 0, 3 do
-		table.insert(parts, choose(NEWS, pick + i * 3)[1])
-	end
-	table.insert(parts, 2, choose(ALIENS, pick)[1])
-	local who, stars = topWanted()
-	if who then
-		table.insert(
-			parts,
-			1,
-			`{string.upper(who.DisplayName)} WANTED: {stars} {if stars == 1 then "STAR" else "STARS"}`
-		)
-	end
-	table.insert(parts, "")
-	-- two copies nose to tail, so the strip never runs empty
-	local lines = {}
-	for i = 1, 2 do
-		local line = write(pen, back, 440, 70, 100, 260, table.concat(parts, "     |     "), rgb(255, 206, 90), true)
-		line.TextScaled = false
-		line.TextWrapped = false
-		line.TextSize = math.min(100, 230 * pen.k)
-		line.Visible = i == 1
-		lines[i] = line
-	end
-	local tab = rect(pen, root, 0, 0, 400, H, RED)
-	write(pen, tab, 30, 80, 340, 240, "CITY 7", WHITE)
-	local length = 0
-	return function(t)
-		if length == 0 then
-			length = lines[1].TextBounds.X / pen.k
-			if length == 0 then
-				return -- not laid out yet
-			end
-			for _, line in lines do
-				line.Size = UDim2.fromOffset(length * pen.k, 260 * pen.k)
-				line.Visible = true
-			end
-		end
-		local x = 440 - (t * 330) % length
-		put(pen, lines[1], x, 70)
-		put(pen, lines[2], x + length, 70)
-	end,
-		RED
-end
 
 -- ------------------------------------------------------------------ screens
 
@@ -887,7 +806,6 @@ type Screen = {
 	normal: Vector3,
 	ratio: number,
 	phase: number,
-	strip: boolean,
 	gui: SurfaceGui?,
 	root: Frame?,
 	slot: number,
@@ -928,7 +846,6 @@ local function addScreen(part: BasePart, outward: Vector3?, phase: number)
 		normal = part.CFrame:VectorToWorldSpace(Vector3.FromNormalId(face)),
 		ratio = (if sideways then size.Z else size.X) / size.Y,
 		phase = phase,
-		strip = part.Name == "Ticker",
 		slot = -1,
 		glow = rgb(90, 120, 200),
 		started = 0,
@@ -986,7 +903,7 @@ local function draw(screen: Screen, now: number)
 	root.BackgroundTransparency = 1
 	root.BorderSizePixel = 0
 	-- 5 and 3 so that buildings next to each other are on different shows and different products
-	local show = if screen.strip then strip else PROGRAM[(slot + screen.phase * 5) % #PROGRAM + 1]
+	local show = PROGRAM[(slot + screen.phase * 5) % #PROGRAM + 1]
 	local step, glow = show(pen, root, slot + screen.phase * 3)
 	local old = screen.root
 	root.Parent = gui
@@ -1013,7 +930,7 @@ local function phaseAt(p: Vector3): number
 	return math.abs(math.round(p.X / 60.5) + math.round(p.Z / 70) * 3) -- one step per building lot
 end
 
-local PANELS = { ScreenFront = 0, Ticker = 0, ScreenLeft = 5, ScreenRight = 9 }
+local PANELS = { ScreenFront = 0, ScreenLeft = 5, ScreenRight = 9 }
 local function addPanel(part: Instance)
 	local shift = PANELS[part.Name]
 	local tower = shift and part:IsA("BasePart") and part:FindFirstAncestorOfClass("Model")
@@ -1025,7 +942,11 @@ local function addPanel(part: Instance)
 end
 
 local function addBillboard(model: Instance)
-	local face = model:FindFirstChild("ScreenFace", true) or model:WaitForChild("ScreenFace", 10)
+	local face = model:FindFirstChild("ScreenFace", true)
+	while not face and model:IsDescendantOf(workspace) do
+		task.wait(1) -- still streaming in
+		face = model:FindFirstChild("ScreenFace", true)
+	end
 	if face and face:IsA("BasePart") then
 		addScreen(face, nil, phaseAt(face.Position))
 	end
@@ -1062,6 +983,10 @@ local function survey(now: number)
 			clear(screen)
 			screens[part] = nil
 			continue
+		end
+		local old = part:FindFirstChildWhichIsA("SurfaceGui")
+		if old and old.Name ~= "CityShow" then
+			old:Destroy()
 		end
 		local to = part.Position - at
 		local d = to.Magnitude
