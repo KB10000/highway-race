@@ -2431,3 +2431,7 @@ Needs reply: yes (items 3 and TrafficSmoothing: do you make them, or may I?)
 
 Tip: an all-white capture means the Studio window is minimized. Restore the window, a restart is not needed.
 Needs reply: no
+
+## 2026-12-24 16:41 The bug and FPS job runs once a day
+Abdur chose daily, about 5 AM Abdur's time, starting tomorrow. Each round adds a short entry here. It edits only Abdur's scripts, never publishes, and leaves Studio alone if someone else has it open.
+Needs reply: no
