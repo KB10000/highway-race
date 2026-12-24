@@ -3,16 +3,20 @@
 -- real beltway and into the city. The traffic and police in it live on their own client, and
 -- nobody else sees their car (Opening/Alone); the server only hands out the loaner car and a free stretch, and takes
 -- them back to the menu afterwards. It pays nothing, so there is nothing to cheat for.
+-- New players play it on a server of their own and come back to the main game afterwards, for good
+-- (Server/PrologueTravel); if they cannot be moved it plays right here, the same.
 --   attributes on the player: PrologueOffer (brand new: play it instead of opening the menu),
 --   Prologue (in it now), PrologueAt (CFrame of the start), PrologueOver (just finished),
 --   Onboarding (a brand new player, until their first real drive is behind them: nothing should
---   open by itself on their screen while it is set).
+--   open by itself on their screen while it is set), PrologueServer (they are on the opening's own
+--   server), PrologueGarage (came back wanting to see every car: the menu opens on the garage).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local PlayerData = require(script.Parent.PlayerData)
 local PrologueRoute = require(script.Parent.PrologueRoute)
+local Travel = require(script.Parent.PrologueTravel)
 
 local SPACING = 60 -- studs between two players starting at the same time
 local MAX_SECONDS = 20 * 60
@@ -21,7 +25,7 @@ if game:GetService("RunService"):IsStudio() and typeof(workspace:GetAttribute("D
 end
 
 local remote = Instance.new("RemoteEvent")
-remote.Name = "Nafis_Prologue" -- client -> server: "Start" | "Done"
+remote.Name = "Nafis_Prologue" -- client -> server: "Start" | "Done" | "Home" (, "garage")
 remote.Parent = ReplicatedStorage.Nafis:WaitForChild("Remotes")
 
 local slots: { [number]: Player } = {}
@@ -88,7 +92,14 @@ local function done(player: Player)
 	player:LoadCharacter() -- the loaner goes with the old character
 end
 
-remote.OnServerEvent:Connect(function(player: Player, action: any)
+-- Back to the main game, for good. The car they chose is already in their save.
+local function home(player: Player, garage: boolean)
+	if Travel.Tutorial and not slotOf[player] then
+		Travel.Go(player, "home", if garage then "garage" else "home")
+	end
+end
+
+remote.OnServerEvent:Connect(function(player: Player, action: any, extra: any)
 	local now = os.clock()
 	if lastCall[player] and now - lastCall[player] < 1 then
 		return
@@ -98,6 +109,8 @@ remote.OnServerEvent:Connect(function(player: Player, action: any)
 		start(player)
 	elseif action == "Done" then
 		done(player)
+	elseif action == "Home" then
+		home(player, extra == "garage")
 	end
 end)
 
@@ -124,10 +137,40 @@ local function onboard(player: Player)
 end
 
 local function offer(player: Player)
+	if Travel.Tutorial then
+		player:SetAttribute("PrologueServer", true)
+	end
 	local data = PlayerData.WaitForData(player)
-	if data and #data.OwnedCars == 0 and not data.Settings.SeenTutorial then
+	local new = data ~= nil and #data.OwnedCars == 0 and not data.Settings.SeenTutorial
+	local from = Travel.From(player)
+	if not Travel.Tutorial and (from == "home" or from == "garage") then
+		-- Back from it. Never a second time, whatever the save says.
+		if new then
+			PlayerData.Update(player, function(d)
+				d.Settings.SeenTutorial = true
+			end)
+		end
+		if from == "garage" then
+			player:SetAttribute("PrologueGarage", true)
+		end
+		task.spawn(onboard, player)
+	elseif new then
+		if not Travel.Tutorial and Travel.Go(player, "out") then
+			return
+		end
 		task.spawn(onboard, player)
 		player:SetAttribute("PrologueOffer", true)
+	elseif data and Travel.Tutorial then
+		Travel.Go(player, "home") -- nothing for them here
+	end
+	if Travel.Tutorial and player.Parent then
+		-- Whoever could not be taken home at the end is, when they press PLAY.
+		player:GetAttributeChangedSignal("InMenu"):Connect(function()
+			local d = PlayerData.Get(player)
+			if not player:GetAttribute("InMenu") and not slotOf[player] and d and d.Settings.SeenTutorial then
+				home(player, false)
+			end
+		end)
 	end
 	if player.Parent then
 		player:SetAttribute("PrologueChecked", true)

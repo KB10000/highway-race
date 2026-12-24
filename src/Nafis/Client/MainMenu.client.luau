@@ -981,7 +981,8 @@ end)
 
 local function refresh()
 	-- Brand new: the opening plays first (Client/Prologue), the menu comes after it.
-	if player:GetAttribute("PrologueOffer") or player:GetAttribute("Prologue") then
+	-- (PrologueTravel: on their way to it, or back.)
+	if player:GetAttribute("PrologueOffer") or player:GetAttribute("Prologue") or player:GetAttribute("PrologueTravel") then
 		if gui then
 			teardown()
 		end
@@ -996,6 +997,7 @@ end
 player:GetAttributeChangedSignal("InMenu"):Connect(refresh)
 player:GetAttributeChangedSignal("Loaded"):Connect(refresh)
 player:GetAttributeChangedSignal("PrologueOffer"):Connect(refresh)
+player:GetAttributeChangedSignal("PrologueTravel"):Connect(refresh)
 player:GetAttributeChangedSignal("Prologue"):Connect(refresh)
 player.CharacterAdded:Connect(function(character)
 	character:WaitForChild("HumanoidRootPart", 10)

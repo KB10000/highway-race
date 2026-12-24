@@ -830,6 +830,18 @@ local function play()
 	if not ended then
 		warn(`[Prologue] {fault}`)
 	end
+	-- On the opening's own server this is the way back to the main game; the black stays until they are
+	-- gone. If that fails the menu opens here after all.
+	if player:GetAttribute("PrologueServer") then
+		remote:FireServer("Home", if choice == "all" then "garage" else nil)
+		local asked = os.clock()
+		while not player:GetAttribute("PrologueTravel") and os.clock() - asked < 5 do
+			task.wait()
+		end
+		while player:GetAttribute("PrologueTravel") do
+			task.wait(0.1)
+		end
+	end
 	local began = os.clock()
 	while not home() and os.clock() - began < 12 do
 		task.wait(0.1)
@@ -864,6 +876,22 @@ local function consider()
 		task.spawn(play)
 	end
 end
+-- Back from the opening's own server, wanting to see every car: their menu opens on the garage.
+task.spawn(function()
+	while not player:GetAttribute("PrologueChecked") do
+		task.wait(0.2)
+	end
+	if player:GetAttribute("PrologueGarage") then
+		while not player.PlayerGui:FindFirstChild("MainMenu") do
+			task.wait(0.2)
+		end
+		task.wait(0.5)
+		player:SetAttribute("OpenPanel", "Garage")
+		task.wait(0.1)
+		player:SetAttribute("OpenPanel", nil)
+	end
+end)
+
 for _, name in { "PrologueOffer", "PlayPrologue", "Loaded", "InMenu" } do
 	player:GetAttributeChangedSignal(name):Connect(consider)
 end
