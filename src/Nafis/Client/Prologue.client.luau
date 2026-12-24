@@ -56,9 +56,8 @@ local PAINTS: { [string]: { gain: number?, body: Color3, rims: Color3?, calipers
 	silver = { gain = 1.3, body = Color3.fromRGB(136, 140, 148), rims = DARK_RIMS, calipers = RED_CALIPERS },
 }
 local HERO_VOICE: { [string]: any } = {
-	-- (measured in the game on 2026-12-24: a stock exhaust sits at -28 dB at redline, this at about -20,
-	--  and the pack is all rumble, so mids and top are lifted more than the bass)
-	SndLoud = 1, SndRaw = 0.45, SndPops = 0, SndRange = 900, SndBass = 3, SndMid = 7, SndTreble = 4, SndClimb = 0.18, TuneTurbo = 3,
+	-- (the v5 recordings are already balanced: only a touch on top)
+	SndLoud = 1, SndRaw = 0.45, SndPops = 0, SndRange = 900, SndBass = 2, SndMid = 1, SndTreble = 1, SndClimb = 0, TuneTurbo = 3,
 	-- Anti-lag cracks with a flame, now and then: never on every lift or shift.
 	PopPattern = "Clean", PopEvery = 8, FlameColor = "Classic", FlameLength = 0.45, FlameSize = 0.4, FlameTrigger = "Bangs",
 }

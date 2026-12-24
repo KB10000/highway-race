@@ -442,7 +442,7 @@ EngineBanks.Trial = {
 	NissonZed = { -- v5, 2026-12-24 (audio-lab/zed_v5): Rpm is the note measured in each loop x 20
 		IdleRpm = 700,
 		RedlineRpm = 7000,
-		Sheet = "",
+		Sheet = "rbxassetid://137776940687010",
 		Idle = { 0.100, 4.498 },
 		On = {
 			{ Rpm = 1278, Region = { 4.848, 9.286 } },

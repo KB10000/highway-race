@@ -12,7 +12,7 @@ Voice.__index = Voice
 Voice.Kinds = { "Male", "Female", "Off" }
 Voice.Sheets = { -- "" = not uploaded yet: silent
 	Male = {
-		Id = "",
+		Id = "rbxassetid://96449849545542",
 		At = {
 			here = { { 0.000, 0.875 }, { 1.125, 2.030 } },
 			keepup = { { 2.280, 3.035 }, { 3.285, 4.050 } },
@@ -37,7 +37,7 @@ Voice.Sheets = { -- "" = not uploaded yet: silent
 		},
 	},
 	Female = {
-		Id = "",
+		Id = "rbxassetid://116756186193489",
 		At = {
 			here = { { 0.000, 0.885 }, { 1.135, 2.080 } },
 			keepup = { { 2.330, 3.325 }, { 3.575, 4.560 } },

@@ -12,7 +12,7 @@ local Score = {}
 Score.__index = Score
 
 Score.Tracks = { -- asset ids; "" = not uploaded yet
-	opening = "", pursuit1 = "", pursuit2 = "", pursuit3 = "", pursuit4 = "", pursuit5 = "", capture = "", title = "", garage = "", sfx = "",
+	opening = "rbxassetid://126912778614154", pursuit1 = "rbxassetid://115761205150075", pursuit2 = "rbxassetid://132389586314379", pursuit3 = "rbxassetid://137873638559483", pursuit4 = "rbxassetid://101964367155843", pursuit5 = "rbxassetid://125336104358956", capture = "rbxassetid://78518501207046", title = "rbxassetid://70387661471729", garage = "rbxassetid://75931251371362", sfx = "rbxassetid://89655482358362",
 }
 -- The pursuit is five recordings of the same sixteen bars, always running together. This is how
 -- loud each one is at intensity 1 to 5 (pulse, drums, strings, brass, everyone).
