@@ -46,13 +46,14 @@ function DriverChoice.Ask(): string
 	local wide = Instance.new("UISizeConstraint")
 	wide.MaxSize, wide.Parent = Vector2.new(1100, 150), row
 	local list = Instance.new("UIListLayout")
+	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.FillDirection, list.HorizontalAlignment, list.Padding, list.Parent = Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Center, UDim.new(0.02, 0), row
 
 	local chosen: string? = nil
 	local first: TextButton? = nil
-	for _, kind in DriverChoice.Kinds do
+	for i, kind in DriverChoice.Kinds do
 		local b = Instance.new("TextButton")
-		b.Name, b.Size, b.Text, b.AutoButtonColor = kind, UDim2.fromScale(0.32, 1), WORDS[kind], false
+		b.Name, b.Size, b.Text, b.AutoButtonColor, b.LayoutOrder = kind, UDim2.fromScale(0.32, 1), WORDS[kind], false, i
 		b.BackgroundColor3, b.BackgroundTransparency, b.BorderSizePixel = WHITE, 0.9, 0
 		b.FontFace, b.TextColor3, b.TextScaled = Font.new(FAMILY, Enum.FontWeight.ExtraBold), WHITE, true
 		local pad = Instance.new("UIPadding")
