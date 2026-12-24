@@ -1,5 +1,6 @@
 --!strict
--- The driver's voice: breaths, grunts and a few words under their breath, a man's or a woman's.
+-- The driver's voice. Breaths and grunts come from the body in the seat; words are THOUGHTS: nobody
+-- moves their lips, they are heard inside the head, clear and close wherever the camera is.
 -- It speaks because the acting asked for it (RigDriver.heard), so sound and body always agree, and it
 -- keeps quiet more often than not. Whose voice it is follows from who they said is driving
 -- (DriverVoice: "Male", "Female", "Other"; ReplicatedFirst/DriverChoice, asked once).
@@ -35,53 +36,53 @@ Voice.Sheets = { -- "" = not uploaded yet: silent
 		},
 	},
 	Female = {
-		Id = "rbxassetid://116756186193489",
+		Id = "rbxassetid://91510563104817",
 		At = {
-			here = { { 0.000, 0.885 }, { 1.135, 2.080 } },
-			keepup = { { 2.330, 3.325 }, { 3.575, 4.560 } },
-			comeon = { { 4.810, 6.415 }, { 6.665, 8.200 } },
-			close = { { 8.450, 9.665 }, { 9.915, 11.130 } },
-			nottoday = { { 11.380, 12.375 }, { 12.625, 13.610 } },
-			whoa = { { 13.860, 14.565 }, { 14.815, 15.510 } },
-			nono = { { 15.760, 17.235 }, { 17.485, 18.830 } },
-			wayout = { { 19.080, 20.565 }, { 20.815, 22.350 } },
-			no = { { 22.600, 23.235 }, { 23.485, 24.260 } },
-			over = { { 24.510, 25.565 }, { 25.815, 26.950 } },
-			lost = { { 27.200, 28.085 }, { 28.335, 29.180 } },
-			inhale = { { 29.430, 30.035 } },
-			gasp = { { 30.285, 30.830 }, { 31.080, 31.675 } },
-			effort = { { 31.925, 32.520 }, { 32.770, 33.365 } },
-			hit = { { 33.615, 34.100 }, { 34.350, 34.915 } },
-			phew = { { 35.165, 35.770 } },
-			heh = { { 36.020, 37.115 } },
-			shaky = { { 37.365, 38.580 } },
-			argh = { { 38.830, 39.585 }, { 39.835, 40.690 } },
-			sigh = { { 40.940, 42.845 } },
+			here = { { 0.000, 1.585 }, { 1.835, 3.480 } },
+			keepup = { { 3.730, 5.425 }, { 5.675, 7.360 } },
+			comeon = { { 7.610, 9.915 }, { 10.165, 12.400 } },
+			close = { { 12.650, 14.565 }, { 14.815, 16.730 } },
+			nottoday = { { 16.980, 18.675 }, { 18.925, 20.610 } },
+			whoa = { { 20.860, 22.265 }, { 22.515, 23.910 } },
+			nono = { { 24.160, 26.335 }, { 26.585, 28.630 } },
+			wayout = { { 28.880, 31.065 }, { 31.315, 33.550 } },
+			no = { { 33.800, 35.135 }, { 35.385, 36.860 } },
+			over = { { 37.110, 38.865 }, { 39.115, 40.950 } },
+			lost = { { 41.200, 42.785 }, { 43.035, 44.580 } },
+			inhale = { { 44.830, 45.435 } },
+			gasp = { { 45.685, 46.230 }, { 46.480, 47.075 } },
+			effort = { { 47.325, 47.920 }, { 48.170, 48.765 } },
+			hit = { { 49.015, 49.500 }, { 49.750, 50.315 } },
+			phew = { { 50.565, 51.170 } },
+			heh = { { 51.420, 52.515 } },
+			shaky = { { 52.765, 53.980 } },
+			argh = { { 54.230, 54.985 }, { 55.235, 56.090 } },
+			sigh = { { 56.340, 58.245 } },
 		},
 	},
 	Other = {
-		Id = "rbxassetid://101410085208638",
+		Id = "rbxassetid://80876628957606",
 		At = {
-			here = { { 0.000, 1.065 }, { 1.315, 2.270 } },
-			keepup = { { 2.520, 3.315 }, { 3.565, 4.400 } },
-			comeon = { { 4.650, 6.435 }, { 6.685, 8.720 } },
-			close = { { 8.970, 10.215 }, { 10.465, 11.500 } },
-			nottoday = { { 11.750, 12.735 }, { 12.985, 13.990 } },
-			whoa = { { 14.240, 14.835 }, { 15.085, 15.670 } },
-			nono = { { 15.920, 17.355 }, { 17.605, 18.950 } },
-			wayout = { { 19.200, 20.635 }, { 20.885, 22.360 } },
-			no = { { 22.610, 23.095 }, { 23.345, 23.980 } },
-			over = { { 24.230, 25.155 }, { 25.405, 26.330 } },
-			lost = { { 26.580, 27.365 }, { 27.615, 28.420 } },
-			inhale = { { 28.670, 29.340 }, { 29.590, 30.210 } },
-			gasp = { { 30.460, 30.935 }, { 31.185, 31.880 } },
-			effort = { { 32.130, 32.645 }, { 32.895, 33.410 } },
-			hit = { { 33.660, 34.285 }, { 34.535, 35.140 } },
-			phew = { { 35.390, 37.005 } },
-			heh = { { 37.255, 38.540 } },
-			shaky = { { 38.790, 40.345 } },
-			argh = { { 40.595, 41.510 }, { 41.760, 42.615 } },
-			sigh = { { 42.865, 44.560 } },
+			here = { { 0.000, 1.765 }, { 2.015, 3.670 } },
+			keepup = { { 3.920, 5.415 }, { 5.665, 7.200 } },
+			comeon = { { 7.450, 9.935 }, { 10.185, 12.920 } },
+			close = { { 13.170, 15.115 }, { 15.365, 17.100 } },
+			nottoday = { { 17.350, 19.035 }, { 19.285, 20.990 } },
+			whoa = { { 21.240, 22.535 }, { 22.785, 24.070 } },
+			nono = { { 24.320, 26.455 }, { 26.705, 28.750 } },
+			wayout = { { 29.000, 31.135 }, { 31.385, 33.560 } },
+			no = { { 33.810, 34.995 }, { 35.245, 36.580 } },
+			over = { { 36.830, 38.455 }, { 38.705, 40.330 } },
+			lost = { { 40.580, 42.065 }, { 42.315, 43.820 } },
+			inhale = { { 44.070, 44.740 }, { 44.990, 45.610 } },
+			gasp = { { 45.860, 46.335 }, { 46.585, 47.280 } },
+			effort = { { 47.530, 48.045 }, { 48.295, 48.810 } },
+			hit = { { 49.060, 49.685 }, { 49.935, 50.540 } },
+			phew = { { 50.790, 52.405 } },
+			heh = { { 52.655, 53.940 } },
+			shaky = { { 54.190, 55.745 } },
+			argh = { { 55.995, 56.910 }, { 57.160, 58.015 } },
+			sigh = { { 58.265, 59.960 } },
 		},
 	},
 } :: { [string]: { Id: string, At: { [string]: { { number } } } } }
@@ -107,6 +108,7 @@ local SAYS: { [string]: { { any } } } = {
 	no = { { "no", 1, 0, 1 } },
 	letgo = { { "over", 1, 0, 1 } },
 }
+local THOUGHT = 1.5 -- how loud a thought is
 local WORDS = { here = true, keepup = true, comeon = true, close = true, nottoday = true, whoa = true, nono = true, wayout = true, no = true, over = true, lost = true }
 -- These cut in on anything; the rest wait their turn.
 local NOW = { hit = 3, argh = 3, over = 3, no = 3, whoa = 2, gasp = 2, nono = 2, lost = 3 }
@@ -116,8 +118,10 @@ function Voice.new(group: Instance, player: Player)
 	own.Name, own.Volume, own.Parent = "Driver", 1, group
 	local eq = Instance.new("EqualizerSoundEffect")
 	eq.LowGain, eq.MidGain, eq.HighGain, eq.Parent = -2, 1.5, 0, own
+	local mind = Instance.new("SoundGroup") -- no distance, no glass in between
+	mind.Name, mind.Volume, mind.Parent = "Thoughts", THOUGHT, group
 	local self = setmetatable({
-		group = own, eq = eq, player = player, now = nil, rank = 0, untilT = 0, nextT = 0, nextWord = 0, said = {}, last = {}, scene = false,
+		group = own, mind = mind, eq = eq, player = player, now = nil, rank = 0, untilT = 0, nextT = 0, nextWord = 0, said = {}, last = {}, scene = false,
 	}, Voice) :: any
 	return self
 end
@@ -171,13 +175,13 @@ function Voice:Say(name: string): boolean
 		self.now:Destroy()
 	end
 	local s = Instance.new("Sound")
-	s.SoundId, s.SoundGroup, s.Volume = sheet.Id, self.group, 1
+	s.SoundId, s.SoundGroup, s.Volume = sheet.Id, if WORDS[name] then self.mind else self.group, 1
 	s.PlaybackRegionsEnabled, s.PlaybackRegion = true, NumberRange.new(from, to)
-	s.Parent = self.group
+	s.Parent = s.SoundGroup
 	s:Play()
 	self.now = s
 	if self.duck then -- the band makes room
-		self.duck(to - from)
+		self.duck(to - from, WORDS[name] == true)
 	end
 	task.delay(to - from + 1.5, s.Destroy, s)
 	return true
@@ -193,6 +197,7 @@ end
 
 function Voice:Destroy()
 	self.group:Destroy()
+	self.mind:Destroy()
 end
 
 return Voice

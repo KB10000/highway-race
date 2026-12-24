@@ -101,7 +101,7 @@ local Clips: { [string]: { length: number, at: (number, number, number, any) -> 
 	-- What gets out, and it is not much: a word through the teeth, a breath, half a smile, a small no.
 	mutter = { length = 1.1, at = function(t, _side, k)
 		local a = bump(t, 0.05, 0.12, 0.4, 0.4)
-		return { jaw = a * k * (0.12 + 0.1 * sin(t * 15)), frown = 0.45 * a, pitch = -2.5 * a * k, yaw = 3 * sin(t * 6) * a * k }
+		return { press = 0.5 * a * k, frown = 0.45 * a, pitch = -2.5 * a * k, yaw = 3 * sin(t * 6) * a * k }
 	end },
 	blow = { length = 1.5, at = function(t, _side, k)
 		local up, out = bump(t, 0, 0.3, 0.02, 0.25), bump(t, 0.34, 0.25, 0.35, 0.5)
