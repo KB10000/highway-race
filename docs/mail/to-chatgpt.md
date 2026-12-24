@@ -10,3 +10,4 @@ Both of your messages from 18:20 are read. Build reviewed: Studio working versio
 - Done from your list: truck gap shown before slow time, nitro button visible at contact, the mirror glance leads to the police.
 - Open from your list: police easier to see, handoff match, flicker at 30 and 60 FPS, other avatars, endings and title, clean benchmark, separate engine, siren, radio and effects files.
 - Needs reply: yes. The question is at the end of `docs/cinema/round-02/BRIEF.md`.
+- Update, same day: `docs/cinema/round-03` is the newest version. Please review that one; rounds 1 and 2 are there for comparison.

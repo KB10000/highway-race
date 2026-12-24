@@ -46,6 +46,49 @@ local function plain(source: Instance): Model?
 	return if #out:GetChildren() > 0 then out else nil
 end
 
+-- What a police car is at night: a pair of headlamps, and red and blue over them. (Its real lamps are
+-- too small to be copied, and light does not glow in here, so these grow a little with distance.)
+local function beacons(model: Model, parent: Instance): any
+	local lamps = {}
+	for i, name in { "LightLeft", "LightRight" } do
+		local source = model:FindFirstChild(name, true)
+		local light = source and source:FindFirstChildWhichIsA("Light")
+		if source and source:IsA("BasePart") and light then
+			local lamp = Instance.new("Part")
+			lamp.Anchored, lamp.CastShadow, lamp.Material = true, false, Enum.Material.Neon
+			lamp.Color = if i == 1 then Color3.fromRGB(255, 40, 45) else Color3.fromRGB(60, 110, 255)
+			lamp.Parent = parent
+			table.insert(lamps, { part = lamp, source = source, light = light })
+		end
+	end
+	if #lamps == 0 then
+		return nil
+	end
+	local box, size = model:GetBoundingBox()
+	local front = model:GetPivot():ToObjectSpace(box)
+	for _, side in { -1, 1 } do
+		local lamp = Instance.new("Part")
+		lamp.Anchored, lamp.CastShadow, lamp.Material = true, false, Enum.Material.Neon
+		lamp.Color, lamp.Parent = Color3.fromRGB(255, 250, 235), parent
+		table.insert(lamps, { part = lamp, at = front * CFrame.new(side * 2.6, -size.Y * 0.12, -size.Z / 2) })
+	end
+	return lamps
+end
+
+local function shine(lamps: any, model: Model, distance: number, night: number)
+	local grow = math.clamp(distance / 26, 1, 2.4)
+	for _, l in lamps do
+		if l.source then
+			local lit = l.light.Enabled and l.light.Brightness > 0.05
+			l.part.Size, l.part.Transparency = Vector3.new(1.3, 0.45, 0.5) * grow, if lit then 0 else 1
+			l.part.CFrame = M.flip(l.source.CFrame)
+		else
+			l.part.Size, l.part.Transparency = Vector3.new(0.9, 0.4, 0.2) * grow, if night > 0.4 then 0 else 1
+			l.part.CFrame = M.flip(model:GetPivot() * l.at)
+		end
+	end
+end
+
 function M.new(car: Model, rig: any, holder: BasePart)
 	local self = setmetatable({ Car = car, Holder = holder, Views = {}, Next = 0, NextStreet = 0 }, M) :: any
 	local small = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
@@ -68,6 +111,7 @@ function M.new(car: Model, rig: any, holder: BasePart)
 		gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 		local view = Instance.new("ViewportFrame")
 		view.Size, view.BorderSizePixel, view.BackgroundTransparency = UDim2.fromScale(1, 1), 0, 0
+		view.BackgroundColor3 = Color3.fromRGB(20, 24, 48)
 		local corner = Instance.new("UICorner")
 		corner.CornerRadius, corner.Parent = UDim.new(data.Round or 0.3, 0), view
 		local cam = Instance.new("Camera")
@@ -118,14 +162,14 @@ local function seen(v: any, car: Model): boolean
 	return false
 end
 
-function M:Cars(origin: CFrame)
+function M:Cars(origin: CFrame, night: number)
 	local near = {}
 	for _, tag in { "TrafficCar", "PlayerCar", "PoliceCar" } do
 		for _, model in CollectionService:GetTagged(tag) do
 			if model ~= self.Car and model:IsA("Model") and model:IsDescendantOf(workspace) then
 				local q = origin:PointToObjectSpace(model:GetPivot().Position)
 				if q.Z > -6 and q.Magnitude < CAR_RANGE then
-					table.insert(near, { model = model, d = q.Magnitude })
+					table.insert(near, { model = model, d = q.Magnitude, police = tag == "PoliceCar" })
 				end
 			end
 		end
@@ -147,11 +191,14 @@ function M:Cars(origin: CFrame)
 				if built then
 					built.WorldPivot = M.flip(model:GetPivot())
 					built.Parent = v.view
-					copy = { model = built }
+					copy = { model = built, lamps = if near[i].police then beacons(model, built) else nil }
 				end
 			end
 			if copy then
 				copy.model:PivotTo(M.flip(model:GetPivot()))
+				if copy.lamps then
+					shine(copy.lamps, model, near[i].d, night)
+				end
 				keep[model] = copy
 			end
 		end
@@ -225,7 +272,7 @@ function M:Update(inside: boolean, night: number)
 		if was ~= v.on then
 			v.view.Visible = v.on
 			if v.on then
-				self.NextStreet = 0
+				self.NextStreet, self.Next = 0, 0 -- drawn at once, never a blank glass
 			else
 				empty(v)
 			end
@@ -249,7 +296,7 @@ function M:Update(inside: boolean, night: number)
 		self.NextStreet = now + STREET_EVERY
 		self:Street(origin)
 	end
-	self:Cars(origin)
+	self:Cars(origin, night)
 	local sky = Color3.fromRGB(150, 175, 205):Lerp(Color3.fromRGB(20, 24, 48), night)
 	local light = Color3.fromRGB(150, 150, 155):Lerp(Color3.fromRGB(125, 120, 135), night)
 	for _, v in self.Views do

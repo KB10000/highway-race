@@ -85,7 +85,7 @@ function Film.Run(ctx: any): any
 		traffic[#traffic + 1] = { w = p[1], x = p[2], kind = p[3], v = v, at = zedS(p[1]) - v * p[1], car = nil :: any }
 	end
 	-- Police: how far behind the leader is, and a place in the pack for each.
-	local GAP = { { 0, 175 }, { 6, 165 }, { 9.5, 92 }, { 14, 52 }, { 18, 36 }, { gapW, 31 }, { gapW + 0.7, 62 }, { gapW + 3, 44 }, { gapW + 7, 38 }, { gapW + 11, 30 }, { gapW + 13.8, 34 }, { gapW + 15.2, 78 } }
+	local GAP = { { 0, 92 }, { 2.9, 88 }, { 3.7, 165 }, { 6, 165 }, { 9.5, 92 }, { 14, 52 }, { 18, 36 }, { gapW, 31 }, { gapW + 0.7, 62 }, { gapW + 3, 44 }, { gapW + 7, 38 }, { gapW + 11, 30 }, { gapW + 13.8, 34 }, { gapW + 15.2, 78 } }
 	local SLOT = { { 0, 9 }, { 11, -9 }, { 34, 3 }, { 47, -13 } }
 	local wide = { { 15.5, 0 }, { 17, 1 }, { gapW + 0.4, 1 }, { gapW + 1.6, 0 } } -- the trucks fill the middle: police go round
 	local function copBase(i: number, w: number): (number, number)
@@ -238,10 +238,10 @@ function Film.Run(ctx: any): any
 		if beat ~= lastPulse then -- their light runs over the road between them
 			lastPulse = beat
 			chase.Color = ColorSequence.new(if beat % 2 == 0 then Color3.fromRGB(255, 26, 34) else Color3.fromRGB(30, 70, 255))
-			chase.Parent.Position = P(s - 150, 4, 5)
+			chase.Parent.Position = P(s - 66, 2, 4)
 			chase:Emit(2)
 		end
-		return { eye = P(s - 262 + 40 * k, -46 + 30 * k, 66 - 36 * k), look = P(s + 60 - 30 * k, 26 - 20 * k, 12 - 8 * k), fov = 56 - 10 * k, shake = 0.25, light = 0 }
+		return { eye = P(s - 208 + 38 * k, -24 + 12 * k, 34 - 21 * k), look = P(s - 30 + 26 * k, 6 - 4 * k, 3), fov = 46 - 10 * k, shake = 0.25, light = 0 }
 	end)
 	-- Inches off the asphalt.
 	film:Shot(3.9, function(_u, t, w)
@@ -306,7 +306,7 @@ function Film.Run(ctx: any): any
 	film:Shot(20.1, still)
 	-- Inside the second that will not pass: the eyes, steel either side of them.
 	film:Shot(21.35, function(u)
-		return { eye = cabin(-1.02 - 0.05 * u, 3.52, -0.6), look = cabin(-1.42, 3.8, 0.72), fov = 56 - 9 * u, shake = 0.012, amb = 2.6, light = 0 }
+		return { eye = cabin(-1.04 - 0.05 * u, 3.53, -0.6), look = cabin(-1.42, 3.8, 0.6), fov = 36 - 6 * u, shake = 0.012, amb = 2.6, light = 0 }
 	end, { inside = true, face = true })
 	film:Shot(22.75, still)
 	-- The drop.
@@ -322,7 +322,7 @@ function Film.Run(ctx: any): any
 		return { eye = P(bridge - 27, 3, 30), look = P(math.min(zedS(w), bridge - 33), zedX(w), 2), fov = 24 + 34 * past, shake = 0.2 }
 	end)
 	local wallS = zedS(W(27.75))
-	film:Shot(26.7, function(_u, t, w) -- bolted to the barrier (before the road under the bridge is empty)
+	film:Shot(26.5, function(_u, t, w) -- bolted to the barrier (before the road under the bridge is empty)
 		return { eye = P(wallS, 35.8, 2.7), look = P(zedS(w), zedX(w), 2.2), fov = 21 + 31 * math.clamp((t - 27.1) / 0.6, 0, 1) ^ 2, shake = 0.1 }
 	end)
 	film:Shot(28.4, function(u, _t, w) -- on the exhaust, looking at them
