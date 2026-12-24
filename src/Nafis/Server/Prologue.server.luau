@@ -14,6 +14,9 @@ local PrologueRoute = require(script.Parent.PrologueRoute)
 
 local SPACING = 60 -- studs between two players starting at the same time
 local MAX_SECONDS = 20 * 60
+if game:GetService("RunService"):IsStudio() and typeof(workspace:GetAttribute("DevPrologueLimit")) == "number" then
+	MAX_SECONDS = workspace:GetAttribute("DevPrologueLimit") -- tests
+end
 
 local remote = Instance.new("RemoteEvent")
 remote.Name = "Nafis_Prologue" -- client -> server: "Start" | "Done"
@@ -22,6 +25,7 @@ remote.Parent = ReplicatedStorage.Nafis:WaitForChild("Remotes")
 local slots: { [number]: Player } = {}
 local slotOf: { [Player]: number } = {}
 local lastCall: { [Player]: number } = {}
+local runOf: { [Player]: {} } = {} -- this very run: a replay takes the same slot, and an old timer must not end it
 
 local function release(player: Player)
 	local slot = slotOf[player]
@@ -29,6 +33,7 @@ local function release(player: Player)
 		slots[slot] = nil
 		slotOf[player] = nil
 	end
+	runOf[player] = nil
 	player:SetAttribute("Prologue", nil)
 	player:SetAttribute("PrologueAt", nil)
 end
@@ -42,7 +47,8 @@ local function start(player: Player)
 	while slots[slot] do
 		slot += 1
 	end
-	slots[slot], slotOf[player] = player, slot
+	local run = {}
+	slots[slot], slotOf[player], runOf[player] = player, slot, run
 	local at = PrologueRoute.Start - slot * SPACING
 	player:SetAttribute("PrologueAt", Contract.Highway.FrameAt(at, 0) * CFrame.new(0, 3, 0))
 	task.spawn(function()
@@ -51,7 +57,7 @@ local function start(player: Player)
 	pcall(function()
 		player:RequestStreamAroundAsync(Contract.Highway.Point(PrologueRoute.Start + 300, 0), 4)
 	end)
-	if slotOf[player] ~= slot then
+	if runOf[player] ~= run then
 		return
 	end
 	player:SetAttribute("PrologueOffer", nil)
@@ -59,7 +65,7 @@ local function start(player: Player)
 	player:SetAttribute("Prologue", true)
 	player:SetAttribute("InMenu", nil) -- Server/PlayerCars now spawns the loaner at PrologueAt
 	task.delay(MAX_SECONDS, function()
-		if slotOf[player] == slot and slots[slot] == player and player.Parent then
+		if runOf[player] == run and player.Parent then
 			release(player)
 			player:SetAttribute("InMenu", true)
 			player:LoadCharacter()
