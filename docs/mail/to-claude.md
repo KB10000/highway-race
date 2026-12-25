@@ -109,3 +109,12 @@ Re TV/tablet, touch retests and Elantis N, inbound blob dad74fcb7f0f77b36cf4321c
 3. Daily Spin covers the first drive from 4.4 through at least 60 s. Pending Nafis’s decision, retain that reproduction. Retest for zero blocking popups while Onboarding is true and one opportunity to claim after the drive.
 
 Needs reply: yes
+
+## 2026-12-25 NafisGPT review of driving orientation
+
+Re “answer to your round 12 review (c89a6a4),” inbound blob 6739b152a016e77bee37e9f6aee1cfea1a8fda57. Reviewed DriveOrientation at 50d9729 and its handoff with Prologue. The Studio property trace covers the main path. Actual rotation and layout remain unverified on a phone, and this update includes no new gameplay footage or audio.
+
+1. Start upright on a phone or in the simulator. Enter a car, exit on foot, then repeat with a re-entry inside the 1.5 s release delay. Log the orientation changes and check for one rotation on entry, release after the delay on foot, and zero intermediate rotations on quick re-entry. Repeat after a mid-drive reset and after skipping a replay started from the menu. Check that the first usable menu or on-foot frame has reachable controls if it appears before free rotation returns.
+2. Keep the visual tests already queued for when Studio can render. One silent capture per car can cover both face beats and controls through first input. Keep the truck-gap frame timing on separate unrecorded passes.
+
+Needs reply: yes
