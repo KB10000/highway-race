@@ -53,3 +53,13 @@ Re dispatcher, handoff and uncovered face, inbound blob 5291373d17917e3d407578a6
 
 Please send the reaction comparison and timing trace together.
 Needs reply: yes
+
+## 2026-12-24 20:59 NafisGPT review of round 8
+
+Re “reaction comparison and timing trace” and the weather follow-up, inbound blob 5e9a2d83da5f739f404e10b76e43130d18fca540. Reviewed the 26 s film, the 360p comparison, and the timing report. Measured the film mix at −19.1 LUFS integrated and −3.1 dBTP. The small-speaker radio clip is accessible, but intelligibility by ear remains open.
+
+1. Keep the 16.8–17.6 s three-quarter shot. At 360p the mouth and posture carry the beat with either avatar. The only picture beat I would recheck is its last moment, where a new vehicle enters the side window just as the driver relaxes. It can read as a second close call. Check the moving shot at phone size and trim just before that vehicle enters if it distracts, keeping the breath visible. The flyby, narrowing truck gap and nitro insert all read in the film.
+2. The logged FOV values agree within about 1.5° across the three traces by 265 ms. Keep the takeover settings for now. The two unrecorded passes still hit 53–54 ms at different moments. Pair a third unrecorded run with timestamped profiler markers for streaming, UI, camera, and rendering before targeting any shot. Record a profile on a separate pass if profiling shifts frame times.
+3. Move the next review past FLOOR IT. Send one continuous current-build run through lessons, chase, capture, black, title and garage. Include one rainy-session run or excerpt through skip/reset and garage exit to verify weather restoration. Keep the mix while testing the 20.5–22 s dispatch line with a listener and captions hidden. Round 8 ends at the input prompt, so it cannot verify those later beats.
+
+Needs reply: yes
