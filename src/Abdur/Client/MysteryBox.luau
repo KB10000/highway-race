@@ -12,6 +12,7 @@
 -- jumps straight to the reveal (or closes), so the overlay can never get stuck.
 -- Legendary+ pulls by anyone pop a banner for the whole server.
 
+local GuiService = game:GetService("GuiService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -27,6 +28,7 @@ local Names = require(AbdurShared:WaitForChild("Names"))
 local NitroUnlocks = require(AbdurShared:WaitForChild("NitroUnlocks"))
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Settings = require(script.Parent.Settings)
+local ArcadeKit = require(script.Parent.ArcadeKit)
 local UiKit = require(script.Parent.UiKit)
 local CrateModel = require(script.Parent.CrateModel)
 local BoxStage = require(script.Parent.BoxStage)
@@ -188,45 +190,41 @@ local function wash(parent: GuiObject, first: Color3, last: Color3, angle: numbe
 	tint.Parent = parent
 end
 
--- Use the case itself as its icon. Static thumbnails share the opening's
--- geometry, use no RenderStepped connections and die with their shop row.
-local function previewCase(button: TextButton, id: string, large: boolean)
-	local accent = CrateModel.Accent(id)
-	local left = frame({
-		Name = "CasePreview",
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 6, 0.5, 0),
-		Size = UDim2.new(if large then 0.49 else 0.32, -6, 1, -12),
-		BackgroundColor3 = Color3.new(1, 1, 1),
-	})
-	UiKit.Corner(left, 8)
-	wash(left, accent:Lerp(Colors.Row, 0.69), Colors.Ink, 65)
-	left.Parent = button
-	local shadow = frame({
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.78),
-		Size = UDim2.fromScale(0.71, 0.073),
-		BackgroundColor3 = Colors.Ink,
-		BackgroundTransparency = 0.24,
-	})
-	UiKit.Corner(shadow, 10)
-	shadow.Parent = left
+local COLORS = {
+	Panel = Color3.fromRGB(13, 11, 26),
+	Pane = Color3.fromRGB(20, 18, 38),
+	Stage = Color3.fromRGB(46, 45, 78),
+	Row = Color3.fromRGB(30, 27, 54),
+	RowPicked = Color3.fromRGB(48, 43, 90),
+	Line = Color3.fromRGB(46, 42, 77),
+	Scroll = Color3.fromRGB(106, 99, 160),
+	Muted = Color3.fromRGB(181, 175, 210),
+	Accent = Color3.fromRGB(255, 60, 142), -- the boxes' own colour
+	Pick = Color3.fromRGB(46, 230, 255),
+	Hero = Color3.fromRGB(255, 214, 10), -- the one big button
+	Cash = Color3.fromRGB(124, 255, 79),
+	Buy = Color3.fromRGB(74, 66, 138),
+	Disabled = Color3.fromRGB(52, 50, 68),
+	Bad = Color3.fromRGB(255, 80, 80),
+	BarBack = Color3.fromRGB(7, 6, 15),
+}
 
+-- The case itself in 3D: still on a card, turning on the stage. Shares the opening's geometry.
+local CASE_CENTRE = Vector3.new(0, 1.4, 0)
+local function caseView(parent: Instance): (ViewportFrame, Camera)
 	local view = Instance.new("ViewportFrame")
-	view.Size = UDim2.fromScale(1, 1)
 	view.BackgroundTransparency = 1
 	view.Ambient = Color3.fromRGB(184, 184, 209)
 	view.LightDirection = Vector3.new(-0.6, -0.95, -0.45)
 	view.LightColor = Color3.fromRGB(255, 249, 239)
 	view.ZIndex = 2
 	local cam = Instance.new("Camera")
-	cam.FieldOfView = if large then 39 else 35
-	cam.CFrame = CFrame.lookAt(Vector3.new(4.72, 5.12, 7.83), Vector3.new(0, 1.4, 0))
+	cam.FieldOfView = 30
+	cam.CFrame = CFrame.lookAt(CASE_CENTRE + Vector3.new(5.2, 4.1, 8.7), CASE_CENTRE)
 	cam.Parent = view
 	view.CurrentCamera = cam
-	local case = CrateModel.Build(id, true)
-	case.Parent = view
-	view.Parent = left
+	view.Parent = parent
+	return view, cam
 end
 
 -- Side profile for the unpainted car cards. Avoid cloning a vehicle per
@@ -423,7 +421,8 @@ function MysteryBox.Start()
 			else "Mystery boxes"
 	end
 	local announceRemote = remotes:WaitForChild(Names.Remotes.BoxAnnounce) :: RemoteEvent
-	local compact = UiKit.IsCompact()
+	-- Studio tests: workspace attribute DevCompact shows the phone layout on a PC.
+	local compact = UiKit.IsCompact() or (RunService:IsStudio() and workspace:GetAttribute("DevCompact") == true)
 	if compact then
 		CARD_WIDTH = 108
 		STRIP_Y = 0.6
@@ -437,198 +436,371 @@ function MysteryBox.Start()
 	gui.DisplayOrder = 46
 	gui:SetAttribute("Owner", Names.Owner)
 
-	-- Main panel ------------------------------------------------------------------------
+	-- Main panel: full screen, the garage's twin (2026-12-24 redesign). Cases down the left, the
+	-- picked one on a stage, its odds as one coloured bar, guarantees and one big button. Laid
+	-- out in design units; `root` is scaled so the same layout fits every screen.
 	local panel = frame({
 		Name = "Panel",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = if compact then UDim2.fromScale(0.94, 0.88) else UDim2.fromOffset(1040, 660),
-		BackgroundColor3 = Colors.Panel,
-		BackgroundTransparency = 0.04,
-		Visible = false,
-	})
-	UiKit.Corner(panel, 14)
-	stroke(panel, Color3.fromRGB(60, 60, 72), 1.5)
-	local sizeLimit = Instance.new("UISizeConstraint")
-	sizeLimit.MaxSize = Vector2.new(1040, 660)
-	sizeLimit.Parent = panel
-	-- Scale the desktop canvas as a unit. The odds table and the streaks
-	-- have fixed-height rows and used to overlap in a shorter Studio viewport.
-	if not compact then
-		local fit = Instance.new("UIScale")
-		fit.Name = "Fit"
-		fit.Parent = panel
-		local function resize()
-			local space = gui.AbsoluteSize
-			fit.Scale = math.clamp(math.min((space.X - 32) / 1040, (space.Y - 32) / 660), 0.1, 1)
-		end
-		gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
-		resize()
-	end
-	panel.Parent = gui
-	UiKit.ExclusivePanel(panel)
-
-	local tabRow = frame({
-		Position = UDim2.fromOffset(18, 16),
-		Size = UDim2.new(1, -258, 0, 40),
+		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
+		Active = true,
+		Visible = false,
+		Parent = gui,
 	})
-	tabRow.Parent = panel
+	panel:SetAttribute("AbdurPolished", true) -- edge to edge, so no rim or rounded corners
+	UiKit.ExclusivePanel(panel)
+	frame({
+		Position = UDim2.fromOffset(-240, -240),
+		Size = UDim2.new(1, 480, 1, 480),
+		BackgroundColor3 = COLORS.Panel,
+		Active = true,
+		ZIndex = 0,
+		Parent = panel,
+	})
+	local DESIGN = if compact then Vector2.new(900, 430) else Vector2.new(1360, 860)
+	local root = frame({ Name = "Root", BackgroundTransparency = 1, Parent = panel })
+	local rootScale = Instance.new("UIScale")
+	rootScale.Parent = root
+	-- Roblox leaves text limits alone under a UIScale, so big screens would get tiny labels.
+	local function fitText(cap: Instance)
+		if cap:IsA("UITextSizeConstraint") then
+			local base = cap:GetAttribute("Base") or cap.MaxTextSize
+			cap:SetAttribute("Base", base)
+			cap.MaxTextSize = math.min(100, base * math.max(1, rootScale.Scale))
+		end
+	end
+	root.DescendantAdded:Connect(fitText)
+	local function fitRoot()
+		local top = GuiService:GetGuiInset().Y -- clear of Roblox's own top bar
+		local size = gui.AbsoluteSize - Vector2.new(0, top)
+		if size.X < 10 or size.Y < 10 then
+			return
+		end
+		local scale = math.min(size.X / DESIGN.X, size.Y / DESIGN.Y)
+		rootScale.Scale = scale
+		root.Position = UDim2.fromOffset(0, top)
+		root.Size = UDim2.fromOffset(size.X / scale, size.Y / scale)
+		for _, item in root:GetDescendants() do
+			fitText(item)
+		end
+	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitRoot)
+
+	local HEAD = if compact then 52 else 84
+	local LIST = if compact then 230 else 350
+	local PAD = if compact then 14 else 28
+
+	-- A line of text at a set size.
+	local function words(props: { [string]: any }): TextLabel
+		props.TextScaled = false
+		props.Text = props.Text or ""
+		return UiKit.Text(props)
+	end
+
+	-- Header
+	frame({ Size = UDim2.new(1, 0, 0, HEAD), BackgroundColor3 = COLORS.Pane, Parent = root })
+	frame({
+		Position = UDim2.fromOffset(0, HEAD),
+		Size = UDim2.new(1, 0, 0, 2),
+		BackgroundColor3 = COLORS.Line,
+		Parent = root,
+	})
+	local slab = frame({
+		Position = UDim2.fromOffset(-60, 0),
+		Size = UDim2.fromOffset(if compact then 236 else 356, HEAD),
+		BackgroundColor3 = COLORS.Accent,
+		ZIndex = 2,
+		Parent = root,
+	})
+	ArcadeKit.Slant(slab, 14, false, true, HEAD)
+	words({
+		Name = "Heading",
+		Position = UDim2.fromOffset(PAD, 0),
+		Size = UDim2.fromOffset(if compact then 140 else 240, HEAD),
+		FontFace = UiKit.ArcadeFont,
+		TextColor3 = Colors.Ink,
+		TextSize = if compact then 27 else 42,
+		Text = "BOXES",
+		ZIndex = 4,
+		Parent = root,
+	})
+	local tabRow = frame({
+		Position = UDim2.fromOffset(if compact then 206 else 330, if compact then 7 else 17),
+		Size = UDim2.fromOffset(700, HEAD - (if compact then 14 else 34)),
+		BackgroundTransparency = 1,
+		ZIndex = 3,
+		Parent = root,
+	})
 	local tabLayout = Instance.new("UIListLayout")
 	tabLayout.FillDirection = Enum.FillDirection.Horizontal
-	tabLayout.Padding = UDim.new(0, 10)
+	tabLayout.Padding = UDim.new(0, if compact then 5 else 8)
 	tabLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	tabLayout.Parent = tabRow
-	local tabButtons: { [string]: TextButton } = {}
+	local tabButtons: { [string]: { hit: TextButton, box: Frame, label: TextLabel } } = {}
 	for order, tab in
 		{
-			{ "Cars", "CAR BOXES" },
-			{ "Paints", "PAINT CRATES" },
-			{ "Mine", "MY PAINTS" },
-			{ "NitroCrates", "NITRO CANS" },
-			{ "Boost", "NITRO" },
-		}
+			{ "Cars", "CARS", 98 },
+			{ "Paints", "PAINT", 104 },
+			{ "NitroCrates", "NITRO", 104 },
+			{ "Mine", "MY PAINTS", 148 },
+			{ "Boost", "NITRO SHOP", 160 },
+		} :: { { any } }
 	do
-		local tabButton = UiKit.Button({
-			Name = tab[1],
-			LayoutOrder = order,
-			Size = UDim2.new(1 / 5, -8, 1, 0),
-			BackgroundColor3 = Colors.Row,
+		local height = HEAD - (if compact then 14 else 34)
+		local wide = if compact then math.floor(tab[3] * 0.68) else tab[3]
+		local hit = Instance.new("TextButton")
+		hit.Name = tab[1]
+		hit.LayoutOrder = order
+		hit.Size = UDim2.fromOffset(wide, height)
+		hit.BackgroundTransparency = 1
+		hit.AutoButtonColor = false
+		hit.Text = ""
+		hit.Parent = tabRow
+		local box = frame({ Size = UDim2.fromScale(1, 1), BackgroundColor3 = COLORS.Row, Parent = hit })
+		ArcadeKit.Slant(box, 14, true, true, height)
+		local label = words({
+			Size = UDim2.fromScale(1, 1),
+			FontFace = UiKit.ArcadeFont,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			TextSize = if compact then 14 else 18,
 			Text = tab[2],
+			ZIndex = 5,
+			Parent = hit,
 		})
-		local textLimit = Instance.new("UITextSizeConstraint")
-		textLimit.MaxTextSize = 16
-		textLimit.Parent = tabButton
-		tabButton.Parent = tabRow
-		tabButtons[tab[1]] = tabButton
+		UiKit.Juice(hit)
+		tabButtons[tab[1]] = { hit = hit, box = box, label = label }
 	end
-	local cashLabel = UiKit.Text({
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -78, 0, 24),
-		Size = UDim2.fromOffset(146, 24),
-		Text = "",
-		TextColor3 = Colors.Accent,
-		TextXAlignment = Enum.TextXAlignment.Right,
-	})
-	cashLabel.Parent = panel
 	local close = UiKit.Button({
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -18, 0, 16),
-		Size = UDim2.fromOffset(46, 40),
-		BackgroundColor3 = Colors.Row,
+		Name = "Close",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -PAD, 0, HEAD / 2),
+		Size = UDim2.fromOffset(if compact then 44 else 54, if compact then 40 else 54),
+		BackgroundColor3 = COLORS.Bad,
 		Text = "X",
+		ZIndex = 3,
 	})
-	close.Parent = panel
-
-	local boxList = frame({
-		Name = "Cases",
-		Position = UDim2.fromOffset(18, 126),
-		Size = UDim2.new(0.48, -26, 1, -180),
-		BackgroundTransparency = 1,
-	})
-	boxList.Parent = panel
-	local boxLayout = Instance.new("UIListLayout")
-	boxLayout.Padding = UDim.new(0, 12)
-	boxLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	boxLayout.Parent = boxList
-
-	local oddsPanel = frame({
-		Position = UDim2.new(0.48, 8, 0, 72),
-		Size = UDim2.new(0.52, -26, 1, -126),
-		BackgroundColor3 = Colors.Row,
-	})
-	UiKit.Corner(oddsPanel, 10)
-	wash(oddsPanel, Colors.Text, Color3.fromRGB(182, 184, 219), 90)
-	stroke(oddsPanel, Colors.Muted, 1).Transparency = 0.76
-	oddsPanel.Parent = panel
-	local oddsTitle = UiKit.Text({
-		Position = UDim2.fromOffset(16, 15),
-		Size = UDim2.new(1, -32, 0, 22),
-		Text = "ODDS",
-		TextColor3 = Colors.Text,
+	limitText(close, 20)
+	close.Parent = root
+	local cashLabel = words({
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -PAD - (if compact then 58 else 76), 0, 0),
+		Size = UDim2.fromOffset(if compact then 170 else 270, HEAD),
 		FontFace = UiKit.BoldFont,
+		TextColor3 = COLORS.Cash,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		TextSize = if compact then 20 else 30,
+		ZIndex = 3,
+		Parent = root,
 	})
-	limitText(oddsTitle, 18)
-	oddsTitle.Parent = oddsPanel
-	local oddsRows = frame({
-		Position = UDim2.fromOffset(16, 54),
-		Size = UDim2.new(1, -32, 1, -226),
-		BackgroundTransparency = 1,
+
+	-- Every scrolling list sets its canvas by hand: automatic ones come out wrong under a UIScale.
+	local function scroller(name: string, layout: UIListLayout | UIGridLayout, extra: number): ScrollingFrame
+		local pane = Instance.new("ScrollingFrame")
+		pane.Name = name
+		pane.BackgroundTransparency = 1
+		pane.BorderSizePixel = 0
+		pane.ScrollBarThickness = if compact then 4 else 6
+		pane.ScrollBarImageColor3 = COLORS.Scroll
+		pane.ScrollingDirection = Enum.ScrollingDirection.Y
+		pane.CanvasSize = UDim2.new()
+		layout.SortOrder = Enum.SortOrder.LayoutOrder
+		layout.Parent = pane
+		layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+			pane.CanvasSize = UDim2.fromOffset(0, layout.AbsoluteContentSize.Y / rootScale.Scale + extra)
+		end)
+		return pane
+	end
+
+	-- Cases, cash ones first, then the Robux keys.
+	local boxLayout = Instance.new("UIListLayout")
+	boxLayout.Padding = UDim.new(0, if compact then 7 else 12)
+	local LIST_PAD = if compact then 8 else 16
+	local boxList = scroller("Cases", boxLayout, LIST_PAD * 2)
+	boxList.Position = UDim2.fromOffset(PAD - 5, HEAD + 2)
+	boxList.Size = UDim2.new(0, LIST - PAD, 1, -(HEAD + 2))
+	local boxPad = Instance.new("UIPadding") -- room for the picked card's outline
+	boxPad.PaddingTop = UDim.new(0, LIST_PAD)
+	boxPad.PaddingLeft = UDim.new(0, 5)
+	boxPad.Parent = boxList
+	boxList.Parent = root
+
+	-- The picked case: stage, odds, guarantees, button.
+	local STRIP = if compact then 46 else 78
+	local HEADING = if compact then 38 else 44
+	local PITY_HEIGHT = if compact then 74 else 128
+	local FOOT = HEADING + STRIP + PITY_HEIGHT + PAD * 2
+	local oddsPanel = frame({
+		Name = "Picked",
+		Position = UDim2.fromOffset(LIST, HEAD + 2),
+		Size = UDim2.new(1, -LIST, 1, -(HEAD + 2)),
+		BackgroundColor3 = COLORS.Pane,
+		Parent = root,
 	})
-	oddsRows.Parent = oddsPanel
-	local oddsLayout = Instance.new("UIListLayout")
-	oddsLayout.Padding = UDim.new(0, 4)
-	oddsLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	oddsLayout.Parent = oddsRows
-	-- Pity bars: one per pity rank ("Epic+ 9/15 ... 6 more to guarantee"), filling with each
-	-- spin and emptying when that rank (or better) comes out. Same spot on every crate tab.
-	-- Play-test 2026-12-18 (Abdur): the bars were too small to read, so they get the bottom
-	-- 150 px of the odds panel with a heading, big counts and thick bars.
-	local PITY_HEIGHT = 150
-	local pityTitle = UiKit.Text({
-		Name = "PityTitle",
-		Position = UDim2.new(0, 14, 1, -(PITY_HEIGHT + 10)),
-		Size = UDim2.new(1, -28, 0, 20),
-		Text = "GUARANTEED DROPS",
-		TextColor3 = Colors.Muted,
+	local stage3d = frame({
+		Name = "Stage",
+		Size = UDim2.new(1, 0, 1, -FOOT),
+		BackgroundColor3 = COLORS.Stage,
+		ClipsDescendants = true,
+		Parent = oddsPanel,
+	})
+	local stageShade = Instance.new("UIGradient")
+	stageShade.Rotation = 90
+	stageShade.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(110, 110, 130)),
+		ColorSequenceKeypoint.new(0.62, Color3.fromRGB(255, 255, 255)),
+		ColorSequenceKeypoint.new(0.63, Color3.fromRGB(96, 94, 112)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(190, 188, 210)),
+	})
+	stageShade.Parent = stage3d
+	frame({ Size = UDim2.new(0, 2, 1, 0), BackgroundColor3 = COLORS.Line, ZIndex = 5, Parent = oddsPanel })
+	frame({
+		Position = UDim2.new(0, 0, 1, -FOOT),
+		Size = UDim2.new(1, 0, 0, 2),
+		BackgroundColor3 = COLORS.Line,
+		ZIndex = 5,
+		Parent = oddsPanel,
+	})
+	local bigView, bigCamera = caseView(stage3d)
+	bigView.Name = "Case"
+	bigView.Size = UDim2.fromScale(1, 1)
+	local podium: Part? = nil
+	local shownCase: Model? = nil
+	local function showCase(id: string)
+		if shownCase and shownCase.Name == id then
+			return
+		end
+		if shownCase then
+			shownCase:Destroy()
+		end
+		local accent = CrateModel.Accent(id)
+		if not podium then
+			local function plate(size: number, thick: number, y: number): Part
+				local disc = Instance.new("Part")
+				disc.Shape = Enum.PartType.Cylinder
+				disc.Size = Vector3.new(thick, size, size)
+				disc.CFrame = CFrame.new(0, y, 0) * CFrame.Angles(0, 0, math.pi / 2)
+				disc.Color = Color3.fromRGB(38, 38, 48)
+				disc.Material = Enum.Material.SmoothPlastic
+				disc.Anchored = true
+				disc.Parent = bigView
+				return disc
+			end
+			plate(8.2, 0.3, -0.16)
+			local rim = plate(8.36, 0.14, -0.2)
+			rim.Material = Enum.Material.Neon
+			podium = rim
+		end
+		(podium :: Part).Color = accent
+		local case = CrateModel.Build(id, false)
+		case.Name = id
+		case.Parent = bigView
+		shownCase = case
+	end
+	RunService.RenderStepped:Connect(function()
+		if panel.Visible and oddsPanel.Visible then
+			-- Sways to show both sides; the hinges at the back never come round.
+			local turn = math.sin(os.clock() * 0.55) * 0.55 + 0.42
+			local far = if compact then 12.8 else 13
+			bigCamera.CFrame = CFrame.lookAt(
+				CASE_CENTRE + Vector3.new(math.sin(turn) * far, far * 0.34, math.cos(turn) * far),
+				CASE_CENTRE - Vector3.new(0, 0.55, 0)
+			)
+		end
+	end)
+	local caseName = words({
+		Name = "CaseName",
+		Position = UDim2.fromOffset(PAD, if compact then 10 else 22),
+		Size = UDim2.new(1, -PAD * 2, 0, if compact then 28 else 50),
 		FontFace = UiKit.ArcadeFont,
+		TextSize = if compact then 24 else 44,
+		ZIndex = 4,
+		Parent = stage3d,
 	})
-	pityTitle.Parent = oddsPanel
+	local caseLine = words({
+		Name = "CaseLine",
+		Position = UDim2.fromOffset(PAD, if compact then 38 else 74),
+		Size = UDim2.new(1, -PAD * 2, 0, if compact then 18 else 22),
+		FontFace = UiKit.BoldFont,
+		TextColor3 = COLORS.Muted,
+		TextSize = if compact then 15 else 18,
+		ZIndex = 4,
+		Parent = stage3d,
+	})
+	local oddsTitle = words({
+		Position = UDim2.new(0, PAD, 1, -FOOT + 4),
+		Size = UDim2.fromOffset(300, HEADING - 4),
+		FontFace = UiKit.ArcadeFont,
+		TextSize = if compact then 15 else 20,
+		Text = "ODDS",
+		Parent = oddsPanel,
+	})
+	local oddsRows = frame({
+		Name = "Odds",
+		Position = UDim2.new(0, PAD, 1, -FOOT + HEADING),
+		Size = UDim2.new(1, -PAD * 2, 0, STRIP),
+		BackgroundTransparency = 1,
+		Parent = oddsPanel,
+	})
+	-- Guarantees: one bar per rule, filling with each spin and emptying when it pays out.
 	local pityBars = frame({
 		Name = "PityBars",
-		Position = UDim2.new(0, 14, 1, -(PITY_HEIGHT - 16)),
-		Size = UDim2.new(1, -28, 0, PITY_HEIGHT - 26),
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, PAD, 1, -PAD),
+		Size = UDim2.new(0.55, -PAD, 0, PITY_HEIGHT),
 		BackgroundTransparency = 1,
+		Parent = oddsPanel,
 	})
-	pityBars.Parent = oddsPanel
 	local pityLayout = Instance.new("UIListLayout")
 	pityLayout.Padding = UDim.new(0, 6)
+	pityLayout.VerticalAlignment = Enum.VerticalAlignment.Center
 	pityLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	pityLayout.Parent = pityBars
-
-	local status = UiKit.Text({
-		Position = UDim2.new(0, 18, 1, -43),
-		Size = UDim2.new(1, -36, 0, 26),
+	local hero = UiKit.Button({
+		Name = "Action",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -PAD, 1, -(PAD + PITY_HEIGHT / 2)),
+		Size = UDim2.new(0.42, -PAD, 0, if compact then 60 else 104),
+		BackgroundColor3 = COLORS.Hero,
+		TextColor3 = Colors.Ink,
 		Text = "",
-		TextColor3 = Colors.Muted,
-		TextXAlignment = Enum.TextXAlignment.Center,
 	})
-	limitText(status, 16)
-	status.Parent = panel
+	limitText(hero, if compact then 21 else 36)
+	hero.Parent = oddsPanel
 
-	-- My paints: every paint you own; tap one to put it on the car you're driving.
-	local minePanel = Instance.new("ScrollingFrame")
-	minePanel.Position = UDim2.fromOffset(18, 72)
-	minePanel.Size = UDim2.new(1, -36, 1, -132)
-	minePanel.BackgroundColor3 = Colors.Row
-	minePanel.BorderSizePixel = 0
-	minePanel.ScrollBarThickness = 5
-	minePanel.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	minePanel.CanvasSize = UDim2.new()
-	minePanel.Visible = false
-	UiKit.Corner(minePanel, 10)
-	minePanel.Parent = panel
+	-- Messages: at the foot of the stage, or beside SEE ON CAR on the two pages without one.
+	local status = words({
+		Name = "Status",
+		TextColor3 = COLORS.Muted,
+		TextSize = if compact then 15 else 18,
+		TextWrapped = true,
+		ZIndex = 6,
+	})
+
+	-- My paints and the nitro shop share one page of tiles.
 	local mineGrid = Instance.new("UIGridLayout")
-	mineGrid.CellSize = UDim2.fromOffset(if compact then 96 else 126, if compact then 96 else 120)
-	mineGrid.CellPadding = if compact then UDim2.fromOffset(10, 10) else UDim2.fromOffset(14, 14)
-	mineGrid.SortOrder = Enum.SortOrder.LayoutOrder
-	mineGrid.Parent = minePanel
+	mineGrid.CellPadding = if compact then UDim2.fromOffset(10, 10) else UDim2.fromOffset(16, 16)
+	local minePanel = scroller("Tiles", mineGrid, 16)
+	minePanel.Visible = false
 	local minePad = Instance.new("UIPadding")
-	minePad.PaddingTop = UDim.new(0, if compact then 10 else 14)
-	minePad.PaddingBottom = UDim.new(0, if compact then 10 else 14)
-	minePad.PaddingLeft = UDim.new(0, if compact then 10 else 14)
+	minePad.PaddingTop = UDim.new(0, 4)
+	minePad.PaddingLeft = UDim.new(0, 4)
 	minePad.Parent = minePanel
+	minePanel.Parent = root
 
 	-- NITRO: the three tiers (Config.NitroTiers), above the cards.
-	local TIER_HEIGHT = if compact then 38 else 48
+	local TIER_HEIGHT = if compact then 38 else 56
+	local MINE_TOP = HEAD + (if compact then 12 else 24)
+	local MINE_FOOT = if compact then 48 else 76
 	local nitroTiers = frame({
 		Name = "NitroTiers",
-		Position = UDim2.fromOffset(18, 72),
-		Size = UDim2.new(1, -36, 0, TIER_HEIGHT),
+		Position = UDim2.fromOffset(PAD, MINE_TOP),
+		Size = UDim2.new(1, -PAD * 2, 0, TIER_HEIGHT),
 		BackgroundTransparency = 1,
 		Visible = false,
+		Parent = root,
 	})
-	nitroTiers.Parent = panel
 	local nitroTier = 1
 	local drawBoost: () -> ()
 	local tierButtons: { TextButton } = {}
@@ -643,7 +815,7 @@ function MysteryBox.Start()
 		local title = UiKit.Text({
 			Name = "Title",
 			Position = UDim2.new(0, 14, 0.5, -11),
-			Size = UDim2.new(0.3, 0, 0, 20),
+			Size = UDim2.new(0.3, 0, 0, 22),
 			Text = info.Name,
 			FontFace = UiKit.ArcadeFont,
 		})
@@ -988,6 +1160,7 @@ function MysteryBox.Start()
 	type PityRow = { row: Frame, fill: Frame, label: TextLabel, left: TextLabel, glow: UIStroke }
 	local pityRows: { [string]: PityRow } = {}
 	local pityMode = ""
+	local TRACK = if compact then 8 else 12
 	local function pityRow(rank: string, order: number): PityRow
 		local color = rankColor(rank)
 		local row = frame({
@@ -997,45 +1170,45 @@ function MysteryBox.Start()
 		})
 		local label = UiKit.Text({
 			Name = "Count",
-			Size = UDim2.new(0.5, 0, 1, -19),
+			Size = UDim2.new(0.76, 0, 1, -(TRACK + 3)),
 			Text = "",
 			TextColor3 = color,
-			FontFace = UiKit.ArcadeFont,
+			FontFace = UiKit.BoldFont,
 		})
 		local labelLimit = Instance.new("UITextSizeConstraint")
-		labelLimit.MaxTextSize = 19
+		labelLimit.MaxTextSize = if compact then 14 else 20
 		labelLimit.Parent = label
 		label.Parent = row
 		local left = UiKit.Text({
 			Name = "Left",
 			AnchorPoint = Vector2.new(1, 0),
 			Position = UDim2.fromScale(1, 0),
-			Size = UDim2.new(0.5, 0, 1, -19),
+			Size = UDim2.new(0.24, 0, 1, -(TRACK + 3)),
 			Text = "",
-			TextColor3 = Colors.Muted,
+			TextColor3 = COLORS.Muted,
 			TextXAlignment = Enum.TextXAlignment.Right,
 		})
 		local leftLimit = Instance.new("UITextSizeConstraint")
-		leftLimit.MaxTextSize = 16
+		leftLimit.MaxTextSize = if compact then 13 else 18
 		leftLimit.Parent = left
 		left.Parent = row
 		local track = frame({
 			Name = "Track",
 			AnchorPoint = Vector2.new(0, 1),
 			Position = UDim2.fromScale(0, 1),
-			Size = UDim2.new(1, 0, 0, 14),
-			BackgroundColor3 = Color3.fromRGB(12, 12, 16),
+			Size = UDim2.new(1, 0, 0, TRACK),
+			BackgroundColor3 = COLORS.BarBack,
 		})
-		UiKit.Corner(track, 7)
+		UiKit.Corner(track, 3)
 		local glow = stroke(track, color, 2)
-		glow.Transparency = 0.7
+		glow.Transparency = 1
 		track.Parent = row
 		local fill = frame({
 			Name = "Fill",
 			Size = UDim2.fromScale(0, 1),
 			BackgroundColor3 = color,
 		})
-		UiKit.Corner(fill, 7)
+		UiKit.Corner(fill, 3)
 		-- Top-lit fill so the bar reads as a glowing tube.
 		local sheen = Instance.new("UIGradient")
 		sheen.Rotation = 90
@@ -1064,7 +1237,7 @@ function MysteryBox.Start()
 			pityMode = mode
 		end
 		local rowHeight =
-			math.min(44, math.floor(((PITY_HEIGHT - 26) - 6 * math.max(#rules - 1, 0)) / math.max(#rules, 1)))
+			math.min(48, math.floor((PITY_HEIGHT - 6 * math.max(#rules - 1, 0)) / math.max(#rules, 1)))
 		local wanted: { [string]: boolean } = {}
 		for order, rule in rules do
 			wanted[rule.rank] = true
@@ -1080,10 +1253,12 @@ function MysteryBox.Start()
 			local color = rankColor(rule.rank)
 			local name = if rankInfo[rule.rank] then rankInfo[rule.rank].name else rule.rank
 			e.row.Size = UDim2.new(1, 0, 0, rowHeight)
-			e.label.Text = `{name}+  {progress.count}/{progress.total}`
-			e.left.Text = if progress.due then "NEXT spin guaranteed!" else `{progress.left} more to guarantee`
-			e.left.TextColor3 = if progress.due then color else Colors.Muted
-			e.glow.Transparency = if progress.due then 0 else 0.7
+			e.label.Text = if progress.due
+				then `{name} guaranteed on the next one!`
+				else `{name} guaranteed in {progress.left}`
+			e.left.Text = `{progress.count}/{progress.total}`
+			e.left.TextColor3 = if progress.due then color else COLORS.Muted
+			e.glow.Transparency = if progress.due then 0 else 1
 			-- A sliver shows at 0 so an empty bar still reads as a bar.
 			local target = UDim2.fromScale(math.max(progress.fill, 0.02), 1)
 			if fresh then
@@ -1122,94 +1297,69 @@ function MysteryBox.Start()
 		end
 		table.clear(boxButtons)
 	end
-	local function action(name: string, title: string, parent: Instance, x: number): TextButton
-		local button = UiKit.Button({
-			Name = name,
-			Text = title,
-			Position = UDim2.new(x, 5, 0, 0),
-			Size = UDim2.new(0.5, -10, 1, 0),
-			BackgroundColor3 = Colors.Row,
-			TextColor3 = Colors.Text,
-		})
-		limitText(button, 16)
-		button.Parent = parent
-		return button
-	end
-	local tierBar = frame({
-		Name = "Tiers",
-		Position = UDim2.fromOffset(13, 72),
-		Size = UDim2.new(0.48, -16, 0, 42),
-		BackgroundTransparency = 1,
-	})
-	tierBar.Parent = panel
-	local cashTab = action("Cash", "CASH", tierBar, 0)
-	local robuxTab = action("Premium", "ROBUX   /   LEGENDARY+", tierBar, 0.5)
 	local info = UiKit.Button({
 		Name = "Details",
-		Text = "ITEM ODDS",
-		Position = UDim2.new(0.69, 0, 0, 10),
-		Size = UDim2.new(0.31, -14, 0, 32),
-		BackgroundColor3 = Color3.fromRGB(63, 64, 100),
+		Text = "ALL ITEMS",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -PAD, 1, -FOOT + (if compact then 3 else 6)),
+		Size = UDim2.fromOffset(if compact then 124 else 136, if compact then 32 else 34),
+		BackgroundColor3 = COLORS.Buy,
 	})
-	limitText(info, 13)
+	limitText(info, if compact then 14 else 16)
 	info.Parent = oddsPanel
-	oddsTitle.Size = UDim2.new(0.68, -14, 0, 22)
 	local feature = frame({
 		Name = "Guarantee",
-		Position = UDim2.new(0, 14, 1, -154),
-		Size = UDim2.new(1, -28, 0, 142),
+		AnchorPoint = Vector2.new(0, 1),
+		Position = pityBars.Position,
+		Size = pityBars.Size,
+		BackgroundTransparency = 1,
 		Visible = false,
-		BackgroundColor3 = Color3.new(1, 1, 1),
+		Parent = oddsPanel,
 	})
-	UiKit.Corner(feature, 9)
-	feature.Parent = oddsPanel
-	local trim = stroke(feature, Colors.Accent, 1.4)
-	local head = UiKit.Text({
-		Position = UDim2.fromOffset(14, 10),
-		Size = UDim2.new(1, -28, 0, 29),
-		Text = "LEGENDARY OR HIGHER",
-		FontFace = UiKit.BoldFont,
-		TextColor3 = Colors.Accent,
+	local head = words({
+		Position = UDim2.fromOffset(0, if compact then 2 else 22),
+		Size = UDim2.new(1, 0, 0, if compact then 20 else 30),
+		FontFace = UiKit.ArcadeFont,
+		TextSize = if compact then 15 else 23,
+		Parent = feature,
 	})
-	limitText(head, 20)
-	head.Parent = feature
-	local explanation = UiKit.Text({
-		Position = UDim2.fromOffset(14, 44),
-		Size = UDim2.new(1, -28, 1, -55),
-		Text = "",
+	local explanation = words({
+		Position = UDim2.fromOffset(0, if compact then 26 else 56),
+		Size = UDim2.new(1, 0, 1, if compact then -26 else -56),
 		TextWrapped = true,
-		TextScaled = true,
-		TextColor3 = Colors.Text,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		TextColor3 = COLORS.Muted,
+		TextSize = if compact then 15 else 18,
+		Parent = feature,
 	})
-	limitText(explanation, 16)
-	explanation.Parent = feature
 	local function paintTier()
-		local gold = Color3.fromRGB(255, 201, 75)
-		local ink = Color3.fromRGB(24, 19, 34)
-		cashTab.BackgroundColor3 = if premium then Colors.Row else Colors.Accent
-		robuxTab.BackgroundColor3 = if premium then gold else Colors.Row
-		cashTab.TextColor3 = if premium then Colors.Text else ink
-		robuxTab.TextColor3 = if premium then ink else gold
-		robuxTab.Text = if mode == "NitroCrates" then "ROBUX   /   TIER KEYS" else "ROBUX   /   LEGENDARY+"
 		local box = entryFor(state, selected)
 		local available = box ~= nil and state.restricted ~= true
-		feature.Visible = premium and available
+		premium = available and box.productId ~= nil
+		feature.Visible = premium
 		info.Visible = available and not box.soldOut
-		pityTitle.Visible = not premium and available
 		pityBars.Visible = not premium and available
+		bigView.Visible = available
+		hero.Visible = available
+		oddsTitle.Visible = available
 		if not available then
-			oddsTitle.Text = if state and state.restricted then "BOXES UNAVAILABLE" else "LOADING"
+			caseName.Text = if state and state.restricted then "BOXES UNAVAILABLE" else "LOADING"
+			caseLine.Text = ""
 			return
 		end
-		if feature.Visible then
-			local accent = CrateModel.Accent(selected)
-			feature.BackgroundColor3 = Colors.Row:Lerp(accent, 0.12)
-			trim.Color = accent
-			head.TextColor3 = accent:Lerp(Color3.new(1, 1, 1), 0.27)
+		local accent = CrateModel.Accent(selected):Lerp(Colors.Text, 0.27)
+		showCase(selected)
+		caseName.Text = string.upper(box.name)
+		caseLine.Text = if premium
+			then `{#box.items} YOU DON'T OWN YET`
+			else `{#box.items} POSSIBLE PRIZES`
+		caseLine.TextColor3 = accent
+		if premium then
+			head.TextColor3 = accent
 			head.Text = if box.soldOut then "COLLECTION COMPLETE" else string.upper(box.line or "Legendary or higher")
 			explanation.Text = if box.soldOut
-				then "No eligible unowned items remain. A saved key stays in your inventory."
-				else "One key unlocks one random item you do not own. The odds above reflect your collection. Higher tiers have better starting odds for rarer items."
+				then "Nothing left to win here. A saved key stays yours."
+				else "One key, one item you don't own yet. The odds change as you collect."
 		end
 	end
 	-- Require a separate item-by-item review before spending. Prompt completion
@@ -1218,52 +1368,59 @@ function MysteryBox.Start()
 		Name = "ItemOdds",
 		Visible = false,
 		ZIndex = 50,
-		Size = UDim2.fromScale(1, 1),
+		Position = UDim2.fromOffset(0, HEAD + 2),
+		Size = UDim2.new(1, 0, 1, -(HEAD + 2)),
 		Active = true,
-		BackgroundColor3 = Colors.Panel,
+		BackgroundColor3 = COLORS.Panel,
+		Parent = root,
 	})
-	UiKit.Corner(sheet, 14)
-	sheet.Parent = panel
-	local title = UiKit.Text({
-		Position = UDim2.fromOffset(24, 14),
-		Size = UDim2.new(1, -112, 0, 34),
-		Text = "",
-		TextColor3 = Colors.Text,
-		FontFace = UiKit.BoldFont,
+	local title = words({
+		Position = UDim2.fromOffset(PAD, if compact then 8 else 20),
+		Size = UDim2.new(1, -PAD * 2, 0, if compact then 26 else 44),
+		FontFace = UiKit.ArcadeFont,
+		TextSize = if compact then 20 else 34,
+		Parent = sheet,
 	})
-	limitText(title, 24)
-	title.Parent = sheet
-	local note = UiKit.Text({
-		Position = UDim2.fromOffset(24, 50),
-		Size = UDim2.new(1, -48, 0, 46),
+	local note = words({
+		Position = UDim2.fromOffset(PAD, if compact then 34 else 66),
+		Size = UDim2.new(1, -PAD * 2, 0, if compact then 30 else 26),
 		TextWrapped = true,
-		TextScaled = true,
-		Text = "",
-		TextColor3 = Colors.Muted,
+		TextColor3 = COLORS.Muted,
+		TextSize = if compact then 14 else 18,
+		Parent = sheet,
 	})
-	limitText(note, 16)
-	note.Parent = sheet
-	local list = Instance.new("ScrollingFrame")
-	list.Name = "Probabilities"
-	list.Position = UDim2.fromOffset(22, 102)
-	list.Size = UDim2.new(1, -44, 1, -181)
-	list.BorderSizePixel = 0
-	list.BackgroundTransparency = 1
-	list.ScrollBarThickness = 6
-	list.CanvasSize = UDim2.new()
-	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	list.Parent = sheet
+	local SHEET_BUTTON = if compact then 44 else 72
+	local SHEET_TOP = if compact then 70 else 108
 	local layout = Instance.new("UIListLayout")
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Padding = UDim.new(0, 4)
-	layout.Parent = list
-	local buttons =
-		frame({ Position = UDim2.new(0, 18, 1, -61), Size = UDim2.new(1, -36, 0, 44), BackgroundTransparency = 1 })
-	buttons.Parent = sheet
-	local back = action("Back", "BACK", buttons, 0)
-	local confirm = action("Confirm", "", buttons, 0.5)
-	confirm.BackgroundColor3 = Colors.Accent
-	confirm.TextColor3 = Colors.Ink
+	layout.Padding = UDim.new(0, if compact then 4 else 6)
+	local list = scroller("Probabilities", layout, 12)
+	list.Position = UDim2.fromOffset(PAD, SHEET_TOP)
+	list.Size = UDim2.new(1, -PAD * 2, 1, -(SHEET_TOP + SHEET_BUTTON + PAD * 1.5))
+	list.Parent = sheet
+	local buttons = frame({
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, PAD, 1, -PAD * 0.7),
+		Size = UDim2.new(1, -PAD * 2, 0, SHEET_BUTTON),
+		BackgroundTransparency = 1,
+		Parent = sheet,
+	})
+	local function action(name: string, wide: number, right: boolean, color: Color3, ink: Color3): TextButton
+		local button = UiKit.Button({
+			Name = name,
+			Text = "",
+			AnchorPoint = Vector2.new(if right then 1 else 0, 0),
+			Position = UDim2.fromScale(if right then 1 else 0, 0),
+			Size = UDim2.new(wide, -PAD / 2, 1, 0),
+			BackgroundColor3 = color,
+			TextColor3 = ink,
+		})
+		limitText(button, if compact then 18 else 28)
+		button.Parent = buttons
+		return button
+	end
+	local back = action("Back", 0.3, false, COLORS.Buy, Colors.Text)
+	back.Text = "BACK"
+	local confirm = action("Confirm", 0.7, true, COLORS.Hero, Colors.Ink)
 	local reviewing: any = nil
 	local waiting = false
 	local promptId = 0
@@ -1328,7 +1485,7 @@ function MysteryBox.Start()
 		waiting = false
 		sheet.Visible = true
 		list.CanvasPosition = Vector2.zero
-		title.Text = string.upper(box.name) .. "    /    INDIVIDUAL ODDS"
+		title.Text = string.upper(box.name) .. "   /   EVERY ITEM"
 		title.TextColor3 = CrateModel.Accent(id):Lerp(Colors.Text, 0.24)
 		note.Text = if paid
 			then "Guaranteed " .. (box.line or "Legendary or higher") .. ". One key opens one random unowned item. Odds update when your collection changes."
@@ -1344,10 +1501,9 @@ function MysteryBox.Start()
 			local color = rankColor(item.rank)
 			local row = frame({
 				LayoutOrder = index,
-				Size = UDim2.new(1, -10, 0, 36),
-				BackgroundColor3 = Colors.Row:Lerp(color, 0.12),
+				Size = UDim2.new(1, -12, 0, if compact then 28 else 44),
+				BackgroundColor3 = COLORS.Row:Lerp(color, 0.12),
 			})
-			UiKit.Corner(row, 6)
 			local function cell(s: string, x: number, w: number, col: Color3)
 				local label = UiKit.Text({
 					Position = UDim2.new(x, 10, 0, 4),
@@ -1357,7 +1513,7 @@ function MysteryBox.Start()
 					FontFace = UiKit.BoldFont,
 					TextScaled = true,
 				})
-				limitText(label, 16)
+				limitText(label, if compact then 14 else 20)
 				label.Parent = row
 			end
 			cell(item.rank, 0, 0.22, color:Lerp(Colors.Text, 0.34))
@@ -1409,175 +1565,219 @@ function MysteryBox.Start()
 		review(selected)
 	end)
 
+	local function chanceOf(entry: any): number
+		return tonumber((string.gsub(entry.text, "[^%d%.]", ""))) or 0
+	end
+	-- The odds as one bar: every rank gets room for its name, the rest is shared out by chance.
 	local function drawOdds()
 		paintTier()
 		for _, child in oddsRows:GetChildren() do
-			if child:IsA("GuiObject") then
-				child:Destroy()
+			child:Destroy()
+		end
+		local box = entryFor(state, selected)
+		if box and state.restricted ~= true then
+			local gap = if compact then 3 else 5
+			local least = if compact then 76 else 116
+			local count = #box.odds
+			local spare = -(least * count + gap * (count - 1))
+			local total = 0
+			for _, entry in box.odds do
+				total += chanceOf(entry)
 			end
-		end
-		if not state then
-			drawPity()
-			return
-		end
-		for _, box in state.boxes do
-			if box.id == selected then
-				oddsTitle.Text = string.upper(box.name) .. "   /   ODDS"
-				for order, entry in box.odds do
-					local row = frame({
-						LayoutOrder = order,
-						Size = UDim2.new(1, 0, 1 / math.max(1, #box.odds), -4),
-						BackgroundColor3 = rankColor(entry.rank),
-						BackgroundTransparency = 0.91,
-					})
-					UiKit.Corner(row, 5)
-					local dot = frame({
-						AnchorPoint = Vector2.new(0, 0.5),
-						Position = UDim2.new(0, 7, 0.5, 0),
-						Size = UDim2.new(0, 4, 0.6, 0),
-						BackgroundColor3 = rankColor(entry.rank),
-					})
-					UiKit.Corner(dot, 2)
-					dot.Parent = row
-					local name = UiKit.Text({
-						Position = UDim2.fromOffset(20, 3),
-						Size = UDim2.new(0.6, -20, 1, -6),
-						Text = rankInfo[entry.rank] and rankInfo[entry.rank].name or entry.rank,
-						TextColor3 = rankColor(entry.rank):Lerp(Colors.Text, 0.31),
-						FontFace = UiKit.BoldFont,
-					})
-					limitText(name, 17)
-					name.Parent = row
-					local odds = UiKit.Text({
-						AnchorPoint = Vector2.new(1, 0),
-						Position = UDim2.new(1, -9, 0, 3),
-						Size = UDim2.new(0.4, -9, 1, -6),
-						Text = entry.text,
-						TextXAlignment = Enum.TextXAlignment.Right,
-					})
-					limitText(odds, 17)
-					odds.Parent = row
-					row.Parent = oddsRows
-				end
+			local before = 0
+			for index, entry in box.odds do
+				local share = if total > 0 then chanceOf(entry) / total else 1 / count
+				local color = rankColor(entry.rank)
+				local piece = frame({
+					Name = entry.rank,
+					Position = UDim2.new(before, before * spare + (index - 1) * (least + gap), 0, 0),
+					Size = UDim2.new(share, share * spare + least, 1, 0),
+					BackgroundColor3 = color,
+					ClipsDescendants = true,
+					Parent = oddsRows,
+				})
+				before += share
+				local dark = color.R * 0.3 + color.G * 0.59 + color.B * 0.11 < 0.36
+				local ink = if dark then Colors.Text else Colors.Ink
+				local inset = if compact then 6 else 14
+				local percent = words({
+					Position = UDim2.fromOffset(inset, if compact then 3 else 10),
+					Size = UDim2.new(1, -inset * 2, 0, if compact then 20 else 32),
+					FontFace = UiKit.BoldFont,
+					TextColor3 = ink,
+					TextSize = if compact then 17 else 26,
+					Text = entry.text,
+				})
+				percent.Parent = piece
+				words({
+					Position = UDim2.fromOffset(inset, if compact then 24 else 42),
+					Size = UDim2.new(1, -inset * 2, 0, if compact then 17 else 24),
+					TextColor3 = ink,
+					TextSize = if compact then 13 else 17,
+					Text = if rankInfo[entry.rank] then rankInfo[entry.rank].name else entry.rank,
+					Parent = piece,
+				})
 			end
 		end
 		drawPity()
 	end
+
+	-- One case: its picture, name and price; a green tag when you hold keys.
+	local function caseCard(box: any, order: number): TextButton
+		local card = UiKit.Button({
+			Name = box.id,
+			LayoutOrder = order,
+			BackgroundColor3 = COLORS.Row,
+			Text = "",
+		})
+		local padding = card:FindFirstChildOfClass("UIPadding")
+		if padding then
+			padding:Destroy()
+		end
+		local shade = card:FindFirstChild("Shade")
+		if shade and shade:IsA("UIGradient") then
+			shade.Color = ColorSequence.new(Color3.new(1, 1, 1)) -- flat, so the case stands out
+		end
+		local pick = stroke(card, COLORS.Pick, if compact then 3 else 4)
+		pick.Name = "Selected"
+		pick.Enabled = false
+		local view = caseView(card)
+		view.Position = UDim2.fromScale(0, 0.04)
+		view.Size = UDim2.fromScale(0.46, 0.88)
+		CrateModel.Build(box.id, true).Parent = view
+		words({
+			Name = "BoxName",
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.fromScale(0.47, 0.62),
+			Size = UDim2.fromScale(0.5, 0.42),
+			FontFace = UiKit.ArcadeFont,
+			TextSize = if compact then 15 else 19,
+			TextWrapped = true,
+			TextYAlignment = Enum.TextYAlignment.Bottom,
+			Text = string.upper(box.name),
+			Parent = card,
+		})
+		words({
+			Name = "Price",
+			Position = UDim2.fromScale(0.47, 0.65),
+			Size = UDim2.new(0.5, 0, 0, if compact then 19 else 24),
+			FontFace = UiKit.BoldFont,
+			TextSize = if compact then 16 else 19,
+			Parent = card,
+		})
+		local keys = words({
+			Name = "Keys",
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, if compact then -5 else -9, 0, if compact then 4 else 8),
+			Size = UDim2.fromOffset(if compact then 54 else 70, if compact then 19 else 24),
+			BackgroundColor3 = COLORS.Cash,
+			BackgroundTransparency = 0,
+			FontFace = UiKit.BoldFont,
+			TextColor3 = Colors.Ink,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			TextSize = if compact then 13 else 15,
+			ZIndex = 4,
+			Visible = false,
+			Parent = card,
+		})
+		UiKit.Corner(keys, 3)
+		frame({
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.fromScale(0, 1),
+			Size = UDim2.new(1, 0, 0, if compact then 3 else 5),
+			BackgroundColor3 = CrateModel.Accent(box.id),
+			Parent = card,
+		})
+		card.Activated:Connect(function()
+			if selected ~= box.id then
+				selected = box.id
+				drawBoxes()
+				drawOdds()
+			end
+		end)
+		return card
+	end
+	-- Tall enough to fill the list; more than fit are a scroll away.
+	local function fitCards()
+		local count = 0
+		for _ in boxButtons do
+			count += 1
+		end
+		if count > 0 then
+			local gap = boxLayout.Padding.Offset
+			local room = boxList.AbsoluteSize.Y / rootScale.Scale - LIST_PAD * 2 + gap
+			local height =
+				math.clamp(room / count - gap, if compact then 76 else 132, if compact then 112 else 220)
+			for _, card in boxButtons do
+				card.Size = UDim2.new(0, LIST - PAD * 2, 0, math.floor(height))
+			end
+		end
+	end
+	boxList:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitCards)
 
 	drawBoxes = function()
 		if not state then
 			return
 		end
 		cashLabel.Text = if state.cash then UiKit.FormatCash(state.cash) else ""
-		local displayed = {}
-		for _, box in state.boxes do
-			if (box.productId ~= nil) == premium then
-				table.insert(displayed, box)
-			end
-		end
-		if state.restricted or #displayed == 0 then
+		if state.restricted or #state.boxes == 0 then
 			clearCards()
-			tierBar.Visible = false
 			status.Text = "Random purchases are unavailable. You can still equip items you own."
 			return
 		end
-		tierBar.Visible = true
-		if not table.find(displayed, entryFor(state, selected)) then
-			selected = displayed[1].id
+		if not entryFor(state, selected) then
+			selected = state.boxes[1].id
 		end
-		for order, box in displayed do
-			local button = boxButtons[box.id]
-			if not button then
-				local large = #displayed < 3
-				local b = UiKit.Button({
-					Name = box.id,
-					LayoutOrder = order,
-					Size = UDim2.new(1, 0, 1 / #displayed, -12 * (#displayed - 1) / #displayed),
-					BackgroundColor3 = Colors.Row,
-					Text = "",
-				})
-				if not compact then
-					previewCase(b, box.id, large)
-				end
-				local start = if compact then 0 elseif large then 0.49 else 0.32
-				local tall = large and not compact
-				local name = UiKit.Text({
-					Name = "BoxName",
-					Position = UDim2.new(start, 12, if tall then 0.17 else 0.08, 0),
-					Size = UDim2.new(1 - start, -24, if tall then 0.21 else 0.37, 0),
-					Text = box.name,
-					FontFace = UiKit.BoldFont,
-					TextWrapped = true,
-					TextScaled = true,
-				})
-				limitText(name, if tall then 25 else 22)
-				name.Parent = b
-				local price = UiKit.Text({
-					Name = "Price",
-					Position = UDim2.new(start, 12, if tall then 0.39 else 0.47, 0),
-					Size = UDim2.new(if tall then 1 - start else 0.58 - start, -12, if tall then 0.14 else 0.35, 0),
-					Text = if box.productId
-						then tostring(tiers.Prices[box.id]) .. " ROBUX"
-						else UiKit.FormatCash(box.price),
-					TextColor3 = Colors.Accent,
-					FontFace = UiKit.BoldFont,
-				})
-				limitText(price, if tall then 21 else 18)
-				price.Parent = b
-				local openButton = UiKit.Button({
-					Name = "Open",
-					AnchorPoint = Vector2.new(1, 0.5),
-					Position = UDim2.new(1, -12, if tall then 0.72 else 0.65, 0),
-					Size = UDim2.new(if tall then 1 - start else 0.4, -24, if tall then 0.21 else 0.38, 0),
-					BackgroundColor3 = Colors.Good,
-					Text = "OPEN",
-				})
-				limitText(openButton, if tall then 21 else 17)
-				openButton.Parent = b
-				b.Activated:Connect(function()
-					selected = box.id
-					drawBoxes()
-					drawOdds()
-				end)
-				openButton.Activated:Connect(function()
-					selected = box.id
-					drawBoxes()
-					drawOdds()
-					review(box.id)
-				end)
-				b.Parent = boxList
-				boxButtons[box.id] = b
-				button = b
+		for order, box in state.boxes do
+			local paid = box.productId ~= nil
+			local card = boxButtons[box.id]
+			if not card then
+				-- Cash cases first.
+				card = caseCard(box, if paid then 100 + order else order)
+				card.Parent = boxList
+				boxButtons[box.id] = card
 			end
 			local isSelected = box.id == selected
-			button.BackgroundColor3 = if isSelected
-				then Colors.Row:Lerp(CrateModel.Accent(box.id), 0.13)
-				else Colors.Row
-			local outline = (button :: TextButton):FindFirstChild("Selected") :: UIStroke?
-			if not outline then
-				local made = stroke(button :: TextButton, Colors.Accent, 2)
-				made.Name = "Selected"
-				outline = made
-			end
-			(outline :: UIStroke).Enabled = isSelected
-			local openButton = (button :: TextButton):FindFirstChild("Open") :: TextButton
+			card.BackgroundColor3 = if isSelected then COLORS.RowPicked else COLORS.Row
+			;(card:FindFirstChild("Selected") :: UIStroke).Enabled = isSelected
 			local keyCount = box.keys or 0
-			openButton.Text = if box.soldOut
+			local keys = card:FindFirstChild("Keys") :: TextLabel
+			keys.Visible = keyCount > 0
+			keys.Text = if keyCount == 1 then "1 KEY" else `{keyCount} KEYS`
+			local short = not paid and state.open and not state.preview and state.cash ~= nil and state.cash < box.price
+			local price = card:FindFirstChild("Price") :: TextLabel
+			price.Text = if box.soldOut
 				then "COMPLETE"
-				elseif keyCount > 0 then "USE KEY (" .. keyCount .. ")"
-				elseif box.productId then "VIEW ODDS"
-				elseif state.open or state.preview then "REVIEW"
-				else "SOON"
-			openButton.BackgroundColor3 = if box.soldOut
-				then Colors.Row
-				elseif premium then CrateModel.Accent(box.id)
-				else Colors.Good
-			openButton.TextColor3 = if premium and not box.soldOut then Colors.Ink else Colors.Text
-			if premium then
-				local priceLabel = button:FindFirstChild("Price") :: TextLabel
-				priceLabel.TextColor3 = CrateModel.Accent(box.id):Lerp(Colors.Text, 0.35)
+				elseif paid then `{tiers.Prices[box.id]} ROBUX`
+				else UiKit.FormatCash(box.price)
+			price.TextColor3 = if box.soldOut
+				then COLORS.Muted
+				elseif paid then CrateModel.Accent(box.id):Lerp(Colors.Text, 0.35)
+				elseif short then COLORS.Bad
+				else COLORS.Cash
+			if isSelected then
+				local live = true
+				if box.soldOut then
+					hero.Text = "COMPLETE"
+					live = false
+				elseif keyCount > 0 then
+					hero.Text = "USE KEY"
+				elseif paid then
+					hero.Text = "GET A KEY"
+				elseif not (state.open or state.preview) then
+					hero.Text = "SOON"
+					live = false
+				elseif short then
+					hero.Text = `NEED {UiKit.FormatCash(box.price - state.cash)}`
+					live = false
+				else
+					hero.Text = `OPEN  {UiKit.FormatCash(box.price)}`
+				end
+				hero.BackgroundColor3 = if live then COLORS.Hero else COLORS.Disabled
+				hero.TextColor3 = if live then Colors.Ink else Colors.Text
 			end
 		end
+		fitCards()
 		if state.preview then
 			status.Text = if mode == "Paints" or mode == "NitroCrates"
 				then "Studio preview: free spins (what you win is added so you can try it)"
@@ -1585,11 +1785,12 @@ function MysteryBox.Start()
 		elseif not state.open then
 			status.Text = `{crateWord()} open soon`
 		else
-			status.Text = if premium
-				then "Keys are saved to your account. Review all eligible rewards before buying."
-				else "Select a case to inspect the odds for your next roll."
+			status.Text = ""
 		end
 	end
+	hero.Activated:Connect(function()
+		review(selected)
+	end)
 
 	-- MY PAINTS: owned paints as swatch tiles; tap = on the car you're driving (again =
 	-- off). The equipped one has a gold ring.
@@ -1613,21 +1814,21 @@ function MysteryBox.Start()
 			local tile = UiKit.Button({
 				Name = paint.Id,
 				LayoutOrder = order,
-				BackgroundColor3 = Colors.Panel,
+				BackgroundColor3 = COLORS.Row,
 				Text = "",
 			})
 			local swatch = frame({
 				AnchorPoint = Vector2.new(0.5, 0),
 				Position = UDim2.new(0.5, 0, 0, 6),
-				Size = UDim2.fromOffset(52, 52),
+				Size = UDim2.fromOffset(if compact then 48 else 82, if compact then 48 else 82),
 				BackgroundColor3 = Color3.fromRGB(paint.Color[1], paint.Color[2], paint.Color[3]),
 			})
-			UiKit.Corner(swatch, 26)
+			UiKit.Corner(swatch, 41)
 			stroke(swatch, rankColor(paint.Rank), if equipped == paint.Id then 4 else 2)
 			swatch.Parent = tile
 			local name = UiKit.Text({
-				Position = UDim2.new(0, 4, 1, -40),
-				Size = UDim2.new(1, -8, 0, 20),
+				Position = UDim2.new(0, 4, 1, if compact then -36 else -40),
+				Size = UDim2.new(1, -8, 0, if compact then 17 else 20),
 				Text = paint.Name,
 				TextXAlignment = Enum.TextXAlignment.Center,
 			})
@@ -1686,15 +1887,15 @@ function MysteryBox.Start()
 	local previewButton = UiKit.Button({
 		Name = "SeeOnCar",
 		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -18, 1, -10),
-		Size = UDim2.fromOffset(if compact then 110 else 160, if compact then 34 else 40),
-		BackgroundColor3 = Colors.Accent,
-		TextColor3 = Color3.new(0, 0, 0),
+		Position = UDim2.new(1, -PAD, 1, if compact then -7 else -14),
+		Size = UDim2.fromOffset(if compact then 130 else 230, if compact then 34 else 50),
+		BackgroundColor3 = COLORS.Hero,
+		TextColor3 = Colors.Ink,
 		Text = "SEE ON CAR",
 		Visible = false,
 	})
-	limitText(previewButton, 18)
-	previewButton.Parent = panel
+	limitText(previewButton, if compact then 15 else 21)
+	previewButton.Parent = root
 	local peeking = false
 	-- The preview ends when this screen goes away (closed, or another panel opened).
 	panel:GetPropertyChangedSignal("Visible"):Connect(function()
@@ -1738,7 +1939,7 @@ function MysteryBox.Start()
 		cashLabel.Text = if state.cash then UiKit.FormatCash(state.cash) else ""
 		for tier, button in tierButtons do
 			local on = tier == nitroTier
-			button.BackgroundColor3 = if on then Colors.Accent else Colors.Row
+			button.BackgroundColor3 = if on then COLORS.Accent else COLORS.Row
 			for _, label in button:GetChildren() do
 				if label:IsA("TextLabel") then
 					label.TextColor3 = if on
@@ -1762,7 +1963,7 @@ function MysteryBox.Start()
 			local tile = UiKit.Button({
 				Name = boost.Id,
 				LayoutOrder = order,
-				BackgroundColor3 = if picked then Colors.Row else Colors.Panel,
+				BackgroundColor3 = if picked then COLORS.RowPicked else COLORS.Row,
 				Text = "",
 			})
 			if picked or equipped then
@@ -1819,14 +2020,14 @@ function MysteryBox.Start()
 			name.Parent = tile
 			local look = UiKit.Text({
 				Position = UDim2.fromOffset(12, top + 23),
-				Size = UDim2.new(1, -24, 0, 28),
+				Size = UDim2.new(1, -24, 0, 36),
 				Text = boost.Look,
 				Visible = not compact, -- no room on a phone: SEE ON CAR shows it
 				TextColor3 = Colors.Muted,
 				TextWrapped = true,
 				TextYAlignment = Enum.TextYAlignment.Top,
 			})
-			limitText(look, 13)
+			limitText(look, 15)
 			look.Parent = tile
 			local rankText = UiKit.Text({
 				Position = UDim2.new(0, 12, 1, if compact then -42 else -38),
@@ -1931,22 +2132,6 @@ function MysteryBox.Start()
 		end)
 	end
 
-	local function switchTier(value: boolean)
-		if spinning or sheet.Visible or premium == value or not state or state.restricted then
-			return
-		end
-		premium = value
-		clearCards()
-		drawBoxes()
-		drawOdds()
-	end
-	cashTab.Activated:Connect(function()
-		switchTier(false)
-	end)
-	robuxTab.Activated:Connect(function()
-		switchTier(true)
-	end)
-
 	local function storeRefresh()
 		if panel.Visible and not spinning then
 			refresh()
@@ -2029,7 +2214,6 @@ function MysteryBox.Start()
 	local function setMode(newMode: string)
 		hideSheet()
 		premium = false
-		tierBar.Visible = false
 		mode = newMode
 		state = nil
 		for _, button in boxButtons do
@@ -2040,28 +2224,42 @@ function MysteryBox.Start()
 			then "SprayCrate"
 			elseif newMode == "NitroCrates" then "NitroCan"
 			else "Standard"
-		boxList.Visible = newMode ~= "Mine" and newMode ~= "Boost"
-		oddsPanel.Visible = newMode ~= "Mine" and newMode ~= "Boost"
-		minePanel.Visible = newMode == "Mine" or newMode == "Boost"
+		local tiles = newMode == "Mine" or newMode == "Boost"
+		boxList.Visible = not tiles
+		boxList.CanvasPosition = Vector2.zero
+		oddsPanel.Visible = not tiles
+		minePanel.Visible = tiles
 		nitroTiers.Visible = newMode == "Boost"
-		local top = if newMode == "Boost" then 72 + TIER_HEIGHT + 12 else 72
-		minePanel.Position = UDim2.fromOffset(18, top)
-		minePanel.Size = UDim2.new(1, -36, 1, -(top + 60))
+		local top = if newMode == "Boost" then MINE_TOP + TIER_HEIGHT + 10 else MINE_TOP
+		minePanel.CanvasPosition = Vector2.zero
+		minePanel.Position = UDim2.fromOffset(PAD - 4, top)
+		minePanel.Size = UDim2.new(1, 4 - PAD * 1.5, 1, -(top + MINE_FOOT))
 		previewButton.Visible = newMode == "Boost"
-		status.Size = UDim2.new(1, if newMode == "Boost" then -200 else -36, 0, 28) -- clear of SEE ON CAR
+		if tiles then
+			local right = if newMode == "Boost" then previewButton.Size.X.Offset + PAD else 0 -- clear of SEE ON CAR
+			status.TextXAlignment = Enum.TextXAlignment.Left
+			status.Position = UDim2.new(0, PAD, 1, -MINE_FOOT)
+			status.Size = UDim2.new(1, -PAD * 2 - right, 0, MINE_FOOT)
+			status.Parent = root
+		else
+			status.TextXAlignment = Enum.TextXAlignment.Center
+			status.Position = UDim2.new(0, PAD, 1, if compact then -22 else -38)
+			status.Size = UDim2.new(1, -PAD * 2, 0, if compact then 18 else 28)
+			status.Parent = stage3d
+		end
 		mineGrid.CellSize = if newMode == "Boost"
-			then UDim2.fromOffset(if compact then 174 else 230, if compact then 118 else 192)
-			else UDim2.fromOffset(if compact then 96 else 126, if compact then 96 else 120)
+			then UDim2.fromOffset(if compact then 206 else 246, if compact then 118 else 188)
+			else UDim2.fromOffset(if compact then 114 else 160, if compact then 104 else 140)
 		setPreview(nil)
 		status.Text = ""
 		for name, button in tabButtons do
-			button.BackgroundColor3 = if name == newMode then Colors.Accent else Colors.Row
-			button.TextColor3 = if name == newMode then Color3.new(0, 0, 0) else Colors.Text
+			button.box.BackgroundColor3 = if name == newMode then Colors.Text else COLORS.Row
+			button.label.TextColor3 = if name == newMode then Colors.Ink else Colors.Text
 		end
 		refresh()
 	end
 	for name, button in tabButtons do
-		button.Activated:Connect(function()
+		button.hit.Activated:Connect(function()
 			if not spinning then
 				setMode(name)
 			end
