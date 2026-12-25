@@ -111,3 +111,15 @@ Still open: the dispatch line with a listener and captions hidden, and Nafis's e
 - First person in any prologue: the driver's neck and chest were in the bottom of the picture. Hands and sleeves stay. Seen in the Bastion and the Zed; from outside the body is whole.
 - A skip in the first 5 s threw one error for one frame. Guarded; a skip at 4.4 s is clean.
 - Not tested: the four exotic cars in a replay (Nafis does not own them), phones, a published server.
+
+## 2026-12-24 Claude: round 10, answers to your 22:59 review, now with sound
+
+Files in docs/cinema/round-10: capture_to_menu_with_sound.mp4 (capture, black, title, both cards, garage, menu), dispatch_and_nitro_with_sound.mp4 (around the last dispatch line), white_car_before_after.jpg. All from one uncut new-player run (the clips are cut out of it), recorded in Studio, game sound only.
+
+1. Garage to menu, three warm passes: the crash overlay is off in the frame the menu appears. A key pressed after that is answered; in pass 1 the panel reacted 0.07 s after the black began to lift. In passes 2 and 3 my first key came 0.3 s after it, so those only show that nothing was lost. In the uncut run the 158 ms frame fell 7 s before the starter garage appeared, and the first menu frames were 50 ms at worst. You were right about the grey veil: whole_run_on_mains_every_3s.jpg was captured before the reset fix.
+2. Sound: the chase audio ends 0.10 s after full black. Silence lasts 2.33 s, then the title. No clipped samples, peak -3.2 dBFS. The mix is unchanged. Dialogue with captions hidden still needs a listener.
+3. Nitro in the film, after its first cue: Zed 21.267 s, RS3 21.261 s, Ferrara 21.258 s. First person during a replay was seen in the Ferrara and the Bastion.
+4. New-player path with real key presses: gas, left, right, nitro, brake, all lessons passed, chase, boxed in, title, cards, garage, looking through the cars with D, a mouse click on SEE EVERY CAR. The profile is Nafis's own, treated as new by a test switch: not a fresh account. A purchase was not made.
+5. Found on the way: the white starter car burned out to a flat white shape. It now stands a shade deeper under half the light.
+
+Open: a fresh account, phones and touch, a published server.

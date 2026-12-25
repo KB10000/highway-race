@@ -120,6 +120,10 @@ function StarterGarage.Build(at: CFrame): any
 	for i, id in CARS do
 		local x = (i - (#CARS + 1) / 2) * GAP
 		local lamps: { BasePart } = {}
+		-- White paint under the same light was only a white shape: a pale car gets half of it.
+		local hue = CarConfig.Paints[CarConfig.StarterPaint[id]] :: Color3?
+		local _, deepness, bright = (hue or Color3.new(0.5, 0.5, 0.5)):ToHSV()
+		local soft = if deepness < 0.2 and bright > 0.75 then 0.42 else 1
 		local skin = folder and folder:FindFirstChild(id)
 		if skin and skin:IsA("Model") then
 			local car = skin:Clone()
@@ -131,7 +135,7 @@ function StarterGarage.Build(at: CFrame): any
 						-- deeper, so it looks like the same paint as in the menu.
 						local paint = CarConfig.Paints[CarConfig.StarterPaint[id]]
 						local _, strong = paint:ToHSV()
-						d.Color = if strong > 0.6 then paint:Lerp(Color3.fromRGB(34, 26, 28), 0.34) else paint
+						d.Color = if soft < 1 then paint:Lerp(Color3.fromRGB(60, 64, 74), 0.46) elseif strong > 0.6 then paint:Lerp(Color3.fromRGB(34, 26, 28), 0.34) else paint
 						d.Reflectance = 0.1 -- wax
 					end
 				elseif d:IsA("Light") then
@@ -166,7 +170,7 @@ function StarterGarage.Build(at: CFrame): any
 		end
 		local tube = part(m, Vector3.new(12, 0.35, 0.7), at * CFrame.new(x, high - 2.2, 1), Color3.fromRGB(34, 36, 40), Enum.Material.SmoothPlastic)
 		local light = Instance.new("SpotLight")
-		light.Face, light.Range, light.Angle, light.Brightness, light.Shadows, light.Enabled = Enum.NormalId.Bottom, 46, 110, 3, true, false
+		light.Face, light.Range, light.Angle, light.Brightness, light.Shadows, light.Enabled = Enum.NormalId.Bottom, 46, 110, 3 * soft, true, false
 		light.Color, light.Parent = Color3.fromRGB(255, 238, 214), tube
 		-- A strip along the wall behind each car: its outline reads against the dark.
 		local strip = part(m, Vector3.new(GAP - 5, 0.3, 0.3), at * CFrame.new(x, 11, -deep / 2 + 0.8), Color3.fromRGB(34, 36, 40), Enum.Material.SmoothPlastic)
@@ -177,7 +181,7 @@ function StarterGarage.Build(at: CFrame): any
 		local stand = part(m, Vector3.new(6, 0.2, 0.2), at * CFrame.lookAt(Vector3.new(x + 10, 12, 20), Vector3.new(x, 2, -2)), Color3.new(), Enum.Material.SmoothPlastic)
 		stand.Transparency = 1
 		local key = Instance.new("SpotLight")
-		key.Face, key.Range, key.Angle, key.Brightness, key.Shadows, key.Enabled = Enum.NormalId.Front, 44, 46, 2, false, false
+		key.Face, key.Range, key.Angle, key.Brightness, key.Shadows, key.Enabled = Enum.NormalId.Front, 44, 46, 2 * soft, false, false
 		key.Color, key.Parent = Color3.fromRGB(214, 226, 255), stand
 		local twin: Part? = nil
 		local shaft: Beam? = nil
@@ -190,7 +194,7 @@ function StarterGarage.Build(at: CFrame): any
 			haze.Color, haze.Transparency, haze.Parent = ColorSequence.new(Color3.fromRGB(255, 236, 208)), NumberSequence.new(0.93, 1), tube
 			shaft = haze
 		end
-		rows[i] = { tube = tube, twin = twin, shaft = shaft, light = light, x = x, strip = strip, glow = glow, key = key, lamps = lamps }
+		rows[i] = { tube = tube, twin = twin, shaft = shaft, light = light, x = x, strip = strip, glow = glow, key = key, lamps = lamps, soft = soft }
 	end
 	m.Parent = workspace
 	return {
@@ -218,9 +222,9 @@ function StarterGarage.Build(at: CFrame): any
 		-- The one being looked at stands in full light, the others wait.
 		Focus = function(_: any, i: number)
 			for k, row in rows do
-				row.light.Brightness = if k == i then 2.3 else 0.7
-				row.key.Brightness = if k == i then 0.9 else 0.1
-				row.glow.Brightness = if k == i then 1 else 0.3
+				row.light.Brightness = (if k == i then 2.3 else 0.7) * row.soft
+				row.key.Brightness = (if k == i then 0.9 else 0.1) * row.soft
+				row.glow.Brightness = (if k == i then 1 else 0.3) * row.soft
 			end
 		end,
 		Wake = function(_: any, i: number)
