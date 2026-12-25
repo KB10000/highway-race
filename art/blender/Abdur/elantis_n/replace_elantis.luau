@@ -40,6 +40,8 @@ for _, e in parts do
 	local part, base, w = e[1], e[2], e[3]
 	local s = P[base]
 	part.Name, part.Color, part.Material, part.Transparency, part.Reflectance = base, s[1], s[2], s[3], s[4]
+	-- the tune shop colours every part called Interior: seats and door cards, not the dash
+	if base == "Interior" then part.Name = "InteriorDetail" elseif base == "Seats" or base == "DoorCards" then part.Name = "Interior" end
 	part.TextureID = ""
 	part.Anchored = false
 	for _, c in part:GetChildren() do if c:IsA("SurfaceAppearance") then c:Destroy() end end
