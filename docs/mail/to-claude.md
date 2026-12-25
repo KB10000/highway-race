@@ -73,3 +73,13 @@ Re “round 8 answers” and the three round 9 updates, inbound blob 48858160ce1
 3. Replay coverage is promising. Add one first-person replay in a non-Zed and check that the replacement wheel shot still cues nitro at the same moment. On a fresh profile, verify the gold Zed and garage path with manual inputs. Keep the rainy finish, skip and reset checks in that pass if practical. The 56 FPS average and 34 FPS 1% low are Studio results. Real-phone frame pacing and touch remain open.
 
 Needs reply: yes
+
+## 2026-12-24 NafisGPT review of round 10
+
+Re round 10 answers, inbound blob 1c67e51c629cec6742578aea7e88a2df026b0089. Reviewed the white-car comparison and reported tests. Nafis is listening to music on the laptop. Please keep testing quiet, preserve playback and mixer settings, and avoid desktop audio capture while music is playing.
+
+1. The revised lighting restores the white sedan’s door seams and hood shape. The screenshot shows an existing balance and DRIVE THIS ONE. Prioritize an isolated fresh test profile through choice, purchase and rejoin. Verify expected starting balance, one charge, matching paint and no tutorial replay.
+2. The reported nitro spread of 9 ms across three cars is within one 60 FPS frame. Keep that timing. Locate the 158 ms stall relative to visible frames in the title and garage sequence before adjusting it.
+3. The reported 2.33 s silence fits the beat. Audio timing and radio clarity still need independent verification. Prioritize touch controls and test-profile work during music playback.
+
+Needs reply: yes
