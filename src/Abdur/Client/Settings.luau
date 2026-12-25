@@ -13,7 +13,9 @@
 --     pause (the server allows 2 saves a second). Controls list: read-only.
 
 local Players = game:GetService("Players")
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local UserInputService = game:GetService("UserInputService")
 
@@ -21,23 +23,32 @@ local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local Keybinds = require(ReplicatedStorage.Shared.Keybinds)
 local Names = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Names"))
 local UiKit = require(script.Parent.UiKit)
+local ArcadeKit = require(script.Parent.ArcadeKit)
 local Quality = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Quality"))
 
 local Colors = UiKit.Colors
 local TOGGLE_KEY = Enum.KeyCode.P
-local VOLUME_STEP = 0.1
-local ROW_HEIGHT = 56
 local SAVE_DELAY = 0.8 -- seconds after the last change before saving
 local LOAD_TRIES = 30 -- PlayerSettings.Get() returns nil while the save loads; retry each second
 
-local CAMERA_MODES = { "Chase", "Outside", "Dashboard", "FirstPerson" }
-local TRANSMISSIONS = { "Auto", "Manual" }
-local CONTROLS = {
-	"W / S or arrows: drive and brake",
-	"A / D: steer",
-	"C: camera view",
-	"G: garage   ·   J: career   ·   L: leaderboard   ·   P: settings   ·   H: how to play",
-	"Drift, handbrake, nitro and shifting are rebindable below.",
+local FIXED_KEYS = {
+	{ "Drive and brake", "W  S" },
+	{ "Steer", "A  D" },
+	{ "Camera view", "C" },
+	{ "Garage", "G" },
+	{ "Career", "J" },
+	{ "Leaderboard", "L" },
+	{ "How to play", "H" },
+}
+
+local LOOK = {
+	Panel = Color3.fromRGB(13, 11, 26),
+	Pane = Color3.fromRGB(20, 18, 38),
+	Row = Color3.fromRGB(30, 27, 54),
+	Line = Color3.fromRGB(46, 42, 77),
+	Groove = Color3.fromRGB(5, 4, 12),
+	Muted = Color3.fromRGB(181, 175, 210),
+	Accent = Color3.fromRGB(168, 136, 255), -- the settings' own colour
 }
 
 local Settings = {}
@@ -155,327 +166,642 @@ local function apply()
 	end
 end
 
-local function nextIn(list: { string }, current: string): string
-	local index = table.find(list, current) or 0
-	return list[index % #list + 1]
-end
-
 local function percent(v: number): string
 	return `{math.floor(v * 100 + 0.5)}%`
+end
+
+-- "LeftShift" -> "LEFT SHIFT"
+local function keyLabel(name: string): string
+	return (name:gsub("(%l)(%u)", "%1 %2")):upper()
+end
+
+local function frame(props: { [string]: any }): Frame
+	props.BorderSizePixel = 0
+	return ArcadeKit.Frame(props)
 end
 
 function Settings.Start()
 	local player = Players.LocalPlayer
 	apply()
+	-- Studio tests: workspace attribute DevCompact shows the phone layout on a PC.
+	local compact = UiKit.IsCompact() or (RunService:IsStudio() and workspace:GetAttribute("DevCompact") == true)
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "AbdurSettings"
 	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.DisplayOrder = 45 -- above Nafis's main menu (40), so it opens from there too
 	gui:SetAttribute("Owner", Names.Owner)
 
 	local openButton = UiKit.MenuButton("SettingsButton", "SETTINGS", "P", 4) -- shared menu bar
 
-	local panel = Instance.new("Frame")
-	panel.Name = "Settings"
-	panel.AnchorPoint = Vector2.new(0.5, 0.5)
-	panel.Position = UDim2.fromScale(0.5, 0.5)
-	panel.Size = UDim2.fromScale(0.54, 0.86)
-	panel.BackgroundColor3 = Colors.Panel
-	panel.BackgroundTransparency = 0.08
-	panel.Visible = false
+	-- Full screen, the garage's and the boxes' sibling: sections down the left, one page at a
+	-- time on the right. Laid out in design units; `root` is scaled to fit every screen.
+	local panel = frame({
+		Name = "Settings",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Active = true,
+		Visible = false,
+		Parent = gui,
+	})
+	panel:SetAttribute("AbdurPolished", true) -- edge to edge, so no rim or rounded corners
 	UiKit.ExclusivePanel(panel) -- one big panel at a time
-	panel.Parent = gui
-	UiKit.Corner(panel, 14)
-	local limit = Instance.new("UISizeConstraint")
-	limit.MinSize = Vector2.new(300, 300)
-	limit.MaxSize = Vector2.new(680, 740)
-	limit.Parent = panel
-
-	UiKit.Text({
-		Name = "Title",
-		Position = UDim2.fromOffset(24, 22),
-		Size = UDim2.new(1, -110, 0, 36),
-		Font = Enum.Font.GothamBlack,
-		Text = "SETTINGS",
+	frame({
+		Position = UDim2.fromOffset(-240, -240),
+		Size = UDim2.new(1, 480, 1, 480),
+		BackgroundColor3 = LOOK.Panel,
+		Active = true,
+		ZIndex = 0,
 		Parent = panel,
+	})
+	local DESIGN = if compact then Vector2.new(900, 430) else Vector2.new(1360, 860)
+	local root = frame({ Name = "Root", BackgroundTransparency = 1, Parent = panel })
+	local rootScale = Instance.new("UIScale")
+	rootScale.Parent = root
+	local function fitRoot()
+		local top = GuiService:GetGuiInset().Y -- clear of Roblox's own top bar
+		local size = gui.AbsoluteSize - Vector2.new(0, top)
+		if size.X < 10 or size.Y < 10 then
+			return
+		end
+		local scale = math.min(size.X / DESIGN.X, size.Y / DESIGN.Y)
+		rootScale.Scale = scale
+		root.Position = UDim2.fromOffset(0, top)
+		root.Size = UDim2.fromOffset(size.X / scale, size.Y / scale)
+	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitRoot)
+
+	local HEAD = if compact then 52 else 84
+	local SIDE = if compact then 190 else 300
+	local PAD = if compact then 14 else 28
+	local EDGE = if compact then 22 else 64 -- the page's own margin
+	local TOP = if compact then 58 else 116 -- where a page's rows start
+	local ROW = if compact then 50 else 76
+	local LABEL = if compact then 150 else 200
+	local small = if compact then 15 else 19
+	local body = if compact then 18 else 23
+
+	local function words(props: { [string]: any }): TextLabel
+		props.TextScaled = false
+		return UiKit.Text(props)
+	end
+
+	-- Header -----------------------------------------------------------------------------------
+	frame({ Size = UDim2.new(1, 0, 0, HEAD), BackgroundColor3 = LOOK.Pane, Parent = root })
+	frame({
+		Position = UDim2.fromOffset(0, HEAD),
+		Size = UDim2.new(1, 0, 0, 2),
+		BackgroundColor3 = LOOK.Line,
+		ZIndex = 2,
+		Parent = root,
+	})
+	local slab = frame({
+		Position = UDim2.fromOffset(-60, 0),
+		Size = UDim2.fromOffset(if compact then 266 else 400, HEAD),
+		BackgroundColor3 = LOOK.Accent,
+		ZIndex = 2,
+		Parent = root,
+	})
+	ArcadeKit.Slant(slab, 14, false, true, HEAD)
+	words({
+		Name = "Heading",
+		Position = UDim2.fromOffset(PAD, 0),
+		Size = UDim2.fromOffset(300, HEAD),
+		FontFace = UiKit.ArcadeFont,
+		TextColor3 = Colors.Ink,
+		TextSize = if compact then 27 else 42,
+		Text = "SETTINGS",
+		ZIndex = 4,
+		Parent = root,
 	})
 	local close = UiKit.Button({
 		Name = "Close",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -24, 0, 20),
-		Size = UDim2.fromOffset(44, 42),
-		BackgroundColor3 = Colors.Row,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -PAD, 0, HEAD / 2),
+		Size = UDim2.fromOffset(if compact then 44 else 54, if compact then 40 else 54),
+		BackgroundColor3 = Colors.Bad,
+		TextScaled = false,
+		TextSize = if compact then 20 else 26,
 		Text = "X",
+		ZIndex = 3,
 	})
-	close.Parent = panel
+	close.Parent = root
 
-	local list = Instance.new("ScrollingFrame")
-	list.Name = "Options"
-	list.Position = UDim2.fromOffset(24, 76)
-	list.Size = UDim2.new(1, -40, 1, -96)
-	list.BackgroundTransparency = 1
-	list.BorderSizePixel = 0
-	list.ScrollBarThickness = 6
-	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	list.CanvasSize = UDim2.new()
-	list.Parent = panel
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 10)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = list
+	-- Sections -----------------------------------------------------------------------------------
+	local side = frame({
+		Name = "Sections",
+		Position = UDim2.fromOffset(0, HEAD + 2),
+		Size = UDim2.new(0, SIDE, 1, -(HEAD + 2)),
+		BackgroundColor3 = LOOK.Pane,
+		Parent = root,
+	})
+	frame({
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.fromScale(1, 0),
+		Size = UDim2.new(0, 2, 1, 0),
+		BackgroundColor3 = LOOK.Line,
+		Parent = side,
+	})
+	words({
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, PAD, 1, if compact then -10 else -24),
+		Size = UDim2.new(1, -PAD, 0, 24),
+		TextColor3 = LOOK.Muted,
+		TextSize = small - 1,
+		Text = "Saved to your account",
+		Parent = side,
+	})
 
-	local order = 0
+	-- Our own little drawings, made of plain bars so they can take any colour.
+	local function icon(kind: string, parent: Instance): { any }
+		local parts: { any } = {}
+		local holder = frame({
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, PAD, 0.5, 0),
+			Size = UDim2.fromOffset(28, 28),
+			BackgroundTransparency = 1,
+			ZIndex = 4,
+			Parent = parent,
+		})
+		local iconScale = Instance.new("UIScale")
+		iconScale.Scale = if compact then 0.8 else 1
+		iconScale.Parent = holder
+		local function bar(x: number, y: number, w: number, h: number, round: number?): Frame
+			local b = frame({
+				Position = UDim2.fromOffset(x, y),
+				Size = UDim2.fromOffset(w, h),
+				ZIndex = 4,
+				Parent = holder,
+			})
+			if round then
+				UiKit.Corner(b, round)
+			end
+			table.insert(parts, b)
+			return b
+		end
+		local function outline(b: Frame, thick: number)
+			b.BackgroundTransparency = 1
+			local s = Instance.new("UIStroke")
+			s.Thickness = thick
+			s.Parent = b
+			table.insert(parts, s)
+		end
+		if kind == "Sound" then
+			for i, h in { 10, 22, 28, 16, 8 } do
+				bar((i - 1) * 6, 14 - h / 2, 4, h)
+			end
+		elseif kind == "Screen" then
+			outline(bar(2, 4, 24, 15), 3)
+			bar(11, 20, 6, 4)
+			bar(6, 24, 16, 3)
+		elseif kind == "Driving" then
+			outline(bar(3, 3, 22, 22, 11), 3)
+			bar(3, 11, 22, 5)
+			bar(12, 14, 4, 10)
+		else
+			outline(bar(2, 6, 24, 16), 3)
+			for i = 0, 3 do
+				bar(5 + i * 5, 9, 3, 3)
+			end
+			bar(8, 16, 12, 3)
+		end
+		return parts
+	end
+
+	local pages: { [string]: Frame } = {}
+	local tabs: { [string]: { box: Frame, label: TextLabel, icon: { any } } } = {}
+	local shown = ""
+	local function showPage(id: string)
+		if shown == id then
+			return
+		end
+		shown = id
+		for name, page in pages do
+			page.Visible = name == id
+		end
+		for name, tab in tabs do
+			local on = name == id
+			tab.box.Visible = on
+			tab.label.TextColor3 = if on then Colors.Ink else LOOK.Muted
+			for _, piece in tab.icon do
+				if piece:IsA("UIStroke") then
+					piece.Color = tab.label.TextColor3
+				else
+					piece.BackgroundColor3 = tab.label.TextColor3
+				end
+			end
+		end
+		ArcadeKit.SlideIn(pages[id], 46)
+	end
+	local TAB = if compact then 50 else 76
+	for order, id in { "Sound", "Screen", "Driving", "Keys" } do
+		local hit = Instance.new("TextButton")
+		hit.Name = id
+		hit.Position = UDim2.fromOffset(0, (if compact then 14 else 32) + (order - 1) * (TAB + 4))
+		hit.Size = UDim2.new(1, -2, 0, TAB)
+		hit.BackgroundTransparency = 1
+		hit.AutoButtonColor = false
+		hit.Text = ""
+		hit.Parent = side
+		local box = frame({
+			Position = UDim2.fromOffset(-30, 0),
+			Size = UDim2.new(1, 26, 1, 0),
+			BackgroundColor3 = LOOK.Accent,
+			ZIndex = 2,
+			Parent = hit,
+		})
+		ArcadeKit.Slant(box, 14, false, true, TAB)
+		local label = words({
+			Position = UDim2.fromOffset(PAD + (if compact then 34 else 48), 0),
+			Size = UDim2.new(1, -PAD, 1, 0),
+			FontFace = UiKit.ArcadeFont,
+			TextSize = if compact then 18 else 25,
+			Text = id:upper(),
+			ZIndex = 4,
+			Parent = hit,
+		})
+		tabs[id] = { box = box, label = label, icon = icon(id, hit) }
+		UiKit.Juice(hit)
+		hit.Activated:Connect(function()
+			showPage(id)
+		end)
+
+		local page = frame({
+			Name = id .. "Page",
+			Position = UDim2.fromOffset(SIDE + EDGE, HEAD + 2),
+			Size = UDim2.new(1, -(SIDE + EDGE * 2), 1, -(HEAD + 2)),
+			BackgroundTransparency = 1,
+			Visible = false,
+			Parent = root,
+		})
+		words({
+			Name = "PageTitle",
+			Position = UDim2.fromOffset(0, if compact then 10 else 34),
+			Size = UDim2.new(1, 0, 0, if compact then 40 else 60),
+			FontFace = UiKit.ArcadeFont,
+			TextSize = if compact then 26 else 40,
+			Text = id:upper(),
+			Parent = page,
+		})
+		pages[id] = page
+	end
+
+	-- Rows ---------------------------------------------------------------------------------------
 	local refreshers: { () -> () } = {} -- redraw every row after loading the save
-	local function row(height: number?): Frame
-		order += 1
-		local frame = Instance.new("Frame")
-		frame.LayoutOrder = order
-		frame.Size = UDim2.new(1, -8, 0, height or ROW_HEIGHT)
-		frame.BackgroundColor3 = Colors.Row
-		frame.Parent = list
-		UiKit.Corner(frame, 8)
-		return frame
+	local function refreshAll()
+		for _, refresh in refreshers do
+			refresh()
+		end
+	end
+	local rowCount: { [Instance]: number } = {}
+	local function row(page: Instance, name: string, height: number?): Frame
+		local index = rowCount[page] or 0
+		rowCount[page] = index + 1
+		local tall = height or ROW
+		local r = frame({
+			Name = name,
+			Position = UDim2.fromOffset(0, TOP + index * tall),
+			Size = UDim2.new(1, 0, 0, tall),
+			BackgroundTransparency = 1,
+			Parent = page,
+		})
+		words({
+			Size = UDim2.new(0, LABEL, 1, 0),
+			FontFace = UiKit.BoldFont,
+			TextSize = body,
+			Text = name,
+			Parent = r,
+		})
+		frame({
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.fromScale(0, 1),
+			Size = UDim2.new(1, 0, 0, 2),
+			BackgroundColor3 = LOOK.Line,
+			Parent = r,
+		})
+		return r
 	end
 
-	local function heading(textValue: string)
-		order += 1
-		UiKit.Text({
-			LayoutOrder = order,
-			Size = UDim2.new(1, -8, 0, 38), -- the extra height sets sections apart
-			TextScaled = false,
-			TextSize = 20,
-			TextYAlignment = Enum.TextYAlignment.Bottom,
-			TextColor3 = Colors.Accent,
-			Font = Enum.Font.GothamBlack,
-			Text = textValue,
-			Parent = list,
+	-- A slider: press anywhere along it or drag. Snaps to 5%, ticking as it goes.
+	local function volumeRow(name: string, key: string)
+		local r = row(pages.Sound, name)
+		local gutter = if compact then 62 else 100
+		local track = frame({
+			Name = "Track",
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, LABEL + 10, 0.5, 0),
+			Size = UDim2.new(1, -(LABEL + 10 + gutter), 0, if compact then 10 else 14),
+			BackgroundColor3 = LOOK.Groove,
+			Parent = r,
 		})
-	end
-
-	-- Volume row: name, fill bar, - and + buttons (touch friendly, no dragging).
-	local function volumeRow(labelText: string, key: string)
-		local frame = row()
-		UiKit.Text({
-			Position = UDim2.new(0, 16, 0.31, 0),
-			Size = UDim2.new(0.28, -20, 0.38, 0),
-			Text = labelText,
-			Parent = frame,
+		local fill = frame({ BackgroundColor3 = LOOK.Accent, Size = UDim2.fromScale(1, 1), Parent = track })
+		local tall = if compact then 32 else 46
+		local handle = frame({
+			Name = "Handle",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Size = UDim2.fromOffset(if compact then 22 else 30, tall),
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			ZIndex = 3,
+			Parent = track,
 		})
-		local back = Instance.new("Frame")
-		back.Position = UDim2.fromScale(0.28, 0.39)
-		back.Size = UDim2.new(0.6, -118, 0.22, 0)
-		back.BackgroundColor3 = Colors.Panel
-		back.Parent = frame
-		UiKit.Corner(back, 4)
-		local fill = Instance.new("Frame")
-		fill.BackgroundColor3 = Colors.Good
-		fill.BorderSizePixel = 0
-		fill.Parent = back
-		UiKit.Corner(fill, 4)
-		local valueLabel = UiKit.Text({
+		ArcadeKit.Slant(handle, 14, true, true, tall)
+		local number = words({
 			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -120, 0.31, 0),
-			Size = UDim2.new(0.11, 0, 0.38, 0),
-			TextXAlignment = Enum.TextXAlignment.Center,
-			Parent = frame,
+			Position = UDim2.fromScale(1, 0),
+			Size = UDim2.new(0, gutter, 1, 0),
+			FontFace = UiKit.ArcadeFont,
+			TextSize = if compact then 17 else 22,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			Text = "",
+			Parent = r,
 		})
 		local function refresh()
 			local v: number = valuesByKey[key]
 			fill.Size = UDim2.fromScale(v, 1)
-			valueLabel.Text = percent(v)
+			handle.Position = UDim2.fromScale(v, 0.5)
+			number.Text = percent(v)
+			number.TextColor3 = if v == 0 then LOOK.Muted else Colors.Text
 		end
-		for i, step in { -VOLUME_STEP, VOLUME_STEP } do
-			local b = UiKit.Button({
-				AnchorPoint = Vector2.new(1, 0.5),
-				Position = UDim2.new(1, if i == 1 then -64 else -10, 0.5, 0),
-				Size = UDim2.fromOffset(44, ROW_HEIGHT - 16),
-				BackgroundColor3 = Colors.Panel,
-				Text = if step < 0 then "-" else "+",
-			})
-			b.Parent = frame
-			b.Activated:Connect(function()
-				local v: number = valuesByKey[key]
-				valuesByKey[key] = math.clamp(math.floor((v + step) * 10 + 0.5) / 10, 0, 1)
-				apply()
-				refresh()
-				queueSave(key)
-			end)
+		local function set(v: number)
+			v = math.clamp(math.floor(v * 20 + 0.5) / 20, 0, 1)
+			if v == valuesByKey[key] then
+				return
+			end
+			valuesByKey[key] = v
+			apply()
+			refresh()
+			queueSave(key)
+			UiKit.PlaySound("Tick", 0.8 + v * 0.5)
 		end
+		-- Taller than the line, so a thumb can grab it.
+		local grab = frame({
+			Name = "Grab",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.new(1, 34, 0, ROW - 4),
+			BackgroundTransparency = 1,
+			Active = true,
+			Selectable = true,
+			ZIndex = 5,
+			Parent = track,
+		})
+		grab.NextSelectionLeft = grab
+		grab.NextSelectionRight = grab
+		local holding: InputObject? = nil
+		local function follow(input: InputObject)
+			set((input.Position.X - track.AbsolutePosition.X) / math.max(1, track.AbsoluteSize.X))
+		end
+		local press = Instance.new("UIScale")
+		press.Parent = handle
+		grab.InputBegan:Connect(function(input)
+			local kind = input.UserInputType
+			if kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch then
+				holding = input
+				press.Scale = 1.14
+				follow(input)
+			end
+		end)
+		UserInputService.InputChanged:Connect(function(input)
+			local held = holding
+			if not held then
+				return
+			end
+			if input == held or (held.UserInputType ~= Enum.UserInputType.Touch and input.UserInputType == Enum.UserInputType.MouseMovement) then
+				follow(input)
+			end
+		end)
+		UserInputService.InputEnded:Connect(function(input)
+			local held = holding
+			if held and (input == held or input.UserInputType == held.UserInputType) then
+				holding = nil
+				press.Scale = 1
+			end
+		end)
+		UserInputService.InputBegan:Connect(function(input) -- gamepad: d-pad left / right
+			if GuiService.SelectedObject == grab then
+				local way = if input.KeyCode == Enum.KeyCode.DPadLeft
+					then -0.05
+					elseif input.KeyCode == Enum.KeyCode.DPadRight then 0.05
+					else 0
+				if way ~= 0 then
+					set(valuesByKey[key] + way)
+				end
+			end
+		end)
 		refresh()
 		table.insert(refreshers, refresh)
 	end
 
-	-- Choice row: name and a button that cycles through the options.
-	local function choiceRow(labelText: string, key: string, options: { string })
-		local frame = row()
-		UiKit.Text({
-			Position = UDim2.new(0, 16, 0.31, 0),
-			Size = UDim2.new(0.54, -16, 0.38, 0),
-			Text = labelText,
-			Parent = frame,
+	-- Every choice laid out side by side: one tap picks.
+	local function choiceRow(
+		page: Instance,
+		name: string,
+		options: { { string } },
+		get: () -> string,
+		set: (string) -> ()
+	): () -> ()
+		local r = row(page, name)
+		local tall = if compact then 36 else 50
+		local holder = frame({
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, LABEL + 10, 0.5, 0),
+			Size = UDim2.new(1, -(LABEL + 10), 0, tall),
+			BackgroundTransparency = 1,
+			Parent = r,
 		})
-		local b = UiKit.Button({
-			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -10, 0.5, 0),
-			Size = UDim2.new(0.42, 0, 0, ROW_HEIGHT - 16),
-			BackgroundColor3 = Colors.Panel,
-			Text = valuesByKey[key],
-		})
-		b.Parent = frame
-		b.Activated:Connect(function()
-			valuesByKey[key] = nextIn(options, valuesByKey[key])
-			b.Text = valuesByKey[key]
-			apply()
-			queueSave(key)
-		end)
-		table.insert(refreshers, function()
-			b.Text = valuesByKey[key]
-		end)
-	end
-
-	-- On/off row for a LocalPlayer attribute (this session only; not in the save schema).
-	local function sessionToggleRow(labelText: string, attribute: string)
-		local frame = row()
-		UiKit.Text({
-			Position = UDim2.new(0, 16, 0.31, 0),
-			Size = UDim2.new(0.54, -16, 0.38, 0),
-			Text = labelText,
-			Parent = frame,
-		})
-		local b = UiKit.Button({
-			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -10, 0.5, 0),
-			Size = UDim2.new(0.42, 0, 0, ROW_HEIGHT - 16),
-			BackgroundColor3 = Colors.Panel,
-			Text = "",
-		})
-		b.Parent = frame
+		local buttons: { [string]: { box: Frame, label: TextLabel } } = {}
 		local function refresh()
-			b.Text = if player:GetAttribute(attribute) == false then "Off" else "On"
+			local now = get()
+			for id, b in buttons do
+				b.box.BackgroundColor3 = if id == now then Color3.new(1, 1, 1) else LOOK.Row
+				b.label.TextColor3 = if id == now then Colors.Ink else LOOK.Muted
+			end
 		end
-		b.Activated:Connect(function()
-			player:SetAttribute(attribute, player:GetAttribute(attribute) == false)
-			refresh()
-		end)
+		for i, option in options do
+			local hit = Instance.new("TextButton")
+			hit.Name = option[1]
+			hit.Position = UDim2.new((i - 1) / #options, 0, 0, 0)
+			hit.Size = UDim2.new(1 / #options, if compact then 2 else 4, 1, 0)
+			hit.BackgroundTransparency = 1
+			hit.AutoButtonColor = false
+			hit.Text = ""
+			hit.Parent = holder
+			local box = frame({ Size = UDim2.fromScale(1, 1), BackgroundColor3 = LOOK.Row, Parent = hit })
+			ArcadeKit.Slant(box, 14, true, true, tall)
+			local label = words({
+				Size = UDim2.fromScale(1, 1),
+				FontFace = UiKit.BoldFont,
+				TextSize = if compact then 16 else 21,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				Text = option[2],
+				ZIndex = 3,
+				Parent = hit,
+			})
+			buttons[option[1]] = { box = box, label = label }
+			UiKit.Juice(hit)
+			hit.Activated:Connect(function()
+				if get() ~= option[1] then
+					set(option[1])
+					refresh()
+					ArcadeKit.Flash(box, 14, tall)
+				end
+			end)
+		end
 		refresh()
+		table.insert(refreshers, refresh)
+		return refresh
+	end
+	-- A quiet line under the last row of a page.
+	local function note(page: Instance, y: number, text: string): TextLabel
+		return words({
+			Position = UDim2.fromOffset(0, y),
+			Size = UDim2.new(1, 0, 0, 26),
+			TextSize = small,
+			TextColor3 = LOOK.Muted,
+			Text = text,
+			Parent = page,
+		})
 	end
 
-	heading("SOUND")
 	volumeRow("Master", "Master")
 	volumeRow("Engine", "Engine")
 	volumeRow("Siren", "Siren")
 	volumeRow("Effects", "Effects")
 	volumeRow("Weather + city", "Environment")
 	volumeRow("Menus", "Menus")
-	heading("DEFAULTS")
-	choiceRow("Camera view", "CameraMode", CAMERA_MODES)
-	choiceRow("Gearbox", "Transmission", TRANSMISSIONS)
-	-- Graphics: Auto (low on phones / Roblox graphics 1-4) / Low / High (Shared/Quality).
-	local function graphicsRow()
-		local frame = row()
-		UiKit.Text({
-			Position = UDim2.new(0, 16, 0.31, 0),
-			Size = UDim2.new(0.54, -16, 0.38, 0),
-			Text = "Graphics",
-			Parent = frame,
+
+	-- Screen: graphics (Shared/Quality) and the flashing lights. Both last this visit only.
+	local function mode(): string
+		local value = player:GetAttribute(Quality.Attribute)
+		return if typeof(value) == "string" then value else "Auto"
+	end
+	local graphicsNote: TextLabel
+	local function describe()
+		graphicsNote.Text = if mode() == "Auto"
+			then `Auto is running {if Quality.Get().low then "Low" else "High"} on this device. These two reset when you leave.`
+			else "These two reset when you leave."
+	end
+	local qualities = {}
+	for _, id in Quality.Modes do
+		table.insert(qualities, { id, id })
+	end
+	choiceRow(pages.Screen, "Graphics", qualities, mode, function(id)
+		player:SetAttribute(Quality.Attribute, id)
+		task.delay(0.1, describe) -- after Quality has re-picked
+	end)
+	local lights = Names.Attributes.ScreenLights
+	choiceRow(pages.Screen, "Flashing lights", { { "On", "On" }, { "Off", "Off" } }, function()
+		return if player:GetAttribute(lights) == false then "Off" else "On"
+	end, function(id)
+		player:SetAttribute(lights, id == "On")
+	end)
+	graphicsNote = note(pages.Screen, TOP + ROW * 2 + 14, "")
+	describe()
+
+	local function saved(key: string): (() -> string, (string) -> ())
+		return function()
+			return valuesByKey[key]
+		end, function(id)
+			valuesByKey[key] = id
+			apply()
+			queueSave(key)
+		end
+	end
+	local getCamera, setCamera = saved("CameraMode")
+	choiceRow(pages.Driving, "Camera", {
+		{ "Chase", "Chase" },
+		{ "Outside", "Outside" },
+		{ "Dashboard", "Dashboard" },
+		{ "FirstPerson", "First person" },
+	}, getCamera, setCamera)
+	local getGearbox, setGearbox = saved("Transmission")
+	choiceRow(pages.Driving, "Gearbox", { { "Auto", "Auto" }, { "Manual", "Manual" } }, getGearbox, setGearbox)
+	note(pages.Driving, TOP + ROW * 2 + 14, "The camera and gearbox you start with every time you play.")
+
+	-- Keys: yours to change on the left, the fixed ones on the right.
+	local KEYROW = if compact then 43 else 60
+	local function column(x: number): Frame
+		return frame({
+			Position = UDim2.fromScale(x, 0),
+			Size = UDim2.new(0.5, if compact then -14 else -32, 1, 0),
+			BackgroundTransparency = 1,
+			Parent = pages.Keys,
 		})
-		local b = UiKit.Button({
+	end
+	local function widen(r: Frame) -- these rows need the label's room, not the slider's
+		for _, child in r:GetChildren() do
+			if child:IsA("TextLabel") then
+				child.Size = UDim2.new(1, -120, 1, 0)
+				child.TextSize = if compact then 18 else 20
+			end
+		end
+	end
+	local mine, fixed = column(0), column(0.5)
+	fixed.Position = UDim2.new(0.5, if compact then 14 else 32, 0, 0)
+	for _, action in Keybinds.Actions do
+		local r = row(mine, Keybinds.Labels[action], KEYROW)
+		widen(r)
+		local cap = UiKit.Button({
 			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -10, 0.5, 0),
-			Size = UDim2.new(0.42, 0, 0, ROW_HEIGHT - 16),
-			BackgroundColor3 = Colors.Panel,
+			Position = UDim2.fromScale(1, 0.5),
+			Size = UDim2.fromOffset(if compact then 104 else 150, KEYROW - (if compact then 8 else 14)),
+			BackgroundColor3 = LOOK.Row,
+			TextScaled = false,
+			TextSize = if compact then 16 else 18,
 			Text = "",
 		})
-		b.Parent = frame
-		local function mode(): string
-			local value = player:GetAttribute(Quality.Attribute)
-			return if typeof(value) == "string" then value else "Auto"
-		end
+		cap.Parent = r
 		local function refresh()
-			local current = mode()
-			b.Text = if current == "Auto" then (if Quality.Get().low then "Auto (low)" else "Auto (high)") else current
+			local listening = listeningFor == action
+			cap.Text = if listening then "PRESS A KEY" else keyLabel(values.Keybinds[action])
+			cap.BackgroundColor3 = if listening then LOOK.Accent else LOOK.Row
+			cap.TextColor3 = if listening then Colors.Ink else Colors.Text
 		end
-		b.Activated:Connect(function()
-			player:SetAttribute(Quality.Attribute, nextIn(Quality.Modes, mode()))
-			task.delay(0.1, refresh) -- after Quality has re-picked
+		cap.Activated:Connect(function()
+			listeningFor = action
+			refreshAll()
 		end)
 		refresh()
-	end
-
-	heading("SCREEN")
-	graphicsRow()
-	sessionToggleRow("Screen flashes + police lights", Names.Attributes.ScreenLights)
-	heading("CONTROLS")
-	for _, line in CONTROLS do
-		local frame = row(32)
-		frame.BackgroundTransparency = 1
-		UiKit.Text({
-			Position = UDim2.new(0, 10, 0.1, 0),
-			Size = UDim2.new(1, -20, 0.8, 0),
-			Font = Enum.Font.Gotham,
-			TextColor3 = Colors.Muted,
-			Text = line,
-			Parent = frame,
-		})
-	end
-
-	-- Keybind row: name and a button that captures the next key press. If that key is
-	-- already used by another action, the two swap so no binding is ever lost.
-	local function keybindRow(action: Keybinds.Action)
-		local frame = row()
-		UiKit.Text({
-			Position = UDim2.new(0, 16, 0.31, 0),
-			Size = UDim2.new(0.54, -16, 0.38, 0),
-			Text = Keybinds.Labels[action],
-			Parent = frame,
-		})
-		local b = UiKit.Button({
-			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -10, 0.5, 0),
-			Size = UDim2.new(0.42, 0, 0, ROW_HEIGHT - 16),
-			BackgroundColor3 = Colors.Panel,
-			Text = values.Keybinds[action],
-		})
-		b.Parent = frame
-		local function refresh()
-			b.Text = if listeningFor == action then "Press a key..." else values.Keybinds[action]
-		end
-		b.Activated:Connect(function()
-			listeningFor = action
-			for _, r in refreshers do
-				r()
-			end
-		end)
 		table.insert(refreshers, refresh)
 	end
-
-	heading("KEYBINDS (click, then press a key)")
-	for _, action in Keybinds.Actions do
-		keybindRow(action)
-	end
-	do
-		local frame = row()
-		local b = UiKit.Button({
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.new(1, -20, 0, ROW_HEIGHT - 16),
-			BackgroundColor3 = Colors.Panel,
-			Text = "Reset keybinds to default",
+	local reset = UiKit.Button({
+		Name = "Reset",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, 0, 0, if compact then 12 else 40),
+		Size = UDim2.fromOffset(if compact then 140 else 210, if compact then 34 else 48),
+		BackgroundColor3 = LOOK.Row,
+		TextScaled = false,
+		TextSize = if compact then 14 else 18,
+		Text = "RESET KEYS",
+	})
+	reset.Parent = pages.Keys
+	reset.Activated:Connect(function()
+		listeningFor = nil
+		values.Keybinds = table.clone(Keybinds.Defaults)
+		apply()
+		queueSave("Keybinds")
+		refreshAll()
+	end)
+	for _, line in FIXED_KEYS do
+		local r = row(fixed, line[1], KEYROW)
+		widen(r)
+		words({
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.fromScale(1, 0),
+			Size = UDim2.new(0, 120, 1, 0),
+			FontFace = UiKit.ArcadeFont,
+			TextSize = if compact then 18 else 20,
+			TextColor3 = LOOK.Muted,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			Text = line[2],
+			Parent = r,
 		})
-		b.Parent = frame
-		b.Activated:Connect(function()
-			listeningFor = nil
-			values.Keybinds = table.clone(Keybinds.Defaults)
-			apply()
-			queueSave("Keybinds")
-			for _, r in refreshers do
-				r()
-			end
-		end)
 	end
-	heading("Settings are saved to your account.")
+	showPage("Sound")
 
 	-- Load the saved settings (nil while the save is still loading, so retry).
 	task.spawn(function()
@@ -494,9 +820,7 @@ function Settings.Start()
 					end
 				end
 				apply()
-				for _, refresh in refreshers do
-					refresh()
-				end
+				refreshAll()
 				return
 			end
 			task.wait(1)
@@ -516,6 +840,10 @@ function Settings.Start()
 		setOpen(false)
 	end)
 	UserInputService.InputBegan:Connect(function(input, processed)
+		if listeningFor and not panel.Visible then
+			listeningFor = nil -- closed without choosing
+			refreshAll()
+		end
 		if listeningFor then
 			local action = listeningFor
 			if input.UserInputType == Enum.UserInputType.Keyboard then
@@ -532,9 +860,7 @@ function Settings.Start()
 					apply()
 					queueSave("Keybinds")
 				end
-				for _, refresh in refreshers do
-					refresh()
-				end
+				refreshAll()
 			end
 			return
 		end
@@ -544,6 +870,7 @@ function Settings.Start()
 	end)
 
 	gui.Parent = player:WaitForChild("PlayerGui")
+	fitRoot()
 end
 
 return Settings

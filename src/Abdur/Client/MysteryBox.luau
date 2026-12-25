@@ -18,6 +18,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
+local ContentProvider = game:GetService("ContentProvider")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
@@ -41,7 +42,7 @@ local CARD_GAP = 10
 local STRIP_Y = 0.7 -- the strip's centre: low, so the chest shows above it
 -- The chest after the roll: seconds it rattles and seconds its light pours out, by rank (1-8).
 local function chestTimes(tier: number): (number, number)
-	return 0.75 + tier * 0.12, 0.55 + tier * 0.13
+	return 0.95 + tier * 0.24, 0.65 + tier * 0.13
 end
 local PREVIEW_ATTRIBUTE = "AbdurBoostPreview" -- local car attribute read by Client/BoostFX
 local PLUME = "rbxassetid://72098184491178" -- our own exhaust flame, drawn left to right
@@ -340,7 +341,7 @@ local function newCard(info: Names.BoxCard, order: number): Frame
 		Position = UDim2.fromOffset((order - 1) * (CARD_WIDTH + CARD_GAP) + CARD_WIDTH / 2, CARD_HEIGHT / 2),
 		BackgroundColor3 = Color3.new(1, 1, 1),
 	})
-	UiKit.Corner(card, 10)
+	UiKit.Corner(card, 4)
 	stroke(card, color, 2)
 	local glow = Instance.new("UIGradient")
 	glow.Rotation = 90
@@ -665,6 +666,38 @@ function MysteryBox.Start()
 	local bigView, bigCamera = caseView(stage3d)
 	bigView.Name = "Case"
 	bigView.Size = UDim2.fromScale(1, 1)
+	-- The stage takes the case's own colour; sparks drift up behind it, and now and then the lid
+	-- lifts a crack to let its light out.
+	local caseSince = 0
+	local caseLid: ((number) -> ())? = nil
+	local rings: { Frame } = {} -- a soft pool of the case's light behind it
+	for i = 1, 28 do -- many faint steps, so no edge shows
+		local across = 0.25 + i * 0.065
+		local ring = frame({
+			Name = "Glow",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.52),
+			Size = UDim2.fromScale(across, across),
+			SizeConstraint = Enum.SizeConstraint.RelativeYY,
+			BackgroundTransparency = 0.98,
+			ZIndex = 0,
+			Parent = stage3d,
+		})
+		UiKit.Corner(ring, 2000)
+		table.insert(rings, ring)
+	end
+	local motes: { Frame } = {}
+	for i = 1, if compact then 7 else 14 do
+		local mote = frame({
+			Name = "Mote",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Size = UDim2.fromOffset(2 + i % 3 * 2, 2 + i % 3 * 2),
+			Rotation = 45,
+			ZIndex = 0,
+			Parent = stage3d,
+		})
+		table.insert(motes, mote)
+	end
 	local podium: Part? = nil
 	local shownCase: Model? = nil
 	local function showCase(id: string)
@@ -675,6 +708,16 @@ function MysteryBox.Start()
 			shownCase:Destroy()
 		end
 		local accent = CrateModel.Accent(id)
+		caseSince = os.clock()
+		local _, rich = accent:ToHSV()
+		local light = if rich < 0.25 then Color3.fromRGB(64, 170, 255) else accent -- a white case would light it grey
+		TweenService:Create(stage3d, TweenInfo.new(0.35), { BackgroundColor3 = COLORS.Stage:Lerp(light, 0.16) }):Play()
+		for _, ring in rings do
+			ring.BackgroundColor3 = light
+		end
+		for _, mote in motes do
+			mote.BackgroundColor3 = accent:Lerp(Colors.Text, 0.35)
+		end
 		if not podium then
 			local function plate(size: number, thick: number, y: number): Part
 				local disc = Instance.new("Part")
@@ -693,7 +736,8 @@ function MysteryBox.Start()
 			podium = rim
 		end
 		(podium :: Part).Color = accent
-		local case = CrateModel.Build(id, false)
+		local case, setLid = CrateModel.Build(id, false, accent)
+		caseLid = setLid
 		case.Name = id
 		case.Parent = bigView
 		shownCase = case
@@ -702,7 +746,19 @@ function MysteryBox.Start()
 		if panel.Visible and oddsPanel.Visible then
 			-- Sways to show both sides; the hinges at the back never come round.
 			local turn = math.sin(os.clock() * 0.55) * 0.55 + 0.42
-			local far = if compact then 12.8 else 13
+			local fresh = math.exp(-(os.clock() - caseSince) * 5) -- a newly picked case swings in
+			turn += fresh * 1.5
+			local far = (if compact then 12.8 else 13) * (1 + 0.45 * fresh)
+			for i, mote in motes do
+				local u = (os.clock() * (0.07 + i % 4 * 0.02) + i * 0.37) % 1
+				mote.Position = UDim2.fromScale((i * 0.618) % 1 + 0.02 * math.sin(os.clock() + i), 1 - u)
+				mote.BackgroundTransparency = 1 - 0.75 * math.sin(math.pi * u)
+			end
+			if caseLid then
+				local peek = math.clamp(math.sin(((os.clock() - caseSince) % 4.5 - 1) * math.pi), 0, 1)
+				local on = (os.clock() - caseSince) % 4.5 < 2
+				caseLid(if on then peek * 0.2 else 0)
+			end
 			bigCamera.CFrame = CFrame.lookAt(
 				CASE_CENTRE + Vector3.new(math.sin(turn) * far, far * 0.34, math.cos(turn) * far),
 				CASE_CENTRE - Vector3.new(0, 0.55, 0)
@@ -875,25 +931,23 @@ function MysteryBox.Start()
 	local marker = frame({
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.fromScale(0.5, 0),
-		Size = UDim2.new(0, 4, 1, 0),
+		Size = UDim2.new(0, 3, 1, 0),
 		BackgroundColor3 = Colors.Accent,
 		ZIndex = 20,
 	})
 	marker.Parent = window
-	-- Arrow tips above and below the strip (window is 190 tall, centred at 45%); they
-	-- take the colour of the card under them.
-	local pointers: { TextLabel } = {}
-	for _, tip in { { "▼", -95 - 28 }, { "▲", 95 + 2 } } do
-		local arrow = UiKit.Text({
-			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.new(0.5, 0, STRIP_Y, tip[2] :: number),
-			Size = UDim2.fromOffset(40, 26),
-			Text = tip[1] :: string,
-			TextColor3 = Colors.Accent,
-			FontFace = UiKit.BoldFont,
-			TextXAlignment = Enum.TextXAlignment.Center,
+	-- A cut gem on the strip's top and bottom edge; both take the colour of the card under them.
+	local pointers: { Frame } = {}
+	for _, y in { -95, 95 } do
+		local arrow = frame({
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0.5, 0, STRIP_Y, y),
+			Size = UDim2.fromOffset(20, 20),
+			Rotation = 45,
+			BackgroundColor3 = Colors.Accent,
 			ZIndex = 20,
 		})
+		stroke(arrow, Colors.Ink, 4)
 		arrow.Parent = overlay
 		table.insert(pointers, arrow)
 	end
@@ -1016,42 +1070,75 @@ function MysteryBox.Start()
 	})
 	reveal.BackgroundColor3 = Colors.Text
 	reveal.Parent = gui
-	local revealRank = UiKit.Text({
+	-- The rank, black on a slanted slab of its own colour.
+	local rankTall = if compact then 42 else 76
+	local revealRank = frame({
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.fromScale(0.5, 0.08),
-		Size = UDim2.fromScale(0.8, 0.12),
-		Text = "",
-		FontFace = UiKit.ArcadeFont,
-		TextXAlignment = Enum.TextXAlignment.Center,
+		Size = UDim2.fromOffset(400, rankTall),
 		ZIndex = 32,
 	})
-	stroke(revealRank, Color3.new(0, 0, 0), 2).ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+	ArcadeKit.Slant(revealRank, 14, true, true, rankTall)
+	local rankText = UiKit.Text({
+		Size = UDim2.fromScale(1, 1),
+		Text = "",
+		TextScaled = false,
+		TextSize = if compact then 28 else 52,
+		TextColor3 = Colors.Ink,
+		FontFace = UiKit.ArcadeFont,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 33,
+	})
+	rankText.Parent = revealRank
+	rankText:GetPropertyChangedSignal("TextBounds"):Connect(function()
+		revealRank.Size = UDim2.fromOffset(rankText.TextBounds.X / math.max(0.1, (revealRank:FindFirstChildOfClass("UIScale") :: UIScale).Scale) + rankTall * 1.4, rankTall)
+	end)
 	revealRank.Parent = reveal
+	-- The foot of the picture darkens so the name reads over anything.
+	local revealFoot = frame({
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		Size = UDim2.fromScale(1, 0.46),
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		ZIndex = 30,
+	})
+	local footFade = Instance.new("UIGradient")
+	footFade.Rotation = 90
+	footFade.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.45, 0.45),
+		NumberSequenceKeypoint.new(1, 0.1),
+	})
+	footFade.Parent = revealFoot
+	revealFoot.Parent = reveal
 	local revealScale = Instance.new("UIScale")
+	revealScale.Name = "Press"
 	revealScale.Parent = revealRank
-	-- The reveal card: a rarity-framed plate under the car with the name and notes on it.
+	-- Under the car: the name, a bar of the rank's colour, and any notes.
 	local revealCard = frame({
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.fromScale(0.5, 0.625),
 		Size = UDim2.fromScale(if compact then 0.9 else 0.54, 0.16),
-		BackgroundColor3 = Colors.Text,
-		BackgroundTransparency = 0.1,
+		BackgroundTransparency = 1,
 		ZIndex = 31,
 	})
-	UiKit.Corner(revealCard, 14)
-	local revealCardStroke = stroke(revealCard, Colors.Accent, 3)
-	local revealCardGradient = Instance.new("UIGradient")
-	revealCardGradient.Rotation = 90
-	revealCardGradient.Parent = revealCard
+	local revealBar = frame({
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.6),
+		Size = UDim2.fromOffset(if compact then 130 else 220, if compact then 5 else 8),
+		ZIndex = 32,
+		Parent = revealCard,
+	})
+
 	local revealCardScale = Instance.new("UIScale")
 	revealCardScale.Parent = revealCard
-	-- The won paint's swatch on the card's left (paint crates only).
+	-- The won paint or nitro colour: a round bead in the middle of the bar.
 	local revealSwatch = frame({
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 14, 0.5, 0),
-		Size = UDim2.fromScale(0.6, 0.6),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.6),
+		Size = UDim2.fromScale(0.2, 0.2),
 		Visible = false,
-		ZIndex = 32,
+		ZIndex = 33,
 	})
 	local swatchAspect = Instance.new("UIAspectRatioConstraint")
 	swatchAspect.AspectRatio = 1
@@ -1066,12 +1153,12 @@ function MysteryBox.Start()
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.fromScale(0.5, 0.1),
 		Size = UDim2.fromScale(0.9, 0.48),
-		FontFace = UiKit.BoldFont,
+		FontFace = UiKit.ArcadeFont,
 		Text = "",
 		TextXAlignment = Enum.TextXAlignment.Center,
 		ZIndex = 32,
 	})
-	limitText(revealName, 38)
+	limitText(revealName, if compact then 32 else 56)
 	revealName.Parent = revealCard
 	local revealNote = UiKit.Text({
 		AnchorPoint = Vector2.new(0.5, 0),
@@ -1088,7 +1175,8 @@ function MysteryBox.Start()
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(0.5, -6, 0.8, 0),
 		Size = UDim2.fromOffset(if compact then 150 else 200, 48),
-		BackgroundColor3 = Colors.Good,
+		BackgroundColor3 = COLORS.Hero,
+		TextColor3 = Colors.Ink,
 		Text = "COLLECT",
 		ZIndex = 33,
 	})
@@ -1098,8 +1186,7 @@ function MysteryBox.Start()
 		AnchorPoint = Vector2.new(0, 0),
 		Position = UDim2.new(0.5, 6, 0.8, 0),
 		Size = UDim2.fromOffset(if compact then 150 else 200, 48),
-		BackgroundColor3 = Colors.Accent,
-		TextColor3 = Color3.new(0, 0, 0),
+		BackgroundColor3 = COLORS.RowPicked,
 		Text = "OPEN AGAIN",
 		ZIndex = 33,
 	})
@@ -1609,12 +1696,13 @@ function MysteryBox.Start()
 					Text = entry.text,
 				})
 				percent.Parent = piece
+				local rankName = if rankInfo[entry.rank] then rankInfo[entry.rank].name else entry.rank
 				words({
 					Position = UDim2.fromOffset(inset, if compact then 24 else 42),
 					Size = UDim2.new(1, -inset * 2, 0, if compact then 17 else 24),
 					TextColor3 = ink,
 					TextSize = if compact then 13 else 17,
-					Text = if rankInfo[entry.rank] then rankInfo[entry.rank].name else entry.rank,
+					Text = string.upper(string.sub(rankName, 1, 1)) .. string.lower(string.sub(rankName, 2)), -- capitals are too wide for a thin piece
 					Parent = piece,
 				})
 			end
@@ -2350,15 +2438,16 @@ function MysteryBox.Start()
 	end
 	skipButton.Activated:Connect(trySkip)
 	-- quick = the failsafe path (error, reset, stall): no pauses, straight to the result.
+	local revealShow = 0
 	local function showReveal(result: Names.BoxResult, quick: boolean?)
 		local win = result.card :: Names.BoxCard
 		local color = rankColor(win.rank)
 		local drama = dramaFor(win.rank)
 		local tier = rankIndex(win.rank)
 		local nitroWin = mode == "NitroCrates"
-		revealRank.Text = (rankInfo[win.rank] and rankInfo[win.rank].name or win.rank):upper()
+		rankText.Text = (rankInfo[win.rank] and rankInfo[win.rank].name or win.rank):upper()
 			.. (if nitroWin then " NITRO" elseif win.color then " PAINT" else "")
-		revealRank.TextColor3 = color
+		revealRank.BackgroundColor3 = color:Lerp(Colors.Text, if tier >= 7 then 0.25 else 0.1)
 		revealName.Text = win.carName
 		local notes = {}
 		if result.duplicate then
@@ -2371,13 +2460,11 @@ function MysteryBox.Start()
 			table.insert(notes, "Studio preview: not added to your garage")
 		end
 		revealNote.Text = table.concat(notes, "  |  ")
-		local labelX = if win.color then 0.57 else 0.5
-		revealName.Position = UDim2.fromScale(labelX, if #notes > 0 then 0.1 else 0.26)
-		revealNote.Position = UDim2.fromScale(labelX, 0.61)
-		revealName.Size = UDim2.fromScale(if win.color then 0.73 else 0.92, 0.48)
-		revealNote.Size = UDim2.fromScale(revealName.Size.X.Scale, 0.27)
-		revealCardStroke.Color = color
-		revealCardGradient.Color = ColorSequence.new(Colors.Row, color:Lerp(Colors.Row, 0.6))
+		revealName.Position = UDim2.fromScale(0.5, 0.03)
+		revealNote.Position = UDim2.fromScale(0.5, 0.71)
+		revealName.Size = UDim2.fromScale(0.92, 0.46)
+		revealNote.Size = UDim2.fromScale(0.92, 0.26)
+		revealBar.BackgroundColor3 = color
 		if win.color then
 			revealSwatch.Visible = true
 			revealSwatch.BackgroundColor3 = Color3.fromRGB(win.color[1], win.color[2], win.color[3])
@@ -2451,29 +2538,57 @@ function MysteryBox.Start()
 		if not stage then
 			openStage(selected, win.rank) -- the roll was cut short before (or while) the stage stood
 		end
-		stage.Prize(spinModel, color, math.clamp((tier - 1) / 7, 0, 1), nitroWin)
+		local closeUps = stage.Prize(spinModel, color, math.clamp((tier - 1) / 7, 0, 1), nitroWin, quick)
 		local nitro = nitroWin and boostById[win.carId]
 		if spinModel and nitro then
 			showroomJets(spinModel, nitro) -- after the stage has measured the car
 		end
-		revealScale.Scale = drama.titleScale
-		TweenService:Create(revealScale, TweenInfo.new(0.45, Enum.EasingStyle.Back), { Scale = 1 }):Play()
-		revealCardScale.Scale = 0.4
-		TweenService:Create(revealCardScale, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-			Scale = 1,
-		}):Play()
-		-- A win sting that grows with the rank, then a run of chimes climbing as the sparkles land.
-		UiKit.PlaySound("Reveal", 1, 1.2)
-		UiKit.PlaySound(if tier >= rankIndex("Epic") then "Win" else "WinSmall", 1, 1 + tier * 0.06)
-		for note = 1, 2 + tier do
-			task.delay(0.12 + note * 0.09, function()
-				if reveal.Visible then
-					UiKit.PlaySound("Coin", 0.8 + note * 0.11, 0.8)
-				end
-			end)
+		-- The camera films the prize up close first; then the name, the buttons and the win sting
+		-- all land together on the full view.
+		local parts = { revealRank, revealFoot, revealCard, collect, again, revealHint } :: { GuiObject }
+		for _, item in parts do
+			item.Visible = false
 		end
-		if tier >= rankIndex("Legendary") then
-			play("rbxasset://sounds/bass.wav", 0.6, 0.8)
+		revealShow += 1
+		local show = revealShow
+		UiKit.PlaySound("Reveal", 1, 1.2)
+		local function land()
+			if show ~= revealShow or not reveal.Visible then
+				return
+			end
+			for _, item in parts do
+				item.Visible = true
+			end
+			revealScale.Scale = drama.titleScale
+			TweenService:Create(revealScale, TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+				Scale = 1,
+			}):Play()
+			revealCardScale.Scale = 0.6
+			TweenService:Create(revealCardScale, TweenInfo.new(0.4, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+				Scale = 1,
+			}):Play()
+			if closeUps > 0 then
+				UiKit.PlaySound("Whoosh", 0.8, 1.3)
+				shakeUntil = os.clock() + shakeLength
+			end
+			-- A win sting that grows with the rank, then a run of chimes climbing as the sparkles land.
+			UiKit.PlaySound(if tier >= rankIndex("Epic") then "Win" else "WinSmall", 1, 1 + tier * 0.06)
+			for note = 1, 2 + tier do
+				task.delay(0.12 + note * 0.09, function()
+					if reveal.Visible then
+						UiKit.PlaySound("Coin", 0.8 + note * 0.11, 0.8)
+					end
+				end)
+			end
+			if tier >= rankIndex("Legendary") then
+				play("rbxasset://sounds/bass.wav", 0.6, 0.8)
+			end
+		end
+		if closeUps > 0 then
+			UiKit.PlaySound("Whoosh", 1.2, 1)
+			task.delay(closeUps, land)
+		else
+			land()
 		end
 	end
 
@@ -2573,6 +2688,11 @@ function MysteryBox.Start()
 		panel.Visible = false
 		window.Visible = true
 		openStage(boxId, win.rank)
+		-- Fetch the prize's meshes during the roll, so its close-up never shows a half-loaded car.
+		local template = if win.color or mode == "NitroCrates" then nil else UiKit.VehicleTemplate(win.carId)
+		if template then
+			task.spawn(pcall, ContentProvider.PreloadAsync, ContentProvider, { template })
+		end
 		skipHint.Text = skipText()
 		skipHint.Visible = skipHint.Text ~= ""
 
@@ -2585,7 +2705,7 @@ function MysteryBox.Start()
 				stage.Pulse(color)
 			end
 			for _, arrow in pointers do
-				arrow.TextColor3 = color
+				arrow.BackgroundColor3 = color
 			end
 		end
 		markUnder(0)

@@ -26,6 +26,19 @@ local rgb = Color3.fromRGB
 local seq = NumberSequence.new
 local key = NumberSequenceKeypoint.new
 
+-- Each rank's second colour and the night behind it (1 Common .. 8 Singularity). The rank's own
+-- colour leads; the pair is what keeps a scene from being one flat tint.
+local PALETTES = {
+	{ rgb(64, 214, 255), rgb(9, 17, 34) },
+	{ rgb(196, 255, 84), rgb(4, 26, 30) },
+	{ rgb(46, 240, 255), rgb(6, 14, 46) },
+	{ rgb(255, 84, 196), rgb(20, 8, 48) },
+	{ rgb(255, 84, 30), rgb(5, 24, 42), rgb(255, 150, 22) }, -- deeper gold over teal: neon turns the rank's own lemon
+	{ rgb(142, 92, 255), rgb(34, 6, 38) },
+	{ rgb(255, 150, 48), rgb(34, 4, 8) },
+	{ rgb(96, 244, 255), rgb(8, 5, 30) },
+}
+
 local BoxStage = {}
 
 local function fade(points: { { number } }): NumberSequence
@@ -43,6 +56,7 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 	root.Name = "AbdurBoxStage"
 	local color, power = rgb(120, 130, 160), 0
 	local hot = color:Lerp(WHITE, 0.6)
+	local second, deep = PALETTES[1][1], PALETTES[1][2]
 	local floor = CFrame.new(HOME)
 
 	local function part(name: string, size: Vector3, cf: CFrame, tint: Color3, material: Enum.Material): Part
@@ -207,6 +221,37 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 		sweeps[i] = ray(3.2, i)
 	end
 
+	-- The blast's pillar: a wide soft one round a thin hot one.
+	local pillar = { ray(5, 0), ray(1.4, 0) }
+
+	-- Light breaking through the floor round the chest while it charges: crooked cracks that run
+	-- outwards from it.
+	type Crack = { part: Part, from: number }
+	local cracks: { Crack } = {}
+	local crackCount = if low then 5 else 11
+	for i = 1, crackCount do
+		local a = (i + math.random() * 0.6) / crackCount * TAU
+		local p = Vector3.new(math.cos(a), 0, math.sin(a)) * 2.9
+		for k = 1, 5 do
+			local bend = a + (math.random() - 0.5) * 1.3
+			local to = p + Vector3.new(math.cos(bend), 0, math.sin(bend)) * (0.35 + math.random() * 0.4)
+			if to.Magnitude > 5.1 then
+				break
+			end
+			local mid = (p + to) / 2 + Vector3.new(0, 0.03, 0)
+			local line = part(
+				"Crack",
+				Vector3.new(0.13 - k * 0.018, 0.04, (to - p).Magnitude + 0.03),
+				CFrame.lookAt(mid, to + Vector3.new(0, 0.03, 0)),
+				WHITE,
+				Enum.Material.Neon
+			)
+			line.Transparency = 1
+			table.insert(cracks, { part = line, from = (k - 1) / 5 })
+			p = to
+		end
+	end
+
 	-- A thin bright hoop (two curved beams make a circle) for the shock waves.
 	type Hoop = { parts: { Beam }, ends: { Attachment }, start: number, reach: number, flat: boolean, y: number }
 	local hoops: { Hoop } = {}
@@ -228,8 +273,9 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 	end
 	local nextHoop = 1
 	local clock = 0
-	local function wave(delay: number, reach: number, y: number)
+	local function wave(delay: number, reach: number, y: number, flat: boolean?)
 		local h = hoops[nextHoop]
+		h.flat = if flat ~= nil then flat else nextHoop % 2 == 1
 		nextHoop = nextHoop % #hoops + 1
 		h.start, h.reach, h.y = clock + delay, reach, y
 	end
@@ -317,6 +363,33 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 		Speed = NumberRange.new(0),
 		Rate = 4,
 		ZOffset = -8,
+	})
+	-- Energy drawn into the chest while it charges: streaks falling in from all round.
+	local shellPart = part("Intake", Vector3.new(13, 13, 13), CFrame.new(0, 2.6, 0), WHITE, Enum.Material.SmoothPlastic)
+	shellPart.Transparency = 1
+	local intake = emitter(shellPart, {
+		Texture = SOFT,
+		Shape = Enum.ParticleEmitterShape.Sphere,
+		ShapeInOut = Enum.ParticleEmitterShapeInOut.Inward,
+		ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface,
+		Orientation = Enum.ParticleOrientation.VelocityParallel,
+		Squash = seq(-2),
+		Size = fade({ { 0, 0.05 }, { 0.6, 0.34 }, { 1, 0.05 } }),
+		Transparency = fade({ { 0, 1 }, { 0.4, 0.2 }, { 1, 0 } }),
+		Lifetime = NumberRange.new(0.42, 0.6),
+		Speed = NumberRange.new(8, 11),
+		Brightness = 2.4,
+		Rate = 0,
+	})
+	-- Dust kicked off the platform each time the chest lands.
+	local puff = emitter(spot(Vector3.new(0, 0.1, 0)), {
+		Texture = SOFT,
+		Size = fade({ { 0, 0.5 }, { 1, 2.6 } }),
+		Transparency = fade({ { 0, 0.72 }, { 1, 1 } }),
+		Lifetime = NumberRange.new(0.35, 0.7),
+		Speed = NumberRange.new(5, 9),
+		SpreadAngle = Vector2.new(88, 180),
+		Drag = 4,
 	})
 	local dust = part("DustBox", Vector3.new(46, 1, 34), CFrame.new(0, -0.6, 0), WHITE, Enum.Material.SmoothPlastic)
 	dust.Transparency = 1
@@ -480,9 +553,9 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 			s.v = Vector3.new(math.cos(a) * out * 0.7, 0.75 + math.random() * 0.7, math.sin(a) * out * 0.7) * speed
 			s.spin = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 22
 			s.live = true
-			s.part.Color = color:Lerp(WHITE, (i % 4) * 0.2)
+			s.part.Color = if i % 3 == 0 then second else color:Lerp(WHITE, (i % 4) * 0.2)
 			if s.trail then
-				s.trail.Color = ColorSequence.new(hot)
+				s.trail.Color = ColorSequence.new(hot, second)
 				s.trail.Enabled = false
 			end
 		end
@@ -544,37 +617,59 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 
 	local function recolour()
 		hot = color:Lerp(WHITE, 0.55)
+		local pair = PALETTES[math.clamp(math.floor(power * 7 + 1.5), 1, #PALETTES)]
+		second, deep = pair[1], pair[2]
+		color = pair[3] or color
+		hot = color:Lerp(WHITE, 0.55)
+		local other = ColorSequence.new(second)
 		local plain, bright = ColorSequence.new(color), ColorSequence.new(color, hot)
 		for _, e in emitters do
-			e.Color = if e == haze or e == aura or e == near then plain else bright
+			e.Color = if e == near or e == intake
+				then other
+				elseif e == haze or e == aura then plain
+				elseif e == rising or e == firework or e == fountain then ColorSequence.new(second, hot)
+				else bright
 		end
 		for i, r in shafts do
-			r.beam.Color = if i % 3 == 0 then ColorSequence.new(hot) else plain
+			r.beam.Color = if i % 3 == 0 then ColorSequence.new(hot) elseif i % 3 == 1 then other else plain
 		end
 		for i, r in spokes do
-			r.beam.Color = if i > spokeCount then plain else ColorSequence.new(hot)
+			r.beam.Color = if i > spokeCount then other elseif i % 2 == 0 then plain else ColorSequence.new(hot)
 		end
 		for i, r in sweeps do
-			r.beam.Color = if i % 2 == 0 then ColorSequence.new(hot) else plain
+			r.beam.Color = if i % 2 == 0 then other else plain
 		end
+		pillar[1].beam.Color, pillar[2].beam.Color = plain, ColorSequence.new(hot)
 		for _, g in glints do
 			g.e.Color = ColorSequence.new(WHITE, hot)
 		end
 		rim.Color = color:Lerp(rgb(0, 0, 0), 0.45)
 		inner.Color = color
-		rimLeft.Color, rimRight.Color = color, color:Lerp(WHITE, 0.25)
+		rimLeft.Color, rimRight.Color = color:Lerp(WHITE, 0.15), second
 		for _, wall in walls do
-			wall.Color = rgb(6, 5, 13):Lerp(color, 0.025 + 0.03 * power)
+			wall.Color = deep:Lerp(rgb(0, 0, 0), 0.4)
 		end
+		disc.Color = deep:Lerp(rgb(40, 42, 56), 0.35)
 	end
 	recolour()
 
 	-- The chest is built round the origin; carry whatever setLid just moved up to the stage.
+	-- `jig` throws the whole chest about (hops, tilts) without touching the lid's own motion.
+	local jig = CFrame.new()
+	local pieces: { BasePart } = {}
+	local rest: { [BasePart]: CFrame } = {}
+	for _, d in chest:GetDescendants() do
+		if d:IsA("BasePart") then
+			table.insert(pieces, d)
+			rest[d] = d.CFrame
+		end
+	end
 	local function carry()
-		for _, d in chest:GetDescendants() do
-			if d:IsA("BasePart") and d.CFrame.Y < HOME.Y / 2 then
-				d.CFrame = floor * d.CFrame
+		for _, d in pieces do
+			if d.CFrame.Y < HOME.Y / 2 then
+				rest[d] = d.CFrame
 			end
+			d.CFrame = floor * jig * rest[d]
 		end
 	end
 	setLid(0)
@@ -600,9 +695,35 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 	local oldCFrame, oldFov = camera.CFrame, camera.FieldOfView
 	local grade = Instance.new("ColorCorrectionEffect")
 	grade.Name = "BoxStageGrade"
-	grade.Contrast = -0.1 -- the night grade already crushes the dark skyline
-	grade.Saturation = 0.12
+	grade.Contrast = 0.06
+	grade.Saturation = 0.16
 	grade.Parent = camera
+	-- The lens: the skyline melts away behind whatever is being filmed.
+	local lens: DepthOfFieldEffect? = nil
+	if not low then
+		local d = Instance.new("DepthOfFieldEffect")
+		d.Name = "BoxStageLens"
+		d.NearIntensity = 0
+		d.FarIntensity = 0.3
+		d.InFocusRadius = 16
+		d.Parent = camera
+		lens = d
+	end
+	-- Film bars that close in for the opening and slide off for the result.
+	local bars: { Frame } = {}
+	for i = 0, 1 do
+		local bar = Instance.new("Frame")
+		bar.Name = "FilmBar"
+		bar.AnchorPoint = Vector2.new(0, i)
+		bar.Position = UDim2.fromScale(0, i)
+		bar.Size = UDim2.new(1, 0, 0, 0)
+		bar.BackgroundColor3 = rgb(0, 0, 0)
+		bar.BorderSizePixel = 0
+		bar.ZIndex = 29
+		bar.Parent = ownGui
+		bars[i + 1] = bar
+	end
+	local barsIn = 0
 
 	-- The stage's own daylight, whatever the clock outside. The spot lights only add to it: the
 	-- engine drops them on weak devices. The day/night values keep arriving from the server
@@ -611,7 +732,7 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 		Ambient = rgb(168, 168, 188),
 		OutdoorAmbient = rgb(168, 168, 188),
 		Brightness = 0.6,
-		ExposureCompensation = 0.25,
+		ExposureCompensation = 0,
 	}
 	local worldLight: { [string]: any } = {}
 	local setLight: { [string]: any } = {} -- as the engine stored it (rounded)
@@ -626,6 +747,28 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 		end
 	end
 	holdLight()
+	-- The street's brown evening haze and colour grade would muddy every rank's colours up here, so
+	-- they rest while the stage is up. Same rule: remember the newest value, give it back.
+	type Held = { object: any, name: string, value: any, was: any }
+	local held: { Held } = {}
+	for _, e in Lighting:GetChildren() do
+		if e:IsA("Atmosphere") then
+			table.insert(held, { object = e, name = "Density", value = 0, was = e.Density })
+			table.insert(held, { object = e, name = "Haze", value = 0, was = e.Haze })
+		elseif e:IsA("ColorCorrectionEffect") or e:IsA("DepthOfFieldEffect") or e:IsA("SunRaysEffect") then
+			table.insert(held, { object = e, name = "Enabled", value = false, was = e.Enabled })
+		end
+	end
+	local function holdWorld()
+		for _, h in held do
+			local now = h.object[h.name]
+			if now ~= h.value then
+				h.was = now
+				h.object[h.name] = h.value
+			end
+		end
+	end
+	holdWorld()
 
 	local phase = "Wait" -- "Wait" (cards racing) | "Rattle" | "Burst" | "Prize"
 	local since = 0 -- clock when the phase began
@@ -636,6 +779,7 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 	local prizeHeart = 2 -- half the car's height
 	local lastEye = Vector3.new(0, 4, 25)
 	local turned = CFrame.new() -- the car's turn this frame
+	local introFor = 0 -- seconds of close shots before the whole car is shown
 	local tailOn = false -- a nitro: keep the exhausts in view instead of turning all the way
 	local shell: Highlight? = nil
 	local function enter(name: string)
@@ -647,6 +791,7 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 		clock += dt
 		hideOthers()
 		holdLight()
+		holdWorld()
 		local age = clock - since
 		beat = math.max(0, beat - dt * 5)
 		local open = phase == "Burst" or phase == "Prize"
@@ -697,6 +842,28 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 			r.beam.Width1 = r.beam.Width0
 			aim(r, mouth, way, level * (0.75 + 0.25 * power) * (0.65 + 0.35 * math.sin(clock * 6 + i)))
 		end
+		local shoot = if phase == "Burst" then math.min(1, age / 0.16) else 0
+		for i, r in pillar do
+			r.beam.Enabled = shoot > 0
+			if shoot > 0 then
+				r.beam.Width0 = if i == 1 then 2.6 + 4.4 * power else 0.8 + 1.2 * power
+				r.beam.Width1 = r.beam.Width0 * 1.5
+				aim(
+					r,
+					mouth,
+					Vector3.new(0, (12 + 22 * power) * shoot, 0),
+					shoot * math.exp(-age * 0.8) * (if i == 1 then 0.55 else 0.95)
+				)
+			end
+		end
+		local grown = if phase == "Rattle" then (leak - 0.2) / 0.8 * 1.15 elseif phase == "Burst" then 2 else 0
+		for i, c in cracks do
+			local lit = math.clamp((grown - c.from) * 5, 0, 1)
+			c.part.Transparency = 1 - lit
+			c.part.Color = (if i % 2 == 0 then second else color):Lerp(WHITE, 0.25 + 0.4 * math.max(kick, math.abs(math.sin(clock * 11 + i)) * 0.5))
+		end
+		intake.Enabled = phase == "Rattle"
+		intake.Rate = (40 + 200 * leak) * (0.5 + power) * many
 		inner.Brightness = level * (3 + 9 * power) + beat * 0.8
 		streaks.Enabled = phase == "Burst"
 		fountain.Enabled = phase == "Burst" or (phase == "Rattle" and leak > 0.35)
@@ -707,29 +874,39 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 		for _, t in towers do
 			local front = if open then math.exp(-((age * 75 - t.far + 30) / 9) ^ 2) else 0 -- the light running out
 			local haze = if t.row == 1 then 0.07 else 0.17 -- further away is paler, like real air
-			t.body.Color = rgb(8, 7, 17):Lerp(color, haze * (0.7 + lift) + front * 0.3)
+			t.body.Color = deep:Lerp(if t.row == 1 then color else second, haze * (0.45 + 0.45 * math.min(1, lift)) + front * 0.06)
 			for k, band in t.bands do
 				local blink = math.max(0, math.sin(clock * (0.5 + k * 0.23) + t.seed * (k + 2))) ^ 2
-				band.Color = rgb(12, 11, 24):Lerp(if k == 2 then hot else color, math.min(1, blink * lift * 0.7 + front))
+				band.Color = deep:Lerp(if k == 2 then hot elseif k == 3 then second else color, math.min(1, 0.06 + blink * lift * 0.8 + front))
 			end
 		end
 		for i, p in gridAcross do
 			local u = (i - 1 + clock * (0.35 + lift)) % 9
 			p.CFrame = floor * CFrame.new(0, -4.9, -103 + u * 8)
-			p.Color = rgb(9, 8, 18):Lerp(color, (0.08 + 0.3 * lift) * u / 9)
+			p.Color = deep:Lerp(second, (0.08 + 0.4 * lift) * u / 9)
 		end
 		for _, p in gridAlong do
-			p.Color = rgb(9, 8, 18):Lerp(color, 0.06 + 0.14 * lift)
+			p.Color = deep:Lerp(second, 0.06 + 0.18 * lift)
 		end
-		local racing = phase == "Prize" and prize ~= nil and age > 0.35
+		-- Comets: they wind round the charging chest, shoot up with the blast, then race the car.
+		local racing = phase == "Prize" and prize ~= nil and age > math.max(0.35, introFor)
+		local winding = phase == "Rattle" or (phase == "Burst" and age < 0.5)
 		for i, c in comets do
-			if racing and i <= 1 + math.floor(power * 2.6) then
-				local a = clock * (2.3 + 0.35 * i) + i * TAU / 3
+			if (racing or (winding and power > 0.1)) and i <= 1 + math.floor(power * 2.6) then
+				local a = clock * (if winding then 7 else 2.3 + 0.35 * i) + i * TAU / 3
 				local r = radius * (0.98 + 0.05 * i)
+				local y = 1.6 + 1.3 * math.sin(a * 0.7 + i * 2)
+				if winding then
+					r = 5 - 1.4 * leak
+					y = 1.9 + 1.5 * math.sin(clock * 3 + i * 2) + (if phase == "Burst" then age * 46 else 0)
+				end
 				c.head.Color = hot
-				c.head.CFrame = floor * CFrame.new(math.cos(a) * r, 1.6 + 1.3 * math.sin(a * 0.7 + i * 2), math.sin(a) * r)
-				c.trail.Color = ColorSequence.new(hot, color)
+				c.head.CFrame = floor * CFrame.new(math.cos(a) * r, y, math.sin(a) * r)
+				c.trail.Color = ColorSequence.new(hot, if i % 2 == 0 then color else second)
 				c.trail.Enabled = true
+			else
+				c.trail.Enabled = false
+				c.head.CFrame = away
 			end
 		end
 		if phase == "Prize" and power > 0.35 and clock > nextShot then
@@ -796,18 +973,39 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 			s.part.CFrame = floor * CFrame.new(s.p) * s.rot
 		end
 
-		keyLight.Brightness = if phase == "Prize" then 0.8 else 1.2
-		fillLight.Brightness = if phase == "Prize" then 0.35 else 0.6
+		keyLight.Brightness = if phase == "Prize" then 1.1 elseif phase == "Wait" then 2.8 else 1.5
+		fillLight.Brightness = if phase == "Prize" then 0.5 elseif phase == "Wait" then 1.8 else 0.8
 		rimLeft.Brightness = 1 + show * (0.5 + 0.8 * power) + kick * 3
 		rimRight.Brightness = rimLeft.Brightness
-		grade.Brightness = 0.05 + kick * (0.1 + 0.16 * power)
+		grade.Brightness = kick * (0.1 + 0.12 * power)
 
-		-- Camera: pushes in on the rattling chest, is thrown back by the blast, then drifts
-		-- round the turning car.
+		-- Camera. It cranes down onto the chest, cuts in close as the chest charges (more cuts for
+		-- the better ranks), is thrown back and looks up the pillar of light, films the car in one
+		-- or two close passes, then pulls out and drifts round it.
 		local eye, look, fov
-		local jitter = 0
-		if phase == "Prize" then
-			local far = prizeSize / math.tan(math.rad(20)) * (1.02 + 0.55 * math.exp(-age * 2.2))
+		local jitter, roll = 0, 0
+		local heroAge = age - introFor
+		if phase == "Prize" and heroAge < 0 then
+			local u = age / introFor
+			local r = prizeSize
+			if introFor < 1.5 or u < 0.5 then
+				local v = if introFor < 1.5 then u else u * 2
+				local a = -1.05 + 0.55 * v -- low, sliding across the nose
+				eye = Vector3.new(math.sin(a) * r * 1.8, prizeHeart * (0.7 + 0.35 * v), math.cos(a) * r * 1.8)
+				look = Vector3.new(-0.38 * r * 0.35, prizeHeart * 0.95, 0.92 * r * 0.35)
+				fov = 38
+				roll = -0.05
+			else
+				local v = u * 2 - 1
+				local a = 1.2 - 0.6 * v -- high over the roof
+				eye = Vector3.new(math.sin(a) * r * 1.65, prizeHeart * (4.4 - 1.1 * v), math.cos(a) * r * 1.65)
+				look = Vector3.new(0, prizeHeart * 0.9, 0)
+				fov = 42
+				roll = 0.06
+			end
+			jitter = kick * (0.02 + 0.12 * power)
+		elseif phase == "Prize" then
+			local far = prizeSize / math.tan(math.rad(20)) * (1.02 + (if introFor > 0 then -0.32 else 0.55) * math.exp(-heroAge * 2.2))
 			local size = camera.ViewportSize
 			far *= math.max(1, 1.45 / math.max(size.X / math.max(size.Y, 1), 0.5))
 			local a = 0.28 * math.sin(clock * 0.27)
@@ -815,25 +1013,59 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 			look = Vector3.new(0, 0.9 - far * 0.045, 0)
 			fov = 40 + 14 * kick
 			jitter = kick * (0.05 + 0.5 * power)
+		elseif phase == "Burst" then
+			local back = 1 - math.exp(-age * 5)
+			local far = 10 + back * (8 + 4 * power)
+			local a = 0.2 + 0.1 * age
+			eye = Vector3.new(math.sin(a) * far, 2.2 + back * 1.2, math.cos(a) * far)
+			look = Vector3.new(0, 2.6 + (1 - math.exp(-age * 3)) * (1.6 + 1.6 * power), 0)
+			fov = 44 + kick * 18
+			jitter = kick * (0.1 + 0.5 * power)
+		elseif phase == "Rattle" then
+			local u = math.clamp((leak - 0.2) / 0.8, 0, 1)
+			local shot = if power > 0.5 then (if u < 0.36 then 1 elseif u < 0.7 then 2 else 3) elseif power > 0.2 and u > 0.52 then 2 else 1
+			if shot == 1 then
+				local far = 14.6 - 5 * u
+				local a = 0.5 - 0.35 * u
+				eye, look, fov = Vector3.new(math.sin(a) * far, 5.4 - 2 * u, math.cos(a) * far), Vector3.new(0, 1.9, 0), 42
+				roll = 0.04 * u
+			elseif shot == 2 then -- a low corner, looking along the front
+				eye, look, fov = Vector3.new(-5.4 + 1.6 * u, 0.9 + 0.5 * u, 6.8 - u), Vector3.new(0.3, 1.75, 0.4), 40
+				roll = -0.09
+			else -- over the lid, the cracks running out below
+				eye, look, fov = Vector3.new(2.6 - 2 * u, 12.5 - 3.4 * u, 7.6 - 1.4 * u), Vector3.new(0, 1.2, 0), 46
+				roll = 0.12 * u
+			end
+			jitter = u * u * (0.03 + 0.1 * power)
 		else
-			local push = if phase == "Rattle" then leak elseif phase == "Burst" then 1 else 0
-			local far = 15.5 - push * 4 + (if phase == "Burst" then (1 - math.exp(-age * 5)) * (5 + 3 * power) else 0)
-			local a = 0.55 + 0.12 * math.sin(clock * 0.5) - push * 0.3
-			eye = Vector3.new(math.sin(a) * far, 5.6 + push * 0.4, math.cos(a) * far)
-			look = Vector3.new(0, if phase == "Wait" then -0.4 else 3.1 + (if phase == "Burst" then 0.7 else 0), 0)
-			fov = 46 - push * 5 + kick * 16
-			jitter = if phase == "Rattle" then leak * leak * (0.03 + 0.1 * power) else kick * (0.1 + 0.5 * power)
+			local down = math.exp(-clock * 2.6)
+			local far = 13.6 + 15 * down
+			local a = 0.55 + 0.12 * math.sin(clock * 0.5) + 1.2 * down
+			eye = Vector3.new(math.sin(a) * far, 5.6 + 11 * down, math.cos(a) * far)
+			look = Vector3.new(0, -0.4, 0)
+			fov = 46 - 1.2 * beat
 		end
-		local nudge = Vector3.new(math.random() - 0.5, math.random() - 0.5, 0) * jitter
-		camera.CFrame = floor * CFrame.lookAt(eye + nudge, look + nudge * 0.6)
+		-- A steady hand never quite holds still; shakes come from smooth noise, not from jumps.
+		local nudge = Vector3.new(math.noise(clock * 24, 1.5), math.noise(clock * 24, 9.5), 0) * 2 * jitter
+			+ Vector3.new(math.noise(clock * 0.5, 3.5), math.noise(clock * 0.5, 6.5), 0) * 0.35
+		camera.CFrame = floor * CFrame.lookAt(eye + nudge, look + nudge * 0.6) * CFrame.Angles(0, 0, roll)
 		camera.FieldOfView = fov
 		lastEye = eye
+		if lens then
+			lens.FocusDistance = (eye - look).Magnitude
+			lens.InFocusRadius = if phase == "Prize" then prizeSize * 1.5 else 11
+		end
+		local wantBars = if phase == "Rattle" or phase == "Burst" or (phase == "Prize" and heroAge < 0) then 1 else 0
+		barsIn += (wantBars - barsIn) * math.min(1, dt * 9)
+		for _, bar in bars do
+			bar.Size = UDim2.fromScale(1, 0.095 * barsIn)
+		end
 
 		local model = prize
 		if model then
 			turned = if tailOn
 				then CFrame.Angles(0, -0.75 + 0.35 * math.sin(age * 0.6) - 1.6 * math.exp(-age * 1.8), 0)
-				else CFrame.Angles(0, 0.75 + clock * 0.38 + (1 - math.exp(-age * 1.8)) * 2, 0)
+				else CFrame.Angles(0, 0.75 + (if heroAge < 0 then age * 0.1 else introFor * 0.1 + heroAge * 0.38) + (if introFor > 0 then 2 else (1 - math.exp(-age * 1.8)) * 2), 0)
 			model:PivotTo(floor * turned * prizeRest)
 			-- One glint at a time, on a point that faces the viewer.
 			if clock > nextGlint and age > 0.6 and #shinePoints > 0 then
@@ -884,12 +1116,27 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 		recolour()
 		enter("Rattle")
 	end
+	-- The chest hops five times on the way up and lands on the caller's thumps.
+	local landed = 0
 	function stage.Rattle(amount: number, lid: number)
 		leak = amount
+		local u = math.clamp((amount - 0.2) / 0.8, 0, 1)
+		local jolt = u * 5 + 0.6
+		local up = math.sin(math.pi * math.clamp((jolt % 1) * 2 - 1, 0, 1))
+		local side = if math.floor(jolt) % 2 == 0 then 1 else -1
+		jig = CFrame.new(0, up * (0.22 + 0.4 * u) * (0.7 + 0.5 * power), 0) * CFrame.Angles(0.02 * up, 0, 0.05 * up * side)
+		if math.floor(jolt) > landed then
+			landed = math.floor(jolt)
+			puff:Emit(math.floor((8 + 14 * u) * many))
+			wave(0, 4.5 + 5 * u, 0.12, true)
+		end
 		setLid(lid)
 		carry()
 	end
 	function stage.Lid(amount: number)
+		local age = clock - since
+		local tilt = 0.1 * math.exp(-age * 4) * math.cos(age * 14) -- rocked back by the blast
+		jig = CFrame.new(0, math.abs(tilt) * 1.6, 0) * CFrame.Angles(-tilt, 0, 0)
 		setLid(amount)
 		carry()
 	end
@@ -898,12 +1145,16 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 		streaks:Emit(math.floor((90 + 260 * power) * many))
 		fountain:Emit(math.floor((20 + 60 * power) * many))
 		throwShards(math.floor((14 + 50 * power) * many), mouth, 13 + 8 * power)
+		puff:Emit(math.floor(34 * many))
+		wave(0, 16 + 10 * power, 0.12, true)
 		for i = 0, 1 + math.floor(power * 3) do
 			wave(i * 0.12, 13 + 12 * power + i * 3, if i % 2 == 0 then -0.5 else 2.6)
 		end
 	end
-	function stage.Prize(model: Model?, tint: Color3, strength: number, showTail: boolean?)
+	-- Returns the seconds of close shots before the whole car is in view (`quick` = none).
+	function stage.Prize(model: Model?, tint: Color3, strength: number, showTail: boolean?, quick: boolean?): number
 		tailOn = showTail == true
+		introFor = if quick or tailOn or not model or strength < 0.2 then 0 elseif strength < 0.5 then 1.2 else 2.3
 		color, power = tint, math.clamp(strength, 0, 1)
 		recolour()
 		chest.Parent = nil
@@ -961,8 +1212,10 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 		streaks:Emit(math.floor((30 + 120 * power) * many))
 		throwShards(math.floor((16 + 48 * power) * many), Vector3.new(0, 1.5, 0), 15 + 9 * power)
 		for i = 0, 1 + math.floor(power * 3) do
-			wave(i * 0.14, 20 + 12 * power, if i % 2 == 0 then -0.4 else 3)
+			-- flat ones only while the camera is close: an upright ring would cut across the car
+			wave(i * 0.14, 20 + 12 * power, if introFor > 0 or i % 2 == 0 then -0.4 else 3, if introFor > 0 then true else nil)
 		end
+		return introFor
 	end
 	local closed = false
 	function stage.Destroy(_self: any)
@@ -972,6 +1225,15 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 		closed = true
 		RunService:UnbindFromRenderStep(STEP)
 		grade:Destroy()
+		if lens then
+			lens:Destroy()
+		end
+		for _, bar in bars do
+			bar:Destroy()
+		end
+		for _, h in held do
+			h.object[h.name] = h.was
+		end
 		root:Destroy()
 		chest:Destroy()
 		camera.CFrame, camera.FieldOfView = oldCFrame, oldFov
