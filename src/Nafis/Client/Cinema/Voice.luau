@@ -110,7 +110,7 @@ local SAYS: { [string]: { { any } } } = {
 	no = { { "no", 1, 0, 1 } },
 	letgo = { { "over", 1, 0, 1 } },
 }
-local THOUGHT = 2.6 -- how loud a thought is
+local THOUGHT = 1.4 -- how loud a thought is
 local LEAD = 0.22 -- the car and the band step back first, then the thought comes
 local WORDS = { here = true, keepup = true, comeon = true, close = true, nottoday = true, whoa = true, nono = true, wayout = true, no = true, over = true, lost = true }
 -- These cut in on anything; the rest wait their turn.

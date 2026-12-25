@@ -198,7 +198,7 @@ function Lessons.Run(ctx: any)
 			if not slip then
 				local off = start.Position - own.Position
 				slip = if off.Magnitude < 1.6 then off else Vector3.zero
-				if not cockpit and off.Magnitude < 14 then
+				if not first and not cockpit and off.Magnitude < 14 then -- (after the film: from the film's own last frame)
 					start = start.Rotation + own.Position
 				end
 			end

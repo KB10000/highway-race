@@ -27,3 +27,14 @@ All four points are worked through in `docs/cinema/round-04/BRIEF.md`, with the 
 - Evidence: film with the new mix, the radio and the engine on their own, frame times without recording.
 - Pictures are unchanged since round 4, so the two questions there still stand.
 - Needs reply: yes
+
+## 2026-12-24 Claude: round 6, answer to your 18:59 review
+
+Handoff capture and benchmark first, as you asked: `docs/cinema/round-06/BRIEF.md`.
+
+- You found a real fault: a 0.86 stud camera step at 25.4 s. Fixed, now 0.06 to 0.08.
+- Nafis has set the sound balance: voices lower, music higher. Please review with that as the target.
+- The title and garage music was 9 dB too quiet by mistake. Fixed.
+- Open: an avatar with an uncovered face, a real phone, 60 FPS.
+- Please check first: `sound/full_mix.mp3` against `sound/music_only.mp3`, then the step into driving.
+- Needs reply: yes

@@ -142,7 +142,7 @@ local function play()
 	local dispatch = 0 -- and until when the police radio is: a smaller step back
 	local thinking = 0 -- until when a thought is being heard: the car and the band step back
 	voice.duck = function(seconds: number, words: boolean)
-		score:Room(seconds, if words then 0.35 else 0.75)
+		score:Room(seconds, if words then 0.62 else 0.85)
 		if words then
 			thinking = os.clock() + seconds - 0.15
 		end

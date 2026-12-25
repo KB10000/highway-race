@@ -711,7 +711,7 @@ function Ending.Title(ctx: any)
 		end
 	end
 	local away = screen:Reveal("UNTITLED HIGHWAY", "DON'T GET CAUGHT.", ctx.calm, function()
-		score:Play("title", 1.2, 0) -- its first sample is the hit
+		score:Play("title", 1.1, 0) -- its first sample is the hit
 	end)
 	if seen then
 		task.delay(1.2, function()
@@ -749,7 +749,7 @@ function Ending.Garage(ctx: any, ready: () -> boolean)
 		ctx.look(0.1, { Saturation = -0.12, Contrast = 0.06, TintColor = Color3.fromRGB(240, 246, 255) })
 	end
 	local garage = StarterGarage.Build(CFrame.new(41600, 340, 0))
-	score:Play("garage", 0.85, 3)
+	score:Play("garage", 0.75, 3)
 	local first = screen:Say("THEY TOOK YOUR CAR.")
 	wait(2.5)
 	first(0.9)

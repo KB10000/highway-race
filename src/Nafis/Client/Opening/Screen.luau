@@ -74,7 +74,7 @@ function Screen.new(onSkip: () -> ())
 	self.keyScale.Parent = key
 	self.key = text(key, { Size = UDim2.fromScale(0.86, 0.56), Position = UDim2.fromScale(0.07, 0.22) }, Enum.FontWeight.Heavy, true)
 
-	self.radio = text(gui, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.975), Size = UDim2.fromScale(0.7, 0.032), TextTransparency = 1, ZIndex = 7, TextColor3 = Color3.fromRGB(196, 206, 224) }, Enum.FontWeight.Medium, true)
+	self.radio = text(gui, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.978), Size = UDim2.fromScale(0.86, 0.046), TextTransparency = 1, ZIndex = 7, TextColor3 = Color3.fromRGB(214, 222, 236) }, Enum.FontWeight.SemiBold, true)
 	self.call = text(gui, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.15), Size = UDim2.fromScale(0.6, 0.07), TextTransparency = 1, ZIndex = 7 }, Enum.FontWeight.Heavy, true)
 	self.clock = text(gui, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.035), Size = UDim2.fromScale(0.3, 0.05), TextTransparency = 1, ZIndex = 7 }, Enum.FontWeight.Heavy, true)
 

@@ -309,7 +309,7 @@ function Film.Run(ctx: any): any
 	-- (The second beat is told by the body, not the eyes, NafisGPT's note: any fringe or brim can hide a
 	-- face, nothing hides two hands closing on a wheel with the gap closing beyond it.)
 	film:Shot(21.35, function(u)
-		return { eye = cabin(0.32 - 0.1 * u, 3.95, 1.08 - 0.12 * u), look = cabin(-1.06, 3.34, -0.75), fov = 51 - 5 * u, shake = 0.012, amb = 2, light = 0 }
+		return { eye = cabin(0.14 - 0.06 * u, 4.02, 1.02 - 0.1 * u), look = cabin(-1.34, 3.48, -0.95), fov = 60 - 4 * u, shake = 0.012, amb = 2, light = 0 }
 	end, { inside = true, face = true })
 	film:Shot(22.75, still)
 	-- The drop.
