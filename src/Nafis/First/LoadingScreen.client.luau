@@ -30,6 +30,7 @@ local answered = false
 task.spawn(function()
 	local cover = Instance.new("ScreenGui")
 	cover.Name, cover.IgnoreGuiInset, cover.DisplayOrder, cover.ResetOnSpawn = "FirstBlack", true, 999, false
+	cover.ScreenInsets = Enum.ScreenInsets.None -- to the very edges, past a phone's notch
 	local black = Instance.new("Frame")
 	black.Size, black.BackgroundColor3, black.BorderSizePixel, black.Parent = UDim2.fromScale(1, 1), Color3.fromRGB(8, 8, 14), 0, cover
 	cover.Parent = player:WaitForChild("PlayerGui")
@@ -130,6 +131,7 @@ end
 local gui = Instance.new("ScreenGui")
 gui.Name = "LoadingScreen"
 gui.IgnoreGuiInset = true
+gui.ScreenInsets = Enum.ScreenInsets.None -- the picture fills a phone past its notch; the words are in the middle
 gui.DisplayOrder = 100
 gui.ResetOnSpawn = false
 

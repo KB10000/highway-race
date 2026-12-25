@@ -350,20 +350,23 @@ local function bindShiftKeys(enabled: boolean)
 	if not enabled then
 		return
 	end
+	-- Roblox shows seven touch buttons at most and drops the rest: with these two and the engine's there
+	-- were eight, and NITRO was the one missing. On a phone they are there in Manual only (the keys always).
+	local buttons = preferredMode == "Manual"
 	ContextActionService:BindAction(SHIFT_UP_ACTION, function(_, inputState)
 		local current = active
 		if inputState == Enum.UserInputState.Begin and current then
 			Transmission.ShiftUp(current.gearbox, os.clock(), current.stats.maxSpeed, current.speed)
 		end
 		return Enum.ContextActionResult.Sink
-	end, true, keyFor("ShiftUp", Enum.KeyCode.E), Enum.KeyCode.ButtonR1)
+	end, buttons, keyFor("ShiftUp", Enum.KeyCode.E), Enum.KeyCode.ButtonR1)
 	ContextActionService:BindAction(SHIFT_DOWN_ACTION, function(_, inputState)
 		local current = active
 		if inputState == Enum.UserInputState.Begin and current then
 			Transmission.ShiftDown(current.gearbox, current.stats.maxSpeed, current.speed, os.clock())
 		end
 		return Enum.ContextActionResult.Sink
-	end, true, keyFor("ShiftDown", Enum.KeyCode.Q), Enum.KeyCode.ButtonL1)
+	end, buttons, keyFor("ShiftDown", Enum.KeyCode.Q), Enum.KeyCode.ButtonL1)
 	ContextActionService:SetTitle(SHIFT_UP_ACTION, "UP")
 	ContextActionService:SetTitle(SHIFT_DOWN_ACTION, "DN")
 	ContextActionService:SetPosition(SHIFT_UP_ACTION, UDim2.new(1, -95, 1, -220))
@@ -406,14 +409,12 @@ local function onEngine(_, inputState: Enum.UserInputState)
 	end
 	local off = current.car:GetAttribute("EngineOff") == true
 	current.car:SetAttribute("EngineOff", if off then nil else true)
-	ContextActionService:SetTitle(ENGINE_ACTION, if off then "OFF" else "ON")
 	return Enum.ContextActionResult.Sink
 end
 
 local function bindMovementActions()
-	ContextActionService:BindAction(ENGINE_ACTION, onEngine, true, keyFor("Engine", Enum.KeyCode.I))
-	ContextActionService:SetTitle(ENGINE_ACTION, "OFF")
-	ContextActionService:SetPosition(ENGINE_ACTION, UDim2.new(1, -245, 1, -220))
+	-- (no touch button: it lay hidden under HAND and took NITRO's place among Roblox's seven)
+	ContextActionService:BindAction(ENGINE_ACTION, onEngine, false, keyFor("Engine", Enum.KeyCode.I))
 	ContextActionService:BindAction(
 		TOGGLE_MODE_ACTION,
 		onToggleMode,

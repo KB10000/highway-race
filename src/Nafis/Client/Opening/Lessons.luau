@@ -34,7 +34,7 @@ local function device(): string
 	local last = UserInputService:GetLastInputType()
 	if last.Name:find("Gamepad") then
 		return "pad"
-	elseif UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
+	elseif UserInputService.PreferredInput == Enum.PreferredInput.Touch then
 		return "touch"
 	end
 	return "keys"
@@ -81,19 +81,19 @@ local function input(move: string): Input
 		return s ~= nil and (s :: any)[property] * sign > 0.2
 	end
 	if move == "gas" then
-		return { label = if kind == "pad" then "HOLD RT" elseif kind == "touch" then "HOLD GAS" else "HOLD W", down = function()
+		return { label = if kind == "pad" then "HOLD RT" elseif kind == "touch" then "STICK UP" else "HOLD W", down = function()
 			return key("W", "Up") or pad("ButtonR2") or seat("ThrottleFloat", 1)
 		end }
 	elseif move == "brake" then
-		return { label = if kind == "pad" then "LT" elseif kind == "touch" then "BRAKE" else "S", down = function()
+		return { label = if kind == "pad" then "LT" elseif kind == "touch" then "STICK DOWN" else "S", down = function()
 			return key("S", "Down", "Space") or pad("ButtonL2") or seat("ThrottleFloat", -1)
 		end }
 	elseif move == "left" then
-		return { label = if kind == "pad" then "◄ STICK" elseif kind == "touch" then "STEER ◄" else "A", down = function()
+		return { label = if kind == "pad" then "◄ STICK" elseif kind == "touch" then "◄ STICK" else "A", down = function()
 			return key("A", "Left") or pad("Thumbstick1", -1) or seat("SteerFloat", -1)
 		end }
 	elseif move == "right" then
-		return { label = if kind == "pad" then "STICK ►" elseif kind == "touch" then "STEER ►" else "D", down = function()
+		return { label = if kind == "pad" then "STICK ►" elseif kind == "touch" then "STICK ►" else "D", down = function()
 			return key("D", "Right") or pad("Thumbstick1", 1) or seat("SteerFloat", 1)
 		end }
 	end

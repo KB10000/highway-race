@@ -31,6 +31,8 @@ local function tween(i: Instance, seconds: number, goal: { [string]: any }, styl
 end
 Screen.Tween = tween
 
+local WIDE = 200 -- how far past its own edges a full-screen sheet goes
+
 function Screen.new(onSkip: () -> ())
 	-- Subtitles can be turned off with the player attribute "SubtitlesOff".
 	local gui = Instance.new("ScreenGui")
@@ -40,19 +42,22 @@ function Screen.new(onSkip: () -> ())
 
 	-- Freeze frame: a soft dark lift from the bottom so white type always reads.
 	local shade = Instance.new("Frame")
-	shade.Size, shade.Position, shade.BackgroundColor3 = UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), Color3.new()
+	shade.Size, shade.Position, shade.BackgroundColor3 = UDim2.new(1, 2 * WIDE, 1, 0), UDim2.fromOffset(-WIDE, 0), Color3.new()
 	shade.BorderSizePixel, shade.BackgroundTransparency, shade.Visible, shade.Parent = 0, 0, false, gui
 	local fade = Instance.new("UIGradient")
 	fade.Rotation = 90
 	fade.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(0.34, 1), NumberSequenceKeypoint.new(0.72, 1), NumberSequenceKeypoint.new(1, 0.45) })
 	fade.Parent = shade
 	self.shade = shade
+	-- A phone keeps a ScreenGui clear of its notch: whatever covers the picture has to reach past that.
+	gui.ClipToDeviceSafeArea = false
+	self.edge = if game:GetService("UserInputService").PreferredInput == Enum.PreferredInput.Touch then 40 else 0
 
 	local bars = {}
 	for i, y in { 0, 1 } do
 		local b = Instance.new("Frame")
-		b.AnchorPoint, b.Position = Vector2.new(0, y), UDim2.fromScale(0, y)
-		b.Size, b.BackgroundColor3, b.BorderSizePixel, b.ZIndex = UDim2.fromScale(1, 0), Color3.new(), 0, 5
+		b.AnchorPoint, b.Position = Vector2.new(0, y), UDim2.new(0, -WIDE, y, if y == 0 then -self.edge else self.edge)
+		b.Size, b.BackgroundColor3, b.BorderSizePixel, b.ZIndex = UDim2.new(1, 2 * WIDE, 0, 0), Color3.new(), 0, 5
 		b.Parent = gui
 		bars[i] = b
 	end
@@ -79,7 +84,8 @@ function Screen.new(onSkip: () -> ())
 	self.clock = text(gui, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.035), Size = UDim2.fromScale(0.3, 0.05), TextTransparency = 1, ZIndex = 7 }, Enum.FontWeight.Heavy, true)
 
 	local black = Instance.new("Frame")
-	black.Size, black.BackgroundColor3, black.BorderSizePixel, black.ZIndex, black.Parent = UDim2.fromScale(1, 1), Color3.new(), 0, 20, gui
+	black.Position, black.Size = UDim2.fromOffset(-WIDE, -WIDE), UDim2.new(1, 2 * WIDE, 1, 2 * WIDE)
+	black.BackgroundColor3, black.BorderSizePixel, black.ZIndex, black.Parent = Color3.new(), 0, 20, gui
 	self.black = black
 	local flash = black:Clone()
 	flash.BackgroundColor3, flash.BackgroundTransparency, flash.ZIndex, flash.Parent = WHITE, 1, 4, gui
@@ -90,6 +96,11 @@ function Screen.new(onSkip: () -> ())
 	skip.BackgroundTransparency, skip.Text, skip.TextScaled, skip.ZIndex = 1, "SKIP  ›", true, 21
 	skip.FontFace, skip.TextColor3, skip.TextTransparency = Font.new(FAMILY, Enum.FontWeight.Bold), WHITE, 0.45
 	skip.TextXAlignment = Enum.TextXAlignment.Right
+	if self.edge > 0 then -- a thumb needs more to hit than a mouse
+		skip.Position, skip.Size = UDim2.new(1, -10, 0, 0), UDim2.fromScale(0.24, 0.12)
+		local most = Instance.new("UITextSizeConstraint")
+		most.MaxTextSize, most.Parent = 15, skip
+	end
 	skip.Parent = gui
 	skip.Activated:Connect(onSkip)
 	self.skip = skip
@@ -98,7 +109,7 @@ end
 
 function Screen:Bars(on: boolean, seconds: number?)
 	for _, b in self.bars do
-		tween(b, seconds or 0.45, { Size = UDim2.fromScale(1, if on then BAR else 0) })
+		tween(b, seconds or 0.45, { Size = UDim2.new(1, 2 * WIDE, if on then BAR else 0, if on then self.edge else 0) })
 	end
 end
 

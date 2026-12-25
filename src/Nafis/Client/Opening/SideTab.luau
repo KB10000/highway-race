@@ -33,7 +33,7 @@ local function text(parent: Instance, words: string, position: UDim2, size: UDim
 end
 
 function SideTab.Open(gui: Instance, onPress: () -> ()): () -> ()
-	local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	-- Thumbs are on the right side of a phone, so there it sits on the left edge.
 	local right = not touch
 	local holder = Instance.new("CanvasGroup")
@@ -127,12 +127,12 @@ end
 
 -- How much nitro is left: a thin blue line in the corner. show(0..1) every frame; second result closes it.
 function SideTab.Tank(gui: Instance): ((number) -> (), () -> ())
-	local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	local holder = Instance.new("CanvasGroup")
 	holder.Name, holder.BackgroundTransparency, holder.GroupTransparency = "NitroTank", 1, 0.08
-	-- (a phone has its pedals in the bottom corners)
-	holder.AnchorPoint = if touch then Vector2.new(0.5, 1) else Vector2.new(1, 1)
-	holder.Position = if touch then UDim2.new(0.5, 0, 1, -14) else UDim2.new(1, -26, 1, -26)
+	-- (on a phone under the buttons, clear of the lesson's key)
+	holder.AnchorPoint = Vector2.new(1, 1)
+	holder.Position = if touch then UDim2.new(1, -26, 1, -12) else UDim2.new(1, -26, 1, -26)
 	holder.Size = UDim2.fromOffset(196, 28)
 	local label = text(holder, "NITRO", UDim2.fromOffset(0, 0), UDim2.new(1, 0, 0, 14), Enum.FontWeight.Bold, 12, WHITE, 0.1, Enum.TextXAlignment.Right)
 	local back = Instance.new("Frame")

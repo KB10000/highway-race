@@ -7,7 +7,7 @@ local UserInputService = game:GetService("UserInputService")
 local CityLights = {}
 
 local REACH = 620 -- studs from the car
-local MOST = if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then 420 else 900 -- panes at once
+local MOST = if UserInputService.PreferredInput == Enum.PreferredInput.Touch then 420 else 900 -- panes at once
 local WARM, COOL = Color3.fromRGB(255, 208, 146), Color3.fromRGB(186, 212, 255)
 -- rows of lights, share of the height used (stone towers step in higher up), pane size, floor height
 local GLASS = { rows = 20, top = 0.94, width = { 8, 30 }, height = 3, floor = 10 }

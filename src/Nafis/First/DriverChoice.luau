@@ -31,6 +31,7 @@ function DriverChoice.Ask(): string
 	end
 	local gui = Instance.new("ScreenGui")
 	gui.Name, gui.IgnoreGuiInset, gui.DisplayOrder, gui.ResetOnSpawn = "DriverChoice", true, 1000, false
+	gui.ScreenInsets = Enum.ScreenInsets.None -- to the very edges, past a phone's notch
 	local back = Instance.new("Frame")
 	back.Size, back.BackgroundColor3, back.BorderSizePixel, back.Active, back.Parent = UDim2.fromScale(1, 1), Color3.fromRGB(8, 8, 14), 0, true, gui
 

@@ -220,6 +220,37 @@ local function reconcile(saved: any): Data
 	return data
 end
 
+-- Studio tests only: with the workspace attribute "DevProfile" set before play starts, nobody's real save
+-- is read or written. "" = a brand-new player; the text of "DevProfileSaved" (what this session last
+-- saved) = that same player coming back.
+local profile = if RunService:IsStudio() then workspace:GetAttribute("DevProfile") else nil
+local isTest = typeof(profile) == "string"
+if isTest then
+	local HttpService = game:GetService("HttpService")
+	local kept: { [string]: any } = {}
+	store = {
+		UpdateAsync = function(_: any, key: string, change: (any) -> any): any
+			local old = kept[key]
+			if old == nil and profile ~= "" then
+				old = HttpService:JSONDecode(profile :: string)
+			end
+			local new = change(if old == nil then nil else deepCopy(old))
+			if new == nil then
+				return nil
+			end
+			kept[key] = deepCopy(new)
+			workspace:SetAttribute("DevProfileSaved", HttpService:JSONEncode(new))
+			return deepCopy(new)
+		end,
+	} :: any
+	warn("[PlayerData] TEST PROFILE: real saves are neither read nor written in this session.")
+end
+
+-- True while DevProfile is on: nothing earned here may reach a leaderboard.
+function PlayerData.IsTestProfile(): boolean
+	return isTest
+end
+
 local function keyFor(player: Player): string
 	return `u_{player.UserId}`
 end

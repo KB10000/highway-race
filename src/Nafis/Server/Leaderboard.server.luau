@@ -51,7 +51,7 @@ end
 
 local function writeScore(player: Player)
 	local data = PlayerData.Get(player)
-	if not store or not data or data.TotalEarned <= 0 or written[player] == data.TotalEarned then
+	if not store or PlayerData.IsTestProfile() or not data or data.TotalEarned <= 0 or written[player] == data.TotalEarned then
 		return
 	end
 	local value = math.floor(data.TotalEarned)

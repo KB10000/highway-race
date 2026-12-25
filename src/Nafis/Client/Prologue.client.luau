@@ -65,7 +65,8 @@ local HERO_VOICE: { [string]: any } = {
 	-- Anti-lag cracks with a flame, now and then: never on every lift or shift.
 	PopPattern = "Clean", PopEvery = 8, FlameColor = "Classic", FlameLength = 0.45, FlameSize = 0.4, FlameTrigger = "Bangs",
 }
-local KEEP = { Opening = true, DriveControls = true, TouchGui = true, RigMirror = true, ContextActionGui = true }
+local KEEP = { Opening = true, DriveControls = true, RigMirror = true }
+local THUMBS = { TouchGui = true, ContextActionGui = true } -- a phone's stick and buttons: only while somebody drives
 
 -- The loaner comes tagged "LoanerCar" and without a VehicleId: the server's scoring, police and
 -- records must not take it for a player's car. For its own driver's client it is one.
@@ -174,7 +175,7 @@ local function play()
 		end
 	end
 	-- The cloud layer is the dearest thing in the picture: phones never draw it here, the chase drops it.
-	local small = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	local small = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	-- Soft lighting works a moving lamp out only every half second or so: at 120 mph the car drives
 	-- into its own old headlight and the whole picture pulses. Realistic does not (and makes the paint
 	-- metal), but a running game may not switch the style, only Studio can. Under Soft the loaner's
@@ -239,7 +240,7 @@ local function play()
 		tick10 = (tick10 + 1) % 6
 		for _, g in if tick10 == 0 or hudOn ~= hudWas then player.PlayerGui:GetChildren() else {} do
 			if g:IsA("LayerCollector") then
-				local show = KEEP[g.Name] == true or (g.Name == "AbdurHud" and hudOn) or (g.Name == "AbdurBoostFX" and rushOn)
+				local show = KEEP[g.Name] == true or (g.Name == "AbdurHud" and hudOn) or ((g.Name == "AbdurBoostFX" or THUMBS[g.Name]) and rushOn)
 				if not show and g.Enabled then
 					hidden[g], g.Enabled = true, false
 				elseif show and hidden[g] then
@@ -903,7 +904,7 @@ local function play()
 	end
 	-- Whatever happened out there, a reset or a fault included, it ends the same way: the title,
 	-- what was lost, and the garage.
-	alive = false
+	alive, rushOn = false, false
 	screen.black.BackgroundTransparency = 0
 	screen:Lesson(nil)
 	screen:Clock(nil)

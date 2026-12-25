@@ -17,7 +17,7 @@ local CASH = 0.44 -- the cash pill beside it, share of its width (Abdur/Client/H
 local moved: { frame: GuiObject, anchor: Vector2, position: UDim2, scale: UIScale }? = nil
 
 local function wanted(): boolean
-	if player:GetAttribute("CarView") ~= "FirstPerson" or (UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled) then
+	if player:GetAttribute("CarView") ~= "FirstPerson" or (UserInputService.PreferredInput == Enum.PreferredInput.Touch) then
 		return false
 	end
 	local character = player.Character
@@ -40,7 +40,7 @@ local function speedNow(): number?
 end
 
 local function rails()
-	if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
+	if UserInputService.PreferredInput == Enum.PreferredInput.Touch then
 		return
 	end
 	local mph = speedNow()

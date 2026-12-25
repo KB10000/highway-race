@@ -333,7 +333,7 @@ local function updateSummon()
 		return
 	end
 	local damaged = isDamaged()
-	local key = if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then "" else "  [C]"
+	local key = if UserInputService.PreferredInput == Enum.PreferredInput.Touch then "" else "  [C]"
 	local wait = summonCooldownUntil - os.clock()
 	summonButton.Text = if wait > 0 then `CALLING…` else `CALL CAR{key}`
 	if os.clock() < summonNoteUntil then

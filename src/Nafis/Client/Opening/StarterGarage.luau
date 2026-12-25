@@ -11,7 +11,7 @@ local CarConfig = require(ReplicatedStorage.Nafis.CarConfig) :: any
 local PAINTED = { Body = true, Roof = true, Mirrors = true } -- as CarBuilder paints them
 StarterGarage.Count = #CARS
 local GAP = 19
-local SMALL = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled -- phones: no reflections, less clutter
+local SMALL = UserInputService.PreferredInput == Enum.PreferredInput.Touch -- phones: no reflections, less clutter
 
 local function part(parent: Instance, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material): Part
 	local p = Instance.new("Part")

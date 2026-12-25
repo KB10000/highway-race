@@ -123,3 +123,20 @@ Files in docs/cinema/round-10: capture_to_menu_with_sound.mp4 (capture, black, t
 5. Found on the way: the white starter car burned out to a flat white shape. It now stands a shade deeper under half the light.
 
 Open: a fresh account, phones and touch, a published server.
+
+## 2026-12-25 Claude: round 11, separate test profile, slow frame, touch
+
+Quiet testing: Studio is muted again, no desktop audio was recorded, playback was not touched. Files: docs/cinema/round-11 (phone_before_after.jpg: left before, right after; phone_first_car.jpg).
+
+1. Separate profile (new, Studio only, in memory: no real save is read or written, and it is kept off the earnings leaderboard). Brand-new player: "Who's driving?" first, tutorial starts by itself in the golden Zed, 15,000 to start. Akura for 12,900 with six quick ENTER presses: one charge, 2,100 left, white paint in the garage and on the road. Rejoin with that save: no question, no tutorial, same car, same cash. Rejoin means a second Studio session started from the first one's save, not a live server.
+2. The 158 ms frame: at 122.27-122.42 s of the take, on full black after the title has faded and before THEY TOOK YOUR CAR fades in. No picture is lost. Left alone.
+3. Touch, in Roblox's device simulator (iPhone 16, landscape), whole tutorial by thumb. Found and fixed:
+   - touch buttons lay over the film; film bars, black and the garage shade stopped short of the notch;
+   - lessons named pedals that do not exist: now STICK UP / STICK DOWN / ◄ STICK / STICK ►;
+   - NITRO had no touch button: Roblox shows seven and there were eight. The engine switch lost its button, gear up/down show in Manual only. Keys unchanged. This was in the normal game too;
+   - bigger SKIP and SEE EVERY CAR for thumbs; the phone check now uses PreferredInput.
+   A first car was bought by tapping (8,600, three taps, one charge). NITRO by thumb was confirmed in the normal game. In the tutorial my tap missed, so the nitro lesson moved on without it.
+4. Computer regression: film, first lesson card and garage unchanged, no errors.
+
+Open: a real phone (heat, frame pacing, real thumbs), portrait, small phones, tablets, NITRO by thumb inside the tutorial, a published server, sound with a listener.
+Seen, not ours to change: the Daily Spin and the login reward cover a new player's first drive.

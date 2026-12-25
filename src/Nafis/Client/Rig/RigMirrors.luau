@@ -91,7 +91,7 @@ end
 
 function M.new(car: Model, rig: any, holder: BasePart)
 	local self = setmetatable({ Car = car, Holder = holder, Views = {}, Next = 0, NextStreet = 0 }, M) :: any
-	local small = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	local small = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	self.Step = if small then 1 / 10 else 1 / 15
 	for _, data in rig.Mirrors or {} do
 		if small and not data.Main then

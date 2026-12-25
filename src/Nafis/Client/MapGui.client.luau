@@ -808,7 +808,7 @@ local function placeMini()
 		return
 	end
 	local inset = GuiService:GetGuiInset()
-	local compact = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	local compact = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	local box = HudDock.Layout(size.X, size.Y - inset.Y, compact).map
 	miniUiScale.Scale = box.w / (MINI_SIZE + BEZEL * 2)
 	miniHolder.Position = UDim2.fromOffset(box.x + box.w / 2, inset.Y + box.y + box.h / 2)
@@ -854,7 +854,7 @@ make("UIPadding", {
 make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = legend })
 -- The key scales down on short screens (placePanels) and folds up to its title: tap the title.
 -- Phones start folded so the map isn't covered.
-local TOUCH = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local TOUCH = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 local legendScale = make("UIScale", { Parent = legend })
 local legendOpen = not TOUCH
 local legendTitle = make("TextButton", {

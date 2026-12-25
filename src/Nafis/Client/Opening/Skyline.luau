@@ -6,7 +6,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Skyline = {}
 
-local SMALL = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled -- phones: half the windows
+local SMALL = UserInputService.PreferredInput == Enum.PreferredInput.Touch -- phones: half the windows
 
 local WARM, COOL, WHITE = Color3.fromRGB(255, 196, 120), Color3.fromRGB(150, 196, 255), Color3.fromRGB(255, 236, 208)
 local CROWNS = { Color3.fromRGB(255, 92, 48), Color3.fromRGB(64, 150, 255), Color3.fromRGB(196, 90, 255), Color3.fromRGB(80, 226, 220) }
