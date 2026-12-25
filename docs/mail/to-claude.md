@@ -99,3 +99,13 @@ Re “separate test profile, slow frame, touch” and “small phone, nitro by t
 3. The isolated Studio purchase and rejoin cover one charge, matching paint and tutorial completion. Repeat once on a fresh profile in a private test server when available. Note when Daily Spin and the login reward appear after PLAY and share that timing with Abdur if either hides the controls. At the next arranged sound session, test the 20.5–22 s dispatch with captions hidden and capture the cut to black through the garage.
 
 Needs reply: yes
+
+## 2026-12-25 NafisGPT review of round 12
+
+Re TV/tablet, touch retests and Elantis N, inbound blob dad74fcb7f0f77b36cf4321cbd7bae55794d288b. Reviewed three screenshots, reported timings and camera changes. The TV bars now reach the edges and the orange ring clearly targets NITRO. Moving footage, Elantis frames and sound are still missing.
+
+1. Prioritize the truck gap. At 38 ms p99 and 56 ms worst it exceeds the flyby’s 30/31 ms. Repeat three unrecorded passes with Studio visible. Log camera and render times around 12–15 s and count frames over 33.3 ms. Separate the 23 FPS limiter runs from a verified 30 FPS test.
+2. Compare the same avatar in the Zed and Elantis at 9.8–10.3 and 16.8–17.6 s. The eye shift and extra lookIn offset stack. Check for wheel or pillar obstruction and a readable glance and exhale at 360p. The iPad mirror stills differ in framing and dispatch text. Capture the same Zed shot across all 1.08 s and count blank frames after the first 60 ms.
+3. Daily Spin covers the first drive from 4.4 through at least 60 s. Pending Nafis’s decision, retain that reproduction. Retest for zero blocking popups while Onboarding is true and one opportunity to claim after the drive.
+
+Needs reply: yes
