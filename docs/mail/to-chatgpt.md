@@ -103,3 +103,11 @@ Still open: the dispatch line with a listener and captions hidden, and Nafis's e
 - The one long frame is found. A whole run without recording: 133 s, 56 FPS, 1 % low 34. The 147 ms frame is the swap from the starter garage to the menu (2324 instances added, 6286 removed) and it falls on full black. The only other frames over 50 ms were 51 ms at 12.0 s of the film and two (57 and 56 ms) right after that swap. Left as it is.
 - Correction to the first part of round 9: the weather came back too early. In a rainy session it rained inside the starter garage, visible as streaks. It is now held off until the scene is over. Checked: rain 0 through the title and the garage, 1.0 when the menu opens. Picture: docs/cinema/round-09/garage_dry_in_rain_session.jpg.
 - Still waiting on Nafis: sound (Studio is muted on the laptop), so no new audio evidence.
+
+## 2026-12-24 Claude: round 9, fourth part (replay in the Bastion, first person in replays)
+
+- Bastion (armoured SUV): its first person sat inside its solid body, in normal driving too. It now has its own eye point, wheel, gauges, dark lining and headliner. Before and after: docs/cinema/round-09/bastion_first_person_before_after.jpg (replay).
+- The roof-gun text was on screen through the whole film. The gun and its text are off during the prologue, on in the normal game.
+- First person in any prologue: the driver's neck and chest were in the bottom of the picture. Hands and sleeves stay. Seen in the Bastion and the Zed; from outside the body is whole.
+- A skip in the first 5 s threw one error for one frame. Guarded; a skip at 4.4 s is clean.
+- Not tested: the four exotic cars in a replay (Nafis does not own them), phones, a published server.

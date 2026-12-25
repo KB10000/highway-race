@@ -218,7 +218,7 @@ function Film.Run(ctx: any): any
 			g.part.CFrame = CFrame.new(P(g.s, g.x, 0.01 + high)) * CFrame.Angles(t * g.k * close, i, 0)
 		end
 		local beat = math.floor(t * (if ctx.steady then 1.2 else 3.4))
-		if beat ~= lastPulse and t < 5.35 then
+		if beat ~= lastPulse and t < 5.35 and pulse.Parent then -- (gone in the frame somebody skips)
 			lastPulse = beat
 			pulse.Color = ColorSequence.new(if beat % 2 == 0 then Color3.fromRGB(255, 26, 34) else Color3.fromRGB(30, 70, 255))
 			pulse.Parent.Position = P(zedS(W(t)) - 175, 0, 8)

@@ -34,6 +34,13 @@ for id, dash in DriverEyes.Bare do
 	DriverEyes.Eyes[id] = { At = Vector3.new(-1.45, 3.85, dash + 2.3), Pitch = -7 }
 end
 
+-- A car with nothing inside, but a shell closed at window height: the whole generic cabin stands on
+-- it (Wheel: where that goes), its paint covered from inside (Client/CarInterior: CabinFloor, CabinRoof).
+DriverEyes.Plain = {
+	Bastion = { Wheel = Vector3.new(-1.45, 1.75, 0.3), Skin = "Armored" },
+} :: { [string]: { Wheel: Vector3, Skin: string } }
+DriverEyes.Eyes.Bastion = { At = Vector3.new(-1.45, 4.95, 0.3), Pitch = -7 }
+
 -- Their painted shell and roof are closed solids: both run straight through the cabin at window
 -- height, over the dash. From the driver's eyes they are left out, with what one would then see
 -- through them; a floor, a front panel and a headliner (Client/CarInterior) stand in.
@@ -44,6 +51,11 @@ DriverEyes.BareHide = { "Body", "Roof", "BPillar", "Wheels", "Rims", "Brakes", "
 -- wheel 2.35 above and 1.75 ahead of it).
 function DriverEyes.WheelAt(car: Model): CFrame?
 	local id = car:GetAttribute("VehicleId")
+	local plain = if typeof(id) == "string" then DriverEyes.Plain[id] else nil
+	local road = plain and DriverEyes.Foot(car)
+	if plain and road then
+		return road * CFrame.new(plain.Wheel)
+	end
 	local dash = if typeof(id) == "string" then DriverEyes.Bare[id] else nil
 	local at = dash and DriverEyes.Foot(car)
 	if not dash or not at then
@@ -58,7 +70,8 @@ end
 local feet: { [string]: CFrame | false } = {}
 local function foot(id: string): CFrame | false
 	if feet[id] == nil then
-		local skin = CarBuilder.FindSkin({ "Vehicles", id })
+		local plain = DriverEyes.Plain[id]
+		local skin = CarBuilder.FindSkin({ "Vehicles", if plain then plain.Skin else id })
 		local shell = skin and skin:FindFirstChild("Body")
 		if skin and shell and shell:IsA("BasePart") then
 			local box, size = skin:GetBoundingBox()
@@ -91,10 +104,11 @@ end
 
 -- The cars whose shell is solid through the cabin: opened for the eyes inside, closed again outside.
 function DriverEyes.OpenShell(car: Model, inside: boolean)
-	if not DriverEyes.Bare[car:GetAttribute("VehicleId")] then
+	local id = car:GetAttribute("VehicleId")
+	if not DriverEyes.Bare[id] and not DriverEyes.Plain[id] then
 		return
 	end
-	for _, name in DriverEyes.BareHide do
+	for _, name in if DriverEyes.Bare[id] then DriverEyes.BareHide else {} do
 		local part = car:FindFirstChild(name)
 		if part and part:IsA("BasePart") then
 			part.LocalTransparencyModifier = if inside then 1 else 0

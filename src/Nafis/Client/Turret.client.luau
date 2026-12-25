@@ -238,7 +238,7 @@ RunService.RenderStepped:Connect(function()
 		end
 	end
 
-	local car = turretCar()
+	local car = if player:GetAttribute("Prologue") then nil else turretCar() -- (no gun, and no gun text, in the tutorial)
 	mySeatCar = car
 	gui.Enabled = car ~= nil
 	if not car then

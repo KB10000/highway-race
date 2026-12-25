@@ -89,7 +89,7 @@ local function setup(car: Model, seat: VehicleSeat, humanoid: Humanoid)
 	end
 	-- The K63 and RS3 already include a fitted dashboard, console, seats and steering wheel.
 	local id = car:GetAttribute("VehicleId")
-	if id == "MercK63Coupe" or id == "AvdiRS3" or (DriverEyes.Eyes[id] and not DriverEyes.Bare[id]) then
+	if id == "MercK63Coupe" or id == "AvdiRS3" or (DriverEyes.Eyes[id] and not DriverEyes.Bare[id] and not DriverEyes.Plain[id]) then
 		return
 	end
 	local template = findTemplate()
@@ -104,7 +104,7 @@ local function setup(car: Model, seat: VehicleSeat, humanoid: Humanoid)
 	local scale = if onDash then DriverEyes.BareScale else character:GetScale()
 	local interior = template:Clone()
 	interior:ScaleTo(scale)
-	if onDash then
+	if onDash and DriverEyes.Bare[id] then
 		for _, name in { "Dashboard", "Console", "ShifterBase", "ShifterStick", "ShifterKnob" } do
 			local part = interior:FindFirstChild(name)
 			if part then
@@ -116,12 +116,21 @@ local function setup(car: Model, seat: VehicleSeat, humanoid: Humanoid)
 	interior:PivotTo(onDash or seat.CFrame * CFrame.new(0, seat.Size.Y / 2, 0))
 
 	local foot, dash = DriverEyes.Foot(car), DriverEyes.Bare[id]
-	if onDash and foot and dash then
-		for name, box in {
+	local boxes: { [string]: { size: Vector3, at: Vector3 } } = {}
+	if DriverEyes.Plain[id] then
+		boxes = {
+			CabinFloor = { size = Vector3.new(6, 0.06, 9.6), at = Vector3.new(0, 4, 1.7) }, -- over the closed shell
+			CabinRoof = { size = Vector3.new(5, 0.06, 7.6), at = Vector3.new(0, 5.46, 3.2) },
+		}
+	elseif dash then
+		boxes = {
 			CabinFloor = { size = Vector3.new(6.2, 0.1, 6), at = Vector3.new(0, 0.95, dash + 1.6) },
 			CabinFront = { size = Vector3.new(6.2, 2.1, 0.1), at = Vector3.new(0, 1.95, dash - 0.4) }, -- under the dash
 			CabinRoof = { size = Vector3.new(5, 0.08, 3.4), at = Vector3.new(0, 4.42, dash + 2.4) },
-		} do
+		}
+	end
+	if onDash and foot then
+		for name, box in boxes do
 			local part = Instance.new("Part")
 			part.Name, part.Size, part.CFrame = name, box.size, foot * CFrame.new(box.at)
 			part.Color, part.Material = Color3.fromRGB(24, 24, 27), Enum.Material.Fabric

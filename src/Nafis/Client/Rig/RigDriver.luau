@@ -261,7 +261,7 @@ function RigDriver.new(car: Model, rig: any, character: Model): any
 		car = car, rig = rig, D = D, frame = frame, wheel = wheel, model = double, humanoid = humanoid, r15 = r15, scale = scale,
 		mood = { fear = 0, focus = 0, relief = 0, defeat = 0 }, now = {}, want = {}, clips = {}, face = {}, looking = nil,
 		t = math.random() * 10, blinkAt = 1, forward = 0, accel = 0, lateral = 0, pushV = 0, push = 0, swayV = 0, sway = 0, throttle = 0, brake = 0, handbrake = 0,
-		shifted = car:GetAttribute("ShiftedAt"), real = {}, headParts = {}, character = character, visible = true, shake = 0,
+		shifted = car:GetAttribute("ShiftedAt"), real = {}, headParts = {}, chest = {}, character = character, visible = true, shake = 0,
 	}, RigDriver)
 	for name in SPEED do
 		self.now[name] = 0
@@ -406,10 +406,17 @@ function RigDriver.new(car: Model, rig: any, character: Model): any
 				table.insert(self.headParts, handle)
 			else
 				weld.Part0 = part(torso)
+				table.insert(self.chest, handle)
 			end
 		end
 	end
 	table.insert(self.headParts, part("Head"))
+	for _, name in { "UpperTorso", "LowerTorso", "Torso" } do
+		local p = double:FindFirstChild(name)
+		if p and p:IsA("BasePart") then
+			table.insert(self.chest, p)
+		end
+	end
 	for _, d in part("Head"):GetChildren() do
 		if d:IsA("Decal") then
 			table.insert(self.headParts, d)
@@ -738,6 +745,9 @@ function RigDriver.Update(self: any, dt: number)
 	self.own = own
 	for _, p in self.headParts do
 		p.LocalTransparencyModifier = if own or not self.visible then 1 else 0
+	end
+	for _, p in self.chest do -- (nor a neck and a chest right under them)
+		p.LocalTransparencyModifier = if own then 1 else 0
 	end
 	for _, d in self.hidden do
 		d.LocalTransparencyModifier = 1
