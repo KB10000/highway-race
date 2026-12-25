@@ -219,8 +219,10 @@ skin("InteriorTrim",[[P_(math.cos(a)*(rimr(a)-.0125),math.sin(a)*(rimr(a)-.0125)
 cr=lambda r,n,m=32,cy=-.004:[P_(r*math.cos(q),cy+r*math.sin(q),n) for q in np.linspace(0,2*pi,m,False)]
 add_bm("Interior",loft([cr(.0545,-.0335),cr(.0590,-.027),cr(.0600,-.004)],True,False),False,50); add_bm("Trim",loft([cr(.0600,-.004),cr(.0588,.0030),cr(.0565,.0030)],False,False),False,30)
 add_bm("Interior",loft([cr(.0565,.0010),cr(.0560,.0062),cr(.0520,.0108),cr(.0420,.0150),cr(.0280,.0176),cr(.0120,.0186)],False,True),False,60)
-OC=lambda x0,r,n:[P_(x0+r*math.cos(q),-.002+r*math.sin(q),n) for q in np.linspace(pi/8,2*pi+pi/8,8,False)]   # our own mark: three linked octagons
-for x0,n0 in ((-.0130,.0180),(0,.0188),(.0130,.0180)): skin("Chrome",[OC(x0,.0098,n0),OC(x0,.0092,n0+.0016),OC(x0,.0076,n0+.0016),OC(x0,.0070,n0)],lambda c:N_,30,True)
+# mark on the wheel: five linked rings in a row (Abdur 2026-12-25), lying on the curved hub
+dome=lambda x,y:float(np.interp(math.hypot(x,y+.004),[0,.012,.028,.042,.052],[.0186,.0186,.0176,.0150,.0108]))
+def OC(x0,r,h): return [P_(x,y,dome(x,y)+h) for x,y in ((x0+r*math.cos(q),-.002+r*math.sin(q)) for q in np.linspace(0,2*pi,18,False))]
+for i_ in range(5): x0=(i_-2)*.0128; n0=.0003+.0009*(i_%2); skin("Chrome",[OC(x0,.0088,n0-.0012),OC(x0,.0083,n0+.0013),OC(x0,.0069,n0+.0013),OC(x0,.0064,n0-.0012)],lambda c:N_,30,True)
 for s in (1,-1):
     pod=[(.0600,.0200),(.082,.0215),(.110,.0195),(.1290,.0150),(.1370,.0040),(.1340,-.0120),(.1200,-.0230),(.0960,-.0270),(.0740,-.0290),(.0585,-.0240)]; pd_=spl(pod+[pod[0]],30)[:-1]; cc_=(.098,-.004); sh=lambda k,n:[P_(s*(cc_[0]+(x-cc_[0])*k),cc_[1]+(y-cc_[1])*k,n) for x,y in pd_]
     add_bm("InteriorTrim",loft([sh(1,-.022),sh(1,-.0030),sh(.965,.0006),sh(.925,.0006)]),False,40)

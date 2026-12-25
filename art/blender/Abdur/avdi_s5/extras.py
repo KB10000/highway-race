@@ -5,7 +5,7 @@ def _tree(*parts):
     return BVHTree.FromPolygons(V,F)
 _bt=_tree("Body")
 def surf(o,d,l): h=_bt.ray_cast(Vector(o),Vector(d)); n=h[1] if h[1].dot(Vector(d))<0 else -h[1]; return h[0]+n*l
-def ringline(part,O,f,w=.0013,l=.0010):
+def ringline(part,O,f,w=.0022,l=.0010):
     """fine shut line that follows the paint. O = outline in chart units, f(a,b,l) = point on the skin"""
     P=[np.array(p) for p in O]; n=len(P); c=sum(P)/n; R=[]
     for i in range(n):
@@ -60,12 +60,7 @@ for s in (1,-1):
         a=yb_(_bt,s*x,.7680); b=yb_(_tl,s*x,.7825) or yb_(_tl,s*x,.785)
         if a and b: R.append([(s*x,a-.0012,.7680),(s*x,b-.0030,.7815)])
     if len(R)>1: tag("p_bumperR"); skin("Trim",R,lambda c:Vector((0,1,0)),60); tag("extras")
-d=PD["reflR"]; acc=np.zeros((len(d["v"]),3)); o=0; F=[]
-for i,t in enumerate(d["f"]):
-    for j in t: acc[j]+=np.array(d["n"][o]); o+=1
-    if i<2*d["nsurf"]: F.append(t)
-acc/=np.linalg.norm(acc,axis=1)[:,None]+1e-9; tag("p_reflR"); v=np.array(d["v"])
-ms["Accents"].add([tuple(p) for p in v-acc*.0025],[tuple(acc[j]) for t in F for j in t],[tuple(t) for t in F],False); tag("extras")
+# (the red bed behind the bumper reflectors is made in bed.py)
 #---- slim rubber line along the foot of the outer tail lamp: hides the stepped edge between lens and bumper
 tag("p_bumperR"); T2=_tree("Body","TailLens")
 def foot(x):      # lowest height where the lens is what you see from behind

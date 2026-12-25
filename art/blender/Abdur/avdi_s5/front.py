@@ -62,14 +62,14 @@ def mark(cz,y,r,s=1):
 MZ=.5965; MR=.0400
 q=MR*.93; p=1.36*MR; k=.4142*q; zc=q+k-p/2       # carrier: one dark outline around the three links
 T_=[(-p-q,k),(-p-k,q),(-p+k,q),(-p/2,zc),(-k,q),(k,q),(p/2,zc),(p-k,q),(p+k,q),(p+q,k)]; O_=T_+[(x,-z) for x,z in T_[::-1]]
-bm=BM(); f=[bm.verts.new((x,-2.2880,MZ+z)) for x,z in O_]; g=[bm.verts.new((x,-2.2560,MZ+z)) for x,z in O_]; n=len(O_)
+bm=BM(); f=[bm.verts.new((x,-2.2760,MZ+z)) for x,z in O_]; g=[bm.verts.new((x,-2.2560,MZ+z)) for x,z in O_]; n=len(O_)
 for i in range(n): bm.faces.new([f[i],f[(i+1)%n],g[(i+1)%n],g[i]])
 for t in _tess([[Vector((x,z,0)) for x,z in O_]]): bm.faces.new([f[i] for i in t])
 bm.normal_update(); t=[q for q in bm.faces if abs(q.normal.y)>.9]; t[0].normal.y>0 and [q.normal_flip() for q in t]; w=[q for q in bm.faces if abs(q.normal.y)<.5]; w[1].normal.z<0 and [q.normal_flip() for q in w]; add_bm("GrilleMesh",bm,False,30)
-mark(MZ,-2.2925,MR)
+mark(MZ,-2.2805,MR)
 # camera under the mark
-h0,h1=BL[2][0]+.0130,BL[1][0]-.0132; add_bm("Trim",loft([[(x,-2.2840,z0_) ,(x,-2.2500,z0_),(x,-2.2500,h1),(x,-2.2840,h1)] for x,z0_ in ((-.034,h1-.012),(-.022,h0),(.022,h0),(.034,h1-.012))]),False,30)
-add_bm("Trim",lathe((0,-2.2840,(h0+h1)/2),(0,-1,0),[(.0115,0),(.0115,.0030),(.0095,.0042),(.0072,.0030)],16),False,35); add_bm("Screens",lathe((0,-2.2840,(h0+h1)/2),(0,-1,0),[(.0072,.0030),(.0040,.0044),(0,.0048)],14),False,50)
+h0,h1=BL[2][0]+.0130,BL[1][0]-.0132; add_bm("Trim",loft([[(x,-2.2740,z0_) ,(x,-2.2500,z0_),(x,-2.2500,h1),(x,-2.2740,h1)] for x,z0_ in ((-.034,h1-.012),(-.022,h0),(.022,h0),(.034,h1-.012))]),False,30)
+add_bm("Trim",lathe((0,-2.2740,(h0+h1)/2),(0,-1,0),[(.0115,0),(.0115,.0030),(.0095,.0042),(.0072,.0030)],16),False,35); add_bm("Screens",lathe((0,-2.2740,(h0+h1)/2),(0,-1,0),[(.0072,.0030),(.0040,.0044),(0,.0048)],14),False,50)
 # red tag, blank, on the third blade
 def tagbox(x0,z,y,s=1):
     bm=BM(); q=[(-.030,-.0085),(.022,-.0085),(.030,.0080),(-.022,.0080)]; f=[bm.verts.new((x0+a,y-.0014,z+b)) for a,b in q]; g=[bm.verts.new((x0+a*1.0,y+.0100,z+b)) for a,b in q]; bm.faces.new(f)

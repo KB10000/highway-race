@@ -19,11 +19,11 @@ local P = { -- colour, material, transparency, reflectance
 local OFF_RED = { R(120, 10, 12), M.SmoothPlastic, 0, 0.1 }
 -- mesh name without its corner or side -> the look it takes
 local LOOK = { Door = "Body", Hatch = "Body", Mirror = "Body", DoorDark = "Trim", DoorShell = "Trim", HatchInner = "Trim", HatchDark = "Trim", HatchChrome = "Chrome", HatchLens = "RedLens", HatchAccent = "Accents",
-	DoorTrim = "DoorCards", DoorDetail = "InteriorTrim", DoorAccent = "Accents", GlassDoor = "Glass", MirrorGlass = "Chrome", AmbientDoor = "Ambient",
+	DoorTrim = "DoorCards", DoorDetail = "InteriorTrim", DoorAccent = "Accents", GlassDoor = "Glass", MirrorGlass = "Chrome", MirrorShell = "Trim", AmbientDoor = "Ambient",
 	SteeringWheel = "Interior", SteeringWheelDark = "Trim", SteeringWheelMetal = "InteriorTrim", SteeringWheelAccent = "Accents", NitroButton = "Accents",
 	Shifter = "Interior", ShifterDark = "Trim", ShifterMetal = "InteriorTrim", ShifterAccent = "Accents", HatchLining = "Interior", HatchMetal = "InteriorTrim", RearDoors = "Body", Diffuser = "Trim", TailLens = "RedLens", HandbrakeDark = "Trim", HandbrakeMetal = "InteriorTrim",
 	PedalClutch = "InteriorTrim", PedalClutchDark = "Trim", PedalBrake = "InteriorTrim", PedalBrakeDark = "Trim", PedalThrottle = "InteriorTrim", PedalThrottleDark = "Trim",
-	Tyre = "Wheels", Rim = "Rims", Brake = "Brakes", Caliper = "Calipers" }
+	Tyre = "Wheels", Rim = "Rims", Brake = "Brakes", Caliper = "Calipers", GlassRear = "Glass" }
 P.RedLens = { R(150, 8, 12), M.SmoothPlastic, 0.45, 0.08 }
 P.DRL = { R(240, 244, 255), M.Neon, 0, 0 }
 P.LowBeam, P.HighBeam, P.MirrorSignal = { R(60, 66, 74), M.SmoothPlastic, 0, 0.3 }, { R(60, 66, 74), M.SmoothPlastic, 0, 0.3 }, { R(205, 200, 192), M.SmoothPlastic, 0, 0.1 }
@@ -35,7 +35,7 @@ new.Name = "AvdiS5"
 new:SetAttribute("StudsPerMetre", 4)
 new:SetAttribute("RealSize", true)
 for k, v in old:GetAttributes() do if k ~= "RBX_ReimportId" and k ~= "SourceModelId" then new:SetAttribute(k, v) end end
-new:SetAttribute("ModelRevision", "AvdiS5-v3rig-20261225")
+new:SetAttribute("ModelRevision", "AvdiS5-v4rig-20261225")
 new:SetAttribute("Rig", "AvdiS5")
 local tyres, meshes = {}, 0
 for _, d in IMPORTED:GetDescendants() do
@@ -50,14 +50,16 @@ for _, d in IMPORTED:GetDescendants() do
 		if base == "Tyre" then tyres[corner] = d end
 		if base == "Body" then d:SetAttribute("CarRig", "AvdiS5"); d:AddTag("RigShell") end
 		-- keep the looks the live car has now
-		local was = old:FindFirstChild(LOOK[base] or base)
+		-- (its "Glass" was only an unseen marker, so glass follows GlassRear)
+		local look = LOOK[base] or base
+		local was = old:FindFirstChild(if look == "Glass" then "GlassRear" else look)
 		if (LOOK[base] or base) == "Body" or base == "Roof" or (LOOK[base] or base) == "Glass" or base == "RearGlass" then if was then d.Color, d.Material, d.Transparency, d.Reflectance = was.Color, was.Material, was.Transparency, was.Reflectance end end
 		if base == "RearGlass" then d.DoubleSided = true end -- seen from below with the lid open
 		meshes += 1
 		d.Parent = new
 	end
 end
-assert(meshes == 86, "expected 86 meshes, got " .. meshes)
+assert(meshes == 87, "expected 87 meshes, got " .. meshes)
 for _, k in { "FL", "FR", "RL", "RR" } do assert(tyres[k], "missing tyre " .. k) end
 assert(tyres.FL.Position.Z < tyres.RL.Position.Z - 10 and tyres.FL.Position.X < tyres.FR.Position.X, "nose must face -Z, driver on -X")
 -- the two live displays: thin plates a hair in front of the glass
@@ -69,16 +71,14 @@ for name, d in { ClusterDisplay = { Vector3.new(-1.464, 3.722, -2.459), Vector3.
 	p.CFrame = origin * CFrame.lookAt(d[1], d[1] + d[2])
 	p.Parent = new
 end
--- The game seats the driver at the middle of "Glass" and measures headroom under "Roof": two small unseen
--- markers do that here, and the big pane is called GlassRear (known to CarCamera). Then the number plate.
-new.Glass.Name = "GlassRear"
+-- The game measures headroom under "Roof": a small unseen marker does that here. Then the number plate.
+assert(new:FindFirstChild("GlassRear"), "old export: the glass is not split")
 local function extra(name, size, cf, t)
 	local p = Instance.new("Part")
 	p.Name, p.Size, p.CFrame, p.Transparency, p.CastShadow, p.CanCollide, p.Material = name, size, origin * cf, t, false, false, M.SmoothPlastic
 	p.Parent = new
 	return p
 end
-extra("Glass", Vector3.one * 0.05, CFrame.new(0, 5.3, 0.08), 1)
 extra("Roof", Vector3.one * 0.05, CFrame.new(0, 5.125, 0.6), 1)
 local out = Vector3.new(0, 0.304, 0.953).Unit
 local spot = Vector3.new(0, 2.964, 9.3464) + out * 0.012
@@ -95,7 +95,8 @@ local CH = game:GetService("ChangeHistoryService")
 local id = CH:TryBeginRecording("Replace Avdi S5")
 local pv = old:GetPivot()
 local OC = assert(game.ServerStorage:FindFirstChild("OldCarSkins"), "no OldCarSkins folder")
-old.Name = "AvdiS5_v2_before_rig"
+assert(not OC:FindFirstChild("AvdiS5_v3_first_rig"), "backup already there")
+old.Name = "AvdiS5_v3_first_rig"
 old.Parent = OC
 new.Parent = V
 -- pivot on the ground, midway between the axles; stand on the old spot

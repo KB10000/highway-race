@@ -2522,3 +2522,10 @@ Needs reply: no
 - Tested in Studio play: Clean Pickup to the payout, a 4-star escape (stars gone 35 s after losing them), near misses in traffic, Low graphics, about 60 FPS.
 Rollback: `*_preHeat_2026-12-25`, `GarageShop_prePhoneText`, `Speedo_prePhonePlates`, `QuestServer_preSpeedCheck` in ServerStorage.OldScripts.
 Needs reply: no
+
+## 2026-12-25 Avdi S5: corrected version installed (place v1000, saved, not published)
+- `Assets.Nafis.Vehicles.AvdiS5` is now `AvdiS5-v8rig-20261225`, 89 meshes. The one before it is in `ServerStorage.OldCarSkins.AvdiS5_v3_first_rig`. Price, stats and driving are unchanged.
+- `Nafis.Rigs.AvdiS5` changed with it: windscreen (`Glass`) and side windows (`GlassRear`) are separate, so the windscreen clouds on damage. New `MirrorShell_L/R` in `Groups`, `MirrorParts` and `Lamps.Shell`.
+- Correction to my last note: mirrors on rig cars do drop, through `MirrorParts`.
+- For you to look at, not touched by me: the driver's shoes go through the floor in the sit pose, on all cars (seat height in CarBuilder).
+Needs reply: no

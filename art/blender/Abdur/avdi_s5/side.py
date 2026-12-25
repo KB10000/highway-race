@@ -68,7 +68,7 @@ def patch(part,P,l,rim=.45,nn=5,e=0.):
 tag("d_front"); patch("Trim",([(529,314.9),(560,314.1),(591.3,313.3)],[(543,327.0),(566,326.9),(589.4,326.8)]),.0034,e=.0020); 
 def patch2(part,P,l0,l1): R=[[tuple(onside(*a,l0)),tuple(onside(*a,l1)),tuple(onside(*b,l1)),tuple(onside(*b,l0))] for a,b in zip(*P)]; add_bm(part,loft(R),True,30)
 patch2("Accents",([(536,317.6),(558,317.4),(580,317.2)],[(546,325.0),(562,324.9),(574,324.8)]),.0036,.0056)
-tag("d_doorside"); patch("Trim",([(594.6,314.7),(622,314.5),(636,316.0),(652,322.6)],[(592.8,326.8),(618,326.7),(634,326.2),(650,325.0)]),.0034)
+tag("d_doorside"); patch("Trim",([(598.0,314.7),(622,314.5),(636,316.0),(652,322.6)],[(596.2,326.8),(618,326.7),(634,326.2),(650,325.0)]),.0034)
 for q in ((601,611),(614,624),(627,634.5)): patch2("Accents" if False else "GrilleMesh",([(q[0],318.2),(q[1],318.2+(.4 if q[1]>630 else 0))],[(q[0]-1.5,323.8),(q[1]-1.5,323.6)]),.0036,.0052)
 # cowl under the glass edge and two wipers lying on the glass
 tag("d_top"); gz=lambda x,y:(SKIN.ray_cast(Vector((x,y,3)),Vector((0,0,-1)))[0] or Vector((0,0,.95))).z

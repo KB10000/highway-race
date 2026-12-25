@@ -4,13 +4,14 @@ try:
     import bpy,bmesh
     KP=R+"/art/blender/Abdur/build_vehicle_batch_v5.py"; b={"__name__":"batch","__file__":KP}; src=open(KP,encoding="utf-8").read().rstrip(); assert src.endswith("\nmain()"); exec(compile(src[:-6],KP,"exec"),b)   # functions only
     ID="AvdiS5"; out=W+"/export"; os.makedirs(out,exist_ok=True)
-    b["CARS"][ID]=("s5","Avdi S5",9); b["LOD0_MAX"]=134000
+    b["CARS"][ID]=("s5","Avdi S5",9); b["LOD0_MAX"]=134800
     spec=dict(NAME="s5",L=4.75,W=1.843,H=1.390,WB=2.825,TRACK_F=1.536,TRACK_R=1.552,TYRE_R=.352)
     bpy.ops.wm.open_mainfile(filepath=W+"/s5_rig.blend"); D=bpy.data.objects
     for o in list(D):
         if o.type!="MESH": D.remove(o,do_unlink=True)
     log.write(str([o.name for o in D])+"\n")
     for o,n in (("LampCover","Lens"),): D[o].name=n; D[n].data.name=n
+    exec(open(W+"/weld.py",encoding="utf-8").read()); [weld(o,log) for o in D if o.type=="MESH"]
     for o in D:
         bm=bmesh.new(); bm.from_mesh(o.data); bad=[f for f in bm.faces if f.calc_area()<3e-9]; bmesh.ops.delete(bm,geom=bad,context="FACES")
         bmesh.ops.delete(bm,geom=[v for v in bm.verts if not v.link_faces],context="VERTS"); bm.to_mesh(o.data); bm.free()

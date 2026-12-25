@@ -67,7 +67,7 @@ for n in PD: tag("p_"+n); addpanel(n,PD[n],ms[PD[n]["part"]])
 tag()
 if "seam" in A: exec(open(D+"/seamblend.py").read()); say("seamblend",*seamblend(ms["Body"],R=.03,DOT=.95))
 WHL=((-1.4125,.352),(1.4125,.352))
-for f in("detkit","details","front","rear","side","quarter","wheels","cabin","extras","trimin","liner","unweave"):
+for f in("detkit","details","front","rear","side","quarter","wheels","cabin","extras","bed","underlens","trimin","liner","unweave"):
     if os.path.exists(f"{D}/{f}.py") and "no"+f not in A: tag(f); exec(open(f"{D}/{f}.py").read()); tag()
 tot=0
 for k,m in ms.items():

@@ -60,6 +60,7 @@ return {
 			"Mirror_L",
 			"MirrorGlass_L",
 			"MirrorSignal_L",
+			"MirrorShell_L",
 			"AmbientDoor_L",
 		},
 		Door_R = {
@@ -72,6 +73,7 @@ return {
 			"Mirror_R",
 			"MirrorGlass_R",
 			"MirrorSignal_R",
+			"MirrorShell_R",
 			"AmbientDoor_R",
 		},
 		Hatch = {
@@ -121,12 +123,12 @@ return {
 	Looks = {
 		Headlights = { "DRL", "LowBeam", "HighBeam" },
 		Rims = { "Rim_FL", "Rim_FR", "Rim_RL", "Rim_RR" },
-		Tint = { "GlassRear", "GlassDoor_L", "GlassDoor_R", "RearGlass" },
+		Tint = { "Glass", "GlassRear", "GlassDoor_L", "GlassDoor_R", "RearGlass" },
 		Interior = { "Seats", "DoorCards", "DoorTrim_L", "DoorTrim_R" },
 	},
 	MirrorParts = {
-		{ "Mirror_L", "MirrorGlass_L", "MirrorSignal_L" },
-		{ "Mirror_R", "MirrorGlass_R", "MirrorSignal_R" },
+		{ "Mirror_L", "MirrorGlass_L", "MirrorSignal_L", "MirrorShell_L" },
+		{ "Mirror_R", "MirrorGlass_R", "MirrorSignal_R", "MirrorShell_R" },
 	},
 
 	Lamps = {
@@ -176,10 +178,10 @@ return {
 		},
 	},
 
-	-- The big pane is called GlassRear: the game seats the driver at the middle of "Glass", which is
-	-- a small unseen marker over the driver's seat in this car.
+	-- Glass is the windscreen with the roof glass: its middle sits over the driver's seat, which is where
+	-- the game seats the driver. GlassRear holds the side windows behind the doors.
 	Driver = {
-		Glass = { "GlassRear", "GlassDoor_L", "GlassDoor_R" },
+		Glass = { "Glass", "GlassRear", "GlassDoor_L", "GlassDoor_R" },
 		Shell = {
 			"Body",
 			"Trim",

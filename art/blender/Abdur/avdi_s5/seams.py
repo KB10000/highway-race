@@ -1,6 +1,6 @@
 # seams.py (exec'd by asm.py after lidfix): brings both sides of every body seam to one even gap
 from collections import defaultdict
-def evenseams(names,skip=(),GAP=.003,MAX=.0150,END=.0175,rounds=6):
+def evenseams(names,skip=(),GAP=.005,MAX=.0150,END=.0175,rounds=6):
     E={};V={};KEY={};FL={}
     for n in names:
         d=PD[n]; v=np.array(d["v"],float); ns=2*d["nsurf"]; key=[tuple(np.round(p,5)) for p in v]; cnt=defaultdict(int); tri=d["f"][:d.get("_ns",ns)]

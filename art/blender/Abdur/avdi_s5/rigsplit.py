@@ -16,6 +16,9 @@ def where(o,t,b):
     cy=(b[1][0]+b[1][1])/2; s=side(b); w=b[0][1]-b[0][0]; cz=(b[2][0]+b[2][1])/2
     if t in("p_doorF","p_glassF","d_handle"): return {"Body":"Door_"+s,"Glass":"GlassDoor_"+s}.get(o,"DoorDark_"+s)
     if t in("p_doorR","d_handleR") and o=="Body": return "RearDoors"
+    if t=="d_mirror" and o not in("Mirrors","MirrorGlass","Amber"):
+        if "mlist" in A and s=="L": print("MIR",o,[tuple(round(q,3) for q in e) for e in b])
+        if b[0][1]*(1 if s=="L" else -1)>.99 or -b[0][0]>.99: return "MirrorShell_"+s     # goes with the housing when it snaps off; arm and foot stay on the door
     if t in("d_mirror","d_mirrorglass"): return {"Mirrors":"Mirror_","MirrorGlass":"MirrorGlass_","Amber":"MirrorSignal_"}.get(o,"DoorDark_")+s
     if t in("p_dloT","d_doorside","d_quarter") and b[2][0]>.85 and b[1][1]<YF+.001: return o
     if t in("p_dloT","d_doorside","d_quarter") and cy<YS(cz) and b[1][1]<.45: return "DoorDark_"+s
@@ -41,6 +44,7 @@ def where(o,t,b):
         n=dict(wheel="SteeringWheel",shifter="Shifter")[t]; k={"Interior":"","Accents":"Accent","InteriorTrim":"Metal","Chrome":"Metal"}.get(o,"Dark"); return n+k
     if t in("pedalB","pedalT"): return dict(pedalB="PedalBrake",pedalT="PedalThrottle")[t]+("" if o=="InteriorTrim" else "Dark")
     if o=="Roof": return "Body"
+    if o=="Glass" and abs(b[0][0]+b[0][1])>.2: return "GlassRear"      # side windows behind the doors; windscreen and roof glass stay "Glass" (the part that cracks)
     return o
 def islands(me):
     par={}
@@ -101,6 +105,8 @@ if os.path.exists(D+"/rigparts.py") and "bare" not in A: exec(open(D+"/rigparts.
 for n in NEW:
     if "Dark" in n: NEW[n][1]=MATS["Trim"]
     elif "Metal" in n and n!="Metal" or "Detail" in n: NEW[n][1]=MATS["InteriorTrim"]
+# The game seats the driver at the middle of Glass: a 2 mm speck hidden between roof and lining stretches its box back so the middle is y .02
+NEW["Glass"][0].append([(Vector(c),Vector((0,0,1))) for c in ((.250,.9565,1.349),(.252,.9565,1.349),(.251,.9545,1.349))])
 for o in [o for o in ob if o.type=="MESH"]: bpy.data.objects.remove(o,do_unlink=True)
 tot=0
 for n,(ps,mt) in sorted(NEW.items()):

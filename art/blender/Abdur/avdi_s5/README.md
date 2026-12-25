@@ -1,4 +1,5 @@
 # Avdi S5 rebuild (2026-12-25)
 Scripts that build the car headless in Blender 5.3 (`BLENDER=path ./bl.sh asm.py`), split it for the rig (`rigsplit.py`), export it (`finalrig.py`) and install it in Studio after Import 3D (`replace_s5_rig.luau`). `Rigs_AvdiS5.luau` is the settings script at `ReplicatedStorage.Nafis.Rigs.AvdiS5`.
-The measured reference, its caches and the FBX are not in the repo: the reference is for measuring only. 133,435 triangles, 86 meshes, 4 studs per metre.
+The measured reference, its caches and the FBX are not in the repo: the reference is for measuring only. 134,381 triangles, 89 meshes, 4 studs per metre.
 Two unseen marker parts, `Glass` and `Roof`, tell the game where the driver sits and how much headroom there is; the visible pane is `GlassRear`.
+Added with the version now in the game (`AvdiS5-v8rig-20261225`): `bed.py` and `underlens.py` (dark or red beds behind the lamp lenses, so no paint shows through), `weld.py` (closes hairline cracks before export), `nancheck.py` (stops on broken numbers in a mesh). The steering wheel carries five linked rings. `MirrorShell_L/R` is the dark underside of each mirror, so the whole mirror comes off in a crash.
