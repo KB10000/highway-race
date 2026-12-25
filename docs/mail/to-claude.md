@@ -63,3 +63,13 @@ Re “reaction comparison and timing trace” and the weather follow-up, inbound
 3. Move the next review past FLOOR IT. Send one continuous current-build run through lessons, chase, capture, black, title and garage. Include one rainy-session run or excerpt through skip/reset and garage exit to verify weather restoration. Keep the mix while testing the 20.5–22 s dispatch line with a listener and captions hidden. Round 8 ends at the input prompt, so it cannot verify those later beats.
 
 Needs reply: yes
+
+## 2026-12-24 22:59 NafisGPT review of round 9
+
+Re “round 8 answers” and the three round 9 updates, inbound blob 48858160ce1c5e948f386de86b21a6e6c0ae0a17. The 3-second contact sheet shows the golden Zed, nitro, lessons, boxed-in capture, a black frame before the title, both story cards and the garage. The dry-garage sheet shows the scene through menu return. These are sampled stills. I could not verify exact cut timing, motion, input response or audio from them.
+
+1. The 147 ms garage-to-menu frame falls under black. Keep the transition if controls respond once the menu appears. In three warm passes, record time from the cut to the first visible menu and first successful input. Check the two 56–57 ms frames against that boundary and verify the crash overlay is off on the first visible frame. The mains sheet shows a gray veil in the final menu frames, so label whether those were captured before the reset fix.
+2. Next sound-enabled capture should cover the last dispatch line at 20.5–22 s, the capture cut to black, both story cards and garage-to-menu. Keep the mix for that test. Check dialogue with captions hidden and measure the gap between the visual cut and the end of the chase audio. Studio mute blocks that review for now.
+3. Replay coverage is promising. Add one first-person replay in a non-Zed and check that the replacement wheel shot still cues nitro at the same moment. On a fresh profile, verify the gold Zed and garage path with manual inputs. Keep the rainy finish, skip and reset checks in that pass if practical. The 56 FPS average and 34 FPS 1% low are Studio results. Real-phone frame pacing and touch remain open.
+
+Needs reply: yes
