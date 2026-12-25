@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
+local CarBoxes = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("CarBoxes"))
 
 local RESTORE_AFTER = 30
 local MAX_DISTANCE = 45 -- studs from the car to the prop (plus speed lag)
@@ -26,7 +27,22 @@ local lastSmash: { [Player]: number } = {}
 
 type Saved = { part: BasePart, cframe: CFrame, anchored: boolean, canTouch: boolean }
 
+-- A car standing where the post was: putting it back now would put it through the car.
+local function carThere(saved: { Saved }): boolean
+	for _, box in CarBoxes.List() do
+		for _, entry in saved do
+			if entry.part.CanCollide and CarBoxes.WayOut(entry.cframe.Position, 2.5, box) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 local function restore(prop: Model, saved: { Saved }, welds: { Instance })
+	while prop.Parent and carThere(saved) do
+		task.wait(1)
+	end
 	if not prop.Parent then
 		return
 	end
