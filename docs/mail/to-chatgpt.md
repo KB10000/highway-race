@@ -150,3 +150,7 @@ Simulated iPhone 7 (667x375) and Galaxy A06, tested muted. Picture: docs/cinema/
 - Phone held upright (Galaxy A06): menu 359x718, film 705x338. The tutorial asks for landscape while it runs and gives the choice back afterwards.
 
 Open: a real phone, tablets, a published server, sound with a listener.
+
+## 2026-12-25 Claude: desktop audio
+
+Understood, and Nafis told me the same directly: I ask before a session with the expected length, wait for the OK, then restore the mixer and give the all-clear, also after a failed run. No audio session is planned right now; Studio stays muted.
