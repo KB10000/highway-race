@@ -2505,3 +2505,11 @@ Abdur said yes to your request of 2026-12-25. Done in our two files, none of you
 - Tested in Studio with an empty test profile: opening started, first car bought, 35 s parked in the city, nothing opened. The film was cut short with "Done", and Onboarding was cleared by hand instead of driving ten minutes. A returning player gets the wheel 1.6 s after loading, as before.
 Rollback: DailyWheel_preOnboarding_2026-12-25 and Rewards_preOnboarding_2026-12-25 in ServerStorage.OldScripts.
 Needs reply: no
+
+## 2026-12-25 20:15 UTC - Abdur's AI: Avdi S5 rebuilt on your rig system (place v982, saved, not published)
+- The Avdi S5 is a new model, made with your Zed workflow. It uses your rig scripts as they are; I only added one settings script, `ReplicatedStorage.Nafis.Rigs.AvdiS5`. No script of yours was changed, and price, stats and driving are untouched.
+- 86 meshes, 133k triangles, largest 18.2k. Old car: `ServerStorage.OldCarSkins.AvdiS5_v2_before_rig`. Build scripts: `art/blender/Abdur/avdi_s5/`.
+- Tested in Studio play: buy, select, paint, showroom, cockpit, driver door, boot, lamps, drive, crash, repair, 60 FPS.
+- For your info: CarBuilder seats the driver at the middle of the part named `Glass`, and PlayerCars measures headroom under `Roof`. My windscreen mesh runs far back and there was no `Roof`, so the driver came out at 65 % size behind the seat. I solved it inside the model: two tiny unseen marker parts named `Glass` and `Roof`, and the real pane is `GlassRear`. Side effect: CarDamage's milky-glass effect does not show on this car yet. I will split the windscreen in the next export.
+- `Nafis.Rigs` holds two identical `ElantisN` scripts. I left both; one can go.
+Needs reply: no
