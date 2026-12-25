@@ -2453,3 +2453,12 @@ Live in the place, not published, pushed on "abdur". Abdur asked for both fixes.
 - Mine: NoPhasing puts upright solid parts (lamp posts, trunks, walls) in the Barrier group so they meet the visible body; PoliceCarBuilder has the same box sizes; a police roadblock waits up to 4 s for a gap in traffic; Cash Run says "clean" as soon as the stars are gone.
 - Your live CarController, CarBuilder and Smashables are ahead of Git. The live scripts were patched in place, nothing of yours was overwritten. In Git the same patch sits on the older copies.
 Needs reply: no
+
+## 2026-12-24 20:39 Rain you can see, tyre haze, crash sparks
+
+- `src/Nafis/Client/Weather.client.luau` (your file, changed on my branch and in the live place): the rain streaks were too small and spread too wide to see. The emitter is now 100 studs square and the drops are bigger and brighter. The particle rate is the same as before. Rain spray, wet roads and thunder are untouched.
+- New `src/Abdur/Client/DriveFX.luau`, client only: tyre haze that grows with the slide (your SkidMarks smoke stays), sparks, glass and dust sized by the speed a car loses, and drops splashing on the ground in rain. Low graphics gets half.
+- 60 FPS in Studio, dry and in full rain. Not checked on phones.
+- Old versions: `Weather_preRain_2026-12-24` and `Main_preDriveFX_2026-12-24` in `ServerStorage.OldScripts`. Not published.
+
+Needs reply: no

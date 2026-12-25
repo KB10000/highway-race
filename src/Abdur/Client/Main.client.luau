@@ -14,6 +14,7 @@ local MysteryBox = require(script.Parent.MysteryBox)
 local PaintFX = require(script.Parent.PaintFX)
 local Abilities = require(script.Parent.Abilities)
 local BoostFX = require(script.Parent.BoostFX)
+local DriveFX = require(script.Parent.DriveFX)
 local Events = require(script.Parent.Events)
 local PoliceLights = require(script.Parent.PoliceLights)
 local PoliceRadar = require(script.Parent.PoliceRadar)
@@ -46,6 +47,7 @@ MysteryBox.Start() -- car spins by rarity (BOX button, B key)
 PaintFX.Start() -- animated rare paints (chameleon, galaxy, glow, void, rainbow) on every car
 Abilities.Start() -- Calamity car abilities (F / Y / touch)
 BoostFX.Start() -- nitro speed lines + camera hum
+DriveFX.Start() -- tyre haze, hit sparks / glass / dust, rain drops on the ground
 Events.Start() -- SWAT / city alert / army / alien invasion banners, purple sky, tractor beam
 Rewards.Start()
 Unstick.Start() -- "Stuck? Press R" when the car is wedged or tipped over
