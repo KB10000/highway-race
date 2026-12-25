@@ -296,7 +296,7 @@ function Film.Run(ctx: any): any
 	-- Their light finds the driver's face; the mirror; the road again.
 	film:Shot(17.85, function(u)
 		-- (low, through the ring of the wheel: under a fringe or a brim this is where the face is)
-		return { eye = ctx.lookIn(-0.96 - 0.04 * u, 3.5, -0.62), look = cabin(-1.42, 3.78, 0.72), fov = 62 - 5 * u, shake = 0.03, sun = 18, amb = 3.4, hour = 5, tint = 0.6 }
+		return { eye = ctx.lookIn(-0.96 - 0.04 * u, 3.5, -0.62), look = ctx.atFace(-1.42, 3.78, 0.72), fov = 62 - 5 * u, shake = 0.03, sun = 18, amb = 3.4, hour = 5, tint = 0.6 }
 	end, { inside = true, face = true })
 	-- Over the shoulder: the gap, and the hands closing on the wheel.
 	film:Shot(19.1, function(u)
@@ -325,7 +325,7 @@ function Film.Run(ctx: any): any
 	end)
 	film:Shot(25, function(u) -- through. One breath, and back to work
 		-- (three-quarter from the empty seat: mouth, both shoulders and the wheel, the road rushing by behind)
-		return { eye = cabin(0.15 - 0.04 * u, 3.82, -0.7), look = cabin(-1.4, 3.68, 0.3), fov = 46 - 2 * u, shake = 0.07, sun = 18, amb = 3.4, hour = 5, tint = 0.35 }
+		return { eye = ctx.over(0.15 - 0.04 * u, 3.82, -0.7), look = ctx.atFace(-1.4, 3.68, 0.3), fov = 46 - 2 * u, shake = 0.07, sun = 18, amb = 3.4, hour = 5, tint = 0.35 }
 	end, { inside = true, face = true })
 	film:Shot(25.9, function(_u, t, w) -- from the bridge, long lens, then under our feet
 		local past = math.clamp((t - 26.45) / 0.5, 0, 1)

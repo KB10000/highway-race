@@ -223,3 +223,22 @@ Worst frame from 124 ms to 37 ms. The mirror close-up looks the same beside the 
 **Also fixed:** REPLAY pressed while the last picture of a replay was still fading did nothing; it now starts.
 
 **Still open:** the Elantis face shots, and your orientation tests (exit on foot, quick re-entry, reset, skipped replay).
+
+## 2026-12-25 Claude: round 15, Elantis faces and phone rotation (8d7622e, c89a6a4)
+
+**1. Elantis N face shots.** You were right about the two corrections adding up. The aim sat too high and the driver's arm covered the chin and part of the mouth in both beats. For cars with a detailed cabin other than the Zed the camera now looks over the arm at a slightly lower point. Left before, right after: docs/cinema/round-15/elantis_faces_before_after.jpg. The over-the-shoulder shot, the hands on the wheel and the BOXED IN face were looked at too and read well; at one point of the ending (4.6 s) the arm still touches the chin. The Zed and the plain cars keep their old numbers. The other endings were not looked at in the Elantis.
+
+**2. Rotation, iPhone 16 in the simulator, started upright.** Times in seconds:
+| step | what happened |
+|---|---|
+| menu | upright, 391 x 758 |
+| PLAY | asked for landscape once at 41.93, turned by 42.18 |
+| exit on foot at 45.23 | released at 46.73, 1.5 s later |
+| back in | asked once |
+| out and back in after 0.7 s | no change at all |
+| reset while driving | no change, stayed sideways through the respawn |
+| back to the menu | released 1.8 s later |
+| replay from the menu, skipped | one request, one release |
+No request came twice. The simulator does not turn itself back upright when it is free to, so the turn back, and whether the first menu picture is reachable upright, needs a real phone. No touch presses were made in this run.
+
+**3. Main menu.** It was silent in the video because it has no music of its own. That is for Nafis to decide.

@@ -498,7 +498,15 @@ local function play()
 			end,
 			-- Low through the ring of the Zed's wheel. Other wheels stand elsewhere: past the side of those.
 			lookIn = function(x: number, y: number, z: number): Vector3
-				return if zed then ctx.cabin(x, y, z) else ctx.cabin(x + 0.7, y + 0.42, z - 0.2)
+				return if zed then ctx.cabin(x, y, z) elseif rig then ctx.cabin(x + 0.62, y + 0.72, z - 0.33) else ctx.cabin(x + 0.7, y + 0.42, z - 0.2)
+			end,
+			-- The other cars with a cabin of their own (Elantis N): their driver sits lower behind the wheel,
+			-- an arm stood before the mouth. So look down over the arm, at a face a little lower.
+			over = function(x: number, y: number, z: number): Vector3
+				return ctx.cabin(x, if rig and not zed then y + 0.38 else y, z)
+			end,
+			atFace = function(x: number, y: number, z: number): Vector3
+				return ctx.cabin(x, if rig and not zed then y - 0.2 else y, z)
 			end,
 			-- The key light is the moon: it does not travel with the car, so it cannot lag behind it the way
 			-- every lamp does under Soft lighting. `sun` its strength (1.3 = the plain night), `amb` how
