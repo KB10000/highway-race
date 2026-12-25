@@ -32,7 +32,7 @@ type Input = { label: string, down: () -> boolean }
 
 local function device(): string
 	local last = UserInputService:GetLastInputType()
-	if last.Name:find("Gamepad") then
+	if last.Name:find("Gamepad") or UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
 		return "pad"
 	elseif UserInputService.PreferredInput == Enum.PreferredInput.Touch then
 		return "touch"

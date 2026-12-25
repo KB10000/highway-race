@@ -185,7 +185,7 @@ function M:Cars(origin: CFrame, night: number)
 		for i = 1, math.min(#near, if v.data.Main then CARS else SIDE_CARS) do
 			local model = near[i].model
 			local copy = v.cars[model]
-			if not copy and made < 1 then -- one new copy a frame: no hitch
+			if not copy and made < 1 then -- one new copy at a time: no hitch
 				made += 1
 				local built = plain(model)
 				if built then
@@ -208,6 +208,9 @@ function M:Cars(origin: CFrame, night: number)
 			end
 		end
 		v.cars = keep
+		if made > 0 then
+			self.Next = 0 -- still filling: the next one in the next frame, not a tenth of a second later
+		end
 	end
 end
 
@@ -268,7 +271,12 @@ function M:Update(inside: boolean, night: number)
 	local on = inside and Players.LocalPlayer:GetAttribute("MirrorsOff") ~= true
 	for _, v in self.Views do
 		local was = v.on
-		v.on = on and seen(v, self.Car)
+		-- The camera is a frame older than the car here: at 120 mph the glass is somewhere else by then, and
+		-- a single look said yes, no, yes. So it goes out only after a quarter of a second unseen.
+		if on and seen(v, self.Car) then
+			v.seenAt = os.clock()
+		end
+		v.on = on and os.clock() - (v.seenAt or -1) < 0.25
 		if was ~= v.on then
 			v.view.Visible = v.on
 			if v.on then

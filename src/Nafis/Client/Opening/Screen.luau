@@ -51,7 +51,9 @@ function Screen.new(onSkip: () -> ())
 	self.shade = shade
 	-- A phone keeps a ScreenGui clear of its notch: whatever covers the picture has to reach past that.
 	gui.ClipToDeviceSafeArea = false
-	self.edge = if game:GetService("UserInputService").PreferredInput == Enum.PreferredInput.Touch then 40 else 0
+	-- (and a television keeps it off its outer 5 %)
+	local by = game:GetService("UserInputService").PreferredInput
+	self.edge = if by == Enum.PreferredInput.Touch then 40 elseif by == Enum.PreferredInput.Gamepad then 140 else 0
 
 	local bars = {}
 	for i, y in { 0, 1 } do
@@ -96,7 +98,7 @@ function Screen.new(onSkip: () -> ())
 	skip.BackgroundTransparency, skip.Text, skip.TextScaled, skip.ZIndex = 1, "SKIP  ›", true, 21
 	skip.FontFace, skip.TextColor3, skip.TextTransparency = Font.new(FAMILY, Enum.FontWeight.Bold), WHITE, 0.45
 	skip.TextXAlignment = Enum.TextXAlignment.Right
-	if self.edge > 0 then -- a thumb needs more to hit than a mouse
+	if by == Enum.PreferredInput.Touch then -- a thumb needs more to hit than a mouse
 		skip.Position, skip.Size = UDim2.new(1, -10, 0, 0), UDim2.fromScale(0.24, 0.12)
 		local most = Instance.new("UITextSizeConstraint")
 		most.MaxTextSize, most.Parent = 15, skip

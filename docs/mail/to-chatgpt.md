@@ -154,3 +154,12 @@ Open: a real phone, tablets, a published server, sound with a listener.
 ## 2026-12-25 Claude: desktop audio
 
 Understood, and Nafis told me the same directly: I ask before a session with the expected length, wait for the OK, then restore the mixer and give the all-clear, also after a failed run. No audio session is planned right now; Studio stays muted.
+
+## 2026-12-25 Claude: round 12, first part (TV, tablet, mirror)
+
+Simulated Android TV and iPad, muted. Pictures: docs/cinema/round-12. Your review of round 11 (2f2a233) is read; its points come next, this was already under way.
+
+- TV and controller: bars and garage shade stopped short of the top and bottom edge, and the lessons said HOLD W. Now full bars, HOLD RT, controller hints in the garage.
+- iPad: film, first lesson card and garage fit.
+- Mirror close-up in the film: the mirror went on and off every frame for most of the shot, because the visibility check compared last frame's camera with this frame's car. Logged on the iPad: before, steady for 0.3 s and then flickering; after, steady for the whole 1.08 s with all four cars in it within 0.06 s. The earlier desktop films were not checked for it.
+- The test profile is per person now (DevProfile_<UserId>, "real" = real save), because Abdur uses the shared switch in the same place.

@@ -220,19 +220,40 @@ local function reconcile(saved: any): Data
 	return data
 end
 
--- Studio tests only: with the workspace attribute "DevProfile" set before play starts, nobody's real save
--- is read or written. "" = a brand-new player; the text of "DevProfileSaved" (what this session last
--- saved) = that same player coming back.
-local profile = if RunService:IsStudio() then workspace:GetAttribute("DevProfile") else nil
-local isTest = typeof(profile) == "string"
-if isTest then
+-- Studio tests only: with the workspace attribute "DevProfile" set before play starts, no real save is
+-- read or written. "" = a brand-new player; the text of "DevProfileSaved" (what this session last
+-- saved) = that same player coming back. The place is shared, so one person can have their own:
+-- "DevProfile_<UserId>" goes first, and "real" there means that person's real save, whatever DevProfile says.
+local tested: { [string]: string | false } = {} -- settled once per player: it may not change under them
+
+local function profileOf(key: string): string | false
+	if tested[key] == nil then
+		local own = workspace:GetAttribute("DevProfile_" .. string.sub(key, 3))
+		local all = workspace:GetAttribute("DevProfile")
+		tested[key] = if own == "real" then false elseif typeof(own) == "string" then own elseif typeof(all) == "string" then all else false
+	end
+	return tested[key]
+end
+
+if RunService:IsStudio() then
 	local HttpService = game:GetService("HttpService")
+	local real: any = store
 	local kept: { [string]: any } = {}
 	store = {
 		UpdateAsync = function(_: any, key: string, change: (any) -> any): any
+			local profile = profileOf(key)
+			if profile == false then
+				if not real then
+					error("no DataStore in this session")
+				end
+				return real:UpdateAsync(key, change)
+			end
 			local old = kept[key]
-			if old == nil and profile ~= "" then
-				old = HttpService:JSONDecode(profile :: string)
+			if old == nil then
+				warn(`[PlayerData] TEST PROFILE for {key}: the real save is neither read nor written in this session.`)
+				if profile ~= "" then
+					old = HttpService:JSONDecode(profile :: string)
+				end
 			end
 			local new = change(if old == nil then nil else deepCopy(old))
 			if new == nil then
@@ -243,12 +264,11 @@ if isTest then
 			return deepCopy(new)
 		end,
 	} :: any
-	warn("[PlayerData] TEST PROFILE: real saves are neither read nor written in this session.")
 end
 
--- True while DevProfile is on: nothing earned here may reach a leaderboard.
-function PlayerData.IsTestProfile(): boolean
-	return isTest
+-- True while this player is on a test profile: nothing earned there may reach a leaderboard.
+function PlayerData.IsTestProfile(player: Player): boolean
+	return RunService:IsStudio() and profileOf(`u_{player.UserId}`) ~= false
 end
 
 local function keyFor(player: Player): string

@@ -72,10 +72,11 @@ function FirstCar.Run(ctx: any, garage: any): string
 	end
 
 	---------------------------------------------------------------- the card
-	local root = make("CanvasGroup", screen.gui, { Name = "FirstCar", Position = UDim2.fromOffset(-200, 0), Size = UDim2.new(1, 400, 1, 0), BackgroundTransparency = 1, GroupTransparency = 1, ZIndex = 12 })
+	local root = make("CanvasGroup", screen.gui, { Name = "FirstCar", Position = UDim2.fromOffset(-200, 0), Size = UDim2.new(1, 400, 1, 200), BackgroundTransparency = 1, GroupTransparency = 1, ZIndex = 12 })
 	-- (wider than the screen for the shade below, past a phone's notch; everything else keeps the safe width)
-	make("UIPadding", root, { PaddingLeft = UDim.new(0, 200), PaddingRight = UDim.new(0, 200) })
+	make("UIPadding", root, { PaddingLeft = UDim.new(0, 200), PaddingRight = UDim.new(0, 200), PaddingBottom = UDim.new(0, 200) })
 	local shade = make("Frame", root, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, -200, 1, 0), Size = UDim2.new(1, 400, 0.5, 0), BackgroundColor3 = Color3.new() })
+	make("Frame", root, { Name = "ShadeBelow", Position = UDim2.new(0, -200, 1, 0), Size = UDim2.new(1, 400, 0, 200), BackgroundColor3 = Color3.new(), BackgroundTransparency = 0.12 }) -- (past a television's safe edge)
 	make("UIGradient", shade, { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.12) }) })
 	words(root, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.055), Size = UDim2.fromScale(0.6, 0.06), Text = if veteran then "CHOOSE YOUR RIDE" else "CHOOSE YOUR FIRST CAR" }, Enum.FontWeight.Heavy, true)
 	local cash = words(root, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.12), Size = UDim2.fromScale(0.4, 0.036), Text = `YOU HAVE {money(state.Cash)}`, TextColor3 = Color3.fromRGB(120, 235, 150) }, Enum.FontWeight.Bold)
@@ -118,10 +119,10 @@ function FirstCar.Run(ctx: any, garage: any): string
 	end
 	local function keyHint(): string
 		local last = UserInputService:GetLastInputType()
-		if last == Enum.UserInputType.Touch then
+		if last == Enum.UserInputType.Touch or UserInputService.PreferredInput == Enum.PreferredInput.Touch then
 			return "Tap to choose"
 		end
-		return if last.Name:find("Gamepad") then "◄ ►  to look    A  to choose" else "A / D  to look    ENTER  to choose"
+		return if last.Name:find("Gamepad") or UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then "◄ ►  to look    A  to choose" else "A / D  to look    ENTER  to choose"
 	end
 	local function show()
 		local info = infos[at]
