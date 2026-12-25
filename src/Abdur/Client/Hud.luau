@@ -19,6 +19,7 @@ local PoliceMath = require(AbdurShared.PoliceMath)
 local Settings = require(script.Parent.Settings)
 local Speedo = require(script.Parent.Speedo)
 local UiKit = require(script.Parent.UiKit)
+local Moments = require(script.Parent.Moments)
 
 local Units = Contract.Units
 
@@ -764,6 +765,9 @@ function Hud.Start()
 	scorePopupRemote.OnClientEvent:Connect(function(popup: Names.ScorePopup)
 		impactFlash(popup.kind)
 		playCue(popup.kind)
+		if popup.kind == "LevelUp" then
+			Moments.LevelUp()
+		end
 		popupOrder += 1
 		local color = POPUP_COLORS[popup.kind] or COLORS.Text
 

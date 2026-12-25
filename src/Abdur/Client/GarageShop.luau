@@ -19,6 +19,7 @@ local UserInputService = game:GetService("UserInputService")
 local Garage = require(ReplicatedStorage.Shared.Garage)
 local Names = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Names"))
 local UiKit = require(script.Parent.UiKit)
+local Moments = require(script.Parent.Moments)
 
 local TOGGLE_KEY = Enum.KeyCode.G
 local TOAST_SECONDS = 2.5
@@ -1345,7 +1346,11 @@ function GarageShop.Start()
 			end
 			confirmId = nil
 			act("Bought", function()
-				return Garage.Buy(id)
+				local result = Garage.Buy(id)
+				if typeof(result) == "table" and result.Ok then
+					Moments.NewCar(preview)
+				end
+				return result
 			end, actionButton)
 		else
 			showToast(`Not enough cash: {UiKit.FormatCash(car.Price - current.Cash)} more`, false)
