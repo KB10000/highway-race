@@ -159,14 +159,14 @@ local function statBar(parent: Instance, order: number, label: string): (Frame, 
 		frame({ LayoutOrder = order, Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1, Parent = parent })
 	text({
 		Position = UDim2.fromScale(0, 0.08),
-		Size = UDim2.fromScale(0.29, 0.84),
+		Size = UDim2.fromScale(0.36, 0.84),
 		TextColor3 = COLORS.Muted,
 		Text = label,
 		Parent = row,
 	})
 	local back = frame({
-		Position = UDim2.fromScale(0.3, 0.3),
-		Size = UDim2.fromScale(0.42, 0.4),
+		Position = UDim2.fromScale(0.39, 0.3),
+		Size = UDim2.fromScale(0.38, 0.4),
 		BackgroundColor3 = COLORS.BarBack,
 		Parent = row,
 	})
@@ -174,8 +174,8 @@ local function statBar(parent: Instance, order: number, label: string): (Frame, 
 	local fill = frame({ Size = UDim2.fromScale(0, 1), BackgroundColor3 = COLORS.Accent, Parent = back })
 	UiKit.Corner(fill, 4)
 	local value = text({
-		Position = UDim2.fromScale(0.73, 0),
-		Size = UDim2.fromScale(0.27, 1),
+		Position = UDim2.fromScale(0.78, 0),
+		Size = UDim2.fromScale(0.22, 1),
 		TextXAlignment = Enum.TextXAlignment.Right,
 		RichText = true, -- room for a compare delta vs the car you drive
 		TextScaled = false,
@@ -188,7 +188,8 @@ end
 
 function GarageShop.Start()
 	local player = Players.LocalPlayer
-	local compact = UiKit.IsCompact()
+	-- Studio tests: workspace attribute DevCompact shows the phone layout on a PC.
+	local compact = UiKit.IsCompact() or (RunService:IsStudio() and workspace:GetAttribute("DevCompact") == true)
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "AbdurGarage"
@@ -327,8 +328,8 @@ function GarageShop.Start()
 	local INNER = SIDE - PAD * 2
 	local detail = Instance.new("ScrollingFrame")
 	detail.Name = "Details"
-	detail.Position = UDim2.fromOffset(PAD, 0)
-	detail.Size = UDim2.new(1, -PAD, 1, -(SIDE_BUTTON + PAD + 8))
+	detail.Position = UDim2.fromOffset(PAD - 4, 0) -- 4 px in hand, so outlines aren't cut off
+	detail.Size = UDim2.new(1, 4 - PAD, 1, -(SIDE_BUTTON + PAD + 8))
 	detail.BackgroundTransparency = 1
 	detail.BorderSizePixel = 0
 	detail.ScrollBarThickness = 5
@@ -342,6 +343,7 @@ function GarageShop.Start()
 	detailLayout.Parent = detail
 	local detailPad = Instance.new("UIPadding")
 	detailPad.PaddingTop = UDim.new(0, if compact then 10 else 20)
+	detailPad.PaddingLeft = UDim.new(0, 4)
 	detailPad.Parent = detail
 	-- Set by hand: automatic canvases come out wrong under a UIScale.
 	local function fitDetail()
@@ -447,7 +449,7 @@ function GarageShop.Start()
 		local width = if compact then 110 else 210
 		local lamp = frame({
 			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.new(0.24 + i * 0.27, 0, 0, if compact then 10 else 22),
+			Position = UDim2.new(0.37 + i * 0.2, 0, 0, if compact then 10 else 22),
 			Size = UDim2.fromOffset(width, if compact then 4 else 7),
 			BackgroundColor3 = Color3.fromRGB(223, 249, 255),
 			Parent = stage,
@@ -462,8 +464,8 @@ function GarageShop.Start()
 		local fade = Instance.new("UIGradient")
 		fade.Rotation = 90
 		fade.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.72),
-			NumberSequenceKeypoint.new(0.4, 0.91),
+			NumberSequenceKeypoint.new(0, 0.84),
+			NumberSequenceKeypoint.new(0.4, 0.95),
 			NumberSequenceKeypoint.new(1, 1),
 		})
 		fade.Parent = halo
@@ -631,10 +633,10 @@ function GarageShop.Start()
 	})
 	local carName = text({
 		Position = UDim2.fromOffset(PAD, if compact then 38 else 68),
-		Size = UDim2.fromOffset(if compact then 250 else 400, if compact then 60 else 96),
+		Size = UDim2.fromOffset(if compact then 260 else 460, if compact then 60 else 104),
 		FontFace = UiKit.ArcadeFont,
 		TextScaled = false,
-		TextSize = if compact then 23 else 38,
+		TextSize = if compact then 24 else 44,
 		TextWrapped = true,
 		TextYAlignment = Enum.TextYAlignment.Top,
 		LineHeight = 0.96,
@@ -751,7 +753,7 @@ function GarageShop.Start()
 			Size = UDim2.new(1, -(buyWidth + inset * 3), 0, if compact then 14 else 17),
 			TextColor3 = COLORS.Muted,
 			TextScaled = false,
-			TextSize = if compact then 11 else 14,
+			TextSize = if compact then 12 else 15,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 			Text = upgrade.effect,
 			Parent = row,
@@ -1221,12 +1223,9 @@ function GarageShop.Start()
 			local box, size = model:GetBoundingBox()
 			local camera = Instance.new("Camera")
 			camera.FieldOfView = 20
-			local far = math.max(size.Z, size.X) * (if compact then 2.5 else 2.3)
+			local far = math.max(size.Z, size.X) * (if compact then 2 else 1.85)
 			camera.CFrame = CFrame.lookAt(
-				box.Position
-					+ box.LookVector * far * 0.75
-					+ box.RightVector * far * 0.62
-					+ Vector3.new(0, far * 0.16, 0),
+				box.Position + box.LookVector * far * 0.75 + box.RightVector * far * 0.62 + Vector3.new(0, far * 0.16, 0),
 				box.Position
 			)
 			camera.Parent = entry.thumb
@@ -1347,7 +1346,7 @@ function GarageShop.Start()
 				value.Text = "? ? ?"
 			end
 			speedValue.Text = "? ? ?"
-			setAction("LOOK IN THE BOXES", true, EXOTIC_COLOR)
+			setAction("OPEN BOXES", true, EXOTIC_COLOR)
 			upgradesHeading.Visible = false
 			for _, row in upgradeRows do
 				row.row.Visible = false
@@ -1364,7 +1363,7 @@ function GarageShop.Start()
 			return
 		end
 		local maxSpeed, maxAccel, maxHandling = maxima()
-		carName.Text = car.DisplayName
+		carName.Text = string.upper(car.DisplayName)
 		if tryFor ~= car.Id then
 			tryPaint = nil -- a tried-on colour belongs to the car it was tried on
 			tryFor = car.Id
@@ -1405,10 +1404,7 @@ function GarageShop.Start()
 			return ` <font size="13" color="{color}">{if d > 0 then "+" else ""}{d}</font>`
 		end
 		setBar(speedFill, car.MaxSpeedMph / maxSpeed)
-		speedValue.Text = `{math.floor(car.MaxSpeedMph)}<font size="{if compact then 14 else 20}"> MPH </font>{delta(
-			car.MaxSpeedMph,
-			driving and driving.MaxSpeedMph
-		)}`
+		speedValue.Text = `{math.floor(car.MaxSpeedMph)}<font size="{if compact then 14 else 20}"> MPH </font>{delta(car.MaxSpeedMph, driving and driving.MaxSpeedMph)}`
 		setBar(accelFill, car.AccelMph / maxAccel)
 		accelValue.Text = `{math.floor(car.AccelMph)}{delta(car.AccelMph, driving and driving.AccelMph)}`
 		setBar(handlingFill, car.Handling / maxHandling)
@@ -1639,7 +1635,21 @@ function GarageShop.Start()
 		end)
 	end
 
+	-- Brings the picked car's card into view.
+	local function showPicked()
+		local entry = pickedId and cards[pickedId]
+		if entry and entry.card.Visible then
+			local left = (entry.card.AbsolutePosition.X - listPane.AbsolutePosition.X) / rootScale.Scale
+			local width = listPane.AbsoluteSize.X / rootScale.Scale
+			if left < 0 or left + CARD.X > width then
+				listPane.CanvasPosition += Vector2.new((left - (width - CARD.X) / 2) * rootScale.Scale, 0)
+			end
+		end
+	end
 	local function setOpen(open: boolean)
+		if open and not panel.Visible then
+			task.delay(0.35, showPicked) -- once the panel has popped open and the cards are laid out
+		end
 		panel.Visible = open
 		Players.LocalPlayer:SetAttribute("GarageMode", if open then true else nil)
 		if open then
