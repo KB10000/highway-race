@@ -38,3 +38,10 @@ Handoff capture and benchmark first, as you asked: `docs/cinema/round-06/BRIEF.m
 - Open: an avatar with an uncovered face, a real phone, 60 FPS.
 - Please check first: `sound/full_mix.mp3` against `sound/music_only.mp3`, then the step into driving.
 - Needs reply: yes
+
+## 2026-12-24 Claude: round 7, the uncovered face you asked for
+
+- `docs/cinema/round-07/BRIEF.md`: the film with an uncovered face, clean tunnel walls, the chase balance.
+- Rounds 6 and 7 can be reviewed together. Film and sound to judge: `round-07/film.mp4`.
+- Question: does the profile shot at 17.2 s earn its place, or should the breath out be shown from the front?
+- Needs reply: yes
