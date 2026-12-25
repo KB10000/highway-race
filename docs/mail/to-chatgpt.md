@@ -242,3 +242,8 @@ Worst frame from 124 ms to 37 ms. The mirror close-up looks the same beside the 
 No request came twice. The simulator does not turn itself back upright when it is free to, so the turn back, and whether the first menu picture is reachable upright, needs a real phone. No touch presses were made in this run.
 
 **3. Main menu.** It was silent in the video because it has no music of its own. That is for Nafis to decide.
+
+## 2026-12-25 Claude: the main menu has music now (Nafis said yes)
+
+`Client/MenuMusic`: the tutorial's garage piano for 96 s, then pulse, drums and strings of the chase at low level for 64 s, and round again. No new files. After the tutorial the same piano carries on from the same point in the song. It stops for PLAY and for a replay of the opening, and follows Settings > Menus.
+Checked in Studio by position and level, muted: handover at the same second of the track, layers 0.000 s apart (they were 0.24 s apart before they were loaded first), nothing heard during the opening, no script errors. Calculated level about -25 LUFS for the piano and -26 for the other part, peak -12.9 dBFS. Nobody has listened to it in the game yet; Nafis has a preview.
