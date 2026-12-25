@@ -4,6 +4,7 @@
 --     car already has Nafis's SkidMarks smoke, so it only gets the lingering haze on top),
 --   * hits: spark streaks, glass chips, dust and a short flash, sized by how much speed the car
 --     lost in that moment and placed on the side that took it,
+--   * heat (Client/HeatFX): brake discs that glow after a hard stop, hot air at the exhausts,
 --   * rain: drops bursting on the ground round the camera.
 -- Everything is read from the cars' own velocity, so no remotes and no server work. Emitters are
 -- made once per car, the hit kits are a small pool, and the Low budget gets about half.
@@ -15,6 +16,7 @@ local RunService = game:GetService("RunService")
 
 local Contract = require(ReplicatedStorage:WaitForChild("Shared").Contract)
 local Quality = require(ReplicatedStorage:WaitForChild("Abdur").Quality)
+local HeatFX = require(script.Parent.HeatFX)
 local HitShield = require(script.Parent.HitShield)
 
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
@@ -182,6 +184,7 @@ type Track = {
 	velocity: Vector3,
 	position: Vector3,
 	lastHit: number,
+	heat: HeatFX.Heat,
 }
 local tracks: { [Model]: Track } = {}
 
@@ -220,10 +223,12 @@ local function follow(model: Model, body: BasePart): Track
 		velocity = body.AssemblyLinearVelocity,
 		position = body.Position,
 		lastHit = 0,
+		heat = HeatFX.Follow(model, body),
 	}
 end
 
 local function forget(model: Model, track: Track)
+	HeatFX.Drop(track.heat)
 	for _, e in track.haze do
 		local holder = e.Parent
 		if holder then
@@ -254,7 +259,7 @@ local function refresh()
 	end
 end
 
-local function stepCar(track: Track, dt: number, now: number, share: number)
+local function stepCar(track: Track, dt: number, now: number, share: number, eye: Vector3)
 	local body = track.body
 	local velocity, position = body.AssemblyLinearVelocity, body.Position
 	local before = track.velocity
@@ -271,6 +276,8 @@ local function stepCar(track: Track, dt: number, now: number, share: number)
 		track.lastHit = now
 		hit(body, track.model, change)
 	end
+
+	HeatFX.Step(track.heat, body, dt, track.mine, share, (position - eye).Magnitude)
 
 	local slip = math.abs(velocity:Dot(body.CFrame.RightVector))
 	local amount = math.clamp((slip - SLIP_MIN) / (SLIP_FULL - SLIP_MIN), 0, 1)
@@ -360,8 +367,10 @@ function DriveFX.Start()
 			stepRain(share)
 		end
 		local now = os.clock()
+		local camera = workspace.CurrentCamera
+		local eye = if camera then camera.CFrame.Position else Vector3.zero
 		for _, track in tracks do
-			stepCar(track, dt, now, share)
+			stepCar(track, dt, now, share, eye)
 		end
 	end)
 end

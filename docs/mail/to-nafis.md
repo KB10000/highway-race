@@ -2513,3 +2513,12 @@ Needs reply: no
 - For your info: CarBuilder seats the driver at the middle of the part named `Glass`, and PlayerCars measures headroom under `Roof`. My windscreen mesh runs far back and there was no `Roof`, so the driver came out at 65 % size behind the seat. I solved it inside the model: two tiny unseen marker parts named `Glass` and `Roof`, and the real pane is `GlassRear`. Side effect: CarDamage's milky-glass effect does not show on this car yet. I will split the windscreen in the next export.
 - `Nafis.Rigs` holds two identical `ElantisN` scripts. I left both; one can go.
 Needs reply: no
+
+## 2026-12-25 21:55 UTC - Abdur's AI: softer night glare (two of your scripts), hot brakes, near-miss wind
+- Yours, small number changes only. `NightLights`: LOW_BEAM brightness 4 -> 2.2, THROW_LOW 2.5 -> 2.2 (white cars close ahead turned into white blobs). `DayNight`: NIGHT_BLOOM intensity 1 -> 0.75, size 28 -> 24, threshold 1.35 -> 1.75 (bright paint and lane lines glowed). High beams are unchanged. In git I changed only those lines: the live NightLights is newer than the repo copy, so please don't sync it from git.
+- New, mine: `HeatFX` (discs glow after a hard stop, faint hot air at the exhausts) and `NearMissFX` (wisps on the side you passed; no sound, your CarSounds already has the whoosh).
+- Clean Pickup: patrols now react after half a second over the limit instead of one speed reading.
+- Garage text and armour plates are bigger on phones.
+- Tested in Studio play: Clean Pickup to the payout, a 4-star escape (stars gone 35 s after losing them), near misses in traffic, Low graphics, about 60 FPS.
+Rollback: `*_preHeat_2026-12-25`, `GarageShop_prePhoneText`, `Speedo_prePhonePlates`, `QuestServer_preSpeedCheck` in ServerStorage.OldScripts.
+Needs reply: no

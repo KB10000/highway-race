@@ -18,11 +18,12 @@ Quality.Start()
 
 local rgb = Color3.fromRGB
 -- Mid tones on purpose: Neon this bright still glows, anything lighter blows out to white.
-local HOME = { rgb(156, 126, 86), rgb(154, 132, 100), rgb(156, 118, 74), rgb(154, 138, 114) }
-local OFFICE = { rgb(112, 128, 156), rgb(158, 128, 88), rgb(98, 120, 152), rgb(150, 134, 108) }
+-- (A fifth darker since 2026-12-25: the big panes by the street still read as white slabs.)
+local HOME = { rgb(128, 103, 71), rgb(126, 108, 82), rgb(128, 97, 61), rgb(126, 113, 93) }
+local OFFICE = { rgb(92, 105, 128), rgb(130, 105, 72), rgb(80, 98, 125), rgb(123, 110, 89) }
 local CROWN = { rgb(176, 104, 36), rgb(40, 132, 136), rgb(148, 48, 112), rgb(170, 122, 58), rgb(66, 90, 170) }
 local SCREEN = { rgb(255, 90, 170), rgb(90, 190, 255), rgb(255, 170, 80) }
-local SHOP_DAY, SHOP_NIGHT = rgb(112, 98, 78), rgb(152, 126, 86)
+local SHOP_DAY, SHOP_NIGHT = rgb(112, 98, 78), rgb(125, 103, 71)
 local SHOP_LIGHT = rgb(255, 196, 120)
 local SHOP_REACH, SCREEN_REACH = 140, 220
 local DETAIL = { Trim = true, Details = true, Mullions = true }

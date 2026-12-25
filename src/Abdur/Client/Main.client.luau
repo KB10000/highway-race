@@ -11,6 +11,7 @@ local HowToPlay = require(script.Parent.HowToPlay)
 local Hud = require(script.Parent.Hud)
 local Megaphone = require(script.Parent.Megaphone)
 local MysteryBox = require(script.Parent.MysteryBox)
+local NearMissFX = require(script.Parent.NearMissFX)
 local PaintFX = require(script.Parent.PaintFX)
 local Abilities = require(script.Parent.Abilities)
 local BoostFX = require(script.Parent.BoostFX)
@@ -50,6 +51,7 @@ Abilities.Start() -- Calamity car abilities (F / Y / touch)
 BoostFX.Start() -- nitro speed lines + camera hum
 HitShield.Start() -- armour you only see when the car is hit
 DriveFX.Start() -- tyre haze, hit sparks / glass / dust, rain drops on the ground
+task.spawn(NearMissFX.Start) -- the rush of air when you just miss a car
 Events.Start() -- SWAT / city alert / army / alien invasion banners, purple sky, tractor beam
 Rewards.Start()
 Unstick.Start() -- "Stuck? Press R" when the car is wedged or tipped over

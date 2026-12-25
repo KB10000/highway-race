@@ -41,6 +41,7 @@ local PLATE = Color3.fromRGB(196, 222, 244)
 local PLATE_W, PLATE_STEP = 19, 23
 local PLATE_FLASH = 0.45 -- seconds a broken plate flares
 local NUMBERS_FROM = 250 -- px: a gauge narrower than this leaves out the small dial numbers
+local PLATES_UP = 1.7 -- the armour plates are drawn this much bigger on such a small gauge
 
 export type Speedo = {
 	frame: Frame,
@@ -333,6 +334,7 @@ function Speedo.new(parent: Instance): Speedo
 		plates[i] = plate
 	end
 
+	local plateScale = 1
 	-- Fit the screen. Lines do not scale by themselves, so their widths follow here.
 	local function fit()
 		local camera = workspace.CurrentCamera
@@ -345,6 +347,7 @@ function Speedo.new(parent: Instance): Speedo
 			p.Thickness = math.max(thickness * width / W, 1)
 		end
 		numbers.Visible = width >= NUMBERS_FROM
+		plateScale = if width >= NUMBERS_FROM then 1 else PLATES_UP
 	end
 	fit()
 	local watching: RBXScriptConnection? = nil
@@ -372,6 +375,7 @@ function Speedo.new(parent: Instance): Speedo
 	local drawnBlocks, drawnHot = -1, false
 	local drawnMode: any = nil
 	local platesLeft, platesTotal, drawnPlates, plateLostAt = -1, -1, -1, -math.huge
+	local platesAt = 0 -- the scale the row was laid out for
 	local lastGear, order = "N", 0
 	local poppedAt, popFrom = -1, 1
 	local gearOrder = { R = -1, N = 0 }
@@ -688,19 +692,20 @@ function Speedo.new(parent: Instance): Speedo
 		-- Armour plates.
 		local left, total = ArmorPlates.Read(car)
 		total = math.min(total, MAX_PLATES)
-		if total ~= platesTotal then
-			platesTotal, platesLeft = total, left
+		if total ~= platesTotal or plateScale ~= platesAt then
+			platesTotal, platesLeft, platesAt = total, left, plateScale
 			rack.Visible = total > 0
 			local wide = total * PLATE_STEP + 12
-			rack.Position, rack.Size = at(W / 2 - wide / 2, -21), at(wide, 17)
+			rack.Position = at(W / 2 - wide / 2 * plateScale, -4 - 17 * plateScale)
+			rack.Size = at(wide * plateScale, 17 * plateScale)
 			for i, plate in plates do
 				plate.Visible = i <= total
-				plate.Position = at(W / 2 + (i - (total + 1) / 2) * PLATE_STEP, -12.5)
+				plate.Position = at(W / 2 + (i - (total + 1) / 2) * PLATE_STEP * plateScale, -4 - 8.5 * plateScale)
 			end
 			plateLostAt = -math.huge
 			for i, plate in plates do
 				plate.BackgroundColor3 = if i <= left then PLATE else TRACK
-				plate.Size = at(PLATE_W, 9)
+				plate.Size = at(PLATE_W * plateScale, 9 * plateScale)
 			end
 		elseif left ~= platesLeft then
 			if left < platesLeft then
@@ -718,7 +723,7 @@ function Speedo.new(parent: Instance): Speedo
 				local broke = i == left + 1 and flash > 0
 				plate.BackgroundColor3 = if broke then TRACK:Lerp(WHITE, flash) else rest
 				local grow = if broke then 1 + 0.55 * flash else 1
-				plate.Size = at(PLATE_W * grow, 9 * grow)
+				plate.Size = at(PLATE_W * grow * plateScale, 9 * grow * plateScale)
 			end
 		end
 	end

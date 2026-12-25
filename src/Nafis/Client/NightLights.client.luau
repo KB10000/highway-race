@@ -35,8 +35,8 @@ local HEAD_COLOR = Color3.fromRGB(255, 246, 228)
 local HEAD_GLOW = Color3.fromRGB(255, 252, 240) -- the lamp lens itself at night
 -- Brightness lowered 2026-11-24 (Nafis + Abdur screenshot: a bus next to the car blew out to
 -- white): 9 / 4 / 6 over-exposed anything close; the reach (Range) is unchanged.
-local LOW_BEAM = { range = 60, angle = 70, brightness = 4, pitch = -5 }
-local THROW_LOW = { ahead = 34, height = 9, range = 60, angle = 85, brightness = 2.5 }
+local LOW_BEAM = { range = 60, angle = 70, brightness = 2.2, pitch = -5 }
+local THROW_LOW = { ahead = 34, height = 9, range = 60, angle = 85, brightness = 2.2 }
 local THROW_HIGH = { ahead = 56, height = 12, range = 60, angle = 80, brightness = 3.5 }
 local HIGH_BEAM_SPEED = 75 -- studs/s: faster than this, your car runs on high beams
 local CONE_RADIUS = 200 -- cars this close also draw a visible light cone

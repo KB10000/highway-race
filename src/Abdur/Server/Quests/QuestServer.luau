@@ -38,6 +38,7 @@ local QuestVan = require(script.Parent.QuestVan)
 local QuestServer = {}
 
 local TICK = QuestConfig.Server.Tick
+local SPEEDING_FOR = 0.5 -- seconds over the limit before a patrol reacts (Clean Pickup)
 local SAVE_KEY = "Quests"
 local BOARD_TAG = "QuestBoard"
 local toMph = Contract.Units.StudsPerSecondToMph
@@ -81,6 +82,7 @@ type Mission = {
 	topMph: number,
 	peak: number,
 	watched: boolean,
+	fastFor: number, -- seconds over the limit near a watched drop-off
 	van: Model?, -- the one parked for this step
 	bagModel: Model?,
 	sentKey: string,
@@ -786,6 +788,7 @@ local function accept(player: Player, id: string)
 		topMph = 0,
 		peak = 0,
 		watched = false,
+		fastFor = 0,
 		sentKey = "",
 		noteAt = 0,
 	}
@@ -921,7 +924,9 @@ local function stepRun(player: Player, session: Session, mission: Mission, at: V
 	local gap = flat(at, mission.drop.at)
 	local range, limit = scenario.approachRange, scenario.approachMph
 	if range and limit and gap < range and not mission.everWanted then
-		if mph > limit then
+		-- One reading can be a network stutter, so it takes a few in a row.
+		mission.fastFor = if mph > limit then mission.fastFor + TICK else 0
+		if mission.fastFor >= SPEEDING_FOR then
 			callCops(player, mission)
 			return
 		elseif now - mission.noteAt > 40 then
