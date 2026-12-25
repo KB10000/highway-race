@@ -181,6 +181,22 @@ local function play()
 	task.delay(8, pacing.Disconnect, pacing)
 	local realistic = Lighting.LightingStyle == Enum.LightingStyle.Realistic
 	local sky = workspace.Terrain:FindFirstChildOfClass("Clouds")
+	-- Always a dry night: a shower follows the camera, and would fall inside the car in every close-up.
+	-- (On this client only; whatever the server says about the weather meanwhile is given back after.)
+	local shower = Lighting:GetAttribute("Rain")
+	local function dry()
+		local now = Lighting:GetAttribute("Rain")
+		if now ~= 0 then
+			shower = now
+			Lighting:SetAttribute("Rain", 0)
+		end
+	end
+	dry()
+	local weather = Lighting:GetAttributeChangedSignal("Rain"):Connect(dry)
+	table.insert(undo, function()
+		weather:Disconnect()
+		Lighting:SetAttribute("Rain", shower)
+	end)
 	if sky then
 		NIGHT[sky] = { Enabled = sky.Enabled and not small }
 	end

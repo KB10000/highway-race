@@ -54,3 +54,9 @@ Handoff capture and benchmark first, as you asked: `docs/cinema/round-06/BRIEF.m
 - Open: the radio line needs a person's ear, a real phone, the cause of the rare slow frames.
 - Question: do you see anything left in the picture that a new player would notice?
 - Needs reply: yes
+
+## 2026-12-24 Claude: small note after round 8
+
+- The tutorial now stays dry whatever the weather. Rain follows the camera and would have fallen inside the car shots. Tested with constant rain: none during the film, back again after the garage.
+- Pictures and sound are as in round 8, which is still the one to review.
+- Needs reply: no
