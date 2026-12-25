@@ -1,68 +1,89 @@
 --!strict
--- Career panel (CAREER menu button or the J key): player level and XP, today's three
--- missions with progress and rewards, achievements and lifetime records. The menu button
--- itself shows the level and a thin XP bar, so progress is always in view.
--- Data: Abdur_Progress from Server/Progression (sent on join and on every change).
+-- Career menu (CAREER menu button or the J key). Full screen, the sibling of the garage, boxes
+-- and settings: your level and XP across the top, today's three missions on the left, trophies
+-- and lifetime records on the right. The menu button itself keeps a thin XP bar.
+-- Data: Abdur_Progress from Server/Progression (sent on join and on every change). The trophy
+-- list comes in the order of Config.Progress.Achievements, which says what each one is about.
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Names = require(AbdurShared:WaitForChild("Names"))
-local UiKit = require(script.Parent.UiKit)
+local ProgressConfig = require(AbdurShared:WaitForChild("Config")).Progress
 local PoliceMath = require(AbdurShared:WaitForChild("PoliceMath"))
+local ArcadeKit = require(script.Parent.ArcadeKit)
+local UiKit = require(script.Parent.UiKit)
 
 local Colors = UiKit.Colors
 local TOGGLE_KEY = Enum.KeyCode.J
-local MISSION_HEIGHT = 72
-local ACHIEVEMENT_HEIGHT = 56
-local INSET = 16 -- space inside every row, left and right
 
-local RECORD_LABELS = {
-	{ key = "Escapes", label = "Escapes" },
-	{ key = "EscapeStars", label = "Best escape (stars)" },
-	{ key = "ReachStars", label = "Most wanted (stars)" },
-	{ key = "Takedowns", label = "Police takedowns" },
-	{ key = "NearMiss", label = "Near misses" },
-	{ key = "ComboSize", label = "Biggest combo" },
-	{ key = "DriftPoints", label = "Drift points" },
-	{ key = "TopSpeed", label = "Top speed (mph)" },
-	{ key = "CashBanked", label = "Cash banked" },
-	{ key = "Smashes", label = "Street props smashed" },
-	{ key = "Jumps", label = "Big jumps" },
-	{ key = "BestAir", label = "Longest air (s)" },
-	{ key = "ChaseTime", label = "Longest chase" },
+local LOOK = {
+	Panel = Color3.fromRGB(13, 11, 26),
+	Pane = Color3.fromRGB(20, 18, 38),
+	Row = Color3.fromRGB(28, 25, 50),
+	Line = Color3.fromRGB(46, 42, 77),
+	Groove = Color3.fromRGB(5, 4, 12),
+	Muted = Color3.fromRGB(181, 175, 210),
+	Dim = Color3.fromRGB(112, 104, 168), -- a trophy still to win
+	Scroll = Color3.fromRGB(106, 99, 160),
+	Accent = Color3.fromRGB(255, 214, 10), -- the career's own colour
+	Won = Color3.fromRGB(51, 43, 12),
+	Cash = Color3.fromRGB(124, 255, 79),
+	Done = Color3.fromRGB(29, 51, 32),
+	Cyan = Color3.fromRGB(46, 230, 255),
+	Red = Color3.fromRGB(255, 69, 69),
+	Orange = Color3.fromRGB(255, 140, 26),
+}
+
+-- What each stat is about: its drawing, and how to win a trophy for it ({n} = the goal).
+local ABOUT: { [string]: { icon: string, how: string, one: string? } } = {
+	Escapes = { icon = "Badge", how = "Escape the police {n} times", one = "Escape the police once" },
+	EscapeStars = { icon = "Badge", how = "Escape a {n}-star chase" },
+	ReachStars = { icon = "Badge", how = "Reach {n} wanted stars" },
+	Takedowns = { icon = "Smash", how = "Take down {n} police cars", one = "Take down a police car" },
+	TakedownChain = { icon = "Smash", how = "Take down {n} police cars in a row" },
+	NearMiss = { icon = "Gap", how = "Near-miss {n} cars" },
+	TopSpeed = { icon = "Gauge", how = "Hit {n} mph" },
+	ComboSize = { icon = "Combo", how = "Chain a x{n} combo" },
+	DriftPoints = { icon = "Wheel", how = "Score {n} drift points" },
+	Smashes = { icon = "Smash", how = "Smash {n} street props" },
+	BestAir = { icon = "Air", how = "Stay in the air for {n} seconds" },
+	ChaseTime = { icon = "Clock", how = "Stay wanted for {n} in one chase" },
+	CarTier = { icon = "Car", how = "Own a tier {n} car" },
+}
+
+local RECORDS = {
+	{ key = "TopSpeed", label = "Top speed", icon = "Gauge" },
+	{ key = "CashBanked", label = "Cash banked", icon = "Cash" },
+	{ key = "Escapes", label = "Escapes", icon = "Badge" },
+	{ key = "EscapeStars", label = "Best escape", icon = "Badge" },
+	{ key = "ReachStars", label = "Most wanted", icon = "Badge" },
+	{ key = "ChaseTime", label = "Longest chase", icon = "Clock" },
+	{ key = "Takedowns", label = "Police takedowns", icon = "Smash" },
+	{ key = "NearMiss", label = "Near misses", icon = "Gap" },
+	{ key = "ComboSize", label = "Biggest combo", icon = "Combo" },
+	{ key = "DriftPoints", label = "Drift points", icon = "Wheel" },
+	{ key = "Smashes", label = "Props smashed", icon = "Smash" },
+	{ key = "Jumps", label = "Big jumps", icon = "Air" },
+	{ key = "BestAir", label = "Longest air", icon = "Air" },
 }
 
 local Career = {}
 
-local function bar(parent: Instance, position: UDim2, size: UDim2, color: Color3): Frame
-	local back = Instance.new("Frame")
-	back.Position = position
-	back.Size = size
-	back.BackgroundColor3 = Color3.fromRGB(12, 12, 16)
-	back.BorderSizePixel = 0
-	back.Parent = parent
-	UiKit.Corner(back, 4)
-	local fill = Instance.new("Frame")
-	fill.Name = "Fill"
-	fill.Size = UDim2.fromScale(0, 1)
-	fill.BackgroundColor3 = color
-	fill.BorderSizePixel = 0
-	fill.Parent = back
-	UiKit.Corner(fill, 4)
-	return fill
+local function frame(props: { [string]: any }): Frame
+	props.BorderSizePixel = 0
+	return ArcadeKit.Frame(props)
 end
 
-local function setFill(fill: Frame, fraction: number, animate: boolean)
-	local target = UDim2.fromScale(math.clamp(fraction, 0, 1), 1)
-	if animate then
-		TweenService:Create(fill, TweenInfo.new(0.35, Enum.EasingStyle.Quad), { Size = target }):Play()
-	else
-		fill.Size = target
-	end
+local function words(props: { [string]: any }): TextLabel
+	props.TextScaled = false
+	props.Text = props.Text or ""
+	return UiKit.Text(props)
 end
 
 local function duration(seconds: number): string
@@ -71,465 +92,980 @@ local function duration(seconds: number): string
 	return if hours > 0 then `{hours}h {minutes}m` else `{minutes}m`
 end
 
+-- Whole numbers with commas; one decimal for things like air time.
+local function amount(value: number): string
+	return if value % 1 ~= 0 then string.format("%.1f", value) else UiKit.FormatNumber(value)
+end
+
+local function amountOf(stat: string, value: number): string
+	return if stat == "ChaseTime" then PoliceMath.formatClock(value) else amount(value)
+end
+
+local function recordFormat(key: string): (number) -> string
+	return function(value: number): string
+		local whole = UiKit.FormatNumber(math.floor(value))
+		return if key == "CashBanked"
+			then UiKit.FormatCash(math.floor(value))
+			elseif key == "BestAir" then string.format("%.1f s", value)
+			elseif key == "ChaseTime" then PoliceMath.formatClock(value)
+			elseif key == "TopSpeed" then `{whole} mph`
+			elseif key == "EscapeStars" or key == "ReachStars" then (if value == 1
+				then "1 star"
+				else `{whole} stars`)
+			elseif key == "ComboSize" then `x{whole}`
+			else whole
+	end
+end
+
+-- Our own drawings, on a 64 x 64 board, made of plain frames. Returns a function that colours
+-- the drawing: `ink` for its body, `hole` for what is cut out of it.
+local function drawing(kind: string, parent: Instance, size: number): (Color3, Color3) -> ()
+	local board = frame({
+		Name = "Icon",
+		Size = UDim2.fromOffset(64, 64),
+		BackgroundTransparency = 1,
+		ZIndex = 3,
+		Parent = parent,
+	})
+	local zoom = Instance.new("UIScale")
+	zoom.Scale = size / 64
+	zoom.Parent = board
+	local inks: { any }, holes: { any } = {}, {}
+	-- A bar by its middle, size, turn and roundness.
+	local function bar(x: number, y: number, w: number, h: number, turn: number?, round: number?, cut: boolean?): Frame
+		local b = frame({
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(x, y),
+			Size = UDim2.fromOffset(w, h),
+			Rotation = turn or 0,
+			ZIndex = if cut then 4 else 3,
+			Parent = board,
+		})
+		if round then
+			UiKit.Corner(b, round)
+		end
+		table.insert(if cut then holes else inks, b)
+		return b
+	end
+	local function ring(x: number, y: number, across: number, thick: number, cut: boolean?): UIStroke
+		local b = frame({
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(x, y),
+			Size = UDim2.fromOffset(across, across),
+			BackgroundTransparency = 1,
+			ZIndex = if cut then 4 else 3,
+			Parent = board,
+		})
+		UiKit.Corner(b, across)
+		local s = Instance.new("UIStroke")
+		s.Thickness = thick * size / 64 -- strokes ignore the UIScale of the board
+		s.Parent = b
+		table.insert(if cut then holes else inks, s)
+		return s
+	end
+	if kind == "Badge" then
+		bar(32, 23, 40, 32, 0, 5)
+		bar(32, 38, 28.5, 28.5, 45, 3)
+		bar(32, 30, 14.5, 14.5, 0, nil, true) -- an eight-pointed star
+		bar(32, 30, 14.5, 14.5, 45, nil, true)
+	elseif kind == "Smash" then
+		bar(32, 32, 39, 39, 11) -- an eight-pointed burst
+		bar(32, 32, 39, 39, 56)
+	elseif kind == "Gauge" then
+		local arc = ring(32, 36, 42, 8)
+		local open = Instance.new("UIGradient")
+		open.Rotation = 90
+		open.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.72, 0),
+			NumberSequenceKeypoint.new(0.73, 1),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		open.Parent = arc
+		bar(37, 31, 5, 22, 45, 3)
+		bar(31, 37, 10, 10, 0, 5)
+	elseif kind == "Combo" then
+		for _, x in { 19, 37 } do
+			bar(x, 23, 9, 27, -38)
+			bar(x, 41, 9, 27, 38)
+		end
+	elseif kind == "Gap" then
+		bar(10, 32, 8, 48, 0, 3)
+		bar(54, 32, 8, 48, 0, 3)
+		bar(32, 38, 7, 34, 0, 2)
+		bar(26, 24, 7, 20, 42, 2)
+		bar(38, 24, 7, 20, -42, 2)
+	elseif kind == "Wheel" then
+		ring(32, 32, 42, 7)
+		bar(32, 32, 42, 7)
+		bar(32, 43, 7, 20)
+		bar(32, 32, 15, 15, 0, 8)
+	elseif kind == "Air" then
+		bar(30, 32, 9, 40, 45)
+		bar(38, 13, 28, 9)
+		bar(48, 23, 9, 28)
+		bar(26, 55, 44, 7)
+	elseif kind == "Clock" then
+		bar(32, 7, 16, 6, 0, 2)
+		bar(32, 36, 50, 50, 0, 25)
+		bar(32, 30, 6, 20, 0, 2, true)
+		bar(38, 39, 6, 17, -55, 2, true)
+	elseif kind == "Cash" then
+		bar(32, 32, 58, 36, 0, 4)
+		bar(32, 32, 18, 18, 0, 9, true)
+		bar(12, 32, 6, 6, 0, 3, true)
+		bar(52, 32, 6, 6, 0, 3, true)
+	else -- Car
+		bar(32, 38, 58, 16, 0, 5)
+		bar(33, 25, 34, 20, 0, 7)
+		bar(24, 25, 12, 9, 0, 2, true)
+		bar(41, 25, 12, 9, 0, 2, true)
+		for _, x in { 17, 47 } do
+			bar(x, 46, 20, 20, 0, 10, true)
+			local tyre = bar(x, 46, 14, 14, 0, 7)
+			tyre.ZIndex = 5
+		end
+	end
+	return function(ink: Color3, hole: Color3)
+		for _, piece in inks do
+			if piece:IsA("UIStroke") then
+				piece.Color = ink
+			else
+				piece.BackgroundColor3 = ink
+			end
+		end
+		for _, piece in holes do
+			if piece:IsA("UIStroke") then
+				piece.Color = hole
+			else
+				piece.BackgroundColor3 = hole
+			end
+		end
+	end
+end
+
+local GROW = TweenInfo.new(0.55, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+
+local function meter(parent: Instance, position: UDim2, size: UDim2): Frame
+	local groove =
+		frame({ Position = position, Size = size, BackgroundColor3 = LOOK.Groove, ZIndex = 3, Parent = parent })
+	return frame({ Name = "Fill", Size = UDim2.fromScale(0, 1), ZIndex = 4, Parent = groove })
+end
+
+local function grow(fill: Frame, fraction: number, animate: boolean)
+	local target = UDim2.fromScale(math.clamp(fraction, 0, 1), 1)
+	if animate then
+		TweenService:Create(fill, GROW, { Size = target }):Play()
+	else
+		fill.Size = target
+	end
+end
+
+-- Hover lifts the tile and lights its edge, a press squashes it.
+local QUICK = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local function tappable(tile: Frame, accent: Color3, clicked: () -> ())
+	local pop = Instance.new("UIScale")
+	pop.Name = "Pop"
+	pop.Parent = tile
+	local edge = ArcadeKit.Edge(tile, 2, accent, 1)
+	local tap = Instance.new("TextButton")
+	tap.Name = "Tap"
+	tap.Size = UDim2.fromScale(1, 1)
+	tap.BackgroundTransparency = 1
+	tap.AutoButtonColor = false
+	tap.Text = ""
+	tap.ZIndex = 8
+	tap.Parent = tile
+	tap.MouseEnter:Connect(function()
+		UiKit.PlaySound("Hover")
+		TweenService:Create(pop, QUICK, { Scale = 1.02 }):Play()
+		TweenService:Create(edge, QUICK, { Transparency = 0.1 }):Play()
+	end)
+	tap.MouseLeave:Connect(function()
+		TweenService:Create(pop, QUICK, { Scale = 1 }):Play()
+		TweenService:Create(edge, QUICK, { Transparency = 1 }):Play()
+	end)
+	tap.MouseButton1Down:Connect(function()
+		UiKit.PlaySound("Press")
+		TweenService:Create(pop, QUICK, { Scale = 0.97 }):Play()
+	end)
+	tap.Activated:Connect(function()
+		TweenService:Create(pop, QUICK, { Scale = 1 }):Play()
+		clicked()
+	end)
+end
+
 function Career.Start()
 	local player = Players.LocalPlayer
+	-- Studio tests: workspace attribute DevCompact shows the phone layout on a PC.
+	local compact = UiKit.IsCompact() or (RunService:IsStudio() and workspace:GetAttribute("DevCompact") == true)
+
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "AbdurCareer"
 	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.DisplayOrder = 45 -- above Nafis's main menu (40), so it opens from there too
 	gui:SetAttribute("Owner", Names.Owner)
 
-	-- Menu button: "CAREER (J)" plus the level and a thin XP bar along its bottom.
+	-- Menu button: the level and a thin XP bar along its bottom.
 	local openButton = UiKit.MenuButton("CareerButton", "CAREER", "J", 2)
-	local buttonXp = bar(openButton, UDim2.new(0, 6, 1, -5), UDim2.new(1, -12, 0, 3), Colors.Accent)
+	local buttonXp = meter(openButton, UDim2.new(0, 6, 1, -5), UDim2.new(1, -12, 0, 3))
+	buttonXp.BackgroundColor3 = Colors.Accent
 
-	local panel = Instance.new("Frame")
-	panel.Name = "Career"
-	panel.AnchorPoint = Vector2.new(0.5, 0.5)
-	panel.Position = UDim2.fromScale(0.5, 0.5)
-	panel.Size = UDim2.fromScale(0.56, 0.86)
-	panel.BackgroundColor3 = Colors.Panel
-	panel.BackgroundTransparency = 0.06
-	panel.Visible = false
+	-- Laid out in design units; `root` is scaled to fit every screen.
+	local panel = frame({
+		Name = "Career",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Active = true,
+		Visible = false,
+		Parent = gui,
+	})
+	panel:SetAttribute("AbdurPolished", true) -- edge to edge, so no rim or rounded corners
 	UiKit.ExclusivePanel(panel) -- one big panel at a time
-	panel.Parent = gui
-	UiKit.Corner(panel, 14)
-	local limit = Instance.new("UISizeConstraint")
-	limit.MinSize = Vector2.new(300, 300)
-	limit.MaxSize = Vector2.new(700, 740)
-	limit.Parent = panel
+	frame({
+		Position = UDim2.fromOffset(-240, -240),
+		Size = UDim2.new(1, 480, 1, 480),
+		BackgroundColor3 = LOOK.Panel,
+		Active = true,
+		ZIndex = 0,
+		Parent = panel,
+	})
+	local DESIGN = if compact then Vector2.new(900, 430) else Vector2.new(1360, 860)
+	local root = frame({ Name = "Root", BackgroundTransparency = 1, Parent = panel })
+	local rootScale = Instance.new("UIScale")
+	rootScale.Parent = root
+	local function fitRoot()
+		local top = GuiService:GetGuiInset().Y -- clear of Roblox's own top bar
+		local size = gui.AbsoluteSize - Vector2.new(0, top)
+		if size.X < 10 or size.Y < 10 then
+			return
+		end
+		local scale = math.min(size.X / DESIGN.X, size.Y / DESIGN.Y)
+		rootScale.Scale = scale
+		root.Position = UDim2.fromOffset(0, top)
+		root.Size = UDim2.fromOffset(size.X / scale, size.Y / scale)
+	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitRoot)
 
-	-- Header: level badge, XP bar, save notice.
-	local badge = Instance.new("Frame")
-	badge.Position = UDim2.fromOffset(24, 22)
-	badge.Size = UDim2.fromOffset(64, 64)
-	badge.BackgroundColor3 = Colors.Accent
-	badge.Parent = panel
-	UiKit.Corner(badge, 32)
-	local badgeLevel = UiKit.Text({
-		Size = UDim2.fromScale(1, 0.62),
-		Position = UDim2.fromScale(0, 0.1),
-		FontFace = UiKit.BoldFont,
-		TextColor3 = Colors.Panel,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Text = "1",
-		Parent = badge,
+	local HEAD = if compact then 52 else 84
+	local PAD = if compact then 14 else 28
+	local EDGE = if compact then 14 else 48
+	local BAND = if compact then 76 else 176 -- the level strip
+	local BODY = HEAD + 2 + BAND + (if compact then 8 else 26) -- where missions and trophies start
+	local TITLE = if compact then 32 else 52 -- the line of headings above them
+	local LEFT = if compact then 318 else 480
+	local GAP = if compact then 18 else 44
+	local FOOT = if compact then 10 else 32
+	local SPACE = if compact then 7 else 14
+	local small = if compact then 15 else 20
+	local body = if compact then 16 else 23
+
+	-- Header -----------------------------------------------------------------------------------
+	frame({ Size = UDim2.new(1, 0, 0, HEAD), BackgroundColor3 = LOOK.Pane, Parent = root })
+	frame({
+		Position = UDim2.fromOffset(0, HEAD),
+		Size = UDim2.new(1, 0, 0, 2),
+		BackgroundColor3 = LOOK.Line,
+		ZIndex = 2,
+		Parent = root,
 	})
-	UiKit.Text({
-		Size = UDim2.fromScale(1, 0.22),
-		Position = UDim2.fromScale(0, 0.68),
-		TextColor3 = Colors.Panel,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Text = "LEVEL",
-		Parent = badge,
+	local slab = frame({
+		Position = UDim2.fromOffset(-60, 0),
+		Size = UDim2.fromOffset(if compact then 246 else 370, HEAD),
+		BackgroundColor3 = LOOK.Accent,
+		ZIndex = 2,
+		Parent = root,
 	})
-	UiKit.Text({
-		Position = UDim2.fromOffset(106, 20),
-		Size = UDim2.new(1, -190, 0, 30),
-		FontFace = UiKit.BoldFont,
-		Name = "Title",
+	ArcadeKit.Slant(slab, 14, false, true, HEAD)
+	words({
+		Name = "Heading",
+		Position = UDim2.fromOffset(PAD, 0),
+		Size = UDim2.fromOffset(300, HEAD),
+		FontFace = UiKit.ArcadeFont,
+		TextColor3 = Colors.Ink,
+		TextSize = if compact then 27 else 42,
 		Text = "CAREER",
-		Parent = panel,
+		ZIndex = 4,
+		Parent = root,
 	})
-	local xpLabel = UiKit.Text({
-		Position = UDim2.fromOffset(106, 54),
-		Size = UDim2.new(1, -190, 0, 16),
-		TextColor3 = Colors.Muted,
-		Text = "",
-		Parent = panel,
-	})
-	local xpFill = bar(panel, UDim2.fromOffset(106, 78), UDim2.new(1, -130, 0, 10), Colors.Accent)
 	local close = UiKit.Button({
 		Name = "Close",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -24, 0, 20),
-		Size = UDim2.fromOffset(44, 42),
-		BackgroundColor3 = Colors.Row,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -PAD, 0, HEAD / 2),
+		Size = UDim2.fromOffset(if compact then 44 else 54, if compact then 40 else 54),
+		BackgroundColor3 = Colors.Bad,
+		TextScaled = false,
+		TextSize = if compact then 20 else 26,
 		Text = "X",
+		ZIndex = 3,
 	})
-	close.Parent = panel
+	close.Parent = root
+	local cashLabel = words({
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -PAD - (if compact then 58 else 76), 0, 0),
+		Size = UDim2.fromOffset(if compact then 200 else 300, HEAD),
+		FontFace = UiKit.BoldFont,
+		TextColor3 = LOOK.Cash,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		TextSize = if compact then 20 else 30,
+		ZIndex = 3,
+		Parent = root,
+	})
+	task.spawn(function()
+		local stats = player:WaitForChild("leaderstats", 60)
+		local cash = stats and stats:WaitForChild("Cash", 60) :: any
+		if cash then
+			local function show()
+				cashLabel.Text = UiKit.FormatCash(cash.Value)
+			end
+			cash.Changed:Connect(show)
+			show()
+		end
+	end)
 
-	local list = Instance.new("ScrollingFrame")
-	list.Position = UDim2.fromOffset(20, 108)
-	list.Size = UDim2.new(1, -36, 1, -128)
-	list.BackgroundTransparency = 1
-	list.BorderSizePixel = 0
-	list.ScrollBarThickness = 6
-	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	list.CanvasSize = UDim2.new()
-	list.Parent = panel
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 10)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = list
-	-- Room for a row's outline and hover lift, so the scroll edge never cuts them.
-	local listPad = Instance.new("UIPadding")
-	listPad.PaddingLeft, listPad.PaddingRight = UDim.new(0, 4), UDim.new(0, 8)
-	listPad.PaddingTop, listPad.PaddingBottom = UDim.new(0, 4), UDim.new(0, 8)
-	listPad.Parent = list
-
-	local order = 0
-	local function nextOrder(): number
-		order += 1
-		return order
+	-- Level strip ------------------------------------------------------------------------------
+	local band = frame({
+		Name = "Level",
+		Position = UDim2.fromOffset(0, HEAD + 2),
+		Size = UDim2.new(1, 0, 0, BAND),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		Parent = root,
+	})
+	local warm = Instance.new("UIGradient") -- a warm glow behind the number
+	warm.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(54, 44, 9)),
+		ColorSequenceKeypoint.new(0.5, LOOK.Pane),
+		ColorSequenceKeypoint.new(1, LOOK.Pane),
+	})
+	warm.Rotation = 10
+	warm.Parent = band
+	local NUMBER = if compact then 56 else 118
+	local levelNumber = words({
+		Name = "LevelNumber",
+		Position = UDim2.fromOffset(EDGE, if compact then 2 else 8),
+		Size = UDim2.fromOffset(if compact then 92 else 190, NUMBER),
+		FontFace = UiKit.ArcadeFont,
+		TextColor3 = LOOK.Accent,
+		TextSize = if compact then 50 else 104,
+		ZIndex = 3,
+		Parent = band,
+	})
+	words({
+		Position = UDim2.fromOffset(EDGE + 2, if compact then 54 else 124),
+		Size = UDim2.fromOffset(120, if compact then 16 else 24),
+		FontFace = UiKit.ArcadeFont,
+		TextColor3 = LOOK.Muted,
+		TextSize = if compact then 13 else 18,
+		Text = "LEVEL",
+		ZIndex = 3,
+		Parent = band,
+	})
+	local XP_X = if compact then 124 else 256
+	local xpLine = words({
+		Name = "ToNextLevel",
+		Position = UDim2.fromOffset(XP_X, if compact then 6 else 24),
+		Size = UDim2.new(0.6, 0, 0, if compact then 22 else 36),
+		FontFace = UiKit.ArcadeFont,
+		TextSize = if compact then 18 else 28,
+		ZIndex = 3,
+		Parent = band,
+	})
+	local xpCount = words({
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -EDGE, 0, if compact then 6 else 24),
+		Size = UDim2.new(0.3, 0, 0, if compact then 22 else 36),
+		TextColor3 = LOOK.Muted,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		TextSize = small,
+		ZIndex = 3,
+		Parent = band,
+	})
+	local XP_H = if compact then 20 else 40
+	local groove = frame({
+		Position = UDim2.fromOffset(XP_X, if compact then 31 else 66),
+		Size = UDim2.new(1, -XP_X - EDGE, 0, XP_H),
+		BackgroundColor3 = LOOK.Groove,
+		ZIndex = 2,
+		Parent = band,
+	})
+	ArcadeKit.Slant(groove, 14, true, true, XP_H)
+	local xpFill = frame({
+		Name = "Fill",
+		Size = UDim2.new(0, XP_H, 0, XP_H),
+		BackgroundColor3 = LOOK.Accent,
+		ZIndex = 3,
+		Parent = groove,
+	})
+	local xpPieces = ArcadeKit.Slant(xpFill, 14, true, true, XP_H)
+	-- A soft light keeps running along the bar while the menu is open.
+	local glint = Instance.new("UIGradient")
+	glint.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, LOOK.Accent),
+		ColorSequenceKeypoint.new(0.4, LOOK.Accent),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 246, 180)),
+		ColorSequenceKeypoint.new(0.6, LOOK.Accent),
+		ColorSequenceKeypoint.new(1, LOOK.Accent),
+	})
+	glint.Rotation = 14
+	glint.Offset = Vector2.new(-0.7, 0)
+	for _, piece in xpPieces do
+		if piece.Name == "Fill" then
+			piece.BackgroundColor3 = Color3.new(1, 1, 1) -- the gradient brings the colour
+			glint.Parent = piece
+		end
 	end
-	local function heading(text: string): TextLabel
-		return UiKit.Text({
-			LayoutOrder = nextOrder(),
-			Size = UDim2.new(1, -8, 0, 36), -- the extra height sets sections apart
-			TextScaled = false,
-			TextSize = 20,
-			TextYAlignment = Enum.TextYAlignment.Bottom,
-			TextColor3 = Colors.Accent,
-			FontFace = UiKit.BoldFont,
-			Text = text,
-			Parent = list,
-		})
-	end
+	ArcadeKit.WhileShown(panel, {
+		TweenService:Create(
+			glint,
+			TweenInfo.new(2.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, false, 0.8),
+			{ Offset = Vector2.new(0.7, 0) }
+		),
+	})
+	local nextPay = words({ -- what the next level pays, or the warning that nothing is saved
+		Position = UDim2.fromOffset(XP_X, if compact then 54 else 118),
+		Size = UDim2.new(1, -XP_X - EDGE, 0, if compact then 18 else 28),
+		TextColor3 = LOOK.Muted,
+		TextSize = small,
+		RichText = true,
+		ZIndex = 3,
+		Parent = band,
+	})
 
-	-- Tappable rows: hover lifts the row and lights its edge, a click squashes it, ticks and
-	-- sparks, and opens a detail line under it (how far along, what's left, what it pays).
-	-- Rows also spring in one after another each time the panel opens.
-	local DETAIL_HEIGHT = 28
-	local ROW_HOVER = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	local ROW_SPRING = TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-	type Tappable = { frame: Frame, detail: TextLabel, open: boolean, base: number, describe: () -> string }
-	local tappables: { Tappable } = {}
-	local function makeTappable(frame: Frame, baseHeight: number, accent: Color3): Tappable
-		local pop = Instance.new("UIScale")
-		pop.Name = "Pop"
-		pop.Parent = frame
-		local edge = Instance.new("UIStroke")
-		edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-		edge.Color = accent
-		edge.Thickness = 2
-		edge.Transparency = 1
-		edge.Parent = frame
-		local detail = UiKit.Text({
-			Name = "Detail",
-			Position = UDim2.fromOffset(INSET, baseHeight - 4),
-			Size = UDim2.new(1, -INSET * 2, 0, DETAIL_HEIGHT - 10),
-			TextColor3 = accent,
-			Text = "",
+	-- Today ------------------------------------------------------------------------------------
+	local today = frame({
+		Name = "Today",
+		Position = UDim2.fromOffset(EDGE, BODY),
+		Size = UDim2.new(0, LEFT, 1, -BODY - FOOT),
+		BackgroundTransparency = 1,
+		Parent = root,
+	})
+	words({
+		Size = UDim2.new(0.5, 0, 0, TITLE - (if compact then 4 else 10)),
+		FontFace = UiKit.ArcadeFont,
+		TextSize = if compact then 19 else 28,
+		Text = "TODAY",
+		Parent = today,
+	})
+	local resetLabel = words({
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.fromScale(1, 0),
+		Size = UDim2.new(0.6, 0, 0, TITLE - (if compact then 4 else 10)),
+		TextColor3 = LOOK.Muted,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		TextSize = small,
+		Parent = today,
+	})
+	local missionHolder = frame({
+		Position = UDim2.fromOffset(0, TITLE),
+		Size = UDim2.new(1, 0, 1, -TITLE),
+		BackgroundTransparency = 1,
+		Parent = today,
+	})
+	type MissionRow = {
+		tile: Frame,
+		strip: Frame,
+		text: TextLabel,
+		count: TextLabel,
+		pay: TextLabel,
+		fill: Frame,
+		fraction: number,
+	}
+	local missionRows: { MissionRow } = {}
+	local INSET = if compact then 16 else 28
+	for i = 1, 3 do
+		local tile = frame({
+			Name = `Mission{i}`,
+			Position = UDim2.new(0, 0, (i - 1) / 3, (i - 1) * SPACE / 3),
+			Size = UDim2.new(1, 0, 1 / 3, -SPACE * 2 / 3),
+			BackgroundColor3 = LOOK.Row,
 			Visible = false,
-			Parent = frame,
+			Parent = missionHolder,
 		})
-		local tap = Instance.new("TextButton")
-		tap.Name = "Tap"
-		tap.Size = UDim2.fromScale(1, 1)
-		tap.BackgroundTransparency = 1
-		tap.Text = ""
-		tap.ZIndex = 5
-		tap.Parent = frame
-		local row: Tappable = {
-			frame = frame,
-			detail = detail,
-			open = false,
-			base = baseHeight,
-			describe = function()
-				return ""
-			end,
-		}
-		tap.MouseEnter:Connect(function()
-			UiKit.PlaySound("Hover")
-			TweenService:Create(pop, ROW_HOVER, { Scale = 1.015 }):Play()
-			TweenService:Create(edge, ROW_HOVER, { Transparency = 0.2 }):Play()
-		end)
-		tap.MouseLeave:Connect(function()
-			TweenService:Create(pop, ROW_HOVER, { Scale = 1 }):Play()
-			TweenService:Create(edge, ROW_HOVER, { Transparency = 1 }):Play()
-		end)
-		tap.MouseButton1Down:Connect(function()
-			TweenService:Create(pop, ROW_HOVER, { Scale = 0.97 }):Play()
-			UiKit.PlaySound("Press")
-		end)
-		tap.Activated:Connect(function()
-			row.open = not row.open
-			detail.Text = row.describe()
-			detail.Visible = row.open
-			TweenService:Create(frame, ROW_SPRING, {
-				Size = UDim2.new(1, -8, 0, row.base + (if row.open then DETAIL_HEIGHT else 0)),
-			}):Play()
-			TweenService:Create(pop, ROW_SPRING, { Scale = 1 }):Play()
-			UiKit.PlaySound("Confirm", if row.open then 1.1 else 0.9)
-			UiKit.Burst(frame, accent, 0.6)
-		end)
-		table.insert(tappables, row)
-		return row
-	end
-
-	local saveNote = UiKit.Text({
-		LayoutOrder = nextOrder(),
-		Size = UDim2.new(1, -8, 0, 18),
-		TextColor3 = Colors.Bad,
-		Text = "Progress isn't being saved right now (save loading). It's kept for this session.",
-		Visible = false,
-		Parent = list,
-	})
-
-	local missionsHeading = heading("DAILY MISSIONS")
-	local missionRows: { { frame: Frame, text: TextLabel, reward: TextLabel, fill: Frame, count: TextLabel, tap: Tappable } } =
-		{}
-	for _ = 1, 3 do
-		local frame = Instance.new("Frame")
-		frame.LayoutOrder = nextOrder()
-		frame.Size = UDim2.new(1, -8, 0, MISSION_HEIGHT)
-		frame.BackgroundColor3 = Colors.Row
-		frame.Parent = list
-		UiKit.Corner(frame, 8)
-		local text = UiKit.Text({
-			Position = UDim2.fromOffset(INSET, 12),
-			Size = UDim2.new(0.64, -INSET, 0, 22),
-			Text = "",
-			Parent = frame,
+		local strip = frame({ Size = UDim2.new(0, if compact then 5 else 8, 1, 0), ZIndex = 3, Parent = tile })
+		-- Text, bar and pay sit around the middle, so they keep their spacing on any height.
+		local text = words({
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.new(0, INSET, 0.5, if compact then -1 else -10),
+			Size = UDim2.new(1, -INSET * 2 - (if compact then 74 else 104), 0, if compact then 34 else 52),
+			FontFace = UiKit.BoldFont,
+			TextSize = body,
+			TextWrapped = true,
+			TextYAlignment = Enum.TextYAlignment.Bottom,
+			ZIndex = 3,
+			Parent = tile,
 		})
-		local reward = UiKit.Text({
-			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -INSET, 0, 13),
-			Size = UDim2.new(0.32, 0, 0, 20),
-			TextColor3 = Colors.Good,
+		local count = words({
+			AnchorPoint = Vector2.new(1, 1),
+			Position = UDim2.new(1, -INSET + 4, 0.5, if compact then -1 else -10),
+			Size = UDim2.fromOffset(150, if compact then 20 else 28),
+			FontFace = UiKit.BoldFont,
 			TextXAlignment = Enum.TextXAlignment.Right,
-			Text = "",
-			Parent = frame,
+			TextYAlignment = Enum.TextYAlignment.Bottom,
+			TextSize = body,
+			ZIndex = 3,
+			Parent = tile,
 		})
-		local fill = bar(frame, UDim2.fromOffset(INSET, 48), UDim2.new(0.74, -INSET, 0, 10), Colors.Good)
-		local count = UiKit.Text({
-			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -INSET, 0, 45),
-			Size = UDim2.new(0.2, 0, 0, 16),
-			TextColor3 = Colors.Muted,
-			TextXAlignment = Enum.TextXAlignment.Right,
-			Text = "",
-			Parent = frame,
+		local fill = meter(
+			tile,
+			UDim2.new(0, INSET, 0.5, if compact then 4 else 0),
+			UDim2.new(1, -INSET * 2 + 4, 0, if compact then 7 else 12)
+		)
+		local pay = words({
+			Position = UDim2.new(0, INSET, 0.5, if compact then 15 else 22),
+			Size = UDim2.new(1, -INSET * 2, 0, if compact then 18 else 26),
+			FontFace = UiKit.BoldFont,
+			TextSize = small,
+			RichText = true,
+			ZIndex = 3,
+			Parent = tile,
 		})
-		local tap = makeTappable(frame, MISSION_HEIGHT, Colors.Good)
 		table.insert(
 			missionRows,
-			{ frame = frame, text = text, reward = reward, fill = fill, count = count, tap = tap }
+			{ tile = tile, strip = strip, text = text, count = count, pay = pay, fill = fill, fraction = 0 }
 		)
 	end
 
-	local achievementsHeading = heading("ACHIEVEMENTS")
-	-- One small card per achievement: star + name, reward on the right, and while it's
-	-- locked a progress bar with "12 / 25" (from the server's progress / goal).
-	type AchievementRow = {
-		frame: Frame,
+	-- Trophies and records ---------------------------------------------------------------------
+	local right = frame({
+		Name = "Trophies",
+		Position = UDim2.fromOffset(EDGE + LEFT + GAP, BODY),
+		Size = UDim2.new(1, -EDGE * 2 - LEFT - GAP, 1, -BODY - FOOT + (if compact then 10 else 32)),
+		BackgroundTransparency = 1,
+		Parent = root,
+	})
+	local trophyCount = words({
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.fromScale(1, 0),
+		Size = UDim2.new(0.5, 0, 0, TITLE - (if compact then 4 else 10)),
+		FontFace = UiKit.BoldFont,
+		TextColor3 = LOOK.Accent,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		TextSize = if compact then 18 else 24,
+		Parent = right,
+	})
+	local function scroller(name: string, tileHeight: number): ScrollingFrame
+		local pane = Instance.new("ScrollingFrame")
+		pane.Name = name
+		-- A little wider than its tiles, so a lifted tile and its lit edge are never cut.
+		pane.Position = UDim2.fromOffset(-4, TITLE - 4)
+		pane.Size = UDim2.new(1, 4 + (if compact then 8 else 20), 1, -TITLE + 4)
+		pane.BackgroundTransparency = 1
+		pane.BorderSizePixel = 0
+		pane.ScrollBarThickness = if compact then 4 else 6
+		pane.ScrollBarImageColor3 = LOOK.Scroll
+		pane.ScrollingDirection = Enum.ScrollingDirection.Y
+		pane.CanvasSize = UDim2.new()
+		local room = Instance.new("UIPadding")
+		room.PaddingLeft, room.PaddingTop = UDim.new(0, 4), UDim.new(0, 4)
+		room.PaddingRight = UDim.new(0, if compact then 8 else 20)
+		room.Parent = pane
+		local grid = Instance.new("UIGridLayout")
+		grid.CellSize = UDim2.new(1 / 3, -math.ceil(SPACE * 2 / 3), 0, tileHeight)
+		grid.CellPadding = UDim2.fromOffset(SPACE, SPACE)
+		grid.SortOrder = Enum.SortOrder.LayoutOrder
+		grid.Parent = pane
+		-- Set by hand: automatic canvases come out wrong under a UIScale.
+		grid:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+			pane.CanvasSize =
+				UDim2.fromOffset(0, grid.AbsoluteContentSize.Y / rootScale.Scale + (if compact then 14 else 36))
+		end)
+		pane.Parent = right
+		return pane
+	end
+	local TILE = if compact then 74 else 118
+	local ICON = if compact then 34 else 56
+	local ICON_X = if compact then 9 else 18
+	local TEXT_X = ICON_X + ICON + (if compact then 9 else 18)
+	local panes =
+		{ Trophies = scroller("TrophyGrid", TILE), Records = scroller("RecordGrid", if compact then 62 else 96) }
+
+	-- One tile with its drawing on the left.
+	local function newTile(parent: Instance, icon: string): (Frame, (Color3, Color3) -> ())
+		local tile = frame({ BackgroundColor3 = LOOK.Row, Parent = parent })
+		local holder = frame({
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, ICON_X, 0.5, 0),
+			Size = UDim2.fromOffset(ICON, ICON),
+			BackgroundTransparency = 1,
+			ZIndex = 3,
+			Parent = tile,
+		})
+		return tile, drawing(icon, holder, ICON)
+	end
+
+	type TrophyRow = {
+		tile: Frame,
+		paint: (Color3, Color3) -> (),
 		name: TextLabel,
-		reward: TextLabel,
-		fill: Frame,
-		bar: Frame,
+		pay: TextLabel,
 		count: TextLabel,
-		tap: Tappable,
+		fill: Frame,
+		foot: Frame,
+		how: string,
+		title: string,
+		won: boolean,
+		showsHow: boolean,
+		fraction: number,
 	}
-	local achievementRows: { AchievementRow } = {}
-	local function newAchievementRow(layoutOrder: number): AchievementRow
-		local frame = Instance.new("Frame")
-		frame.LayoutOrder = layoutOrder
-		frame.Size = UDim2.new(1, -8, 0, ACHIEVEMENT_HEIGHT)
-		frame.BackgroundColor3 = Colors.Row
-		frame.Parent = list
-		UiKit.Corner(frame, 8)
-		local name = UiKit.Text({
-			Position = UDim2.fromOffset(INSET, 9),
-			Size = UDim2.new(0.62, -INSET, 0, 20),
-			Parent = frame,
-		})
-		local reward = UiKit.Text({
-			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -INSET, 0, 9),
-			Size = UDim2.new(0.34, -INSET, 0, 20),
-			TextXAlignment = Enum.TextXAlignment.Right,
-			Parent = frame,
-		})
-		local fill = bar(frame, UDim2.fromOffset(INSET, 39), UDim2.new(0.62, -INSET, 0, 6), Colors.Accent)
-		local track = fill.Parent :: Frame
-		local count = UiKit.Text({
-			AnchorPoint = Vector2.new(1, 1),
-			Position = UDim2.new(1, -INSET, 0, 49),
-			Size = UDim2.new(0.34, -INSET, 0, 15),
-			TextColor3 = Colors.Muted,
-			TextXAlignment = Enum.TextXAlignment.Right,
-			Parent = frame,
-		})
-		local tap = makeTappable(frame, ACHIEVEMENT_HEIGHT, Colors.Accent)
-		return { frame = frame, name = name, reward = reward, fill = fill, bar = track, count = count, tap = tap }
+	local trophyRows: { TrophyRow } = {}
+	local function faceOf(row: TrophyRow)
+		row.name.Text = if row.showsHow then row.how else row.title
+		row.name.TextColor3 = if row.showsHow then LOOK.Muted elseif row.won then LOOK.Accent else Colors.Text
 	end
-	local recordsHeading = heading("RECORDS")
+	local function newTrophy(i: number): TrophyRow
+		local rule = ProgressConfig.Achievements[i]
+		local about = rule and ABOUT[rule.Stat]
+		local tile, paint = newTile(panes.Trophies, if about then about.icon else "Smash")
+		tile.Name = if rule then rule.Id else `Trophy{i}`
+		local how = ""
+		if rule and about then
+			local goal = if rule.Stat == "ChaseTime" then `{rule.Goal // 60} minutes` else amount(rule.Goal)
+			how = if rule.Goal == 1 and about.one then about.one else (about.how:gsub("{n}", goal))
+		end
+		local row: TrophyRow = {
+			tile = tile,
+			paint = paint,
+			name = words({
+				Position = UDim2.fromOffset(TEXT_X, if compact then 6 else 13),
+				Size = UDim2.new(1, -TEXT_X - (if compact then 5 else 12), 0, if compact then 32 else 48),
+				FontFace = UiKit.BoldFont,
+				TextSize = if compact then 15 else 21,
+				TextWrapped = true,
+				TextYAlignment = Enum.TextYAlignment.Center,
+				ZIndex = 3,
+				Parent = tile,
+			}),
+			pay = words({
+				Position = UDim2.fromOffset(TEXT_X, if compact then 40 else 65),
+				Size = UDim2.new(0.5, 0, 0, if compact then 16 else 22),
+				FontFace = UiKit.BoldFont,
+				TextColor3 = LOOK.Cash,
+				TextSize = if compact then 14 else 20,
+				ZIndex = 3,
+				Parent = tile,
+			}),
+			count = words({
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.new(1, if compact then -7 else -16, 0, if compact then 40 else 65),
+				Size = UDim2.new(0.6, 0, 0, if compact then 16 else 22),
+				TextXAlignment = Enum.TextXAlignment.Right,
+				TextSize = if compact then 13 else 18,
+				ZIndex = 3,
+				Parent = tile,
+			}),
+			fill = meter(
+				tile,
+				UDim2.fromOffset(TEXT_X, if compact then 60 else 93),
+				UDim2.new(1, -TEXT_X - (if compact then 7 else 16), 0, if compact then 4 else 7)
+			),
+			foot = frame({
+				AnchorPoint = Vector2.new(0, 1),
+				Position = UDim2.fromScale(0, 1),
+				Size = UDim2.new(1, 0, 0, if compact then 3 else 4),
+				ZIndex = 3,
+				Parent = tile,
+			}),
+			how = how,
+			title = "",
+			won = false,
+			showsHow = false,
+			fraction = 0,
+		}
+		row.fill.BackgroundColor3 = Color3.new(1, 1, 1)
+		-- A tap turns the tile over: how to win it, and back.
+		tappable(tile, LOOK.Accent, function()
+			if row.how == "" then
+				return
+			end
+			row.showsHow = not row.showsHow
+			UiKit.PlaySound("Confirm", if row.showsHow then 1.1 else 0.9)
+			faceOf(row)
+			ArcadeKit.Flash(tile)
+		end)
+		return row
+	end
+
 	local recordRows: { [string]: TextLabel } = {}
-	for _, entry in RECORD_LABELS do
-		local frame = Instance.new("Frame")
-		frame.LayoutOrder = nextOrder()
-		frame.Size = UDim2.new(1, -8, 0, 32)
-		frame.BackgroundTransparency = 1
-		frame.Parent = list
-		UiKit.Text({
-			Position = UDim2.fromOffset(INSET, 6),
-			Size = UDim2.new(0.6, -INSET, 1, -12),
-			TextColor3 = Colors.Muted,
+	local recordValues: { [string]: number } = {}
+	for order, entry in RECORDS do
+		local tile, paint = newTile(panes.Records, entry.icon)
+		tile.Name = entry.key
+		tile.LayoutOrder = order
+		paint(LOOK.Accent, LOOK.Row)
+		words({
+			Position = UDim2.new(0, TEXT_X, 0.5, if compact then -22 else -34),
+			Size = UDim2.new(1, -TEXT_X - 6, 0, if compact then 18 else 24),
+			TextColor3 = LOOK.Muted,
+			TextSize = if compact then 14 else 19,
 			Text = entry.label,
-			Parent = frame,
+			ZIndex = 3,
+			Parent = tile,
 		})
-		recordRows[entry.key] = UiKit.Text({
-			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -INSET, 0, 6),
-			Size = UDim2.new(0.36, 0, 1, -12),
-			TextXAlignment = Enum.TextXAlignment.Right,
-			Text = "0",
-			Parent = frame,
+		recordRows[entry.key] = words({
+			Position = UDim2.new(0, TEXT_X, 0.5, if compact then -4 else -8),
+			Size = UDim2.new(1, -TEXT_X - 6, 0, if compact then 24 else 38),
+			FontFace = UiKit.BoldFont,
+			TextSize = if compact then 20 else 30,
+			ZIndex = 3,
+			Parent = tile,
 		})
 	end
-	-- Records go after the achievements, whose rows are created on the first state.
-	local recordsOrderBase = 1000
-	recordsHeading.LayoutOrder = recordsOrderBase
-	for i, entry in RECORD_LABELS do
-		local row = recordRows[entry.key]
-		if row.Parent and row.Parent:IsA("GuiObject") then
-			row.Parent.LayoutOrder = recordsOrderBase + i
+
+	-- Tiles rise in one after another.
+	local function dealIn(pane: ScrollingFrame)
+		local tiles: { GuiObject } = {}
+		for _, child in pane:GetChildren() do
+			if child:IsA("Frame") then
+				table.insert(tiles, child)
+			end
+		end
+		table.sort(tiles, function(a, b)
+			return a.LayoutOrder < b.LayoutOrder
+		end)
+		for i, tile in tiles do
+			local pop = tile:FindFirstChild("Pop") :: UIScale?
+			if not pop then
+				local made = Instance.new("UIScale")
+				made.Name = "Pop"
+				made.Parent = tile
+				pop = made
+			end
+			local scale = pop :: UIScale
+			scale.Scale = if i <= 15 then 0.8 else 1
+			if i <= 15 then
+				TweenService:Create(
+					scale,
+					TweenInfo.new(0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, i * 0.02),
+					{ Scale = 1 }
+				):Play()
+			end
+		end
+	end
+	local function countRecords()
+		for key, label in recordRows do
+			UiKit.CountTo(label, 0, recordFormat(key), 0)
+			UiKit.CountTo(label, recordValues[key] or 0, recordFormat(key), 0.8)
+		end
+	end
+	local function fillTrophies()
+		for _, row in trophyRows do
+			row.fill.Size = UDim2.fromScale(0, 1)
+			grow(row.fill, row.fraction, true)
 		end
 	end
 
-	local recordValues: { [string]: number } = {}
-	local function recordFormat(key: string): (number) -> string
-		return function(value: number): string
-			return if key == "CashBanked"
-				then UiKit.FormatCash(math.floor(value))
-				elseif key == "BestAir" then string.format("%.1f", value)
-				elseif key == "ChaseTime" then PoliceMath.formatClock(value)
-				else UiKit.FormatNumber(math.floor(value))
+	local shown = "Trophies"
+	local tabs: { [string]: { box: Frame, label: TextLabel } } = {}
+	local function showTab(id: string)
+		shown = id
+		for name, pane in panes do
+			pane.Visible = name == id
+		end
+		for name, tab in tabs do
+			tab.box.BackgroundColor3 = if name == id then LOOK.Accent else LOOK.Row
+			tab.label.TextColor3 = if name == id then Colors.Ink else LOOK.Muted
+		end
+		trophyCount.Visible = id == "Trophies"
+		dealIn(panes[id])
+		if id == "Records" then
+			countRecords()
+		else
+			fillTrophies()
 		end
 	end
-	-- Each open: rows spring in top to bottom, records count up from zero.
+	local TAB_W, TAB_H = if compact then 104 else 156, if compact then 26 else 40
+	for order, id in { "Trophies", "Records" } do
+		local hit = Instance.new("TextButton")
+		hit.Name = id
+		hit.Position = UDim2.fromOffset((order - 1) * (TAB_W + (if compact then 2 else 4)), 0)
+		hit.Size = UDim2.fromOffset(TAB_W, TAB_H)
+		hit.BackgroundTransparency = 1
+		hit.AutoButtonColor = false
+		hit.Text = ""
+		hit.Parent = right
+		local box = frame({ Size = UDim2.fromScale(1, 1), BackgroundColor3 = LOOK.Row, Parent = hit })
+		ArcadeKit.Slant(box, 14, true, true, TAB_H)
+		local label = words({
+			Size = UDim2.fromScale(1, 1),
+			FontFace = UiKit.ArcadeFont,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			TextSize = if compact then 14 else 20,
+			Text = id:upper(),
+			ZIndex = 5,
+			Parent = hit,
+		})
+		UiKit.Juice(hit)
+		hit.Activated:Connect(function()
+			if shown ~= id then
+				showTab(id)
+			end
+		end)
+		tabs[id] = { box = box, label = label }
+	end
+
+	-- State ------------------------------------------------------------------------------------
+	local xpFraction = 0
+	local lastLevel = 0
+	local function fillXp(animate: boolean)
+		-- Never shorter than its two slanted ends.
+		local target = UDim2.new(xpFraction, math.floor(XP_H * (1 - xpFraction)), 0, XP_H)
+		xpFill.Visible = xpFraction > 0
+		if animate then
+			TweenService:Create(xpFill, GROW, { Size = target }):Play()
+		else
+			xpFill.Size = target
+		end
+	end
+	local function showReset()
+		resetLabel.Text = `New in {duration(86400 - os.time() % 86400)}`
+	end
+
+	-- Each open: bars run up from empty and the tiles come in.
 	panel:GetPropertyChangedSignal("Visible"):Connect(function()
 		if not panel.Visible then
 			return
 		end
-		local shown = 0
-		for _, row in tappables do
-			if row.frame.Visible then
-				local pop = row.frame:FindFirstChild("Pop") :: UIScale?
-				if pop then
-					shown += 1
-					pop.Scale = 0.86
-					TweenService:Create(
-						pop,
-						TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, shown * 0.035),
-						{ Scale = 1 }
-					):Play()
-				end
+		showReset()
+		xpFill.Size = UDim2.fromOffset(XP_H, XP_H)
+		fillXp(true)
+		ArcadeKit.Slam(levelNumber, 1.35, 0.3)
+		for i, row in missionRows do
+			ArcadeKit.SlideIn(row.tile, -40 - i * 26, 0.24 + i * 0.05)
+			row.fill.Size = UDim2.fromScale(0, 1)
+			grow(row.fill, row.fraction, true)
+		end
+		for _, row in trophyRows do
+			if row.showsHow then
+				row.showsHow = false
+				faceOf(row)
 			end
 		end
-		for key, row in recordRows do
-			local value = recordValues[key]
-			if value then
-				UiKit.CountTo(row, 0, recordFormat(key), 0)
-				UiKit.CountTo(row, value, recordFormat(key), 0.9)
-			end
-		end
+		showTab(shown)
 	end)
 
-	local lastLevel = 0
+	local function missionColor(text: string): Color3
+		local t = text:lower()
+		return if t:find("police")
+				or t:find("chase")
+				or t:find("wanted")
+			then LOOK.Red
+			elseif t:find("smash") or t:find("bank") then LOOK.Orange
+			else LOOK.Cyan
+	end
+
 	local function apply(state: Names.ProgressState)
 		local animate = panel.Visible
-		badgeLevel.Text = tostring(state.level)
 		openButton.Text = if UiKit.IsCompact() then `CAREER  LV{state.level}` else `LV{state.level} CAREER` -- as long as the others, so one line (J opens it too)
-		local fraction = if state.levelNeed > 0 then state.levelXp / state.levelNeed else 1
-		setFill(xpFill, fraction, animate)
-		setFill(buttonXp, fraction, lastLevel == state.level)
-		xpLabel.Text = if state.levelNeed > 0
-			then `{UiKit.FormatNumber(state.levelXp)} / {UiKit.FormatNumber(state.levelNeed)} XP to level {state.level + 1}`
-			else "MAX LEVEL"
+		local maxed = state.levelNeed <= 0
+		xpFraction = if maxed then 1 else math.clamp(state.levelXp / state.levelNeed, 0, 1)
+		grow(buttonXp, xpFraction, lastLevel == state.level)
+		fillXp(animate)
+		levelNumber.Text = tostring(state.level)
+		if animate and state.level > lastLevel then
+			ArcadeKit.Slam(levelNumber, 1.6, 0.35)
+		end
 		lastLevel = state.level
-		saveNote.Visible = not state.saved
+		xpLine.Text = if maxed
+			then "TOP LEVEL REACHED"
+			else `{UiKit.FormatNumber(state.levelNeed - state.levelXp)} XP TO LEVEL {state.level + 1}`
+		xpCount.Text = if maxed
+			then `{UiKit.FormatNumber(state.xp)} XP`
+			else `{UiKit.FormatNumber(state.levelXp)} / {UiKit.FormatNumber(state.levelNeed)}`
+		if not state.saved then
+			nextPay.TextColor3 = Colors.Bad
+			nextPay.Text = "Your save is still loading. New progress is kept for this session."
+		else
+			nextPay.TextColor3 = LOOK.Muted
+			nextPay.Text = if maxed
+				then ""
+				else `Level {state.level + 1} pays <font color="#7CFF4F">{UiKit.FormatCash(
+					(state.level + 1) * ProgressConfig.LevelUpCashPerLevel
+				)}</font>`
+		end
 
-		missionsHeading.Text = `DAILY MISSIONS  ·  new in {duration(state.missionsResetIn)}`
+		showReset()
 		for i, row in missionRows do
 			local mission = state.missions[i]
-			row.frame.Visible = mission ~= nil
+			row.tile.Visible = mission ~= nil
 			if mission then
+				local color = if mission.Done then LOOK.Cash else missionColor(mission.Text)
 				row.text.Text = mission.Text
-				row.reward.Text = if mission.Done
-					then "DONE ✓"
-					else `{UiKit.FormatCash(mission.Cash)} + {mission.Xp} XP`
-				row.reward.TextColor3 = if mission.Done then Colors.Accent else Colors.Good
-				setFill(row.fill, mission.Progress / math.max(mission.Goal, 1), animate)
-				row.count.Text = `{UiKit.FormatNumber(mission.Progress)} / {UiKit.FormatNumber(mission.Goal)}`
-				row.frame.BackgroundColor3 = if mission.Done then Colors.RowHighlight else Colors.Row
-				local m = mission
-				row.tap.describe = function()
-					local pays = `{UiKit.FormatCash(m.Cash)} + {m.Xp} XP`
-					if m.Done then
-						return `Done! Paid {pays}.`
-					end
-					local pct = math.floor(m.Progress / math.max(m.Goal, 1) * 100)
-					return `{pct}% done · {UiKit.FormatNumber(math.max(m.Goal - m.Progress, 0))} to go · pays {pays}`
-				end
-				if row.tap.open then
-					row.tap.detail.Text = row.tap.describe()
-				end
+				row.strip.BackgroundColor3 = color
+				row.fill.BackgroundColor3 = color
+				row.tile.BackgroundColor3 = if mission.Done then LOOK.Done else LOOK.Row
+				row.count.Text = if mission.Done
+					then "DONE"
+					else `{UiKit.FormatNumber(math.floor(mission.Progress))}/{UiKit.FormatNumber(mission.Goal)}`
+				row.count.FontFace = if mission.Done then UiKit.ArcadeFont else UiKit.BoldFont
+				row.count.TextColor3 = if mission.Done then LOOK.Cash else Colors.Text
+				row.pay.Text = `<font color="#7CFF4F">{UiKit.FormatCash(mission.Cash)}</font>   {UiKit.FormatNumber(
+					mission.Xp
+				)} XP`
+				row.fraction = if mission.Done then 1 else mission.Progress / math.max(mission.Goal, 1)
+				grow(row.fill, row.fraction, animate)
 			end
 		end
 
-		local unlockedCount = 0
-		for i, achievement in state.achievements do
-			if achievement.unlocked then
-				unlockedCount += 1
-			end
-			local row = achievementRows[i]
+		-- Won ones first, then the closest to done.
+		local wonCount = 0
+		local ranked: { TrophyRow } = {}
+		for i, trophy in state.achievements do
+			local row = trophyRows[i]
 			if not row then
-				row = newAchievementRow(500 + i)
-				achievementRows[i] = row
+				row = newTrophy(i)
+				trophyRows[i] = row
 			end
-			local unlocked = achievement.unlocked
-			row.name.Text = if unlocked then `★  {achievement.name}` else `☆  {achievement.name}`
-			row.name.TextColor3 = if unlocked then Colors.Accent else Colors.Text
-			row.reward.Text = UiKit.FormatCash(achievement.cash)
-			row.reward.TextColor3 = if unlocked then Colors.Accent else Colors.Muted
-			row.frame.BackgroundColor3 = if unlocked then Colors.RowHighlight else Colors.Row
-			local goal = achievement.goal
-			local progress = achievement.progress or 0
-			local showBar = not unlocked and typeof(goal) == "number" and goal > 0
-			row.bar.Visible = showBar
-			row.count.Visible = showBar
-			-- With no bar under them, the name and the cash sit in the middle of the row.
-			local top = if showBar then 9 else (ACHIEVEMENT_HEIGHT - 20) / 2
-			row.name.Position = UDim2.fromOffset(INSET, top)
-			row.reward.Position = UDim2.new(1, -INSET, 0, top)
-			if showBar and goal then
-				setFill(row.fill, progress / goal, animate)
-				-- Whole numbers, except decimals for air time.
-				local shown = if progress % 1 ~= 0
-					then string.format("%.1f", progress)
-					else UiKit.FormatNumber(progress)
-				row.count.Text = `{shown} / {UiKit.FormatNumber(goal)}`
+			local rule = ProgressConfig.Achievements[i]
+			local stat = if rule then rule.Stat else ""
+			local goal, progress = trophy.goal or 0, trophy.progress or 0
+			local newlyWon = animate and trophy.unlocked and not row.won
+			row.won = trophy.unlocked
+			row.title = trophy.name
+			row.fraction = if goal > 0 then math.clamp(progress / goal, 0, 1) else 0
+			row.pay.Text = UiKit.FormatCash(trophy.cash)
+			local track = row.fill.Parent :: Frame
+			track.Visible = not row.won and goal > 0
+			row.count.Visible = track.Visible
+			row.count.Text = `{amountOf(stat, progress)}/{amountOf(stat, goal)}`
+			grow(row.fill, row.fraction, animate)
+			local ground = if row.won then LOOK.Won else LOOK.Row
+			row.tile.BackgroundColor3 = ground
+			row.foot.BackgroundColor3 = if row.won then LOOK.Accent else LOOK.Line
+			row.paint(if row.won then LOOK.Accent else LOOK.Dim, ground)
+			faceOf(row)
+			if row.won then
+				wonCount += 1
 			end
-			local a = achievement
-			row.tap.describe = function()
-				if a.unlocked then
-					return `Unlocked! You earned {UiKit.FormatCash(a.cash)}.`
-				end
-				local g = a.goal
-				if typeof(g) == "number" and g > 0 then
-					local have = a.progress or 0
-					local pct = math.floor(have / g * 100)
-					return `{pct}% there · unlocks {UiKit.FormatCash(a.cash)}`
-				end
-				return `Locked · unlocks {UiKit.FormatCash(a.cash)}`
+			if newlyWon then
+				ArcadeKit.Flash(row.tile)
 			end
-			if row.tap.open then
-				row.tap.detail.Text = row.tap.describe()
-			end
+			table.insert(ranked, row)
 		end
-		achievementsHeading.LayoutOrder = 500
-		achievementsHeading.Text = `ACHIEVEMENTS  ·  {unlockedCount} / {#state.achievements}`
-
-		for key, row in recordRows do
-			recordValues[key] = state.records[key] or 0
-			if not panel.Visible then
-				UiKit.CountTo(row, recordValues[key], recordFormat(key))
-			else
-				UiKit.CountTo(row, recordValues[key], recordFormat(key), 0.45)
+		local place: { [TrophyRow]: number } = {}
+		for i, row in trophyRows do
+			place[row] = i
+		end
+		table.sort(ranked, function(a, b)
+			if a.won ~= b.won then
+				return a.won
 			end
+			if not a.won and a.fraction ~= b.fraction then
+				return a.fraction > b.fraction
+			end
+			return place[a] < place[b]
+		end)
+		for order, row in ranked do
+			row.tile.LayoutOrder = order
+		end
+		trophyCount.Text = `{wonCount}/{#state.achievements}`
+
+		for key, label in recordRows do
+			recordValues[key] = state.records[key] or 0
+			UiKit.CountTo(label, recordValues[key], recordFormat(key))
 		end
 	end
 
@@ -559,6 +1095,8 @@ function Career.Start()
 	end)
 
 	gui.Parent = player:WaitForChild("PlayerGui")
+	fitRoot()
+	showTab("Trophies")
 end
 
 return Career
