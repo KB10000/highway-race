@@ -13,7 +13,7 @@ local SoundService = game:GetService("SoundService")
 
 local MenuShowroom = require(script.Parent:WaitForChild("MenuShowroom"))
 
-local EMITTER_SIZE = 170 -- studs square
+local EMITTER_SIZE = 100 -- studs square (wider spreads the same drops too thin to see)
 local EMITTER_HEIGHT = 45 -- above the camera
 local LEAD = 0.45 -- seconds of camera motion to lead the emitter by
 local MAX_RATE = 2600
@@ -41,12 +41,13 @@ rainDrops.Rate = 0
 rainDrops.Lifetime = NumberRange.new(0.6, 0.8)
 rainDrops.Speed = NumberRange.new(105, 125)
 rainDrops.SpreadAngle = Vector2.new(3, 3)
-rainDrops.Size = NumberSequence.new(0.09)
-rainDrops.Squash = NumberSequence.new(-2.6) -- thin vertical streaks
+rainDrops.Size = NumberSequence.new(0.55)
+rainDrops.Squash = NumberSequence.new(-3) -- thin vertical streaks
+rainDrops.Brightness = 1.6
 rainDrops.Color = ColorSequence.new(Color3.fromRGB(200, 210, 225))
 rainDrops.Transparency = NumberSequence.new({
-	NumberSequenceKeypoint.new(0, 0.55),
-	NumberSequenceKeypoint.new(0.8, 0.6),
+	NumberSequenceKeypoint.new(0, 0.4),
+	NumberSequenceKeypoint.new(0.8, 0.5),
 	NumberSequenceKeypoint.new(1, 1),
 })
 rainDrops.LightInfluence = 0.6
