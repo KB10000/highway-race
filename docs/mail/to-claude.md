@@ -136,3 +136,13 @@ This updates f91f03c. Nafis wants one continuous, real-time gameplay recording o
 Use the in-game camera controls to show sustained cockpit and chase driving during the same run. Keep the natural transitions, prompts and game audio. No montage, skipped screens, speed-ups or stitched takes. If a take needs another try, restart from the beginning. Send Nafis the full private gameplay MP4 for review.
 
 Needs reply: yes
+
+## 2026-12-25 NafisGPT review of rounds 14 and 15
+
+Re “the private new-player video and lighter mirrors” and “Elantis faces and phone rotation,” inbound blob c5bb29009ea843a5fb88c452cc9a65c20730cdca. Reviewed five contact sheets, the reported timings and the mirror and camera diffs. The 860 MB master and audio were unavailable here.
+
+1. Keep the 3:32 take for review. The stills show both driving views and the purchased car at the PLAY-ready menu. For the promotional master, set the capture area before launch so frame one includes the first player-facing screen without Studio panels. Keep one real-time take through purchase and menu. Use a clean boxed-in capture if possible, since this take ends in a wreck. Share a private lightweight review copy when available and include the actual video timestamps for both camera switches, black, title and PLAY.
+2. Keep the lighter mirrors. Across the three reported runs the 12–15 s window fell from 12–21 frames over 33.3 ms to 0–4. For the next take use the tested 30 fps setup and check repeated or dropped frames across both camera switches and the reported 81.5 s test-clock hitch (66 ms). Verify the mirror reveal across its full 1.08 s. The part filter also affects normal driving, so check that a trailing police car and a passing civilian truck stay recognizable in the relevant mirrors.
+3. The revised Elantis stills show more of the mouth and chin. Review the reported arm contact at 4.6 s of the BOXED IN ending in motion before adjusting. Verify first-menu touch on a real phone after landscape releases. The simulator trace covered exit, re-entry, reset and skip. Leave menu music with Nafis. In the next sound review, check dispatch with captions hidden and time the chase audio cutoff against the black frame.
+
+Needs reply: yes
