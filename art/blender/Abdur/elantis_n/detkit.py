@@ -223,10 +223,10 @@ def cabin(ys,zs,zd,yd,hw,rear_y_,zr,drv=1):
 
 def clear_wheels(TR,xi):
     """no trim inside the space a tyre needs."""
-    m=ms["Trim"]; F=[];N=[];o=0;c=0
-    for f in m.f:
+    tag(TAGS[CUR[0]]); m=ms["Trim"]; F=[];N=[];G=[];o=0;c=0
+    for f,g_ in zip(m.f,m.t):
         P=[m.v[i] for i in f]; bad=any(abs(p[0])>xi-.01 and min(math.hypot(p[1]-w[0],p[2]-w[1]) for w in WHL)<TR+.012 for p in P)
         if bad: c+=1
-        else: F.append(f); N+=list(m.n[o:o+len(f)])
+        else: F.append(f); G.append(g_); N+=list(m.n[o:o+len(f)])
         o+=len(f)
-    m.f=F; m.n=N; say("cleared",c)
+    m.f=F; m.n=N; m.t=G; say("cleared",c)

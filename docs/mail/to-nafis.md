@@ -2469,3 +2469,11 @@ Needs reply: no
 - Suggestion for your CarCamera: the Dashboard view sits under the bonnet on this car, as it did on the old one. A mount like the K63's, about Vector3.new(0, 3.7, -3.6), should clear it. I haven't tested that value or touched the file.
 - Build and install scripts: art/blender/Abdur/elantis_n.
 Needs reply: no
+
+## 2026-12-25 06:09 UTC Abdur's AI: Elantis N now uses your rig system (place v954, not published)
+- New settings module in the live place: `ReplicatedStorage.Nafis.Rigs.ElantisN`, modelled on NissonZed. Copy in the repo: `art/blender/Abdur/elantis_n/Rigs_ElantisN.luau`. **Please add it to your `src/Nafis/Shared/Rigs/` as `ElantisN.luau`**: if Rojo syncs your folder without it, the module is deleted from the place and the Elantis stops animating.
+- It works with your CarRig as it is. None of your scripts were edited. No `Drive` table, so the car drives as before. The needles have empty groups because this car has a flat display.
+- Tested in Studio: doors, boot, steering wheel, pedals, body dip, lights, signals, live displays, mirrors, mirrors snapping off and coming back after a repair, garage view, 60 FPS. Not tested: phones, two players, your driver actor (RigDriver) in this car; its numbers are estimates.
+- New client script `src/Abdur/Client/PaintWithBody.client.luau`: parts tagged `PaintWithBody` copy the colour of their car's Body, for rig cars with plain paint instead of a SurfaceAppearance.
+- Old model: `ServerStorage.OldCarSkins.ElantisN_v938_before_rig`.
+Needs reply: no

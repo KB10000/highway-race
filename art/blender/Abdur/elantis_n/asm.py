@@ -9,6 +9,13 @@ MT=dict(Body=mat("Body",(.55,.58,.62),.3,.28),Roof=mat("Roof",(.55,.58,.62),.3,.
     Headlights=mat("Headlights",(.95,.96,.98)),Taillights=mat("Taillights",(.80,.03,.03)),TailLens=mat("TailLens",(.42,.012,.02),.1,.08),LampCover=mat("LampCover",(.30,.36,.42),.1,.05,.25),Wheels=mat("Wheels",(.03,.03,.034),0,.9),Rims=mat("Rims",(.20,.20,.21),.4,.4),Brakes=mat("Brakes",(.36,.36,.38),.5,.4),Calipers=mat("Calipers",(.65,.03,.03),.1,.35),Amber=mat("Amber",(.95,.42,.03),0,.2),
     Seats=mat("Seats",(.10,.10,.108),0,.65),DoorCards=mat("DoorCards",(.12,.12,.13),0,.75),Ambient=mat("Ambient",(.95,.12,.10),0,.3),Interior=mat("Interior",(.13,.13,.14),0,.8),InteriorTrim=mat("InteriorTrim",(.30,.31,.33),.5,.35),Screens=mat("Screens",(.01,.012,.016),0,.1),Shadow=mat("Shadow",(.018,.018,.02),0,.9),Accents=mat("Accents",(.62,.03,.03),0,.45))
 ms={k:Mesh() for k in MT}; PD={}
+# every face remembers which step made it (tag), so rigsplit.py can cut doors, boot, wheel, pedals ... apart
+TAGS=["rest"]; CUR=[0]
+def tag(name="rest"):
+    for m in ms.values():
+        t=m.__dict__.setdefault("t",[]); t+= [CUR[0]]*(len(m.f)-len(t))
+    if name not in TAGS: TAGS.append(name)
+    CUR[0]=TAGS.index(name)
 def say(*a): print(*a,flush=True)
 def belt(d):
     """drop the ragged lower fringe of the window surround: the belt strip covers that zone"""
@@ -35,12 +42,13 @@ for n in PANELS:
 if "nosmooth" not in A: exec(open(D+"/smoothn.py").read()); smoothn([n for n in PD if PD[n]["part"]=="Body"],R=.13,rounds=6,TH=2.4); exec(open(D+"/decrinkle.py").read())
 exec(open(D+"/lidfix.py").read())
 exec(open(D+"/seams.py").read())
-for n in PD: addpanel(n,PD[n],ms[PD[n]["part"]])
+for n in PD: tag("p_"+n); addpanel(n,PD[n],ms[PD[n]["part"]])
+tag()
 if "seam" in A: exec(open(D+"/seamblend.py").read()); say("seamblend",*seamblend(ms["Body"],R=.03,DOT=.95))
 WHL=((-1.36,.327),(1.36,.327))
 for f in("detkit","details","wheels","cabin","extras","trimin","liner","unweave"):
-    if os.path.exists(f"{D}/{f}.py") and "no"+f not in A: exec(open(f"{D}/{f}.py").read())
+    if os.path.exists(f"{D}/{f}.py") and "no"+f not in A: tag(f); exec(open(f"{D}/{f}.py").read()); tag()
 tot=0
 for k,m in ms.items():
-    if m.f: m.obj(k,MT[k]); tot+=m.ntri(); say(k,m.ntri())
-say("\nTOTAL",tot); bpy.ops.wm.save_as_mainfile(filepath=D+"/elantis_test.blend")
+    if m.f: o_=m.obj(k,MT[k]); o_.data.attributes.new("tag","INT","FACE").data.foreach_set("value",m.t); tot+=m.ntri(); say(k,m.ntri())
+bpy.context.scene["tags"]=TAGS; say("\nTOTAL",tot); bpy.ops.wm.save_as_mainfile(filepath=D+"/elantis_test.blend")

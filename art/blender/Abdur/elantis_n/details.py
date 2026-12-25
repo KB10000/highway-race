@@ -21,6 +21,7 @@ def recess(part,P,yb,cap=True,ang=30,skip=()):
     if cap:
         f=bm.faces.new(b); f.normal_update(); s=-1 if c.y<0 else 1; (f.normal.y*s<0) and f.normal_flip(); bmesh.ops.triangulate(bm,faces=[f])
     add_bm(part,bm,True,ang)
+tag('d_front')
 #================================================================ FRONT
 yG=lambda x:float(np.interp(abs(x),[0,.11,.25,.40,.46,.50,.56,.60,.65,.70],[-2.263,-2.260,-2.254,-2.237,-2.218,-2.195,-2.170,-2.145,-2.105,-2.070]))
 yTilt=lambda z:float(np.interp(z,[.33,.37,.42,.50,.56,.60],[.012,.007,.001,0,.005,.008]))
@@ -74,6 +75,7 @@ for b in (849,874,899,924): bar("Trim",(0,-2.0867,fp(0,b)[1]),(472*KX,-2.0867,fp
 bar("Trim",(277*KX,yB(.17)+.006,fp(0,838)[1]),(242*KX,yB(.15)+.006,fp(0,935)[1]),.007,.10)
 # splitter lip
 S=[[(x,p[0],p[1]) for p in sup(s,10)] for x,s in SL["split"]]; add_bm("Trim",clean(loft(S,False,True)),True,30)
+tag('d_headlamp')
 # headlamps: closed housing behind the cover, three projectors, light line along the lower edge
 _L=PD["lampF"]; ns=_L["nsurf"]; IN=Vector((-.42,.55,0)).normalized()*.075; v=[tuple(Vector(p)+IN) for p in _L["v"][:len(_L["v"])]]; ms["Shadow"].add(v,_L["n"][:sum(len(f) for f in _L["f"][:ns])],_L["f"][:ns],True)
 A_=max(_L["loops"],key=len)[::2]; add_bm("Trim",loft([[tuple(p) for p in A_],[tuple(Vector(p)+IN) for p in A_]],False,False),True,35)
@@ -82,6 +84,7 @@ for x,z,r in ((.612,.600,.0235),(.678,.604,.0235),(.744,.612,.0265)):
     y=cov.ray_cast(Vector((x,-4,z)),Vector((0,1,0)))[0].y; dp=.034 if x<.7 else .050; ax=(.12,-1,0); c=(x,y+dp,z)
     add_bm("Chrome",lathe(c,ax,[(r*.80,-.004),(r*.86,.004),(r,.006),(r*1.04,.002),(r*1.04,-.03 if x<.7 else -.012)],18),True,30); add_bm("Headlights",lathe(c,ax,[(r*.80,-.004),(r*.62,.003),(r*.3,.006)],18,False,True),True,60)
 loopstrip("Headlights",_L,.006,.013,lift=-.010,sym=False,th=.004)
+tag('d_rear')
 #================================================================ REAR
 c=(.610,2.297,.329); add_bm("GrilleMesh",lathe(c,(0,1,0),[(.050,-.11),(.050,-.012),(.052,-.004),(.0565,0),(.061,-.004),(.0625,-.012),(.0615,-.10)],28),True,35); add_bm("Shadow",lathe((c[0],2.19,c[2]),(0,1,0),[(.050,.0),(.0,.0)][:1]+[(.004,-.002)],28,False,True),True,35)
 arc=[(537+148*math.cos(a),1068-140*math.sin(a)) for a in np.linspace(0.02,pi-.02,13)]; arc=[(685,1057)]+arc[1:-1]+[(389,1057)]; recess("Shadow",[(rp(a,b)[0],2.262-.05*abs(t),rp(a,b)[1]) for (a,b),t in zip(arc,np.zeros(15))],lambda p:(p[0],2.12,p[2]),skip=(12,))
@@ -90,6 +93,7 @@ def fin_(x,prof,base):
 for x,o in ((.478,0),(.181,1)):
     k=(.0375,.0373)[o]; Y_=((2.3523,2.362),(2.3937,2.4016))[o]; L_=((2.3626,2.3388,2.2238),(2.3997,2.3753,2.2501))[o]
     fin_(x,[(.4585,Y_[0]-.002,.004,.0065),(.4365,Y_[1],.0065,.009)],lambda y:y-.022); fin_(x,[(.4155,L_[0]+.004,.0065,.008),(.405,L_[0],.0065,.010),(.341,L_[1],.0055,.011),(.321,L_[2]+.004,.004,.008)],lambda y:min(y-.03,L_[0]-.06))
+tag('d_spoiler')
 # plate light bar stays out; spoiler
 SP=[(x,[p for p in s if p[1]>1.0685]) for x,s in SL["spoiler"] if round(x,2) not in(0,.46,.48)]; SP=[(0.,[(y+.002,z) for y,z in SP[0][1]])]+SP; add_bm("Trim",clean(loft([[(x,y,z) for y,z in sup(s,12)] for x,s in SP],False,True)),True,30)
 def post(x,rows,mirror):
@@ -103,6 +107,7 @@ def foot_(x,rows):   # smooth tapered foot: leans forward, slim at the waist, fl
     add_bm("Trim",loft(R,False,False),True,50)
 _z0=min(zt(.472,2.20),1.052)-.001; foot_(.472,[(_z0+(1.0925-_z0)*t,y0,y1,hw) for t,y0,y1,hw in ((0,2.170,2.230,.0195),(.12,2.166,2.229,.0165),(.35,2.158,2.229,.0150),(.62,2.150,2.233,.0160),(.85,2.142,2.239,.0195),(1,2.136,2.244,.0240))])
 post(0,[(1.0455,2.193,2.222,.007),(1.0885,2.192,2.232,.008)],False)
+tag('d_mirror')
 #================================================================ SIDES
 # mirror housing: measured sections resampled between three guide lines (top edge, front seam, bottom edge), each line smoothed along the mirror
 MZ=lambda x:.950+.012*(x-.915)/.15   # front seam
@@ -145,27 +150,32 @@ for n,r in enumerate(S):
 for k in (0,1): strip_("Mirrors",[r[k] for r in R],35,Vector((.965,-.70,.97)))
 strip_("Chrome",[[r[0][2],r[1][0]] for r in R[:9]],70,Vector((.965,-.70,.97))); strip_("Mirrors",[[r[0][2],r[1][0]] for r in R[8:]],70,Vector((.965,-.70,.97)))
 bm=BM(); f=bm.faces.new([bm.verts.new(p) for p in R[0][0]+R[0][1]]); f.normal_update(); f.normal.y<0 and f.normal_flip(); bmesh.ops.triangulate(bm,faces=[f]); add_bm("Mirrors",bm,True,20)
+tag('d_doorside')
 # rubber lip closing the slot between the side glass and the belt strip
 _zb=lambda y:float(np.interp(y,[-.72,-.55,-.3,0,.3,.5,.8,1.0,1.1],[.8955,.915,.938,.9622,.9836,.9957,1.0108,1.0193,1.023]))
 for n in ("glassF","glassR"):
     P=sorted({(round(p[1],4),round(p[0],4),round(p[2],4)) for p in PD[n]["v"] if p[2]-_zb(p[1])<.0152}); P=[p for i,p in enumerate(P) if i==0 or p[0]-P[i-1][0]>.012]
     a,b=P[0],P[-1]; P=[(a[0]-.025,a[1]+.0015,a[2]-.001)]+P+[(b[0]+.02,b[1]-.001,b[2]+.0008)]
     strip_("Trim",[[Vector((x-.0010,y,z+.0015)),Vector((x-.0040,y,z-.0170))] for y,x,z in P],60,Vector((0,0,.9)))
+tag('d_repeater')
 # side repeater strip just under the front seam
 R=[]
 for w in np.linspace(.42,.97,9):
     p=mpt(MN-1,w); q_=mpt(MN,w); u=(q_-p).normalized(); o=(mpt(MN-1,min(w+.02,1))-mpt(MN-1,w-.02)).cross(u); o=(o if o.y<0 else -o).normalized(); k=min(1,(w-.42)*8+.15); R.append([p+u*.0012+o*.0016,p+u*(.0012+.0062*k)+o*.0016])
 strip_("Headlights",R,60,MCN)
+tag('d_mirror')
 # arm from the door to the housing
 add_bm("Trim",loft([[(x,(y0+y1)/2+a*(y1-y0)/2,(z0+z1)/2+b*(z1-z0)/2) for a,b in ((-1,-.35),(-.80,-.85),(-.4,-1),(.6,-1),(.92,-.8),(1,-.2),(.92,.6),(.55,.95),(-.1,.9),(-.65,.35))] for x,y0,y1,z0,z1 in ((.8120,-.800,-.640,.902,.934),(.826,-.790,-.638,.9025,.941),(.845,-.765,-.634,.904,.948),(.864,-.738,-.630,.906,.950),(.8765,-.720,-.626,.908,.950))]),True,50)
 BP=[(-.886,None,.8800),(-.86,None,.8828),(-.83,None,.8860),(-.80,None,.8885),(-.77,None,.8912),(-.72,.8225,.8955),(-.55,.8212,.9150),(-.42,.8200,.9275),(-.3,.8182,.938),(-.15,.8150,.9500),(0,.8112,.9622),(.15,.8063,.9735),(.3,.8006,.9836),(.5,.7917,.9957),(.65,.7843,1.0035),(.8,.7758,1.0108),(1.0,.7633,1.0193),(1.10,.7565,1.0230),(1.2,None,1.0280),(1.35,None,1.0330),(1.455,None,1.0372)]
 BP=[(y,x if x else (outx(y,z-.008) or outx(y,z-.02))+.0022,z) if x is None else (y,max([x]+[(outx(y+e,z-.007) or 0)+.0016 for e in (-.02,0,.02) if (outx(y+e,z-.007) or 0)<x+.008]),z) for y,x,z in BP]
 add_bm("Trim",loft([[(x+a*t,y,z+b*t) for a,b in ((-.006,-.006),(-.0002,-.0052),(.0012,0),(-.0030,.0090),(-.008,.0137),(-.014,.0137),(-.021,.0105)) for t in (min(1,.25+(y+.886)*12),)] for y,x,z in BP],True,True),True,40)
+tag('d_handle')
 for k in ("handleF","handleR"): add_bm("Body",clean(loft([[(p[0],y,p[1]) for p in s] for y,s in SL[k]])),True,45)
 _sk=[(-.991,SL["skirt"][1][1])]+SL["skirt"][1:]; S=[[(p[0]-.0006,y,p[1]) for p in sup(s,10)] for y,s in _sk]; add_bm("Trim",clean(loft(S)),True,30)
 S=[]
 for y,s in SL["skred"]: a=np.array(s); x=a[:,0].max()+.0008; S.append([(x-.003,y,a[:,1].min()),(x,y,a[:,1].min()),(x,y,a[:,1].max()),(x-.003,y,a[:,1].max())])
 add_bm("Accents",loft(S),True,30)
+tag('d_boot')
 # ledge under the boot lid
 _t=[(1500,452),(1300,450.5),(1100,449),(900,445),(780,441),(745,428),(692,386),(655,335),(634,306)]; _b=[(1500,471),(1300,470.5),(1100,470),(900,468),(772,465),(714,447),(668,398),(632,342),(606,305)]; R=[]
 for (a,b),(c_,d) in zip(_t,_b):
@@ -173,6 +183,7 @@ for (a,b),(c_,d) in zip(_t,_b):
 LEDGE=R; bm=BM(); v=[[bm.verts.new(p) for p in r] for r in R]
 for a,b in zip(v,v[1:]): f=bm.faces.new((a[0],b[0],b[1],a[1])); f.normal_update(); (f.normal.z<0) and f.normal_flip()
 add_bm("Body",bm,True,60)
+tag('d_bootunder')
 # dark underside of the boot lip, down to the panel behind the light bar
 _bb=BVHTree.FromPolygons(_pt["tl_back"]["v"],_pt["tl_back"]["f"]); R=[]
 for x in np.linspace(0,.60,13):
@@ -181,6 +192,7 @@ for x in np.linspace(0,.60,13):
 bm=BM(); v=[[bm.verts.new(p) for p in r] for r in R]
 for a,b in zip(v,v[1:]): f=bm.faces.new((a[0],b[0],b[1],a[1])); f.normal_update(); (f.normal.z>0) and f.normal_flip()
 add_bm("Trim",bm,True,60); print("lip rows",len(R))
+tag('d_handle')
 # scooped cup behind each door handle: a shallow dish shaded as a hollow
 for yc,zc,ry,rz in ((.017,.853,.062,.040),(1.062,.941,.062,.040)):
     rows=[(1.,.0006,0.),(.80,.0011,.55),(.45,.0013,.30)]; vs=[];ns=[];fs=[]; m=20
@@ -190,6 +202,7 @@ for yc,zc,ry,rz in ((.017,.853,.062,.040),(1.062,.941,.062,.040)):
     for r in range(2):
         for i in range(m): j=(i+1)%m; fs.append((r*m+i,r*m+j,(r+1)*m+j,(r+1)*m+i))
     fs+=[(2*m+i,2*m+(i+1)%m,3*m) for i in range(m)]; ms["Body"].add(vs,[tuple(ns[i]) for f in fs for i in f],fs,True)
+tag('d_top')
 #================================================================ TOP
 S=[]
 for z,y0,y1,w in ((None,1.018,1.188,.039),(1.38,1.040,1.1875,.030),(1.40,1.078,1.187,.0145),(1.415,1.124,1.186,.0100),(1.422,1.155,1.181,.0055)): S.append([(a*w,y0+(y1-y0)*b,z if z else (outz(a*w,y0+(y1-y0)*b) or 1.36)-.0005) for a,b in ((0,0),(.62,.22),(1,.62),(.45,1),(-.45,1),(-1,.62),(-.62,.22))])
@@ -204,6 +217,7 @@ for a,b,c_ in ((1066,1138,248),(1100,1176,276),(1136,1236,307),(1180,1286,338),(
     bm=BM(); v=[[bm.verts.new(p) for p in r] for r in q]
     for r0,r1 in zip(v,v[1:]): f=bm.faces.new((r0[0],r1[0],r1[1],r0[1])); f.normal_update(); (f.normal.x<0) and f.normal_flip()
     add_bm("Shadow",bm,True,60)
+tag('d_fuel')
 # fuel flap line, left side only
 S=[]
 for i in range(41):
@@ -211,6 +225,7 @@ for i in range(41):
 bm=BM(); v=[[bm.verts.new(p) for p in r] for r in S]
 for a,b in zip(v,v[1:]): f=bm.faces.new((a[0],b[0],b[1],a[1])); f.normal_update(); (f.normal.x<0) and f.normal_flip()
 add_bm("Trim",bm,False,60)
+tag('d_badge')
 #---- badge (our own: a ring with a leaning E) and lettering
 GLY["N"]=[[(.12,0),(.12,1)],[(.12,.93),(.88,.07)],[(.88,1),(.88,0)]]
 def badge(z0,a,b,w,put,n=32):
@@ -228,6 +243,7 @@ def badge(z0,a,b,w,put,n=32):
 badge(.6556,.094,.0300,.0085,lambda x,z,l:(x,(front_y(x,z) or -2.24)-l*.8-.0004,z+l*.5)); badge(.966,.074,.0300,.007,lambda x,z,l:(x,(rear_y(x,z) or 2.2)+l+.0004,z))
 sr=lambda u,z:(-u,(rear_y(-u,z) or 2.25)+.0016,z)
 lettering("Trim","ELANTIS",0,.8085,.021,.17,sr,asp=.75,gap=3.55); lettering("Accents","N",.405,.8085,.024,.22,sr,asp=.95)
+tag('d_top')
 #---- wipers
 for P in ([(-.314,-1.128),(-.45,-1.098),(-.60,-1.040),(-.738,-.962)],[(.317,-1.128),(.16,-1.138),(0,-1.143),(-.15,-1.140),(-.294,-1.130)]):
     add_bm("Trim",loft([[(x,y+a,(outz(x,y) or .93)+b) for a,b in ((-.006,.001),(-.003,.011),(.003,.011),(.006,.001))] for x,y in P]),False,30)

@@ -36,6 +36,7 @@ for b in list(range(342,392,8))+list(range(652,700,8)):
     xe=560 if b<400 else 600; P=[(-1,0)]; X=np.linspace(-xe,xe,9)
     for q in ("InteriorTrim",): skin(q,[[tuple(g3(a,b+e,.0400)) for a in X] for e in (-.9,.9)],lambda c:Vector((0,-1,0)),60)
 skin("Accents",[[tuple(g3(a+c*8,b,-.0008)) for a in (-905,-868,-832)] for b,c in ((414,0),(446,1))],lambda c:Vector((0,-1,0)),60)   # small red tag in the grille, left side as you face the car
+tag("lampin")
 #---- headlamp insides: square bezels, reflector steps, three light bars in the upper corner
 _cv=lambda x,z,d:(lambda h:None if h[0] is None else Vector((x,h[0].y+d,z)))(cov.ray_cast(Vector((x,-4,z)),Vector((0,1,0))))
 def lampbar(part,p,q,h,d,dep=.006,n=5):
@@ -49,6 +50,7 @@ print("lamp bars",[lampbar("Headlights",p,q,.0055,.020) for p,q in (((.752,.676)
 for x,z,r in ((.612,.600,.0235),(.678,.604,.0235),(.744,.612,.0265)):
     o=_cv(x,z,.041 if x<.7 else .057); w=r*1.22
     add_bm("Shadow",loft([[tuple(o+Vector((a*k,y+a*.12*k,b*k))) for a,b in ((-w,-w*.55),(-w*.6,-w),(w*.6,-w),(w,-w*.55),(w,w*.55),(w*.6,w),(-w*.6,w),(-w,w*.55))] for k,y in ((.93,.014),(.93,.0),(1.02,.0),(1.02,.014))],False,False),True,25)
+tag("extras")
 #---- wipers: arm, pivot cap, blade carrier
 def wz(x,y): return (outz(x,y) or .93)
 for P,w in (([(.4300,-1.1500),(.3700,-1.1540),(.2500,-1.1540),(.0900,-1.1470),(.0000,-1.1430)],(.0085,.0080,.0065,.0055,.0050)),([(-.1000,-1.1600),(-.1700,-1.1600),(-.3000,-1.1430),(-.4200,-1.1200),(-.5000,-1.0820)],(.0085,.0080,.0065,.0055,.0050))):
@@ -56,6 +58,7 @@ for P,w in (([(.4300,-1.1500),(.3700,-1.1540),(.2500,-1.1540),(.0900,-1.1470),(.
     for (x,y),h in zip(P,w):
         z=max(wz(x,y),wz(x,y+h),wz(x,y-h))+ (.0045 if h>.0055 else .0118); R.append([(x,y-h,z),(x,y-h*.6,z+.0050),(x,y+h*.6,z+.0050),(x,y+h,z)])
     add_bm("Trim",loft(R),False,40); x,y=P[0]; add_bm("Trim",lathe((x,y,wz(x,y)+.001),(0,.15,1),[(.0150,0),(.0145,.010),(.0105,.0135),(0,.0140)],14),False,45)
+tag("heating")
 #---- rear window heating lines on the inside, third brake light on the shelf
 _gb=BVHTree.FromPolygons([Vector(q) for q in ms["Glass"].v],ms["Glass"].f)
 for t in np.linspace(.10,.90,9):
@@ -64,7 +67,8 @@ for t in np.linspace(.10,.90,9):
         y=1.33+.40*t; h=_gb.ray_cast(Vector((x,y,1.0)),Vector((0,0,1)),.6)
         if h[0]: row.append(h[0])
     if len(row)==9: skin("InteriorTrim",[[tuple(p+Vector((0,e*.8,-.0030-e*.3))) for p in row] for e in (-.0011,.0011)],lambda c:Vector((0,0,-1)),60)
-zs=shz(1.62); add_bm("Trim",loft([[(x,1.585,zs+.002),(x,1.655,zs+.001),(x,1.655,zs+.034),(x,1.600,zs+.038)] for x in (-.150,.150)]),False,30); skin("Taillights",[[(x,1.6562,zs+z) for x in (-.140,.140)] for z in (.008,.028)],lambda c:Vector((0,1,0)),60)
+tag("brake3"); zs=shz(1.62); add_bm("Trim",loft([[(x,1.585,zs+.002),(x,1.655,zs+.001),(x,1.655,zs+.034),(x,1.600,zs+.038)] for x in (-.150,.150)]),False,30); skin("Taillights",[[(x,1.6562,zs+z) for x in (-.140,.140)] for z in (.008,.028)],lambda c:Vector((0,1,0)),60)
+tag("extras")
 #---- under the car: exhaust run, silencer, floor ribs, tail panel
 tube_("Shadow",[(.10,-.92,.170),(.06,-.60,.158),(.03,.20,.158),(.03,.90,.160),(.05,1.05,.166)],.026,10); 
 add_bm("Trim",loft([[(x,1.860+.125*math.cos(a)*k,.272+.040*math.sin(a)*k) for a in np.linspace(0,2*pi,14,False)] for x,k in ((-.40,.82),(-.37,1),(.37,1),(.40,.82))]),False,50) if False else None
@@ -73,12 +77,12 @@ for y in (-.55,.05,.65):
     for s in (1,-1): button("InteriorTrim",(s*.42,y,.1795),(0,0,-1),.012,.0035,10)
 #---- paint-coloured return edges beside the lamp and the intake become dark
 def recolour(a,b,want):
-    A_,B_=ms[a],ms[b]; F=[];N=[];o=0;n=0
-    for t in A_.f:
+    tag(TAGS[CUR[0]]); A_,B_=ms[a],ms[b]; F=[];N=[];G=[];o=0;n=0
+    for t,g_ in zip(A_.f,A_.t):
         P=[Vector(A_.v[i]) for i in t]; q=(P[1]-P[0]).cross(P[2]-P[0]); nn=A_.n[o:o+len(t)]; o+=len(t)
         if q.length>0 and want(sum(P,Vector())/len(P),q.normalized()): k=len(B_.v); B_.v+=[tuple(p) for p in P]; B_.f.append(tuple(range(k,k+len(P)))); B_.n+=nn; n+=1
-        else: F.append(t); N+=nn
-    A_.f=F; A_.n=N; return n
+        else: F.append(t); G.append(g_); N+=nn
+    A_.f=F; A_.n=N; A_.t=G; return n
 print("return edges",recolour("Body","Trim",lambda c,n:.77<abs(c.x)<.852 and -2.03<c.y<-1.76 and .44<c.z<.67 and n.x*(1 if c.x>0 else -1)<-.08))
 for s in (1,-1): add_bm("Shadow",loft([[(s*x,y,z) for y,z in ((-1.925,.158),(-1.925,.225),(-1.905,.225),(-1.905,.158))] for x in (.735,.822)]),False,30)
 #---- black border along the foot of the windscreen: one even line over the stepped edge
