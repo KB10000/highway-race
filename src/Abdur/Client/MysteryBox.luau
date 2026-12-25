@@ -33,6 +33,7 @@ local ArcadeKit = require(script.Parent.ArcadeKit)
 local UiKit = require(script.Parent.UiKit)
 local CrateModel = require(script.Parent.CrateModel)
 local BoxStage = require(script.Parent.BoxStage)
+local ChestFlow = require(script.Parent.ChestFlow)
 
 local Colors = UiKit.Colors
 local TOGGLE_KEY = Enum.KeyCode.B
@@ -670,6 +671,8 @@ function MysteryBox.Start()
 	-- lifts a crack to let its light out.
 	local caseSince = 0
 	local caseLid: ((number) -> ())? = nil
+	-- What pours out of the shown case, its key, and the smaller flows on the cards.
+	local show = { flow = nil :: any, key = nil :: any, keyModel = nil :: Model?, cards = {} :: { [GuiObject]: any }, cardsOwed = 0 }
 	local rings: { Frame } = {} -- a soft pool of the case's light behind it
 	for i = 1, 28 do -- many faint steps, so no edge shows
 		local across = 0.25 + i * 0.065
@@ -706,6 +709,8 @@ function MysteryBox.Start()
 		end
 		if shownCase then
 			shownCase:Destroy()
+			show.flow.Destroy()
+			show.keyModel:Destroy()
 		end
 		local accent = CrateModel.Accent(id)
 		caseSince = os.clock()
@@ -741,28 +746,63 @@ function MysteryBox.Start()
 		case.Name = id
 		case.Parent = bigView
 		shownCase = case
+		show.flow = ChestFlow.Menu(bigView, bigCamera, id, false)
+		show.keyModel = Instance.new("Model")
+		show.key = ChestFlow.Key(id, if compact then 0.72 else 0.8, show.keyModel)
+		show.keyModel.Parent = bigView
 	end
-	RunService.RenderStepped:Connect(function()
+	RunService.RenderStepped:Connect(function(dt: number)
+		if panel.Visible then -- the cards: only those in sight, and not every frame
+			show.cardsOwed += dt
+			if show.cardsOwed > 1 / 30 then
+				local step = math.min(show.cardsOwed, 0.1)
+				show.cardsOwed = 0
+				for card, flow in show.cards do
+					local list = card.Parent
+					if not list then
+						show.cards[card] = nil
+						continue
+					end
+					local top, room = card.AbsolutePosition.Y, (list :: GuiObject).AbsolutePosition.Y
+					if top + card.AbsoluteSize.Y > room and top < room + (list :: GuiObject).AbsoluteSize.Y then
+						flow.Step(step, 0.4)
+					end
+				end
+			end
+		end
 		if panel.Visible and oddsPanel.Visible then
 			-- Sways to show both sides; the hinges at the back never come round.
 			local turn = math.sin(os.clock() * 0.55) * 0.55 + 0.42
 			local fresh = math.exp(-(os.clock() - caseSince) * 5) -- a newly picked case swings in
 			turn += fresh * 1.5
-			local far = (if compact then 12.8 else 13) * (1 + 0.45 * fresh)
+			-- The lid swings up, the chest pours for a moment, and it falls shut again. The camera
+			-- steps back with it, so the lid and everything flying out stay in the picture.
+			local u = (os.clock() - caseSince) % 7
+			local open = math.clamp((u - 0.7) / 0.5, 0, 1) * math.clamp((5.8 - u) / 0.35, 0, 1)
+			open = open * open * (3 - 2 * open)
+			local back = math.clamp((u - 0.5) / 0.9, 0, 1) * math.clamp((6.6 - u) / 0.9, 0, 1)
+			back = back * back * (3 - 2 * back)
+			local far = (if compact then 12.8 else 13) * (1 + 0.45 * fresh + 0.24 * back)
 			for i, mote in motes do
 				local u = (os.clock() * (0.07 + i % 4 * 0.02) + i * 0.37) % 1
 				mote.Position = UDim2.fromScale((i * 0.618) % 1 + 0.02 * math.sin(os.clock() + i), 1 - u)
 				mote.BackgroundTransparency = 1 - 0.75 * math.sin(math.pi * u)
 			end
-			if caseLid then
-				local peek = math.clamp(math.sin(((os.clock() - caseSince) % 4.5 - 1) * math.pi), 0, 1)
-				local on = (os.clock() - caseSince) % 4.5 < 2
-				caseLid(if on then peek * 0.2 else 0)
-			end
 			bigCamera.CFrame = CFrame.lookAt(
 				CASE_CENTRE + Vector3.new(math.sin(turn) * far, far * 0.34, math.cos(turn) * far),
-				CASE_CENTRE - Vector3.new(0, 0.55, 0)
+				CASE_CENTRE + Vector3.new(0, 1.05 * back - 0.55, 0)
 			)
+			if caseLid then
+				caseLid(open * (0.6 + 0.02 * math.sin(os.clock() * 9)))
+				show.flow.Step(math.min(dt, 0.05), open)
+				-- Its key hangs beside it, turning.
+				local wave = os.clock() * 1.3
+				show.key(
+					bigCamera.CFrame
+						* CFrame.new(if compact then 3.9 else 4.7, -1.5 + 0.12 * math.sin(wave * 1.4), -12.5)
+						* CFrame.Angles(0, 0.75 * math.sin(wave), -0.22)
+				)
+			end
 		end
 	end)
 	local caseName = words({
@@ -1024,6 +1064,25 @@ function MysteryBox.Start()
 			arrow.Visible = false
 		end
 		TweenService:Create(overlay, TweenInfo.new(0.3), { BackgroundTransparency = 1 }):Play()
+		-- The key first: in it flies, home it goes, round it turns.
+		UiKit.PlaySound("Whoosh", 1.25, 0.8)
+		local begun, clicks = os.clock(), 0
+		while true do
+			local u = math.min(1, (os.clock() - begun) / 0.85)
+			stage.Key(u)
+			if clicks < 1 and u >= 0.6 then
+				clicks = 1
+				UiKit.PlaySound("Toggle", 0.8, 1.4)
+			elseif clicks < 2 and u >= 0.94 then
+				clicks = 2
+				UiKit.PlaySound("Unlock", 1.15, 1)
+			end
+			if u >= 1 then
+				break
+			end
+			RunService.Heartbeat:Wait()
+		end
+		task.wait(0.1)
 		stage.Charge(color, power)
 		UiKit.PlaySound("WindUp", 1.1 - power * 0.35, 1 + power * 0.5)
 		local started = os.clock()
@@ -1733,6 +1792,16 @@ function MysteryBox.Start()
 		view.Position = UDim2.fromScale(0, 0.04)
 		view.Size = UDim2.fromScale(0.46, 0.88)
 		CrateModel.Build(box.id, true).Parent = view
+		show.cards[card] = ChestFlow.Menu(view, view.CurrentCamera :: Camera, box.id, true)
+		if box.productId then -- opened with a key: show which one
+			local keyView, keyCamera = caseView(card)
+			keyView.Name = "KeyPicture"
+			keyView.AnchorPoint = Vector2.new(1, 0) -- the free corner above the name
+			keyView.Position = UDim2.new(1, if compact then -4 else -8, 0, if compact then 3 else 6)
+			keyView.Size = if compact then UDim2.fromScale(0.14, 0.36) else UDim2.fromScale(0.17, 0.46)
+			keyCamera.CFrame = CFrame.lookAt(Vector3.new(1.6, 2.4, 8), Vector3.new(0.1, 2, 0))
+			CrateModel.BuildKey(box.id).Parent = keyView
+		end
 		words({
 			Name = "BoxName",
 			AnchorPoint = Vector2.new(0, 1),
@@ -1756,7 +1825,7 @@ function MysteryBox.Start()
 		local keys = words({
 			Name = "Keys",
 			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, if compact then -5 else -9, 0, if compact then 4 else 8),
+			Position = UDim2.new(if box.productId then 0.81 else 1, if compact then -5 else -9, 0, if compact then 4 else 8),
 			Size = UDim2.fromOffset(if compact then 54 else 70, if compact then 19 else 24),
 			BackgroundColor3 = COLORS.Cash,
 			BackgroundTransparency = 0,

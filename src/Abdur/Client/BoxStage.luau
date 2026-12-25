@@ -14,6 +14,8 @@ local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Quality = require(game:GetService("ReplicatedStorage"):WaitForChild("Abdur").Quality)
+local ChestFlow = require(script.Parent.ChestFlow)
+local CrateModel = require(script.Parent.CrateModel)
 
 local SOFT = "rbxasset://textures/particles/explosion01_implosion_main.dds" -- plain soft dot
 local GLINT = "rbxasset://textures/particles/sparkles_main.dds" -- plain twinkle
@@ -58,6 +60,20 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 	local hot = color:Lerp(WHITE, 0.6)
 	local second, deep = PALETTES[1][1], PALETTES[1][2]
 	local floor = CFrame.new(HOME)
+	-- Pale metal, ice and white paint take a deeper tone under these lamps, or the whole chest glares.
+	for _, p in chest:GetDescendants() do
+		if p:IsA("BasePart") then
+			local h, s, value = p.Color:ToHSV()
+			if value > 0.7 and s < 0.6 then
+				local pale = 1 - s / 0.6
+				if p.Material == Enum.Material.Neon then
+					p.Color = Color3.fromHSV(h, if s < 0.06 then s else math.min(1, s + 0.35 * pale), value * (1 - 0.15 * pale))
+				else
+					p.Color = Color3.fromHSV(h, if s < 0.04 then s else math.min(1, s * 1.5), value * (1 - 0.4 * pale))
+				end
+			end
+		end
+	end
 
 	local function part(name: string, size: Vector3, cf: CFrame, tint: Color3, material: Enum.Material): Part
 		local p = Instance.new("Part")
@@ -332,8 +348,8 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 		SpreadAngle = Vector2.new(48, 48),
 		Acceleration = Vector3.new(0, -26, 0),
 		Drag = 0.6,
-		Brightness = 3,
-		Rate = 150 * many,
+		Brightness = 2,
+		Rate = 60 * many,
 	})
 	local fountain = emitter(well, {
 		Size = fade({ { 0, 0.05 }, { 0.2, 0.36 }, { 0.5, 0.14 }, { 0.7, 0.3 }, { 1, 0 } }),
@@ -343,17 +359,17 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 		Acceleration = Vector3.new(0, -5, 0),
 		RotSpeed = NumberRange.new(-160, 160),
 		Rotation = NumberRange.new(0, 360),
-		Brightness = 2,
-		Rate = 90 * many,
+		Brightness = 1.4,
+		Rate = 40 * many,
 	})
 	local haze = emitter(well, {
 		Texture = SOFT,
 		Size = fade({ { 0, 2 }, { 1, 7 } }),
-		Transparency = fade({ { 0, 1 }, { 0.25, 0.75 }, { 1, 1 } }),
+		Transparency = fade({ { 0, 1 }, { 0.25, 0.9 }, { 1, 1 } }),
 		Lifetime = NumberRange.new(0.5, 0.9),
 		Speed = NumberRange.new(1, 5),
 		SpreadAngle = Vector2.new(25, 25),
-		Rate = 14,
+		Rate = 8,
 	})
 	local aura = emitter(heart, {
 		Texture = SOFT,
@@ -864,6 +880,16 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 	setLid(0)
 	carry()
 	chest.Parent = root
+	-- What pours out of this very box (its own colours; the rank's colour is the stage's).
+	local flow = ChestFlow.World(root, floor, chest.Name, low)
+	local lockGlint = emitter(spot(CrateModel.KeyHole + Vector3.new(0, 0, 0.3)), {
+		Size = fade({ { 0, 0.1 }, { 0.3, 0.7 }, { 1, 0 } }),
+		Lifetime = NumberRange.new(0.25, 0.6),
+		Speed = NumberRange.new(3, 9),
+		SpreadAngle = Vector2.new(180, 180),
+		Drag = 3,
+		Brightness = 2,
+	})
 
 	-- Screen: hide every other gui, take the camera, keep both to give back.
 	local hidden: { ScreenGui } = {}
@@ -938,12 +964,15 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 	holdLight()
 	-- The street's brown evening haze and colour grade would muddy every rank's colours up here, so
 	-- they rest while the stage is up. Same rule: remember the newest value, give it back.
-	type Held = { object: any, name: string, value: any, was: any }
+	type Held = { object: any, name: string, value: any, was: any, kept: any? }
 	local held: { Held } = {}
 	for _, e in Lighting:GetChildren() do
 		if e:IsA("Atmosphere") then
 			table.insert(held, { object = e, name = "Density", value = 0, was = e.Density })
 			table.insert(held, { object = e, name = "Haze", value = 0, was = e.Haze })
+		elseif e:IsA("BloomEffect") then -- the street's night bloom would turn a pale chest into a white blob
+			table.insert(held, { object = e, name = "Intensity", value = 0.42, was = e.Intensity })
+			table.insert(held, { object = e, name = "Threshold", value = 1.8, was = e.Threshold })
 		elseif e:IsA("ColorCorrectionEffect") or e:IsA("DepthOfFieldEffect") or e:IsA("SunRaysEffect") then
 			table.insert(held, { object = e, name = "Enabled", value = false, was = e.Enabled })
 		end
@@ -951,9 +980,10 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 	local function holdWorld()
 		for _, h in held do
 			local now = h.object[h.name]
-			if now ~= h.value then
+			if now ~= h.kept then
 				h.was = now
 				h.object[h.name] = h.value
+				h.kept = h.object[h.name] -- as the engine rounded it
 			end
 		end
 	end
@@ -992,7 +1022,7 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 		end
 
 		-- Rev counter: idles with the cards, climbs with the rattle, bounces off its limit after.
-		local target = if phase == "Wait"
+		local target = if phase == "Wait" or phase == "Key"
 			then 0.12 + 0.2 * beat
 			elseif phase == "Rattle" then 0.15 + leak * (0.35 + 0.5 * power)
 			else 0.55 + 0.45 * power + 0.05 * math.sin(clock * 9)
@@ -1029,7 +1059,7 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 			local way = Vector3.new(math.sin(lean), math.cos(lean), 0.25 * math.sin(r.seed)) * tall * (0.75 + 0.35 * math.sin(r.seed * 3))
 			r.beam.Width0 = 0.5 + level * (1.5 + 1.3 * power)
 			r.beam.Width1 = r.beam.Width0
-			aim(r, mouth, way, level * (0.75 + 0.25 * power) * (0.65 + 0.35 * math.sin(clock * 6 + i)))
+			aim(r, mouth, way, level * (0.4 + 0.15 * power) * (0.65 + 0.35 * math.sin(clock * 6 + i)))
 		end
 		local shoot = if phase == "Burst" then math.min(1, age / 0.16) else 0
 		for i, r in pillar do
@@ -1041,7 +1071,7 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 					r,
 					mouth,
 					Vector3.new(0, (12 + 22 * power) * shoot, 0),
-					shoot * math.exp(-age * 0.8) * (if i == 1 then 0.55 else 0.95)
+					shoot * math.exp(-age * 0.8) * (if i == 1 then 0.3 else 0.34)
 				)
 			end
 		end
@@ -1053,10 +1083,11 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 		end
 		intake.Enabled = phase == "Rattle"
 		intake.Rate = (40 + 200 * leak) * (0.5 + power) * many
-		inner.Brightness = level * (2 + 2.5 * power) + beat * 0.8
+		inner.Brightness = level * (0.8 + 1.1 * power) + beat * 0.8
 		streaks.Enabled = phase == "Burst"
 		fountain.Enabled = phase == "Burst" or (phase == "Rattle" and leak > 0.35)
 		haze.Enabled = phase == "Burst" or (phase == "Rattle" and leak > 0.15)
+		flow.Step(dt, phase, leak, power)
 
 		-- The city behind.
 		local lift = if phase == "Rattle" then leak * 0.5 elseif open then 0.75 else 0.25 + 0.25 * beat
@@ -1194,9 +1225,10 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 			s.part.CFrame = floor * CFrame.new(s.p) * s.rot
 		end
 
-		keyLight.Brightness = if phase == "Prize" then 1.1 elseif phase == "Wait" then 2.8 else 1.5
-		fillLight.Brightness = if phase == "Prize" then 0.5 elseif phase == "Wait" then 1.8 else 0.8
-		rimLeft.Brightness = 1 + show * (0.5 + 0.8 * power) + kick * 3
+		local calm = phase == "Wait" or phase == "Key"
+		keyLight.Brightness = if phase == "Prize" then 1.1 elseif calm then 1.5 - 0.5 * barsIn else 0.9
+		fillLight.Brightness = if phase == "Prize" then 0.5 elseif calm then 1.1 - 0.4 * barsIn else 0.6
+		rimLeft.Brightness = 1 + show * (0.5 + 0.8 * power) + kick * (if phase == "Burst" then 0.6 else 3)
 		rimRight.Brightness = rimLeft.Brightness
 		grade.Brightness = kick * (0.1 + 0.12 * power)
 
@@ -1258,6 +1290,10 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 				roll = 0.12 * u
 			end
 			jitter = u * u * (0.03 + 0.1 * power)
+		elseif phase == "Key" then -- close on the lock, from the side the key comes in on
+			local u = math.min(1, age / 0.85)
+			eye, look, fov = Vector3.new(7.4 - 0.7 * u, 3.6 - 0.5 * u, 8.6 - 1.5 * u), Vector3.new(0.2, 1.45, 2.1 - 0.3 * u), 36
+			roll = 0.05 * u
 		else
 			local down = math.exp(-clock * 2.6)
 			local far = 13.6 + 15 * down
@@ -1276,7 +1312,7 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 			lens.FocusDistance = (eye - look).Magnitude
 			lens.InFocusRadius = if phase == "Prize" then prizeSize * 1.5 else 11
 		end
-		local wantBars = if phase == "Rattle" or phase == "Burst" or (phase == "Prize" and heroAge < 0) then 1 else 0
+		local wantBars = if phase == "Key" or phase == "Rattle" or phase == "Burst" or (phase == "Prize" and heroAge < 0) then 1 else 0
 		barsIn += (wantBars - barsIn) * math.min(1, dt * 9)
 		for _, bar in bars do
 			bar.Size = UDim2.fromScale(1, 0.095 * barsIn)
@@ -1350,6 +1386,42 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 			inner.Color = tint
 		end
 	end
+	-- The box's own key: 0 = out of sight, flies in, goes home at 0.62 and has turned at 1.
+	local placeKey: ((CFrame) -> ())? = nil
+	local keyParts: { BasePart } = {}
+	local homeYet = false
+	function stage.Key(u: number)
+		if not placeKey then
+			placeKey, keyParts = ChestFlow.Key(chest.Name, 0.72, chest)
+			enter("Key")
+		end
+		local fly = 1 - (1 - math.clamp(u / 0.42, 0, 1)) ^ 3
+		local push = math.clamp((u - 0.42) / 0.2, 0, 1) ^ 2
+		local twist = math.clamp((u - 0.7) / 0.3, 0, 1)
+		twist = twist * twist * (3 - 2 * twist)
+		local hole = CrateModel.KeyHole
+		local from, front = Vector3.new(3.6, 4.6, 7), Vector3.new(hole.X, hole.Y, hole.Z + 0.9)
+		local tip = from:Lerp(front, fly):Lerp(Vector3.new(hole.X, hole.Y, hole.Z - 0.95), push)
+		-- The key is built standing; lay it down so its shaft points into the box.
+		local pose = CFrame.new(tip)
+			* CFrame.Angles(0, 0.9 * (1 - fly), -math.pi / 2 * twist + 3 * (1 - fly))
+			* CFrame.Angles(math.pi / 2, 0, 0)
+		;(placeKey :: any)(floor * pose)
+		if push >= 1 and not homeYet then
+			homeYet = true
+			lockGlint.Color = ColorSequence.new((CrateModel.Colors(chest.Name)))
+			lockGlint:Emit(if low then 6 else 16)
+		end
+		if u >= 1 then -- from here it is part of the chest
+			for _, d in keyParts do
+				if not rest[d] then
+					table.insert(pieces, d)
+					rest[d] = floor:ToObjectSpace(d.CFrame)
+				end
+			end
+			lockGlint:Emit(if low then 8 else 24)
+		end
+	end
 	function stage.Charge(tint: Color3, strength: number)
 		color, power = tint, math.clamp(strength, 0, 1)
 		recolour()
@@ -1385,7 +1457,8 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 	end
 	function stage.Burst()
 		enter("Burst")
-		streaks:Emit(math.floor((90 + 260 * power) * many))
+		flow.Burst(power)
+		streaks:Emit(math.floor((60 + 160 * power) * many))
 		fountain:Emit(math.floor((20 + 60 * power) * many))
 		throwShards(math.floor((14 + 50 * power) * many), mouth, 13 + 8 * power)
 		puff:Emit(math.floor(34 * many))
