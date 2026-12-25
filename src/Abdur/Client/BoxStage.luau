@@ -470,14 +470,14 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 		local head = part("Comet", Vector3.new(0.24, 0.24, 0.24), CFrame.new(0, -4, 0), WHITE, Enum.Material.Neon)
 		head.Shape = Enum.PartType.Ball
 		local a, b = Instance.new("Attachment"), Instance.new("Attachment")
-		a.Position, b.Position = Vector3.new(0, 0.13, 0), Vector3.new(0, -0.13, 0)
+		a.Position, b.Position = Vector3.new(0, 0.14, 0), Vector3.new(0, -0.14, 0)
 		a.Parent, b.Parent = head, head
 		local t = Instance.new("Trail")
 		t.Attachment0, t.Attachment1 = a, b
 		t.FaceCamera = true
 		t.LightEmission = 1
 		t.LightInfluence = 0
-		t.Lifetime = 0.8
+		t.Lifetime = 1
 		t.WidthScale = fade({ { 0, 1 }, { 1, 0 } })
 		t.Transparency = fade({ { 0, 0.1 }, { 1, 1 } })
 		t.Enabled = false
@@ -561,29 +561,192 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 		end
 	end
 
-	-- Mythic and up: arcs jumping between four posts, a new crooked path every few frames.
-	type Bolt = { points: { Attachment }, beams: { Beam }, from: Vector3, to: Vector3 }
-	local bolts: { Bolt } = {}
-	local boltAt = 0
-	local function buildBolts()
-		if #bolts > 0 then
+	local phase = "Wait" -- "Wait" (cards racing) | "Rattle" | "Burst" | "Prize"
+	local leak = 0
+	-- The void swirl: spiral arms that turn under the charging chest, then stand up as a portal
+	-- behind the car. The arms are drawn once; only the part that holds them turns.
+	local swirl = part("Swirl", Vector3.new(1, 1, 1), CFrame.new(), WHITE, Enum.Material.SmoothPlastic)
+	swirl.Transparency = 1
+	type Arm = { points: { Attachment }, beams: { Beam } }
+	local arms: { Arm } = {}
+	local ARM = if low then 5 else 7 -- pieces per arm
+	for i = 1, if low then 4 else 7 do
+		local arm: Arm = { points = {}, beams = {} }
+		for k = 0, ARM do
+			local a = Instance.new("Attachment")
+			a.Parent = swirl
+			arm.points[k + 1] = a
+		end
+		for k = 1, ARM do
+			local beam = Instance.new("Beam")
+			beam.Attachment0, beam.Attachment1 = arm.points[k], arm.points[k + 1]
+			beam.FaceCamera = false
+			beam.Segments = if low then 4 else 8
+			beam.LightEmission = 0.35 -- mostly solid colour: pure glow turns pale over a tinted floor
+			beam.LightInfluence = 0
+			beam.Brightness = 1.3
+			beam.Parent = swirl
+			arm.beams[k] = beam
+		end
+		arms[i] = arm
+	end
+	local swirlSize = 0
+	local function shapeSwirl(size: number)
+		swirlSize = size
+		local function at(i: number, u: number): Vector3
+			local a = i / #arms * TAU + 4.4 * u ^ 0.75
+			local r = size * (0.1 + 0.9 * u) * (if i % 2 == 0 then 0.82 else 1)
+			return Vector3.new(math.cos(a) * r, math.sin(a) * r, 0)
+		end
+		for i, arm in arms do
+			for k, point in arm.points do
+				local u = (k - 1) / ARM
+				local p = at(i, u)
+				local along = (at(i, math.min(1, u + 0.01)) - at(i, math.max(0, u - 0.01))).Unit
+				point.CFrame = CFrame.fromMatrix(p, along, Vector3.zAxis:Cross(along), Vector3.zAxis)
+			end
+			for k, beam in arm.beams do
+				local long = (arm.points[k + 1].Position - arm.points[k].Position).Magnitude
+				beam.CurveSize0, beam.CurveSize1 = long / 3, long / 3
+				local function wide(u: number): number
+					return size * (0.015 + 0.13 * math.sin(math.pi * u ^ 0.8) * (if i % 2 == 0 then 0.55 else 1))
+				end
+				beam.Width0, beam.Width1 = wide((k - 1) / ARM), wide(k / ARM)
+			end
+		end
+	end
+	shapeSwirl(5)
+	local function lightSwirl(see: number)
+		for _, arm in arms do
+			for k, beam in arm.beams do
+				beam.Enabled = see > 0.01
+				local function clear(u: number): number
+					return 1 - math.clamp(see * math.min(1, u * 4) * (1 - u) ^ 0.6, 0, 1)
+				end
+				beam.Transparency = seq(clear((k - 1) / ARM), clear(k / ARM))
+			end
+		end
+	end
+
+	-- Crystals that break out of the floor round the chest, and again, larger, behind the car.
+	-- Epic and up; more of them for the better ranks. Lightning jumps between their tips.
+	type Crystal = { parts: { BasePart }, shape: { CFrame }, sizes: { Vector3 }, turn: number, out: number, lean: number, tall: number, side: number, late: number, tip: Vector3 }
+	local crystals: { Crystal } = {}
+	local crystalScale, crystalRing, crystalUp, wantUp = 1.15, 7.7, 0, 0
+	local function buildCrystals()
+		if #crystals > 0 or power < 0.3 then
 			return
 		end
-		local tops = {}
-		for i = 1, 4 do
-			local a = math.rad(({ 205, 245, 295, 335 })[i])
-			local at = Vector3.new(math.cos(a) * 17, 0, math.sin(a) * 15)
-			part("Pylon", Vector3.new(0.5, 8, 0.5), CFrame.new(at + Vector3.new(0, 3, 0)), rgb(34, 35, 46), Enum.Material.Metal)
-			local ball = part("Ball", Vector3.new(1.2, 1.2, 1.2), CFrame.new(at + Vector3.new(0, 7.4, 0)), hot, Enum.Material.Neon)
-			ball.Shape = Enum.PartType.Ball
-			tops[i] = at + Vector3.new(0, 7.4, 0)
+		local clusters = math.min(6, math.floor(power * 6 + 0.6))
+		for c = 1, clusters do
+			local turn = math.rad(({ 28, 152, 50, 130, 8, 172 })[c])
+			for k = 1, if low then 2 else 4 do
+				local wide = ({ 0.95, 0.6, 0.5, 0.36 })[k]
+				local tall = ({ 4.2, 2.6, 2, 1.3 })[k] * (0.85 + 0.3 * math.random())
+				local cap = wide * 1.5
+				local own: Crystal = {
+					parts = {},
+					shape = {},
+					sizes = {},
+					turn = turn + ({ 0, 0.15, -0.15, 0.27 })[k],
+					out = ({ 0, 0.55, 0.35, -0.2 })[k],
+					lean = ({ 0.2, 0.5, 0.42, 0.62 })[k],
+					tall = tall + cap,
+					side = if c % 2 == 0 then -1 else 1,
+					late = 0.09 * c + 0.05 * k,
+					tip = Vector3.zero,
+				}
+				-- Four quarters, each its own shade, so light seems to break on every face. Each is a
+				-- dark foot, a bright shaft and a quarter of the point.
+				for q = 0, 3 do
+					local corner4 = CFrame.Angles(0, q * math.pi / 2, 0) * CFrame.new(-wide / 4, 0, wide / 4)
+					for h, bit in { { 0, 0.38 }, { 0.38, 0.62 } } do
+						local n = #own.parts + 1
+						own.parts[n] = part(if h == 1 then "CrystalFoot" else "CrystalShaft", Vector3.one, CFrame.new(0, -4, 0), WHITE, Enum.Material.Neon)
+						own.sizes[n] = Vector3.new(wide / 2, tall * bit[2], wide / 2)
+						own.shape[n] = CFrame.new(0, tall * (bit[1] + bit[2] / 2), 0) * corner4
+					end
+					local corner = Instance.new("CornerWedgePart")
+					corner.Name = "CrystalTip"
+					corner.Anchored, corner.CanCollide, corner.CanQuery, corner.CanTouch, corner.CastShadow = true, false, false, false, false
+					corner.TopSurface, corner.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+					corner.Material = Enum.Material.Neon
+					corner.Parent = root
+					local n = #own.parts + 1
+					own.parts[n], own.sizes[n] = corner, Vector3.new(wide / 2, cap, wide / 2)
+					own.shape[n] = CFrame.new(0, tall + cap / 2, 0) * CFrame.Angles(0, q * math.pi / 2, 0) * CFrame.new(-wide / 4, 0, wide / 4)
+				end
+				table.insert(crystals, own)
+			end
 		end
-		for i = 1, if low then 2 else 5 do
-			local bolt: Bolt = { points = {}, beams = {}, from = tops[(i - 1) % 3 + 1], to = tops[(i - 1) % 3 + 2] }
-			for k = 1, 9 do
+	end
+	local function sizeCrystals()
+		for _, c in crystals do
+			for n, p in c.parts do
+				p.Size = c.sizes[n] * crystalScale
+			end
+		end
+	end
+	local function placeCrystals()
+		for i, c in crystals do
+			local up = math.clamp((crystalUp * 1.9 - c.late) / 0.9, 0, 1)
+			up = 1 - (1 - up) ^ 3
+			local s = crystalScale
+			local foot = floor
+				* CFrame.Angles(0, c.turn, 0)
+				* CFrame.new(crystalRing + c.out * s, -1, 0)
+				* CFrame.Angles(0, 0, -c.lean)
+				* CFrame.new(0, (up - 1) * (c.tall + 0.9) * s - 0.3 * s, 0)
+				* CFrame.Angles(0, i * 1.3, 0)
+			for n, p in c.parts do
+				local at = c.shape[n]
+				p.CFrame = foot * (CFrame.new(at.Position * s) * at.Rotation)
+			end
+			c.tip = floor:PointToObjectSpace((foot * CFrame.new(0, c.tall * s, 0)).Position)
+		end
+	end
+	local function glowCrystals(level: number)
+		for i, c in crystals do
+			local breath = 0.5 + 0.5 * math.sin(clock * 2.2 + i * 1.7)
+			local tint = if i % 4 == 0 then second else color
+			for n, p in c.parts do
+				local shade = ({ 0.62, 1, 0.8, 0.46 })[math.ceil(n / 3)]
+				local h = (n - 1) % 3 -- 0 foot, 1 shaft, 2 point
+				local lit = (if h == 0 then 0.16 elseif h == 1 then 0.42 else 0.74) * shade + 0.07 * breath + 0.16 * level
+				p.Color = deep:Lerp(tint, math.min(1, lit))
+			end
+		end
+	end
+
+	-- Low mist in the second colour, kept clear of the floor so no puff is cut by it.
+	local mistBox = part("MistBox", Vector3.new(15, 0.4, 15), CFrame.new(0, 2.1, 0), WHITE, Enum.Material.SmoothPlastic)
+	mistBox.Transparency = 1
+	local mist = emitter(mistBox, {
+		Texture = SOFT,
+		Size = fade({ { 0, 2.4 }, { 1, 4.4 } }),
+		Transparency = fade({ { 0, 1 }, { 0.3, 0.84 }, { 1, 1 } }),
+		Lifetime = NumberRange.new(1.2, 2.2),
+		Speed = NumberRange.new(0.2, 0.9),
+		Rotation = NumberRange.new(0, 360),
+		RotSpeed = NumberRange.new(-25, 25),
+		Rate = 0,
+	})
+
+	-- Arcs from tip to tip, a new crooked path every few frames.
+	type Bolt = { points: { Attachment }, beams: { Beam }, side: number }
+	local bolts: { Bolt } = {}
+	local boltAt = 0
+	local BENDS = 7
+	local function buildBolts()
+		if #bolts > 0 or #crystals == 0 then
+			return
+		end
+		for i = 1, math.max(1, math.floor((1 + power * 5) * (if low then 0.5 else 1))) do
+			local bolt: Bolt = { points = {}, beams = {}, side = if i % 2 == 0 then -1 else 1 }
+			for k = 1, BENDS + 1 do
 				bolt.points[k] = spot(Vector3.zero)
 			end
-			for k = 1, 8 do
+			for k = 1, BENDS do
 				local beam = Instance.new("Beam")
 				beam.Attachment0, beam.Attachment1 = bolt.points[k], bolt.points[k + 1]
 				beam.FaceCamera = true
@@ -599,18 +762,33 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 		end
 	end
 	local function crackle()
+		local open = phase == "Prize"
 		for _, bolt in bolts do
-			local on = math.random() < 0.55
-			local wide = 0.08 + math.random() * 0.22
-			for k, a in bolt.points do
-				local u = (k - 1) / 8
-				local loose = math.sin(u * math.pi) * 2.2
-				a.Position = bolt.from:Lerp(bolt.to, u)
-					+ Vector3.new(math.random() - 0.5, math.random() - 0.5 + 0.5 * math.sin(u * math.pi), math.random() - 0.5) * loose
+			local on = math.random() < (if open then 0.4 else 0.25 + 0.5 * leak) and crystalUp > 0.75
+			-- Only between crystals on one side: an arc must never cross the chest or the car.
+			local tips = {}
+			for _, c in crystals do
+				if c.side == bolt.side then
+					table.insert(tips, c.tip)
+				end
 			end
-			for _, beam in bolt.beams do
+			on = on and #tips > 1
+			local from, to = Vector3.zero, Vector3.zero
+			if on then
+				local pick = math.random(#tips)
+				from, to = tips[pick], tips[(pick + math.random(#tips - 1) - 1) % #tips + 1]
+			end
+			local wide = (0.1 + math.random() * 0.08) * crystalScale
+			local loose = (to - from).Magnitude * 0.3
+			for k, a in bolt.points do
+				local u = (k - 1) / BENDS
+				local arch = math.sin(u * math.pi)
+				a.Position = from:Lerp(to, u) + Vector3.new(math.random() - 0.5, math.random() * 0.8, math.random() - 0.5) * loose * arch
+			end
+			for k, beam in bolt.beams do
 				beam.Enabled = on
-				beam.Width0, beam.Width1 = wide, wide
+				beam.Width0 = wide * (1 - 0.6 * math.abs((k - 1) / BENDS * 2 - 1))
+				beam.Width1 = wide * (1 - 0.6 * math.abs(k / BENDS * 2 - 1))
 			end
 		end
 	end
@@ -624,7 +802,7 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 		local other = ColorSequence.new(second)
 		local plain, bright = ColorSequence.new(color), ColorSequence.new(color, hot)
 		for _, e in emitters do
-			e.Color = if e == near or e == intake
+			e.Color = if e == near or e == intake or e == mist
 				then other
 				elseif e == haze or e == aura then plain
 				elseif e == rising or e == firework or e == fountain then ColorSequence.new(second, hot)
@@ -640,6 +818,17 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 			r.beam.Color = if i % 2 == 0 then other else plain
 		end
 		pillar[1].beam.Color, pillar[2].beam.Color = plain, ColorSequence.new(hot)
+		for i, arm in arms do
+			for k, beam in arm.beams do -- white-hot at the heart, the rank's two colours outside
+				local tint = if i % 2 == 0 then second else color
+				beam.Color = ColorSequence.new(hot:Lerp(tint, math.min(1, (k - 1) / ARM * 1.8)), hot:Lerp(tint, math.min(1, k / ARM * 1.8)))
+			end
+		end
+		for _, bolt in bolts do
+			for _, beam in bolt.beams do
+				beam.Color = ColorSequence.new(hot)
+			end
+		end
 		for _, g in glints do
 			g.e.Color = ColorSequence.new(WHITE, hot)
 		end
@@ -770,9 +959,9 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 	end
 	holdWorld()
 
-	local phase = "Wait" -- "Wait" (cards racing) | "Rattle" | "Burst" | "Prize"
 	local since = 0 -- clock when the phase began
-	local leak, revs, beat = 0, 0, 0
+	local revs, beat = 0, 0
+	local swirlSpin, glowAt = 0, 0
 	local prize: Model? = nil
 	local prizeRest = CFrame.new()
 	local prizeSize = 10
@@ -864,7 +1053,7 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 		end
 		intake.Enabled = phase == "Rattle"
 		intake.Rate = (40 + 200 * leak) * (0.5 + power) * many
-		inner.Brightness = level * (3 + 9 * power) + beat * 0.8
+		inner.Brightness = level * (2 + 2.5 * power) + beat * 0.8
 		streaks.Enabled = phase == "Burst"
 		fountain.Enabled = phase == "Burst" or (phase == "Rattle" and leak > 0.35)
 		haze.Enabled = phase == "Burst" or (phase == "Rattle" and leak > 0.15)
@@ -902,7 +1091,7 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 				end
 				c.head.Color = hot
 				c.head.CFrame = floor * CFrame.new(math.cos(a) * r, y, math.sin(a) * r)
-				c.trail.Color = ColorSequence.new(hot, if i % 2 == 0 then color else second)
+				c.trail.Color = ColorSequence.new(if i % 2 == 0 then color else second)
 				c.trail.Enabled = true
 			else
 				c.trail.Enabled = false
@@ -945,8 +1134,40 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 		for _, h in hoops do
 			drawHoop(h)
 		end
+		-- The swirl turns faster as the chest charges, then opens as a portal behind the car.
+		local swirlSee, swirlWant, swirlAt = 0, swirlSize, CFrame.new()
+		if phase == "Prize" then
+			local grow = 1 - math.exp(-age * 4)
+			swirlWant = prizeSize * 0.64 * grow
+			swirlSee = if power < 0.2 then 0 else (0.35 + 0.4 * power) * math.min(1, age * 3) + kick * 0.3 -- Rare and up
+			-- Always straight behind the car as the camera sees it, and facing the camera.
+			swirlAt = CFrame.Angles(0, math.atan2(lastEye.X, lastEye.Z), 0) * CFrame.new(0, prizeSize * 0.64 - 0.3, -prizeSize - 1.5)
+			swirlSpin += dt * (1.1 + 5 * kick)
+		else
+			swirlWant = if phase == "Burst" then 5.2 + 1.2 * math.min(1, age * 4) else 4.7 + 0.5 * leak
+			swirlSee = if phase == "Wait" then 0.16 + 0.12 * beat elseif phase == "Burst" then 0.9 else 0.25 + 0.65 * leak
+			swirlAt = CFrame.new(0, 0.07, 0) * CFrame.Angles(-math.pi / 2, 0, 0)
+			swirlSpin += dt * (if phase == "Wait" then 0.7 elseif phase == "Burst" then 9 else 1.5 + 6 * leak)
+		end
+		if math.abs(swirlWant - swirlSize) > 0.04 then
+			shapeSwirl(math.max(swirlWant, 0.1))
+		end
+		lightSwirl(swirlSee)
+		swirl.CFrame = floor * swirlAt * CFrame.Angles(0, 0, -swirlSpin)
+		mist.Enabled = phase ~= "Wait" and phase ~= "Prize"
+		mist.Rate = (10 + 26 * leak) * many
+
+		if #crystals > 0 and (clock > glowAt or math.abs(wantUp - crystalUp) > 0.003) then
+			wantUp = if phase == "Rattle" then math.clamp((leak - 0.15) * 1.7, 0, 1) elseif phase == "Prize" then 1 else crystalUp
+			if math.abs(wantUp - crystalUp) > 0.003 then
+				crystalUp += (wantUp - crystalUp) * math.min(1, dt * (if phase == "Prize" then 4.5 else 9))
+				placeCrystals()
+			end
+			glowAt = clock + 0.05
+			glowCrystals(math.max(kick, if phase == "Rattle" then leak * 0.6 else 0))
+		end
 		if #bolts > 0 and clock > boltAt then
-			boltAt = clock + 0.06
+			boltAt = clock + 0.08
 			crackle()
 		end
 
@@ -1103,6 +1324,24 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 	root.Parent = workspace
 
 	local stage = {}
+	-- Stands a copy of the prize under the floor, out of sight, so its meshes are really drawn (and
+	-- so really loaded) by the time the lid opens. Preloading alone let a car turn up seconds late.
+	local warmed: Model? = nil
+	function stage.Warm(template: Model)
+		local copy = template:Clone()
+		for _, d in copy:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch, d.CastShadow = true, false, false, false, false
+			elseif not (d:IsA("Model") or d:IsA("Folder") or d:IsA("SurfaceAppearance")) then
+				d:Destroy()
+			end
+		end
+		local box, size = copy:GetBoundingBox()
+		local rest = CFrame.new(box.Position):Inverse() * copy:GetPivot()
+		copy:PivotTo(floor * CFrame.new(0, -3 - size.Y / 2, 0) * rest)
+		copy.Parent = root
+		warmed = copy
+	end
 	function stage.Pulse(tint: Color3)
 		if phase == "Wait" then
 			color = tint
@@ -1114,6 +1353,10 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 	function stage.Charge(tint: Color3, strength: number)
 		color, power = tint, math.clamp(strength, 0, 1)
 		recolour()
+		buildCrystals()
+		buildBolts()
+		sizeCrystals()
+		placeCrystals()
 		enter("Rattle")
 	end
 	-- The chest hops five times on the way up and lands on the caller's thumps.
@@ -1195,6 +1438,10 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 				end
 			end
 			prize = model
+			if warmed then
+				warmed:Destroy()
+				warmed = nil
+			end
 			local h = Instance.new("Highlight")
 			h.FillColor = hot
 			h.FillTransparency = 0
@@ -1204,8 +1451,12 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 			h.Parent = root
 			shell = h
 		end
-		if power > 0.6 then
+		if model then -- the crystals come up again, larger and further out, round the back
+			buildCrystals()
 			buildBolts()
+			crystalScale, crystalRing, crystalUp = 1.35 + 0.4 * power, prizeSize * 1.5, 0
+			sizeCrystals()
+			placeCrystals()
 		end
 		rising.Rate = (30 + 60 * power) * many
 		rising:Emit(math.floor((30 + 60 * power) * many))

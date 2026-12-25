@@ -2692,6 +2692,7 @@ function MysteryBox.Start()
 		local template = if win.color or mode == "NitroCrates" then nil else UiKit.VehicleTemplate(win.carId)
 		if template then
 			task.spawn(pcall, ContentProvider.PreloadAsync, ContentProvider, { template })
+			pcall(stage.Warm, template)
 		end
 		skipHint.Text = skipText()
 		skipHint.Visible = skipHint.Text ~= ""
