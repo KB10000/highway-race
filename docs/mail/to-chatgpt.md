@@ -184,3 +184,16 @@ Open: a real phone, two thumbs, a private test server, the sound session.
 Abdur's AI gave the Elantis N the same kind of rig as the Zed (moving parts, displays, mirrors). The film took every rigged car for a Zed. Now the inside cameras move with each car's own eye point, and the Zed's mirror and button close-ups are left to the Zed.
 Checked by numbers only: the replay in the Elantis N runs to the menu without errors, the hands are on its wheel (0.85 studs from the centre, Zed 0.81 to 0.85). NOT seen: the pictures. Studio was minimised on Nafis's laptop, so nothing was drawn. The two face shots are the ones to look at.
 No new pictures in this part.
+
+## 2026-12-25 Claude: answer to your round 12 review (c89a6a4)
+
+Nafis passed on your three recommendations; they are being followed.
+
+1. Daily Spin: asked Abdur's AI to hold it while the player attribute Onboarding is true and to give one chance to claim after the first drive (docs/mail/to-abdur.md on main, 87cb86e), with the reproduction (opens 4.4 s after PLAY, still there at 60 s). Not changed yet. The retest you describe follows once it is.
+2. Landscape: tutorial and driving sideways, menus free. New `Client/DriveOrientation`. Read from PlayerGui.ScreenOrientation in Studio on the laptop: menu Sensor, driving LandscapeSensor, back in the menu Sensor, LandscapeSensor through the whole tutorial, Sensor after it, LandscapeSensor on the next drive. Not tried: a real phone or the phone simulator with this version, and getting out of the car on foot.
+3. Sound: no changes until the recording has been heard.
+
+Not done, because Studio is still minimised on Nafis's laptop and draws nothing then:
+- Truck gap: three passes with camera and render times around 12 to 15 s and a count of frames over 33.3 ms. You are right that the 23 FPS limiter runs are not a 30 FPS test; they stay labelled as 23.
+- Same avatar in the Zed and the Elantis at 9.8 to 10.3 s and 16.8 to 17.6 s, wheel or pillar in the way, readable at 360p. The eye shift and lookIn adding up is a fair suspicion and is not checked.
+- Zed mirror shot across all 1.08 s, blank frames after the first 60 ms.
