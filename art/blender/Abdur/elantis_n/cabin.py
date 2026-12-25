@@ -519,7 +519,7 @@ _za,_zb=min(lz(x,-.345) for x in (0,.05,.092)),min(lz(x,-.140) for x in (0,.05,.
 def rplate(part,Q,d0,d1,k=.94,ang=35,lz=lc): cx_=np.mean([q[0] for q in Q]); cy_=np.mean([q[1] for q in Q]); add_bm(part,loft([[(x,y,lz(x,y)-d0) for x,y in Q],[(x,y,lz(x,y)-d1+.003) for x,y in Q],[(cx_+(x-cx_)*k,cy_+(y-cy_)*k,lz(x,y)-d1) for x,y in Q]]),False,ang)
 rplate("Interior",rcorner([(-.092,-.345),(.092,-.345),(.100,-.140),(-.100,-.140)],.022,5),-.006,.020)
 for s in (1,-1):
-    Q=rcorner([(s*.022,-.318),(s*.074,-.318),(s*.078,-.262),(s*.022,-.262)],.008,3); rplate("Headlights",Q,.019,.0222,.96)
+    Q=rcorner([(s*.022,-.318),(s*.074,-.318),(s*.078,-.262),(s*.022,-.262)],.008,3); rplate("InteriorTrim",Q,.019,.0222,.96)
     Q=rcorner([(s*.026,-.246),(s*.062,-.246),(s*.062,-.226),(s*.026,-.226)],.004,2); rplate("InteriorTrim",Q,.019,.0235,.92)
 rplate("Screens",rcorner([(-.060,-.210),(.060,-.210),(.060,-.172),(-.060,-.172)],.006,3),.019,.0212,.98); rplate("Accents",rcorner([(-.010,-.198),(.010,-.198),(.010,-.184),(-.010,-.184)],.003,2),.0205,.0232,.92)
 rplate("InteriorTrim",rcorner([(-.014,-.250),(.014,-.250),(.014,-.222),(-.014,-.222)],.004,2),.019,.0245,.90)
@@ -532,7 +532,7 @@ for s in (1,-1):
         for t in np.linspace(0,1,11): y=y0+(y1-y0)*t; q=min(1,6*t,6*(1-t)); x=s*(.490 if y0<0 else .470); z=lz(x,y)-.004-.030*math.sin(q*pi/2); R.append((x,y,z))
         tube_("Interior",R,[.0110 if i in(0,10) else .0085 for i in range(11)],8); [rbox((R[i][0],R[i][1]+(.004 if i==0 else -.004),R[i][2]+.001),(.030,.026,.012),.003,"Trim") for i in (0,10)]
     rbox((s*.470,.640+.0,lz(s*.470,.555)-.010),(.010,.010,.016),.002,"InteriorTrim") if False else None
-rplate("Interior",rcorner([(-.072,.375),(.072,.375),(.072,.475),(-.072,.475)],.012,4),-.001,.010,lz=lz); rplate("Headlights",rcorner([(-.055,.390),(.055,.390),(.055,.460),(-.055,.460)],.008,3),.009,.0118,.97,lz=lz)
+rplate("Interior",rcorner([(-.072,.375),(.072,.375),(.072,.475),(-.072,.475)],.012,4),-.001,.010,lz=lz); rplate("InteriorTrim",rcorner([(-.055,.390),(.055,.390),(.055,.460),(-.055,.460)],.008,3),.009,.0118,.97,lz=lz)
 # mirror: thin frameless glass, housing, stalk, camera pod
 MCc=Vector((0,-.436,1.2160)); Q=rcorner([(-.112,-.027),(.112,-.027),(.119,.027),(-.119,.027)],.014,5); mm=lambda k,d:[tuple(MCc+Vector((x*k,d,z*k-.10*d))) for x,z in Q]
 add_bm("Trim",loft([mm(.55,-.030),mm(.90,-.020),mm(1.0,-.006),mm(1.0,.006),mm(.975,.0085)],True,False),False,42); add_bm("Screens",loft([mm(.975,.0085),mm(.965,.0090)],False,True),False,30)

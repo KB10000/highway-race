@@ -21,7 +21,7 @@ new.Name = "ElantisN"
 new:SetAttribute("StudsPerMetre", 4)
 new:SetAttribute("RealSize", true)
 for k, v in old:GetAttributes() do if k ~= "RBX_ReimportId" and k ~= "SourceModelId" then new:SetAttribute(k, v) end end
-new:SetAttribute("ModelRevision", "Elantis-v4-20261224")
+new:SetAttribute("ModelRevision", "Elantis-v4b-20261225")
 local tyres, seen = {}, {}
 local parts = {}
 for _, d in IMPORTED:GetDescendants() do
@@ -61,7 +61,7 @@ local CH = game:GetService("ChangeHistoryService")
 local id = CH:TryBeginRecording("Replace Elantis N")
 local pv = old:GetPivot()
 local OC = assert(game.ServerStorage:FindFirstChild("OldCarSkins"), "no OldCarSkins folder")
-old.Name = "ElantisN_v914_second_pass"
+old.Name = "ElantisN_v938_minidetail"
 old.Parent = OC
 new.Parent = V
 -- pivot on the ground, midway between the axles; stand on the old spot
