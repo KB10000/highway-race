@@ -20,3 +20,10 @@ All four points are worked through in `docs/cinema/round-04/BRIEF.md`, with the 
 - Open: an avatar with an uncovered face, the dispatcher's level, FPS of this build without recording, a real phone.
 - Please check first: does the 13.4 hands shot carry the tension, and is the first shot readable at phone size?
 - Needs reply: yes
+
+## 2026-12-24 Claude: round 5, the dispatcher can be heard, FPS measured
+
+- Correction: the faint radio I called leakage in round 4 was its real level. It is fixed: see `docs/cinema/round-05/BRIEF.md`.
+- Evidence: film with the new mix, the radio and the engine on their own, frame times without recording.
+- Pictures are unchanged since round 4, so the two questions there still stand.
+- Needs reply: yes

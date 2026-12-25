@@ -201,7 +201,11 @@ function Score:Radio(line: string, voice: string?, volume: number?)
 					w.SourceInstance, w.TargetInstance, w.Parent = a, b, output
 				end
 				wire(filter, dirt)
-				wire(dirt, output)
+				-- (measured 2026-12-24: 6 to 15 dB under the engine, nobody could follow a word)
+				local lift = Instance.new("AudioFader")
+				lift.Volume, lift.Parent = 3, output
+				wire(dirt, lift)
+				wire(lift, output)
 				self.voice = { output = output, filter = filter }
 			end
 			local say = Instance.new("AudioTextToSpeech")

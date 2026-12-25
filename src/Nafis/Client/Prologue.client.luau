@@ -139,6 +139,7 @@ local function play()
 	end
 	local score = Score.new()
 	local voice = Voice.new(score.group, player)
+	local dispatch = 0 -- and until when the police radio is: a smaller step back
 	local thinking = 0 -- until when a thought is being heard: the car and the band step back
 	voice.duck = function(seconds: number, words: boolean)
 		score:Room(seconds, if words then 0.35 else 0.75)
@@ -233,7 +234,7 @@ local function play()
 		if master and master:IsA("SoundGroup") then
 			-- (down in a quarter of a second, back up over a whole one: the ear must not notice)
 			local rate = if thinking == 0 or os.clock() > thinking + 1.6 then 9 elseif os.clock() < thinking then 11 else 2.6
-			master.Volume += (loudness * duck * (if os.clock() < thinking then 0.32 else 1) - master.Volume) * math.min(dt * rate, 1)
+			master.Volume += (loudness * duck * (if os.clock() < thinking then 0.32 elseif os.clock() < dispatch then 0.5 else 1) - master.Volume) * math.min(dt * rate, 1)
 		end
 	end)
 	-- The server's own clock keeps arriving (Server/DayNight), and between our render step and the
@@ -574,6 +575,8 @@ local function play()
 			end,
 			say = function(line: string, voice: string?)
 				screen:Radio(line, score:Radio(line, voice) + 0.2)
+				-- (most of the line, not its tail: the first one runs into the flyby, which must hit in full)
+				dispatch = os.clock() + 0.3 + #line * 0.036
 			end,
 			fillNitro = function()
 				tank = 1
