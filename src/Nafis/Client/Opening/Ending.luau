@@ -128,7 +128,7 @@ function Ending.Hide(ctx: any, result: any)
 		return { eye = world:At(s + 24, x - 11, 2).Position, look = world:At(s, x, 2.6).Position, fov = 44, shake = 0.2 }
 	end)
 	film:Shot(3.3, function(u) -- every mirror, holding their breath
-		return { eye = ctx.cabin(0.1 - 0.2 * u, 4.15, -1.25), look = ctx.cabin(-1.4, 3.7, 0.7), fov = 48 - 3 * u, shake = 0.03, amb = 2.1 }
+		return { eye = ctx.over(0.1 - 0.2 * u, 4.15, -1.25), look = ctx.atFace(-1.4, 3.7, 0.7), fov = 48 - 3 * u, shake = 0.03, amb = 2.1 }
 	end, { inside = true, face = true })
 	film:Shot(7.4, function(u) -- nothing. A parked car on an empty street
 		return { eye = P(46 - 5 * u, -17, 2.2), look = P(0, 0, 3), fov = 36 - 3 * u, shake = 0.08, rim = 0.7, light = 0.3 }
@@ -515,7 +515,7 @@ function Ending.Capture(ctx: any, result: any)
 	end)
 	-- The driver. Left, right, behind: no way out.
 	film:Shot(3.1, function(u)
-		return { eye = ctx.cabin(0.05 - 0.25 * u, 4.15, -1.25), look = ctx.cabin(-1.42, 3.68, 0.65), fov = 48 - 5 * u, shake = 0.08, amb = 2.2, tint = 0.85 }
+		return { eye = ctx.over(0.05 - 0.25 * u, 4.15, -1.25), look = ctx.atFace(-1.42, 3.68, 0.65), fov = 48 - 5 * u, shake = 0.08, amb = 2.2, tint = 0.85 }
 	end, { inside = true, face = true })
 	if ctx.driver then -- looks out at it; then the hands come off the wheel and the head goes down, red and blue
 		film:Shot(5.95, function(u)

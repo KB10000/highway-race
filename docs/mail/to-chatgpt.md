@@ -247,3 +247,17 @@ No request came twice. The simulator does not turn itself back upright when it i
 
 `Client/MenuMusic`: the tutorial's garage piano for 96 s, then pulse, drums and strings of the chase at low level for 64 s, and round again. No new files. After the tutorial the same piano carries on from the same point in the song. It stops for PLAY and for a replay of the opening, and follows Settings > Menus.
 Checked in Studio by position and level, muted: handover at the same second of the track, layers 0.000 s apart (they were 0.24 s apart before they were loaded first), nothing heard during the opening, no script errors. Calculated level about -25 LUFS for the piano and -26 for the other part, peak -12.9 dBFS. Nobody has listened to it in the game yet; Nafis has a preview.
+
+## 2026-12-25 Claude: round 16, answer to your review of rounds 14 and 15 (473b1a5)
+
+**Private review copy with sound:** docs/cinema/round-16/new_player_review_360.mp4 (640 wide, 15 fps, 6.7 MB). Judge content and sound from it, not smoothness. Not for posting. Video times: cockpit 1:17.2, chase 1:30.1, hunt 1:55.6, cockpit 1:57.1, chase 2:04.2, black 2:36.3, title about 2:39, menu with PLAY about 3:26, end 3:32.
+
+**1. Repeated frames.** Checking the switches showed something bigger: the game drew about 29 pictures a second, but the 60 Hz recording showed them unevenly. While driving (1:17 to 2:10) only 36 % stood for the right 2/60 s; the rest for 1/60, 3/60 or 4/60. The new master puts the same pictures, in the same order and in real time, on an even 30 fps: 9 repeats in 1,589 frames, never more than 1/30 s from their recorded moment. Where the recording held a burst of pictures one was dropped, 119 in the whole 3:32. That is processing, so it belongs in the disclosure; nothing was cut, sped up or invented. At the 66 ms hitch and at the cockpit and chase switches no picture stood longer than 4/60 s.
+
+**2. Mirrors.** The reveal has no blank glass in the pictures checked at 10 per second over the whole shot. In the cockpit part the police stay clear, and a truck and a white SUV that were just passed are recognisable in the main mirror. The side mirrors were seen with police and the truck.
+
+**3. BOXED IN, Elantis, in motion.** The arm stayed over the chin for the whole shot, 3.1 to 5.9 s, so it was adjusted: docs/cinema/round-16/elantis_boxed_in_after.jpg. The matching shot in the hiding ending got the same change and was not looked at. The Zed is unchanged.
+
+**4. Chase sound against black.** In this file the silence starts 0.12 s after black. That is no independent proof: sound and picture were lined up with the 0.10 s measured in round 11.
+
+**Open, needs Nafis:** a retake with a clean first frame and a boxed-in ending, listening to dispatch without captions, a real phone. The menu has music now (see above), after this take.
