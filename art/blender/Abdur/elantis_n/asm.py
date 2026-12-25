@@ -7,7 +7,7 @@ def mat(n,c,m=0,r=.4,a=1):
     x=bpy.data.materials.new(n); x.use_nodes=True; b=x.node_tree.nodes["Principled BSDF"]; b.inputs["Base Color"].default_value=(*c,1); b.inputs["Metallic"].default_value=m; b.inputs["Roughness"].default_value=r; x.diffuse_color=(*c,a); x.metallic=m; x.roughness=r; return x
 MT=dict(Body=mat("Body",(.55,.58,.62),.3,.28),Roof=mat("Roof",(.55,.58,.62),.3,.28),Mirrors=mat("Mirrors",(.02,.02,.022),.1,.25),Glass=mat("Glass",(.08,.12,.16),.1,.05,.45),Trim=mat("Trim",(.05,.05,.055),0,.45),Chrome=mat("Chrome",(.62,.63,.65),.6,.2),GrilleMesh=mat("GrilleMesh",(.10,.10,.105)),
     Headlights=mat("Headlights",(.95,.96,.98)),Taillights=mat("Taillights",(.80,.03,.03)),TailLens=mat("TailLens",(.42,.012,.02),.1,.08),LampCover=mat("LampCover",(.30,.36,.42),.1,.05,.25),Wheels=mat("Wheels",(.03,.03,.034),0,.9),Rims=mat("Rims",(.20,.20,.21),.4,.4),Brakes=mat("Brakes",(.36,.36,.38),.5,.4),Calipers=mat("Calipers",(.65,.03,.03),.1,.35),Amber=mat("Amber",(.95,.42,.03),0,.2),
-    Interior=mat("Interior",(.13,.13,.14),0,.8),InteriorTrim=mat("InteriorTrim",(.30,.31,.33),.5,.35),Screens=mat("Screens",(.01,.012,.016),0,.1),Shadow=mat("Shadow",(.018,.018,.02),0,.9),Accents=mat("Accents",(.62,.03,.03),0,.45))
+    Seats=mat("Seats",(.10,.10,.108),0,.65),DoorCards=mat("DoorCards",(.12,.12,.13),0,.75),Ambient=mat("Ambient",(.95,.12,.10),0,.3),Interior=mat("Interior",(.13,.13,.14),0,.8),InteriorTrim=mat("InteriorTrim",(.30,.31,.33),.5,.35),Screens=mat("Screens",(.01,.012,.016),0,.1),Shadow=mat("Shadow",(.018,.018,.02),0,.9),Accents=mat("Accents",(.62,.03,.03),0,.45))
 ms={k:Mesh() for k in MT}; PD={}
 def say(*a): print(*a,flush=True)
 def belt(d):
@@ -38,7 +38,7 @@ exec(open(D+"/seams.py").read())
 for n in PD: addpanel(n,PD[n],ms[PD[n]["part"]])
 if "seam" in A: exec(open(D+"/seamblend.py").read()); say("seamblend",*seamblend(ms["Body"],R=.03,DOT=.95))
 WHL=((-1.36,.327),(1.36,.327))
-for f in("detkit","details","wheels","cabin","trimin","liner","unweave"):
+for f in("detkit","details","wheels","cabin","extras","trimin","liner","unweave"):
     if os.path.exists(f"{D}/{f}.py") and "no"+f not in A: exec(open(f"{D}/{f}.py").read())
 tot=0
 for k,m in ms.items():

@@ -59,12 +59,14 @@ def onpanel(a,b,lift):
     x,z=fp(a,b); h=PB.ray_cast(Vector((x,-4,z)),Vector((0,1,0))); return Vector((x,h[0].y-lift,z)) if h[0] else None
 for r in range(5):
     y0=572+r*64; x0=990-(y0-557)*.72+8; x1=(1214-(y0-560)*.345-8) if y0<760 else 1142+(y0-770)*.8-12; n=max(3,int((x1-x0)/46)); 
-    for i in range(n):
-        a=x0+(x1-x0)*(i+.12)/n; b=x0+(x1-x0)*(i+.80)/n; P=[onpanel(a,y0+50,-.0005),onpanel(b,y0+4,-.0005)]
-        if None in P: continue
-        t=(P[1]-P[0]).normalized(); s_=Vector((0,-1,0)).cross(t).normalized()*.0024; top=[p+Vector((0,-.0035,0)) for p in P]; bm=BM(); v=[bm.verts.new(q) for q in (P[0]-s_,top[0],P[0]+s_,P[1]-s_,top[1],P[1]+s_)]; bm.faces.new((v[0],v[1],v[4],v[3])); bm.faces.new((v[1],v[2],v[5],v[4]))
-        for f in bm.faces: f.normal_update(); (f.normal.y>0) and f.normal_flip()
-        add_bm("GrilleMesh",bm,True,20)
+    for i in range(n):   # zigzag ribs, three-dimensional
+        a,b=x0+(x1-x0)*(i+.06)/n,x0+(x1-x0)*(i+.94)/n; m=(a+b)/2
+        for (p0,q0),(p1,q1) in (((a,y0+4),(m-3,y0+52)),((m+3,y0+52),(b,y0+4))):
+            P=[onpanel(p0,q0,-.0005),onpanel(p1,q1,-.0005)]
+            if None in P: continue
+            t=(P[1]-P[0]).normalized(); s_=Vector((0,-1,0)).cross(t).normalized()*.0021; top=[p+Vector((0,-.0036,0)) for p in P]; bm=BM(); v=[bm.verts.new(q) for q in (P[0]-s_,top[0],P[0]+s_,P[1]-s_,top[1],P[1]+s_)]; bm.faces.new((v[0],v[1],v[4],v[3])); bm.faces.new((v[1],v[2],v[5],v[4]))
+            for f in bm.faces: f.normal_update(); (f.normal.y>0) and f.normal_flip()
+            add_bm("GrilleMesh",bm,True,20)
 # lower intake
 yB=lambda x:float(np.interp(abs(x),[0,.2,.4,.6],[-2.212,-2.207,-2.192,-2.158]))
 recess("Shadow",[(fp(a,b)[0],yB(fp(a,b)[0])+.004,fp(a,b)[1]) for a,b in ((0,834),(200,834),(400,834),(560,836),(640,838),(700,853),(820,896),(940,937),(700,938),(400,938),(200,938),(0,938))],lambda p:(p[0],-2.062+max(abs(p[0])-.4,0)*.15,p[2]))
@@ -82,7 +84,7 @@ for x,z,r in ((.612,.600,.0235),(.678,.604,.0235),(.744,.612,.0265)):
 loopstrip("Headlights",_L,.006,.013,lift=-.010,sym=False,th=.004)
 #================================================================ REAR
 c=(.610,2.297,.329); add_bm("GrilleMesh",lathe(c,(0,1,0),[(.050,-.11),(.050,-.012),(.052,-.004),(.0565,0),(.061,-.004),(.0625,-.012),(.0615,-.10)],28),True,35); add_bm("Shadow",lathe((c[0],2.19,c[2]),(0,1,0),[(.050,.0),(.0,.0)][:1]+[(.004,-.002)],28,False,True),True,35)
-arc=[(537+148*math.cos(a),1068-140*math.sin(a)) for a in np.linspace(0.02,pi-.02,13)]; arc=[(686,1082)]+arc+[(388,1082)]; recess("Shadow",[(rp(a,b)[0],2.262-.05*abs(t),rp(a,b)[1]) for (a,b),t in zip(arc,np.zeros(15))],lambda p:(p[0],2.12,p[2]),skip=(14,))
+arc=[(537+148*math.cos(a),1068-140*math.sin(a)) for a in np.linspace(0.02,pi-.02,13)]; arc=[(685,1057)]+arc[1:-1]+[(389,1057)]; recess("Shadow",[(rp(a,b)[0],2.262-.05*abs(t),rp(a,b)[1]) for (a,b),t in zip(arc,np.zeros(15))],lambda p:(p[0],2.12,p[2]),skip=(12,))
 def fin_(x,prof,base):
     add_bm("Trim",loft([[(x-wb,yb,z),(x-wf,y,z),(x+wf,y,z),(x+wb,yb,z)] for z,y,wf,wb in prof for yb in [base(y)]]),True,30)
 for x,o in ((.478,0),(.181,1)):

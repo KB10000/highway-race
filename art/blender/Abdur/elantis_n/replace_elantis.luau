@@ -11,6 +11,7 @@ local P = { -- colour, material, transparency, reflectance
 	Glass = { R(25, 35, 45), M.SmoothPlastic, 0.2, 0.15 }, RearGlass = { R(25, 35, 45), M.SmoothPlastic, 0.28, 0 },
 	Lens = { R(200, 210, 220), M.SmoothPlastic, 0.7, 0 }, Headlights = { R(255, 250, 240), M.Neon, 0, 0 }, Taillights = { R(235, 18, 14), M.Neon, 0, 0 },
 	Accents = { R(190, 16, 20), M.SmoothPlastic, 0, 0.05 }, Interior = { R(46, 46, 50), M.SmoothPlastic, 0, 0 },
+	Seats = { R(36, 36, 40), M.SmoothPlastic, 0, 0.03 }, DoorCards = { R(42, 42, 46), M.SmoothPlastic, 0, 0 }, Ambient = { R(225, 38, 30), M.Neon, 0, 0 },
 	InteriorTrim = { R(84, 86, 92), M.SmoothPlastic, 0, 0.05 }, Screens = { R(8, 10, 14), M.SmoothPlastic, 0, 0.1 },
 	Wheels = { R(22, 22, 24), M.SmoothPlastic, 0, 0 }, Rims = { R(70, 72, 77), M.SmoothPlastic, 0, 0.12 },
 	Brakes = { R(115, 118, 123), M.Metal, 0, 0.08 }, Calipers = { R(190, 20, 24), M.SmoothPlastic, 0, 0 },
@@ -20,7 +21,7 @@ new.Name = "ElantisN"
 new:SetAttribute("StudsPerMetre", 4)
 new:SetAttribute("RealSize", true)
 for k, v in old:GetAttributes() do if k ~= "RBX_ReimportId" and k ~= "SourceModelId" then new:SetAttribute(k, v) end end
-new:SetAttribute("ModelRevision", "Elantis-v3c-20261224")
+new:SetAttribute("ModelRevision", "Elantis-v4-20261224")
 local tyres, seen = {}, {}
 local parts = {}
 for _, d in IMPORTED:GetDescendants() do

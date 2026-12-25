@@ -38,7 +38,15 @@ for r in [[p[0].lerp(q[0],t)] for p,q in zip(R[7:18],R[8:19]) for t in (0,.34,.6
 say("skirt",[(round(p[0].y,2),round(p[1].z-p[0].z,3)) for p in _sk])
 for s in (1,-1): _strip("Interior",[[(s*p.x,p.y,p.z) for p in r] for r in _sk],lambda c:Vector((0,c.y,c.z)),50)
 # rear header above the bench
-_strip("Interior",[[(x,y,min(rf(x+q,min(y,1.24)) for q in (-.05,0,.05))-.021-(max(0,y-1.24)*.35)) for x in np.linspace(-.535,.535,9)] for y in (.975,1.05,1.12,1.18,1.24,1.285)],lambda c:Vector((0,1.1,.6)))
+_hh=lambda x,y:min(rf(x+q,min(y,1.24)) for q in (-.05,0,.05))-.021-(max(0,y-1.24)*.35)
+_l2=BVHTree.FromPolygons([Vector(p) for p in ms["Interior"].v],ms["Interior"].f)
+def _he(y):   # where the header meets the pillar trim
+    for x in np.arange(.40,.64,.004):
+        z=_hh(x,y); h=_l2.ray_cast(Vector((x-.03,y,z)),Vector((1,0,0)),.034)
+        if h[0]: return h[0].x+.0006
+    return .535
+_hy=[.975,1.01,1.05,1.085,1.12,1.15,1.18,1.21,1.24,1.262,1.285]; _hx=[_he(y) for y in _hy]; say("header",[round(q,3) for q in _hx])
+_strip("Interior",[[(e*t,y,_hh(e*t,y)) for t in (-1,-.94,-.82,-.62,-.36,0,.36,.62,.82,.94,1)] for y,e in zip(_hy,_hx)],lambda c:Vector((0,1.1,.6)))
 # footwell sides: door card front edge round to the end of the dash
 for s in (1,-1):
     xc=inner(-.655)-.036; _strip("Interior",[[(s*x,y,z) for z in (.3235,.55,.80,.955 if -.85<y<-.69 else .895)] for x,y in ((xc-.010,-.648),(xc-.020,-.672),(.722,-.700),(.7135,-.760),(.7135,-.880),(.7135,-.978))],lambda c:Vector((0,c.y,c.z)),40)
@@ -48,7 +56,7 @@ for s in (1,-1):
     _strip("Interior",[[(s*(inner(y)-.027),y,z) for z in (.31,.55,.80,.94)] for y in (.212,.264,.318)],lambda c:Vector((0,c.y,c.z)),40)
     xr=inner(.88)-.036; _strip("Interior",[[(s*x,y,z) for z in (.3235,.60,1.0)] for x,y in ((xr,.876),(xr-.012,.905),(.672,.972),(.577,.978),(.577,1.30))],lambda c:Vector((0,.6,c.z)),40)
     _strip("Interior",[[(s*xi,y,1.0),(s*(inner(y)-.044),y,1.003)] for xi,y in ((xr-.002,.874),(.720,.932),(.577,.980),(.577,1.062))],lambda c:Vector((0,c.y,3)),40)
-    _strip("Interior",[[(s*a,y,z),(s*b,y2,z2)] for (a,y,z),(b,y2,z2) in (((.577,1.062,1.0),(.727,1.062,1.003)),((.575,1.31,1.013),(.672,1.30,1.053)),((.56,1.50,1.019),(.612,1.50,1.093)),((.520,1.74,1.015),(.538,1.74,1.141)))],_cab,40)
+    _strip("Interior",[[(s*a,y,z),(s*b,y2,z2)] for (a,y,z),(b,y2,z2) in (((.577,1.062,1.0),(.727,1.062,1.003)),((.575,1.18,1.004),(.700,1.18,1.030)),((.575,1.31,1.013),(.672,1.30,1.053)),((.56,1.50,1.019),(.612,1.50,1.093)),((.520,1.74,1.015),(.538,1.74,1.141)))],_cab,40)
 # behind the slit between the light bar and the boot face
 _ry=lambda x,z:next((q for q in (rear_y(x,z+e) for e in (0,-.004,-.008,-.014,-.02)) if q and q>2.1),2.262)
 _strip("Shadow",[[(x,_ry(x,.835)-.018,.815),(x,_ry(x,.845)-.034,.848),(x,_ry(x,.845)-.052,.884)] for x in np.linspace(-.43,.43,13)],lambda c:Vector((0,6,.85)))
