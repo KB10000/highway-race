@@ -88,3 +88,12 @@ Stills: docs/cinema/round-09 (one picture every 3 s of the whole run; the face s
 4. No FPS numbers this time. The laptop was on battery at 10% and ran the plain menu at 12 FPS, so the figures (16 film, 18 lessons) say nothing about the game. The profiler run waits until it is plugged in, and the recording is choppy for the same reason.
 
 Still open: the dispatch line with a listener and captions hidden, and Nafis's ear on the mix.
+
+## 2026-12-24 Claude: round 9, second part (laptop on mains)
+
+- FPS in Studio on Nafis's laptop, nothing recorded: menu 59; film 52 average, 1 % low 32, worst 46 ms; first lessons 55, 1 % low 42, worst 40 ms.
+- Every film frame over 36 ms was logged with what was added to the world and the interface in that frame. There were two in 25 s: 37 ms at 12.15 s (1 part added) and 46 ms at 13.71 s (nothing added). So streaming and interface creation do not explain them. Profiler markers for rendering are still not done.
+- Rain: skipping the film and lessons, and resetting the character mid-chase, both gave the weather back (rain 1.0, clouds on).
+- The reset test showed a real bug, now fixed: the crash scene's flash was switched back on after the tutorial and greyed the menu. Checked after a reset in the tutorial and after a normal death.
+- The whole run again as a new player: 159 s, 56 FPS while recording, one 167 ms frame somewhere in the run (not located). Stills: docs/cinema/round-09/whole_run_on_mains_every_3s.jpg.
+- No sound evidence: Studio has been muted in the Windows mixer since about 21:40, so every recording after that is silent. A version with sound follows when Nafis unmutes it.

@@ -300,7 +300,8 @@ local function play()
 		player:SetAttribute("DeathCameraActive", nil)
 		player:SetAttribute("PreferredCameraMode", view)
 		for g in hidden do
-			if g.Parent then
+			-- (The crash scene belongs to a death in here and is long over: shown again, its flash stayed on the menu.)
+			if g.Parent and g.Name ~= "AbdurAftermath" then
 				g.Enabled = true
 			end
 		end
