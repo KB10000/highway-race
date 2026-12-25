@@ -27,7 +27,7 @@ local RIGID = {
 }
 -- Dark parts right behind the paint go in a little further, or they would poke through it.
 local BEHIND = {
-	Trim = true, Interior = true, InteriorTrim = true, InteriorDetail = true, PanelGaps = true, Screens = true,
+	Trim = true, Interior = true, InteriorTrim = true, InteriorDetail = true, PanelGaps = true, Screens = true, Ambient = true,
 	RSBlack = true, RSDark = true, RSInsert = true,
 }
 
