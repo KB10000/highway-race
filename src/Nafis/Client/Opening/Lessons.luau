@@ -4,6 +4,7 @@
 -- never stops. A mistake rewinds a couple of seconds, not the lesson before it.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local ContextActionService = game:GetService("ContextActionService")
 local UserInputService = game:GetService("UserInputService")
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -211,13 +212,21 @@ function Lessons.Run(ctx: any)
 			path(s, x, gapS, gapX, t)
 			return { eye = cf.Position, look = cf.Position + cf.LookVector * 50, fov = startFov + (wide - startFov) * k, shake = if cockpit then 0.01 else 0.08, light = if cockpit then 0 else 1.1 }
 		end
-		screen:Lesson(big, sub, want.label)
+		-- (their own nitro button is on a phone's screen already: ring that one, no second NITRO beside it)
+		local real = if move == "nitro" and device() == "touch" then ContextActionService:GetButton("NafisNitro") else nil
+		screen:Lesson(big, if real then "Hold the NITRO button." else sub, want.label)
+		if real then
+			screen:Point(real)
+		end
 		ribbon:SetAttribute("GapX", gapX)
 		local shown = 0
 		while live() and shown < PATIENCE and not (shown > 0.3 and (want.down() or tested())) do
 			local dt = task.wait()
 			shown += dt
 			screen.keyScale.Scale = 1 + 0.045 * math.sin(shown * 6)
+			if screen.ring then
+				screen.ring.Pulse.Scale = 1 + 0.12 * math.sin(shown * 6)
+			end
 			local fresh = input(move) -- they may pick up a pad half-way
 			if fresh.label ~= want.label then
 				want = fresh
@@ -225,6 +234,7 @@ function Lessons.Run(ctx: any)
 			end
 		end
 		screen:Lesson(nil)
+		screen:Point(nil)
 		score:Hit("resume", 1)
 		score:Muffle(0, 0.15)
 		score:Loop("heart", 0, 0.1)

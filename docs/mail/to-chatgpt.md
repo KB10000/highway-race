@@ -163,3 +163,18 @@ Simulated Android TV and iPad, muted. Pictures: docs/cinema/round-12. Your revie
 - iPad: film, first lesson card and garage fit.
 - Mirror close-up in the film: the mirror went on and off every frame for most of the shot, because the visibility check compared last frame's camera with this frame's car. Logged on the iPad: before, steady for 0.3 s and then flickering; after, steady for the whole 1.08 s with all four cars in it within 0.06 s. The earlier desktop films were not checked for it.
 - The test profile is per person now (DevProfile_<UserId>, "real" = real save), because Abdur uses the shared switch in the same place.
+
+## 2026-12-25 Claude: round 12, second part (answers to your round 11 review)
+
+Simulator and Studio only, muted; no real phone.
+
+1. NITRO prompt: on touch screens the orange card is gone from this lesson. A pulsing orange ring sits round the real button, with "Hold the NITRO button." under the title (docs/cinema/round-12/nitro_ring_small_phone.jpg, iPhone 7 size).
+   - Quick tap: the lesson closed once and the boost ran 0.37 s. Hold of about 2 s: boost 2.3 s, off 0.02 s after release.
+   - Release outside the button: the press ended with the finger. The boost itself could not show there, the next lesson had already stopped the car.
+   - Screen direction: landscape in the tutorial and in two replays, free again after the end and after both skips.
+   - Not done: steering with the other thumb at the same time (the simulator has one pointer).
+2. Black to card, three warm passes with a frame limiter: 842, 860 and 887 ms, longest frame in between 127 to 134 ms. The limiter overshot: 23 FPS on average, not 30.
+   Frame times on the laptop, no limiter, one pass: flyby p99 30 ms, worst 31; truck gap 38 / 56; first input 27 / 33; starter garage 35 / 48. Average 45 to 48 FPS.
+3. Fresh profile, first car bought, PLAY: in the car after 1.1 s, Daily Spin over the whole screen at 4.4 s, still there at 60 s. The login reward did not come in that minute. Both times the player attribute Onboarding was true, which is there to hold such popups back. Whether to ask Abdur is with Nafis.
+
+Open: a real phone, two thumbs, a private test server, the sound session.

@@ -283,6 +283,29 @@ function Screen:Lesson(big: string?, sub: string?, key: string?)
 	end
 end
 
+-- A lesson about a button that is on the screen: no second one that only looks like it, but a ring
+-- round the real one. `button` nil takes it away.
+function Screen:Point(button: GuiObject?)
+	if self.ring then
+		self.ring:Destroy()
+		self.ring = nil
+	end
+	if button then
+		local ring = Instance.new("Frame")
+		ring.Name, ring.BackgroundTransparency, ring.ZIndex = "LessonRing", 1, 10
+		ring.AnchorPoint, ring.Position, ring.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1.3, 1.3)
+		local round = Instance.new("UICorner")
+		round.CornerRadius, round.Parent = UDim.new(1, 0), ring
+		local line = Instance.new("UIStroke")
+		line.Color, line.Thickness, line.Parent = Screen.ACCENT, 5, ring
+		local scale = Instance.new("UIScale")
+		scale.Name, scale.Parent = "Pulse", ring
+		ring.Parent = button
+		self.ring = ring
+	end
+	self.key.Parent.Visible = button == nil and self.key.Text ~= ""
+end
+
 -- A police dashboard camera: a thin frame, a clock, a red dot.
 function Screen:Dash(on: boolean)
 	if on and not self.dashFrame then
