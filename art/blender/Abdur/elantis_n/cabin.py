@@ -232,7 +232,7 @@ def lining(n,keep,off=.013):
     ms["Lining"].add(v[us_]-acc[us_]*OF[us_][:,None],[tuple(-acc[i]) for t in surf for i in reversed(t)],[tuple(m[i] for i in reversed(t)) for t in surf],True)
 lining("roof",lambda c:c[1]<1.03)
 # lining("frame") replaced by trimin.py
-m_=ms.pop("Lining"); ms["Interior"].add(m_.v,m_.n,m_.f,False) if m_.f else None
+m_=ms.pop("Lining"); m_.v=[(p[0]*(1-.035*min(1,(abs(p[0])-.49)/.05)),p[1],p[2]) if abs(p[0])>.49 and -.17<p[1]<.72 else tuple(p) for p in m_.v]; ms["Interior"].add(m_.v,m_.n,m_.f,False) if m_.f else None
 def rf(x,y): h=SKIN.ray_cast(Vector((x,y,.9)),Vector((0,0,1)))[0]; return h.z if h else 1.38
 rbox((-.02,-.435,1.215),(.236,.026,.062),.008); rbox((-.02,-.4205,1.215),(.218,.004,.048),0,"Screens")
 for s in (1,-1): zz=min(rf(s*x,y) for x in (.18,.50) for y in (-.27,-.13)); rbox((s*.350,-.205,zz-.036),(.33,.130,.012),.004)

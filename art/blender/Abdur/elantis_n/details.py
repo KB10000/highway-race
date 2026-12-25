@@ -76,9 +76,9 @@ S=[[(x,p[0],p[1]) for p in sup(s,10)] for x,s in SL["split"]]; add_bm("Trim",cle
 _L=PD["lampF"]; ns=_L["nsurf"]; IN=Vector((-.42,.55,0)).normalized()*.075; v=[tuple(Vector(p)+IN) for p in _L["v"][:len(_L["v"])]]; ms["Shadow"].add(v,_L["n"][:sum(len(f) for f in _L["f"][:ns])],_L["f"][:ns],True)
 A_=max(_L["loops"],key=len)[::2]; add_bm("Trim",loft([[tuple(p) for p in A_],[tuple(Vector(p)+IN) for p in A_]],False,False),True,35)
 _f=ms["Trim"].f; cov=BVHTree.FromPolygons(_L["v"],_L["f"][:ns])
-for x,z,r in ((.612,.600,.0235),(.678,.604,.0235),(.750,.613,.030)):
-    y=cov.ray_cast(Vector((x,-4,z)),Vector((0,1,0)))[0].y; dp=.034; ax=(.12,-1,0); c=(x,y+dp,z)
-    add_bm("Chrome",lathe(c,ax,[(r*.80,-.004),(r*.86,.004),(r,.006),(r*1.04,.002),(r*1.04,-.03)],18),True,30); add_bm("Headlights",lathe(c,ax,[(r*.80,-.004),(r*.62,.003),(r*.3,.006)],18,False,True),True,60)
+for x,z,r in ((.612,.600,.0235),(.678,.604,.0235),(.744,.612,.0265)):
+    y=cov.ray_cast(Vector((x,-4,z)),Vector((0,1,0)))[0].y; dp=.034 if x<.7 else .050; ax=(.12,-1,0); c=(x,y+dp,z)
+    add_bm("Chrome",lathe(c,ax,[(r*.80,-.004),(r*.86,.004),(r,.006),(r*1.04,.002),(r*1.04,-.03 if x<.7 else -.012)],18),True,30); add_bm("Headlights",lathe(c,ax,[(r*.80,-.004),(r*.62,.003),(r*.3,.006)],18,False,True),True,60)
 loopstrip("Headlights",_L,.006,.013,lift=-.010,sym=False,th=.004)
 #================================================================ REAR
 c=(.610,2.297,.329); add_bm("GrilleMesh",lathe(c,(0,1,0),[(.050,-.11),(.050,-.012),(.052,-.004),(.0565,0),(.061,-.004),(.0625,-.012),(.0615,-.10)],28),True,35); add_bm("Shadow",lathe((c[0],2.19,c[2]),(0,1,0),[(.050,.0),(.0,.0)][:1]+[(.004,-.002)],28,False,True),True,35)
@@ -95,7 +95,12 @@ def post(x,rows,mirror):
     for z,y0,y1,hw in rows: R.append([(x+a*hw,(y0+y1)/2+b*(y1-y0)/2,z) for a,b in ((-.7,-1),(.7,-1),(1,-.6),(1,.6),(.7,1),(-.7,1),(-1,.6),(-1,-.6))])
     add_bm("Trim",loft(R,False,False),mirror,40)
 zt=lambda x,y:outz(x,y) or 1.045
-post(.472,[(min(zt(.472,2.19),1.05)-.0005,2.178,2.226,.020),(1.07,2.150,2.236,.021),(1.0925,2.142,2.240,.022)],True); post(0,[(1.0455,2.193,2.222,.007),(1.0885,2.192,2.232,.008)],False)
+def foot_(x,rows):   # smooth tapered foot: leans forward, slim at the waist, flared where it meets the wing and the lid
+    R=[]; m=14
+    for z,y0,y1,hw in rows: R.append([(x+hw*math.cos(2*pi*i/m),(y0+y1)/2+(y1-y0)/2*math.copysign(abs(math.sin(2*pi*i/m))**.8,math.sin(2*pi*i/m)),z) for i in range(m)])
+    add_bm("Trim",loft(R,False,False),True,50)
+_z0=min(zt(.472,2.20),1.052)-.001; foot_(.472,[(_z0+(1.0925-_z0)*t,y0,y1,hw) for t,y0,y1,hw in ((0,2.170,2.230,.0195),(.12,2.166,2.229,.0165),(.35,2.158,2.229,.0150),(.62,2.150,2.233,.0160),(.85,2.142,2.239,.0195),(1,2.136,2.244,.0240))])
+post(0,[(1.0455,2.193,2.222,.007),(1.0885,2.192,2.232,.008)],False)
 #================================================================ SIDES
 # mirror housing: measured sections resampled between three guide lines (top edge, front seam, bottom edge), each line smoothed along the mirror
 MZ=lambda x:.950+.012*(x-.915)/.15   # front seam
@@ -151,11 +156,11 @@ for w in np.linspace(.42,.97,9):
 strip_("Headlights",R,60,MCN)
 # arm from the door to the housing
 add_bm("Trim",loft([[(x,(y0+y1)/2+a*(y1-y0)/2,(z0+z1)/2+b*(z1-z0)/2) for a,b in ((-1,-.35),(-.80,-.85),(-.4,-1),(.6,-1),(.92,-.8),(1,-.2),(.92,.6),(.55,.95),(-.1,.9),(-.65,.35))] for x,y0,y1,z0,z1 in ((.8120,-.800,-.640,.902,.934),(.826,-.790,-.638,.9025,.941),(.845,-.765,-.634,.904,.948),(.864,-.738,-.630,.906,.950),(.8765,-.720,-.626,.908,.950))]),True,50)
-BP=[(-.884,.8225,.8815),(-.72,.8225,.8955),(-.55,.8212,.9150),(-.42,.8200,.9275),(-.3,.8182,.938),(-.15,.8150,.9500),(0,.8112,.9622),(.15,.8063,.9735),(.3,.8006,.9836),(.5,.7917,.9957),(.65,.7843,1.0035),(.8,.7758,1.0108),(1.0,.7633,1.0193),(1.10,.7565,1.0230),(1.2,None,1.0280),(1.35,None,1.0330),(1.455,None,1.0372)]
+BP=[(-.886,None,.8800),(-.86,None,.8828),(-.83,None,.8860),(-.80,None,.8885),(-.77,None,.8912),(-.72,.8225,.8955),(-.55,.8212,.9150),(-.42,.8200,.9275),(-.3,.8182,.938),(-.15,.8150,.9500),(0,.8112,.9622),(.15,.8063,.9735),(.3,.8006,.9836),(.5,.7917,.9957),(.65,.7843,1.0035),(.8,.7758,1.0108),(1.0,.7633,1.0193),(1.10,.7565,1.0230),(1.2,None,1.0280),(1.35,None,1.0330),(1.455,None,1.0372)]
 BP=[(y,x if x else (outx(y,z-.008) or outx(y,z-.02))+.0022,z) if x is None else (y,max([x]+[(outx(y+e,z-.007) or 0)+.0016 for e in (-.02,0,.02) if (outx(y+e,z-.007) or 0)<x+.008]),z) for y,x,z in BP]
-add_bm("Trim",loft([[(x+a,y,z+b) for a,b in ((-.006,-.006),(-.0002,-.0052),(.0012,0),(-.0030,.0090),(-.008,.0137),(-.014,.0137),(-.021,.0105))] for y,x,z in BP],True,True),True,40)
+add_bm("Trim",loft([[(x+a*t,y,z+b*t) for a,b in ((-.006,-.006),(-.0002,-.0052),(.0012,0),(-.0030,.0090),(-.008,.0137),(-.014,.0137),(-.021,.0105)) for t in (min(1,.25+(y+.886)*12),)] for y,x,z in BP],True,True),True,40)
 for k in ("handleF","handleR"): add_bm("Body",clean(loft([[(p[0],y,p[1]) for p in s] for y,s in SL[k]])),True,45)
-S=[[(p[0]-.0006,y,p[1]) for p in sup(s,10)] for y,s in SL["skirt"]]; add_bm("Trim",clean(loft(S)),True,30)
+_sk=[(-.991,SL["skirt"][1][1])]+SL["skirt"][1:]; S=[[(p[0]-.0006,y,p[1]) for p in sup(s,10)] for y,s in _sk]; add_bm("Trim",clean(loft(S)),True,30)
 S=[]
 for y,s in SL["skred"]: a=np.array(s); x=a[:,0].max()+.0008; S.append([(x-.003,y,a[:,1].min()),(x,y,a[:,1].min()),(x,y,a[:,1].max()),(x-.003,y,a[:,1].max())])
 add_bm("Accents",loft(S),True,30)
@@ -225,5 +230,19 @@ lettering("Trim","ELANTIS",0,.8085,.021,.17,sr,asp=.75,gap=3.55); lettering("Acc
 for P in ([(-.314,-1.128),(-.45,-1.098),(-.60,-1.040),(-.738,-.962)],[(.317,-1.128),(.16,-1.138),(0,-1.143),(-.15,-1.140),(-.294,-1.130)]):
     add_bm("Trim",loft([[(x,y+a,(outz(x,y) or .93)+b) for a,b in ((-.006,.001),(-.003,.011),(.003,.011),(.006,.001))] for x,y in P]),False,30)
 #---- wells, floor
-add_bm("Shadow",loft([[(-.53,1.735,z),(.53,1.735,z),(.53,1.75,z),(-.53,1.75,z)] for z in (.185,.345)])); add_bm("Shadow",loft([[(-.60,-1.80,z),(.60,-1.80,z),(.60,-1.785,z),(-.60,-1.785,z)] for z in (.175,.30)])); wells((.372,.372),None,(.50,.600)); floor([(-2.02,-1.76,.62,.172),(-1.76,-.965,.49,.19),(-.965,.965,.838,.190),(.965,1.76,.49,.20),(1.76,2.12,.50,.32)])
+add_bm("Shadow",loft([[(-.53,1.735,z),(.53,1.735,z),(.53,1.75,z),(-.53,1.75,z)] for z in (.232,.345)])); add_bm("Shadow",loft([[(-.60,-1.80,z),(.60,-1.80,z),(.60,-1.785,z),(-.60,-1.785,z)] for z in (.175,.30)])); wells((.372,.372),None,(.50,.600)); floor([(-2.02,-1.76,.62,.172),(-1.76,-.965,.49,.19),(-.965,.965,.838,.190),(.965,1.76,.49,.225),(1.76,2.12,.50,.32)])
 if "dbgledge" in A: print("LEDGE",[(tuple(round(q,3) for q in a),tuple(round(q,3) for q in b)) for a,b in LEDGE])
+
+# pillar sliver: one dark moulding over the thin painted line between the windscreen surround and the pillar
+_fr=BVHTree.FromPolygons([Vector(p) for p in PD["frame"]["v"]],PD["frame"]["f"][:2*PD["frame"]["nsurf"]]); _su=BVHTree.FromPolygons([Vector(p) for p in PD["surr"]["v"]],PD["surr"]["f"][:2*PD["surr"]["nsurf"]]); R=[]; dr_=Vector((0,.8,-.6))
+for y0 in np.linspace(-.93,.05,50):
+    zs=float(np.interp(y0,[-.95,-.55,0],[.93,1.13,1.36])); runs=[]; on=False
+    for k in range(420):
+        x=.50+k*.0008; o=Vector((x,y0,zs))-dr_; f=_fr.ray_cast(o,dr_); u=_su.ray_cast(o,dr_); ok=f[0] is not None and f[3]<1.6 and not(u[0] is not None and u[3]<f[3]-.0002)
+        if ok and not on: runs.append([f[0],f[0]])
+        elif ok: runs[-1][1]=f[0]
+        on=ok
+    if len(runs)>1 and (runs[0][1]-runs[0][0]).length<.007 and (runs[1][0]-runs[0][1]).length<.016: R.append((runs[0][0],runs[1][0]))
+    elif R and len(R)<6: R=[]
+print("pillar sliver rows",len(R),[tuple(round(q,3) for q in r[0]) for r in (R[:1]+R[-1:])])
+if len(R)>5: strip_("Trim",[[a+Vector((-.0025,0,0))-dr_*.0002,a-dr_*.0011,b-dr_*.0011,b+Vector((.0008,0,0))-dr_*.0004] for a,b in R],60,Vector((.3,0,.8)))

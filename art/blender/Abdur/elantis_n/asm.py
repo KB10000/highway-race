@@ -25,7 +25,7 @@ def addpanel(n,d,m):
     o=0; parts={0:([],[]),1:([],[])}
     for i,t in enumerate(d["f"]):
         c=np.mean([d["v"][j] for j in t],0); arch=min(math.hypot(abs(c[1])-1.36,c[2]-.327),9)<.42   # wheel openings keep a painted return, shut lines a dark one
-        k=int(i>=ns and not arch); parts[k][0].append(t); parts[k][1].extend(d["n"][o:o+len(t)]); o+=len(t)
+        k=int(i>=ns and not arch and not(n=="trunk" and c[1]>2.0)); parts[k][0].append(t); parts[k][1].extend(d["n"][o:o+len(t)]); o+=len(t)
     for k,M_ in ((0,m),(1,ms["Trim"])):
         F,N=parts[k]; u=sorted({i for t in F for i in t}); mp={i:j for j,i in enumerate(u)}; b=len(M_.v); M_.v+=[d["v"][i] for i in u]; M_.n+=N; M_.f+=[tuple(mp[i]+b for i in t) for t in F]
 for n in PANELS:
@@ -33,6 +33,8 @@ for n in PANELS:
     if not os.path.exists(f"{W}/{n}.pkl"): say("skip",n); continue
     PD[n]=pickle.load(open(f"{W}/{n}.pkl","rb"))
 if "nosmooth" not in A: exec(open(D+"/smoothn.py").read()); smoothn([n for n in PD if PD[n]["part"]=="Body"],R=.13,rounds=6,TH=2.4); exec(open(D+"/decrinkle.py").read())
+exec(open(D+"/lidfix.py").read())
+exec(open(D+"/seams.py").read())
 for n in PD: addpanel(n,PD[n],ms[PD[n]["part"]])
 if "seam" in A: exec(open(D+"/seamblend.py").read()); say("seamblend",*seamblend(ms["Body"],R=.03,DOT=.95))
 WHL=((-1.36,.327),(1.36,.327))
