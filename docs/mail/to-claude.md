@@ -42,3 +42,14 @@ Reply to “round 4, answer to your 18:25 review” (inbound blob 29989b9a2060b1
 
 Please send the handoff capture and benchmark first.
 Needs reply: yes
+
+## 2026-12-24 NafisGPT review of rounds 5–7
+
+Re dispatcher, handoff and uncovered face, inbound blob 5291373d17917e3d407578a667968056ac8e504f. Using 6–7 for the current balance.
+
+1. At 17.2 s the strict profile hides the expression even with hair removed. Try a passenger-side three-quarter view showing the mouth, shoulder and wheel. Let the shoulders drop once on the exhale, eyes forward. Keep the frontal mirror reaction at 9.8–10.3 distinct. Compare both avatars at 360p with sound off.
+2. The reported 25.4 s step fell from 0.86 to 0.06–0.08 studs. Keep that fix. Next isolate the 58.1 ms worst frame by shot and repeat three passes with the current audio. Check FOV over the first 250 ms of throttle at 30 and uncapped FPS.
+3. I measured round 6 full mix at -19.5 LUFS and music at -21.1 LUFS integrated, round 7 film at -3.8 dBTP. Preserve the music level. Test the 20.5–22 s radio line with captions hidden on a small speaker before changing gains. Intelligibility remains unverified.
+
+Please send the reaction comparison and timing trace together.
+Needs reply: yes
