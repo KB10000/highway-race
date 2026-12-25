@@ -17,6 +17,7 @@ local Contract = require(ReplicatedStorage.Shared.Contract)
 local Rigs = require(ReplicatedStorage.Nafis:WaitForChild("Rigs"))
 local Units = Contract.Units
 local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
+local DriverEyes = require(ReplicatedStorage.Nafis:WaitForChild("DriverEyes"))
 local CameraGuard = require(script.Parent.Parent:WaitForChild("Abdur"):WaitForChild("CameraGuard"))
 
 local C = CarConfig.Camera
@@ -124,6 +125,25 @@ end
 
 local stopCamera: () -> ()
 
+-- See DriverEyes.BareHide. On this screen only.
+local function openShell(car: Model, inside: boolean)
+	if not DriverEyes.Bare[car:GetAttribute("VehicleId")] then
+		return
+	end
+	for _, name in DriverEyes.BareHide do
+		local part = car:FindFirstChild(name)
+		if part and part:IsA("BasePart") then
+			part.LocalTransparencyModifier = if inside then 1 else 0
+		end
+	end
+	for _, name in DriverEyes.BareShow do
+		local part = car:FindFirstChild(name, true)
+		if part and part:IsA("BasePart") then
+			part.LocalTransparencyModifier = if inside then 0 else 1
+		end
+	end
+end
+
 local function cabinGlass(car: Model, inside: boolean)
 	if Rigs.Get(car) then
 		for _, name in { "Glass", "GlassDoor_L", "GlassDoor_R", "GlassRear" } do
@@ -140,7 +160,8 @@ local function cabinGlass(car: Model, inside: boolean)
 		end
 		return
 	end
-	if car:GetAttribute("VehicleId") ~= "MercK63Coupe" and car:GetAttribute("VehicleId") ~= "AvdiRS3" then return end
+	local id = car:GetAttribute("VehicleId")
+	if id ~= "MercK63Coupe" and id ~= "AvdiRS3" and not DriverEyes.Eyes[id] then return end
 	local glass = car:FindFirstChild("Glass")
 	if glass and glass:IsA("BasePart") then
 		glass.LocalTransparencyModifier = if inside then 0.86 else 0
@@ -305,11 +326,17 @@ local function update(dt: number)
 		local size = body.Size
 		local eye: Vector3
 		local rig = Rigs.Get(current.car)
+		local ownEye, ownPitch = nil :: Vector3?, nil :: number?
+		if mode == "FirstPerson" and not rig then
+			ownEye, ownPitch = DriverEyes.Get(current.car)
+		end
 		local shell = rig and current.car:FindFirstChild(rig.Anchor.Part)
 		if rig and shell and shell:IsA("BasePart") then
 			-- Detailed cars name their own eye points, measured from the car itself.
 			local mount = if mode == "Dashboard" then rig.Cockpit.Dash else rig.Cockpit.Eye
 			eye = shell.CFrame:PointToWorldSpace(mount - rig.Anchor.At)
+		elseif ownEye then
+			eye = ownEye -- behind this car's own steering wheel
 		elseif current.car:GetAttribute("VehicleId") == "AvdiRS3" then
 			-- The generic eye position is behind the Avdi's integral head restraint.
 			local mount = if mode == "Dashboard" then Vector3.new(0, 2.55, -3.45) else Vector3.new(-1.376,2.37,.80)
@@ -332,6 +359,8 @@ local function update(dt: number)
 		local pitch = math.rad(-C.InteriorPitchDegrees * accelRatio - 1.5 * current.dip)
 		if mode == "FirstPerson" and rig then
 			pitch += math.rad(rig.Cockpit.EyePitch)
+		elseif ownPitch then
+			pitch += math.rad(ownPitch)
 		elseif mode == "FirstPerson" and current.car:GetAttribute("VehicleId") == "MercK63Coupe" then
 			pitch -= math.rad(5)
 		elseif mode == "FirstPerson" and current.car:GetAttribute("VehicleId") == "AvdiRS3" then
@@ -340,10 +369,11 @@ local function update(dt: number)
 		cframe = CFrame.lookAt(Vector3.zero, forward) + eye
 		-- Free look: turn the head (left / right, up / down).
 		cframe *= CFrame.Angles(0, lookYaw + (if view1p then current.bend or 0 else 0), 0) * CFrame.Angles(pitch + lookPitch, 0, 0)
-		setCharacterHidden(true, mode == "FirstPerson")
+		setCharacterHidden(true, mode == "FirstPerson" and ownEye == nil) -- (their body sits lower than these eyes: an arm across the road)
 	end
 
 	cabinGlass(current.car, mode == "Dashboard" or mode == "FirstPerson")
+	openShell(current.car, mode == "FirstPerson")
 	camera.CFrame = cframe * CFrame.new(shake) * CFrame.Angles(0, 0, math.rad(current.roll * (if view1p then view1p.Roll else 1)))
 end
 
@@ -366,6 +396,7 @@ function stopCamera()
 		return
 	end
 	cabinGlass(current.car, false)
+	openShell(current.car, false)
 	CameraGuard.Reset()
 	state = nil
 	if rush then

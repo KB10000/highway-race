@@ -15,6 +15,7 @@ local RunService = game:GetService("RunService")
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Units = Contract.Units
 local Rigs = require(ReplicatedStorage.Nafis:WaitForChild("Rigs"))
+local DriverEyes = require(ReplicatedStorage.Nafis:WaitForChild("DriverEyes"))
 
 local player = Players.LocalPlayer
 
@@ -87,7 +88,8 @@ local function setup(car: Model, seat: VehicleSeat, humanoid: Humanoid)
 		return
 	end
 	-- The K63 and RS3 already include a fitted dashboard, console, seats and steering wheel.
-	if car:GetAttribute("VehicleId") == "MercK63Coupe" or car:GetAttribute("VehicleId") == "AvdiRS3" then
+	local id = car:GetAttribute("VehicleId")
+	if id == "MercK63Coupe" or id == "AvdiRS3" or (DriverEyes.Eyes[id] and not DriverEyes.Bare[id]) then
 		return
 	end
 	local template = findTemplate()
@@ -97,11 +99,36 @@ local function setup(car: Model, seat: VehicleSeat, humanoid: Humanoid)
 		return -- not imported yet, or a placeholder block car
 	end
 
-	local scale = character:GetScale()
+	-- A car with a plain dash of its own gets only the wheel and the gauges, fitted to that dash.
+	local onDash = DriverEyes.WheelAt(car)
+	local scale = if onDash then DriverEyes.BareScale else character:GetScale()
 	local interior = template:Clone()
 	interior:ScaleTo(scale)
+	if onDash then
+		for _, name in { "Dashboard", "Console", "ShifterBase", "ShifterStick", "ShifterKnob" } do
+			local part = interior:FindFirstChild(name)
+			if part then
+				part:Destroy()
+			end
+		end
+	end
 	-- The interior's origin is the top centre of the seat (see interior.py).
-	interior:PivotTo(seat.CFrame * CFrame.new(0, seat.Size.Y / 2, 0))
+	interior:PivotTo(onDash or seat.CFrame * CFrame.new(0, seat.Size.Y / 2, 0))
+
+	local foot, dash = DriverEyes.Foot(car), DriverEyes.Bare[id]
+	if onDash and foot and dash then
+		for name, box in {
+			CabinFloor = { size = Vector3.new(6.2, 0.1, 6), at = Vector3.new(0, 0.95, dash + 1.6) },
+			CabinFront = { size = Vector3.new(6.2, 2.1, 0.1), at = Vector3.new(0, 1.95, dash - 0.4) }, -- under the dash
+			CabinRoof = { size = Vector3.new(5, 0.08, 3.4), at = Vector3.new(0, 4.42, dash + 2.4) },
+		} do
+			local part = Instance.new("Part")
+			part.Name, part.Size, part.CFrame = name, box.size, foot * CFrame.new(box.at)
+			part.Color, part.Material = Color3.fromRGB(24, 24, 27), Enum.Material.Fabric
+			part.LocalTransparencyModifier = 1 -- seen from the driver's eyes only (Client/CarCamera)
+			part.Parent = interior
+		end
+	end
 
 	local welds, rest = {}, {}
 	for _, part in interior:GetDescendants() do
@@ -185,7 +212,9 @@ local function setup(car: Model, seat: VehicleSeat, humanoid: Humanoid)
 	rimPoint.Parent = wheel -- parent first: WorldPosition only works once it has a part
 	rimPoint.WorldPosition = grip
 	table.insert(attachments, rimPoint)
-	addIK("LeftUpperArm", "LeftHand", rimPoint)
+	if not onDash then
+		addIK("LeftUpperArm", "LeftHand", rimPoint)
+	end
 
 	local knob = interior:FindFirstChild("ShifterKnob")
 	if knob and knob:IsA("BasePart") then
