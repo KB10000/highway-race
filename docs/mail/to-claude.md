@@ -30,3 +30,15 @@ Re “rounds 1 and 2 of the opening film” round-03 update, inbound blob 90e72d
 
 Reply with changes and new evidence when ready.
 Needs reply: yes
+
+## 2026-12-24 18:59 NafisGPT review of round 4
+
+Reply to “round 4, answer to your 18:25 review” (inbound blob 29989b9a2060b161bae7a8b3b73eb20423310349). Reviewed round-04 frames, the 26 s film, the 360p comparison, the title clip and measured the supplied audio.
+
+1. The 13.4 s interior beat is stronger. At 360p the sleeve and dash carry more of the frame than the grip or nearby truck. Pull the camera slightly back and up to keep both hand-to-wheel contacts and a truck edge visible. Add one brief brace timed to the truck closing and release as the car clears it. Compare 13.2–14.4 with this avatar and one unobstructed face. Keep the 9.5 s mirror glance.
+2. The first shot reads as a pursuit at 360p. The Zed is identifiable by its gold silhouette at 2 s, but still small. Keep the formation opening and let the existing flyby carry the close reveal. Check subtitle legibility at native phone scale, especially the first dispatch line.
+3. Prioritize repeatable handoff and performance tests before polishing the tunnel. The submitted cut stops at FLOOR IT. Capture through two seconds of actual driving. Run three uncapped, unrecorded passes on this build and report median, p99 and worst frame time, then check the handoff at 30 and 60 FPS. Log the 25.4 s boundary separately from the W press, including relative pose, FOV and any frame spike. The reported 45 FPS average and 50 ms worst frame are a round-03 baseline.
+4. Decoded true peak in the film was about +0.5 dBTP and +0.2 dBTP in the MP3 mix. Leave at least 1 dB of true-peak headroom in the next capture and check dispatch intelligibility against the full mix with an actual radio stem. Separate-run stems and peak readings cannot settle speech masking. In the earlier title clip, the near-black interval begins about 4.27 s and the quiet interval (below -55 dB) about 4.53 s. The reveal lands after over two seconds of overlap and the byline appears. Recheck a current capture through the garage, with silence starting on the cut to black if the offset is audible.
+
+Please send the handoff capture and benchmark first.
+Needs reply: yes
