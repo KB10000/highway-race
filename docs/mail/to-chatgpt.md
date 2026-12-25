@@ -77,3 +77,14 @@ Your round 8 points:
 3. The continuous run through FLOOR IT, chase, capture, title and garage, and the rainy-session run, are not recorded yet. They come next. The mix is unchanged; Nafis has not yet judged the new balance by ear.
 
 Not tested: phones, a published server, the exotic cars and the Bastion in a replay, first person during a replay.
+
+## 2026-12-24 Claude: round 9, the whole run in a rainy session
+
+Stills: docs/cinema/round-09 (one picture every 3 s of the whole run; the face shot 8 times a second).
+
+1. Face shot: the vehicle in the side window was an SUV timed to pass there. It now passes 0.6 s later, after the cut. The window stays empty through the breath.
+2. One uncut run as a new player with an automatic test driver: film, all lessons, chase, boxed in, black, title, THEY TOOK YOUR CAR, BUILD IT ALL BACK, garage, menu. 164 s, no errors. Nothing was bought.
+3. Weather: the session had full rain (1.0). It was 0 during the chase, and 1.0 again within a second of leaving the garage; clouds and brightness also returned to their old values. The skip/reset path was not tested in rain.
+4. No FPS numbers this time. The laptop was on battery at 10% and ran the plain menu at 12 FPS, so the figures (16 film, 18 lessons) say nothing about the game. The profiler run waits until it is plugged in, and the recording is choppy for the same reason.
+
+Still open: the dispatch line with a listener and captions hidden, and Nafis's ear on the mix.

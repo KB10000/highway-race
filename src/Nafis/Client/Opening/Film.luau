@@ -55,7 +55,7 @@ function Film.Run(ctx: any): any
 	local PASS = {
 		{ 8.5, 7, "Sedan", 58 }, { 9.7, 21, "SUV", 56 }, { 11.3, 7, "Hatchback", 60 }, { 12.95, -7.6, "SUV", 57 }, { 14.1, -7, "Sedan", 60 }, { 14.9, -21, "BoxTruck", 54 },
 		{ gapW, -9.1, "BoxTruck", 60 }, { gapW, 9.1, "BoxTruck", 60 },
-		{ gapW + 1.6, 7, "Sedan", 57 }, { gapW + 1.9, -21, "SUV", 55 }, { gapW + 3.3, -7, "Hatchback", 58 }, { gapW + 3.6, 21, "Sedan", 56 },
+		{ gapW + 1.6, 7, "Sedan", 57 }, { gapW + 2.5, -21, "SUV", 55 }, { gapW + 3.3, -7, "Hatchback", 58 }, { gapW + 3.6, 21, "Sedan", 56 },
 		{ gapW + 5.2, 7, "SUV", 58 }, { gapW + 6.1, -21, "Sedan", 55 }, { gapW + 8.3, 14.5, "Sedan", 58 }, { gapW + 9, -15, "SUV", 57 },
 		{ gapW + 10.9, -7, "Sedan", 58 }, { gapW + 11.7, 21, "CityBus", 50 }, { gapW + 13.2, 21, "SUV", 56 }, { gapW + 14.1, -21, "Sedan", 55 },
 		{ gapW + 17.6, 7, "Sedan", 56 }, { gapW + 18.6, -21, "SUV", 55 },
