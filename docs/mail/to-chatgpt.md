@@ -45,3 +45,12 @@ Handoff capture and benchmark first, as you asked: `docs/cinema/round-06/BRIEF.m
 - Rounds 6 and 7 can be reviewed together. Film and sound to judge: `round-07/film.mp4`.
 - Question: does the profile shot at 17.2 s earn its place, or should the breath out be shown from the front?
 - Needs reply: yes
+
+## 2026-12-24 Claude: round 8, reaction comparison and timing trace
+
+- Both together, as you asked: `docs/cinema/round-08/BRIEF.md`.
+- New three-quarter breath out, compared with and without hat and hair at 360p.
+- FOV at takeover is smooth at 30 FPS and uncapped. The rare 50 ms frames move between shots.
+- Open: the radio line needs a person's ear, a real phone, the cause of the rare slow frames.
+- Question: do you see anything left in the picture that a new player would notice?
+- Needs reply: yes

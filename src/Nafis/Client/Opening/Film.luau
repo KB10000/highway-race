@@ -317,8 +317,8 @@ function Film.Run(ctx: any): any
 		return { eye = Z(w, 25 + 10 * u, 3 - 5 * u, 1.7), look = Z(w, 0, 0, 2.6), fov = 48 + 10 * u, shake = 0.55 }
 	end)
 	film:Shot(25, function(u) -- through. One breath, and back to work
-		-- (from the empty seat, in profile, the road rushing by behind: not the same picture a third time)
-		return { eye = cabin(1.05, 3.86, -0.15 + 0.12 * u), look = cabin(-1.42, 3.82, 0.45), fov = 40 - 2 * u, shake = 0.07, sun = 18, amb = 3.4, hour = 5, tint = 0.35 }
+		-- (three-quarter from the empty seat: mouth, both shoulders and the wheel, the road rushing by behind)
+		return { eye = cabin(0.15 - 0.04 * u, 3.82, -0.7), look = cabin(-1.4, 3.68, 0.3), fov = 46 - 2 * u, shake = 0.07, sun = 18, amb = 3.4, hour = 5, tint = 0.35 }
 	end, { inside = true, face = true })
 	film:Shot(25.9, function(_u, t, w) -- from the bridge, long lens, then under our feet
 		local past = math.clamp((t - 26.45) / 0.5, 0, 1)
@@ -472,7 +472,7 @@ function Film.Run(ctx: any): any
 			ctx.driver.calm = 0
 		end
 		ctx.hush(false)
-		ctx.act("blow")
+		ctx.act("blow", nil, 1.7) -- the shoulders come up, and fall, once
 	end)
 	film:Cue(26, function()
 		ctx.mood({ focus = 0.7, relief = 0.1 })
