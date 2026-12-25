@@ -19,6 +19,7 @@ local UserInputService = game:GetService("UserInputService")
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local CarConfig = require(ReplicatedStorage.Nafis:WaitForChild("CarConfig")) :: any
 local Rigs = require(ReplicatedStorage.Nafis:WaitForChild("Rigs"))
+local DriverEyes = require(ReplicatedStorage.Nafis:WaitForChild("DriverEyes"))
 local hook = require(script.Parent:WaitForChild("DriveHook")) :: any
 local CarSounds = require(script.Parent:WaitForChild("CarSounds"))
 local RigDriver = require(script.Parent:WaitForChild("Rig"):WaitForChild("RigDriver")) :: any
@@ -39,6 +40,8 @@ local Alone = require(Opening:WaitForChild("Alone")) :: any
 local Cops = require(Opening:WaitForChild("Cops")) :: any
 local Ending = require(Opening:WaitForChild("Ending")) :: any
 local Ram = require(Opening:WaitForChild("Ram")) :: any
+local Seat = require(Opening:WaitForChild("Seat")) :: any
+local OwnLook = require(Opening:WaitForChild("OwnLook")) :: any
 local FirstCar = require(Opening:WaitForChild("FirstCar")) :: any
 
 local player = Players.LocalPlayer
@@ -71,7 +74,9 @@ local KEEP = { Opening = true, DriveControls = true, TouchGui = true, RigMirror 
 local function loanerCar(car: Instance)
 	local owner = car:GetAttribute(Contract.Attributes.OwnerUserId)
 	if owner == player.UserId then
-		car:SetAttribute("SndTrial", true) -- the new recordings (EngineBanks.Trial): before the tag, so its sound is built with them
+		if not car:GetAttribute("OwnLoan") then
+			car:SetAttribute("SndTrial", true) -- the new recordings (EngineBanks.Trial): before the tag, so its sound is built with them
+		end
 		car:SetAttribute("VehicleId", car:GetAttribute("LoanerId"))
 		CollectionService:AddTag(car, Contract.Tags.PlayerCar)
 		return
@@ -325,6 +330,7 @@ local function play()
 	end
 
 	local only = RunService:IsStudio() and player:GetAttribute("DevOnly") -- tests: "title" or "garage"
+	local own = false
 	local ok, problem = pcall(function()
 		if only then
 			told = only == "garage"
@@ -347,6 +353,20 @@ local function play()
 		score:Preload(6)
 		local rig = Rigs.Get(car)
 		local shell = car:FindFirstChild(if rig then rig.Anchor.Part else "Body") :: BasePart
+		-- A replay in a car of their own: its paint, its parts and its sound stay as they built them.
+		own = car:GetAttribute("OwnLoan") == true
+		if own then
+			local dressed, fault = pcall(OwnLook.Wear, car)
+			if not dressed then
+				warn(`[Prologue] look: {fault}`)
+			end
+		end
+		local cast_, set: BasePart? = rig, nil
+		if not rig then
+			local unseat
+			cast_, set, unseat = Seat.Fit(car, body)
+			table.insert(undo, unseat)
+		end
 		local pipes = if rig then RigExhaust.new(car, rig) else nil
 		if pipes then
 			table.insert(undo, function()
@@ -379,7 +399,11 @@ local function play()
 			end
 		end
 		local dev = RunService:IsStudio() and player:GetAttribute("DevPaint")
-		dress(if typeof(dev) == "string" then dev else HERO)
+		if own then
+			lens.gain = 1.25 * (if realistic then 1.9 else 1)
+		else
+			dress(if typeof(dev) == "string" then dev else HERO)
+		end
 		if RunService:IsStudio() then
 			local watch = player:GetAttributeChangedSignal("DevPaint"):Connect(function()
 				dress(tostring(player:GetAttribute("DevPaint")))
@@ -391,7 +415,7 @@ local function play()
 
 		-- Its voice (Nafis, 2026-12-24): a fully built twin-turbo V6. The loaner comes from the server with
 		-- a stock exhaust, which nobody could hear over the music. On this client only.
-		for name, value in HERO_VOICE do
+		for name, value in if own then {} else HERO_VOICE do
 			car:SetAttribute(name, value)
 		end
 
@@ -411,7 +435,7 @@ local function play()
 		-- The lead: the player's own avatar, acting (Rig/RigDriver). Without one the seated avatar stays.
 		local driver: any = nil
 		local cast, why = pcall(function()
-			driver = RigDriver.new(car, rig, player.Character :: Model)
+			driver = RigDriver.new(car, cast_, player.Character :: Model)
 		end)
 		if not cast then
 			warn(`[Prologue] driver: {why}`)
@@ -437,7 +461,7 @@ local function play()
 		ctx = {
 			paintName = if typeof(dev) == "string" and PAINTS[dev] then dev else HERO,
 			beam = 0.16, glow = 0.8, flash1 = 1.7, steady = not flashing,
-			driver = driver, short = RunService:IsStudio() and player:GetAttribute("DevShort") == true or Skyline.Short(1 / math.max(pace, 1e-3)),
+			driver = driver, rigged = rig ~= nil, own = own, short = RunService:IsStudio() and player:GetAttribute("DevShort") == true or Skyline.Short(1 / math.max(pace, 1e-3)),
 			world = world, car = car, body = body, screen = screen, score = score, lens = lens, hook = hook, cops = cops, where = where,
 			height = body.Size.Y / 2 + 0.05, studs = STUDS, lanes = World.LANES, half = World.HALF_WIDTH, accent = Screen.ACCENT, calm = calm,
 			alive = function()
@@ -457,8 +481,15 @@ local function play()
 				end
 			end,
 			cabin = function(x: number, y: number, z: number): Vector3
+				if set then
+					return set.CFrame:PointToWorldSpace(Vector3.new(x, y, z))
+				end
 				local anchor = if rig then rig.Anchor.At else Vector3.zero
 				return shell.CFrame:PointToWorldSpace(Vector3.new(x, y, z) - anchor)
+			end,
+			-- Low through the ring of the Zed's wheel. Other wheels stand elsewhere: past the side of those.
+			lookIn = function(x: number, y: number, z: number): Vector3
+				return if rig then ctx.cabin(x, y, z) else ctx.cabin(x + 0.7, y + 0.42, z - 0.2)
 			end,
 			-- The key light is the moon: it does not travel with the car, so it cannot lag behind it the way
 			-- every lamp does under Soft lighting. `sun` its strength (1.3 = the plain night), `amb` how
@@ -490,6 +521,7 @@ local function play()
 					borrowed = on
 					player:SetAttribute("PreferredCameraMode", "") -- (so that it always counts as a change)
 					player:SetAttribute("PreferredCameraMode", if on then "FirstPerson" else chosen)
+					DriverEyes.OpenShell(car, on or chosen == "FirstPerson") -- now, not when the camera hears of it a frame later
 				end
 				for _, light in cabinGlow do
 					light.Enabled = on and not moving
@@ -537,7 +569,7 @@ local function play()
 			face = function(on: boolean, glass: boolean?)
 				if driver then
 					driver.clear = on and glass == true
-					for _, name in rig.Driver.Shell do
+					for _, name in cast_.Driver.Shell do
 						local p = car:FindFirstChild(name)
 						if p and p:IsA("BasePart") and p.CastShadow == on then
 							p.CastShadow = not on
@@ -902,6 +934,12 @@ local function play()
 		if not told then
 			score:Silence(0)
 			Ending.Title(after)
+		end
+		if own then -- nobody took anything from them: back to the menu
+			choice = "menu"
+			screen:Black(true, 0.9)
+			task.wait(1)
+			return
 		end
 		local garage = Ending.Garage(after, home)
 		-- Their first car, chosen here. "all": the full garage opens instead.

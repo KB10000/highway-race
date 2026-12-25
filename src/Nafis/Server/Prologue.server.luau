@@ -14,6 +14,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local PlayerData = require(script.Parent.PlayerData)
 local PrologueRoute = require(script.Parent.PrologueRoute)
@@ -43,6 +44,7 @@ local function release(player: Player)
 	runOf[player] = nil
 	player:SetAttribute("Prologue", nil)
 	player:SetAttribute("PrologueAt", nil)
+	player:SetAttribute("PrologueOwn", nil)
 end
 
 -- The loaner does not wait around for the next car: it goes when they do.
@@ -78,6 +80,11 @@ local function start(player: Player)
 	end
 	player:SetAttribute("PrologueOffer", nil)
 	player:SetAttribute("PrologueOver", nil)
+	-- A replay is played in their own car (Server/PlayerCars); the first time it is the golden Zed.
+	local data = PlayerData.Get(player)
+	local asNew = game:GetService("RunService"):IsStudio() and workspace:GetAttribute("DevNewPlayer") == true -- tests
+	local own = not asNew and data ~= nil and data.Settings.SeenTutorial == true and CarConfig.Vehicles[data.SelectedCar] ~= nil and table.find(data.OwnedCars, data.SelectedCar) ~= nil
+	player:SetAttribute("PrologueOwn", if own and data then data.SelectedCar else nil)
 	player:SetAttribute("Prologue", true)
 	player:SetAttribute("InMenu", nil) -- Server/PlayerCars now spawns the loaner at PrologueAt
 	task.delay(MAX_SECONDS, function()
@@ -94,11 +101,12 @@ local function done(player: Player)
 	if not slotOf[player] then
 		return
 	end
+	local own = player:GetAttribute("PrologueOwn") ~= nil
 	release(player)
 	PlayerData.Update(player, function(data)
 		data.Settings.SeenTutorial = true
 	end)
-	player:SetAttribute("PrologueOver", true) -- the menu opens on the garage: they need a first car
+	player:SetAttribute("PrologueOver", not own or nil) -- the menu opens on the garage: they need a first car
 	player:SetAttribute("InMenu", true)
 	player:LoadCharacter()
 	scrap(player)

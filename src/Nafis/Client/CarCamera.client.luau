@@ -126,23 +126,7 @@ end
 local stopCamera: () -> ()
 
 -- See DriverEyes.BareHide. On this screen only.
-local function openShell(car: Model, inside: boolean)
-	if not DriverEyes.Bare[car:GetAttribute("VehicleId")] then
-		return
-	end
-	for _, name in DriverEyes.BareHide do
-		local part = car:FindFirstChild(name)
-		if part and part:IsA("BasePart") then
-			part.LocalTransparencyModifier = if inside then 1 else 0
-		end
-	end
-	for _, name in DriverEyes.BareShow do
-		local part = car:FindFirstChild(name, true)
-		if part and part:IsA("BasePart") then
-			part.LocalTransparencyModifier = if inside then 0 else 1
-		end
-	end
-end
+local openShell = DriverEyes.OpenShell
 
 local function cabinGlass(car: Model, inside: boolean)
 	if Rigs.Get(car) then

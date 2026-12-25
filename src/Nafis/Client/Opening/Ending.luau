@@ -134,13 +134,13 @@ function Ending.Hide(ctx: any, result: any)
 		return { eye = P(46 - 5 * u, -17, 2.2), look = P(0, 0, 3), fov = 36 - 3 * u, shake = 0.08, rim = 0.7, light = 0.3 }
 	end)
 	film:Shot(11.8, function(u) -- breathe out
-		return { eye = ctx.cabin(-0.96 - 0.05 * u, 3.5, -0.62), look = ctx.cabin(-1.42, 3.78, 0.72), fov = 62 - 6 * u, shake = 0.02, sun = 12, amb = 2.6, hour = 5 }
+		return { eye = ctx.lookIn(-0.96 - 0.05 * u, 3.5, -0.62), look = ctx.cabin(-1.42, 3.78, 0.72), fov = 62 - 6 * u, shake = 0.02, sun = 12, amb = 2.6, hour = 5 }
 	end, { inside = true, face = true })
 	film:Shot(14.6, function(u) -- far down the road, a light that was not there before
 		return { eye = P(-19 - 2 * u, -5.5, 3.1), look = P(60, 6, 9 + 3 * u), fov = 44 - 5 * u, shake = 0.06, rim = 0.5, light = 0.25 }
 	end)
 	film:Shot(18.7, function(u) -- it went by. It went by...
-		return { eye = ctx.cabin(-1.0 - 0.05 * u, 3.48, -0.62), look = ctx.cabin(-1.42, 3.84, 0.72), fov = 60 - 8 * u, shake = 0.02, sun = 11, amb = 2.2, hour = 5 }
+		return { eye = ctx.lookIn(-1.0 - 0.05 * u, 3.48, -0.62), look = ctx.cabin(-1.42, 3.84, 0.72), fov = 60 - 8 * u, shake = 0.02, sun = 11, amb = 2.2, hour = 5 }
 	end, { inside = true, face = true })
 	film:Shot(20.4, function(u, t) -- white, from inside: they have been seen
 		ctx.flood(0.22 * math.clamp((t - 20.4) / 0.12, 0, 1))
@@ -519,7 +519,7 @@ function Ending.Capture(ctx: any, result: any)
 	end, { inside = true, face = true })
 	if ctx.driver then -- looks out at it; then the hands come off the wheel and the head goes down, red and blue
 		film:Shot(5.95, function(u)
-			return { eye = ctx.cabin(-0.96 - 0.04 * u, 3.5, -0.62), look = ctx.cabin(-1.42, 3.78, 0.72), fov = 60 - 5 * u, shake = 0.02, sun = 11, amb = 2.3, hour = 5, tint = 0.8 }
+			return { eye = ctx.lookIn(-0.96 - 0.04 * u, 3.5, -0.62), look = ctx.cabin(-1.42, 3.78, 0.72), fov = 60 - 5 * u, shake = 0.02, sun = 11, amb = 2.3, hour = 5, tint = 0.8 }
 		end, { inside = true, face = true })
 		film:Shot(7.2, function(u)
 			return { eye = ctx.cabin(0.75 - 0.2 * u, 3.95, -0.75), look = ctx.cabin(-1.35, 3.45, 0.35), fov = 46 - 4 * u, shake = 0.04, amb = 2, tint = 1 }

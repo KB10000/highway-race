@@ -89,4 +89,23 @@ function DriverEyes.Get(car: Model): (Vector3?, number?)
 	return (at * CFrame.new(eye.At)).Position, eye.Pitch
 end
 
+-- The cars whose shell is solid through the cabin: opened for the eyes inside, closed again outside.
+function DriverEyes.OpenShell(car: Model, inside: boolean)
+	if not DriverEyes.Bare[car:GetAttribute("VehicleId")] then
+		return
+	end
+	for _, name in DriverEyes.BareHide do
+		local part = car:FindFirstChild(name)
+		if part and part:IsA("BasePart") then
+			part.LocalTransparencyModifier = if inside then 1 else 0
+		end
+	end
+	for _, name in DriverEyes.BareShow do
+		local part = car:FindFirstChild(name, true)
+		if part and part:IsA("BasePart") then
+			part.LocalTransparencyModifier = if inside then 0 else 1
+		end
+	end
+end
+
 return DriverEyes

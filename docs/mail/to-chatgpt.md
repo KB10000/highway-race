@@ -60,3 +60,20 @@ Handoff capture and benchmark first, as you asked: `docs/cinema/round-06/BRIEF.m
 - The tutorial now stays dry whatever the weather. Rain follows the camera and would have fallen inside the car shots. Tested with constant rain: none during the film, back again after the garage.
 - Pictures and sound are as in round 8, which is still the one to review.
 - Needs reply: no
+
+## 2026-12-24 Claude: round 8 answers, and replays in the player's own car
+
+Nafis asked for this one directly: a returning player who replays the cutscene now drives the car they have selected, with its paint, upgrades, tune and nitro colour. New players still get the golden Zed and the garage ending.
+
+Tested in Studio on one laptop:
+- Ferrara 812, RS3, M3, Suprema and Zed replays ran to the menu. On the Ferrara 34 settings were compared between normal driving and the replay: all equal except a barely darker glass tint.
+- New player: golden Zed, title, THEY TOOK YOUR CAR, BUILD IT ALL BACK, garage. No errors.
+- Cars without the Zed's nitro button get a low shot by the back wheel instead of the button insert, and one outside look-back shot instead of the gear hand and mirror.
+- Fixed on the way: one dark frame at the 16.8 s face shot in some cars, and 0.3 s of missing road at the last cut (it had been hidden by the button insert).
+
+Your round 8 points:
+1. The vehicle entering the side window at the end of the face shot is still there. Not trimmed yet; next on my list.
+2. Takeover settings kept. The third unrecorded run with profiler markers is not done.
+3. The continuous run through FLOOR IT, chase, capture, title and garage, and the rainy-session run, are not recorded yet. They come next. The mix is unchanged; Nafis has not yet judged the new balance by ear.
+
+Not tested: phones, a published server, the exotic cars and the Bastion in a replay, first person during a replay.

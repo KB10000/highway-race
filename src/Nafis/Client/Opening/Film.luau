@@ -264,12 +264,19 @@ function Film.Run(ctx: any): any
 		-- driving comes from inside, a moment later: from out here a hat or a mirror hides any face.)
 		return { eye = Z(w, 19 - 3.5 * u, 8.6 - 2.2 * u, 1.35 + 0.5 * u), look = Z(w, -9, -1.5 + 1.5 * u, 2.7), fov = 40 - 5 * u, shake = 0.3, roll = -2.5 * (1 - u), blur = 0.15, focus = 17 }
 	end)
-	film:Shot(11.45, function(u) -- the hand, the gear
-		return { eye = cabin(1.25 - 0.1 * u, 3.7, 0.35), look = cabin(-0.3, 2.8, -0.1), fov = 56, shake = 0.06, amb = 2.4 }
-	end, { inside = true, face = true })
-	film:Shot(11.95, function(u) -- what the eyes went to: the mirror is full of them
-		return { eye = cabin(-0.75, 4.42, 0.85 - 0.12 * u), look = cabin(-0.05, 4.56, -0.4), fov = 34 - 6 * u, shake = 0.04 }
-	end, { inside = true })
+	if ctx.rigged then
+		film:Shot(11.45, function(u) -- the hand, the gear
+			return { eye = cabin(1.25 - 0.1 * u, 3.7, 0.35), look = cabin(-0.3, 2.8, -0.1), fov = 56, shake = 0.06, amb = 2.4 }
+		end, { inside = true, face = true })
+		film:Shot(11.95, function(u) -- what the eyes went to: the mirror is full of them
+			return { eye = cabin(-0.75, 4.42, 0.85 - 0.12 * u), look = cabin(-0.05, 4.56, -0.4), fov = 34 - 6 * u, shake = 0.04 }
+		end, { inside = true })
+	else -- a car without a working mirror: past its nose, straight back at them
+		film:Shot(11.45, function(u, _t, w)
+			-- (from above: the lanes either side of it are full)
+			return { eye = Z(w, 15 - 2 * u, -3, 8.8 - u), look = Z(w, -46, 1, 1.5), fov = 46 - 8 * u, shake = 0.3 }
+		end)
+	end
 	film:Shot(13, function(u, _t, w)
 		return { eye = Z(w, -15 + u, 4.6, 1.3), look = Z(w, -7, 0.6, 1.6), fov = 46, shake = 0.35, blur = 0.35, focus = 9 }
 	end)
@@ -289,7 +296,7 @@ function Film.Run(ctx: any): any
 	-- Their light finds the driver's face; the mirror; the road again.
 	film:Shot(17.85, function(u)
 		-- (low, through the ring of the wheel: under a fringe or a brim this is where the face is)
-		return { eye = cabin(-0.96 - 0.04 * u, 3.5, -0.62), look = cabin(-1.42, 3.78, 0.72), fov = 62 - 5 * u, shake = 0.03, sun = 18, amb = 3.4, hour = 5, tint = 0.6 }
+		return { eye = ctx.lookIn(-0.96 - 0.04 * u, 3.5, -0.62), look = cabin(-1.42, 3.78, 0.72), fov = 62 - 5 * u, shake = 0.03, sun = 18, amb = 3.4, hour = 5, tint = 0.6 }
 	end, { inside = true, face = true })
 	-- Over the shoulder: the gap, and the hands closing on the wheel.
 	film:Shot(19.1, function(u)
@@ -349,11 +356,17 @@ function Film.Run(ctx: any): any
 	film:Shot(34.4, function(u) -- blue light all through the cabin
 		return { eye = cabin(0.95 - 0.25 * u, 4.45, 2.5), look = cabin(-1.2, 3.7, -2.4), fov = 64, shake = 0.07 }
 	end, { inside = true })
-	film:Shot(35.4, function(u)
-		-- From the other side of the wheel: the button in the clear, the hand coming in from the right.
-		-- Tight on the button: any arm, thin or square, is only an edge of the frame until it strikes.
-		return { eye = cabin(-1.86 + 0.06 * u, 3.8 - 0.04 * u, 0.3 - 0.1 * u), look = cabin(-1.12, 3.26, -0.49), fov = 23 - 4 * u, shake = 0.02, amb = 5.5 }
-	end, { inside = true, face = true })
+	if ctx.rigged then
+		film:Shot(35.4, function(u)
+			-- From the other side of the wheel: the button in the clear, the hand coming in from the right.
+			-- Tight on the button: any arm, thin or square, is only an edge of the frame until it strikes.
+			return { eye = cabin(-1.86 + 0.06 * u, 3.8 - 0.04 * u, 0.3 - 0.1 * u), look = cabin(-1.12, 3.26, -0.49), fov = 23 - 4 * u, shake = 0.02, amb = 5.5 }
+		end, { inside = true, face = true })
+	else -- no such button in this car (and its own dash may be in the way): low beside the back wheel as it lights
+		film:Shot(35.4, function(u, _t, w)
+			return { eye = Z(w, 3 - 2 * u, 9.5 - 0.8 * u, 1.5), look = Z(w, -6.5 - 1.5 * u, 1, 1.9), fov = 48 - 6 * u, shake = 0.3, roll = -2, blur = 0.2, focus = 12 }
+		end)
+	end
 	-- One move, no cuts, all the way into the player's hands.
 	film:Shot(36.5, function(u, _t, w)
 		local eye = Timeline.Path({
@@ -417,7 +430,7 @@ function Film.Run(ctx: any): any
 		end)
 	end
 	film:Cue(10.2, function()
-		ctx.say(ctx.paintName:sub(1, 1):upper() .. ctx.paintName:sub(2) .. " Zed, northbound. All available units, respond.", "3")
+		ctx.say((if ctx.own then "Suspect is" else ctx.paintName:sub(1, 1):upper() .. ctx.paintName:sub(2) .. " Zed,") .. " northbound. All available units, respond.", "3")
 	end)
 	-- (Flames: at the flyby, out of the gap and with the nitro. Not on every gear.)
 	for _, at in { 7, 10, 24, 27, 30.5, 36.5 } do
@@ -473,6 +486,15 @@ function Film.Run(ctx: any): any
 		end
 		ctx.hush(false)
 		ctx.act("blow", nil, 1.7) -- the shoulders come up, and fall, once
+	end)
+	-- The last cut jumps past what is loaded round the car: without this the road is missing (bare
+	-- grass) for the first third of a second there. Not sooner: unused, it is unloaded again after 5 s.
+	film:Cue(25.2, function()
+		local player = game:GetService("Players").LocalPlayer
+		local from = zedS(W(35.4))
+		for ahead = -120, 480, 120 do
+			task.spawn(pcall, player.RequestStreamAroundAsync, player, world:At(from + ahead, 0, 0).Position, 5)
+		end
 	end)
 	film:Cue(26, function()
 		ctx.mood({ focus = 0.7, relief = 0.1 })
@@ -594,7 +616,7 @@ function Film.Run(ctx: any): any
 			-- Close to the car, moonlight does the work; the lamps only help while time stands still.
 			local still = film:Speed(tNow) < 0.5
 			if shotNow.options.inside then
-				ctx.key(f.sun or 14, f.amb or 3.3, f.hour)
+				ctx.key(f.sun or 14, (f.amb or 3.3) * (if ctx.rigged then 1 else 2), f.hour) -- (plain dark cabins need more)
 				f.light = if still then f.light else 0
 			else
 				ctx.key(f.sun or 25, f.amb or 2, f.hour)
