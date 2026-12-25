@@ -104,7 +104,7 @@ local function input(move: string): Input
 		local character = mine.Character
 		local s = character and car()
 		local model = s and s:FindFirstAncestorOfClass("Model")
-		return key(name) or pad("ButtonR1") or mine:GetAttribute("CockpitNitro") == true or (model ~= nil and model:GetAttribute("NitroActive") == true)
+		return key(name) or pad("ButtonR1") or mine:GetAttribute("CockpitNitro") == true or mine:GetAttribute("NitroHeld") == true or (model ~= nil and model:GetAttribute("NitroActive") == true)
 	end }
 end
 

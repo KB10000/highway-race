@@ -42,6 +42,7 @@ local CarPhysicsMath = require(ReplicatedStorage.Nafis.CarPhysicsMath)
 local Rigs = require(ReplicatedStorage.Nafis:WaitForChild("Rigs"))
 local SimDrive = require(ReplicatedStorage.Nafis.Rigs:WaitForChild("SimDrive"))
 local DriveHook = require(script.Parent:WaitForChild("DriveHook"))
+local TouchTitle = require(script.Parent:WaitForChild("TouchTitle")) :: any
 local Gearboxes = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Gearboxes"))
 local CrashMath = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("CrashMath"))
 local Keybinds = require(ReplicatedStorage.Shared.Keybinds)
@@ -367,8 +368,8 @@ local function bindShiftKeys(enabled: boolean)
 		end
 		return Enum.ContextActionResult.Sink
 	end, buttons, keyFor("ShiftDown", Enum.KeyCode.Q), Enum.KeyCode.ButtonL1)
-	ContextActionService:SetTitle(SHIFT_UP_ACTION, "UP")
-	ContextActionService:SetTitle(SHIFT_DOWN_ACTION, "DN")
+	TouchTitle(SHIFT_UP_ACTION, "UP")
+	TouchTitle(SHIFT_DOWN_ACTION, "DN")
 	ContextActionService:SetPosition(SHIFT_UP_ACTION, UDim2.new(1, -95, 1, -220))
 	ContextActionService:SetPosition(SHIFT_DOWN_ACTION, UDim2.new(1, -95, 1, -150))
 end
@@ -381,7 +382,7 @@ local MODE_TITLE: { [Transmission.Mode]: string } = { Auto = "AUTO", Sport = "SP
 local function showMode(car: Model, mode: Transmission.Mode)
 	car:SetAttribute("Transmission", mode)
 	Players.LocalPlayer:SetAttribute("GearMode", mode)
-	ContextActionService:SetTitle(TOGGLE_MODE_ACTION, MODE_TITLE[mode])
+	TouchTitle(TOGGLE_MODE_ACTION, MODE_TITLE[mode])
 end
 
 local function onToggleMode(_, inputState: Enum.UserInputState)
@@ -422,7 +423,7 @@ local function bindMovementActions()
 		keyFor("ToggleMode", Enum.KeyCode.V),
 		Enum.KeyCode.ButtonX
 	) -- M is the map
-	ContextActionService:SetTitle(TOGGLE_MODE_ACTION, MODE_TITLE[preferredMode])
+	TouchTitle(TOGGLE_MODE_ACTION, MODE_TITLE[preferredMode])
 	ContextActionService:SetPosition(TOGGLE_MODE_ACTION, UDim2.new(1, -170, 1, -220))
 	bindShiftKeys(true) -- Q / E in Auto too: Q = neutral, E = back into drive
 	ContextActionService:BindAction(DRIFT_ACTION, function(_, inputState)
@@ -433,7 +434,7 @@ local function bindMovementActions()
 		end
 		return Enum.ContextActionResult.Sink
 	end, true, keyFor("Drift", Enum.KeyCode.LeftShift), Enum.KeyCode.RightShift, Enum.KeyCode.ButtonL2)
-	ContextActionService:SetTitle(DRIFT_ACTION, "DRIFT")
+	TouchTitle(DRIFT_ACTION, "DRIFT")
 	ContextActionService:BindAction(HANDBRAKE_ACTION, function(_, inputState)
 		if inputState == Enum.UserInputState.Begin then
 			handbrake = true
@@ -442,16 +443,17 @@ local function bindMovementActions()
 		end
 		return Enum.ContextActionResult.Sink
 	end, true, keyFor("Handbrake", Enum.KeyCode.Space), Enum.KeyCode.ButtonB)
-	ContextActionService:SetTitle(HANDBRAKE_ACTION, "HAND")
+	TouchTitle(HANDBRAKE_ACTION, "HAND")
 	ContextActionService:BindAction(NITRO_ACTION, function(_, inputState)
 		if inputState == Enum.UserInputState.Begin then
 			nitroHeld = true
 		elseif inputState == Enum.UserInputState.End or inputState == Enum.UserInputState.Cancel then
 			nitroHeld = false
 		end
+		Players.LocalPlayer:SetAttribute("NitroHeld", nitroHeld) -- a lesson that has stopped the car waits for this, by whatever button
 		return Enum.ContextActionResult.Sink
 	end, true, keyFor("Nitro", Enum.KeyCode.N), Enum.KeyCode.ButtonR1)
-	ContextActionService:SetTitle(NITRO_ACTION, "NITRO")
+	TouchTitle(NITRO_ACTION, "NITRO")
 	-- Touch grid (top-left corners, ~70 px cells): bottom row DRIFT, NITRO, gear DN; middle
 	-- HAND, AUTO, gear UP; top row ability (Abdur) and camera. Fits iPhone SE landscape.
 	-- (HAND used to sit on top of DRIFT.) Mirrored in Abdur's HudLayout spec.
@@ -479,6 +481,7 @@ local function stopDriving()
 	drifting = false
 	handbrake = false
 	nitroHeld = false
+	Players.LocalPlayer:SetAttribute("NitroHeld", nil)
 	if nitroSent then
 		nitroSent = false
 		nitroRemote:FireServer(false)

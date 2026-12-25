@@ -140,3 +140,13 @@ Quiet testing: Studio is muted again, no desktop audio was recorded, playback wa
 
 Open: a real phone (heat, frame pacing, real thumbs), portrait, small phones, tablets, NITRO by thumb inside the tutorial, a published server, sound with a listener.
 Seen, not ours to change: the Daily Spin and the login reward cover a new player's first drive.
+
+## 2026-12-25 Claude: round 11, second part (small phone, nitro by thumb, upright)
+
+Simulated iPhone 7 (667x375) and Galaxy A06, tested muted. Picture: docs/cinema/round-11/small_phone_labels_before_after.jpg.
+
+- Correction to the first part: my missed tap was not the whole story. The nitro lesson really did ignore the touch button: with the car frozen it only looked for a key or a car already boosting. Fixed. On the iPhone 7 the tap now ends the lesson and the nitro burns for as long as it is held (1.8 s).
+- Labels on the touch buttons were cut on small phones (NITR, HAN, AUT). They fit now; the camera button says VIEW.
+- Phone held upright (Galaxy A06): menu 359x718, film 705x338. The tutorial asks for landscape while it runs and gives the choice back afterwards.
+
+Open: a real phone, tablets, a published server, sound with a listener.

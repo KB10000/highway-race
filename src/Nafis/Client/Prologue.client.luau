@@ -223,6 +223,10 @@ local function play()
 	-- On a slow device the map can stream in behind the film; Roblox then puts a "Gameplay Paused" box
 	-- over it. The car is on rails here, there is nothing to pause.
 	GuiService:SetGameplayPausedNotificationEnabled(false)
+	-- A phone held upright turns the picture: a film of a road has no place in a tall, narrow one.
+	local gui = player:WaitForChild("PlayerGui") :: PlayerGui
+	local held = gui.ScreenOrientation
+	gui.ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
 	RunService:BindToRenderStep("PrologueStage", Enum.RenderPriority.Last.Value + 4, function(dt)
 		local exposure = NIGHT[Lighting].ExposureCompensation
 		NIGHT[Lighting].ExposureCompensation = exposure + math.clamp(exposeWant - exposure, -dt * exposeRate, dt * exposeRate)
@@ -296,6 +300,7 @@ local function play()
 		Lighting:SetAttribute("Rain", shower)
 		grade:Destroy()
 		GuiService:SetGameplayPausedNotificationEnabled(true)
+		gui.ScreenOrientation = held
 		player:SetAttribute("DeathCameraActive", nil)
 		player:SetAttribute("PreferredCameraMode", view)
 		for g in hidden do

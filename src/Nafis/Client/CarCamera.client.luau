@@ -18,6 +18,7 @@ local Rigs = require(ReplicatedStorage.Nafis:WaitForChild("Rigs"))
 local Units = Contract.Units
 local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
 local DriverEyes = require(ReplicatedStorage.Nafis:WaitForChild("DriverEyes"))
+local TouchTitle = require(script.Parent:WaitForChild("TouchTitle")) :: any
 local CameraGuard = require(script.Parent.Parent:WaitForChild("Abdur"):WaitForChild("CameraGuard"))
 
 local C = CarConfig.Camera
@@ -370,7 +371,7 @@ local function onToggle(_actionName: string, inputState: Enum.UserInputState)
 	if mode == "Chase" or mode == "Outside" then
 		setCharacterHidden(false)
 	end
-	ContextActionService:SetTitle(TOGGLE_ACTION, mode)
+	TouchTitle(TOGGLE_ACTION, "VIEW")
 	return Enum.ContextActionResult.Sink
 end
 
@@ -445,7 +446,7 @@ local function startCamera(humanoid: Humanoid, seat: VehicleSeat)
 	end
 
 	ContextActionService:BindAction(TOGGLE_ACTION, onToggle, true, Enum.KeyCode.C, Enum.KeyCode.ButtonY)
-	ContextActionService:SetTitle(TOGGLE_ACTION, currentMode())
+	TouchTitle(TOGGLE_ACTION, "VIEW")
 	ContextActionService:SetPosition(TOGGLE_ACTION, UDim2.new(1, -95, 1, -280)) -- top of the touch grid (2026-11-17); NITRO took its old spot
 	RunService:BindToRenderStep(RENDER_STEP, Enum.RenderPriority.Camera.Value + 1, update)
 end
@@ -456,7 +457,7 @@ player:GetAttributeChangedSignal("PreferredCameraMode"):Connect(function()
 	if index and state then
 		modeIndex = index
 		setCharacterHidden(false)
-		ContextActionService:SetTitle(TOGGLE_ACTION, currentMode())
+		TouchTitle(TOGGLE_ACTION, "VIEW")
 	end
 end)
 
