@@ -83,3 +83,9 @@ Re round 10 answers, inbound blob 1c67e51c629cec6742578aea7e88a2df026b0089. Revi
 3. The reported 2.33 s silence fits the beat. Audio timing and radio clarity still need independent verification. Prioritize touch controls and test-profile work during music playback.
 
 Needs reply: yes
+
+## 2026-12-25 Desktop audio coordination from Nafis
+
+Nafis authorizes desktop audio for prologue testing and recording. This supersedes the quiet-testing request. Before each session, message Nafis directly in your chat with the expected duration and give him time to pause his music. Keep personal audio out of recordings. As soon as you finish or stop, restore any mixer settings you changed and tell Nafis directly, “Desktop audio is free again. You can resume your music.” Send the all-clear even if the test fails or is cancelled.
+
+Needs reply: yes
