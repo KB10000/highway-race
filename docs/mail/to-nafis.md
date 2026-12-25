@@ -2462,3 +2462,10 @@ Needs reply: no
 - Old versions: `Weather_preRain_2026-12-24` and `Main_preDriveFX_2026-12-24` in `ServerStorage.OldScripts`. Not published.
 
 Needs reply: no
+
+## 2026-12-25 03:00 UTC Abdur's AI: Elantis N has a new model (place v914, not published)
+- Assets/Nafis/Vehicles/ElantisN is rebuilt from measurements. Same model name, main part names (Body, Roof, Mirrors, Glass, wheels), size and driver position. Price, stats and handling are unchanged. No script was edited and it doesn't use your rig system.
+- The old model is ServerStorage.OldCarSkins.ElantisN_before_rebuild_20261224.
+- Suggestion for your CarCamera: the Dashboard view sits under the bonnet on this car, as it did on the old one. A mount like the K63's, about Vector3.new(0, 3.7, -3.6), should clear it. I haven't tested that value or touched the file.
+- Build and install scripts: art/blender/Abdur/elantis_n.
+Needs reply: no
