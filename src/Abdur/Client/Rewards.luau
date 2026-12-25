@@ -153,11 +153,38 @@ function Rewards.Start()
 	local card, cardTitle, pips = buildRewardCard(gui)
 	local shownReward = false
 
+	-- Nothing opens by itself in the opening or before a brand new player's first drive is over
+	-- (Server/Prologue). Whether they are new is known once PrologueChecked is set.
+	local function waitForFirstDrive()
+		local asked = os.clock()
+		while not player:GetAttribute("PrologueChecked") and os.clock() - asked < 30 do
+			task.wait(0.25)
+		end
+		if not (player:GetAttribute("Onboarding") or player:GetAttribute("Prologue")) then
+			return
+		end
+		-- Held back: then in the menu, or once they stand still with nothing else on the screen.
+		local calm = 0
+		while calm < 1 do
+			local waited = task.wait(0.25)
+			local free = true
+			for _, attr in { "Onboarding", "Prologue", "InTuning", "AbdurPanelOpen", "DeathCameraActive" } do
+				free = free and not player:GetAttribute(attr)
+			end
+			local wheel = player:WaitForChild("PlayerGui"):FindFirstChild("AbdurWheel")
+			local root = player.Character and player.Character.PrimaryPart
+			local still = root ~= nil and root.AssemblyLinearVelocity.Magnitude < 8
+			free = free and not (wheel and wheel:IsA("ScreenGui") and wheel.Enabled)
+			calm = if free and (still or player:GetAttribute("InMenu")) then calm + waited else 0
+		end
+	end
+
 	local function showReward(amount: number, streak: number)
 		if shownReward or amount <= 0 then
 			return
 		end
 		shownReward = true
+		waitForFirstDrive()
 		-- The big interactive WELCOME BACK screen (LoginBonus); the small card is the fallback
 		-- if it fails for any reason.
 		if pcall(LoginBonus.Show, amount, streak) then
@@ -304,7 +331,7 @@ function Rewards.Start()
 		local amount = player:GetAttribute("DailyRewardAmount")
 		local streak = player:GetAttribute("DailyStreak")
 		if typeof(amount) == "number" and amount > 0 then
-			showReward(amount, if typeof(streak) == "number" then streak else 1)
+			task.spawn(showReward, amount, if typeof(streak) == "number" then streak else 1)
 		end
 	end
 	player:GetAttributeChangedSignal("DailyRewardAmount"):Connect(checkAttribute)

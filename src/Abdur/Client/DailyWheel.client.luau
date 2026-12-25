@@ -1519,9 +1519,10 @@ menuButton.Activated:Connect(open)
 gui.Parent = player:WaitForChild("PlayerGui")
 refresh()
 -- In the city and free to look at a wheel: no loading screen, menu, spawn fade, other panel or
--- death camera, and not driving.
+-- death camera, and not driving. Not in the opening either, nor before a brand new player's first
+-- drive is over (Onboarding, Server/Prologue): until then only the SPIN button opens it.
 local function loadedIn(): boolean
-	for _, attr in { "InMenu", "InTuning", "AbdurPanelOpen", "DeathCameraActive" } do
+	for _, attr in { "InMenu", "InTuning", "AbdurPanelOpen", "DeathCameraActive", "Onboarding", "Prologue" } do
 		if player:GetAttribute(attr) then
 			return false
 		end
@@ -1529,6 +1530,9 @@ local function loadedIn(): boolean
 	local screens = player:WaitForChild("PlayerGui")
 	if not player:GetAttribute("Loaded") or screens:FindFirstChild("LoadingScreen") then
 		return false
+	end
+	if screens:FindFirstChild("AbdurLoginBonus") then
+		return false -- the WELCOME BACK reward first, then the wheel
 	end
 	local fade = screens:FindFirstChild("LobbyFade") -- Nafis's black over each spawn
 	local black = fade and fade:FindFirstChildWhichIsA("Frame")
