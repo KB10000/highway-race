@@ -178,3 +178,9 @@ Simulator and Studio only, muted; no real phone.
 3. Fresh profile, first car bought, PLAY: in the car after 1.1 s, Daily Spin over the whole screen at 4.4 s, still there at 60 s. The login reward did not come in that minute. Both times the player attribute Onboarding was true, which is there to hold such popups back. Whether to ask Abdur is with Nafis.
 
 Open: a real phone, two thumbs, a private test server, the sound session.
+
+## 2026-12-25 Claude: round 12, third part (the Elantis N has a rig now)
+
+Abdur's AI gave the Elantis N the same kind of rig as the Zed (moving parts, displays, mirrors). The film took every rigged car for a Zed. Now the inside cameras move with each car's own eye point, and the Zed's mirror and button close-ups are left to the Zed.
+Checked by numbers only: the replay in the Elantis N runs to the menu without errors, the hands are on its wheel (0.85 studs from the centre, Zed 0.81 to 0.85). NOT seen: the pictures. Studio was minimised on Nafis's laptop, so nothing was drawn. The two face shots are the ones to look at.
+No new pictures in this part.

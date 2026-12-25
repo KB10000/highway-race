@@ -357,6 +357,10 @@ local function play()
 		world:Warm({ Sedan = 8, SUV = 6, Hatchback = 4, BoxTruck = 5, CityBus = 2, Police = 11 })
 		score:Preload(6)
 		local rig = Rigs.Get(car)
+		-- The film's places inside a car are the Zed's. In another car with a rig (the Elantis N) they move
+		-- with the driver's eyes, and the close-ups of the Zed's own mirror and button are left to the Zed.
+		local zed = rig ~= nil and rig == Rigs.Load("NissonZed")
+		local shift = if rig and not zed then rig.Cockpit.Eye - (Rigs.Load("NissonZed") :: any).Cockpit.Eye else Vector3.zero
 		local shell = car:FindFirstChild(if rig then rig.Anchor.Part else "Body") :: BasePart
 		-- A replay in a car of their own: its paint, its parts and its sound stay as they built them.
 		own = car:GetAttribute("OwnLoan") == true
@@ -466,7 +470,7 @@ local function play()
 		ctx = {
 			paintName = if typeof(dev) == "string" and PAINTS[dev] then dev else HERO,
 			beam = 0.16, glow = 0.8, flash1 = 1.7, steady = not flashing,
-			driver = driver, rigged = rig ~= nil, own = own, short = RunService:IsStudio() and player:GetAttribute("DevShort") == true or Skyline.Short(1 / math.max(pace, 1e-3)),
+			driver = driver, rigged = zed, own = own, short = RunService:IsStudio() and player:GetAttribute("DevShort") == true or Skyline.Short(1 / math.max(pace, 1e-3)),
 			world = world, car = car, body = body, screen = screen, score = score, lens = lens, hook = hook, cops = cops, where = where,
 			height = body.Size.Y / 2 + 0.05, studs = STUDS, lanes = World.LANES, half = World.HALF_WIDTH, accent = Screen.ACCENT, calm = calm,
 			alive = function()
@@ -490,11 +494,11 @@ local function play()
 					return set.CFrame:PointToWorldSpace(Vector3.new(x, y, z))
 				end
 				local anchor = if rig then rig.Anchor.At else Vector3.zero
-				return shell.CFrame:PointToWorldSpace(Vector3.new(x, y, z) - anchor)
+				return shell.CFrame:PointToWorldSpace(Vector3.new(x, y, z) + shift - anchor)
 			end,
 			-- Low through the ring of the Zed's wheel. Other wheels stand elsewhere: past the side of those.
 			lookIn = function(x: number, y: number, z: number): Vector3
-				return if rig then ctx.cabin(x, y, z) else ctx.cabin(x + 0.7, y + 0.42, z - 0.2)
+				return if zed then ctx.cabin(x, y, z) else ctx.cabin(x + 0.7, y + 0.42, z - 0.2)
 			end,
 			-- The key light is the moon: it does not travel with the car, so it cannot lag behind it the way
 			-- every lamp does under Soft lighting. `sun` its strength (1.3 = the plain night), `amb` how
