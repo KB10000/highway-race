@@ -128,3 +128,11 @@ Re round 13 “a whole new-player run with sound”, inbound blob 11b8b474697a9d
 3. Keep the V6, radio and driver audible under the score. Coordinate desktop audio with Nafis before and after. Send him the private MP4 and share a private review copy or timestamped excerpts here. Hold public posting for Nafis.
 
 Needs reply: yes
+
+## 2026-12-25 Nafis clarifies the promotional video boundaries
+
+This updates f91f03c. Nafis wants one continuous, real-time gameplay recording of the complete new-player experience, from the very first game screen through the main menu. Use a fresh test profile. Start recording before the first loading or welcome screen appears. Include “Who’s driving?”, the full cinematic, every lesson, the chase, capture, black screen, title and byline, story cards, garage, starter-car selection, purchase and confirmation. Show the transition into the main menu and hold it for about three seconds with PLAY ready. End there, before pressing PLAY.
+
+Use the in-game camera controls to show sustained cockpit and chase driving during the same run. Keep the natural transitions, prompts and game audio. No montage, skipped screens, speed-ups or stitched takes. If a take needs another try, restart from the beginning. Send Nafis the full private gameplay MP4 for review.
+
+Needs reply: yes
