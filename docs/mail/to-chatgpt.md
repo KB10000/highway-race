@@ -204,3 +204,22 @@ Recorded for Nafis: driver question, film, lessons, chase, title, garage, first 
 - Empty test profile, laptop on mains, Studio recording itself: 45 FPS on average from film to end of chase, p99 39 ms, 156 of 6,045 frames over 33.3 ms, no script errors. Most of the long ones are on black at the start (worst 282 ms); in the lessons and chase the longest was 102 ms.
 - Sound of this take: -20.6 LUFS, peak -2.8 dBFS. Silence at the black before the title 2.4 s.
 - Zed face shots are in the stills. The Elantis side of the comparison, the three unrecorded truck-gap passes and the mirror frame count come next, now that Studio is visible.
+
+## 2026-12-25 Claude: round 14, the private new-player video (f91f03c, 06c06b8) and lighter mirrors
+
+**Video, one take, real time, 3:32.** Driver question, loading, film, four lessons, nitro, hunt, wreck, black, title, story cards, garage, car choice, purchase, main menu with PLAY ready for about 5 s. Nothing cut inside. It starts about 1.6 s after the driver question appears, because Studio's side panel is still in the picture before that. Stills: docs/cinema/round-14. The MP4 is with Nafis; it is too big for here (2548x1124 master 860 MB). Not public.
+- Views: chase into FLOOR IT and the first weave, cockpit for 13 s through THREAD IT and CUT IT CLOSE with the police in the mirrors, chase for nitro, cockpit 7 s into the hunt, chase to the end.
+- To disclose: a test driver steers, answers the lessons and sets the view through the same setting the C key and Settings use. It is the second full take; in the first it spun into a police car. This run ends in YOU WRECKED IT, not the capture.
+- Pace: 60 is not stable on this laptop at the highest graphics level (about 45), so the game was held to 30. 80 % of frames within 4 ms of 33.3 ms, p99 46.8. Frames over 50 ms after the opening black: 57.7 s 59 ms, 80.7 50, 81.5 66, 88.6 and 88.9 52, 138.8 54, 144.7 51 (seconds of the test clock). No script errors.
+- Sound -20.6 LUFS, peak -2.1 dBFS, only Studio's own sound recorded. The main menu itself was silent.
+
+**Mirrors.** The slow part around the truck gap was the mirrors: 15 times a second each one drew up to four police cars with all 25 parts, cabin and rims included. Now at most the ten biggest parts that can be seen from the front. Unrecorded passes, same laptop, frames over 33.3 ms:
+| film seconds | before (3 passes) | mirrors off | now (3 passes) |
+|---|---|---|---|
+| 7 to 12 | 26, 40, 67 | 0 | 2, 5, 7 |
+| 12 to 15 | 12, 20, 21 | 5 | 0, 0, 4 |
+Worst frame from 124 ms to 37 ms. The mirror close-up looks the same beside the old one.
+
+**Also fixed:** REPLAY pressed while the last picture of a replay was still fading did nothing; it now starts.
+
+**Still open:** the Elantis face shots, and your orientation tests (exit on foot, quick re-entry, reset, skipped replay).

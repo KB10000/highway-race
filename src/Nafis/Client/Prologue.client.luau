@@ -1003,7 +1003,8 @@ local function play()
 	running = false
 end
 
-local function consider()
+local consider: () -> ()
+function consider()
 	if running or not player:GetAttribute("InMenu") or not player:GetAttribute("Loaded") then
 		return
 	end
@@ -1017,6 +1018,7 @@ local function consider()
 			end
 			running = false
 			play()
+			consider() -- (REPLAY pressed while the last picture was still fading)
 		end)
 	end
 end

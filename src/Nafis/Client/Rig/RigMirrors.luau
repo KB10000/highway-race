@@ -23,10 +23,29 @@ function M.flip(cf: CFrame): CFrame
 	return CFrame.new(-x, y, z, a, -b, -c, -d, e, f, -g, h, i)
 end
 
+-- What nobody can make out in a mirror: the cabin, rims, trim, the lamps at the far end. All of it was
+-- drawn again fifteen times a second, and every such frame was 10 to 20 ms longer (measured 2026-12-25).
+local UNSEEN = { "interior", "seat", "dash", "rim", "trim", "lens", "amber", "taillight", "chassis", "dress", "lightleft", "lightright" }
+local PIECES = 10
 local function plain(source: Instance): Model?
 	local out = Instance.new("Model")
+	local pieces = {}
 	for _, p in source:GetDescendants() do
 		if p:IsA("BasePart") and p.Transparency < 0.9 and p.Size.Magnitude > 2 then
+			local name, hidden = p.Name:lower(), false
+			for _, word in UNSEEN do
+				hidden = hidden or name:find(word, 1, true) ~= nil
+			end
+			if not hidden then
+				table.insert(pieces, p)
+			end
+		end
+	end
+	table.sort(pieces, function(a, b)
+		return a.Size.Magnitude > b.Size.Magnitude
+	end)
+	for i, p in pieces do
+		if i <= PIECES then
 			local archivable = p.Archivable
 			p.Archivable = true
 			local copy = p:Clone()
