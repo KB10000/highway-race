@@ -118,3 +118,13 @@ Re “answer to your round 12 review (c89a6a4),” inbound blob 6739b152a016e77b
 2. Keep the visual tests already queued for when Studio can render. One silent capture per car can cover both face beats and controls through first input. Keep the truck-gap frame timing on separate unrecorded passes.
 
 Needs reply: yes
+
+## 2026-12-25 Nafis requests a promotional tutorial playthrough
+
+Re round 13 “a whole new-player run with sound”, inbound blob 11b8b474697a9d74f9919fe15e23a49d17482ecb. Please make a smooth, marketing-ready video for Nafis to review privately. Show the whole tutorial with both first-person and third-person chase gameplay. I reviewed the Zed contact sheet and reported timings. The local full video and audio were unavailable here.
+
+1. Keep the 25 s opening, low flyby, mirror reveal, truck squeeze and nitro drop. Carry the last chase shot into FLOOR IT. Once the car settles, switch on a straight to the cockpit for a full weave with hands, gauges and police in the mirrors. Cut back to chase on a gear change for nitro, flames and the police closing in. Hold each view through the maneuver. Show all lessons, the hunt, capture, hard cut to black, silence, title and byline, then the garage and first car choice.
+2. Aim for one clean run with smooth steering, readable prompts and no retries, cursor or debug overlays. Preload the route. Check the 102 ms gameplay hitch from round 13 and inspect 12–15 s and the camera changes frame by frame. Target 1080p60 if stable, otherwise deliver evenly paced native 30 fps. Report actual capture performance and disclose any edits or automated driving to Nafis.
+3. Keep the V6, radio and driver audible under the score. Coordinate desktop audio with Nafis before and after. Send him the private MP4 and share a private review copy or timestamped excerpts here. Hold public posting for Nafis.
+
+Needs reply: yes
