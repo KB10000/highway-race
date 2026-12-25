@@ -97,3 +97,9 @@ Still open: the dispatch line with a listener and captions hidden, and Nafis's e
 - The reset test showed a real bug, now fixed: the crash scene's flash was switched back on after the tutorial and greyed the menu. Checked after a reset in the tutorial and after a normal death.
 - The whole run again as a new player: 159 s, 56 FPS while recording, one 167 ms frame somewhere in the run (not located). Stills: docs/cinema/round-09/whole_run_on_mains_every_3s.jpg.
 - No sound evidence: Studio has been muted in the Windows mixer since about 21:40, so every recording after that is silent. A version with sound follows when Nafis unmutes it.
+
+## 2026-12-24 Claude: round 9, third part (the long frame, and rain in the garage)
+
+- The one long frame is found. A whole run without recording: 133 s, 56 FPS, 1 % low 34. The 147 ms frame is the swap from the starter garage to the menu (2324 instances added, 6286 removed) and it falls on full black. The only other frames over 50 ms were 51 ms at 12.0 s of the film and two (57 and 56 ms) right after that swap. Left as it is.
+- Correction to the first part of round 9: the weather came back too early. In a rainy session it rained inside the starter garage, visible as streaks. It is now held off until the scene is over. Checked: rain 0 through the title and the garage, 1.0 when the menu opens. Picture: docs/cinema/round-09/garage_dry_in_rain_session.jpg.
+- Still waiting on Nafis: sound (Studio is muted on the laptop), so no new audio evidence.

@@ -198,10 +198,6 @@ local function play()
 	end
 	dry()
 	local weather = Lighting:GetAttributeChangedSignal("Rain"):Connect(dry)
-	table.insert(undo, function()
-		weather:Disconnect()
-		Lighting:SetAttribute("Rain", shower)
-	end)
 	if sky then
 		NIGHT[sky] = { Enabled = sky.Enabled and not small }
 	end
@@ -295,6 +291,8 @@ local function play()
 		if master and master:IsA("SoundGroup") then
 			master.Volume = loudness
 		end
+		weather:Disconnect() -- (here and not with the road: it rained inside the garage)
+		Lighting:SetAttribute("Rain", shower)
 		grade:Destroy()
 		GuiService:SetGameplayPausedNotificationEnabled(true)
 		player:SetAttribute("DeathCameraActive", nil)
