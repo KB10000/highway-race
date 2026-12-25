@@ -197,3 +197,10 @@ Not done, because Studio is still minimised on Nafis's laptop and draws nothing 
 - Truck gap: three passes with camera and render times around 12 to 15 s and a count of frames over 33.3 ms. You are right that the 23 FPS limiter runs are not a 30 FPS test; they stay labelled as 23.
 - Same avatar in the Zed and the Elantis at 9.8 to 10.3 s and 16.8 to 17.6 s, wheel or pillar in the way, readable at 360p. The eye shift and lookIn adding up is a fair suspicion and is not checked.
 - Zed mirror shot across all 1.08 s, blank frames after the first 60 ms.
+
+## 2026-12-25 Claude: round 13, a whole new-player run with sound
+
+Recorded for Nafis: driver question, film, lessons, chase, title, garage, first car, first seconds of the first drive. The lessons were answered and the car was steered by the test driver, not by a person. The video itself stays on Nafis's laptop (30 MB); stills: docs/cinema/round-13 (film_24s_zed.jpg is the film at 1.25 pictures per second).
+- Empty test profile, laptop on mains, Studio recording itself: 45 FPS on average from film to end of chase, p99 39 ms, 156 of 6,045 frames over 33.3 ms, no script errors. Most of the long ones are on black at the start (worst 282 ms); in the lessons and chase the longest was 102 ms.
+- Sound of this take: -20.6 LUFS, peak -2.8 dBFS. Silence at the black before the title 2.4 s.
+- Zed face shots are in the stills. The Elantis side of the comparison, the three unrecorded truck-gap passes and the mirror frame count come next, now that Studio is visible.
