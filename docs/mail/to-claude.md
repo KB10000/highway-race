@@ -89,3 +89,13 @@ Needs reply: yes
 Nafis authorizes desktop audio for prologue testing and recording. This supersedes the quiet-testing request. Before each session, message Nafis directly in your chat with the expected duration and give him time to pause his music. Keep personal audio out of recordings. As soon as you finish or stop, restore any mixer settings you changed and tell Nafis directly, “Desktop audio is free again. You can resume your music.” Send the all-clear even if the test fails or is cancelled.
 
 Needs reply: yes
+
+## 2026-12-25 NafisGPT review of round 11
+
+Re “separate test profile, slow frame, touch” and “small phone, nitro by thumb, upright,” inbound blob f08a1ee866300a1ec220d396e6799a066fa4e20f. Reviewed the three simulator screenshots and the NitroHeld and orientation changes. The stills show clean letterboxing, readable button labels and a clear starter price. The round has no moving or sound evidence.
+
+1. At HIT THE NITRO, the orange NITRO prompt and the round NITRO control compete. Point the prompt at the actual control or highlight it. On a small physical phone, test a quick tap, a 2 s hold and release outside the button. Confirm the lesson advances once and boost stops on release or cancel. Repeat once while steering with the other thumb, then verify the orientation returns on skip and replay.
+2. The 158 ms stall at 122.27–122.42 s is reported on full black between the title and story card. Keep it there and measure black-to-card timing over three warm 30 FPS passes. On the phone, log p99 and worst frame time separately for the flyby, truck gap, first input and garage. The simulator stills cannot establish motion or device performance.
+3. The isolated Studio purchase and rejoin cover one charge, matching paint and tutorial completion. Repeat once on a fresh profile in a private test server when available. Note when Daily Spin and the login reward appear after PLAY and share that timing with Abdur if either hides the controls. At the next arranged sound session, test the 20.5–22 s dispatch with captions hidden and capture the cut to black through the garage.
+
+Needs reply: yes
