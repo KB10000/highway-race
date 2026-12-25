@@ -15,6 +15,7 @@ local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Gearboxes = require(AbdurShared:WaitForChild("Gearboxes"))
 local GaugeStyles = require(AbdurShared:WaitForChild("GaugeStyles"))
 local Names = require(AbdurShared:WaitForChild("Names"))
+local ArmorPlates = require(AbdurShared:WaitForChild("ArmorPlates"))
 local CarConfig = require(ReplicatedStorage:WaitForChild("Nafis"):WaitForChild("CarConfig"))
 
 -- Everything below is laid out on a 400 x 150 sheet and scaled to the screen.
@@ -35,6 +36,10 @@ local LIGHTS = 10
 local LIGHTS_FROM = 0.55 -- share of the redline where the first shift light comes on
 local HALO, GLOW = 0.13, 0.34 -- strength of the two soft lines under a lit one
 local SHIFT_POP = 0.2 -- seconds the new gear takes to slide in
+local MAX_PLATES = 8
+local PLATE = Color3.fromRGB(196, 222, 244)
+local PLATE_W, PLATE_STEP = 19, 23
+local PLATE_FLASH = 0.45 -- seconds a broken plate flares
 local NUMBERS_FROM = 250 -- px: a gauge narrower than this leaves out the small dial numbers
 
 export type Speedo = {
@@ -306,6 +311,28 @@ function Speedo.new(parent: Instance): Speedo
 	local hurt = path("Damage", AMBER, 3, 1, 4)
 	hurt.Visible = false
 
+	-- Armour plates left (hidden on a car without armour): a row of slanted plates over the gauge.
+	local rack = box("Armor", 100, -21, 200, 17, INK, 1)
+	rack.BackgroundTransparency = 0.2
+	rack.Visible = false
+	round(rack)
+	local plates: { Frame } = {}
+	for i = 1, MAX_PLATES do
+		local plate = box(`Plate{i}`, 0, 0, PLATE_W, 9, PLATE, 3)
+		plate.AnchorPoint = Vector2.new(0.5, 0.5)
+		local shine = Instance.new("UIGradient")
+		shine.Rotation = 65
+		shine.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, WHITE),
+			ColorSequenceKeypoint.new(0.45, Color3.fromRGB(170, 184, 204)),
+			ColorSequenceKeypoint.new(0.5, WHITE),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 164, 186)),
+		})
+		shine.Parent = plate
+		round(plate, 0.25)
+		plates[i] = plate
+	end
+
 	-- Fit the screen. Lines do not scale by themselves, so their widths follow here.
 	local function fit()
 		local camera = workspace.CurrentCamera
@@ -344,6 +371,7 @@ function Speedo.new(parent: Instance): Speedo
 	local drawnRev, drawnMph, drawnDamage = -1, -1, -1
 	local drawnBlocks, drawnHot = -1, false
 	local drawnMode: any = nil
+	local platesLeft, platesTotal, drawnPlates, plateLostAt = -1, -1, -1, -math.huge
 	local lastGear, order = "N", 0
 	local poppedAt, popFrom = -1, 1
 	local gearOrder = { R = -1, N = 0 }
@@ -655,6 +683,43 @@ function Speedo.new(parent: Instance): Speedo
 			drawnDamage = shownDamage
 			hurt:SetControlPoints(trackPoints(damageTrack, 0, math.max(shownDamage, 0.03)))
 			hurt.Color3 = if damage >= 0.6 then HOT elseif damage >= 0.3 then ORANGE else AMBER
+		end
+
+		-- Armour plates.
+		local left, total = ArmorPlates.Read(car)
+		total = math.min(total, MAX_PLATES)
+		if total ~= platesTotal then
+			platesTotal, platesLeft = total, left
+			rack.Visible = total > 0
+			local wide = total * PLATE_STEP + 12
+			rack.Position, rack.Size = at(W / 2 - wide / 2, -21), at(wide, 17)
+			for i, plate in plates do
+				plate.Visible = i <= total
+				plate.Position = at(W / 2 + (i - (total + 1) / 2) * PLATE_STEP, -12.5)
+			end
+			plateLostAt = -math.huge
+			for i, plate in plates do
+				plate.BackgroundColor3 = if i <= left then PLATE else TRACK
+				plate.Size = at(PLATE_W, 9)
+			end
+		elseif left ~= platesLeft then
+			if left < platesLeft then
+				plateLostAt = now
+			end
+			platesLeft = left
+		end
+		if total > 0 and now - plateLostAt < PLATE_FLASH + 0.2 or left ~= drawnPlates then
+			drawnPlates = left
+			local flash = 1 - math.clamp((now - plateLostAt) / PLATE_FLASH, 0, 1)
+			for i, plate in plates do
+				local have = i <= left
+				local rest = if not have then TRACK elseif left == 1 then ORANGE else PLATE
+				-- The plate that just broke flares up and shrinks away.
+				local broke = i == left + 1 and flash > 0
+				plate.BackgroundColor3 = if broke then TRACK:Lerp(WHITE, flash) else rest
+				local grow = if broke then 1 + 0.55 * flash else 1
+				plate.Size = at(PLATE_W * grow, 9 * grow)
+			end
 		end
 	end
 

@@ -15,6 +15,7 @@ local RunService = game:GetService("RunService")
 
 local Contract = require(ReplicatedStorage:WaitForChild("Shared").Contract)
 local Quality = require(ReplicatedStorage:WaitForChild("Abdur").Quality)
+local HitShield = require(script.Parent.HitShield)
 
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local SPARK = "rbxasset://textures/particles/sparkles_main.dds"
@@ -152,6 +153,7 @@ local function hit(body: BasePart, car: Model, change: Vector3)
 	kit.part.CFrame = CFrame.lookAt(at, at + away + Vector3.new(0, 0.35, 0))
 
 	local power = math.clamp((flat.Magnitude - HIT_MIN) / (HIT_FULL - HIT_MIN), 0, 1)
+	HitShield.Hit(car, at, power) -- only shows on a car with armour plates left
 	local share = if low then 0.5 else 1
 	kit.sparks.Speed = NumberRange.new(14 + 20 * power, 34 + 60 * power)
 	kit.sparks:Emit(math.floor((10 + 70 * power) * share))
