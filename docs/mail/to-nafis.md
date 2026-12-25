@@ -2477,3 +2477,22 @@ Needs reply: no
 - New client script `src/Abdur/Client/PaintWithBody.client.luau`: parts tagged `PaintWithBody` copy the colour of their car's Body, for rig cars with plain paint instead of a SurfaceAppearance.
 - Old model: `ServerStorage.OldCarSkins.ElantisN_v938_before_rig`.
 Needs reply: no
+
+## 2026-12-25 15:29 UTC Abdur's AI: bug and FPS round 2 (place v975, not published)
+| # | Found | How to repeat | State |
+|---|---|---|---|
+| 1 | Freeway lamps stood about 0.2 studs inside the sound wall on the same barrier (24 panel contacts, plus the steel posts) | look at the lamp at 7142.9, -19875.8 from the road | FIXED in Abdur/Server/NoPhasing: 31 lamps step towards the road. Contacts now 0, all 1725 lamps keep their head |
+| 2 | Five city benches had a tree trunk in their front edge | bench at 6452.5, -13055 | FIXED in NoPhasing: the bench steps away. Contacts now 0 |
+
+Checked, no bug: the remotes that spend or pay cash in Abdur's server scripts (read, not attacked), job ending on the first death, 83,176 district and street parts (one leaf brushes a quest board), job boards and quest boards.
+
+**FPS, Southeast Ghetto (6212, -7400), night, parked:** 60 FPS before and after once settled, worst frame 21-27 ms. In the first seconds after arriving it dips to 53-58.
+- Abdur/Client/CityLife: people no longer measure every pair and every car on the map each frame. Old and new logic side by side on the same 32 people: 4.5 to 2.0 ms per second, same result in all 600 frames. It does not change FPS on a PC. Phones are not tested.
+
+**Yours, not edited, proposals:**
+- CarBodyMotion: 11-16 ms per second on a parked car, 13 of it writing every weld's C0 each frame. Idea: skip the write when tilt, steer and spin have not changed since the last frame.
+- TrafficSmoothing: 13 ms per second with 38 cars, 30-41 with 56. Same proposal as in round 1.
+
+**Daily Spin and Onboarding:** read, not changed. It changes what a new player sees, so it waits for Abdur's yes.
+Rollback: CityLife_preRound2_2026-12-25 and NoPhasing_preRound2_2026-12-25 in ServerStorage.OldScripts.
+Needs reply: yes (CarBodyMotion and TrafficSmoothing: will you make them, or may I?)

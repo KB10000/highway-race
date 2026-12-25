@@ -10,8 +10,19 @@ local CROWN_AIR = 0.05 -- space left between a crown and what it brushed
 
 type Tree = { crown: BasePart, trunk: BasePart?, model: Model?, gone: boolean }
 
-local counts: { [string]: number } =
-	{ shrunk = 0, trees = 0, lamps = 0, bridges = 0, carts = 0, cones = 0, raised = 0, pillars = 0, solid = 0 }
+local counts: { [string]: number } = {
+	shrunk = 0,
+	trees = 0,
+	lamps = 0,
+	bridges = 0,
+	carts = 0,
+	cones = 0,
+	raised = 0,
+	pillars = 0,
+	solid = 0,
+	benches = 0,
+	walls = 0,
+}
 
 local function visible(part: BasePart): boolean
 	return part.Transparency < 0.95
@@ -345,6 +356,45 @@ for _, cart in if life then life:GetChildren() else {} do
 	end
 end
 
+-- 4b. Benches whose front edge touched a tree trunk (too little for step 2 to fell the tree): a small
+-- step away from it. Exact shapes, and only where the new place is free as well.
+for _, bench in if life then life:GetChildren() else {} do
+	local legs = bench:IsA("Model") and bench.Name == "Bench" and bench:FindFirstChild("Legs")
+	if not legs or not legs:IsA("BasePart") then
+		continue
+	end
+	local function touched(): BasePart?
+		for _, part in bench:GetChildren() do
+			if part:IsA("BasePart") then
+				for _, q in workspace:GetPartsInPart(part, nearby) do
+					local top = q.Position.Y + q.Size.Y / 2
+					if visible(q) and not q:IsDescendantOf(bench) and top > legs.Position.Y - legs.Size.Y / 2 + 0.7 then
+						return q
+					end
+				end
+			end
+		end
+		return nil
+	end
+	local hit = touched()
+	if hit and hit.Name == "Trunk" then
+		local home = (bench :: Model):GetPivot()
+		local across = legs.CFrame.LookVector * Vector3.new(1, 0, 1)
+		across *= if (legs.Position - hit.Position):Dot(across) < 0 then -1 else 1
+		for step = 1, 10 do
+			(bench :: Model):PivotTo(home + across * step * 0.1)
+			if not touched() then
+				break
+			end
+		end
+		if touched() then
+			(bench :: Model):PivotTo(home)
+		else
+			counts.benches += 1
+		end
+	end
+end
+
 -- 5. Freeway lamps: on a bridge they were sunk into its side wall, now they stand on top of it. One
 -- whose post went through another road's deck goes.
 local interchanges = nafis:FindFirstChild("Interchanges")
@@ -398,6 +448,47 @@ if interchanges and freeway then
 			end
 		end
 	end
+end
+
+-- 5b. Those lamps where a sound wall stands on the same barrier: their posts were a little inside the
+-- panel. They step towards the road until they are clear of it.
+local soundWalls = abdur:FindFirstChild("SoundWalls")
+if soundWalls and freeway then
+	local lampParts = OverlapParams.new()
+	lampParts.FilterType = Enum.RaycastFilterType.Include
+	lampParts.FilterDescendantsInstances = { freeway }
+	local moved: { [BasePart]: boolean } = {}
+	each(soundWalls, function(panel)
+		if not panel:IsA("BasePart") then
+			return
+		end
+		for _ = 1, 8 do
+			local again = false
+			for _, post in workspace:GetPartsInPart(panel, lampParts) do
+				if post.Name ~= "LampPole" then
+					continue
+				end
+				local side = panel.CFrame:PointToObjectSpace(post.Position).X
+				local push = panel.CFrame.RightVector * (if side < 0 then -0.1 else 0.1)
+				for _, part in (post.Parent :: Instance):GetChildren() do
+					if part:IsA("BasePart") and (part == post or part.Name == "LampHead") then
+						local off = (part.Position - post.Position) * Vector3.new(1, 0, 1)
+						if part == post or off.Magnitude < 4 then
+							part.CFrame += push
+						end
+					end
+				end
+				if not moved[post] then
+					moved[post] = true
+					counts.walls += 1
+				end
+				again = true
+			end
+			if not again then
+				break
+			end
+		end
+	end)
 end
 
 -- Upright solid things (lamp posts, trunks, walls, piers) meet a car at the body you see. In the

@@ -934,12 +934,21 @@ local PERSONAL_SPACE = 2.6 -- studs between two people (middle to middle)
 local PASS_SPEED = 4 -- studs/s they swerve past each other
 
 -- Nor through each other: two people about to touch swerve to their own right.
+local spots: { Vector3 } = {} -- where everyone stands this frame (read once, not once per pair)
 local function keepApart(dt: number)
+	table.clear(spots)
+	for i, ped in peds do
+		spots[i] = ped.root.Position
+	end
 	for i, a in peds do
-		local at = a.root.Position
+		local at = spots[i]
 		for j = i + 1, #peds do
+			local other = spots[j]
+			if math.abs(at.X - other.X) >= PERSONAL_SPACE or math.abs(at.Z - other.Z) >= PERSONAL_SPACE then
+				continue -- (almost every pair)
+			end
 			local b = peds[j]
-			local offset = at - b.root.Position
+			local offset = at - other
 			local flat = Vector3.new(offset.X, 0, offset.Z)
 			local distance = flat.Magnitude
 			if
@@ -956,24 +965,43 @@ local function keepApart(dt: number)
 			a.root.CFrame += push + (if a.state == "walking" or a.state == "crossing" then swerve else Vector3.zero)
 			b.root.CFrame -= push + (if b.state == "walking" or b.state == "crossing" then swerve else Vector3.zero)
 			at = a.root.Position
+			spots[j] = b.root.Position
 		end
 	end
 end
 
 local function keepClearOfCars(dt: number)
-	local boxes = CarBoxes.List()
+	-- Only the cars within 60 studs of the patch the people stand on (the check below is 60 studs too).
+	local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
+	for _, ped in peds do
+		local at = ped.root.Position
+		minX, maxX = math.min(minX, at.X), math.max(maxX, at.X)
+		minZ, maxZ = math.min(minZ, at.Z), math.max(maxZ, at.Z)
+	end
+	local boxes: { CarBoxes.Box } = {}
+	for _, box in CarBoxes.List() do
+		local at = box.position
+		if at.X > minX - 60 and at.X < maxX + 60 and at.Z > minZ - 60 and at.Z < maxZ + 60 then
+			table.insert(boxes, box)
+		end
+	end
 	local own = Contract.GetPlayerCar(player)
 	local now = os.clock()
 	for _, ped in peds do
 		local position = ped.root.Position
-		local goal = (cornerPosition(ped.to) - position) * Vector3.new(1, 0, 1)
-		goal = if goal.Magnitude > 0.1 then goal.Unit else Vector3.xAxis
+		local toGoal: Vector3? = nil -- worked out only when a car is near
 		local moving = ped.state == "walking" or ped.state == "crossing"
 		local hold = false
 		for _, box in boxes do
 			local dx, dz = position.X - box.position.X, position.Z - box.position.Z
 			if dx * dx + dz * dz > 3600 or math.abs(position.Y - box.position.Y) > 9 then
 				continue
+			end
+			local goal = toGoal
+			if not goal then
+				local flat = (cornerPosition(ped.to) - position) * Vector3.new(1, 0, 1)
+				goal = if flat.Magnitude > 0.1 then flat.Unit else Vector3.xAxis
+				toGoal = goal
 			end
 			local out, way = CarBoxes.WayOut(position, BODY_RADIUS, box)
 			if out then
