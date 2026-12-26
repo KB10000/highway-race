@@ -24,8 +24,10 @@ local KERB = 0.6 -- sidewalk height above the road
 local CHUNK = 1000
 local M = Enum.Material
 
-local ASPHALT = Color3.fromRGB(52, 52, 56)
-local LANE_ASPHALT = Color3.fromRGB(64, 62, 60)
+-- the freeways' and the beltway's one road colour (Abdur 2026-12-26; tools/roblox/BuildInterchanges)
+local ASPHALT = Color3.fromRGB(31, 30, 30)
+local ASPHALT_VARIANT = "HighwayAsphalt"
+local LANE_ASPHALT = ASPHALT
 local SIDEWALK = Color3.fromRGB(178, 174, 166)
 local WHITE = Color3.fromRGB(232, 232, 226)
 local YELLOW = Color3.fromRGB(230, 180, 40)
@@ -67,6 +69,9 @@ local function part(
 	p.CFrame = cf
 	p.Color = color
 	p.Material = material
+	if material == Enum.Material.Asphalt then
+		p.MaterialVariant = ASPHALT_VARIANT
+	end
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	if not solid then

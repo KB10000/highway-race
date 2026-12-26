@@ -90,6 +90,9 @@ function FreewayLamps.Build(): string
 		return false
 	end
 
+	local near = OverlapParams.new()
+	near.FilterType = Enum.RaycastFilterType.Include
+	near.FilterDescendantsInstances = { interchanges }
 	local heads: { BasePart } = {}
 	for _, model in interchanges:GetChildren() do
 		-- road decks in build order (they run along the road)
@@ -119,6 +122,14 @@ function FreewayLamps.Build(): string
 			local beyond = (cf * CFrame.new(side * (deck.Size.X / 2 + 3), deck.Size.Y / 2, 0)).Position
 			local hit = workspace:Raycast(beyond + Vector3.new(0, 3, 0), Vector3.new(0, -6, 0))
 			local paved = hit ~= nil and hit.Instance ~= deck and ROAD_NAMES[hit.Instance.Name] == true
+			if not paved then -- the ray stops at painted lines: look for another road's deck round the foot itself
+				for _, q in workspace:GetPartBoundsInBox(CFrame.new(edge.Position), Vector3.new(3, 1.5, 3), near) do
+					if ROAD_NAMES[q.Name] and q.Parent ~= deck.Parent then
+						paved = true
+						break
+					end
+				end
+			end
 			if paved or nearJunction(edge.Position) then
 				since = SPACING - 20 -- try again just past it
 				continue

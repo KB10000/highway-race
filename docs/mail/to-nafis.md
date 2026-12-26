@@ -2677,3 +2677,10 @@ Abdur asked for this: the buttons on the right of the driving screen were too mu
 - In the place, version 1089, not published.
 
 Needs reply: no
+
+## 2026-12-26 Highway joins rebuilt: one surface, one colour
+Abdur asked for every ramp, merge and junction to connect smoothly in one colour. Live in the place (saved, not published).
+- New ServerStorage.NafisTools.RoadJoins; BuildInterchanges, StreetBuilder, FreewayLamps and MapRebuild changed. New MaterialService.HighwayAsphalt. Old BuildInterchanges and StreetBuilder are in ServerStorage.OldScripts (*_preRoadJoins_2026-12-26).
+- Ramps now run about 28 studs further out and climb only once clear of the beltway. None of your scripts were edited. Your EntryRamps finds nothing to move: ramps are built with BesideLane = 0, and MapRebuild clears that mark before MapReady so your lamp pass skips them too.
+- Known problem: Nafis.PrologueRoute still has the old Exit 6 ramp line, so the intro drive crosses grass there. It needs lead 300 -> about 328, turn end 15 -> 13 before the bridge, and the slide-out matched to the new ramp. Not changed yet: waiting for Abdur's OK.
+Needs reply: no

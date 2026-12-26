@@ -389,6 +389,13 @@ function MapRebuild.Start()
 			)}, Map {countParts(nafis and nafis:FindFirstChild("Map"))}`
 		)
 		abdur:SetAttribute("CityDoors", doors)
+		-- The ramps are built beside the lane, so Nafis's EntryRamps left them where they are; without this
+		-- mark its second pass leaves their street lamps standing too (else they move into the lane).
+		for _, ramp in if interchanges then interchanges:GetChildren() else {} do
+			if ramp:GetAttribute("BesideLane") == 0 then
+				ramp:SetAttribute("BesideLane", nil)
+			end
+		end
 		abdur:SetAttribute("MapReady", true)
 	end)
 end
