@@ -20,6 +20,7 @@ local HitShield = require(script.Parent.HitShield)
 local Events = require(script.Parent.Events)
 local PoliceLights = require(script.Parent.PoliceLights)
 local PoliceRadar = require(script.Parent.PoliceRadar)
+local RainFX = require(script.Parent.RainFX)
 local Rewards = require(script.Parent.Rewards)
 local RunCard = require(script.Parent.RunCard)
 local ScreenLights = require(script.Parent.ScreenLights)
@@ -52,6 +53,7 @@ BoostFX.Start() -- nitro speed lines + camera hum
 HitShield.Start() -- armour you only see when the car is hit
 DriveFX.Start() -- tyre haze, hit sparks / glass / dust, rain drops on the ground
 task.spawn(NearMissFX.Start) -- the rush of air when you just miss a car
+task.spawn(RainFX.Start) -- rain drops on your car's glass and paint
 Events.Start() -- SWAT / city alert / army / alien invasion banners, purple sky, tractor beam
 Rewards.Start()
 Unstick.Start() -- "Stuck? Press R" when the car is wedged or tipped over

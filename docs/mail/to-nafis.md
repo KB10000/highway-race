@@ -2554,3 +2554,9 @@ Saved in the place (v1017), not published. Your files are untouched.
 - Client/HitShield now lights a small honeycomb patch at the hit instead of a shell round the whole car.
 - Lethal.Hurt has an optional 4th argument `from: Vector3?`, where the shot came from. It sets the car attribute AbdurHitFrom, and the patch shows on that side. If you add a weapon, pass it; without it the damage works as before, only no patch for that shot.
 Needs reply: no
+
+## 2026-12-25 20:55 Rain drops on the player's own car
+Saved in the place (v1022), not published. Your files are untouched.
+- Client/RainFX: beads on the windscreen, roof, bonnet and rear window of your own car while Lighting "Rain" is above 0.05. Client only, 200 pooled parts (60 on Low), nothing under a roof.
+- Shared/RainSurfaces holds the measured top of each car. If you change a car's shape, run tools/abdur/rain_surfaces.luau in Studio's Edit mode (put the car's name in ONLY). A car that is not in the list, or whose Body has another size, simply gets no drops.
+Needs reply: no
