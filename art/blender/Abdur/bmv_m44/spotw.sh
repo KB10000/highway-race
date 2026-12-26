@@ -1,0 +1,3 @@
+#!/bin/bash
+# one file, several spots, 3 across: ./spotw.sh blend prefix w spot...
+B=$1; P=$2; W=$3; shift 3; ./bl.sh spot.py $B compare/$P $W "$@" >/dev/null 2>&1; L=""; for q in "$@"; do L="$L compare/${P}_${q%%:*}.jpg"; done; ./bl.sh sheet.py compare/${P}_sheet.jpg 2 $W $L; rm -f $L

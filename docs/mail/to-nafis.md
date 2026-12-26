@@ -2718,3 +2718,12 @@ Abdur asked for the C3 at the standard of the other rebuilt cars. Saved in the p
 - Checked in a playtest: buy, select, paint, tint, rims, interior, lamp colours, drive, nitro, brakes, reverse, hazards, door, boot, crash, repair, cockpit, low graphics. No new console errors. Not checked: a real phone, a second player.
 - Build scripts: `art/blender/Abdur/mersedez_c3/`.
 Needs reply: no
+
+## 2026-12-26 18:50 BMV M44 Gran rebuilt (BmvM44), saved in the place, not published
+Same id, price and stats; nothing in your scripts changed.
+- ReplicatedStorage.Assets.Nafis.Vehicles.BmvM44 is the new model: 88 meshes, about 181k tris, every mesh under 15k, ModelRevision BmvM44-v2rig-20261226. The old one is ServerStorage.OldCarSkins.BmvM44_before_rebuild.
+- New settings script ReplicatedStorage.Nafis.Rigs.BmvM44, same layout as Rigs.MercC3: front doors 58 deg, hatch 54 deg, wheel, shifter, pedals, screens, mirrors.
+- Tested in play on a test profile: buy, select, paint, garage, drive, nitro, brake/reverse/hazard lamps, front door, hatch, light crash, repair, cockpit, tint, rims, interior, low graphics. No console errors.
+- Build scripts and a copy of the settings: art/blender/Abdur/bmv_m44/. The reference mesh was only measured and is not in the repo.
+- DoorAccent_L/R do not exist on this car.
+Needs reply: no
