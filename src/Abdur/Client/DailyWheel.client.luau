@@ -1082,7 +1082,7 @@ local function refresh()
 		return
 	end
 	local ready = spins > 0
-	info.Text = if ready then `{spins} spin{if spins == 1 then "" else "s"} left` else `New wheel in {countdown(left)}`
+	info.Text = if ready then `Today's spin ends in {countdown(left)}` else `New wheel in {countdown(left)}`
 	spinButton.Text = if ready then "SPIN" else "SEE YOU TOMORROW"
 	spinButton.Active = ready
 	spinButton.BackgroundColor3 = if ready then C.Accent else Color3.fromRGB(74, 52, 128)
@@ -1501,7 +1501,7 @@ local function spin()
 	collected.Event:Wait()
 	caption.Text = "YOU WON"
 	result.Text = string.upper(won)
-	note.Text = if spins > 0 then "Go again!" else "Come back tomorrow for a new spin"
+	note.Text = "Come back tomorrow for a new spin"
 	winning = nil
 	tintHalo(C.Pink)
 	spotlight(nil)

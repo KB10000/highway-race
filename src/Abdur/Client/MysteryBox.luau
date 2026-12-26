@@ -34,6 +34,7 @@ local UiKit = require(script.Parent.UiKit)
 local CrateModel = require(script.Parent.CrateModel)
 local BoxStage = require(script.Parent.BoxStage)
 local ChestFlow = require(script.Parent.ChestFlow)
+local ChestReroll = require(script.Parent.ChestReroll)
 
 local Colors = UiKit.Colors
 local TOGGLE_KEY = Enum.KeyCode.B
@@ -1263,6 +1264,8 @@ function MysteryBox.Start()
 		ZIndex = 32,
 	})
 	revealHint.Parent = reveal
+	-- Swap the prize for another one from the same chest (Robux; Client/ChestReroll).
+	local reroll = ChestReroll.new(gui, reveal, collect, again, compact, rankColor)
 	local flash = frame({
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = Color3.new(0, 0, 0),
@@ -2615,6 +2618,9 @@ function MysteryBox.Start()
 		-- The camera films the prize up close first; then the name, the buttons and the win sting
 		-- all land together on the full view.
 		local parts = { revealRank, revealFoot, revealCard, collect, again, revealHint } :: { GuiObject }
+		if reroll.Offer((result :: any).reroll, win.carName) then
+			table.insert(parts, reroll.Button)
+		end
 		for _, item in parts do
 			item.Visible = false
 		end
@@ -2931,7 +2937,11 @@ function MysteryBox.Start()
 			return
 		end
 		status.Text = ""
+		MysteryBox._play(outcome, boxId)
+	end
 
+	-- The show for a result the server gave: an opening or a reroll.
+	function MysteryBox._play(outcome: Names.BoxResult, boxId: string)
 		spinToken += 1
 		local token = spinToken
 		pendingOutcome = outcome
@@ -2971,7 +2981,26 @@ function MysteryBox.Start()
 		panel.Visible = open
 	end
 
+	reroll.Send = function(boxId: string): any
+		return boxRemote():InvokeServer(boxAction("Reroll"), boxId)
+	end
+	reroll.Won = function(result: any, boxId: string)
+		if result.state then
+			state = result.state
+			drawBoxes()
+			drawOdds()
+		end
+		revealShow += 1 -- the old reveal may still be landing
+		reveal.Visible = false
+		closeStage()
+		shakeUntil = 0
+		flash.BackgroundTransparency = 1
+		MysteryBox._play(result, boxId)
+	end
 	local function closeReveal()
+		if reroll.Busy() then
+			return
+		end
 		reveal.Visible = false
 		closeStage()
 		shakeUntil = 0
@@ -2990,6 +3019,9 @@ function MysteryBox.Start()
 		end
 	end)
 	again.Activated:Connect(function()
+		if reroll.Busy() then
+			return
+		end
 		closeReveal()
 		review(selected)
 	end)
@@ -2999,6 +3031,8 @@ function MysteryBox.Start()
 		end
 		if skipSpin and ownsSkip and (input.KeyCode == Enum.KeyCode.Space or input.KeyCode == Enum.KeyCode.Return) then
 			trySkip()
+		elseif reroll.Busy() then
+			return
 		elseif reveal.Visible and input.KeyCode == Enum.KeyCode.Return then
 			closeReveal()
 		elseif reveal.Visible and input.KeyCode == Enum.KeyCode.R then

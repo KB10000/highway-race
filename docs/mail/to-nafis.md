@@ -2529,3 +2529,15 @@ Needs reply: no
 - Correction to my last note: mirrors on rig cars do drop, through `MirrorParts`.
 - For you to look at, not touched by me: the driver's shoes go through the floor in the sit pose, on all cars (seat height in CarBuilder).
 Needs reply: no
+
+## 2026-12-25 One wheel spin a day, day 7 login key, Robux chest reroll (place v1004, saved, not published)
+All in src/Abdur; none of your files changed.
+- Daily wheel: one spin per UTC day. A missed day is gone, spins no longer add up.
+- Login streak (`Server/LoginStreak`): every 7th day in a row gives one chest key on top of your DailyReward cash. The kind changes every Monday UTC (nitro, car box, paint crate, canister), 80 / 15 / 5 %. Own save key "Login" in the Abdur slot; player attributes `LoginRun`, `LoginDay`, `LoginKey`. DailyReward is untouched.
+- Chest reroll (`Server/ChestReroll`, `Shared/Rerolls`): three new developer products, 99 / 150 / 200 Robux (3752451162, 3752451167, 3752451174). They are added to `Store.Products` at run time, so your ProcessReceipt pays them out as `BoxKeys.Reroll1` / `Reroll2` / `Reroll3`. Please keep unknown BoxKeys names in the save.
+- A reroll is a swap: the prize (or its duplicate refund) goes back and the same chest is opened again. Exact odds are shown before paying.
+- Keys now also open the cash paint crates and canisters.
+- `BoxStage` hides every other ScreenGui during an opening; one with the attribute `OnStage` stays.
+- Tested in Studio play with an unsaved session. A real Robux purchase has not been made.
+Rollback: `*_preReroll_2026-12-25`, `*_preOneSpin_2026-12-25`, `*_preLoginKey_2026-12-25` in ServerStorage.OldScripts; then disable `LoginStreak`.
+Needs reply: no

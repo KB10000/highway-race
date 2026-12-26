@@ -18,6 +18,7 @@ local CarConfig = require(ReplicatedStorage:WaitForChild("Nafis"):WaitForChild("
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local BoxMath = require(AbdurShared.BoxMath)
 local BoxDraw = require(script.Parent.BoxDraw)
+local ChestReroll = require(script.Parent.ChestReroll)
 local Config = require(AbdurShared.Config)
 local Names = require(AbdurShared.Names)
 local Progression = require(script.Parent.Progression)
@@ -138,6 +139,14 @@ local function ticketTable(
 	return BoxMath.drawTable(boxConfig, box, pool, owned, pity, false, ExoticConfig.Rank)
 end
 
+local function outcomeName(id: string, owned: { [string]: boolean }): string
+	local label = carName(id)
+	if owned[id] then
+		return label .. " (+" .. BoxMath.duplicateRefund(boxConfig, CarConfig.Vehicles[id].Price) .. " cash)"
+	end
+	return label
+end
+
 local function state(player: Player, alreadyAllowed: boolean?): any
 	local restricted = not alreadyAllowed and BoxDraw.restricted(player)
 	local loaded = pityOf(player)
@@ -147,12 +156,7 @@ local function state(player: Player, alreadyAllowed: boolean?): any
 	if not restricted then
 		local pool, owned, exoticLive = poolFor(player)
 		local function outcome(id: string): string
-			local label = carName(id)
-			if owned[id] then
-				local refund = BoxMath.duplicateRefund(boxConfig, CarConfig.Vehicles[id].Price)
-				return label .. " (+" .. refund .. " cash)"
-			end
-			return label
+			return outcomeName(id, owned)
 		end
 		for _, box in boxConfig.Boxes do
 			local draw = ticketTable(box, pool, owned, pity, exoticLive)
@@ -175,7 +179,29 @@ local function state(player: Player, alreadyAllowed: boolean?): any
 	}
 end
 
-local function open(player: Player, boxId: any): any
+-- What the reveal screen offers for the car just won: the same spin again, without that car.
+-- The special cars are never handed back.
+local function offerReroll(
+	player: Player,
+	box: BoxMath.Box,
+	id: string,
+	rank: string,
+	refund: number,
+	pity: BoxMath.Pity
+): any
+	if rank == ExoticConfig.Rank then
+		ChestReroll.Clear(player)
+		return nil
+	end
+	local pool, owned, exoticLive = poolFor(player)
+	local draw = ticketTable(box, ChestReroll.Without(pool, id), owned, pity, exoticLive)
+	return ChestReroll.Offer(player, "Car", box.Id, id, refund, pity, draw, function(item: string): string
+		return outcomeName(item, owned)
+	end)
+end
+
+-- Opens a box, or with `reroll` swaps the car just won from it (Server/ChestReroll).
+local function open(player: Player, boxId: any, reroll: boolean?): any
 	local box = if typeof(boxId) == "string" then BoxMath.findBox(boxConfig, boxId) else nil
 	if not box then
 		return { ok = false, message = "Pick a box" }
@@ -190,21 +216,45 @@ local function open(player: Player, boxId: any): any
 			return { ok = false, message = "Still loading, try again" }
 		end
 		local pool, owned, exoticLive = poolFor(player)
+		local offer: ChestReroll.Offer?, why: string? = nil, nil
+		if reroll then
+			offer, why = ChestReroll.Find(player, "Car", box.Id)
+			if not offer then
+				return { ok = false, message = why }
+			end
+			pity = offer.pity
+			pool = ChestReroll.Without(pool, offer.id)
+		end
 		local draw = ticketTable(box, pool, owned, pity, exoticLive)
+		if offer and ChestReroll.Changed(offer, draw) then
+			return {
+				ok = false,
+				message = "The chances changed. Look at them again first.",
+				reroll = offerReroll(player, box, offer.id, "", offer.refund, pity),
+			}
+		end
 		local choice = BoxMath.sample(draw, random)
 		if not choice then
 			return { ok = false, message = "All available rewards collected.", state = state(player, true) }
 		end
 		local id, rank = choice.id, choice.rank
 		local paid = BoxDraw.paid(box)
-		local hasKey = not preview and Contract.GetBoxKeys(player, box.Id) > 0
+		local hasKey = not preview and not offer and Contract.GetBoxKeys(player, box.Id) > 0
 		local duplicate = owned[id] == true or id == ALL_EXOTICS
-		if paid and (preview or duplicate or not BoxDraw.canRedeem(player, boxConfig, box, choice)) then
+		if paid and (preview or duplicate or not (offer or BoxDraw.canRedeem(player, boxConfig, box, choice))) then
 			return { ok = false, message = "This case requires its own purchased key.", state = state(player, true) }
 		end
-		local spend = not preview and not hasKey
+		local spend = not preview and not hasKey and not offer
 		if spend and (paid or not Contract.SpendCash(player, box.Price)) then
 			return { ok = false, message = "Not enough cash", state = state(player, true) }
+		end
+		if offer then
+			-- The old prize goes back first. Nothing yields from here to the debit below.
+			if not ChestReroll.TakeCash(player, offer) then
+				return { ok = false, message = "You already spent the cash from this prize. Your reroll was kept." }
+			elseif offer.refund <= 0 and not ChestReroll.TakeCar(player, offer.id) then
+				return { ok = false, message = "You are using that car now. Your reroll was kept." }
+			end
 		end
 		local win = card(id, rank)
 		local refund = 0
@@ -224,16 +274,24 @@ local function open(player: Player, boxId: any): any
 			if not granted then
 				if spend then
 					Contract.AwardCash(player, box.Price)
+				elseif offer then
+					ChestReroll.GiveCash(player, offer)
+					if offer.refund <= 0 then
+						Contract.GrantCar(player, offer.id, "MysteryBox")
+					end
 				end
-				return { ok = false, message = "Could not grant this car. Nothing was charged.", state = state(
-					player,
-					true
-				) }
+				return {
+					ok = false,
+					message = "Could not grant this car. Nothing was charged.",
+					state = state(player, true),
+				}
 			end
 			if not paid then
 				Progression.SetBoxPity(player, BoxMath.nextPity(boxConfig, pity, rank, box.Id))
 			end
-			if hasKey then
+			if offer then
+				assert(BoxDraw.commit(player, offer.token), "Reroll state changed during grant")
+			elseif hasKey then
 				-- The garage and key count share the same PlayerData snapshot.
 				-- No yield occurs between validation, GrantCar and the debit.
 				assert(BoxDraw.commit(player, box.Id), "Box key state changed during grant")
@@ -253,6 +311,7 @@ local function open(player: Player, boxId: any): any
 			duplicate = duplicate,
 			refund = refund,
 			preview = preview,
+			reroll = if preview then nil else offerReroll(player, box, id, rank, refund, pity),
 			state = state(player, true),
 		}
 	end)
@@ -265,6 +324,9 @@ function MysteryBox.Start()
 		end
 		if action == "Open" then
 			return open(player, boxId)
+		end
+		if action == "Reroll" then
+			return open(player, boxId, true)
 		end
 		return nil
 	end

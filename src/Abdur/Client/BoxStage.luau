@@ -894,10 +894,10 @@ function BoxStage.Open(ownGui: ScreenGui, chest: Model, setLid: (number) -> ())
 	-- Screen: hide every other gui, take the camera, keep both to give back.
 	local hidden: { ScreenGui } = {}
 	local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
-	-- Every frame, because several HUD parts switch themselves back on.
+	-- Every frame, because several HUD parts switch themselves back on. OnStage: part of the show (the reroll sheet).
 	local function hideOthers()
 		for _, g in if playerGui then playerGui:GetChildren() else {} do
-			if g:IsA("ScreenGui") and g ~= ownGui and g.Enabled then
+			if g:IsA("ScreenGui") and g ~= ownGui and g.Enabled and not g:GetAttribute("OnStage") then
 				g.Enabled = false
 				if not table.find(hidden, g) then
 					table.insert(hidden, g)

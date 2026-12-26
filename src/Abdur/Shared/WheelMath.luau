@@ -3,14 +3,15 @@
 -- where, which slice a spin lands on and how much cash a cash slice pays. The layout comes
 -- from the UTC day number, so every server and every player sees the same wheel, and it
 -- changes at 00:00 UTC.
--- Cash slices (CASH, BIG CASH, JACKPOT) don't show an amount: Server/DailyWheel rolls a
--- random one in the slice's range when the wheel lands on it (2026-12-22). 62 % of spins are
--- cash and the average payout per spin is about $14K, the same as the old 12-slice wheel.
+-- Cash slices (CASH, BONUS, BIG CASH, JACKPOT) don't show an amount: Server/DailyWheel rolls a
+-- random one in the slice's range when the wheel lands on it (2026-12-22). 72 % of spins are
+-- cash and the average payout per spin is $16K. BONUS took the place of "+1 SPIN" when the wheel
+-- became one spin a day (2026-12-25); a day's average is the same as with the extra spins.
 
 local WheelMath = {}
 
 export type Slice = {
-	kind: string, -- "Cash" | "Spin" | "Paint" | "Nitro" | "Key"
+	kind: string, -- "Cash" | "Paint" | "Nitro" | "Key"
 	icon: string, -- the picture Client/DailyWheel draws on it
 	min: number?, -- Cash: smallest, largest and step of the random amount
 	max: number?,
@@ -52,7 +53,16 @@ local SLICES: { Slice } = {
 		weight = 2,
 		color = { 255, 45, 125 },
 	},
-	{ kind = "Spin", icon = "Spin", label = "+1 SPIN", weight = 10, color = { 255, 104, 40 } },
+	{
+		kind = "Cash",
+		icon = "Cash",
+		min = 10000,
+		max = 25000,
+		step = 500,
+		label = "BONUS",
+		weight = 10,
+		color = { 255, 104, 40 },
+	},
 	{ kind = "Paint", icon = "Paint", label = "PAINT", weight = 8, color = { 24, 190, 235 } },
 	{ kind = "Nitro", icon = "Nitro", label = "NITRO", weight = 8, color = { 40, 110, 255 } },
 	{ kind = "Key", icon = "Key", box = "Standard", label = "STREET", weight = 9, color = { 140, 70, 255 } },

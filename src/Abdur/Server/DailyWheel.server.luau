@@ -1,12 +1,13 @@
 --!strict
--- Daily prize wheel (Abdur 2026-12-18): one free spin per UTC day, shown on the loading
--- screen. Today's wheel (Shared/WheelMath) is mostly cash, plus Street / Midnight Box keys,
--- a paint, a nitro and "+1 SPIN". The server picks the slice and grants it; the client only
--- animates the wheel to the slice it is told.
+-- Daily prize wheel (Abdur 2026-12-18): exactly one spin per UTC day. A day that is
+-- missed is gone: nothing carries over (Abdur 2026-12-25). Today's wheel (Shared/WheelMath) is
+-- mostly cash, plus Street / Midnight Box keys, a paint and a nitro. The
+-- server picks the slice and grants it; the client only animates the wheel to the slice it is told.
 -- RemoteFunction ReplicatedStorage.Abdur.Remotes.Abdur_DailyWheel:
 --   ("Get")  -> { slices, spins, secondsLeft }   (slices = nil until the save has loaded)
 --   ("Spin") -> { ok, index, text, spins, secondsLeft } | { ok = false, message }
--- Saved in the Abdur slot (Progression "Wheel"): { day, freeUsed, extra }.
+-- Saved in the Abdur slot (Progression "Wheel"): { day, freeUsed }. An older save may still hold
+-- `extra` ("+1 SPIN"s won before 2026-12-25); it is ignored and dropped at the next spin.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -26,7 +27,7 @@ local random = Random.new()
 local busy: { [Player]: boolean } = {}
 local lastSpin: { [Player]: number } = {}
 
-type Saved = { day: number, freeUsed: boolean, extra: number }
+type Saved = { day: number, freeUsed: boolean }
 
 local function load(player: Player): Saved?
 	local raw = Progression.GetSaved(player, SAVE_KEY)
@@ -37,10 +38,9 @@ local function load(player: Player): Saved?
 	local saved: Saved = {
 		day = if typeof(raw.day) == "number" then raw.day else -1,
 		freeUsed = raw.freeUsed == true,
-		extra = if typeof(raw.extra) == "number" then math.max(0, math.floor(raw.extra)) else 0,
 	}
 	if saved.day ~= today then
-		-- New day: a fresh free spin. Won "+1 SPIN"s carry over.
+		-- New day: one fresh spin, however many days were missed.
 		saved.day = today
 		saved.freeUsed = false
 	end
@@ -48,18 +48,15 @@ local function load(player: Player): Saved?
 end
 
 local function spinsOf(saved: Saved): number
-	return (if saved.freeUsed then 0 else 1) + saved.extra
+	return if saved.freeUsed then 0 else 1
 end
 
 -- Gives the prize. Returns its text and, for cash, the amount rolled.
-local function grant(player: Player, slice: WheelMath.Slice, saved: Saved): (string, number?)
+local function grant(player: Player, slice: WheelMath.Slice): (string, number?)
 	if slice.kind == "Cash" then
 		local amount = WheelMath.rollCash(slice, random:NextNumber())
 		Contract.AwardCash(player, amount, "Wheel")
 		return `${amount} cash`, amount
-	elseif slice.kind == "Spin" then
-		saved.extra += 1
-		return "One more spin"
 	elseif slice.kind == "Key" then
 		local box = slice.box or "Standard"
 		Contract.GrantBoxKeys(player, box, 1)
@@ -105,15 +102,11 @@ local function spin(player: Player): { [string]: any }
 	lastSpin[player] = now
 	local result: { [string]: any } = { ok = false, message = "Something went wrong" }
 	local ok, err = pcall(function()
-		-- Use the spin first (free one before won ones), then roll and grant.
-		if not saved.freeUsed then
-			saved.freeUsed = true
-		else
-			saved.extra -= 1
-		end
+		-- Use the spin first, then roll and grant.
+		saved.freeUsed = true
 		local slices = WheelMath.layout(saved.day)
 		local index = WheelMath.pick(slices, random:NextNumber())
-		local text, amount = grant(player, slices[index], saved)
+		local text, amount = grant(player, slices[index])
 		Progression.SetSaved(player, SAVE_KEY, saved :: any)
 		result = {
 			ok = true,

@@ -187,7 +187,21 @@ function Rewards.Start()
 		waitForFirstDrive()
 		-- The big interactive WELCOME BACK screen (LoginBonus); the small card is the fallback
 		-- if it fails for any reason.
-		if pcall(LoginBonus.Show, amount, streak) then
+		-- LoginRun / LoginKey: Server/LoginStreak. LoginRun comes last, so both are there with it.
+		local asked = os.clock()
+		while player:GetAttribute("LoginRun") == nil and os.clock() - asked < 5 do
+			task.wait(0.1)
+		end
+		local run = player:GetAttribute("LoginRun")
+		local key = player:GetAttribute("LoginKey")
+		if
+			pcall(
+				LoginBonus.Show,
+				amount,
+				if typeof(run) == "number" then run else streak,
+				if typeof(key) == "string" then key else nil
+			)
+		then
 			return
 		end
 		cardTitle.Text = `DAILY REWARD +{UiKit.FormatCash(amount)}  ·  DAY {streak} STREAK`

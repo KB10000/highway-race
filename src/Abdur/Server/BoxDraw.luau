@@ -10,6 +10,7 @@ local BoxTiers = require(ReplicatedStorage.Abdur.BoxTiers)
 local Store = require(ReplicatedStorage.Nafis.Store)
 local PlayerData = require(game:GetService("ServerScriptService").Nafis.PlayerData)
 local Progression = require(script.Parent.Progression)
+local ChestReroll = require(script.Parent.ChestReroll)
 
 local BoxDraw = {}
 local active: { [Player]: boolean } = {}
@@ -115,6 +116,8 @@ end
 
 -- Both cosmetic systems share the same grant transaction. Stage cloned inventory
 -- first so a rejected save cannot mutate the live ownership table by reference.
+-- A key pays for any chest (cash chests too: login keys). With `offer` this is a Robux reroll:
+-- the old prize goes back and one bought reroll pays.
 function BoxDraw.cosmetic(
 	player: Player,
 	config: BoxMath.BoxConfig,
@@ -124,7 +127,8 @@ function BoxDraw.cosmetic(
 	slot: string,
 	preview: boolean,
 	card: (string, string) -> any,
-	announce: RemoteEvent
+	announce: RemoteEvent,
+	offer: ChestReroll.Offer?
 ): any
 	local choice = BoxMath.sample(draw, random)
 	if not choice then
@@ -132,24 +136,42 @@ function BoxDraw.cosmetic(
 	end
 	local paid = BoxDraw.paid(box)
 	local duplicate = saved.owned[choice.id] == true
-	if paid then
+	local debit: string? = nil -- the box key that pays
+	if offer then
+		debit = offer.token
+		if preview or (paid and duplicate) or (offer.refund <= 0 and not saved.owned[offer.id]) then
+			return { ok = false, message = "This prize can no longer be rerolled. Your reroll was kept." }
+		elseif not ChestReroll.TakeCash(player, offer) then
+			return { ok = false, message = "You already spent the cash from this prize. Your reroll was kept." }
+		end
+	elseif paid then
+		debit = box.Id
 		if preview or duplicate or not BoxDraw.canRedeem(player, config, box, choice) then
 			return { ok = false, message = "This case requires its own purchased key." }
 		end
+	elseif not preview and Contract.GetBoxKeys(player, box.Id) > 0 then
+		debit = box.Id
 	elseif not preview and not Contract.SpendCash(player, box.Price) then
 		return { ok = false, message = "Not enough cash" }
 	end
 	local staged = table.clone(saved)
 	staged.owned = table.clone(saved.owned)
+	if offer and offer.refund <= 0 then
+		staged.owned[offer.id] = nil
+	end
 	staged.owned[choice.id] = true
 	if not paid then
-		staged.pity = BoxMath.nextPity(config, saved.pity, choice.rank, box.Id)
+		staged.pity = BoxMath.nextPity(config, if offer then offer.pity else saved.pity, choice.rank, box.Id)
 	end
 	Progression.SetSaved(player, slot, staged)
-	if paid then
-		if not Progression.Flush(player) or not BoxDraw.commit(player, box.Id) then
+	if debit then
+		if not Progression.Flush(player) or not BoxDraw.commit(player, debit) then
 			Progression.SetSaved(player, slot, saved)
 			Progression.Flush(player)
+			if offer then
+				ChestReroll.GiveCash(player, offer)
+				return { ok = false, message = "Inventory save unavailable. Your prize and reroll were kept." }
+			end
 			return { ok = false, message = "Inventory save unavailable. Your key was kept." }
 		end
 	end

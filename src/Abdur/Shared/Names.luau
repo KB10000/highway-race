@@ -67,6 +67,7 @@ export type BoxResult = {
 	duplicate: boolean?,
 	refund: number?,
 	preview: boolean?,
+	reroll: any?, -- the Robux reroll on offer for this prize (Server/ChestReroll.Offer)
 	state: BoxState?,
 }
 

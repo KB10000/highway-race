@@ -19,6 +19,7 @@ local Contract = require(ReplicatedStorage.Shared.Contract)
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local BoxMath = require(AbdurShared.BoxMath)
 local BoxDraw = require(script.Parent.BoxDraw)
+local ChestReroll = require(script.Parent.ChestReroll)
 local Config = require(AbdurShared.Config)
 local WheelMath = require(AbdurShared.WheelMath)
 local Names = require(AbdurShared.Names)
@@ -267,7 +268,25 @@ local function equip(player: Player, id: any): { [string]: any }
 	return { ok = true, message = `{byId[id].Name} nitro on`, state = state(player) }
 end
 
-local function open(player: Player, crateId: any): { [string]: any }
+-- What the reveal screen offers for the prize `id` just won: the same spin again, without that prize.
+local function offerReroll(player: Player, crate: BoxMath.Box, id: string, refund: number, pity: BoxMath.Pity): any
+	local saved = load(player)
+	if not saved then
+		return nil
+	end
+	local rest = ChestReroll.Without(pool, id)
+	local draw = BoxMath.drawTable(crateConfig, crate, rest, saved.owned, pity, BoxDraw.paid(crate))
+	return ChestReroll.Offer(player, "Nitro", crate.Id, id, refund, pity, draw, function(item: string): string
+		local label = byId[item].Name
+		if saved.owned[item] then
+			label ..= " (+" .. math.floor(crate.Price * crateConfig.DuplicateRefund + 0.5) .. " cash)"
+		end
+		return label
+	end)
+end
+
+-- Opens a crate, or with `reroll` swaps the prize just won from it (Server/ChestReroll).
+local function open(player: Player, crateId: any, reroll: boolean?): { [string]: any }
 	local crate = if typeof(crateId) == "string" then BoxMath.findBox(crateConfig, crateId) else nil
 	if not crate then
 		return { ok = false, message = "Pick a case" }
@@ -280,9 +299,40 @@ local function open(player: Player, crateId: any): { [string]: any }
 		if not saved then
 			return { ok = false, message = "Still loading, try again" }
 		end
-		local draw = BoxMath.drawTable(crateConfig, crate, pool, saved.owned, saved.pity, BoxDraw.paid(crate))
-		local result =
-			BoxDraw.cosmetic(player, crateConfig, crate, draw, saved, SAVE_KEY, isPreview(), card, announceRemote)
+		local offer: ChestReroll.Offer?, why: string? = nil, nil
+		if reroll then
+			offer, why = ChestReroll.Find(player, "Nitro", crate.Id)
+			if not offer then
+				return { ok = false, message = why }
+			elseif saved.equipped == offer.id then
+				return { ok = false, message = "That nitro is on your car. Your reroll was kept." }
+			end
+		end
+		local pity = if offer then offer.pity else saved.pity
+		local from = if offer then ChestReroll.Without(pool, offer.id) else pool
+		local draw = BoxMath.drawTable(crateConfig, crate, from, saved.owned, pity, BoxDraw.paid(crate))
+		if offer and ChestReroll.Changed(offer, draw) then
+			return {
+				ok = false,
+				message = "The chances changed. Look at them again first.",
+				reroll = offerReroll(player, crate, offer.id, offer.refund, pity),
+			}
+		end
+		local result: any = BoxDraw.cosmetic(
+			player,
+			crateConfig,
+			crate,
+			draw,
+			saved,
+			SAVE_KEY,
+			isPreview(),
+			card,
+			announceRemote,
+			offer
+		)
+		if result.ok and not result.preview then
+			result.reroll = offerReroll(player, crate, result.card.carId, result.refund, pity)
+		end
 		result.state = state(player, true)
 		return result
 	end)
@@ -299,6 +349,8 @@ function NitroShop.Handle(player: Player, action: any, a: any): (boolean, any)
 		return true, equip(player, a)
 	elseif action == "NitroOpen" then
 		return true, open(player, a)
+	elseif action == "NitroReroll" then
+		return true, open(player, a, true)
 	end
 	return false, nil
 end

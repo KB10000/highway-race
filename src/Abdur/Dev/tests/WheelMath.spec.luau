@@ -29,8 +29,11 @@ for _, slice in slices do
 		average += slice.weight / 100 * ((slice.min :: number) + (slice.max :: number)) / 2
 	end
 end
+for _, slice in slices do
+	check(`{slice.label} is not an extra spin`, slice.kind == "Spin", false)
+end
 check("weights add up to 100", weight, 100)
-check("average cash per spin", average, 14250)
+check("average cash per spin", average, 16000)
 check("pick start", WheelMath.pick(slices, 0), 1)
 check("pick end", WheelMath.pick(slices, 0.999999), #slices)
 
