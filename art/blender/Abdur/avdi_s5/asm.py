@@ -70,7 +70,7 @@ if "seam" in A: exec(open(D+"/seamblend.py").read()); say("seamblend",*seamblend
 WHL=((-1.4125,.352),(1.4125,.352))
 for f in("detkit","details","front","rear","side","quarter","wheels","cabin","extras","bed","underlens","trimin","liner","unweave"):
     if os.path.exists(f"{D}/{f}.py") and "no"+f not in A: tag(f); exec(open(f"{D}/{f}.py").read()); tag(); f=="bed" and tidy_seam()
-seam_back(); keep_size()
+seam_back(); exec(open(D+"/plugs.py").read()); keep_size()
 tot=0
 for k,m in ms.items():
     if m.f: o_=m.obj(k,MT[k]); o_.data.attributes.new("tag","INT","FACE").data.foreach_set("value",m.t); tot+=m.ntri(); say(k,m.ntri())

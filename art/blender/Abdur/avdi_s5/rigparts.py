@@ -60,6 +60,14 @@ sheet("Interior","Interior",[side_,bot],lambda m:Vector((-m.x,1.75-m.y,.25)),mir
 sheet("Interior","Interior",[[(x*k,y,z) for x,y,z in bot] for k in (1,0)],lambda m:Vector((0,0,1)),mirror=True)
 sheet("Interior","Interior",[[(x,1.3200,z) for z in (.500,.985)] for x in (-.585,.585)],lambda m:Vector((0,1,0)))
 sheet("Chrome","Chrome",[[(x,y,z) for y,z in ((2.285,.6425),(2.330,.6470))] for x in (-.030,.030)],lambda m:Vector((0,0,1)))       # latch plate
+#---- boot opening: end cap of the pillar trim, wall down to the shelf, curtain at the corner
+for s_ in (1,-1):      # end cap in the pillar trim's own colour and shade
+    a_=[Vector((x*s_,y,z)) for x,y,z in ((.4785,1.857,1.0905),(.5060,1.850,1.0740),(.5345,1.843,1.0575))]; b_=[Vector((x*s_,y,z)) for x,y,z in ((.4950,1.878,1.0360),(.5200,1.882,1.0370),(.5450,1.886,1.0420))]; n_=Vector((-.30*s_,.45,.84)).normalized()
+    for k_ in (0,1):
+        for t_ in ((a_[k_],b_[k_],b_[k_+1]),(a_[k_],b_[k_+1],a_[k_+1])):
+            g_=(t_[1]-t_[0]).cross(t_[2]-t_[0]); NEW["Interior"][0].append([(q,n_) for q in (t_ if g_.dot(Vector((0,1,.6)))>0 else t_[::-1])])
+sheet("Trim","Trim",[[(.4910,1.33,1.2150),(.4860,1.47,1.1820),(.4890,1.615,1.1380),(.4920,1.755,1.0910),(.4925,1.860,1.0420),(.5000,1.906,1.0185)],[(.541,1.33,1.0500),(.541,1.47,1.0490),(.541,1.615,1.0455),(.535,1.755,1.0375),(.519,1.860,1.0240),(.512,1.906,1.0125)]],lambda m:Vector((-1,0,.4)),mirror=True)
+sheet("Trim","Trim",[[(.5000,1.906,1.0190),(.5480,1.908,1.0310),(.5715,1.910,1.0520)],[(.5050,1.902,.9850),(.5450,1.900,.9860),(.5700,1.905,.9865)]],lambda m:Vector((0,1,0)),mirror=True)
 #---- inside of the lid, a hair under its parts
 def tree(names):
     V=[];F=[]
@@ -69,9 +77,24 @@ def tree(names):
 HT=tree([n for n in NEW if n.startswith("Hatch") and n!="HatchLining"]); U=[-1,-.8,-.55,-.28,0,.28,.55,.8,1]; rows=[]
 def low(x,y): return min((h[0].z for h in (HT.ray_cast(Vector((x+a_,y+b_,.93)),Vector((0,0,1)),.4) for a_ in(-.008,0,.008) for b_ in(-.012,0,.012)) if h[0]),default=1.0)
 def back(x,z): return min((h[0].y for h in (HT.ray_cast(Vector((x+a_,1.95,z+b_)),Vector((0,1,0)),.5) for a_ in(-.008,0,.008) for b_ in(-.010,0,.010)) if h[0]),default=2.3)
-for y,w in ((1.978,.590),(2.02,.596),(2.06,.598),(2.10,.596),(2.145,.590)): rows.append([(u*w,y,min(low(u*w,y)-.008,1.02)) for u in U])
+for y,w in ((2.02,.596),(2.06,.598),(2.10,.596),(2.145,.590)): rows.append([(u*w,y,min(low(u*w,y)-.008,1.014)) for u in U])
 for z,w in ((.955,.575),(.905,.560),(.860,.545),(.800,.525),(.755,.500),(.710,.465),(.672,.420)): rows.append([(u*w,back(u*w,z)-.008,z) for u in U])
 sheet("HatchInner","Trim",rows,lambda m:Vector((0,-1,-.6)),sharp=50)
+#---- one-piece frame inside the lid, round the rear glass: hinge end, both sides, corners, foot
+BT=tree([n for n in NEW if not n.startswith("Hatch") and n not in("RearGlass","BrakeLight3")]); HL=tree([n for n in NEW if n in("Hatch","HatchDark","RearGlass")])
+def up(x,y): return min((h[0].z for h in (HL.ray_cast(Vector((x+a_,y+b_,.93)),Vector((0,0,1)),.5) for a_ in(-.006,0,.006) for b_ in(-.006,0,.006)) if h[0]),default=9)
+def dn(x,y): return max((h[0].z for h in (BT.ray_cast(Vector((x+a_,y+b_,up(x,y)+.004)),Vector((0,0,-1)),.6) for a_ in(-.005,0,.005) for b_ in(-.005,0,.005)) if h[0]),default=0)
+LF=[(.506,1.256,.536,1.256),(.4935,1.310,.543,1.305),(.4815,1.385,.549,1.383),(.4775,1.440,.553,1.455),(.489,1.500,.558,1.534),(.4935,1.600,.565,1.615),(.496,1.700,.567,1.697),(.498,1.778,.568,1.778),(.4985,1.820,.566,1.844),(.495,1.867,.561,1.885),(.490,1.893,.562,1.913),(.483,1.915,.578,1.942),(.472,1.932,.594,1.972),(.458,1.944,.596,2.030),(.436,1.955,.520,2.030),(.400,1.965,.430,2.030),(.340,1.976,.350,2.030),(.240,1.986,.245,2.030),(.120,1.991,.122,2.030),(0,1.993,0,2.030)]
+fr_=[]
+for i,(xi,yi,xo,yo) in enumerate(LF):
+    r=[]; foot=max(0,min(1,(yo-1.90)/.10))
+    for t in (0,.10,.30,.70,.90,1):
+        x,y=xi+(xo-xi)*t,yi+(yo-yi)*t; L=up(x,y); B=dn(x,y); g=max(L-B,0)
+        side=L-(.003 if t in(0,1) else min(.015,.5*g)); end=min(L-.003,1.0152)
+        z=side*(1-foot)+foot*((up(xi,yi)-.004)*(1-t)+end*t if t else side)
+        r.append((x,y,min(max(z,B+min(.005,.5*g)),L-min(.002,.4*g))))
+    fr_.append(r); print("LIDF",i,[round(q[2],3) for q in r],round(min(q[2]-dn(q[0],q[1]) for q in r),4))
+sheet("HatchInner","Trim",fr_,lambda m:Vector((0,-.2,-1)),mirror=True,sharp=40)
 sheet("HatchInner","Trim",[[(x,y,z) for y,z in ((2.300,.690),(2.300,.6545))] for x in (-.022,.022)],lambda m:Vector((0,-1,0)))
 #---- the window frame needs an inner face once the door is open
 for s_ in "LR":

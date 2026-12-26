@@ -13,6 +13,7 @@ local RunService = game:GetService("RunService")
 local Highway = require(ReplicatedStorage.Shared.Highway)
 local Quality = require(ReplicatedStorage.Abdur.Quality)
 local BrakeColour = require(ReplicatedStorage.Abdur.BrakeColour)
+local Rigs = require(ReplicatedStorage.Nafis.Rigs)
 
 local CarLamps = {}
 
@@ -98,10 +99,32 @@ local function emitter(parent: Attachment, colour: Color3, offset: number): Part
 	return new
 end
 
-local function lamps(body: BasePart, part: BasePart, out: number, colour: Color3, size: number, list: { Lamp })
+-- A car with a rig says where its lamps shine from (Beams, in the rig's space, driver's side given as +X).
+-- Lamps that sweep round the corner need it: the middle of their box is behind the glass.
+local function beamSpot(car: Model, body: BasePart, beam: string): Vector3?
+	local rig = Rigs.Get(car)
+	local data = rig and rig.Beams and rig.Beams[beam]
+	local shell = rig and rig.Anchor and car:FindFirstChild("Body", true)
+	if not data or not shell or not shell:IsA("BasePart") then
+		return nil
+	end
+	return body.CFrame:PointToObjectSpace(shell.CFrame * (data.At - rig.Anchor.At))
+end
+
+local function lamps(
+	body: BasePart,
+	part: BasePart,
+	out: number,
+	colour: Color3,
+	size: number,
+	list: { Lamp },
+	spot: Vector3?
+)
 	local middle, wide, long = box(body, part)
 	for _, side in { -1, 1 } do
-		local at = Vector3.new(middle.X + side * wide * 0.78, middle.Y, middle.Z + out * long * 0.3)
+		local at = if spot
+			then Vector3.new(side * math.abs(spot.X), spot.Y, spot.Z)
+			else Vector3.new(middle.X + side * wide * 0.78, middle.Y, middle.Z + out * long * 0.3)
 		local attachment = Instance.new("Attachment")
 		attachment.Name = "LampGlow"
 		attachment.Position = at
@@ -123,10 +146,10 @@ local function build(car: Model, body: BasePart): Glow
 		front = if box(body, tail).Z > 0 then -1 else 1
 	end
 	if head then
-		lamps(body, head, front, WHITE, 3.4, list)
+		lamps(body, head, front, WHITE, 3.4, list, beamSpot(car, body, "Low"))
 	end
 	if tail then
-		lamps(body, tail, -front, RED, 2.6, list)
+		lamps(body, tail, -front, RED, 2.6, list, beamSpot(car, body, "Brake"))
 	end
 	local glow: Glow = { car = car, body = body, lamps = list, used = false, front = front, rear = RED }
 	glows[car] = glow

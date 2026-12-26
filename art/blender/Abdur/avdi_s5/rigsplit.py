@@ -29,8 +29,9 @@ def where(o,t,b):
         return {"DoorCards":"DoorTrim_","Interior":"DoorInner_","Ambient":"AmbientDoor_","Accents":"DoorAccent_"}.get(o,"DoorDetail_" if SMALL.get(o,o)=="InteriorTrim" else "DoorDark_")+s
     if t=="d_boot" and o=="Amber": return "HatchSignal_"+s
     if t=="d_boot" and o=="Taillights": return "BrakeLight3" if cy<1.6 else "HatchLight" if cz>.862 else "HatchBrake"
+    if o=="Trim" and t=="p_trunk" and b[2][1]-b[2][0]<1e-4 and abs(cz-1.022)<1e-3: return None      # loose plates of plugs.py: the lid's inner frame closes that gap
     if t=="p_surB" or t in("p_hatchS","p_trunk","p_trunkP","p_tailI","p_tailIb","p_glassB","heating","d_boot"): return HM.get(o,"HatchDark")
-    if t=="mirrorin" and o=="Interior": return "HatchLining"      # trim along the foot of the rear glass
+    if t=="mirrorin" and o=="Interior": return None      # trim along the foot of the rear glass: the lid's inner frame (rigparts.py) does this now
     if t=="roofin" and w>.9 and b[1][0]>YL-.001: return "HatchLining"      # rear end of the roof lining sits on the lid
     if o=="Taillights" and t=="d_rear": return "RunningLights" if b[2][1]>.87 else "BrakeLights"
     if o=="Headlights" and t=="d_rear": return "ReverseLights"
