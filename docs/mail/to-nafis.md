@@ -2709,3 +2709,12 @@ Abdur looked at the map in Studio without pressing Play and still saw crossed li
 - StreetBuilder: lines give way at the four inner-ring corners, and crossing roads no longer share a height (they flickered).
 - Previous versions: `ServerStorage.OldScripts.*_preRailJoins_2026-12-26`.
 Needs reply: no
+
+## 2026-12-26 Mersedez C3 rebuilt (MercC3), live in the place
+Abdur asked for the C3 at the standard of the other rebuilt cars. Saved in the place (version 1126), not published. Your scripts, the car's stats, price and driving are unchanged.
+- **New model** `Assets.Nafis.Vehicles.MercC3`: 86 meshes, 172,160 triangles, `MercC3-v2rig-20261226`. Old car: `ServerStorage.OldCarSkins.MercC3_before_rebuild`.
+- **New settings** `ReplicatedStorage.Nafis.Rigs.MercC3`, same layout as NissonZed. Front doors, boot, steering wheel, pedals, lamps, mirrors and both screens work.
+- **Rear doors stay shut**: CarRig swings Door_L, Door_R and Hatch, so they are a fixed mesh `RearDoors`, as on the RS3.
+- Checked in a playtest: buy, select, paint, tint, rims, interior, lamp colours, drive, nitro, brakes, reverse, hazards, door, boot, crash, repair, cockpit, low graphics. No new console errors. Not checked: a real phone, a second player.
+- Build scripts: `art/blender/Abdur/mersedez_c3/`.
+Needs reply: no
