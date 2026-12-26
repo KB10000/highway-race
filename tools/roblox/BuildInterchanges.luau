@@ -176,7 +176,8 @@ local function mark(p: Part)
 end
 
 -- Places without barriers (junction pads), and points where connectors cross (no piers).
-local openZones: { { pos: Vector3, r: number } } = {}
+-- `out`: the zone only opens the side of the freeway its street comes from.
+local openZones: { { pos: Vector3, r: number, out: Vector3 } } = {}
 local crossings: { Vector3 } = {}
 
 local function flatDist(a: Vector3, b: Vector3): number
@@ -184,7 +185,7 @@ local function flatDist(a: Vector3, b: Vector3): number
 end
 local function inOpenZone(p: Vector3): boolean
 	for _, z in openZones do
-		if flatDist(p, z.pos) < z.r then
+		if flatDist(p, z.pos) < z.r and (p - z.pos):Dot(z.out) > -20 then
 			return true
 		end
 	end
@@ -750,22 +751,96 @@ for _, road in plan.roads do
 		})
 	end
 end
-for _, j in plan.junctions do
-	local freeway, other = nil, nil
-	for _, r in j.roads do
-		local road = plan.roads[r]
-		if road.kind == "freeway" then
-			freeway = road
-		elseif road.kind == "street" or road.kind == "lane" or road.kind == "city" then
-			other = road
+-- Where streets and lanes meet the freeways: one entry per street arm that really exists (a T has
+-- one, a crossing two), so the barrier and the edge line open only on that side, only as wide as
+-- the asphalt (Abdur 2026-12-26: they opened on both sides, a gap onto the grass behind every T).
+local streetMouths = {}
+do
+	local function distTo(road: any, x: number, a: number): (number, number, number)
+		local best, bx, ba = math.huge, x, a
+		for k = 1, #road.line - 1 do
+			local p, q = road.line[k], road.line[k + 1]
+			local dx, da = q[1] - p[1], q[2] - p[2]
+			local t = math.clamp(((x - p[1]) * dx + (a - p[2]) * da) / math.max(dx * dx + da * da, 1e-9), 0, 1)
+			local cx, ca = p[1] + dx * t, p[2] + da * t
+			local d = math.sqrt((cx - x) ^ 2 + (ca - a) ^ 2)
+			if d < best then
+				best, bx, ba = d, cx, ca
+			end
 		end
+		return best, bx, ba
 	end
-	if freeway and other then
-		-- the street's footprint along the freeway's edge grows as the crossing gets shallower
-		local sn = math.max(MapPlan.SinAt(freeway, other, j.x, j.a), 0.25)
-		local cs = math.sqrt(1 - sn * sn)
-		local r = other.width / 2 / sn + (ROAD_W / 2 + 1) * cs / sn + 12
-		table.insert(openZones, { pos = world(j.x, j.a, 0), r = math.sqrt(r * r + (ROAD_W / 2 + 1) ^ 2) })
+	for _, j in plan.junctions do
+		local freeways, others = {}, {}
+		for _, r in j.roads do
+			local road = plan.roads[r]
+			if road.kind == "freeway" then
+				table.insert(freeways, road)
+			elseif road.kind == "street" or road.kind == "lane" or road.kind == "city" then
+				table.insert(others, road)
+			end
+		end
+		for _, road in if #freeways > 0 then others else {} do
+			local line = road.line
+			local cum = { 0 }
+			local here, hereD = 0, math.huge
+			for k = 2, #line do
+				local p, q = line[k - 1], line[k]
+				local dx, da = q[1] - p[1], q[2] - p[2]
+				local len = math.sqrt(dx * dx + da * da)
+				cum[k] = cum[k - 1] + len
+				local t = math.clamp(((j.x - p[1]) * dx + (j.a - p[2]) * da) / math.max(len * len, 1e-9), 0, 1)
+				local d = math.sqrt((p[1] + dx * t - j.x) ^ 2 + (p[2] + da * t - j.a) ^ 2)
+				if d < hereD then
+					here, hereD = cum[k - 1] + len * t, d
+				end
+			end
+			local total = cum[#line]
+			local function at(d: number): (number, number)
+				d = if road.closed then d % total else d
+				local k = 1
+				while k < #line - 1 and cum[k + 1] < d do
+					k += 1
+				end
+				local t = (d - cum[k]) / math.max(cum[k + 1] - cum[k], 1e-9)
+				return line[k][1] + (line[k + 1][1] - line[k][1]) * t, line[k][2] + (line[k + 1][2] - line[k][2]) * t
+			end
+			local half = (if road.kind == "lane" then MapPlan.LaneRoad else MapPlan.StreetRoad) / 2
+			for _, freeway in freeways do
+				-- the arm starts where the street's line is nearest the freeway's
+				local mid, midD = here, math.huge
+				for d = here - 60, here + 60, 4 do
+					local x, a = at(d)
+					local off = distTo(freeway, x, a)
+					if off < midD then
+						mid, midD = d, off
+					end
+				end
+				for _, sign in { -1, 1 } do
+					local left = if road.closed then math.huge elseif sign > 0 then total - mid else mid
+					if left <= 40 then
+						continue
+					end
+					for d = 0, math.min(left, 300), 4 do
+						local x, a = at(mid + sign * d)
+						local off, fx, fa = distTo(freeway, x, a)
+						if off >= ROAD_W / 2 + 1 then
+							local sn = math.max(MapPlan.SinAt(freeway, road, x, a), 0.25)
+							local pos, foot = world(x, a, 0), world(fx, fa, 0)
+							table.insert(openZones, { pos = pos, r = half / sn + 5, out = (pos - foot).Unit })
+							break
+						end
+					end
+					for d = 0, 140, 20 do
+						if d + 20 <= left then
+							local x0, a0 = at(mid + sign * d)
+							local x1, a1 = at(mid + sign * (d + 20))
+							table.insert(streetMouths, { a = world(x0, a0, 0), b = world(x1, a1, 0), half = half })
+						end
+					end
+				end
+			end
+		end
 	end
 end
 for _, road in network do
@@ -973,37 +1048,6 @@ do
 			end
 		end
 	end
-	-- streets that end at a freeway open its edge line across their mouth
-	local streets = {}
-	for _, j in plan.junctions do
-		local onFreeway = false
-		for _, r in j.roads do
-			onFreeway = onFreeway or plan.roads[r].kind == "freeway"
-		end
-		for _, r in j.roads do
-			local road = plan.roads[r]
-			if onFreeway and (road.kind == "street" or road.kind == "lane") then
-				local half = (if road.kind == "lane" then MapPlan.LaneRoad else MapPlan.StreetRoad) / 2
-				for k = 1, #road.line - 1 do
-					local p, q = road.line[k], road.line[k + 1]
-					local dx, da = q[1] - p[1], q[2] - p[2]
-					local len = math.sqrt(dx * dx + da * da)
-					if len > 1 then
-						-- just the stretch round this junction
-						local t = ((j.x - p[1]) * dx + (j.a - p[2]) * da) / len
-						local t0, t1 = math.max(t - 120, 0), math.min(t + 120, len)
-						if t1 > t0 then
-							table.insert(streets, {
-								a = world(p[1] + dx * t0 / len, p[2] + da * t0 / len, 0),
-								b = world(p[1] + dx * t1 / len, p[2] + da * t1 / len, 0),
-								half = half,
-							})
-						end
-					end
-				end
-			end
-		end
-	end
 	local deck = {
 		half = BELT_DECK,
 		line = BELT_LINE,
@@ -1013,7 +1057,7 @@ do
 			return v, Y0 + Highway.GetElevation(along)
 		end,
 	}
-	joins = RoadJoins.new(roads, deck, streets)
+	joins = RoadJoins.new(roads, deck, streetMouths)
 	local n = 0
 	joins.Prepare(pieceRanges, function()
 		n += 1
@@ -1301,10 +1345,11 @@ local function clearScenery()
 	if map then
 		for _, tile in map:GetChildren() do
 			for _, model in tile:GetChildren() do
-				local nearExit = false
-				if model:IsA("Model") and (model.Name == "Overpass" or model.Name == "SignGantry") then
-					-- The big decorative overpasses span the whole road: their centre is never near a
-					-- ramp, but their decks were (Exit 4's ramp ran into one, play test 2026-11-15).
+				-- The decorative overpasses were road bridges with no road at either end: both stopped
+				-- in mid-air 30 up, and one stood over a petrol station. All go (Abdur 2026-12-26).
+				local nearExit = model.Name == "Overpass"
+				if model:IsA("Model") and model.Name == "SignGantry" then
+					-- gantries span the whole road: their centre is never near a ramp
 					local along = Highway.Locate(model:GetPivot().Position)
 					for _, spec in specs do
 						if math.abs(Highway.Delta(spec.along, along)) < 1300 then

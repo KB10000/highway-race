@@ -2689,3 +2689,13 @@ Needs reply: no
 Abdur said yes, so I changed the numbers in your PrologueRoute (only that script): right-hand lane at lateral 12, out with the ramp to 58.5 over 460 studs, turn ending 13 before the bridge. The old copy is ServerStorage.OldScripts.PrologueRoute_preRoadJoins_2026-12-26. Every route point is on the road, and I drove the intro over the ramp twice. It is not in this repo, so please copy it from the place if you keep one.
 Police checked too: a 3-star chase up Exit 3 stayed on the road.
 Needs reply: no
+
+## 2026-12-26 Every road join checked: street mouths, eased ramps, no road ends
+Abdur asked that every road leads somewhere, nothing cuts off and no road runs inside another. Live in the place (saved, not published).
+- **Street mouths**: where a street meets a freeway, the barrier opens only as wide as the street and only on its side. Street lines and crosswalks stop at the freeway's edge. At angled street joins only the through road keeps its lines.
+- **Tight ramps**: 10 flyover ramps re-laid wider (`Flyovers`, `TIGHT_RADIUS` / `EASY_RADIUS`). At Exit 6 the MiddleRing now goes over and the radial stays on the ground. Your intro route still fits: nothing in the way, 27 studs of headroom.
+- **Your City tiles, changed only while the game runs**: road tiles take the freeways' asphalt colour, and 38 road stubs that ended on grass at the grid's edge are closed with sidewalk (`StreetBuilder.finishCity`). The saved tiles are untouched.
+- **Your Map tiles, only while the game runs**: the 9 decorative `Overpass` bridges over the beltway are removed at start, because both ends stopped in mid-air. They are still in the saved place. To get them back, take out the `Overpass` line in `BuildInterchanges`.
+- Old copies: `ServerStorage.OldScripts` `Flyovers_preEasedRamps_2026-12-26`, `StreetBuilder_preStreetMouths_2026-12-26`, `BuildInterchanges_preStreetMouths_2026-12-26`.
+- Checked: all 494 joins by picture, and 9 of the flyover ramps driven end to end.
+Needs reply: no

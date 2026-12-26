@@ -22,6 +22,8 @@ local ROAD_W, RAMP_W = 60, 34
 Flyovers.UPPER_H = 28
 Flyovers.LEVELS = { 50, 70 }
 Flyovers.CLEAR = 18
+Flyovers.TIGHT_RADIUS = 120 -- a ramp tighter than this is laid again, wider, where there is room
+Flyovers.EASY_RADIUS = 180 -- ... aiming for about this
 local LANE_OFF = ROAD_W / 2 - RAMP_W / 2 -- 13: a ramp end is the road's outer lane
 local SIDE_OFF = ROAD_W / 2 + RAMP_W / 2 + 6 -- 53: running beside the road
 local TAPER = 220 -- diverge / merge length along the road
@@ -292,6 +294,23 @@ local function rampSamples(
 	return pts
 end
 
+-- The tightest curve anywhere on a ramp's samples.
+local function tightest(pts: { { any } }): number
+	local best = math.huge
+	for i = 2, #pts - 1 do
+		local a, b, c = pts[i - 1][1], pts[i][1], pts[i + 1][1]
+		local u, w = { x = b.x - a.x, a = b.a - a.a }, { x = c.x - b.x, a = c.a - b.a }
+		local lu, lw = math.sqrt(u.x * u.x + u.a * u.a), math.sqrt(w.x * w.x + w.a * w.a)
+		if lu > 1 and lw > 1 then
+			local turn = math.acos(math.clamp((u.x * w.x + u.a * w.a) / (lu * lw), -1, 1))
+			if turn > 1e-4 then
+				best = math.min(best, (lu + lw) / 2 / turn)
+			end
+		end
+	end
+	return best
+end
+
 function Flyovers.Design(plan: any): Design
 	local lines: { [string]: Line } = {}
 	local byIndex: { [number]: Line } = {}
@@ -364,7 +383,7 @@ function Flyovers.Design(plan: any): Design
 			local reach = flat + LIFT_RAMP + 150
 			local ok = true
 			for _, j in junctionsOn[up.name] or {} do
-				if (j.other or dist(v(j.x, j.a), v(c.x, c.a)) > 300) and gap(up, j.s, sU) < reach then
+				if (j.other or dist(v(j.x, j.a), v(c.x, c.a)) > 250) and gap(up, j.s, sU) < reach then
 					ok = false
 					why = `{up.name} meets another road {math.floor(gap(up, j.s, sU))} away`
 				end
@@ -451,7 +470,8 @@ function Flyovers.Design(plan: any): Design
 		box(f.x - 60, f.a - 60, f.x + 60, f.a + 60, true, "lot")
 	end
 
-	local function fits(pts: { { any } }, src: Line, dst: Line): (boolean, string)
+	-- (`redo`: the ramp being laid again, its own old samples do not count)
+	local function fits(pts: { { any } }, src: Line, dst: Line, redo: string?): (boolean, string)
 		local half = RAMP_W / 2
 		for _, q in pts do
 			local p, zone, h = q[1], q[2], q[3]
@@ -467,6 +487,9 @@ function Flyovers.Design(plan: any): Design
 				end
 			end
 			for _, s in hashNear(hash, p.x, p.a, 120) do
+				if redo and s.owner == redo then
+					continue
+				end
 				local r = half + s.half + 3
 				if (s.x - p.x) ^ 2 + (s.a - p.a) ^ 2 < r * r then
 					local dh = math.abs(s.h - h)
@@ -489,14 +512,17 @@ function Flyovers.Design(plan: any): Design
 		end
 		return true, ""
 	end
-	local function accept(pts: { { any } }, name: string)
+	local function accept(pts: { { any } }, name: string): any
 		local list = {}
 		for _, q in pts do
 			table.insert(list, { q[1].x, q[1].a, q[3] })
 			hashAdd(hash, { x = q[1].x, a = q[1].a, h = q[3], half = RAMP_W / 2, owner = name, taper = q[2] ~= 2 })
 		end
 		table.insert(design.ramps, { name = name, width = RAMP_W, points = list })
+		return design.ramps[#design.ramps]
 	end
+	type Laid = { ramp: any, src: Leg, dst: Leg, level: number, radius: number }
+	local laid: { Laid } = {}
 
 	-- 4. Ramps per lifted crossing: the left flyovers first (they need the long runs), then the
 	-- right slips, each trying a few sizes (and the other level) until one fits. The lefts off the
@@ -543,7 +569,11 @@ function Flyovers.Design(plan: any): Design
 							local ok, reason = fits(pts, src.line, dst.line)
 							slipWhy = reason
 							if #pts > 0 and ok then
-								accept(pts, name)
+								local ramp = accept(pts, name)
+								table.insert(
+									laid,
+									{ ramp = ramp, src = src, dst = dst, level = 0, radius = tightest(pts) }
+								)
 								done = true
 							end
 						end
@@ -564,7 +594,11 @@ function Flyovers.Design(plan: any): Design
 							if #pts > 0 then
 								local ok, reason = fits(pts, src.line, dst.line)
 								if ok then
-									accept(pts, name)
+									local ramp = accept(pts, name)
+									table.insert(
+										laid,
+										{ ramp = ramp, src = src, dst = dst, level = level, radius = tightest(pts) }
+									)
 									done = true
 								else
 									why = reason
@@ -585,6 +619,61 @@ function Flyovers.Design(plan: any): Design
 		end
 		l.site.kind = if l.site.ramps >= 8 then "full" elseif l.site.ramps > 0 then "partial" else "lifted"
 		l.site.note = if #notes > 0 then "no room: " .. table.concat(notes, ", ") else ""
+	end
+
+	-- 5. Ease the tight ones: the first size that fits is the smallest, so once every ramp has its
+	-- place each tight ramp is laid again on the widest curve that still fits (Abdur 2026-12-26:
+	-- cars hit the barrier on the Exit 10 loop). No ramp is ever lost to this.
+	table.sort(laid, function(p, q)
+		return if p.radius ~= q.radius then p.radius < q.radius else p.ramp.name < q.ramp.name
+	end)
+	for _, r in laid do
+		if r.radius >= Flyovers.TIGHT_RADIUS then
+			continue
+		end
+		local tries = {}
+		for d1 = 140, 800, 60 do
+			for d2 = 140, 800, 60 do
+				if r.level > 0 and math.abs(d1 - d2) > 120 then
+					continue
+				end
+				local run1 = if r.level > 0 then math.max(r.level / GRADE - d1 + 120, 200) else 0
+				local run2 = if r.level > 0 then math.max(r.level / GRADE - d2 + 120, 200) else 0
+				local pts = rampSamples(r.src, r.dst, d1, d2, run1, run2, r.level)
+				local radius = if #pts > 0 then tightest(pts) else 0
+				if radius > r.radius * 1.1 then
+					table.insert(
+						tries,
+						{ pts = pts, radius = math.min(radius, Flyovers.EASY_RADIUS * 1.5), size = d1 + d2 }
+					)
+				end
+			end
+		end
+		table.sort(tries, function(p, q)
+			return if p.radius ~= q.radius then p.radius > q.radius else p.size < q.size
+		end)
+		for _, try in tries do
+			if fits(try.pts, r.src.line, r.dst.line, r.ramp.name) then
+				for _, cell in hash do
+					for k = #cell, 1, -1 do
+						if cell[k].owner == r.ramp.name then
+							table.remove(cell, k)
+						end
+					end
+				end
+				local list = {}
+				for _, q in try.pts do
+					local p = q[1]
+					table.insert(list, { p.x, p.a, q[3] })
+					hashAdd(
+						hash,
+						{ x = p.x, a = p.a, h = q[3], half = RAMP_W / 2, owner = r.ramp.name, taper = q[2] ~= 2 }
+					)
+				end
+				r.ramp.points = list
+				break
+			end
+		end
 	end
 
 	return design
