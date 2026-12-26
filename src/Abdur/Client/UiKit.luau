@@ -1065,6 +1065,7 @@ local SHORTCUT_COLORS: { [string]: Color3 } = {
 	REPAIR = Color3.fromRGB(255, 58, 66),
 	QUEST = Color3.fromRGB(112, 245, 90),
 	SPIN = Color3.fromRGB(255, 214, 10),
+	PHOTO = Color3.fromRGB(70, 255, 214),
 }
 local SHORTCUT_FONT =
 	Font.new("rbxasset://fonts/families/RobotoCondensed.json", Enum.FontWeight.Heavy, Enum.FontStyle.Italic)

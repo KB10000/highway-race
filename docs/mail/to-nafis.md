@@ -2580,3 +2580,9 @@ free, seven colours cost 1,500 cash per car (same as Headlight LEDs). It uses yo
 - TuningShop: the FITTED outline now goes round the button instead of smearing the letters.
 
 Needs reply: no
+
+## 2026-12-25 22:09 Photo mode is in (F2)
+New client module Abdur/Client/PhotoMode, with small edits to Abdur/Client Main and UiKit. None of your files changed. F2 is now taken; O stays the boot key in your CarRig.
+While it is open the player has the attribute PhotoMode = true and CarShowcase = true, every other ScreenGui is switched off, and it closes by itself on a wanted star, in menus, tuning and on death. Driving still works.
+If you add a full-screen ScreenGui that must stay visible then, tell me. Saved in the place, not published.
+Needs reply: no

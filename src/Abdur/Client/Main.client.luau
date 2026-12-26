@@ -13,6 +13,7 @@ local Megaphone = require(script.Parent.Megaphone)
 local MysteryBox = require(script.Parent.MysteryBox)
 local NearMissFX = require(script.Parent.NearMissFX)
 local PaintFX = require(script.Parent.PaintFX)
+local PhotoMode = require(script.Parent.PhotoMode)
 local Abilities = require(script.Parent.Abilities)
 local BoostFX = require(script.Parent.BoostFX)
 local DriveFX = require(script.Parent.DriveFX)
@@ -66,6 +67,7 @@ CameraGuard.Start() -- the walking camera never ends up inside vehicles or walls
 task.spawn(JobBoard.Start) -- hood job boards: offers panel, JOB timer, the black van
 task.spawn(QuestClient.Start) -- Quest Board: board panel, mission tracker, seller / van scenes, summary
 task.spawn(RunCard.Start) -- end-of-run results card
+task.spawn(PhotoMode.Start) -- PHOTO button / F2: free camera, filters, SNAP
 HowToPlay.Start()
 task.spawn(Tutorial.Init) -- live coach; starts on Nafis's menu "TutorialRequested"
 Megaphone.Start() -- Nafis 2026-11-10: police PA lines + helicopter rotors
