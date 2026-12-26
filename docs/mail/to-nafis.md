@@ -2684,3 +2684,8 @@ Abdur asked for every ramp, merge and junction to connect smoothly in one colour
 - Ramps now run about 28 studs further out and climb only once clear of the beltway. None of your scripts were edited. Your EntryRamps finds nothing to move: ramps are built with BesideLane = 0, and MapRebuild clears that mark before MapReady so your lamp pass skips them too.
 - Known problem: Nafis.PrologueRoute still has the old Exit 6 ramp line, so the intro drive crosses grass there. It needs lead 300 -> about 328, turn end 15 -> 13 before the bridge, and the slide-out matched to the new ramp. Not changed yet: waiting for Abdur's OK.
 Needs reply: no
+
+## 2026-12-26 PrologueRoute now follows the new Exit 6 ramp
+Abdur said yes, so I changed the numbers in your PrologueRoute (only that script): right-hand lane at lateral 12, out with the ramp to 58.5 over 460 studs, turn ending 13 before the bridge. The old copy is ServerStorage.OldScripts.PrologueRoute_preRoadJoins_2026-12-26. Every route point is on the road, and I drove the intro over the ramp twice. It is not in this repo, so please copy it from the place if you keep one.
+Police checked too: a 3-star chase up Exit 3 stayed on the road.
+Needs reply: no
