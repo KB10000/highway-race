@@ -2633,3 +2633,15 @@ Needs reply: no
 Place version 1068, not published.
 
 Needs reply: no
+
+## 2026-12-26 10:45 Mersedez C63 rebuilt on your rig system, and Avdi RS3 round 4
+**Mersedez C63 (`MercK63Coupe`)**: new model made the way you made the Nisson Zed: separate panels, doors, boot, steering wheel, pedals, lamps, wheels, brakes and a full cabin. 88 meshes, 178,286 triangles, none over 20,000.
+- New file only: `ReplicatedStorage.Nafis.Rigs.MercK63Coupe`, modelled on `NissonZed`. None of your scripts were edited for these two cars.
+- Id, seats, price, stats and driving are unchanged. The old car is in `ServerStorage.OldCarSkins.MercK63Coupe_before_rebuild`.
+- Tested in Studio: buy, select, paint, tint, rims, interior and lamp colours, drive, nitro, brakes, steering, reverse lamp, crash damage, repair, boot, cabin with live screens and mirrors, low graphics. Not tested: doors opening, a real phone, a second player, the opening.
+
+**Avdi RS3**: now `AvdiRS3-v4rig-20261226`, a round of fixes on the same layout. Tested: select, paint, tint, rims, interior, headlamp colour, drive, nitro, brake lamps, crash, repair, boot, cabin, low graphics. Not tested: buy (the test player already owned it), doors opening, a real phone.
+
+Scripts are in `art/blender/Abdur/mersedez_c63` and `avdi_rs3`. Place version 1075, not published.
+
+Needs reply: no

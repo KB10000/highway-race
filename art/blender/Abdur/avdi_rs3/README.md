@@ -1,4 +1,4 @@
 # Avdi RS3 rebuild (2026-12-25)
 Scripts that build the car headless in Blender 5.3 (`BLENDER=path ./bl.sh asm.py`), split it for the rig (`rigsplit.py open`), export it (`finalrig.py`) and install it in Studio after Import 3D (`replace_rs3_rig.luau`, first install only). `Rigs_AvdiRS3.luau` is the settings script at `ReplicatedStorage.Nafis.Rigs.AvdiRS3`.
-The measured reference, its caches and the FBX are not in the repo: the reference is for measuring only. 155,817 triangles, 86 meshes, 4 studs per metre. In the game as `AvdiRS3-v3rig-20261225`.
+The measured reference, its caches and the FBX are not in the repo: the reference is for measuring only. 155,817 triangles, 86 meshes, 4 studs per metre. That count is for v3. In the game now: `AvdiRS3-v4rig-20261226`, installed over v3 with `swap_rs3_v4.luau`.
 Roblox hides the back of a mesh face. `orient.py` turns inside-out pieces, `insideout.py` and `gap.py` look for what is left, and `asgame.py` makes the pictures hide back faces the same way. These parts are DoubleSided in the game: Body, Interior, Trim, Shadow, RearGlass, Hatch, HatchDark, HatchInner, DoorDark_L/R, DoorShell_L/R.
