@@ -772,7 +772,13 @@ function StreetBuilder.Build(plan: any): string
 	end
 	-- The streets / lanes whose lines carry on across road `ri` at an angled join.
 	local function linesOver(ri: number, j: any, list: { any })
-		if square(j) then
+		-- (a square junction has a pad and its streets stop at it; beside a freeway they run on in, so
+		-- there their lines must give way too: four city corners had them crossed)
+		local freeway = false
+		for _, r in j.roads do
+			freeway = freeway or roads[r].kind == "freeway"
+		end
+		if square(j) and not freeway then
 			return
 		end
 		local own = reach(ri, j)
@@ -866,8 +872,10 @@ function StreetBuilder.Build(plan: any): string
 				end
 			end
 			local zone = zoneOf(mid)
-			-- surface heights: straight streets / lanes 0.04 under the freeways, curved ones 0.07
-			local h = if #line > 2 then -0.07 else -0.04
+			-- surface heights, all under the freeways and no two alike where they cross: a freeway tucked
+			-- under another 0.03 (twice: 0.06), straight streets 0.04, one that gives way to another 0.05,
+			-- curved ones 0.075, the fills under angled joins 0.09
+			local h = if #line > 2 then -0.075 elseif #over > 0 then -0.05 else -0.04
 			-- sidewalks stop short of each end by the trim, across as many pieces as it takes (the
 			-- curved boulevard's pieces are ~33 long: its sidewalks ran out onto the apex radials)
 			local walkFrom, walkTo = from + math.max(w0 - a0, 0), to - math.max(w1 - a1, 0)
@@ -932,7 +940,7 @@ function StreetBuilder.Build(plan: any): string
 				chunkFor(j.x, j.a),
 				"JunctionFill",
 				Vector3.new(MapPlan.StreetRoad, 1, MapPlan.StreetRoad),
-				frame(j.x, j.a, dir[1], dir[2], -0.58),
+				frame(j.x, j.a, dir[1], dir[2], -0.59),
 				ASPHALT,
 				M.Asphalt,
 				true

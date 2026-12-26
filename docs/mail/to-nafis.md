@@ -2699,3 +2699,13 @@ Abdur asked that every road leads somewhere, nothing cuts off and no road runs i
 - Old copies: `ServerStorage.OldScripts` `Flyovers_preEasedRamps_2026-12-26`, `StreetBuilder_preStreetMouths_2026-12-26`, `BuildInterchanges_preStreetMouths_2026-12-26`.
 - Checked: all 494 joins by picture, and 9 of the flyover ramps driven end to end.
 Needs reply: no
+
+## 2026-12-26 Roads in Studio now match the game
+Abdur looked at the map in Studio without pressing Play and still saw crossed lines and broken rails. The saved copy of the roads was the old one; only the copy built at server start was fixed.
+- The saved place now holds the freshly built `Nafis/Interchanges` and `Abdur/Streets`. Both are still deleted and rebuilt at server start, so nothing doubles. After changing BuildInterchanges, Flyovers, RoadJoins or StreetBuilder, run them in Edit again, or the saved copy goes stale.
+- The 9 overpasses that led nowhere are out of the saved map too. Copies: `ServerStorage["OldMap_2026-12-26"]` (attribute `Tile` says where each stood).
+- RoadJoins: new `JoinEnds` joins rails and edge lines where one road hands over to the next. Rings close smoothly at their seam, and tight rails are made of shorter pieces.
+- BuildInterchanges: rings follow a true curve (no lips on the Exit 6 overpass), and lines are lifted onto the surface.
+- StreetBuilder: lines give way at the four inner-ring corners, and crossing roads no longer share a height (they flickered).
+- Previous versions: `ServerStorage.OldScripts.*_preRailJoins_2026-12-26`.
+Needs reply: no

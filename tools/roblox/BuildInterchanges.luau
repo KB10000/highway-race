@@ -86,8 +86,12 @@ end
 local function spline(points: { Vector3 }): { Vector3 }
 	local result = {}
 	local n = #points
+	-- a ring runs on smoothly through its seam (it had a kink there: crossed lines, a slit in the rail)
+	local closed = RoadJoins.Closed(points)
 	for i = 1, n - 1 do
-		local p0, p1, p2, p3 = points[math.max(i - 1, 1)], points[i], points[i + 1], points[math.min(i + 2, n)]
+		local p1, p2 = points[i], points[i + 1]
+		local p0 = if i > 1 then points[i - 1] elseif closed then points[n - 1] else p1
+		local p3 = if i + 2 <= n then points[i + 2] elseif closed then points[2] else p2
 		local steps = math.max(1, math.ceil((p2 - p1).Magnitude / STEP))
 		for k = 0, steps - 1 do
 			local t = k / steps
@@ -123,8 +127,16 @@ local function pieceRanges(samples: { Vector3 }, drop: { number }): { { number }
 				break
 			end
 			local dir = (b - a).Unit
-			local ok = true
+			-- on a climbing bend two pieces meet at different heights along the edge: slope x turn x half
+			-- the width x 2 (0.37 studs on Exit 6's ring overpass); shorter pieces keep it under 0.1
+			local first, last = samples[i + 1] - a, b - samples[c - 1]
+			local cross = first.X * last.Z - first.Z * last.X
+			local turn = math.abs(cross) / math.max(first.Magnitude * last.Magnitude, 1e-6)
+			local ok = math.abs(dir.Y) * turn * ROAD_W / 2 < 0.1
 			for k = i + 1, c - 1 do
+				if not ok then
+					break
+				end
 				local v = samples[k] - a
 				local off = v - dir * v:Dot(dir)
 				local rise = if drop[k] ~= 0 or drop[i] ~= 0 or drop[c] ~= 0 then 0.01 else 0.2
@@ -286,6 +298,11 @@ local function anyRoadAt(self: Path?, point: Vector3, pad: number): boolean
 	return false
 end
 
+-- Every road's rails and edge lines are cut on their own, so where one road hands over to the next
+-- their ends could miss by up to 1.4 studs. They are kept here and joined up before any is built.
+type Run = { pts: { Vector3 }, build: ({ Vector3 }) -> (), joined: boolean? }
+local railRuns: { Run }, edgeRuns: { Run } = {}, {}
+
 local function buildPath(path: Path)
 	local folder = Instance.new("Folder")
 	folder.Name = path.name
@@ -304,6 +321,7 @@ local function buildPath(path: Path)
 		local f = Vector3.new(v.X, 0, v.Z)
 		return if f.Magnitude > 1e-4 then f.Unit else Vector3.zero
 	end
+	local closed = RoadJoins.Closed(samples)
 	for index, range in ranges do
 		local a, b = samples[range[1]], samples[range[2]]
 		local len = (b - a).Magnitude
@@ -312,7 +330,9 @@ local function buildPath(path: Path)
 		end
 		local here = flatHeading(range)
 		local reach = 0
-		for _, other in { ranges[index - 1], ranges[index + 1] } do
+		local before = ranges[index - 1] or (if closed then ranges[#ranges] else nil)
+		local after = ranges[index + 1] or (if closed then ranges[1] else nil)
+		for _, other in { before or range, after or range } do
 			local h = if other then flatHeading(other) else Vector3.zero
 			if h ~= Vector3.zero and here ~= Vector3.zero then
 				local angle = math.acos(math.clamp(here:Dot(h), -1, 1))
@@ -363,6 +383,7 @@ local function buildPath(path: Path)
 	end
 	-- Lines: edges, then a double yellow centre and lane dashes (two-way) or one dashed divider.
 	-- They follow the road's own curve in one run and stop where they meet another road.
+	-- (edge lines wait in `edgeRuns` until every road's ends are known: finishRuns)
 	local function stripe(pts: { Vector3 }, name: string, width: number, color: Color3)
 		for _, piece in RoadJoins.Chords(pts, 0.2, 0.025, 400) do
 			local p, q = piece[1], piece[2]
@@ -419,8 +440,13 @@ local function buildPath(path: Path)
 				return joins.EdgeVisible(path.road, p)
 			end)
 		do
-			if (run[#run] - run[1]).Magnitude > 12 then -- (not a stub between two joins)
-				stripe(run, "EdgeLine", 0.45, WHITE)
+			if #run >= 2 then
+				table.insert(edgeRuns, {
+					pts = run,
+					build = function(pts)
+						stripe(pts, "EdgeLine", 0.45, WHITE)
+					end,
+				})
 			end
 		end
 		if not path.corner then
@@ -450,7 +476,7 @@ local function buildPath(path: Path)
 	for _, side in { -1, 1 } do
 		local pts: { Vector3 } = {}
 		for i, s in samples do
-			local a, b = samples[math.max(i - 1, 1)], samples[math.min(i + 1, #samples)]
+			local a, b = RoadJoins.Around(samples, i)
 			local t = Vector3.new(b.X - a.X, 0, b.Z - a.Z)
 			local right = if t.Magnitude > 1e-4 then t.Unit:Cross(Vector3.yAxis) else Vector3.xAxis
 			pts[i] = s + right * side * (W / 2 + RoadJoins.BARRIER_OFF)
@@ -460,21 +486,23 @@ local function buildPath(path: Path)
 				return not (joins.BarrierOpen(path.road, p) or inOpenZone(p) or (path.deckAware == true and onDeck(p)))
 			end)
 		do
-			if (run[#run] - run[1]).Magnitude < 4 then
-				continue -- a stub between two joins
-			end
-			for _, piece in RoadJoins.Chords(run, 0.2, 0.2, 160) do
-				local p, q = piece[1], piece[2]
-				local barrier = part(
-					folder,
-					"Barrier",
-					Vector3.new(1.5, 3.5, (q - p).Magnitude + 0.6),
-					CFrame.lookAt((p + q) / 2, q) * CFrame.new(0, 1.25, 0),
-					CONCRETE,
-					Enum.Material.Concrete
-				)
-				CollectionService:AddTag(barrier, "Barrier")
-			end
+			table.insert(railRuns, {
+				pts = run,
+				build = function(pts)
+					for _, piece in RoadJoins.Chords(pts, 0.2, 0.2, 160, 6) do
+						local p, q = piece[1], piece[2]
+						local barrier = part(
+							folder,
+							"Barrier",
+							Vector3.new(1.5, 3.5, (q - p).Magnitude + 0.6),
+							CFrame.lookAt((p + q) / 2, q) * CFrame.new(0, 1.25, 0),
+							CONCRETE,
+							Enum.Material.Concrete
+						)
+						CollectionService:AddTag(barrier, "Barrier")
+					end
+				end,
+			})
 		end
 	end
 	if path.endWall then
@@ -859,7 +887,22 @@ for _, road in network do
 			seg += 1
 		end
 		local t = (d - lengths[seg]) / math.max(lengths[seg + 1] - lengths[seg], 1e-6)
-		local p = line[seg]:Lerp(line[seg + 1], math.clamp(t, 0, 1))
+		local u = math.clamp(t, 0, 1)
+		local p = line[seg]:Lerp(line[seg + 1], u)
+		if road.kind == "ring" then
+			-- a true curve through the plan's points: straight between them, the climbing parts of the
+			-- ring turned in corners, with a lip in the road at each
+			local p1, p2 = line[seg], line[seg + 1]
+			local p0 = if seg > 1 then line[seg - 1] else line[#line - 1]
+			local p3 = if seg + 2 <= #line then line[seg + 2] else line[2]
+			p = 0.5
+				* (
+					2 * p1
+					+ (p2 - p0) * u
+					+ (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u
+					+ (3 * p1 - p0 - 3 * p2 + p3) * u * u * u
+				)
+		end
 		table.insert(points, world(p.X, p.Y, Flyovers.Height(fly, road.name, d)))
 		if d >= total then
 			break
@@ -1464,6 +1507,32 @@ for _, path in paths do
 	buildPath(path)
 	task.wait()
 end
+do
+	-- the beltway's own rail ends: where its opening for a ramp begins and ends
+	local fixed = {}
+	for _, iv in intervals do
+		for _, e in { { iv.a0, -1 }, { iv.a1, 1 } } do
+			local along = e[1]
+			table.insert(fixed, {
+				at = bw(along, iv.line, Highway.GetElevation(along)),
+				away = Highway.DirectionAt(along) * e[2],
+			})
+		end
+	end
+	RoadJoins.JoinEnds(railRuns, fixed)
+	RoadJoins.JoinEnds(edgeRuns, {})
+	for _, list in { railRuns, edgeRuns } do
+		for k, run in list do
+			-- (a stub on its own between two mouths goes; a raised one is sealed at the end)
+			if run.joined or (run.pts[#run.pts] - run.pts[1]).Magnitude > 16 then
+				run.build(run.pts)
+			end
+			if k % 100 == 0 then
+				task.wait()
+			end
+		end
+	end
+end
 
 -- HD visuals (tools/blender/interchanges.py -> Assets/Nafis/InterchangesHD/Interchange<n>):
 -- placed at each exit's origin (the bridge's middle point, rounded, y = 0); the parts above
@@ -1606,6 +1675,35 @@ do
 	holder.Parent = out
 end
 out.Parent = root
+
+-- No line may dip under the asphalt: where two slabs meet on a crest or a dip one stands a few
+-- hundredths proud. Lift any line that is under or level with the surface there.
+do
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { out } -- (a list of 13,000 roads made every ray slow: 48 s)
+	local lines = { EdgeLine = true, CentreLine = true, LaneDash = true }
+	local n = 0
+	for _, d in out:GetDescendants() do
+		if d:IsA("BasePart") and lines[d.Name] then
+			local lift = 0
+			for t = -0.5, 0.5, 0.125 do
+				local top = d.CFrame:PointToWorldSpace(Vector3.new(0, d.Size.Y / 2, d.Size.Z * t * 0.98))
+				local hit = workspace:Raycast(top + Vector3.new(0, 1, 0), Vector3.new(0, -2, 0), params)
+				if hit then
+					lift = math.max(lift, hit.Position.Y + 0.02 - top.Y)
+				end
+			end
+			if lift > 0 then
+				d.CFrame += Vector3.new(0, lift, 0)
+			end
+			n += 1
+			if n % 2000 == 0 then
+				task.wait()
+			end
+		end
+	end
+end
 
 -- Seal open raised edges (Nafis play-test 2026-11-24: "the highway railings, some need to be
 -- fixed"). Where a ramp meets its bridge, 30-54 studs up, the ramp's outer barrier stopped short

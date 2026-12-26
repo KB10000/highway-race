@@ -14,7 +14,7 @@
 
 local RoadJoins = {}
 
-RoadJoins.GAP = 0.04 -- a lower road's surface sits this far under the one it joins
+RoadJoins.GAP = 0.03 -- a lower road's surface sits this far under the one it joins
 RoadJoins.LINE_INSET = 1.5 -- edge lines run this far inside a road's edge
 RoadJoins.BARRIER_OFF = 0.75 -- a barrier's centre line, outside the road's edge
 
@@ -44,6 +44,20 @@ end
 
 local function flat(v: Vector3): Vector3
 	return Vector3.new(v.X, 0, v.Z)
+end
+
+-- A ring: its last point is its first.
+function RoadJoins.Closed(pts: { Vector3 }): boolean
+	return #pts > 3 and flat(pts[1] - pts[#pts]).Magnitude < 0.05
+end
+
+-- The points before and after point `i` (round the seam of a ring).
+function RoadJoins.Around(pts: { Vector3 }, i: number): (Vector3, Vector3)
+	local n = #pts
+	local closed = (i == 1 or i == n) and RoadJoins.Closed(pts)
+	local before = if i > 1 then pts[i - 1] elseif closed then pts[n - 1] else pts[1]
+	local after = if i < n then pts[i + 1] elseif closed then pts[2] else pts[n]
+	return before, after
 end
 
 function RoadJoins.new(roads: { Road }, deck: Deck, streets: { Street })
@@ -124,7 +138,8 @@ function RoadJoins.new(roads: { Road }, deck: Deck, streets: { Street })
 	self.Covers = covers
 
 	local function sideways(samples: { Vector3 }, i: number): Vector3
-		local v = flat(samples[math.min(i + 1, #samples)] - samples[math.max(i - 1, 1)])
+		local before, after = RoadJoins.Around(samples, i)
+		local v = flat(after - before)
 		return if v.Magnitude > 1e-4 then v.Unit:Cross(Vector3.yAxis) else Vector3.xAxis
 	end
 
@@ -329,9 +344,100 @@ function RoadJoins.Runs(pts: { Vector3 }, visible: (Vector3) -> boolean): { { Ve
 	return runs
 end
 
+-- Join up lines that carry on from one road to the next. Two ends that face each other, in line and
+-- less than BRIDGE apart, both move to the middle (a street's mouth is wider than that); an end
+-- beside one of the `fixed` ends (`away`: the way that line runs from there) moves onto it, whether
+-- it carries on from it or parts from it. The move fades out over FADE studs, so the line stays smooth.
+local BRIDGE = 20
+local FADE = 40
+export type FixedEnd = { at: Vector3, away: Vector3 }
+function RoadJoins.JoinEnds(runs: { { pts: { Vector3 }, joined: boolean? } }, fixed: { FixedEnd })
+	local ends = {}
+	for _, run in runs do
+		local pts = run.pts
+		if #pts >= 2 and not RoadJoins.Closed(pts) then
+			for _, first in { true, false } do
+				local e = if first then pts[1] else pts[#pts]
+				local inner = e
+				for k = 2, #pts do
+					inner = if first then pts[k] else pts[#pts + 1 - k]
+					if flat(e - inner).Magnitude > 2 then
+						break
+					end
+				end
+				local v = flat(e - inner)
+				if v.Magnitude > 1e-3 then
+					table.insert(ends, { run = run, first = first, at = e, dir = v.Unit, done = false })
+				end
+			end
+		end
+	end
+	local function move(e: any, to: Vector3)
+		e.done = true
+		e.run.joined = true
+		local pts = e.run.pts
+		local n = #pts
+		local by = flat(to - e.at)
+		local walked = 0
+		local before = e.at
+		for k = 1, n do
+			local i = if e.first then k else n + 1 - k
+			local p = pts[i]
+			walked += flat(p - before).Magnitude
+			before = p
+			-- (the run's other end stays put)
+			if walked >= FADE or k == n then
+				break
+			end
+			pts[i] = p + by * (1 - walked / FADE)
+		end
+	end
+	for _, e in ends do
+		for _, f in fixed do
+			local d = f.at - e.at
+			if not e.done and math.abs(d.Y) < 1 and math.abs(e.dir:Dot(f.away)) > 0.6 then
+				local side = flat(d) - e.dir * flat(d):Dot(e.dir)
+				if flat(d).Magnitude < 8 and side.Magnitude < 2.5 then
+					move(e, f.at)
+				end
+			end
+		end
+	end
+	local facing = {}
+	for i, e in ends do
+		for k = i + 1, #ends do
+			local o = ends[k]
+			if e.run ~= o.run and e.dir:Dot(o.dir) < -0.6 and math.abs(e.at.Y - o.at.Y) < 1 then
+				local d = flat(o.at - e.at)
+				local ahead = d:Dot(e.dir)
+				if d.Magnitude < 4 or (d.Magnitude < BRIDGE and ahead > 0 and (d - e.dir * ahead).Magnitude < 3) then
+					table.insert(facing, { e, o, d.Magnitude })
+				end
+			end
+		end
+	end
+	table.sort(facing, function(a, b)
+		return a[3] < b[3]
+	end)
+	for _, pair in facing do
+		local e, o = pair[1], pair[2]
+		if not e.done and not o.done then
+			local mid = (e.at + o.at) / 2
+			move(e, mid)
+			move(o, mid)
+		end
+	end
+end
+
 -- The fewest straight pieces that follow a line within `tol` studs (`rise` in height), each at most
--- `longest`.
-function RoadJoins.Chords(pts: { Vector3 }, tol: number, rise: number, longest: number): { { Vector3 } }
+-- `longest` and turning at most `maxTurn` degrees (tight corners then stay round).
+function RoadJoins.Chords(
+	pts: { Vector3 },
+	tol: number,
+	rise: number,
+	longest: number,
+	maxTurn: number?
+): { { Vector3 } }
 	local pieces = {}
 	local i = 1
 	while i < #pts do
@@ -343,6 +449,12 @@ function RoadJoins.Chords(pts: { Vector3 }, tol: number, rise: number, longest: 
 			end
 			local dir = span.Unit
 			local ok = true
+			if maxTurn then
+				local v, w = flat(pts[i + 1] - pts[i]), flat(pts[j + 1] - pts[j])
+				if v.Magnitude > 1e-3 and w.Magnitude > 1e-3 then
+					ok = v.Unit:Dot(w.Unit) > math.cos(math.rad(maxTurn))
+				end
+			end
 			for k = i + 1, j do
 				local v = pts[k] - pts[i]
 				local off = v - dir * v:Dot(dir)
