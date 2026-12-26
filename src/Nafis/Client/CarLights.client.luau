@@ -52,7 +52,8 @@ local function updateBrake(state: CarState)
 	local model = state.model
 	local broken = model:GetAttribute("LightsBroken") == true
 	local on = model:GetAttribute("Braking") == true and not broken
-	local night = Lighting:GetAttribute("IsNight") == true and not broken
+	-- LampsOn: fog, rain or the tunnel by day (Abdur/Client/CarLamps).
+	local night = (Lighting:GetAttribute("IsNight") == true or model:GetAttribute("LampsOn") == true) and not broken
 	-- Parts can stream in after the tag does, so pick up new taillights each time.
 	for _, part in taillights(model) do
 		if not state.tailOriginal[part] then
@@ -187,6 +188,12 @@ local function track(model: Instance)
 	table.insert(
 		state.connections,
 		model:GetAttributeChangedSignal("Braking"):Connect(function()
+			updateBrake(state)
+		end)
+	)
+	table.insert(
+		state.connections,
+		model:GetAttributeChangedSignal("LampsOn"):Connect(function()
 			updateBrake(state)
 		end)
 	)

@@ -2560,3 +2560,10 @@ Saved in the place (v1022), not published. Your files are untouched.
 - Client/RainFX: beads on the windscreen, roof, bonnet and rear window of your own car while Lighting "Rain" is above 0.05. Client only, 200 pooled parts (60 on Low), nothing under a roof.
 - Shared/RainSurfaces holds the measured top of each car. If you change a car's shape, run tools/abdur/rain_surfaces.luau in Studio's Edit mode (put the car's name in ONLY). A car that is not in the list, or whose Body has another size, simply gets no drops.
 Needs reply: no
+
+## 2026-12-25 20:46 Car lamps in fog, rain and the tunnel
+Saved in the place (v1026), not published. Cars only used their lamps at night; now also in fog, in rain and inside the tunnel by day.
+- New Client/CarLamps (ours): sets the local attribute LampsOn on cars near the camera and draws a soft glow round the lamps that grows with fog and rain (12 cars, 4 on Low).
+- Small edits in your files, live: NightLights (lit and tail glow), CarLights (updateBrake, plus a LampsOn listener), CarRig lamps(): night is now IsNight or the car's LampsOn. CarRig is not on this branch, so please keep that one line when you sync it.
+- Live copies from before are in ServerStorage.OldScripts, *_preLamps_2026-12-25.
+Needs reply: no

@@ -393,7 +393,9 @@ local function updateCars(night: boolean, camPos: Vector3)
 		local car, head, body, d = entry.car, entry.head, entry.body, entry.d
 		local near = d < budget.lightRadius
 		local broken = car:GetAttribute("LightsBroken") == true
-		local lit = night and near and not broken
+		-- Fog, rain and the tunnel need lamps by day too (Abdur/Client/CarLamps).
+		local dark = night or car:GetAttribute("LampsOn") == true
+		local lit = dark and near and not broken
 		local rig = rigs[car]
 		if not rig and lit and i <= beams then
 			if not lensDay[head] then
@@ -408,7 +410,7 @@ local function updateCars(night: boolean, camPos: Vector3)
 				rig,
 				on,
 				lit and i <= budget.cones and d < CONE_RADIUS and not cameraAhead(rig, body, camPos),
-				night and not broken and i <= budget.tails and d < TAIL_RADIUS
+				dark and not broken and i <= budget.tails and d < TAIL_RADIUS
 			)
 			if on then
 				updateThrow(rig, body)
