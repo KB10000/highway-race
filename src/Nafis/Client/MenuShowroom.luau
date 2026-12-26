@@ -1,16 +1,20 @@
 --!strict
--- The main menu's showroom (Client/MainMenu, Client/MenuBackdrop "YOUR RIDE"): a closed, lit
--- studio where your selected car sits on a turntable and your avatar stands beside it. It used
--- to be a spot on the beltway shoulder, but rebuilding the road put the car inside a barrier and
--- left the avatar hanging in the air (play test 2026-11-22), so it now has a room of its own.
+-- The main menu's showroom (Client/MainMenu, Client/MenuBackdrop "YOUR RIDE"): a glass penthouse
+-- garage high above a night city. Your selected car sits on a turntable with your avatar beside it,
+-- two more cars stand by the window, and outside (Client/MenuCity) there are lit towers, a highway
+-- with moving traffic and now and then fireworks. (Until 2026-12-26 it was a closed grey studio
+-- with the game's name on the wall; Abdur asked for something far more exciting.)
 --
 -- Built locally (nothing replicates) high above the map: every map raycast starts at y 2500,
 -- so nothing on the map ever hits it and it never blocks a map shot. Built when the menu opens,
 -- destroyed when it closes. The accent (neon ring, baseboard, logo) follows the menu's theme.
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+
+local MenuCity = require(script.Parent:WaitForChild("MenuCity"))
 
 local MenuShowroom = {}
 
@@ -24,16 +28,15 @@ local ROOM_HEIGHT = 36
 local WALL_PANELS = 36
 local TABLE_RADIUS = 15
 local TABLE_HEIGHT = 0.5
-local RING_SEGMENTS = 48
+local RING_SEGMENTS = 72
 local CAR_HEADING = math.rad(200) -- front three-quarters to the hero camera
+-- Panels whose cosine is above this are glass (about 120 degrees either side of the view).
+local GLASS_ENDS = -0.52
 local HEX_SIDE = 5.2 -- one side of a ceiling light hexagon
 local HEX_Y = ROOM_HEIGHT - 5
 local HEX_REACH = 21 -- hexagons whose middle is within this of the room's middle
-local MONTSERRAT = "rbxasset://fonts/families/Montserrat.json"
 
 local FLOOR_COLOR = Color3.fromRGB(13, 13, 17)
-local WALL_COLOR = Color3.fromRGB(27, 27, 34)
-local FIN_COLOR = Color3.fromRGB(15, 15, 19)
 local TABLE_COLOR = Color3.fromRGB(26, 26, 32)
 local STRIP_COLOR = Color3.fromRGB(225, 235, 255)
 local LAMP_COLOR = Color3.fromRGB(255, 244, 228)
@@ -307,74 +310,6 @@ local function haze(accent: Color3, parent: Instance)
 	end
 end
 
--- The game's name as the menu shows it (Client/MainMenu: UNTITLED in white, HIGHWAY in accent).
-local function logo(accent: Color3, parent: Instance)
-	-- Flat sign on a curved wall: far enough in that its ends clear the wall panels. Low enough to
-	-- sit just above the car in the menu shot (higher, it hid behind the top bar).
-	local board = onRing(ROOM_RADIUS - 3.8, 0, 11.5, Vector3.new(32, 8, 0.4), {
-		Name = "LogoBoard",
-		Color = Color3.fromRGB(9, 9, 12),
-	}, parent)
-	local gui = Instance.new("SurfaceGui")
-	gui.Face = Enum.NormalId.Front
-	gui.LightInfluence = 0
-	gui.Brightness = 1.6
-	gui.PixelsPerStud = 40
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.Enabled = false
-	gui.Parent = board
-	table.insert(switches, { at = 1.5, item = gui, goal = { Enabled = true }, time = 0 })
-	-- Two scaled words, not one rich-text line: on a SurfaceGui scaled rich text overflowed the
-	-- board. Both boxes are short enough that height sets the size, so the words match.
-	for i, word in { "UNTITLED", "HIGHWAY" } do
-		local title = Instance.new("TextLabel")
-		title.BackgroundTransparency = 1
-		title.Position = UDim2.fromScale(if i == 1 then 0.03 else 0.52, 0.2)
-		title.Size = UDim2.fromScale(0.45, 0.34)
-		title.FontFace = Font.new(MONTSERRAT, Enum.FontWeight.Heavy, Enum.FontStyle.Italic)
-		title.Text = word
-		title.TextColor3 = if i == 1 then Color3.new(1, 1, 1) else accent
-		title.TextScaled = true
-		title.TextXAlignment = if i == 1 then Enum.TextXAlignment.Right else Enum.TextXAlignment.Left
-		title.Parent = gui
-	end
-	local sub = Instance.new("TextLabel")
-	sub.BackgroundTransparency = 1
-	sub.Position = UDim2.fromScale(0.05, 0.7)
-	sub.Size = UDim2.fromScale(0.9, 0.18)
-	sub.FontFace = Font.new(MONTSERRAT, Enum.FontWeight.SemiBold)
-	sub.Text = "S H O W R O O M"
-	sub.TextColor3 = Color3.fromRGB(170, 176, 190)
-	sub.TextScaled = true
-	sub.Parent = gui
-	-- Accent line below the board.
-	litTube(
-		onRing(ROOM_RADIUS - 3.7, 0, 6.9, Vector3.new(30, 0.3, 0.3), {
-			Name = "LogoUnderline",
-			Color = accent,
-			Material = Enum.Material.Neon,
-		}, parent),
-		1.3
-	)
-end
-
--- Light bars on the wall either side of the sign, stepping up and away from the car.
-local function wallBars(accent: Color3, parent: Instance)
-	for _, side in { -1, 1 } do
-		for i = 1, 4 do
-			local theta = side * math.rad(21 + i * 7.5)
-			litTube(
-				onRing(ROOM_RADIUS - 2.6, theta, 5 + i * 2.6, Vector3.new(7, 0.28, 0.3), {
-					Name = "WallBar",
-					Color = if i % 2 == 0 then STRIP_COLOR else accent,
-					Material = Enum.Material.Neon,
-				}, parent),
-				0.9 + i * 0.12
-			)
-		end
-	end
-end
-
 -- A narrow white light that glides over the paint, nose to tail and back.
 local function sweep(parent: Instance)
 	local base = MenuShowroom.CarCFrame()
@@ -413,6 +348,281 @@ local function seenInFloor(p: BasePart): boolean
 		end
 	end
 	return true
+end
+
+-- The parts that carry a car's paint.
+local PAINTED: { [string]: boolean } = {
+	Body = true,
+	Door_L = true,
+	Door_R = true,
+	Hatch = true,
+	Mirror_L = true,
+	Mirror_R = true,
+	Roof = true,
+}
+
+-- A car model from the game's own collection.
+local function vehicle(id: string): Model?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local nafis = assets and assets:FindFirstChild("Nafis")
+	local cars = nafis and nafis:FindFirstChild("Vehicles")
+	local car = cars and cars:FindFirstChild(id)
+	return if car and car:IsA("Model") then car else nil
+end
+
+-- A display copy: stands still, touches nothing, casts no shadow.
+local function quiet(p: BasePart): BasePart
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanTouch = false
+	p.CanQuery = false
+	p.CastShadow = false
+	return p
+end
+
+-- The half of the room behind the camera: warm wooden slats with a wheel collection lit on them.
+local function backWall(parent: Instance)
+	local wallHeight = if glossy then ROOM_HEIGHT * 2 else ROOM_HEIGHT
+	local wallY = if glossy then 0 else ROOM_HEIGHT / 2
+	local panelWidth = 2 * math.pi * ROOM_RADIUS / WALL_PANELS + 0.6
+	for i = 1, WALL_PANELS do
+		local theta = i / WALL_PANELS * 2 * math.pi
+		if math.cos(theta) < GLASS_ENDS then
+			onRing(ROOM_RADIUS + 1, theta, wallY, Vector3.new(panelWidth, wallHeight, 2), {
+				Name = "Wall",
+				Color = Color3.fromRGB(17, 15, 17),
+			}, parent)
+			for k = -2, 2 do
+				onRing(ROOM_RADIUS - 0.4, theta + k * math.rad(2), wallY, Vector3.new(1.25, wallHeight, 0.7), {
+					Name = "Slat",
+					Color = Color3.fromRGB(112, 74, 48):Lerp(Color3.fromRGB(82, 52, 34), (k + 2) % 2 * 0.6),
+					Material = Enum.Material.Wood,
+				}, parent)
+			end
+			litTube(
+				onRing(ROOM_RADIUS - 1, theta, ROOM_HEIGHT - 3, Vector3.new(panelWidth, 0.25, 0.5), {
+					Name = "Cove",
+					Color = Color3.fromRGB(255, 196, 128),
+					Material = Enum.Material.Neon,
+				}, parent),
+				0.6
+			)
+		end
+	end
+	for index, id in { "AvdiRS3", "MercK63Coupe", "Suprema", "AvdiS5", "ElantisN" } do
+		local theta = math.pi + (index - 3) * math.rad(14)
+		local seat = onRing(ROOM_RADIUS - 1.4, theta, 12, Vector3.new(11, 11, 0.4), {
+			Name = "WheelPlate",
+			Color = Color3.fromRGB(12, 12, 15),
+		}, parent)
+		for _, side in { -1, 1 } do
+			local edge = part({
+				Name = "WheelLight",
+				Size = Vector3.new(0.14, 11, 0.2),
+				Color = Color3.fromRGB(255, 226, 190),
+				Material = Enum.Material.Neon,
+				CFrame = seat.CFrame * CFrame.new(side * 5.6, 0, -0.2),
+			}, parent)
+			litTube(edge, 0.8 + index * 0.12)
+		end
+		local car = vehicle(id)
+		local rim = car and car:FindFirstChild("Rim_FL", true)
+		local tyre = car and car:FindFirstChild("Tyre_FL", true)
+		if rim and tyre and rim:IsA("BasePart") and tyre:IsA("BasePart") then
+			local place = seat.CFrame * CFrame.new(0, 0, -1.3) * CFrame.Angles(0, -math.pi / 2, 0)
+			local between = rim.CFrame:ToObjectSpace(tyre.CFrame)
+			for _, piece in { { rim, place }, { tyre, place * between } } do
+				local copy = quiet((piece[1] :: BasePart):Clone())
+				copy.Size *= 2.9
+				copy.CFrame = if piece[1] == rim
+					then place
+					else place * CFrame.new(between.Position * 2.9) * between.Rotation
+				copy.Parent = parent
+			end
+		end
+	end
+end
+
+-- The glass half: slim dark posts from floor to ceiling, and the city behind them.
+local function windowWall(parent: Instance)
+	local wallHeight = if glossy then ROOM_HEIGHT * 2 else ROOM_HEIGHT
+	local wallY = if glossy then 0 else ROOM_HEIGHT / 2
+	local panelWidth = 2 * math.pi * ROOM_RADIUS / WALL_PANELS + 0.2
+	for i = 1, WALL_PANELS do
+		local theta = i / WALL_PANELS * 2 * math.pi
+		if math.cos(theta) >= GLASS_ENDS then
+			if i % 2 == 0 then
+				onRing(ROOM_RADIUS, theta, wallY, Vector3.new(0.45, wallHeight, 1.1), {
+					Name = "Post",
+					Color = Color3.fromRGB(9, 9, 12),
+				}, parent)
+			end
+			for _, y in { 0.25, ROOM_HEIGHT - 1.2 } do
+				onRing(ROOM_RADIUS, theta, y, Vector3.new(panelWidth, if y < 1 then 0.5 else 2.4, 1.3), {
+					Name = "Frame",
+					Color = Color3.fromRGB(9, 9, 12),
+				}, parent)
+			end
+		end
+	end
+end
+
+-- The two low podiums between the car and the window: where, which way the guest faces, its colour.
+local PODIUMS = {
+	{ angle = -42, facing = 196, color = Color3.fromRGB(200, 28, 34) },
+	{ angle = 42, facing = 164, color = Color3.fromRGB(236, 238, 242) },
+}
+
+local function podiumBase(angle: number): Vector3
+	local theta = math.rad(angle)
+	return MenuShowroom.Origin.Position + Vector3.new(math.cos(theta) * 43, 0, math.sin(theta) * 43)
+end
+
+local function podiums(parent: Instance)
+	for index, spot in PODIUMS do
+		local base = podiumBase(spot.angle)
+		local flat = CFrame.new(base + Vector3.new(0, 0.3, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+		part({
+			Name = "Podium",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(0.6, 24, 24),
+			Color = Color3.fromRGB(20, 20, 26),
+			CFrame = flat,
+		}, parent)
+		litTube(
+			part({
+				Name = "PodiumLight",
+				Shape = Enum.PartType.Cylinder,
+				Size = Vector3.new(0.1, 24.16, 24.16),
+				Color = STRIP_COLOR,
+				Material = Enum.Material.Neon,
+				CFrame = flat,
+			}, parent),
+			1.6
+		)
+		lamp(base + Vector3.new(-7, HEX_Y - 3, 0), base + Vector3.new(0, 1.5, 0), 1.7 + index * 0.15, parent)
+	end
+end
+
+-- Two more cars from the game on the podiums, never the one the player has picked.
+local function guestCars(picked: string?, parent: Instance)
+	local old = parent:FindFirstChild("Guests")
+	if old then
+		old:Destroy()
+	end
+	local guests = Instance.new("Folder")
+	guests.Name = "Guests"
+	local index = 1
+	for _, id in { "AvdiRS3", "MercK63Coupe", "Suprema" } do
+		local source = if id ~= picked then vehicle(id) else nil
+		local spot = PODIUMS[index]
+		if source and spot then
+			index += 1
+			local car = source:Clone()
+			car.Name = "GuestCar"
+			for _, item in car:GetDescendants() do
+				if item:IsA("BasePart") then
+					if not seenInFloor(item) then
+						item:Destroy()
+					else
+						quiet(item)
+						if string.find(item.Name, "Glass", 1, true) == 1 or item.Name == "RearGlass" then
+							item.Transparency = 0.12 -- the cabin is left out, so nobody should look in
+							item.Color = Color3.fromRGB(12, 14, 18)
+						elseif PAINTED[item.Name] then
+							item.Color = spot.color
+							local skin = item:FindFirstChildOfClass("SurfaceAppearance")
+							if skin then
+								skin.Color = spot.color
+							end
+						end
+					end
+				end
+			end
+			local box, size = car:GetBoundingBox()
+			local place = CFrame.new(podiumBase(spot.angle) + Vector3.new(0, 0.6 + size.Y / 2, 0))
+				* CFrame.Angles(0, math.rad(spot.facing) + math.pi / 2, 0)
+			car:PivotTo(place * box.Rotation:Inverse() * CFrame.new(-box.Position) * car:GetPivot())
+			car.Parent = guests
+		end
+	end
+	guests.Parent = parent
+end
+
+-- A few plants along the glass, so the room feels lived in.
+local function plants(parent: Instance)
+	local rng = Random.new(5)
+	for _, degrees in { -84, -66, 66, 84, 108, -108 } do
+		local theta = math.rad(degrees)
+		local pot = onRing(ROOM_RADIUS - 5, theta, 1.4, Vector3.new(3, 2.8, 3), {
+			Name = "Pot",
+			Color = Color3.fromRGB(34, 34, 40),
+		}, parent)
+		for k = 1, 9 do
+			part({
+				Name = "Leaf",
+				Size = Vector3.new(0.7, rng:NextNumber(4, 6.5), 0.12),
+				Color = Color3.fromRGB(38, 92, 52):Lerp(Color3.fromRGB(70, 128, 70), rng:NextNumber()),
+				CFrame = pot.CFrame * CFrame.new(0, 1.2, 0) * CFrame.Angles(0, k / 9 * 2 * math.pi, 0) * CFrame.Angles(
+					rng:NextNumber(0.25, 0.7),
+					0,
+					0
+				) * CFrame.new(0, 2.6, 0),
+			}, parent)
+		end
+	end
+end
+
+-- Somewhere to sit and look at the cars, and a workshop corner, either side of the wheel wall.
+local function loungeCorner(parent: Instance)
+	local function group(degrees: number): (Vector3, Vector3, { [string]: any }) -> Part
+		local theta = math.rad(degrees)
+		local at = MenuShowroom.Origin.Position + Vector3.new(math.cos(theta) * 50, 0, math.sin(theta) * 50)
+		local frame = CFrame.lookAt(at, Vector3.new(0, at.Y, 0))
+		return function(size: Vector3, offset: Vector3, props: { [string]: any }): Part
+			local p = part(props, parent)
+			p.Size = size
+			p.CFrame = frame * CFrame.new(offset)
+			return p
+		end
+	end
+	local leather = { Name = "Sofa", Color = Color3.fromRGB(150, 84, 46), Material = Enum.Material.Leather }
+	local dark = { Name = "Metal", Color = Color3.fromRGB(22, 22, 27), Material = Enum.Material.Metal }
+	local seat = group(139)
+	seat(Vector3.new(24, 0.15, 15), Vector3.new(0, 0.08, -3), {
+		Name = "Rug",
+		Color = Color3.fromRGB(58, 54, 66),
+		Material = Enum.Material.Fabric,
+	})
+	seat(Vector3.new(14, 1.5, 4.4), Vector3.new(0, 1.25, 0), leather)
+	seat(Vector3.new(14, 2.6, 1.1), Vector3.new(0, 3.1, 1.75), leather)
+	for _, side in { -1, 1 } do
+		seat(Vector3.new(1.2, 2.5, 4.4), Vector3.new(side * 7.6, 1.75, 0), leather)
+		seat(Vector3.new(6.7, 0.5, 3.6), Vector3.new(side * 3.42, 2.25, -0.3), leather)
+	end
+	seat(Vector3.new(7, 0.3, 3.4), Vector3.new(0, 1.8, -6.5), dark)
+	seat(Vector3.new(5, 1.5, 2), Vector3.new(0, 0.9, -6.5), dark)
+	local shop = group(-139)
+	local red = { Name = "ToolChest", Color = Color3.fromRGB(176, 22, 26), Material = Enum.Material.SmoothPlastic }
+	shop(Vector3.new(10, 5.4, 3), Vector3.new(-3, 3.1, 1.5), red)
+	shop(Vector3.new(10.4, 0.35, 3.4), Vector3.new(-3, 5.95, 1.5), dark)
+	for row = 0, 4 do
+		for _, side in { -1, 1 } do
+			shop(Vector3.new(4.5, 0.12, 0.2), Vector3.new(-3 + side * 2.45, 1.5 + row, -0.06), {
+				Name = "Handle",
+				Color = Color3.fromRGB(200, 204, 212),
+				Material = Enum.Material.Metal,
+			})
+		end
+	end
+	for k = 0, 3 do
+		local tyre = shop(Vector3.new(1.05, 3.1, 3.1), Vector3.new(6, 0.6 + k * 1.1, 1), {
+			Name = "SpareTyre",
+			Shape = Enum.PartType.Cylinder,
+			Color = Color3.fromRGB(20, 20, 23),
+		})
+		tyre.CFrame *= CFrame.Angles(0, 0, math.pi / 2)
+	end
 end
 
 -- The car's reflection. A car is the same on both sides, so rolling a copy half a turn about its own
@@ -556,50 +766,27 @@ function MenuShowroom.Build(accent: Color3)
 		dimmed(light, 0.9, 0.9)
 	end
 
-	-- Neon ring round the turntable's foot, and a thin one let into the floor further out.
-	neonRing("TableRing", TABLE_RADIUS + 0.2, RING_SEGMENTS, 0.06, 0.08, 0.12, accent:Lerp(Color3.new(), 0.3), 0.1, f)
-	neonRing("FloorRing", 26, RING_SEGMENTS, 0.02, 0.06, 0.14, STRIP_COLOR, 0.5, f)
+	-- Neon ring round the turntable's foot.
+	neonRing(
+		"TableRing",
+		TABLE_RADIUS + 0.2,
+		RING_SEGMENTS,
+		0.06,
+		0.08,
+		0.12,
+		STRIP_COLOR:Lerp(Color3.new(), 0.25),
+		0.1,
+		f
+	)
 
-	-- Round wall of panels with dark fins between them, an accent baseboard, and a cool white LED
-	-- column on every third seam. With a glass floor the walls carry on below it as their reflection.
-	local panelWidth = 2 * math.pi * ROOM_RADIUS / WALL_PANELS + 0.6
-	local wallHeight = if glossy then ROOM_HEIGHT * 2 else ROOM_HEIGHT
-	local wallY = if glossy then 0 else ROOM_HEIGHT / 2
-	for i = 1, WALL_PANELS do
-		local theta = i / WALL_PANELS * 2 * math.pi
-		local seam = theta + math.pi / WALL_PANELS
-		local fromBack = math.min(i, WALL_PANELS - i) / (WALL_PANELS / 2)
-		onRing(ROOM_RADIUS, theta, wallY, Vector3.new(panelWidth, wallHeight, 2), {
-			Name = "Wall",
-			Color = WALL_COLOR,
-		}, f)
-		litTube(
-			onRing(ROOM_RADIUS - 1.1, theta, 0.6, Vector3.new(panelWidth, 0.35, 0.25), {
-				Name = "Baseboard",
-				Color = accent,
-				Material = Enum.Material.Neon,
-			}, f),
-			0.3 + fromBack * 0.8
-		)
-		if i % 3 == 0 and i ~= WALL_PANELS then -- (the last column would sit behind the logo)
-			litTube(
-				onRing(ROOM_RADIUS - 1.15, seam, ROOM_HEIGHT / 2 + 1, Vector3.new(0.45, ROOM_HEIGHT - 8, 0.25), {
-					Name = "LedColumn",
-					Color = STRIP_COLOR,
-					Material = Enum.Material.Neon,
-				}, f),
-				0.4 + fromBack * 0.8
-			)
-		else
-			onRing(ROOM_RADIUS - 1.6, seam, wallY, Vector3.new(0.5, wallHeight, 1.6), {
-				Name = "Fin",
-				Color = FIN_COLOR,
-			}, f)
-		end
-	end
+	-- Half glass with the night city behind it, half warm wood behind the camera.
+	windowWall(f)
+	backWall(f)
+	plants(f)
+	loungeCorner(f)
+	table.insert(connections, MenuCity.Build(origin, accent, glossy, f))
 
 	honeycomb(f)
-	wallBars(accent, f)
 	haze(accent, f)
 
 	-- Three spots on the car, a soft fill from the camera's side, two low accent lights that tint
@@ -622,14 +809,14 @@ function MenuShowroom.Build(accent: Color3)
 	glow("AccentGlow", Vector3.new(0, 1.2, TABLE_RADIUS - 2), 16, 0.6, accent, 0.5)
 	glow("AccentGlow", Vector3.new(0, 1.2, 2 - TABLE_RADIUS), 16, 0.6, accent, 0.5)
 	glow("RimGlow", Vector3.new(18, 9, 0), 26, 1.3, Color3.fromRGB(170, 200, 255), 1.1)
-	-- Colour washing up the wall behind the car.
-	for _, theta in { -0.95, -0.35, 0.35, 0.95 } do
-		local wash = Vector3.new(math.cos(theta) * 51, 3, math.sin(theta) * 51)
-		glow("WallWash", wash, 24, 3.2, accent, 0.9)
+	-- Warm light up the wooden wall behind the camera.
+	for _, theta in { math.pi - 0.6, math.pi, math.pi + 0.6 } do
+		local wash = Vector3.new(math.cos(theta) * 51, 14, math.sin(theta) * 51)
+		glow("WallWash", wash, 28, 2.8, Color3.fromRGB(255, 190, 130), 0.9)
 	end
 	sweep(f)
 
-	logo(accent, f)
+	podiums(f)
 
 	f.Parent = workspace
 	folder = f
@@ -640,6 +827,8 @@ function MenuShowroom.Build(accent: Color3)
 		local function watch(child: Instance)
 			if child.Name == "MenuShowcase" and child:IsA("Model") then
 				reflect(child)
+				local rig = child:GetAttribute("Rig")
+				guestCars(if type(rig) == "string" then rig else nil, f)
 			end
 		end
 		local standing = workspace:FindFirstChild("MenuShowcase")

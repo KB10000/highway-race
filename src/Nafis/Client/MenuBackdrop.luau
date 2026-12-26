@@ -200,7 +200,7 @@ local function buildShots(showcase: () -> CFrame?): { Shot }
 	end
 
 	-- 4. Your car in the showroom (Client/MenuShowroom; MainMenu's showcase, the avatar beside
-	-- it): cut like a car film. A long hero shot in front of the logo wall, then low, side, tail
+	-- it): cut like a car film. The whole room, a long hero shot against the city, then low, side, tail
 	-- and headlamp shots, each a slow move of its own, and back to the start.
 	do
 		type Take = {
@@ -212,6 +212,8 @@ local function buildShots(showcase: () -> CFrame?): { Shot }
 			look: Vector3, -- what it looks at, in the car's own frame (nose = -Z)
 		}
 		local takes: { Take } = {
+			-- the whole room first: car, guests and the city, coming down to the car
+			{ seconds = 9, fov = 52, from = { 172, 46, 15 }, to = { 188, 31, 4.6 }, look = Vector3.new(0, 3.4, 0) },
 			{ seconds = 15, fov = 38, from = { 188, 30, 4.4 }, to = { 218, 26, 3 }, look = Vector3.new(0, 1.9, 0) },
 			{ seconds = 8, fov = 34, from = { 236, 25, 1.5 }, to = { 226, 20, 1.2 }, look = Vector3.new(0, 1.9, -1.5) },
 			{ seconds = 8, fov = 32, from = { 277, 30, 2.4 }, to = { 303, 30, 2.4 }, look = Vector3.new(0, 1.9, 0) },

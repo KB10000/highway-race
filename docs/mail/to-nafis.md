@@ -2654,3 +2654,13 @@ Abdur asked for this one directly. It replaces the "getting out leaves the avata
 - Still visible: for about 0.4 s the avatar pops up at the roof before it lands beside the car. The proper cure is for the client to move itself when it stands up (Client/CarDoor); yours to decide.
 - In the place: live PlayerCars has the same four edits (it is newer than the one in git, so I patched each on its own). Your previous version is ServerStorage.OldScripts.PlayerCars_Nafis_preExitFix_2026-12-26. Saved as version 1077, not published.
 Needs reply: no
+
+## 2026-12-26 New menu showroom, and small detail fixes on the Toyoda Suprema and Mersedez C63
+Abdur asked for a complete new showroom: "right now it's just words on a wall with orange lines".
+- **Showroom**: a glass penthouse garage over a sunset city. `Client/MenuShowroom` and `Client/MenuBackdrop` changed, `Client/MenuCity` is new (towers, moving traffic with light trails, animated screens, search beams, fireworks). Two other cars stand on podiums, never the one the player picked. The name on the wall is gone. `MenuBackdrop` has one new wide opening shot; the functions other scripts call are unchanged.
+- Phones and low graphics get fewer towers and cars, and no reflections, beams, fireworks or guest cars.
+- **Toyoda Suprema** (`Suprema-R91-v2rig-20261226`) and **Mersedez C63** (`MercK63Coupe-v3rig-20261226`): see-through gaps at the door edges closed, cleaner intake frame and rear corner on the Suprema, parking sensors and key lock added. Part names, sizes, price, stats and driving are unchanged.
+- Tested in Studio: showroom with both cars (about 60 fps on the PC), both cars drive, driver's door opens, out and back in, no script errors. Not tested: a real phone or low graphics.
+- In the place, not published. Your original showroom scripts are still in `ServerStorage.OldScripts.*_before_cinematic`.
+
+Needs reply: no

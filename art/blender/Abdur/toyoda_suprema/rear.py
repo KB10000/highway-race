@@ -46,14 +46,14 @@ add_bm("Carbon",loft(R),True,40)
 def closer(rows,zb,zt,e=0,ramp=None):
     P=np.array([r[:2] for r in rows]); T=np.gradient(P,axis=0); T/=np.linalg.norm(T,axis=1)[:,None]
     add_bm("Trim",loft([[(p[0]-t[1]*d,p[1]+t[0]*d,z) for d,z in (lambda zt:((.045+e,zb),(.050+e,zb),(.056+e,zt),(.050+e,zt)))(zt if ramp is None else zb+.004+(zt-zb-.004)*(lambda k:k*k*(3-2*k))(min(max((p[0]-ramp[0])/(ramp[1]-ramp[0]),0),1)))] for p,t in zip(P,T)]),True,30)
-closer([r for r in dense(fr_[:10],14) if .245<r[0]<.60],.2010,.2085,.012); closer([r for r in dense(fr_[:10],14) if r[0]>.44],.2045,.234,.020,(.44,.625)); closer(dense(sd_[:9],7),.1630,.205)
+closer([r for r in dense(fr_[:10],14) if .245<r[0]<.60],.2010,.2085,.012); closer([r for r in dense(fr_[:10],14) if r[0]>.44],.1960,.234,.020,(.44,.625)); closer(dense(sd_[:9],7),.1630,.205)
 # tray above the splitter: closes the nose from below
 _fr=[r for r in dense(fr_,26) if r[0]<.86]; _P=np.array([r[:2] for r in _fr]); _T=np.gradient(_P,axis=0); _T/=np.linalg.norm(_T,axis=1)[:,None]; _Q=[(max(p[0]-t[1]*.062,0),p[1]+t[0]*.062) for p,t in zip(_P,_T)]; _Q=[q for q in _Q if q[1]<-1.67]; bm=BM(); L=[bm.verts.new((s*x,y,.2065)) for s,Q in ((1,_Q),(-1,_Q[::-1])) for x,y in Q if not(s<0 and x<1e-6)]; L+= [bm.verts.new((s*.62,-1.66,.2065)) for s in (-1,1)]; f=bm.faces.new(L); bmesh.ops.triangulate(bm,faces=bm.faces[:]); bm.normal_update(); [f.normal_flip() for f in bm.faces if f.normal.z<0]; add_bm("Shadow",bm,False,20)
 tag("d_rear"); ec=EC
 underlay("Shadow","mark_R",.010,.004,.006)
 # corner slit beside the seam: dark back and small vanes
 _sx=lambda z:I_(z,[q[0] for q in XSB],[q[1] for q in XSB]); _SP=loopof("bumper_S")[0]; _se=np.array([p for p in _SP if p[1]>1.70 and p[2]<.70]); _se=_se[np.argsort(_se[:,2])]; _sy=lambda z:float(np.interp(z,_se[:,2],_se[:,1])); R=[]
-for z in np.linspace(.455,.715,14): xs_=_sx(z); yi=min(rear_y(xs_-.052,z) or 9,_sy(z)+.055); R.append([(xs_+.010,_sy(z)-.024,z),(xs_-.022,_sy(z)-.012,z),(xs_-.058,yi-.016,z)])
+for z in np.linspace(.420,.715,16): xs_=_sx(z); yi=min(rear_y(xs_-.052,z) or 9,_sy(z)+.055); R.append([(xs_+.010,_sy(z)-.024,z),(xs_-.022,_sy(z)-.012,z),(xs_-.058,yi-.016,z)])
 bm=loft(R,False,False,False); bm.normal_update(); sum(f.normal.y for f in bm.faces)<0 and bmesh.ops.reverse_faces(bm,faces=bm.faces[:]); add_bm("Shadow",bm,True,60)
 # fins of the diffuser
 def dy2(x,z): return rear_y(x,z) or yb0(x)
@@ -74,12 +74,12 @@ add_bm("Shadow",_b,True,40)
 add_bm("Chrome",lathe(c_,(0,1,0),[(.0455,ye-.080),(.0470,ye-.050),(.0475,ye+.026),(.0468,ye+.0310),(.0448,ye+.0328),(.0426,ye+.0312),(.0415,ye+.024),(.0405,ye-.045)],32),True,40)
 add_bm("InteriorTrim",lathe(c_,(0,1,0),[(.0402,ye-.045),(.0330,ye-.047),(.0322,ye-.035),(.0310,ye-.035),(.0300,ye-.095)],24),True,40); add_bm("Shadow",lathe(c_,(0,1,0),[(.0300,ye-.095),(0,ye-.097)],20),True,40)
 # red reflectors, sensors
-def rrib(part,P0,P1,l0,l1,n=10):
+def rrib(part,P0,P1,l0,l1,n=18):
     R=[]
     for t in np.linspace(0,1,n):
         a=P0[0]+(P1[0]-P0[0])*t; za=P0[1]+(P1[1]-P0[1])*t; zb=P0[2]+(P1[2]-P0[2])*t; R.append([(a,dy2(a,za)+l0,za),(a,dy2(a,za)+l1,za+.0008),(a,dy2(a,zb)+l1,zb-.0008),(a,dy2(a,zb)+l0,zb)])
     add_bm(part,loft(R),True,30)
-rrib("Trim",(.417,.4045,.4350),(.600,.4065,.4390),-.004,.0030); rrib("TailLens",(.4230,.4090,.4305),(.5940,.4110,.4345),.0005,.0070)
+rrib("Trim",(.417,.4045,.4350),(.600,.4065,.4390),-.004,.0068); rrib("TailLens",(.4225,.4090,.4305),(.5945,.4110,.4345),.0005,.0102)
 dot(.262,.437,.0100,rear_y,1); dot(.715,.520,.0085,rear_y,1)
 # centre light: framed trapezoid with a grid of lit dots
 yq=max(dy2(x,z) for x in (0,.06,.09) for z in (.30,.35,.42)); trp=lambda w0,w1,z0,z1,y:[(-w0,y,z0),(w0,y,z0),(w1,y,z1),(-w1,y,z1)]

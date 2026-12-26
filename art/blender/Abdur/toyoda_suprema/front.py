@@ -60,8 +60,8 @@ ci=inset(CP,.0054); comb("GrilleMesh",ci,lambda x,z:GC(x,z)+.012,.0180,.0034,.02
 _c2=ci.copy(); _c2[:,1]=[GC(p[0],p[2])+.060 for p in ci]; bucket("Shadow",_c2,[(-.004,0),(-.004,.001)],back="Shadow",yb=lambda x,z:GC(x,z)+.085)
 for k in range(9): z=.205+.0255*k; e=hs(z,ci)-.006; add_bm("Trim",loft([[(x,GC(x,z)+.066,z-.006),(x,GC(x,z)+.060,z),(x,GC(x,z)+.066,z+.006)] for x in np.linspace(-e,e,7)],False,False,False),False,20)      # radiator fins far behind
 # ---- side openings
-SP=opening((.50,.34),(.262,.76,.205,.462),110); _rims=relax(np.array([[min(SKF(p[0],p[2]),SKF(p[0]+n_[0]*.012,p[2]+n_[1]*.012))] for p,n_ in zip(SP,(lambda o:(o/np.linalg.norm(o,axis=1)[:,None]))((SP-inset(SP,.01))[:,[0,2]]))]),5)[:,0]
-frame("Trim",SP,ringy(SP,_rims),[(.0260,.030),(.0240,.014),(.0112,.0050),(.0110,-.0004),(.0090,-.0034),(.0045,-.0046),(.0004,-.0032),(-.0032,.0040),(-.0060,.0180),(-.0070,.170)],True)
+SP=opening((.50,.34),(.262,.76,.205,.462),110,9); _rims=relax(np.array([[min(SKF(p[0],p[2]),SKF(p[0]+n_[0]*.012,p[2]+n_[1]*.012))] for p,n_ in zip(SP,(lambda o:(o/np.linalg.norm(o,axis=1)[:,None]))((SP-inset(SP,.01))[:,[0,2]]))]),16)[:,0]
+frame("Trim",SP,ringy(SP,_rims),[(.0170,.030),(.0168,.004),(.0162,-.0012),(.0140,-.0042),(.0092,-.0052),(.0045,-.0046),(.0004,-.0032),(-.0032,.0040),(-.0060,.0180),(-.0070,.170)],True)
 si=inset(SP,.0062); comb("GrilleMesh",si,lambda x,z:GS(x,z)+.018,.0180,.0034,.026,True,.300,.215)
 _s2=si.copy(); _s2[:,1]=[GS(p[0],p[2])+.070 for p in si]; bucket("Shadow",_s2,[(-.004,0),(-.004,.001)],back="Shadow",yb=lambda x,z:GS(x,z)+.095,mirror=True)
 # duct lip inside the side opening: a bar that comes down from the roof of the opening and turns outwards
