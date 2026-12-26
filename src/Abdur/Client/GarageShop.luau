@@ -1694,6 +1694,7 @@ function GarageShop.Start()
 		local aside = CFrame.new((if compact then -0.14 else -0.12) * distance, 0, 0)
 		previewCamera.CFrame = CFrame.lookAt(eye, previewCentre) * aside
 	end)
+	UiKit.PanelTab("Garage", 1, "GARAGE", "G", panel, setOpen)
 	UiKit.OnOpenPanel("Garage", function()
 		setOpen(true)
 	end)

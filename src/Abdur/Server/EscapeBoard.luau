@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Names = require(AbdurShared.Names)
 local Police = require(script.Parent.Police)
+local PlayerData = require(game:GetService("ServerScriptService").Nafis.PlayerData)
 
 local STORE_NAME = "AbdurLongestEscape_v1"
 local CACHE_SECONDS = 60
@@ -61,18 +62,76 @@ local function top(): { any }
 	return rows
 end
 
+-- Best escape of a player in this server: read once from the store, then kept up to date.
+local best: { [Player]: number } = {}
+local function bestOf(player: Player): number
+	local known = best[player]
+	if known then
+		return known
+	end
+	local found = 0
+	if store then
+		best[player] = 0 -- asked once, also when a second request comes in meanwhile
+		local ok, saved = pcall(function()
+			return (store :: OrderedDataStore):GetAsync(tostring(player.UserId))
+		end)
+		found = if ok and typeof(saved) == "number" then saved else 0
+	end
+	best[player] = math.max(found, best[player] or 0)
+	return best[player]
+end
+
+-- Everyone in this server, by total cash earned or by longest escape.
+local function here(board: string): { any }
+	local rows = {}
+	for _, player in Players:GetPlayers() do
+		local data = PlayerData.Get(player)
+		if data then
+			table.insert(rows, {
+				Rank = 0,
+				UserId = player.UserId,
+				Name = player.DisplayName,
+				TotalEarned = data.TotalEarned,
+				Seconds = if board == "Escapes" then bestOf(player) else 0,
+			})
+		end
+	end
+	local key = if board == "Escapes" then "Seconds" else "TotalEarned"
+	table.sort(rows, function(a, b)
+		if a[key] ~= b[key] then
+			return a[key] > b[key]
+		end
+		return a.Name < b.Name
+	end)
+	for rank, row in rows do
+		row.Rank = rank
+	end
+	return rows
+end
+
 function EscapeBoard.Start()
 	local ok, found = pcall(DataStoreService.GetOrderedDataStore, DataStoreService, STORE_NAME)
 	store = if ok then found else nil
 	local remote = AbdurShared:WaitForChild("Remotes"):WaitForChild(Names.Remotes.EscapeBoard) :: RemoteFunction
-	remote.OnServerInvoke = function()
+	-- (scope "Server", board "Cash" | "Escapes") ranks this server; anything else is the global top.
+	remote.OnServerInvoke = function(_player, scope: unknown, board: unknown)
+		if scope == "Server" then
+			return here(if board == "Escapes" then "Escapes" else "Cash")
+		end
 		return top()
 	end
+	Players.PlayerRemoving:Connect(function(player)
+		best[player] = nil
+	end)
 	Police.ChaseEnded:Connect(function(player, result, _stars, seconds)
-		if result ~= "Escaped" or typeof(seconds) ~= "number" or not store then
+		if result ~= "Escaped" or typeof(seconds) ~= "number" then
 			return
 		end
 		local whole = math.floor(seconds)
+		best[player] = math.max(whole, bestOf(player))
+		if not store then
+			return
+		end
 		task.spawn(function()
 			pcall(function()
 				(store :: OrderedDataStore):UpdateAsync(tostring(player.UserId), function(old)

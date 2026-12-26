@@ -2664,3 +2664,16 @@ Abdur asked for a complete new showroom: "right now it's just words on a wall wi
 - In the place, not published. Your original showroom scripts are still in `ServerStorage.OldScripts.*_before_cinematic`.
 
 Needs reply: no
+
+## 2026-12-26 Tidier driving menu, a leaderboard with two rankings, C63 seals
+Abdur asked for this: the buttons on the right of the driving screen were too much.
+- **Fewer buttons**: GARAGE, CAREER, SETTINGS and QUESTS stay. The rest are tabs at the top of the panel they belong to: Garage + Boxes, Career + Leaderboard, Settings + How to play + Photo. All keys still work (G B J L P H F2 K F1). `UiKit.PanelTab` and `UiKit.ActionTab` add a tab.
+- **Your DriveControls is not edited**: `UiKit.GuideButton` now draws its CONTROLS button as a small KEYS F1 button.
+- **Leaderboard** (`Client/LeaderPanel`, new): GLOBAL or THIS SERVER, by cash earned or longest escape. This server's numbers come from `Server/EscapeBoard`, which only reads `PlayerData.Get(player).TotalEarned`. Your Leaderboard module is unchanged.
+- **Daily spin**: a glowing gold sign on top of the menu (`UiKit.SpinSign`), there only while the spin is unused.
+- **Mersedez C63** (`MercK63Coupe-v4rig-20261226`): smoother paint edge round the boot, and doors and boot no longer catch their seals when opening. Part names, price, stats and driving unchanged.
+- Studio tests can set the workspace attribute `DevCompact` = true to see the phone layout on a PC.
+- Tested in Studio: every tab, the phone layout, one spin, both C63 doors, boot, driving. Not tested: a real phone, two players in one server.
+- In the place, version 1089, not published.
+
+Needs reply: no

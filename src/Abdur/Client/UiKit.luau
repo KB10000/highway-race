@@ -2,7 +2,9 @@
 -- Small UI helpers shared by Abdur's client panels (labels, buttons, money formatting) and
 -- the shared menu-button bar (GARAGE / TOP / SETTINGS / HOW TO).
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
@@ -20,6 +22,10 @@ UiKit.ArcadeFont = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.Fo
 -- Touch-first device (phone / tablet without a keyboard): layouts switch to compact spots
 -- that keep clear of the thumbstick (bottom-left) and Nafis's touch buttons (bottom-right).
 function UiKit.IsCompact(): boolean
+	-- Studio tests: workspace attribute DevCompact shows the phone layout on a PC.
+	if RunService:IsStudio() and workspace:GetAttribute("DevCompact") == true then
+		return true
+	end
 	return UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 end
 
@@ -1059,7 +1065,7 @@ end
 local SHORTCUT_COLORS: { [string]: Color3 } = {
 	GARAGE = Color3.fromRGB(40, 220, 255),
 	CAREER = Color3.fromRGB(255, 140, 26),
-	DRIVERS = Color3.fromRGB(150, 92, 255),
+	LEADER = Color3.fromRGB(150, 92, 255),
 	SETTINGS = Color3.fromRGB(170, 176, 208),
 	BOX = Color3.fromRGB(255, 45, 130),
 	REPAIR = Color3.fromRGB(255, 58, 66),
@@ -1136,6 +1142,7 @@ function UiKit.Shortcut(name: string, label: string, key: string): TextButton
 	edge.Parent = b
 	local quick = TweenInfo.new(0.1)
 	local function light(on: boolean)
+		on = on or b:GetAttribute("On") == true -- the tab you are on stays lit
 		TweenService:Create(b, quick, { BackgroundColor3 = if on then hot else idle }):Play()
 		b.TextColor3 = if on then UiKit.Colors.Ink else UiKit.Colors.Text
 		edge.Color = if on then hot else Color3.fromRGB(62, 56, 112)
@@ -1152,10 +1159,184 @@ function UiKit.Shortcut(name: string, label: string, key: string): TextButton
 	b.Activated:Connect(function()
 		light(false)
 	end)
+	b:GetAttributeChangedSignal("On"):Connect(function()
+		light(false)
+	end)
 	UiKit.Juice(b)
 	return b
 end
 
+-- The daily spin: a glowing gold sign on top of the menu, there only while a spin is waiting.
+-- It pops in, breathes light, and a glint runs over it with a little hop to catch the eye.
+function UiKit.SpinSign(): TextButton
+	local menu = getMenu()
+	local compact = UiKit.IsCompact()
+	local gold, ink = Color3.fromRGB(255, 214, 10), Color3.fromRGB(40, 22, 0)
+	local sign = Instance.new("TextButton")
+	sign.Name = "WheelButton"
+	sign.Text = ""
+	sign.AutoButtonColor = false
+	sign.BorderSizePixel = 0
+	sign.BackgroundColor3 = Color3.new(1, 1, 1)
+	sign.AnchorPoint = if compact then Vector2.new(1, 0) else Vector2.new(0.5, 1)
+	sign.Size = if compact then UDim2.fromOffset(112, 36) else UDim2.fromOffset(168, 54)
+	sign.Position = UDim2.new(1, -166, 0, 7)
+	sign.Visible = false
+	UiKit.Corner(sign, 10)
+	local fill = Instance.new("UIGradient")
+	fill.Rotation = 90
+	fill.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 246, 150)),
+		ColorSequenceKeypoint.new(0.45, gold),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 158, 0)),
+	})
+	fill.Parent = sign
+	local edge = Instance.new("UIStroke")
+	edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	edge.Color = Color3.fromRGB(255, 250, 200)
+	edge.Thickness = 2
+	edge.Parent = sign
+	-- Soft light round it: rings that fade outwards.
+	local glows: { Frame } = {}
+	for i = 1, 6 do
+		local ring = Instance.new("Frame")
+		ring.Name = "Glow"
+		ring.AnchorPoint = Vector2.new(0.5, 0.5)
+		ring.Position = UDim2.fromScale(0.5, 0.5)
+		ring.Size = UDim2.new(1, i * 6, 1, i * 6)
+		ring.BackgroundColor3 = gold
+		ring.BackgroundTransparency = 0.9
+		ring.BorderSizePixel = 0
+		ring.ZIndex = -1
+		ring.Parent = sign
+		UiKit.Corner(ring, 10 + i * 3)
+		glows[i] = ring
+	end
+	-- A little wheel that never stops turning.
+	local size = if compact then 24 else 38
+	local wheel = Instance.new("Frame")
+	wheel.Name = "Wheel"
+	wheel.AnchorPoint = Vector2.new(0.5, 0.5)
+	wheel.Position = UDim2.new(0, size / 2 + 8, 0.5, 0)
+	wheel.Size = UDim2.fromOffset(size, size)
+	wheel.BackgroundColor3 = ink
+	wheel.BorderSizePixel = 0
+	wheel.ZIndex = 2
+	wheel.Parent = sign
+	UiKit.Corner(wheel, size)
+	for i = 1, 8 do
+		local angle = (i - 0.5) / 8 * 2 * math.pi
+		local dot = Instance.new("Frame")
+		dot.AnchorPoint = Vector2.new(0.5, 0.5)
+		dot.Position = UDim2.fromScale(0.5 + math.cos(angle) * 0.33, 0.5 + math.sin(angle) * 0.33)
+		dot.Size = UDim2.fromScale(0.22, 0.22)
+		dot.BackgroundColor3 = Color3.fromHSV((i - 1) / 8, 0.85, 1)
+		dot.BorderSizePixel = 0
+		dot.ZIndex = 3
+		dot.Parent = wheel
+		UiKit.Corner(dot, size)
+	end
+	local hub = Instance.new("Frame")
+	hub.AnchorPoint = Vector2.new(0.5, 0.5)
+	hub.Position = UDim2.fromScale(0.5, 0.5)
+	hub.Size = UDim2.fromScale(0.3, 0.3)
+	hub.BackgroundColor3 = Color3.new(1, 1, 1)
+	hub.BorderSizePixel = 0
+	hub.ZIndex = 3
+	hub.Parent = wheel
+	UiKit.Corner(hub, size)
+	local function line(text: string, y: number, height: number, textSize: number)
+		UiKit.Text({
+			Text = text,
+			TextScaled = false,
+			TextSize = textSize,
+			FontFace = SHORTCUT_FONT,
+			TextColor3 = ink,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Position = UDim2.new(0, size + 16, y, 0),
+			Size = UDim2.new(1, -size - 20, height, 0),
+			ZIndex = 2,
+			Parent = sign,
+		})
+	end
+	if compact then
+		line("SPIN", 0, 1, 18)
+	else
+		line("DAILY SPIN", 0.1, 0.5, 22)
+		line("FREE  -  READY NOW", 0.56, 0.32, 12)
+	end
+	local band = Instance.new("Frame")
+	band.Name = "Glint"
+	band.Size = UDim2.fromScale(1, 1)
+	band.BackgroundColor3 = Color3.new(1, 1, 1)
+	band.BorderSizePixel = 0
+	band.Active = false
+	band.ZIndex = 4
+	band.Parent = sign
+	UiKit.Corner(band, 10)
+	local glint = Instance.new("UIGradient")
+	glint.Rotation = 24
+	glint.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.4, 1),
+		NumberSequenceKeypoint.new(0.5, 0.15),
+		NumberSequenceKeypoint.new(0.6, 1),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	glint.Offset = Vector2.new(-1, 0)
+	glint.Parent = band
+	local pop = Instance.new("UIScale")
+	pop.Parent = sign
+	sign.Parent = menu.Parent
+
+	local loop: RBXScriptConnection? = nil
+	local clock, born = 0, 0
+	local function step(dt: number)
+		clock += dt
+		local gui = sign:FindFirstAncestorOfClass("ScreenGui")
+		if not gui or not gui.Enabled then
+			return
+		end
+		if not compact then
+			-- Sits on top of the menu, wherever that is on this screen.
+			local scale = menu:FindFirstChildOfClass("UIScale")
+			local half = menu.AbsoluteSize.X / 2
+			sign.Position = UDim2.fromOffset(
+				menu.AbsolutePosition.X - gui.AbsolutePosition.X + half,
+				menu.AbsolutePosition.Y - gui.AbsolutePosition.Y - 14
+			)
+			sign.Visible = menu.Visible
+			pop:SetAttribute("Base", if scale then scale.Scale else 1)
+		end
+		local breath = 0.5 + 0.5 * math.sin(clock * 3.2)
+		for i, ring in glows do
+			ring.BackgroundTransparency = 0.78 + i * 0.03 - 0.1 * breath * (1 - i / 8)
+		end
+		edge.Transparency = 0.45 * (1 - breath)
+		wheel.Rotation = (clock * 90) % 360
+		local beat = clock % 3.4
+		glint.Offset = Vector2.new(math.clamp(beat / 0.8, 0, 1) * 2 - 1, 0)
+		local hop = if beat < 0.5 then math.sin(beat / 0.5 * math.pi) else 0
+		local grow = math.min(1, (clock - born) / 0.35)
+		local spring = 1 + 2.7 * (grow - 1) ^ 3 + 1.7 * (grow - 1) ^ 2 -- pops in a touch too big, settles
+		sign.Rotation = if beat < 0.5 then math.sin(beat / 0.5 * math.pi * 4) * 2 else 0
+		pop.Scale = (pop:GetAttribute("Base") or 1) * math.max(0.01, spring) * (1 + 0.05 * hop)
+	end
+	sign:GetAttributeChangedSignal("Ready"):Connect(function()
+		local ready = sign:GetAttribute("Ready") == true
+		sign.Visible = ready
+		if ready and not loop then
+			born = clock
+			loop = RunService.RenderStepped:Connect(step)
+		elseif not ready and loop then
+			loop:Disconnect()
+			loop = nil
+		end
+	end)
+	return sign
+end
+
+-- The key guide's own little button, top right (F1 does the same). HOW TO PLAY is in Settings.
 local guide: Frame? = nil
 function UiKit.GuideButton(name: string, title: string, key: string, slot: number): TextButton
 	if not guide then
@@ -1168,23 +1349,146 @@ function UiKit.GuideButton(name: string, title: string, key: string, slot: numbe
 		bar.Name = "QuickHelp"
 		bar.AnchorPoint = Vector2.new(1, 0)
 		bar.Position = UDim2.new(1, -14, 0, 10)
-		bar.Size = UDim2.fromOffset(302, 36)
+		bar.Size = UDim2.fromOffset(92, 34)
 		bar.BackgroundTransparency = 1
 		bar.Parent = gui
 		local factor = Instance.new("UIScale")
 		factor.Parent = bar
 		local function resize()
-			factor.Scale = math.clamp((gui.AbsoluteSize.X * 0.34 - 18) / 302, 0.68, 1)
+			factor.Scale = math.clamp((gui.AbsoluteSize.Y - 100) / 345, 0.66, 1)
 		end
 		gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
 		gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 		resize()
 		guide = bar
 	end
-	local button = UiKit.Shortcut(name, title, key)
-	button.Size = UDim2.fromOffset(if slot == 1 then 130 else 158, 36)
-	button.Position = UDim2.fromOffset(if slot == 1 then 0 else 144, 0)
+	local button = UiKit.Shortcut(name, if name == "ControlsButton" then "KEYS" else title, key)
+	button.Size = UDim2.fromOffset(92, 34)
+	button.Position = UDim2.fromOffset((1 - slot) * 100, 0) -- further ones to the left of it
 	button.Parent = guide
+	return button
+end
+
+-- Menus that belong together share one row of tabs at the top of the screen (Garage + Boxes,
+-- Career + Leaderboard, Settings + help and photo), so the driving HUD needs one button each.
+type Tab = { order: number, button: TextButton, panel: GuiObject?, set: ((boolean) -> ())? }
+type TabRow = { row: Frame, tabs: { Tab } }
+local tabRows: { [string]: TabRow } = {}
+local tabGui: ScreenGui? = nil
+
+local function tabRow(group: string): TabRow
+	local found = tabRows[group]
+	if found then
+		return found
+	end
+	local gui = tabGui
+	if not gui then
+		local made = Instance.new("ScreenGui")
+		made.Name = "AbdurTabs"
+		made.ResetOnSpawn = false
+		made.IgnoreGuiInset = true
+		made.DisplayOrder = 48 -- over the full-screen panels (45)
+		made:SetAttribute("Owner", "Abdur")
+		made.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+		tabGui = made
+		gui = made
+	end
+	local row = Instance.new("Frame")
+	row.Name = group
+	row.AnchorPoint = Vector2.new(0.5, 0.5)
+	row.Position = UDim2.new(0.5, 0, 0, math.max(24, GuiService:GetGuiInset().Y / 2))
+	row.Size = UDim2.fromOffset(0, 36)
+	row.AutomaticSize = Enum.AutomaticSize.X
+	row.BackgroundTransparency = 1
+	row.Visible = false
+	row.Parent = gui
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0, 8)
+	layout.Parent = row
+	local made: TabRow = { row = row, tabs = {} }
+	tabRows[group] = made
+	return made
+end
+
+local function paintTabs(group: TabRow)
+	local shown = false
+	for _, tab in group.tabs do
+		local on = tab.panel ~= nil and tab.panel.Visible
+		shown = shown or on
+		tab.button:SetAttribute("On", on)
+	end
+	group.row.Visible = shown
+end
+
+local function addTab(group: string, order: number, button: TextButton, width: number): Tab
+	local rows = tabRow(group)
+	button.LayoutOrder = order
+	button.Size = UDim2.fromOffset(width, 36)
+	button.Parent = rows.row
+	local tab: Tab = { order = order, button = button }
+	table.insert(rows.tabs, tab)
+	return tab
+end
+
+local function hideTabInMenu(button: TextButton)
+	local player = Players.LocalPlayer
+	local function show()
+		button.Visible = not player:GetAttribute("InMenu")
+	end
+	player:GetAttributeChangedSignal("InMenu"):Connect(show)
+	show()
+end
+
+-- A tab that shows `panel`. `set` opens or closes it (the panel's own function).
+function UiKit.PanelTab(
+	group: string,
+	order: number,
+	label: string,
+	key: string,
+	panel: GuiObject,
+	set: (boolean) -> (),
+	notInMenu: boolean? -- true: nothing to show in the main menu, so no tab there
+)
+	local button = UiKit.Shortcut(label .. "Tab", label, if UiKit.IsCompact() then "" else key)
+	local tab = addTab(group, order, button, if UiKit.IsCompact() then 104 else 172)
+	tab.panel, tab.set = panel, set
+	if notInMenu then
+		hideTabInMenu(button)
+	end
+	local rows = tabRows[group]
+	button.Activated:Connect(function()
+		if panel.Visible then
+			return
+		end
+		for _, other in rows.tabs do
+			if other ~= tab and other.panel and other.panel.Visible and other.set then
+				other.set(false)
+			end
+		end
+		set(true)
+	end)
+	panel:GetPropertyChangedSignal("Visible"):Connect(function()
+		paintTabs(rows)
+	end)
+	paintTabs(rows)
+end
+
+-- A tab that closes the open panel and then does something on the driving HUD (photo, controls).
+-- Hidden in the main menu, where there is nothing to do it to. Connect to its Activated.
+function UiKit.ActionTab(group: string, order: number, name: string, label: string, key: string): TextButton
+	local button = UiKit.Shortcut(name, label, if UiKit.IsCompact() then "" else key)
+	addTab(group, order, button, if UiKit.IsCompact() then 104 else 172)
+	local rows = tabRows[group]
+	button.Activated:Connect(function()
+		for _, other in rows.tabs do
+			if other.panel and other.panel.Visible and other.set then
+				other.set(false)
+			end
+		end
+	end)
+	hideTabInMenu(button)
 	return button
 end
 
@@ -1192,12 +1496,7 @@ end
 -- Compact layouts drop the key hint, e.g. "GARAGE (G)" -> "GARAGE".
 function UiKit.MenuButton(name: string, label: string, keyHint: string, order: number): TextButton
 	local compact = UiKit.IsCompact()
-	local caption = if name == "TopButton"
-		then "TOP DRIVERS"
-		elseif label == "BOX" then "BOXES"
-		elseif name == "WheelButton" then "DAILY SPIN"
-		else label
-	local button = UiKit.Shortcut(name, caption, if compact or keyHint == "-" then "" else keyHint)
+	local button = UiKit.Shortcut(name, label, if compact or keyHint == "-" then "" else keyHint)
 	button.LayoutOrder = order
 	local menu = getMenu()
 	button.Parent = menu

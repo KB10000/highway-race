@@ -1135,7 +1135,10 @@ end
 
 function PhotoMode.Start()
 	build()
-	UiKit.MenuButton("PhotoButton", "PHOTO", "F2", 10).Activated:Connect(open)
+	-- A tab of Settings (F2 still opens it directly); waits for the panel to be gone.
+	UiKit.ActionTab("Settings", 4, "PhotoButton", "PHOTO", "F2").Activated:Connect(function()
+		task.delay(0.15, open)
+	end)
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if processed or input.KeyCode ~= Enum.KeyCode.F2 or UserInputService:GetFocusedTextBox() then
 			return

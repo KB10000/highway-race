@@ -1157,6 +1157,7 @@ function Career.Start()
 	local function setOpen(open: boolean)
 		panel.Visible = open
 	end
+	UiKit.PanelTab("Career", 1, "CAREER", "J", panel, setOpen)
 	UiKit.OnOpenPanel("Career", function()
 		setOpen(true)
 	end)

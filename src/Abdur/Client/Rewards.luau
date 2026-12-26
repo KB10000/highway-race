@@ -1,30 +1,25 @@
 --!strict
--- Daily reward card and global leaderboard panel. Data comes from the contract's client API
+-- Daily reward card; also starts the leaderboard (LeaderPanel). Data comes from the contract's client API
 -- ReplicatedStorage.Shared.Leaderboard (Nafis's server keeps the data).
 --
 -- Daily reward: a gold card under the score ("DAILY REWARD +$500", streak pips 1-7), shown
 -- once per session when the reward lands (event, or the DailyRewardAmount attribute if the
 -- event fired before this script connected).
--- Leaderboard: a "TOP (L)" button under the GARAGE button, or the L key, opens the top 10
--- by total cash earned; the local player's row is highlighted.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
 
 local Leaderboard = require(ReplicatedStorage.Shared.Leaderboard)
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Names = require(AbdurShared:WaitForChild("Names"))
-local PoliceMath = require(AbdurShared:WaitForChild("PoliceMath"))
 local UiKit = require(script.Parent.UiKit)
+local LeaderPanel = require(script.Parent.LeaderPanel)
 local LoginBonus = require(script.Parent.LoginBonus)
 
 local Colors = UiKit.Colors
-local TOGGLE_KEY = Enum.KeyCode.L
 local CARD_SECONDS = 5
 local MAX_STREAK = 7
-local ROW_HEIGHT = 50
 
 local Rewards = {}
 
@@ -72,71 +67,6 @@ local function buildRewardCard(gui: ScreenGui): (Frame, TextLabel, { Frame })
 		pips[day] = pip
 	end
 	return card, title, pips
-end
-
-local function buildTopPanel(gui: ScreenGui): (Frame, ScrollingFrame, TextLabel, TextButton)
-	local panel = Instance.new("Frame")
-	panel.Name = "Top"
-	panel.AnchorPoint = Vector2.new(0.5, 0.5)
-	panel.Position = UDim2.fromScale(0.5, 0.5)
-	panel.Size = UDim2.fromScale(0.44, 0.7)
-	panel.BackgroundColor3 = Colors.Panel
-	panel.BackgroundTransparency = 0.08
-	panel.Visible = false
-	panel.Parent = gui
-	UiKit.Corner(panel, 14)
-	local limit = Instance.new("UISizeConstraint")
-	limit.MinSize = Vector2.new(280, 300)
-	limit.MaxSize = Vector2.new(640, 680)
-	limit.Parent = panel
-
-	UiKit.Text({
-		Name = "Title",
-		Position = UDim2.fromOffset(24, 24),
-		Size = UDim2.new(1, -300, 0, 32),
-		Font = Enum.Font.GothamBlack,
-		Text = "TOP EARNERS",
-		Parent = panel,
-	})
-
-	local close = UiKit.Button({
-		Name = "Close",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -24, 0, 20),
-		Size = UDim2.fromOffset(44, 42),
-		BackgroundColor3 = Colors.Row,
-		Text = "X",
-	})
-	close.Parent = panel
-
-	local list = Instance.new("ScrollingFrame")
-	list.Name = "Entries"
-	list.Position = UDim2.fromOffset(24, 78)
-	list.Size = UDim2.new(1, -40, 1, -136)
-	list.BackgroundTransparency = 1
-	list.BorderSizePixel = 0
-	list.ScrollBarThickness = 6
-	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	list.CanvasSize = UDim2.new()
-	list.Parent = panel
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 10)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = list
-
-	local footer = UiKit.Text({
-		Name = "Footer",
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -20),
-		Size = UDim2.new(1, -48, 0, 18),
-		TextColor3 = Colors.Muted,
-		Font = Enum.Font.Gotham,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Text = "Total cash ever earned, all servers. Updates every minute.",
-	})
-	footer.Parent = panel
-
-	return panel, list, footer, close
 end
 
 function Rewards.Start()
@@ -217,121 +147,7 @@ function Rewards.Start()
 		end)
 	end
 
-	-- Leaderboard button + panel
-	local topButton = UiKit.MenuButton("TopButton", "TOP", "L", 3) -- shared menu bar, after GARAGE
-	local panel, list, footer, close = buildTopPanel(gui)
-	-- One big panel at a time: TOP used to open underneath Settings / Garage and both stayed up.
-	UiKit.ExclusivePanel(panel)
-	-- Two boards: richest drivers (Nafis) and longest police escapes (Server/EscapeBoard).
-	local boardMode = "Cash"
-	local modeButton = UiKit.Button({
-		Name = "BoardMode",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -80, 0, 20),
-		Size = UDim2.fromOffset(184, 42),
-		BackgroundColor3 = Colors.Row,
-		Text = "LONGEST ESCAPES",
-	})
-	local modeLimit = Instance.new("UITextSizeConstraint")
-	modeLimit.MaxTextSize = 14
-	modeLimit.Parent = modeButton
-	modeButton.Parent = panel
-	local escapeRemote = AbdurShared:WaitForChild("Remotes"):WaitForChild(Names.Remotes.EscapeBoard) :: RemoteFunction
-
-	local function renderTop(entries: { Leaderboard.Entry })
-		for _, child in list:GetChildren() do
-			if child:IsA("Frame") then
-				child:Destroy()
-			end
-		end
-		if #entries == 0 then
-			footer.Text = "No scores yet. Escape a chase to get on the board!"
-			return
-		end
-		footer.Text = if boardMode == "Escapes"
-			then "Longest police chase escaped, all servers. Updates every minute."
-			else "Total cash ever earned, all servers. Updates every minute."
-		for _, entry in entries do
-			local mine = entry.UserId == player.UserId
-			local row = Instance.new("Frame")
-			row.Name = `Rank{entry.Rank}`
-			row.LayoutOrder = entry.Rank
-			row.Size = UDim2.new(1, -8, 0, ROW_HEIGHT)
-			row.BackgroundColor3 = if mine then Colors.RowHighlight else Colors.Row
-			row.Parent = list
-			UiKit.Corner(row, 8)
-			UiKit.Text({
-				Name = "Rank",
-				Position = UDim2.new(0, 16, 0.26, 0),
-				Size = UDim2.new(0, 44, 0.48, 0),
-				Font = Enum.Font.GothamBlack,
-				TextColor3 = if entry.Rank <= 3 then Colors.Accent else Colors.Muted,
-				Text = `#{entry.Rank}`,
-				Parent = row,
-			})
-			UiKit.Text({
-				Name = "Name",
-				Position = UDim2.new(0, 72, 0.26, 0),
-				Size = UDim2.new(0.6, -72, 0.48, 0),
-				Text = entry.Name,
-				Parent = row,
-			})
-			UiKit.Text({
-				Name = "Total",
-				AnchorPoint = Vector2.new(1, 0),
-				Position = UDim2.new(1, -16, 0.26, 0),
-				Size = UDim2.new(0.4, -16, 0.48, 0),
-				TextColor3 = if boardMode == "Escapes" then Colors.Accent else Colors.Good,
-				TextXAlignment = Enum.TextXAlignment.Right,
-				Text = if boardMode == "Escapes"
-					then PoliceMath.formatClock((entry :: any).Seconds or 0)
-					else UiKit.FormatCash(entry.TotalEarned),
-				Parent = row,
-			})
-		end
-	end
-
-	local function refreshTop()
-		footer.Text = "Loading..."
-		task.spawn(function()
-			local ok, entries = pcall(function(): any
-				if boardMode == "Escapes" then
-					return escapeRemote:InvokeServer()
-				end
-				return Leaderboard.GetTop()
-			end)
-			if ok and typeof(entries) == "table" then
-				renderTop(entries)
-			else
-				footer.Text = "Leaderboard unavailable, try again soon."
-			end
-		end)
-	end
-
-	local function setOpen(open: boolean)
-		panel.Visible = open
-		if open then
-			refreshTop()
-		end
-	end
-
-	modeButton.Activated:Connect(function()
-		boardMode = if boardMode == "Cash" then "Escapes" else "Cash"
-		modeButton.Text = if boardMode == "Cash" then "LONGEST ESCAPES" else "RICHEST DRIVERS"
-		refreshTop()
-	end)
-
-	topButton.Activated:Connect(function()
-		setOpen(not panel.Visible)
-	end)
-	close.Activated:Connect(function()
-		setOpen(false)
-	end)
-	UserInputService.InputBegan:Connect(function(input, processed)
-		if not processed and input.KeyCode == TOGGLE_KEY then
-			setOpen(not panel.Visible)
-		end
-	end)
+	LeaderPanel.Start()
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 

@@ -42,7 +42,7 @@ local CARDS: { Card } = {
 	},
 	{
 		title = "Spend your earnings",
-		body = "Use Garage for cars and upgrades. Career shows your daily missions, level and achievements. Open Boxes to check the odds for cars, paints and nitro effects. Change your key bindings in Settings.",
+		body = "Use Garage for cars, upgrades and boxes. Career shows your daily missions, level, achievements and the leaderboard. Boxes tell you the odds for cars, paints and nitro effects. Change your key bindings in Settings.",
 	},
 }
 
@@ -58,9 +58,6 @@ function HowToPlay.Start()
 	gui.DisplayOrder = 8
 	gui:SetAttribute("Owner", Names.Owner)
 
-	local helpButton = if UiKit.IsCompact()
-		then UiKit.MenuButton("HelpButton", "TUTORIAL HELP", "H", 5)
-		else UiKit.GuideButton("HelpButton", "TUTORIAL HELP", "H", 2)
 	UiKit.HideInMenu(gui)
 
 	local panel = Instance.new("Frame")
@@ -207,7 +204,12 @@ function HowToPlay.Start()
 			panel.Visible = true
 		end
 	end
-	helpButton.Activated:Connect(toggle)
+	-- A tab of Settings (H still opens it directly).
+	UiKit.PanelTab("Settings", 2, "HOW TO PLAY", "H", panel, function(open)
+		if open ~= panel.Visible then
+			toggle()
+		end
+	end, true)
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if not processed and input.KeyCode == TOGGLE_KEY then
 			toggle()

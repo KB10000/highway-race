@@ -1055,10 +1055,8 @@ closeButton.Parent = column
 
 UiKit.Polish(panel, 22)
 
--- Menu button: brings the wheel back while a spin is left.
-local menuButton = UiKit.MenuButton("WheelButton", "SPIN", "", 0)
-menuButton.BackgroundColor3 = C.Accent
-menuButton.TextColor3 = C.Ink
+-- The glowing sign on top of the menu: brings the wheel back, only while a spin is left.
+local menuButton = UiKit.SpinSign()
 
 -- State ------------------------------------------------------------------------------
 
@@ -1090,7 +1088,7 @@ local function refresh()
 	hub.Active = ready
 	hub.Text = if ready then "SPIN" else "DONE"
 	closeButton.Text = if ready then "LATER" else "CLOSE"
-	menuButton.Visible = ready
+	menuButton:SetAttribute("Ready", ready)
 end
 
 -- The one animation loop: glow, lights, dust, twinkles, streaks and particles.

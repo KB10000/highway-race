@@ -830,6 +830,7 @@ function Settings.Start()
 	local function setOpen(open: boolean)
 		panel.Visible = open
 	end
+	UiKit.PanelTab("Settings", 1, "SETTINGS", "P", panel, setOpen)
 	UiKit.OnOpenPanel("Settings", function()
 		setOpen(true)
 	end)

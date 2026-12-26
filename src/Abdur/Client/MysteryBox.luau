@@ -3044,10 +3044,10 @@ function MysteryBox.Start()
 		setOpen(false)
 	end)
 
-	local openButton = UiKit.MenuButton("BoxButton", "BOX", "B", 6)
-	openButton.Activated:Connect(function()
+	-- The boxes are a tab of the garage (B still opens them directly).
+	UiKit.PanelTab("Garage", 2, "BOXES", "B", panel, function(open)
 		if not spinning then
-			setOpen(not panel.Visible)
+			setOpen(open)
 		end
 	end)
 	UiKit.OnOpenPanel("MysteryBox", function()
