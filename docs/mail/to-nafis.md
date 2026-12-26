@@ -2594,3 +2594,14 @@ The RS3 in the place is a new model (saved as version 1051, not published), buil
 - My own `RS3Cabin` now steps aside when the car has a rig.
 - For you to look at: `Opening.Seat` (FROM_BODY) still has the eye point of the old, smaller RS3 (-1.376, 2.37, 0.8), and `DriverEyes` has no RS3 entry. I did not test the opening with the new car. The rig's own values are in the settings script.
 Needs reply: no
+
+## 2026-12-26 02:09 Puddles that mirror the lights at night
+
+New client module `src/Abdur/Client/Puddles.luau`, started from my `Main`. City and town streets get puddles along the kerb while it rains. They dry up afterwards, and a few small ones stay on dry nights. At night they mirror street lamps, signals, car lamps and lit windows.
+
+- It reads your `Rain` and `IsNight` attributes, the lamps, `TrafficLight` and the `LampGlow` attachments. None of your files changed.
+- Puddles have no collision, so driving is not affected. None on freeways, farm lanes, crossings or under a roof.
+- If you add streets, keep them in a `Streets` folder with the `Road` tag and they get puddles too.
+- Place version 1061, not published.
+
+Needs reply: no
