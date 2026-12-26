@@ -105,6 +105,14 @@ def creaseend(n="doorR"):     # rear end of the low crease with the slopes measu
 creaseend()
 def creasefront():     # front half of the low crease, slopes measured on the real shape: sharp from just behind the wheel, turning over to the flat door skin above it
     z0=lambda y:_ip(y,[-.94,-.88,-.82,-.76,-.70,-.64,-.56,-.46,-.30,-.10],[.300,.308,.319,.3295,.3370,.340,.347,.355,.369,.383]); c_=0; Yb=np.arange(-.95,-.05,.03); ac=[[] for _ in Yb]
+    for n in ("fender","doorF"):     # extra edges along the crease, so the light bends in straight lines and not from triangle to triangle
+        d=PD[n]; ns=2*d["nsurf"]; F=[tuple(f) for f in d["f"]]; N=[[tuple(d["n"][3*k+i]) for i in range(3)] for k in range(len(F))]; V=[tuple(p) for p in d["v"]]; srf=[k<ns for k in range(len(F))]; n0=len(F)
+        for o_ in (0.,.010,.024,.055):
+            fn=lambda p,o_=o_:p[2]-z0(p[1])-o_
+            pick=[k for k,f in enumerate(F) if srf[k] and all(-.97<V[j][1]<-.03 and abs(V[j][0])>.84 for j in f) and min(fn(V[j]) for j in f)<-1e-5 and max(fn(V[j]) for j in f)>1e-5]; S=set(pick)
+            V,F2,N2,own=_split(V,[F[k] for k in pick],[N[k] for k in pick],fn); V=[tuple(p) for p in V]
+            F=[f for k,f in enumerate(F) if k not in S]+[tuple(f) for f in F2]; N=[q for k,q in enumerate(N) if k not in S]+[list(q) for q in N2]; srf=[s for k,s in enumerate(srf) if k not in S]+[True]*len(F2)
+        o=sorted(range(len(F)),key=lambda k:not srf[k]); d["v"]=V; d["f"]=[F[k] for k in o]; d["n"]=[tuple(N[k][i]) for k in o for i in range(3)]; d["nsurf"]=(sum(srf)+1)//2; say("creasefront edges",n,n0,"->",len(F))
     fl=lambda d,f:(lambda g:g/(np.linalg.norm(g)+1e-12))(np.cross(np.subtract(d["v"][f[1]],d["v"][f[0]]),np.subtract(d["v"][f[2]],d["v"][f[0]])))
     for n in ("fender","doorF"):
         d=PD[n]

@@ -47,7 +47,7 @@ def fr(F,u,v): j=int(round((v-SO.v[0])/SO.h)); i=int(round((u-SO.u[0])/SO.h)); q
 LO=([605,613,700,800,900,1000,1030],[272.5,271.5,274.4,274.2,272.2,269.6,268.5]),([1044,1150,1250,1330,1391],[267.6,263.8,259.4,255.4,252.2]); UP=([605,683,800,900,1010,1040],[268,264.8,263.5,262,259.3,258.4]),([1040,1067,1150,1260,1377,1395],[259.6,258.8,255,248.6,241.6,240.6])
 for (lx,ly),(ux,uy) in zip(LO,UP):
     R=[]
-    pxa,pxb=(max(lx[0],620) if lx[0]<700 else lx[0]),lx[-1]
+    pxa,pxb=(620,1033.5) if lx[0]<700 else (1038.,lx[-1])     # the two strips end 11 mm apart at the shut line
     for px in np.r_[pxa,pxa+2.5,np.linspace(pxa+7,pxb-7,20),pxb-2.5,pxb]:
         v=-2.30+px*.0025; ua=I_(px,lx,ly)*.0025; ub=I_(px,ux,uy)*.0025; ra=fr(_z,ua+.006,v); rb=fr(_w,ub,v)
         if ra is None or rb is None: continue

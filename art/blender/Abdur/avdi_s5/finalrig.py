@@ -4,7 +4,7 @@ try:
     import bpy,bmesh
     KP=R+"/art/blender/Abdur/build_vehicle_batch_v5.py"; b={"__name__":"batch","__file__":KP}; src=open(KP,encoding="utf-8").read().rstrip(); assert src.endswith("\nmain()"); exec(compile(src[:-6],KP,"exec"),b)   # functions only
     ID="AvdiS5"; out=W+"/export"; os.makedirs(out,exist_ok=True)
-    b["CARS"][ID]=("s5","Avdi S5",9); b["LOD0_MAX"]=136500
+    b["CARS"][ID]=("s5","Avdi S5",9); b["LOD0_MAX"]=138000
     spec=dict(NAME="s5",L=4.75,W=1.843,H=1.390,WB=2.825,TRACK_F=1.536,TRACK_R=1.552,TYRE_R=.352)
     bpy.ops.wm.open_mainfile(filepath=W+"/s5_rig.blend"); D=bpy.data.objects
     for o in list(D):
