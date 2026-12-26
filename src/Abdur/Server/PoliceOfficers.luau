@@ -126,7 +126,7 @@ function PoliceOfficers.Update(officer: Officer, player: Player, playerBody: Bas
 		-- Running count on the player (tests; a HUD "shots" warning can read it later).
 		player:SetAttribute("AbdurOfficerHits", (tonumber(player:GetAttribute("AbdurOfficerHits")) or 0) + 1)
 		Contract.SlowCar(player, PoliceConfig.OfficerHitSpeedKeep)
-		Lethal.Hurt(player, if rifle then PoliceConfig.OfficerHitDamage else PoliceConfig.PistolHitDamage, "POLICE") -- enough hits destroy the car
+		Lethal.Hurt(player, if rifle then PoliceConfig.OfficerHitDamage else PoliceConfig.PistolHitDamage, "POLICE", muzzle) -- enough hits destroy the car
 		if tyres then
 			officer.tyreShot = nil
 			Contract.BlowTyres(player)

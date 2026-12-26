@@ -2548,3 +2548,9 @@ Saved in the place, not published. Your files are untouched.
 - New StarterPlayerScripts.Abdur.SeatedLegs (src/Abdur/Client/SeatedLegs.client.luau): for people in a DriverSeat or PassengerSeat it writes the hip, knee and ankle Transform each PreSimulation, so shoes stay above the cabin floor. Looks only, on each client. This replaces my earlier note that the shoes go through the floor in every car.
 - If you later use Rig.RigDriver outside the Prologue, switch SeatedLegs off for those seats: both would write the same joints.
 Needs reply: no
+
+## 2026-12-25 20:15 Armour shield shows only where the car is hit
+Saved in the place (v1017), not published. Your files are untouched.
+- Client/HitShield now lights a small honeycomb patch at the hit instead of a shell round the whole car.
+- Lethal.Hurt has an optional 4th argument `from: Vector3?`, where the shot came from. It sets the car attribute AbdurHitFrom, and the patch shows on that side. If you add a weapon, pass it; without it the damage works as before, only no patch for that shot.
+Needs reply: no

@@ -270,7 +270,7 @@ local function laserStrike(invasion: Invasion)
 		local nowCar = Contract.GetPlayerCar(player)
 		local nowBody = nowCar and nowCar.PrimaryPart
 		if nowBody and (nowBody.Position - target).Magnitude <= AlienConfig.LaserRadius + 2 then
-			Lethal.Hurt(player, AlienConfig.LaserDamage, "UFO LASER")
+			Lethal.Hurt(player, AlienConfig.LaserDamage, "UFO LASER", invasion.ufo:GetPivot().Position)
 		end
 	end)
 end

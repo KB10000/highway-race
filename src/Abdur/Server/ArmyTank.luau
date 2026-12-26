@@ -426,7 +426,8 @@ local function fire(player: Player, tank: Tank, body: BasePart, explode: (Vector
 			Lethal.Hurt(
 				player,
 				if direct then PoliceConfig.ShellDirectDamage else PoliceConfig.ShellSplashDamage,
-				"MISSILE"
+				"MISSILE",
+				target
 			)
 		end
 	end)

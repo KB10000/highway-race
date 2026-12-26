@@ -62,8 +62,9 @@ local function destroy(player: Player, car: Model, body: BasePart, cause: string
 end
 
 -- `amount` = car damage (0..1 is a fresh car to totalled; armour reduces it). `cause`
--- names the weapon on the death card (default "POLICE").
-function Lethal.Hurt(player: Player, amount: number, cause: string?)
+-- names the weapon on the death card (default "POLICE"). `from` = where the shot came
+-- from: the armour shield shows on that side of the car (Client/HitShield).
+function Lethal.Hurt(player: Player, amount: number, cause: string?, from: Vector3?)
 	local car = Contract.GetPlayerCar(player)
 	local body = car and car.PrimaryPart
 	if not car or not body or dying[player] or SafeZones.IsSafe(body.Position) then
@@ -71,6 +72,10 @@ function Lethal.Hurt(player: Player, amount: number, cause: string?)
 	end
 	local weapon = cause or "POLICE"
 	Lethal.Note(player, weapon)
+	if from then
+		-- (a hair of difference each time, so two shots from the same spot both count as a change)
+		car:SetAttribute("AbdurHitFrom", from + Vector3.new(0, os.clock() % 1 * 0.01, 0))
+	end
 	local event = ServerStorage:FindFirstChild("NafisAddDamage")
 	if event and event:IsA("BindableEvent") then
 		event:Fire(player, amount)
