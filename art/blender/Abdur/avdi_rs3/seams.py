@@ -37,7 +37,7 @@ def evenseams(names,skip=(),GAP=.005,MAX=.0150,END=.0175,rounds=6):
             for i in set(E[n].reshape(-1).tolist()):
                 q,g=min((near(V[n][i],m) for m in names if m!=n and frozenset((n,m)) not in skip),key=lambda x:x[1])
                 if g>=END or g<1e-6: continue
-                k=min(1,(END-g)/(END-MAX)); u=(q-V[n][i])/g; p_=V[n][i]; gp=GAP+(.0035*min(1,max(0,(.315-p_[2])/.020)) if n in("doorF","doorR","frame") and -.85<p_[1]<.95 else 0); dd[i]=u*np.clip((g-gp)*.5*k,-.0008,.0075)
+                k=min(1,(END-g)/(END-MAX)); u=(q-V[n][i])/g; p_=V[n][i]; gp=GAP+(.0035*min(1,max(0,(.315-p_[2])/.020)) if n in("doorF","doorR","frame") and -.85<p_[1]<.95 else 0)+(.0015 if n in("hood","fender") else 0); dd[i]=u*np.clip((g-gp)*.5*k,-.0008,.0075)
             mv[n]=dd
         for n in names:
             nb=defaultdict(list); [ (nb[a].append(b),nb[b].append(a)) for a,b in E[n] ]

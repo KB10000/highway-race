@@ -19,12 +19,12 @@ if len(LQ)>1:
     I=E_(.026); bucket("InteriorTrim",I,[(0,.100),(0,.0310),(.0014,.0290),(.0034,.0290),(.0046,.0310),(.0050,.085)],mirror=True,ang=40)   # inner pipe
     m=I.mean(0); sl=-(Yp(c[0],c[2]+.01)-Yp(c[0],c[2]-.01))/.02; add_bm("InteriorTrim",loft([[(m[0]+x,m[1]+d+sl*z,m[2]+z) for x,d in ((-.0014,.0425),(-.0014,.0325),(.0014,.0325),(.0014,.0425))] for z in (-(hh-.0320),(hh-.0320))]),True,30)     # flap
     ROT=False
-for x in (0,.085,.170):      # extra thin fins between the two big ones
+for x in (0,.098,.196,.294):      # upright fins, growing downwards, with a rounded back edge
     for s in ((1,-1) if x else (1,)):
         R=[]
-        for z in np.linspace(.345,.262,6):
-            y=ry(x,z); t=(.345-z)/.083; R.append([(s*x-.0022,y-.004,z),(s*x-.0016,y+.0020+.0200*t,z),(s*x+.0016,y+.0020+.0200*t,z),(s*x+.0022,y-.004,z)])
-        add_bm("GrilleMesh",loft(R),False,30)
+        for z in np.linspace(.352,.2350,8):
+            y=ry(x,z); t=(.352-z)/.117; e=.0012+.0330*t**.8; w=.0016+.0012*t; R.append([(s*x-w-.0006,y-.004,z),(s*x-w,y+e*.80,z),(s*x-w*.5,y+e,z),(s*x+w*.5,y+e,z),(s*x+w,y+e*.80,z),(s*x+w+.0006,y-.004,z)])
+        add_bm("Shadow",loft(R),False,40)
 # corner pockets: slanted ribs and the parking sensors
 d=PD["pockR"]; Pk=np.array(max(d["loops"],key=len),float); PkC=inset(ccw(turn(Pk)),.0050); Yk=plane(Pk); ROT=True
 for z in np.arange(Pk[:,2].min()+.020,Pk[:,2].max()-.012,.0170):
@@ -35,6 +35,13 @@ for z in np.arange(Pk[:,2].min()+.020,Pk[:,2].max()-.012,.0170):
         y=lambda zz:-(rear_y(-x,zz) or Yk(-x,zz)); R.append([(x,y(z+.0026)+.0010,z+.0026),(x,y(z)-.0042,z+.0008),(x,y(z)-.0046,z-.0010),(x,y(z-.0030)+.0010,z-.0030)])
     add_bm("Trim",loft(R),True,30)
 ROT=False
+Pn=np.array(PD["pockR"]["ln"][max(range(len(PD["pockR"]["loops"])),key=lambda i:len(PD["pockR"]["loops"][i]))],float); Pn/=np.linalg.norm(Pn,axis=1)[:,None]; _k=[i for i in range(len(Pk)) if np.linalg.norm(Pk[i]-Pk[i-1])>.004]      # thin black frame right round the vent
+_q=Pk[_k]; _m=Pn[_k]; _w=_q.mean(0); bm=BM(); _v=[]
+for i in range(len(_q)):
+    t=_q[(i+1)%len(_q)]-_q[i-1]; t/=np.linalg.norm(t); o=np.cross(t,_m[i]); o/=np.linalg.norm(o); o=o if o@(_w-_q[i])>0 else -o; _v.append([bm.verts.new(_q[i]+o*a+_m[i]*h) for a,h in ((.0002,-.002),(.0002,.0022),(.0014,.0034),(.0040,.0034),(.0052,.0022),(.0052,-.002))])
+for a_,b_ in zip(_v,_v[1:]+_v[:1]):
+    for j in range(5): bm.faces.new([a_[j],a_[j+1],b_[j+1],b_[j]])
+bm.normal_update(); sum(f.normal.dot(Vector(_m.mean(0)))*f.calc_area() for f in bm.faces)<0 and bmesh.ops.reverse_faces(bm,faces=bm.faces[:]); add_bm("Trim",bm,True,50)
 def dot(x,z,l=.0,r=.0095):      # flush parking sensor on whatever is there
     y=ry(x,z); g=Vector((-(ry(x+.01,z)-ry(x-.01,z))/.02,1,-(ry(x,z+.006)-ry(x,z-.006))/.012)).normalized(); add_bm("Trim",lathe((x,y+l,z),g,[(r,-.004),(r,.0010),(r-.0012,.0022),(r-.0030,.0022),(r-.0036,.0014),(0,.0018)],16),True,35)
 _c=Pk.mean(0); dot(_c[0]+.012,_c[2]+.012,.0044,.0115); dot(.245,.505)

@@ -47,7 +47,7 @@ def ringsweep(part,path,sec,Y,clip=None,mirror=False,ang=34):   # closed ring: p
     bmesh.ops.dissolve_degenerate(bm,dist=1e-5,edges=bm.edges[:]); bm.normal_update()
     t=sum(f.normal.y*f.calc_area() for f in bm.faces if abs(f.normal.y)>.6); t>0 and bmesh.ops.reverse_faces(bm,faces=bm.faces[:]); add_bm(part,bm,mirror,ang)
 def hexpath(cx,cz,w,h,fl=.60,e=.30): return [(p[0],p[2]) for p in rnd([(cx+a*w,0,cz+b*h) for a,b in ((-fl,-1),(fl,-1),(1,-e),(1,e),(fl,1),(-fl,1),(-1,e),(-1,-e))],1,.006,.2)]
-SECT=[(.0036,.042),(.0036,.0020),(.0020,0),(-.0016,0),(-.0032,.0018),(-.0034,.0120),(-.0060,.0136),(-.0062,.042)]
+SECT=[(.0036,.042),(.0036,.0020),(.0020,0),(-.0016,0),(-.0032,.0018),(-.0036,.0120),(-.0062,.042)]
 def block(part,cx,cz,hx,hz,Y,d0,d1,clip=None,bev=.0016,mirror=False,sl=0.):   # small bevelled block, front at depth d0
     R=[]
     for d,i in ((d1,0),(d0+bev,0),(d0,bev)):
@@ -68,15 +68,30 @@ yc=lambda z:I_(z,[.285,.32,.353,.422,.498,.525,.562,.58,.622],[-2.198,-2.205,-2.
 GY=lambda x,z:fy(x)+yc(z)
 CL=bucket("Trim",GF,[(-.0035,.0050),(.0022,.0040),(.0040,.0052),(.0052,.0085),(.0056,.085)],yb=lambda x,z:-2.112+fy(x)); CL=inset(GF,.0060)
 PX=.122; ZA,ZB,ZC=.6010,.5425,.3000; HW,HH=.0520,.0205; MZ=.5895
-for cz,cs in ((ZA,[1.5*PX,2.5*PX,3.5*PX]),(ZB,[0,PX,2*PX,3*PX,4*PX]),(ZC,[.100,.220,.340,.460])):
-    for c in cs:
+RZ=[ZA]+[ZB-k*(ZB-ZC)/4 for k in range(5)]      # six rows of cells, every second row shifted by half a cell; the bar with the radar interrupts the lowest one
+for r_,cz in enumerate(RZ):
+    od=(r_+1)%2     # rows 0,2,4 sit on half places
+    for k in range(5):
+        c=(k+.5)*PX if od else k*PX
+        if r_==0 and k==0: continue      # the mark sits here
+        if r_==5 and k==0: continue      # radar
         for s in ((1,-1) if c else (1,)):
             if inside((s*c-s*.030,cz),CL): ringsweep("GrilleMesh",hexpath(s*c,cz,HW,HH),SECT,GY,CL)
-for cz,cs in ((ZA,[PX,2*PX,3*PX]),(ZB,[.5*PX,1.5*PX,2.5*PX,3.5*PX]),(ZC,[.160,.280,.400])):   # joints between the cells, each a bevelled block
-    for c in cs:
-        for s in (1,-1):
+    for k in range(5):      # joints between the cells
+        c=k*PX if od else (k+.5)*PX
+        if r_==0 and k==0: continue
+        for s in ((1,-1) if c else (1,)):
             if inside((s*c,cz),CL): block("Trim",s*c,cz,.0082,.0088,GY,-.0022,.040,CL)
-for c,z0,z1 in [(k*PX,ZA-.0088,ZB+HH+.0036) for k in (1,2,3)]+[(k*PX,ZB+.0088,ZA-HH-.0036) for k in (1.5,2.5)]+[(k*PX,ZA+.0088,.640) for k in (1,2,3)]+[(k*PX,ZB-.0088,.500) for k in (.5,1.5,2.5,3.5)]+[(k,ZC-.0088,.270) for k in (.160,.280)]+[(k,ZC+.0088,.330) for k in (.160,.280)]:   # upright webs, a little behind the cells
+    if r_<5:
+        zn=RZ[r_+1]
+        for k in range(5):      # upright webs from a joint up or down to the cell of the next row
+            for c,a_,b_ in ((k*PX if od else (k+.5)*PX,cz-.0088,zn+HH+.0036),((k+.5)*PX if od else k*PX,zn+.0088,cz-HH-.0036)):
+                if a_-b_<.004 and b_-a_<.004: continue
+                if r_==0 and c==0: continue
+                if r_==4 and c<.05 and min(a_,b_)<.330: continue
+                for s in ((1,-1) if c else (1,)):
+                    if inside((s*c,(a_+b_)/2),CL): block("GrilleMesh",s*c,(a_+b_)/2,.0030,abs(a_-b_)/2,GY,.0050,.044,CL,.0010)
+for c,z0,z1 in [(k*PX,ZA+.0088,.640) for k in (1,2,3)]+[(k*PX,.262,ZC-HH-.0036) for k in (1,2)]+[((k+.5)*PX,.262,ZC-.0088) for k in (1,2)]:
     for s in (1,-1):
         if inside((s*c,(z0+z1)/2),CL): block("GrilleMesh",s*c,(z0+z1)/2,.0030,abs(z1-z0)/2,GY,.0050,.044,CL,.0010)
 # radiator core and two stiffening bars far behind
@@ -85,20 +100,6 @@ for k,z in enumerate(_z): e=hs(z,CL)-.004; _r.append([bm.verts.new((x,-2.128+fy(
 for a,b in zip(_r,_r[1:]):
     for k in range(8): bm.faces.new([a[k],a[k+1],b[k+1],b[k]])
 add_bm("Trim",bm,False,20)
-# centre panel: its upper and lower edge follow the cells
-def wav(x,c0,p): t=abs((x-c0+p/2)%p-p/2); return min(max((t-.031)/(.052-.031),0),1)
-X=np.unique(np.concatenate([[k*.5*PX+d for d in (-.0205,-.0105,.0105,.0205)] for k in range(-8,9)]+[[0]])); PT=[];PB=[]
-_e=lambda z:hs(z,CL)-.0006
-X=[x for x in X if abs(x)<_e(.51)-.004]; X=[-_e(.51)]+X+[_e(.51)]
-zt=lambda x:ZB-HH-.0062+.0135*wav(x,0,PX); zb=lambda x:(ZC+HH+.0062-.0120*wav(abs(x),.100,.120)) if abs(x)>.046 else ZC+HH+.0120
-R=[]
-for x in X:
-    r=[]
-    for z,d in ((zt(x),.036),(zt(x),.0040),(zt(x)-.0030,.0004),(.47,0),(.42,0),(.37,0),(zb(x)+.0030,.0004),(zb(x),.0040),(zb(x),.036)): xx=math.copysign(min(abs(x)*(_e(z)/_e(.51)) if abs(x)>.30 else abs(x),_e(z)),x); r.append((xx,GY(xx,z)-.002+d,z))
-    R.append(r)
-bm=loft(R,False,False,False); bm.normal_update(); sum(f.normal.y*f.calc_area() for f in bm.faces)>0 and bmesh.ops.reverse_faces(bm,faces=bm.faces[:]); add_bm("Trim",bm,False,30)
-for zz in (.455,.4225,.390):   # three shallow ribs on the panel
-    X_=np.linspace(-.27,.27,13); add_bm("GrilleMesh",loft([[(x,GY(x,zz+b)-.0020+a,zz+b) for a,b in ((0,.0042),(-.0022,.0022),(-.0022,-.0022),(0,-.0042))] for x in X_]),False,30)
 # radar plate in the lower middle
 bp=[(p[0],p[2]) for p in rnd([(-.0395,0,.2830),(.0395,0,.2830),(.0395,0,.3110),(.0270,0,.3260),(-.0270,0,.3260),(-.0395,0,.3110)],1,.012,.25)]
 bucket("GrilleMesh",np.array([(x,GY(x,z)+.0030,z) for x,z in bp]),[(0,.036),(0,.0014),(.0014,0),(.0040,0),(.0046,.0016),(.0050,.0016)],back="Screens")
@@ -137,11 +138,23 @@ rows=[]
 for xp in np.linspace(0,195.8,15): rows.append([tuple(np.array(SF.pos(np.array(xp*.0025),np.array(.10+(379-y)*.0025),np.array(np.polyval(c,(xp*.0025)**2))))) for y,c in zip(_rw,_co)])
 rows=[[(p[0] if i else 0,p[1],p[2]) for p in r] for i,r in enumerate(rows)]; rows=[[(-p[0],p[1],p[2]) for p in r] for r in rows[:0:-1]]+rows
 _bt=BVHTree.FromPolygons([Vector(q) for q in PD["bumperF"]["v"]],[tuple(f) for f in PD["bumperF"]["f"][:PD["bumperF"]["nsurf"]]])
-def _bl(p):      # the lip runs out into the bumper skin instead of ending in a step
-    t=max(0,min(1,(abs(p[0])-.415)/.070)); t=t*t*(3-2*t)
-    if not t: return p
-    h=_bt.ray_cast(Vector((abs(p[0]),-3,p[2])),Vector((0,1,0)),1.4)[0]; return (p[0],p[1]+(h.y+.0012*t-p[1])*t,p[2]) if h and abs(h.y-p[1])<.05 else p
-rows=[[_bl(p) for p in r] for r in rows]
+def _by(x,z):
+    q=[h.y for h in (_bt.ray_cast(Vector((x,-3,z+e)),Vector((0,1,0)),1.4)[0] for e in (0,-.0025,.0025)) if h]; return min(q) if q else None
+def _bl(p,last=False):      # the lip lies a hair in front of the bumper where they meet and runs out on its skin: no step, no slit
+    x=abs(p[0]); XR=.503
+    if x<.385: return p
+    pr=min(range(len(rows[0])),key=lambda j:abs(rows[-1][j][2]-p[2])); q=_LQ[pr]; b_=_by(XR,q[2]) if x<XR else _by(x,p[2])
+    if b_ is None: return p
+    b_=min(b_,q[1]+.0165)
+    if x>=XR: return (p[0],b_+(.0050 if last else -.0032),p[2])
+    dl=b_-.0032-q[1]; t=max(0,min(1,(x-.385)/(XR-.385))); t=t*t*(3-2*t); 
+    if abs(dl)>.05: return p
+    y=p[1]+dl*t; h=_by(x,p[2]) if x>.455 else None; return (p[0],min(y,h-.0032) if h is not None and h-y>-.02 else y,p[2])
+def _at(j,x):
+    X=[abs(r[j][0]) for r in rows[len(rows)//2:]]; return (x,float(np.interp(x,X,[r[j][1] for r in rows[len(rows)//2:]])),float(np.interp(x,X,[r[j][2] for r in rows[len(rows)//2:]])))
+_LQ=[_at(j,.503) for j in range(len(rows[0]))]; say("lip end x",round(rows[-1][0][0],3),"step mm",[round(1000*((_by(.503,q[2]) or q[1])-q[1]),1) for q in _LQ])
+_m=len(rows)//2; _x=[abs(r[0][0]) for r in rows[_m:]]; _R=[[_at(j,x) for j in range(len(rows[0]))] for x in [x for x in _x if x<.47]+[.480,.492,.503,.509,.512]]; rows=[[(-p[0],p[1],p[2]) for p in r] for r in _R[:0:-1]]+_R
+rows=[[_bl(p,i in(0,len(rows)-1)) for p in r] for i,r in enumerate(rows)]
 for o_ in (1,-1): add_bm("Shadow",loft([[(x,-2.105+.16*x*x,z) for x in np.linspace(-.49,.49,13)] for z in (.176,.232)][::o_],False,False,False),False,40)      # nothing to look through under the slot
 for o_ in (1,-1): add_bm("Shadow",loft([[(x,yy(x),.2036) for x in np.linspace(-.485,.485,15)] for yy in (lambda x:float(np.interp(abs(x),[abs(r[0][0]) for r in rows[len(rows)//2:]],[r[0][1] for r in rows[len(rows)//2:]]))+.0003,lambda x:-2.104+.16*x*x)][::o_],False,False,False),False,40)
 bm=loft(rows,False,False,False); bm.normal_update(); sum(f.normal.y*f.calc_area() for f in bm.faces)>0 and bmesh.ops.reverse_faces(bm,faces=bm.faces[:]); add_bm("Body",bm,False,40)
@@ -162,7 +175,7 @@ if len(HL)==2:
             for z in np.linspace(z0+.030,z1-.030,4):
                 a=clampin((x0-.1,z),C)[0]; b=clampin((x1+.1,z),C)[0]; add_bm("GrilleMesh",loft([[(x,Y(x,z)+h_,z+o) for h_,o in ((.054,.0022),(.0170,.0018),(.0140,-.0020),(.0170,-.0036),(.054,-.0036))] for x in (a,(a+b)/2,b)]),True,30)
             continue
-        xb=x0+.70*(x1-x0); RC=lambda x,z:Y(x,z)+.0230; C2=C.copy(); C2[:,0]=np.minimum(C2[:,0],xb-.0012); w,h2,pz=.0330,.0175,.0480
+        xb=x0+.86*(x1-x0); RC=lambda x,z:Y(x,z)+.0230; C2=C.copy(); C2[:,0]=np.minimum(C2[:,0],xb-.0012); w,h2,pz=.0330,.0175,.0480
         for r_,cz in enumerate(np.arange(z0+.030,z1+.02,pz)):
             for c in np.arange(x0-.02+(r_%2)*.0390,xb+.04,.0780):
                 if inside((c,cz),C2) or inside((c-.02,cz),C2) or inside((c+.02,cz),C2):

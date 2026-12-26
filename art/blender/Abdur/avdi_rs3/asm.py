@@ -34,6 +34,9 @@ exec(open(D+"/fixpd.py").read())
 if "nosmooth" not in A: exec(open(D+"/smoothn.py").read()); smoothn([n for n in PD if PD[n]["part"]=="Body"],R=.075,rounds=5,TH=6.0,SPLIT=11.,SOFT=[(.70,.99,-.86,1.02,.150,.262,50.,45.,.075,'frame'),(.80,.99,-.905,-.815,.20,.74,40.,24.,.030),(.40,.72,-2.24,-1.93,.12,.225,60.,40.,.050),(.50,.72,1.88,2.075,.875,1.00,38.,20.,.045),(.570,.605,2.205,2.24,.385,.425,80.,30.,.022)])
 if "nosmooth" not in A: smoothn([n for n in ("tailO","tailI") if n in PD],R=.060,rounds=4,TH=7.0,SPLIT=14.); smoothn(["maskF"],R=.070,rounds=6,TH=9.0,SPLIT=22.)
 exec(open(D+"/seams.py").read())
+blurn("frame",(.78,.93,-.80,.90,.12,.275),.12); blurn("bumperF",(.54,.82,-2.20,-1.80,.10,.225),.06); blurn("bumperR",(.58,.84,1.75,2.25,.22,.36),.055); blurn("bumperR",(.42,.86,1.95,2.30,.535,.66),.05)
+[needleshade(n) for n in ("hood","fender","doorF","doorR","frame","bumperF","bumperR")]
+cup("doorF",-.045,.198,.8080,.030); cup("doorR",.872,1.110,.8320,.026)      # after the seams and the fairing of the shading (fix2.py)
 exec(open(D+"/mirrorn.py").read())
 for n in PD:     # shading must be real numbers everywhere
     b_=int(np.sum(~np.isfinite(np.array(PD[n]["n"],float)).all(1))); say("bad normals",n,b_) if b_ else None

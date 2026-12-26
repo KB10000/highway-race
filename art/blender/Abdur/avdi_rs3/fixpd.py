@@ -29,7 +29,7 @@ def _slit():
         fw=sum((best[m],best[(m+1)%3]) in E for m in range(3)); q=best[::-1] if fw else best
         add.append(tuple(q)); nn+=[at.get(i,at[best[0]]) if i in at else (0,-1,0) for i in q]
     d["f"]=add+list(d["f"]); d["n"]=nn+list(d["n"]); d["nsurf"]+=len(add); say("slit closed",len(add))
-_slit()
+# _slit() not needed any more: fix2.py turns the one reversed triangle there
 # black borders of front and rear glass: one even curve instead of the wavy scanned line. Glass and its surround move together, sliding along the glass
 def evenline(gl,su,top,X1,deg=4,r=.075):
     G=PD[gl]; L=np.array(max(G["loops"],key=len),float); L=np.round(L,5); xs=np.linspace(0,X1,40); V=np.array(G["v"],float)
@@ -45,3 +45,4 @@ def evenline(gl,su,top,X1,deg=4,r=.075):
     for n in (gl,su): PD[n]["v"]=[mv(p) for p in PD[n]["v"]]; PD[n]["loops"]=[[mv(p) for p in l] for l in PD[n]["loops"]]
     say("even border",gl,"largest wave taken out %.1f mm"%(1000*np.abs(A_@c-y).max()))
 evenline("glassW","surW",True,.50); evenline("glassB","surB",True,.40)
+exec(open(D+"/fix2.py").read())

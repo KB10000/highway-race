@@ -60,7 +60,7 @@ SHIFT=False
 for y0,y1,zc,sl,tg in ((-.045,.198,.8080,.030,"d_handle"),(.872,1.110,.8320,.026,"d_handleR")):
     tag(tg); G=[]; L_h=y1-y0; U=[0,.0025,.0070,.0140,.0230,.0330,.0450,.0620,.0880]; st=U+[L_h/2]+[L_h-u for u in U[::-1]]
     for y_ in st:
-        u=min(y_,L_h-y_); y=y0+y_; z=zc+.002+(y_/L_h-.5)*sl*.35; S=lambda q:outx(y,q) or .88
+        u=min(y_,L_h-y_); y=y0+y_; z=zc+.002+(y_/L_h-.5)*sl*.35; S=lambda q:(lambda h:h.x if h else (outx(y,q) or .88))(CUPS['doorF' if tg=='d_handle' else 'doorR'].ray_cast(Vector((2,y,q)),Vector((-1,0,0)))[0])
         o=I_(u,[0,.0025,.007,.014,.023,.033,.045,.062,.088],[.0100,.0165,.0215,.0243,.0258,.0268,.0276,.0283,.0288]); hz=I_(u,[0,.0025,.007,.014,.023,.033,.045,.062],[.0080,.0112,.0142,.0166,.0180,.0188,.0193,.0195]); k=min(1,max(0,(u-.026)/.022)); k=k*k*(3-2*k); bk=-.0012*(1-k)+(o-.0125)*k
         s0=S(z); dz=(S(z+.015)-S(z-.015))/.03*(1-.0); p=lambda f,g:(s0+dz*g*hz+bk+(o-bk)*f,y,z+g*hz)
         G.append([p(*q) for q in ((0,-.80),(.25,-.97),(.55,-1.),(.80,-.90),(.95,-.62),(1.,-.20),(1.,.22),(.94,.62),(.78,.90),(.52,1.),(.22,.97),(0,.80))])
@@ -76,6 +76,17 @@ def wiper(px,py,tx,ty,b0,b1):
     for t in np.linspace(0,1,9):
         x=b0[0]+(b1[0]-b0[0])*t; y=b0[1]+(b1[1]-b0[1])*t-.006*math.sin(pi*t); z=gz(x,y); w=.0052*(.55+.45*math.sin(pi*(.08+.84*t))); B.append([(x,y-w,z+.0055),(x,y-w*.2,z+.0125),(x,y+w,z+.0060),(x,y+.0010,z+.0012),(x,y-.0010,z+.0012)])
     add_bm("Trim",loft(B),False,40)
+# closed dark tray under the open joint between bonnet and black cowl: nothing of the insides shows there from above
+def _edg(n,x,pk):
+    q=[a+(b-a)*(x-a[0])/(b[0]-a[0]) for l in PD[n]["loops"] for a,b in zip(np.abs(np.array(l,float))*[1,1,1]*np.array([1,np.sign(l[0][1]) or 1,1]),np.roll(np.abs(np.array(l,float))*np.array([1,np.sign(l[0][1]) or 1,1]),-1,0)) if (a[0]-x)*(b[0]-x)<=0 and abs(a[0]-b[0])>1e-7]
+    return pk(q,key=lambda p:p[1]) if q else None
+_T=[]
+for x in np.r_[0.,np.linspace(.02,.715,25)]:
+    a=_edg("hood",max(x,.004),max); b=_edg("surW",max(x,.004),min)
+    if a is None or b is None: continue
+    _T.append([(x,a[1]-.022,a[2]-.013),(x,a[1]+.002,a[2]-.011),(x,b[1]-.002 if b[1]>a[1] else a[1]+.004,b[2]-.0105),(x,max(a[1],b[1])+.018,b[2]-.0095)])
+say("cowl gap mm",[(round(r[0][0],2),round(1000*(r[2][1]-r[1][1]+.004))) for r in _T[::5]])
+bm=loft(_T,False,False,False); bm.normal_update(); sum(f.normal.z*f.calc_area() for f in bm.faces)<0 and bmesh.ops.reverse_faces(bm,faces=bm.faces[:]); add_bm("Shadow",bm,True,40)
 wiper(.520,-.985,.150,-.945,(.480,-.925),(-.110,-.972)); wiper(-.070,-1.005,-.400,-.930,(-.095,-.955),(-.600,-.860))
 # black sill blade with an upper groove, tapering at both ends
 tag("skirt"); YS=np.linspace(-.790,.845,25); foot={}
