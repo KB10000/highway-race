@@ -14,6 +14,7 @@ local RunService = game:GetService("RunService")
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Quality = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Quality"))
 Quality.Start()
+local BrakeColour = require(ReplicatedStorage.Abdur:WaitForChild("BrakeColour"))
 
 local BRAKE_GLOW_RANGE = 180 -- studs from the camera: closer braking cars light the road red
 
@@ -51,7 +52,9 @@ end
 local function updateBrake(state: CarState)
 	local model = state.model
 	local broken = model:GetAttribute("LightsBroken") == true
-	local on = model:GetAttribute("Braking") == true and not broken
+	local on = (model:GetAttribute("Braking") == true or BrakeColour.Previewing(model)) and not broken
+	local own = BrakeColour.Of(model) -- bought in the tuning shop; nil = the normal red
+	BrakeColour.TintLens(model)
 	-- LampsOn: fog, rain or the tunnel by day (Abdur/Client/CarLamps).
 	local night = (Lighting:GetAttribute("IsNight") == true or model:GetAttribute("LampsOn") == true) and not broken
 	-- Parts can stream in after the tag does, so pick up new taillights each time.
@@ -63,7 +66,12 @@ local function updateBrake(state: CarState)
 	for part, original in state.tailOriginal do
 		if part.Parent then
 			-- Running lights sit a bit dimmer than the skin colour so braking stands out.
-			if night then
+			if own and not broken then
+				-- The same steps as red has: dim by day, brighter at night, brightest on the brakes.
+				part.Color = if on
+					then own:Lerp(Color3.new(1, 1, 1), if night then 0.2 else 0)
+					else own:Lerp(Color3.new(), if night then 0.25 else RUNNING_DIM)
+			elseif night then
 				part.Color = if on then NIGHT_BRAKE else NIGHT_RUNNING
 			else
 				part.Color = if on then BRAKE_COLOR else original:Lerp(Color3.new(), RUNNING_DIM)
@@ -94,6 +102,7 @@ local function updateBrake(state: CarState)
 		end
 	end
 	for _, light in state.brakeLights do
+		light.Color = own or BRAKE_COLOR
 		light.Enabled = on and glowOk
 	end
 end
@@ -191,6 +200,13 @@ local function track(model: Instance)
 			updateBrake(state)
 		end)
 	)
+	for _, connection in
+		BrakeColour.Changed(model, function()
+			updateBrake(state)
+		end)
+	do
+		table.insert(state.connections, connection)
+	end
 	table.insert(
 		state.connections,
 		model:GetAttributeChangedSignal("LampsOn"):Connect(function()

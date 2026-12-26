@@ -22,6 +22,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Quality = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Quality"))
 Quality.Start()
+local BrakeColour = require(ReplicatedStorage.Abdur:WaitForChild("BrakeColour"))
 
 -- Light radius and how many lamps / headlights / cones / tails / neon pools are lit at
 -- once come from Quality.Get() (high: 32 lamps, 8 headlights + yours; low: 10 and 2 + yours).
@@ -412,6 +413,9 @@ local function updateCars(night: boolean, camPos: Vector3)
 				lit and i <= budget.cones and d < CONE_RADIUS and not cameraAhead(rig, body, camPos),
 				dark and not broken and i <= budget.tails and d < TAIL_RADIUS
 			)
+			if rig.tail then
+				rig.tail.Color = BrakeColour.Of(car) or TAIL_COLOR
+			end
 			if on then
 				updateThrow(rig, body)
 			end

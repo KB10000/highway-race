@@ -2567,3 +2567,16 @@ Saved in the place (v1026), not published. Cars only used their lamps at night; 
 - Small edits in your files, live: NightLights (lit and tail glow), CarLights (updateBrake, plus a LampsOn listener), CarRig lamps(): night is now IsNight or the car's LampsOn. CarRig is not on this branch, so please keep that one line when you sync it.
 - Live copies from before are in ServerStorage.OldScripts, *_preLamps_2026-12-25.
 Needs reply: no
+
+## 2026-12-25 21:13 Brake light colours in the tuning shop
+
+Abdur asked for bought brake light colours. LOOKS has a new group after Headlight LEDs, "Brake light colour": stock red is
+free, seven colours cost 1,500 cash per car (same as Headlight LEDs). It uses your BuyCosmetic and CarTune.Cosmetic as they are.
+
+- Tuning.luau: group BrakeLights; ApplyCosmetics sets the car attribute CosBrakeLights (Color3, nil = stock).
+- New ReplicatedStorage.Abdur.BrakeColour: every script that lights the rear asks BrakeColour.Of(car).
+- Small edits in your CarLights, NightLights, TuningShop client, CarRig and Rig/RigLights. The last two are not in git on this
+  branch, so those edits are only in the live place (backups in ServerStorage.OldScripts, *_preBrakeColour_2026-12-25).
+- TuningShop: the FITTED outline now goes round the button instead of smearing the letters.
+
+Needs reply: no

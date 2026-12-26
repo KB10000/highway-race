@@ -12,6 +12,7 @@ local RunService = game:GetService("RunService")
 
 local Highway = require(ReplicatedStorage.Shared.Highway)
 local Quality = require(ReplicatedStorage.Abdur.Quality)
+local BrakeColour = require(ReplicatedStorage.Abdur.BrakeColour)
 
 local CarLamps = {}
 
@@ -27,7 +28,7 @@ local WHITE = Color3.fromRGB(255, 244, 222)
 local RED = Color3.fromRGB(255, 34, 22)
 
 type Lamp = { halo: ParticleEmitter, core: ParticleEmitter, at: Vector3, out: number, size: number, shown: number }
-type Glow = { car: Model, body: BasePart, lamps: { Lamp }, used: boolean }
+type Glow = { car: Model, body: BasePart, lamps: { Lamp }, used: boolean, front: number, rear: Color3 }
 local glows: { [Model]: Glow } = {}
 local started = false
 
@@ -127,7 +128,7 @@ local function build(car: Model, body: BasePart): Glow
 	if tail then
 		lamps(body, tail, -front, RED, 2.6, list)
 	end
-	local glow: Glow = { car = car, body = body, lamps = list, used = false }
+	local glow: Glow = { car = car, body = body, lamps = list, used = false, front = front, rear = RED }
 	glows[car] = glow
 	return glow
 end
@@ -164,6 +165,20 @@ local function drop(car: Model)
 			if attachment then
 				attachment:Destroy()
 			end
+		end
+	end
+end
+
+-- Brake light colour from the tuning shop.
+local function tint(glow: Glow)
+	local rear = BrakeColour.Of(glow.car) or RED
+	if rear == glow.rear then
+		return
+	end
+	glow.rear = rear
+	for _, lamp in glow.lamps do
+		if lamp.out ~= glow.front then
+			lamp.halo.Color, lamp.core.Color = ColorSequence.new(rear), ColorSequence.new(rear)
 		end
 	end
 end
@@ -210,7 +225,9 @@ local function scan(camPos: Vector3)
 			drop(car) -- streamed out and back, or its lamps had not arrived yet
 			glow = nil :: any
 		end
-		(glow or build(car, body)).used = true
+		glow = glow or build(car, body)
+		glow.used = true
+		tint(glow)
 	end
 end
 

@@ -9,7 +9,7 @@
 --   ("SetSound", carId, loud, pops)               -> { Ok, Message, State }  0..1 sliders
 --   ("BuyKit", carId, kitId)                      -> next stage of an induction kit (swaps kits)
 --   ("SetGearing", carId, gearingId)              -> Stock | Short | Long | CloseRatio
---   ("BuyCosmetic", carId, groupId, optionId)     -> Underglow / Headlights / Rims / Tint / Interior
+--   ("BuyCosmetic", carId, groupId, optionId)     -> Underglow / Headlights / BrakeLights / Rims / Tint / Interior
 --
 -- Exhaust: every car has its real layout (how many downpipes or headers, cats, resonators,
 -- mufflers). Each component type has options (Stock, Delete, aftermarket parts) with their own
@@ -700,8 +700,8 @@ end
 export type CosmeticOption = { Id: string, Name: string, Color: Color3?, Price: number }
 export type CosmeticGroup = { Id: string, Name: string, Explain: string, Options: { CosmeticOption } }
 
-local function colors(list: { { any } }, price: number): { CosmeticOption }
-	local out: { CosmeticOption } = { { Id = "Stock", Name = "Stock", Price = 0 } }
+local function colors(list: { { any } }, price: number, stockName: string?): { CosmeticOption }
+	local out: { CosmeticOption } = { { Id = "Stock", Name = stockName or "Stock", Price = 0 } }
 	for _, entry in list do
 		table.insert(out, { Id = entry[1], Name = entry[2], Color = entry[3], Price = price })
 	end
@@ -733,6 +733,21 @@ local COSMETICS: { CosmeticGroup } = {
 			{ "Yellow", "Rally yellow", Color3.fromRGB(255, 215, 90) },
 			{ "Purple", "Purple", Color3.fromRGB(190, 120, 255) },
 		}, 1500),
+	},
+	{
+		-- Drawn by the clients (Abdur/Shared/BrakeColour): stock is the normal red.
+		Id = "BrakeLights",
+		Name = "Brake light colour",
+		Explain = "Colour of the tail and brake lights.",
+		Options = colors({
+			{ "Blue", "Blue", Color3.fromRGB(15, 55, 255) },
+			{ "Cyan", "Cyan", Color3.fromRGB(0, 215, 255) },
+			{ "Purple", "Purple", Color3.fromRGB(150, 40, 255) },
+			{ "Pink", "Pink", Color3.fromRGB(255, 50, 170) },
+			{ "Green", "Green", Color3.fromRGB(30, 255, 80) },
+			{ "Gold", "Gold", Color3.fromRGB(255, 170, 20) },
+			{ "White", "White", Color3.fromRGB(235, 240, 255) },
+		}, 1500, "Stock red"),
 	},
 	{
 		Id = "Rims",
@@ -1126,6 +1141,7 @@ function Tuning.ApplyCosmetics(car: Instance, tune: CarTune)
 	paint("Rims", cosmeticColor(tune, "Rims"))
 	paint("Glass", cosmeticColor(tune, "Tint"))
 	paint("Interior", cosmeticColor(tune, "Interior"))
+	car:SetAttribute("CosBrakeLights", cosmeticColor(tune, "BrakeLights"))
 	local glowColor = cosmeticColor(tune, "Underglow")
 	local root = (car :: any).PrimaryPart or car:FindFirstChild("Chassis", true)
 	if root and root:IsA("BasePart") then
