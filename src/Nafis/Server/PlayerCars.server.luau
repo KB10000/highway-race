@@ -65,6 +65,34 @@ local function getCarsFolder(): Folder
 	return folder
 end
 
+-- Puts someone who has just left their seat at `target`, and keeps them there. The player's own
+-- client moves their avatar and still thinks it is in the seat when the server moves it: its old
+-- position arrives about a quarter second later (more on a slow connection) and put them back in
+-- the seat, standing through the roof (Abdur 2026-12-26). So watch for a moment and move them
+-- again if that happens. Stops at once if they sit down again, die or respawn.
+local STAND_WATCH = 1.5
+local function standAt(character: Model, humanoid: Humanoid, seatPosition: Vector3, target: CFrame)
+	local clear = (target.Position - seatPosition).Magnitude * 0.5
+	character:PivotTo(target)
+	local started = os.clock()
+	while os.clock() - started < STAND_WATCH do
+		task.wait(0.05)
+		local root = character:FindFirstChild("HumanoidRootPart")
+		if not character.Parent or not root or not root:IsA("BasePart") or humanoid.Health <= 0 then
+			return
+		end
+		if humanoid.SeatPart then
+			-- The first moments still show the seat they are leaving.
+			if os.clock() - started > 0.3 then
+				return
+			end
+		elseif ((root.Position - seatPosition) * Vector3.new(1, 0, 1)).Magnitude < clear then
+			root.AssemblyLinearVelocity = Vector3.zero
+			character:PivotTo(target)
+		end
+	end
+end
+
 -- Stands a rider up beside the car at their own size (the car is going away, or they got out).
 local function dropPassenger(rider: Player, car: Model)
 	local character = rider.Character
@@ -81,6 +109,7 @@ local function dropPassenger(rider: Player, car: Model)
 		local side = if seat and body.CFrame:PointToObjectSpace(seat.Position).X > 0 then 1 else -1
 		target = body.CFrame * CFrame.new(side * (width / 2 + 2.5), 3, 0)
 	end
+	local seatPosition = if seat then seat.Position elseif body then body.Position else character:GetPivot().Position
 	humanoid.Sit = false
 	if seat then
 		local weld = seat:FindFirstChild("SeatWeld")
@@ -97,7 +126,7 @@ local function dropPassenger(rider: Player, car: Model)
 		character:ScaleTo(baseScale)
 	end
 	if target then
-		character:PivotTo(target)
+		standAt(character, humanoid, seatPosition, target)
 	end
 end
 
@@ -960,7 +989,7 @@ doorRemote.OnServerEvent:Connect(function(player: Player, action: any, target: a
 			character:ScaleTo(baseScale)
 		end
 		local width = car:GetExtentsSize().X
-		character:PivotTo(seat.CFrame * CFrame.new(-(width / 2 + 2.5), 2, 0))
+		standAt(character, humanoid, seat.Position, seat.CFrame * CFrame.new(-(width / 2 + 2.5), 2, 0))
 	else
 		if humanoid.SeatPart then
 			return -- already sitting somewhere (any own car you stand next to can be entered)

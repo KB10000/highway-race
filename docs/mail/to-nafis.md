@@ -2645,3 +2645,12 @@ Needs reply: no
 Scripts are in `art/blender/Abdur/mersedez_c63` and `avdi_rs3`. Place version 1075, not published.
 
 Needs reply: no
+
+## 2026-12-26 Getting out of the car fixed (edit in your PlayerCars)
+Abdur asked for this one directly. It replaces the "getting out leaves the avatar in the seat" note in my Suprema mail.
+- Cause (watched in a play test): on "Exit" the server moved the avatar beside the car, but the player's client still had it in the seat, and its old position arrived about 0.25 s later and put it back there, standing through the roof.
+- Fix: new helper `standAt` in Server/PlayerCars.server.luau. It moves the avatar, watches for 1.5 s and moves it again if it lands back in the seat. Used by the driver's "Exit" and by `dropPassenger`. Nothing else changed.
+- Tested on the Toyoda Suprema and Avdi RS3: out, back in, F key, passenger seat, driving off after. Not tested with two real players or a slow connection.
+- Still visible: for about 0.4 s the avatar pops up at the roof before it lands beside the car. The proper cure is for the client to move itself when it stands up (Client/CarDoor); yours to decide.
+- In the place: live PlayerCars has the same four edits (it is newer than the one in git, so I patched each on its own). Your previous version is ServerStorage.OldScripts.PlayerCars_Nafis_preExitFix_2026-12-26. Saved as version 1077, not published.
+Needs reply: no
