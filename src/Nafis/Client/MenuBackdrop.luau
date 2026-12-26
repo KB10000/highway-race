@@ -54,6 +54,8 @@ type Shot = {
 	seconds: number?, -- how long the shot holds (default SHOT_SECONDS)
 	-- camera at progress t (0..1) through the shot
 	camera: (t: number) -> CFrame,
+	-- field of view and focus distance at t, for shots that cut between takes
+	lens: ((t: number) -> (number, number))?,
 	flows: { Flow }?,
 	prepare: (() -> boolean)?, -- runtime fix-ups (ground, clearance); false = skip shot
 }
@@ -198,25 +200,66 @@ local function buildShots(showcase: () -> CFrame?): { Shot }
 	end
 
 	-- 4. Your car in the showroom (Client/MenuShowroom; MainMenu's showcase, the avatar beside
-	-- it): a slow half orbit round the turntable, the logo wall behind.
+	-- it): cut like a car film. A long hero shot in front of the logo wall, then low, side, tail
+	-- and headlamp shots, each a slow move of its own, and back to the start.
 	do
+		type Take = {
+			seconds: number,
+			fov: number,
+			-- camera round the car, from -> to: angle (degrees), distance, height
+			from: { number },
+			to: { number },
+			look: Vector3, -- what it looks at, in the car's own frame (nose = -Z)
+		}
+		local takes: { Take } = {
+			{ seconds = 15, fov = 38, from = { 188, 30, 4.4 }, to = { 218, 26, 3 }, look = Vector3.new(0, 1.9, 0) },
+			{ seconds = 8, fov = 34, from = { 236, 25, 1.5 }, to = { 226, 20, 1.2 }, look = Vector3.new(0, 1.9, -1.5) },
+			{ seconds = 8, fov = 32, from = { 277, 30, 2.4 }, to = { 303, 30, 2.4 }, look = Vector3.new(0, 1.9, 0) },
+			{ seconds = 8, fov = 36, from = { 344, 28, 4.4 }, to = { 362, 25, 2.6 }, look = Vector3.new(0, 2, 1) },
+			{ seconds = 6, fov = 30, from = { 214, 17, 2.7 }, to = { 224, 15, 2.3 }, look = Vector3.new(1.6, 2, -7) },
+		}
+		local total = 0
+		for _, take in takes do
+			total += take.seconds
+		end
+		-- The take on screen at progress t, and how far through it we are.
+		local function takeAt(t: number): (Take, number)
+			local clock = math.clamp(t, 0, 1) * total
+			for _, take in takes do
+				if clock < take.seconds then
+					return take, clock / take.seconds
+				end
+				clock -= take.seconds
+			end
+			return takes[#takes], 1
+		end
+		local function aim(t: number): (Vector3, Vector3, number)
+			local take, k = takeAt(t)
+			local car = showcase() or MenuShowroom.CarCFrame()
+			local function mix(i: number): number
+				return take.from[i] + (take.to[i] - take.from[i]) * k
+			end
+			local angle, far = math.rad(mix(1)), mix(2)
+			local base = car.Position
+			return base + Vector3.new(math.cos(angle) * far, mix(3), math.sin(angle) * far), car * take.look, take.fov
+		end
 		local shot: Shot = {
 			name = "YOUR RIDE",
-			seconds = 45, -- the car is the menu's hero: hold it, don't flash past in 9 s
+			seconds = total, -- the car is the menu's hero: hold it, don't flash past in 9 s
 			focus = MenuShowroom.Origin.Position,
-			fov = 50,
-			tint = Color3.fromRGB(255, 246, 236),
-			saturation = 0.12,
-			contrast = 0.08,
+			fov = takes[1].fov,
+			tint = Color3.fromRGB(255, 252, 248),
+			saturation = -0.15, -- soft on purpose: the day and mood grades sit on top of this one
+			contrast = -0.14,
 			dof = true,
 			prepare = MenuShowroom.IsBuilt,
 			camera = function(t)
-				local car = showcase() or MenuShowroom.CarCFrame()
-				local angle = math.rad(150) + smooth(t) * math.rad(70)
-				local target = car.Position + Vector3.new(0, 2, 0)
-				local eye = target
-					+ Vector3.new(math.cos(angle) * 22, 4 + math.sin(t * math.pi) * 1.5, math.sin(angle) * 22)
+				local eye, target = aim(t)
 				return CFrame.lookAt(eye, target)
+			end,
+			lens = function(t)
+				local eye, target, fov = aim(t)
+				return fov, (eye - target).Magnitude
 			end,
 		}
 		table.insert(shots, shot)
@@ -574,6 +617,13 @@ function MenuBackdrop.Start(showcase: () -> CFrame?, accent: Color3)
 		local now = os.clock()
 		local sway = CFrame.Angles(math.sin(now * 0.37) * 0.004, math.sin(now * 0.29) * 0.006, 0)
 		camera.CFrame = shot.camera(t) * sway
+		if shot.lens then
+			local fov, far = shot.lens(t)
+			camera.FieldOfView = fov
+			if dof then
+				dof.FocusDistance = far
+			end
+		end
 		if shot.clock and not Lighting:GetAttribute("IsNight") then
 			Lighting.ClockTime = shot.clock + t * 0.08 -- local only; the server's time returns after
 		end
@@ -620,9 +670,14 @@ function MenuBackdrop.Start(showcase: () -> CFrame?, accent: Color3)
 			end
 			if dof then
 				dof.Enabled = nextShot.dof == true
+				-- The car sharp and the wall behind it soft; the other shots keep the wide setting.
+				local close = nextShot.lens ~= nil
+				dof.FocusDistance = 60
+				dof.InFocusRadius = if close then 13 else 70
+				dof.FarIntensity = if close then 0.3 else 0.35
 			end
 			-- Clearance: an aerial eye inside a tower would show nothing, so lift it (once).
-			if nextShot.fov <= 55 and not lifted[nextShot] then
+			if not nextShot.lens and nextShot.fov <= 55 and not lifted[nextShot] then
 				local check = nextShot.camera(0.5)
 				local cleared = clear(check.Position, nextShot.focus)
 				if (cleared - check.Position).Magnitude > 1 then

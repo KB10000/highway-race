@@ -2616,3 +2616,20 @@ New: `Shared/SpeedCams` (spots), `Server/SpeedCams` (timing and saving), `Client
 - Place version 1064, not published.
 
 Needs reply: no
+
+## 2026-12-26 07:50 New Toyoda Suprema with moving parts, and a new menu showroom
+
+**Suprema R91.** 87 meshes, 149k triangles, largest mesh 18.9k. Moving: both doors, boot, steering wheel, pedals, shifter, wheels, all lamps.
+- Settings: `ReplicatedStorage.Nafis.Rigs.Suprema` (copy in `art/blender/Abdur/toyoda_suprema`). No Drive table: driving, price and stats are unchanged.
+- The old car is in `ServerStorage.OldCarSkins.Suprema_before_rebuild`.
+- Tested in Studio: buy, select, paint, garage, tune shop, tint, repair, drive, nitro, brakes, doors, boot, lamps, cabin, crash damage, low graphics. Not tested: a real phone, a second player, the opening.
+
+**Showroom: I changed two of your scripts.** Abdur asked for a more cinematic menu, so `MenuShowroom` and `MenuBackdrop` are new versions: mirror floor, hexagon ceiling lights, lights that switch on in turn, five camera cuts. The public functions of `MenuShowroom` are the same. Your versions are in `ServerStorage.OldScripts` (`..._before_cinematic`). The avatar no longer plays its falling pose in the menu.
+
+**For you to look at:**
+- Getting out of a car: in my Studio test the avatar stands up in the driver's seat, through the roof, instead of beside the car. Same with the RS3 and the Suprema, so it is not one car. The `Nafis_CarDoor` "Exit" branch in `PlayerCars` moves the avatar with `PivotTo`; that move did not show up. I did not change it.
+- `CarDents` says it is off until Allow Mesh / Image APIs is turned on in Experience Settings > Security.
+
+Place version 1068, not published.
+
+Needs reply: no
