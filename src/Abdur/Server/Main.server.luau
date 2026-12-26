@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Police = require(script.Parent.Police)
 local Scoring = require(script.Parent.Scoring)
+local SpeedCams = require(script.Parent.SpeedCams)
 local Progression = require(script.Parent.Progression)
 local CityDressing = require(script.Parent.CityDressing)
 local RunSummary = require(script.Parent.RunSummary)
@@ -51,6 +52,7 @@ TuneGarages.Start() -- GarageTier / GarageName while a car is in a tuning garage
 CarRepair.Start() -- REPAIR CAR at the tune shops: the only paid way to undo crash damage
 JobBoards.Start() -- hood job boards: package runs to a black van (Shared/Jobs; after Progression)
 QuestServer.Start() -- Quest Board: Cash Runs (Shared/Quests; after JobBoards, uses its road graph)
+SpeedCams.Start() -- best speed at twelve spots, saved; pays nothing (after Progression)
 -- Map dots (Abdur 2026-11-26: "show other players on the map as dots"): every player's position
 -- once a second as player attribute "AbdurMapPos", so Nafis/Client/MapGui can draw players whose
 -- character isn't streamed in on your client. Frozen while in a private tuning bay (off the map).

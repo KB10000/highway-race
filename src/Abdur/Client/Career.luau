@@ -13,8 +13,10 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
+local Contract = require(ReplicatedStorage:WaitForChild("Shared").Contract)
 local Names = require(AbdurShared:WaitForChild("Names"))
 local ProgressConfig = require(AbdurShared:WaitForChild("Config")).Progress
+local SpeedCams = require(AbdurShared:WaitForChild("SpeedCams"))
 local PoliceMath = require(AbdurShared:WaitForChild("PoliceMath"))
 local ArcadeKit = require(script.Parent.ArcadeKit)
 local UiKit = require(script.Parent.UiKit)
@@ -205,6 +207,13 @@ local function drawing(kind: string, parent: Instance, size: number): (Color3, C
 		bar(38, 13, 28, 9)
 		bar(48, 23, 9, 28)
 		bar(26, 55, 44, 7)
+	elseif kind == "Camera" then
+		bar(32, 36, 54, 34, 0, 6)
+		bar(32, 18, 24, 12, 0, 4)
+		bar(32, 36, 24, 24, 0, 12, true)
+		local lens = bar(32, 36, 14, 14, 0, 7)
+		lens.ZIndex = 5
+		bar(51, 26, 6, 6, 0, 3, true)
 	elseif kind == "Clock" then
 		bar(32, 7, 16, 6, 0, 2)
 		bar(32, 36, 50, 50, 0, 25)
@@ -680,8 +689,11 @@ function Career.Start()
 	local ICON = if compact then 34 else 56
 	local ICON_X = if compact then 9 else 18
 	local TEXT_X = ICON_X + ICON + (if compact then 9 else 18)
-	local panes =
-		{ Trophies = scroller("TrophyGrid", TILE), Records = scroller("RecordGrid", if compact then 62 else 96) }
+	local panes = {
+		Trophies = scroller("TrophyGrid", TILE),
+		Records = scroller("RecordGrid", if compact then 62 else 96),
+		Cameras = scroller("CameraGrid", TILE),
+	}
 
 	-- One tile with its drawing on the left.
 	local function newTile(parent: Instance, icon: string): (Frame, (Color3, Color3) -> ())
@@ -815,6 +827,53 @@ function Career.Start()
 		})
 	end
 
+	-- Speed cameras: the best speed at each, and how far away it is.
+	local camCount = trophyCount:Clone()
+	camCount.Parent = right
+	local camBests: { [string]: number } = {}
+	local camRows: { [string]: { value: TextLabel, away: TextLabel, paint: (Color3, Color3) -> () } } = {}
+	for order, spot in SpeedCams.Spots do
+		local tile, paint = newTile(panes.Cameras, "Camera")
+		tile.Name = spot.id
+		tile.LayoutOrder = order
+		local function row(y: number, height: number, size: number): TextLabel
+			return words({
+				Position = UDim2.new(0, TEXT_X, 0.5, y),
+				Size = UDim2.new(1, -TEXT_X - 6, 0, height),
+				TextColor3 = LOOK.Muted,
+				TextSize = size,
+				ZIndex = 3,
+				Parent = tile,
+			})
+		end
+		local name = if compact then row(-31, 18, 14) else row(-48, 26, 19)
+		name.Text = spot.name
+		local value = if compact then row(-13, 24, 20) else row(-21, 38, 30)
+		value.FontFace = UiKit.BoldFont
+		camRows[spot.id] = { value = value, away = if compact then row(11, 18, 13) else row(19, 26, 18), paint = paint }
+	end
+	local function fillCameras()
+		local car = Contract.GetPlayerCar(player)
+		local here = car and car:GetPivot().Position
+		local passed = 0
+		for _, spot in SpeedCams.Spots do
+			local row, best = camRows[spot.id], camBests[spot.id]
+			passed += if best then 1 else 0
+			row.value.Text = if best then `{best} mph` else "Not clocked"
+			row.value.TextColor3 = if best then Colors.Text else LOOK.Dim
+			row.paint(if best then LOOK.Accent else LOOK.Dim, LOOK.Row)
+			local miles = here
+				and Vector2.new(here.X - spot.x, here.Z + spot.a).Magnitude
+					* Contract.Units.METERS_PER_STUD
+					/ 1609.34
+			row.away.Text = if not miles
+				then ""
+				elseif miles < 0.1 then "Nearby"
+				else string.format("%.1f mi away", miles)
+		end
+		camCount.Text = `{passed}/{#SpeedCams.Spots}`
+	end
+
 	-- Tiles rise in one after another.
 	local function dealIn(pane: ScrollingFrame)
 		local tiles: { GuiObject } = {}
@@ -870,15 +929,18 @@ function Career.Start()
 			tab.label.TextColor3 = if name == id then Colors.Ink else LOOK.Muted
 		end
 		trophyCount.Visible = id == "Trophies"
+		camCount.Visible = id == "Cameras"
 		dealIn(panes[id])
 		if id == "Records" then
 			countRecords()
+		elseif id == "Cameras" then
+			fillCameras()
 		else
 			fillTrophies()
 		end
 	end
 	local TAB_W, TAB_H = if compact then 104 else 156, if compact then 26 else 40
-	for order, id in { "Trophies", "Records" } do
+	for order, id in { "Trophies", "Records", "Cameras" } do
 		local hit = Instance.new("TextButton")
 		hit.Name = id
 		hit.Position = UDim2.fromOffset((order - 1) * (TAB_W + (if compact then 2 else 4)), 0)
@@ -1074,6 +1136,22 @@ function Career.Start()
 		if typeof(state) == "table" then
 			apply(state)
 		end
+	end)
+
+	-- (a thread of its own: the server makes this remote as it starts)
+	task.spawn(function()
+		local cams = AbdurShared:WaitForChild("Remotes"):WaitForChild(SpeedCams.Remote) :: RemoteEvent
+		cams.OnClientEvent:Connect(function(kind: string, what: any, mph: any)
+			if kind == "State" then
+				camBests = what
+			elseif kind == "Hit" then
+				camBests[what] = math.max(camBests[what] or 0, mph)
+			end
+			if shown == "Cameras" and panel.Visible then
+				fillCameras()
+			end
+		end)
+		cams:FireServer()
 	end)
 
 	local function setOpen(open: boolean)

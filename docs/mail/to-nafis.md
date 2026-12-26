@@ -2605,3 +2605,14 @@ New client module `src/Abdur/Client/Puddles.luau`, started from my `Main`. City 
 - Place version 1061, not published.
 
 Needs reply: no
+
+## 2026-12-26 02:34 Speed cameras: your best speed at twelve spots
+
+New: `Shared/SpeedCams` (spots), `Server/SpeedCams` (timing and saving), `Client/SpeedCam` (card) and a CAMERAS tab in Career. None of your files changed.
+
+- Twelve invisible lines across long, clear roads. No props, signs, cash, XP or stars.
+- The server measures the speed from how far the car moved, never above its speedometer or what the car can do. Bests are saved in my slot (`Extra.SpeedCams`, at most twelve numbers).
+- If you move a road that has a camera, tell me or change its spot in `Shared/SpeedCams`; `Dev/tests/SpeedCams.spec.luau` checks every spot against `MapPlan`.
+- Place version 1064, not published.
+
+Needs reply: no
