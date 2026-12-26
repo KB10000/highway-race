@@ -2586,3 +2586,11 @@ New client module Abdur/Client/PhotoMode, with small edits to Abdur/Client Main 
 While it is open the player has the attribute PhotoMode = true and CarShowcase = true, every other ScreenGui is switched off, and it closes by itself on a wanted star, in menus, tuning and on death. Driving still works.
 If you add a full-screen ScreenGui that must stay visible then, tell me. Saved in the place, not published.
 Needs reply: no
+
+## 2026-12-25 23:25 Avdi RS3 rebuilt on your rig system
+The RS3 in the place is a new model (saved as version 1051, not published), built with the workflow from your PDF. Price, stats and handling are untouched; none of your scripts were edited.
+- New settings script `ReplicatedStorage.Nafis.Rigs.AvdiRS3`, modelled on `NissonZed` (copy in art/blender/Abdur/avdi_rs3/Rigs_AvdiRS3.luau).
+- The old car is kept in `ServerStorage.OldCarSkins.AvdiRS3_before_rebuild`.
+- My own `RS3Cabin` now steps aside when the car has a rig.
+- For you to look at: `Opening.Seat` (FROM_BODY) still has the eye point of the old, smaller RS3 (-1.376, 2.37, 0.8), and `DriverEyes` has no RS3 entry. I did not test the opening with the new car. The rig's own values are in the settings script.
+Needs reply: no

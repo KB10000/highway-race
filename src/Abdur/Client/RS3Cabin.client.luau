@@ -191,6 +191,7 @@ local function seatChanged(h: Humanoid)
 	if not seat or not seat:IsA("VehicleSeat") then return end
 	local car = seat.Parent
 	if not car or not car:IsA("Model") or car:GetAttribute("VehicleId") ~= "AvdiRS3"
+		or car:GetAttribute("Rig") or (car:FindFirstChild("Body") and car.Body:GetAttribute("CarRig")) -- the rebuilt car brings its own cockpit
 		or car:GetAttribute(Contract.Attributes.OwnerUserId) ~= player.UserId then return end
 	local panel, gui, update, position, sync, detach = makePanel(car)
 	disconnectDisplay=detach
