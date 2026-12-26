@@ -47,26 +47,27 @@ for (a,ya),(b,yb) in ((BL[0],BL[1]),(BL[1],BL[2]),(BL[4],BL[5])):   # slim uprig
 for s in (1,-1):   # parking sensors on the set-back panel
     yh=BL[4][1]+fy(.345)+.0095; h0,h1=BL[5][0]+.0131,BL[4][0]-.0135; add_bm("Trim",loft([[(s*x,yh+a,z) for a,z in ((.030,h1),(0,h1),(0,h0),(.030,h0))] for x in ((.3265,.3635) if s>0 else (.3635,.3265))]),False,30)   # housing between the two lowest blades
     c=(s*.345,yh,(h0+h1)/2); add_bm("Trim",lathe(c,(0,-1,0),[(.0135,0),(.0135,.0050),(.0118,.0066),(.0092,.0066),(.0086,.0052)],16,False,True),False,35)
-# own mark: three linked octagons in chrome on a dark carrier (not the real four rings)
-def link(cx,cz,r,w,d,y,part):
+# own mark: five linked rings in chrome on a dark carrier (Abdur 2026-12-25), bent with the grille
+MZ=.5965; MR=.0365; MP=1.34*MR; mb=lambda x:fy(x)-fy(0)
+def link(cx,cz,r,w,d,y,part,n=20):
     R=[]
-    for i in range(8):
-        a=pi/8+i*pi/4; k=1/math.cos(pi/8); q=lambda rr,yy:(cx+rr*k*math.cos(a)*1.0,y+yy,cz+rr*k*math.sin(a)); R.append([q(r,d),q(r-.0004,.0012),q(r-.0016,0),q(r-w+.0016,0),q(r-w+.0004,.0012),q(r-w,d)])
+    for i in range(n):
+        a=2*pi*i/n; q=lambda rr,yy:(lambda X:(X,y+yy+mb(X),cz+rr*math.sin(a)))(cx+rr*math.cos(a)); R.append([q(r,d),q(r-.0004,.0012),q(r-.0016,0),q(r-w+.0016,0),q(r-w+.0004,.0012),q(r-w,d)])
     bm=BM(); v=[[bm.verts.new(p) for p in c] for c in R]
     for a,b in zip(v,v[1:]+v[:1]):
         for i in range(5): bm.faces.new([a[i],a[i+1],b[i+1],b[i]])
     bm.normal_update(); t=sum(f.normal.y*f.calc_area() for f in bm.faces if abs(f.normal.y)>.7); t>0 and bmesh.ops.reverse_faces(bm,faces=bm.faces[:]); add_bm(part,bm,False,30)
-def mark(cz,y,r,s=1):
-    p=1.36*r
-    for i,x in enumerate((-p,0,p)): link(x,cz,r,.0068*r/.031,.006,y+(.0016 if i==1 else 0),"Chrome")
-MZ=.5965; MR=.0400
-q=MR*.93; p=1.36*MR; k=.4142*q; zc=q+k-p/2       # carrier: one dark outline around the three links
-T_=[(-p-q,k),(-p-k,q),(-p+k,q),(-p/2,zc),(-k,q),(k,q),(p/2,zc),(p-k,q),(p+k,q),(p+q,k)]; O_=T_+[(x,-z) for x,z in T_[::-1]]
-bm=BM(); f=[bm.verts.new((x,-2.2760,MZ+z)) for x,z in O_]; g=[bm.verts.new((x,-2.2560,MZ+z)) for x,z in O_]; n=len(O_)
+for i in range(5): link((i-2)*MP,MZ,MR,.0074,.006,-2.2805+(.0016 if i%2 else 0),"Chrome")
+q=MR*.94; c_=math.acos(MP/2/q); T_=[]       # carrier: one dark outline round the five rings
+for i in range(5):
+    a0=pi if i==0 else pi-c_; a1=0 if i==4 else c_; T_+=[((i-2)*MP+q*math.cos(a),q*math.sin(a)) for a in np.linspace(a0,a1,9)[(0 if i==0 else 1):]]
+O_=T_+[(x,-z) for x,z in T_[::-1][1:-1]]
+bm=BM(); f=[bm.verts.new((x,-2.2760+mb(x),MZ+z)) for x,z in O_]; g=[bm.verts.new((x,-2.2560+mb(x),MZ+z)) for x,z in O_]; n=len(O_)
 for i in range(n): bm.faces.new([f[i],f[(i+1)%n],g[(i+1)%n],g[i]])
 for t in _tess([[Vector((x,z,0)) for x,z in O_]]): bm.faces.new([f[i] for i in t])
-bm.normal_update(); t=[q for q in bm.faces if abs(q.normal.y)>.9]; t[0].normal.y>0 and [q.normal_flip() for q in t]; w=[q for q in bm.faces if abs(q.normal.y)<.5]; w[1].normal.z<0 and [q.normal_flip() for q in w]; add_bm("GrilleMesh",bm,False,30)
-mark(MZ,-2.2805,MR)
+bm.normal_update(); t=[q for q in bm.faces if abs(q.normal.y)>.9]; t[0].normal.y>0 and [q.normal_flip() for q in t]; w=[q for q in bm.faces if abs(q.normal.y)<=.9]
+for q in w: c=q.calc_center_median(); i=min(range(5),key=lambda i:abs(c.x-(i-2)*MP)); (q.normal.x*(c.x-(i-2)*MP)+q.normal.z*(c.z-MZ))<0 and q.normal_flip()
+add_bm("GrilleMesh",bm,False,30)
 # camera under the mark
 h0,h1=BL[2][0]+.0130,BL[1][0]-.0132; add_bm("Trim",loft([[(x,-2.2740,z0_) ,(x,-2.2500,z0_),(x,-2.2500,h1),(x,-2.2740,h1)] for x,z0_ in ((-.034,h1-.012),(-.022,h0),(.022,h0),(.034,h1-.012))]),False,30)
 add_bm("Trim",lathe((0,-2.2740,(h0+h1)/2),(0,-1,0),[(.0115,0),(.0115,.0030),(.0095,.0042),(.0072,.0030)],16),False,35); add_bm("Screens",lathe((0,-2.2740,(h0+h1)/2),(0,-1,0),[(.0072,.0030),(.0040,.0044),(0,.0048)],14),False,50)

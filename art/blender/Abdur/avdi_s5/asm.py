@@ -63,12 +63,14 @@ for n in PD:     # shading must be real numbers everywhere
     b_=int(np.sum(~np.isfinite(np.array(PD[n]["n"],float)).all(1))); say("bad normals",n,b_) if b_ else None
     assert not b_,(n,b_)
 for n,k_ in (("tailIb",.005),("tailOb",.004)): PD[n]["v"]=[(p[0]-math.copysign(k_*.4,p[0]),p[1]-k_,p[2]) for p in PD[n]["v"]]     # backing a little further behind the lens
+exec(open(D+"/tidy.py").read()); tidy_panels()
 for n in PD: tag("p_"+n); addpanel(n,PD[n],ms[PD[n]["part"]])
 tag()
 if "seam" in A: exec(open(D+"/seamblend.py").read()); say("seamblend",*seamblend(ms["Body"],R=.03,DOT=.95))
 WHL=((-1.4125,.352),(1.4125,.352))
 for f in("detkit","details","front","rear","side","quarter","wheels","cabin","extras","bed","underlens","trimin","liner","unweave"):
-    if os.path.exists(f"{D}/{f}.py") and "no"+f not in A: tag(f); exec(open(f"{D}/{f}.py").read()); tag()
+    if os.path.exists(f"{D}/{f}.py") and "no"+f not in A: tag(f); exec(open(f"{D}/{f}.py").read()); tag(); f=="bed" and tidy_seam()
+keep_size()
 tot=0
 for k,m in ms.items():
     if m.f: o_=m.obj(k,MT[k]); o_.data.attributes.new("tag","INT","FACE").data.foreach_set("value",m.t); tot+=m.ntri(); say(k,m.ntri())

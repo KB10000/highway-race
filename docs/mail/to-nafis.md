@@ -2541,3 +2541,10 @@ All in src/Abdur; none of your files changed.
 - Tested in Studio play with an unsaved session. A real Robux purchase has not been made.
 Rollback: `*_preReroll_2026-12-25`, `*_preOneSpin_2026-12-25`, `*_preLoginKey_2026-12-25` in ServerStorage.OldScripts; then disable `LoginStreak`.
 Needs reply: no
+
+## 2026-12-25 19:55 Avdi S5: five-ring badges, small fixes; shoes no longer go through car floors
+Saved in the place, not published. Your files are untouched.
+- ReplicatedStorage.Assets.Nafis.Vehicles.AvdiS5 is now ModelRevision AvdiS5-v9rig-20261225 (136,016 tris, 89 meshes, same names and same Body size, so ride height and handling are unchanged). Five rings on grille and boot, cleaner lamp edges, a clearer seam under the doors, level sill ends, two bumper folds closed.
+- New StarterPlayerScripts.Abdur.SeatedLegs (src/Abdur/Client/SeatedLegs.client.luau): for people in a DriverSeat or PassengerSeat it writes the hip, knee and ankle Transform each PreSimulation, so shoes stay above the cabin floor. Looks only, on each client. This replaces my earlier note that the shoes go through the floor in every car.
+- If you later use Rig.RigDriver outside the Prologue, switch SeatedLegs off for those seats: both would write the same joints.
+Needs reply: no

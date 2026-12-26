@@ -106,10 +106,10 @@ plate(.152,.690,.792)
 def rtag(x0,z0):
     P=[(-.030,-.0100),(.024,-.0100),(.030,.0100),(-.024,.0100)]; add_bm("Accents",loft([[(x0-a,ry(x0-a,z0+b)+l,z0+b) for a,b in P] for l in (-.002,.0022)]),False,30)
 rtag(.372,.735)
-for i,x in enumerate((-.0326,0,.0326)):
+for i,x in enumerate([(i-2)*.0275 for i in range(5)]):   # five linked rings
     z0=.9475; bm=BM(); R=[]
-    for k in range(8):
-        a=pi/8+k*pi/4; e=1/math.cos(pi/8); q=lambda rr,l:(lambda X,Z:(X,BAND(abs(X),Z)+l+(.0014 if i==1 else 0),Z))(x+rr*e*math.cos(a),z0+rr*e*math.sin(a)); r=.0240; w=.0050; R.append([q(r,-.0025),q(r-.0004,.0026),q(r-.0014,.0036),q(r-w+.0014,.0036),q(r-w+.0004,.0026),q(r-w,-.0025)])
+    for k in range(18):
+        a=2*pi*k/18; e=1; q=lambda rr,l:(lambda X,Z:(X,BAND(abs(X),Z)+l+(.0014 if i%2 else 0),Z))(x+rr*e*math.cos(a),z0+rr*e*math.sin(a)); r=.0205; w=.0043; R.append([q(r,-.0025),q(r-.0004,.0026),q(r-.0014,.0036),q(r-w+.0014,.0036),q(r-w+.0004,.0026),q(r-w,-.0025)])
     v=[[bm.verts.new(p) for p in c] for c in R]
     for a,b in zip(v,v[1:]+v[:1]):
         for j in range(5): bm.faces.new([a[j],a[j+1],b[j+1],b[j]])

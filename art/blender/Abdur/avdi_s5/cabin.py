@@ -493,7 +493,7 @@ for s in (1,-1):
     xr=.688; skin("Interior",[[(s*x,y,z) for z in (.3215,.60,1.000)] for x,y in ((.738,.9270),(xr+.004,.9285),(xr-.006,.950),(.655,.990),(.576,1.004),(.576,1.330))],lambda c:Vector((-s,-.6,0)),40)
     skin("Interior",[[(s*a,y,1.000),(s*b,y2,1.004)] for a,y,b,y2 in ((.735,.9270,.738,.9270),(.690,.9290,.734,.932),(.680,.950,.722,.960),(.655,.988,.722,1.01),(.576,1.004,.720,1.05),(.576,1.330,.716,1.12))],UPV,40)
     skin("Interior",[[(s*.574,y,z0),(s*b,y2,z2)] for y,z0,b,y2,z2 in ((1.30,1.0010,.717,1.10,1.005),(1.325,1.041,.713,1.22,1.018),(1.40,1.0495,.700,1.32,1.024),(1.50,1.0495,.687,1.46,1.036),(1.70,1.0415,.672,1.68,1.027),(1.85,1.0245,.640,1.84,1.008))],UPV,50)
-    skin("Interior",[[(s*((outx(y,beltz(y)-.010) or .775)-.0045),y,beltz(y)-.024),(s*((outx(y,beltz(y)-.010) or .775)-.0045),y,beltz(y)-.0105)] for y in list(np.linspace(-.615,.187,10))+list(np.linspace(.325,.940,8))],lambda c:Vector((-s,0,0)),40)
+    skin("Interior",[[(s*((outx(y,beltz(y)-.010) or .775)-.0045-(.004 if y>.80 else 0)),y,beltz(y)-.024),(s*((outx(y,beltz(y)-.010) or .775)-.0045-(.004 if y>.80 else 0)),y,beltz(y)-.0105-(.005 if y>.80 else 0))] for y in list(np.linspace(-.615,.187,10))+list(np.linspace(.325,.940,8))],lambda c:Vector((-s,0,0)),40)
     for y0,y1 in ((-.02,.17),(.56,.75)):   # grab handles on the roof edge
         P=[]
         for t in np.linspace(0,1,11):
