@@ -88,14 +88,34 @@ def rstrip(part,sh,C0,C1,n,l0,l1):
     def rs(C): C=pz(C); t=np.r_[0,np.cumsum(np.hypot(*np.diff(C,axis=0).T))]; q=np.linspace(0,t[-1],n); return np.stack([np.interp(q,t,C[:,k]) for k in (0,1)],1)
     A,B=rs(C0),rs(C1); add_bm(part,loft([[sh.on(*a,l0),sh.on(*a,l1),sh.on(*b,l1),sh.on(*b,l0)] for a,b in zip(A,B)]),True,40)
 so,si=Sheet_("tailO",SR),Sheet_("tailI",SR)
+def tub(n,tg,dp):   # closed dark bowl right behind the lens: smooth floor and side walls, so nothing rough can be seen through the red
+    d=PD[n]; ns=d["nsurf"]; key=lambda p:tuple(np.round(p,5)); P={};NN={};T=[]; o=0
+    for t in d["f"][:2*ns]:
+        k=[]
+        for i,j in enumerate(t): q=key(d["v"][j]); P[q]=np.array(d["v"][j],float); NN[q]=NN.get(q,0)+np.array(d["n"][o+i],float); k.append(q)
+        T.append(k); o+=len(t)
+    E={}
+    for t in T:
+        for a,b in zip(t,t[1:]+t[:1]): E[frozenset((a,b))]=E.get(frozenset((a,b)),0)+1
+    un=lambda q:NN[q]/np.linalg.norm(NN[q]); dn=lambda q,l:tuple(P[q]-un(q)*l); tag(tg); v=[];f=[];nn=[]
+    for t in T: b=len(v); v+=[dn(q,dp) for q in t]; nn+=[tuple(un(q)) for q in t]; f.append((b,b+1,b+2))
+    for t in T:
+        for a,b_ in zip(t,t[1:]+t[:1]):
+            if E[frozenset((a,b_))]==1 and a!=b_:
+                b=len(v); w=np.cross(P[b_]-P[a],un(a)); w=-w/(np.linalg.norm(w)+1e-12); v+=[dn(a,.0005),dn(a,dp),dn(b_,dp),dn(b_,.0005)]; nn+=[tuple(w)]*4; f.append((b+3,b+2,b+1,b)); 
+    ms["Shadow"].add(v,nn,f,False); say("tub",n,len(f))
+tub("tailO","p_tailOb",.0079); tub("tailI","p_tailIb",.0079); tag("d_rear")
+# upright light segments between the two red lines
+for x in np.arange(212,262,5.2): rstrip("Taillights",so,[(x,122.3),(x+1.5,122.3)],[(x-.6,125.6),(x+.9,125.6)],2,-.0082,-.0056)
 rstrip("Taillights",so,[(208,118),(262,118),(281,120.5)],[(207,121.5),(260,121.5),(279,124)],12,-.0082,-.0042)
 rstrip("Taillights",so,[(204.5,126.2),(248,126.4),(274,127.2)],[(203.8,128.9),(246,129.2),(271,130)],12,-.0082,-.0042)
 rstrip("Amber",so,[(202,140),(236,140),(248,144),(250,155)],[(201,143.5),(234,143.5),(244,146.5),(246,155)],10,-.0082,-.0046)
 rstrip("Headlights",so,[(200.5,150.2),(214,150.2),(228,150.4)],[(200,153.4),(214,153.4),(228,153.6)],7,-.0082,-.0046)   # reversing light
 tag("d_boot")
-rstrip("Taillights",si,[(118,121),(150,118),(196,117.6)],[(120,124.2),(150,121.4),(195.2,121)],9,-.0162,-.0110)
-rstrip("Taillights",si,[(121,127.4),(150,125.9),(193.6,125.7)],[(123,129.4),(150,128.5),(193,128.4)],8,-.0162,-.0110)
-rstrip("Amber",si,[(140,141.5),(160,140),(187.5,139.6)],[(143,144.8),(160,143.2),(186,142.8)],6,-.0162,-.0110)
+rstrip("Taillights",si,[(118,121),(150,118),(196,117.6)],[(120,124.2),(150,121.4),(195.2,121)],9,-.0082,-.0042)
+rstrip("Taillights",si,[(121,127.4),(150,125.9),(193.6,125.7)],[(123,129.4),(150,128.5),(193,128.4)],8,-.0082,-.0042)
+for x in np.arange(130,192,5.2): rstrip("Taillights",si,[(x,122.9 if x<150 else 122.2),(x+1.5,122.9 if x<150 else 122.2)],[(x+.4,125.2),(x+1.9,125.2)],2,-.0082,-.0056)
+rstrip("Amber",si,[(140,141.5),(160,140),(187.5,139.6)],[(143,144.8),(160,143.2),(186,142.8)],6,-.0082,-.0042)
 # blank plate in a thin frame, lamp slot above it, small red tag, own mark on the band
 ry=lambda x,z:rear_y(x,z) or 2.33
 def plate(hw,z0,z1):
@@ -104,22 +124,23 @@ def plate(hw,z0,z1):
     quadbox("Trim",hw+.006,z0-.006,z1+.006,-.004,.0050,.0015); quadbox("InteriorTrim",hw,z0,z1,.0052,.0066,.0006)
 plate(.152,.690,.792)
 def rtag(x0,z0):
+    add_bm("Chrome",loft([[(x0-a,ry(x0-a,z0+b)+l,z0+b) for a,b in [(-.0325,-.0117),(.0254,-.0117),(.0325,.0117),(-.0254,.0117)]] for l in (-.002,.0014)]),False,30)
     P=[(-.030,-.0100),(.024,-.0100),(.030,.0100),(-.024,.0100)]; add_bm("Accents",loft([[(x0-a,ry(x0-a,z0+b)+l,z0+b) for a,b in P] for l in (-.002,.0022)]),False,30)
 rtag(.372,.735)
 for i,x in enumerate([(i-2)*.0275 for i in range(5)]):   # five linked rings
     z0=.9475; bm=BM(); R=[]
-    for k in range(18):
-        a=2*pi*k/18; e=1; q=lambda rr,l:(lambda X,Z:(X,BAND(abs(X),Z)+l+(.0014 if i%2 else 0),Z))(x+rr*e*math.cos(a),z0+rr*e*math.sin(a)); r=.0205; w=.0043; R.append([q(r,-.0025),q(r-.0004,.0026),q(r-.0014,.0036),q(r-w+.0014,.0036),q(r-w+.0004,.0026),q(r-w,-.0025)])
+    for k in range(28):
+        a=2*pi*k/28; e=1; q=lambda rr,l:(lambda X,Z:(X,BAND(abs(X),Z)+l+(.0014 if i%2 else 0),Z))(x+rr*e*math.cos(a),z0+rr*e*math.sin(a)); r=.0205; w=.0050; R.append([q(r,-.0025),q(r-.0002,.0034),q(r-.0014,.0054),q(r-w+.0014,.0054),q(r-w+.0002,.0034),q(r-w,-.0025)])
     v=[[bm.verts.new(p) for p in c] for c in R]
     for a,b in zip(v,v[1:]+v[:1]):
         for j in range(5): bm.faces.new([a[j],a[j+1],b[j+1],b[j]])
-    bm.normal_update(); t=sum(f.normal.y*f.calc_area() for f in bm.faces if abs(f.normal.y)>.5); t<0 and bmesh.ops.reverse_faces(bm,faces=bm.faces[:]); add_bm("Chrome",bm,False,30)
+    bm.normal_update(); t=sum(f.normal.y*f.calc_area() for f in bm.faces if abs(f.normal.y)>.5); t<0 and bmesh.ops.reverse_faces(bm,faces=bm.faces[:]); add_bm("Chrome",bm,False,65)
 # high brake light at the top of the rear glass
 X=np.linspace(-.440,.440,13); oz=lambda x,y:outz(x,y) or 1.28
 add_bm("Trim",loft([[(x,1.3990,oz(x,1.399)-.003),(x,1.3990,oz(x,1.399)+.0020),(x,1.4180,oz(x,1.418)+.0040),(x,1.4205,oz(x,1.4205)-.003)] for x in X*1.03]),False,30)
 add_bm("Taillights",loft([[(x,1.4030,oz(x,1.403)+.0018),(x,1.4035,oz(x,1.4035)+.0040),(x,1.4155,oz(x,1.4155)+.0055),(x,1.4165,oz(x,1.4165)+.0030)] for x in X]),False,30)
 # shark-fin aerial on the roof
 tag("d_top"); R=[]
-for t in np.linspace(0,1,9):
-    y=1.030+.117*t; zb=oz(0,y)-.0025; h=.070*(math.sin(min(1,t*1.12)*pi/2)**1.25)*(1 if t<.86 else 1-(t-.86)*2.6); w=.0165*math.sin(pi*(.12+.80*t))**.6; R.append([(-w,y,zb),(-w*.72,y,zb+h*.40),(-w*.30,y+.004*t,zb+h*.86),(0,y+.006*t,zb+h+.0045),(w*.30,y+.004*t,zb+h*.86),(w*.72,y,zb+h*.40),(w,y,zb)])
+for t in np.linspace(0,1,17):
+    y=1.030+.117*t; zb=oz(0,y)-.0025; h=.070*(math.sin(min(1,t*1.12)*pi/2)**1.25)*(1 if t<.86 else 1-(t-.86)*2.6); w=.0165*math.sin(pi*(.12+.80*t))**.6; S_=[(1,0),(.97,.07),(.80,.28),(.62,.50),(.45,.70),(.29,.87),(.13,.97)]; R.append([(-w*a,y+.006*t*b,zb+h*b+(.0045*b)) for a,b in S_]+[(0,y+.006*t,zb+h+.0045)]+[(w*a,y+.006*t*b,zb+h*b+(.0045*b)) for a,b in S_[::-1]])
 add_bm("Roof",loft(R),False,50)

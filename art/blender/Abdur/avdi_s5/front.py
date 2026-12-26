@@ -33,36 +33,65 @@ GR=bucket("Trim",G_,[(.0004,.010),(.0004,.0025),(.0045,-.0005),(.0125,.0030),(.0
 # blades: the lower edge leads, three open ones on top, the lower ones joined by a set-back panel
 BL=[(.619,-2.240),(.571,-2.263),(.516,-2.276),(.459,-2.278),(.402,-2.277),(.351,-2.270)]
 def bladex(z0,z1): return min(span(GR,z) for z in np.linspace(z0,z1,5))-.0012
-for z,y in BL:   # double blades: dark shelf on top, bright nose below with a groove between; the nose thins out towards the ends
-    e=bladex(z-.013,z+.013); X=np.r_[-e,-e+.018,-e+.055,-e+.085,np.linspace(-e+.12,e-.12,9),e-.085,e-.055,e-.018,e]
-    add_bm("Trim",loft([[(sbl(x,e,h),y+fy(x)+a,h) for a,h in ((.034,z+.0125),(.0110,z+.0100),(.0070,z+.0020),(.0070,z-.0128),(.034,z-.0130))] for x in X]),False,30)
-    nt=lambda x:float(np.interp(e-abs(x),[0,.055,.085],[.0052,.0040,0])); nz=lambda x:float(np.interp(e-abs(x),[0,.055,.085],[z-.0050,z-.0040,z+.0002]))
-    add_bm("Chrome",loft([[(sbl(x,e,h),y+fy(x)+q,h) for q,h in ((.0072,nz(x)+.0006),(nt(x)+.0016,nz(x)),(nt(x),nz(x)-.0018),(nt(x),z-.0104),(nt(x)*.5+.0036,z-.0127),(.0072,z-.0127))] for x in X]),False,30)
-for (a,ya),(b,yb) in ((BL[2],BL[3]),(BL[3],BL[4])):
-    z1,z0=a-.0135,b+.0130; e=bladex(z0,z1); X=np.r_[-e,np.linspace(-e+.04,e-.04,11),e]; add_bm("GrilleMesh",loft([[(sbl(x,e,h),yb+fy(x)+a_,h) for a_,h in ((.034,z1),(.0125,z1),(.0125,z0),(.034,z0))] for x in X]),False,30)
-for (a,ya),(b,yb) in ((BL[0],BL[1]),(BL[1],BL[2]),(BL[4],BL[5])):   # slim uprights behind the open blades, in pairs
-    for x in (.120,.133,.262,.275,.372,.385):
-        if x+.004>bladex(b,a) or (a<.42 and .30<x<.38): continue
-        for s in (1,-1): upr("GrilleMesh",(s*x,yb+fy(x)+.030,(a+b)/2-.0003),.0022,.012,(a-b)/2-.0135,.0005,0)
+sst=lambda t:(lambda q:q*q*(3-2*q))(min(max(t,0),1))
+def kend(x,e): return .52+.48*sst((e-abs(x))/.095)     # the double nose narrows softly towards the frame
+def bend(x,e): return .0035*(1-sst((e-abs(x))/.030))    # and leans back just before it
+for z,y in BL:   # real depth: a deep dark shelf, a slim upper rib, a groove, and a rounded main nose that leads at the bottom
+    e=bladex(z-.013,z+.013); X=[-e]+[-e+d for d in (.010,.022,.036,.052,.070,.092)]+list(np.linspace(-e+.13,e-.13,11))+[e-d for d in (.092,.070,.052,.036,.022,.010)]+[e]
+    sw=lambda part,sec,f=lambda x,h:h,ang=50: add_bm(part,loft([[(sbl(x,e,z+f(x,h)),y+fy(x)+a+bend(x,e),z+f(x,h)) for a,h in sec] for x in X]),False,ang)
+    sw("GrilleMesh",[(.042,.0120),(.0135,.0112),(.0112,.0098),(.0112,-.0112),(.0135,-.0124),(.042,-.0128)],ang=30)
+    sw("Chrome",[(.0113,.0104),(.0072,.0102),(.0056,.0092),(.0053,.0078),(.0060,.0064),(.0076,.0056),(.0113,.0054)],lambda x,h:h-(1-kend(x,e))*.0100)
+    sw("Chrome",[(.0113,.0010),(.0052,.0008),(.0022,-.0004),(.0006,-.0026),(0,-.0056),(.0006,-.0086),(.0022,-.0110),(.0052,-.0123),(.0113,-.0124)],lambda x,h:-.0124+(h+.0124)*kend(x,e))
+# deep uprights between all blades, slanted front edge; cross bars further back
+_ZB=[z for z,_ in BL]; _GP=[(GR[:,2].max()-.0010,BL[0][0]+.0125,BL[0][1])]+[(a-.0133,b+.0125,yb) for (a,_),(b,yb) in zip(BL,BL[1:])]+[(BL[5][0]-.0133,GR[:,2].min()+.0010,BL[5][1])]
+def topz(x):
+    r=[p[2]+(q[2]-p[2])*(x-p[0])/(q[0]-p[0]) for p,q in zip(GR,np.roll(GR,-1,0)) if (p[0]-x)*(q[0]-x)<=0 and p[0]!=q[0]]; return max(r),min(r)
+for gi,(h1,h0,yb) in enumerate(_GP):
+    for x in np.arange(.0125,.46,.0250):
+        t1,t0=topz(x) if x<GR[:,0].max() else (0,1); a1,a0=min(h1,t1-.0012),max(h0,t0+.0012)
+        if a1-a0<.008 or x+.004>min(span(GR,a1),span(GR,a0)) or (gi==5 and .318<x<.372) or (gi==4 and x<.125) or (gi==2 and x<.045): continue
+        for s in (1,-1): c=s*x; Y=yb+fy(x); add_bm("GrilleMesh",loft([[(c-.0016,Y+d1,z),(c-.0004,Y+d0,z),(c+.0004,Y+d0,z),(c+.0016,Y+d1,z),(c+.0016,Y+.046,z),(c-.0016,Y+.046,z)] for z,d0,d1 in ((a0,.0165,.0200),(a1,.0165,.0200))],False,False),False,25)
+    zc=(h0+h1)/2; e=min(span(GR,zc-.003),span(GR,zc+.003))-.002; hh=(h1-h0)
+    for zz in ([zc] if hh<.036 else [zc-hh/6,zc+hh/6]):
+        X=np.linspace(-e,e,11); add_bm("GrilleMesh",loft([[(x,yb+fy(x)+a,zz+b) for a,b in ((.0600,.0016),(.0490,.0010),(.0480,0),(.0490,-.0010),(.0600,-.0016))] for x in X]),False,30)
+# radiator core behind everything
+_z=np.arange(GR[:,2].min()+.006,GR[:,2].max()-.006,.0052); bm=BM(); _r=[]
+for k,z in enumerate(_z): e=span(GR,z)-.0030; _r.append([bm.verts.new((x,-2.1635+fy(x)+(.0050 if k%2 else 0),z)) for x in np.linspace(-e,e,9)])
+for a,b in zip(_r,_r[1:]):
+    for k in range(8): bm.faces.new([a[k],a[k+1],b[k+1],b[k]])
+add_bm("Trim",bm,False,20)
+# radar panel in the middle between the fourth and fifth blade: raised rim round a smooth plate
+h1,h0=BL[3][0]-.0136,BL[4][0]+.0128; yb=BL[4][1]
+for w,part,ya,zi in ((.1180,"GrilleMesh",.0130,0),(.1080,"Screens",.0118,.0040)):
+    X=np.linspace(-w,w,9); add_bm(part,loft([[(x,yb+fy(x)+a,z) for a,z in ((.0400,h1-zi),(ya+.0012,h1-zi),(ya,h1-zi-.0014),(ya,h0+zi+.0014),(ya+.0012,h0+zi),(.0400,h0+zi))] for x in X]),False,40)
+# slim bright frame round the whole grille, corners rounded
+_F=inset(full(G_),.0092)
+for _ in range(2): _F=np.vstack([np.stack([.78*a+.22*b,.22*a+.78*b]) if np.linalg.norm(a-b)>.012 else ((a+b)/2)[None] for a,b in zip(_F,np.roll(_F,-1,0))])
+_F=np.array([p for p,q in zip(_F,np.roll(_F,1,0)) if np.linalg.norm(p-q)>.0008]); _in=inset(_F,.0010)-_F; _in[:,1]=0; _in/=np.linalg.norm(_in,axis=1)[:,None]
+_sec=[(-.0034,.0016),(-.0034,-.0014),(-.0022,-.0034),(-.0002,-.0044),(.0018,-.0036),(.0030,-.0014),(.0034,.0024)]
+bm=BM(); _v=[[bm.verts.new(p+n*d+np.array([0,y,0])) for d,y in _sec] for p,n in zip(_F,_in)]
+for a,b in zip(_v,_v[1:]+_v[:1]):
+    for k in range(6): bm.faces.new([a[k],a[k+1],b[k+1],b[k]])
+bm.normal_update(); sum(f.normal.y*f.calc_area() for f in bm.faces)>0 and bmesh.ops.reverse_faces(bm,faces=bm.faces[:]); add_bm("Chrome",bm,False,60)
 for s in (1,-1):   # parking sensors on the set-back panel
     yh=BL[4][1]+fy(.345)+.0095; h0,h1=BL[5][0]+.0131,BL[4][0]-.0135; add_bm("Trim",loft([[(s*x,yh+a,z) for a,z in ((.030,h1),(0,h1),(0,h0),(.030,h0))] for x in ((.3265,.3635) if s>0 else (.3635,.3265))]),False,30)   # housing between the two lowest blades
     c=(s*.345,yh,(h0+h1)/2); add_bm("Trim",lathe(c,(0,-1,0),[(.0135,0),(.0135,.0050),(.0118,.0066),(.0092,.0066),(.0086,.0052)],16,False,True),False,35)
 # own mark: five linked rings in chrome on a dark carrier (Abdur 2026-12-25), bent with the grille
 MZ=.5965; MR=.0365; MP=1.34*MR; mb=lambda x:fy(x)-fy(0)
-def link(cx,cz,r,w,d,y,part,n=20):
-    R=[]
+def link(cx,cz,r,w,d,y,part,n=34):
+    R=[]; rc=r-w/2; pr=[(w/2,d),(w/2,.0030),(w*.40,.0011),(w*.20,.0002),(-w*.20,.0002),(-w*.40,.0011),(-w/2,.0030),(-w/2,d)]
     for i in range(n):
-        a=2*pi*i/n; q=lambda rr,yy:(lambda X:(X,y+yy+mb(X),cz+rr*math.sin(a)))(cx+rr*math.cos(a)); R.append([q(r,d),q(r-.0004,.0012),q(r-.0016,0),q(r-w+.0016,0),q(r-w+.0004,.0012),q(r-w,d)])
+        a=2*pi*i/n; q=lambda rr,yy:(lambda X:(X,y+yy+mb(X),cz+rr*math.sin(a)))(cx+rr*math.cos(a)); R.append([q(rc+o,h) for o,h in pr])
     bm=BM(); v=[[bm.verts.new(p) for p in c] for c in R]
     for a,b in zip(v,v[1:]+v[:1]):
-        for i in range(5): bm.faces.new([a[i],a[i+1],b[i+1],b[i]])
-    bm.normal_update(); t=sum(f.normal.y*f.calc_area() for f in bm.faces if abs(f.normal.y)>.7); t>0 and bmesh.ops.reverse_faces(bm,faces=bm.faces[:]); add_bm(part,bm,False,30)
-for i in range(5): link((i-2)*MP,MZ,MR,.0074,.006,-2.2805+(.0016 if i%2 else 0),"Chrome")
+        for i in range(7): bm.faces.new([a[i],a[i+1],b[i+1],b[i]])
+    bm.normal_update(); t=sum(f.normal.y*f.calc_area() for f in bm.faces if abs(f.normal.y)>.7); t>0 and bmesh.ops.reverse_faces(bm,faces=bm.faces[:]); add_bm(part,bm,False,60)
+for i in range(5): link((i-2)*MP,MZ,MR,.0074,.006,-2.2850+(.0016 if i%2 else 0),"Chrome")
 q=MR*.94; c_=math.acos(MP/2/q); T_=[]       # carrier: one dark outline round the five rings
 for i in range(5):
     a0=pi if i==0 else pi-c_; a1=0 if i==4 else c_; T_+=[((i-2)*MP+q*math.cos(a),q*math.sin(a)) for a in np.linspace(a0,a1,9)[(0 if i==0 else 1):]]
 O_=T_+[(x,-z) for x,z in T_[::-1][1:-1]]
-bm=BM(); f=[bm.verts.new((x,-2.2760+mb(x),MZ+z)) for x,z in O_]; g=[bm.verts.new((x,-2.2560+mb(x),MZ+z)) for x,z in O_]; n=len(O_)
+bm=BM(); f=[bm.verts.new((x,-2.2800+mb(x),MZ+z)) for x,z in O_]; g=[bm.verts.new((x,-2.2560+mb(x),MZ+z)) for x,z in O_]; n=len(O_)
 for i in range(n): bm.faces.new([f[i],f[(i+1)%n],g[(i+1)%n],g[i]])
 for t in _tess([[Vector((x,z,0)) for x,z in O_]]): bm.faces.new([f[i] for i in t])
 bm.normal_update(); t=[q for q in bm.faces if abs(q.normal.y)>.9]; t[0].normal.y>0 and [q.normal_flip() for q in t]; w=[q for q in bm.faces if abs(q.normal.y)<=.9]
@@ -72,16 +101,16 @@ add_bm("GrilleMesh",bm,False,30)
 h0,h1=BL[2][0]+.0130,BL[1][0]-.0132; add_bm("Trim",loft([[(x,-2.2740,z0_) ,(x,-2.2500,z0_),(x,-2.2500,h1),(x,-2.2740,h1)] for x,z0_ in ((-.034,h1-.012),(-.022,h0),(.022,h0),(.034,h1-.012))]),False,30)
 add_bm("Trim",lathe((0,-2.2740,(h0+h1)/2),(0,-1,0),[(.0115,0),(.0115,.0030),(.0095,.0042),(.0072,.0030)],16),False,35); add_bm("Screens",lathe((0,-2.2740,(h0+h1)/2),(0,-1,0),[(.0072,.0030),(.0040,.0044),(0,.0048)],14),False,50)
 # red tag, blank, on the third blade
-def tagbox(x0,z,y,s=1):
-    bm=BM(); q=[(-.030,-.0085),(.022,-.0085),(.030,.0080),(-.022,.0080)]; f=[bm.verts.new((x0+a,y-.0014,z+b)) for a,b in q]; g=[bm.verts.new((x0+a*1.0,y+.0100,z+b)) for a,b in q]; bm.faces.new(f)
+def tagbox(x0,z,y,s=1,part="Accents",g_=0):
+    bm=BM(); q=[(-.030-g_*1.4,-.0085-g_),(.022+g_*.6,-.0085-g_),(.030+g_*1.4,.0080+g_),(-.022-g_*.6,.0080+g_)]; f=[bm.verts.new((x0+a,y-.0014,z+b)) for a,b in q]; g=[bm.verts.new((x0+a*1.0,y+.0100,z+b)) for a,b in q]; bm.faces.new(f)
     for i in range(4): bm.faces.new([g[i],g[(i+1)%4],f[(i+1)%4],f[i]])
-    bm.normal_update(); t=[q for q in bm.faces if len(q.verts)==4 and abs(q.normal.y)>.7]; t and t[0].normal.y>0 and bmesh.ops.reverse_faces(bm,faces=bm.faces[:]); add_bm("Accents",bm,False,20)
-tagbox(-.310,.5150,-2.276+fy(.31)-.0018)
+    bm.normal_update(); t=[q for q in bm.faces if len(q.verts)==4 and abs(q.normal.y)>.7]; t and t[0].normal.y>0 and bmesh.ops.reverse_faces(bm,faces=bm.faces[:]); add_bm(part,bm,False,20)
+tagbox(-.310,.5150,-2.276+fy(.31)-.0018); tagbox(-.310,.5150,-2.276+fy(.31)-.0008,1,"Chrome",.0016)
 # lower intake: one dark opening from side to side
 ly=lambda x:I_(abs(x),[0,.2,.3,.4,.46,.56,.70,.78,.84],[-2.283,-2.275,-2.266,-2.248,-2.225,-2.172,-2.078,-2.009,-1.950])
 LR=bucket("Trim",L_,[(.0004,.012),(.0004,.0035),(.0040,.0010),(.0085,.0040),(.0095,.0110),(.0095,.070)],yb=lambda x:ly(x)+.075)
 e=.408; X=np.linspace(-e,e,13); bar("GrilleMesh",X,[(.050,.2605),(.014,.2600),(.011,.2570),(.014,.2540),(.050,.2535)],ly)
-for x in np.arange(.045,.40,.0725):
+for x in np.arange(.0125,.405,.0250):
     for s in (1,-1):
         for z,hz in ((.2675,.0060),(.2475,.0055)): upr("GrilleMesh",(s*x,ly(x)+.036,z),.0020,.018,hz,.0004,0)
 def sbar(part,X,sec,y,ang=30):
@@ -108,6 +137,10 @@ for s in (1,-1):
     for i in range(m): q=[v[(i+1)%m],v[i],e_[i],e_[(i+1)%m]]; bm.faces.new(q if s>0 else q[::-1])
     add_bm("Trim",bm,False,30)
     n=len(PK); R=[[(x,sy(x),z) for x,z in PK]]
+    for zz in (.3300,.3440,.3580,.3720,.3860,.3990):   # louvres on the shield, between its edge and the fog lamp pocket
+        xa=float(np.interp(zz,[top(x) for x in (.503,.508,.519,.532,.545,.574,.612)],[.503,.508,.519,.532,.545,.574,.612]))+.010; xb=float(np.interp(zz,[.3225,.332,.345,.367,.383,.397,.4075],[.624,.632,.636,.640,.650,.662,.673]))-.008
+        if xb-xa<.02: continue
+        XX=np.linspace(xa,xb,6); add_bm("GrilleMesh",loft([[(s*x,sy(x)+a*min(1,(min(x-xa,xb-x)/.012+.25)) if a<0 else sy(x)+a,zz+b) for a,b in ((.0020,.0030),(-.0030,.0020),(-.0062,-.0012),(-.0050,-.0028),(.0020,-.0030))] for x in XX]),False,30)
     for k,l in ((.05,.004),(.30,0),(.55,0),(.80,0)):
         row=[]
         for x,z in PK:
@@ -147,3 +180,7 @@ for a,b in ((.560,.594),(.604,.638),(.648,.682),(.692,.726),(.736,.770)):   # sh
 _lay=False; _ax=np.linspace(.535,.690,9); lstrip("Amber",[(x,headF(x)-.0095) for x in _ax],[(x,headF(x)-.0050) for x in _ax],9,-.0108,-.0074); _lay=True
 for x,z,r in ((.612,.6600,.0185),(.690,.6680,.0205),(.765,.6765,.0205)):   # three projector units
     n=Vector(ln_(x,z)); c=Vector(onl(x,z,-.0112)); add_bm("Chrome",lathe(c,n,[(r,0),(r,.0042),(r-.0022,.0052),(r-.0044,.0038)],20),True,35); add_bm("Screens",lathe(c,n,[(r-.0042,.0036),(r*.62,.0062),(r*.3,.0074),(0,.0078)],16),True,50)
+for x,z,r in ((.612,.6600,.0185),(.690,.6680,.0205),(.765,.6765,.0205)):   # second ring outside each projector, and cooling ribs between them
+    n=Vector(ln_(x,z)); c=Vector(onl(x,z,-.0112)); add_bm("GrilleMesh",lathe(c,n,[(r+.0052,-.001),(r+.0046,.0020),(r+.0032,.0020),(r+.0024,.0004)],24),True,40)
+for xa,xb,za in ((.640,.660,.6630),(.7185,.7365,.6715)):
+    for x in np.linspace(xa,xb,4): lstrip("GrilleMesh",[(x-.0008,za-.013),(x+.0008,za-.013)],[(x+.0012,za+.013),(x+.0028,za+.013)],2,-.0112,-.0078,25)

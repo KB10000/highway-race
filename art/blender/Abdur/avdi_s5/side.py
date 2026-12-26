@@ -67,9 +67,12 @@ def patch(part,P,l,rim=.45,nn=5,e=0.):
     add_bm(part,loft([[tuple(p) for p in r] for r in R]),True,34)
 tag("d_front"); patch("Trim",([(529,314.9),(560,314.1),(591.3,313.3)],[(543,327.0),(566,326.9),(589.4,326.8)]),.0034,e=.0020); 
 def patch2(part,P,l0,l1): R=[[tuple(onside(*a,l0)),tuple(onside(*a,l1)),tuple(onside(*b,l1)),tuple(onside(*b,l0))] for a,b in zip(*P)]; add_bm(part,loft(R),True,30)
-patch2("Accents",([(536,317.6),(558,317.4),(580,317.2)],[(546,325.0),(562,324.9),(574,324.8)]),.0036,.0056)
+patch2("Chrome",([(533.9,317.0),(558,316.8),(582.0,316.6)],[(545.0,325.7),(562,325.6),(575.6,325.5)]),.0030,.0047); patch2("Accents",([(536,317.6),(558,317.4),(580,317.2)],[(546,325.0),(562,324.9),(574,324.8)]),.0036,.0056)
 tag("d_doorside"); patch("Trim",([(598.0,314.7),(622,314.5),(636,316.0),(652,322.6)],[(596.2,326.8),(618,326.7),(634,326.2),(650,325.0)]),.0034)
-for q in ((601,611),(614,624),(627,634.5)): patch2("Accents" if False else "GrilleMesh",([(q[0],318.2),(q[1],318.2+(.4 if q[1]>630 else 0))],[(q[0]-1.5,323.8),(q[1]-1.5,323.6)]),.0036,.0052)
+for x in (600.5,606.7,612.9,619.1,625.3,631.5,637.7):   # slanted louvres: each one rises towards the back
+    y0,y1=(318.1,324.0) if x<636 else (319.0,323.4); k=(-1.2,) ; R=[]
+    for px,py in ((x,y0),(x+k[0],y1)): R.append([tuple(onside(px,py,.0028)),tuple(onside(px+.4,py,.0044)),tuple(onside(px+3.6,py,.0074)),tuple(onside(px+4.1,py,.0066)),tuple(onside(px+4.1,py,.0028))])
+    add_bm("GrilleMesh",loft(R),True,25)
 # cowl under the glass edge and two wipers lying on the glass
 tag("d_top"); gz=lambda x,y:(SKIN.ray_cast(Vector((x,y,3)),Vector((0,0,-1)))[0] or Vector((0,0,.95))).z
 def wiper(px,py,tx,ty,b0,b1):
