@@ -282,3 +282,21 @@ for _ in range(2): even("hood","bumper_F",GAP=.0042,R=.014,box=lambda p:p[0]<.50
 exec(open(D+"/zz_dump.py").read()) if os.path.exists(D+"/zz_dump.py") else 0
 gaps("end",_GP)
 drag("doorR",(.30,.66),(.33,.91),.70,.046,.03)      # both body creases run on to the front edge of the rear door
+
+def meet(n,lamp,box,GAP=.003,far=.03):      # paint edge along a lamp: every edge point in the box ends an even small gap from the lamp's own edge
+    w,P,E,m,nb=_wd(n); _,Q,F,_,_=_wd(lamp); S=(Q[F[:,0]],Q[F[:,1]]-Q[F[:,0]]); X=np.zeros_like(P); ch=set(); L=[]
+    for i in {int(i) for i in E.reshape(-1)}:
+        s=np.array([np.sign(P[i][0]) or 1,1,1]); p=P[i]*s
+        if all(l<=c<=h for c,(l,h) in zip(p,box)):
+            q,g=_near(P[i],S)
+            if g<far: up=np.array(UPL[n])*s; X[i]=q+up*GAP-P[i]; ch.add(i); L.append(round(g*1000,1))
+    for i in range(len(P)):
+        if i not in ch and i not in m and nb[i]:
+            z=[X[j] for j in nb[i] if j in ch]
+            if z: X[i]=np.mean(z,0)*.35
+    _put(n,w,P,P+X,m); say("meet",n,lamp,"gaps were",L)
+UPL=dict(bumper_F=(-.25,-.55,.80),fender=(.45,.10,.89),lidT=(0,-.1,.995),quarter=(.12,0,.99))
+meet("bumper_F","lamp_F",((.508,.520),(-2.10,-2.075),(.700,.712)))      # the point on the lamp side of the thin tip
+corner("fender",[((.7590,-1.8715,.7547),(.7655,-1.8722,.7540))])
+meet("lidT","lamp_I",((.470,.605),(2.29,2.36),(.890,.935)),GAP=.0022)
+meet("quarter","lamp_R",((.600,.700),(2.22,2.31),(.922,.9405)),GAP=.0022)

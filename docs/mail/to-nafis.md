@@ -2735,3 +2735,10 @@ Same id, price and stats; nothing in your scripts and no rig settings changed.
 - Tested in play on a test profile: buy, select, paint, drive, nitro, brake/reverse/hazard lamps, driver door, hatch, light crash, repair, cockpit, tint, rims, interior, low graphics. No console errors. Not checked: a phone, a second player (so the passenger door), a wrecking crash.
 - Build scripts: art/blender/Abdur/bmv_m44/.
 Needs reply: no
+
+## 2026-12-27 14:50 BMV M44 Gran small fixes (BmvM44), saved in the place, not published
+Same id, price and stats; nothing in your scripts and no rig settings changed.
+- Vehicles.BmvM44 has new meshes (88 parts, about 185k tris), ModelRevision BmvM44-v4rig-20261227. The last one is ServerStorage.OldCarSkins.BmvM44_v3rig_20261227.
+- Changed: both paint tips at the headlight, the paint edge above the tail light, three hidden underbody overlaps.
+- Tested in play on a test profile: spawn, drive, nitro, brake and reverse lamps, driver door, hatch, light crash, repair, cockpit, tint, rims, interior, low graphics. No console errors. Not checked: a phone, a second player, a wrecking crash.
+Needs reply: no

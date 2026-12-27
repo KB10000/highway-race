@@ -140,7 +140,7 @@ tag("rest"); add_bm("Shadow",loft([[(x_,y_,z_) for y_,z_ in ((yb,.228),(yb,.285)
 BR_=np.array(max(PD["bumper_R"]["loops"],key=len),float); R=[]      # closes the slit between the rear bumper foot and the wheel well
 for z in np.linspace(BR_[(BR_[:,0]>.7)&(BR_[:,1]<1.95),2].min()+.004,.34,7):
     q=[a_+(b_-a_)*(z-a_[2])/(b_[2]-a_[2]) for a_,b_ in zip(BR_,np.roll(BR_,-1,0)) if (a_[2]-z)*(b_[2]-z)<=0 and abs(a_[2]-b_[2])>1e-9]; q=[p for p in q if p[0]>.7]
-    if q: p=min(q,key=lambda p:p[1]); R.append([(p[0]-.075,p[1]-.022,z),(p[0]-.014,p[1]-.022,z),(p[0]-.014,p[1]+.012,z),(p[0]-.075,p[1]+.012,z)]); say("foot",np.round(p,3).tolist())
+    if q: p=min(q,key=lambda p:p[1]); yw=WHL[1][0]+math.sqrt(max(0,.425**2-(z-WHL[1][1])**2))+.003; R.append([(p[0]-.075,yw,z),(p[0]-.014,yw,z),(p[0]-.014,yw+.014,z),(p[0]-.075,yw+.014,z)]); say("foot",np.round(p,3).tolist())
 if len(R)>2: add_bm("Shadow",loft(R),True,30)
 add_bm("Shadow",loft([[(x_,y_,z_) for y_,z_ in ((-1.0960,.1500),(-1.1000,.1545),(-1.1000,.2010),(-1.0960,.2050),(-1.0300,.2050),(-1.0300,.1500))] for x_ in (.700,.760,.820,.8640,.8735)]),True,30)      # closes the front end of the sill
 BE=np.array(max(PD["doorF"]["loops"],key=len),float); R=[]

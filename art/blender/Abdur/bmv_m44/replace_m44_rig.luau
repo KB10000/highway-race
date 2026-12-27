@@ -1,6 +1,6 @@
 -- Run in Edit after Import 3D of BmvM44_RIG_split.fbx, when the BmvM44 rig is already in the place (rig for rig). Every new mesh takes the look and tags of the one it replaces. One undo step.
 local V = game.ReplicatedStorage.Assets.Nafis.Vehicles
-local old, imp, REV, KEEP = V.BmvM44, workspace.BmvM44_RIG_split, "BmvM44-v3rig-20261227", "BmvM44_v2rig_20261226"
+local old, imp, REV, KEEP = V.BmvM44, workspace.BmvM44_RIG_split, "BmvM44-v4rig-20261227", "BmvM44_v3rig_20261227"
 local OC = game.ServerStorage.OldCarSkins
 assert(old:GetAttribute("ModelRevision") ~= REV and not OC:FindFirstChild(KEEP), "already swapped")
 local function mid(m)
