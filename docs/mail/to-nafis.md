@@ -2727,3 +2727,11 @@ Same id, price and stats; nothing in your scripts changed.
 - Build scripts and a copy of the settings: art/blender/Abdur/bmv_m44/. The reference mesh was only measured and is not in the repo.
 - DoorAccent_L/R do not exist on this car.
 Needs reply: no
+
+## 2026-12-27 14:10 BMV M44 Gran detail pass (BmvM44), saved in the place, not published
+Same id, price and stats; nothing in your scripts and no rig settings changed.
+- Vehicles.BmvM44 has new meshes: 88 parts, about 185k tris, every mesh under 15k, ModelRevision BmvM44-v3rig-20261227. The last one is ServerStorage.OldCarSkins.BmvM44_v2rig_20261226.
+- Changed: forked wheel spokes, slimmer door handles, even bonnet shut line, door crease, side vent fins, small paint defects.
+- Tested in play on a test profile: buy, select, paint, drive, nitro, brake/reverse/hazard lamps, driver door, hatch, light crash, repair, cockpit, tint, rims, interior, low graphics. No console errors. Not checked: a phone, a second player (so the passenger door), a wrecking crash.
+- Build scripts: art/blender/Abdur/bmv_m44/.
+Needs reply: no

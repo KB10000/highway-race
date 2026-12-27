@@ -32,7 +32,7 @@ for n in PANELS:
     if not os.path.exists(f"{W}/{n}.pkl"): say("skip",n); continue
     PD[n]=pickle.load(open(f"{W}/{n}.pkl","rb"))
 if os.path.exists(D+"/fixpd.py"): exec(open(D+"/fixpd.py").read())
-if "nosmooth" not in A: exec(open(D+"/smoothn.py").read()); smoothn([n for n in PD if PD[n]["part"]=="Body"],R=.055,rounds=4,TH=4.0,SPLIT=9.,SOFT=())
+if "nosmooth" not in A: exec(open(D+"/smoothn.py").read()); smoothn([n for n in PD if PD[n]["part"]=="Body" and n!="hood"],R=.055,rounds=4,TH=4.0,SPLIT=9.,SOFT=()); smoothn(["hood"],R=.022,rounds=3,TH=3.0,SPLIT=7.,SOFT=())
 if "noseams" not in A: exec(open(D+"/seams.py").read())
 exec(open(D+"/mirrorn.py").read())
 if os.path.exists(D+"/strip.py"): exec(open(D+"/strip.py").read())

@@ -24,24 +24,26 @@ for wi,(wy,cz) in enumerate(WX):
             nx,nr=(1,.25) if r_<.335 else (.85,.55) if r_<.345 else (.5,.86) if r_<.351 else (.1,1); hh=.0012; R.append([(c[0]+x_+nx*l,wy+math.cos(a+t)*(r_*K_+nr*l),cz+math.sin(a+t)*(r_*K_+nr*l)) for t,l in ((-.028,-.0008),(-.024,hh),(.024,hh),(.028,-.0008))])
         add_bm("Wheels",loft(R),True,30)
     pol=lambda r,a:(r*math.cos(a),r*math.sin(a)); D5=2*pi/5
-    def spoke(b,s):      # one of a pair: leaves the hub beside a wheel nut, steps outwards, then runs parallel to its twin
-        t=np.array([math.cos(b),math.sin(b)]); q=np.array([-t[1],t[0]])*s; R=[]; PT=[(.0330,.0240),(.0560,.0380),(.0850,.0500),(.1130,.0545),(.1400,.0530),(.1750,.0510),(.2100,.0490),(.2350,.0480),(.2500,.0475)]
-        C=np.array([t*a_+q*o_ for a_,o_ in PT]); G=np.gradient(C,axis=0); G/=np.linalg.norm(G,axis=1)[:,None]
-        WD_=[.0190,.0215,.0245,.0260,.0225,.0175,.0170,.0185,.0230]; HT=[.0840,.0850,.0885,.0935,.0985,.1050,.1120,.1180,.1210]; ED=[.030,.030,.030,.030,.028,.026,.026,.026,.026]
-        for p,g,w,h,e in zip(C,G,WD_,HT,ED):
-            n=np.array([-g[1],g[0]]); f=lambda o,x:(c[0]+x,wy+p[0]+n[0]*o,cz+p[1]+n[1]*o); R.append([f(-w*1.10,h-e),f(-w*1.04,h-.0085),f(-w*.96,h-.0050),f(-w*.72,h-.0008),f(-w*.64,h),f(w*.10,h),f(w*.22,h-.0012),f(w*.96,h-.0050),f(w*1.04,h-.0085),f(w*1.10,h-e)])
-        add_bm("Rims",loft(R),True,28)
+    # one arm of a forked pair, in real millimetres measured from the wheel nut's own direction: raised face, a step down, a sloping inner flank
+    ST=[(34,5,9,26,36,97,100,100,99),(50,13.5,16,28,36,96,106,104,100),(70,8.5,13,21.5,30,101,112,108,88),(80,5.5,10.5,20,28.5,101,117,112,84),(100,4.4,8.6,18.5,29.6,95,124.5,119,98),(110,4.8,8.4,17.4,30.6,95,128,121,108),(122,5,8.3,16.6,30.6,95,131,122.5,112),(136,5.1,8.2,16.3,28.8,97,132,123,113),(166,5.2,7.8,15.9,21.6,101,132.4,124.5,117),(174,6.4,8.9,15.8,20.2,103,132.5,125,119),(184,9.8,11.4,15.8,19,107,132.6,126,120),(208,10.6,11.8,15.8,18.7,109,132.8,127,121),(240,9.4,11.5,16.4,19.8,118,133.2,129,124),(250,8.8,11.4,16.6,20.4,125,132.8,130.5,127.5),(258,8.4,11.2,16.8,21,118,126,125,122)]
+    q_=lambda r,a,h:(c[0]+h/1000/KX,wy+r/1000/KR*math.cos(a),cz+r/1000/KR*math.sin(a))
+    def spoke(b,s):
+        R=[]
+        for r,a0,a1,a2,a3,h0,h1,h2,h3 in ST:
+            e=.32/r*180/pi*2; f=lambda d,h:q_(r,b+s*math.radians(d),h); dp=30 if r<225 else 20
+            R.append([f(a0-.4,h0-dp),f(a0,h0),f(a1-e*.5,h1-1.2),f(a1+e*.6,h1),f(a2-e*.6,h1),f(a2+e*.4,h1-.8),f(a2+e*1.6,h2),f(a3-e,h3),f(a3,h3-2.2),f(a3+.4,h3-dp)])
+        add_bm("Rims",loft(R,False,False,False) if s<0 else loft([r[::-1] for r in R],False,False,False),True,26)
     for k in range(5):
         for s_ in (1,-1): spoke(pi/2+D5*k,s_)
-        a0=pi/2+D5*(k+.5); R=[]      # web where two neighbouring pairs meet
-        for r_ in np.linspace(.040,.112,6): w=I_(r_,[.040,.080,.112],[.030,.026,.010]); h=I_(r_,[.040,.080,.112],[.0800,.0830,.0850]); g=np.array([math.cos(a0),math.sin(a0)]); n=np.array([-g[1],g[0]]); f=lambda o,x:(c[0]+x,wy+g[0]*r_+n[0]*o,cz+g[1]*r_+n[1]*o); R.append([f(-w,h-.030),f(-w,h-.003),f(-w*.6,h),f(w*.6,h),f(w,h-.003),f(w,h-.030)])
-        add_bm("Rims",loft(R),True,30)
+        a0=pi/2+D5*(k+.5); R=[]      # cross piece that ties the two arms of a fork together, widening into them
+        for d in np.linspace(-7.8,7.8,6): t=(d/7.8)**2; f=lambda r,h:q_(r,a0+math.radians(d),h); R.append([f(118-t*3,78),f(118-t*3,108.5),f(120.5-t*3,111.2),f(132+t*2.5,111.2),f(135+t*2.5,108.5),f(135+t*2.5,78)])
+        add_bm("Rims",loft(R),True,28)
     for k in range(5):
-        b_=pi/2+D5*k; pc=(c[0],wy+.0560*math.cos(b_),cz+.0560*math.sin(b_)); add_bm("Rims",lathe(pc,X,[(.0205,.060),(.0205,.0860),(.0192,.0880),(.0165,.0880),(.0152,.0860),(.0150,.0720)],12),True,35)     # raised pocket round each nut
-        add_bm("Wheels",lathe(pc,X,[(.0150,.0720),(.0060,.0720)],10),True,30); add_bm("Chrome",lathe(pc,X,[(.0085,.0715),(.0085,.0850),(.0062,.0875)],6,False,True),True,30)
+        b_=pi/2+D5*k; pc=(c[0],wy+.0560*math.cos(b_),cz+.0560*math.sin(b_)); add_bm("Rims",lathe(pc,X,[(.0165,.060),(.0165,.0850),(.0157,.0866),(.0137,.0866),(.0126,.0850),(.0124,.0720)],12),True,35)     # raised pocket round each nut
+        add_bm("Wheels",lathe(pc,X,[(.0126,.0720),(.0060,.0720)],10),True,30); add_bm("Chrome",lathe(pc,X,[(.0085,.0715),(.0085,.0850),(.0062,.0875)],6,False,True),True,30)
     add_bm("Rims",lathe(c,X,[(.0365,.080),(.0365,.0905),(.0350,.0922),(.0315,.0922),(.0308,.0912)],28,False,True),True,35); roundel((c[0]+.0908,wy,cz),X,.0300,.0020)   # plain cap
-    add_bm("Rims",lathe(c,X,[(.2720,.1180),(.2720,.1330),(.2705,.1345),(.2648,.1345),(.2622,.1240),(.2520,.1170),(.2445,.1060),(.2370,.0940),(.2285,.0760),(.2285,.0660),(.2370,.0450),(.2430,-.02),(.2470,-.10),(.2720,-.118)],42),True,40)   # lip and barrel
-    add_bm("Rims",lathe(c,X,[(.0780,.034),(.0780,.0700),(.0745,.0760),(.0600,.0800),(.0400,.0850),(.0360,.0870)],24,False,True),True,35)   # hub behind the arms
+    add_bm("Rims",lathe(c,X,[(.2720,.1180),(.2720,.1330),(.2705,.1345),(.2655,.1378),(.2630,.1378),(.2535,.1330),(.2440,.1300),(.2415,.1275),(.2385,.0980),(.2370,.0450),(.2430,-.02),(.2470,-.10),(.2720,-.118)],36),True,40)   # lip and barrel
+    add_bm("Rims",lathe(c,X,[(.0780,.034),(.0780,.0680),(.0740,.0730),(.0600,.0800),(.0500,.0865),(.0430,.0985),(.0410,.1005),(.0385,.1015),(.0362,.1000),(.0360,.0900)],24,False,True),True,35)   # hub behind the arms
     rd=.200 if wi==0 else .189; add_bm("Brakes",lathe(c,X,[(.088,.030),(rd,.030),(rd+.001,.028),(rd+.001,.006),(rd,.004),(.088,.004)],44),True,35)
     for i in range(30):   # drilled disc
         a=2*pi*i/30; q=.120+.0230*(i%3) if wi==0 else .115+.021*(i%3); q*=K_; o=Vector((c[0]+.0304,wy+q*math.cos(a),cz+q*math.sin(a))); add_bm('Wheels',lathe(tuple(o),X,[(.0036,0)],6,False,True),True,60)

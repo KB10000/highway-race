@@ -12,14 +12,14 @@ _g=dict(line=1500,err=.002,gap=-.012,lift=-.004,flange=0); _t=dict(line=1500,err
 def hand(s): return dil(s.mask("hF","hR"),24)
 def tagbox(s): U,V=grid(s); return (U>.36)&(U<.575)&(V>.295)&(V<.350)
 PANELS=dict(
- hood=("Body","nose",lambda s:s.mask("hood"),P0(flange=.018,sym=True,err=.0016,minh=100)),
+ hood=("Body","nose",lambda s:s.mask("hood"),P0(flange=.018,sym=True,err=.0012,minh=100)),
  fender=("Body","side",lambda s:s.mask("fender"),P0(flange=.016,steep=1.8)),
  doorF=("Body","side",lambda s:s.mask("doorF")|hand(s)&(grid(s)[0]<.4),P0(flange=.022,fill=hand,minh=6000)),
  doorR=("Body","side",lambda s:s.mask("doorR")|hand(s)&(grid(s)[0]>.5),P0(flange=.022,fill=hand,minh=6000)),
  quarter=("Body","side",lambda s:s.mask("shell"),P0(flange=.011,steep=1.8,open=3,err=.0017,maxt=7000)),
  skirt=("Body","side",lambda s:s.mask("skirt"),P0(flange=.008,steep=2.4,err=.0014,minc=600)),
  roof=("Body","top",lambda s:s.mask("roof","rail")|((grid(s)[0]<.08)&(grid(s)[1]>1.0)&(grid(s)[1]<1.36)&~s.mask("gB")),P0(sym=True,err=.0013,fill=lambda s:(grid(s)[0]<.075)&(grid(s)[1]>1.03)&(grid(s)[1]<1.33))),
- lidT=("Body","trunk",lambda s:s.mask("lidT","lip")|tagbox(s),P0(sym=True,err=.0013,line=1500,maxt=3500,minh=300,fill=lambda s:tagbox(s)|dil(s.mask("lip"),2))),
+ lidT=("Body","trunk",lambda s:s.mask("lidT","lip")|tagbox(s),P0(sym=True,err=.0007,line=1500,maxt=3500,minh=300,fill=lambda s:tagbox(s)|dil(s.mask("lip"),2))),
  lidB=("Body","trunk",lambda s:s.mask("lidB"),P0(sym=True,err=.0014,line=1500,maxt=4500,steep=2.6)),
  bumper_F=("Body","front",lambda s:s.mask("bumpF")&~((grid(s)[1]>np.interp(grid(s)[0],[0,.29,.40],[.2175,.2175,.2285]))&(grid(s)[1]<.29)&(grid(s)[0]<.40)),P0(sym=True,edge=2,maxt=8000,err=.0015,steep=2.6,minc=600,line=1800,close=1)),
  bumper_R=("Body","rear",lambda s:s.mask("bumpR"),P0(sym=True,edge=2,maxt=7000,err=.0017,steep=3.,minc=600,line=1500)),
@@ -43,7 +43,7 @@ PANELS=dict(
 _n=dict(lu=20000,lv=2500,thr=.02); _q=dict(lu=300,lv=60,thr=.004,edge=3,steep=4)
 FIELDS=dict(side=(["fender","doorF","doorR","quarter"],dict(_q,nrm=_n)),
  skirt=(["skirt"],dict(lu=600,lv=20,thr=.004,edge=2,steep=5,nrm=dict(lu=6000,lv=60,thr=.05))),
- hood=(["hood"],dict(sym=True,lu=200,lv=200,thr=.004,edge=3,steep=5,nrm=dict(lu=4000,lv=4000,thr=.008))),
+ hood=(["hood"],dict(sym=True,lu=90,lv=170,thr=.003,edge=3,steep=5,nrm=dict(lu=260,lv=500,thr=.004))),
  roof=(["roof"],dict(sym=True,lu=1500,lv=1500,nrm=dict(lu=10000,lv=10000,thr=.01))),
  lidT=(["lidT"],dict(sym=True,lu=100,lv=30,thr=.003,edge=2,steep=6,nrm=dict(lu=1500,lv=60,thr=.06))),
  lidB=(["lidB"],dict(sym=True,lu=100,lv=30,thr=.003,edge=2,steep=6,nrm=dict(lu=1500,lv=60,thr=.06))),

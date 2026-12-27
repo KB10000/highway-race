@@ -51,7 +51,7 @@ for k,z in enumerate(ZR):
     for i in range(-1,6):
         x=row0(k)+PX*i
         e=[seg_in((x-HP,z),(x+HP,z),inset(ki,.0030))]
-        if e[0] and e[0][1][0]-e[0][0][0]>.010:
+        if e[0] and e[0][1][0]-e[0][0][0]>.010 and not (.132-.083<x+HP and x-HP<.132+.083 and .2975<z<.3915):      # none behind the sensor cover
             a,b_=e[0][0][0],e[0][1][0]; cx,hw=(a+b_)/2,(b_-a)/2; np_+=1
             add_bm("Chrome",loft([[(cx+u,YK(cx+u,z)+d,z+w_) for u,w_ in rrect(hw-i_,.0042-i_,.0012,1)] for i_,d in ((0,.0200),(0,.0036),(.0010,.0022))],False,True),True,34)
         rib((x-HP,z),(x+HP,z),.0030,.0060)
@@ -108,9 +108,11 @@ for x in np.linspace(.590,.784,13):
     r=zspan(x,fi); z0=.418+.044*(x-.53)/.255; 
     if r and r[1]-z0>.004: y=YF_(x,z0)+.012; R.append([(x,y+.018,z0),(x,y,z0+.002),(x,max(y-.002,FS(x,r[1]-.001)+.009),r[1]-.0010),(x,y+.018,r[1]-.0010)])
 add_bm("Trim",loft(R),True,34)
-R=[]      # leaning support behind the upper slat
-for t in np.linspace(0,1,6): x=.725+.050*t; z=.398+.058*t**1.4; y=YF_(x,z)+.012; R.append([(x,y+.030,z-.012),(x,y,z-.009),(x,y,z+.006),(x,y+.030,z+.010)])
-add_bm("Trim",loft(R),True,34)
+R=[]      # solid plate between the two upper slats, a little further in, with a leaning edge next to the blade
+for x in np.linspace(.560,.784,13):
+    z0=.386+.008*(x-.53)/.255+.004; z1=.418+.044*(x-.53)/.255-.003; r=zspan(x,fi)
+    if r and r[1]>z1 and z1-z0>.006: y=YF_(x,(z0+z1)/2)+.024-.013*I_(x,[.560,.735,.768,.784],[0,0,1,1]); R.append([(x,y+.016,z0-.003),(x,y,z0-.003),(x,y,z1+.003),(x,y+.016,z1+.003)])
+add_bm("Trim",loft(R),True,24)
 comb("GrilleMesh",inset(FP,.0080),lambda x,z:YD(x,z)-.012,.0170,.0026,.010,True,0,.294)
 # bright upright blade: a hollow frame
 BO_=[(.7862,.2235),(.8200,.2255),(.8380,.2300),(.8462,.2520),(.8485,.330),(.8470,.440),(.8410,.4900),(.8310,.5130),(.8120,.5135),(.7862,.5060)]

@@ -88,8 +88,8 @@ for y0,y1,zc,sl,tg,dn in ((-.0040,.2290,.8050,.050,"d_handleF","doorF"),(.8930,1
     tag(tg); G=[]; L_h=y1-y0; U=[0,.0025,.0070,.0140,.0230,.0330,.0450,.0620,.0880]; st=U+[L_h/2]+[L_h-u for u in U[::-1]]
     for y_ in st:
         u=min(y_,L_h-y_); y=y0+y_; z=zc+.002+(y_/L_h-.5)*sl*.35; S=lambda q:(lambda h:h.x if h else (outx(y,q) or .88))(CUPS[dn].ray_cast(Vector((2,y,q)),Vector((-1,0,0)))[0])
-        o=I_(u,[0,.0025,.007,.014,.023,.033,.045,.062,.088],[.0040,.0070,.0092,.0106,.0114,.0120,.0124,.0127,.0130]); hz=I_(u,[0,.0025,.007,.014,.023,.033,.045,.062],[.0068,.0096,.0120,.0138,.0148,.0153,.0156,.0158]); k=min(1,max(0,(u-.026)/.022)); k=k*k*(3-2*k); bk=-.0012*(1-k)+(o-.0110)*k
-        s0=S(z); dz=(S(z+.015)-S(z-.015))/.03*(1-.0); p=lambda f,g:(s0+dz*g*hz+bk+(o-bk)*f,y,z+g*hz)
+        o=I_(u,[0,.0025,.007,.014,.023,.033,.045,.062,.088],[.0036,.0060,.0078,.0090,.0098,.0103,.0107,.0110,.0112]); hz=I_(u,[0,.0025,.007,.014,.023,.033,.045,.062],[.0068,.0096,.0120,.0138,.0148,.0153,.0156,.0158]); k=min(1,max(0,(u-.026)/.022)); k=k*k*(3-2*k); bk=-.0012*(1-k)+(o-.0096)*k
+        s0=S(z); dz=(S(z+.015)-S(z-.015))/.03*(1-.0); ht=I_(u,[0,.004,.012,.022,.034],[.0010,.0045,.0105,.0142,.0150]); hb=I_(u,[0,.003,.010,.040],[.0085,.0108,.0124,.0138]); hz=1; p=lambda f,g:(lambda w:(s0+dz*w+bk+(o-bk)*f,y,z+w))(g*(ht if g>0 else hb))
         G.append([p(*q) for q in ((0,-.80),(.25,-.97),(.55,-1.),(.80,-.90),(.95,-.62),(1.,-.20),(1.,.22),(.94,.62),(.78,.90),(.52,1.),(.22,.97),(0,.80))])
     add_bm("Body",loft(G),True,50)
     pt_=lambda y,g:CUPS and next((h[0] for h in [HT_.ray_cast(Vector((2,y,g)),Vector((-1,0,0)))] if h[0]),None); HT_=BVHTree.FromPolygons([Vector(p) for r in G for p in r],[(i*12+j,i*12+j+1,i*12+j+13,i*12+j+12) for i in range(len(G)-1) for j in range(11)])
@@ -131,12 +131,19 @@ bm=loft(R,False,False,False); bm.normal_update(); sum(f.normal.z*f.calc_area() f
 # vent behind the front wheel: hollow in black with two fins
 tag("d_vent"); VX=lambda y,z:I_(z,[.28,.33,.42,.54,.58],[.8560,.8590,.8640,.8620,.8600])+.02*(y+.9)
 R=[[(VX(y,z)-.004,y,z) for z in np.linspace(.300,.585,8)] for y in np.linspace(-.992,-.790,7)]; bm=loft(R,False,False,False); bm.normal_update(); sum(f.normal.x for f in bm.faces)<0 and bmesh.ops.reverse_faces(bm,faces=bm.faces[:]); add_bm("Trim",bm,True,40)
-for y0,y1,z in ((-.984,-.845,.4720),(-.945,-.800,.3850)):
+for y0,y1,z in ((-.984,-.8435,.4515),(-.945,-.7800,.3545)):
     R=[]
-    for t in np.linspace(0,1,9):
-        y=y0+(y1-y0)*t; h_=.0085*(1-t)**.7+.0012; o=(outx(y,z) or .900); xo=max(VX(y,z)+.010,min(o,.915)-.0060+.0045*t); R.append([(VX(y,z)-.010,y,z-h_*1.3),(xo-.004,y,z-h_),(xo,y,z-h_*.3),(xo,y,z+h_*.3),(xo-.004,y,z+h_*.8),(VX(y,z)-.010,y,z+h_)])
+    for t in (0,.12,.25,.38,.5,.62,.75,.87,.96,1.):
+        y=y0+(y1-y0)*t; h_=.0032+.0125*min(1,(1-t)*1.45)**.9; zc_=z; z=zc_+.004*t; o=(outx(y,z) or .900); xo=max(VX(y,z)+.010,min(o,.915)-.0050+.0062*min(1,t*1.8)); R.append([(VX(y,z)-.010,y,z-h_*1.3),(xo-.004,y,z-h_),(xo,y,z-h_*.3),(xo,y,z+h_*.3),(xo-.004,y,z+h_*.8),(VX(y,z)-.010,y,z+h_)]); z=zc_
     add_bm("Trim",loft(R),True,34)
-tag("rest"); BE=np.array(max(PD["doorF"]["loops"],key=len),float); R=[]
+tag("rest"); add_bm("Shadow",loft([[(x_,y_,z_) for y_,z_ in ((yb,.228),(yb,.285),(yb-.012,.285),(yb-.012,.228))] for x_,yb in ((.640,2.175),(.690,2.135),(.735,2.085),(.772,2.030))]),True,30)      # behind the seams low on the rear bumper
+BR_=np.array(max(PD["bumper_R"]["loops"],key=len),float); R=[]      # closes the slit between the rear bumper foot and the wheel well
+for z in np.linspace(BR_[(BR_[:,0]>.7)&(BR_[:,1]<1.95),2].min()+.004,.34,7):
+    q=[a_+(b_-a_)*(z-a_[2])/(b_[2]-a_[2]) for a_,b_ in zip(BR_,np.roll(BR_,-1,0)) if (a_[2]-z)*(b_[2]-z)<=0 and abs(a_[2]-b_[2])>1e-9]; q=[p for p in q if p[0]>.7]
+    if q: p=min(q,key=lambda p:p[1]); R.append([(p[0]-.075,p[1]-.022,z),(p[0]-.014,p[1]-.022,z),(p[0]-.014,p[1]+.012,z),(p[0]-.075,p[1]+.012,z)]); say("foot",np.round(p,3).tolist())
+if len(R)>2: add_bm("Shadow",loft(R),True,30)
+add_bm("Shadow",loft([[(x_,y_,z_) for y_,z_ in ((-1.0960,.1500),(-1.1000,.1545),(-1.1000,.2010),(-1.0960,.2050),(-1.0300,.2050),(-1.0300,.1500))] for x_ in (.700,.760,.820,.8640,.8735)]),True,30)      # closes the front end of the sill
+BE=np.array(max(PD["doorF"]["loops"],key=len),float); R=[]
 def back_(P,z): r=[a+(b-a)*(z-a[2])/(b[2]-a[2]) for a,b in zip(P,np.roll(P,-1,0)) if (a[2]-z)*(b[2]-z)<=0 and a[2]!=b[2]]; r=[p for p in r if p[1]>.15]; return max(r,key=lambda p:p[1]) if r else None
 for z in np.linspace(.29,.965,26):
     p=back_(BE,z)

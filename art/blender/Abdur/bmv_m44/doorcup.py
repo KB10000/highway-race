@@ -38,8 +38,8 @@ def cup(n,y0,y1,zc,sl,DEP=.0160,RZ=.0400,EX=.016):
     old=BVHTree.FromPolygons([Vector(p) for p in V],[tuple(d["f"][k]) for k in C]); nb=len(pts); X=list(pts)
     CUPS[n]=old; hit=lambda y,z:next((h for q in (0,.0012,-.0012,.0026,-.0026,.0042,-.0042) for h in [old.ray_cast(Vector((2,y,z+q)),Vector((-1,0,0)))[0]] if h),None)
     t=np.linspace(0,2*pi,40001); c_,s_=np.cos(t),np.sin(t); E_=np.stack([np.sign(c_)*np.abs(c_)**(2/3.2),np.sign(s_)*np.abs(s_)**(2/2.4)],1); a_=np.r_[0,np.cumsum(np.hypot(*(np.diff(E_,axis=0)*[hl,RZ]).T))]; q_=np.linspace(0,a_[-1],4401)[:-1]; _ev=np.stack([np.interp(q_,a_,E_[:,k]) for k in (0,1)],1)     # evenly spaced points on the oval
-    for r in (1.10,1.0,.96,.92,.88,.835,.78,.71,.62,.50,.30):      # rings of the oval
-        m=88 if r>.7 else 44 if r>.4 else 22
+    for r in (1.06,1.0,.97,.94,.91,.88,.84,.78,.70,.58,.40):      # rings of the oval
+        m=100 if r>.83 else 50 if r>.65 else 25
         for i in range(m):
             L=_ev[int(i*(4400//m))]; y=yc_+hl*r*L[0]; z=zm(y)+RZ*r*L[1]; h=hit(y,z)
             if h: X.append((h.x-dep(y,z),y,z))
@@ -91,7 +91,7 @@ def calm(n,box,rounds=5,rad=.030,keep=0):      # even out the shading inside a b
     for k,(a,b) in enumerate(box): t*=np.clip(np.minimum(q[:,k]-a+rad,b+rad-q[:,k])/rad,0,1)
     for _ in range(rounds): M=(W*np.exp(-np.clip(1-N[I]@N[I].T,0,2)/keep) if keep else W)@N[I]; M/=np.linalg.norm(M,axis=1)[:,None]; m=N[I]*(1-t[:,None])+M*t[:,None]; N[I]=m/np.linalg.norm(m,axis=1)[:,None]
     d["n"]=[tuple(x) for x in N]; say("calmed",n,len(I))
-cup("doorF",-.004,.229,.805,.050,DEP=.0200,RZ=.0420,EX=.010); cup("doorR",.893,1.127,.834,.050,DEP=.0200,RZ=.0420,EX=.010)
+cup("doorF",-.004,.229,.787,.050,DEP=.0190,RZ=.0370,EX=.006); cup("doorR",.893,1.127,.816,.050,DEP=.0190,RZ=.0370,EX=.006)
 def drag(n,ys,zs,y0,sl,fz=.015):      # shading near a panel's end taken from a clean section y0, following the crease
     d=PD[n]; ns=2*d["nsurf"]; V=np.array(d["v"],float); N=np.array(d["n"],float); o=0; I=[];P=[];A=[];B=[]
     for f in d["f"][:ns]:
