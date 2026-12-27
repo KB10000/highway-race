@@ -27,7 +27,7 @@ def card(T,y0,y1,n,tg):
     at=lambda y,j:(lambda q:(float(np.interp(y,ys,Q[:,j,0])),float(np.interp(y,ys,Q[:,j,1]))))(0)
     for s in (1,-1):
         O=lambda c,s=s:Vector((-s,0,.12)); f=lambda j0,j1:[[(s*Q[i,j,0],y,Q[i,j,1]) for j in range(j0,j1+1)] for i,y in enumerate(ys)]
-        skin("DoorCards",f(0,3),O,44); skin("Trim",f(3,5),lambda c,s=s:Vector((-s,0,.6)),44); skin("Interior",f(5,10),lambda c,s=s:Vector((-s,0,-.05 if c.z<np.interp(c.y,ys,Q[:,8,1]) else .9)),46); skin("Interior",f(10,12),O,44); skin("DoorCards",f(12,14),O,46); skin("Interior",f(14,15)+[],lambda c,s=s:Vector((-s,0,.9)),44)
+        skin("DoorCards",f(0,3),O,44); skin("Trim",f(3,5),lambda c,s=s:Vector((-s,0,.6)),44); skin("Interior",f(5,10),lambda c,s=s:Vector((-s,0,-.05 if c.z<np.interp(c.y,ys,Q[:,8,1]) else .9)),80); skin("Interior",f(10,12),O,44); skin("DoorCards",f(12,14),O,46); skin("Interior",f(14,15)+[],lambda c,s=s:Vector((-s,0,.9)),44)
         for i in (0,-1):      # closed ends, back to the door skin
             y=ys[i]; e=1 if i else -1; xo=[min((outx(y,max(z,.36)) or .87)-.026,x+.050) for x,z in Q[i]]; skin("Interior",[[(s*x,y,z),(s*max(o,x+.002),y,z)] for (x,z),o in zip(Q[i],xo)],lambda c,e=e:Vector((0,e,0)),40)
         def strip(part,j,t0,t1,ya,yb,h,m=14):      # laid on the card between row j and j+1
@@ -43,16 +43,24 @@ def card(T,y0,y1,n,tg):
         add_bm("Trim",loft([[fr(u,v,h) for u,v in [(u*k,.80+(v-.80)*k) for u,v in Qd]] for k,h in ((1,-.001),(1,.0030),(.92,.0036),(.86,.0016))],True,True),False,36)
         add_bm("Chrome",loft([[fr(u,.80+t,h) for t,h in ((-.10,.0020),(-.10,.0075),(.0,.0110),(.10,.0075),(.10,.0020))] for u in (-.044,-.036,0,.030,.038)]),False,40)
         # pull handle on the armrest shelf, switch block
-        yp0,yp1=(-.250,-.060) if tg=="cardF" else (.640,.800); g=lambda y,t,h:(lambda p:(s*p[0],y,p[1]+h))(np.array(at(y,9))*(1-t)+np.array(at(y,10))*t)
+        yp0,yp1=(.000,.170) if tg=="cardF" else (.840,.960); g=lambda y,t,h:(lambda p:(s*p[0],y,p[1]+h))(np.array(at(y,9))*(1-t)+np.array(at(y,10))*t)
         if tg=="cardF" or True:
             add_bm("Trim",loft([[g(y,t,h) for t,h in ((.22,-.002),(.22,.0045),(.78,.0045),(.78,-.002))] for y in np.linspace(yp0,yp1,6)]),False,30)
             for k in range(4 if (tg=="cardF" and s>0) else 1): y=yp0+.030+.036*k; add_bm("InteriorTrim",loft([[g(y+e,t,h) for t,h in ((.34,.0040),(.34,.0085),(.62,.0100),(.62,.0040))] for e in (-.012,.012)]),False,30)
+        ha,hb=(-.385,-.020) if tg=="cardF" else (.560,.815); A_,B_=np.array(at(ha,11)),np.array(at(hb,9)); R=[]      # grab handle from the wall down to the armrest
+        for u in np.linspace(0,1,11):
+            b=math.sin(pi*u)**.6; p=A_*(1-u)+B_*u+np.array((-.010,.030))*b; w_,h_=.0075+.0035*b,.0060+.0015*b; R.append([(s*(p[0]+w_*math.cos(q)),ha+(hb-ha)*u,p[1]+h_*math.sin(q)) for q in np.linspace(0,2*pi,10,False)])
+        add_bm("Interior",loft(R),False,50); add_bm("InteriorTrim",loft([[(r[6][0]*.5+r[5][0]*.5-s*.0012,r[5][1],r[5][2]+d) for d in (-.0016,.0016)]+[(r[5][0]+s*.0030,r[5][1],r[5][2]+d) for d in (.0016,-.0016)] for r in R[2:-2]]),False,40)
+        for j_,t_ in ((14,.30),(1,.75)):      # stitching along the top pad and over the pocket
+            for y in np.arange(ya+.01,yb-.01,.022): skin("InteriorTrim",[[(lambda p:(s*(p[0]-.0009),y_,p[1]+(.0003 if j_==14 else 0)))(np.array(at(y_,j_))*(1-t)+np.array(at(y_,j_+1))*t) for t in (t_,t_+(.030 if j_==14 else .024))] for y_ in (y,y+.011)],O,30)
         # speaker in the lower part
         ysp,zsp,rsp=(-.500,.530,.060) if tg=="cardF" else (.985,.800,.030); j=1 if tg=="cardF" else 12
         def onc(y,z):
             r=[at(y,k) for k in range(16)]; r=r[0:4] if tg=="cardF" else r[11:15]; return float(np.interp(z,[p[1] for p in r],[p[0] for p in r]))
         for r0,r1,h0,h1,p in ((rsp,rsp*.93,.0020,.0032,"InteriorTrim"),(rsp*.93,.0005,.0026,.0030,"Trim")):
             skin(p,[[(s*(onc(ysp+r*math.cos(q),zsp+r*math.sin(q))-h),ysp+r*math.cos(q),zsp+r*math.sin(q)) for q in np.linspace(0,2*pi,29)] for r,h in ((r0,h0),((r0+r1)/2,(h0+h1)/2),(r1,h1))],O,60)
+        for k in range(1,4):      # rings of the speaker cover
+            r=rsp*.93*k/4; skin("InteriorTrim",[[(s*(onc(ysp+q_*math.cos(q),zsp+q_*math.sin(q))-h),ysp+q_*math.cos(q),zsp+q_*math.sin(q)) for q in np.linspace(0,2*pi,17)] for q_,h in ((r+.0014,.0030),(r,.0044),(r-.0014,.0030))],O,60)
         lk=ys[-1]-.050; x,z=at(lk,15); disc("Trim",(s*(x+.0040),lk,z),(0,0,1),.0045,.010,12)
 card(CF,-.620,.300,24,'cardF'); card(CR_,.490,1.085,18,'cardR'); tag()
 

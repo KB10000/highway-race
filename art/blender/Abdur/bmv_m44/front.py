@@ -125,7 +125,7 @@ for x,z in ((.690,.560),(.410,.470)):
     y=sk(x,z)
     if y: g=Vector(((sk(x+.006,z)-sk(x-.006,z))/.012,-1,(sk(x,z+.006)-sk(x,z-.006))/.012)).normalized(); add_bm("Trim",lathe((x,y,z),g,[(.0095,-.004),(.0095,.0006),(.0083,.0015),(.0068,.0015),(.0062,.0009),(0,.0013)],16),True,35)
 # ---- headlamps
-underlay("Shadow","lamp_F",.018,.012,.010)
+underlay("Shadow","lamp_F",.011,-.0016,.010)
 tag("d_headlamp")
 d=PD["lamp_F"]; LB=BVHTree.FromPolygons([tuple(p) for p in d["v"]],d["f"][:d["nsurf"]]); LPA,LNA=loopof("lamp_F")
 def cover(x,z): h=LB.ray_cast(Vector((x,-3,z)),Vector((0,1,0))); return h[0].y if h[0] else None
@@ -154,14 +154,18 @@ fit=lambda x,y,z,g=.010:(x,max(y,FL(x,z)+g),z)
 def pod(cx,cy,cz,w,h,r,lens="Headlights",deep=.050,lip=True):      # lens in a bright rim on a dark barrel, looks forward and a little out
     cy=max(cy,max(FL(cx+a*w,cz+b*h) for a in (-1,0,1) for b in (-1,0,1))+.009); sl=.35
     ring=lambda i,d:[(cx+a,cy+d+sl*a,cz+b) for a,b in rrect(w-i,h-i,max(r-i,.002),3)]
-    add_bm("Trim",loft([ring(-.0030,deep),ring(-.0030,.0040),ring(-.0018,.0024)],False,False),True,34)
+    _bk=[(p[0],max(p[1]-deep+.0060,min(p[1],YH(p[0])+.0012)),p[2]) for p in ring(-.0030,deep)]; add_bm("Trim",loft([_bk,ring(-.0030,.0040),ring(-.0018,.0024)],False,False),True,34)
     add_bm("Chrome",loft([ring(-.0020,.0040),ring(-.0018,-.0006),ring(-.0004,-.0016),ring(.0012,-.0004),ring(.0016,.0060)],False,False),True,34)
     add_bm(lens,loft([ring(.0014,.0050),ring(.0030,.0022),ring(min(w,h)*.45,.0006),ring(min(w,h)*.80,.0000)],False,True),True,60)
+    for u,q in ((-.42,1),(0,1),(.42,1)) if w>.02 else ():      # cells of the lens
+        bx=lambda a,b,d:(cx+a,cy+d+sl*a,cz+b); a=u*w; b=h*.70; add_bm("Trim",loft([[bx(a+s*.0007,t*b,d) for s,d in ((-1,.0030),(-1,-.0006),(1,-.0006),(1,.0030))] for t in (-1,1)]),True,30)
 def lstrip(P,w,part="Headlights",g=.0075):      # folded light strip, square section, sharp corners eased
     Q=rnd(np.array(P,float),2,.008,.16,False); Q=resample(Q,20,False); T=np.gradient(Q,axis=0); R=[];K=[]
     for p,t in zip(Q,T):
         n=np.array([-t[2],0,t[0]]); n/=np.linalg.norm(n); f=lambda o,d:(lambda a:(a[0],max(a[1],FL(a[0],a[2])+g)+d,a[2]))(p+n*o); R.append([f(-w,.0040),f(-w,.0008),f(-w*.7,0),f(w*.7,0),f(w,.0008),f(w,.0040)]); K.append([f(-w-.0020,.030),f(-w-.0020,.0018),f(-w+.0005,.0030),f(w-.0005,.0030),f(w+.0020,.0018),f(w+.0020,.030)])
     add_bm(part,loft(R),True,34); add_bm("Trim",loft(K),True,34)
+    for i in range(2,len(Q)-1,2):      # fine dark cuts between the light cells
+        p,t=Q[i],T[i]/np.linalg.norm(T[i]); n=np.array([-t[2],0,t[0]]); n/=np.linalg.norm(n); c=lambda o,e,d:(lambda a:(a[0],max(a[1],FL(a[0],a[2])+g)+d,a[2]))(p+n*o+np.array([t[0],0,t[2]])*e); add_bm("Trim",loft([[c(o,e,d) for e,d in ((-.0006,.0020),(-.0006,-.0006),(.0006,-.0006),(.0006,.0020))] for o in (-w*.98,w*.98)]),True,30)
 tag("d_high"); pod(.5800,-2.008,.6710,.0290,.0125,.0100); pod(.5820,-1.979,.6375,.0310,.0100,.0050)
 tag("d_low"); pod(.7400,-1.898,.6850,.0290,.0125,.0100); pod(.7440,-1.869,.6515,.0350,.0110,.0050)
 tag("d_drl"); lstrip([(.510,-2.060,.6270),(.546,-2.052,.6120),(.618,-2.016,.6150),(.648,-1.985,.6420),(.6600,-1.965,.6720),(.6420,-1.975,.6880)],.0054); lstrip([(.676,-1.900,.6350),(.712,-1.888,.6190),(.788,-1.838,.6270),(.812,-1.803,.6550),(.8270,-1.772,.6950),(.8100,-1.765,.7150)],.0056)

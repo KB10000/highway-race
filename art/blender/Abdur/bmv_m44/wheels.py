@@ -56,5 +56,7 @@ for wi,(wy,cz) in enumerate(WX):
     add_bm("Calipers",loft(RR),True,30)
     for t in (-.62,.62):   # caliper bolts and bleed nipple
         a=ca+t*sp*.55; rr=(r0+r1)/2-.006; add_bm("Calipers",lathe((c[0]+.0575,wy+rr*math.cos(a),cz+rr*math.sin(a)),X,[(.0085,0),(.0085,.0036),(.0060,.0046)],10,False,True),True,35)
+    for t in (.05,.15,.25,.35):      # cooling ribs on the flat of the caliper
+        a=ca+t*sp; O=Vector(c); er=Vector((0,math.cos(a),math.sin(a))); et=Vector((0,-math.sin(a),math.cos(a))); add_bm("Calipers",loft([[O+er*q+et*e+Vector((x,0,0)) for e,x in ((-.0024,.0600),(-.0017,.0632),(.0017,.0632),(.0024,.0600))] for q in (r0+.016,r1-.030)]),True,30)
     a=ca+(.80 if wi==0 else -.80)*sp; rr=r1-.020; add_bm("Calipers",lathe((c[0]+.050,wy+rr*math.cos(a),cz+rr*math.sin(a)),X,[(.0036,0),(.0036,.009),(.0024,.012)],8,False,True),True,40)
 add_bm=_ab; lathe=_lt

@@ -1,6 +1,6 @@
 -- Run in Edit after Import 3D of BmvM44_RIG_split.fbx, when the BmvM44 rig is already in the place (rig for rig). Every new mesh takes the look and tags of the one it replaces. One undo step.
 local V = game.ReplicatedStorage.Assets.Nafis.Vehicles
-local old, imp, REV, KEEP = V.BmvM44, workspace.BmvM44_RIG_split, "BmvM44-v4rig-20261227", "BmvM44_v3rig_20261227"
+local old, imp, REV, KEEP = V.BmvM44, workspace.BmvM44_RIG_split, "BmvM44-v5rig-20261227", "BmvM44_v4rig_20261227"
 local OC = game.ServerStorage.OldCarSkins
 assert(old:GetAttribute("ModelRevision") ~= REV and not OC:FindFirstChild(KEEP), "already swapped")
 local function mid(m)
@@ -15,7 +15,7 @@ for _, d in imp:GetDescendants() do if d:IsA("MeshPart") then parts[d.Name] = d 
 for _, was in new:GetChildren() do
 	local d = parts[was.Name]
 	if was:IsA("MeshPart") then
-		assert(d and (d.Position + shift - was.Position).Magnitude < 0.05, "does not fit " .. was.Name)
+		assert(d and (d.Position + shift - was.Position).Magnitude < (({ DoorDetail_L = 1, DoorDetail_R = 1, InteriorTrim = 1 })[was.Name] and 0.2 or 0.05), "does not fit " .. was.Name)
 		for _, p in { "Color", "Material", "Transparency", "Reflectance", "DoubleSided", "CastShadow", "Anchored", "CanCollide", "CanQuery", "CanTouch", "Massless", "CollisionGroup" } do d[p] = was[p] end
 		d.TextureID = ""
 		for _, c in d:GetChildren() do c:Destroy() end

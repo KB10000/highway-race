@@ -2742,3 +2742,10 @@ Same id, price and stats; nothing in your scripts and no rig settings changed.
 - Changed: both paint tips at the headlight, the paint edge above the tail light, three hidden underbody overlaps.
 - Tested in play on a test profile: spawn, drive, nitro, brake and reverse lamps, driver door, hatch, light crash, repair, cockpit, tint, rims, interior, low graphics. No console errors. Not checked: a phone, a second player, a wrecking crash.
 Needs reply: no
+
+## 2026-12-27 15:15 BMV M44 Gran more detail (BmvM44), saved in the place, not published
+Same id, price and stats; nothing in your scripts and no rig settings changed.
+- Vehicles.BmvM44 has new meshes (88 parts, about 199k tris, every mesh under 16k), ModelRevision BmvM44-v5rig-20261227. The last one is ServerStorage.OldCarSkins.BmvM44_v4rig_20261227.
+- Added: LED cells in the head and tail lights, lamp fins, tyre letters, exhaust and diffuser detail, door handles, speaker rings, stitching. The two screens stay plain for your live displays.
+- Tested in play on a test profile: buy, select, paint, drive, nitro, brake and reverse lamps, driver door, hatch, light crash, repair, cockpit, tint, rims, interior, low graphics. No console errors. Not checked: a phone, a second player, a wrecking crash.
+Needs reply: no

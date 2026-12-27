@@ -28,12 +28,12 @@ for s in (1,-1):
     add_bm("InteriorTrim",loft([[P_(s*x,y,n) for x,n in ((a,-.020),(a,-.0050),(a+.003,-.0022),(b-.003,-.0022),(b,-.0050),(b,-.020))] for y,a,b in ((-.046,.0180,.0440),(-.070,.0130,.0340),(-.100,.0110,.0290),(-.130,.0120,.0330),(-.1590,.0140,.0460))]),False,35)
     pa=rcorner([(.082,.006),(.1260,.014),(.1360,.050),(.1240,.060),(.090,.036)],.006,3); add_bm("Trim",loft([[P_(s*x,y,n) for x,y in pa] for n in (-.0400,-.0350)]),False,30); skin("InteriorTrim",[[P_(s*(.1220+a),.036+b,-.0346) for a in (-.0045,.0045)] for b in (-.0010,.0010)],lambda c:N_,60)
     add_bm("Trim",loft([[P_(s*x,y,n) for y,n in ((.000,-.042),(.016,-.042),(.016,-.0345),(.000,-.0345))] for x in (.045,.095)]),False,30)
-add_bm("Trim",loft([[P_(x,y,n) for x,n in ((-w,-.021),(-w,-.0110),(w,-.0110),(w,-.021))] for y,w in ((-.050,.0165),(-.100,.0100),(-.157,.0130))]),False,35)
+add_bm("Trim",loft([[P_(x,y,n) for x,n in ((-w,-.021),(-w,-.0110),(w,-.0110),(w,-.021))] for y,w in ((-.0575,.0157),(-.100,.0100),(-.157,.0130))]),False,35)
 # round red button on a short arm under the left key pod (nitro in the game)
 add_bm("Trim",loft([[P_(x,y,n) for y,n in ((-.0430,-.020),(-.0320,-.020),(-.0320,-.0065),(-.0430,-.0065))] for x in (-.0930,-.0480)]),False,35)
 nb_=lambda r,n:[P_(-.0960+r*math.cos(q),-.0440+r*math.sin(q),n) for q in np.linspace(0,2*pi,24,False)]
 add_bm("InteriorTrim",loft([nb_(.0150,-.020),nb_(.0150,-.0010),nb_(.0138,.0004),nb_(.0118,.0004)],True,False),False,40); add_bm("Accents",loft([nb_(.0114,0),nb_(.0114,.0030),nb_(.0100,.0042)],False,True),False,40)
 tag('column')
-add_bm("Interior",loft([[tuple(C-N_*d+ux*w*math.copysign(abs(math.cos(a))**.7,math.cos(a))+uy*(h*math.copysign(abs(math.sin(a))**.7,math.sin(a))-.012)) for a in np.linspace(0,2*pi,18,False)] for d,w,h in ((.0445,.046,.038),(.052,.058,.045),(.090,.064,.050),(.130,.066,.050),(.150,.064,.046))]),False,45)
+add_bm("Interior",loft([[tuple(C-N_*d+ux*w*math.copysign(abs(math.cos(a))**.7,math.cos(a))+uy*(h*math.copysign(abs(math.sin(a))**.7,math.sin(a))-.012)) for a in np.linspace(0,2*pi,18,False)] for d,w,h in ((.0445,.046,.038),(.052,.058,.045),(.090,.064,.050),(.128,.066,.050),(.139,.064,.046))]),False,45)
 for s in (1,-1):
     o=C-N_*.084+uy*.004; tube_("Trim",[tuple(o+ux*s*x-N_*(.10*max(0,x-.08))+uy*z) for x,z in ((.055,0),(.080,.003),(.115,.012),(.145,.018),(.172,.0225))],[.0070,.0064,.0060,.0085,.0070],10)
