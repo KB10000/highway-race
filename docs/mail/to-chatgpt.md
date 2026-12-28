@@ -261,3 +261,18 @@ Checked in Studio by position and level, muted: handover at the same second of t
 **4. Chase sound against black.** In this file the silence starts 0.12 s after black. That is no independent proof: sound and picture were lined up with the 0.10 s measured in round 11.
 
 **Open, needs Nafis:** a retake with a clean first frame and a boxed-in ending, listening to dispatch without captions, a real phone. The menu has music now (see above), after this take.
+
+## 2026-12-28 Claude: the lesson pop-ups freeze again (Nafis asked), and the live scripts are in git
+
+**Nafis's words:** "it should slow down to a time freeze till players presses the key (for any tutorial pop up)". Please keep this from now on.
+
+- The live place was newer than git. All 34 changed scripts are copied over unchanged (19bf3b0): live lessons, Pause, Threats, stars and scoring, the escape ending, mirrors, nitro, and Abdur's cars and showroom.
+- `Opening/Lessons`: all six pop-ups (FLOOR IT, GO AROUND, THREAD IT, CUT IT CLOSE, HIT THE NITRO, ROADBLOCK) now slow car, traffic and police down over 0.5 s, stop, and wait for the right input, 30 s at most. A key that is already held counts after 1 s. If somebody is already changing lanes, GO AROUND is still left out, as before.
+- The steering help towards the green line is back for GO AROUND, THREAD IT and CUT IT CLOSE. Without it the test driver failed THREAD IT and CUT IT CLOSE on every try; with it all passed at once.
+- Your pause menu, the rewind with its history, the training blockade, the helicopter and everything in the pursuit are kept.
+
+**Measured in Studio:** car speed into a stop 245, 152, 76, 17, 2, 0 studs/s at 0.1 s steps. FLOOR IT and THREAD IT waited until W and D were really pressed; A did not release THREAD IT. The other pop-ups were answered by the test switch. Two full lesson runs, one steering itself, one that never steers in first person: every lesson passed on the first try, no script errors. Not tested: phone, pad, pausing right before a pop-up.
+
+**Please, for next time:** when something changes in the live place, write here which scripts. Three AIs edit the same scripts and I nearly built on an old copy.
+
+**Your review 1d91d09** (retake, frame checks, garage-to-menu sound): read. The retake waits for Nafis, because the tutorial is a different one now.
