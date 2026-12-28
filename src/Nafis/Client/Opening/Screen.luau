@@ -83,7 +83,7 @@ function Screen.new(onSkip: () -> ())
 
 	self.radio = text(gui, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.978), Size = UDim2.fromScale(0.86, 0.046), TextTransparency = 1, ZIndex = 7, TextColor3 = Color3.fromRGB(214, 222, 236) }, Enum.FontWeight.SemiBold, true)
 	self.call = text(gui, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.15), Size = UDim2.fromScale(0.6, 0.07), TextTransparency = 1, ZIndex = 7 }, Enum.FontWeight.Heavy, true)
-	self.clock = text(gui, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.035), Size = UDim2.fromScale(0.3, 0.05), TextTransparency = 1, ZIndex = 7 }, Enum.FontWeight.Heavy, true)
+	self.clock = text(gui, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.035), Size = UDim2.fromScale(0.52, 0.043), TextTransparency = 1, ZIndex = 7 }, Enum.FontWeight.Heavy, true)
 
 	local black = Instance.new("Frame")
 	black.Position, black.Size = UDim2.fromOffset(-WIDE, -WIDE), UDim2.new(1, 2 * WIDE, 1, 2 * WIDE)
@@ -260,8 +260,9 @@ end
 
 function Screen:Call(line: string, color: Color3?)
 	self.call.Text, self.call.TextColor3, self.call.TextTransparency = line, color or WHITE, 0
-	self.call.Position = UDim2.fromScale(0.5, 0.17)
-	tween(self.call, 0.25, { Position = UDim2.fromScale(0.5, 0.15) }, Enum.EasingStyle.Back)
+	local y=if self.shade.Visible then .325 else .15
+ self.call.Position=UDim2.fromScale(.5,y+.02)
+	tween(self.call, 0.25, { Position = UDim2.fromScale(0.5, y) }, Enum.EasingStyle.Back)
 	task.delay(0.9, function()
 		if self.call.Text == line then
 			tween(self.call, 0.35, { TextTransparency = 1 })
@@ -271,15 +272,19 @@ end
 
 function Screen:Lesson(big: string?, sub: string?, key: string?)
 	if big then
-		self.big.Text, self.sub.Text, self.key.Text = big, sub or "", key or ""
+		self.call.Position=UDim2.fromScale(.5,.325)
+ self.big.Text, self.sub.Text, self.key.Text = big, sub or "", key or ""
 		self.shade.Visible, self.key.Parent.Visible = true, true
+ self.radio.Position=UDim2.fromScale(.5,.855)
 		self.lesson.Position = UDim2.fromScale(0.5, 0.955)
 		tween(self.lesson, 0.3, { GroupTransparency = 0, Position = UDim2.fromScale(0.5, 0.97) })
 	else
 		self.shade.Visible = false
+ self.radio.Position=UDim2.fromScale(.5,.978)
 		self.big.Text, self.sub.Text, self.key.Text = "", "", ""
 		self.key.Parent.Visible = false
-		self.lesson.GroupTransparency = 1
+		self.call.Position=UDim2.fromScale(.5,.15)
+ self.lesson.GroupTransparency = 1
 	end
 end
 
@@ -325,11 +330,29 @@ function Screen:Dash(on: boolean)
 end
 
 -- Tape running backwards: a few pale lines racing up the picture.
+function Screen:Result(word:string, result:any)
+ local headline=self:Say(word,.765)
+ local duration=math.floor(result.seconds)
+ local detail=text(self.gui,{
+ AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.83),Size=UDim2.fromScale(.65,.031),
+ Text=string.format("%d:%02d    /    %.2f MI    /    %d PTS",duration//60,duration%60,math.max(0,result.miles),result.points),
+ ZIndex=32,TextTransparency=1,TextColor3=Color3.fromRGB(214,226,242)
+ },Enum.FontWeight.Bold,true)
+ tween(detail,.48,{TextTransparency=.05})
+ return function(seconds:number)
+  headline(seconds)
+  tween(detail,seconds,{TextTransparency=1})
+  task.delay(seconds+.1,detail.Destroy,detail)
+ end
+end
+
 function Screen:Rewind(calm: boolean)
-	for i = 1, if calm then 2 else 7 do
+	local tag = self:Say("◀◀  REW", .32)
+ task.delay(.56,tag,.12)
+ for i = 1, if calm then 2 else 18 do
 		local l = Instance.new("Frame")
-		l.Size, l.Position = UDim2.fromScale(1, 0.004 + 0.012 * math.random()), UDim2.fromScale(0, 0.3 + 0.7 * i / 7)
-		l.BackgroundColor3, l.BackgroundTransparency, l.BorderSizePixel, l.ZIndex, l.Parent = WHITE, 0.72, 0, 6, self.gui
+		l.Size, l.Position = UDim2.fromScale(1, 0.004 + 0.012 * math.random()), UDim2.fromScale(0, 0.3 + 0.7 * i / (if calm then 2 else 18))
+		l.BackgroundColor3, l.BackgroundTransparency, l.BorderSizePixel, l.ZIndex, l.Parent = if i%3==0 then Color3.fromRGB(105,220,255) else WHITE, if calm then .86 else .68, 0, 6, self.gui
 		tween(l, 0.45, { Position = l.Position - UDim2.fromScale(0, 0.6), BackgroundTransparency = 1 }, Enum.EasingStyle.Linear)
 		task.delay(0.5, l.Destroy, l)
 	end

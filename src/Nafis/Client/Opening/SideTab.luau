@@ -82,7 +82,7 @@ function SideTab.Open(gui: Instance, onPress: () -> ()): () -> ()
 		local pad = UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
 		word.Text = if pad then "Y  VIEW" else "C  VIEW"
 		local rows = if pad
-			then { { "RT", "Gas" }, { "LT", "Brake" }, { "L", "Steer" }, { "B", "Handbrake" }, { "RB", "Nitro" } }
+			then { { "RT", "Gas" }, { "LT", "Drift" }, { "L", "Steer" }, { "B", "Handbrake" }, { "RB", "Nitro" } }
 			else { { "W", "Gas" }, { "S", "Brake" }, { "A  D", "Steer" }, { key("Drift"), "Drift" }, { key("Handbrake"), "Handbrake" }, { key("Nitro"), "Nitro" } }
 		for i, row in rows do
 			local y = (i - 1) * 22

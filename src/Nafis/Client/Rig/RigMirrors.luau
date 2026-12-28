@@ -13,9 +13,9 @@ local UserInputService = game:GetService("UserInputService")
 local M = {}
 M.__index = M
 
-local CARS, SIDE_CARS, CAR_RANGE = 4, 2, 220
-local STREET, SIDE_STREET, STREET_RANGE = 22, 10, 260
-local STREET_EVERY = 0.6
+local CARS, SIDE_CARS, CAR_RANGE = 7, 3, 320
+local STREET, SIDE_STREET, STREET_RANGE = 42, 16, 350
+local STREET_EVERY = 0.36
 
 -- The same place in the flipped world.
 function M.flip(cf: CFrame): CFrame
@@ -26,7 +26,7 @@ end
 -- What nobody can make out in a mirror: the cabin, rims, trim, the lamps at the far end. All of it was
 -- drawn again fifteen times a second, and every such frame was 10 to 20 ms longer (measured 2026-12-25).
 local UNSEEN = { "interior", "seat", "dash", "rim", "trim", "lens", "amber", "taillight", "chassis", "dress", "lightleft", "lightright" }
-local PIECES = 10
+local PIECES = 14
 local function plain(source: Instance): Model?
 	local out = Instance.new("Model")
 	local pieces = {}
@@ -111,7 +111,7 @@ end
 function M.new(car: Model, rig: any, holder: BasePart)
 	local self = setmetatable({ Car = car, Holder = holder, Views = {}, Next = 0, NextStreet = 0 }, M) :: any
 	local small = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-	self.Step = if small then 1 / 10 else 1 / 15
+	self.Step = if small then 1 / 15 else 1 / 24
 	for _, data in rig.Mirrors or {} do
 		if small and not data.Main then
 			continue
@@ -201,22 +201,27 @@ function M:Cars(origin: CFrame, night: number)
 			continue
 		end
 		local keep, made = {}, 0
-		for i = 1, math.min(#near, if v.data.Main then CARS else SIDE_CARS) do
-			local model = near[i].model
+ local visible={}
+ for _,item in near do
+  local point=origin:PointToObjectSpace(item.model:GetPivot().Position)-v.data.At
+  if point.Magnitude>0 and point.Unit:Dot(v.data.Look.Unit)>.48 then table.insert(visible,item) end
+ end
+		for i = 1, math.min(#visible, if v.data.Main then CARS else SIDE_CARS) do
+			local model = visible[i].model
 			local copy = v.cars[model]
-			if not copy and made < 1 then -- one new copy at a time: no hitch
+			if not copy and made < (if v.data.Main then 2 else 1) then -- one new copy at a time: no hitch
 				made += 1
 				local built = plain(model)
 				if built then
 					built.WorldPivot = M.flip(model:GetPivot())
 					built.Parent = v.view
-					copy = { model = built, lamps = if near[i].police then beacons(model, built) else nil }
+					copy = { model = built, lamps = if visible[i].police then beacons(model, built) else nil }
 				end
 			end
 			if copy then
 				copy.model:PivotTo(M.flip(model:GetPivot()))
 				if copy.lamps then
-					shine(copy.lamps, model, near[i].d, night)
+					shine(copy.lamps, model, visible[i].d, night)
 				end
 				keep[model] = copy
 			end
@@ -292,7 +297,7 @@ function M:Update(inside: boolean, night: number)
 		local was = v.on
 		-- The camera is a frame older than the car here: at 120 mph the glass is somewhere else by then, and
 		-- a single look said yes, no, yes. So it goes out only after a quarter of a second unseen.
-		if on and seen(v, self.Car) then
+		if on and (v.data.Main or seen(v, self.Car)) then
 			v.seenAt = os.clock()
 		end
 		v.on = on and os.clock() - (v.seenAt or -1) < 0.25
@@ -314,11 +319,12 @@ function M:Update(inside: boolean, night: number)
 	end
 	self.Was = true
 	local now = os.clock()
-	if now < self.Next then
+	local origin = self.Holder.CFrame
+ for _,v in self.Views do if v.on then v.cam.CFrame=M.flip(origin*CFrame.lookAt(v.data.At,v.data.At+v.data.Look)) end end
+ if now < self.Next then
 		return
 	end
 	self.Next = now + self.Step
-	local origin = self.Holder.CFrame
 	if now >= self.NextStreet then
 		self.NextStreet = now + STREET_EVERY
 		self:Street(origin)

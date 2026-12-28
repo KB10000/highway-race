@@ -321,7 +321,8 @@ local function play()
 
 	local world: any = nil
 	local finished = false -- the server has been told
-	local told = false -- the title has been shown
+	local escaped = false
+ local told = false -- the title has been shown
 	local function home(): boolean
 		return player:GetAttribute("InMenu") == true and player:GetAttribute("Prologue") == nil and player.PlayerGui:FindFirstChild("MainMenu") ~= nil
 			or player:GetAttribute("InMenu") == true and player:GetAttribute("Prologue") == nil and finished
@@ -415,7 +416,7 @@ local function play()
 		end
 		if RunService:IsStudio() then
 			local watch = player:GetAttributeChangedSignal("DevPaint"):Connect(function()
-				dress(tostring(player:GetAttribute("DevPaint")))
+				if not own then dress(tostring(player:GetAttribute("DevPaint"))) end
 			end)
 			table.insert(undo, function()
 				watch:Disconnect()
@@ -468,7 +469,7 @@ local function play()
 		player:SetAttribute("PreferredCameraMode", "")
 		player:SetAttribute("PreferredCameraMode", "Chase") -- the film is shot from outside unless it says otherwise
 		ctx = {
-			paintName = if typeof(dev) == "string" and PAINTS[dev] then dev else HERO,
+			paintName = if not own and typeof(dev) == "string" and PAINTS[dev] then dev else HERO,
 			beam = 0.16, glow = 0.8, flash1 = 1.7, steady = not flashing,
 			driver = driver, rigged = zed, own = own, short = RunService:IsStudio() and player:GetAttribute("DevShort") == true or Skyline.Short(1 / math.max(pace, 1e-3)),
 			world = world, car = car, body = body, screen = screen, score = score, lens = lens, hook = hook, cops = cops, where = where,
@@ -643,7 +644,8 @@ local function play()
 				-- (most of the line, not its tail: the first one runs into the flyby, which must hit in full)
 				dispatch = os.clock() + 0.3 + #line * 0.036
 			end,
-			fillNitro = function()
+			rewardNitro=function(n:number) tank=math.min(1,tank+n) end,
+ fillNitro = function()
 				tank = 1
 			end,
 			copDistance = function(): number
@@ -655,9 +657,9 @@ local function play()
 			box = function(on: boolean)
 				ctx.trapped = on
 			end,
-			addCop = function(behind: number): any
+			addCop = function(behind: number,kind:string?): any
 				local side = if #cops % 2 == 0 then 1 else -1
-				local cop = world:Add("Police", where.s - behind, math.clamp(where.x + side * 9, -world:Half(where.s - behind), world:Half(where.s - behind)), 112)
+				local cop = world:Add(kind or "Police", where.s - behind, math.clamp(where.x + side * 9, -world:Half(where.s - behind), world:Half(where.s - behind)), 112)
 				if cop then
 					table.insert(cops, cop)
 				end
@@ -774,7 +776,8 @@ local function play()
 		local flashPhase = 0
 		-- Traffic and police move here while somebody is driving.
 		local beat = RunService.PreRender:Connect(function(dt)
-			if not world.film then
+			if ctx.paused then return end
+ if not world.film then
 				where.s, where.x = world:Where(body.Position)
 				if RunService:IsStudio() then -- for test drivers (DevDrive)
 					local f = world.folder
@@ -815,6 +818,7 @@ local function play()
 			wash.CFrame = world:At(where.s - 17, where.x + (if math.floor(beatTime) % 2 == 0 then -7 else 7), 4)
 			world:Step(dt, where.s)
 			crew:Step(dt)
+ if ctx.practiceAir then ctx.practiceAir:Fly(world:At(where.s+65,38,64).Position,world:At(where.s+28,where.x,2).Position,world:Dir(where.s)) end
 			rushOn = not world.film
 			-- The tank: empty in four and a half seconds, like every car's (Server/Nitro), and slowly full again
 			-- in half a minute. Slow motion slows it too.
@@ -875,7 +879,9 @@ local function play()
 			driver.pace, driver.calm = 1, 0
 			table.insert(undo, DriverMind.Start(ctx))
 		end
-		Lessons.Run(ctx)
+		ctx.skipPractice=function() skipped=true end
+ local closePause=require(Opening:WaitForChild("Pause")).open(ctx)
+ Lessons.Run(ctx)
 		screen.skip.Visible = false
 		if skipped then
 			score:Stop("opening", 0.3)
@@ -897,7 +903,9 @@ local function play()
 			task.wait(0.3)
 		end
 		local result = Pursuit.Run(ctx)
-		result.cockpit = ctx.cockpit()
+		escaped=result.how=="escaped"
+ closePause()
+ result.cockpit = ctx.cockpit()
 		closeTab()
 		showTank = nil
 		closeTank()
@@ -909,7 +917,7 @@ local function play()
 		if result.how == "lost" then
 			Ending.Hide(ctx, result)
 		end
-		Ending.Capture(ctx, result)
+		if result.how=="escaped" then Ending.Escape(ctx,result) else Ending.Capture(ctx,result) end
 		player:SetAttribute("PrologueSeconds", math.floor(result.seconds))
 
 		---------------------------------------------------------------- 5. black, the title, the garage
@@ -934,6 +942,7 @@ local function play()
 	local choice = "all"
 	local ended, fault = pcall(function()
 		local after = {
+ escaped=escaped,
 			screen = screen, score = score, lens = lens, calm = calm,
 			expose = function(value: number)
 				exposeWant, exposeRate = value, 50

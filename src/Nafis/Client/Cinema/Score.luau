@@ -49,12 +49,20 @@ function Score.new()
 	music.Name, music.Volume, music.Parent = "Music", MUSIC, group
 	local eq = Instance.new("EqualizerSoundEffect") -- under water: freezes, slow motion, capture
 	eq.LowGain, eq.MidGain, eq.HighGain, eq.Parent = 0, 0, 0, music
-	local self = setmetatable({ group = group, music = music, eq = eq, sounds = {}, loops = {}, voice = nil, alive = true }, Score) :: any
+	local tone=Instance.new("EqualizerSoundEffect")
+ tone.Name="ScoreContour"
+ tone.LowGain,tone.MidGain,tone.HighGain,tone.Parent=1,-2,.6,music
+ local control=Instance.new("CompressorSoundEffect")
+ control.Name="PeakControl"
+ control.Threshold,control.Ratio,control.Attack,control.Release,control.GainMakeup=-7,3,.009,.16,0
+ control.Parent=group
+ local self = setmetatable({ group = group, music = music, eq = eq, sounds = {}, loops = {}, voice = nil, alive = true }, Score) :: any
 	for name, id in Score.Tracks do
 		if id ~= "" and name ~= "sfx" then
 			local s = Instance.new("Sound")
 			s.Name, s.SoundId, s.Volume, s.SoundGroup, s.Parent = name, id, 0, music, group
 			s.Looped = LOOPED[name] == true
+ if name:match("^pursuit") then s.PlaybackSpeed=1.055 end
 			self.sounds[name] = s
 		end
 	end
@@ -185,18 +193,20 @@ end
 -- the caller; the voice is Roblox's own text to speech and is allowed to be missing.
 function Score:Radio(line: string, voice: string?, volume: number?)
 	self:Hit("radio_on", 0.5)
-	self:Loop("radio_bed", 0.09, 0.05)
-	local seconds = 1.1 + #line * 0.058
-	fade(self.music, 0.25, { Volume = MUSIC * 0.7 }) -- the band makes room for the voice
+	self:Loop("radio_bed", 0.055, 0.05)
+	local token={}
+ self.dispatch=token
+ local seconds = 1.1 + #line * 0.058
+	fade(self.music, 0.25, { Volume = MUSIC * 0.49 }) -- the band makes room for the voice
 	task.spawn(function()
 		pcall(function()
 			if not self.voice then
 				local output = Instance.new("AudioDeviceOutput")
 				output.Player, output.Parent = Players.LocalPlayer, self.group
 				local filter = Instance.new("AudioEqualizer")
-				filter.LowGain, filter.MidGain, filter.HighGain, filter.Parent = -32, 8, -14, output
+				filter.LowGain, filter.MidGain, filter.HighGain, filter.Parent = -18, 5, -7, output
 				local dirt = Instance.new("AudioDistortion")
-				dirt.Level, dirt.Parent = 0.55, output
+				dirt.Level, dirt.Parent = 0.19, output
 				local function wire(a: Instance, b: Instance)
 					local w = Instance.new("Wire")
 					w.SourceInstance, w.TargetInstance, w.Parent = a, b, output
@@ -220,9 +230,10 @@ function Score:Radio(line: string, voice: string?, volume: number?)
 		end)
 	end)
 	task.delay(seconds, function()
-		if self.alive then
+		if self.alive and self.dispatch==token then
+ self.dispatch=nil
 			self:Loop("radio_bed", 0, 0.08)
-			fade(self.music, 0.9, { Volume = MUSIC })
+			if not self.room then fade(self.music, .72, {Volume=MUSIC}) end
 			self:Hit("radio_off", 0.45)
 		end
 	end)
@@ -231,12 +242,13 @@ end
 
 -- Room for a voice: the music steps back while it speaks.
 function Score:Room(seconds: number, left: number?)
-	fade(self.music, 0.28, { Volume = MUSIC * (left or 0.5) })
+	fade(self.music, 0.28, { Volume = MUSIC * math.min(left or .5,if self.dispatch then .49 else 1) })
 	local mine = {}
 	self.room = mine
 	task.delay(seconds, function()
 		if self.alive and self.room == mine then
-			fade(self.music, 1.1, { Volume = MUSIC })
+			self.room=nil
+ if not self.dispatch then fade(self.music,.8,{Volume=MUSIC}) end
 		end
 	end)
 end

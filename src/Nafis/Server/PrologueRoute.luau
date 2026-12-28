@@ -28,7 +28,8 @@ local function build(): any
 		add(Highway.Origin + Highway.GetRight() * x + Highway.Direction * a)
 	end
 	-- The exit ramp's own line (tools/roblox/BuildInterchanges: a lead along the lane, then a
-	-- 445-stud right turn whose heading eases through 90 degrees, ending 15 short of the bridge).
+	-- 445-stud right turn whose heading eases through 90 degrees, ending 13 short of the bridge).
+	-- 2026-12-26 (Abdur's OK): the ramps now slide out from lateral 12 to 58.5 over 460 studs.
 	local turn, ta, tl = {}, 0, 0
 	for i = 0, 444 do
 		local u = (i + 0.5) / 445
@@ -39,22 +40,24 @@ local function build(): any
 			table.insert(turn, { ta, tl })
 		end
 	end
-	local lead, turnFrom = 300 - tl, EXIT - 15 - ta
+	local lead, turnFrom = 58.5, EXIT - 13 - ta
 	for a = Route.Start, EXIT - 1350, STEP do
 		add(Highway.Point(a, 0))
 	end
 	marksAt.exit = #raw
 	for a = EXIT - 1350 + STEP, turnFrom, STEP do
-		local k = math.clamp((a - (EXIT - 1350)) / 420, 0, 1)
-		add(Highway.Point(a, lead * k * k * (3 - 2 * k)))
+		local j = math.clamp((a - (EXIT - 1350)) / 350, 0, 1) -- into the right-hand lane
+		local k = math.clamp((a - (EXIT - 1000)) / 460, 0, 1) -- and out with the ramp
+		add(Highway.Point(a, 12 * j * j * (3 - 2 * j) + (lead - 12) * k * k * (3 - 2 * k)))
 	end
 	marksAt.turn = #raw
 	for _, q in turn do
 		add(Highway.Point(turnFrom + q[1], lead + q[2]))
 	end
 	local apexA = Highway.StraightLength + Highway.CurveRadius
-	for d = 312, 480, STEP do
-		plan(CENTRE_X - 15 * (1 - (d - 312) / 168), apexA - d)
+	local side = 13 * (1 - 328 / Highway.CurveRadius) -- those 13 along the curve, this far inside it
+	for d = 336, 480, STEP do
+		plan(CENTRE_X - side * (1 - (d - 336) / 144), apexA - d)
 	end
 	for a = apexA - 488, apexA - 1000, -STEP do
 		plan(CENTRE_X, a)

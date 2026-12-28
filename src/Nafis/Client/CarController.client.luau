@@ -778,7 +778,7 @@ local function sceneCarOf(part: BasePart): Model?
 	end
 	return nil
 end
-local BLAST_SPEED = Units.MphToStudsPerSecond(55) -- as NitroDemolition
+local BLAST_SPEED = -1 -- active nitro also clears NPCs when starting against a blockade
 local function blasting(current: Active, model: Model?): boolean
 	if not model or current.wreckedAt or current.car:GetAttribute("NitroActive") ~= true then
 		return false
@@ -787,7 +787,7 @@ local function blasting(current: Active, model: Model?): boolean
 		return false -- other players' cars are never scenery
 	end
 	local body = current.body
-	return body.AssemblyLinearVelocity:Dot(body.CFrame.LookVector) >= BLAST_SPEED
+	return (model:HasTag(Contract.Tags.TrafficCar) or model:HasTag("PoliceCar")) and body.AssemblyLinearVelocity:Dot(body.CFrame.LookVector) >= BLAST_SPEED
 end
 
 local function crash(current: Active, hit: BasePart, _keep: number, impactMph: number?)

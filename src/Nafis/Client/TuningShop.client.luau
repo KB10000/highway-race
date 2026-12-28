@@ -7,7 +7,7 @@
 --   ENGINE       induction kits (supercharger / single turbo / twin turbo, stages 1-4) + engine parts
 --   DRIVETRAIN   gearing (short / long / close-ratio) + clutch, gearbox, final drive, diff
 --   CHASSIS      tyres, suspension, brakes, weight, nitrous
---   LOOKS        underglow and headlight LEDs, rim colour, window tint, interior colour
+--   LOOKS        underglow and headlight LEDs, brake light colour, rim colour, window tint, interior colour
 --   EXHAUST      3D view of your car's real exhaust layout: a highlight box on every downpipe /
 --                header, cat, resonator and muffler. Pick one, preview each option's sound
 --                (REV IT), buy it. V10 / V12 cars get the one full-system package.
@@ -24,6 +24,7 @@ local Contract = require(ReplicatedStorage.Shared.Contract)
 local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
 local Rigs = require(ReplicatedStorage.Nafis:WaitForChild("Rigs"))
 local Tuning = require(ReplicatedStorage.Nafis.Tuning)
+local BrakeColour = require(ReplicatedStorage.Abdur:WaitForChild("BrakeColour"))
 
 local player = Players.LocalPlayer
 local remote = ReplicatedStorage.Nafis:WaitForChild("Remotes"):WaitForChild("Nafis_Tuning") :: RemoteFunction
@@ -429,6 +430,9 @@ local function clearPreview(restore: boolean)
 		end
 	end
 	table.clear(previewColours)
+	if car then
+		car:SetAttribute("PreviewBrakeLights", nil)
+	end
 	if previewLight then
 		previewLight:Destroy()
 		previewLight = nil
@@ -468,6 +472,10 @@ local function showPreview(groupId: string, option: any)
 			light.Parent = root
 			previewLight = light
 		end
+		return
+	end
+	if groupId == "BrakeLights" then
+		car:SetAttribute("PreviewBrakeLights", option.Color or BrakeColour.Stock) -- lit while you look
 		return
 	end
 	if not PREVIEW_PARTS[groupId] then
@@ -694,6 +702,7 @@ local VIEWS = {
 	DYNO = { yaw = 70, pitch = 8, dist = 1.2, focusY = 0, focusZ = 0 },
 	SOUND = { yaw = 20, pitch = 6, dist = 1.0, focusY = -0.1, focusZ = 0.3 },
 }
+local REAR_VIEW = { yaw = 24, pitch = 9, dist = 0.85, focusY = 0, focusZ = 0.25 } -- picking brake lights
 -- Drive-in cutscene: on open the camera sweeps half way round the car from high and wide, then
 -- settles on the tab view; the menu fades in when it lands (Nafis 2026-11-24).
 local CUTSCENE_SECS = 2.2
@@ -709,7 +718,8 @@ local function setCamera(on: boolean)
 	end
 	-- Each tab has its own angle; the player's own dragging and zooming goes on top of it.
 	orbit:Start(function()
-		return car, VIEWS[tab] or VIEWS.DYNO, 1 - cutsceneProgress()
+		local rear = preview ~= nil and preview.group == "BrakeLights"
+		return car, if rear then REAR_VIEW else VIEWS[tab] or VIEWS.DYNO, 1 - cutsceneProgress()
 	end)
 end
 
@@ -1471,7 +1481,7 @@ local function renderLooks()
 			make("UICorner", { CornerRadius = UDim.new(0, 6), Parent = swatch })
 			local previewing = current ~= nil and current.group == group.Id and current.option.Id == option.Id
 			if option.Fitted then
-				make("UIStroke", { Color = C.Fitted, Thickness = 2, Parent = swatch })
+				make("UIStroke", { Color = C.Fitted, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = swatch })
 				-- tapping the fitted one drops a preview of this group
 				swatch.Activated:Connect(function()
 					if current and current.group == group.Id then
@@ -1481,7 +1491,7 @@ local function renderLooks()
 				end)
 			else
 				if previewing then
-					make("UIStroke", { Color = C.Accent, Thickness = 3, Parent = swatch })
+					make("UIStroke", { Color = C.Accent, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = swatch })
 				end
 				swatch.Activated:Connect(function()
 					showPreview(group.Id, option)

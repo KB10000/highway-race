@@ -20,6 +20,7 @@ local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
 local CarPhysicsMath = require(ReplicatedStorage.Nafis.CarPhysicsMath)
 local Rigs = require(ReplicatedStorage.Nafis:WaitForChild("Rigs"))
 local RigMath = require(ReplicatedStorage.Nafis.Rigs:WaitForChild("RigMath"))
+local BrakeColour = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("BrakeColour")) :: any
 local Parts = script.Parent:WaitForChild("Rig")
 local RigLights = require(Parts:WaitForChild("RigLights")) :: any
 local RigCluster = require(Parts:WaitForChild("RigCluster")) :: any
@@ -233,6 +234,11 @@ local function build(car: Instance)
 	table.insert(state.connections, car:GetAttributeChangedSignal("CosHeadlights"):Connect(function()
 		state.lights:Recolour()
 	end))
+	for _, connection in BrakeColour.Changed(car, function()
+		state.lights:Recolour()
+	end) do
+		table.insert(state.connections, connection)
+	end
 	-- A mirror knocked off: let go of it, or it would hang in the air beside the car.
 	table.insert(state.connections, car.ChildRemoved:Connect(function(part)
 		local m = state.members[part]
@@ -361,10 +367,14 @@ local function lamps(state: State, mine: boolean, distance: number)
 	local car, lights = state.car, state.lights
 	local ok = car:GetAttribute("LightsBroken") ~= true and car:GetAttribute(Contract.Attributes.Wrecked) ~= true
 	local on = ok and car:GetAttribute("EngineOff") ~= true and car:GetAttribute("Parked") ~= true
-	local night = Lighting:GetAttribute("IsNight") == true
+	-- LampsOn: fog, rain or the tunnel by day (Abdur/Client/CarLamps).
+	local night = Lighting:GetAttribute("IsNight") == true or car:GetAttribute("LampsOn") == true
 	local braking = car:GetAttribute("Braking")
 	if braking == nil then
 		braking = state.accel < -22 and state.forward > 3 -- other players' pedals aren't sent
+	end
+	if BrakeColour.Previewing(car) then
+		braking = true -- choosing a brake light colour in the tuning shop
 	end
 	local signal = tonumber(car:GetAttribute("RigSignal")) or 0
 	local wrecked = car:GetAttribute(Contract.Attributes.Wrecked) == true and car:GetAttribute("LightsBroken") ~= true

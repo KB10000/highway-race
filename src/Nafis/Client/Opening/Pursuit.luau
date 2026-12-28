@@ -6,10 +6,15 @@
 local CityLights = require(script.Parent:WaitForChild("CityLights")) :: any
 local Move = require(script.Parent:WaitForChild("Move")) :: any
 
+local Shared=game:GetService("ReplicatedStorage"):WaitForChild("Abdur")
+local Config=require(Shared:WaitForChild("Config")) :: any
+local P=Config.Police
+local PoliceMath=require(Shared:WaitForChild("PoliceMath")) :: any
+local Scores=require(Shared:WaitForChild("ScoreMath")) :: any
 local Pursuit = {}
 
 local RED = Color3.fromRGB(255, 60, 50)
-local PATIENCE = 330 -- seconds: however slowly it goes, it ends
+local PATIENCE = 900 -- seconds: however slowly it goes, it ends
 
 function Pursuit.Run(ctx: any): any
 	local world, screen, score, hook, where, body = ctx.world, ctx.screen, ctx.score, ctx.hook, ctx.where, ctx.body
@@ -26,7 +31,33 @@ function Pursuit.Run(ctx: any): any
 	end)
 
 	local over: string? = nil
-	local opened = os.clock()
+ local wanted=P.StarHeat[3]
+ local run=Scores.newRun()
+ local drift=Scores.newDrift()
+ local lastDown:number?=nil
+ local streak=0
+ local lastHeat,reckless=0,0
+ local threats,clearThreats=require(script.Parent:WaitForChild("Threats")).start(ctx,P)
+ local five,unseen=0,0
+ ctx.stars=3
+ local function setCount()
+  local count=PoliceMath.cruiserCount(P,ctx.stars)+(if PoliceMath.hasInterceptor(P,ctx.stars) then 1 else 0)
+  while #ctx.cops>count do world:Remove(table.remove(ctx.cops)) end
+  for i=1,count do
+ local kind=if i>P.CruisersPerStar[ctx.stars] then "PoliceInterceptor" elseif i==3 and ctx.stars>=7 then "ArmyTruck" elseif i==1 and ctx.stars>=6 then "SwatVan" elseif i%2==0 and ctx.stars>=P.SuvFromStars then "PoliceSUV" else "Police"
+ local c=ctx.cops[i]
+ if not c then ctx.addCop(155+i*12,kind) break end
+ if c.kind~=kind then
+  local distance=math.max(150,where.s-c.s)
+  world:Remove(table.remove(ctx.cops,i))
+  local replacement=ctx.addCop(distance,kind)
+  if replacement then table.remove(ctx.cops) table.insert(ctx.cops,i,replacement) end
+  break
+ end
+ end
+ end
+ setCount()
+	local opened = ctx.now()
 	local health, grace = 1, opened + 2.5
 	local player = game:GetService("Players").LocalPlayer
 	local testing = game:GetService("RunService"):IsStudio() -- tests: DevHealth to start with, DevSafe = no damage
@@ -36,15 +67,18 @@ function Pursuit.Run(ctx: any): any
 	hook.onHit = function(mph: number): string?
 		if over then
 			return nil
-		elseif os.clock() < grace or testing and player:GetAttribute("DevSafe") then
+		elseif ctx.now() < grace or testing and player:GetAttribute("DevSafe") then
 			return "ignore"
 		end
-		ctx.lens:Kick(0.9)
+		Scores.crash(run)
+ Scores.loseDrift(drift)
+ wanted+=P.HeatPerCrash.TrafficCar
+ ctx.lens:Kick(0.9)
 		-- The first three quarters of a minute forgive: one bad crash there hurts, it does not end the only chase a
 		-- new player gets after a few seconds.
-		local early = os.clock() - opened < 45
+		local early = ctx.now() - opened < 45
 		health -= if early then math.min(0.1 + mph / 170, 0.3) else 0.1 + mph / 170
-		grace = os.clock() + (if early then 1.6 else 0.9)
+		grace = ctx.now() + (if early then 1.6 else 0.9)
 		if (mph >= 56 and not early) or health <= 0 then
 			over = "wreck"
 			return "wreck"
@@ -58,7 +92,7 @@ function Pursuit.Run(ctx: any): any
 		if over or testing and player:GetAttribute("DevSafe") then
 			return
 		end
-		health -= (if kind == "Bump" then 0.012 elseif kind == "Slam" then 0.018 else 0.024) * (if os.clock() - opened < 45 then 0.4 else 1)
+		health -= (if kind == "Bump" then 0.012 elseif kind == "Slam" then 0.018 else 0.024) * (if ctx.now() - opened < 45 then 0.4 else 1)
 		if ctx.driver then
 			ctx.driver:Do(if kind == "Bump" then "brace" else "flinch", side, 1)
 		end
@@ -75,6 +109,15 @@ function Pursuit.Run(ctx: any): any
 		score:Hit("impact", if by == "nitro" then 0.75 else 0.45, 1.25)
 		if by == "nitro" or car.police then
 			downed += 1
+ if car.police then
+ wanted+=P.HeatPerCopTakedown
+ local count,mult=Scores.takedownChain(Config.Scoring,lastDown,streak,ctx.now())
+ streak,lastDown=count,ctx.now()
+ local agency=({PoliceInterceptor="Interceptor",SwatVan="Swat",ArmyTruck="Army"})[car.kind] or "State"
+ local bonus=math.floor(Config.Scoring.TakedownPoints[agency]*mult/10+.5)*10
+ Scores.addBonus(Config.Scoring,run,ctx.now()-opened,bonus)
+ ctx.rewardNitro(Config.Scoring.NitroPerTakedown)
+ elseif by=="nitro" then Scores.addBonus(Config.Scoring,run,ctx.now()-opened,Config.Scoring.DemolitionPoints) end
 			screen:Call(if car.police then "POLICE DOWN" else "BLASTED", if by == "nitro" then Color3.fromRGB(90, 170, 255) else nil)
 		end
 	end
@@ -88,14 +131,16 @@ function Pursuit.Run(ctx: any): any
 		{ 96, "Close it up. Close it up.", "2" }, { 118, "Do not lose him.", "3" },
 	}
 	local nextLine = 1
-	local began, startS = os.clock(), where.s
+	local began, startS = ctx.now(), where.s
 	local nextRow, nextBlock = where.s + 640, where.s + 9000
 	local openLane = 2
 	local M = world.marks
 	local clean, lit = false, false
 	local exited, slid = where.s > M.exit, where.s > M.drift
 	local points, chain, chainUntil, boxed, slowFor = 0, 0, 0, 0, 0
-	local heli: any = nil
+	local heli: any = ctx.practiceAir
+ ctx.practiceAir=nil
+ if heli then score:Loop("heli",.5,1.5) end
 	local heliAt: Vector3? = nil
 	local spikesAt: number? = nil
 	local blockAt = -1e6
@@ -107,9 +152,20 @@ function Pursuit.Run(ctx: any): any
 	end
 	ctx.clouds(false) -- a sixth of the frame, and nobody driving looks up
 	while ctx.alive() and not over do
-		local dt = task.wait()
-		local t = os.clock() - began
-		local heat = math.clamp(t / 110, 0, 1)
+		local dt = ctx.step()
+		local t = ctx.now() - began
+ if testing then world.folder:SetAttribute("ExitS",M.exit) world.folder:SetAttribute("PlazaS",M.plaza) end
+		if body.AssemblyLinearVelocity.Magnitude/STUDS>P.SpeedingMph then wanted+=dt*P.HeatPerSecondSpeeding end
+ if ctx.stars>=5 then five+=dt end
+ if wanted>lastHeat then reckless=t+P.RecklessWindow lastHeat=wanted end
+ local stars=math.min(PoliceMath.starsForHeat(P,wanted),if five<P.LateStarsAfter then 5 else P.MaxStars)
+ if testing and typeof(player:GetAttribute("DevChaseStars"))=="number" then stars=math.clamp(math.floor(player:GetAttribute("DevChaseStars")),3,P.MaxStars) end
+ if stars~=ctx.stars then
+  screen:Call(if stars==6 then "SWAT" elseif stars==7 then "ARMY" else tostring(stars).." STARS",RED)
+  if stars==P.RoadblockFromStars then nextBlock=where.s+1400 end
+  ctx.stars=stars
+ end
+ local heat=(stars-3)/(P.MaxStars-3)
 		ctx.heat = heat
 		if t > PATIENCE + 75 or math.abs((body.Position - world:At(where.s, where.x, 0).Position).Y) > 60 then
 			break -- whatever went wrong, the story goes on
@@ -118,17 +174,36 @@ function Pursuit.Run(ctx: any): any
 		local onward = body.AssemblyLinearVelocity:Dot(world:Dir(where.s)) -- backing up is not getting away
 
 		-------------------------------------------------------------- the road ahead
-		while nextRow < where.s + 1250 and not spikesAt and nextRow < M.plaza - 520 do
+		local v=body.CFrame:VectorToObjectSpace(body.AssemblyLinearVelocity)
+ local done,driftPts=Scores.stepDrift(Config.Scoring,drift,dt,t,Vector2.new(v.X,v.Z).Magnitude/STUDS,Scores.slipAngle(v.X,-v.Z))
+ if done and driftPts>0 then
+  local earned=Scores.applyHeat(Config.Scoring,driftPts,stars)
+  Scores.addDrift(Config.Scoring,run,t,earned)
+  ctx.rewardNitro(math.min(.35,driftPts*Config.Scoring.NitroPerDriftPoint))
+  screen:Call("DRIFT   +"..tostring(earned),ctx.accent)
+ end
+ -- A long reverse can leave the entire formation ahead of the driver.
+ if onward<0 and nextRow>where.s+2150 and not slid then
+  world:Clear(true)
+  nextRow=where.s+1150
+  nextBlock=nextRow+2000
+ end
+ for i,cop in ctx.cops do
+  if cop.s>where.s+420 and onward<=0 then
+   world:Set(cop,where.s-155-i*30,if i%2==0 then 7 else -7,0)
+  end
+ end
+ while nextRow < where.s + 1250 and not spikesAt and nextRow < M.plaza - 520 do
 			if not world:Open(nextRow) or not world:Open(nextRow + 130) then
 				nextRow += 60
 				continue
 			end
 			local at = world:Lanes(nextRow)
 			openLane = math.clamp(openLane + rng:NextInteger(-1, 1), 1, #at)
-			if nextRow > nextBlock and #at == 4 then
+			if stars>=P.RoadblockFromStars and nextRow > nextBlock and #at == 4 then
 				world:Block(nextRow + 120, openLane)
 				blockAt = nextRow + 120
-				nextBlock = nextRow + rng:NextNumber(5200, 7000) - 2200 * heat
+				nextBlock = nextRow + math.max(speed,130)*P.RoadblockInterval
 				nextRow += 420
 				continue
 			end
@@ -161,26 +236,30 @@ function Pursuit.Run(ctx: any): any
 		end
 
 		-------------------------------------------------------------- police
-		if #ctx.cops < 4 + math.floor(heat * 2.99) then
-			ctx.addCop(170)
-		end
+		setCount()
 		-- Slow, and they stop following: one each side, one across the nose.
 		slowFor = if onward < 62 * STUDS then slowFor + dt else math.max(slowFor - dt * 3, 0)
 		ctx.box(slowFor > (if t < 45 then 2.4 else 0.9) and not clean)
 		if not clean then
-			ctx.copGap(48 - 20 * heat)
+			ctx.copGap(62 - 28 * heat)
 		end
-		if nextBlock > where.s + 8000 and t > 26 then
-			nextBlock = where.s + 1300
-		end
-		if t > 44 and not heli then
+		if threats(t,dt,stars,blockAt)=="spikes" then
+ over="spikes"
+ score:Hit("impact",.85)
+ ctx.lens:Kick(1)
+ screen:Call("SPIKED",RED)
+ hook.limit=38*STUDS
+ ctx.wait(P.SpikeBustGrace)
+ break
+ end
+		if stars>=P.HelicopterFromStars and not heli then
 			heli = world:Helicopter()
 			if heli then
 				score:Loop("heli", 0.55, 2.5)
 			end
 		end
 		if heli then
-			local a = os.clock() * 0.35
+			local a = ctx.now() * 0.35
 			local want = world:At(where.s - 40 + 26 * math.sin(a), where.x * 0.3 + 34 * math.cos(a * 0.7), 74 + 6 * math.sin(a * 1.3)).Position
 			heliAt = if heliAt then heliAt:Lerp(want, math.min(dt * 2.2, 1)) else want
 			local aim = world:At(where.s + 6 + 5 * math.sin(a * 2.1), where.x + 4 * math.sin(a * 1.7), 0).Position
@@ -192,17 +271,21 @@ function Pursuit.Run(ctx: any): any
 			nextLine += 1
 		end
 		-- A clean run through downtown: they lose him. (He will find out what that is worth.)
-		if not clean and where.s > M.plaza - 3000 and health > 0.72 and t < PATIENCE then
+		if not clean and where.s > M.plaza - 3000 and health > 0.48 and t < PATIENCE then
 			clean = true
 			ctx.copGap(520)
 			ctx.say("I've lost visual. Where did he go?", "3")
 			screen:Call("YOU LOST THEM", Color3.fromRGB(70, 255, 150))
 			score:Hit("good", 0.9)
 		elseif clean and where.s > M.plaza - 1150 then
-			over = "lost"
+			over = "escaped"
 			break
 		end
-		if not clean and (where.s > M.plaza - 1500 or t > PATIENCE) and not spikesAt then
+		if not clean and (where.s > M.plaza - 1500 or t>PATIENCE) and stars<P.SpikeFromStars then
+ over=if unseen>2 then "escaped" else "lost"
+ break
+ end
+ if not clean and (where.s > M.plaza - 1500 or t > PATIENCE) and not spikesAt then
 			spikesAt = if t > PATIENCE and world:Open(where.s + 1100) then where.s + 1100 else M.plaza - 240
 			ctx.say("Spikes are out at the plaza. Everybody back off.", "4")
 			ctx.spikes(spikesAt)
@@ -213,10 +296,10 @@ function Pursuit.Run(ctx: any): any
 			screen:Call("SPIKES", RED)
 			hook.limit = 38 * STUDS -- four bursts; the wheel is still theirs, the speed is not
 			over = "spikes"
-			local until_ = os.clock() + 3.2
-			while ctx.alive() and os.clock() < until_ do
+			local until_ = ctx.now() + 3.2
+			while ctx.alive() and ctx.now() < until_ do
 				ctx.box(true)
-				task.wait()
+				ctx.step()
 			end
 		end
 
@@ -230,6 +313,7 @@ function Pursuit.Run(ctx: any): any
 		-------------------------------------------------------------- off the beltway, and into the city
 		if not exited and where.s > M.exit then
 			exited = true
+ clearThreats()
 			world:Clear(true)
 			ctx.box(false)
 			ctx.say("He's taking the exit. He's heading for the city!", "3")
@@ -250,9 +334,10 @@ function Pursuit.Run(ctx: any): any
 				},
 			})
 			nextRow, nextBlock = M.down + 700, M.down + 4200
-			grace = os.clock() + 2
+			grace = ctx.now() + 2
 		elseif not slid and where.s > M.drift then
 			slid = true
+ clearThreats()
 			world:Clear(true)
 			ctx.box(false)
 			ctx.say("He's going downtown. Lock it down!", "2")
@@ -288,7 +373,7 @@ function Pursuit.Run(ctx: any): any
 			})
 			smoke(false)
 			nextRow, nextBlock = M.avenue + 480, math.huge
-			grace = os.clock() + 2
+			grace = ctx.now() + 2
 			ctx.say("All units, the plaza. He goes no further.", "3")
 		end
 
@@ -297,16 +382,25 @@ function Pursuit.Run(ctx: any): any
 			if not c.police and not c.passed and where.s > c.s then
 				c.passed = true
 				local gap = math.abs(where.x - c.x) - ctx.half[c.kind] - 3
-				if gap < 6 and speed > 60 * STUDS then
-					chain = if os.clock() < chainUntil then chain + 1 else 1
-					chainUntil = os.clock() + 4
-					points += math.floor(100 * chain * (1.7 - gap / 6))
+				if gap >= -.25 and gap <= 8 and speed > Config.Scoring.MinMph * STUDS then
+					chain = if ctx.now() < chainUntil then chain + 1 else 1
+					chainUntil = ctx.now() + Config.Scoring.ComboWindow
+					local side=math.sign(where.x-c.x)
+ local split=Scores.isLaneSplit(Config.Scoring,run,t,side,c)
+ local raw=Scores.nearMissPoints(Config.Scoring,speed/STUDS,math.max(gap,0),{laneSplit=split})
+ local gain=Scores.applyHeat(Config.Scoring,raw,stars)
+ Scores.addNearMiss(Config.Scoring,run,t,gain,side,c)
+ wanted+=raw*P.HeatPerNearMissPoint
+ ctx.rewardNitro(Config.Scoring.NitroPerNearMiss or .06)
 					score:Hit("whoosh_fast", 0.9, 1 + math.min(chain, 8) * 0.03)
 					screen:Call((if gap < 2 then "PAINT SCRATCHER" elseif gap < 4 then "CLOSE CALL" else "CLOSE") .. (if chain > 1 then `  x{chain}` else ""), if gap < 2 then ctx.accent else nil)
 				end
 			end
 		end
-		screen:Clock(string.format("%d:%02d", t // 60, math.floor(t % 60)))
+		if Scores.comboExpired(run,t) then Scores.cashInCombo(Config.Scoring,run) end
+ points=run.runScore+Scores.comboTotal(Config.Scoring,run.comboPoints,run.comboCount)
+ local row=string.rep("★",stars)..string.rep("☆",(if five<P.LateStarsAfter then 5 else P.MaxStars)-stars)
+ screen:Clock(string.format("%s    %d:%02d    %d PTS",row,t // 60,math.floor(t%60),points))
 
 		-------------------------------------------------------------- music follows the fear
 		if math.floor(t * 2) ~= math.floor((t - dt) * 2) then
@@ -332,17 +426,22 @@ function Pursuit.Run(ctx: any): any
 		-------------------------------------------------------------- boxed in
 		local near = false
 		for _, cop in ctx.cops do
-			near = near or math.abs(where.s - cop.s) < 34
+			near = near or Vector2.new(where.s-cop.s,where.x-cop.x).Magnitude<P.BustDistance
 		end
 		-- Not in the first half minute (see onHit), unless they simply will not drive on: backing away
 		-- faster than the police follow used to end off the start of the road, falling, for ever.
-		if onward < 26 * STUDS and (near and t > 32 or slowFor > 7) then
+		local seen=false
+ for _,cop in ctx.cops do if math.abs(where.s-cop.s)<P.SightDistance*(if t<reckless then P.RecklessSightFactor else 1) then seen=true break end end
+ unseen=if seen or onward<=0 then 0 else unseen+dt*(if t<reckless then P.RecklessEscapeRate else 1)
+ if unseen>0 then screen:Clock(string.format("%s   LOSING COPS   %d%%    %d PTS",row,math.min(100,math.floor(100*unseen/PoliceMath.escapeTime(P,stars))),points)) end
+ if unseen>=PoliceMath.escapeTime(P,stars) and not clean then over="escaped" break end
+ if onward < P.BustMph * STUDS and near then
 			boxed += dt
 			if boxed > 0.5 and boxed - dt <= 0.5 then
 				screen:Call("BOXED IN", RED)
 				ctx.say("Move in. Move in!", "3")
 			end
-			if boxed > 2.4 then
+			if boxed > P.BustTime then
 				over = "boxed"
 			end
 		else
@@ -352,11 +451,15 @@ function Pursuit.Run(ctx: any): any
 	if not over and ctx.alive() then
 		over = "boxed"
 	end
-	ctx.hunting = false
+	clearThreats()
+ ctx.hunting = false
 	if testing then
+ player:SetAttribute("TestPoints",points)
+ player:SetAttribute("TestExited",exited)
+ player:SetAttribute("TestSlid",slid)
 		player:SetAttribute("PrologueHow", `{over} {math.floor(health * 100)}% s{math.floor(where.s)}`)
 	end
-	return { how = over or "left", seconds = os.clock() - began, miles = (where.s - startS) * 0.28 / 1609, points = points, heli = heli }
+	return { how = over or "left", seconds = ctx.now() - began, miles = (where.s - startS) * 0.28 / 1609, points = points, heli = heli }
 end
 
 return Pursuit

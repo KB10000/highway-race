@@ -1,10 +1,19 @@
 --!strict
 -- Every lamp of a rigged car, each on its own (data: rig.Lamps / rig.Beams). Neon hides behind a
 -- texture, so a lit lamp puts its SurfaceAppearance aside and an unlit one gets it back.
+local BrakeColour = require(game:GetService("ReplicatedStorage"):WaitForChild("Abdur"):WaitForChild("BrakeColour")) :: any
+
 local M = {}
 M.__index = M
 
 local BLINK = 0.36 -- seconds on, then off
+
+-- Tail and brake light colour from the tuning shop (nil = the rig's own red).
+local REAR = { Running = 0.25, Brake = 0, Brake3 = 0 } -- how much darker than the bought colour
+local function rearColour(car: Model, name: string): Color3?
+	local own = REAR[name] and BrakeColour.Of(car)
+	return own and own:Lerp(Color3.new(), REAR[name])
+end
 
 function M.blink(t: number): boolean
 	return t % (BLINK * 2) < BLINK
@@ -40,7 +49,7 @@ function M:Beams(holder: BasePart?, shadows: boolean)
 			a.Parent = holder
 			local s = Instance.new("SpotLight")
 			s.Face = Enum.NormalId.Front
-			s.Range, s.Angle, s.Brightness, s.Color = b.Range, b.Angle, b.Brightness, b.Colour
+			s.Range, s.Angle, s.Brightness, s.Color = b.Range, b.Angle, b.Brightness, rearColour(self.Car, name) or b.Colour
 			s.Shadows = shadows and b.Shadows == true
 			s.Enabled = self.Lit[name] == true
 			s.Parent = a
@@ -58,6 +67,7 @@ function M:Set(name: string, on: boolean)
 	-- Headlight colour from the tuning shop.
 	local own = self.Car:GetAttribute("CosHeadlights")
 	local looks = self.Rig.Looks and self.Rig.Looks.Headlights or {}
+	local rear = rearColour(self.Car, name)
 	for _, partName in lamp.Parts do
 		local p = self.Car:FindFirstChild(partName)
 		if p and p:IsA("BasePart") then
@@ -70,10 +80,12 @@ function M:Set(name: string, on: boolean)
 				look.Skin.Parent = if on then nil else p
 			end
 			p.Material = if on then Enum.Material.Neon else look.Material
-			p.Color = if on then (if typeof(own) == "Color3" and table.find(looks, partName) then own else lamp.Colour) else look.Colour
+			p.Color = if on then (if typeof(own) == "Color3" and table.find(looks, partName) then own else rear or lamp.Colour) else look.Colour
 		end
 	end
+	local beam = self.Rig.Beams[name]
 	for _, s in self.Spots[name] or {} do
+		s.Color = rear or beam.Colour
 		s.Enabled = on
 	end
 	self:Lens()

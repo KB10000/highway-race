@@ -55,6 +55,48 @@ Contract.Implement("AddNitro", function(player: Player, amount: number)
 	end
 end)
 
+-- The normal demolition system sweeps ahead above 55 mph. Cover close
+-- contact while accelerating out of a jam, using its existing wreck handler.
+local Units=Contract.Units
+local lowSpeedLimit=Units.MphToStudsPerSecond(55)
+local demolish:any=nil
+task.defer(function()
+ local folder=game.ServerScriptService:FindFirstChild("Abdur")
+ local module=folder and folder:FindFirstChild("NitroDemolition")
+ if module and module:IsA("ModuleScript") then
+  demolish=(require(module)::any).Demolish
+ end
+end)
+local function lowSpeedBlast(player:Player,car:Model)
+ local body=car.PrimaryPart
+ local seat=car:FindFirstChildOfClass("VehicleSeat")
+ if not demolish or not body or not seat or not seat.Occupant or seat.Occupant.Parent~=player.Character then return end
+ local speed=body.AssemblyLinearVelocity:Dot(body.CFrame.LookVector)
+ if speed>=lowSpeedLimit or speed< -1 then return end
+ local overlap=OverlapParams.new()
+ overlap.FilterType=Enum.RaycastFilterType.Exclude
+ overlap.FilterDescendantsInstances={car}
+ local look=math.clamp(speed*.12,0,11)
+ local area=body.Size+Vector3.new(.2,1.8,look+.6)
+ local checked:{[Model]:boolean}={}
+ for _,part in workspace:GetPartBoundsInBox(body.CFrame*CFrame.new(0,0,-look/2),area,overlap) do
+  local object:Instance?=part.Parent
+  while object and object~=workspace do
+   if object:IsA("Model") then
+    if checked[object] or object:HasTag(Contract.Tags.PlayerCar) or object:HasTag("LoanerCar") then break end
+    if object:HasTag(Contract.Tags.TrafficCar) or object:HasTag("PoliceCar") then
+     checked[object]=true
+     if not object:GetAttribute("Demolished") and not object:GetAttribute(Contract.Attributes.Wrecked) then
+      demolish(player,body,object)
+     end
+     break
+    end
+   end
+   object=object.Parent
+  end
+ end
+end
+
 local elapsed = 0
 RunService.Heartbeat:Connect(function(dt)
 	elapsed += dt
@@ -75,6 +117,7 @@ RunService.Heartbeat:Connect(function(dt)
 		local wrecked = car:GetAttribute(Contract.Attributes.Wrecked)
 		if burning[player] and tank > 0 and not wrecked then
 			setNitro(car, tank - DRAIN * step)
+ if tank>.01 then lowSpeedBlast(player,car) end
 		else
 			setNitro(car, tank + REFILL * upgradeBonus(car) * step)
 		end

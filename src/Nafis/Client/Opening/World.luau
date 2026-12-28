@@ -181,6 +181,9 @@ local function rooted(model: Model, road: CFrame): (BasePart, CFrame, BasePart?,
 			end
 		end
 		box.Anchored = true
+ -- One millimetre inset per edge at 0.28 m/stud. Applied once on build.
+ local inset=2*.001/.28
+ box.Size-=Vector3.new(inset,0,inset)
 		return root, road:ToObjectSpace(root.CFrame), box, road:ToObjectSpace(box.CFrame)
 	end
 	return root, road:ToObjectSpace(root.CFrame), nil, nil
@@ -189,12 +192,12 @@ end
 function World:Build(kind: string): Car?
 	local road = self:At(-4000, 0)
 	local model: Model
-	local police = kind == "Police"
+	local police=kind=="Police" or kind=="PoliceSUV" or kind=="PoliceInterceptor" or kind=="ArmyTruck" or kind=="SwatVan" or kind=="ArmyTank"
 	if police then
 		local assets = ReplicatedStorage:FindFirstChild("Assets")
 		local skin = assets and assets:FindFirstChild("Abdur")
 		skin = skin and skin:FindFirstChild("Vehicles")
-		skin = skin and (skin:FindFirstChild("PoliceInterceptor") or skin:FindFirstChild("PoliceCruiser"))
+		skin = skin and (skin:FindFirstChild(if kind=="Police" then "PoliceCruiser" else kind) or skin:FindFirstChild("PoliceCruiser"))
 		if not skin or not skin:IsA("Model") then
 			return nil
 		end
@@ -208,7 +211,7 @@ function World:Build(kind: string): Car?
 		for _, d in model:GetDescendants() do
 			if d:IsA("BasePart") and d ~= root then
 				d.CanCollide, d.CanTouch, d.CanQuery, d.Massless = false, false, false, true
-				if d.Name == "Body" or d.Name == "DoorSkins" then -- black on black is no car at all at night
+				if kind=="Police" and (d.Name == "Body" or d.Name == "DoorSkins") then -- black on black is no car at all at night
 					d.Color, d.Reflectance = if d.Name == "DoorSkins" then Color3.fromRGB(104, 107, 114) else Color3.fromRGB(26, 28, 36), 0.06
 				end
 				local weld = Instance.new("WeldConstraint")
@@ -275,7 +278,10 @@ function World:Add(kind: string, s: number, x: number, mph: number, tag: string?
 	if not car then
 		return nil
 	end
-	car.s, car.x, car.wantX, car.tag = s, x, x, tag
+	if car.police then
+ for _,p in car.model:GetDescendants() do if p:IsA("BasePart") then p.LocalTransparencyModifier=0 end end
+ end
+ car.s, car.x, car.wantX, car.tag = s, x, x, tag
 	car.v = Units.MphToStudsPerSecond(mph)
 	car.wantV, car.live, car.passed = car.v, true, false
 	car.model:SetAttribute("Speed", car.v)
@@ -371,7 +377,7 @@ end
 
 function World:Clear(keepPolice: boolean?)
 	for i = #self.cars, 1, -1 do
-		if not (keepPolice and self.cars[i].police) then
+		if not (keepPolice and self.cars[i].police and not self.cars[i].parked) then
 			self:Remove(self.cars[i])
 		end
 	end

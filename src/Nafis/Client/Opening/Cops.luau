@@ -15,7 +15,7 @@ local CarSounds = require(script.Parent.Parent:WaitForChild("CarSounds")) :: any
 local T = {
 	BoxEvery = { 14, 12, 10, 9, 8, 7, 6 }, FormTime = 7, SqueezeTime = 5, BoxBrake = 22, BoxMinSpeed = 40,
 	FormFrontGap = 15, FormSideGap = 4, FormRearGap = 8, TightFrontGap = 3, TightSideGap = 1, TightRearGap = 2, ReadyWithin = 9,
-	HoldClosing = 4, BumpClosing = 26, SlamExtra = 8, Attackers = { 1, 1, 1, 2, 2, 2, 2 }, BumpFromStars = 1, SlamFromStars = 2, PitFromStars = 4,
+	HoldClosing = 4, BumpClosing = 26, SlamExtra = 8, Attackers = { 1, 1, 1, 2, 2, 2, 2 }, BumpFromStars = 1, SlamFromStars = 2, PitFromStars = 3,
 }
 local PUSH = 22 -- studs/s a side slam or PIT comes in with
 local COP = { halfWidth = 3.75, halfLength = 10.3 }
@@ -73,7 +73,7 @@ function Cops.Step(self: any, dt: number)
 	local velocity = body.AssemblyLinearVelocity
 	local ps, px = velocity:Dot(dir), velocity:Dot(right)
 	local half = world:Half(where.s)
-	local hunting = ctx.hunting == true and not flying
+	local hunting = (ctx.hunting == true or ctx.practiceThreat == true) and not flying
 	local tactic = self.tactic
 	-- A car that is being spun round takes up more road than one going straight.
 	local look = body.CFrame.LookVector
@@ -107,7 +107,7 @@ function Cops.Step(self: any, dt: number)
 			end
 		end
 	end
-	local stars = math.clamp(math.floor(1.3 + (ctx.heat or 0) * 5), 1, 7)
+	local stars = ctx.stars or 3
 	-- A first chase has to be winnable long enough to become one: for the first three quarters of a minute
 	-- they hit less often and a block slows you down without stopping you.
 	local mercy = math.clamp(1 - (now - (self.began or now)) / 45, 0, 1)
@@ -215,7 +215,11 @@ function Cops.Step(self: any, dt: number)
 			wantV = 0
 		end
 		wantV = math.clamp(wantV, if slow then -12 else 0, (if y < -95 or slot or mind.mode ~= "Tail" then TOP_MORE else TOP) * studs)
-		-- Round the traffic, or behind it: they do not drive through people either.
+		if hunting then
+ local ceiling=134+3*(stars-3)+(if cop.kind=="PoliceInterceptor" then 10 else 0)
+ wantV=math.min(wantV,ceiling*studs)
+ end
+ -- Round the traffic, or behind it: they do not drive through people either.
 		local goalX = where.x + aimX
 		for _, c in world.cars do
 			if not c.police or c.parked then

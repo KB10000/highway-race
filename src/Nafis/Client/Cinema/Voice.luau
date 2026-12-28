@@ -127,7 +127,14 @@ function Voice.new(group: Instance, player: Player)
 		group = own, mind = mind, eq = eq, player = player, now = nil, rank = 0, untilT = 0, nextT = 0, nextWord = 0, said = {}, last = {}, scene = false,
 	}, Voice) :: any
 	-- One silent start of their sheet, so the first word comes on time.
-	local sheet = Voice.Sheets[player:GetAttribute("DriverVoice")] or Voice.Sheets.Male
+	for _,bus in {own,mind} do
+ local comp=Instance.new("CompressorSoundEffect")
+ comp.Threshold,comp.Ratio,comp.Attack,comp.Release,comp.GainMakeup=-16,2.5,.012,.16,1.5
+ comp.Parent=bus
+ end
+ local presence=Instance.new("EqualizerSoundEffect")
+ presence.LowGain,presence.MidGain,presence.HighGain,presence.Parent=-3,1.7,.5,mind
+ local sheet = Voice.Sheets[player:GetAttribute("DriverVoice")] or Voice.Sheets.Male
 	if sheet.Id ~= "" then
 		local warm = Instance.new("Sound")
 		warm.Name, warm.SoundId, warm.Volume, warm.SoundGroup, warm.Parent = "Warm", sheet.Id, 0, mind, mind

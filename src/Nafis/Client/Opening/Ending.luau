@@ -332,6 +332,41 @@ local function driveIn(a: any, t: number): (number, number, number, number)
 	return ds, x, (if a.ahead then math.pi else 0) + heading * (1 - slide) + a.yaw * slide, speed
 end
 
+function Ending.Escape(ctx:any,result:any)
+ local world,screen,hook=ctx.world,ctx.screen,ctx.hook
+ ctx.hud(false)
+ screen:Clock(nil)
+ screen:Bars(true,.45)
+ ctx.score:Intensity(0,1.8)
+ ctx.score:Loop("heli",0,.6)
+ ctx.say("I've lost visual. Where did he go?","3")
+ world:Clear(true)
+ if result.heli then result.heli:Remove() result.heli=nil end
+ world.film=true
+ local s,x=ctx.where.s,ctx.where.x
+ local t=0
+ hook.onHit=function() return "ignore" end
+ hook.drive=function(dt:number)
+  t+=dt
+  local a=s+t*135
+  return {cf=world:At(a,x,ctx.height),velocity=world:Dir(a)*135,rpm=.66,gear=5,throttle=.6}
+ end
+ ctx.lens.source=function()
+  local a=s+t*135
+  local eye=if t<2 then world:At(a+26,x-9,2+t).Position else world:At(s+260,x+20+9*t,12+11*(t-2)).Position
+  return {eye=eye,look=world:At(a,x,2).Position,fov=if t<2 then 48 else 57,shake=.04}
+ end
+ task.wait(2.3)
+ local hide=screen:Result("ESCAPED",result)
+ ctx.score:Hit("good",.8)
+ task.wait(2.7)
+ hide(.15)
+ screen.black.BackgroundTransparency=0
+ screen:Bars(false,0)
+ ctx.score:Silence(0)
+ ctx.duck(0,true)
+end
+
 function Ending.Capture(ctx: any, result: any)
 	local how = HOW[result.how] or HOW.boxed
 	local world, screen, score, hook, where, car, body = ctx.world, ctx.screen, ctx.score, ctx.hook, ctx.where, ctx.car, ctx.body
@@ -580,7 +615,7 @@ function Ending.Capture(ctx: any, result: any)
 	-- In plain words what ended it; "THEY TOOK YOUR CAR." follows on black.
 	local why: any = nil
 	film:Cue(6.3, function()
-		why = screen:Say(how.title, 0.8)
+		why = screen:Result(how.title,result)
 	end)
 	film:Cue(9.8, function()
 		if why then
@@ -750,11 +785,11 @@ function Ending.Garage(ctx: any, ready: () -> boolean)
 	end
 	local garage = StarterGarage.Build(CFrame.new(41600, 340, 0))
 	score:Play("garage", 0.75, 3)
-	local first = screen:Say("THEY TOOK YOUR CAR.")
+	local first = screen:Say(if ctx.escaped then "YOU LOST THEM." else "THEY TOOK YOUR CAR.")
 	wait(2.5)
 	first(0.9)
 	wait(1.5)
-	local second = screen:Say("BUILD IT ALL BACK.")
+	local second = screen:Say(if ctx.escaped then "CHOOSE YOUR FIRST RIDE." else "BUILD IT ALL BACK.")
 	wait(2.3)
 	second(1.1)
 	wait(0.7)

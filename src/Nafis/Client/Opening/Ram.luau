@@ -10,7 +10,7 @@ local Workspace = game:GetService("Workspace")
 
 local Ram = {}
 
-local NITRO_MPH = 55 -- slower than this nitro is just a boost
+local NITRO_MPH = 0
 local CRASH_MPH = 45 -- a police car meets traffic at this much more: that is a wreck (Abdur's CruiserCrashMph)
 local COP = { wide = 3.75, long = 10.3 }
 local random = Random.new()
@@ -57,7 +57,7 @@ function Ram.Step(ctx: any, dt: number)
 	local onward = velocity:Dot(dir)
 
 	---------------------------------------------------------------- nitro
-	if ctx.car:GetAttribute("NitroActive") == true and onward > NITRO_MPH * studs then
+	if ctx.car:GetAttribute("NitroActive") == true and onward >= NITRO_MPH * studs then
 		local side = velocity:Dot(right)
 		for i = #world.cars, 1, -1 do
 			local car = world.cars[i]
@@ -68,9 +68,9 @@ function Ram.Step(ctx: any, dt: number)
 			local ds, dx = car.s - where.s, car.x - where.x
 			-- A frame or two before the bumpers meet: the physics must never get to stop us.
 			local reach = long + 10 + math.max(onward - car.v, 0) * math.max(dt * 2.5, 0.05)
-			if ds > -4 and ds < reach and math.abs(dx - side * 0.04) < wide + 3.9 then
+			if ds > -long - 7 and ds < reach and math.abs(dx - side * 0.04) < wide + 3.35 then
 				local out = if math.abs(dx) > 0.6 then math.sign(dx) else (if random:NextNumber() < 0.5 then -1 else 1)
-				blast(ctx, car, dir * onward * random:NextNumber(0.95, 1.2) + right * out * onward * random:NextNumber(0.16, 0.34) + Vector3.new(0, 42 + onward * 0.16, 0), "nitro")
+				blast(ctx, car, dir * math.max(onward,95) * random:NextNumber(0.95, 1.2) + right * out * onward * random:NextNumber(0.16, 0.34) + Vector3.new(0, 42 + onward * 0.16, 0), "nitro")
 			end
 		end
 	end
