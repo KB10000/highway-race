@@ -283,3 +283,10 @@ Nafis: "no i don't want any sterring to help towards teh green line". The help I
 - From the end of a freeze to the first car: 200 to 270 studs, about 1.5 to 2 s in the runs logged.
 - How hard the lessons are for a person without help is NOT known. My test driver runs into walls between lessons, so its failures say little. Nafis plays it.
 - Seen in the hunt, not changed: a car scraping along the wall at about 11 mph with police next to it was never caught, still going at 4:41. It is above BustMph, and the old rule for crawling cars is gone.
+
+## 2026-12-28 Claude: CUT IT CLOSE removed, the nitro button shot is back (Nafis asked for both)
+
+Changed in the live place and in git: `Opening/Lessons` only. Please keep both.
+- The lesson with the chained close passes is gone. Order now: FLOOR IT, GO AROUND, THREAD IT, HIT THE NITRO, ROADBLOCK.
+- HIT THE NITRO: the chase slows to a stop (0.5 s), 1.05 s on the thumb and the N2O button on the wheel, then the words, and it waits for the key.
+- One run in Studio, from the chase view: button 2 degrees off the middle of that shot, no script errors. Read from numbers only, because Studio was minimised and draws nothing then. Not looked at: the picture, and the same moment from the cockpit view.

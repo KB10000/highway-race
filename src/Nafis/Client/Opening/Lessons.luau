@@ -192,8 +192,9 @@ function Lessons.Run(ctx: any)
   clear()
  end
 	-- `first`: the film left everything standing still already; no stop, just the words.
-	local function prompt(gap: number | (() -> number), gapX: number, big: string, sub: string, move: string, first: boolean?)
+	local function prompt(gap: number | (() -> number), gapX: number, big: string, sub: string, move: string, first: boolean?, glance: (() -> ())?)
 		local want = input(move)
+		local called = ctx.now()
 		local early = not first and want.down()
 		if RunService:IsStudio() then
 			screen.gui:SetAttribute("Instruction", big)
@@ -225,12 +226,15 @@ function Lessons.Run(ctx: any)
 		hook.drive = nil
 		world.scale = 0
 		where.s, where.x = world:Where(body.Position)
+		ctx.hud(false)
+		if glance then
+			glance() -- something to see while time stands still, before the words
+		end
 		local gapS = if typeof(gap) == "function" then gap() else gap
 		local s, x = where.s, where.x
 		local camera = workspace.CurrentCamera
 		local start = camera.CFrame
 		local startFov = camera.FieldOfView
-		ctx.hud(false)
 		local eye = if first then world:At(s - 21, x, 7.5).Position else world:At(s - 20, x * 0.7 - 3, 15).Position
 		local look = if first then world:At(s + 30, x, 3).Position else world:At(gapS - 10, (gapX + x) / 2, 1).Position
 		local goal = CFrame.lookAt(eye, look)
@@ -287,7 +291,7 @@ function Lessons.Run(ctx: any)
 			end
 		end
 		for _, h in history do
-			h.t += shown + EASE -- a rewind does not show them the standstill
+			h.t += ctx.now() - called -- a rewind does not show them the standstill
 		end
 		if RunService:IsStudio() then
 			screen.gui:SetAttribute("Instruction", nil)
@@ -521,41 +525,7 @@ function Lessons.Run(ctx: any)
 		}
 	end)
 
-	------------------------------------------------------------------ 4. CUT IT CLOSE: a pair, for the chain
-	lesson(function(s, x)
-		local lane = nearest(x)
-		local dir = if lane > 0 then -1 else 1
-		local one = world:Add("BoxTruck", s + 480, lane + dir * 12.6, 50)
-		local two = world:Add("SUV", s + 640, lane + dir * 12.4, 50)
-		local best, chain = math.huge, 0
-		local counted: { [any]: boolean } = {}
-		return {
-			v = one.v, lane = lane, good = "CHAINED", limit = 11,
-
-			at = function() return one.s end,
-			show = function()
-				mark(one, GREEN)
-				mark(two, GREEN)
-				prompt(function() return one.s end, one.x - dir * 10.6, "CUT IT CLOSE", "Close passes pay. Chain them and they multiply.", toward(dir))
-			end,
-			check = function()
-				for _, c in { one, two } do
-					if not counted[c] and where.s > c.s + 4 then
-						counted[c] = true
-						best = math.abs(where.x - c.x) - ctx.half[c.kind] - 3
-						if best < 6.2 then
-							chain += 1
-							screen:Call("CLOSE CALL" .. (if chain > 1 then "  x2" else ""), nil)
-							score:Hit("whoosh_fast", 1, 1.1)
-						end
-					end
-				end
-				return if where.s > two.s + 16 then chain > 0 else nil
-			end,
-		}
-	end)
-
-	------------------------------------------------------------------ 5. HIT THE NITRO
+	------------------------------------------------------------------ 4. HIT THE NITRO
 	if live() then
 		dismiss()
  world:Clear(true)
@@ -566,7 +536,33 @@ function Lessons.Run(ctx: any)
 		ctx.wait(2.2)
 		if live() then
  ctx.fillNitro()
- prompt(where.s+150,where.x,"HIT THE NITRO","Leave them behind.","nitro")
+			-- Show where it is in the car: a glance at the glowing button on the wheel.
+			local function button()
+				local seated = ctx.cockpit()
+				local from, fromFov = ctx.lens.own, ctx.lens.ownFov
+				ctx.inside(true)
+				ctx.look(0.2, { Saturation = -0.4, Contrast = 0.05, Brightness = 0.03 })
+				local t = 0
+				ctx.lens.source = function(dt: number)
+					t += dt
+					local f = { eye = ctx.cabin(-1.12, 3.66 - 0.04 * t, 0.5 - 0.1 * t), look = ctx.cabin(-1.0, 3.31, -0.3), fov = 36, shake = 0.02 }
+					if seated and from then -- they are already in there: a look down at it, not a cut
+						from = from.Rotation + ctx.lens.own.Position
+						local k = math.clamp(t / 0.35, 0, 1)
+						k = k * k * (3 - 2 * k)
+						local cf = from:Lerp(CFrame.lookAt(f.eye, f.look), k)
+						f.eye, f.look, f.fov = cf.Position, cf.Position + cf.LookVector * 20, fromFov + (f.fov - fromFov) * k
+					end
+					return f
+				end
+				ctx.wait(1.05)
+				ctx.inside(false)
+				if live() and not seated then
+					workspace.CurrentCamera.CFrame = CFrame.lookAt(world:At(where.s - 21, where.x, 7.5).Position, world:At(where.s + 30, where.x, 3).Position)
+				end
+				ctx.look(0.2, { Saturation = -0.5, Contrast = 0.04, Brightness = 0.03 })
+			end
+			prompt(function() return where.s + 150 end, where.x, "HIT THE NITRO", "Leave them behind.", "nitro", nil, button)
 			local burned, waited = 0, 0
 			while live() and burned < 0.9 and waited < 7 do
 				local dt = ctx.step()
