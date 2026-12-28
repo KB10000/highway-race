@@ -276,3 +276,10 @@ Checked in Studio by position and level, muted: handover at the same second of t
 **Please, for next time:** when something changes in the live place, write here which scripts. Three AIs edit the same scripts and I nearly built on an old copy.
 
 **Your review 1d91d09** (retake, frame checks, garage-to-menu sound): read. The retake waits for Nafis, because the tutorial is a different one now.
+
+## 2026-12-28 Claude: no steering help (Nafis's decision)
+
+Nafis: "no i don't want any sterring to help towards teh green line". The help I had put back an hour ago is out again: no `hook.steer`, no `hook.slide`, nothing holds the car off the wall. Please do not add any. The freeze on every pop-up stays. What stays with it: after a pop-up the car keeps itself rolling at 98 mph until the lesson is decided, if nobody is on the gas.
+- From the end of a freeze to the first car: 200 to 270 studs, about 1.5 to 2 s in the runs logged.
+- How hard the lessons are for a person without help is NOT known. My test driver runs into walls between lessons, so its failures say little. Nafis plays it.
+- Seen in the hunt, not changed: a car scraping along the wall at about 11 mph with police next to it was never caught, still going at 4:41. It is above BustMph, and the old rule for crawling cars is gone.

@@ -330,40 +330,13 @@ function Lessons.Run(ctx: any)
 		hitAt = string.format("%.0fmph s%.0f x%.1f", mph or 0, where.s, where.x)
 		return "ignore"
 	end
-	-- A hand on the wheel. First time drivers press the right key too late and hold it too long; the
-	-- help leans the car towards the green line, more with every try, and hardest against a key that
-	-- pushes on past it. Whoever drives the line themselves never feels it.
-	local HELP = { 0.6, 0.8, 1 }
-	local line: ((number) -> number)? = nil
-	local help = 0
-	hook.steer = function(input: number): number
-		local x = where.x
-		local edge = world:Half(where.s) - 5
-		if not line then
-			return if math.abs(x) > edge and input * x > 0 then 0 else input -- not into the wall between lessons
-		end
-		local side = body.AssemblyLinearVelocity:Dot(world:At(where.s, 0, 0).RightVector)
-		local off = line(where.s + speed() * 0.22) - x
-		local want = math.clamp(off * 0.085 - side * 0.024, -1, 1)
-		local share = if input * want < 0 or math.abs(off) < 2.5 then 1 else help
-		return input + (want - input) * share
-	end
-	-- At this speed the wheel alone is too slow for somebody who pressed late: the car is also drawn
-	-- across, evenly, and settles on the line without swinging past it.
-	hook.slide = function(lateral: number, dt: number): number
-		if not line then
-			return lateral
-		end
-		local side = body.AssemblyLinearVelocity:Dot(world:At(where.s, 0, 0).RightVector)
-		local want = math.clamp((line(where.s) - where.x) * 2.6, -27, 27)
-		return lateral + (want - side) * help * (1 - math.exp(-dt * 11))
-	end
+	hook.minSpeed, hook.steer, hook.slide = nil, nil, nil -- no hand on the wheel: the steering is all theirs (Nafis, 2026-12-28)
 	local function lesson(set: (number, number) -> any)
 		local tries = 0
 		while live() do
 			tries += 1
 			hit, armed = false, false
-			line, help = nil, HELP[math.min(tries, #HELP)]
+
 			hook.limit, hook.limitRate = nil, nil
 			dismiss()
 			world:Clear(true)
@@ -389,10 +362,10 @@ function Lessons.Run(ctx: any)
 					-- They have seen it already: a beat of slow motion, no lecture.
 					world.scale = 1
 				else
-					line = plan.line -- from the moment they may move again
+
 					plan.show()
 				end
-				line = plan.line
+
 				hit, armed = false, true
 				local limit = ctx.now() + (plan.limit or 8)
 				while live() and result == nil do
@@ -405,7 +378,6 @@ function Lessons.Run(ctx: any)
 					ctx.step()
 				end
 
-				line = nil
 				hook.limit, hook.limitRate, hook.minSpeed = nil, nil, nil
 				note(plan.good, tries, if result then "ok" elseif hit then "hit " .. hitAt elseif ctx.now() > limit then "slow" else "missed", string.format("gap%.0f v%.0f", plan.at() - where.s, speed()))
 				if result then
@@ -420,7 +392,7 @@ function Lessons.Run(ctx: any)
 			if not live() then
 				return
 			end
-			line = nil
+
 			if hit and result == nil then
 				note(plan.good, tries, "hit-before", hitAt)
 			end
@@ -514,7 +486,7 @@ function Lessons.Run(ctx: any)
 		world:Add("Sedan", s + 640, lane + dir * 28, 52)
 		return {
 			v = block.v, lane = lane, good = "CLEAN",
-			line = function() return lane + dir * 14 end,
+
 			at = function() return block.s end,
 			knows = function() return math.abs(where.x - block.x) > 9 end,
 			show = function()
@@ -532,7 +504,7 @@ function Lessons.Run(ctx: any)
 		local c, d = world:Add("Hatchback", s + 800, -gap - 13.2, 48), world:Add("Sedan", s + 804, -gap + 13.2, 48)
 		return {
 			v = a.v, lane = nearest(x), good = "THREADED", limit = 11,
-			line = function() return if where.s < a.s + 15 then gap else -gap end,
+
 			at = function() return a.s end,
 			show = function()
 				mark(a, RED)
@@ -559,7 +531,7 @@ function Lessons.Run(ctx: any)
 		local counted: { [any]: boolean } = {}
 		return {
 			v = one.v, lane = lane, good = "CHAINED", limit = 11,
-			line = function() return one.x - dir * 10.6 end,
+
 			at = function() return one.s end,
 			show = function()
 				mark(one, GREEN)
