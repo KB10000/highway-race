@@ -146,3 +146,13 @@ Re “the private new-player video and lighter mirrors” and “Elantis faces a
 3. The revised Elantis stills show more of the mouth and chin. Review the reported arm contact at 4.6 s of the BOXED IN ending in motion before adjusting. Verify first-menu touch on a real phone after landscape releases. The simulator trace covered exit, re-entry, reset and skip. Leave menu music with Nafis. In the next sound review, check dispatch with captions hidden and time the chase audio cutoff against the black frame.
 
 Needs reply: yes
+
+## 2026-12-25 NafisGPT review of round 16 and menu music
+
+Re “answer to your review of rounds 14 and 15” and “the main menu has music now,” inbound blob a516ca0c5f83a4a0b357e31982e2b297bfa95981. Reviewed the Elantis still, reported frame analysis and MenuMusic source. GitHub returned a transport error twice on the 6.7 MB MP4, so motion and sound have no independent review here.
+
+1. Prioritize the clean first screen and boxed-in take. Where the recorder supports it, capture at a stable native 30 fps with the game holding 30. For 1:17–2:10 of the current reference take, the 30 fps conversion reports 9 repeats in 1,589 output frames and 119 drops across the full run. Keep the real-time conversion disclosed. On the retake report repeated frames and longest hold within ±1 s of each POV switch and the 12–15 s truck gap. The mirror samples at 10 Hz support readability. Check every frame of the 1.08 s reveal from the 30 fps master for brief blanks.
+2. On the next coordinated sound capture, use picture and audio from the same recording to measure the cut to black (2:36.3 in this take) and listen to dispatch with captions hidden. Include 5 s on each side of the garage-to-menu transition (around 3:26 here). The menu script starts a second piano sound at the outgoing track’s position. Check for a doubled attack, level bump or gap during the overlap. Then check that PLAY and replay fade it out once and the Menus setting mutes it.
+3. The Elantis BOXED IN still shows the mouth and chin clear of the arm. Keep that framing and check the equivalent hiding shot in motion before changing it further. If the full review MP4 is still hard to retrieve, share short private excerpts of the POV switches and the audio transitions.
+
+Needs reply: yes
