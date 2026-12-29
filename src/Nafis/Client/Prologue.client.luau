@@ -65,7 +65,7 @@ local HERO_VOICE: { [string]: any } = {
 	-- Anti-lag cracks with a flame, now and then: never on every lift or shift.
 	PopPattern = "Clean", PopEvery = 8, FlameColor = "Classic", FlameLength = 0.45, FlameSize = 0.4, FlameTrigger = "Bangs",
 }
-local KEEP = { Opening = true, DriveControls = true, RigMirror = true }
+local KEEP = { DriverChoice = true, Opening = true, DriveControls = true, RigMirror = true }
 local THUMBS = { TouchGui = true, ContextActionGui = true } -- a phone's stick and buttons: only while somebody drives
 
 -- The loaner comes tagged "LoanerCar" and without a VehicleId: the server's scoring, police and
@@ -157,8 +157,10 @@ local function play()
 	local calm = Lens.Calm()
 	local flashing = not calm and player:GetAttribute("ReduceFlashing") ~= true
 	local cardSeen = screen:Studio(calm, score:Warm(), function() -- on the black, while everything below is built
-		score:Hit("impact", 1.3)
-		score:Hit("impact", 0.5, 2) -- an octave up: a phone cannot play the 40 Hz of the first
+		score:Hit("impact", 0.36) -- (at 1.3 it was three times what a speaker takes, and broke up)
+		score:Hit("impact", 0.14, 2) -- an octave up: a phone cannot play the 40 Hz of the first
+	end, function()
+		score:Hit("whoosh_fast", 0.48)
 	end)
 
 	---------------------------------------------------------------- the picture around the picture
@@ -217,7 +219,7 @@ local function play()
 	local master = SoundService:FindFirstChild("HighwayAudio")
 	local loudness = if master and master:IsA("SoundGroup") then master.Volume else 1
 	local reverb = SoundService.AmbientReverb
-	local duck, hudOn, rushOn = 1, false, false -- rushOn: somebody is driving, the nitro streaks may show
+	local duck, hudOn, rushOn = 0, false, false -- (0: the car idles behind the studio card) rushOn: somebody is driving, the nitro streaks may show
 	local hidden: { [LayerCollector]: boolean } = {}
 	local exposeWant, exposeRate = 0.55, 50
 	local tick10, hudWas = 0, nil :: boolean?
@@ -842,6 +844,11 @@ local function play()
 		end)
 
 		cardSeen()
+		local choice = game:GetService("ReplicatedFirst"):FindFirstChild("DriverChoice", true)
+		if choice then -- (somebody from before the question existed: once, after the card and still on the black)
+			(require(choice) :: any).Ask()
+		end
+		duck = 1
 		---------------------------------------------------------------- 1. the film
 		skipNow = nil
 		skipped = false
@@ -1034,10 +1041,6 @@ function consider()
 		player:SetAttribute("PlayPrologue", nil)
 		running = true
 		task.spawn(function()
-			local choice = game:GetService("ReplicatedFirst"):FindFirstChild("DriverChoice", true)
-			if choice then -- (somebody from before the question existed)
-				(require(choice) :: any).Ask()
-			end
 			running = false
 			play()
 			consider() -- (REPLAY pressed while the last picture was still fading)
