@@ -2,9 +2,10 @@
 -- Everything the opening draws over the picture: film bars, black, the title, the freeze-frame
 -- lesson, one quiet line of radio, the run's clock and the ending card. Built to be nearly empty.
 local Players = game:GetService("Players")
-local ContentProvider = game:GetService("ContentProvider")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+
+local StudioCard = require(script.Parent:WaitForChild("StudioCard")) :: any
 
 local Screen = {}
 Screen.__index = Screen
@@ -120,131 +121,11 @@ function Screen:Black(on: boolean, seconds: number)
 	tween(self.black, seconds, { BackgroundTransparency = if on then 0 else 1 }, Enum.EasingStyle.Sine)
 end
 
--- Whose film this is: the WICKED STUDIOS card on the black, while the opening is still being built
--- behind it. Two eyes open in the dark, then the logo lands on `hit`, which waits a moment for its
--- sound to be `ready`. The words go, the W winks and rushes past us (`leave`). Gives back a function
--- that waits until the card has been seen and is gone.
-Screen.Logo, Screen.Eyes = "rbxassetid://133093967793649", "rbxassetid://134584145151959" -- (the logo without the eye that winks) images; "" (or not loaded in time) = the name alone, in the middle
-local PURPLE = Color3.fromRGB(168, 24, 255)
-local fetched = 0
-task.spawn(function() -- long before they are needed, behind the loading screen
-	local pictures = {} -- (real labels: asked for by id alone, every image answers Failure)
-	for i, id in { Screen.Logo, Screen.Eyes } do
-		pictures[i] = Instance.new("ImageLabel")
-		pictures[i].Image = id
-	end
-	pcall(ContentProvider.PreloadAsync, ContentProvider, pictures, function(_, status: Enum.AssetFetchStatus)
-		if status == Enum.AssetFetchStatus.Success then
-			fetched += 1
-		end
-	end)
-end)
-function Screen:Studio(calm: boolean, ready: () -> boolean, hit: () -> (), leave: () -> ()): () -> ()
-	local card = Instance.new("Frame")
-	card.Name, card.BackgroundTransparency, card.Size, card.ZIndex, card.Parent = "StudioCard", 1, UDim2.fromScale(1, 1), 22, self.gui
-	local push = Instance.new("UIScale")
-	push.Parent = card
-	card.AnchorPoint, card.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
-
-	local function art(id: string, z: number): ImageLabel
-		local i = Instance.new("ImageLabel")
-		i.AnchorPoint, i.Position, i.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.36), UDim2.fromScale(0.68, 0.68)
-		i.SizeConstraint, i.BackgroundTransparency, i.ImageTransparency = Enum.SizeConstraint.RelativeYY, 1, 0.995 -- (at 1 it is not even prepared)
-		i.Image, i.ZIndex, i.Parent = id, z, card
-		return i
-	end
-	local eyes, logo = art(Screen.Eyes, 22), art(Screen.Logo, 23)
-	local slam = Instance.new("UIScale")
-	slam.Parent = logo
-	-- The winking eye is a piece of the eyes picture (156 x 122 of its 1024), so it can close on its own.
-	local OPEN = UDim2.fromScale(156 / 1024, 122 / 1024)
-	local wink = Instance.new("ImageLabel")
-	wink.AnchorPoint, wink.Position, wink.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(618 / 1024, 495 / 1024), OPEN
-	wink.Image, wink.ImageRectOffset, wink.ImageRectSize = Screen.Eyes, Vector2.new(540, 434), Vector2.new(156, 122)
-	wink.BackgroundTransparency, wink.ImageTransparency, wink.ZIndex, wink.Parent = 1, 0.995, 24, logo
-
-	local words = Instance.new("Frame")
-	words.BackgroundTransparency, words.Size, words.ZIndex, words.Parent = 1, UDim2.fromScale(1, 1), 24, card
-	local name = text(words, { Size = UDim2.fromScale(0.8, 0.13), Position = UDim2.fromScale(0.1, 0.575), Text = "WICKED", TextTransparency = 1, ZIndex = 24 }, Enum.FontWeight.Heavy, true)
-	local line = Instance.new("Frame")
-	line.AnchorPoint, line.Position, line.Size = Vector2.new(0.5, 0), UDim2.fromScale(0.5, 0.73), UDim2.new(0, 0, 0, 3)
-	line.BackgroundColor3, line.BorderSizePixel, line.ZIndex, line.Parent = PURPLE, 0, 24, words
-	local studios = text(words, { Size = UDim2.fromScale(0.8, 0.045), Position = UDim2.fromScale(0.1, 0.755), Text = "S  T  U  D  I  O  S", TextTransparency = 1, ZIndex = 24 }, Enum.FontWeight.Bold)
-	local presents = text(words, { Size = UDim2.fromScale(0.8, 0.03), Position = UDim2.fromScale(0.1, 0.835), Text = "P R E S E N T S", TextTransparency = 1, ZIndex = 24, TextColor3 = Color3.fromRGB(176, 166, 196) }, Enum.FontWeight.Medium)
-
-	local gone = false
-	task.spawn(function()
-		local asked = os.clock()
-		while fetched < 2 and os.clock() - asked < 1.2 do
-			task.wait()
-		end
-		task.wait(0.2)
-		if not calm then
-			tween(push, 4, { Scale = 1.05 }, Enum.EasingStyle.Linear)
-		end
-		local pictured = fetched >= 2
-		eyes.Visible, logo.Visible = pictured, pictured
-		if pictured then
-			tween(eyes, 0.35, { ImageTransparency = 0 }, Enum.EasingStyle.Sine)
-			task.wait(0.85)
-		else
-			words.Position = UDim2.fromScale(0, -0.215)
-		end
-		while not ready() and os.clock() - asked < 2.4 do
-			task.wait()
-		end
-		if pictured then
-			if not calm then
-				slam.Scale = 1.4
-				tween(slam, 0.16, { Scale = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-			end
-			tween(logo, 0.12, { ImageTransparency = 0 })
-			tween(wink, 0.12, { ImageTransparency = 0 })
-			task.wait(if calm then 0 else 0.05) -- (a sound takes a moment to be heard)
-		end
-		hit()
-		tween(name, 0.3, { TextTransparency = 0 })
-		task.delay(0.15, function()
-			eyes.Visible = false -- the logo has its own
-		end)
-		tween(line, 1.4, { Size = UDim2.new(0.24, 0, 0, 3) }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut) -- from the middle out, like a loading bar
-		tween(studios, 0.5, { TextTransparency = 0 })
-		task.wait(0.35)
-		tween(presents, 0.5, { TextTransparency = 0 })
-		task.wait(1.25)
-		for _, l in { name, studios, presents } do
-			tween(l, 0.4, { TextTransparency = 1 }, Enum.EasingStyle.Sine)
-		end
-		tween(line, 0.4, { BackgroundTransparency = 1 }, Enum.EasingStyle.Sine)
-		if pictured then
-			tween(logo, 0.55, { Position = UDim2.fromScale(0.5, 0.5), Rotation = if calm then 0 else -3 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
-			task.wait(0.6)
-			if not calm then
-				tween(logo, 0.3, { Rotation = 5 }, Enum.EasingStyle.Back)
-			end
-			tween(wink, 0.12, { Size = UDim2.fromScale(OPEN.X.Scale, OPEN.Y.Scale * 0.05) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-			task.wait(0.2)
-			tween(wink, 0.17, { Size = OPEN }, Enum.EasingStyle.Quad)
-			task.wait(0.4)
-			leave()
-			if not calm then
-				tween(slam, 0.42, { Scale = 9 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
-				task.wait(0.2)
-			end
-			tween(logo, 0.22, { ImageTransparency = 1 }, Enum.EasingStyle.Sine)
-			tween(wink, 0.22, { ImageTransparency = 1 }, Enum.EasingStyle.Sine)
-			task.wait(0.24)
-		else
-			task.wait(0.45)
-		end
-		card:Destroy()
-		gone = true
-	end)
-	return function()
-		while not gone and self.gui.Parent do
-			task.wait()
-		end
-	end
+-- Whose film this is: the studio card on the black (Opening/StudioCard). Gives back a function that
+-- waits until it is over.
+StudioCard.Fetch() -- long before it is needed, behind the loading screen
+function Screen:Studio(calm: boolean): () -> ()
+	return StudioCard.Play(self.gui, calm)
 end
 
 function Screen:Flash(strength: number)

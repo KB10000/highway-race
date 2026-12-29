@@ -256,12 +256,14 @@ end
 -- Builds cars ahead of time, so nothing hitches mid-chase.
 function World:Warm(kinds: { [string]: number })
 	for kind, count in kinds do
-		for _ = 1, count do
+		for n = 1, count do
 			local car = self:Build(kind)
 			if car then
 				table.insert(self.pool, car)
 			end
-			task.wait()
+			if n % 3 == 0 then -- (on the black: nobody sees a frame go missing)
+				task.wait()
+			end
 		end
 	end
 end

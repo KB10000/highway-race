@@ -42,6 +42,20 @@ local function note(...: any)
 	end
 end
 
+-- Unpacking the tracks stops the picture for half a second in all (measured 2026-12-29). So it is done
+-- once, behind the loading screen, and one of each is kept: every later one starts at once.
+function Score.Fetch()
+	local shelf = Instance.new("Folder")
+	shelf.Name = "CinemaShelf"
+	for name, id in Score.Tracks do
+		if id ~= "" then
+			local s = Instance.new("Sound")
+			s.Name, s.SoundId, s.Volume, s.Parent = name, id, 0, shelf
+		end
+	end
+	shelf.Parent = SoundService
+end
+
 function Score.new()
 	local group = Instance.new("SoundGroup")
 	group.Name, group.Volume, group.Parent = "CinemaScore", LEVEL, SoundService
@@ -154,20 +168,6 @@ end
 function Score:Muffle(amount: number, seconds: number)
 	note("muffle", amount, seconds)
 	fade(self.eq, seconds, { HighGain = -60 * amount, MidGain = -22 * amount, LowGain = 2 * amount })
-end
-
--- Starts loading the effects sheet; the answer says whether a Hit would be heard at once.
-function Score:Warm(): () -> boolean
-	if Score.Tracks.sfx == "" then
-		return function()
-			return true
-		end
-	end
-	local probe = Instance.new("Sound")
-	probe.Name, probe.SoundId, probe.Volume, probe.SoundGroup, probe.Parent = "Warm", Score.Tracks.sfx, 0, self.group, self.group
-	return function()
-		return probe.IsLoaded
-	end
 end
 
 function Score:Hit(name: string, volume: number?, speed: number?)

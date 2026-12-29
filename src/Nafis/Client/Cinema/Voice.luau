@@ -116,6 +116,24 @@ local WORDS = { here = true, keepup = true, comeon = true, close = true, nottoda
 -- These cut in on anything; the rest wait their turn.
 local NOW = { hit = 3, argh = 3, over = 3, no = 3, whoa = 2, gasp = 2, nono = 2, lost = 3 }
 
+-- The same for their voice, as soon as it is known whose it is (see Score.Fetch).
+function Voice.Fetch(player: Player)
+	local kept: Sound? = nil
+	local function take()
+		local sheet = Voice.Sheets[player:GetAttribute("DriverVoice")]
+		if sheet and sheet.Id ~= "" and not (kept and kept.SoundId == sheet.Id) then
+			if kept then
+				kept:Destroy()
+			end
+			local s = Instance.new("Sound")
+			s.Name, s.SoundId, s.Volume, s.Parent = "DriverShelf", sheet.Id, 0, game:GetService("SoundService")
+			kept = s
+		end
+	end
+	player:GetAttributeChangedSignal("DriverVoice"):Connect(take)
+	take()
+end
+
 function Voice.new(group: Instance, player: Player)
 	local own = Instance.new("SoundGroup")
 	own.Name, own.Volume, own.Parent = "Driver", 1, group

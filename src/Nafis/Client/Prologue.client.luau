@@ -101,6 +101,9 @@ remote.OnClientEvent:Connect(function(what: string, payload: any)
 	end
 end)
 
+Score.Fetch()
+Voice.Fetch(player)
+
 local running = false
 
 local function loaner(seconds: number): (Model, BasePart)
@@ -156,12 +159,7 @@ local function play()
 	local lens = Lens.new("PrologueLens")
 	local calm = Lens.Calm()
 	local flashing = not calm and player:GetAttribute("ReduceFlashing") ~= true
-	local cardSeen = screen:Studio(calm, score:Warm(), function() -- on the black, while everything below is built
-		score:Hit("impact", 0.36) -- (at 1.3 it was three times what a speaker takes, and broke up)
-		score:Hit("impact", 0.14, 2) -- an octave up: a phone cannot play the 40 Hz of the first
-	end, function()
-		score:Hit("whoosh_fast", 0.48)
-	end)
+	local cardSeen = screen:Studio(calm) -- first of all, and alone: whatever loads or is built stops the picture for moments
 
 	---------------------------------------------------------------- the picture around the picture
 	local grade = Instance.new("ColorCorrectionEffect")
@@ -348,18 +346,30 @@ local function play()
 			told = only == "garage"
 			return
 		end
+		cardSeen()
+		task.delay(0.6, function() -- after a breath of silence the night is heard before it is seen
+			if alive then
+				score:Loop("wind", 0.16, 1.6)
+				score:Loop("city", 0.4, 2.4)
+			end
+		end)
+		task.spawn(score.Preload, score, 12)
 		remote:FireServer("Start")
-		local car, body = loaner(25)
 		local asked = os.clock()
 		while not route and os.clock() - asked < 12 do
 			task.wait(0.05)
 		end
 		assert(route, "the road never came")
 		world = World.new(route)
-		table.insert(undo, Alone.Start(car, world.folder))
 		table.insert(undo, function()
 			world:Destroy()
 		end)
+		local choice = game:GetService("ReplicatedFirst"):FindFirstChild("DriverChoice", true)
+		if choice then -- (somebody from before the question existed: once, after the card and still on the black)
+			(require(choice) :: any).Ask()
+		end
+		local car, body = loaner(25)
+		table.insert(undo, Alone.Start(car, world.folder))
 		hook.frozen = true
 		world:Warm({ Sedan = 8, SUV = 6, Hatchback = 4, BoxTruck = 5, CityBus = 2, Police = 11 })
 		score:Preload(6)
@@ -843,11 +853,6 @@ local function play()
 			beat:Disconnect()
 		end)
 
-		cardSeen()
-		local choice = game:GetService("ReplicatedFirst"):FindFirstChild("DriverChoice", true)
-		if choice then -- (somebody from before the question existed: once, after the card and still on the black)
-			(require(choice) :: any).Ask()
-		end
 		duck = 1
 		---------------------------------------------------------------- 1. the film
 		skipNow = nil
