@@ -156,6 +156,20 @@ function Score:Muffle(amount: number, seconds: number)
 	fade(self.eq, seconds, { HighGain = -60 * amount, MidGain = -22 * amount, LowGain = 2 * amount })
 end
 
+-- Starts loading the effects sheet; the answer says whether a Hit would be heard at once.
+function Score:Warm(): () -> boolean
+	if Score.Tracks.sfx == "" then
+		return function()
+			return true
+		end
+	end
+	local probe = Instance.new("Sound")
+	probe.Name, probe.SoundId, probe.Volume, probe.SoundGroup, probe.Parent = "Warm", Score.Tracks.sfx, 0, self.group, self.group
+	return function()
+		return probe.IsLoaded
+	end
+end
+
 function Score:Hit(name: string, volume: number?, speed: number?)
 	note("hit", name, volume or 1, speed or 1)
 	local region = SHEET[name]

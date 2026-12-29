@@ -120,15 +120,20 @@ function Screen:Black(on: boolean, seconds: number)
 end
 
 -- Whose film this is: EXIT 6 / STUDIOS / PRESENTS on the black, while the opening is still being
--- built behind it. Gives back a function that waits until the card has been seen and is gone.
-function Screen:Studio(calm: boolean): () -> ()
+-- built behind it. The 6 lands on `hit`, which waits a moment for its sound to be `ready`. Gives back
+-- a function that waits until the card has been seen and is gone.
+function Screen:Studio(calm: boolean, ready: () -> boolean, hit: () -> ()): () -> ()
 	local card = Instance.new("Frame")
 	card.Name, card.BackgroundTransparency, card.ZIndex = "StudioCard", 1, 22
 	card.AnchorPoint, card.Position, card.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.7, 0.4)
 	card.Parent = self.gui
 	local push = Instance.new("UIScale")
 	push.Parent = card
-	local name = text(card, { Size = UDim2.fromScale(1, 0.56), RichText = true, Text = 'EXIT <font color="#FF5A2E">6</font>', TextTransparency = 1, ZIndex = 22 }, Enum.FontWeight.Heavy, true)
+	-- The same line twice, each showing its own half, so the two always fit together.
+	local name = text(card, { Size = UDim2.fromScale(1, 0.56), RichText = true, Text = 'EXIT <font transparency="1">6</font>', TextTransparency = 1, ZIndex = 22 }, Enum.FontWeight.Heavy, true)
+	local six = text(card, { Size = UDim2.fromScale(1, 0.56), RichText = true, Text = '<font transparency="1">EXIT </font>6', TextTransparency = 1, ZIndex = 23, TextColor3 = Screen.ACCENT }, Enum.FontWeight.Heavy, true)
+	local slam = Instance.new("UIScale")
+	slam.Parent = six
 	local line = Instance.new("Frame")
 	line.AnchorPoint, line.Position, line.Size = Vector2.new(0.5, 0), UDim2.fromScale(0.5, 0.6), UDim2.new(0, 0, 0, 2)
 	line.BackgroundColor3, line.BorderSizePixel, line.ZIndex, line.Parent = Screen.ACCENT, 0, 22, card
@@ -141,13 +146,27 @@ function Screen:Studio(calm: boolean): () -> ()
 			tween(push, 3.4, { Scale = 1.05 }, Enum.EasingStyle.Linear)
 		end
 		tween(name, 0.45, { TextTransparency = 0 })
-		task.wait(0.3)
+		local asked = os.clock()
+		task.wait(0.55)
+		while not ready() and os.clock() - asked < 1.6 do
+			task.wait()
+		end
+		-- (it grows out of its own middle, not the line's)
+		local pivot = 0.5 + 0.4 * six.TextBounds.X / math.max(six.AbsoluteSize.X, 1)
+		six.AnchorPoint, six.Position = Vector2.new(pivot, 0.5), UDim2.fromScale(pivot, 0.28)
+		if not calm then
+			slam.Scale = 1.7
+			tween(slam, 0.16, { Scale = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		end
+		tween(six, 0.12, { TextTransparency = 0 })
+		task.wait(if calm then 0 else 0.05) -- (a sound takes a moment to be heard)
+		hit()
 		tween(line, 0.7, { Size = UDim2.new(0.34, 0, 0, 2) })
 		tween(studios, 0.5, { TextTransparency = 0 })
 		task.wait(0.35)
 		tween(presents, 0.5, { TextTransparency = 0 })
-		task.wait(1.6)
-		for _, l in { name, studios, presents } do
+		task.wait(1.5)
+		for _, l in { name, six, studios, presents } do
 			tween(l, 0.4, { TextTransparency = 1 }, Enum.EasingStyle.Sine)
 		end
 		tween(line, 0.4, { BackgroundTransparency = 1 }, Enum.EasingStyle.Sine)

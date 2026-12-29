@@ -156,7 +156,10 @@ local function play()
 	local lens = Lens.new("PrologueLens")
 	local calm = Lens.Calm()
 	local flashing = not calm and player:GetAttribute("ReduceFlashing") ~= true
-	local cardSeen = screen:Studio(calm) -- on the black, while everything below is built
+	local cardSeen = screen:Studio(calm, score:Warm(), function() -- on the black, while everything below is built
+		score:Hit("impact", 1.3)
+		score:Hit("impact", 0.5, 2) -- an octave up: a phone cannot play the 40 Hz of the first
+	end)
 
 	---------------------------------------------------------------- the picture around the picture
 	local grade = Instance.new("ColorCorrectionEffect")
