@@ -156,6 +156,7 @@ local function play()
 	local lens = Lens.new("PrologueLens")
 	local calm = Lens.Calm()
 	local flashing = not calm and player:GetAttribute("ReduceFlashing") ~= true
+	local cardSeen = screen:Studio(calm) -- on the black, while everything below is built
 
 	---------------------------------------------------------------- the picture around the picture
 	local grade = Instance.new("ColorCorrectionEffect")
@@ -837,6 +838,7 @@ local function play()
 			beat:Disconnect()
 		end)
 
+		cardSeen()
 		---------------------------------------------------------------- 1. the film
 		skipNow = nil
 		skipped = false

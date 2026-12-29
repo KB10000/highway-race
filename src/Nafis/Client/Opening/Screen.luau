@@ -119,6 +119,49 @@ function Screen:Black(on: boolean, seconds: number)
 	tween(self.black, seconds, { BackgroundTransparency = if on then 0 else 1 }, Enum.EasingStyle.Sine)
 end
 
+-- Whose film this is: EXIT 6 / STUDIOS / PRESENTS on the black, while the opening is still being
+-- built behind it. Gives back a function that waits until the card has been seen and is gone.
+function Screen:Studio(calm: boolean): () -> ()
+	local card = Instance.new("Frame")
+	card.Name, card.BackgroundTransparency, card.ZIndex = "StudioCard", 1, 22
+	card.AnchorPoint, card.Position, card.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.7, 0.4)
+	card.Parent = self.gui
+	local push = Instance.new("UIScale")
+	push.Parent = card
+	local name = text(card, { Size = UDim2.fromScale(1, 0.56), RichText = true, Text = 'EXIT <font color="#FF5A2E">6</font>', TextTransparency = 1, ZIndex = 22 }, Enum.FontWeight.Heavy, true)
+	local line = Instance.new("Frame")
+	line.AnchorPoint, line.Position, line.Size = Vector2.new(0.5, 0), UDim2.fromScale(0.5, 0.6), UDim2.new(0, 0, 0, 2)
+	line.BackgroundColor3, line.BorderSizePixel, line.ZIndex, line.Parent = Screen.ACCENT, 0, 22, card
+	local studios = text(card, { Size = UDim2.fromScale(1, 0.13), Position = UDim2.fromScale(0, 0.66), Text = "S  T  U  D  I  O  S", TextTransparency = 1, ZIndex = 22 }, Enum.FontWeight.Bold)
+	local presents = text(card, { Size = UDim2.fromScale(1, 0.085), Position = UDim2.fromScale(0, 0.88), Text = "P R E S E N T S", TextTransparency = 1, ZIndex = 22, TextColor3 = Color3.fromRGB(170, 176, 190) }, Enum.FontWeight.Medium)
+	local gone = false
+	task.spawn(function()
+		task.wait(0.2)
+		if not calm then
+			tween(push, 3.4, { Scale = 1.05 }, Enum.EasingStyle.Linear)
+		end
+		tween(name, 0.45, { TextTransparency = 0 })
+		task.wait(0.3)
+		tween(line, 0.7, { Size = UDim2.new(0.34, 0, 0, 2) })
+		tween(studios, 0.5, { TextTransparency = 0 })
+		task.wait(0.35)
+		tween(presents, 0.5, { TextTransparency = 0 })
+		task.wait(1.6)
+		for _, l in { name, studios, presents } do
+			tween(l, 0.4, { TextTransparency = 1 }, Enum.EasingStyle.Sine)
+		end
+		tween(line, 0.4, { BackgroundTransparency = 1 }, Enum.EasingStyle.Sine)
+		task.wait(0.45)
+		card:Destroy()
+		gone = true
+	end)
+	return function()
+		while not gone and self.gui.Parent do
+			task.wait()
+		end
+	end
+end
+
 function Screen:Flash(strength: number)
 	self.flash.BackgroundTransparency = 1 - strength
 	tween(self.flash, 0.35, { BackgroundTransparency = 1 })
