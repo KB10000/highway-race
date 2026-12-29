@@ -2,6 +2,7 @@
 -- Everything the opening draws over the picture: film bars, black, the title, the freeze-frame
 -- lesson, one quiet line of radio, the run's clock and the ending card. Built to be nearly empty.
 local Players = game:GetService("Players")
+local ContentProvider = game:GetService("ContentProvider")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
@@ -122,8 +123,21 @@ end
 -- Whose film this is: the WICKED STUDIOS card on the black, while the opening is still being built
 -- behind it. Two eyes open in the dark, then the logo lands on `hit`, which waits a moment for its
 -- sound to be `ready`. Gives back a function that waits until the card has been seen and is gone.
-Screen.Logo, Screen.Eyes = "", "" -- images; "" (or not loaded in time) = the name alone, in the middle
+Screen.Logo, Screen.Eyes = "rbxassetid://93804496946596", "rbxassetid://134584145151959" -- images; "" (or not loaded in time) = the name alone, in the middle
 local PURPLE = Color3.fromRGB(168, 24, 255)
+local fetched = 0
+task.spawn(function() -- long before they are needed, behind the loading screen
+	local pictures = {} -- (real labels: asked for by id alone, every image answers Failure)
+	for i, id in { Screen.Logo, Screen.Eyes } do
+		pictures[i] = Instance.new("ImageLabel")
+		pictures[i].Image = id
+	end
+	pcall(ContentProvider.PreloadAsync, ContentProvider, pictures, function(_, status: Enum.AssetFetchStatus)
+		if status == Enum.AssetFetchStatus.Success then
+			fetched += 1
+		end
+	end)
+end)
 function Screen:Studio(calm: boolean, ready: () -> boolean, hit: () -> ()): () -> ()
 	local card = Instance.new("Frame")
 	card.Name, card.BackgroundTransparency, card.Size, card.ZIndex, card.Parent = "StudioCard", 1, UDim2.fromScale(1, 1), 22, self.gui
@@ -134,7 +148,7 @@ function Screen:Studio(calm: boolean, ready: () -> boolean, hit: () -> ()): () -
 	local function art(id: string, z: number): ImageLabel
 		local i = Instance.new("ImageLabel")
 		i.AnchorPoint, i.Position, i.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.36), UDim2.fromScale(0.68, 0.68)
-		i.SizeConstraint, i.BackgroundTransparency, i.ImageTransparency = Enum.SizeConstraint.RelativeYY, 1, 1
+		i.SizeConstraint, i.BackgroundTransparency, i.ImageTransparency = Enum.SizeConstraint.RelativeYY, 1, 0.995 -- (at 1 it is not even prepared)
 		i.Image, i.ZIndex, i.Parent = id, z, card
 		return i
 	end
@@ -151,24 +165,18 @@ function Screen:Studio(calm: boolean, ready: () -> boolean, hit: () -> ()): () -
 	local studios = text(words, { Size = UDim2.fromScale(0.8, 0.045), Position = UDim2.fromScale(0.1, 0.755), Text = "S  T  U  D  I  O  S", TextTransparency = 1, ZIndex = 24 }, Enum.FontWeight.Bold)
 	local presents = text(words, { Size = UDim2.fromScale(0.8, 0.03), Position = UDim2.fromScale(0.1, 0.835), Text = "P R E S E N T S", TextTransparency = 1, ZIndex = 24, TextColor3 = Color3.fromRGB(176, 166, 196) }, Enum.FontWeight.Medium)
 
-	local drawn = false
-	if Screen.Logo ~= "" and Screen.Eyes ~= "" then
-		task.spawn(function()
-			pcall(game:GetService("ContentProvider").PreloadAsync, game:GetService("ContentProvider"), { eyes, logo })
-			drawn = eyes.IsLoaded and logo.IsLoaded
-		end)
-	end
 	local gone = false
 	task.spawn(function()
 		local asked = os.clock()
-		while Screen.Logo ~= "" and not drawn and os.clock() - asked < 1.2 do
+		while fetched < 2 and os.clock() - asked < 1.2 do
 			task.wait()
 		end
 		task.wait(0.2)
 		if not calm then
 			tween(push, 4, { Scale = 1.05 }, Enum.EasingStyle.Linear)
 		end
-		local pictured = drawn
+		local pictured = fetched >= 2
+		eyes.Visible, logo.Visible = pictured, pictured
 		if pictured then
 			tween(eyes, 0.35, { ImageTransparency = 0 }, Enum.EasingStyle.Sine)
 			task.wait(0.85)
