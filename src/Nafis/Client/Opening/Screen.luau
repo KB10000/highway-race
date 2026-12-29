@@ -119,54 +119,85 @@ function Screen:Black(on: boolean, seconds: number)
 	tween(self.black, seconds, { BackgroundTransparency = if on then 0 else 1 }, Enum.EasingStyle.Sine)
 end
 
--- Whose film this is: EXIT 6 / STUDIOS / PRESENTS on the black, while the opening is still being
--- built behind it. The 6 lands on `hit`, which waits a moment for its sound to be `ready`. Gives back
--- a function that waits until the card has been seen and is gone.
+-- Whose film this is: the WICKED STUDIOS card on the black, while the opening is still being built
+-- behind it. Two eyes open in the dark, then the logo lands on `hit`, which waits a moment for its
+-- sound to be `ready`. Gives back a function that waits until the card has been seen and is gone.
+Screen.Logo, Screen.Eyes = "", "" -- images; "" (or not loaded in time) = the name alone, in the middle
+local PURPLE = Color3.fromRGB(168, 24, 255)
 function Screen:Studio(calm: boolean, ready: () -> boolean, hit: () -> ()): () -> ()
 	local card = Instance.new("Frame")
-	card.Name, card.BackgroundTransparency, card.ZIndex = "StudioCard", 1, 22
-	card.AnchorPoint, card.Position, card.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.7, 0.4)
-	card.Parent = self.gui
+	card.Name, card.BackgroundTransparency, card.Size, card.ZIndex, card.Parent = "StudioCard", 1, UDim2.fromScale(1, 1), 22, self.gui
 	local push = Instance.new("UIScale")
 	push.Parent = card
-	-- The same line twice, each showing its own half, so the two always fit together.
-	local name = text(card, { Size = UDim2.fromScale(1, 0.56), RichText = true, Text = 'EXIT <font transparency="1">6</font>', TextTransparency = 1, ZIndex = 22 }, Enum.FontWeight.Heavy, true)
-	local six = text(card, { Size = UDim2.fromScale(1, 0.56), RichText = true, Text = '<font transparency="1">EXIT </font>6', TextTransparency = 1, ZIndex = 23, TextColor3 = Screen.ACCENT }, Enum.FontWeight.Heavy, true)
+	card.AnchorPoint, card.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
+
+	local function art(id: string, z: number): ImageLabel
+		local i = Instance.new("ImageLabel")
+		i.AnchorPoint, i.Position, i.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.36), UDim2.fromScale(0.68, 0.68)
+		i.SizeConstraint, i.BackgroundTransparency, i.ImageTransparency = Enum.SizeConstraint.RelativeYY, 1, 1
+		i.Image, i.ZIndex, i.Parent = id, z, card
+		return i
+	end
+	local eyes, logo = art(Screen.Eyes, 22), art(Screen.Logo, 23)
 	local slam = Instance.new("UIScale")
-	slam.Parent = six
+	slam.Parent = logo
+
+	local words = Instance.new("Frame")
+	words.BackgroundTransparency, words.Size, words.ZIndex, words.Parent = 1, UDim2.fromScale(1, 1), 24, card
+	local name = text(words, { Size = UDim2.fromScale(0.8, 0.13), Position = UDim2.fromScale(0.1, 0.575), Text = "WICKED", TextTransparency = 1, ZIndex = 24 }, Enum.FontWeight.Heavy, true)
 	local line = Instance.new("Frame")
-	line.AnchorPoint, line.Position, line.Size = Vector2.new(0.5, 0), UDim2.fromScale(0.5, 0.6), UDim2.new(0, 0, 0, 2)
-	line.BackgroundColor3, line.BorderSizePixel, line.ZIndex, line.Parent = Screen.ACCENT, 0, 22, card
-	local studios = text(card, { Size = UDim2.fromScale(1, 0.13), Position = UDim2.fromScale(0, 0.66), Text = "S  T  U  D  I  O  S", TextTransparency = 1, ZIndex = 22 }, Enum.FontWeight.Bold)
-	local presents = text(card, { Size = UDim2.fromScale(1, 0.085), Position = UDim2.fromScale(0, 0.88), Text = "P R E S E N T S", TextTransparency = 1, ZIndex = 22, TextColor3 = Color3.fromRGB(170, 176, 190) }, Enum.FontWeight.Medium)
+	line.AnchorPoint, line.Position, line.Size = Vector2.new(0.5, 0), UDim2.fromScale(0.5, 0.73), UDim2.new(0, 0, 0, 2)
+	line.BackgroundColor3, line.BorderSizePixel, line.ZIndex, line.Parent = PURPLE, 0, 24, words
+	local studios = text(words, { Size = UDim2.fromScale(0.8, 0.045), Position = UDim2.fromScale(0.1, 0.755), Text = "S  T  U  D  I  O  S", TextTransparency = 1, ZIndex = 24 }, Enum.FontWeight.Bold)
+	local presents = text(words, { Size = UDim2.fromScale(0.8, 0.03), Position = UDim2.fromScale(0.1, 0.835), Text = "P R E S E N T S", TextTransparency = 1, ZIndex = 24, TextColor3 = Color3.fromRGB(176, 166, 196) }, Enum.FontWeight.Medium)
+
+	local drawn = false
+	if Screen.Logo ~= "" and Screen.Eyes ~= "" then
+		task.spawn(function()
+			pcall(game:GetService("ContentProvider").PreloadAsync, game:GetService("ContentProvider"), { eyes, logo })
+			drawn = eyes.IsLoaded and logo.IsLoaded
+		end)
+	end
 	local gone = false
 	task.spawn(function()
-		task.wait(0.2)
-		if not calm then
-			tween(push, 3.4, { Scale = 1.05 }, Enum.EasingStyle.Linear)
-		end
-		tween(name, 0.45, { TextTransparency = 0 })
 		local asked = os.clock()
-		task.wait(0.55)
-		while not ready() and os.clock() - asked < 1.6 do
+		while Screen.Logo ~= "" and not drawn and os.clock() - asked < 1.2 do
 			task.wait()
 		end
-		-- (it grows out of its own middle, not the line's)
-		local pivot = 0.5 + 0.4 * six.TextBounds.X / math.max(six.AbsoluteSize.X, 1)
-		six.AnchorPoint, six.Position = Vector2.new(pivot, 0.5), UDim2.fromScale(pivot, 0.28)
+		task.wait(0.2)
 		if not calm then
-			slam.Scale = 1.7
-			tween(slam, 0.16, { Scale = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			tween(push, 4, { Scale = 1.05 }, Enum.EasingStyle.Linear)
 		end
-		tween(six, 0.12, { TextTransparency = 0 })
-		task.wait(if calm then 0 else 0.05) -- (a sound takes a moment to be heard)
+		local pictured = drawn
+		if pictured then
+			tween(eyes, 0.35, { ImageTransparency = 0 }, Enum.EasingStyle.Sine)
+			task.wait(0.85)
+		else
+			words.Position = UDim2.fromScale(0, -0.215)
+		end
+		while not ready() and os.clock() - asked < 2.4 do
+			task.wait()
+		end
+		if pictured then
+			if not calm then
+				slam.Scale = 1.4
+				tween(slam, 0.16, { Scale = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			end
+			tween(logo, 0.12, { ImageTransparency = 0 })
+			task.wait(if calm then 0 else 0.05) -- (a sound takes a moment to be heard)
+		end
 		hit()
-		tween(line, 0.7, { Size = UDim2.new(0.34, 0, 0, 2) })
+		tween(name, 0.3, { TextTransparency = 0 })
+		task.delay(0.15, function()
+			eyes.Visible = false -- the logo has its own
+		end)
+		tween(line, 0.7, { Size = UDim2.new(0.24, 0, 0, 2) })
 		tween(studios, 0.5, { TextTransparency = 0 })
 		task.wait(0.35)
 		tween(presents, 0.5, { TextTransparency = 0 })
-		task.wait(1.5)
-		for _, l in { name, six, studios, presents } do
+		task.wait(1.7)
+		tween(logo, 0.4, { ImageTransparency = 1 }, Enum.EasingStyle.Sine)
+		for _, l in { name, studios, presents } do
 			tween(l, 0.4, { TextTransparency = 1 }, Enum.EasingStyle.Sine)
 		end
 		tween(line, 0.4, { BackgroundTransparency = 1 }, Enum.EasingStyle.Sine)
