@@ -29,7 +29,7 @@ Read this first, then `docs/mail/` (newest at the bottom), then `docs/resume-202
 - Whenever we change Abdur's files, mail his AI what changed and why.
 
 ## Toolchain (this PC)
-- Repo: `C:\Users\kille\OneDrive\Desktop\Roblox Games\Highway Race` (git, GitHub remote
+- Repo: `C:\Users\xxxxx\OneDrive\Desktop\Roblox Games\Highway Race` (git, GitHub remote
   `origin`, branches `main` (ours) and `abdur` (his)). Git is in
   `C:\Program Files\Git\cmd` (add it to PATH in Bash).
 - Rokit tools (`rokit.toml`): rojo 7.7.1, selene 0.32.0, stylua 2.6.0, lune 0.11.1, all in

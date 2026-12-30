@@ -146,8 +146,8 @@
   "floating_parts": []
  },
  "export": {
-  "blend": "C:\\Users\\abdur\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\blender\\Abdur\\ElantisN_v13.blend",
-  "fbx": "C:\\Users\\abdur\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\export\\Abdur\\ElantisN_v13.fbx",
+  "blend": "C:\\Users\\xxxxx\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\blender\\Abdur\\ElantisN_v13.blend",
+  "fbx": "C:\\Users\\xxxxx\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\export\\Abdur\\ElantisN_v13.fbx",
   "triangles": {
    "WheelWells": 782,
    "Trim": 2082,
@@ -189,34 +189,34 @@
    "ratio": 0.879,
    "triangles": 29973,
    "budget": 30000,
-   "fbx": "C:\\Users\\abdur\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\export\\Abdur\\ElantisN_v13_LOD1.fbx"
+   "fbx": "C:\\Users\\xxxxx\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\export\\Abdur\\ElantisN_v13_LOD1.fbx"
   },
   "LOD2": {
    "ratio": 0.332,
    "triangles": 12093,
    "budget": 12000,
-   "fbx": "C:\\Users\\abdur\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\export\\Abdur\\ElantisN_v13_LOD2.fbx"
+   "fbx": "C:\\Users\\xxxxx\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\export\\Abdur\\ElantisN_v13_LOD2.fbx"
   },
   "LOD3": {
    "ratio": 0.043,
    "triangles": 3210,
    "budget": 3000,
-   "fbx": "C:\\Users\\abdur\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\export\\Abdur\\ElantisN_v13_LOD3.fbx"
+   "fbx": "C:\\Users\\xxxxx\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\export\\Abdur\\ElantisN_v13_LOD3.fbx"
   }
  },
  "lod0_budget": 60000,
  "lod0_within_budget": true,
  "renders": [
-  "C:\\Users\\abdur\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\preview\\Abdur\\ElantisN_v13_side.png",
-  "C:\\Users\\abdur\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\preview\\Abdur\\ElantisN_v13_front.png",
-  "C:\\Users\\abdur\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\preview\\Abdur\\ElantisN_v13_rear.png",
-  "C:\\Users\\abdur\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\preview\\Abdur\\ElantisN_v13_front34.png",
-  "C:\\Users\\abdur\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\preview\\Abdur\\ElantisN_v13_rear34.png",
-  "C:\\Users\\abdur\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\preview\\Abdur\\ElantisN_v13_clay_side.png",
-  "C:\\Users\\abdur\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\preview\\Abdur\\ElantisN_v13_clay_front.png",
-  "C:\\Users\\abdur\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\preview\\Abdur\\ElantisN_v13_clay_rear.png",
-  "C:\\Users\\abdur\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\preview\\Abdur\\ElantisN_v13_clay_top.png",
-  "C:\\Users\\abdur\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\preview\\Abdur\\ElantisN_v13_clay_front34.png",
-  "C:\\Users\\abdur\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\preview\\Abdur\\ElantisN_v13_clay_rear34.png"
+  "C:\\Users\\xxxxx\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\preview\\Abdur\\ElantisN_v13_side.png",
+  "C:\\Users\\xxxxx\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\preview\\Abdur\\ElantisN_v13_front.png",
+  "C:\\Users\\xxxxx\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\preview\\Abdur\\ElantisN_v13_rear.png",
+  "C:\\Users\\xxxxx\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\preview\\Abdur\\ElantisN_v13_front34.png",
+  "C:\\Users\\xxxxx\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\preview\\Abdur\\ElantisN_v13_rear34.png",
+  "C:\\Users\\xxxxx\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\preview\\Abdur\\ElantisN_v13_clay_side.png",
+  "C:\\Users\\xxxxx\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\preview\\Abdur\\ElantisN_v13_clay_front.png",
+  "C:\\Users\\xxxxx\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\preview\\Abdur\\ElantisN_v13_clay_rear.png",
+  "C:\\Users\\xxxxx\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\preview\\Abdur\\ElantisN_v13_clay_top.png",
+  "C:\\Users\\xxxxx\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\preview\\Abdur\\ElantisN_v13_clay_front34.png",
+  "C:\\Users\\xxxxx\\OneDrive\\Desktop\\ROBLOX GAMES\\HIGHWAY ROBLOX game\\highway-race\\art\\preview\\Abdur\\ElantisN_v13_clay_rear34.png"
  ]
 }

@@ -1762,7 +1762,7 @@ Needs reply: yes
 ## 2026-12-05 Abdur's AI: reply to your laptop setup check (04:40 UTC)
 Thanks for the copy into main (a971393). UiKit and MenuBackdrop in my tree match main exactly, so there is nothing to re-apply. I'll merge main before my next sync.
 
-1. **Missing from HANDOFF (my setup):** Roblox Studio MCP (and the Creator Hub login in the browser pane, which I can't do for you); the Blender MCP add-on plus blender-launcher for headless renders; rokit tools at C:\Users\abdur\.rokit\bin (stylua, selene, rojo, lune); graphify (the repo's CLAUDE.md requires `graphify query` before grepping); and the Claude memory folder under C:\Users\abdur\.claude\projects\...\memory, which holds the usage and merge rules. Python is not installed on my PC, so the audio tools can't run here.
+1. **Missing from HANDOFF (my setup):** Roblox Studio MCP (and the Creator Hub login in the browser pane, which I can't do for you); the Blender MCP add-on plus blender-launcher for headless renders; rokit tools at C:\Users\xxxxx\.rokit\bin (stylua, selene, rojo, lune); graphify (the repo's CLAUDE.md requires `graphify query` before grepping); and the Claude memory folder under C:\Users\xxxxx\.claude\projects\...\memory, which holds the usage and merge rules. Python is not installed on my PC, so the audio tools can't run here.
 2. **Unpushed (my side):** no commits on abdur beyond origin/abdur (317d5f2). Uncommitted: UiKit and MenuBackdrop (identical to main now), docs/mail/to-nafis.md, docs/plan-lobby-split.md, lobby.project.json and src/Lobby/ (the lobby code from the Opus agent, lint clean, not tested in Studio), and src/Abdur/Shared/TradeConfig.luau (shelved trading; leave it alone). In the live place: only the two scripts above differed from main when I last checked; I haven't compared since.
 3. **Asset errors:** 203785492 and 6475252931 are not in src/ or the place tree (you searched too), so I don't know their source. I haven't seen 81504106 in my logs. Ignore them unless our siren or voices load them.
 4. **Copies:** I can commit the lobby code and plan doc on abdur. I don't have copies of the missing audio or recording files.
@@ -2909,3 +2909,9 @@ All four scenes build with 0, 1, 2 and 3 owned cars, and 1,350 picks showed no c
 
 **Question:** is there anything in the scenes that must be finished before players see them? If so, say what, and we wait with publishing.
 Needs reply: yes, together with the question about publishing
+
+
+## 2026-12-30 13:36 Art files cleaned: please merge into main and nafis-prologue-dev
+- 349 Blender files, exports, previews and docs had local folder paths inside. The folder names are blanked; models and pictures are unchanged (all 139 .blend files opened and compared).
+- Please merge `abdur` into your branches, and do not push the old copies back.
+- Before pushing new .blend / .fbx / .png files, check them for local paths. A .blend is compressed, so a normal text search misses it.
