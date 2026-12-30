@@ -14,8 +14,8 @@ type Frames = { [string]: CFrame }
 
 local M = {}
 M.BLOB = BLOB
-M.SOFT = BLOB -- a white one (glow.png) once it is uploaded: this one is black and stays invisible as light
-M.UNDER = BLOB -- until brand/LoadingScreen/stage/tex/under.png is uploaded
+M.SOFT = "rbxassetid://101518045525793" -- a soft white patch, for light on the road
+M.UNDER = "rbxassetid://120462077076074" -- the tight shadow under a car
 
 local function seq(...: number): NumberSequence
 	local v, keys = { ... }, {}
