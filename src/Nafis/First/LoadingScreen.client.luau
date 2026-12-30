@@ -61,6 +61,8 @@ end)
 -- The film-like scenes behind the words (Scenes.luau, 2026-12-29). false = the drawn road and coupe that were
 -- here before; they also stand in when the pictures do not arrive.
 local CINEMATIC = true
+local STAGE = true -- the 3D scene (Stage, StageShow); false = the painted scenes (Scenes) of 2026-12-29
+local STAGE_PATIENCE = 9 -- seconds until the painted scenes stand in for it
 
 local SKY_TOP = Color3.fromRGB(34, 18, 52)
 local SKY_BOTTOM = Color3.fromRGB(8, 8, 16)
@@ -577,14 +579,54 @@ if CINEMATIC then
 	local ok, Scenes = pcall(function()
 		return require(script.Parent:WaitForChild("Scenes", 5)) :: any
 	end)
+	local ok3D, Show = pcall(function()
+		return if STAGE then require(script.Parent:WaitForChild("StageShow", 5)) :: any else nil
+	end)
 	if ok and Scenes then
 		showDrawn(false)
 		local on = false
-		scenes = Scenes.Play(player:WaitForChild("PlayerGui"), gui.DisplayOrder, COMPACT, function()
+		local function arrived()
 			on = true
 			showDrawn(false)
 			back.BackgroundTransparency = 1
-		end)
+		end
+		if ok3D and Show then
+			-- The real 3D scene. The painted ones only stand in if its models are not here after a while.
+			local painted: any = nil
+			local live = false
+			local stage = Show.Play(player:WaitForChild("PlayerGui"), gui.DisplayOrder, COMPACT, function()
+				live = true
+				if painted then
+					task.spawn(function()
+						painted.Dark(0.3)
+						painted.Lift(0.1)
+					end)
+				end
+				arrived()
+			end)
+			scenes = {
+				Dark = function(seconds: number)
+					if live then
+						stage.Dark(seconds)
+					elseif painted then
+						painted.Dark(seconds)
+					end
+				end,
+				Lift = function(seconds: number)
+					if painted and not live then
+						task.spawn(painted.Lift, seconds)
+					end
+					stage.Lift(seconds)
+				end,
+			}
+			task.delay(STAGE_PATIENCE, function()
+				if not live and gui.Parent and not player:GetAttribute("Loaded") then
+					painted = Scenes.Play(player:WaitForChild("PlayerGui"), gui.DisplayOrder, COMPACT, arrived)
+				end
+			end)
+		else
+			scenes = Scenes.Play(player:WaitForChild("PlayerGui"), gui.DisplayOrder, COMPACT, arrived)
+		end
 		task.delay(7, function() -- a slow connection: better the drawn road than nothing
 			if not on and gui.Parent then
 				showDrawn(true)
@@ -705,7 +747,7 @@ end)
 task.spawn(function()
 	local index = table.find(TIPS, tip.Text) or 1
 	while gui.Parent do
-		task.wait(4.5)
+		task.wait(6.5)
 		if not gui.Parent then
 			break
 		end
@@ -798,34 +840,45 @@ if voices and voices:IsA("ModuleScript") then
 	end
 end
 
-local CHUNK = 20
-local CHUNK_TIMEOUT = 4
+-- Several small groups at once: one slow file no longer holds up everything behind it (one group after the
+-- other took so long that the bar stood at 17 % and then jumped when the time was up).
+local CHUNK, WORKERS = 12, 8
+local CHUNK_TIMEOUT = 6
 local TOTAL_TIMEOUT = 25
 local preloadStart = os.clock()
-local done = 0
+local done, nextUp, busy = 0, 1, 0
 task.delay(6, allowSkip) -- a slow connection can always get through
-for i = 1, #list, CHUNK do
-	if skipped then
-		break
+local function worker()
+	busy += 1
+	while nextUp <= #list and not skipped and os.clock() - preloadStart < TOTAL_TIMEOUT do
+		local first = nextUp
+		nextUp += CHUNK
+		local chunk = table.move(list, first, math.min(first + CHUNK - 1, #list), 1, {})
+		-- An asset the account can't load (e.g. private audio in a collaborator's Studio) makes
+		-- PreloadAsync hang until it times out, so each group gets at most CHUNK_TIMEOUT seconds
+		-- and the whole preload at most TOTAL_TIMEOUT: loading never sticks on one bad asset.
+		local finished = false
+		task.spawn(function()
+			pcall(ContentProvider.PreloadAsync, ContentProvider, chunk)
+			finished = true
+		end)
+		local started = os.clock()
+		while not finished and not skipped and os.clock() - started < CHUNK_TIMEOUT do
+			task.wait(0.05)
+		end
+		done += #chunk
 	end
-	local chunk = table.move(list, i, math.min(i + CHUNK - 1, #list), 1, {})
-	-- An asset the account can't load (e.g. private audio in a collaborator's Studio) makes
-	-- PreloadAsync hang until it times out, so each chunk gets at most CHUNK_TIMEOUT seconds
-	-- and the whole preload at most TOTAL_TIMEOUT: loading never sticks on one bad asset.
-	local finished = false
-	task.spawn(function()
-		pcall(ContentProvider.PreloadAsync, ContentProvider, chunk)
-		finished = true
-	end)
-	local started = os.clock()
-	while not finished and not skipped and os.clock() - started < CHUNK_TIMEOUT do
-		task.wait(0.1)
-	end
-	done += #chunk
-	if os.clock() - preloadStart > TOTAL_TIMEOUT then
-		break
-	end
+	busy -= 1
+end
+for _ = 1, WORKERS do
+	task.spawn(worker)
+end
+while busy > 0 and not skipped and os.clock() - preloadStart < TOTAL_TIMEOUT + 1 do
 	setProgress(0.12 + 0.58 * done / math.max(#list, 1))
+	task.wait(0.1)
+end
+if game:GetService("RunService"):IsStudio() then
+	player:SetAttribute("DevPreload", `{done}/{#list} in {math.floor((os.clock() - preloadStart) * 10) / 10}s`)
 end
 setProgress(0.7, "Switching on the city lights")
 allowSkip()

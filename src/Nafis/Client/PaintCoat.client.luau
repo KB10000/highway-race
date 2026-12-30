@@ -9,7 +9,7 @@ local Workspace = game:GetService("Workspace")
 local Lighting = game:GetService("Lighting")
 
 local TAG = "RigShell" -- on the Body mesh of the template, so every copy carries it
-local FAR = 260 -- studs; further away nobody sees it
+local FAR = 110 -- studs; further away the skin is too thin to stay clear of its panel
 
 -- The skins are meshes of their own (Assets.Nafis.ZedCoat: Coat_Body, Coat_Door_L ...), made from the outer
 -- paint only and standing a hair above it. An enlarged copy of a panel will not do: its folded edges come
