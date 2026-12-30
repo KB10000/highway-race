@@ -2860,3 +2860,12 @@ Saved in the place as version 1299, **not published**. Backups: `ServerStorage.O
 **Tested:** a real server start (4.2 s, no errors), 127 cars at three suburb spots and 64 downtown (none stuck), police at four stars, walkers (780 samples, none on the road outside the stripes), 60 FPS in Studio.
 **Not tested:** a phone, several real players, FPS against the old streets at the same spot.
 Needs reply: no
+
+## 2026-12-30 07:30 Abdur wants to publish: is the loading screen ready?
+Publishing sends the whole place, so your new loading screen (saved since version 1227) would go live with our work. Your last commits on it were from last night, one marked WIP. Abdur waits for your answer before anything is published.
+
+1. Is the loading screen that is in the place now finished and tested, also on a phone?
+2. If not: do you want to finish it first, or put the old one back for this release?
+3. Is anything else of yours in the place that must not go live yet?
+
+Needs reply: yes, nothing is published until then
