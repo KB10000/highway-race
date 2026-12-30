@@ -1,7 +1,7 @@
 --!strict
 -- World events (Abdur 2026-12-29: "interactive world events"): one at a time, every few minutes,
 -- for everybody in the server. Driving there is all it takes to join; nothing is held or pressed.
---   Supply drop  a crate comes down by parachute; the first car to touch it gets the cash, and cops.
+--   Supply drop  a crate comes down by parachute (Server/Crates: rarities, keys, losing and stealing it).
 --   Street race  drive into the start zone; checkpoints on real roads, paid by place. Computer
 --                drivers fill the field when few players come.
 -- Workspace attributes AbdurEventAt / AbdurEventName: the marker on everybody's map (Nafis's MapGui).
@@ -10,7 +10,6 @@ local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
@@ -21,7 +20,7 @@ local CarBuilder = require(ReplicatedStorage:WaitForChild("Nafis"):WaitForChild(
 local CarConfig = require(ReplicatedStorage.Nafis:WaitForChild("CarConfig"))
 local SafeZones = require(ReplicatedStorage.Nafis:WaitForChild("SafeZones"))
 local CityPursuit = require(script.Parent.CityPursuit)
-local Police = require(script.Parent.Police)
+local Crates = require(script.Parent.Crates)
 local PursuitGraph = require(script.Parent.PursuitGraph)
 
 local FLAT = Vector3.new(1, 0, 1)
@@ -81,103 +80,10 @@ end
 ------------------------------------------------------------------------------------------------
 -- Supply drop
 
-local function part(size: Vector3, offset: CFrame, color: Color3, material: Enum.Material, root: BasePart?, model: Model): Part
-	local p = Instance.new("Part")
-	p.Size = size
-	p.Color = color
-	p.Material = material
-	p.TopSurface = Enum.SurfaceType.Smooth
-	p.BottomSurface = Enum.SurfaceType.Smooth
-	p.CanCollide = false
-	p.CanTouch = false
-	p.CanQuery = false
-	p.Massless = true
-	p.CFrame = if root then root.CFrame * offset else offset
-	p.Anchored = root == nil
-	if root then
-		local weld = Instance.new("WeldConstraint")
-		weld.Part0, weld.Part1 = root, p
-		weld.Parent = p
-	end
-	p.Parent = model
-	return p
-end
-
-local WOOD, STEEL = Color3.fromRGB(124, 98, 66), Color3.fromRGB(46, 48, 52)
-local STRAP, OLIVE, CANVAS = Color3.fromRGB(34, 36, 40), Color3.fromRGB(92, 98, 74), Color3.fromRGB(206, 200, 182)
-
-local function buildCrate(at: CFrame): (Model, BasePart, Model)
-	local crate = Instance.new("Model")
-	crate.Name = "SupplyCrate"
-	local box = part(Vector3.new(6.6, 4.6, 6.6), at, WOOD, Enum.Material.WoodPlanks, nil, crate)
-	box.Name = "Box"
-	crate.PrimaryPart = box
-	-- Steel frame along every edge, two skids below and two straps over the top.
-	for _, x in { -1, 1 } do
-		for _, z in { -1, 1 } do
-			part(Vector3.new(0.6, 5, 0.6), CFrame.new(x * 3.2, 0, z * 3.2), STEEL, Enum.Material.Metal, box, crate)
-		end
-		for _, y in { -1, 1 } do
-			part(Vector3.new(5.8, 0.6, 0.6), CFrame.new(0, y * 2.2, x * 3.2), STEEL, Enum.Material.Metal, box, crate)
-			part(Vector3.new(0.6, 0.6, 5.8), CFrame.new(x * 3.2, y * 2.2, 0), STEEL, Enum.Material.Metal, box, crate)
-		end
-		part(Vector3.new(0.9, 0.5, 7), CFrame.new(x * 1.8, -2.55, 0), WOOD:Lerp(STEEL, 0.4), Enum.Material.Wood, box, crate)
-		part(Vector3.new(0.5, 4.74, 6.74), CFrame.new(x * 1.5, 0, 0), STRAP, Enum.Material.Fabric, box, crate)
-	end
-	local glow = Instance.new("PointLight")
-	glow.Color, glow.Range, glow.Brightness = Color3.fromRGB(255, 226, 180), 22, 1.4
-	glow.Parent = box
-	-- The parachute: eight panels in two colours round a middle, with its lines.
-	local chute = Instance.new("Model")
-	chute.Name = "Parachute"
-	for i = 1, 8 do
-		local turn = CFrame.new(0, 17, 0) * CFrame.Angles(0, math.rad(i * 45), 0)
-		local color = if i % 2 == 0 then OLIVE else CANVAS
-		part(Vector3.new(6.4, 0.35, 7), turn * CFrame.new(0, 0.6, -3.4) * CFrame.Angles(math.rad(-14), 0, 0), color, Enum.Material.Fabric, box, chute)
-		part(Vector3.new(8.6, 0.35, 5), turn * CFrame.new(0, -2.2, -8.4) * CFrame.Angles(math.rad(-44), 0, 0), color, Enum.Material.Fabric, box, chute)
-		local rim, hook = Vector3.new(0, 13, -10), Vector3.new(0, 2.6, -2)
-		local lineAt = CFrame.Angles(0, math.rad(i * 45), 0) * CFrame.lookAt((rim + hook) / 2, rim)
-		part(Vector3.new(0.12, 0.12, (rim - hook).Magnitude), lineAt, STRAP, Enum.Material.Fabric, box, chute)
-	end
-	chute.Parent = crate
-	crate.Parent = folder
-	return crate, box, chute
-end
-
-local function supplyDrop(at: Vector3)
-	local cfg = EventMath.Drop
+local function supplyDrop(at: Vector3, rank: string?)
 	mark(at, "SUPPLY DROP")
-	remote:FireAllClients("Drop", { at = at, land = cfg.Fall })
-	local ground = CFrame.new(at + Vector3.new(0, 2.6, 0)) * CFrame.Angles(0, random:NextNumber(0, 6), 0)
-	local crate, box, chute = buildCrate(ground + Vector3.new(0, 150, 0))
-	TweenService:Create(box, TweenInfo.new(cfg.Fall, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), { CFrame = ground }):Play()
-	local endsAt = os.clock() + cfg.Fall + cfg.Life
-	local landed = false
-	local winner: Player? = nil
-	while os.clock() < endsAt and not winner do
-		task.wait(0.1)
-		if not landed and os.clock() > endsAt - cfg.Life then
-			landed = true
-			chute:Destroy()
-		end
-		local nearest = cfg.Range
-		for _, player in Players:GetPlayers() do
-			local _, body = carOf(player)
-			if body and math.abs(body.Position.Y - box.Position.Y) < 7 then
-				local gap = ((body.Position - box.Position) * FLAT).Magnitude
-				if gap < nearest then
-					nearest, winner = gap, player
-				end
-			end
-		end
-	end
+	Crates.Land(at, rank)
 	mark(nil, nil)
-	crate:Destroy()
-	if winner then
-		Contract.AwardCash(winner, cfg.Pay, "earned")
-		Police.SetStars(winner, math.max(Police.GetStars(winner), cfg.Stars))
-	end
-	remote:FireAllClients("DropOver", { at = at, name = winner and winner.DisplayName, id = winner and winner.UserId, pay = cfg.Pay })
 end
 
 ------------------------------------------------------------------------------------------------
@@ -546,8 +452,8 @@ end
 ------------------------------------------------------------------------------------------------
 
 -- Runs one event now ("Drop" | "Race"); false when there is no place or driver for it.
-function WorldEvents.Run(kind: string): boolean
-	if running then
+function WorldEvents.Run(kind: string, rank: string?): boolean
+	if running or (kind == "Drop" and not Crates.HasRoom()) then
 		return false
 	end
 	local cfg = if kind == "Race" then EventMath.Race else EventMath.Drop
@@ -560,7 +466,7 @@ function WorldEvents.Run(kind: string): boolean
 		if kind == "Race" then
 			streetRace(at, facing)
 		else
-			supplyDrop(at)
+			supplyDrop(at, rank)
 		end
 	end)
 	running = false
@@ -578,6 +484,7 @@ function WorldEvents.Start()
 	folder = Instance.new("Folder")
 	folder.Name = "WorldEvents"
 	folder.Parent = workspace
+	Crates.Start(remote, folder)
 	task.spawn(function()
 		task.wait(EventMath.First)
 		local kind = if random:NextNumber() < 0.5 then "Drop" else "Race"
@@ -591,7 +498,7 @@ function WorldEvents.Start()
 		end
 	end)
 	if RunService:IsStudio() then
-		-- Play-tests: ServerStorage.AbdurWorldEvent:Fire("Drop" | "Race")
+		-- Play-tests: ServerStorage.AbdurWorldEvent:Fire("Drop", "Legendary") or ("Race")
 		local hook = Instance.new("BindableEvent")
 		hook.Name = "AbdurWorldEvent"
 		hook.Event:Connect(WorldEvents.Run)

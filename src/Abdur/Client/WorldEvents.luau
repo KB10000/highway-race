@@ -2,7 +2,7 @@
 -- What you see of the world events (Server/WorldEvents). Abdur 2026-12-30: "easy to see, not anything
 -- colorful and big words on the screen, cool, developed and natural". So a race checkpoint is a real
 -- thing on the road: a slim black light post at each kerb with a soft white light over it, and a
--- painted line between them (chequered at the start and the finish). The crate has signal smoke.
+-- painted line between them (chequered at the start and the finish). The crates: Client/CrateFX.
 -- Words: one small plain line under the stars. The map marker is Nafis's MapGui.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10,6 +10,8 @@ local RunService = game:GetService("RunService")
 
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Contract = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Contract"))
+local Config = require(AbdurShared:WaitForChild("Config")) :: any
+local CrateFX = require(script.Parent.CrateFX)
 local UiKit = require(script.Parent.UiKit)
 
 local BLACK, PAINT = Color3.fromRGB(24, 25, 28), Color3.fromRGB(232, 232, 226)
@@ -35,6 +37,7 @@ function WorldEvents.Start()
 	local folder = Instance.new("Folder")
 	folder.Name = "AbdurWorldEventFx"
 	folder.Parent = workspace
+	CrateFX.Start(folder)
 
 	local function piece(model: Instance, size: Vector3, at: CFrame, color: Color3, material: Enum.Material): Part
 		local p = Instance.new("Part")
@@ -171,6 +174,7 @@ function WorldEvents.Start()
 	line.Position = UDim2.new(0.5, 0, 0, 92)
 	line.Size = UDim2.fromOffset(420, 24)
 	line.BackgroundTransparency = 1
+	line.RichText = true -- (only for the rarity word of a crate)
 	line.FontFace = UiKit.Font
 	line.TextSize = 18
 	line.TextColor3 = Color3.fromRGB(244, 244, 240)
@@ -188,83 +192,42 @@ function WorldEvents.Start()
 		sayUntil = os.clock() + seconds
 	end
 
-	local function burst(at: Vector3, color: Color3, count: number)
-		local p = Instance.new("Part")
-		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.Transparency = true, false, false, false, 1
-		p.Size = Vector3.one
-		p.Position = at + Vector3.new(0, 2, 0)
-		local dust = Instance.new("ParticleEmitter")
-		dust.Texture = "rbxasset://textures/particles/smoke_main.dds"
-		dust.Color = ColorSequence.new(color)
-		dust.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2), NumberSequenceKeypoint.new(1, 11) })
-		dust.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(1, 1) })
-		dust.Speed = NumberRange.new(10, 22)
-		dust.SpreadAngle = Vector2.new(85, 85)
-		dust.Drag = 3
-		dust.Lifetime = NumberRange.new(0.8, 1.6)
-		dust.Rate = 0
-		dust.Parent = p
-		p.Parent = folder
-		dust:Emit(count)
-		task.delay(3, function()
-			p:Destroy()
-		end)
-	end
-
-	-- Signal smoke from the ground where the crate comes down.
-	local signal: Part? = nil
-	local function setSignal(at: Vector3?)
-		if signal then
-			local old = signal
-			signal = nil
-			local smoke = old:FindFirstChildOfClass("ParticleEmitter")
-			if smoke then
-				smoke.Enabled = false
+	-- Crate news: one plain line, only the rarity word in its colour.
+	local function crateNews(data: any)
+		local color = CrateFX.Color(data.rank)
+		local word = `<font color="#{color:Lerp(Color3.new(1, 1, 1), 0.15):ToHex()}">{data.rank}</font>`
+		local a = if string.find(data.rank, "^[AEIOU]") then "an" else "a"
+		local who = string.gsub(string.gsub(string.gsub(data.name or "", "&", "&amp;"), "<", "&lt;"), ">", "&gt;")
+		if data.what == "Land" then
+			say(`{word} crate coming down, marked on your map`, 7)
+		elseif data.what == "Taken" then
+			say(if data.mine then `You have the {word} crate. Lose the police to open it` else `{who} took {a} {word} crate`, 6)
+			if data.mine then
+				UiKit.PlaySound("Confirm")
 			end
-			task.delay(6, function()
-				old:Destroy()
-			end)
+		elseif data.what == "Dropped" then
+			say(if data.mine then `You dropped the {word} crate` else `{who} dropped {a} {word} crate`, 6)
+		elseif data.mine then
+			local chest = "chest"
+			for _, group in { Config.MysteryBox, Config.PaintCrates, Config.NitroCrates } do
+				for _, box in group.Boxes do
+					chest = if box.Id == data.key then box.Name else chest
+				end
+			end
+			say(`{word} crate opened: a key for the {chest}`, 7)
+			UiKit.PlaySound("Win")
+			local car = Contract.GetPlayerCar(player)
+			if car and car.PrimaryPart then
+				CrateFX.ShowKey(data.key, data.rank, car.PrimaryPart)
+			end
+		else
+			say(`{who} opened {a} {word} crate`, 5)
 		end
-		if not at then
-			return
-		end
-		local p = Instance.new("Part")
-		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.Transparency = true, false, false, false, 1
-		p.Size = Vector3.one
-		p.Position = at + Vector3.new(9, 0.5, 0)
-		local smoke = Instance.new("ParticleEmitter")
-		smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
-		smoke.Color = ColorSequence.new(Color3.fromRGB(214, 120, 74))
-		smoke.LightEmission = 0.15
-		smoke.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.5), NumberSequenceKeypoint.new(1, 15) })
-		smoke.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.35),
-			NumberSequenceKeypoint.new(0.6, 0.65),
-			NumberSequenceKeypoint.new(1, 1),
-		})
-		smoke.Speed = NumberRange.new(12, 17)
-		smoke.SpreadAngle = Vector2.new(7, 7)
-		smoke.Acceleration = Vector3.new(2, 0, 1)
-		smoke.Lifetime = NumberRange.new(4, 6)
-		smoke.Rate = 11
-		smoke.Parent = p
-		p.Parent = folder
-		signal = p
 	end
 
 	remote.OnClientEvent:Connect(function(what: string, data: any)
-		if what == "Drop" then
-			setSignal(data.at)
-			say("Supply drop nearby, marked on your map", 6)
-			task.delay(data.land, burst, data.at, Color3.fromRGB(190, 175, 150), 26)
-		elseif what == "DropOver" then
-			setSignal(nil)
-			if data.id == player.UserId then
-				say(`You got the crate  +{UiKit.FormatCash(data.pay)}`, 5)
-				UiKit.PlaySound("Win")
-			elseif data.name then
-				say(`{data.name} got the crate`, 4)
-			end
+		if what == "Crate" then
+			crateNews(data)
 		elseif what == "RaceOpen" then
 			setGate(data.at, data.way, data.wide, true)
 			say("Street race nearby, marked on your map", 6)

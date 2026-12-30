@@ -5,12 +5,7 @@ local EventMath = {}
 EventMath.First = 150 -- seconds after the server starts
 EventMath.Every = { 360, 480 } -- seconds between two events
 EventMath.Drop = {
-	Pay = 4000,
-	Stars = 2,
-	Fall = 14, -- seconds under the parachute
-	Life = 180, -- seconds on the ground
-	Range = 15, -- studs: touching it with the car
-	Near = { 900, 2600 }, -- studs from a player
+	Near = { 900, 2600 }, -- studs from a player (the crate itself: Shared/CrateMath)
 }
 EventMath.Race = {
 	Pay = { 6000, 4000, 3000 },

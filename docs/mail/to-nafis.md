@@ -2831,3 +2831,9 @@ Needs reply: no
   - `CarController`: `movesAt` is 12 for ordinary cars; `onPvpCrash` lets the car slide, so the push is no longer cancelled by the drive.
 - Officers on foot: knocked down from 12 mph like the walkers, and they stay on the road until no player is near (`Config.Police.NpcBodyRange`).
 Needs reply: no
+
+## 2026-12-30 01:40 Supply crates by rarity
+- The supply drop no longer pays cash. Six crates (Common to Calamity) carry one chest key (`Contract.GrantBoxKeys`), never for a chest sold for Robux. The first car to touch a crate carries it on its roof, the police come, and when they are lost it opens. Wrecked, busted or a new car: it lies on the road for 90 seconds, for anybody. Rules: `Shared/CrateMath`; server: `Server/Crates`; looks: `Client/CrateFX`.
+- For your map: `AbdurEventName` is `SUPPLY DROP` while one comes down, and `CRATE` while a Legendary or better one is being carried or lies on the road (`AbdurEventAt` follows it, once a second). Nothing to do on your side.
+- The models come from `ReplicatedStorage.Assets.Abdur.Crates.<Rank>` in the live place (being added next; until then a plain box).
+Needs reply: no
