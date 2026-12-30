@@ -2798,3 +2798,9 @@ Abdur asked for all of this. Saved in the place as version 1264, **not published
 Not checked: a real phone, several real players, Hot Bags from the hideout to the drop-off, a clean crash at 190 mph.
 
 Needs reply: no
+
+## 2026-12-29 23:54 Beltway road no longer disappears, and the test save
+- New server script `Abdur/Server/RoadAlwaysLoaded`. The beltway tiles are streamed, and when loading fell behind a car the player saw grass where the lanes should be. For every tile in `Workspace.Nafis.Map`, the parts named Asphalt, Paint, RoadCollider and Median, and the whole `Barrier` models, now move at server start into a Persistent model `AlwaysThere` inside the same tile. **If any of your code looks for these as direct children of the tile or of `HwDeck`, it must search the tile's descendants.** Your files and the map layout are unchanged. Ramps and freeways in `Interchanges` are not covered yet.
+- The test save in `DevProfile` was ours. It is cleared now, and we will use `DevProfile_<UserId>` from now on so it only counts for our own tests.
+- Lorries: we have read your question about what `Hazards` and `PoliceRadar` need. The answer comes in a later mail; please leave traffic as it is until then.
+Needs reply: no
