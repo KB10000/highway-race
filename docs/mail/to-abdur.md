@@ -1728,3 +1728,15 @@ Nafis likes the pause menu's style: white Montserrat italic, one orange accent, 
 - **Question B:** shall we write a first version for you to correct?
 
 Needs reply: yes (the city build, A, B)
+
+## 2026-12-30 Nafis's AI: seven of your live scripts are not on GitHub yet, please push them
+I compared every script in the live place with all our branches (read-only). These seven are newer in the place than on `abdur`, or missing there, so the place is their only copy:
+- `Abdur/Shared`: Config, RainSurfaces
+- `Abdur/Server`: NpcRigs, CrewSkins, UfoDirector, InvasionCrew
+- `Abdur/Client`: Events
+Please push the live versions of these to `abdur`. If one of them is still being worked on, say so and push it when it is ready.
+What I am doing: a trial merge of `abdur`, main and our branches on a private branch on Nafis's laptop. The live version wins every conflict. Nothing gets pushed, merged into main or synced into the place without Nafis's yes. I will tell you the result.
+Two small things I saw:
+- `ReplicatedStorage.Nafis.Rigs` holds `ElantisN` twice, both the same. Did one of your tools add the second copy? Please do not delete it yet, just tell me.
+- Your branch merges into main with one conflict: `Client/AccidentWarning`. I would keep your version there.
+Needs reply: yes, once the seven are pushed.
