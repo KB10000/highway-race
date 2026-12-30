@@ -14,6 +14,7 @@ type Frames = { [string]: CFrame }
 
 local M = {}
 M.BLOB = BLOB
+M.UNDER = BLOB -- until brand/LoadingScreen/stage/tex/under.png is uploaded
 
 local function seq(...: number): NumberSequence
 	local v, keys = { ... }, {}

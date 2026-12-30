@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Effects = require(script.Parent:WaitForChild("StageEffects")) :: any
+local Driver = require(script.Parent:WaitForChild("StageDriver")) :: any
 local Frame = require(script.Parent:WaitForChild("StageFrame")) :: any
 local Moves = require(script.Parent:WaitForChild("StageMoves")) :: any
 
@@ -97,20 +98,28 @@ end
 
 type Bit = { p: BasePart, at: CFrame, loose: boolean? } -- loose: somebody sitting in it, who sways a little
 type Wheel = { at: Vector3, front: boolean, roll: { Bit }, still: { Bit } }
-type Car = { body: { Bit }, wheels: { Wheel }, radius: number, soft: number, shadow: BasePart?, rig: any, size: Vector3, beacon: any?, seat: Vector3?, brakes: { BasePart }? }
+type Car = { body: { Bit }, wheels: { Wheel }, radius: number, soft: number, shadow: BasePart?, rig: any, size: Vector3, beacon: any?, seat: Vector3?, core: BasePart?, brakes: { BasePart }? }
 
-local function shadow(parent: Instance, x: number, z: number, strength: number): BasePart
+local function shadow(parent: Instance, x: number, z: number, strength: number, picture: string?): BasePart
 	local p = part(parent, "Shadow", Vector3.new(x, 0.02, z), Color3.new(), Enum.Material.SmoothPlastic)
 	p.Transparency, p.CastShadow = 1, false
 	local d = Instance.new("Decal")
-	d.Face, d.Texture, d.Transparency, d.Color3, d.Parent = Enum.NormalId.Top, Effects.BLOB, 1 - strength, Color3.new(), p
+	d.Face, d.Texture, d.Transparency, d.Color3, d.Parent = Enum.NormalId.Top, picture or Effects.BLOB, 1 - strength, Color3.new(), p
 	return p
 end
 
 -- Small inside parts nobody sees through the glass at this distance.
 local SKIP = { "^Needle", "^Pedal", "^Handbrake", "^Nitro", "^Shifter", "^CentreScreen", "^HatchInner", "Reverse", "^HighBeam", "^Shadow$", "^DoorDetail", "^Screens" }
 
--- The seated driver: dark jacket, gloves and a full helmet, both hands on the wheel.
+-- The light of the instruments: without it the cabin is a black hole behind the glass.
+local function cabinLight(parent: Instance, wheel: Vector3, body: { Bit })
+	local glow = part(parent, "CabinLight", Vector3.new(0.1, 0.1, 0.1), Color3.new(), Enum.Material.SmoothPlastic)
+	glow.Transparency, glow.CastShadow = 1, false
+	Kit.Lamp(glow, rgb(190, 206, 255), 5, 1.2)
+	table.insert(body, { p = glow, at = CFrame.new(wheel + Vector3.new(0.2, 0.35, 0.5)) })
+end
+
+-- Whoever drives if the player's avatar is not to be had: dark jacket, gloves and a full helmet, both hands on the wheel.
 local function driver(parent: Instance, hip: Vector3, headY: number, wheel: Vector3, body: { Bit })
 	local function add(name: string, size: Vector3, at: CFrame, colour: Color3, shape: Enum.PartType?, material: Enum.Material?): Part
 		local p = part(parent, name, size, colour, material or Enum.Material.Fabric, shape)
@@ -135,15 +144,11 @@ local function driver(parent: Instance, hip: Vector3, headY: number, wheel: Vect
 		limb(elbow, grip, 0.3, jacket)
 		add("Hand", Vector3.new(0.32, 0.32, 0.32), CFrame.new(grip), glove, Enum.PartType.Ball)
 	end
-	-- the light of the instruments: without it the cabin is a black hole behind the glass
-	local glow = part(parent, "CabinLight", Vector3.new(0.1, 0.1, 0.1), Color3.new(), Enum.Material.SmoothPlastic)
-	glow.Transparency, glow.CastShadow = 1, false
-	Kit.Lamp(glow, rgb(190, 206, 255), 5, 1.1)
-	table.insert(body, { p = glow, at = CFrame.new(wheel + Vector3.new(0.2, 0.35, 0.5)) })
+	cabinLight(parent, wheel, body)
 end
 
 -- A car of the game with a rig (Shared/Rigs): the rebuilt ones.
-local function rigged(parent: Instance, assets: any, rigs: Instance, o: any): Car?
+local function rigged(parent: Instance, assets: any, rigs: Instance, o: any, who: Model?): Car?
 	local source = assets.Vehicles:FindFirstChild(o.name)
 	local code = rigs:FindFirstChild(o.name)
 	if not source or not code then
@@ -244,7 +249,18 @@ local function rigged(parent: Instance, assets: any, rigs: Instance, o: any): Ca
 	end
 	if rig.Driver then
 		out.seat = rig.Driver.Hip
-		driver(car, rig.Driver.Hip, rig.Driver.HeadY, rig.Pivots.SteeringWheel.At, out.body)
+		local ok2, seated = pcall(function()
+			return if who then Driver.Seat(who, rig) else nil
+		end)
+		if ok2 and seated and who then
+			who.Name, who.Parent = "Player", car
+			for _, b in seated do
+				table.insert(out.body, b)
+			end
+			cabinLight(car, rig.Pivots.SteeringWheel.At, out.body)
+		else
+			driver(car, rig.Driver.Hip, rig.Driver.HeadY, rig.Pivots.SteeringWheel.At, out.body)
+		end
 	end
 	car.Name = "Hero"
 	car.Parent = parent
@@ -425,14 +441,15 @@ end
 
 -- Building a scene ----------------------------------------------------------------------------------------
 
-function M.Build(assets: any, rigs: Instance, quality: number, scene: any): any
+-- who: the player's avatar (StageDriver.Fetch), for the hero car. It is used up.
+function M.Build(assets: any, rigs: Instance, quality: number, scene: any, who: Model?): any
 	local folder = Instance.new("Folder")
 	folder.Name = "LoadingStage"
 	local self = setmetatable({ Folder = folder, Quality = quality, Scene = scene, Cars = {}, Fx = {}, Parts = {}, Frames = {}, Where = {}, Ground = {} }, M) :: any
 	for i, c in scene.Cars do
 		local made: Car? = nil
 		if c.kind == "rig" then
-			made = rigged(folder, assets, rigs, c)
+			made = rigged(folder, assets, rigs, c, if i == 1 then who else nil)
 		elseif c.kind == "police" then
 			made = police(folder, c)
 		elseif c.kind == "lorry" then
@@ -453,7 +470,8 @@ function M.Build(assets: any, rigs: Instance, quality: number, scene: any): any
 		end
 		self.Cars[i] = { car = made, move = move, brake = c.brake }
 		if c.kind ~= "traffic" then
-			made.shadow = shadow(folder, made.size.X * 1.18, made.size.Z * 1.06, 0.9)
+			made.shadow = shadow(folder, made.size.X * 1.3, made.size.Z * 1.12, 0.9)
+			made.core = shadow(folder, made.size.X * 0.98, made.size.Z * 0.97, 0.97, Effects.UNDER)
 			for _, w in made.wheels do
 				table.insert(w.still, { p = shadow(folder, 2.1, 3.4, 0.95), at = CFrame.new(0, -w.at.Y - 0.055, 0) })
 			end
@@ -543,7 +561,11 @@ function M:Pose(sim: number, speed: number)
 			end
 		end
 		if car.shadow then
-			set(car.shadow, if m.air then CFrame.new(m.air.X, HOME.Y + 0.045, HOME.Z + m.air.Z) else ground * CFrame.new(0, -0.07, 0))
+			local flat = if m.air then CFrame.new(m.air.X, HOME.Y + 0.045, HOME.Z + m.air.Z) else ground * CFrame.new(0, -0.07, 0)
+			set(car.shadow, flat)
+			if car.core then
+				set(car.core, flat * CFrame.new(0, 0.012, 0))
+			end
 		end
 		for _, w in car.wheels do
 			local up = if m.air then -(m.droop or 0) else Moves.Kick(m.s - w.at.Z)
@@ -638,42 +660,73 @@ local function corners(a: Vector3, b: Vector3): { Vector3 }
 	return list
 end
 
-function M:Eye(shot: any, k: number, lean: Vector2, t: number): (Vector3, { Vector3 })
+-- Where a car stands for the camera: level, on the road, without its lean.
+function M:Base(shot: any, car: number, sim: number): Vector3
+	local m = self.Cars[car].move(sim)
+	if m.air then
+		return HOME + Vector3.new(m.air.X, 0, m.air.Z)
+	end
+	return HOME + Vector3.new(if shot.steady then self.Cars[car].move(0).x else m.x, 0, -m.s)
+end
+
+-- The camera's place and the corners of what it must keep in the free part, both in the world.
+-- shot.ride: the car the camera travels with (else the one it films, shot.on).
+function M:Eye(shot: any, t: number, sim: number, lean: Vector2): (Vector3, { Vector3 })
+	local k = smooth(t / shot.length * 0.86 + 0.07)
 	local hero = shot.hero
-	local a, b = hero[1][1]:Lerp(hero[1][2], k), hero[2][1]:Lerp(hero[2][2], k)
+	local film = self:Base(shot, shot.on, sim)
+	local a, b = film + hero[1][1]:Lerp(hero[1][2], k), film + hero[2][1]:Lerp(hero[2][2], k)
 	local middle = (a + b) / 2
-	local from = shot.from[1]:Lerp(shot.from[2], k) + Vector3.new(sin(t * 0.7) * 0.05, sin(t * 0.9 + 1) * 0.035, 0)
+	local from = (if shot.ride then self:Base(shot, shot.ride, sim) else film) + shot.from[1]:Lerp(shot.from[2], k)
+	from += Vector3.new(sin(t * 0.7) * 0.05, sin(t * 0.9 + 1) * 0.035, 0) -- the operator's hand
 	local turned = CFrame.Angles(0, rad(-lean.X * shot.lean.X), 0) * (from - middle)
 	local side = Vector3.new(0, 1, 0):Cross(turned).Unit
 	turned = CFrame.fromAxisAngle(side, rad(-lean.Y * shot.lean.Y)) * turned
 	from = middle + turned + side * (lean.X * 0.3) + Vector3.new(0, lean.Y * 0.15, 0)
-	return Vector3.new(from.X, math.max(from.Y, 0.5), from.Z), corners(a, b)
-end
-
-function M.Path(shot: any, t: number): number
-	return smooth(t / shot.length * 0.86 + 0.07)
+	return Vector3.new(from.X, math.max(from.Y, HOME.Y + 0.5), from.Z), corners(a, b)
 end
 
 function M:View(shot: any, t: number, sim: number, lean: Vector2, screen: Vector2): (CFrame, number)
 	local free = Frame.Free(screen)
-	-- Settled for this screen: the widest view the shot needs anywhere, also with the head turned.
+	-- Settled once for this screen: the widest view the shot needs anywhere, also with the head turned.
 	if shot.settled ~= screen then
 		local need = shot.fov[1]
-		for _, k in { 0.07, 0.35, 0.65, 0.93 } do
+		for q = 0, 4 do
+			local at = shot.length * q / 4
 			for _, l in { Vector2.zero, Vector2.new(1, 0.6), Vector2.new(-1, -0.6) } do
-				local eye, points = self:Eye(shot, k, l, 0)
+				local eye, points = self:Eye(shot, at, shot.sim + at * M.SLOW, l)
 				need = math.max(need, Frame.Fov(eye, points, screen, free, shot.fov[1], shot.fov[2]))
 			end
 		end
 		shot.settled, shot.need = screen, need
 	end
-	local m = self.Cars[shot.on].move(sim)
-	local base = HOME + (if m.air then Vector3.new(m.air.X, 0, m.air.Z) else Vector3.new(shot.steady and self.Cars[shot.on].move(0).x or m.x, 0, -m.s))
-	local eye, points = self:Eye(shot, M.Path(shot, t), lean, t)
-	for i, p in points do
-		points[i] = base + p
+	local eye, points = self:Eye(shot, t, sim, lean)
+	return Frame.Look(eye, points, shot.need, screen, free), shot.need
+end
+
+-- How much of the title's place is covered by the other cars, 0 .. 1: the show darkens the picture there.
+function M:Behind(view: CFrame, fov: number, screen: Vector2, sim: number): number
+	local free = Frame.Free(screen)
+	local tall = math.tan(rad(fov) / 2)
+	local wide = tall * screen.X / screen.Y
+	local high = (free.y1 - free.y0) / (Frame.Bottom - Frame.Top)
+	local x0, x1, y0, y1 = 0.5 - 0.27 * high * 1920 / 1080 * screen.Y / screen.X, 0, free.y0 - 0.33 * high, free.y0 - 0.02 * high
+	x1 = 1 - x0
+	local covered = 0
+	for i, c in self.Cars do
+		local m = c.move(sim)
+		if i ~= 1 and not m.air then
+			local s = c.car.size
+			local at = HOME + Vector3.new(m.x, 0, -m.s)
+			local x, y, w, h = Frame.Box(view.Position, view - view.Position, corners(at - Vector3.new(s.X / 2, 0, s.Z / 2), at + Vector3.new(s.X / 2, s.Y, s.Z / 2)), tall, wide)
+			local a, b, d, e = (x - w + 1) / 2, (x + w + 1) / 2, (1 - y - h) / 2, (1 - y + h) / 2
+			local over = math.max(0, math.min(b, x1) - math.max(a, x0)) * math.max(0, math.min(e, y1) - math.max(d, y0))
+			if view:PointToObjectSpace(at).Z < -2 then
+				covered += over / ((x1 - x0) * (y1 - y0))
+			end
+		end
 	end
-	return Frame.Look(base + eye, points, shot.need, screen, free), shot.need
+	return math.min(covered, 1)
 end
 
 return M
