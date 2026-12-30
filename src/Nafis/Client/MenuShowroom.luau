@@ -339,7 +339,7 @@ local UNSEEN =
 	{ "Interior", "Seats", "DoorTrim", "DoorCards", "SteeringWheel", "Shifter", "Pedal", "Screens", "Ambient" }
 
 local function seenInFloor(p: BasePart): boolean
-	if p.Transparency >= 0.95 then
+	if p.Transparency >= 0.95 or p.Name == "PaintCoat" then
 		return false
 	end
 	for _, name in UNSEEN do

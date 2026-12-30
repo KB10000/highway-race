@@ -25,7 +25,7 @@ end
 
 -- What nobody can make out in a mirror: the cabin, rims, trim, the lamps at the far end. All of it was
 -- drawn again fifteen times a second, and every such frame was 10 to 20 ms longer (measured 2026-12-25).
-local UNSEEN = { "interior", "seat", "dash", "rim", "trim", "lens", "amber", "taillight", "chassis", "dress", "lightleft", "lightright" }
+local UNSEEN = { "interior", "seat", "dash", "rim", "trim", "lens", "amber", "taillight", "chassis", "dress", "lightleft", "lightright", "paintcoat" }
 local PIECES = 14
 local function plain(source: Instance): Model?
 	local out = Instance.new("Model")
