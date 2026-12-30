@@ -241,7 +241,9 @@ type Cruiser = {
 	steer: PoliceMath.SteerState,
 	want: Vector3,
 	hardStop: boolean, -- stop dead this frame (safe-zone edge, officer out), no braking distance
-	stuckFor: number?, -- seconds it has wanted to move but stood still (then it's replaced)
+	stuckFor: number?,
+	backedAt: number?, -- os.clock() when it last started to back out of a corner
+	backSide: number?, -- seconds it has wanted to move but stood still (then it's replaced)
 }
 
 -- Defined further down, used by the cruiser loop (pileups).
@@ -320,6 +322,8 @@ type Chase = {
 	saidRain: boolean, -- "roads are wet" already said this chase
 	saidLost: boolean, -- "lost visual" said for the current hiding stretch
 	saidHidden: boolean?, -- the HIDING banner was shown this chase
+	wasOff: boolean?, -- the player was off the beltway on the last tick
+	switchedAt: number?, -- os.clock() when they last got on or off it
 	saidSafe: boolean?, -- the SAFE ZONE banner was shown this chase
 	disguiseReady: number?, -- os.clock() when a repaint can drop stars again
 	swarmUntil: number, -- os.clock() until which every cruiser boxes the player in
@@ -785,6 +789,15 @@ local function getTrafficObstacles(frame: Frame, now: number): { PoliceMath.Obst
 			halfWidth = halfWidth,
 			speed = if typeof(speed) == "number" then speed else 0,
 		})
+		if traffic:GetAttribute(Contract.Attributes.Wrecked) then
+			-- A wreck stands still, across the road as often as not.
+			local obstacle = obstacles[#obstacles]
+			local way = frameDirection(frame, obstacle.along)
+			local root = traffic.PrimaryPart
+			local across = math.abs((box.LookVector * FLAT):Cross(way).Y)
+			obstacle.speed = if root then math.max(root.AssemblyLinearVelocity:Dot(way), 0) else 0
+			obstacle.halfWidth = math.max(size.X, size.Z) / 2 * across + math.min(size.X, size.Z) / 2 * (1 - across * 0.5)
+		end
 	end
 	obstacleCache[frame] = obstacles
 	return obstacles
@@ -858,6 +871,12 @@ local function spawnCruiser(chase: Chase, playerBody: BasePart, slot: number, in
 		end
 		position = cityPosition
 		facing = cityFacing or facing
+		-- Never on top of another car: the next try finds another spot.
+		for _, box in if position then CarBoxes.List() else {} do
+			if (box.position - position :: Vector3).Magnitude < 26 then
+				return
+			end
+		end
 	end
 	if not position then
 		return
@@ -1175,6 +1194,9 @@ end
 -- flare in front of it, facing a player coming along `direction`. Added to `models`.
 local function addBlockCar(chase: Chase, position: Vector3, direction: Vector3, models: { Model })
 	local right = direction:Cross(Vector3.yAxis)
+	if not CityPursuit.HasRoom(CFrame.lookAt(position, position + right), Vector3.new(CAR_SIZE.X, 3, CAR_SIZE.Z)) then
+		return -- a wall, a lamp post or another car stands there
+	end
 	local car = PoliceCarBuilder.Build(CFrame.lookAt(position, position + right), {
 		skin = SKINS.Cruiser,
 		color = ROADBLOCK_COLOR,
@@ -1762,6 +1784,11 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 	local frameForward, frameSide = frameDirection(frame, playerAlong), frameRight(frame, playerAlong)
 	local playerLateral = frameLateral(frame, playerPosition)
 	local offHighway = CityPursuit.PlayerOffHighway(playerBody)
+	-- Just on or off the beltway: units left behind on the other road are replaced quickly.
+	if chase.wasOff ~= offHighway then
+		chase.wasOff = offHighway
+		chase.switchedAt = now
+	end
 	local flatVelocity = playerBody.AssemblyLinearVelocity * FLAT
 	local flatSpeed = flatVelocity.Magnitude
 	local look = playerBody.CFrame.LookVector * FLAT
@@ -1972,7 +1999,8 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 			CityPursuit.Forget(cruiser.model) -- drop its city route
 			FadeOut.Model(cruiser.model)
 			table.remove(chase.cruisers, i)
-			chase.respawnAt = math.max(chase.respawnAt, now + PoliceConfig.RespawnDelay)
+			local soon = not chase.ease and now - (chase.switchedAt or -math.huge) < 30
+			chase.respawnAt = math.max(chase.respawnAt, now + (if soon then 2 else PoliceConfig.RespawnDelay))
 			continue
 		end
 		-- Stuck (wedged on a kerb, a wall, a building corner): it wants to drive but hasn't moved
@@ -1996,6 +2024,16 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 			continue
 		end
 		nearest = math.min(nearest, distance)
+		-- Wedged: back out with the wheels turned, like a driver would, before giving up on the car.
+		if (cruiser.stuckFor or 0) >= 0.8 and now - (cruiser.backedAt or -math.huge) > 5 then
+			cruiser.backedAt = now
+			cruiser.backSide = -(cruiser.backSide or 1)
+		end
+		if now - (cruiser.backedAt or -math.huge) < 1.5 and not cruiser.officer then
+			local look = (body.CFrame.LookVector * FLAT).Unit
+			cruiser.want = (-look + look:Cross(Vector3.yAxis) * (cruiser.backSide or 1) * 0.45).Unit * 32
+			continue
+		end
 
 		-- Safe zones: police never drive in; they wait at the edge.
 		if SafeZones.IsSafe(body.Position + body.AssemblyLinearVelocity * 0.6) then
@@ -2106,6 +2144,13 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 			cruiser.model:SetAttribute(Names.Attributes.Mode, mode)
 		end
 
+		-- The player is on the beltway and this car is not (or on the other side of it): it takes the
+		-- roads there, up the ramp they took (Server/PursuitGraph).
+		if not offHighway and CityPursuit.Carriageway(position) ~= frame.sign then
+			cruiser.mode = "Tail"
+			cruiser.want = CityPursuit.Velocity(cruiser.model, body, playerBody, cruiser.agency, now) * FLAT
+			continue
+		end
 		-- Off the highway (ramps, city streets, fields): the same team work in the player's own
 		-- frame when close, the road graph when not (Server/CityPursuit).
 		if offHighway then
@@ -2292,6 +2337,10 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 			local gap = blocker.along - blocker.halfLength - (along + mover.halfLength)
 			local allowed = blocker.speed + math.max(gap - PoliceConfig.DodgeBrakeGap, 0) * config.CatchUpGain
 			forward = math.min(forward, math.max(allowed, 0))
+			-- Stopped behind somebody: roll and steer out into the free lane (keepApart keeps it off them).
+			if math.abs(steerTo - lateral) > 3 and forward < 24 and playerSpeed > 40 then
+				forward = 24
+			end
 		end
 
 		-- Pure pursuit: aim at the target lane a speed-scaled distance up the road, so lane
@@ -2371,13 +2420,22 @@ local function keepApart(chase: Chase, cruiser: Cruiser, velocity: Vector3): Vec
 		end
 		local heading = other.look
 		local yaw = math.atan2(heading:Dot(right), heading:Dot(look))
-		local gap, nx, ny = PursuitTactics.gap(offset:Dot(right), offset:Dot(look), yaw, cruiser.half, other :: any)
-		local towards = right * nx + look * ny
+		local gapX, gapY, sideX, sideY =
+			PursuitTactics.gaps(offset:Dot(right), offset:Dot(look), yaw, cruiser.half, other :: any)
+		-- A car in the next lane is passed, not braked for (Abdur 2026-12-29: police stood still beside
+		-- ordinary traffic): it only limits how far this one may move over.
+		local beside = gapX > 0.25 or gapX > gapY
+		if beside and gapY > 6 then
+			continue
+		end
+		local gap = if beside then gapX else gapY
+		local towards = if beside then right * sideX else look * sideY
 		local closing = (velocity - other.velocity):Dot(towards)
-		local room = math.max(gap - 1, 0)
+		-- (Room to pull out round a car that has stopped.)
+		local room = math.max(gap - (if beside then 0.25 elseif other.kind == "Police" then 1 else 7), 0)
 		local allowed = if gap < 0
 			then math.max(gap * 4, -12) -- pressed into each other: ease out
-			elseif other.kind == "Police" then room * TACTICS.CopClosing
+			elseif other.kind == "Police" and not beside then room * TACTICS.CopClosing
 			else math.sqrt(2 * TRAFFIC_BRAKING * room)
 		if closing > allowed then
 			velocity -= towards * (closing - allowed)

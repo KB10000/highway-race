@@ -22,6 +22,8 @@ local counts: { [string]: number } = {
 	solid = 0,
 	benches = 0,
 	walls = 0,
+	inroad = 0,
+	flicker = 0,
 }
 
 local function visible(part: BasePart): boolean
@@ -489,6 +491,148 @@ if soundWalls and freeway then
 			end
 		end
 	end)
+end
+
+-- 5c. Lamp posts left standing in a lane where the ramps and freeways were reshaped (2026-12-29:
+-- police, traffic and players drove through them). Post and lamp go.
+do
+	local PursuitGraph = require(script.Parent.PursuitGraph)
+	local heads: { BasePart } = {}
+	local posts: { BasePart } = {}
+	each(freeway, function(d)
+		if d:IsA("BasePart") then
+			if d.Name == "LampPole" then
+				table.insert(posts, d)
+			elseif d.Name == "LampHead" then
+				table.insert(heads, d)
+			end
+		end
+	end)
+	local nearby: { [string]: { BasePart } } = {}
+	local function key(position: Vector3): string
+		return `{position.X // 16},{position.Z // 16}`
+	end
+	for _, head in heads do
+		local k = key(head.Position)
+		nearby[k] = nearby[k] or {}
+		table.insert(nearby[k], head)
+	end
+	for i, post in posts do
+		if i % 400 == 0 then
+			task.wait()
+		end
+		local foot = post.Position - Vector3.new(0, post.Size.Y / 2 - 2, 0)
+		local road = PursuitGraph.Nearest(foot, 60)
+		if
+			post.Parent
+			and road
+			and road.kind ~= "street"
+			and road.kind ~= "city"
+			and math.abs(road.y - foot.Y + 2) < 5
+			and road.distance < road.width / 2 - 5 -- (3 to 4.9 is the normal place, on the barrier)
+		then
+			for dx = -1, 1 do
+				for dz = -1, 1 do
+					for _, head in nearby[key(post.Position + Vector3.new(dx * 16, 0, dz * 16))] or {} do
+						if head.Parent and ((head.Position - post.Position) * Vector3.new(1, 0, 1)).Magnitude < 9 then
+							head:Destroy()
+						end
+					end
+				end
+			end
+			post:Destroy()
+			counts.inroad += 1
+		end
+	end
+end
+
+-- 5d. Two surfaces of different colour in exactly the same place flicker (z-fighting). The smaller
+-- one comes forward a hair. A scan of the whole map (164,000 parts, 2026-12-29) found them only on
+-- these builders' models, so only those are looked at.
+local FLICKER = {
+	"^Downtown", "^RuralBarn", "^HoodChurch", "^Hideout_Garage", "^Industrial", "^Trim$", "^Streets_", "^Ground$", "^Tile_",
+}
+local FACES = {
+	{ axis = Vector3.xAxis, wide = "Z", tall = "Y" },
+	{ axis = -Vector3.xAxis, wide = "Z", tall = "Y" },
+	{ axis = Vector3.yAxis, wide = "X", tall = "Z" },
+	{ axis = Vector3.zAxis, wide = "X", tall = "Y" },
+	{ axis = -Vector3.zAxis, wide = "X", tall = "Y" },
+}
+do
+	local near = OverlapParams.new()
+	near.MaxParts = 40
+	local function plain(d: Instance): boolean
+		return d:IsA("Part") and d.Shape == Enum.PartType.Block and d.Anchored and visible(d)
+	end
+	local function reach(part: BasePart, way: Vector3): number
+		local cf, size = part.CFrame, part.Size
+		return (
+			math.abs(cf.XVector:Dot(way)) * size.X
+			+ math.abs(cf.YVector:Dot(way)) * size.Y
+			+ math.abs(cf.ZVector:Dot(way)) * size.Z
+		) / 2
+	end
+	local seen = 0
+	for _, root in { abdur, nafis } do
+		each(root, function(d)
+			local parent = d.Parent
+			if not plain(d) or not parent then
+				return
+			end
+			local wanted = false
+			for _, pattern in FLICKER do
+				wanted = wanted or parent.Name:find(pattern) ~= nil
+			end
+			if not wanted then
+				return
+			end
+			seen += 1
+			if seen % 250 == 0 then
+				task.wait()
+			end
+			local part = d :: Part
+			for _, face in FACES do
+				local wide, tall = (part.Size :: any)[face.wide], (part.Size :: any)[face.tall]
+				if wide * tall < 25 or math.min(wide, tall) < 0.8 then
+					continue
+				end
+				local out = part.CFrame:VectorToWorldSpace(face.axis)
+				local deep = math.abs(face.axis:Dot(part.Size)) / 2
+				local slab = if face.axis.X ~= 0
+					then Vector3.new(0.05, tall * 0.96, wide * 0.96)
+					elseif face.axis.Y ~= 0 then Vector3.new(wide * 0.96, 0.05, tall * 0.96)
+					else Vector3.new(wide * 0.96, tall * 0.96, 0.05)
+				near.FilterDescendantsInstances = { part }
+				for _, other in workspace:GetPartBoundsInBox(part.CFrame * CFrame.new(face.axis * deep), slab, near) do
+					if not plain(other) or (other.Color == part.Color and other.Material == part.Material) then
+						continue
+					end
+					local turned = other.CFrame:VectorToObjectSpace(out)
+					if math.max(math.abs(turned.X), math.abs(turned.Y), math.abs(turned.Z)) < 0.9995 then
+						continue
+					end
+					local gap = (other.Position - part.Position):Dot(out) + reach(other, out) - deep
+					if math.abs(gap) < 0.012 then
+						local _, _, z = part.CFrame.XVector, part.CFrame.YVector, part.CFrame.ZVector
+						local a = if face.wide == "X" then part.CFrame.XVector else z
+						local b = if face.tall == "Z" then z else part.CFrame.YVector
+						local small = if reach(other, a) * reach(other, b) < wide * tall / 4 then other else part
+						counts.flicker += 1
+						local base = if part.Name == "Base" then part elseif other.Name == "Base" then other else nil
+						if base and face.axis.Y ~= 0 then
+							base.CFrame -= out * 0.1 -- the ground under a park: a park raised would reach the road
+							break
+						end
+						small.CFrame += out * (0.04 + counts.flicker % 3 * 0.015)
+						if small == part then
+							break
+						end
+					end
+				end
+			end
+		end)
+	end
 end
 
 -- Upright solid things (lamp posts, trunks, walls, piers) meet a car at the body you see. In the

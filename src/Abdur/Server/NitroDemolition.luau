@@ -1,6 +1,6 @@
 --!strict
 -- Nitro demolition (play-test 2026-11-15, "like Rocket League"): while a player is
--- burning nitro (N) fast enough, any traffic car or police car right in front of them
+-- burning nitro (N) at 200 mph or more, any traffic car or police car right in front of them
 -- blows up and they blast straight through it at full speed instead of crashing.
 --
 -- How the pass-through works: a box ahead of the car (longer the faster you go, so the
@@ -24,11 +24,12 @@ local Scoring = require(script.Parent.Scoring)
 
 local Units = Contract.Units
 
-local MIN_SPEED = Units.MphToStudsPerSecond(55) -- slower than this, nitro is just a boost
+local MIN_SPEED = Units.MphToStudsPerSecond(200) -- slower than this you crash into them (Abdur 2026-12-29)
 local TERRORIZER_MIN_SPEED = Units.MphToStudsPerSecond(15) -- the monster truck flattens from here
-local LOOK_AHEAD_TIME = 0.28 -- seconds of travel the box reaches ahead (covers latency)
+local LOOK_AHEAD_TIME = 0.2 -- seconds of travel the box reaches ahead: just before the bumper gets there
 local MIN_REACH = 14
-local MAX_REACH = 110
+local MAX_REACH = 70
+local GHOST_TIME = 1.2 -- seconds until the thrown wreck is solid again (by then it is clear of the player)
 local SIDE_MARGIN = 1.5
 local TICK = 1 / 30
 local CHASSIS_GROUP = "CarChassis" -- Shared/CollisionGroups: touches only the road
@@ -85,13 +86,23 @@ function NitroDemolition.Demolish(player: Player, body: BasePart, target: Model)
 	target:SetAttribute("BlastSource", player.UserId)
 	pcall(Contract.WreckCar, target, impact)
 	-- Ghost it for the player's car: road-only collisions, invisible to look-ahead checks.
+	local groups: { [BasePart]: { group: string, query: boolean } } = {}
 	for _, part in target:GetDescendants() do
 		if part:IsA("BasePart") then
+			groups[part] = { group = part.CollisionGroup, query = part.CanQuery }
 			part.CollisionGroup = CHASSIS_GROUP
 			part.CanQuery = false
 			part.CanTouch = false
 		end
 	end
+	task.delay(GHOST_TIME, function()
+		for part, was in groups do
+			if part.Parent then
+				part.CollisionGroup = was.group
+				part.CanQuery = was.query
+			end
+		end
+	end)
 	pcall(boom, target) -- a visual must never block the score
 	if CollectionService:HasTag(target, Contract.Tags.TrafficCar) then
 		Scoring.Demolished(player)

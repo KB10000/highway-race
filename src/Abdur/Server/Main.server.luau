@@ -24,6 +24,8 @@ local TuneGarages = require(script.Parent.TuneGarages)
 local Unstick = require(script.Parent.Unstick)
 local TyreRepair = require(script.Parent.TyreRepair)
 local CarRepair = require(script.Parent.CarRepair)
+local Shield = require(script.Parent.Shield)
+local WorldEvents = require(script.Parent.WorldEvents)
 local MapRebuild = require(script.Parent.MapRebuild)
 local Interiors = require(script.Parent.Interiors)
 local JobBoards = require(script.Parent.JobBoards)
@@ -50,6 +52,8 @@ TyreRepair.Start() -- pay to repair blown tyres from spike strips (Contract.Spen
 DistrictBuilder.Start() -- fills MapPlan's blocks: downtown towers, industry, hoods, ghettos, suburbs, farms, fields
 TuneGarages.Start() -- GarageTier / GarageName while a car is in a tuning garage (built by DistrictBuilder)
 CarRepair.Start() -- REPAIR CAR at the tune shops: the only paid way to undo crash damage
+Shield.Start() -- SHIELD button while driving: three hits for cash
+WorldEvents.Start() -- supply drops and street races for the whole server
 JobBoards.Start() -- hood job boards: package runs to a black van (Shared/Jobs; after Progression)
 QuestServer.Start() -- Quest Board: Cash Runs (Shared/Quests; after JobBoards, uses its road graph)
 SpeedCams.Start() -- best speed at twelve spots, saved; pays nothing (after Progression)

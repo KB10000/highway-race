@@ -1,6 +1,6 @@
 --!strict
--- Armour you only see when it works (Abdur 2026-12-25): nothing on the car, but when an armoured
--- car is hit a small honeycomb patch of reflective tiles lights up just where the hit landed (his
+-- The shield you only see when it works (Abdur 2026-12-25): nothing on the car, but when a car with
+-- a shield is hit a small honeycomb patch of reflective tiles lights up just where the hit landed (his
 -- wish: not a shell round the whole car). It ripples out from the hit, a harder hit makes a bigger
 -- patch, and it is gone in under a second. Client/DriveFX says when a car was hit;
 -- for shots the server says which side they came from.
@@ -11,7 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
-local ArmorPlates = require(AbdurShared:WaitForChild("ArmorPlates"))
+local ShieldMath = require(AbdurShared:WaitForChild("ShieldMath"))
 local Quality = require(AbdurShared:WaitForChild("Quality"))
 local Contract = require(ReplicatedStorage:WaitForChild("Shared").Contract)
 
@@ -360,8 +360,8 @@ function HitShield.Hit(car: Model, at: Vector3, power: number, exact: boolean?)
 	if (body.Position - camera.CFrame.Position).Magnitude > NEAR then
 		return
 	end
-	local left = ArmorPlates.Read(car)
-	if left < 1 then
+	local left, showing = ShieldMath.Read(car)
+	if not showing then
 		return
 	end
 	local low = Quality.Get().low
@@ -399,7 +399,7 @@ function HitShield.Hit(car: Model, at: Vector3, power: number, exact: boolean?)
 	shell.centre = centre
 	shell.spots = patch.spots
 	shell.nextCheck = 0
-	shell.color = if left == 1 then WORN else SILVER
+	shell.color = if left <= 1 then WORN else SILVER
 
 	local middle = base:PointToWorldSpace(patch.middle)
 	local edge = (rings + 0.8) * pitch

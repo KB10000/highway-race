@@ -18,6 +18,7 @@ local Abilities = require(script.Parent.Abilities)
 local BoostFX = require(script.Parent.BoostFX)
 local DriveFX = require(script.Parent.DriveFX)
 local HitShield = require(script.Parent.HitShield)
+local WorldEvents = require(script.Parent.WorldEvents)
 local Events = require(script.Parent.Events)
 local PoliceLights = require(script.Parent.PoliceLights)
 local PoliceRadar = require(script.Parent.PoliceRadar)
@@ -54,7 +55,8 @@ MysteryBox.Start() -- car spins by rarity (BOX button, B key)
 PaintFX.Start() -- animated rare paints (chameleon, galaxy, glow, void, rainbow) on every car
 Abilities.Start() -- Calamity car abilities (F / Y / touch)
 BoostFX.Start() -- nitro speed lines + camera hum
-HitShield.Start() -- armour you only see when the car is hit
+HitShield.Start() -- the shield, seen only when the car is hit
+task.spawn(WorldEvents.Start) -- supply drops and street races
 DriveFX.Start() -- tyre haze, hit sparks / glass / dust, rain drops on the ground
 task.spawn(NearMissFX.Start) -- the rush of air when you just miss a car
 task.spawn(RainFX.Start) -- rain drops on your car's glass and paint

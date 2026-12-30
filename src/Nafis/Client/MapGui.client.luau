@@ -2133,6 +2133,27 @@ RunService.Heartbeat:Connect(function(dt)
 			end
 		end
 	end
+	-- World event (Abdur's Server/WorldEvents): a gold marker, held on the rim when it is far off.
+	local eventAt = workspace:GetAttribute("AbdurEventAt")
+	if typeof(eventAt) == "Vector3" then
+		local gold = Color3.fromRGB(255, 190, 60)
+		local title = tostring(workspace:GetAttribute("AbdurEventName") or "EVENT")
+		local p, r = miniAt(flat(eventAt))
+		if r > edge then
+			p = Vector2.new(half, half) + (p - Vector2.new(half, half)).Unit * edge
+		end
+		local f = take(miniPlayers)
+		f.Position = UDim2.fromOffset(p.X, p.Y)
+		f.BackgroundColor3 = gold
+		setTag(f, title)
+		if full.Visible then
+			local q = toScreen(flat(eventAt))
+			local g = take(fullPlayers)
+			g.Position = UDim2.fromOffset(q.X, q.Y)
+			g.BackgroundColor3 = gold
+			offerTag(setTag(g, title, 14), 1, q, 14)
+		end
+	end
 	finish(miniPlayers)
 	finish(fullPlayers)
 

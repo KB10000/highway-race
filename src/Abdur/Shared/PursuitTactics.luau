@@ -245,6 +245,15 @@ function PursuitTactics.attack(
 	return lineX, along, math.abs(y - along) < 4.5 and math.abs(x - lineX) < 2.5
 end
 
+-- The same boxes as `gap` below, both ways at once: studs apart sideways and lengthways (under 0 =
+-- overlapping that way) and which side the second one is on.
+function PursuitTactics.gaps(x: number, y: number, yaw: number, own: Size, other: Size): (number, number, number, number)
+	local c, s = math.abs(math.cos(yaw)), math.abs(math.sin(yaw))
+	local gapX = math.abs(x) - own.halfWidth - (other.halfWidth * c + other.halfLength * s)
+	local gapY = math.abs(y) - own.halfLength - (other.halfLength * c + other.halfWidth * s)
+	return gapX, gapY, if x >= 0 then 1 else -1, if y >= 0 then 1 else -1
+end
+
 -- Gap between the player's box and a cruiser's, and the way out of it (unit vector from the
 -- player to the cruiser along the axis they are apart on). `yaw` = the cruiser's heading
 -- relative to the player's.

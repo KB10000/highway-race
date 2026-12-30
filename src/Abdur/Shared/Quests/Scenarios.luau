@@ -1,10 +1,8 @@
 --!strict
 -- Cash Run scenarios: one small modifier table each, read by Server/Quests/QuestServer and shown
 -- on the cards. A new scenario is a new row here; the server only knows these fields:
---   heat      "Pickup"   stars at the end of loading (default)
---             "Loading"  stars as soon as loading starts
+--   heat      "Pickup"   stars as soon as the bags are in the car (default)
 --             "Approach" none, unless you speed near the drop-off
---   perBag    loading goes bag by bag (seconds each); you can leave early with what you have
 --   tracker   wanted can't fall under this many stars until jammed in a hideout / the tunnel
 --   risks     mission risk 1..5 it can roll
 --   stealth   payout bonus (share of the base) for never being wanted
@@ -19,7 +17,6 @@ export type Scenario = {
 	bags: { number }, -- lowest, highest
 	risks: { number },
 	pay: number,
-	perBag: number?,
 	tracker: number?,
 	jamSeconds: number?,
 	stealth: number?,
@@ -46,25 +43,24 @@ Scenarios.List = {
 	{
 		id = "Tipped",
 		name = "TIPPED OFF",
-		hint = "The cops come while you load. Fill up, or leave early with fewer bags.",
+		hint = "The cops know. Grab the bags, lose them, drop it off.",
 		icon = "Siren",
-		heat = "Loading",
+		heat = "Pickup",
 		bags = { 3, 3 },
 		risks = { 2, 3, 4 },
 		pay = 1.1,
-		perBag = 2,
 	},
 	{
 		id = "Hot",
 		name = "HOT BAGS",
-		hint = "A tracker keeps you wanted. Sit in a hideout for 5 s to jam it.",
+		hint = "A tracker keeps you wanted. Drive into a hideout to jam it.",
 		icon = "Signal",
 		heat = "Pickup",
 		bags = { 3, 4 },
 		risks = { 2, 3, 4 },
 		pay = 1.15,
 		tracker = 1,
-		jamSeconds = 5,
+		jamSeconds = 0.4,
 	},
 } :: { Scenario }
 

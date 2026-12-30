@@ -1105,6 +1105,8 @@ Config.Police = {
 	-- always reach CatchUpFloor x the player's speed, so every agency can close to bumper /
 	-- PIT range (slow agencies used to sit ~120 studs back for ever).
 	CatchUpFloor = 1.06,
+	CatchUpFar = 1.3, -- ... and this much of it when they have fallen CatchUpFarGap studs behind
+	CatchUpFarGap = 150,
 	CatchUpFloorGap = 10,
 	RamFromStars = 3, -- from this level, cruisers aim into the player instead of tailing
 	RoadblockFromStars = 4,
@@ -1135,16 +1137,17 @@ Config.Police = {
 	-- minimum turning circle (no turning on the spot), smoothed steering, slowing into
 	-- sharp turns and backing up (not U-turning) when the goal is just behind.
 	Steer = {
-		Accel = 150, -- studs/s per second
-		Brake = 260,
-		TurnRadius = 22, -- studs: the tightest circle at speed (yaw rate = speed / radius)
-		MaxYawRate = 2.6, -- radians/s cap
+		Accel = 90, -- studs/s per second
+		Brake = 150,
+		Grip = 95, -- studs/s^2 of cornering: at speed it only turns in wide curves
+		TurnRadius = 24, -- studs: the tightest circle at speed (yaw rate = speed / radius)
+		MaxYawRate = 1.9, -- radians/s cap
 		MinYawRate = 0.25, -- radians/s it may still turn while crawling
 		SteerGain = 2.2, -- steering lock per radian of heading error (capped at full lock)
-		SteerResponse = 7, -- 1/s: how fast the wheel follows (smooth, no snapping)
+		SteerResponse = 6, -- 1/s: how fast the wheel follows (smooth, no snapping)
 		ReverseMaxSpeed = 40, -- goals behind it and slower than this are reached in reverse
 		CornerSlow = 0.35, -- speed fraction left when the goal is far round a corner
-		SlipMax = 7, -- studs/s of sideways slide allowed on top (fine lane holding)
+		SlipMax = 3, -- studs/s of sideways slide allowed on top (fine lane holding)
 		KnockAngle = 1.0, -- radians: knocked further off its heading than this (a PIT, a
 		-- crash), it drives on from where it points instead of fighting back
 	},
@@ -1485,10 +1488,11 @@ Config.Police = {
 	-- came from tanks too far away to see, Abdur 2026-11-26)
 	-- Tanks drive after the player (Server/ArmyTank drive()):
 	TankFollow = 70, -- studs behind the player it aims for
-	TankMaxSpeed = 420, -- studs/s cap (keeps up with fast cars)
-	TankAccel = 160, -- studs/s per second
-	TankTurnRate = 1.6, -- radians/s
-	TankRegroupDistance = 900, -- further than this (loop, teleport): drops in behind you
+	TankMaxSpeed = 235, -- studs/s cap (160 mph)
+	TankAccel = 60, -- studs/s per second
+	TankBrake = 110,
+	TankTurnRate = 1, -- radians/s
+	TankRegroupDistance = 900, -- further than this it gives up and comes back on a road behind you
 	TankFirstShotDelay = 1.5,
 	TankFireInterval = { 2.2, 3.4 },
 	-- Shells are guided missiles (Abdur 2026-11-25): one flies from the barrel to a red circle

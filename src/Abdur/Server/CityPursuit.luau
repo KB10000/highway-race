@@ -12,12 +12,10 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
-local Roads = require(ReplicatedStorage.Shared.Roads)
 local PursuitGraph = require(script.Parent.PursuitGraph)
 
 local Highway = Contract.Highway
 local CollectionService = game:GetService("CollectionService")
-local Road = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Road"))
 local Units = Contract.Units
 
 local CityPursuit = {}
@@ -31,9 +29,9 @@ local CITY_MPH = { County = 75, Sheriff = 95, State = 120 }
 -- On a straight, a cruiser may also go this fraction of the player's real speed, so a
 -- car doing 170 down a boulevard can't simply leave every cop behind (play-test).
 local CITY_CHASE_FACTOR = { County = 0.95, Sheriff = 1.03, State = 1.1, Swat = 1.06, Army = 1.04 }
-local FAR_BOOST = 1.1 -- extra when more than 160 studs away, to close back in
+local FAR_BOOST = 1.32 -- extra when more than 160 studs away, to close back in ...
+local NEAR_BOOST = 1.12 -- ... and from 60 studs on
 
-Roads.Init()
 PursuitGraph.Init()
 
 local random = Random.new()
@@ -41,19 +39,23 @@ local random = Random.new()
 type Plan = { points: { Vector3 }, index: number, plannedAt: number }
 local plans: { [Model]: Plan } = {}
 
--- Whether the player has left the highway: on a street or ramp lane, or off the
--- carriageways entirely.
-function CityPursuit.PlayerOffHighway(body: BasePart): boolean
-	local lane = Roads.FindNearestLane(body.Position, 12)
-	if lane then
-		return lane.kind ~= "Highway"
+-- Which carriageway of the beltway a position is on: 1 northbound, -1 southbound, 0 neither (a
+-- ramp, a street, or the ground under the viaduct).
+function CityPursuit.Carriageway(position: Vector3): number
+	local along, lateral = Highway.Locate(position)
+	if math.abs(position.Y - Highway.Point(along, lateral).Y) > 9 then
+		return 0
 	end
-	local lateral = Road.Lateral(body.Position)
 	local edge = Highway.GetRoadWidth() / 2 + Highway.ShoulderWidth + 2
-	local southCentre = Highway.GetSouthboundOffset()
-	local onNorth = math.abs(lateral) < edge
-	local onSouth = math.abs(lateral - southCentre) < edge
-	return not (onNorth or onSouth)
+	if math.abs(lateral) < edge then
+		return 1
+	end
+	return if math.abs(lateral - Highway.GetSouthboundOffset()) < edge then -1 else 0
+end
+
+-- Whether the player has left the highway.
+function CityPursuit.PlayerOffHighway(body: BasePart): boolean
+	return CityPursuit.Carriageway(body.Position) == 0
 end
 
 -- The point `ahead` studs further along `plan` from the cruiser at `position` (flat), moving
@@ -84,6 +86,36 @@ local function lookAhead(plan: Plan, position: Vector3, ahead: number): Vector3
 		at = points[i]
 	end
 	return at
+end
+
+-- The fastest a car may go now and still make every bend of its route: it brakes in time instead of
+-- turning on the spot (Abdur 2026-12-29: "instead of sudden sharp turning").
+local GRIP = 85 -- studs/s^2 of cornering
+local BRAKING = 110 -- studs/s^2
+local STEP = 18 -- studs between the looks at the road ahead
+local TIGHTEST = 24 -- studs: the sharpest bend a car takes
+local function bendSpeed(plan: Plan, position: Vector3, speed: number): number
+	local reach = math.min(speed * speed / (2 * BRAKING) + 40, 520)
+	local before = lookAhead(plan, position, 1)
+	local heading: Vector3? = nil
+	local allowed = math.huge
+	for away = STEP, reach, STEP do
+		local at = lookAhead(plan, position, away)
+		local leg = at - before
+		if leg.Magnitude < 1 then
+			break
+		end
+		local way = leg.Unit
+		if heading then
+			local turn = math.acos(math.clamp(heading:Dot(way), -1, 1))
+			if turn > 0.03 then
+				local bend = math.sqrt(GRIP * math.max(STEP / turn, TIGHTEST))
+				allowed = math.min(allowed, math.sqrt(bend * bend + 2 * BRAKING * math.max(away - STEP * 1.5, 0)))
+			end
+		end
+		heading, before = way, at
+	end
+	return allowed
 end
 
 -- Solid things (Abdur 2026-12-23: "phasing through everything"). Police and player cars never
@@ -135,6 +167,45 @@ local function isSolid(hit: RaycastResult): boolean
 	return not (model and model:FindFirstChildOfClass("Humanoid"))
 end
 
+-- Is what a cast hit something a vehicle cannot drive over or through?
+function CityPursuit.IsSolid(hit: RaycastResult): boolean
+	return isSolid(hit)
+end
+
+-- Where to steer to reach `target` by road: a point `ahead` studs further along the way there.
+-- Nil when there is no road near one of them. (Army tanks: Server/ArmyTank.)
+function CityPursuit.RouteAim(model: Model, position: Vector3, target: Vector3, ahead: number, now: number): Vector3?
+	local plan = plans[model]
+	if not plan or now - plan.plannedAt > REPLAN then
+		local points = PursuitGraph.Route(position, target, ROUTE_REACH)
+		if not points then
+			plans[model] = nil
+			return nil
+		end
+		plan = { points = points, index = 1, plannedAt = now }
+		plans[model] = plan
+	end
+	return lookAhead(plan, position, ahead)
+end
+
+-- Is there room for a parked car here, clear of buildings and street furniture?
+local roomParams = OverlapParams.new()
+roomParams.RespectCanCollide = true
+function CityPursuit.HasRoom(frame: CFrame, size: Vector3): boolean
+	for _, part in workspace:GetPartBoundsInBox(frame * CFrame.new(0, size.Y / 2 + 0.6, 0), size, roomParams) do
+		if not CollectionService:HasTag(part, "Road") and not part:IsA("Terrain") then
+			return false
+		end
+	end
+	return true
+end
+
+-- The fastest `model` may go now on the way RouteAim gave it (braking in time for the bends).
+function CityPursuit.BendSpeed(model: Model, position: Vector3, speed: number): number
+	local plan = plans[model]
+	return if plan then bendSpeed(plan, position, speed) else math.huge
+end
+
 -- Nothing big between two cars.
 function CityPursuit.ClearLine(from: Vector3, to: Vector3): boolean
 	local eye = from + Vector3.new(0, 2, 0)
@@ -146,6 +217,22 @@ end
 function CityPursuit.OpenRoom(from: Vector3, direction: Vector3, reach: number): number
 	local hit = workspace:Raycast(from + Vector3.new(0, 1.5, 0), direction * reach, wallParams)
 	return if hit and isSolid(hit) then hit.Distance else reach
+end
+
+-- How far a car doing `speed` along `way` gets before it reaches what the cast hit: a car driving the
+-- same way is a long way off, one coming towards us is close.
+local function runTo(hit: RaycastResult, way: Vector3, speed: number): number
+	local model = hit.Instance:FindFirstAncestorOfClass("Model")
+	local root = model and model.PrimaryPart
+	if not model or not root or not CollectionService:HasTag(model, Contract.Tags.TrafficCar) then
+		return hit.Distance
+	end
+	local pace = root.AssemblyLinearVelocity
+	if root.Anchored then -- a city car moved by the server: its Speed attribute
+		pace = root.CFrame.LookVector * (tonumber(model:GetAttribute(Contract.Attributes.Speed)) or 0)
+	end
+	local closing = speed - pace:Dot(way)
+	return if closing <= 1 then math.huge else hit.Distance * speed / closing
 end
 
 local WHISKERS = { 0, 12, -12, 25, -25, 42, -42 } -- degrees, best first
@@ -164,11 +251,12 @@ function CityPursuit.Avoid(body: BasePart, want: Vector3, reach: number): Vector
 	for _, degrees in WHISKERS do
 		local way = CFrame.Angles(0, math.rad(degrees), 0):VectorToWorldSpace(direction)
 		local hit = workspace:Blockcast(CFrame.lookAt(origin, origin + way), size, way * look, roadParams)
-		if not hit or not isSolid(hit) then
+		local run = if hit and isSolid(hit) then runTo(hit, way, speed) else math.huge
+		if run >= look then
 			return way * speed
 		end
-		if hit.Distance > bestRun + 3 then
-			best, bestRun = way, hit.Distance
+		if run > bestRun + 3 then
+			best, bestRun = way, run
 		end
 	end
 	return best * speed * math.clamp((bestRun - 10) / look, 0.12, 1)
@@ -237,11 +325,10 @@ function CityPursuit.Velocity(
 	local playerSpeed = playerBody.AssemblyLinearVelocity.Magnitude
 	local maxSpeed =
 		math.max(Units.MphToStudsPerSecond(CITY_MPH[agency] or 90), playerSpeed * (CITY_CHASE_FACTOR[agency] or 1))
-	if flat.Magnitude > 160 then
-		maxSpeed *= FAR_BOOST
-	end
+	maxSpeed *= if flat.Magnitude > 160 then FAR_BOOST elseif flat.Magnitude > 60 then NEAR_BOOST else 1
 
 	local aim: Vector3? = nil
+	local bends = math.huge
 	if goal and flat.Magnitude < 18 then
 		return Vector3.zero -- there first: wait across their road
 	elseif
@@ -263,6 +350,7 @@ function CityPursuit.Velocity(
 		if plan then
 			local speedNow = body.AssemblyLinearVelocity.Magnitude
 			aim = lookAhead(plan, position, math.max(LOOK_AHEAD, speedNow * 0.3))
+			bends = bendSpeed(plan, position, math.max(speedNow, 40))
 		end
 		aim = aim or target -- no road found: head straight for the player
 	end
@@ -277,10 +365,11 @@ function CityPursuit.Velocity(
 	local heading = body.CFrame.LookVector
 	local turn = 1 - math.clamp(Vector3.new(heading.X, 0, heading.Z).Unit:Dot(direction), -1, 1)
 	-- Far away: full speed to catch up. Close: match the player plus a bit, to close in.
-	local speed = if goal or flat.Magnitude > 160 then maxSpeed else math.min(maxSpeed, playerSpeed + 30)
+	local speed = if goal or flat.Magnitude > 160 then maxSpeed else math.min(maxSpeed, playerSpeed + 45)
 	if turn > 0.15 then
 		speed *= math.clamp(1 - turn, 0.35, 1)
 	end
+	speed = math.min(speed, bends)
 	return CityPursuit.Avoid(body, direction * speed, delta.Magnitude)
 end
 

@@ -103,15 +103,17 @@ for _, scenario in Scenarios.List do
 end
 
 -- States.
-check(M.canMove("Accepted", "Pickup") and M.canMove("Pickup", "Accepted"), "loading can be cancelled")
+check(M.canMove("Accepted", "Pickup") and M.canMove("Pickup", "Chase"), "driving in takes the bags")
 check(not M.canMove("Accepted", "Clean") and not M.canMove("Accepted", "Done"), "no skipping the pickup")
 check(not M.canMove("Chase", "Dropoff") and not M.canMove("Chase", "Done"), "no drop-off in a chase")
 check(M.canMove("Chase", "Failed") and not M.canMove("Done", "Failed") and not M.canMove("Failed", "Done"), "ends stay")
-check(M.dropOpen("Clean", 0, false), "clean opens the drop-off")
-check(not M.dropOpen("Clean", 1, false) and not M.dropOpen("Clean", 0, true), "wanted or watched locks it")
-check(not M.dropOpen("Chase", 0, false) and not M.dropOpen("Accepted", 0, false), "only when clean")
-check(M.handedOver(Config.Dropoff, 14, 0), "rolling in slowly hands over")
-check(not M.handedOver(Config.Dropoff, 90, 2.9) and M.handedOver(Config.Dropoff, 90, 3), "fast entry must stop 3 s")
+check(M.dropOpen("Clean", 0), "clean opens the drop-off")
+check(not M.dropOpen("Clean", 1), "wanted locks it")
+check(not M.dropOpen("Chase", 0) and not M.dropOpen("Accepted", 0), "only when clean")
+for _, zone in { Config.Pickup, Config.Dropoff } do
+	check(M.inReach(zone, 40, 60) and M.inReach(zone, 0, 0), "driving in is enough")
+	check(not M.inReach(zone, 43, 10) and not M.inReach(zone, 10, 90), "not from outside, not flying past")
+end
 
 -- Teleports.
 check(M.jumpDebt(Config.Time, 367 * 0.2, 0.2) == 0, "top speed is no teleport")

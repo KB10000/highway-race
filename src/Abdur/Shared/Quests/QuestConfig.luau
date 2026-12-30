@@ -32,17 +32,15 @@ QuestConfig.Route = {
 QuestConfig.Van = { LeaveRange = 230, LeaveAfter = 45 }
 
 QuestConfig.Pickup = {
-	Range = 30, -- studs from the seller's van
-	MaxMph = 5, -- faster than this cancels the loading
-	LoadSeconds = 2,
-	Slack = 0.3, -- seconds of network slack on a finished hold
+	-- Driving in is all it takes: nothing to hold, no need to stop (Abdur 2026-12-29).
+	Range = 42, -- studs from the seller's van
+	MaxMph = 65, -- faster than this you are only passing by
 }
 
 QuestConfig.Chase = {
 	SpawnMin = 300, -- police answering the pickup appear this far away, out of sight
 	SpawnMax = 500,
 	SpawnWindow = 8, -- seconds the ring applies (later units come from the normal system)
-	LockRange = 250, -- a cop this close WITH a line of sight keeps the drop-off locked
 	CleanSeconds = 0.4, -- at 0 stars this long the player is clean
 	QuietAgain = 25, -- quiet seconds after losing them a second time (the first: see Ease)
 }
@@ -63,10 +61,8 @@ QuestConfig.Ease = {
 }
 
 QuestConfig.Dropoff = {
-	Range = 34, -- studs from the van
-	SlowMph = 15, -- roll in slower than this and it's handed over at once
-	StopMph = 5, -- came in fast: stop ...
-	StopSeconds = 3, -- ... for this long instead
+	Range = 42, -- studs from the van
+	MaxMph = 65, -- roll in slower than this and it's handed over at once
 }
 
 QuestConfig.Time = {

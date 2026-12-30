@@ -18,6 +18,7 @@ local ScoreMath = require(AbdurShared.ScoreMath)
 local PoliceMath = require(AbdurShared.PoliceMath)
 local Settings = require(script.Parent.Settings)
 local Speedo = require(script.Parent.Speedo)
+local ShieldButton = require(script.Parent.ShieldButton)
 local UiKit = require(script.Parent.UiKit)
 local Moments = require(script.Parent.Moments)
 
@@ -207,13 +208,14 @@ function Hud.Start()
 	-- Nafis's CarCamera puts its touch button, and the bottom-left thumbstick on phones.
 	local speedo = Speedo.new(gui)
 	local speedPanel = speedo.frame
+	local updateShield = ShieldButton.new(gui, speedPanel)
 
 	-- SLIPSTREAM tag, above the speedometer, while Nafis's slingshot is charged (car attribute
 	-- "Slipstream", set locally by his car controller). Pulses while on.
 	local slipTag = label({
 		Name = "Slipstream",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 0, -4),
+		Position = UDim2.new(0.5, 0, 0, -44),
 		Size = UDim2.new(1, 0, 0, 22),
 		Text = "SLIPSTREAM",
 		TextColor3 = NITRO_COLOR,
@@ -1123,6 +1125,7 @@ function Hud.Start()
 				shownMph = mph
 			end
 			speedo.update(car, shownMph, now, dt)
+			updateShield(car)
 			placeGauge()
 			speedPanel.Visible = true
 			local seconds = tonumber(car:GetAttribute("AirTime")) or 0

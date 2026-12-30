@@ -2,7 +2,7 @@
 -- Quest Board, the server side: Cash Runs (Abdur's Quest Board spec 2026-12-22, Phase 1).
 -- One mission per player: Accepted (drive to the seller) > Pickup (hold to load) > Chase (lose the
 -- cops) > Clean (drop-off open) > Dropoff (in the zone) > Done | Failed. This script decides all of
--- it; the client only asks ("Accept", "Load", "Abandon") and draws. Numbers: Shared/Quests/
+-- it; the client only asks ("Accept", "Abandon") and draws. Numbers: Shared/Quests/
 -- QuestConfig. Maths: QuestMath. Modifiers: Scenarios.
 --   * Police: the normal system (Police.SetStars / SetSpawnRing / SetFloor / CopNear).
 --   * GPS: the player attributes the hood jobs use (AbdurJobTarget / Area / Held), which
@@ -53,9 +53,6 @@ type Mission = {
 	drop: Place,
 	base: number, -- full-load base payout, fixed at the accept
 	bags: number,
-	holding: boolean,
-	loadFrom: number, -- os.clock() when the current bag's loading started
-	tipped: boolean, -- the cops were called on this loading
 	pickedAt: number?,
 	deadline: number,
 	late: boolean,
@@ -69,8 +66,6 @@ type Mission = {
 	jammed: number, -- seconds in a jammer zone
 	tracker: boolean,
 	inZone: boolean,
-	entryMph: number,
-	stopped: number,
 	lostFor: number,
 	lastPos: Vector3?,
 	lastAt: number,
@@ -81,7 +76,6 @@ type Mission = {
 	misses: number,
 	topMph: number,
 	peak: number,
-	watched: boolean,
 	fastFor: number, -- seconds over the limit near a watched drop-off
 	van: Model?, -- the one parked for this step
 	bagModel: Model?,
@@ -454,14 +448,7 @@ local function send(player: Player, mission: Mission, force: boolean?)
 			target, area = jamSpot(at)
 		end
 	end
-	local load = 0
-	if phase == "Pickup" and mission.holding then
-		local need = scenario.perBag or QuestConfig.Pickup.LoadSeconds
-		load = math.clamp((now - mission.loadFrom) / need, 0, 1)
-	end
-	local hand = if phase == "Dropoff" then math.clamp(mission.stopped / QuestConfig.Dropoff.StopSeconds, 0, 1) else 0
 	local jam = if mission.tracker then math.clamp(mission.jammed / (scenario.jamSeconds or 5), 0, 1) else 0
-	local wanted = phase == "Accepted" and Police.GetStars(player) > 0
 	local gps = target and Vector3.new(target.X, 0, target.Z)
 	if player:GetAttribute("AbdurJobTarget") ~= gps then
 		player:SetAttribute("AbdurJobArea", area)
@@ -470,13 +457,9 @@ local function send(player: Player, mission: Mission, force: boolean?)
 	local key = table.concat({
 		phase,
 		mission.bags,
-		math.floor(load * 20),
-		math.floor(hand * 20),
 		math.floor(jam * 20),
 		tostring(mission.late),
 		tostring(mission.tracker),
-		tostring(mission.watched),
-		tostring(wanted),
 		tostring(gps),
 		mission.chaseMisses,
 	}, "|")
@@ -510,13 +493,7 @@ local function send(player: Player, mission: Mission, force: boolean?)
 		bagsTotal = card.bags,
 		atRisk = atRisk,
 		tracker = mission.tracker,
-		watched = mission.watched,
-		wanted = wanted,
-		loading = load,
-		handing = hand,
 		jamming = jam,
-		holdSeconds = (scenario.perBag or QuestConfig.Pickup.LoadSeconds)
-			* (if scenario.perBag then card.bags - mission.bags else 1),
 		late = mission.late,
 		ends = if mission.pickedAt then mission.deadline + clock else nil,
 		quietEnds = if mission.quietUntil > now then mission.quietUntil + clock else nil,
@@ -693,9 +670,10 @@ local function becomeClean(player: Player, mission: Mission, now: number)
 	end
 end
 
--- Loading is over (full, or the player drove off with part of it).
-local function leavePickup(player: Player, mission: Mission, now: number)
-	mission.holding = false
+-- Drove up to the seller: every bag is in the car.
+local function collect(player: Player, mission: Mission, now: number)
+	setPhase(mission, "Pickup")
+	mission.bags = mission.card.bags
 	mission.pickedAt = now
 	mission.deadline = now + mission.card.time
 	QuestVan.Retire(mission.van, player)
@@ -762,9 +740,6 @@ local function accept(player: Player, id: string)
 		drop = settle(drop),
 		base = basePay(card, scenario, carTier(player)),
 		bags = 0,
-		holding = false,
-		loadFrom = 0,
-		tipped = false,
 		deadline = math.huge,
 		late = false,
 		cleanFor = 0,
@@ -776,8 +751,6 @@ local function accept(player: Player, id: string)
 		jammed = 0,
 		tracker = false,
 		inZone = false,
-		entryMph = 0,
-		stopped = 0,
 		lostFor = 0,
 		lastAt = now,
 		lockUntil = 0,
@@ -787,7 +760,6 @@ local function accept(player: Player, id: string)
 		misses = 0,
 		topMph = 0,
 		peak = 0,
-		watched = false,
 		fastFor = 0,
 		sentKey = "",
 		noteAt = 0,
@@ -799,81 +771,10 @@ local function accept(player: Player, id: string)
 	sendBoard(player, false)
 end
 
-local function load(player: Player, mission: Mission, holding: boolean)
-	local now = os.clock()
-	if mission.phase ~= "Accepted" and mission.phase ~= "Pickup" then
-		return
-	end
-	if not holding then
-		-- A hold that ran its full time but whose last tick hasn't come yet still counts.
-		local need = mission.scenario.perBag or QuestConfig.Pickup.LoadSeconds
-		local full = mission.holding and now - mission.loadFrom >= need - QuestConfig.Pickup.Slack
-		mission.holding = false
-		if full then
-			mission.bags = if mission.scenario.perBag then mission.bags + 1 else mission.card.bags
-			if mission.bags >= mission.card.bags then
-				leavePickup(player, mission, now)
-			end
-		elseif mission.bags == 0 then
-			setPhase(mission, "Accepted")
-		end
-		send(player, mission)
-		return
-	end
-	local _, body = carBody(player)
-	if not body or flat(body.Position, mission.pickup.at) > QuestConfig.Pickup.Range then
-		return
-	end
-	if now < mission.lockUntil then
-		note(player, "The seller is still setting up. Wait a moment.", "Bad")
-		return
-	end
-	if toMph(body.AssemblyLinearVelocity.Magnitude) > QuestConfig.Pickup.MaxMph then
-		note(player, "Stop the car to load", "Bad")
-		return
-	end
-	if Police.GetStars(player) > 0 and not mission.tipped then
-		note(player, "Lose the cops first: the seller won't open up", "Bad")
-		return
-	end
-	setPhase(mission, "Pickup")
-	mission.holding = true
-	mission.loadFrom = now
-	if mission.scenario.heat == "Loading" and not mission.tipped then
-		mission.tipped = true
-		callCops(player, mission)
-		note(player, "DISPATCH: tip-off at the pickup, units en route", "Radio")
-	end
-	send(player, mission)
-end
-
+-- On the way to the seller: driving up is all it takes, with or without cops behind you.
 local function stepPickup(player: Player, mission: Mission, at: Vector3, mph: number, now: number)
-	local away = flat(at, mission.pickup.at) > QuestConfig.Pickup.Range
-	if mph > QuestConfig.Pickup.MaxMph or away then
-		if mission.bags > 0 then
-			note(player, `Left with {mission.bags} of {mission.card.bags} bags`)
-			leavePickup(player, mission, now)
-		else
-			mission.holding = false
-			setPhase(mission, "Accepted")
-			note(player, "Loading cancelled: stay still", "Bad")
-		end
-		return
-	end
-	if not mission.holding then
-		return
-	end
-	local perBag = mission.scenario.perBag
-	if perBag then
-		if now - mission.loadFrom >= perBag then
-			mission.bags += 1
-			mission.loadFrom += perBag
-		end
-	elseif now - mission.loadFrom >= QuestConfig.Pickup.LoadSeconds then
-		mission.bags = mission.card.bags
-	end
-	if mission.bags >= mission.card.bags then
-		leavePickup(player, mission, now)
+	if now >= mission.lockUntil and QuestMath.inReach(QuestConfig.Pickup, flat(at, mission.pickup.at), mph) then
+		collect(player, mission, now)
 	end
 end
 
@@ -899,7 +800,6 @@ local function stepRun(player: Player, session: Session, mission: Mission, at: V
 	if stars > 0 then
 		mission.everWanted = true
 		mission.cleanFor = 0
-		mission.watched = false
 		mission.inZone = false
 		if mission.phase ~= "Chase" then
 			if mission.cleanAt then
@@ -934,16 +834,14 @@ local function stepRun(player: Player, session: Session, mission: Mission, at: V
 			note(player, `Patrols ahead: stay under {limit} mph`)
 		end
 	end
-	mission.watched = gap < 400 and Police.CopNear(player, chaseCfg.LockRange, true)
 	local inside = gap <= drop.Range and math.abs(at.Y - mission.drop.at.Y) < 20
-	if not inside or now < mission.lockUntil or not QuestMath.dropOpen(mission.phase, stars, mission.watched) then
+	if not inside or now < mission.lockUntil or not QuestMath.dropOpen(mission.phase, stars) then
 		-- (A teleport into the zone never registers an entry: drive out and in again.)
 		if inside and now < mission.lockUntil and now - mission.noteAt > 4 then
 			mission.noteAt = now
 			note(player, "The buyer didn't see you drive up. Come round again.", "Bad")
 		end
 		mission.inZone = inside and now < mission.lockUntil
-		mission.stopped = 0
 		setPhase(mission, "Clean")
 		return
 	end
@@ -952,12 +850,9 @@ local function stepRun(player: Player, session: Session, mission: Mission, at: V
 			return -- teleported in: wait until it has left the zone
 		end
 		mission.inZone = true
-		mission.entryMph = mph
-		mission.stopped = 0
 		setPhase(mission, "Dropoff")
 	end
-	mission.stopped = if mph < drop.StopMph then mission.stopped + TICK else 0
-	if QuestMath.handedOver(drop, mission.entryMph, mission.stopped) then
+	if QuestMath.inReach(drop, gap, mph) then
 		complete(player, session, mission)
 	end
 end
@@ -1010,9 +905,9 @@ local function step(player: Player, session: Session, mission: Mission, now: num
 	if loaded then
 		showBags(player, mission)
 	end
-	if mission.phase == "Pickup" then
+	if mission.phase == "Accepted" then
 		stepPickup(player, mission, at, mph, now)
-	elseif mission.phase ~= "Accepted" then
+	else
 		stepRun(player, session, mission, at, mph, now)
 	end
 	if session.mission == mission then
@@ -1304,7 +1199,7 @@ local function allowed(session: Session): boolean
 	return true
 end
 
-local function onRequest(player: Player, action: any, id: any, holding: any)
+local function onRequest(player: Player, action: any, id: any)
 	local session = getSession(player)
 	if not allowed(session) or typeof(action) ~= "string" then
 		return
@@ -1324,9 +1219,7 @@ local function onRequest(player: Player, action: any, id: any, holding: any)
 	if not mission or mission.id ~= id then
 		return
 	end
-	if action == "Load" then
-		load(player, mission, holding == true)
-	elseif action == "Abandon" then
+	if action == "Abandon" then
 		fail(player, "Abandoned")
 		sendBoard(player, false)
 	end
@@ -1351,7 +1244,7 @@ function QuestServer.Start()
 	Police.ChaseEnded:Connect(function(player, result)
 		local session = sessions[player]
 		local mission = session and session.mission
-		if result == "Busted" and mission and (mission.bags > 0 or mission.tipped) then
+		if result == "Busted" and mission and mission.bags > 0 then
 			fail(player, "Busted")
 		end
 	end)
@@ -1455,7 +1348,6 @@ function QuestServer.Dev(player: Player, what: string, value: any): any
 			late = mission.late,
 			tracker = mission.tracker,
 			jammed = mission.jammed,
-			watched = mission.watched,
 			lock = mission.lockUntil - os.clock(),
 			stars = Police.GetStars(player),
 			misses = mission.chaseMisses,

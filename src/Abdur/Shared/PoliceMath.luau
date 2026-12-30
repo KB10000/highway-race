@@ -14,6 +14,8 @@ export type PoliceConfig = {
 	PursuitBoostGap: number,
 	PursuitBoost: number,
 	CatchUpFloor: number,
+	CatchUpFar: number?,
+	CatchUpFarGap: number?,
 	CatchUpFloorGap: number,
 	CatchUpGain: number,
 	MaxCatchUp: number,
@@ -161,7 +163,8 @@ function PoliceMath.withCatchUpFloor(
 	if stars < config.PursuitBoostFromStars or gapBehind <= config.CatchUpFloorGap then
 		return cap
 	end
-	return math.max(cap, math.max(playerMaxSpeed, playerSpeed) * config.CatchUpFloor)
+	local far = config.CatchUpFarGap and gapBehind > config.CatchUpFarGap
+	return math.max(cap, math.max(playerMaxSpeed, playerSpeed) * (if far then config.CatchUpFar else config.CatchUpFloor))
 end
 
 -- Forward speed (studs/s) to reach `targetAlong` while matching the player's speed.
@@ -318,6 +321,7 @@ export type SteerParams = {
 	SteerResponse: number,
 	ReverseMaxSpeed: number,
 	CornerSlow: number,
+	Grip: number,
 }
 export type SteerState = { yaw: number, speed: number, yawRate: number }
 
@@ -347,6 +351,8 @@ function PoliceMath.steer(p: SteerParams, state: SteerState, wantX: number, want
 		end
 	end
 	local maxRate = math.clamp(math.abs(state.speed) / p.TurnRadius, p.MinYawRate, p.MaxYawRate)
+	-- The faster it goes, the wider it turns: the tyres only hold so much.
+	maxRate = math.min(maxRate, p.Grip / math.max(math.abs(state.speed), 1))
 	local wantRate = math.clamp(err * p.SteerGain, -1, 1) * maxRate
 	state.yawRate += (wantRate - state.yawRate) * math.min(1, dt * p.SteerResponse)
 	state.yaw = PoliceMath.wrapAngle(state.yaw + state.yawRate * dt)

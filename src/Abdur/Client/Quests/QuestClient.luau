@@ -161,10 +161,6 @@ end
 
 local scene: Folder? = nil
 local sceneKey = ""
-local prompt: ProximityPrompt? = nil
-local promptSpot: Attachment? = nil
-local promptHome = Vector3.zero
-local promptHeld = false
 
 local function seller(place: Place, giver: number, parent: Instance)
 	local source = player.PlayerGui:FindFirstChild("NafisPedestrians")
@@ -261,7 +257,7 @@ end
 -- beside the car the moment the last bag was in).
 local function dropScene(keep: boolean?)
 	local old = scene
-	scene, prompt, promptSpot, promptHeld, sceneKey = nil, nil, nil, false, ""
+	scene, sceneKey = nil, ""
 	if not old then
 		return
 	end
@@ -289,14 +285,6 @@ local function dropScene(keep: boolean?)
 	end)
 end
 
--- Parked beside the van, the van itself is off screen: the prompt sits over the player's car then.
-local function movePrompt(position: Vector3)
-	if promptSpot then
-		local near = ((position - promptHome) * Vector3.new(1, 0, 1)).Magnitude < QuestConfig.Pickup.Range
-		promptSpot.WorldPosition = if near then position + Vector3.new(0, 4, 0) else promptHome
-	end
-end
-
 local function buildScene(view: View)
 	local pickup = view.phase == "Accepted" or view.phase == "Pickup"
 	local key = if pickup then "Pickup" elseif view.drop then "Drop" else "None"
@@ -321,29 +309,6 @@ local function buildScene(view: View)
 		)
 		if pickup then
 			seller(place, view.giver, folder)
-			local spot = Instance.new("Attachment")
-			spot.Parent = base
-			promptHome = place.at + Vector3.new(0, 5, 0)
-			spot.WorldPosition = promptHome
-			promptSpot = spot
-			local p = Instance.new("ProximityPrompt")
-			p.ActionText = "Load the bags"
-			p.ObjectText = QuestConfig.Givers[view.giver].name
-			p.KeyboardKeyCode = Enum.KeyCode.E
-			p.GamepadKeyCode = Enum.KeyCode.ButtonX
-			p.MaxActivationDistance = QuestConfig.Pickup.Range
-			p.RequiresLineOfSight = false
-			p.HoldDuration = view.holdSeconds
-			p.PromptButtonHoldBegan:Connect(function()
-				promptHeld = true
-				request:FireServer("Load", view.id, true)
-			end)
-			p.PromptButtonHoldEnded:Connect(function()
-				promptHeld = false
-				request:FireServer("Load", view.id, false)
-			end)
-			p.Parent = spot
-			prompt = p
 		end
 	end
 	folder.Parent = workspace
@@ -1072,20 +1037,15 @@ function QuestClient.Start()
 	end
 
 	local function goalText(v: View): (string, Color3)
-		if v.phase == "Accepted" and v.wanted then
-			return "LOSE THE COPS FIRST", ArcadeKit.Red
-		elseif v.phase == "Accepted" then
+		if v.phase == "Accepted" then
 			return `MEET {string.upper(QuestConfig.Givers[v.giver].name)}`, ArcadeKit.Cyan
-		elseif v.phase == "Pickup" then
-			return if v.scenario == "Tipped" then "COPS COMING: HOLD OR GO" else "LOADING BAGS", ArcadeKit.Orange
 		elseif v.phase == "Chase" then
-			return if v.tracker then "JAM IT IN A HIDEOUT" else "LOSE THE COPS",
+			return if v.tracker then "DRIVE INTO A HIDEOUT" else "LOSE THE COPS",
 				if v.tracker then ArcadeKit.Pink else ArcadeKit.Red
 		elseif v.phase == "Dropoff" then
-			return "STOP: HANDING OVER", ArcadeKit.Lime
+			return "SLOW DOWN: DROP IT OFF", ArcadeKit.Lime
 		end
-		return if v.watched then "COP WATCHING: WAIT" else "GO TO THE DROP-OFF",
-			if v.watched then ArcadeKit.Red else ArcadeKit.Lime
+		return "GO TO THE DROP-OFF", ArcadeKit.Lime
 	end
 
 	local function drawTracker(v: View)
@@ -1104,9 +1064,6 @@ function QuestClient.Start()
 		local root = player.Character and player.Character.PrimaryPart
 		arrow.Visible = v.target ~= nil
 		alert.Visible = v.target == nil
-		if root then
-			movePrompt(root.Position)
-		end
 		if v.target and camera and root then
 			local to = v.target - root.Position
 			local look = camera.CFrame.LookVector
@@ -1116,7 +1073,7 @@ function QuestClient.Start()
 			where.Text = "Drop-off hidden until you're clean"
 		end
 		cargo.Text = if v.phase == "Accepted"
-			then "LOAD AT THE VAN"
+			then "DRIVE UP TO THE VAN"
 			else `{v.bags} BAG{if v.bags == 1 then "" else "S"}  {UiKit.FormatCash(v.atRisk)}`
 		local quiet = v.quietEnds and v.quietEnds > now
 		local tick, tone = "", ArcadeKit.White
@@ -1139,7 +1096,7 @@ function QuestClient.Start()
 		clockPlate.Visible = tick ~= ""
 		clockText.Text = tick
 		clockText.TextColor3 = tone
-		local progress = math.max(v.loading or 0, v.handing or 0, v.jamming or 0)
+		local progress = v.jamming or 0
 		barBack.Visible = progress > 0
 		bar.Size = UDim2.fromScale(progress, 1)
 	end
@@ -1377,12 +1334,6 @@ function QuestClient.Start()
 			end
 			buildScene(mission)
 			track.Visible = true
-			if prompt then
-				prompt.Enabled = not mission.wanted
-			end
-			if prompt and not promptHeld then
-				prompt.HoldDuration = mission.holdSeconds
-			end
 			if fresh then
 				panel.Visible = false
 			end

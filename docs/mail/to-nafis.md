@@ -2779,3 +2779,22 @@ Same id, price, stats and driving; nothing in your scripts changed.
 - The model file for your loading screen pictures is now in the private repo highway-race-car-models as Porshe991.fbx, with the other seven cars.
 - Tested in play on a test profile: menu, spawn, drive, nitro, brake, reverse and indicator lamps, front boot, paint, cockpit. No console errors. Not checked: a phone, a second player, a wrecking crash.
 Needs reply: no
+
+## 2026-12-29 23:31 Solid cars, a shield you buy, smarter police, no flicker, world events (three of your files changed)
+Abdur asked for all of this. Saved in the place as version 1264, **not published**. Backups: `ServerStorage.OldScripts`, dated 2026-12-29.
+
+**Your files, changed in the live place:**
+- `CarController`: `BLAST_SPEED` was -1, so nitro passed through any car at any speed. It is now 200 mph. In `bounce`, `passThrough` is replaced by a new `holdBehind`: the car you hit stays solid and yours is held against it until the server has thrown it. Your live file is newer than the one on GitHub, so this one is only in the place: please take it from there.
+- `CarDamage`: asks `Abdur.ShieldMath.Block` first; a blocked hit gives no damage and no dent.
+- `MapGui`: a gold marker for the running world event (workspace attributes `AbdurEventAt`, `AbdurEventName`).
+
+**New or rebuilt on our side:**
+- Shield: three hits for $2,500, bought while driving (T, or a tap). The armour upgrade still lowers damage.
+- Quests: no holding E. Driving into the circle takes the bags, and driving into the drop-off pays.
+- Police: `PursuitGraph` now knows the beltway, all ramps and their heights (from your `InterchangePathData`), so units follow up ramps and off exits. They steer with a grip limit, keep right, and no longer stop beside cars in the next lane. Tanks used to slide through buildings; now they are blocked by them.
+- Map: `NoPhasing` clears every flickering pair of surfaces (about 750 before, 0 now) and removes 68 lamp posts that stood in a lane.
+- World events: supply drop and street race (`Server/WorldEvents`), one every 6 to 8 minutes.
+
+Not checked: a real phone, several real players, Hot Bags from the hideout to the drop-off, a clean crash at 190 mph.
+
+Needs reply: no

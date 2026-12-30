@@ -19,6 +19,7 @@ local Contract = require(ReplicatedStorage.Shared.Contract)
 local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
 
 local CrashMath = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("CrashMath"))
+local ShieldMath = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("ShieldMath"))
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 
 local CRASH_DAMAGE = 0.12 -- when the speed of the hit isn't known (else CrashMath.Damage)
@@ -303,16 +304,21 @@ repairFunction.Parent = game:GetService("ServerStorage")
 
 local SPAWN_GRACE = 3 -- seconds after a (re)spawn with no damage (cruisers lingering after a bust)
 
-local function addDamage(car: Model, amount: number)
+-- True when Abdur's shield took the hit (Shared/ShieldMath): then there is no damage and no dent.
+local function addDamage(car: Model, amount: number, shot: boolean?): boolean
 	local spawnedAt = car:GetAttribute("SpawnedAt")
 	if typeof(spawnedAt) == "number" and os.clock() - spawnedAt < SPAWN_GRACE then
-		return
+		return false
+	end
+	if ShieldMath.Block(car, amount, shot) then
+		return true
 	end
 	-- Armour (the car's own + Garage upgrades) cuts every hit.
 	amount *= CarConfig.DamageTaken(car:GetAttribute("VehicleId"), CarConfig.ReadUpgrades(car).Armor)
 	local damage = math.clamp((tonumber(car:GetAttribute("Damage")) or 0) + amount, 0, 1)
 	car:SetAttribute("Damage", damage)
 	apply(car, damage)
+	return false
 end
 
 -- Another player's car: Server/CrashPhysics damages both cars itself, scaled by the closing
@@ -333,8 +339,8 @@ Contract.Crash:Connect(function(player: Player, hit: Instance?, impact: any)
 	local car = playerCar(player)
 	if car and not isOtherPlayersCar(hit, car) then
 		local mph = if impact then impact.mph else nil
-		addDamage(car, if mph then CrashMath.Damage(mph) else CRASH_DAMAGE)
-		if mph then
+		local blocked = addDamage(car, if mph then CrashMath.Damage(mph) else CRASH_DAMAGE)
+		if mph and not blocked then
 			dent(car, impact.point, impact.into, mph)
 		end
 	end
@@ -347,8 +353,8 @@ weaponDamage.Name = "NafisAddDamage"
 weaponDamage.Event:Connect(function(player: Player, amount: number, point: any, into: any, mph: any)
 	local car = playerCar(player)
 	if car and typeof(amount) == "number" and amount > 0 then
-		addDamage(car, amount)
-		if typeof(mph) == "number" then
+		local blocked = addDamage(car, amount, typeof(mph) ~= "number")
+		if typeof(mph) == "number" and not blocked then
 			dent(car, point, into, mph) -- another player's car (Server/CrashPhysics)
 		end
 	end

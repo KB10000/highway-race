@@ -401,6 +401,9 @@ function Events.Start()
 				1.5,
 				Color3.fromRGB(90, 255, 140)
 			)
+		elseif kind == "WorldEvent" and typeof(data) == "table" then
+			-- Server/WorldEvents: a supply drop or a street race for the whole server
+			show(data.title, data.sub, Color3.fromRGB(255, 190, 60), 4, nil, true)
 		elseif kind == "DoorWanted" then
 			-- Server/Interiors: building doors stay shut while you're wanted
 			show("DOOR LOCKED", "Lose the cops first.", Color3.fromRGB(255, 90, 80), 2, Color3.fromRGB(255, 60, 60))

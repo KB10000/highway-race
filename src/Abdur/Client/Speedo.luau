@@ -15,7 +15,7 @@ local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Gearboxes = require(AbdurShared:WaitForChild("Gearboxes"))
 local GaugeStyles = require(AbdurShared:WaitForChild("GaugeStyles"))
 local Names = require(AbdurShared:WaitForChild("Names"))
-local ArmorPlates = require(AbdurShared:WaitForChild("ArmorPlates"))
+local ShieldMath = require(AbdurShared:WaitForChild("ShieldMath"))
 local CarConfig = require(ReplicatedStorage:WaitForChild("Nafis"):WaitForChild("CarConfig"))
 
 -- Everything below is laid out on a 400 x 150 sheet and scaled to the screen.
@@ -36,12 +36,12 @@ local LIGHTS = 10
 local LIGHTS_FROM = 0.55 -- share of the redline where the first shift light comes on
 local HALO, GLOW = 0.13, 0.34 -- strength of the two soft lines under a lit one
 local SHIFT_POP = 0.2 -- seconds the new gear takes to slide in
-local MAX_PLATES = 8
+local MAX_PLATES = ShieldMath.Hits
 local PLATE = Color3.fromRGB(196, 222, 244)
 local PLATE_W, PLATE_STEP = 19, 23
 local PLATE_FLASH = 0.45 -- seconds a broken plate flares
 local NUMBERS_FROM = 250 -- px: a gauge narrower than this leaves out the small dial numbers
-local PLATES_UP = 1.7 -- the armour plates are drawn this much bigger on such a small gauge
+local PLATES_UP = 1.7 -- the shield plates are drawn this much bigger on such a small gauge
 
 export type Speedo = {
 	frame: Frame,
@@ -312,7 +312,7 @@ function Speedo.new(parent: Instance): Speedo
 	local hurt = path("Damage", AMBER, 3, 1, 4)
 	hurt.Visible = false
 
-	-- Armour plates left (hidden on a car without armour): a row of slanted plates over the gauge.
+	-- Shield plates left (hidden without a shield, then Client/ShieldButton is there): a row of slanted plates over the gauge.
 	local rack = box("Armor", 100, -21, 200, 17, INK, 1)
 	rack.BackgroundTransparency = 0.2
 	rack.Visible = false
@@ -689,9 +689,9 @@ function Speedo.new(parent: Instance): Speedo
 			hurt.Color3 = if damage >= 0.6 then HOT elseif damage >= 0.3 then ORANGE else AMBER
 		end
 
-		-- Armour plates.
-		local left, total = ArmorPlates.Read(car)
-		total = math.min(total, MAX_PLATES)
+		-- Shield plates: one for each hit it still takes.
+		local left, showing = ShieldMath.Read(car)
+		local total = if showing then ShieldMath.Hits else 0
 		if total ~= platesTotal or plateScale ~= platesAt then
 			platesTotal, platesLeft, platesAt = total, left, plateScale
 			rack.Visible = total > 0

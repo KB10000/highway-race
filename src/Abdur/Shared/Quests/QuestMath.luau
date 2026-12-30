@@ -49,15 +49,15 @@ function QuestMath.canMove(from: string, to: string): boolean
 	return row ~= nil and (to == "Failed" or row[to] == true)
 end
 
--- The one rule for handing over: clean, and no cop watching.
-function QuestMath.dropOpen(phase: string, stars: number, copWatching: boolean): boolean
-	return (phase == "Clean" or phase == "Dropoff") and stars == 0 and not copWatching
+-- The one rule for handing over: the cops are lost and you drive in, no faster than MaxMph.
+function QuestMath.dropOpen(phase: string, stars: number): boolean
+	return (phase == "Clean" or phase == "Dropoff") and stars == 0
 end
 
--- Handing over: rolling in slowly counts at once, a fast entry has to stop for a while.
--- `stopped` = seconds stopped in the zone so far.
-function QuestMath.handedOver(drop: any, entryMph: number, stopped: number): boolean
-	return entryMph < drop.SlowMph or stopped >= drop.StopSeconds
+-- Picking up and handing over happen the moment you are in the circle; at more than MaxMph you
+-- are only passing by.
+function QuestMath.inReach(zone: any, gap: number, mph: number): boolean
+	return gap <= zone.Range and mph <= zone.MaxMph
 end
 
 function QuestMath.streakBonus(pay: any, streak: number): number

@@ -34,6 +34,8 @@ type Tank = {
 	barrelTip: BasePart,
 	nextShot: number,
 	heading: Vector3, -- flat unit vector it drives along
+	stuckFor: number?,
+	backUntil: number?,
 	rel: CFrame, -- model pivot relative to its road-level frame
 	ground: Vector3, -- road-level position
 	speed: number, -- studs/s
@@ -193,9 +195,63 @@ function ArmyTank.Spawn(player: Player, position: Vector3, facing: Vector3, fold
 	})
 end
 
--- Driving: every frame each tank heads for a spot just behind its player (turning at a
--- limited rate, so a tank parked ahead swings round after you pass it) and keeps pace.
--- Anchored and moved by the server, like the rest of the AI convoy's heavy units.
+-- Driving (rebuilt 2026-12-29: it used to slide through buildings and cars). Every frame each tank
+-- heads for a spot just behind its player: straight there when nothing is in between, else along
+-- the roads. It turns in curves, brakes for walls, police and the player, and crushes traffic.
+local CityPursuit = require(script.Parent.CityPursuit)
+local PursuitGraph = require(script.Parent.PursuitGraph)
+local FLAT = Vector3.new(1, 0, 1)
+local CLEAR = 3 -- studs it stops short of anything solid
+local sweepParams = RaycastParams.new()
+sweepParams.FilterType = Enum.RaycastFilterType.Exclude
+sweepParams.CollisionGroup = CollisionGroups.Solid
+sweepParams.RespectCanCollide = true
+
+local function carOf(part: BasePart): (Model?, string)
+	local node = part:FindFirstAncestorWhichIsA("Model")
+	while node do
+		for _, tag in { Contract.Tags.TrafficCar, Contract.Tags.PlayerCar, Names.Tags.PoliceCar } do
+			if CollectionService:HasTag(node, tag) then
+				return node, tag
+			end
+		end
+		node = node:FindFirstAncestorWhichIsA("Model")
+	end
+	return nil, ""
+end
+
+-- The fastest it may go along `way` and still stop short of what is there.
+local function roomAhead(tank: Tank, way: Vector3, speed: number, dt: number): number
+	local hitbox = tank.model:FindFirstChild("TankHitbox") :: BasePart?
+	if not hitbox then
+		return speed
+	end
+	local size = Vector3.new(hitbox.Size.X * 0.94, 3, hitbox.Size.Z * 0.96)
+	local from = tank.ground + Vector3.new(0, 3.4, 0)
+	local reach = speed * speed / (2 * PoliceConfig.TankBrake) + speed * dt * 2 + CLEAR + 2
+	local skip: { Instance } = { tank.model }
+	for _ = 1, 4 do
+		sweepParams.FilterDescendantsInstances = skip
+		local hit = workspace:Blockcast(CFrame.lookAt(from, from + tank.heading), size, way * reach, sweepParams)
+		if not hit then
+			return speed
+		end
+		local car, tag = carOf(hit.Instance)
+		if car and tag == Contract.Tags.TrafficCar then
+			-- Traffic is crushed when it gets there.
+			if hit.Distance < speed * dt * 2 + 2 and speed > 12 and not car:GetAttribute(Contract.Attributes.Wrecked) then
+				pcall(Contract.WreckCar, car, way * speed + Vector3.new(0, 18, 0))
+			end
+			table.insert(skip, car)
+		elseif car or CityPursuit.IsSolid(hit) then
+			return math.min(speed, math.sqrt(2 * PoliceConfig.TankBrake * math.max(hit.Distance - CLEAR, 0)))
+		else
+			table.insert(skip, hit.Instance)
+		end
+	end
+	return speed
+end
+
 local groundParams = RaycastParams.new()
 groundParams.FilterType = Enum.RaycastFilterType.Exclude
 groundParams.IgnoreWater = true
@@ -220,38 +276,62 @@ local function drive(tank: Tank, dt: number)
 	if not body or not body.Parent or not tank.model.Parent then
 		return
 	end
-	local flat = Vector3.new(1, 0, 1)
-	local velocity = body.AssemblyLinearVelocity * flat
+	local now = os.clock()
+	local velocity = body.AssemblyLinearVelocity * FLAT
 	local playerSpeed = velocity.Magnitude
 	local back = if playerSpeed > 5 then velocity.Unit else tank.heading
 	local goal = body.Position - back * PoliceConfig.TankFollow
 	local position = tank.ground
-	local toGoal = (goal - position) * flat
+	local toGoal = (goal - position) * FLAT
 	local distance = toGoal.Magnitude
 
-	-- Lost (teleport, loop, far behind): drop in behind the player, facing their way.
+	-- Far behind: out of sight by now, so it comes back on a road well behind the player.
 	if distance > PoliceConfig.TankRegroupDistance then
-		tank.ground = Vector3.new(goal.X, body.Position.Y - 2, goal.Z)
-		tank.heading = back
-		tank.speed = playerSpeed
-		position = tank.ground
-		toGoal = Vector3.zero
-		distance = 0
+		local spot = PursuitGraph.Nearest(body.Position - back * 420, 120)
+		if spot then
+			tank.ground = spot.point + Vector3.new(0, spot.y + 0.5, 0)
+			tank.heading = if spot.direction:Dot(back) >= 0 then spot.direction else -spot.direction
+			tank.speed = math.min(playerSpeed, PoliceConfig.TankMaxSpeed)
+			CityPursuit.Forget(tank.model)
+		end
+		return
+	end
+
+	-- Straight there with a clear view, else by road.
+	if distance > 150 or not CityPursuit.ClearLine(position + Vector3.new(0, 3, 0), body.Position) then
+		local aim = CityPursuit.RouteAim(tank.model, position, body.Position, math.max(40, tank.speed * 0.5), now)
+		if aim then
+			toGoal = (aim - position) * FLAT
+		end
 	end
 
 	-- Steer toward the goal.
-	if distance > 4 then
+	if distance > 4 and toGoal.Magnitude > 1 then
 		local want = toGoal.Unit
 		local angle = math.atan2(tank.heading:Cross(want).Y, tank.heading:Dot(want))
-		local turn = math.clamp(angle, -PoliceConfig.TankTurnRate * dt, PoliceConfig.TankTurnRate * dt)
-		tank.heading = (CFrame.Angles(0, turn, 0) * tank.heading) * flat
+		local pace = math.abs(tank.speed)
+		local rate = math.min(PoliceConfig.TankTurnRate, 0.35 + pace / 40, 80 / math.max(pace, 1)) * dt
+		local turn = math.clamp(angle, -rate, rate)
+		tank.heading = (CFrame.Angles(0, turn, 0) * tank.heading) * FLAT
 		tank.heading = tank.heading.Unit
 	end
 	-- Speed: match the player and close the gap; slow down to turn round.
-	local facingGoal = if distance > 4 then tank.heading:Dot(toGoal.Unit) else 1
+	local facingGoal = if distance > 4 and toGoal.Magnitude > 1 then tank.heading:Dot(toGoal.Unit) else 1
 	local want = math.clamp(playerSpeed + distance * 1.2, 0, PoliceConfig.TankMaxSpeed)
 	want *= math.clamp((facingGoal + 1) / 2, 0.25, 1)
-	tank.speed += math.clamp(want - tank.speed, -PoliceConfig.TankAccel * dt, PoliceConfig.TankAccel * dt)
+	tank.speed += math.clamp(want - tank.speed, -PoliceConfig.TankBrake * dt, PoliceConfig.TankAccel * dt)
+	-- Nothing solid is ever driven into. Stuck against it: back out and try again.
+	if now < (tank.backUntil or 0) then
+		tank.speed = -roomAhead(tank, -tank.heading, 22, dt)
+	else
+		tank.speed = math.min(tank.speed, roomAhead(tank, tank.heading, math.max(tank.speed, 0), dt))
+		local stuck = if want > 25 and tank.speed < 3 and distance > 90 then (tank.stuckFor or 0) + dt else 0
+		if stuck > 1.5 then
+			stuck = 0
+			tank.backUntil = now + 1.8
+		end
+		tank.stuckFor = stuck
+	end
 	-- Hold at the edge of a safe zone (lobbies, fuel stations): an anchored tank would
 	-- shove parked cars about.
 	if SafeZones.IsSafe(position + tank.heading * math.max(tank.speed, 0) * 0.5) then
@@ -262,8 +342,11 @@ local function drive(tank: Tank, dt: number)
 
 	-- Sit on the road under it (ignore cars; keep the last height if it's over one).
 	groundParams.FilterDescendantsInstances = { tank.model.Parent :: Instance }
-	local hit = workspace:Raycast(position + Vector3.new(0, 25, 0), Vector3.new(0, -80, 0), groundParams)
+	local hit = workspace:Raycast(position + Vector3.new(0, 7, 0), Vector3.new(0, -60, 0), groundParams)
 	local y = if hit and not isCar(hit.Instance) then hit.Position.Y else position.Y
+	if math.abs(y - position.Y) > 9 then
+		y = position.Y -- a roof or a hole, not the road it is on
+	end
 	position = Vector3.new(position.X, position.Y + (y - position.Y) * math.min(dt * 10, 1), position.Z)
 	tank.ground = position
 	tank.model:PivotTo(CFrame.lookAt(position, position + tank.heading) * tank.rel)
