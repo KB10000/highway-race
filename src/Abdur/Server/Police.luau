@@ -2480,6 +2480,7 @@ local function steerCruisers(dt: number)
 			local velocity = keepApart(chase, cruiser, heading * state.speed + slide)
 			velocity = limitContact(chase, cruiser, velocity)
 			velocity = CityPursuit.StopAtWalls(body, velocity, dt)
+			CityPursuit.Climb(body, velocity)
 			cruiser.drive.PlaneVelocity = Vector2.new(velocity:Dot(Highway.Direction), velocity:Dot(Highway.GetRight()))
 			if cruiser.align then
 				cruiser.align.CFrame = CFrame.lookAt(Vector3.zero, heading)

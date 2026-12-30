@@ -6,10 +6,10 @@
 -- explodes there, so a sharp lane change dodges it. A direct hit slows the car hard.
 --
 -- Police.luau decides when and where a tank appears (Spawn) and drives Update each tick.
--- Uses the Blender model Assets/Abdur/Vehicles/ArmyTank when imported, else a block tank.
+-- The model (Assets/Abdur/Vehicles/ArmyTank) hangs on one solid box by its joints, so only that box is
+-- moved here. Clients turn the turret, wheels and tracks (Client/TankRig) from AimYaw / AimPitch / Shots.
 
 local CollectionService = game:GetService("CollectionService")
-local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -31,12 +31,14 @@ local ArmyTank = {}
 
 type Tank = {
 	model: Model,
-	barrelTip: BasePart,
+	root: BasePart, -- its pivot is on the road
+	yaw: number, -- where the gun points, from the hull's nose
+	pitch: number,
+	told: number, -- when clients last heard about it
 	nextShot: number,
 	heading: Vector3, -- flat unit vector it drives along
 	stuckFor: number?,
 	backUntil: number?,
-	rel: CFrame, -- model pivot relative to its road-level frame
 	ground: Vector3, -- road-level position
 	speed: number, -- studs/s
 	target: BasePart?, -- the chased player's car body
@@ -45,150 +47,33 @@ type Tank = {
 
 local tanks: { [Player]: { Tank } } = {}
 
-local OLIVE = Color3.fromRGB(74, 84, 52)
-local DARK = Color3.fromRGB(40, 44, 30)
-
-local function block(model: Model, name: string, size: Vector3, cf: CFrame, color: Color3, shape: Enum.PartType?): Part
-	local part = Instance.new("Part")
-	part.Name = name
-	part.Size = size
-	part.CFrame = cf
-	part.Color = color
-	part.Material = Enum.Material.Metal
-	part.Anchored = true
-	part.CanCollide = true
-	part.TopSurface = Enum.SurfaceType.Smooth
-	part.BottomSurface = Enum.SurfaceType.Smooth
-	if shape then
-		part.Shape = shape
-	end
-	part.Parent = model
-	return part
-end
-
--- Block tank facing `facing` (the barrel points at the oncoming player).
-local function buildBlocks(model: Model, ground: CFrame): BasePart
-	local hull = block(model, "Hull", Vector3.new(10, 3.6, 17), ground * CFrame.new(0, 2.6, 0), OLIVE)
-	model.PrimaryPart = hull
-	for _, side in { -1, 1 } do
-		block(model, "Track", Vector3.new(2.4, 2.8, 18), ground * CFrame.new(side * 5.4, 1.4, 0), DARK)
-	end
-	block(model, "Turret", Vector3.new(6.5, 2.6, 7), ground * CFrame.new(0, 5.7, 1), OLIVE)
-	local barrel = block(
-		model,
-		"Barrel",
-		Vector3.new(9, 0.9, 0.9),
-		ground * CFrame.new(0, 5.9, -6.5) * CFrame.Angles(0, math.rad(90), 0),
-		DARK,
-		Enum.PartType.Cylinder
-	)
-	return barrel
-end
-
--- One invisible solid box around the hull and tracks, from the road up (Abdur 2026-12-02:
--- fast cars slid under the tank). The visible parts are meshes whose collision didn't reach
--- the road, and the Default group never touches a player car's hitbox; CarSolid touches the
--- car hitbox (CarSkin), and the cars' swept check (CarController sweepAhead) sees it too.
--- The barrel is left out so the box isn't longer than the tank's body.
-local function addHitbox(model: Model, ground: CFrame)
-	local low, high = Vector3.one * math.huge, -Vector3.one * math.huge
-	for _, part in model:GetDescendants() do
-		if not part:IsA("BasePart") or part.Name == "Barrel" or part.Transparency >= 1 then
-			continue
-		end
-		local half = part.Size / 2
-		for _, corner in
-			{
-				Vector3.new(1, 1, 1),
-				Vector3.new(1, 1, -1),
-				Vector3.new(1, -1, 1),
-				Vector3.new(1, -1, -1),
-				Vector3.new(-1, 1, 1),
-				Vector3.new(-1, 1, -1),
-				Vector3.new(-1, -1, 1),
-				Vector3.new(-1, -1, -1),
-			}
-		do
-			local p = ground:PointToObjectSpace(part.CFrame:PointToWorldSpace(half * corner))
-			low, high = low:Min(p), high:Max(p)
-		end
-	end
-	if low.X > high.X then
-		return
-	end
-	-- Hull height at most: the turret top isn't needed and the box stays out of bridges' way.
-	local top = math.min(high.Y, low.Y + 6)
-	local bottom = 0.15 -- just off the road so it slides over it
-	local hitbox = Instance.new("Part")
-	hitbox.Name = "TankHitbox"
-	hitbox.Size = Vector3.new(high.X - low.X, top - bottom, high.Z - low.Z)
-	hitbox.CFrame = ground * CFrame.new((low.X + high.X) / 2, (top + bottom) / 2, (low.Z + high.Z) / 2)
-	hitbox.Transparency = 1
-	hitbox.Anchored = true
-	hitbox.CanCollide = true
-	hitbox.CanTouch = false
-	hitbox.CanQuery = true
-	hitbox.CollisionGroup = CollisionGroups.Solid
-	hitbox.Parent = model
-end
-
 -- Puts a tank at `position` (road level) facing `facing`, for `player`'s chase.
 function ArmyTank.Spawn(player: Player, position: Vector3, facing: Vector3, folder: Instance)
-	local ground = CFrame.lookAt(position, position + facing)
-	local model = Instance.new("Model")
-	model.Name = "ArmyTank"
+	local skin = PoliceCarBuilder.FindSkin("ArmyTank")
+	if not skin then
+		warn("[ArmyTank] the model is missing")
+		return
+	end
+	local model = skin:Clone() :: Model
+	local root = model.PrimaryPart :: BasePart
 	model:SetAttribute("Owner", Names.Owner)
 	model:SetAttribute(Names.Attributes.Roadblock, true) -- radar shows it as a block ahead
 
-	local barrelTip: BasePart
-	local skin = PoliceCarBuilder.FindSkin("ArmyTank")
-	if skin then
-		local clone = skin:Clone()
-		clone:PivotTo(ground)
-		-- However the import is oriented: turn it so the gun (part "Barrel") points the
-		-- way we face, and sit its bottom on the road.
-		local gun = clone:FindFirstChild("Barrel", true)
-		if gun and gun:IsA("BasePart") then
-			local box = clone:GetBoundingBox()
-			local out = (gun.Position - box.Position) * Vector3.new(1, 0, 1)
-			if out.Magnitude > 0.5 then
-				local angle = math.atan2(out.Unit:Cross(facing).Y, out.Unit:Dot(facing))
-				clone:PivotTo(
-					CFrame.new(position) * CFrame.Angles(0, angle, 0) * (CFrame.new(-position) * clone:GetPivot())
-				)
-			end
-		end
-		local boxCFrame, boxSize = clone:GetBoundingBox()
-		local bottom = boxCFrame.Position.Y - boxSize.Y / 2
-		clone:PivotTo(clone:GetPivot() + Vector3.new(0, position.Y - bottom, 0))
-		for _, part in clone:GetDescendants() do
-			if part:IsA("BasePart") then
-				part.Anchored = true
-			end
-		end
-		for _, child in clone:GetChildren() do
-			child.Parent = model
-		end
-		model.PrimaryPart = model:FindFirstChildWhichIsA("BasePart", true)
-		local tip = model:FindFirstChild("Barrel", true)
-		barrelTip = if tip and tip:IsA("BasePart") then tip else model.PrimaryPart :: BasePart
-	else
-		barrelTip = buildBlocks(model, ground)
-	end
-	addHitbox(model, ground)
+	local heading = Vector3.new(facing.X, 0, facing.Z)
+	heading = if heading.Magnitude > 0.01 then heading.Unit else Vector3.zAxis
+	model:PivotTo(CFrame.lookAt(position, position + heading))
 	model.Parent = folder
 
 	local list = tanks[player] or {}
 	tanks[player] = list
-	local heading = Vector3.new(facing.X, 0, facing.Z)
-	heading = if heading.Magnitude > 0.01 then heading.Unit else Vector3.zAxis
-	local base = CFrame.lookAt(position, position + heading)
 	table.insert(list, {
 		model = model,
-		barrelTip = barrelTip,
+		root = root,
+		yaw = 0,
+		pitch = 0,
+		told = 0,
 		nextShot = os.clock() + PoliceConfig.TankFirstShotDelay,
 		heading = heading,
-		rel = base:Inverse() * model:GetPivot(),
 		ground = position,
 		speed = 0,
 		target = nil,
@@ -349,13 +234,50 @@ local function drive(tank: Tank, dt: number)
 	end
 	position = Vector3.new(position.X, position.Y + (y - position.Y) * math.min(dt * 10, 1), position.Z)
 	tank.ground = position
-	tank.model:PivotTo(CFrame.lookAt(position, position + tank.heading) * tank.rel)
+	tank.root:PivotTo(CFrame.lookAt(position, position + tank.heading))
+end
+
+local GUN_TURN = 2.6 -- radians/s
+local GUN_UP = 0.3 -- radians at most
+
+-- Where a missile fired now would have to land to meet the car.
+local function leadOf(body: BasePart): Vector3
+	return body.Position + body.AssemblyLinearVelocity * FLAT * (PoliceConfig.ShellTelegraph + PoliceConfig.ShellLeadExtra)
+end
+
+-- The end of the gun, looking along it.
+local function muzzle(tank: Tank): CFrame
+	return tank.root:GetPivot()
+		* CFrame.Angles(0, tank.yaw, 0)
+		* CFrame.new(tank.model:GetAttribute("Trunnion"))
+		* CFrame.Angles(tank.pitch, 0, 0)
+		* CFrame.new(0, 0, -tank.model:GetAttribute("Muzzle"))
+end
+
+-- The turret keeps turning towards the spot it would fire at.
+local function aim(tank: Tank, dt: number, now: number)
+	local body = tank.target
+	if not body or not body.Parent then
+		return
+	end
+	local to = tank.root:GetPivot():PointToObjectSpace(leadOf(body))
+	local flat = math.max((to * FLAT).Magnitude, 1)
+	local gap = (math.atan2(-to.X, -to.Z) - tank.yaw + math.pi) % (2 * math.pi) - math.pi
+	tank.yaw = (tank.yaw + math.clamp(gap, -GUN_TURN * dt, GUN_TURN * dt) + math.pi) % (2 * math.pi) - math.pi
+	local up = math.clamp(math.atan(PoliceConfig.ShellArcHeight * math.pi / flat), 0, GUN_UP)
+	tank.pitch += (up - tank.pitch) * math.min(dt * 3, 1)
+	if now - tank.told > 0.08 then
+		tank.told = now
+		tank.model:SetAttribute("AimYaw", math.round(tank.yaw * 200) / 200)
+		tank.model:SetAttribute("AimPitch", math.round(tank.pitch * 200) / 200)
+	end
 end
 
 RunService.Heartbeat:Connect(function(dt)
 	for _, list in tanks do
 		for _, tank in list do
 			drive(tank, dt)
+			aim(tank, dt, os.clock())
 		end
 	end
 end)
@@ -397,71 +319,11 @@ local function targetCircle(at: Vector3, impactAt: number, normal: Vector3): Mod
 	return model
 end
 
--- The missile itself: a dark body with a hot tail and a smoke trail, flown on an arc from
--- the barrel to the target over `flight` seconds (anchored, moved every frame).
-local function launchMissile(from: Vector3, to: Vector3, flight: number, parent: Instance)
-	local missile = Instance.new("Part")
-	missile.Name = "TankMissile"
-	missile.Size = Vector3.new(0.9, 0.9, 4.2)
-	missile.Color = Color3.fromRGB(46, 50, 40)
-	missile.Material = Enum.Material.Metal
-	missile.Anchored = true
-	missile.CanCollide = false
-	missile.CanQuery = false
-	missile.CanTouch = false
-	missile:SetAttribute("Owner", Names.Owner)
-	local tail = Instance.new("Attachment")
-	tail.Position = Vector3.new(0, 0, 2.1)
-	tail.Parent = missile
-	local tip = Instance.new("Attachment")
-	tip.Position = Vector3.new(0, 0, 1.6)
-	tip.Parent = missile
-	local trail = Instance.new("Trail")
-	trail.Attachment0 = tail
-	trail.Attachment1 = tip
-	trail.Lifetime = 0.5
-	trail.WidthScale = NumberSequence.new(1, 3)
-	trail.Color = ColorSequence.new(Color3.fromRGB(255, 170, 70), Color3.fromRGB(120, 120, 120))
-	trail.Transparency = NumberSequence.new(0.1, 1)
-	trail.LightEmission = 0.6
-	trail.Parent = missile
-	local flame = Instance.new("PointLight")
-	flame.Color = Color3.fromRGB(255, 150, 60)
-	flame.Brightness = 4
-	flame.Range = 14
-	flame.Parent = missile
-	local fire = Instance.new("Fire")
-	fire.Size = 2
-	fire.Heat = 0
-	fire.Color = Color3.fromRGB(255, 140, 40)
-	fire.SecondaryColor = Color3.fromRGB(255, 230, 120)
-	fire.Parent = missile
-	local function point(t: number): Vector3
-		return from:Lerp(to, t) + Vector3.new(0, math.sin(t * math.pi) * PoliceConfig.ShellArcHeight, 0)
-	end
-	missile.CFrame = CFrame.lookAt(from, point(0.02))
-	missile:AddTag("AbdurTankMissile") -- StrikeFX draws the launch flash and smoke
-	missile.Parent = parent
-	local started = os.clock()
-	local connection: RBXScriptConnection
-	connection = RunService.Heartbeat:Connect(function()
-		local t = (os.clock() - started) / flight
-		if t >= 1 or not missile.Parent then
-			connection:Disconnect()
-			missile:Destroy()
-			return
-		end
-		local here = point(t)
-		missile.CFrame = CFrame.lookAt(here, point(math.min(t + 0.02, 1)))
-	end)
-end
-
 -- One telegraphed missile from `tank`, leading the player: aimed where the car will be at
 -- impact (its velocity x flight time), plus ShellLeadExtra seconds more.
 local function fire(player: Player, tank: Tank, body: BasePart, explode: (Vector3, number, number, Player?) -> ())
-	local flat = body.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
 	local flight = PoliceConfig.ShellTelegraph
-	local target = body.Position + flat * (flight + PoliceConfig.ShellLeadExtra)
+	local target = leadOf(body)
 	target = Vector3.new(target.X, body.Position.Y - 1.5, target.Z)
 	-- Land on the road surface under the aim point when there is one.
 	groundParams.FilterDescendantsInstances = { tank.model.Parent :: Instance }
@@ -476,20 +338,9 @@ local function fire(player: Player, tank: Tank, body: BasePart, explode: (Vector
 	local marker = targetCircle(target, workspace:GetServerTimeNow() + flight, normal)
 	marker:SetAttribute("TargetUserId", player.UserId)
 	marker.Parent = tank.model.Parent -- not the tank: it drives on, the circle stays put
-	launchMissile(tank.barrelTip.Position, target, flight, tank.model.Parent :: Instance)
-
-	-- Muzzle flash right away (the shell is in the air for the telegraph time).
-	local flash = Instance.new("PointLight")
-	flash.Color = Color3.fromRGB(255, 200, 120)
-	flash.Brightness = 8
-	flash.Range = 30
-	flash.Parent = tank.barrelTip
-	Debris:AddItem(flash, 0.15)
-	local smoke = Instance.new("Smoke")
-	smoke.Size = 3
-	smoke.RiseVelocity = 3
-	smoke.Parent = tank.barrelTip
-	Debris:AddItem(smoke, 1.2)
+	-- Clients fly the missile (StrikeFX) and kick the gun back (TankRig).
+	tank.model:SetAttribute("Shots", (tank.model:GetAttribute("Shots") or 0) + 1)
+	eventRemote:FireAllClients("MissileLaunch", { from = muzzle(tank), to = target, at = workspace:GetServerTimeNow() + flight })
 
 	task.delay(PoliceConfig.ShellTelegraph, function()
 		marker:Destroy()
@@ -526,7 +377,7 @@ sightParams.IgnoreWater = true
 -- `hugging` (edge-hugging / off-road player, Police): a low wall or barrier between the road
 -- and the shoulder or verge doesn't hide them; only something taller than a car does.
 local function canSee(tank: Tank, body: BasePart, hugging: boolean): boolean
-	local from = tank.barrelTip.Position
+	local from = muzzle(tank).Position
 	local car = body:FindFirstAncestorOfClass("Model")
 	sightParams.FilterDescendantsInstances = { tank.model.Parent :: Instance, car or body }
 	local hit = workspace:Raycast(from, body.Position - from, sightParams)

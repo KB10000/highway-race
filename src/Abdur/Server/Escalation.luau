@@ -1,15 +1,6 @@
 --!strict
--- The higher your stars, the crazier it gets (play-test 2026-11-16):
---   4 stars  "SWAT DEPLOYED" (big banner for you; SWAT vans join, Config AgencyByStar)
---   6 stars  city-wide alert: everyone's screen shows "CITY-WIDE ALERT" and hears the
---            sirens; tanks start shelling (TankFromStars)
---   7 stars  the army; and if you keep running for AlienDelay seconds: an ALIEN INVASION.
---            Every player gets "ALIENS ARE INVADING", the sky turns purple, the police
---            radio glitches, and a UFO arrives over you: it blinks (teleports) around you
---            and grabs your car with a tractor beam (lifts and slows it).
--- Events go to clients over Abdur_Event (Client/Events shows them). The UFO model is
--- Assets/Abdur/Vehicles/UFO (Blender); a glowing fallback saucer is built if missing.
-
+-- One rare open-highway encounter per qualifying chase. The same server
+-- timestamps govern the road marker, driver's countdown and damage check.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -22,8 +13,23 @@ local Names = require(AbdurShared.Names)
 local Lethal = require(script.Parent.Lethal)
 local Police = require(script.Parent.Police)
 
+local Director = require(script.Parent.UfoDirector)
+local Crew = require(script.Parent.InvasionCrew)
+local Highway = Contract.Highway
 local AlienConfig = Config.Aliens
 local eventRemote = AbdurShared:WaitForChild("Remotes"):WaitForChild(Names.Remotes.Event) :: RemoteEvent
+
+type Attack = {
+	tractor: boolean,
+	locked: boolean,
+	ring: Part,
+	column: Part?,
+	target: Vector3,
+	lock: number,
+	impact: number,
+	previous: Vector3,
+	sample: number,
+}
 
 type Invasion = {
 	player: Player,
@@ -31,16 +37,22 @@ type Invasion = {
 	startedAt: number,
 	nextBlink: number,
 	nextBeam: number,
-	beamUntil: number,
-	beam: BasePart?,
+	car: Model,
+	catches: number,
+	coveredSince: number?,
+	shots: number,
+	attack: Attack?,
 	rest: CFrame, -- turns the model upright (see uprightRotation)
 	yaw: number,
 	abducting: boolean,
-	nextLaser: number, -- 0 until the player first escapes a beam
+	nextLaser: number,
 }
 
 local Escalation = {}
 
+local chaseSince: { [Player]: number } = {}
+local rolled: { [Player]: boolean } = {}
+local forced: { [Player]: boolean } = {}
 local sevenSince: { [Player]: number } = {}
 local invasions: { [Player]: Invasion } = {}
 local random = Random.new()
@@ -156,6 +168,17 @@ local function flash(position: Vector3)
 	end)
 end
 
+local function clearAttack(invasion: Invasion)
+	local a = invasion.attack
+	if a then
+		a.ring:Destroy()
+		if a.column then
+			a.column:Destroy()
+		end
+		invasion.attack = nil
+	end
+end
+
 local function endInvasion(player: Player)
 	local invasion = invasions[player]
 	if not invasion then
@@ -163,13 +186,8 @@ local function endInvasion(player: Player)
 	end
 	invasions[player] = nil
 	player:SetAttribute("AbdurUfo", nil)
-	if invasion.beam then
-		invasion.beam:Destroy()
-	end
-	local car = Contract.GetPlayerCar(player)
-	if car then
-		car:SetAttribute("AbdurTractor", nil)
-	end
+	clearAttack(invasion)
+	invasion.car:SetAttribute("AbdurTractor", nil)
 	local ufo = invasion.ufo
 	-- Leaves straight up.
 	if ufo.Parent then
@@ -195,7 +213,7 @@ local function endInvasion(player: Player)
 	end
 end
 
-local function startInvasion(player: Player, body: BasePart)
+local function startInvasion(player: Player, car: Model, body: BasePart)
 	local ufo = buildUfo()
 	local now = os.clock()
 	local invasion: Invasion = {
@@ -204,81 +222,19 @@ local function startInvasion(player: Player, body: BasePart)
 		startedAt = now,
 		nextBlink = now + 2,
 		nextBeam = now + AlienConfig.BeamDelay,
-		beamUntil = 0,
+		car = car,
+		catches = 0,
+		shots = 0,
 		rest = uprightRotation(ufo),
 		yaw = random:NextNumber(0, math.pi * 2),
 		abducting = false,
-		nextLaser = 0,
+		nextLaser = math.huge,
 	}
 	place(invasion, hoverSpot(body) + Vector3.new(0, 400, 0))
+	Crew.Seat(ufo)
 	invasions[player] = invasion
 	player:SetAttribute("AbdurUfo", true) -- a threat: the wanted stars stay up (Server/Police)
 	eventRemote:FireAllClients("Invasion", player.DisplayName)
-end
-
--- Laser strikes on the road ahead of the player: a cyan ring warns where it lands,
--- then a beam from the saucer and a blast. Swerve out of the ring.
-local laserParams = RaycastParams.new()
-laserParams.FilterType = Enum.RaycastFilterType.Exclude
-laserParams.IgnoreWater = true
-
-local function laserStrike(invasion: Invasion)
-	local player = invasion.player
-	local car = Contract.GetPlayerCar(player)
-	local body = car and car.PrimaryPart
-	if not car or not body or not invasion.ufo.Parent or invasion.abducting then
-		return
-	end
-	local lead = random:NextNumber(AlienConfig.LaserLead[1], AlienConfig.LaserLead[2])
-	local flat = body.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
-	-- Edge hugging / off-road (Police.IsHugging): dead on their line, no scatter.
-	local scatter = if Police.IsHugging(player) then 0 else 6
-	local target = body.Position
-		+ flat * lead
-		+ Vector3.new(random:NextNumber(-scatter, scatter), 0, random:NextNumber(-scatter, scatter))
-	laserParams.FilterDescendantsInstances = { folder(), car }
-	local hit = workspace:Raycast(target + Vector3.new(0, 25, 0), Vector3.new(0, -80, 0), laserParams)
-	target = if hit then hit.Position else target - Vector3.new(0, 1.5, 0)
-	if SafeZones.IsSafe(target) or SafeZones.IsSafe(body.Position) then
-		return -- no strikes on safe zones (lobbies, fuel stations)
-	end
-
-	local size = AlienConfig.LaserRadius * 2
-	local ring = neon(
-		"LaserTarget",
-		Enum.PartType.Cylinder,
-		Vector3.new(0.1, size, size),
-		Color3.fromRGB(30, 207, 255),
-		folder()
-	)
-	local normal = if hit and hit.Normal.Y > 0.55 then hit.Normal else Vector3.yAxis
-	ring.CastShadow = false
-	ring.Transparency = 0.82
-	ring.CFrame = CFrame.new(target + normal * 0.13) * CFrame.fromRotationBetweenVectors(Vector3.xAxis, normal)
-	ring:SetAttribute("StrikeNormal", normal)
-	ring:SetAttribute("TargetUserId", player.UserId)
-	ring:SetAttribute("ImpactAt", workspace:GetServerTimeNow() + AlienConfig.LaserTelegraph)
-	ring:AddTag("AbdurLaserTarget")
-
-	task.delay(AlienConfig.LaserTelegraph, function()
-		ring:Destroy()
-		if not invasion.ufo.Parent or invasions[player] ~= invasion then -- reset (died, chase over)
-			return
-		end
-		eventRemote:FireAllClients("LaserStrike", { origin = invasion.ufo:GetPivot().Position, target = target })
-		Contract.Explode(target, AlienConfig.LaserRadius, 50000, nil)
-		local nowCar = Contract.GetPlayerCar(player)
-		local nowBody = nowCar and nowCar.PrimaryPart
-		if nowBody and (nowBody.Position - target).Magnitude <= AlienConfig.LaserRadius + 2 then
-			Lethal.Hurt(player, AlienConfig.LaserDamage, "UFO LASER", invasion.ufo:GetPivot().Position)
-		end
-	end)
-end
-
-local function laserVolley(invasion: Invasion)
-	for k = 1, AlienConfig.LaserVolley do
-		task.delay((k - 1) * AlienConfig.LaserGap, laserStrike, invasion)
-	end
 end
 
 -- Caught: the car is drawn up into the saucer and the driver is gone.
@@ -291,15 +247,21 @@ local function abduct(invasion: Invasion, car: Model, body: BasePart)
 	local value = Instance.new("CFrameValue")
 	value.Value = from
 	value.Changed:Connect(function(cf)
-		if car.Parent then
+		if car.Parent and invasions[player] == invasion then
 			car:PivotTo(cf)
 		end
 	end)
 	local info = TweenInfo.new(AlienConfig.AbductTime, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 	TweenService:Create(value, info, { Value = CFrame.new(into) * from.Rotation }):Play()
-	eventRemote:FireClient(player, "Tractor")
+	eventRemote:FireClient(player, "Abducted")
 	task.delay(AlienConfig.AbductTime, function()
 		value:Destroy()
+		if invasions[player] ~= invasion or not car.Parent or Contract.GetPlayerCar(player) ~= car then
+			if body.Parent then
+				body.Anchored = false
+			end
+			return
+		end
 		flash(into)
 		Lethal.MarkDeath(player, "UFO")
 		local character = player.Character
@@ -313,96 +275,282 @@ local function abduct(invasion: Invasion, car: Model, body: BasePart)
 	end)
 end
 
-local function updateInvasion(invasion: Invasion, now: number)
-	if invasion.abducting then
+local ray = RaycastParams.new()
+ray.FilterType = Enum.RaycastFilterType.Exclude
+ray.IgnoreWater = true
+ray.RespectCanCollide = true
+local violet = Color3.fromRGB(179, 66, 255)
+local scarlet = Color3.fromRGB(255, 35, 78)
+
+local function exposed(car: Model, p: Vector3): boolean
+	if not Director.Highway(Highway, p) or SafeZones.IsSafe(p) then
+		return false
+	end
+	ray.FilterDescendantsInstances = { car }
+	local roof = workspace:Raycast(p + 4 * Vector3.yAxis, Vector3.yAxis * AlienConfig.HoverHeight, ray)
+	return not roof or roof.Instance.Transparency >= 0.9
+end
+
+local function predict(car: Model, body: BasePart, lead: number): (Vector3?, Vector3?)
+	local aim = Director.Predict(Highway, body.Position, body.AssemblyLinearVelocity, lead)
+	if not aim or not exposed(car, aim) then
+		return nil, nil
+	end
+	local floor = workspace:Raycast(aim + Vector3.yAxis * 0.8, -Vector3.yAxis * 2, ray)
+	if not floor or floor.Normal.Y < 0.82 then
+		return nil, nil
+	end
+	return floor.Position, floor.Normal
+end
+
+local function pointAt(a: Attack, target: Vector3, normal: Vector3)
+	a.target = target
+	a.ring.CFrame = CFrame.new(target + normal * 0.14) * CFrame.fromRotationBetweenVectors(Vector3.xAxis, normal)
+	a.ring:SetAttribute("StrikeNormal", normal)
+end
+
+local function align(a: Attack, origin: Vector3)
+	local column = a.column
+	if not column then
 		return
 	end
-	local player = invasion.player
-	local car = Contract.GetPlayerCar(player)
-	local body = car and car.PrimaryPart
-	if not car or not body or not invasion.ufo.Parent then
-		endInvasion(player)
-		return
+	local length = math.max(1, (origin - a.target).Magnitude)
+	column.Size = Vector3.new(length, 4.5, 4.5)
+	column.CFrame = CFrame.lookAt((origin + a.target) * 0.5, a.target) * CFrame.Angles(0, math.pi / 2, 0)
+	column.Color = if a.locked then scarlet else violet
+end
+
+local function beginAttack(inv: Invasion, body: BasePart, tractor: boolean): boolean
+	local now = workspace:GetServerTimeNow()
+	local track = if tractor then AlienConfig.TrackTime else 0
+	local lead = track + (if tractor then AlienConfig.BeamTime else AlienConfig.LaserTelegraph)
+	local pos, normal = predict(inv.car, body, lead)
+	if not pos or not normal then
+		return false
 	end
-	local ufo = invasion.ufo
-	-- Glide after the car; every few seconds blink (teleport) to a new spot.
-	if now >= invasion.nextBlink then
-		invasion.nextBlink = now + random:NextNumber(AlienConfig.BlinkEvery[1], AlienConfig.BlinkEvery[2])
-		flash(ufo:GetPivot().Position)
-		place(invasion, hoverSpot(body))
-		flash(ufo:GetPivot().Position)
-	else
-		local target = body.Position + Vector3.new(0, AlienConfig.HoverHeight, 0)
-		-- Locks on harder while the beam is on, so it's hard to shake off.
-		local follow = if invasion.beamUntil > 0 then 0.18 else 0.08
-		invasion.yaw += 0.06
-		place(invasion, ufo:GetPivot().Position:Lerp(target, follow))
+	local radius = if tractor then AlienConfig.AbductRadius else AlienConfig.LaserRadius
+	local ring = neon(
+		if tractor then "TractorTarget" else "LaserTarget",
+		Enum.PartType.Cylinder,
+		Vector3.new(0.1, radius * 2, radius * 2),
+		if tractor then violet else scarlet,
+		folder()
+	)
+	ring.Transparency, ring.CastShadow = 0.82, false
+	local a: Attack = {
+		tractor = tractor,
+		locked = not tractor,
+		target = pos,
+		ring = ring,
+		lock = now + track,
+		impact = now + lead,
+		previous = body.Position,
+		sample = now,
+	}
+	inv.attack = a
+	pointAt(a, pos, normal)
+	local function stamp(part: Part)
+		part:SetAttribute("ImpactAt", a.impact)
+		part:SetAttribute("LockAt", a.lock)
+		part:SetAttribute("TargetUserId", inv.player.UserId)
 	end
-	-- Tractor beam.
-	if now >= invasion.nextBeam and invasion.beamUntil == 0 then
-		invasion.beamUntil = now + AlienConfig.BeamTime
-		invasion.nextBeam = now + AlienConfig.BeamTime + AlienConfig.BeamEvery
-		car:SetAttribute("AbdurTractor", true)
-		eventRemote:FireClient(player, "Tractor")
+	stamp(ring)
+	if tractor then
+		local column = neon("TractorBeam", Enum.PartType.Cylinder, Vector3.one, violet, folder())
+		column.CastShadow, column.Transparency = false, 0.87
+		a.column = column
+		align(a, inv.ufo:GetPivot().Position)
+		stamp(column)
+		column:AddTag("AbdurTractorBeam")
 	end
-	if invasion.beamUntil > 0 then
-		if now >= invasion.beamUntil then
-			invasion.beamUntil = 0
-			car:SetAttribute("AbdurTractor", nil)
-			if invasion.beam then
-				invasion.beam:Destroy()
-				invasion.beam = nil
-			end
-			-- Still under the saucer when the beam ends: abducted (never inside a safe zone).
-			local gap = ufo:GetPivot().Position - body.Position
-			if
-				Vector3.new(gap.X, 0, gap.Z).Magnitude <= AlienConfig.AbductRadius
-				and not SafeZones.IsSafe(body.Position)
-			then
-				abduct(invasion, car, body)
+	ring:AddTag(if tractor then "AbdurTractorTarget" else "AbdurLaserTarget")
+	eventRemote:FireClient(inv.player, "AlienAim", {
+		tractor = tractor,
+		lock = a.lock,
+		impact = a.impact,
+		last = inv.catches > 0,
+	})
+	return true
+end
+
+local function resolve(inv: Invasion, a: Attack, body: BasePart, stamp: number)
+	local player = inv.player
+	-- At highway speeds a tenth of a second can be two lanes. Interpolate to
+	-- the actual deadline, and skip a hit on a stalled server or teleport.
+	local dt = stamp - a.sample
+	local at = a.previous:Lerp(body.Position, math.clamp((a.impact - a.sample) / math.max(0.001, dt), 0, 1))
+	local radius = if a.tractor then AlienConfig.AbductRadius else AlienConfig.LaserRadius
+	local hit = dt <= 0.32
+		and (a.previous - body.Position).Magnitude < 150
+		and Director.Inside(at, a.target, radius)
+		and not SafeZones.IsSafe(at)
+	clearAttack(inv)
+	eventRemote:FireAllClients("LaserStrike", { origin = inv.ufo:GetPivot().Position, target = a.target })
+	if a.tractor then
+		inv.nextBeam = os.clock() + AlienConfig.BeamEvery
+		inv.shots = AlienConfig.LaserVolley
+		inv.nextLaser = os.clock() + 2.2
+		if hit then
+			inv.catches += 1
+			if inv.catches >= 2 then
+				abduct(inv, inv.car, body)
 				return
 			end
-			-- Escaped the beam: the saucer opens fire on the road ahead.
-			laserVolley(invasion)
-			invasion.nextLaser = now + AlienConfig.LaserEvery
-		else
-			local top = ufo:GetPivot().Position
-			local bottom = body.Position
-			local length = math.max((top - bottom).Magnitude, 1)
-			local beam = invasion.beam
-				or neon("TractorBeam", Enum.PartType.Cylinder, Vector3.one, Color3.fromRGB(120, 255, 160), folder())
-			beam.Transparency = 0.88
-			beam.CastShadow = false
-			beam.Size = Vector3.new(length, 16, 16)
-			beam.CFrame = CFrame.lookAt((top + bottom) / 2, bottom) * CFrame.Angles(0, math.rad(90), 0)
-			if not invasion.beam then
-				beam.Color = Color3.fromRGB(53, 192, 255)
-				beam:AddTag("AbdurTractorBeam")
-			end
-			invasion.beam = beam
+			-- One brief weakening pulse, never a compounding slow during a dodge.
+			inv.car:SetAttribute("AbdurTractor", true)
 			Contract.SlowCar(player, AlienConfig.BeamSpeedKeep)
+			task.delay(0.38, function()
+				if inv.car.Parent then
+					inv.car:SetAttribute("AbdurTractor", nil)
+				end
+			end)
 		end
-	end
-	-- Hugging the edges / off-road: the saucer opens fire on their line straight away.
-	if invasion.nextLaser == 0 and Police.IsHugging(player) then
-		invasion.nextLaser = now
-	end
-	-- Between beams (after the first escape): more volleys, not right before a beam.
-	if
-		invasion.nextLaser > 0
-		and invasion.beamUntil == 0
-		and now >= invasion.nextLaser
-		and invasion.nextBeam - now > 1.5
-	then
-		invasion.nextLaser = now + AlienConfig.LaserEvery
-		laserVolley(invasion)
+		eventRemote:FireClient(player, "TractorResult", hit)
+	elseif hit then
+		-- Cosmetic blast only for spectators. No blast impulse outside the ring.
+		Lethal.Hurt(player, AlienConfig.LaserDamage, "UFO LASER", inv.ufo:GetPivot().Position)
 	end
 end
 
--- Studio tests (DevHook "Ufo"): treat the player as having held max stars long
--- enough, so the saucer arrives on the next tick if they are still at max stars.
+local function updateInvasion(inv: Invasion, now: number)
+	if inv.abducting then
+		return
+	end
+	local player, ufo = inv.player, inv.ufo
+	local car = Contract.GetPlayerCar(player)
+	local body = car and car.PrimaryPart
+	if not car or car ~= inv.car or not body or not ufo.Parent then
+		endInvasion(player)
+		return
+	end
+	if now - inv.startedAt >= AlienConfig.Duration or SafeZones.IsSafe(body.Position) then
+		endInvasion(player)
+		eventRemote:FireClient(player, "UfoClear")
+		return
+	end
+	-- Bridges cancel the shot. A moment underneath one does not erase
+	-- a whole encounter. Sustained shelter or exiting the highway does.
+	if not exposed(car, body.Position) then
+		inv.coveredSince = inv.coveredSince or now
+		if inv.attack then
+			clearAttack(inv)
+			eventRemote:FireClient(player, "AlienLost")
+		end
+		inv.nextBeam = math.max(inv.nextBeam, now + 1.2)
+		inv.nextLaser = math.max(inv.nextLaser, now + 1.2)
+		if now - inv.coveredSince >= (AlienConfig.CoverTime or 1.35) then
+			endInvasion(player)
+			eventRemote:FireClient(player, "UfoClear")
+		end
+		return
+	end
+	inv.coveredSince = nil
+	local a = inv.attack
+	if not a and now >= inv.nextBlink then
+		inv.nextBlink = now + random:NextNumber(AlienConfig.BlinkEvery[1], AlienConfig.BlinkEvery[2])
+		flash(ufo:GetPivot().Position)
+		place(inv, hoverSpot(body))
+		flash(ufo:GetPivot().Position)
+	else
+		local point = body.Position + body.AssemblyLinearVelocity * 0.8
+		if a and a.tractor then
+			point = a.target
+		end
+		local target = point + Vector3.yAxis * AlienConfig.HoverHeight
+		inv.yaw += 0.04
+		place(inv, ufo:GetPivot().Position:Lerp(target, if a then 0.24 else 0.11))
+	end
+	if a then
+		local stamp = workspace:GetServerTimeNow()
+		if not a.locked then
+			if stamp >= a.lock then
+				-- Freeze on the last visible position. Never snap to the car at lock.
+				a.locked = true
+				a.ring.Color = scarlet
+			else
+				local p, n = predict(car, body, a.impact - stamp)
+				if not p or not n then
+					clearAttack(inv)
+					inv.nextBeam = now + 3
+					eventRemote:FireClient(player, "AlienLost")
+					return
+				end
+				pointAt(a, p, n)
+			end
+		end
+		align(a, ufo:GetPivot().Position)
+		if stamp >= a.impact then
+			resolve(inv, a, body, stamp)
+		else
+			a.previous, a.sample = body.Position, stamp
+		end
+		return
+	end
+	local remaining = AlienConfig.Duration - (now - inv.startedAt)
+	if now >= inv.nextBeam and remaining > AlienConfig.TrackTime + AlienConfig.BeamTime + 0.4 then
+		if not beginAttack(inv, body, true) then
+			inv.nextBeam = now + 1
+		end
+	elseif
+		inv.shots > 0
+		and now >= inv.nextLaser
+		and remaining > AlienConfig.LaserTelegraph + 0.4
+		and inv.nextBeam - now > AlienConfig.LaserTelegraph + 0.5
+	then
+		inv.shots -= 1
+		inv.nextLaser = now + AlienConfig.LaserGap
+		beginAttack(inv, body, false)
+	end
+end
+
+local function reset(player: Player)
+	sevenSince[player], chaseSince[player], rolled[player], forced[player] = nil, nil, nil, nil
+	endInvasion(player)
+end
+
+-- Existing Studio dev hook bypasses the lottery, never the live roll.
 function Escalation.SkipToInvasion(player: Player)
-	sevenSince[player] = os.clock() - AlienConfig.Delay
+	if game:GetService("RunService"):IsStudio() then
+		forced[player] = true
+	end
+end
+
+local function consider(player: Player, now: number)
+	local stars = Police.GetStars(player)
+	if stars == 0 then
+		if chaseSince[player] or invasions[player] then
+			reset(player)
+		end
+		return
+	end
+	chaseSince[player] = chaseSince[player] or now
+	if stars < Config.Police.MaxStars then
+		sevenSince[player] = nil
+		if invasions[player] then
+			endInvasion(player)
+		end
+		return
+	end
+	sevenSince[player] = sevenSince[player] or now
+	if next(invasions) ~= nil or (rolled[player] and not forced[player]) then
+		return
+	end
+	local car = Contract.GetPlayerCar(player)
+	local body = car and car.PrimaryPart
+	if not car or not body then
+		return
+	end
+	local speed = (body.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude
+	local go = forced[player]
+		or Director.Eligible(AlienConfig, now - chaseSince[player], now - sevenSince[player], speed, true)
+	if not go or not exposed(car, body.Position) then
+		return
+	end
+	local skip = forced[player]
+	rolled[player], forced[player] = true, nil
+	if skip or random:NextNumber() < AlienConfig.Chance then
+		startInvasion(player, car, body)
+	end
 end
 
 function Escalation.Start()
@@ -415,44 +563,20 @@ function Escalation.Start()
 			eventRemote:FireClient(player, "Army")
 		end
 	end)
-	Police.ChaseEnded:Connect(function(player)
-		sevenSince[player] = nil
-		endInvasion(player)
-	end)
-	-- Died / lost the car mid-chase: the UFO goes too, and the next run starts fresh.
-	Police.ChaseReset:Connect(function(player)
-		sevenSince[player] = nil
-		endInvasion(player)
-	end)
-	Players.PlayerRemoving:Connect(function(player)
-		sevenSince[player] = nil
-		endInvasion(player)
-	end)
+	Police.ChaseEnded:Connect(reset)
+	Police.ChaseReset:Connect(reset)
+	Players.PlayerRemoving:Connect(reset)
 	task.spawn(function()
 		while true do
 			local now = os.clock()
 			for _, player in Players:GetPlayers() do
-				local stars = Police.GetStars(player)
-				if stars >= Config.Police.MaxStars then
-					sevenSince[player] = sevenSince[player] or now
-					local car = Contract.GetPlayerCar(player)
-					local body = car and car.PrimaryPart
-					if body and not invasions[player] and now - sevenSince[player] >= AlienConfig.Delay then
-						startInvasion(player, body)
-					end
-				else
-					sevenSince[player] = nil
-					if invasions[player] then
-						endInvasion(player)
-					end
-				end
+				consider(player, now)
 			end
-			for _, invasion in invasions do
-				updateInvasion(invasion, now)
+			for _, inv in invasions do
+				updateInvasion(inv, now)
 			end
 			task.wait(0.1)
 		end
 	end)
 end
-
 return Escalation

@@ -188,6 +188,31 @@ function CityPursuit.RouteAim(model: Model, position: Vector3, target: Vector3, 
 	return lookAhead(plan, position, ahead)
 end
 
+-- Every frame: a kerb in the way is no wall (Abdur 2026-12-30: "they cant cross over" onto the grass).
+-- The chassis is a flat box that the drive only pushes sideways, so it gets the little hop it needs.
+local CLIMB = 2 -- studs: higher than that is a wall
+local climbParams = RaycastParams.new()
+climbParams.CollisionGroup = "CarChassis" -- the ground only
+climbParams.RespectCanCollide = true
+function CityPursuit.Climb(body: BasePart, velocity: Vector3)
+	local flat = velocity * FLAT
+	if flat.Magnitude < 1 then
+		return
+	end
+	local way = flat.Unit
+	local reach = math.abs(way:Dot(body.CFrame.LookVector)) * body.Size.Z / 2 + math.abs(way:Dot(body.CFrame.RightVector)) * body.Size.X / 2
+	local ahead = body.Position + way * (reach + 0.8 + flat.Magnitude * 0.04)
+	local hit = workspace:Raycast(ahead + Vector3.new(0, 2, 0), Vector3.new(0, -5, 0), climbParams)
+	local step = if hit then hit.Position.Y - (body.Position.Y - body.Size.Y / 2) else 0
+	if step > 0.1 and step < CLIMB then
+		local now = body.AssemblyLinearVelocity
+		local lift = math.sqrt(2 * workspace.Gravity * (step + 0.15))
+		if now.Y < lift * 0.6 then
+			body.AssemblyLinearVelocity = Vector3.new(now.X, lift, now.Z)
+		end
+	end
+end
+
 -- Is there room for a parked car here, clear of buildings and street furniture?
 local roomParams = OverlapParams.new()
 roomParams.RespectCanCollide = true

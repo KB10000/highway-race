@@ -2889,3 +2889,11 @@ Abdur asked for this: not every car the same blue, and only cars the player owns
 
 I changed nothing in `StagePool`, `StageShow` or `StageScenes`.
 Needs reply: yes, together with the question about publishing
+
+## 2026-12-30 13:33 Tank with a turning turret, new strike effects, police on grass, tuning shop entrance (place v1313, NOT published)
+- **Police on grass:** cruisers stopped at the 0.6-stud pavement edge. New `CityPursuit.Climb(body, velocity)`, called in `Server/Police` steerCruisers. At 7 stars cruisers and the tank now follow over grass.
+- **Army tank:** the model is split into 39 meshes (art/blender/Abdur/ArmyTank_parts.*). `Client/TankRig` turns the turret, lifts the gun, plays recoil, rolls wheels and slides the track links. The server only writes AimYaw, AimPitch and Shots; damage and timing are unchanged.
+- **Strike effects:** `Client/StrikeFX` was changed on top of YOUR live version; your Signature blast, lock-on and colours are kept. New: missile flown by each client (event "MissileLaunch"), smoke trail, muzzle blast, laser with charge-up, cone tractor beam, forked lightning (`Client/Lightning`).
+- **Bug fixed in Escalation `resolve`:** `invasion.ufo` was nil there, so the laser hit crashed and did no damage. It is `inv.ufo` now.
+- **Your file `TuningShopBuilding`** (backup in ServerStorage.OldScripts, "TuningShopBuilding_2026-12-30"): Abdur asked for an entrance. The door faced the field, so DOOR_YAW is -90 now. The roadside wall is open from 826 to 946 along, with a paved lane to the door. The floor collider is at the height of the painted floor. The `Tyres` mesh came in broken (bars through both side walls) and is removed at start: please export it again.
+- **Please push your live-only files:** `Server/UfoDirector`, `Server/InvasionCrew` and `Nafis/WickedVFX` are in the place but not on GitHub, and StrikeFX / Escalation need them.
