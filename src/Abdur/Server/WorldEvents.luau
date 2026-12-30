@@ -18,6 +18,7 @@ local EventMath = require(AbdurShared:WaitForChild("EventMath"))
 local PoliceMath = require(AbdurShared:WaitForChild("PoliceMath"))
 local PoliceConfig = require(AbdurShared:WaitForChild("Config")).Police
 local CarBuilder = require(ReplicatedStorage:WaitForChild("Nafis"):WaitForChild("CarBuilder"))
+local CarConfig = require(ReplicatedStorage.Nafis:WaitForChild("CarConfig"))
 local SafeZones = require(ReplicatedStorage.Nafis:WaitForChild("SafeZones"))
 local CityPursuit = require(script.Parent.CityPursuit)
 local Police = require(script.Parent.Police)
@@ -199,10 +200,32 @@ type Racer = {
 }
 
 local RIVALS = { "Rico", "Vex", "Nadia", "Kaz", "Dre", "Mila" }
+local RIVAL_CARS = { "BmvM3", "NissonGTX", "Stallion", "AvdiR8" } -- light models from the garage
+
+-- Traffic cars look for their model among the traffic models, so a race car is lent to them there.
+local function lend(id: string): string?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local nafis = assets and assets:FindFirstChild("Nafis")
+	local cars, traffic = nafis and nafis:FindFirstChild("Vehicles"), nafis and nafis:FindFirstChild("Traffic")
+	local car = cars and cars:FindFirstChild(id)
+	if not car or not traffic then
+		return nil
+	end
+	local name = "Race_" .. id
+	if not traffic:FindFirstChild(name) then
+		local copy = car:Clone()
+		copy.Name = name
+		copy.Parent = traffic
+	end
+	return name
+end
 
 local function buildRival(at: Vector3, facing: Vector3, name: string): Racer?
 	local color = Color3.fromHSV(random:NextNumber(), 0.75, 0.85)
-	local ok, model = pcall(CarBuilder.BuildTrafficCar, CFrame.lookAt(at, at + facing), Vector3.new(6, 2, 13), color)
+	local id = table.remove(RIVAL_CARS, random:NextInteger(1, #RIVAL_CARS - 1)) :: string
+	table.insert(RIVAL_CARS, id) -- (last in the list: never picked twice in a row)
+	local size = CarConfig.GetVehicle(id).Size
+	local ok, model = pcall(CarBuilder.BuildTrafficCar, CFrame.lookAt(at, at + facing), size, color, lend(id))
 	local body = ok and model and model.PrimaryPart
 	if not body then
 		return nil
