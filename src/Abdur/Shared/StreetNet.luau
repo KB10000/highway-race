@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local MapPlan = require(script.Parent.MapPlan)
 local MapRoute = require(script.Parent.MapRoute)
+local JunctionShape = require(script.Parent.JunctionShape)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Roads = require(Shared:WaitForChild("Roads"))
 local SignalBoard = require(Shared:WaitForChild("SignalBoard"))
@@ -43,7 +44,6 @@ type Node = {
 	offset: number,
 	arms: { { seg: number, fin: number } },
 	leave: { any },
-	painted: boolean?, -- crosswalks are painted here (Server/StreetBuilder; the city's own always)
 }
 type Seg = {
 	kind: string,
@@ -54,6 +54,7 @@ type Seg = {
 	nodes: { Node },
 	trim: { number }, -- lanes stop this far short of each end
 	walk: { number }, -- sidewalks likewise
+	painted: { boolean }, -- a crosswalk is painted over this end (Shared/JunctionShape)
 }
 export type Corner = {
 	side: string,
@@ -183,34 +184,6 @@ function StreetNet.ClearWalk(from: Vector3, to: Vector3): boolean
 	return true
 end
 
--- Does Server/StreetBuilder paint crosswalks at this junction? Only where straight streets meet
--- square, with no freeway or ramp apron in it.
-local function painted(roads: { any }, j: any): boolean
-	local list: { any } = {}
-	local street = false
-	for _, r in j.roads do
-		local road = roads[r]
-		if road.kind == "freeway" or road.kind == "apron" or road.kind == "city" then
-			return false
-		elseif road.kind == "street" or road.kind == "lane" then
-			if #road.line ~= 2 then
-				return false
-			end
-			street = street or road.kind == "street"
-			table.insert(list, road)
-		end
-	end
-	for x = 1, #list do
-		for y = x + 1, #list do
-			local sn = MapPlan.SinAt(list[x], list[y], j.x, j.a)
-			if sn > 0.05 and sn < 0.9 then
-				return false
-			end
-		end
-	end
-	return street
-end
-
 -- The graph: pieces of road between junctions. Cheap, no lanes yet.
 local function buildGraph()
 	if graphReady then
@@ -234,7 +207,7 @@ local function buildGraph()
 		if id then
 			local node = cityNodes[id]
 			if not node then
-				node = { x = cx, a = ca, city = id, axis = { 0, 1 }, offset = 0, arms = {}, leave = {}, painted = true }
+				node = { x = cx, a = ca, city = id, axis = { 0, 1 }, offset = 0, arms = {}, leave = {} }
 				cityNodes[id] = node
 			end
 			nodes[i] = node
@@ -246,7 +219,6 @@ local function buildGraph()
 				offset = (j.x * 0.0097 + j.a * 0.0071) % CYCLE,
 				arms = {},
 				leave = {},
-				painted = painted(roads, j),
 			}
 		end
 	end
@@ -263,17 +235,17 @@ local function buildGraph()
 			continue
 		end
 		-- (a freeway passes over or under another at an interchange: no junction there)
-		local stops: { { s: number, node: Node?, j: any } } = {}
+		local stops: { { s: number, node: Node?, j: any, i: number } } = {}
 		local line, cum = route.lines[ri], route.cum[ri]
 		for _, st in route.stations[ri] do
 			if road.kind == "freeway" and flyover(route.nodes[st.node][1], route.nodes[st.node][2]) then
 				continue
 			end
-			table.insert(stops, { s = st.s, node = nodes[st.node], j = plan.junctions[st.node] })
+			table.insert(stops, { s = st.s, node = nodes[st.node], j = plan.junctions[st.node], i = st.node })
 		end
 		local total = cum[#cum]
 		if road.closed and #stops > 1 then
-			table.insert(stops, { s = stops[1].s + total, node = stops[1].node, j = stops[1].j })
+			table.insert(stops, { s = stops[1].s + total, node = stops[1].node, j = stops[1].j, i = stops[1].i })
 		end
 		for k = 2, #stops do
 			local p, q = stops[k - 1], stops[k]
@@ -320,6 +292,7 @@ local function buildGraph()
 				nodes = { p.node :: Node, q.node :: Node },
 				trim = { 0, 0 },
 				walk = { 0, 0 },
+				painted = { false, false },
 			}
 			for e, stop in { p, q } do
 				local node = stop.node :: Node
@@ -343,6 +316,20 @@ local function buildGraph()
 				seg.trim[e] = math.clamp(lanes - off, 0, seg.length * 0.42)
 				-- (below 0: the street stops short of downtown's stripes, walk on past its end)
 				seg.walk[e] = math.clamp(walk - off, if node.city then -20 else 0, seg.length * 0.42)
+				-- as built: cars wait behind the stop line, people cross on the stripes
+				local arm = JunctionShape.Arm(plan, stop.i, ri, if e == 1 then 1 else -1)
+				seg.painted[e] = node.city ~= nil or (arm ~= nil and arm.z ~= nil)
+				if arm and not node.city then
+					if arm.stop then
+						-- (Server/CityTraffic halts a car's nose some 13 short of its lane's end)
+						seg.trim[e] = math.min((arm.stop :: number) - 9, seg.length * 0.45)
+					end
+					if arm.z then
+						seg.walk[e] = math.min(arm.z :: number, seg.length * 0.45)
+					elseif arm.sides[1] and not arm.bend then
+						seg.walk[e] = math.min(math.max(arm.sides[1].f, arm.sides[-1].f, 34) + 2, seg.length * 0.45)
+					end
+				end
 			end
 			table.insert(segs, seg)
 			for e = 1, 2 do
@@ -770,6 +757,11 @@ end
 -- Where a walker can go from a corner: along the street, round the corner onto the next one, or
 -- over a crosswalk (`cross`). Never over asphalt, except on a painted crosswalk.
 local ways: { [string]: { Corner } } = {}
+-- Round a corner onto the next street: right beside, or a little further over paving (slanted ones).
+local function turns(here: Vector3, there: Vector3): boolean
+	local gap = (there - here).Magnitude
+	return gap < 16 or gap < 45 and StreetNet.ClearWalk(here, there)
+end
 function StreetNet.Neighbours(c: Corner): { Corner }
 	local key = `{c.k}_{c.j}_{c.sx}`
 	local known = ways[key]
@@ -785,13 +777,13 @@ function StreetNet.Neighbours(c: Corner): { Corner }
 		end
 		for _, s in { -1, 1 } do
 			local same: Corner = { side = "N", k = arm.seg, j = arm.fin, sx = s, sy = 0 }
-			if (arm.seg == c.k and s == c.sx) or (StreetNet.CornerPosition(same) - here).Magnitude < 16 then
+			if (arm.seg == c.k and s == c.sx) or turns(here, StreetNet.CornerPosition(same)) then
 				local along: Corner = { side = "N", k = arm.seg, j = 3 - arm.fin, sx = s, sy = 0 }
 				if StreetNet.ClearWalk(here, StreetNet.CornerPosition(along)) then
 					table.insert(list, along)
 				end
 				local over: Corner = { side = "N", k = arm.seg, j = arm.fin, sx = -s, sy = 0, cross = true }
-				if seg.nodes[c.j].painted and not StreetNet.OnRoad(StreetNet.CornerPosition(over)) then
+				if segs[arm.seg].painted[arm.fin] and not StreetNet.OnRoad(StreetNet.CornerPosition(over)) then
 					table.insert(list, over)
 				end
 			end

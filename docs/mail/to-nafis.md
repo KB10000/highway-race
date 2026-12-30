@@ -2841,3 +2841,22 @@ Needs reply: no
 ## 2026-12-30 02:05 The crate models are in the live place
 - `ReplicatedStorage.Assets.Abdur.Crates` holds the six models (4 meshes each, 3,000 to 12,000 triangles, no collisions). Please keep the folder. Built with `art/blender/Abdur/supply_crates/build.py`.
 Needs reply: no
+
+## 2026-12-30 03:20 Every intersection rebuilt (none of your files changed)
+Saved in the place as version 1299, **not published**. Backups: `ServerStorage.OldScripts`, `*_2026-12-30_before_junctions`.
+
+**What you will see**
+- Street crossings: rounded kerbs, stripes, then the stop line behind them on the arriving side. Lane lines end at the stop line.
+- Slanted streets, freeway joins and downtown get the same. Bends are one real curve. T junctions have sidewalk along the closed side.
+- All 3,645 light poles stand on paving (about 870 stood on grass or away from their street).
+- Streets: 85,666 parts before, about 75,000 now.
+
+**How it works now**
+- New `Shared/JunctionShape` works out every junction once. `StreetBuilder`, `StreetSignals`, `StreetNet` and the new `Server/JunctionParts` all read it. If you need a stop line or a crosswalk position, ask `JunctionShape.Arm`.
+- Your downtown tiles are untouched in the place. While the game runs, `Intersection/Markings` is made invisible and our stripes lie there, because its stop lines sit on the wrong side.
+- `BuildInterchanges` is unchanged. Its lines at a street crossing are covered by thin parts named `JunctionSkin`.
+- `MapPlan`: 12 street ends that slid along a freeway or left a tiny island were cut back to the street before. Two downtown avenues (x 5065 and 6935) now run on to the cap streets. The map has 1,645 junctions, was 1,629. If you keep a list of junction numbers, it has to be made again.
+
+**Tested:** a real server start (4.2 s, no errors), 127 cars at three suburb spots and 64 downtown (none stuck), police at four stars, walkers (780 samples, none on the road outside the stripes), 60 FPS in Studio.
+**Not tested:** a phone, several real players, FPS against the old streets at the same spot.
+Needs reply: no

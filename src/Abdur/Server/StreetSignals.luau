@@ -6,8 +6,8 @@
 -- "TrafficLight" under Workspace.Nafis.City) and the cycle of Nafis/Server/Signals: two groups
 -- per junction, "AS<n>_A" (one road's axis) and "AS<n>_X" (the cross traffic), "Green" |
 -- "Yellow" | "Red" in Shared/SignalBoard; Nafis/Client/CitySigns lights the lamps.
--- One pole per arm on the far-right corner, its arm reaching over the approach lanes; the pole
--- stands clear of every road's asphalt at the junction.
+-- One pole per arm, its arm reaching over the approach lanes: on the far-right corner of a plain
+-- crossing, else beside the stop line (Shared/JunctionShape), always on paving.
 -- AI traffic (Nafis/Server/CityTraffic) only drives the city's lanes, so nothing obeys these
 -- yet but the player.
 
@@ -15,6 +15,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local MapPlan = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("MapPlan"))
+local JunctionShape = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("JunctionShape"))
 local SignalBoard = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SignalBoard"))
 
 local StreetSignals = {}
@@ -100,7 +101,7 @@ function StreetSignals.Build(plan: any, parentFor: (number, number) -> Instance)
 	local roads = plan.roads
 	local groups: { { a: string, x: string, offset: number } } = {}
 	local poles = 0
-	for _, j in plan.junctions do
+	for ji, j in plan.junctions do
 		local hasStreet, hasCity = false, false
 		for _, r in j.roads do
 			local k = roads[r].kind
@@ -114,24 +115,27 @@ function StreetSignals.Build(plan: any, parentFor: (number, number) -> Instance)
 			continue
 		end
 		-- arms: (unit direction out of the junction, road)
-		local arms: { { u: Pt, road: any } } = {}
-		local function addArm(u: Pt, road: any)
+		local arms: { { u: Pt, road: any, shape: any } } = {}
+		local plain = true -- every arm has its crosswalk at the usual place
+		local function addArm(u: Pt, road: any, r: number, sign: number)
 			for _, o in arms do
 				if o.u[1] * u[1] + o.u[2] * u[2] > 0.9 then
 					return -- the same way out (two plan roads on one line)
 				end
 			end
-			table.insert(arms, { u = u, road = road })
+			local shape = JunctionShape.Arm(plan, ji, r, sign)
+			plain = plain and shape ~= nil and shape.z ~= nil and (shape.z :: number) < 34.5
+			table.insert(arms, { u = u, road = road, shape = shape })
 		end
 		for _, r in j.roads do
 			local road = roads[r]
 			local d, total = locate(road, j.x, j.a)
 			local dir = MapPlan.DirAt(road, j.x, j.a)
 			if road.closed or total - d > 40 then
-				addArm(dir, road)
+				addArm(dir, road, r, 1)
 			end
 			if road.closed or d > 40 then
-				addArm({ -dir[1], -dir[2] }, road)
+				addArm({ -dir[1], -dir[2] }, road, r, -1)
 			end
 		end
 		if #arms < 3 then
@@ -161,11 +165,49 @@ function StreetSignals.Build(plan: any, parentFor: (number, number) -> Instance)
 					across = math.max(across, asphaltHalf(o.road))
 				end
 			end
-			local lat = asphaltHalf(arm.road) + 4
+			local lat = asphaltHalf(arm.road) + 6.5
 			local pos: Vector3? = nil
+			local shape = arm.shape
+			if not plain then
+				if not shape or not shape.stop then
+					continue -- squeezed against the next junction: no line to stop at
+				end
+				local side = shape.sides[-1] -- where the cars come in
+				local freeway = arm.road.kind == "freeway"
+				local f = if freeway then shape.stop else math.max(shape.stop + 1, side.f + 1.5)
+				if freeway and side.kind == "street" then
+					-- on the middle of that street's sidewalk, whatever its angle
+					local angle = math.rad(side.angle)
+					f = side.p + 7 / math.tan(angle) + 6 / math.sin(angle)
+				end
+				local x, a, ux, ua = JunctionShape.At(arm.road, shape.d + shape.sign * f)
+				ux, ua = ux * shape.sign, ua * shape.sign
+				local off = asphaltHalf(arm.road) + (if freeway then 7 else 4)
+				x, a = x - ua * off, a + ux * off
+				dx, da = -ux, -ua
+				local hit = workspace:Raycast(Vector3.new(x, 60, -a), Vector3.new(0, -100, 0), rp)
+				local y = if hit then hit.Position.Y else 0.5
+				if y > 3 or y < -2 or MapPlan.FreewayClearance(x, a, 60) < 2 or not clearOf(x, a) then
+					continue
+				end
+				local name = if hit then hit.Instance.Name else ""
+				if name ~= "Sidewalk" and name ~= "SidewalkCorner" then
+					-- the open side of a freeway: a small paved foot of its own
+					local foot = Instance.new("Part")
+					foot.Name = "Sidewalk"
+					foot.Anchored = true
+					foot.Size = Vector3.new(6, 1.6, 6)
+					foot.CFrame = CFrame.lookAt(Vector3.new(x, 0.3, -a), Vector3.new(x + ux, 0.3, -a - ua))
+					foot.Material = Enum.Material.Pavement
+					foot.Color = Color3.fromRGB(178, 174, 166)
+					foot.Parent = parentFor(j.x, j.a)
+					y = 1.1
+				end
+				pos = Vector3.new(x, y, -a)
+			end
 			-- far-right corner first, then the near-right one; never on built asphalt (a road
 			-- the plan merged into a neighbouring junction) nor off grade (under a bridge)
-			for _, f in { across + 4, -(across + 4) } do
+			for _, f in if pos then {} else { across + 6.5, -(across + 6.5) } do
 				local x, a = j.x + dx * f + rx * lat, j.a + da * f + ra * lat
 				if clearOf(x, a) then
 					local hit = workspace:Raycast(Vector3.new(x, 60, -a), Vector3.new(0, -100, 0), rp)

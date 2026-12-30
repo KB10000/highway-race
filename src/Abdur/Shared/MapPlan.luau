@@ -837,7 +837,7 @@ function MapPlan.Get(): Plan
 		for i = fixedCount + 1, #roads do
 			if alive[i] then
 				local r = roads[i]
-				-- an end that meets its road at a shallow angle (under ~25 degrees) would slide
+				-- an end that meets its road at a shallow angle (under ~31 degrees) would slide
 				-- along it: cut the run back to its previous junction
 				local stops = (r :: any).stops
 				for e = 1, 2 do
@@ -846,12 +846,24 @@ function MapPlan.Get(): Plan
 					for _, sg in near(hash, p[1], p[2], 120) do
 						if sg.road ~= i and (sg.road <= fixedCount or alive[sg.road]) then
 							local other = roads[sg.road]
-							local sn = if segDist(p, sg.p, sg.q) <= other.width / 2 + 6
+							local sn = if segDist(p, sg.p, sg.q) <= other.width / 2 + 25
 								then MapPlan.SinAt(r, other, p[1], p[2])
 								else 1
 							-- (sin near 0 = the same street carrying straight on, e.g. into the city's own)
-							if other.kind ~= "city" and sn > 0.05 and sn < 0.42 then
+							if
+								other.kind ~= "city"
+								and sn > 0.05
+								and sn < (if other.kind == "freeway" then 0.52 else 0.42)
+							then
 								shallow = true
+							end
+							-- a last bit this short, slanted into another street, only leaves a sliver of an island
+							if other.kind == "street" and sn > 0.05 and sn < 0.9 and stops and #stops >= 3 then
+								local s1, s2 =
+									stops[if e == 1 then 1 else #stops], stops[if e == 1 then 2 else #stops - 1]
+								if (s1[1] - s2[1]) ^ 2 + (s1[2] - s2[2]) ^ 2 < 140 * 140 then
+									shallow = true
+								end
 							end
 							-- an end squeezed against a second freeway (a junction cluster: a radial
 							-- joining the ring right beside it) also steps back

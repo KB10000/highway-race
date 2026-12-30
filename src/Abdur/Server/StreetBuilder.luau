@@ -14,6 +14,8 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local MapPlan = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("MapPlan"))
+local JunctionShape = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("JunctionShape"))
+local JunctionParts = require(script.Parent.JunctionParts)
 local PropKit = require(script.Parent.PropKit)
 local StreetSignals = require(script.Parent.StreetSignals)
 
@@ -174,9 +176,11 @@ local function streetLine(
 	width: number,
 	len: number,
 	color: Color3,
-	over: { any }?
+	over: { any }?,
+	l0: number?, -- lines start this far in from p / q (the stop lines)
+	l1: number?
 )
-	local z0, z1 = -len / 2, len / 2
+	local z0, z1 = -len / 2 + (l1 or 0), len / 2 - (l0 or 0)
 	local function onFreeway(z: number): boolean
 		local pos = (cf * CFrame.new(lat, 0, z)).Position
 		for _, o in over or {} do
@@ -215,7 +219,11 @@ local function streetPiece(
 	t1: number,
 	h: number,
 	own: number?,
-	over: { any }?
+	over: { any }?,
+	l0: number?,
+	l1: number?,
+	walks: { [number]: { number } }?, -- per side (1 = right of p -> q): where its sidewalk starts / stops short
+	lap: number? -- curved roads: 0 | 1, pieces overlap a little, every other one a hair lower
 )
 	local dx, da = q[1] - p[1], q[2] - p[2]
 	local len = math.sqrt(dx * dx + da * da)
@@ -229,24 +237,28 @@ local function streetPiece(
 	local asphalt =
 		part(m, "Road", Vector3.new(road, 1, len + 0.4), cf * CFrame.new(0, -0.5, 0), ASPHALT, M.Asphalt, true)
 	CollectionService:AddTag(asphalt, "Road")
-	streetLine(m, "CentreLine", cf, -0.35, 0.3, len, YELLOW, over)
-	streetLine(m, "CentreLine", cf, 0.35, 0.3, len, YELLOW, over)
+	streetLine(m, "CentreLine", cf, -0.35, 0.3, len, YELLOW, over, l0, l1)
+	streetLine(m, "CentreLine", cf, 0.35, 0.3, len, YELLOW, over, l0, l1)
 	-- lane dividers: one long dashed-look strip per direction (single part, thin)
 	for _, s in { -1, 1 } do
-		streetLine(m, "LaneLine", cf, s * road / 4, 0.35, len, Color3.fromRGB(200, 200, 195), over)
+		streetLine(m, "LaneLine", cf, s * road / 4, 0.35, len, Color3.fromRGB(200, 200, 195), over, l0, l1)
 	end
 	local walk = (w - road) / 2
 	local sl = len - t0 - t1
 	local zc = (t1 - t0) / 2 -- p is at local z +len/2, q at -len/2
-	if walk > 0 and sl > 1 then
+	if walk > 0 and (sl > 1 or walks) then
 		local base = cf * CFrame.new(0, 0, zc)
 		for _, s in { -1, 1 } do
 			local off = s * (road / 2 + walk / 2)
 			-- pull each end back off any freeway it runs onto (shallow meetings)
 			local z0, z1 = -sl / 2, sl / 2
+			if walks then -- (measured from the piece's own middle, base sits zc along)
+				z0, z1 = -len / 2 + walks[s][2] - zc, len / 2 - walks[s][1] - zc
+			end
 			local function onFreeway(z: number): boolean
 				local pos = (base * CFrame.new(off, 0, z)).Position
-				return nearFreeway(pos.X, -pos.Z, walk / 2 + 4)
+				-- (JunctionShape already ends it at the barrier)
+				return nearFreeway(pos.X, -pos.Z, if walks then 3 else walk / 2 + 4)
 			end
 			while z0 < z1 and onFreeway(z0) do
 				z0 += 4
@@ -257,11 +269,15 @@ local function streetPiece(
 			if z1 - z0 < 2 then
 				continue
 			end
+			local drop = 0
+			if lap then -- no wedge of grass between two slabs on the outside of a curve
+				z0, z1, drop = z0 - 1.2, z1 + 1.2, 0.02 + 0.02 * lap
+			end
 			local sw = part(
 				m,
 				"Sidewalk",
 				Vector3.new(walk, 1 + KERB, z1 - z0),
-				base * CFrame.new(off, KERB / 2 - 0.5, (z0 + z1) / 2),
+				base * CFrame.new(off, KERB / 2 - 0.5 - drop, (z0 + z1) / 2),
 				SIDEWALK,
 				M.Pavement,
 				true
@@ -370,24 +386,6 @@ local function lanePiece(p: Pt, q: Pt, road: number, t0: number, t1: number, h: 
 		end
 	end
 	streetLine(m, "CentreLine", cf, 0, 0.3, len, YELLOW, over)
-end
-
-local function zebra(m: Instance, x: number, a: number, dx: number, da: number, road: number, at: number)
-	-- crossing across an arm, `at` studs out from the junction centre
-	local cf = frame(x + dx * at, a + da * at, dx, da, 0)
-	-- none where the arm is already a freeway's edge (junctions right beside one)
-	for k = -road / 2, road / 2, 4 do
-		for _, z in { -4, 6 } do
-			local pos = (cf * CFrame.new(k, 0, z)).Position
-			if MapPlan.FreewayClearance(pos.X, -pos.Z, 40) < 1 then
-				return
-			end
-		end
-	end
-	for k = -road / 2 + 4, road / 2 - 4, 7 do
-		part(m, "Zebra", Vector3.new(3.5, 0.06, 7), cf * CFrame.new(k, 0.04, 0), WHITE, M.SmoothPlastic)
-	end
-	part(m, "StopLine", Vector3.new(road / 2, 0.06, 0.8), cf * CFrame.new(road / 4, 0.04, 5), WHITE, M.SmoothPlastic)
 end
 
 local function streetSign(m: Instance, x: number, a: number, name: string)
@@ -630,7 +628,7 @@ function StreetBuilder.Build(plan: any): string
 	local closedEnds = finishCity(plan)
 	local roads = plan.roads
 	-- junctions per road, with the distance along the road
-	local onRoad: { [number]: { { d: number, j: any } } } = {}
+	local onRoad: { [number]: { { d: number, j: any, i: number } } } = {}
 	local function along(road: any, x: number, a: number): number
 		local line = road.line
 		local best, bestD = math.huge, 0
@@ -649,12 +647,12 @@ function StreetBuilder.Build(plan: any): string
 		end
 		return bestD
 	end
-	for _, j in plan.junctions do
+	for i, j in plan.junctions do
 		for _, r in j.roads do
 			local road = roads[r]
 			if road.kind == "street" or road.kind == "lane" then
 				onRoad[r] = onRoad[r] or {}
-				table.insert(onRoad[r], { d = along(road, j.x, j.a), j = j })
+				table.insert(onRoad[r], { d = along(road, j.x, j.a), j = j, i = i })
 			end
 		end
 	end
@@ -795,6 +793,12 @@ function StreetBuilder.Build(plan: any): string
 		end
 	end
 
+	local function gives(ri: number, j: any): boolean -- its surface dips under another street here
+		local list = {}
+		linesOver(ri, j, list)
+		return #list > 0
+	end
+
 	local built = 0
 	for ri, road in roads do
 		if road.kind ~= "street" and road.kind ~= "lane" then
@@ -844,6 +848,23 @@ function StreetBuilder.Build(plan: any): string
 			if inSkip(road, mid[1], mid[2]) then
 				continue
 			end
+			local arm0 = JunctionShape.Arm(plan, s0.i, ri, 1)
+			local arm1 = JunctionShape.Arm(plan, s1.i, ri, -1)
+			if arm0 and arm0.bend then
+				a0 = arm0.line -- (the curve is one piece, JunctionParts)
+			end
+			if arm1 and arm1.bend then
+				a1 = arm1.line
+			end
+			-- slanted into a freeway: the whole width has to start underneath it, both corners
+			local function under(arm: any, trim: number): number
+				local r, l = arm and arm.sides[1], arm and arm.sides[-1]
+				if r and l and r.kind == "freeway" and l.kind == "freeway" then
+					return math.min(trim, r.p - 4, l.p - 4)
+				end
+				return trim
+			end
+			a0, a1 = under(arm0, a0), under(arm1, a1)
 			local from, to = d0 + a0, d1 - a1
 			if to - from < 2 then
 				continue
@@ -860,8 +881,12 @@ function StreetBuilder.Build(plan: any): string
 			end
 			table.sort(cuts)
 			local over: { any } = {}
-			linesOver(ri, s0.j, over)
-			linesOver(ri, s1.j, over)
+			if not arm0 then
+				linesOver(ri, s0.j, over)
+			end
+			if not arm1 then
+				linesOver(ri, s1.j, over)
+			end
 			local pieces = {}
 			for k = 1, #cuts do
 				local c0 = cuts[k]
@@ -875,20 +900,56 @@ function StreetBuilder.Build(plan: any): string
 			-- surface heights, all under the freeways and no two alike where they cross: a freeway tucked
 			-- under another 0.03 (twice: 0.06), straight streets 0.04, one that gives way to another 0.05,
 			-- curved ones 0.075, the fills under angled joins 0.09
-			local h = if #line > 2 then -0.075 elseif #over > 0 then -0.05 else -0.04
+			local h = if #line > 2 then -0.075 elseif gives(ri, s0.j) or gives(ri, s1.j) then -0.05 else -0.04
 			-- sidewalks stop short of each end by the trim, across as many pieces as it takes (the
 			-- curved boulevard's pieces are ~33 long: its sidewalks ran out onto the apex radials)
 			local walkFrom, walkTo = from + math.max(w0 - a0, 0), to - math.max(w1 - a1, 0)
-			for _, pc in pieces do
+			-- each side has its own ends: round the corner, up to a barrier, or straight on past a T
+			local sides: { [number]: { number } }? = nil
+			if road.kind == "street" and arm0 and arm1 then
+				local new: { [number]: { number } } = {}
+				for _, s in { 1, -1 } do
+					local first, last = arm0.sides[s], arm1.sides[-s]
+					new[s] = { if first then d0 + first.f else walkFrom, if last then d1 - last.f else walkTo }
+				end
+				sides = new
+				walkFrom, walkTo = math.max(new[1][1], new[-1][1]), math.min(new[1][2], new[-1][2])
+				for _, s in { 1, -1 } do
+					if new[s][2] - new[s][1] > 2 then
+						JunctionParts.Tip(chunkFor, road, arm0, s)
+						JunctionParts.Tip(chunkFor, road, arm1, -s)
+					end
+				end
+			end
+			local lineFrom = if arm0 then d0 + arm0.line else from
+			local lineTo = if arm1 then d1 - arm1.line else to
+			if arm0 and arm0.bare then
+				lineTo = lineFrom - 1
+			end
+			for k, pc in pieces do
 				local p = pointAt(if road.closed then pc[1] % total else pc[1])
 				local q = pointAt(if road.closed then pc[2] % total else pc[2])
 				local plen = pc[2] - pc[1]
 				local t0 = math.clamp(walkFrom - pc[1], 0, plen)
 				local t1 = math.clamp(pc[2] - walkTo, 0, plen - t0)
+				local l0, l1 = math.max(lineFrom - pc[1], 0), math.max(pc[2] - lineTo, 0)
+				local walks: { [number]: { number } }? = nil
+				if sides then
+					walks = {}
+					-- (below 0 at the first and last piece: past a T the sidewalk runs on where the asphalt
+					-- hands over to the junction's own)
+					local first, last = if k == 1 then -math.huge else 0, if k == #pieces then -math.huge else 0
+					for _, s in { 1, -1 } do
+						(walks :: any)[s] =
+							{ math.max(sides[s][1] - pc[1], first), math.max(pc[2] - sides[s][2], last) }
+					end
+				end
 				if road.kind == "lane" then
 					lanePiece(p, q, MapPlan.LaneRoad, t0, t1, h, over)
 				else
-					streetPiece(p, q, road.width, MapPlan.StreetRoad, zone, t0, t1, h, ri, over)
+					local lap = if #line > 2 then k % 2 else nil
+					local w = road.width
+					streetPiece(p, q, w, MapPlan.StreetRoad, zone, t0, t1, h, ri, over, l0, l1, walks, lap)
 				end
 			end
 			built += 1
@@ -947,7 +1008,13 @@ function StreetBuilder.Build(plan: any): string
 			)
 			CollectionService:AddTag(fill, "Road")
 		end
+		if #streets > 0 and not cityRoad then
+			JunctionParts.Finish(chunkFor, plan, i, not freeway and square(j))
+		end
 		if freeway or cityOnly or cityRoad or #streets == 0 or not square(j) then
+			if i % 50 == 0 then
+				task.wait()
+			end
 			continue
 		end
 		local isLane = true
@@ -956,65 +1023,45 @@ function StreetBuilder.Build(plan: any): string
 				isLane = false
 			end
 		end
-		local m = chunkFor(j.x, j.a)
-		local size = if isLane then 24 else 56
-		local pad = part(
-			m,
-			"Junction",
-			Vector3.new(size, 1, size),
-			CFrame.new(j.x, Y - 0.52, -j.a),
-			if isLane then LANE_ASPHALT else ASPHALT,
-			M.Asphalt,
-			true
-		)
-		CollectionService:AddTag(pad, "Road")
-		pads += 1
-		if not isLane then
-			for _, c in { { -1, -1 }, { -1, 1 }, { 1, -1 }, { 1, 1 } } do
-				-- no kerb corner out on a freeway beside the junction (the city's edge streets
-				-- meet next to the inner ring: four corners stood 0.6 proud on its lanes)
-				local cx, ca = j.x + c[1] * 34, j.a + c[2] * 34
-				if nearFreeway(cx, ca, 12) then
-					continue
-				end
-				local sw = part(
-					m,
-					"SidewalkCorner",
-					Vector3.new(12, 1 + KERB, 12),
-					CFrame.new(j.x + c[1] * 34, Y + KERB / 2 - 0.5, -(j.a + c[2] * 34)),
-					SIDEWALK,
-					M.Pavement,
-					true
-				)
-				sw.CanQuery = true
-			end
-			-- zebras on every arm that has a street
-			for _, s in streets do
-				local p, q = s.line[1], s.line[#s.line]
-				local dx, da = q[1] - p[1], q[2] - p[2]
-				local len = math.sqrt(dx * dx + da * da)
-				if len > 0 and #s.line == 2 then
-					dx, da = dx / len, da / len
-					for _, sign in { -1, 1 } do
-						-- only on arms that exist (a T has three)
-						if MapPlan.RoadClearance(j.x + dx * sign * 70, j.a + da * sign * 70, 60) < -10 then
-							zebra(m, j.x, j.a, dx * sign, da * sign, 52, 33)
-						end
-					end
-				end
-			end
-			if i % 2 == 0 then
-				-- just off the corner, clear of every road
-				local spot = Vector3.new(j.x + 44, 0, -(j.a + 44))
-				if offOtherRoads(spot, nil) then
-					streetSign(m, j.x + 44, j.a + 44, displayName(streets[1].name))
-				end
+		local arms = JunctionShape.Arms(plan, i)
+		if not (arms[1] and arms[1].bend) then
+			local m = chunkFor(j.x, j.a)
+			local size = if isLane then 24 else 56
+			local pad = part(
+				m,
+				"Junction",
+				Vector3.new(size, 1, size),
+				CFrame.new(j.x, Y - 0.52, -j.a),
+				if isLane then LANE_ASPHALT else ASPHALT,
+				M.Asphalt,
+				true
+			)
+			CollectionService:AddTag(pad, "Road")
+			pads += 1
+		end
+		if not isLane and i % 2 == 0 then
+			-- just off the corner, clear of every road
+			local spot = Vector3.new(j.x + 44, 0, -(j.a + 44))
+			if offOtherRoads(spot, nil) then
+				streetSign(chunkFor(j.x, j.a), j.x + 44, j.a + 44, displayName(streets[1].name))
 			end
 		end
 		if i % 50 == 0 then
 			task.wait()
 		end
 	end
+
+	for i, j in plan.junctions do -- freeways meeting on the ground: the one that ends stops
+		local street = false
+		for _, r in j.roads do
+			street = street or roads[r].kind == "street"
+		end
+		if not street then
+			JunctionParts.Finish(chunkFor, plan, i, false)
+		end
+	end
+	local cityPaint = JunctionParts.City(chunkFor)
+	partCount += JunctionParts.Count()
 
 	root.Parent = abdur
 	local okSignals, signalJunctions, signalPoles = pcall(StreetSignals.Build, plan, chunkFor)
@@ -1046,7 +1093,7 @@ function StreetBuilder.Build(plan: any): string
 	if Lighting:GetAttribute("IsNight") == true then
 		task.spawn(setNight, true)
 	end
-	return `{built} street stretches, {pads} junctions, {partCount} parts, {#lampHeads} lamps, {signalJunctions} signalled junctions ({signalPoles} poles), cleared {removed} city items, {closedEnds} street ends closed in {math.floor(
+	return `{built} street stretches, {pads} junctions, {partCount} parts, {#lampHeads} lamps, {signalJunctions} signalled junctions ({signalPoles} poles), cleared {removed} city items, {closedEnds} street ends closed, {cityPaint} downtown crossings painted in {math.floor(
 		(os.clock() - started) * 10
 	) / 10} s`
 end
