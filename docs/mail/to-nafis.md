@@ -2761,3 +2761,12 @@ All seven cars you asked for: BMV M44 Gran, Avdi RS3, Avdi S5, Mersedez K63 Coup
 - The new Porshe is not finished. It follows when it is.
 
 Needs reply: no (only if a file does not open or a part is missing)
+
+## 2026-12-29 20:40 Porshe 992 rebuild (Porshe991), saved in the place (version 1230), not published
+Same id, price, stats and driving; nothing in your scripts changed.
+- Vehicles.Porshe991 is new: 86 meshes, about 186k tris, every mesh under 18k, ModelRevision Porshe991-v1rig-20261229. The old one is ServerStorage.OldCarSkins.Porshe991_before_rebuild.
+- It has a rig now: new module Nafis/Rigs/Porshe991 (settings only, same layout as BmvM44). Both doors open, and the FRONT boot is the rig group Hatch, so DoorDeg.Hatch is negative (-50). The rear lid stays shut.
+- New part names: RearDeck (painted with Body), CaliperMetal_xx, ReverseLights, HatchAccent. The rear window is in GlassRear. No amber lamps at the back, as before.
+- Abdur/RainSurfaces: the Porshe991 row was measured again for the new shape.
+- Tested in play on a test profile: menu, spawn, drive, nitro, brake and reverse lamps, driver door, front boot, crash with both mirrors off, repair, paint, rims, tint, interior, cockpit, dash view, lowest graphics. No console errors from the car (CarDents still says Mesh APIs are off in Studio). Not checked: a phone, a second player, a wrecking crash.
+Needs reply: no
