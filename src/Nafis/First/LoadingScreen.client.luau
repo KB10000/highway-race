@@ -16,6 +16,7 @@ local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
 local ReplicatedFirst = game:GetService("ReplicatedFirst")
 local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
@@ -592,11 +593,66 @@ if CINEMATIC then
 	end
 end
 
+-- Sound: only the music of this screen. Engines, traffic, wind and city run through one mixer
+-- (SoundService.HighwayAudio, Abdur's Settings); an equaliser at -80 dB keeps it silent without touching
+-- anybody's volume. The music follows the same volume settings (Master, Menus).
+local MUSIC = "rbxassetid://78717916828177" -- audio-lab/loading_music: 22 s that build up, then eight bars round and round
+local MUSIC_LOOP = NumberRange.new(22.1081, 48.0529)
+local MUSIC_LEVEL = 0.34
+local music: Sound? = nil
+do
+	local m = Instance.new("Sound")
+	m.Name, m.SoundId, m.Looped, m.Volume, m.Parent = "LoadingMusic", MUSIC, true, 0, SoundService
+	m.PlaybackRegionsEnabled = true
+	m.PlaybackRegion = NumberRange.new(0, MUSIC_LOOP.Max)
+	m.LoopRegion = MUSIC_LOOP
+	m:Play()
+	music = m
+end
+local hush: EqualizerSoundEffect? = nil
+local loading = true
+task.spawn(function()
+	local mixer = SoundService:WaitForChild("HighwayAudio", 90)
+	if mixer and loading then
+		local e = Instance.new("EqualizerSoundEffect")
+		e.Name = "LoadingHush"
+		e.LowGain, e.MidGain, e.HighGain = -80, -80, -80
+		e.Parent = mixer
+		hush = e
+	end
+end)
+local function setting(name: string?): number
+	local mixer = SoundService:FindFirstChild("HighwayAudio")
+	local group = if mixer and name then mixer:FindFirstChild(name) else mixer
+	return if group and group:IsA("SoundGroup") then group.Volume else 1
+end
+local function endSound(seconds: number)
+	loading = false
+	local m = music
+	if m then
+		music = nil
+		TweenService:Create(m, TweenInfo.new(seconds, Enum.EasingStyle.Sine), { Volume = 0 }):Play()
+		task.delay(seconds + 0.1, m.Destroy, m)
+	end
+end
+local function endHush(seconds: number)
+	local e = hush
+	if e then
+		hush = nil
+		TweenService:Create(e, TweenInfo.new(seconds, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { LowGain = 0, MidGain = 0, HighGain = 0 }):Play()
+		task.delay(seconds + 0.1, e.Destroy, e)
+	end
+end
+
 -- Animation ----------------------------------------------------------------------------
 
 local scroll = 0
 local animation = RunService.RenderStepped:Connect(function(dt)
 	scroll += dt
+	if music then -- softer while the first question is on
+		local want = MUSIC_LEVEL * setting() * setting("Menus") * (if answered then 1 else 0.5)
+		music.Volume += (want - music.Volume) * math.min(dt * 1.2, 1)
+	end
 	logoBottom.face.Offset = Vector2.new(math.sin(scroll * 0.8) * 0.15, 0)
 	-- One glint every four seconds, HIGHWAY just after UNTITLED.
 	local sweep = scroll % 4
@@ -825,11 +881,13 @@ task.wait(0.35)
 while not answered do
 	task.wait()
 end
+endSound(0.5)
 if scenes then
 	scenes.Dark(0.4)
 end
 -- Hand over to the menu: everything fades out together.
 player:SetAttribute("Loaded", true)
+endHush(1.2)
 local fade = TweenInfo.new(0.7, Enum.EasingStyle.Sine)
 TweenService:Create(back, fade, { BackgroundTransparency = 1 }):Play()
 if scenes then

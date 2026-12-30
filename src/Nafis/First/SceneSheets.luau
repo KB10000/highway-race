@@ -2,30 +2,33 @@
 -- Written by brand/LoadingScreen/packls.py: where every layer of the loading scenes lies on its sheet.
 local v = Vector2.new
 local S = {
-	chase_basebg_1 = "rbxassetid://72655041259710",
-	chase_basebg_2 = "rbxassetid://86451313183408",
-	chase_otherbg_1 = "rbxassetid://78916609590390",
-	chase_otherbg_2 = "rbxassetid://134925026924227",
-	chase_base_1 = "rbxassetid://111353329068290",
-	chase_other_1 = "rbxassetid://97480351388784",
-	cut_basebg_1 = "rbxassetid://120167487438296",
-	cut_basebg_2 = "rbxassetid://93216710549168",
-	cut_base_1 = "rbxassetid://77587778467071",
-	cut_base_2 = "rbxassetid://80351744683141",
-	crash_basebg_1 = "rbxassetid://124164514002830",
-	crash_basebg_2 = "rbxassetid://91049631601833",
-	crash_fire_1 = "rbxassetid://115018120396296",
-	crash_fire_2 = "rbxassetid://85010399112187",
-	crash_base_1 = "rbxassetid://103745129929038",
+	chase_basebg_1 = "rbxassetid://81589114909406",
+	chase_basebg_2 = "rbxassetid://85873873467999",
+	chase_otherbg_1 = "rbxassetid://114693069227768",
+	chase_otherbg_2 = "rbxassetid://111124700761280",
+	chase_base_1 = "rbxassetid://131367735180494",
+	chase_other_1 = "rbxassetid://104266662209769",
+	cut_basebg_1 = "rbxassetid://114978308536176",
+	cut_basebg_2 = "rbxassetid://87153728232996",
+	cut_base_1 = "rbxassetid://140371629121363",
+	cut_base_2 = "rbxassetid://101692450972686",
+	crash_basebg_1 = "rbxassetid://127260399571476",
+	crash_basebg_2 = "rbxassetid://118189576164561",
+	crash_fire_1 = "rbxassetid://122728586199916",
+	crash_fire_2 = "rbxassetid://134503792312573",
+	crash_base_1 = "rbxassetid://96277338352634",
 	slide_basebg_1 = "rbxassetid://122949293724788",
 	slide_basebg_2 = "rbxassetid://135598508032840",
 	slide_base_1 = "rbxassetid://112504878121434",
 	slide_smoke_1 = "rbxassetid://104617646058524",
 	slide_smoke_2 = "rbxassetid://95634516990361",
 	slide_base_2 = "rbxassetid://108078017379211",
-	sunset_basebg_1 = "rbxassetid://93659049994425",
-	sunset_basebg_2 = "rbxassetid://112053095464457",
-	sunset_base_1 = "rbxassetid://92904341464616",
+	sunset_basebg_1 = "rbxassetid://114524286798122",
+	sunset_basebg_2 = "rbxassetid://136720979127354",
+	sunset_base_1 = "rbxassetid://103593237037555",
+	race_basebg_1 = "rbxassetid://118977966884291",
+	race_basebg_2 = "rbxassetid://71947289077853",
+	race_base_1 = "rbxassetid://127727965052946",
 }
 return {
 	FxImage = "rbxassetid://92930221358778",
@@ -103,33 +106,33 @@ return {
 				{
 					name = "Zed", depth = 1.25, shift = { -0.05, 0.006 }, push = 0.1,
 					a = {
-						{ image = S.chase_base_1, at = v(2, 203), size = v(641, 319), box = { 0.37198, 0.47996, 0.35220, 0.31183 } },
+						{ image = S.chase_base_1, at = v(2, 203), size = v(677, 345), box = { 0.37033, 0.46139, 0.37198, 0.33724 } },
 					},
 					b = {
-						{ image = S.chase_other_1, at = v(2, 203), size = v(641, 319), box = { 0.37198, 0.47996, 0.35220, 0.31183 } },
+						{ image = S.chase_other_1, at = v(2, 203), size = v(677, 345), box = { 0.37033, 0.46139, 0.37198, 0.33724 } },
 					},
 					books = {
 						{
 							solid = true,
 							pages = {
-								{ image = S.chase_base_1, at = v(647, 203), size = v(147, 209), box = { 0.43626, 0.58651, 0.08077, 0.20430 } },
-								{ image = S.chase_base_1, at = v(798, 203), size = v(147, 209), box = { 0.43626, 0.58651, 0.08077, 0.20430 } },
-								{ image = S.chase_base_1, at = v(2, 526), size = v(147, 209), box = { 0.43626, 0.58651, 0.08077, 0.20430 } },
-								{ image = S.chase_base_1, at = v(2, 739), size = v(147, 209), box = { 0.43626, 0.58651, 0.08077, 0.20430 } },
-								{ image = S.chase_base_1, at = v(153, 526), size = v(147, 209), box = { 0.43626, 0.58651, 0.08077, 0.20430 } },
-								{ image = S.chase_base_1, at = v(153, 739), size = v(147, 209), box = { 0.43626, 0.58651, 0.08077, 0.20430 } },
-								{ image = S.chase_base_1, at = v(304, 526), size = v(147, 209), box = { 0.43626, 0.58651, 0.08077, 0.20430 } },
-								{ image = S.chase_base_1, at = v(304, 739), size = v(147, 209), box = { 0.43626, 0.58651, 0.08077, 0.20430 } },
-								{ image = S.chase_base_1, at = v(455, 526), size = v(147, 209), box = { 0.43626, 0.58651, 0.08077, 0.20430 } },
-								{ image = S.chase_base_1, at = v(455, 739), size = v(147, 209), box = { 0.43626, 0.58651, 0.08077, 0.20430 } },
-								{ image = S.chase_base_1, at = v(606, 526), size = v(147, 209), box = { 0.43626, 0.58651, 0.08077, 0.20430 } },
-								{ image = S.chase_base_1, at = v(757, 526), size = v(147, 209), box = { 0.43626, 0.58651, 0.08077, 0.20430 } },
+								{ image = S.chase_base_1, at = v(683, 203), size = v(143, 199), box = { 0.44505, 0.60411, 0.07857, 0.19453 } },
+								{ image = S.chase_base_1, at = v(830, 203), size = v(143, 199), box = { 0.44505, 0.60411, 0.07857, 0.19453 } },
+								{ image = S.chase_base_1, at = v(2, 552), size = v(143, 199), box = { 0.44505, 0.60411, 0.07857, 0.19453 } },
+								{ image = S.chase_base_1, at = v(2, 755), size = v(143, 199), box = { 0.44505, 0.60411, 0.07857, 0.19453 } },
+								{ image = S.chase_base_1, at = v(149, 552), size = v(143, 199), box = { 0.44505, 0.60411, 0.07857, 0.19453 } },
+								{ image = S.chase_base_1, at = v(149, 755), size = v(143, 199), box = { 0.44505, 0.60411, 0.07857, 0.19453 } },
+								{ image = S.chase_base_1, at = v(296, 552), size = v(143, 199), box = { 0.44505, 0.60411, 0.07857, 0.19453 } },
+								{ image = S.chase_base_1, at = v(296, 755), size = v(143, 199), box = { 0.44505, 0.60411, 0.07857, 0.19453 } },
+								{ image = S.chase_base_1, at = v(443, 552), size = v(143, 199), box = { 0.44505, 0.60411, 0.07857, 0.19453 } },
+								{ image = S.chase_base_1, at = v(443, 755), size = v(143, 199), box = { 0.44505, 0.60411, 0.07857, 0.19453 } },
+								{ image = S.chase_base_1, at = v(590, 552), size = v(143, 199), box = { 0.44505, 0.60411, 0.07857, 0.19453 } },
+								{ image = S.chase_base_1, at = v(590, 755), size = v(143, 199), box = { 0.44505, 0.60411, 0.07857, 0.19453 } },
 							},
 						},
 					},
 					glows = {
-						{ sprite = "flare", x = 0.5092, y = 0.6033, w = 0.17, color = { 225, 238, 255 }, alpha = 0.75, flicker = true },
-						{ sprite = "flare", x = 0.7054, y = 0.5937, w = 0.1, color = { 225, 238, 255 }, alpha = 0.6, flicker = true },
+						{ sprite = "flare", x = 0.5308, y = 0.6115, w = 0.17, color = { 225, 238, 255 }, alpha = 0.75, flicker = true },
+						{ sprite = "flare", x = 0.7131, y = 0.6019, w = 0.1, color = { 225, 238, 255 }, alpha = 0.6, flicker = true },
 					},
 				},
 			},
@@ -146,11 +149,11 @@ return {
 				{
 					name = "Coupe", depth = 0.9, shift = { 0.026, 0 }, push = 0.05,
 					a = {
-						{ image = S.cut_base_1, at = v(2, 2), size = v(446, 270), box = { 0.67088, 0.48387, 0.24505, 0.26393 } },
+						{ image = S.cut_base_1, at = v(2, 2), size = v(399, 265), box = { 0.67473, 0.48876, 0.21923, 0.25904 } },
 					},
 					glows = {
-						{ sprite = "glow", x = 0.7215, y = 0.5759, w = 0.08, color = { 255, 40, 40 }, alpha = 0.55 },
-						{ sprite = "glow", x = 0.8885, y = 0.5841, w = 0.08, color = { 255, 40, 40 }, alpha = 0.55 },
+						{ sprite = "glow", x = 0.7423, y = 0.5759, w = 0.08, color = { 255, 40, 40 }, alpha = 0.5 },
+						{ sprite = "glow", x = 0.8615, y = 0.5705, w = 0.08, color = { 255, 40, 40 }, alpha = 0.5 },
 					},
 				},
 				{
@@ -165,7 +168,7 @@ return {
 				{
 					name = "Zed", depth = 1.2, shift = { 0.016, -0.004 }, push = 0.09,
 					a = {
-						{ image = S.cut_base_1, at = v(2, 276), size = v(523, 313), box = { 0.33791, 0.46041, 0.28736, 0.30596 } },
+						{ image = S.cut_base_1, at = v(2, 271), size = v(523, 313), box = { 0.33791, 0.46041, 0.28736, 0.30596 } },
 					},
 					glows = {
 						{ sprite = "glow", x = 0.3846, y = 0.6908, w = 0.11, color = { 90, 150, 255 }, alpha = 0.95, flicker = true },
@@ -217,11 +220,11 @@ return {
 				{
 					name = "Zed", depth = 1, shift = { -0.02, 0 }, push = -0.02,
 					a = {
-						{ image = S.crash_base_1, at = v(544, 2), size = v(402, 266), box = { 0.56264, 0.47410, 0.22088, 0.26002 } },
+						{ image = S.crash_base_1, at = v(544, 2), size = v(358, 236), box = { 0.57637, 0.50049, 0.19670, 0.23069 } },
 					},
 					glows = {
-						{ sprite = "glow", x = 0.5908, y = 0.58, w = 0.08, color = { 255, 40, 40 }, alpha = 0.6 },
-						{ sprite = "glow", x = 0.7462, y = 0.565, w = 0.08, color = { 255, 40, 40 }, alpha = 0.6 },
+						{ sprite = "glow", x = 0.6154, y = 0.6074, w = 0.08, color = { 255, 40, 40 }, alpha = 0.6 },
+						{ sprite = "glow", x = 0.7346, y = 0.5882, w = 0.08, color = { 255, 40, 40 }, alpha = 0.6 },
 					},
 				},
 			},
@@ -325,11 +328,51 @@ return {
 				{
 					name = "Zed", depth = 0.95, shift = { 0.016, 0 }, push = 0.05,
 					a = {
-						{ image = S.sunset_base_1, at = v(624, 2), size = v(294, 196), box = { 0.19396, 0.54252, 0.16154, 0.19159 } },
+						{ image = S.sunset_base_1, at = v(624, 2), size = v(295, 222), box = { 0.19341, 0.52004, 0.16209, 0.21701 } },
 					},
 					glows = {
-						{ sprite = "glow", x = 0.2215, y = 0.6183, w = 0.05, color = { 255, 40, 40 }, alpha = 0.5 },
-						{ sprite = "glow", x = 0.3277, y = 0.6115, w = 0.05, color = { 255, 40, 40 }, alpha = 0.5 },
+						{ sprite = "glow", x = 0.22, y = 0.6019, w = 0.05, color = { 255, 40, 40 }, alpha = 0.45 },
+						{ sprite = "glow", x = 0.3308, y = 0.5992, w = 0.05, color = { 255, 40, 40 }, alpha = 0.45 },
+					},
+				},
+			},
+		},
+		race = {
+			layers = {
+				{
+					name = "Road", depth = 0.35, shift = { 0.01, 0 }, push = 0.045,
+					a = {
+						{ image = S.race_basebg_1, at = v(2, 2), size = v(920, 1023), box = { 0.00000, 0.00000, 0.50549, 1.00000 } },
+						{ image = S.race_basebg_2, at = v(2, 2), size = v(920, 1023), box = { 0.49451, 0.00000, 0.50549, 1.00000 } },
+					},
+				},
+				{
+					name = "C3", depth = 0.85, shift = { 0.03, 0.002 }, push = 0.07,
+					a = {
+						{ image = S.race_base_1, at = v(2, 2), size = v(394, 201), box = { 0.66374, 0.53177, 0.21648, 0.19648 } },
+					},
+					glows = {
+						{ sprite = "flare", x = 0.7615, y = 0.6265, w = 0.1, color = { 225, 238, 255 }, alpha = 0.65 },
+						{ sprite = "flare", x = 0.8654, y = 0.6347, w = 0.1, color = { 225, 238, 255 }, alpha = 0.65 },
+					},
+				},
+				{
+					name = "Elantis", depth = 1, shift = { -0.034, 0.004 }, push = 0.09,
+					a = {
+						{ image = S.race_base_1, at = v(2, 207), size = v(456, 275), box = { 0.00000, 0.44282, 0.25055, 0.26882 } },
+					},
+					glows = {
+						{ sprite = "flare", x = 0.1631, y = 0.5691, w = 0.18, color = { 225, 238, 255 }, alpha = 0.7, flicker = true },
+					},
+				},
+				{
+					name = "S5", depth = 1.25, shift = { 0.012, 0.008 }, push = 0.12,
+					a = {
+						{ image = S.race_base_1, at = v(462, 207), size = v(543, 342), box = { 0.40385, 0.44673, 0.29835, 0.33431 } },
+					},
+					glows = {
+						{ sprite = "flare", x = 0.4577, y = 0.5841, w = 0.18, color = { 225, 238, 255 }, alpha = 0.75, flicker = true },
+						{ sprite = "flare", x = 0.6708, y = 0.5992, w = 0.15, color = { 225, 238, 255 }, alpha = 0.7, flicker = true },
 					},
 				},
 			},

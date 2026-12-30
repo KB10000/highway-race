@@ -1,7 +1,7 @@
 --!strict
--- The pictures behind the loading screen: five moments of the game with time almost stopped (a chase, a gap
--- between a lorry and a coupe downtown, a cruiser going over, the run home at sunset, a slide in front of a
--- lorry).
+-- The pictures behind the loading screen: six moments of the game with time almost stopped (a chase, a gap
+-- beside a lorry downtown, three cars abreast, a cruiser going over, the run home at sunset, a slide in front
+-- of a lorry).
 -- Every scene was built and lit in Blender with our own cars and cut into depth layers
 -- (brand/LoadingScreen, SceneSheets.luau). Here the layers creep past each other, the fire and the smoke roll
 -- on between a few drawn moments, the wheels crawl round, police light swings from red to blue, and rain,
@@ -45,6 +45,7 @@ local AIR: { [string]: { any } } = {
 		{ sprite = "ember", kinds = 4, count = 26, from = { 0.02, 0.14 }, to = { 0.64, 0.72 }, away = 0.010, size = { 0.006, 0.020 }, depth = { 0.8, 1.8 }, alpha = { 0.5, 1 }, spin = 0 },
 		{ sprite = "spark", kinds = 5, count = 12, from = { 0.26, 0.54 }, to = { 0.46, 0.66 }, away = 0.026, size = { 0.024, 0.075 }, depth = { 1, 1.4 }, alpha = { 0.6, 1 }, spin = 0 },
 	},
+	race = { RAIN, BOKEH },
 	sunset = {
 		BOKEH,
 		{ sprite = "ember", kinds = 4, count = 18, from = { 0, 0.2 }, to = { 1, 0.95 }, away = 0.004, size = { 0.004, 0.010 }, depth = { 0.8, 2 }, alpha = { 0.25, 0.6 }, spin = 0 },
@@ -55,7 +56,7 @@ local AIR: { [string]: { any } } = {
 		{ sprite = "ember", kinds = 4, count = 10, from = { 0.30, 0.66 }, to = { 0.40, 0.76 }, away = 0.016, size = { 0.005, 0.014 }, depth = { 1, 1.4 }, alpha = { 0.5, 1 }, spin = 0 },
 	},
 }
-local ORDER = { "chase", "cut", "crash", "sunset", "slide" }
+local ORDER = { "chase", "cut", "race", "crash", "sunset", "slide" }
 
 local function picture(parent: Instance, piece: Piece, z: number): ImageLabel
 	local l = Instance.new("ImageLabel")
