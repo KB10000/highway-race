@@ -648,6 +648,7 @@ end
 
 local scroll = 0
 local animation = RunService.RenderStepped:Connect(function(dt)
+	dt = math.min(dt, 1 / 25) -- after a stop everything goes on where it was, nothing jumps
 	scroll += dt
 	if music then -- softer while the first question is on
 		local want = MUSIC_LEVEL * setting() * setting("Menus") * (if answered then 1 else 0.5)

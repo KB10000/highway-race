@@ -20,6 +20,7 @@ local Scenes = {}
 local LENGTH = 7.5 -- seconds a scene stays
 local CHANGE = 0.9 -- seconds of a change
 local MARGIN = 1.1 -- the pictures were drawn this much larger than the screen
+local PATIENCE = 11 -- seconds after which a scene gives way even if time stood still in it
 local LEAN = Vector2.new(0.020, 0.013) -- how far the mouse moves the nearest layer (share of the width)
 
 type Piece = { image: string, at: Vector2, size: Vector2, box: { number } } -- box: x, y, w, h in the picture, 0..1
@@ -309,15 +310,29 @@ function Scenes.Play(playerGui: Instance, order: number, light: boolean, ready: 
 			if ok and good then
 				table.insert(made, build(cover, name, light))
 			end
+			task.wait(if #made < 2 then 0.5 else 3) -- one after the other: unpacking pictures costs time too
 		end
 	end)
 
 	local at, clock, before, since = 0, 0, 0, 0
-	local lean = Vector2.zero
+	-- Loading a city makes the picture stop for a moment again and again. A film that jerks shows it, one in
+	-- which time stands still does not: `pace` falls to nothing while the machine is busy and comes back
+	-- slowly when it has time again.
+	local pace, usual, busy, shownFor = 0, 1 / 60, 0.4, 0
+	local lean, left, swing = Vector2.zero, 0, false
 	local closing, dark = 0, 0
 	local loop: RBXScriptConnection
 	loop = RunService.RenderStepped:Connect(function(dt)
-		dt = math.min(dt, 0.2)
+		local real = dt
+		if real > 0.075 and real > usual * 1.6 or usual > 0.09 then
+			busy = 0.7
+		else
+			busy = math.max(0, busy - real)
+		end
+		usual += (math.min(real, 0.2) - usual) * 0.06
+		dt = math.min(real, 1 / 25)
+		pace = if busy > 0 then math.max(0, pace - dt * 9) else math.min(1, pace + dt * 0.9)
+		local flow = dt * smooth(pace)
 		if #made == 0 then
 			return
 		end
@@ -327,8 +342,9 @@ function Scenes.Play(playerGui: Instance, order: number, light: boolean, ready: 
 			holder.Visible = true
 			task.spawn(ready)
 		end
-		clock += dt
-		since += dt
+		clock += flow
+		since += if before > 0 or since < CHANGE then dt else flow -- a change that has begun is finished
+		shownFor += math.min(real, 0.5)
 		-- The camera leans after the mouse, slowly, like something heavy.
 		local goal = Vector2.new(math.sin(os.clock() * 0.23), math.sin(os.clock() * 0.31)) * 0.5
 		if calm then
@@ -339,10 +355,11 @@ function Scenes.Play(playerGui: Instance, order: number, light: boolean, ready: 
 				goal = goal * 0.3 + Vector2.new(math.clamp(mouse.X / size.X * 2 - 1, -1, 1), math.clamp(mouse.Y / size.Y * 2 - 1, -1, 1))
 			end
 		end
-		lean = lean:Lerp(goal * LEAN, 1 - math.exp(-2.6 * dt))
-		if clock >= LENGTH and closing == 0 then
+		lean = lean:Lerp(goal * LEAN, 1 - math.exp(-2.6 * flow))
+		if (clock >= LENGTH or (shownFor > PATIENCE and #made > 1)) and closing == 0 and before == 0 then
 			before, at = at, at % #made + 1
-			clock, since = 0, 0
+			left, clock, since, shownFor = clock, 0, 0, 0
+			swing = at % 2 == 1 and not calm and pace > 0.8
 			if at == before then
 				before = 0 -- only one so far: it starts again out of the dark
 			end
@@ -360,9 +377,9 @@ function Scenes.Play(playerGui: Instance, order: number, light: boolean, ready: 
 				made[before].root.Position = UDim2.fromScale(0.5, 0.5)
 				before = 0
 			else
-				made[before].step(LENGTH + since, dt, lean)
+				made[before].step(left + since * smooth(pace), dt, lean)
 				-- By turns: a dip to black, and a swing of the camera.
-				if at % 2 == 0 or calm then
+				if not swing then
 					veil = 1 - math.abs(k - 0.5) * 2
 					veil = smooth(veil * 1.35)
 					made[before].root.Visible = k < 0.5
@@ -401,6 +418,11 @@ function Scenes.Play(playerGui: Instance, order: number, light: boolean, ready: 
 				return
 			end
 			lifted, over = true, true
+			-- The menu is being set up right now: stay dark until frames come evenly again.
+			local even, began = 0, os.clock()
+			while even < 6 and os.clock() - began < 2.5 do
+				even = if RunService.RenderStepped:Wait() < 0.06 then even + 1 else 0
+			end
 			loop:Disconnect()
 			for _, m in made do
 				m.root:Destroy()
