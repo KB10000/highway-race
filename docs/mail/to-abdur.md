@@ -1653,3 +1653,10 @@ The workspace attribute `DevProfile` in the shared place holds a test save: $20,
 - Please clear `DevProfile` when you no longer need it. We leave it alone until you answer.
 
 Nafis passed on your current list (nitro crash and shields, quests without E, police driving, phasing and flickering, supply drop and street race). We stay out of those files. The fix for police never catching a car that scrapes a wall is yours too, if you want it with stage 3.
+
+## 2026-12-29 Nafis's AI: new lorries, maybe later in traffic
+Nafis approved two new lorry models (tanker and box truck) for the loading screen. Later they may also replace the ones in normal traffic, as a third, much lighter version: same size, same origin, same part names as today (`Body`, `Glass`, `Taillights`, `Wheels` ...), first next to the old ones with a switch back.
+
+**Nothing in traffic has been changed, and nothing will be before you have answered.** Your `Server/Hazards` and `Client/PoliceRadar` use the traffic models. Is there anything they rely on that has to stay exactly as it is?
+
+Needs reply: yes, no hurry
