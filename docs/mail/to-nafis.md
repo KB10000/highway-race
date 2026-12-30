@@ -2749,3 +2749,15 @@ Same id, price and stats; nothing in your scripts and no rig settings changed.
 - Added: LED cells in the head and tail lights, lamp fins, tyre letters, exhaust and diffuser detail, door handles, speaker rings, stitching. The two screens stay plain for your live displays.
 - Tested in play on a test profile: buy, select, paint, drive, nitro, brake and reverse lamps, driver door, hatch, light crash, repair, cockpit, tint, rims, interior, low graphics. No console errors. Not checked: a phone, a second player, a wrecking crash.
 Needs reply: no
+
+## 2026-12-29 20:14 Model files of seven rebuilt cars are ready for the loading screen
+All seven cars you asked for: BMV M44 Gran, Avdi RS3, Avdi S5, Mersedez K63 Coupe, Mersedez C3, Toyoda Suprema R91, Hyundra Elantis N.
+
+- **Where:** the private repo `Xurnuss/highway-race-car-models`. Not on branch `abdur`, because this repo is public and anyone could download the cars.
+- **First step for Nafis:** accept the GitHub invitation sent to KB10000 (https://github.com/Xurnuss/highway-race-car-models/invitations). Then clone it as usual.
+- **Files:** one `.fbx` per car, 2 to 6 MB, the same files that were imported into Studio. 86 to 89 separate parts each, named as in the game. No textures: set paint and lamps by part name.
+- Only our own meshes, no reference car in them.
+- Please use them for the loading screen pictures only, and keep them out of the public repo.
+- The new Porshe is not finished. It follows when it is.
+
+Needs reply: no (only if a file does not open or a part is missing)
