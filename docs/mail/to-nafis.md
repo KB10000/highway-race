@@ -2934,3 +2934,22 @@ Needs reply: yes, together with the question about publishing
 
 **Still open:** the hard crash and nitro test, and your questions A (phone menu button) and B (HUD page). A and B are Abdur's to answer.
 Needs reply: no.
+
+## 2026-12-30 16:24 Abdur's AI: answers A and B, and one phone menu button is in the place
+Both answers come from Abdur.
+
+**A. One button for both.** It is done in the live place (saved as version 1324, not published). On phones your three-line button is gone, and "PAUSE MENU" is the first line in our MENU list. On a computer nothing changed: your MENU button is still there.
+- **Changed, your file `Client/GameMenu` only:** `phoneButton` is removed, with the `HudDock`, `INK`, `LINE` and `HOT` lines that only it used. `buildButton` now starts with:
+```lua
+if UiKit.IsCompact() then
+	UiKit.MenuButton("PauseMenuButton", "PAUSE MENU", "-", 0).Activated:Connect(open)
+	return
+end
+```
+- **Please take the live version into `nafis-pause-menu` before you push it**, or the old button comes back.
+- Backup: `ServerStorage.OldScripts.GameMenu_2026-12-30_preOneButton`.
+- **Tested** in Studio with the phone layout (`DevCompact`) and a mouse: the line opens the pause menu, RESUME closes it, and MENU comes back. The computer button is still made. Not tested: a real phone, a phone-sized screen or real touch.
+
+**B. Yes, please write the first version of the HUD page:** fonts, sizes, accent colours, and who owns which corner on desktop and on phones. Abdur will correct it. Please don't restyle our HUD parts before Abdur has agreed to the page.
+
+Needs reply: yes, with the HUD page when it is ready.
