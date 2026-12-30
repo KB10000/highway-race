@@ -18,7 +18,7 @@ local P = { -- colour, material, transparency, reflectance
 }
 local OFF_RED = { R(120, 10, 12), M.SmoothPlastic, 0, 0.1 }
 -- mesh name without its corner or side -> the look it takes
-local LOOK = { RearDeck = "Body", CaliperMetal = "Trim", Door = "Body", Hatch = "Body", Mirror = "Body", DoorDark = "Trim", DoorInner = "Interior", TrimFront = "Trim", HatchCarbon = "Carbon", DoorShell = "Trim", HatchInner = "Trim", HatchDark = "Trim", HatchChrome = "Chrome", HatchLens = "RedLens", HatchAccent = "Accents",
+local LOOK = { RearSignal = "BrakeLights", RearDeck = "Body", CaliperMetal = "Trim", Door = "Body", Hatch = "Body", Mirror = "Body", DoorDark = "Trim", DoorInner = "Interior", TrimFront = "Trim", HatchCarbon = "Carbon", DoorShell = "Trim", HatchInner = "Trim", HatchDark = "Trim", HatchChrome = "Chrome", HatchLens = "RedLens", HatchAccent = "Accents",
 	DoorTrim = "DoorCards", DoorDetail = "InteriorTrim", DoorAccent = "Accents", GlassDoor = "Glass", MirrorGlass = "MirrorFace", MirrorShell = "Trim", AmbientDoor = "Ambient",
 	SteeringWheel = "Interior", SteeringWheelDark = "Trim", SteeringWheelMetal = "InteriorTrim", SteeringWheelAccent = "Accents", NitroButton = "Accents",
 	Shifter = "Interior", ShifterDark = "Trim", ShifterMetal = "InteriorTrim", ShifterAccent = "Accents", HatchLight = "HatchLight", HatchReverse = "ReverseLights", HatchLining = "Interior", HatchMetal = "InteriorTrim", RearDoors = "Body", Diffuser = "Trim", TailLens = "RedLens", HandbrakeDark = "Trim", HandbrakeMetal = "InteriorTrim",
@@ -57,7 +57,7 @@ for _, d in IMPORTED:GetDescendants() do
 		d.Parent = new
 	end
 end
-assert(meshes == 86, "expected 86 meshes, got " .. meshes)
+assert(meshes == 88, "expected 88 meshes, got " .. meshes)
 for _, k in { "FL", "FR", "RL", "RR" } do assert(tyres[k], "missing tyre " .. k) end
 assert(tyres.FL.Position.Z < tyres.RL.Position.Z - 9 and tyres.FL.Position.X < tyres.FR.Position.X, "nose must face -Z, driver on -X")
 -- the two live displays: thin plates a hair in front of the glass

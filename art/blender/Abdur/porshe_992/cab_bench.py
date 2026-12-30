@@ -36,3 +36,9 @@ R=[[(x,y,.9560+d) for x,y in Q_] for Q_,d in ((rcorner([(-.090,1.13),(.090,1.13)
 for s in (1,-1): add_bm("InteriorTrim",loft([[(s*.400+r*math.cos(a),1.230+r*.72*math.sin(a),.9580+h) for a in np.linspace(0,2*pi,30,False)] for r,h in ((.072,-.001),(.072,.0024),(.069,.0034),(.067,.0034))],False,False),False,40); add_bm("Trim",loft([[(s*.400+r*math.cos(a),1.230+r*.72*math.sin(a),.9580+h) for a in np.linspace(0,2*pi,30,False)] for r,h in ((.067,.0030),(.040,.0050),(.004,.0056))],False,True),False,50)
 def yend(x): h=RGT.ray_cast(Vector((x,1.53,.9)),Vector((0,0,1)))[0]; h=h or SKIN.ray_cast(Vector((x,1.53,.9)),Vector((0,0,1)))[0]; return (h.z if h else 1.02)-.020
 skin("Trim",[[(x,1.528,z) for z in (.950,yend(x))] for x in np.linspace(-.520,.520,13)],lambda c:Vector((0,-1,0)),40)
+#---- behind the shelf: dark ledge up to the rear window's lower edge and a wall below it, else one looks down through the window and out by the bumper
+tag('bench'); _xe=(-.500,-.42,-.30,-.15,0,.15,.30,.42,.500)
+skin("Trim",[[(x,y,z-.030*(abs(x)/.6)**2) for x in _xe] for y,z in ((1.527,.962),(1.560,.970),(1.600,.974),(1.650,.970))],UPV,60)
+_ww=lambda z:min(.74,min([q for q in (outx(1.534+a,z+b) for a in (-.02,0,.02) for b in (0,.015)) if q] or [.60])-.022)
+skin("Trim",[[(k*_ww(z),1.534,z) for k in (-1,-.6,-.2,.2,.6,1)] for z in (.560,.700,.800,.860,.905,.945)],lambda c:Vector((0,-1,0)),60)
+tag()

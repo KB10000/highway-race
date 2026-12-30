@@ -2,7 +2,7 @@
 import bpy,sys,math,collections,os
 from mathutils import Matrix,Vector
 A=sys.argv[sys.argv.index("--")+1:]; D=A[0]; bpy.ops.wm.open_mainfile(filepath=D+"/p992_test.blend"); T=list(bpy.context.scene["tags"]); ob=bpy.data.objects
-PIV=dict(Door_L=((.882,-.712,.60),(0,0,1)),Door_R=((-.882,-.712,.60),(0,0,1)),Hatch=((0,-.745,.885),(1,0,0)),SteeringWheel=((.3395,-.2285,.7895),(0,.965,.2623)))      # Hatch = the front boot
+PIV=dict(Door_L=((.882,-.712,.60),(0,0,1)),Door_R=((-.882,-.712,.60),(0,0,1)),Hatch=((0,-.745,.885),(1,0,0)),SteeringWheel=((.3395,-.2285,.7625),(0,.965,.2623)))      # Hatch = the front boot
 OPEN=dict(Door=58,Hatch=-50)
 SMALL=dict(Shadow="Trim",Screens="Trim",Chrome="InteriorTrim",Headlights="Trim")
 HM={"Body":"Hatch","Accents":"HatchAccent","Chrome":"HatchChrome","InteriorTrim":"HatchMetal"}
@@ -23,6 +23,7 @@ def where(o,t,b):
     if o=="Headlights": return "ReverseLights" if t=="d_reverse" else "LowBeam" if .66<cz<.74 and b[2][1]-b[2][0]>.03 else "DRL"
     if o=="Chrome" and t=="d_front" and cz>.6: return "HighBeam"      # the two bars above and below the projector
     if t=="d_brake": return "BrakeLights"
+    if t=="d_signal": return "RearSignal_"+s      # looks like the brake light until it blinks amber
     if t=="p_refl": return "TailLens"
     if o=="Taillights": return "BrakeLight3" if cz>.90 else "RunningLights"
     if o=="Amber": return "Indicator_"+s
@@ -74,6 +75,7 @@ def pieces(o,t,ps):
     """cuts before naming"""
     b=bx(ps); C=lambda p:sum((q[0] for q in p),Vector())/len(p)
     if (o=="Shadow" and t in("p_fender","d_top","p_quarter")) or (o=="Trim" and t in("floor","p_wborder")):      # hidden returns out of the front door's path
+        if o=="Shadow": ps=[p for p in ps if not(C(p).z>.852 and -.68<C(p).y<-.44 and abs(C(p).x)>.66 and min(over(q[0]) for q in p)<.0035)]      # at the pillar foot they would come up through the joint: the door brings its own dark edge
         for p in ps:
             for q in p: clear(q[0])
     if t=="p_hood" and o=="Shadow":      # shallower return along the rear edge: it dips when the bonnet opens
@@ -81,11 +83,10 @@ def pieces(o,t,ps):
             for q in p:
                 if q[0].y>-1.04: k=min(_hl,key=lambda c:(c.x-abs(q[0].x))**2+(c.y-q[0].y)**2); q[0].z=max(q[0].z,k.z-(.0012 if .44<abs(q[0].x)<.58 or abs(q[0].x)>.64 else .0055))
     if o=="Shadow" and t in("p_hood","p_fender"): ps=[p for p in ps if not(abs(C(p).x)>.635 and -.80<C(p).y<-.70 and C(p).z>.80)]      # at the pointed rear corner of the bonnet they would grind on each other
-    if t=="d_beltF": ps=cut(ps,lambda q:q.z-ZB(q.y)-.022)[0]      # no post standing up in the glass
     if t in("p_pillar","roofin") and b[2][0]<.93 and max(abs(b[0][0]),abs(b[0][1]))>.70:      # window seal along the belt goes with the door
         far=[p for p in ps if abs(C(p).x)<.69]; ps=[p for p in ps if abs(C(p).x)>=.69]
         th=lambda q:q.z-ZB(q.y)-ipl(q.y,[-.478,-.400],[.004,.0165])
-        a,ps=cut(ps,lambda q:q.y+.478); ps,c_=cut(ps,lambda q:q.y-.530); lo,hi=cut(ps,th); f_,a=cut(a,lambda q:q.y+.60); far+=f_+cut(a,th)[1]+c_      # what lies below the shut line at the pillar foot is hidden and in the way
+        a,ps=cut(ps,lambda q:q.y+.478); ps,c_=cut(ps,lambda q:q.y-.530); lo,hi=cut(ps,th); f_,a=cut(a,lambda q:q.y+.60); l2,h2=cut(a,th); lo+=cut(l2,lambda q:q.y+.522)[1]; far+=f_+h2+c_
         if lo: BELT.add(id(lo[0]))
         return [lo,far+hi]
     return [ps]
@@ -93,6 +94,8 @@ import pickle
 _dl=[Vector([float(c) for c in p]) for p in max(pickle.load(open(D+"/cache/door.pkl","rb"))["loops"],key=len)]; _hl=[Vector([float(c) for c in p]) for p in max(pickle.load(open(D+'/cache/hood.pkl','rb'))['loops'],key=len)]; _dc=sum(_dl,Vector())/len(_dl); _dn=[]
 for i,p in enumerate(_dl):
     v=_dl[(i+1)%len(_dl)]-_dl[i-1]; v=Vector((0,v.z,-v.y)).normalized(); _dn.append(v if v.dot(p-_dc)>0 else -v)
+def over(q):
+    a=Vector((abs(q.x),q.y,q.z)); i=min(range(len(_dl)),key=lambda k:(_dl[k].yz-a.yz).length); return (a-_dl[i]).dot(_dn[i])
 def clear(q,g=.0045):
     """moves a hidden point that reaches over the front edge of the door to g outside of it"""
     if abs(q.x)<.70 or not(-.74<q.y<-.45) or q.z<.26: return

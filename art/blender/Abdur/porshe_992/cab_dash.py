@@ -31,7 +31,7 @@ for sx in (1,-1):      # speaker mats beside the clock
     Q=lambda y:(sx*(.052 if y<-.60 else .050),sx*float(np.interp(y,[-.735,-.690,-.610],[.110,.135,.128])))
     skin("Trim",[[(x,y,pz(x,y)+.0012) for x in np.linspace(*Q(y),4)] for y in np.linspace(-.735,-.610,6)],UPV,60)
     for y in np.linspace(-.728,-.617,9): a,b=Q(y); strips("Interior",[(x,y,pz(x,y)) for x in np.linspace(a+sx*.004,b-sx*.004,4)],(0,0,1),.0030,.0012,.0016)
-_al=np.array(((-.200,-.500),(-.200,-.690),(-.215,-.708),(-.240,-.715),(-.440,-.690),(-.462,-.680),(-.470,-.660),(-.470,-.500))); _al=np.concatenate([np.linspace(p,q,max(2,int(np.hypot(*(q-p))/.020)),endpoint=False) for p,q in zip(_al,_al[1:])]+[_al[-1:]]); strips("Trim",[(x,y,pz(x,y)+.0009) for x,y in _al],(0,0,1),.0010,.0002,.0003)      # airbag line
+_al=np.array(((-.200,-.500),(-.200,-.690),(-.215,-.708),(-.240,-.715),(-.440,-.690),(-.462,-.680),(-.470,-.660),(-.470,-.500))); _al=np.concatenate([np.linspace(p,q,max(2,int(np.hypot(*(q-p))/.020)),endpoint=False) for p,q in zip(_al,_al[1:])]+[_al[-1:]]); strips("Trim",[(x,y,pz(x,y)+.0014) for x,y in _al],(0,0,1),.0010,.0002,.0003)      # airbag line
 # clock in its round pod
 kc=Vector((0,-.655,pz(0,-.655)+.030)); ka=Vector((0,.955,.30)).normalized()
 add_bm("Interior",lathe(tuple(kc),tuple(ka),[(.0120,-.046),(.0260,-.036),(.0345,-.016),(.0365,.004),(.0365,.012),(.0345,.0145),(.0315,.0145),(.0300,.0085)],32,True,False),False,40); add_bm("Screens",lathe(tuple(kc),tuple(ka),[(.0302,.0080),(.0001,.0086)],32,False,False),False,60)

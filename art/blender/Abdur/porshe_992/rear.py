@@ -39,12 +39,12 @@ def onlens(part,P,hw,lift,n=26):      # raised strip on the lens; P=(x,z), looke
             nn=h[1] if h[1].y>0 else -h[1]; r.append(tuple(h[0]+nn*l))
         if len(r)==4: R.append(r)
     say("lens strip",part,len(R)); add_bm(part,loft(R),True,45)
-tag("d_brake"); onlens("Taillights",[(.560,.7385),(.640,.7360),(.710,.7345),(.765,.7380)],.0034,.0018); tag("d_reverse"); onlens("Headlights",[(.492,.7410),(.515,.7403),(.540,.7395)],.0030,.0016,10); tag("d_tail")
+tag("d_brake"); onlens("Taillights",[(.560,.7385),(.620,.7364),(.682,.7349)],.0034,.0018); tag("d_signal"); onlens("Taillights",[(.690,.7348),(.725,.7352),(.765,.7380)],.0034,.0018,16); tag("d_reverse"); onlens("Headlights",[(.492,.7410),(.515,.7403),(.540,.7395)],.0030,.0016,10); tag("d_tail")
 underlay("Shadow","lampR",.004,.010,.010)
 # ---- word across the housing, model name on the bumper
 yh=lambda x:float(np.interp(abs(x),BE[:,0],BE[:,1]))-.012
 def hface(a,b): x=-a; g=Vector((-(yh(x+.004)-yh(x-.004))/.008,1,0)).normalized(); return (x,yh(x),.7625+b),g
-tag("d_rear"); text3("Chrome","PORSHE",hface,.0430,.0205,.0380,.0052,.0085); text3("Trim","992 TURBO".replace(" ",""),yface(rear_y,0,.7130,-1,1),.0190,.0150,.0070,.0030,.0016)
+tag("d_rear"); text3("Chrome","PORSHE",hface,.0430,.0205,.0380,.0052,.0085); text3("Trim","992",yface(rear_y,.0635,.7130,-1,1),.0190,.0150,.0070,.0030,.0016); text3("Trim","TURBO",yface(rear_y,-.0435,.7130,-1,1),.0190,.0150,.0070,.0030,.0016)
 # ---- plate, camera grip, sensors
 zp=.5520; pw,ph=.1500,.0720; Yr=lambda z:rear_y(0,z); sP=(Yr(zp+.06)-Yr(zp-.06))/.12; yp=max(rear_y(x,z) or 0 for x in(0,.08,.148) for z in(zp-.07,zp,zp+.07)); Yp=lambda b,y:max(yp,Yr(zp))+.0030+y
 add_bm("Trim",loft([[(a,Yp(b,y),zp+b) for a,b in rrect(pw+i,ph+i,.008,2)] for i,y in ((.004,-.030),(.004,.0040),(.0028,.0054),(-.0005,.0054),(-.0005,.0030))],False,False),False,30); add_bm("InteriorTrim",loft([[(a,Yp(b,y),zp+b) for a,b in rrect(pw-.001,ph-.001,.006,2)] for y in (.0010,.0034)]),False,30)
@@ -91,6 +91,7 @@ patch("Trim",G); patch("Trim",[[(x,Yc+a,ZC(x,Yc)-b) for x in X_] for a,b in ((0,
 patch("Trim",[[(x,y,ZC(min(x,.47),y)-.0+(-(x-.47)*1.0 if x>.47 else 0)) for x in (.470,.485,XE(y))] for y in np.linspace(1.580,1.860,13)]); patch("Trim",[[(x,y,ZC(x,y)) for x in (.455,.470)] for y in np.linspace(Yc,1.860,6)])
 patch("Trim",[[(.455,y,ZC(.455,y)-b) for b in (0,.055)] for y in np.linspace(Yc,1.90,7)],(-1,0,0))
 patch("Shadow",[[(x,y,ZC(x,y)-.050) for x in np.linspace(0,.458,8)] for y in np.linspace(Yc-.004,1.975,7)])
+patch("Shadow",[[(.458,y,ZC(.458,y)-d) for y in np.linspace(Yc-.004,1.975,7)] for d in (.050,.003)],(-1,0,0)); patch("Shadow",[[(x,1.975,ZC(x,1.975)-d) for x in np.linspace(0,.458,8)] for d in (.050,.003)],(0,-1,0)); patch("Shadow",[[(x,Yc-.004,ZC(x,Yc-.004)-d) for x in np.linspace(0,.458,8)] for d in (.050,.003)],(0,1,0))      # closed all round: no looking out sideways through the slats
 for x in np.arange(.022,.45,.0440):
     yb=1.955-.05*(x/.44)**2; R=[]
     for y in np.linspace(Yc-.002,yb,9): z=ZC(x,y)+.0012-(.004 if y>yb-.004 else 0); R.append([(x-.0032,y,z-.044),(x-.0026,y,z-.0012),(x-.0010,y,z),(x+.0010,y,z),(x+.0026,y,z-.0012),(x+.0032,y,z-.044)])

@@ -81,3 +81,27 @@ _ry,_rx,_rz=np.array([(1.80,.873,.3885),(1.8485,.8535,.3905),(1.868,.845,.3906),
 def _vt(p):      # upper edge of the rear side vent: one calm line just under the reflector
     if p[2]>.3835 and not(p[1]>2.08 and p[2]<.3985): return (float(np.interp(p[1],_ry,_rx))-.0065,p[1],float(np.interp(p[1],_ry,_rz))+.0015)
 lift_("vent_R",_vt)
+# foot of the windscreen pillar: one even joint between pillar, wing and door
+_FT=lambda p:-.67<p[1]<-.455 and .855<p[2]<.925 and p[0]>.66
+for _ in range(2): reach("quarter",["door","fender"],.030,.0042,.85,_FT)
+reach("fender",["quarter","door"],.022,.0042,.6,_FT)
+edgesm("wborder",lambda p:p[0]<.24 and p[1]>-.40,40,65.)
+def calm(n,box,k=10,ang=40.):      # evens out the inside of a panel (its outline stays) and shades it again
+    w,P,E,m,nb=_wd(n); P0=P.copy(); ed_=set(E.reshape(-1).tolist()); mir=lambda p:p*[np.sign(p[0]) or 1,1,1]
+    I=[i for i in nb if i not in ed_ and len(nb[i])>2 and box(mir(P[i]))]
+    for q in range(k):
+        f=.5 if q%2==0 else -.52; X=P.copy()
+        for i in I: X[i]=P[i]+f*(P[list(nb[i])].mean(0)-P[i])
+        P=X
+    _put(n,w,P0,P,m); d=PD[n]; v=np.array(d["v"],float); ns=d.get("_ns",2*d["nsurf"]); FN=[]; at=defaultdict(list)
+    for t in d["f"][:ns]: q=np.cross(v[t[1]]-v[t[0]],v[t[2]]-v[t[0]]); FN.append(q); [at[w[i]].append(q) for i in t]
+    N=list(d["n"]); c=np.cos(np.radians(ang)); o=0
+    for t,q in zip(d["f"][:ns],FN):
+        lq=np.linalg.norm(q)+1e-15
+        for j,i in enumerate(t):
+            if box(mir(v[i])):
+                a=np.sum([r for r in at[w[i]] if r@q>c*lq*(np.linalg.norm(r)+1e-15)],0); l=np.linalg.norm(a)
+                if l>1e-14: a=a/l; N[o+j]=tuple(a if a@np.array(N[o+j])>0 or True else a)
+        o+=len(t)
+    d["n"]=N
+calm("lampR",lambda p:p[0]>.60,16,85.)

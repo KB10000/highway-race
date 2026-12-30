@@ -10,7 +10,7 @@ for s in (1,-1):
     for y0,y1,x0,x1 in ((-.772,-.225,.135,.640),):
         Q=rcorner([(s*x0,y0),(s*x1,y0),(s*x1,y1),(s*x0,y1)],.040,5); z=Z0-.0025; mx,my=s*(x0+x1)/2,(y0+y1)/2; q_=lambda a,b:[(mx+(x-mx)*a,my+(y-my)*b) for x,y in Q]
         plate3("Interior",[(Q,0),(Q,.0090),(q_(.985,.975),.0120)],lambda x,y,d:(x,y,z+d),35); skin("InteriorTrim",[[(x,y,z+.0126) for x,y in q_(.965,.955)],[(x,y,z+.0126) for x,y in q_(.952,.938)]],UPV,60,True)
-skin("Trim",[[(x*.690,y,z) for x in (-1,0,1)] for y,z in ((-.600,.552),(-.800,.600),(-1.004,.644))],DN,40)      # closes the foot room under the dash
+skin("Trim",[[(k*x,y,.552+(-.600-y)*.23) for k in (-1,0,1)] for x,y in ((.689,-.600),(.677,-.690),(.633,-.752),(.561,-.782),(.490,-.800),(.489,-1.004))],DN,40)      # closes the foot room under the dash
 rbox((XS,-.480,Z0+.0110),(.180,.130,.0040),.0015,"Trim"); [rbox((XS,-.525+k*.0225,Z0+.0135),(.150,.0060,.0022),0,"InteriorTrim") for k in range(5)]
 # corners between the dash ends and the windscreen pillars, ahead of the door
 _xo=lambda y:min(.742,(outx(y,.90) or .80)-.030)
@@ -18,7 +18,7 @@ for s in (1,-1):
     def _cz(x,y):      # just under the outer skin beside the glass, down to the dash inboard of it
         xg=ip(y,[(-.720,.640),(-.660,.668),(-.610,.673),(-.560,.692),(-.500,.715)]); h=[SKIN.ray_cast(Vector((x+a,y+b,2)),Vector((0,0,-1)))[0] for a in (-.010,0,.010) for b in (-.012,0,.012)]; h=min([q.z for q in h if q and q.z>.80] or [.89])-.013; k=np.clip((x-xg+.030)/.030,0,1); return .862+(max(h,.850)-.862)*k if h>.862 else h
     skin("Trim",[[(s*x,y,_cz(x,y)) for x in (.625,.642,.655,.668,.682,.700,.718,.735)] for y in (-.720,-.690,-.660,-.635,-.610,-.585,-.560,-.530,-.500)],lambda c,s=s:Vector((-s*.6,.5,.6)),60)
-    skin("Interior",[[(s*x,-.560,z) for x in (.640,.700)] for z in (.330,.45,.60,.75,.866)],lambda c:Vector((0,1,0)),40)
+    skin("Interior",[[(s*x,-.560,z) for x in (.6635,.700)] for z in (.330,.45,.60,.75,.866)],lambda c:Vector((0,1,0)),40)
 #---- door posts, belts
 tag('pillar'); PYB=.612
 for s in (1,-1):
@@ -75,3 +75,14 @@ add_bm("Trim",loft([[(x*w,y,gzz(y)-q) for x,q in ((-1,.0050),(1,.0050),(.86,d),(
 #---- lining under the rear edge of the roof, seen from the back seats
 _rz=lambda x,y:min([q for q in (outz(x+a,y+b) for a in (-.01,0,.01) for b in (-.012,0,.012)) if q] or [1.2])-.0085
 tag("roofin"); skin("Trim",[[(x,y,_rz(abs(x)+.0005,y)) for x in np.linspace(-.47,.47,15)] for y in (.815,.845,.875,.900)],DN,60); tag()
+#---- smooth cover round the foot of the mirror, over the black field of the windscreen
+tag("mirrorin"); _wm=lambda y:float(np.interp(y,(-.372,-.360,-.330,-.235,-.196),(.118,.134,.143,.158,.192))); _cz2=lambda x,y,d:(outz(x+.0004,y) or 1.2)-.0150-d; _ys=(-.372,-.366,-.355,-.330,-.300,-.270,-.240,-.218,-.196); _us=np.r_[-1,-.965,np.linspace(-.88,.88,9),.965,1]
+skin("Trim",[[(u*_wm(y),y,_cz2(u*_wm(y),y,0 if abs(u)==1 or y==_ys[0] else .0055)) for u in _us] for y in _ys],DN,35)
+skin("Trim",[[(u*_wm(y),y,_cz2(u*_wm(y),y,-.0100)) for u in _us] for y in _ys],UPV,35)      # its upper side, seen through the windscreen
+for s in (1,-1): skin("Trim",[[(s*_wm(y),y,_cz2(s*_wm(y),y,d)) for y in _ys] for d in (0,-.010)],lambda c,s=s:Vector((s,-.2,0)),40)
+skin("Trim",[[(u*_wm(_ys[0]),_ys[0],_cz2(u*_wm(_ys[0]),_ys[0],d)) for u in _us] for d in (0,-.010)],lambda c:Vector((0,-1,0)),40); tag()
+#---- dark wall under the wing's inner edge beside bonnet and cowl: without it one looks through the far corner from outside and from the seat
+tag("d_cowlside"); _fe=np.array([(.6700,-1.0100,.8690),(.6762,-.9557,.8716),(.6896,-.8733,.8741),(.6996,-.7981,.8764),(.7054,-.7272,.8781),(.7155,-.7036,.8788),(.7309,-.6660,.8769),(.7325,-.6285,.8772),(.7240,-.6024,.8837)])
+_q=[(x+(.0004 if y<-.69 else -.0040),y,z-(.0009 if y<-.69 else .0040),.110 if y<-.69 else .035) for x,y,z in _fe]
+for s in (1,-1): skin("Trim",[[(s*(x+a*.006),y,z-h*a) for x,y,z,h in _q] for a in (0,.45,1)],lambda c,s=s:Vector((-s,0,.15)),40)
+tag()

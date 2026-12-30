@@ -46,7 +46,7 @@ for zc,hh,x0 in ((.4385,.0082,.519),(.4095,.0085,.507)):
     add_bm("Headlights",loft(R_),True,50)
 quadsheet("Trim",[[(x,y,z) for x,y in ((.335,YF(.335)+.020),(.352,YF(.352)+.034),(.388,YF(.386)+.062))] for z in (.232,.45)],(.6,-1,0))      # closes the inner end behind the painted post
 quadsheet("Trim",[[(x,y,z) for x in np.linspace(-.345,.345,12)] for y,z in ((-2.176,.2520),(-2.170,.2300))],(0,-1,0),False)
-quadsheet("Trim",[[(x,YF(x)+a,z) for x in np.linspace(.226,.345,6)] for z,a in ((.236,.030),(.262,.058),(.375,.060))],(0,-1,0))
+quadsheet("Shadow",[[(x,YF(x)+a,z) for x in np.linspace(.226,.345,6)] for z,a in ((.236,.030),(.262,.058),(.375,.060))],(0,-1,0))
 #---- centre intake: tray, radiator, distance radar, camera, fog sensors
 duct("Trim",[[(-.236,-2.176,.2515),(.236,-2.176,.2515),(.236,-2.176,.3665),(-.236,-2.176,.3665)],[(-.236,-2.062,.2515),(.236,-2.062,.2515),(.236,-2.062,.3665),(-.236,-2.062,.3665)]],False)
 quadsheet("GrilleMesh",[[(x,-2.064,z) for x in (-.24,.24)] for z in (.249,.369)],(0,-1,0),False)

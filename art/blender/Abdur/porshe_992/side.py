@@ -91,13 +91,15 @@ Lq=np.array(max(PD["quarter"]["loops"],key=len),float); Lq=Lq[Lq[:,0]>0]; inn=Ve
 i0=int(np.argmin(np.linalg.norm(Lq-[.703,-.542,.927],axis=1))); i1=int(np.argmin(np.linalg.norm(Lq-[.738,.523,.903],axis=1)))
 a_,b_=min(i0,i1),max(i0,i1); q1,q2=Lq[a_:b_+1],np.r_[Lq[b_:],Lq[:a_+1]]; op=q1 if (q1[:,2].max()>1.1 and q1[:,2].min()>.85) else q2; op=op if op[0][1]<op[-1][1]*0 -.3 else op[::-1]
 say("seal path",len(op),op[0].round(3),op[-1].round(3),op[:,2].min().round(3),op[:,2].max().round(3))
-op=op[op[:,1]>-.512] if op[0][1]<-.3 else op; tag("d_seal"); SEALP=path_(op,.030); seal(SEALP,inn)
+op=op[op[:,1]>-.512] if op[0][1]<-.3 else op; tag("d_seal"); op=np.array(path_(op,.012))
+for _ in range(60): op[1:-1]+=np.where((op[1:-1,1]>.35)&(op[1:-1,2]>.98),.5,0)[:,None]*((op[:-2]+op[2:])/2-op[1:-1])      # calm line over the rear side window
+SEALP=path_(op,.030); seal(SEALP,inn)
 Ld=np.array(max(PD["door"]["loops"],key=len),float); Ld=Ld[(Ld[:,0]>0)&(Ld[:,2]>.876)&(Ld[:,1]>-.52)&(Ld[:,1]<.5232)]; Ld=Ld[np.argsort(Ld[:,1])]; tag("d_beltF"); seal(path_(Ld,.040),inn,w=.0110,h=.0036)
 # dark triangle in the front corner of the window
 tag("d_beltF"); T_=[(-.497,.8915),(-.392,.8915),(-.392,.9510),(-.400,.9585)]; bm=BM(); f=lambda y,z:(outx(y,z) or .74)
 rows=[]
 for u in np.linspace(0,1,6): y=-.497+.105*u; zt=.8915+.0660*u; rows.append([(f(y,z)+.0022,y,z) for z in np.linspace(.8915,max(zt,.8918),4)])
-grid_("Trim",rows,lambda c:Vector((1,0,0)),40); grid_("Trim",[[p,(p[0]-.004,p[1],p[2])] for p in rows[-1]],lambda c:Vector((0,1,0)),40)
+grid_("Trim",rows,lambda c:Vector((1,0,0)),40); grid_("Trim",[[p,(p[0]-.004,p[1],p[2])] for p in rows[-1]],lambda c:Vector((0,1,0)),40); grid_("Trim",[[(p[0]-.004,p[1],p[2]) for p in r] for r in rows],lambda c:Vector((-1,0,0)),40)      # its inside, seen from the seat
 #---- side intake: flat rim, then a bowl that gets deep towards its rear wall
 tag("d_scoop"); L=np.array(max(PD["scoop"]["loops"],key=len),float); L=L[L[:,0]>0]; L=path_(np.r_[L,L[:1]],.022)[:-1]; c=L.mean(0); ax=np.array([0,.905-.735,.815-.585]); ax/=np.linalg.norm(ax); cr=np.array([0,ax[2],-ax[1]]); wd=lambda p:(p-c)@cr; wmin,wmax=min(map(wd,L)),max(map(wd,L)); al=lambda p:(p-c)@ax; amax=max(map(al,L))
 ex=lambda p:p+np.array([.0,0,0]); R=[]

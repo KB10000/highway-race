@@ -23,7 +23,7 @@ def orient_():
         for hz in (.30,1.0,2.2):
             e=Vector((3.6*math.sin(a),4.6*math.cos(a),hz)); d=(Vector((0,0,.65))-e).normalized(); r=d.cross(Vector((0,0,1))).normalized(); u=r.cross(d)
             E+=[(e,(d+r*i*.0095+u*j*.0100).normalized()) for i in range(-62,63) for j in range(-20,21)]
-    SK_={TAGS.index(n) for n in ('cardE','pillar','hatchin','hoodin') if n in TAGS}; SK_={o for (k,j),o in own.items() if ms[k].t[j] in SK_}      # only seen with a door or the front boot open: built the right way round, not judged from outside
+    SK_={TAGS.index(n) for n in ("cardE","pillar","hatchin","hoodin","d_cowlside") if n in TAGS}; SK_={o for (k,j),o in own.items() if ms[k].t[j] in SK_}      # only seen with a door or the front boot open: built the right way round, not judged from outside
     for it in range(6):
         V=[];F=[];W=[]
         for k,m in ms.items():

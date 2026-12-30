@@ -19,7 +19,7 @@ return {
 		Needle1 = { At = v3(-1.358, 3.304, -2), Axis = v3(0, 0.158, 0.987) },
 		Needle2 = { At = v3(-1.358, 3.304, -2), Axis = v3(0, 0.158, 0.987) },
 		Needle3 = { At = v3(-1.358, 3.304, -2), Axis = v3(0, 0.158, 0.987) },
-		SteeringWheel = { At = v3(-1.358, 3.158, -0.914), Axis = v3(0, 0.2623, 0.965) },
+		SteeringWheel = { At = v3(-1.358, 3.05, -0.914), Axis = v3(0, 0.2623, 0.965) },
 		Shifter = { At = v3(0, 2.36, -1), Axis = PAD },
 		Handbrake = { At = v3(0, 2.4, -0.08), Axis = PAD }, -- a switch in this car: nothing to pull
 		Wheel_FL = { At = v3(-3.135, 1.378, -4.9), Axis = PAD },
@@ -130,8 +130,8 @@ return {
 		Brake = { Parts = { "BrakeLights" }, Colour = rgb(255, 50, 35) },
 		Brake3 = { Parts = { "BrakeLight3" }, Colour = rgb(255, 40, 25) },
 		Reverse = { Parts = { "ReverseLights" }, Colour = rgb(255, 255, 250) },
-		Left = { Parts = { "Indicator_L", "MirrorSignal_L" }, Colour = rgb(255, 120, 10) },
-		Right = { Parts = { "Indicator_R", "MirrorSignal_R" }, Colour = rgb(255, 120, 10) },
+		Left = { Parts = { "Indicator_L", "MirrorSignal_L", "RearSignal_L" }, Colour = rgb(255, 120, 10) },
+		Right = { Parts = { "Indicator_R", "MirrorSignal_R", "RearSignal_R" }, Colour = rgb(255, 120, 10) },
 	},
 	Beams = {
 		Low = {
@@ -198,7 +198,7 @@ return {
 		Recline = 11,
 		Wheel = { Radius = 0.66, Grip = -8 },
 		Shifter = v3(0, 2.52, -1),
-		Nitro = v3(-1.598, 2.93, -0.84),
+		Nitro = v3(-1.598, 2.82, -0.84),
 		Lap = v3(-1.358, 2, -0.1),
 		Throttle = v3(-0.64, 1.47, -2.64),
 		Brake = v3(-1.2, 1.69, -2.45),

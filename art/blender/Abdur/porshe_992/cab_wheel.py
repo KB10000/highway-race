@@ -1,5 +1,5 @@
 # cab_wheel.py (Porshe 992): round rim, round hub with own shield, two spokes with keys, forked lower spoke, mode knob, paddles
-tag('wheel'); C=Vector((.3395,-.2285,.7895)); N_=Vector((0,.965,.2623)).normalized(); ux=Vector((1,0,0)); uy=N_.cross(ux).normalized(); uy=uy if uy.z>0 else -uy
+tag('wheel'); C=Vector((.3395,-.2285,.7625)); N_=Vector((0,.965,.2623)).normalized(); ux=Vector((1,0,0)); uy=N_.cross(ux).normalized(); uy=uy if uy.z>0 else -uy
 def P_(x,y,n): return tuple(C+ux*x+uy*y+N_*n)
 RR=.1650; WN=52; R=[]
 for i in range(WN):

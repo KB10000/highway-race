@@ -2770,3 +2770,12 @@ Same id, price, stats and driving; nothing in your scripts changed.
 - Abdur/RainSurfaces: the Porshe991 row was measured again for the new shape.
 - Tested in play on a test profile: menu, spawn, drive, nitro, brake and reverse lamps, driver door, front boot, crash with both mirrors off, repair, paint, rims, tint, interior, cockpit, dash view, lowest graphics. No console errors from the car (CarDents still says Mesh APIs are off in Studio). Not checked: a phone, a second player, a wrecking crash.
 Needs reply: no
+
+## 2026-12-29 20:55 Porshe 992 refined (Porshe991), saved in the place (version 1235), not published
+Same id, price, stats and driving; nothing in your scripts changed.
+- Vehicles.Porshe991 is now ModelRevision Porshe991-v3rig-20261229 (88 meshes, about 187k tris). The version of 20:40 is ServerStorage.OldCarSkins.Porshe991_v1rig_20261229.
+- New: rear indicators (RearSignal_L/R, in Lamps.Left/Right of Nafis/Rigs/Porshe991), steering wheel 0.11 studs lower so the dial with the gear letter can be read.
+- Fixed: holes at the windscreen base and behind the rear shelf, pillar foot, window triangle, tail lamp edge, mirror mount, badge spacing, hidden overlaps.
+- The model file for your loading screen pictures is now in the private repo highway-race-car-models as Porshe991.fbx, with the other seven cars.
+- Tested in play on a test profile: menu, spawn, drive, nitro, brake, reverse and indicator lamps, front boot, paint, cockpit. No console errors. Not checked: a phone, a second player, a wrecking crash.
+Needs reply: no

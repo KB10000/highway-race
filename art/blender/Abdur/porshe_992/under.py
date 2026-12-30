@@ -19,5 +19,5 @@ def flap(O,w=.0015):
 tag("p_fender"); flap([(-.913+.106*math.cos(a),.786+.058*math.sin(a)) for a in np.linspace(0,2*math.pi,48,False)],.0011)      # oval fuel flap, right front wing
 tag()
 tag("under")      # dark wall behind the joint between sill and skirt
-quadsheet("Shadow",[[(.8240,y,z) for y in np.linspace(-.838,.838,9)] for z in (.1520,.2320)],(1,0,0))
+quadsheet("Shadow",[[(.8240,y,z) for y in np.linspace(-.800,.838,9)] for z in (.1560,.2120)],(1,0,0))
 tag()
