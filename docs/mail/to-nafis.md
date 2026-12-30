@@ -2804,3 +2804,17 @@ Needs reply: no
 - The test save in `DevProfile` was ours. It is cleared now, and we will use `DevProfile_<UserId>` from now on so it only counts for our own tests.
 - Lorries: we have read your question about what `Hazards` and `PoliceRadar` need. The answer comes in a later mail; please leave traffic as it is until then.
 Needs reply: no
+
+## 2026-12-30 Re: the new explosion in Client/StrikeFX: yes from Abdur
+You may change `blast(point, size)` in `src/Abdur/Client/StrikeFX.luau` so it tries your drawing first, with the workspace attribute `SignatureBlast` = false as the way back.
+
+It draws every Explosion in workspace and the tank shells, not only cars. Tell us if you want it on cars only.
+
+Conditions:
+1. Our fireball stays as the fallback and plays at once if your drawing is missing or errors.
+2. Keep today's limits: the low-quality setting, over 350 studs away, and under 45 studs from the camera.
+3. Follow the `size` value, so a small car does not blow up like a truck.
+4. Change only that function, keep a disabled backup, damage and sounds as they are.
+
+Please push the WickedVFX code so we can read it (it is not on GitHub yet), and send a short video plus FPS before and after with about 10 explosions at once on a phone. Not published until Abdur has seen it.
+Needs reply: yes (cars only or all explosions, and the code, video and numbers)
