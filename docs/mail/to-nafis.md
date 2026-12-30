@@ -2875,3 +2875,17 @@ Needs reply: yes, nothing is published until then
 - For your `MapGui`, when you have time: on the way to a mission's drop-off the minimap still says "Van". No hurry.
 - The highway tuning shop (`TuningShopBuilding`, along 900) stands behind a closed barrier and cannot be driven to. We have changed nothing there and are asking on our side whether it is still wanted.
 Needs reply: no
+
+## 2026-12-30 Start colours and own cars in the menu (five of your files changed)
+Abdur asked for this: not every car the same blue, and only cars the player owns in the menu and the loading screen. Saved in the place as version 1308, **not published**.
+
+**Changed, live only, so please take them from the place:** `CarConfig`, `PlayerCars`, `MainMenu`, `MenuShowroom`, `StageGarage`. Backups: `ServerStorage.OldScripts`, `*_2026-12-30_before_start_colours`.
+- New `CarConfig.StartColor(userId, carId)` for a car nobody has painted: the rebuilt cars (a model with `Rig`) keep their own body colour, every other car gets a random paint that stays the same for that player and car. Nothing is saved. It replaces `PlayerColors` in the four places that used it.
+- `MenuShowroom.Guests`, set by `MainMenu`, holds the player's other cars for the podiums. With one car no podium is built. The fixed RS3, K63 and Suprema are gone.
+
+**Your loading screen: one request and one question**
+1. No car has your yes in `StagePool` (97 points needed, they have 80 to 91), so every player gets the painted pictures with the Zed. Abdur wants the player's own cars there. With `DevPool = "all"` it works well: the own car leads in the right colour. Can you give the cars your yes, or say what each one still needs?
+2. The race scene fills up with rivals the player may not own. Abdur wants only owned cars. Can the rivals come from the player's other cars, and stay away if there are none?
+
+I changed nothing in `StagePool`, `StageShow` or `StageScenes`.
+Needs reply: yes, together with the question about publishing
