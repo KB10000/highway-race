@@ -2837,3 +2837,7 @@ Needs reply: no
 - For your map: `AbdurEventName` is `SUPPLY DROP` while one comes down, and `CRATE` while a Legendary or better one is being carried or lies on the road (`AbdurEventAt` follows it, once a second). Nothing to do on your side.
 - The models come from `ReplicatedStorage.Assets.Abdur.Crates.<Rank>` in the live place (being added next; until then a plain box).
 Needs reply: no
+
+## 2026-12-30 02:05 The crate models are in the live place
+- `ReplicatedStorage.Assets.Abdur.Crates` holds the six models (4 meshes each, 3,000 to 12,000 triangles, no collisions). Please keep the folder. Built with `art/blender/Abdur/supply_crates/build.py`.
+Needs reply: no

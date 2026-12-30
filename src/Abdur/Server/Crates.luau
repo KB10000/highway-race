@@ -95,6 +95,15 @@ local function part(size: Vector3, offset: CFrame, color: Color3, material: Enum
 	return p
 end
 
+-- (Not a WeldConstraint: every machine measures that one for itself, from where it last saw the parts.)
+local function join(box: BasePart, other: BasePart): Weld
+	local weld = Instance.new("Weld")
+	weld.Part0, weld.Part1 = box, other
+	weld.C0 = box.CFrame:ToObjectSpace(other.CFrame)
+	weld.Parent = other
+	return weld
+end
+
 -- ReplicatedStorage.Assets.Abdur.Crates.<Rank>, made in Blender; a plain box until it is there.
 local function build(rank: string): (Model, BasePart)
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
@@ -119,9 +128,7 @@ local function build(rank: string): (Model, BasePart)
 			d.CanCollide, d.CanTouch, d.CanQuery, d.Massless = false, false, false, true
 			d.Anchored = d == box
 			if d ~= box then
-				local weld = Instance.new("WeldConstraint")
-				weld.Part0, weld.Part1 = box, d
-				weld.Parent = d
+				join(box, d)
 			end
 		end
 	end
@@ -147,9 +154,7 @@ local function parachute(box: BasePart, model: Model): Model
 	for _, p in chute:GetChildren() do
 		local sheet = p :: BasePart
 		sheet.CanCollide, sheet.CanTouch, sheet.CanQuery, sheet.Massless, sheet.Anchored = false, false, false, true, false
-		local weld = Instance.new("WeldConstraint")
-		weld.Part0, weld.Part1 = box, sheet
-		weld.Parent = sheet
+		join(box, sheet)
 	end
 	chute.Parent = model
 	return chute
@@ -194,12 +199,11 @@ local function take(crate: Crate, player: Player, car: Model, body: BasePart)
 	-- On the roof, where everybody sees it. (Not inside the car model: its size is read elsewhere.)
 	local frame, size = car:GetBoundingBox()
 	crate.model:ScaleTo(CARRIED_SCALE)
-	crate.model:PivotTo(body.CFrame.Rotation + (frame * CFrame.new(0, size.Y / 2 - 0.1, 0)).Position)
-	crate.box.Anchored = false
-	local weld = Instance.new("WeldConstraint")
+	local roof = body.CFrame:ToObjectSpace(frame * CFrame.new(0, size.Y / 2 - 0.1, 0)).Position
+	local weld = join(body, crate.box)
 	weld.Name = "Roof"
-	weld.Part0, weld.Part1 = body, crate.box
-	weld.Parent = crate.box
+	weld.C0 = CFrame.new(roof) * crate.box.PivotOffset:Inverse()
+	crate.box.Anchored = false
 	setState(crate, "Carried")
 	tell("Taken", crate, player)
 end

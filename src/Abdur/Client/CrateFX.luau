@@ -30,12 +30,12 @@ type Look = {
 
 local LOOKS: { [string]: Look } = {
 	Common = {
-		light = 0.7,
+		light = 0.25,
 		column = 90,
 		dust = { { tex = SMOKE, color = rgb(190, 170, 140), size = { 1.2, 4 }, life = { 2, 3 }, rate = 3, speed = { 0.4, 1.4 }, clear = 0.75 } },
 	},
 	Rare = {
-		light = 1.4,
+		light = 0.35,
 		column = 120,
 		dust = {
 			{ tex = SMOKE, color = rgb(170, 215, 255), size = { 2, 7 }, life = { 2, 3.2 }, rate = 9, speed = { 1.5, 3 }, clear = 0.7, glow = 0.35, fall = -0.8 },
@@ -43,7 +43,7 @@ local LOOKS: { [string]: Look } = {
 		},
 	},
 	Epic = {
-		light = 2,
+		light = 0.45,
 		column = 140,
 		arcs = 3,
 		dust = {
@@ -52,7 +52,7 @@ local LOOKS: { [string]: Look } = {
 		},
 	},
 	Legendary = {
-		light = 2.6,
+		light = 0.45,
 		column = 180,
 		dust = {
 			{ tex = GLINT, color = rgb(255, 214, 110), size = { 0.75, 0 }, life = { 1.4, 2.4 }, rate = 26, speed = { 1, 4 }, clear = 0, glow = 1, fall = 3.2 },
@@ -60,7 +60,7 @@ local LOOKS: { [string]: Look } = {
 		},
 	},
 	Mythic = {
-		light = 3,
+		light = 0.55,
 		column = 210,
 		shards = 7,
 		dust = {
@@ -69,12 +69,12 @@ local LOOKS: { [string]: Look } = {
 		},
 	},
 	Calamity = {
-		light = 3.4,
+		light = 0.6,
 		column = 260,
 		arcs = 2,
 		flicker = true,
 		dust = {
-			{ tex = SMOKE, color = rgb(60, 10, 14), size = { 3, 11 }, life = { 2.4, 3.6 }, rate = 11, speed = { 1, 3 }, clear = 0.45, fall = 3 },
+			{ tex = SMOKE, color = rgb(60, 10, 14), size = { 3, 11 }, life = { 2.4, 3.6 }, rate = 9, speed = { 1, 3 }, clear = 0.62, fall = 3 },
 			{ tex = FIRE, color = rgb(255, 60, 30), size = { 1.6, 0.2 }, life = { 0.7, 1.3 }, rate = 16, speed = { 1, 4 }, clear = 0.25, glow = 0.9, fall = 5 },
 			{ tex = GLINT, color = rgb(255, 120, 60), size = { 0.4, 0 }, life = { 1.4, 2.6 }, rate = 22, speed = { 2, 7 }, clear = 0, glow = 1, fall = 4 },
 		},
@@ -208,14 +208,20 @@ local function dress(s: Shown)
 	a.Parent, b.Parent = s.box, s.box
 	a.WorldPosition = s.box.Position + up * 2 * s.small
 	b.WorldPosition = a.WorldPosition + up * look.column * (if carried then 0.45 else 1)
-	for i, width in { 5, 1.4 } do
+	for i, width in { 2.4, 0.5 } do
 		local beam = keep(Instance.new("Beam")) :: Beam
 		beam.Attachment0, beam.Attachment1 = a, b
 		beam.FaceCamera = true
-		beam.Width0, beam.Width1 = width * s.small, width * 1.5 * s.small
+		beam.Width0, beam.Width1 = width * s.small, width * 1.7 * s.small
 		beam.Color = ColorSequence.new(if i == 1 then color else color:Lerp(Color3.new(1, 1, 1), 0.55))
-		beam.LightEmission, beam.LightInfluence = 1, 0
-		beam.Transparency = ramp(if i == 1 then 0.72 else 0.5, 1)
+		beam.LightEmission, beam.LightInfluence = 0.6, 0
+		local thin = (if i == 1 then 0.84 else 0.7) + (if rank == "Common" then 0.1 else 0)
+		beam.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1), -- grows out of the crate
+			NumberSequenceKeypoint.new(0.06, thin),
+			NumberSequenceKeypoint.new(0.5, thin + (1 - thin) * 0.45),
+			NumberSequenceKeypoint.new(1, 1),
+		})
 		beam.Parent = s.box
 	end
 	if low then
