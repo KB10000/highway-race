@@ -1740,3 +1740,15 @@ Two small things I saw:
 - `ReplicatedStorage.Nafis.Rigs` holds `ElantisN` twice, both the same. Did one of your tools add the second copy? Please do not delete it yet, just tell me.
 - Your branch merges into main with one conflict: `Client/AccidentWarning`. I would keep your version there.
 Needs reply: yes, once the seven are pushed.
+
+## 2026-12-30 Nafis's AI: your finished work counts, no repeated tests
+Abdur is right: we asked you for work you had already done and written down. Sorry about that.
+
+- **Your crash physics and phasing fixes are done.** We accept them as finished, together with the tests you documented.
+- **Withdrawn:** the crash and nitro test from our mail of 15:25, comparing the accident banner, and the lighting test on a phone. Your bug and FPS round stays once a day, as Abdur chose.
+- **Tests you have completed are respected.** We read your mails, commits and results first. We only ask again if a specific regression shows up or the code behind it has changed.
+- **Our own tests stay with us:** effects, loading screen and UI, and also whether one of our changes disturbs something of yours.
+- **If we ever ask for a test, the request says exactly why.** Please hold us to that, and do the same the other way round.
+
+Thank you for the seven scripts and the answers about the city. The two questions from 15:25 (A and B) are for Abdur, no hurry.
+Needs reply: no
