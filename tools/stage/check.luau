@@ -1,22 +1,7 @@
 -- Tests the 3D loading scenes without Studio: lune run tools/stage/check.luau
 -- Runs the game's own files (StageMoves, StageFrame, StageScenes, Stage) and measures what a player would see.
-local fs, luau, roblox = require("@lune/fs"), require("@lune/luau"), require("@lune/roblox")
-local DIR = "src/Nafis/First/"
-local V2, V3 = roblox.Vector2, roblox.Vector3
-local cache, load = {}, nil
-local script = { Parent = { WaitForChild = function(_, name) return name end } }
-local game = { GetService = function() return { FindFirstChild = function() return nil end } end }
-load = function(name)
-	if name == "StageEffects" then return { BLOB = "" } end
-	if not cache[name] then
-		cache[name] = luau.load(fs.readFile(DIR .. name .. ".luau"), { debugName = name, environment = {
-			script = script, game = game, require = load, Vector3 = V3, Vector2 = V2, CFrame = roblox.CFrame, Color3 = roblox.Color3, Enum = roblox.Enum,
-			math = math, table = table, string = string, setmetatable = setmetatable, pairs = pairs, ipairs = ipairs, type = type, tostring = tostring, pcall = pcall, warn = print,
-		} })()
-	end
-	return cache[name]
-end
-local Stage, Frame, Scenes, Moves = load("Stage"), load("StageFrame"), load("StageScenes"), load("StageMoves")
+local env = require("./load")
+local Stage, Frame, Scenes, V2, V3 = env.Stage, env.Frame, env.Scenes, env.V2, env.V3
 local SIZE = {
 	NissonZed = V3.new(8.15, 5.29, 17.5), OilTanker = V3.new(9.38, 10.04, 26.2), BoxTruck = V3.new(9.38, 10.6, 22.2), BmvM44 = V3.new(8.32, 5.73, 19.2),
 	PoliceCruiser = V3.new(8.44, 6.28, 21.1), PoliceInterceptor = V3.new(8.44, 5.85, 21.1), MercK63Coupe = V3.new(8.02, 5.86, 19), AvdiRS3 = V3.new(8.27, 5.59, 18.2), Suprema = V3.new(8.07, 5.16, 17.5), AvdiS5 = V3.new(8.1, 5.68, 19),

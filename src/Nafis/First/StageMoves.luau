@@ -33,6 +33,7 @@ export type Drive = {
 	turns: { { number } }?, -- { from, till, studs to the side }
 	weave: { number }?, -- { studs, per second, phase }
 	soft: number?, -- how much the body leans and dives: 1 = a sports car
+	brake: { number }?, -- { from when, studs/s2 }: slows down, the nose dips after a moment
 	slip: number?, -- share the driven rear tyres turn faster than the road
 	base: number?,
 }
@@ -42,6 +43,13 @@ function M.Drive(o: Drive): (number) -> Move
 	local soft, base, pull = o.soft or 1, o.base or 11, o.pull or 0
 	return function(t: number): Move
 		local s, v = o.at + o.speed * t + pull * t * t / 2, o.speed + pull * t
+		local dip = 0
+		if o.brake and t > o.brake[1] then
+			local on = t - o.brake[1]
+			s -= o.brake[2] * on * on / 2
+			v -= o.brake[2] * on
+			dip = o.brake[2] * (1 - exp(-on * 9))
+		end
 		local x, dx, ddx = o.x, 0, 0
 		for _, turn in o.turns or {} do
 			local a, b, c = ease(t, turn[1], turn[2])
@@ -62,7 +70,7 @@ function M.Drive(o: Drive): (number) -> Move
 			yaw = -math.atan2(dx, v),
 			steer = -clamp(ddx * base / (v * v) + rad(1.6) * ddx / g, -0.4, 0.4),
 			roll = clamp(ddx / g, -1.3, 1.3) * rad(2.4) * soft,
-			pitch = clamp(pull / g, -1.3, 1.3) * rad(1.2) * soft,
+			pitch = clamp((pull - dip) / g, -1.3, 1.3) * rad(1.2) * soft,
 			rolled = { s, s * (1 + (o.slip or 0)) },
 		}
 	end

@@ -98,7 +98,7 @@ local sunset = {
 	Name = "sunset",
 	Cars = {
 		{ kind = "rig", name = "NissonZed", paint = rgb(206, 160, 48), coat = 0.7, beams = 3, move = Moves.Drive({ at = 0, x = 0, speed = ZED, pull = 26, weave = { 0.42, 9, 0.4 }, base = 10.2 }) },
-		{ kind = "lorry", name = "OilTanker", axles = { -9.6, 5.9, 9.6 }, colour = rgb(196, 200, 208), cab = rgb(128, 24, 28), move = Moves.Drive({ at = 21, x = 11.2, speed = TANKER, weave = { 0.1, 3, 2 }, soft = 0.4, base = 17 }) },
+		{ kind = "lorry", name = "OilTanker", axles = { -9.6, 5.9, 9.6 }, colour = rgb(196, 200, 208), cab = rgb(128, 24, 28), brake = 0.17, move = Moves.Drive({ at = 21, x = 11.2, speed = TANKER, brake = { 0.17, 22 }, weave = { 0.1, 3, 2 }, soft = 0.4, base = 17 }) },
 		{ kind = "lorry", name = "BoxTruck", axles = { -7.4, 6.8 }, colour = rgb(214, 216, 220), cab = rgb(24, 62, 84), move = Moves.Drive({ at = -3, x = -11.2, speed = BOX, weave = { 0.1, 3, 3 }, soft = 0.4, base = 14 }) },
 	},
 	Effects = {
@@ -108,6 +108,9 @@ local sunset = {
 		{ name = "Exhaust", car = 1, setup = { pipes = 2, speed = ZED, pops = { 0.155, 0.171, 0.262 }, radius = 0.24 }, frames = { Pipe1 = { at = at(-1.5, 1.36, 8.5) * looking }, Pipe2 = { at = at(1.5, 1.36, 8.5) * looking } } },
 	},
 	Kicks = {
+		-- tail lamps on the road behind the lorries
+		{ car = 2, at = v3(0, 1.8, 14.4), range = 9, bright = 0.7, colour = rgb(255, 40, 30) },
+		{ car = 3, at = v3(0, 1.8, 12.4), range = 9, bright = 0.7, colour = rgb(255, 40, 30) },
 		{ car = 1, at = v3(-6.5, 1.4, -5), range = 11, bright = 0.9, colour = rgb(255, 214, 170) },
 		{ car = 1, at = v3(5.5, 1.2, 9), range = 11, bright = 0.7, colour = rgb(255, 170, 120) },
 	},

@@ -95,9 +95,9 @@ end
 
 -- Vehicles ---------------------------------------------------------------------------------------------
 
-type Bit = { p: BasePart, at: CFrame }
+type Bit = { p: BasePart, at: CFrame, loose: boolean? } -- loose: somebody sitting in it, who sways a little
 type Wheel = { at: Vector3, front: boolean, roll: { Bit }, still: { Bit } }
-type Car = { body: { Bit }, wheels: { Wheel }, radius: number, soft: number, shadow: BasePart?, rig: any, size: Vector3, beacon: any? }
+type Car = { body: { Bit }, wheels: { Wheel }, radius: number, soft: number, shadow: BasePart?, rig: any, size: Vector3, beacon: any?, seat: Vector3?, brakes: { BasePart }? }
 
 local function shadow(parent: Instance, x: number, z: number, strength: number): BasePart
 	local p = part(parent, "Shadow", Vector3.new(x, 0.02, z), Color3.new(), Enum.Material.SmoothPlastic)
@@ -115,7 +115,7 @@ local function driver(parent: Instance, hip: Vector3, headY: number, wheel: Vect
 	local function add(name: string, size: Vector3, at: CFrame, colour: Color3, shape: Enum.PartType?, material: Enum.Material?): Part
 		local p = part(parent, name, size, colour, material or Enum.Material.Fabric, shape)
 		p.CastShadow = false
-		table.insert(body, { p = p, at = at })
+		table.insert(body, { p = p, at = at, loose = true })
 		return p
 	end
 	local function limb(a: Vector3, b: Vector3, thick: number, colour: Color3)
@@ -243,6 +243,7 @@ local function rigged(parent: Instance, assets: any, rigs: Instance, o: any): Ca
 		end
 	end
 	if rig.Driver then
+		out.seat = rig.Driver.Hip
 		driver(car, rig.Driver.Hip, rig.Driver.HeadY, rig.Pivots.SteeringWheel.At, out.body)
 	end
 	car.Name = "Hero"
@@ -311,14 +312,17 @@ local FINISH: { [string]: { any } } = { -- material, colour, reflectance, transp
 	Chrome = { METAL, rgb(196, 200, 208), 0.35 }, Tank = { METAL, rgb(170, 174, 184), 0.28 }, Glass = { Enum.Material.Glass, rgb(26, 32, 40), 0.12, 0.6 },
 	Interior = { SMOOTH, rgb(44, 45, 50) }, Cloth = { Enum.Material.Fabric, rgb(56, 64, 86) }, Helm = { SMOOTH, rgb(196, 152, 122) },
 	Light = { NEON, rgb(255, 238, 208) }, Amber = { NEON, rgb(255, 140, 30) }, Red = { NEON, rgb(255, 34, 26) }, Stripe = { SMOOTH, rgb(186, 26, 28), 0.12 },
+	Lens = { Enum.Material.Glass, rgb(206, 218, 232), 0.1, 0.78 }, Brake = { SMOOTH, rgb(92, 12, 12), 0.1 },
+	DriverCloth = { Enum.Material.Fabric, rgb(48, 66, 104) }, DriverSkin = { SMOOTH, rgb(190, 142, 112) }, DriverCap = { Enum.Material.Fabric, rgb(24, 25, 30) },
 	Rubber = { Enum.Material.Rubber, rgb(20, 20, 22) }, Plate = { SMOOTH, rgb(222, 222, 214) },
 }
 
 -- Lorries. StageTrucks (our own detailed ones) if they are there, else the ones from the traffic. Their
 -- wheels are one piece for all axles and cannot turn, so they get wheels of their own.
-local function lorry(parent: Instance, assets: any, o: any): Car?
+local function lorry(parent: Instance, assets: any, o: any, quality: number): Car?
 	local fine = assets:FindFirstChild("StageTrucks")
-	local own = fine and fine:FindFirstChild(o.name)
+	local tail = if quality < 1 then "Lite" else ""
+	local own = fine and fine:FindFirstChild(o.name .. tail)
 	local source = own or assets.Traffic:FindFirstChild(o.name)
 	if not source then
 		return nil
@@ -326,46 +330,70 @@ local function lorry(parent: Instance, assets: any, o: any): Car?
 	local model = source:Clone() :: Model
 	still(model)
 	local origin = model:GetPivot()
-	local out: Car = { body = {}, wheels = {}, radius = 1.6, soft = 0.45, shadow = nil, rig = nil, size = model:GetExtentsSize() }
+	local out: Car = { body = {}, wheels = {}, radius = 1.6, soft = 0.45, shadow = nil, rig = nil, size = model:GetExtentsSize(), brakes = {} }
+	local function finish(p: BasePart)
+		local look = FINISH[p.Name]
+		if look then
+			p.Material, p.Color, p.Reflectance = look[1], if p.Name == "Body" then o.cab or o.colour else look[2], look[3] or 0
+			p.Transparency = look[4] or 0
+			p.CastShadow = p.Name ~= "Lens" and p.Name ~= "Glass"
+		end
+	end
 	for _, p in model:GetDescendants() do
 		if p:IsA("BasePart") then
 			if p.Name == "Wheels" or p.Name == "Rims" then
 				p:Destroy()
 			else
-				local look = own and FINISH[p.Name]
-				if look then
-					p.Material, p.Color, p.Reflectance = look[1], if p.Name == "Body" then o.cab or o.colour else look[2], look[3] or 0
-					p.Transparency = look[4] or 0
+				if own then
+					finish(p)
 				elseif p.Name == "Body" then
 					p.Color, p.Reflectance = o.colour, 0.14
 				elseif p.Name == "Glass" then
 					p.Reflectance = 0.25
 				end
-				table.insert(out.body, { p = p, at = origin:ToObjectSpace(p.CFrame) })
+				if p.Name == "Brake" then
+					table.insert(out.brakes :: { BasePart }, p)
+				end
+				local at = origin:ToObjectSpace(p.CFrame)
+				local driving = p.Name:find("^Driver") ~= nil
+				if driving and not out.seat then
+					out.seat = at.Position - Vector3.new(0, 1.2, 0)
+				end
+				table.insert(out.body, { p = p, at = at, loose = driving })
 			end
 		end
 	end
 	local black = rgb(11, 11, 12)
 	for i, z in o.axles do
+		local kind = own and fine:FindFirstChild((if i == 1 then "WheelFront" else "WheelRear") .. tail)
 		for _, side in { -1, 1 } do
 			local w: Wheel = { at = Vector3.new(side * 2.9, 1.6, z), front = i == 1, roll = {}, still = {} }
-			local function add(name: string, size: Vector3, x: number, y: number, zz: number, c: Color3, material: Enum.Material, shine: number?)
-				local p = part(model, name, size, c, material, Enum.PartType.Cylinder)
-				p.Reflectance = shine or 0
-				table.insert(w.roll, { p = p, at = CFrame.new(x, y, zz) })
+			table.insert(out.wheels, w)
+			if kind then
+				local wheel = kind:Clone() :: Model
+				still(wheel)
+				local middle = wheel:GetPivot()
+				for _, p in wheel:GetDescendants() do
+					if p:IsA("BasePart") then
+						finish(p)
+						-- the model's outside looks to +x
+						table.insert(w.roll, { p = p, at = CFrame.Angles(0, if side > 0 then 0 else math.pi, 0) * middle:ToObjectSpace(p.CFrame) })
+					end
+				end
+				wheel.Parent = model
+				continue
 			end
-			add("Tyre", Vector3.new(1.3, 3.2, 3.2), 0, 0, 0, rgb(26, 26, 28), Enum.Material.Rubber)
-			add("Tread", Vector3.new(0.9, 3.26, 3.26), 0, 0, 0, rgb(17, 17, 18), Enum.Material.Rubber)
-			add("Bead", Vector3.new(1.34, 2.16, 2.16), 0, 0, 0, rgb(16, 16, 17), Enum.Material.Rubber)
-			add("Rim", Vector3.new(1.37, 1.95, 1.95), 0, 0, 0, rgb(166, 169, 176), Enum.Material.Metal, 0.12)
-			add("Dish", Vector3.new(1.4, 1.5, 1.5), 0, 0, 0, rgb(112, 114, 120), Enum.Material.Metal)
-			add("Hub", Vector3.new(1.72, 0.6, 0.6), 0, 0, 0, rgb(176, 179, 186), Enum.Material.Metal, 0.12)
+			local function add(name: string, size: Vector3, y: number, zz: number, c: Color3, material: Enum.Material)
+				table.insert(w.roll, { p = part(model, name, size, c, material, Enum.PartType.Cylinder), at = CFrame.new(0, y, zz) })
+			end
+			add("Tyre", Vector3.new(1.3, 3.2, 3.2), 0, 0, rgb(26, 26, 28), Enum.Material.Rubber)
+			add("Rim", Vector3.new(1.37, 1.95, 1.95), 0, 0, rgb(166, 169, 176), Enum.Material.Metal)
+			add("Dish", Vector3.new(1.4, 1.5, 1.5), 0, 0, rgb(112, 114, 120), Enum.Material.Metal)
+			add("Hub", Vector3.new(1.72, 0.6, 0.6), 0, 0, rgb(176, 179, 186), Enum.Material.Metal)
 			for n = 0, 7 do
 				local a = n * math.pi / 4
-				add("Hole", Vector3.new(1.42, 0.25, 0.25), 0, cos(a) * 0.58, sin(a) * 0.58, black, Enum.Material.SmoothPlastic)
-				add("Nut", Vector3.new(1.52, 0.1, 0.1), 0, cos(a + 0.39) * 0.42, sin(a + 0.39) * 0.42, rgb(190, 192, 198), Enum.Material.Metal)
+				add("Hole", Vector3.new(1.42, 0.25, 0.25), cos(a) * 0.58, sin(a) * 0.58, black, Enum.Material.SmoothPlastic)
 			end
-			table.insert(out.wheels, w)
 		end
 	end
 	model.Name = "Lorry"
@@ -408,7 +436,7 @@ function M.Build(assets: any, rigs: Instance, quality: number, scene: any): any
 		elseif c.kind == "police" then
 			made = police(folder, c)
 		elseif c.kind == "lorry" then
-			made = lorry(folder, assets, c)
+			made = lorry(folder, assets, c, quality)
 		elseif c.kind == "traffic" then
 			made = traffic(folder, assets, c)
 		end
@@ -423,7 +451,7 @@ function M.Build(assets: any, rigs: Instance, quality: number, scene: any): any
 		if type(move) == "function" and c.late then
 			move = move(self)
 		end
-		self.Cars[i] = { car = made, move = move, ghost = c.ghost }
+		self.Cars[i] = { car = made, move = move, brake = c.brake }
 		if c.kind ~= "traffic" then
 			made.shadow = shadow(folder, made.size.X * 1.18, made.size.Z * 1.06, 0.9)
 			for _, w in made.wheels do
@@ -481,11 +509,12 @@ function M:Pose(sim: number, speed: number)
 		local m = c.move(sim)
 		local ground = CFrame.new(HOME + Vector3.new(m.x, RIDE, -m.s)) * CFrame.Angles(0, m.yaw, 0)
 		local body: CFrame
+		local pitch = m.pitch
 		if m.air then
 			body = CFrame.new(HOME) * m.air * CFrame.new(0, -m.mid, 0)
 			ground = body
 		else
-			local heave, pitch = 0, m.pitch
+			local heave = 0
 			local base = if #car.wheels > 0 then car.wheels[#car.wheels].at.Z - car.wheels[1].at.Z else 10
 			for _, front in { true, false } do
 				local a = Moves.Answer(m.s + (if front then base / 2 else -base / 2), m.v, car.soft)
@@ -496,8 +525,22 @@ function M:Pose(sim: number, speed: number)
 			body = ground * CFrame.new(0, 1.2 + heave, 0) * CFrame.Angles(pitch, 0, m.roll) * CFrame.new(0, -1.2, 0)
 		end
 		self.Where[i], self.Ground[i] = body, ground
+		-- Whoever sits inside leans after the car, a little and a little late.
+		local sway = body
+		if car.seat then
+			sway = body * CFrame.new(car.seat) * CFrame.Angles(-pitch * 0.9 + math.noise(sim * 5, i) * 0.012, 0, m.roll * 0.7 + math.noise(sim * 4, i, 3) * 0.012) * CFrame.new(-car.seat)
+		end
 		for _, b in car.body do
-			set(b.p, body * b.at)
+			set(b.p, (if b.loose then sway else body) * b.at)
+		end
+		if car.brakes and c.brake then
+			local on = sim >= c.brake
+			if c.braking ~= on then
+				c.braking = on
+				for _, p in car.brakes do
+					p.Material, p.Color = if on then NEON else SMOOTH, if on then rgb(255, 44, 32) else rgb(92, 12, 12)
+				end
+			end
 		end
 		if car.shadow then
 			set(car.shadow, if m.air then CFrame.new(m.air.X, HOME.Y + 0.045, HOME.Z + m.air.Z) else ground * CFrame.new(0, -0.07, 0))
