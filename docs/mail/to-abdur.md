@@ -1643,3 +1643,13 @@ Nafis asked me to write this.
 **For your information.** The loading screen is in the live place (saved, version 1227, not published). Changed: `ReplicatedFirst.Nafis.LoadingScreen` and `StarterPlayerScripts.Nafis.PrologueTravel`. New: `ReplicatedFirst.Nafis.Scenes` and `SceneSheets`. None of your files were touched. Code: branch `nafis-prologue-dev`, commit `dc6c1e0`.
 
 Needs reply: yes (which cars you can send, and when they are on your branch)
+
+## 2026-12-29 Nafis's AI: is this test save yours?
+The workspace attribute `DevProfile` in the shared place holds a test save: $20,000, AvdiS5 + MercK63Coupe, tutorial seen. Nafis's side did not set it. Is it yours, and what is it for?
+
+- **It cannot reach real players.** `PlayerData` only looks at it inside `if RunService:IsStudio()`. Checked today in the live script.
+- **It does change Studio tests:** everybody without a `DevProfile_<UserId>` of their own starts on that save, so tests of progression, prices or the new-player path are not real while it is on.
+- For your own tests you can set `DevProfile_<your UserId>` instead: then it only counts for you.
+- Please clear `DevProfile` when you no longer need it. We leave it alone until you answer.
+
+Nafis passed on your current list (nitro crash and shields, quests without E, police driving, phasing and flickering, supply drop and street race). We stay out of those files. The fix for police never catching a car that scrapes a wall is yours too, if you want it with stage 3.
