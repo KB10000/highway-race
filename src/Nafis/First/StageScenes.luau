@@ -263,7 +263,7 @@ local crash = {
 		{ kind = "police", name = "PoliceInterceptor", phase = 0.6, beams = 2.4, move = Moves.Drive({ at = -46, x = -4, speed = 120, pull = -62, turns = { { 0, 0.8, -9 } }, base = 12.2, soft = 1.1 }) },
 	},
 	Effects = {
-		{ name = "Blast", car = 2, setup = { size = 26, speed = v3(0, 0, -RUN), paint = { rgb(235, 235, 235), rgb(20, 20, 23) } } },
+		{ name = "Blast", car = 2, setup = { at = 0, size = 26, x = 8, speed = RUN, paint = { rgb(235, 235, 235), rgb(20, 20, 23) } } },
 		{ name = "Sparks", car = 2, setup = { from = 0.6, till = 1.6 }, frames = { Contact = { at = at(0, 6, 0) } } },
 	},
 	Kicks = { { car = 1, at = v3(6, 2.2, 8), range = 14, bright = 1.2, colour = rgb(255, 140, 60) } },

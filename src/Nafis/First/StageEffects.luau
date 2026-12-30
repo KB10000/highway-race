@@ -191,35 +191,6 @@ function Blast:Destroy()
 	self.p:Destroy()
 end
 
--- The studio's own explosion (WickedVFX): the same clock, 0 = the blast.
-local Signature = {}
-Signature.__index = Signature
-
-function Signature.new(setup: Setup): any
-	local ours = ReplicatedStorage:FindFirstChild("Nafis")
-	local code = ours and ours:FindFirstChild("WickedVFX")
-	if not code or not code:IsA("ModuleScript") then
-		return nil
-	end
-	local ok, boom = pcall(function()
-		local VFX = require(code) :: any
-		return VFX.Explosion({ at = setup.wreck(0).Position, floor = setup.floor, size = setup.size, seed = 7, speed = setup.speed, paint = setup.paint, wreck = setup.wreck })
-	end)
-	if not ok then
-		warn("[Loading] explosion: " .. tostring(boom))
-		return nil
-	end
-	return setmetatable({ boom = boom }, Signature)
-end
-
-function Signature:Pose(sim: number)
-	self.boom:Pose(sim)
-end
-
-function Signature:Destroy()
-	self.boom:Destroy()
-end
-
 local STAND_IN: { [string]: any } = { Spray = Spray, TyreSmoke = TyreSmoke, Exhaust = Exhaust, Blast = Blast }
 
 function M.new(name: string, parent: Instance, setup: Setup, quality: number): any
@@ -235,10 +206,6 @@ function M.new(name: string, parent: Instance, setup: Setup, quality: number): a
 			return made
 		end
 		warn(`[Loading] effect {name}: {made}`)
-	end
-	local signature = if name == "Blast" then Signature.new(setup) else nil
-	if signature then
-		return signature
 	end
 	local own = STAND_IN[name]
 	return own and own.new(parent, setup, quality)
