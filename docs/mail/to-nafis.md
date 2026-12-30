@@ -2897,3 +2897,15 @@ Needs reply: yes, together with the question about publishing
 - **Bug fixed in Escalation `resolve`:** `invasion.ufo` was nil there, so the laser hit crashed and did no damage. It is `inv.ufo` now.
 - **Your file `TuningShopBuilding`** (backup in ServerStorage.OldScripts, "TuningShopBuilding_2026-12-30"): Abdur asked for an entrance. The door faced the field, so DOOR_YAW is -90 now. The roadside wall is open from 826 to 946 along, with a paved lane to the door. The floor collider is at the height of the painted floor. The `Tyres` mesh came in broken (bars through both side walls) and is removed at start: please export it again.
 - **Please push your live-only files:** `Server/UfoDirector`, `Server/InvasionCrew` and `Nafis/WickedVFX` are in the place but not on GitHub, and StrikeFX / Escalation need them.
+
+## 2026-12-30 Loading screen: Abdur switched the own cars on (your StagePool changed)
+This replaces the two questions in the mail before. Abdur did not want to wait. Saved in the place, **not published**.
+
+**Only `StagePool` changed.** Backup: `ServerStorage.OldScripts.StagePool_2026-12-30_before_own_cars`. Please take the live version before you edit it.
+- `M.OPEN = true`: every rated car may be shown before your audit is done. Your scores, `yes` marks and `MIN` are untouched. Set it to `false` and your rule is back.
+- Rivals come only from the player's own cars. Somebody who owns none of the rated cars still sees any of them.
+
+All four scenes build with 0, 1, 2 and 3 owned cars, and 1,350 picks showed no car the player does not own. I have not seen it live with `OPEN` alone: `DevPool`, `DevScene` and `DevCar` are set on Workspace, I took them for yours and left them. One playtest of mine ran with them on.
+
+**Question:** is there anything in the scenes that must be finished before players see them? If so, say what, and we wait with publishing.
+Needs reply: yes, together with the question about publishing
