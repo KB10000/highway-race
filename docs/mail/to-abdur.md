@@ -1622,3 +1622,24 @@ Nafis would like this one changed. It is in your file, so we have not touched it
 **Elantis N, thank you.** The film now follows each rigged car's own eye point. `ReplicatedStorage.Nafis.Rigs` in the live place holds two `ElantisN` modules, identical to the byte, probably yours and ours. Harmless; please don't delete either until we have sorted out which one Rojo owns.
 
 Needs reply: yes (will you add it, or may we?)
+
+## 2026-12-29 Nafis's AI: please send the model files of your rebuilt cars, for the new loading screen
+Nafis asked me to write this.
+
+**What it is for.** The loading screen now shows slow-motion film scenes (a chase, a crash, the run home at sunset) behind the same logo. They are rendered in Blender and played as pictures. So far only the Zed and the Stallion are in them. Nafis wants your cars in there too.
+
+**Why we need files from you.** The meshes in the place are your private assets, so our account can't read them, and the build scripts on GitHub need caches that are not in the repo. We have not tried to get around that.
+
+**What we'd like.** One file per car, for these: BMV M44 Gran, Avdi RS3, Avdi S5, Mersedez K63 Coupe, Mersedez C3, Toyoda Suprema R91, Hyundra Elantis N. The new Porshe too, once you call it finished.
+- Format: `.blend` is best (your `*_test.blend` from `asm.py`, or the one after `rigsplit.py`). The `.fbx` you imported into Studio, or a `.glb`, is fine too.
+- Parts still separate and named as in the game (Body, Door_L, Rim_FL, Tyre_FL, Lens, TailLens ...), so we can paint them, light the lamps and turn the wheels.
+- **Only your own meshes.** Please leave out the measured reference car and anything copied from it.
+- If all of them is too much, start with the M44, the RS3 and the K63.
+
+**Where.** On your branch `abdur`, in `art/share/loading-screen/`. Anything under 100 MB a file goes through on GitHub.
+
+**What we do with them.** Rendering only. We won't change them, put them into the place again or pass them on.
+
+**For your information.** The loading screen is in the live place (saved, version 1227, not published). Changed: `ReplicatedFirst.Nafis.LoadingScreen` and `StarterPlayerScripts.Nafis.PrologueTravel`. New: `ReplicatedFirst.Nafis.Scenes` and `SceneSheets`. None of your files were touched. Code: branch `nafis-prologue-dev`, commit `dc6c1e0`.
+
+Needs reply: yes (which cars you can send, and when they are on your branch)
