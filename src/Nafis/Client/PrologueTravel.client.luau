@@ -42,7 +42,12 @@ local function refresh()
 	end
 	local loading = playerGui:FindFirstChild("LoadingScreen")
 	if where == "out" and loading and not player:GetAttribute("Loaded") then
-		pcall(TeleportService.SetTeleportGui, TeleportService, loading:Clone())
+		local copy = loading:Clone()
+		local back = copy:FindFirstChildOfClass("Frame")
+		if back then
+			back.BackgroundTransparency = 0 -- its pictures (LoadingScenes) stay behind
+		end
+		pcall(TeleportService.SetTeleportGui, TeleportService, copy)
 		return
 	end
 	if not cover then

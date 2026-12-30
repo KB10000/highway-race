@@ -57,6 +57,10 @@ task.spawn(function()
 	answered = true
 end)
 
+-- The film-like scenes behind the words (Scenes.luau, 2026-12-29). false = the drawn road and coupe that were
+-- here before; they also stand in when the pictures do not arrive.
+local CINEMATIC = true
+
 local SKY_TOP = Color3.fromRGB(34, 18, 52)
 local SKY_BOTTOM = Color3.fromRGB(8, 8, 16)
 local ACCENT_A = Color3.fromRGB(255, 90, 46) -- the menu's PLAY gradient
@@ -555,11 +559,52 @@ minText(skip, 12)
 
 gui.Parent = player:WaitForChild("PlayerGui")
 
+-- Behind the words: the scenes, as soon as the first one is in. Until then it is simply dark.
+local scenes: any = nil
+local drawn = true
+local function showDrawn(on: boolean)
+	drawn = on
+	glow.Visible, road.Visible, car.Visible = on, on, on
+	for _, layer in layers do
+		layer.holder.Visible = on
+	end
+	for _, streak in streaks do
+		streak.f.Visible = on
+	end
+end
+if CINEMATIC then
+	local ok, Scenes = pcall(function()
+		return require(script.Parent:WaitForChild("Scenes", 5)) :: any
+	end)
+	if ok and Scenes then
+		showDrawn(false)
+		local on = false
+		scenes = Scenes.Play(player:WaitForChild("PlayerGui"), gui.DisplayOrder, COMPACT, function()
+			on = true
+			showDrawn(false)
+			back.BackgroundTransparency = 1
+		end)
+		task.delay(7, function() -- a slow connection: better the drawn road than nothing
+			if not on and gui.Parent then
+				showDrawn(true)
+			end
+		end)
+	end
+end
+
 -- Animation ----------------------------------------------------------------------------
 
 local scroll = 0
 local animation = RunService.RenderStepped:Connect(function(dt)
 	scroll += dt
+	logoBottom.face.Offset = Vector2.new(math.sin(scroll * 0.8) * 0.15, 0)
+	-- One glint every four seconds, HIGHWAY just after UNTITLED.
+	local sweep = scroll % 4
+	logoTop.glint.Offset = Vector2.new(-0.8 + math.clamp((sweep - 1) / 0.9, 0, 1) * 1.6, 0)
+	logoBottom.glint.Offset = Vector2.new(-0.8 + math.clamp((sweep - 1.35) / 0.9, 0, 1) * 1.6, 0)
+	if not drawn then
+		return
+	end
 	for _, layer in layers do
 		local x = -((scroll * layer.speed) % 1)
 		layer.holder.Position = UDim2.fromScale(x, layer.holder.Position.Y.Scale)
@@ -586,11 +631,6 @@ local animation = RunService.RenderStepped:Connect(function(dt)
 	flame.Size = at(16 + 24 * math.abs(math.noise(scroll * 11, 3)), 7)
 	flame.Position = at(-2 - flame.Size.X.Scale * CAR_W, 97)
 	glowFade.Offset = Vector2.new(0, math.sin(scroll * 0.5) * 0.04)
-	logoBottom.face.Offset = Vector2.new(math.sin(scroll * 0.8) * 0.15, 0)
-	-- One glint every four seconds, HIGHWAY just after UNTITLED.
-	local sweep = scroll % 4
-	logoTop.glint.Offset = Vector2.new(-0.8 + math.clamp((sweep - 1) / 0.9, 0, 1) * 1.6, 0)
-	logoBottom.glint.Offset = Vector2.new(-0.8 + math.clamp((sweep - 1.35) / 0.9, 0, 1) * 1.6, 0)
 end)
 
 -- Windows twinkle now and then.
@@ -785,10 +825,16 @@ task.wait(0.35)
 while not answered do
 	task.wait()
 end
+if scenes then
+	scenes.Dark(0.4)
+end
 -- Hand over to the menu: everything fades out together.
 player:SetAttribute("Loaded", true)
 local fade = TweenInfo.new(0.7, Enum.EasingStyle.Sine)
 TweenService:Create(back, fade, { BackgroundTransparency = 1 }):Play()
+if scenes then
+	task.spawn(scenes.Lift, 0.7)
+end
 for _, d in back:GetDescendants() do
 	if d:IsA("TextLabel") or d:IsA("TextButton") then
 		TweenService:Create(d, fade, { TextTransparency = 1, BackgroundTransparency = 1 }):Play()
