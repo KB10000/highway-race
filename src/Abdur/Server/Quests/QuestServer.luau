@@ -708,6 +708,10 @@ local function accept(player: Player, id: string)
 		note(player, "Finish your delivery job first", "Bad")
 		return
 	end
+	if player:GetAttribute("AbdurRace") then
+		note(player, "Finish the race first", "Bad")
+		return
+	end
 	if now < session.cooldownUntil then
 		note(player, `Next mission in {math.ceil(session.cooldownUntil - now)} s`, "Bad")
 		return

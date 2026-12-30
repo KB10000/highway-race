@@ -204,11 +204,13 @@ local function take(crate: Crate, player: Player, car: Model, body: BasePart)
 	weld.Name = "Roof"
 	weld.C0 = CFrame.new(roof) * crate.box.PivotOffset:Inverse()
 	crate.box.Anchored = false
+	player:SetAttribute("AbdurCrate", true) -- no safe zone while you have it (Server/Police)
 	setState(crate, "Carried")
 	tell("Taken", crate, player)
 end
 
-local function letGo(crate: Crate)
+local function letGo(crate: Crate, player: Player)
+	player:SetAttribute("AbdurCrate", nil)
 	crate.box.Anchored = true
 	local weld = crate.box:FindFirstChild("Roof")
 	if weld then
@@ -221,7 +223,7 @@ local function lose(crate: Crate)
 	crate.carrier = nil
 	crate.lostBy, crate.lostAt = player.UserId, os.clock()
 	crate.endsAt = os.clock() + CrateMath.DropLife
-	letGo(crate)
+	letGo(crate, player)
 	standOn(crate, crate.at)
 	setState(crate, "Road")
 	tell("Dropped", crate, player)
@@ -230,7 +232,7 @@ end
 local function open(crate: Crate)
 	local player = crate.carrier :: Player
 	crate.carrier = nil
-	letGo(crate)
+	letGo(crate, player)
 	setState(crate, "Open")
 	forget(crate)
 	Contract.GrantBoxKeys(player, crate.key, 1)

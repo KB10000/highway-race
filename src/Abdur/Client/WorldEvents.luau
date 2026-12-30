@@ -92,6 +92,10 @@ function WorldEvents.Start()
 		return { model = model, foot = foot }
 	end
 
+	local groundOnly = RaycastParams.new()
+	groundOnly.CollisionGroup = "CarChassis" -- the road, never a car that stands on it
+	groundOnly.RespectCanCollide = true
+
 	-- The ground at the kerb; behind the fence or a little further along when something stands there.
 	local function footAt(at: Vector3, way: Vector3, side: number): CFrame
 		local best = at
@@ -100,7 +104,7 @@ function WorldEvents.Start()
 			local step = i // 2
 			local along = 5 * math.ceil(step / 2) * (if step % 2 == 0 then 1 else -1)
 			local spot = at + right * (side + math.sign(side) * 2.6 * (i % 2)) + way * along
-			local hit = workspace:Raycast(spot + Vector3.new(0, 5, 0), Vector3.new(0, -14, 0))
+			local hit = workspace:Raycast(spot + Vector3.new(0, 5, 0), Vector3.new(0, -14, 0), groundOnly)
 			local ground = if hit then hit.Position else spot
 			local taken = false
 			for _, near in workspace:GetPartBoundsInBox(CFrame.new(ground + Vector3.new(0, 7.5, 0)), Vector3.new(3, 12, 3)) do
@@ -139,7 +143,7 @@ function WorldEvents.Start()
 		end
 		-- The line on the road, laid on what is really there.
 		local line = Instance.new("Model")
-		local hit = workspace:Raycast(at + Vector3.new(0, 4, 0), Vector3.new(0, -12, 0))
+		local hit = workspace:Raycast(at + Vector3.new(0, 4, 0), Vector3.new(0, -12, 0), groundOnly)
 		if (at - workspace.CurrentCamera.CFrame.Position).Magnitude > 450 then
 			farAt = at
 			far = function()
@@ -201,7 +205,7 @@ function WorldEvents.Start()
 		if data.what == "Land" then
 			say(`{word} crate coming down, marked on your map`, 7)
 		elseif data.what == "Taken" then
-			say(if data.mine then `You have the {word} crate. Lose the police to open it` else `{who} took {a} {word} crate`, 6)
+			say(if data.mine then `You have the {word} crate. Lose the police to open it, safe zones don't count` else `{who} took {a} {word} crate`, 6)
 			if data.mine then
 				UiKit.PlaySound("Confirm")
 			end

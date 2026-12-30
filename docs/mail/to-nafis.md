@@ -2869,3 +2869,9 @@ Publishing sends the whole place, so your new loading screen (saved since versio
 3. Is anything else of yours in the place that must not go live yet?
 
 Needs reply: yes, nothing is published until then
+
+## 2026-12-30 12:46 Bug hunt: fixes after four play-tests
+- Fixed on our side: police cars no longer appear inside a building (`CityPursuit` checks for room); a walker against the bumper no longer holds a slow car (people are in the `CarChassis` group); no safe zone while a supply crate is on the roof (player attribute `AbdurCrate`); no mission or delivery job during a street race, and driving off for 15 s leaves the race; a car wrecked by nitro can be touched again afterwards.
+- For your `MapGui`, when you have time: on the way to a mission's drop-off the minimap still says "Van". No hurry.
+- The highway tuning shop (`TuningShopBuilding`, along 900) stands behind a closed barrier and cannot be driven to. We have changed nothing there and are asking on our side whether it is still wanted.
+Needs reply: no

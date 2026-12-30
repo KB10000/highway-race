@@ -768,7 +768,7 @@ function QuestClient.Start()
 				set.hint.Size = UDim2.new(1, -24, 1, -hintY - 58)
 				set.hint.Text = if scenario
 					then scenario.hint
-					elseif card.kind == "Race" then "Beat a rival through the checkpoints. Coming in an update."
+					elseif card.kind == "Race" then "One starts in the city every few minutes. Look for it on your map."
 					else "Timed runs across town. Coming in an update."
 			end
 			if scenario then
@@ -1322,6 +1322,10 @@ function QuestClient.Start()
 			fillBoard()
 			fillStatus()
 			if b == true then
+				if ending then -- the last result gives way to the board
+					ending:Destroy()
+					ending = nil
+				end
 				panel.Visible = true
 			end
 		elseif kind == "Mission" then

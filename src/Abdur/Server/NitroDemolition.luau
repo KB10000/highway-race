@@ -86,10 +86,10 @@ function NitroDemolition.Demolish(player: Player, body: BasePart, target: Model)
 	target:SetAttribute("BlastSource", player.UserId)
 	pcall(Contract.WreckCar, target, impact)
 	-- Ghost it for the player's car: road-only collisions, invisible to look-ahead checks.
-	local groups: { [BasePart]: { group: string, query: boolean } } = {}
+	local groups: { [BasePart]: { group: string, query: boolean, touch: boolean } } = {}
 	for _, part in target:GetDescendants() do
 		if part:IsA("BasePart") then
-			groups[part] = { group = part.CollisionGroup, query = part.CanQuery }
+			groups[part] = { group = part.CollisionGroup, query = part.CanQuery, touch = part.CanTouch }
 			part.CollisionGroup = CHASSIS_GROUP
 			part.CanQuery = false
 			part.CanTouch = false
@@ -100,6 +100,7 @@ function NitroDemolition.Demolish(player: Player, body: BasePart, target: Model)
 			if part.Parent then
 				part.CollisionGroup = was.group
 				part.CanQuery = was.query
+				part.CanTouch = was.touch
 			end
 		end
 	end)

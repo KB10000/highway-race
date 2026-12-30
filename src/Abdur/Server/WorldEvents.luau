@@ -374,7 +374,8 @@ local function streetRace(start: Vector3, facing: Vector3)
 			if racer.player then
 				local _, own = carOf(racer.player)
 				body = own
-				racer.gone = if own then 0 else racer.gone + sinceTick
+				-- (Driving off for good counts as leaving, or the race would hold the server up.)
+				racer.gone = if own and racer.left < gap * 2 then 0 else racer.gone + sinceTick
 				if racer.gone >= 15 or not racer.player.Parent then
 					racer.gone = 15
 					open -= 1

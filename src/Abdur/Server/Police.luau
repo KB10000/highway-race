@@ -2719,7 +2719,8 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 	end
 	chase.noCarTime = 0
 	-- Safe havens (spawn lobbies, Nafis's SafeZones): the HUD shows a SAFE ZONE pill.
-	local safe = SafeZones.IsSafe(body.Position)
+	-- Not with a supply crate on the roof: parking in one would open it in seconds.
+	local safe = SafeZones.IsSafe(body.Position) and not player:GetAttribute("AbdurCrate")
 	if player:GetAttribute(Names.Attributes.InSafeZone) ~= safe then
 		player:SetAttribute(Names.Attributes.InSafeZone, safe)
 	end

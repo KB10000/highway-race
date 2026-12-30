@@ -302,6 +302,10 @@ local function startJob(player: Player, offerIndex: any)
 		note(player, if Police.GetStars(player) > 0 then "Lose the cops first" else "Finish your mission first")
 		return
 	end
+	if player:GetAttribute("AbdurRace") then
+		note(player, "Finish the race first")
+		return
+	end
 	local at = playerPos(player)
 	local board = boardWorld[p.board]
 	if not at or not board or flatDist(at, board.X, board.Z) > BOARD_REACH then

@@ -200,6 +200,12 @@ function CityPursuit.HasRoom(frame: CFrame, size: Vector3): boolean
 	return true
 end
 
+-- Room for a cruiser at this road spot? (Bug hunt 2026-12-30: two stood inside an office block.)
+local CRUISER = Vector3.new(8, 3, 20)
+local function clearSpot(ground: Vector3, facing: Vector3): boolean
+	return CityPursuit.HasRoom(CFrame.lookAt(ground, ground + facing * FLAT), CRUISER)
+end
+
 -- The fastest `model` may go now on the way RouteAim gave it (braking in time for the bends).
 function CityPursuit.BendSpeed(model: Model, position: Vector3, speed: number): number
 	local plan = plans[model]
@@ -425,7 +431,7 @@ function CityPursuit.SpawnPoint(playerBody: BasePart, outOfSight: boolean?): (Ve
 		local ground = point and groundAt(point, position.Y)
 		if ground and facing and heading.Magnitude > 0.1 and math.abs(ground.Y - position.Y) < 40 then
 			local offset = (ground - position) * FLAT
-			if offset.Magnitude > 1 and offset.Unit:Dot(heading.Unit) < -0.35 then
+			if offset.Magnitude > 1 and offset.Unit:Dot(heading.Unit) < -0.35 and clearSpot(ground, facing) then
 				return ground, facing
 			end
 		end
@@ -436,7 +442,7 @@ function CityPursuit.SpawnPoint(playerBody: BasePart, outOfSight: boolean?): (Ve
 			local point, facing = PursuitGraph.SpawnPoint(position, band[1], band[2])
 			if point and facing then
 				local ground = groundAt(point, position.Y)
-				if ground and math.abs(ground.Y - position.Y) < 40 then
+				if ground and math.abs(ground.Y - position.Y) < 40 and clearSpot(ground, facing) then
 					return ground, facing
 				end
 			end
@@ -480,7 +486,7 @@ function CityPursuit.HiddenSpawn(playerBody: BasePart, min: number, max: number)
 			local eye = position + Vector3.new(0, 3, 0)
 			local hit = workspace:Raycast(eye, ground + Vector3.new(0, 4, 0) - eye, params)
 			local size = if hit then hit.Instance.Size else Vector3.zero
-			if away >= min and away <= max and math.max(size.X, size.Y, size.Z) >= 14 then
+			if away >= min and away <= max and math.max(size.X, size.Y, size.Z) >= 14 and clearSpot(ground, facing) then
 				return ground, facing
 			end
 		end

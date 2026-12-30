@@ -320,8 +320,12 @@ function CrateFX.ShowKey(id: string, rank: string, body: BasePart)
 		local t = os.clock() - started
 		if t > 4 or not body.Parent then
 			running:Disconnect()
+			local model = parts[1]:FindFirstAncestorOfClass("Model")
 			for _, p in parts do
 				p:Destroy()
+			end
+			if model then
+				model:Destroy()
 			end
 			return
 		end

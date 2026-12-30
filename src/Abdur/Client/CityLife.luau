@@ -452,6 +452,12 @@ local function spawnPed(near: Vector3, door: Attachment?)
 	end
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	model:SetAttribute("Owner", Names.Owner)
+	-- Solid to the ground only: a walker against the bumper held a slow car still.
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.CollisionGroup = "CarChassis" -- Shared/CollisionGroups
+		end
+	end
 	Townsfolk.Style(model, Quality.Get().low, nil)
 	local a, b = cornerPosition(start), cornerPosition(target)
 	if door and not StreetNet.ClearWalk(door.WorldPosition, b) then
