@@ -14,6 +14,7 @@ type Frames = { [string]: CFrame }
 
 local M = {}
 M.BLOB = BLOB
+M.SOFT = BLOB -- a white one (glow.png) once it is uploaded: this one is black and stays invisible as light
 M.UNDER = BLOB -- until brand/LoadingScreen/stage/tex/under.png is uploaded
 
 local function seq(...: number): NumberSequence

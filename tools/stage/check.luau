@@ -12,7 +12,7 @@ local function fail(text) bad += 1 print("  FAIL " .. text) end
 for _, scene in Scenes do
 	print("== " .. scene.Name)
 	local stage = setmetatable({ Cars = {} }, Stage)
-	for i, c in scene.Cars do stage.Cars[i] = { move = if c.late then c.move(stage) else c.move, name = c.name, size = SIZE[c.name] } end
+	for i, c in scene.Cars do stage.Cars[i] = { move = if c.late then c.move(stage) else c.move, name = c.name, size = SIZE[c.name], car = { size = SIZE[c.name] } } end
 	local from, till = math.huge, -math.huge
 	for _, s in scene.Shots do from, till = math.min(from, s.sim), math.max(till, s.sim + s.length * Stage.SLOW) end
 	-- wheels against road
@@ -51,16 +51,14 @@ for _, scene in Scenes do
 				for _, lean in { V2.zero, V2.new(1, 1), V2.new(-1, -1), V2.new(1, -1), V2.new(-1, 1) } do
 					local cf
 					cf, fov = stage:View(shot, t, sim, lean, screen)
-					local eye, points = stage:Eye(shot, Stage.Path(shot, t), lean, t)
-					local m = stage.Cars[shot.on].move(sim)
-					local base = Stage.HOME + (if m.air then V3.new(m.air.X, 0, m.air.Z) else V3.new(if shot.steady then stage.Cars[shot.on].move(0).x else m.x, 0, -m.s))
+					local _, points = stage:Eye(shot, t, sim, lean)
 					local tall = math.tan(math.rad(fov) / 2)
-					for q, p in points do points[q] = base + p end
 					local x, y, w, h = Frame.Box(cf.Position, cf - cf.Position, points, tall, tall * screen.X / screen.Y)
 					local top, low = (1 - (y + h)) / 2, (1 - (y - h)) / 2
 					worst = math.max(worst, free.y0 - top, low - free.y1, free.x0 - (x - w + 1) / 2, (x + w + 1) / 2 - free.x1)
 					small = math.min(small, math.max(w / (free.x1 - free.x0), h / (free.y1 - free.y0)))
-					for _, c in stage.Cars do
+					for q, c in stage.Cars do
+						if q == shot.under then continue end
 						local a = c.move(sim)
 						local middle = if a.air then Stage.HOME + a.air.Position else Stage.HOME + V3.new(a.x, c.size.Y / 2, -a.s)
 						local d = cf.Position - middle

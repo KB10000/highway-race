@@ -6,12 +6,14 @@
 local ContentProvider = game:GetService("ContentProvider")
 local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local Driver = require(script.Parent:WaitForChild("StageDriver")) :: any
 local Stage = require(script.Parent:WaitForChild("Stage")) :: any
 local Scenes = require(script.Parent:WaitForChild("StageScenes")) :: any
 
@@ -119,6 +121,11 @@ function M.Play(playerGui: Instance, order: number, light: boolean, ready: () ->
 	end
 	shade(90, { key(0, 0.5), key(0.14, 0.46), key(0.36, 0.52), key(0.47, 1), key(0.8, 1), key(0.86, 0.4), key(1, 0.15) })
 	shade(0, { key(0, 0.7), key(0.16, 1), key(0.84, 1), key(1, 0.7) })
+	-- A soft dark patch behind the title. It only comes up while something bright drives through there.
+	local back = Instance.new("ImageLabel")
+	back.Name, back.BackgroundTransparency, back.Image, back.ImageTransparency = "TitleShade", 1, "rbxassetid://135146667687631", 1
+	back.AnchorPoint, back.Position, back.Size, back.ZIndex, back.Parent = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.3), UDim2.fromScale(0.8, 0.62), 2, gui
+	local shaded = 0
 	local black = full("Black", 5)
 	black.BackgroundColor3 = Color3.new()
 
@@ -189,7 +196,8 @@ function M.Play(playerGui: Instance, order: number, light: boolean, ready: () ->
 
 	-- Builds chapter `n` and waits for its models and pictures. Nothing pops in.
 	local function make(assets: any, rigs: Instance, n: number): any
-		local made = Stage.Build(assets, rigs, if light then 0.5 else 1, Scenes[n])
+		-- the player drives; without an avatar in time somebody in a helmet does
+		local made = Stage.Build(assets, rigs, if light then 0.5 else 1, Scenes[n], Driver.Fetch(Players.LocalPlayer, 3))
 		if not made then
 			return nil
 		end
@@ -275,6 +283,8 @@ function M.Play(playerGui: Instance, order: number, light: boolean, ready: () ->
 		local camera = Workspace.CurrentCamera
 		local at, fov = stage:View(s, t, sim, lean, camera.ViewportSize)
 		camera.CameraType, camera.CFrame, camera.FieldOfView = Enum.CameraType.Scriptable, at, fov
+		shaded += (0.25 + 0.5 * stage:Behind(at, fov, camera.ViewportSize, sim) - shaded) * math.min(dt * 2.5, 1)
+		back.ImageTransparency = 1 - shaded
 		-- The dark between the shots.
 		local veil = if speed >= 1 then 1 else 1 - smooth(since / FADE)
 		veil = math.max(veil, smooth((t - (s.length - FADE)) / FADE))
@@ -336,7 +346,7 @@ function M.Play(playerGui: Instance, order: number, light: boolean, ready: () ->
 			if not mine or not rigs then
 				return
 			end
-			for _, name in { "Vehicles", "Traffic", "HighwayHD", "Highway", "Skyline", "City", "ZedCoat" } do
+			for _, name in { "Vehicles", "Traffic", "HighwayHD", "Highway", "Skyline", "City", "Roadside", "ZedCoat" } do
 				mine:WaitForChild(name, 10)
 			end
 			if not game:IsLoaded() then

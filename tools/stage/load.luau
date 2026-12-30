@@ -6,7 +6,7 @@ local cache, load = {}, nil
 local script = { Parent = { WaitForChild = function(_, name) return name end } }
 local game = { GetService = function() return { FindFirstChild = function() return nil end } end }
 load = function(name)
-	if name == "StageEffects" then return { BLOB = "" } end
+	if name == "StageEffects" or name == "StageDriver" then return { BLOB = "" } end
 	if not cache[name] then
 		cache[name] = luau.load(fs.readFile(DIR .. name .. ".luau"), { debugName = name, environment = {
 			script = script, game = game, require = load, Vector3 = V3, Vector2 = V2, CFrame = roblox.CFrame, Color3 = roblox.Color3, Enum = roblox.Enum,

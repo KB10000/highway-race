@@ -82,6 +82,14 @@ function Kit.Lamp(at: Instance, colour: Color3, range: number, bright: number, a
 	return l
 end
 
+-- A soft patch of light lying on the road.
+function Kit.Glow(folder: Instance, cf: CFrame, x: number, z: number, colour: Color3, clear: number)
+	local p = part(folder, "Glow", Vector3.new(x, 0.02, z), colour, Enum.Material.SmoothPlastic)
+	p.Transparency, p.CastShadow, p.CFrame = 1, false, cf
+	local d = Instance.new("Decal")
+	d.Face, d.Texture, d.Transparency, d.Color3, d.Parent = Enum.NormalId.Top, Effects.SOFT, clear, colour, p
+end
+
 -- Lit windows: the city's towers carry their windows as one mesh of panes.
 function Kit.Windows(model: Model?, colour: Color3)
 	local w = model and model:FindFirstChild("CityWindows", true)

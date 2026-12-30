@@ -47,6 +47,15 @@ local function highway(folder: Instance, assets: any, kit: any, o: any)
 			end
 		end
 	end
+	for _, z in { -235, 215 } do
+		kit.Copy(folder, assets.Roadside:FindFirstChild("Overpass"), kit.At(0, 0, z))
+	end
+	kit.Copy(folder, assets.City:FindFirstChild("BridgeTower"), kit.At(0, -26, -620))
+	for i = -4, 3 do
+		for _, side in { -1, 1 } do -- each lamp's long reflection on the road
+			kit.Glow(folder, kit.At(side * 27, 0.06, i * o.gap + (if side > 0 then o.gap / 2 else 0) - 60), 9, 34, o.light, 0.8)
+		end
+	end
 	local ground = kit.Part(folder, "Ground", v3(2040, 4, 2040), o.ground, Enum.Material.SmoothPlastic)
 	ground.CFrame, ground.CastShadow = kit.At(0, -26, 0), false
 end
@@ -56,6 +65,10 @@ local function skyline(folder: Instance, assets: any, kit: any, count: number, s
 	local plain, city = { "Slab", "Twist", "Drum", "Spire", "Needle", "Obelisk" }, { "GlassTower", "ArtDecoTower", "Tenement", "ArtDecoTower" }
 	for i = 1, count do
 		local side = if i % 2 == 0 then 1 else -1
+		if i % 4 == 0 then
+			local red = kit.Part(folder, "Warning", v3(3, 3, 3), rgb(255, 40, 34), Enum.Material.Neon, Enum.PartType.Ball)
+			red.CastShadow, red.CFrame = false, kit.At(side * r:NextNumber(near, far), r:NextNumber(150, 330), -900 + (i / count) * 1500)
+		end
 		local z = -960 + (i / count) * 1900
 		local lift = kit.At(side * r:NextNumber(near, far), -26, z, math.pi / 2 * r:NextInteger(0, 3) + r:NextNumber(-0.2, 0.2))
 		if lit and i % 3 ~= 0 then -- towers of the city, their windows lit
@@ -97,15 +110,15 @@ local ZED, TANKER, BOX = 197, 108, 116
 local sunset = {
 	Name = "sunset",
 	Cars = {
-		{ kind = "rig", name = "NissonZed", paint = rgb(206, 160, 48), coat = 0.7, beams = 3, move = Moves.Drive({ at = 0, x = 0, speed = ZED, pull = 26, weave = { 0.42, 9, 0.4 }, base = 10.2 }) },
-		{ kind = "lorry", name = "OilTanker", axles = { -9.6, 5.9, 9.6 }, colour = rgb(196, 200, 208), cab = rgb(128, 24, 28), brake = 0.17, move = Moves.Drive({ at = 21, x = 11.2, speed = TANKER, brake = { 0.17, 22 }, weave = { 0.1, 3, 2 }, soft = 0.4, base = 17 }) },
-		{ kind = "lorry", name = "BoxTruck", axles = { -7.4, 6.8 }, colour = rgb(214, 216, 220), cab = rgb(24, 62, 84), move = Moves.Drive({ at = -3, x = -11.2, speed = BOX, weave = { 0.1, 3, 3 }, soft = 0.4, base = 14 }) },
+		{ kind = "rig", name = "NissonZed", paint = rgb(206, 160, 48), coat = 0.7, beams = 3, move = Moves.Drive({ at = 0, x = 0, speed = ZED, pull = 26, weave = { 0.3, 9, 0.4 }, base = 10.2 }) },
+		{ kind = "lorry", name = "OilTanker", axles = { -9.6, 5.9, 9.6 }, colour = rgb(196, 200, 208), cab = rgb(128, 24, 28), brake = 0.17, move = Moves.Drive({ at = 13, x = 11.3, speed = TANKER, turns = { { -0.1, 0.45, -1.5 } }, brake = { 0.17, 22 }, weave = { 0.1, 3, 2 }, soft = 0.4, base = 17 }) },
+		{ kind = "lorry", name = "BoxTruck", axles = { -7.4, 6.8 }, colour = rgb(214, 216, 220), cab = rgb(24, 62, 84), move = Moves.Drive({ at = 6, x = -11.4, speed = BOX, turns = { { -0.1, 0.45, 1.6 } }, weave = { 0.1, 3, 3 }, soft = 0.4, base = 14 }) },
 	},
 	Effects = {
 		spray(1, ZED, 3.1, 6.5, 0.9),
 		spray(2, TANKER, 2.9, 11.2, 1.2),
 		spray(3, BOX, 2.9, 8.4, 1.1),
-		{ name = "Exhaust", car = 1, setup = { pipes = 2, speed = ZED, pops = { 0.155, 0.171, 0.262 }, radius = 0.24 }, frames = { Pipe1 = { at = at(-1.5, 1.36, 8.5) * looking }, Pipe2 = { at = at(1.5, 1.36, 8.5) * looking } } },
+		{ name = "Exhaust", car = 1, setup = { pipes = 2, speed = ZED, pops = { 0.155, 0.171, 0.262 }, radius = 0.26 }, frames = { Pipe1 = { at = at(-1.676, 1.112, 8.51) * looking }, Pipe2 = { at = at(1.676, 1.112, 8.51) * looking } } },
 	},
 	Kicks = {
 		-- tail lamps on the road behind the lorries
@@ -127,9 +140,12 @@ local sunset = {
 	Air = { Density = 0.38, Offset = 0.1, Color = rgb(226, 160, 128), Decay = rgb(96, 58, 92), Glare = 0.4, Haze = 2.6 },
 	Grade = { Contrast = 0.14, Saturation = 0.1, TintColor = rgb(255, 240, 228) },
 	Shots = {
-		{ sim = 0, length = 9, on = 1, from = { v3(-10.2, 1.5, -23), v3(-7, 2.5, -26.5) }, hero = { { v3(-4.1, 0, -8.8), v3(-4.1, 0, -8.8) }, { v3(4.1, 4.9, 7), v3(4.1, 4.9, 7) } }, fov = { 26, 52 }, lean = v2(5.5, 3) },
-		{ sim = 0.05, length = 8, on = 1, from = { v3(-13.4, 1.8, -14), v3(-12.6, 1.3, -10) }, hero = { { v3(-3.9, 0, -7.2), v3(-3.9, 0, -6.8) }, { v3(-1.5, 3.7, -0.5), v3(-1.5, 3.7, 0.5) } }, fov = { 26, 64 }, lean = v2(4.5, 2.5) },
-		{ sim = 0.1, length = 9, on = 1, from = { v3(5.2, 1.7, 28), v3(3, 2.8, 25.5) }, hero = { { v3(-4.1, 0, -4), v3(-4.1, 0, -4) }, { v3(4.1, 5, 8.8), v3(4.1, 5, 8.8) } }, fov = { 26, 52 }, lean = v2(5, 2.8) },
+		-- low between the lanes, both lorries towering beside it
+		{ sim = 0, length = 9, on = 1, from = { v3(-3.6, 0.9, -28), v3(-1.6, 1.5, -31) }, hero = { { v3(-4.1, 0, -8.8), v3(-4.1, 0, -8.8) }, { v3(4.1, 4.9, 7), v3(4.1, 4.9, 7) } }, fov = { 22, 52 }, lean = v2(4, 2.4) },
+		-- from under the tanker, between its axles: the Zed's wheels go by an arm's length away
+		{ sim = 0.05, length = 6.5, on = 1, ride = 2, under = 2, from = { v3(1, 1, 0.6), v3(0.6, 1.05, 1.4) }, hero = { { v3(1, 0, -7.4), v3(1, 0, 1.6) }, { v3(4, 3.4, -1.6), v3(4, 3.4, 7.6) } }, fov = { 26, 76 }, lean = v2(2.5, 1.5) },
+		-- close behind the pipes, almost on the road
+		{ sim = 0.1, length = 9, on = 1, from = { v3(2.9, 0.75, 21), v3(1.5, 1.1, 18.8) }, hero = { { v3(-4, 0, 3), v3(-4, 0, 3) }, { v3(4, 4.4, 8.8), v3(4, 4.4, 8.8) } }, fov = { 26, 72 }, lean = v2(4, 2.2) },
 	},
 }
 
