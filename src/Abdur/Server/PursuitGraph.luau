@@ -29,6 +29,7 @@ export type Hit = {
 	kind: string, -- street | city | lane | apron | freeway | bridge | ramp | beltway
 	edge: number,
 	at: number, -- studs along that edge
+	room: number?, -- studs to the nearer end of that edge: the next junction
 	distance: number, -- flat distance from the query position
 }
 
@@ -331,6 +332,7 @@ function PursuitGraph.Nearest(position: Vector3, reach: number): Hit?
 						kind = edge.kind,
 						edge = entry[1],
 						at = entry[3] + ab.Magnitude * t,
+						room = math.min(entry[3] + ab.Magnitude * t, edge.length - entry[3] - ab.Magnitude * t),
 						distance = away,
 					}
 				end

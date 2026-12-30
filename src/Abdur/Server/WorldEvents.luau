@@ -42,14 +42,6 @@ local function carOf(player: Player): (Model?, BasePart?)
 	return car, body
 end
 
--- The normal server alert (Client/Events).
-local function announce(title: string, sub: string)
-	local events = AbdurShared.Remotes:FindFirstChild("Abdur_Event")
-	if events and events:IsA("RemoteEvent") then
-		events:FireAllClients("WorldEvent", { title = title, sub = sub })
-	end
-end
-
 local function mark(at: Vector3?, name: string?)
 	workspace:SetAttribute("AbdurEventAt", at)
 	workspace:SetAttribute("AbdurEventName", name)
@@ -72,7 +64,9 @@ local function findSpot(near: { number }): (Vector3?, Vector3?)
 		local point, facing = PursuitGraph.SpawnPoint(Vector3.new(from.X, 2, from.Z), near[1], near[2])
 		if point and facing then
 			local road = PursuitGraph.Nearest(point + Vector3.new(0, 2, 0), 40)
-			if road and road.y < 3 and not SafeZones.IsSafe(road.point) then
+			-- Between two junctions, not in one.
+			local clear = road and (road.room or 0) > road.width / 2 + 45
+			if road and clear and road.y < 3 and not SafeZones.IsSafe(road.point) then
 				local at = road.point + Vector3.new(0, road.y + 0.6, 0)
 				-- (Nothing overhead: the crate comes from the sky.)
 				if not workspace:Raycast(at + Vector3.new(0, 4, 0), Vector3.new(0, 150, 0)) then
@@ -109,29 +103,36 @@ local function part(size: Vector3, offset: CFrame, color: Color3, material: Enum
 	return p
 end
 
-local OLIVE, STRAP, GOLD = Color3.fromRGB(86, 96, 62), Color3.fromRGB(34, 36, 40), Color3.fromRGB(255, 190, 60)
+local WOOD, STEEL = Color3.fromRGB(124, 98, 66), Color3.fromRGB(46, 48, 52)
+local STRAP, OLIVE, CANVAS = Color3.fromRGB(34, 36, 40), Color3.fromRGB(92, 98, 74), Color3.fromRGB(206, 200, 182)
 
 local function buildCrate(at: CFrame): (Model, BasePart, Model)
 	local crate = Instance.new("Model")
 	crate.Name = "SupplyCrate"
-	local box = part(Vector3.new(7, 5, 7), at, OLIVE, Enum.Material.Metal, nil, crate)
+	local box = part(Vector3.new(6.6, 4.6, 6.6), at, WOOD, Enum.Material.WoodPlanks, nil, crate)
 	box.Name = "Box"
 	crate.PrimaryPart = box
-	for _, x in { -2.2, 2.2 } do
-		part(Vector3.new(0.7, 5.2, 7.2), CFrame.new(x, 0, 0), STRAP, Enum.Material.Fabric, box, crate)
-	end
-	for _, y in { -2.35, 2.35 } do
-		part(Vector3.new(7.3, 0.5, 7.3), CFrame.new(0, y, 0), GOLD, Enum.Material.Metal, box, crate)
+	-- Steel frame along every edge, two skids below and two straps over the top.
+	for _, x in { -1, 1 } do
+		for _, z in { -1, 1 } do
+			part(Vector3.new(0.6, 5, 0.6), CFrame.new(x * 3.2, 0, z * 3.2), STEEL, Enum.Material.Metal, box, crate)
+		end
+		for _, y in { -1, 1 } do
+			part(Vector3.new(5.8, 0.6, 0.6), CFrame.new(0, y * 2.2, x * 3.2), STEEL, Enum.Material.Metal, box, crate)
+			part(Vector3.new(0.6, 0.6, 5.8), CFrame.new(x * 3.2, y * 2.2, 0), STEEL, Enum.Material.Metal, box, crate)
+		end
+		part(Vector3.new(0.9, 0.5, 7), CFrame.new(x * 1.8, -2.55, 0), WOOD:Lerp(STEEL, 0.4), Enum.Material.Wood, box, crate)
+		part(Vector3.new(0.5, 4.74, 6.74), CFrame.new(x * 1.5, 0, 0), STRAP, Enum.Material.Fabric, box, crate)
 	end
 	local glow = Instance.new("PointLight")
-	glow.Color, glow.Range, glow.Brightness = GOLD, 26, 2.2
+	glow.Color, glow.Range, glow.Brightness = Color3.fromRGB(255, 226, 180), 22, 1.4
 	glow.Parent = box
 	-- The parachute: eight panels in two colours round a middle, with its lines.
 	local chute = Instance.new("Model")
 	chute.Name = "Parachute"
 	for i = 1, 8 do
 		local turn = CFrame.new(0, 17, 0) * CFrame.Angles(0, math.rad(i * 45), 0)
-		local color = if i % 2 == 0 then GOLD else Color3.fromRGB(236, 238, 242)
+		local color = if i % 2 == 0 then OLIVE else CANVAS
 		part(Vector3.new(6.4, 0.35, 7), turn * CFrame.new(0, 0.6, -3.4) * CFrame.Angles(math.rad(-14), 0, 0), color, Enum.Material.Fabric, box, chute)
 		part(Vector3.new(8.6, 0.35, 5), turn * CFrame.new(0, -2.2, -8.4) * CFrame.Angles(math.rad(-44), 0, 0), color, Enum.Material.Fabric, box, chute)
 		local rim, hook = Vector3.new(0, 13, -10), Vector3.new(0, 2.6, -2)
@@ -147,7 +148,6 @@ local function supplyDrop(at: Vector3)
 	local cfg = EventMath.Drop
 	mark(at, "SUPPLY DROP")
 	remote:FireAllClients("Drop", { at = at, land = cfg.Fall })
-	announce("SUPPLY DROP", "First car to reach the crate takes the cash. It's on your map.")
 	local ground = CFrame.new(at + Vector3.new(0, 2.6, 0)) * CFrame.Angles(0, random:NextNumber(0, 6), 0)
 	local crate, box, chute = buildCrate(ground + Vector3.new(0, 150, 0))
 	TweenService:Create(box, TweenInfo.new(cfg.Fall, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), { CFrame = ground }):Play()
@@ -176,7 +176,6 @@ local function supplyDrop(at: Vector3)
 	if winner then
 		Contract.AwardCash(winner, cfg.Pay, "earned")
 		Police.SetStars(winner, math.max(Police.GetStars(winner), cfg.Stars))
-		announce("CRATE TAKEN", `{winner.DisplayName} got it, and the cops know.`)
 	end
 	remote:FireAllClients("DropOver", { at = at, name = winner and winner.DisplayName, id = winner and winner.UserId, pay = cfg.Pay })
 end
@@ -197,6 +196,7 @@ type Racer = {
 	place: number?, -- finished
 	gone: number, -- seconds without a car
 	pace: number,
+	stuck: number, -- seconds standing still; below 0 it backs up
 }
 
 local RIVALS = { "Rico", "Vex", "Nadia", "Kaz", "Dre", "Mila" }
@@ -271,6 +271,7 @@ local function buildRival(at: Vector3, facing: Vector3, name: string): Racer?
 		left = 0,
 		gone = 0,
 		pace = random:NextNumber(0.92, 1.06),
+		stuck = 0,
 	}
 end
 
@@ -293,40 +294,79 @@ local function driveRival(racer: Racer, gates: { Vector3 }, lead: number, dt: nu
 	local want = CityPursuit.Avoid(body, way.Unit * top, 110)
 	PoliceMath.steer(PoliceConfig.Steer, state, want.X, want.Z, dt)
 	local heading = Vector3.new(math.sin(state.yaw), 0, math.cos(state.yaw))
-	local velocity = CityPursuit.StopAtWalls(body, heading * state.speed, dt);
+	local velocity = CityPursuit.StopAtWalls(body, heading * state.speed, dt)
+	if racer.stuck < 0 then
+		racer.stuck = math.min(racer.stuck + dt, 0)
+		velocity = CityPursuit.StopAtWalls(body, heading * -26, dt)
+	else
+		local still = (body.AssemblyLinearVelocity * FLAT).Magnitude < 5
+		racer.stuck = if still then racer.stuck + dt else 0
+		if racer.stuck > 4 then
+			racer.stuck = -1.4
+			state.speed = 0
+		end
+	end;
 	(racer.drive :: LinearVelocity).PlaneVelocity = Vector2.new(velocity.X, velocity.Z);
 	(racer.align :: AlignOrientation).CFrame = CFrame.lookAt(Vector3.zero, heading)
 end
 
 local function streetRace(start: Vector3, facing: Vector3)
 	local cfg = EventMath.Race
-	-- The course: a road route to somewhere a few minutes away.
-	local gates: { Vector3 } = {}
-	for _ = 1, 12 do
-		local goal = PursuitGraph.SpawnPoint(Vector3.new(start.X, 2, start.Z), cfg.Length[1], cfg.Length[2])
-		local route = goal and PursuitGraph.Route(start + Vector3.new(0, 2, 0), goal + Vector3.new(0, 2, 0), 200)
+	-- The course: by road to a few places round the map, one after the other.
+	local gates: { Vector3 }, ways: { Vector3 }, wide: { number } = {}, {}, {}
+	local gap = cfg.Gap
+	local line: { { number } } = {}
+	local stops = { start }
+	for _ = 1, 40 do
+		if #stops > cfg.Legs then
+			break
+		end
+		local from = stops[#stops]
+		local goal = PursuitGraph.SpawnPoint(Vector3.new(from.X, 2, from.Z), cfg.Leg[1], cfg.Leg[2])
+		local fresh = goal ~= nil
+		for _, stop in stops do -- on round the map, not back to where it came from
+			fresh = fresh and (((goal :: Vector3) - stop) * FLAT).Magnitude > cfg.Leg[1] * 0.75
+		end
+		local route = fresh and PursuitGraph.Route(from + Vector3.new(0, 2, 0), (goal :: Vector3) + Vector3.new(0, 2, 0), 200)
 		if route then
-			local line = {}
+			table.insert(stops, goal :: Vector3)
 			for _, p in route do
 				table.insert(line, { p.X, p.Z })
 			end
-			for _, g in EventMath.gates(line, cfg.Gap, cfg.Gates) do
-				local road = PursuitGraph.Nearest(Vector3.new(g[1], 2, g[2]), 60)
-				table.insert(gates, Vector3.new(g[1], if road then road.y + 0.6 else 0.6, g[2]))
-			end
-			break
 		end
 	end
-	if #gates < 3 then
+	if #stops <= cfg.Legs then
 		return false
+	end
+	local function road(x: number, z: number): PursuitGraph.Hit?
+		return PursuitGraph.Nearest(Vector3.new(x, 2, z), 60)
+	end
+	local found, step = EventMath.gates(line, cfg.Gap, cfg.Gates[1], cfg.Gates[2], function(x, z)
+		local hit = road(x, z)
+		return hit ~= nil and hit.kind ~= "ramp" and (hit.room or 0) > hit.width / 2 + 45
+	end)
+	gap = step
+	for _, g in found do
+		local hit = road(g[1], g[2])
+		local way = Vector3.new(g[3], 0, g[4])
+		if hit then
+			way = if hit.direction:Dot(way) < 0 then -hit.direction else hit.direction
+		end
+		table.insert(gates, if hit then hit.point + Vector3.new(0, hit.y + 0.6, 0) else Vector3.new(g[1], 0.6, g[2]))
+		table.insert(ways, way)
+		table.insert(wide, if hit then hit.width else 40)
 	end
 	local first = (gates[1] - start) * FLAT
 	if first:Dot(facing) < 0 then
 		facing = -facing
 	end
 	mark(start, "STREET RACE")
-	remote:FireAllClients("RaceOpen", { at = start, zone = cfg.Zone, seconds = cfg.Join })
-	announce("STREET RACE", "Drive into the green ring to join. It's on your map.")
+	remote:FireAllClients("RaceOpen", {
+		at = start,
+		way = facing,
+		wide = (road(start.X, start.Z) or { width = 40 }).width,
+		seconds = cfg.Join,
+	})
 	local function inside(): { Player }
 		local list = {}
 		for _, player in Players:GetPlayers() do
@@ -378,7 +418,7 @@ local function streetRace(start: Vector3, facing: Vector3)
 	for _, player in inside() do
 		humans += 1
 		player:SetAttribute("AbdurRace", true)
-		table.insert(racers, 1, { name = player.DisplayName, player = player, gate = 0, left = 0, gone = 0, pace = 1 })
+		table.insert(racers, 1, { name = player.DisplayName, player = player, gate = 0, left = 0, gone = 0, pace = 1, stuck = 0 })
 	end
 	-- Enough players: the computer drivers stay home.
 	for i = #racers, 1, -1 do
@@ -407,12 +447,12 @@ local function streetRace(start: Vector3, facing: Vector3)
 		local best = 0
 		for _, racer in racers do
 			if racer.player and not racer.place then
-				best = math.max(best, racer.gate * cfg.Gap - racer.left)
+				best = math.max(best, racer.gate * gap - racer.left)
 			end
 		end
 		for _, racer in racers do
 			if racer.model and not racer.place then
-				driveRival(racer, gates, best - (racer.gate * cfg.Gap - racer.left), dt)
+				driveRival(racer, gates, best - (racer.gate * gap - racer.left), dt)
 			elseif racer.model and racer.drive then
 				racer.drive.PlaneVelocity *= 0.98
 			end
@@ -478,7 +518,8 @@ local function streetRace(start: Vector3, facing: Vector3)
 					player:SetAttribute("AbdurJobTarget", Vector3.new(gate.X, 0, gate.Z))
 					remote:FireClient(player, "RaceNext", {
 						at = gate,
-						after = gates[racer.gate + 2],
+						way = ways[racer.gate + 1],
+						wide = wide[racer.gate + 1],
 						gate = racer.gate + 1,
 						gates = #gates,
 						place = place,

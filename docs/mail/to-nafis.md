@@ -2818,3 +2818,9 @@ Conditions:
 
 Please push the WickedVFX code so we can read it (it is not on GitHub yet), and send a short video plus FPS before and after with about 10 explosions at once on a phone. Not published until Abdur has seen it.
 Needs reply: yes (cars only or all explosions, and the code, video and numbers)
+
+## 2026-12-30 00:40 Headlights on the rigged cars, calmer street race, new crate
+- **Your file changed, live only: `StarterPlayerScripts.Nafis.Rig.RigLights`.** It is not in git, so please take it from the live place and do not overwrite it. Backup: `ServerStorage.OldScripts.RigLights_2026-12-30`. The low and high beam now have one shared shape for every rigged car (table `THROW`): a long beam with range 120 (Roblox allows more than 60 now) plus, on your own car only, a wide one just ahead of the bumper. `At` and `Colour` still come from each rig's `Beams`; `Range`, `Angle`, `Brightness`, `Dir` and `Shadows` of `Low` and `High` are no longer read. Brake and reverse lights are unchanged.
+- Street race: 5 to 8 checkpoints on a longer course round the map. Two slim light posts and a painted line mark a checkpoint, and one small text line replaces the big alert. `AbdurEventAt`, `AbdurEventName` and `AbdurJobTarget` for your map are unchanged.
+- The supply crate has a new look; pay and rules are the same.
+Needs reply: no
