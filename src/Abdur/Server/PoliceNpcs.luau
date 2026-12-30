@@ -425,7 +425,12 @@ function PoliceNpcs.Kill(model: Model, impulse: Vector3, killer: Player?)
 	pcall(function()
 		npc.root:SetNetworkOwner(nil) -- the server owns the fall (no client flings it)
 	end)
-	npc.root.AssemblyLinearVelocity = impulse
+	-- (Loose limbs would hold the hip back: every part gets the push.)
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.AssemblyLinearVelocity = impulse
+		end
+	end
 	npc.root.AssemblyAngularVelocity =
 		Vector3.new(random:NextNumber(-8, 8), random:NextNumber(-4, 4), random:NextNumber(-8, 8))
 	table.insert(bodies, model)
@@ -435,7 +440,24 @@ function PoliceNpcs.Kill(model: Model, impulse: Vector3, killer: Player?)
 			oldest:Destroy()
 		end
 	end
-	task.delay(PoliceConfig.NpcBodyLifetime, function()
+	-- They stay down where they fell (Abdur 2026-12-30), until nobody is there to see them go.
+	task.spawn(function()
+		task.wait(PoliceConfig.NpcBodyLifetime / 2)
+		for _, part in model:GetDescendants() do
+			if part:IsA("BasePart") then
+				part.Anchored = true -- at rest: costs no physics
+			end
+		end
+		local seen = true
+		while seen and model.Parent do
+			task.wait(PoliceConfig.NpcBodyLifetime / 2)
+			seen = false
+			for _, player in Players:GetPlayers() do
+				local car = Contract.GetPlayerCar(player)
+				local body = car and car.PrimaryPart
+				seen = seen or (body ~= nil and (body.Position - npc.root.Position).Magnitude < PoliceConfig.NpcBodyRange)
+			end
+		end
 		local index = table.find(bodies, model)
 		if index then
 			table.remove(bodies, index)
@@ -781,7 +803,15 @@ local function step(npc: Npc, cars: { CarInfo }, dt: number, now: number, thinkN
 	end
 	local hitBy = runOverBy(npc, cars, dt)
 	if hitBy then
-		local fling = hitBy.velocity * 0.9 + Vector3.new(0, 30 + hitBy.velocity.Magnitude * 0.25, 0)
+		-- Thrown like the walkers (Client/CityLife): along the car's path, a little to the side.
+		local along = flat(hitBy.velocity)
+		local right = hitBy.body.CFrame.RightVector
+		local side = if (npc.root.Position - hitBy.body.Position):Dot(right) >= 0 then 1 else -1
+		local launch = along * 0.75 + right * side * along.Magnitude * 0.18
+		if launch.Magnitude > 140 then
+			launch = launch.Unit * 140
+		end
+		local fling = launch + Vector3.new(0, 38 + along.Magnitude * 0.12, 0)
 		PoliceNpcs.Kill(npc.model, fling, hitBy.player)
 		return
 	end
@@ -846,6 +876,7 @@ function PoliceNpcs.Start()
 	end
 	started = true
 	setupRagdollGroup()
+	bodiesFolder() -- Client/CityLife listens there for the shout
 
 	-- Nafis's roof turret asks here whether its shot went through an officer first.
 	local shoot = Instance.new("BindableFunction")

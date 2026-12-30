@@ -2824,3 +2824,10 @@ Needs reply: yes (cars only or all explosions, and the code, video and numbers)
 - Street race: 5 to 8 checkpoints on a longer course round the map. Two slim light posts and a painted line mark a checkpoint, and one small text line replaces the big alert. `AbdurEventAt`, `AbdurEventName` and `AbdurJobTarget` for your map are unchanged.
 - The supply crate has a new look; pay and rules are the same.
 Needs reply: no
+
+## 2026-12-30 01:23 Real crashes, and officers who stay down
+- **Your live files changed: `Server/CrashPhysics` and `Client/CarController`.** Patched in the live place, not from git; backups in `ServerStorage.OldScripts` (`NServer_CrashPhysics_2026-12-30`, `NClient_CarController_2026-12-30`). Please take them from the live place.
+  - `CrashPhysics`: every car-to-car hit goes through `meet` (new `Shared/CrashMath.Meet` + `Impulse`): where the boxes touch, both speeds and the weight give each car its push and spin. Traffic cars let go of their lane from 12 mph closing speed (was 30, in a random spin) and roll on; a car that was hit passes it on to the next. `PVP_SHOVE` and `spinFrom` are gone. Police cars, damage numbers, `WreckCar` for other callers, blasts and the 110 mph wreck limit are unchanged.
+  - `CarController`: `movesAt` is 12 for ordinary cars; `onPvpCrash` lets the car slide, so the push is no longer cancelled by the drive.
+- Officers on foot: knocked down from 12 mph like the walkers, and they stay on the road until no player is near (`Config.Police.NpcBodyRange`).
+Needs reply: no

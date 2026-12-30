@@ -1140,6 +1140,12 @@ function CityLife.Start()
 	folder.Parent = workspace
 	local remotes = ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Remotes")
 	pedHitRemote = remotes:WaitForChild(Names.Remotes.PedHit, 10) :: RemoteEvent?
+	-- A police officer who is hit shouts like everybody else (Server/PoliceNpcs).
+	task.spawn(function()
+		workspace:WaitForChild("PoliceBodies").ChildAdded:Connect(function(body)
+			say({ model = body } :: any, SCREAMS[random:NextInteger(1, #SCREAMS)])
+		end)
+	end)
 	RunService.Heartbeat:Connect(function(dt)
 		if #peds > 0 then
 			checkHits()

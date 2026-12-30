@@ -1571,10 +1571,11 @@ Config.Police = {
 	-- officers out of their cars idle, turn to face you, aim, dive aside or run from a car
 	-- speeding at them, and are knocked flying (ragdoll) when hit, by the car, the laser,
 	-- the roof turret or any blast. All checks are on the server.
-	NpcMax = 10, -- living police NPCs at once (more stand still as plain figures)
-	NpcBodyMax = 8, -- ragdolls lying around at once (oldest go first)
-	NpcBodyLifetime = 12, -- seconds a body stays before it despawns
-	NpcRunOverMph = 18, -- a car at least this fast knocks an officer down
+	NpcMax = 20, -- living police NPCs at once (more stand still as plain figures)
+	NpcBodyMax = 16, -- ragdolls lying around at once (oldest go first)
+	NpcBodyLifetime = 12, -- seconds a body stays at least; after that until nobody is near
+	NpcBodyRange = 300, -- studs: a body with a player's car this close stays down on the road
+	NpcRunOverMph = 12, -- a car at least this fast knocks an officer down (as with the walkers)
 	NpcDodgeChance = 0.65, -- chance an officer gets out of the way of a car speeding at them
 	NpcFleeChance = 0.35, -- of those, how many run instead of diving
 	NpcReactTime = 1.1, -- seconds before impact they react

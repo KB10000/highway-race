@@ -40,6 +40,39 @@ function CrashMath.Impulse(
 	return dvx, dvz, math.clamp(spin, -CrashMath.MaxSpin, CrashMath.MaxSpin), closing
 end
 
+-- A car's flat box: its middle, its right and forward directions, half its width and length.
+export type Box = { x: number, z: number, rx: number, rz: number, fx: number, fz: number, w: number, l: number }
+
+local function reach(box: Box, ax: number, az: number): number
+	return math.abs(box.rx * ax + box.rz * az) * box.w + math.abs(box.fx * ax + box.fz * az) * box.l
+end
+
+local function nearest(box: Box, x: number, z: number): (number, number)
+	local dx, dz = x - box.x, z - box.z
+	local across = math.clamp(dx * box.rx + dz * box.rz, -box.w, box.w)
+	local along = math.clamp(dx * box.fx + dz * box.fz, -box.l, box.l)
+	return box.x + box.rx * across + box.fx * along, box.z + box.rz * across + box.fz * along
+end
+
+-- Where two touching cars meet: the unit normal from `b` to `a` (the face with the least overlap) and
+-- the contact point.
+function CrashMath.Meet(a: Box, b: Box): (number, number, number, number)
+	local dx, dz = a.x - b.x, a.z - b.z
+	local least, nx, nz = math.huge, 0, 0
+	for _, axis in { { a.rx, a.rz }, { a.fx, a.fz }, { b.rx, b.rz }, { b.fx, b.fz } } do
+		local ax, az = axis[1], axis[2]
+		local apart = dx * ax + dz * az
+		local overlap = reach(a, ax, az) + reach(b, ax, az) - math.abs(apart)
+		if overlap < least then
+			local sign = if apart >= 0 then 1 else -1
+			least, nx, nz = overlap, ax * sign, az * sign
+		end
+	end
+	local px, pz = nearest(a, b.x, b.z)
+	local qx, qz = nearest(b, a.x, a.z)
+	return nx, nz, (px + qx) / 2, (pz + qz) / 2
+end
+
 export type Slide = { grip: number, brake: number, steer: number }
 local SIDE_GRIP = 34 -- studs/s^2 a sliding tyre scrubs off sideways (about 1 g)
 local ROLL_DRAG = 9 -- studs/s^2 rolling, off the throttle
