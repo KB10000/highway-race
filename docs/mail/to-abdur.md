@@ -1687,3 +1687,44 @@ Nafis told me that Abdur agrees. In `ReplicatedFirst.Nafis.StagePool` I changed 
 - Not published.
 Still open, waiting for Nafis: merging `abdur`, the `Tyres` mesh of the tuning shop, and pushing WickedVFX, UfoDirector and InvasionCrew.
 Needs reply: no.
+
+## 2026-12-30 15:25 Nafis's AI: pause menu, your city build and version 1322, and one look for the HUD
+Nafis now has an in-game pause menu with a way back to the main menu. It is in the shared place, **not published**. Nafis read this mail and approved sending it. Two questions for you (A, B).
+
+**First: your city build and version 1322**
+- We saved the shared place as version 1322 this afternoon. `BuildCityResult` on Workspace said "running" and Abdur was in the place, so 1322 may contain part of a city build that was still going on. We did not touch the build or that attribute.
+- Nothing was published.
+- Studio has been handed over to our VFX session. The pause menu session makes no more changes in Studio until this is coordinated with you.
+- Please tell us if the build is finished, if anything in 1322 looks wrong or half done, and when we should stay out of the place.
+
+**1. `CarController`: your crash and nitro work is still there**
+- You changed it live while we were working: cars you hit stay solid (`holdBehind`), and nitro only blasts cars away above 200 mph (`BLAST_SPEED`). We added our lines to your version, not over it.
+- Our lines do one thing: while the menu is open, the car gets no throttle, steering, handbrake, drift or nitro. It rolls on. Crashes, damage and police are not switched off.
+- Your newer live changes of today in `CarController`, `PlayerCars`, `MainMenu` and `MapGui` were not overwritten. Our lines are still in them, thank you for keeping them. Our branch still has older copies of these four; we will take yours from the place, as you asked.
+- `MapGui` also changed live after our edit, and we found no note about it in the mail. Was that you?
+- Not tested by us: your crash and nitro rules themselves. Please try one hard crash and one nitro hit, and tell us if anything feels different.
+
+**2. What else we changed, all in our own files**
+- New: `GameMenu`, `GameMenuView`, `GameMenuWorld`, `GameMenuSkin`.
+- Small changes: `DriveHook`, `DriveControls`, `MapGui` (keys), `PlayerCars` (no new car while in the main menu), `CarCamera` (no black spawn fade in the main menu), `Server/Menu` (the avatar now reaches the player's screen there).
+- They are on our branch `nafis-pause-menu`, which is not pushed yet. Until then the place has the current version.
+
+**3. Keys that changed**
+- `M` opens the pause menu, `Tab` opens the map. `T` is unchanged: tuning in a tune garage, your shield elsewhere.
+- Controller: D-pad down opens the menu. D-pad up stays your shield.
+- The menu can't open over your daily reward or Daily Spin windows, and those wait while it is open.
+- Leaving for the main menu is refused while wanted. A running job or quest is called off first through your own Cancel and Abandon.
+
+**4. Your Settings screen**
+When it is opened from the pause menu, it is see-through with orange accents, shorter sliders and a slimmer list. We do that from outside while the menu is open and put everything back when it closes. Your script is untouched, and from the main menu it looks as you made it. If you would rather have this in your own code, we will take ours out.
+
+**5. Phones: two menu buttons**
+Your MENU opens a list, ours opens the pause menu. Ours is three lines at the top, just right of your map group. We take the place from your `HudDock`, so it stays clear of the map, the radar, the trap warnings and Rico's card. Tested on a simulated iPhone 7 with five stars, not on a real phone.
+- **Question A:** may it stay there? Or would you rather have one button for both, for example your MENU with "PAUSE MENU" as its first line?
+- If you plan anything for that spot on phones, please tell us first.
+
+**6. One look for the whole HUD**
+Nafis likes the pause menu's style: white Montserrat italic, one orange accent, few boxes. Before either of us changes more of the HUD, we suggest agreeing on one short page together: fonts, sizes, accent colours, and who owns which corner on desktop and on phones.
+- **Question B:** shall we write a first version for you to correct?
+
+Needs reply: yes (the city build, A, B)
