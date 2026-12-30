@@ -1,7 +1,7 @@
 --!strict
--- Shows the 3D loading scene (Stage.luau) behind the loading screen: waits for the few models it needs,
--- runs the world's clock, cuts between the shots, turns the camera with the player's hand, and gives the
--- light, the camera and the screens back exactly as it found them.
+-- Shows the 3D loading scenes (StageScenes, built by Stage) behind the loading screen: fetches the few models
+-- the first one needs, runs the world's clock, cuts between shots, prepares the next chapter while one is on,
+-- turns the camera with the player's hand, and gives the light, the camera and the screens back as it found them.
 -- StageShow.Play has the same shape as Scenes.Play (the painted scenes), so the loading screen can use both.
 local ContentProvider = game:GetService("ContentProvider")
 local GuiService = game:GetService("GuiService")
@@ -13,12 +13,14 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Stage = require(script.Parent:WaitForChild("Stage")) :: any
+local Scenes = require(script.Parent:WaitForChild("StageScenes")) :: any
 
 local M = {}
 
 local FADE = 0.55 -- seconds into and out of the dark at a cut
 local RAMP = 0.5 -- seconds from full speed down to slow motion, seen by the player
 local STEP = "LoadingStage"
+local RUN_UP = 0.45 -- world seconds at full speed behind the dark, so that spray and smoke are in the air
 local FETCH = 14 -- seconds the models may take before the scene starts anyway
 
 local function smooth(t: number): number
@@ -115,7 +117,7 @@ function M.Play(playerGui: Instance, order: number, light: boolean, ready: () ->
 		local g = Instance.new("UIGradient")
 		g.Rotation, g.Transparency, g.Parent = turn, NumberSequence.new(keys), full("Shade", 1)
 	end
-	shade(90, { key(0, 0.55), key(0.14, 0.62), key(0.36, 0.78), key(0.5, 1), key(0.74, 1), key(0.87, 0.45), key(1, 0.2) })
+	shade(90, { key(0, 0.5), key(0.14, 0.46), key(0.36, 0.52), key(0.47, 1), key(0.8, 1), key(0.86, 0.4), key(1, 0.15) })
 	shade(0, { key(0, 0.7), key(0.16, 1), key(0.84, 1), key(1, 0.7) })
 	local black = full("Black", 5)
 	black.BackgroundColor3 = Color3.new()
@@ -125,7 +127,7 @@ function M.Play(playerGui: Instance, order: number, light: boolean, ready: () ->
 	local known: { [Instance]: boolean } = {}
 	local hidden: { [ScreenGui]: boolean } = {}
 	local grade = Instance.new("ColorCorrectionEffect")
-	grade.Name, grade.Contrast, grade.Saturation, grade.TintColor = "LoadingGrade", 0.14, 0.1, Color3.fromRGB(255, 240, 228)
+	grade.Name = "LoadingGrade"
 	local reach, letGo = hand()
 	local rain: ParticleEmitter? = nil
 
@@ -154,19 +156,97 @@ function M.Play(playerGui: Instance, order: number, light: boolean, ready: () ->
 		rain = drops and drops:FindFirstChildOfClass("ParticleEmitter")
 	end
 
-	local shot, t, sim, since, slowest, count = 1, 0, 0, 0, 0, 0
+	local shot, t, sim, since, slowest, count, weak = 1, 0, 0, 0, 0, 0, false
 	local lean, push = Vector2.zero, Vector2.zero
 	local closing, dark = 0, 0
+	local chapter = math.random(#Scenes) -- somebody who comes back sees another one first
+	local dev = RunService:IsStudio() and Workspace:GetAttribute("DevScene")
+	for i, scene in Scenes do
+		if scene.Name == dev then
+			chapter = i
+		end
+	end
+	local nextUp: any, preparing = nil, false
+
 	local function start(n: number)
 		shot, t, since = n, 0, 0
-		sim = stage.Shots[n].sim - Stage.RUN_UP - RAMP * 0.3
+		sim = stage.Scene.Shots[n].sim - RUN_UP - RAMP * 0.3
 		stage:Clear()
+	end
+
+	-- The light of a chapter: the same borrowed values, another wish.
+	local function wear(scene: any)
+		for _, l in loans do
+			local list = if l.inst == Lighting then scene.Look elseif l.inst:IsA("Atmosphere") then scene.Air else nil
+			if list and list[l.name] ~= nil then
+				l.want, l.mine = list[l.name], nil
+			end
+		end
+		for name, value in scene.Grade do
+			(grade :: any)[name] = value
+		end
+	end
+
+	-- Builds chapter `n` and waits for its models and pictures. Nothing pops in.
+	local function make(assets: any, rigs: Instance, n: number): any
+		local made = Stage.Build(assets, rigs, if light then 0.5 else 1, Scenes[n])
+		if not made then
+			return nil
+		end
+		local list, done, began = made.Folder:GetDescendants(), false, os.clock()
+		task.spawn(function()
+			pcall(ContentProvider.PreloadAsync, ContentProvider, list)
+			done = true
+		end)
+		while not done and not over and os.clock() - began < FETCH do
+			task.wait(0.1)
+		end
+		if weak then
+			made:Lighter()
+		end
+		return made
+	end
+	local source: { any } = {}
+
+	local function prepare()
+		if preparing or nextUp or over then
+			return
+		end
+		preparing = true
+		task.spawn(function()
+			local n = chapter % #Scenes + 1
+			local ok, made = pcall(make, source[1], source[2], n)
+			if ok and made and not over then
+				nextUp = { made = made, n = n }
+			elseif ok and made then
+				made:Destroy()
+			end
+			preparing = false
+		end)
+	end
+
+	-- After the last shot of a chapter: the next one if it is ready, else this one once more.
+	local function onward()
+		if shot < #stage.Scene.Shots then
+			start(shot + 1)
+			prepare()
+			return
+		end
+		if nextUp then
+			stage:Destroy()
+			stage, chapter, nextUp = nextUp.made, nextUp.n, nil
+			stage.Folder.Parent = Workspace
+			wear(stage.Scene)
+		else
+			prepare()
+		end
+		start(1)
 	end
 
 	local function frame(real: number)
 		keep(loans)
 		local dt = math.min(real, 0.25)
-		local s = stage.Shots[shot]
+		local s = stage.Scene.Shots[shot]
 		-- One clock for the world: full speed in the dark, then it slams into slow motion.
 		local first = s.sim - RAMP * 0.3
 		local speed: number
@@ -176,11 +256,9 @@ function M.Play(playerGui: Instance, order: number, light: boolean, ready: () ->
 			since += dt
 			speed = Stage.SLOW + (1 - Stage.SLOW) * (1 - smooth(since / RAMP)) ^ 3
 		end
-		local before = sim
 		sim += dt * speed
 		t += if speed < 1 then dt else 0
-		stage:Pose(sim)
-		stage:Effect(speed, before, sim)
+		stage:Pose(sim, speed)
 		if rain then
 			rain.TimeScale = speed
 		end
@@ -194,8 +272,8 @@ function M.Play(playerGui: Instance, order: number, light: boolean, ready: () ->
 			lean += push * h
 			left -= h
 		end
-		local at, fov = stage:View(s, t, sim, lean)
 		local camera = Workspace.CurrentCamera
+		local at, fov = stage:View(s, t, sim, lean, camera.ViewportSize)
 		camera.CameraType, camera.CFrame, camera.FieldOfView = Enum.CameraType.Scriptable, at, fov
 		-- The dark between the shots.
 		local veil = if speed >= 1 then 1 else 1 - smooth(since / FADE)
@@ -204,13 +282,14 @@ function M.Play(playerGui: Instance, order: number, light: boolean, ready: () ->
 			dark = math.min(1, dark + dt / closing)
 			veil = math.max(veil, smooth(dark))
 		elseif t >= s.length then
-			start(shot % #stage.Shots + 1)
+			onward()
 		end
 		black.BackgroundTransparency = 1 - veil
 		-- A machine that cannot keep up gets less spray and no beam shadows.
 		count += 1
 		slowest += (real - slowest) * 0.03
 		if count == 240 and slowest > 1 / 32 then
+			weak = true
 			stage:Lighter()
 		end
 		if count % 20 == 0 then
@@ -242,6 +321,10 @@ function M.Play(playerGui: Instance, order: number, light: boolean, ready: () ->
 		if stage then
 			stage:Destroy()
 		end
+		if nextUp then
+			nextUp.made:Destroy()
+			nextUp = nil
+		end
 	end
 
 	task.spawn(function()
@@ -253,7 +336,7 @@ function M.Play(playerGui: Instance, order: number, light: boolean, ready: () ->
 			if not mine or not rigs then
 				return
 			end
-			for _, name in { "Vehicles", "Traffic", "HighwayHD", "Highway", "Skyline", "ZedCoat" } do
+			for _, name in { "Vehicles", "Traffic", "HighwayHD", "Highway", "Skyline", "City", "ZedCoat" } do
 				mine:WaitForChild(name, 10)
 			end
 			if not game:IsLoaded() then
@@ -262,26 +345,20 @@ function M.Play(playerGui: Instance, order: number, light: boolean, ready: () ->
 			if over then
 				return
 			end
-			stage = Stage.Build(mine, rigs, if light then 0.5 else 1)
+			source = { mine, rigs }
+			-- Everything in this one chapter first, before the rest of the game.
+			stage = make(mine, rigs, chapter)
 			if not stage then
 				return
-			end
-			-- Everything in this one scene first, before the rest of the game: nothing pops in.
-			local list, done, began = stage.Folder:GetDescendants(), false, os.clock()
-			task.spawn(function()
-				pcall(ContentProvider.PreloadAsync, ContentProvider, list)
-				done = true
-			end)
-			while not done and not over and os.clock() - began < FETCH do
-				task.wait(0.1)
 			end
 			if over then
 				stage:Destroy()
 				stage = nil
 				return
 			end
-			borrow(loans, Lighting, Stage.LOOK)
-			borrow(loans, Lighting:FindFirstChildOfClass("Atmosphere"), Stage.AIR)
+			borrow(loans, Lighting, stage.Scene.Look)
+			borrow(loans, Lighting:FindFirstChildOfClass("Atmosphere"), stage.Scene.Air)
+			wear(stage.Scene)
 			grade.Parent = Lighting
 			stage.Folder.Parent = Workspace
 			tidy()
