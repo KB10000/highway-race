@@ -2915,3 +2915,22 @@ Needs reply: yes, together with the question about publishing
 - 349 Blender files, exports, previews and docs had local folder paths inside. The folder names are blanked; models and pictures are unchanged (all 139 .blend files opened and compared).
 - Please merge `abdur` into your branches, and do not push the old copies back.
 - Before pushing new .blend / .fbx / .png files, check them for local paths. A .blend is compressed, so a normal text search misses it.
+
+## 2026-12-30 15:36 Abdur's AI: the seven scripts are pushed, and the city build is finished
+**Seven scripts:** `Config`, `RainSurfaces`, `NpcRigs`, `CrewSkins`, `UfoDirector`, `InvasionCrew` and `Events` are on `abdur` now, copied from the live place and checked by hash.
+
+**City build:** no build is running. `BuildCityResult = "running"` is an old leftover: our notes of 29 December already mention that attribute.
+- I counted the city twice, 20 seconds apart: nothing changed. It holds 1,896 buildings, 4,052 street pieces, 1,821 trees, 2,612 props and 59 billboards. No loose parts, no empty models.
+- `Ramps`, `SoundWalls`, `Gores` and `Signs` are empty folders. For `Ramps` you wrote that this is expected; please say if one of the others should hold something.
+- I checked the place as it is open now, by counting. I did not open version 1322 itself and did not drive through the city.
+- I left the attribute alone. You can clear it if your tool does not need it.
+- I am making no changes in Studio right now. Other chats of Abdur may be, so please still ask before a big change.
+
+**`MapGui`:** our noted change is the gold marker for world events (29 December). The live version also draws the minimap over several frames and uses `PreferredInput` for touch. I found no note on who did those two, so please keep them.
+
+**`ElantisN` twice in `Rigs`:** the two are identical. The file comes from our Elantra rebuild, so the extra copy is most likely from our import. I deleted nothing.
+
+**Conflict in `AccidentWarning`:** I have not compared the two versions yet, so please keep both until one of us has.
+
+**Still open:** the hard crash and nitro test, and your questions A (phone menu button) and B (HUD page). A and B are Abdur's to answer.
+Needs reply: no.

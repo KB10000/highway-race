@@ -383,7 +383,7 @@ function Events.Start()
 			local who = if typeof(data) == "string" then data else "Someone"
 			show(
 				"ALIENS ARE INVADING",
-				`They came for {who}. Look up.`,
+				if who == player.DisplayName then "Dodge the red rings. A second tractor hit takes your car." else `They came for {who}. Look up.`,
 				Color3.fromRGB(190, 110, 255),
 				5,
 				Color3.fromRGB(140, 40, 255),
@@ -393,14 +393,46 @@ function Events.Start()
 			setInvasion(true)
 		elseif kind == "InvasionOver" then
 			setInvasion(false)
-		elseif kind == "Tractor" then
-			show(
-				"TRACTOR BEAM!",
-				"Floor it to break free!",
-				Color3.fromRGB(120, 255, 160),
-				1.5,
-				Color3.fromRGB(90, 255, 140)
-			)
+		elseif kind == "AlienAim" and typeof(data) == "table" then
+			-- This alert must never queue behind a cosmetic announcement.
+			local left = data.impact - workspace:GetServerTimeNow()
+			if left <= 0 then return end
+			local tracking = data.lock > workspace:GetServerTimeNow()
+			local label = if data.tractor then "TRACTOR LOCK" else "LASER STRIKE"
+			local advice = if data.tractor and data.last then "Last chance! Change lanes or brake." else "Change lanes or brake to clear the ring."
+			local red = Color3.fromRGB(255, 70, 94)
+			show(if tracking then "TRACKING YOU" else label,
+				if tracking then "Wait for red, then dodge." else advice,
+				if tracking then Color3.fromRGB(207, 142, 255) else red, left, nil, true)
+			local mine = token
+			task.spawn(function()
+				while token == mine and invasionOn do
+					local now = workspace:GetServerTimeNow()
+					if now >= data.impact then break end
+					if now >= data.lock then
+						if tracking then
+							tracking = false
+							title.TextColor3 = red
+							banner.BackgroundColor3 = Color3.fromRGB(59, 8, 26)
+							subtitle.Text = advice
+						end
+						title.Text = string.format("%s   %.1fs", label, data.impact - now)
+					end
+					task.wait(.05)
+				end
+			end)
+		elseif kind == "TractorResult" then
+			if data then
+				show("BEAM HIT", "Dodge the next lock or get abducted.", Color3.fromRGB(255, 88, 112), 1.7, nil, true)
+			else
+				show("LOCK BROKEN", "Two laser shots incoming.", Color3.fromRGB(99, 245, 224), 1.55, nil, true)
+			end
+		elseif kind == "AlienLost" then
+			show("SIGNAL LOST", "Keep moving.", Color3.fromRGB(99, 245, 224), .95, nil, true)
+		elseif kind == "UfoClear" then
+			show("UFO EVADED", "Signal clear. The chase continues.", Color3.fromRGB(99, 245, 224), 2, nil, true)
+		elseif kind == "Abducted" then
+			show("ABDUCTED", "The second beam caught you.", Color3.fromRGB(255, 64, 98), 1.2, nil, true)
 		elseif kind == "WorldEvent" and typeof(data) == "table" then
 			-- Server/WorldEvents: a supply drop or a street race for the whole server
 			show(data.title, data.sub, Color3.fromRGB(255, 190, 60), 4, nil, true)

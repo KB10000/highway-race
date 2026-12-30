@@ -1,5 +1,5 @@
 --!strict
--- Police / SWAT / army people as normal Roblox R15 characters (no Blender figures).
+-- Police / SWAT / army people on R15 skeletons with interchangeable uniform meshes.
 -- Each outfit (Config.NpcOutfits: County, Sheriff, State, Swat, Army) is built once at
 -- server start, in three body shapes, with Players:CreateHumanoidModelFromDescription:
 -- uniform colours on the body and optional catalog Shirt / Pants / hat ids. Each clone is
@@ -18,6 +18,7 @@ local Config = require(AbdurShared.Config)
 local Names = require(AbdurShared.Names)
 local OfficerLook = require(script.Parent.OfficerLook)
 
+local CrewSkins = require(script.Parent.CrewSkins)
 local NpcRigs = {}
 
 local templates: { [string]: { [string]: Model } } = {} -- [outfit][body shape]
@@ -116,7 +117,9 @@ local function cloneOf(outfit: string, seated: boolean): Model?
 			end
 		end
 	end
-	OfficerLook.Dress(model, id, Config.NpcOutfits[id], look, seated)
+	if not CrewSkins.Dress(model, id, seated, look) then
+		OfficerLook.Dress(model, id, Config.NpcOutfits[id], look, seated)
+	end
 	return model
 end
 

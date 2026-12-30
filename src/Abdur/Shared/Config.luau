@@ -1045,27 +1045,29 @@ for _, outfit in Config.NpcOutfits do
 	outfit.HatId = outfit.HatId or 0
 end
 
--- Alien invasion (Server/Escalation): at 7 stars for Delay seconds a UFO arrives.
+-- UFO pursuit. Roll once after both clocks qualify, only on the open highway.
 Config.Aliens = {
-	Delay = 40, -- seconds at max stars before the aliens come
+	ChaseTime = 150, -- seconds since the first wanted star
+	Delay = 30, -- uninterrupted seconds at maximum stars
+	Chance = 0.25, -- one chance per chase, never per tick
+	MinSpeed = 75, -- studs/s at arrival
+	Duration = 25, -- evasion window, no repeat visit during this chase
+	CoverTime = 1.35, -- cover cancels a shot immediately, a tunnel breaks pursuit
 	HoverHeight = 55,
-	BlinkEvery = { 4, 7 }, -- seconds between UFO teleports
-	BeamDelay = 3,
-	BeamEvery = 7, -- seconds between tractor beams
-	BeamTime = 3,
-	BeamSpeedKeep = 0.96, -- per 0.1 s tick while held in the beam
-	Lift = 1.08, -- tractor beam lift on the client (share of gravity: >1 = pulled up)
-	AbductRadius = 24, -- still this close (flat studs) under the UFO when the beam ends = abducted (killed)
-	AbductTime = 1.4, -- seconds to draw the car up into the saucer
-	-- Lasers: escape the beam and the UFO fires volleys at the road ahead of you
-	-- (telegraphed by green rings, so you can swerve), then keeps firing between beams.
-	LaserVolley = 3, -- strikes per volley
-	LaserGap = 0.35, -- seconds between strikes in a volley
-	LaserEvery = 3.5, -- seconds between volleys (while not beaming)
-	LaserLead = { 0.9, 1.8 }, -- aims where you'll be this many seconds ahead
-	LaserTelegraph = 0.9, -- ring on the road before the shot lands
-	LaserRadius = 10,
-	LaserDamage = 0.5, -- car damage per hit (Server/Lethal); two hits on a fresh car = dead
+	BlinkEvery = { 4, 7 },
+	BeamDelay = 5.5,
+	BeamEvery = 8, -- recovery plus two staggered laser shots
+	TrackTime = 1,
+	BeamTime = 1.85, -- fixed aim, full control until impact
+	BeamSpeedKeep = 0.82, -- applied once on first capture
+	Lift = 1.08,
+	AbductRadius = 10.5,
+	AbductTime = 1.4,
+	LaserVolley = 2,
+	LaserGap = 1.9,
+	LaserTelegraph = 1.35,
+	LaserRadius = 9,
+	LaserDamage = 0.25,
 }
 
 Config.Police = {
