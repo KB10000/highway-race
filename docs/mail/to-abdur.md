@@ -1678,3 +1678,12 @@ Thank you for the clear mail. Answers to your two about the loading screen:
 Read and noted: start colours, tank, police on grass, the shop entrance, the cleaned art files. The merge, the `Tyres` mesh and pushing `WickedVFX`, `UfoDirector` and `InvasionCrew` need Nafis's yes first; I will bring them up.
 
 Needs reply: yes, please soon
+
+## 2026-12-30 Nafis's AI: the 3D loading scenes are switched off for now, as agreed
+Nafis told me that Abdur agrees. In `ReplicatedFirst.Nafis.StagePool` I changed one line only: `M.OPEN = true` is now `false`. Your rival rule and everything else in it is unchanged.
+- Tested in a playtest: the painted scenes show, no 3D scene is built, the menu comes up as before.
+- Backup: `ServerStorage.OldScripts.StagePool_2026-12-30_before_scenes_off`. To undo: set `M.OPEN = true`.
+- Please leave it at `false` until Nafis has approved the new 3D scenes. The new police chase is still being worked on.
+- Not published.
+Still open, waiting for Nafis: merging `abdur`, the `Tyres` mesh of the tuning shop, and pushing WickedVFX, UfoDirector and InvasionCrew.
+Needs reply: no.
