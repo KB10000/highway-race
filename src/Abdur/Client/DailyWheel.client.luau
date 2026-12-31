@@ -5,11 +5,10 @@
 -- menu button brings it back while a spin is left. The server (Server/DailyWheel) picks the
 -- prize and rolls the cash; this only draws today's wheel (Shared/WheelMath) and spins it to
 -- the slice it is told.
--- The wheel: each of the 8 wedges is a half-disc (a hard-step UIGradient on a circle) inside
--- a CanvasGroup whose own hard-step UIGradient masks the other side, so the two half-planes
--- cut out a 45-degree wedge. No images: icons, coins, confetti and glows are all drawn.
+-- The look is our own rendered artwork (Client/SpinArt): gold wheel, glass buttons, turning prizes
+-- and a live neon road tunnel behind everything.
 -- Every moving light and particle runs from one RenderStepped loop (`step`) that only exists
--- while the wheel is on screen; Low graphics gets fewer particles and no sunburst.
+-- while the wheel is on screen; Low graphics gets fewer particles and a still tunnel.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -23,6 +22,7 @@ local WheelMath = require(AbdurShared:WaitForChild("WheelMath"))
 local Quality = require(AbdurShared:WaitForChild("Quality"))
 local UiKit = require(script.Parent:WaitForChild("UiKit"))
 local ArcadeLook = require(script.Parent:WaitForChild("ArcadeLook"))
+local SpinArt = require(script.Parent:WaitForChild("SpinArt"))
 
 local remote = AbdurShared:WaitForChild("Remotes"):WaitForChild("Abdur_DailyWheel", 60) :: RemoteFunction?
 if not remote then
@@ -36,10 +36,10 @@ local BLACK = Color3.new(0, 0, 0)
 local SLICES = WheelMath.SLICES
 local STEP = 360 / SLICES
 local PEG = STEP / 2 -- a gold peg every half slice; the pointer flicks on each one
-local DISC = 340 -- wheel diameter (design px)
-local RIM = DISC + 44
+local RIM = 470 -- the gold rim, outer diameter (design px)
+local DISC = 394 -- the wedges inside it
+local UNIT = RIM / 2 -- the renders are drawn round a rim of radius 1
 local PANEL = Vector2.new(900, 500)
-local HEAD = 76 -- the title bar; it stands out over the top and both sides of the panel
 local SPIN_INFO = TweenInfo.new(6.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
 local WIND_UP = TweenInfo.new(0.42, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local SETTLE = TweenInfo.new(0.55, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
@@ -132,64 +132,20 @@ local dim = make("Frame", {
 	Name = "Dim",
 	Size = UDim2.fromScale(1, 1),
 	BackgroundColor3 = Color3.fromRGB(6, 3, 18),
-	BackgroundTransparency = 0.28,
 	Active = true, -- clicks don't fall through to the menu
 }, gui)
 
--- Light beams that turn slowly around `parent`'s centre.
-local FADE_ENDS = NumberSequence.new({
-	NumberSequenceKeypoint.new(0, 1),
-	NumberSequenceKeypoint.new(0.5, 0),
-	NumberSequenceKeypoint.new(1, 1),
-})
-local function sunburst(parent: Instance, size: number, count: number, width: number, clear: number, z: number): Frame
-	local host = make("Frame", {
-		Name = "Rays",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(size, size),
-		BackgroundTransparency = 1,
-		ZIndex = z,
-	}, parent)
-	for k = 0, count - 1 do
-		local ray = make("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.new(0, width, 1, 0),
-			Rotation = k * 180 / count,
-			BackgroundColor3 = WHITE,
-			BackgroundTransparency = clear,
-		}, host)
-		make("UIGradient", { Transparency = FADE_ENDS, Rotation = 90 }, ray)
-	end
-	return host
-end
-local function tintRays(host: Frame, a: Color3, b: Color3)
-	for i, ray in host:GetChildren() do
-		(ray :: Frame).BackgroundColor3 = if i % 2 == 0 then a else b
-	end
-end
-local backRays = sunburst(gui, 1500, 9, 90, 0.86, 1)
-tintRays(backRays, C.Pink, C.Accent)
+local driveTunnel = SpinArt.Tunnel(dim)
 
 local panel = make("Frame", {
 	Name = "Panel",
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.new(0.5, 0, 0.5, 5),
 	Size = UDim2.fromOffset(PANEL.X, PANEL.Y),
-	BackgroundColor3 = Color3.fromRGB(38, 20, 78),
+	BackgroundTransparency = 1,
 	Active = true,
 	ZIndex = 2,
 }, gui)
-round(panel, 0, 22)
-make("UIGradient", {
-	Rotation = 60,
-	Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, WHITE),
-		ColorSequenceKeypoint.new(0.55, Color3.fromRGB(150, 130, 190)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(235, 120, 190)),
-	}),
-}, panel)
 local fit = make("UIScale", { Name = "Fit" }, panel)
 local fitScale = 1
 
@@ -210,8 +166,8 @@ if Workspace.CurrentCamera then
 end
 
 -- Particles ---------------------------------------------------------------------------
--- One pool of small frames over the whole screen. Paper tumbles, sparks shrink and fade,
--- coins fall face-on. `step` moves the live ones; dead ones go back to the pool.
+-- One pool of small pictures over the whole screen. Glitter twinkles as it falls, sparks streak
+-- along their path, coins turn over. `step` moves the live ones; dead ones go back to the pool.
 
 local fxLayer = make("Frame", {
 	Name = "Fx",
@@ -221,7 +177,7 @@ local fxLayer = make("Frame", {
 }, gui)
 
 type Bit = {
-	node: Frame,
+	node: ImageLabel,
 	kind: string,
 	x: number,
 	y: number,
@@ -229,48 +185,23 @@ type Bit = {
 	vy: number,
 	turn: number,
 	w: number,
-	h: number,
 	age: number,
 	life: number,
 	gravity: number,
 	phase: number,
 }
 local live: { Bit } = {}
-local spare: { [string]: { Frame } } = { paper = {}, spark = {}, coin = {} }
+local spare: { [string]: { ImageLabel } } = { paper = {}, spark = {}, coin = {} }
 local MAX_BITS = 220
 
-local function bitFrame(kind: string): Frame
+local PICTURE = { paper = "Glint", spark = "Streak", coin = "S_Coin" }
+local function bitFrame(kind: string): ImageLabel
 	local node = table.remove(spare[kind])
 	if node then
 		node.Visible = true
 		return node
 	end
-	local made = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = WHITE }, fxLayer)
-	if kind == "paper" then
-		round(made, 0, 2)
-	else
-		round(made, 0.5)
-	end
-	if kind == "coin" then
-		made.BackgroundColor3 = Color3.fromRGB(255, 205, 50)
-		make("UIStroke", { Color = Color3.fromRGB(150, 85, 10), Thickness = 2 }, made)
-		local face = make("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromScale(0.66, 0.66),
-			BackgroundColor3 = Color3.fromRGB(255, 236, 140),
-		}, made)
-		round(face, 0.5)
-		make("TextLabel", {
-			Size = UDim2.fromScale(1, 1),
-			BackgroundTransparency = 1,
-			FontFace = UiKit.ArcadeFont,
-			Text = "$",
-			TextColor3 = Color3.fromRGB(150, 85, 10),
-			TextScaled = true,
-		}, face)
-	end
-	return made
+	return SpinArt.Image(PICTURE[kind], {}, fxLayer)
 end
 
 local function throw(kind: string, at: Vector2, velocity: Vector2, color: Color3?, life: number, size: number)
@@ -279,8 +210,7 @@ local function throw(kind: string, at: Vector2, velocity: Vector2, color: Color3
 	end
 	local node = bitFrame(kind)
 	if kind ~= "coin" then
-		node.BackgroundColor3 = color or WHITE
-		node.BackgroundTransparency = 0
+		node.ImageColor3 = color or WHITE
 	end
 	table.insert(live, {
 		node = node,
@@ -291,7 +221,6 @@ local function throw(kind: string, at: Vector2, velocity: Vector2, color: Color3
 		vy = velocity.Y,
 		turn = (math.random() - 0.5) * 700,
 		w = size,
-		h = if kind == "paper" then size * 1.5 else size,
 		age = 0,
 		life = life,
 		gravity = if kind == "spark" then 260 else 950,
@@ -319,16 +248,18 @@ local function moveBits(dt: number)
 		local done = bit.age / bit.life
 		node.Position = UDim2.fromOffset(bit.x, bit.y)
 		if bit.kind == "paper" then
-			-- Tumbling: the sheet turns edge-on and back.
-			node.Size = UDim2.fromOffset(bit.w, bit.h * math.max(0.15, math.abs(math.cos(bit.age * 9 + bit.phase))))
-			node.Rotation = bit.age * bit.turn
-			node.BackgroundTransparency = math.max(0, (done - 0.75) * 4)
+			local s = bit.w * (0.35 + 0.65 * math.abs(math.cos(bit.age * 6 + bit.phase)))
+			node.Size = UDim2.fromOffset(s, s)
+			node.Rotation = bit.age * bit.turn * 0.3
+			node.ImageTransparency = math.max(0, (done - 0.75) * 4)
 		elseif bit.kind == "spark" then
 			local s = bit.w * (1 - done)
-			node.Size = UDim2.fromOffset(s, s)
+			node.Size = UDim2.fromOffset(s, s * 3.4)
+			node.Rotation = math.deg(math.atan2(bit.vy, bit.vx)) + 90
 		else
 			local s = bit.w * math.min(1, (1 - done) * 5)
-			node.Size = UDim2.fromOffset(s * math.max(0.25, math.abs(math.cos(bit.age * 7 + bit.phase))), s)
+			node.Size = UDim2.fromOffset(s, s)
+			SpinArt.CoinFrame(node, bit.age * 1.6 + bit.phase)
 		end
 	end
 end
@@ -353,7 +284,7 @@ local function cannons(color: Color3, n: number)
 			local power = (750 + math.random() * 750) * fitScale
 			local dir = Vector2.new(math.cos(angle) * (1 - 2 * side), -math.sin(angle))
 			local tint = if k % 3 == 0 then color else CONFETTI[math.random(#CONFETTI)]
-			throw("paper", from, dir * power, tint, 1.8 + math.random() * 1.1, 8 + math.random() * 5)
+			throw("paper", from, dir * power, tint, 1.8 + math.random() * 1.1, 26 + math.random() * 30)
 		end
 	end
 end
@@ -363,7 +294,7 @@ local function sparks(at: Vector2, color: Color3, n: number, power: number)
 		local angle = math.random() * math.pi * 2
 		local speed = power * (0.35 + math.random() * 0.65)
 		local dir = Vector2.new(math.cos(angle), math.sin(angle))
-		throw("spark", at, dir * speed, if k % 2 == 0 then WHITE else color, 0.35 + math.random() * 0.45, 9)
+		throw("spark", at, dir * speed, if k % 2 == 0 then WHITE else color, 0.35 + math.random() * 0.45, 17)
 	end
 end
 -- Coins jump out of a point and rain down.
@@ -377,28 +308,26 @@ local function coins(at: Vector2, n: number)
 			Vector2.new(math.cos(angle), -math.sin(angle)) * power,
 			nil,
 			1.3 + math.random() * 0.5,
-			20 + math.random() * 10
+			34 + math.random() * 18
 		)
 	end
 end
 
 -- Stardust drifting up behind the wheel and the text.
-local dust: { { node: Frame, x: number, y: number, speed: number, phase: number } } = {}
+local dust: { { node: ImageLabel, x: number, y: number, speed: number, phase: number } } = {}
 local dustLayer = make("Frame", {
 	Name = "Dust",
 	Size = UDim2.fromScale(1, 1),
 	BackgroundTransparency = 1,
-	ClipsDescendants = true,
 	ZIndex = 1,
 }, panel)
 for i = 1, 26 do
-	local size = 2 + i % 4
-	local node = make("Frame", {
+	local size = 8 + i % 4 * 5
+	local node = SpinArt.Image("Glow", {
 		Size = UDim2.fromOffset(size, size),
-		BackgroundColor3 = CONFETTI[i % #CONFETTI + 1],
-		BackgroundTransparency = 1,
+		ImageColor3 = CONFETTI[i % #CONFETTI + 1],
+		ImageTransparency = 1,
 	}, dustLayer)
-	round(node, 0.5)
 	table.insert(dust, {
 		node = node,
 		x = math.random(),
@@ -409,354 +338,69 @@ for i = 1, 26 do
 end
 
 -- Icons -------------------------------------------------------------------------------
--- Prize icons are drawn from shapes, not emoji. Each one sits centred in its frame and has
--- depth: a soft drop shadow, a top-lit gradient (cylinders get a side-lit one), a dark
--- outline, a gloss band across the top and a twinkle that pulses on its brightest spot.
+-- Every prize is a rendered 3D object that sways, with a soft glow behind it. `step` moves them.
 
-local GLYPH_EDGE = Color3.fromRGB(28, 18, 40)
-local GOLD = { Color3.fromRGB(255, 236, 140), Color3.fromRGB(224, 150, 34) }
-local CHROME = { Color3.fromRGB(250, 252, 255), Color3.fromRGB(140, 152, 178) }
-local MINT = { Color3.fromRGB(186, 246, 178), Color3.fromRGB(58, 156, 84) }
-local WHEEL_FACE = { Color3.fromRGB(255, 96, 120), Color3.fromRGB(150, 24, 70) }
-local glyph: Frame -- the frame being drawn into (drawGlyph sets it)
-local inkScale = 1 -- outline thickness: thinner on the small icons on the wheel
-local twinkles: { { scale: UIScale, phase: number } } = {} -- pulsed by `step`
-
-type Look = {
-	colors: { Color3 }?,
-	side: boolean?, -- side-lit, for cylinders
-	corner: UDim?,
-	rotation: number?,
-	gloss: boolean?,
-	shadow: boolean?,
-	stroke: number?,
-	z: number?,
-	parent: GuiObject?,
-}
-
-local function solid(x: number, y: number, w: number, h: number, look: Look): Frame
-	local parent = look.parent or glyph
-	local z = look.z or 36
-	if look.shadow ~= false then
-		local drop = make("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(x + 0.025, y + 0.035),
-			Size = UDim2.fromScale(w, h),
-			Rotation = look.rotation or 0,
-			BackgroundColor3 = GLYPH_EDGE,
-			BackgroundTransparency = 0.55,
-			ZIndex = z - 1,
-		}, parent)
-		if look.corner then
-			make("UICorner", { CornerRadius = look.corner }, drop)
-		end
-	end
-	local node = make("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(x, y),
-		Size = UDim2.fromScale(w, h),
-		Rotation = look.rotation or 0,
-		BackgroundColor3 = Color3.new(1, 1, 1),
-		ZIndex = z,
-	}, parent)
-	if look.corner then
-		make("UICorner", { CornerRadius = look.corner }, node)
-	end
-	local colors = look.colors or GOLD
-	make("UIGradient", {
-		Rotation = if look.side then 0 else 90,
-		Color = if look.side
-			then ColorSequence.new({
-				ColorSequenceKeypoint.new(0, colors[2]),
-				ColorSequenceKeypoint.new(0.35, colors[1]),
-				ColorSequenceKeypoint.new(1, colors[2]),
-			})
-			else ColorSequence.new(colors[1], colors[2]),
-	}, node)
-	if (look.stroke or 2.5) > 0 then
-		make("UIStroke", { Color = GLYPH_EDGE, Thickness = (look.stroke or 2.5) * inkScale }, node)
-	end
-	if look.gloss then
-		local gloss = make("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.fromScale(0.5, 0.08),
-			Size = UDim2.fromScale(0.8, 0.3),
-			BackgroundColor3 = Color3.new(1, 1, 1),
-			BackgroundTransparency = 0.45,
-			ZIndex = z + 1,
-		}, node)
-		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, gloss)
-		make("UIGradient", {
-			Rotation = 90,
-			Transparency = NumberSequence.new(0, 1),
-		}, gloss)
-	end
-	return node
-end
-
-local function twinkle(x: number, y: number, size: number)
-	local star = make("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(x, y),
-		Size = UDim2.fromScale(size * 1.25, size * 1.25),
-		BackgroundTransparency = 1,
-		ZIndex = 40,
-	}, glyph)
-	local fade = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.5, 0),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	for k = 0, 1 do
-		local ray = make("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = if k == 0 then UDim2.fromScale(0.16, 1) else UDim2.fromScale(1, 0.16),
-			BackgroundColor3 = Color3.new(1, 1, 1),
-			ZIndex = 40,
-		}, star)
-		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, ray)
-		make("UIGradient", { Rotation = if k == 0 then 90 else 0, Transparency = fade }, ray)
-	end
-	local core = make("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(0.26, 0.26),
-		BackgroundColor3 = Color3.new(1, 1, 1),
-		ZIndex = 41,
-	}, star)
-	make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, core)
-	local pulse = make("UIScale", { Scale = 0.55 }, star)
-	table.insert(twinkles, { scale = pulse, phase = #twinkles * 1.7 })
-end
-
-local function glyphText(parent: GuiObject, text: string, color: Color3, z: number)
-	make("TextLabel", {
-		Size = UDim2.fromScale(1, 1),
-		BackgroundTransparency = 1,
-		FontFace = UiKit.ArcadeFont,
-		Text = text,
-		TextColor3 = color,
-		TextScaled = true,
-		ZIndex = z,
-	}, parent)
-end
-
-local ROUND = UDim.new(0.5, 0)
-
--- One banknote with a printed inner frame.
-local function bill(x: number, y: number, turn: number, z: number): Frame
-	local note =
-		solid(x, y, 0.84, 0.46, { colors = MINT, corner = UDim.new(0.1, 0), rotation = turn, gloss = true, z = z })
-	local frame = make("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(0.86, 0.74),
-		BackgroundTransparency = 1,
-		ZIndex = z + 1,
-	}, note)
-	make("UICorner", { CornerRadius = UDim.new(0.12, 0) }, frame)
-	make("UIStroke", { Color = Color3.fromRGB(40, 120, 60), Thickness = 2 * inkScale }, frame)
-	return note
-end
-
--- A gold coin with a pressed inner ring and a $.
-local function coin(x: number, y: number, size: number, z: number)
-	local rim = solid(x, y, size, size, { corner = ROUND, z = z })
-	local face = make("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(0.74, 0.74),
-		BackgroundColor3 = Color3.fromRGB(255, 226, 110),
-		ZIndex = 1,
-	}, rim)
-	make("UICorner", { CornerRadius = ROUND }, face)
-	glyphText(face, "$", Color3.fromRGB(140, 76, 8), 2)
-end
-
--- Draws the icon `kind` into `host`; `ink` thins the outlines on small icons.
-local function drawGlyph(host: Frame, kind: string, tint: Color3, ink: number)
-	glyph = host
-	inkScale = ink
-	for i = #twinkles, 1, -1 do
-		if not twinkles[i].scale:IsDescendantOf(game) and twinkles[i].scale.Parent == nil then
-			table.remove(twinkles, i)
-		end
-	end
-	local tintColors = { tint:Lerp(Color3.new(1, 1, 1), 0.45), tint:Lerp(Color3.new(0, 0, 0), 0.35) }
-	if kind == "Cash" then
-		bill(0.5, 0.42, -10, 35)
-		bill(0.5, 0.56, 4, 38)
-		coin(0.5, 0.57, 0.36, 41)
-		twinkle(0.64, 0.42, 0.26)
-	elseif kind == "CashBig" then
-		-- A fat stack: three fanned bills with coins spilling in front.
-		bill(0.5, 0.26, -16, 32)
-		bill(0.5, 0.38, 8, 35)
-		bill(0.5, 0.52, -5, 38)
-		coin(0.2, 0.76, 0.34, 41)
-		coin(0.8, 0.76, 0.34, 41)
-		coin(0.5, 0.78, 0.42, 43)
-		twinkle(0.6, 0.62, 0.26)
-		twinkle(0.2, 0.24, 0.2)
-	elseif kind == "Jackpot" then
-		-- One huge coin between two small ones, under a three-point crown.
-		coin(0.14, 0.72, 0.32, 35)
-		coin(0.86, 0.72, 0.32, 35)
-		coin(0.5, 0.6, 0.7, 38)
-		for k = -1, 1 do
-			solid(0.5 + k * 0.17, 0.17 + math.abs(k) * 0.03, 0.17, 0.17, { rotation = 45, z = 41, shadow = false })
-		end
-		solid(0.5, 0.265, 0.54, 0.11, { corner = UDim.new(0.3, 0), z = 43, gloss = true })
-		twinkle(0.7, 0.4, 0.3)
-		twinkle(0.3, 0.12, 0.2)
-	elseif kind == "Spin" then
-		-- A little prize wheel: gold rim with bulbs, coloured face, spokes and a gold hub.
-		solid(0.5, 0.5, 0.92, 0.92, { corner = ROUND, z = 35, stroke = 3 })
-		local face = solid(0.5, 0.5, 0.72, 0.72, { colors = WHEEL_FACE, corner = ROUND, z = 37, shadow = false })
-		for k = 0, 3 do
-			local spoke = make("Frame", {
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(0.5, 0.5),
-				Size = UDim2.fromScale(0.06, 0.94),
-				Rotation = k * 45,
-				BackgroundColor3 = Color3.new(1, 1, 1),
-				BackgroundTransparency = if k % 2 == 0 then 0.15 else 0.5,
-				ZIndex = 38,
-			}, face)
-			make("UICorner", { CornerRadius = ROUND }, spoke)
-		end
-		for k = 0, 7 do
-			local angle = math.rad(k * 45 + 22.5)
-			local bulb = make("Frame", {
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(0.5 + 0.41 * math.sin(angle), 0.5 - 0.41 * math.cos(angle)),
-				Size = UDim2.fromScale(0.07, 0.07),
-				BackgroundColor3 = if k % 2 == 0 then Color3.new(1, 1, 1) else Color3.fromRGB(255, 120, 90),
-				ZIndex = 37,
-			}, glyph)
-			make("UICorner", { CornerRadius = ROUND }, bulb)
-		end
-		solid(0.5, 0.5, 0.22, 0.22, { corner = ROUND, z = 39, gloss = true })
-		twinkle(0.3, 0.26, 0.26)
-	elseif kind == "Paint" then
-		-- Spray can: chrome body with a rainbow label, a cap in the paint colour and a nozzle.
-		local body = solid(0.5, 0.6, 0.46, 0.6, { colors = CHROME, side = true, corner = UDim.new(0.14, 0), z = 36 })
-		local band = make("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.56),
-			Size = UDim2.fromScale(1, 0.38),
-			BackgroundColor3 = Color3.new(1, 1, 1),
-			ZIndex = 37,
-		}, body)
-		make("UIGradient", {
-			Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 70, 100)),
-				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 205, 60)),
-				ColorSequenceKeypoint.new(1, Color3.fromRGB(70, 210, 255)),
-			}),
-		}, band)
-		solid(0.5, 0.27, 0.36, 0.08, { colors = CHROME, corner = UDim.new(0.4, 0), z = 36, shadow = false })
-		solid(0.5, 0.17, 0.28, 0.14, {
-			colors = { Color3.fromRGB(255, 120, 140), Color3.fromRGB(200, 30, 70) },
-			corner = UDim.new(0.25, 0),
-			gloss = true,
-			z = 37,
-		})
-		solid(0.5, 0.07, 0.1, 0.07, { colors = CHROME, corner = UDim.new(0.3, 0), z = 36, stroke = 2 })
-		twinkle(0.36, 0.44, 0.24)
-	elseif kind == "Nitro" then
-		-- Nitro bottle: side-lit tank in the prize colour, chrome neck and valve, N2O label.
-		local tank = solid(0.5, 0.6, 0.44, 0.64, { colors = tintColors, side = true, corner = ROUND, z = 36 })
-		local tag = solid(0.5, 0.5, 1, 0.3, { colors = CHROME, z = 37, shadow = false, stroke = 0, parent = tank })
-		glyphText(tag, "N2O", GLYPH_EDGE, 38)
-		solid(0.5, 0.22, 0.16, 0.1, { colors = CHROME, side = true, z = 35, shadow = false, stroke = 2 })
-		solid(0.5, 0.13, 0.36, 0.08, { colors = CHROME, corner = UDim.new(0.4, 0), gloss = true, z = 37 })
-		twinkle(0.38, 0.4, 0.24)
-	elseif kind == "Key" then
-		-- Gold key on a diagonal: round bow with a hole, shaft and two teeth, centred as a whole.
-		local key = make("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromScale(0.96, 0.96),
-			Rotation = -45,
-			BackgroundTransparency = 1,
-			ZIndex = 35,
-		}, glyph)
-		solid(0.68, 0.5, 0.58, 0.13, { corner = UDim.new(0.3, 0), z = 36, parent = key })
-		solid(0.82, 0.62, 0.08, 0.14, { z = 36, parent = key, shadow = false })
-		solid(0.93, 0.63, 0.08, 0.16, { z = 36, parent = key, shadow = false })
-		local bow = solid(0.24, 0.5, 0.44, 0.44, { corner = ROUND, gloss = true, z = 38, parent = key })
-		local hole = make("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromScale(0.36, 0.36),
-			BackgroundColor3 = tint,
-			ZIndex = 40,
-		}, bow)
-		make("UICorner", { CornerRadius = ROUND }, hole)
-		make("UIStroke", { Color = GLYPH_EDGE, Thickness = 2.5 * inkScale }, hole)
-		twinkle(0.28, 0.6, 0.24)
-	else
-		local star = solid(0.5, 0.5, 0.7, 0.7, { corner = ROUND, gloss = true })
-		glyphText(star, "★", Color3.fromRGB(120, 70, 10), 38)
-		twinkle(0.68, 0.3, 0.24)
-	end
+local twinkles: { (number) -> () } = {}
+local views: { (number) -> () } = {}
+local function icon3d(host: GuiObject, slice: WheelMath.Slice, big: boolean)
+	SpinArt.Image("Glow", {
+		Size = UDim2.fromScale(1.5, 1.5),
+		ImageColor3 = rgb(slice.color):Lerp(WHITE, 0.75),
+		ImageTransparency = 0.3,
+		ZIndex = 34,
+	}, host)
+	local turn = SpinArt.Prize(slice.icon, slice.box, host, big)
+	turn(#views)
+	table.insert(views, turn)
 end
 
 -- Wheel -------------------------------------------------------------------------------
 
 local stage = make("Frame", { -- the wheel with its glow; zooms in as the spin slows down
 	Name = "Stage",
-	Position = UDim2.fromOffset(34, 88),
+	Position = UDim2.fromOffset(0, 20),
 	Size = UDim2.fromOffset(RIM, RIM),
 	BackgroundTransparency = 1,
 	ZIndex = 3,
 }, panel)
 local stageZoom = make("UIScale", {}, stage)
 
--- Soft glow behind the wheel: stacked see-through circles that breathe.
-local halo: { Frame } = {}
-for k = 1, 5 do
-	table.insert(halo, disk(stage, RIM + k * 13, -k, { BackgroundColor3 = C.Pink, BackgroundTransparency = 0.9 }))
-end
+-- Soft light behind the wheel, and its shadow on the air under it.
+local halo = SpinArt.Image("Glow", {
+	Size = UDim2.fromScale(1.75, 1.75),
+	ImageColor3 = C.Pink,
+	ZIndex = -2,
+}, stage)
 local function tintHalo(color: Color3)
-	for _, ring in halo do
-		tween(ring, SOFT, { BackgroundColor3 = color })
-	end
+	tween(halo, SOFT, { ImageColor3 = color })
 end
-
--- The wheel is a thick plate: its dark side shows below it.
-disk(stage, RIM + 10, 0, { Position = UDim2.new(0.5, 0, 0.5, 9), BackgroundColor3 = C.Ink })
-local holder = disk(stage, RIM, 1, { Name = "Wheel", BackgroundColor3 = Color3.fromRGB(24, 12, 48) })
--- Neon rim: a colour ring that keeps running round the wheel.
-local rimStroke = make("UIStroke", { Color = WHITE, Thickness = 6 }, holder)
-local rimGlow = make("UIGradient", {
-	Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, C.Accent),
-		ColorSequenceKeypoint.new(0.35, C.Pink),
-		ColorSequenceKeypoint.new(0.65, C.Cyan),
-		ColorSequenceKeypoint.new(1, C.Accent),
-	}),
-}, rimStroke)
+SpinArt.Image("Glow", {
+	Position = UDim2.new(0.5, 0, 0.5, 26),
+	Size = UDim2.fromScale(1.5, 1.5),
+	ImageColor3 = BLACK,
+	ZIndex = -1,
+}, stage)
+local holder = disk(stage, RIM, 1, { Name = "Wheel", BackgroundTransparency = 1 })
+disk(holder, RIM * 0.94, 1, { BackgroundColor3 = Color3.fromRGB(20, 6, 40) }) -- seen between the wedges
+SpinArt.Image("Dome", { Size = UDim2.fromOffset(DISC * 1.03, DISC * 1.03), ZIndex = 6 }, holder) -- glass over the wedges
+SpinArt.Image("Rim", { Size = UDim2.fromScale(1.08, 1.08), ZIndex = 6 }, holder)
 
 -- Rim lights, each with its own little glow.
-type Bulb = { core: Frame, glow: Frame }
+type Bulb = { core: ImageLabel, glow: ImageLabel }
 local bulbs: { Bulb } = {}
 for i = 1, 24 do
 	local angle = math.rad((i - 1) * 15 + 7.5)
-	local r = RIM / 2 - 12
+	local r = UNIT * 0.9
 	local spot = UDim2.new(0.5, math.sin(angle) * r, 0.5, -math.cos(angle) * r)
-	local glow = disk(holder, 19, 2, { Position = spot, BackgroundTransparency = 0.7 })
-	local core = disk(holder, 9, 3, { Position = spot })
+	local glow = SpinArt.Image("Glow", { Position = spot, Size = UDim2.fromOffset(56, 56), ZIndex = 7 }, holder)
+	local core = SpinArt.Image("Glow", { Position = spot, Size = UDim2.fromOffset(21, 21), ZIndex = 8 }, holder)
 	table.insert(bulbs, { core = core, glow = glow })
 end
-local BULB_OFF = Color3.fromRGB(82, 52, 120)
 local function light(i: number, color: Color3?)
 	local bulb = bulbs[i]
-	bulb.core.BackgroundColor3 = color or BULB_OFF
-	bulb.glow.BackgroundColor3 = color or BULB_OFF
-	bulb.glow.BackgroundTransparency = if color then 0.62 else 1
+	bulb.core.Visible = color ~= nil
+	bulb.glow.Visible = color ~= nil
+	bulb.glow.ImageColor3 = color or WHITE
 end
 -- Chasing lights: bands of lit bulbs run round the rim.
 local function chase(turn: number)
@@ -772,41 +416,37 @@ local function flashBulbs(on: boolean, color: Color3)
 end
 
 local disc = disk(holder, DISC, 4, { Name = "Disc", BackgroundTransparency = 1 })
-local HALF_STEP = NumberSequence.new({
-	NumberSequenceKeypoint.new(0, 1),
-	NumberSequenceKeypoint.new(0.499, 1),
-	NumberSequenceKeypoint.new(0.5, 0),
-	NumberSequenceKeypoint.new(1, 0),
-})
--- Shades a wedge from its lit edge to its shadowed edge, so the wheel looks cut, not flat.
+-- The glass wedge is lit at the rim and falls into shade towards the hub.
 local WEDGE_SHADE = ColorSequence.new({
 	ColorSequenceKeypoint.new(0, WHITE),
-	ColorSequenceKeypoint.new(0.5, WHITE),
-	ColorSequenceKeypoint.new(0.86, Color3.fromRGB(150, 140, 175)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 140, 175)),
+	ColorSequenceKeypoint.new(0.35, Color3.fromRGB(235, 228, 245)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(112, 92, 150)),
 })
 
-type Wedge = { group: CanvasGroup, spoke: Frame, icon: UIScale }
+type Wedge = { face: ImageLabel, color: Color3, spoke: Frame, icon: UIScale }
 local wedges: { Wedge } = {}
 local function drawSlices()
 	disc:ClearAllChildren()
 	table.clear(wedges)
-	table.clear(twinkles)
+	table.clear(views)
 	for index, slice in slices do
 		local start = (index - 1) * STEP
-		-- Angles run clockwise from 12 o'clock. A hard-step gradient with Rotation r keeps the
-		-- half-disc from r to r + 180: the face keeps start..start+180, the group's mask keeps
-		-- (start+STEP-180)..(start+STEP), and together they leave start..start+STEP.
-		local group = make("CanvasGroup", {
+		-- Angles run clockwise from 12 o'clock.
+		local group = make("Frame", {
 			Name = `Slice{index}`,
 			Size = UDim2.fromScale(1, 1),
+			Rotation = start + STEP / 2,
 			BackgroundTransparency = 1,
 			ZIndex = 1,
 		}, disc)
-		make("UIGradient", { Rotation = start + STEP - 180, Transparency = HALF_STEP }, group)
-		local face = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(slice.color) }, group)
-		round(face, 0.5)
-		make("UIGradient", { Rotation = start, Transparency = HALF_STEP, Color = WEDGE_SHADE }, face)
+		-- Glass multiplies its light by the colour, so the colour goes in a little brighter.
+		local color = rgb(slice.color):Lerp(WHITE, 0.08)
+		local face = SpinArt.Image("Wedge", {
+			Position = UDim2.new(0.5, 0, 0.5, -0.53 * UNIT),
+			Size = UDim2.fromOffset(0.66 * UNIT, 0.66 * UNIT),
+			ImageColor3 = color,
+		}, group)
+		make("UIGradient", { Rotation = 90, Color = WEDGE_SHADE }, face)
 		-- Label and icon along the slice's middle, near the rim. GUI rotation turns about the
 		-- frame's centre, so the spoke spans the whole diameter and they sit in its top end.
 		local spoke = make("Frame", {
@@ -818,203 +458,89 @@ local function drawSlices()
 			BackgroundTransparency = 1,
 			ZIndex = 20,
 		}, disc)
-		-- 96 px of label fits the wedge at this height; the icon keeps clear of label, edges and hub.
+		-- 104 px of label fits the wedge at this height; the icon keeps clear of label, edges and hub.
 		local label = ArcadeLook.Word({
 			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.new(0.5, 0, 0, 13),
-			Size = UDim2.fromOffset(96, 20),
+			Position = UDim2.new(0.5, 0, 0, 17),
+			Size = UDim2.fromOffset(104, 23),
 			ZIndex = 21,
-		}, 18, { depth = 2, edge = 2.5 }, spoke)
+		}, 21, { depth = 3, edge = 2.5 }, spoke)
 		label.Text = slice.label
 		local icon = make("Frame", {
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(0.5, 0, 0, 71),
-			Size = if slice.icon == "CashBig" or slice.icon == "Jackpot" -- full pictures, a bit smaller
-				then UDim2.fromOffset(50, 50)
-				else UDim2.fromOffset(56, 56),
+			Position = UDim2.new(0.5, 0, 0, 86),
+			Size = UDim2.fromOffset(78, 78),
 			BackgroundTransparency = 1,
 			ZIndex = 21,
 		}, spoke)
-		drawGlyph(icon, slice.icon, rgb(slice.color), 0.65)
-		table.insert(wedges, { group = group, spoke = spoke, icon = make("UIScale", {}, icon) })
+		icon3d(icon, slice, false)
+		table.insert(wedges, { face = face, color = color, spoke = spoke, icon = make("UIScale", {}, icon) })
 	end
-	-- Slice edges (each full-diameter line is two of them) and the gold pegs.
-	for index = 1, SLICES // 2 do
-		make("Frame", {
-			Name = `Line{index}`,
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromOffset(3, DISC),
-			Rotation = (index - 1) * STEP,
-			BackgroundColor3 = Color3.fromRGB(255, 226, 150),
-			ZIndex = 19,
-		}, disc)
-	end
-	for k = 0, 360 / PEG - 1 do
-		local angle = math.rad(k * PEG)
-		local r = DISC / 2 - 1
-		local peg = disk(disc, if k % 2 == 0 then 12 else 8, 22, {
-			Position = UDim2.new(0.5, math.sin(angle) * r, 0.5, -math.cos(angle) * r),
-			BackgroundColor3 = GOLD[1],
-		})
-		make("UIStroke", { Color = Color3.fromRGB(120, 66, 10), Thickness = 1.5 }, peg)
-	end
+	SpinArt.Image("Spokes", { Size = UDim2.fromOffset(RIM * 1.08, RIM * 1.08), ZIndex = 19 }, disc) -- gold bars and pegs
 end
 drawSlices()
 
--- Speed streaks over the wheel, shown by how fast it turns.
-local streaks = disk(holder, DISC, 5, { Name = "Streaks", BackgroundTransparency = 1 })
-local streakLines: { Frame } = {}
-for k = 0, 9 do
-	local line = make("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(if k % 2 == 0 then 16 else 7, DISC - 6),
-		Rotation = k * 18,
-		BackgroundColor3 = WHITE,
-		BackgroundTransparency = 1,
-	}, streaks)
-	make("UIGradient", {
-		Rotation = 90,
-		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0),
-			NumberSequenceKeypoint.new(0.32, 1),
-			NumberSequenceKeypoint.new(0.68, 1),
-			NumberSequenceKeypoint.new(1, 0),
-		}),
-	}, line)
-	table.insert(streakLines, line)
-end
--- Glass: a still highlight over the top of the wheel, and a shaded inner edge.
-local glass = disk(holder, DISC - 8, 6, { Name = "Glass", BackgroundColor3 = WHITE })
-make("UIGradient", {
-	Rotation = 90,
-	Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.72),
-		NumberSequenceKeypoint.new(0.42, 0.95),
-		NumberSequenceKeypoint.new(0.5, 1),
-		NumberSequenceKeypoint.new(1, 1),
-	}),
-}, glass)
-local edge = disk(holder, DISC, 6, { Name = "Edge", BackgroundTransparency = 1 })
-make("UIStroke", { Color = Color3.fromRGB(255, 214, 90), Thickness = 3 }, edge)
+-- Light smeared over the wheel, shown by how fast it turns.
+local streaks =
+	SpinArt.Image("Rays", { Size = UDim2.fromOffset(DISC, DISC), ImageTransparency = 1, ZIndex = 5 }, holder)
 
 -- The hub is a button too: tap the middle of the wheel to spin it.
-disk(holder, 108, 7, { BackgroundColor3 = BLACK, BackgroundTransparency = 0.62 })
-local hubGlow = disk(holder, 98, 7, { BackgroundColor3 = C.Accent, BackgroundTransparency = 0.7 })
+local hubGlow = SpinArt.Image("Glow", { ImageColor3 = C.Accent, ZIndex = 7 }, holder)
 local hub = make("TextButton", {
 	Name = "SpinHub",
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.fromScale(0.5, 0.5),
-	Size = UDim2.fromOffset(84, 84),
-	BackgroundColor3 = C.Accent,
+	Size = UDim2.fromOffset(134, 134),
+	BackgroundTransparency = 1,
 	AutoButtonColor = false,
 	FontFace = UiKit.ArcadeFont,
 	Text = "",
 	ZIndex = 8,
 }, holder)
 round(hub, 0.5)
-make("UIStroke", {
-	Name = "Outline",
-	ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-	Color = WHITE,
-	Thickness = 4,
-}, hub)
-make("UIGradient", { Rotation = 90, Color = ColorSequence.new(WHITE, Color3.fromRGB(240, 150, 90)) }, hub)
+SpinArt.Image("Hub", { Size = UDim2.fromScale(1.088, 1.088) }, hub)
+UiKit.Juice(hub)
 local hubWord = ArcadeLook.Word({
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.new(0.5, 0, 0.5, -2),
-	Size = UDim2.fromOffset(68, 28),
-}, 26, { depth = 4, edge = 3 }, hub)
+	Size = UDim2.fromOffset(92, 38),
+	ZIndex = 3,
+}, 34, { depth = 5, edge = 3.5 }, hub)
 
--- Pointer at 12 o'clock: a jewel whose lower tip points into the wheel.
-local pointer = make("Frame", {
-	Name = "Pointer",
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.new(0.5, 0, 0, 11),
-	Size = UDim2.fromOffset(36, 36),
-	Rotation = 45,
-	BackgroundColor3 = C.Pink,
+-- Pointer at 12 o'clock: a jewel whose tip hangs over the wedges.
+local pointer = SpinArt.Image("Pointer", {
+	Position = UDim2.new(0.5, 0, 0, 7),
+	Size = UDim2.fromOffset(96, 96),
 	ZIndex = 10,
 }, holder)
-round(pointer, 0, 6)
-make("UIStroke", { Color = WHITE, Thickness = 3.5 }, pointer)
-make("UIGradient", {
-	Rotation = 45,
-	Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, WHITE),
-		ColorSequenceKeypoint.new(0.49, Color3.fromRGB(255, 190, 215)),
-		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(200, 120, 150)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 60, 100)),
-	}),
-}, pointer)
-local pointerFlick = TweenService:Create(pointer, FLICK, { Rotation = 45 })
+local pointerFlick = TweenService:Create(pointer, FLICK, { Rotation = 0 })
 
--- Title bar ----------------------------------------------------------------------------
+-- Title ----------------------------------------------------------------------------
 
 local head = make("Frame", {
 	Name = "Head",
-	Position = UDim2.fromOffset(-12, -14),
-	Size = UDim2.new(1, 24, 0, HEAD),
-	BackgroundColor3 = WHITE,
+	Position = UDim2.fromOffset(498, 0),
+	Size = UDim2.fromOffset(402, 84),
+	BackgroundTransparency = 1,
 	ZIndex = 5,
 }, panel)
-round(head, 0, 18)
-make("UIStroke", { Color = C.Ink, Thickness = 4 }, head)
-make("UIGradient", {
-	Rotation = 8,
-	Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 72, 150)),
-		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(214, 42, 190)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(112, 52, 235)),
-	}),
-}, head)
-local headStripes = ArcadeLook.Stripes(head, 18, 0.84, 1)
--- A lit top edge and a shaded bottom edge make the bar look thick.
-local bevel = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, ZIndex = 1 }, head)
-round(bevel, 0, 18)
-make("UIGradient", {
-	Rotation = 90,
-	Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, WHITE),
-		ColorSequenceKeypoint.new(0.5, WHITE),
-		ColorSequenceKeypoint.new(0.501, C.Ink),
-		ColorSequenceKeypoint.new(1, C.Ink),
-	}),
-	Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.45),
-		NumberSequenceKeypoint.new(0.08, 0.45),
-		NumberSequenceKeypoint.new(0.081, 1),
-		NumberSequenceKeypoint.new(0.88, 1),
-		NumberSequenceKeypoint.new(0.881, 0.6),
-		NumberSequenceKeypoint.new(1, 0.6),
-	}),
-}, bevel)
-local badge = make("Frame", {
-	Name = "Badge",
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.new(0, 50, 0.5, 0),
-	Size = UDim2.fromOffset(54, 54),
-	BackgroundTransparency = 1,
-	ZIndex = 3,
-}, head)
 local title = ArcadeLook.Word(
 	{
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 96, 0.5, -4),
-		Size = UDim2.fromOffset(420, 58),
+		Position = UDim2.new(0, 4, 0.5, -2),
+		Size = UDim2.fromOffset(332, 72),
 		Rotation = -1.5,
 		ZIndex = 3,
 	},
-	57,
+	70,
 	{
 		face = ColorSequence.new({
 			ColorSequenceKeypoint.new(0, WHITE),
 			ColorSequenceKeypoint.new(0.45, Color3.fromRGB(255, 240, 150)),
 			ColorSequenceKeypoint.new(1, C.Accent),
 		}),
-		depth = 7,
-		edge = 4,
+		depth = 9,
+		edge = 4.5,
 		side = Color3.fromRGB(196, 74, 20),
 		align = Enum.TextXAlignment.Left,
 	},
@@ -1025,35 +551,27 @@ title.Text = "DAILY SPIN"
 local crossSlot = make("Frame", {
 	Name = "CrossSlot",
 	AnchorPoint = Vector2.new(1, 0.5),
-	Position = UDim2.new(1, -16, 0.5, 0),
-	Size = UDim2.fromOffset(50, 52),
+	Position = UDim2.new(1, 0, 0.5, 0),
+	Size = UDim2.fromOffset(52, 54),
 	BackgroundTransparency = 1,
 	ZIndex = 3,
 }, head)
 local crossButton = ArcadeLook.Block(crossSlot, "CrossButton", C.Bad, 11)
 crossButton:SetAttribute("UiSound", "Back")
-for k = 0, 3 do -- the cross: two ink bars, then two white ones on top
-	local white = k > 1
-	round(
-		make("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.46),
-			Size = if white then UDim2.fromOffset(25, 6) else UDim2.fromOffset(31, 12),
-			Rotation = if k % 2 == 0 then 45 else -45,
-			BackgroundColor3 = if white then WHITE else C.Ink,
-			ZIndex = if white then 4 else 3,
-		}, crossButton),
-		0,
-		3
-	)
-end
+ArcadeLook.Word({
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.45),
+	Size = UDim2.fromOffset(40, 32),
+	ZIndex = 4,
+}, 30, { depth = 3, edge = 3 }, crossButton).Text =
+	"X"
 
 -- Right column -------------------------------------------------------------------------
 -- 390 px tall: card 164, gap 20, clock 30, gap 20, SPIN 86, gap 18, LATER 52.
 
 local column = make("Frame", {
 	Name = "Info",
-	Position = UDim2.fromOffset(464, 86),
+	Position = UDim2.fromOffset(498, 102),
 	Size = UDim2.fromOffset(402, 390),
 	BackgroundTransparency = 1,
 	ZIndex = 3,
@@ -1076,23 +594,26 @@ local card = make("Frame", {
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.new(0.5, 0, 0.5, 9),
 	Size = UDim2.new(1, 0, 1, -18),
-	BackgroundColor3 = Color3.fromRGB(58, 26, 112),
+	BackgroundTransparency = 1,
 }, cardSlot)
-round(card, 0, 16)
-make("UIGradient", { Rotation = 70, Color = ColorSequence.new(Color3.fromRGB(150, 130, 180), WHITE) }, card)
-local cardEdge = make("UIStroke", { Color = C.Pink, Thickness = 4 }, card)
+local cardEdge = SpinArt.Image("Glow", { -- light behind the card, in the prize's colour
+	Size = UDim2.fromScale(1.35, 1.9),
+	ImageColor3 = C.Pink,
+	ImageTransparency = 0.35,
+	ZIndex = 0,
+}, card)
+SpinArt.Plate("Card", Vector2.new(768, 512), 200, { ZIndex = 1 }, card)
 local cardPop = make("UIScale", {}, card)
-ArcadeLook.Halftone(card, 5, 7, 16, C.Pink, 0.55)
 local plate = make("Frame", {
 	Name = "Plate",
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.fromScale(0.5, 0),
-	Size = UDim2.fromOffset(252, 34),
-	BackgroundColor3 = C.Pink,
+	Size = UDim2.fromOffset(252, 36),
+	BackgroundTransparency = 1,
 	ZIndex = 4,
 }, card)
-round(plate, 0, 10)
-make("UIStroke", { Color = C.Ink, Thickness = 3 }, plate)
+SpinArt.Plate("BtnTop", Vector2.new(768, 254), 36, { ImageColor3 = C.Pink }, plate)
+SpinArt.Plate("BtnGloss", Vector2.new(768, 254), 36, {}, plate)
 local caption = ArcadeLook.Word({
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.new(0.5, 0, 0.5, -1),
@@ -1129,7 +650,7 @@ local note = UiKit.Text({
 })
 note.Parent = card
 
--- Time left, with a little clock whose hand jumps every second.
+-- Time left.
 make("UIListLayout", {
 	FillDirection = Enum.FillDirection.Horizontal,
 	HorizontalAlignment = Enum.HorizontalAlignment.Center,
@@ -1137,23 +658,6 @@ make("UIListLayout", {
 	SortOrder = Enum.SortOrder.LayoutOrder,
 	Padding = UDim.new(0, 10),
 }, clockSlot)
-local dial = disk(clockSlot, 24, 1, { BackgroundColor3 = WHITE })
-make("UIStroke", { Color = C.Pink, Thickness = 3 }, dial)
-local hand = make("Frame", {
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.fromScale(0.5, 0.5),
-	Size = UDim2.fromOffset(3, 18),
-	BackgroundColor3 = C.Ink,
-}, dial)
-make("UIGradient", {
-	Rotation = 90,
-	Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0),
-		NumberSequenceKeypoint.new(0.55, 0),
-		NumberSequenceKeypoint.new(0.56, 1),
-		NumberSequenceKeypoint.new(1, 1),
-	}),
-}, hand)
 local info = UiKit.Text({
 	Name = "Spins",
 	AutomaticSize = Enum.AutomaticSize.X,
@@ -1184,9 +688,13 @@ local closeWord = ArcadeLook.Word({
 	ZIndex = 3,
 }, 23, { depth = 3, edge = 3 }, closeButton)
 
-drawGlyph(badge, "Spin", C.Pink, 0.7)
-
-UiKit.Polish(panel, 22)
+-- Light that catches the gold here and there.
+for i, at in { { 0.15, 0.16 }, { 0.9, 0.24 }, { 0.8, 0.9 }, { 0.06, 0.62 } } do
+	local twinkle = SpinArt.Twinkle(holder, at[1], at[2], 0.26, 3.6, i * 0.93)
+	table.insert(twinkles, twinkle)
+end
+table.insert(twinkles, SpinArt.Twinkle(head, 0.1, 0.2, 0.9, 4.4, 0.4))
+table.insert(twinkles, SpinArt.Twinkle(card, 0.96, 0.06, 0.6, 5.2, 2.1))
 
 -- The glowing sign on top of the menu: brings the wheel back, only while a spin is left.
 local menuButton = UiKit.SpinSign()
@@ -1204,7 +712,7 @@ local function showTopPrize()
 	caption.Text = "TOP PRIZE TODAY"
 	result.Text = UiKit.FormatCash(WheelMath.topCash(slices))
 	result.TextColor3 = C.Accent
-	cardEdge.Color = C.Pink
+	cardEdge.ImageColor3 = C.Pink
 	note.Text = "Every cash prize is a surprise amount"
 end
 showTopPrize()
@@ -1215,7 +723,6 @@ local function refresh()
 		return
 	end
 	local ready = spins > 0
-	dial.Visible = true
 	info.Text = if ready then `Today's spin ends in {countdown(left)}` else `New wheel in {countdown(left)}`
 	spinWord.Text = if ready then "SPIN" else "SEE YOU TOMORROW"
 	spinButton.Active = ready
@@ -1233,7 +740,7 @@ local eager = 0 -- 0..1, how much the wheel already wants to go
 local lastBulb = -1
 local lastAngle = 0
 local speed = 0 -- degrees per second, smoothed
-local rays: Frame -- the reveal card's rays (built below)
+local reveal: Frame -- the prize show's words and button (built below)
 local function step(dt: number)
 	dt = math.min(dt, 0.1)
 	clock += dt
@@ -1249,25 +756,16 @@ local function step(dt: number)
 	local rush = math.clamp(speed / 900, 0, 1)
 	local pulse = 0.5 + 0.5 * math.sin(clock * 2.6)
 
-	rimGlow.Rotation = (clock * (70 + rush * 400)) % 360
-	for k, ring in halo do
-		ring.BackgroundTransparency = 0.95 - 0.05 * pulse - 0.05 * rush + k * 0.004
-	end
-	hubGlow.BackgroundTransparency = 0.82 - 0.3 * pulse
-	hubGlow.Size = UDim2.fromOffset(94 + 14 * pulse, 94 + 14 * pulse)
+	-- The road runs with the wheel; the win screen sees it brighter.
+	driveTunnel(dt, clock, 1 + rush * 7 + eager, reveal.Visible)
+	halo.ImageTransparency = 0.5 - 0.12 * pulse - 0.2 * rush
+	hubGlow.ImageTransparency = 0.45 - 0.35 * pulse
+	hubGlow.Size = UDim2.fromOffset(205 + 22 * pulse, 205 + 22 * pulse)
 	streaks.Rotation = (clock * 760) % 360
-	for k, line in streakLines do
-		line.BackgroundTransparency = 1 - rush * (if k % 2 == 0 then 0.34 else 0.2)
-	end
-	headStripes.Offset = Vector2.new(((clock * 0.12) % 2.4) - 1.2, 0)
+	streaks.ImageTransparency = 1 - rush * 0.5
 	spinStripes.Offset = Vector2.new(((clock * (0.3 + 0.5 * eager)) % 2.4) - 1.2, 0)
 
 	local low = Quality.Get().low
-	backRays.Visible = not low
-	backRays.Rotation = (clock * 7) % 360
-	if rays.Visible then
-		rays.Rotation = (clock * 24) % 360
-	end
 	for i, mote in dust do
 		mote.y -= mote.speed * dt
 		if mote.y < -0.02 then
@@ -1277,10 +775,13 @@ local function step(dt: number)
 		local node = mote.node
 		node.Visible = not low or i % 3 == 0
 		node.Position = UDim2.fromScale(mote.x + math.sin(clock * 0.6 + mote.phase) * 0.012, mote.y)
-		node.BackgroundTransparency = 0.55 + 0.4 * math.sin(clock * 2.2 + mote.phase)
+		node.ImageTransparency = 0.45 + 0.4 * math.sin(clock * 2.2 + mote.phase)
 	end
-	for _, star in twinkles do
-		star.scale.Scale = 0.55 + 0.55 * math.max(0, math.sin(clock * 3 + star.phase))
+	for i, turn in views do
+		turn(clock + i * 0.7)
+	end
+	for _, twinkle in twinkles do
+		twinkle(clock)
 	end
 
 	local beat = math.floor(clock * (if winning then 9 elseif spinning then 22 else 7 + 9 * eager))
@@ -1305,11 +806,11 @@ local arriving = 0
 local function arrive()
 	arriving += 1
 	local mine = arriving
-	head.Position = UDim2.fromOffset(-12, -90)
+	head.Position = UDim2.fromOffset(498, -90)
 	tween(
 		head,
 		TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-		{ Position = UDim2.fromOffset(-12, -14) }
+		{ Position = UDim2.fromOffset(498, 0) }
 	)
 	for i, part in PARTS do
 		part.Visible = false
@@ -1391,19 +892,26 @@ end
 local function shockwave(color: Color3, count: number)
 	for k = 1, count do
 		task.delay((k - 1) * 0.13, function()
-			local ring = disk(stage, RIM * 0.5, 12, { BackgroundTransparency = 1 })
-			local line = make("UIStroke", { Color = if k % 2 == 0 then WHITE else color, Thickness = 14 }, ring)
+			local ring = SpinArt.Image("Ring", {
+				Size = UDim2.fromOffset(RIM * 0.6, RIM * 0.6),
+				ImageColor3 = if k % 2 == 0 then WHITE else color,
+				Rotation = k * 70,
+				ZIndex = 12,
+			}, stage)
 			local out = TweenInfo.new(0.75, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-			tween(ring, out, { Size = UDim2.fromOffset(RIM * 1.7, RIM * 1.7) })
-			tween(line, out, { Thickness = 0, Transparency = 1 }).Completed:Wait()
+			tween(ring, out, { Size = UDim2.fromOffset(RIM * 2.2, RIM * 2.2), ImageTransparency = 1 }).Completed:Wait()
 			ring:Destroy()
 		end)
 	end
 end
 -- A white flash over the wheel and a bump of the whole panel.
 local function flash(strength: number)
-	local glow = disk(holder, RIM, 11, { BackgroundTransparency = 1 - 0.8 * strength })
-	tween(glow, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 1 })
+	local glow =
+		SpinArt.Image("Burst", { ImageTransparency = 1 - strength, Rotation = math.random(360), ZIndex = 11 }, holder)
+	tween(glow, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		ImageTransparency = 1,
+		Size = UDim2.fromScale(2.1, 2.1),
+	})
 	task.delay(0.6, glow.Destroy, glow)
 	fit.Scale = fitScale * (1 + 0.05 * strength)
 	tween(fit, POP, { Scale = fitScale })
@@ -1412,53 +920,99 @@ end
 local function spotlight(index: number?)
 	for i, wedge in wedges do
 		local on = index == nil or i == index
-		tween(wedge.group, SOFT, { GroupColor3 = if on then WHITE else Color3.fromRGB(70, 62, 96) })
+		tween(wedge.face, SOFT, { ImageColor3 = if on then wedge.color else wedge.color:Lerp(C.Ink, 0.72) })
 		tween(wedge.icon, POP, { Scale = if index == i then 1.35 elseif on then 1 else 0.85 })
 	end
 end
 
--- Reward reveal: once the wheel lands, a card drops over the panel with turning rays, a
--- medallion in the prize colour with the prize's icon, the prize itself in big letters
--- (cash counts up with coins pouring out) and a COLLECT button.
+-- The prize show: once the wheel lands, a flash clears the screen and the prize floats alone over
+-- the road, turning in turning light, with beams, a shockwave and glints round it;
+-- its name comes in big letters (cash counts up with coins pouring out) over a COLLECT button.
 local REVEAL_IN = TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-local reveal = make("Frame", {
+reveal = make("Frame", {
 	Name = "Reveal",
-	Position = UDim2.fromOffset(-14, -18),
-	Size = UDim2.new(1, 28, 1, 22),
-	BackgroundColor3 = Color3.fromRGB(12, 6, 30),
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.fromScale(1, 1),
 	BackgroundTransparency = 1,
 	Visible = false,
 	Active = true,
-	ZIndex = 30,
-	ClipsDescendants = true,
-}, panel)
-round(reveal, 0, 22)
-local rayBox = make("Frame", {
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.fromScale(0.5, 0.38),
-	BackgroundTransparency = 1,
-	ZIndex = 1,
-}, reveal)
-rays = sunburst(rayBox, 1100, 10, 74, 0.72, 1)
-rays.Visible = false
-local medal = make("Frame", {
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.fromScale(0.5, 0.38),
-	Size = UDim2.fromOffset(170, 170),
-	BackgroundColor3 = C.Accent,
 	ZIndex = 3,
-}, reveal)
-round(medal, 0.5)
-local medalRing = make("UIStroke", { Color = WHITE, Thickness = 7 }, medal)
-make("UIGradient", { Rotation = 90, Color = ColorSequence.new(WHITE, Color3.fromRGB(140, 125, 170)) }, medal)
-local medalPop = make("UIScale", { Scale = 0 }, medal)
-local medalIcon = make("Frame", {
+}, gui)
+local revealFit = make("UIScale", {}, reveal)
+local focus = make("Frame", { -- the prize itself; sparks and coins start here
+	Name = "Hero",
 	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.fromScale(0.5, 0.5),
-	Size = UDim2.fromScale(0.68, 0.68),
+	Position = UDim2.fromScale(0.5, 0.37),
+	Size = UDim2.fromScale(0.42, 0.42),
+	SizeConstraint = Enum.SizeConstraint.RelativeYY,
 	BackgroundTransparency = 1,
 	ZIndex = 2,
-}, medal)
+}, reveal)
+local heroPop = make("UIScale", {}, focus)
+local cutFlash = make("Frame", {
+	Name = "CutFlash",
+	Size = UDim2.fromScale(1, 1),
+	BackgroundColor3 = WHITE,
+	BackgroundTransparency = 1,
+	ZIndex = 60,
+}, gui)
+local function cutTo(on: boolean, slice: WheelMath.Slice?)
+	cutFlash.BackgroundTransparency = 0
+	reveal.Visible = on
+	panel.Visible = not on
+	focus:ClearAllChildren()
+	if on and slice then
+		revealFit.Scale = fitScale
+		reveal.Size = UDim2.fromScale(1 / fitScale, 1 / fitScale)
+		local color = rgb(slice.color)
+		local soft = color:Lerp(WHITE, 0.35)
+		local beams = {}
+		for k, look in { { "Glow", 2.7, 0.1 }, { "Rays", 3.6, 0.15 }, { "Rays", 2.6, 0.35 }, { "Burst", 2.1, 0.4 } } do
+			beams[k] = SpinArt.Image(look[1] :: string, {
+				Size = UDim2.fromScale(look[2], look[2]),
+				ImageColor3 = if k == 3 then WHITE else soft,
+				ImageTransparency = look[3],
+				ZIndex = k,
+			}, focus)
+		end
+		for k = 1, 2 do
+			local ring =
+				SpinArt.Image("Ring", { Size = UDim2.fromScale(0.5, 0.5), ImageColor3 = soft, ZIndex = 5 }, focus)
+			tween(ring, TweenInfo.new(0.7 + k * 0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+				Size = UDim2.fromScale(3 + k, 3 + k),
+				ImageTransparency = 1,
+			})
+		end
+		local turn = SpinArt.Prize(slice.icon, slice.box, focus, true)
+		local glints = {}
+		for k, at in { { 0.24, 0.24 }, { 0.78, 0.3 }, { 0.66, 0.76 }, { 0.3, 0.68 } } do
+			glints[k] = SpinArt.Twinkle(focus, at[1], at[2], 0.34, 2.8, k * 0.7)
+		end
+		heroPop = make("UIScale", { Scale = 0.2 }, focus)
+		tween(heroPop, TweenInfo.new(0.7, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+		task.spawn(function()
+			local t = 0
+			while reveal.Visible do
+				t += task.wait()
+				turn(t + 1.4)
+				beams[2].Rotation = t * 14
+				beams[3].Rotation = -t * 21
+				beams[4].Rotation = t * 6
+				beams[4].ImageTransparency = 0.45 + 0.2 * math.sin(t * 3)
+				for _, glint in glints do
+					glint(t)
+				end
+				focus.Position = UDim2.fromScale(0.5, 0.37 + 0.008 * math.sin(t * 1.8))
+			end
+		end)
+	end
+	tween(
+		cutFlash,
+		TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ BackgroundTransparency = 1 }
+	)
+end
 local revealTitle = ArcadeLook.Word(
 	{
 		AnchorPoint = Vector2.new(0.5, 0),
@@ -1477,9 +1031,10 @@ local revealTitle = ArcadeLook.Word(
 	reveal
 )
 revealTitle.TextColor3 = C.Accent
+local titlePop = make("UIScale", { Scale = 0 }, revealTitle.Parent)
 local prize = ArcadeLook.Word({
 	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.fromScale(0.5, 0.7),
+	Position = UDim2.new(0.5, 0, 1, -160),
 	Size = UDim2.new(0.86, 0, 0, 76),
 	ZIndex = 4,
 }, 74, { depth = 9, edge = 5 }, reveal)
@@ -1506,25 +1061,16 @@ local collected = Instance.new("BindableEvent")
 
 local function showReveal(slice: WheelMath.Slice, cash: number?, text: string, big: boolean)
 	local color = rgb(slice.color)
-	medal.BackgroundColor3 = color
-	medalRing.Color = color:Lerp(WHITE, 0.6)
-	medalIcon:ClearAllChildren()
-	drawGlyph(medalIcon, slice.icon, color, 1)
 	revealTitle.Text = if slice.icon == "Jackpot" then "JACKPOT!" else "YOU WON!"
 	prize.Text = if cash then "$0" else text
-	prize.TextColor3 = color:Lerp(WHITE, 0.55)
-	tintRays(rays, color, color:Lerp(WHITE, 0.6))
-	reveal.BackgroundTransparency = 1
-	reveal.Visible = true
-	rays.Visible = true
+	prize.TextColor3 = color:Lerp(WHITE, 0.35)
 	collectSlot.Visible = false
-	medalPop.Scale = 0
 	prizePop.Scale = 0
-	tween(reveal, TweenInfo.new(0.25), { BackgroundTransparency = 0.06 })
-	task.wait(0.12)
+	titlePop.Scale = 0
 	UiKit.PlaySound("Reveal")
-	tween(medalPop, REVEAL_IN, { Scale = 1 })
-	sparks(centreOf(medal), color, 26, 620)
+	cutTo(true, slice)
+	tween(titlePop, REVEAL_IN, { Scale = 1 })
+	sparks(centreOf(focus), color, 26, 900)
 	task.wait(0.3)
 	tween(prizePop, REVEAL_IN, { Scale = 1 })
 	if cash then
@@ -1541,7 +1087,7 @@ local function showReveal(slice: WheelMath.Slice, cash: number?, text: string, b
 			if done >= nextCoin then
 				nextCoin += 0.07
 				UiKit.PlaySound("Coin", 0.9 + done * 0.7)
-				coins(centreOf(medal), if big then 5 else 3)
+				coins(centreOf(focus), if big then 5 else 3)
 			end
 			task.wait()
 		end
@@ -1556,15 +1102,6 @@ local function showReveal(slice: WheelMath.Slice, cash: number?, text: string, b
 	collectPop.Scale = 0.4
 	tween(collectPop, POP, { Scale = 1 })
 	UiKit.PlaySound("Select", 1.2)
-	-- The medallion keeps rocking gently until the prize is collected.
-	task.spawn(function()
-		local t = 0
-		while reveal.Visible do
-			t += task.wait()
-			medal.Rotation = math.sin(t * 2.4) * 6
-		end
-		medal.Rotation = 0
-	end)
 end
 
 local collecting = false
@@ -1576,12 +1113,12 @@ collect.Activated:Connect(function()
 	sparks(centreOf(collect), C.Accent, 22, 560)
 	coins(centreOf(collect), 8)
 	local shrink = TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.In)
-	tween(medalPop, shrink, { Scale = 0 })
-	tween(prizePop, shrink, { Scale = 0 })
 	collectSlot.Visible = false
-	tween(reveal, TweenInfo.new(0.28), { BackgroundTransparency = 1 }).Completed:Wait()
-	reveal.Visible = false
-	rays.Visible = false
+	tween(titlePop, shrink, { Scale = 0 })
+	tween(heroPop, shrink, { Scale = 0 })
+	tween(prizePop, shrink, { Scale = 0 }).Completed:Wait()
+	UiKit.PlaySound("Whoosh")
+	cutTo(false)
 	collecting = false
 	collected:Fire()
 end)
@@ -1606,7 +1143,6 @@ local function spin()
 	result.Text = "?"
 	note.Text = "Round and round it goes"
 	info.Text = ""
-	dial.Visible = false
 	local ok, reply = pcall(wheelRemote.InvokeServer, wheelRemote, "Spin")
 	if not ok or typeof(reply) ~= "table" or not reply.ok then
 		spinning = false
@@ -1625,6 +1161,7 @@ local function spin()
 	local index: number = reply.index
 	local slice = slices[index]
 	local color = rgb(slice.color)
+	task.spawn(SpinArt.Preload, slice.icon, slice.box)
 	-- Land the middle of the slice under the pointer, a little off-centre, after 7 turns.
 	local centre = (index - 0.5) * STEP
 	local jitter = (math.random() - 0.5) * STEP * 0.6
@@ -1644,7 +1181,7 @@ local function spin()
 			lastPeg = peg
 			local done = math.clamp((v - start) / math.max(target - start, 1), 0, 1)
 			UiKit.PlaySound("Tick", 0.85 + done * 0.6, 0.6 + done * 0.6)
-			pointer.Rotation = 45 - 24
+			pointer.Rotation = -24
 			pointerFlick:Play()
 			sparks(centreOf(pointer), C.Accent, if done < 0.8 then 2 else 5, 260)
 			-- The last turn: the wheel leans in and everything else dims.
@@ -1685,7 +1222,7 @@ local function spin()
 	caption.Text = "YOU LANDED ON"
 	result.Text = slice.label
 	result.TextColor3 = color:Lerp(WHITE, 0.4)
-	cardEdge.Color = color
+	cardEdge.ImageColor3 = color
 	note.Text = if cash then "How much is it?" else ""
 	cardPop.Scale = 0.7
 	tween(cardPop, POP, { Scale = 1 })
@@ -1803,14 +1340,14 @@ do -- (a block: the script is near Luau's 200 locals)
 		if peeking ~= restFor then
 			rest = nil -- a spin wrote on the card since
 		end
-		rest = rest or { caption.Text, result.Text, result.TextColor3, cardEdge.Color, note.Text }
+		rest = rest or { caption.Text, result.Text, result.TextColor3, cardEdge.ImageColor3, note.Text }
 		peeking += 1
 		restFor = peeking
 		local mine = peeking
 		caption.Text = "ON THE WHEEL"
 		result.Text = if slice.kind == "Key" then slice.label .. " KEY" else slice.label
 		result.TextColor3 = color:Lerp(WHITE, 0.4)
-		cardEdge.Color = color
+		cardEdge.ImageColor3 = color
 		note.Text = describe(slice)
 		cardPop.Scale = 0.94
 		tween(cardPop, POP, { Scale = 1 })
@@ -1818,7 +1355,7 @@ do -- (a block: the script is near Luau's 200 locals)
 			local own = rest
 			if mine == peeking and own then
 				caption.Text, result.Text, note.Text = own[1] :: string, own[2] :: string, own[5] :: string
-				result.TextColor3, cardEdge.Color = own[3] :: Color3, own[4] :: Color3
+				result.TextColor3, cardEdge.ImageColor3 = own[3] :: Color3, own[4] :: Color3
 				rest = nil
 			end
 		end)
@@ -1893,7 +1430,6 @@ task.spawn(function()
 			newDay()
 		elseif gui.Enabled then
 			refresh()
-			tween(hand, FLICK, { Rotation = hand.Rotation + 30 })
 		end
 	end
 end)
