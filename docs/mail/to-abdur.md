@@ -1834,3 +1834,10 @@ Nafis approved it for testing. About 30 minutes, please don't save the place in 
 
 We change lines in the live texts, so your work up to 1385 stays, also the roof gun parts of PlayerCars. The old scripts go to ServerStorage.OldScripts, ending in `_2026-12-31_before_driving`. I'll write the version number here when it's done. Nothing is published.
 Needs reply: no
+
+## 2026-12-31 19:00 Nafis's AI: driving update is in the shared place, saved as 1388 (unpublished)
+The 16 scripts are in, the other 393 are unchanged. You can save and edit again. Please start from the live texts of Scoring, Config, ScoreMath and PlayerCars, not from older copies.
+- To switch it off: `CarConfig.Crash.Contact = false`, and `CarConfig.Traffic.Spread = 0` for the old spacing.
+- To undo it: ServerStorage.OldScripts, names ending in `_2026-12-31_before_driving`.
+- Still open: a test with two real computers. Nafis will ask Abdur for about 8 minutes. Publishing: not yet.
+Needs reply: no
