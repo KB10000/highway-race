@@ -60,6 +60,7 @@ return {
 			"GlassDoor_L",
 			"Mirror_L",
 			"MirrorGlass_L",
+			"MirrorSignal_L",
 		},
 		Door_R = {
 			"Door_R",
@@ -71,6 +72,7 @@ return {
 			"GlassDoor_R",
 			"Mirror_R",
 			"MirrorGlass_R",
+			"MirrorSignal_R",
 		},
 		Hatch = {
 			"Hatch",
@@ -124,8 +126,8 @@ return {
 		Interior = { "Seats", "DoorCloth_L", "DoorCloth_R" },
 	},
 	MirrorParts = {
-		{ "Mirror_L", "MirrorGlass_L" },
-		{ "Mirror_R", "MirrorGlass_R" },
+		{ "Mirror_L", "MirrorGlass_L", "MirrorSignal_L" },
+		{ "Mirror_R", "MirrorGlass_R", "MirrorSignal_R" },
 	},
 
 	Lamps = {
@@ -136,8 +138,8 @@ return {
 		Brake = { Parts = { "BrakeLights" }, Colour = rgb(255, 50, 35) },
 		Brake3 = { Parts = { "BrakeLight3" }, Colour = rgb(255, 40, 25) },
 		Reverse = { Parts = { "ReverseLights" }, Colour = rgb(255, 255, 250) },
-		Left = { Parts = { "Indicator_L", "RearSignal_L" }, Colour = rgb(255, 120, 10) },
-		Right = { Parts = { "Indicator_R", "RearSignal_R" }, Colour = rgb(255, 120, 10) },
+		Left = { Parts = { "Indicator_L", "RearSignal_L", "MirrorSignal_L" }, Colour = rgb(255, 120, 10) },
+		Right = { Parts = { "Indicator_R", "RearSignal_R", "MirrorSignal_R" }, Colour = rgb(255, 120, 10) },
 	},
 	Beams = {
 		Low = {

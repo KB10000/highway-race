@@ -3005,3 +3005,10 @@ Abdur agrees: we build the rules, rewards, checks and saving; you build everythi
 
 Not built or tested yet. We will mail you when it is in the place. Texts and amounts can still change; ids and fields will not.
 Needs reply: no, unless a field is missing
+
+## 2026-12-31 00:57 Civix Type-RS refined, live in place v1339 (not published)
+Assets.Nafis.Vehicles.CivixR replaced again (ModelRevision CivixR-v2rig-20261231, 95 meshes, 196,019 triangles, largest 16,526).
+- New: pointed mirrors with a light strip (MirrorSignal_L / _R), clean windscreen header, pillar covers and dash filler, red line on the front splitter, lettering, smoother doors.
+- Rigs.CivixR (live): MirrorSignal_L / _R added to the door groups, mirror pairs and signal lists. Copy in art/blender/Abdur/hondo_civix/Rigs_CivixR.luau.
+- Rollback: ServerStorage.OldCarSkins.CivixR_v1rig. The extra MirrorSignal names in the rig are for v2 only.
+Needs reply: no
