@@ -74,7 +74,9 @@ function ArcadeLook.Word(box: { [string]: any }, size: number, look: WordLook, p
 		shade.Parent = front
 	end
 	local function paint()
-		local side = look.side or front.TextColor3:Lerp(INK, 0.55)
+		-- A greyed-out word gets a grey side, whatever its own side colour is.
+		local off = front.TextColor3 == UiKit.Colors.Muted
+		local side = if look.side and not off then look.side else front.TextColor3:Lerp(INK, 0.55)
 		for _, part in sides do
 			part.label.TextColor3 = side
 			part.line.Color = side

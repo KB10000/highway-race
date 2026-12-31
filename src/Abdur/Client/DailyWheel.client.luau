@@ -829,7 +829,9 @@ local function drawSlices()
 		local icon = make("Frame", {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.new(0.5, 0, 0, 71),
-			Size = UDim2.fromOffset(56, 56),
+			Size = if slice.icon == "CashBig" or slice.icon == "Jackpot" -- full pictures, a bit smaller
+				then UDim2.fromOffset(50, 50)
+				else UDim2.fromOffset(56, 56),
 			BackgroundTransparency = 1,
 			ZIndex = 21,
 		}, spoke)
@@ -1000,11 +1002,11 @@ local title = ArcadeLook.Word(
 	{
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 96, 0.5, -4),
-		Size = UDim2.fromOffset(420, 52),
+		Size = UDim2.fromOffset(420, 58),
 		Rotation = -1.5,
 		ZIndex = 3,
 	},
-	50,
+	57,
 	{
 		face = ColorSequence.new({
 			ColorSequenceKeypoint.new(0, WHITE),
@@ -1080,7 +1082,7 @@ round(card, 0, 16)
 make("UIGradient", { Rotation = 70, Color = ColorSequence.new(Color3.fromRGB(150, 130, 180), WHITE) }, card)
 local cardEdge = make("UIStroke", { Color = C.Pink, Thickness = 4 }, card)
 local cardPop = make("UIScale", {}, card)
-ArcadeLook.Halftone(card, 13, 5, 20, C.Pink, 0.55)
+ArcadeLook.Halftone(card, 5, 7, 16, C.Pink, 0.55)
 local plate = make("Frame", {
 	Name = "Plate",
 	AnchorPoint = Vector2.new(0.5, 0.5),
@@ -1169,9 +1171,9 @@ hub:SetAttribute("UiSound", "WindUp")
 local spinWord = ArcadeLook.Word({
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.fromScale(0.5, 0.43),
-	Size = UDim2.new(1, -48, 0, 46),
+	Size = UDim2.new(1, -48, 0, 52),
 	ZIndex = 3,
-}, 44, { depth = 6, edge = 4, side = Color3.fromRGB(176, 84, 10) }, spinButton)
+}, 50, { depth = 6, edge = 4, side = Color3.fromRGB(176, 84, 10) }, spinButton)
 
 local closeButton = ArcadeLook.Block(laterSlot, "CloseButton", Color3.fromRGB(122, 84, 226), 12)
 closeButton:SetAttribute("UiSound", "Back")
@@ -1182,7 +1184,6 @@ local closeWord = ArcadeLook.Word({
 	ZIndex = 3,
 }, 23, { depth = 3, edge = 3 }, closeButton)
 
-ArcadeLook.Halftone(panel, 12, 6, 24, C.Pink, 0.72)
 drawGlyph(badge, "Spin", C.Pink, 0.7)
 
 UiKit.Polish(panel, 22)
@@ -1214,6 +1215,7 @@ local function refresh()
 		return
 	end
 	local ready = spins > 0
+	dial.Visible = true
 	info.Text = if ready then `Today's spin ends in {countdown(left)}` else `New wheel in {countdown(left)}`
 	spinWord.Text = if ready then "SPIN" else "SEE YOU TOMORROW"
 	spinButton.Active = ready
@@ -1604,6 +1606,7 @@ local function spin()
 	result.Text = "?"
 	note.Text = "Round and round it goes"
 	info.Text = ""
+	dial.Visible = false
 	local ok, reply = pcall(wheelRemote.InvokeServer, wheelRemote, "Spin")
 	if not ok or typeof(reply) ~= "table" or not reply.ok then
 		spinning = false
@@ -1727,6 +1730,15 @@ do -- (a block: the script is near Luau's 200 locals)
 		end)
 	end
 
+	-- The way out is locked while the wheel turns: it shakes too.
+	for _, button in { closeButton, crossButton } do
+		button.MouseButton1Down:Connect(function()
+			if not button.Active then
+				shake(button.Parent :: GuiObject)
+			end
+		end)
+	end
+
 	-- Tapping a slice: its icon hops and the card tells what is on it. Pointing lifts the icon.
 	local touch = disk(holder, DISC, 7, { Name = "SliceTouch", BackgroundTransparency = 1, Active = true })
 	local lifted: number? = nil
@@ -1796,7 +1808,7 @@ do -- (a block: the script is near Luau's 200 locals)
 		restFor = peeking
 		local mine = peeking
 		caption.Text = "ON THE WHEEL"
-		result.Text = slice.label
+		result.Text = if slice.kind == "Key" then slice.label .. " KEY" else slice.label
 		result.TextColor3 = color:Lerp(WHITE, 0.4)
 		cardEdge.Color = color
 		note.Text = describe(slice)
