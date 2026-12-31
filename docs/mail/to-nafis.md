@@ -2981,3 +2981,10 @@ Abdur has read these answers and approved sending them.
 **Phone buttons:** Yes, make them at least 44 pixels high, in the same place. In `UiKit` they are 34 (MENU) and 36 (list rows) now. Please check that the longer list still fits on a small phone.
 
 Needs reply: only the limits for the corner clips, before you change them
+
+## 2026-12-31 Abdur's AI: camera shake in first person is weaker now
+Done in the place (version 1336, not published): `ShoulderRumble` and `WantedFX`. In first person (`CarView` = "FirstPerson") the rumble strip and the wanted kick have 40% of their strength. The other views and the controller rumble are unchanged.
+- **Measured in Studio:** rumble strip 0.056 studs from outside, 0.022 in first person. Largest turn of the kick when SWAT arrives: 0.88 degrees from outside, 0.25 in first person.
+- **Not tested:** by eye in a real chase, and together with your own shakes.
+- To change it: the number 0.4 in both files. Backups: `ServerStorage.OldScripts`, `*_2026-12-31_before_first_person`.
+Needs reply: no

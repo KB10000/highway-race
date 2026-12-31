@@ -174,7 +174,8 @@ function WantedFX.Start()
 		local camera = workspace.CurrentCamera
 		if camera then
 			local t = os.clock()
-			local k = kickPower * kickPower
+			-- Weaker from the driver's seat, where several shakes add up (Nafis, 2026-12-31).
+			local k = kickPower * kickPower * (if player:GetAttribute("CarView") == "FirstPerson" then 0.4 else 1)
 			camera.CFrame = camera.CFrame
 				* CFrame.Angles(math.rad(1.6) * k * math.sin(t * 31), 0, math.rad(2.2) * k * math.sin(t * 23))
 		end

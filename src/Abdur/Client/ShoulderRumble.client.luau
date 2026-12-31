@@ -17,6 +17,7 @@ local player = Players.LocalPlayer
 local CAP = Contract.Units.MphToStudsPerSecond(ShoulderRules.CapMph)
 local MIN_SPEED = Contract.Units.MphToStudsPerSecond(ShoulderRules.MinMph)
 local SHAKE = 0.05 -- studs the picture trembles at full speed
+local FIRST_PERSON = 0.4 -- of that from the driver's seat, where several shakes add up (Nafis, 2026-12-31)
 local FULL_SPEED = Contract.Units.MphToStudsPerSecond(150)
 
 local clock = 0
@@ -73,6 +74,6 @@ RunService:BindToRenderStep("AbdurShoulderRumble", Enum.RenderPriority.Camera.Va
 		return
 	end
 	local t = os.clock()
-	local size = SHAKE * buzz
+	local size = SHAKE * buzz * (if player:GetAttribute("CarView") == "FirstPerson" then FIRST_PERSON else 1)
 	camera.CFrame *= CFrame.new(math.sin(t * 71) * size * 0.5, math.sin(t * 97) * size, 0)
 end)
