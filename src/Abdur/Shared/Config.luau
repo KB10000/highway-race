@@ -1045,6 +1045,38 @@ for _, outfit in Config.NpcOutfits do
 	outfit.HatId = outfit.HatId or 0
 end
 
+-- Weapons in players' hands (Server/Combat; Abdur 2026-12-31: "the higher the stars the harder they are").
+Config.Combat = {
+	MinLevel = 5, -- players below this level can't be hurt by other players' weapons, nor hurt them
+	-- Turret bullets a target takes at 1, 2, 3 ... wanted stars.
+	Hits = {
+		Traffic = { 5 },
+		Officer = { 1, 1, 1, 2, 2, 3, 4 },
+		Police = { 10, 10, 13, 16, 19, 22, 25 },
+		Swat = { 35, 35, 38, 40, 42, 45, 55 }, -- SWAT vans and army trucks
+		Tank = { 90, 90, 90, 90, 90, 90, 110 }, -- 15 to 18 s with one overheat
+		Ufo = { 95, 95, 95, 95, 95, 95, 105 }, -- it leaves after about 23 s
+		PlayerCar = { 35 }, -- before its armour
+		Player = { 5 }, -- on foot
+	},
+	-- The roof turret (Nafis's Server/Turret + Client/Turret; heat rules in Shared/CombatMath).
+	Turret = {
+		Interval = 0.11,
+		FillSeconds = 6,
+		CoolDelay = 0.5,
+		CoolSeconds = 3.5,
+		LockSeconds = 4,
+		Range = 450,
+		Spread = 0.012, -- radians
+		SightSpread = 0.003, -- the gunner looking through the sight
+	},
+	-- Powers, in turret bullets. HAVOC's weapons have their damage in ExoticConfig (100 = 35 bullets).
+	PrismLaser = 25,
+	Phase = { Power = 18, Radius = 9 }, -- NULL, on what it passes through
+	Shockwave = { Power = 14, Radius = 28 }, -- AETHER landing
+	Pulse = { Power = 14, Radius = 30 }, -- CHRONOS arriving
+}
+
 -- UFO pursuit. Roll once after both clocks qualify, only on the open highway.
 Config.Aliens = {
 	ChaseTime = 150, -- seconds since the first wanted star

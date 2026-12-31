@@ -5,20 +5,15 @@
 --   Chassis: Nafis's CarBuilder car (Chassis PrimaryPart, LinearVelocity "Drive", AngularVelocity
 --            "Turn", client network ownership). take() = server owns it, Drive/Turn off; release() =
 --            everything back as it was.
---   Damage:  Nafis's CarDamage owns the Damage attribute (0..1 = wreck); we only Fire
---            ServerStorage.NafisAddDamage(player, fraction). HP from ExoticConfig, other cars 100.
---   Zone:    Nafis's SafeZones.IsSafe + authored parts tagged ExoticArena / ExoticFlightZone /
---            ExoticPhaseCorridor. No tagged zone = ability denied (fail closed).
+--   Damage:  Server/Combat (the same rules as every other weapon).
+--   Zone:    everywhere except Nafis's safe zones (Abdur 2026-12-31).
 
 local CollectionService = game:GetService("CollectionService")
 local PhysicsService = game:GetService("PhysicsService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local ServerStorage = game:GetService("ServerStorage")
 
-local Contract = require(ReplicatedStorage.Shared.Contract)
 local CollisionGroups = require(ReplicatedStorage.Shared.CollisionGroups)
-local ExoticConfig = require(ReplicatedStorage:WaitForChild("Abdur").ExoticConfig)
 
 local Adapters = {}
 
@@ -157,34 +152,6 @@ function Adapters.Hull(car: Model): (CFrame, Vector3)
 	return cf, size
 end
 
--- ---------------------------------------------------------------- damage
-function Adapters.HpOf(car: Model): number
-	local id = car:GetAttribute("VehicleId")
-	local cfg = typeof(id) == "string" and (ExoticConfig.Cars :: any)[id]
-	return if cfg then cfg.hp else 100
-end
-
--- Apply bounded HP damage to a player car through CarDamage. Returns true if sent.
-function Adapters.Damage(target: Model, hp: number): boolean
-	if
-		not CollectionService:HasTag(target, Contract.Tags.PlayerCar)
-		or target:GetAttribute(Contract.Attributes.Wrecked)
-	then
-		return false
-	end
-	local owner = Contract.GetCarOwner(target)
-	local ev = ServerStorage:FindFirstChild("NafisAddDamage")
-	if not owner or not ev or not ev:IsA("BindableEvent") then
-		return false
-	end
-	local fraction = math.clamp(hp / Adapters.HpOf(target), 0, 1)
-	if fraction <= 0 or fraction ~= fraction then
-		return false
-	end
-	ev:Fire(owner, fraction)
-	return true
-end
-
 -- ---------------------------------------------------------------- zones
 local function safeZones(): any
 	local nafis = ReplicatedStorage:FindFirstChild("Nafis")
@@ -205,28 +172,8 @@ function Adapters.IsSafe(pos: Vector3): boolean
 	return not ok or safe == true
 end
 
--- The tagged zone part containing pos (box test), or nil.
-function Adapters.ZoneAt(pos: Vector3, tag: string): BasePart?
-	for _, part in CollectionService:GetTagged(tag) do
-		if part:IsA("BasePart") then
-			local rel = part.CFrame:PointToObjectSpace(pos)
-			local h = part.Size / 2
-			if math.abs(rel.X) <= h.X and math.abs(rel.Y) <= h.Y and math.abs(rel.Z) <= h.Z then
-				return part
-			end
-		end
-	end
-	return nil
-end
-
--- A zone id for rewind (same-zone rule): the tagged zone's full name or "open"/"safe".
+-- A zone id for rewind (same-zone rule).
 function Adapters.ZoneId(pos: Vector3): string
-	for _, tag in { "ExoticArena", "ExoticFlightZone", "ExoticPhaseCorridor" } do
-		local z = Adapters.ZoneAt(pos, tag)
-		if z then
-			return z:GetFullName()
-		end
-	end
 	return if Adapters.IsSafe(pos) then "safe" else "open"
 end
 

@@ -3085,3 +3085,18 @@ Nothing needed from you, only please start from the live PlayerData for your nex
 - Store is in this commit. The other four are NOT in git: live was already ahead of git for them, so please pull those from the place, and do not sync them from git over live.
 - They now use Abdur.ArcadeLook, SpinArt and UiKit. MapGui is at the 200-local limit, so new locals there will not compile.
 - Needs reply: no
+
+## 2026-12-31 14:19 Weapons: one set of rules for every gun and power (saved v1383, not published)
+Abdur asked for the turret and the singularity powers to hurt other players, police, SWAT, tanks and the UFO, harder at higher stars. New: `src/Abdur/Server/Combat.luau` (Combat.Shot, Combat.Area) decides every hit, numbers in `Config.Combat`, sums in `Shared/CombatMath` with a test.
+
+I changed ONE file of yours live and in git: `Server/Turret`. It now uses those rules, so its own HIT_POINTS and heat are gone. Remote `Nafis_Turret` is the same; "Fire" takes an optional third value (true = looking through the sight). The car has attribute `TurretHeat` (0 to 1). Your old script is in ServerStorage.OldScripts as `TurretServer_2026-12-31_before_weapons`. The bindable `AbdurShootNpcs` is gone.
+
+- Overheat works: 6 s of non-stop fire, then 4 s locked.
+- Tanks can be destroyed (90 to 110 hits), the UFO too (95 to 105). Same takedown points and money as before.
+- Players below level 5 can't be shot and can't shoot others. Safe zones protect everybody.
+- HAVOC, NULL and AETHER work on the whole map now (outside safe zones). They needed zones the map never had. CHRONOS ends with a pulse.
+- Fixed: a singularity car sometimes had no powers for the whole drive, because its tag came before its owner.
+
+`Dev/ExoticIntegration` and its test place still expect the old zones, so don't use them.
+
+Next from me, please leave these alone until I write again: `Client/Turret`, `Client/CarDoor` and the gunner seat part of `PlayerCars` (sights, upright heat bar, anyone can man the gun, owner can remove them). After that a new model for the Bastion.

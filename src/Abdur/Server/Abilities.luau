@@ -6,7 +6,7 @@
 --   Teleport    the client jumps its own car ahead (it owns the physics); here: the flash
 --               at both ends for everyone.
 --   Flight      the client lifts its car; here: a jet trail for everyone + cooldown.
---   Laser       a beam straight ahead; the first traffic / police car on it is blown away.
+--   Laser       a beam straight ahead; Server/Combat decides what it does to what it hits.
 --   Phase       the car goes ghostly and passes through cars, cops, barriers and
 --               roadblocks for a few seconds (its parts move to a collision group that
 --               only touches the ground; touch events off so nothing counts as a crash).
@@ -15,7 +15,6 @@
 local Players = game:GetService("Players")
 local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local CollectionService = game:GetService("CollectionService")
 
 local CollisionGroups = require(ReplicatedStorage.Shared.CollisionGroups)
 local Contract = require(ReplicatedStorage.Shared.Contract)
@@ -23,7 +22,7 @@ local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Config = require(AbdurShared.Config)
 local Names = require(AbdurShared.Names)
 local NitroDemolition = require(script.Parent.NitroDemolition)
-local PoliceNpcs = require(script.Parent.PoliceNpcs)
+local Combat = require(script.Parent.Combat)
 
 local AbilityConfig = Config.Abilities
 local PHASE_GROUP = "AbdurPhase"
@@ -37,8 +36,6 @@ local COLORS = {
 local Abilities = {}
 
 local lastUsed: { [Player]: { [string]: number } } = {}
-local laserParams = RaycastParams.new()
-laserParams.FilterType = Enum.RaycastFilterType.Include
 
 local function folder(): Folder
 	local abdur = workspace:FindFirstChild("Abdur") or Instance.new("Folder")
@@ -118,12 +115,6 @@ local function beam(from: Vector3, to: Vector3, color: Color3, width: number, li
 end
 
 local function fireLaser(player: Player, car: Model, body: BasePart)
-	local include: { Instance } = {}
-	for _, tag in { Contract.Tags.TrafficCar, Names.Tags.PoliceCar } do
-		for _, model in CollectionService:GetTagged(tag) do
-			table.insert(include, model)
-		end
-	end
 	local _, size = car:GetBoundingBox()
 	local origin = body.Position + body.CFrame.LookVector * (math.max(size.X, size.Z) / 2 + 1) + Vector3.new(0, 1, 0)
 	-- The Prism model has a roof barrel (part LaserMuzzle): fire from its tip.
@@ -132,36 +123,19 @@ local function fireLaser(player: Player, car: Model, body: BasePart)
 		origin = muzzle.Position
 			+ body.CFrame.LookVector * (math.max(muzzle.Size.X, muzzle.Size.Y, muzzle.Size.Z) / 2 + 0.3)
 	end
-	local direction = body.CFrame.LookVector * AbilityConfig.Laser.Range
-	laserParams.FilterDescendantsInstances = include
-	local hit = if #include > 0 then workspace:Raycast(origin, direction, laserParams) else nil
-	local finish = if hit then hit.Position else origin + direction
-	-- An officer on foot in the beam's path is blasted away first (Server/PoliceNpcs).
-	local officerAt = PoliceNpcs.ShootRay(player, origin, finish, 90)
-	if officerAt then
-		finish = officerAt
-		hit = nil
-		flash(finish, COLORS.Laser, 8)
+	local finish, outcome = Combat.Shot(player, car, origin, body.CFrame.LookVector, AbilityConfig.Laser.Range, {
+		power = Config.Combat.PrismLaser,
+		cause = "LASER",
+		force = 90,
+		finish = function(target)
+			NitroDemolition.Demolish(player, body, target)
+		end,
+	})
+	if outcome then
+		flash(finish, COLORS.Laser, 12)
 	end
 	beam(origin, finish, COLORS.Laser, 0.9, 0.25)
 	beam(origin, finish, Color3.new(1, 1, 1), 0.3, 0.2)
-	if hit then
-		local node: Instance? = hit.Instance
-		while node and node ~= workspace do
-			if
-				node:IsA("Model")
-				and (
-					CollectionService:HasTag(node, Contract.Tags.TrafficCar)
-					or CollectionService:HasTag(node, Names.Tags.PoliceCar)
-				)
-			then
-				NitroDemolition.Demolish(player, body, node)
-				break
-			end
-			node = node.Parent
-		end
-		flash(finish, COLORS.Laser, 12)
-	end
 end
 
 local function phase(car: Model)

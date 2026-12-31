@@ -179,7 +179,43 @@ local function clearAttack(invasion: Invasion)
 	end
 end
 
-local function endInvasion(player: Player)
+-- Shot down: it tips over, burns and drops beside the road.
+local function crash(ufo: Model)
+	local from = ufo:GetPivot()
+	local fire = Instance.new("Fire")
+	fire.Size, fire.Heat = 26, 12
+	fire.Parent = ufo:FindFirstChild("Hull") or ufo:FindFirstChildWhichIsA("BasePart")
+	local side = CFrame.Angles(0, random:NextNumber(0, math.pi * 2), 0).LookVector * 45
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = { ufo }
+	local ground = workspace:Raycast(from.Position + side, Vector3.new(0, -400, 0), params)
+	local to = if ground then ground.Position else from.Position + side - Vector3.new(0, AlienConfig.HoverHeight, 0)
+	flash(from.Position)
+	local value = Instance.new("NumberValue")
+	value.Changed:Connect(function(t)
+		if ufo.Parent then
+			local spin = CFrame.Angles(t * 0.7, t * 5, t * 0.35)
+			ufo:PivotTo(CFrame.new(from.Position:Lerp(to, t)) * spin * from.Rotation)
+		end
+	end)
+	local info = TweenInfo.new(1.8, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	TweenService:Create(value, info, { Value = 1 }):Play()
+	task.delay(1.85, function()
+		value:Destroy()
+		-- Looks only, as in Lethal: it must not hurt whoever shot it down.
+		local blast = Instance.new("Explosion")
+		blast.BlastPressure = 0
+		blast.DestroyJointRadiusPercent = 0
+		blast.ExplosionType = Enum.ExplosionType.NoCraters
+		blast.BlastRadius = 34
+		blast.Position = to
+		blast.Parent = workspace
+		task.wait(0.15)
+		ufo:Destroy()
+	end)
+end
+
+local function endInvasion(player: Player, shotDown: boolean?)
 	local invasion = invasions[player]
 	if not invasion then
 		return
@@ -189,8 +225,10 @@ local function endInvasion(player: Player)
 	clearAttack(invasion)
 	invasion.car:SetAttribute("AbdurTractor", nil)
 	local ufo = invasion.ufo
-	-- Leaves straight up.
-	if ufo.Parent then
+	if shotDown then
+		crash(ufo)
+	elseif ufo.Parent then
+		-- Leaves straight up.
 		local pivot = ufo:GetPivot()
 		local value = Instance.new("CFrameValue")
 		value.Value = pivot
@@ -501,6 +539,30 @@ local function updateInvasion(inv: Invasion, now: number)
 		inv.nextLaser = now + AlienConfig.LaserGap
 		beginAttack(inv, body, false)
 	end
+end
+
+-- The saucers in the sky, as something weapons can hit (Server/Combat).
+function Escalation.Ufos(): { { model: Model, at: Vector3, radius: number, height: number } }
+	local list = {}
+	for _, inv in invasions do
+		local hull = inv.ufo:FindFirstChild("Hull")
+		if hull and hull:IsA("BasePart") then
+			table.insert(list, { model = inv.ufo, at = hull.Position, radius = 19, height = 6 })
+		end
+	end
+	return list
+end
+
+-- False if it had left already.
+function Escalation.ShootDown(ufo: Model): boolean
+	for player, inv in invasions do
+		if inv.ufo == ufo then
+			endInvasion(player, true)
+			eventRemote:FireClient(player, "UfoClear")
+			return true
+		end
+	end
+	return false
 end
 
 local function reset(player: Player)

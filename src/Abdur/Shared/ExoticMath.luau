@@ -97,7 +97,7 @@ function ExoticMath.canTakeOff(s: FlightState, cfg: any, grounded: boolean, zone
 	if s.mode ~= "Ground" then
 		return false, "busy"
 	elseif not zoneOk then
-		return false, "no-fly zone"
+		return false, "safe zone"
 	elseif not grounded then
 		return false, "not grounded"
 	elseif s.cooldown > 0 then
@@ -289,7 +289,7 @@ function ExoticMath.canPhase(
 	elseif speed < cfg.minEntrySpeed then
 		return false, "too slow"
 	elseif not corridorOk then
-		return false, "no phase corridor"
+		return false, "safe zone"
 	elseif ExoticMath.phaseCap(runout, cfg.phaseBrake, cfg.phase) < cfg.minEntrySpeed then
 		return false, "not enough runout"
 	end

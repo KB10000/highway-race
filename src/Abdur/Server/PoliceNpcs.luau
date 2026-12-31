@@ -6,7 +6,7 @@
 --   * turn to face the player, raise their gun and (guards) open fire in range,
 --   * dive aside or run when a car speeds at them (not always in time),
 --   * are knocked flying as a ragdoll when hit: by a player's car, the Prism laser
---     (Server/Abilities), the roof turret (Nafis Turret via ServerStorage.AbdurShootNpcs)
+--     (Server/Combat: lasers, the roof turret, HAVOC's guns)
 --     or any blast (every Contract.Explode makes an Explosion in workspace),
 --   * and the body despawns after a while.
 -- Everything is decided on the server from replicated car positions; nothing the client
@@ -19,7 +19,6 @@ local PhysicsService = game:GetService("PhysicsService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local ServerStorage = game:GetService("ServerStorage")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Signal = require(ReplicatedStorage.Shared.Signal)
@@ -87,6 +86,7 @@ type Npc = {
 	stepTo: Vector3?, -- walking there now (from `from`, since `stepAt`)
 	stepAt: number,
 	nextFidget: number,
+	hurt: number?, -- share of its life lost to weapons
 }
 
 local PoliceNpcs = {}
@@ -455,7 +455,8 @@ function PoliceNpcs.Kill(model: Model, impulse: Vector3, killer: Player?)
 			for _, player in Players:GetPlayers() do
 				local car = Contract.GetPlayerCar(player)
 				local body = car and car.PrimaryPart
-				seen = seen or (body ~= nil and (body.Position - npc.root.Position).Magnitude < PoliceConfig.NpcBodyRange)
+				seen = seen
+					or (body ~= nil and (body.Position - npc.root.Position).Magnitude < PoliceConfig.NpcBodyRange)
 			end
 		end
 		local index = table.find(bodies, model)
@@ -481,9 +482,25 @@ local function distanceToSegment(point: Vector3, a: Vector3, b: Vector3): (numbe
 	return (a + ab * t - point).Magnitude, t
 end
 
--- A shot from `from` to `to` (laser, turret): the first living officer it passes through
--- is knocked down. Returns where it hit them, or nil.
-function PoliceNpcs.ShootRay(shooter: Player?, from: Vector3, to: Vector3, force: number?): Vector3?
+-- Takes `share` of an officer's life; true when that was the last of it.
+local function wound(npc: Npc, share: number, impulse: Vector3, shooter: Player?): boolean
+	npc.hurt = (npc.hurt or 0) + share
+	if npc.hurt < 0.9999 then
+		return false
+	end
+	PoliceNpcs.Kill(npc.model, impulse, shooter)
+	return true
+end
+
+-- A shot from `from` to `to` (Server/Combat): the first living officer it passes through loses
+-- `share` of their life. Returns where it hit them and whether they went down, or nil.
+function PoliceNpcs.ShootRay(
+	shooter: Player?,
+	from: Vector3,
+	to: Vector3,
+	force: number,
+	share: number
+): (Vector3?, boolean)
 	local best: Npc?, bestT = nil, math.huge
 	for _, npc in npcs do
 		local low, high = bodyPoints(npc)
@@ -495,12 +512,26 @@ function PoliceNpcs.ShootRay(shooter: Player?, from: Vector3, to: Vector3, force
 		end
 	end
 	if not best then
-		return nil
+		return nil, false
 	end
 	local at = from + (to - from) * bestT
 	local direction = (to - from).Unit
-	PoliceNpcs.Kill(best.model, direction * (force or 60) + Vector3.new(0, 25, 0), shooter)
-	return at
+	return at, wound(best, share, direction * force + Vector3.new(0, 25, 0), shooter)
+end
+
+-- Every officer within `radius` of the line `a`-`b` loses `share` of their life (blasts, NULL's phase).
+function PoliceNpcs.HitNear(shooter: Player?, a: Vector3, b: Vector3, radius: number, share: number)
+	local near: { Npc } = {}
+	for _, npc in npcs do
+		if distanceToSegment(npc.root.Position, a, b) <= radius then
+			table.insert(near, npc)
+		end
+	end
+	for _, npc in near do
+		local away = flat(npc.root.Position - a)
+		away = if away.Magnitude > 0.1 then away.Unit else Vector3.xAxis
+		wound(npc, share, away * 60 + Vector3.new(0, 45, 0), shooter)
+	end
 end
 
 -- The player whose car is nearest `position` (within `range`), for blast credit.
@@ -683,7 +714,8 @@ local function fidget(npc: Npc, now: number, watching: boolean)
 	npc.nextFidget = now + random:NextNumber(1.8, 4.5)
 	if npc.aiming or random:NextNumber() < 0.45 then
 		local angle = random:NextNumber(0, 2 * math.pi)
-		local spot = npc.home + Vector3.new(math.cos(angle), 0, math.sin(angle)) * random:NextNumber(0.7, 1) * STEP_RANGE
+		local spot = npc.home
+			+ Vector3.new(math.cos(angle), 0, math.sin(angle)) * random:NextNumber(0.7, 1) * STEP_RANGE
 		local way = flat(spot - npc.ground)
 		if way.Magnitude < 0.6 then
 			return
@@ -877,22 +909,6 @@ function PoliceNpcs.Start()
 	started = true
 	setupRagdollGroup()
 	bodiesFolder() -- Client/CityLife listens there for the shout
-
-	-- Nafis's roof turret asks here whether its shot went through an officer first.
-	local shoot = Instance.new("BindableFunction")
-	shoot.Name = "AbdurShootNpcs"
-	shoot.OnInvoke = function(shooter: any, from: any, to: any): Vector3?
-		if typeof(from) ~= "Vector3" or typeof(to) ~= "Vector3" then
-			return nil
-		end
-		return PoliceNpcs.ShootRay(
-			if typeof(shooter) == "Instance" and shooter:IsA("Player") then shooter else nil,
-			from,
-			to,
-			70
-		)
-	end
-	shoot.Parent = ServerStorage
 
 	workspace.ChildAdded:Connect(function(child)
 		if child:IsA("Explosion") and count > 0 then

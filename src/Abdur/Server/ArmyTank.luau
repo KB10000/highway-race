@@ -15,6 +15,7 @@ local RunService = game:GetService("RunService")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local CollisionGroups = require(ReplicatedStorage.Shared.CollisionGroups)
+local Signal = require(ReplicatedStorage.Shared.Signal)
 local SafeZones = require(ReplicatedStorage:WaitForChild("Nafis"):WaitForChild("SafeZones"))
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Config = require(AbdurShared.Config)
@@ -28,6 +29,9 @@ local eventRemote = AbdurShared:WaitForChild("Remotes"):WaitForChild(Names.Remot
 local random = Random.new()
 
 local ArmyTank = {}
+
+-- (whose chase) when a player's weapons blew a tank up (Police holds the next one back).
+ArmyTank.Destroyed = Signal.new() :: Signal.Signal<Player>
 
 type Tank = {
 	model: Model,
@@ -124,7 +128,11 @@ local function roomAhead(tank: Tank, way: Vector3, speed: number, dt: number): n
 		local car, tag = carOf(hit.Instance)
 		if car and tag == Contract.Tags.TrafficCar then
 			-- Traffic is crushed when it gets there.
-			if hit.Distance < speed * dt * 2 + 2 and speed > 12 and not car:GetAttribute(Contract.Attributes.Wrecked) then
+			if
+				hit.Distance < speed * dt * 2 + 2
+				and speed > 12
+				and not car:GetAttribute(Contract.Attributes.Wrecked)
+			then
 				pcall(Contract.WreckCar, car, way * speed + Vector3.new(0, 18, 0))
 			end
 			table.insert(skip, car)
@@ -242,7 +250,8 @@ local GUN_UP = 0.3 -- radians at most
 
 -- Where a missile fired now would have to land to meet the car.
 local function leadOf(body: BasePart): Vector3
-	return body.Position + body.AssemblyLinearVelocity * FLAT * (PoliceConfig.ShellTelegraph + PoliceConfig.ShellLeadExtra)
+	return body.Position
+		+ body.AssemblyLinearVelocity * FLAT * (PoliceConfig.ShellTelegraph + PoliceConfig.ShellLeadExtra)
 end
 
 -- The end of the gun, looking along it.
@@ -340,7 +349,10 @@ local function fire(player: Player, tank: Tank, body: BasePart, explode: (Vector
 	marker.Parent = tank.model.Parent -- not the tank: it drives on, the circle stays put
 	-- Clients fly the missile (StrikeFX) and kick the gun back (TankRig).
 	tank.model:SetAttribute("Shots", (tank.model:GetAttribute("Shots") or 0) + 1)
-	eventRemote:FireAllClients("MissileLaunch", { from = muzzle(tank), to = target, at = workspace:GetServerTimeNow() + flight })
+	eventRemote:FireAllClients(
+		"MissileLaunch",
+		{ from = muzzle(tank), to = target, at = workspace:GetServerTimeNow() + flight }
+	)
 
 	task.delay(PoliceConfig.ShellTelegraph, function()
 		marker:Destroy()
@@ -435,6 +447,61 @@ end
 function ArmyTank.Count(player: Player): number
 	local list = tanks[player]
 	return if list then #list else 0
+end
+
+-- Every tank on the road (Server/Combat).
+function ArmyTank.Models(): { Model }
+	local models = {}
+	for _, list in tanks do
+		for _, tank in list do
+			table.insert(models, tank.model)
+		end
+	end
+	return models
+end
+
+local WRECK_SECONDS = 6
+local BURNT = Color3.fromRGB(28, 26, 24)
+
+-- Shot to pieces: it blows up, burns where it stands and fades. False if it is no longer a tank in play.
+function ArmyTank.Destroy(model: Model): boolean
+	for player, list in tanks do
+		for i, tank in list do
+			if tank.model ~= model then
+				continue
+			end
+			table.remove(list, i)
+			tank.cleared = true
+			for _, part in model:GetDescendants() do
+				if part:IsA("BasePart") then
+					part.Color = part.Color:Lerp(BURNT, 0.85)
+				end
+			end
+			local at = tank.ground + Vector3.new(0, 5, 0)
+			-- Looks only: the players' cars near it are left alone.
+			local blast = Instance.new("Explosion")
+			blast.BlastPressure = 0
+			blast.DestroyJointRadiusPercent = 0
+			blast.ExplosionType = Enum.ExplosionType.NoCraters
+			blast.BlastRadius = 22
+			blast.Position = at
+			blast.Parent = workspace
+			local spot = Instance.new("Attachment")
+			spot.Position = tank.root.CFrame:PointToObjectSpace(at)
+			spot.Parent = tank.root
+			local flames = Instance.new("Fire")
+			flames.Size, flames.Heat = 18, 16
+			flames.Parent = spot
+			local smoke = Instance.new("Smoke")
+			smoke.Color, smoke.Opacity = BURNT, 0.45
+			smoke.Size, smoke.RiseVelocity = 8, 12
+			smoke.Parent = spot
+			task.delay(WRECK_SECONDS, FadeOut.Model, model)
+			ArmyTank.Destroyed:Fire(player)
+			return true
+		end
+	end
+	return false
 end
 
 function ArmyTank.Clear(player: Player)

@@ -3247,6 +3247,13 @@ function Police.Start()
 	end)
 	PoliceNpcs.Start()
 
+	ArmyTank.Destroyed:Connect(function(player)
+		local chase = chases[player]
+		if chase then
+			chase.lastTank = os.clock() -- a full TankInterval before the next
+		end
+	end)
+
 	-- The highway loop moves the player back; move their police with them.
 	-- The police tick may notice the loop jump first (it shifts the police itself, see
 	-- updatePlayer); then this signal must not shift them a second time.

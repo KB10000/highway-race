@@ -11,6 +11,7 @@ local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Debris = game:GetService("Debris")
 
@@ -162,6 +163,21 @@ local function unbind()
 	gui.Enabled = false
 end
 
+-- From the roof of the car towards what the mouse (touch: the screen centre) points at.
+local function aimFrom(car: Model): Vector3
+	local camera = workspace.CurrentCamera
+	local screen = if UserInputService.MouseEnabled
+		then UserInputService:GetMouseLocation()
+		else camera.ViewportSize / 2
+	local ray = camera:ViewportPointToRay(screen.X, screen.Y)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { car, player.Character :: any }
+	local hit = workspace:Raycast(ray.Origin, ray.Direction * 600, params)
+	local at = if hit then hit.Position else ray.Origin + ray.Direction * 600
+	return (at - car:GetPivot().Position - Vector3.new(0, 4, 0)).Unit
+end
+
 RunService.Heartbeat:Connect(function()
 	local car = myExoticCar()
 	if not car then
@@ -176,13 +192,13 @@ RunService.Heartbeat:Connect(function()
 	lastSend = now
 	local seat = car:FindFirstChildOfClass("VehicleSeat")
 	seq += 1
-	local cam = workspace.CurrentCamera
+	local aim = aimFrom(car)
 	send("Input", {
 		seq = seq,
 		throttle = if seat then seat.ThrottleFloat else 0,
 		steer = if seat then seat.SteerFloat else 0,
 		pitch = (if pitchUp then 1 else 0) - (if pitchDown then 1 else 0),
-		aim = if cam then cam.CFrame.LookVector else Vector3.new(0, 0, -1),
+		aim = aim,
 	})
 end)
 
@@ -209,6 +225,27 @@ local function tracer(from: Vector3, to: Vector3, color: Color3)
 	Debris:AddItem(p, 0.08)
 end
 
+-- HAVOC's missile as the server flies it, until it lands or its time is up.
+local missiles: { [string]: Part } = {}
+local function missile(id: string, from: Vector3, velocity: Vector3, life: number)
+	local p = Instance.new("Part")
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
+	p.Material = Enum.Material.Neon
+	p.Color = Color3.fromRGB(255, 170, 70)
+	p.Size = Vector3.new(0.5, 0.5, 2.4)
+	p.CFrame = CFrame.lookAt(from, from + velocity)
+	local smoke = Instance.new("Smoke")
+	smoke.Size, smoke.Opacity, smoke.RiseVelocity = 0.6, 0.35, 0
+	smoke.Parent = p
+	p.Parent = workspace
+	missiles[id] = p
+	TweenService:Create(p, TweenInfo.new(life, Enum.EasingStyle.Linear), { Position = from + velocity * life }):Play()
+	task.delay(life + 0.2, function()
+		missiles[id] = nil
+		p:Destroy()
+	end)
+end
+
 stateRemote.OnClientEvent:Connect(function(s)
 	if typeof(s) ~= "table" then
 		return
@@ -218,9 +255,14 @@ stateRemote.OnClientEvent:Connect(function(s)
 			tracer(s.from, s.to, Color3.fromRGB(255, 60, 40))
 		elseif s.fx == "Raygun" and typeof(s.from) == "Vector3" and typeof(s.to) == "Vector3" then
 			tracer(s.from, s.to, Color3.fromRGB(80, 255, 160))
+		elseif s.fx == "Missile" then
+			missile(s.id, s.from, s.vel, s.life)
 		elseif s.fx == "Boom" and typeof(s.at) == "Vector3" then
+			if s.id and missiles[s.id] then
+				missiles[s.id]:Destroy()
+			end
 			local e = Instance.new("Explosion")
-			e.BlastPressure, e.BlastRadius, e.DestroyJointRadiusPercent = 0, 13, 0
+			e.BlastPressure, e.BlastRadius, e.DestroyJointRadiusPercent = 0, s.radius or 13, 0
 			e.Position = s.at
 			e.Parent = workspace
 		end

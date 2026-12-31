@@ -4,17 +4,18 @@
 -- (Abdur_ExoticAction): "Input" {seq, throttle, steer, pitch, aim}, "Primary", "Secondary",
 -- "Mode". The server validates each one (finite, clamped, sequenced, rate-limited, owner seated
 -- in their own car) and decides everything. State goes back on Abdur_ExoticState.
---   AETHER  Primary = take off (only inside an ExoticFlightZone, grounded); Secondary = land.
+--   AETHER  Primary = take off (anywhere outside SafeZones, grounded); Secondary = land.
 --           Server owns the chassis while airborne; energy drains, a reserve lander always brings
---           it down at a capped speed, ceiling band, no free hover outside the zone (forced land).
+--           it down at a capped speed, ceiling band. The landing is a shockwave.
 --   HAVOC   Primary = fire the current mode toward the aim; Mode cycles Laser/Missile/Raygun.
---           Only inside an ExoticArena, outside SafeZones, and only against other cars in the
---           arena; heat, shared fire lock, per-mode cooldowns, server raycasts and server missiles.
---   NULL    Primary = phase burst (only inside an ExoticPhaseCorridor at speed). The server sweeps
+--           Outside SafeZones, against everything Server/Combat knows; heat, shared fire lock,
+--           per-mode cooldowns, server raycasts and server missiles.
+--   NULL    Primary = phase burst along the road, at speed. The server sweeps
 --           the full hull every sub-step; walls / barriers still stop it; it only passes parts
---           tagged ExoticPhaseable and other cars. Speed capped by the corridor runout.
+--           tagged ExoticPhaseable and other cars. Speed capped by the clear run
+--           ahead. What it goes through is hurt.
 --   CHRONOS Primary = rewind ~3 s along the path it actually drove (same zone, same life,
---           grounded samples only, hull clear at each step); cooldown, fail lock.
+--           grounded samples only, hull clear at each step); cooldown, fail lock. It arrives with a pulse.
 -- Everything is undone on exit, death, seat leave, car removal or player leave (cleanup()).
 
 local CollectionService = game:GetService("CollectionService")
@@ -27,6 +28,8 @@ local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local ExoticConfig = require(AbdurShared.ExoticConfig)
 local ExoticMath = require(AbdurShared.ExoticMath)
 local Adapters = require(script.Parent.Adapters)
+local Combat = require(script.Parent.Parent.Combat)
+local CombatConfig = require(AbdurShared.Config).Combat
 
 local ExoticService = {}
 
@@ -51,12 +54,14 @@ type Car = {
 	combat: ExoticMath.CombatState?,
 	weapon: string,
 	missiles: { any },
+	shots: number,
 	-- NULL
 	energy: number,
 	cooldown: number,
 	phaseT: number,
 	phaseSpeed: number,
-	corridor: BasePart?,
+	phased: { [Model]: boolean }, -- what this burst has gone through
+	ride: number, -- chassis height above the road while phasing
 	-- CHRONOS
 	history: { ExoticMath.Sample },
 	sampleT: number,
@@ -156,6 +161,14 @@ local function release(c: Car)
 	c.mode = "Idle"
 end
 
+-- A power goes off around `at`: everything in reach is hurt, everybody sees it.
+local function burst(c: Car, at: Vector3, area: { Power: number, Radius: number }, cause: string)
+	if not Adapters.IsSafe(at) then
+		Combat.Area(c.owner, c.model, at, at, area.Radius, { power = area.Power, cause = cause })
+		stateRemote:FireAllClients({ fx = "Boom", at = at, radius = area.Radius })
+	end
+end
+
 local function setMode(c: Car, mode: string, status: string?)
 	c.mode = mode
 	c.status = status or ""
@@ -170,7 +183,7 @@ local function startFlight(c: Car)
 	if not b then
 		return
 	end
-	local zoneOk = Adapters.ZoneAt(b.Position, "ExoticFlightZone") ~= nil
+	local zoneOk = not Adapters.IsSafe(b.Position)
 	local ok, why = ExoticMath.canTakeOff(f, c.cfg, grounded(c), zoneOk)
 	if not ok or not take(c) then
 		setMode(c, c.mode, `Can't fly: {why or "chassis"}`)
@@ -216,11 +229,6 @@ local function stepFlight(c: Car, dt: number)
 	end
 	local height = heightAboveGround(c, b.Position)
 	local landed = height < 3.5 and b.AssemblyLinearVelocity.Y > -c.cfg.landingSpeed - 4
-	-- leaving the flight zone = forced landing (no free flight over the map)
-	if f.mode == "Flight" and Adapters.ZoneAt(b.Position, "ExoticFlightZone") == nil then
-		f.mode, f.t = "Landing", 0
-		c.status = "Left the flight zone: landing"
-	end
 	local nf, event = ExoticMath.flightTick(f, c.cfg, dt, landed)
 	c.flight = nf
 	if event == "deployed" then
@@ -231,6 +239,7 @@ local function stepFlight(c: Car, dt: number)
 		c.model:SetAttribute("ExoticDeploy", 0)
 		release(c)
 		setMode(c, "Idle", "Landed")
+		burst(c, b.Position, CombatConfig.Shockwave, "SHOCKWAVE")
 		return
 	end
 	local inp = c.input
@@ -265,10 +274,6 @@ local function stepFlight(c: Car, dt: number)
 end
 
 -- ---------------------------------------------------------------- HAVOC
-local function inArena(pos: Vector3): boolean
-	return Adapters.ZoneAt(pos, "ExoticArena") ~= nil and not Adapters.IsSafe(pos)
-end
-
 local function muzzleWorld(c: Car, name: string): Vector3?
 	local b = body(c)
 	local off = c.cfg.muzzleOffsets[name]
@@ -294,30 +299,15 @@ local function clampAim(c: Car, aim: Vector3): Vector3
 	return b.CFrame:VectorToWorldSpace(dir)
 end
 
-local function targetCar(inst: Instance?): Model?
-	local m = inst and inst:FindFirstAncestorOfClass("Model")
-	while m do
-		if CollectionService:HasTag(m, Contract.Tags.PlayerCar) then
-			return m
-		end
-		m = m:FindFirstAncestorOfClass("Model")
-	end
-	return nil
-end
-
-local function hitCar(c: Car, target: Model?, hp: number)
-	if target and target ~= c.model then
-		local tb = target.PrimaryPart
-		if tb and inArena(tb.Position) then
-			Adapters.Damage(target, hp)
-		end
-	end
+-- ExoticConfig counts damage in hundredths of a normal car.
+local function power(damage: number): number
+	return damage / 100 * CombatConfig.Hits.PlayerCar[1]
 end
 
 local function fire(c: Car)
 	local b = body(c)
-	if not b or not inArena(b.Position) then
-		setMode(c, "Idle", "Weapons only work in the arena")
+	if not b or Adapters.IsSafe(b.Position) then
+		setMode(c, "Idle", "Safe zone")
 		return
 	end
 	local now = os.clock()
@@ -341,33 +331,35 @@ local function fire(c: Car)
 			end
 			liveProjectiles += 1
 			table.insert(c.missiles, { pos = origin, vel = aim * m.speed, age = 0 })
+			c.shots += 1
+			stateRemote:FireAllClients({
+				fx = "Missile",
+				id = `{c.owner.UserId}_{c.shots}`,
+				from = origin,
+				vel = aim * m.speed,
+				life = m.lifetime,
+			})
+			c.missiles[#c.missiles].id = `{c.owner.UserId}_{c.shots}`
 			break -- one missile per shot, alternating sides
 		else
-			local hit = workspace:Raycast(origin, aim * m.range, rayParams(c))
-			if hit then
-				hitCar(c, targetCar(hit.Instance), m.damage / #m.muzzles)
-			end
+			local to = Combat.Shot(c.owner, c.model, origin, aim, m.range, {
+				power = power(m.damage) / #m.muzzles,
+				cause = `HAVOC {string.upper(c.weapon)}`,
+			})
 			stateRemote:FireAllClients({
 				fx = c.weapon,
 				from = origin,
-				to = if hit then hit.Position else origin + aim * m.range,
+				to = to,
 			})
 		end
 	end
 	push(c)
 end
 
-local function explode(c: Car, pos: Vector3)
+local function explode(c: Car, missile: any, pos: Vector3)
 	local m = c.cfg.Missile
-	local seen: { [Model]: boolean } = {}
-	for _, part in workspace:GetPartBoundsInRadius(pos, m.radius) do
-		local car = targetCar(part)
-		if car and not seen[car] and car ~= c.model and car.PrimaryPart then
-			seen[car] = true
-			hitCar(c, car, ExoticMath.splash(m.damage, (car.PrimaryPart.Position - pos).Magnitude, m.radius))
-		end
-	end
-	stateRemote:FireAllClients({ fx = "Boom", at = pos })
+	Combat.Area(c.owner, c.model, pos, pos, m.radius, { power = power(m.damage), cause = "HAVOC MISSILE" })
+	stateRemote:FireAllClients({ fx = "Boom", at = pos, radius = m.radius, id = missile.id })
 end
 
 local function stepCombat(c: Car, dt: number)
@@ -380,7 +372,7 @@ local function stepCombat(c: Car, dt: number)
 		local step = p.vel * dt
 		local hit = workspace:Raycast(p.pos, step, rayParams(c))
 		if hit or p.age >= m.lifetime then
-			explode(c, if hit then hit.Position else p.pos)
+			explode(c, p, if hit then hit.Position else p.pos)
 			table.remove(c.missiles, i)
 			liveProjectiles -= 1
 		else
@@ -390,22 +382,36 @@ local function stepCombat(c: Car, dt: number)
 end
 
 -- ---------------------------------------------------------------- NULL
--- Clear runout ahead inside the corridor box (studs along the corridor's long axis).
-local function runout(corridor: BasePart, pos: Vector3, fwd: Vector3): number
-	local rel = corridor.CFrame:PointToObjectSpace(pos)
-	local dirLocal = corridor.CFrame:VectorToObjectSpace(fwd)
-	local half = corridor.Size / 2
-	local best = math.huge
-	for _, axis in { "X", "Y", "Z" } do
-		local d = (dirLocal :: any)[axis]
-		if math.abs(d) > 1e-4 then
-			local limit = if d > 0
-				then (half :: any)[axis] - (rel :: any)[axis]
-				else -(half :: any)[axis] - (rel :: any)[axis]
-			best = math.min(best, limit / d)
+-- Studs of clear run ahead for a phased car: up to the first wall, or a safe zone.
+local RUNOUT_MAX = 1800
+local function solidParams(c: Car): RaycastParams
+	local p = rayParams(c)
+	p.CollisionGroup = Adapters.PhaseGroup -- only what a phased car still hits
+	p.RespectCanCollide = true
+	return p
+end
+local function runout(c: Car, from: CFrame): number
+	local at = from.Position + from.UpVector * 2
+	local hit = workspace:Raycast(at, from.LookVector * RUNOUT_MAX, solidParams(c))
+	local room = if hit then hit.Distance else RUNOUT_MAX
+	for along = 100, room, 100 do
+		if Adapters.IsSafe(at + from.LookVector * along) then
+			return along - 100
 		end
 	end
-	return math.max(0, best)
+	return room
+end
+
+-- `cf` set down on the road under it, `ride` above it and level with it; nil without a road there.
+local function onRoad(c: Car, cf: CFrame, ride: number): CFrame?
+	local hit = workspace:Raycast(cf.Position + Vector3.new(0, 6, 0), Vector3.new(0, -ride - 16, 0), solidParams(c))
+	if not hit or hit.Normal.Y < 0.8 then
+		return nil
+	end
+	local up = hit.Normal
+	local look = cf.LookVector - up * cf.LookVector:Dot(up)
+	local at = hit.Position + up * ride
+	return CFrame.lookAt(at, at + look, up)
 end
 
 -- The hull test box is lifted off the hull bottom (and a little smaller) so the road the car rests
@@ -430,15 +436,13 @@ local function startPhase(c: Car)
 	if not b then
 		return
 	end
-	local corridor = Adapters.ZoneAt(b.Position, "ExoticPhaseCorridor")
 	local speed = b.AssemblyLinearVelocity.Magnitude
-	local room = if corridor then runout(corridor, b.Position, b.CFrame.LookVector) else 0
-	local ok, why = ExoticMath.canPhase(c.energy, c.cooldown, speed, c.cfg, corridor ~= nil, room)
+	local room = runout(c, b.CFrame)
+	local ok, why = ExoticMath.canPhase(c.energy, c.cooldown, speed, c.cfg, not Adapters.IsSafe(b.Position), room)
 	if not ok then
 		setMode(c, c.mode, `Can't phase: {why}`)
 		return
 	end
-	c.corridor = corridor
 	c.phaseT, c.phaseSpeed = 0, speed
 	setMode(c, "Charge", "Charging")
 end
@@ -479,18 +483,17 @@ local function stepPhase(c: Car, dt: number)
 			snap.anchored = b.Anchored
 			b.Anchored = true -- the server moves it only after each sub-step sweep passes
 			c.phaseT = 0
+			table.clear(c.phased)
+			local road = workspace:Raycast(b.Position, Vector3.new(0, -12, 0), solidParams(c))
+			c.ride = if road then road.Distance else b.Size.Y / 2 + 1
 			setMode(c, "Phase", "")
 		end
 		return
 	end
 	-- Phase: accelerate toward the runout-limited cap, sweep, then move.
-	local corridor = c.corridor
-	if not corridor or not corridor.Parent then
-		endPhase(c, "Corridor gone")
-		return
-	end
 	local cf = b.CFrame
-	local room = runout(corridor, cf.Position, cf.LookVector)
+	local from = cf.Position
+	local room = runout(c, cf)
 	local cap = ExoticMath.phaseCap(room - 20, c.cfg.phaseBrake, c.cfg.phase)
 	if c.phaseSpeed > cap then
 		c.phaseSpeed = math.max(cap, c.phaseSpeed - c.cfg.phaseBrake * dt)
@@ -502,11 +505,20 @@ local function stepPhase(c: Car, dt: number)
 	local hullCf, size = Adapters.Hull(c.model)
 	local offset = cf:ToObjectSpace(hullCf)
 	local dist = c.phaseSpeed * dt
-	local traveled, clear = ExoticMath.sweepSteps(dist, c.cfg.maxStep, c.cfg.maxSteps, function(sofar, step)
-		local next_ = cf + cf.LookVector * (sofar + step)
-		return Adapters.ZoneAt(next_.Position, "ExoticPhaseCorridor") ~= nil and hullClear(c, next_ * offset, size)
+	local last = cf
+	local _, clear = ExoticMath.sweepSteps(dist, c.cfg.maxStep, c.cfg.maxSteps, function(_, step)
+		local next_ = onRoad(c, last + last.LookVector * step, c.ride)
+		if not next_ or not hullClear(c, next_ * offset, size) then
+			return false
+		end
+		last = next_
+		return true
 	end)
-	b.CFrame = cf + cf.LookVector * traveled
+	b.CFrame = last
+	Combat.Area(c.owner, c.model, from, last.Position, CombatConfig.Phase.Radius, {
+		power = CombatConfig.Phase.Power,
+		cause = "PHASE",
+	}, c.phased)
 	if not clear then
 		endPhase(c, "Blocked")
 	elseif c.phaseT >= c.cfg.phaseDuration or cap <= 1 then
@@ -617,6 +629,7 @@ local function stepRewind(c: Car, dt: number)
 		release(c)
 		c.cooldown = c.cfg.cooldown
 		setMode(c, "Idle", "")
+		burst(c, b.Position, CombatConfig.Pulse, "TIME PULSE")
 	end
 end
 
@@ -661,10 +674,13 @@ local function register(model: Model)
 		combat = if id == "HavocX02" then ExoticMath.newCombat(cfg) else nil,
 		weapon = "Laser",
 		missiles = {},
+		shots = 0,
 		energy = cfg.energy or 0,
 		cooldown = 0,
 		phaseT = 0,
 		phaseSpeed = 0,
+		phased = {},
+		ride = 0,
 		history = {},
 		sampleT = 0,
 		epoch = epochCounter,
@@ -699,6 +715,13 @@ local function carOf(player: Player): Car?
 	for _, c in cars do
 		if c.owner == player then
 			return c
+		end
+	end
+	-- Tagged before its VehicleId or owner was set, or repaired after a wreck: take it in now.
+	for _, model in CollectionService:GetTagged(Contract.Tags.PlayerCar) do
+		if model:IsA("Model") and driverOf(model) == player then
+			register(model)
+			return cars[model]
 		end
 	end
 	return nil

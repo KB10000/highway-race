@@ -93,7 +93,7 @@ ExoticConfig.Cars = {
 		maxProjectilesPerCar = 3,
 		maxProjectilesServer = 40,
 		aimArcDeg = 170, -- turret yaw either side of straight ahead
-		pitchDeg = { -4, 32 },
+		pitchDeg = { -12, 75 },
 		slewDegPerSec = 180,
 	},
 	NullX03 = {

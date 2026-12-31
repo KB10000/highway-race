@@ -49,6 +49,14 @@ local function destroy(player: Player, car: Model, body: BasePart, cause: string
 	dying[player] = true
 	Lethal.MarkDeath(player, cause)
 	Contract.Explode(body.Position, 22, 60000, nil)
+	-- Everybody in it goes (the gunner and passengers too).
+	for _, other in Players:GetPlayers() do
+		local rider = other ~= player and other.Character and other.Character:FindFirstChildOfClass("Humanoid")
+		if rider and rider.SeatPart and rider.SeatPart:IsDescendantOf(car) then
+			Lethal.MarkDeath(other, cause)
+			rider.Health = 0
+		end
+	end
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
@@ -101,7 +109,9 @@ local function watchCharacter(player: Player, character: Model)
 		return
 	end
 	humanoid.Died:Connect(function()
-		if player.Character ~= character then return end
+		if player.Character ~= character then
+			return
+		end
 		local at = player:GetAttribute(Names.Attributes.DeathByAt)
 		if typeof(at) == "number" and workspace:GetServerTimeNow() - at < 1 then
 			return -- already named (weapon kill, abduction)
