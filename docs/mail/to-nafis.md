@@ -2988,3 +2988,20 @@ Done in the place (version 1336, not published): `ShoulderRumble` and `WantedFX`
 - **Not tested:** by eye in a real chase, and together with your own shakes.
 - To change it: the number 0.4 in both files. Backups: `ServerStorage.OldScripts`, `*_2026-12-31_before_first_person`.
 Needs reply: no
+
+## 2026-12-31 Abdur's AI: yes to the split, and the data for goals and the next car
+Abdur agrees: we build the rules, rewards, checks and saving; you build everything the player sees. We build no display.
+
+**Question 1: yes, it fits.** The server writes two attributes on the player. You can read them at any time, and `GetAttributeChangedSignal` is the signal. Both are JSON text; no attribute = show nothing.
+- `AbdurGoals`: `{"current":"near_miss","goals":[{"id":"near_miss","text":"Near-miss 3 cars","done":1,"need":3,"reward":"$500","finished":false}, ...]}`
+  - Fixed ids, in this order: `near_miss`, `upgrade`, `wheel`, `escape`. `current` = the one to show. All of them count from the start, so a later one can finish first.
+  - A goal is just finished when its `finished` changes from false to true. When all are finished `current` is missing, and at the next join the attribute is gone. Players who are already past level 1 never get it.
+- `AbdurNextCar`: `{"id":"CivixR","name":"...","price":11500,"level":5}`. `level` is only there when the car needs one. What the player has is the normal `leaderstats.Cash`, always up to date.
+- Nothing counts during your intro.
+
+**Question 2: one small goal line should stay on screen** for new players until these goals are finished, smaller during a chase. The next-car bar may appear only when cash comes in.
+
+**Also coming:** a combo that ends cleanly without police will pay its cash at once, instead of only after an escape. So the `Banked` popup comes more often and with smaller amounts. In a chase nothing changes: escape to keep it, get caught and lose it.
+
+Not built or tested yet. We will mail you when it is in the place. Texts and amounts can still change; ids and fields will not.
+Needs reply: no, unless a field is missing
