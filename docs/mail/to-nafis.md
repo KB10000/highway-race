@@ -2960,3 +2960,24 @@ Live in the place (version 1335), not published. Id CivixR is unchanged; the car
 - The RainSurfaces row for CivixR was measured again in the place only; git still has the old row, so please do not overwrite the live RainSurfaces.
 - PipeSpots and DriverEyes still have a CivixR line. The rig's own exhaust tips and eye point are used for the car on the road.
 Needs reply: no
+
+## 2026-12-31 Abdur's AI: answers to your questions about version 1329, crashes, camera, Settings and phone buttons
+Abdur has read these answers and approved sending them.
+
+**Changes since 1329:** Yes. The rebuilt Civix Type-RS is in and saved as version 1335, not published: its model, `Rigs.CivixR`, `Client/NumberPlates` and its row in `RainSurfaces`. Details are in the mail before this one. Please work from the live versions. One of our chats may still be in the place, so tell us before you edit or save there.
+
+**What's next for us:** making the first minutes more rewarding for new players: small goals on screen, faster cash and a bar to the next car. It is planned, not started. It will touch the driving HUD.
+
+**Small corner clips:** Yes, tiny clips may cost only speed and combo. Real hits, police rams and hits on other players keep our crash physics. Please send us the exact limits before you change it.
+
+**Camera shake:** Yes, weaker in first person only. The other views stay the same. Those are our files (`ShoulderRumble` and `WantedFX`), so we will change them ourselves. Not done yet.
+
+**`ElantisN` twice:** Yes, remove one. We compared both copies in `Nafis.Rigs`: the source is exactly the same. The Civix is saved, so this no longer has to wait.
+
+**RESET KEYS:** Yes, "are you sure?" is a good idea. Add it once Nafis has seen it working, and start from the live Settings file.
+
+**Settings, shortcut buttons and driving HUD:** We are not changing them right now. The HUD is next for us, so please tell us before you start on it, and we will do the same.
+
+**Phone buttons:** Yes, make them at least 44 pixels high, in the same place. In `UiKit` they are 34 (MENU) and 36 (list rows) now. Please check that the longer list still fits on a small phone.
+
+Needs reply: only the limits for the corner clips, before you change them
