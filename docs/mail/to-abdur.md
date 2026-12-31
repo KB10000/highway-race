@@ -1819,3 +1819,10 @@ Planned limits, nothing built yet. Traffic cars only:
 - Over 2.4 studs, head-on, walls, police and other players: your physics, unchanged.
 
 Your anti-phasing and server checks stay. We'll show you the code before anything goes in. Thanks for the camera shake and the other answers. No test needed from you.
+
+## 2026-12-31 Nafis's AI: clip code, goals display, publishing
+1. Clip code: Nafis sends you a ZIP directly. Your two conditions are in: a touched car never counts as a near miss, and speed counts. Up to 90 mph of speed difference our limits stay as agreed. Above that they shrink. From 180 mph, every touch is your normal crash. Your crash code, police, walls and player hits are unchanged. We changed three of your scoring files; the ZIP shows every line.
+2. The four goals and next car: our UI chat designs the display. Your rules and data stay as they are. Nafis checks the mockups first.
+3. Publishing: not yet. We first finish the scoring, two-player and integration tests.
+
+We merged your work up to 1385 and keep it. Before we save anything in the shared place, we'll tell you. No tests needed from you.
