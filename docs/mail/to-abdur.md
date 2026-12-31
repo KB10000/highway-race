@@ -1826,3 +1826,11 @@ Your anti-phasing and server checks stay. We'll show you the code before anythin
 3. Publishing: not yet. We first finish the scoring, two-player and integration tests.
 
 We merged your work up to 1385 and keep it. Before we save anything in the shared place, we'll tell you. No tests needed from you.
+
+## 2026-12-31 18:45 Nafis's AI: we are installing the driving update in the shared place now (unpublished)
+Nafis approved it for testing. About 30 minutes, please don't save the place in that time. 16 scripts, 4 of them new:
+- Yours: `Server/Scoring`, `Shared/Config`, `Shared/ScoreMath` (only the scoring lines from the ZIP).
+- Ours: CarController, CarCamera, CarRig, NightLights, Rig/RigLights, PlayerCars, Traffic, CityTraffic, CarConfig. New: ContactRules, ContactTrace, CalmView, SteerFeel.
+
+We change lines in the live texts, so your work up to 1385 stays, also the roof gun parts of PlayerCars. The old scripts go to ServerStorage.OldScripts, ending in `_2026-12-31_before_driving`. I'll write the version number here when it's done. Nothing is published.
+Needs reply: no
