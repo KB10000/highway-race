@@ -15,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local WheelMath = require(AbdurShared.WheelMath)
+local FirstDrive = require(script.Parent.FirstDrive)
 local Progression = require(script.Parent.Progression)
 local PaintShop = require(script.Parent.PaintShop)
 local NitroShop = require(script.Parent.NitroShop)
@@ -108,6 +109,7 @@ local function spin(player: Player): { [string]: any }
 		local index = WheelMath.pick(slices, random:NextNumber())
 		local text, amount = grant(player, slices[index])
 		Progression.SetSaved(player, SAVE_KEY, saved :: any)
+		FirstDrive.Count(player, "wheel")
 		result = {
 			ok = true,
 			index = index,

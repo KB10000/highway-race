@@ -356,6 +356,13 @@ local function career(config, nafis, profile, seed: number)
 		if ScoreMath.comboExpired(run, clock) then
 			local _, count = ScoreMath.cashInCombo(scoring, run)
 			record("ComboSize", count)
+			if stars == 0 then -- paid at once without police (Server/Scoring)
+				local got, banked = ScoreMath.bank(scoring, run)
+				pay("Banked", got)
+				bankedScore += banked
+				record("CashBanked", got)
+				gainXp("Banked", banked * progress.XpPerBankedScore)
+			end
 		end
 
 		if chance(profile.NearMisses * pace) then

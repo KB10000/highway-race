@@ -507,7 +507,12 @@ function Scoring.Start()
 			if ScoreMath.comboExpired(run, now) then
 				local total, count = ScoreMath.cashInCombo(ScoringConfig, run)
 				announceCombo(player, total, count)
-				sendState(player, run)
+				-- No police on you: a clean combo is cash at once. In a chase it stays at risk.
+				if getStars and getStars(player) == 0 and not player:GetAttribute("Prologue") then
+					Scoring.Bank(player)
+				else
+					sendState(player, run)
+				end
 			end
 		end
 	end)

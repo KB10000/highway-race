@@ -1623,6 +1623,7 @@ local function resetAfterDeath(player: Player)
 	chase.lastTank = 0
 	chase.noCarTime = 0
 	if wanted then
+		Scoring.LoseRun(player) -- as when caught: a wreck must not keep the chase's score for the next clean combo
 		Police.ChaseReset:Fire(player)
 	end
 end

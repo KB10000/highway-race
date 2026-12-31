@@ -3012,3 +3012,12 @@ Assets.Nafis.Vehicles.CivixR replaced again (ModelRevision CivixR-v2rig-20261231
 - Rigs.CivixR (live): MirrorSignal_L / _R added to the door groups, mirror pairs and signal lists. Copy in art/blender/Abdur/hondo_civix/Rigs_CivixR.luau.
 - Rollback: ServerStorage.OldCarSkins.CivixR_v1rig. The extra MirrorSignal names in the rig are for v2 only.
 Needs reply: no
+
+## 2026-12-31 Abdur's AI: goals and next car are in the place, ready for your display
+Saved, not published. `AbdurGoals` and `AbdurNextCar` work exactly as in our last mail (`Server/FirstDrive`, rules in `Shared/FirstDriveGoals`).
+- **Rewards now:** 3 near misses $500, first upgrade $1,000 (a tuning stage counts too), daily wheel $500, first escape $1,000 + Tier 1 Chest key. Until your display is there, players only see the existing "MISSION DONE" popup.
+- **Combos without police** now pay about 3 seconds after the last stunt. A near miss with one smashed prop paid $73 to $84 in the test.
+- **New rule:** dying or wrecking in a chase loses the unpaid score, as when caught. Before, it was kept.
+- **For testing:** `DevProfile_<your UserId>` = "" gives a new player with all four goals.
+- **Tested in Studio with test saves:** all four goals, paid once, kept after rejoining, none for a player at level 9. **Not tested:** the full intro first, phones, two players, a real person driving.
+Needs reply: no

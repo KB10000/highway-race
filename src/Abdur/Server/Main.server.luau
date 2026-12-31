@@ -9,6 +9,7 @@ local Scoring = require(script.Parent.Scoring)
 local SpeedCams = require(script.Parent.SpeedCams)
 local Progression = require(script.Parent.Progression)
 local CityDressing = require(script.Parent.CityDressing)
+local FirstDrive = require(script.Parent.FirstDrive)
 local RunSummary = require(script.Parent.RunSummary)
 local MysteryBox = require(script.Parent.MysteryBox)
 local PaintShop = require(script.Parent.PaintShop)
@@ -37,6 +38,7 @@ NpcRigs.Start() -- builds the uniformed police / SWAT / army characters in the b
 Scoring.Start()
 Police.Start()
 Progression.Start() -- after Police and Scoring (listens to their signals)
+FirstDrive.Start() -- a new player's first goals + the next car, for Nafis's HUD (after Progression)
 CityDressing.Start() -- cafes, clubs, benches, bus shelters, food carts for city life
 RunSummary.Start() -- end-of-run results card + personal bests
 MysteryBox.Start() -- car spins by rarity (after Progression: pity counters live in its save)
