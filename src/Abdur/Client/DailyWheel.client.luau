@@ -1123,6 +1123,19 @@ collect.Activated:Connect(function()
 	collected:Fire()
 end)
 
+local hurry = 1 -- a tap on the turning wheel rushes it
+-- Turns the wheel's angle from where it is to `goal`. Steps by frames with a cap, so a stutter
+-- while the city loads holds the wheel for a moment instead of skipping the ride.
+local function turnTo(value: NumberValue, info: TweenInfo, goal: number)
+	local from, t = value.Value, 0
+	while t < info.Time do
+		t += math.min(RunService.RenderStepped:Wait(), 0.04) * hurry
+		value.Value = from
+			+ (goal - from)
+				* TweenService:GetValue(math.min(t / info.Time, 1), info.EasingStyle, info.EasingDirection)
+	end
+end
+
 local function setButtons(on: boolean)
 	spinButton.Active = on
 	hub.Active = on
@@ -1158,6 +1171,7 @@ local function spin()
 		return
 	end
 	idle = false
+	hurry = 1
 	local index: number = reply.index
 	local slice = slices[index]
 	local color = rgb(slice.color)
@@ -1193,12 +1207,13 @@ local function spin()
 		end
 	end)
 	-- Wind-up: the wheel pulls back before it lets go.
-	tween(value, WIND_UP, { Value = rotation - 16 }).Completed:Wait()
+	turnTo(value, WIND_UP, rotation - 16)
 	UiKit.PlaySound("Whoosh")
 	shockwave(C.Accent, 1)
 	-- The long spin, overshooting the prize slightly, then rocking back onto it.
-	tween(value, SPIN_INFO, { Value = target + OVERSHOOT }).Completed:Wait()
-	tween(value, SETTLE, { Value = target }).Completed:Wait()
+	turnTo(value, SPIN_INFO, target + OVERSHOOT)
+	hurry = 1
+	turnTo(value, SETTLE, target)
 	value:Destroy()
 	rotation = target % 360
 	disc.Rotation = rotation
@@ -1279,6 +1294,7 @@ do -- (a block: the script is near Luau's 200 locals)
 	-- Tapping a slice: its icon hops and the card tells what is on it. Pointing lifts the icon.
 	local touch = disk(holder, DISC, 7, { Name = "SliceTouch", BackgroundTransparency = 1, Active = true })
 	local lifted: number? = nil
+	local grabbed: Vector3? = nil -- where a finger or the mouse took hold of the wheel
 	local function sliceAt(input: InputObject): number?
 		local away = Vector2.new(input.Position.X, input.Position.Y) - (touch.AbsolutePosition + touch.AbsoluteSize / 2)
 		if away.Magnitude > touch.AbsoluteSize.X / 2 then
@@ -1302,8 +1318,24 @@ do -- (a block: the script is near Luau's 200 locals)
 		end
 	end
 	touch.InputChanged:Connect(function(input)
+		-- A flick of the wheel by hand spins it, like the real thing.
+		local moving = input.UserInputType == Enum.UserInputType.MouseMovement
+			or input.UserInputType == Enum.UserInputType.Touch
+		if grabbed and moving and (input.Position - grabbed).Magnitude > touch.AbsoluteSize.X * 0.14 then
+			grabbed = nil
+			if spins > 0 and not spinning then
+				lift(nil)
+				spin()
+				return
+			end
+		end
 		if input.UserInputType == Enum.UserInputType.MouseMovement and not spinning then
 			lift(sliceAt(input))
+		end
+	end)
+	touch.InputEnded:Connect(function(input)
+		if input.UserInputType ~= Enum.UserInputType.MouseMovement then
+			grabbed = nil
 		end
 	end)
 	touch.MouseLeave:Connect(function()
@@ -1323,9 +1355,18 @@ do -- (a block: the script is near Luau's 200 locals)
 	local rest: { string | Color3 }? = nil -- the card's own words while a slice is shown on it
 	touch.InputBegan:Connect(function(input)
 		local kind = input.UserInputType
-		if spinning or (kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch) then
+		if kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch then
 			return
 		end
+		if spinning then
+			if hurry == 1 and not idle then
+				hurry = 2.6
+				UiKit.PlaySound("Whoosh", 1.3)
+				shockwave(C.Accent, 2)
+			end
+			return
+		end
+		grabbed = input.Position
 		local index = sliceAt(input)
 		if not index then
 			return
@@ -1406,12 +1447,21 @@ local function loadedIn(): boolean
 	return root ~= nil and root:IsA("BasePart") and root.AssemblyLinearVelocity.Magnitude < 8
 end
 
--- Today's pop-up, once: after a calm second and a half in the city.
+-- Today's pop-up, once: after a calm second and a half in the city, and once the city has stopped
+-- building (no frame over a tenth of a second for three seconds; it waits a minute at most).
 task.spawn(function()
-	local calm = 0
-	while calm < 1.5 do
-		local waited = task.wait(0.25)
-		calm = if loadedIn() then calm + waited else 0
+	local calm, smooth, patience = 0, 0, 60
+	while calm < 1.5 or (smooth < 3 and patience > 0) do
+		local waited, worst = 0, 0
+		while waited < 0.25 do
+			local dt = RunService.Heartbeat:Wait()
+			waited += dt
+			worst = math.max(worst, dt)
+		end
+		local free = loadedIn()
+		calm = if free then calm + waited else 0
+		smooth = if worst < 0.1 then smooth + waited else 0
+		patience -= if free then waited else 0
 		if gui.Enabled then
 			return -- already opened from the menu button
 		end

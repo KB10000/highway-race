@@ -13,6 +13,7 @@ local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Names = require(AbdurShared:WaitForChild("Names"))
 local PoliceMath = require(AbdurShared:WaitForChild("PoliceMath"))
 local UiKit = require(script.Parent.UiKit)
+local ArcadeLook = require(script.Parent:WaitForChild("ArcadeLook"))
 
 local Colors = UiKit.Colors
 local AUTO_CLOSE = 6
@@ -75,6 +76,7 @@ function RunCard.Start()
 	gui.Name = "AbdurRunCard"
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 46
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Enabled = false
 	gui:SetAttribute("Owner", Names.Owner)
 
@@ -85,24 +87,21 @@ function RunCard.Start()
 	card.BackgroundColor3 = Colors.Panel
 	card.BackgroundTransparency = 0.05
 	card.Parent = gui
-	UiKit.Corner(card, 16)
+	ArcadeLook.Card(card, 18, Colors.Accent)
 	local limit = Instance.new("UISizeConstraint")
 	limit.MinSize = Vector2.new(280, 300)
 	limit.MaxSize = Vector2.new(460, 520)
 	limit.Parent = card
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = Colors.Accent
-	stroke.Thickness = 2
-	stroke.Parent = card
 
 	local title = UiKit.Text({
 		Position = UDim2.fromScale(0.06, 0.03),
 		Size = UDim2.fromScale(0.88, 0.11),
-		FontFace = UiKit.BoldFont,
+		FontFace = UiKit.ArcadeFont,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Text = "RUN OVER",
 		Parent = card,
 	})
+	UiKit.RaiseText(title, 60)
 	local hint = UiKit.Text({
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -8),
@@ -121,7 +120,7 @@ function RunCard.Start()
 		frame.Size = UDim2.fromScale(0.88, 0.076)
 		frame.BackgroundColor3 = Colors.Row
 		frame.Parent = card
-		UiKit.Corner(frame, 8)
+		ArcadeLook.Tile(frame, 9)
 		UiKit.Text({
 			Position = UDim2.fromScale(0.04, 0.15),
 			Size = UDim2.fromScale(0.45, 0.7),

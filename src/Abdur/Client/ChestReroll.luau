@@ -9,10 +9,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local UiKit = require(script.Parent.UiKit)
+local ArcadeLook = require(script.Parent:WaitForChild("ArcadeLook"))
 
 local Colors = UiKit.Colors
 local PINK = Color3.fromRGB(255, 60, 142)
-local PANEL = Color3.fromRGB(13, 11, 26)
 local ROW = Color3.fromRGB(30, 27, 54)
 local QUIET = Color3.fromRGB(74, 66, 138)
 local PATIENCE = 15 -- seconds to wait for a bought reroll before letting the player go
@@ -75,16 +75,11 @@ function ChestReroll.new(
 	sheet.AnchorPoint = Vector2.new(0.5, 0.5)
 	sheet.Position = UDim2.fromScale(0.5, 0.5)
 	sheet.Size = UDim2.new(1, -24, 1, -24)
-	sheet.BackgroundColor3 = PANEL
 	sheet.Parent = dim
 	local most = Instance.new("UISizeConstraint")
 	most.MaxSize = if compact then Vector2.new(520, 340) else Vector2.new(680, 560)
 	most.Parent = sheet
-	UiKit.Corner(sheet, 14)
-	local edge = Instance.new("UIStroke")
-	edge.Color = PINK
-	edge.Thickness = 2
-	edge.Parent = sheet
+	ArcadeLook.Card(sheet, 20, PINK)
 	local pop = Instance.new("UIScale")
 	pop.Parent = sheet
 
@@ -108,6 +103,7 @@ function ChestReroll.new(
 	local title = line(pad * 0.7, titleTall, if compact then 20 else 32, Colors.Text, false)
 	title.FontFace = UiKit.ArcadeFont
 	title.Text = "SWAP THIS PRIZE?"
+	UiKit.RaiseText(title, titleTall * 1.3)
 	local note = line(pad * 0.7 + titleTall + 4, noteTall, if compact then 13 else 18, Colors.Muted, true)
 	local top = pad * 0.7 + titleTall + noteTall + 14
 	local list = Instance.new("ScrollingFrame")
@@ -167,6 +163,7 @@ function ChestReroll.new(
 			row.LayoutOrder = index
 			row.Size = UDim2.new(1, -12, 0, if compact then 26 else 38)
 			row.BackgroundColor3 = ROW:Lerp(color, 0.12)
+			ArcadeLook.Tile(row, if compact then 7 else 10, color:Lerp(QUIET, 0.35))
 			local function cell(text: string, x: number, share: number, ink: Color3)
 				limit(
 					UiKit.Text({

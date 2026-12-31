@@ -21,6 +21,7 @@ local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Names = require(AbdurShared:WaitForChild("Names"))
 local UiKit = require(script.Parent.UiKit)
+local ArcadeLook = require(script.Parent:WaitForChild("ArcadeLook"))
 
 local Colors = UiKit.Colors
 local Scoring = require(AbdurShared.Config).Scoring
@@ -205,6 +206,7 @@ function Tutorial.Init()
 	gui.Name = "AbdurTutorial"
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 9
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Enabled = false
 	gui:SetAttribute("Owner", Names.Owner)
 
@@ -216,20 +218,15 @@ function Tutorial.Init()
 	-- Phones: a quarter of the width, no portrait (text only), above the radar and left of
 	-- the megaphone subtitle. Desktop: 350 px with the portrait.
 	panel.Size = if compact then UDim2.new(0.25, -16, 0, 56) else UDim2.fromOffset(350, 96)
-	panel.BackgroundColor3 = Color3.fromRGB(12, 20, 34)
+	panel.BackgroundColor3 = Color3.fromRGB(30, 22, 62)
 	panel.BackgroundTransparency = 0.12
 	panel.Parent = gui
-	UiKit.Corner(panel, 12)
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = Colors.Accent
-	stroke.Thickness = 2
-	stroke.Transparency = 0.3
-	stroke.Parent = panel
+	ArcadeLook.Tile(panel, 14, Colors.Accent)
 
 	local portraitSize = if compact then 0 else 84
 	local portrait = Instance.new("ViewportFrame")
 	portrait.Name = "Portrait"
-	portrait.Position = UDim2.fromOffset(4, 4)
+	portrait.Position = UDim2.fromOffset(7, 6)
 	portrait.Size = UDim2.fromOffset(portraitSize, portraitSize)
 	portrait.BackgroundColor3 = Color3.fromRGB(40, 44, 60)
 	portrait.Ambient = Color3.fromRGB(200, 200, 210)
@@ -378,7 +375,9 @@ function Tutorial.Init()
 	end
 
 	local function runStep(step: Step, index: number, total: number): boolean
-		nameLabel.Text = if compact then `RICO {index}/{total}` else string.format("RICO    /    LESSON %02d OF %02d", index, total)
+		nameLabel.Text = if compact
+			then `RICO {index}/{total}`
+			else string.format("RICO    /    LESSON %02d OF %02d", index, total)
 		local started = os.clock()
 		local text = if compact and step.sayTouch then step.sayTouch else step.say
 		TweenService:Create(progress, TweenInfo.new(0.3), {

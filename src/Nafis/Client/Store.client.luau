@@ -17,6 +17,8 @@ local remotes = ReplicatedStorage.Nafis:WaitForChild("Remotes")
 local storeRemote = remotes:WaitForChild("Store") :: RemoteFunction
 local storeChanged = remotes:WaitForChild("StoreChanged") :: RemoteEvent
 
+local ArcadeLook = require(script.Parent.Parent:WaitForChild("Abdur"):WaitForChild("ArcadeLook"))
+local SpinArt = require(script.Parent.Parent.Abdur:WaitForChild("SpinArt"))
 local COLORS = UiKit.Colors
 local TOGGLE_KEY = Enum.KeyCode.B
 local compact = UiKit.IsCompact()
@@ -53,25 +55,36 @@ panel.Name = "Store"
 panel.AnchorPoint = Vector2.new(0.5, 0.5)
 panel.Position = UDim2.fromScale(0.5, 0.5)
 panel.Size = UDim2.fromScale(if compact then 0.94 else 0.7, if compact then 0.9 else 0.8)
-panel.BackgroundColor3 = COLORS.Panel
-panel.BackgroundTransparency = 0.04
+panel.BackgroundTransparency = 1
+panel:SetAttribute("AbdurPolished", true) -- stands on the neon road, no window round it
 panel.Visible = false
 panel.Parent = gui
-UiKit.Corner(panel, 16)
 UiKit.ExclusivePanel(panel)
+do
+	local behind = Instance.new("Frame")
+	behind.Name = "Behind"
+	behind.AnchorPoint = Vector2.new(0.5, 0.5)
+	behind.Position = UDim2.fromScale(0.5, 0.5)
+	behind.Size = UDim2.new(1, 260, 1, 260) -- under the top bar too
+	behind.BackgroundTransparency = 1
+	behind.Visible = false
+	behind.ZIndex = 0
+	behind.Parent = gui
+	ArcadeLook.Scene(behind, {
+		Color3.fromRGB(70, 230, 140),
+		Color3.fromRGB(60, 160, 255),
+		Color3.fromRGB(255, 205, 70),
+	}, 0.45)
+	panel:GetPropertyChangedSignal("Visible"):Connect(function()
+		behind.Visible = panel.Visible
+	end)
+end
 local limit = Instance.new("UISizeConstraint")
 limit.MinSize = Vector2.new(520, 300)
 limit.MaxSize = Vector2.new(1040, 660)
 limit.Parent = panel
 
-UiKit.Text({
-	Name = "Title", -- UiKit gives titles the arcade face
-	Position = UDim2.fromOffset(24, 22),
-	Size = UDim2.new(0.5, 0, 0, 36),
-	FontFace = UiKit.BoldFont,
-	Text = "STORE",
-	Parent = panel,
-})
+ArcadeLook.Heading(panel, 20, if compact then 62 else 76, "STORE", COLORS.Good)
 local keysLabel = UiKit.Text({
 	AnchorPoint = Vector2.new(1, 0),
 	Position = UDim2.new(1, -84, 0, 29),
@@ -85,7 +98,7 @@ local close = UiKit.Button({
 	AnchorPoint = Vector2.new(1, 0),
 	Position = UDim2.new(1, -24, 0, 20),
 	Size = UDim2.fromOffset(44, 42),
-	BackgroundColor3 = COLORS.Row,
+	BackgroundColor3 = Color3.fromRGB(235, 64, 82),
 	Text = "X",
 	Parent = panel,
 })
@@ -129,22 +142,44 @@ local function priceOf(id: number, infoType: Enum.InfoType): number?
 	return priceCache[key]
 end
 
+-- The picture on a card, by what it sells.
+local ART = {
+	["Skip Spin"] = "S_Spin",
+	["Cash Stack"] = "S_Cash",
+	["Cash Bag"] = "S_CashBig",
+	["Cash Vault"] = "S_Jackpot",
+}
+local ICON = if compact then 60 else 92
+
 local function card(order: number, name: string, blurb: string, highlight: boolean): (Frame, TextButton)
 	local c = Instance.new("Frame")
 	c.LayoutOrder = order
 	c.BackgroundColor3 = if highlight then COLORS.RowHighlight else COLORS.Row
 	c.Parent = list
-	UiKit.Corner(c, 12)
-	UiKit.Text({
+	ArcadeLook.Tile(c, 16, if highlight then COLORS.Accent else nil)
+	local spot = {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -14, 0, if compact then 10 else 16),
+		Size = UDim2.fromOffset(ICON, ICON),
+		ZIndex = 2,
+	}
+	if ART[name] then
+		SpinArt.CoinFrame(SpinArt.Image(ART[name], spot, c), 0) -- the first of its turning frames
+	else
+		local icon = SpinArt.Icon(if name == "VIP" then "Trophy" else "Cash", spot, c)
+		icon.ImageColor3 = if name == "VIP" then COLORS.Accent else COLORS.Good
+	end
+	local heading = UiKit.Text({
 		Position = UDim2.fromOffset(18, if compact then 12 else 18),
-		Size = UDim2.new(1, -36, 0, if compact then 24 else 28),
-		FontFace = UiKit.BoldFont,
+		Size = UDim2.new(1, -36 - ICON, 0, if compact then 24 else 28),
+		FontFace = UiKit.ArcadeFont,
 		Text = name,
 		Parent = c,
 	})
+	UiKit.RaiseText(heading, 32)
 	UiKit.Text({
 		Position = UDim2.fromOffset(18, if compact then 44 else 56),
-		Size = UDim2.new(1, -36, 0, if compact then 46 else 56),
+		Size = UDim2.new(1, -40 - ICON, 0, if compact then 46 else 68),
 		TextColor3 = COLORS.Muted,
 		TextWrapped = true,
 		TextScaled = false, -- one size on every card

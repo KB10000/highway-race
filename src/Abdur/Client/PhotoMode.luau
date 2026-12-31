@@ -21,6 +21,7 @@ local Contract = require(ReplicatedStorage.Shared.Contract)
 local Quality = require(ReplicatedStorage.Abdur.Quality)
 local ArcadeKit = require(script.Parent.ArcadeKit)
 local UiKit = require(script.Parent.UiKit)
+local ArcadeLook = require(script.Parent:WaitForChild("ArcadeLook"))
 
 local PhotoMode = {}
 
@@ -780,18 +781,9 @@ local function build()
 		b.Text = ""
 		b.AutoButtonColor = false
 		b.BorderSizePixel = 0
-		b.BackgroundColor3 = SLAB
-		b.BackgroundTransparency = 0.1
+		b.BackgroundColor3 = SLAB:Lerp(hot, 0.3)
 		b.Size = size
-		UiKit.Corner(b, 5)
-		ArcadeKit.Edge(b, 1.5, ArcadeKit.Line)
-		local strip = ArcadeKit.Frame({
-			Name = "Strip",
-			Size = UDim2.new(0, 5, 1, 0),
-			BackgroundColor3 = hot,
-			Parent = b,
-		})
-		UiKit.Corner(strip, 3)
+		ArcadeLook.Face(b)
 		UiKit.Juice(b)
 		return b
 	end
@@ -1024,8 +1016,7 @@ local function build()
 		Active = true,
 		Parent = gui,
 	})
-	UiKit.Corner(card, 8)
-	ArcadeKit.Edge(card, 2, ArcadeKit.Yellow)
+	ArcadeLook.Card(card, 14, ArcadeKit.Yellow)
 	local picture = Instance.new("ImageLabel")
 	picture.Name = "Picture"
 	picture.Position = UDim2.fromOffset(8, 8)

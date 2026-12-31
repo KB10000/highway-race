@@ -14,6 +14,7 @@ local RunService = game:GetService("RunService")
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Names = require(AbdurShared.Names)
 local UiKit = require(script.Parent.UiKit)
+local ArcadeLook = require(script.Parent:WaitForChild("ArcadeLook"))
 
 local JobBoard = {}
 
@@ -110,8 +111,7 @@ function JobBoard.Start()
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize = Vector2.new(540, math.huge)
 	limit.Parent = panel
-	UiKit.Corner(panel, 14)
-	UiKit.Polish(panel, 14)
+	ArcadeLook.Card(panel, 18, UiKit.Colors.Accent)
 	-- The rows live in their own frame: Polish's shade / shine layers on the panel would
 	-- otherwise join the list layout and push the rows out of the panel.
 	local content = Instance.new("Frame")
@@ -133,11 +133,12 @@ function JobBoard.Start()
 		Name = "Title",
 		LayoutOrder = 1,
 		Size = UDim2.new(1, -52, 0, 32),
-		FontFace = UiKit.BoldFont,
+		FontFace = UiKit.ArcadeFont,
 		Text = "JOB BOARD",
 		TextColor3 = UiKit.Colors.Accent,
 		Parent = content,
 	})
+	UiKit.RaiseText(title, 44)
 	local sub = UiKit.Text({
 		Name = "Sub",
 		LayoutOrder = 2,
@@ -151,7 +152,7 @@ function JobBoard.Start()
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, 52, 0, -3), -- right of the title, in the panel's corner
 		Size = UDim2.fromOffset(42, 38),
-		BackgroundColor3 = UiKit.Colors.Row,
+		BackgroundColor3 = Color3.fromRGB(235, 64, 82),
 		Text = "X",
 		Parent = title,
 	})

@@ -23,6 +23,7 @@ local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local Keybinds = require(ReplicatedStorage.Shared.Keybinds)
 local Names = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Names"))
 local UiKit = require(script.Parent.UiKit)
+local ArcadeLook = require(script.Parent.ArcadeLook)
 local ArcadeKit = require(script.Parent.ArcadeKit)
 local Quality = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Quality"))
 
@@ -210,14 +211,11 @@ function Settings.Start()
 	})
 	panel:SetAttribute("AbdurPolished", true) -- edge to edge, so no rim or rounded corners
 	UiKit.ExclusivePanel(panel) -- one big panel at a time
-	frame({
-		Position = UDim2.fromOffset(-240, -240),
-		Size = UDim2.new(1, 480, 1, 480),
-		BackgroundColor3 = LOOK.Panel,
-		Active = true,
-		ZIndex = 0,
-		Parent = panel,
-	})
+	ArcadeLook.Scene(
+		panel,
+		{ Color3.fromRGB(150, 90, 255), Color3.fromRGB(60, 150, 255), Color3.fromRGB(255, 70, 190) },
+		0.62
+	)
 	local DESIGN = if compact then Vector2.new(900, 430) else Vector2.new(1360, 860)
 	local root = frame({ Name = "Root", BackgroundTransparency = 1, Parent = panel })
 	local rootScale = Instance.new("UIScale")
@@ -247,11 +245,11 @@ function Settings.Start()
 
 	local function words(props: { [string]: any }): TextLabel
 		props.TextScaled = false
-		return UiKit.Text(props)
+		return ArcadeLook.Raise(UiKit.Text(props), props.FontFace == UiKit.ArcadeFont)
 	end
 
 	-- Header -----------------------------------------------------------------------------------
-	frame({ Size = UDim2.new(1, 0, 0, HEAD), BackgroundColor3 = LOOK.Pane, Parent = root })
+	ArcadeLook.Pane(frame({ Size = UDim2.new(1, 0, 0, HEAD), Parent = root }))
 	frame({
 		Position = UDim2.fromOffset(0, HEAD),
 		Size = UDim2.new(1, 0, 0, 2),
@@ -259,25 +257,7 @@ function Settings.Start()
 		ZIndex = 2,
 		Parent = root,
 	})
-	local slab = frame({
-		Position = UDim2.fromOffset(-60, 0),
-		Size = UDim2.fromOffset(if compact then 266 else 400, HEAD),
-		BackgroundColor3 = LOOK.Accent,
-		ZIndex = 2,
-		Parent = root,
-	})
-	ArcadeKit.Slant(slab, 14, false, true, HEAD)
-	words({
-		Name = "Heading",
-		Position = UDim2.fromOffset(PAD, 0),
-		Size = UDim2.fromOffset(300, HEAD),
-		FontFace = UiKit.ArcadeFont,
-		TextColor3 = Colors.Ink,
-		TextSize = if compact then 27 else 42,
-		Text = "SETTINGS",
-		ZIndex = 4,
-		Parent = root,
-	})
+	ArcadeLook.Heading(root, PAD, HEAD, "SETTINGS", LOOK.Accent)
 	local close = UiKit.Button({
 		Name = "Close",
 		AnchorPoint = Vector2.new(1, 0.5),
@@ -296,9 +276,9 @@ function Settings.Start()
 		Name = "Sections",
 		Position = UDim2.fromOffset(0, HEAD + 2),
 		Size = UDim2.new(0, SIDE, 1, -(HEAD + 2)),
-		BackgroundColor3 = LOOK.Pane,
 		Parent = root,
 	})
+	ArcadeLook.Pane(side)
 	frame({
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.fromScale(1, 0),
@@ -316,64 +296,11 @@ function Settings.Start()
 		Parent = side,
 	})
 
-	-- Our own little drawings, made of plain bars so they can take any colour.
-	local function icon(kind: string, parent: Instance): { any }
-		local parts: { any } = {}
-		local holder = frame({
-			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.new(0, PAD, 0.5, 0),
-			Size = UDim2.fromOffset(28, 28),
-			BackgroundTransparency = 1,
-			ZIndex = 4,
-			Parent = parent,
-		})
-		local iconScale = Instance.new("UIScale")
-		iconScale.Scale = if compact then 0.8 else 1
-		iconScale.Parent = holder
-		local function bar(x: number, y: number, w: number, h: number, round: number?): Frame
-			local b = frame({
-				Position = UDim2.fromOffset(x, y),
-				Size = UDim2.fromOffset(w, h),
-				ZIndex = 4,
-				Parent = holder,
-			})
-			if round then
-				UiKit.Corner(b, round)
-			end
-			table.insert(parts, b)
-			return b
-		end
-		local function outline(b: Frame, thick: number)
-			b.BackgroundTransparency = 1
-			local s = Instance.new("UIStroke")
-			s.Thickness = thick
-			s.Parent = b
-			table.insert(parts, s)
-		end
-		if kind == "Sound" then
-			for i, h in { 10, 22, 28, 16, 8 } do
-				bar((i - 1) * 6, 14 - h / 2, 4, h)
-			end
-		elseif kind == "Screen" then
-			outline(bar(2, 4, 24, 15), 3)
-			bar(11, 20, 6, 4)
-			bar(6, 24, 16, 3)
-		elseif kind == "Driving" then
-			outline(bar(3, 3, 22, 22, 11), 3)
-			bar(3, 11, 22, 5)
-			bar(12, 14, 4, 10)
-		else
-			outline(bar(2, 6, 24, 16), 3)
-			for i = 0, 3 do
-				bar(5 + i * 5, 9, 3, 3)
-			end
-			bar(8, 16, 12, 3)
-		end
-		return parts
-	end
+	local ICONS = { Sound = "Sound", Screen = "Screen", Driving = "Wheel", Keys = "Keys" }
+	local TAB_ICON = if compact then 30 else 44
 
 	local pages: { [string]: Frame } = {}
-	local tabs: { [string]: { box: Frame, label: TextLabel, icon: { any } } } = {}
+	local tabs: { [string]: { box: Frame, label: TextLabel, icon: (Color3) -> () } } = {}
 	local shown = ""
 	local function showPage(id: string)
 		if shown == id then
@@ -385,15 +312,9 @@ function Settings.Start()
 		end
 		for name, tab in tabs do
 			local on = name == id
-			tab.box.Visible = on
-			tab.label.TextColor3 = if on then Colors.Ink else LOOK.Muted
-			for _, piece in tab.icon do
-				if piece:IsA("UIStroke") then
-					piece.Color = tab.label.TextColor3
-				else
-					piece.BackgroundColor3 = tab.label.TextColor3
-				end
-			end
+			tab.box.BackgroundColor3 = if on then LOOK.Accent else Color3.fromRGB(46, 38, 92)
+			tab.label.TextColor3 = if on then Colors.Text else LOOK.Muted
+			tab.icon(if on then Color3.new(1, 1, 1) else Color3.fromRGB(150, 138, 205))
 		end
 		ArcadeKit.SlideIn(pages[id], 46)
 	end
@@ -401,22 +322,26 @@ function Settings.Start()
 	for order, id in { "Sound", "Screen", "Driving", "Keys" } do
 		local hit = Instance.new("TextButton")
 		hit.Name = id
-		hit.Position = UDim2.fromOffset(0, (if compact then 14 else 32) + (order - 1) * (TAB + 4))
+		hit.Position = UDim2.fromOffset(0, (if compact then 14 else 32) + (order - 1) * (TAB + 10))
 		hit.Size = UDim2.new(1, -2, 0, TAB)
 		hit.BackgroundTransparency = 1
 		hit.AutoButtonColor = false
 		hit.Text = ""
 		hit.Parent = side
 		local box = frame({
-			Position = UDim2.fromOffset(-30, 0),
-			Size = UDim2.new(1, 26, 1, 0),
+			Position = UDim2.fromOffset(if compact then 8 else 16, 0),
+			Size = UDim2.new(1, if compact then -14 else -30, 1, 0),
 			BackgroundColor3 = LOOK.Accent,
 			ZIndex = 2,
 			Parent = hit,
 		})
-		ArcadeKit.Slant(box, 14, false, true, TAB)
+		ArcadeLook.Face(box, TAB)
+		local picture, tint = ArcadeLook.Icon(ICONS[id], hit, TAB_ICON)
+		picture.AnchorPoint = Vector2.new(0, 0.5)
+		picture.Position = UDim2.new(0, if compact then 14 else 28, 0.5, -2)
+		picture.ZIndex = 4
 		local label = words({
-			Position = UDim2.fromOffset(PAD + (if compact then 34 else 48), 0),
+			Position = UDim2.fromOffset(if compact then 50 else 84, -2),
 			Size = UDim2.new(1, -PAD, 1, 0),
 			FontFace = UiKit.ArcadeFont,
 			TextSize = if compact then 18 else 25,
@@ -424,7 +349,7 @@ function Settings.Start()
 			ZIndex = 4,
 			Parent = hit,
 		})
-		tabs[id] = { box = box, label = label, icon = icon(id, hit) }
+		tabs[id] = { box = box, label = label, icon = tint }
 		UiKit.Juice(hit)
 		hit.Activated:Connect(function()
 			showPage(id)
@@ -476,13 +401,18 @@ function Settings.Start()
 			Text = name,
 			Parent = r,
 		})
-		frame({
-			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.fromScale(0, 1),
-			Size = UDim2.new(1, 0, 0, 2),
-			BackgroundColor3 = LOOK.Line,
-			Parent = r,
-		})
+		ArcadeLook.Tile(
+			frame({
+				Name = "Tile",
+				Position = UDim2.fromOffset(if compact then -12 else -20, if compact then 2 else 4),
+				Size = UDim2.new(1, if compact then 24 else 40, 1, if compact then -4 else -8),
+				BackgroundColor3 = LOOK.Row,
+				BackgroundTransparency = 0.12,
+				ZIndex = 0,
+				Parent = r,
+			}),
+			if compact then 9 else 14
+		)
 		return r
 	end
 
@@ -494,21 +424,23 @@ function Settings.Start()
 			Name = "Track",
 			AnchorPoint = Vector2.new(0, 0.5),
 			Position = UDim2.new(0, LABEL + 10, 0.5, 0),
-			Size = UDim2.new(1, -(LABEL + 10 + gutter), 0, if compact then 10 else 14),
+			Size = UDim2.new(1, -(LABEL + 10 + gutter), 0, if compact then 14 else 20),
 			BackgroundColor3 = LOOK.Groove,
 			Parent = r,
 		})
+		ArcadeLook.Tube(track, if compact then 14 else 20)
 		local fill = frame({ BackgroundColor3 = LOOK.Accent, Size = UDim2.fromScale(1, 1), Parent = track })
-		local tall = if compact then 32 else 46
+		ArcadeLook.Fill(fill, if compact then 14 else 20)
+		local tall = if compact then 32 else 48
 		local handle = frame({
 			Name = "Handle",
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Size = UDim2.fromOffset(if compact then 22 else 30, tall),
+			Size = UDim2.fromOffset(tall, tall),
 			BackgroundColor3 = Color3.new(1, 1, 1),
 			ZIndex = 3,
 			Parent = track,
 		})
-		ArcadeKit.Slant(handle, 14, true, true, tall)
+		ArcadeLook.Knob(handle)
 		local number = words({
 			AnchorPoint = Vector2.new(1, 0),
 			Position = UDim2.fromScale(1, 0),
@@ -570,7 +502,13 @@ function Settings.Start()
 			if not held then
 				return
 			end
-			if input == held or (held.UserInputType ~= Enum.UserInputType.Touch and input.UserInputType == Enum.UserInputType.MouseMovement) then
+			if
+				input == held
+				or (
+					held.UserInputType ~= Enum.UserInputType.Touch
+					and input.UserInputType == Enum.UserInputType.MouseMovement
+				)
+			then
 				follow(input)
 			end
 		end)
@@ -609,7 +547,7 @@ function Settings.Start()
 		local holder = frame({
 			AnchorPoint = Vector2.new(0, 0.5),
 			Position = UDim2.new(0, LABEL + 10, 0.5, 0),
-			Size = UDim2.new(1, -(LABEL + 10), 0, tall),
+			Size = UDim2.new(1, -(LABEL + 2), 0, tall),
 			BackgroundTransparency = 1,
 			Parent = r,
 		})
@@ -617,21 +555,21 @@ function Settings.Start()
 		local function refresh()
 			local now = get()
 			for id, b in buttons do
-				b.box.BackgroundColor3 = if id == now then Color3.new(1, 1, 1) else LOOK.Row
-				b.label.TextColor3 = if id == now then Colors.Ink else LOOK.Muted
+				b.box.BackgroundColor3 = if id == now then LOOK.Accent else Color3.fromRGB(58, 48, 112)
+				b.label.TextColor3 = if id == now then Colors.Text else LOOK.Muted
 			end
 		end
 		for i, option in options do
 			local hit = Instance.new("TextButton")
 			hit.Name = option[1]
 			hit.Position = UDim2.new((i - 1) / #options, 0, 0, 0)
-			hit.Size = UDim2.new(1 / #options, if compact then 2 else 4, 1, 0)
+			hit.Size = UDim2.new(1 / #options, -8, 1, 0)
 			hit.BackgroundTransparency = 1
 			hit.AutoButtonColor = false
 			hit.Text = ""
 			hit.Parent = holder
 			local box = frame({ Size = UDim2.fromScale(1, 1), BackgroundColor3 = LOOK.Row, Parent = hit })
-			ArcadeKit.Slant(box, 14, true, true, tall)
+			ArcadeLook.Face(box, tall)
 			local label = words({
 				Size = UDim2.fromScale(1, 1),
 				FontFace = UiKit.BoldFont,
@@ -647,7 +585,7 @@ function Settings.Start()
 				if get() ~= option[1] then
 					set(option[1])
 					refresh()
-					ArcadeKit.Flash(box, 14, tall)
+					ArcadeKit.Flash(box)
 				end
 			end)
 		end
@@ -748,7 +686,7 @@ function Settings.Start()
 		local cap = UiKit.Button({
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.fromScale(1, 0.5),
-			Size = UDim2.fromOffset(if compact then 104 else 150, KEYROW - (if compact then 8 else 14)),
+			Size = UDim2.fromOffset(if compact then 104 else 150, KEYROW - (if compact then 12 else 24)),
 			BackgroundColor3 = LOOK.Row,
 			TextScaled = false,
 			TextSize = if compact then 16 else 18,

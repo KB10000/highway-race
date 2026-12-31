@@ -18,6 +18,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local UiKit = require(script.Parent.UiKit) :: any
+local ArcadeLook = require(script.Parent.ArcadeLook) :: any
 
 local TuneCamera = {}
 TuneCamera.__index = TuneCamera
@@ -409,7 +410,7 @@ function TuneCamera._hint(self: any, shown: boolean)
 				UserInputService:GetLastInputType() == Enum.UserInputType.Gamepad1
 			then "Right stick to look around  ·  Triggers to zoom"
 			else "Hold and drag to look around  ·  Scroll to zoom  ·  Right-drag to slide"
-		hint.TextTransparency, hint.BackgroundTransparency = 0, 0.2
+		hint.TextTransparency = 0
 		hint.Visible = true
 		task.delay(12, function()
 			if self.hintToken == token then
@@ -417,7 +418,7 @@ function TuneCamera._hint(self: any, shown: boolean)
 			end
 		end)
 	elseif hint.Visible then
-		local fade = TweenService:Create(hint, TweenInfo.new(0.5), { TextTransparency = 1, BackgroundTransparency = 1 })
+		local fade = TweenService:Create(hint, TweenInfo.new(0.5), { TextTransparency = 1 })
 		fade.Completed:Once(function()
 			if self.hintToken == token then
 				hint.Visible = false
@@ -451,7 +452,7 @@ function TuneCamera._buildUi(self: any)
 			Size = UDim2.fromOffset(width, h),
 			LayoutOrder = order,
 			TextSize = if #words == 1 then 26 else 14,
-			BackgroundColor3 = Color3.fromRGB(44, 48, 56),
+			BackgroundColor3 = Color3.fromRGB(74, 60, 138),
 		})
 		b.Parent = row
 		b.Activated:Connect(act)
@@ -482,7 +483,7 @@ function TuneCamera._buildUi(self: any)
 	hint.TextSize = if compact then 12 else 14
 	hint.Visible = false
 	hint.Parent = self.gui
-	UiKit.Corner(hint, 8)
+	ArcadeLook.Behind(hint, 10, Color3.fromRGB(112, 98, 176))
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 12), UDim.new(0, 12)
 	pad.Parent = hint
@@ -500,7 +501,7 @@ function TuneCamera._buildUi(self: any)
 	card.Active = true
 	card.Visible = false
 	card.Parent = self.gui
-	UiKit.Corner(card, 10)
+	ArcadeLook.Behind(card, 14, Color3.fromRGB(255, 120, 50))
 	local inner = Instance.new("UIPadding")
 	local p = UDim.new(0, if compact then 10 else 16)
 	inner.PaddingLeft, inner.PaddingRight, inner.PaddingTop, inner.PaddingBottom = p, p, p, p

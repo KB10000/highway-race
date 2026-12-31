@@ -29,8 +29,9 @@ local Names = require(AbdurShared:WaitForChild("Names"))
 local NitroUnlocks = require(AbdurShared:WaitForChild("NitroUnlocks"))
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Settings = require(script.Parent.Settings)
-local ArcadeKit = require(script.Parent.ArcadeKit)
 local UiKit = require(script.Parent.UiKit)
+local ArcadeLook = require(script.Parent:WaitForChild("ArcadeLook"))
+local SpinArt = require(script.Parent:WaitForChild("SpinArt"))
 local CrateModel = require(script.Parent.CrateModel)
 local BoxStage = require(script.Parent.BoxStage)
 local ChestFlow = require(script.Parent.ChestFlow)
@@ -341,20 +342,9 @@ local function newCard(info: Names.BoxCard, order: number): Frame
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Size = UDim2.fromOffset(CARD_WIDTH, CARD_HEIGHT),
 		Position = UDim2.fromOffset((order - 1) * (CARD_WIDTH + CARD_GAP) + CARD_WIDTH / 2, CARD_HEIGHT / 2),
-		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundColor3 = color:Lerp(Colors.Row, 0.55),
 	})
-	UiKit.Corner(card, 4)
-	stroke(card, color, 2)
-	local glow = Instance.new("UIGradient")
-	glow.Rotation = 90
-	glow.Color = ColorSequence.new(Colors.Ink, color:Lerp(Colors.Row, 0.63))
-	glow.Parent = card
-	local band = frame({
-		Size = UDim2.new(1, 0, 0, 6),
-		Position = UDim2.new(0, 0, 1, -6),
-		BackgroundColor3 = color,
-	})
-	band.Parent = card
+	ArcadeLook.Tile(card, 12, color)
 	local rank = UiKit.Text({
 		Position = UDim2.fromOffset(8, 8),
 		Size = UDim2.new(1, -16, 0, 18),
@@ -454,14 +444,11 @@ function MysteryBox.Start()
 	})
 	panel:SetAttribute("AbdurPolished", true) -- edge to edge, so no rim or rounded corners
 	UiKit.ExclusivePanel(panel)
-	frame({
-		Position = UDim2.fromOffset(-240, -240),
-		Size = UDim2.new(1, 480, 1, 480),
-		BackgroundColor3 = COLORS.Panel,
-		Active = true,
-		ZIndex = 0,
-		Parent = panel,
-	})
+	ArcadeLook.Scene(
+		panel,
+		{ Color3.fromRGB(255, 60, 160), Color3.fromRGB(150, 80, 255), Color3.fromRGB(60, 190, 255) },
+		0.42
+	)
 	local DESIGN = if compact then Vector2.new(900, 430) else Vector2.new(1360, 860)
 	local root = frame({ Name = "Root", BackgroundTransparency = 1, Parent = panel })
 	local rootScale = Instance.new("UIScale")
@@ -499,36 +486,18 @@ function MysteryBox.Start()
 	local function words(props: { [string]: any }): TextLabel
 		props.TextScaled = false
 		props.Text = props.Text or ""
-		return UiKit.Text(props)
+		return ArcadeLook.Raise(UiKit.Text(props), props.FontFace == UiKit.ArcadeFont)
 	end
 
 	-- Header
-	frame({ Size = UDim2.new(1, 0, 0, HEAD), BackgroundColor3 = COLORS.Pane, Parent = root })
+	ArcadeLook.Pane(frame({ Size = UDim2.new(1, 0, 0, HEAD), Parent = root }))
 	frame({
 		Position = UDim2.fromOffset(0, HEAD),
 		Size = UDim2.new(1, 0, 0, 2),
 		BackgroundColor3 = COLORS.Line,
 		Parent = root,
 	})
-	local slab = frame({
-		Position = UDim2.fromOffset(-60, 0),
-		Size = UDim2.fromOffset(if compact then 236 else 356, HEAD),
-		BackgroundColor3 = COLORS.Accent,
-		ZIndex = 2,
-		Parent = root,
-	})
-	ArcadeKit.Slant(slab, 14, false, true, HEAD)
-	words({
-		Name = "Heading",
-		Position = UDim2.fromOffset(PAD, 0),
-		Size = UDim2.fromOffset(if compact then 140 else 240, HEAD),
-		FontFace = UiKit.ArcadeFont,
-		TextColor3 = Colors.Ink,
-		TextSize = if compact then 27 else 42,
-		Text = "BOXES",
-		ZIndex = 4,
-		Parent = root,
-	})
+	ArcadeLook.Heading(root, PAD, HEAD, "BOXES", COLORS.Accent)
 	local tabRow = frame({
 		Position = UDim2.fromOffset(if compact then 206 else 330, if compact then 7 else 17),
 		Size = UDim2.fromOffset(700, HEAD - (if compact then 14 else 34)),
@@ -538,7 +507,7 @@ function MysteryBox.Start()
 	})
 	local tabLayout = Instance.new("UIListLayout")
 	tabLayout.FillDirection = Enum.FillDirection.Horizontal
-	tabLayout.Padding = UDim.new(0, if compact then 5 else 8)
+	tabLayout.Padding = UDim.new(0, 8)
 	tabLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	tabLayout.Parent = tabRow
 	local tabButtons: { [string]: { hit: TextButton, box: Frame, label: TextLabel } } = {}
@@ -562,7 +531,7 @@ function MysteryBox.Start()
 		hit.Text = ""
 		hit.Parent = tabRow
 		local box = frame({ Size = UDim2.fromScale(1, 1), BackgroundColor3 = COLORS.Row, Parent = hit })
-		ArcadeKit.Slant(box, 14, true, true, height)
+		ArcadeLook.Face(box, height)
 		local label = words({
 			Size = UDim2.fromScale(1, 1),
 			FontFace = UiKit.ArcadeFont,
@@ -638,25 +607,22 @@ function MysteryBox.Start()
 		Name = "Picked",
 		Position = UDim2.fromOffset(LIST, HEAD + 2),
 		Size = UDim2.new(1, -LIST, 1, -(HEAD + 2)),
-		BackgroundColor3 = COLORS.Pane,
+		BackgroundTransparency = 1,
 		Parent = root,
 	})
+	ArcadeLook.Pane(frame({ -- behind the odds and the guarantees only
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		Size = UDim2.new(1, 0, 0, FOOT),
+		Parent = oddsPanel,
+	}))
 	local stage3d = frame({
 		Name = "Stage",
 		Size = UDim2.new(1, 0, 1, -FOOT),
-		BackgroundColor3 = COLORS.Stage,
+		BackgroundTransparency = 1,
 		ClipsDescendants = true,
 		Parent = oddsPanel,
 	})
-	local stageShade = Instance.new("UIGradient")
-	stageShade.Rotation = 90
-	stageShade.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(110, 110, 130)),
-		ColorSequenceKeypoint.new(0.62, Color3.fromRGB(255, 255, 255)),
-		ColorSequenceKeypoint.new(0.63, Color3.fromRGB(96, 94, 112)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(190, 188, 210)),
-	})
-	stageShade.Parent = stage3d
 	frame({ Size = UDim2.new(0, 2, 1, 0), BackgroundColor3 = COLORS.Line, ZIndex = 5, Parent = oddsPanel })
 	frame({
 		Position = UDim2.new(0, 0, 1, -FOOT),
@@ -673,23 +639,20 @@ function MysteryBox.Start()
 	local caseSince = 0
 	local caseLid: ((number) -> ())? = nil
 	-- What pours out of the shown case, its key, and the smaller flows on the cards.
-	local show = { flow = nil :: any, key = nil :: any, keyModel = nil :: Model?, cards = {} :: { [GuiObject]: any }, cardsOwed = 0 }
-	local rings: { Frame } = {} -- a soft pool of the case's light behind it
-	for i = 1, 28 do -- many faint steps, so no edge shows
-		local across = 0.25 + i * 0.065
-		local ring = frame({
-			Name = "Glow",
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.52),
-			Size = UDim2.fromScale(across, across),
-			SizeConstraint = Enum.SizeConstraint.RelativeYY,
-			BackgroundTransparency = 0.98,
-			ZIndex = 0,
-			Parent = stage3d,
-		})
-		UiKit.Corner(ring, 2000)
-		table.insert(rings, ring)
-	end
+	local show = {
+		flow = nil :: any,
+		key = nil :: any,
+		keyModel = nil :: Model?,
+		cards = {} :: { [GuiObject]: any },
+		cardsOwed = 0,
+	}
+	local pool = SpinArt.Image("Glow", { -- a soft pool of the case's light behind it
+		Position = UDim2.fromScale(0.5, 0.55),
+		Size = UDim2.fromScale(1.7, 1.7),
+		SizeConstraint = Enum.SizeConstraint.RelativeYY,
+		ImageTransparency = 0.25,
+		ZIndex = 0,
+	}, stage3d)
 	local motes: { Frame } = {}
 	for i = 1, if compact then 7 else 14 do
 		local mote = frame({
@@ -717,10 +680,7 @@ function MysteryBox.Start()
 		caseSince = os.clock()
 		local _, rich = accent:ToHSV()
 		local light = if rich < 0.25 then Color3.fromRGB(64, 170, 255) else accent -- a white case would light it grey
-		TweenService:Create(stage3d, TweenInfo.new(0.35), { BackgroundColor3 = COLORS.Stage:Lerp(light, 0.16) }):Play()
-		for _, ring in rings do
-			ring.BackgroundColor3 = light
-		end
+		TweenService:Create(pool, TweenInfo.new(0.35), { ImageColor3 = light }):Play()
 		for _, mote in motes do
 			mote.BackgroundColor3 = accent:Lerp(Colors.Text, 0.35)
 		end
@@ -1003,11 +963,9 @@ function MysteryBox.Start()
 	})
 	skipHint.Visible = false
 	skipHint.TextColor3 = Colors.Text
-	skipHint.BackgroundColor3 = Colors.Row
-	skipHint.BackgroundTransparency = 0.15
+	skipHint.BackgroundColor3 = Color3.fromRGB(74, 60, 138)
 	limitText(skipHint, 17)
-	UiKit.Corner(skipHint, 10)
-	stroke(skipHint, Colors.Accent, 1).Transparency = 0.55
+	ArcadeLook.Face(skipHint, 42)
 	skipHint.Parent = overlay
 	local skipButton = Instance.new("TextButton")
 	skipButton.Name = "Skip"
@@ -1130,7 +1088,7 @@ function MysteryBox.Start()
 	})
 	reveal.BackgroundColor3 = Colors.Text
 	reveal.Parent = gui
-	-- The rank, black on a slanted slab of its own colour.
+	-- The rank, raised letters on glass in its own colour.
 	local rankTall = if compact then 42 else 76
 	local revealRank = frame({
 		AnchorPoint = Vector2.new(0.5, 0),
@@ -1138,20 +1096,25 @@ function MysteryBox.Start()
 		Size = UDim2.fromOffset(400, rankTall),
 		ZIndex = 32,
 	})
-	ArcadeKit.Slant(revealRank, 14, true, true, rankTall)
+	ArcadeLook.Face(revealRank, rankTall)
 	local rankText = UiKit.Text({
 		Size = UDim2.fromScale(1, 1),
 		Text = "",
 		TextScaled = false,
 		TextSize = if compact then 28 else 52,
-		TextColor3 = Colors.Ink,
+		TextColor3 = Colors.Text,
 		FontFace = UiKit.ArcadeFont,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		ZIndex = 33,
 	})
+	UiKit.RaiseText(rankText, rankTall)
 	rankText.Parent = revealRank
 	rankText:GetPropertyChangedSignal("TextBounds"):Connect(function()
-		revealRank.Size = UDim2.fromOffset(rankText.TextBounds.X / math.max(0.1, (revealRank:FindFirstChildOfClass("UIScale") :: UIScale).Scale) + rankTall * 1.4, rankTall)
+		revealRank.Size = UDim2.fromOffset(
+			rankText.TextBounds.X / math.max(0.1, (revealRank:FindFirstChildOfClass("UIScale") :: UIScale).Scale)
+				+ rankTall * 1.4,
+			rankTall
+		)
 	end)
 	revealRank.Parent = reveal
 	-- The foot of the picture darkens so the name reads over anything.
@@ -1309,7 +1272,7 @@ function MysteryBox.Start()
 	type PityRow = { row: Frame, fill: Frame, label: TextLabel, left: TextLabel, glow: UIStroke }
 	local pityRows: { [string]: PityRow } = {}
 	local pityMode = ""
-	local TRACK = if compact then 8 else 12
+	local TRACK = if compact then 9 else 15
 	local function pityRow(rank: string, order: number): PityRow
 		local color = rankColor(rank)
 		local row = frame({
@@ -1348,7 +1311,8 @@ function MysteryBox.Start()
 			Size = UDim2.new(1, 0, 0, TRACK),
 			BackgroundColor3 = COLORS.BarBack,
 		})
-		UiKit.Corner(track, 3)
+		ArcadeLook.Tube(track, TRACK)
+		UiKit.Corner(track, TRACK)
 		local glow = stroke(track, color, 2)
 		glow.Transparency = 1
 		track.Parent = row
@@ -1357,16 +1321,7 @@ function MysteryBox.Start()
 			Size = UDim2.fromScale(0, 1),
 			BackgroundColor3 = color,
 		})
-		UiKit.Corner(fill, 3)
-		-- Top-lit fill so the bar reads as a glowing tube.
-		local sheen = Instance.new("UIGradient")
-		sheen.Rotation = 90
-		sheen.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
-			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(235, 235, 235)),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 150, 150)),
-		})
-		sheen.Parent = fill
+		ArcadeLook.Fill(fill, TRACK)
 		fill.Parent = track
 		row.Parent = pityBars
 		return { row = row, fill = fill, label = label, left = left, glow = glow }
@@ -1385,8 +1340,7 @@ function MysteryBox.Start()
 			table.clear(pityRows)
 			pityMode = mode
 		end
-		local rowHeight =
-			math.min(48, math.floor((PITY_HEIGHT - 6 * math.max(#rules - 1, 0)) / math.max(#rules, 1)))
+		local rowHeight = math.min(48, math.floor((PITY_HEIGHT - 6 * math.max(#rules - 1, 0)) / math.max(#rules, 1)))
 		local wanted: { [string]: boolean } = {}
 		for order, rule in rules do
 			wanted[rule.rank] = true
@@ -1499,9 +1453,7 @@ function MysteryBox.Start()
 		local accent = CrateModel.Accent(selected):Lerp(Colors.Text, 0.27)
 		showCase(selected)
 		caseName.Text = string.upper(box.name)
-		caseLine.Text = if premium
-			then `{#box.items} YOU DON'T OWN YET`
-			else `{#box.items} POSSIBLE PRIZES`
+		caseLine.Text = if premium then `{#box.items} YOU DON'T OWN YET` else `{#box.items} POSSIBLE PRIZES`
 		caseLine.TextColor3 = accent
 		if premium then
 			head.TextColor3 = accent
@@ -1523,6 +1475,11 @@ function MysteryBox.Start()
 		BackgroundColor3 = COLORS.Panel,
 		Parent = root,
 	})
+	ArcadeLook.Scene(
+		sheet,
+		{ Color3.fromRGB(255, 60, 160), Color3.fromRGB(150, 80, 255), Color3.fromRGB(60, 190, 255) },
+		0.6
+	)
 	local title = words({
 		Position = UDim2.fromOffset(PAD, if compact then 8 else 20),
 		Size = UDim2.new(1, -PAD * 2, 0, if compact then 26 else 44),
@@ -1637,7 +1594,9 @@ function MysteryBox.Start()
 		title.Text = string.upper(box.name) .. "   /   EVERY ITEM"
 		title.TextColor3 = CrateModel.Accent(id):Lerp(Colors.Text, 0.24)
 		note.Text = if paid
-			then "Guaranteed " .. (box.line or "Legendary or higher") .. ". One key opens one random unowned item. Odds update when your collection changes."
+			then "Guaranteed "
+				.. (box.line or "Legendary or higher")
+				.. ". One key opens one random unowned item. Odds update when your collection changes."
 			else "One random reward. These odds include current guarantees. Cash amounts in brackets are refunds for duplicates."
 		for _, v in list:GetChildren() do
 			if v:IsA("GuiObject") then
@@ -1653,6 +1612,7 @@ function MysteryBox.Start()
 				Size = UDim2.new(1, -12, 0, if compact then 28 else 44),
 				BackgroundColor3 = COLORS.Row:Lerp(color, 0.12),
 			})
+			ArcadeLook.Tile(row, if compact then 8 else 11, color:Lerp(COLORS.Line, 0.35))
 			local function cell(s: string, x: number, w: number, col: Color3)
 				local label = UiKit.Text({
 					Position = UDim2.new(x, 10, 0, 4),
@@ -1741,13 +1701,13 @@ function MysteryBox.Start()
 					Name = entry.rank,
 					Position = UDim2.new(before, before * spare + (index - 1) * (least + gap), 0, 0),
 					Size = UDim2.new(share, share * spare + least, 1, 0),
-					BackgroundColor3 = color,
+					BackgroundColor3 = color:Lerp(Color3.new(), 0.28), -- white words read on every rank
 					ClipsDescendants = true,
 					Parent = oddsRows,
 				})
+				ArcadeLook.Tile(piece, if compact then 8 else 12, color:Lerp(Color3.new(1, 1, 1), 0.35))
 				before += share
-				local dark = color.R * 0.3 + color.G * 0.59 + color.B * 0.11 < 0.36
-				local ink = if dark then Colors.Text else Colors.Ink
+				local ink = Colors.Text
 				local inset = if compact then 6 else 14
 				local percent = words({
 					Position = UDim2.fromOffset(inset, if compact then 3 else 10),
@@ -1778,16 +1738,15 @@ function MysteryBox.Start()
 			Name = box.id,
 			LayoutOrder = order,
 			BackgroundColor3 = COLORS.Row,
+			BackgroundTransparency = 1, -- a tile, not a button's glass
 			Text = "",
 		})
 		local padding = card:FindFirstChildOfClass("UIPadding")
 		if padding then
 			padding:Destroy()
 		end
-		local shade = card:FindFirstChild("Shade")
-		if shade and shade:IsA("UIGradient") then
-			shade.Color = ColorSequence.new(Color3.new(1, 1, 1)) -- flat, so the case stands out
-		end
+		card.BackgroundTransparency = 0
+		ArcadeLook.Tile(card, if compact then 11 else 16, CrateModel.Accent(box.id))
 		local pick = stroke(card, COLORS.Pick, if compact then 3 else 4)
 		pick.Name = "Selected"
 		pick.Enabled = false
@@ -1828,7 +1787,12 @@ function MysteryBox.Start()
 		local keys = words({
 			Name = "Keys",
 			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(if box.productId then 0.81 else 1, if compact then -5 else -9, 0, if compact then 4 else 8),
+			Position = UDim2.new(
+				if box.productId then 0.81 else 1,
+				if compact then -5 else -9,
+				0,
+				if compact then 4 else 8
+			),
 			Size = UDim2.fromOffset(if compact then 54 else 70, if compact then 19 else 24),
 			BackgroundColor3 = COLORS.Cash,
 			BackgroundTransparency = 0,
@@ -1840,14 +1804,7 @@ function MysteryBox.Start()
 			Visible = false,
 			Parent = card,
 		})
-		UiKit.Corner(keys, 3)
-		frame({
-			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.fromScale(0, 1),
-			Size = UDim2.new(1, 0, 0, if compact then 3 else 5),
-			BackgroundColor3 = CrateModel.Accent(box.id),
-			Parent = card,
-		})
+		UiKit.Corner(keys, 6)
 		card.Activated:Connect(function()
 			if selected ~= box.id then
 				selected = box.id
@@ -1866,8 +1823,7 @@ function MysteryBox.Start()
 		if count > 0 then
 			local gap = boxLayout.Padding.Offset
 			local room = boxList.AbsoluteSize.Y / rootScale.Scale - LIST_PAD * 2 + gap
-			local height =
-				math.clamp(room / count - gap, if compact then 76 else 132, if compact then 112 else 220)
+			local height = math.clamp(room / count - gap, if compact then 76 else 132, if compact then 112 else 220)
 			for _, card in boxButtons do
 				card.Size = UDim2.new(0, LIST - PAD * 2, 0, math.floor(height))
 			end
@@ -1898,8 +1854,8 @@ function MysteryBox.Start()
 				boxButtons[box.id] = card
 			end
 			local isSelected = box.id == selected
-			card.BackgroundColor3 = if isSelected then COLORS.RowPicked else COLORS.Row
-			;(card:FindFirstChild("Selected") :: UIStroke).Enabled = isSelected
+			card.BackgroundColor3 = if isSelected then COLORS.RowPicked else COLORS.Row;
+			(card:FindFirstChild("Selected") :: UIStroke).Enabled = isSelected
 			local keyCount = box.keys or 0
 			local keys = card:FindFirstChild("Keys") :: TextLabel
 			keys.Visible = keyCount > 0
@@ -1975,8 +1931,11 @@ function MysteryBox.Start()
 				Name = paint.Id,
 				LayoutOrder = order,
 				BackgroundColor3 = COLORS.Row,
+				BackgroundTransparency = 1,
 				Text = "",
 			})
+			tile.BackgroundTransparency = 0
+			ArcadeLook.Tile(tile, 13, rankColor(paint.Rank))
 			local swatch = frame({
 				AnchorPoint = Vector2.new(0.5, 0),
 				Position = UDim2.new(0.5, 0, 0, 6),
@@ -2099,11 +2058,11 @@ function MysteryBox.Start()
 		cashLabel.Text = if state.cash then UiKit.FormatCash(state.cash) else ""
 		for tier, button in tierButtons do
 			local on = tier == nitroTier
-			button.BackgroundColor3 = if on then COLORS.Accent else COLORS.Row
+			button.BackgroundColor3 = if on then COLORS.Accent else Color3.fromRGB(46, 40, 92)
 			for _, label in button:GetChildren() do
 				if label:IsA("TextLabel") then
 					label.TextColor3 = if on
-						then Color3.new(0, 0, 0)
+						then Colors.Text
 						elseif label.Name == "Title" then Colors.Text
 						else Colors.Muted
 				end
@@ -2124,8 +2083,11 @@ function MysteryBox.Start()
 				Name = boost.Id,
 				LayoutOrder = order,
 				BackgroundColor3 = if picked then COLORS.RowPicked else COLORS.Row,
+				BackgroundTransparency = 1,
 				Text = "",
 			})
+			tile.BackgroundTransparency = 0
+			ArcadeLook.Tile(tile, 13, if boost.Price == 0 then nil else rankColor(boost.Rank))
 			if picked or equipped then
 				stroke(tile, if picked then Colors.Accent else Colors.Good, 2)
 			end
@@ -2413,8 +2375,8 @@ function MysteryBox.Start()
 		setPreview(nil)
 		status.Text = ""
 		for name, button in tabButtons do
-			button.box.BackgroundColor3 = if name == newMode then Colors.Text else COLORS.Row
-			button.label.TextColor3 = if name == newMode then Colors.Ink else Colors.Text
+			button.box.BackgroundColor3 = if name == newMode then COLORS.Accent else Color3.fromRGB(46, 40, 92)
+			button.label.TextColor3 = if name == newMode then Colors.Text else COLORS.Muted
 		end
 		refresh()
 	end
@@ -2639,9 +2601,11 @@ function MysteryBox.Start()
 				Scale = 1,
 			}):Play()
 			revealCardScale.Scale = 0.6
-			TweenService:Create(revealCardScale, TweenInfo.new(0.4, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-				Scale = 1,
-			}):Play()
+			TweenService
+				:Create(revealCardScale, TweenInfo.new(0.4, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+					Scale = 1,
+				})
+				:Play()
 			if closeUps > 0 then
 				UiKit.PlaySound("Whoosh", 0.8, 1.3)
 				shakeUntil = os.clock() + shakeLength

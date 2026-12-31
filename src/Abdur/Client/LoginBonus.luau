@@ -18,6 +18,8 @@ local LoginMath = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("
 local CrateModel = require(script.Parent.CrateModel)
 local Settings = require(script.Parent.Settings)
 local UiKit = require(script.Parent.UiKit)
+local ArcadeLook = require(script.Parent:WaitForChild("ArcadeLook"))
+local SpinArt = require(script.Parent:WaitForChild("SpinArt"))
 
 local Colors = UiKit.Colors
 local DAYS = LoginMath.DAYS
@@ -86,6 +88,7 @@ function LoginBonus.Show(amount: number, run: number, key: string?)
 	screen.Name = "AbdurLoginBonus"
 	screen.ResetOnSpawn = false
 	screen.IgnoreGuiInset = true
+	screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	screen.DisplayOrder = 70
 	screen:SetAttribute("Owner", "Abdur")
 	gui = screen
@@ -96,6 +99,11 @@ function LoginBonus.Show(amount: number, run: number, key: string?)
 		BackgroundTransparency = 0.45,
 	})
 	dim.Parent = screen
+	local scene = ArcadeLook.Scene(dim, {
+		Color3.fromRGB(255, 180, 40),
+		Color3.fromRGB(255, 60, 150),
+		Color3.fromRGB(110, 90, 255),
+	}, 0.4)
 	local compact = UiKit.IsCompact()
 	local panel = frame({
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -103,25 +111,27 @@ function LoginBonus.Show(amount: number, run: number, key: string?)
 		Size = UDim2.fromOffset(if compact then 400 else 720, if compact then 310 else 390),
 		BackgroundColor3 = Colors.Panel,
 	})
-	UiKit.Corner(panel, 18)
-	local outline = Instance.new("UIStroke")
-	outline.Color = GOLD
-	outline.Thickness = 2
-	outline.Parent = panel
+	local outline = ArcadeLook.Card(panel, 22, GOLD)
 	local scale = Instance.new("UIScale")
 	scale.Scale = 0.6
 	scale.Parent = panel
 	panel.Parent = dim
 
-	local title = UiKit.Text({
-		Position = UDim2.fromOffset(0, if compact then 16 else 26),
-		Size = UDim2.new(1, 0, 0, 40),
-		Text = "WELCOME BACK!",
-		FontFace = UiKit.BoldFont,
-		TextColor3 = GOLD,
-		TextXAlignment = Enum.TextXAlignment.Center,
-	})
-	title.Parent = panel
+	local title = ArcadeLook.Word(
+		{
+			Position = UDim2.fromOffset(16, if compact then 12 else 18),
+			Size = UDim2.new(1, -32, 0, if compact then 40 else 52),
+		},
+		if compact then 34 else 48,
+		{
+			depth = if compact then 5 else 7,
+			edge = 4,
+			side = Color3.fromRGB(180, 80, 10),
+			face = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(255, 205, 90)),
+		},
+		panel
+	)
+	title.Text = "WELCOME BACK!"
 	local sub = UiKit.Text({
 		Position = UDim2.fromOffset(0, if compact then 60 else 76),
 		Size = UDim2.new(1, 0, 0, 22),
@@ -145,6 +155,7 @@ function LoginBonus.Show(amount: number, run: number, key: string?)
 	layout.Padding = UDim.new(0, if compact then 6 else 12)
 	layout.Parent = row
 	local todayTile: Frame? = nil
+	local todayCoin: ImageLabel? = nil
 	local tileKeys: { { view: ViewportFrame, turn: (number) -> () } } = {}
 	for day = 1, DAYS do
 		local done = day < streak
@@ -155,13 +166,9 @@ function LoginBonus.Show(amount: number, run: number, key: string?)
 			BackgroundColor3 = if today
 				then Color3.fromRGB(70, 55, 10)
 				elseif done then Colors.Row
-				else Color3.fromRGB(22, 22, 28),
+				else Color3.fromRGB(34, 28, 66),
 		})
-		UiKit.Corner(tile, 10)
-		local tileStroke = Instance.new("UIStroke")
-		tileStroke.Color = if today then GOLD elseif done then Colors.Good else Color3.fromRGB(60, 60, 70)
-		tileStroke.Thickness = if today then 3 else 1
-		tileStroke.Parent = tile
+		ArcadeLook.Tile(tile, 12, if today then GOLD elseif done then Colors.Good else nil)
 		local dayLabel = UiKit.Text({
 			Position = UDim2.fromOffset(0, 6),
 			Size = UDim2.new(1, 0, 0, 18),
@@ -181,29 +188,33 @@ function LoginBonus.Show(amount: number, run: number, key: string?)
 			end
 		else
 			-- A coin: bright today, dim on days to come, with a tick once it has been collected.
-			local coin = frame({
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(0.5, 0.5),
-				Size = UDim2.fromScale(0.4, 0.4),
+			local coin = SpinArt.Image("S_Coin", {
+				Size = UDim2.fromScale(0.56, 0.56),
 				SizeConstraint = Enum.SizeConstraint.RelativeYY,
-				BackgroundColor3 = if today then GOLD elseif done then Colors.Good else Color3.fromRGB(74, 68, 104),
-			})
-			UiKit.Corner(coin, 100)
-			local rim = Instance.new("UIStroke")
-			rim.Color = Colors.Ink
-			rim.Transparency = 0.35
-			rim.Thickness = 2
-			rim.Parent = coin
-			UiKit.Text({
-				Position = UDim2.fromScale(0, 0.16),
-				Size = UDim2.fromScale(1, 0.68),
-				Text = if done then "✓" else "$",
-				FontFace = UiKit.BoldFont,
-				TextColor3 = if today then Colors.Ink elseif done then Colors.Text else Colors.Muted,
-				TextXAlignment = Enum.TextXAlignment.Center,
-				Parent = coin,
-			})
-			coin.Parent = tile
+				ImageColor3 = if today
+					then Color3.new(1, 1, 1)
+					elseif done then Color3.fromRGB(150, 235, 140)
+					else Color3.fromRGB(112, 104, 160),
+				ImageTransparency = if today or done then 0 else 0.25,
+			}, tile)
+			SpinArt.CoinFrame(coin, 0)
+			if today then
+				todayCoin = coin
+			end
+			if done then
+				UiKit.RaiseText(
+					UiKit.Text({
+						Position = UDim2.fromScale(0.2, 0.2),
+						Size = UDim2.fromScale(0.6, 0.6),
+						Text = "✓",
+						FontFace = UiKit.BoldFont,
+						TextXAlignment = Enum.TextXAlignment.Center,
+						ZIndex = 2,
+						Parent = coin,
+					}),
+					40
+				)
+			end
 		end
 		local value = UiKit.Text({
 			Position = UDim2.new(0, 2, 1, -24),
@@ -269,6 +280,9 @@ function LoginBonus.Show(amount: number, run: number, key: string?)
 		local t = os.clock()
 		if todayTile then
 			todayTile.Rotation = math.sin(t * 6) * 2
+			if todayCoin then
+				SpinArt.CoinFrame(todayCoin, t * 0.8)
+			end
 		end
 		local shown = math.floor(t / 1.6) % math.max(1, #tileKeys) + 1
 		for i, option in tileKeys do
@@ -286,6 +300,7 @@ function LoginBonus.Show(amount: number, run: number, key: string?)
 	local function close()
 		pulse:Disconnect()
 		TweenService:Create(scale, TweenInfo.new(0.25), { Scale = 0.01 }):Play()
+		scene:Destroy()
 		TweenService:Create(dim, TweenInfo.new(0.3), { BackgroundTransparency = 1 }):Play()
 		task.delay(0.35, function()
 			screen:Destroy()
@@ -304,7 +319,7 @@ function LoginBonus.Show(amount: number, run: number, key: string?)
 		odds.Visible = false
 		title.Text = `{prize.Name:upper()} KEY!`
 		title.TextColor3 = accent
-		outline.Color = accent
+		outline.ImageColor3 = accent
 		sub.Text = `Opens the {prize.Opens} in BOXES`
 		local top = if compact then 84 else 104
 		local bottom = if compact then 78 else 94
@@ -343,15 +358,13 @@ function LoginBonus.Show(amount: number, run: number, key: string?)
 		local from = claim.AbsolutePosition + claim.AbsoluteSize / 2
 		local to = Vector2.new(screen.AbsoluteSize.X - 140, 40)
 		for i = 1, 22 do
-			local coin = frame({
-				AnchorPoint = Vector2.new(0.5, 0.5),
+			local coin = SpinArt.Image("S_Coin", {
 				Position = UDim2.fromOffset(from.X, from.Y),
-				Size = UDim2.fromOffset(18, 18),
-				BackgroundColor3 = GOLD,
+				Size = UDim2.fromOffset(38, 38),
+				Rotation = math.random(-40, 40),
 				ZIndex = 5,
-			})
-			UiKit.Corner(coin, 9)
-			coin.Parent = screen
+			}, screen)
+			SpinArt.CoinFrame(coin, i / 16)
 			local spread = Vector2.new(math.random(-160, 160), math.random(-140, -20))
 			local mid = from + spread
 			local first = TweenService:Create(
@@ -363,7 +376,7 @@ function LoginBonus.Show(amount: number, run: number, key: string?)
 			task.delay(0.35 + i * 0.02, function()
 				TweenService:Create(coin, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
 					Position = UDim2.fromOffset(to.X, to.Y),
-					Size = UDim2.fromOffset(8, 8),
+					Size = UDim2.fromOffset(16, 16),
 				}):Play()
 				task.delay(0.5, function()
 					coin:Destroy()

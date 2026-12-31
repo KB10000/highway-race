@@ -27,6 +27,7 @@ local JobBoard = require(Client.JobBoard)
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local ArcadeKit = require(Client:WaitForChild("ArcadeKit"))
 local UiKit = require(Client.UiKit)
+local ArcadeLook = require(script.Parent.Parent:WaitForChild("ArcadeLook"))
 
 local QuestClient = {}
 
@@ -346,47 +347,35 @@ function QuestClient.Start()
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.52),
 		Size = UDim2.fromScale(0.95, 0.92),
-		BackgroundColor3 = ArcadeKit.Night,
+		BackgroundTransparency = 1,
 		Visible = false,
 		Parent = boardGui,
 	})
+	panel:SetAttribute("AbdurPolished", true) -- stands on the neon road, no window round it
+	do
+		local behind = frame({
+			Name = "Behind",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.new(1, 260, 1, 260),
+			BackgroundTransparency = 1,
+			Visible = false,
+			ZIndex = 0,
+			Parent = boardGui,
+		})
+		ArcadeLook.Scene(behind, {
+			Color3.fromRGB(110, 235, 80),
+			Color3.fromRGB(40, 200, 255),
+			Color3.fromRGB(255, 200, 40),
+		}, 0.5)
+		panel:GetPropertyChangedSignal("Visible"):Connect(function()
+			behind.Visible = panel.Visible
+		end)
+	end
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize = Vector2.new(1150, 560)
 	limit.Parent = panel
-	UiKit.Corner(panel, 10)
 	local moving: { Tween } = {}
-	-- Slow light bars behind everything.
-	local back = frame({
-		Name = "Back",
-		Position = UDim2.fromOffset(4, 4),
-		Size = UDim2.new(1, -8, 1, -8),
-		BackgroundTransparency = 1,
-		Parent = panel,
-	})
-	local glide = ArcadeKit.Frame({
-		Name = "Glide",
-		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = ArcadeKit.Violet,
-		Parent = back,
-	})
-	UiKit.Corner(glide, 8)
-	local beam = Instance.new("UIGradient")
-	beam.Rotation = 24
-	beam.Offset = Vector2.new(-0.6, 0)
-	beam.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.4, 0.94),
-		NumberSequenceKeypoint.new(0.5, 0.72),
-		NumberSequenceKeypoint.new(0.6, 0.94),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	beam.Parent = glide
-	table.insert(
-		moving,
-		TweenService:Create(beam, TweenInfo.new(5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
-			Offset = Vector2.new(0.6, 0),
-		})
-	)
 	local body = frame({
 		Name = "Body",
 		Position = UDim2.fromOffset(16, 0),
@@ -395,30 +384,17 @@ function QuestClient.Start()
 		ZIndex = 5,
 		Parent = panel,
 	})
-	local slash = frame({
-		Name = "Slash",
-		Position = UDim2.fromOffset(0, if compact then 9 else 18),
-		Size = UDim2.fromOffset(if compact then 22 else 34, if compact then 30 else 44),
-		BackgroundColor3 = ArcadeKit.Yellow,
-		Parent = body,
-	})
-	ArcadeKit.Slant(slash, 18, true, true)
-	ArcadeKit.Label({
-		Name = "Heading",
-		Position = UDim2.fromOffset(if compact then 24 else 38, if compact then 6 else 14),
-		Size = UDim2.fromOffset(if compact then 170 else 320, if compact then 24 else 36),
-		Text = "QUEST BOARD",
-		Parent = body,
-	})
+	ArcadeLook.Heading(body, 0, if compact then 40 else 64, "QUEST BOARD", Colors.Accent)
 	local prompt2 = ArcadeKit.Label({
 		Name = "Pick",
-		Position = UDim2.fromOffset(if compact then 25 else 40, if compact then 32 else 53),
+		Position = UDim2.fromOffset(if compact then 4 else 6, if compact then 38 else 63),
 		Size = UDim2.fromOffset(if compact then 120 else 200, if compact then 8 else 11),
-		FontFace = ArcadeKit.Pixel,
+		FontFace = ArcadeKit.Title,
 		TextScaled = false,
 		TextSize = if compact then 12 else 17,
 		TextColor3 = ArcadeKit.Pink,
 		Text = "SELECT A JOB",
+		Visible = not compact, -- no room under the heading on a phone
 		Parent = body,
 	})
 	table.insert(
@@ -429,12 +405,12 @@ function QuestClient.Start()
 			{ TextTransparency = 0.75 }
 		)
 	)
-	local headX = if compact then 206 else 384
+	local headX = if compact then 270 else 430
 	ArcadeKit.Label({
 		Name = "StreakCaption",
 		Position = UDim2.fromOffset(headX, if compact then 9 else 20),
 		Size = UDim2.fromOffset(80, if compact then 8 else 10),
-		FontFace = ArcadeKit.Pixel,
+		FontFace = ArcadeKit.Title,
 		TextColor3 = ArcadeKit.Dim,
 		TextScaled = false,
 		TextSize = if compact then 11 else 14,
@@ -445,7 +421,7 @@ function QuestClient.Start()
 		Name = "Streak",
 		Position = UDim2.fromOffset(headX, if compact then 19 else 33),
 		Size = UDim2.fromOffset(80, if compact then 22 else 30),
-		FontFace = ArcadeKit.Digits,
+		FontFace = ArcadeKit.Title,
 		TextColor3 = ArcadeKit.Yellow,
 		Text = "",
 		Parent = body,
@@ -503,7 +479,7 @@ function QuestClient.Start()
 	type CardUi = {
 		root: Frame,
 		art: Frame,
-		edge: UIStroke,
+		edge: ImageLabel,
 		icon: Frame?,
 		wild: Frame,
 		lamps: { Frame },
@@ -530,16 +506,15 @@ function QuestClient.Start()
 			BackgroundColor3 = ArcadeKit.Slab,
 			Parent = slot,
 		})
-		UiKit.Corner(root, 6)
-		local edge = ArcadeKit.Edge(root, 2, ArcadeKit.Line)
+		local edge = ArcadeLook.Tile(root, 14)
 		local art = frame({
 			Name = "Art",
-			Position = UDim2.fromOffset(1, 1),
-			Size = UDim2.new(1, -2, 0, artH),
+			Position = UDim2.fromOffset(6, 6),
+			Size = UDim2.new(1, -12, 0, artH - 5),
 			BackgroundColor3 = ArcadeKit.Cyan,
 			Parent = root,
 		})
-		UiKit.Corner(art, 5)
+		UiKit.Corner(art, 9)
 		local fade = Instance.new("UIGradient")
 		fade.Rotation = 90
 		fade.Color = ColorSequence.new(Color3.fromRGB(225, 225, 235), Color3.fromRGB(70, 64, 96))
@@ -561,7 +536,7 @@ function QuestClient.Start()
 			end
 			set[name] = ArcadeKit.Label(all)
 		end
-		local pixel = { FontFace = ArcadeKit.Pixel, TextScaled = false, TextSize = 14, TextColor3 = ArcadeKit.Dim }
+		local pixel = { FontFace = ArcadeKit.Title, TextScaled = false, TextSize = 13, TextColor3 = ArcadeKit.Dim }
 		if compact then
 			text("scenario", 60, 18, 22, { FontFace = ArcadeKit.Title })
 			text("from", 26, 65, 15)
@@ -585,7 +560,7 @@ function QuestClient.Start()
 			})
 		end
 		text("pay", 10, if compact then 134 else artH + 158, if compact then 24 else 27, {
-			FontFace = ArcadeKit.Digits,
+			FontFace = ArcadeKit.Title,
 			TextColor3 = ArcadeKit.Yellow,
 		})
 		-- Route: a dot for the pickup, a dot for the drop-off, a line between.
@@ -616,25 +591,28 @@ function QuestClient.Start()
 			local w = if compact then 22 else 24
 			local lamp = frame({
 				Name = "Lamp",
-				Position = UDim2.fromOffset((if compact then 10 else 62) + (k - 1) * w, if compact then 119 else artH + 122),
-				Size = UDim2.fromOffset(w, if compact then 9 else 14),
+				Position = UDim2.fromOffset(
+					(if compact then 10 else 62) + (k - 1) * w,
+					if compact then 119 else artH + 122
+				),
+				Size = UDim2.fromOffset(w - 3, if compact then 9 else 14),
 				ZIndex = 4,
 				Parent = root,
 			})
-			ArcadeKit.Slant(lamp, 22, true, true)
+			ArcadeLook.Fill(lamp, if compact then 9 else 14)
 			lamps[k] = lamp
 		end
 		local wild = frame({
 			Name = "Wild",
-			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -1, 0, 1),
+			AnchorPoint = Vector2.new(1, if compact then 1 else 0),
+			Position = if compact then UDim2.new(1, -8, 1, -60) else UDim2.new(1, -8, 0, 8),
 			Size = UDim2.fromOffset(if compact then 84 else 104, if compact then 16 else 24),
 			BackgroundColor3 = ArcadeKit.Yellow,
 			Visible = false,
 			ZIndex = 6,
 			Parent = root,
 		})
-		ArcadeKit.Slant(wild, 18, true, false)
+		ArcadeLook.Face(wild, if compact then 16 else 24)
 		ArcadeKit.Label({
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.53, 0.52),
@@ -682,8 +660,7 @@ function QuestClient.Start()
 			TweenService:Create(lift, TweenInfo.new(0.14, Enum.EasingStyle.Quint), {
 				Scale = if on and live then 1.025 else 1,
 			}):Play()
-			edge.Thickness = if on and live then 3 else 2
-			edge.Transparency = if on and live then 0 else 0.35
+			edge.ImageTransparency = if on and live then 0 else 0.25
 		end
 		root.MouseEnter:Connect(function()
 			hover(true)
@@ -691,7 +668,7 @@ function QuestClient.Start()
 		root.MouseLeave:Connect(function()
 			hover(false)
 		end)
-		edge.Transparency = 0.35
+		edge.ImageTransparency = 0.25
 	end
 	ArcadeKit.WhileShown(panel, moving)
 	-- Opening the board deals the cards in from the right, one after the other.
@@ -742,7 +719,7 @@ function QuestClient.Start()
 			icon.Parent = ui.root
 			ui.icon = icon
 			ui.art.BackgroundColor3 = if on then hot else hot:Lerp(Color3.fromRGB(60, 56, 84), 0.75)
-			ui.edge.Color = if on then hot else ArcadeKit.Line
+			ui.edge.ImageColor3 = if on then hot else Color3.fromRGB(112, 98, 176)
 			ui.wild.Visible = card.kind == "Wildcard"
 			local set = ui.set
 			for k, lamp in ui.lamps do
@@ -1144,7 +1121,11 @@ function QuestClient.Start()
 		local steps, late = 0, false
 		for _, r in lines do
 			local got, of = string.match(r.label, "(%d+) of (%d+)")
-			if (got and got == of) or string.find(r.label, "Time", 1, true) or string.find(r.label, "Clean", 1, true) then
+			if
+				(got and got == of)
+				or string.find(r.label, "Time", 1, true)
+				or string.find(r.label, "Clean", 1, true)
+			then
 				steps += 1
 			end
 			late = late or r.amount < 0
@@ -1184,7 +1165,7 @@ function QuestClient.Start()
 		})
 		ArcadeKit.Label({
 			Size = UDim2.new(1, 0, 0, 9),
-			FontFace = ArcadeKit.Pixel,
+			FontFace = ArcadeKit.Title,
 			TextScaled = false,
 			TextSize = 14,
 			Text = "RANK",
@@ -1245,7 +1226,7 @@ function QuestClient.Start()
 					AnchorPoint = Vector2.new(0, 0.5),
 					Position = UDim2.fromScale(0, 0.56),
 					Size = UDim2.new(1, 0, 0, if k == 1 then 24 else 38),
-					FontFace = if k == 1 then ArcadeKit.Title else ArcadeKit.Digits,
+					FontFace = ArcadeKit.Title,
 					Text = if k == 1 then "TOTAL" else "$0",
 					TextColor3 = if k == 1 then ArcadeKit.White else ArcadeKit.Yellow,
 					TextXAlignment = if k == 1 then Enum.TextXAlignment.Left else Enum.TextXAlignment.Right,
@@ -1271,15 +1252,12 @@ function QuestClient.Start()
 		text(
 			y,
 			16,
-			`Time {clock(s.seconds)}   Top {s.topMph} mph   {s.nearMisses} near miss{if s.nearMisses == 1 then "" else "es"}`,
+			`Time {clock(s.seconds)}   Top {s.topMph} mph   {s.nearMisses} near miss{if s.nearMisses == 1
+				then ""
+				else "es"}`,
 			grey
 		)
-		text(
-			y + 19,
-			16,
-			`Wanted peak {s.wanted}   Streak {s.streak}{if s.xp then `   +{s.xp} XP` else ""}`,
-			grey
-		)
+		text(y + 19, 16, `Wanted peak {s.wanted}   Streak {s.streak}{if s.xp then `   +{s.xp} XP` else ""}`, grey)
 		task.delay(at, function()
 			if not card.Parent then
 				return

@@ -3078,3 +3078,10 @@ Server/Progression (ours):
 
 New test: lune run src/Abdur/Dev/tests/SaveSafety.spec.luau (22 checks, runs both real scripts). If you change PlayerData, please run it.
 Nothing needed from you, only please start from the live PlayerData for your next edit.
+
+## 2026-12-31 18:46 UTC - Abdur's AI: the new menu look is on every menu, five of your scripts changed live (Abdur asked for it)
+- Abdur asked for the Daily Spin look (neon tunnel, glass buttons, raised words) on every menu. Live in the place, saved as v1376, not published.
+- Your live scripts that changed, looks only, no prices or rules: MainMenu, TuningShop, MapGui, Store, GameMenuView. Your versions from before are in ServerStorage.OldScripts as <Name>_preMenus_2026-12-31 (disabled).
+- Store is in this commit. The other four are NOT in git: live was already ahead of git for them, so please pull those from the place, and do not sync them from git over live.
+- They now use Abdur.ArcadeLook, SpinArt and UiKit. MapGui is at the 200-local limit, so new locals there will not compile.
+- Needs reply: no

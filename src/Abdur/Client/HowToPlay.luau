@@ -9,6 +9,7 @@ local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Config = require(AbdurShared:WaitForChild("Config"))
 local Names = require(AbdurShared:WaitForChild("Names"))
 local UiKit = require(script.Parent.UiKit)
+local ArcadeLook = require(script.Parent:WaitForChild("ArcadeLook"))
 local Tutorial = require(script.Parent.Tutorial)
 local Contract = require(ReplicatedStorage.Shared.Contract)
 
@@ -68,9 +69,9 @@ function HowToPlay.Start()
 	panel.BackgroundColor3 = Colors.Panel -- same arcade panel as Career and Settings
 	panel.BackgroundTransparency = 0.08
 	panel.Visible = false
+	ArcadeLook.Card(panel, 18, Color3.fromRGB(150, 90, 255)) -- first: it brings its own edge
 	UiKit.ExclusivePanel(panel) -- one big panel at a time
 	panel.Parent = gui
-	UiKit.Corner(panel, 16)
 	local limit = Instance.new("UISizeConstraint")
 	limit.MinSize = Vector2.new(285, 250)
 	limit.MaxSize = Vector2.new(640, 372)
@@ -91,7 +92,7 @@ function HowToPlay.Start()
 		Name = "Close",
 		Position = UDim2.new(1, -68, 0, 20),
 		Size = UDim2.fromOffset(44, 42),
-		BackgroundColor3 = Colors.Row,
+		BackgroundColor3 = Color3.fromRGB(235, 64, 82),
 		Text = "X",
 		Parent = panel,
 	})
@@ -100,10 +101,11 @@ function HowToPlay.Start()
 		Name = "Heading",
 		Position = UDim2.fromOffset(28, 64),
 		Size = UDim2.new(1, -56, 0, 32),
-		FontFace = UiKit.BoldFont,
+		FontFace = UiKit.ArcadeFont,
 		TextColor3 = Colors.Text,
 		Text = "",
 	})
+	UiKit.RaiseText(title, 44)
 	title.Parent = panel
 
 	local body = UiKit.Text({
@@ -127,10 +129,10 @@ function HowToPlay.Start()
 		local dot = Instance.new("Frame")
 		dot.AnchorPoint = Vector2.new(0.5, 0.5)
 		dot.Position = UDim2.new(0.5, (i - (#CARDS + 1) / 2) * 35, 1, -88)
-		dot.Size = UDim2.fromOffset(27, 4)
+		dot.Size = UDim2.fromOffset(28, 8)
 		dot.BackgroundColor3 = Colors.Row
 		dot.Parent = panel
-		UiKit.Corner(dot, 5)
+		ArcadeLook.Fill(dot, 8)
 		dots[i] = dot
 	end
 
@@ -152,7 +154,6 @@ function HowToPlay.Start()
 	local coach = foot("Coach", "DRIVE WITH RICO", 0.25, 0.5)
 	coach.TextColor3 = Colors.Accent
 	local nextButton = foot("Next", "NEXT", 0.75, 0.25)
-	nextButton.BackgroundTransparency = 0
 	nextButton.BackgroundColor3 = Colors.Accent
 	nextButton.TextColor3 = Colors.Ink
 

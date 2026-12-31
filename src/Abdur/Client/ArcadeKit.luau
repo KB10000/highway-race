@@ -179,6 +179,10 @@ function ArcadeKit.Flash(target: GuiObject, slant: number?, height: number?)
 		ZIndex = 20,
 		Parent = target,
 	})
+	local round = target:FindFirstChildOfClass("UICorner")
+	if round then
+		round:Clone().Parent = f
+	end
 	local pieces = if slant then ArcadeKit.Slant(f, slant, false, true, height) else { f }
 	for _, piece in pieces do
 		TweenService:Create(piece, TweenInfo.new(0.35, Enum.EasingStyle.Quad), { BackgroundTransparency = 1 }):Play()

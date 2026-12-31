@@ -14,6 +14,7 @@ local Leaderboard = require(ReplicatedStorage.Shared.Leaderboard)
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local Names = require(AbdurShared:WaitForChild("Names"))
 local UiKit = require(script.Parent.UiKit)
+local ArcadeLook = require(script.Parent:WaitForChild("ArcadeLook"))
 local LeaderPanel = require(script.Parent.LeaderPanel)
 local LoginBonus = require(script.Parent.LoginBonus)
 
@@ -33,15 +34,11 @@ local function buildRewardCard(gui: ScreenGui): (Frame, TextLabel, { Frame })
 	card.BackgroundTransparency = 0.1
 	card.Visible = false
 	card.Parent = gui
-	UiKit.Corner(card, 14)
+	ArcadeLook.Card(card, 14, Colors.Accent)
 	local limit = Instance.new("UISizeConstraint")
 	limit.MinSize = Vector2.new(240, 70)
 	limit.MaxSize = Vector2.new(460, 120)
 	limit.Parent = card
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = Colors.Accent
-	stroke.Thickness = 2
-	stroke.Parent = card
 
 	local title = UiKit.Text({
 		Name = "Title",
@@ -63,7 +60,7 @@ local function buildRewardCard(gui: ScreenGui): (Frame, TextLabel, { Frame })
 		pip.Size = UDim2.fromScale(0.07, 0.16)
 		pip.BackgroundColor3 = Colors.Row
 		pip.Parent = card
-		UiKit.Corner(pip, 4)
+		ArcadeLook.Fill(pip, 14)
 		pips[day] = pip
 	end
 	return card, title, pips

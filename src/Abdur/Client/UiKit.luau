@@ -8,6 +8,8 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
+local SpinArt = require(script.Parent:WaitForChild("SpinArt"))
+
 local UiKit = {}
 
 -- Modern, clean type for every panel (Builder Sans). Callers may still pass Font = ... for
@@ -731,7 +733,10 @@ function UiKit.Juice(button: GuiButton, lip: UIGradient?)
 		-- Sparks take the button's own face colour when it is bright, else the gold accent.
 		local face = button.BackgroundColor3
 		local _, _, bright = face:ToHSV()
-		local tint: Color3? = if button.BackgroundTransparency < 0.5 and bright > 0.55 then face else nil
+		local tint: Color3? = if (button.BackgroundTransparency < 0.5 or button:GetAttribute("GlassFace"))
+				and bright > 0.55
+			then face
+			else nil
 		local custom = button:GetAttribute("BurstColor")
 		if typeof(custom) == "Color3" then
 			tint = custom
@@ -752,61 +757,232 @@ function UiKit.Juice(button: GuiButton, lip: UIGradient?)
 	end)
 end
 
--- Chunky arcade button: Fredoka label, 2.5 px ink outline, top-lit face with a darker
--- bottom lip baked into the gradient (works with any BackgroundColor3 the caller sets), the
--- hover glint, and UiKit.Juice for the press feel.
+-- A size on screen, back in the design units of whatever UIScales stand above it.
+local function unscaled(node: GuiObject, pixels: number): number
+	local at: Instance? = node
+	while at and at:IsA("GuiBase2d") do
+		local scale = at:FindFirstChildOfClass("UIScale")
+		if scale then
+			pixels /= math.max(scale.Scale, 0.01)
+		end
+		at = at.Parent
+	end
+	return pixels
+end
+
+-- Children always draw over their parent's own text, whatever their ZIndex, so a label that carries
+-- pictures shows its words through a copy on top. Callers go on setting the label itself.
+local COPIED = {
+	"Text",
+	"TextSize",
+	"TextScaled",
+	"TextWrapped",
+	"FontFace",
+	"TextTransparency",
+	"TextXAlignment",
+	"TextYAlignment",
+	"RichText",
+}
+local function copyText(label: TextLabel | TextButton, name: string, z: number): TextLabel
+	local twin = Instance.new("TextLabel")
+	twin.Name = name
+	twin.BackgroundTransparency = 1
+	twin.Size = UDim2.fromScale(1, 1)
+	twin.ZIndex = z
+	for _, key in COPIED do
+		local function copy()
+			(twin :: any)[key] = (label :: any)[key]
+		end
+		copy()
+		label:GetPropertyChangedSignal(key :: any):Connect(copy)
+	end
+	local function limit(child: Instance)
+		if child:IsA("UITextSizeConstraint") then
+			local mine = child:Clone()
+			mine.Parent = twin
+			child.Changed:Connect(function()
+				mine.MaxTextSize, mine.MinTextSize = child.MaxTextSize, child.MinTextSize
+			end)
+		end
+	end
+	for _, child in label:GetChildren() do
+		limit(child)
+	end
+	label.ChildAdded:Connect(limit)
+	twin.Parent = label
+	return twin
+end
+function UiKit.FrontText(node: Instance): TextLabel?
+	if not (node:IsA("TextLabel") or node:IsA("TextButton")) then
+		return nil
+	end
+	local old = node:FindFirstChild("Front")
+	if old then
+		return old :: TextLabel
+	end
+	local front = copyText(node, "Front", 0)
+	local function color()
+		front.TextColor3 = node.TextColor3
+	end
+	node:GetPropertyChangedSignal("TextColor3"):Connect(color)
+	color()
+	return front
+end
+
+-- Rendered glass (Client/SpinArt) as the face of `node`, in its own BackgroundColor3: the glass
+-- stands on a darker block and sinks into it while `node` is pressed. The node's own fill goes
+-- clear. The pieces lie under the node's text and children.
+local GLASS = Vector2.new(768, 254)
+function UiKit.GlassFace(node: GuiObject, height: number?): { ImageLabel }
+	node.BackgroundTransparency = 1
+	node:SetAttribute("GlassFace", true)
+	UiKit.FrontText(node)
+	-- The plates sit below the node's other children, which only works layer in layer.
+	local function layered()
+		local screen = node:FindFirstAncestorWhichIsA("LayerCollector")
+		if screen and screen.ZIndexBehavior ~= Enum.ZIndexBehavior.Sibling then
+			screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+		end
+	end
+	node.AncestryChanged:Connect(layered)
+	layered()
+	local base = SpinArt.Plate("BtnBase", GLASS, 40, { ZIndex = -5 }, node)
+	local face = SpinArt.Plate("BtnTop", GLASS, 40, { ZIndex = -4 }, node)
+	local gloss = SpinArt.Plate("BtnGloss", GLASS, 40, { ZIndex = -3 }, node)
+	local pieces = { base, face, gloss }
+	local deep = 4
+	local down = false
+	-- A UIPadding for the text would shrink the glass too, so its room is given back.
+	local pad = node:FindFirstChildOfClass("UIPadding")
+	local left, right = if pad then pad.PaddingLeft.Offset else 0, if pad then pad.PaddingRight.Offset else 0
+	local top, bottom = if pad then pad.PaddingTop.Offset else 0, if pad then pad.PaddingBottom.Offset else 0
+	local x, y = (right - left) / 2, (bottom - top) / 2
+	local function place()
+		local sink = if down then deep - 1 else 0
+		base.Position = UDim2.new(0.5, x, 0.5, y + deep / 2)
+		for _, piece in { face, gloss } do
+			piece.Position = UDim2.new(0.5, x, 0.5, y + sink - deep / 2)
+		end
+	end
+	local known = 0
+	local function fit()
+		local tall = height
+			or (if node.Size.Y.Scale == 0 then node.Size.Y.Offset else unscaled(node, node.AbsoluteSize.Y))
+		if tall < 4 or math.abs(tall - known) < 1 then
+			return
+		end
+		known = tall
+		deep = math.clamp(math.round(tall * 0.09), 2, 7)
+		for _, piece in pieces do
+			piece.Size = UDim2.new(1, left + right, 1, top + bottom - deep)
+			piece.SliceScale = math.min((tall - deep) / GLASS.Y, 0.34) -- tall ones keep small corners
+		end
+		place()
+	end
+	-- The slice's own size, so tall plates stretch in the middle instead of growing huge corners.
+	for _, piece in pieces do
+		piece.SliceCenter = Rect.new(100, 100, 668, 154)
+	end
+	local function paint()
+		face.ImageColor3 = node.BackgroundColor3
+		base.ImageColor3 = node.BackgroundColor3:Lerp(UiKit.Colors.Ink, 0.55)
+		local _, _, bright = node.BackgroundColor3:ToHSV()
+		gloss.ImageTransparency = if bright < 0.4 then 0.45 else 0
+	end
+	node:GetPropertyChangedSignal("BackgroundColor3"):Connect(paint)
+	node:GetPropertyChangedSignal("Size"):Connect(fit)
+	if not height then
+		node:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+			if node.Size.Y.Scale ~= 0 then
+				fit()
+			end
+		end)
+	end
+	node.ChildRemoved:Connect(function(child)
+		if child == pad then
+			left, right, top, bottom, x, y, known = 0, 0, 0, 0, 0, 0, 0
+			fit()
+		end
+	end)
+	paint()
+	fit()
+	if node:IsA("GuiButton") then
+		local function set(to: boolean)
+			if down ~= to then
+				down = to
+				place()
+			end
+		end
+		node.MouseButton1Down:Connect(function()
+			set(node.Active)
+		end)
+		node.MouseButton1Up:Connect(function()
+			set(false)
+		end)
+		node.MouseLeave:Connect(function()
+			set(false)
+		end)
+	end
+	return pieces
+end
+
+-- Lettering that stands off its button: an ink outline and a dark side under the letters.
+function UiKit.RaiseText(label: TextLabel | TextButton, height: number)
+	label.TextStrokeTransparency = 1
+	local thick = math.clamp(height / 22, 1.2, 3)
+	local side = copyText(label, "Side", -1)
+	side.Position = UDim2.fromOffset(0, math.clamp(height / 16, 1.5, 4))
+	side.TextColor3 = UiKit.Colors.Ink
+	for _, target in { side, UiKit.FrontText(label) :: TextLabel } do
+		local line = Instance.new("UIStroke")
+		line.Name = "Letters"
+		line.Thickness = thick
+		line.LineJoinMode = Enum.LineJoinMode.Round
+		line.Color = UiKit.Colors.Ink
+		local function fade()
+			line.Transparency = label.TextTransparency
+		end
+		fade()
+		label:GetPropertyChangedSignal("TextTransparency"):Connect(fade)
+		line.Parent = target
+	end
+end
+
+-- Arcade button (2026-12-31): rendered glass on a block, raised white lettering, the hover glint
+-- and UiKit.Juice for the press feel. Set BackgroundColor3, Text and Size as on any TextButton.
 function UiKit.Button(props: { [string]: any }): TextButton
 	local button = Instance.new("TextButton")
 	button.AutoButtonColor = false -- UiKit.Juice gives the feedback; no grey flash
 	button.FontFace = UiKit.ArcadeFont
 	button.TextColor3 = UiKit.Colors.Text
 	button.TextScaled = true
-	button.TextStrokeColor3 = UiKit.Colors.Ink
-	button.TextStrokeTransparency = 0.6
 	for key, value in props do
 		(button :: any)[key] = value
 	end
 	UiKit.Corner(button, 6)
-	-- Dark lettering on yellow with a dark edge smudges, so it goes without.
-	local function edge()
-		local c = button.TextColor3
-		if c.R + c.G + c.B < 0.9 then
-			button.TextStrokeTransparency = 1
-		elseif button.TextStrokeTransparency == 1 and props.TextStrokeTransparency == nil then
-			button.TextStrokeTransparency = 0.6
-		end
-	end
-	button:GetPropertyChangedSignal("TextColor3"):Connect(edge)
-	edge()
-	-- Bevel + lip: lit from above, then a hard step to a darker band along the bottom that
-	-- reads as the button's thickness. Multiplies whatever BackgroundColor3 is set.
-	local shade = Instance.new("UIGradient")
-	shade.Name = "Shade"
-	shade.Rotation = 90
-	shade.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-		ColorSequenceKeypoint.new(0.46, Color3.fromRGB(238, 238, 246)),
-		ColorSequenceKeypoint.new(0.47, Color3.fromRGB(206, 206, 222)),
-		ColorSequenceKeypoint.new(0.86, Color3.fromRGB(188, 188, 208)),
-		ColorSequenceKeypoint.new(0.87, Color3.fromRGB(112, 108, 136)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(100, 96, 124)),
-	})
-	shade.Parent = button
-	local outline = Instance.new("UIStroke")
-	outline.Name = "Outline"
-	outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	outline.Color = UiKit.Colors.Ink
-	outline.Thickness = 2
-	outline.Parent = button
-	local glint = UiKit.Shine(button, 6)
-	button.MouseEnter:Connect(glint)
-	UiKit.Juice(button, shade)
+	local tall = if button.Size.Y.Offset > 0 then button.Size.Y.Offset else 44
 	local padding = Instance.new("UIPadding")
-	padding.PaddingTop = UDim.new(0, 6)
-	padding.PaddingBottom = UDim.new(0, 6)
+	padding.PaddingTop = UDim.new(0, math.min(6, math.round(tall * 0.1)))
+	padding.PaddingBottom = UDim.new(0, math.min(12, math.round(tall * 0.19)))
 	padding.PaddingLeft = UDim.new(0, 8)
 	padding.PaddingRight = UDim.new(0, 8)
 	padding.Parent = button
+	if button.BackgroundTransparency < 0.95 then
+		UiKit.GlassFace(button)
+	end
+	-- White letters with an ink outline read on every colour, so dark lettering is turned white.
+	local function light()
+		local c = button.TextColor3
+		if c.R + c.G + c.B < 0.9 then
+			button.TextColor3 = UiKit.Colors.Text
+		end
+	end
+	button:GetPropertyChangedSignal("TextColor3"):Connect(light)
+	light()
+	UiKit.RaiseText(button, tall)
+	local glint = UiKit.Shine(button, 8)
+	button.MouseEnter:Connect(glint)
+	UiKit.Juice(button)
 	return button
 end
 
@@ -1075,14 +1251,15 @@ local SHORTCUT_COLORS: { [string]: Color3 } = {
 }
 local SHORTCUT_FONT =
 	Font.new("rbxasset://fonts/families/RobotoCondensed.json", Enum.FontWeight.Heavy, Enum.FontStyle.Italic)
-function UiKit.Shortcut(name: string, label: string, key: string): TextButton
+-- `glass`: the rendered glass face, for tabs and choices inside the menus.
+function UiKit.Shortcut(name: string, label: string, key: string, glass: boolean?): TextButton
 	local hot = Color3.fromRGB(40, 220, 255)
 	for word, color in SHORTCUT_COLORS do
 		if string.find(string.upper(label), word, 1, true) then
 			hot = color
 		end
 	end
-	local idle = Color3.fromRGB(16, 14, 34)
+	local idle = if glass then Color3.fromRGB(58, 48, 112) else Color3.fromRGB(16, 14, 34)
 	local b = Instance.new("TextButton")
 	b.Name = name
 	b.Text = label
@@ -1106,8 +1283,13 @@ function UiKit.Shortcut(name: string, label: string, key: string): TextButton
 	strip.BackgroundColor3 = hot
 	strip.Position = UDim2.fromOffset(-left, 0)
 	strip.Size = UDim2.new(0, 5, 1, 0)
+	strip.Visible = not glass
 	strip.Parent = b
 	UiKit.Corner(strip, 3)
+	if glass then
+		UiKit.GlassFace(b)
+		UiKit.RaiseText(b, 28)
+	end
 	local cap: TextLabel? = nil
 	if key ~= "" then
 		local made = UiKit.Text({
@@ -1139,12 +1321,13 @@ function UiKit.Shortcut(name: string, label: string, key: string): TextButton
 	edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	edge.Color = Color3.fromRGB(62, 56, 112)
 	edge.Thickness = 1.5
+	edge.Enabled = not glass
 	edge.Parent = b
 	local quick = TweenInfo.new(0.1)
 	local function light(on: boolean)
 		on = on or b:GetAttribute("On") == true -- the tab you are on stays lit
 		TweenService:Create(b, quick, { BackgroundColor3 = if on then hot else idle }):Play()
-		b.TextColor3 = if on then UiKit.Colors.Ink else UiKit.Colors.Text
+		b.TextColor3 = if on and not glass then UiKit.Colors.Ink else UiKit.Colors.Text
 		edge.Color = if on then hot else Color3.fromRGB(62, 56, 112)
 		if cap then
 			cap.BackgroundTransparency = if on then 0 else 0.2
@@ -1451,7 +1634,7 @@ function UiKit.PanelTab(
 	set: (boolean) -> (),
 	notInMenu: boolean? -- true: nothing to show in the main menu, so no tab there
 )
-	local button = UiKit.Shortcut(label .. "Tab", label, if UiKit.IsCompact() then "" else key)
+	local button = UiKit.Shortcut(label .. "Tab", label, if UiKit.IsCompact() then "" else key, true)
 	local tab = addTab(group, order, button, if UiKit.IsCompact() then 104 else 172)
 	tab.panel, tab.set = panel, set
 	if notInMenu then
@@ -1478,7 +1661,7 @@ end
 -- A tab that closes the open panel and then does something on the driving HUD (photo, controls).
 -- Hidden in the main menu, where there is nothing to do it to. Connect to its Activated.
 function UiKit.ActionTab(group: string, order: number, name: string, label: string, key: string): TextButton
-	local button = UiKit.Shortcut(name, label, if UiKit.IsCompact() then "" else key)
+	local button = UiKit.Shortcut(name, label, if UiKit.IsCompact() then "" else key, true)
 	addTab(group, order, button, if UiKit.IsCompact() then 104 else 172)
 	local rows = tabRows[group]
 	button.Activated:Connect(function()

@@ -19,6 +19,8 @@ local Garage = require(ReplicatedStorage.Shared.Garage)
 local Names = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Names"))
 local ArcadeKit = require(script.Parent.ArcadeKit)
 local UiKit = require(script.Parent.UiKit)
+local ArcadeLook = require(script.Parent:WaitForChild("ArcadeLook"))
+local SpinArt = require(script.Parent:WaitForChild("SpinArt"))
 local Moments = require(script.Parent.Moments)
 
 local TOGGLE_KEY = Enum.KeyCode.G
@@ -136,7 +138,7 @@ local function frame(props: { [string]: any }): Frame
 end
 
 local function text(props: { [string]: any }): TextLabel
-	return UiKit.Text(props)
+	return ArcadeLook.Raise(UiKit.Text(props), props.FontFace == UiKit.ArcadeFont)
 end
 
 local function button(props: { [string]: any }): TextButton
@@ -165,14 +167,14 @@ local function statBar(parent: Instance, order: number, label: string): (Frame, 
 		Parent = row,
 	})
 	local back = frame({
-		Position = UDim2.fromScale(0.39, 0.3),
-		Size = UDim2.fromScale(0.38, 0.4),
+		Position = UDim2.fromScale(0.39, 0.25),
+		Size = UDim2.fromScale(0.38, 0.5),
 		BackgroundColor3 = COLORS.BarBack,
 		Parent = row,
 	})
-	UiKit.Corner(back, 4)
+	ArcadeLook.Tube(back, 11)
 	local fill = frame({ Size = UDim2.fromScale(0, 1), BackgroundColor3 = COLORS.Accent, Parent = back })
-	UiKit.Corner(fill, 4)
+	ArcadeLook.Fill(fill, 11)
 	local value = text({
 		Position = UDim2.fromScale(0.78, 0),
 		Size = UDim2.fromScale(0.22, 1),
@@ -216,14 +218,12 @@ function GarageShop.Start()
 	panel:SetAttribute("AbdurPolished", true) -- edge to edge, so no rim or rounded corners
 	UiKit.ExclusivePanel(panel) -- one big panel at a time
 	-- Runs past the screen edges, under the top bar and round a phone's notch.
-	frame({
-		Position = UDim2.fromOffset(-240, -240),
-		Size = UDim2.new(1, 480, 1, 480),
-		BackgroundColor3 = COLORS.Panel,
-		Active = true,
-		ZIndex = 0,
-		Parent = panel,
-	})
+	local scene = ArcadeLook.Scene(
+		panel,
+		{ Color3.fromRGB(40, 210, 255), Color3.fromRGB(255, 60, 170), Color3.fromRGB(120, 90, 255) },
+		0.42
+	)
+	scene.Size = UDim2.new(1, 260, 1, 260) -- past the edges: this screen starts under Roblox's top bar
 	local DESIGN = if compact then Vector2.new(900, 430) else Vector2.new(1360, 860)
 	local root = frame({
 		Name = "Root",
@@ -251,33 +251,14 @@ function GarageShop.Start()
 	local PAD = if compact then 14 else 28
 
 	-- Header
-	frame({ Size = UDim2.new(1, 0, 0, HEAD), BackgroundColor3 = COLORS.Pane, Parent = root })
+	ArcadeLook.Pane(frame({ Size = UDim2.new(1, 0, 0, HEAD), Parent = root }))
 	frame({
 		Position = UDim2.fromOffset(0, HEAD),
 		Size = UDim2.new(1, 0, 0, 2),
 		BackgroundColor3 = COLORS.Line,
 		Parent = root,
 	})
-	local slab = frame({
-		Position = UDim2.fromOffset(-60, 0),
-		Size = UDim2.fromOffset(if compact then 236 else 356, HEAD),
-		BackgroundColor3 = COLORS.Accent,
-		ZIndex = 2,
-		Parent = root,
-	})
-	ArcadeKit.Slant(slab, 14, false, true, HEAD)
-	text({
-		Name = "Heading",
-		Position = UDim2.fromOffset(PAD, 0),
-		Size = UDim2.fromOffset(if compact then 140 else 240, HEAD),
-		FontFace = UiKit.ArcadeFont,
-		TextColor3 = UiKit.Colors.Ink,
-		TextScaled = false,
-		TextSize = if compact then 27 else 42,
-		Text = "GARAGE",
-		ZIndex = 4,
-		Parent = root,
-	})
+	ArcadeLook.Heading(root, PAD, HEAD, "GARAGE", COLORS.Accent)
 	local close = button({
 		Name = "Close",
 		AnchorPoint = Vector2.new(1, 0.5),
@@ -312,7 +293,7 @@ function GarageShop.Start()
 	local filterLayout = Instance.new("UIListLayout")
 	filterLayout.FillDirection = Enum.FillDirection.Horizontal
 	filterLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	filterLayout.Padding = UDim.new(0, if compact then 5 else 8)
+	filterLayout.Padding = UDim.new(0, 8)
 	filterLayout.Parent = filterRow
 
 	-- Side: upgrades, paint and specs scroll; TUNE and NITRO stay pinned under them.
@@ -320,9 +301,9 @@ function GarageShop.Start()
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, 0, 0, HEAD + 2),
 		Size = UDim2.new(0, SIDE, 1, -(HEAD + 2 + STRIP)),
-		BackgroundColor3 = COLORS.Pane,
 		Parent = root,
 	})
+	ArcadeLook.Pane(side)
 	frame({ Size = UDim2.new(0, 2, 1, 0), BackgroundColor3 = COLORS.Line, Parent = side })
 	local SIDE_BUTTON = if compact then 38 else 50
 	local INNER = SIDE - PAD * 2
@@ -399,9 +380,9 @@ function GarageShop.Start()
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.fromScale(0, 1),
 		Size = UDim2.new(1, 0, 0, STRIP),
-		BackgroundColor3 = COLORS.Panel,
 		Parent = root,
 	})
+	ArcadeLook.Pane(strip)
 	frame({ Size = UDim2.new(1, 0, 0, 2), BackgroundColor3 = COLORS.Line, Parent = strip })
 	local CARD = if compact then Vector2.new(144, 98) else Vector2.new(206, 168)
 	local listPane = Instance.new("ScrollingFrame")
@@ -428,48 +409,21 @@ function GarageShop.Start()
 		listPane.CanvasSize = UDim2.fromOffset(listLayout.AbsoluteContentSize.X / rootScale.Scale + 24, 0)
 	end)
 
-	-- Stage: the car under three workshop lamps.
+	-- Stage: the car on its turntable in the neon road, a pool of light behind it.
 	local stage = frame({
 		Position = UDim2.fromOffset(0, HEAD + 2),
 		Size = UDim2.new(1, -SIDE, 1, -(HEAD + 2 + STRIP)),
-		BackgroundColor3 = COLORS.Stage,
+		BackgroundTransparency = 1,
 		ClipsDescendants = true,
 		Parent = root,
 	})
-	local stageShade = Instance.new("UIGradient")
-	stageShade.Rotation = 90
-	stageShade.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(110, 110, 130)),
-		ColorSequenceKeypoint.new(0.62, Color3.fromRGB(255, 255, 255)),
-		ColorSequenceKeypoint.new(0.63, Color3.fromRGB(96, 94, 112)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(190, 188, 210)),
-	})
-	stageShade.Parent = stage
-	for i = 0, 2 do
-		local width = if compact then 110 else 210
-		local lamp = frame({
-			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.new(0.37 + i * 0.2, 0, 0, if compact then 10 else 22),
-			Size = UDim2.fromOffset(width, if compact then 4 else 7),
-			BackgroundColor3 = Color3.fromRGB(223, 249, 255),
-			Parent = stage,
-		})
-		local halo = frame({
-			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.fromScale(0.5, 1),
-			Size = UDim2.new(1, 0, 0, if compact then 26 else 60),
-			BackgroundColor3 = COLORS.Accent,
-			Parent = lamp,
-		})
-		local fade = Instance.new("UIGradient")
-		fade.Rotation = 90
-		fade.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.84),
-			NumberSequenceKeypoint.new(0.4, 0.95),
-			NumberSequenceKeypoint.new(1, 1),
-		})
-		fade.Parent = halo
-	end
+	local backlight = SpinArt.Image("Glow", {
+		Position = UDim2.fromScale(if compact then 0.56 else 0.6, 0.55),
+		Size = UDim2.fromScale(1.5, 1.5),
+		SizeConstraint = Enum.SizeConstraint.RelativeYY,
+		ImageTransparency = 0.45,
+		ZIndex = 0,
+	}, stage)
 	-- 3D preview, slowly orbiting while the garage is open.
 	local preview = Instance.new("ViewportFrame")
 	preview.Name = "Preview"
@@ -498,6 +452,7 @@ function GarageShop.Start()
 		ZIndex = 9,
 		Parent = stage,
 	})
+	UiKit.Corner(toast, 10)
 	local ownedCount = text({
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -PAD, 0, if compact then 22 else 44),
@@ -534,10 +489,6 @@ function GarageShop.Start()
 		ZIndex = 3,
 		Parent = preview,
 	})
-	local markEdge = Instance.new("UIStroke")
-	markEdge.Color = UiKit.Colors.Ink
-	markEdge.Thickness = 4
-	markEdge.Parent = mysteryMark
 	local previewModel: Model? = nil
 	local previewKey = ""
 	local previewRadius = 20
@@ -737,6 +688,7 @@ function GarageShop.Start()
 			BackgroundColor3 = COLORS.Row,
 			Parent = detail,
 		})
+		ArcadeLook.Tile(row, if compact then 9 else 12)
 		local inset = if compact then 8 else 12
 		local buyWidth = if compact then 84 else 110
 		text({
@@ -769,6 +721,7 @@ function GarageShop.Start()
 				BackgroundColor3 = COLORS.BarBack,
 				Parent = row,
 			})
+			ArcadeLook.Fill(pip, if compact then 9 else 12)
 			table.insert(pips, pip)
 		end
 		local buy = button({
@@ -858,6 +811,10 @@ function GarageShop.Start()
 	end
 
 	local function pulse(target: GuiObject)
+		if target:GetAttribute("GlassFace") then -- its own fill stays clear
+			ArcadeKit.Flash(target)
+			return
+		end
 		local grow = TweenService:Create(target, TweenInfo.new(0.08), { BackgroundTransparency = 0.5 })
 		grow.Completed:Connect(function()
 			TweenService:Create(target, TweenInfo.new(0.25), { BackgroundTransparency = 0 }):Play()
@@ -928,7 +885,8 @@ function GarageShop.Start()
 		mysteryMark.Visible = dark
 		turntableRing.Color = if car then COLORS.Accent else EXOTIC_COLOR
 		-- Backlit in the tier's colour, so a blacked-out car reads as a shape.
-		stage.BackgroundColor3 = if dark then EXOTIC_COLOR:Lerp(COLORS.Panel, 0.35) else COLORS.Stage
+		backlight.ImageColor3 = if dark then EXOTIC_COLOR else COLORS.Accent
+		backlight.ImageTransparency = if dark then 0 else 0.45
 		local key = if dark then MYSTERY .. id else id
 		if key == previewKey then
 			if car then
@@ -1073,7 +1031,7 @@ function GarageShop.Start()
 		chip.Text = ""
 		chip.Parent = filterRow
 		local box = frame({ Size = UDim2.fromScale(1, 1), BackgroundColor3 = COLORS.Row, Parent = chip })
-		ArcadeKit.Slant(box, 14, true, true, height)
+		ArcadeLook.Face(box, height)
 		local label = text({
 			Size = UDim2.fromScale(1, 1),
 			FontFace = UiKit.ArcadeFont,
@@ -1101,7 +1059,7 @@ function GarageShop.Start()
 		tag: TextLabel,
 		name: TextLabel,
 		pick: UIStroke,
-		base: Frame,
+		rim: ImageLabel,
 		thumb: ViewportFrame,
 		parts: { [BasePart]: Color3 }?,
 	}
@@ -1126,16 +1084,15 @@ function GarageShop.Start()
 		local card = button({
 			Size = UDim2.fromOffset(CARD.X, CARD.Y),
 			BackgroundColor3 = COLORS.Row,
+			BackgroundTransparency = 1, -- a tile, not a button's glass
 			Text = "",
 		})
 		local padding = card:FindFirstChildOfClass("UIPadding")
 		if padding then
 			padding:Destroy()
 		end
-		local shade = card:FindFirstChild("Shade")
-		if shade and shade:IsA("UIGradient") then
-			shade.Color = ColorSequence.new(Color3.new(1, 1, 1)) -- flat, so the car stands out
-		end
+		card.BackgroundTransparency = 0
+		local rim = ArcadeLook.Tile(card, if compact then 10 else 14, tint)
 		local pick = Instance.new("UIStroke")
 		pick.Name = "Pick"
 		pick.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
@@ -1173,19 +1130,12 @@ function GarageShop.Start()
 			Text = "",
 			Parent = card,
 		})
-		local base = frame({
-			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.fromScale(0, 1),
-			Size = UDim2.new(1, 0, 0, if compact then 4 else 5),
-			BackgroundColor3 = tint,
-			Parent = card,
-		})
 		card.Parent = listPane
 		card.Activated:Connect(function()
 			pickedId = key
 			render()
 		end)
-		return { card = card, tag = tag, name = name, pick = pick, base = base, thumb = thumb }
+		return { card = card, tag = tag, name = name, pick = pick, rim = rim, thumb = thumb }
 	end
 	local function paintThumb(entry: Card, paint: Color3?)
 		for part, factory in entry.parts or {} do
@@ -1225,7 +1175,10 @@ function GarageShop.Start()
 			camera.FieldOfView = 20
 			local far = math.max(size.Z, size.X) * (if compact then 2 else 1.85)
 			camera.CFrame = CFrame.lookAt(
-				box.Position + box.LookVector * far * 0.75 + box.RightVector * far * 0.62 + Vector3.new(0, far * 0.16, 0),
+				box.Position
+					+ box.LookVector * far * 0.75
+					+ box.RightVector * far * 0.62
+					+ Vector3.new(0, far * 0.16, 0),
 				box.Position
 			)
 			camera.Parent = entry.thumb
@@ -1324,8 +1277,11 @@ function GarageShop.Start()
 			entry.card.Visible = findCar(id) == nil and (filter == "ALL" or filter == EXOTIC_TAB)
 		end
 		for name, chip in filterChips do
-			chip.box.BackgroundColor3 = if name == filter then COLORS.Text else COLORS.Row
-			chip.label.TextColor3 = if name == filter then UiKit.Colors.Ink else chipColor(name)
+			chip.box.BackgroundColor3 = if name ~= filter
+				then Color3.fromRGB(46, 40, 92)
+				elseif #name > 1 then Color3.fromRGB(0, 150, 215)
+				else chipColor(name):Lerp(UiKit.Colors.Ink, 0.15)
+			chip.label.TextColor3 = if name == filter then COLORS.Text else chipColor(name)
 		end
 
 		-- A mystery car: its shape, no numbers, and where to look for it.
@@ -1404,7 +1360,10 @@ function GarageShop.Start()
 			return ` <font size="13" color="{color}">{if d > 0 then "+" else ""}{d}</font>`
 		end
 		setBar(speedFill, car.MaxSpeedMph / maxSpeed)
-		speedValue.Text = `{math.floor(car.MaxSpeedMph)}<font size="{if compact then 14 else 20}"> MPH </font>{delta(car.MaxSpeedMph, driving and driving.MaxSpeedMph)}`
+		speedValue.Text = `{math.floor(car.MaxSpeedMph)}<font size="{if compact then 14 else 20}"> MPH </font>{delta(
+			car.MaxSpeedMph,
+			driving and driving.MaxSpeedMph
+		)}`
 		setBar(accelFill, car.AccelMph / maxAccel)
 		accelValue.Text = `{math.floor(car.AccelMph)}{delta(car.AccelMph, driving and driving.AccelMph)}`
 		setBar(handlingFill, car.Handling / maxHandling)

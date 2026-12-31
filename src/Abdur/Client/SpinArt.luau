@@ -22,6 +22,12 @@ local IDS: { [string]: string } = {
 	BtnBase = "rbxassetid://127003173583689",
 	Rim = "rbxassetid://114989296275187",
 	Fx = "rbxassetid://84662942838578",
+	MIcons = "rbxassetid://128695106660036",
+	MTile = "rbxassetid://85096048203614",
+	MRim = "rbxassetid://90539019147564",
+	MTube = "rbxassetid://100092241382735",
+	MFill = "rbxassetid://92106074726850",
+	MKnob = "rbxassetid://127841870900126",
 	TunnelL = "rbxassetid://132563313791557",
 	TunnelR = "rbxassetid://122329074386527",
 	S_Spin = "rbxassetid://95511312285424",
@@ -68,20 +74,20 @@ local IDS: { [string]: string } = {
 }
 
 local ready: { [string]: boolean } = {} -- prizes whose big pictures have arrived
--- Fetches a prize's big pictures ahead of the win screen. Labels, not ids: a bare id reports Failure.
+-- Fetches a prize's big pictures ahead of the win screen, one at a time so no frame has to
+-- unpack all four. Labels, not ids: a bare id reports Failure.
 function SpinArt.Preload(kind: string, box: string?)
 	local name = if kind == "Key" then "Key" .. (box or "Standard") else kind
-	local list = {}
+	local got = 0
 	for k = 0, 3 do
 		local label = Instance.new("ImageLabel")
 		label.Image = IDS[`H{k}_{name}`]
-		list[k + 1] = label
+		ContentProvider:PreloadAsync({ label }, function(_, status)
+			got += if status == Enum.AssetFetchStatus.Success then 1 else 0
+		end)
+		task.wait(0.15)
 	end
-	local got = 0
-	ContentProvider:PreloadAsync(list, function(_, status)
-		got += if status == Enum.AssetFetchStatus.Success then 1 else 0
-	end)
-	ready[name] = got >= #list
+	ready[name] = got >= 4
 end
 
 -- Light textures, all in one picture: x, y, size.
@@ -131,6 +137,43 @@ function SpinArt.Plate(
 	node.ScaleType = Enum.ScaleType.Slice
 	node.SliceCenter = Rect.new(source.Y * 0.48, source.Y * 0.48, source.X - source.Y * 0.48, source.Y * 0.52)
 	node.SliceScale = height / source.Y
+	return node
+end
+
+-- A tile's glass ("MTile") or chrome edge ("MRim"): the same corners whatever its size.
+function SpinArt.Tile(name: string, corner: number, props: { [string]: any }, parent: Instance?): ImageLabel
+	local node = SpinArt.Image(name, props, parent)
+	node.ScaleType = Enum.ScaleType.Slice
+	node.SliceCenter = Rect.new(84, 84, 428, 428)
+	node.SliceScale = corner / 64
+	return node
+end
+
+-- Our rendered metal icons, all in one picture; `ImageColor3` tints the metal.
+local ICONS = {
+	"Badge",
+	"Smash",
+	"Gap",
+	"Gauge",
+	"Combo",
+	"Wheel",
+	"Air",
+	"Clock",
+	"Car",
+	"Cash",
+	"Sound",
+	"Screen",
+	"Keys",
+	"Lock",
+	"Trophy",
+	"Gift",
+}
+function SpinArt.Icon(kind: string, props: { [string]: any }, parent: Instance?): ImageLabel
+	local i = (table.find(ICONS, kind) or 2) - 1
+	local node = SpinArt.Image("MIcons", props, parent)
+	node.Name = "Icon"
+	node.ImageRectSize = Vector2.new(256, 256)
+	node.ImageRectOffset = Vector2.new(i % 4 * 256, i // 4 * 256)
 	return node
 end
 
@@ -236,11 +279,12 @@ end
 -- live pictures that rush past in true perspective. Returns an updater: seconds since the last
 -- frame, a running clock, road speed (1 = cruising) and whether a prize is shown: then the
 -- picture brightens and moves in, so that the light at the end sits right behind the prize.
-function SpinArt.Tunnel(parent: GuiObject): (number, number, number, boolean) -> ()
+-- `tints`: the arches' three colours; `dim`: how dark the shade over it is (0 = clear), for menus.
+function SpinArt.Tunnel(parent: GuiObject, tints: { Color3 }?, dim: number?): (number, number, number, boolean) -> ()
 	local CENTRE = UDim2.fromScale(0.5, 0.5113) -- where the road vanishes
 	local FOCAL = 19 / 36 -- the render's lens, in picture widths
 	local GAP, COUNT = 11, 12
-	local TINTS = { Color3.fromRGB(255, 40, 160), Color3.fromRGB(40, 190, 255), Color3.fromRGB(150, 70, 255) }
+	local TINTS = tints or { Color3.fromRGB(255, 40, 160), Color3.fromRGB(40, 190, 255), Color3.fromRGB(150, 70, 255) }
 	local world = Instance.new("Frame")
 	world.Name = "Tunnel"
 	world.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -250,10 +294,16 @@ function SpinArt.Tunnel(parent: GuiObject): (number, number, number, boolean) ->
 	for k, name in { "TunnelL", "TunnelR" } do -- two halves: one picture this wide would be shrunk
 		SpinArt.Image(name, { Position = UDim2.fromScale(k / 2 - 0.25, 0.5), Size = UDim2.new(0.5, 1, 1, 0) }, world)
 	end
-	local halo =
-		SpinArt.Image("Glow", { Position = CENTRE, ImageColor3 = Color3.fromRGB(255, 150, 235), ZIndex = 200 }, world)
-	local rays =
-		SpinArt.Image("Rays", { Position = CENTRE, ImageColor3 = Color3.fromRGB(255, 190, 240), ZIndex = 201 }, world)
+	local halo = SpinArt.Image("Glow", {
+		Position = CENTRE,
+		ImageColor3 = if tints then tints[1]:Lerp(WHITE, 0.4) else Color3.fromRGB(255, 150, 235),
+		ZIndex = 200,
+	}, world)
+	local rays = SpinArt.Image("Rays", {
+		Position = CENTRE,
+		ImageColor3 = if tints then tints[1]:Lerp(WHITE, 0.6) else Color3.fromRGB(255, 190, 240),
+		ZIndex = 201,
+	}, world)
 	type Arch = { z: number, glow: ImageLabel, core: ImageLabel }
 	local arches: { Arch } = {}
 	for i = 1, COUNT do
@@ -280,13 +330,14 @@ function SpinArt.Tunnel(parent: GuiObject): (number, number, number, boolean) ->
 		near += ((if prize then 1 else 0) - near) * math.min(1, dt * 4)
 		local wide = math.max(size.X, size.Y * 16 / 9) * (1.02 + 0.3 * near)
 		world.Position = UDim2.fromScale(0.5, 0.5 - 0.14 * near)
-		world.Size = UDim2.fromOffset(wide, wide * 9 / 16)
-		shade.BackgroundTransparency = 0.62 + 0.3 * near
+		-- Sizes are shares of the parent, not pixels, so a UIScale above it cannot shrink them twice.
+		world.Size = UDim2.fromScale(wide / math.max(size.X, 1), wide * 9 / 16 / math.max(size.Y, 1))
+		shade.BackgroundTransparency = if dim then 1 - dim else 0.62 + 0.3 * near
 		local low = Quality.Get().low
 		local pulse = 0.5 + 0.5 * math.sin(clock * 1.7)
-		local glow = wide * (0.2 + 0.02 * pulse + 0.05 * math.min(speed / 8, 1))
-		halo.Size = UDim2.fromOffset(glow, glow)
-		rays.Size = UDim2.fromOffset(wide * 0.5, wide * 0.5)
+		local glow = (0.2 + 0.02 * pulse + 0.05 * math.min(speed / 8, 1))
+		halo.Size = UDim2.fromScale(glow, glow * 16 / 9)
+		rays.Size = UDim2.fromScale(0.5, 0.5 * 16 / 9)
 		rays.Rotation = clock * 5 % 360
 		rays.ImageTransparency = 0.72 - 0.12 * pulse
 		rays.Visible = not low
@@ -296,8 +347,8 @@ function SpinArt.Tunnel(parent: GuiObject): (number, number, number, boolean) ->
 				arch.z += GAP * COUNT
 			end
 			local z = arch.z
-			local wideNow = 16 * FOCAL / z * wide
-			local box = UDim2.fromOffset(wideNow, wideNow)
+			local wideNow = 16 * FOCAL / z
+			local box = UDim2.fromScale(wideNow, wideNow * 16 / 9)
 			local clear = math.max(math.clamp((z - 85) / 45, 0, 1), math.clamp((5.5 - z) / 2.9, 0, 1))
 			local layer = 190 - math.floor(z)
 			arch.glow.Size, arch.core.Size = box, box

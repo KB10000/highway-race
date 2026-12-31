@@ -16,6 +16,7 @@ local Names = require(AbdurShared:WaitForChild("Names"))
 local PoliceMath = require(AbdurShared:WaitForChild("PoliceMath"))
 local ArcadeKit = require(script.Parent.ArcadeKit)
 local UiKit = require(script.Parent.UiKit)
+local ArcadeLook = require(script.Parent.ArcadeLook)
 
 local Colors = UiKit.Colors
 local TOGGLE_KEY = Enum.KeyCode.L
@@ -45,7 +46,7 @@ end
 local function words(props: { [string]: any }): TextLabel
 	props.TextScaled = false
 	props.Text = props.Text or ""
-	return UiKit.Text(props)
+	return ArcadeLook.Raise(UiKit.Text(props), props.FontFace == UiKit.ArcadeFont)
 end
 
 function LeaderPanel.Start()
@@ -73,14 +74,11 @@ function LeaderPanel.Start()
 	})
 	panel:SetAttribute("AbdurPolished", true) -- edge to edge, so no rim or rounded corners
 	UiKit.ExclusivePanel(panel)
-	frame({
-		Position = UDim2.fromOffset(-240, -240),
-		Size = UDim2.new(1, 480, 1, 480),
-		BackgroundColor3 = LOOK.Panel,
-		Active = true,
-		ZIndex = 0,
-		Parent = panel,
-	})
+	ArcadeLook.Scene(
+		panel,
+		{ Color3.fromRGB(255, 190, 40), Color3.fromRGB(46, 200, 255), Color3.fromRGB(255, 80, 150) },
+		0.62
+	)
 	local DESIGN = if compact then Vector2.new(900, 430) else Vector2.new(1360, 860)
 	local root = frame({ Name = "Root", BackgroundTransparency = 1, Parent = panel })
 	local rootScale = Instance.new("UIScale")
@@ -107,7 +105,7 @@ function LeaderPanel.Start()
 	local body = if compact then 18 else 26
 
 	-- Header
-	frame({ Size = UDim2.new(1, 0, 0, HEAD), BackgroundColor3 = LOOK.Pane, Parent = root })
+	ArcadeLook.Pane(frame({ Size = UDim2.new(1, 0, 0, HEAD), Parent = root }))
 	frame({
 		Position = UDim2.fromOffset(0, HEAD),
 		Size = UDim2.new(1, 0, 0, 2),
@@ -115,25 +113,7 @@ function LeaderPanel.Start()
 		ZIndex = 2,
 		Parent = root,
 	})
-	local slab = frame({
-		Position = UDim2.fromOffset(-60, 0),
-		Size = UDim2.fromOffset(if compact then 330 else 500, HEAD),
-		BackgroundColor3 = LOOK.Accent,
-		ZIndex = 2,
-		Parent = root,
-	})
-	ArcadeKit.Slant(slab, 14, false, true, HEAD)
-	words({
-		Name = "Heading",
-		Position = UDim2.fromOffset(PAD, 0),
-		Size = UDim2.fromOffset(if compact then 240 else 400, HEAD),
-		FontFace = UiKit.ArcadeFont,
-		TextColor3 = Colors.Ink,
-		TextSize = if compact then 27 else 42,
-		Text = "LEADERBOARD",
-		ZIndex = 4,
-		Parent = root,
-	})
+	ArcadeLook.Heading(root, PAD, HEAD, "LEADERBOARD", LOOK.Accent)
 	local close = UiKit.Button({
 		Name = "Close",
 		AnchorPoint = Vector2.new(1, 0.5),
@@ -152,9 +132,9 @@ function LeaderPanel.Start()
 		Name = "Choices",
 		Position = UDim2.fromOffset(0, HEAD + 2),
 		Size = UDim2.new(0, SIDE, 1, -(HEAD + 2)),
-		BackgroundColor3 = LOOK.Pane,
 		Parent = root,
 	})
+	ArcadeLook.Pane(side)
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, PAD), UDim.new(0, PAD)
 	pad.PaddingTop = UDim.new(0, if compact then 12 else 28)
@@ -187,7 +167,7 @@ function LeaderPanel.Start()
 	end
 	local function choice(name: string, label: string, on: () -> boolean, pick: () -> ())
 		slot += 1
-		local button = UiKit.Shortcut(name, label, "")
+		local button = UiKit.Shortcut(name, label, "", true)
 		button.Size = UDim2.new(1, 0, 0, if compact then 40 else 58)
 		button.TextSize = if compact then 18 else 24
 		button.LayoutOrder = slot
@@ -269,21 +249,22 @@ function LeaderPanel.Start()
 				BackgroundColor3 = if mine then LOOK.Mine else LOOK.Row,
 				Parent = list,
 			})
-			UiKit.Corner(row, 6)
-			local strip = frame({
-				Size = UDim2.new(0, 6, 1, 0),
-				BackgroundColor3 = medal or LOOK.Line,
-				Parent = row,
-			})
-			UiKit.Corner(strip, 3)
+			ArcadeLook.Tile(row, if compact then 10 else 14, medal or (if mine then LOOK.Accent else nil))
+			if medal then -- the first three stand on a cup
+				local cup = ArcadeLook.Icon("Trophy", row, ROW - 8)
+				cup.Position = UDim2.new(0, if compact then 32 else 48, 0.5, 0)
+				cup.ImageColor3 = medal
+			end
 			words({
 				Name = "Rank",
-				Position = UDim2.fromOffset(18, 0),
+				Position = UDim2.fromOffset(if compact then 10 else 16, 0),
 				Size = UDim2.new(0, if compact then 44 else 64, 1, 0),
 				FontFace = UiKit.ArcadeFont,
-				TextColor3 = medal or LOOK.Muted,
-				TextSize = body,
-				Text = `#{entry.Rank}`,
+				TextColor3 = if medal then Colors.Text else LOOK.Muted,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				TextSize = if medal then body * 0.8 else body,
+				ZIndex = 4,
+				Text = if medal then tostring(entry.Rank) else `#{entry.Rank}`,
 				Parent = row,
 			})
 			local face = Instance.new("ImageLabel")

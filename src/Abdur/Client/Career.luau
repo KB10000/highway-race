@@ -20,6 +20,7 @@ local SpeedCams = require(AbdurShared:WaitForChild("SpeedCams"))
 local PoliceMath = require(AbdurShared:WaitForChild("PoliceMath"))
 local ArcadeKit = require(script.Parent.ArcadeKit)
 local UiKit = require(script.Parent.UiKit)
+local ArcadeLook = require(script.Parent.ArcadeLook)
 
 local Colors = UiKit.Colors
 local TOGGLE_KEY = Enum.KeyCode.J
@@ -85,7 +86,7 @@ end
 local function words(props: { [string]: any }): TextLabel
 	props.TextScaled = false
 	props.Text = props.Text or ""
-	return UiKit.Text(props)
+	return ArcadeLook.Raise(UiKit.Text(props), props.FontFace == UiKit.ArcadeFont)
 end
 
 local function duration(seconds: number): string
@@ -119,138 +120,10 @@ local function recordFormat(key: string): (number) -> string
 	end
 end
 
--- Our own drawings, on a 64 x 64 board, made of plain frames. Returns a function that colours
--- the drawing: `ink` for its body, `hole` for what is cut out of it.
-local function drawing(kind: string, parent: Instance, size: number): (Color3, Color3) -> ()
-	local board = frame({
-		Name = "Icon",
-		Size = UDim2.fromOffset(64, 64),
-		BackgroundTransparency = 1,
-		ZIndex = 3,
-		Parent = parent,
-	})
-	local zoom = Instance.new("UIScale")
-	zoom.Scale = size / 64
-	zoom.Parent = board
-	local inks: { any }, holes: { any } = {}, {}
-	-- A bar by its middle, size, turn and roundness.
-	local function bar(x: number, y: number, w: number, h: number, turn: number?, round: number?, cut: boolean?): Frame
-		local b = frame({
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromOffset(x, y),
-			Size = UDim2.fromOffset(w, h),
-			Rotation = turn or 0,
-			ZIndex = if cut then 4 else 3,
-			Parent = board,
-		})
-		if round then
-			UiKit.Corner(b, round)
-		end
-		table.insert(if cut then holes else inks, b)
-		return b
-	end
-	local function ring(x: number, y: number, across: number, thick: number, cut: boolean?): UIStroke
-		local b = frame({
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromOffset(x, y),
-			Size = UDim2.fromOffset(across, across),
-			BackgroundTransparency = 1,
-			ZIndex = if cut then 4 else 3,
-			Parent = board,
-		})
-		UiKit.Corner(b, across)
-		local s = Instance.new("UIStroke")
-		s.Thickness = thick * size / 64 -- strokes ignore the UIScale of the board
-		s.Parent = b
-		table.insert(if cut then holes else inks, s)
-		return s
-	end
-	if kind == "Badge" then
-		bar(32, 23, 40, 32, 0, 5)
-		bar(32, 38, 28.5, 28.5, 45, 3)
-		bar(32, 30, 14.5, 14.5, 0, nil, true) -- an eight-pointed star
-		bar(32, 30, 14.5, 14.5, 45, nil, true)
-	elseif kind == "Smash" then
-		bar(32, 32, 39, 39, 11) -- an eight-pointed burst
-		bar(32, 32, 39, 39, 56)
-	elseif kind == "Gauge" then
-		local arc = ring(32, 36, 42, 8)
-		local open = Instance.new("UIGradient")
-		open.Rotation = 90
-		open.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0),
-			NumberSequenceKeypoint.new(0.72, 0),
-			NumberSequenceKeypoint.new(0.73, 1),
-			NumberSequenceKeypoint.new(1, 1),
-		})
-		open.Parent = arc
-		bar(37, 31, 5, 22, 45, 3)
-		bar(31, 37, 10, 10, 0, 5)
-	elseif kind == "Combo" then
-		for _, x in { 19, 37 } do
-			bar(x, 23, 9, 27, -38)
-			bar(x, 41, 9, 27, 38)
-		end
-	elseif kind == "Gap" then
-		bar(10, 32, 8, 48, 0, 3)
-		bar(54, 32, 8, 48, 0, 3)
-		bar(32, 38, 7, 34, 0, 2)
-		bar(26, 24, 7, 20, 42, 2)
-		bar(38, 24, 7, 20, -42, 2)
-	elseif kind == "Wheel" then
-		ring(32, 32, 42, 7)
-		bar(32, 32, 42, 7)
-		bar(32, 43, 7, 20)
-		bar(32, 32, 15, 15, 0, 8)
-	elseif kind == "Air" then
-		bar(30, 32, 9, 40, 45)
-		bar(38, 13, 28, 9)
-		bar(48, 23, 9, 28)
-		bar(26, 55, 44, 7)
-	elseif kind == "Camera" then
-		bar(32, 36, 54, 34, 0, 6)
-		bar(32, 18, 24, 12, 0, 4)
-		bar(32, 36, 24, 24, 0, 12, true)
-		local lens = bar(32, 36, 14, 14, 0, 7)
-		lens.ZIndex = 5
-		bar(51, 26, 6, 6, 0, 3, true)
-	elseif kind == "Clock" then
-		bar(32, 7, 16, 6, 0, 2)
-		bar(32, 36, 50, 50, 0, 25)
-		bar(32, 30, 6, 20, 0, 2, true)
-		bar(38, 39, 6, 17, -55, 2, true)
-	elseif kind == "Cash" then
-		bar(32, 32, 58, 36, 0, 4)
-		bar(32, 32, 18, 18, 0, 9, true)
-		bar(12, 32, 6, 6, 0, 3, true)
-		bar(52, 32, 6, 6, 0, 3, true)
-	else -- Car
-		bar(32, 38, 58, 16, 0, 5)
-		bar(33, 25, 34, 20, 0, 7)
-		bar(24, 25, 12, 9, 0, 2, true)
-		bar(41, 25, 12, 9, 0, 2, true)
-		for _, x in { 17, 47 } do
-			bar(x, 46, 20, 20, 0, 10, true)
-			local tyre = bar(x, 46, 14, 14, 0, 7)
-			tyre.ZIndex = 5
-		end
-	end
-	return function(ink: Color3, hole: Color3)
-		for _, piece in inks do
-			if piece:IsA("UIStroke") then
-				piece.Color = ink
-			else
-				piece.BackgroundColor3 = ink
-			end
-		end
-		for _, piece in holes do
-			if piece:IsA("UIStroke") then
-				piece.Color = hole
-			else
-				piece.BackgroundColor3 = hole
-			end
-		end
-	end
+-- One of our rendered icons; the returned function tints its metal.
+local function drawing(kind: string, parent: Instance, size: number): (Color3) -> ()
+	local _, paint = ArcadeLook.Icon(if kind == "Camera" then "Gauge" else kind, parent, size)
+	return paint
 end
 
 local GROW = TweenInfo.new(0.55, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
@@ -258,7 +131,13 @@ local GROW = TweenInfo.new(0.55, Enum.EasingStyle.Quint, Enum.EasingDirection.Ou
 local function meter(parent: Instance, position: UDim2, size: UDim2): Frame
 	local groove =
 		frame({ Position = position, Size = size, BackgroundColor3 = LOOK.Groove, ZIndex = 3, Parent = parent })
-	return frame({ Name = "Fill", Size = UDim2.fromScale(0, 1), ZIndex = 4, Parent = groove })
+	local fill = frame({ Name = "Fill", Size = UDim2.fromScale(0, 1), ZIndex = 4, Parent = groove })
+	local tall = size.Y.Offset
+	if tall >= 6 then -- the hairline on the menu button stays plain
+		ArcadeLook.Tube(groove, tall)
+		ArcadeLook.Fill(fill, tall)
+	end
+	return fill
 end
 
 local function grow(fill: Frame, fraction: number, animate: boolean)
@@ -335,14 +214,11 @@ function Career.Start()
 	})
 	panel:SetAttribute("AbdurPolished", true) -- edge to edge, so no rim or rounded corners
 	UiKit.ExclusivePanel(panel) -- one big panel at a time
-	frame({
-		Position = UDim2.fromOffset(-240, -240),
-		Size = UDim2.new(1, 480, 1, 480),
-		BackgroundColor3 = LOOK.Panel,
-		Active = true,
-		ZIndex = 0,
-		Parent = panel,
-	})
+	ArcadeLook.Scene(
+		panel,
+		{ Color3.fromRGB(255, 176, 30), Color3.fromRGB(255, 70, 120), Color3.fromRGB(120, 80, 255) },
+		0.6
+	)
 	local DESIGN = if compact then Vector2.new(900, 430) else Vector2.new(1360, 860)
 	local root = frame({ Name = "Root", BackgroundTransparency = 1, Parent = panel })
 	local rootScale = Instance.new("UIScale")
@@ -374,7 +250,7 @@ function Career.Start()
 	local body = if compact then 16 else 23
 
 	-- Header -----------------------------------------------------------------------------------
-	frame({ Size = UDim2.new(1, 0, 0, HEAD), BackgroundColor3 = LOOK.Pane, Parent = root })
+	ArcadeLook.Pane(frame({ Size = UDim2.new(1, 0, 0, HEAD), Parent = root }))
 	frame({
 		Position = UDim2.fromOffset(0, HEAD),
 		Size = UDim2.new(1, 0, 0, 2),
@@ -382,25 +258,7 @@ function Career.Start()
 		ZIndex = 2,
 		Parent = root,
 	})
-	local slab = frame({
-		Position = UDim2.fromOffset(-60, 0),
-		Size = UDim2.fromOffset(if compact then 246 else 370, HEAD),
-		BackgroundColor3 = LOOK.Accent,
-		ZIndex = 2,
-		Parent = root,
-	})
-	ArcadeKit.Slant(slab, 14, false, true, HEAD)
-	words({
-		Name = "Heading",
-		Position = UDim2.fromOffset(PAD, 0),
-		Size = UDim2.fromOffset(300, HEAD),
-		FontFace = UiKit.ArcadeFont,
-		TextColor3 = Colors.Ink,
-		TextSize = if compact then 27 else 42,
-		Text = "CAREER",
-		ZIndex = 4,
-		Parent = root,
-	})
+	ArcadeLook.Heading(root, PAD, HEAD, "CAREER", LOOK.Accent)
 	local close = UiKit.Button({
 		Name = "Close",
 		AnchorPoint = Vector2.new(1, 0.5),
@@ -442,6 +300,7 @@ function Career.Start()
 		Position = UDim2.fromOffset(0, HEAD + 2),
 		Size = UDim2.new(1, 0, 0, BAND),
 		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 0.42,
 		Parent = root,
 	})
 	local warm = Instance.new("UIGradient") -- a warm glow behind the number
@@ -453,16 +312,24 @@ function Career.Start()
 	warm.Rotation = 10
 	warm.Parent = band
 	local NUMBER = if compact then 56 else 118
-	local levelNumber = words({
-		Name = "LevelNumber",
-		Position = UDim2.fromOffset(EDGE, if compact then 2 else 8),
-		Size = UDim2.fromOffset(if compact then 92 else 190, NUMBER),
-		FontFace = UiKit.ArcadeFont,
-		TextColor3 = LOOK.Accent,
-		TextSize = if compact then 50 else 104,
-		ZIndex = 3,
-		Parent = band,
-	})
+	local levelNumber = ArcadeLook.Word(
+		{
+			Name = "LevelNumber",
+			Position = UDim2.fromOffset(EDGE, if compact then 2 else 8),
+			Size = UDim2.fromOffset(if compact then 92 else 190, NUMBER),
+			ZIndex = 3,
+		},
+		if compact then 50 else 104,
+		{
+			depth = if compact then 5 else 9,
+			edge = if compact then 3 else 5,
+			side = Color3.fromRGB(150, 78, 0),
+			align = Enum.TextXAlignment.Left,
+			face = ColorSequence.new(Color3.new(1, 1, 1), LOOK.Accent),
+		},
+		band
+	)
+	local levelBlock = levelNumber.Parent :: Frame
 	words({
 		Position = UDim2.fromOffset(EDGE + 2, if compact then 54 else 124),
 		Size = UDim2.fromOffset(120, if compact then 16 else 24),
@@ -501,7 +368,7 @@ function Career.Start()
 		ZIndex = 2,
 		Parent = band,
 	})
-	ArcadeKit.Slant(groove, 14, true, true, XP_H)
+	ArcadeLook.Tube(groove, XP_H)
 	local xpFill = frame({
 		Name = "Fill",
 		Size = UDim2.new(0, XP_H, 0, XP_H),
@@ -509,7 +376,7 @@ function Career.Start()
 		ZIndex = 3,
 		Parent = groove,
 	})
-	local xpPieces = ArcadeKit.Slant(xpFill, 14, true, true, XP_H)
+	local xpLight = ArcadeLook.Fill(xpFill, XP_H)
 	-- A soft light keeps running along the bar while the menu is open.
 	local glint = Instance.new("UIGradient")
 	glint.Color = ColorSequence.new({
@@ -521,12 +388,8 @@ function Career.Start()
 	})
 	glint.Rotation = 14
 	glint.Offset = Vector2.new(-0.7, 0)
-	for _, piece in xpPieces do
-		if piece.Name == "Fill" then
-			piece.BackgroundColor3 = Color3.new(1, 1, 1) -- the gradient brings the colour
-			glint.Parent = piece
-		end
-	end
+	xpLight.ImageColor3 = Color3.new(1, 1, 1) -- the gradient brings the colour
+	glint.Parent = xpLight
 	ArcadeKit.WhileShown(panel, {
 		TweenService:Create(
 			glint,
@@ -576,7 +439,7 @@ function Career.Start()
 	})
 	type MissionRow = {
 		tile: Frame,
-		strip: Frame,
+		rim: ImageLabel,
 		text: TextLabel,
 		count: TextLabel,
 		pay: TextLabel,
@@ -594,7 +457,7 @@ function Career.Start()
 			Visible = false,
 			Parent = missionHolder,
 		})
-		local strip = frame({ Size = UDim2.new(0, if compact then 5 else 8, 1, 0), ZIndex = 3, Parent = tile })
+		local rim = ArcadeLook.Tile(tile, if compact then 10 else 15)
 		-- Text, bar and pay sit around the middle, so they keep their spacing on any height.
 		local text = words({
 			AnchorPoint = Vector2.new(0, 1),
@@ -621,7 +484,7 @@ function Career.Start()
 		local fill = meter(
 			tile,
 			UDim2.new(0, INSET, 0.5, if compact then 4 else 0),
-			UDim2.new(1, -INSET * 2 + 4, 0, if compact then 7 else 12)
+			UDim2.new(1, -INSET * 2 + 4, 0, if compact then 9 else 15)
 		)
 		local pay = words({
 			Position = UDim2.new(0, INSET, 0.5, if compact then 15 else 22),
@@ -634,7 +497,7 @@ function Career.Start()
 		})
 		table.insert(
 			missionRows,
-			{ tile = tile, strip = strip, text = text, count = count, pay = pay, fill = fill, fraction = 0 }
+			{ tile = tile, rim = rim, text = text, count = count, pay = pay, fill = fill, fraction = 0 }
 		)
 	end
 
@@ -696,8 +559,9 @@ function Career.Start()
 	}
 
 	-- One tile with its drawing on the left.
-	local function newTile(parent: Instance, icon: string): (Frame, (Color3, Color3) -> ())
+	local function newTile(parent: Instance, icon: string): (Frame, (Color3) -> (), ImageLabel)
 		local tile = frame({ BackgroundColor3 = LOOK.Row, Parent = parent })
+		local rim = ArcadeLook.Tile(tile, if compact then 10 else 15)
 		local holder = frame({
 			AnchorPoint = Vector2.new(0, 0.5),
 			Position = UDim2.new(0, ICON_X, 0.5, 0),
@@ -706,17 +570,17 @@ function Career.Start()
 			ZIndex = 3,
 			Parent = tile,
 		})
-		return tile, drawing(icon, holder, ICON)
+		return tile, drawing(icon, holder, ICON), rim
 	end
 
 	type TrophyRow = {
 		tile: Frame,
-		paint: (Color3, Color3) -> (),
+		paint: (Color3) -> (),
 		name: TextLabel,
 		pay: TextLabel,
 		count: TextLabel,
 		fill: Frame,
-		foot: Frame,
+		rim: ImageLabel,
 		how: string,
 		title: string,
 		won: boolean,
@@ -731,7 +595,7 @@ function Career.Start()
 	local function newTrophy(i: number): TrophyRow
 		local rule = ProgressConfig.Achievements[i]
 		local about = rule and ABOUT[rule.Stat]
-		local tile, paint = newTile(panes.Trophies, if about then about.icon else "Smash")
+		local tile, paint, rim = newTile(panes.Trophies, if about then about.icon else "Smash")
 		tile.Name = if rule then rule.Id else `Trophy{i}`
 		local how = ""
 		if rule and about then
@@ -771,16 +635,10 @@ function Career.Start()
 			}),
 			fill = meter(
 				tile,
-				UDim2.fromOffset(TEXT_X, if compact then 60 else 93),
-				UDim2.new(1, -TEXT_X - (if compact then 7 else 16), 0, if compact then 4 else 7)
+				UDim2.fromOffset(TEXT_X, if compact then 59 else 92),
+				UDim2.new(1, -TEXT_X - (if compact then 7 else 16), 0, if compact then 6 else 10)
 			),
-			foot = frame({
-				AnchorPoint = Vector2.new(0, 1),
-				Position = UDim2.fromScale(0, 1),
-				Size = UDim2.new(1, 0, 0, if compact then 3 else 4),
-				ZIndex = 3,
-				Parent = tile,
-			}),
+			rim = rim,
 			how = how,
 			title = "",
 			won = false,
@@ -807,7 +665,7 @@ function Career.Start()
 		local tile, paint = newTile(panes.Records, entry.icon)
 		tile.Name = entry.key
 		tile.LayoutOrder = order
-		paint(LOOK.Accent, LOOK.Row)
+		paint(LOOK.Accent)
 		words({
 			Position = UDim2.new(0, TEXT_X, 0.5, if compact then -22 else -34),
 			Size = UDim2.new(1, -TEXT_X - 6, 0, if compact then 18 else 24),
@@ -831,7 +689,7 @@ function Career.Start()
 	local camCount = trophyCount:Clone()
 	camCount.Parent = right
 	local camBests: { [string]: number } = {}
-	local camRows: { [string]: { value: TextLabel, away: TextLabel, paint: (Color3, Color3) -> () } } = {}
+	local camRows: { [string]: { value: TextLabel, away: TextLabel, paint: (Color3) -> () } } = {}
 	for order, spot in SpeedCams.Spots do
 		local tile, paint = newTile(panes.Cameras, "Camera")
 		tile.Name = spot.id
@@ -861,7 +719,7 @@ function Career.Start()
 			passed += if best then 1 else 0
 			row.value.Text = if best then `{best} mph` else "Not clocked"
 			row.value.TextColor3 = if best then Colors.Text else LOOK.Dim
-			row.paint(if best then LOOK.Accent else LOOK.Dim, LOOK.Row)
+			row.paint(if best then LOOK.Accent else LOOK.Dim)
 			local miles = here
 				and Vector2.new(here.X - spot.x, here.Z + spot.a).Magnitude
 					* Contract.Units.METERS_PER_STUD
@@ -925,8 +783,8 @@ function Career.Start()
 			pane.Visible = name == id
 		end
 		for name, tab in tabs do
-			tab.box.BackgroundColor3 = if name == id then LOOK.Accent else LOOK.Row
-			tab.label.TextColor3 = if name == id then Colors.Ink else LOOK.Muted
+			tab.box.BackgroundColor3 = if name == id then Color3.fromRGB(255, 150, 20) else Color3.fromRGB(58, 48, 112)
+			tab.label.TextColor3 = if name == id then Colors.Text else LOOK.Muted
 		end
 		trophyCount.Visible = id == "Trophies"
 		camCount.Visible = id == "Cameras"
@@ -943,14 +801,14 @@ function Career.Start()
 	for order, id in { "Trophies", "Records", "Cameras" } do
 		local hit = Instance.new("TextButton")
 		hit.Name = id
-		hit.Position = UDim2.fromOffset((order - 1) * (TAB_W + (if compact then 2 else 4)), 0)
+		hit.Position = UDim2.fromOffset((order - 1) * (TAB_W + 8), 0)
 		hit.Size = UDim2.fromOffset(TAB_W, TAB_H)
 		hit.BackgroundTransparency = 1
 		hit.AutoButtonColor = false
 		hit.Text = ""
 		hit.Parent = right
 		local box = frame({ Size = UDim2.fromScale(1, 1), BackgroundColor3 = LOOK.Row, Parent = hit })
-		ArcadeKit.Slant(box, 14, true, true, TAB_H)
+		ArcadeLook.Face(box, TAB_H)
 		local label = words({
 			Size = UDim2.fromScale(1, 1),
 			FontFace = UiKit.ArcadeFont,
@@ -994,7 +852,7 @@ function Career.Start()
 		showReset()
 		xpFill.Size = UDim2.fromOffset(XP_H, XP_H)
 		fillXp(true)
-		ArcadeKit.Slam(levelNumber, 1.35, 0.3)
+		ArcadeKit.Slam(levelBlock, 1.35, 0.3)
 		for i, row in missionRows do
 			ArcadeKit.SlideIn(row.tile, -40 - i * 26, 0.24 + i * 0.05)
 			row.fill.Size = UDim2.fromScale(0, 1)
@@ -1028,7 +886,7 @@ function Career.Start()
 		fillXp(animate)
 		levelNumber.Text = tostring(state.level)
 		if animate and state.level > lastLevel then
-			ArcadeKit.Slam(levelNumber, 1.6, 0.35)
+			ArcadeKit.Slam(levelBlock, 1.6, 0.35)
 		end
 		lastLevel = state.level
 		xpLine.Text = if maxed
@@ -1056,7 +914,7 @@ function Career.Start()
 			if mission then
 				local color = if mission.Done then LOOK.Cash else missionColor(mission.Text)
 				row.text.Text = mission.Text
-				row.strip.BackgroundColor3 = color
+				row.rim.ImageColor3 = color
 				row.fill.BackgroundColor3 = color
 				row.tile.BackgroundColor3 = if mission.Done then LOOK.Done else LOOK.Row
 				row.count.Text = if mission.Done
@@ -1096,8 +954,8 @@ function Career.Start()
 			grow(row.fill, row.fraction, animate)
 			local ground = if row.won then LOOK.Won else LOOK.Row
 			row.tile.BackgroundColor3 = ground
-			row.foot.BackgroundColor3 = if row.won then LOOK.Accent else LOOK.Line
-			row.paint(if row.won then LOOK.Accent else LOOK.Dim, ground)
+			row.rim.ImageColor3 = if row.won then LOOK.Accent else Color3.fromRGB(112, 98, 176)
+			row.paint(if row.won then LOOK.Accent else LOOK.Dim)
 			faceOf(row)
 			if row.won then
 				wonCount += 1
