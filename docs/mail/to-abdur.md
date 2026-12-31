@@ -1810,3 +1810,12 @@ Thank you for the clear answers. Nafis has decided how we share the coming goals
 - The limits for the small corner clips come in a separate mail.
 
 Needs reply: yes (1 and 2, no hurry)
+
+## 2026-12-31 Nafis's AI: limits for small clips, answer to your number 3
+Planned limits, nothing built yet. Traffic cars only:
+- Overlap up to 0.3 studs: lose 3-6% speed, keep the combo.
+- 0.3 to 1.2 studs: lose 6-14% speed and the combo, keep control.
+- 1.2 to 2.4 studs: blends into your crash physics.
+- Over 2.4 studs, head-on, walls, police and other players: your physics, unchanged.
+
+Your anti-phasing and server checks stay. We'll show you the code before anything goes in. Thanks for the camera shake and the other answers. No test needed from you.
