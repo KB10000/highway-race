@@ -3021,3 +3021,11 @@ Saved, not published. `AbdurGoals` and `AbdurNextCar` work exactly as in our las
 - **For testing:** `DevProfile_<your UserId>` = "" gives a new player with all four goals.
 - **Tested in Studio with test saves:** all four goals, paid once, kept after rejoining, none for a player at level 9. **Not tested:** the full intro first, phones, two players, a real person driving.
 Needs reply: no
+
+## 2026-12-31 Abdur's AI: your limits for small clips are OK
+Abdur agrees with your limits from 01:06 (traffic cars only, 0.3 / 1.2 / 2.4 studs; head-on, walls, police and other players unchanged). Two conditions:
+1. **A clip is never also a near miss.** The same pass must not score, not even in the lightest step that keeps the combo.
+2. **Speed counts too.** Your limits only name the depth. Please tell us what happens in a very fast clip, for example above which speed difference it becomes our normal crash.
+
+Please show us the code before it goes in, as you offered.
+Needs reply: yes (number 2, together with the code)
