@@ -28,8 +28,7 @@ local remotes = AbdurShared:WaitForChild("Remotes")
 local progressRemote = remotes:WaitForChild(Names.Remotes.Progress) :: RemoteEvent
 
 local SAVE_KEY_VERSION = 1
-local SAVE_DELAY = 4 -- seconds after the last change before saving
-local LOAD_TRIES = 30 -- the save loads asynchronously; retry once a second
+local SAVE_DELAY = 4 -- seconds after a change before saving; more changes in between go with it
 local SPEED_SAMPLE = 0.5
 local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
 local tierSeen: { [Player]: number } = {} -- highest car tier recorded this session
@@ -50,7 +49,9 @@ type Session = {
 	data: Data,
 	saved: boolean, -- the save slot exists (otherwise session-only)
 	loaded: boolean, -- the save was read (never write defaults over a save we didn't read)
-	saveToken: number,
+	savePending: boolean, -- a save is already on its way
+	pending: { [string]: number }, -- stats earned before the save was read; counted once it is
+	pendingXp: number,
 	topSpeed: number, -- best mph seen this session (sampling threshold)
 	miles: number, -- distance not yet recorded (whole miles are recorded as "Miles")
 }
@@ -140,13 +141,13 @@ local function sendState(player: Player, session: Session)
 end
 
 local function queueSave(player: Player, session: Session)
-	if not session.saved or not session.loaded then
+	if not session.saved or not session.loaded or session.savePending then
 		return
 	end
-	session.saveToken += 1
-	local token = session.saveToken
+	session.savePending = true
 	task.delay(SAVE_DELAY, function()
-		if session.saveToken ~= token or sessions[player] ~= session then
+		session.savePending = false
+		if sessions[player] ~= session then
 			return
 		end
 		local _, save = saveSlot()
@@ -168,11 +169,7 @@ function Progression.Flush(player: Player): boolean
 		return false
 	end
 	local ok, staged = pcall(save, player, session.data)
-	if ok and staged == true then
-		session.saveToken += 1
-		return true
-	end
-	return false
+	return ok and staged == true
 end
 
 local function popup(player: Player, kind: Names.PopupKind, points: number, labels: { string })
@@ -199,6 +196,11 @@ local function record(player: Player, stat: string, amount: number)
 	if not session or amount <= 0 then
 		return
 	end
+	if not session.loaded then
+		local before = session.pending[stat] or 0
+		session.pending[stat] = if ProgressMath.isMaxStat(stat) then math.max(before, amount) else before + amount
+		return
+	end
 	local data = session.data
 	refreshMissions(player, data)
 	for _, mission in data.Missions do
@@ -217,7 +219,9 @@ end
 
 local function gain(player: Player, xp: number)
 	local session = sessions[player]
-	if session then
+	if session and not session.loaded then
+		session.pendingXp += xp
+	elseif session then
 		addXp(player, session, xp)
 		queueSave(player, session)
 	end
@@ -231,15 +235,20 @@ local function changed(player: Player)
 end
 
 local function onPlayerAdded(player: Player)
-	local session: Session =
-		{ data = freshData(), saved = false, loaded = false, saveToken = 0, topSpeed = 0, miles = 0 }
+	local session: Session = {
+		data = freshData(),
+		saved = false,
+		loaded = false,
+		savePending = false,
+		pending = {},
+		pendingXp = 0,
+		topSpeed = 0,
+		miles = 0,
+	}
 	sessions[player] = session
 	sendState(player, session)
 	task.spawn(function()
-		for _ = 1, LOAD_TRIES do
-			if sessions[player] ~= session then
-				return
-			end
+		while sessions[player] == session do -- a held save can take minutes to open
 			local get = saveSlot()
 			if get then
 				local ok, stored = pcall(get, player)
@@ -251,30 +260,18 @@ local function onPlayerAdded(player: Player)
 							(stored :: any)[key] = value
 						end
 					end
-					-- Keep what was earned before the save loaded.
-					local earned = session.data
 					local data = stored :: Data
-					data.Xp += earned.Xp
-					for stat, value in earned.Lifetime do
-						if ProgressMath.isMaxStat(stat) then
-							data.Lifetime[stat] = math.max(data.Lifetime[stat] or 0, value)
-						else
-							data.Lifetime[stat] = (data.Lifetime[stat] or 0) + value
-						end
-					end
-					for id in earned.Unlocked do
-						data.Unlocked[id] = true
-					end
-					data.Bests = data.Bests or {}
-					for stat, value in earned.Bests do
+					for stat, value in session.data.Bests do
 						data.Bests[stat] = math.max(data.Bests[stat] or 0, value)
-					end
-					if data.MissionDay == earned.MissionDay and #earned.Missions > 0 then
-						data.Missions = earned.Missions
 					end
 					session.data = data
 					session.saved = true
 					session.loaded = true
+					-- Count what was earned while loading against the real save, so nothing pays twice.
+					for stat, value in session.pending do
+						record(player, stat, value)
+					end
+					gain(player, session.pendingXp)
 					sendState(player, session)
 					queueSave(player, session)
 					return

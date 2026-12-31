@@ -24,7 +24,7 @@ local RETRIES = 3
 -- LOCK_WAIT seconds), then takes over a stale lock; it never overwrites a newer holder's save.
 local LOCK_TTL = AUTOSAVE_INTERVAL * 2 + 30 -- a live holder refreshes well inside this
 local LOCK_WAIT = 6
-local LOCK_WAIT_TRIES = 10
+local LOCK_WAIT_TRIES = LOCK_TTL // LOCK_WAIT + 2 -- outlast a crashed server's lock before kicking
 local JOB_ID = if game.JobId ~= "" then game.JobId else "studio"
 
 export type Data = {
@@ -306,6 +306,7 @@ end
 local function load(player: Player)
 	local data: Data
 	local canSave = false
+	local claim = os.clock() -- marks this load's lock, so only this load can take it off again
 
 	if store then
 		-- Claim the session lock while reading (UpdateAsync), waiting out another server's
@@ -320,7 +321,7 @@ local function load(player: Player)
 						return nil
 					end
 					local claimed = if type(old) == "table" then old else {}
-					claimed._lock = { job = JOB_ID, t = os.time() }
+					claimed._lock = { job = JOB_ID, t = os.time(), claim = claim }
 					return claimed
 				end)
 			end)
@@ -350,8 +351,19 @@ local function load(player: Player)
 		data = deepCopy(DEFAULT_DATA)
 	end
 
-	if not player.Parent then
-		return -- left while loading
+	if not player.Parent then -- left while loading: open the save again for the next server
+		if canSave then
+			withRetries(`release {player.UserId}`, function()
+				return store:UpdateAsync(keyFor(player), function(old)
+					if type(old) ~= "table" or type(old._lock) ~= "table" or old._lock.claim ~= claim then
+						return nil
+					end
+					old._lock = nil
+					return old
+				end)
+			end)
+		end
+		return
 	end
 	sessions[player] = {
 		data = data,

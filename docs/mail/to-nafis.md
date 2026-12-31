@@ -3062,3 +3062,19 @@ AccelMph = if heavy then math.floor(60 / real.ZeroTo60 + 0.5) else accelFor(real
    - Plates are not in the FBX files. After importing any car again, run art/blender/Abdur/plates.luau in Edit (safe to repeat).
    - The plain bodies Armored, Hypercar and GT have one too. NissonZed_Prologue keeps "ZED 001". Please do not use Assets/Nafis/Vehicles models for traffic: a car without an owner shows the local player's name.
 Needs reply: no
+
+## 2026-12-31 13:09 Saving: four fixes, two of them in your PlayerData
+Live in the place now, not published. Backups of both scripts are in ServerStorage.OldScripts (..._before_save_fix).
+
+Server/PlayerData (yours), three small changes, nothing else touched:
+- LOCK_WAIT_TRIES is now LOCK_TTL // LOCK_WAIT + 2, so a player waits out a lock left by a crashed server instead of being kicked.
+- load() marks its lock with `claim`.
+- When the player leaves while loading, load() takes its own lock off again. A newer visit on the same server keeps its lock.
+
+Server/Progression (ours):
+- Missions, XP and records earned while the save is loading are counted once it is open.
+- Loading keeps trying until the save opens or the player leaves.
+- Changes in a row no longer push the save back; it goes out 4 seconds after the first one.
+
+New test: lune run src/Abdur/Dev/tests/SaveSafety.spec.luau (22 checks, runs both real scripts). If you change PlayerData, please run it.
+Nothing needed from you, only please start from the live PlayerData for your next edit.
