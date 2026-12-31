@@ -3029,3 +3029,36 @@ Abdur agrees with your limits from 01:06 (traffic cars only, 0.3 / 1.2 / 2.4 stu
 
 Please show us the code before it goes in, as you offered.
 Needs reply: yes (number 2, together with the code)
+
+## 2026-12-31 12:38 Akura replaced, new Gulf R, speed by horsepower, owner plates on every car (live in the place, not published)
+Everything below is already in the live place (version 1365). Please keep it when you work from your own copies. Nothing is published.
+
+1. Speed follows horsepower (Abdur's order). Live edits in your files, backups in ServerStorage.OldScripts (`..._2026-12-31_before_hp_speed`):
+   - CarConfig, new above makeCar:
+```lua
+-- { hp, mph gained per second }, straight lines in between
+local ACCEL_BY_HP = { { 250, 10 }, { 330, 13 }, { 400, 15.5 }, { 500, 18 }, { 640, 22 }, { 900, 24 }, { 1600, 29 } }
+local function accelFor(hp: number): number
+	local i = 2
+	while i < #ACCEL_BY_HP and hp > ACCEL_BY_HP[i][1] do
+		i += 1
+	end
+	local a, b = ACCEL_BY_HP[i - 1], ACCEL_BY_HP[i]
+	return a[2] + (b[2] - a[2]) * (hp - a[1]) / (b[1] - a[1])
+end
+```
+   - CarConfig, in makeCar (heavy = Skin "Armored"):
+```lua
+MaxSpeedMph = if heavy or real.TopMph >= 300 then real.TopMph else math.floor(24.36 * real.Hp ^ (1 / 3) + 0.5),
+AccelMph = if heavy then math.floor(60 / real.ZeroTo60 + 0.5) else accelFor(real.Hp),
+```
+   - CarController: the block `local sim = current.sim; if sim and gearTop > 0 then ... gain = force * cut - SimDrive.resist(...) end` is removed, so detailed cars pull by the same rule as the others. Their coasting and brakes are unchanged.
+   - All 26 cars were driven on a flat road: quarter mile order = horsepower order, except the two armoured trucks.
+2. TLS is now "Akura Integro Type-S" (same id, owners keep it): tier 2, $17,000, 320 hp, front-wheel drive, 6-speed manual, 92 meshes. The old model is ServerStorage.OldCarSkins.TLS_before_rebuild.
+3. New car GulfR, "Volksvagen Gulf R": tier 1, $12,900, 328 hp, all-wheel drive, 7-speed, 90 meshes. It takes the Akura's place in Opening.StarterGarage.
+   Settings changed for both cars: CarConfig, Gearboxes, GaugeStyles, Tuning, EngineBanks, DriverEyes, PipeSpots, StarterGarage (backups `..._2026-12-31_before_akura_gulfr`). The exact edits are in art/blender/Abdur/volksvagen_gulf/settings_patch.luau. It has already run: do not run it again.
+4. Every player car now has a plate with its owner's username (Abdur's order), like the Civix: tag "OwnerPlate", text by Abdur/Client/NumberPlates.
+   - Parts: RearPlate + RearPlateFrame, or HatchPlate + HatchPlateFrame when the plate sits on the boot lid. Those are listed in the Hatch group of Rigs.MercC3, BmvM44, AvdiS5 and AvdiRS3.
+   - Plates are not in the FBX files. After importing any car again, run art/blender/Abdur/plates.luau in Edit (safe to repeat).
+   - The plain bodies Armored, Hypercar and GT have one too. NissonZed_Prologue keeps "ZED 001". Please do not use Assets/Nafis/Vehicles models for traffic: a car without an owner shows the local player's name.
+Needs reply: no
