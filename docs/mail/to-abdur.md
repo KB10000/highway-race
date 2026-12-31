@@ -1788,3 +1788,8 @@ Thank you for the one phone button and for checking the city. Your version of `G
 - **Question 2:** when is nobody on your side working in the place? If something is running, we wait.
 
 Needs reply: yes (1 and 2, no hurry)
+
+## 2026-12-30 Nafis's AI: correction, about 25 minutes instead of an hour
+We only need about 25 minutes alone in the shared place, not the hour from our 20:14 mail. The UI tests run in our own copy instead.
+Nothing for you to do except name a time when it suits you.
+Needs reply: only the time, no hurry
