@@ -69,6 +69,23 @@ exitButton.Activated:Connect(function()
 	end
 end)
 
+-- The owner of an armoured SUV can take somebody off its roof gun.
+local gunnerButton = exitButton:Clone()
+gunnerButton.Position = UDim2.new(1, -16, 0, 164)
+gunnerButton.Size = UDim2.fromOffset(136, 32)
+gunnerButton.TextSize = 12
+gunnerButton.Text = "REMOVE GUNNER"
+gunnerButton.Parent = gui
+gunnerButton.Activated:Connect(function()
+	remote:FireServer("RemoveGunner")
+end)
+local function strangerOnGun(): boolean
+	local car = Contract.GetPlayerCar(player)
+	local gunner = car and car:FindFirstChild("GunnerSeat")
+	local occupant = gunner and gunner:IsA("Seat") and gunner.Occupant
+	return occupant ~= nil and occupant ~= false and occupant.Parent ~= player.Character
+end
+
 -- "Get in" prompt on the driver side of your own parked car.
 local prompt: ProximityPrompt? = nil
 local function updatePrompt()
@@ -119,33 +136,17 @@ local function freeSeats(car: Model): number
 	end
 	return n
 end
--- "Man the gun" (Q) on a friend's armoured SUV with an empty roof gun (Server/PlayerCars "Gun":
--- friends of the owner only). Up there you aim and fire; the driver can't until you get off.
+-- "Man the gun" (Q) on somebody's armoured SUV with an empty roof gun (Server/PlayerCars "Gun":
+-- anyone the owner has not taken off it). Up there you aim and fire; the driver can't until you get off.
 local gunPrompts: { [Model]: ProximityPrompt } = {}
-local friendCache: { [number]: boolean } = {}
-local function isFriend(userId: number): boolean
-	local cached = friendCache[userId]
-	if cached == nil then
-		friendCache[userId] = false -- until the check comes back
-		task.spawn(function()
-			local ok, yes = pcall(function()
-				return player:IsFriendsWith(userId)
-			end)
-			friendCache[userId] = ok and yes == true
-		end)
-		return false
-	end
-	return cached
-end
 updateGunPrompts = function(onFoot: boolean, mine: Model?)
 	local seen: { [Model]: boolean } = {}
 	for _, car in CollectionService:GetTagged(Contract.Tags.PlayerCar) do
 		local gunner = car:IsA("Model") and car ~= mine and car:FindFirstChild("GunnerSeat")
 		if gunner and gunner:IsA("Seat") and not gunner.Occupant and onFoot and car.PrimaryPart then
-			local ownerId = tonumber(car:GetAttribute(Contract.Attributes.OwnerUserId)) or 0
 			local speed = tonumber(car:GetAttribute(Contract.Attributes.Speed)) or 0
 			if
-				isFriend(ownerId)
+				not car:GetAttribute(`NoGun_{player.UserId}`)
 				and Contract.Units.StudsPerSecondToMph(speed) <= EXIT_MAX_MPH
 				and not car:GetAttribute(Contract.Attributes.Wrecked)
 			then
@@ -351,6 +352,7 @@ task.spawn(function()
 		updatePrompt()
 		updateRidePrompts()
 		exitButton.Visible = UserInputService.TouchEnabled and (drivingSlowly() or riding())
+		gunnerButton.Visible = strangerOnGun()
 		updateSummon()
 	end
 end)

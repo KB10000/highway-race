@@ -550,30 +550,6 @@ local function spawnCar(player: Player)
 			weld.Part0 = body
 			weld.Part1 = gunner
 			weld.Parent = gunner
-			-- Only the owner or the owner's friends may man the gun (docs/turret-security):
-			-- anyone else who ends up in the seat is stood straight back up.
-			local owner = player
-			gunner:GetPropertyChangedSignal("Occupant"):Connect(function()
-				local occupant = gunner.Occupant
-				local rider = occupant and Players:GetPlayerFromCharacter(occupant.Parent)
-				if not occupant or rider == owner then
-					return
-				end
-				local allowed = false
-				if rider then
-					local ok, isFriend = pcall(function()
-						return rider:IsFriendsWith(owner.UserId)
-					end)
-					allowed = ok and isFriend == true
-				end
-				if not allowed and gunner.Occupant == occupant then
-					occupant.Sit = false
-					local seatWeld = gunner:FindFirstChild("SeatWeld")
-					if seatWeld then
-						seatWeld:Destroy()
-					end
-				end
-			end)
 			car:SetAttribute("HasTurret", true)
 		end
 	end
@@ -878,7 +854,8 @@ doorRemote.OnServerEvent:Connect(function(player: Player, action: any, target: a
 		return
 	end
 	if action == "Gun" then
-		-- Man the armoured SUV's roof gun: the owner's friends only (docs/turret-security).
+		-- Man the armoured SUV's roof gun while it stands still: anyone (Abdur 2026-12-31), but not
+		-- somebody the owner took off it ("RemoveGunner").
 		-- While someone is up there only they can fire; the driver fires when it's empty.
 		local now = os.clock()
 		if now - (lastDoor[player] or 0) < 0.5 or not isPlayerCar(target) then
@@ -901,10 +878,8 @@ doorRemote.OnServerEvent:Connect(function(player: Player, action: any, target: a
 		if ((root :: BasePart).Position - body.Position).Magnitude > ENTER_REACH + 4 then
 			return
 		end
-		local ok, isFriend = pcall(function()
-			return player:IsFriendsWith(owner.UserId)
-		end)
-		if not (ok and isFriend) then
+		local speed = tonumber(car:GetAttribute(Contract.Attributes.Speed)) or 0
+		if car:GetAttribute(`NoGun_{player.UserId}`) or Contract.Units.StudsPerSecondToMph(speed) > EXIT_MAX_MPH then
 			return
 		end
 		gunner.Disabled = false
@@ -927,6 +902,17 @@ doorRemote.OnServerEvent:Connect(function(player: Player, action: any, target: a
 				gunner.Disabled = true
 			end
 		end)
+		return
+	end
+	if action == "RemoveGunner" then
+		local car = cars[player]
+		local gunner = car and car:FindFirstChild("GunnerSeat")
+		local humanoid = gunner and gunner:IsA("Seat") and gunner.Occupant
+		local rider = humanoid and Players:GetPlayerFromCharacter(humanoid.Parent)
+		if car and rider and rider ~= player then
+			car:SetAttribute(`NoGun_{rider.UserId}`, true) -- not back on this car's gun
+			dropPassenger(rider, car)
+		end
 		return
 	end
 	if action == "Exit" then

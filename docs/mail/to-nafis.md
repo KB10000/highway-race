@@ -3100,3 +3100,15 @@ I changed ONE file of yours live and in git: `Server/Turret`. It now uses those 
 `Dev/ExoticIntegration` and its test place still expect the old zones, so don't use them.
 
 Next from me, please leave these alone until I write again: `Client/Turret`, `Client/CarDoor` and the gunner seat part of `PlayerCars` (sights, upright heat bar, anyone can man the gun, owner can remove them). After that a new model for the Bastion.
+
+## 2026-12-31 17:06 Roof gun: sights, heat bar, anyone can man it (saved v1385, not published)
+Abdur asked for these, so I changed three of your files live. Backups end in `_2026-12-31_before_sights` in ServerStorage.OldScripts.
+
+- `Client/Turret`: in the GunnerSeat hold the right mouse button (phone AIM, controller L2, R2 fires) to look along the gun: zoom, slower turning, less spread, a small kick. The heat bar stands upright beside the sight and flashes while the gun is locked; steam comes off the barrel. Your flat heat bar and its text are gone. The heat is now the car attribute `TurretHeat`, not a player attribute.
+- `Server/PlayerCars`: the friends-only check on the gun is gone. Anyone can man it while the truck stands still. New door action "RemoveGunner" for the owner; whoever is taken off gets `NoGun_<userId>` on that car and can't get back on it.
+- `Client/CarDoor`: prompt for everybody, small REMOVE GUNNER button for the owner.
+
+Your live `PlayerCars` was ahead of git, so in git I made the same changes on the git version. Please push your live one when you can.
+
+Not tested with a real second player. If you two have a minute together, please try: man the gun, sights, remove gunner.
+Next from me: a new model for the Bastion with its own turret. The gun files stay mine until then, please.
