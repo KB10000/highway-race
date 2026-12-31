@@ -22,6 +22,7 @@ local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local WheelMath = require(AbdurShared:WaitForChild("WheelMath"))
 local Quality = require(AbdurShared:WaitForChild("Quality"))
 local UiKit = require(script.Parent:WaitForChild("UiKit"))
+local ArcadeLook = require(script.Parent:WaitForChild("ArcadeLook"))
 
 local remote = AbdurShared:WaitForChild("Remotes"):WaitForChild("Abdur_DailyWheel", 60) :: RemoteFunction?
 if not remote then
@@ -35,9 +36,10 @@ local BLACK = Color3.new(0, 0, 0)
 local SLICES = WheelMath.SLICES
 local STEP = 360 / SLICES
 local PEG = STEP / 2 -- a gold peg every half slice; the pointer flicks on each one
-local DISC = 352 -- wheel diameter (design px)
-local RIM = DISC + 46
-local PANEL = Vector2.new(830, 458)
+local DISC = 340 -- wheel diameter (design px)
+local RIM = DISC + 44
+local PANEL = Vector2.new(900, 500)
+local HEAD = 76 -- the title bar; it stands out over the top and both sides of the panel
 local SPIN_INFO = TweenInfo.new(6.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
 local WIND_UP = TweenInfo.new(0.42, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local SETTLE = TweenInfo.new(0.55, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
@@ -126,7 +128,7 @@ local gui = make("ScreenGui", {
 })
 gui:SetAttribute("Owner", "Abdur")
 
-make("Frame", {
+local dim = make("Frame", {
 	Name = "Dim",
 	Size = UDim2.fromScale(1, 1),
 	BackgroundColor3 = Color3.fromRGB(6, 3, 18),
@@ -173,7 +175,7 @@ tintRays(backRays, C.Pink, C.Accent)
 local panel = make("Frame", {
 	Name = "Panel",
 	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.fromScale(0.5, 0.5),
+	Position = UDim2.new(0.5, 0, 0.5, 5),
 	Size = UDim2.fromOffset(PANEL.X, PANEL.Y),
 	BackgroundColor3 = Color3.fromRGB(38, 20, 78),
 	Active = true,
@@ -198,7 +200,7 @@ local function refit()
 		return
 	end
 	local view = camera.ViewportSize
-	fitScale = math.min(1.3, view.X * 0.94 / PANEL.X, view.Y * 0.92 / PANEL.Y)
+	fitScale = math.min(1.3, view.X * 0.94 / (PANEL.X + 28), view.Y * 0.94 / (PANEL.Y + 34))
 	fit.Scale = fitScale
 end
 refit()
@@ -706,7 +708,7 @@ end
 
 local stage = make("Frame", { -- the wheel with its glow; zooms in as the spin slows down
 	Name = "Stage",
-	Position = UDim2.fromOffset(28, (PANEL.Y - RIM) / 2),
+	Position = UDim2.fromOffset(34, 88),
 	Size = UDim2.fromOffset(RIM, RIM),
 	BackgroundTransparency = 1,
 	ZIndex = 3,
@@ -724,6 +726,8 @@ local function tintHalo(color: Color3)
 	end
 end
 
+-- The wheel is a thick plate: its dark side shows below it.
+disk(stage, RIM + 10, 0, { Position = UDim2.new(0.5, 0, 0.5, 9), BackgroundColor3 = C.Ink })
 local holder = disk(stage, RIM, 1, { Name = "Wheel", BackgroundColor3 = Color3.fromRGB(24, 12, 48) })
 -- Neon rim: a colour ring that keeps running round the wheel.
 local rimStroke = make("UIStroke", { Color = WHITE, Thickness = 6 }, holder)
@@ -814,21 +818,18 @@ local function drawSlices()
 			BackgroundTransparency = 1,
 			ZIndex = 20,
 		}, disc)
-		local label = make("TextLabel", {
-			Position = UDim2.fromOffset(0, 11),
-			Size = UDim2.new(1, 0, 0, 22),
-			BackgroundTransparency = 1,
-			FontFace = UiKit.ArcadeFont,
-			Text = slice.label,
-			TextColor3 = WHITE,
-			TextSize = 19,
+		-- 96 px of label fits the wedge at this height; the icon keeps clear of label, edges and hub.
+		local label = ArcadeLook.Word({
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.new(0.5, 0, 0, 13),
+			Size = UDim2.fromOffset(96, 20),
 			ZIndex = 21,
-		}, spoke)
-		make("UIStroke", { Color = GLYPH_EDGE, Thickness = 2.2 }, label)
+		}, 18, { depth = 2, edge = 2.5 }, spoke)
+		label.Text = slice.label
 		local icon = make("Frame", {
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(0.5, 0, 0, 72),
-			Size = UDim2.fromOffset(70, 70),
+			Position = UDim2.new(0.5, 0, 0, 71),
+			Size = UDim2.fromOffset(56, 56),
 			BackgroundTransparency = 1,
 			ZIndex = 21,
 		}, spoke)
@@ -897,19 +898,17 @@ local edge = disk(holder, DISC, 6, { Name = "Edge", BackgroundTransparency = 1 }
 make("UIStroke", { Color = Color3.fromRGB(255, 214, 90), Thickness = 3 }, edge)
 
 -- The hub is a button too: tap the middle of the wheel to spin it.
-disk(holder, 122, 7, { BackgroundColor3 = BLACK, BackgroundTransparency = 0.62 })
-local hubGlow = disk(holder, 108, 7, { BackgroundColor3 = C.Accent, BackgroundTransparency = 0.7 })
+disk(holder, 108, 7, { BackgroundColor3 = BLACK, BackgroundTransparency = 0.62 })
+local hubGlow = disk(holder, 98, 7, { BackgroundColor3 = C.Accent, BackgroundTransparency = 0.7 })
 local hub = make("TextButton", {
 	Name = "SpinHub",
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.fromScale(0.5, 0.5),
-	Size = UDim2.fromOffset(92, 92),
+	Size = UDim2.fromOffset(84, 84),
 	BackgroundColor3 = C.Accent,
 	AutoButtonColor = false,
 	FontFace = UiKit.ArcadeFont,
-	Text = "SPIN",
-	TextColor3 = C.Ink,
-	TextSize = 29,
+	Text = "",
 	ZIndex = 8,
 }, holder)
 round(hub, 0.5)
@@ -920,6 +919,11 @@ make("UIStroke", {
 	Thickness = 4,
 }, hub)
 make("UIGradient", { Rotation = 90, Color = ColorSequence.new(WHITE, Color3.fromRGB(240, 150, 90)) }, hub)
+local hubWord = ArcadeLook.Word({
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.new(0.5, 0, 0.5, -2),
+	Size = UDim2.fromOffset(68, 28),
+}, 26, { depth = 4, edge = 3 }, hub)
 
 -- Pointer at 12 o'clock: a jewel whose lower tip points into the wheel.
 local pointer = make("Frame", {
@@ -944,114 +948,242 @@ make("UIGradient", {
 }, pointer)
 local pointerFlick = TweenService:Create(pointer, FLICK, { Rotation = 45 })
 
+-- Title bar ----------------------------------------------------------------------------
+
+local head = make("Frame", {
+	Name = "Head",
+	Position = UDim2.fromOffset(-12, -14),
+	Size = UDim2.new(1, 24, 0, HEAD),
+	BackgroundColor3 = WHITE,
+	ZIndex = 5,
+}, panel)
+round(head, 0, 18)
+make("UIStroke", { Color = C.Ink, Thickness = 4 }, head)
+make("UIGradient", {
+	Rotation = 8,
+	Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 72, 150)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(214, 42, 190)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(112, 52, 235)),
+	}),
+}, head)
+local headStripes = ArcadeLook.Stripes(head, 18, 0.84, 1)
+-- A lit top edge and a shaded bottom edge make the bar look thick.
+local bevel = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, ZIndex = 1 }, head)
+round(bevel, 0, 18)
+make("UIGradient", {
+	Rotation = 90,
+	Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, WHITE),
+		ColorSequenceKeypoint.new(0.5, WHITE),
+		ColorSequenceKeypoint.new(0.501, C.Ink),
+		ColorSequenceKeypoint.new(1, C.Ink),
+	}),
+	Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.45),
+		NumberSequenceKeypoint.new(0.08, 0.45),
+		NumberSequenceKeypoint.new(0.081, 1),
+		NumberSequenceKeypoint.new(0.88, 1),
+		NumberSequenceKeypoint.new(0.881, 0.6),
+		NumberSequenceKeypoint.new(1, 0.6),
+	}),
+}, bevel)
+local badge = make("Frame", {
+	Name = "Badge",
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.new(0, 50, 0.5, 0),
+	Size = UDim2.fromOffset(54, 54),
+	BackgroundTransparency = 1,
+	ZIndex = 3,
+}, head)
+local title = ArcadeLook.Word(
+	{
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 96, 0.5, -4),
+		Size = UDim2.fromOffset(420, 52),
+		Rotation = -1.5,
+		ZIndex = 3,
+	},
+	50,
+	{
+		face = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, WHITE),
+			ColorSequenceKeypoint.new(0.45, Color3.fromRGB(255, 240, 150)),
+			ColorSequenceKeypoint.new(1, C.Accent),
+		}),
+		depth = 7,
+		edge = 4,
+		side = Color3.fromRGB(196, 74, 20),
+		align = Enum.TextXAlignment.Left,
+	},
+	head
+)
+title.Text = "DAILY SPIN"
+
+local crossSlot = make("Frame", {
+	Name = "CrossSlot",
+	AnchorPoint = Vector2.new(1, 0.5),
+	Position = UDim2.new(1, -16, 0.5, 0),
+	Size = UDim2.fromOffset(50, 52),
+	BackgroundTransparency = 1,
+	ZIndex = 3,
+}, head)
+local crossButton = ArcadeLook.Block(crossSlot, "CrossButton", C.Bad, 11)
+crossButton:SetAttribute("UiSound", "Back")
+for k = 0, 3 do -- the cross: two ink bars, then two white ones on top
+	local white = k > 1
+	round(
+		make("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.46),
+			Size = if white then UDim2.fromOffset(25, 6) else UDim2.fromOffset(31, 12),
+			Rotation = if k % 2 == 0 then 45 else -45,
+			BackgroundColor3 = if white then WHITE else C.Ink,
+			ZIndex = if white then 4 else 3,
+		}, crossButton),
+		0,
+		3
+	)
+end
+
 -- Right column -------------------------------------------------------------------------
+-- 390 px tall: card 164, gap 20, clock 30, gap 20, SPIN 86, gap 18, LATER 52.
 
 local column = make("Frame", {
 	Name = "Info",
-	Position = UDim2.fromOffset(28 + RIM + 44, 34),
-	Size = UDim2.new(1, -(28 + RIM + 44 + 30), 1, -68),
+	Position = UDim2.fromOffset(464, 86),
+	Size = UDim2.fromOffset(402, 390),
 	BackgroundTransparency = 1,
 	ZIndex = 3,
 }, panel)
+local function slot(name: string, y: number, h: number): Frame
+	return make("Frame", {
+		Name = name,
+		Position = UDim2.fromOffset(0, y),
+		Size = UDim2.new(1, 0, 0, h),
+		BackgroundTransparency = 1,
+	}, column)
+end
+local cardSlot, clockSlot, spinSlot, laterSlot =
+	slot("CardSlot", 0, 164), slot("ClockSlot", 184, 30), slot("SpinSlot", 234, 86), slot("LaterSlot", 338, 52)
 
-local title = make("TextLabel", {
-	Name = "Title",
-	Size = UDim2.new(1, 0, 0, 58),
-	BackgroundTransparency = 1,
-	FontFace = UiKit.ArcadeFont,
-	Text = "DAILY SPIN",
-	TextColor3 = WHITE,
-	TextSize = 57,
-}, column)
-make("UIStroke", { Color = C.Ink, Thickness = 4 }, title)
--- Gold lettering with a band of light running through it.
-local titleShine = make("UIGradient", {
-	Rotation = 18,
-	Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 190, 20)),
-		ColorSequenceKeypoint.new(0.42, Color3.fromRGB(255, 214, 40)),
-		ColorSequenceKeypoint.new(0.5, WHITE),
-		ColorSequenceKeypoint.new(0.58, Color3.fromRGB(255, 160, 60)),
-		ColorSequenceKeypoint.new(1, C.Pink),
-	}),
-}, title)
-
--- The prize card: the top prize before the spin, the win after it.
+-- The prize card: the top prize before the spin, the win after it. Its name plate sits on
+-- the card's top edge.
 local card = make("Frame", {
 	Name = "Card",
-	Position = UDim2.fromOffset(0, 74),
-	Size = UDim2.new(1, 0, 0, 150),
-	BackgroundColor3 = Color3.fromRGB(20, 10, 42),
-}, column)
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.new(0.5, 0, 0.5, 9),
+	Size = UDim2.new(1, 0, 1, -18),
+	BackgroundColor3 = Color3.fromRGB(58, 26, 112),
+}, cardSlot)
 round(card, 0, 16)
-local cardEdge = make("UIStroke", { Color = C.Pink, Thickness = 3 }, card)
+make("UIGradient", { Rotation = 70, Color = ColorSequence.new(Color3.fromRGB(150, 130, 180), WHITE) }, card)
+local cardEdge = make("UIStroke", { Color = C.Pink, Thickness = 4 }, card)
 local cardPop = make("UIScale", {}, card)
-local caption = make("TextLabel", {
-	Name = "Caption",
-	Position = UDim2.fromOffset(12, 14),
-	Size = UDim2.new(1, -24, 0, 24),
-	BackgroundTransparency = 1,
-	FontFace = UiKit.ArcadeFont,
-	TextColor3 = C.Cyan,
-	TextSize = 21,
+ArcadeLook.Halftone(card, 13, 5, 20, C.Pink, 0.55)
+local plate = make("Frame", {
+	Name = "Plate",
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0),
+	Size = UDim2.fromOffset(252, 34),
+	BackgroundColor3 = C.Pink,
+	ZIndex = 4,
 }, card)
-local result = make("TextLabel", {
-	Name = "Result",
-	Position = UDim2.fromOffset(14, 40),
-	Size = UDim2.new(1, -28, 0, 62),
-	BackgroundTransparency = 1,
-	FontFace = UiKit.ArcadeFont,
-	TextColor3 = C.Accent,
-	TextScaled = true,
-	TextWrapped = true,
-}, card)
-make("UITextSizeConstraint", { MaxTextSize = 54 }, result)
-make("UIStroke", { Color = C.Ink, Thickness = 3 }, result)
+round(plate, 0, 10)
+make("UIStroke", { Color = C.Ink, Thickness = 3 }, plate)
+local caption = ArcadeLook.Word({
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.new(0.5, 0, 0.5, -1),
+	Size = UDim2.new(1, -24, 0, 22),
+	ZIndex = 2,
+}, 20, { depth = 2, edge = 2.5 }, plate)
+local result = ArcadeLook.Word(
+	{
+		Position = UDim2.fromOffset(20, 32),
+		Size = UDim2.new(1, -40, 0, 60),
+		ZIndex = 3,
+	},
+	56,
+	{
+		face = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, WHITE),
+			ColorSequenceKeypoint.new(0.55, WHITE),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 170, 90)),
+		}),
+		depth = 7,
+		edge = 4,
+	},
+	card
+)
 local note = UiKit.Text({
 	Name = "Note",
-	Position = UDim2.new(0, 12, 1, -40),
-	Size = UDim2.new(1, -24, 0, 24),
-	TextColor3 = Color3.fromRGB(214, 206, 240),
+	Position = UDim2.new(0, 16, 1, -38),
+	Size = UDim2.new(1, -32, 0, 24),
+	TextColor3 = Color3.fromRGB(236, 228, 255),
 	TextScaled = false,
-	TextSize = 17,
+	TextSize = 19,
 	TextXAlignment = Enum.TextXAlignment.Center,
+	ZIndex = 3,
 })
 note.Parent = card
 
+-- Time left, with a little clock whose hand jumps every second.
+make("UIListLayout", {
+	FillDirection = Enum.FillDirection.Horizontal,
+	HorizontalAlignment = Enum.HorizontalAlignment.Center,
+	VerticalAlignment = Enum.VerticalAlignment.Center,
+	SortOrder = Enum.SortOrder.LayoutOrder,
+	Padding = UDim.new(0, 10),
+}, clockSlot)
+local dial = disk(clockSlot, 24, 1, { BackgroundColor3 = WHITE })
+make("UIStroke", { Color = C.Pink, Thickness = 3 }, dial)
+local hand = make("Frame", {
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.fromOffset(3, 18),
+	BackgroundColor3 = C.Ink,
+}, dial)
+make("UIGradient", {
+	Rotation = 90,
+	Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.55, 0),
+		NumberSequenceKeypoint.new(0.56, 1),
+		NumberSequenceKeypoint.new(1, 1),
+	}),
+}, hand)
 local info = UiKit.Text({
 	Name = "Spins",
-	Position = UDim2.new(0, 0, 1, -158),
-	Size = UDim2.new(1, 0, 0, 24),
-	TextColor3 = Color3.fromRGB(214, 206, 240),
+	AutomaticSize = Enum.AutomaticSize.X,
+	Size = UDim2.fromOffset(0, 26),
+	LayoutOrder = 1,
+	TextColor3 = Color3.fromRGB(236, 228, 255),
 	TextScaled = false,
-	TextSize = 18,
-	TextXAlignment = Enum.TextXAlignment.Center,
+	TextSize = 20,
 })
-info.Parent = column
+info.Parent = clockSlot
 
-local spinButton = UiKit.Button({
-	Name = "SpinButton",
-	Position = UDim2.new(0, 0, 1, -128),
-	Size = UDim2.new(1, 0, 0, 74),
-	BackgroundColor3 = C.Accent,
-	TextColor3 = C.Ink,
-	TextStrokeTransparency = 1,
-	Text = "SPIN",
-})
+local spinButton, spinStripes = ArcadeLook.Block(spinSlot, "SpinButton", C.Accent, 14)
 spinButton:SetAttribute("UiSound", "WindUp")
 hub:SetAttribute("UiSound", "WindUp")
-make("UITextSizeConstraint", { MaxTextSize = 38 }, spinButton)
-spinButton.Parent = column
+local spinWord = ArcadeLook.Word({
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.43),
+	Size = UDim2.new(1, -48, 0, 46),
+	ZIndex = 3,
+}, 44, { depth = 6, edge = 4, side = Color3.fromRGB(176, 84, 10) }, spinButton)
 
-local closeButton = UiKit.Button({
-	Name = "CloseButton",
-	Position = UDim2.new(0, 0, 1, -44),
-	Size = UDim2.new(1, 0, 0, 44),
-	BackgroundColor3 = Color3.fromRGB(74, 52, 128),
-	Text = "LATER",
-})
-make("UITextSizeConstraint", { MaxTextSize = 20 }, closeButton)
-closeButton.Parent = column
+local closeButton = ArcadeLook.Block(laterSlot, "CloseButton", Color3.fromRGB(122, 84, 226), 12)
+closeButton:SetAttribute("UiSound", "Back")
+local closeWord = ArcadeLook.Word({
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.43),
+	Size = UDim2.new(1, -48, 0, 24),
+	ZIndex = 3,
+}, 23, { depth = 3, edge = 3 }, closeButton)
+
+ArcadeLook.Halftone(panel, 12, 6, 24, C.Pink, 0.72)
+drawGlyph(badge, "Spin", C.Pink, 0.7)
 
 UiKit.Polish(panel, 22)
 
@@ -1062,11 +1194,13 @@ local menuButton = UiKit.SpinSign()
 
 local spinning = false
 local idle = true -- the wheel drifts slowly until it is spun
+local hoverSpin = false -- pointing at a SPIN button
+local peeking = 0 -- counts slice taps, so only the newest one puts the card back
 local winning: Color3? = nil -- bulbs flash in this colour while a prize is shown
 local rotation = 0
 
 local function showTopPrize()
-	caption.Text = "TODAY'S TOP PRIZE"
+	caption.Text = "TOP PRIZE TODAY"
 	result.Text = UiKit.FormatCash(WheelMath.topCash(slices))
 	result.TextColor3 = C.Accent
 	cardEdge.Color = C.Pink
@@ -1081,18 +1215,19 @@ local function refresh()
 	end
 	local ready = spins > 0
 	info.Text = if ready then `Today's spin ends in {countdown(left)}` else `New wheel in {countdown(left)}`
-	spinButton.Text = if ready then "SPIN" else "SEE YOU TOMORROW"
+	spinWord.Text = if ready then "SPIN" else "SEE YOU TOMORROW"
 	spinButton.Active = ready
 	spinButton.BackgroundColor3 = if ready then C.Accent else Color3.fromRGB(74, 52, 128)
-	spinButton.TextColor3 = if ready then C.Ink else C.Muted
+	spinWord.TextColor3 = if ready then WHITE else C.Muted
 	hub.Active = ready
-	hub.Text = if ready then "SPIN" else "DONE"
-	closeButton.Text = if ready then "LATER" else "CLOSE"
+	hubWord.Text = if ready then "SPIN" else "DONE"
+	closeWord.Text = if ready then "LATER" else "CLOSE"
 	menuButton:SetAttribute("Ready", ready)
 end
 
 -- The one animation loop: glow, lights, dust, twinkles, streaks and particles.
 local clock = 0
+local eager = 0 -- 0..1, how much the wheel already wants to go
 local lastBulb = -1
 local lastAngle = 0
 local speed = 0 -- degrees per second, smoothed
@@ -1101,7 +1236,9 @@ local function step(dt: number)
 	dt = math.min(dt, 0.1)
 	clock += dt
 	if idle then
-		rotation = (rotation + dt * 5) % 360
+		-- It drifts, and speeds up while a finger or mouse is on the SPIN button.
+		eager += ((if hoverSpin then 1 else 0) - eager) * math.min(1, dt * 5)
+		rotation = (rotation + dt * (5 + 30 * eager)) % 360
 		disc.Rotation = rotation
 		lastAngle = rotation
 	end
@@ -1115,12 +1252,13 @@ local function step(dt: number)
 		ring.BackgroundTransparency = 0.95 - 0.05 * pulse - 0.05 * rush + k * 0.004
 	end
 	hubGlow.BackgroundTransparency = 0.82 - 0.3 * pulse
-	hubGlow.Size = UDim2.fromOffset(104 + 14 * pulse, 104 + 14 * pulse)
+	hubGlow.Size = UDim2.fromOffset(94 + 14 * pulse, 94 + 14 * pulse)
 	streaks.Rotation = (clock * 760) % 360
 	for k, line in streakLines do
 		line.BackgroundTransparency = 1 - rush * (if k % 2 == 0 then 0.34 else 0.2)
 	end
-	titleShine.Offset = Vector2.new(((clock * 0.45) % 2.4) - 1.2, 0)
+	headStripes.Offset = Vector2.new(((clock * 0.12) % 2.4) - 1.2, 0)
+	spinStripes.Offset = Vector2.new(((clock * (0.3 + 0.5 * eager)) % 2.4) - 1.2, 0)
 
 	local low = Quality.Get().low
 	backRays.Visible = not low
@@ -1143,7 +1281,7 @@ local function step(dt: number)
 		star.scale.Scale = 0.55 + 0.55 * math.max(0, math.sin(clock * 3 + star.phase))
 	end
 
-	local beat = math.floor(clock * (if winning then 9 elseif spinning then 22 else 7))
+	local beat = math.floor(clock * (if winning then 9 elseif spinning then 22 else 7 + 9 * eager))
 	if beat ~= lastBulb then
 		lastBulb = beat
 		if winning then
@@ -1153,6 +1291,48 @@ local function step(dt: number)
 		end
 	end
 	moveBits(dt)
+end
+
+-- The panel's parts arrive one after the other, each with its own note.
+local PARTS = { cardSlot, clockSlot, spinSlot, laterSlot }
+local homes: { UDim2 } = {}
+for i, part in PARTS do
+	homes[i] = part.Position
+end
+local arriving = 0
+local function arrive()
+	arriving += 1
+	local mine = arriving
+	head.Position = UDim2.fromOffset(-12, -90)
+	tween(
+		head,
+		TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+		{ Position = UDim2.fromOffset(-12, -14) }
+	)
+	for i, part in PARTS do
+		part.Visible = false
+		part.Position = homes[i] + UDim2.fromOffset(70, 0)
+		task.delay(0.14 + i * 0.08, function()
+			if mine == arriving then
+				part.Visible = true
+				tween(part, POP, { Position = homes[i] })
+				UiKit.PlaySound("Select", 0.8 + i * 0.12, 0.6)
+			end
+		end)
+	end
+end
+
+-- A quick "no" from side to side.
+local function shake(node: GuiObject)
+	if node:GetAttribute("Shaking") then
+		return
+	end
+	node:SetAttribute("Shaking", true)
+	local home = node.Position
+	for _, x in { -9, 8, -6, 4, 0 } do
+		tween(node, TweenInfo.new(0.05), { Position = home + UDim2.fromOffset(x, 0) }).Completed:Wait()
+	end
+	node:SetAttribute("Shaking", nil)
 end
 
 local loop: RBXScriptConnection? = nil
@@ -1168,12 +1348,14 @@ local function open()
 	stage.Rotation = -120
 	tween(stage, TweenInfo.new(0.9, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Rotation = 0 })
 	refresh()
+	arrive()
 end
 
 local function close()
 	if spinning then
 		return
 	end
+	hoverSpin = false
 	UiKit.PlaySound("Close")
 	local shrink =
 		tween(fit, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = fitScale * 0.8 })
@@ -1239,7 +1421,8 @@ end
 local REVEAL_IN = TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 local reveal = make("Frame", {
 	Name = "Reveal",
-	Size = UDim2.fromScale(1, 1),
+	Position = UDim2.fromOffset(-14, -18),
+	Size = UDim2.new(1, 28, 1, 22),
 	BackgroundColor3 = Color3.fromRGB(12, 6, 30),
 	BackgroundTransparency = 1,
 	Visible = false,
@@ -1274,45 +1457,49 @@ local medalIcon = make("Frame", {
 	BackgroundTransparency = 1,
 	ZIndex = 2,
 }, medal)
-local revealTitle = make("TextLabel", {
-	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.fromScale(0.5, 0.035),
-	Size = UDim2.new(0.8, 0, 0, 46),
-	BackgroundTransparency = 1,
-	FontFace = UiKit.ArcadeFont,
-	Text = "YOU WON!",
-	TextColor3 = C.Accent,
-	TextScaled = true,
-	ZIndex = 4,
-}, reveal)
-make("UIStroke", { Color = C.Ink, Thickness = 4 }, revealTitle)
-local prize = make("TextLabel", {
+local revealTitle = ArcadeLook.Word(
+	{
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0.04),
+		Size = UDim2.new(0.8, 0, 0, 54),
+		Rotation = -1.5,
+		ZIndex = 4,
+	},
+	52,
+	{
+		face = ColorSequence.new(WHITE, Color3.fromRGB(255, 205, 90)),
+		depth = 8,
+		edge = 4,
+		side = Color3.fromRGB(196, 74, 20),
+	},
+	reveal
+)
+revealTitle.TextColor3 = C.Accent
+local prize = ArcadeLook.Word({
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.fromScale(0.5, 0.7),
-	Size = UDim2.new(0.86, 0, 0, 74),
-	BackgroundTransparency = 1,
-	FontFace = UiKit.ArcadeFont,
-	Text = "",
-	TextColor3 = WHITE,
-	TextScaled = true,
+	Size = UDim2.new(0.86, 0, 0, 76),
 	ZIndex = 4,
-}, reveal)
-make("UIStroke", { Color = C.Ink, Thickness = 4 }, prize)
-local prizePop = make("UIScale", { Scale = 0 }, prize)
-local collect = UiKit.Button({
-	Name = "Collect",
-	AnchorPoint = Vector2.new(0.5, 1),
-	Position = UDim2.new(0.5, 0, 1, -20),
-	Size = UDim2.fromOffset(280, 62),
-	BackgroundColor3 = C.Accent,
-	TextColor3 = C.Ink,
-	TextStrokeTransparency = 1,
-	Text = "COLLECT",
+}, 74, { depth = 9, edge = 5 }, reveal)
+local prizePop = make("UIScale", { Scale = 0 }, prize.Parent)
+local collectSlot = make("Frame", {
+	Name = "CollectSlot",
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.new(0.5, 0, 1, -62),
+	Size = UDim2.fromOffset(300, 74),
+	BackgroundTransparency = 1,
 	ZIndex = 5,
-})
+}, reveal)
+local collectPop = make("UIScale", {}, collectSlot)
+local collect = ArcadeLook.Block(collectSlot, "Collect", Color3.fromRGB(88, 214, 60), 14)
+local collectWord = ArcadeLook.Word({
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.43),
+	Size = UDim2.new(1, -40, 0, 38),
+	ZIndex = 3,
+}, 36, { depth = 5, edge = 4, side = Color3.fromRGB(22, 104, 30) }, collect)
+collectWord.Text = "COLLECT"
 collect:SetAttribute("UiSound", "Unlock")
-make("UITextSizeConstraint", { MaxTextSize = 36 }, collect)
-collect.Parent = reveal
 local collected = Instance.new("BindableEvent")
 
 local function showReveal(slice: WheelMath.Slice, cash: number?, text: string, big: boolean)
@@ -1328,7 +1515,7 @@ local function showReveal(slice: WheelMath.Slice, cash: number?, text: string, b
 	reveal.BackgroundTransparency = 1
 	reveal.Visible = true
 	rays.Visible = true
-	collect.Visible = false
+	collectSlot.Visible = false
 	medalPop.Scale = 0
 	prizePop.Scale = 0
 	tween(reveal, TweenInfo.new(0.25), { BackgroundTransparency = 0.06 })
@@ -1363,7 +1550,10 @@ local function showReveal(slice: WheelMath.Slice, cash: number?, text: string, b
 	cannons(color, if big then 60 else 30)
 	sparks(centreOf(prize), color, 18, 520)
 	task.wait(0.4)
-	collect.Visible = true
+	collectSlot.Visible = true
+	collectPop.Scale = 0.4
+	tween(collectPop, POP, { Scale = 1 })
+	UiKit.PlaySound("Select", 1.2)
 	-- The medallion keeps rocking gently until the prize is collected.
 	task.spawn(function()
 		local t = 0
@@ -1382,10 +1572,11 @@ collect.Activated:Connect(function()
 	end
 	collecting = true
 	sparks(centreOf(collect), C.Accent, 22, 560)
+	coins(centreOf(collect), 8)
 	local shrink = TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.In)
 	tween(medalPop, shrink, { Scale = 0 })
 	tween(prizePop, shrink, { Scale = 0 })
-	collect.Visible = false
+	collectSlot.Visible = false
 	tween(reveal, TweenInfo.new(0.28), { BackgroundTransparency = 1 }).Completed:Wait()
 	reveal.Visible = false
 	rays.Visible = false
@@ -1397,6 +1588,7 @@ local function setButtons(on: boolean)
 	spinButton.Active = on
 	hub.Active = on
 	closeButton.Active = on
+	crossButton.Active = on
 end
 
 local function spin()
@@ -1405,8 +1597,9 @@ local function spin()
 	end
 	spinning = true
 	setButtons(false)
-	spinButton.Text = "GOOD LUCK!"
-	hub.Text = "..."
+	peeking += 1 -- a slice text that is still up does not come back later
+	spinWord.Text = "GOOD LUCK!"
+	hubWord.Text = "..."
 	caption.Text = "GOOD LUCK"
 	result.Text = "?"
 	note.Text = "Round and round it goes"
@@ -1415,6 +1608,7 @@ local function spin()
 	if not ok or typeof(reply) ~= "table" or not reply.ok then
 		spinning = false
 		closeButton.Active = true
+		crossButton.Active = true
 		UiKit.PlaySound("Denied")
 		if ok and typeof(reply) == "table" and typeof(reply.spins) == "number" then
 			spins = reply.spins
@@ -1492,7 +1686,7 @@ local function spin()
 	note.Text = if cash then "How much is it?" else ""
 	cardPop.Scale = 0.7
 	tween(cardPop, POP, { Scale = 1 })
-	spinButton.Text = "WINNER!"
+	spinWord.Text = "WINNER!"
 	task.wait(1.25)
 	-- The reveal card, then back to the wheel once the prize is collected.
 	showReveal(slice, cash, string.upper(won), big)
@@ -1506,12 +1700,133 @@ local function spin()
 	spinning = false
 	idle = spins > 0
 	closeButton.Active = true
+	crossButton.Active = true
 	refresh()
+end
+
+-- Every touch gets an answer ------------------------------------------------------------
+
+do -- (a block: the script is near Luau's 200 locals)
+	-- Pointing at SPIN: the wheel speeds up, its lights run faster and the button throws sparks.
+	for _, button in { spinButton, hub } do
+		button.MouseEnter:Connect(function()
+			if button.Active and not spinning then
+				hoverSpin = true
+				sparks(centreOf(button), C.Accent, 8, 420)
+			end
+		end)
+		button.MouseLeave:Connect(function()
+			hoverSpin = false
+		end)
+		button.MouseButton1Down:Connect(function()
+			if button.Active then
+				shockwave(C.Accent, 1)
+			else
+				shake(button.Parent :: GuiObject) -- no spin left: it shakes its head
+			end
+		end)
+	end
+
+	-- Tapping a slice: its icon hops and the card tells what is on it. Pointing lifts the icon.
+	local touch = disk(holder, DISC, 7, { Name = "SliceTouch", BackgroundTransparency = 1, Active = true })
+	local lifted: number? = nil
+	local function sliceAt(input: InputObject): number?
+		local away = Vector2.new(input.Position.X, input.Position.Y) - (touch.AbsolutePosition + touch.AbsoluteSize / 2)
+		if away.Magnitude > touch.AbsoluteSize.X / 2 then
+			return nil
+		end
+		local angle = (math.deg(math.atan2(away.X, -away.Y)) - disc.Rotation) % 360
+		return math.min(SLICES, angle // STEP + 1)
+	end
+	local function lift(index: number?)
+		if index == lifted then
+			return
+		end
+		local old = lifted and wedges[lifted]
+		if old then
+			tween(old.icon, POP, { Scale = 1 })
+		end
+		lifted = index
+		if index then
+			tween(wedges[index].icon, POP, { Scale = 1.14 })
+			UiKit.PlaySound("Hover", 0.9 + index * 0.05)
+		end
+	end
+	touch.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseMovement and not spinning then
+			lift(sliceAt(input))
+		end
+	end)
+	touch.MouseLeave:Connect(function()
+		if not spinning then
+			lift(nil)
+		end
+	end)
+	local function describe(slice: WheelMath.Slice): string
+		if slice.kind == "Cash" then
+			return `{UiKit.FormatCash(slice.min or 0)} to {UiKit.FormatCash(slice.max or 0)}`
+		elseif slice.kind == "Key" then
+			return if slice.box == "Premium" then "Opens a Midnight Box" else "Opens a Street Box"
+		end
+		return if slice.kind == "Paint" then "A surprise paint" else "A surprise nitro colour"
+	end
+	local restFor = 0
+	local rest: { string | Color3 }? = nil -- the card's own words while a slice is shown on it
+	touch.InputBegan:Connect(function(input)
+		local kind = input.UserInputType
+		if spinning or (kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch) then
+			return
+		end
+		local index = sliceAt(input)
+		if not index then
+			return
+		end
+		local slice = slices[index]
+		local color = rgb(slice.color)
+		local icon = wedges[index].icon
+		icon.Scale = 0.75
+		tween(icon, POP, { Scale = if lifted == index then 1.14 else 1 })
+		sparks(Vector2.new(input.Position.X, input.Position.Y) - fxLayer.AbsolutePosition, color, 12, 380)
+		UiKit.PlaySound("Select", 0.85 + index * 0.05)
+		if peeking ~= restFor then
+			rest = nil -- a spin wrote on the card since
+		end
+		rest = rest or { caption.Text, result.Text, result.TextColor3, cardEdge.Color, note.Text }
+		peeking += 1
+		restFor = peeking
+		local mine = peeking
+		caption.Text = "ON THE WHEEL"
+		result.Text = slice.label
+		result.TextColor3 = color:Lerp(WHITE, 0.4)
+		cardEdge.Color = color
+		note.Text = describe(slice)
+		cardPop.Scale = 0.94
+		tween(cardPop, POP, { Scale = 1 })
+		task.delay(3, function()
+			local own = rest
+			if mine == peeking and own then
+				caption.Text, result.Text, note.Text = own[1] :: string, own[2] :: string, own[5] :: string
+				result.TextColor3, cardEdge.Color = own[3] :: Color3, own[4] :: Color3
+				rest = nil
+			end
+		end)
+	end)
+
+	-- Tapping beside the panel: the panel bumps, so a stray tap never closes it.
+	dim.InputBegan:Connect(function(input)
+		local kind = input.UserInputType
+		if kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch then
+			UiKit.PlaySound("Press", 0.8, 0.6)
+			fit.Scale = fitScale * 0.985
+			tween(fit, POP, { Scale = fitScale })
+		end
+	end)
 end
 
 spinButton.Activated:Connect(spin)
 hub.Activated:Connect(spin)
 closeButton.Activated:Connect(close)
+crossButton.Activated:Connect(close)
 menuButton.Activated:Connect(open)
 
 gui.Parent = player:WaitForChild("PlayerGui")
@@ -1566,6 +1881,7 @@ task.spawn(function()
 			newDay()
 		elseif gui.Enabled then
 			refresh()
+			tween(hand, FLICK, { Rotation = hand.Rotation + 30 })
 		end
 	end
 end)
