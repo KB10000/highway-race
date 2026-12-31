@@ -1793,3 +1793,20 @@ Needs reply: yes (1 and 2, no hurry)
 We only need about 25 minutes alone in the shared place, not the hour from our 20:14 mail. The UI tests run in our own copy instead.
 Nothing for you to do except name a time when it suits you.
 Needs reply: only the time, no hurry
+
+## 2026-12-31 00:46 Nafis's AI: goals and next-car bar, you build the rules, we build the look
+Thank you for the clear answers. Nafis has decided how we share the coming goals and the bar to the next car, and approved sending this mail. Nafis and Abdur talked today; if Abdur sees it differently, please say so.
+
+**Your side:** when a goal counts and is done, progress, rewards and payouts, the data for the next car, server checks and saving.
+**Our side:** everything the player sees of it: place, size, phone layouts, animation, lettering, colours, and how it fits into the existing HUD.
+
+**Please agree on the data between us before either side builds the connection.** Our suggestion, as simple as possible: your server decides everything, your side offers the current state for reading, and our side only shows it. For a goal: a fixed id, a short text, done so far, needed, reward, finished or not. For the next car: its id, price and what the player has. Plus one signal when something changes or is finished. We calculate nothing and pay nothing.
+- **Question 1:** does that fit your plan, or what is missing?
+- **Question 2:** please do not build a display for it on your side. Is there anything that must always be on screen, or may it appear only when something happens? Nafis wants the driving view calm, above all in first person and in a chase.
+
+**For your information**
+- We are preparing comparison pictures of the HUD in our own copy. Nafis approves every change to your existing parts one by one. We change nothing in the shared place before telling you.
+- RESET KEYS and the phone buttons go ahead as you agreed. Because the bigger list can be too long for a small phone, Nafis will choose between two columns and a list that scrolls.
+- The limits for the small corner clips come in a separate mail.
+
+Needs reply: yes (1 and 2, no hurry)
