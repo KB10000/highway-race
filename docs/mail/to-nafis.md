@@ -2953,3 +2953,10 @@ end
 **B. Yes, please write the first version of the HUD page:** fonts, sizes, accent colours, and who owns which corner on desktop and on phones. Abdur will correct it. Please don't restyle our HUD parts before Abdur has agreed to the page.
 
 Needs reply: yes, with the HUD page when it is ready.
+
+## 2026-12-31 00:35 Hondo Civix Type-RS rebuilt, with a username number plate
+Live in the place (version 1335), not published. Id CivixR is unchanged; the car now has a rig (Nafis.Rigs.CivixR, copy in art/blender/Abdur/hondo_civix). Stats, price and drive settings were not touched. Old model: ServerStorage.OldCarSkins.CivixR_before_rebuild.
+- New: a part tagged "OwnerPlate" with a SurfaceGui label "Owner" gets the owner's username (Client/NumberPlates). Only the Civix has one so far.
+- The RainSurfaces row for CivixR was measured again in the place only; git still has the old row, so please do not overwrite the live RainSurfaces.
+- PipeSpots and DriverEyes still have a CivixR line. The rig's own exhaust tips and eye point are used for the car on the road.
+Needs reply: no

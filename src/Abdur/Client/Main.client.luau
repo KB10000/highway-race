@@ -12,6 +12,7 @@ local Hud = require(script.Parent.Hud)
 local Megaphone = require(script.Parent.Megaphone)
 local MysteryBox = require(script.Parent.MysteryBox)
 local NearMissFX = require(script.Parent.NearMissFX)
+local NumberPlates = require(script.Parent.NumberPlates)
 local PaintFX = require(script.Parent.PaintFX)
 local PhotoMode = require(script.Parent.PhotoMode)
 local Abilities = require(script.Parent.Abilities)
@@ -69,6 +70,7 @@ Unstick.Start() -- "Stuck? Press R" when the car is wedged or tipped over
 TyreRepair.Start() -- "REPAIR TYRES" prompt after a spike strip
 task.spawn(CarRepair.Start) -- REPAIR CAR while your damaged car is in a tune shop
 CarDents.Start() -- bends the bodywork where cars were hit (needs the Mesh / Image APIs setting)
+NumberPlates.Start() -- the owner's username on the number plate
 CameraGuard.Start() -- the walking camera never ends up inside vehicles or walls
 task.spawn(JobBoard.Start) -- hood job boards: offers panel, JOB timer, the black van
 task.spawn(QuestClient.Start) -- Quest Board: board panel, mission tracker, seller / van scenes, summary
