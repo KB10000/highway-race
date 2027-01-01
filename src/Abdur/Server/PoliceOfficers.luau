@@ -87,7 +87,12 @@ function PoliceOfficers.Update(officer: Officer, player: Player, playerBody: Bas
 	end
 	local origin = officer.model:GetPivot().Position
 	local distance = (playerBody.Position - origin).Magnitude
-	if distance > PoliceConfig.OfficerGiveUpDistance or now - officer.deployedAt > PoliceConfig.OfficerMaxTime then
+	local mph = Units.StudsPerSecondToMph(playerBody.AssemblyLinearVelocity.Magnitude)
+	if
+		distance > PoliceConfig.OfficerGiveUpDistance
+		or now - officer.deployedAt > PoliceConfig.OfficerMaxTime
+		or (mph > PoliceConfig.OfficerRejoinMph and distance > PoliceConfig.OfficerRejoinDistance)
+	then
 		return false
 	end
 	-- PoliceNpcs turns them to face the car; no shooting while diving or running.
@@ -97,7 +102,6 @@ function PoliceOfficers.Update(officer: Officer, player: Player, playerBody: Bas
 	local interval = PoliceConfig.OfficerShotInterval
 	officer.nextShot = now + random:NextNumber(interval[1], interval[2])
 	-- Harder to hit a fast car further away.
-	local mph = Units.StudsPerSecondToMph(playerBody.AssemblyLinearVelocity.Magnitude)
 	local rifle = NpcRigs.HasRifle(officer.model)
 	local best = if rifle then PoliceConfig.OfficerHitChance else PoliceConfig.PistolHitChance
 	local worst = if rifle then PoliceConfig.OfficerMinHitChance else PoliceConfig.PistolMinHitChance

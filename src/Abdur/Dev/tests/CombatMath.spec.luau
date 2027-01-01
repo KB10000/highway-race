@@ -22,7 +22,7 @@ for kind, list in C.Hits do
 end
 check("no stars counts as one", M.hits(C.Hits.Police, 0), 10)
 check("police at 7", M.hits(C.Hits.Police, 7), 25)
-check("tank at 7", M.hits(C.Hits.Tank, 7), 110)
+check("tank at 7", M.hits(C.Hits.Tank, 7), 90)
 
 check("both high enough", M.mayFight(5, 5, 9), true)
 check("new shooter", M.mayFight(5, 4, 9), false)
@@ -47,7 +47,7 @@ local function hold(seconds: number): number
 end
 local shots = hold(20)
 check("overheats after about 6 s", now > 5.5 and now < 7, true)
-check("about 55 shots", shots >= 50 and shots <= 60, true)
+check("about 37 shots", shots >= 34 and shots <= 40, true)
 check("full when it locks", M.heatAt(state, now, gun) > 0.95, true)
 check("no shot while locked", M.shoot(state, now + gun.LockSeconds - 0.1, gun), false)
 check(

@@ -3123,3 +3123,10 @@ Next from me: a new model for the Bastion with its own turret. The gun files sta
 ## 2026-12-31 21:55 Police wrecks: the driver no longer sits in a burnt car
 - A police car that blows up or burns out now goes black, with glass, bars, siren and headlights dead (`Exploded` + `LightsBroken`), and its officer lands beside it as a burnt ragdoll. No extra score or cash for it.
 - Our files only (PoliceNpcs, Police, PoliceCarBuilder, PoliceLights, CityLife). Your CrashPhysics is unchanged: we listen to `Contract.CarExploded`. Saved in the shared place, not published.
+
+## 2026-12-31 22:28 Police that ram and get out, blasts with reach, weaker roof gun
+- Asked for by Abdur. Saved in the shared place as 1405, not published. Two of your files changed, backups in ServerStorage.OldScripts (`*_2026-12-31_before_smart_police`).
+- `CrashPhysics` (yours): a blast now shoves police cars near it (`BlownUntil`) and wrecks only the close ones. Whether a close car goes up too is rolled: 6% for a blast on its own, 12% more for each other blast close by in the last 5 s, 50% at most (`BlastMath.ChainChance`). People on foot inside the radius are hurt, but not by another player's blast.
+- `PlayerCars` (yours): `Contract.SlowCar` no longer bursts the tyres. Spike strips call `BlowTyres` themselves; officers' bullets, tank shells and the UFO beam were bursting them on every hit.
+- Police: more cars attack at once, a closed box shunts you, and hits reach the driver through your `Nafis_PvpCrash` (shove, spin, 2% damage). Officers get out from 2 stars when you have stopped, and get back in when you drive off. Tanks follow closer.
+- Roof gun: 6 shots a second instead of 9, with real spread (also through the sight). "Stuck?" shows only after 5 s of trying to drive on the same spot, never for revving on the brakes.

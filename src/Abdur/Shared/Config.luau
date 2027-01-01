@@ -1054,21 +1054,21 @@ Config.Combat = {
 		Officer = { 1, 1, 1, 2, 2, 3, 4 },
 		Police = { 10, 10, 13, 16, 19, 22, 25 },
 		Swat = { 35, 35, 38, 40, 42, 45, 55 }, -- SWAT vans and army trucks
-		Tank = { 90, 90, 90, 90, 90, 90, 110 }, -- 15 to 18 s with one overheat
-		Ufo = { 95, 95, 95, 95, 95, 95, 105 }, -- it leaves after about 23 s
+		Tank = { 80, 80, 80, 80, 80, 80, 90 }, -- 21 to 22 s with two overheats
+		Ufo = { 75, 75, 75, 75, 75, 75, 80 }, -- 16 to 21 s; it leaves after about 23 s
 		PlayerCar = { 35 }, -- before its armour
 		Player = { 5 }, -- on foot
 	},
 	-- The roof turret (Nafis's Server/Turret + Client/Turret; heat rules in Shared/CombatMath).
 	Turret = {
-		Interval = 0.11,
+		Interval = 0.16,
 		FillSeconds = 6,
 		CoolDelay = 0.5,
 		CoolSeconds = 3.5,
 		LockSeconds = 4,
 		Range = 450,
-		Spread = 0.012, -- radians
-		SightSpread = 0.003, -- the gunner looking through the sight
+		Spread = 0.03, -- radians (about 3 studs at 100)
+		SightSpread = 0.012, -- the gunner looking through the sight
 	},
 	-- Powers, in turret bullets. HAVOC's weapons have their damage in ExoticConfig (100 = 35 bullets).
 	PrismLaser = 25,
@@ -1221,7 +1221,7 @@ Config.Police = {
 	SwarmSideGap = 1.2, -- studs between the player's side and a side-box cruiser
 	-- Working together (Shared/PursuitTactics), on every road and at every star level.
 	Tactics = {
-		BoxEvery = { 13, 11, 9, 8, 7, 6, 5 }, -- index = stars: seconds of chasing between rolling boxes
+		BoxEvery = { 10, 8, 7, 6, 5, 4, 4 }, -- index = stars: seconds of chasing between rolling boxes
 		FormTime = 7, -- seconds they try to get round the player before giving up
 		SqueezeTime = 6, -- seconds a rolling box closes in before it breaks up
 		BoxBrake = 26, -- studs/s the front car loses per second while squeezing
@@ -1235,9 +1235,17 @@ Config.Police = {
 		ReadyWithin = 9, -- this close to its slot counts as in place
 		HoldClosing = 4, -- studs/s of closing speed per stud of gap when it is not an attack
 		CopClosing = 2, -- the same between two police cars: room to brake
-		BumpClosing = 24, -- studs/s a bumper tap lands with
+		BumpClosing = 34, -- studs/s a ram from behind lands with
+		HitHold = 0.35, -- seconds it keeps its foot down once it has hit
+		RamShove = 0.5, -- share of a hit's speed that goes into the player's car
+		RamSlow = 0.1, -- share of the player's own speed a hit costs them
+		RamSpin = { Bump = 0.6, Box = 0.4, Slam = 0.8, Pit = 1.7 }, -- radians/s it turns their car
+		RamDamage = 0.02, -- of a fresh car's health, before armour
+		BlockEvery = 0.4, -- seconds between knocks against the front car of a box
+		PressClosing = 16, -- studs/s the sides and rear of a closed box shunt a moving player with ...
+		PressEvery = 1, -- ... once a second
 		SlamExtra = 8, -- studs/s a side slam lands with on top of the agency's PitPush
-		Attackers = { 1, 1, 1, 2, 2, 2, 3 }, -- index = stars: cars attacking at once
+		Attackers = { 1, 2, 2, 3, 3, 4, 4 }, -- index = stars: cars attacking at once
 		BumpFromStars = 1,
 		SlamFromStars = 2,
 		PitFromStars = 3,
@@ -1372,8 +1380,8 @@ Config.Police = {
 			MaxCatchUp = 45,
 			HalfWidth = 4.2,
 			Whiteline = false,
-			BumpInterval = 9,
-			PitInterval = 12,
+			BumpInterval = 4,
+			PitInterval = 6,
 			PitPush = 14, -- studs/s sideways during a PIT push
 			-- EASY: weaves in its lane, reacts late, no anticipation.
 			Wobble = 3.5, -- studs of side-to-side weave
@@ -1392,8 +1400,8 @@ Config.Police = {
 			MaxCatchUp = 60,
 			HalfWidth = 3.5,
 			Whiteline = false,
-			BumpInterval = 6,
-			PitInterval = 8,
+			BumpInterval = 3,
+			PitInterval = 4,
 			PitPush = 20,
 			-- NORMAL
 			Wobble = 1.2,
@@ -1412,8 +1420,8 @@ Config.Police = {
 			MaxCatchUp = 85,
 			HalfWidth = 2.9,
 			Whiteline = true,
-			BumpInterval = 4,
-			PitInterval = 5,
+			BumpInterval = 2.2,
+			PitInterval = 2.8,
 			PitPush = 28,
 			-- HARD: tight line, quick, aims where you're swerving to.
 			Wobble = 0,
@@ -1433,8 +1441,8 @@ Config.Police = {
 			MaxCatchUp = 80,
 			HalfWidth = 4.3,
 			Whiteline = false,
-			BumpInterval = 3,
-			PitInterval = 4,
+			BumpInterval = 1.8,
+			PitInterval = 2.2,
 			PitPush = 36,
 			Wobble = 0,
 			Reaction = 0.2,
@@ -1453,8 +1461,8 @@ Config.Police = {
 			MaxCatchUp = 140,
 			HalfWidth = 3.6,
 			Whiteline = false,
-			BumpInterval = 2.5,
-			PitInterval = 3.5,
+			BumpInterval = 1.5,
+			PitInterval = 2,
 			PitPush = 42,
 			Wobble = 0.6,
 			WobbleRate = 0.7,
@@ -1503,7 +1511,7 @@ Config.Police = {
 	CruiserCrashMph = 45,
 	CruiserCrashGrace = 2.5,
 	WreckFuse = { 1.2, 2.6 }, -- seconds the wreck burns before it explodes
-	WreckBlastRadius = 16,
+	WreckBlastRadius = 26, -- studs: shoves the cars round it, wrecks the ones within about 14
 	WreckBlastPower = 60000, -- Roblox BlastPressure (fallback) / power for Contract.Explode
 	HelicopterFromStars = 3, -- at night only (searchlight sweeps when you're out of sight)
 	SearchlightSweep = 38, -- studs the beam sweeps around you while searching
@@ -1521,11 +1529,11 @@ Config.Police = {
 	TankRange = 280, -- fires while the player is this close and in its line of sight (was 480: shots
 	-- came from tanks too far away to see, Abdur 2026-11-26)
 	-- Tanks drive after the player (Server/ArmyTank drive()):
-	TankFollow = 70, -- studs behind the player it aims for
+	TankFollow = 38, -- studs behind the player it aims for (far enough to keep shelling them)
 	TankMaxSpeed = 235, -- studs/s cap (160 mph)
-	TankAccel = 60, -- studs/s per second
+	TankAccel = 80, -- studs/s per second
 	TankBrake = 110,
-	TankTurnRate = 1, -- radians/s
+	TankTurnRate = 1.3, -- radians/s
 	TankRegroupDistance = 900, -- further than this it gives up and comes back on a road behind you
 	TankFirstShotDelay = 1.5,
 	TankFireInterval = { 2.2, 3.4 },
@@ -1547,9 +1555,9 @@ Config.Police = {
 	HelicopterHeight = 110,
 
 	-- Officers on foot (Server/PoliceOfficers): when the police have you boxed in, an
-	-- officer gets out of a parked cruiser and shoots at the car. From OfficersFromStars, or
-	-- earlier once you have slipped out of OfficersAfterBoxEscapes box-ins this chase.
-	OfficersFromStars = 3,
+	-- officer gets out of a parked cruiser and shoots at the car. From OfficersFromStars;
+	-- below that they ram.
+	OfficersFromStars = 2,
 
 	-- Escaping (play-test 2026-11-16: "hide in garages, tunnels, disguise yourself").
 	HideMaxMph = 12, -- stopped or crawling ...
@@ -1580,9 +1588,8 @@ Config.Police = {
 		[6] = { Paint = "Galaxy" },
 		[7] = { Paint = "Prismatic" },
 	},
-	OfficersAfterBoxEscapes = 2, -- (from 2 stars)
-	OfficerMax = 2, -- officers out at once
-	OfficerDeployDistance = 40, -- a cruiser this close to a boxed-in player deploys one
+	OfficerMax = { 0, 2, 2, 3, 3, 4, 4 }, -- index = stars: officers out at once
+	OfficerDeployDistance = 29, -- a cruiser this close (bumper to bumper) to a stopped player deploys one
 	OfficerFirstShotDelay = 0.9, -- seconds: getting out and aiming
 	OfficerShotInterval = { 0.55, 0.9 },
 	OfficerRange = 160,
@@ -1598,8 +1605,10 @@ Config.Police = {
 	PistolMissSpread = 5, -- studs a miss goes wide (rifles: 6)
 	PistolHitDamage = 0.06, -- a little under a rifle's: they hit more often
 	OfficerGiveUpDistance = 220, -- gets back in when you are this far away
+	OfficerRejoinMph = 20, -- or when you drive off faster than this ...
+	OfficerRejoinDistance = 40, -- ... and are this far away: straight back behind the wheel
 	OfficerMaxTime = 12, -- seconds out of the car at most
-	OfficerCooldown = 6, -- seconds before that cruiser can deploy again
+	OfficerCooldown = 4, -- seconds before that cruiser can deploy again
 
 	-- Police on foot are living NPCs (Server/PoliceNpcs): roadblock and spike guards and
 	-- officers out of their cars idle, turn to face you, aim, dive aside or run from a car

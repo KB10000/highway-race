@@ -36,6 +36,10 @@ check("a bump between players does not explode", BlastMath.Players(40) == nil)
 local hard, harder = BlastMath.Players(80), BlastMath.Players(150)
 check("players: harder is bigger", hard ~= nil and harder ~= nil and hard < harder and hard > sedan)
 
+check("a chain is rare from one blast", BlastMath.ChainChance(0) < 0.1)
+check("likelier in a row of blasts", BlastMath.ChainChance(3) > BlastMath.ChainChance(1))
+check("never certain", BlastMath.ChainChance(50) <= 0.5)
+
 print(`BlastMath: {passes} passed, {failures} failed`)
 if failures > 0 then
 	error("tests failed")

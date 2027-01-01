@@ -231,6 +231,7 @@ type Cruiser = {
 	half: PursuitTactics.Size, -- half its width and length (the box that touches other cars)
 	hitSpeed: number?, -- studs/s it may hit the player with right now (nil: roll up and stop)
 	touchedAt: number?, -- os.clock() when the current attack made contact
+	blockedAt: number?, -- os.clock() when the player last ran into it holding the front of a box
 	blocking: boolean?, -- the front car of a box: may hold the player up
 	lagLateral: number?, -- reaction-delayed target lateral (agency Reaction)
 	bornAt: number, -- os.clock() when it spawned (no crash wrecks just after)
@@ -311,8 +312,6 @@ type Chase = {
 	loopedAt: number, -- os.clock() of the last highway loop (lost cruisers are rescued just after)
 	bustGraceUntil: number, -- no bust can complete before this (a spike hit gets its moment)
 	calmUntil: number, -- after a bust no heat builds before this (the cruisers still on scene)
-	boxEscapes: number, -- times the player slipped out of a box-in this chase (officers come out)
-	wasBoxed: boolean,
 	noCarTime: number,
 	nextMegaphone: number, -- os.clock() of the next random megaphone line
 	frame: Frame, -- carriageway the player is on (police and traps work in its coordinates)
@@ -328,7 +327,7 @@ type Chase = {
 	disguiseReady: number?, -- os.clock() when a repaint can drop stars again
 	swarmUntil: number, -- os.clock() until which every cruiser boxes the player in
 	tactic: PursuitTactics.State, -- what the cruisers are doing as a team
-	target: { body: BasePart, half: PursuitTactics.Size }?, -- the player's car, for steerCruisers
+	target: { player: Player, body: BasePart, half: PursuitTactics.Size }?, -- the player's car, for steerCruisers
 	cutOff: Vector3?, -- a point on the road ahead where cruisers cut the player off
 	cutOffAt: number,
 	hugScore: number, -- seconds of edge hugging (PoliceMath.hugStep)
@@ -379,7 +378,11 @@ local function explodeWreck(model: Model, source: Player?)
 	fire.Parent = primary
 	local fuse = random:NextNumber(PoliceConfig.WreckFuse[1], PoliceConfig.WreckFuse[2])
 	-- Heavy (tough) cruisers mostly just burn out instead of blowing up.
-	local explodes = not model:GetAttribute("Tough") or random:NextNumber() < PoliceConfig.ToughExplodeChance
+	-- Wrecked by somebody else's blast: CrashPhysics rolled whether the chain goes on.
+	local explodes = model:GetAttribute("BlastChain")
+	if explodes == nil then
+		explodes = not model:GetAttribute("Tough") or random:NextNumber() < PoliceConfig.ToughExplodeChance
+	end
 	task.delay(fuse, function()
 		if model.Parent and primary.Parent then
 			if explodes then
@@ -472,8 +475,6 @@ local function getChase(player: Player): Chase
 			loopedAt = -math.huge,
 			bustGraceUntil = 0,
 			calmUntil = 0,
-			boxEscapes = 0,
-			wasBoxed = false,
 			noCarTime = 0,
 			nextMegaphone = 0,
 			frame = NORTH,
@@ -1591,10 +1592,8 @@ local function clearChase(player: Player, chase: Chase, lingerSeconds: number?)
 	chase.tailed = nil
 	player:SetAttribute("AbdurPoliceRange", nil)
 	chase.noCarTime = 0
-	chase.boxEscapes = 0
 	chase.saidHidden = nil
 	chase.saidSafe = nil
-	chase.wasBoxed = false
 	chase.hugScore = 0
 	chase.hugging = false
 	chase.lastPosition = nil
@@ -1812,7 +1811,7 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 	local playerWidth = car:GetAttribute("Width")
 	local playerHalfWidth = (if typeof(playerWidth) == "number" then playerWidth else 7) / 2
 	local playerHalf = { halfWidth = playerHalfWidth, halfLength = playerHalfLength }
-	chase.target = { body = playerBody, half = playerHalf }
+	chase.target = { player = player, body = playerBody, half = playerHalf }
 
 	-- Swarm (Config.Police.SwarmFromStars): the player slowed, spun, drifted out or hit
 	-- a wall, so every nearby cruiser goes for a box slot round them at once.
@@ -1938,10 +1937,9 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 		chase.cutOff = if point and not SafeZones.IsSafe(point) then point else nil
 	end
 
-	-- Officers on foot (PoliceOfficers): at OfficersFromStars, or from 2 stars once the
-	-- player keeps slipping out of box-ins.
+	-- Officers on foot (PoliceOfficers).
 	local officersAllowed = chase.stars >= PoliceConfig.OfficersFromStars
-		or (chase.stars >= 2 and chase.boxEscapes >= PoliceConfig.OfficersAfterBoxEscapes)
+	local officersMax = PoliceConfig.OfficerMax[math.clamp(chase.stars, 1, #PoliceConfig.OfficerMax)]
 	local officersOut = 0
 	for _, other in chase.cruisers do
 		if other.officer then
@@ -2056,12 +2054,12 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 			cruiser.officer = nil
 			cruiser.officerCooldownUntil = now + PoliceConfig.OfficerCooldown
 		elseif
-			boxIn
+			flatSpeed < Units.MphToStudsPerSecond(PoliceConfig.BustMph) -- stopped, not just slow
 			and officersAllowed
 			and not cruiser.interceptor
 			and distance < PoliceConfig.OfficerDeployDistance
 			and now >= (cruiser.officerCooldownUntil or 0)
-			and officersOut < PoliceConfig.OfficerMax
+			and officersOut < officersMax
 		then
 			officersOut += 1
 			cruiser.want = Vector3.zero
@@ -2101,7 +2099,7 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 			now > cruiser.modeUntil
 			or slot
 			or not spot
-			or (cruiser.touchedAt and now - cruiser.touchedAt > 0.25)
+			or (cruiser.touchedAt and now - cruiser.touchedAt > TACTICS.HitHold)
 		then
 			local interval = if cruiser.mode == "Pit" then agency.PitInterval else agency.BumpInterval
 			cruiser.mode = "Tail"
@@ -2116,6 +2114,23 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 		local aimX: number?, aimY: number? = nil, nil
 		if spot and slot then
 			aimX, aimY = PursuitTactics.approach(spot[1], spot[2], slot.x, slot.y, playerHalf, cruiser.half)
+			-- The box has closed and they still roll: the sides and the rear shunt them, again and again.
+			if
+				(tactic.phase == "Squeeze" or tactic.phase == "Pin")
+				and slot.role ~= "Front"
+				and playerSpeed > 12
+				and PursuitTactics.ready(TACTICS, slot, spot[1], spot[2])
+			then
+				cruiser.hitSpeed = TACTICS.PressClosing
+				if cruiser.touchedAt and now - cruiser.touchedAt > TACTICS.PressEvery then
+					cruiser.touchedAt = nil
+				end
+				if slot.role == "Side" then
+					aimX -= math.sign(slot.x) * 5
+				else
+					aimY += 5
+				end
+			end
 		elseif spot and mode ~= "Tail" then
 			local x, y, lined = PursuitTactics.attack(
 				mode,
@@ -2363,20 +2378,21 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 		cruiser.want = ownForward * forward + ownSide * sideways
 	end
 
-	-- Slipping out of a box-in (boxed in close, then away at speed) counts towards the
-	-- officers coming out next time.
-	if boxIn and nearest < PoliceConfig.OfficerDeployDistance then
-		chase.wasBoxed = true
-	elseif chase.wasBoxed and playerSpeed > Units.MphToStudsPerSecond(35) then
-		chase.wasBoxed = false
-		chase.boxEscapes += 1
-	end
-
 	return nearest
 end
 
+-- A police car has hit the player's (Abdur 2026-12-31: "ram into the player to try and stop him from
+-- moving"): the knock and spin-out of a crash between two players (Client/CarController), and a little damage.
+local function ram(player: Player, shove: Vector3, spin: number, mph: number, from: Vector3)
+	local remote = ReplicatedStorage.Nafis.Remotes:FindFirstChild("Nafis_PvpCrash")
+	if remote and not SafeZones.IsSafe(from) then
+		remote:FireClient(player, shove, spin, mph)
+		Lethal.Hurt(player, TACTICS.RamDamage, "POLICE", from)
+	end
+end
+
 -- Cars are solid (Abdur 2026-12-23): a cruiser rolls up to the player and stops there, or lands
--- a hit at the speed its attack allows; it never leans on them. The front car of a box may be
+-- a hit at the speed its attack allows and keeps its foot down for HitHold. The front car of a box may be
 -- slower than the player, only its own movement towards them is limited.
 local function limitContact(chase: Chase, cruiser: Cruiser, velocity: Vector3): Vector3
 	local target = chase.target
@@ -2396,11 +2412,32 @@ local function limitContact(chase: Chase, cruiser: Cruiser, velocity: Vector3): 
 	local gap, nx, ny = PursuitTactics.gap(offset:Dot(right), offset:Dot(look), yaw, target.half, cruiser.half)
 	if cruiser.hitSpeed and gap < 0.5 and not cruiser.touchedAt then
 		cruiser.touchedAt = os.clock()
+		local mode = cruiser.model:GetAttribute(Names.Attributes.Mode)
+		local side = if offset:Dot(right) >= 0 then 1 else -1
+		ram(
+			target.player,
+			-(right * nx + look * ny) * cruiser.hitSpeed * TACTICS.RamShove
+				- body.AssemblyLinearVelocity * FLAT * TACTICS.RamSlow,
+			-side * (TACTICS.RamSpin[mode] or 0.4),
+			math.clamp(Units.StudsPerSecondToMph(cruiser.hitSpeed) * 1.5, 25, 60),
+			cruiser.body.Position
+		)
+	elseif cruiser.blocking and ny > 0 and gap < 1.5 and os.clock() - (cruiser.blockedAt or 0) > TACTICS.BlockEvery then
+		-- They run into the car holding the front of the box.
+		local closing = (body.AssemblyLinearVelocity - cruiser.body.AssemblyLinearVelocity):Dot(look)
+		if closing > 6 then
+			cruiser.blockedAt = os.clock()
+			ram(target.player, -look * closing * 0.9, 0, math.clamp(closing, 25, 60), cruiser.body.Position)
+		end
 	end
 	local out = right * nx + look * ny
 	local relative = if ny > 0 then velocity else velocity - body.AssemblyLinearVelocity * FLAT
 	local closing = -relative:Dot(out)
-	local allowed = PursuitTactics.closingLimit(TACTICS, gap, if cruiser.touchedAt then nil else cruiser.hitSpeed)
+	local allowed = PursuitTactics.closingLimit(
+		TACTICS,
+		gap,
+		if cruiser.touchedAt and os.clock() - cruiser.touchedAt > TACTICS.HitHold then nil else cruiser.hitSpeed
+	)
 	return if closing > allowed then velocity + out * (closing - allowed) else velocity
 end
 
@@ -2472,6 +2509,13 @@ local function steerCruisers(dt: number)
 					state.yawRate = 0
 					state.speed = body.AssemblyLinearVelocity:Dot((look * FLAT).Unit)
 				end
+			end
+			-- Blown aside by a blast (CrashPhysics): it slides until the driver has it back.
+			local blown = os.clock() < (cruiser.model:GetAttribute("BlownUntil") or 0)
+			cruiser.drive.Enabled = not blown
+			if blown then
+				state.speed = body.AssemblyLinearVelocity:Dot((look * FLAT).Unit)
+				continue
 			end
 			local want = cruiser.want
 			PoliceMath.steer(STEER, state, want.X, want.Z, dt)

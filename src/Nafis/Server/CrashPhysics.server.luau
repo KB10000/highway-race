@@ -281,6 +281,25 @@ local function blowUp(model: Model, source: Player?, size: number)
 	Contract.CarExploded:Fire(model, source)
 end
 
+local CLOSE = 0.45 -- falloff from here on is close: wrecked, and it may go up too
+local CHAIN_REACH, CHAIN_MEMORY = 90, 5 -- studs, seconds: blasts that count as going up together
+local recentBlasts: { { at: number, position: Vector3 } } = {}
+
+-- Does a car close to this blast blow up as well? Rare alone, likelier in a row of blasts.
+local function chainChance(position: Vector3): number
+	local now, near = os.clock(), 0
+	for i = #recentBlasts, 1, -1 do
+		local blast = recentBlasts[i]
+		if now - blast.at > CHAIN_MEMORY then
+			table.remove(recentBlasts, i)
+		elseif (blast.position - position).Magnitude < CHAIN_REACH then
+			near += 1
+		end
+	end
+	table.insert(recentBlasts, { at = now, position = position })
+	return BlastMath.ChainChance(near)
+end
+
 Contract.Implement("Explode", function(position: Vector3, radius: number, power: number, source: Player?)
 	local own = carAt(position)
 	local size = if own then BlastMath.Of(own, radius) else nil
@@ -288,6 +307,7 @@ Contract.Implement("Explode", function(position: Vector3, radius: number, power:
 	if own and size then
 		blowUp(own, source or sourceOf(own), size)
 	end
+	local chance = chainChance(position)
 	local maxShove = power / 1000
 	local seen: { [Model]: boolean } = {}
 	for _, tag in { Contract.Tags.TrafficCar, "PoliceCar", Contract.Tags.PlayerCar } do
@@ -319,28 +339,51 @@ Contract.Implement("Explode", function(position: Vector3, radius: number, power:
 					end
 				end
 			elseif
-				(model:GetAttribute("Armored") or (model:GetAttribute("Tough") and falloff < TOUGH_BLAST_FALLOFF))
+				CollectionService:HasTag(model, "PoliceCar")
 				and not model:GetAttribute(Contract.Attributes.Wrecked)
+				and (
+					model:GetAttribute("Armored")
+					or falloff < (if model:GetAttribute("Tough") then TOUGH_BLAST_FALLOFF else CLOSE)
+				)
 			then
+				-- Blown aside, not wrecked. Abdur's Police lets go of the wheel until then.
 				if not primary.Anchored then
-					primary.AssemblyLinearVelocity += shove * 0.3 -- rocked, not wrecked
+					model:SetAttribute("BlownUntil", os.clock() + 0.3 + falloff * 0.6)
+					primary.AssemblyLinearVelocity += shove * (if model:GetAttribute("Armored") then 0.3 else 1)
 				end
 			elseif not model:GetAttribute(Contract.Attributes.Wrecked) then
 				if source then
 					model:SetAttribute("BlastSource", source.UserId)
 				end
 				local base = modelVelocity(model, primary)
+				local chained = falloff > CLOSE and random:NextNumber() < chance
+				model:SetAttribute("BlastChain", chained) -- Abdur's Police: blow up, or only burn out
 				Contract.WreckCar(model, base + shove / PUSH)
-				if falloff > 0.45 and not CollectionService:HasTag(model, "PoliceCar") then
+				if chained and not CollectionService:HasTag(model, "PoliceCar") then
 					ignite(model, random:NextNumber(CHAIN_FUSE_MIN, CHAIN_FUSE_MAX), source)
 				end
 			elseif not model:GetAttribute("Exploded") then
 				if not primary.Anchored then
 					primary.AssemblyLinearVelocity += shove * 0.7
 				end
-				if falloff > 0.45 and not CollectionService:HasTag(model, "PoliceCar") then
+				if
+					falloff > CLOSE
+					and not CollectionService:HasTag(model, "PoliceCar")
+					and random:NextNumber() < chance
+				then
 					ignite(model, random:NextNumber(CHAIN_FUSE_MIN, CHAIN_FUSE_MAX), source)
 				end
+			end
+		end
+	end
+	-- People on foot. Other players' blasts don't hurt them here: weapons have their own rules (Combat).
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if character and humanoid and not humanoid.SeatPart and (source == nil or source == player) then
+			local distance = (character:GetPivot().Position - position).Magnitude
+			if distance < radius then
+				humanoid:TakeDamage(humanoid.MaxHealth * 1.2 * (1 - distance / radius))
 			end
 		end
 	end

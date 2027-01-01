@@ -676,9 +676,6 @@ end)
 Contract.Implement("SlowCar", function(player: Player, speedKeep: number)
 	if cars[player] then
 		slowRemote:FireClient(player, speedKeep)
-		-- Spike strips are the only caller today: a spike hit bursts the tyres too.
-		-- (Police can call Contract.BlowTyres directly instead.)
-		Contract.BlowTyres(player)
 	end
 end)
 

@@ -30,6 +30,12 @@ function BlastMath.Force(size: number): (number, number)
 	return radius, 75000 * math.clamp(radius / 24, 0.6, 1.35)
 end
 
+-- Chance that a car caught close to a blast goes up too (Abdur 2026-12-31: "rare but possible if there
+-- is enough cars blowing up together"). `recent` = other blasts close by in the last few seconds.
+function BlastMath.ChainChance(recent: number): number
+	return math.min(0.06 + 0.12 * recent, 0.5)
+end
+
 -- Two players' cars meeting at `mph`: nil when it is not hard enough to explode.
 function BlastMath.Players(mph: number): number?
 	if mph < PLAYERS_MPH[1] then

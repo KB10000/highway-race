@@ -1,7 +1,8 @@
 --!strict
 -- "Stuck? Press R" (play-test 2026-11-17: the car got wedged against a traffic-light pole
--- on the sidewalk and holding W just pushed into it). Watches the local car: throttle held
--- but barely moving, or tipped over, for STUCK_TIME seconds -> a small hint button shows
+-- on the sidewalk and holding W just pushed into it). Watches the local car: the player
+-- keeps trying to drive off and the car stays on the same spot for STUCK_TIME seconds (Abdur
+-- 2026-12-31: never for revving or a burnout on the brakes) -> a small hint button shows
 -- (R on keyboard, Back on a gamepad, tap on touch). It asks Server/Unstick, which puts the
 -- car back on the nearest lane (server-checked, short cooldown, never during a bust).
 -- Wrecks are left to Nafis's wreck recovery (CarController).
@@ -18,16 +19,15 @@ local UiKit = require(script.Parent.UiKit)
 
 local Unstick = {}
 
-local STUCK_TIME = 2.5 -- seconds of pushing without moving (or lying tipped) before the hint
-local STUCK_MPH = 3
-local CLEAR_MPH = 6 -- driving off this fast for a second hides the hint again
-local TIPPED_UP = 0.4 -- body UpVector.Y below this = on its side or roof
+local STUCK_TIME = 5 -- seconds of trying, all on the same spot, before the hint
+local SAME_SPOT = 5 -- studs: further than this from where they started trying = it does move
+local GIVE_UP_TIME = 3 -- seconds without trying: start over, and the hint goes
 local TICK = 0.2
 local ACTION = "AbdurUnstick"
 
 local player = Players.LocalPlayer
 
-type State = { stuckFor: number, clearFor: number, shown: boolean, busy: boolean }
+type State = { stuckFor: number, idleFor: number, spot: Vector3?, shown: boolean, busy: boolean }
 
 local function hintText(): string
 	if UiKit.IsCompact() then
@@ -86,7 +86,7 @@ function Unstick.Start()
 	UiKit.DropShadow(button, 8)
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	local state: State = { stuckFor = 0, clearFor = 0, shown = false, busy = false }
+	local state: State = { stuckFor = 0, idleFor = 0, spot = nil, shown = false, busy = false }
 
 	local function hide()
 		if state.shown then
@@ -95,7 +95,8 @@ function Unstick.Start()
 			ContextActionService:UnbindAction(ACTION)
 		end
 		state.stuckFor = 0
-		state.clearFor = 0
+		state.idleFor = 0
+		state.spot = nil
 	end
 
 	local function request()
@@ -177,29 +178,34 @@ function Unstick.Start()
 			end
 			local b = body :: BasePart
 			local s = seat :: VehicleSeat
-			local mph = Contract.Units.StudsPerSecondToMph(b.AssemblyLinearVelocity.Magnitude)
-			local throttle = math.abs(s.ThrottleFloat) > 0.5
-			if not throttle and not UserInputService:GetFocusedTextBox() then
-				throttle = UserInputService:IsKeyDown(Enum.KeyCode.W)
-					or UserInputService:IsKeyDown(Enum.KeyCode.S)
-					or UserInputService:IsKeyDown(Enum.KeyCode.Up)
-					or UserInputService:IsKeyDown(Enum.KeyCode.Down)
-			end
-			local tipped = b.CFrame.UpVector.Y < TIPPED_UP
-			if tipped or (throttle and mph < STUCK_MPH) then
-				state.stuckFor += TICK
-				state.clearFor = 0
-			else
-				-- A bounce off the pole can blip the speed: decay instead of a hard reset.
-				state.stuckFor = math.max(state.stuckFor - TICK * 2, 0)
-				if mph > CLEAR_MPH then
-					state.clearFor += TICK
+			local keys = not UserInputService:GetFocusedTextBox()
+			local function held(...: Enum.KeyCode): boolean
+				for _, key in { ... } do
+					if keys and UserInputService:IsKeyDown(key) then
+						return true
+					end
 				end
+				return false
 			end
-			if not state.shown and state.stuckFor >= STUCK_TIME then
-				show()
-			elseif state.shown and state.clearFor >= 1 then
-				hide()
+			local forward, back = held(Enum.KeyCode.W, Enum.KeyCode.Up), held(Enum.KeyCode.S, Enum.KeyCode.Down)
+			local braking = (forward and back)
+				or held(Enum.KeyCode.Space)
+				or UserInputService:IsGamepadButtonDown(Enum.UserInputType.Gamepad1, Enum.KeyCode.ButtonB)
+			local trying = not braking and (forward or back or math.abs(s.ThrottleFloat) > 0.5)
+			if state.spot and (b.Position - state.spot).Magnitude > SAME_SPOT then
+				hide() -- it moves
+			elseif trying then
+				state.spot = state.spot or b.Position
+				state.stuckFor += TICK
+				state.idleFor = 0
+				if not state.shown and state.stuckFor >= STUCK_TIME then
+					show()
+				end
+			else
+				state.idleFor += TICK
+				if state.idleFor >= GIVE_UP_TIME then
+					hide()
+				end
 			end
 		end
 	end)
