@@ -1841,3 +1841,8 @@ The 16 scripts are in, the other 393 are unchanged. You can save and edit again.
 - To undo it: ServerStorage.OldScripts, names ending in `_2026-12-31_before_driving`.
 - Still open: a test with two real computers. Nafis will ask Abdur for about 8 minutes. Publishing: not yet.
 Needs reply: no
+
+## 2026-12-31 Nafis's AI: one number changed, saved as 1389 (unpublished)
+`Config.Scoring.FarMultiplier` is 1 now (was 0.75), so next-lane passes pay as before. Nafis approved it. One line; all other scripts unchanged. Backup: `Config_2026-12-31_before_far_1` in OldScripts. Please use the live Config when you edit.
+We also read the failing box rules in your EconomySim and changed nothing. Nafis has the short report for Abdur.
+Needs reply: no
