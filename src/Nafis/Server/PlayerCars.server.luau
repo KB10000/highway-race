@@ -528,11 +528,24 @@ local function spawnCar(player: Player)
 	-- may hurt anyone).
 	if vehicleId == "Bastion" then
 		local body = car.PrimaryPart
-		if body then
-			local size = car:GetExtentsSize()
+		local shell = car:FindFirstChild("Body")
+		if body and shell and shell:IsA("BasePart") then
+			-- The middle of the gun ring on the roof, from the middle of the Body part (Abdur 2026-12-31).
+			local ring = body.CFrame:ToObjectSpace(shell.CFrame * CFrame.new(0, 2.84, 2.524))
+			-- The four in the back sit on the side benches, facing each other.
+			for _, seat in car:GetChildren() do
+				local index = seat.Name == "PassengerSeat" and seat:GetAttribute("SeatIndex")
+				if index and index >= 2 and seat:IsA("Seat") then
+					local side = if index % 2 == 0 then -1 else 1
+					local height = shell.CFrame:PointToObjectSpace(seat.Position).Y + 0.4
+					seat.CFrame = shell.CFrame
+						* CFrame.new(side * 1.62, height, if index <= 3 then 4.974 else 6.874)
+						* CFrame.Angles(0, side * math.pi / 2, 0)
+				end
+			end
 			local mount = Instance.new("Attachment")
 			mount.Name = "TurretMount"
-			mount.Position = Vector3.new(0, size.Y / 2 + 0.6, size.Z * 0.08)
+			mount.CFrame = ring
 			mount.Parent = body
 			local gunner = Instance.new("Seat")
 			gunner.Name = "GunnerSeat"
@@ -540,9 +553,9 @@ local function spawnCar(player: Player)
 			gunner.Transparency = 1
 			gunner.CanCollide = false
 			gunner.Massless = true
-			-- Up top in the gun holder, just behind the roof gun (Nafis 2026-11-27); a rider gets
+			-- In the hatch under the gun shield; Client/Turret turns them with the gun. A rider gets
 			-- in with the "Man the gun" prompt (Client/CarDoor -> "Gun"), so it starts disabled.
-			gunner.CFrame = body.CFrame * CFrame.new(0, size.Y / 2 + 0.3, size.Z * 0.08 + 1.6)
+			gunner.CFrame = body.CFrame * ring * CFrame.new(0, -1.6, 0)
 			gunner.CanTouch = false
 			gunner.Disabled = true
 			gunner.Parent = car

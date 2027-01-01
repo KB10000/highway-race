@@ -19,11 +19,11 @@ local CombatMath = require(AbdurShared:WaitForChild("CombatMath"))
 local TurretConfig = require(AbdurShared:WaitForChild("Config")).Combat.Turret
 local remote = ReplicatedStorage.Nafis:WaitForChild("Remotes"):WaitForChild("Nafis_Turret") :: RemoteEvent
 
-local EYE = CFrame.new(0, 1.25, 1.7) -- the gunner's eye from the gun's pivot, looking over the receiver
+local EYE = CFrame.new(0, 0.69, 1.44) -- the gunner's eye from the gun's tilt pivot, looking through the sight
 local SIGHT_FOV = 38
 local TURN = 0.0021 -- radians per pixel through the sight
 local STICK_TURN = 1.3 -- radians per second
-local PITCH_MIN, PITCH_MAX = math.rad(-15), math.rad(55)
+local PITCH_MIN, PITCH_MAX = math.rad(-12), math.rad(55)
 local COLD, HOT = Color3.fromRGB(255, 176, 64), Color3.fromRGB(235, 52, 40)
 local TRACER_LIFE = 0.08
 local TRACER_COLOR = Color3.fromRGB(255, 214, 120)
@@ -268,12 +268,23 @@ local function playAt(takes: { string }, position: Vector3, volume: number, maxD
 	end)
 end
 
--- Roof gun model (Blender: tools/blender/roofgun.py -> Assets/Nafis/Turret/RoofGun) ---------
--- Each client mounts it on every HasTurret car: "Ring" is welded to the TurretMount, the rest
--- hangs off an invisible pivot whose weld this client turns towards the aim (the gunner's own
--- aim here, everyone else's from the car's TurretAim attribute set by Server/Turret).
-local PIVOT_Z = 1.9 -- matches roofgun.py
-type Gun = { pivotWeld: Weld, mount: Attachment, heat: CombatMath.Heat, steam: ParticleEmitter, kick: number }
+-- Roof gun model (Abdur 2026-12-31, Assets/Nafis/Turret/RoofGun, origin = middle of the ring) -----
+-- Each client mounts it on every HasTurret car: "Ring" is welded to the TurretMount, the shield and
+-- cradle turn with one invisible pivot and the gun itself also tilts on a second one. This client
+-- turns both towards the aim (the gunner's own aim here, everyone else's from the car's TurretAim
+-- attribute set by Server/Turret), and the gunner with them.
+local TILT = Vector3.new(0, 1.32, -1.15) -- the tilt pivot from the middle of the ring, gun facing forward
+local MUZZLE = 5.75 -- studs from the middle of the ring to the barrel ends
+local TURNS = { Shield = true, ShieldGlass = true, Cradle = true, Ammo = true } -- the rest tilts too
+local GUNNER_BACK = CFrame.new(0, 0, 0.35)
+type Gun = {
+	turnWeld: Weld,
+	tiltWeld: Weld,
+	mount: Attachment,
+	heat: CombatMath.Heat,
+	steam: ParticleEmitter,
+	kick: number,
+}
 local guns: { [Model]: Gun } = {}
 
 local function gunTemplate(): Model?
@@ -293,20 +304,23 @@ local function mountGun(car: Model)
 	end
 	local gun = template:Clone()
 	gun.Name = "RoofGunVisual"
-	local pivot = Instance.new("Part")
-	pivot.Name = "Pivot"
-	pivot.Transparency = 1
-	pivot.Size = Vector3.new(0.2, 0.2, 0.2)
-	pivot.Parent = gun
-	-- Blender up = +Z and forward = -Y import as Roblox up = +Y, forward = -Z, so the model's
-	-- own pivot sits at the ring centre; place it on the mount, then weld.
 	gun:PivotTo(mount.WorldCFrame)
-	pivot.CFrame = mount.WorldCFrame * CFrame.new(0, PIVOT_Z, 0)
-	local pivotWeld = Instance.new("Weld")
-	pivotWeld.Part0 = body
-	pivotWeld.Part1 = pivot
-	pivotWeld.C0 = mount.CFrame * CFrame.new(0, PIVOT_Z, 0)
-	pivotWeld.Parent = pivot
+	local function pivotOn(base: BasePart, name: string, at: CFrame): (BasePart, Weld)
+		local pivot = Instance.new("Part")
+		pivot.Name = name
+		pivot.Transparency = 1
+		pivot.Size = Vector3.new(0.2, 0.2, 0.2)
+		pivot.CFrame = base.CFrame * at
+		pivot.Parent = gun
+		local weld = Instance.new("Weld")
+		weld.Part0 = base
+		weld.Part1 = pivot
+		weld.C0 = at
+		weld.Parent = pivot
+		return pivot, weld
+	end
+	local turnPivot, turnWeld = pivotOn(body, "TurnPivot", mount.CFrame)
+	local tiltPivot, tiltWeld = pivotOn(turnPivot, "TiltPivot", CFrame.new(TILT))
 	for _, part in gun:GetDescendants() do
 		if part:IsA("BasePart") then
 			part.Anchored = false
@@ -314,17 +328,23 @@ local function mountGun(car: Model)
 			part.CanQuery = false
 			part.CanTouch = false
 			part.Massless = true
-			if part ~= pivot then
+			if part ~= turnPivot and part ~= tiltPivot then
 				local weld = Instance.new("WeldConstraint")
-				weld.Part0 = if part.Name == "Ring" then body else pivot
+				weld.Part0 = if part.Name == "Ring" then body elseif TURNS[part.Name] then turnPivot else tiltPivot
 				weld.Part1 = part
 				weld.Parent = part
 			end
 		end
 	end
 	local tip = Instance.new("Attachment")
-	tip.Position = Vector3.new(0, 0.15, -5)
-	tip.Parent = pivot
+	tip.Position = Vector3.new(0, 0.12, -4.5)
+	tip.Parent = tiltPivot
+	for side, x in { Left = -0.3, Right = 0.3 } do
+		local grip = Instance.new("Attachment")
+		grip.Name = side .. "Grip"
+		grip.Position = Vector3.new(x, -0.08, 1.05)
+		grip.Parent = tiltPivot
+	end
 	local steam = Instance.new("ParticleEmitter")
 	steam.Texture = "rbxasset://textures/particles/smoke_main.dds"
 	steam.Color = ColorSequence.new(Color3.fromRGB(225, 228, 232))
@@ -339,7 +359,14 @@ local function mountGun(car: Model)
 	steam.Enabled = false
 	steam.Parent = tip
 	gun.Parent = car
-	local state: Gun = { pivotWeld = pivotWeld, mount = mount, heat = CombatMath.newHeat(), steam = steam, kick = 0 }
+	local state: Gun = {
+		turnWeld = turnWeld,
+		tiltWeld = tiltWeld,
+		mount = mount,
+		heat = CombatMath.newHeat(),
+		steam = steam,
+		kick = 0,
+	}
 	guns[car] = state
 	-- The server says how hot the gun is after each shot; it cools here by the same rules.
 	car:GetAttributeChangedSignal("TurretHeat"):Connect(function()
@@ -355,23 +382,61 @@ local function mountGun(car: Model)
 	end)
 end
 
+-- Both hands on the grips for as long as they sit there.
+local function holdGun(seatWeld: Weld, tiltPivot: BasePart)
+	local character = seatWeld.Part1 and seatWeld.Part1.Parent
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not character or not humanoid then
+		return
+	end
+	for _, side in { "Left", "Right" } do
+		local hand, arm = character:FindFirstChild(side .. "Hand"), character:FindFirstChild(side .. "UpperArm")
+		if hand and arm then -- R15 only
+			local hold = Instance.new("IKControl")
+			hold.Type = Enum.IKControlType.Position
+			hold.ChainRoot = arm
+			hold.EndEffector = hand
+			hold.Target = tiltPivot:FindFirstChild(side .. "Grip")
+			hold.Parent = humanoid
+			seatWeld.AncestryChanged:Once(function()
+				hold:Destroy()
+			end)
+		end
+	end
+end
+
+-- Whoever sits at the gun turns with it (on this screen only; the server keeps them facing forward).
+local function turnGunner(car: Model, state: Gun, turned: CFrame)
+	local seat = car:FindFirstChild("GunnerSeat")
+	local weld = seat and seat:FindFirstChild("SeatWeld")
+	if weld and weld:IsA("Weld") then
+		local start = weld:GetAttribute("Start")
+		if typeof(start) ~= "CFrame" then
+			start = weld.C0
+			weld:SetAttribute("Start", start)
+			holdGun(weld, state.tiltWeld.Part1 :: BasePart)
+		end
+		weld.C0 = turned * GUNNER_BACK * (start :: CFrame)
+	end
+end
+
 local function aimGun(car: Model, state: Gun, aim: Vector3?, dt: number)
 	local body = car.PrimaryPart
 	if not body then
 		return
 	end
-	local base = body.CFrame * state.mount.CFrame * CFrame.new(0, PIVOT_Z, 0)
-	local rotation = CFrame.new()
+	local turned, tilted = CFrame.identity, CFrame.identity
 	if aim then
-		local localDir = base:VectorToObjectSpace(aim - base.Position)
-		if localDir.Magnitude > 1 then
-			local yaw = math.atan2(-localDir.X, -localDir.Z)
-			local flat = math.sqrt(localDir.X * localDir.X + localDir.Z * localDir.Z)
-			local pitch = math.clamp(math.atan2(localDir.Y, flat), PITCH_MIN, PITCH_MAX)
-			rotation = CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0)
+		local to = (body.CFrame * state.mount.CFrame):PointToObjectSpace(aim) - Vector3.new(0, TILT.Y, 0)
+		local flat = math.sqrt(to.X * to.X + to.Z * to.Z)
+		if flat > 1 then
+			turned = CFrame.Angles(0, math.atan2(-to.X, -to.Z), 0)
+			tilted = CFrame.Angles(math.clamp(math.atan2(to.Y, flat), PITCH_MIN, PITCH_MAX), 0, 0)
 		end
 	end
-	state.pivotWeld.C0 = state.mount.CFrame * CFrame.new(0, PIVOT_Z, 0) * rotation * CFrame.new(0, 0, state.kick * 0.3)
+	state.turnWeld.C0 = state.mount.CFrame * turned
+	state.tiltWeld.C0 = CFrame.new(TILT) * tilted * CFrame.new(0, 0, state.kick * 0.12)
+	turnGunner(car, state, turned)
 	state.kick *= math.exp(-22 * dt)
 	state.steam.Enabled = os.clock() < state.heat.lockedUntil
 end
@@ -412,9 +477,11 @@ local function sightCamera(car: Model, state: Gun, dt: number)
 	yaw -= turn.X * TURN + stick.X * STICK_TURN * dt
 	pitch = math.clamp(pitch - turn.Y * TURN + stick.Y * STICK_TURN * dt, PITCH_MIN, PITCH_MAX)
 	kick *= math.exp(-14 * dt)
-	local base = body.CFrame * state.mount.CFrame * CFrame.new(0, PIVOT_Z, 0)
+	local ringAt = body.CFrame * state.mount.CFrame
 	local rotation = CFrame.fromOrientation(pitch + kick, yaw, 0)
-	camera.CFrame = CFrame.new(base.Position) * rotation * EYE
+	local look = ringAt:VectorToObjectSpace(rotation.LookVector)
+	local tiltAt = ringAt * CFrame.Angles(0, math.atan2(-look.X, -look.Z), 0) * TILT
+	camera.CFrame = CFrame.new(tiltAt) * rotation * EYE
 	camera.Focus = camera.CFrame * CFrame.new(0, 0, -20)
 	camera.FieldOfView += (SIGHT_FOV - camera.FieldOfView) * (1 - math.exp(-14 * dt))
 	for _, part in if player.Character then player.Character:GetDescendants() else {} do
@@ -468,7 +535,10 @@ RunService:BindToRenderStep("NafisTurret", Enum.RenderPriority.Camera.Value + 5,
 	local aim, screen = aimPoint(car)
 	local heat = 0
 	if myGun then
-		aimGun(car, myGun, aim, dt)
+		-- Through the sight the gun points exactly where the camera looks, so the two stay lined up.
+		local tiltHeight = myGun.mount.WorldPosition + myGun.mount.WorldCFrame.UpVector * TILT.Y
+		local gunAim = if sighting then tiltHeight + workspace.CurrentCamera.CFrame.LookVector * 600 else aim
+		aimGun(car, myGun, gunAim, dt)
 		heat = CombatMath.heatAt(myGun.heat, now, TurretConfig)
 	end
 	local locked = myGun ~= nil and now < myGun.heat.lockedUntil
@@ -554,8 +624,8 @@ remote.OnClientEvent:Connect(function(action: string, from: any, to: any, hit: a
 		return
 	end
 	local dir = (to - from).Unit
-	-- Muzzle flash at the barrel ends (roofgun.py: ~5.5 forward, ~2 up from the mount) + shot sound.
-	local muzzle = from + dir * 5.5 + Vector3.new(0, PIVOT_Z, 0)
+	-- Muzzle flash at the barrel ends + shot sound.
+	local muzzle = from + dir * MUZZLE + Vector3.new(0, TILT.Y, 0)
 	local flash = Instance.new("Part")
 	flash.Anchored = true
 	flash.CanCollide = false
@@ -565,7 +635,9 @@ remote.OnClientEvent:Connect(function(action: string, from: any, to: any, hit: a
 	flash.Shape = Enum.PartType.Ball
 	flash.Material = Enum.Material.Neon
 	flash.Color = Color3.fromRGB(255, 200, 90)
-	flash.Size = Vector3.new(1, 1, 1) * (0.9 + math.random() * 0.5)
+	flash.Size = Vector3.new(1, 1, 1)
+		* (0.9 + math.random() * 0.5)
+		* (if sighting and shooterUserId == player.UserId then 0.3 else 1) -- it must not blind our own sight
 	flash.Position = muzzle
 	local light = Instance.new("PointLight")
 	light.Color = flash.Color

@@ -23,6 +23,7 @@ local PLATES = {
 	Ferrara812 = { 1.88, 8.028, -0.034, 1.58, 0.46, false },
 	McLaronP1 = { 1.52, 7.812, 0.048, 1.58, 0.48, false },
 	Chyron = { 2.40, 7.770, 0.000, 1.58, 0.48, false },
+	Bastion = { 3.60, 10.360, 0.000, 1.58, 0.50, true }, -- on the spare wheel, opens with the rear door
 	Armored = { 1.40, 8.500, 0.291, 1.50, 0.40, false },
 	Hypercar = { 1.30, 7.750, 0.000, 1.58, 0.48, false },
 	GT = { 1.45, 8.100, 0.000, 1.58, 0.48, false },

@@ -3112,3 +3112,10 @@ Your live `PlayerCars` was ahead of git, so in git I made the same changes on th
 
 Not tested with a real second player. If you two have a minute together, please try: man the gun, sights, remove gunner.
 Next from me: a new model for the Bastion with its own turret. The gun files stay mine until then, please.
+
+## 2026-12-31 21:34 New Bastion armoured truck is in the shared place (saved 1396, not published)
+- New model in `Assets.Nafis.Vehicles.Bastion` (own build, 53k tris, `Rig = "Bastion"`) with a new `Rigs.Bastion`: opening doors and rear door, steering, pedals, gauges, mirrors, all lights. Name, price, speed and armour are unchanged. HAVOC still uses the old `Armored` skin. No front plate; the owner plate sits on the spare wheel.
+- New roof gun `Assets.Nafis.Turret.RoofGun`. The shield turns, the gun also tilts, and the gunner's hands stay on the grips.
+- Your files we changed: `PlayerCars` (gun mount at the roof ring, gunner seat in the hatch, the four rear seats on side benches facing each other), `DriverEyes` (Bastion eye), `Client/Turret`. `DriverEyes` is changed in the place only. Please start from the live texts.
+- Backups: `ServerStorage.OldScripts.<name>_2026-12-31_before_truck`, `ServerStorage.OldCarSkins.RoofGun_before_rebuild`.
+- Tested in play with one player: gun, sights, overheat, doors, night drive, lights, wall crash, paint. Not tested: a second real player, phone, controller, and the garage and menu display.
