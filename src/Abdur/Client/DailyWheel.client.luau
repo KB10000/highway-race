@@ -529,7 +529,6 @@ local title = ArcadeLook.Word(
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 4, 0.5, -2),
 		Size = UDim2.fromOffset(332, 72),
-		Rotation = -1.5,
 		ZIndex = 3,
 	},
 	70,
@@ -541,7 +540,6 @@ local title = ArcadeLook.Word(
 		}),
 		depth = 9,
 		edge = 4.5,
-		side = Color3.fromRGB(196, 74, 20),
 		align = Enum.TextXAlignment.Left,
 	},
 	head
@@ -677,7 +675,7 @@ local spinWord = ArcadeLook.Word({
 	Position = UDim2.fromScale(0.5, 0.43),
 	Size = UDim2.new(1, -48, 0, 52),
 	ZIndex = 3,
-}, 50, { depth = 6, edge = 4, side = Color3.fromRGB(176, 84, 10) }, spinButton)
+}, 50, { depth = 6, edge = 4 }, spinButton)
 
 local closeButton = ArcadeLook.Block(laterSlot, "CloseButton", Color3.fromRGB(122, 84, 226), 12)
 closeButton:SetAttribute("UiSound", "Back")
@@ -1018,7 +1016,6 @@ local revealTitle = ArcadeLook.Word(
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.fromScale(0.5, 0.04),
 		Size = UDim2.new(0.8, 0, 0, 54),
-		Rotation = -1.5,
 		ZIndex = 4,
 	},
 	52,
@@ -1026,7 +1023,6 @@ local revealTitle = ArcadeLook.Word(
 		face = ColorSequence.new(WHITE, Color3.fromRGB(255, 205, 90)),
 		depth = 8,
 		edge = 4,
-		side = Color3.fromRGB(196, 74, 20),
 	},
 	reveal
 )
@@ -1054,7 +1050,7 @@ local collectWord = ArcadeLook.Word({
 	Position = UDim2.fromScale(0.5, 0.43),
 	Size = UDim2.new(1, -40, 0, 38),
 	ZIndex = 3,
-}, 36, { depth = 5, edge = 4, side = Color3.fromRGB(22, 104, 30) }, collect)
+}, 36, { depth = 5, edge = 4 }, collect)
 collectWord.Text = "COLLECT"
 collect:SetAttribute("UiSound", "Unlock")
 local collected = Instance.new("BindableEvent")
@@ -1063,7 +1059,7 @@ local function showReveal(slice: WheelMath.Slice, cash: number?, text: string, b
 	local color = rgb(slice.color)
 	revealTitle.Text = if slice.icon == "Jackpot" then "JACKPOT!" else "YOU WON!"
 	prize.Text = if cash then "$0" else text
-	prize.TextColor3 = color:Lerp(WHITE, 0.35)
+	prize.TextColor3 = color:Lerp(WHITE, 0.7) -- the burst behind it has the full colour
 	collectSlot.Visible = false
 	prizePop.Scale = 0
 	titlePop.Scale = 0

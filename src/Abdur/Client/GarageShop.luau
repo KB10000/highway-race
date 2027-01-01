@@ -151,6 +151,21 @@ end
 
 local EXOTIC_COLOR = rankColor(ExoticConfig.Rank)
 local EXOTIC_TAB = "6" -- filter name of the mystery tier's tab
+-- What the mystery tier gives away: scrambled, so only bits can be read at a time.
+local HINTS: { [string]: string } = {
+	AetherX01 = "IT HAS NO NEED OF ROADS",
+	HavocX02 = "IT ANSWERS SIRENS WITH FIRE",
+	NullX03 = "WALLS DO NOT STOP IT",
+	ChronosX04 = "IT HAS SEEN THIS RACE BEFORE",
+}
+local GLYPHS = { "#", "%", "&", "$", "@", "0", "4", "7", "X", "/" }
+local function encrypt(words: string, clock: number): string
+	local function swapLetter(at: any, letter: string): string
+		local dice = Random.new(at * 131 + math.floor(clock * 1.6 + at * 0.37) * 7)
+		return if dice:NextNumber() < 0.45 then GLYPHS[dice:NextInteger(1, #GLYPHS)] else letter
+	end
+	return (words:gsub("()(%a)", swapLetter :: any))
+end
 local MYSTERY = "mystery:" -- pickedId prefix of a mystery card (then the car id)
 local function isExotic(id: string): boolean
 	return table.find(ExoticConfig.Ids, id) ~= nil
@@ -499,9 +514,11 @@ function GarageShop.Start()
 	local previewPitch = 0.28
 	local previewZoom = 1
 	local dragging = false
+	local dragFrom = Vector3.zero
 	local lastTouched = -math.huge
 	local paintedParts: { BasePart } = {}
 	local factoryColors: { [BasePart]: Color3 } = {}
+	local secret: string? = nil -- the mystery car whose scrambled hint is on show
 	local tryPaint: number? = nil -- palette index being tried on (not bought yet)
 	local turntable = Instance.new("Part")
 	turntable.Shape = Enum.PartType.Cylinder
@@ -514,8 +531,11 @@ function GarageShop.Start()
 	turntableRing.Anchored = true
 	turntableRing.Color = COLORS.Accent
 	turntableRing.Material = Enum.Material.Neon
-	turntableRing.Transparency = 0.6
 	turntableRing.Parent = preview
+	local turntableCopies = { turntable:Clone(), turntable:Clone(), turntableRing:Clone(), turntableRing:Clone() }
+	for _, copy in turntableCopies do
+		copy.Parent = preview
+	end
 	local previewHint = text({
 		AnchorPoint = Vector2.new(1, 1),
 		Position = UDim2.new(1, -PAD, 1, if compact then -6 else -20),
@@ -533,6 +553,7 @@ function GarageShop.Start()
 		local kind = input.UserInputType
 		if kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch then
 			dragging = true
+			dragFrom = input.Position
 			lastTouched = os.clock()
 		elseif kind == Enum.UserInputType.MouseWheel then
 			previewZoom = math.clamp(previewZoom - input.Position.Z * 0.08, 0.65, 1.6)
@@ -545,8 +566,11 @@ function GarageShop.Start()
 		end
 		local kind = input.UserInputType
 		if kind == Enum.UserInputType.MouseMovement or kind == Enum.UserInputType.Touch then
-			previewYaw -= input.Delta.X * 0.012
-			previewPitch = math.clamp(previewPitch + input.Delta.Y * 0.006, 0.05, 0.75)
+			-- input.Delta is always zero while the mouse is free, so the move is measured here.
+			local move = input.Position - dragFrom
+			dragFrom = input.Position
+			previewYaw -= move.X * 0.012
+			previewPitch = math.clamp(previewPitch + move.Y * 0.006, 0.05, 0.75)
 			lastTouched = os.clock()
 		end
 	end)
@@ -904,7 +928,7 @@ function GarageShop.Start()
 		local template = vehicleTemplate(id)
 		previewNote.Visible = template == nil and not dark
 		turntable.Transparency = if template then 0 else 1
-		turntableRing.Transparency = if template then 0.6 else 1
+		turntableRing.Transparency = if template then 0 else 1
 		if not template then
 			return
 		end
@@ -936,6 +960,7 @@ function GarageShop.Start()
 				d:Destroy()
 			end
 		end
+		UiKit.PreviewGlass(model)
 		local box, size = model:GetBoundingBox()
 		previewCentre = box.Position
 		-- Fit the whole car (its bounding sphere) in the view, with a little room.
@@ -947,8 +972,16 @@ function GarageShop.Start()
 		turntable.Size = Vector3.new(0.6, diameter, diameter)
 		turntable.CFrame = CFrame.new(previewCentre.X, floorY - 0.3, previewCentre.Z)
 			* CFrame.Angles(0, 0, math.rad(90))
-		turntableRing.Size = Vector3.new(0.4, diameter + 0.6, diameter + 0.6)
+		turntableRing.Size = Vector3.new(0.24, diameter + 0.4, diameter + 0.4)
 		turntableRing.CFrame = turntable.CFrame * CFrame.new(-0.2, 0, 0)
+		-- Cylinders have flat sides in this view: two turned copies of each read as round.
+		for i, copy in turntableCopies do
+			local of = if i <= 2 then turntable else turntableRing
+			copy.Size = of.Size
+			copy.CFrame = of.CFrame * CFrame.Angles(math.rad(if i % 2 == 0 then 10 else 5), 0, 0)
+			copy.Color = of.Color
+			copy.Transparency = of.Transparency
+		end
 		previewCentre -= Vector3.new(0, size.Y * 0.2, 0) -- aim a little low so the turntable fits too
 		model.Parent = preview
 		previewModel = model
@@ -1170,6 +1203,7 @@ function GarageShop.Start()
 					d:Destroy()
 				end
 			end
+			UiKit.PreviewGlass(model)
 			local box, size = model:GetBoundingBox()
 			local camera = Instance.new("Camera")
 			camera.FieldOfView = 20
@@ -1287,13 +1321,16 @@ function GarageShop.Start()
 		-- A mystery car: its shape, no numbers, and where to look for it.
 		if mysteryId then
 			tryPaint = nil
+			secret = if revealed then nil else mysteryId
+			carBlurb.TextSize = if compact then 17 else 23
+			carBlurb.TextColor3 = EXOTIC_COLOR:Lerp(COLORS.Text, 0.45)
 			carName.Text = if revealed then ExoticConfig.DisplayNames[mysteryId] or mysteryId else "? ? ?"
-			carSub.Text = if revealed then `{string.upper(ExoticConfig.Rank)}  ·  NOT WON YET` else "MYSTERY TIER"
+			carSub.Text = if revealed then `{string.upper(ExoticConfig.Rank)}  ·  NOT WON YET` else "ENCRYPTED"
 			carSub.TextColor3 = if revealed then EXOTIC_COLOR:Lerp(COLORS.Text, 0.35) else COLORS.Text
 			showPreview(nil, mysteryId, not revealed)
 			carBlurb.Text = if revealed
 				then "Never sold. Win it from a Midnight Box, or from the rolls you earn by driving."
-				else "Never sold. Win one from the Midnight Box and this tier opens up."
+				else "UNLOCK WITH  ? ? ?" -- the hint under it is written in RenderStepped
 			carBlurb.Visible = true
 			for _, fill in { speedFill, accelFill, handlingFill, armorFill } do
 				setBar(fill, 0)
@@ -1319,6 +1356,9 @@ function GarageShop.Start()
 			return
 		end
 		local maxSpeed, maxAccel, maxHandling = maxima()
+		secret = nil
+		carBlurb.TextSize = if compact then 13 else 16
+		carBlurb.TextColor3 = COLORS.Muted
 		carName.Text = string.upper(car.DisplayName)
 		if tryFor ~= car.Id then
 			tryPaint = nil -- a tried-on colour belongs to the car it was tried on
@@ -1376,7 +1416,7 @@ function GarageShop.Start()
 			setAction("DRIVING", false)
 		elseif lockedLevel then
 			-- Locked by car tier: you need the level first (Config.Progress.CarLevelGates).
-			setAction(`UNLOCKS AT LEVEL {lockedLevel}`, false)
+			setAction(`NEEDS LEVEL {lockedLevel}`, false)
 		elseif car.Owned then
 			setAction("DRIVE", not busy)
 		elseif current.Cash >= car.Price then
@@ -1640,6 +1680,10 @@ function GarageShop.Start()
 	RunService.RenderStepped:Connect(function(dt)
 		if not panel.Visible or not previewModel then
 			return
+		end
+		if secret then
+			local hint = "FOUND AFTER MIDNIGHT\n" .. (HINTS[secret] or "")
+			carBlurb.Text = "UNLOCK WITH  ? ? ?\n" .. encrypt(hint, os.clock())
 		end
 		-- Turns by itself unless someone dragged it in the last 2.5 s.
 		if not dragging and os.clock() - lastTouched > 2.5 then

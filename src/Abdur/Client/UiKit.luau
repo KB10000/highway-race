@@ -19,7 +19,7 @@ UiKit.BoldFont = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.Fon
 -- Arcade face for buttons and panel titles (Roblox built-in Fredoka One). One constant, so
 -- the whole kit can swap to another face in one line. See docs/ui-arcade-rules.md.
 -- 2026-12-22: Montserrat heavy italic (was Fredoka One), the lettering of Client/ArcadeKit.
-UiKit.ArcadeFont = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Heavy, Enum.FontStyle.Italic)
+UiKit.ArcadeFont = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.ExtraBold)
 
 -- Touch-first device (phone / tablet without a keyboard): layouts switch to compact spots
 -- that keep clear of the thumbstick (bottom-left) and Nafis's touch buttons (bottom-right).
@@ -926,26 +926,32 @@ function UiKit.GlassFace(node: GuiObject, height: number?): { ImageLabel }
 	return pieces
 end
 
--- Lettering that stands off its button: an ink outline and a dark side under the letters.
+-- A ViewportFrame draws glass and reflections as flat grey, so a car shown in one gets neither.
+function UiKit.PreviewGlass(model: Instance)
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.Reflectance = 0
+			if part.Material == Enum.Material.Glass then
+				part.Material = Enum.Material.SmoothPlastic
+			end
+		end
+	end
+end
+
+-- Clean lettering that reads on any button: one thin ink outline, no thick sides (Abdur 2027-01-01).
 function UiKit.RaiseText(label: TextLabel | TextButton, height: number)
 	label.TextStrokeTransparency = 1
-	local thick = math.clamp(height / 22, 1.2, 3)
-	local side = copyText(label, "Side", -1)
-	side.Position = UDim2.fromOffset(0, math.clamp(height / 16, 1.5, 4))
-	side.TextColor3 = UiKit.Colors.Ink
-	for _, target in { side, UiKit.FrontText(label) :: TextLabel } do
-		local line = Instance.new("UIStroke")
-		line.Name = "Letters"
-		line.Thickness = thick
-		line.LineJoinMode = Enum.LineJoinMode.Round
-		line.Color = UiKit.Colors.Ink
-		local function fade()
-			line.Transparency = label.TextTransparency
-		end
-		fade()
-		label:GetPropertyChangedSignal("TextTransparency"):Connect(fade)
-		line.Parent = target
+	local line = Instance.new("UIStroke")
+	line.Name = "Letters"
+	line.Thickness = math.clamp(height / 30, 1, 2)
+	line.LineJoinMode = Enum.LineJoinMode.Round
+	line.Color = UiKit.Colors.Ink
+	local function fade()
+		line.Transparency = math.max(0.15, label.TextTransparency)
 	end
+	fade()
+	label:GetPropertyChangedSignal("TextTransparency"):Connect(fade)
+	line.Parent = UiKit.FrontText(label) :: TextLabel
 end
 
 -- Arcade button (2026-12-31): rendered glass on a block, raised white lettering, the hover glint
@@ -1198,11 +1204,10 @@ local function getMenu(): Frame
 	else
 		frame.AnchorPoint = Vector2.new(1, 0.5)
 		frame.Position = UDim2.new(1, -14, 0.52, 0)
-		frame.Size = UDim2.fromOffset(155, 0)
+		frame.Size = UDim2.fromOffset(168, 0) -- lines up with the row above and the daily spin
 		frame.AutomaticSize = Enum.AutomaticSize.Y
 		local pad = Instance.new("UIPadding")
 		pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 10), UDim.new(0, 10)
-		pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 10), UDim.new(0, 10)
 		pad.Parent = frame
 		local factor = Instance.new("UIScale")
 		factor.Parent = frame
@@ -1217,8 +1222,8 @@ local function getMenu(): Frame
 		end
 		player:GetAttributeChangedSignal("ControlsOpen"):Connect(fold)
 		fold()
-		grid.CellSize = UDim2.fromOffset(135, 36)
-		grid.CellPadding = UDim2.fromOffset(0, 8)
+		grid.CellSize = UDim2.fromOffset(168, 40)
+		grid.CellPadding = UDim2.fromOffset(0, 10)
 		grid.FillDirectionMaxCells = 1
 	end
 	grid.Parent = frame
@@ -1241,8 +1246,7 @@ local SHORTCUT_COLORS: { [string]: Color3 } = {
 	SPIN = Color3.fromRGB(255, 214, 10),
 	PHOTO = Color3.fromRGB(70, 255, 214),
 }
-local SHORTCUT_FONT =
-	Font.new("rbxasset://fonts/families/RobotoCondensed.json", Enum.FontWeight.Heavy, Enum.FontStyle.Italic)
+local SHORTCUT_FONT = UiKit.ArcadeFont
 -- `tab`: a choice inside a menu, quiet purple until it is the one you are on.
 function UiKit.Shortcut(name: string, label: string, key: string, tab: boolean?): TextButton
 	local hot = Color3.fromRGB(40, 220, 255)
@@ -1256,7 +1260,7 @@ function UiKit.Shortcut(name: string, label: string, key: string, tab: boolean?)
 	local b = Instance.new("TextButton")
 	b.Name = name
 	b.Text = label
-	b.TextSize = 16
+	b.TextSize = if UiKit.IsCompact() then 12 else 14
 	b.TextWrapped = false
 	b.BackgroundColor3 = idle
 	b.TextColor3 = UiKit.Colors.Text
@@ -1265,7 +1269,9 @@ function UiKit.Shortcut(name: string, label: string, key: string, tab: boolean?)
 	b.FontFace = SHORTCUT_FONT
 	b.TextXAlignment = if key == "" then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
 	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 14), UDim.new(0, if key == "" then 10 else 36)
+	pad.PaddingLeft, pad.PaddingRight =
+		UDim.new(0, if key == "" then 8 else 14), UDim.new(0, if key == "" then 8 else 38)
+	pad.PaddingBottom = UDim.new(0, 3) -- centred on the glass, not on the block under it
 	pad.Parent = b
 	UiKit.GlassFace(b, 36) -- told, as a grid sizes the ones on the rail
 	UiKit.RaiseText(b, 28)
@@ -1275,12 +1281,12 @@ function UiKit.Shortcut(name: string, label: string, key: string, tab: boolean?)
 			Name = "Key",
 			Text = key,
 			TextScaled = false,
-			TextSize = 14,
+			TextSize = 13,
 			FontFace = SHORTCUT_FONT,
 			TextColor3 = hot,
 			TextXAlignment = Enum.TextXAlignment.Center,
 			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, 29, 0.5, 0),
+			Position = UDim2.new(1, 30, 0.5, 0),
 			Size = UDim2.fromOffset(24, 22),
 			BackgroundColor3 = UiKit.Colors.Ink,
 			BackgroundTransparency = 0.2,
@@ -1376,8 +1382,8 @@ function UiKit.SpinSign(): TextButton
 	if compact then
 		line("SPIN", 0, 1, 18)
 	else
-		line("DAILY SPIN", 0.1, 0.5, 22)
-		line("FREE  -  READY NOW", 0.56, 0.32, 12)
+		line("DAILY SPIN", 0.12, 0.44, 16)
+		line("READY NOW", 0.54, 0.3, 11)
 	end
 	local band = Instance.new("Frame")
 	band.Name = "Glint"
@@ -1460,7 +1466,7 @@ function UiKit.GuideButton(name: string, title: string, key: string, slot: numbe
 		bar.Name = "QuickHelp"
 		bar.AnchorPoint = Vector2.new(1, 0)
 		bar.Position = UDim2.new(1, -14, 0, 10)
-		bar.Size = UDim2.fromOffset(92, 34)
+		bar.Size = UDim2.fromOffset(112, 38)
 		bar.BackgroundTransparency = 1
 		bar.Parent = gui
 		local factor = Instance.new("UIScale")
@@ -1474,8 +1480,8 @@ function UiKit.GuideButton(name: string, title: string, key: string, slot: numbe
 		guide = bar
 	end
 	local button = UiKit.Shortcut(name, if name == "ControlsButton" then "KEYS" else title, key)
-	button.Size = UDim2.fromOffset(92, 34)
-	button.Position = UDim2.fromOffset((1 - slot) * 100, 0) -- further ones to the left of it
+	button.Size = UDim2.fromOffset(112, 38)
+	button.Position = UDim2.fromOffset((1 - slot) * 122, 0) -- further ones to the left of it
 	button.Parent = guide
 	return button
 end
@@ -1563,7 +1569,7 @@ function UiKit.PanelTab(
 	notInMenu: boolean? -- true: nothing to show in the main menu, so no tab there
 )
 	local button = UiKit.Shortcut(label .. "Tab", label, if UiKit.IsCompact() then "" else key, true)
-	local tab = addTab(group, order, button, if UiKit.IsCompact() then 104 else 172)
+	local tab = addTab(group, order, button, if UiKit.IsCompact() then 112 else 184)
 	tab.panel, tab.set = panel, set
 	if notInMenu then
 		hideTabInMenu(button)
@@ -1590,7 +1596,7 @@ end
 -- Hidden in the main menu, where there is nothing to do it to. Connect to its Activated.
 function UiKit.ActionTab(group: string, order: number, name: string, label: string, key: string): TextButton
 	local button = UiKit.Shortcut(name, label, if UiKit.IsCompact() then "" else key, true)
-	addTab(group, order, button, if UiKit.IsCompact() then 104 else 172)
+	addTab(group, order, button, if UiKit.IsCompact() then 112 else 184)
 	local rows = tabRows[group]
 	button.Activated:Connect(function()
 		for _, other in rows.tabs do

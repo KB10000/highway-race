@@ -198,7 +198,7 @@ function Career.Start()
 
 	-- Menu button: the level and a thin XP bar along its bottom.
 	local openButton = UiKit.MenuButton("CareerButton", "CAREER", "J", 2)
-	local buttonXp = meter(openButton, UDim2.new(0, 0, 1, -9), UDim2.new(1, 0, 0, 3))
+	local buttonXp = meter(openButton, UDim2.new(0, 0, 1, -7), UDim2.new(1, 0, 0, 3))
 	buttonXp.BackgroundColor3 = Colors.Accent
 
 	-- Laid out in design units; `root` is scaled to fit every screen.
@@ -323,7 +323,6 @@ function Career.Start()
 		{
 			depth = if compact then 5 else 9,
 			edge = if compact then 3 else 5,
-			side = Color3.fromRGB(150, 78, 0),
 			align = Enum.TextXAlignment.Left,
 			face = ColorSequence.new(Color3.new(1, 1, 1), LOOK.Accent),
 		},

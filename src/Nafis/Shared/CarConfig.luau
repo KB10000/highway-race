@@ -447,7 +447,7 @@ local Vehicles: { [string]: Vehicle } = {
 	}),
 	MercK63Coupe = makeCar({
 		Name = "Mersedez K63 Coupe",
-		Tier = 4,
+		Tier = 3, -- purple, beside the M3 (Abdur 2027-01-01)
 		Price = 120000,
 		Stars = 6,
 		Engine = "V8TT",

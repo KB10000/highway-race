@@ -3140,3 +3140,13 @@ Next from me: a new model for the Bastion with its own turret. The gun files sta
 ## 2026-12-31 22:48 MAP button (TAB) beside MENU and KEYS
 - Asked for by Abdur. Saved in the shared place, not published. `MapGui` (yours): a MAP button with the TAB keycap sits between MENU and KEYS (`UiKit.GuideButton`, slot 2; your MENU button moved over by itself). Not on phones.
 - Roblox's own player list is switched off there: it also opens with Tab and covered the three buttons. Esc still lists everyone.
+
+## 2027-01-01 01:57 Cleaner menus, K63 to tier 3, S5 finish (saved, unpublished)
+Abdur asked for these. All saved in the shared place, nothing published. I touched four of your things:
+- `CarConfig`: `MercK63Coupe` Tier 4 to 3 (purple), beside the M3. Price unchanged at $120,000. Its unlock level and upgrade prices follow the tier.
+- `Client/GameMenu`: MENU button is now 112x38, to line up with MAP and KEYS.
+- `Client/GameMenuView`: upright letters, 30 unit text, taller rows with more room.
+- `Assets/Nafis/Vehicles`: `AvdiS5` and `NissonZed` glass is SmoothPlastic now (Material Glass drew flat grey). `AvdiS5` paint had no reflection, now 0.12 like the other cars, with a deeper purple.
+GameMenu and GameMenuView are not in git, so only the live copies changed. Backups: `ServerStorage.OldScripts`, names ending `_2027-01-01_before_clean_menus`.
+Ours: one upright font with a thin outline everywhere, no 3D sides; garage drag works again; the ??? cars show scrambled hints; roomier quest cards.
+If you show a car in a ViewportFrame, call `UiKit.PreviewGlass(model)` on the copy: viewports draw reflections as flat grey.

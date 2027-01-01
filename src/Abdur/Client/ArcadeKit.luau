@@ -7,7 +7,7 @@ local TweenService = game:GetService("TweenService")
 
 local ArcadeKit = {}
 
-ArcadeKit.Title = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Heavy, Enum.FontStyle.Italic)
+ArcadeKit.Title = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.ExtraBold)
 ArcadeKit.Narrow =
 	Font.new("rbxasset://fonts/families/RobotoCondensed.json", Enum.FontWeight.Heavy, Enum.FontStyle.Italic)
 ArcadeKit.Digits = Font.new("rbxasset://fonts/families/Sarpanch.json", Enum.FontWeight.Heavy, Enum.FontStyle.Italic)

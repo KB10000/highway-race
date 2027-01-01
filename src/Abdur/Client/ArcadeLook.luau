@@ -16,25 +16,22 @@ local UP = TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 
 export type WordLook = {
 	face: ColorSequence?, -- gradient over the front of the letters
-	depth: number?, -- how far the letters stick out (design px)
+	depth: number?, -- how far the soft shadow falls (design px)
 	edge: number?, -- outline thickness
-	side: Color3?, -- colour of the letters' side; default: a dark shade of the front
 	align: Enum.TextXAlignment?,
 }
 
--- Block letters: a front, a darker side under it and an ink outline round both. Returns the
--- front label; set its Text, TextColor3 and TextSize as usual and the block follows.
+-- Title lettering: clean letters with a thin ink outline over one soft shadow (Abdur 2027-01-01: no
+-- thick 3D sides). Returns the front label; set its Text, TextColor3 and TextSize as usual.
 -- `box` places the word (Position, Size, AnchorPoint, Rotation, ZIndex).
 function ArcadeLook.Word(box: { [string]: any }, size: number, look: WordLook, parent: Instance): TextLabel
-	local depth = look.depth or 6
-	local edge = look.edge or 3
 	local holder = Instance.new("Frame")
 	holder.Name = "Word"
 	holder.BackgroundTransparency = 1
 	for key, value in box do
 		(holder :: any)[key] = value
 	end
-	local function layer(drop: number, z: number, stroke: number): (TextLabel, UIStroke)
+	local function layer(drop: number, z: number, clear: number): TextLabel
 		local label = Instance.new("TextLabel")
 		label.BackgroundTransparency = 1
 		label.Size = UDim2.fromScale(1, 1)
@@ -42,31 +39,23 @@ function ArcadeLook.Word(box: { [string]: any }, size: number, look: WordLook, p
 		label.FontFace = UiKit.ArcadeFont
 		label.TextScaled = true
 		label.TextXAlignment = look.align or Enum.TextXAlignment.Center
+		label.TextTransparency = clear
 		label.ZIndex = z
 		local limit = Instance.new("UITextSizeConstraint")
 		limit.MaxTextSize = size
 		limit.Parent = label
 		local line = Instance.new("UIStroke")
-		line.Thickness = stroke
+		line.Thickness = math.max(1, (look.edge or 3) * 0.4)
 		line.LineJoinMode = Enum.LineJoinMode.Round
 		line.Color = INK
+		line.Transparency = clear
 		line.Parent = label
 		label.Parent = holder
-		return label, line
+		return label
 	end
-	local copies: { TextLabel } = {}
-	local sides: { { label: TextLabel, line: UIStroke } } = {}
-	for _, drop in { depth / 2, depth } do
-		local label = layer(drop, 1, edge + 1.5)
-		label.TextColor3 = INK
-		table.insert(copies, label)
-	end
-	for drop = depth, 1, -2 do
-		local label, line = layer(drop, 2, math.max(1, edge - 1.5))
-		table.insert(copies, label)
-		table.insert(sides, { label = label, line = line })
-	end
-	local front = layer(0, 3, math.max(1, edge - 1))
+	local shadow = layer(math.max(1, (look.depth or 6) * 0.5), 1, 0.55)
+	shadow.TextColor3 = INK
+	local front = layer(0, 2, 0)
 	front.Name = "Front"
 	front.TextColor3 = WHITE
 	if look.face then
@@ -75,25 +64,11 @@ function ArcadeLook.Word(box: { [string]: any }, size: number, look: WordLook, p
 		shade.Color = look.face
 		shade.Parent = front
 	end
-	local function paint()
-		-- A greyed-out word gets a grey side, whatever its own side colour is.
-		local off = front.TextColor3 == UiKit.Colors.Muted
-		local side = if look.side and not off then look.side else front.TextColor3:Lerp(INK, 0.55)
-		for _, part in sides do
-			part.label.TextColor3 = side
-			part.line.Color = side
-		end
-	end
-	local function write()
-		for _, copy in copies do
-			copy.Text = front.Text
-		end
-	end
-	front:GetPropertyChangedSignal("TextColor3"):Connect(paint)
-	front:GetPropertyChangedSignal("Text"):Connect(write)
+	front:GetPropertyChangedSignal("Text"):Connect(function()
+		shadow.Text = front.Text
+	end)
 	front.Text = ""
-	paint()
-	write()
+	shadow.Text = ""
 	holder.Parent = parent
 	return front
 end
@@ -202,6 +177,7 @@ function ArcadeLook.Scene(panel: GuiObject, tints: { Color3 }, dim: number): Fra
 	holder.ZIndex = 0
 	local drive: ((number, number, number, boolean) -> ())? = nil
 	holder.Parent = panel
+	dim = math.min(dim + 0.24, 0.84) -- a backdrop: the words in front of it come first
 	local loop: RBXScriptConnection? = nil
 	local clock, opened = math.random() * 20, 0
 	local function sync()
@@ -253,7 +229,7 @@ end
 -- A see-through pane over the scene (headers and side columns).
 function ArcadeLook.Pane(box: GuiObject): GuiObject
 	box.BackgroundColor3 = Color3.fromRGB(14, 9, 34)
-	box.BackgroundTransparency = 0.38
+	box.BackgroundTransparency = 0.2
 	return box
 end
 
@@ -280,7 +256,7 @@ function ArcadeLook.Tile(box: GuiObject, corner: number?, rim: Color3?): ImageLa
 			piece.Size = UDim2.new(1, left + right, 1, top + bottom)
 		end
 	end
-	edge.ImageColor3 = rim or Color3.fromRGB(112, 98, 176)
+	edge.ImageColor3 = rim or Color3.fromRGB(78, 70, 128)
 	local function paint()
 		-- The render shades the colour down, so it starts a little brighter.
 		glass.ImageColor3 = box.BackgroundColor3:Lerp(Color3.fromRGB(150, 130, 255), 0.14)
@@ -358,7 +334,7 @@ function ArcadeLook.Behind(box: GuiObject, corner: number, color: Color3): Image
 	return edge
 end
 
--- The name of a menu in block letters at the left of its header.
+-- The name of a menu at the left of its header.
 function ArcadeLook.Heading(root: Instance, x: number, height: number, text: string, color: Color3): TextLabel
 	local size = math.round(height * 0.62)
 	local word = ArcadeLook.Word(
@@ -366,16 +342,14 @@ function ArcadeLook.Heading(root: Instance, x: number, height: number, text: str
 			Name = "Heading",
 			Position = UDim2.fromOffset(x, math.round(height * 0.16)),
 			Size = UDim2.fromOffset(#text * size * 0.86, math.round(height * 0.62)),
-			Rotation = -1.5,
 			ZIndex = 4,
 		},
 		size,
 		{
 			depth = math.max(3, math.round(height / 14)),
 			edge = math.max(3, height / 20),
-			side = color:Lerp(INK, 0.45),
 			align = Enum.TextXAlignment.Left,
-			face = ColorSequence.new(WHITE, color:Lerp(WHITE, 0.25)),
+			face = ColorSequence.new(WHITE, color:Lerp(WHITE, 0.45)),
 		},
 		root
 	)

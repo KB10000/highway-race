@@ -126,7 +126,6 @@ function LoginBonus.Show(amount: number, run: number, key: string?)
 		{
 			depth = if compact then 5 else 7,
 			edge = 4,
-			side = Color3.fromRGB(180, 80, 10),
 			face = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(255, 205, 90)),
 		},
 		panel

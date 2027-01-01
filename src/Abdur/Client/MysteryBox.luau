@@ -281,6 +281,7 @@ end
 local FLAME = "rbxassetid://124940500594323" -- drawn standing up: beams run a picture top to bottom
 local CORE = "rbxassetid://108951697737982"
 local function showroomJets(model: Model, variant: any)
+	UiKit.PreviewGlass(model)
 	local box, size = model:GetBoundingBox()
 	local width, length = math.min(size.X, size.Z), math.max(size.X, size.Z)
 	local edge = Color3.fromRGB(variant.Edge[1], variant.Edge[2], variant.Edge[3])
@@ -696,12 +697,23 @@ function MysteryBox.Start()
 				disc.Parent = bigView
 				return disc
 			end
-			plate(8.2, 0.3, -0.16)
-			local rim = plate(8.36, 0.14, -0.2)
+			local function round(disc: Part) -- flat-sided in this view: two turned copies read as round
+				for i = 1, 2 do
+					local copy = disc:Clone()
+					copy.CFrame *= CFrame.Angles(math.rad(i * 5), 0, 0)
+					copy.Parent = disc
+				end
+			end
+			round(plate(8.2, 0.3, -0.16))
+			local rim = plate(8.6, 0.14, -0.2)
 			rim.Material = Enum.Material.Neon
+			round(rim)
 			podium = rim
 		end
 		(podium :: Part).Color = accent
+		for _, copy in (podium :: Part):GetDescendants() do
+			(copy :: Part).Color = accent
+		end
 		local case, setLid = CrateModel.Build(id, false, accent)
 		caseLid = setLid
 		case.Name = id

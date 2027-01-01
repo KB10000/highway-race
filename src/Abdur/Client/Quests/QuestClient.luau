@@ -373,8 +373,19 @@ function QuestClient.Start()
 		end)
 	end
 	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(1150, 560)
+	limit.MaxSize = Vector2.new(1310, 640)
 	limit.Parent = panel
+	if not compact then -- a fixed board, scaled to the screen
+		panel.Size = UDim2.fromOffset(1310, 640)
+		local grow = Instance.new("UIScale")
+		grow.Parent = panel
+		local function fit()
+			local room = boardGui.AbsoluteSize
+			grow.Scale = math.clamp(math.min(room.X * 0.95 / 1310, room.Y * 0.92 / 640), 0.7, 1.6)
+		end
+		boardGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+		fit()
+	end
 	local moving: { Tween } = {}
 	local body = frame({
 		Name = "Body",
@@ -384,7 +395,7 @@ function QuestClient.Start()
 		ZIndex = 5,
 		Parent = panel,
 	})
-	ArcadeLook.Heading(body, 0, if compact then 40 else 64, "QUEST BOARD", Colors.Accent)
+	ArcadeLook.Heading(body, if compact then 0 else 10, if compact then 40 else 64, "QUEST BOARD", Colors.Accent)
 	local prompt2 = ArcadeKit.Label({
 		Name = "Pick",
 		Position = UDim2.fromOffset(if compact then 4 else 6, if compact then 38 else 63),
@@ -394,7 +405,7 @@ function QuestClient.Start()
 		TextSize = if compact then 12 else 17,
 		TextColor3 = ArcadeKit.Pink,
 		Text = "SELECT A JOB",
-		Visible = not compact, -- no room under the heading on a phone
+		Visible = false, -- the cards say it; it ran into the heading
 		Parent = body,
 	})
 	table.insert(
@@ -408,7 +419,7 @@ function QuestClient.Start()
 	local headX = if compact then 270 else 430
 	ArcadeKit.Label({
 		Name = "StreakCaption",
-		Position = UDim2.fromOffset(headX, if compact then 9 else 20),
+		Position = UDim2.fromOffset(headX, if compact then 9 else 14),
 		Size = UDim2.fromOffset(80, if compact then 8 else 10),
 		FontFace = ArcadeKit.Title,
 		TextColor3 = ArcadeKit.Dim,
@@ -419,17 +430,17 @@ function QuestClient.Start()
 	})
 	local streakText = ArcadeKit.Label({
 		Name = "Streak",
-		Position = UDim2.fromOffset(headX, if compact then 19 else 33),
+		Position = UDim2.fromOffset(headX, if compact then 19 else 30),
 		Size = UDim2.fromOffset(80, if compact then 22 else 30),
 		FontFace = ArcadeKit.Title,
 		TextColor3 = ArcadeKit.Yellow,
 		Text = "",
 		Parent = body,
 	})
-	local statusX = headX + (if compact then 66 else 104)
+	local statusX = headX + (if compact then 66 else 110)
 	local statusText = ArcadeKit.Label({
 		Name = "Status",
-		Position = UDim2.fromOffset(statusX, if compact then 22 else 38),
+		Position = UDim2.fromOffset(statusX, if compact then 22 else 36),
 		Size = UDim2.new(1, -statusX - 60, 0, if compact then 15 else 19),
 		FontFace = ArcadeKit.Body,
 		TextColor3 = ArcadeKit.Dim,
@@ -439,13 +450,13 @@ function QuestClient.Start()
 	local close = UiKit.Button({
 		Name = "Close",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, 0, 0, if compact then 3 else 14),
+		Position = UDim2.new(1, if compact then 0 else -10, 0, if compact then 3 else 10),
 		Size = UDim2.fromOffset(if compact then 44 else 50, if compact then 42 else 48),
 		BackgroundColor3 = ArcadeKit.Red,
 		Text = "X",
 		Parent = body,
 	})
-	local top = if compact then 48 else 76
+	local top = if compact then 48 else 78
 	local list = Instance.new("ScrollingFrame")
 	list.Name = "Cards"
 	list.Position = UDim2.fromOffset(0, top)
@@ -461,7 +472,7 @@ function QuestClient.Start()
 	local row = Instance.new("UIListLayout")
 	row.FillDirection = Enum.FillDirection.Horizontal
 	row.HorizontalAlignment = if compact then Enum.HorizontalAlignment.Left else Enum.HorizontalAlignment.Center
-	row.Padding = UDim.new(0, 12)
+	row.Padding = UDim.new(0, if compact then 12 else 16)
 	row.SortOrder = Enum.SortOrder.LayoutOrder
 	row.Parent = list
 	local listPad = Instance.new("UIPadding")
@@ -489,12 +500,12 @@ function QuestClient.Start()
 		state: string,
 	}
 	local cardUis: { CardUi } = {}
-	local artH = if compact then 58 else 124
+	local artH = if compact then 58 else 138
 	for i = 1, QuestConfig.Board.Cards do
 		local slot = frame({
 			Name = `Slot{i}`,
 			LayoutOrder = i,
-			Size = UDim2.new(0, if compact then 196 else 209, 1, 0),
+			Size = UDim2.new(0, if compact then 196 else 238, 1, 0),
 			BackgroundTransparency = 1,
 			Parent = list,
 		})
@@ -525,7 +536,7 @@ function QuestClient.Start()
 			local all: { [string]: any } = {
 				Name = name,
 				Position = UDim2.fromOffset(x, y),
-				Size = UDim2.new(1, -x - 10, 0, h),
+				Size = UDim2.new(1, -x - (if compact then 10 else 18), 0, h),
 				FontFace = ArcadeKit.Body,
 				Text = "",
 				ZIndex = 4,
@@ -543,15 +554,15 @@ function QuestClient.Start()
 			text("to", 26, 82, 15)
 			text("meta", 10, 100, 14, { TextColor3 = ArcadeKit.Dim })
 		else
-			text("scenario", 10, artH - 32, 26, { FontFace = ArcadeKit.Title })
-			text("title", 12, artH + 9, 19, {})
-			text("giver", 12, artH + 29, 15, { TextColor3 = ArcadeKit.Dim })
-			text("from", 30, artH + 54, 17)
-			text("to", 30, artH + 75, 17)
-			text("meta", 12, artH + 98, 15, { TextColor3 = ArcadeKit.Dim })
-			text("risk", 12, artH + 125, 9, pixel)
-			text("pays", 12, artH + 146, 9, pixel)
-			text("hint", 12, artH + 192, 46, {
+			text("scenario", 18, artH - 38, 24, { FontFace = ArcadeKit.Title })
+			text("title", 18, artH + 16, 20, {})
+			text("giver", 18, artH + 39, 15, { TextColor3 = ArcadeKit.Dim })
+			text("from", 38, artH + 72, 17)
+			text("to", 38, artH + 98, 17)
+			text("meta", 18, artH + 126, 15, { TextColor3 = ArcadeKit.Dim })
+			text("risk", 18, artH + 161, 9, pixel)
+			text("pays", 18, artH + 192, 9, pixel)
+			text("hint", 18, artH + 248, 58, {
 				TextScaled = false,
 				TextSize = 15,
 				TextWrapped = true,
@@ -559,13 +570,13 @@ function QuestClient.Start()
 				TextColor3 = ArcadeKit.Dim,
 			})
 		end
-		text("pay", 10, if compact then 134 else artH + 158, if compact then 24 else 27, {
+		text("pay", if compact then 10 else 18, if compact then 134 else artH + 208, if compact then 24 else 26, {
 			FontFace = ArcadeKit.Title,
 			TextColor3 = ArcadeKit.Yellow,
 		})
 		-- Route: a dot for the pickup, a dot for the drop-off, a line between.
 		local fromY, toY = set.from.Position.Y.Offset, set.to.Position.Y.Offset
-		local dotX = if compact then 10 else 13
+		local dotX = if compact then 10 else 19
 		frame({
 			Name = "Dot",
 			Position = UDim2.fromOffset(dotX + 4, fromY + 8),
@@ -592,8 +603,8 @@ function QuestClient.Start()
 			local lamp = frame({
 				Name = "Lamp",
 				Position = UDim2.fromOffset(
-					(if compact then 10 else 62) + (k - 1) * w,
-					if compact then 119 else artH + 122
+					(if compact then 10 else 72) + (k - 1) * w,
+					if compact then 119 else artH + 158
 				),
 				Size = UDim2.fromOffset(w - 3, if compact then 9 else 14),
 				ZIndex = 4,
@@ -605,7 +616,7 @@ function QuestClient.Start()
 		local wild = frame({
 			Name = "Wild",
 			AnchorPoint = Vector2.new(1, if compact then 1 else 0),
-			Position = if compact then UDim2.new(1, -8, 1, -60) else UDim2.new(1, -8, 0, 8),
+			Position = if compact then UDim2.new(1, -8, 1, -60) else UDim2.new(1, -14, 0, 14),
 			Size = UDim2.fromOffset(if compact then 84 else 104, if compact then 16 else 24),
 			BackgroundColor3 = ArcadeKit.Yellow,
 			Visible = false,
@@ -625,8 +636,8 @@ function QuestClient.Start()
 		local button = UiKit.Button({
 			Name = "Take",
 			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.new(0.5, 0, 1, if compact then -7 else -10),
-			Size = UDim2.new(1, -20, 0, if compact then 44 else 46),
+			Position = UDim2.new(0.5, 0, 1, if compact then -7 else -16),
+			Size = UDim2.new(1, if compact then -20 else -32, 0, if compact then 44 else 50),
 			BackgroundColor3 = Colors.Accent,
 			Text = "",
 			ZIndex = 5,
@@ -713,7 +724,7 @@ function QuestClient.Start()
 			if compact then
 				icon.Position = UDim2.fromOffset(9, 9)
 			else
-				icon.Position = UDim2.fromOffset(12, 11)
+				icon.Position = UDim2.fromOffset(18, 16)
 			end
 			icon.ZIndex = 4
 			icon.Parent = ui.root
@@ -740,9 +751,9 @@ function QuestClient.Start()
 				set.giver.Text = if scenario then `from {card.giver}` else ""
 				set.risk.Text = if scenario then "RISK" else ""
 				set.pays.Text = if scenario then "PAYS" else ""
-				local hintY = if scenario then artH + 192 else artH + 38
-				set.hint.Position = UDim2.fromOffset(12, hintY)
-				set.hint.Size = UDim2.new(1, -24, 1, -hintY - 58)
+				local hintY = if scenario then artH + 248 else artH + 46
+				set.hint.Position = UDim2.fromOffset(18, hintY)
+				set.hint.Size = UDim2.new(1, -36, 1, -hintY - 70)
 				set.hint.Text = if scenario
 					then scenario.hint
 					elseif card.kind == "Race" then "One starts in the city every few minutes. Look for it on your map."
