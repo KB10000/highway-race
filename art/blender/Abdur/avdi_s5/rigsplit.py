@@ -16,6 +16,7 @@ def where(o,t,b):
     cy=(b[1][0]+b[1][1])/2; s=side(b); w=b[0][1]-b[0][0]; cz=(b[2][0]+b[2][1])/2
     if t in("p_doorF","p_glassF","d_handle"): return {"Body":"Door_"+s,"Glass":"GlassDoor_"+s}.get(o,"DoorDark_"+s)
     if t in("p_doorR","d_handleR") and o=="Body": return "RearDoors"
+    if t=="p_hood" and o=="Body": return "Bonnet"     # own mesh: Body alone would pass 20,000 triangles
     if t=="d_mirror" and o not in("Mirrors","MirrorGlass","Amber"):
         if "mlist" in A and s=="L": print("MIR",o,[tuple(round(q,3) for q in e) for e in b])
         if b[0][1]*(1 if s=="L" else -1)>.99 or -b[0][0]>.99: return "MirrorShell_"+s     # goes with the housing when it snaps off; arm and foot stay on the door

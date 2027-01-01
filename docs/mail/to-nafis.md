@@ -3150,3 +3150,10 @@ Abdur asked for these. All saved in the shared place, nothing published. I touch
 GameMenu and GameMenuView are not in git, so only the live copies changed. Backups: `ServerStorage.OldScripts`, names ending `_2027-01-01_before_clean_menus`.
 Ours: one upright font with a thin outline everywhere, no 3D sides; garage drag works again; the ??? cars show scrambled hints; roomier quest cards.
 If you show a car in a ViewportFrame, call `UiKit.PreviewGlass(model)` on the copy: viewports draw reflections as flat grey.
+
+## 2027-01-01 13:51 Avdi S5 body round (v15), saved as 1421, not published
+- New S5 meshes: crisp bonnet lines, a real fold round the side intakes and a clean front lip. 168,662 triangles, 90 meshes. Colours, glass, size, ride height and driving are unchanged.
+- One new part: `Bonnet`. It was part of Body, which would have passed 20,000 triangles. Tag PaintWithBody, and it is in the Shell list of `Rigs.AvdiS5`. Any script that lists the S5's painted parts by name needs it too; I found none.
+- Tested in play: paint on every panel, 89 studs/s, driver door and boot, wreck and respawn, garage. Old car: `ServerStorage.OldCarSkins.AvdiS5_v14_20270101`.
+- Files: art/blender/Abdur/avdi_s5 (new: creasekit.py).
+Needs reply: no

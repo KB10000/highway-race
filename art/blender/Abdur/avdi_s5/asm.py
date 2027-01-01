@@ -58,6 +58,7 @@ k_=[i for i,p in enumerate(PD["bumperF"]["v"]) if math.dist((abs(p[0]),p[1],p[2]
 for i in k_: p=PD["bumperF"]["v"][i]; PD["bumperF"]["v"][i]=(p[0],p[1],p[2]-.005)     # upper outer corner of the side intake less pointed
 exec(open(D+"/icorner.py").read())
 exec(open(D+"/cornerbits.py").read())
+exec(open(D+"/creasekit.py").read())
 exec(open(D+"/glasslap.py").read())
 for n in PD:     # shading must be real numbers everywhere
     b_=int(np.sum(~np.isfinite(np.array(PD[n]["n"],float)).all(1))); say("bad normals",n,b_) if b_ else None

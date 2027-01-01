@@ -193,7 +193,7 @@ return {
 			"DoorDark_R",
 			"DoorTrim_L",
 			"DoorTrim_R",
-			"RearDoors",
+			"RearDoors", "Bonnet",
 			"Hatch",
 			"HatchInner",
 			"Mirror_L",
