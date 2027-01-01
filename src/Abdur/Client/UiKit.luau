@@ -1188,7 +1188,7 @@ local function getMenu(): Frame
 		menuToggle = toggle
 
 		frame.AnchorPoint = Vector2.new(1, 0)
-		frame.Position = UDim2.new(1, -8, 0, 48)
+		frame.Position = UDim2.new(1, -8, 0, 50)
 		frame.Size = UDim2.fromOffset(132, 0)
 		frame.AutomaticSize = Enum.AutomaticSize.Y -- grows with however many buttons there are
 		frame.Visible = false
@@ -1200,18 +1200,10 @@ local function getMenu(): Frame
 		frame.Position = UDim2.new(1, -14, 0.52, 0)
 		frame.Size = UDim2.fromOffset(155, 0)
 		frame.AutomaticSize = Enum.AutomaticSize.Y
-		frame.BackgroundColor3 = Color3.fromRGB(10, 16, 27)
-		frame.BackgroundTransparency = 0.14
-		frame.BorderSizePixel = 0
-		UiKit.Corner(frame, 11)
 		local pad = Instance.new("UIPadding")
 		pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 10), UDim.new(0, 10)
 		pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 10), UDim.new(0, 10)
 		pad.Parent = frame
-		local rim = Instance.new("UIStroke")
-		rim.Color = Color3.fromRGB(201, 220, 252)
-		rim.Transparency = 0.68
-		rim.Parent = frame
 		local factor = Instance.new("UIScale")
 		factor.Parent = frame
 		local function resize()
@@ -1236,8 +1228,8 @@ local function getMenu(): Frame
 	return frame
 end
 
--- A single keycap on a flat shortcut, reused in the top row and side rail.
--- Dark slab, one hot colour each: a strip down the edge and the key. Hover fills it.
+-- A glass button with a keycap: the driving rail, the top row and the tabs of the menus.
+-- One hot colour each, shaded while idle. Hover lights it up.
 local SHORTCUT_COLORS: { [string]: Color3 } = {
 	GARAGE = Color3.fromRGB(40, 220, 255),
 	CAREER = Color3.fromRGB(255, 140, 26),
@@ -1251,45 +1243,32 @@ local SHORTCUT_COLORS: { [string]: Color3 } = {
 }
 local SHORTCUT_FONT =
 	Font.new("rbxasset://fonts/families/RobotoCondensed.json", Enum.FontWeight.Heavy, Enum.FontStyle.Italic)
--- `glass`: the rendered glass face, for tabs and choices inside the menus.
-function UiKit.Shortcut(name: string, label: string, key: string, glass: boolean?): TextButton
+-- `tab`: a choice inside a menu, quiet purple until it is the one you are on.
+function UiKit.Shortcut(name: string, label: string, key: string, tab: boolean?): TextButton
 	local hot = Color3.fromRGB(40, 220, 255)
 	for word, color in SHORTCUT_COLORS do
 		if string.find(string.upper(label), word, 1, true) then
 			hot = color
 		end
 	end
-	local idle = if glass then Color3.fromRGB(58, 48, 112) else Color3.fromRGB(16, 14, 34)
+	local h, s, v = hot:ToHSV()
+	local idle = if tab then Color3.fromRGB(58, 48, 112) else Color3.fromHSV(h, s, v * 0.72)
 	local b = Instance.new("TextButton")
 	b.Name = name
 	b.Text = label
 	b.TextSize = 16
 	b.TextWrapped = false
 	b.BackgroundColor3 = idle
-	b.BackgroundTransparency = 0.08
 	b.TextColor3 = UiKit.Colors.Text
 	b.BorderSizePixel = 0
 	b.AutoButtonColor = false
 	b.FontFace = SHORTCUT_FONT
 	b.TextXAlignment = if key == "" then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
-	UiKit.Corner(b, 4)
-	local left = 14
 	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, left), UDim.new(0, if key == "" then 10 else 36)
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 14), UDim.new(0, if key == "" then 10 else 36)
 	pad.Parent = b
-	local strip = Instance.new("Frame")
-	strip.Name = "Strip"
-	strip.BorderSizePixel = 0
-	strip.BackgroundColor3 = hot
-	strip.Position = UDim2.fromOffset(-left, 0)
-	strip.Size = UDim2.new(0, 5, 1, 0)
-	strip.Visible = not glass
-	strip.Parent = b
-	UiKit.Corner(strip, 3)
-	if glass then
-		UiKit.GlassFace(b)
-		UiKit.RaiseText(b, 28)
-	end
+	UiKit.GlassFace(b, 36) -- told, as a grid sizes the ones on the rail
+	UiKit.RaiseText(b, 28)
 	local cap: TextLabel? = nil
 	if key ~= "" then
 		local made = UiKit.Text({
@@ -1317,18 +1296,10 @@ function UiKit.Shortcut(name: string, label: string, key: string, glass: boolean
 		rim.Parent = made
 		cap = made
 	end
-	local edge = Instance.new("UIStroke")
-	edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	edge.Color = Color3.fromRGB(62, 56, 112)
-	edge.Thickness = 1.5
-	edge.Enabled = not glass
-	edge.Parent = b
 	local quick = TweenInfo.new(0.1)
 	local function light(on: boolean)
 		on = on or b:GetAttribute("On") == true -- the tab you are on stays lit
 		TweenService:Create(b, quick, { BackgroundColor3 = if on then hot else idle }):Play()
-		b.TextColor3 = if on and not glass then UiKit.Colors.Ink else UiKit.Colors.Text
-		edge.Color = if on then hot else Color3.fromRGB(62, 56, 112)
 		if cap then
 			cap.BackgroundTransparency = if on then 0 else 0.2
 		end
@@ -1354,93 +1325,53 @@ end
 function UiKit.SpinSign(): TextButton
 	local menu = getMenu()
 	local compact = UiKit.IsCompact()
-	local gold, ink = Color3.fromRGB(255, 214, 10), Color3.fromRGB(40, 22, 0)
+	local gold = Color3.fromRGB(255, 204, 10)
 	local sign = Instance.new("TextButton")
 	sign.Name = "WheelButton"
 	sign.Text = ""
 	sign.AutoButtonColor = false
-	sign.BorderSizePixel = 0
-	sign.BackgroundColor3 = Color3.new(1, 1, 1)
+	sign.BackgroundColor3 = gold
 	sign.AnchorPoint = if compact then Vector2.new(1, 0) else Vector2.new(0.5, 1)
 	sign.Size = if compact then UDim2.fromOffset(112, 36) else UDim2.fromOffset(168, 54)
 	sign.Position = UDim2.new(1, -166, 0, 7)
 	sign.Visible = false
-	UiKit.Corner(sign, 10)
-	local fill = Instance.new("UIGradient")
-	fill.Rotation = 90
-	fill.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 246, 150)),
-		ColorSequenceKeypoint.new(0.45, gold),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 158, 0)),
-	})
-	fill.Parent = sign
-	local edge = Instance.new("UIStroke")
-	edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	edge.Color = Color3.fromRGB(255, 250, 200)
-	edge.Thickness = 2
-	edge.Parent = sign
-	-- Soft light round it: rings that fade outwards.
-	local glows: { Frame } = {}
-	for i = 1, 6 do
-		local ring = Instance.new("Frame")
-		ring.Name = "Glow"
-		ring.AnchorPoint = Vector2.new(0.5, 0.5)
-		ring.Position = UDim2.fromScale(0.5, 0.5)
-		ring.Size = UDim2.new(1, i * 6, 1, i * 6)
-		ring.BackgroundColor3 = gold
-		ring.BackgroundTransparency = 0.9
-		ring.BorderSizePixel = 0
-		ring.ZIndex = -1
-		ring.Parent = sign
-		UiKit.Corner(ring, 10 + i * 3)
-		glows[i] = ring
-	end
-	-- A little wheel that never stops turning.
-	local size = if compact then 24 else 38
-	local wheel = Instance.new("Frame")
-	wheel.Name = "Wheel"
-	wheel.AnchorPoint = Vector2.new(0.5, 0.5)
-	wheel.Position = UDim2.new(0, size / 2 + 8, 0.5, 0)
-	wheel.Size = UDim2.fromOffset(size, size)
-	wheel.BackgroundColor3 = ink
-	wheel.BorderSizePixel = 0
-	wheel.ZIndex = 2
-	wheel.Parent = sign
-	UiKit.Corner(wheel, size)
-	for i = 1, 8 do
-		local angle = (i - 0.5) / 8 * 2 * math.pi
-		local dot = Instance.new("Frame")
-		dot.AnchorPoint = Vector2.new(0.5, 0.5)
-		dot.Position = UDim2.fromScale(0.5 + math.cos(angle) * 0.33, 0.5 + math.sin(angle) * 0.33)
-		dot.Size = UDim2.fromScale(0.22, 0.22)
-		dot.BackgroundColor3 = Color3.fromHSV((i - 1) / 8, 0.85, 1)
-		dot.BorderSizePixel = 0
-		dot.ZIndex = 3
-		dot.Parent = wheel
-		UiKit.Corner(dot, size)
-	end
-	local hub = Instance.new("Frame")
-	hub.AnchorPoint = Vector2.new(0.5, 0.5)
-	hub.Position = UDim2.fromScale(0.5, 0.5)
-	hub.Size = UDim2.fromScale(0.3, 0.3)
-	hub.BackgroundColor3 = Color3.new(1, 1, 1)
-	hub.BorderSizePixel = 0
-	hub.ZIndex = 3
-	hub.Parent = wheel
-	UiKit.Corner(hub, size)
+	UiKit.GlassFace(sign, if compact then 36 else 54)
+	local glow = SpinArt.Image("Glow", {
+		Size = UDim2.fromScale(1.5, 2.6),
+		ScaleType = Enum.ScaleType.Stretch,
+		ImageColor3 = gold,
+		ZIndex = -10,
+	}, sign)
+	-- The rendered wheel, always turning.
+	local size = if compact then 28 else 44
+	local socket = Instance.new("Frame") -- dark, so the gold rim shows on the gold
+	socket.Name = "Socket"
+	socket.AnchorPoint = Vector2.new(0.5, 0.5)
+	socket.Position = UDim2.new(0, size / 2 + 8, 0.5, -1)
+	socket.Size = UDim2.fromOffset(size - 6, size - 6)
+	socket.BackgroundColor3 = UiKit.Colors.Ink
+	socket.Parent = sign
+	UiKit.Corner(socket, size)
+	local wheel = SpinArt.Image("S_Spin", {
+		Position = UDim2.new(0, size / 2 + 8, 0.5, -1),
+		Size = UDim2.fromOffset(size, size),
+		ZIndex = 2,
+	}, sign)
+	SpinArt.CoinFrame(wheel, 0)
 	local function line(text: string, y: number, height: number, textSize: number)
-		UiKit.Text({
+		local words = UiKit.Text({
 			Text = text,
 			TextScaled = false,
 			TextSize = textSize,
 			FontFace = SHORTCUT_FONT,
-			TextColor3 = ink,
+			TextColor3 = Color3.new(1, 1, 1),
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Position = UDim2.new(0, size + 16, y, 0),
 			Size = UDim2.new(1, -size - 20, height, 0),
 			ZIndex = 2,
 			Parent = sign,
 		})
+		UiKit.RaiseText(words, textSize * 1.3)
 	end
 	if compact then
 		line("SPIN", 0, 1, 18)
@@ -1492,10 +1423,7 @@ function UiKit.SpinSign(): TextButton
 			pop:SetAttribute("Base", if scale then scale.Scale else 1)
 		end
 		local breath = 0.5 + 0.5 * math.sin(clock * 3.2)
-		for i, ring in glows do
-			ring.BackgroundTransparency = 0.78 + i * 0.03 - 0.1 * breath * (1 - i / 8)
-		end
-		edge.Transparency = 0.45 * (1 - breath)
+		glow.ImageTransparency = 0.65 - 0.3 * breath
 		wheel.Rotation = (clock * 90) % 360
 		local beat = clock % 3.4
 		glint.Offset = Vector2.new(math.clamp(beat / 0.8, 0, 1) * 2 - 1, 0)

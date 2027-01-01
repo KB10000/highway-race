@@ -13,7 +13,7 @@ local KEY = Enum.KeyCode.T
 local PAD = Enum.KeyCode.DPadUp
 local STEEL = Color3.fromRGB(196, 222, 244)
 local BAD = Color3.fromRGB(255, 96, 84)
-local INK = Color3.fromRGB(9, 11, 18)
+local GLASS = Color3.fromRGB(62, 84, 128)
 local SAY_FOR = 1.4 -- seconds an answer stays on the button
 
 local ShieldButton = {}
@@ -32,25 +32,17 @@ function ShieldButton.new(gui: ScreenGui, frame: Frame): (car: Model) -> ()
 	button.Name = "BuyShield"
 	button.AnchorPoint = Vector2.new(0.5, 1)
 	button.Position = UDim2.new(0.5, 0, 0, -5)
-	button.Size = if touch then UDim2.fromOffset(148, 36) else UDim2.fromOffset(158, 26)
-	button.BackgroundColor3 = INK
-	button.BackgroundTransparency = 0.15
-	button.AutoButtonColor = true
+	button.Size = if touch then UDim2.fromOffset(148, 36) else UDim2.fromOffset(158, 30)
+	button.BackgroundColor3 = GLASS
+	button.AutoButtonColor = false
 	button.FontFace = UiKit.BoldFont
 	button.TextSize = 14
 	button.TextColor3 = STEEL
 	button.Text = offer
 	button.Visible = false
 	button.ZIndex = 8
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0.5, 0)
-	corner.Parent = button
-	local edge = Instance.new("UIStroke")
-	edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	edge.Thickness = 1.5
-	edge.Color = STEEL
-	edge.Transparency = 0.35
-	edge.Parent = button
+	UiKit.GlassFace(button)
+	UiKit.RaiseText(button, 28)
 	button.Parent = frame
 	UiKit.SoundOnly(button)
 
@@ -59,7 +51,6 @@ function ShieldButton.new(gui: ScreenGui, frame: Frame): (car: Model) -> ()
 		saidAt = os.clock()
 		button.Text = message
 		button.TextColor3 = color
-		edge.Color = color
 	end
 	local function buy()
 		if asking or not button.Visible then
@@ -104,7 +95,6 @@ function ShieldButton.new(gui: ScreenGui, frame: Frame): (car: Model) -> ()
 			saidAt = -math.huge
 			button.Text = offer
 			button.TextColor3 = STEEL
-			edge.Color = STEEL
 		end
 	end
 end

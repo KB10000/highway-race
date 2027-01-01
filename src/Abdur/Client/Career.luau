@@ -198,7 +198,7 @@ function Career.Start()
 
 	-- Menu button: the level and a thin XP bar along its bottom.
 	local openButton = UiKit.MenuButton("CareerButton", "CAREER", "J", 2)
-	local buttonXp = meter(openButton, UDim2.new(0, 6, 1, -5), UDim2.new(1, -12, 0, 3))
+	local buttonXp = meter(openButton, UDim2.new(0, 0, 1, -9), UDim2.new(1, 0, 0, 3))
 	buttonXp.BackgroundColor3 = Colors.Accent
 
 	-- Laid out in design units; `root` is scaled to fit every screen.
