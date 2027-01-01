@@ -3119,3 +3119,7 @@ Next from me: a new model for the Bastion with its own turret. The gun files sta
 - Your files we changed: `PlayerCars` (gun mount at the roof ring, gunner seat in the hatch, the four rear seats on side benches facing each other), `DriverEyes` (Bastion eye), `Client/Turret`. `DriverEyes` is changed in the place only. Please start from the live texts.
 - Backups: `ServerStorage.OldScripts.<name>_2026-12-31_before_truck`, `ServerStorage.OldCarSkins.RoofGun_before_rebuild`.
 - Tested in play with one player: gun, sights, overheat, doors, night drive, lights, wall crash, paint. Not tested: a second real player, phone, controller, and the garage and menu display.
+
+## 2026-12-31 21:55 Police wrecks: the driver no longer sits in a burnt car
+- A police car that blows up or burns out now goes black, with glass, bars, siren and headlights dead (`Exploded` + `LightsBroken`), and its officer lands beside it as a burnt ragdoll. No extra score or cash for it.
+- Our files only (PoliceNpcs, Police, PoliceCarBuilder, PoliceLights, CityLife). Your CrashPhysics is unchanged: we listen to `Contract.CarExploded`. Saved in the shared place, not published.

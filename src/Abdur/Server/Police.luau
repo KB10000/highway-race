@@ -384,6 +384,8 @@ local function explodeWreck(model: Model, source: Player?)
 		if model.Parent and primary.Parent then
 			if explodes then
 				explodeAt(primary.Position, PoliceConfig.WreckBlastRadius, PoliceConfig.WreckBlastPower, source)
+			else
+				PoliceNpcs.BurnCar(model, false)
 			end
 			fire.Size = 12
 			local smoke = Instance.new("Smoke")

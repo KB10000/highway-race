@@ -1149,7 +1149,9 @@ function CityLife.Start()
 	-- A police officer who is hit shouts like everybody else (Server/PoliceNpcs).
 	task.spawn(function()
 		workspace:WaitForChild("PoliceBodies").ChildAdded:Connect(function(body)
-			say({ model = body } :: any, SCREAMS[random:NextInteger(1, #SCREAMS)])
+			if not body:GetAttribute("Burnt") then
+				say({ model = body } :: any, SCREAMS[random:NextInteger(1, #SCREAMS)])
+			end
 		end)
 	end)
 	RunService.Heartbeat:Connect(function(dt)

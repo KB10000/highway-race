@@ -229,7 +229,14 @@ end
 
 -- Clones `template`, scales it, puts its bottom centre at `target` and welds every part
 -- on as a visual-only part of `model`.
-local function attachVisual(model: Model, chassis: BasePart, template: Model, scale: number, target: CFrame)
+local function attachVisual(
+	model: Model,
+	chassis: BasePart,
+	template: Model,
+	scale: number,
+	target: CFrame,
+	driver: boolean?
+)
 	local clone = template:Clone()
 	if math.abs(scale - 1) > 0.001 then
 		clone:ScaleTo(clone:GetScale() * scale)
@@ -248,6 +255,9 @@ local function attachVisual(model: Model, chassis: BasePart, template: Model, sc
 			part.Material = Enum.Material.Neon
 		end
 		weld(part, chassis)
+		if driver then
+			part:SetAttribute("Driver", true) -- PoliceNpcs.BurnCar takes these out
+		end
 		part.Parent = model
 	end
 	clone:Destroy()
@@ -277,7 +287,7 @@ local function fitInterior(
 		end
 		local driver = if withOfficer then NpcRigs.Driver(outfit or "County") else nil
 		if driver then
-			attachVisual(model, chassis, driver, 1, road * CFrame.new(seat))
+			attachVisual(model, chassis, driver, 1, road * CFrame.new(seat), true)
 			driver:Destroy()
 		end
 		return
@@ -310,7 +320,8 @@ local function fitInterior(
 			chassis,
 			officer,
 			officerScale,
-			road * CFrame.new(centreX + seat.X, floorY + seat.Y, centreZ + seat.Z)
+			road * CFrame.new(centreX + seat.X, floorY + seat.Y, centreZ + seat.Z),
+			true
 		)
 		officer:Destroy()
 	end
@@ -390,6 +401,7 @@ function PoliceCarBuilder.Build(cframe: CFrame, options: Options): PoliceCar
 	local model = Instance.new("Model")
 	model.Name = "PoliceCar"
 	model:SetAttribute("Owner", Names.Owner)
+	model:SetAttribute("DriverOutfit", options.outfit)
 
 	local chassis = Instance.new("Part")
 	chassis.Name = "Chassis"

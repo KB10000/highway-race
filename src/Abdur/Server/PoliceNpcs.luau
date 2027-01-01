@@ -14,6 +14,7 @@
 -- adds heat and a takedown). Cheap: anchored roots moved with PivotTo, one Heartbeat for
 -- all of them, at most Config.Police.NpcMax alive.
 
+local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
 local PhysicsService = game:GetService("PhysicsService")
 local Players = game:GetService("Players")
@@ -25,6 +26,7 @@ local Signal = require(ReplicatedStorage.Shared.Signal)
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
 local CarBoxes = require(AbdurShared.CarBoxes)
 local Config = require(AbdurShared.Config)
+local Names = require(AbdurShared.Names)
 local Lethal = require(script.Parent.Lethal)
 local NpcRigs = require(script.Parent.NpcRigs)
 local FadeOut = require(script.Parent.FadeOut)
@@ -54,6 +56,7 @@ local GETUP_TIME = 0.45
 local FLEE_TIME = 1.3
 local FLEE_SPEED = 16 -- studs a second
 local LYING_HEIGHT = 0.9 -- root height of a body lying on the road
+local CHAR_COLOR = Color3.fromRGB(26, 23, 21)
 local HIT_RADIUS = 1.7 -- a bullet / laser passing this close to the body hits
 
 export type Options = {
@@ -468,6 +471,95 @@ function PoliceNpcs.Kill(model: Model, impulse: Vector3, killer: Player?)
 	if killer then
 		PoliceNpcs.Killed:Fire(killer, model, npc.kind)
 	end
+end
+
+-- Burnt black: uniform, skin and gear, still smoking for a while.
+local function char(model: Model)
+	for _, d in model:GetDescendants() do
+		if
+			d:IsA("Clothing")
+			or d:IsA("ShirtGraphic")
+			or d:IsA("BodyColors")
+			or d:IsA("Decal")
+			or d:IsA("SurfaceAppearance")
+		then
+			d:Destroy()
+		elseif d:IsA("SpecialMesh") then
+			d.TextureId = ""
+			d.VertexColor = Vector3.one
+		elseif d:IsA("BasePart") then
+			if d:IsA("MeshPart") then
+				d.TextureID = ""
+			end
+			d.Color = d.Color:Lerp(CHAR_COLOR, 0.9)
+			d.Material = Enum.Material.Slate
+		end
+	end
+	local torso = model:FindFirstChild("UpperTorso")
+	if torso then
+		local fire = Instance.new("Fire")
+		fire.Size, fire.Heat = 3, 5
+		fire.Parent = torso
+		local smoke = Instance.new("Smoke")
+		smoke.Color, smoke.Opacity = Color3.fromRGB(40, 40, 40), 0.15
+		smoke.Size, smoke.RiseVelocity = 1, 3
+		smoke.Parent = torso
+		Debris:AddItem(fire, 7)
+		Debris:AddItem(smoke, 14)
+	end
+end
+
+-- A police car that blew up (`thrown`) or burnt out: black, glass gone, every light dead. The figure
+-- in the seat goes, and a burnt body comes out beside the car. The wreck itself is already scored.
+function PoliceNpcs.BurnCar(car: Model, thrown: boolean)
+	car:SetAttribute("Exploded", true) -- nothing left to blow up; Client/PoliceLights goes dark
+	car:SetAttribute("LightsBroken", true) -- NightLights, CarLamps
+	local seated = {}
+	for _, part in car:GetDescendants() do
+		if part:GetAttribute("Driver") then
+			table.insert(seated, part)
+		elseif part:IsA("BasePart") and part.Transparency < 1 then
+			part.Color = part.Color:Lerp(CHAR_COLOR, 0.9)
+			part.Reflectance = 0
+			if part.Material == Enum.Material.Neon then
+				part.Material = Enum.Material.SmoothPlastic
+			elseif part.Name == "Glass" then
+				part.Transparency = 1 -- blown out
+			end
+		end
+	end
+	local body = car.PrimaryPart
+	if #seated == 0 or not body then
+		return
+	end
+	for _, part in seated do
+		part:Destroy()
+	end
+	local look = flat(body.CFrame.LookVector)
+	look = if look.Magnitude > 0.1 then look.Unit else Vector3.zAxis
+	local side = look:Cross(Vector3.yAxis) * -1 -- the driver's side
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = { car }
+	local reach = body.Size.X / 2 + 2.5
+	if workspace:Raycast(body.Position, side * reach, params) then
+		side = -side -- a wall on that side: out of the other door
+	end
+	local outfit = car:GetAttribute("DriverOutfit")
+	local at = body.Position + side * reach
+	local model =
+		NpcRigs.Standing(if typeof(outfit) == "string" then outfit else "County", CFrame.lookAt(at, at + look), false)
+	if not model then
+		return
+	end
+	model:SetAttribute("Burnt", true) -- no shout (Client/CityLife)
+	model.Parent = bodiesFolder()
+	if not PoliceNpcs.Register(model, { kind = "Officer" }) then
+		model:Destroy() -- too many officers already: nothing left of this one
+		return
+	end
+	local fling = if thrown then side * 24 + Vector3.new(0, 42, 0) else side * 7 + Vector3.new(0, 4, 0)
+	PoliceNpcs.Kill(model, flat(body.AssemblyLinearVelocity) * 0.6 + fling, nil)
+	char(model)
 end
 
 local function bodyPoints(npc: Npc): (Vector3, Vector3)
@@ -914,6 +1006,12 @@ function PoliceNpcs.Start()
 		if child:IsA("Explosion") and count > 0 then
 			-- CrashPhysics sets BlastRadius to 0.6 x the Contract.Explode radius.
 			onBlast(child.Position, child.BlastRadius / 0.6)
+		end
+	end)
+
+	Contract.CarExploded:Connect(function(car: Model)
+		if CollectionService:HasTag(car, Names.Tags.PoliceCar) then
+			PoliceNpcs.BurnCar(car, true)
 		end
 	end)
 

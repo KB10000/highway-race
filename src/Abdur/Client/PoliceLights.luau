@@ -64,6 +64,26 @@ local function flickerFlares()
 	end
 end
 
+-- Blown up or burnt out: bars and siren are dead (headlights: attribute LightsBroken).
+local function killLights(car: Instance)
+	for _, name in { "StealthLeft", "StealthRight", "LightLeft", "LightRight" } do
+		local lamp = car:FindFirstChild(name)
+		if lamp and lamp:IsA("BasePart") then
+			lamp.Color = Color3.fromRGB(28, 26, 26)
+			lamp.Material = Enum.Material.SmoothPlastic
+			for _, light in lamp:GetChildren() do
+				if light:IsA("Light") then
+					light.Enabled = false
+				end
+			end
+		end
+	end
+	local siren = car:FindFirstChild("Siren", true)
+	if siren and siren:IsA("Sound") then
+		siren:Stop()
+	end
+end
+
 function PoliceLights.Start()
 	task.spawn(flickerFlares)
 	-- Sirens: police models are built on the server and replicate in, so give each one
@@ -81,6 +101,10 @@ function PoliceLights.Start()
 			task.wait(FLASH_INTERVAL)
 			phase = not phase
 			for _, car in CollectionService:GetTagged(Names.Tags.PoliceCar) do
+				if car:GetAttribute("Exploded") then
+					killLights(car)
+					continue
+				end
 				-- Grille and visor lights (StealthLeft / StealthRight) flash against the roof bar.
 				local lowLeft, lowRight = car:FindFirstChild("StealthLeft"), car:FindFirstChild("StealthRight")
 				if lowLeft and lowLeft:IsA("BasePart") and lowRight and lowRight:IsA("BasePart") then
