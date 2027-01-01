@@ -1,8 +1,9 @@
 --!strict
 -- Tuning shops on the client (Abdur 2026-11-26; Server/TuneShops builds them, Server/TuneGarages
 -- moves your car into a private bay when it drives into a shop's TuneZone):
---   * shop doors open as you come near (within 25 studs) and shut behind you (past 30): roll-up
---     metal on tiers 1-3, sliding glass on tier 4, an energy field on tier 5. Local only.
+--   * shop doors open for any player's car driving up to them or out of them, and shut behind it:
+--     roll-up metal on tiers 1-3, sliding glass on tier 4, an energy field on tier 5. Shut doors are
+--     solid, and stay shut for a wanted car or one above the shop's tier. Each client moves them itself.
 --   * in your bay (LocalPlayer "TuneBay"): other cars are muted (their sounds go to a silent
 --     SoundGroup), and the bay comes alive: tier 2's lift raises the car while you tune, tier 3's
 --     dyno rollers spin and read out horsepower, tier 4/5 telemetry screens show the car's stats,
@@ -19,14 +20,16 @@ local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
 local Contract = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Contract"))
+local CarBoxes = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("CarBoxes"))
 local CarConfig = require(ReplicatedStorage:WaitForChild("Nafis"):WaitForChild("CarConfig"))
 local UiKit = require(script.Parent.UiKit)
 
 local TuneBay = {}
 
 local player = Players.LocalPlayer
-local OPEN_WITHIN = 25
-local CLOSE_BEYOND = 30
+local OPEN_WITHIN = 30 -- studs in front of the door, plus OPEN_LEAD seconds of its approach
+local OPEN_LEAD = 1
+local WALK_WITHIN = 12 -- on foot
 local CAR_TAGS = { "PlayerCar", "TrafficCar", "PoliceCar" }
 
 local function myCar(): Model?
@@ -47,9 +50,12 @@ end
 -- Doors
 
 local doorOpen: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+local doorTurn: { [Instance]: number } = setmetatable({}, { __mode = "k" }) :: any
 local DOOR_TWEEN = TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
 
 local function setDoor(door: Instance, open: boolean)
+	doorTurn[door] = (doorTurn[door] or 0) + 1
+	local turn = doorTurn[door]
 	local style = door:GetAttribute("Style")
 	for _, panel in door:GetChildren() do
 		if panel:IsA("BasePart") and panel.Name == "Panel" then
@@ -68,25 +74,68 @@ local function setDoor(door: Instance, open: boolean)
 				end
 			end
 			TweenService:Create(panel, DOOR_TWEEN, goal):Play()
+			if open then
+				panel.CanCollide = false
+			else
+				task.delay(DOOR_TWEEN.Time, function()
+					if doorTurn[door] == turn then
+						panel.CanCollide = true -- shut: solid again
+					end
+				end)
+			end
 		end
 	end
 end
 
+-- May this car come in at a shop of `tier`? (The server decides; this is for the door.)
+local function welcome(box: CarBoxes.Box, tier: number): boolean
+	local id = box.model:GetAttribute("VehicleId")
+	local vehicle: any = if typeof(id) == "string" then CarConfig.Vehicles[id] else nil
+	local owner = Players:GetPlayerByUserId(tonumber(box.model:GetAttribute(Contract.Attributes.OwnerUserId)) or 0)
+	return (vehicle and vehicle.Tier or 1) <= tier
+		and not (owner and owner:GetAttribute("TuneWanted"))
+end
+
+-- Should the door be open for what is around it? `hinge` faces out of the shop (-Z).
+local function wanted(hinge: BasePart, half: number, tier: number, isOpen: boolean): boolean
+	local entering = player:GetAttribute("TuneEntering") == true
+	local mine = myCar()
+	for _, box in CarBoxes.List() do
+		if box.kind ~= "Player" then
+			continue
+		end
+		local p = hinge.CFrame:PointToObjectSpace(box.position)
+		if math.abs(p.X) > half + 4 or math.abs(p.Y) > 16 then
+			continue
+		end
+		local through = math.abs(p.Z) < box.halfLength + 1.5
+		if through and isOpen then
+			return true -- in the doorway: never shut on a car
+		elseif p.Z > 0 then
+			-- Inside: on its way out (nose to the door), not the one that has just come in.
+			if p.Z < 30 and box.look:Dot(hinge.CFrame.LookVector) > 0 and not (entering and box.model == mine) then
+				return true
+			end
+		elseif welcome(box, tier) then
+			local closing = math.max(-box.velocity:Dot(hinge.CFrame.LookVector), 0)
+			if -p.Z < OPEN_WITHIN + closing * OPEN_LEAD and (closing > 1 or -p.Z < box.halfLength + 10) then
+				return true
+			end
+		end
+	end
+	local here = if mine then nil else myPosition()
+	return here ~= nil and (hinge.CFrame:PointToObjectSpace(here) * Vector3.new(1 / half, 0, 1 / WALK_WITHIN)).Magnitude < 1
+end
+
 local function updateDoors()
-	local here = myPosition()
 	for _, door in CollectionService:GetTagged("AbdurTuneDoor") do
 		local hinge = door:FindFirstChild("DoorHinge")
 		if hinge and hinge:IsA("BasePart") then
-			local d = if here then (hinge.Position - here).Magnitude else math.huge
-			local want = doorOpen[door]
-			if d < OPEN_WITHIN then
-				want = true
-			elseif d > CLOSE_BEYOND then
-				want = false
-			end
+			local half = tonumber(door:GetAttribute("HalfSpan")) or 12
+			local want = wanted(hinge, half, tonumber(door:GetAttribute("Tier")) or 5, doorOpen[door] or false)
 			if want ~= (doorOpen[door] or false) then
 				doorOpen[door] = want
-				setDoor(door, want == true)
+				setDoor(door, want)
 			end
 		end
 	end
@@ -324,7 +373,7 @@ local function buildUi(remote: RemoteEvent)
 	local banner = UiKit.Text({
 		Name = "Refused",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 64),
+		Position = UDim2.new(0.5, 0, 0, 88), -- under the SAFE ZONE pill
 		Size = UDim2.new(0.6, 0, 0, 30),
 		TextXAlignment = Enum.TextXAlignment.Center,
 		TextColor3 = Color3.fromRGB(255, 120, 110),

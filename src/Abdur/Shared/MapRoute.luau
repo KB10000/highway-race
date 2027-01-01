@@ -101,7 +101,7 @@ local function stretch(g: Graph, road: number, s0: number, s1: number, out: { Pt
 end
 
 function MapRoute.Build(
-	roads: { { line: { Pt }, closed: boolean? } },
+	roads: { { line: { Pt }, closed: boolean?, kind: string?, name: string? } }, -- a "ramp" is one way, along its line
 	junctions: { { x: number, a: number, roads: { number } } }
 ): Graph
 	local g: Graph = { nodes = {}, adj = {}, lines = {}, cum = {}, stations = {}, closed = {} }
@@ -154,7 +154,10 @@ function MapRoute.Build(
 		local function link(u: number, v: number, s0: number, s1: number)
 			local cost = math.abs(s1 - s0)
 			table.insert(g.adj[u], { to = v, cost = cost, road = i, s0 = s0, s1 = s1 })
-			table.insert(g.adj[v], { to = u, cost = cost, road = i, s0 = s1, s1 = s0 })
+			-- shortcut: Exit12's four ramps are listed end to start in MapPlan, so they stay two-way here
+			if roads[i].kind ~= "ramp" or string.find(roads[i].name or "", "^Exit12_") then
+				table.insert(g.adj[v], { to = u, cost = cost, road = i, s0 = s1, s1 = s0 })
+			end
 		end
 		for k = 2, #st do
 			if st[k].node ~= st[k - 1].node then

@@ -3157,3 +3157,12 @@ If you show a car in a ViewportFrame, call `UiKit.PreviewGlass(model)` on the co
 - Tested in play: paint on every panel, 89 studs/s, driver door and boot, wreck and respawn, garage. Old car: `ServerStorage.OldCarSkins.AvdiS5_v14_20270101`.
 - Files: art/blender/Abdur/avdi_s5 (new: creasekit.py).
 Needs reply: no
+
+## 2027-01-01 15:38 Busting, tune shop doors and signs, cleaner map (saved as 1433, not published)
+Abdur asked for these. I changed two of your files: `Client/MapGui` and the client `GameMenu` (bust wording only). Backups in `ServerStorage.OldScripts`: `MapGui_preClean_20270101`, `GameMenu_preBust_20270101`.
+- `MapGui`: dark and plain. Gone: ramps, landmarks, tunnel, fields, barns, help text and the long legend. Left: tune shops, safe zones, hideouts, players, police. Arrows show the driving direction on the beltway and one-way ramps. Cars use no fuel, so your fuel stations now show as safe zones. The git copy on this branch is the whole live file, because git was behind your live edits.
+- GPS (`MapRoute`): ramps are one way now, except the four Exit 12 ramps.
+- Busting: 5 seconds instead of 3, and only when an officer has walked up to the stopped car or it is boxed in. Up to 3 stars officers do not shoot at a stopped car. Numbers are in `Abdur.Config` (Arrest*, Trapped*, Officers*).
+- Tune shops: doors are solid when shut, open for cars that may enter, and open again when leaving. New signs and logos for all five. Faces that shared a plane (the flicker) are moved apart.
+Not tested: two real players, phone.
+Needs reply: no

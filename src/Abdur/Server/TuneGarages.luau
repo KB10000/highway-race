@@ -28,6 +28,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Config = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Config"))
 local CarConfig = require(ReplicatedStorage:WaitForChild("Nafis"):WaitForChild("CarConfig"))
+local CarBoxes = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("CarBoxes"))
 local MapPlan = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("MapPlan"))
 local SafeZones = require(ReplicatedStorage:WaitForChild("Nafis"):WaitForChild("SafeZones"))
 local TuneBays = require(script.Parent.TuneBays)
@@ -44,7 +45,7 @@ local GAP = 4 -- block edge to sidewalk (MapPlan blocks sit 44 from a street's c
 local WALK = 12 -- sidewalk width
 local BAY_BASE = Vector3.new(-6000, 1600, 6000) -- private bays: far off the map, high up
 local BAY_SPACING = 400
-local REENTER_SECS = 4
+local DOOR_SECS = 1.1 -- the door shuts behind the car before it goes to its bay (Client/TuneBay)
 
 TuneGarages.Names = TuneShops.Names
 -- Targets (MapPlan x, a): tier 1 in a hood block, 2..5 downtown; each takes the nearest free block.
@@ -62,7 +63,7 @@ local FARM = { x = 470, a = 12588 }
 local SIZES = TuneShops.Sizes
 
 local garages: { Garage } = {}
-local standingIn: { [Player]: Garage } = {} -- car in a shop's TuneZone (even one it can't be tuned at)
+local standingIn: { [Player]: Garage } = {} -- car in a shop or at its door (even one it can't be tuned at)
 local markers: Folder? = nil
 
 local function rgb(r: number, g: number, b: number): Color3
@@ -331,7 +332,8 @@ end)
 
 local visits: { [Player]: Visit } = {}
 local slotsUsed: { [number]: boolean } = {}
-local cooldownUntil: { [Player]: number } = {}
+local leaving: { [Player]: number } = {} -- since when: put back inside a shop's door, not driven out of it yet
+local entering: { [Player]: boolean } = {}
 local bayFolder: Folder? = nil
 
 -- The car pivot's height above the car's lowest point (so it can be set down on a floor).
@@ -351,7 +353,7 @@ local function leave(player: Player)
 		return
 	end
 	visits[player] = nil
-	cooldownUntil[player] = os.clock() + REENTER_SECS
+	leaving[player] = os.clock()
 	-- Attributes first: Client/TuneBay stops animating the car before it is moved out.
 	player:SetAttribute("TuneBay", nil)
 	player:SetAttribute("GarageTier", nil)
@@ -362,7 +364,22 @@ local function leave(player: Player)
 		task.wait(0.15)
 	end
 	if car.Parent then
-		setDown(car, visit.exit, visit.lift)
+		-- Inside the shut door, facing out: it opens for you. Outside it if somebody stands there.
+		local exit = visit.exit
+		local half = car:GetExtentsSize() / 2
+		local deep = math.max(half.X, half.Z)
+		local inside = exit * CFrame.new(0, 0, 14 + 4 + deep)
+		for _, box in CarBoxes.List() do
+			if
+				box.model ~= car
+				and (box.position - inside.Position).Magnitude < 60
+				and CarBoxes.Overlaps(inside.Position, inside.LookVector, 5, deep + 2, box)
+			then
+				inside = exit
+				break
+			end
+		end
+		setDown(car, inside, visit.lift)
 		local body = car.PrimaryPart
 		if body and not car:GetAttribute("Parked") then
 			body.AssemblyLinearVelocity = Vector3.zero
@@ -394,7 +411,7 @@ local function refused(player: Player, car: Model, garage: Garage): string?
 	local vehicle = if typeof(id) == "string" then CarConfig.Vehicles[id] else nil
 	local carTier = vehicle and (vehicle :: any).Tier or 1
 	if carTier > garage.tier then
-		return `This shop tunes tier {garage.tier} cars and below; yours is tier {carTier}. Find a tier {carTier}+ shop (G on the map)`
+		return `Your car needs a tier {carTier} shop (this one is tier {garage.tier})`
 	end
 	return nil
 end
@@ -402,6 +419,18 @@ end
 local function enter(player: Player, car: Model, garage: Garage)
 	local body = car.PrimaryPart
 	if not body then
+		return
+	end
+	-- Stop, let the door shut behind the car, then go to the bay.
+	body.AssemblyLinearVelocity = Vector3.zero
+	body.AssemblyAngularVelocity = Vector3.zero
+	body.Anchored = true
+	car:SetAttribute(Contract.Attributes.Speed, 0)
+	player:SetAttribute("TuneZoneMsg", nil)
+	player:SetAttribute("TuneEntering", true)
+	task.wait(DOOR_SECS)
+	player:SetAttribute("TuneEntering", nil)
+	if not car.Parent or not player.Parent or Contract.GetPlayerCar(player) ~= car then
 		return
 	end
 	local slot = 1
@@ -438,11 +467,6 @@ local function enter(player: Player, car: Model, garage: Garage)
 		lift = pivotHeight(car),
 	}
 	visits[player] = visit
-	player:SetAttribute("TuneZoneMsg", nil)
-	body.AssemblyLinearVelocity = Vector3.zero
-	body.AssemblyAngularVelocity = Vector3.zero
-	body.Anchored = true
-	car:SetAttribute(Contract.Attributes.Speed, 0)
 	pcall(player.RequestStreamAroundAsync, player, spot.Position, 5)
 	if visits[player] ~= visit or not car.Parent then
 		return
@@ -466,7 +490,7 @@ function TuneGarages.Start()
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player)
-		cooldownUntil[player] = nil
+		leaving[player] = nil
 		task.spawn(leave, player)
 	end)
 	task.spawn(function()
@@ -483,7 +507,10 @@ function TuneGarages.Start()
 			end
 			-- Which TuneZone each car's pivot is in (a box test per shop; the car body may not
 			-- take part in spatial queries, so no GetPartBoundsInBox).
+			-- `atDoor` reaches 18 studs out in front of the doors: the doors stay shut for a car that
+			-- isn't let in, so that is where it hears why.
 			local inZone: { [Player]: Garage } = {}
+			local atDoor: { [Player]: Garage } = {}
 			for _, player in Players:GetPlayers() do
 				local car = Contract.GetPlayerCar(player)
 				if car and not visits[player] then
@@ -492,6 +519,9 @@ function TuneGarages.Start()
 						local zone = garage.zone
 						local p = zone.CFrame:PointToObjectSpace(pos)
 						local half = zone.Size / 2
+						if math.abs(p.X) <= half.X + 2 and math.abs(p.Y) <= half.Y and p.Z <= half.Z and p.Z >= -half.Z - 20 then
+							atDoor[player] = garage
+						end
 						if math.abs(p.X) <= half.X and math.abs(p.Y) <= half.Y and math.abs(p.Z) <= half.Z then
 							inZone[player] = garage
 							break
@@ -499,19 +529,34 @@ function TuneGarages.Start()
 					end
 				end
 			end
-			standingIn = inZone
+			standingIn = atDoor
 			for _, player in Players:GetPlayers() do
-				local garage = inZone[player]
+				local garage = atDoor[player]
+				player:SetAttribute("TuneWanted", Contract.IsWanted(player) or nil) -- keeps the doors shut (Client/TuneBay)
 				local at = visits[player] ~= nil or garage ~= nil
+				if not garage and os.clock() - (leaving[player] or 0) > 6 then -- (6 s: the move out of the bay)
+					leaving[player] = nil
+				end
 				if (player:GetAttribute("AtTuneShop") == true) ~= at then
 					player:SetAttribute("AtTuneShop", at or nil) -- Client/CarRepair: REPAIR CAR button
 				end
 				local car = Contract.GetPlayerCar(player)
-				if garage and car and os.clock() >= (cooldownUntil[player] or 0) then
+				if garage and car and not leaving[player] and not entering[player] then
 					local why = refused(player, car, garage)
 					player:SetAttribute("TuneZoneMsg", why)
-					if not why and not car:GetAttribute(Contract.Attributes.Wrecked) then
-						task.spawn(enter, player, car, garage)
+					local past = garage.cf:PointToObjectSpace(car:GetPivot().Position).Z + garage.size.Z / 2
+					local body = car.PrimaryPart
+					-- Right through the door, or stopped with its nose in.
+					local isIn = inZone[player] and (past > 12 or past > 6 and body ~= nil and body.AssemblyLinearVelocity.Magnitude < 2)
+					if not why and isIn and not car:GetAttribute(Contract.Attributes.Wrecked) then
+						entering[player] = true
+						task.spawn(function()
+							local ok, problem = pcall(enter, player, car, garage)
+							entering[player] = nil
+							if not ok then
+								warn(`[TuneGarages] {problem}`)
+							end
+						end)
 					end
 				elseif not garage and player:GetAttribute("TuneZoneMsg") ~= nil then
 					player:SetAttribute("TuneZoneMsg", nil)

@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local AbdurShared = ReplicatedStorage:WaitForChild("Abdur")
+local CarBoxes = require(AbdurShared.CarBoxes)
 local Config = require(AbdurShared.Config)
 local Names = require(AbdurShared.Names)
 local Lethal = require(script.Parent.Lethal)
@@ -32,6 +33,8 @@ export type Officer = {
 	nextShot: number,
 	shots: number,
 	hits: number,
+	side: number?, -- the side of the car they are walking to (1-4)
+	atCar: boolean?, -- standing beside the player's stopped car: the arrest is on
 	tyreShot: number?, -- the shot that gets the tyres (nil: not this officer, or done)
 }
 
@@ -79,9 +82,58 @@ function PoliceOfficers.Remove(officer: Officer)
 	PoliceNpcs.Discard(officer.model)
 end
 
--- One tick for an officer. Returns false when they should get back in the car (or were
+-- Walks the officer up to the player's stopped car; true once they stand beside it.
+local function walkUp(officer: Officer, player: Player): boolean
+	local car = Contract.GetPlayerCar(player)
+	for _, box in CarBoxes.List() do
+		if box.model == car then
+			local at = officer.model:GetPivot().Position
+			local offset = at - box.position
+			local x, z = offset:Dot(box.right), offset:Dot(box.look)
+			local sideX = math.clamp(x, -box.halfWidth, box.halfWidth)
+			local sideZ = math.clamp(z, -box.halfLength, box.halfLength)
+			local side = box.position + box.right * sideX + box.look * sideZ
+			local out = (at - side) * Vector3.new(1, 0, 1)
+			-- On foot this long and still not there: cars are in the way.
+			local slow = os.clock() - officer.deployedAt > PoliceConfig.ArrestWalkTime
+			local reach = if slow then PoliceConfig.ArrestReachBlocked else PoliceConfig.ArrestReach
+			if out.Magnitude > 3 then
+				-- The nearest side nothing is parked against; they stick to it once chosen.
+				local w, l = box.right * (box.halfWidth + 2.6), box.look * (box.halfLength + 2.6)
+				local spots = { -w, w, l, -l }
+				local function free(i: number): boolean
+					for _, other in CarBoxes.List() do
+						if other ~= box and math.abs(other.position.Y - box.position.Y) < 7 and CarBoxes.WayOut(box.position + spots[i], 1.3, other) then
+							return false
+						end
+					end
+					return true
+				end
+				if not officer.side or not free(officer.side) then
+					local best = math.huge
+					officer.side = nil
+					for i, spot in spots do
+						local far = (box.position + spot - at).Magnitude
+						if far < best and free(i) then
+							officer.side, best = i, far
+						end
+					end
+				end
+				-- Hemmed in by cars: near enough to shout "hands up".
+				if not officer.side or not PoliceNpcs.Approach(officer.model, box.position + spots[officer.side]) then
+					reach = PoliceConfig.ArrestReachBlocked
+				end
+			end
+			return out.Magnitude <= reach and math.abs(offset.Y) < 10
+		end
+	end
+	return false
+end
+
+-- One tick for an officer (`mayShoot`: false = only the arrest). Returns false when they should get back in the car (or were
 -- knocked down: the cruiser then drives on without them).
-function PoliceOfficers.Update(officer: Officer, player: Player, playerBody: BasePart, now: number): boolean
+function PoliceOfficers.Update(officer: Officer, player: Player, playerBody: BasePart, now: number, mayShoot: boolean): boolean
+	officer.atCar = false
 	if not officer.model.Parent or not officer.cruiser.Parent or PoliceNpcs.IsDead(officer.model) then
 		return false
 	end
@@ -90,13 +142,17 @@ function PoliceOfficers.Update(officer: Officer, player: Player, playerBody: Bas
 	local mph = Units.StudsPerSecondToMph(playerBody.AssemblyLinearVelocity.Magnitude)
 	if
 		distance > PoliceConfig.OfficerGiveUpDistance
-		or now - officer.deployedAt > PoliceConfig.OfficerMaxTime
+		or (now - officer.deployedAt > PoliceConfig.OfficerMaxTime and mph >= PoliceConfig.BustMph)
+		or now - officer.deployedAt > PoliceConfig.OfficerMaxTime * 3
 		or (mph > PoliceConfig.OfficerRejoinMph and distance > PoliceConfig.OfficerRejoinDistance)
 	then
 		return false
 	end
+	if mph < PoliceConfig.BustMph and not PoliceNpcs.IsBusy(officer.model) then
+		officer.atCar = walkUp(officer, player)
+	end
 	-- PoliceNpcs turns them to face the car; no shooting while diving or running.
-	if PoliceNpcs.IsBusy(officer.model) or now < officer.nextShot or distance > PoliceConfig.OfficerRange then
+	if not mayShoot or PoliceNpcs.IsBusy(officer.model) or now < officer.nextShot or distance > PoliceConfig.OfficerRange then
 		return true
 	end
 	local interval = PoliceConfig.OfficerShotInterval

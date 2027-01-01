@@ -1,15 +1,15 @@
 --!strict
--- GTA-style map (Nafis 2026-11-16: "a mini circle map, and M opens everything in detail: the roads,
+-- GTA-style map (Nafis 2026-11-16: "a mini circle map, and M (Tab since 2026-12-29) opens everything in detail: the roads,
 -- the city, hotspots, cops, every player's tag ... like GTA 5").
 --   Minimap: a circle in the map dock (Abdur Shared/HudDock) that turns with the camera (your
 --     arrow points where you drive), zooms out with speed, glows red / blue while you're wanted,
 --     shows cops, players, spike strips / roadblocks,
 --     hotspots near you and the waypoint (held on the rim when it's off the circle).
---   Full map (M, a click on the minimap, or player attribute DevMap in Studio): the whole ground
+--   Full map (Tab, a click on the minimap, or player attribute DevMap in Studio): the whole ground
 --     rectangle with its forests and fields (Shared/Countryside), the zones inside the beltway
 --     (Shared/ZonePlan), the city blocks and streets (Shared/CityLayout), the beltway and the
 --     interchange network (workspace.Nafis.Interchanges.InterchangePathData). Drag to move,
---     scroll or +/- to zoom, click to drop a waypoint, F to fit, C to centre, M / Esc to close.
+--     scroll or +/- to zoom, click to drop a waypoint, F to fit, C to centre, Tab / Esc to close.
 -- Map space: world X to the right, world -Z (north) up. Everything static is drawn once per map
 -- as frames on a "world" canvas scaled with a UIScale; blips and labels sit on an overlay so
 -- they keep their size.
@@ -41,37 +41,30 @@ local function rgb(t: { number }): Color3
 end
 
 local C = {
-	Land = Color3.fromRGB(92, 120, 74),
-	Forest = Color3.fromRGB(46, 78, 46),
-	ForestEdge = Color3.fromRGB(58, 92, 54),
-	Rural = Color3.fromRGB(104, 132, 80),
-	Suburb = Color3.fromRGB(118, 134, 108),
-	Hood = Color3.fromRGB(116, 108, 114),
-	Ghetto = Color3.fromRGB(100, 84, 84),
-	Skyscraper = Color3.fromRGB(86, 104, 132),
-	Industrial = Color3.fromRGB(126, 118, 102),
-	Downtown = Color3.fromRGB(96, 100, 112),
-	Block = Color3.fromRGB(74, 78, 90),
-	Street = Color3.fromRGB(206, 208, 214),
-	Network = Color3.fromRGB(240, 240, 236),
-	-- Detail pass (Nafis 2026-11-25: "not all the roads are drawn ... make it a realistic looking
-	-- map with a lot of details"): every street / farm lane, blocks, parks, fields, farms, lots,
-	-- building footprints, and map-style road casings.
-	StreetCasing = Color3.fromRGB(52, 56, 64),
-	Lane = Color3.fromRGB(196, 184, 156),
-	LaneCasing = Color3.fromRGB(96, 88, 70),
-	Freeway = Color3.fromRGB(244, 178, 74),
-	FreewayCasing = Color3.fromRGB(122, 78, 24),
-	Park = Color3.fromRGB(70, 128, 72),
-	ParkEdge = Color3.fromRGB(54, 104, 58),
-	FarmField = Color3.fromRGB(150, 156, 84),
-	FarmField2 = Color3.fromRGB(122, 146, 74),
-	Lot = Color3.fromRGB(88, 90, 96),
-	Barn = Color3.fromRGB(150, 70, 56),
-	Building = Color3.fromRGB(96, 98, 110), -- was 58,62,74: suburbs read as solid black
-	Tower = Color3.fromRGB(70, 80, 102),
-	Beltway = Color3.fromRGB(255, 196, 64),
-	BeltwayEdge = Color3.fromRGB(120, 86, 20),
+	-- 2027-01-01 (Abdur: "looks really old and outdated ... remove all the clutter"): dark ground, light
+	-- roads; no fields, lots, barns, ramps or landmarks.
+	Land = Color3.fromRGB(27, 32, 40),
+	Forest = Color3.fromRGB(27, 44, 41),
+	Rural = Color3.fromRGB(30, 36, 44),
+	Suburb = Color3.fromRGB(35, 41, 51),
+	Hood = Color3.fromRGB(38, 41, 54),
+	Ghetto = Color3.fromRGB(41, 40, 51),
+	Skyscraper = Color3.fromRGB(38, 47, 64),
+	Industrial = Color3.fromRGB(40, 42, 50),
+	Downtown = Color3.fromRGB(37, 44, 58),
+	Block = Color3.fromRGB(45, 52, 67),
+	Street = Color3.fromRGB(118, 128, 146),
+	StreetCasing = Color3.fromRGB(22, 26, 33),
+	Lane = Color3.fromRGB(76, 84, 97),
+	LaneCasing = Color3.fromRGB(22, 26, 33),
+	Freeway = Color3.fromRGB(196, 206, 222),
+	FreewayCasing = Color3.fromRGB(18, 22, 28),
+	Park = Color3.fromRGB(32, 62, 54),
+	Building = Color3.fromRGB(58, 67, 84),
+	Tower = Color3.fromRGB(74, 88, 112),
+	Beltway = Color3.fromRGB(255, 190, 74),
+	BeltwayEdge = Color3.fromRGB(18, 22, 28),
+	Arrow = Color3.fromRGB(40, 46, 56),
 	Panel = Color3.fromRGB(16, 18, 22),
 	Text = Color3.fromRGB(240, 240, 236),
 	Muted = Color3.fromRGB(170, 176, 186),
@@ -136,21 +129,34 @@ local function addRect(
 	})
 end
 
-local function addSeg(a: Vector2, b: Vector2, width: number, color: Color3, z: number, fullOnly: boolean?)
+local function addSeg(a: Vector2, b: Vector2, width: number, color: Color3, z: number, fullOnly: boolean?, smooth: boolean?)
 	local d = b - a
 	local len = d.Magnitude
 	if len < 1 then
 		return
 	end
 	local mid = (a + b) / 2
-	addRect(mid.X, mid.Y, len + width, width, math.deg(math.atan2(d.Y, d.X)), color, z, false, fullOnly)
+	addRect(mid.X, mid.Y, if smooth then len else len + width, width, math.deg(math.atan2(d.Y, d.X)), color, z, false, fullOnly)
 end
 
 -- `fullOnly`: drawn on the full map but not the minimap (keeps the minimap's frame count low
 -- on phones: the detail pass put ~9,900 frames on it).
-local function addLine(points: { Vector2 }, width: number, color: Color3, z: number, fullOnly: boolean?)
+-- `smooth`: a dot at every bend instead of square overlaps (rounding the pieces themselves
+-- makes thin roads look dashed when zoomed out).
+local function addLine(points: { Vector2 }, width: number, color: Color3, z: number, fullOnly: boolean?, smooth: boolean?)
 	for i = 2, #points do
-		addSeg(points[i - 1], points[i], width, color, z, fullOnly)
+		addSeg(points[i - 1], points[i], width, color, z, fullOnly, smooth)
+		if smooth then
+			addRect(points[i].X, points[i].Y, width, width, 0, color, z, true, fullOnly)
+		end
+	end
+end
+
+-- A chevron at `p` pointing along `dir`.
+local function addArrow(p: Vector2, dir: Vector2, size: number, z: number)
+	local side = Vector2.new(-dir.Y, dir.X)
+	for _, s in { -1, 1 } do
+		addSeg(p + dir * size * 0.4, p - dir * size * 0.4 + side * s * size * 0.5, size * 0.24, C.Arrow, z, true)
 	end
 end
 
@@ -186,11 +192,7 @@ local function collect(): boolean
 	table.clear(shapes)
 	-- Countryside: fields, then forests (three overlapping blobs each, so they look grown).
 	local layout = Countryside.Layout()
-	for _, f in layout.fields do
-		addRect(f.x, f.z, f.w, f.d, math.deg(f.angle), rgb(Countryside.Crops[f.crop]), 1)
-	end
 	for _, f in layout.forests do
-		addRect(f.x, f.z, f.rx * 2, f.rz * 2, 0, C.ForestEdge, 2, true, true) -- too big for the minimap rim
 		addRect(f.x - f.rx * 0.25, f.z + f.rz * 0.2, f.rx * 1.3, f.rz * 1.3, 0, C.Forest, 3, true)
 		addRect(f.x + f.rx * 0.3, f.z - f.rz * 0.25, f.rx * 1.1, f.rz * 1.2, 0, C.Forest, 3, true)
 	end
@@ -217,24 +219,12 @@ local function collect(): boolean
 			addRect((r.x0 + r.x1) / 2, -(r.a0 + r.a1) / 2, w, d, 0, color, z, false, fullOnly)
 		end
 	end
-	for n, f in plan.fields do
-		planRect(f, if n % 3 == 0 then C.FarmField2 else C.FarmField, 5, 6, true)
-	end
 	for _, b in plan.blocks do
 		local tint = ZONE_COLORS[b.zone] or C.Downtown
 		planRect(b, tint:Lerp(C.Block, 0.55), 5, 4)
 	end
 	for _, pk in plan.parks do
-		planRect(pk, C.ParkEdge, 5, 0, true)
 		planRect(pk, C.Park, 5, 10)
-	end
-	for _, lot in plan.lots do
-		local face = lot.face or { 0, 1 }
-		addRect(lot.x, -lot.a, 70, 46, math.deg(math.atan2(-face[2], face[1])), C.Lot, 5, false, true)
-	end
-	for _, farm in plan.farms do
-		local face = farm.face or { 0, 1 }
-		addRect(farm.x, -farm.a, 46, 30, math.deg(math.atan2(-face[2], face[1])), C.Barn, 6, false, true)
 	end
 	-- Building footprints (Server/MapFootprints): full map only, the minimap keeps the roads clear.
 	if footprints and footprints:IsA("StringValue") then
@@ -318,8 +308,13 @@ local function collect(): boolean
 				end
 			end
 			local width = math.max(tonumber(path.width) or 40, 50)
-			addLine(pts, width + 18, C.FreewayCasing, 9)
-			addLine(pts, width, C.Freeway, 10)
+			addLine(pts, width + 18, C.FreewayCasing, 9, false, true)
+			addLine(pts, width, C.Freeway, 10, false, true)
+			if not path.twoWay and #pts > 2 then -- one way: arrows along it
+				for i = 2, #pts - 1, 5 do
+					addArrow(pts[i], (pts[i + 1] - pts[i - 1]).Unit, 44, 13)
+				end
+			end
 		end
 	end
 	-- Beltway: a dark edge under a bright band (both carriageways).
@@ -330,7 +325,14 @@ local function collect(): boolean
 	end
 	table.insert(loop, flat(Highway.Point(0, mid)))
 	addLine(loop, 260, C.BeltwayEdge, 11)
-	addLine(loop, 190, C.Beltway, 12)
+	addLine(loop, 210, C.Beltway, 12)
+	addLine(loop, 22, C.BeltwayEdge, 13, true) -- the median
+	for along = 800, Highway.LoopLength - 400, 1600 do
+		for _, side in { 1, -1 } do -- northbound runs up the loop, southbound down it
+			local at = flat(Highway.Point(along, mid + side * 56))
+			addArrow(at, (flat(Highway.Point(along + side * 60, mid + side * 56)) - at).Unit, 84, 14)
+		end
+	end
 	collected = true
 	return true
 end
@@ -352,7 +354,9 @@ end
 -- Draws every shape onto `canvas` (sized to the ground rectangle at `scale`). Returns the
 -- frames with their world centres and half extents (studs), for the minimap's culling.
 type Item = { frame: Frame, at: Vector2, half: number }
-local function drawWorld(canvas: Frame, scale: number, forMini: boolean): { Item }
+-- `paced`: called with each piece as it is made, and spread over many frames (it is thousands of
+-- pieces: in one go the picture stood still for a third of a second).
+local function drawWorld(canvas: Frame, scale: number, forMini: boolean, paced: ((Item) -> ())?): { Item }
 	for _, c in canvas:GetChildren() do
 		if c:IsA("GuiObject") then
 			c:Destroy()
@@ -370,6 +374,7 @@ local function drawWorld(canvas: Frame, scale: number, forMini: boolean): { Item
 		})
 	end
 	local out: { Item } = {}
+	local began = os.clock()
 	for _, s in shapes do
 		if forMini and s.fullOnly then
 			continue
@@ -382,13 +387,21 @@ local function drawWorld(canvas: Frame, scale: number, forMini: boolean): { Item
 			BackgroundColor3 = if forMini and s.z <= 6 then miniGround(s.color) else s.color,
 			BorderSizePixel = 0,
 			ZIndex = 1 + s.z,
-			Parent = canvas,
+			Parent = if paced then nil else canvas, -- the minimap puts in only what it shows
 		})
 		if s.round then
 			make("UICorner", { CornerRadius = UDim.new(1, 0), Parent = f })
 		end
 		local half = if s.round then math.max(s.w, s.d) / 2 else math.sqrt(s.w * s.w + s.d * s.d) / 2
-		table.insert(out, { frame = f, at = Vector2.new(s.cx, s.cz), half = half })
+		local item = { frame = f, at = Vector2.new(s.cx, s.cz), half = half }
+		table.insert(out, item)
+		if paced then
+			paced(item)
+			if os.clock() - began > 0.0015 then
+				task.wait()
+				began = os.clock()
+			end
+		end
 	end
 	return out
 end
@@ -449,19 +462,45 @@ end
 -- Points of interest (found in the world; refreshed until they all exist)
 
 type Hotspot = { name: string, kind: string, at: Vector2 }
-local HOTSPOT_STYLE: { [string]: { color: Color3, glyph: string, legend: string } } = {
-	Fuel = { color = Color3.fromRGB(255, 146, 40), glyph = "F", legend = "Fuel station" },
-	Tuning = { color = Color3.fromRGB(30, 190, 170), glyph = "T", legend = "Tuning shop" },
-	Safe = { color = Color3.fromRGB(70, 150, 255), glyph = "S", legend = "Spawn / safe zone" },
-	-- Sky blue, not yellow: yellow is the spike-strip warning colour (Abdur 2026-11-24).
-	Ramp = { color = Color3.fromRGB(90, 190, 255), glyph = "^", legend = "Jump ramp" },
-	Tower = { color = Color3.fromRGB(170, 110, 255), glyph = "B", legend = "Landmark building" },
-	Tunnel = { color = Color3.fromRGB(120, 124, 134), glyph = "U", legend = "Tunnel" },
-	-- Abdur 2026-11-19: drive-in police hideouts (Abdur's Server/Hideouts lists them)
-	Hideout = { color = Color3.fromRGB(40, 200, 90), glyph = "X", legend = "Police hideout" },
-	-- Abdur 2026-11-24: tuning garages, one per car tier (Abdur's Server/TuneGarages lists them)
-	Garage = { color = Color3.fromRGB(235, 60, 170), glyph = "G", legend = "Tuning garage (tier)" },
+local HOTSPOT_STYLE: { [string]: { color: Color3, legend: string } } = {
+	Garage = { color = Color3.fromRGB(240, 72, 120), legend = "Tune shop" },
+	Safe = { color = Color3.fromRGB(56, 150, 255), legend = "Safe zone" },
+	Hideout = { color = Color3.fromRGB(38, 190, 120), legend = "Hideout" },
 }
+-- The icon of a place: a coloured badge with a white shape (spanner, house, padlock).
+;(C :: any).SpotIcon = function(parent: Instance, kind: string, size: number, z: number): Frame
+	local badge = blip(parent, HOTSPOT_STYLE[kind].color, "", size, z)
+	local white = Color3.new(1, 1, 1)
+	local function shape(x: number, y: number, w: number, h: number, turn: number, color: Color3, round: number)
+		local f = make("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(x, y),
+			Size = UDim2.fromScale(w, h),
+			Rotation = turn,
+			BackgroundColor3 = color,
+			BorderSizePixel = 0,
+			ZIndex = z + 1,
+			Parent = badge,
+		})
+		if round > 0 then
+			make("UICorner", { CornerRadius = UDim.new(round, 0), Parent = f })
+		end
+	end
+	if kind == "Garage" then
+		shape(0.44, 0.56, 0.15, 0.56, 45, white, 0.5)
+		shape(0.64, 0.36, 0.38, 0.38, 0, white, 1)
+		shape(0.74, 0.26, 0.15, 0.3, 45, badge.BackgroundColor3, 0)
+	elseif kind == "Safe" then
+		shape(0.5, 0.42, 0.4, 0.4, 45, white, 0.1)
+		shape(0.5, 0.6, 0.44, 0.34, 0, white, 0.08)
+		shape(0.5, 0.67, 0.14, 0.2, 0, badge.BackgroundColor3, 0)
+	elseif kind == "Hideout" then
+		shape(0.5, 0.38, 0.34, 0.4, 0, white, 0.5)
+		shape(0.5, 0.4, 0.17, 0.26, 0, badge.BackgroundColor3, 0.5)
+		shape(0.5, 0.62, 0.5, 0.36, 0, white, 0.15)
+	end
+	return badge
+end
 local hotspots: { Hotspot } = {}
 
 local function findFolder(name: string): Instance?
@@ -492,26 +531,16 @@ local function gatherHotspots()
 	-- models (a new Model's pivot can sit at the world origin) or the old straight-highway maths.
 	local shoulderEdge = Highway.GetRoadWidth() / 2 + Highway.ShoulderWidth
 	for index, along in MapPlan.FuelAlongs do
-		if Highway.GetElevation(along) == 0 then -- Server/FuelStations skips raised stretches
-			add(`Fuel station {index}`, "Fuel", Highway.Point(along, shoulderEdge + 26))
-		end
-	end
-	local ramps = findFolder("JumpRamps")
-	if ramps then
-		for _, r in ramps:GetChildren() do
-			add("Jump ramp", "Ramp", pivotOf(r))
+		-- Cars use no fuel: what matters about a station is that its apron is a safe zone. The first
+		-- one is the outskirts spawn below; Server/FuelStations skips raised stretches.
+		if index > 1 and Highway.GetElevation(along) == 0 then
+			add("Safe zone", "Safe", Highway.Point(along, shoulderEdge + 26))
 		end
 	end
 	local shop = findFolder("TuningShop")
 	if shop then
 		local origin = shop:GetAttribute("Origin")
-		add("Tuning shop", "Tuning", if typeof(origin) == "CFrame" then origin.Position else pivotOf(shop))
-	end
-	for name, label in { HeroTower = "Hero Tower", OfficeTower = "Office Tower", TechStore = "Tech Store" } do
-		local f = findFolder(name)
-		if f then
-			add(label, "Tower", pivotOf(f))
-		end
+		add("Tuning shop", "Garage", if typeof(origin) == "CFrame" then origin.Position else pivotOf(shop))
 	end
 	local spawns = require(ReplicatedStorage.Abdur:WaitForChild("SpawnPoints"))
 	for _, id in { "City", "Outskirts" } do -- the two lobbies (Server/PlayerCars); safe zones
@@ -520,7 +549,6 @@ local function gatherHotspots()
 			add(if id == "City" then "City spawn" else "Outskirts spawn", "Safe", sp.at)
 		end
 	end
-	add("Tunnel", "Tunnel", Highway.Point((MapPlan.Tunnel[1] + MapPlan.Tunnel[2]) / 2, 0))
 	local hideouts = ReplicatedStorage:FindFirstChild("Hideouts")
 	if hideouts then
 		for _, h in hideouts:GetChildren() do
@@ -532,7 +560,7 @@ local function gatherHotspots()
 	if garages then
 		for _, g in garages:GetChildren() do
 			local at = g:GetAttribute("Position")
-			add(`{g.Name} · T{g:GetAttribute("Tier")}`, "Garage", if typeof(at) == "Vector3" then at else nil)
+			add(`{g.Name} · Tier {g:GetAttribute("Tier")}`, "Garage", if typeof(at) == "Vector3" then at else nil)
 		end
 	end
 end
@@ -551,15 +579,12 @@ local ZONE_NAMES: { [string]: { any } } = {
 	Hood = { "THE HOODS", 14 },
 	Industrial = { "INDUSTRIAL", 14 },
 	Suburb = { "SUBURBS", 14 },
-	Rural = { "FARMLAND", 14 },
-	Fields = { "FARMLAND", 14 },
-	Woods = { "WOODS", 15 },
 }
 local MAJOR_NAMES = { DOWNTOWN = true, ["THE BELTWAY"] = true } -- zoomed out: just these (seven WOODS crowded the beltway out)
 local districtsBuilt = false
 local function buildDistricts()
 	districtsBuilt = true
-	local CELL, LABEL_GAP, LABEL_GAP_OUTSIDE = 2400, 4500, 11000
+	local CELL, LABEL_GAP = 2400, 9000
 	type Cell = { name: string, size: number, sx: number, sz: number, w: number }
 	local cells: { [string]: Cell } = {}
 	local function addArea(zone: string, x: number, z: number, area: number)
@@ -583,18 +608,9 @@ local function buildDistricts()
 			addArea(b.zone, (b.x0 + b.x1) / 2, -(b.a0 + b.a1) / 2, (b.x1 - b.x0) * (b.a1 - b.a0))
 		end
 	end
-	local layout = Countryside.Layout()
-	for _, f in layout.forests do
-		addArea("Woods", f.x, f.z, math.pi * f.rx * f.rz)
-	end
-	for _, f in layout.fields do
-		addArea("Fields", f.x, f.z, f.w * f.d)
-	end
-	-- Countryside names (outside the beltway) need a denser patch and stand further apart.
-	local OUTSIDE = { FARMLAND = true, WOODS = true }
 	local list: { Cell } = {}
 	for _, c in cells do
-		if c.w >= CELL * CELL * (if OUTSIDE[c.name] then 0.3 else 0.12) then
+		if c.w >= CELL * CELL * 0.12 then
 			table.insert(list, c)
 		end
 	end
@@ -603,10 +619,9 @@ local function buildDistricts()
 	end)
 	for _, c in list do
 		local at = Vector2.new(c.sx / c.w, c.sz / c.w)
-		local gap = if OUTSIDE[c.name] then LABEL_GAP_OUTSIDE else LABEL_GAP
 		local near = false
 		for _, d in DISTRICTS do
-			if d[1] == c.name and ((d[2] :: Vector2) - at).Magnitude < gap then
+			if d[1] == c.name and ((d[2] :: Vector2) - at).Magnitude < LABEL_GAP then
 				near = true
 				break
 			end
@@ -623,6 +638,9 @@ end
 ------------------------------------------------------------------------------------------------
 -- GUI
 
+-- Abdur's kit, kept in C: this script is at Luau's limit of 200 locals.
+(C :: any).UiKit = require(player:WaitForChild("PlayerScripts"):WaitForChild("Abdur"):WaitForChild("UiKit"));
+(C :: any).Look = require(player.PlayerScripts.Abdur:WaitForChild("ArcadeLook"))
 local gui = make("ScreenGui", {
 	Name = "MapGui",
 	ResetOnSpawn = false,
@@ -788,7 +806,7 @@ local function placeMini()
 		return
 	end
 	local inset = GuiService:GetGuiInset()
-	local compact = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	local compact = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	local box = HudDock.Layout(size.X, size.Y - inset.Y, compact).map
 	miniUiScale.Scale = box.w / (MINI_SIZE + BEZEL * 2)
 	miniHolder.Position = UDim2.fromOffset(box.x + box.w / 2, inset.Y + box.y + box.h / 2)
@@ -799,7 +817,7 @@ placeMini()
 local full = make("Frame", {
 	Name = "FullMap",
 	Size = UDim2.fromScale(1, 1),
-	BackgroundColor3 = Color3.fromRGB(10, 12, 16),
+	BackgroundColor3 = C.Land, -- the ground runs on to the screen's edge
 	Visible = false,
 	ZIndex = 100,
 	Active = true,
@@ -813,103 +831,73 @@ local fullOverlay = make(
 	"Frame",
 	{ Name = "Overlay", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 300, Parent = full }
 )
+-- 2027-01-01: a plain dark screen, quiet buttons and one slim key along the bottom.
+;(C :: any).Slim = function(f: GuiObject, corner: number)
+	f.BackgroundColor3 = Color3.fromRGB(17, 20, 26)
+	f.BackgroundTransparency = 0.06
+	make("UICorner", { CornerRadius = UDim.new(0, corner), Parent = f })
+	make("UIStroke", {
+		Color = Color3.fromRGB(70, 80, 96),
+		Transparency = 0.35,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		Parent = f,
+	})
+end
 local legend = make("Frame", {
-	AnchorPoint = Vector2.new(0, 0),
-	Position = UDim2.fromOffset(20, 20),
-	Size = UDim2.fromOffset(250, 0),
-	AutomaticSize = Enum.AutomaticSize.Y,
-	BackgroundColor3 = C.Panel,
-	BackgroundTransparency = 0.12,
+	Name = "Key",
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 1, -18),
+	Size = UDim2.fromOffset(0, 44),
+	AutomaticSize = Enum.AutomaticSize.X,
 	ZIndex = 400,
 	Parent = full,
 })
-make("UICorner", { CornerRadius = UDim.new(0, 10), Parent = legend })
-make("UIPadding", {
-	PaddingTop = UDim.new(0, 12),
-	PaddingBottom = UDim.new(0, 12),
-	PaddingLeft = UDim.new(0, 14),
-	PaddingRight = UDim.new(0, 14),
+;(C :: any).Slim(legend, 14)
+make("UIPadding", { PaddingLeft = UDim.new(0, 18), PaddingRight = UDim.new(0, 18), Parent = legend })
+make("UIListLayout", {
+	Padding = UDim.new(0, 20),
+	FillDirection = Enum.FillDirection.Horizontal,
+	VerticalAlignment = Enum.VerticalAlignment.Center,
+	SortOrder = Enum.SortOrder.LayoutOrder,
 	Parent = legend,
 })
-make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = legend })
--- The key scales down on short screens (placePanels) and folds up to its title: tap the title.
--- Phones start folded so the map isn't covered.
-local TOUCH = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 local legendScale = make("UIScale", { Parent = legend })
-local legendOpen = not TOUCH
-local legendTitle = make("TextButton", {
-	Size = UDim2.new(1, 0, 0, 26),
-	BackgroundTransparency = 1,
-	Font = Enum.Font.GothamBlack,
-	Text = "",
-	TextSize = 18,
-	TextColor3 = C.Beltway,
-	TextXAlignment = Enum.TextXAlignment.Left,
-	ZIndex = 401,
-	LayoutOrder = 0,
-	Parent = legend,
-})
-local function legendRow(order: number, color: Color3, glyph: string, text: string, square: boolean?, icon: Frame?)
-	local row = make("Frame", {
-		Size = UDim2.new(1, 0, 0, 20),
-		BackgroundTransparency = 1,
-		ZIndex = 401,
-		LayoutOrder = order,
-		Parent = legend,
-	})
-	local b = icon or blip(row, color, glyph, 16, 402, square)
-	b.Position = UDim2.fromOffset(8, 10)
-	b.Parent = row
-	make("TextLabel", {
-		Position = UDim2.fromOffset(24, 0),
-		Size = UDim2.new(1, -24, 1, 0),
-		BackgroundTransparency = 1,
-		Font = Enum.Font.GothamMedium,
-		Text = text,
-		TextSize = 16,
-		TextColor3 = C.Text,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		ZIndex = 402,
-		Parent = row,
-	})
-end
-legendRow(1, Color3.new(1, 1, 1), "", "You")
-legendRow(2, Color3.fromRGB(80, 220, 120), "", "Other players")
-legendRow(3, C.Police1, "", "Police", true)
-legendRow(4, C.Police2, "H", "Police helicopter")
-legendRow(4, ZONE_FILL, "", "Police range: get out of it")
-legendRow(5, C.Waypoint, "", "Waypoint", true)
 do
-	local order = 6
-	for _, kind in { "Fuel", "Tuning", "Garage", "Safe", "Ramp", "Tower", "Tunnel", "Hideout" } do
-		local st = HOTSPOT_STYLE[kind]
-		legendRow(order, st.color, st.glyph, st.legend)
-		order += 1
+	local function entry(order: number, words: string, icon: (Instance) -> Frame)
+		local row = make("Frame", {
+			Size = UDim2.fromOffset(0, 24),
+			AutomaticSize = Enum.AutomaticSize.X,
+			BackgroundTransparency = 1,
+			LayoutOrder = order,
+			ZIndex = 401,
+			Parent = legend,
+		})
+		icon(row).Position = UDim2.fromOffset(11, 12)
+		make("TextLabel", {
+			Position = UDim2.fromOffset(30, 0),
+			Size = UDim2.fromOffset(0, 24),
+			AutomaticSize = Enum.AutomaticSize.X,
+			BackgroundTransparency = 1,
+			Font = Enum.Font.GothamMedium,
+			Text = words,
+			TextSize = 15,
+			TextColor3 = C.Text,
+			ZIndex = 402,
+			Parent = row,
+		})
 	end
-	-- Police traps (same badges as the minimap and the warning chips).
-	for _, trap in { { "Spikes", "Spike strip" }, { "Roadblock", "Roadblock" } } do
-		local icon = HudDock.TrapIcon(trap[1], 16)
-		HudDock.SetIconZ(icon, 402)
-		legendRow(order, C.Panel, "", trap[2], false, icon)
-		order += 1
+	for i, kind in { "Garage", "Safe", "Hideout" } do
+		entry(i, HOTSPOT_STYLE[kind].legend, function(row)
+			return (C :: any).SpotIcon(row, kind, 22, 402)
+		end)
 	end
+	entry(5, "Players", function(row)
+		return blip(row, Color3.fromRGB(80, 220, 120), "", 14, 402)
+	end)
+	entry(6, "Police", function(row)
+		return blip(row, C.Police1, "", 12, 402, true)
+	end)
 end
-make("TextLabel", {
-	Size = UDim2.fromScale(1, 0),
-	AutomaticSize = Enum.AutomaticSize.Y,
-	BackgroundTransparency = 1,
-	Font = Enum.Font.Gotham,
-	Text = if TOUCH
-		then "Drag to move · + / − to zoom\nTap: set / clear waypoint"
-		else "Drag to move · Scroll to zoom\nClick: set / clear waypoint\nF fit · C centre · Tab / Esc close",
-	TextSize = 12,
-	TextWrapped = true,
-	TextColor3 = C.Muted,
-	TextXAlignment = Enum.TextXAlignment.Left,
-	ZIndex = 401,
-	LayoutOrder = 50,
-	Parent = legend,
-})
 local zoomBox = make("Frame", {
 	AnchorPoint = Vector2.new(1, 1),
 	Position = UDim2.new(1, -20, 1, -20),
@@ -931,39 +919,25 @@ local function mapButton(text: string): TextButton
 		ZIndex = 401,
 		Parent = zoomBox,
 	})
-	make("UICorner", { CornerRadius = UDim.new(0, 8), Parent = b })
+	;(C :: any).Slim(b, 12)
 	return b
 end
 local zoomIn, zoomOut, centreButton = mapButton("+"), mapButton("−"), mapButton("◎")
 local closeButton = make("TextButton", {
 	AnchorPoint = Vector2.new(1, 0),
 	Position = UDim2.new(1, -20, 0, 20),
-	Size = UDim2.fromOffset(128, 44),
+	Size = UDim2.fromOffset(116, 40),
 	BackgroundColor3 = C.Panel,
 	BackgroundTransparency = 0.1,
 	Font = Enum.Font.GothamBold,
-	Text = "CLOSE  [M]",
+	Text = if UserInputService.PreferredInput == Enum.PreferredInput.Touch then "CLOSE" else "CLOSE  TAB",
 	TextSize = 14,
 	TextColor3 = C.Text,
 	ZIndex = 401,
 	Parent = full,
 })
-make("UICorner", { CornerRadius = UDim.new(0, 8), Parent = closeButton })
+;(C :: any).Slim(closeButton, 12)
 
-local function setLegendOpen(open: boolean)
-	legendOpen = open
-	legendTitle.Text = if open then "MAP KEY   -" else "MAP KEY   +"
-	for _, child in legend:GetChildren() do
-		if child:IsA("GuiObject") and child ~= legendTitle then
-			child.Visible = open
-		end
-	end
-	legend.Size = UDim2.fromOffset(if open then 250 else 150, 0)
-end
-setLegendOpen(legendOpen)
-legendTitle.Activated:Connect(function()
-	setLegendOpen(not legendOpen)
-end)
 
 -- Spawn picker panel (Abdur 2026-11-27: spawn at any spawn point you've explored, chosen before
 -- the car spawns). Client/MainMenu's PLAY sets the LocalPlayer attribute "SpawnPick"; the map
@@ -974,7 +948,7 @@ local SpawnPoints = require(ReplicatedStorage.Abdur:WaitForChild("SpawnPoints"))
 local OPEN_COLOR = Color3.fromRGB(70, 150, 255)
 local PICK_COLOR = Color3.fromRGB(60, 210, 110)
 local LOCKED_COLOR = Color3.fromRGB(78, 82, 92)
-local ROW_COLOR = Color3.fromRGB(34, 38, 48)
+local ROW_COLOR = Color3.fromRGB(52, 43, 96)
 local pickPanel = make("Frame", {
 	Name = "SpawnPicker",
 	Position = UDim2.fromOffset(20, 20),
@@ -986,8 +960,6 @@ local pickPanel = make("Frame", {
 	ZIndex = 400,
 	Parent = full,
 })
-make("UICorner", { CornerRadius = UDim.new(0, 12), Parent = pickPanel })
-make("UIStroke", { Color = PICK_COLOR, Transparency = 0.5, Thickness = 1.5, Parent = pickPanel })
 make("UIPadding", {
 	PaddingTop = UDim.new(0, 20),
 	PaddingBottom = UDim.new(0, 20),
@@ -997,10 +969,11 @@ make("UIPadding", {
 })
 make("UIListLayout", { Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder, Parent = pickPanel })
 local pickScale = make("UIScale", { Parent = pickPanel })
+;(C :: any).Look.Behind(pickPanel, 18, PICK_COLOR)
 make("TextLabel", {
 	Size = UDim2.new(1, 0, 0, 24),
 	BackgroundTransparency = 1,
-	Font = Enum.Font.GothamBlack,
+	FontFace = (C :: any).UiKit.ArcadeFont,
 	Text = "CHOOSE WHERE TO SPAWN",
 	TextSize = 23,
 	TextColor3 = C.Text,
@@ -1049,7 +1022,9 @@ local function panelButton(text: string, color: Color3, height: number, order: n
 		LayoutOrder = order,
 		Parent = pickPanel,
 	})
-	make("UICorner", { CornerRadius = UDim.new(0, 8), Parent = b })
+	b.FontFace = (C :: any).UiKit.ArcadeFont
+	;(C :: any).Look.Face(b, height)
+	;(C :: any).UiKit.RaiseText(b, 28)
 	return b
 end
 local spawnButton = panelButton("SPAWN", PICK_COLOR, 54, 4)
@@ -1092,7 +1067,6 @@ end)
 ------------------------------------------------------------------------------------------------
 -- State
 
-local miniFrames: { Item } = {}
 local buckets: { [string]: { Item } } = {}
 local shownBuckets: { [string]: boolean } = {}
 local fullBuilt = false
@@ -1266,16 +1240,30 @@ local function bucketKey(x: number, z: number): string
 	return `{math.floor(x / BUCKET)},{math.floor(z / BUCKET)}`
 end
 
+-- A hidden piece still costs layout time every frame the map moves (7,500 of them were 16 ms a
+-- frame, profiled 2026-12-23), so out-of-range pieces leave the tree and come back when needed.
+local function showMini(item: Item, on: boolean)
+	local frame = item.frame
+	if frame.Visible ~= on then
+		frame.Visible = on
+	end
+	local parent = if on then miniWorld else nil
+	if frame.Parent ~= parent then
+		frame.Parent = parent
+	end
+end
+
 local function buildMini()
-	miniFrames = drawWorld(miniWorld, MINI_BASE, true)
 	table.clear(buckets)
 	table.clear(shownBuckets)
-	for _, item in miniFrames do
-		local key = bucketKey(item.at.X, item.at.Y)
-		buckets[key] = buckets[key] or {}
-		table.insert(buckets[key], item)
-		item.frame.Visible = false
-	end
+	task.spawn(function()
+		drawWorld(miniWorld, MINI_BASE, true, function(item)
+			local key = bucketKey(item.at.X, item.at.Y)
+			buckets[key] = buckets[key] or {}
+			table.insert(buckets[key], item)
+			item.frame.Visible = false
+		end)
+	end)
 end
 
 -- Minimap culling: only pieces in buckets near the player are considered; a piece shows when
@@ -1294,7 +1282,7 @@ local function cullMini(at: Vector2, studsToPx: number)
 	for key in shownBuckets do
 		if not want[key] then
 			for _, item in buckets[key] or {} do
-				item.frame.Visible = false
+				showMini(item, false)
 			end
 			shownBuckets[key] = nil
 		end
@@ -1304,7 +1292,7 @@ local function cullMini(at: Vector2, studsToPx: number)
 		for _, item in buckets[key] or {} do
 			local d = (item.at - at).Magnitude * studsToPx
 			local h = item.half * studsToPx
-			item.frame.Visible = d - h < radius and d + h < radius + OVERHANG
+			showMini(item, d - h < radius and d + h < radius + OVERHANG)
 		end
 	end
 end
@@ -1381,9 +1369,8 @@ local function placePanels()
 	-- the panels' titles).
 	local top = GuiService:GetGuiInset().Y + 8
 	local s = math.clamp((v.Y - top) / 760, 0.6, 1)
-	legendScale.Scale = s
+	legendScale.Scale = math.clamp((v.X - 180) / 760, 0.5, 1)
 	pickScale.Scale = s
-	legend.Position = UDim2.fromOffset(20, top)
 	pickPanel.Position = UDim2.fromOffset(20, top)
 	pickList.Size = UDim2.new(1, 0, 0, math.clamp((v.Y - top) / s - 300, 90, 440))
 end
@@ -1416,6 +1403,7 @@ local function setFull(on: boolean)
 		end
 	end
 	full.Visible = on
+	player:SetAttribute("MapOpen", on or nil) -- Client/GameMenu stays shut under the map
 	-- Over every other HUD while open (Abdur's buttons sit at DisplayOrder 5+).
 	gui.DisplayOrder = if on then 60 else 3
 end
@@ -1468,7 +1456,7 @@ local function buildPickRows()
 		})
 		row.Name = `Row_{p.id}`
 		row:SetAttribute("SpawnId", p.id)
-		make("UICorner", { CornerRadius = UDim.new(0, 8), Parent = row })
+		;(C :: any).Look.Tile(row, 11)
 		local dot = blip(row, if open then OPEN_COLOR else LOCKED_COLOR, if open then "S" else "", 22, 403)
 		dot.Position = UDim2.new(0, 22, 0.5, 0)
 		make("TextLabel", {
@@ -1534,7 +1522,7 @@ finishPick = function(id: string)
 	end
 	pickPanel.Visible = false
 	legend.Visible = true
-	closeButton.Text = "CLOSE  [M]"
+	closeButton.Text = "CLOSE  [TAB]"
 	setFull(false)
 	player:SetAttribute("SpawnPickerOpen", nil)
 	player:SetAttribute("SpawnPicked", id)
@@ -1640,12 +1628,18 @@ if not (C :: any).UiKit.IsCompact() then
 end
 
 UserInputService.InputBegan:Connect(function(input, processed)
+	-- Tab (Nafis 2026-12-29; M is the in-game menu now, Client/GameMenu). Read before `processed`, because
+	-- Roblox's own player list marks Tab as used.
+	if input.KeyCode == Enum.KeyCode.Tab and not UserInputService:GetFocusedTextBox() then
+		if not (player:GetAttribute("GameMenu") or player:GetAttribute("PhotoMode")) then
+			setFull(not full.Visible)
+		end
+		return
+	end
 	if processed or UserInputService:GetFocusedTextBox() then
 		return
 	end
-	if input.KeyCode == Enum.KeyCode.M then
-		setFull(not full.Visible)
-	elseif full.Visible and input.KeyCode == Enum.KeyCode.Escape then
+	if full.Visible and input.KeyCode == Enum.KeyCode.Escape then
 		setFull(false)
 	elseif full.Visible and input.KeyCode == Enum.KeyCode.F then
 		fitAll()
@@ -1738,9 +1732,7 @@ end)
 local miniPlayers = pool(miniBlips, function()
 	return withTag(miniBlips, Color3.new(1, 1, 1), 12, 62)
 end)
-local miniSpots = pool(miniBlips, function()
-	return blip(miniBlips, Color3.new(1, 1, 1), "", 16, 58)
-end)
+local miniSpots: { [string]: Pool } = {}
 local miniWaypoint = blip(miniBlips, C.Waypoint, "", 12, 70, true)
 miniWaypoint.Rotation = 45
 local function trapPool(kind: string): Pool
@@ -1762,13 +1754,19 @@ end)
 local fullPlayers = pool(fullOverlay, function()
 	return withTag(fullOverlay, Color3.new(1, 1, 1), 14, 340)
 end)
-local fullSpots = pool(fullOverlay, function()
-	local f = blip(fullOverlay, Color3.new(1, 1, 1), "", 20, 320)
-	local t = tag(f, "", 322)
-	t.Name = "Tag"
-	t.Position = UDim2.new(0.5, 0, 0, -2)
-	return f
-end)
+local fullSpots: { [string]: Pool } = {}
+for kind in HOTSPOT_STYLE do
+	miniSpots[kind] = pool(miniBlips, function()
+		return (C :: any).SpotIcon(miniBlips, kind, 18, 58)
+	end)
+	fullSpots[kind] = pool(fullOverlay, function()
+		local f = (C :: any).SpotIcon(fullOverlay, kind, 26, 320)
+		local t = tag(f, "", 324)
+		t.Name = "Tag"
+		t.Position = UDim2.new(0.5, 0, 0, -3)
+		return f
+	end)
+end
 local fullLabels = pool(fullOverlay, function()
 	local l = make("TextLabel", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -1927,17 +1925,9 @@ local function layoutLabels(view: Vector2)
 	table.clear(offers)
 end
 
--- Hotspot names by zoom: the places you drive to first, then the rest, ramps last.
-local KEY_SPOTS = { Safe = true, Garage = true, Tuning = true, Hideout = true }
+-- Names by zoom: the tune shops first, then the rest.
 local function spotNameShown(kind: string): boolean
-	if picking then
-		return false -- the picker's own markers carry the names
-	elseif kind == "Ramp" then
-		return zoom >= 2.2
-	elseif KEY_SPOTS[kind] then
-		return zoom >= 0.7
-	end
-	return zoom >= 1.3
+	return not picking and zoom >= (if kind == "Garage" then 0.7 elseif kind == "Safe" then 1.3 else 2)
 end
 local function spotTextSize(): number
 	return math.clamp(math.floor(10 + 2 * zoom), 12, 16)
@@ -1949,6 +1939,7 @@ end
 local nextTry, nextCull, nextSpots = 0, 0, 0
 local miniZoom = 1
 local shownRange = 0 -- the police range as drawn (eases to the real one)
+local miniDrawn = { x = 1e9, y = 1e9, turn = 1e9, zoom = 0 } -- what the minimap last showed
 
 RunService.Heartbeat:Connect(function(dt)
 	local now = os.clock()
@@ -1976,7 +1967,7 @@ RunService.Heartbeat:Connect(function(dt)
 		or player:GetAttribute("InTuning")
 		or player:GetAttribute("AbdurPanelOpen") -- a big panel is up (Abdur's UiKit)
 	miniHolder.Visible = not full.Visible and focus ~= nil and not hidden
-	if not focus then
+	if not focus or (hidden and not full.Visible) then -- nothing on screen: nothing to work out
 		return
 	end
 	local me = flat(focus)
@@ -2006,11 +1997,20 @@ RunService.Heartbeat:Connect(function(dt)
 		shownRange = 0
 	end
 	miniZoom += (target - miniZoom) * math.min(dt * 2, 1)
-	miniScale.Scale = miniZoom
 	local s = MINI_BASE * miniZoom
 	local rel = (me - Vector2.new(B.x0, B.z0)) * s
-	miniWorld.Position = UDim2.fromOffset(-rel.X, -rel.Y)
-	miniRot.Rotation = -math.deg(yaw)
+	-- Every write lays the whole map out again: only when it would move by something you can see.
+	local turn = math.deg(yaw)
+	if
+		math.abs(rel.X - miniDrawn.x) + math.abs(rel.Y - miniDrawn.y) > 0.25
+		or math.abs(turn - miniDrawn.turn) > 0.3
+		or math.abs(miniZoom - miniDrawn.zoom) > 0.002
+	then
+		miniDrawn.x, miniDrawn.y, miniDrawn.turn, miniDrawn.zoom = rel.X, rel.Y, turn, miniZoom
+		miniScale.Scale = miniZoom
+		miniWorld.Position = UDim2.fromOffset(-rel.X, -rel.Y)
+		miniRot.Rotation = -turn
+	end
 	miniYou.Rotation = math.deg(carYaw - yaw)
 	local half = MINI_SIZE / 2
 	local northAngle = -yaw -- screen direction of world north
@@ -2164,51 +2164,23 @@ RunService.Heartbeat:Connect(function(dt)
 
 	-- Hotspots.
 	for _, h in hotspots do
-		local st = HOTSPOT_STYLE[h.kind]
 		local p, r = miniAt(h.at)
 		if r < edge then
-			local f = take(miniSpots)
-			f.Position = UDim2.fromOffset(p.X, p.Y)
-			f.BackgroundColor3 = st.color
-			local g = f:FindFirstChild("Glyph")
-			if not g then
-				g = make("TextLabel", {
-					Name = "Glyph",
-					Size = UDim2.fromScale(1, 1),
-					BackgroundTransparency = 1,
-					Font = Enum.Font.GothamBlack,
-					TextSize = 10,
-					TextColor3 = Color3.new(1, 1, 1),
-					ZIndex = 59,
-					Parent = f,
-				})
-			end
-			(g :: TextLabel).Text = st.glyph
+			take(miniSpots[h.kind]).Position = UDim2.fromOffset(p.X, p.Y)
 		end
 		if full.Visible then
 			local q = toScreen(h.at)
-			local f = take(fullSpots)
+			local f = take(fullSpots[h.kind])
+			local size = math.clamp(math.floor(12 + 14 * zoom), 17, 26) -- zoomed out they would pile up
+			f.Size = UDim2.fromOffset(size, size)
 			f.Position = UDim2.fromOffset(q.X, q.Y)
-			f.BackgroundColor3 = st.color
-			local g = f:FindFirstChild("Glyph")
-			if not g then
-				g = make("TextLabel", {
-					Name = "Glyph",
-					Size = UDim2.fromScale(1, 1),
-					BackgroundTransparency = 1,
-					Font = Enum.Font.GothamBlack,
-					TextSize = 12,
-					TextColor3 = Color3.new(1, 1, 1),
-					ZIndex = 321,
-					Parent = f,
-				})
-			end
-			(g :: TextLabel).Text = st.glyph
-			offerTag(setTag(f, if spotNameShown(h.kind) then h.name else "", spotTextSize()), 3, q, 20)
+			offerTag(setTag(f, if spotNameShown(h.kind) then h.name else "", spotTextSize()), 3, q, 26)
 		end
 	end
-	finish(miniSpots)
-	finish(fullSpots)
+	for kind in HOTSPOT_STYLE do
+		finish(miniSpots[kind])
+		finish(fullSpots[kind])
+	end
 
 	-- Police traps (Abdur's spike strips and roadblocks): one badge per trap, blinking.
 	local police = workspace:FindFirstChild("Abdur")
@@ -2291,6 +2263,8 @@ RunService.Heartbeat:Connect(function(dt)
 	-- Full map: you, the waypoint and the district names.
 	if full.Visible then
 		local q = toScreen(me)
+		fullYou.TextSize = 30
+		fullYou.TextColor3 = Color3.fromRGB(96, 226, 255)
 		fullYou.Visible = not picking -- in the menu "you" are in the showroom
 		fullYou.Position = UDim2.fromOffset(q.X, q.Y)
 		fullYou.Rotation = math.deg(carYaw)

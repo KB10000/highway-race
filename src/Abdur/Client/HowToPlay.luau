@@ -39,7 +39,7 @@ local CARDS: { Card } = {
 	},
 	{
 		title = "Keep moving",
-		body = `Stay slow next to a police car for {Police.BustTime} seconds and you’ll be busted. That costs you the unbanked score from this run. Check the map before heading into a tight street.`,
+		body = `If an armed officer walks up to your stopped car, or you’re fully boxed in, you have {Police.BustTime} seconds to get away before you’re busted. That costs you the unbanked score from this run. Check the map before heading into a tight street.`,
 	},
 	{
 		title = "Spend your earnings",

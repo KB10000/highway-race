@@ -44,6 +44,7 @@ local ANIMATIONS = {
 }
 local GESTURES = { Look = true, Point = true } -- played once, over the idle
 local STEP_SPEED = 3.2 -- studs a second, shifting position
+local APPROACH_SPEED = 9 -- studs a second, going up to a stopped car
 local STEP_RANGE = 1.6 -- studs from their post (they never wander into the props around them)
 local RAGDOLL_GROUP = "PoliceRagdoll"
 local TRACER_COLOR = Color3.fromRGB(255, 220, 120)
@@ -89,6 +90,8 @@ type Npc = {
 	stepTo: Vector3?, -- walking there now (from `from`, since `stepAt`)
 	stepAt: number,
 	nextFidget: number,
+	detour: number?, -- degrees off the straight way on the last step (the sign = which way round)
+	approaching: boolean?, -- this step is part of walking up to a car
 	hurt: number?, -- share of its life lost to weapons
 }
 
@@ -326,6 +329,56 @@ end
 function PoliceNpcs.IsBusy(model: Model): boolean
 	local npc = npcs[model]
 	return npc ~= nil and npc.mode ~= "Guard"
+end
+
+-- One step of the way to `spot` (an arrest: Server/PoliceOfficers calls it every tick), round the cars
+-- and walls in between.
+-- False when there is no way on from where they stand.
+function PoliceNpcs.Approach(model: Model, spot: Vector3): boolean
+	local npc = npcs[model]
+	if not npc or npc.mode ~= "Guard" then
+		return true
+	end
+	local way = flat(spot - npc.ground)
+	if way.Magnitude < 0.5 then
+		npc.home = npc.ground
+		return true
+	end
+	groundParams.FilterDescendantsInstances = { npc.model }
+	-- Straight there, else keep going round the same side of what is in the way.
+	-- Turning back at most 70 degrees a step, or they would walk to and fro in front of it.
+	local last = npc.detour or 0
+	local side = if last < 0 then -1 else 1
+	local first = math.max(math.abs(last) - 70, 0)
+	for try = 0, 19 do -- long steps first, then short ones for a narrow gap
+		local i = try % 10
+		local reach = math.min(way.Magnitude, if try < 10 then 3 else 1.2)
+		local turn = if i < 5 then (first + i * 35) * side else (i - 4) * -35 * side
+		local stride = CFrame.Angles(0, math.rad(turn), 0) * way.Unit * reach
+		local clear = not workspace:Raycast(npc.root.Position, stride + stride.Unit * 1.2, groundParams)
+		if clear then
+			for _, box in CarBoxes.List() do
+				if math.abs(box.position.Y - npc.root.Position.Y) < 7 and CarBoxes.WayOut(npc.ground + stride, 1.3, box)
+					-- already squeezed against it: stepping away from it is fine
+					and not (CarBoxes.WayOut(npc.ground, 1.3, box) and stride:Dot(npc.ground - box.position) > 0)
+				then
+					clear = false
+					break
+				end
+			end
+		end
+		if clear then
+			npc.detour = turn
+			npc.from = npc.ground
+			npc.stepTo = groundBelow(npc.ground + stride, npc.model) or npc.ground + stride
+			npc.home = npc.stepTo :: Vector3
+			npc.stepAt = os.clock()
+			npc.nextFidget = npc.stepAt + 2
+			npc.approaching = true
+			return true
+		end
+	end
+	return false
 end
 
 -- Removes a roadblock / officer model, except a body: that despawns on its own.
@@ -884,10 +937,11 @@ local function face(npc: Npc, cars: { CarInfo }, dt: number, now: number)
 	end
 	local spot = npc.stepTo
 	if spot then
-		local alpha = math.min((now - npc.stepAt) * STEP_SPEED / math.max((spot - npc.from).Magnitude, 0.1), 1)
+		local alpha = math.min((now - npc.stepAt) * (if npc.approaching then APPROACH_SPEED else STEP_SPEED) / math.max((spot - npc.from).Magnitude, 0.1), 1)
 		npc.ground = npc.from:Lerp(spot, alpha)
 		if alpha >= 1 then
 			npc.stepTo = nil
+			npc.approaching = nil
 		end
 	end
 	place(npc, npc.ground, npc.standHeight)
@@ -949,7 +1003,7 @@ local function step(npc: Npc, cars: { CarInfo }, dt: number, now: number, thinkN
 			think(npc, cars, now)
 		end
 		if npc.mode == "Guard" then
-			play(npc, if npc.stepTo then "Walk" else "Idle")
+			play(npc, if not npc.stepTo then "Idle" elseif npc.approaching then "Run" else "Walk")
 			face(npc, cars, dt, now)
 		end
 	elseif npc.mode == "Stunned" then

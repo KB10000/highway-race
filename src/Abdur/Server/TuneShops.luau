@@ -199,6 +199,50 @@ function TuneShops.Build(tier: number, cf: CFrame, bay: boolean): Info
 		return p
 	end
 
+	-- Logos and name boards (2027-01-01): flat pieces laid out on a sign face. `c` is the middle of the
+	-- face, -Z out of it; u runs to the right as you look at the sign, v up; `lift` is how far the
+	-- front of the piece stands off the face. Pieces over each other differ by 0.15 or more.
+	local function bar(c: CFrame, u1: number, v1: number, u2: number, v2: number, thick: number, lift: number, colour: Color3, mat: Enum.Material): Part
+		local du, dv = u2 - u1, v2 - v1
+		local back = if lift > 0.4 then 0.26 else 0 -- its own plane behind too (roof signs show their backs)
+		return box(
+			trim,
+			Vector3.new(math.sqrt(du * du + dv * dv), thick, lift - back),
+			c * CFrame.new(-(u1 + u2) / 2, (v1 + v2) / 2, -(lift + back) / 2) * CFrame.Angles(0, 0, math.atan2(dv, -du)),
+			colour,
+			mat
+		)
+	end
+	local function disc(c: CFrame, u: number, v: number, d: number, lift: number, colour: Color3, mat: Enum.Material): Part
+		return cyl(trim, lift, d, c * CFrame.new(-u, v, -lift / 2) * CFrame.Angles(0, math.pi / 2, 0), colour, mat)
+	end
+	-- part of a ring, from angle a0 to a1 (degrees, 0 = right, anticlockwise)
+	local function arc(c: CFrame, u: number, v: number, r: number, a0: number, a1: number, n: number, thick: number, lift: number, colour: Color3, mat: Enum.Material)
+		for i = 1, n do
+			local p, q = math.rad(a0 + (a1 - a0) * (i - 1) / n), math.rad(a0 + (a1 - a0) * i / n)
+			bar(c, u + math.cos(p) * r, v + math.sin(p) * r, u + math.cos(q) * r, v + math.sin(q) * r, thick, lift, colour, mat)
+		end
+	end
+	-- a name: an invisible plate just over the board with the words on it, outlined
+	local function name(c: CFrame, u: number, v: number, w: number, h: number, lift: number, words: string, fg: Color3, edge: Color3, font: Font): TextLabel
+		local p = box(trim, Vector3.new(w, h * 1.35, 0.1), c * CFrame.new(-u, v, -lift), edge, M.SmoothPlastic)
+		p.Transparency = 1
+		local label = text(p, Enum.NormalId.Front, words, fg, Enum.Font.GothamBlack, true)
+		label.FontFace = font
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = edge
+		stroke.Thickness = 4
+		stroke.LineJoinMode = Enum.LineJoinMode.Miter
+		stroke.Parent = label
+		return label
+	end
+	local function family(file: string, slant: boolean?): Font
+		return Font.new(`rbxasset://fonts/families/{file}.json`, Enum.FontWeight.Heavy, if slant then Enum.FontStyle.Italic else Enum.FontStyle.Normal)
+	end
+	local function glowSign(p: Part)
+		CollectionService:AddTag(p, "NeonSign")
+	end
+
 	-- Floor (the PrimaryPart): its top at y = 0.2.
 	local floorColour = ({
 		rgb(112, 102, 88),
@@ -208,7 +252,7 @@ function TuneShops.Build(tier: number, cf: CFrame, bay: boolean): Info
 		rgb(20, 21, 26),
 	})[tier]
 	local floorMat = ({ M.Concrete, M.Concrete, M.Concrete, M.SmoothPlastic, M.SmoothPlastic })[tier]
-	local floor = box(model, Vector3.new(W, 0.4, L), at(0, 0, 0), floorColour, floorMat, true)
+	local floor = box(model, Vector3.new(W - 0.4, 0.4, L - 0.4), at(0, 0, 0), floorColour, floorMat, true)
 	floor.Name = "Floor"
 	if tier == 5 then
 		floor.Reflectance = 0.28 -- obsidian, reflective
@@ -365,8 +409,14 @@ function TuneShops.Build(tier: number, cf: CFrame, bay: boolean): Info
 	end
 
 	-- Door panels: roll-up metal (1-3), sliding glass + steel (4), an energy field (5).
+	local spanA, spanB = math.huge, -math.huge
+	for _, d in doors do
+		spanA, spanB = math.min(spanA, d.x - d.w / 2), math.max(spanB, d.x + d.w / 2)
+	end
+	doorFolder:SetAttribute("HalfSpan", (spanB - spanA) / 2)
+	doorFolder:SetAttribute("Tier", tier)
 	local hinge =
-		box(doorFolder, Vector3.new(1, 1, 1), at(doors[1].x, doors[1].h / 2, -L / 2), rgb(0, 0, 0), M.SmoothPlastic)
+		box(doorFolder, Vector3.new(1, 1, 1), at((spanA + spanB) / 2, doors[1].h / 2, -L / 2 + 1), rgb(0, 0, 0), M.SmoothPlastic)
 	hinge.Name = "DoorHinge"
 	hinge.Transparency = 1
 	doorFolder:SetAttribute("Style", if tier <= 3 then "Roll" elseif tier == 4 then "Slide" else "Field")
@@ -388,7 +438,7 @@ function TuneShops.Build(tier: number, cf: CFrame, bay: boolean): Info
 		elseif tier == 4 then
 			for _, s in { -1, 1 } do
 				local closed = at(d.x + s * d.w / 4, d.h / 2, z)
-				local open = at(d.x + s * (d.w * 0.75 + 0.5), d.h / 2, z)
+				local open = at(d.x + s * (d.w * 0.75 - 0.7), d.h / 2, z)
 				local panel = box(doorFolder, Vector3.new(d.w / 2, d.h, 0.3), closed, rgb(40, 60, 70), M.Glass)
 				panel.Name = "Panel"
 				panel.Transparency = 0.45
@@ -402,6 +452,12 @@ function TuneShops.Build(tier: number, cf: CFrame, bay: boolean): Info
 			panel.Transparency = 0.2
 			panel:SetAttribute("ClosedTransparency", 0.2)
 			panel:SetAttribute("OpenTransparency", 1)
+		end
+	end
+
+	for _, panel in doorFolder:GetChildren() do
+		if panel.Name == "Panel" and panel:IsA("BasePart") then
+			panel.CanCollide = true
 		end
 	end
 
@@ -427,7 +483,7 @@ function TuneShops.Build(tier: number, cf: CFrame, bay: boolean): Info
 		for _, sx in { -1, 1 } do
 			box(
 				zoneFolder,
-				Vector3.new(0.5, 0.06, 10),
+				Vector3.new(0.5, 0.2, 10),
 				at((x0 + x1) / 2 + sx * ((x1 - x0) / 2 - 1), 0.23, -L / 2 + 6),
 				rgb(60, 255, 110),
 				M.Neon
@@ -435,7 +491,7 @@ function TuneShops.Build(tier: number, cf: CFrame, bay: boolean): Info
 		end
 		local mark = box(
 			zoneFolder,
-			Vector3.new(math.min(x1 - x0 - 4, 14), 0.06, 3),
+			Vector3.new(math.min(x1 - x0 - 4, 14), 0.2, 3),
 			at((x0 + x1) / 2, 0.23, -L / 2 + 6),
 			rgb(20, 40, 24),
 			M.SmoothPlastic
@@ -450,10 +506,10 @@ function TuneShops.Build(tier: number, cf: CFrame, bay: boolean): Info
 	-- the parking mark in a bay (glowing outline), tier 1's green TUNE ZONE
 	local function parkMark(colour: Color3, w: number, l: number)
 		for _, sx in { -1, 1 } do
-			box(props, Vector3.new(0.5, 0.06, l), at(spotXZ[1] + sx * w / 2, 0.23, spotXZ[2]), colour, M.Neon)
+			box(props, Vector3.new(0.5, 0.2, l), at(spotXZ[1] + sx * w / 2, 0.23, spotXZ[2]), colour, M.Neon)
 		end
 		for _, sz in { -1, 1 } do
-			box(props, Vector3.new(w + 0.5, 0.06, 0.5), at(spotXZ[1], 0.23, spotXZ[2] + sz * l / 2), colour, M.Neon)
+			box(props, Vector3.new(w + 0.5, 0.2, 0.5), at(spotXZ[1], 0.23, spotXZ[2] + sz * l / 2), colour, M.Neon)
 		end
 	end
 	local ceiling = ({
@@ -476,17 +532,33 @@ function TuneShops.Build(tier: number, cf: CFrame, bay: boolean): Info
 				M.CorrodedMetal
 			)
 		end
-		sign(
-			trim,
-			Vector3.new(16, 3, 0.5),
-			at(0, 14.45, -L / 2 - 0.3),
-			"BARAK TUNES",
-			rgb(122, 74, 44),
-			rgb(240, 214, 160),
-			M.WoodPlanks,
-			Enum.Font.Fantasy,
-			false
-		)
+		do
+			local teal, cream, rust = rgb(18, 84, 92), rgb(255, 236, 196), rgb(206, 74, 36)
+			local back = at(0, 16.7, -L / 2 - 1.4)
+			bar(back, -12.4, 0, 12.4, 0, 4.8, 0.3, rust, M.SmoothPlastic)
+			glowSign(bar(back, -12, 0, 12, 0, 4, 0.5, teal, M.SmoothPlastic))
+			name(back, 0, 0, 22, 3, 0.6, "BARAK TUNES", cream, rgb(10, 40, 46), family("LuckiestGuy"))
+			for i = -8, 8 do
+				for _, v in { -2.2, 2.2 } do
+					disc(back, i * 1.5, v, 0.34, 0.65, rgb(255, 206, 110), M.Neon)
+				end
+			end
+			for _, s in { -1, 1 } do
+				box(trim, Vector3.new(0.4, 0.4, 1.4), at(s * 8, 15, -L / 2 - 0.7), rgb(46, 42, 38), M.Metal)
+			end
+			disc(back, 0, 5.9, 7.6, 0.8, rgb(28, 28, 30), M.Rubber)
+			arc(back, 0, 5.9, 3.55, 0, 360, 24, 0.3, 1, rgb(60, 60, 64), M.Rubber)
+			disc(back, 0, 5.9, 5.8, 1, cream, M.SmoothPlastic)
+			disc(back, 0, 5.9, 5.2, 1.2, teal, M.SmoothPlastic)
+			for _, s in { -1, 1 } do -- crossed wrenches
+				local lift = if s < 0 then 1.4 else 1.6
+				bar(back, -1.2 * s, 4.7, 1.2 * s, 7.1, 0.5, lift, cream, M.SmoothPlastic)
+				for _, e in { -1, 1 } do
+					disc(back, 1.35 * s * e, 5.9 + 1.35 * e, 1.3, lift + 0.15, cream, M.SmoothPlastic)
+					bar(back, 1.35 * s * e, 5.9 + 1.35 * e, 1.95 * s * e, 5.9 + 1.95 * e, 0.5, lift + 0.3, teal, M.SmoothPlastic)
+				end
+			end
+		end
 		-- Tyres, workbench, drums, a red toolbox.
 		for i = 0, 2 do
 			for _, z in { 12, 16.5 } do
@@ -505,7 +577,7 @@ function TuneShops.Build(tier: number, cf: CFrame, bay: boolean): Info
 		if bay then
 			local mark = box(
 				props,
-				Vector3.new(10, 0.06, 2.6),
+				Vector3.new(10, 0.2, 2.6),
 				at(spotXZ[1], 0.24, spotXZ[2] + 12),
 				rgb(0, 0, 0),
 				M.SmoothPlastic
@@ -567,8 +639,8 @@ function TuneShops.Build(tier: number, cf: CFrame, bay: boolean): Info
 			for _, s in { -1, 1 } do
 				box(
 					trim,
-					Vector3.new(1, d.h, 1.3),
-					at(d.x + s * (d.w / 2 + 0.5), d.h / 2, -L / 2 + 0.4),
+					Vector3.new(1.2, d.h, 1.5),
+					at(d.x + s * (d.w / 2 + 0.4), d.h / 2, -L / 2 + 0.1),
 					rgb(30, 74, 186),
 					M.Metal
 				)
@@ -645,17 +717,31 @@ function TuneShops.Build(tier: number, cf: CFrame, bay: boolean): Info
 		end
 		box(walls, Vector3.new(26, 4, 0.8), at(0, py + 5, -pz), white, M.Concrete)
 		box(trim, Vector3.new(26.4, 0.4, 1), at(0, py + 7.2, -pz), red, M.SmoothPlastic)
-		sign(
-			trim,
-			Vector3.new(23, 3, 0.4),
-			at(0, py + 5, -pz - 0.6),
-			"MANNY & SONS AUTO",
-			red,
-			white,
-			M.SmoothPlastic,
-			Enum.Font.GothamBlack,
-			true
-		)
+		do
+			local navy, chrome = rgb(18, 34, 84), rgb(214, 218, 224)
+			local face = at(0, py + 5, -pz - 0.4)
+			bar(face, -13.6, 0, 13.6, 0, 5, 0.3, navy, M.SmoothPlastic)
+			glowSign(bar(face, -13.2, 0, 13.2, 0, 4.2, 0.5, red, M.SmoothPlastic))
+			for _, v in { -1.75, 1.75 } do
+				bar(face, -12.8, v, 12.8, v, 0.18, 0.65, rgb(255, 244, 220), M.Neon)
+			end
+			local wu = -10.4
+			name(face, 2.7, 0.1, 20, 2.9, 0.6, "MANNY & SONS", white, navy, family("Montserrat", true))
+			for i = 0, 2 do -- wings
+				for _, s in { -1, 1 } do
+					bar(face, wu + s * 2.4, 4.2 - i * 0.9, wu + s * (7.4 - i * 1.3), 5.8 - i * 1.15, 0.55, 0.8, if i == 1 then red else chrome, M.SmoothPlastic)
+				end
+			end
+			local wv = 2.4
+			disc(face, wu, wv, 6.8, 1, rgb(24, 24, 27), M.Rubber)
+			disc(face, wu, wv, 5.2, 1.2, chrome, M.Metal)
+			disc(face, wu, wv, 4.6, 1.35, rgb(40, 42, 48), M.SmoothPlastic)
+			for i = 0, 4 do
+				local a = math.rad(90 + i * 72)
+				bar(face, wu, wv, wu + math.cos(a) * 2.35, wv + math.sin(a) * 2.35, 0.7, 1.55, chrome, M.Metal)
+			end
+			disc(face, wu, wv, 1.5, 1.75, red, M.SmoothPlastic)
+		end
 		for _, d in doors do
 			local n = 6
 			local sw = (d.w + 2) / n
@@ -706,19 +792,19 @@ function TuneShops.Build(tier: number, cf: CFrame, bay: boolean): Info
 		band(0.5, 1, rgb(30, 32, 36), M.SmoothPlastic)
 		for i = 1, 5 do -- panel seams
 			local x = -W / 2 + i * W / 6
-			box(trim, Vector3.new(0.3, H - 2, 0.3), at(x, H / 2, L / 2 + 0.2), rgb(36, 38, 44), M.SmoothPlastic)
+			box(trim, Vector3.new(0.3, H - 2.2, 0.3), at(x, 1 + (H - 2.2) / 2, L / 2 + 0.15), rgb(36, 38, 44), M.SmoothPlastic)
 		end
 		for _, d in doors do
 			for _, s in { -1, 1 } do
 				box(
 					trim,
-					Vector3.new(0.8, d.h, 1.3),
-					at(d.x + s * (d.w / 2 + 0.4), d.h / 2, -L / 2 + 0.4),
+					Vector3.new(1, d.h, 1.5),
+					at(d.x + s * (d.w / 2 + 0.3), d.h / 2, -L / 2 + 0.1),
 					orange,
 					M.Metal
 				)
 			end
-			box(trim, Vector3.new(d.w + 1.6, 0.8, 1.3), at(d.x, d.h + 0.4, -L / 2 + 0.4), orange, M.Metal)
+			box(trim, Vector3.new(d.w + 1.6, 1, 1.5), at(d.x, d.h + 0.3, -L / 2 + 0.1), orange, M.Metal)
 			sign(
 				trim,
 				Vector3.new(8, 1.4, 0.3),
@@ -731,26 +817,36 @@ function TuneShops.Build(tier: number, cf: CFrame, bay: boolean): Info
 				false
 			)
 		end
-		local neon = sign(
-			trim,
-			Vector3.new(26, 3.6, 0.8),
-			at(0, H + 2.4, -L / 2 + 1),
-			"REDLINE MOTORWORKS",
-			rgb(20, 22, 26),
-			rgb(60, 220, 255),
-			M.SmoothPlastic,
-			Enum.Font.GothamBlack,
-			true
-		)
-		box(trim, Vector3.new(27, 0.3, 1), neon.CFrame * CFrame.new(0, -1.95, 0), rgb(60, 220, 255), M.Neon)
+		do
+			local hot, ink, white = rgb(255, 36, 40), rgb(14, 15, 18), rgb(245, 246, 250)
+			local face = at(0, H + 4.9, -L / 2 + 0.6)
+			bar(face, -17.4, 0, 19.4, 0, 7, 0.4, rgb(70, 73, 80), M.Metal)
+			glowSign(bar(face, -17, 0, 19, 0, 6.4, 0.6, ink, M.SmoothPlastic))
+			name(face, 5.6, 0.95, 25, 3.7, 0.7, "REDLINE", white, rgb(150, 10, 16), family("Montserrat", true))
+			name(face, 5.6, -2.05, 17, 1.3, 0.7, "MOTORWORKS", hot, ink, family("Montserrat", true))
+			bar(face, -6.6, -1.15, 18.2, -1.15, 0.22, 0.8, hot, M.Neon)
+			local gu, gv = -12.6, 0.6
+			disc(face, gu, gv, 10.4, 0.8, rgb(150, 153, 160), M.Metal)
+			disc(face, gu, gv, 9.8, 1, ink, M.SmoothPlastic)
+			arc(face, gu, gv, 4.3, 225, 45, 9, 0.42, 1.2, white, M.Neon)
+			arc(face, gu, gv, 4.3, 45, -45, 5, 0.75, 1.25, hot, M.Neon)
+			for i = 0, 8 do
+				local a = math.rad(225 - i * 33.75)
+				local u, v = math.cos(a), math.sin(a)
+				bar(face, gu + u * 3.1, gv + v * 3.1, gu + u * 3.8, gv + v * 3.8, 0.26, 1.2, if i >= 6 then hot else white, M.SmoothPlastic)
+			end
+			bar(face, gu - 0.9, gv - 0.35, gu + 3.5, gv + 1.35, 0.42, 1.45, hot, M.Neon)
+			disc(face, gu, gv, 1.5, 1.65, rgb(190, 193, 200), M.Metal)
+			name(face, gu, gv - 2.5, 3.4, 1, 1.15, "RPM", white, ink, family("Montserrat", true))
+		end
 		-- Bays: yellow outlines; dyno rollers flush in the right bay, a lift in the left one.
 		for _, d in doors do
 			for _, sx in { -1, 1 } do
-				box(props, Vector3.new(0.5, 0.06, 26), at(d.x + sx * 8, 0.23, 2), rgb(255, 210, 30), M.SmoothPlastic)
+				box(props, Vector3.new(0.5, 0.2, 26), at(d.x + sx * 8, 0.23, 2), rgb(255, 210, 30), M.SmoothPlastic)
 			end
-			box(props, Vector3.new(16.5, 0.06, 0.5), at(d.x, 0.23, 15), rgb(255, 210, 30), M.SmoothPlastic)
+			box(props, Vector3.new(16.5, 0.2, 0.5), at(d.x, 0.23, 15), rgb(255, 210, 30), M.SmoothPlastic)
 		end
-		box(props, Vector3.new(9, 0.06, 14), at(spotXZ[1], 0.21, spotXZ[2]), rgb(28, 28, 32), M.DiamondPlate)
+		box(props, Vector3.new(9, 0.2, 14), at(spotXZ[1], 0.21, spotXZ[2]), rgb(28, 28, 32), M.DiamondPlate)
 		for _, dz in { -4.6, 4.6 } do
 			for _, dx in { -0.9, 0.9 } do
 				local roller =
@@ -813,21 +909,22 @@ function TuneShops.Build(tier: number, cf: CFrame, bay: boolean): Info
 		for _, s in { -1, 1 } do
 			box(trim, Vector3.new(0.6, 8, 0.4), at(s * 3.9, 7, -L / 2 - 0.2), orange, M.Metal)
 		end
-		local bz = -L / 2 - 1.9
-		local blade = box(trim, Vector3.new(0.6, 10, 3.2), at(-29, 12, bz), rgb(20, 22, 26), M.SmoothPlastic)
+		local hot = rgb(255, 36, 40)
+		local bz = -L / 2 - 2.1
+		local blade = box(trim, Vector3.new(0.6, 10, 3.2), at(-29, 12.6, bz), rgb(14, 15, 18), M.SmoothPlastic)
 		for _, face in { Enum.NormalId.Left, Enum.NormalId.Right } do
-			text(blade, face, "T\nU\nN\nE", rgb(60, 220, 255), Enum.Font.GothamBlack, true)
+			text(blade, face, "T\nU\nN\nE", rgb(245, 246, 250), Enum.Font.GothamBlack, true)
 		end
 		CollectionService:AddTag(blade, "NeonSign")
-		box(trim, Vector3.new(0.6, 10, 0.2), at(-29, 12, bz - 1.7), rgb(60, 220, 255), M.Neon)
-		for _, y in { 6.9, 17.1 } do
-			box(trim, Vector3.new(0.6, 0.2, 3.4), at(-29, y, bz - 0.1), orange, M.Neon)
+		box(trim, Vector3.new(0.3, 10.6, 0.25), at(-29, 12.6, bz - 1.725), hot, M.Neon)
+		for _, y in { 7.45, 17.75 } do
+			box(trim, Vector3.new(0.3, 0.3, 3.2), at(-29, y, bz), hot, M.Neon)
 		end
-		for _, y in { 8, 16 } do
-			box(trim, Vector3.new(0.3, 0.3, 0.3), at(-29, y, -L / 2 - 0.15), rgb(60, 62, 68), M.Metal)
+		for _, y in { 9, 16 } do
+			box(trim, Vector3.new(0.3, 0.3, 0.5), at(-29, y, -L / 2 - 0.25), rgb(60, 62, 68), M.Metal)
 		end
-		for _, s in { -1, 1 } do
-			box(trim, Vector3.new(0.6, 3, 0.6), at(s * 9, H + 2.5, -L / 2 + 1.7), rgb(60, 62, 68), M.Metal)
+		for _, s in { -12, -1, 1, 14 } do
+			box(trim, Vector3.new(0.6, 5, 0.6), at(-s, H + 3.5, -L / 2 + 0.95), rgb(60, 62, 68), M.Metal)
 		end
 		for _, p in { { -18, 12 }, { 16, 14 } } do
 			box(roof, Vector3.new(6, 2.4, 5), at(p[1], H + 2.2, p[2]), rgb(170, 172, 176), M.Metal)
@@ -841,7 +938,7 @@ function TuneShops.Build(tier: number, cf: CFrame, bay: boolean): Info
 		-- Glass showroom: the right of the front is glass between black mullions.
 		local g0, g1 = 2, W / 2 - 2
 		for _, x in { g0, g0 + (g1 - g0) / 3, g0 + 2 * (g1 - g0) / 3, g1 } do
-			box(glass, Vector3.new(1, H - 2, 1.6), at(x, (H - 2) / 2, frontZ), black, M.SmoothPlastic, true)
+			box(glass, Vector3.new(1, H - 2, 2), at(x, (H - 2) / 2, frontZ), black, M.SmoothPlastic, true)
 		end
 		local pane = box(
 			glass,
@@ -858,35 +955,41 @@ function TuneShops.Build(tier: number, cf: CFrame, bay: boolean): Info
 		for _, s in { -1, 1 } do
 			box(
 				trim,
-				Vector3.new(3, d.h + 4, 4),
-				at(d.x + s * (d.w / 2 + 1.5), (d.h + 4) / 2, -L / 2 - 1.5),
+				Vector3.new(3.2, d.h + 4, 4),
+				at(d.x + s * (d.w / 2 + 1.4), (d.h + 4) / 2, -L / 2 - 1.5),
 				black,
 				M.SmoothPlastic,
 				true
 			)
-			box(trim, Vector3.new(0.3, d.h, 0.3), at(d.x + s * (d.w / 2 + 0.1), d.h / 2, -L / 2 - 3.4), cyan, M.Neon)
+			box(trim, Vector3.new(0.3, d.h, 0.3), at(d.x + s * (d.w / 2 + 0.05), d.h / 2, -L / 2 - 3.6), cyan, M.Neon)
 		end
-		box(trim, Vector3.new(d.w + 6, 4, 4), at(d.x, d.h + 2, -L / 2 - 1.5), black, M.SmoothPlastic, true)
-		box(trim, Vector3.new(d.w, 0.3, 0.3), at(d.x, d.h - 0.1, -L / 2 - 3.4), cyan, M.Neon)
-		sign(
-			trim,
-			Vector3.new(d.w, 2.4, 0.3),
-			at(d.x, d.h + 2, -L / 2 - 3.6),
-			"VANTABLACK",
-			black,
-			cyan,
-			M.SmoothPlastic,
-			Enum.Font.GothamBold,
-			true
-		)
+		box(trim, Vector3.new(d.w + 5.6, 4.2, 3.7), at(d.x, d.h + 2, -L / 2 - 1.5), black, M.SmoothPlastic, true)
+		box(trim, Vector3.new(d.w, 0.3, 0.3), at(d.x, d.h - 0.1, -L / 2 - 3.6), cyan, M.Neon)
+		do
+			local ink, ice = rgb(6, 7, 9), rgb(226, 250, 255)
+			local face = at(d.x, d.h + 2.1, -L / 2 - 3.35)
+			glowSign(bar(face, -13.4, 0, 13.4, 0, 3.4, 0.45, ink, M.SmoothPlastic))
+			name(face, 0, 0, 25, 2, 0.55, "VANTABLACK", ice, rgb(0, 90, 110), family("Michroma"))
+			bar(face, -13.4, -1.9, 13.4, -1.9, 0.16, 0.6, cyan, M.Neon)
+			-- the V: two heavy black strokes edged in light, on a six-sided plate over the arch
+			local top = at(d.x, d.h + 8.6, -L / 2 - 2.4)
+			bar(top, -4.6, 0, 4.6, 0, 8.6, 0.8, ink, M.SmoothPlastic)
+			for _, s in { -1, 1 } do
+				bar(top, s * 4.7, -4.3, s * 4.7, 4.3, 0.18, 1, cyan, M.Neon)
+				bar(top, s * 3.5, 3.1, 0, -3.2, 1.3, if s < 0 then 1 else 1.15, rgb(38, 42, 50), M.Metal)
+				bar(top, s * 3.5, 3.1, 0, -3.2, 0.34, if s < 0 then 1.3 else 1.45, ice, M.Neon)
+				bar(top, s * 1.5, 3.1, 0, 0.4, 0.2, if s < 0 then 1 else 1.15, cyan, M.Neon)
+				bar(top, s * 4.79, 4.4, 0, 4.4, 0.18, 1, cyan, M.Neon)
+			end
+		end
 		-- Alignment pad: a black plate with cyan guides and four wheel plates.
 		box(props, Vector3.new(12, 0.2, 22), at(spotXZ[1], 0.25, spotXZ[2]), black, M.SmoothPlastic)
 		for _, sx in { -1, 1 } do
-			box(props, Vector3.new(0.3, 0.06, 22), at(spotXZ[1] + sx * 6, 0.37, spotXZ[2]), cyan, M.Neon)
+			box(props, Vector3.new(0.3, 0.2, 22), at(spotXZ[1] + sx * 6, 0.37, spotXZ[2]), cyan, M.Neon)
 			for _, sz in { -1, 1 } do
 				box(
 					props,
-					Vector3.new(2.6, 0.08, 3),
+					Vector3.new(2.6, 0.24, 3),
 					at(spotXZ[1] + sx * 3, 0.38, spotXZ[2] + sz * 4.6),
 					rgb(150, 154, 160),
 					M.DiamondPlate
@@ -922,37 +1025,44 @@ function TuneShops.Build(tier: number, cf: CFrame, bay: boolean): Info
 		for _, s in { -1, 1 } do
 			box(
 				trim,
-				Vector3.new(5, d.h + 2, 6),
-				at(s * (d.w / 2 + 2.5), (d.h + 2) / 2, -L / 2 - 2),
+				Vector3.new(5.2, d.h + 2, 5.8),
+				at(s * (d.w / 2 + 2.4), (d.h + 2) / 2, -L / 2 - 2.1),
 				frame,
 				M.Metal,
 				true
 			)
-			box(trim, Vector3.new(0.4, d.h, 0.4), at(s * (d.w / 2 + 0.2), d.h / 2, -L / 2 - 5.1), cyan, M.Neon)
+			box(trim, Vector3.new(0.4, d.h, 0.4), at(s * (d.w / 2 + 0.2), d.h / 2, -L / 2 - 5.2), cyan, M.Neon)
 		end
-		box(trim, Vector3.new(d.w + 10, 4, 6), at(0, d.h + 2, -L / 2 - 2), frame, M.Metal, true)
+		box(trim, Vector3.new(d.w + 5, 4.2, 5.5), at(0, d.h + 2, -L / 2 - 2.1), frame, M.Metal, true)
 		for _, s in { -1, 1 } do -- rounded top corners
 			cyl(
 				trim,
-				6,
+				5.8,
 				5,
-				at(s * (d.w / 2 + 2.5), d.h + 2, -L / 2 - 2) * CFrame.Angles(0, math.pi / 2, 0),
+				at(s * (d.w / 2 + 2.5), d.h + 1.5, -L / 2 - 2.1) * CFrame.Angles(0, math.pi / 2, 0),
 				frame,
 				M.Metal
 			)
 		end
-		box(trim, Vector3.new(d.w, 0.4, 0.4), at(0, d.h - 0.2, -L / 2 - 5.1), cyan, M.Neon)
-		sign(
-			trim,
-			Vector3.new(d.w - 4, 2.6, 0.3),
-			at(0, d.h + 3.2, -L / 2 - 5.2),
-			"EVENT HORIZON",
-			frame,
-			cyan,
-			M.SmoothPlastic,
-			Enum.Font.Michroma,
-			true
-		)
+		box(trim, Vector3.new(d.w, 0.4, 0.4), at(0, d.h - 0.3, -L / 2 - 5), cyan, M.Neon)
+		do
+			local gold, white = rgb(255, 156, 52), rgb(255, 240, 214)
+			local face = at(0, d.h + 2, -L / 2 - 4.85)
+			glowSign(bar(face, -14, 0, 14, 0, 3.4, 0.5, rgb(8, 9, 13), M.SmoothPlastic))
+			name(face, 0, 0, 26.4, 2.1, 0.6, "EVENT HORIZON", white, rgb(150, 66, 10), family("Michroma"))
+			for _, v in { -1.85, 1.85 } do
+				bar(face, -14, v, 14, v, 0.16, 0.65, gold, M.Neon)
+			end
+			local hole = at(0, 33, -L / 2 - 2)
+			cyl(trim, 5.6, 1.6, upright(0, d.h + 6.6, -L / 2 - 2), frame, M.Metal)
+			local ball = box(trim, Vector3.new(8, 8, 8), hole, rgb(0, 0, 0), M.SmoothPlastic)
+			ball.Shape = Enum.PartType.Ball
+			arc(hole, 0, 0, 4.5, 0, 360, 32, 0.35, 0.35, white, M.Neon)
+			local tilt = hole * CFrame.Angles(math.rad(-14), 0, math.rad(12)) * CFrame.Angles(math.pi / 2, 0, 0)
+			arc(tilt, 0, 0, 5.6, 0, 360, 32, 0.5, 0.16, white, M.Neon)
+			arc(tilt, 0, 0, 6.5, 0, 360, 36, 0.9, 0.2, gold, M.Neon)
+			arc(tilt, 0, 0, 7.6, 0, 360, 40, 0.5, 0.14, rgb(214, 84, 30), M.Neon)
+		end
 		-- Glowing skylight disc on the roof.
 		cyl(roof, 0.6, 30, upright(0, H + 1.2, 6), cyan, M.Neon)
 		-- Showcase turntable, its glowing rim, and the laser aero-scanning arch over it.

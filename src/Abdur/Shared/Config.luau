@@ -1303,10 +1303,15 @@ Config.Police = {
 	SurvivalMilestones = { 30, 60, 120, 180, 300, 420, 600 },
 	SurvivalPointsPerSecond = 10,
 
-	-- Bust: under BustMph with a cruiser within BustDistance (centre to centre) for BustTime.
+	-- Bust (2027-01-01: a police car beside you is not enough): under ArrestMph for BustTime while an
+	-- armed officer on foot has reached the car, or while it is fully trapped (blocked in front and
+	-- behind, a cruiser within BustDistance). BustMph: how slow counts as stopped for the officers.
 	BustMph = 10,
+	ArrestMph = 5,
+	ArrestReach = 5, -- studs from the car's side to the officer
+	TrappedGap = 4, -- studs of room in front and behind: less than this on both ends is trapped
 	BustDistance = 27, -- the same bumper gap as before with the 20-stud police cars (2026-12-20)
-	BustTime = 3,
+	BustTime = 5,
 	BustRecoverRate = 2, -- bust timer drains this many times faster than it fills
 	BustScene = 4.2, -- seconds the arrest camera holds on the car before the respawn
 	TotalledDies = true, -- a hard wreck in a car already at 100% damage blows it up (Server/Lethal)
@@ -1559,8 +1564,12 @@ Config.Police = {
 
 	-- Officers on foot (Server/PoliceOfficers): when the police have you boxed in, an
 	-- officer gets out of a parked cruiser and shoots at the car. From OfficersFromStars;
-	-- below that they ram.
-	OfficersFromStars = 2,
+	-- below OfficersShootFromStars they only walk up to make the arrest.
+	OfficersFromStars = 1,
+	OfficersShootFromStars = 2,
+	OfficersShootStoppedFromStars = 4, -- a stopped car is only shot at from here
+	ArrestReachBlocked = 14, -- studs, when other cars leave them no way closer
+	ArrestWalkTime = 12, -- seconds on foot before that longer reach counts anyway
 
 	-- Escaping (play-test 2026-11-16: "hide in garages, tunnels, disguise yourself").
 	HideMaxMph = 12, -- stopped or crawling ...
@@ -1591,7 +1600,7 @@ Config.Police = {
 		[6] = { Paint = "Galaxy" },
 		[7] = { Paint = "Prismatic" },
 	},
-	OfficerMax = { 0, 2, 2, 3, 3, 4, 4 }, -- index = stars: officers out at once
+	OfficerMax = { 1, 2, 2, 3, 3, 4, 4 }, -- index = stars: officers out at once
 	OfficerDeployDistance = 29, -- a cruiser this close (bumper to bumper) to a stopped player deploys one
 	OfficerFirstShotDelay = 0.9, -- seconds: getting out and aiming
 	OfficerShotInterval = { 0.55, 0.9 },

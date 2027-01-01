@@ -5,7 +5,7 @@
 -- stars never drop during a chase. Each star level sets how many cruisers chase, how
 -- fast they are, whether they ram (3+), roadblocks (4+) and an interceptor (5).
 --   Escaped: no unit sees the player for EscapeTime (in range; in the city also a clear line of sight) -> Scoring.Bank + star bonus.
---   Busted:  under BustMph with a cruiser within BustDistance for BustTime
+--   Busted:  stopped for BustTime with an armed officer on foot at the car, or fully trapped
 --            -> Scoring.LoseRun + Contract.ResetCar.
 -- Police cars come from PoliceCarBuilder (Blender skin in CarSkin over an invisible
 -- CarChassis box, or a CarSolid block fallback), are server-owned and plane-velocity
@@ -2045,7 +2045,13 @@ local function driveCruisers(player: Player, chase: Chase, car: Model, playerBod
 
 		-- Officers on foot: parked while one is out shooting; gets back in and drives on.
 		if cruiser.officer then
-			if PoliceOfficers.Update(cruiser.officer, player, playerBody, now) then
+			-- A car that stopped gets arrested, not shot to bits, until the chase is a big one.
+			local mayShoot = chase.stars >= PoliceConfig.OfficersShootFromStars
+				and (
+					chase.stars >= PoliceConfig.OfficersShootStoppedFromStars
+					or Units.StudsPerSecondToMph(playerBody.AssemblyLinearVelocity.Magnitude) >= PoliceConfig.BustMph
+				)
+			if PoliceOfficers.Update(cruiser.officer, player, playerBody, now, mayShoot) then
 				cruiser.want = Vector3.zero
 				cruiser.hardStop = true
 				continue
@@ -2752,6 +2758,48 @@ cruiserCrashed = function(player: Player, cruiser: Cruiser): boolean
 end
 
 local KEEP_ON_TURN = 260 -- studs: cruisers this close follow the player onto another carriageway
+local trapParams = RaycastParams.new()
+trapParams.FilterType = Enum.RaycastFilterType.Exclude
+trapParams.RespectCanCollide = true
+
+-- Is something solid close in front of the car and close behind it?
+local function trapped(car: Model): boolean
+	local mine: CarBoxes.Box? = nil
+	for _, box in CarBoxes.List() do
+		if box.model == car then
+			mine = box
+		end
+	end
+	if not mine then
+		return false
+	end
+	trapParams.FilterDescendantsInstances = { car }
+	local gap = PoliceConfig.TrappedGap
+	for _, way in { 1, -1 } do
+		local blocked = workspace:Raycast(mine.position, mine.look * way * (mine.halfLength + gap), trapParams) ~= nil
+		for _, box in CarBoxes.List() do
+			blocked = blocked
+				or box ~= mine
+					and math.abs(box.position.Y - mine.position.Y) < 7
+					and CarBoxes.Overlaps(mine.position + mine.look * way * gap, mine.look, mine.halfWidth * 0.8, mine.halfLength, box)
+		end
+		if not blocked then
+			return false
+		end
+	end
+	return true
+end
+
+-- The arrest meter fills only for a real arrest: an armed officer on foot beside the car, or no way out.
+local function beingArrested(chase: Chase, car: Model, nearest: number): boolean
+	for _, cruiser in chase.cruisers do
+		if cruiser.officer and cruiser.officer.atCar then
+			return true
+		end
+	end
+	return nearest <= PoliceConfig.BustDistance and trapped(car)
+end
+
 local function updatePlayer(player: Player, chase: Chase, now: number)
 	local car, body = getPlayerBody(player)
 	if not car or not body then
@@ -2968,7 +3016,7 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 		return
 	end
 
-	if mph < PoliceConfig.BustMph and nearest <= PoliceConfig.BustDistance then
+	if mph < PoliceConfig.ArrestMph and beingArrested(chase, car, nearest) then
 		chase.bust += TICK
 	else
 		chase.bust = math.max(chase.bust - TICK * PoliceConfig.BustRecoverRate, 0)
