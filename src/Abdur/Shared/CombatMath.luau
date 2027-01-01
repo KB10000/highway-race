@@ -82,4 +82,14 @@ function CombatMath.raySaucer(
 	return (-b - math.sqrt(d)) / a
 end
 
+-- From point `p` to the nearest spot on the line `a`-`b` (a == b: a point).
+function CombatMath.segmentDistance(p: any, a: any, b: any): number
+	local line = b - a
+	local long = line.X * line.X + line.Y * line.Y + line.Z * line.Z
+	local to = p - a
+	local t = if long > 1e-4 then math.clamp((to.X * line.X + to.Y * line.Y + to.Z * line.Z) / long, 0, 1) else 0
+	local x, y, z = to.X - line.X * t, to.Y - line.Y * t, to.Z - line.Z * t
+	return math.sqrt(x * x + y * y + z * z)
+end
+
 return CombatMath

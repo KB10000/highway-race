@@ -39,7 +39,7 @@ local TIPS = {
 	"Break the cops' line of sight to lose them. Tunnels work best.",
 	"Stop next to a cruiser and you're BUSTED. Keep moving.",
 	"Black smoke means your car is nearly finished. Big wrecks will blow it up.",
-	"Find a Quest Board on the sidewalk and take a Cash Run.",
+	"Press K or tap QUESTS and take a Cash Run.",
 	"Take the beltway to circle the city, then any exit to drop downtown.",
 	"Cops can't touch you at a fuel station. Catch your breath there.",
 }

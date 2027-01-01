@@ -8,6 +8,7 @@
 -- L2) to look along the gun: zoom, slower turning, less spread, a small kick. The upright bar beside the
 -- sight is the heat (car attribute TurretHeat): full = locked, steaming, until it is empty again.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -23,7 +24,7 @@ local EYE = CFrame.new(0, 0.69, 1.44) -- the gunner's eye from the gun's tilt pi
 local SIGHT_FOV = 38
 local TURN = 0.0021 -- radians per pixel through the sight
 local STICK_TURN = 1.3 -- radians per second
-local PITCH_MIN, PITCH_MAX = math.rad(-12), math.rad(55)
+local PITCH_MIN, PITCH_MAX = math.rad(-12), math.rad(80) -- steep: the helicopter hangs close above
 local COLD, HOT = Color3.fromRGB(255, 176, 64), Color3.fromRGB(235, 52, 40)
 local TRACER_LIFE = 0.08
 local TRACER_COLOR = Color3.fromRGB(255, 214, 120)
@@ -222,7 +223,13 @@ local function aimPoint(car: Model): (Vector3, Vector2)
 	end
 	params.FilterDescendantsInstances = exclude
 	local hit = workspace:Raycast(ray.Origin, ray.Direction * 600, params)
-	return if hit then hit.Position else ray.Origin + ray.Direction * 600, screen
+	local reach = if hit then hit.Distance else 600
+	-- Rays go through the helicopter: aim at its body, not at the sky behind it (the camera sits off the gun).
+	for _, heli in CollectionService:GetTagged("PoliceHelicopter") do
+		local p, d = ray.Origin - heli:GetPivot().Position - Vector3.new(0, 3.6, 0), ray.Direction
+		reach = math.min(reach, CombatMath.raySaucer(p.X, p.Y, p.Z, d.X, d.Y, d.Z, 11, 5) or 600)
+	end
+	return ray.Origin + ray.Direction * reach, screen
 end
 
 -- Sounds (own ElevenLabs takes, flow "Highway Race - Roof gun SFX", audio-raw/elevenlabs/gun).

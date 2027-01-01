@@ -71,6 +71,17 @@ check("ray hits the saucer", math.abs((M.raySaucer(0, -55, 0, 0, 1, 0, 18, 4) or
 check("ray beside it", M.raySaucer(19, -55, 0, 0, 1, 0, 18, 4), nil)
 check("ray the other way", M.raySaucer(0, -55, 0, 0, -1, 0, 18, 4), nil)
 
+local function v(x: number, y: number, z: number): any
+	return setmetatable({ X = x, Y = y, Z = z }, {
+		__sub = function(a: any, b: any)
+			return v(a.X - b.X, a.Y - b.Y, a.Z - b.Z)
+		end,
+	})
+end
+check("beside the line", M.segmentDistance(v(5, 3, 0), v(0, 0, 0), v(10, 0, 0)), 3)
+check("past its end", M.segmentDistance(v(14, 3, 0), v(0, 0, 0), v(10, 0, 0)), 5)
+check("a blast is a point", M.segmentDistance(v(0, 3, 4), v(0, 0, 0), v(0, 0, 0)), 5)
+
 print(`CombatMath: {passes} passed, {failures} failed`)
 if failures > 0 then
 	error("tests failed")

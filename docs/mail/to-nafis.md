@@ -3130,3 +3130,9 @@ Next from me: a new model for the Bastion with its own turret. The gun files sta
 - `PlayerCars` (yours): `Contract.SlowCar` no longer bursts the tyres. Spike strips call `BlowTyres` themselves; officers' bullets, tank shells and the UFO beam were bursting them on every hit.
 - Police: more cars attack at once, a closed box shunts you, and hits reach the driver through your `Nafis_PvpCrash` (shove, spin, 2% damage). Officers get out from 2 stars when you have stopped, and get back in when you drive off. Tanks follow closer.
 - Roof gun: 6 shots a second instead of 9, with real spread (also through the sight). "Stuck?" shows only after 5 s of trying to drive on the same spot, never for revving on the brakes.
+
+## 2026-12-31 22:41 Everything can be shot now; street boards are gone
+- Asked for by Abdur. Saved in the shared place as 1407, not published. Backups in ServerStorage.OldScripts (`*_2026-12-31_before_shoot_all`).
+- The police helicopter can be shot down (30 hits at 1 to 3 stars, 45 at 7): it burns, crashes and blows up, the next one comes after 25 s. Walkers and people on chairs, benches and in queues can be shot, run over and hit by blasts; shooting or running them over scores and adds heat as before.
+- `Turret` (yours, client): the gun and sights now tilt up to 80 degrees, and the crosshair aims at the helicopter's body.
+- All job boards and quest boards on the street are removed, and the old package deliveries with them. Missions are only in the QUESTS menu (K). `MapGui` (yours): the job marker and its legend row are gone. `LoadingScreen` (yours): the tip now says "Press K or tap QUESTS and take a Cash Run."

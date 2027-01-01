@@ -56,6 +56,7 @@ Config.Scoring = {
 		Swat = 900,
 		Army = 1500,
 		Officer = 300,
+		Helicopter = 1200,
 	},
 	-- Cash paid at once for each takedown (a cop car wrecked or an officer knocked down),
 	-- on top of the points; multi-takedown chains multiply it too.
@@ -1057,6 +1058,7 @@ Config.Combat = {
 		Tank = { 80, 80, 80, 80, 80, 80, 90 }, -- 21 to 22 s with two overheats
 		Ufo = { 75, 75, 75, 75, 75, 75, 80 }, -- 16 to 21 s; it leaves after about 23 s
 		PlayerCar = { 35 }, -- before its armour
+		Helicopter = { 30, 30, 30, 34, 38, 42, 45 }, -- 5 to 8 s of fire
 		Player = { 5 }, -- on foot
 	},
 	-- The roof turret (Nafis's Server/Turret + Client/Turret; heat rules in Shared/CombatMath).
@@ -1514,6 +1516,7 @@ Config.Police = {
 	WreckBlastRadius = 26, -- studs: shoves the cars round it, wrecks the ones within about 14
 	WreckBlastPower = 60000, -- Roblox BlastPressure (fallback) / power for Contract.Explode
 	HelicopterFromStars = 3, -- at night only (searchlight sweeps when you're out of sight)
+	HelicopterRespawn = 25, -- seconds until the next one comes after yours was shot down
 	SearchlightSweep = 38, -- studs the beam sweeps around you while searching
 	SearchlightWobble = 3, -- studs of wobble while it has you
 	HelicopterMaxSpeed = 150, -- studs/s: a fast car on the open highway can outrun it

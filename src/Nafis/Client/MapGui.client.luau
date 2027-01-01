@@ -461,8 +461,6 @@ local HOTSPOT_STYLE: { [string]: { color: Color3, glyph: string, legend: string 
 	Hideout = { color = Color3.fromRGB(40, 200, 90), glyph = "X", legend = "Police hideout" },
 	-- Abdur 2026-11-24: tuning garages, one per car tier (Abdur's Server/TuneGarages lists them)
 	Garage = { color = Color3.fromRGB(235, 60, 170), glyph = "G", legend = "Tuning garage (tier)" },
-	-- Abdur 2026-11-27: hood job boards, package runs to a black van (Abdur's Server/JobBoards)
-	Job = { color = Color3.fromRGB(176, 128, 74), glyph = "J", legend = "Job board (deliveries)" },
 }
 local hotspots: { Hotspot } = {}
 
@@ -535,13 +533,6 @@ local function gatherHotspots()
 		for _, g in garages:GetChildren() do
 			local at = g:GetAttribute("Position")
 			add(`{g.Name} · T{g:GetAttribute("Tier")}`, "Garage", if typeof(at) == "Vector3" then at else nil)
-		end
-	end
-	local jobBoards = ReplicatedStorage:FindFirstChild("JobBoards")
-	if jobBoards then
-		for _, j in jobBoards:GetChildren() do
-			local at = j:GetAttribute("Position")
-			add(j.Name, "Job", if typeof(at) == "Vector3" then at else nil)
 		end
 	end
 end
@@ -890,7 +881,7 @@ legendRow(4, ZONE_FILL, "", "Police range: get out of it")
 legendRow(5, C.Waypoint, "", "Waypoint", true)
 do
 	local order = 6
-	for _, kind in { "Fuel", "Tuning", "Garage", "Safe", "Ramp", "Tower", "Tunnel", "Hideout", "Job" } do
+	for _, kind in { "Fuel", "Tuning", "Garage", "Safe", "Ramp", "Tower", "Tunnel", "Hideout" } do
 		local st = HOTSPOT_STYLE[kind]
 		legendRow(order, st.color, st.glyph, st.legend)
 		order += 1

@@ -21,6 +21,7 @@ local Config = require(AbdurShared.Config)
 local Names = require(AbdurShared.Names)
 local ArmyTank = require(script.Parent.ArmyTank)
 local Escalation = require(script.Parent.Escalation)
+local Helicopter = require(script.Parent.Helicopter)
 local Lethal = require(script.Parent.Lethal)
 local Police = require(script.Parent.Police)
 local PoliceNpcs = require(script.Parent.PoliceNpcs)
@@ -45,6 +46,28 @@ local Combat = {}
 
 -- Share of its life each target has lost. Shares, so a new star makes the rest harder too.
 local wounds: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+
+-- Walkers live on each client (Client/CityLife): the shooter's own game is told where the shot went,
+-- knocks down whoever stood there and reports it; NearShot is the server's check on that report.
+local WALKER_RADIUS = 3
+type Sweep = { a: Vector3, b: Vector3, radius: number, at: number }
+local sweeps: { [Player]: Sweep } = setmetatable({}, { __mode = "k" }) :: any
+
+local function hitWalkers(shooter: Player, a: Vector3, b: Vector3, radius: number)
+	sweeps[shooter] = { a = a, b = b, radius = radius, at = os.clock() }
+	local remote = AbdurShared.Remotes:FindFirstChild(Names.Remotes.PedHit)
+	if remote then
+		remote:FireClient(shooter, a, b, radius)
+	end
+end
+
+function Combat.NearShot(player: Player, position: Vector3): boolean
+	local s = sweeps[player]
+	return s ~= nil
+		and os.clock() - s.at < 1.5
+		and CombatMath.segmentDistance(position, s.a, s.b) <= s.radius + 6
+		and not SafeZones.IsSafe(position)
+end
 
 local function starsOf(shooter: Player, car: Model): number
 	local owner = Contract.GetCarOwner(car)
@@ -162,10 +185,13 @@ local function strike(
 		return "hit"
 	end
 	wounds[target] = nil
-	if kind == "Tank" or kind == "Ufo" then
-		local down = if kind == "Tank" then ArmyTank.Destroy(target) else Escalation.ShootDown(target)
+	if kind == "Tank" or kind == "Ufo" or kind == "Helicopter" then
+		local down = if kind == "Tank"
+			then ArmyTank.Destroy(target)
+			elseif kind == "Ufo" then Escalation.ShootDown(target)
+			else Helicopter.Destroy(target, shooter)
 		if down then
-			Scoring.Takedown(shooter, if kind == "Tank" then "Army" else "Ufo")
+			Scoring.Takedown(shooter, if kind == "Tank" then "Army" else kind)
 			Police.AddHeat(shooter, Config.Police.HeatPerCopTakedown)
 		end
 		return "kill"
@@ -238,16 +264,19 @@ function Combat.Shot(
 			target, kind = targetOf(near.Instance)
 		end
 	end
-	-- The saucer's parts can't be found by rays.
-	for _, ufo in Escalation.Ufos() do
-		local p = from - ufo.at
-		local d = direction
-		local distance = CombatMath.raySaucer(p.X, p.Y, p.Z, d.X, d.Y, d.Z, ufo.radius, ufo.height)
-		if distance and distance < length then
-			length, target, kind = distance, ufo.model, "Ufo"
+	-- The parts of saucers and helicopters can't be found by rays.
+	for flyer, list in { Ufo = Escalation.Ufos(), Helicopter = Helicopter.List() } do
+		for _, body in list do
+			local p = from - body.at
+			local d = direction
+			local distance = CombatMath.raySaucer(p.X, p.Y, p.Z, d.X, d.Y, d.Z, body.radius, body.height)
+			if distance and distance < length then
+				length, target, kind = distance, body.model, flyer
+			end
 		end
 	end
 	local to = from + direction * length
+	hitWalkers(shooter, from, to, WALKER_RADIUS)
 	-- Officers on foot neither: did it pass one on the way?
 	local officers = CombatMath.hits(Hits.Officer, starsOf(shooter, ownCar))
 	local officerAt, officerDown = PoliceNpcs.ShootRay(shooter, from, to, weapon.force or 70, weapon.power / officers)
@@ -274,6 +303,7 @@ function Combat.Area(
 	if SafeZones.IsSafe(a) then
 		return
 	end
+	hitWalkers(shooter, a, b, radius)
 	local line = b - a
 	local done = seen or {}
 	local found: { { model: Model, kind: string, at: Vector3, falloff: number } } = {}
@@ -302,6 +332,9 @@ function Combat.Area(
 	end
 	for _, ufo in Escalation.Ufos() do
 		consider(ufo.model, "Ufo", ufo.at, ufo.radius)
+	end
+	for _, heli in Helicopter.List() do
+		consider(heli.model, "Helicopter", heli.at, heli.radius)
 	end
 	for _, player in Players:GetPlayers() do
 		local character = player.Character

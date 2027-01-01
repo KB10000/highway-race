@@ -13,6 +13,7 @@ local TextChatService = game:GetService("TextChatService")
 local UiKit = require(script.Parent.UiKit)
 local Townsfolk = require(game:GetService("ReplicatedStorage"):WaitForChild("Abdur"):WaitForChild("Townsfolk"))
 local Quality = require(game:GetService("ReplicatedStorage"):WaitForChild("Abdur"):WaitForChild("Quality"))
+local CombatMath = require(game:GetService("ReplicatedStorage"):WaitForChild("Abdur"):WaitForChild("CombatMath"))
 local StreetNet = require(game:GetService("ReplicatedStorage"):WaitForChild("Abdur"):WaitForChild("StreetNet"))
 
 local CityHangouts = {}
@@ -43,6 +44,8 @@ local CLUB_LINES = {
 type Sitter = { model: Model, spot: Attachment, kind: string, nextLine: number, gesture: AnimationTrack? }
 
 local sitters: { [Attachment]: Sitter } = {}
+local EMPTY_SECONDS = 90 -- a spot stays empty this long after its person was hit
+local emptyUntil: { [Attachment]: number } = setmetatable({}, { __mode = "k" }) :: any
 local random = Random.new()
 local folder: Folder
 
@@ -139,6 +142,20 @@ local function release(spot: Attachment)
 	end
 end
 
+-- Everyone within `radius` of the line `a`-`b` gives up their spot; the caller (Client/CityLife) gets
+-- the models and throws them like the walkers.
+function CityHangouts.TakeHit(a: Vector3, b: Vector3, radius: number): { Model }
+	local hit = {}
+	for spot, sitter in sitters do
+		if CombatMath.segmentDistance(sitter.model:GetPivot().Position, a, b) <= radius then
+			table.insert(hit, sitter.model)
+			sitters[spot] = nil
+			emptyUntil[spot] = os.clock() + EMPTY_SECONDS
+		end
+	end
+	return hit
+end
+
 function CityHangouts.Start()
 	folder = Instance.new("Folder")
 	folder.Name = "AbdurHangouts"
@@ -181,7 +198,7 @@ function CityHangouts.Start()
 		-- Fill near spots, nearest first, up to the budget.
 		local candidates = {}
 		for _, spot in cityLife:GetDescendants() do
-			if spot:IsA("Attachment") and not sitters[spot] then
+			if spot:IsA("Attachment") and not sitters[spot] and now >= (emptyUntil[spot] or 0) then
 				local distance = (spot.WorldPosition - focus).Magnitude
 				if distance <= radius then
 					local kind = if spot.Name == "Bouncer" then "Bouncer" else spot:GetAttribute("Spot") or "Bench"

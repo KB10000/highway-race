@@ -37,7 +37,6 @@ local TyreRepair = require(script.Parent.TyreRepair)
 local CarRepair = require(script.Parent.CarRepair)
 local CarDents = require(script.Parent.CarDents)
 local CameraGuard = require(script.Parent.CameraGuard)
-local JobBoard = require(script.Parent.JobBoard)
 local QuestClient = require(script.Parent.Quests.QuestClient)
 local TuneBay = require(script.Parent.TuneBay)
 local WantedFX = require(script.Parent.WantedFX)
@@ -72,7 +71,6 @@ task.spawn(CarRepair.Start) -- REPAIR CAR while your damaged car is in a tune sh
 CarDents.Start() -- bends the bodywork where cars were hit (needs the Mesh / Image APIs setting)
 NumberPlates.Start() -- the owner's username on the number plate
 CameraGuard.Start() -- the walking camera never ends up inside vehicles or walls
-task.spawn(JobBoard.Start) -- hood job boards: offers panel, JOB timer, the black van
 task.spawn(QuestClient.Start) -- Quest Board: board panel, mission tracker, seller / van scenes, summary
 task.spawn(RunCard.Start) -- end-of-run results card
 task.spawn(PhotoMode.Start) -- PHOTO button / F2: free camera, filters, SNAP

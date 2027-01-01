@@ -36,10 +36,6 @@ Names.Remotes = {
 	EscapeBoard = "Abdur_EscapeBoard", -- RemoteFunction: () -> top 10 { Rank, UserId, Name, Seconds } longest escapes
 	Unstick = "Abdur_Unstick", -- RemoteFunction: () -> (ok, reason) put my stuck car back on the nearest lane
 	TyreRepair = "Abdur_TyreRepair", -- RemoteFunction: () -> (ok, message) pay to repair blown tyres (Server/TyreRepair)
-	-- Hood job boards (Server/JobBoards, Client/JobBoard). Client -> server: ("Pick", offerIndex),
-	-- ("Cancel"). Server -> client: ("Offers", boardArea, offers), ("Started", job), ("Ended",
-	-- reason, pay), ("Note", text).
-	Jobs = "Abdur_Jobs",
 	-- Quest Board (Server/Quests/QuestServer, Client/Quests/QuestClient). Client -> server:
 	-- ("Board"), ("Accept", cardId), ("Load", missionId, holding), ("Abandon", missionId).
 	QuestRequest = "QuestRequest",

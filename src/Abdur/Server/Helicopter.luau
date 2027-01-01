@@ -9,6 +9,7 @@
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local Config = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Config"))
@@ -21,6 +22,7 @@ local Helicopter = {}
 
 type Heli = { model: Model, light: BasePart, position: Vector3 }
 local helis: { [Player]: Heli } = {}
+local downUntil: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any -- shot down: none until then
 
 local FOLLOW = 0.12 -- fraction of the way to the target per update (10 Hz)
 
@@ -165,6 +167,9 @@ function Helicopter.Update(player: Player, stars: number, body: BasePart, search
 	local right = heading:Cross(Vector3.yAxis)
 	local target = body.Position - heading * 45 + right * 25 + Vector3.new(0, PoliceConfig.HelicopterHeight, 0)
 	local heli = helis[player]
+	if not heli and os.clock() < (downUntil[player] or 0) then
+		return
+	end
 	if not heli or not heli.model.Parent then
 		heli = build(target - heading * 300)
 		helis[player] = heli
@@ -218,6 +223,79 @@ function Helicopter.Sees(player: Player, position: Vector3, range: number): bool
 	local from = heli.position
 	local hit = workspace:Raycast(from, position + Vector3.new(0, 2, 0) - from, sightParams)
 	return hit == nil or hit.Instance.Size.Magnitude < 14
+end
+
+-- Where weapons can hit each helicopter (Server/Combat): a flat round body, like the UFO.
+function Helicopter.List(): { { model: Model, at: Vector3, radius: number, height: number } }
+	local list = {}
+	for _, heli in helis do
+		table.insert(list, { model = heli.model, at = heli.position + Vector3.new(0, 3.6, 0), radius = 11, height = 5 })
+	end
+	return list
+end
+
+-- Shot down (Abdur 2026-12-31): it burns, spins down beside the road and blows up; the next one comes
+-- after HelicopterRespawn. True when `model` was flying.
+function Helicopter.Destroy(model: Model, shooter: Player): boolean
+	local owner: Player? = nil
+	for player, heli in helis do
+		if heli.model == model then
+			owner = player
+		end
+	end
+	if not owner then
+		return false
+	end
+	local heli = helis[owner]
+	helis[owner] = nil
+	downUntil[owner] = os.clock() + PoliceConfig.HelicopterRespawn
+	model:SetAttribute("Hunting", nil)
+	heli.light:ClearAllChildren()
+	local from = model:GetPivot()
+	local body = model:FindFirstChild("Body", true) or heli.light
+	local fire = Instance.new("Fire")
+	fire.Size, fire.Heat = 22, 14
+	fire.Parent = body
+	local smoke = Instance.new("Smoke")
+	smoke.Color, smoke.Opacity = Color3.fromRGB(28, 26, 26), 0.5
+	smoke.Size, smoke.RiseVelocity = 9, 8
+	smoke.Parent = body
+
+	local over = from.Position + from.LookVector * 50
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = { model }
+	local ground = workspace:Raycast(over, Vector3.new(0, -400, 0), params)
+	local to = if ground then ground.Position else over - Vector3.new(0, PoliceConfig.HelicopterHeight, 0)
+	local value = Instance.new("NumberValue")
+	value.Changed:Connect(function(t)
+		if model.Parent then
+			model:PivotTo(
+				CFrame.new(from.Position:Lerp(to, t)) * from.Rotation * CFrame.Angles(-t * 0.5, t * 11, t * 0.4)
+			)
+		end
+	end)
+	TweenService:Create(value, TweenInfo.new(2.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Value = 1 }):Play()
+	task.delay(2.25, function()
+		value:Destroy()
+		local near = false
+		for _, car in CollectionService:GetTagged("PlayerCar") do
+			near = near or (car:GetPivot().Position - to).Magnitude < PoliceConfig.WreckBlastRadius + 6
+		end
+		if near then -- looks only: it must not kill whoever it was chasing
+			local blast = Instance.new("Explosion")
+			blast.BlastPressure = 0
+			blast.DestroyJointRadiusPercent = 0
+			blast.ExplosionType = Enum.ExplosionType.NoCraters
+			blast.BlastRadius = 18
+			blast.Position = to
+			blast.Parent = workspace
+		else
+			Contract.Explode(to, PoliceConfig.WreckBlastRadius, PoliceConfig.WreckBlastPower, shooter)
+		end
+		task.wait(0.15)
+		model:Destroy()
+	end)
+	return true
 end
 
 function Helicopter.Clear(player: Player)

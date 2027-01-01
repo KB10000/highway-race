@@ -56,7 +56,7 @@ TuneGarages.Start() -- GarageTier / GarageName while a car is in a tuning garage
 CarRepair.Start() -- REPAIR CAR at the tune shops: the only paid way to undo crash damage
 Shield.Start() -- SHIELD button while driving: three hits for cash
 WorldEvents.Start() -- supply drops and street races for the whole server
-JobBoards.Start() -- hood job boards: package runs to a black van (Shared/Jobs; after Progression)
+JobBoards.Start() -- the road graph Cash Runs are planned on
 QuestServer.Start() -- Quest Board: Cash Runs (Shared/Quests; after JobBoards, uses its road graph)
 SpeedCams.Start() -- best speed at twelve spots, saved; pays nothing (after Progression)
 -- Map dots (Abdur 2026-11-26: "show other players on the map as dots"): every player's position
@@ -110,8 +110,9 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 
 -- Pedestrians live on each client (Client/CityLife), so the client reports when its car
--- knocks one flying. Trust but check: the car must really be there and moving, and the
--- rate is capped, so a spoofed remote can't farm points.
+-- knocks one flying, or a shot of theirs hit one. Trust but check: the car must really be there and
+-- moving, or a shot must have passed there, and the rate is capped, so a spoofed remote can't farm points.
+local Combat = require(script.Parent.Combat)
 local Config = require(AbdurShared.Config)
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local pedHitRemote = AbdurShared.Remotes:WaitForChild(Names.Remotes.PedHit) :: RemoteEvent
@@ -121,15 +122,15 @@ local PED_HIT_GAP = 0.35 -- seconds between counted hits
 local PED_HITS_PER_MINUTE = 15 -- each hit is worth heat-boosted points + XP, keep spoofing cheap
 local pedHits: { [Player]: { last: number, windowStart: number, count: number } } = {}
 pedHitRemote.OnServerEvent:Connect(function(player: Player, position: any)
-	if typeof(position) ~= "Vector3" then
+	if typeof(position) ~= "Vector3" or position ~= position then
 		return
 	end
 	local car = Contract.GetPlayerCar(player)
 	local body = car and car.PrimaryPart
-	if not body or (body.Position - position).Magnitude > PED_HIT_RANGE then
-		return
-	end
-	if body.AssemblyLinearVelocity.Magnitude < PED_HIT_MIN_SPEED then
+	local ranOver = body ~= nil
+		and (body.Position - position).Magnitude <= PED_HIT_RANGE
+		and body.AssemblyLinearVelocity.Magnitude >= PED_HIT_MIN_SPEED
+	if not ranOver and not Combat.NearShot(player, position) then
 		return
 	end
 	local now = os.clock()

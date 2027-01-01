@@ -29,6 +29,8 @@ local CityLayout = require(ReplicatedStorage.Shared.CityLayout)
 local Contract = require(ReplicatedStorage.Shared.Contract)
 local CityTraffic = require(ReplicatedStorage.Shared.CityTraffic)
 local Highway = require(ReplicatedStorage.Shared.Highway)
+local CityHangouts = require(script.Parent.CityHangouts)
+local CombatMath = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("CombatMath"))
 local Names = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Names"))
 local Townsfolk = require(game:GetService("ReplicatedStorage"):WaitForChild("Abdur"):WaitForChild("Townsfolk"))
 -- Sidewalks of every street outside the old downtown grid (Abdur 2026-12-22: life all over the map).
@@ -849,7 +851,8 @@ local function puff(position: Vector3)
 	end)
 end
 
-local function knockFlying(ped: Ped, carBody: BasePart)
+-- `velocity`: of whatever hit them, coming from `from`. `report`: it was this player's doing.
+local function knockFlying(ped: Ped, from: Vector3, velocity: Vector3, report: boolean)
 	local index = table.find(peds, ped)
 	if index then
 		table.remove(peds, index)
@@ -864,11 +867,11 @@ local function knockFlying(ped: Ped, carBody: BasePart)
 	end
 	ped.humanoid.PlatformStand = true
 	ped.root.Anchored = true
-	local carVelocity = carBody.AssemblyLinearVelocity
-	local flat = Vector3.new(carVelocity.X, 0, carVelocity.Z)
-	-- Thrown along the car's path, a little off to the side they were on.
-	local side = (ped.root.Position - carBody.Position):Dot(carBody.CFrame.RightVector)
-	local sideways = carBody.CFrame.RightVector * (if side >= 0 then 1 else -1) * flat.Magnitude * 0.18
+	local flat = Vector3.new(velocity.X, 0, velocity.Z)
+	-- Thrown along its path, a little off to the side they were on.
+	local right = flat.Unit:Cross(Vector3.yAxis)
+	local side = (ped.root.Position - from):Dot(right)
+	local sideways = right * (if side >= 0 then 1 else -1) * flat.Magnitude * 0.18
 	local launch = flat * HIT_LAUNCH + sideways
 	if launch.Magnitude > HIT_MAX_SPEED then
 		launch = launch.Unit * HIT_MAX_SPEED
@@ -890,12 +893,43 @@ local function knockFlying(ped: Ped, carBody: BasePart)
 	-- Everyone nearby runs for it.
 	for _, other in peds do
 		if (other.root.Position - ped.root.Position).Magnitude < PANIC_RADIUS and other.state ~= "entering" then
-			startle(other, { position = carBody.Position, velocity = carVelocity, police = false }, os.clock())
+			startle(other, { position = from, velocity = velocity, police = false }, os.clock())
 		end
 	end
-	if pedHitRemote then
+	if report and pedHitRemote then
 		pedHitRemote:FireServer(ped.root.Position)
 	end
+end
+
+-- The same for people sitting or queueing (Client/CityHangouts).
+local function knockSeated(a: Vector3, b: Vector3, radius: number, from: Vector3, velocity: Vector3, report: boolean)
+	for _, model in CityHangouts.TakeHit(a, b, radius) do
+		local humanoid = model:FindFirstChildOfClass("Humanoid")
+		local root = model:FindFirstChild("HumanoidRootPart")
+		if humanoid and root then
+			knockFlying({ model = model, humanoid = humanoid, root = root } :: any, from, velocity, report)
+		end
+	end
+end
+
+-- A shot along `a`-`b` (Server/Combat tells us about our own), or a blast (a == b).
+local SHOT_PUSH = 45 -- studs/s
+local function hitAlong(a: Vector3, b: Vector3, radius: number, report: boolean)
+	for i = #peds, 1, -1 do
+		local ped = peds[i]
+		local position = ped.root.Position
+		if CombatMath.segmentDistance(position, a, b) <= radius then
+			local way = if (b - a).Magnitude > 1 then b - a else position - a
+			way = Vector3.new(way.X, 0, way.Z)
+			if way.Magnitude < 0.1 then
+				way = -ped.root.CFrame.LookVector
+			end
+			knockFlying(ped, a, way.Unit * SHOT_PUSH, report)
+		end
+	end
+	local along = Vector3.new(b.X - a.X, 0, b.Z - a.Z)
+	local push = if along.Magnitude > 1 then along.Unit else Vector3.xAxis
+	knockSeated(a, b, radius, a, push * SHOT_PUSH, report)
 end
 
 -- Every frame: does the player's car overlap anyone?
@@ -913,6 +947,8 @@ local function checkHits()
 	local half = size / 2 + Vector3.new(HIT_MARGIN, HIT_MARGIN, HIT_MARGIN)
 	-- Look a little ahead so a fast car can't skip over someone between frames.
 	local lead = velocity * (1 / 60)
+	local nose = box.LookVector * half.Z
+	knockSeated(box.Position - nose, box.Position + nose, half.X, body.Position, velocity, true)
 	for i = #peds, 1, -1 do
 		local ped = peds[i]
 		local position = ped.root.Position
@@ -923,7 +959,7 @@ local function checkHits()
 				and math.abs(localPoint.Y) < half.Y + 2
 				and math.abs(localPoint.Z) < half.Z
 			then
-				knockFlying(ped, body)
+				knockFlying(ped, body.Position, velocity, true)
 				break
 			end
 		end
@@ -1146,6 +1182,16 @@ function CityLife.Start()
 	folder.Parent = workspace
 	local remotes = ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("Remotes")
 	pedHitRemote = remotes:WaitForChild(Names.Remotes.PedHit, 10) :: RemoteEvent?
+	if pedHitRemote then
+		pedHitRemote.OnClientEvent:Connect(function(a: Vector3, b: Vector3, radius: number)
+			hitAlong(a, b, radius, true)
+		end)
+	end
+	workspace.ChildAdded:Connect(function(blast)
+		if blast:IsA("Explosion") and blast.BlastRadius > 0 then
+			hitAlong(blast.Position, blast.Position, blast.BlastRadius, false)
+		end
+	end)
 	-- A police officer who is hit shouts like everybody else (Server/PoliceNpcs).
 	task.spawn(function()
 		workspace:WaitForChild("PoliceBodies").ChildAdded:Connect(function(body)
