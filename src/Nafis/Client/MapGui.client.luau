@@ -901,7 +901,7 @@ make("TextLabel", {
 	Font = Enum.Font.Gotham,
 	Text = if TOUCH
 		then "Drag to move · + / − to zoom\nTap: set / clear waypoint"
-		else "Drag to move · Scroll to zoom\nClick: set / clear waypoint\nF fit · C centre · M / Esc close",
+		else "Drag to move · Scroll to zoom\nClick: set / clear waypoint\nF fit · C centre · Tab / Esc close",
 	TextSize = 12,
 	TextWrapped = true,
 	TextColor3 = C.Muted,
@@ -1624,6 +1624,20 @@ full.InputEnded:Connect(function(input)
 		dragFrom = nil
 	end
 end)
+
+-- Roblox's own player list also opens with Tab and covers these buttons: off (Esc still lists everyone).
+pcall(function()
+	game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
+end)
+-- The MAP button beside MENU and KEYS (Abdur 2026-12-31). Phones tap the small map.
+if not (C :: any).UiKit.IsCompact() then
+	local button = (C :: any).UiKit.GuideButton("MapButton", "MAP", "TAB", 2)
+	button.Key.Size = UDim2.fromOffset(34, 22)
+	button.Selectable = false
+	button.Activated:Connect(function()
+		setFull(not full.Visible)
+	end)
+end
 
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed or UserInputService:GetFocusedTextBox() then

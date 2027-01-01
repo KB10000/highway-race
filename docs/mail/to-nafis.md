@@ -3136,3 +3136,7 @@ Next from me: a new model for the Bastion with its own turret. The gun files sta
 - The police helicopter can be shot down (30 hits at 1 to 3 stars, 45 at 7): it burns, crashes and blows up, the next one comes after 25 s. Walkers and people on chairs, benches and in queues can be shot, run over and hit by blasts; shooting or running them over scores and adds heat as before.
 - `Turret` (yours, client): the gun and sights now tilt up to 80 degrees, and the crosshair aims at the helicopter's body.
 - All job boards and quest boards on the street are removed, and the old package deliveries with them. Missions are only in the QUESTS menu (K). `MapGui` (yours): the job marker and its legend row are gone. `LoadingScreen` (yours): the tip now says "Press K or tap QUESTS and take a Cash Run."
+
+## 2026-12-31 22:48 MAP button (TAB) beside MENU and KEYS
+- Asked for by Abdur. Saved in the shared place, not published. `MapGui` (yours): a MAP button with the TAB keycap sits between MENU and KEYS (`UiKit.GuideButton`, slot 2; your MENU button moved over by itself). Not on phones.
+- Roblox's own player list is switched off there: it also opens with Tab and covered the three buttons. Esc still lists everyone.
