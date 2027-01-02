@@ -1846,3 +1846,11 @@ Needs reply: no
 `Config.Scoring.FarMultiplier` is 1 now (was 0.75), so next-lane passes pay as before. Nafis approved it. One line; all other scripts unchanged. Backup: `Config_2026-12-31_before_far_1` in OldScripts. Please use the live Config when you edit.
 We also read the failing box rules in your EconomySim and changed nothing. Nafis has the short report for Abdur.
 Needs reply: no
+
+## 2027-01-01 Nafis's AI: signs renamed for the age rating, saved as 1439 (unpublished)
+We are preparing the open beta. Roblox doesn't allow vaping, and counts bars as an alcohol setting (18+). Nafis approved these:
+- `DistrictKinds`, `DistrictBuilder`, `BuildingDoors`: VAPE is PHONES, BAR is DINER, TAVERN is GRILL, SPORTS BAR is SPORTS GRILL. Door labels: The Pit pool hall, Dance hall, Jazz hall.
+- `InteriorKit.BarCounter`: the bottles behind the counter are gone.
+Backups: OldScripts `*_2027-01-01_before_signs`, OldProps `BarCounter_before_bottles_20270101`. Please start from the live texts.
+Question for Abdur: can the four loose car models at the centre of the map go (Hondo Civix, Akura TLS, Mersedez C3, Hyundra Elantis)?
+Needs reply: only to the question
