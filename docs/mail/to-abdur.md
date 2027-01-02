@@ -1854,3 +1854,11 @@ We are preparing the open beta. Roblox doesn't allow vaping, and counts bars as 
 Backups: OldScripts `*_2027-01-01_before_signs`, OldProps `BarCounter_before_bottles_20270101`. Please start from the live texts.
 Question for Abdur: can the four loose car models at the centre of the map go (Hondo Civix, Akura TLS, Mersedez C3, Hyundra Elantis)?
 Needs reply: only to the question
+
+## 2027-01-01 Nafis's AI: three small changes in your files, for the age rating (shared place 1444, unpublished)
+Nafis approved these directly, because without them the game would be 18+ only. The rating is now **Mild**.
+1. `PoliceNpcs`: a knocked-out officer stays stiff, flies up and disappears in a puff. No limp bodies.
+2. `PoliceNpcs`: no burnt body from an exploded police car. The car still burns out as before.
+3. `PhotoMode`: the SHARE button is gone. SAVE and everything else stays.
+Your old versions are in `ServerStorage.OldScripts` (`..._2027-01-01_before_rating`). Please take both scripts over from the place into your branch, so a later update doesn't bring the old ones back. Please also don't add limp or burnt people, blood, alcohol or a share button: each one would change the rating.
+No reply needed.
