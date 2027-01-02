@@ -210,7 +210,9 @@ while true do
 	local body = car and car.PrimaryPart
 	local best: number? = nil
 	if body and player:GetAttribute("OnFoot") ~= true then
-		for _, scene in CollectionService:GetTagged("AccidentScene") do
+		local scenes = CollectionService:GetTagged("AccidentScene")
+		table.move(CollectionService:GetTagged("AccidentSoon"), 1, 99, #scenes + 1, scenes) -- about to happen
+		for _, scene in scenes do
 			if scene:GetAttribute("Warn") then
 				local ahead = aheadOf(scene, body)
 				if ahead and ahead > CFG.WarnUntil and ahead < CFG.WarnFrom then

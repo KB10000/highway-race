@@ -1318,6 +1318,8 @@ Config.Police = {
 	BustLinger = 4.4, -- seconds the cruisers stay (stopped) after a bust before they despawn
 
 	-- Roadblocks (from RoadblockFromStars).
+	TrapWarnSeconds = 4, -- "ROADBLOCK AHEAD" / "SPIKES AHEAD" shows this long before one is put down
+	TrapAheadSeconds = 3.5, -- and it goes down at least this many seconds of driving ahead
 	RoadblockInterval = 18, -- seconds between roadblocks
 	RoadblockAhead = 650, -- studs ahead of the player
 	CityRoadblockAhead = 360, -- off the highway: studs ahead along the player's road (Server/PursuitGraph)

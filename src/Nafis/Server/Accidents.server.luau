@@ -1,7 +1,7 @@
 -- Highway accidents (CarConfig.Accidents, Nafis 2026-12-13).
 --
 -- Now and then, ahead of a player driving the beltway or one of the local freeways:
---   * a pre-existing accident: two wrecked cars on fire across one or two lanes (no people on
+--   * a pre-existing accident: two wrecked cars on fire across one or two lanes, (no people on
 --     the road: Abdur 2026-12-24 "never on highway or roads"), one police car and an ambulance on standby. Placed far ahead, out of view; Client/AccidentWarning
 --     shows CAR ACCIDENT with a caution sign as the player closes in.
 --   * a live crash (beltway only): two traffic cars just ahead of the player crash into each
@@ -15,6 +15,7 @@
 --   lanes, merges round them and never spawns inside them.
 
 local CollectionService = game:GetService("CollectionService")
+local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -24,6 +25,7 @@ local Highway = Contract.Highway
 local Units = Contract.Units
 local CarBuilder = require(ReplicatedStorage.Nafis.CarBuilder)
 local CarConfig = require(ReplicatedStorage.Nafis.CarConfig)
+local BlastMath = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("BlastMath"))
 local MapPlan = require(ReplicatedStorage:WaitForChild("Abdur"):WaitForChild("MapPlan"))
 
 local CFG = CarConfig.Accidents
@@ -195,6 +197,7 @@ local function debris(around: CFrame, parent: Instance, count: number)
 	for _ = 1, count do
 		local chunk = Instance.new("Part")
 		chunk.Name = "Debris"
+		chunk.CollisionGroup = "CarChassis" -- Shared/CollisionGroups: only the road. (A solid chunk stopped cars like a wall.)
 		chunk.Size = Vector3.new(random:NextNumber(0.4, 1.6), random:NextNumber(0.1, 0.3), random:NextNumber(0.4, 1.8))
 		chunk.Color = if random:NextNumber() < 0.5 then Color3.fromRGB(30, 30, 32) else Color3.fromRGB(80, 82, 86)
 		chunk.Material = Enum.Material.Metal
@@ -354,6 +357,21 @@ local function buildScene(
 	return model
 end
 
+-- Jump ramps (workspace.Nafis.JumpRamps) sit on the shoulders: never put a scene on one
+-- (play test 2026-12-13 had the ambulance parked half inside a ramp).
+local RAMP_CLEARANCE = 90
+local rampParams = OverlapParams.new()
+rampParams.FilterType = Enum.RaycastFilterType.Include
+local function nearJumpRamp(position: Vector3): boolean
+	local nafis = workspace:FindFirstChild("Nafis")
+	local ramps = nafis and nafis:FindFirstChild("JumpRamps")
+	if not ramps then
+		return false
+	end
+	rampParams.FilterDescendantsInstances = { ramps }
+	return #workspace:GetPartBoundsInRadius(position, RAMP_CLEARANCE, rampParams) > 0
+end
+
 local function register(model: Model)
 	local now = os.clock()
 	scenes[model] = {
@@ -433,6 +451,9 @@ local function beltwayScene(
 	local facing = if south then -Highway.DirectionAt(along) else Highway.DirectionAt(along)
 	local centre = Highway.Point(along, mid)
 	local surface = ground(centre) or centre
+	if not wrecks and nearJumpRamp(surface) then
+		return nil -- a live crash stays where it happened; a placed scene moves on
+	end
 	local frame = CFrame.lookAt(surface, surface + facing)
 	-- lateral offsets relative to frame (+ = traffic's right)
 	local rightSign = if south then -1 else 1
@@ -538,6 +559,16 @@ local function walk(line: { Vector3 }, i: number, t: number, dir: number, distan
 	end
 end
 
+-- Would a scene here appear right in front of somebody?
+local function inView(position: Vector3): boolean
+	for _, d in drivers() do
+		if (d.body.Position - position).Magnitude < 800 then
+			return true
+		end
+	end
+	return false
+end
+
 local function freewayScene(driver: Driver): Model?
 	local line, i, t = onFreeway(driver.body.Position)
 	if not line or not i or not t then
@@ -546,12 +577,12 @@ local function freewayScene(driver: Driver): Model?
 	local segDir = (line[i + 1] - line[i]).Unit
 	local dir = if driver.velocity:Dot(segDir) >= 0 then 1 else -1
 	local point, forward = walk(line, i, t, dir, random:NextNumber(CFG.AheadMin, CFG.AheadMax))
-	if not point or not forward or nearInterchange(point) then
+	if not point or not forward or nearInterchange(point) or inView(point) then
 		return nil
 	end
 	local right = forward:Cross(Vector3.yAxis).Unit
 	local probe = ground(point + right * 14 + Vector3.new(0, driver.body.Position.Y, 0))
-	if not probe then
+	if not probe or nearJumpRamp(probe) then
 		return nil
 	end
 	local frame = CFrame.lookAt(probe, probe + forward)
@@ -589,7 +620,12 @@ local function liveCrash(driver: Driver): boolean
 			if a and s == south then
 				local ahead = Highway.Delta(along, a) * sign
 				if ahead > CFG.LiveAheadMin and ahead < CFG.LiveAheadMax then
-					table.insert(candidates, { model = model, root = root, along = a, lateral = lateral :: number })
+					-- where it will be when the warning has been up for LiveWarn seconds
+					local later = a + root.AssemblyLinearVelocity:Dot(Highway.DirectionAt(a)) * CFG.LiveWarn
+					table.insert(
+						candidates,
+						{ model = model, root = root, along = a, later = later, lateral = lateral :: number }
+					)
 				end
 			end
 		end
@@ -601,9 +637,33 @@ local function liveCrash(driver: Driver): boolean
 				c1 ~= c2
 				and gap > Highway.LaneWidth * 0.6
 				and gap < Highway.LaneWidth * 1.5
-				and math.abs(Highway.Delta(c1.along, c2.along)) < 25
+				and math.abs(Highway.Delta(c1.later, c2.later)) < 25
 			then
 				if MapPlan.NearExit(c1.along, CFG.ExitMargin) then
+					return false
+				end
+				-- The warning first (Client/AccidentWarning), the crash a few seconds later.
+				local soon = Instance.new("Configuration")
+				soon.Name = "AccidentSoon"
+				soon:SetAttribute("Kind", "Beltway")
+				soon:SetAttribute("Along", Highway.Wrap(c1.later))
+				soon:SetAttribute("South", south)
+				soon:SetAttribute("Warn", true)
+				CollectionService:AddTag(soon, "AccidentSoon")
+				soon.Parent = folder()
+				task.wait(CFG.LiveWarn)
+				Debris:AddItem(soon, 6)
+				for _, c in { c1, c2 } do
+					if not c.root.Parent or not c.model.Parent or c.model:GetAttribute(Contract.Attributes.Wrecked) then
+						soon:Destroy()
+						return false
+					end
+				end
+				if
+					MapPlan.NearExit(Highway.Locate(c1.root.Position), CFG.ExitMargin)
+					or (c1.root.Position - c2.root.Position).Magnitude > CFG.LiveMaxGap
+				then
+					soon:Destroy()
 					return false
 				end
 				-- swerve into each other
@@ -639,6 +699,8 @@ local function liveCrash(driver: Driver): boolean
 					if not scene then
 						return
 					end
+					scene:SetAttribute("Warn", true)
+					soon:Destroy()
 					-- responders turn up once nobody is right on top of it (or after a while anyway)
 					task.spawn(function()
 						local waited = 0
@@ -668,7 +730,6 @@ local function liveCrash(driver: Driver): boolean
 							scene
 						)
 						ambulance(frame * CFrame.new(shoulder - 2, 0, -24), scene)
-						scene:SetAttribute("Warn", true) -- later arrivals get the warning
 					end)
 				end)
 				return true
@@ -692,7 +753,9 @@ local function roll(driver: Driver, now: number)
 		if not made then
 			local sign = if south then -1 else 1
 			local dist = random:NextNumber(CFG.AheadMin, CFG.AheadMax)
-			made = beltwayScene(Highway.Wrap(along + sign * dist), south, nil, nil, true) ~= nil
+			local where = Highway.Wrap(along + sign * dist)
+			made = not inView(Highway.Point(where, if south then Highway.GetSouthboundOffset() else 0))
+				and beltwayScene(where, south, nil, nil, true) ~= nil
 		end
 	else
 		made = freewayScene(driver) ~= nil
@@ -727,6 +790,62 @@ local function cleanup(now: number)
 		end
 	end
 end
+
+-- Nitro goes through these cars too (Nafis 2026-12-24: "any car"). Same rules and numbers as traffic in
+-- Abdur's Server/NitroDemolition, which only knows cars that drive.
+local BLAST_SPEED = Units.MphToStudsPerSecond(55)
+local function blastThrough(body: BasePart, target: Model)
+	local velocity = body.AssemblyLinearVelocity
+	local side = if (target:GetPivot().Position - body.Position):Dot(body.CFrame.RightVector) >= 0 then 1 else -1
+	local size = BlastMath.Of(target)
+	pcall(
+		Contract.WreckCar,
+		target,
+		velocity * 1.1
+			+ body.CFrame.RightVector * side * velocity.Magnitude * 0.35
+			+ Vector3.new(0, velocity.Magnitude * 0.45 + 40, 0)
+	)
+	for _, part in target:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.CollisionGroup, part.CanQuery, part.CanTouch = "CarChassis", false, false
+		end
+	end
+	local explosion = Instance.new("Explosion")
+	explosion.Position, explosion.BlastRadius, explosion.BlastPressure = target:GetPivot().Position, 0, 0
+	explosion.DestroyJointRadiusPercent, explosion.ExplosionType = 0, Enum.ExplosionType.NoCraters
+	explosion:SetAttribute(BlastMath.Attribute, size)
+	explosion.Parent = workspace
+end
+task.spawn(function()
+	while true do
+		task.wait(1 / 30)
+		if next(scenes) == nil then
+			task.wait(0.5)
+			continue
+		end
+		for _, d in drivers() do
+			local car = d.body:FindFirstAncestorOfClass("Model")
+			local speed = d.body.AssemblyLinearVelocity:Dot(d.body.CFrame.LookVector)
+			if not car or car:GetAttribute("AbdurBoosting") ~= true or speed < BLAST_SPEED then
+				continue
+			end
+			local reach = 12 + math.clamp(speed * 0.28, 14, 110)
+			for scene in scenes do
+				if not scene.Parent or (scene:GetPivot().Position - d.body.Position).Magnitude > 260 then
+					continue
+				end
+				for _, target in scene:GetChildren() do
+					if target:IsA("Model") and not target:GetAttribute(Contract.Attributes.Wrecked) and target.Name ~= "Cone" then
+						local at = d.body.CFrame:PointToObjectSpace(target:GetPivot().Position)
+						if at.Z < 6 and at.Z > -reach and math.abs(at.X) < 11 and math.abs(at.Y) < 12 then
+							blastThrough(d.body, target)
+						end
+					end
+				end
+			end
+		end
+	end
+end)
 
 -- Studio / tests: ServerStorage hook to force a scene ahead of a player now.
 local hook = Instance.new("BindableFunction")
@@ -772,10 +891,13 @@ task.spawn(function()
 					and d.velocity.Magnitude >= minSpeed
 					and random:NextNumber() < CFG.Chance
 				then
-					local ok, err = pcall(roll, d, now)
-					if not ok then
-						warn("[Accidents] " .. tostring(err))
-					end
+					-- (spawned: a live crash waits for its warning)
+					task.spawn(function()
+						local ok, err = pcall(roll, d, now)
+						if not ok then
+							warn("[Accidents] " .. tostring(err))
+						end
+					end)
 				end
 			end
 		end

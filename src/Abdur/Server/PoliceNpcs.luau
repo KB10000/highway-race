@@ -421,8 +421,32 @@ local function bodiesFolder(): Instance
 	return folder :: Instance
 end
 
--- Knocks the officer down: a ragdoll flung with `impulse` (studs/s). `killer` gets the
--- credit (heat + takedown) when known.
+-- A puff of smoke, as for the walkers (Client/CityLife).
+local function puff(position: Vector3)
+	local part = Instance.new("Part")
+	part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
+	part.Transparency, part.Size, part.Position = 1, Vector3.one, position
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	smoke.Color = ColorSequence.new(Color3.fromRGB(235, 235, 240))
+	smoke.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2), NumberSequenceKeypoint.new(1, 6) })
+	smoke.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
+	smoke.Lifetime = NumberRange.new(0.6, 0.9)
+	smoke.Speed = NumberRange.new(6, 12)
+	smoke.SpreadAngle = Vector2.new(180, 180)
+	smoke.Rate = 90 -- (Emit does not reach the players from the server)
+	smoke.Parent = part
+	part.Parent = workspace
+	task.delay(0.25, function()
+		smoke.Enabled = false
+	end)
+	Debris:AddItem(part, 1.6)
+end
+
+-- Knocks the officer flying with `impulse` (studs/s). `killer` gets the credit (heat + takedown) when known.
+-- Cartoon only, for the age rating (Nafis 2027-01-01): a stiff figure tumbles through the air and is gone in a
+-- puff, like the walkers. No limp bodies, none left lying.
+local PUFF_AFTER = 1.5
 function PoliceNpcs.Kill(model: Model, impulse: Vector3, killer: Player?)
 	local npc = npcs[model]
 	if not npc or PoliceNpcs.IsDead(model) then
@@ -434,35 +458,7 @@ function PoliceNpcs.Kill(model: Model, impulse: Vector3, killer: Player?)
 	for _, track in npc.tracks do
 		track:Stop(0)
 	end
-	NpcRigs.Aim(model, false) -- arms off the gun, or they stay stiff on the ground
-	-- Joints become loose ball sockets; the limbs collide with the road. Description-built
-	-- rigs pose with AnimationConstraints and already carry the ball sockets: switch the
-	-- animated joints off (the Root stays, keeping the hip on the root part). Classic
-	-- Motor6D rigs get sockets made here.
-	for _, joint in model:GetDescendants() do
-		if joint:IsA("AnimationConstraint") and joint.Name ~= "Root" then
-			joint.Enabled = false
-		elseif joint:IsA("BallSocketConstraint") then
-			joint.Enabled = true
-		elseif joint:IsA("Motor6D") and joint.Name ~= "Root" and joint.Part0 and joint.Part1 then
-			local a0 = Instance.new("Attachment")
-			a0.CFrame = joint.C0
-			a0.Parent = joint.Part0
-			local a1 = Instance.new("Attachment")
-			a1.CFrame = joint.C1
-			a1.Parent = joint.Part1
-			local socket = Instance.new("BallSocketConstraint")
-			socket.Attachment0 = a0
-			socket.Attachment1 = a1
-			socket.LimitsEnabled = true
-			socket.UpperAngle = if joint.Name == "Neck" then 40 else 70
-			socket.TwistLimitsEnabled = true
-			socket.TwistLowerAngle = -40
-			socket.TwistUpperAngle = 40
-			socket.Parent = joint.Part1
-			joint.Enabled = false
-		end
-	end
+	NpcRigs.Aim(model, false) -- arms off the gun
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then
 			part.Anchored = false
@@ -472,7 +468,7 @@ function PoliceNpcs.Kill(model: Model, impulse: Vector3, killer: Player?)
 			end
 		end
 	end
-	-- Let the humanoid go limp (it stops balancing the body upright).
+	-- The humanoid stops balancing the body upright.
 	npc.humanoid.EvaluateStateMachine = true
 	npc.humanoid:SetStateEnabled(Enum.HumanoidStateType.GettingUp, false)
 	npc.humanoid:ChangeState(Enum.HumanoidStateType.Physics)
@@ -481,14 +477,14 @@ function PoliceNpcs.Kill(model: Model, impulse: Vector3, killer: Player?)
 	pcall(function()
 		npc.root:SetNetworkOwner(nil) -- the server owns the fall (no client flings it)
 	end)
-	-- (Loose limbs would hold the hip back: every part gets the push.)
+	impulse = Vector3.new(impulse.X, math.max(impulse.Y, 46), impulse.Z) -- always up and away
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then
 			part.AssemblyLinearVelocity = impulse
 		end
 	end
 	npc.root.AssemblyAngularVelocity =
-		Vector3.new(random:NextNumber(-8, 8), random:NextNumber(-4, 4), random:NextNumber(-8, 8))
+		Vector3.new(random:NextNumber(-14, 14), random:NextNumber(-6, 6), random:NextNumber(-14, 14))
 	table.insert(bodies, model)
 	while #bodies > PoliceConfig.NpcBodyMax do
 		local oldest = table.remove(bodies, 1)
@@ -496,24 +492,9 @@ function PoliceNpcs.Kill(model: Model, impulse: Vector3, killer: Player?)
 			oldest:Destroy()
 		end
 	end
-	-- They stay down where they fell (Abdur 2026-12-30), until nobody is there to see them go.
-	task.spawn(function()
-		task.wait(PoliceConfig.NpcBodyLifetime / 2)
-		for _, part in model:GetDescendants() do
-			if part:IsA("BasePart") then
-				part.Anchored = true -- at rest: costs no physics
-			end
-		end
-		local seen = true
-		while seen and model.Parent do
-			task.wait(PoliceConfig.NpcBodyLifetime / 2)
-			seen = false
-			for _, player in Players:GetPlayers() do
-				local car = Contract.GetPlayerCar(player)
-				local body = car and car.PrimaryPart
-				seen = seen
-					or (body ~= nil and (body.Position - npc.root.Position).Magnitude < PoliceConfig.NpcBodyRange)
-			end
+	task.delay(PUFF_AFTER, function()
+		if model.Parent then
+			puff(npc.root.Position)
 		end
 		local index = table.find(bodies, model)
 		if index then
@@ -526,45 +507,9 @@ function PoliceNpcs.Kill(model: Model, impulse: Vector3, killer: Player?)
 	end
 end
 
--- Burnt black: uniform, skin and gear, still smoking for a while.
-local function char(model: Model)
-	for _, d in model:GetDescendants() do
-		if
-			d:IsA("Clothing")
-			or d:IsA("ShirtGraphic")
-			or d:IsA("BodyColors")
-			or d:IsA("Decal")
-			or d:IsA("SurfaceAppearance")
-		then
-			d:Destroy()
-		elseif d:IsA("SpecialMesh") then
-			d.TextureId = ""
-			d.VertexColor = Vector3.one
-		elseif d:IsA("BasePart") then
-			if d:IsA("MeshPart") then
-				d.TextureID = ""
-			end
-			d.Color = d.Color:Lerp(CHAR_COLOR, 0.9)
-			d.Material = Enum.Material.Slate
-		end
-	end
-	local torso = model:FindFirstChild("UpperTorso")
-	if torso then
-		local fire = Instance.new("Fire")
-		fire.Size, fire.Heat = 3, 5
-		fire.Parent = torso
-		local smoke = Instance.new("Smoke")
-		smoke.Color, smoke.Opacity = Color3.fromRGB(40, 40, 40), 0.15
-		smoke.Size, smoke.RiseVelocity = 1, 3
-		smoke.Parent = torso
-		Debris:AddItem(fire, 7)
-		Debris:AddItem(smoke, 14)
-	end
-end
-
 -- A police car that blew up (`thrown`) or burnt out: black, glass gone, every light dead. The figure
--- in the seat goes, and a burnt body comes out beside the car. The wreck itself is already scored.
-function PoliceNpcs.BurnCar(car: Model, thrown: boolean)
+-- in the seat is gone in a puff: no burnt bodies (age rating, Nafis 2027-01-01). The wreck itself is already scored.
+function PoliceNpcs.BurnCar(car: Model, _thrown: boolean)
 	car:SetAttribute("Exploded", true) -- nothing left to blow up; Client/PoliceLights goes dark
 	car:SetAttribute("LightsBroken", true) -- NightLights, CarLamps
 	local seated = {}
@@ -581,38 +526,12 @@ function PoliceNpcs.BurnCar(car: Model, thrown: boolean)
 			end
 		end
 	end
-	local body = car.PrimaryPart
-	if #seated == 0 or not body then
-		return
+	if seated[1] then
+		puff(seated[1].Position)
 	end
 	for _, part in seated do
 		part:Destroy()
 	end
-	local look = flat(body.CFrame.LookVector)
-	look = if look.Magnitude > 0.1 then look.Unit else Vector3.zAxis
-	local side = look:Cross(Vector3.yAxis) * -1 -- the driver's side
-	local params = RaycastParams.new()
-	params.FilterDescendantsInstances = { car }
-	local reach = body.Size.X / 2 + 2.5
-	if workspace:Raycast(body.Position, side * reach, params) then
-		side = -side -- a wall on that side: out of the other door
-	end
-	local outfit = car:GetAttribute("DriverOutfit")
-	local at = body.Position + side * reach
-	local model =
-		NpcRigs.Standing(if typeof(outfit) == "string" then outfit else "County", CFrame.lookAt(at, at + look), false)
-	if not model then
-		return
-	end
-	model:SetAttribute("Burnt", true) -- no shout (Client/CityLife)
-	model.Parent = bodiesFolder()
-	if not PoliceNpcs.Register(model, { kind = "Officer" }) then
-		model:Destroy() -- too many officers already: nothing left of this one
-		return
-	end
-	local fling = if thrown then side * 24 + Vector3.new(0, 42, 0) else side * 7 + Vector3.new(0, 4, 0)
-	PoliceNpcs.Kill(model, flat(body.AssemblyLinearVelocity) * 0.6 + fling, nil)
-	char(model)
 end
 
 local function bodyPoints(npc: Npc): (Vector3, Vector3)

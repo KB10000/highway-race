@@ -294,6 +294,7 @@ type Chase = {
 	respawnAt: number, -- os.clock() when missing cruisers may spawn
 	lastRoadblock: number,
 	lastSpike: number,
+	soon: { [string]: number }, -- "Roadblock" / "Spikes": os.clock() since the player is being warned of one
 	lastTank: number, -- os.clock() of the last army tank (7 stars)
 	lastHeatGain: number, -- os.clock() of the last AddHeat
 	recklessUntil: number, -- os.clock() until which a wanted player counts as reckless
@@ -461,6 +462,7 @@ local function getChase(player: Player): Chase
 			respawnAt = 0,
 			lastRoadblock = 0,
 			lastSpike = 0,
+			soon = {},
 			lastTank = 0,
 			lastHeatGain = 0,
 			recklessUntil = 0,
@@ -1013,6 +1015,54 @@ local function guardOutfit(chase: Chase): string
 	return if chase.stars >= 7 then "Army" elseif chase.stars >= 6 then "Swat" else "State"
 end
 
+-- Traps come with a warning first (Abdur 2027-01-01: "a ui warning before ... then an appropriate
+-- grace period"). True once the player has been warned for TrapWarnSeconds.
+local function trapWarned(chase: Chase, kind: string, now: number): boolean
+	local since = chase.soon[kind]
+	if not since then
+		chase.soon[kind] = now
+		return false
+	end
+	return now - since >= PoliceConfig.TrapWarnSeconds
+end
+
+-- No room for it all this time: drop the warning, and this trap with it.
+local function trapExpired(chase: Chase, kind: string, now: number): boolean
+	local since = chase.soon[kind]
+	if since and now - since > PoliceConfig.TrapWarnSeconds + 6 then
+		chase.soon[kind] = nil
+		return true
+	end
+	return false
+end
+
+-- How far ahead a trap goes: `least` studs, more for a fast driver.
+local function trapAhead(body: BasePart, least: number): number
+	local speed = (body.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude
+	return math.clamp(speed * PoliceConfig.TrapAheadSeconds, least, 1000)
+end
+
+-- Client/PoliceRadar shows the warning while this attribute is set, until it sees the trap itself.
+local function updateTrapNotice(player: Player, chase: Chase, now: number)
+	local notice: string? = nil
+	for kind, trap in
+		{
+			Roadblock = { list = chase.roadblocks :: { any }, from = PoliceConfig.RoadblockFromStars },
+			Spikes = { list = chase.spikes :: { any }, from = PoliceConfig.SpikeFromStars },
+		}
+	do
+		local newest = trap.list[#trap.list]
+		if chase.stars < trap.from then
+			chase.soon[kind] = nil
+		elseif chase.soon[kind] or (newest and now - newest.spawnedAt < 3) then
+			notice = kind
+		end
+	end
+	if player:GetAttribute("TrapSoon") ~= notice then
+		player:SetAttribute("TrapSoon", notice)
+	end
+end
+
 local function spawnRoadblock(player: Player, chase: Chase, along: number, now: number)
 	local frame = chase.frame
 	local gapLane = random:NextInteger(1, Highway.LaneCount)
@@ -1103,7 +1153,7 @@ end
 
 local function spawnSpikes(player: Player, chase: Chase, playerBody: BasePart, now: number)
 	local frame = chase.frame
-	local along = frameAlong(frame, playerBody.Position) + PoliceConfig.SpikeAhead
+	local along = frameAlong(frame, playerBody.Position) + trapAhead(playerBody, PoliceConfig.SpikeAhead)
 	if not onHighwayStretch(frame, along) then
 		return
 	end
@@ -1220,7 +1270,7 @@ local function addBlockCar(chase: Chase, position: Vector3, direction: Vector3, 
 end
 
 local function spawnCityRoadblock(player: Player, chase: Chase, playerBody: BasePart, now: number): boolean
-	local point, direction, asphalt = CityPursuit.RoadAhead(playerBody, PoliceConfig.CityRoadblockAhead)
+	local point, direction, asphalt = CityPursuit.RoadAhead(playerBody, trapAhead(playerBody, PoliceConfig.CityRoadblockAhead))
 	if not point or not direction or not asphalt or SafeZones.IsSafe(point) then
 		return false
 	end
@@ -1262,7 +1312,7 @@ end
 local placeLineSpikes: (Player, Chase, Vector3, Vector3, { number }, number, boolean, number) -> ()
 
 local function spawnCitySpikes(player: Player, chase: Chase, playerBody: BasePart, now: number): boolean
-	local point, direction, asphalt = CityPursuit.RoadAhead(playerBody, PoliceConfig.CitySpikeAhead)
+	local point, direction, asphalt = CityPursuit.RoadAhead(playerBody, trapAhead(playerBody, PoliceConfig.CitySpikeAhead))
 	if not point or not direction or not asphalt or SafeZones.IsSafe(point) then
 		return false
 	end
@@ -1414,7 +1464,7 @@ local function hugLine(
 end
 
 local function spawnHugSpikes(player: Player, chase: Chase, body: BasePart, now: number, offHighway: boolean): boolean
-	local point, direction = hugLine(player, chase, body, PoliceConfig.HugSpikeAhead, offHighway)
+	local point, direction = hugLine(player, chase, body, trapAhead(body, PoliceConfig.HugSpikeAhead), offHighway)
 	if not point or not direction then
 		return false
 	end
@@ -1430,7 +1480,7 @@ local function spawnHugRoadblock(
 	now: number,
 	offHighway: boolean
 ): boolean
-	local point, direction = hugLine(player, chase, body, PoliceConfig.HugRoadblockAhead, offHighway)
+	local point, direction = hugLine(player, chase, body, trapAhead(body, PoliceConfig.HugRoadblockAhead), offHighway)
 	if not point or not direction then
 		return false
 	end
@@ -1536,7 +1586,13 @@ local function updateSpikes(
 	chase.lastPosition = position
 
 	local interval = PoliceConfig.SpikeInterval * (if chase.hugging then PoliceConfig.HugTrapIntervalScale else 1)
-	if chase.stars >= PoliceConfig.SpikeFromStars and now - chase.lastSpike >= interval then
+	if chase.stars >= PoliceConfig.SpikeFromStars and now - chase.lastSpike >= interval - PoliceConfig.TrapWarnSeconds then
+		if not trapWarned(chase, "Spikes", now) then
+			return
+		elseif trapExpired(chase, "Spikes", now) then
+			chase.lastSpike = now
+			return
+		end
 		-- Hugging: on their own line (shoulder, verge, grass) when there's ground for it.
 		local placed = chase.hugging and spawnHugSpikes(player, chase, playerBody, now, offHighway)
 		if not placed and not offHighway then
@@ -1545,14 +1601,17 @@ local function updateSpikes(
 		end
 		if placed or spawnCitySpikes(player, chase, playerBody, now) then
 			chase.lastSpike = now
+			chase.soon.Spikes = nil
 		else
-			chase.lastSpike = now - PoliceConfig.SpikeInterval + 1 -- no road ahead: look again in 1 s
+			chase.lastSpike = now - interval + PoliceConfig.TrapWarnSeconds + 1 -- no road ahead: look again in 1 s
 		end
 	end
 end
 
 -- Removes every police model and resets the player to "not wanted".
 local function clearChase(player: Player, chase: Chase, lingerSeconds: number?)
+	chase.soon = {}
+	player:SetAttribute("TrapSoon", nil)
 	for _, cruiser in chase.cruisers do
 		if cruiser.officer then
 			PoliceOfficers.Remove(cruiser.officer)
@@ -2572,29 +2631,35 @@ local function updateRoadblocks(player: Player, chase: Chase, playerBody: BasePa
 		return
 	end
 	local interval = PoliceConfig.RoadblockInterval * (if chase.hugging then PoliceConfig.HugTrapIntervalScale else 1)
-	if now - chase.lastRoadblock < interval then
+	if now - chase.lastRoadblock < interval - PoliceConfig.TrapWarnSeconds or not trapWarned(chase, "Roadblock", now) then
+		return
+	elseif trapExpired(chase, "Roadblock", now) then
+		chase.lastRoadblock = now
 		return
 	end
 	-- Hugging the edges / off-road: across the player's own line.
 	if chase.hugging and spawnHugRoadblock(player, chase, playerBody, now, offHighway) then
 		chase.lastRoadblock = now
+		chase.soon.Roadblock = nil
 		return
 	end
 	-- Off the highway (city streets, farm lanes, freeways): on the player's road ahead.
 	if offHighway then
 		if spawnCityRoadblock(player, chase, playerBody, now) then
 			chase.lastRoadblock = now
+			chase.soon.Roadblock = nil
 		else
-			chase.lastRoadblock = now - PoliceConfig.RoadblockInterval + 1 -- look again in 1 s
+			chase.lastRoadblock = now - interval + PoliceConfig.TrapWarnSeconds + 1 -- look again in 1 s
 		end
 		return
 	end
-	local along = playerAlong + PoliceConfig.RoadblockAhead
+	local along = playerAlong + trapAhead(playerBody, PoliceConfig.RoadblockAhead)
 	if onHighwayStretch(chase.frame, along) then
 		if now - chase.lastRoadblock < interval + ROADBLOCK_PATIENCE and trafficArriving(chase.frame, along) then
 			return
 		end
 		chase.lastRoadblock = now
+		chase.soon.Roadblock = nil
 		spawnRoadblock(player, chase, along, now)
 	end
 end
@@ -2964,6 +3029,7 @@ local function updatePlayer(player: Player, chase: Chase, now: number)
 	updateRange(player, chase, nearest, now)
 	updateRoadblocks(player, chase, body, now, offHighway)
 	updateSpikes(player, chase, body, previousAlong, now, offHighway)
+	updateTrapNotice(player, chase, now)
 	updateTanks(player, chase, body, now, offHighway)
 	local airStars = if chase.ease then math.min(chase.stars, chase.ease.airStars) else chase.stars
 	Helicopter.Update(player, airStars, body, chase.unseen > 0.5)

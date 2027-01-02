@@ -1085,6 +1085,7 @@ local jobTarget: Vector2? = nil
 -- on the minimap pill, by the waypoint on the full map, and on a beacon standing at the spot.
 
 local MapRoute = require(ReplicatedStorage.Abdur:WaitForChild("MapRoute"))
+local RouteArrows = require(ReplicatedStorage.Abdur:WaitForChild("RouteArrows")) -- the glowing arrows on the road
 local RoutePlan = require(ReplicatedStorage.Abdur:WaitForChild("MapPlan"))
 local STUDS_TO_M = 0.28
 local ROUTE_OFF = 90 -- studs off the route before it is planned again
@@ -2242,6 +2243,8 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 	updateRoute(me, now)
 	updateBeacon()
+	local root = player.Character and player.Character.PrimaryPart
+	RouteArrows.Update(if waypoint and root then routePts else nil, routeSeg, if root then root.Position else Vector3.zero)
 	if waypoint then
 		local p, r = miniAt(waypoint)
 		if r > edge then

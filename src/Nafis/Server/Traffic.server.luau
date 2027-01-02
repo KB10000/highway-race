@@ -29,9 +29,9 @@ local YAW_DEADBAND = 0.002 -- radians
 local LANE_CORRECTION_GAIN = 2
 local LANE_CORRECTION_MAX = 10
 local ONCOMING_SHARE = 0.4 -- share of new traffic on the southbound (oncoming) carriageway
--- Lane wander: up to DRIFT_MAX studs off centre, eased at DRIFT_RATE studs/s, new target
+-- Lane wander: a little off its line, eased at DRIFT_RATE studs/s, new target
 -- every DRIFT_INTERVAL_MIN..MAX seconds. Subtle from a distance, real gaps up close.
-local DRIFT_MAX = 1.6
+-- (how far: TrafficConfig.Wander)
 local DRIFT_RATE = 0.6
 local DRIFT_INTERVAL_MIN, DRIFT_INTERVAL_MAX = 3, 9
 -- Lane changes: every LANE_THINK_MIN..MAX s a driver may move one lane over. The
@@ -130,11 +130,13 @@ local function laneSpeed(lane: number): number
 	return Units.MphToStudsPerSecond(mph)
 end
 
+-- Where a car of this lane keeps: the lane's middle, and a little to its own side of the road (TrafficConfig.Spread).
 local function laneLateral(lane: number, south: boolean): number
+	local aside = (lane - (Highway.LaneCount + 1) / 2) * TrafficConfig.Spread
 	if south then
-		return Highway.GetSouthboundOffset() + Highway.GetRoadWidth() / 2 - (lane - 0.5) * Highway.LaneWidth
+		return Highway.GetSouthboundOffset() + Highway.GetRoadWidth() / 2 - (lane - 0.5) * Highway.LaneWidth - aside
 	end
-	return (lane - 0.5) * Highway.LaneWidth - Highway.GetRoadWidth() / 2
+	return (lane - 0.5) * Highway.LaneWidth - Highway.GetRoadWidth() / 2 + aside
 end
 
 -- Accident scenes (Server/Accidents): lanes blocked by wrecks. Traffic brakes for them,
@@ -302,11 +304,12 @@ local function pickType(lane: number)
 	return allowed[#allowed]
 end
 
--- Time of day sets how busy the highway is: rush hours are packed, late night is thin.
+-- Mostly light, so there is room to race; now and then a wave of heavy traffic comes through
+-- (Abdur 2027-01-01). Late night is thin. Server/CityTraffic reads the same number.
 local function trafficDensity(): number
 	local t = game:GetService("Lighting").ClockTime
-	if (t >= 7 and t < 9.5) or (t >= 16.5 and t < 19) then
-		return 1.3
+	if workspace.DistributedGameTime % TrafficConfig.WaveEvery > TrafficConfig.WaveEvery - TrafficConfig.WaveSeconds then
+		return TrafficConfig.WaveDensity
 	elseif t >= 23 or t < 5 then
 		return 0.6
 	end
@@ -335,9 +338,7 @@ local function onRoadSurface(position: Vector3): Vector3
 end
 
 local function spawnTraffic(lane: number, south: boolean, along: number)
-	local position = onRoadSurface(
-		if south then Highway.GetSouthboundLaneCenter(lane, along) else Highway.GetLaneCenter(lane, along)
-	)
+	local position = onRoadSurface(Highway.Point(along, laneLateral(lane, south)))
 
 	local heading = if south then -Highway.DirectionAt(along) else Highway.DirectionAt(along)
 	local colors = TrafficConfig.Colors
@@ -668,6 +669,9 @@ local function populate()
 	-- A player on or heading to the highway at speed gets ApproachExtra more cars in the
 	-- stretch ahead (their direction of travel), capped lower in total (ApproachGlobalMax).
 	local density = trafficDensity()
+	if workspace:GetAttribute("TrafficDensity") ~= density then
+		workspace:SetAttribute("TrafficDensity", density)
+	end
 	local spawned = 0
 	for _, playerCar in playerCars do
 		local boosted = playerCar.boosted
@@ -684,7 +688,7 @@ local function populate()
 		do
 			attempts += 1
 			local sparse = countNear(playerCar.along, heading) < wanted / 2
-			local minAhead = if sparse then 150 else TrafficConfig.SpawnAhead * 0.7
+			local minAhead = if sparse then TrafficConfig.SparseAhead else TrafficConfig.SpawnAhead * 0.7
 			local along =
 				Highway.Wrap(playerCar.along + heading * random:NextNumber(minAhead, TrafficConfig.SpawnAhead))
 			local lane = random:NextInteger(1, Highway.LaneCount)
@@ -853,7 +857,7 @@ local function drive()
 
 		if now >= car.nextDrift and not car.changing then
 			car.nextDrift = now + random:NextNumber(DRIFT_INTERVAL_MIN, DRIFT_INTERVAL_MAX)
-			car.driftTarget = if random:NextNumber() < 0.45 then 0 else random:NextNumber(-DRIFT_MAX, DRIFT_MAX)
+			car.driftTarget = if random:NextNumber() < 0.45 then 0 else random:NextNumber(-TrafficConfig.Wander, TrafficConfig.Wander)
 		end
 		car.drift += math.clamp(car.driftTarget - car.drift, -DRIFT_RATE * DRIVE_INTERVAL, DRIFT_RATE * DRIVE_INTERVAL)
 		local sideSign = if car.south then -1 else 1
@@ -919,8 +923,8 @@ local function detectNearMisses()
 
 				local playerWidth = playerCar.model:GetAttribute("Width") or playerCar.body.Size.X
 				local edgeGap = lateralGap - playerWidth / 2 - car.halfWidth
-				if edgeGap >= 0 and edgeGap <= NearMissConfig.MaxEdgeGap then
-					Contract.NearMiss:Fire(player, model, edgeGap)
+				if edgeGap >= -NearMissConfig.Slack and edgeGap <= NearMissConfig.MaxEdgeGap then
+					Contract.NearMiss:Fire(player, model, math.max(edgeGap, 0))
 				end
 			end
 		end

@@ -1027,15 +1027,15 @@ local function build()
 	picture.ZIndex = 11
 	picture.Parent = card
 	local shown: string? = nil
-	local third = math.floor((cardW - 32) / 3)
+	local half = math.floor((cardW - 24) / 2)
 	local function cardAction(order: number, words: string, colour: Color3, act: (string) -> ())
 		local b = UiKit.Button({
 			Name = words,
 			Text = words,
 			TextScaled = false,
 			TextSize = if compact then 13 else 17,
-			Position = UDim2.fromOffset(8 + (order - 1) * (third + 8), picH + 16),
-			Size = UDim2.fromOffset(third, cardButton),
+			Position = UDim2.fromOffset(8 + (order - 1) * (half + 8), picH + 16),
+			Size = UDim2.fromOffset(half, cardButton),
 			BackgroundColor3 = colour,
 			ZIndex = 11,
 		})
@@ -1067,15 +1067,8 @@ local function build()
 			say("Saving isn't possible on this device")
 		end
 	end)
-	cardAction(2, "SHARE", rgb(30, 130, 230), function(id)
-		local ok = pcall(function()
-			(CaptureService :: any):PromptShareCapture(Content.fromUri(id), "", function() end, function() end)
-		end)
-		if not ok then
-			say("Sharing isn't possible on this device")
-		end
-	end)
-	cardAction(3, "CLOSE", rgb(70, 64, 110), function()
+	-- (No SHARE button: built-in sharing would make the game 16+. Nafis 2027-01-01.)
+	cardAction(2, "CLOSE", rgb(70, 64, 110), function()
 		showCard(nil)
 	end)
 

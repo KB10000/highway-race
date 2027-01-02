@@ -536,6 +536,7 @@ function StreetNet.Init()
 				local lane = newLane(`N{i}_{way}_{index}`, points, MPH[seg.kind])
 				lane.node = to
 				lane.index, lane.count = index, #offsets
+				lane.freeway, lane.road = seg.kind == "freeway", seg.road
 				local n = #points
 				local e, s = points[n] - points[n - 1], points[2] - points[1]
 				lane.outX, lane.outA = norm(e.X, -e.Z)
@@ -595,6 +596,41 @@ local function connector(from: any, to: any, fx: number, fa: number): any
 	return lane
 end
 
+-- Does a turning lane run through a barrier, a sound wall or a lamp post?
+local solid: RaycastParams? = nil
+local function throughWall(points: { Vector3 }): boolean
+	if not solid then
+		local list = {}
+		for _, path in { "Nafis.Interchanges", "Nafis.City.Props", "Abdur.SoundWalls", "Abdur.Streets" } do
+			local node: Instance? = workspace
+			for _, name in string.split(path, ".") do
+				node = node and node:FindFirstChild(name)
+			end
+			if node then
+				table.insert(list, node)
+			end
+		end
+		local p = RaycastParams.new()
+		p.FilterType = Enum.RaycastFilterType.Include
+		p.RespectCanCollide = true
+		p.FilterDescendantsInstances = list
+		solid = p
+	end
+	for i = 2, #points do
+		local a, b = points[i - 1], points[i]
+		for _, height in { 1.8, 4.6 } do
+			local up = Vector3.yAxis * height
+			local hit = if height < 2
+				then workspace:Raycast(a + up, b - a, solid)
+				else workspace:Spherecast(a + up, 2.9, b - a, solid)
+			if hit and math.abs(hit.Normal.Y) < 0.5 then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 function StreetNet.GetNextLanes(lane: any): { any }
 	local known = nexts[lane.id]
 	if known then
@@ -612,7 +648,15 @@ function StreetNet.GetNextLanes(lane: any): { any }
 		end
 	end
 	if node then
-		local straight, turns = {}, {}
+		-- Freeways are left and joined on the right only: a left turn cuts across the oncoming side
+		-- (Abdur 2027-01-01: cars "coming out of nowhere or driving in the wrong lane").
+		local straight, turns, across = {}, {}, {}
+		local function add(target: any)
+			local turn = connector(lane, target, info.outX, info.outA)
+			if not throughWall(turn.points) then
+				table.insert(list, turn)
+			end
+		end
 		for _, out in node.leave do
 			local target = out.lane or out
 			if out.lane and not lane.net then
@@ -629,24 +673,29 @@ function StreetNet.GetNextLanes(lane: any): { any }
 				end
 			elseif cross > 0 then
 				if out.index == 1 then
-					table.insert(turns, { lane = target, from = 1 })
+					-- (a sharp bend of the freeway itself is no turn)
+					local cuts = (lane.freeway or target.freeway) and lane.road ~= target.road
+					table.insert(if cuts then across else turns, { lane = target, from = 1 })
 				end
 			elseif out.index == out.count then
 				table.insert(turns, { lane = target, from = info.count })
 			end
 		end
 		for _, target in straight do
-			table.insert(list, connector(lane, target, info.outX, info.outA))
+			add(target)
+		end
+		if #list == 0 and #turns == 0 then
+			turns = across -- no other way on
 		end
 		-- turns leave from the outside lanes, unless there is no straight on
 		local onlyTurns = #list == 0
 		for _, t in turns do
 			if info.index == t.from or onlyTurns then
-				table.insert(list, connector(lane, t.lane, info.outX, info.outA))
+				add(t.lane)
 			end
 		end
-		if #list == 0 and lane.net then
-			-- the end of the road (a freeway at the beltway bridge): turn round
+		if #list == 0 and lane.net and not lane.freeway then
+			-- the end of the road: turn round (on a freeway Server/CityTraffic fades the car out)
 			for _, out in node.leave do
 				if out.net and out.index == 1 then
 					table.insert(list, connector(lane, out, info.outX, info.outA))

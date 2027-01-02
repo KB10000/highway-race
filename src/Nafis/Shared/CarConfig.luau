@@ -1194,7 +1194,11 @@ local CarConfig = {
 		-- fastest, the last lane slowest.
 		FastLaneMph = 70,
 		SlowLaneMph = 45,
-		PerPlayer = 26, -- cars kept in each player's window
+		WaveEvery = 480, -- seconds from one wave of heavy traffic to the next
+		WaveSeconds = 60,
+		WaveDensity = 2.2, -- times the normal number of cars
+		SparseAhead = 600, -- never let a car appear closer than this ahead of a driver
+		PerPlayer = 15, -- cars kept in each player's window
 		GlobalMax = 240, -- highway + city traffic cars in the whole server (12 players spread out)
 		SpawnAhead = 1400, -- studs ahead of the player where new cars appear
 		DespawnAhead = 1700,
@@ -1204,11 +1208,11 @@ local CarConfig = {
 		-- the window ahead of them (their direction of travel, either way along the road).
 		ApproachRange = 350,
 		ApproachMinMph = 40,
-		ApproachExtra = 14, -- on top of PerPlayer (26 -> 40 cars in the window)
+		ApproachExtra = 4, -- on top of PerPlayer (26 -> 40 cars in the window)
 		ApproachOncomingShare = 0.5, -- boosted spawns: share on the oncoming carriageway (normal 0.4)
 		ApproachGlobalMax = 200, -- boost stops spawning here, under GlobalMax, leaving room for city traffic
 		MinGap = 70, -- studs between cars in the same lane
-		PlayerClearance = 90, -- never spawn this close to a player car
+		PlayerClearance = 320, -- never spawn this close to a player car
 		Colors = {
 			Color3.fromRGB(120, 120, 125),
 			Color3.fromRGB(200, 200, 205),
@@ -1345,11 +1349,13 @@ local CarConfig = {
 		PlayerCooldown = 150, -- seconds after a player's accident before another for them
 		LiveShare = 0.35, -- share of accidents that happen live in front of the player
 		MinPlayerMph = 30, -- the player must be driving at least this fast
-		AheadMin = 1000, -- studs ahead a pre-existing scene is placed (out of view)
-		AheadMax = 1500,
-		LiveAheadMin = 200, -- studs ahead of the two traffic cars that crash live
-		LiveAheadMax = 480,
-		WarnFrom = 1100, -- studs ahead the CAR ACCIDENT warning shows
+		AheadMin = 1300, -- studs ahead a pre-existing scene is placed (out of view)
+		AheadMax = 1700,
+		LiveAheadMin = 900, -- studs ahead of the two traffic cars that crash live
+		LiveAheadMax = 1300,
+		LiveWarn = 4, -- seconds the warning shows before the crash happens
+		LiveMaxGap = 45,
+		WarnFrom = 1800, -- studs ahead the CAR ACCIDENT warning shows
 		WarnUntil = 70, -- ... and stops (you're there)
 		Lifetime = 300, -- seconds before a scene clears (once nobody is near)
 		ClearRange = 1800, -- a scene with no player this close clears early

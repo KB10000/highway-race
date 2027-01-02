@@ -27,7 +27,7 @@ local Units = Contract.Units
 local TrafficConfig = CarConfig.Traffic
 local NearMissConfig = CarConfig.NearMiss
 
-local PER_PLAYER = 28 -- downtown; StreetNet.CarShare thins it out towards the farmland
+local PER_PLAYER = 16 -- downtown; StreetNet.CarShare thins it out towards the farmland
 local SPAWN_MIN, SPAWN_MAX = 200, 560 -- studs from the player
 local LEAD = 1.6 -- seconds: a fast driver's cars appear around where they are heading
 local LEAD_MAX = 320
@@ -492,7 +492,9 @@ local function populate()
 		if share <= 0 and not inCity(pc.position) then
 			continue
 		end
-		local wanted = math.floor(PER_PLAYER * math.max(share, 0.4) + 0.5)
+		local wanted = math.floor(
+			PER_PLAYER * math.max(share, 0.4) * (workspace:GetAttribute("TrafficDensity") or 1) + 0.5
+		)
 		local lead = pc.velocity * Vector3.new(1, 0, 1) * LEAD
 		if lead.Magnitude > LEAD_MAX then
 			lead = lead.Unit * LEAD_MAX
@@ -520,7 +522,10 @@ local function populate()
 				local clear = true
 				local spot = Roads.GetPointAt(lane, d)
 				for _, other in players do
-					if (other.position - spot).Magnitude < SPAWN_MIN * 0.9 then
+					-- (further off in front of a fast driver: nothing may appear in their windscreen)
+					local to = spot - other.position
+					local inFront = other.velocity.Magnitude > 50 and to:Dot(other.velocity) > 0
+					if to.Magnitude < (if inFront then SPAWN_MIN * 2 else SPAWN_MIN * 0.9) then
 						clear = false
 						break
 					end
@@ -626,7 +631,8 @@ local function step(dt: number)
 			local nextLane = car.nextLane or chooseNext(car.lane)
 			car.nextLane = nil
 			if not nextLane then
-				removeCar(i)
+				removeCar(i, true)
+				FadeOut.Model(car.model, 0.6)
 				car = nil :: any
 				break
 			end
@@ -637,7 +643,8 @@ local function step(dt: number)
 		if car and car.lane.kind == "Highway" then
 			car.highwayStart = car.highwayStart or car.d
 			if car.d - (car.highwayStart :: number) > HIGHWAY_RUN then
-				removeCar(i)
+				removeCar(i, true)
+				FadeOut.Model(car.model, 0.6)
 				car = nil :: any
 			end
 		end
@@ -706,8 +713,8 @@ local function nearMisses()
 			if previous and previous > 0 and relative <= 0 and speed >= minNearMissSpeed then
 				local lateral = (offset - forward * relative).Magnitude
 				local edgeGap = lateral - playerWidth / 2 - car.halfWidth
-				if edgeGap >= 0 and edgeGap <= NearMissConfig.MaxEdgeGap then
-					Contract.NearMiss:Fire(pc.player, car.model, edgeGap)
+				if edgeGap >= -NearMissConfig.Slack and edgeGap <= NearMissConfig.MaxEdgeGap then
+					Contract.NearMiss:Fire(pc.player, car.model, math.max(edgeGap, 0))
 				end
 			end
 		end

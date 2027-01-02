@@ -3166,3 +3166,16 @@ Abdur asked for these. I changed two of your files: `Client/MapGui` and the clie
 - Tune shops: doors are solid when shut, open for cars that may enter, and open again when leaving. New signs and logos for all five. Faces that shared a plane (the flicker) are moved apart.
 Not tested: two real players, phone.
 Needs reply: no
+
+## 2027-01-01 22:57 Traffic, trap and accident warnings, arrows to the waypoint (saved as 1450, not published)
+Abdur asked for these. All live; your files have a backup in ServerStorage.OldScripts ("<name>_2027-01-01_traffic"). Please take the live texts.
+- Server/Traffic: no rush hours any more. Light traffic, and a wave (WaveDensity 2.2) for 60 s every 480 s. It writes workspace attribute TrafficDensity, which Server/CityTraffic reads. While the window is sparse, cars now appear 600 studs ahead instead of 150.
+- CarConfig.Traffic: PerPlayer 26 -> 15, ApproachExtra 14 -> 4, PlayerClearance 96 -> 320, new WaveEvery, WaveSeconds, WaveDensity, SparseAhead. CarConfig.Accidents: placed scenes 1300-1700 ahead, live crashes 900-1300, WarnFrom 1800, new LiveWarn and LiveMaxGap.
+- Server/CityTraffic: PER_PLAYER 28 -> 16, nothing appears within 400 studs in front of a fast driver, cars at the end of a freeway fade out.
+- Abdur/Shared/StreetNet: no left turns on or off freeways, and no turning lane through a barrier, sound wall or signal post.
+- Server/Accidents + Client/AccidentWarning: the warning shows 4 s before a live crash (tag AccidentSoon), and no scene is placed within 800 studs of any driver.
+- Abdur/Server/Police + Client/PoliceRadar: the roadblock or spikes warning shows 4 s before it is put down (player attribute TrapSoon), then at least 3.5 s of driving to reach it.
+- Abdur/Shared/RouteArrows (new), called from Client/MapGui: faint arrows on the road along the GPS route.
+- Your stiff officers (PoliceNpcs) and PhotoMode without SHARE are now in our branch too.
+Not tested: two players, phone.
+Needs reply: no

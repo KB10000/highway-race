@@ -30,7 +30,8 @@ local Road = require(AbdurShared:WaitForChild("Road"))
 local RANGE_BEHIND = 150
 local RANGE_AHEAD = 650
 local UPDATE_INTERVAL = 1 / 20
-local WARNING_RANGE = 350 -- studs ahead at which a roadblock or spike strip is announced
+local WARNING_RANGE = 450 -- studs ahead at which a roadblock or spike strip is announced
+local WARNING_SECONDS = 3.5 -- ... or this many seconds of driving
 local SAME_TRAP = 45 -- trap pieces closer than this (along the road) are one warning
 local STUDS_TO_METRES = 0.28 -- same scale as the map's waypoint distance
 local MISSILE_RANGE = 600 -- studs from the car within which an incoming missile is shown
@@ -82,7 +83,7 @@ local MARK_SIZES: { [MarkKind]: Vector2 } = {
 	Traffic = Vector2.new(0.14, 0.022),
 }
 
-type Trap = { kind: string, distance: number, at: Vector3, eta: number? }
+type Trap = { kind: string, distance: number, at: Vector3, eta: number?, soon: boolean? }
 type Chip = {
 	frame: Frame,
 	stroke: UIStroke,
@@ -383,7 +384,7 @@ function PoliceRadar.Start()
 		local spikes = trap.kind=="Spikes"
 		local eta = trap.eta
 		local color=if isLaser then Color3.fromRGB(116,236,255) elseif spikes then Color3.fromRGB(255,205,73) else Color3.fromRGB(255,108,85)
-		local urgent = if eta then 1-eta/(if isLaser then .9 else 1.3) else 1-trap.distance/math.max(WARNING_RANGE,velocity.Magnitude*1.6)
+		local urgent = if trap.soon then 0 elseif eta then 1-eta/(if isLaser then .9 else 1.3) else 1-trap.distance/math.max(WARNING_RANGE,velocity.Magnitude*WARNING_SECONDS)
 		local intensity=math.clamp(urgent,.03,1)
 		local h=gui.AbsoluteSize.Y
 		scale.Scale=math.clamp(math.min(gui.AbsoluteSize.X/415,h/655),.66,1)
@@ -397,8 +398,8 @@ function PoliceRadar.Start()
 		outline.Transparency=.57-.48*intensity
 		gauge.Size=UDim2.fromOffset(296*intensity,3)
 		main.Text=if isLaser then "UFO LASER" elseif eta then "MISSILE INBOUND" elseif spikes then "SPIKES AHEAD" else "ROADBLOCK AHEAD"
-		value.Text=if eta then string.format("%.1f s",eta) else string.format("%d m",math.ceil(trap.distance*STUDS_TO_METRES))
-		hint.Text=if eta then "Move outside the marked circle" elseif spikes then "Avoid the marked strip" else "Look for a gap in the barrier"
+		value.Text=if trap.soon then "SOON" elseif eta then string.format("%.1f s",eta) else string.format("%d m",math.ceil(trap.distance*STUDS_TO_METRES))
+		hint.Text=if trap.soon then "Police are getting ready, watch the road" elseif eta then "Move outside the marked circle" elseif spikes then "Avoid the marked strip" else "Look for a gap in the barrier"
 	end
 	local laserTag="AbdurLaserTarget"
 	local function hasTarget(): boolean
@@ -494,7 +495,7 @@ function PoliceRadar.Start()
 					local delta=pivot-body.Position
 					local forward=delta:Dot(dir)
 					local across=math.abs(delta:Dot(dir:Cross(Vector3.yAxis)))
-					local reach=math.clamp(v.Magnitude*1.6,WARNING_RANGE,RANGE_AHEAD)
+					local reach=math.clamp(v.Magnitude*WARNING_SECONDS,WARNING_RANGE,1000)
 					local height=math.abs(delta.Y)
 					if forward>0 and forward<reach and across<math.min(40,23+forward*.05) and height<math.max(10,forward*.065) then
 						table.insert(traps,{kind=if kind=="Spikes" then "Spikes" else "Roadblock",distance=forward,at=pivot})
@@ -560,6 +561,16 @@ function PoliceRadar.Start()
 				table.insert(warnings, trap)
 			end
 		end
+		-- One is coming (Server/Police sets TrapSoon seconds before it is there).
+		local soon = player:GetAttribute("TrapSoon")
+		for _, w in warnings do
+			if w.kind == soon then
+				soon = nil
+			end
+		end
+		if wanted and typeof(soon) == "string" and #warnings < dock.maxChips then
+			table.insert(warnings, { kind = soon, distance = 1000, at = body.CFrame * Vector3.new(0, 0, -1000), soon = true })
+		end
 		updateAlert(warnings[1],body.AssemblyLinearVelocity)
 		local camera = workspace.CurrentCamera
 		local look = if camera then camera.CFrame.LookVector else body.CFrame.LookVector
@@ -575,7 +586,9 @@ function PoliceRadar.Start()
 			placeChip(chip, i)
 			local color = HudDock.TrapColor(trap.kind)
 			local eta = trap.eta
-			if eta then
+			if trap.soon then
+				chip.distance.Text = "soon"
+			elseif eta then
 				chip.distance.Text = string.format("%.1fs", eta) -- seconds to impact
 			else
 				local metres = math.floor(trap.distance * STUDS_TO_METRES)

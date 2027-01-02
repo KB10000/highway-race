@@ -10,7 +10,7 @@
 
 local MapRoute = {}
 
-export type Pt = { number } -- { x, a }
+export type Pt = { number } -- { x, a }; a route's points also name the road that leads to them: { x, a, road }
 type Edge = { to: number, cost: number, road: number, s0: number, s1: number }
 export type Graph = {
 	nodes: { Pt },
@@ -331,7 +331,11 @@ function MapRoute.Find(g: Graph, fx: number, fa: number, tx: number, ta: number)
 			s0 += total
 			s1 += total
 		end
+		local n = #points
 		stretch(g, e.road, s0, s1, points)
+		for i = n + 1, #points do
+			points[i][3] = e.road
+		end
 	end
 	table.insert(points, { tx, ta })
 	return { points = points, length = fd + best[GOAL] + td }
