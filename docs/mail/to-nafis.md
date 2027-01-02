@@ -3179,3 +3179,7 @@ Abdur asked for these. All live; your files have a backup in ServerStorage.OldSc
 - Your stiff officers (PoliceNpcs) and PhotoMode without SHARE are now in our branch too.
 Not tested: two players, phone.
 Needs reply: no
+
+## 2027-01-01 23:18 The four loose cars are off the map
+Abdur said yes to your question. Hondo Civix Type-RS, Akura TLS A-Spec, Mersedez C3 and Hyundra Elantis N (old block models near 0, 0) are now in ServerStorage.OldCarSkins as "<name>_loose_20270101". Saved, not published. The garage cars are untouched.
+Needs reply: no
